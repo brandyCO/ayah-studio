@@ -10,7 +10,10 @@
 // Du'a notes (`duas`, off by default): a quiet note a few minutes after each prayer's adhan → the
 // session of the du'a after the adhan and the adhkar after the salah for that prayer (ids 3150–3199).
 // Salah notes (`salah`, off by default): a quiet note after each salah (its time + 12–25 min) → the
-// adhkar after that salah (ids 3500–3549). While the app is open, both come as a soft banner instead
+// adhkar after that salah (ids 3500–3549).
+// Hadith (`hadith`, on by default, owner request 2026-11-28): each prayer notification carries an authentic hadith in
+// the user's language instead of a plain line, different per user, day and prayer (src/data/hadith.ts); the title keeps
+// the prayer and its time; a tap opens the whole hadith with its explanation (#/hadith/{id}). While the app is open, both come as a soft banner instead
 // of waiting in the phone's list (`watchDuaBanners`, web too). localStorage `prayerAlerts`.
 import { PRAYERS, prayerDay, prayerSettings, setPrayerSettings, type PrayerName } from '../data/prayer';
 import { locale, t, type Key } from '../i18n';
@@ -23,7 +26,7 @@ export type AlertPrayer = (typeof ALERT_PRAYERS)[number];
 export const BEFORE = [0, 5, 10, 15, 30] as const;
 export const SOUNDS = ['adhan', 'adhanFull', 'chime', 'default', 'quiet'] as const;
 export type AlertSound = (typeof SOUNDS)[number];
-export interface PrayerAlerts { on: Record<AlertPrayer, boolean>; before: number; sound: AlertSound; duas: boolean; salah: boolean }
+export interface PrayerAlerts { on: Record<AlertPrayer, boolean>; before: number; sound: AlertSound; duas: boolean; salah: boolean; hadith: boolean }
 
 const DAYS = 10;
 const BASE = 3100;
@@ -39,7 +42,7 @@ export const SALAH_AFTER: Record<AlertPrayer, number> = { fajr: 25, dhuhr: 20, a
 const OFF: Record<AlertPrayer, boolean> = { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false };
 
 export function prayerAlerts(): PrayerAlerts {
-  const base: PrayerAlerts = { on: { ...OFF }, before: 0, sound: 'adhan', duas: false, salah: false };
+  const base: PrayerAlerts = { on: { ...OFF }, before: 0, sound: 'adhan', duas: false, salah: false, hadith: true };
   try {
     const v = JSON.parse(localStorage.getItem('prayerAlerts') ?? 'null');
     if (!v || typeof v !== 'object') return base;
@@ -51,6 +54,7 @@ export function prayerAlerts(): PrayerAlerts {
       sound: (SOUNDS as readonly string[]).includes(v.sound) ? v.sound : 'adhan',
       duas: v.duas === true,
       salah: v.salah === true,
+      hadith: v.hadith !== false,
     };
   } catch {
     return base;
@@ -141,6 +145,8 @@ async function scheduleNow(ask: boolean): Promise<boolean> {
   // would open the system setting by itself, every time the app opens.
   const exact = await exactAllowed();
   const fmt = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' });
+  const hd = a.hadith && ALERT_PRAYERS.some((p) => a.on[p]) ? await import('../data/hadith') : null;
+  const hList = hd ? await hd.noteHadiths(await hd.hadithLang()) : [];
   const now = Date.now();
   const list = [];
   const d0 = new Date();
@@ -148,7 +154,8 @@ async function scheduleNow(ask: boolean): Promise<boolean> {
   // whenever the app opens) and the morning ayah, dhikr and Ramadan notes keep their places.
   const days = isIOS() ? 3 : DAYS;
   for (let day = 0; day < days; day++) {
-    const times = await prayerDay(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + day), ps);
+    const date = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + day);
+    const times = await prayerDay(date, ps);
     if (!times) break;
     for (const [k, name] of ALERT_PRAYERS.entries()) {
       const pTime = times[PRAYERS.indexOf(name)].getTime() + DUA_AFTER * 60_000;
@@ -180,10 +187,16 @@ async function scheduleNow(ask: boolean): Promise<boolean> {
       const at = time.getTime() - a.before * 60_000;
       if (at < now + 5_000) continue;
       const pn = t(`pr.${name}` as Key);
+      const title = a.before ? t('pa.soon', { name: pn, n: a.before }) : t('pa.now', { name: pn });
+      const hh = hd ? hd.hadithFor(hList, date, k) : null;
       list.push({
         id: BASE + day * ALERT_PRAYERS.length + k,
-        title: a.before ? t('pa.soon', { name: pn, n: a.before }) : t('pa.now', { name: pn }),
-        body: t('pa.body', { name: pn, time: fmt.format(time) }),
+        ...(hh ? {
+          // The hadith whole, never cut (the list holds only those that fit); Android shows it all when the note is opened.
+          title: `${title} · ${fmt.format(time)}`,
+          body: isIOS() ? `${hh[1]}\n— ${hh[2]}` : hh[1],
+          largeBody: `${hh[1]}\n— ${hh[2]}`,
+        } : { title, body: t('pa.body', { name: pn, time: fmt.format(time) }) }),
         smallIcon: 'ic_stat_crescent',
         channelId: `prayer_${a.sound}`,
         // iPhone has no channels: the sound goes with each notification (ios/App/App/*.caf, ≤ 30 s, so the whole
@@ -191,7 +204,7 @@ async function scheduleNow(ask: boolean): Promise<boolean> {
         ...(isIOS() ? iosSound(a.sound) : {}),
         schedule: { at: new Date(at), allowWhileIdle: true },
         isExactNotification: exact,
-        extra: { hash: '#/me/prayer' },
+        extra: { hash: hh ? `#/hadith/${hh[0]}` : '#/me/prayer' },
       });
     }
   }

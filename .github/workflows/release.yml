@@ -45,7 +45,7 @@ jobs:
       - run: node scripts/check-quran.mjs
       # Word times are fetched by the app when a reel needs them (as in the test APK).
       - name: Leave the aligned word times out of the bundle
-        run: rm -rf dist/data/words
+        run: rm -rf dist/data/words dist/data/hadith/*/
       # Pages 1–3 stay in the app; 4–604 go into the fast-follow asset pack, which Play downloads right after the install.
       - name: Mushaf page fonts 4–604 into the Play asset pack
         run: bash scripts/font-pack.sh dist android/qcf_fonts/src/main/assets
