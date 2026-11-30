@@ -9,6 +9,7 @@ import { DEFAULT_THEME, rewardPalette, themeById, themeId } from './theme';
 import {
   hadithDetail, hadithLang, hadithOfDay, isSaved, noteHadiths, savedHadiths, sourceUrl, toggleSaved, type HadithDetail,
 } from '../data/hadith';
+import { hadithPhoto } from '../data/hadithPhotos';
 import { h, haptic, skeletonRows, toast } from './dom';
 import { icon } from './icons';
 import { tabBar } from './tabs';
@@ -76,9 +77,10 @@ async function hadithView(id: number, code: string): Promise<HTMLElement> {
   };
   paint();
   return themeVars(h('div', { class: 'hd-view' },
-    h('article', { class: 'hd-card' },
-      h('span', { class: 'hd-glow', 'aria-hidden': 'true' }),
-      h('span', { class: 'hd-mark', 'aria-hidden': 'true' }, '✦'),
+    h('article', { class: 'hd-card hd-photocard' },
+      ...photoLayers(id),
+      h('span', { class: 'hd-kicker hd-title' }, hdt('hd.title')),
+      h('span', { class: 'hd-orn', 'aria-hidden': 'true' }),
       choice ? showChips(show, (m) => { show = m; paint(); }) : '',
       words,
       src, no,
@@ -176,13 +178,27 @@ export function hadithDayCard(): HTMLElement {
   const box = h('div', { class: 'hd-daycard-slot' });
   void hadithOfDay().then((day) => {
     if (!day) return;
-    box.replaceChildren(themeVars(h('a', { class: 'me-card hd-daycard', href: `#/hadith/${day.h[0]}` },
+    box.replaceChildren(themeVars(h('a', { class: 'me-card hd-daycard hd-photocard', href: `#/hadith/${day.h[0]}` },
+      ...photoLayers(day.h[0]),
       h('span', { class: 'hd-kicker' }, icon('sun', 16), hdt('hd.ofDay')),
       h('p', { class: 'hd-main', lang: day.code, dir: day.code === 'ar' ? 'rtl' : dir() }, day.h[1]),
       h('span', { class: 'hd-src' }, day.h[2]),
       h('span', { class: 'hd-daylinks' }, h('span', { class: 'chip' }, hdt('hd.open'), icon('right', 14))))));
   });
   return box;
+}
+
+/** A calm photo for the prayer whose time it is, darkening into the card's night where the words sit, and a fine
+ *  gold frame round the whole card with a star in each corner (owner request 2026-11-30: one piece, no box). */
+function photoLayers(id: number): HTMLElement[] {
+  const photo = h('span', { class: 'hd-photo', 'aria-hidden': 'true' });
+  void hadithPhoto(id).then((u) => {
+    const im = new Image();
+    im.onload = () => { photo.style.backgroundImage = `url("${u}")`; photo.classList.add('in'); };
+    im.src = u;
+  });
+  return [photo, h('span', { class: 'hd-shade', 'aria-hidden': 'true' }),
+    h('span', { class: 'hd-frame', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'))];
 }
 
 // ── Share as a picture: 1080 × 1350 (taller when the hadith needs it; never cut, never smaller than legible) ──
@@ -307,8 +323,11 @@ function drawRich(ctx: CanvasRenderingContext2D, line: Run[], cx: number, y: num
 }
 
 async function cardCanvas(id: number, d: Rec, code: string, brand: boolean, show: Show): Promise<HTMLCanvasElement> {
-  await Promise.all([document.fonts.load(`48px ${AR_FONT}`, 'قال'), document.fonts.load(`40px ${UI_FONT}`)]).catch(() => {});
+  const [photo] = await Promise.all([loadPhoto(id),
+    document.fonts.load(`48px ${AR_FONT}`, 'قال'), document.fonts.load(`40px ${UI_FONT}`)].map((p) => p.catch(() => null)));
   const W = 1080, PAD = 104, TW = W - PAD * 2;
+  // With a photo the words start on its darker lower part; the sky stays clear above them.
+  const TOP = photo ? 500 : 240;
   const probe = document.createElement('canvas').getContext('2d')!;
   const ar = show === 'tr' ? '' : d.a || (code === 'ar' ? d.t : '');
   const tr = code === 'ar' || show === 'ar' ? '' : d.t;
@@ -323,7 +342,7 @@ async function cardCanvas(id: number, d: Rec, code: string, brand: boolean, show
     probe.font = `${trSize}px ${UI_FONT}`;
     probe.direction = rtlTr ? 'rtl' : 'ltr';
     trLines = tr ? wrapRich(probe, trSegs, TW) : [];
-    height = 240 + arLines.length * arSize * 1.75 + (ar && tr ? 72 : 0) + trLines.length * trSize * 1.45 + 320;
+    height = TOP + arLines.length * arSize * 1.75 + (ar && tr ? 72 : 0) + trLines.length * trSize * 1.45 + 320;
   };
   measure();
   while (height > 1350 && (arSize > 40 || trSize > 30)) { arSize = Math.max(40, arSize - 2); trSize = Math.max(30, trSize - 2); measure(); }
@@ -332,18 +351,22 @@ async function cardCanvas(id: number, d: Rec, code: string, brand: boolean, show
   c.width = W; c.height = H;
   const ctx = c.getContext('2d')!;
   const P = palette();
-  backdrop(ctx, W, H, P);
-  frame(ctx, W, H, P);
+  // Short hadiths sit lower on the card, not right under the heading; the heading stays just above the words.
+  let y = TOP + Math.max(0, (H - height) / 2);
+  if (photo) photoBackdrop(ctx, W, H, P, photo as HTMLImageElement); else backdrop(ctx, W, H, P);
+  frame(ctx, W, H, P, y - 64);
   ctx.textAlign = 'center';
   ctx.fillStyle = rgbA(P.cream, 0.92);
   ctx.font = `800 34px ${UI_FONT}`;
-  ctx.fillText(hdt('hd.title').toUpperCase(), W / 2, 140);
-  // Short hadiths sit in the middle of the card, not under the heading.
-  let y = 240 + Math.max(0, (H - height) / 2);
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 14;
+  const arCard = show === 'ar' || code === 'ar';
+  if (arCard) ctx.font = `700 40px ${AR_UI}`;
+  ctx.fillText(arCard ? hdtAr('hd.title') : hdt('hd.title').toUpperCase(), W / 2, y - 100);
+  ctx.shadowBlur = 0;
   const tone = (bright: number, glow: number) => (m: boolean | null) => {
     if (m) { ctx.fillStyle = rgbA(P.matn, bright); ctx.shadowColor = rgbA(P.glow, glow); ctx.shadowBlur = 22; }
-    else if (m === false) { ctx.fillStyle = rgbA(P.soft, 0.62); ctx.shadowBlur = 0; }
-    else { ctx.fillStyle = `rgba(255,255,255,${bright})`; ctx.shadowColor = rgbA(P.lit, 0.25); ctx.shadowBlur = 14; }
+    else if (m === false) { ctx.fillStyle = rgbA(P.soft, 0.7); ctx.shadowColor = 'rgba(0,0,0,.65)'; ctx.shadowBlur = 14; }
+    else { ctx.fillStyle = `rgba(255,255,255,${bright})`; ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 14; }
   };
   if (arLines.length) {
     ctx.font = `${arSize}px ${AR_FONT}`;
@@ -371,7 +394,8 @@ async function cardCanvas(id: number, d: Rec, code: string, brand: boolean, show
   ctx.direction = dir();
   ctx.fillStyle = 'rgba(255,255,255,.55)';
   ctx.font = `24px ${UI_FONT}`;
-  ctx.fillText(hdt('hd.shareFoot'), W / 2, H - 124, TW);
+  if (arCard) { ctx.direction = 'rtl'; ctx.font = `24px ${AR_UI}`; }
+  ctx.fillText(arCard ? hdtAr('hd.shareFoot') : hdt('hd.shareFoot'), W / 2, H - 124, TW);
   if (brand) {
     ctx.font = `800 30px ${UI_FONT}`;
     ctx.fillStyle = 'rgba(255,255,255,.88)';
@@ -414,6 +438,39 @@ function backdrop(ctx: CanvasRenderingContext2D, W: number, H: number, P: Palett
   ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
 }
 
+async function loadPhoto(id: number): Promise<HTMLImageElement> {
+  const im = new Image();
+  im.src = await hadithPhoto(id);
+  await im.decode();
+  return im;
+}
+
+/** The prayer's photo across the top (its own 4:5 shape), darkening into the theme's night where the words sit; a
+ *  taller card carries on in that night below it. Dark edges. */
+function photoBackdrop(ctx: CanvasRenderingContext2D, W: number, H: number, P: Palette, im: HTMLImageElement) {
+  ctx.fillStyle = P.bg; ctx.fillRect(0, 0, W, H);
+  const ph = W * im.naturalHeight / im.naturalWidth;
+  ctx.drawImage(im, 0, 0, W, ph);
+  const dark = ctx.createLinearGradient(0, 0, 0, ph);
+  dark.addColorStop(0, 'rgba(10,8,5,0)'); dark.addColorStop(0.18, 'rgba(10,8,5,.05)'); dark.addColorStop(0.32, 'rgba(10,8,5,.55)');
+  dark.addColorStop(0.46, 'rgba(10,8,5,.82)'); dark.addColorStop(1, 'rgba(10,8,5,.9)');
+  ctx.fillStyle = dark; ctx.fillRect(0, 0, W, ph);
+  // The theme's night rises over the photo's lower part, so a taller card continues it without an edge.
+  const fade = document.createElement('canvas'); fade.width = 1; fade.height = 256;
+  const f = fade.getContext('2d')!;
+  f.fillStyle = P.bg; f.fillRect(0, 0, 1, 256);
+  f.globalCompositeOperation = 'destination-in';
+  const m = f.createLinearGradient(0, 0, 0, 256); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(1, 'rgba(0,0,0,1)');
+  f.fillStyle = m; f.fillRect(0, 0, 1, 256);
+  ctx.drawImage(fade, 0, ph * 0.42, W, ph * 0.58 + 1);
+  const words = ctx.createRadialGradient(W / 2, H * 0.62, 40, W / 2, H * 0.62, W * 0.75);
+  words.addColorStop(0, 'rgba(0,0,0,.28)'); words.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = words; ctx.fillRect(0, 0, W, H);
+  const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.8);
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.5)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+}
+
 /** Between the Arabic and the translation: a short line, a diamond, a short line. */
 function divider(ctx: CanvasRenderingContext2D, x: number, y: number, P: Palette) {
   ctx.save();
@@ -425,7 +482,7 @@ function divider(ctx: CanvasRenderingContext2D, x: number, y: number, P: Palette
 }
 
 /** A thin double gold frame with an eight-pointed star in each corner and under the heading. */
-function frame(ctx: CanvasRenderingContext2D, W: number, H: number, P: Palette) {
+function frame(ctx: CanvasRenderingContext2D, W: number, H: number, P: Palette, orn = 176) {
   ctx.save();
   ctx.strokeStyle = rgbA(P.lit, 0.55); ctx.lineWidth = 3;
   ctx.strokeRect(40, 40, W - 80, H - 80);
@@ -445,8 +502,8 @@ function frame(ctx: CanvasRenderingContext2D, W: number, H: number, P: Palette) 
   for (const [x, y] of [[47, 47], [W - 47, 47], [47, H - 47], [W - 47, H - 47]]) star(x, y, 20);
   // Ornament under the heading: a line, a star, a line.
   ctx.strokeStyle = rgbA(P.lit, 0.5); ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(W / 2 - 150, 176); ctx.lineTo(W / 2 - 26, 176); ctx.moveTo(W / 2 + 26, 176); ctx.lineTo(W / 2 + 150, 176); ctx.stroke();
-  star(W / 2, 176, 13);
+  ctx.beginPath(); ctx.moveTo(W / 2 - 150, orn); ctx.lineTo(W / 2 - 26, orn); ctx.moveTo(W / 2 + 26, orn); ctx.lineTo(W / 2 + 150, orn); ctx.stroke();
+  star(W / 2, orn, 13);
   ctx.restore();
 }
 
