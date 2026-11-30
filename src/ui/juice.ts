@@ -10,6 +10,34 @@ export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matc
 /** Old-phone mode (src/lite.ts sets `html.lite`): fewer sparks, the same moments. */
 export const lite = () => document.documentElement.classList.contains('lite');
 
+/** Reward moments play light (Marwan 2026-11-30, "any celebration lags on x12 phones"): in old-phone mode, and on a
+ *  phone where a moment kept the main thread busy (`watchMoment`), the character in them is a still picture
+ *  (actor.ts `lightActor`) and the flare and sparks are fewer. Old-phone mode Off (Device check) clears it. */
+const MOMENT_LIGHT = 'momentLight';
+export function momentLight(): boolean {
+  if (lite()) return true;
+  try { return localStorage.getItem(MOMENT_LIGHT) === '1'; } catch { return false; }
+}
+export function clearMomentLight() { try { localStorage.removeItem(MOMENT_LIGHT); } catch { /* storage blocked */ } }
+/** Watches a moment's main thread without asking for frames (long tasks only, no requestAnimationFrame): when more
+ *  than an eighth of the moment went to tasks over 50 ms, this phone's moments play light from the next one on.
+ *  Measured: a chest moment at 12× CPU 20–25 %, at 6× 3–5 %. Returns the stop to call when the moment ends. */
+export function watchMoment(): () => void {
+  if (momentLight() || typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes?.includes('longtask')) return () => {};
+  let busy = 0;
+  const t0 = performance.now();
+  const po = new PerformanceObserver((l) => { for (const e of l.getEntries()) busy += e.duration; });
+  try { po.observe({ type: 'longtask' }); } catch { return () => {}; }
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    po.disconnect();
+    const span = performance.now() - t0;
+    if (span > 2500 && busy / span > 0.125) try { localStorage.setItem(MOMENT_LIGHT, '1'); } catch { /* storage blocked */ }
+  };
+}
+
 /** Named feels, so every moment in the app moves with the same character (motion engine 2026-11-19, Duolingo's
  *  principles in our own style: anticipation, overshoot, squash and stretch, follow-through, settle).
  *  snappy: buttons, chips, ticks. bouncy: things landing, popping in. jelly: squash on impact. heavy: big chests,
@@ -235,10 +263,35 @@ export function noor(cls = ''): Noor {
 let held = 0, coverT = 0, covered: Element[] = [];
 // Each element of the page is skipped by a class of its own: a class on <html> with `body > :not(.cel)` made the
 // browser restyle the whole document twice (~90 ms on a slow phone, once covering and once uncovering).
+const isMoment = (c: Element) => c.classList.contains('cel') || c.classList.contains('gm') || c.classList.contains('ul') || c.classList.contains('lt-fly-layer');
+const MOMENT_SEL = ':scope > :is(.cel, .gm, .ul)';
 const cover = () => {
-  for (const c of document.body.children)
-    if (!c.classList.contains('cel') && !c.classList.contains('gm') && !c.classList.contains('ul') && !c.classList.contains('lt-fly-layer')) { c.classList.add('cel-off'); covered.push(c); }
+  for (const c of document.body.children) {
+    if (isMoment(c)) continue;
+    // A full-screen sheet holding the moment (momentHost): its own other parts are skipped instead of the sheet.
+    if (c.tagName === 'DIALOG' && c.querySelector(MOMENT_SEL)) {
+      for (const k of c.children) if (!isMoment(k)) { k.classList.add('cel-off'); covered.push(k); }
+      continue;
+    }
+    c.classList.add('cel-off'); covered.push(c);
+  }
 };
+/** Where a full-screen moment goes (Marwan 2026-11-30: the duel page's "last week" chest showed an empty purple
+ *  screen until back was pressed): over an open modal sheet, everything outside the sheet is inert and drawn under it,
+ *  so the moment would play hidden behind it. It goes inside the top sheet instead (`dialog.holds-moment` keeps the
+ *  sheet from boxing it in); `onGone` runs if that sheet closes under it (back), so the moment always ends. */
+export function mountMoment(el: HTMLElement, onGone?: () => void): void {
+  const open = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].filter((d) => { try { return d.matches(':modal'); } catch { return true; } });
+  const host = open[open.length - 1];
+  if (!host) { document.body.append(el); return; }
+  host.classList.add('holds-moment');
+  host.append(el);
+  const gone = () => { host.removeEventListener('close', gone); if (!host.querySelector(MOMENT_SEL)) host.classList.remove('holds-moment'); onGone?.(); };
+  host.addEventListener('close', gone);
+  // The sheet stays: once the moment is removed, the sheet goes back to its own look.
+  new MutationObserver((_, mo) => { if (!el.isConnected || el.parentElement !== host) { mo.disconnect(); host.removeEventListener('close', gone); if (!host.querySelector(MOMENT_SEL)) host.classList.remove('holds-moment'); } })
+    .observe(host, { childList: true });
+}
 /** Shows the page behind a moment again before the moment ends (while it stands still): its restyle happens then. */
 export function uncover() {
   clearTimeout(coverT);

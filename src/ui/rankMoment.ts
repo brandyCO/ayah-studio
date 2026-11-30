@@ -6,7 +6,8 @@
 //   passed   "You passed Bilal ▲": a little ladder of the players you passed with you under them; your row
 //            glides up past theirs, which step down, and the next one to catch is named.
 // Calm: no sound, a light vibration on the beats. Reduced motion: the still end picture.
-import { actor } from './actor';
+import { actor as fullActor, lightActor } from './actor';
+const actor: typeof fullActor = (cls, code) => (momentLight() ? lightActor : fullActor)(cls, code);
 import { circlePath, mix, raisedLine, shine, starPath } from './flat';
 import { edge, two } from './roomHQ';
 import { flare } from './flare';
@@ -14,7 +15,7 @@ import { rt, type RankKey } from '../i18n/ranks';
 import { tierOf, type RankMoments, type Row, type Status } from '../together/ranks';
 import { h } from './dom';
 import { TIER_RING, avatar } from './rankAvatars';
-import { bump, holdPage } from './juice';
+import { bump, holdPage, momentLight, mountMoment } from './juice';
 import { sfx } from './sfx';
 import { fpsStart } from '../fps';
 import { sparks, type Sparks } from './sparks';
@@ -123,7 +124,7 @@ function frame(kind: string, label: string, stage: HTMLElement, text: HTMLElemen
     el.addEventListener('click', (e) => { if (e.target !== ok && performance.now() - opened > (kind === 'passed' ? 900 : 2400)) close(); });
     document.addEventListener('keydown', onKey);
     window.addEventListener('hashchange', close);
-    document.body.append(el);
+    mountMoment(el, close);
     holdPage(true);
     ok.focus({ preventScroll: true });
     if (still) return;

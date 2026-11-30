@@ -211,6 +211,12 @@ export function openWeekGifts(stamp?: number, after?: () => void) {
       stagger(tiles, (el, delay) => rise(el, 14, { delay, feel: 'bouncy' }), 45, 120);
     });
   }
+  // While today's gift waits for its Claim, the chest moment's code and sounds get ready in an idle moment after the
+  // sheet has popped in (Marwan 2026-11-30, a slow phone: Claim used to wait for them to load and start first).
+  if (v.ready) {
+    const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 200));
+    setTimeout(() => idle(() => { if (!d.open) return; void import('./celebrate'); void import('./sfx').then((m) => m.warmSounds()); }), 900);
+  }
   if (stamp) void import('./sfx').then((m) => setTimeout(() => { m.sfx.pop?.(); const tile = grid.children[stamp] as HTMLElement | undefined; if (tile) flare(tile, stamp === 6 ? 3 : 1, { size: tile.clientWidth * 2.2, hold: 1400 }); }, 420));
 }
 
@@ -239,6 +245,8 @@ export function maybeWeekGifts(tries = 4) {
   const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul');
   if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
   shownDay = day;
-  openWeekGifts();
+  // When the phone has a moment to spare (the app's own start comes first), at most 2.5 s later.
+  const open = () => { if (!document.querySelector('dialog[open], .cel, .ul') && !document.hidden) openWeekGifts(); else shownDay = ''; };
+  if ('requestIdleCallback' in window) requestIdleCallback(open, { timeout: 2500 }); else setTimeout(open, 300);
 }
 

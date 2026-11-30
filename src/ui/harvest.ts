@@ -8,8 +8,8 @@ import { t } from '../i18n';
 import { chestArt, chestTier } from './chest';
 import { sparks, type Sparks } from './sparks';
 import { rewardPalette, rgba } from './theme';
-import { bump, holdPage, popIn, squash, tick } from './juice';
-import { actor as makeActor } from './actor';
+import { bump, holdPage, momentLight, mountMoment, popIn, squash, tick } from './juice';
+import { actor as fullActor, lightActor } from './actor';
 import { sfx } from './sfx';
 import { mt } from '../i18n/moments';
 import { fpsStart } from '../fps';
@@ -58,7 +58,7 @@ export function harvest(items: HarvestItem[]): Promise<void> {
       setTimeout(() => { el.remove(); resolve(); }, still ? 0 : 280);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
-    const me = makeActor('hv-actor');
+    const me = (momentLight() ? lightActor : fullActor)('hv-actor');
     if (me) el.append(me.el);
     const k = () => canvas.getBoundingClientRect();
     const centre = (n: Element) => { const r = n.getBoundingClientRect(), c = k(); return [r.left + r.width / 2 - c.left, r.top + r.height / 2 - c.top] as const; };
@@ -121,7 +121,7 @@ export function harvest(items: HarvestItem[]): Promise<void> {
     });
     document.addEventListener('keydown', onKey);
     window.addEventListener('hashchange', close);
-    document.body.append(el);
+    mountMoment(el, close);
     holdPage(true);
     if (still) { finished = true; chests.forEach((c) => c.classList.add('open')); el.classList.add('done'); ok.focus({ preventScroll: true }); return; }
     fx = sparks(canvas, [rgba(P.n1, 1), rgba(P.n2, 1), rgba(P.n3, 1), rgba(P.hi, 1), rgba(P.core, 1)]);

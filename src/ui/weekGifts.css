@@ -110,6 +110,8 @@ dialog.gw::backdrop { background: rgba(16, 10, 40, .82); }
 .gw-six-t { font: 800 10.5px/1.2 var(--ui-round, system-ui); color: #7a6cae; }
 .gw-fri.full .gw-six-t { color: #3f8f1e; }
 
+/* Old-phone mode: only today's tile moves (its ring and bob); the lanterns rest. */
+.lite .gw-six i.lit svg, .lite .gw-tile.s-today .gw-jm-piece { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .gw-tile.s-today::after, .gw-tile.s-today .gw-art, .gw-stamp.land, .gw-six i.lit svg, .gw-tile.s-today .gw-jm-piece { animation: none; }
 }
