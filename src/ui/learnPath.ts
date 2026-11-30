@@ -22,6 +22,7 @@ import { practiceTarget } from '../data/practice';
 import { liteMode } from '../lite';
 import { h, haptic, toast } from './dom';
 import { hifzBadge, juzGateArt } from './hifzBadge';
+import { flattenSvg } from './svgPicture';
 import { motifEl, themeVars } from './surahTheme';
 import { loadSuraFont, suraName } from './suraName';
 import { icon } from './icons';
@@ -103,7 +104,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   const burst = () => h('span', { class: 'lp-burst', 'aria-hidden': 'true' }, h('b', { class: 'lp-wave' }),
     ...Array.from({ length: SPARKS }, (_, q) => h('i', { style: `--a:${(q * 360) / SPARKS + (q % 2 ? 12 : 0)}deg;--d:${q % 3}` })));
   /** A due review's own Hifz badge, small on its drop (slate while the surah is still being learned). */
-  const rvBadge = (s: number) => { const t = tree(s), hz = t ? hifzAt(t) : null; return hifzBadge(s, hz?.tier ?? 0, 30, hz ? 'due' : 'locked'); };
+  const rvBadge = (s: number) => { const t = tree(s), hz = t ? hifzAt(t) : null; return flattenSvg(hifzBadge(s, hz?.tier ?? 0, 30, hz ? 'due' : 'locked')); };
   /** Remembers what each built step was, so the next look knows what was done in between. */
   const keepSeen = () => {
     const all = { ...(seenStates() ?? {}), ...nowSeen };
@@ -219,6 +220,8 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     const sub = lt('learn.chestSub', { n: CHEST_EVERY });
     const el = chest(light, st.state === 'current' ? 'ready' : st.state === 'done' ? 'open' : 'locked', `${lt('learn.chestTitle')} · ${surahName(m)} · ${sub}`,
       (b) => void openChest(st, m, b));
+    // A chest that only rests (locked or opened) is a still picture: one image a layer instead of ~140 shapes.
+    if (st.state !== 'current') flattenSvg(el);
     if (st.state === 'locked') {
       const b = h('button', { class: 'lp-chest-hit', type: 'button', 'aria-label': `${label} · ${lt('learn.stateLocked')}`, onclick: () => openPop(b, st, label, m, 'amber') }, el);
       wrap.append(b);
@@ -379,7 +382,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     const hz = tr ? hifzAt(tr) : null;
     const cap = hz ? lt(hz.due ? 'learn.hzDue' : 'learn.hzTier', { tier: lt(`learn.hz${hz.tier}` as LearnKey) }) : lt('learn.hzWaiting');
     return h('button', { class: `lp-hifz${hz ? ' held' : ''}${hz?.due ? ' due' : ''}${earned?.s === m.n ? ' grew' : ''}`, type: 'button', 'aria-label': `${lt('learn.hzOf', { name: surahName(m) })} · ${cap}`, onclick: () => openHifz(m) },
-      hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked'), h('span', { class: 'lp-cap' }, cap));
+      earned?.s === m.n ? hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked') : flattenSvg(hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked')), h('span', { class: 'lp-cap' }, cap));
   }
 
   /** A surah's unit. Reviews that are due come first, in their own blue block, so the banner and the step under it
