@@ -159,9 +159,9 @@ const dateIn = (days: number) => new Intl.DateTimeFormat(intlLoc(lang()), { day:
   .format(new Date(Date.now() + days * DAY));
 const chunkLabel = (c: ChunkSize) => (c === 'half' ? lt('learn.chunkHalf') : c === 'page' ? lt('learn.chunkPage') : lt(c === 1 ? 'learn.chunk1' : 'learn.chunkN', { n: c }));
 
-/** "Your hifz goal": what to memorise, minutes a day and the lesson size, with the date that follows, live. */
-export async function openHifzGoal(first = false) {
-  if (document.querySelector('.hg[open]')) return;
+/** The hifz goal's three questions (what, minutes a day, lesson size) with the date that follows, live; the sheet
+ *  below and the onboarding (owner 2026-11-30) both use it. `save()` keeps the answers. */
+export async function hifzGoalForm(): Promise<{ el: HTMLElement; promise: HTMLElement; save: () => void }> {
   const [meta, juzOf] = await Promise.all([loadMeta(), surahJuz()]);
   let start: Start = pathStart(), whole = hifzWhole(), chunk: ChunkSize = pathChunk();
   let mins = hifzMinutes() || 10;
@@ -196,24 +196,36 @@ export async function openHifzGoal(first = false) {
     const left = leftOf(sc.surahs, meta);
     promise.textContent = left.some((x) => x.ayat) ? lt('learn.hg.promise', { scope: sc.name(meta), date: dateIn(daysLeft(left, mins)), n: mins }) : lt('learn.ht.held', { scope: sc.name(meta) });
   }
-  const save = h('button', { class: 'hg-save', type: 'button', onclick: () => {
-    haptic(20);
+  paint();
+  const save = () => {
     setPath(start, chunk);
     setHifzGoal(mins, whole);
+    markHifzAsked();
     setGoals({ ...goals(), lessons: lessonsFor(mins) });
-    d.close();
-  } }, lt('learn.hg.save'));
+  };
+  const el = h('div', { class: 'hg-form' },
+    h('h3', {}, lt('learn.hg.what')), kindBox,
+    h('h3', {}, lt('learn.hg.time')), minBox,
+    h('h3', {}, lt('learn.chunkTitle')), chunkBox);
+  return { el, promise, save };
+}
+
+/** What the character asks in the onboarding before the form. */
+export const hifzAskLine = () => lt('learn.hg.firstSub');
+
+/** "Your hifz goal" as a sheet (Goals → Edit hifz goal, and once for existing learners). */
+export async function openHifzGoal(first = false) {
+  if (document.querySelector('.hg[open]')) return;
+  const f = await hifzGoalForm();
+  const save = h('button', { class: 'hg-save', type: 'button', onclick: () => { haptic(20); f.save(); d.close(); } }, lt('learn.hg.save'));
   const d = h('dialog', { class: 'sheet bottom hg', 'aria-label': lt('learn.hg.title') },
     h('div', { class: 'sheet-head' }, h('h2', {}, lt('learn.hg.title')), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')),
     h('p', { class: 'muted' }, lt(first ? 'learn.hg.firstSub' : 'learn.hg.sub')),
-    h('h3', {}, lt('learn.hg.what')), kindBox,
-    h('h3', {}, lt('learn.hg.time')), minBox,
-    h('h3', {}, lt('learn.chunkTitle')), chunkBox,
-    h('div', { class: 'hg-foot' }, promise, save));
+    f.el,
+    h('div', { class: 'hg-foot' }, f.promise, save));
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   window.addEventListener('hashchange', () => d.close(), { once: true });
-  paint();
   document.body.append(d);
   d.showModal();
 }

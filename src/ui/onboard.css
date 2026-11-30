@@ -116,3 +116,8 @@ html.lite .ob-sky { display: none; }
 .s-heard .ob-opt { padding: 9px 12px; }
 .s-heard .ob-ic { width: 40px; height: 40px; border-radius: 12px; }
 .ob-safe { margin-top: auto; text-align: center; }
+
+/* The hifz goal's questions in the conversation (owner 2026-11-30): the Goals sheet's form, on the page. */
+.ob-hifz { display: grid; gap: 4px; padding-bottom: 8px; }
+.ob-hifz .spinner { justify-self: center; margin: 24px; }
+.ob-hifz .hg-promise { margin-top: 14px; }

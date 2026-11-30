@@ -32,7 +32,7 @@ import { recentPages } from '../data/history';
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { daysText, lang, locale, setLang, surahName, t, type Key, uiRef } from '../i18n';
 import { LANGS } from '../i18n/langs';
-import { h, haptic, toast } from './dom';
+import { h, haptic, listenWhile, toast } from './dom';
 import { mt } from '../i18n/moments';
 import { flame, flameTier } from './flame';
 import { isFireDay } from '../data/fireDays';
@@ -1492,13 +1492,33 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     const hadithSlot = h('div', { class: 'me-hadith-slot' });
     void import('./hadith').then((m) => hadithSlot.replaceChildren(m.hadithDayCard()));
     root.classList.add('goals-home');
+    // The streak stays the first thing seen (owner 2026-11-30): a gold-rimmed pill in the top bar (live flame, the
+    // days, this week's seven dots) while the goals take the top of the page; the full sky card sits under them.
+    const pill = h('a', { class: 'gl-streak', href: '#/me/streak' });
+    let pillSig = '';
+    const paintPill = () => {
+      const st = streak();
+      const sig = JSON.stringify([st.days, st.litToday, st.week.map((w) => w.state), document.documentElement.dataset.theme]);
+      if (sig === pillSig) return;
+      pillSig = sig;
+      pill.setAttribute('aria-label', `${mpt('mp.streak')}: ${st.days}`);
+      pill.classList.toggle('lit', st.litToday);
+      pill.replaceChildren(flame(flameTier(Math.max(1, st.days), st.litToday || st.days === 0), 30),
+        h('b', {}, String(st.days)),
+        h('span', { class: 'gl-dots', 'aria-hidden': 'true' }, ...st.week.map((w) => h('i', { class: w.state }))));
+    };
+    paintPill();
+    listenWhile(root, window, 'journey-changed', paintPill);
     root.append(
       h('header', { class: 'topbar' },
         h('div', { class: 'brand' }, h('h1', {}, t('tab.goals'))),
+        pill,
         lightChip(),
         inboxBell()),
-      prayerStrip, hero, syncLine, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, waitRow,
-      hifzSlot, claimSlot, nextBox, goalsBox, duaBox, duaAsk, ayahSlot, hadithSlot,
+      // The tab is called Goals, so what to do today comes first (owner 2026-11-30): today's hifz, prizes waiting and
+      // the goals, then the streak, Next up and the du'a lanterns; prayer line, notes and the day's cards below.
+      hifzSlot, waitRow, claimSlot, goalsBox, hero, syncLine, nextBox, duaBox, duaAsk,
+      prayerStrip, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, ayahSlot, hadithSlot,
       tabBar('goals'));
     if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });
   } else {

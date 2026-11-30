@@ -37,7 +37,7 @@
 /* The hifz goal (openHifzGoal): what, minutes a day, lesson size, and the date that follows. */
 .ht-edit { justify-self: start; }
 .hg { max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; }
-.hg h3 { margin: 16px 0 8px; font: 800 15px var(--ui-round); color: var(--muted); }
+.hg-form h3 { margin: 16px 0 8px; font: 800 15px var(--ui-round); color: var(--muted); }
 .hg-opts { display: grid; gap: 8px; }
 .hg-opt-wrap { display: grid; gap: 8px; }
 .hg-opt {
