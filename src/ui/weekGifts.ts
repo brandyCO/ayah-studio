@@ -6,14 +6,16 @@
 // shop, the room or the wardrobe plays that unlock moment after it. Data: src/data/weekGift.ts.
 import { flare } from './flare';
 import './weekGifts.css';
-import { claimGift, giftsOn, giftView, jumuahPiece, lanternsLit, lanternsNeed, type Prize } from '../data/weekGift';
+import { claimGift, giftId, giftsOn, giftView, jumuahPiece, lanternsLit, lanternsNeed, type Prize } from '../data/weekGift';
 import { daysOpened, markRevealed, type Reveal } from '../data/reveal';
-import { firstSyncPending, syncNow } from '../cloud/sync';
+import { firstSyncPending, onSyncStatus, syncNow } from '../cloud/sync';
+import { account } from '../cloud/auth';
+import { whenQuiet } from '../quiet';
 import { fe } from '../i18n/front';
 import { locale } from '../i18n';
 import { rt } from '../i18n/ranks';
 import { chestArt, chestTier } from './chest';
-import { h, haptic } from './dom';
+import { h, haptic, toast } from './dom';
 import { freezeArt } from './flat';
 import { icon } from './icons';
 import { popIn, reduced, rise, squash, stagger } from './juice';
@@ -165,7 +167,20 @@ export function openWeekGifts(stamp?: number, after?: () => void) {
   if (!giftsOn(daysOpened(), firstSyncPending())) { void syncNow(); return; }
   const v = giftView();
   const close = () => { haptic(8); d.close(); };
+  let taking = false;
   const claim = async (tile: HTMLElement) => {
+    // Signed in, the tile is taken on the account first (src/together/weekGiftAccount.ts): a day this account took on
+    // another phone or before a reinstall is refused there and shows as taken here, without crediting it again.
+    const g = giftId();
+    if (!g || taking) return;
+    taking = true;
+    try {
+      const acc = await import('../together/weekGiftAccount');
+      if (await acc.takeOnAccount(g.id, g.day) === 'taken') { toast(fe('wg.taken')); d.close(); openWeekGifts(); return; }
+    } catch (e) {
+      toast(fe(e && typeof e === 'object' && 'offline' in e ? 'wg.offline' : 'wg.failed'));
+      return;
+    } finally { taking = false; }
     const got = claimGift();
     if (!got) return;
     haptic(14);
@@ -236,17 +251,38 @@ export function weekGiftCard(): HTMLElement | '' {
     v.ready ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : icon('right', 18));
 }
 
-/** When the app opens (and on each return, once a day at most per launch): the calendar, while today's gift waits. */
+/** Signed in: resolves once this launch's sync round has finished (ok, failed or offline); at most 20 s. */
+function afterSync(): Promise<void> {
+  if (!account()) return Promise.resolve();
+  return new Promise((res) => {
+    let stop: (() => void) | null = null;
+    const done = () => { clearTimeout(t); queueMicrotask(() => stop?.()); res(); };
+    const t = setTimeout(done, 20e3);
+    stop = onSyncStatus((st) => { if (st.state === 'ok' || st.state === 'error' || st.state === 'offline') done(); });
+  });
+}
+
+/** When the app opens (and on each return, once a day at most per launch): the calendar, while today's gift waits.
+ *  Never in the app's first seconds (Marwan 2026-11-30): signed in it waits until this launch's sync has finished
+ *  and the account's calendar has been read (another phone may have taken today's tile), then for a quiet moment. */
 let shownDay = '';
+let waiting = false;
 export function maybeWeekGifts(tries = 4) {
-  if (!giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready) return;
+  if (waiting) return;
   const day = new Date().toDateString();
   if (shownDay === day) return;
-  const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul');
-  if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
-  shownDay = day;
-  // When the phone has a moment to spare (the app's own start comes first), at most 2.5 s later.
-  const open = () => { if (!document.querySelector('dialog[open], .cel, .ul') && !document.hidden) openWeekGifts(); else shownDay = ''; };
-  if ('requestIdleCallback' in window) requestIdleCallback(open, { timeout: 2500 }); else setTimeout(open, 300);
+  waiting = true;
+  void afterSync().then(async () => {
+    if (account() && !(await import('../together/weekGiftAccount').then((m) => m.pullAccountGifts()))) { waiting = false; return; }
+    waiting = false;
+    if (!giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day) return;
+    const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul');
+    if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
+    shownDay = day;
+    // At a quiet moment (no sheet, moment or touch in the last 1.5 s; src/quiet.ts), at most 8 s later.
+    whenQuiet(() => {
+      if (!document.querySelector('dialog[open], .cel, .ul') && !document.hidden && giftView().ready) openWeekGifts(); else shownDay = '';
+    }, 600, 8000);
+  });
 }
 

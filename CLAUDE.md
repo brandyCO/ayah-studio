@@ -2634,7 +2634,12 @@ duas/reflections section in Me.
       streak repair anywhere): Sat 20 Light, Sun a lamp refill (`giftLamps()`), Mon 30, Tue Double Light for the next 3 chests
       on Me (`useBoost()`, localStorage `lightBoost`), Wed 40, Thu lamps, Fri 150 + six lanterns lit by Sat → Thu; all six (days
       before the calendar began not asked) → the week's **Jumu'ah frame** (`JUMUAH` fr:20–25 in turn, +100 Light if owned; shop →
-      Only to win, `wg.jmHow`) and a streak freeze. Migration `20261124200000_jumuah_frames.sql` (frames 0–25). Still to do: a
+      Only to win, `wg.jmHow`) and a streak freeze. Migration `20261124200000_jumuah_frames.sql` (frames 0–25). **On the account** (Marwan 2026-11-30): signed in, each tile taken
+      is recorded in `week_gift_claims` (migration `20261130200000_week_gift_claims.sql`, `week_gift_claim(g, d)`: first week in
+      order, one a local day; weekly only today's tile of a Saturday's week; pgTAP `week_gift_claims.test.sql` 16) before it is
+      credited, and read back (`week_gift_claims_mine`, `applyAccount()`) before the calendar shows, so another phone or a reinstall
+      never takes a day again (`src/together/weekGiftAccount.ts`); the pop-up waits for this launch's sync round, the account read
+      and a quiet moment (`whenQuiet`), never the app's first seconds. Still to do: a
       Thursday evening note; the rest of the collection's art once the owner picks a style
 - [x] M34 A hadith with every prayer reminder (owner request 2026-11-28): each adhan notification carries an authentic hadith
       (HadeethEnc.com, the Encyclopedia of Translated Prophetic Hadiths: scholar-graded, human translations; only records whose
