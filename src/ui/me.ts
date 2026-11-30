@@ -1519,10 +1519,33 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     const profHost = h('div', { class: 'me-prof' }, ...local());
     root.classList.add('me-profile');
     root.append(profHost, wardrobeSlot, giftSlot, doors, seasonCard() ?? '', tabBar('me'));
-    const mountProf = () => void (account() ? import('./friends').then((m) => m.mountMyProfile(profHost, [inboxBell(), gear()])) : Promise.resolve(false))
-      .then((ok) => { if (!ok && !profHost.contains(hero)) profHost.replaceChildren(...local()); }).catch(() => {});
+    // Signed in, the profile is coming (its row is asked of the server while the account settles after a start): a
+    // profile-shaped placeholder holds its place, never the streak card, which used to show first and then swap
+    // (owner 2026-11-30). A few tries a little apart; only when they all fail (not in Ranks yet, offline) does the
+    // character's card stand in.
+    const waiting = () => [h('header', { class: 'topbar' }, h('div', { class: 'brand' }, h('h1', {}, t('me.title'))), lightChip(), inboxBell(), gear()),
+      h('section', { class: 'me-card me-prof-wait skel', 'aria-busy': 'true' },
+        h('span', { class: 'skel-dot' }), h('span', { class: 'skel-bar' }), h('span', { class: 'skel-bar short' }),
+        h('span', { class: 'me-prof-wait-row' }, h('span', { class: 'skel-bar' }), h('span', { class: 'skel-bar' }), h('span', { class: 'skel-bar' })))];
+    let profTry = 0, profT = 0, profFailed = false;
+    const mountProf = (attempt = 0): void => {
+      clearTimeout(profT);
+      const mine = ++profTry;
+      if (!account()) { if (!profHost.contains(hero)) profHost.replaceChildren(...local()); return; }
+      if (!profFailed && !profHost.querySelector('.fr-inline, .me-prof-wait')) profHost.replaceChildren(...waiting());
+      void import('./friends').then((m) => m.mountMyProfile(profHost, [inboxBell(), gear()])).catch(() => false).then((ok) => {
+        if (mine !== profTry) return;
+        if (ok) { profFailed = false; return; }
+        if (attempt < 3 && navigator.onLine !== false) { profT = window.setTimeout(() => mountProf(attempt + 1), [1200, 3000, 6000][attempt]); return; }
+        profFailed = true;
+        if (!profHost.contains(hero)) profHost.replaceChildren(...local());
+      });
+    };
+    const onArrived = () => { if (!profHost.querySelector('.fr-inline')) mountProf(); };
+    window.addEventListener('sync-arrived', onArrived);
     mountProf();
-    offProf = onAccount(() => mountProf());
+    const offAcc = onAccount(() => mountProf());
+    offProf = () => { offAcc(); clearTimeout(profT); window.removeEventListener('sync-arrived', onArrived); };
     root.addEventListener('screen-shown', () => { if (!profHost.querySelector('.fr-inline')) mountProf(); });
 
     // Quieter Me (front-end backlog): of the extra cards that come and go (the week's story, a new app icon, the

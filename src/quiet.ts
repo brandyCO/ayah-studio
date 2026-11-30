@@ -8,7 +8,7 @@ if (typeof window !== 'undefined') {
   }
 }
 /** True while something is animating in front of the person or they touched the screen in the last 1.5 s. */
-export const busyNow = () => performance.now() - lastInput < 1500 || !!document.querySelector('dialog[open], .cel, .ul');
+export const busyNow = () => performance.now() - lastInput < 1500 || !!document.querySelector('dialog[open], .cel, .ul, .rw');
 
 /** Runs `fn` after `ms` at the next idle, quiet moment; `maxWait` (ms) runs it anyway after that long. */
 export function whenQuiet(fn: () => void, ms = 0, maxWait = Infinity) {

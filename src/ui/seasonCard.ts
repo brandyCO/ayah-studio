@@ -71,7 +71,7 @@ export async function scheduleSeasonReminders(): Promise<void> {
 // --- the first-day teaser ---
 /** A new user: today is the only day the app was opened (after the account's days were merged in). */
 const firstDay = () => Object.values(allDays()).filter((r) => r.o).length <= 1;
-const busy = () => !!document.querySelector('dialog[open]') || /^#\/(reel|kids)/.test(location.hash) || document.hidden;
+const busy = () => !!document.querySelector('dialog[open], .rw, .cel, .ul') || /^#\/(reel|kids)/.test(location.hash) || document.hidden;
 
 /** App start: the season's reminders and notification taps, and the teaser once the account has synced. */
 export function initSeason() {
