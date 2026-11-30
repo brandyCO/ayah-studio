@@ -204,7 +204,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     if (flaw) btn.setAttribute('aria-label', `${btn.getAttribute('aria-label')} · ${lt('learn.flawlessMark')}`);
     // A lesson's coin carries its ayat, so the path reads like the surah.
     const range = st.kind === 'new' ? h('span', { class: 'lp-range', 'aria-hidden': 'true' }, st.range[0] === st.range[1] ? String(st.range[0]) : `${st.range[0]}–${st.range[1]}`) : '';
-    wrap.append(h('div', { class: 'lp-nodewrap' }, lead ? h('span', { class: `lp-ring hue-${hue}`, 'aria-hidden': 'true' }) : '', btn, range,
+    wrap.append(h('div', { class: 'lp-nodewrap' }, st.state === 'current' ? h('span', { class: `lp-ring hue-${hue}`, 'aria-hidden': 'true' }) : '', btn, range,
       flaw ? h('span', { class: 'lp-flaw', 'aria-hidden': 'true' }, svg(G.star, 14)) : '',
       just && !still() ? burst() : ''));
     if (st.kind !== 'new') wrap.append(h('span', { class: 'lp-cap' }, label));
@@ -390,19 +390,6 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       earned?.s === m.n ? hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked') : flattenSvg(hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked')), h('span', { class: 'lp-cap' }, cap));
   }
 
-  /** The surah's scene beside its steps (owner 2026-11-30, like the pictures beside Duolingo's path): its own motif,
-   *  grey and still while the unit is locked, in its colour and gently alive once the path reaches it. It sits in the
-   *  space the path's sway leaves free, never beside the step to do now (the character stands there). */
-  function sceneBeside(steps: HTMLElement[], u: PathUnit, s: number) {
-    if (steps.length < 2) return;
-    const k = [2, 6, 1, 5, 3, 7].find((i) => i < steps.length && !steps[i].classList.contains('is-current') && SWAY[i % SWAY.length] !== 0);
-    if (k == null) return;
-    const open = u.steps.some((x) => x.state !== 'locked');
-    const side = SWAY[k % SWAY.length] > 0 ? 'left' : 'right';
-    steps[k].append(h('span', { class: `lp-scene ${side}${open ? ' open' : ' locked'}`, 'aria-hidden': 'true' },
-      h('span', { class: 'lp-scene-in' }, motifEl(s), h('i', {}), h('i', {}), h('i', {}))));
-  }
-
   /** A surah's unit. Reviews that are due come first, in their own blue block, so the banner and the step under it
    *  are always the same surah (owner report 2026-11-24: "Al-Faatiha" over "Review Al-Israa" was confusing). */
   function unitEl(u: PathUnit): HTMLElement[] {
@@ -434,7 +421,6 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       if (lead) leadDone = true;
       steps.push(nodeFor(st, i++, m, lead));
     }
-    sceneBeside(steps, u, m.n);
     const box = h('section', { class: 'lp-unit', style: themeVars(m.n), 'aria-label': `${kicker} · ${surahName(m)}` }, banner, h('div', { class: 'lp-steps' }, ...steps));
     const fresh = steps.filter((w) => w.classList.contains('just')).length;
     if (fresh && !still() && u.steps.length) {
