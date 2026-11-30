@@ -142,7 +142,7 @@ export function hifzToday(opts: HifzTodayOpts = {}): HTMLElement {
   function maybeAsk() {
     if (hifzAsked() || !card.isConnected) return;
     const scr = card.closest('.screen-kept, .screen-warm');
-    if (scr || document.hidden || document.querySelector('dialog[open], .cel, .rw, .ul')) { setTimeout(maybeAsk, 1500); return; }
+    if (scr || document.hidden || document.querySelector('dialog[open], .cel, .rw, .ul, .gd')) { setTimeout(maybeAsk, 1500); return; }
     markHifzAsked();
     void openHifzGoal(true);
   }

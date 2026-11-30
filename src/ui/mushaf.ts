@@ -17,7 +17,6 @@ import { h, toast } from './dom';
 import { locale, surahName, t, uiRef } from '../i18n';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { markTourSeen, tourSeen } from './prefs';
-const showTour = (done?: () => void) => void import('./tour').then((m) => m.showTour(done));
 import { tafsirToggle } from './tafsir';
 import { applyTimeTint, crescent, fillToday, paintMarks, ramadanDay, registerMarks, registerToday } from './living';
 import { attachPlayer, loadPlayer, playerActive, replayPosition } from './playerHub';
@@ -880,7 +879,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   else if (intent === 'pick') pickHint();
   // From Settings (the old ☰ menu's reading items live there now).
   else if (intent === 'bookmarks') openBookmarks();
-  else if (intent === 'tour') showTour();
+  else if (intent === 'tour') void import('./guide').then((m) => m.startGuide(true));
   else if (intent === 'ramadan') void import('./ramadan').then((x) => x.openRamadan(ramadanCtx!));
   else if (intent === 'reflections') void openReflections(meta, (s, a) => {
     go(mushaf.pageOf(s, a));

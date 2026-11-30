@@ -280,7 +280,12 @@ export function openOnboarding() {
     keepProgress(null);
     window.clearTimeout(typing);
     d.classList.add('out');
-    setTimeout(() => { d.close(); if (pathMode() && !location.hash.startsWith('#/learn')) location.hash = '#/learn'; }, reduced() ? 0 : 300);
+    setTimeout(() => {
+      d.close();
+      if (pathMode() && !location.hash.startsWith('#/learn')) location.hash = '#/learn';
+      // Then the guided tour through the tabs, once (owner request 2026-11-30).
+      else void import('./guide').then((m) => setTimeout(() => m.startGuide(), 500));
+    }, reduced() ? 0 : 300);
   };
   const next = () => {
     const s = screens[i];

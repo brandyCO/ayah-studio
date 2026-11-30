@@ -93,6 +93,11 @@ function prebuildTabs() {
   const next = (k: number) => { if (k < keys.length) whenQuiet(() => void prebuild(keys[k]).then(() => next(k + 1)), k ? 1500 : 2500); };
   next(0);
 }
+// The guided tour (src/ui/guide.ts) asks for the tab it shows next, so its tap opens a ready screen.
+window.addEventListener('prebuild-tab', (e) => {
+  const k = (e as CustomEvent<string>).detail;
+  if (k === 'me' || k === 'goals' || k === 'ranks') void prebuild(k);
+});
 /** Puts `els` in #app in place of what was shown, leaving the kept (hidden) tab screens in it. */
 function replaceScreens(...els: HTMLElement[]) {
   const keep = new Set([...alive.values()].map((v) => v.el));
