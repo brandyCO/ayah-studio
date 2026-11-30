@@ -44,7 +44,7 @@ import { badgeArt } from './badge';
 import { goMushaf, tabBar } from './tabs';
 import { lightChip, star } from './lightChip';
 import { wallet } from '../data/garden';
-import { lastRead, setReaderMode } from './prefs';
+import { lastRead, pathMode, setPathMode, setReaderMode } from './prefs';
 import { setTimeTint, timeTintOn } from './living';
 import { currentTranslation, setTranslation, translationInfo } from '../data/translations';
 import { accountLabel } from './account';
@@ -207,6 +207,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   // #/me/challenges is the goals screen on its Challenges tab.
   if (at === 'challenges') { goalTab = 'ch'; at = 'goals'; }
   const page = (ME_PAGES as readonly string[]).includes(at ?? '') ? at as MePage : undefined;
+  // The Goals tab (#/goals, owner decision 2026-11-30): the streak, Today's hifz and the goals, built from Me's own
+  // live sections. Me itself keeps the character, the ayah of the day and its doors.
+  const gh = at === '@goals';
   // Sent here to a tab (the inbox's friend challenges): open on it.
   try { const v = sessionStorage.getItem('meGoalTab'); if (v === 'ch' || v === 'week' || v === 'day') { goalTab = v; sessionStorage.removeItem('meGoalTab'); } } catch { /* ignore */ }
   const meta = await loadMeta();
@@ -424,7 +427,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   let streakPlaying = false;
   const maybeStreak = () => {
     const s = streak();
-    if (page || streakPlaying || !s.litToday || s.days < 1 || document.hidden || root.classList.contains('screen-kept')) return;
+    if (page || !gh || streakPlaying || !s.litToday || s.days < 1 || document.hidden || root.classList.contains('screen-kept')) return;
     let seen = '';
     try { seen = localStorage.getItem('flameSeen') ?? ''; } catch { /* ignore */ }
     if (seen === dayKey()) return;
@@ -1459,6 +1462,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   root.addEventListener('touchmove', onMove, { passive: true });
   root.addEventListener('touchend', onUp);
 
+  let offProf = () => {};
   if (page === 'room') {
     root.classList.add('me-room-screen');
     root.append(roomSlot);
@@ -1477,23 +1481,50 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         lightChip()),
       h('div', { class: `me-page me-page-${page}` }, ...content),
       tabBar('me'));
-  } else {
+  } else if (gh) {
     paintAsk();
+    const hifzSlot = h('div', { class: 'ht-slot' });
+    void import('./hifzToday').then((m) => hifzSlot.replaceChildren(m.hifzToday()));
     // Ayah of the day: today's (everyone) and My ayah (src/ui/ayahCards.ts, its own chunk).
     const ayahSlot = h('div', { class: 'me-ayah-slot' });
     void import('./ayahCards').then((m) => ayahSlot.replaceChildren(m.ayahCard()));
     // Hadith of the day (owner request 2026-11-28): one authentic hadith a day from this user's own order (src/ui/hadith.ts).
     const hadithSlot = h('div', { class: 'me-hadith-slot' });
     void import('./hadith').then((m) => hadithSlot.replaceChildren(m.hadithDayCard()));
+    root.classList.add('goals-home');
     root.append(
       h('header', { class: 'topbar' },
-        h('div', { class: 'brand' }, h('h1', {}, t('me.title'))),
+        h('div', { class: 'brand' }, h('h1', {}, t('tab.goals'))),
         lightChip(),
-        inboxBell(),
-        h('a', { class: 'icon-btn me-gear', href: '#/me/settings', 'aria-label': t('me.settings'), title: t('me.settings') }, icon('gear', 22))),
-      prayerStrip, hero, syncLine, safeCard, dayCard() ?? nextBox, revealCard(dressUp), comingSlot(), storySlot, waitRow, wardrobeSlot, claimSlot, giftSlot, goalsBox, duaBox, duaAsk, ayahSlot, hadithSlot, doors, seasonCard() ?? '',
-      tabBar('me'));
+        inboxBell()),
+      prayerStrip, hero, syncLine, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, waitRow,
+      hifzSlot, claimSlot, nextBox, goalsBox, duaBox, duaAsk, ayahSlot, hadithSlot,
+      tabBar('goals'));
     if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });
+  } else {
+    // Goals moved to their own tab: a goal note or a Claim sent here opens them there.
+    try { if (sessionStorage.getItem('meFocus') === 'claim') { location.hash = '#/goals'; } } catch { /* ignore */ }
+    // Me is your profile (owner decision 2026-11-30): followers, following, friends, badges, your room; the same page
+    // others see. Until there is one (signed out, or not in Ranks yet) the character's card stands in its place.
+    const gear = () => h('a', { class: 'icon-btn me-gear', href: '#/me/settings', 'aria-label': t('me.settings'), title: t('me.settings') }, icon('gear', 22));
+    const local = () => [h('header', { class: 'topbar' },
+      h('div', { class: 'brand' }, h('h1', {}, t('me.title'))),
+      lightChip(),
+      inboxBell(),
+      gear()), hero, safeCard,
+      account() ? '' : h('section', { class: 'me-card me-prof-in' },
+        h('span', { class: 'me-ask-ic', 'aria-hidden': 'true' }, icon('users', 22)),
+        h('div', {}, h('b', {}, t('me.profTitle')), h('p', { class: 'muted small' }, t('me.profSub'))),
+        h('button', { class: 'primary brand-btn', type: 'button', onclick: () => openAccount() }, t('acc.signInToSync')))];
+    const profHost = h('div', { class: 'me-prof' }, ...local());
+    root.classList.add('me-profile');
+    root.append(profHost, wardrobeSlot, giftSlot, doors, seasonCard() ?? '', tabBar('me'));
+    const mountProf = () => void (account() ? import('./friends').then((m) => m.mountMyProfile(profHost, [inboxBell(), gear()])) : Promise.resolve(false))
+      .then((ok) => { if (!ok && !profHost.contains(hero)) profHost.replaceChildren(...local()); }).catch(() => {});
+    mountProf();
+    offProf = onAccount(() => mountProf());
+    root.addEventListener('screen-shown', () => { if (!profHost.querySelector('.fr-inline')) mountProf(); });
+
     // Quieter Me (front-end backlog): of the extra cards that come and go (the week's story, a new app icon, the
     // season ahead, the du'a-notes ask, the widget hint) only the most useful one shows at a time; the rest wait
     // for another visit. Ramadan itself (a live season card) is never held back.
@@ -1526,6 +1557,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   // Opened from a goal note (banner or notification): bring the waiting Claim into view and let it glow. From the
   // Notifications screen's Claim (meFocusId: that goal's chest, or `b:{badge}`), it opens at once (owner 2026-11-26).
   const focusClaim = () => {
+    if (!gh && !page) return; // Me's own home has no goals now: the Goals tab takes it
     try {
       if (sessionStorage.getItem('meFocus') !== 'claim') return;
       sessionStorage.removeItem('meFocus');
@@ -1585,12 +1617,12 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   }
   const leaveY = () => scrollY;
   return () => {
-    if (!page && location.hash.startsWith('#/me/')) {
+    if (!page && !gh && location.hash.startsWith('#/me/')) {
       try { sessionStorage.setItem('meScroll', String(Math.round(leaveY()))); } catch { /* ignore */ }
     }
     document.removeEventListener('close', onClose, true);
     offSync();
-    offAcct(); offGiftAcct(); window.removeEventListener('gifts-changed', onGifts);
+    offAcct(); offGiftAcct(); offProf(); window.removeEventListener('gifts-changed', onGifts);
     clearInterval(syncTick);
     window.removeEventListener('journey-changed', onArrive);
     clearInterval(tick);
@@ -1639,7 +1671,11 @@ export function showMeSettings(root: HTMLElement, at?: string): () => void {
           h('button', { class: 'menu-item', onclick: () => goMushaf('reflections') }, icon('pen', 18), t('menu.reflections')),
           h('button', { class: 'menu-item', onclick: openTranslations }, icon('globe', 18), t('menu.translation', { name: translationInfo(currentTranslation()).translator })),
           h('button', { class: 'menu-item', 'aria-pressed': String(timeTintOn()), onclick: () => { setTimeTint(!timeTintOn()); paint(); } },
-            icon('clock', 18), t('menu.timeTint', { state: t(timeTintOn() ? 'menu.on' : 'menu.off') }))),
+            icon('clock', 18), t('menu.timeTint', { state: t(timeTintOn() ? 'menu.on' : 'menu.off') })),
+          // Journey mode (owner decision 2026-11-30): the first tab becomes My path.
+          h('button', { class: 'menu-item', 'aria-pressed': String(pathMode()), onclick: () => { setPathMode(!pathMode()); haptic(); paint(); toast(t(pathMode() ? 'set.pathOn' : 'set.pathOff')); } },
+            icon('sprout', 18), t('set.pathMode', { state: t(pathMode() ? 'menu.on' : 'menu.off') }))),
+        h('p', { class: 'muted small' }, t('set.pathHelp')),
         h('b', { class: 'set-label' }, t('me.pageTime')),
         h('p', { class: 'muted small' }, t('me.pageTimeHelp')),
         chips(PAGE_TIMES, (x) => x === pageSeconds(), timeLabel, (x) => setPageSeconds(x)),

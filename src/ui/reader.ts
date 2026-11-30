@@ -34,6 +34,7 @@ export async function showReader(root: HTMLElement, n: number, focusAyah?: numbe
       c.classList.toggle('sel-last', on && k === sel!.hi);
     }),
     onReflect: (x) => { sel.clear(); void openReflection(meta, x.surah, x.lo); },
+    onMemorise: (x) => { sel.clear(); location.hash = `#/learn/${x.surah}/m${x.lo}-${x.hi}`; },
   });
 
   root.append(

@@ -61,7 +61,7 @@ function baseView(e: NEntry, w: Words, waiting: Set<string>): NView {
     case 'level': return { icon: 'sparkle', title: nt('nt.level', { n: d.n ?? 1 }), sub: nt('nt.levelSub'), ...nav('#/me/level') };
     case 'fire': return { icon: 'flame', title: nt('nt.fire', { n: d.n ?? 0 }), sub: nt('nt.fireSub'), ...nav('#/me/streak') };
     case 'chestCh': return { icon: 'swords', title: nt('nt.chestCh', { name }), sub: wait ? nt('nt.chestSub') : undefined, act: wait ? nt('nt.claim') : undefined, ...toChallenges };
-    case 'pact': return { icon: 'moon', title: nt('nt.pact'), act: wait ? nt('nt.claim') : undefined, ...nav('#/me') };
+    case 'pact': return { icon: 'moon', title: nt('nt.pact'), act: wait ? nt('nt.claim') : undefined, ...nav('#/goals') };
     // Open plays the gift right here (owner 2026-11-23: it used to send people to Me, where they did not see it).
     case 'gift': return { icon: 'gift', title: ((d.n ?? 1) > 1 ? nt('nt.giftN', { n: d.n ?? 1 }) : nt('nt.gift1')), act: wait ? nt('nt.open') : undefined,
       go: () => void import('./giftOpen').then((m) => m.openWaitingGifts()), to: { hash: '#/me', run: 'gifts' } };

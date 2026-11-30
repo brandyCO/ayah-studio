@@ -2865,6 +2865,22 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       **Each surah its own theme** (`src/ui/surahTheme.ts`): a colour on its banner, steps and Continue, and a quiet white motif
       from its name only (Al-Kahf a cave, An-Nahl honeycomb, Al-Qamar a moon…; others a geometric pattern), never an
       interpretation. The juz gate is an SVG arch with a lantern (`juzGateArt()`)
+- [x] **Goals tab, My path, Memorise on Read, Me as profile** (owner decisions 2026-11-30, thread "Make the Learn tab irresistible"):
+      tab bar **Read · Goals · Create · Ranks · Me**. `#/goals` (`showMe(root, '@goals')`, kept like the other tab roots) holds
+      the streak, prayer line, gifts, **Today's hifz** (`src/ui/hifzToday.ts`: due reviews first with their Hifz badges, the next
+      new ayat, a page needing revision, a ring of today's lessons, "you will hold {scope} by about {date}" at this pace), claims,
+      Next up, goals, du'a lanterns and the ayah of the day; `#/me/goals` and `#/me/challenges` lead there. **Journey mode**
+      (Me → ⚙ → Reading → Learn on a path, localStorage `learnPathMode`, off by default; offered on the onboarding's answer to
+      Memorise): the first tab becomes **My path** (`#/learn`, also where the app opens) and the path has a mushaf button.
+      **Memorise** in the selection bar (mushaf + translation view) opens a lesson on exactly those ayat
+      (`#/learn/{s}/m{a}-{b}`; ayat past where the surah's path stands are a free practice that adds memorised ayat and Light
+      but never moves the path). **Me is the user's profile** (`mountMyProfile()` in `friends.ts`: the same page others see,
+      inline; signed out: a sign-in card) with the wardrobe, gifts, Stats / Library doors. **Path finish pass**: lesson coins carry
+      their ayat, gold dots trail the walked steps, a step done since the path was last shown (`lpSeen` in sessionStorage)
+      springs into gold with a wave and sparks and sends a light on to the step to do now, its banner bar fills (scaleX), the
+      START bubble shows the streak (dim until today's flame is lit), reviews wear their Hifz badge; transform / opacity only,
+      held while a sheet covers the path, still in old-phone mode and with reduced motion. `scripts/speed-bench.mjs` takes
+      `TABS=` and `LITE=` and reports each tab switch's longest task
 - [ ] Tested by the owner on the phone (the path, a lesson with audio, quick tasmi', reviews)
 - [ ] Next (plan doc "Learn tab: the 114 trees"): Mukhtasar fruit lessons (licence first), gardens sized by pages with
       joined juz (Al-Baqarah 1–3), tree close-up, Light buys decorations only

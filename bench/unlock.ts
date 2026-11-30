@@ -19,7 +19,15 @@ if (q.get('prof')) {
     friend: me ? undefined : { streak: 23, meToday: true, themToday: true }, follow: { on: true, back: true, followers: 128, following: 64 },
     badges: { top: ['streak-4', 'pages-3', 'juz-2', 'dhikr-3', 'listen-1', 'hz18-4', 'hz67-2', 'hzc12-0'], n: 41 }, cups: [1, 2, 3] };
   try { if (q.get('cold')) localStorage.removeItem('rankProfiles'); else localStorage.setItem('rankProfiles', JSON.stringify({ p: { p1: p } })); } catch { /* */ }
-  void import('../src/ui/friends').then((m) => m.openProfile({ ...p, score: 0 } as never));
+  if (q.get('inline')) {
+    // ?prof=me&inline=1: your profile as the Me tab draws it.
+    const host = document.createElement('div');
+    const screen = document.createElement('div');
+    screen.className = 'screen screen-me me-profile';
+    screen.append(host);
+    document.getElementById('app')?.append(screen) ?? document.body.append(screen);
+    void import('../src/ui/friends').then((m) => m.openProfile({ ...p, score: 0 } as never, () => {}, undefined, { host }));
+  } else void import('../src/ui/friends').then((m) => m.openProfile({ ...p, score: 0 } as never));
 } else if (q.get('shop')) {
   // ?shop=1 the shop (bench: scripts in the speed pass).
   void import('../src/ui/shop').then((m) => m.openShop());

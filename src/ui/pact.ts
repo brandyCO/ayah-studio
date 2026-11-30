@@ -78,7 +78,7 @@ export async function showPactInvite(root: HTMLElement, code: string): Promise<(
   root.append(h('header', { class: 'topbar' }, h('div', { class: 'brand' }, h('h1', {}, akt('bp.title')))), box, tabBar('me'));
   const p = await pactPreview(code).catch(() => null);
   if (!p) { box.replaceChildren(h('p', {}, akt('bp.bad'))); return () => {}; }
-  const done = () => { location.hash = '#/me'; };
+  const done = () => { location.hash = '#/goals'; };
   const go = async () => {
     try { await joinPact(code); } catch (e) { toast((e as Error).message); return; }
     done();
@@ -89,7 +89,7 @@ export async function showPactInvite(root: HTMLElement, code: string): Promise<(
     h('h2', {}, akt('bp.inviteTitle', { name: who })),
     h('p', { class: 'muted' }, p.open || p.joined ? akt('bp.inviteSub') : akt('bp.closed')),
     p.joined ? h('button', { class: 'primary brand-btn', onclick: done }, akt('bp.see'))
-      : !p.open ? h('a', { class: 'chip', href: '#/me' }, akt('bp.see'))
+      : !p.open ? h('a', { class: 'chip', href: '#/goals' }, akt('bp.see'))
         : account() ? h('button', { class: 'primary brand-btn', onclick: go }, akt('bp.join'))
           : h('button', { class: 'primary brand-btn', onclick: () => { try { sessionStorage.setItem(PENDING, code); } catch { /* ignore */ } openAccount(); } }, akt('bp.signIn')));
   return () => {};
@@ -100,5 +100,5 @@ export async function resumePendingPact() {
   let code: string | null = null;
   try { code = sessionStorage.getItem(PENDING); } catch { /* ignore */ }
   if (!code || !account()) return;
-  try { sessionStorage.removeItem(PENDING); await joinPact(code); location.hash = '#/me'; } catch (e) { toast((e as Error).message); }
+  try { sessionStorage.removeItem(PENDING); await joinPact(code); location.hash = '#/goals'; } catch (e) { toast((e as Error).message); }
 }

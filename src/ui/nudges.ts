@@ -112,9 +112,9 @@ async function notifyNow(title: string, body: string) {
   } catch { /* an older build or notifications off */ }
 }
 
-/** A goal met: the Me tab gives a small check and a soft tap, nothing more. */
+/** A goal met: the Goals tab gives a small check and a soft tap, nothing more. */
 function tabTick() {
-  const me = [...document.querySelectorAll<HTMLElement>('.tab-btn.me')].find((b) => b.getClientRects().length);
+  const me = [...document.querySelectorAll<HTMLElement>('.tab-btn.goals')].find((b) => b.getClientRects().length);
   if (!me || busyScreen()) return;
   me.classList.remove('ticked');
   void me.offsetWidth;

@@ -161,6 +161,16 @@ export function setReelLook(look: unknown) {
 
 /** Where the user was reading (`#/s/{surah}/{ayah}`): the app reopens there; Al-Fatiha the first time. */
 const READ = /^#\/s\/\d{1,3}(\/\d{1,3})?$/;
+/** Journey mode (owner decision 2026-11-30): the first tab is "My path" and opens the Learn path instead of the
+ *  mushaf, for people who like to memorise step by step. Off by default; synced with the account (cloud/kv.ts). */
+export function pathMode(): boolean {
+  try { return localStorage.getItem('learnPathMode') === 'on'; } catch { return false; }
+}
+export function setPathMode(on: boolean) {
+  try { localStorage.setItem('learnPathMode', on ? 'on' : 'off'); } catch { /* ignore */ }
+  window.dispatchEvent(new Event('path-mode'));
+}
+
 export function lastRead(): string {
   try {
     const h = localStorage.getItem('lastRead');

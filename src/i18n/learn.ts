@@ -459,6 +459,21 @@ const en = {
   'learn.doneHeld': 'This surah is in your heart',
   'learn.doneReviewed': 'Reviewed',
   'learn.doneHeldSub': 'Review it when it is due so your badge keeps climbing.',
+  'learn.ht.title': 'Today\'s hifz',
+  'learn.ht.path': 'My path',
+  'learn.ht.reviewFirst': 'Review first, then new ayat',
+  'learn.ht.reviewSub': 'Recite it to make its badge shine again',
+  'learn.ht.keepSub': 'Keep what you learned fresh',
+  'learn.ht.new': 'New ayat',
+  'learn.ht.from': 'From ayah {a}',
+  'learn.ht.tasmi': 'Recite the whole surah',
+  'learn.ht.page': 'Page test',
+  'learn.ht.pageSub': 'Page {p} needs a revision',
+  'learn.ht.go': 'Go',
+  'learn.ht.done': 'Today\'s hifz is done',
+  'learn.ht.doneSub': 'Open your path to keep going',
+  'learn.ht.finish': 'At this pace you will hold {scope} by about {date}',
+  'learn.ht.held': '{scope} is held by heart. Keep reviewing it.',
 };
 export type LearnKey = keyof typeof en;
 const ar: Partial<Record<LearnKey, string>> = {
@@ -918,6 +933,21 @@ const ar: Partial<Record<LearnKey, string>> = {
   'learn.doneHeld': 'هذه السورة في قلبك',
   'learn.doneReviewed': 'تمت المراجعة',
   'learn.doneHeldSub': 'راجعها في وقتها لتواصل شارتك الصعود.',
+  'learn.ht.title': 'حفظ اليوم',
+  'learn.ht.path': 'مساري',
+  'learn.ht.reviewFirst': 'المراجعة أولًا، ثم آيات جديدة',
+  'learn.ht.reviewSub': 'سمّعها لتعود شارتها تلمع',
+  'learn.ht.keepSub': 'ثبّت ما حفظته',
+  'learn.ht.new': 'آيات جديدة',
+  'learn.ht.from': 'من الآية {a}',
+  'learn.ht.tasmi': 'سمّع السورة كاملة',
+  'learn.ht.page': 'اختبار صفحة',
+  'learn.ht.pageSub': 'الصفحة {p} تحتاج مراجعة',
+  'learn.ht.go': 'ابدأ',
+  'learn.ht.done': 'تمّ حفظ اليوم',
+  'learn.ht.doneSub': 'افتح مسارك لتواصل',
+  'learn.ht.finish': 'بهذه الوتيرة تحفظ {scope} نحو {date}',
+  'learn.ht.held': '{scope} محفوظ في قلبك. واصل مراجعته.',
 };
 
 /** A Learn string, with {name} placeholders filled from `vars` (numbers as written). */

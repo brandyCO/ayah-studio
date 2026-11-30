@@ -111,7 +111,10 @@ function stillRoom(scene: HTMLElement) {
 
 /** The profile of a player (from their row on a board): a full page with both characters, opened at once from what
  *  this device keeps (league profiles are fetched ahead), then brought up to date in place. */
-export async function openProfile(row: Row, onChange: () => void = () => {}, mineMore?: () => void) {
+/** `host`: drawn in that element instead of a page of its own (the Me tab is your profile, owner 2026-11-30), with
+ *  `extra` (e.g. the settings gear) in its top bar; no back button, no history entry. */
+export interface ProfileHost { host: HTMLElement; extra?: Node[] }
+export async function openProfile(row: Row, onChange: () => void = () => {}, mineMore?: () => void, inl?: ProfileHost) {
   const pid = row.pid;
   if (!pid) return;
   const kept = peekProfile(pid);
@@ -130,7 +133,9 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
   const more = h('button', { class: 'icon-btn fr-more', 'aria-label': ft('fr.more'), hidden: row.me && !mineMore ? true : undefined }, '⋯');
   // Their profile effect (src/ui/deco/effects.ts) plays over the top of the page, like Discord's; it never takes a tap.
   const fxBox = h('div', { class: 'fr-fx', 'aria-hidden': 'true' });
-  const d: HTMLDialogElement = h('dialog', { class: 'fr-page fr-dc' }, h('header', { class: 'fr-page-top' }, back, title, more), h('div', { class: 'fr-page-body' }, heroBox, ago, info), fxBox);
+  if (inl) back.hidden = true;
+  const d = h(inl ? 'div' : 'dialog', { class: `fr-page fr-dc${inl ? ' fr-inline' : ''}` },
+    h('header', { class: 'fr-page-top' }, back, title, more, ...(inl?.extra ?? [])), h('div', { class: 'fr-page-body' }, heroBox, ago, info), fxBox) as HTMLDialogElement;
   let fxShown = 0;
   const showFx = (n: number) => {
     if (n === fxShown) return;
@@ -144,7 +149,7 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
   };
   // Back (and Android's back button) closes the page.
   let pushed = false;
-  try { history.pushState({ frPage: pid }, ''); pushed = true; } catch { /* ignore */ }
+  if (!inl) try { history.pushState({ frPage: pid }, ''); pushed = true; } catch { /* ignore */ }
   // Leaving pushes the page back out the side it came from, then closes it.
   const leave = () => {
     if (!d.open || d.classList.contains('leaving')) return;
@@ -154,15 +159,16 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
     d.animate([{ translate: '0 0' }, { translate: `${out} 0` }], { duration: 220, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }).finished.then(() => d.close(), () => d.close());
   };
   const onPop = () => { pushed = false; leave(); };
-  window.addEventListener('popstate', onPop);
+  if (!inl) window.addEventListener('popstate', onPop);
   const close = () => { if (pushed) history.back(); else leave(); };
   back.onclick = close;
   d.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
   // The bar over the banner turns solid (with the name) once the banner has scrolled away.
   const body = d.querySelector<HTMLElement>('.fr-page-body')!;
-  body.addEventListener('scroll', () => d.classList.toggle('scrolled', body.scrollTop > 110), { passive: true });
+  if (inl) addEventListener('scroll', () => { if (d.isConnected) d.classList.toggle('scrolled', scrollY > 110); }, { passive: true });
+  else body.addEventListener('scroll', () => d.classList.toggle('scrolled', body.scrollTop > 110), { passive: true });
   d.addEventListener('close', () => { window.removeEventListener('popstate', onPop); d.remove(); });
-  window.addEventListener('hashchange', () => { pushed = false; d.close(); }, { once: true });
+  if (!inl) window.addEventListener('hashchange', () => { pushed = false; d.close(); }, { once: true });
 
   let unfriend: (() => void) | null = null;
   more.onclick = () => row.me ? mineMore?.() : playerMenu(unfriend, pid, prof?.blocked ? null : prof?.name ?? row.name ?? null, !!prof?.blocked, () => { onChange(); prof = { ...(prof ?? fromRow(row)), blocked: true, name: null, figure: null }; paint(); void refresh(); }, () => { onChange(); void refresh(); });
@@ -351,6 +357,7 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
   };
   // Built before it is shown, so the page slides in smoothly from its first frame.
   paint();
+  if (inl) { inl.host.replaceChildren(d); void refresh(); return; }
   document.body.append(d);
   d.showModal();
   coverWhileOpen(d);
@@ -433,6 +440,15 @@ function openReport(pid: string, name: string | null, onBlocked: () => void) {
 
 /** Me → Settings → App → Blocked players: everyone you blocked, each with Unblock. */
 /** Your own profile page, from anywhere (Me's character). False when there is none to show (signed out, not ranked). */
+/** The Me tab: your own profile drawn in `host`. False when there is none yet (signed out, or not in Ranks yet). */
+export async function mountMyProfile(host: HTMLElement, extra: Node[] = []): Promise<boolean> {
+  const { myRankRow } = await import('../together/ranks');
+  const row = await myRankRow().catch(() => null);
+  if (!row) return false;
+  await openProfile(row, () => {}, undefined, { host, extra });
+  return true;
+}
+
 export async function openMyProfile(): Promise<boolean> {
   const { myRankRow } = await import('../together/ranks');
   const row = await myRankRow();

@@ -228,7 +228,7 @@ html.lite .fr-motes { display: none; }
 .fr-page .fr-shelf { align-items: stretch; }
 .fr-page .fr-shelf-row { padding: 0; background: none; box-shadow: none; }
 /* The whole profile wears its theme, like a Discord profile: deep night tinted with the league's colour, glassy cards. */
-dialog.fr-page.fr-dc { --fg: #fff; --muted: rgba(255, 255, 255, .68); --card: rgba(255, 255, 255, .07); --chip: rgba(255, 255, 255, .09); --bg: color-mix(in srgb, var(--tc, #6c5ce7) 22%, #0f0a1f);
+dialog.fr-page.fr-dc, .fr-page.fr-dc.fr-inline { --fg: #fff; --muted: rgba(255, 255, 255, .68); --card: rgba(255, 255, 255, .07); --chip: rgba(255, 255, 255, .09); --bg: color-mix(in srgb, var(--tc, #6c5ce7) 22%, #0f0a1f);
   color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--tc, #6c5ce7) 30%, #120b26) 0, #0e0a1c 70%); }
 .fr-dc .fr-box, .fr-dc .fr-shelf { background: rgba(10, 6, 24, .42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); -webkit-backdrop-filter: none; }
 .fr-dc .fr-strip { background: rgba(10, 6, 24, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
@@ -254,3 +254,12 @@ dialog.fr-page.fr-dc { --fg: #fff; --muted: rgba(255, 255, 255, .68); --card: rg
 /* A badge in the banner's strip: its picture has a 20 % margin for the glow (badge.ts badgePic). */
 .fr-bpic { position: relative; display: inline-block; flex: none; width: 26px; height: 26px; }
 .fr-bpic > img { position: absolute; left: -20%; top: -20%; width: 140%; height: 140%; max-width: none; }
+/* The Me tab is your profile (owner 2026-11-30): the same page, drawn in the tab instead of over it. */
+.fr-page.fr-inline { position: relative; display: flex; flex-direction: column; margin: 0 -16px; border-radius: 0 0 28px 28px; overflow: hidden; }
+.fr-inline .fr-page-body { flex: none; overflow: visible; padding-bottom: 16px; }
+.fr-inline .fr-page-top h2 { flex: 1; min-width: 0; }
+.fr-inline .fr-page-top .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; }
+.fr-inline .fr-fx { position: absolute; inset: 0 0 auto; pointer-events: none; }
+.me-prof-in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; align-items: center; }
+.me-prof-in .primary { grid-column: 1 / -1; }
+.me-prof-in p { margin: 2px 0 0; }
