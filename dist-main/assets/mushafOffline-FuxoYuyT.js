@@ -1,1 +1,0 @@
-import{n as e}from"./mushafOffline-DiCTQNq_.js";export{e as offerMushafDownload};

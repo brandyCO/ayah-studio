@@ -1,1 +1,0 @@
-import{o as e,s as t}from"./prayer-B093f6NH.js";export{e as prayerDay,t as prayerSettings};

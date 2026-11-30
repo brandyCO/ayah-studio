@@ -1,1 +1,0 @@
-import{n as e}from"./notifText-C2bFUuuQ.js";export{e as notifText};

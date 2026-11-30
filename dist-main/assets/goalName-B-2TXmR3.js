@@ -1,1 +1,0 @@
-import{n as e,t}from"./goalName-CxS8LvKf.js";export{t as goalLabel,e as goalText};

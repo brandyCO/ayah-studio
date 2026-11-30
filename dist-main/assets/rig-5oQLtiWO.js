@@ -1,1 +1,0 @@
-import{r as e}from"./rig-yzv7QYuc.js";export{e as warmGesture};

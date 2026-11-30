@@ -1,1 +1,0 @@
-import{n as e,t}from"./tabs-DPhwRiJh.js";export{t as goMushaf,e as hopKept};

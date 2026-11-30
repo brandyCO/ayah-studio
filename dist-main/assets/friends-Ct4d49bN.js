@@ -1,1 +1,0 @@
-import{t as e}from"./friends-CW1MVClH.js";export{e as ft};

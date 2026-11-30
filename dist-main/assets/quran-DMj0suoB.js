@@ -1,1 +1,0 @@
-import{t as e}from"./quran-BCQPuZIb.js";export{e as loadMeta};

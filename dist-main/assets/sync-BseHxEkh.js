@@ -1,1 +1,0 @@
-import{a as e,i as t,n,o as r,r as i,t as a}from"./sync-Dn_Ntf25.js";export{a as firstSyncPending,n as freshen,i as onSyncStatus,t as startSync,e as syncNow,r as syncStatus};

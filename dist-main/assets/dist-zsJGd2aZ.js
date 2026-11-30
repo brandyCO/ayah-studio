@@ -1,1 +1,0 @@
-import{c as e,t}from"./dist-BUaBGHqH.js";export{t as Capacitor,e as registerPlugin};

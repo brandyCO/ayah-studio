@@ -1,1 +1,0 @@
-var e=`https://jposubjybzstfmnngews.supabase.co`,t=`sb_publishable_Su6KSbkC7LHqqLwoKbrj6w_aevj2aY9`,n=`674921848576-e00g0tpvakre3lvp29bi25q6ip3tjl1e.apps.googleusercontent.com`,r=`674921848576-8oieva400a6iekagbkbdv8ureklp549d.apps.googleusercontent.com`,i=`https://ayah-studio.brandlift-888.workers.dev/`;export{e as a,t as i,n,i as r,r as t};
