@@ -1603,6 +1603,19 @@ button.lt-chip { cursor: pointer; }
 .tb-of { margin-top: 6px; color: var(--muted); font-weight: 600; }
 .tb-hint { text-align: center; }
 @keyframes tb-bump { 50% { transform: scale(1.08); } }
+/* Tasbih picture: a photo paints in behind the counter, one brush stroke a count (tasbihPicture.ts). The text keeps a
+   halo in the background colour, so it reads over any photo in light and dark themes. */
+.tb-pic, .tb-shade { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+.tasbih > :not(.tb-pic):not(.tb-shade) { position: relative; z-index: 1; }
+.tb-shade { opacity: var(--pic, 0); transition: opacity .6s ease;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 55%, transparent), transparent 30%, transparent 60%, color-mix(in srgb, var(--bg) 50%, transparent)); }
+.tb-acts { display: flex; align-items: center; gap: 6px; }
+.tb-pic-btn[aria-pressed="false"] { opacity: .55; }
+.tasbih.pic .tb-ar, .tasbih.pic .tb-en, .tasbih.pic .tb-top h2, .tasbih.pic .tb-hint, .tasbih.pic .tb-num, .tasbih.pic .tb-of {
+  text-shadow: 0 0 3px var(--bg), 0 0 12px var(--bg), 0 0 26px var(--bg); }
+.tasbih.pic .tb-en, .tasbih.pic .tb-hint { color: var(--text); }
+.tasbih.pic .tb-btn { background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--accent) 16%, color-mix(in srgb, var(--card) 60%, transparent)), color-mix(in srgb, var(--card) 45%, transparent) 70%); }
+.tasbih.pic .tb-chips .chip:not(.on), .tasbih.pic .tb-top .chip { background: color-mix(in srgb, var(--card) 72%, transparent); }
 @media (prefers-reduced-motion: reduce) { .tb-btn.bump .tb-num { animation: none; } }
 
 /* Me: prayer times, dhikr reminders */

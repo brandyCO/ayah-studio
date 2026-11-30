@@ -1372,6 +1372,7 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'tb.done': 'اكتمل {n} ✓',
   'tb.undo': 'تراجع',
   'tb.hint': 'اضغط الدائرة للعدّ. يُحسب لليوم على هذا الجهاز.',
+  'tb.pic': 'الصورة',
   'wk.title': 'أسبوعك',
   'wk.sub': 'منذ السبت، مقارنة بالأسبوع الماضي',
   'wk.monday': 'الأسبوع الماضي: {pages} صفحة و{dhikr} ذكرًا. أسبوع جديد يبدأ',

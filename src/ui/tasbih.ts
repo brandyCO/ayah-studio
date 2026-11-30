@@ -1,10 +1,13 @@
 // Tasbih counter (Me → a dhikr goal, or Me → Tasbih): one big round button counts, a ring fills
 // towards the goal (or 33), a gentle vibration on each count and a longer one at the goal. Counts go
 // to today's journey (dhikr goals, stats, badges). Phrases are fixed (goals.ts DHIKR).
+// Behind it, a real photo paints in one brush stroke per count and is complete at the goal (tasbihPicture.ts).
 import { addDhikr, todayRec } from '../data/journey';
 import { DHIKR, goals, type DhikrId } from '../data/goals';
 import { t, type Key } from '../i18n';
 import { h } from './dom';
+import { icon } from './icons';
+import { picOn, setPicOn, tasbihPicture } from './tasbihPicture';
 
 const R = 104;
 const C = 2 * Math.PI * R;
@@ -25,10 +28,13 @@ export function openTasbih(start: DhikrId = 'subhan') {
   const meaning = h('p', { class: 'tb-en muted' }, '');
   const chips = h('div', { class: 'chips tb-chips' });
 
+  let pic: ReturnType<typeof tasbihPicture> | null = null;
+  const shade = h('div', { class: 'tb-shade', 'aria-hidden': 'true' });
   const paint = (bump = false) => {
     const d = DHIKR.find((x) => x.id === id)!;
     const n = count();
     const goal = target();
+    pic?.set(id, n, goal, bump);
     phrase.textContent = d.ar;
     meaning.textContent = t(d.key as Key);
     num.textContent = String(n);
@@ -55,17 +61,33 @@ export function openTasbih(start: DhikrId = 'subhan') {
   }, ring, h('span', { class: 'tb-center' }, num, of));
 
   const close = () => d.close();
+  const picBtn = h('button', { class: 'icon-btn tb-pic-btn', 'aria-label': t('tb.pic'), title: t('tb.pic'), onclick: () => togglePic(!pic) }, icon('scenes', 20));
   const d = h('dialog', { class: 'tasbih' },
+    shade,
     h('div', { class: 'tb-top' },
       h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: close }, '✕'),
       h('h2', {}, t('tb.title')),
-      h('button', { class: 'chip', onclick: () => { if (count() > 0) { addDhikr(id, -1); paint(); } } }, t('tb.undo'))),
+      h('span', { class: 'tb-acts' }, picBtn,
+        h('button', { class: 'chip', onclick: () => { if (count() > 0) { addDhikr(id, -1); paint(); } } }, t('tb.undo')))),
     chips, phrase, meaning, btn,
     h('p', { class: 'muted small tb-hint' }, t('tb.hint')));
-  d.addEventListener('close', () => d.remove());
+  const togglePic = (on: boolean) => {
+    setPicOn(on);
+    picBtn.setAttribute('aria-pressed', String(on));
+    d.classList.toggle('pic', on);
+    if (on && !pic) {
+      pic = tasbihPicture((k) => d.style.setProperty('--pic', k.toFixed(3)));
+      d.prepend(pic.el);
+      paint();
+    } else if (!on && pic) {
+      pic.destroy(); pic.el.remove(); pic = null; d.style.removeProperty('--pic');
+    }
+  };
+  d.addEventListener('close', () => { pic?.destroy(); d.remove(); });
   window.addEventListener('hashchange', close, { once: true });
   document.body.append(d);
   d.showModal();
+  togglePic(picOn());
   paint();
   btn.focus();
 }

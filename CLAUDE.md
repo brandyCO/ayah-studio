@@ -2631,6 +2631,16 @@ duas/reflections section in Me.
       → Ranks league, the Notifications log's phone notes → each entry's own screen (`NView.to` in `notifText.ts`), the streak
       widget → streak, the lock-screen prayer line → prayer. Still pictures only (no running effects)
 
+- [x] Tasbih picture (owner request 2026-11-30, after video samples in the thread "Design growing tasbih pictures"): behind the
+      tasbih counter a real nature photo paints in, **one soft brush stroke per count**, over the counter's own background;
+      the goal lays the last stroke and the untouched photo is complete (no motion on the photo, no flashes; a goal over 400
+      paints a stroke every few counts). `src/ui/tasbihPicture.ts`: strokes grow outward from the centre along the painted
+      edge, a 270×480 mask scaled up, drawn only while a stroke moves (cheap on weak phones; reduced motion → no animation).
+      One photo per dhikr per day, random from 58 (`public/backgrounds/tasbih/`, Pexels, no people, 1080×1920 WebP, credits in
+      `public/backgrounds/CREDITS.md`; the hadith card's photos included, cropped full screen), the same strokes on reopening
+      that day (seeded); undo / another dhikr redraw at once. Text keeps a halo in the background colour (both themes).
+      Picture button in the top bar turns it off (localStorage `tasbihPicOff`, device-only; string `tb.pic`, 30 languages)
+
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
 - [x] Tab bar **Read · Learn · Create · Me**: Listen left the bar (▶ in the mushaf's top bar `mushaf.listen`, ▶ on a
