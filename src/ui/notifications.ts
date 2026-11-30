@@ -191,6 +191,8 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
         el.classList.add('claimed');
         el.querySelector('.nt-chest')?.classList.add('open');
         el.querySelector('.nt-act')?.replaceWith(h('span', { class: 'nt-done' }, icon('check', 14), nt('nt.claimed')));
+        const sub = viewOf(e, words, waiting).sub, subEl = el.querySelector('.nt-sub'); // "A chest is waiting" goes
+        if (subEl) { if (sub) subEl.textContent = sub; else subEl.remove(); }
       }
       else if (unreadNow.includes(k)) { el.classList.remove('unread'); el.querySelector('.nt-env')?.classList.add('open'); }
       else continue;
