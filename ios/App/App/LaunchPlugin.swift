@@ -13,7 +13,10 @@ public class LaunchPlugin: CAPPlugin, CAPBridgedPlugin {
     weak var host: AyahBridgeViewController?
 
     @objc func ready(_ call: CAPPluginCall) {
-        DispatchQueue.main.async { self.host?.firstScreenUp() }
-        call.resolve()
+        // Answered once the opening has left the screen (the page's start-up work waits for it).
+        DispatchQueue.main.async {
+            guard let host = self.host else { call.resolve(); return }
+            host.firstScreenUp { call.resolve() }
+        }
     }
 }

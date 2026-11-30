@@ -26,8 +26,10 @@ export function coverPage(sheet: Element, delay = 380): () => void {
     keepers.delete(sheet);
     if (count) return;
     clearTimeout(timer);
+    const was = covered.length;
     for (const c of covered) c.classList.remove('page-off');
     covered = [];
+    if (was) dispatchEvent(new Event('page-uncovered'));
   };
 }
 

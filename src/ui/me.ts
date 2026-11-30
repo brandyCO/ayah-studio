@@ -32,6 +32,7 @@ import { recentPages } from '../data/history';
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { daysText, lang, locale, setLang, surahName, t, type Key, uiRef } from '../i18n';
 import { LANGS } from '../i18n/langs';
+import { whenQuiet } from '../quiet';
 import { h, haptic, toast } from './dom';
 import { mt } from '../i18n/moments';
 import { flame, flameTier } from './flame';
@@ -508,7 +509,10 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         a.el.append(...['z', 'z', 'Z'].map((z, i) => h('i', { class: 'fg-z', style: `--i:${i}` }, z)));
       }
       // A tap greets you, then opens your own profile (owner 2026-11-26; the Room button stays on the card). Signed
-      // out or not in the ranks yet, it goes into the room as before. The page's code is fetched while it waves.
+      // out or not in the ranks yet, it goes into the room as before. The page itself is built ahead, hidden, in a quiet
+      // moment before the tap (friends.ts prepareMyProfile), and comes right after the greeting starts (owner
+      // 2026-11-30: "opening the profile from the character is slow"; it waited 380 ms for the wave).
+      if (account()) whenQuiet(() => { void import('./room').catch(() => {}); void import('./friends').then((f) => f.prepareMyProfile()).catch(() => {}); }, 1500);
       a.el.addEventListener('click', () => {
         if (look.mode === 'asleep') a.nod(); else a.wave();
         haptic(8);
@@ -517,7 +521,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
           if (!a.el.isConnected) return;
           void (page ? page.then((m) => m.openMyProfile()).catch(() => false) : Promise.resolve(false))
             .then((shown) => { if (!shown && revealed('room')) location.hash = '#/me/room'; });
-        }, 380);
+        }, 140);
       });
       hero.append(a.el);
       // Me kept alive between tab taps (main.ts): it greets you again each time you come back to it.
@@ -1552,7 +1556,23 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         h('span', { class: 'me-ask-ic', 'aria-hidden': 'true' }, icon('users', 22)),
         h('div', {}, h('b', {}, t('me.profTitle')), h('p', { class: 'muted small' }, t('me.profSub'))),
         h('button', { class: 'primary brand-btn', type: 'button', onclick: () => openAccount() }, t('acc.signInToSync')))];
-    const profHost = h('div', { class: 'me-prof' }, ...local());
+    // A guest (no account): the real profile page from what this phone holds, with a sign-in card (owner 2026-11-30:
+    // the streak card here was the old setup). Until its code is in, the profile-shaped placeholder holds the place.
+    const guestStats = () => {
+      const all = stats('all');
+      const got = badgeStates().filter((b) => b.earned).sort((a, b) => b.def.step - a.def.step);
+      return { xp: myXp(), streak: streak().days, pages: stats('week').pages, listen: Math.floor(all.listen / 60), badges: got.slice(0, 8).map((b) => b.def.id), badgeN: got.length };
+    };
+    let guestSig = '';
+    const asGuest = () => void import('./friends').then((m) => {
+      if (account() || !profHost.isConnected) return;
+      const st = guestStats();
+      const sig = JSON.stringify([st, (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })()]);
+      if (sig === guestSig && profHost.querySelector('.fr-inline')) return; // nothing changed: the page stays as it is
+      guestSig = sig;
+      m.mountGuestProfile(profHost, [inboxBell(), gear()], st);
+    }).catch(() => { if (!account() && !profHost.contains(hero)) profHost.replaceChildren(...local()); });
+    const profHost = h('div', { class: 'me-prof' });
     root.classList.add('me-profile');
     root.append(profHost, wardrobeSlot, giftSlot, doors, seasonCard() ?? '', tabBar('me'));
     // Signed in, the profile is coming (its row is asked of the server while the account settles after a start): a
@@ -1567,7 +1587,11 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     const mountProf = (attempt = 0): void => {
       clearTimeout(profT);
       const mine = ++profTry;
-      if (!account()) { if (!profHost.contains(hero)) profHost.replaceChildren(...local()); return; }
+      if (!account()) {
+        if (!profHost.querySelector('.fr-inline, .me-prof-wait')) profHost.replaceChildren(...waiting());
+        asGuest();
+        return;
+      }
       if (!profFailed && !profHost.querySelector('.fr-inline, .me-prof-wait')) profHost.replaceChildren(...waiting());
       void import('./friends').then((m) => m.mountMyProfile(profHost, [inboxBell(), gear()])).catch(() => false).then((ok) => {
         if (mine !== profTry) return;
@@ -1577,12 +1601,13 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         if (!profHost.contains(hero)) profHost.replaceChildren(...local());
       });
     };
-    const onArrived = () => { if (!profHost.querySelector('.fr-inline')) mountProf(); };
+    const onArrived = () => { if (!account() || !profHost.querySelector('.fr-inline')) mountProf(); };
     window.addEventListener('sync-arrived', onArrived);
     mountProf();
     const offAcc = onAccount(() => mountProf());
     offProf = () => { offAcc(); clearTimeout(profT); window.removeEventListener('sync-arrived', onArrived); };
-    root.addEventListener('screen-shown', () => { if (!profHost.querySelector('.fr-inline')) mountProf(); });
+    // Shown again: a player's page fills in if it had not; a guest's numbers (streak, pages, badges) are drawn afresh.
+    root.addEventListener('screen-shown', () => { if (!account() || !profHost.querySelector('.fr-inline')) mountProf(); });
 
     // Quieter Me (front-end backlog): of the extra cards that come and go (the week's story, a new app icon, the
     // season ahead, the du'a-notes ask, the widget hint) only the most useful one shows at a time; the rest wait

@@ -63,7 +63,7 @@
 .fr-level small { white-space: nowrap; font-size: var(--fs-xs); }
 
 /* The profile as a full page (owner 2026-11-11): both characters large on a soft sky, details below. */
-dialog.fr-page { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+dialog.fr-page { position: fixed; inset: 0; z-index: 45; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
   color: var(--fg); background: var(--bg); display: flex; flex-direction: column; overflow: hidden; animation: fr-push .3s cubic-bezier(.2, .8, .2, 1); }
 dialog.fr-page::backdrop { background: transparent; }
 /* Opened from any board (Marwan 2026-11-24: it rose like a sheet, then filled the screen): one whole page pushed in
@@ -83,7 +83,7 @@ dialog.fr-page::backdrop { background: transparent; }
 .fr-info { width: 100%; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .fr-info .fr-who h3 { font-size: 26px; }
 .fr-mine h3 { margin: 6px 0 2px; font-size: var(--fs-s); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
-.fr-stat.off { opacity: .35; }
+.fr-stat.off, .fr-shelf.off { opacity: .35; transition: opacity .15s; }
 .fr-acts-wait { display: block; height: 44px; }
 .fr-ask { transition: opacity .2s, translate .2s; }
 .fr-ask.gone { opacity: 0; translate: 0 -6px; pointer-events: none; height: 0; padding-block: 0; margin: 0; overflow: hidden; }
@@ -270,3 +270,14 @@ dialog.fr-page.fr-dc, .fr-page.fr-dc.fr-inline { --fg: #fff; --muted: rgba(255, 
 .me-prof-wait .skel-bar.short { width: 32%; }
 .me-prof-wait-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; margin-top: 14px; }
 .me-prof-wait-row .skel-bar { width: 100%; height: 34px; border-radius: 12px; }
+
+/* What others see: each switch reads clearly as on or off (owner 2026-11-30). On: the tier colour, filled, a tick;
+   off: an outline, dimmed, struck through. (.fr-dc .chip used to win over .chip.on, so both looked the same.) */
+.fr-mine .chip.fr-show { display: inline-flex; align-items: center; gap: 6px; transition: background .15s, color .15s, opacity .15s; }
+.fr-show-tick { width: 16px; height: 16px; flex: none; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; display: grid; place-items: center; font-size: 11px; font-weight: 900; line-height: 1; }
+.fr-show.on .fr-show-tick::before { content: '✓'; }
+.fr-dc .fr-mine .chip.fr-show.on, .fr-mine .chip.fr-show.on { background: var(--tc, var(--accent)); color: #fff; opacity: 1; text-decoration: none;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--tc, var(--accent)) 55%, #000); }
+.fr-show.on .fr-show-tick { background: #fff; color: var(--tc, var(--accent)); box-shadow: none; }
+.fr-dc .fr-mine .chip.fr-show:not(.on), .fr-mine .chip.fr-show:not(.on) { background: transparent; opacity: .62; text-decoration: line-through;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .35); }

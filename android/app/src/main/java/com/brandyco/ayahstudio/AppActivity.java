@@ -38,6 +38,21 @@ public class AppActivity extends BridgeActivity {
      *  still character instead, so the screen is never empty. */
     private static volatile boolean firstUp = false;
     static void firstScreen() { firstUp = true; }
+    /** The opening has left the screen (owner 2026-11-30, "laggy opening animation"): the web app used to start its
+     *  start-up work (sync, sign-in, the tabs built ahead…) as soon as its first screen was drawn, while the character
+     *  was still playing on top, and the two fought for the phone. LaunchPlugin.ready now answers only once the opening
+     *  is gone, so that work waits until then. */
+    private static boolean openingGone = true;
+    private static final java.util.List<Runnable> whenGone = new java.util.ArrayList<>();
+    static void onOpeningGone(Runnable r) {
+        synchronized (whenGone) { if (!openingGone) { whenGone.add(r); return; } }
+        r.run();
+    }
+    private static void openingDone() {
+        java.util.List<Runnable> run;
+        synchronized (whenGone) { openingGone = true; run = new java.util.ArrayList<>(whenGone); whenGone.clear(); }
+        for (Runnable r : run) r.run();
+    }
     private static final long WAIT_PICTURE = 2500, MAX_SPLASH = 6000, MAX_OPENING = 9000;
     // res/raw/opening.webp holds only the box the character moves in (scripts/opening_anim.py --webp prints these):
     // the whole frame is FULL_W x FULL_H, the stored part starts at CROP_X, CROP_Y. Smaller frames decode faster.
@@ -75,6 +90,7 @@ public class AppActivity extends BridgeActivity {
         firstUp = false;
         final long start = SystemClock.uptimeMillis();
         final boolean animate = Build.VERSION.SDK_INT >= 28 && savedInstanceState == null; // older: the still splash (res/drawable/splash_anim.xml)
+        if (animate) { synchronized (whenGone) { openingGone = false; } } else openingDone();
         if (animate) {
             new Thread(() -> {
                 try {
@@ -115,7 +131,7 @@ public class AppActivity extends BridgeActivity {
                 Log.i("AyahOpening", "still picture after " + (SystemClock.uptimeMillis() - start) + " ms");
                 if (!animate) {
                     v.getView().animate().alpha(0f).setDuration(200)
-                        .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> { v.remove(); plainBackground(); }).start();
+                        .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> { v.remove(); plainBackground(); openingDone(); }).start();
                     return;
                 }
                 showStill(start);
@@ -150,10 +166,11 @@ public class AppActivity extends BridgeActivity {
     }
 
     private void removeCover() {
-        if (cover == null) return;
+        if (cover == null) { openingDone(); return; }
         ((ViewGroup) getWindow().getDecorView()).removeView(cover);
         cover = null;
         plainBackground();
+        openingDone();
     }
 
     /** The still character (splash_icon) pops in on the splash colour, holds until the first screen, then fades. */

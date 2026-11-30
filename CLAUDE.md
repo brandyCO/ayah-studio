@@ -796,6 +796,15 @@ with the KFGQPC Uthmanic Hafs font (rule 5).
       active, follow along, quiet; `loadPlayer()`); the surah list (`#/`, `#/search`, route preloads), Popular this week,
       the Me tab's dot (claims + goals, while idle) and Copy load when wanted. First load 137.0 → 106.2 KB (budget 115);
       6× CPU: slow 3G reader ready 7.2 → 6.2 s, app reopen ~0.65 → 0.5 s. The unused "Joining your league" design is gone
+      **Guest profile + smoother moments** (owner 2026-11-30): a guest's Me tab is the real profile page (`mountGuestProfile()`
+      in friends.ts: character, level, streak, pages, badges, room from this phone, 0 followers, a sign-in card), not the streak
+      card. Your own profile is built ahead, hidden (`prepareMyProfile()`), and opened with `show()`, not `showModal()` (that
+      made the whole app inert and restyled ~1,600 elements each way): 12× CPU, tap on the character → page ~1.4 → ~0.35 s.
+      Full-screen moments cover the page behind at once (`coverPage`, event `page-uncovered`): the league welcome, the first
+      screen; the mushaf's neighbour fitting and Ranks' scroll to your row wait until uncovered; the web warm-up waits for a quiet
+      moment. The app's opening: `Launch.ready()` answers once the native opening has left the screen (AppActivity /
+      AyahBridgeViewController), so the start-up work after it never competes with the character playing. "What others see"
+      switches read clearly on (filled, tick) or off (outline, struck through). Bench: `node scripts/guest-bench.mjs [cpu]`
 
 ### Scale readiness (owner request 2026-10-31: "ready to hold 100,000 users at once", free plans for now)
 Plan: Claude Doc "Ayah Studio: ready for 100,000 users at once" (hosting → Cloudflare Pages + R2, Supabase
