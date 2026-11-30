@@ -17,7 +17,7 @@ import { h, toast } from './dom';
 import { locale, surahName, t, uiRef } from '../i18n';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { markTourSeen, tourSeen } from './prefs';
-const showTour = (done?: () => void) => void import('./tour').then((m) => m.showTour(done));
+const guidePending = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
 import { tafsirToggle } from './tafsir';
 import { applyTimeTint, crescent, fillToday, paintMarks, ramadanDay, registerMarks, registerToday } from './living';
 import { attachPlayer, loadPlayer, playerActive, replayPosition } from './playerHub';
@@ -863,8 +863,12 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     try { ob = JSON.parse(localStorage.getItem('obProgress') ?? 'null'); } catch { /* ignore */ }
     if (ob && typeof ob.at === 'number') {
       touring = true;
-      if (Date.now() - ob.at < 7 * 864e5) void import('./onboard').then((m) => setTimeout(m.openOnboarding, 300));
-      else void import('./firstScreen').then((m) => m.openFirstScreen(() => {}));
+      // Required for every new user (owner 2026-11-30): always back on the screen it was left at.
+      void import('./onboard').then((m) => setTimeout(m.openOnboarding, 300));
+    } else if (guidePending()) {
+      // The guided tour after onboarding was left half way (the app was closed): it starts again.
+      touring = true;
+      void import('./guide').then((m) => setTimeout(() => m.startGuide(), 600));
     }
   }
   // A tab tapped on another screen (Listen, Me, Create → Choose ayat) lands here.
@@ -880,7 +884,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   else if (intent === 'pick') pickHint();
   // From Settings (the old ☰ menu's reading items live there now).
   else if (intent === 'bookmarks') openBookmarks();
-  else if (intent === 'tour') showTour();
+  else if (intent === 'tour') void import('./guide').then((m) => m.startGuide(true));
   else if (intent === 'ramadan') void import('./ramadan').then((x) => x.openRamadan(ramadanCtx!));
   else if (intent === 'reflections') void openReflections(meta, (s, a) => {
     go(mushaf.pageOf(s, a));

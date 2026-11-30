@@ -2165,6 +2165,25 @@
   "fw.streak": "{n}-day streak",
   "fw.next": "Next to unlock"
  },
+ "guide": {
+  "gd.hi": "Assalamu alaykum! Let me show you around. It takes one minute.",
+  "gd.start": "Show me",
+  "gd.skip": "Skip",
+  "gd.next": "Next",
+  "gd.page": "This is your mushaf. Swipe to turn the page. Hold an ayah to listen, copy it or make a reel.",
+  "gd.goalsTap": "Your daily goals live here. Tap {tab}.",
+  "gd.flame": "This is your flame. Meet your goal each day and it keeps burning.",
+  "gd.hifz": "Memorise a little every day. Your hifz plan is here.",
+  "gd.createTap": "Turn any ayah into a beautiful reel. Tap {tab}.",
+  "gd.createSay": "Recitation, words and a calm scene, all ready. Make your first reel whenever you like.",
+  "gd.ranksTap": "Read together with others in a weekly league. Tap {tab}.",
+  "gd.ranks": "Every page, minute and dhikr earns XP. Climb your league each week.",
+  "gd.meTap": "And this is you. Tap {tab}.",
+  "gd.me": "Your profile: dress your character, collect badges and build your room.",
+  "gd.done": "You are all set. Let’s read!",
+  "gd.read": "Start reading",
+  "gd.label": "Guided tour"
+ },
  "hadith": {
   "hd.title": "Hadith",
   "hd.mine": "My hadiths",

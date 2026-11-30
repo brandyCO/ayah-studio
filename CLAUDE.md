@@ -1042,6 +1042,13 @@ save to gallery / share sheet; offline audio cache; settings.
       `fallbackWords()`: the bundled text's words on the page's lines, never cut; the 10 `UNEVEN` ayat shared out in order)
       and swaps to its own font on `page-font-kept`. A missing translation falls back to Saheeh International, a missing
       hadith list to English. APK 143 MB → ~35 MB
+- [x] Guided tour (owner request 2026-11-30, replaces the 3-card tour): after onboarding, once (`guideSeen`; Settings → Tour
+      again), `src/ui/guide.ts`: the reader's character (still picture on light-moment phones) walks Read → Goals → Create →
+      Ranks → Me and the main thing in each (mushaf page, flame, Today's hifz, league, profile). A tap stop darkens the screen
+      round the whole button (one box-shadow hole + 4 tap blockers; the mushaf's tab bar is raised and measured once in
+      place) with a bouncing arrow, and the reader taps it to go on (Create is caught: the studio is not opened mid-tour);
+      other stops have Next; Skip always. The next tab is built ahead (`prebuild-tab` event → main.ts `prebuild()`).
+      Gestures only (wave, lean toward the button, nod, cheer). Strings `src/i18n/guide.ts` (`gdt()`, module `guide`, 30 languages)
 - [ ] Tauri Windows build; Play Store signing
 
 ### Phase 2 — practice
