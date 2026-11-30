@@ -243,10 +243,15 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   }
 
   /** Moves a step's card sideways so it stays inside the screen (a step on the path's outer bend pushed it off the edge). */
+  /** Centres a step's card under its step and keeps it whole on screen (Marwan 2026-11-30: it ran off the right
+   *  edge). Sizes come from offsetWidth and the centre of the box, so the card's own entrance scale cannot skew them. */
   function keepInView(el: HTMLElement) {
-    const r = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, m = 12;
-    const dx = r.left < m ? m - r.left : r.right > vw - m ? vw - m - r.right : 0;
-    if (dx) el.style.translate = `${Math.round(dx)}px 0`;
+    const vw = document.documentElement.clientWidth, m = 12, w = Math.min(el.offsetWidth, vw - 2 * m);
+    const host = el.parentElement!.getBoundingClientRect();
+    const r = el.getBoundingClientRect(), cx = (r.left + r.right) / 2, left0 = cx - el.offsetWidth / 2; // where it sits now
+    const want = Math.max(m, Math.min(vw - m - w, host.left + host.width / 2 - w / 2));
+    el.style.maxWidth = `${vw - 2 * m}px`;
+    el.style.translate = `${Math.round(want - left0)}px 0`;
   }
 
   function openPop(at: HTMLElement, st: PathStep, label: string, m: SurahMeta, hue: string) {
@@ -385,6 +390,19 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       earned?.s === m.n ? hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked') : flattenSvg(hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked')), h('span', { class: 'lp-cap' }, cap));
   }
 
+  /** The surah's scene beside its steps (owner 2026-11-30, like the pictures beside Duolingo's path): its own motif,
+   *  grey and still while the unit is locked, in its colour and gently alive once the path reaches it. It sits in the
+   *  space the path's sway leaves free, never beside the step to do now (the character stands there). */
+  function sceneBeside(steps: HTMLElement[], u: PathUnit, s: number) {
+    if (steps.length < 2) return;
+    const k = [2, 6, 1, 5, 3, 7].find((i) => i < steps.length && !steps[i].classList.contains('is-current') && SWAY[i % SWAY.length] !== 0);
+    if (k == null) return;
+    const open = u.steps.some((x) => x.state !== 'locked');
+    const side = SWAY[k % SWAY.length] > 0 ? 'left' : 'right';
+    steps[k].append(h('span', { class: `lp-scene ${side}${open ? ' open' : ' locked'}`, 'aria-hidden': 'true' },
+      h('span', { class: 'lp-scene-in' }, motifEl(s), h('i', {}), h('i', {}), h('i', {}))));
+  }
+
   /** A surah's unit. Reviews that are due come first, in their own blue block, so the banner and the step under it
    *  are always the same surah (owner report 2026-11-24: "Al-Faatiha" over "Review Al-Israa" was confusing). */
   function unitEl(u: PathUnit): HTMLElement[] {
@@ -416,6 +434,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       if (lead) leadDone = true;
       steps.push(nodeFor(st, i++, m, lead));
     }
+    sceneBeside(steps, u, m.n);
     const box = h('section', { class: 'lp-unit', style: themeVars(m.n), 'aria-label': `${kicker} · ${surahName(m)}` }, banner, h('div', { class: 'lp-steps' }, ...steps));
     const fresh = steps.filter((w) => w.classList.contains('just')).length;
     if (fresh && !still() && u.steps.length) {

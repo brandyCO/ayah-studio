@@ -580,3 +580,22 @@ html.lite .prize-card::after { animation: none; }
 .lv-ok { font-weight: 800; color: var(--accent); font-size: var(--fs-s); }
 .lv-ranks { margin-top: 12px; }
 .wd-page { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+
+/* Goals: the streak as a gold-rimmed pill in the top bar (owner 2026-11-30). */
+.gl-streak {
+  margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px 0 6px;
+  border-radius: 999px; text-decoration: none; color: #7a4a00;
+  background: linear-gradient(#fff8e6, #ffe9b3) padding-box, linear-gradient(135deg, #ffd66b, #e9a400 55%, #ffe39a) border-box;
+  border: 2px solid transparent; box-shadow: 0 3px 0 #d18f00, 0 6px 14px -6px rgba(233, 164, 0, .7);
+}
+.gl-streak:not(.lit) { filter: saturate(.55); }
+.gl-streak .flame { --fl-h: 32px; margin-block: -8px; flex: none; }
+.gl-streak b { font: 1000 20px/1 var(--ui-round); }
+.gl-dots { display: inline-flex; gap: 3px; flex: none; }
+.gl-dots i { flex: none; width: 7px !important; height: 7px; padding: 0; margin: 0; border-radius: 50%; background: rgba(122, 74, 0, .2); }
+.gl-dots i.lit, .gl-dots i.revived { background: #f08c00; }
+.gl-dots i.frozen { background: #4dabf7; }
+.gl-dots i.today { box-shadow: inset 0 0 0 1.5px #f08c00; }
+.goals-home .topbar .gl-streak + * { margin-inline-start: 8px; }
+:root[data-scheme="dark"] .gl-streak, .dark .gl-streak { color: #ffd66b; }
+@media (max-width: 359px) { .gl-dots { display: none; } }
