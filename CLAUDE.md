@@ -2603,8 +2603,8 @@ duas/reflections section in Me.
       gold-framed card, grows for long ones, never cut). The page and card show HadeethEnc's own number (`hd.no`; the
       source has no Bukhari / Muslim book numbers) beside the collection; the Prophet's words ﷺ (inside «…», “…”, "…" as
       the source marks them, `matnSegs()`) glow warm gold and the narrator's line around them is quieter; Arabic + translation
-      / Arabic / translation (`hadithShow`, page and share sheet); the card has a drifting star lattice, light from above and
-      a slow sheen (transform / opacity, still with reduced motion). The card (page, Me's card, share picture) takes the user's Theme colours (`palette()` / `themeVars()`:
+      / Arabic / translation (`hadithShow`, page and share sheet); the card has a faint star lattice and light from above,
+      alive in design but still (owner 2026-11-30: nothing moves once it has come in). The card (page, Me's card, share picture) takes the user's Theme colours (`palette()` / `themeVars()`:
       emerald keeps night green + gold, other themes their own night with the light in their brightest colour). The source,
       grade and number follow the language picked: Arabic → HadeethEnc's Arabic line (`hdtAr`); otherwise the interface
       language, and where the translation left it in Arabic or the language falls back to English, a plain Arabic source

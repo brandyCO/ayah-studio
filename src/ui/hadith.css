@@ -54,36 +54,22 @@
 .hd-opt.on { background: var(--accent); color: #fff; border-color: transparent; }
 .hd-share-go { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); margin: 0 16px 16px; }
 
-/* Alive: a faint lattice of eight-pointed stars drifting, light falling from above, a slow sheen passing over, the ✦
-   breathing. Transform / opacity only (each on its own layer), all still with reduced motion. */
+/* Alive in design, still to read (owner 2026-11-30): a faint lattice of eight-pointed stars and light falling from
+   above. Nothing moves once the card has come in. */
 .hd-view > .hd-card::before {
   content: ''; position: absolute; inset: -60px; z-index: -1; pointer-events: none; opacity: .55;
   background: rgb(var(--hd-lit) / .13);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%23000' stroke-width='1'%3E%3Cpath d='M30 13l5 12 12 5-12 5-5 12-5-12-12-5 12-5z'/%3E%3Crect x='20' y='20' width='20' height='20' transform='rotate(45 30 30)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 60px 60px; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%23000' stroke-width='1'%3E%3Cpath d='M30 13l5 12 12 5-12 5-5 12-5-12-12-5 12-5z'/%3E%3Crect x='20' y='20' width='20' height='20' transform='rotate(45 30 30)'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 60px 60px;
-  will-change: transform; animation: hd-drift 26s linear infinite;
-}
-.hd-view > .hd-card::after {
-  content: ''; position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; z-index: 0; pointer-events: none;
-  background: linear-gradient(100deg, transparent, rgb(var(--hd-cream) / .12) 50%, transparent);
-  transform: translateX(-120%) skewX(-12deg); animation: hd-sheen 9s ease-in-out 1.2s infinite;
 }
 .hd-glow {
   position: absolute; left: 50%; top: -120px; width: 360px; height: 260px; margin-left: -180px; z-index: -1; pointer-events: none;
-  background: radial-gradient(closest-side, rgb(var(--hd-lit) / .32), transparent); animation: hd-breath 6s ease-in-out infinite;
+  background: radial-gradient(closest-side, rgb(var(--hd-lit) / .32), transparent);
 }
-.hd-card .hd-mark { animation: hd-star 6s ease-in-out infinite; text-shadow: 0 0 14px rgb(var(--hd-glow) / .7); }
+.hd-card .hd-mark { text-shadow: 0 0 14px rgb(var(--hd-glow) / .7); }
 .hd-card > *:not(.hd-glow) { position: relative; z-index: 1; }
 .hd-view > .hd-card { animation: hd-in .5s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes hd-drift { to { transform: translate(60px, 60px); } }
-@keyframes hd-sheen { 0%, 55% { transform: translateX(-120%) skewX(-12deg); } 100% { transform: translateX(320%) skewX(-12deg); } }
-@keyframes hd-breath { 0%, 100% { opacity: .7; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.06); } }
-@keyframes hd-star { 0%, 100% { opacity: .75; transform: scale(.92); } 50% { opacity: 1; transform: scale(1.08); } }
 @keyframes hd-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
-@media (prefers-reduced-motion: reduce) {
-  .hd-view > .hd-card::before, .hd-view > .hd-card::after, .hd-glow, .hd-card .hd-mark, .hd-view > .hd-card { animation: none; }
-  .hd-view > .hd-card::after { display: none; }
-}
-html.lite .hd-view > .hd-card::before, html.lite .hd-view > .hd-card::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hd-view > .hd-card { animation: none; } }
 
 /* The Prophet's words ﷺ stand out; the narrator's line is quieter. */
 .hd-matn { color: rgb(var(--hd-matn)); text-shadow: 0 0 18px rgb(var(--hd-glow) / .35); }
