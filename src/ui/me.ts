@@ -32,7 +32,7 @@ import { recentPages } from '../data/history';
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { daysText, lang, locale, setLang, surahName, t, type Key, uiRef } from '../i18n';
 import { LANGS } from '../i18n/langs';
-import { h, haptic, listenWhile, toast } from './dom';
+import { h, haptic, toast } from './dom';
 import { mt } from '../i18n/moments';
 import { flame, flameTier } from './flame';
 import { isFireDay } from '../data/fireDays';
@@ -556,7 +556,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     const s = streak();
     // Repaint only when something on the card changed (keeps the flame's animation running).
     const loading = firstSyncPending();
-    const sig = JSON.stringify([s.days, s.litToday, s.weeks, s.best, s.freeze, s.extra, s.week, s.lost, hasFig(), myXp(), loading, document.documentElement.dataset.theme]); // the flame is drawn in the theme's colours
+    const sig = JSON.stringify([s.days, s.litToday, s.weeks, s.best, s.freeze, s.extra, s.week, s.lost, hasFig(), myXp(), loading, document.documentElement.dataset.theme, gh && !needsPace() ? todayGoals().map((g) => g.done >= g.target) : 0]); // the flame is drawn in the theme's colours
     if (sig === heroSig) return;
     heroSig = sig;
     const fromOther = arriving && !loading && shownDays >= 0;
@@ -576,8 +576,33 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     const num = h('b', {}, loading ? '…' : String(catchNow ? s.days - 1 : s.days));
     hero.classList.toggle('loading', loading);
     const flameBox = h('div', { class: `me-flame${catchNow ? ' catch' : ''}${first ? ' waiting' : ''}` },
-      first ? h('span', { class: 'me-flame-aura', 'aria-hidden': 'true' }) : '', flame(tier, 104, reduced), first ? '' : freezeBadge(s));
+      first ? h('span', { class: 'me-flame-aura', 'aria-hidden': 'true' }) : '', flame(tier, gh ? 66 : 104, reduced), first ? '' : freezeBadge(s));
     hero.classList.toggle('first', first);
+    if (gh) {
+      // Goals (owner 2026-11-30, "creative, unique"): the streak card as a short sky that lights up with the day. The flame
+      // and the count on one side, the character on the horizon, and a lantern hanging in the sky for each of today's
+      // goals, lit as it is met; every lantern lit warms the whole sky. Tap → the full streak screen.
+      const list = needsPace() ? [] : todayGoals();
+      const lit = list.filter((g) => g.done >= g.target).length;
+      hero.classList.add('compact');
+      hero.classList.toggle('all-lit', !!list.length && lit === list.length);
+      const lanterns = list.length ? h('div', { class: 'me-lns', role: 'img', 'aria-label': t('me.lanternsLit', { n: lit, m: list.length }) },
+        ...list.map((g, k) => h('i', { class: g.done >= g.target ? 'on' : '', style: `--k:${k};--y:${Math.round(Math.sin(((k + 0.5) / list.length) * Math.PI) * 8)}px` }))) : '';
+      hero.replaceChildren(
+        h('div', { class: 'me-top me-top-go', role: 'link', tabindex: '0', 'aria-label': mpt('mp.stOpen'),
+          onclick: () => { haptic(6); location.hash = '#/me/streak'; },
+          onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter') location.hash = '#/me/streak'; } },
+          flameBox,
+          h('div', { class: 'me-top-txt' },
+            first ? h('div', { class: 'me-count me-first' }, h('b', {}, fe('g2.title')))
+              : h('div', { class: 'me-count' }, num, h('span', {}, t(s.days === 1 ? 'me.day' : 'me.days'))),
+            h('div', { class: 'me-dots', 'aria-hidden': 'true' }, ...s.week.map((w) => h('i', { class: w.state }))),
+            list.length ? h('p', { class: 'me-status' }, t('me.lanternsLit', { n: lit, m: list.length })) : '')),
+        lanterns);
+      placeActor(catchNow);
+      return;
+    }
+    hero.classList.remove('compact', 'all-lit');
     hero.replaceChildren(
       hasFig() && revealed('room') ? h('a', { class: 'me-room-btn', href: '#/me/room', 'aria-label': mpt('mp.room') }, roomIcon(), h('span', {}, mpt('mp.roomBtn'))) : '',
       h('div', page ? { class: 'me-top' } : { class: 'me-top me-top-go', role: 'link', tabindex: '0', 'aria-label': mpt('mp.stOpen'),
@@ -1492,32 +1517,14 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     const hadithSlot = h('div', { class: 'me-hadith-slot' });
     void import('./hadith').then((m) => hadithSlot.replaceChildren(m.hadithDayCard()));
     root.classList.add('goals-home');
-    // The streak stays the first thing seen (owner 2026-11-30): a gold-rimmed pill in the top bar (live flame, the
-    // days, this week's seven dots) while the goals take the top of the page; the full sky card sits under them.
-    const pill = h('a', { class: 'gl-streak', href: '#/me/streak' });
-    let pillSig = '';
-    const paintPill = () => {
-      const st = streak();
-      const sig = JSON.stringify([st.days, st.litToday, st.week.map((w) => w.state), document.documentElement.dataset.theme]);
-      if (sig === pillSig) return;
-      pillSig = sig;
-      pill.setAttribute('aria-label', `${mpt('mp.streak')}: ${st.days}`);
-      pill.classList.toggle('lit', st.litToday);
-      pill.replaceChildren(flame(flameTier(Math.max(1, st.days), st.litToday || st.days === 0), 30),
-        h('b', {}, String(st.days)),
-        h('span', { class: 'gl-dots', 'aria-hidden': 'true' }, ...st.week.map((w) => h('i', { class: w.state }))));
-    };
-    paintPill();
-    listenWhile(root, window, 'journey-changed', paintPill);
     root.append(
       h('header', { class: 'topbar' },
         h('div', { class: 'brand' }, h('h1', {}, t('tab.goals'))),
-        pill,
         lightChip(),
         inboxBell()),
-      // The tab is called Goals, so what to do today comes first (owner 2026-11-30): today's hifz, prizes waiting and
-      // the goals, then the streak, Next up and the du'a lanterns; prayer line, notes and the day's cards below.
-      hifzSlot, waitRow, claimSlot, goalsBox, hero, syncLine, nextBox, duaBox, duaAsk,
+      // The tab is called Goals (owner 2026-11-30): the short sky (streak + today's lanterns), then today's hifz, prizes
+      // waiting and the goals, all on the first screen; Next up, the du'a lanterns, prayer line and the day's cards below.
+      hero, syncLine, hifzSlot, waitRow, claimSlot, goalsBox, nextBox, duaBox, duaAsk,
       prayerStrip, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, ayahSlot, hadithSlot,
       tabBar('goals'));
     if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });

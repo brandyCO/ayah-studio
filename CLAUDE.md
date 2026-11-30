@@ -2905,6 +2905,10 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       juz / the whole Quran), minutes a day (5–45 → lessons goal 1–3), lesson size, and "you will hold … by about {date}"
       (2 / 3 / 4.5 min an ayah by surah length); asked once when Goals first shows, then "Edit hifz goal" on the card.
       Each surah's scene beside its path steps (its motif; grey and still while locked, its colour and floating once reached)
+      **Goals opens on the day** (owner 2026-11-30): the streak card on Goals is a short sky (`compact` in `paintHero()`): flame, count,
+      the week as dots, the user's character on the horizon, and a string of lanterns, one per goal today, lit as each is met (every
+      one lit warms the sky; tap → `#/me/streak`); then Today's hifz and the goals, all on the first screen. The onboarding asks the
+      hifz goal (`hifzGoalForm()` in hifzToday.ts) after the daily goals, only for people who picked Memorise
 - [ ] Tested by the owner on the phone (the path, a lesson with audio, quick tasmi', reviews)
 - [ ] Next (plan doc "Learn tab: the 114 trees"): Mukhtasar fruit lessons (licence first), gardens sized by pages with
       joined juz (Al-Baqarah 1–3), tree close-up, Light buys decorations only
