@@ -64,6 +64,7 @@ async function context(browser, net) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2.6, serviceWorkers: 'block', locale: 'en-US', isMobile: true, hasTouch: true });
   await ctx.route((url) => !url.href.startsWith(base), async (r) => { await new Promise((ok) => setTimeout(ok, Number(process.env.HANG) || 600)); await r.abort().catch(() => {}); });
   await ctx.addInitScript(PROBE);
+  if (process.env.LITE) await ctx.addInitScript((v) => { try { localStorage.setItem('liteMode', v); } catch { /* none */ } }, process.env.LITE);
   // The app (files on the phone): index.html starts the code at once there, as it does under a service worker.
   if (!net) await ctx.addInitScript(() => { try { Object.defineProperty(navigator.serviceWorker, 'controller', { get: () => ({}) }); } catch { /* none */ } });
   const page = await ctx.newPage();
@@ -98,7 +99,9 @@ async function start(browser, net, warm) {
   return { fcp: Math.round(r.fcp), shown: Math.round(shown), page: Math.round(r.now), wall: Date.now() - t0, blockedToPage: Math.round(blocked(r.lt, 0, r.now)), blocked3sAfter: Math.round(blocked(after.lt, r.now, after.now)), jsKB: Math.round(r.js / 1024), reqs: r.reqs };
 }
 
-const TABS = [['learn', '#/learn', '.lp-top'], ['ranks', '#/ranks', null], ['me', '#/me', null], ['read', null, '.mushaf-page:not(.loading)']];
+// TABS=goals,ranks,me,read picks the tabs (a build before the Goals tab: learn,ranks,me,read). LITE=on / off sets old-phone mode.
+const TAB_DEF = { learn: ['#/learn', '.lp-top'], goals: ['#/goals', null], ranks: ['#/ranks', null], me: ['#/me', null], read: [null, '.mushaf-page:not(.loading)'] };
+const TABS = (process.env.TABS || 'learn,ranks,me,read').split(',').map((k) => [k, ...TAB_DEF[k]]);
 // Tabs as in the Android / iPhone app: the app's own files are on the phone (no network wait), outside hosts are slow
 // and fail (a bad connection or none).
 async function tabs(browser) {
@@ -117,7 +120,8 @@ async function tabs(browser) {
       await page.waitForTimeout(1500);
       // Smoothness from the tap until 1.5 s after the screen is ready: frames slower than 50 ms, and the slowest.
       const f = await page.evaluate((from) => { const fr = window.__fr.filter((x) => x >= from); const gaps = fr.slice(1).map((x, i) => x - fr[i]); return { janky: gaps.filter((g) => g > 50).length, worst: Math.round(Math.max(0, ...gaps)) }; }, t0);
-      out.push({ tab: name, round, ms: Math.round(r.now - t0), blocked: Math.round(blocked(r.lt, t0, r.now)), ...f });
+      const longest = Math.round(Math.max(0, ...r.lt.filter(([st]) => st >= t0 - 5).map(([, d]) => d)));
+      out.push({ tab: name, round, ms: Math.round(r.now - t0), blocked: Math.round(blocked(r.lt, t0, r.now)), longest, ...f });
       await page.waitForTimeout(1000);
     }
   }
@@ -143,9 +147,9 @@ for (let i = 0; i < RUNS; i++) all.push(await tabs(browser));
 for (let j = 0; j < all[0].length; j++) {
   const { tab, round } = all[0][j];
   const ms = med(all.map((r) => r[j].ms)), bl = med(all.map((r) => r[j].blocked));
-  const janky = med(all.map((r) => r[j].janky)), worst = med(all.map((r) => r[j].worst));
-  result.tabs.push({ tab, round, ms, blocked: bl, janky, worst });
-  console.log(`tab ${tab.padEnd(6)} ${round === 1 ? 'first ' : 'return'} ${String(ms).padStart(5)} ms to ready · blocked ${bl} ms · ${janky} slow frames, slowest ${worst} ms`);
+  const janky = med(all.map((r) => r[j].janky)), worst = med(all.map((r) => r[j].worst)), longest = med(all.map((r) => r[j].longest));
+  result.tabs.push({ tab, round, ms, blocked: bl, longest, janky, worst });
+  console.log(`tab ${tab.padEnd(6)} ${round === 1 ? 'first ' : 'return'} ${String(ms).padStart(5)} ms to ready · longest task ${longest} ms · blocked ${bl} ms · ${janky} slow frames, slowest ${worst} ms`);
 }
 await browser.close();
 server.close();
