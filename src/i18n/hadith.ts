@@ -38,6 +38,24 @@ const en = {
   'hd.both': 'Both',
   'hd.arOnly': 'Arabic',
   'hd.trOnly': 'Translation',
+  'hd.by': 'Narrated by {who}',
+  'hd.agreed': 'Agreed upon (Bukhari and Muslim)',
+  'hd.authentic': 'Authentic',
+  'hd.c.bukhari': 'Bukhari',
+  'hd.c.muslim': 'Muslim',
+  'hd.c.abuDawud': 'Abu Dawud',
+  'hd.c.ahmad': 'Ahmad',
+  'hd.c.tirmidhi': 'Tirmidhi',
+  'hd.c.ibnMajah': 'Ibn Majah',
+  'hd.c.nasai': "An-Nasa'i",
+  'hd.c.darimi': 'Ad-Darimi',
+  'hd.c.hakim': 'Al-Hakim',
+  'hd.c.ibnHibban': 'Ibn Hibban',
+  'hd.c.malik': 'Malik',
+  'hd.c.bayhaqi': 'Al-Bayhaqi',
+  'hd.c.tabarani': 'At-Tabarani',
+  'hd.c.ibnKhuzaymah': 'Ibn Khuzaymah',
+  'hd.c.daraqutni': 'Ad-Daraqutni',
 };
 
 const ar: Partial<Record<HadithKey, string>> = {
@@ -76,6 +94,24 @@ const ar: Partial<Record<HadithKey, string>> = {
   'hd.both': 'كلاهما',
   'hd.arOnly': 'العربية',
   'hd.trOnly': 'الترجمة',
+  'hd.by': 'رواه {who}',
+  'hd.agreed': 'متفق عليه',
+  'hd.authentic': 'صحيح',
+  'hd.c.bukhari': 'البخاري',
+  'hd.c.muslim': 'مسلم',
+  'hd.c.abuDawud': 'أبو داود',
+  'hd.c.ahmad': 'أحمد',
+  'hd.c.tirmidhi': 'الترمذي',
+  'hd.c.ibnMajah': 'ابن ماجه',
+  'hd.c.nasai': 'النسائي',
+  'hd.c.darimi': 'الدارمي',
+  'hd.c.hakim': 'الحاكم',
+  'hd.c.ibnHibban': 'ابن حبان',
+  'hd.c.malik': 'مالك',
+  'hd.c.bayhaqi': 'البيهقي',
+  'hd.c.tabarani': 'الطبراني',
+  'hd.c.ibnKhuzaymah': 'ابن خزيمة',
+  'hd.c.daraqutni': 'الدارقطني',
 };
 
 export type HadithKey = keyof typeof en;
@@ -83,4 +119,9 @@ export type HadithKey = keyof typeof en;
 export function hdt(key: HadithKey, vars?: Record<string, string | number>): string {
   const s = (lang() === 'ar' ? ar[key] : tr('hadith', key)) ?? en[key];
   return fill(s, vars);
+}
+
+/** The same string in Arabic, whatever the interface language (the source line when the reader picked Arabic). */
+export function hdtAr(key: HadithKey, vars?: Record<string, string | number>): string {
+  return fill(ar[key] ?? en[key], vars);
 }

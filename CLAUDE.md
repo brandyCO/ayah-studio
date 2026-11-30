@@ -2604,7 +2604,12 @@ duas/reflections section in Me.
       source has no Bukhari / Muslim book numbers) beside the collection; the Prophet's words ﷺ (inside «…», “…”, "…" as
       the source marks them, `matnSegs()`) glow warm gold and the narrator's line around them is quieter; Arabic + translation
       / Arabic / translation (`hadithShow`, page and share sheet); the card has a drifting star lattice, light from above and
-      a slow sheen (transform / opacity, still with reduced motion). Hadith of the day on Me (`#/hadith`); toggle in Me → ⚙ → Prayer
+      a slow sheen (transform / opacity, still with reduced motion). The card (page, Me's card, share picture) takes the user's Theme colours (`palette()` / `themeVars()`:
+      emerald keeps night green + gold, other themes their own night with the light in their brightest colour). The source,
+      grade and number follow the language picked: Arabic → HadeethEnc's Arabic line (`hdtAr`); otherwise the interface
+      language, and where the translation left it in Arabic or the language falls back to English, a plain Arabic source
+      (متفق عليه, رواه X و Y from 15 known collectors) is said in the interface language (`sourceLine()`, `saidHere()`, `hd.by`,
+      `hd.c.*`), anything longer stays as written. Hadith of the day on Me (`#/hadith`); toggle in Me → ⚙ → Prayer
       reminders (on by default). Data: `align.yml` scan = hadith (`scripts/fetch-hadith.mjs`, raw to branch `hadith-raw`) →
       `scripts/make-hadith.mjs RAW` → `public/data/hadith/` (lists ship with the app; the detail chunks, ~130 MB, come from
       Cloudflare in the apps and are kept in Cache Storage `hadith`). Strings `src/i18n/hadith.ts` (`hdt()`), 30 languages
