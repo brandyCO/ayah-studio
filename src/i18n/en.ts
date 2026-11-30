@@ -653,6 +653,8 @@ const en = {
   'tab.learn': 'Learn',
   'tab.goals': 'Goals',
   'tab.path': 'My path',
+  'me.profTitle': 'Your profile',
+  'me.profSub': 'Sign in to have followers and friends, and a profile with your badges that others can see.',
   'sel.memo': 'Memorise',
   'sel.memoTitle': 'Memorise these ayat on the page: listen, practise, then recite them to the app',
   'set.pathMode': 'Learn on a path: {state}',

@@ -1461,6 +1461,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   root.addEventListener('touchmove', onMove, { passive: true });
   root.addEventListener('touchend', onUp);
 
+  let offProf = () => {};
   if (page === 'room') {
     root.classList.add('me-room-screen');
     root.append(roomSlot);
@@ -1483,29 +1484,43 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     paintAsk();
     const hifzSlot = h('div', { class: 'ht-slot' });
     void import('./hifzToday').then((m) => hifzSlot.replaceChildren(m.hifzToday()));
+    // Ayah of the day: today's (everyone) and My ayah (src/ui/ayahCards.ts, its own chunk).
+    const ayahSlot = h('div', { class: 'me-ayah-slot' });
+    void import('./ayahCards').then((m) => ayahSlot.replaceChildren(m.ayahCard()));
     root.classList.add('goals-home');
     root.append(
       h('header', { class: 'topbar' },
         h('div', { class: 'brand' }, h('h1', {}, t('tab.goals'))),
         lightChip(),
         inboxBell()),
-      hero, syncLine, hifzSlot, claimSlot, nextBox, goalsBox, duaBox, duaAsk,
+      prayerStrip, hero, syncLine, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, waitRow,
+      hifzSlot, claimSlot, nextBox, goalsBox, duaBox, duaAsk, ayahSlot,
       tabBar('goals'));
+    if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });
   } else {
     // Goals moved to their own tab: a goal note or a Claim sent here opens them there.
     try { if (sessionStorage.getItem('meFocus') === 'claim') { location.hash = '#/goals'; } } catch { /* ignore */ }
-    // Ayah of the day: today's (everyone) and My ayah (src/ui/ayahCards.ts, its own chunk).
-    const ayahSlot = h('div', { class: 'me-ayah-slot' });
-    void import('./ayahCards').then((m) => ayahSlot.replaceChildren(m.ayahCard()));
-    root.append(
-      h('header', { class: 'topbar' },
-        h('div', { class: 'brand' }, h('h1', {}, t('me.title'))),
-        lightChip(),
-        inboxBell(),
-        h('a', { class: 'icon-btn me-gear', href: '#/me/settings', 'aria-label': t('me.settings'), title: t('me.settings') }, icon('gear', 22))),
-      prayerStrip, hero, syncLine, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, waitRow, wardrobeSlot, giftSlot, ayahSlot, doors, seasonCard() ?? '',
-      tabBar('me'));
-    if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });
+    // Me is your profile (owner decision 2026-11-30): followers, following, friends, badges, your room; the same page
+    // others see. Until there is one (signed out, or not in Ranks yet) the character's card stands in its place.
+    const gear = () => h('a', { class: 'icon-btn me-gear', href: '#/me/settings', 'aria-label': t('me.settings'), title: t('me.settings') }, icon('gear', 22));
+    const local = () => [h('header', { class: 'topbar' },
+      h('div', { class: 'brand' }, h('h1', {}, t('me.title'))),
+      lightChip(),
+      inboxBell(),
+      gear()), hero, safeCard,
+      account() ? '' : h('section', { class: 'me-card me-prof-in' },
+        h('span', { class: 'me-ask-ic', 'aria-hidden': 'true' }, icon('users', 22)),
+        h('div', {}, h('b', {}, t('me.profTitle')), h('p', { class: 'muted small' }, t('me.profSub'))),
+        h('button', { class: 'primary brand-btn', type: 'button', onclick: () => openAccount() }, t('acc.signInToSync')))];
+    const profHost = h('div', { class: 'me-prof' }, ...local());
+    root.classList.add('me-profile');
+    root.append(profHost, wardrobeSlot, giftSlot, doors, seasonCard() ?? '', tabBar('me'));
+    const mountProf = () => void (account() ? import('./friends').then((m) => m.mountMyProfile(profHost, [inboxBell(), gear()])) : Promise.resolve(false))
+      .then((ok) => { if (!ok && !profHost.contains(hero)) profHost.replaceChildren(...local()); }).catch(() => {});
+    mountProf();
+    offProf = onAccount(() => mountProf());
+    root.addEventListener('screen-shown', () => { if (!profHost.querySelector('.fr-inline')) mountProf(); });
+
     // Quieter Me (front-end backlog): of the extra cards that come and go (the week's story, a new app icon, the
     // season ahead, the du'a-notes ask, the widget hint) only the most useful one shows at a time; the rest wait
     // for another visit. Ramadan itself (a live season card) is never held back.
@@ -1603,7 +1618,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     }
     document.removeEventListener('close', onClose, true);
     offSync();
-    offAcct(); offGiftAcct(); window.removeEventListener('gifts-changed', onGifts);
+    offAcct(); offGiftAcct(); offProf(); window.removeEventListener('gifts-changed', onGifts);
     clearInterval(syncTick);
     window.removeEventListener('journey-changed', onArrive);
     clearInterval(tick);
