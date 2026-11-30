@@ -22,6 +22,7 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
 await ctx.route((u) => !u.href.startsWith(base), async (r) => { await new Promise((ok) => setTimeout(ok, 600)); await r.abort().catch(() => {}); });
 await ctx.addInitScript(() => { try { for (const k of ['onboarded', 'tourSeen', 'mushafHint', 'mushafAsked', 'mushafKept']) localStorage.setItem(k, '1'); } catch { /* */ } });
+if (process.env.LITE) await ctx.addInitScript((v) => { try { localStorage.setItem('liteMode', v); } catch { /* */ } }, process.env.LITE);
 const page = await ctx.newPage();
 const cdp = await ctx.newCDPSession(page);
 if (!cold) { await page.goto(base); await page.waitForTimeout(TO ? 9000 : 6000); }

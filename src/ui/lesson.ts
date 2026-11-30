@@ -50,7 +50,7 @@ import { h, haptic, toast } from './dom';
 import { hifzBadge } from './hifzBadge';
 import { icon } from './icons';
 import { reduced } from './juice';
-import { reelReciter } from './prefs';
+import { lastRead, reelReciter } from './prefs';
 
 type Step = 'new' | 'link' | 'whole' | 'water';
 type Phase = 'meaning' | 'listen' | 'practice' | 'drill' | 'memory' | 'check' | 'done';
@@ -76,6 +76,11 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   const quick = mode === 'tasmi';
   let reviewOnly = mode === 'review';
   const practice = mode === 'practice'; // a few minutes on the weak words (Learn → Practice); free, no lamps
+  // Memorise on the page (owner decision 2026-11-30): ayat picked in Read (#/learn/S/mA-B). Ayat that carry on from
+  // what was learned count as the surah's next lesson; ayat already learned are recited from memory; ayat further on
+  // are memorised on their own (counted for the day's goal, the surah's run from ayah 1 untouched).
+  const pick = /^m(\d+)-(\d+)$/.exec(mode ?? '');
+  let free = false;
   const [meta, arabic, trans, meanings, wordMap] = await Promise.all([
     loadMeta(), surahText(s), surahTranslation(s).catch(() => [] as string[]),
     surahWordMeanings(s).catch(() => [] as string[]), loadWordMap().catch(() => ({} as Record<string, string>))]);
@@ -97,6 +102,14 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   async function plan(after?: Step): Promise<void> {
     const tr = tree(s)!;
     if (practice && !after) { step = 'link'; range = practiceRange(s, m.ayahs); return; }
+    if (pick && !after) {
+      const a = Math.max(1, Math.min(m.ayahs, Number(pick[1]))), b = Math.max(a, Math.min(m.ayahs, Number(pick[2])));
+      range = [a, b];
+      if (tr.full || b <= tr.learned) { step = 'link'; return; }
+      step = 'new';
+      free = a > tr.learned + 1;
+      return;
+    }
     if (quick && !after && !tr.full) { step = 'whole'; range = [1, m.ayahs]; return; }
     if (reviewOnly && !after && tr.learned > 0) { reviewOnly = false; practising = true; if (tr.full) { step = 'water'; range = [1, m.ayahs]; } else { step = 'link'; range = [1, tr.learned]; } return; }
     if (after === 'new' && range[0] > 1) { step = 'link'; range = [1, tr.learned]; return; }
@@ -170,7 +183,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   const focusBtn = h('button', { class: 'icon-btn ls-focus-btn', type: 'button', onclick: () => { setPref('learnFocus', focusOn() ? 'off' : 'on'); paintFocus(); paintActions(); } });
   root.append(
     h('header', { class: 'ls-head' },
-      h('a', { class: 'icon-btn back-btn', href: '#/learn', 'aria-label': lt('learn.backToPath') }, icon('back', 22)),
+      h('a', { class: 'icon-btn back-btn', href: pick ? lastRead() : '#/learn', 'aria-label': pick ? t('tab.read') : lt('learn.backToPath') }, icon('back', 22)),
       h('div', { class: 'ls-title' }, h('h1', {}, surahName(m)), ref),
       noorBtn, focusBtn, moreBtn, art),
     phaseEl,
@@ -931,9 +944,15 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     const earned = (practising || step === 'water' || (step === 'whole' && !!before.full)) && earnLamp();
     practising = false;
     const stats: MomentStat[] = [{ text: lt(step === 'new' ? 'learn.timeLearn' : 'learn.timeMemo', { t: spentLabel(spent()) }), icon: 'time' }];
-    if (flawless) { markFlawless(s, range[1]); addFlawless(); stats.push({ text: lt('learn.flawless', { n: 10 }), icon: 'flawless' }); }
+    if (flawless) { if (!free) markFlawless(s, range[1]); addFlawless(); stats.push({ text: lt('learn.flawless', { n: 10 }), icon: 'flawless' }); }
     if (earned) stats.push({ text: lt('learn.lampEarned'), icon: 'lamp' });
-    if (step === 'new') {
+    if (pick && (free || step === 'link')) {
+      // Picked on the page: memorised (or recited again) on their own; the surah's run from ayah 1 stays as it was.
+      const n = range[1] - range[0] + 1;
+      if (free) { addMemorised(n); claimGoal(`gl:m:${s}:${range[0]}-${range[1]}:${today}`, LIGHT.new); }
+      moment = celebrate({ kind: flawless ? 'star' : 'lantern', kicker: lt(free ? (flawless ? 'learn.flawlessKicker' : 'learn.celNew') : 'learn.celReview'), title: ref0,
+        sub: lt(free ? 'learn.celNewSub' : 'learn.celLinkSub'), stats }, from, free ? LIGHT.new : 0);
+    } else if (step === 'new') {
       const n = range[1] - before.learned;
       learnTo(s, range[1]);
       if (n > 0) addMemorised(n);
@@ -977,7 +996,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     const after = tree(s)!;
     await moment;
     const was = step;
-    if (was === 'new' && range[0] > 1) { await plan('new'); startStep(); return; }
+    if (was === 'new' && range[0] > 1 && !free) { await plan('new'); startStep(); return; }
     if (was === 'link' && reviewFirst) {
       // Watered by reciting what was learned: on to the next new ayat, as a day's lesson goes.
       reviewFirst = false;

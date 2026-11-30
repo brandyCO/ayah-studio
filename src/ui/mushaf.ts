@@ -262,6 +262,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       toast(on ? t('mushaf.bookmarked', { ref: uiRef(meta[s.surah - 1], s.lo, s.lo) }) : t('mushaf.bookmarkRemoved'));
     },
     onReflect: (s) => { sel.clear(); noteAyah(s.surah, s.lo); void openReflection(meta, s.surah, s.lo); },
+    onMemorise: (s) => { sel.clear(); location.hash = `#/learn/${s.surah}/m${s.lo}-${s.hi}`; },
     onPan: (phase, dx, vx) => pan(phase, dx, vx),
   });
 

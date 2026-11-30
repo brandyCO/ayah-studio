@@ -1687,15 +1687,15 @@ button.lt-chip { cursor: pointer; }
 .claim-badge .cb-txt { flex: 1; display: flex; flex-direction: column; }
 .claim-badge .cb-txt span { font-size: var(--fs-xs); font-weight: 600; opacity: .8; }
 .claim-badge .cb-go { flex: none; white-space: nowrap; font-size: var(--fs-s); }
-.tab-btn.me { position: relative; }
-.tab-btn.me.has-dot::after { content: ''; position: absolute; top: 6px; inset-inline-start: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%;
+.tab-btn.me, .tab-btn.goals { position: relative; }
+.tab-btn.goals.has-dot::after { content: ''; position: absolute; top: 6px; inset-inline-start: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%;
   background: var(--rw-n2); box-shadow: 0 0 0 2px var(--bg); }
 /* A goal met (fewer, bigger moments): a small check pops on the Me tab and fades. */
-.tab-btn.me.ticked::before { content: '✓'; position: absolute; top: -2px; inset-inline-start: calc(50% + 6px); width: 18px; height: 18px;
+.tab-btn.goals.ticked::before { content: '✓'; position: absolute; top: -2px; inset-inline-start: calc(50% + 6px); width: 18px; height: 18px;
   border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; background: var(--rw-n2, #12a594);
   box-shadow: 0 0 0 2px var(--bg); animation: tab-tick 1.6s cubic-bezier(.2,.9,.3,1.3) forwards; z-index: 1; }
 @keyframes tab-tick { 0% { opacity: 0; scale: .3; } 15% { opacity: 1; scale: 1.2; } 30% { scale: 1; } 80% { opacity: 1; } 100% { opacity: 0; scale: .9; } }
-@media (prefers-reduced-motion: reduce) { .tab-btn.me.ticked::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .tab-btn.goals.ticked::before { animation: none; } }
 
 /* Goals: the first pace, the weekly suggestion, the user's own goals. */
 .pace { display: flex; flex-direction: column; gap: 8px; }
@@ -1912,7 +1912,7 @@ html[data-script="malayalam"] body { line-height: 1.6; }
 .tabbar { background: var(--card); border-top: 2px solid var(--line); backdrop-filter: none; }
 .tab-btn { font-weight: 800; font-size: var(--fs-2xs); }
 .tab-btn > svg { box-sizing: content-box; padding: 3px 8px; border-radius: 12px; transition: background-color var(--dur-2); }
-.tab-btn.read { --pc: #0e8c7d; } .tab-btn.learn { --pc: #3b9a1c; } .tab-btn.ranks { --pc: #6c5ce7; } .tab-btn.me { --pc: #e08600; }
+.tab-btn.read { --pc: #0e8c7d; } .tab-btn.learn, .tab-btn.goals { --pc: #3b9a1c; } .tab-btn.ranks { --pc: #6c5ce7; } .tab-btn.me { --pc: #e08600; }
 .tab-btn.on { color: var(--pc); }
 .tab-btn.on > svg { background: color-mix(in srgb, var(--pc) 16%, transparent); stroke-width: 2.4; }
 .tab-btn:active { background: none; }

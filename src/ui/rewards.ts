@@ -10,7 +10,7 @@ import { checkNudges } from './nudges';
 /** Puts the dot on every Me tab while a reward waits. */
 export function paintRewardDots() {
   const on = pendingRewards().length > 0;
-  document.querySelectorAll('.tab-btn.me').forEach((b) => b.classList.toggle('has-dot', on));
+  document.querySelectorAll('.tab-btn.goals').forEach((b) => b.classList.toggle('has-dot', on));
 }
 
 let busy = false;

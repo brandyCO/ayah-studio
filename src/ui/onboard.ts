@@ -12,6 +12,7 @@ import { mark } from '../usage';
 import { account, signInAvailable } from '../cloud/auth';
 import { fe, type FrontKey } from '../i18n/front';
 import { t } from '../i18n';
+import { pathMode, setPathMode } from './prefs';
 import { actor, myFigureCode, type Actor } from './actor';
 import { h, haptic } from './dom';
 import { DEFAULT, encode, normalize, parse } from './figure';
@@ -162,7 +163,22 @@ export function openOnboarding() {
     go.disabled = false;
     if (s === 'hi') line = fe('ob.hi');
     else if (s === 'few') line = fe('ob.few');
-    else if (s === 'react') line = picked.size > 1 ? fe('ob.many') : picked.size ? fe(`ob.${[...picked][0]}` as FrontKey) : fe('ob.none');
+    else if (s === 'react') {
+      line = picked.size > 1 ? fe('ob.many') : picked.size ? fe(`ob.${[...picked][0]}` as FrontKey) : fe('ob.none');
+      // Memorisers may take the path as their first tab (Journey mode; off unless they choose it here or in settings).
+      if ((picked.size ? [...picked] : whyNow()).includes('memorise')) {
+        const b = opt('w-path', pathMode(), [
+          h('span', { class: 'ob-ic', 'aria-hidden': 'true' }, icon('sprout', 24)),
+          h('span', { class: 'ob-txt' }, h('b', {}, t('tab.path')), h('small', {}, t('set.pathHelp'))),
+          h('span', { class: 'ob-tick', 'aria-hidden': 'true' }, icon('check', 16))], () => {
+          setPathMode(!pathMode());
+          b.classList.toggle('on', pathMode());
+          b.setAttribute('aria-pressed', String(pathMode()));
+          haptic(8);
+        });
+        body.push(h('div', { class: 'ob-list' }, b));
+      }
+    }
     else if (s === 'why') {
       line = fe('why.title');
       go.disabled = !picked.size;
@@ -247,7 +263,7 @@ export function openOnboarding() {
     keepProgress(null);
     window.clearTimeout(typing);
     d.classList.add('out');
-    setTimeout(() => d.close(), reduced() ? 0 : 300);
+    setTimeout(() => { d.close(); if (pathMode() && !location.hash.startsWith('#/learn')) location.hash = '#/learn'; }, reduced() ? 0 : 300);
   };
   const next = () => {
     const s = screens[i];
