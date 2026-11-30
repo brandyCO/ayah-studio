@@ -32,7 +32,7 @@ import { actor, hop as hopFig, type Actor } from './actor';
 import { gestureRow } from './cheers';
 import { pieceArt } from './wardrobeCard';
 import { grantPiece } from '../data/wardrobe';
-import { DEFAULT, WARDROBE, encode, normalize, weekPiece } from './figure';
+import { DEFAULT, WARDROBE, encode, figureSvg, normalize, parse, weekPiece } from './figure';
 import { chest, chestArt, chestTier } from './chest';
 import { tierEmblem } from './rankMoment';
 import { openAccount } from './account';
@@ -40,6 +40,7 @@ import { h, haptic, skeletonRows, toast } from './dom';
 import { goMushaf, tabBar } from './tabs';
 import { levelLabel, levelOf } from '../data/xp';
 import { withLevel } from './levelLook';
+import { flattenSvg } from './svgPicture';
 import { isRankFriday, rankDay } from '../data/rankDay';
 import './ranks.css';
 
@@ -114,20 +115,33 @@ export function podium(rows: Row[]): HTMLElement | '' {
   try { first = localStorage.getItem('rkPodium') !== today; localStorage.setItem('rkPodium', today); } catch { /* ignore */ }
   const spot = (r: Row, place: number) => {
     const code = r.private || r.blocked ? null : r.figure ?? null;
-    const a = code ? actor('rk-pod-fig', code) : null;
-    if (a && r.xp != null) withLevel(a.el, levelOf(r.xp));
-    const who = a ? a.el : h('span', { class: 'rk-pod-disc' }, avatar(r.private ? null : r.avatar ?? 0, r.tier ?? 0, place === 1 ? 64 : 54, r.frame ?? 0));
+    const f = code ? parse(code) : null;
+    // A still drawing first (one SVG); the living character (eight layered copies) takes its place a task later,
+    // one player a task, so opening Ranks never waits for three rigs (slow phones, 12× CPU: ~190 ms → split).
+    let a: Actor | null = null;
+    const still = f ? h('span', { class: 'fg-actor rk-pod-fig', 'aria-hidden': 'true' }) : null;
+    if (still && f) { still.innerHTML = figureSvg(f, { still: true }); flattenSvg(still); if (r.xp != null) withLevel(still, levelOf(r.xp)); }
+    const who = still ?? h('span', { class: 'rk-pod-disc' }, avatar(r.private ? null : r.avatar ?? 0, r.tier ?? 0, place === 1 ? 64 : 54, r.frame ?? 0));
+    const live = () => {
+      if (!still || a || !still.isConnected) return;
+      a = actor('rk-pod-fig', code);
+      if (!a) return;
+      if (r.xp != null) withLevel(a.el, levelOf(r.xp));
+      still.replaceWith(a.el);
+    };
     const el = h('button', { class: `rk-pod p${place}${r.me ? ' me' : ''}`, 'aria-label': `#${place} ${r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private')} · ${num(r.score)}`,
-      onclick: () => { if (a) (r.me ? a.wave() : a.happy()); else hopFig(el, 12, 480, false); haptic(8); } },
+      onclick: () => { live(); if (a) (r.me ? a.wave() : a.happy()); else hopFig(el, 12, 480, false); haptic(8); } },
       h('span', { class: 'rk-pod-who' }, place === 1 ? h('span', { class: 'rk-pod-beam', 'aria-hidden': 'true' }) : '', who),
       h('span', { class: 'rk-pod-name' }, r.private || r.blocked ? '' : flagImg(r.flag, 11), r.name ?? rt('rk.private'), r.me ? h('span', { class: 'rk-you' }, rt('rk.you')) : ''),
       h('span', { class: 'rk-pod-step' }, h('b', {}, String(place)), h('span', {}, ptsIcon(), num(r.score))));
-    return { el, a };
+    return { el, get a() { return a; }, live };
   };
   const [g, sv, br] = [spot(top[0], 1), spot(top[1], 2), spot(top[2], 3)];
   const box = h('div', { class: `rk-podium${first ? ' intro' : ''}` }, sv.el, g.el, br.el);
+  // Gold first, then silver and bronze, each in its own task once the screen is up.
+  [g, sv, br].forEach((p, i) => setTimeout(() => requestAnimationFrame(() => setTimeout(p.live, 0)), 250 + i * 120));
   if (first) setTimeout(() => { g.a?.cheer(2400); setTimeout(() => { sv.a?.hop(0.4); br.a?.hop(0.4); }, 300); }, 1500);
-  else setTimeout(() => g.a?.hop(0.3), 600);
+  else setTimeout(() => g.a?.hop(0.3), 900);
   return box;
 }
 

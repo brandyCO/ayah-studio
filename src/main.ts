@@ -85,8 +85,13 @@ async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
 }
 // Background work waits for a quiet moment (src/quiet.ts): nothing is built while a dialog or a moment is on screen,
 // or within 1.5 s of a touch.
+// The heaviest tab to build (Ranks) goes second; in Journey mode My path is a tab too (built at once when the app opens
+// on it, else ahead like the others).
 function prebuildTabs() {
-  whenQuiet(() => void prebuild('goals').then(() => whenQuiet(() => void prebuild('me').then(() => whenQuiet(() => void prebuild('ranks'), 1500)), 1500)), 2500);
+  const keys: ('me' | 'goals' | 'learn' | 'ranks')[] = ['goals', 'ranks', 'me'];
+  if (pathMode()) keys.unshift('learn');
+  const next = (k: number) => { if (k < keys.length) whenQuiet(() => void prebuild(keys[k]).then(() => next(k + 1)), k ? 1500 : 2500); };
+  next(0);
 }
 /** Puts `els` in #app in place of what was shown, leaving the kept (hidden) tab screens in it. */
 function replaceScreens(...els: HTMLElement[]) {

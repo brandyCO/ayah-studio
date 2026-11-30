@@ -555,14 +555,14 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       return [...(r ? [r] : []), h('p', { class: 'lp-end' }, lt('learn.allDone'))];
     } });
     parts.push({ big: false, make: () => [noorLine('learn')] });
-    // Built now: everything up to the step to do now and two open units after it (room to centre it).
+    // Built now: everything up to the step to do now and the open unit after it (room to centre it; a unit is ~700 px).
     // A badge just earned may stand anywhere, so then everything is built at once.
     const out: HTMLElement[] = [];
     let i = 0, after = -1;
     while (i < parts.length) {
       const pt = parts[i++];
       out.push(...pt.make());
-      if (after < 0) { if (leadDone && !earned) after = 0; } else if (pt.big && ++after >= 2) break;
+      if (after < 0) { if (leadDone && !earned) after = 0; } else if (pt.big && ++after >= 1) break;
     }
     if (!trees().some(started)) {
       const st = pathStart();

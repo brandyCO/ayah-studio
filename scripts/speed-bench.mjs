@@ -109,6 +109,7 @@ async function tabs(browser) {
   await page.goto(base);
   await page.waitForFunction(() => !!document.querySelector('.mushaf-page:not(.loading)'), null, { timeout: 60000 });
   await page.waitForTimeout(13000); // the app settles (idle prefetch of Me, Learn, Ranks)
+  if (process.env.KEPT) console.log('kept:', await page.evaluate(() => [...document.querySelectorAll('#app > .screen')].map((e) => e.className).join(' | ')));
   const out = [];
   for (const round of [1, 2]) {
     for (const [name, hash, want] of TABS) {
