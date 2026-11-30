@@ -165,6 +165,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     h('a', { class: 'icon-btn back-btn', href: '#/', 'aria-label': t('mushaf.allSurahs') }, icon('back', 22)),
     h('div', { class: 'brand' }, title, sub),
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.listen'), title: t('mushaf.listen'), onclick: () => listenNow() }, icon('listen', 20)),
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.memorise'), title: t('mushaf.memorise'), onclick: () => memorisePage() }, icon('sprout', 20)),
     h('a', { class: 'icon-btn', href: '#/search', 'aria-label': t('mushaf.search'), title: t('mushaf.search') }, icon('search', 20)),
     today);
   const toggleBar = (show = !bar.classList.contains('show')) => {
@@ -713,6 +714,27 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       if (mount !== mounts || !el.isConnected) return;
       void import('./stopGlow').then((m) => m.showStop(area, el, meta, st, (s, a) => playHere(s, a))).catch(() => {});
     }, 600);
+  }
+
+  /** Memorise this page (owner request 2026-11-30): a lesson on every ayah on the page, no selection needed (the
+   *  selection stops at 10 ayat for reels). A page holding parts of two surahs asks which part. */
+  function memorisePage() {
+    toggleBar(false);
+    if (!mushaf.pages[page - 1]) { void whole().then(memorisePage, () => {}); return; }
+    const parts = new Map<number, [number, number]>();
+    for (const l of mushaf.pages[page - 1].lines) {
+      if (l[0] === 'h' || l[0] === 'b') continue;
+      for (const x of l as Seg[]) {
+        const r = parts.get(x[0]);
+        parts.set(x[0], r ? [Math.min(r[0], x[1]), Math.max(r[1], x[1])] : [x[1], x[1]]);
+      }
+    }
+    const list = [...parts].map(([s, r]) => ({ s, a: r[0], b: r[1] }));
+    const open = (p: { s: number; a: number; b: number }) => { location.hash = `#/learn/${p.s}/m${p.a}-${p.b}`; };
+    if (list.length === 1) { open(list[0]); return; }
+    if (!list.length) return;
+    const d: HTMLDialogElement = sheet(sheetHead(t('mushaf.memorise'), () => d.close()),
+      ...list.map((p) => h('button', { class: 'menu-item', onclick: () => { d.close(); open(p); } }, uiRef(meta[p.s - 1], p.a, p.b))));
   }
 
   /** The first ayah that begins on the current page (or the one continuing onto it). */
