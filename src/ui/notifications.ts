@@ -11,6 +11,8 @@ import { h, haptic } from './dom';
 import { icon } from './icons';
 import { loadWords, viewOf, waitingKeys, type NView } from './notifText';
 import { tabBar } from './tabs';
+import { chestArt, chestTier } from './chest';
+import { star } from './lightChip';
 
 type Tab = 'all' | NGroup;
 const TAB_KEY: Record<Tab, NotifKey> = { all: 'nt.gAll', win: 'nt.gWin', friend: 'nt.gFriend', league: 'nt.gLeague', news: 'nt.gNews' };
@@ -18,7 +20,7 @@ const LONG = 450;
 
 export async function showNotifications(root: HTMLElement): Promise<() => void> {
   collectNotifs(true);
-  const [words, ] = await Promise.all([loadWords()]);
+  const [words, claims] = await Promise.all([loadWords(), import('./claimAll')]);
   let tab: Tab = (() => { try { return (sessionStorage.getItem('notifTab') as Tab) || 'all'; } catch { return 'all'; } })();
   if (tab !== 'all' && !GROUPS.includes(tab)) tab = 'all';
   // What was unread when the screen opened keeps its tint for this visit, though it is marked read.
@@ -74,7 +76,7 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
       head.className = 'topbar nt-top';
       head.replaceChildren(
         h('button', { class: 'icon-btn back-btn', 'aria-label': t('common.close'), onclick: back }, icon('back', 22)),
-        h('div', { class: 'brand' }, h('h1', {}, nt('nt.title'))),
+        h('div', { class: 'brand' }, h('h1', {}, nt('nt.mail'))),
         shown().length ? h('button', { class: 'icon-btn nt-select', 'aria-label': nt('nt.select'), title: nt('nt.select'), onclick: () => { haptic(6); selecting = true; sync(); } }, icon('check', 22)) : '',
         h('button', { class: 'icon-btn', 'aria-label': nt('nt.settings'), onclick: openSettings }, icon('gear', 22)),
       );
@@ -118,6 +120,98 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
     setTimeout(() => { box.classList.remove('show'); setTimeout(() => box.remove(), 300); }, 5000);
   };
 
+  // The letter's picture (owner 2026-11-30, "like a game's mail"): a reward is its chest (shut, or open once taken);
+  // anything else an envelope sealed with its kind's icon, opened once read. Drawn once, nothing moves at rest.
+  const tile = (e: NEntry, v: NView) => {
+    if (v.reward) return h('span', { class: `nt-ic nt-chest${v.claimed ? ' open' : ''}`, 'aria-hidden': 'true' }, chestArt(chestTier(v.claimed ? 10 : 30)));
+    return h('span', { class: `nt-ic nt-env${fresh.has(e.k) ? '' : ' open'}`, 'aria-hidden': 'true' },
+      h('i', { class: 'nt-flap' }), h('b', { class: 'nt-seal' }, icon(v.icon, 14)));
+  };
+
+  // Claim all · Read all (owner 2026-11-30): one button for the whole mail. With chests waiting it opens them all in one
+  // moment and reads every letter; with only unread letters it reads them all; with neither it is not there.
+  const box = h('section', { class: 'nt-box-all' });
+  let busy = false;
+  // What waits is counted on a full paint and after Claim all (it reads the goals, badges and pieces), not on every tap.
+  let w = { n: 0, light: 0 };
+  const paintBox = (count = false) => {
+    if (count) w = claims.waitingSummary();
+    const unread = visibleNotifs().filter((e) => fresh.has(e.k)).length;
+    box.hidden = selecting || (!w.n && !unread);
+    if (box.hidden) { box.replaceChildren(); box.className = 'nt-box-all'; return; }
+    const claim = w.n > 0;
+    if (claim) warm();
+    box.className = `nt-box-all${claim ? ' claim' : ''}`;
+    box.replaceChildren(
+      h('span', { class: 'nt-box-art', 'aria-hidden': 'true' }, claim ? chestArt(chestTier(Math.max(25, w.light))) : h('span', { class: 'nt-ic nt-env' }, h('i', { class: 'nt-flap' }), h('b', { class: 'nt-seal' }, icon('bell', 14))),
+        h('i', { class: 'nt-box-n' }, String(claim ? w.n : unread))),
+      h('span', { class: 'nt-box-txt' },
+        h('b', {}, claim ? nt('nt.waiting') : nt('nt.unread')),
+        claim && w.light ? h('span', { class: 'nt-box-light' }, star(), ` ${w.light}`) : ''),
+      h('button', { class: `primary nt-all${claim ? '' : ' read'}`, disabled: busy, onclick: () => void claimAll(claim) },
+        claim ? nt('nt.claimAll') : nt('nt.readAll')));
+  };
+  const claimAll = async (claim: boolean) => {
+    if (busy) return;
+    busy = true;
+    haptic(14);
+    const was = new Set(claim ? waiting : []);
+    const unreadNow = [...fresh];
+    box.classList.add('going');
+    try {
+      if (claim) {
+        const r = await claims.claimEverything();
+        if (r.later) void import('./dom').then((m) => m.toast(nt('nt.later')));
+      }
+    } catch (e) { void import('./dom').then((m) => m.toast((e as Error).message)); }
+    const added = claim ? collectNotifs().length : 0;
+    markRead();
+    fresh.clear();
+    // Everything but a friend's gift (and a pact) was just opened; the exact list is checked after the stamps.
+    const byKey = new Map(visibleNotifs().map((e) => [e.k, e]));
+    if (claim) waiting = new Set([...waiting].filter((k) => ['gift', 'pact'].includes(byKey.get(k)?.ty ?? '')));
+    busy = false;
+    if (added) { paint(); return; }
+    if (claim) setTimeout(() => void waitingKeys(visibleNotifs()).then((now) => {
+      if ([...now].some((k) => !waiting.has(k)) || [...waiting].some((k) => !now.has(k))) { waiting = now; if (!selecting && !busy) paint(); }
+    }), 1600);
+    // Only the letters that changed are touched (no list rebuilt): a claimed one is drawn again, a read one opens.
+    let i = 0;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Read where each letter sits once, before anything changes (one layout, not one per letter).
+    const rows = [...list.querySelectorAll<HTMLElement>('.nt-row')];
+    const tops = still ? [] : rows.map((el) => el.getBoundingClientRect().top);
+    for (const [n, el] of rows.entries()) {
+      const k = el.dataset.k ?? '', e = byKey.get(k);
+      if (!e) continue;
+      let at = el;
+      if (was.has(k) && !waiting.has(k)) {
+        // Claimed: its chest opens and its button becomes the quiet "Claimed" (the row itself stays).
+        el.classList.remove('unread', 'has-act');
+        el.classList.add('claimed');
+        el.querySelector('.nt-chest')?.classList.add('open');
+        el.querySelector('.nt-act')?.replaceWith(h('span', { class: 'nt-done' }, icon('check', 14), nt('nt.claimed')));
+      }
+      else if (unreadNow.includes(k)) { el.classList.remove('unread'); el.querySelector('.nt-env')?.classList.add('open'); }
+      else continue;
+      // Each letter just read or claimed gives a little stamp, one after another down the screen (transform + opacity).
+      if (still || i >= 8 || tops[n] > innerHeight) continue;
+      at.style.setProperty('--i', String(i++));
+      at.classList.add('just');
+      at.addEventListener('animationend', () => at.classList.remove('just'), { once: true });
+    }
+    paintTabs(); paintHead(); paintBox(claim);
+    if (!list.querySelector('.nt-row')) paint();
+  };
+  // With chests waiting, the moment and its sounds load while the phone is idle, so the tap answers at once.
+  let warmed = false;
+  const warm = () => {
+    if (warmed) return;
+    warmed = true;
+    const go = () => { void import('./harvest'); void import('./wardrobeCard'); void import('./sfx').then((m) => m.warmSounds()); };
+    if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 2500 }); else setTimeout(go, 800);
+  };
+
   const row = (e: NEntry) => {
     const v = viewOf(e, words, waiting);
     const on = picked.has(e.k);
@@ -128,13 +222,13 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
       role: 'button', tabindex: '0', 'data-k': e.k, 'aria-pressed': selecting ? String(on) : false,
     },
       h('span', { class: `nt-box${on ? ' on' : ''}`, 'aria-hidden': 'true' }, icon('check', 14)), // shown only while selecting (CSS)
-      h('span', { class: 'nt-ic', 'aria-hidden': 'true' }, icon(v.icon, 20)),
+      tile(e, v),
       h('span', { class: 'nt-txt' }, h('b', {}, v.title), v.sub ? h('span', { class: 'nt-sub' }, v.sub) : '', h('span', { class: 'nt-when' }, when(e.at))),
       v.act ? h('button', { class: 'chip nt-act', tabindex: '-1', onclick: (ev: Event) => { ev.stopPropagation(); haptic(6); seen(); v.go(); } }, v.act)
         : v.claimed ? h('span', { class: 'nt-done' }, icon('check', 14), nt('nt.claimed')) : '');
     const seen = () => {
       markRead([e.k]);
-      if (fresh.delete(e.k)) { el.classList.remove('unread'); paintTabs(); }
+      if (fresh.delete(e.k)) { el.classList.remove('unread'); el.querySelector('.nt-env')?.classList.add('open'); paintTabs(); paintBox(); }
     };
     // A tap opens it like a letter in a game's mailbox (owner 2026-11-26): its message, and its chest or gift to claim,
     // or "Claimed" once taken. The Claim chip on the row still goes straight to it.
@@ -168,7 +262,7 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
 
   // Selecting changes only classes on the rows already there: no list rebuilt, so the long-press and each tap stay in one frame.
   const sync = () => {
-    paintHead(); paintActions();
+    paintHead(); paintActions(); paintBox();
     list.classList.toggle('selecting', selecting);
     for (const el of list.querySelectorAll<HTMLElement>('.nt-row')) {
       const on = picked.has(el.dataset.k ?? '');
@@ -182,7 +276,7 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
   const paint = () => {
     // A reward already claimed is not "new" (owner 2026-11-26: its dot stayed after the chest was opened).
     for (const e of visibleNotifs()) if (fresh.has(e.k) && viewOf(e, words, waiting).claimed) fresh.delete(e.k);
-    paintTabs(); paintHead(); paintActions();
+    paintTabs(); paintHead(); paintActions(); paintBox(true);
     const items = shown();
     if (!items.length) {
       list.replaceChildren(h('div', { class: 'nt-empty' }, h('span', { class: 'nt-empty-ic', 'aria-hidden': 'true' }, icon('bell', 34)),
@@ -276,12 +370,13 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
     d.showModal();
   }
 
-  root.append(head, h('main', { class: 'nt-page' }, tabs, list, hint), actions, tabBar('me'));
+  root.append(head, h('main', { class: 'nt-page' }, tabs, box, list, hint), actions, tabBar('me'));
   paint();
   // Read once seen (the tint stays for this visit).
   const readTimer = window.setTimeout(() => markRead(), 1200);
   // New ones while open (a sync, Ranks answers): added at the top.
   const onChange = async () => {
+    if (busy) return; // Claim all redraws what it changed when it is done
     const add = collectNotifs();
     if (add.length) { add.forEach((e) => fresh.add(e.k)); markRead(add.map((e) => e.k)); }
     waiting = await waitingKeys(visibleNotifs());

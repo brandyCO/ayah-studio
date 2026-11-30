@@ -18,7 +18,8 @@ import './chest.css';
 import './cel.css';
 import './harvest.css';
 
-export interface HarvestItem { label: string; light: number }
+/** `art`: a character piece shown on the chest in place of its Light (Claim all in the mail). */
+export interface HarvestItem { label: string; light: number; art?: Element }
 
 export function harvest(items: HarvestItem[]): Promise<void> {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,8 +30,8 @@ export function harvest(items: HarvestItem[]): Promise<void> {
     const ok = h('button', { class: 'cel-ok' }, t('cel.ok'));
     const canvas = h('canvas', { class: 'cel-sparks', 'aria-hidden': 'true' });
     const chests = items.map((it) => {
-      const c = h('div', { class: `hv-ch t${chestTier(it.light)}` }, chestArt(chestTier(it.light)), h('span', { class: 'hv-n' }, `+${it.light}`));
-      c.setAttribute('aria-label', `${it.label} · +${it.light}`);
+      const c = h('div', { class: `hv-ch t${chestTier(it.light)}` }, chestArt(it.art ? 2 : chestTier(it.light)), it.art ? h('span', { class: 'hv-n hv-piece' }, it.art) : h('span', { class: 'hv-n' }, `+${it.light}`));
+      c.setAttribute('aria-label', it.art ? it.label : `${it.label} · +${it.light}`);
       return c;
     });
     const sum = h('b', {}, `+${still ? total : 0}`);
@@ -89,6 +90,7 @@ export function harvest(items: HarvestItem[]): Promise<void> {
       const [x, y] = centre(c);
       fx?.burst(x, y - 6, 26 + tier * 10, 0.6 + tier * 0.08);
       later(220, () => {
+        if (!items[i].light) return;
         fly(c, 4 + tier);
         sfx.pop(i);
         const from = running;
