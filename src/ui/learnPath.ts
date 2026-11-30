@@ -37,6 +37,13 @@ const still = () => liteMode() || matchMedia('(prefers-reduced-motion: reduce)')
 const chunkLabel = (c: ChunkSize) => (c === 'half' ? lt('learn.chunkHalf') : c === 'page' ? lt('learn.chunkPage') : lt(c === 1 ? 'learn.chunk1' : 'learn.chunkN', { n: c }));
 /** The path's sideways sway, in px, step by step. */
 const SWAY = [0, 46, 70, 46, 0, -46, -70, -46];
+/** Each step's state when the path was last shown (this session): a step done since then plays its finish once. */
+const SEEN = 'lpSeen';
+const seenStates = (): Record<string, string> | null => { try { const v = sessionStorage.getItem(SEEN); return v ? JSON.parse(v) as Record<string, string> : null; } catch { return null; } };
+const stepKey = (st: PathStep) => `${st.s}:${st.kind}:${st.range[0]}:${st.k ?? st.p ?? ''}`;
+const SPARKS = 10;
+/** A small flame for the START bubble (the day's streak), drawn flat like the app's flame. */
+const FLAME = '<path d="M12 2.5c.6 3.2 4.9 5.4 4.9 10.3a4.9 4.9 0 0 1-9.8 0c0-2.4 1.3-3.6 2.2-4.6.2 1.3.9 2.2 1.8 2.5-.4-3 .1-5.8.9-8.2z" fill="currentColor"/><path d="M12 11.5c.3 1.5 2.3 2.4 2.3 4.6a2.3 2.3 0 0 1-4.6 0c0-1.3.8-2 1.3-2.6.2.6.5 1 .9 1.1 0-1.2 0-2.2.1-3.1z" fill="#fff" opacity=".85"/>';
 
 const svg = (inner: string, size = 34) => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -84,6 +91,61 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   /** The next thing to do (the step carrying START), for the Continue button. */
   let next: { what: string; hue: string; vars?: string; glyph: string; run: () => void } | null = null;
   let paintGen = 0; // a newer paint drops the pieces an older one still had to build
+  let seen = seenStates(); // null on the first look this session: nothing plays
+  let nowSeen: Record<string, string> = {};
+  /** True once for a step done since the path was last shown (it was current or locked then). */
+  const justDone = (st: PathStep) => {
+    const k = stepKey(st);
+    nowSeen[k] = st.state === 'done' ? 'd' : 'n';
+    return st.state === 'done' && seen?.[k] === 'n';
+  };
+  /** Sparks and a wave of light round a step just done (HTML layers; transform and opacity only). */
+  const burst = () => h('span', { class: 'lp-burst', 'aria-hidden': 'true' }, h('b', { class: 'lp-wave' }),
+    ...Array.from({ length: SPARKS }, (_, q) => h('i', { style: `--a:${(q * 360) / SPARKS + (q % 2 ? 12 : 0)}deg;--d:${q % 3}` })));
+  /** A due review's own Hifz badge, small on its drop (slate while the surah is still being learned). */
+  const rvBadge = (s: number) => { const t = tree(s), hz = t ? hifzAt(t) : null; return hifzBadge(s, hz?.tier ?? 0, 30, hz ? 'due' : 'locked'); };
+  /** Remembers what each built step was, so the next look knows what was done in between. */
+  const keepSeen = () => {
+    const all = { ...(seenStates() ?? {}), ...nowSeen };
+    try { sessionStorage.setItem(SEEN, JSON.stringify(all)); } catch { /* ignore */ }
+  };
+  /** A step just done: once it is on screen its bar fills and a light carries on to the step to do now. */
+  const playFinish = () => {
+    const node = list.querySelector<HTMLElement>('.lp-node.just');
+    if (!node || still() || !node.isConnected) return;
+    // Held while a sheet covers the path or the path is not on screen; it plays when they leave.
+    if (document.querySelector('dialog[open]') || root.classList.contains('screen-kept')) {
+      node.classList.add('held'); setTimeout(playFinish, 400); return;
+    }
+    node.classList.remove('held');
+    node.closest('.lp-step')?.classList.add('go');
+    haptic();
+    for (const f of list.querySelectorAll<HTMLElement>('.lp-banner-bar > i[data-to]')) {
+      const to = Number(f.dataset.to); delete f.dataset.to;
+      f.animate([{ transform: f.style.transform }, { transform: `scaleX(${to})` }], { duration: 700, delay: 650, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' })
+        .finished.then(() => { f.style.transform = `scaleX(${to})`; }, () => {});
+    }
+    const cur = list.querySelector<HTMLElement>('.lp-step.is-current .lp-node');
+    if (!cur) return;
+    // Both boxes read once, before anything moves; the orb is one layer moved by transform.
+    const a = node.getBoundingClientRect(), b = cur.getBoundingClientRect(), r = list.getBoundingClientRect();
+    const orb = h('span', { class: 'lp-orb', 'aria-hidden': 'true' });
+    list.append(orb);
+    const x0 = a.left + a.width / 2 - r.left, y0 = a.top + a.height / 2 - r.top, x1 = b.left + b.width / 2 - r.left, y1 = b.top + b.height / 2 - r.top;
+    const mx = (x0 + x1) / 2 + (x1 >= x0 ? -40 : 40), my = (y0 + y1) / 2;
+    const at = (x: number, y: number, sc: number, o: number) => ({ transform: `translate(${x - 9}px, ${y - 9}px) scale(${sc})`, opacity: o });
+    orb.animate([at(x0, y0, .4, 0), at(x0, y0, 1.1, 1), at(mx, my, 1, 1), at(x1, y1, .9, 1), at(x1, y1, 2.2, 0)],
+      { duration: 1100, delay: 700, easing: 'cubic-bezier(.45,.05,.35,1)', fill: 'both' }).finished.then(() => {
+      orb.remove();
+      cur.animate([{ scale: 1 }, { scale: 1.12 }, { scale: .97 }, { scale: 1 }], { duration: 420, easing: 'ease-out' });
+    }, () => orb.remove());
+  };
+  /** The START bubble: its word, and the day's streak beside it while it burns. */
+  const startMark = (word: string, cls = '') => {
+    const sk = streak();
+    return h('div', { class: `lp-start${cls}`, 'aria-hidden': 'true' }, word,
+      sk.days > 0 ? h('span', { class: `lp-start-fl${sk.litToday ? '' : ' dim'}` }, svg(FLAME, 16), String(sk.days)) : '');
+  };
   const list = h('div', { class: 'lp-list' });
   const top = h('header', { class: 'lp-top' });
   const cont = h('button', { class: 'lp-cont', type: 'button' });
@@ -128,16 +190,22 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       'aria-label': `${label} · ${surahName(m)} · ${lt(st.state === 'done' ? 'learn.stateDone' : st.state === 'current' ? 'learn.stateCurrent' : 'learn.stateLocked')}`,
       onclick: () => openPop(btn, st, label, m, hue),
     }, svg(glyph, st.kind === 'whole' ? 40 : st.kind === 'new' ? 34 : 30), h('span', { class: 'lp-shine', 'aria-hidden': 'true' }));
-    const wrap = h('div', { class: 'lp-step', style: `--x:${SWAY[i % SWAY.length]}px` });
+    const just = justDone(st);
+    const wrap = h('div', { class: `lp-step${st.state === 'done' ? ' walked' : ''}`, style: `--x:${SWAY[i % SWAY.length]}px;--px:${SWAY[(i + SWAY.length - 1) % SWAY.length]}px` });
+    if (i > 0) wrap.append(h('span', { class: 'lp-trail', 'aria-hidden': 'true' }, h('i'), h('i')));
     if (lead) {
       wrap.classList.add('is-current');
-      wrap.append(h('div', { class: 'lp-start', 'aria-hidden': 'true' }, lt('learn.start')));
+      wrap.append(startMark(lt('learn.start')));
     }
+    if (just) { btn.classList.add('just'); wrap.classList.add('just'); }
     // A lesson passed with no mistake keeps a gold star on its step.
     const flaw = st.kind === 'new' && st.state === 'done' && isFlawless(st.s, st.range[1]);
     if (flaw) btn.setAttribute('aria-label', `${btn.getAttribute('aria-label')} · ${lt('learn.flawlessMark')}`);
-    wrap.append(h('div', { class: 'lp-nodewrap' }, lead ? h('span', { class: `lp-ring hue-${hue}`, 'aria-hidden': 'true' }) : '', btn,
-      flaw ? h('span', { class: 'lp-flaw', 'aria-hidden': 'true' }, svg(G.star, 14)) : ''));
+    // A lesson's coin carries its ayat, so the path reads like the surah.
+    const range = st.kind === 'new' ? h('span', { class: 'lp-range', 'aria-hidden': 'true' }, st.range[0] === st.range[1] ? String(st.range[0]) : `${st.range[0]}–${st.range[1]}`) : '';
+    wrap.append(h('div', { class: 'lp-nodewrap' }, lead ? h('span', { class: `lp-ring hue-${hue}`, 'aria-hidden': 'true' }) : '', btn, range,
+      flaw ? h('span', { class: 'lp-flaw', 'aria-hidden': 'true' }, svg(G.star, 14)) : '',
+      just && !still() ? burst() : ''));
     if (st.kind !== 'new') wrap.append(h('span', { class: 'lp-cap' }, label));
     return wrap;
   }
@@ -145,7 +213,9 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   /** A chest on the path: Light for the lessons before it, opened straight from the path. */
   function chestNode(st: PathStep, i: number, m: SurahMeta, label: string): HTMLElement {
     const light = chestLight(st.s, st.k ?? 0);
-    const wrap = h('div', { class: `lp-step lp-chest ${st.state}`, style: `--x:${SWAY[i % SWAY.length]}px` });
+    justDone(st);
+    const wrap = h('div', { class: `lp-step lp-chest ${st.state}${st.state === 'done' ? ' walked' : ''}`, style: `--x:${SWAY[i % SWAY.length]}px;--px:${SWAY[(i + SWAY.length - 1) % SWAY.length]}px` });
+    if (i > 0) wrap.append(h('span', { class: 'lp-trail', 'aria-hidden': 'true' }, h('i'), h('i')));
     const sub = lt('learn.chestSub', { n: CHEST_EVERY });
     const el = chest(light, st.state === 'current' ? 'ready' : st.state === 'done' ? 'open' : 'locked', `${lt('learn.chestTitle')} · ${surahName(m)} · ${sub}`,
       (b) => void openChest(st, m, b));
@@ -252,7 +322,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       (pop.querySelector('button, a') as HTMLElement | null)?.focus({ preventScroll: true });
     } }, pic);
     wrap.append(
-      lead ? h('div', { class: 'lp-start', 'aria-hidden': 'true' }, lt('learn.start')) : '',
+      lead ? startMark(lt('learn.start')) : '',
       h('span', { class: 'lp-kicker' }, lt('learn.gateKicker', { n: j })),
       h('div', { class: 'lp-gate-wrap' }, btn),
       h('span', { class: 'lp-cap' }, title));
@@ -321,6 +391,8 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     const ayat = lastNew ? `${first.range[0]}–${lastNew.range[1]}` : `1–${m.ayahs}`;
     const kicker = u.of > 1 ? lt('learn.unitPart', { n: m.n, k: u.part, of: u.of }) : lt('learn.unitSurah', { n: m.n });
     const pct = u.steps.length ? Math.round((done / u.steps.length) * 100) : 0;
+    const fill = h('i', { style: `transform:scaleX(${pct / 100})` });
+    const bar = h('span', { class: 'lp-banner-bar', 'aria-hidden': 'true' }, fill);
     // The Arabic name is the hero, in the mushaf's own calligraphy inside an arch; the title, ayat and progress sit
     // beside it. In the Arabic interface the title is the same name, so it is kept for screen readers only.
     const arTitle = surahName(m) === m.ar || document.documentElement.lang === 'ar';
@@ -329,7 +401,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
         h('span', { class: 'lp-kicker' }, kicker),
         h('h2', arTitle ? { class: 'lp-sr' } : {}, surahName(m)),
         h('span', { class: 'lp-banner-sub' }, lt('learn.unitSub', { ayat, done, of: u.steps.length })),
-        h('span', { class: 'lp-banner-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${pct}%` }))),
+        bar),
       archName(m),
       h('button', { class: 'lp-banner-btn', type: 'button', 'aria-label': lt('learn.unitOptions', { name: surahName(m) }), onclick: () => openUnit(m) }, svg(G.dots, 20)));
     const steps: HTMLElement[] = [];
@@ -342,6 +414,12 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       steps.push(nodeFor(st, i++, m, lead));
     }
     const box = h('section', { class: 'lp-unit', style: themeVars(m.n), 'aria-label': `${kicker} · ${surahName(m)}` }, banner, h('div', { class: 'lp-steps' }, ...steps));
+    const fresh = steps.filter((w) => w.classList.contains('just')).length;
+    if (fresh && !still() && u.steps.length) {
+      const from = Math.max(0, done - fresh) / u.steps.length;
+      fill.style.transform = `scaleX(${from})`;
+      fill.dataset.to = String(pct / 100);
+    }
     if (u.last) box.append(hifzEnd(m));
     return before ? [before, box] : [box];
   }
@@ -362,12 +440,14 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     const label = lt('learn.reviewOf', { name: surahName(m) });
     const wrap = h('div', { class: 'lp-step lp-rv', style: `--x:${SWAY[i % SWAY.length]}px` });
     if (lead) {
-      wrap.classList.add('is-current'); wrap.append(h('div', { class: 'lp-start hue-blue', 'aria-hidden': 'true' }, lt('learn.reviewHere')));
+      wrap.classList.add('is-current'); wrap.append(startMark(lt('learn.reviewHere'), ' hue-blue'));
       next = { what: label, hue: 'blue', glyph: G.drop, run: () => { location.hash = `#/learn/${s}`; } };
     }
     wrap.append(
       h('div', { class: 'lp-nodewrap' }, lead ? h('span', { class: 'lp-ring hue-blue', 'aria-hidden': 'true' }) : '',
-        h('button', { class: 'lp-node current review hue-blue', type: 'button', 'aria-label': `${label} · ${lt('learn.reviewWater')}`, onclick: () => { location.hash = `#/learn/${s}`; } }, svg(G.drop, 32), h('span', { class: 'lp-shine', 'aria-hidden': 'true' }))),
+        h('button', { class: 'lp-node current review hue-blue', type: 'button', 'aria-label': `${label} · ${lt('learn.reviewWater')}`, onclick: () => { location.hash = `#/learn/${s}`; } }, svg(G.drop, 32), h('span', { class: 'lp-shine', 'aria-hidden': 'true' })),
+        // The surah's own Hifz badge waits, dusty, on the drop until the review is recited.
+        h('span', { class: 'lp-rv-badge', 'aria-hidden': 'true' }, rvBadge(s))),
       h('span', { class: 'lp-cap' }, label));
     return wrap;
   }
@@ -491,6 +571,9 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
           h('button', { type: 'button', onclick: () => void openStart() }, lt('learn.knowTitle')))));
     }
     list.replaceChildren(...out);
+    keepSeen();
+    if (seen && list.querySelector('.lp-node.just')) requestAnimationFrame(() => requestAnimationFrame(playFinish));
+    seen = { ...(seen ?? {}), ...nowSeen };
     paintCont();
     paintDay();
     const gen = ++paintGen;
@@ -499,7 +582,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       const t0 = performance.now(), more: HTMLElement[] = [];
       while (i < parts.length && performance.now() - t0 < 8) more.push(...parts[i++].make());
       list.append(...more);
-      if (i < parts.length) setTimeout(step, 0);
+      if (i < parts.length) setTimeout(step, 0); else keepSeen();
     };
     if (i < parts.length) setTimeout(step, 0);
   }
