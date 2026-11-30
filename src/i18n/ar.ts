@@ -1110,6 +1110,7 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'set.pathOff': 'عاد «اقرأ» تبويبك الأول',
   'tab.ranks': "الترتيب",
   'mushaf.listen': 'استمع من هذه الصفحة',
+  'mushaf.memorise': 'احفظ هذه الصفحة',
   'mushaf.listenMoved': 'الاستماع هنا الآن: ▶ في الشريط العلوي، أو اضغط مطولاً على آية',
   'create.title': 'اصنع مقطعًا',
   'ap.surah': "السورة",

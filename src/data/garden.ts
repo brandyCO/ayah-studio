@@ -329,13 +329,15 @@ export function linkTo(s: number, to: number) {
 }
 /** The whole surah from memory: the tree is full grown (or, already full, watered: when it was thirsty
  *  the next watering moves further away after a smooth recitation and closer after a few slips). */
-export function reciteWhole(s: number, ayahs: number, smooth: boolean): { from: number; to: number } | null {
+/** `voiced`: the recitation was heard by the phone's voice follow-along; a badge climbs only then (owner 2026-11-30).
+ *  `held` in the answer: it would have climbed. */
+export function reciteWhole(s: number, ayahs: number, smooth: boolean, voiced = true): { from: number; to: number; held?: boolean } | null {
   const t = load().trees[s];
   if (!t) return null;
   const now = Date.now();
   const due = thirsty(t, now);
   t.learned = t.linked = ayahs;
-  let out: { from: number; to: number };
+  let out: { from: number; to: number; held?: boolean };
   if (!t.full) { t.full = now; t.step = 0; t.hz = 0; t.hk = now; out = { from: -1, to: 0 }; }
   else {
     // The Hifz badge: a review late past the grace drops it one tier for each interval missed (never below
@@ -344,8 +346,9 @@ export function reciteWhole(s: number, ayahs: number, smooth: boolean): { from: 
     const from = t.hz ?? 0;
     t.hz = tier;
     if (dropped) t.hk = now;
-    if (smooth && !dropped) t.hz = Math.min(4, tier + (keptTier(now - (t.hk ?? t.full)) > tier ? 1 : 0));
-    out = { from, to: t.hz };
+    const climb = smooth && !dropped && tier < 4 && keptTier(now - (t.hk ?? t.full)) > tier;
+    if (climb && voiced) t.hz = tier + 1;
+    out = { from, to: t.hz, held: climb && !voiced };
     if (due) t.step = smooth ? Math.min(WATER_DAYS.length, t.step + 1) : Math.max(0, t.step - 1);
   }
   t.water = now;

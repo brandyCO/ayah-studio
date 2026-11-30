@@ -207,6 +207,11 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   // and as the recogniser has the current utterance so far (sayP, skipP)
   let follower: Follower | null = null;
   let canFollow = false;
+  // The voice gate (owner decision 2026-11-30): where the phone hears Arabic, ayat count as memorised (and a Hifz
+  // badge climbs) only after a recitation the voice followed to its last word; the grade then comes from what it
+  // heard. Elsewhere (no Arabic recognition, microphone refused) the learner's own check counts, and a badge stays
+  // where it is until a review is heard.
+  let heardAll = false;
   let harakatOn = false;
   void followChecksHarakat().then((x) => { harakatOn = x; });
   void followSupported().then((ok) => { canFollow = ok; if (phase === 'memory') paintActions(); });
@@ -484,8 +489,10 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
           if (quick) { toast(lt('learn.quickNotYet')); const n = nextQuick(s); location.replace(n ? `#/learn/${n}/tasmi` : '#/learn'); return; }
           level = Math.max(0, level - 1); go(step === 'new' ? 'practice' : 'memory');
         }),
-        pick(1, lt('learn.someSlips'), (el) => { keepWeak(); void pass(false, el); }),
-        pick(2, lt('learn.hadIt'), (el) => { keepWeak(); void pass(true, el); }));
+        ...(canFollow && !heardAll
+          ? [primary(lt('learn.voiceGate'), () => { phase = 'listen'; go('memory'); void toggleFollow(); }), h('p', { class: 'ls-hint muted small' }, lt('learn.voiceGateHint'))]
+          : [verdict >= 1 || !heardAll ? pick(1, lt('learn.someSlips'), (el) => { keepWeak(); void pass(false, el); }) : '',
+            verdict >= 2 || !heardAll ? pick(2, lt('learn.hadIt'), (el) => { keepWeak(); void pass(true, el); }) : '']));
     } else actions.replaceChildren();
   }
 
@@ -527,7 +534,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
       },
       ended: (why) => {
         follower = null;
-        if (why === 'denied') toast(lt('learn.followDenied'));
+        if (why === 'denied') { toast(lt('learn.followDenied')); canFollow = false; }
         else if (why === 'limit') toast(lt('learn.followLimit'));
         else if (why === 'failed') { const f = followFailKey(); toast(lt(f.key, { code: f.code })); canFollow = false; }
         else if (why === 'quiet') toast(lt('learn.followQuiet'));
@@ -590,6 +597,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     const sig = `${skip.size + skipP.size > 0}|${new Set([...helped, ...skip, ...skipP]).size}`;
     if (sig !== lastSig) { lastSig = sig; paintActions(); }
     if (r.cursor >= fw.length) {
+      heardAll = true;
       stopFollow();
       toast(lt('learn.followEnd'));
       haptic(20);
@@ -635,6 +643,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
       jar.clear();
       said.clear(); skip.clear(); wrongS.clear(); hkS.clear(); unclearS.clear(); sayP = new Set(); skipP = new Set(); wrongP = new Set(); unclearP = new Set(); lastSaid = '';
       resetFollowUse();
+      heardAll = false;
       weak = new Set(weakWords(s, range[0], range[1]).map(([a, i]) => `${a}:${i}`));
       if (recUrl) { URL.revokeObjectURL(recUrl); recUrl = ''; }
       void recording(recKey(s, range[0], range[1])).then((b) => { if (b && !recUrl && phase !== 'memory') { recUrl = URL.createObjectURL(b); paintActions(); } });
@@ -968,7 +977,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     } else {
       const first = !before.full;
       const wasDry = thirsty(before);
-      const hz = reciteWhole(s, m.ayahs, smooth);
+      const hz = reciteWhole(s, m.ayahs, smooth, heardAll);
       const tierName = (k: number) => lt(`learn.hz${k}` as LearnKey);
       if (first) {
         // The whole surah from memory: its Bronze Hifz badge.
@@ -984,7 +993,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
       } else {
         const light = wasDry ? LIGHT.water : 0;
         if (light) claimGoal(`gl:wa:${s}:${today}`, light);
-        const sub = hz && hz.to < hz.from ? lt('learn.celDropped', { tier: tierName(hz.to) }) : lt(smooth ? 'learn.celReviewSub' : 'learn.celWaterSlips');
+        const sub = hz && hz.to < hz.from ? lt('learn.celDropped', { tier: tierName(hz.to) }) : hz?.held ? lt('learn.hzNeedsVoice') : lt(smooth ? 'learn.celReviewSub' : 'learn.celWaterSlips');
         moment = celebrate({ kind: 'lantern', kicker: lt('learn.celReview'), title: surahName(m), sub, stats }, from, light);
       }
     }
