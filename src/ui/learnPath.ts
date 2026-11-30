@@ -23,7 +23,7 @@ import { liteMode } from '../lite';
 import { h, haptic, toast } from './dom';
 import { hifzBadge, juzGateArt } from './hifzBadge';
 import { flattenSvg } from './svgPicture';
-import { motifEl, themeVars } from './surahTheme';
+import { motifEl, scenePictures, themeVars } from './surahTheme';
 import { loadSuraFont, suraName } from './suraName';
 import { icon } from './icons';
 import { lightChip } from './lightChip';
@@ -112,16 +112,18 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   };
   /** A picture whose row was just finished: its unlock moment, then it comes alive on the path. */
   const playScene = () => {
-    const sc = list.querySelector<HTMLElement>('.lp-scene.unlock');
-    if (!sc) return;
-    sc.classList.remove('unlock');
-    const s = Number(sc.dataset.s);
+    const all = [...list.querySelectorAll<HTMLElement>('.lp-scene.unlock')];
+    if (!all.length) return;
+    for (const sc of all) sc.classList.remove('unlock');
     setTimeout(async () => {
-      if (!sc.isConnected) return;
       const { sceneUnlock } = await import('./sceneUnlock');
-      await sceneUnlock(s, surahName(meta[s - 1]));
-      sc.classList.replace('locked', 'open');
-      sc.classList.add('arrive');
+      for (const sc of all) {
+        if (!sc.isConnected) continue;
+        const s = Number(sc.dataset.s);
+        await sceneUnlock(s, surahName(meta[s - 1]), sc.dataset.m);
+        sc.classList.replace('locked', 'open');
+        sc.classList.add('arrive');
+      }
     }, still() ? 200 : 1100);
   };
   /** A step just done: once it is on screen its bar fills and a light carries on to the step to do now. */
@@ -406,18 +408,26 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       earned?.s === m.n ? hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked') : flattenSvg(hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked')), h('span', { class: 'lp-cap' }, cap));
   }
 
-  /** The surah's picture beside one of its steps (owner 2026-11-30): grey and still with a lock until the step in
-   *  its row is done, then in its colour and gently alive. Done just now → the unlock moment plays (sceneUnlock.ts). */
+  /** Pictures beside the steps (owner 2026-11-30): one every 3–4 steps, on alternate sides, the surah's own first, then
+   *  others from a calm set (`scenePictures()`). Each waits grey and still with a lock until the step in its row is
+   *  done, then is in its colour and gently alive. Done just now → the unlock moment plays (sceneUnlock.ts). */
   function sceneBeside(steps: HTMLElement[], u: PathUnit, s: number) {
     if (steps.length < 2) return;
-    const k = [2, 6, 1, 5, 3, 7].find((i) => i < steps.length && !steps[i].classList.contains('is-current') && SWAY[i % SWAY.length] !== 0);
-    if (k == null) return;
-    const open = u.steps[k].state === 'done';
-    const fresh = open && steps[k].classList.contains('just');
-    const side = SWAY[k % SWAY.length] > 0 ? 'left' : 'right';
-    steps[k].append(h('span', { class: `lp-scene ${side}${open && !fresh ? ' open' : ' locked'}${fresh ? ' unlock' : ''}`, 'aria-hidden': 'true', 'data-s': String(s) },
-      h('span', { class: 'lp-scene-in' }, motifEl(s), h('i', {}), h('i', {}), h('i', {})),
-      h('span', { class: 'lp-scene-lock' }, icon('lock', 18))));
+    const rows: number[] = [];
+    for (let i = 1; i < steps.length; i++) {
+      if (SWAY[i % SWAY.length] === 0 || steps[i].classList.contains('is-current')) continue;
+      if (rows.length && i - rows[rows.length - 1] < 3) continue;
+      rows.push(i);
+    }
+    const pics = scenePictures(s, u.part, rows.length);
+    rows.forEach((k, n) => {
+      const open = u.steps[k].state === 'done';
+      const fresh = open && steps[k].classList.contains('just');
+      const side = SWAY[k % SWAY.length] > 0 ? 'left' : 'right';
+      steps[k].append(h('span', { class: `lp-scene ${side}${open && !fresh ? ' open' : ' locked'}${fresh ? ' unlock' : ''}`, 'aria-hidden': 'true', 'data-s': String(s), 'data-m': pics[n] },
+        h('span', { class: 'lp-scene-in' }, motifEl(s, pics[n], true), h('i', {}), h('i', {}), h('i', {})),
+        h('span', { class: 'lp-scene-lock' }, icon('lock', 18))));
+    });
   }
 
   /** A surah's unit. Reviews that are due come first, in their own blue block, so the banner and the step under it

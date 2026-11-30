@@ -7,6 +7,7 @@ import { mix } from './flat';
 
 type Motif = 'arch' | 'dawn' | 'peaks' | 'storm' | 'honey' | 'night' | 'cave' | 'lamp' | 'web' | 'ornament' | 'smoke'
   | 'dunes' | 'rooms' | 'wind' | 'star' | 'moon' | 'rows' | 'pen' | 'stairs' | 'stars' | 'city' | 'sun' | 'fig' | 'time' | 'rope'
+  | 'palm' | 'dome' | 'waves' | 'flower' | 'rain' | 'lantern'
   | 'g0' | 'g1' | 'g2' | 'g3';
 
 // [motif, colour] for the surahs whose name is a picture.
@@ -74,15 +75,44 @@ function motifSvg(m: Motif): string {
     case 'fig': return `<path d="M80 30Q108 44 104 76Q100 102 78 102Q56 100 56 74Q56 48 80 30Z" ${W} opacity=".55"/><path d="M80 30L78 18" ${L} stroke-width="4"/><path d="M92 26Q110 14 122 28Q108 40 92 26Z" ${W} opacity=".8"/>`;
     case 'time': return `<path d="M56 14H112M56 106H112M62 14Q62 50 84 60Q62 70 62 106M106 14Q106 50 84 60Q106 70 106 106" ${L} stroke-width="4"/><path d="M70 98Q84 82 98 98Z" ${W} opacity=".75"/>`;
     case 'rope': return `<g ${L} stroke-width="6" opacity=".7"><path d="M40 20Q60 30 52 48Q44 66 64 76Q84 86 76 104"/><path d="M60 14Q80 24 72 42Q64 60 84 70Q104 80 96 98" opacity=".7"/></g>`;
+    case 'palm': return `<path d="M82 116Q86 84 80 52" ${L} stroke-width="7"/><g ${W} opacity=".75"><path d="M80 50Q60 30 30 40Q56 38 78 54Z"/><path d="M80 50Q100 28 128 38Q104 38 82 54Z"/><path d="M80 50Q72 20 50 14Q70 26 76 50Z"/><path d="M80 50Q94 18 116 16Q96 28 84 50Z"/></g>` + dots([[74, 58, 3.4], [84, 60, 3.4], [79, 66, 3.4]]) + `<path d="M20 118Q84 104 128 118" ${L} stroke-width="3" opacity=".6"/>`;
+    case 'dome': return `<path d="M44 116V78Q44 46 80 40Q116 46 116 78V116Z" ${W} opacity=".45"/><path d="M80 40V24" ${L} stroke-width="3"/><path d="M84 18a6 6 0 1 0 0 8a5 5 0 1 1 0 -8z" ${W}/><path d="M122 116V44H130V116Z M126 44V32" ${W} opacity=".7"/><path d="M70 116V94Q70 84 80 82Q90 84 90 94V116Z" fill="#000" opacity=".22"/>`;
+    case 'waves': return `<g ${L} stroke-width="5">${[40, 66, 92].map((y, i) => `<path d="M${10 + i * 6} ${y}Q${30 + i * 6} ${y - 14} ${50 + i * 6} ${y}T${90 + i * 6} ${y}T${130 + i * 6} ${y}" opacity="${0.9 - i * 0.2}"/>`).join('')}</g>` + dots([[110, 18, 2.2], [36, 16, 1.6]]);
+    case 'flower': return `<g ${W}>${[0, 1, 2, 3, 4, 5].map((i) => `<ellipse cx="84" cy="34" rx="11" ry="20" opacity=".6" transform="rotate(${i * 60} 84 56)"/>`).join('')}</g><circle cx="84" cy="56" r="10" ${W}/><path d="M84 78Q80 98 86 116" ${L} stroke-width="3"/>`;
+    case 'rain': return `<path d="M38 56Q34 34 58 32Q68 14 90 22Q114 18 116 42Q128 48 120 60H46Q32 60 38 56Z" ${W} opacity=".6"/><g ${L} stroke-width="3.5">${[[50, 72], [70, 80], [90, 72], [110, 80], [60, 96], [100, 98], [80, 104]].map(([x, y]) => `<path d="M${x} ${y}l-4 10"/>`).join('')}</g>`;
+    case 'lantern': return `<path d="M84 4V18" ${L} stroke-width="3"/><path d="M72 18H96L92 26H76Z" ${W}/><path d="M74 26Q60 52 74 92H94Q108 52 94 26Z" ${W} opacity=".4"/><path d="M84 30V88M76 34Q70 58 78 88M92 34Q98 58 90 88" ${L} stroke-width="2"/><circle cx="84" cy="62" r="9" ${W} opacity=".9"/><path d="M76 92H92L88 102H80Z" ${W}/><circle cx="84" cy="60" r="34" ${W} opacity=".12"/>`;
     default: return geo(Number(m.slice(1)));
   }
 }
 /** The banner's motif: white shapes the banner shows faintly behind its text. */
-export function motifEl(s: number): SVGSVGElement {
+export function motifEl(s: number, m: string = surahTheme(s).m, centred = false): SVGSVGElement {
   const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  el.setAttribute('viewBox', '0 0 130 120');
+  // The banner shows a motif to the right (its centre at x 84); a picture on its own is framed round that centre.
+  el.setAttribute('viewBox', centred ? '12 -4 144 128' : '0 0 130 120');
   el.setAttribute('class', 'lp-motif');
   el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = motifSvg(surahTheme(s).m);
+  el.innerHTML = motifSvg(m as Motif);
   return el;
+}
+
+/** Calm pictures for the path between a surah's own one (owner 2026-11-30: "more often, and variety"): nature and
+ *  places, never figures, none that stands for one surah's name. */
+const POOL: Motif[] = ['palm', 'dome', 'waves', 'flower', 'rain', 'lantern', 'lamp', 'dawn', 'peaks', 'night', 'dunes',
+  'sun', 'moon', 'stars', 'arch', 'ornament', 'star'];
+/** The pictures of one unit (a surah, or one part of a long one): the surah's own first (in its first part), then
+ *  pool pictures in an order seeded by the surah and part, never the same twice in a unit. */
+export function scenePictures(s: number, part: number, n: number): string[] {
+  const own = surahTheme(s).m;
+  let seed = (s * 2654435761) >>> 0; // one order per surah; each part carries on from where the last left off
+  const rnd = () => { // mulberry32
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+  };
+  const pool = POOL.filter((m) => m !== own);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const out: string[] = part <= 1 ? [own] : [];
+  for (let i = Math.max(0, part - 1) * 4; out.length < n; i++) out.push(pool[i % pool.length]);
+  return out;
 }

@@ -13,12 +13,12 @@ import { liteMode } from '../lite';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export function sceneUnlock(s: number, name: string): Promise<void> {
+export function sceneUnlock(s: number, name: string, m?: string): Promise<void> {
   return new Promise((done) => {
     const easy = calm(), lite = liteMode();
     const card = h('div', { class: 'su-card' },
-      h('span', { class: 'su-face su-grey' }, motifEl(s)),
-      h('span', { class: 'su-face su-col' }, motifEl(s)),
+      h('span', { class: 'su-face su-grey' }, motifEl(s, m, true)),
+      h('span', { class: 'su-face su-col' }, motifEl(s, m, true)),
       h('span', { class: 'su-lock', 'aria-hidden': 'true' }, icon('lock', 26)));
     const sparks = easy || lite ? '' : h('span', { class: 'su-sparks', 'aria-hidden': 'true' },
       ...Array.from({ length: 12 }, (_, i) => h('i', { style: `--a:${i * 30 + (i % 2 ? 9 : 0)}deg;--d:${(i % 3) * 18 + 70}px` })));
