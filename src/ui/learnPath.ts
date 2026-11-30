@@ -110,10 +110,25 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     const all = { ...(seenStates() ?? {}), ...nowSeen };
     try { sessionStorage.setItem(SEEN, JSON.stringify(all)); } catch { /* ignore */ }
   };
+  /** A picture whose row was just finished: its unlock moment, then it comes alive on the path. */
+  const playScene = () => {
+    const sc = list.querySelector<HTMLElement>('.lp-scene.unlock');
+    if (!sc) return;
+    sc.classList.remove('unlock');
+    const s = Number(sc.dataset.s);
+    setTimeout(async () => {
+      if (!sc.isConnected) return;
+      const { sceneUnlock } = await import('./sceneUnlock');
+      await sceneUnlock(s, surahName(meta[s - 1]));
+      sc.classList.replace('locked', 'open');
+      sc.classList.add('arrive');
+    }, still() ? 200 : 1100);
+  };
   /** A step just done: once it is on screen its bar fills and a light carries on to the step to do now. */
   const playFinish = () => {
     const node = list.querySelector<HTMLElement>('.lp-node.just');
-    if (!node || still() || !node.isConnected) return;
+    if (!node || !node.isConnected) return;
+    if (still()) { playScene(); return; }
     // Held while a sheet covers the path or the path is not on screen; it plays when they leave.
     if (document.querySelector('dialog[open]') || root.classList.contains('screen-kept')) {
       node.classList.add('held'); setTimeout(playFinish, 400); return;
@@ -121,6 +136,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     node.classList.remove('held');
     node.closest('.lp-step')?.classList.add('go');
     haptic();
+    playScene();
     for (const f of list.querySelectorAll<HTMLElement>('.lp-banner-bar > i[data-to]')) {
       const to = Number(f.dataset.to); delete f.dataset.to;
       f.animate([{ transform: f.style.transform }, { transform: `scaleX(${to})` }], { duration: 700, delay: 650, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' })
@@ -390,6 +406,20 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       earned?.s === m.n ? hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked') : flattenSvg(hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked')), h('span', { class: 'lp-cap' }, cap));
   }
 
+  /** The surah's picture beside one of its steps (owner 2026-11-30): grey and still with a lock until the step in
+   *  its row is done, then in its colour and gently alive. Done just now → the unlock moment plays (sceneUnlock.ts). */
+  function sceneBeside(steps: HTMLElement[], u: PathUnit, s: number) {
+    if (steps.length < 2) return;
+    const k = [2, 6, 1, 5, 3, 7].find((i) => i < steps.length && !steps[i].classList.contains('is-current') && SWAY[i % SWAY.length] !== 0);
+    if (k == null) return;
+    const open = u.steps[k].state === 'done';
+    const fresh = open && steps[k].classList.contains('just');
+    const side = SWAY[k % SWAY.length] > 0 ? 'left' : 'right';
+    steps[k].append(h('span', { class: `lp-scene ${side}${open && !fresh ? ' open' : ' locked'}${fresh ? ' unlock' : ''}`, 'aria-hidden': 'true', 'data-s': String(s) },
+      h('span', { class: 'lp-scene-in' }, motifEl(s), h('i', {}), h('i', {}), h('i', {})),
+      h('span', { class: 'lp-scene-lock' }, icon('lock', 18))));
+  }
+
   /** A surah's unit. Reviews that are due come first, in their own blue block, so the banner and the step under it
    *  are always the same surah (owner report 2026-11-24: "Al-Faatiha" over "Review Al-Israa" was confusing). */
   function unitEl(u: PathUnit): HTMLElement[] {
@@ -421,6 +451,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       if (lead) leadDone = true;
       steps.push(nodeFor(st, i++, m, lead));
     }
+    sceneBeside(steps, u, m.n);
     const box = h('section', { class: 'lp-unit', style: themeVars(m.n), 'aria-label': `${kicker} · ${surahName(m)}` }, banner, h('div', { class: 'lp-steps' }, ...steps));
     const fresh = steps.filter((w) => w.classList.contains('just')).length;
     if (fresh && !still() && u.steps.length) {
