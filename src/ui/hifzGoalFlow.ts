@@ -17,7 +17,6 @@ import { coverWhileOpen } from './coverPage';
 import { h, haptic } from './dom';
 import { DEFAULT, encode, normalize, parse } from './figure';
 import { icon } from './icons';
-import { own } from './juice';
 import { sfx } from './sfx';
 
 type Screen = 'what' | 'time' | 'size' | 'done';
@@ -75,17 +74,15 @@ export async function openHifzFlow(first = false) {
     if (reduced()) { el.textContent = text; return; }
     const spans = text.split(/(\s+)/).map((w) => h('span', { class: /\S/.test(w) ? 'ob-w' : '' }, w));
     el.replaceChildren(...spans);
-    const head = a?.el.querySelector('.fg-hn');
     let k = 0;
     const next = () => {
       while (k < spans.length && !spans[k].classList.contains('ob-w')) k++;
-      if (k >= spans.length) { a?.face('happy', 1200); return; }
+      if (k >= spans.length) return;
       spans[k++].classList.add('on');
-      a?.face(k % 4 === 1 ? 'wow' : 'happy', 0);
-      if (head) { own(head); head.animate([{ translate: '0 0' }, { translate: '0 -1.4%' }, { translate: '0 0' }], { duration: 190, easing: 'ease-out' }); }
       typing = window.setTimeout(next, 72);
     };
     typing = window.setTimeout(next, 260);
+    // No talking mouth (owner 2026-11-30): the character only gestures while its words appear.
   };
 
   const opt = (on: boolean, kids: (Node | string)[], click: () => void, a: Actor | null) =>
