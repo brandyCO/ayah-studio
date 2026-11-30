@@ -42,7 +42,8 @@ async function hadithView(id: number, code: string): Promise<HTMLElement> {
   const r = await record(id, code);
   if (!r) return h('p', { class: 'muted hd-fail' }, hdt('hd.failed'));
   const { d, full } = r;
-  const arOnly = code === 'ar';
+  const choice = code !== 'ar' && !!d.a;
+  let show = showMode(code, d);
   const saveBtn = h('button', { class: 'chip hd-act', 'aria-pressed': String(isSaved(id)) });
   const paintSave = () => {
     const on = isSaved(id);
@@ -52,24 +53,33 @@ async function hadithView(id: number, code: string): Promise<HTMLElement> {
   };
   saveBtn.onclick = () => { haptic(); if (toggleSaved(id)) toast(hdt('hd.savedToast')); paintSave(); };
   paintSave();
-  const text = (arOnly ? d.a || d.t : d.t);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(plain(d, code)); toast(hdt('hd.copied')); } catch { /* ignore */ }
+    try { await navigator.clipboard.writeText(plain(d, code, show, id)); toast(hdt('hd.copied')); } catch { /* ignore */ }
   };
+  const words = h('div', { class: 'hd-words' });
+  const orig = h('details', { class: 'hd-sec hd-orig' }, h('summary', {}, hdt('hd.arabic')), h('p', { class: 'hd-ar', ...AR }, ...matnSpans(d.a)));
+  const paint = () => {
+    const ar = show !== 'tr' ? h('p', { class: 'hd-ar hd-main', ...AR }, ...matnSpans(code === 'ar' ? d.a || d.t : d.a)) : '';
+    const trl = show !== 'ar' && code !== 'ar' ? h('p', { class: 'hd-tr hd-main', lang: code, dir: dir() }, ...matnSpans(d.t)) : '';
+    words.replaceChildren(
+      d.ti && show !== 'ar' && code !== 'ar' ? h('h2', { class: 'hd-ti' }, d.ti) : '',
+      ar, ar && trl ? h('span', { class: 'hd-rule', 'aria-hidden': 'true' }) : '', trl);
+    orig.hidden = !(choice && show === 'tr');
+  };
+  paint();
   return h('div', { class: 'hd-view' },
     h('article', { class: 'hd-card' },
+      h('span', { class: 'hd-glow', 'aria-hidden': 'true' }),
       h('span', { class: 'hd-mark', 'aria-hidden': 'true' }, '✦'),
-      d.ti && !arOnly ? h('h2', { class: 'hd-ti' }, d.ti) : '',
-      arOnly ? h('p', { class: 'hd-ar hd-main', ...AR }, text)
-        : h('p', { class: 'hd-tr hd-main', lang: code, dir: dir() }, text),
+      choice ? showChips(show, (m) => { show = m; paint(); }) : '',
+      words,
       h('p', { class: 'hd-src' }, d.s, d.g ? h('span', { class: 'hd-grade' }, d.g) : ''),
+      h('a', { class: 'hd-no', href: sourceUrl(id, code), target: '_blank', rel: 'noopener' }, hdt('hd.no', { n: id })),
       h('div', { class: 'hd-acts' },
         saveBtn,
         h('button', { class: 'chip hd-act', onclick: () => void shareSheet(id, d, code) }, icon('share', 16), hdt('hd.share')),
         h('button', { class: 'chip hd-act', onclick: copy }, icon('copy', 16), hdt('hd.copy')))),
-    !arOnly && d.a ? h('details', { class: 'hd-sec hd-orig', open: true },
-      h('summary', {}, hdt('hd.arabic')),
-      h('p', { class: 'hd-ar', ...AR }, d.a)) : '',
+    choice ? orig : '',
     d.e ? h('section', { class: 'hd-sec' }, h('h3', {}, hdt('hd.explain')), ...paras(d.e, code)) : '',
     d.h?.length ? h('section', { class: 'hd-sec' }, h('h3', {}, hdt('hd.lessons')),
       h('ul', { class: 'hd-lessons', lang: code }, ...d.h.map((x) => h('li', {}, x)))) : '',
@@ -79,11 +89,55 @@ async function hadithView(id: number, code: string): Promise<HTMLElement> {
     h('a', { class: 'chip hd-more', href: '#/hadith' }, icon('library', 16), hdt('hd.mine')));
 }
 
+// ── Which language shows: Arabic + the translation (default), Arabic only, or the translation only (remembered) ──
+type Show = 'both' | 'ar' | 'tr';
+function showMode(code: string, d: HadithDetail): Show {
+  if (code === 'ar') return 'ar';
+  if (!d.a) return 'tr';
+  try { const v = localStorage.getItem('hadithShow'); if (v === 'ar' || v === 'tr') return v; } catch { /* ignore */ }
+  return 'both';
+}
+function showChips(cur: Show, pick: (m: Show) => void): HTMLElement {
+  const row = h('div', { class: 'hd-langs', role: 'group', 'aria-label': hdt('hd.show') });
+  const opts: [Show, string][] = [['both', hdt('hd.both')], ['ar', hdt('hd.arOnly')], ['tr', hdt('hd.trOnly')]];
+  for (const [m, label] of opts) {
+    row.append(h('button', { class: `hd-lang${m === cur ? ' on' : ''}`, 'aria-pressed': String(m === cur), onclick: () => {
+      haptic(6);
+      try { localStorage.setItem('hadithShow', m); } catch { /* ignore */ }
+      row.querySelectorAll('.hd-lang').forEach((b, i) => { const on = opts[i][0] === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      pick(m);
+    } }, label));
+  }
+  return row;
+}
+
+// ── The Prophet's words ﷺ (inside «…», “…” or "…" as the source marks them) stand out; the narrator's line around them
+// is quieter. A text without such marks is shown as it is. The text itself is never changed, only coloured. ──
+type Seg = { s: string; m: boolean | null };
+const PAIRS: Record<string, string> = { '«': '»', '“': '”', '"': '"' };
+export function matnSegs(text: string): Seg[] {
+  const out: Seg[] = [];
+  let i = 0, from = 0;
+  while (i < text.length) {
+    const close = PAIRS[text[i]];
+    if (!close) { i++; continue; }
+    const end = text.indexOf(close, i + 1);
+    if (end < 0) break;
+    if (i > from) out.push({ s: text.slice(from, i), m: false });
+    out.push({ s: text.slice(i, end + 1), m: true });
+    from = i = end + 1;
+  }
+  if (!out.length) return [{ s: text, m: null }];
+  if (from < text.length) out.push({ s: text.slice(from), m: false });
+  return out;
+}
+const matnSpans = (text: string) => matnSegs(text).map((x) => x.m === null ? x.s : h('span', { class: x.m ? 'hd-matn' : 'hd-sanad' }, x.s));
+
 const paras = (s: string, code: string) => s.split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x) => h('p', { lang: code }, x));
 
-function plain(d: HadithDetail, code: string) {
-  const lines = code === 'ar' ? [d.a || d.t] : [d.a, d.t].filter(Boolean);
-  return `${lines.join('\n\n')}\n— ${d.s}${d.g ? ` (${d.g})` : ''}\n\n${hdt('hd.shareFoot')}`;
+function plain(d: HadithDetail, code: string, show: Show, id: number) {
+  const lines = code === 'ar' ? [d.a || d.t] : show === 'ar' ? [d.a] : show === 'tr' ? [d.t] : [d.a, d.t].filter(Boolean);
+  return `${lines.join('\n\n')}\n— ${d.s}${d.g ? ` (${d.g})` : ''} · ${hdt('hd.no', { n: id })}\n\n${hdt('hd.shareFoot')}`;
 }
 
 async function mineView(code: string): Promise<HTMLElement> {
@@ -119,39 +173,41 @@ export function hadithDayCard(): HTMLElement {
 }
 
 // ── Share as a picture: 1080 × 1350 (taller when the hadith needs it; never cut, never smaller than legible) ──
-// The sheet shows the card itself; "With the app's link" (remembered, on by default) adds the app's name to the card and
-// the hadith's link to the message, "Card only" shares the picture alone (HadeethEnc's credit always stays on it).
+// The sheet shows the card itself: which language(s) (as on the page), and "With the app's link" (remembered, on by
+// default) adds the app's name to the card and the hadith's link to the message; "Card only" shares the picture alone
+// (HadeethEnc's credit and the hadith's number always stay on it).
 function shareSheet(id: number, d: HadithDetail, code: string) {
   haptic();
   let link = true;
+  let show = showMode(code, d);
   try { link = localStorage.getItem('hadithShareLink') !== '0'; } catch { /* ignore */ }
   const img = h('img', { class: 'hd-share-img', alt: '' }) as HTMLImageElement;
   let url = '';
+  let n = 0;
   const draw = async () => {
-    const c = await cardCanvas(d, code, link);
+    const k = ++n;
+    const c = await cardCanvas(id, d, code, link, show);
     const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
-    if (!b) return;
+    if (!b || k !== n) return;
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(b);
     img.src = url;
   };
-  const opt = (on: boolean, label: string) => {
-    const b = h('button', { class: `chip hd-opt${link === on ? ' on' : ''}`, 'aria-pressed': String(link === on),
-      onclick: () => {
-        link = on;
-        try { localStorage.setItem('hadithShareLink', on ? '1' : '0'); } catch { /* ignore */ }
-        dlg.querySelectorAll('.hd-opt').forEach((x, i) => { const sel = (i === 0) === on; x.classList.toggle('on', sel); x.setAttribute('aria-pressed', String(sel)); });
-        void draw();
-      } }, label);
-    return b;
-  };
+  const opt = (on: boolean, label: string) => h('button', { class: `chip hd-opt${link === on ? ' on' : ''}`, 'aria-pressed': String(link === on),
+    onclick: () => {
+      link = on;
+      try { localStorage.setItem('hadithShareLink', on ? '1' : '0'); } catch { /* ignore */ }
+      dlg.querySelectorAll('.hd-opt').forEach((x, i) => { const sel = (i === 0) === on; x.classList.toggle('on', sel); x.setAttribute('aria-pressed', String(sel)); });
+      void draw();
+    } }, label);
   const close = () => dlg.close();
   const dlg = h('dialog', { class: 'sheet bottom hd-share' },
     h('div', { class: 'sheet-head' }, h('h2', {}, hdt('hd.shareAs')),
       h('button', { class: 'icon-btn', 'aria-label': hdt('hd.close'), onclick: close }, '✕')),
     h('div', { class: 'hd-share-prev' }, img),
+    code !== 'ar' && d.a ? h('div', { class: 'hd-opts' }, showChips(show, (m) => { show = m; void draw(); })) : '',
     h('div', { class: 'hd-opts', role: 'group' }, opt(true, hdt('hd.withLink')), opt(false, hdt('hd.cardOnly'))),
-    h('button', { class: 'primary brand-btn hd-share-go', onclick: () => { close(); void shareCard(id, d, code, link); } },
+    h('button', { class: 'primary brand-btn hd-share-go', onclick: () => { close(); void shareCard(id, d, code, link, show); } },
       icon('share', 18), hdt('hd.share'))) as HTMLDialogElement;
   dlg.addEventListener('close', () => { dlg.remove(); if (url) URL.revokeObjectURL(url); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
@@ -161,9 +217,9 @@ function shareSheet(id: number, d: HadithDetail, code: string) {
   void draw();
 }
 
-async function shareCard(id: number, d: HadithDetail, code: string, link: boolean) {
+async function shareCard(id: number, d: HadithDetail, code: string, link: boolean, show: Show) {
   try {
-    const c = await cardCanvas(d, code, link);
+    const c = await cardCanvas(id, d, code, link, show);
     const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'));
     const name = `hadith-${id}.png`;
     const text = link ? `${hdt('hd.shareText')} ${shareableLink(`#/hadith/${id}`)}` : '';
@@ -179,42 +235,81 @@ async function shareCard(id: number, d: HadithDetail, code: string, link: boolea
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    if (text) { try { await navigator.clipboard.writeText(`${plain(d, code)}\n${text}`); } catch { /* ignore */ } }
+    if (text) { try { await navigator.clipboard.writeText(`${plain(d, code, show, id)}\n${text}`); } catch { /* ignore */ } }
   } catch (e) { if ((e as Error).name !== 'AbortError') toast((e as Error).message); }
 }
 
 const AR_FONT = `'Noto Naskh Arabic', 'AmiriQuran', 'ArabicUI', serif`;
 const UI_FONT = `'Nunito', system-ui, sans-serif`;
 
-function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
-  const out: string[] = [];
-  for (const para of text.split(/\n+/)) {
-    let line = '';
-    for (const w of para.split(/\s+/).filter(Boolean)) {
-      const next = line ? `${line} ${w}` : w;
-      if (line && ctx.measureText(next).width > width) { out.push(line); line = w; } else line = next;
-    }
-    if (line) out.push(line);
+/** A run of words of one kind (the Prophet's words, the narrator's, or unmarked) on one line. */
+type Run = { t: string; m: boolean | null; g?: boolean };
+/** Wraps coloured segments to `width`, keeping each word whole and in its segment. A mark that touches a word with no
+ *  space (`أمه».`) stays joined to it (`g`): it is drawn against it and never wrapped away from it. */
+function wrapRich(ctx: CanvasRenderingContext2D, segs: Seg[], width: number): Run[][] {
+  const words: Run[] = [];
+  let spaced = true;
+  for (const sg of segs) {
+    sg.s.split(/(\s+)/).forEach((w, i) => {
+      if (!w) return;
+      if (/^\s+$/.test(w)) { spaced = true; return; }
+      words.push({ t: w, m: sg.m, g: !spaced && words.length > 0 && i === 0 });
+      spaced = false;
+    });
   }
-  return out;
+  // Whole words (a word plus anything glued to it) are what wrap.
+  const whole: Run[][] = [];
+  for (const w of words) if (w.g) whole[whole.length - 1].push(w); else whole.push([w]);
+  const lines: Run[][] = [];
+  let line: Run[] = [], text = '';
+  for (const parts of whole) {
+    const word = parts.map((x) => x.t).join('');
+    const next = text ? `${text} ${word}` : word;
+    if (text && ctx.measureText(next).width > width) { lines.push(line); line = []; text = word; } else text = next;
+    parts.forEach((w, i) => {
+      const last = line[line.length - 1];
+      const glued = i > 0;
+      if (last && last.m === w.m) last.t += glued ? w.t : ` ${w.t}`;
+      else line.push({ t: w.t, m: w.m, g: glued || undefined });
+    });
+  }
+  if (line.length) lines.push(line);
+  return lines;
+}
+/** Draws one line centred on `cx`, run by run, right to left for Arabic (and Urdu, Persian…), each in its colour. */
+function drawRich(ctx: CanvasRenderingContext2D, line: Run[], cx: number, y: number, rtl: boolean, paint: (m: boolean | null) => void) {
+  ctx.direction = rtl ? 'rtl' : 'ltr';
+  ctx.textAlign = 'left';
+  const sp = ctx.measureText(' ').width;
+  const ws = line.map((r) => ctx.measureText(r.t).width);
+  const gap = (i: number) => (i > 0 && !line[i].g ? sp : 0);
+  const total = ws.reduce((a, b, i) => a + b + gap(i), 0);
+  let x = rtl ? cx + total / 2 : cx - total / 2;
+  line.forEach((r, i) => {
+    paint(r.m);
+    if (rtl) { x -= gap(i) + ws[i]; ctx.fillText(r.t, x, y); } else { x += gap(i); ctx.fillText(r.t, x, y); x += ws[i]; }
+  });
+  ctx.shadowBlur = 0;
 }
 
-async function cardCanvas(d: HadithDetail, code: string, brand = true): Promise<HTMLCanvasElement> {
+async function cardCanvas(id: number, d: HadithDetail, code: string, brand: boolean, show: Show): Promise<HTMLCanvasElement> {
   await Promise.all([document.fonts.load(`48px ${AR_FONT}`, 'قال'), document.fonts.load(`40px ${UI_FONT}`)]).catch(() => {});
-  const W = 1080, PAD = 96, TW = W - PAD * 2;
+  const W = 1080, PAD = 104, TW = W - PAD * 2;
   const probe = document.createElement('canvas').getContext('2d')!;
-  const ar = d.a || (code === 'ar' ? d.t : '');
-  const tr = code === 'ar' ? '' : d.t;
-  // Largest sizes at which everything fits in 1350; else the card grows (up to 1920), and only then the type shrinks.
-  let arSize = 54, trSize = 40, arLines: string[] = [], trLines: string[] = [], height = 0;
+  const ar = show === 'tr' ? '' : d.a || (code === 'ar' ? d.t : '');
+  const tr = code === 'ar' || show === 'ar' ? '' : d.t;
+  const arSegs = matnSegs(ar), trSegs = matnSegs(tr);
+  const rtlTr = dir() === 'rtl';
+  // Largest sizes at which everything fits in 1350; else the card grows (up to 4000), and only then the type shrinks.
+  let arSize = 56, trSize = 40, arLines: Run[][] = [], trLines: Run[][] = [], height = 0;
   const measure = () => {
     probe.font = `${arSize}px ${AR_FONT}`;
     probe.direction = 'rtl';
-    arLines = ar ? wrap(probe, ar, TW) : [];
+    arLines = ar ? wrapRich(probe, arSegs, TW) : [];
     probe.font = `${trSize}px ${UI_FONT}`;
-    probe.direction = dir();
-    trLines = tr ? wrap(probe, tr, TW) : [];
-    height = 230 + arLines.length * arSize * 1.75 + (ar && tr ? 56 : 0) + trLines.length * trSize * 1.45 + 260;
+    probe.direction = rtlTr ? 'rtl' : 'ltr';
+    trLines = tr ? wrapRich(probe, trSegs, TW) : [];
+    height = 240 + arLines.length * arSize * 1.75 + (ar && tr ? 72 : 0) + trLines.length * trSize * 1.45 + 320;
   };
   measure();
   while (height > 1350 && (arSize > 40 || trSize > 30)) { arSize = Math.max(40, arSize - 2); trSize = Math.max(30, trSize - 2); measure(); }
@@ -222,48 +317,94 @@ async function cardCanvas(d: HadithDetail, code: string, brand = true): Promise<
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const ctx = c.getContext('2d')!;
-  const css = getComputedStyle(document.documentElement);
-  const deep = css.getPropertyValue('--accent').trim() || '#0a6e55';
-  const g = ctx.createLinearGradient(0, 0, W, H);
-  g.addColorStop(0, '#0b1712'); g.addColorStop(1, deep);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  // A soft light behind the words, and a thin frame.
-  const glow = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, W * 0.8);
-  glow.addColorStop(0, 'rgba(255,236,190,.16)'); glow.addColorStop(1, 'rgba(255,236,190,0)');
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  backdrop(ctx, W, H);
   frame(ctx, W, H);
   ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(255,236,190,.9)';
-  ctx.font = `700 34px ${UI_FONT}`;
+  ctx.fillStyle = 'rgba(255,236,190,.92)';
+  ctx.font = `800 34px ${UI_FONT}`;
   ctx.fillText(hdt('hd.title').toUpperCase(), W / 2, 140);
   // Short hadiths sit in the middle of the card, not under the heading.
-  let y = 230 + Math.max(0, (H - height) / 2);
-  ctx.fillStyle = '#fff';
+  let y = 240 + Math.max(0, (H - height) / 2);
+  const tone = (bright: number, glow: number) => (m: boolean | null) => {
+    if (m) { ctx.fillStyle = `rgba(255,231,176,${bright})`; ctx.shadowColor = `rgba(255,200,110,${glow})`; ctx.shadowBlur = 22; }
+    else if (m === false) { ctx.fillStyle = 'rgba(214,232,224,.62)'; ctx.shadowBlur = 0; }
+    else { ctx.fillStyle = `rgba(255,255,255,${bright})`; ctx.shadowColor = 'rgba(255,224,160,.25)'; ctx.shadowBlur = 14; }
+  };
   if (arLines.length) {
     ctx.font = `${arSize}px ${AR_FONT}`;
-    ctx.direction = 'rtl';
-    for (const l of arLines) { y += arSize * 1.75; ctx.fillText(l, W / 2, y - arSize * 0.5); }
+    const paint = tone(1, 0.55);
+    for (const l of arLines) { y += arSize * 1.75; drawRich(ctx, l, W / 2, y - arSize * 0.5, true, paint); }
   }
-  if (arLines.length && trLines.length) y += 56;
+  if (arLines.length && trLines.length) {
+    y += 72;
+    divider(ctx, W / 2, y - 40);
+  }
   if (trLines.length) {
     ctx.font = `${trSize}px ${UI_FONT}`;
-    ctx.direction = dir();
-    ctx.fillStyle = 'rgba(255,255,255,.86)';
-    for (const l of trLines) { y += trSize * 1.45; ctx.fillText(l, W / 2, y - trSize * 0.35); }
+    const paint = tone(ar ? 0.9 : 1, ar ? 0.3 : 0.5);
+    for (const l of trLines) { y += trSize * 1.45; drawRich(ctx, l, W / 2, y - trSize * 0.35, rtlTr, paint); }
   }
+  ctx.textAlign = 'center';
   ctx.direction = dir();
-  ctx.fillStyle = 'rgba(255,236,190,.92)';
-  ctx.font = `700 32px ${UI_FONT}`;
-  ctx.fillText(`${d.s}${d.g ? ` · ${d.g}` : ''}`, W / 2, H - 170, TW);
-  ctx.fillStyle = 'rgba(255,255,255,.6)';
-  ctx.font = `26px ${UI_FONT}`;
-  ctx.fillText(hdt('hd.shareFoot'), W / 2, H - 118, TW);
+  ctx.fillStyle = 'rgba(255,236,190,.95)';
+  ctx.font = `800 32px ${UI_FONT}`;
+  ctx.fillText(`${d.s}${d.g ? ` · ${d.g}` : ''}`, W / 2, H - 214, TW);
+  ctx.fillStyle = 'rgba(255,236,190,.7)';
+  ctx.font = `700 26px ${UI_FONT}`;
+  ctx.fillText(hdt('hd.no', { n: id }), W / 2, H - 172, TW);
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.font = `24px ${UI_FONT}`;
+  ctx.fillText(hdt('hd.shareFoot'), W / 2, H - 124, TW);
   if (brand) {
     ctx.font = `800 30px ${UI_FONT}`;
-    ctx.fillStyle = 'rgba(255,255,255,.85)';
-    ctx.fillText('ayah studio', W / 2, H - 72);
+    ctx.fillStyle = 'rgba(255,255,255,.88)';
+    ctx.fillText('ayah studio', W / 2, H - 76);
   }
   return c;
+}
+
+/** Night green into the theme's colour, a faint lattice of eight-pointed stars, light falling from above, dark edges. */
+function backdrop(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  const css = getComputedStyle(document.documentElement);
+  const deep = css.getPropertyValue('--accent').trim() || '#0a6e55';
+  const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
+  g.addColorStop(0, '#0b1712'); g.addColorStop(0.55, '#0e2219'); g.addColorStop(1, deep);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(56, 56, W - 112, H - 112); ctx.clip();
+  ctx.strokeStyle = 'rgba(255,224,160,.075)'; ctx.lineWidth = 1.5;
+  const S = 120;
+  for (let row = 0, yy = 56; yy < H; row++, yy += S * 0.5) {
+    for (let xx = 56 + (row % 2 ? S / 2 : 0); xx < W + S; xx += S) {
+      ctx.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (Math.PI / 8) * i, rr = i % 2 ? 22 : 34;
+        ctx.lineTo(xx + Math.cos(a) * rr, yy + Math.sin(a) * rr);
+      }
+      ctx.closePath(); ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // Light from above, behind the words.
+  const top = ctx.createRadialGradient(W / 2, -H * 0.05, 20, W / 2, -H * 0.05, H * 0.75);
+  top.addColorStop(0, 'rgba(255,226,160,.32)'); top.addColorStop(0.5, 'rgba(255,226,160,.08)'); top.addColorStop(1, 'rgba(255,226,160,0)');
+  ctx.fillStyle = top; ctx.fillRect(0, 0, W, H);
+  const mid = ctx.createRadialGradient(W / 2, H * 0.45, 30, W / 2, H * 0.45, W * 0.7);
+  mid.addColorStop(0, 'rgba(255,236,190,.12)'); mid.addColorStop(1, 'rgba(255,236,190,0)');
+  ctx.fillStyle = mid; ctx.fillRect(0, 0, W, H);
+  const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.78);
+  vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(0,0,0,.45)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+}
+
+/** Between the Arabic and the translation: a short line, a diamond, a short line. */
+function divider(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,224,160,.45)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x - 90, y); ctx.lineTo(x - 16, y); ctx.moveTo(x + 16, y); ctx.lineTo(x + 90, y); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,224,160,.8)';
+  ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 8); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill();
+  ctx.restore();
 }
 
 /** A thin double gold frame with an eight-pointed star in each corner and under the heading. */

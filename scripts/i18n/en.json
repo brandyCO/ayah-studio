@@ -2179,7 +2179,12 @@
   "hd.shareAs": "Share this hadith",
   "hd.withLink": "With the app link",
   "hd.cardOnly": "Card only",
-  "hd.close": "Close"
+  "hd.close": "Close",
+  "hd.no": "HadeethEnc No. {n}",
+  "hd.show": "Languages",
+  "hd.both": "Both",
+  "hd.arOnly": "Arabic",
+  "hd.trOnly": "Translation"
  },
  "notifs": {
   "nt.title": "Notifications",

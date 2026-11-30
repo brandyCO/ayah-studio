@@ -33,6 +33,11 @@ const en = {
   'hd.withLink': 'With the app link',
   'hd.cardOnly': 'Card only',
   'hd.close': 'Close',
+  'hd.no': 'HadeethEnc No. {n}',
+  'hd.show': 'Languages',
+  'hd.both': 'Both',
+  'hd.arOnly': 'Arabic',
+  'hd.trOnly': 'Translation',
 };
 
 const ar: Partial<Record<HadithKey, string>> = {
@@ -66,6 +71,11 @@ const ar: Partial<Record<HadithKey, string>> = {
   'hd.withLink': 'مع رابط التطبيق',
   'hd.cardOnly': 'البطاقة فقط',
   'hd.close': 'إغلاق',
+  'hd.no': 'رقم {n} في موسوعة الأحاديث',
+  'hd.show': 'اللغات',
+  'hd.both': 'كلاهما',
+  'hd.arOnly': 'العربية',
+  'hd.trOnly': 'الترجمة',
 };
 
 export type HadithKey = keyof typeof en;

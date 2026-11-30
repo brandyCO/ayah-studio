@@ -2600,7 +2600,11 @@ duas/reflections section in Me.
       language with fewer than 100 uses English (Malay, Italian, Japanese; Korean is not on HadeethEnc). Tap → `#/hadith/{id}`
       (`src/ui/hadith.ts`): the hadith, the Arabic original, source + grade, explanation, lessons, credit + link; Save (My
       hadiths, `myHadiths`), Copy, Share (sheet with the card: With the app link / Card only, `hadithShareLink`; 1080×1350
-      gold-framed card, grows for long ones, never cut). Hadith of the day on Me (`#/hadith`); toggle in Me → ⚙ → Prayer
+      gold-framed card, grows for long ones, never cut). The page and card show HadeethEnc's own number (`hd.no`; the
+      source has no Bukhari / Muslim book numbers) beside the collection; the Prophet's words ﷺ (inside «…», “…”, "…" as
+      the source marks them, `matnSegs()`) glow warm gold and the narrator's line around them is quieter; Arabic + translation
+      / Arabic / translation (`hadithShow`, page and share sheet); the card has a drifting star lattice, light from above and
+      a slow sheen (transform / opacity, still with reduced motion). Hadith of the day on Me (`#/hadith`); toggle in Me → ⚙ → Prayer
       reminders (on by default). Data: `align.yml` scan = hadith (`scripts/fetch-hadith.mjs`, raw to branch `hadith-raw`) →
       `scripts/make-hadith.mjs RAW` → `public/data/hadith/` (lists ship with the app; the detail chunks, ~130 MB, come from
       Cloudflare in the apps and are kept in Cache Storage `hadith`). Strings `src/i18n/hadith.ts` (`hdt()`), 30 languages
