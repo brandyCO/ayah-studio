@@ -44,11 +44,14 @@ function langs(): Promise<Record<string, number>> {
     .then((d) => { theirs = d.src ?? {}; return d.langs ?? {}; }).catch(() => { index = null; return {}; }));
 }
 
-/** The language the hadiths are shown in: the interface's when the encyclopedia has it, else English. */
+/** Fewer short hadiths than this in a language and they would come round again within weeks: English instead. */
+const MIN_LIST = 100;
+
+/** The language the hadiths are shown in: the interface's when the encyclopedia has enough of them, else English. */
 export async function hadithLang(): Promise<string> {
   const have = await langs();
   const l = lang();
-  if (have[l]) return l;
+  if ((have[l] ?? 0) >= MIN_LIST) return l;
   return have.en ? 'en' : 'ar';
 }
 

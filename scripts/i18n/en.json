@@ -2175,7 +2175,11 @@
   "hd.notesOn": "On",
   "hd.notesOff": "Off",
   "hd.shareText": "A hadith of the Prophet ﷺ, shared from Ayah Studio:",
-  "hd.shareFoot": "Hadith text and translation: HadeethEnc.com"
+  "hd.shareFoot": "Hadith text and translation: HadeethEnc.com",
+  "hd.shareAs": "Share this hadith",
+  "hd.withLink": "With the app link",
+  "hd.cardOnly": "Card only",
+  "hd.close": "Close"
  },
  "notifs": {
   "nt.title": "Notifications",

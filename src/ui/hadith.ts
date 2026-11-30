@@ -65,7 +65,7 @@ async function hadithView(id: number, code: string): Promise<HTMLElement> {
       h('p', { class: 'hd-src' }, d.s, d.g ? h('span', { class: 'hd-grade' }, d.g) : ''),
       h('div', { class: 'hd-acts' },
         saveBtn,
-        h('button', { class: 'chip hd-act', onclick: () => void shareCard(id, d, code) }, icon('share', 16), hdt('hd.share')),
+        h('button', { class: 'chip hd-act', onclick: () => void shareSheet(id, d, code) }, icon('share', 16), hdt('hd.share')),
         h('button', { class: 'chip hd-act', onclick: copy }, icon('copy', 16), hdt('hd.copy')))),
     !arOnly && d.a ? h('details', { class: 'hd-sec hd-orig', open: true },
       h('summary', {}, hdt('hd.arabic')),
@@ -119,13 +119,54 @@ export function hadithDayCard(): HTMLElement {
 }
 
 // ── Share as a picture: 1080 × 1350 (taller when the hadith needs it; never cut, never smaller than legible) ──
-async function shareCard(id: number, d: HadithDetail, code: string) {
+// The sheet shows the card itself; "With the app's link" (remembered, on by default) adds the app's name to the card and
+// the hadith's link to the message, "Card only" shares the picture alone (HadeethEnc's credit always stays on it).
+function shareSheet(id: number, d: HadithDetail, code: string) {
   haptic();
+  let link = true;
+  try { link = localStorage.getItem('hadithShareLink') !== '0'; } catch { /* ignore */ }
+  const img = h('img', { class: 'hd-share-img', alt: '' }) as HTMLImageElement;
+  let url = '';
+  const draw = async () => {
+    const c = await cardCanvas(d, code, link);
+    const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/png'));
+    if (!b) return;
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(b);
+    img.src = url;
+  };
+  const opt = (on: boolean, label: string) => {
+    const b = h('button', { class: `chip hd-opt${link === on ? ' on' : ''}`, 'aria-pressed': String(link === on),
+      onclick: () => {
+        link = on;
+        try { localStorage.setItem('hadithShareLink', on ? '1' : '0'); } catch { /* ignore */ }
+        dlg.querySelectorAll('.hd-opt').forEach((x, i) => { const sel = (i === 0) === on; x.classList.toggle('on', sel); x.setAttribute('aria-pressed', String(sel)); });
+        void draw();
+      } }, label);
+    return b;
+  };
+  const close = () => dlg.close();
+  const dlg = h('dialog', { class: 'sheet bottom hd-share' },
+    h('div', { class: 'sheet-head' }, h('h2', {}, hdt('hd.shareAs')),
+      h('button', { class: 'icon-btn', 'aria-label': hdt('hd.close'), onclick: close }, '✕')),
+    h('div', { class: 'hd-share-prev' }, img),
+    h('div', { class: 'hd-opts', role: 'group' }, opt(true, hdt('hd.withLink')), opt(false, hdt('hd.cardOnly'))),
+    h('button', { class: 'primary brand-btn hd-share-go', onclick: () => { close(); void shareCard(id, d, code, link); } },
+      icon('share', 18), hdt('hd.share'))) as HTMLDialogElement;
+  dlg.addEventListener('close', () => { dlg.remove(); if (url) URL.revokeObjectURL(url); });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+  window.addEventListener('hashchange', close, { once: true });
+  document.body.append(dlg);
+  dlg.showModal();
+  void draw();
+}
+
+async function shareCard(id: number, d: HadithDetail, code: string, link: boolean) {
   try {
-    const c = await cardCanvas(d, code);
+    const c = await cardCanvas(d, code, link);
     const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'));
-    const name = `ayah-studio-hadith-${id}.png`;
-    const text = `${hdt('hd.shareText')} ${shareableLink(`#/hadith/${id}`)}`;
+    const name = `hadith-${id}.png`;
+    const text = link ? `${hdt('hd.shareText')} ${shareableLink(`#/hadith/${id}`)}` : '';
     if (isNative()) {
       const { Filesystem, Directory } = await import('@capacitor/filesystem');
       const data = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
@@ -134,11 +175,11 @@ async function shareCard(id: number, d: HadithDetail, code: string) {
       return;
     }
     const file = new File([blob], name, { type: 'image/png' });
-    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text }); return; }
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share(text ? { files: [file], text } : { files: [file] }); return; }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    try { await navigator.clipboard.writeText(`${plain(d, code)}\n${text}`); } catch { /* ignore */ }
+    if (text) { try { await navigator.clipboard.writeText(`${plain(d, code)}\n${text}`); } catch { /* ignore */ } }
   } catch (e) { if ((e as Error).name !== 'AbortError') toast((e as Error).message); }
 }
 
@@ -158,7 +199,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
   return out;
 }
 
-async function cardCanvas(d: HadithDetail, code: string): Promise<HTMLCanvasElement> {
+async function cardCanvas(d: HadithDetail, code: string, brand = true): Promise<HTMLCanvasElement> {
   await Promise.all([document.fonts.load(`48px ${AR_FONT}`, 'قال'), document.fonts.load(`40px ${UI_FONT}`)]).catch(() => {});
   const W = 1080, PAD = 96, TW = W - PAD * 2;
   const probe = document.createElement('canvas').getContext('2d')!;
@@ -190,13 +231,13 @@ async function cardCanvas(d: HadithDetail, code: string): Promise<HTMLCanvasElem
   const glow = ctx.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, W * 0.8);
   glow.addColorStop(0, 'rgba(255,236,190,.16)'); glow.addColorStop(1, 'rgba(255,236,190,0)');
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = 'rgba(255,236,190,.35)'; ctx.lineWidth = 3;
-  ctx.strokeRect(40, 40, W - 80, H - 80);
+  frame(ctx, W, H);
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255,236,190,.9)';
   ctx.font = `700 34px ${UI_FONT}`;
   ctx.fillText(hdt('hd.title').toUpperCase(), W / 2, 140);
-  let y = 230;
+  // Short hadiths sit in the middle of the card, not under the heading.
+  let y = 230 + Math.max(0, (H - height) / 2);
   ctx.fillStyle = '#fff';
   if (arLines.length) {
     ctx.font = `${arSize}px ${AR_FONT}`;
@@ -217,8 +258,36 @@ async function cardCanvas(d: HadithDetail, code: string): Promise<HTMLCanvasElem
   ctx.fillStyle = 'rgba(255,255,255,.6)';
   ctx.font = `26px ${UI_FONT}`;
   ctx.fillText(hdt('hd.shareFoot'), W / 2, H - 118, TW);
-  ctx.font = `800 30px ${UI_FONT}`;
-  ctx.fillStyle = 'rgba(255,255,255,.85)';
-  ctx.fillText('ayah studio', W / 2, H - 72);
+  if (brand) {
+    ctx.font = `800 30px ${UI_FONT}`;
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillText('ayah studio', W / 2, H - 72);
+  }
   return c;
+}
+
+/** A thin double gold frame with an eight-pointed star in each corner and under the heading. */
+function frame(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,224,160,.55)'; ctx.lineWidth = 3;
+  ctx.strokeRect(40, 40, W - 80, H - 80);
+  ctx.strokeStyle = 'rgba(255,224,160,.28)'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(54, 54, W - 108, H - 108);
+  const star = (x: number, y: number, r: number) => {
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (Math.PI / 8) * i - Math.PI / 2, rr = i % 2 ? r * 0.55 : r;
+      ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#0d1a14'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,224,160,.8)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, r * 0.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,224,160,.85)'; ctx.fill();
+  };
+  for (const [x, y] of [[47, 47], [W - 47, 47], [47, H - 47], [W - 47, H - 47]]) star(x, y, 20);
+  // Ornament under the heading: a line, a star, a line.
+  ctx.strokeStyle = 'rgba(255,224,160,.5)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(W / 2 - 150, 176); ctx.lineTo(W / 2 - 26, 176); ctx.moveTo(W / 2 + 26, 176); ctx.lineTo(W / 2 + 150, 176); ctx.stroke();
+  star(W / 2, 176, 13);
+  ctx.restore();
 }

@@ -29,6 +29,10 @@ const en = {
   'hd.notesOff': 'Off',
   'hd.shareText': 'A hadith of the Prophet ﷺ, shared from Ayah Studio:',
   'hd.shareFoot': 'Hadith text and translation: HadeethEnc.com',
+  'hd.shareAs': 'Share this hadith',
+  'hd.withLink': 'With the app link',
+  'hd.cardOnly': 'Card only',
+  'hd.close': 'Close',
 };
 
 const ar: Partial<Record<HadithKey, string>> = {
@@ -58,6 +62,10 @@ const ar: Partial<Record<HadithKey, string>> = {
   'hd.notesOff': 'متوقف',
   'hd.shareText': 'حديث عن النبي ﷺ، من تطبيق Ayah Studio:',
   'hd.shareFoot': 'نص الحديث وترجمته: موسوعة الأحاديث النبوية HadeethEnc.com',
+  'hd.shareAs': 'شارك هذا الحديث',
+  'hd.withLink': 'مع رابط التطبيق',
+  'hd.cardOnly': 'البطاقة فقط',
+  'hd.close': 'إغلاق',
 };
 
 export type HadithKey = keyof typeof en;
