@@ -12,6 +12,8 @@
 .hv-ch.open .ck-aura { opacity: .9; transition: opacity .4s; }
 .hv-n { font-size: var(--fs-xs); font-weight: 800; color: var(--rw-core); opacity: .55; font-variant-numeric: tabular-nums; transition: opacity .3s; }
 .hv-ch.open .hv-n { opacity: 1; }
+.hv-n.hv-piece { display: grid; place-items: center; opacity: 1; scale: .7; transition: scale .3s cubic-bezier(.2, 1.5, .4, 1); }
+.hv-ch.open .hv-piece { scale: 1; }
 .hv-now { position: relative; z-index: 2; min-height: 1.3em; margin: 4px 0 0; font-size: var(--fs-s); color: color-mix(in srgb, var(--rw-hi) 60%, #bbb); }
 .hv-total { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 30px; font-weight: 800; color: var(--rw-core); }
 .hv-total b { font-variant-numeric: tabular-nums; }

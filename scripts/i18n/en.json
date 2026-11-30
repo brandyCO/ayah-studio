@@ -2298,7 +2298,13 @@
   "nt.kahfSub": "Its pages are waiting in the mushaf",
   "nt.season1": "Ramadan starts tomorrow",
   "nt.seasonN": "Ramadan in {n} days",
-  "nt.seasonSub": "Plan your Khatm and see what it brings"
+  "nt.seasonSub": "Plan your Khatm and see what it brings",
+  "nt.mail": "Mail",
+  "nt.claimAll": "Claim all",
+  "nt.readAll": "Read all",
+  "nt.waiting": "Ready to claim",
+  "nt.unread": "Unread letters",
+  "nt.later": "Some rewards need the internet. They stay here for later."
  },
  "news": {
   "nw.title": "News",
