@@ -2933,7 +2933,7 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       which part). **Hifz goal** (`src/data/hifzGoal.ts`, `openHifzGoal()` in hifzToday.ts): what (Juz 'Amma / a surah / a
       juz / the whole Quran), minutes a day (5–45 → lessons goal 1–3), lesson size, and "you will hold … by about {date}"
       (2 / 3 / 4.5 min an ayah by surah length); asked once when Goals first shows, then "Edit hifz goal" on the card.
-      Each surah's scene beside its path steps (its motif; grey and still while locked, its colour and floating once reached)
+      The scene square beside the steps was removed (owner 2026-11-30: confusing); ayah numbers read on every step (white on the surah colour when current, grey pill when locked), locked steps keep their icon in a clearer grey, the step to do now has a ring
       **Goals opens on the day** (owner 2026-11-30): the streak card on Goals is a short sky (`compact` in `paintHero()`): flame, count,
       the week as dots, the user's character on the horizon, and a string of lanterns, one per goal today, lit as each is met (every
       one lit warms the sky; tap → `#/me/streak`); then Today's hifz and the goals, all on the first screen. The onboarding asks the
