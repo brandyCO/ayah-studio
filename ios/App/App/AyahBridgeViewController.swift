@@ -75,9 +75,21 @@ class AyahBridgeViewController: CAPBridgeViewController {
         placePicture()
     }
 
-    func firstScreenUp() {
+    /// The page's first screen is drawn; `gone` runs once the opening has left the screen (owner 2026-11-30, "laggy
+    /// opening"): the page holds its start-up work (sync, sign-in, tabs built ahead) until then, so the two never
+    /// compete while the character plays.
+    func firstScreenUp(_ gone: @escaping () -> Void = {}) {
+        if openingGone { gone() } else { whenGone.append(gone) }
         pageUp = true
         finishSoon()
+    }
+    private var openingGone = false
+    private var whenGone: [() -> Void] = []
+    private func openingDone() {
+        openingGone = true
+        let run = whenGone
+        whenGone = []
+        run.forEach { $0() }
     }
 
     private func finishSoon() {
@@ -87,8 +99,9 @@ class AyahBridgeViewController: CAPBridgeViewController {
     private func dropCover() {
         guard let layer = cover else { return }
         cover = nil
-        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut], animations: { layer.alpha = 0 }) { _ in
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.curveEaseOut], animations: { layer.alpha = 0 }) { [weak self] _ in
             layer.removeFromSuperview()
+            self?.openingDone()
         }
     }
 

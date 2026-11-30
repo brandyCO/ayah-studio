@@ -920,6 +920,9 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
   let onMe = false;
   function openOnMe() {
     if (onMe || view !== 'league' || hidden()) return;
+    // Covered by a full-screen moment (the league welcome): measuring now would lay out the hidden page in the middle of
+    // its animation; once it is uncovered.
+    if (document.querySelector('body > .page-off')) { addEventListener('page-uncovered', () => openOnMe(), { once: true }); return; }
     const row = body.querySelector<HTMLElement>('.rk-row.me');
     if (!row) return;
     onMe = true;

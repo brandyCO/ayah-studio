@@ -5,6 +5,7 @@
 import { isNative } from './native';
 import { unmetered } from './data/mushafDownload';
 import { FILES } from './net';
+import { whenQuiet } from './quiet';
 
 const BASE = import.meta.env.BASE_URL;
 const DATA = ['meta.json', 'quran-uthmani.json', 'en-sahih.json', 'en-wbw.json', 'mushaf.json', 'word-map.json', 'divisions.json', 'adhkar.json', 'duas.json'];
@@ -52,9 +53,8 @@ async function warmUp(): Promise<boolean> {
 }
 
 /** Runs `f` at the phone's next quiet moment (so the warm-up never competes with the screen being used). */
+// Not while a moment, a sheet or a welcome is playing or the screen was just touched (whenQuiet): the warm-up compiles
+// the editor (~0.2 s on a slow phone), which made Ranks' welcome stutter when it fell in the middle (2026-11-30).
 function idleThen<T>(f: () => Promise<T>): Promise<T> {
-  return new Promise((ok) => {
-    const go = () => ok(f());
-    if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 500);
-  });
+  return new Promise((ok) => whenQuiet(() => ok(f())));
 }

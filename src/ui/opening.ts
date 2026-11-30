@@ -11,11 +11,14 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const frames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
 /** Tells the app the first screen is up (at most 3.5 s after start), so the native splash leaves. Resolves once
- *  the splash's exit animation is over, so main.ts can hold the start-up extras until then. */
+ *  the opening has left the screen, so main.ts can hold the start-up extras until then. */
 export function playOpening(firstScreen: Promise<unknown> = Promise.resolve()): Promise<void> {
   if (!Capacitor.isNativePlatform()) return Promise.resolve();
   return Promise.race([firstScreen.catch(() => {}), wait(3500)])
     .then(frames)
-    .then(() => Launch.ready().catch(() => {}))
-    .then(() => wait(220));
+    // The app answers once its opening has left the screen (AppActivity / AyahBridgeViewController), so the start-up
+    // work main.ts holds until then never competes with the character playing (owner 2026-11-30: "laggy opening");
+    // never more than 6 s.
+    .then(() => Promise.race([Launch.ready().catch(() => {}), wait(6000)]))
+    .then(() => wait(60));
 }

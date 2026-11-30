@@ -9,6 +9,7 @@ import { tierEmblem } from './rankMoment';
 import { actor, myFigureCode } from './actor';
 import { rt, type RankKey } from '../i18n/ranks';
 import { h } from './dom';
+import { coverPage } from './coverPage';
 import { sfx } from './sfx';
 import { drop, own, rise, springValues, stagger } from './juice';
 
@@ -43,6 +44,12 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
     h('div', { class: 'rw-text' }, h('p', { class: 'rw-kick' }, rt('rk.welcomeKicker')), title, h('p', { class: 'rw-line' }, rt('rk.welcomeLine'))),
     h('div', { class: 'rw-foot' }, btn, wait));
   document.body.append(el);
+  // The welcome is opaque and fills the screen, yet the Ranks page behind it (podium beams, floating discs, the hero's
+  // turning rays, skeletons) was styled, painted and composited every frame while the league loaded: on a slow phone
+  // the emblem's drop and the loading bar stuttered (owner 2026-11-30, "the loading animation of Ranks lags"). The page
+  // is skipped (content-visibility: hidden) once the welcome has faded in, and comes back when the league is there
+  // (just after the Continue button's pop has started, which runs on the graphics chip), so the emblem can fly into it.
+  const uncover = coverPage(el, still ? 0 : 220);
   const t0 = performance.now();
   if (!still) {
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -68,6 +75,7 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
     el.classList.add('ready');
     if (!still) { play(btn, pop(0.86)); play(em.firstElementChild!, pop(0.92, 360, 10)); sfx.shimmer(); vibrate(8); me?.hop(0.8); setTimeout(() => me?.cheer(1200), 380); } // one hop, never two in a row (owner 2026-11-19)
     btn.focus({ preventScroll: true });
+    setTimeout(uncover, still ? 0 : 120);
   };
   let loaded = false;
   void done.then(() => { loaded = true; }, () => { loaded = true; });
@@ -80,6 +88,7 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
   return new Promise((resolve) => {
     btn.addEventListener('click', () => {
       if (!ready || el.classList.contains('out')) return;
+      uncover(); // already back since ready; never left covered
       sfx.whoosh();
       // The emblem rises into the league card's emblem, the rest of the screen fades, and the real rows slide in.
       const to = document.querySelector('.rk-hero-em')?.getBoundingClientRect();
