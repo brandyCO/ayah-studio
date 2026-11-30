@@ -580,6 +580,19 @@ html.lite .prize-card::after { animation: none; }
 .lv-ok { font-weight: 800; color: var(--accent); font-size: var(--fs-s); }
 .lv-ranks { margin-top: 12px; }
 .wd-page { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+/* The streak card drawn for the home-screen widget (streakCard.ts): laid out off screen at the widget's size, full bleed. */
+.sw-stage { position: fixed; left: -12000px; top: 0; pointer-events: none; }
+.me-hero.sw-card { box-sizing: border-box; margin: 0; border-radius: 0; box-shadow: none; overflow: hidden; }
+.sw-card .me-actor { width: var(--sw-fig, 86px); }
+.sw-card .me-actor img { display: block; width: 100%; height: auto; }
+.sw-card.sw-row { padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.sw-card.sw-row .me-top { flex-direction: row; align-items: center; text-align: start; gap: 10px; margin: 0; padding-inline-end: calc(var(--sw-fig) + 6px); }
+.sw-card.sw-row .me-count { align-items: flex-start; }
+.sw-card.sw-row .me-actor { inset-inline-start: auto; inset-inline-end: 10px; top: 8px; }
+.sw-card.sw-row::before { inset-inline-end: calc(var(--sw-fig) + 24px); }
+.sw-card.sw-row .me-count b { font-size: 46px; }
+.sw-card.sw-row .me-status { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 2px 0 0; }
+.sw-card.sw-row .me-week { padding: 6px 6px 5px; }
 
 /* Goals: the streak as a gold-rimmed pill in the top bar (owner 2026-11-30). */
 .gl-streak {
