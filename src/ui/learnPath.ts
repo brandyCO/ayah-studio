@@ -30,7 +30,8 @@ import { isFlawless } from '../data/learnLamps';
 import { lampChip } from './learnLamps';
 import { inboxBell } from './inbox';
 import { noorLine } from './noor';
-import { tabBar } from './tabs';
+import { goMushaf, tabBar } from './tabs';
+import { pathMode } from './prefs';
 
 const still = () => liteMode() || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const chunkLabel = (c: ChunkSize) => (c === 'half' ? lt('learn.chunkHalf') : c === 'page' ? lt('learn.chunkPage') : lt(c === 1 ? 'learn.chunk1' : 'learn.chunkN', { n: c }));
@@ -96,6 +97,8 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   function paintTop() {
     top.replaceChildren(
       h('button', { class: 'lp-pill', type: 'button', onclick: () => openMenu(), 'aria-label': lt('learn.chooseStartAria') }, svg(G.book, 18), h('span', { class: 'lp-pill-t' }, lt('learn.choose'))),
+      // Journey mode: the path is the first tab, so the mushaf is one tap away here.
+      pathMode() ? h('button', { class: 'lp-pill lp-mushaf', type: 'button', onclick: () => { haptic(); goMushaf(); }, 'aria-label': t('tab.read') }, svg(G.page, 18)) : '',
       h('span', { class: 'lp-gap' }),
       lampChip(),
       lightChip(),

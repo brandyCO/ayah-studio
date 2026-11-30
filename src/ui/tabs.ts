@@ -9,7 +9,7 @@ import { todaysAyah } from '../data/daily';
 import { t } from '../i18n';
 import { h, haptic, toast } from './dom';
 import { icon } from './icons';
-import { lastRead } from './prefs';
+import { lastRead, pathMode } from './prefs';
 import { followAlong, playerActive } from './playerHub';
 import { onAccount } from '../cloud/auth';
 
@@ -94,10 +94,21 @@ function watchMeTab() {
   if (idle) idle(repaintMe, { timeout: 4000 }); else setTimeout(repaintMe, 2500);
 }
 
+// Journey mode switched: every bar drawn (kept tab screens too) is drawn again with the new first tab.
+window.addEventListener('path-mode', () => {
+  for (const nav of document.querySelectorAll<HTMLElement>('nav.tabbar')) {
+    const on = nav.querySelector('.tab-btn.on');
+    const id = (['read', 'goals', 'create', 'ranks', 'me'] as Tab[]).find((x) => on?.classList.contains(x)) ?? 'me';
+    nav.replaceWith(tabBar(id, {}, nav.classList.contains('auto')));
+  }
+});
+
 export function tabBar(active: Tab, on: TabHandlers = {}, auto = false): HTMLElement {
   watchMeTab();
-  // The Learn path and lessons sit under Goals (owner decision 2026-11-30: Goals replaced the Learn tab).
-  if (active === 'learn') active = 'goals';
+  // The Learn path and lessons sit under Goals (owner decision 2026-11-30: Goals replaced the Learn tab), or, in
+  // journey mode, under the first tab, which is then "My path" (the mushaf stays one tap away on the path).
+  const journey = pathMode();
+  if (active === 'learn') active = journey ? 'read' : 'goals';
   const btn = (id: Tab, ic: string, label: string, act: () => void) =>
     h('button', {
       class: `tab-btn ${id}${id === active ? ' on' : ''}${id === active && hopped(id) ? ' hop' : ''}${id === 'goals' && rewardWaiting() ? ' has-dot' : ''}`, 'aria-current': id === active ? 'page' : false,
@@ -105,7 +116,9 @@ export function tabBar(active: Tab, on: TabHandlers = {}, auto = false): HTMLEle
     }, (id === 'me' && meAv()) || icon(ic, 24), h('span', {}, label));
   return h('nav', { class: `tabbar${auto ? ' auto' : ''}`, 'aria-label': t('tab.nav') },
     // Listening from another screen: Read goes back to the page being recited.
-    btn('read', 'book', t('tab.read'), on.read ?? (() => (playerActive() ? followAlong() : goMushaf()))),
+    journey
+      ? btn('read', 'sprout', t('tab.path'), () => { if (location.hash !== '#/learn') location.hash = '#/learn'; })
+      : btn('read', 'book', t('tab.read'), on.read ?? (() => (playerActive() ? followAlong() : goMushaf()))),
     btn('goals', 'target', t('tab.goals'), () => { if (location.hash !== '#/goals') location.hash = '#/goals'; }),
     h('button', {
       class: `tab-btn create tab-fab${active === 'create' ? ' on' : ''}`, 'aria-current': active === 'create' ? 'page' : false,

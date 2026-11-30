@@ -20,7 +20,7 @@ import { closeSheetsOnRoute } from './ui/backCloses';
 import { h, skeleton, studioShell, sweepListeners } from './ui/dom';
 import { playOpening } from './ui/opening';
 import { showMushaf } from './ui/mushaf';
-import { lastRead, readerMode, setLastRead } from './ui/prefs';
+import { lastRead, pathMode, readerMode, setLastRead } from './ui/prefs';
 import { showReader } from './ui/reader';
 import { initAuth } from './cloud/auth';
 import { startSync } from './cloud/sync';
@@ -256,7 +256,7 @@ try { document.documentElement.classList.toggle('easy', localStorage.getItem('ea
 initErrors(); // crash reports, only when a Sentry DSN is set (src/errors.ts)
 window.addEventListener('prefs-synced', () => applyTheme()); // picked on another device
 if (kidsOn()) { if (!location.hash.startsWith('#/kids')) history.replaceState(null, '', '#/kids'); }
-else if (launch) history.replaceState(null, '', lastRead());
+else if (launch) history.replaceState(null, '', pathMode() ? '#/learn' : lastRead());
 // In the app the system splash (the launcher icon) stays until the first screen is drawn, then leaves with a
 // native animation (src/ui/opening.ts, AppActivity.java); the start-up extras below wait until it has gone.
 let firstUp = () => {};
