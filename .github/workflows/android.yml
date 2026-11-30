@@ -41,13 +41,13 @@ jobs:
           VITE_PIXABAY_PROXY: ${{ vars.PIXABAY_PROXY }}
           VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           VITE_HARAKAT_URL: ${{ vars.HARAKAT_URL }}
+          VITE_LATE_FILES: '1'
           # Cloudflare Turnstile site key (public) for the check before guest sign-ins; empty = no check.
-      # All 604 mushaf page fonts (~95 MB) ship in the APK, so every page reads offline from install
-      # (owner decision 2026-11-09).
-      # Word times for the aligned reciters (~34 MB) are fetched by the app when a reel needs them
-      # (src/data/alignedWords.ts).
-      - name: Leave the aligned word times out of the APK
-        run: rm -rf dist/data/words dist/data/hadith/*/
+      # A lighter install (owner decision 2026-11-30): mushaf pages 4–604, the translations other than English and the
+      # hadith lists other than English and Arabic download after the install (src/data/lateFiles.ts); the word times
+      # and hadith pages are fetched when needed, as before.
+      - name: Leave the files that come after the install out of the APK
+        run: bash scripts/late-files.sh dist fonts | tee -a "$GITHUB_STEP_SUMMARY"
       - run: npx cap sync android
       - name: Signing key
         if: env.KEYSTORE_B64 != ''
@@ -109,7 +109,8 @@ jobs:
       - run: npm run build
         env:
           VITE_FONT_PACK: '1'
-      - run: rm -rf dist/data/words dist/data/hadith/*/
+          VITE_LATE_FILES: '1'
+      - run: bash scripts/late-files.sh dist
       - run: bash scripts/font-pack.sh dist android/qcf_fonts/src/main/assets
       - run: npx cap sync android
       - run: ./gradlew bundleRelease --no-daemon

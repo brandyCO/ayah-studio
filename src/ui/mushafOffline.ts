@@ -1,9 +1,10 @@
 // "Read without internet": the offer to download the whole mushaf on the web and iPhone (owner decision
 // 2026-11-09), asked once on the mushaf, and its row in Me → Settings → Reading with the progress.
-// The Android app has every page inside it, so neither shows there.
+// Apps that carry every page show neither; the lighter apps (pages download after the install) show the progress row.
 import { Capacitor } from '@capacitor/core';
 import { allowMushafDownload, countMushafKept, mushafKept, mushafProgress, MUSHAF_MB } from '../data/mushafDownload';
 import { t } from '../i18n';
+import { lateFont, PAGE_COUNT } from '../data/mushaf';
 import { h, listenWhile } from './dom';
 
 const ASKED = 'mushafAsked';
@@ -30,7 +31,7 @@ export function offerMushafDownload() {
 
 /** Me → Settings → Reading: the whole mushaf on this device, with a live progress bar. */
 export function mushafOfflineRow(): Node | false {
-  if (Capacitor.isNativePlatform()) return false;
+  if (Capacitor.isNativePlatform() && !lateFont(PAGE_COUNT)) return false; // every page inside the app
   const box = h('div', { class: 'mushaf-offline' });
   const paint = () => {
     if (!box.isConnected && box.childNodes.length) { window.removeEventListener('mushaf-download', paint); return; }

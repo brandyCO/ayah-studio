@@ -38,8 +38,10 @@ jobs:
           VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           VITE_HARAKAT_URL: ${{ vars.HARAKAT_URL }}
           VITE_GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID || '674921848576-8oieva400a6iekagbkbdv8ureklp549d.apps.googleusercontent.com' }}
-      # Like the APK: every mushaf page font ships in the app; the aligned word times are fetched when needed.
-      - run: rm -rf dist/data/words dist/data/hadith/*/
+          VITE_LATE_FILES: '1'
+      # Like the APK: mushaf pages 4–604, other translations and hadith lists download after the install
+      # (src/data/lateFiles.ts); the aligned word times are fetched when needed.
+      - run: bash scripts/late-files.sh dist fonts
       - run: npx cap sync ios
       - name: Xcode
         run: |
@@ -127,8 +129,9 @@ jobs:
           VITE_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
           VITE_HARAKAT_URL: ${{ vars.HARAKAT_URL }}
           VITE_GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID || '674921848576-8oieva400a6iekagbkbdv8ureklp549d.apps.googleusercontent.com' }}
+          VITE_LATE_FILES: '1'
       - if: steps.ready.outputs.ok
-        run: rm -rf dist/data/words dist/data/hadith/*/ && npx cap sync ios
+        run: bash scripts/late-files.sh dist fonts && npx cap sync ios
       - name: Archive, sign and upload to App Store Connect
         if: steps.ready.outputs.ok
         run: |

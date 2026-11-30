@@ -367,6 +367,10 @@ body.mushaf-wide .mushaf-page > * { flex-shrink: 0; }
 .mushaf-page.opening .mp-line.text { justify-content: center; gap: .25em; }
 .mushaf-page.measuring .mp-line.text { width: max-content; justify-content: flex-start; gap: 0; }
 .mushaf-page.opening.measuring .mp-line.text { gap: .25em; }
+/* A page drawn in the bundled KFGQPC Hafs font until its own page font has downloaded (src/data/lateFiles.ts). */
+.mushaf-page.fallback { font-family: 'UthmanicHafs', 'AmiriQuran', serif; }
+.mushaf-page.fallback .mp-line.text { gap: .22em; line-height: 1; }
+.mushaf-page.fallback.measuring .mp-line.text { gap: .22em; }
 .mp-surah, .mp-basmala { justify-content: center; }
 .surah-frame {
   /* Inset (and a little slimmer than the line) so the outer line, 3.5 px outside the border, stays

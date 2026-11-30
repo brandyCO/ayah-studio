@@ -146,7 +146,8 @@ async function scheduleNow(ask: boolean): Promise<boolean> {
   const exact = await exactAllowed();
   const fmt = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' });
   const hd = a.hadith && ALERT_PRAYERS.some((p) => a.on[p]) ? await import('../data/hadith') : null;
-  const hList = hd ? await hd.noteHadiths(await hd.hadithLang()) : [];
+  let hList = hd ? await hd.noteHadiths(await hd.hadithLang()) : [];
+  if (hd && !hList.length) hList = await hd.noteHadiths('en'); // the language's list not downloaded yet (offline)
   const now = Date.now();
   const list = [];
   const d0 = new Date();

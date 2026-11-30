@@ -3,7 +3,8 @@
 // (public/fonts/qcf-v2/p{page}.woff2). The words' text is verified against the bundled Quran text.
 
 import { Capacitor } from '@capacitor/core';
-import { inPack, loadPackFont } from './fontPack';
+import { FONT_PACK, IN_APP_PAGES, inPack, loadPackFont } from './fontPack';
+import { LATE_FILES, keepFile, keptIn, keptUrl } from './lateFiles';
 import { timedFetch } from '../net';
 
 /** ["h", surah] header · ["b", surah] basmala · [[surah, ayah, "glyph glyph …"], ...] text line */
@@ -125,15 +126,53 @@ export function loadMushaf(): Promise<Mushaf> {
 
 const fonts = new Map<number, Promise<void>>();
 
+/** The ayat whose QCF words and our text's words differ in number (the API groups or splits a word, or ۞ is joined):
+ *  each sits on a single page (checked when this list was made from mushaf.json and quran-uthmani.json, 2026-11-30). */
+const UNEVEN = new Set(['2:181', '7:47', '13:37', '15:7', '15:49', '22:38', '27:20', '36:22', '36:52', '53:26']);
+
+/**
+ * A page drawn in the bundled KFGQPC Hafs font while its own page font is not on the phone (the lighter apps,
+ * offline): each line holds the same ayat's words as the printed page, taken from the bundled text unchanged (rule 1).
+ * QCF words and our words match one for one (the end-of-ayah number is a word of its own in both); in the ten UNEVEN
+ * ayat the page's words are shared out in order, so no word is ever dropped or repeated.
+ * Returns, per text segment, its words with the position (as in the recitation timings) each one stands for.
+ */
+export function fallbackWords(page: MushafPage, segStart: WeakMap<[number, number, string], number>,
+  text: (s: number, a: number) => string): Map<[number, number, string], { w: string; p: number }[]> {
+  const out = new Map<[number, number, string], { w: string; p: number }[]>();
+  const onPage = new Map<string, number>(); // QCF words of each ayah on this page
+  for (const l of page.lines) if (l[0] !== 'h' && l[0] !== 'b') for (const seg of l as [number, number, string][]) {
+    const k = `${seg[0]}:${seg[1]}`;
+    onPage.set(k, (onPage.get(k) ?? 0) + seg[2].split(' ').length);
+  }
+  for (const l of page.lines) if (l[0] !== 'h' && l[0] !== 'b') for (const seg of l as [number, number, string][]) {
+    const tokens = text(seg[0], seg[1]).split(/[ \u00a0]/).filter(Boolean);
+    const n = tokens.length;
+    const k = seg[2].split(' ').length;
+    const st = segStart.get(seg) ?? 1;
+    const g = UNEVEN.has(`${seg[0]}:${seg[1]}`) ? onPage.get(`${seg[0]}:${seg[1]}`)! : n;
+    const from = Math.round(((st - 1) * n) / g);
+    const to = st - 1 + k >= g ? n : Math.round(((st - 1 + k) * n) / g);
+    out.set(seg, tokens.slice(from, to).map((w, j) => ({ w, p: st + Math.floor((j * k) / Math.max(1, to - from)) })));
+  }
+  return out;
+}
+
 /** Load the QCF V2 font for a page (family "qcf-p{page}"). */
-// The Android app carries all 604 page fonts (~95 MB) inside the APK (owner decision 2026-11-09), so every
-// page reads offline from install. The web build fetches its own copies, which the service worker keeps
-// (the whole mushaf is downloaded by `mushafDownload.ts`).
+// The web build fetches its own copies, which the service worker keeps (the whole mushaf is downloaded by
+// `mushafDownload.ts`). The apps (owner decision 2026-11-30, "make the install lighter") carry pages 1–3 only; the
+// others download in the background into the app's data folder (`lateFiles.ts`), nearest to the page being read
+// first. A page whose font is not on the phone yet, with no connection, is drawn in the bundled KFGQPC Hafs font
+// (`fallbackPage` in ui/mushaf.ts) and swaps to its own font as soon as it arrives (event `page-font-kept`).
 const pageFontUrl = (page: number) => `${import.meta.env.BASE_URL}fonts/qcf-v2/p${page}.woff2`;
 const pageFontSource = (page: number) => `url(${pageFontUrl(page)})`;
+const fontPath = (page: number) => `fonts/qcf-v2/p${page}.woff2`;
+/** Whether this page's font comes after the install (the apps without a Play asset pack). */
+export const lateFont = (page: number) => LATE_FILES && !FONT_PACK && page > IN_APP_PAGES;
 
-/** Whether the page's font is already on this device (always in the app; the service worker's cache on the web). */
+/** Whether the page's font is already on this device (in the app or kept; the service worker's cache on the web). */
 export async function pageFontKept(page: number): Promise<boolean> {
+  if (lateFont(page)) return (await keptIn('fonts/qcf-v2')).has(`p${page}.woff2`);
   if (Capacitor.isNativePlatform()) return true;
   return !!(await caches.match(new URL(pageFontUrl(page), location.href).href).catch(() => undefined));
 }
@@ -142,7 +181,11 @@ export async function pageFontKept(page: number): Promise<boolean> {
  *  thread busy for a moment each time the whole-mushaf download started or its progress was shown). */
 export async function keptPageFonts(): Promise<Set<number>> {
   const kept = new Set<number>();
-  if (Capacitor.isNativePlatform()) { for (let p = 1; p <= PAGE_COUNT; p++) kept.add(p); return kept; }
+  if (Capacitor.isNativePlatform()) {
+    const late = LATE_FILES && !FONT_PACK ? await keptIn('fonts/qcf-v2') : null;
+    for (let p = 1; p <= PAGE_COUNT; p++) if (!late || !lateFont(p) || late.has(`p${p}.woff2`)) kept.add(p);
+    return kept;
+  }
   const own = new URL(`${import.meta.env.BASE_URL}fonts/qcf-v2/`, location.href).href;
   try {
     for (const name of await caches.keys()) {
@@ -156,12 +199,28 @@ export async function keptPageFonts(): Promise<Set<number>> {
   return kept;
 }
 
-/** Download a page's font into the service worker's cache without loading it (the whole-mushaf download). */
-export async function keepPageFont(page: number): Promise<void> {
+/** Download a page's font onto the device without loading it (the whole-mushaf download). */
+export async function keepPageFont(page: number, ms?: number): Promise<void> {
+  if (lateFont(page)) {
+    await keepFile(fontPath(page), ms);
+    window.dispatchEvent(new CustomEvent('page-font-kept', { detail: page }));
+    return;
+  }
   if (Capacitor.isNativePlatform()) return;
   const res = await fetch(pageFontUrl(page), { priority: 'low' } as RequestInit);
   if (!res.ok) throw new Error(`page font ${page}: HTTP ${res.status}`);
   await res.arrayBuffer();
+}
+
+/** A late page's font: from the phone, else fetched now (a short wait: offline it fails at once → the fallback page). */
+async function loadLateFont(page: number): Promise<void> {
+  let url = await keptUrl(fontPath(page));
+  if (!url) {
+    await keepPageFont(page, 4000); // a page being opened: a short wait, then the bundled font stands in
+    url = await keptUrl(fontPath(page));
+  }
+  if (!url) throw new Error(`page font ${page} not kept`);
+  document.fonts.add(await new FontFace(`qcf-p${page}`, `url(${url})`, { display: 'block' }).load());
 }
 
 export function loadPageFont(page: number): Promise<void> {
@@ -174,6 +233,12 @@ export function loadPageFont(page: number): Promise<void> {
   if (!fonts.has(page)) {
     // Play build: pages 4–604 come from the asset pack (or, until it is in, this page alone from our site).
     if (inPack(page)) { fonts.set(page, loadPackFont(page, `qcf-p${page}`)); return fonts.get(page)!; }
+    if (lateFont(page)) {
+      const p = loadLateFont(page);
+      p.catch(() => fonts.delete(page));
+      fonts.set(page, p);
+      return p;
+    }
     const p = new FontFace(`qcf-p${page}`, pageFontSource(page), { display: 'block' }).load()
       .then((f) => void document.fonts.add(f));
     p.catch(() => fonts.delete(page));
