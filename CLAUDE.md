@@ -1733,6 +1733,18 @@ duas/reflections section in Me.
       prayer (`PrayerAlarm`, also after boot / update / clock change). Manifest: coarse location, boot.
       The daily ayah widget is unchanged. Only verifiable on the phone (Java checked with javac against
       the Android 15 framework jar)
+- [x] Streak card widget (owner request 2026-11-30, "exactly the same" as Me's card): the Android streak widget shows the Me
+      tab's card itself — the sky of the hour, the user's character (as the day would show it), the flame, the count, the
+      week and, where it fits, the chips. `src/ui/streakCard.ts` lays the card out off screen with Me's own classes at the
+      widget's size (`Widgets.status().streakSizes`, dp; a shorter widget gets the card laid out larger and scaled down, a
+      short wide one the one-row form), inlines every computed style into an SVG foreignObject (fonts embedded) and draws a
+      WebP for each sky still to come today and every sky of tomorrow (`cardJobs()`, sky starts as Me's `paintSky`:
+      `skyTimes()`); only cards that changed are drawn again (localStorage `streakCardSig`), one at an idle moment at a time
+      (`streakCards()` in widgets.ts, after each widget update). `WidgetsPlugin.streakCard` / `streakCards` keep them in
+      `files/streak/{day}-{sky}-{w}x{h}.webp` with the sky times; `StreakWidget` shows the one for now (decoded ≤ 400,000 px,
+      RGB_565 dithered, nearest shape when resized), redraws itself at the next sky change (alarm 7411) and falls back to its
+      own drawing (`drawPlain`) without pictures (before the app made them, or two days without opening it). Still: a widget
+      cannot play a loop; a tap opens `#/me/streak`. iPhone: with the other iPhone widgets, once the App Group exists
 - [x] M4 Friend relight: migration `20261028000000_m4_relight.sql` (`relights`: 10-char code, owner's first
       name, streak, 1–3 missed days, 48 h; no table access; `ask_relight` (Google accounts only, 3 a
       week), `relight_preview` (anon too), `give_relight` (another Google account, once, 10 a day),

@@ -29,8 +29,10 @@ interface WidgetData {
 const Widgets = registerPlugin<{
   update(d: WidgetData): Promise<void>;
   takeTasbih(): Promise<{ counts?: Record<string, Record<string, number>> }>;
-  status(): Promise<{ canPin: boolean; on: Record<WidgetKind, number> }>;
+  status(): Promise<{ canPin: boolean; on: Record<WidgetKind, number>; streakSizes?: [number, number][]; streakCards?: string[] }>;
   pin(o: { kind: WidgetKind }): Promise<{ ok: boolean }>;
+  streakCard(o: { key: string; data: string }): Promise<void>;
+  streakCards(o: { keep: string[]; skies: { d: string; t: number[] }[] }): Promise<void>;
 }>('Widgets');
 
 export const WIDGETS = ['streak', 'tasbih', 'prayer', 'duas', 'daily', 'mine'] as const;
@@ -108,7 +110,47 @@ let timer = 0;
 export function syncWidgets(now = false) {
   if (!isNative()) return;
   clearTimeout(timer);
-  timer = window.setTimeout(() => void data().then((d) => Widgets.update(d)).catch(() => {}), now ? 0 : 1500);
+  timer = window.setTimeout(() => void data().then((d) => Widgets.update(d)).then(() => streakCards()).catch(() => {}), now ? 0 : 1500);
+}
+
+// The streak widget shows the Me tab's card itself (owner request 2026-11-30): pictures drawn by streakCard.ts for each
+// sky still to come today and every sky of tomorrow, per widget size. Only pictures whose card changed are drawn again
+// (`streakCardSig`: key → what was on it), one at a quiet moment at a time.
+let cardsRunning = false, cardsAgain = false;
+const quiet = () => new Promise<void>((ok) => {
+  const ric = (window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (ric) ric(() => ok(), { timeout: 1500 }); else setTimeout(ok, 60);
+});
+async function streakCards() {
+  if (cardsRunning) { cardsAgain = true; return; }
+  cardsRunning = true;
+  try {
+    const st = await Widgets.status().catch(() => null);
+    const sizes = [...new Map((st?.streakSizes ?? []).map(([w, h]) => [`${w}x${h}`, [w, h] as [number, number]])).values()];
+    if (!st || !sizes.length) return;
+    const m = await import('./streakCard');
+    const { jobs, skies } = await m.cardJobs(sizes);
+    let done: Record<string, string> = {};
+    try { done = JSON.parse(localStorage.getItem('streakCardSig') ?? '{}') ?? {}; } catch { /* ignore */ }
+    const have = new Set(st.streakCards ?? []);
+    const next: Record<string, string> = {};
+    for (const j of jobs) {
+      if (done[j.key] === j.sig && have.has(j.key)) { next[j.key] = j.sig; continue; }
+      await quiet();
+      try {
+        const pic = await m.drawCard(j, skies);
+        await Widgets.streakCard({ key: j.key, data: pic.slice(pic.indexOf(',') + 1) });
+        next[j.key] = j.sig;
+      } catch { /* this one stays as it was; tried again next time */ }
+    }
+    try { localStorage.setItem('streakCardSig', JSON.stringify(next)); } catch { /* ignore */ }
+    await Widgets.streakCards({ keep: Object.keys(next), skies });
+  } catch {
+    /* an older app build without these calls */
+  } finally {
+    cardsRunning = false;
+    if (cardsAgain) { cardsAgain = false; setTimeout(() => void streakCards(), 2000); }
+  }
 }
 
 /** Counts made on the tasbih widget since the app last looked → today's (or that day's) journey. */
