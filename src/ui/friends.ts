@@ -115,14 +115,24 @@ function stillRoom(scene: HTMLElement) {
  *  `extra` (e.g. the settings gear) in its top bar; no back button, no history entry. */
 export interface ProfileHost { host: HTMLElement; extra?: Node[] }
 export async function openProfile(row: Row, onChange: () => void = () => {}, mineMore?: () => void, inl?: ProfileHost) {
+  buildProfile(row, onChange, mineMore, inl)?.present();
+}
+interface Built { d: HTMLElement; pid: string; present(): void }
+/** The profile page built (hidden, nothing asked of the server yet); `present()` slides it in and brings it up to date.
+ *  Your own is built ahead in a quiet moment (prepareMyProfile), so a tap on your character only has to show it. */
+function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () => void, inl?: ProfileHost, guest?: Profile): Built | null {
   const pid = row.pid;
-  if (!pid) return;
-  const kept = peekProfile(pid);
+  if (!pid) return null;
+  // Below-the-fold parts (room, badges, switches) wait until the page has slid in: built ahead, until it is presented.
+  let presented: () => void = () => {};
+  const shown = new Promise<void>((r) => { presented = r; });
+  const kept = guest ?? peekProfile(pid);
   let prof: Profile | null = kept === undefined ? fromRow(row) : kept;
   let known = kept !== undefined;
-  const title = h('h2', {}, row.me ? ft('fr.mine') : row.name ?? rt('rk.private'));
+  const title = h('h2', {}, guest ? t('me.title') : row.me ? ft('fr.mine') : row.name ?? rt('rk.private'));
   // Without a connection the page shows what this phone kept (or the board row), with when it was brought.
-  const ago = updatedNote(() => profileAt(pid), 120_000, { offlineAlone: true });
+  const ago = guest ? h('span', { hidden: true }) as HTMLElement & { update(): void } : updatedNote(() => profileAt(pid), 120_000, { offlineAlone: true });
+  if (guest) ago.update = () => {};
   const back = h('button', { class: 'icon-btn fr-back back-btn', 'aria-label': t('common.close') }, icon('back', 22));
   const stage = h('div', { class: 'fr-stage' });
   const info = h('div', { class: 'fr-info' });
@@ -149,7 +159,6 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
   };
   // Back (and Android's back button) closes the page.
   let pushed = false;
-  if (!inl) try { history.pushState({ frPage: pid }, ''); pushed = true; } catch { /* ignore */ }
   // Leaving pushes the page back out the side it came from, then closes it.
   const leave = () => {
     if (!d.open || d.classList.contains('leaving')) return;
@@ -159,7 +168,6 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
     d.animate([{ translate: '0 0' }, { translate: `${out} 0` }], { duration: 220, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }).finished.then(() => d.close(), () => d.close());
   };
   const onPop = () => { pushed = false; leave(); };
-  if (!inl) window.addEventListener('popstate', onPop);
   const close = () => { if (pushed) history.back(); else leave(); };
   back.onclick = close;
   d.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
@@ -168,7 +176,6 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
   if (inl) addEventListener('scroll', () => { if (d.isConnected) d.classList.toggle('scrolled', scrollY > 110); }, { passive: true });
   else body.addEventListener('scroll', () => d.classList.toggle('scrolled', body.scrollTop > 110), { passive: true });
   d.addEventListener('close', () => { window.removeEventListener('popstate', onPop); d.remove(); });
-  if (!inl) window.addEventListener('hashchange', () => { pushed = false; d.close(); }, { once: true });
 
   let unfriend: (() => void) | null = null;
   more.onclick = () => row.me ? mineMore?.() : playerMenu(unfriend, pid, prof?.blocked ? null : prof?.name ?? row.name ?? null, !!prof?.blocked, () => { onChange(); prof = { ...(prof ?? fromRow(row)), blocked: true, name: null, figure: null }; paint(); void refresh(); }, () => { onChange(); void refresh(); });
@@ -205,7 +212,7 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
       // The room is drawn after the page has slid in (first paint), like the rest below the fold; the character alone
       // stands there only when there is no room to show.
       if (!fig || p.private) solo();
-      else void new Promise((r) => setTimeout(r, paints ? 0 : 360)).then(() => import('./room')).then((m) => {
+      else void (paints ? Promise.resolve() : shown).then(() => import('./room')).then((m) => {
         if (pairSig !== sig || !d.isConnected) return;
         const scene = m.roomStage(mineP ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak });
         if (!scene) { solo(); return; }
@@ -216,7 +223,7 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
         stage.replaceChildren(room);
       }).catch(() => { if (pairSig === sig) solo(); });
     }
-    title.textContent = mineP ? ft('fr.mine') : name;
+    title.textContent = guest ? t('me.title') : mineP ? ft('fr.mine') : name;
     const stat = (k: ShowKey, label: string, v: number | undefined, icon: Node | string = '') =>
       v === undefined ? '' : h('span', { class: `fr-stat s-${k}` }, h('b', {}, icon, num(v)), h('small', {}, label));
     // All-time XP first: it never resets (the level shows it anyway), so a new week's 0 never reads as XP lost.
@@ -263,8 +270,8 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
     unfriend = known && p.relation === 'friend' ? () => { if (confirm(ft('fr.removeAsk', { name }))) act('none', () => removeFriend(pid)); } : null;
     // Followers · Following, like Duolingo: tap a count for the list.
     const counts = fw ? h('div', { class: 'fr-counts' },
-      h('button', { class: 'fr-count', onclick: () => openFollowList(pid, 'followers', name, onChange) }, h('b', {}, num(fw.followers)), h('small', {}, ft('fr.followers'))),
-      h('button', { class: 'fr-count', onclick: () => openFollowList(pid, 'following', name, onChange) }, h('b', {}, num(fw.following)), h('small', {}, ft('fr.followingN'))),
+      h('button', { class: 'fr-count', onclick: () => guest ? openAccount() : openFollowList(pid, 'followers', name, onChange) }, h('b', {}, num(fw.followers)), h('small', {}, ft('fr.followers'))),
+      h('button', { class: 'fr-count', onclick: () => guest ? openAccount() : openFollowList(pid, 'following', name, onChange) }, h('b', {}, num(fw.following)), h('small', {}, ft('fr.followingN'))),
       !mineP && fw.back ? h('span', { class: 'fr-back-pill' }, ft('fr.followsYou')) : '') : '';
     // Badges they earned (the rarest first), and their trophies.
     const defs = (p.badges?.top ?? []).map((id) => BADGES.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x);
@@ -279,7 +286,7 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
     const cups = () => p.cups?.length ? h('section', { class: 'fr-shelf' }, h('h3', {}, ft('fr.trophies')),
       h('div', { class: 'fr-shelf-row' }, ...p.cups.map((place) => h('span', { class: `fr-cup p${place}`, title: `#${place}` }, trophy(place, 34))))) : '';
     // Your own profile: your flag, and what it shows (the stats above follow each switch).
-    const mine = mineP ? (() => {
+    const mine = mineP && !guest ? (() => {
       let bits = myShow();
       const keys: [ShowKey, string][] = [['week', ft('fr.weekXp')], ['streak', ft('fr.flame')], ['trophies', ft('fr.trophies')], ['pages', ft('fr.pages')], ['listen', ft('fr.listen')], ['badges', ft('fr.badges')]];
       const code = p.flag ?? myFlag();
@@ -290,15 +297,18 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
         h('div', { class: 'chips' }, flagBtn),
         h('p', { class: 'muted small' }, ft('fr.mineSub')),
         h('div', { class: 'chips' }, ...keys.map(([k, label]) => {
-          const b: HTMLButtonElement = h('button', { class: `chip${bits & SHOW[k] ? ' on' : ''}`, 'aria-pressed': String(!!(bits & SHOW[k])), onclick: () => {
+          // A clear switch (owner 2026-11-30: "it doesn't get turned on or off, it's confusing"): shown = filled with a
+          // tick, hidden = dim outline with the label struck through; the stat itself dims on the page at once.
+          const b: HTMLButtonElement = h('button', { class: `chip fr-show${bits & SHOW[k] ? ' on' : ''}`, 'aria-pressed': String(!!(bits & SHOW[k])), onclick: () => {
             bits ^= SHOW[k];
             b.classList.toggle('on', !!(bits & SHOW[k]));
             b.setAttribute('aria-pressed', String(!!(bits & SHOW[k])));
+            b.animate([{ scale: '0.9' }, { scale: '1.06' }, { scale: '1' }], { duration: 220, easing: 'ease-out' });
             stats.querySelector(`.s-${k}`)?.classList.toggle('off', !(bits & SHOW[k]));
             info.querySelector(`.s-${k}`)?.classList.toggle('off', !(bits & SHOW[k]));
             haptic(6);
             void sendProfile(bits, true);
-          } }, label);
+          } }, h('span', { class: 'fr-show-tick', 'aria-hidden': 'true' }), label);
           return b;
         })));
     })() : '';
@@ -320,12 +330,16 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
     const roomCard = p.private ? '' : box('fr-roombox', h('h3', {}, ft('fr.visit')), stage);
     info.replaceChildren(
       box('fr-main',
-        h('div', { class: 'fr-who' }, h('h3', {}, mineP ? `${name} · ${ft('fr.you2')}` : name, p.private ? '' : flagImg(p.flag, 20)),
+        h('div', { class: 'fr-who' }, h('h3', {}, guest ? name : mineP ? `${name} · ${ft('fr.you2')}` : name, p.private ? '' : flagImg(p.flag, 20)),
           h('div', { class: 'fr-tags' }, p.tier !== undefined ? tierBadge(p.tier) : '', p.private ? '' : lampPill(p.lamp, true))),
         counts,
         p.xp != null ? levelLine(p.xp) : '',
         actions),
       f ? box('fr-streakbox', streakLine(f, name)) : '',
+      // A guest (no account yet): the same page, with what an account adds right under the name.
+      guest ? box('fr-connect', h('span', { class: 'fr-connect-ic', 'aria-hidden': 'true' }, icon('users', 22)),
+        h('div', {}, h('b', {}, t('me.profTitle')), h('p', { class: 'small' }, t('me.profSub'))),
+        h('button', { class: 'primary brand-btn', type: 'button', onclick: () => openAccount() }, t('acc.signInToSync'))) : '',
       stats.childElementCount ? box('fr-statbox', stats) : '',
       roomCard);
     // The rest (room, Hifz badges, badges, trophies, your switches) is below the fold: on the first paint it is added
@@ -333,13 +347,14 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
     const rest = () => {
       info.append(...[hifz(), badges(), cups(), mine ? box('fr-minebox', mine) : '',
         f ? h('p', { class: 'muted small fr-help' }, ft('fr.help')) : !mineP && known ? h('p', { class: 'muted small fr-help' }, ft('fr.friendHint')) : ''].filter((x) => x));
-      if (mineP) { const bits = myShow(); for (const [k, v] of Object.entries(SHOW)) info.querySelector(`.s-${k}`)?.classList.toggle('off', !(bits & v)); }
+      if (mineP && !guest) { const bits = myShow(); for (const [k, v] of Object.entries(SHOW)) info.querySelector(`.s-${k}`)?.classList.toggle('off', !(bits & v)); }
     };
     const n = ++paints;
     if (n > 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) rest();
-    else setTimeout(() => { if (paints === n && d.isConnected) rest(); }, 340);
+    else void shown.then(() => { if (paints === n && d.isConnected) rest(); });
   };
   const refresh = async () => {
+    if (guest) return; // nothing on the server yet
     try {
       const v = await rankProfile(pid, true);
       if (!d.isConnected) return;
@@ -357,11 +372,30 @@ export async function openProfile(row: Row, onChange: () => void = () => {}, min
   };
   // Built before it is shown, so the page slides in smoothly from its first frame.
   paint();
-  if (inl) { inl.host.replaceChildren(d); void refresh(); return; }
+  // The parts below the fold come once it has slid in (the slide is 0.3 s; at once when there is no slide).
+  const slid = () => setTimeout(presented, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320);
+  if (inl) return { d, pid, present: () => { inl.host.replaceChildren(d); presented(); void refresh(); } };
+  // Kept out of the way (a closed dialog is not drawn) until it is presented.
   document.body.append(d);
-  d.showModal();
-  coverWhileOpen(d);
+  return { d, pid, present: () => {
+    if (d.open || !d.isConnected) return;
+    try { history.pushState({ frPage: pid }, ''); pushed = true; } catch { /* ignore */ }
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('hashchange', () => { pushed = false; d.close(); }, { once: true });
+    presentPage();
+    slid();
+  } };
+  function presentPage() {
+  // Not modal (owner 2026-11-30: "opening and closing the profile is slow"): showModal made every other element on the
+  // page inert, so opening and closing each restyled the whole app behind it (~1,600 elements, ~0.2 s each way at 12x
+  // CPU). The page is opaque and covers the screen, so it needs no inert page behind it; Esc closes it by hand.
+  (d as HTMLDialogElement).show();
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && d.open && !document.querySelector('dialog[open]:modal')) { e.preventDefault(); close(); } };
+  document.addEventListener('keydown', onKey);
+  d.addEventListener('close', () => document.removeEventListener('keydown', onKey), { once: true });
+  coverWhileOpen(d as HTMLDialogElement);
   void refresh();
+  }
 }
 /** Followers or Following of a player: a sheet of rows (tap → that profile), with Follow / Remove on your own. */
 function openFollowList(pid: string, kind: 'followers' | 'following', name: string, onChange: () => void) {
@@ -449,12 +483,53 @@ export async function mountMyProfile(host: HTMLElement, extra: Node[] = []): Pro
   return true;
 }
 
+/** The Me tab for a guest (owner 2026-11-30: "before connecting it shows a streak card, the old setup"): the same
+ *  profile page a player has, drawn from what this phone holds (character, level, streak, pages, badges, room), with
+ *  0 followers and a "sign in" card under the name. */
+export function mountGuestProfile(host: HTMLElement, extra: Node[] = [], local: {
+  xp: number; streak: number; pages: number; listen: number; badges: string[]; badgeN: number;
+}): void {
+  const row: Row = { name: ft('fr.you2'), score: 0, me: true, pid: 'guest', xp: local.xp, tier: undefined, avatar: 0, frame: 0, figure: myFigureCode(), flag: myFlag() || null, fx: myEffect() };
+  const prof: Profile = { ...fromRow(row), relation: 'me', show: 63, bestTier: 0, streak: local.streak, pages: local.pages, listen: local.listen,
+    follow: { on: false, back: false, followers: 0, following: 0 }, badges: { top: local.badges, n: local.badgeN } };
+  buildProfile(row, () => {}, undefined, { host, extra }, prof)?.present();
+}
 export async function openMyProfile(): Promise<boolean> {
+  const ready = takeMine();
+  if (ready) { ready.present(); void prepareMyProfile(1500); return true; }
   const { myRankRow } = await import('../together/ranks');
   const row = await myRankRow();
   if (!row) return false;
   await openProfile(row);
+  void prepareMyProfile(1500);
   return true;
+}
+// Your own profile, built ahead and kept hidden (owner 2026-11-30: opening it from your character was slow: at 12x CPU
+// ~1.4 s from the tap to the page in place, most of it building the page). Rebuilt after 3 minutes, or after it was used.
+let mine: { b: Built; at: number; who: string | undefined } | null = null;
+function takeMine(): Built | null {
+  const m = mine;
+  mine = null;
+  if (!m || !m.b.d.isConnected || Date.now() - m.at > 180_000 || m.who !== account()?.id) { m?.b.d.remove(); return null; }
+  return m.b;
+}
+let preparing = false;
+/** Builds your own profile page ahead, hidden, from what this phone keeps (nothing asked of the server). */
+export async function prepareMyProfile(wait = 0): Promise<void> {
+  if (preparing || !account()) return;
+  preparing = true;
+  try {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    const { whenQuiet } = await import('../quiet');
+    await new Promise<void>((r) => whenQuiet(r, 0, 4000));
+    if (mine && mine.b.d.isConnected && Date.now() - mine.at < 180_000) return;
+    mine?.b.d.remove();
+    const { myRankRow } = await import('../together/ranks');
+    const row = await myRankRow().catch(() => null);
+    if (!row || !account()) return;
+    const b = buildProfile(row);
+    if (b) mine = { b, at: Date.now(), who: account()?.id };
+  } finally { preparing = false; }
 }
 
 export async function openBlocked() {

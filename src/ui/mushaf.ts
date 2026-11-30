@@ -569,6 +569,9 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     // neighbour in the frame right after the landing, ~60 ms on a mid-range phone).
     const prepare = (p: number) => {
       if (id !== renderId || !valid(p) || Math.abs(p - page) !== 2 || panning || animating) return;
+      // Covered by a full-screen page (the first screen, a profile, the shop): fitting would lay out the hidden mushaf in
+      // the middle of that page's animation (the first screen's opening stuttered, 2026-11-30); once it is uncovered.
+      if (document.querySelector('body > .page-off')) { addEventListener('page-uncovered', () => idle(() => prepare(p)), { once: true }); return; }
       // Someone flipping quickly: leave it for a quieter moment (the flip itself fits what it needs).
       const quiet = performance.now() - lastPan;
       if (quiet < 800) { window.setTimeout(() => idle(() => prepare(p)), 800 - quiet); return; }

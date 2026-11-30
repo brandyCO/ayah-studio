@@ -97,7 +97,9 @@ export function openFirstScreen(done: () => void) {
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();
-  coverWhileOpen(d);
+  // Opaque violet from its first frame: the mushaf behind it is skipped at once (it used to be styled and laid out for
+  // another 0.4 s while the character sprang up, which made the opening stutter on a slow phone, owner 2026-11-30).
+  coverWhileOpen(d, 0);
   if (reduced()) { d.classList.add('up'); return; }
   requestAnimationFrame(() => d.classList.add('up'));
   // The character springs up out of the launch screen's place, the name and the buttons follow.

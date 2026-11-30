@@ -84,6 +84,12 @@ const en = {
   'nt.season1': 'Ramadan starts tomorrow',
   'nt.seasonN': 'Ramadan in {n} days',
   'nt.seasonSub': 'Plan your Khatm and see what it brings',
+  'nt.mail': 'Mail',
+  'nt.claimAll': 'Claim all',
+  'nt.readAll': 'Read all',
+  'nt.waiting': 'Ready to claim',
+  'nt.unread': 'Unread letters',
+  'nt.later': 'Some rewards need the internet. They stay here for later.',
 };
 export type NotifKey = keyof typeof en;
 
@@ -169,6 +175,12 @@ const ar: Partial<Record<NotifKey, string>> = {
   'nt.season1': 'رمضان يبدأ غدًا',
   'nt.seasonN': 'رمضان بعد {n} يومًا',
   'nt.seasonSub': 'خطّط لختمتك واكتشف ما يأتي به',
+  'nt.mail': 'البريد',
+  'nt.claimAll': 'استلم الكل',
+  'nt.readAll': 'اقرأ الكل',
+  'nt.waiting': 'جاهزة للاستلام',
+  'nt.unread': 'رسائل لم تُقرأ',
+  'nt.later': 'بعض الجوائز تحتاج إلى الإنترنت، وستبقى هنا لوقت لاحق.',
 };
 
 export function nt(key: NotifKey, vars?: Record<string, string | number>): string {

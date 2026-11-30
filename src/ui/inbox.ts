@@ -21,9 +21,20 @@ export function inboxBell(): HTMLElement {
     last = c;
     el.setAttribute('aria-label', c ? nt('nt.bell', { n: c }) : nt('nt.title'));
   };
+  // A burst of changes (Claim all in the mail sends many) counts once, when the phone is idle; a bell on a kept screen
+  // that is hidden waits until that screen is shown again (`screen-shown`).
+  let queued = false;
+  const later = () => {
+    if (queued) return;
+    const kept = el.closest<HTMLElement>('.screen-kept');
+    if (kept) { kept.addEventListener('screen-shown', later, { once: true }); return; }
+    queued = true;
+    const go = () => { queued = false; paint(); };
+    if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 800 }); else setTimeout(go, 120);
+  };
   const evs = ['journey-changed', 'garden-changed', 'rank-cache', 'notifs-changed', 'sync-arrived', 'hashchange'];
-  const off = () => evs.forEach((e) => window.removeEventListener(e, paint));
-  evs.forEach((e) => window.addEventListener(e, paint));
+  const off = () => evs.forEach((e) => window.removeEventListener(e, later));
+  evs.forEach((e) => window.addEventListener(e, later));
   // Counted when the browser is idle, not in the frame that first draws the screen.
   if ('requestIdleCallback' in window) requestIdleCallback(paint, { timeout: 600 }); else setTimeout(paint, 50);
   return el;
