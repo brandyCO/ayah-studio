@@ -11,6 +11,7 @@ import { setUsageOn, usageOn } from '../usage';
 import './me.css';
 import { eveningFrom, refreshAsr } from '../data/adhkar';
 import { akt } from '../i18n/adhkar';
+import { hdt } from '../i18n/hadith';
 import { favouritesSection } from './favourite';
 import { favouriteIds } from '../data/reciterDownload';
 import { mushafOfflineRow } from './mushafOffline';
@@ -1487,6 +1488,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     // Ayah of the day: today's (everyone) and My ayah (src/ui/ayahCards.ts, its own chunk).
     const ayahSlot = h('div', { class: 'me-ayah-slot' });
     void import('./ayahCards').then((m) => ayahSlot.replaceChildren(m.ayahCard()));
+    // Hadith of the day (owner request 2026-11-28): one authentic hadith a day from this user's own order (src/ui/hadith.ts).
+    const hadithSlot = h('div', { class: 'me-hadith-slot' });
+    void import('./hadith').then((m) => hadithSlot.replaceChildren(m.hadithDayCard()));
     root.classList.add('goals-home');
     root.append(
       h('header', { class: 'topbar' },
@@ -1494,7 +1498,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         lightChip(),
         inboxBell()),
       prayerStrip, hero, syncLine, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, waitRow,
-      hifzSlot, claimSlot, nextBox, goalsBox, duaBox, duaAsk, ayahSlot,
+      hifzSlot, claimSlot, nextBox, goalsBox, duaBox, duaAsk, ayahSlot, hadithSlot,
       tabBar('goals'));
     if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });
   } else {
@@ -1811,6 +1815,12 @@ export function showMeSettings(root: HTMLElement, at?: string): () => void {
       h('b', { class: 'set-label' }, akt('du.salahNotes')),
       h('p', { class: 'muted small' }, akt('du.salahHelp')),
       h('button', { class: `chip${a.salah ? ' on' : ''}`, 'aria-pressed': String(a.salah), onclick: () => save((c) => ({ ...c, salah: !c.salah })) }, icon(a.salah ? 'bell' : 'bellOff', 16), a.salah ? akt('du.notesOn') : akt('du.notesOff')),
+      // A hadith in each prayer reminder (src/data/hadith.ts), on by default.
+      h('b', { class: 'set-label' }, hdt('hd.inNotes')),
+      h('p', { class: 'muted small' }, hdt('hd.notesHelp')),
+      h('div', { class: 'chips' },
+        h('button', { class: `chip${a.hadith ? ' on' : ''}`, 'aria-pressed': String(a.hadith), onclick: () => save((c) => ({ ...c, hadith: !c.hadith })) }, icon('book', 16), a.hadith ? hdt('hd.notesOn') : hdt('hd.notesOff')),
+        h('a', { class: 'chip', href: '#/hadith' }, icon('library', 16), hdt('hd.mine'))),
       !isNative() ? h('p', { class: 'muted small' }, t('pa.web')) : '',
       isNative() && anyAlert(a) && !exact ? h('div', { class: 'pa-exact' },
         h('p', { class: 'muted small' }, t('pa.late')),

@@ -223,6 +223,9 @@ async function route() {
       c = await (await import('./ui/ranks')).ranksRoute(screen, view, a);
     } else if (view === 'news') {
       c = await (await import('./ui/news')).showNews(screen);
+    } else if (view === 'hadith') {
+      // A prayer notification's hadith (#/hadith/{id}) or My hadiths (#/hadith).
+      c = await (await import('./ui/hadith')).showHadith(screen, Number(a) || 0);
     } else if (view === 'notifications') {
       c = await (await import('./ui/notifications')).showNotifications(screen);
     } else if (view === 'drafts') {

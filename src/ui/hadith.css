@@ -1,0 +1,107 @@
+/* The hadith page, My hadiths and Me's Hadith of the day card (src/ui/hadith.ts). */
+/* The card's colours follow the user's Theme colours (set by themeVars() in hadith.ts; these are emerald's: night
+   green with gold light). Triples so each use can pick its own alpha. */
+.hd-view, .hd-daycard, .hd-share {
+  --hd-bg: #0b1712; --hd-lit: 255 224 160; --hd-cream: 255 236 190; --hd-matn: 255 231 176; --hd-glow: 255 200 110;
+  --hd-soft: 214 232 224; --hd-ink: 58 42 5;
+}
+.hd-page { max-width: 640px; margin: 0 auto; padding: 8px 16px 120px; }
+.hd-view { display: flex; flex-direction: column; gap: 16px; }
+.hd-card {
+  position: relative; display: block; padding: 26px 20px 18px; border-radius: 24px; color: #fff; text-decoration: none;
+  overflow: hidden; isolation: isolate;
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 55%, var(--hd-bg)), var(--hd-bg) 75%);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 40%, #000), 0 10px 28px rgb(0 0 0 / .18);
+}
+.hd-ti { margin: 0 0 10px; font-size: var(--fs-l, 18px); text-align: center; color: rgb(var(--hd-cream) / .95); }
+.hd-main { margin: 0; font-size: 19px; line-height: 1.65; text-align: center; overflow-wrap: anywhere; }
+.hd-ar { font-family: 'Noto Naskh Arabic', 'AmiriQuran', 'ArabicUI', serif; font-size: 23px; line-height: 2; }
+.hd-card .hd-ar.hd-main { font-size: 25px; }
+.hd-src { margin: 14px 0 0; text-align: center; font-weight: 700; font-size: 14px; color: rgb(var(--hd-cream) / .92); }
+.hd-grade { margin-inline-start: 8px; padding: 2px 9px; border-radius: 999px; background: rgb(255 255 255 / .14); font-weight: 800; }
+.hd-acts { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.hd-card .chip { background: rgb(255 255 255 / .12); color: #fff; border-color: rgb(255 255 255 / .2); box-shadow: none; }
+.hd-card .chip.on { background: rgb(var(--hd-cream) / .95); color: rgb(var(--hd-ink)); }
+.hd-sec { padding: 16px 18px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
+.hd-sec h3, .hd-sec summary { margin: 0 0 8px; font-size: 16px; font-weight: 800; color: var(--accent); cursor: pointer; }
+.hd-sec p { margin: 0 0 10px; line-height: 1.7; overflow-wrap: anywhere; }
+.hd-sec .hd-ar { margin: 6px 0 0; text-align: start; }
+.hd-lessons { margin: 0; padding-inline-start: 20px; line-height: 1.65; }
+.hd-lessons li + li { margin-top: 8px; }
+.hd-credit { margin: 0; line-height: 1.55; }
+.hd-credit a { color: var(--accent); font-weight: 700; }
+.hd-more { align-self: center; }
+.hd-fail, .hd-none { text-align: center; padding: 24px 8px; }
+.hd-h { margin: 8px 0 0; font-size: 18px; }
+.hd-list { display: flex; flex-direction: column; gap: 10px; }
+.hd-row { display: block; padding: 14px 16px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); color: inherit; text-decoration: none; }
+.hd-row p { margin: 0 0 6px; line-height: 1.6; overflow-wrap: anywhere; }
+.hd-row .hd-src { display: block; margin: 0; text-align: start; color: var(--accent); }
+.hd-kicker { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 10px; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: rgb(var(--hd-cream) / .95); }
+/* Me's card */
+.hd-daycard { display: block; color: #fff; text-decoration: none; background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--accent) 55%, var(--hd-bg)), var(--hd-bg) 78%); border: 0; }
+.hd-daycard .hd-main { font-size: 17px; }
+.hd-daycard .hd-src { display: block; margin-top: 10px; }
+.hd-daylinks { display: flex; justify-content: center; margin-top: 12px; }
+.hd-daylinks .chip { background: rgb(255 255 255 / .14); color: #fff; border-color: transparent; box-shadow: none; }
+
+/* Share sheet: the card as it will be sent, and With the app link / Card only. */
+.hd-share { max-height: 92dvh; }
+.hd-share-prev { display: flex; justify-content: center; padding: 4px 16px 12px; }
+.hd-share-img { max-width: min(100%, 300px); max-height: 46dvh; border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.35); background: var(--hd-bg); aspect-ratio: 1080 / 1350; object-fit: contain; }
+.hd-opts { display: flex; gap: 8px; justify-content: center; padding: 0 16px 14px; flex-wrap: wrap; }
+.hd-opt.on { background: var(--accent); color: #fff; border-color: transparent; }
+.hd-share-go { display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 32px); margin: 0 16px 16px; }
+
+/* One piece (owner request 2026-11-30): a calm photo for the prayer whose time it is fills the card, darkening into its
+   night where the words sit, inside a fine gold frame with a star in each corner. Still: nothing moves once it is in. */
+.hd-photocard { background: var(--hd-bg); }
+.hd-photo, .hd-shade { position: absolute; inset: 0 0 auto 0; aspect-ratio: 4 / 5; z-index: -1; pointer-events: none; }
+.hd-photo { background: center top / cover no-repeat; opacity: 0; transition: opacity .6s ease; }
+.hd-photo.in { opacity: 1; }
+.hd-shade { background: linear-gradient(180deg, rgb(10 8 5 / 0) 0%, rgb(10 8 5 / .05) 18%, rgb(10 8 5 / .58) 32%,
+  rgb(10 8 5 / .84) 46%, var(--hd-bg) 92%); }
+.hd-photocard::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(80% 50% at 50% 62%, rgb(0 0 0 / .26), transparent 75%); box-shadow: inset 0 0 90px rgb(0 0 0 / .5); }
+.hd-frame { position: absolute; inset: 14px; z-index: 0; pointer-events: none; border: 1.5px solid rgb(var(--hd-lit) / .5); border-radius: 16px; }
+.hd-frame::before { content: ''; position: absolute; inset: 5px; border: 1px solid rgb(var(--hd-lit) / .2); border-radius: 12px; }
+.hd-frame i { position: absolute; width: 16px; height: 16px; margin: -8px; background: rgb(var(--hd-lit));
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); filter: drop-shadow(0 0 6px rgb(var(--hd-glow) / .6)); }
+.hd-frame i:nth-child(1) { top: 0; left: 0; } .hd-frame i:nth-child(2) { top: 0; right: 0; }
+.hd-frame i:nth-child(3) { bottom: 0; left: 0; } .hd-frame i:nth-child(4) { bottom: 0; right: 0; }
+.hd-card.hd-photocard { padding: clamp(170px, 48%, 300px) 26px 24px; box-shadow: 0 10px 28px rgb(0 0 0 / .22); }
+.hd-title { letter-spacing: .24em; margin-bottom: 4px; }
+.hd-orn { display: block; width: 130px; height: 12px; margin: 0 auto 16px; background:
+  linear-gradient(rgb(var(--hd-lit) / .55), rgb(var(--hd-lit) / .55)) left 50% / 54px 1.5px no-repeat,
+  linear-gradient(rgb(var(--hd-lit) / .55), rgb(var(--hd-lit) / .55)) right 50% / 54px 1.5px no-repeat,
+  radial-gradient(circle, rgb(var(--hd-lit)) 3.5px, transparent 4.5px) center / 12px 12px no-repeat; }
+.hd-photocard .hd-main, .hd-photocard .hd-src, .hd-photocard .hd-kicker, .hd-photocard .hd-ti, .hd-photocard .hd-no { text-shadow: 0 2px 12px rgb(0 0 0 / .7); }
+.hd-photocard .hd-matn { text-shadow: 0 0 18px rgb(var(--hd-glow) / .4), 0 2px 12px rgb(0 0 0 / .7); }
+.hd-photocard .hd-sanad { color: rgb(var(--hd-soft) / .74); }
+.hd-photocard > *:not(.hd-photo, .hd-shade, .hd-frame) { position: relative; z-index: 1; }
+/* Goals' card: the photo shows as a band at the top, the words on its darker part. */
+.hd-daycard.hd-photocard { position: relative; overflow: hidden; isolation: isolate; padding: 150px 24px 24px; border-radius: 22px; }
+.hd-daycard .hd-shade { background: linear-gradient(180deg, rgb(10 8 5 / 0) 0%, rgb(10 8 5 / .1) 16%, rgb(10 8 5 / .62) 30%, rgb(10 8 5 / .86) 40%, var(--hd-bg) 54%); }
+.hd-daycard .hd-photo { background-position: center 20%; }
+.hd-view > .hd-card { animation: hd-in .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes hd-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+@media (prefers-reduced-motion: reduce) { .hd-view > .hd-card { animation: none; } }
+
+/* The Prophet's words ﷺ stand out; the narrator's line is quieter. */
+.hd-matn { color: rgb(var(--hd-matn)); text-shadow: 0 0 18px rgb(var(--hd-glow) / .35); }
+.hd-sanad { color: rgb(var(--hd-soft) / .66); }
+.hd-sec .hd-matn { color: var(--accent); text-shadow: none; font-weight: 700; }
+.hd-sec .hd-sanad { color: inherit; opacity: .7; }
+.hd-card .hd-rule + .hd-tr.hd-main { font-size: 17px; }
+.hd-card .hd-rule + .hd-tr { color: rgb(255 255 255 / .9); }
+.hd-rule { display: block; width: 120px; height: 10px; margin: 14px auto; background:
+  linear-gradient(rgb(var(--hd-lit) / .5), rgb(var(--hd-lit) / .5)) left 50% / 44px 2px no-repeat,
+  linear-gradient(rgb(var(--hd-lit) / .5), rgb(var(--hd-lit) / .5)) right 50% / 44px 2px no-repeat,
+  radial-gradient(circle, rgb(var(--hd-lit) / .9) 3.5px, transparent 4.5px) center / 10px 10px no-repeat; }
+.hd-no { display: block; margin-top: 4px; text-align: center; font-size: 12.5px; font-weight: 700; color: rgb(var(--hd-cream) / .7); text-decoration: none; }
+.hd-langs { display: flex; justify-content: center; gap: 4px; margin: 0 auto 14px; padding: 3px; width: fit-content; border-radius: 999px; background: rgb(0 0 0 / .25); }
+.hd-lang { border: 0; padding: 6px 12px; border-radius: 999px; background: transparent; color: rgb(255 255 255 / .75); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
+.hd-lang.on { background: rgb(var(--hd-cream) / .95); color: rgb(var(--hd-ink)); }
+.hd-share .hd-langs { background: var(--line); }
+.hd-share .hd-lang { color: var(--muted, inherit); }
+.hd-share .hd-lang.on { background: var(--accent); color: #fff; }

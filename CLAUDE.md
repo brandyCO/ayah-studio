@@ -2592,6 +2592,30 @@ duas/reflections section in Me.
       before the calendar began not asked) → the week's **Jumu'ah frame** (`JUMUAH` fr:20–25 in turn, +100 Light if owned; shop →
       Only to win, `wg.jmHow`) and a streak freeze. Migration `20261124200000_jumuah_frames.sql` (frames 0–25). Still to do: a
       Thursday evening note; the rest of the collection's art once the owner picks a style
+- [x] M34 A hadith with every prayer reminder (owner request 2026-11-28): each adhan notification carries an authentic hadith
+      (HadeethEnc.com, the Encyclopedia of Translated Prophetic Hadiths: scholar-graded, human translations; only records whose
+      Arabic grade is exactly صحيح, 3,205; never cut or reworded), different per user, day and prayer — each person walks their
+      own seeded shuffle (`hadithOrder`, synced), day d prayer k → order[(d×5+k) mod N], so one comes back only after the whole
+      list. Notifications use the ones short enough to show whole (≤ 300 characters, CJK ≤ 130; 35–1,874 per language); a
+      language with fewer than 100 uses English (Malay, Italian, Japanese; Korean is not on HadeethEnc). Tap → `#/hadith/{id}`
+      (`src/ui/hadith.ts`): the hadith, the Arabic original, source + grade, explanation, lessons, credit + link; Save (My
+      hadiths, `myHadiths`), Copy, Share (sheet with the card: With the app link / Card only, `hadithShareLink`; 1080×1350
+      gold-framed card, grows for long ones, never cut). The page and card show HadeethEnc's own number (`hd.no`; the
+      source has no Bukhari / Muslim book numbers) beside the collection; the Prophet's words ﷺ (inside «…», “…”, "…" as
+      the source marks them, `matnSegs()`) glow warm gold and the narrator's line around them is quieter; Arabic + translation
+      / Arabic / translation (`hadithShow`, page and share sheet); the card is one piece (owner 2026-11-30): a calm photo for the prayer
+      whose time it is (`hadithPhoto()` in `src/data/hadithPhotos.ts`, 32 Pexels photos with no people, 1080×1350 WebP in
+      `public/hadith-bg/`, 2 MB, in the apps too; CREDITS.md) fills it and darkens into its night where the words sit, inside a
+      fine gold frame with star corners; the share picture uses the same photo, its heading and credit in Arabic for Arabic
+      only; still once it has come in. The card (page, Me's card, share picture) takes the user's Theme colours (`palette()` / `themeVars()`:
+      emerald keeps night green + gold, other themes their own night with the light in their brightest colour). The source,
+      grade and number follow the language picked: Arabic → HadeethEnc's Arabic line (`hdtAr`); otherwise the interface
+      language, and where the translation left it in Arabic or the language falls back to English, a plain Arabic source
+      (متفق عليه, رواه X و Y from 15 known collectors) is said in the interface language (`sourceLine()`, `saidHere()`, `hd.by`,
+      `hd.c.*`), anything longer stays as written. Hadith of the day on Me (`#/hadith`); toggle in Me → ⚙ → Prayer
+      reminders (on by default). Data: `align.yml` scan = hadith (`scripts/fetch-hadith.mjs`, raw to branch `hadith-raw`) →
+      `scripts/make-hadith.mjs RAW` → `public/data/hadith/` (lists ship with the app; the detail chunks, ~130 MB, come from
+      Cloudflare in the apps and are kept in Cache Storage `hadith`). Strings `src/i18n/hadith.ts` (`hdt()`), 30 languages
 - [ ] M5 Read-aloud page check (on-device speech recognition matched to the page; no audio kept)
 
 - [x] M31 A screen for each notification (owner request 2026-11-25, "many notifications open the Me tab"): Me's own full
