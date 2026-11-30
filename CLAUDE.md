@@ -1733,6 +1733,18 @@ duas/reflections section in Me.
       prayer (`PrayerAlarm`, also after boot / update / clock change). Manifest: coarse location, boot.
       The daily ayah widget is unchanged. Only verifiable on the phone (Java checked with javac against
       the Android 15 framework jar)
+- [x] Streak card widget (owner request 2026-11-30, "exactly the same" as Me's card): the Android streak widget shows the Me
+      tab's card itself — the sky of the hour, the user's character (as the day would show it), the flame, the count, the
+      week and, where it fits, the chips. `src/ui/streakCard.ts` lays the card out off screen with Me's own classes at the
+      widget's size (`Widgets.status().streakSizes`, dp; a shorter widget gets the card laid out larger and scaled down, a
+      short wide one the one-row form), inlines every computed style into an SVG foreignObject (fonts embedded) and draws a
+      WebP for each sky still to come today and every sky of tomorrow (`cardJobs()`, sky starts as Me's `paintSky`:
+      `skyTimes()`); only cards that changed are drawn again (localStorage `streakCardSig`), one at an idle moment at a time
+      (`streakCards()` in widgets.ts, after each widget update). `WidgetsPlugin.streakCard` / `streakCards` keep them in
+      `files/streak/{day}-{sky}-{w}x{h}.webp` with the sky times; `StreakWidget` shows the one for now (decoded ≤ 400,000 px,
+      RGB_565 dithered, nearest shape when resized), redraws itself at the next sky change (alarm 7411) and falls back to its
+      own drawing (`drawPlain`) without pictures (before the app made them, or two days without opening it). Still: a widget
+      cannot play a loop; a tap opens `#/me/streak`. iPhone: with the other iPhone widgets, once the App Group exists
 - [x] M4 Friend relight: migration `20261028000000_m4_relight.sql` (`relights`: 10-char code, owner's first
       name, streak, 1–3 missed days, 48 h; no table access; `ask_relight` (Google accounts only, 3 a
       week), `relight_preview` (anon too), `give_relight` (another Google account, once, 10 a day),
@@ -1826,6 +1838,15 @@ duas/reflections section in Me.
       reveal, the counting Light lays out only its own box; rig gestures keep only the keyframes a straight line would not
       give back (a cheer 470 → 151); the smoothness meter counts one moment in four (its rAF cost ~20 % of the main thread).
       6× CPU: longest main-thread task around the opening 109–277 → 50–110 ms. Bench: `bench/unlock.html?chest=N&light=L`
+      **Slowest phones** (owner report 2026-11-30, "lags on x12 phones"; blank purple screen from the duel page's last-week chest):
+      a moment opens inside the open modal dialog when there is one (`mountMoment()` in juice.ts; it used to sit under the
+      top-layer dialog, hidden and inert, while `cover()` hid the dialog's page, leaving its background; back revealed the chest).
+      **Light moments** (`momentLight()`, localStorage `momentLight`): on in old-phone mode, or set by `watchMoment()` once
+      long tasks take > 1/8 of a moment; then the character is two still pictures (`lightActor()` in actor.ts, ~450 → 3 elements),
+      sparks and flare run lighter, and a chest tap moves only the chest (`.cel-easy`). The gift calendar opens in an idle moment
+      and loads the chest code while it shows. Bench: `BENCH_PAGES=1 npx vite build && DIST=dist-bench node
+      scripts/reward-bench.mjs [cpu] [runs]` (calendar, claim, taps, prizes, goal chest; main-thread ms from the trace,
+      `LIGHT=1` / `FULL=1` / `LITE=1`). 12× CPU: calendar chest taps long tasks 1691 → 469 ms, work per tap 962 → 666 ms
       **Craft pass + sounds** (owner request 2026-11-10, "inspired by Duolingo… lets try sounds"): `src/ui/juice.ts` — spring
       physics on WAAPI (`spring`, `squash`, `popIn`, `bump`: overshoot, then settle), `tick()` counters that pop on each step,
       `combo()` ("2 in a row" pill when rewards are claimed within 2 min of each other, sessionStorage `celCombo`) and **Noor**
@@ -2903,6 +2924,10 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       juz / the whole Quran), minutes a day (5–45 → lessons goal 1–3), lesson size, and "you will hold … by about {date}"
       (2 / 3 / 4.5 min an ayah by surah length); asked once when Goals first shows, then "Edit hifz goal" on the card.
       Each surah's scene beside its path steps (its motif; grey and still while locked, its colour and floating once reached)
+      **Goals opens on the day** (owner 2026-11-30): the streak card on Goals is a short sky (`compact` in `paintHero()`): flame, count,
+      the week as dots, the user's character on the horizon, and a string of lanterns, one per goal today, lit as each is met (every
+      one lit warms the sky; tap → `#/me/streak`); then Today's hifz and the goals, all on the first screen. The onboarding asks the
+      hifz goal (`hifzGoalForm()` in hifzToday.ts) after the daily goals, only for people who picked Memorise
 - [ ] Tested by the owner on the phone (the path, a lesson with audio, quick tasmi', reviews)
 - [ ] Next (plan doc "Learn tab: the 114 trees"): Mukhtasar fruit lessons (licence first), gardens sized by pages with
       joined juz (Al-Baqarah 1–3), tree close-up, Light buys decorations only

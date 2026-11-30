@@ -137,5 +137,9 @@ export default defineConfig({
     __BUILD__: JSON.stringify(BUILD),
   },
   // Mediabunny and its optional WASM AAC encoder are large but loaded lazily by the editor.
-  build: { chunkSizeWarningLimit: 1100 },
+  build: {
+    chunkSizeWarningLimit: 1100,
+    // BENCH_PAGES=1: the moment previews in bench/ are built too (scripts/reward-bench.mjs measures them as shipped).
+    ...(process.env.BENCH_PAGES ? { outDir: 'dist-bench', rollupOptions: { input: { index: 'index.html', unlock: 'bench/unlock.html' } } } : {}),
+  },
 });

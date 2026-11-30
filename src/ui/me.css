@@ -580,22 +580,53 @@ html.lite .prize-card::after { animation: none; }
 .lv-ok { font-weight: 800; color: var(--accent); font-size: var(--fs-s); }
 .lv-ranks { margin-top: 12px; }
 .wd-page { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+/* The streak card drawn for the home-screen widget (streakCard.ts): laid out off screen at the widget's size, full bleed. */
+.sw-stage { position: fixed; left: -12000px; top: 0; pointer-events: none; }
+.me-hero.sw-card { box-sizing: border-box; margin: 0; border-radius: 0; box-shadow: none; overflow: hidden; }
+.sw-card .me-actor { width: var(--sw-fig, 86px); }
+.sw-card .me-actor img { display: block; width: 100%; height: auto; }
+.sw-card.sw-row { padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; }
+.sw-card.sw-row .me-top { flex-direction: row; align-items: center; text-align: start; gap: 10px; margin: 0; padding-inline-end: calc(var(--sw-fig) + 6px); }
+.sw-card.sw-row .me-count { align-items: flex-start; }
+.sw-card.sw-row .me-actor { inset-inline-start: auto; inset-inline-end: 10px; top: 8px; }
+.sw-card.sw-row::before { inset-inline-end: calc(var(--sw-fig) + 24px); }
+.sw-card.sw-row .me-count b { font-size: 46px; }
+.sw-card.sw-row .me-status { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 2px 0 0; }
+.sw-card.sw-row .me-week { padding: 6px 6px 5px; }
 
-/* Goals: the streak as a gold-rimmed pill in the top bar (owner 2026-11-30). */
-.gl-streak {
-  margin-inline-start: auto; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px 0 6px;
-  border-radius: 999px; text-decoration: none; color: #7a4a00;
-  background: linear-gradient(#fff8e6, #ffe9b3) padding-box, linear-gradient(135deg, #ffd66b, #e9a400 55%, #ffe39a) border-box;
-  border: 2px solid transparent; box-shadow: 0 3px 0 #d18f00, 0 6px 14px -6px rgba(233, 164, 0, .7);
-}
-.gl-streak:not(.lit) { filter: saturate(.55); }
-.gl-streak .flame { --fl-h: 32px; margin-block: -8px; flex: none; }
-.gl-streak b { font: 1000 20px/1 var(--ui-round); }
-.gl-dots { display: inline-flex; gap: 3px; flex: none; }
-.gl-dots i { flex: none; width: 7px !important; height: 7px; padding: 0; margin: 0; border-radius: 50%; background: rgba(122, 74, 0, .2); }
-.gl-dots i.lit, .gl-dots i.revived { background: #f08c00; }
-.gl-dots i.frozen { background: #4dabf7; }
-.gl-dots i.today { box-shadow: inset 0 0 0 1.5px #f08c00; }
-.goals-home .topbar .gl-streak + * { margin-inline-start: 8px; }
-:root[data-scheme="dark"] .gl-streak, .dark .gl-streak { color: #ffd66b; }
-@media (max-width: 359px) { .gl-dots { display: none; } }
+/* Goals (owner 2026-11-30): the streak card as a short sky that lights up with the day (src/ui/me.ts, `compact`). */
+.me-hero.compact { padding: 14px 16px 16px; min-height: 150px; overflow: hidden; margin-bottom: 12px; }
+.me-hero.compact .me-top { flex-direction: row; align-items: center; gap: 12px; text-align: start; margin: 0; position: relative; z-index: 1; }
+.me-hero.compact .me-flame::before { width: 96px; }
+.me-hero.compact .me-flame > :not(.flame):not(.me-flame-aura) { display: none; }
+.me-hero.compact .me-count { flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 6px; }
+.me-hero.compact .me-count b { font-size: 44px; }
+.me-hero.compact .me-count span { font-size: var(--fs-m); }
+.me-hero.compact .me-status { margin: 4px 0 0; font: 800 var(--fs-s) var(--ui-round); }
+.me-hero.compact .me-first b { font-size: var(--fs-l); }
+.me-dots { display: flex; gap: 4px; margin-top: 4px; }
+.me-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgb(255 255 255 / .28); }
+.me-dots i.lit, .me-dots i.revived { background: #ffd36b; box-shadow: 0 0 6px rgb(255 211 107 / .8); }
+.me-dots i.frozen { background: #8fd3ff; }
+.me-dots i.today { box-shadow: inset 0 0 0 2px #ffd36b; background: none; }
+/* The character stands on the horizon, at the other end from the flame. */
+.me-hero.compact .me-actor, .me-hero.compact .me-ghost { inset-inline-start: auto; inset-inline-end: 14px; top: auto; bottom: 4px; width: 64px; z-index: 1; }
+.me-hero.compact .me-ghost-txt { display: none; }
+.me-hero.compact::before { inset-inline-end: 96px; top: 12px; }
+/* Today's goals as lanterns hanging across the sky; one lights as its goal is met. */
+.me-lns { position: relative; margin: 10px 84px 0 4px; height: 44px; display: flex; justify-content: space-evenly; pointer-events: none; z-index: 1; }
+/* The string the lanterns hang from, sagging gently across the sky. */
+.me-lns::before { content: ''; position: absolute; inset-inline: -6px; top: -2px; height: 22px; border-bottom: 1.5px solid rgb(255 255 255 / .45); border-radius: 0 0 50% 50%; }
+.me-lns i { position: relative; width: 14px; height: 20px; margin-top: calc(10px + var(--y)); border-radius: 5px 5px 6px 6px;
+  background: rgb(255 255 255 / .14); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .45); transform-origin: 50% calc(-10px - var(--y));
+  animation: me-ln 4.6s ease-in-out calc(var(--k) * -.7s) infinite; }
+.me-lns i::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 1px; height: calc(10px + var(--y)); background: rgb(255 255 255 / .35); }
+.me-lns i::after { content: ''; position: absolute; left: 2px; right: 2px; top: -3px; height: 3px; border-radius: 2px; background: rgb(255 255 255 / .5); }
+.me-lns i.on { background: linear-gradient(#fff1c2, #ffb347 70%, #f08a24); box-shadow: 0 0 10px 3px rgb(255 190 90 / .75), 0 0 22px 6px rgb(255 160 60 / .35); }
+.me-lns i.on::after { background: #c98a1e; }
+@keyframes me-ln { 50% { rotate: 4deg; } }
+.me-hero.compact.all-lit { box-shadow: 0 6px 0 #6b3a1a, inset 0 -40px 60px -20px rgb(255 170 70 / .55); }
+.me-hero.compact.all-lit .me-lns i.on { animation-duration: 3.4s; }
+@media (prefers-reduced-motion: reduce) { .me-lns i { animation: none; } }
+html.lite .me-lns i { animation: none; }
+@media (max-width: 359px) { .me-lns { margin-inline-end: 70px; } .me-hero.compact .me-count b { font-size: 36px; } }

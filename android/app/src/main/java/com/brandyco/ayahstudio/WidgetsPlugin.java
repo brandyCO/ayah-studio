@@ -40,6 +40,47 @@ public class WidgetsPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** One picture of the streak card: { key: "2026-11-30-dhuhr-300x260", data: base64 WebP }. */
+    @PluginMethod
+    public void streakCard(PluginCall call) {
+        String key = call.getString("key", "");
+        String data = call.getString("data", "");
+        if (!key.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z]+-[0-9]+x[0-9]+") || data.isEmpty()) {
+            call.reject("bad card");
+            return;
+        }
+        java.io.File dir = StreakWidget.dir(getContext());
+        dir.mkdirs();
+        java.io.File tmp = new java.io.File(dir, key + ".tmp");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+            out.write(android.util.Base64.decode(data, android.util.Base64.DEFAULT));
+        } catch (Exception e) {
+            call.reject("write failed");
+            return;
+        }
+        if (!tmp.renameTo(new java.io.File(dir, key + ".webp"))) tmp.delete();
+        call.resolve();
+    }
+
+    /** The pictures are all there: { keep: [keys], skies: [{ d, t: [7 times] }] } — older pictures go, the widget redraws. */
+    @PluginMethod
+    public void streakCards(PluginCall call) {
+        java.util.HashSet<String> keep = new java.util.HashSet<>();
+        try {
+            com.getcapacitor.JSArray k = call.getArray("keep");
+            for (int i = 0; i < k.length(); i++) keep.add(k.getString(i) + ".webp");
+        } catch (Exception ignored) {
+        }
+        java.io.File[] all = StreakWidget.dir(getContext()).listFiles();
+        if (all != null) for (java.io.File f : all) if (!keep.contains(f.getName())) f.delete();
+        com.getcapacitor.JSArray skies = call.getArray("skies");
+        WidgetStore.prefs(getContext()).edit().putString("streakSkies", skies == null ? "[]" : skies.toString()).apply();
+        AppWidgetManager m = AppWidgetManager.getInstance(getContext());
+        int[] ids = m.getAppWidgetIds(new ComponentName(getContext(), StreakWidget.class));
+        if (ids.length > 0) StreakWidget.draw(getContext(), m, ids);
+        call.resolve();
+    }
+
     private static Class<?> widget(String kind) {
         if ("streak".equals(kind)) return StreakWidget.class;
         if ("tasbih".equals(kind)) return TasbihWidget.class;
@@ -66,6 +107,17 @@ public class WidgetsPlugin extends Plugin {
         JSObject r = new JSObject();
         r.put("canPin", canPin());
         r.put("on", on);
+        // The streak widgets' sizes in dp, for the card pictures (src/ui/streakCard.ts).
+        org.json.JSONArray sizes = new org.json.JSONArray();
+        for (int id : m.getAppWidgetIds(new ComponentName(getContext(), StreakWidget.class))) {
+            int[] s = StreakWidget.sizeDp(m, id);
+            sizes.put(new org.json.JSONArray().put(s[0]).put(s[1]));
+        }
+        r.put("streakSizes", sizes);
+        java.io.File[] have = StreakWidget.dir(getContext()).listFiles();
+        org.json.JSONArray keys = new org.json.JSONArray();
+        if (have != null) for (java.io.File f : have) if (f.getName().endsWith(".webp")) keys.put(f.getName().replace(".webp", ""));
+        r.put("streakCards", keys);
         call.resolve(r);
     }
 

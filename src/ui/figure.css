@@ -210,3 +210,9 @@ html.reciting .fg:not(.cheer):not(.waving):not(.sleepy):not([class*='xp-']) .fg-
 @keyframes fg-tw-l { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .fg-lay .fg-tw, .fg-lay > .fg-bk.glow, .fg-lay > .fg-bk.spin > i { animation: none; } }
 .fg-actor.fg-off :is(.fg-tw, .fg-bk.glow, .fg-bk.spin > i), html.lite .fg-actor :is(.fg-tw, .fg-bk.glow, .fg-bk.spin > i) { animation-play-state: paused !important; }
+/* The light actor (actor.ts lightActor): two still pictures, the cheering one shown while the arms are up. */
+.fg-light .fl-mv { display: block; position: relative; transform-origin: 50% 95%; }
+.fg-light img { display: block; width: 100%; height: auto; }
+.fg-light .fl-up { position: absolute; inset: 0; opacity: 0; }
+.fg-light.up .fl-up { opacity: 1; }
+.fg-light.up .fl-rest { opacity: 0; }

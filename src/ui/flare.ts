@@ -5,7 +5,7 @@
 // Light build: each piece is an SVG data-URL <img> drawn once per rarity and cached; everything moves by
 // transform / opacity only (WAAPI), so it holds 60 fps on slow phones. Old-phone mode throws fewer sparkles and
 // keeps the rays still; reduced motion shows nothing.
-import { lite, reduced } from './juice';
+import { momentLight, reduced } from './juice';
 
 /** 0 common · 1 rare · 2 epic · 3 legendary · 4 mythic */
 export type Rarity = 0 | 1 | 2 | 3 | 4;
@@ -134,7 +134,7 @@ export interface FlareOpts {
 /** Plays the flare in `host` (which must be positioned). Returns the layer, which removes itself when done. */
 export function flare(host: HTMLElement, r: Rarity, o: FlareOpts = {}): HTMLElement | null {
   if (reduced() || !host.isConnected) return null;
-  const slow = lite();
+  const slow = momentLight();
   // Positions and sizes given by the caller are used as they are: reading the host's style or size here forced the
   // phone to restyle and lay out the whole moment in the frame of the burst.
   const given = o.x != null && o.y != null && o.size != null;

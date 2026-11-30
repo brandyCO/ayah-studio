@@ -4,6 +4,7 @@
 // moment's own animations. One worker for all moments, started with this module; without OffscreenCanvas the
 // same engine runs on the page.
 import { engine, type Engine } from './sparksCore';
+import { momentLight } from './juice';
 
 export interface Sparks { burst(x: number, y: number, n: number, power?: number): void; motes(on: boolean): void; stop(): void }
 
@@ -16,7 +17,7 @@ try {
 
 /** Starts the particle layer on `canvas` (sized to its box) with these colours (rgba(…, 1) strings). */
 export function sparks(canvas: HTMLCanvasElement, colors: string[]): Sparks {
-  const lite = document.documentElement.classList.contains('lite');
+  const lite = momentLight();
   const dpr = window.devicePixelRatio || 1;
   // The box size is read once and then kept by a ResizeObserver (never read in a frame).
   const w = canvas.clientWidth, h = canvas.clientHeight;

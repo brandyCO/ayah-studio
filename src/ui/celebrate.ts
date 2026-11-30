@@ -32,11 +32,11 @@ import { chestArt, chestTier } from './chest';
 import { rewardPalette, rgba } from './theme';
 import './cel.css';
 import './celebrate.css';
-import { actor as makeActor } from './actor';
+import { actor as fullActor, lightActor } from './actor';
 import { freezeArt, svgOf } from './flat';
 import { edge, two } from './roomHQ';
 import { flare, warmFlare, type Rarity } from './flare';
-import { bump, combo, drop, holdPage, uncover, noor as makeNoor, own, popIn, squash, takeOver, tick as tickNum } from './juice';
+import { bump, combo, drop, holdPage, momentLight, mountMoment, watchMoment, uncover, noor as makeNoor, own, popIn, squash, takeOver, tick as tickNum } from './juice';
 import { sfx, warmSounds } from './sfx';
 import { warmGesture } from './rig';
 import { mt, type MomentKey } from '../i18n/moments';
@@ -465,13 +465,17 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   if (nr) stage.append(nr.el);
   // The user's own character (when they made one) stands beside the chest, watches and cheers.
   // The character also cheers the big milestones: a first surah, a juz, ten surahs, the Khatm (round 3).
+  // A phone that plays moments light gets the character as a still picture that moves whole (juice.ts momentLight).
+  const easy = momentLight();
+  const makeActor = easy ? lightActor : fullActor;
   const me = (isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0)) && !still ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
   if (me) stage.append(me.el);
   return new Promise((resolve) => {
+    const watched = still ? null : watchMoment();
     const frames = still ? null : fpsStart(isChest ? `Chest · ${['wood','brass','cedar','emerald','pearl'][tier]}` : `Moment · ${m.kind}`);
     const ok = h('button', { class: 'cel-ok' }, t('cel.ok'));
     const canvas = h('canvas', { class: 'cel-sparks', 'aria-hidden': 'true' });
-    const el = h('div', { class: `cel cel-${m.kind}${isBadge ? ` bm-t${bstep}` : ''}${still ? ' still go' : ''}${still && isChest ? ' opened revealed' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': `${kicker}: ${title}` },
+    const el = h('div', { class: `cel cel-${m.kind}${isBadge ? ` bm-t${bstep}` : ''}${still ? ' still go' : ''}${easy ? ' cel-easy' : ''}${still && isChest ? ' opened revealed' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': `${kicker}: ${title}` },
       h('span', { class: 'cel-flash', 'aria-hidden': 'true' }),
       h('span', { class: 'cel-sweep', 'aria-hidden': 'true' }),
       stage,
@@ -503,6 +507,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       if (done) return;
       done = true;
       frames?.();
+      watched?.();
       timers.forEach((_, id) => clearTimeout(id));
       timers.clear();
       fx?.stop();
@@ -754,8 +759,9 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       if (doAlmost) { almostDone = true; force = Math.min(force, need * 0.9); p = force / need; }
       const done = p >= 1;
       sfx.tap(p, tier);
-      nr?.hop(p);
-      if (taps === 1) me?.lean(1); else me?.hop(0.25 + 0.35 * p);
+      // Slow phones: the chest alone answers each tap (every move on the stage is restyled in each frame there).
+      if (!easy || done) nr?.hop(p);
+      if (taps === 1) me?.lean(1); else if (!easy || done) me?.hop(0.25 + 0.35 * p);
       nr?.glow(p);
       if (taps === 1) el.classList.add('tapped');
       const b = cb ??= chestBox!.getBoundingClientRect(), k = canvasBox();
@@ -818,7 +824,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     // stall of styling and laying out everything at once.
     const parts = still ? [] : [...stage.children];
     for (const c of parts) { c.classList.add('cel-wait'); c.remove(); }
-    document.body.append(el);
+    mountMoment(el, close);
     holdPage(true);
     if (still && isChest) lootCards.forEach((c) => c.classList.add('in', 'landed'));
     if (still) { (isChest ? hit! : ok).focus({ preventScroll: true }); return; }

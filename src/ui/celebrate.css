@@ -24,6 +24,7 @@
 .cel-crack path { fill: none; stroke: var(--rw-core); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1;
   transition: stroke-dashoffset .18s ease-out; }
 .cel-crack path.on { stroke-dashoffset: 0; }
+.cel-easy .cel-crack path { transition: none; }
 .cel-crack .seam { stroke-dasharray: none; stroke-dashoffset: 0; stroke-width: 2; opacity: calc(var(--crack, 0) * .95); }
 .cel-chest-box.open .cel-crack { opacity: 0; transition: opacity .3s; }
 .cel-slot { position: relative; z-index: 2; display: grid; place-items: center; width: 100%; min-height: 112px; }

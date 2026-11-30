@@ -9,7 +9,7 @@
 import { flare } from './flare';
 import { t, type Key } from '../i18n';
 import { h } from './dom';
-import { holdPage } from './juice';
+import { holdPage, mountMoment } from './juice';
 import { sfx } from './sfx';
 import { mt, type MomentKey } from '../i18n/moments';
 import { fpsStart } from '../fps';
@@ -97,7 +97,7 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
     ok.addEventListener('click', (e) => { e.stopPropagation(); close(); });
     document.addEventListener('keydown', onKey);
     window.addEventListener('hashchange', close);
-    document.body.append(el);
+    mountMoment(el, close);
     holdPage(true);
     ok.focus({ preventScroll: true });
 
