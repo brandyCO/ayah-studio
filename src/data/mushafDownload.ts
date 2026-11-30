@@ -1,6 +1,6 @@
 // The whole mushaf on the device (owner requests 2026-10-29 and 2026-11-09: every page readable offline as
-// soon as possible). The Android app carries all 604 page fonts inside the APK, so there is nothing to
-// download there. On the web (and iPhone) the fonts (~95 MB) are kept by the service worker:
+// soon as possible). The apps carry pages 1–3 and download the rest from the first screen, on any connection
+// (lateFiles.ts, owner decision 2026-11-30). On the web the fonts (~95 MB) are kept by the service worker:
 // - with the reader's yes ("Download the whole mushaf", asked once on the mushaf and always in Me →
 //   Settings → Reading) it runs on any connection, six pages at a time, nearest to the page being read
 //   first, and asks the browser to keep the storage for good;
@@ -9,7 +9,7 @@
 // For a large crowd: it can be switched off remotely (`mushafDownload`), and when the server says it is
 // busy or failing it rests 5–15 minutes.
 import { Capacitor } from '@capacitor/core';
-import { PAGE_COUNT, keepPageFont, keptPageFonts } from './mushaf';
+import { PAGE_COUNT, keepPageFont, keptPageFonts, lateFont } from './mushaf';
 import { remoteConfig } from '../net';
 
 const DONE = 'mushafKept';
@@ -37,10 +37,12 @@ export function unmetered(): boolean {
 export const idle = () => new Promise<void>((r) => ('requestIdleCallback' in window
   ? requestIdleCallback(() => r(), { timeout: 2000 }) : setTimeout(r, 200)));
 
-/** The whole mushaf is on this device (always in the Android app). */
-export const mushafKept = () => Capacitor.isNativePlatform() || !!get(DONE);
-/** The reader said yes to the download (any connection). */
-export const mushafAllowed = () => !!get(OK);
+/** The apps that download pages 4–604 after the install (lateFiles.ts): there the download needs no question. */
+const appLate = () => lateFont(PAGE_COUNT);
+/** The whole mushaf is on this device (always in an app that carries every page). */
+export const mushafKept = () => (Capacitor.isNativePlatform() && !appLate()) || !!get(DONE);
+/** The reader said yes to the download (any connection). In the lighter apps it is part of the install. */
+export const mushafAllowed = () => appLate() || !!get(OK);
 
 export interface MushafProgress { kept: number; total: number; running: boolean; done: boolean; allowed: boolean }
 export function mushafProgress(): MushafProgress {
@@ -80,11 +82,11 @@ function listen() {
 /** Start (or resume) the background download around `near()`, the page being read. */
 export function keepWholeMushaf(reading: () => number) {
   near = reading;
-  if (Capacitor.isNativePlatform()) { dropOldAppCopies(); return; }
+  if (Capacitor.isNativePlatform() && !appLate()) { dropOldAppCopies(); return; }
   if (mushafKept() || started) return;
   listen();
-  // After the first page and its neighbours have loaded.
-  setTimeout(go, mushafAllowed() ? 1500 : 4000 + Math.random() * 26e3);
+  // After the first page and its neighbours have loaded (in the lighter apps: from the first screen, onboarding too).
+  setTimeout(go, appLate() ? 800 : mushafAllowed() ? 1500 : 4000 + Math.random() * 26e3);
 }
 
 /** Before the pages were in the APK the app downloaded them into Cache Storage `qcf-v2`; free that space. */
@@ -110,9 +112,12 @@ async function run() {
     while (left.size) {
       const fast = mushafAllowed();
       if (document.visibilityState !== 'visible' || !navigator.onLine || !(fast || unmetered())) return;
-      if (!fast) await idle();
+      if (appLate() && conn()?.saveData && !get(OK)) return; // Data Saver: only pages opened, until the reader says yes
+      // The apps write each page through the native bridge: three at a time, each batch in an idle moment, so the
+      // first screens (onboarding, the tour) never stutter on a slow phone.
+      if (!fast || appLate()) await idle();
       const at = near();
-      const next = [...left].sort((a, b) => Math.abs(a - at) - Math.abs(b - at)).slice(0, fast ? 6 : 3);
+      const next = [...left].sort((a, b) => Math.abs(a - at) - Math.abs(b - at)).slice(0, appLate() ? 3 : fast ? 6 : 3);
       await Promise.all(next.map((p) => keepPageFont(p).then(() => { left.delete(p); kept++; }, () => {})));
       changed();
       if (next.every((p) => left.has(p))) {

@@ -11,7 +11,8 @@ export interface SurahMeta {
   type: string;
 }
 
-import { currentTranslation, translationFile } from './translations';
+import { currentTranslation, DEFAULT_TRANSLATION, translationFile } from './translations';
+import { LATE_FILES, fetchLate } from './lateFiles';
 
 const base = import.meta.env.BASE_URL;
 const cache = new Map<string, Promise<unknown>>();
@@ -19,7 +20,9 @@ const cache = new Map<string, Promise<unknown>>();
 function load<T>(file: string): Promise<T> {
   if (!cache.has(file)) {
     // Versioned URL: after an update, new code never gets a stale cached copy of old data.
-    const p = fetch(`${base}data/${file}?v=${__DATA_VERSION__}`).then((r) => {
+    // The apps download the translations other than English after the install (lateFiles.ts).
+    const get = LATE_FILES && file.startsWith('tr/') ? fetchLate(`data/${file}`) : fetch(`${base}data/${file}?v=${__DATA_VERSION__}`);
+    const p = get.then((r) => {
       if (!r.ok) throw new Error(`Could not load ${file} (HTTP ${r.status})`);
       return r.json();
     });
@@ -45,7 +48,14 @@ export async function surahText(n: number): Promise<string[]> {
 
 /** The translation of a surah, per ayah: the chosen one (src/data/translations.ts) unless `id` is given. */
 export async function surahTranslation(n: number, id = currentTranslation()): Promise<string[]> {
-  const d = await load<{ surahs: string[][] }>(translationFile(id));
+  let d: { surahs: string[][] };
+  try {
+    d = await load<{ surahs: string[][] }>(translationFile(id));
+  } catch (e) {
+    // The apps: a translation not downloaded yet, offline → Saheeh International (inside the app) until it arrives.
+    if (!LATE_FILES || id === DEFAULT_TRANSLATION) throw e;
+    d = await load<{ surahs: string[][] }>(translationFile(DEFAULT_TRANSLATION));
+  }
   return d.surahs[n - 1];
 }
 

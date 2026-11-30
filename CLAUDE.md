@@ -1031,6 +1031,17 @@ save to gallery / share sheet; offline audio cache; settings.
       `public/i/index.html`: the store listing when `public/i/stores.json` says so (Android an intent with the Play page as
       fallback, iPhone the App Store), else the web app on the route; desktop always the web. The service worker leaves
       `i/` and `.well-known/` alone. Flip `stores.json` (web deploy only) when the app is live in each store
+- [x] Lighter installs (owner decision 2026-11-30, thread "Shrink app download by deferring fonts"): the APK and iPhone app
+      leave out mushaf page fonts 4–604, the translations other than English (`data/tr/`) and the hadith lists other than
+      English and Arabic (`scripts/late-files.sh DIST [fonts]`, built with `VITE_LATE_FILES=1`; the Play bundle keeps its
+      font asset pack and drops only the data). `src/data/lateFiles.ts` downloads them from Cloudflare (else the site) into
+      Directory.Data `late/` (`.part` then rename, so a cut download restarts that file; data files under
+      `data-{version}/`), `src/data/lateBoot.ts` starts from the first screen: pages nearest the reader first (mushafDownload.ts,
+      3 at a time in idle moments, any connection, Data Saver respected), then the reader's translation and hadith list.
+      A page not on the phone yet with no connection is drawn in the bundled KFGQPC Hafs font (`.mushaf-page.fallback`,
+      `fallbackWords()`: the bundled text's words on the page's lines, never cut; the 10 `UNEVEN` ayat shared out in order)
+      and swaps to its own font on `page-font-kept`. A missing translation falls back to Saheeh International, a missing
+      hadith list to English. APK 143 MB → ~35 MB
 - [ ] Tauri Windows build; Play Store signing
 
 ### Phase 2 — practice

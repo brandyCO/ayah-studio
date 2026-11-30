@@ -6,9 +6,9 @@ import { bookmarks, removeBookmark, toggleBookmark } from '../data/bookmarks';
 import { icon } from './icons';
 import { draftHash, listDrafts } from '../data/drafts';
 import { addRecentPage } from '../data/history';
-import { loadMeta, surahTranslation } from '../data/quran';
+import { loadMeta, surahText, surahTranslation } from '../data/quran';
 import { todaysAyah } from '../data/daily';
-import { loadMushaf, loadMushafPage, loadPageFont, PAGE_COUNT, peekMushaf, releasePageFonts, surahFirstPage, type Mushaf, type MushafLine } from '../data/mushaf';
+import { fallbackWords, lateFont, loadMushaf, loadMushafPage, loadPageFont, PAGE_COUNT, peekMushaf, releasePageFonts, surahFirstPage, type Mushaf, type MushafLine } from '../data/mushaf';
 import { keepWholeMushaf, unmetered } from '../data/mushafDownload';
 import { FONT_PACK, packWaiting } from '../data/fontPack';
 import { isNative } from '../native';
@@ -436,17 +436,40 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       m.pages[p - 1] ??= r.page;
     });
   }
+  /** Words of each segment for a page drawn in the bundled font (its own font not on the phone yet, offline). */
+  async function fallbackLines(p: number): Promise<HTMLElement[]> {
+    const pg = mushaf.pages[p - 1];
+    const surahs = [...new Set(pg.lines.flatMap((l) => (l[0] === 'h' || l[0] === 'b' ? [] : (l as Seg[]).map((x) => x[0]))))];
+    const [texts] = await Promise.all([
+      Promise.all(surahs.map(async (s) => [s, await surahText(s)] as const)).then((x) => new Map(x)),
+      document.fonts.load('30px UthmanicHafs').catch(() => []), // measured by fit(): the face must be in first
+    ]);
+    const words = fallbackWords(pg, mushaf.segStart, (s, a) => texts.get(s)?.[a - 1] ?? '');
+    return pg.lines.map((l) => {
+      if (l[0] === 'h' || l[0] === 'b') return line(l);
+      return h('div', { class: 'mp-line text' }, ...(l as Seg[]).flatMap((seg) => (words.get(seg) ?? [])
+        .map(({ w, p: pos }) => h('span', { class: 'w', 'data-s': String(seg[0]), 'data-a': String(seg[1]), 'data-p': String(pos) }, w))));
+    });
+  }
   function buildPage(p: number): Promise<HTMLElement> {
     if (!building.has(p)) {
       let fontOk = true;
+      let fallback = false;
       const pr = Promise.all([
-        loadPageFont(p).catch(() => { fontOk = false; toast(t('mushaf.fontFailed')); }),
+        loadPageFont(p).catch(() => {
+          // The lighter apps: this page's font has not downloaded yet and cannot be fetched now → the bundled font.
+          if (lateFont(p)) fallback = true;
+          else { fontOk = false; toast(t('mushaf.fontFailed')); }
+        }),
         mushaf.pages[p - 1] ? null : pageData(p),
       ])
-        .then(() => {
-          const el = h('div', { class: `mushaf-page${p <= 2 ? ' opening' : ''}`, dir: 'rtl', lang: 'ar', 'data-page': String(p) });
-          el.style.fontFamily = `qcf-p${p}`;
-          el.replaceChildren(...mushaf.pages[p - 1].lines.map(line));
+        .then(async () => {
+          const el = h('div', { class: `mushaf-page${p <= 2 ? ' opening' : ''}${fallback ? ' fallback' : ''}`, dir: 'rtl', lang: 'ar', 'data-page': String(p) });
+          if (fallback) el.replaceChildren(...await fallbackLines(p));
+          else {
+            el.style.fontFamily = `qcf-p${p}`;
+            el.replaceChildren(...mushaf.pages[p - 1].lines.map(line));
+          }
           built.set(p, el);
           if (!fontOk) building.delete(p); // try again next time
           return el;
@@ -455,6 +478,29 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     }
     return building.get(p)!;
   }
+  // A page shown in the bundled font gets its own font the moment it is downloaded (lateFiles.ts).
+  const onFontKept = (e: Event) => {
+    const p = (e as CustomEvent<number>).detail;
+    if (!built.get(p)?.classList.contains('fallback')) return;
+    const swap = () => {
+      if (panning || animating) { window.setTimeout(() => idle(swap), 400); return; }
+      if (!built.get(p)?.classList.contains('fallback')) return;
+      const old = built.get(p)!;
+      building.delete(p);
+      built.delete(p);
+      void buildPage(p).then((el) => {
+        if (!old.isConnected) return;
+        el.className = old.className.replace(' fallback', '');
+        el.style.transform = old.style.transform;
+        old.replaceWith(el);
+        fit(el);
+        sel.repaint();
+        paintPlaying();
+      });
+    };
+    idle(swap);
+  };
+  window.addEventListener('page-font-kept', onFontKept);
 
   const W = () => view.clientWidth + 16; // a page width plus a small gap between the sheets
   function place() {
@@ -787,7 +833,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   // Open on the real page, not its placeholder. In the Play build a page whose font is still in the asset pack opens
   // on the preparing card at once instead of waiting.
   const first = buildPage(page).catch(() => {});
-  await (FONT_PACK ? Promise.race([first, new Promise((r) => setTimeout(r, 500))]) : first);
+  await (FONT_PACK || lateFont(page) ? Promise.race([first, new Promise((r) => setTimeout(r, 500))]) : first);
   layout();
   replayPosition(); // listening from another screen: back on the page being recited
   void loadPageFont(page).then(() => requestAnimationFrame(() => perfLaunch('mushaf page')), () => {});
@@ -872,6 +918,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     detachPlayer(); // the recitation carries on (the bar moves above the tab bar)
     if (mount === mounts) document.body.classList.remove('mushaf-mode', 'listening', 'tabs-up', 'mushaf-wide');
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('page-font-kept', onFontKept);
     window.removeEventListener('resize', onResize);
   };
 }

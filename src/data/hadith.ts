@@ -13,6 +13,7 @@
 import { Capacitor } from '@capacitor/core';
 import { PUBLIC_URL } from '../cloud/config';
 import { FILES, timedFetch } from '../net';
+import { LATE_FILES, fetchLate } from './lateFiles';
 import { lang } from '../i18n';
 
 export type NoteHadith = [id: number, text: string, source: string];
@@ -55,10 +56,14 @@ export async function hadithLang(): Promise<string> {
   return have.en ? 'en' : 'ar';
 }
 
+/** Hadith lists inside the apps (the rest come after the install; android.yml / ios.yml / release.yml keep these). */
+export const BUNDLED_HADITH = ['en', 'ar'];
 const lists = new Map<string, Promise<NoteHadith[]>>();
 export function noteHadiths(code: string): Promise<NoteHadith[]> {
   if (!lists.has(code)) {
-    const p = fetch(`./data/hadith/${code}.json`).then((r) => r.json()).then((d) => (d.n ?? []) as NoteHadith[]);
+    // The apps carry English and Arabic; the other languages' lists download after the install (lateFiles.ts).
+    const get = LATE_FILES && !BUNDLED_HADITH.includes(code) ? fetchLate(`data/hadith/${code}.json`) : fetch(`./data/hadith/${code}.json`);
+    const p = get.then((r) => r.json()).then((d) => (d.n ?? []) as NoteHadith[]);
     p.catch(() => lists.delete(code));
     lists.set(code, p);
   }
@@ -108,8 +113,9 @@ export function hadithFor(list: NoteHadith[], date: Date, k: number): NoteHadith
 
 /** Hadith of the day: the same order walked from its end, so it rarely meets the day's prayer hadiths. */
 export async function hadithOfDay(date = new Date()): Promise<{ code: string; h: NoteHadith } | null> {
-  const code = await hadithLang();
-  const list = await noteHadiths(code);
+  let code = await hadithLang();
+  let list = await noteHadiths(code);
+  if (!list.length && code !== 'en') list = await noteHadiths((code = 'en')); // not downloaded yet, offline
   if (!list.length) return null;
   const o = order();
   return { code, h: list[perm(list.length, o.seed)[pos(-1 - (dayNo(date) - o.start), list.length)]] };

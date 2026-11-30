@@ -324,6 +324,8 @@ if (isNative()) void import('./ui/notifTap').then((m) => m.watchNotifTaps());
 if (isNative()) later(() => void import('./ui/widgets').then((m) => m.initWidgets())); // streak, tasbih, prayer widgets
 if (isNative()) later(() => void import('./ui/nudges').then((m) => m.initNudges())); // the evening flame reminder
 setupOffline();
+// The lighter apps: mushaf pages, translations and hadith lists download from the first screen (src/data/lateBoot.ts).
+if (isNative() && import.meta.env.VITE_LATE_FILES === '1') later(() => void import('./data/lateBoot').then((m) => m.startLate()));
 // Problem reports made offline go out now (src/ui/report.ts).
 later(() => setTimeout(() => { try { if (localStorage.getItem('feedbackQueue')) void import('./ui/feedback').then((m) => m.flushFeedback()); } catch { /* ignore */ } }, 4000));
 later(() => setTimeout(() => { try { if (localStorage.getItem('reportQueue')) void import('./ui/report').then((m) => m.flushReports()); } catch { /* ignore */ } }, 3000));
