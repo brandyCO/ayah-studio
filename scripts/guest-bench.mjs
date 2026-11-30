@@ -187,6 +187,12 @@ await scenario('profile open', { signed: true, prep: async (p) => {
     requestAnimationFrame(look);
   }));
   await p.waitForTimeout(1200);
+  if (SHOT && process.env.SWITCHES) {
+    // Your own "What others see" switches, one turned off (the page shows it dimmed).
+    await p.evaluate(() => { const b = document.querySelector('dialog.fr-page[open] .fr-mine .fr-show.on:nth-of-type(2)') ?? document.querySelector('dialog.fr-page[open] .fr-mine .chips:last-child .chip:nth-of-type(2)'); b?.click(); b?.scrollIntoView({ block: 'center' }); });
+    await p.waitForTimeout(500);
+    await p.screenshot({ path: `${SHOT}/profile-switches.png` });
+  }
   const c = await p.evaluate(() => new Promise((ok) => {
     const t0 = performance.now();
     history.back();
