@@ -653,7 +653,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     const art = jolt?.querySelector<HTMLElement>('.ck-art');
     const lid = jolt?.querySelector<SVGElement>('.ck-lid');
     const mouth = jolt?.querySelector<SVGElement>('.ck-mouth');
-    const crackOn = [epic ? chestBox : null, mouth, jolt?.querySelector<SVGElement>('.cel-crack .seam')].filter((n): n is HTMLDivElement | SVGElement => !!n);
+    const crackOn = [mouth, jolt?.querySelector<SVGElement>('.cel-crack .seam')].filter((n): n is SVGElement => !!n);
     const beam = stage.querySelector<HTMLElement>('.cel-chest-beam');
     // Almost: the lid flies up, light floods out, and it slams shut again.
     // Positions are read in the tap before anything changes (a read after a change makes the phone redo every style).
@@ -680,6 +680,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       me?.face('wow', 1100);
       later(470, () => {
         // Slammed shut: the whole chest squashes and the room shakes a little.
+        joltOther = true;
         squash(jolt!, 0.32, { stiffness: 420, damping: 12 });
         own(stage);
         stage.animate([{ translate: '0 0' }, { translate: '-4px 2px' }, { translate: '3px -1px' }, { translate: '-1px 0' }, { translate: '0 0' }], { duration: 240 });
@@ -739,11 +740,30 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
         });
       }
     };
+    // Where the jolt has got to, worked out from its own keyframes and timing: asking the browser
+    // (getComputedStyle) made a slow phone restyle the whole moment at the start of every tap.
+    type Pose = [number, number, number, number]; // translateY px, rotate deg, scale x, scale y
+    const poseCss = ([ty, r, sx, sy]: Pose) => `translateY(${ty.toFixed(2)}px) rotate(${r.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+    let joltAnim: Animation | null = null, joltKeys: number[][] = [], joltAt: Pose = [0, 0, 1, 1], joltOther = false;
+    const joltPose = (): string => {
+      if (joltOther) { joltOther = false; joltAnim = null; joltAt = [0, 0, 1, 1]; return takeOver(jolt!); }
+      const t = joltAnim?.playState === 'running' ? joltAnim.effect?.getComputedTiming().progress : null;
+      joltAt = [0, 0, 1, 1];
+      if (t != null) {
+        let i = 1;
+        while (i < joltKeys.length - 1 && joltKeys[i][0] < t) i++;
+        const [o0, ...a] = joltKeys[i - 1], [o1, ...b] = joltKeys[i];
+        const f = o1 > o0 ? Math.min(1, Math.max(0, (t - o0) / (o1 - o0))) : 1;
+        joltAt = a.map((v, j) => v + (b[j] - v) * f) as Pose;
+      }
+      own(jolt!);
+      return poseCss(joltAt);
+    };
     const tapChest = (x: number | null, y: number | null) => {
       if (isOpen) return;
       // Where the chest has got to, read first, while nothing has changed since the last frame (read after the
       // changes below, it made the browser restyle the moment mid-tap).
-      const pose0 = takeOver(jolt!);
+      const pose0 = joltPose();
       taps++;
       const now = performance.now();
       // Uneven: some taps crack it a lot, some barely; quick taps in a row a little more.
@@ -771,14 +791,15 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       const a = (5 + tier) * (0.6 + 0.6 * p) * (0.85 + Math.random() * 0.3);
       const side = Math.random() < 0.5 ? -1 : 1;
       // From wherever the last jolt has got to, so a quick tap never jumps (and one move at a time on the layer).
-      jolt!.animate([
-        { transform: pose0 },
-        { transform: 'translateY(5px) scale(1.1, .88)', offset: 0.14 },
-        { transform: `translateY(${-10 - p * 16}px) rotate(${-a * side}deg) scale(.95, 1.07)`, offset: 0.4 },
-        { transform: `translateY(-3px) rotate(${a * 0.8 * side}deg)`, offset: 0.62 },
-        { transform: `rotate(${-a * 0.35 * side}deg)`, offset: 0.82 },
-        { transform: 'none' },
-      ], { duration: 440 + tier * 30 - p * 60, easing: 'ease-out' });
+      joltKeys = [
+        [0, ...joltAt],
+        [0.14, 5, 0, 1.1, 0.88],
+        [0.4, -10 - p * 16, -a * side, 0.95, 1.07],
+        [0.62, -3, a * 0.8 * side, 1, 1],
+        [0.82, 0, -a * 0.35 * side, 1, 1],
+        [1, 0, 0, 1, 1],
+      ];
+      joltAnim = jolt!.animate(joltKeys.map(([offset, ...q], i) => ({ offset, transform: i ? poseCss(q as Pose) : pose0 })), { duration: 440 + tier * 30 - p * 60, easing: 'ease-out' });
       if (!doAlmost && lid) own(lid);
       if (!doAlmost) lid?.animate([{ translate: '0 0', rotate: '0deg' }, { translate: `0 ${((-2 - p * 7) / 0.76).toFixed(2)}%`, rotate: `${-2 - p * 5}deg`, offset: 0.4 }, { translate: '0 0', rotate: '0deg' }], { duration: 420 });
       const lit = done ? paths.length : Math.min(paths.length - 1, Math.ceil(p * paths.length));
