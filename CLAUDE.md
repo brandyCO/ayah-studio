@@ -2884,6 +2884,15 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       START bubble shows the streak (dim until today's flame is lit), reviews wear their Hifz badge; transform / opacity only,
       held while a sheet covers the path, still in old-phone mode and with reduced motion. `scripts/speed-bench.mjs` takes
       `TABS=` and `LITE=` and reports each tab switch's longest task
+- [x] **Voice gate, page lessons, hifz goal, path scenes** (owner 2026-11-30, PR #355): where the phone hears Arabic
+      (`followSupported()`, microphone allowed), ayat count as memorised only after a "from memory" step the voice
+      followed to its last word (`heardAll` in lesson.ts), and the grade is capped by what it heard; elsewhere the learner's
+      own check counts and a Hifz badge does not climb above its tier until a review is heard (`reciteWhole(…, voiced)`,
+      `held`). Read's bar → **Memorise this page** (every ayah on the page, no selection cap; a page of two surahs asks
+      which part). **Hifz goal** (`src/data/hifzGoal.ts`, `openHifzGoal()` in hifzToday.ts): what (Juz 'Amma / a surah / a
+      juz / the whole Quran), minutes a day (5–45 → lessons goal 1–3), lesson size, and "you will hold … by about {date}"
+      (2 / 3 / 4.5 min an ayah by surah length); asked once when Goals first shows, then "Edit hifz goal" on the card.
+      Each surah's scene beside its path steps (its motif; grey and still while locked, its colour and floating once reached)
 - [ ] Tested by the owner on the phone (the path, a lesson with audio, quick tasmi', reviews)
 - [ ] Next (plan doc "Learn tab: the 114 trees"): Mukhtasar fruit lessons (licence first), gardens sized by pages with
       joined juz (Al-Baqarah 1–3), tree close-up, Light buys decorations only

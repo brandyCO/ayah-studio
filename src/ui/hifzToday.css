@@ -33,3 +33,30 @@
 .ht-row.page .ht-go { --hc: #12a594; --he: #0a7568; }
 .ht-row.done .ht-go { display: none; }
 .ht-finish { margin: 0; text-align: center; }
+
+/* The hifz goal (openHifzGoal): what, minutes a day, lesson size, and the date that follows. */
+.ht-edit { justify-self: start; }
+.hg { max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; }
+.hg h3 { margin: 16px 0 8px; font: 800 15px var(--ui-round); color: var(--muted); }
+.hg-opts { display: grid; gap: 8px; }
+.hg-opt-wrap { display: grid; gap: 8px; }
+.hg-opt {
+  display: grid; text-align: start; padding: 10px 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--card); color: var(--text);
+  box-shadow: 0 3px 0 var(--line); cursor: pointer; font: inherit;
+}
+.hg-opt.on { border-color: #17a273; background: color-mix(in srgb, #17a273 10%, var(--card)); box-shadow: 0 3px 0 #17a273; }
+.hg-opt-t { display: grid; gap: 2px; }
+.hg-opt-t b { font: 900 16px var(--ui-round); }
+.hg-opt-t span { font: 700 13px var(--ui-round); color: var(--muted); }
+.hg-select { min-height: 44px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); color: var(--text); padding: 0 10px; font: 700 15px var(--ui-round); }
+.hg-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.hg-foot { position: sticky; bottom: calc(-1 * var(--sp-4)); margin: 16px 0 calc(-1 * var(--sp-4)); padding: 10px 0 var(--sp-4); background: var(--card); display: grid; gap: 10px; }
+.hg-promise {
+  margin: 0; padding: 12px 14px; border-radius: 16px; font: 800 15px/1.4 var(--ui-round);
+  background: color-mix(in srgb, #4caf2a 14%, var(--card)); color: var(--text);
+}
+.hg-save {
+  width: 100%; min-height: 52px; border: 0; border-radius: 16px; background: #4caf2a; color: #fff; font: 900 17px var(--ui-round);
+  box-shadow: 0 5px 0 #3b8f1f; cursor: pointer;
+}
+.hg-save:active { translate: 0 4px; box-shadow: 0 1px 0 #3b8f1f; }
