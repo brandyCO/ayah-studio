@@ -6,7 +6,10 @@
 //   important day"): a tile per weekday, smaller prizes, Friday's the biggest chest. A day not opened fades (missed);
 //   Friday's is always there. A week joined midway shows its earlier days as not counted.
 // Prizes are credited once each (Light as a journey claim, pieces as shop entries), so two phones never double them.
-// State in localStorage `weekGift` (synced like every key).
+// State in localStorage `weekGift` (synced like every key). Signed in, each tile taken is also recorded on the account
+// (Supabase `week_gift_claims`, src/together/weekGiftAccount.ts; Marwan 2026-11-30): the calendar is read from there
+// before it is shown (`applyAccount()`) and a tile is taken there first, so another phone, a reinstall or a cleared
+// phone never takes the same day again.
 import { addDays, claimGoal } from './journey';
 import { dayKey } from './readLog';
 import { shopAdd, shopHas } from './garden';
@@ -118,6 +121,39 @@ export function giftView(): GiftView {
     return i === now ? 'today' : i < now ? 'missed' : 'later';
   });
   return { first: false, prizes: WEEK, states, ready: states[now] === 'today', at: now };
+}
+
+/** Today's tile's claim id (`wg:0:{day}` in the first week, `wg:{saturday}:{weekday}` after), null when taken. */
+export function giftId(): { id: string; day: string } | null {
+  const v = giftView();
+  if (!v.ready) return null;
+  return { id: v.first ? `wg:0:${v.at + 1}` : `wg:${saturday()}:${v.at}`, day: today() };
+}
+
+/** Brings this phone's calendar in line with what the account has taken (rows from `week_gift_claims_mine`): days
+ *  taken on another phone or before a reinstall show as taken here, never to be taken again. Nothing is credited
+ *  here: what they held reached this account where they were taken (journey claims sync). */
+export function applyAccount(rows: { gift: string; day: string }[]) {
+  const s = load();
+  let n = { ...s };
+  const first = rows.map((r) => ({ n: Number(/^wg:0:([1-7])$/.exec(r.gift)?.[1] ?? 0), day: r.day })).filter((r) => r.n);
+  const weekly = rows.map((r) => ({ m: /^wg:(\d{4}-\d{2}-\d{2}):([0-6])$/.exec(r.gift), day: r.day })).filter((r) => r.m);
+  const top = first.reduce((a, r) => (r.n > a.n ? r : a), { n: 0, day: '' });
+  if (top.n > n.got && !n.old) {
+    n = { ...n, got: top.n, last: top.day, from: n.from ?? first.reduce((a, r) => (r.day < a ? r.day : a), top.day) };
+    if (top.n === 7 && !n.wfrom) n.wfrom = addDays(top.day, 1);
+  } else if (!first.length && weekly.length && !n.old && n.got < 7) {
+    // The account is past its first week (it took weekly tiles): so is this phone.
+    n = { ...n, got: 7, old: true, from: n.from ?? today(), wfrom: weekly.reduce((a, r) => (r.day < a ? r.day : a), weekly[0].day) };
+  }
+  const wk = saturday();
+  const mine = weekly.filter((r) => r.m![1] === wk).map((r) => Number(r.m![2]));
+  if (mine.length) {
+    const had = n.wk === wk ? n.taken ?? [] : [];
+    const taken = [...new Set([...had, ...mine])].sort();
+    if (taken.length !== had.length) n = { ...n, wk, taken };
+  }
+  if (JSON.stringify(n) !== JSON.stringify(s)) save(n);
 }
 
 /** Takes today's gift: credits it and marks its tile. Null when today's is already taken. */
