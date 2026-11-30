@@ -528,6 +528,10 @@ export function createPlayer(o: PlayerHooks) {
     else stop();
   });
 
+  // Safari / iPhone (Audio Session API, iOS 16.4+): a recitation is playback, so it keeps playing with the screen
+  // locked or the app in the background, and ignores the silent switch.
+  const as = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+  if (as) try { as.type = 'playback'; } catch { /* older WebKit */ }
   if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('play', () => toggle());
     navigator.mediaSession.setActionHandler('pause', () => toggle());
