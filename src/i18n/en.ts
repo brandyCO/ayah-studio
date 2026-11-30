@@ -927,6 +927,7 @@ const en = {
   'tb.done': '{n} done ✓',
   'tb.undo': 'Undo',
   'tb.hint': 'Tap the circle to count. Counted for today on this device.',
+  'tb.pic': 'Picture',
   'wk.title': 'Your week',
   'wk.sub': 'Since Saturday, compared with last week',
   'wk.monday': 'Last week: {pages} pages and {dhikr} dhikr. A new week begins',

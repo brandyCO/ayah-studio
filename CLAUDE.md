@@ -2655,6 +2655,23 @@ duas/reflections section in Me.
       → Ranks league, the Notifications log's phone notes → each entry's own screen (`NView.to` in `notifText.ts`), the streak
       widget → streak, the lock-screen prayer line → prayer. Still pictures only (no running effects)
 
+- [x] Tasbih picture (owner request 2026-11-30, after video samples in the thread "Design growing tasbih pictures"): behind the
+      tasbih counter a real nature photo paints in, **one soft brush stroke per count**, over the counter's own background;
+      the goal lays the last stroke and the untouched photo is complete (no motion on the photo, no flashes; a goal over 400
+      paints a stroke every few counts). `src/ui/tasbihPicture.ts`: strokes grow outward from the centre along the painted
+      edge, a 270×480 mask scaled up, drawn only while a stroke moves (cheap on weak phones; reduced motion → no animation).
+      One photo per dhikr per day, random from 58 (`public/backgrounds/tasbih/`, Pexels, no people, 1080×1920 WebP, credits in
+      `public/backgrounds/CREDITS.md`; the hadith card's photos included, cropped full screen), the same strokes on reopening
+      that day (seeded); undo / another dhikr redraw at once. Text keeps a halo in the background colour (both themes).
+      Picture button in the top bar turns it off (localStorage `tasbihPicOff`, device-only; string `tb.pic`, 30 languages)
+      **Light on slow phones** (owner condition 2026-11-30, "super light and smooth on all kinds of phones"): the photo is a
+      plain `<img>` and a 270×480 cover canvas painted with the counter's own background lies over it; a tap erases a few
+      soft dabs from the cover (nothing full-screen is redrawn), the goal fades the cover by CSS opacity. While the counter
+      is open the screen behind it is skipped (`body > .tb-behind`, content-visibility) and Me holds its repaints until it
+      closes (`tasbih-closed`); the picture is set up a frame after the counter shows; the stroke plan is one numeric sort
+      (400 strokes 165 → ~8 ms). Tapping 33 times, 3 a second: 6× CPU 13 → 58 fps, 12× CPU 49 fps (52 without the picture),
+      lite mode the same
+
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
 - [x] Tab bar **Read · Learn · Create · Me**: Listen left the bar (▶ in the mushaf's top bar `mushaf.listen`, ▶ on a
