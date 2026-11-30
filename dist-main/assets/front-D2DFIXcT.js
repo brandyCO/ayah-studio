@@ -1,0 +1,1 @@
+import{t as e}from"./front-D6Fu-raa.js";export{e as fe};

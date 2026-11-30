@@ -1,0 +1,265 @@
+/* Friends on Ranks (friends.ts): profiles, friend cards, the invite. Characters stand side by side; on fire together
+   (powerUp.css .pu-mini) while both earned points today. */
+.fr-sheet .sheet-head h2 { font-weight: 900; }
+.fr-prof { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-bottom: 8px; text-align: center; }
+.fr-pair { position: relative; display: grid; place-items: end center; height: 210px; width: 100%;
+  background: radial-gradient(60% 50% at 50% 92%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); border-radius: 18px; }
+.fr-pair .pu-mini { height: 100%; }
+.fr-pair .pu-body { left: 14%; width: 72%; }
+.fr-pair.discs { display: flex; gap: 18px; align-items: center; justify-content: center; height: 120px; }
+.fr-pair.discs.on > * { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rw-n3) 70%, transparent)); }
+.fr-solo { height: 180px; aspect-ratio: 200 / 262; position: relative; }
+.fr-solo .fg-actor { position: relative; width: 100%; }
+.fr-who { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fr-who h3 { margin: 0; font-size: 22px; font-weight: 900; }
+.fr-streak { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 16px; text-align: start;
+  background: color-mix(in srgb, var(--rw-n2) 10%, var(--card, transparent)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rw-n2) 30%, transparent); }
+.fr-streak.on { background: color-mix(in srgb, var(--rw-n2) 22%, var(--card, transparent)); }
+.fr-streak b { display: block; font-weight: 900; }
+.fr-streak small { color: var(--muted); }
+.fr-flame, .fr-mini-flame { display: inline-grid; place-items: center; flex: none; }
+.fr-mini-flame { vertical-align: -3px; margin-inline-end: 4px; }
+.fr-stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.fr-stat { display: flex; flex-direction: column; align-items: center; min-width: 84px; padding: 8px 10px; border-radius: 14px; background: var(--chip, color-mix(in srgb, var(--fg, #000) 5%, transparent)); }
+.fr-stat b { display: inline-flex; align-items: center; gap: 4px; font-size: 18px; font-weight: 900; }
+.fr-stat b .rk-pts-ic { width: 18px; height: 18px; }
+.fr-stat small { color: var(--muted); font-size: var(--fs-xs); }
+.fr-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.fr-add { min-width: 190px; }
+.fr-badge { padding: 8px 14px; border-radius: var(--r-pill); font-weight: 900; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.fr-remove { color: var(--muted); }
+.fr-mine { width: 100%; }
+.fr-mine .chips { justify-content: center; }
+.fr-help { margin: 0; max-width: 340px; }
+
+/* The Friends tab. */
+.fr-tab { display: flex; flex-direction: column; gap: 12px; }
+.fr-tab h3 { margin: 0 0 6px; font-size: var(--fs-s); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.fr-ask { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--card); margin-bottom: 6px; }
+.fr-ask-name { flex: 1; font-weight: 700; }
+.fr-cards { display: flex; flex-direction: column; gap: 10px; }
+.fr-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border: 0; border-radius: 18px; font: inherit; color: inherit; text-align: start;
+  background: var(--card); box-shadow: 0 3px 0 color-mix(in srgb, var(--fg, #000) 10%, transparent); cursor: pointer; }
+.fr-card.on { background: color-mix(in srgb, var(--rw-n2) 14%, var(--card)); box-shadow: 0 3px 0 color-mix(in srgb, var(--rw-n1) 45%, transparent); }
+.fr-card:active { translate: 0 2px; box-shadow: 0 1px 0 color-mix(in srgb, var(--fg, #000) 10%, transparent); }
+.fr-card-pair { flex: none; width: 128px; height: 96px; }
+.fr-card-pair .fr-pair { height: 96px; border-radius: 14px; }
+.fr-card-pair .fr-pair.discs { gap: 4px; }
+.fr-card-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fr-card-txt b { font-size: 17px; font-weight: 900; }
+.fr-card-streak { font-weight: 800; color: var(--rw-n1); }
+.fr-card-txt small { color: var(--muted); }
+.fr-invite { display: flex; align-items: center; gap: 12px; padding: 12px; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 18px;
+  background: transparent; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.fr-invite-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 22px; font-weight: 900; color: #fff; background: var(--accent); flex: none; }
+.fr-invite b { display: block; font-weight: 900; }
+.fr-invite small { color: var(--muted); }
+.fr-empty { text-align: center; }
+.fr-inv-fig { position: relative; width: 120px; aspect-ratio: 200 / 262; margin: 0 auto; }
+.fr-inv-fig .fg-actor { position: relative; width: 100%; }
+.fr-level { display: flex; align-items: center; gap: 8px; width: min(100%, 320px); }
+.fr-level-bar { flex: 1; height: 10px; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--rk, #6c5ce7) 16%, transparent); }
+.fr-level-bar i { display: block; height: 100%; border-radius: inherit; background: var(--rk, #6c5ce7); }
+.fr-level small { white-space: nowrap; font-size: var(--fs-xs); }
+
+/* The profile as a full page (owner 2026-11-11): both characters large on a soft sky, details below. */
+dialog.fr-page { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  color: var(--fg); background: var(--bg); display: flex; flex-direction: column; overflow: hidden; animation: fr-push .3s cubic-bezier(.2, .8, .2, 1); }
+dialog.fr-page::backdrop { background: transparent; }
+/* Opened from any board (Marwan 2026-11-24: it rose like a sheet, then filled the screen): one whole page pushed in
+   from the side, opaque from the first frame, and pushed back out on close (friends.ts). Compositor only. */
+@keyframes fr-push { from { translate: var(--push, 100%) 0; } }
+[dir="rtl"] dialog.fr-page { --push: -100%; }
+.fr-page-top { display: flex; align-items: center; gap: 6px; padding: max(8px, env(safe-area-inset-top)) 12px 6px; }
+.fr-page-top h2 { margin: 0; font-size: 20px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-back { font-size: 30px; line-height: 1; width: 44px; height: 44px; }
+.fr-page-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px max(24px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.fr-stage { width: 100%; max-width: 520px; display: grid; place-items: center;
+  background: radial-gradient(70% 60% at 50% 88%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%), linear-gradient(to bottom, color-mix(in srgb, #6c5ce7 10%, transparent), transparent);
+  border-radius: 24px; padding: 8px 0; }
+.fr-stage .fr-pair { height: min(44vh, 380px, calc((min(100vw, 520px) - 32px) * .74)); background: none; }
+.fr-stage .fr-pair.discs { height: 200px; gap: 28px; }
+.fr-stage .fr-solo { height: min(36vh, 300px); }
+.fr-info { width: 100%; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.fr-info .fr-who h3 { font-size: 26px; }
+.fr-mine h3 { margin: 6px 0 2px; font-size: var(--fs-s); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.fr-stat.off { opacity: .35; }
+.fr-acts-wait { display: block; height: 44px; }
+.fr-ask { transition: opacity .2s, translate .2s; }
+.fr-ask.gone { opacity: 0; translate: 0 -6px; pointer-events: none; height: 0; padding-block: 0; margin: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { dialog.fr-page { animation: none; } }
+/* Challenge a friend from their card (src/ui/challenges.ts). */
+.fr-card-wrap { position: relative; }
+.fr-card-wrap .fr-card { padding-bottom: 52px; }
+.fr-ch-btn { position: absolute; z-index: 1; bottom: 12px; inset-inline-end: 12px; white-space: nowrap; min-height: 34px; padding: 4px 14px; font-size: 14px; }
+.fr-ch { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Friends' news: milestones of the week, one MashaAllah each (no chat) */
+.fn-news { display: grid; gap: 8px; margin: 4px 0 16px; }
+.fn-news h3 { margin: 6px 0 0; font-size: var(--fs-s); color: var(--muted); }
+.fn-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; background: var(--card);
+  border: 2px solid var(--line); border-bottom-width: 4px; }
+.fn-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+.fn-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-what { display: flex; align-items: center; gap: 5px; font-size: var(--fs-s); flex-wrap: wrap; }
+.fn-what small { color: var(--muted); }
+.fn-ic { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; }
+.fn-ic.big { width: 44px; height: 44px; }
+
+.fn-cheer { flex: none; font-weight: 700; }
+.fn-cheer.on { background: color-mix(in srgb, #f59f00 18%, var(--card)); border-color: #f59f00; color: inherit; opacity: 1; }
+.fn-cheer.pop { animation: fn-pop .45s var(--ease-spring); }
+@keyframes fn-pop { 40% { scale: 1.14; } }
+@media (prefers-reduced-motion: reduce) { .fn-cheer.pop { animation: none; } }
+
+/* Reading now: a soft live dot while a friend is in the mushaf */
+.fr-live { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 700; color: #12a594; }
+.fr-live i { width: 8px; height: 8px; border-radius: 50%; background: #12a594; box-shadow: 0 0 0 0 color-mix(in srgb, #12a594 60%, transparent);
+  animation: fr-live 1.8s ease-out infinite; }
+@keyframes fr-live { to { box-shadow: 0 0 0 8px transparent; } }
+@media (prefers-reduced-motion: reduce) { .fr-live i { animation: none; } }
+/* Report / Block (App Store guideline 1.2). */
+.fr-page-top .fr-more { margin-inline-start: auto; font-size: 22px; font-weight: 900; }
+.fr-why { flex-wrap: wrap; margin: 4px 0 10px; }
+.fr-report-note { display: block; width: 100%; box-sizing: border-box; min-height: 84px; padding: 10px 12px; border-radius: 14px;
+  border: 2px solid var(--line, rgba(0,0,0,.12)); background: var(--card, transparent); color: inherit; font: inherit; resize: vertical; margin-bottom: 12px; }
+.fr-report-note + .primary { display: block; width: 100%; }
+.primary.fr-block-go { background: #d64545; border-color: #a83232; color: #fff; }
+.fr-blocked-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
+.fr-blocked-row span { font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Profiles like Duolingo (owner 2026-11-18): the player in their own room, flag, followers · following, badges. */
+.flag-img { display: inline-block; vertical-align: -0.12em; margin-inline-end: 6px; border-radius: 3px; object-fit: cover; flex: none;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg, #000) 14%, transparent); }
+.fr-stage .fr-room { display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: 22px; overflow: hidden; cursor: pointer; }
+.fr-stage .fr-room .rm-scene { border-radius: 22px; box-shadow: none; }
+.fr-stage:has(.fr-room) { padding: 0; background: none; }
+.fr-who h3 { display: inline-flex; align-items: center; gap: 0; }
+.fr-counts { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.fr-count { display: flex; flex-direction: column; align-items: center; min-width: 96px; padding: 6px 14px; border: 0; border-radius: 14px; font: inherit; color: inherit;
+  background: var(--chip, color-mix(in srgb, var(--fg, #000) 5%, transparent)); cursor: pointer; }
+.fr-count b { font-size: 18px; font-weight: 900; }
+.fr-count small { color: var(--muted); font-size: var(--fs-xs); }
+.fr-back-pill { padding: 4px 10px; border-radius: var(--r-pill); font-size: var(--fs-xs); font-weight: 800; color: var(--rk, #6c5ce7);
+  background: color-mix(in srgb, var(--rk, #6c5ce7) 12%, transparent); }
+.fr-follow { min-width: 160px; }
+.fr-following { font-weight: 800; }
+.fr-add svg { margin-inline-end: 4px; }
+.fr-shelf { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.fr-shelf h3 { margin: 4px 0 0; font-size: var(--fs-s); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.fr-shelf h3 small { text-transform: none; letter-spacing: 0; }
+.fr-shelf-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 10px 12px; border-radius: 18px;
+  background: linear-gradient(to bottom, transparent 62%, color-mix(in srgb, #8a5a2b 22%, transparent) 62%, color-mix(in srgb, #8a5a2b 22%, transparent) 70%, transparent 70%); }
+.fr-shelf.off { opacity: .35; }
+.fr-flag-btn { display: inline-flex; align-items: center; gap: 2px; }
+.fr-follow-list { display: flex; flex-direction: column; }
+.fr-follow-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.08)); }
+.fr-follow-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.fr-follow-who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-drop { width: 36px; height: 36px; font-size: 14px; color: var(--muted); }
+/* The flag picker. */
+.flag-search { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; margin: 4px 0 8px; border-radius: 14px; border: 2px solid var(--line, rgba(0,0,0,.12));
+  background: var(--card, transparent); color: inherit; font: inherit; }
+.flag-list { display: flex; flex-direction: column; max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; }
+.flag-row { display: flex; align-items: center; gap: 4px; padding: 10px 6px; border: 0; border-bottom: 1px solid var(--line, rgba(0,0,0,.06)); background: none;
+  font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.flag-row.on { font-weight: 900; color: var(--rk, #6c5ce7); }
+.flag-row .flag-img { margin-inline-end: 10px; }
+.flag-none { display: inline-block; width: 24px; height: 18px; margin-inline-end: 10px; border-radius: 3px; border: 2px dashed var(--line, rgba(0,0,0,.2)); box-sizing: border-box; }
+.flag-tick { margin-inline-start: auto; }
+
+/* Following (not friends) on the Friends tab */
+.fr-following { display: grid; gap: 6px; margin: 14px 0; }
+.fr-follow-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); text-align: start; width: 100%; }
+.fr-follow-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.fr-follow-txt b { display: flex; align-items: center; gap: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-follow-xp { font-weight: 800; color: #6c5ce7; font-size: .9rem; white-space: nowrap; }
+.fr-new-followers .fr-follow-who { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; background: none; border: 0; padding: 0; text-align: start; color: inherit; }
+.fr-tab > .updated-ago { align-self: flex-end; }
+
+/* Discord-style profile (owner request 2026-11-24): a banner in the league's colour with a slow drift of light (the
+   profile effect), the avatar in its frame breaking over the banner's lower edge, the best badges in a strip, then
+   cards. Motion on transform / opacity only. */
+.fr-page .fr-page-body { padding-top: 0; gap: 12px; }
+.fr-page .fr-page-top { position: absolute; inset: 0 0 auto; z-index: 3; color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
+.fr-page .fr-page-top .icon-btn { color: #fff; background: rgba(0, 0, 0, .22); border-radius: 50%; box-shadow: none; }
+.fr-page .fr-page-top h2 { opacity: 0; }
+.fr-herobox { width: calc(100% + 32px); max-width: 552px; margin: 0 -16px; }
+.fr-herobox:empty { display: none; }
+.fr-hero { position: relative; padding-bottom: 4px; }
+.fr-banner { position: relative; height: calc(150px + env(safe-area-inset-top)); overflow: hidden;
+  background: radial-gradient(90% 120% at 85% 0%, color-mix(in srgb, var(--tc) 75%, #fff) 0, transparent 55%),
+    linear-gradient(160deg, color-mix(in srgb, var(--tc) 85%, #1b1040), color-mix(in srgb, var(--tc) 35%, #120a30)); }
+.fr-khatam { position: absolute; inset: 0; opacity: .16;
+  background: conic-gradient(from 22.5deg, #fff 0 12.5%, transparent 0 25%, #fff 0 37.5%, transparent 0 50%, #fff 0 62.5%, transparent 0 75%, #fff 0 87.5%, transparent 0) 0 0 / 46px 46px;
+  -webkit-mask: radial-gradient(circle at 70% 40%, #000, transparent 75%); mask: radial-gradient(circle at 70% 40%, #000, transparent 75%); }
+.fr-motes { position: absolute; inset: 0; }
+.fr-motes i { position: absolute; left: var(--x); bottom: -12px; width: 8px; height: 8px; border-radius: 50%; opacity: 0; scale: var(--s);
+  background: radial-gradient(circle, #fff 0 25%, color-mix(in srgb, var(--tc) 60%, #ffe9a8) 45%, transparent 70%);
+  animation: fr-mote 5.5s var(--d) linear infinite; }
+@keyframes fr-mote { 0% { translate: 0 0; opacity: 0; } 15% { opacity: .9; } 80% { opacity: .7; } 100% { translate: 14px -170px; opacity: 0; } }
+.fr-avrow { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin: -62px 16px 0; }
+.fr-av { position: relative; display: grid; place-items: center; width: 124px; height: 124px; border-radius: 50%; flex: none; margin-inline-start: 12px;
+  background: var(--bg); box-shadow: 0 0 0 6px var(--bg); }
+.fr-strip { display: flex; align-items: center; gap: 4px; padding: 6px 8px; margin-bottom: 6px; border-radius: 12px;
+  background: var(--card); box-shadow: 0 2px 0 color-mix(in srgb, var(--fg, #000) 8%, transparent); }
+.fr-strip > * { flex: none; }
+.fr-page .fr-info { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 10px; }
+.fr-box, .fr-page .fr-shelf { width: 100%; padding: 14px; border-radius: 18px; background: var(--card);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--fg, #000) 8%, transparent); }
+.fr-box > h3, .fr-page .fr-shelf > h3 { margin: 0 0 10px; font-size: var(--fs-xs); font-weight: 900; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.fr-main { display: flex; flex-direction: column; gap: 10px; }
+.fr-main .fr-who { align-items: flex-start; }
+.fr-main .fr-who h3 { display: flex; align-items: center; gap: 8px; font-size: 26px; line-height: 1.1; }
+.fr-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fr-main .fr-counts { justify-content: flex-start; }
+.fr-main .fr-level { width: 100%; }
+.fr-main .fr-acts { justify-content: stretch; }
+.fr-main .fr-acts > * { flex: 1; }
+.fr-streakbox .fr-streak { width: 100%; box-shadow: none; }
+.fr-statbox .fr-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+.fr-roombox { padding-bottom: 6px; }
+.fr-roombox .fr-stage { background: none; padding: 0; }
+.fr-roombox .fr-room { width: 100%; }
+.fr-page .fr-shelf-row { justify-content: flex-start; }
+.fr-minebox .fr-mine .chips { justify-content: flex-start; }
+@media (prefers-reduced-motion: reduce) { .fr-motes i { animation: none; opacity: .5; translate: 0 -60px; } }
+html.lite .fr-motes { display: none; }
+.fr-page .fr-shelf { align-items: stretch; }
+.fr-page .fr-shelf-row { padding: 0; background: none; box-shadow: none; }
+/* The whole profile wears its theme, like a Discord profile: deep night tinted with the league's colour, glassy cards. */
+dialog.fr-page.fr-dc, .fr-page.fr-dc.fr-inline { --fg: #fff; --muted: rgba(255, 255, 255, .68); --card: rgba(255, 255, 255, .07); --chip: rgba(255, 255, 255, .09); --bg: color-mix(in srgb, var(--tc, #6c5ce7) 22%, #0f0a1f);
+  color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--tc, #6c5ce7) 30%, #120b26) 0, #0e0a1c 70%); }
+.fr-dc .fr-box, .fr-dc .fr-shelf { background: rgba(10, 6, 24, .42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); -webkit-backdrop-filter: none; }
+.fr-dc .fr-strip { background: rgba(10, 6, 24, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.fr-dc .fr-av { background: color-mix(in srgb, var(--tc, #6c5ce7) 30%, #120b26); box-shadow: 0 0 0 6px color-mix(in srgb, var(--tc, #6c5ce7) 30%, #120b26); }
+.fr-dc .fr-stat, .fr-dc .fr-count { background: rgba(255, 255, 255, .07); color: #fff; }
+.fr-dc .chip { background: rgba(255, 255, 255, .1); color: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, .35); border-color: transparent; }
+.fr-dc .fr-badge { color: #7ff0c8; background: rgba(127, 240, 200, .14); }
+.fr-dc .fr-page-top .icon-btn { border: 0; outline: 0; background: rgba(0, 0, 0, .35); }
+.fr-dc .fr-shelf > h3, .fr-dc .fr-box > h3 { text-align: start; color: rgba(255, 255, 255, .6); }
+.fr-dc .fr-streak { background: rgba(255, 255, 255, .06); color: #fff; }
+.fr-dc .fr-help { color: rgba(255, 255, 255, .55); }
+.fr-dc .fr-khatam { opacity: .09; background-size: 30px 30px; }
+.fr-dc .fr-stat b { font-size: 17px; }
+.fr-dc .fr-stat { padding: 8px 6px; }
+.fr-dc .rk-tier { color: color-mix(in srgb, var(--tc, #6c5ce7) 55%, #fff); font-weight: 900; }
+.fr-dc .fr-page-top { transition: background-color .2s; }
+.fr-dc.scrolled .fr-page-top { background: color-mix(in srgb, var(--tc, #6c5ce7) 22%, #0f0a1f); text-shadow: none; }
+.fr-dc.scrolled .fr-page-top h2 { opacity: 1; transition: opacity .2s; }
+.fr-dc.scrolled .fr-page-top .icon-btn { background: transparent; }
+/* A profile effect over the top of the page (src/ui/deco/effects.ts): it never takes a tap. */
+.fr-fx { position: absolute; top: 0; left: 50%; translate: -50% 0; z-index: 2; pointer-events: none; line-height: 0; }
+.fr-fx .dk-fx { display: block; }
+/* A badge in the banner's strip: its picture has a 20 % margin for the glow (badge.ts badgePic). */
+.fr-bpic { position: relative; display: inline-block; flex: none; width: 26px; height: 26px; }
+.fr-bpic > img { position: absolute; left: -20%; top: -20%; width: 140%; height: 140%; max-width: none; }
+/* The Me tab is your profile (owner 2026-11-30): the same page, drawn in the tab instead of over it. */
+.fr-page.fr-inline { position: relative; display: flex; flex-direction: column; margin: 0 -16px; border-radius: 0 0 28px 28px; overflow: hidden; }
+.fr-inline .fr-page-body { flex: none; overflow: visible; padding-bottom: 16px; }
+.fr-inline .fr-page-top h2 { flex: 1; min-width: 0; }
+.fr-inline .fr-page-top .icon-btn { width: 40px; height: 40px; display: grid; place-items: center; }
+.fr-inline .fr-fx { position: absolute; inset: 0 0 auto; pointer-events: none; }
+.me-prof-in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; align-items: center; }
+.me-prof-in .primary { grid-column: 1 / -1; }
+.me-prof-in p { margin: 2px 0 0; }

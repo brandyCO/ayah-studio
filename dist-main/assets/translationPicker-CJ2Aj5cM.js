@@ -1,0 +1,1 @@
+import{t as e}from"./translationPicker-Bfled9nm.js";export{e as translationList};

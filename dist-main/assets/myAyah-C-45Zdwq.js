@@ -1,0 +1,1 @@
+import{t as e}from"./myAyah-uKNEh9BU.js";export{e as myAyah};

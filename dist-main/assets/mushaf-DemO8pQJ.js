@@ -1,0 +1,1 @@
+import{a as e,c as t,i as n,l as r,n as i,o as a,r as o,s,t as c,u as l}from"./mushaf-XVfHHgDu.js";export{c as PAGE_COUNT,i as keepPageFont,o as keptPageFonts,n as loadMushaf,e as loadMushafPage,a as loadPageFont,s as pageFontKept,t as peekMushaf,r as releasePageFonts,l as surahFirstPage};

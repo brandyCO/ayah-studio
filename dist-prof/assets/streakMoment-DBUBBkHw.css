@@ -1,0 +1,79 @@
+/* Streak milestone scenes (src/ui/milestone.ts), behind the streak moment. Resting style = the end picture. */
+.ms { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.cel-streak > .sm-stage, .cel-streak > .sm-count, .cel-streak > .sm-sub, .cel-streak > .sm-week { position: relative; z-index: 1; }
+.ms-sky { position: absolute; inset: 0; background: linear-gradient(to top, #ffb37a 0%, #f07a8c 22%, #8a4f9c 48%, transparent 78%); opacity: .55; }
+.ms-sun { position: absolute; left: 50%; bottom: 18%; width: 150vmin; aspect-ratio: 1; translate: -50% 50%; display: grid; place-items: center; }
+.ms-disc { position: absolute; width: 22%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff9e0 0 40%, #ffd88a 62%, rgba(255, 190, 110, 0) 72%); }
+.ms-rays { position: absolute; inset: 0; border-radius: 50%; opacity: .45;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 230, 170, .55) 0 5deg, transparent 5deg 15deg);
+  -webkit-mask: radial-gradient(circle, #000 8%, transparent 50%); mask: radial-gradient(circle, #000 8%, transparent 50%); animation: spin 60s linear infinite; }
+.ms-hills { position: absolute; left: -10%; right: -10%; bottom: 0; height: 22%; border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+  background: linear-gradient(to top, #160d24, #2d1b3d); }
+.ms-arc { position: absolute; left: 50%; top: 0; width: min(92vw, 380px); aspect-ratio: 1; translate: -50% 0; margin-top: max(2vh, 8px); }
+.ms-l { position: absolute; width: 11%; translate: -50% -50%; filter: drop-shadow(0 0 8px rgba(255, 200, 110, .8)); }
+.ms-l, .ms-rise { aspect-ratio: 2 / 3; background: center / contain no-repeat; }
+.ms-moon svg { display: block; width: 100%; height: auto; }
+.ms-rise { position: absolute; bottom: -12%; opacity: var(--o); }
+.ms-moon { position: absolute; left: 50%; top: 5%; width: 64px; translate: -50% 0; filter: drop-shadow(0 0 14px rgba(255, 225, 150, .7)); }
+.ms-star { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px rgba(255, 240, 200, .7); }
+.ms.still .ms-rise { bottom: auto; top: calc(10% + var(--o) * 40%); }
+/* Motion (only when not still). */
+.ms:not(.still) .ms-sky { animation: ms-fade 2.4s .3s ease-out both; }
+.ms:not(.still) .ms-sun { animation: ms-sun 3s .3s cubic-bezier(.2, .8, .3, 1) both; }
+.ms:not(.still) .ms-hills { animation: ms-fade 1s ease-out both; }
+.ms:not(.still) .ms-l { animation: ms-lamp .7s calc(1.4s + var(--i) * .16s) cubic-bezier(.2, 1.5, .4, 1) both, ms-bob 3.2s calc(2.6s + var(--i) * .2s) ease-in-out infinite alternate; }
+.ms:not(.still) .ms-rise { animation: ms-rise var(--t) var(--d) cubic-bezier(.3, 0, .6, 1) infinite; }
+.ms:not(.still) .ms-moon { animation: ms-moon 1.6s 1.8s cubic-bezier(.2, 1.2, .4, 1) both; }
+.ms:not(.still) .ms-star { animation: ms-fade .8s calc(2s + var(--i) * .12s) ease-out both, ms-tw 2.4s calc(3s + var(--i) * .3s) ease-in-out infinite alternate; }
+@keyframes ms-fade { from { opacity: 0; } }
+@keyframes ms-sun { from { translate: -50% 95%; opacity: 0; } 30% { opacity: 1; } }
+@keyframes ms-lamp { from { scale: .2; opacity: 0; } }
+@keyframes ms-bob { to { translate: -50% calc(-50% - 5px); } }
+@keyframes ms-rise { 0% { translate: 0 0; opacity: 0; } 12% { opacity: var(--o); } 50% { translate: var(--sw) -60vh; } 88% { opacity: var(--o); } 100% { translate: 0 -118vh; opacity: 0; } }
+@keyframes ms-moon { from { scale: .3; opacity: 0; rotate: -30deg; } }
+@keyframes ms-tw { to { opacity: .35; scale: .7; } }
+/* The streak moment (streakMoment.ts): a plain, calm background so the flame is the only thing that moves; the
+   number, label, week row and button come in on the timeline's classes (.rolled, .labelled, .weeked, .filled, .done). */
+/* The flame's colours follow the theme (rewardPalette). */
+.cel.sx { --sx-o: var(--rw-n1); --sx-num: color-mix(in srgb, var(--rw-n1) 55%, var(--rw-deep2));
+  justify-content: flex-start; gap: 0; padding-top: max(7vh, env(safe-area-inset-top)); color: #3c3c3c;
+  --sx-bg: #ffffff; --sx-grey: #d4d4d4; --sx-grey2: #ececec; --sx-dim: #e5e5e5; --sx-text: #777;
+  background: var(--sx-bg); }
+@media (prefers-color-scheme: dark) {
+  .cel.sx { color: #f1f3f2; --sx-bg: var(--rw-night3); --sx-grey: #39403e; --sx-grey2: #4a524f; --sx-dim: #2a302e; --sx-text: #aab3b0; }
+}
+.sx-stage { position: relative; width: min(84vw, 330px); aspect-ratio: 300 / 400; max-height: 46vh; flex-shrink: 0; }
+.sx-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.sx-count { display: flex; flex-direction: column; align-items: center; margin-top: -4px; }
+.sx-roll { display: grid; overflow: hidden; height: 1.02em; font-size: clamp(76px, 24vw, 110px); line-height: 1; padding-inline: 8px; direction: ltr; }
+.sx-n { grid-area: 1 / 1; font-weight: 1000; letter-spacing: -.02em; font-family: var(--ui-round, inherit); transition: translate .5s cubic-bezier(.3, 1.45, .45, 1), opacity .25s; }
+.sx-n.old { color: var(--sx-grey); }
+.sx-n.new { color: var(--sx-num); translate: 0 100%; opacity: 0; }
+.sx.rolled .sx-n.old { translate: 0 -100%; opacity: 0; transition: translate .22s cubic-bezier(.5, 0, .8, .4), opacity .12s; }
+.sx.rolled .sx-n.new { translate: 0 0; opacity: 1; transition: translate .5s .06s cubic-bezier(.3, 1.45, .45, 1), opacity .15s .06s; }
+.sx-label { font-size: 22px; font-weight: 900; color: var(--sx-num); opacity: 0; translate: 0 10px; transition: opacity .35s, translate .45s cubic-bezier(.2, 1.4, .4, 1); }
+.sx.labelled .sx-label { opacity: 1; translate: 0 0; }
+
+.sx-week { display: flex; justify-content: center; margin-top: 18px; padding: 12px 10px 14px; border-radius: 18px; border: 2px solid var(--sx-dim);
+  opacity: 0; translate: 0 18px; transition: opacity .35s, translate .5s cubic-bezier(.2, 1.4, .4, 1); }
+.sx-pip { flex: none; position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 42px; }
+.sx-d { font-size: 12px; font-weight: 800; color: var(--sx-text); }
+.sx-pip.sx-now .sx-d { color: var(--sx-num); }
+.sx-c { flex: none; position: relative; width: 30px; height: 30px; border-radius: 50%; background: var(--sx-dim); display: grid; place-items: center; }
+.sx-c .me-pip-ic { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; background: none; border: 0; color: #fff; z-index: 1; }
+.sx-c .me-pip-ic svg { width: 78%; height: 78%; }
+.sx-pip.sx-on .sx-c, .sx.filled .sx-pip.sx-now .sx-c { background: var(--sx-o); }
+.sx-pip.sx-frozen .sx-c { background: #74c0fc; color: #fff; }
+/* Lit days next to each other are joined into one bar. */
+.sx-pip.sx-on + .sx-pip:is(.sx-on, .sx-now) .sx-c::before { content: ''; position: absolute; top: 0; bottom: 0; right: 50%; width: 42px; background: var(--sx-o); z-index: 0; }
+.sx-pip.sx-on + .sx-pip.sx-now .sx-c::before { transform-origin: 0 50%; scale: 0 1; transition: scale .35s ease-out; }
+.sx.filled .sx-pip.sx-on + .sx-pip.sx-now .sx-c::before { scale: 1 1; }
+.sx.filled .sx-pip.sx-now .sx-c { animation: sx-fill .5s cubic-bezier(.3, 1.6, .5, 1) both; }
+@keyframes sx-fill { 0% { scale: .3; } 60% { scale: 1.22; } 100% { scale: 1; } }
+.sx-sub { margin: 14px 0 0; max-width: 320px; font-size: var(--fs-s); color: var(--sx-text); opacity: 0; transition: opacity .4s; }
+.sx.weeked :is(.sx-week, .sx-sub) { opacity: 1; translate: 0 0; }
+.sx-ok { animation: none; opacity: 0; translate: 0 14px; transition: opacity .3s, translate .45s cubic-bezier(.2, 1.4, .4, 1); margin-top: auto; margin-bottom: 8px;
+  width: min(100%, 420px); font-weight: 900; text-transform: uppercase; letter-spacing: .06em; }
+.sx-ok:focus:not(:focus-visible) { outline: none; }
+.sx.done .sx-ok { opacity: 1; translate: 0 0; }

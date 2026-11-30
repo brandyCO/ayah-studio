@@ -1,0 +1,115 @@
+/* "Your room" on Me (src/ui/room.ts). The scene keeps the back's 320×200 shape; shelves sit on its planks. */
+.rm-card { display: grid; gap: 10px; }
+.rm-card .me-h { margin: 0; }
+.rm-btns { display: flex; gap: 8px; align-items: center; }
+.rm-btns .primary { flex: 1; }
+.rm-card > p { margin: 0; }
+.rm-scene { position: relative; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 0 rgba(0, 0, 0, .14); }
+.rm-back { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rm-shelf { position: absolute; left: 59.4%; width: 36.2%; display: flex; justify-content: center; align-items: flex-end; gap: 2px; }
+.rm-shelf.top { bottom: 62%; height: 22%; }
+.rm-shelf.low { bottom: calc(100% - 59%); height: 20%; }
+.rm-shelf svg, .rm-shelf > * { flex: none; }
+.rm-shelf .badge, .rm-shelf > span:not(.rm-cup):not(.rm-empty) { transform-origin: bottom; }
+.rm-cup { display: inline-flex; filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .18)); }
+.rm-cup.p1 { position: relative; isolation: isolate; }
+.rm-cup.p1::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 228, 138, .8), transparent); opacity: 0; animation: rm-glint 4s ease-in-out infinite; pointer-events: none; z-index: -1; }
+@keyframes rm-glint { 0%, 80%, 100% { opacity: 0; } 88% { opacity: 1; } }
+.rm-empty { align-self: center; max-width: 100%; font: 800 12px/1.25 var(--ui-round, system-ui); text-align: center; color: #5a3c1e; padding: 4px 10px; border-radius: 10px; background: rgba(255, 248, 235, .85); border: 1.5px dashed rgba(150, 100, 50, .45); }
+.sky-night .rm-empty { color: #efe6ff; background: rgba(40, 30, 80, .75); border-color: rgba(220, 200, 255, .4); }
+.rm-cushion { position: absolute; left: 29.6%; bottom: 13%; width: 22%; height: 9%; border-radius: 50% 50% 40% 40%;
+  background: radial-gradient(circle at 40% 35%, #8fd3c5, #3c9c8a); box-shadow: 0 3px 0 #23685c; }
+.fg-actor.rm-actor { left: 29%; bottom: 15%; width: 23%; pointer-events: auto; cursor: pointer; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .rm-cup.p1::after { animation: none; } }
+/* Decorate your room (src/ui/roomShop.ts) */
+.rs-sheet { max-height: 92vh; }
+.rs-sheet .sheet-head { gap: 8px; }
+.rs-purse { margin-inline-start: auto; font: 900 13px var(--ui-round, system-ui); color: #2a1c00; background: #ffc533; border-radius: 999px; padding: 3px 10px; box-shadow: 0 2px 0 #b8860b; }
+.rs-view { position: relative; flex: none; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; box-shadow: 0 3px 0 rgba(0, 0, 0, .14); margin: 0 0 10px; }
+.rs-view svg { display: block; width: 100%; height: 100%; }
+.rs-season { margin: -2px 0 8px; font-weight: 800; color: var(--accent); }
+.rs-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; }
+.rs-tabs::-webkit-scrollbar { display: none; }
+.rs-tabs .chip { flex: none; }
+.rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.rs-tile { position: relative; display: grid; justify-items: center; gap: 3px; padding: 22px 6px 8px; border: 0; border-radius: 16px; cursor: pointer; color: var(--text); font: inherit;
+  background: var(--card); box-shadow: 0 4px 0 color-mix(in srgb, var(--text) 14%, transparent), inset 0 0 0 2px color-mix(in srgb, var(--text) 8%, transparent); transition: transform .12s; }
+.rs-tile:active { transform: translateY(3px); }
+.rs-tile.on { box-shadow: 0 4px 0 #b8860b, inset 0 0 0 3px #ffc533; }
+.rs-tile { --rc: #9aa6b8; --rc2: #5f6b7d; }
+.rs-tile.r-rare { --rc: #5fb4ff; --rc2: #2a6cc4; }
+.rs-tile.r-epic { --rc: #b98aff; --rc2: #6d3fd0; }
+.rs-tile.r-legendary { --rc: #ffd36b; --rc2: #d9881c; }
+.rs-tile.r-prize { --rc: #ffd25e; --rc2: #c4860f; background: linear-gradient(180deg, color-mix(in srgb, #ffd25e 20%, var(--card)), var(--card)); }
+.rs-rar { position: absolute; top: 5px; inset-inline-start: 5px; font: 900 9.5px/1.4 var(--ui-round, system-ui); color: #1d1230; background: var(--rc); border-radius: 999px; padding: 0 7px; box-shadow: 0 2px 0 var(--rc2); }
+.rs-art { width: 78px; height: 64px; display: flex; align-items: center; justify-content: center; border-radius: 12px; overflow: hidden; }
+.rs-art svg { width: 100%; height: 100%; }
+.rs-art.big { width: 160px; height: 120px; margin: 4px auto 0; }
+.rs-tile.locked .rs-art { opacity: .9; }
+.rs-name { font: 800 12px/1.2 var(--ui-round, system-ui); text-align: center; }
+.rs-price { font: 900 11px var(--ui-round, system-ui); color: #2a1c00; background: #ffc533; border-radius: 999px; padding: 1px 8px; }
+.rs-how { font: 800 10px/1.2 var(--ui-round, system-ui); color: var(--rc2); text-align: center; }
+.rs-sub { margin: 12px 0 0; }
+.rs-ask { text-align: center; max-width: 320px; }
+.rs-ask .chips { justify-content: center; }
+.rm-scene.rest *, .rm-scene.rest .fg-actor * { animation-play-state: paused !important; }
+
+/* The full-screen room (#/me/room, owner request 2026-11-10): wall above, the room wider than the phone (swipe
+   sideways), the floor running on into a dock with a button per place, Shop, Dress up and Share. */
+body[data-view="me"]:has(.me-room-screen) .tabbar { display: none; }
+.screen-me.me-room-screen { max-width: none; padding: 0; }
+.rm-full { --wall: #f3e2c7; --wall2: #e6cfac; --floor: #c99a6a; --floor2: #b5875a; position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
+  background: var(--wall); color: #3b2a16; }
+.rm-full.night { --wall: #3b3466; --wall2: #2e2852; --floor: #5b4a7a; --floor2: #463a62; color: #f3eeff; }
+.rm-full-bar { position: absolute; top: 0; inset-inline: 0; z-index: 3; display: flex; align-items: center; gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 0; pointer-events: none; }
+.rm-full-bar > * { pointer-events: auto; }
+.rm-full-bar .icon-btn { width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .85); color: #3b2a16; font-size: 26px;
+  display: grid; place-items: center; text-decoration: none; box-shadow: 0 3px 0 rgba(0, 0, 0, .18); }
+.rm-full-bar h1 { margin: 0; font: 900 var(--fs-l) var(--ui-round); text-shadow: 0 1px 0 rgba(255, 255, 255, .4); }
+.rm-full.night .rm-full-bar h1 { text-shadow: none; }
+.rm-full-bar .lt-chip { margin-inline-start: auto; }
+.rm-stage { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; container-type: size; scrollbar-width: none; overscroll-behavior-x: contain;
+  background: var(--wall); }
+.rm-stage::-webkit-scrollbar { display: none; }
+.rm-room { --sh: min(100cqh, 80cqw); position: relative; width: max(100cqw, calc(var(--sh) * 1.6)); height: 100cqh; display: flex; align-items: flex-end; justify-content: center;
+  background: repeating-linear-gradient(90deg, transparent 0 10.94%, color-mix(in srgb, var(--wall2) 45%, transparent) 10.94% 14.06%, transparent 14.06% 25%) center / calc(var(--sh) * 1.6) 100% no-repeat,
+    linear-gradient(var(--floor), var(--floor)) bottom / 100% calc(var(--sh) * .27) no-repeat,
+    linear-gradient(var(--wall2), var(--wall2)) top / 100% 10px no-repeat, var(--wall); transition: padding .35s var(--ease-spring, ease); }
+.rm-full .rm-scene { flex: none; height: var(--sh); width: calc(var(--sh) * 1.6); aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.rm-dock { flex: none; display: grid; gap: 10px; padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); background: var(--floor);
+  box-shadow: inset 0 3px 0 var(--floor2); }
+.rm-full-sub { margin: 2px 4px 0; text-align: center; font-weight: 800; color: color-mix(in srgb, currentColor 85%, transparent); }
+.rm-full:not(.night) .rm-full-sub { color: #fff; text-shadow: 0 1px 0 rgba(0, 0, 0, .2); }
+.rm-slots { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; margin: 0 -2px; }
+.rm-slots::-webkit-scrollbar { display: none; }
+.rm-slots > .rm-slot-b { flex: 0 0 64px; }
+.rm-slot-b { display: grid; justify-items: center; gap: 2px; padding: 6px 2px 5px; border: 0; border-radius: 16px; cursor: pointer; color: #3b2a16;
+  background: #fff8ec; box-shadow: 0 4px 0 rgba(0, 0, 0, .22); font: inherit; transition: transform .12s, box-shadow .12s; }
+.rm-slot-b:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .22); }
+.rm-slot-art { position: relative; width: 100%; max-width: 58px; aspect-ratio: 1.2; border-radius: 10px; overflow: hidden; display: flex; }
+.rm-slot-art svg { width: 100%; height: 100%; }
+.rm-slot-n { font: 900 11px/1.2 var(--ui-round, system-ui); }
+.rm-slot-b:not(.set) .rm-slot-art svg { opacity: .5; }
+.rm-slot-b:not(.set) .rm-slot-art::after { content: '+'; position: absolute; inset: 0; display: grid; place-items: center; font: 900 24px/1 var(--ui-round, system-ui); color: #b5875a; }
+.rm-dock > * { width: 100%; max-width: 640px; margin-inline: auto; }
+.rm-dock-main { display: flex; gap: 8px; align-items: center; }
+.rm-dock-main .rm-shop-b { flex: 1; }
+.rm-dock-main .chip { background: #fff8ec; color: #3b2a16; }
+/* Decorating from the full-screen room: a low panel, the room stays visible above it. */
+.rs-sheet.in-room { max-height: 46vh; }
+/* While decorating, the room rises to the top so the panel never hides it. */
+.rm-full.decorating .rm-room { align-items: flex-start; padding-top: calc(env(safe-area-inset-top, 0px) + 58px); }
+.rm-full.decorating .rm-dock { visibility: hidden; }
+.rs-sheet.in-room::backdrop { background: transparent; }
+/* A friend's room, view only (round 5). */
+.rm-visit .rm-scene { margin: 2px 0 10px; }
+.rm-visit > p { margin: 0; }
+/* Trying a piece on before buying it (roomShop.ts). */
+.rs-tile.trying { box-shadow: 0 4px 0 #5b3fbf, inset 0 0 0 3px #8f7bff; }
+.rs-try { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 10px 12px; border-radius: 16px;
+  background: color-mix(in srgb, #8f7bff 14%, var(--card, #fff)); border: 2px solid color-mix(in srgb, #8f7bff 45%, transparent); }
+.rs-try[hidden] { display: none; }
+.rs-try-t { flex: 1 1 100%; font-weight: 900; }
+.rs-try .rs-how { flex: 1; font-size: 13px; }
+.rs-try-get { flex: 1; min-height: 44px; }

@@ -1,0 +1,1 @@
+var e=null;function t(t){typeof IntersectionObserver<`u`&&(e??=new IntersectionObserver(t=>{for(let n of t)n.target.classList.toggle(`anim-off`,!n.isIntersecting),n.target.isConnected||e.unobserve(n.target)}),e.observe(t))}export{t};

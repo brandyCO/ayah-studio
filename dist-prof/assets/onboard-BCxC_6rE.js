@@ -1,0 +1,513 @@
+import { _ as t } from "./i18n-BgKUMknB.js";
+import { n as h, r as haptic } from "./dom-DKhyu8gd.js";
+import { t as icon } from "./icons-YSrudWjy.js";
+import { h as setPathMode, o as pathMode } from "./prefs-Dousdwez.js";
+import { c as signInAvailable, t as account } from "./auth-DVcxtb_2.js";
+import { Y as mark } from "./journey-DH50JNp1.js";
+import { b as choosePace, j as setGoals, k as needsPace, w as goals } from "./goals-BgaaXTVt.js";
+import { b as parse, n as DEFAULT, p as encode, v as normalize } from "./figure-DfeiMjwb.js";
+import { t as daysOpened } from "./reveal-DWLB120N.js";
+import { t as fe } from "./front-BN6Y0dwF.js";
+import { s as own } from "./juice-yzn13Wje.js";
+import { n as sfx } from "./sfx-Feq6cbZ7.js";
+import { o as myFigureCode, t as actor } from "./actor-CKGU5Uxr.js";
+import { t as flame } from "./flame-KPLhSS4M.js";
+import { t as coverWhileOpen } from "./coverPage-DLRFVHm9.js";
+import { n as goalText } from "./goalName-Bwbr9vSu.js";
+import { a as tailor, i as saveWhy, n as WHY_IC, t as WHYS } from "./firstSteps-DfFyJCQY.js";
+import { t as giftGrid } from "./weekGifts-Cvy2UaSG.js";
+//#region src/ui/onboard.ts
+var PAGES = [
+	1,
+	2,
+	5,
+	10,
+	20
+];
+var PAGE_MIN = {
+	1: 2,
+	2: 3,
+	5: 8,
+	10: 15,
+	20: 30
+};
+var TASBIH = [
+	33,
+	100,
+	300,
+	1e3,
+	0
+];
+var TASBIH_MIN = {
+	33: 1,
+	100: 2,
+	300: 5,
+	1e3: 15
+};
+var HEARD = [
+	"instagram",
+	"tiktok",
+	"youtube",
+	"friend",
+	"store",
+	"masjid",
+	"search",
+	"other"
+];
+var HEARD_IC = {
+	instagram: "film",
+	tiktok: "film",
+	youtube: "play",
+	friend: "users",
+	store: "download",
+	masjid: "moon",
+	search: "search",
+	other: "sparkle"
+};
+var reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Shows the flow (once: nothing when both questions were answered before). The language is the phone's, or the
+*  one picked on the first screen (src/ui/firstScreen.ts), so it is not asked here (owner 2026-11-24). */
+function openOnboarding() {
+	if (document.querySelector(".ob")) return;
+	const kept = keptProgress();
+	const fresh = !!kept && Date.now() - kept.at < RESUME_MS;
+	let asked = false;
+	try {
+		asked = localStorage.getItem("whyHere") !== null;
+	} catch {}
+	if (kept) asked = kept.asked;
+	const pace = kept ? true : needsPace();
+	if (asked && !pace) return;
+	const goalsPart = [
+		"pages",
+		"pagesSay",
+		"tasbih",
+		"tasbihSay"
+	];
+	const comingPart = daysOpened() <= 2 ? ["coming"] : [];
+	const screens = kept?.screens.length ? kept.screens : asked ? [
+		"hi",
+		...goalsPart,
+		"done"
+	] : pace ? [
+		"hi",
+		"few",
+		"why",
+		"react",
+		...goalsPart,
+		"heard",
+		"heardSay",
+		...comingPart,
+		"done"
+	] : [
+		"hi",
+		"why",
+		"react",
+		"heard",
+		"heardSay",
+		...comingPart
+	];
+	const picked = new Set(kept?.picked ?? []);
+	let pagesN = kept?.pagesN ?? null;
+	let tasbihN = kept?.tasbihN ?? null;
+	let heard = kept?.heard ?? null;
+	let i = fresh ? Math.min(Math.max(0, kept.i), screens.length - 1) : 0;
+	let ending = false;
+	const persist = () => keepProgress({
+		at: Date.now(),
+		asked,
+		screens,
+		i,
+		picked: [...picked],
+		pagesN,
+		tasbihN,
+		heard
+	});
+	let typing = 0;
+	const code = myFigureCode() ?? encode(normalize({
+		...DEFAULT,
+		face: 1
+	}));
+	const bar = h("span", { class: "ob-fill" });
+	const back = h("button", {
+		class: "ob-back",
+		"aria-label": fe("ob.back")
+	}, icon("back", 24));
+	const skip = h("button", { class: "ob-skip" }, fe("why.skip"));
+	const stage = h("div", { class: "ob-stage" });
+	const go = h("button", { class: "ob-go" }, fe("why.go"));
+	const d = h("dialog", {
+		class: "ob",
+		"aria-label": fe("why.title")
+	}, h("div", {
+		class: "ob-sky",
+		"aria-hidden": "true"
+	}, h("i"), h("i"), h("i")), h("header", { class: "ob-top" }, back, h("span", {
+		class: "ob-bar",
+		role: "progressbar"
+	}, bar), skip), stage, h("footer", { class: "ob-foot" }, go));
+	/** The bubble's words come in one by one; the character's head bobs and its mouth moves with them. */
+	const say = (el, text, a) => {
+		window.clearTimeout(typing);
+		const words = text.split(/(\s+)/);
+		el.textContent = "";
+		el.setAttribute("aria-label", text);
+		if (reduced()) {
+			el.textContent = text;
+			return;
+		}
+		const spans = words.map((w) => h("span", { class: /\S/.test(w) ? "ob-w" : "" }, w));
+		el.append(...spans);
+		const head = a?.el.querySelector(".fg-hn");
+		let k = 0;
+		const next = () => {
+			while (k < spans.length && !spans[k].classList.contains("ob-w")) k++;
+			if (k >= spans.length) {
+				a?.face("happy", 1200);
+				return;
+			}
+			spans[k++].classList.add("on");
+			a?.face(k % 4 === 1 ? "wow" : "happy", 0);
+			if (head) own(head);
+			head?.animate([
+				{ translate: "0 0" },
+				{ translate: "0 -1.4%" },
+				{ translate: "0 0" }
+			], {
+				duration: 190,
+				easing: "ease-out"
+			});
+			typing = window.setTimeout(next, 72);
+		};
+		typing = window.setTimeout(next, 260);
+	};
+	/** The character; `hold` puts something in its hands for this screen (2 the mushaf, 1 the masbaha). */
+	const make = (big, hold) => {
+		const f = parse(code);
+		return actor(`ob-actor${big ? " big" : ""}`, f && hold !== void 0 ? encode(normalize({
+			...f,
+			hold
+		})) : code);
+	};
+	const ready = /* @__PURE__ */ new Map();
+	const keyOf = (big, hold) => `${big}|${hold ?? ""}`;
+	const who = (big, hold) => {
+		const k = keyOf(big, hold);
+		if (ready.has(k)) {
+			const a = ready.get(k);
+			ready.delete(k);
+			return a;
+		}
+		return make(big, hold);
+	};
+	const castOf = (s) => {
+		return [!(s === "why" || s === "pages" || s === "tasbih" || s === "heard" || s === "coming"), s === "pagesSay" ? 2 : s === "tasbihSay" && tasbihN ? 1 : void 0];
+	};
+	let warmT = 0;
+	const warmNext = () => {
+		window.clearTimeout(warmT);
+		const s = screens[i + 1];
+		if (!s) return;
+		warmT = window.setTimeout(() => {
+			const idle = window.requestIdleCallback;
+			const run = () => {
+				const [big, hold] = castOf(s);
+				const k = keyOf(big, hold);
+				if (!ready.has(k) && !ending) ready.set(k, make(big, hold));
+				goalText("pages", 2);
+				fe("ob.min", { n: 2 });
+			};
+			if (idle) idle(run, { timeout: 1500 });
+			else run();
+		}, 700);
+	};
+	/** One answer of several (a single choice): the row lights, the character hops. */
+	const single = (vals, cur, set, row, cls, a) => {
+		const opts = vals.map((v) => opt(cls(v), cur() === v, [...row(v), h("span", {
+			class: "ob-tick",
+			"aria-hidden": "true"
+		}, icon("check", 16))], () => {
+			set(v);
+			opts.forEach((o, k) => {
+				const on = vals[k] === v;
+				o.classList.toggle("on", on);
+				o.setAttribute("aria-pressed", String(on));
+			});
+			go.disabled = false;
+			sfx.pop(1);
+			a?.hop(.3);
+			haptic(8);
+		}));
+		go.disabled = cur() === null;
+		return h("div", { class: "ob-list" }, ...opts);
+	};
+	const opt = (cls, on, kids, onclick) => h("button", {
+		class: `ob-opt ${cls}${on ? " on" : ""}`,
+		"aria-pressed": String(on),
+		onclick: () => {
+			onclick();
+			persist();
+			warmNext();
+		}
+	}, ...kids);
+	function draw(dir = 1) {
+		if (!ending) persist();
+		const s = screens[i];
+		bar.style.width = `${Math.round((i + 1) / screens.length * 100)}%`;
+		back.style.visibility = i ? "visible" : "hidden";
+		skip.style.visibility = s === "why" || s === "pages" || s === "tasbih" || s === "heard" ? "visible" : "hidden";
+		const bubble = h("p", { class: "ob-say" });
+		const [big, hold] = castOf(s);
+		const ask = !big;
+		const a = who(big, hold);
+		const body = [];
+		let line = "";
+		let flameEl = null;
+		go.textContent = fe("why.go");
+		go.disabled = false;
+		if (s === "hi") line = fe("ob.hi");
+		else if (s === "few") line = fe("ob.few");
+		else if (s === "react") {
+			line = picked.size > 1 ? fe("ob.many") : picked.size ? fe(`ob.${[...picked][0]}`) : fe("ob.none");
+			if ((picked.size ? [...picked] : whyNow()).includes("memorise")) {
+				const b = opt("w-path", pathMode(), [
+					h("span", {
+						class: "ob-ic",
+						"aria-hidden": "true"
+					}, icon("sprout", 24)),
+					h("span", { class: "ob-txt" }, h("b", {}, t("tab.path")), h("small", {}, t("set.pathHelp"))),
+					h("span", {
+						class: "ob-tick",
+						"aria-hidden": "true"
+					}, icon("check", 16))
+				], () => {
+					setPathMode(!pathMode());
+					b.classList.toggle("on", pathMode());
+					b.setAttribute("aria-pressed", String(pathMode()));
+					haptic(8);
+				});
+				body.push(h("div", { class: "ob-list" }, b));
+			}
+		} else if (s === "why") {
+			line = fe("why.title");
+			go.disabled = !picked.size;
+			body.push(h("p", { class: "ob-hint" }, fe("ob.whyHint")), h("div", { class: "ob-list" }, ...WHYS.map((w) => {
+				const b = opt(`w-${w}`, picked.has(w), [
+					h("span", {
+						class: "ob-ic",
+						"aria-hidden": "true"
+					}, icon(WHY_IC[w], 24)),
+					h("span", { class: "ob-txt" }, h("b", {}, fe(`why.${w}`)), h("small", {}, fe(`why.${w}Sub`))),
+					h("span", {
+						class: "ob-tick",
+						"aria-hidden": "true"
+					}, icon("check", 16))
+				], () => {
+					if (picked.has(w)) picked.delete(w);
+					else {
+						picked.add(w);
+						sfx.pop(picked.size);
+						a?.hop(.25);
+					}
+					b.classList.toggle("on", picked.has(w));
+					b.setAttribute("aria-pressed", String(picked.has(w)));
+					go.disabled = !picked.size;
+					haptic(8);
+				});
+				return b;
+			})));
+		} else if (s === "pages") {
+			line = fe("ob.pages");
+			pagesN ??= ([...picked].length ? [...picked] : whyNow()).includes("memorise") ? 2 : 1;
+			body.push(h("p", { class: "ob-hint" }, fe("ob.pagesHint")), single(PAGES, () => pagesN, (v) => {
+				pagesN = v;
+			}, (v) => [h("span", {
+				class: "ob-ic ob-num",
+				"aria-hidden": "true"
+			}, String(v)), h("span", { class: "ob-txt" }, h("b", {}, goalText("pages", v)), h("small", {}, fe("ob.min", { n: PAGE_MIN[v] })))], (v) => `n-${v}`, a));
+		} else if (s === "pagesSay") line = fe(`ob.p${pagesN ?? 1}`);
+		else if (s === "tasbih") {
+			line = fe("ob.tasbih");
+			body.push(h("p", { class: "ob-hint" }, fe("ob.tasbihHint")), single(TASBIH, () => tasbihN, (v) => {
+				tasbihN = v;
+			}, (v) => [h("span", {
+				class: "ob-ic ob-num",
+				"aria-hidden": "true"
+			}, v ? String(v) : "–"), h("span", { class: "ob-txt" }, h("b", {}, v ? fe("ob.times", { n: v }) : fe("ob.tasbihNone")), v ? h("small", {}, TASBIH_MIN[v] > 1 ? fe("ob.min", { n: TASBIH_MIN[v] }) : fe("ob.underMin")) : "")], (v) => `t-${v}`, a));
+		} else if (s === "tasbihSay") line = fe(`ob.t${tasbihN ?? 0}`);
+		else if (s === "heard") {
+			line = fe("ob.heard");
+			body.push(single(HEARD, () => heard, (v) => {
+				heard = v;
+			}, (v) => [h("span", {
+				class: `ob-ic h-${v}`,
+				"aria-hidden": "true"
+			}, icon(HEARD_IC[v], 22)), h("span", { class: "ob-txt" }, h("b", {}, fe(`ob.h.${v}`)))], (v) => `h-${v}`, a));
+		} else if (s === "heardSay") line = fe(`ob.hs.${heard ?? "other"}`);
+		else if (s === "coming") {
+			line = fe("wg.say");
+			body.push(giftGrid({ small: true }));
+		} else if (s === "done") {
+			line = pagesN === null ? fe("ob.doneLater") : t("fs.paceSet", { goal: goalText("pages", goals().pages) });
+			go.textContent = fe("ob.start");
+			flameEl = h("div", {
+				class: "ob-flame",
+				"aria-hidden": "true"
+			}, flame(1, 76));
+			if (!account() && signInAvailable()) body.push(h("p", { class: "ob-hint ob-safe" }, fe("g1.ob")));
+		}
+		const talk = ask ? h("div", { class: "ob-talk ask" }, a?.el ?? "", h("div", { class: "ob-bubble" }, bubble)) : h("div", { class: "ob-talk" }, h("div", { class: "ob-bubble" }, bubble), h("div", { class: "ob-who" }, a?.el ?? "", flameEl ?? ""));
+		const page = h("section", { class: `ob-page s-${s}` }, talk, ...body);
+		const old = stage.firstElementChild;
+		if (old && !reduced()) {
+			const x = (document.documentElement.dir === "rtl" ? -1 : 1) * dir;
+			old.animate([{
+				opacity: 1,
+				translate: "0 0"
+			}, {
+				opacity: 0,
+				translate: `${-40 * x}px 0`
+			}], {
+				duration: 220,
+				easing: "ease-in",
+				fill: "forwards"
+			}).onfinish = () => old.remove();
+			page.animate([{
+				opacity: 0,
+				translate: `${48 * x}px 0`
+			}, {
+				opacity: 1,
+				translate: "0 0"
+			}], {
+				duration: 360,
+				delay: 120,
+				easing: "cubic-bezier(.2,.9,.3,1.15)",
+				fill: "backwards"
+			});
+		} else old?.remove();
+		stage.append(page);
+		say(bubble, line, a);
+		warmNext();
+		if (s === "hi") setTimeout(() => a?.wave(2400), 380);
+		else if (s === "react" || s === "heardSay") setTimeout(() => a?.cheer(1700), 420);
+		else if (s === "pagesSay") setTimeout(() => (pagesN ?? 1) >= 5 ? a?.cheer(2e3) : (a?.nod(), a?.hop(.6)), 420);
+		else if (s === "tasbihSay") setTimeout(() => (tasbihN ?? 0) >= 300 ? a?.cheer(2e3) : tasbihN ? a?.hop(.6) : a?.nod(), 420);
+		else if (s === "done") setTimeout(() => {
+			a?.cheer(2200);
+			sfx.shimmer();
+		}, 420);
+		else if (s === "few") setTimeout(() => a?.nod(), 400);
+		else if (s === "coming") setTimeout(() => a?.wave(2e3), 420);
+	}
+	/** The daily goals from the answers: the nearest pace as a base, then the pages and the tasbih as said. */
+	const apply = () => {
+		if (pagesN === null) return;
+		choosePace(pagesN >= 5 ? "devoted" : pagesN >= 2 ? "steady" : "gentle");
+		const g = goals();
+		g.pages = pagesN;
+		if (tasbihN !== null) g.dhikr = tasbihN ? { subhan: tasbihN } : {};
+		setGoals(g);
+		tailor(asked ? whyNow() : [...picked]);
+	};
+	const whyNow = () => {
+		try {
+			return JSON.parse(localStorage.getItem("whyHere") ?? "[]");
+		} catch {
+			return [];
+		}
+	};
+	const finish = () => {
+		if (ending) return;
+		ending = true;
+		keepProgress(null);
+		window.clearTimeout(typing);
+		d.classList.add("out");
+		setTimeout(() => {
+			d.close();
+			if (pathMode() && !location.hash.startsWith("#/learn")) location.hash = "#/learn";
+		}, reduced() ? 0 : 300);
+	};
+	const next = () => {
+		const s = screens[i];
+		if (s === "why") saveWhy([...picked]);
+		if (s === "tasbihSay" || s === "tasbih") apply();
+		if (s === "heard" && heard) {
+			try {
+				localStorage.setItem("heardFrom", heard);
+			} catch {}
+			mark(`ev:heard-${heard}`);
+		}
+		haptic(12);
+		sfx.tick();
+		if (i >= screens.length - 1) {
+			finish();
+			return;
+		}
+		i++;
+		draw(1);
+	};
+	go.onclick = next;
+	const canBack = () => i > 0;
+	back.onclick = () => {
+		if (canBack()) {
+			i--;
+			draw(-1);
+		}
+	};
+	skip.onclick = () => {
+		const s = screens[i];
+		if (s === "why") {
+			picked.clear();
+			saveWhy([]);
+			i++;
+			draw(1);
+			return;
+		}
+		if (s === "pages") pagesN = null;
+		if (s === "tasbih") {
+			tasbihN = null;
+			apply();
+		}
+		if (s === "heard") heard = null;
+		i = Math.min(screens.length - 1, i + 2);
+		if (i === screens.length - 1 && screens[i] !== "done") {
+			finish();
+			return;
+		}
+		draw(1);
+	};
+	d.addEventListener("cancel", (e) => {
+		e.preventDefault();
+		if (canBack()) {
+			i--;
+			draw(-1);
+		} else finish();
+	});
+	d.addEventListener("close", () => {
+		if (screens[i] === "why" && !asked) saveWhy([...picked]);
+		d.remove();
+	});
+	document.body.append(d);
+	d.showModal();
+	coverWhileOpen(d);
+	draw(1);
+}
+/** How long a half-finished onboarding reopens on the screen it was left at (after that, from the start). */
+var RESUME_MS = 6048e5;
+var KEY = "obProgress";
+function keptProgress() {
+	try {
+		const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
+		return v && typeof v.at === "number" && Array.isArray(v.screens) ? v : null;
+	} catch {
+		return null;
+	}
+}
+function keepProgress(p) {
+	try {
+		if (p) localStorage.setItem(KEY, JSON.stringify(p));
+		else localStorage.removeItem(KEY);
+	} catch {}
+}
+//#endregion
+export { openOnboarding };

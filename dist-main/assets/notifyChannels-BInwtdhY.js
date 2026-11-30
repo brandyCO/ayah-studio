@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./esm-D7WV7UFk.js","./preload-helper-BaNbYf_w.js","./dist-BUaBGHqH.js"])))=>i.map(i=>d[i]);
+import{_ as e}from"./i18n-DrjkEv_4.js";import{t}from"./preload-helper-BaNbYf_w.js";async function n(){try{let{LocalNotifications:n}=await t(async()=>{let{LocalNotifications:e}=await import(`./esm-D7WV7UFk.js`);return{LocalNotifications:e}},__vite__mapDeps([0,1,2]),import.meta.url);await n.createChannel({id:`default`,name:e(`notif.channel`),description:e(`notif.channel`),importance:3})}catch{}}export{n as nameChannels};

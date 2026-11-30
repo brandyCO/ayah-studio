@@ -1,0 +1,1 @@
+import{t as e}from"./icons-XSqM-tuM.js";export{e as icon};

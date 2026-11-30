@@ -1,0 +1,1 @@
+import{r as e,t}from"./favourite-CpbGrtlJ.js";export{t as askDownload,e as manageFavourite};

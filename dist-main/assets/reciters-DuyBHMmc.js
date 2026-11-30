@@ -1,0 +1,1 @@
+import{t as e,u as t}from"./reciters-uTTHMfL0.js";export{e as DEFAULT_RECITER,t as reciterFor};
