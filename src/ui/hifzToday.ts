@@ -3,13 +3,14 @@
 // a page that needs a revision, and when the chosen part of the Quran will be held at this pace. Every row opens
 // its lesson straight away; "My path" opens the whole path (#/learn). Loaded with the Goals tab, never on first load.
 import './hifzToday.css';
-import { hifzAt, surahJuz, tree, type ChunkSize } from '../data/garden';
-import { pathChunk, pathOrder, pathPosition, pathStart, reviewSteps } from '../data/learnPath';
-import { goals } from '../data/goals';
+import { CHUNK_SIZES, hifzAt, surahJuz, tree, type ChunkSize } from '../data/garden';
+import { daysLeft, HIFZ_MINUTES, hifzAsked, hifzMinutes, hifzWhole, lessonsFor, markHifzAsked, setHifzGoal } from '../data/hifzGoal';
+import { pathChunk, pathOrder, pathPosition, pathStart, reviewSteps, setPath, type Start } from '../data/learnPath';
+import { goals, setGoals } from '../data/goals';
 import { todayRec } from '../data/journey';
 import { practiceTarget } from '../data/practice';
 import { loadMeta, type SurahMeta } from '../data/quran';
-import { intlLoc, lang, surahName } from '../i18n';
+import { intlLoc, lang, surahName, t } from '../i18n';
 import { lt } from '../i18n/learn';
 import { h, haptic } from './dom';
 import { hifzBadge } from './hifzBadge';
@@ -28,8 +29,8 @@ const MIC = '<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/
 const CHECK = '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>';
 
 /** The surahs of the part the learner chose to memorise (Juz 'Amma with Al-Fatiha, one surah, or one juz). */
-function scopeOf(juzOf: number[]): { surahs: number[]; name: (m: SurahMeta[]) => string } {
-  const st = pathStart();
+function scopeOf(juzOf: number[], st: Start = pathStart(), whole = hifzWhole()): { surahs: number[]; name: (m: SurahMeta[]) => string } {
+  if (whole) return { surahs: Array.from({ length: 114 }, (_, i) => i + 1), name: () => lt('learn.hg.quranScope') };
   if (st.kind === 'surah') return { surahs: [st.s], name: (m) => surahName(m[st.s - 1]) };
   if (st.kind === 'juz') return { surahs: Array.from({ length: 114 }, (_, i) => i + 1).filter((s) => juzOf[s - 1] === st.j), name: () => lt('learn.juzN', { n: st.j }) };
   return { surahs: [1, ...Array.from({ length: 37 }, (_, i) => 78 + i)], name: () => lt('learn.startAmma') };
@@ -116,14 +117,29 @@ export function hifzToday(opts: HifzTodayOpts = {}): HTMLElement {
     const sc = scopeOf(juzOf);
     let left = 0;
     for (const s of sc.surahs) { const t = tree(s); if (!t?.full) left += meta[s - 1].ayahs - Math.min(meta[s - 1].ayahs, t?.learned ?? 0); }
+    const edit = h('button', { class: 'chip ht-edit', type: 'button', onclick: () => { haptic(); void openHifzGoal(); } }, lt('learn.hg.edit'));
+    card.append(edit);
     if (!left) { finish.textContent = lt('learn.ht.held', { scope: sc.name(meta) }); return; }
+    const mins = hifzMinutes();
+    if (mins) {
+      finish.textContent = lt('learn.hg.promise', { scope: sc.name(meta), date: dateIn(daysLeft(leftOf(sc.surahs, meta), mins)), n: mins });
+      return;
+    }
     const per = await ayatPerLesson(pathChunk(), sc.surahs, meta);
     if (my !== gen) return;
     const days = Math.ceil(left / (per * Math.max(1, target)));
     const date = new Intl.DateTimeFormat(intlLoc(lang()), { day: 'numeric', month: 'short', year: days > 300 ? 'numeric' : undefined }).format(new Date(Date.now() + days * DAY));
     finish.textContent = lt('learn.ht.finish', { scope: sc.name(meta), date, n: Math.max(1, target) });
   };
-  void paint();
+  void paint().then(maybeAsk);
+  // Existing learners (owner 2026-11-30): the goal's questions once, the first time Goals is on screen.
+  function maybeAsk() {
+    if (hifzAsked() || !card.isConnected) return;
+    const scr = card.closest('.screen-kept, .screen-warm');
+    if (scr || document.hidden || document.querySelector('dialog[open], .cel, .rw, .ul')) { setTimeout(maybeAsk, 1500); return; }
+    markHifzAsked();
+    void openHifzGoal(true);
+  }
   // Repainted while on screen; once the card has left the page for good, it stops listening.
   const EVS = ['journey-changed', 'garden-changed', 'goals-changed'];
   let seen = false;
@@ -133,4 +149,83 @@ export function hifzToday(opts: HifzTodayOpts = {}): HTMLElement {
   };
   for (const ev of EVS) window.addEventListener(ev, again);
   return card;
+}
+
+const leftOf = (surahs: number[], meta: SurahMeta[]) => surahs.map((s) => {
+  const t = tree(s);
+  return { s, ayat: t?.full ? 0 : meta[s - 1].ayahs - Math.min(meta[s - 1].ayahs, t?.learned ?? 0) };
+});
+const dateIn = (days: number) => new Intl.DateTimeFormat(intlLoc(lang()), { day: 'numeric', month: 'short', year: days > 300 ? 'numeric' : undefined })
+  .format(new Date(Date.now() + days * DAY));
+const chunkLabel = (c: ChunkSize) => (c === 'half' ? lt('learn.chunkHalf') : c === 'page' ? lt('learn.chunkPage') : lt(c === 1 ? 'learn.chunk1' : 'learn.chunkN', { n: c }));
+
+/** The hifz goal's three questions (what, minutes a day, lesson size) with the date that follows, live; the sheet
+ *  below and the onboarding (owner 2026-11-30) both use it. `save()` keeps the answers. */
+export async function hifzGoalForm(): Promise<{ el: HTMLElement; promise: HTMLElement; save: () => void }> {
+  const [meta, juzOf] = await Promise.all([loadMeta(), surahJuz()]);
+  let start: Start = pathStart(), whole = hifzWhole(), chunk: ChunkSize = pathChunk();
+  let mins = hifzMinutes() || 10;
+  const surahSel = h('select', { class: 'hg-select', 'aria-label': lt('learn.pickSurah') },
+    ...meta.map((m) => h('option', { value: String(m.n), selected: start.kind === 'surah' && start.s === m.n }, `${m.n}. ${surahName(m)}`)));
+  const juzSel = h('select', { class: 'hg-select', 'aria-label': lt('learn.pickJuz') },
+    ...Array.from({ length: 30 }, (_, i) => h('option', { value: String(i + 1), selected: start.kind === 'juz' && start.j === i + 1 }, lt('learn.juzN', { n: i + 1 }))));
+  type K = 'amma' | 'surah' | 'juz' | 'all';
+  const kind = (): K => (whole ? 'all' : start.kind);
+  const pickKind = (k: K) => {
+    whole = k === 'all';
+    start = k === 'all' || k === 'amma' ? { kind: 'amma' } : k === 'surah' ? { kind: 'surah', s: Number(surahSel.value) } : { kind: 'juz', j: Number(juzSel.value) };
+    paint();
+  };
+  surahSel.onchange = () => pickKind('surah');
+  juzSel.onchange = () => pickKind('juz');
+  const kinds: [K, string, string][] = [['amma', lt('learn.startAmma'), lt('learn.startAmmaSub')], ['surah', lt('learn.startSurah'), lt('learn.startSurahSub')],
+    ['juz', lt('learn.startJuz'), lt('learn.startJuzSub')], ['all', lt('learn.hg.quran'), lt('learn.hg.quranSub')]];
+  const kindBox = h('div', { class: 'hg-opts', role: 'radiogroup' });
+  const minBox = h('div', { class: 'hg-chips', role: 'radiogroup' });
+  const chunkBox = h('div', { class: 'hg-chips', role: 'radiogroup' });
+  const promise = h('p', { class: 'hg-promise', 'aria-live': 'polite' });
+  const radio = (on: boolean, label: Node | string, click: () => void, cls = 'chip') => h('button', { class: `${cls}${on ? ' on' : ''}`, type: 'button', role: 'radio', 'aria-checked': String(on), onclick: () => { haptic(); click(); } }, label);
+  function paint() {
+    const k = kind();
+    kindBox.replaceChildren(...kinds.map(([id, title, sub]) => h('div', { class: 'hg-opt-wrap' },
+      radio(k === id, h('span', { class: 'hg-opt-t' }, h('b', {}, title), h('span', {}, sub)), () => pickKind(id), 'hg-opt'),
+      id === 'surah' && k === 'surah' ? surahSel : id === 'juz' && k === 'juz' ? juzSel : '')));
+    minBox.replaceChildren(...HIFZ_MINUTES.map((n) => radio(n === mins, lt('learn.hg.min', { n }), () => { mins = n; paint(); })));
+    chunkBox.replaceChildren(...CHUNK_SIZES.map((c) => radio(c === chunk, chunkLabel(c), () => { chunk = c; paint(); })));
+    const sc = scopeOf(juzOf, start, whole);
+    const left = leftOf(sc.surahs, meta);
+    promise.textContent = left.some((x) => x.ayat) ? lt('learn.hg.promise', { scope: sc.name(meta), date: dateIn(daysLeft(left, mins)), n: mins }) : lt('learn.ht.held', { scope: sc.name(meta) });
+  }
+  paint();
+  const save = () => {
+    setPath(start, chunk);
+    setHifzGoal(mins, whole);
+    markHifzAsked();
+    setGoals({ ...goals(), lessons: lessonsFor(mins) });
+  };
+  const el = h('div', { class: 'hg-form' },
+    h('h3', {}, lt('learn.hg.what')), kindBox,
+    h('h3', {}, lt('learn.hg.time')), minBox,
+    h('h3', {}, lt('learn.chunkTitle')), chunkBox);
+  return { el, promise, save };
+}
+
+/** What the character asks in the onboarding before the form. */
+export const hifzAskLine = () => lt('learn.hg.firstSub');
+
+/** "Your hifz goal" as a sheet (Goals → Edit hifz goal, and once for existing learners). */
+export async function openHifzGoal(first = false) {
+  if (document.querySelector('.hg[open]')) return;
+  const f = await hifzGoalForm();
+  const save = h('button', { class: 'hg-save', type: 'button', onclick: () => { haptic(20); f.save(); d.close(); } }, lt('learn.hg.save'));
+  const d = h('dialog', { class: 'sheet bottom hg', 'aria-label': lt('learn.hg.title') },
+    h('div', { class: 'sheet-head' }, h('h2', {}, lt('learn.hg.title')), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')),
+    h('p', { class: 'muted' }, lt(first ? 'learn.hg.firstSub' : 'learn.hg.sub')),
+    f.el,
+    h('div', { class: 'hg-foot' }, f.promise, save));
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  window.addEventListener('hashchange', () => d.close(), { once: true });
+  document.body.append(d);
+  d.showModal();
 }

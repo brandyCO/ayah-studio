@@ -663,6 +663,7 @@ const en = {
   'set.pathOff': 'Read is your first tab again',
   'tab.ranks': "Ranks",
   'mushaf.listen': 'Listen from this page',
+  'mushaf.memorise': 'Memorise this page',
   'mushaf.listenMoved': 'Listening is here now: ▶ in the top bar, or long-press an ayah',
   'create.title': 'Make a reel',
   'ap.surah': "Surah",

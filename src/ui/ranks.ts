@@ -989,16 +989,18 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
     }
   }
   /** Ranks at once from last time, then the fresh answers (only repainted when something changed). */
-  // Nothing kept on this device yet (just signed in, a new phone): the wait becomes "Welcome to your league"
+  // Ranks never opened on this device for this account (just signed in, a new phone): the wait becomes "Welcome to your league"
   // (owner 2026-11-19, src/ui/rankWelcome.ts).
   const firstLoad = (p: Promise<unknown>) => {
-    if (!account() || isKept('league') || isKept('status')) return;
+    if (!account() || isKept('status')) return;
     const t = () => status?.tier ?? null;
     void import('./rankWelcome').then((m) => m.welcomeReveal(p, t)).catch(() => {});
   };
   async function open() {
     if (!account()) { signedOut(); return; }
-    if (!isKept('league') && !isKept('status')) {
+    // Your own status is kept only once Ranks itself has been open (Me's profile keeps the league row too, so the
+    // league alone no longer counts: a new account saw a skeleton and no welcome, owner 2026-11-30).
+    if (!isKept('status')) {
       if (hidden()) { whenShown(() => void open()); return; } // nothing kept to show yet: all of it once it is opened
       const p = paint(true); firstLoad(p); await p; warmPanes(); return;
     }

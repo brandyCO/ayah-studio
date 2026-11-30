@@ -23,7 +23,7 @@ import { icon } from './icons';
 import { sfx } from './sfx';
 import { saveWhy, tailor, WHY_IC, WHYS, type Why } from './firstSteps';
 
-type Screen = 'hi' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'heard' | 'heardSay' | 'coming' | 'done';
+type Screen = 'hi' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'heard' | 'heardSay' | 'coming' | 'done';
 const PAGES = [1, 2, 5, 10, 20] as const;
 const PAGE_MIN: Record<number, number> = { 1: 2, 2: 3, 5: 8, 10: 15, 20: 30 };
 const TASBIH = [33, 100, 300, 1000, 0] as const;
@@ -46,7 +46,8 @@ export function openOnboarding() {
   if (kept) asked = kept.asked;
   const pace = kept ? true : needsPace();
   if (asked && !pace) return;
-  const goalsPart: Screen[] = ['pages', 'pagesSay', 'tasbih', 'tasbihSay'];
+  // The hifz goal (owner 2026-11-30) comes after the daily goals, only for someone who picked Memorise (`shown()`).
+  const goalsPart: Screen[] = ['pages', 'pagesSay', 'tasbih', 'tasbihSay', 'hifz'];
   // The first week's timeline (owner request 2026-11-24): only for someone new.
   const comingPart: Screen[] = daysOpened() <= 2 ? ['coming'] : [];
   const screens: Screen[] = kept?.screens.length ? kept.screens : asked ? ['hi', ...goalsPart, 'done']
@@ -58,6 +59,11 @@ export function openOnboarding() {
   let heard: Heard | null = kept?.heard ?? null;
   let i = fresh ? Math.min(Math.max(0, kept!.i), screens.length - 1) : 0;
   let ending = false;
+  /** A screen this person sees: the hifz goal only for memorisers. */
+  const shown = (s: Screen | undefined) => s !== 'hifz' || ([...picked].length ? [...picked] : whyNow()).includes('memorise');
+  /** The next screen this person sees from `k` in direction `dir`. */
+  const step = (k: number, dir: number) => { let j = k + dir; while (j >= 0 && j < screens.length && !shown(screens[j])) j += dir; return j; };
+  let hifzForm: { el: HTMLElement; promise: HTMLElement; save: () => void } | null = null;
   const persist = () => keepProgress({ at: Date.now(), asked, screens, i, picked: [...picked], pagesN, tasbihN, heard });
   let typing = 0;
 
@@ -111,14 +117,15 @@ export function openOnboarding() {
     return make(big, hold);
   };
   const castOf = (s: Screen): [boolean, number | undefined] => {
-    const ask = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'heard' || s === 'coming';
+    const ask = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard' || s === 'coming';
     return [!ask, s === 'pagesSay' ? 2 : s === 'tasbihSay' && tasbihN ? 1 : undefined];
   };
   let warmT = 0;
   const warmNext = () => {
     window.clearTimeout(warmT);
-    const s = screens[i + 1];
+    const s = screens[step(i, 1)];
     if (!s) return;
+    if (s === 'hifz') void import('./hifzToday');
     warmT = window.setTimeout(() => {
       const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
       const run = () => {
@@ -151,7 +158,7 @@ export function openOnboarding() {
     const s = screens[i];
     bar.style.width = `${Math.round(((i + 1) / screens.length) * 100)}%`;
     back.style.visibility = i ? 'visible' : 'hidden';
-    skip.style.visibility = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'heard' ? 'visible' : 'hidden';
+    skip.style.visibility = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard' ? 'visible' : 'hidden';
     const bubble = h('p', { class: 'ob-say' });
     const [big, hold] = castOf(s);
     const ask = !big;
@@ -208,6 +215,20 @@ export function openOnboarding() {
         h('span', { class: 'ob-ic ob-num', 'aria-hidden': 'true' }, v ? String(v) : '–'),
         h('span', { class: 'ob-txt' }, h('b', {}, v ? fe('ob.times', { n: v }) : fe('ob.tasbihNone')), v ? h('small', {}, TASBIH_MIN[v] > 1 ? fe('ob.min', { n: TASBIH_MIN[v] }) : fe('ob.underMin')) : '')], (v) => `t-${v}`, a));
     } else if (s === 'tasbihSay') line = fe(`ob.t${tasbihN ?? 0}` as FrontKey);
+    else if (s === 'hifz') {
+      // The same three questions as Goals → Edit hifz goal, with the date that follows; its words load with it.
+      const slot = h('div', { class: 'ob-hifz' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }));
+      body.push(slot);
+      go.disabled = true;
+      void import('./hifzToday').then(async (m) => {
+        const f = await m.hifzGoalForm();
+        if (!slot.isConnected) return;
+        hifzForm = f;
+        slot.replaceChildren(f.el, f.promise);
+        say(bubble, m.hifzAskLine(), a);
+        go.disabled = false;
+      }, () => { go.disabled = false; });
+    }
     else if (s === 'heard') {
       line = fe('ob.heard');
       body.push(single(HEARD, () => heard, (v) => { heard = v; }, (v) => [
@@ -269,29 +290,34 @@ export function openOnboarding() {
     const s = screens[i];
     if (s === 'why') saveWhy([...picked]);
     if (s === 'tasbihSay' || s === 'tasbih') apply();
+    if (s === 'hifz') { hifzForm?.save(); sfx.shimmer(); }
     if (s === 'heard' && heard) { try { localStorage.setItem('heardFrom', heard); } catch { /* private */ } mark(`ev:heard-${heard}`); }
     haptic(12);
     sfx.tick();
-    if (i >= screens.length - 1) { finish(); return; }
-    i++;
+    const j = step(i, 1);
+    if (j >= screens.length) { finish(); return; }
+    i = j;
     draw(1);
   };
   go.onclick = next;
-  const canBack = () => i > 0;
-  back.onclick = () => { if (canBack()) { i--; draw(-1); } };
+  const canBack = () => step(i, -1) >= 0;
+  back.onclick = () => { if (canBack()) { i = step(i, -1); draw(-1); } };
   skip.onclick = () => {
     const s = screens[i];
-    if (s === 'why') { picked.clear(); saveWhy([]); i++; draw(1); return; }
+    if (s === 'why') { picked.clear(); saveWhy([]); i = step(i, 1); draw(1); return; }
+    // The hifz goal has no answer screen: skipping it goes on to the next question.
+    if (s === 'hifz') { const j = step(i, 1); if (j >= screens.length) { finish(); return; } i = j; draw(1); return; }
     // Skipping a question also skips the character's answer to it.
     if (s === 'pages') pagesN = null;
     if (s === 'tasbih') { tasbihN = null; apply(); }
     if (s === 'heard') heard = null;
     i = Math.min(screens.length - 1, i + 2);
+    if (!shown(screens[i])) i = Math.min(screens.length - 1, step(i, 1));
     if (i === screens.length - 1 && screens[i] !== 'done') { finish(); return; }
     draw(1);
   };
   // Android back / Esc steps back a screen; on the first it closes.
-  d.addEventListener('cancel', (e) => { e.preventDefault(); if (canBack()) { i--; draw(-1); } else finish(); });
+  d.addEventListener('cancel', (e) => { e.preventDefault(); if (canBack()) { i = step(i, -1); draw(-1); } else finish(); });
   d.addEventListener('close', () => {
     if (screens[i] === 'why' && !asked) saveWhy([...picked]);
     d.remove();
