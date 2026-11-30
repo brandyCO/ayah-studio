@@ -695,7 +695,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
           } }, sht('sh.get'), ' ', star(), num(price)));
         } else {
           acts.push(h('p', { class: 'sh-short' }, sht('sh.need', { n: num(price - left) })),
-            h('button', { class: 'chip sh-earn-btn', type: 'button', onclick: () => { shut(); close(); setTimeout(() => { location.hash = '#/me'; }, 60); } }, `✦ ${sht('sh.earn')}`));
+            h('button', { class: 'chip sh-earn-btn', type: 'button', onclick: () => { shut(); close(); setTimeout(() => { location.hash = '#/goals'; }, 60); } }, `✦ ${sht('sh.earn')}`));
         }
       } else if (st === 'own' && w.use) {
         const u = w.use;

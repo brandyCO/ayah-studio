@@ -206,6 +206,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   // #/me/challenges is the goals screen on its Challenges tab.
   if (at === 'challenges') { goalTab = 'ch'; at = 'goals'; }
   const page = (ME_PAGES as readonly string[]).includes(at ?? '') ? at as MePage : undefined;
+  // The Goals tab (#/goals, owner decision 2026-11-30): the streak, Today's hifz and the goals, built from Me's own
+  // live sections. Me itself keeps the character, the ayah of the day and its doors.
+  const gh = at === '@goals';
   // Sent here to a tab (the inbox's friend challenges): open on it.
   try { const v = sessionStorage.getItem('meGoalTab'); if (v === 'ch' || v === 'week' || v === 'day') { goalTab = v; sessionStorage.removeItem('meGoalTab'); } } catch { /* ignore */ }
   const meta = await loadMeta();
@@ -423,7 +426,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   let streakPlaying = false;
   const maybeStreak = () => {
     const s = streak();
-    if (page || streakPlaying || !s.litToday || s.days < 1 || document.hidden || root.classList.contains('screen-kept')) return;
+    if (page || !gh || streakPlaying || !s.litToday || s.days < 1 || document.hidden || root.classList.contains('screen-kept')) return;
     let seen = '';
     try { seen = localStorage.getItem('flameSeen') ?? ''; } catch { /* ignore */ }
     if (seen === dayKey()) return;
@@ -1476,8 +1479,21 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         lightChip()),
       h('div', { class: `me-page me-page-${page}` }, ...content),
       tabBar('me'));
-  } else {
+  } else if (gh) {
     paintAsk();
+    const hifzSlot = h('div', { class: 'ht-slot' });
+    void import('./hifzToday').then((m) => hifzSlot.replaceChildren(m.hifzToday()));
+    root.classList.add('goals-home');
+    root.append(
+      h('header', { class: 'topbar' },
+        h('div', { class: 'brand' }, h('h1', {}, t('tab.goals'))),
+        lightChip(),
+        inboxBell()),
+      hero, syncLine, hifzSlot, claimSlot, nextBox, goalsBox, duaBox, duaAsk,
+      tabBar('goals'));
+  } else {
+    // Goals moved to their own tab: a goal note or a Claim sent here opens them there.
+    try { if (sessionStorage.getItem('meFocus') === 'claim') { location.hash = '#/goals'; } } catch { /* ignore */ }
     // Ayah of the day: today's (everyone) and My ayah (src/ui/ayahCards.ts, its own chunk).
     const ayahSlot = h('div', { class: 'me-ayah-slot' });
     void import('./ayahCards').then((m) => ayahSlot.replaceChildren(m.ayahCard()));
@@ -1487,7 +1503,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         lightChip(),
         inboxBell(),
         h('a', { class: 'icon-btn me-gear', href: '#/me/settings', 'aria-label': t('me.settings'), title: t('me.settings') }, icon('gear', 22))),
-      prayerStrip, hero, syncLine, safeCard, dayCard() ?? nextBox, revealCard(dressUp), comingSlot(), storySlot, waitRow, wardrobeSlot, claimSlot, giftSlot, goalsBox, duaBox, duaAsk, ayahSlot, doors, seasonCard() ?? '',
+      prayerStrip, hero, syncLine, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, waitRow, wardrobeSlot, giftSlot, ayahSlot, doors, seasonCard() ?? '',
       tabBar('me'));
     if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });
     // Quieter Me (front-end backlog): of the extra cards that come and go (the week's story, a new app icon, the
@@ -1522,6 +1538,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   // Opened from a goal note (banner or notification): bring the waiting Claim into view and let it glow. From the
   // Notifications screen's Claim (meFocusId: that goal's chest, or `b:{badge}`), it opens at once (owner 2026-11-26).
   const focusClaim = () => {
+    if (!gh && !page) return; // Me's own home has no goals now: the Goals tab takes it
     try {
       if (sessionStorage.getItem('meFocus') !== 'claim') return;
       sessionStorage.removeItem('meFocus');
@@ -1581,7 +1598,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   }
   const leaveY = () => scrollY;
   return () => {
-    if (!page && location.hash.startsWith('#/me/')) {
+    if (!page && !gh && location.hash.startsWith('#/me/')) {
       try { sessionStorage.setItem('meScroll', String(Math.round(leaveY()))); } catch { /* ignore */ }
     }
     document.removeEventListener('close', onClose, true);

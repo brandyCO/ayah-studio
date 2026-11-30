@@ -40,7 +40,7 @@ const app = document.getElementById('app')!;
 let cleanup: (() => void) | null = null;
 let routeId = 0;
 /** Tab screens kept as a picture for their next open (route()); a few minutes at most, dropped on an account change. */
-const TAB_ROOTS = new Set(['me', 'ranks', 'learn']);
+const TAB_ROOTS = new Set(['me', 'goals', 'ranks', 'learn']);
 const GHOST_MS = 10 * 60_000;
 const ghosts = new Map<string, { el: HTMLElement; at: number }>();
 // Instant tabs (thread "Make the whole app fast", 2026-11-19): a tab screen left is kept alive, hidden in #app (still
@@ -55,7 +55,7 @@ const dropAlive = (key?: string) => {
 let shownTab = '';
 
 /** Builds a tab ahead, hidden, while the app is idle (Me, then Learn), so even its first tap shows a ready screen. */
-async function prebuild(key: 'me' | 'learn' | 'ranks') {
+async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
   if (alive.has(key) || shownTab === key || kidsOn() || document.hidden) return;
   try { if (key === 'me' && sessionStorage.getItem('meFocus')) return; } catch { /* private window */ }
   const screen = h('div', { class: `screen screen-${key} screen-kept` });
@@ -64,6 +64,7 @@ async function prebuild(key: 'me' | 'learn' | 'ranks') {
   app.prepend(screen);
   try {
     const c = key === 'me' ? await (await import('./ui/me')).showMe(screen)
+      : key === 'goals' ? await (await import('./ui/me')).showMe(screen, '@goals')
       : key === 'ranks' ? await (await import('./ui/ranks')).showRanks(screen)
       : await (await import('./ui/learnRoutes')).learnRoute(screen, undefined, undefined);
     // Opened (or the account changed) while it was built: the one built by route() wins.
@@ -85,7 +86,7 @@ async function prebuild(key: 'me' | 'learn' | 'ranks') {
 // Background work waits for a quiet moment (src/quiet.ts): nothing is built while a dialog or a moment is on screen,
 // or within 1.5 s of a touch.
 function prebuildTabs() {
-  whenQuiet(() => void prebuild('me').then(() => whenQuiet(() => void prebuild('learn').then(() => whenQuiet(() => void prebuild('ranks'), 1500)), 1500)), 2500);
+  whenQuiet(() => void prebuild('goals').then(() => whenQuiet(() => void prebuild('me').then(() => whenQuiet(() => void prebuild('ranks'), 1500)), 1500)), 2500);
 }
 /** Puts `els` in #app in place of what was shown, leaving the kept (hidden) tab screens in it. */
 function replaceScreens(...els: HTMLElement[]) {
@@ -200,10 +201,17 @@ async function route() {
     } else if (view === 'relight' && a) {
       const { showRelight } = await import('./ui/relight');
       c = await showRelight(screen, a);
+    } else if (view === 'me' && (a === 'goals' || a === 'challenges')) {
+      // Goals have their own tab now (2026-11-30): old links and notifications land there.
+      if (a === 'challenges') try { sessionStorage.setItem('meGoalTab', 'ch'); } catch { /* ignore */ }
+      history.replaceState(null, '', '#/goals');
+      c = await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
       if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
       else c = a === 'settings' ? showMeSettings(screen, b) : await showMe(screen, a);
+    } else if (view === 'goals') {
+      c = await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'learn') {
       c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b);
     } else if (view === 'ranks' || ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a)) {
