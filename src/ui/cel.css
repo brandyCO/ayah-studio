@@ -9,7 +9,10 @@
 /* The page behind is skipped (not styled, laid out or drawn; its animations stop), keeping its last size, so
    covering it costs nothing — visibility: hidden restyled every element of the page at once. */
 body > * { contain-intrinsic-size: auto 1px auto 1px; }
-body > .cel-off { content-visibility: hidden; }
+body > .cel-off, dialog > .cel-off { content-visibility: hidden; }
+/* A sheet holding a moment (mountMoment in juice.ts): nothing on it may make it the box the moment fills. */
+dialog.holds-moment { transform: none !important; translate: none !important; scale: none !important; filter: none !important;
+  contain: none !important; will-change: auto !important; overflow: visible !important; }
 .cel.out { animation: cel-out .26s ease-in both; }
 .cel:not(.go) .cel-wait { opacity: 0; }
 /* The loops wait for the burst, named by class (a `*` here restyled the whole moment when it began). */

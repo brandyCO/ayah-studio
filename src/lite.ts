@@ -33,6 +33,8 @@ export function setLiteSetting(s: LiteSetting) {
   try {
     if (s === 'auto') localStorage.removeItem(KEY);
     else localStorage.setItem(KEY, s);
+    // Off by hand: the reward moments go back to full too (juice.ts momentLight).
+    if (s === 'off') localStorage.removeItem('momentLight');
   } catch { /* storage blocked */ }
   applyLite();
 }

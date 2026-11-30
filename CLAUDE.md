@@ -1838,6 +1838,15 @@ duas/reflections section in Me.
       reveal, the counting Light lays out only its own box; rig gestures keep only the keyframes a straight line would not
       give back (a cheer 470 → 151); the smoothness meter counts one moment in four (its rAF cost ~20 % of the main thread).
       6× CPU: longest main-thread task around the opening 109–277 → 50–110 ms. Bench: `bench/unlock.html?chest=N&light=L`
+      **Slowest phones** (owner report 2026-11-30, "lags on x12 phones"; blank purple screen from the duel page's last-week chest):
+      a moment opens inside the open modal dialog when there is one (`mountMoment()` in juice.ts; it used to sit under the
+      top-layer dialog, hidden and inert, while `cover()` hid the dialog's page, leaving its background; back revealed the chest).
+      **Light moments** (`momentLight()`, localStorage `momentLight`): on in old-phone mode, or set by `watchMoment()` once
+      long tasks take > 1/8 of a moment; then the character is two still pictures (`lightActor()` in actor.ts, ~450 → 3 elements),
+      sparks and flare run lighter, and a chest tap moves only the chest (`.cel-easy`). The gift calendar opens in an idle moment
+      and loads the chest code while it shows. Bench: `BENCH_PAGES=1 npx vite build && DIST=dist-bench node
+      scripts/reward-bench.mjs [cpu] [runs]` (calendar, claim, taps, prizes, goal chest; main-thread ms from the trace,
+      `LIGHT=1` / `FULL=1` / `LITE=1`). 12× CPU: calendar chest taps long tasks 1691 → 469 ms, work per tap 962 → 666 ms
       **Craft pass + sounds** (owner request 2026-11-10, "inspired by Duolingo… lets try sounds"): `src/ui/juice.ts` — spring
       physics on WAAPI (`spring`, `squash`, `popIn`, `bump`: overshoot, then settle), `tick()` counters that pop on each step,
       `combo()` ("2 in a row" pill when rewards are claimed within 2 min of each other, sessionStorage `celCombo`) and **Noor**

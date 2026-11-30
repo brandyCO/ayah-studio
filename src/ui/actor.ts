@@ -374,3 +374,70 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
   if (typeof WeakRef !== 'undefined') live.add(new WeakRef(el));
   return api;
 }
+
+// --- the light actor (slow phones) ---------------------------------------------------------------------------------
+// Marwan 2026-11-30, "the chests and gifts and any celebration lag on x12 phones": measured at 12× CPU, the live
+// character (eight stacked drawings, ~450 elements, styled and painted again on every main-thread frame of the
+// moment) was 30–50 % of the phone's work in a chest moment. On a phone that plays moments light (`momentLight()`)
+// the character is two still pictures of the user's own figure, at rest and cheering, made once per look and decoded
+// off the main thread; it hops, leans and cheers by moving the whole picture (transform / opacity only).
+const lightPics = new Map<string, string>();
+function lightPic(code: string, f: NonNullable<ReturnType<typeof parse>>, cheer: boolean): string {
+  const key = `${code}|${cheer ? 1 : 0}`;
+  let src = lightPics.get(key);
+  if (!src) {
+    const svg = figureSvg(f, { still: true, cheer }).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+    src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    if (lightPics.size > 20) lightPics.clear();
+    lightPics.set(key, src);
+  }
+  return src;
+}
+/** The character as a light actor (two still pictures), or null when the user has not made one. */
+export function lightActor(cls = '', code: string | null = myFigureCode()): Actor | null {
+  const f = parse(code);
+  if (!f || !code) return null;
+  const pic = (cheer: boolean) => h('img', { class: cheer ? 'fl-up' : 'fl-rest', src: lightPic(code, f, cheer), alt: '', draggable: 'false', decoding: 'async' });
+  const mv = h('span', { class: 'fl-mv' }, pic(false), pic(true));
+  const el = h('span', { class: `fg-actor fg-light ${cls}`, 'aria-hidden': 'true' }, mv);
+  let armsT = 0;
+  const arms = (ms: number) => {
+    el.classList.add('up');
+    clearTimeout(armsT);
+    armsT = window.setTimeout(() => el.classList.remove('up'), ms);
+  };
+  // Heights in the drawing's units (262 tall), as the full actor's hop; the picture moves in percent of its height.
+  const jump = (height: number, ms: number) => {
+    if (reduced()) return;
+    own(mv);
+    const y = (n: number) => `${(n / 2.62).toFixed(2)}%`;
+    mv.animate([
+      { transform: 'none' },
+      { transform: `translateY(${y(4)}) scale(1.06, .92)`, offset: 0.16 },
+      { transform: `translateY(${y(-height)}) scale(.96, 1.05)`, offset: 0.42, easing: 'cubic-bezier(.3, 0, .6, 1)' },
+      { transform: `translateY(${y(2)}) scale(1.08, .9)`, offset: 0.72 },
+      { transform: 'none' },
+    ], { duration: ms, easing: 'cubic-bezier(.3, .7, .4, 1)' });
+  };
+  const tilt = (deg: number, ms: number, dy = 0) => {
+    if (reduced()) return;
+    own(mv);
+    mv.animate([{ transform: 'none' }, { transform: `translateY(${dy}%) rotate(${deg}deg)`, offset: 0.4 }, { transform: `translateY(${dy}%) rotate(${deg}deg)`, offset: 0.7 }, { transform: 'none' }],
+      { duration: ms, easing: 'ease-in-out' });
+  };
+  return {
+    el,
+    hop: (k = 0.5) => jump(10 + 22 * k, 480 + 160 * k),
+    cheer(ms = 1900) { arms(ms); jump(34, 600); setTimeout(() => jump(20, 500), 580); },
+    wave(ms = 2200) { arms(ms); tilt(-4, 700); },
+    lean(dir) { tilt(dir * 6, 700); },
+    sink() { tilt(0, 1400, 4); },
+    nod() { tilt(-3, 560); },
+    glance(dir = 1) { tilt(dir * 3, 1100); },
+    stretch() { arms(1600); },
+    face() { /* a still picture keeps its face */ },
+    happy() { jump(12, 480); },
+    encourage() { tilt(-5, 900); },
+    proud() { jump(14, 520); },
+  };
+}

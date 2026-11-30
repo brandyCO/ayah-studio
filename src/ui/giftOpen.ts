@@ -11,7 +11,7 @@
 // behind is skipped while it plays (`holdPage`).
 import './giftOpen.css';
 import { h, haptic, toast } from './dom';
-import { holdPage, lite, popIn, reduced, squash, tick, wobble } from './juice';
+import { holdPage, lite, momentLight, mountMoment, popIn, reduced, squash, tick, wobble } from './juice';
 import { sfx, warmSounds } from './sfx';
 import { nwt } from '../i18n/news';
 import type { Gift } from '../together/lightGifts';
@@ -107,8 +107,8 @@ async function run(g: Gift, o: PlayOpts): Promise<boolean> {
   let sender: HTMLElement;
   let act: import('./actor').Actor | null = null;
   if (g.from.figure && !g.from.private) {
-    const { actor } = await import('./actor');
-    act = actor('gm-actor', g.from.figure);
+    const { actor, lightActor } = await import('./actor');
+    act = (momentLight() ? lightActor : actor)('gm-actor', g.from.figure);
   }
   if (act) sender = h('span', { class: 'gm-sender' }, act.el);
   else {
@@ -131,7 +131,8 @@ async function run(g: Gift, o: PlayOpts): Promise<boolean> {
   const stage = h('div', { class: 'gm-stage' }, rays, pillar, sender, gift, conf, loot);
   const root = h('div', { class: `gm t${t}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': nwt('nw.giftFrom', { name: who }),
     style: `--h:${hueOf(g.from.pid ?? g.from.name ?? g.id)}` }, title, stage, hint, go);
-  document.body.append(root);
+  let gone: (() => void) | null = null;
+  mountMoment(root, () => gone?.());
   holdPage(true);
   const prevFocus = document.activeElement as HTMLElement | null;
 
@@ -144,6 +145,7 @@ async function run(g: Gift, o: PlayOpts): Promise<boolean> {
       const end = () => { root.remove(); holdPage(false); prevFocus?.focus?.(); done(ok); };
       if (still) end(); else root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in' }).finished.then(end, end);
     };
+    gone = () => close(false);
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !server) { e.preventDefault(); close(false); } };
     root.addEventListener('keydown', onKey);
 
