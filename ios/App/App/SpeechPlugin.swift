@@ -20,7 +20,10 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
     ]
     private static let PAUSE: TimeInterval = 1.1
-    private let engine = AVAudioEngine()
+    // A new engine for each utterance, made after the session is in record mode: an engine made earlier keeps the
+    // input format of the old session, and installTap with a stale or empty format raises an Objective-C exception
+    // that Swift cannot catch (the app closed at once when Follow my voice started).
+    private var engine: AVAudioEngine?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var recognizer: SFSpeechRecognizer?
@@ -74,20 +77,24 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
             self.recognizer = r
             do {
                 let s = AVAudioSession.sharedInstance()
-                try s.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
+                try s.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
                 try s.setActive(true, options: .notifyOthersOnDeactivation)
+                guard s.isInputAvailable else { throw NSError(domain: "Speech", code: 3) }
                 let req = SFSpeechAudioBufferRecognitionRequest()
                 req.shouldReportPartialResults = true
                 req.taskHint = .dictation
                 req.contextualStrings = Array(hints.prefix(80))
                 if r.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
                 self.request = req
-                let input = self.engine.inputNode
-                let format = input.outputFormat(forBus: 0)
-                input.removeTap(onBus: 0)
+                let engine = AVAudioEngine()
+                let input = engine.inputNode
+                let format = input.inputFormat(forBus: 0)
+                // No microphone format (busy, a call, a route change): report an audio problem, never crash.
+                guard format.sampleRate > 0, format.channelCount > 0 else { throw NSError(domain: "Speech", code: 3) }
                 input.installTap(onBus: 0, bufferSize: 1024, format: format) { buf, _ in req.append(buf) }
-                self.engine.prepare()
-                try self.engine.start()
+                self.engine = engine
+                engine.prepare()
+                try engine.start()
                 self.last = ""
                 self.ended = false
                 self.task = r.recognitionTask(with: req) { [weak self] result, error in
@@ -145,14 +152,21 @@ public class SpeechPlugin: CAPPlugin, CAPBridgedPlugin {
         ended = true
         pauseTimer?.invalidate()
         pauseTimer = nil
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        if let engine = engine {
+            if engine.isRunning { engine.stop() }
+            engine.inputNode.removeTap(onBus: 0)
+            self.engine = nil
+        }
         request?.endAudio()
         task?.cancel()
         task = nil
         request = nil
         // Back to playback, so recitation keeps playing in the background and through the speaker.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        let s = AVAudioSession.sharedInstance()
+        if s.category != .playback {
+            try? s.setCategory(.playback, mode: .spokenAudio)
+            try? s.setActive(true)
+        }
     }
 
     @objc func stop(_ call: CAPPluginCall) {

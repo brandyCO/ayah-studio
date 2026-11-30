@@ -10,7 +10,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         // The recitation keeps playing with the screen locked or the app in the background (UIBackgroundModes audio),
         // ignores the silent switch like any audio app, and shows on the lock screen through the page's Media Session.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio)
+        try? session.setActive(true)
+        // After a call, Siri or another app's audio, take the session back so the next ayah can play in the background.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+            try? AVAudioSession.sharedInstance().setActive(true)
+        }
         return true
     }
 

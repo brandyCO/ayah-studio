@@ -1008,6 +1008,9 @@ save to gallery / share sheet; offline audio cache; settings.
       `Haptic` → `navigator.vibrate`); Sign in with Apple (`signIn('apple')`, guideline 4.8), Google there with
       `GOOGLE_IOS_CLIENT_ID`; Android-only parts check `hasPlugin()` (`src/native.ts`): widgets + lock-screen line hidden
       on the iPhone (except the ayah widgets, 2026-11-24). New native-only features: guard with `hasPlugin('Name')`, not `isNative()`
+      Review fixes (2026-11-30, rejection 2.5.4 + Follow my voice closing the app): AppDelegate activates the `.playback`
+      session (again after an interruption), the player sets `navigator.audioSession.type = 'playback'`; `SpeechPlugin.swift`
+      makes a new `AVAudioEngine` per utterance after the session is in record mode and refuses an empty input format (error 3)
 - [ ] iPhone: owner's Apple account steps (docs/ios.md), TestFlight test on the phone, App Store listing; the other widgets in WidgetKit
 - [x] Shared links open the app (owner request 2026-11-23): every shared link (`shareableLink()` in `src/native.ts`:
       invites to challenges, pacts, boards, friends, relights, reel templates, share cards) is
