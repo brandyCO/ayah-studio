@@ -26,6 +26,8 @@ const ic = (body: string, size = 22) => {
 const BOOK = '<path d="M2.5 6.2c3.3-1.6 6.4-1.3 8.7.7V20c-2.3-1.7-5.4-2-8.7-.6z" fill="currentColor"/><path d="M21.5 6.2c-3.3-1.6-6.4-1.3-8.7.7V20c2.3-1.7 5.4-2 8.7-.6z" fill="currentColor" opacity=".8"/>';
 const PAGE = '<rect x="5" y="3" width="14" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>';
 const MIC = '<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>';
+const TARGET = '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/>';
+const ARROW = '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
 const CHECK = '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>';
 
 /** The surahs of the part the learner chose to memorise (Juz 'Amma with Al-Fatiha, one surah, or one juz). */
@@ -109,27 +111,31 @@ export function hifzToday(opts: HifzTodayOpts = {}): HTMLElement {
     const head = h('div', { class: 'ht-head' }, ring,
       h('div', { class: 'ht-head-t' }, h('h2', { class: 'me-h' }, lt('learn.ht.title')), h('span', { class: 'muted small' }, rows.length ? lt('learn.ht.reviewFirst') : lt('learn.ht.done'))),
       h('a', { class: 'chip ht-path', href: '#/learn', onclick: () => haptic() }, lt('learn.ht.path')));
-    const finish = h('p', { class: 'ht-finish muted small' });
-    card.replaceChildren(head, ...rows, finish);
+    // The goal as one catchy button (owner 2026-11-30): it opens the goal as a full screen, never a sheet.
+    const finish = h('span', { class: 'ht-goal-sub' }, lt('learn.hg.firstSub'));
+    const goalBtn = h('button', { class: `ht-goal${hifzAsked() ? '' : ' new'}`, type: 'button', onclick: () => { haptic(12); void openHifzGoal(); } },
+      h('span', { class: 'ht-goal-ic', 'aria-hidden': 'true' }, ic(TARGET, 28)),
+      h('span', { class: 'ht-goal-t' }, h('b', {}, lt('learn.hg.title')), finish),
+      h('span', { class: 'ht-goal-go', 'aria-hidden': 'true' }, ic(ARROW, 20)));
+    card.replaceChildren(head, ...rows, goalBtn);
+    const setSub = (x: string) => { if (hifzAsked()) finish.textContent = x; };
     if (!rows.length) card.append(h('a', { class: 'ht-row done', href: '#/learn' }, h('span', { class: 'ht-pic' }, ic(CHECK, 24)), h('span', { class: 'ht-txt' }, h('b', {}, lt('learn.ht.done')), h('span', {}, lt('learn.ht.doneSub')))));
 
     // When the chosen part will be held, at today's pace (the Learn goal; one lesson a day when none is set).
     const sc = scopeOf(juzOf);
     let left = 0;
     for (const s of sc.surahs) { const t = tree(s); if (!t?.full) left += meta[s - 1].ayahs - Math.min(meta[s - 1].ayahs, t?.learned ?? 0); }
-    const edit = h('button', { class: 'chip ht-edit', type: 'button', onclick: () => { haptic(); void openHifzGoal(); } }, lt('learn.hg.edit'));
-    card.append(edit);
     if (!left) { finish.textContent = lt('learn.ht.held', { scope: sc.name(meta) }); return; }
     const mins = hifzMinutes();
     if (mins) {
-      finish.textContent = lt('learn.hg.promise', { scope: sc.name(meta), date: dateIn(daysLeft(leftOf(sc.surahs, meta), mins)), n: mins });
+      setSub(lt('learn.hg.promise', { scope: sc.name(meta), date: dateIn(daysLeft(leftOf(sc.surahs, meta), mins)), n: mins }));
       return;
     }
     const per = await ayatPerLesson(pathChunk(), sc.surahs, meta);
     if (my !== gen) return;
     const days = Math.ceil(left / (per * Math.max(1, target)));
     const date = new Intl.DateTimeFormat(intlLoc(lang()), { day: 'numeric', month: 'short', year: days > 300 ? 'numeric' : undefined }).format(new Date(Date.now() + days * DAY));
-    finish.textContent = lt('learn.ht.finish', { scope: sc.name(meta), date, n: Math.max(1, target) });
+    setSub(lt('learn.ht.finish', { scope: sc.name(meta), date, n: Math.max(1, target) }));
   };
   void paint().then(maybeAsk);
   // Existing learners (owner 2026-11-30): the goal's questions once, the first time Goals is on screen.
@@ -213,19 +219,8 @@ export async function hifzGoalForm(): Promise<{ el: HTMLElement; promise: HTMLEl
 /** What the character asks in the onboarding before the form. */
 export const hifzAskLine = () => lt('learn.hg.firstSub');
 
-/** "Your hifz goal" as a sheet (Goals → Edit hifz goal, and once for existing learners). */
+/** "Your hifz goal" as a full screen in the onboarding's style (Goals → the goal button, and once for existing learners). */
 export async function openHifzGoal(first = false) {
-  if (document.querySelector('.hg[open]')) return;
-  const f = await hifzGoalForm();
-  const save = h('button', { class: 'hg-save', type: 'button', onclick: () => { haptic(20); f.save(); d.close(); } }, lt('learn.hg.save'));
-  const d = h('dialog', { class: 'sheet bottom hg', 'aria-label': lt('learn.hg.title') },
-    h('div', { class: 'sheet-head' }, h('h2', {}, lt('learn.hg.title')), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')),
-    h('p', { class: 'muted' }, lt(first ? 'learn.hg.firstSub' : 'learn.hg.sub')),
-    f.el,
-    h('div', { class: 'hg-foot' }, f.promise, save));
-  d.addEventListener('close', () => d.remove());
-  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
-  window.addEventListener('hashchange', () => d.close(), { once: true });
-  document.body.append(d);
-  d.showModal();
+  const { openHifzFlow } = await import('./hifzGoalFlow');
+  await openHifzFlow(first);
 }

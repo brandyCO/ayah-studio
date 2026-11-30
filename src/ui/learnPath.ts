@@ -23,7 +23,7 @@ import { liteMode } from '../lite';
 import { h, haptic, toast } from './dom';
 import { hifzBadge, juzGateArt } from './hifzBadge';
 import { flattenSvg } from './svgPicture';
-import { motifEl, themeVars } from './surahTheme';
+import { motifEl, scenePictures, themeVars } from './surahTheme';
 import { loadSuraFont, suraName } from './suraName';
 import { icon } from './icons';
 import { lightChip } from './lightChip';
@@ -110,10 +110,27 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     const all = { ...(seenStates() ?? {}), ...nowSeen };
     try { sessionStorage.setItem(SEEN, JSON.stringify(all)); } catch { /* ignore */ }
   };
+  /** A picture whose row was just finished: its unlock moment, then it comes alive on the path. */
+  const playScene = () => {
+    const all = [...list.querySelectorAll<HTMLElement>('.lp-scene.unlock')];
+    if (!all.length) return;
+    for (const sc of all) sc.classList.remove('unlock');
+    setTimeout(async () => {
+      const { sceneUnlock } = await import('./sceneUnlock');
+      for (const sc of all) {
+        if (!sc.isConnected) continue;
+        const s = Number(sc.dataset.s);
+        await sceneUnlock(s, surahName(meta[s - 1]), sc.dataset.m);
+        sc.classList.replace('locked', 'open');
+        sc.classList.add('arrive');
+      }
+    }, still() ? 200 : 1100);
+  };
   /** A step just done: once it is on screen its bar fills and a light carries on to the step to do now. */
   const playFinish = () => {
     const node = list.querySelector<HTMLElement>('.lp-node.just');
-    if (!node || still() || !node.isConnected) return;
+    if (!node || !node.isConnected) return;
+    if (still()) { playScene(); return; }
     // Held while a sheet covers the path or the path is not on screen; it plays when they leave.
     if (document.querySelector('dialog[open]') || root.classList.contains('screen-kept')) {
       node.classList.add('held'); setTimeout(playFinish, 400); return;
@@ -121,6 +138,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     node.classList.remove('held');
     node.closest('.lp-step')?.classList.add('go');
     haptic();
+    playScene();
     for (const f of list.querySelectorAll<HTMLElement>('.lp-banner-bar > i[data-to]')) {
       const to = Number(f.dataset.to); delete f.dataset.to;
       f.animate([{ transform: f.style.transform }, { transform: `scaleX(${to})` }], { duration: 700, delay: 650, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' })
@@ -204,7 +222,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     if (flaw) btn.setAttribute('aria-label', `${btn.getAttribute('aria-label')} · ${lt('learn.flawlessMark')}`);
     // A lesson's coin carries its ayat, so the path reads like the surah.
     const range = st.kind === 'new' ? h('span', { class: 'lp-range', 'aria-hidden': 'true' }, st.range[0] === st.range[1] ? String(st.range[0]) : `${st.range[0]}–${st.range[1]}`) : '';
-    wrap.append(h('div', { class: 'lp-nodewrap' }, lead ? h('span', { class: `lp-ring hue-${hue}`, 'aria-hidden': 'true' }) : '', btn, range,
+    wrap.append(h('div', { class: 'lp-nodewrap' }, st.state === 'current' ? h('span', { class: `lp-ring hue-${hue}`, 'aria-hidden': 'true' }) : '', btn, range,
       flaw ? h('span', { class: 'lp-flaw', 'aria-hidden': 'true' }, svg(G.star, 14)) : '',
       just && !still() ? burst() : ''));
     if (st.kind !== 'new') wrap.append(h('span', { class: 'lp-cap' }, label));
@@ -390,17 +408,26 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       earned?.s === m.n ? hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked') : flattenSvg(hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked')), h('span', { class: 'lp-cap' }, cap));
   }
 
-  /** The surah's scene beside its steps (owner 2026-11-30, like the pictures beside Duolingo's path): its own motif,
-   *  grey and still while the unit is locked, in its colour and gently alive once the path reaches it. It sits in the
-   *  space the path's sway leaves free, never beside the step to do now (the character stands there). */
+  /** Pictures beside the steps (owner 2026-11-30): one every 3–4 steps, on alternate sides, the surah's own first, then
+   *  others from a calm set (`scenePictures()`). Each waits grey and still with a lock until the step in its row is
+   *  done, then is in its colour and gently alive. Done just now → the unlock moment plays (sceneUnlock.ts). */
   function sceneBeside(steps: HTMLElement[], u: PathUnit, s: number) {
     if (steps.length < 2) return;
-    const k = [2, 6, 1, 5, 3, 7].find((i) => i < steps.length && !steps[i].classList.contains('is-current') && SWAY[i % SWAY.length] !== 0);
-    if (k == null) return;
-    const open = u.steps.some((x) => x.state !== 'locked');
-    const side = SWAY[k % SWAY.length] > 0 ? 'left' : 'right';
-    steps[k].append(h('span', { class: `lp-scene ${side}${open ? ' open' : ' locked'}`, 'aria-hidden': 'true' },
-      h('span', { class: 'lp-scene-in' }, motifEl(s), h('i', {}), h('i', {}), h('i', {}))));
+    const rows: number[] = [];
+    for (let i = 1; i < steps.length; i++) {
+      if (SWAY[i % SWAY.length] === 0 || steps[i].classList.contains('is-current')) continue;
+      if (rows.length && i - rows[rows.length - 1] < 3) continue;
+      rows.push(i);
+    }
+    const pics = scenePictures(s, u.part, rows.length);
+    rows.forEach((k, n) => {
+      const open = u.steps[k].state === 'done';
+      const fresh = open && steps[k].classList.contains('just');
+      const side = SWAY[k % SWAY.length] > 0 ? 'left' : 'right';
+      steps[k].append(h('span', { class: `lp-scene ${side}${open && !fresh ? ' open' : ' locked'}${fresh ? ' unlock' : ''}`, 'aria-hidden': 'true', 'data-s': String(s), 'data-m': pics[n] },
+        h('span', { class: 'lp-scene-in' }, motifEl(s, pics[n], true), h('i', {}), h('i', {}), h('i', {})),
+        h('span', { class: 'lp-scene-lock' }, icon('lock', 18))));
+    });
   }
 
   /** A surah's unit. Reviews that are due come first, in their own blue block, so the banner and the step under it

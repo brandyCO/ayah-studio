@@ -1,14 +1,15 @@
 /* ---------- Learn path (src/ui/learnPath.ts): a winding path of chunky steps over a dawn landscape ---------- */
 .screen.lp {
   --lp-ink: #1f2d27; --lp-sub: #5f7068; --lp-card: #ffffff; --lp-line: #e2e8e4;
-  --lp-locked: #e4ebe7; --lp-locked-edge: #c5d0ca; --lp-locked-ic: #aebbb4;
+  --lp-locked: #e4ebe7; --lp-locked-edge: #c5d0ca; --lp-locked-ic: #9aaaa2;
   --lp-gold: #ffc83d; --lp-gold-edge: #d99a12;
   position: relative; max-width: 560px; margin: 0 auto; padding: 0 16px; min-height: 100dvh; color: var(--lp-ink);
   background: linear-gradient(180deg, #fff3dc 0%, #fdf6e8 18%, #e9f6ee 55%, #dcefe3 100%);
   font-family: var(--ui-round); isolation: isolate;
   overflow-x: clip; /* a step's card near the edge never widens the page (it used to squeeze the tab bar) */
 }
-.lp-scenery { position: absolute; inset: 0 0 auto; width: 100%; height: 100dvh; z-index: -1; pointer-events: none; }
+.lp-scenery { position: absolute; inset: 0 0 auto; width: 100%; height: 100dvh; z-index: -1; pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 72%, transparent); mask-image: linear-gradient(#000 72%, transparent); } /* no hard edge where the hills end */
 .lp-sun-halo { fill: #ffe3a3; } .lp-sun { fill: #ffd57a; }
 .lp-hill1 { fill: #cfe9d8; } .lp-hill2 { fill: #bfe1cc; }
 
@@ -194,7 +195,7 @@
 @media (prefers-color-scheme: dark) {
   .screen.lp {
     --lp-ink: #eef4f1; --lp-sub: #a9bbb3; --lp-card: #1b2a25; --lp-line: #2b3d36;
-    --lp-locked: #2a3832; --lp-locked-edge: #18231f; --lp-locked-ic: #5c7068;
+    --lp-locked: #3a4843; --lp-locked-edge: #222d29; --lp-locked-ic: #8b9d96;
     background: linear-gradient(180deg, #14213a 0%, #18304a 25%, #12352c 70%, #0f2a23 100%);
   }
   .lp-sun-halo { fill: #f6efd0; opacity: .18; } .lp-sun { fill: #f3ead0; opacity: .85; }
@@ -372,8 +373,10 @@ body:has(dialog[open]) .lp-dock { visibility: hidden; }
   background: var(--lp-card); color: var(--lp-sub); border: 2px solid var(--lp-line); font: 900 11px/1.2 var(--ui-round);
   white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
 }
-.lp-step:has(.lp-node.done) .lp-range { color: #a26f00; border-color: #f1cf73; background: #fff7dc; }
-.lp-step:has(.lp-node.current) .lp-range { color: var(--he); border-color: color-mix(in srgb, var(--hc) 45%, #fff); }
+.lp-step:has(.lp-node.done) .lp-range { color: #7a5200; border-color: #e6b640; background: #fff3c4; }
+/* Owner 2026-11-30: the numbers must read on every step. Current: white on the surah's colour; locked: plain grey. */
+.lp-step:has(.lp-node.current) .lp-range { color: #fff; border-color: #fff; background: var(--hc); }
+.lp-step:has(.lp-node.locked) .lp-range { color: #4f5f58; border-color: var(--lp-locked-edge); background: var(--lp-locked); }
 .lp-node.new { margin-bottom: 4px; }
 /* Two dots between steps, from where the last step stood to this one; gold once walked. */
 .lp-trail { position: absolute; top: -21px; left: 50%; width: 0; height: 18px; pointer-events: none; }
@@ -421,34 +424,104 @@ body:has(dialog[open]) .lp-dock { visibility: hidden; }
 .lp-rv-badge .hz-badge, .lp-rv-badge > * { display: block; }
 @media (prefers-color-scheme: dark) {
   .lp-step:has(.lp-node.done) .lp-range { color: #ffd36b; border-color: #8a6a1c; background: #3a2c08; }
+  .lp-step:has(.lp-node.locked) .lp-range { color: #c3d1cb; }
+  .screen.lp .lp-step .lp-start { color: #fff; }
+  /* The step to do now stands out on the night sky: a light ring round its colour. */
+  .lp-node.current { box-shadow: 0 7px 0 var(--he), 0 0 0 3px color-mix(in srgb, var(--hc) 40%, #fff); }
+  .lp-ring { border-color: color-mix(in srgb, var(--hc) 55%, #ffffff40); }
   .lp-start-fl.dim { color: #6f7774; }
 }
 html.lite .lp-node.just { animation: none; scale: 1; }
 html.lite .lp-burst { display: none; }
 @media (prefers-reduced-motion: reduce) { .lp-node.just { animation: none; scale: 1; } .lp-burst { display: none; } }
 
-/* The surah's scene beside its steps: grey and still while locked, in its colour and alive once reached. */
-.lp-scene { position: absolute; top: 50%; width: 112px; height: 112px; margin-top: -60px; pointer-events: none; z-index: 0; }
+/* The surah's picture beside one of its steps: grey with a lock until the step in its row is done, then in its colour
+   and gently alive (owner 2026-11-30). The unlock moment is sceneUnlock.ts. */
+.lp-scene { position: absolute; top: 50%; width: 104px; height: 104px; margin-top: -56px; pointer-events: none; z-index: 0; }
 .lp-scene.left { right: calc(100% + 26px); }
 .lp-scene.right { left: calc(100% + 26px); }
 .lp-scene-in {
-  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 34px; overflow: hidden;
+  position: absolute; inset: 0; display: grid; place-items: center; border-radius: 32px; overflow: hidden;
   background: var(--lp-locked); box-shadow: 0 7px 0 var(--lp-locked-edge);
 }
-.lp-scene-in svg { width: 86%; height: auto; opacity: .55; }
-.lp-scene.locked .lp-scene-in svg { opacity: .8; }
+.lp-scene-in svg { width: 86%; height: auto; }
+.lp-scene.locked .lp-scene-in svg { opacity: .9; }
 .lp-scene.locked .lp-scene-in svg [fill]:not([fill="none"]):not([fill="#000"]) { fill: var(--lp-locked-ic); }
 .lp-scene.locked .lp-scene-in svg [stroke] { stroke: var(--lp-locked-ic); }
 .lp-scene.locked i { display: none; }
+.lp-scene-lock {
+  position: absolute; right: -6px; bottom: -8px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--lp-card); color: var(--lp-sub); border: 3px solid var(--lp-locked-edge); box-shadow: 0 3px 0 var(--lp-locked-edge);
+}
+.lp-scene-lock svg { fill: none; stroke: currentColor; stroke-width: 2.4; }
+.lp-scene.open .lp-scene-lock { display: none; }
 .lp-scene.open .lp-scene-in { background: linear-gradient(160deg, color-mix(in srgb, var(--hc) 82%, #fff), var(--hc)); box-shadow: 0 7px 0 var(--he); }
-.lp-scene.open .lp-scene-in svg { opacity: .9; }
+.lp-scene.open .lp-scene-in svg { opacity: .92; }
 .lp-scene.open { animation: lp-float 4.6s ease-in-out infinite; }
+.lp-scene.arrive .lp-scene-in { animation: lp-arrive .6s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes lp-arrive { from { scale: .6; opacity: .2; } }
 @keyframes lp-float { 50% { translate: 0 -7px; } }
 .lp-scene i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: 0; animation: lp-twinkle 3.2s ease-in-out infinite; }
 .lp-scene i:nth-of-type(1) { left: 18%; top: 22%; }
 .lp-scene i:nth-of-type(2) { left: 74%; top: 30%; width: 4px; height: 4px; animation-delay: 1.1s; }
 .lp-scene i:nth-of-type(3) { left: 60%; top: 76%; width: 5px; height: 5px; animation-delay: 2.1s; }
 @keyframes lp-twinkle { 0%, 100% { opacity: 0; scale: .4; } 45% { opacity: .9; scale: 1; } }
-@media (prefers-reduced-motion: reduce) { .lp-scene.open, .lp-scene i { animation: none; } }
-html.lite .lp-scene.open, html.lite .lp-scene i { animation: none; }
-@media (max-width: 340px) { .lp-scene { width: 88px; height: 88px; margin-top: -48px; } .lp-scene.left { right: calc(100% + 14px); } .lp-scene.right { left: calc(100% + 14px); } }
+@media (prefers-reduced-motion: reduce) { .lp-scene.open, .lp-scene i, .lp-scene.arrive .lp-scene-in { animation: none; } }
+html.lite .lp-scene.open, html.lite .lp-scene i, html.lite .lp-scene.arrive .lp-scene-in { animation: none; }
+@media (max-width: 340px) { .lp-scene { width: 84px; height: 84px; margin-top: -46px; } .lp-scene.left { right: calc(100% + 14px); } .lp-scene.right { left: calc(100% + 14px); } }
+
+/* The unlock moment (sceneUnlock.ts): transform / opacity only. */
+dialog.su {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: 24px;
+  display: grid; place-items: center; align-content: center; gap: 10px; overflow: hidden; color: #fff; text-align: center;
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--hc) 70%, #fff) 0, var(--hc) 38%, var(--he) 100%);
+  font-family: var(--ui-round); opacity: 0; transition: opacity .3s;
+}
+dialog.su::backdrop { background: transparent; }
+dialog.su.go { opacity: 1; }
+.su-rays {
+  position: absolute; left: 50%; top: 42%; width: 760px; height: 760px; margin: -380px 0 0 -380px; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(#ffffff26 0 9deg, transparent 9deg 24deg); opacity: 0; scale: .4;
+  -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 68%); mask-image: radial-gradient(circle, #000 20%, transparent 68%);
+}
+.su.go .su-rays { animation: su-rays-in .9s 1s ease-out forwards, su-turn 24s 1s linear infinite; }
+@keyframes su-rays-in { to { opacity: 1; scale: 1; } }
+@keyframes su-turn { to { rotate: 360deg; } }
+.su-stage { position: relative; width: 200px; height: 200px; margin-bottom: 14px; }
+.su-card { position: absolute; inset: 0; scale: .5; opacity: 0; }
+.su.go .su-card { animation: su-card 1.5s cubic-bezier(.3,1.5,.5,1) forwards; }
+@keyframes su-card { 0% { scale: .5; opacity: 0; } 25% { scale: 1; opacity: 1; } 52% { scale: .9; } 62% { scale: 1.12; } 100% { scale: 1; opacity: 1; } }
+.su-face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 56px; overflow: hidden; }
+.su-face svg { width: 86%; height: auto; }
+.su-grey { background: #d9e1dd; box-shadow: 0 10px 0 #b3c0b9; }
+.su-grey svg [fill]:not([fill="none"]):not([fill="#000"]) { fill: #a3b2aa; }
+.su-grey svg [stroke] { stroke: #a3b2aa; }
+.su-col { background: linear-gradient(160deg, color-mix(in srgb, var(--hc) 78%, #fff), var(--hc)); box-shadow: 0 10px 0 var(--he), 0 0 0 6px #ffffff55; opacity: 0; }
+.su.go .su-col { animation: su-fade .5s .95s ease-out forwards; }
+@keyframes su-fade { to { opacity: 1; } }
+.su-lock {
+  position: absolute; right: -8px; bottom: -10px; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center;
+  background: #fff; color: #5f7068; box-shadow: 0 4px 0 #b3c0b9;
+}
+.su-lock svg { fill: none; stroke: currentColor; stroke-width: 2.4; width: 30px; height: 30px; }
+.su.go .su-lock { animation: su-lock .55s .78s cubic-bezier(.4,0,.9,.6) forwards; }
+@keyframes su-lock { 0% { translate: 0 0; rotate: 0deg; } 30% { translate: 0 -6px; rotate: -14deg; } 100% { translate: 60px 160px; rotate: 70deg; opacity: 0; } }
+.su-sparks { position: absolute; left: 50%; top: 50%; }
+.su-sparks i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px #fff; opacity: 0; }
+.su.go .su-sparks i { animation: su-spark .8s 1s ease-out forwards; }
+@keyframes su-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d) - 60px)) scale(.3); } }
+.su-kicker, .su-title, .su-ok { opacity: 0; translate: 0 14px; }
+.su.go .su-kicker, .su.go .su-title, .su.go .su-ok { animation: su-up .45s ease-out forwards; }
+.su.go .su-kicker { animation-delay: 1.35s; } .su.go .su-title { animation-delay: 1.48s; } .su.go .su-ok { animation-delay: 1.75s; }
+@keyframes su-up { to { opacity: 1; translate: 0 0; } }
+.su-kicker { margin: 0; font: 900 15px var(--ui-round); letter-spacing: .08em; text-transform: uppercase; color: #ffffffd9; }
+.su-title { margin: 0 0 18px; font: 900 32px var(--ui-round); text-shadow: 0 2px 0 #0003; }
+.su-ok {
+  min-width: 220px; min-height: 52px; border: 0; border-radius: 16px; background: #fff; color: var(--he); font: 900 18px var(--ui-round);
+  box-shadow: 0 5px 0 #0000002e; cursor: pointer;
+}
+.su-ok:active { translate: 0 3px; box-shadow: 0 2px 0 #0000002e; }
+/* Old phones and reduced motion: the end picture, faded in. */
+.su.easy .su-card, .su.easy .su-col, .su.easy .su-kicker, .su.easy .su-title, .su.easy .su-ok { animation: none !important; opacity: 1; scale: 1; translate: 0 0; }
+.su.easy .su-lock, .su.easy .su-rays { display: none; }
+.su.lite .su-rays { display: none; }
