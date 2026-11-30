@@ -37,6 +37,7 @@ export interface SelectionOptions {
   onListen?(sel: Sel): void; // adds a ▶ button to the selection bar
   onBookmark?(sel: Sel): void; // adds a 🔖 button (bookmarks the first selected ayah)
   onReflect?(sel: Sel): void; // adds a ✎ Reflect button (a private note on the first selected ayah)
+  onMemorise?(sel: Sel): void; // adds a Memorise button: a lesson on these ayat, on the real page (2026-11-30)
 }
 
 export function selectionController(o: SelectionOptions) {
@@ -57,6 +58,7 @@ export function selectionController(o: SelectionOptions) {
     h('button', { class: 'icon-btn', 'aria-label': t('sel.copy'), title: t('sel.copyTitle'), onclick: () => { const sel = current(); if (sel) void import('./copyAyat').then((m) => m.openCopy(o.meta[sel.surah - 1], sel.lo, sel.hi)); } }, icon('copy', 20)),
     o.onTranslate && h('button', { class: 'chip', onclick: () => { const sel = current(); if (sel) o.onTranslate!(sel); } }, t('sel.translation')),
     o.onReflect && h('button', { class: 'chip', title: t('sel.reflectTitle'), onclick: () => { const sel = current(); if (sel) o.onReflect!(sel); } }, icon('pen', 18), t('sel.reflect')),
+    o.onMemorise && h('button', { class: 'chip sel-memo', title: t('sel.memoTitle'), onclick: () => { const sel = current(); if (sel) o.onMemorise!(sel); } }, icon('sprout', 18), t('sel.memo')),
     h('button', { class: 'primary brand-btn', onclick: () => {
       const sel = current();
       if (sel) location.hash = `#/reel/${sel.surah}/${sel.lo}-${sel.hi}`;

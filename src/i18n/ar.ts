@@ -1100,6 +1100,8 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'tab.learn': 'تعلّم',
   'tab.goals': 'أهدافي',
   'tab.path': 'مساري',
+  'sel.memo': 'احفظ',
+  'sel.memoTitle': 'احفظ هذه الآيات على الصفحة: استمع، وتدرّب، ثم سمّعها للتطبيق',
   'set.pathMode': 'التعلّم على مسار: {state}',
   'set.pathHelp': 'يصبح تبويبك الأول «مساري»: تحفظ خطوة خطوة بدروس وصناديق وشارات. ويبقى المصحف على بُعد لمسة.',
   'set.pathOn': 'صار «مساري» تبويبك الأول',

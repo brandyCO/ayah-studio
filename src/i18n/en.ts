@@ -653,6 +653,8 @@ const en = {
   'tab.learn': 'Learn',
   'tab.goals': 'Goals',
   'tab.path': 'My path',
+  'sel.memo': 'Memorise',
+  'sel.memoTitle': 'Memorise these ayat on the page: listen, practise, then recite them to the app',
   'set.pathMode': 'Learn on a path: {state}',
   'set.pathHelp': 'Your first tab becomes My path: memorise step by step with lessons, chests and badges. The mushaf stays one tap away.',
   'set.pathOn': 'My path is now your first tab',
