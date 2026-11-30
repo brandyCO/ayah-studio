@@ -36,10 +36,11 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  *  one picked on the first screen (src/ui/firstScreen.ts), so it is not asked here (owner 2026-11-24). */
 export function openOnboarding() {
   if (document.querySelector('.ob')) return;
-  // Picked up where it was left (owner 2026-11-24): every answer and the screen are kept as they go; back within a
-  // week → that screen, later → from the start with the answers already chosen.
+  // Picked up where it was left: every answer and the screen are kept as they go. Onboarding is required for every new
+  // user (owner 2026-11-30; only "I already have an account" passes it), so it always reopens on the screen it was left
+  // at, however long ago, until it is finished.
   const kept = keptProgress();
-  const fresh = !!kept && Date.now() - kept.at < RESUME_MS;
+  const fresh = !!kept;
   let asked = false;
   try { asked = localStorage.getItem('whyHere') !== null; } catch { /* private */ }
   if (kept) asked = kept.asked;
@@ -283,8 +284,8 @@ export function openOnboarding() {
     setTimeout(() => {
       d.close();
       if (pathMode() && !location.hash.startsWith('#/learn')) location.hash = '#/learn';
-      // Then the guided tour through the tabs, once (owner request 2026-11-30).
-      else void import('./guide').then((m) => setTimeout(() => m.startGuide(), 500));
+      // Then the guided tour through the tabs (owner request 2026-11-30), required too: pending until it is finished.
+      else void import('./guide').then((m) => { m.markGuidePending(); setTimeout(() => m.startGuide(), 500); });
     }, reduced() ? 0 : 300);
   };
   const next = () => {
@@ -317,8 +318,8 @@ export function openOnboarding() {
     if (i === screens.length - 1 && screens[i] !== 'done') { finish(); return; }
     draw(1);
   };
-  // Android back / Esc steps back a screen; on the first it closes.
-  d.addEventListener('cancel', (e) => { e.preventDefault(); if (canBack()) { i = step(i, -1); draw(-1); } else finish(); });
+  // Android back / Esc steps back a screen; on the first it stays (onboarding is finished, never closed).
+  d.addEventListener('cancel', (e) => { e.preventDefault(); if (canBack()) { i = step(i, -1); draw(-1); } });
   d.addEventListener('close', () => {
     if (screens[i] === 'why' && !asked) saveWhy([...picked]);
     d.remove();
@@ -329,8 +330,6 @@ export function openOnboarding() {
   draw(1);
 }
 
-/** How long a half-finished onboarding reopens on the screen it was left at (after that, from the start). */
-const RESUME_MS = 7 * 864e5;
 interface Progress { at: number; asked: boolean; screens: Screen[]; i: number; picked: Why[]; pagesN: number | null; tasbihN: number | null; heard: Heard | null }
 const KEY = 'obProgress';
 function keptProgress(): Progress | null {

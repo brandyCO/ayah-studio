@@ -15,9 +15,15 @@ import { h, haptic } from './dom';
 import { momentLight } from './juice';
 import { goMushaf } from './tabs';
 
+// Required after onboarding (owner 2026-11-30): `guidePending` is set when onboarding ends and cleared only when the
+// tour is finished, so a reader who leaves the app mid-tour gets it again on the next start (mushaf.ts). That run has
+// no Skip; from Settings → Tour it can be skipped.
 const SEEN = 'guideSeen';
+const PENDING = 'guidePending';
 export const guideSeen = () => { try { return !!localStorage.getItem(SEEN); } catch { return true; } };
-const markSeen = () => { try { localStorage.setItem(SEEN, '1'); } catch { /* private window */ } };
+export const markGuidePending = () => { try { localStorage.setItem(PENDING, '1'); } catch { /* private window */ } };
+const markSeen = () => { try { localStorage.setItem(SEEN, '1'); localStorage.removeItem(PENDING); } catch { /* private window */ } };
+const pending = () => { try { return localStorage.getItem(PENDING) === '1'; } catch { return false; } };
 
 type TabKey = 'goals' | 'create' | 'ranks' | 'me';
 interface Stop {
@@ -76,9 +82,9 @@ let open = false;
 
 /** Starts the tour (on the mushaf). `again`: from Settings, even when seen. */
 export function startGuide(again = false) {
-  if (open || (!again && guideSeen())) return;
+  if (open || (!again && guideSeen() && !pending())) return;
   open = true;
-  markSeen();
+  const required = !again;
   const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 1 }));
   const who: Actor | null = momentLight() ? lightActor('gd-actor', code) : actor('gd-actor', code);
 
@@ -90,6 +96,7 @@ export function startGuide(again = false) {
   const next = h('button', { class: 'gd-next', type: 'button' });
   const card = h('div', { class: 'gd-card' }, ...(who ? [who.el] : []), h('div', { class: 'gd-bubble' }, text, next));
   const skip = h('button', { class: 'gd-skip', type: 'button' }, gdt('gd.skip'));
+  skip.hidden = required;
   const root = h('div', { class: 'gd', role: 'dialog', 'aria-modal': 'true', 'aria-label': gdt('gd.label') }, dim, ...blocks, arrow, card, skip);
   document.body.append(root);
   document.body.classList.add('guiding');
@@ -152,6 +159,7 @@ export function startGuide(again = false) {
   function close(read = false) {
     if (!open) return;
     open = false;
+    if (read || !required) markSeen(); // finished (or skipped from Settings)
     if (tapHandler) window.removeEventListener('click', tapHandler, true);
     window.removeEventListener('resize', onResize);
     document.body.classList.remove('guiding', 'tabs-up-guide');
@@ -183,7 +191,7 @@ export function startGuide(again = false) {
     text.textContent = gdt(s.say, s.tap ? { tab: t(TAB_LABEL[s.tap]) } : undefined);
     next.textContent = k === 0 ? gdt('gd.start') : k === STOPS.length - 1 ? gdt('gd.read') : gdt('gd.next');
     next.hidden = !!s.tap;
-    skip.hidden = k === STOPS.length - 1;
+    skip.hidden = required || k === STOPS.length - 1;
     place();
     root.classList.remove('moving');
     act(s.gesture);
