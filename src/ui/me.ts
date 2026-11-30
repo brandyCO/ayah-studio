@@ -1426,7 +1426,16 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   let missed = false, paintedDay = '';
   const paintAll = () => { queued = 0; missed = false; paintedDay = new Date().toDateString(); paintHero(); paintSafe(); paintGoals(); paintDuas(); paintStats(); paintBadges(); paintDoors(); paintPages(); maybeStreak(); };
   // Kept alive while another tab shows (main.ts): nothing is painted then; it catches up when shown again.
-  const refresh = () => { if (root.classList.contains('screen-kept')) missed = true; else if (!queued) queued = requestAnimationFrame(paintAll); };
+  // While the tasbih counter covers Me, each count would repaint Me unseen behind it (badges, goals: most of a tap's
+  // cost on a slow phone); Me is painted once when the counter closes instead.
+  let held = false;
+  const refresh = () => {
+    if (root.classList.contains('screen-kept')) missed = true;
+    else if (document.querySelector('dialog.tasbih[open]')) held = true;
+    else if (!queued) queued = requestAnimationFrame(paintAll);
+  };
+  const onTasbihClosed = () => { if (held) { held = false; refresh(); } };
+  window.addEventListener('tasbih-closed', onTasbihClosed);
   paintAll();
   paintLibrary();
   void paintPrayer();
@@ -1681,6 +1690,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     cancelAnimationFrame(queued);
     window.removeEventListener('prayer-changed', onPrayer);
     window.removeEventListener('journey-changed', refresh);
+    window.removeEventListener('tasbih-closed', onTasbihClosed);
     window.removeEventListener('readlog-changed', refresh);
     window.removeEventListener('theme-changed', refresh);
   };

@@ -55,9 +55,18 @@ function makeStrokes(n: number, seed: number): Pt[][] {
   for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) { const d = Math.hypot(x - GW / 2, (y - GH * 0.45) * 0.62); dc[y * GW + x] = d; if (d > mx) mx = d; }
   for (let i = 0; i < dc.length; i++) dc[i] /= mx;
   const width = Math.sqrt((GW * GH) / n) * 1.05, len = width * 3, out: Pt[][] = [];
+  // Cells nearest the centre first (a little jitter so the edge is not a perfect oval); each stroke starts at the
+  // first one not painted yet. One sort instead of a scan of every cell per stroke (slow phones open at once).
+  const packed = new Float64Array(dc.length); // key and cell in one number: a plain numeric sort, no comparator
+  for (let i = 0; i < dc.length; i++) packed[i] = Math.floor((dc[i] + r() * 0.04) * 1048576) * 16384 + i;
+  packed.sort();
+  const order = new Uint32Array(dc.length);
+  for (let i = 0; i < dc.length; i++) order[i] = packed[i] % 16384;
+  let at = 0;
   for (let k = 0; k < n - 1; k++) {
-    let best = 1e9, bx = 0, by = 0;
-    for (let i = 0; i < cov.length; i++) { const s = dc[i] + r() * 0.04 + (cov[i] ? 9 : 0); if (s < best) { best = s; bx = i % GW; by = (i / GW) | 0; } }
+    while (at < order.length && cov[order[at]]) at++;
+    const cell = at < order.length ? order[at] : order[Math.floor(r() * order.length)];
+    const bx = cell % GW, by = (cell / GW) | 0;
     let ang = Math.atan2(by - GH * 0.45, bx - GW / 2) + Math.PI / 2 + (r() - 0.5) * 0.6;
     const curv = ((r() - 0.5) * 2.4) / len;
     let x = bx - Math.cos(ang) * len * 0.3, y = by - Math.sin(ang) * len * 0.3;
@@ -66,9 +75,10 @@ function makeStrokes(n: number, seed: number): Pt[][] {
       const w = width * (0.75 + 0.35 * Math.sin((Math.PI * i) / 23)) * 0.5;
       pts.push([x / GW, y / GH, w / GW]);
       const R = w * 0.85;
+      if (i % 2 === 0 || i === 23) // neighbouring dabs overlap: every other one marks the grid just as well
       for (let yy = Math.max(0, Math.floor(y - R)); yy <= Math.min(GH - 1, Math.ceil(y + R)); yy++)
         for (let xx = Math.max(0, Math.floor(x - R)); xx <= Math.min(GW - 1, Math.ceil(x + R)); xx++)
-          if (Math.hypot(xx - x, yy - y) < R) cov[yy * GW + xx] = 1;
+          if ((xx - x) * (xx - x) + (yy - y) * (yy - y) < R * R) cov[yy * GW + xx] = 1;
       ang += (curv * len) / 24; x += (Math.cos(ang) * len) / 24; y += (Math.sin(ang) * len) / 24;
     }
     out.push(pts);
@@ -79,7 +89,7 @@ function makeStrokes(n: number, seed: number): Pt[][] {
 const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 
 export interface TasbihPicture {
-  el: HTMLCanvasElement;
+  el: HTMLElement;
   /** The count changed (by a tap when `tap`, else a jump: open, undo, another dhikr). */
   set(dhikr: string, count: number, goal: number, tap: boolean): void;
   /** 0–1: how much of the picture shows (for the readability shade). */
@@ -87,13 +97,30 @@ export interface TasbihPicture {
   destroy(): void;
 }
 
+type Rgb = [number, number, number];
+const rgbOf = (probe: HTMLElement, v: string): Rgb => {
+  probe.style.color = `var(${v})`;
+  const m = getComputedStyle(probe).color.match(/[\d.]+/g) || ['0', '0', '0'];
+  return [Number(m[0]), Number(m[1]), Number(m[2])];
+};
+const css = (c: Rgb) => `rgb(${c.map((x) => Math.round(x)).join(',')})`;
+
+/**
+ * Light by design, so it stays smooth on the slowest phones: the photo is a plain <img> the compositor draws, and
+ * over it lies a small cover (270×480, stretched like the photo) painted with the counter's own background. Each
+ * stroke erases a few soft dabs from that small cover; nothing full-screen is redrawn while counting. The goal
+ * fades the cover out (CSS opacity), leaving the untouched photo.
+ */
 export function tasbihPicture(onChange: (shown: number) => void): TasbihPicture {
-  const el = document.createElement('canvas');
+  const el = document.createElement('div');
   el.className = 'tb-pic';
   el.setAttribute('aria-hidden', 'true');
-  const ctx = el.getContext('2d')!;
-  const mask = document.createElement('canvas'); mask.width = MW; mask.height = MH;
-  const mctx = mask.getContext('2d')!;
+  const img = document.createElement('img');
+  img.alt = ''; img.decoding = 'async'; img.draggable = false;
+  const cover = document.createElement('canvas');
+  cover.width = MW; cover.height = MH;
+  el.append(img, cover);
+  const ctx = cover.getContext('2d')!;
   const brush = document.createElement('canvas'); brush.width = brush.height = 64;
   {
     const b = brush.getContext('2d')!, g = b.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -102,35 +129,40 @@ export function tasbihPicture(onChange: (shown: number) => void): TasbihPicture 
   }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  let dhikr = '', pic = '', goal = 33, strokes: Pt[][] = [], laid = 0, photo: HTMLImageElement | null = null;
+  let dhikr = '', pic = '', goal = 33, strokes: Pt[][] = [], laid = 0;
   let active: { pts: Pt[]; i: number; t0: number }[] = [];
-  let finalT = 0, finalK = 0, raf = 0, dx = 0, dy = 0, dw = 0, dh = 0, dead = false;
+  let done = false, raf = 0, dead = false;
 
   const strokesFor = (g: number) => Math.min(g, MAX_STROKES);
   const stepOf = (count: number) => Math.min(strokesFor(goal), Math.floor((Math.min(count, goal) * strokesFor(goal)) / goal));
-  const stamp = (p: Pt) => { const r = p[2] * MW * 1.15; mctx.drawImage(brush, p[0] * MW - r, p[1] * MH - r, r * 2, r * 2); };
+  const stamp = (p: Pt) => { const r = p[2] * MW * 1.15; ctx.drawImage(brush, p[0] * MW - r, p[1] * MH - r, r * 2, r * 2); };
 
-  const fit = () => {
-    const dpr = Math.min(devicePixelRatio || 1, 1.5);
+  /** The counter's background (.tasbih's radial gradient) drawn into the cover, as it lies on the screen. */
+  const fill = () => {
     const w = el.clientWidth, h = el.clientHeight;
-    if (!w || !h) return;
-    el.width = Math.round(w * dpr); el.height = Math.round(h * dpr);
-    const s = Math.max(el.width / 1080, el.height / 1920);
-    dw = 1080 * s; dh = 1920 * s; dx = (el.width - dw) / 2; dy = (el.height - dh) / 2;
-    draw();
-  };
-  const draw = () => {
-    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    ctx.clearRect(0, 0, el.width, el.height);
-    if (!photo || (!laid && !active.length && !finalK)) return;
-    ctx.drawImage(photo, dx, dy, dw, dh);
-    if (finalK < 1) {
-      ctx.globalCompositeOperation = 'destination-in'; ctx.drawImage(mask, dx, dy, dw, dh);
-      if (finalK > 0) { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = finalK; ctx.drawImage(photo, dx, dy, dw, dh); ctx.globalAlpha = 1; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'copy';
+    if (!w || !h) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, MW, MH); }
+    else {
+      const probe = document.createElement('i'); el.append(probe);
+      const bg = rgbOf(probe, '--bg'), ac = rgbOf(probe, '--accent'); probe.remove();
+      const mid = bg.map((b, i) => ac[i] * 0.16 + b * 0.84) as Rgb;
+      const s = Math.max(w / MW, h / MH), ox = (w - MW * s) / 2, oy = (h - MH * s) / 2;
+      ctx.setTransform(1 / s, 0, 0, 1 / s, -ox / s, -oy / s); // screen px → cover px
+      ctx.translate(w * 0.5, h * 0.65); ctx.scale(w * 1.2, h * 0.7);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, css(mid)); g.addColorStop(0.7, css(bg)); g.addColorStop(1, css(bg));
+      ctx.fillStyle = g; ctx.fillRect(-4, -4, 8, 8);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     }
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = 'destination-out';
   };
-  const shown = () => (finalK >= 1 ? 1 : Math.min(1, laid / Math.max(1, strokesFor(goal))));
+  const showCover = (on: boolean, fade: boolean) => {
+    cover.style.transition = fade && !still ? `opacity ${FINAL_MS}ms cubic-bezier(.45,0,.55,1)` : 'none';
+    cover.style.opacity = on ? '1' : '0';
+  };
+  const visible = () => { el.style.visibility = laid || active.length ? 'visible' : 'hidden'; };
+  const shown = () => (done ? 1 : Math.min(1, laid / Math.max(1, strokesFor(goal))));
   const tick = (now: number) => {
     raf = 0;
     if (dead) return;
@@ -141,23 +173,34 @@ export function tasbihPicture(onChange: (shown: number) => void): TasbihPicture 
       if (p < 1) busy = true;
     }
     active = active.filter((a) => a.i < a.pts.length);
-    if (finalT) { finalK = ease(Math.min(1, (now - finalT) / FINAL_MS)); if (finalK < 1) busy = true; }
-    draw();
     if (busy) raf = requestAnimationFrame(tick);
   };
   const kick = () => { if (!raf && !dead) raf = requestAnimationFrame(tick); };
 
-  /** Paint strokes [0, k) at once (open, undo, another dhikr). */
-  const jumpTo = (k: number) => {
-    mctx.clearRect(0, 0, MW, MH); active = [];
+  /** Repaint the cover with strokes [0, k) at once (open, undo, another dhikr, a resize). */
+  const repaint = (k: number) => {
+    fill();
     const n = strokesFor(goal);
     for (let i = 0; i < Math.min(k, n - 1); i++) strokes[i].forEach(stamp);
-    laid = k; finalT = 0; finalK = k >= n ? 1 : 0;
-    draw(); onChange(shown());
+    for (const a of active) for (let i = 0; i < a.i; i++) stamp(a.pts[i]);
+  };
+  const jumpTo = (k: number) => {
+    active = [];
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    laid = k; done = k >= strokesFor(goal);
+    repaint(k); showCover(!done, false); visible();
+    onChange(shown());
   };
 
-  const ro = new ResizeObserver(fit);
+  let lastW = 0, lastH = 0;
+  const ro = new ResizeObserver(() => {
+    if (el.clientWidth === lastW && el.clientHeight === lastH) return;
+    lastW = el.clientWidth; lastH = el.clientHeight;
+    repaint(laid);
+  });
   ro.observe(el);
+  const themed = () => repaint(laid);
+  addEventListener('theme-changed', themed);
 
   return {
     el,
@@ -169,11 +212,14 @@ export function tasbihPicture(onChange: (shown: number) => void): TasbihPicture 
       if (fresh) {
         dhikr = id; pic = pickFor(id);
         strokes = makeStrokes(strokesFor(goal), hash(`${today()}|${id}|${pic}|${goal}`));
-        const want = pic, img = new Image();
-        img.decoding = 'async';
-        img.onload = () => { if (pic === want && !dead) { photo = img; draw(); } };
+        const want = pic;
+        img.classList.remove('in');
+        img.onload = () => {
+          if (pic !== want || dead) return;
+          const show = () => { if (pic === want && !dead) img.classList.add('in'); };
+          if (img.decode) img.decode().then(show, show); else show();
+        };
         img.src = `backgrounds/tasbih/${pic}.webp`;
-        photo = null;
         jumpTo(k);
         return;
       }
@@ -181,12 +227,13 @@ export function tasbihPicture(onChange: (shown: number) => void): TasbihPicture 
       const n = strokesFor(goal), now = performance.now();
       for (let i = laid; i < k; i++) {
         if (i < n - 1) active.push({ pts: strokes[i], i: 0, t0: now });
-        else finalT = now;
+        else { done = true; showCover(false, true); }
       }
       laid = k;
+      visible();
       onChange(shown());
       kick();
     },
-    destroy() { dead = true; ro.disconnect(); if (raf) cancelAnimationFrame(raf); },
+    destroy() { dead = true; ro.disconnect(); removeEventListener('theme-changed', themed); if (raf) cancelAnimationFrame(raf); },
   };
 }

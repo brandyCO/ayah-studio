@@ -35,19 +35,26 @@ export function openTasbih(start: DhikrId = 'subhan') {
     const n = count();
     const goal = target();
     pic?.set(id, n, goal, bump);
-    phrase.textContent = d.ar;
-    meaning.textContent = t(d.key as Key);
-    num.textContent = String(n);
-    of.textContent = n >= goal ? t('tb.done', { n: goal }) : t('tb.of', { n: goal });
+    const set = (el: HTMLElement, v: string) => { if (el.textContent !== v) el.textContent = v; };
+    set(phrase, d.ar);
+    set(meaning, t(d.key as Key));
+    set(num, String(n));
+    set(of, n >= goal ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }));
     const laps = n % goal === 0 && n > 0 ? goal : n % goal;
     fill.style.strokeDashoffset = String(C * (1 - laps / goal));
     btn.classList.toggle('met', n >= goal);
-    if (bump) { btn.classList.remove('bump'); void btn.offsetWidth; btn.classList.add('bump'); }
-    chips.replaceChildren(...DHIKR.map((x) => h('button', {
-      class: `chip${x.id === id ? ' on' : ''}`, lang: 'ar', 'aria-pressed': String(x.id === id),
-      onclick: () => { id = x.id; paint(); },
-    }, x.ar)));
+    // The count's little pop, without a forced layout per tap (slow phones).
+    if (bump && !still) num.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 250, easing: 'ease-out' });
+    if (chipsFor !== id) {
+      chipsFor = id;
+      chips.replaceChildren(...DHIKR.map((x) => h('button', {
+        class: `chip${x.id === id ? ' on' : ''}`, lang: 'ar', 'aria-pressed': String(x.id === id),
+        onclick: () => { id = x.id; paint(); },
+      }, x.ar)));
+    }
   };
+  let chipsFor = '';
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const btn = h('button', {
     class: 'tb-btn', 'aria-label': t('tb.count'),
@@ -83,11 +90,22 @@ export function openTasbih(start: DhikrId = 'subhan') {
       pic.destroy(); pic.el.remove(); pic = null; d.style.removeProperty('--pic');
     }
   };
-  d.addEventListener('close', () => { pic?.destroy(); d.remove(); });
+  d.addEventListener('close', () => { pic?.destroy(); d.remove(); window.dispatchEvent(new Event('tasbih-closed')); });
   window.addEventListener('hashchange', close, { once: true });
   document.body.append(d);
   d.showModal();
-  togglePic(picOn());
+  // The counter covers the whole screen: what lies behind it stops being drawn while counting (slow phones).
+  let behind: Element[] = [];
+  const hideBehind = window.setTimeout(() => {
+    if (!d.open) return;
+    behind = [...document.body.children].filter((c) => c !== d && c.tagName !== 'SCRIPT' && !(c.tagName === 'DIALOG' && (c as HTMLDialogElement).open));
+    for (const c of behind) c.classList.add('tb-behind');
+  }, 400);
+  d.addEventListener('close', () => { clearTimeout(hideBehind); for (const c of behind) c.classList.remove('tb-behind'); behind = []; });
+  // The counter shows first; its picture is set up right after (a slow phone opens it ~0.1 s sooner).
+  d.classList.toggle('pic', picOn());
+  picBtn.setAttribute('aria-pressed', String(picOn()));
+  requestAnimationFrame(() => setTimeout(() => { if (d.open && picOn() && !pic) togglePic(true); }, 0));
   paint();
   btn.focus();
 }

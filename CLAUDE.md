@@ -2661,6 +2661,13 @@ duas/reflections section in Me.
       `public/backgrounds/CREDITS.md`; the hadith card's photos included, cropped full screen), the same strokes on reopening
       that day (seeded); undo / another dhikr redraw at once. Text keeps a halo in the background colour (both themes).
       Picture button in the top bar turns it off (localStorage `tasbihPicOff`, device-only; string `tb.pic`, 30 languages)
+      **Light on slow phones** (owner condition 2026-11-30, "super light and smooth on all kinds of phones"): the photo is a
+      plain `<img>` and a 270×480 cover canvas painted with the counter's own background lies over it; a tap erases a few
+      soft dabs from the cover (nothing full-screen is redrawn), the goal fades the cover by CSS opacity. While the counter
+      is open the screen behind it is skipped (`body > .tb-behind`, content-visibility) and Me holds its repaints until it
+      closes (`tasbih-closed`); the picture is set up a frame after the counter shows; the stroke plan is one numeric sort
+      (400 strokes 165 → ~8 ms). Tapping 33 times, 3 a second: 6× CPU 13 → 58 fps, 12× CPU 49 fps (52 without the picture),
+      lite mode the same
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
