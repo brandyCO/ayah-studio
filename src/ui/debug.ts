@@ -28,6 +28,9 @@ export function openDebugPanel() {
     ...(hasPlugin('Stage') ? [h('label', { class: 'sub-row flag-row' },
       h('input', { type: 'checkbox', checked: feature('nativeAnim'), onchange: (e: Event) => { setFeature('nativeAnim', (e.target as HTMLInputElement).checked); location.reload(); } }),
       h('span', {}, dvt('dv.native')))] : []),
+    ...(hasPlugin('Stage') ? [h('div', { class: 'sub-row' },
+      h('button', { class: 'chip', onclick: () => { dialog.close(); void import('./onboard').then((m) => m.openOnboarding(true)); } }, dvt('dv.playOb')),
+      h('button', { class: 'chip', onclick: () => { dialog.close(); void playStreak(); } }, dvt('dv.playStreak')))] : []),
     liteRow(),
     perfBlock(),
     fpsBlock(),
@@ -89,4 +92,13 @@ function fpsBlock(): HTMLElement {
     })),
     h('button', { class: 'chip', onclick: () => { clearFpsLog(); box.replaceWith(fpsBlock()); } }, dvt('dv.clear')));
   return box;
+}
+
+/** Device check → Play streak moment (native stage test): today's streak, nothing saved. */
+async function playStreak() {
+  const [{ streak }, { dayKey }, m] = await Promise.all([import('../data/journey'), import('../data/readLog'), import('./streakMoment')]);
+  const s = streak();
+  const fmt = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' });
+  const at = (k: string) => { const [y, mo, d] = k.split('-').map(Number); return new Date(y, mo - 1, d); };
+  await m.streakMoment(Math.max(1, s.days), s.week.map((w) => ({ ...w, label: fmt.format(at(w.day)) })), dayKey());
 }
