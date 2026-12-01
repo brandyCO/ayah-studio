@@ -12,7 +12,7 @@ import { mark } from '../usage';
 import { account, signInAvailable } from '../cloud/auth';
 import { fe, type FrontKey } from '../i18n/front';
 import { t } from '../i18n';
-import { pathMode, setPathMode } from './prefs';
+import { markOnboarded, pathMode, setPathMode } from './prefs';
 import { actor, myFigureCode, type Actor } from './actor';
 import { h, haptic } from './dom';
 import { DEFAULT, encode, normalize, parse } from './figure';
@@ -278,6 +278,7 @@ export function openOnboarding() {
   const finish = () => {
     if (ending) return;
     ending = true;
+    markOnboarded();
     keepProgress(null);
     window.clearTimeout(typing);
     d.classList.add('out');

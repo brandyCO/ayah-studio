@@ -16,7 +16,7 @@ import { lastWritten, loadReflections, reflectionAt, reflections } from '../data
 import { h, toast } from './dom';
 import { locale, surahName, t, uiRef } from '../i18n';
 import { currentTranslation, translationInfo } from '../data/translations';
-import { markTourSeen, tourSeen } from './prefs';
+import { markTourSeen, onboarded, tourSeen } from './prefs';
 const guidePending = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
 import { tafsirToggle } from './tafsir';
 import { applyTimeTint, crescent, fillToday, paintMarks, ramadanDay, registerMarks, registerToday } from './living';
@@ -842,30 +842,31 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   try { hadHint = !!localStorage.getItem('mushafHint'); } catch { /* ignore */ }
   // First run (G3): the tour, then the hint; people who used the app before the tour skip it.
   let touring = false;
-  if (!tourSeen()) {
+  // Onboarding left half way (the app was closed): back on the screen it was left at (onboard.ts).
+  let ob: { at?: number } | null = null;
+  try { ob = JSON.parse(localStorage.getItem('obProgress') ?? 'null'); } catch { /* ignore */ }
+  let signing = false;
+  try { signing = !!localStorage.getItem('fsSignIn'); } catch { /* ignore */ }
+  // Required for everyone not signed in until it is finished (owner 2026-12-01), also after an update over an install
+  // that skipped it; "I already have an account" (signed in) skips it.
+  const needsOb = !account() && !onboarded();
+  if (ob && typeof ob.at === 'number' && !account()) {
+    touring = true;
+    void import('./onboard').then((m) => setTimeout(m.openOnboarding, 300));
+  } else if (!tourSeen() || needsOb || signing) {
     let returning = false;
     try { returning = !!localStorage.getItem('mushafHint'); } catch { /* ignore */ }
     // F1: no questions before the first ayah. The reciter is asked at the first Listen (welcome.ts).
     // A new install (owner 2026-11-24): the first screen first, Get started / I already have an account (firstScreen.ts).
     const first = () => { markTourSeen(); firstVisitHint(); };
-    let signing = false;
-    try { signing = !!localStorage.getItem('fsSignIn'); } catch { /* ignore */ }
-    if (returning || (account() && !signing)) first();
+    if ((account() && !signing) || (returning && !needsOb && !signing)) first();
     else {
       touring = true;
       void import('./firstScreen').then((m) => (m.signInPending() ? m.resumeSignIn(first, () => m.openFirstScreen(first)) : m.openFirstScreen(first)));
     }
   } else {
     firstVisitHint();
-    // Onboarding left half way (the app was closed): back to it — within a week on the same screen, later from the
-    // welcome screen with the answers kept (onboard.ts).
-    let ob: { at?: number } | null = null;
-    try { ob = JSON.parse(localStorage.getItem('obProgress') ?? 'null'); } catch { /* ignore */ }
-    if (ob && typeof ob.at === 'number') {
-      touring = true;
-      // Required for every new user (owner 2026-11-30): always back on the screen it was left at.
-      void import('./onboard').then((m) => setTimeout(m.openOnboarding, 300));
-    } else if (guidePending()) {
+    if (guidePending()) {
       // The guided tour after onboarding was left half way (the app was closed): it starts again.
       touring = true;
       void import('./guide').then((m) => setTimeout(() => m.startGuide(), 600));

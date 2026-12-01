@@ -200,6 +200,14 @@ export function tourSeen(): boolean {
     return true; // no storage: never nag
   }
 }
+/** The onboarding conversation was finished on this device (owner 2026-12-01: required for everyone who is not signed
+ *  in, also people who used the app before it existed). Signed-in people skip it (they chose "I already have an account"). */
+export function onboarded(): boolean {
+  try { return !!localStorage.getItem('onboarded'); } catch { return true; }
+}
+export function markOnboarded() {
+  try { localStorage.setItem('onboarded', '1'); } catch { /* ignore */ }
+}
 export function markTourSeen() {
   try {
     localStorage.setItem('tourSeen', '1');
