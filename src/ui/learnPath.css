@@ -473,6 +473,7 @@ html.lite .lp-scene.open, html.lite .lp-scene i, html.lite .lp-scene.arrive .lp-
    on the side away from the path's sway. Only the people take taps. */
 .lp-folk { --fw: 62px; position: absolute; bottom: -10px; width: 62px; height: 84px; pointer-events: none; z-index: 1; }
 .lp-folk.two { width: 104px; }
+.lp-folk.big { --fw: 96px; width: 96px; }
 .lp-folk.left { right: calc(100% + 30px); }
 .lp-folk.right { left: calc(100% + 30px); }
 /* A person's canvas (pathFolk.ts): the character's box (--fw wide) with room round it for raised arms, in the drawing's
@@ -483,7 +484,7 @@ html.lite .lp-scene.open, html.lite .lp-scene i, html.lite .lp-scene.arrive .lp-
 .lp-folk .lp-folk-c.p0 { left: calc(var(--fw) * -45 / 200); }
 .lp-folk .lp-folk-c.p1 { right: calc(var(--fw) * -45 / 200); }
 @media (prefers-reduced-motion: reduce) { .lp-folk .lp-folk-c { transition: none; transform: none; } }
-@media (max-width: 340px) { .lp-folk { --fw: 52px; width: 52px; } .lp-folk.two { width: 88px; } .lp-folk.left { right: calc(100% + 16px); } .lp-folk.right { left: calc(100% + 16px); } }
+@media (max-width: 340px) { .lp-folk { --fw: 52px; width: 52px; } .lp-folk.two { width: 88px; } .lp-folk.big { --fw: 80px; width: 80px; } .lp-folk.left { right: calc(100% + 16px); } .lp-folk.right { left: calc(100% + 16px); } }
 
 /* The unlock moment (sceneUnlock.ts): transform / opacity only. */
 dialog.su {

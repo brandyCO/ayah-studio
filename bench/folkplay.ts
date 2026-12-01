@@ -2,7 +2,7 @@
 // live actor on the left and the player's canvas on the right, at `?w=` px wide. `?still=1` the player's still;
 // `?t=ms` holds the player at that moment of its loop (window.__at(ms) to move it). bench/folkplay.html?w=180
 import { actor } from '../src/ui/actor';
-import { FOLK, PLAN_NAMES } from '../src/ui/pathFolk';
+import { FOLK, KIDS, PLAN_NAMES } from '../src/ui/pathFolk';
 import { pieces, bitmaps } from '../src/ui/folkDraw';
 import { Folk, VB, key, needs, PLANS } from '../src/ui/folkPlay';
 import { initI18n } from '../src/i18n';
@@ -24,8 +24,11 @@ if (grid) document.body.style.cssText = 'display:flex;flex-wrap:wrap;justify-con
 const folks: Folk[] = [];
 const jobs: Promise<void>[] = [];
 let n = 0;
+// ?only=n: only person n (counted over every scene), on a clock starting at 0 (to look at its moves frame by frame).
+const only = q.get('only') === null ? -1 : Number(q.get('only'));
 for (let k = 0; k < FOLK.length; k++) FOLK[k].forEach((code, i) => {
   const at = n++;
+  if (only >= 0 && at !== only) return;
   const row = document.createElement('div'); row.className = 'row';
   const a = document.createElement('div'); a.className = 'cell';
   const b = document.createElement('div'); b.className = 'cell';
@@ -45,7 +48,7 @@ for (let k = 0; k < FOLK.length; k++) FOLK[k].forEach((code, i) => {
       for (const w of which) store.set(key(code, w, pose, face, px), ps[w] ? ps[w].p : null);
     }
     void bitmaps;
-    const f = new Folk(cv, px, code, plan, k === 2 || k === 3 || k === 7, grid ? (k * 2711) % 12000 : 0, (kk) => store.get(kk) as never, 0);
+    const f = new Folk(cv, px, code, plan, KIDS[k][i], grid && only < 0 ? (k * 2711) % 12000 : 0, (kk) => store.get(kk) as never, 0);
     folks[at] = f;
     f.draw(Number(q.get('t') ?? 0), !!q.get('still'));
   })());

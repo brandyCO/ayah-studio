@@ -2758,7 +2758,19 @@ duas/reflections section in Me.
       through the loop (the reader looks up and smiles, the tasbih ends in a happy pop, the lantern boy peeks and hops, du'a
       ends in Ameen, the halaqah pair bounce) and a tap gets the next of three answers (a surprised jump, a cheer, their own
       move) with sparkles, hearts or motes; poses pop in with squash and stretch, a halaqah friend joins a moment later, only
-      a nod during a recitation. 12× CPU: 50–57 fps. PR #371 (not merged)
+      a nod during a recitation. 12× CPU: 50–57 fps. **Animals** (owner 2026-12-01): 38 kinds live beside their person
+      (`src/ui/animals.ts`, `animalActor.ts`: each cut into parts, head, tail, wings, legs, fringe, that blink, swish, look
+      up at their person and answer the character's feelings), earned with badges (`b:{badge id}` in wardrobe.ts); a horse or
+      camel can be ridden (builder Beside me / Riding, pose 1): the horse canters with dust at its hooves, the camel sways with
+      its tassels, the rider bobs and waves now and then, and a profile shows the rider crossing a desert in the sky of the
+      hour (`rideScene.ts`) instead of the room. **A signature move for each path person** (`folkPlay.ts` `Ev.sig` →
+      `move()`, squash / lift / turn about the feet): the reader turns the rahl's page, the tasbih swings, the lantern boy
+      backflips with a trail of light, lights rise from du'a hands, the elder's mushaf opens with light and its pages riffle,
+      a girl twirls, a gentle salam bow (kept shallow), the halaqah pair sway and cheer together; new in the cast
+      (`pathFolk.ts`): a man at prayer on his mat (takbir, qiyam; a tap only brings a soft light, never a reaction), a boy who
+      dives into a pool and a girl on her pony that rears up as she laughs, her hands kept on the reins. Same cost as before
+      (12× CPU: 52–60 fps, < 12 ms a person drawn). Video: Automater `cute-redesign/animals-riding-signature-moves-60fps.mp4`.
+      The Learn path's own scrolling at 12× was fixed in the Learn thread (PR #372). PR #371 (not merged)
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").

@@ -1231,7 +1231,7 @@ function torsoD(P: Plan, old = false): string {
 const SHOE = '#6B4530';
 
 // ---------- arms and hands (u units)
-type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point';
+type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point' | 'raise';
 type ArmS = { x: number; y: number; hand?: Hand; bend?: number; elbow?: number[]; front?: boolean; elbowIn?: boolean };
 /** A two-piece arm (equal capsules sharing an elbow) from the shoulder S0 to the hand H. */
 function armPts(S0: number[], H: number[], bend: number, sd: number, elbowIn?: boolean, EL?: number[]) {
@@ -1253,6 +1253,11 @@ function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): str
     return [-62, -24, 10, 44].map((a, i) => { const aa = ang + a * Math.PI / 180 * -sd, L = [30, 40, 40, 32][i]; return cap([base, [base[0] + Math.cos(aa) * L, base[1] + Math.sin(aa) * L]], 17.5, S); }).join('');
   }
   if (type === 'cup') return `<g transform="translate(${n2(x)},${n2(y)}) rotate(${n2(sd * 8)})"><path d="M-23,-9 Q-23,-13 -19,-13 L19,-13 Q23,-13 23,-9 Q23,15 0,15 Q-23,15 -23,-9 Z" fill="${S}"/></g>`;
+  if (type === 'raise') {
+    // The takbir: the hand open, fingers together pointing up, the palm towards the qibla, the thumb by the ear.
+    const ux = Math.cos(ang), uy = Math.sin(ang), tx = -sd * .94, ty = -.34;
+    return cap([[x - ux * 6, y - uy * 6], [x + ux * 20, y + uy * 20]], 31, S) + cap([[x - ux * 4, y - uy * 4], [x - ux * 4 + tx * 17, y - uy * 4 + ty * 17]], 13, S);
+  }
   if (type === 'palm') return `<g transform="translate(${n2(x)},${n2(y - 6)}) rotate(${n2(-sd * 10)})">${rr(-31, -10, 62, 20, 10, S)}</g>`;
   if (type === 'thumb') {
     // A thumbs up that cannot be misread: a squarer fist with two finger creases (one shade darker) and the thumb
@@ -1387,7 +1392,8 @@ function holdParts(f: Fig, P: Plan, capeOver: boolean, ride = false): { back: st
   if (H) {
     ITEM_ONLY = true;
     try { item = holds(f); } finally { ITEM_ONLY = false; }
-    item = `<g transform="translate(${n2(mu)} ${n2(mv)}) scale(${s}) translate(${-H.o[0]} ${-H.o[1]})">${item}</g>`;
+    // `fg-item` + its grip (`data-o`, item units): the path's player swings a masbaha round on it (folkDraw.ts).
+    item = `<g class="fg-item" data-o="${H.o[0]} ${H.o[1]}" transform="translate(${n2(mu)} ${n2(mv)}) scale(${s}) translate(${-H.o[0]} ${-H.o[1]})">${item}</g>`;
   }
   const sides: [number, [number, number] | null | undefined, Hand | undefined, [number, number] | undefined, [number, number] | undefined][] = [[-1, H?.l, H?.lh, H?.dl, H?.el], [1, H?.r, H?.rh, H?.dr, H?.er]];
   let arms = '', foreArms = '', upper = '';
@@ -1738,7 +1744,7 @@ const pcOf = (P: Plan, [u, v]: number[]) => `${n2((100 + u * K) / 2)}% ${n2((P.h
 // being happy): each one a drawn pose of the arms, the art he approved, in u units for a grown-up (a child's mapped
 // like the raised arms). [screen-left arm, screen-right arm]; null = that arm hangs at rest.
 export type PoseName = 'happy' | 'proud' | 'cheer' | 'encourage' | 'think' | 'surprised' | 'salam' | 'dua' | 'heart' | 'pump' | 'point' | 'thumb'
-  | 'grateful' | 'shy' | 'determined' | 'excited' | 'relief' | 'welcome' | 'listen' | 'sleepy';
+  | 'grateful' | 'shy' | 'determined' | 'excited' | 'relief' | 'welcome' | 'listen' | 'sleepy' | 'takbir' | 'qiyam';
 const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   happy: [{ x: -114, y: 116 }, { x: 114, y: 116 }],                                                  // a right answer: arms open
   proud: [{ x: -64, y: 150, elbow: [-98, 116], front: true }, { x: 64, y: 150, elbow: [98, 116], front: true }], // hands on the hips
@@ -1761,6 +1767,9 @@ const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   welcome: [{ x: -118, y: 46 }, { x: 118, y: 46 }],                                                 // arms open wide
   listen: [{ x: -74, y: 4, elbow: [-112, 70], front: true }, null],                                 // a hand cupped behind the ear
   sleepy: [{ x: -8, y: -96, elbow: [-96, -26] }, { x: 8, y: -96, elbow: [96, -26] }],               // a big stretch, arms over the head
+  // The path's praying man (owner 2026-12-01, "like praying"): the takbir, then standing with the right hand over the left.
+  takbir: [{ x: -84, y: 10, hand: 'raise', elbow: [-102, 128] }, { x: 84, y: 10, hand: 'raise', elbow: [102, 128] }],
+  qiyam: [{ x: -8, y: 132, elbow: [-66, 162], front: true }, { x: 12, y: 126, elbow: [70, 158], front: true }],
 };
 /** With something held in the right hand only (a masbaha, a lantern), a feeling is played by the free left arm: its
  *  own half of the pose, or the right arm's mirrored where that arm is the one that says it (a hand at the chin, a
@@ -1780,6 +1789,7 @@ export const POSE_FACE: Record<PoseName, Xp> = {
   happy: 'happy', proud: 'proud', cheer: 'laugh', encourage: 'kind', think: 'think', surprised: 'wow', salam: 'peace', dua: 'dua',
   heart: 'calm', pump: 'laugh', point: 'aside', thumb: 'wink',
   grateful: 'thanks', shy: 'shy', determined: 'set', excited: 'excited', relief: 'relief', welcome: 'happy', listen: 'listen', sleepy: 'yawn',
+  takbir: 'read', qiyam: 'read',
 };
 /** Where one arm is `t` of the way from rest to a pose (u units): on the way it swings out in an arc and bends a
  *  little; past 1 it overshoots (the follow-through), then settles. A cup, a point or a thumbs up stays a fist until

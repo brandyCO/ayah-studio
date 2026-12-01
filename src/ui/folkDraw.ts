@@ -4,8 +4,8 @@
 // writes the character's SVG as text, and this file reads that text and draws its shapes on a canvas (paths, rectangles,
 // circles, lines; fills, strokes, opacity, clip paths and masks: all the drawing uses). No DOM and no browser SVG
 // renderer, so it runs in a worker (folkBuild.ts) and the page does no work for it. The player (folkPlay.ts) moves the parts.
-import { figureSvg, parse, type PoseName, type Xp } from './figure';
-import { VB, type ArmPart, type EyesPart, type Img, type Part, type Piece } from './folkPlay';
+import { figureSvg, parse, rides, type PoseName, type Xp } from './figure';
+import { VB, type ArmPart, type EyesPart, type Img, type Part, type Piece, type RideItem, type RideKit } from './folkPlay';
 
 // ---------- reading the SVG text figure.ts writes (elements with quoted attributes, no text, no comments)
 interface N { t: string; a: Record<string, string>; k: N[]; up: N | null; c: string[] }
@@ -208,18 +208,91 @@ const union = (p: Part, q?: Part | null): [number, number, number, number] => {
   return [x, y, Math.max(p.x + p.w, q.x + q.w) - x, Math.max(p.y + p.h, q.y + q.h) - y];
 };
 
-export type Pose = '' | 'wave' | PoseName;
+/** A pose of the player's: a feeling's, the wave (`wave`), the rest with what is held cut out to swing it (`swing`), or
+ *  both arms raised in a cheer over what stands in front (`up`: a rahl stays on the floor). */
+export type Pose = '' | 'wave' | 'swing' | 'up' | PoseName;
+/** A rider comes out of its saddle onto the box it was drawn in (its pieces move as anyone's; the player puts them back
+ *  in the saddle), so the mount, the near side and the reins are only drawn by the ride kit (`r`). */
+function unride(d: Doc) {
+  const r = first(d.root, (n) => has(n, 'fg-rider'));
+  if (!r || !r.up) return;
+  const inner = r.k.find((n) => n.a['clip-path']) ?? r, p = r.up;
+  p.k.splice(p.k.indexOf(r), 1, ...inner.k);
+  for (const k of inner.k) k.up = p;
+}
+/** A ridden mount cut as the live one is (animalActor.ts `animalLayer()`): the parts the gait moves (legs, head, tail,
+ *  wings, a camel's tassels), each about its point, and the runs of everything else between them, in drawing order. */
+async function rideKit(d: Doc, px: number): Promise<RideKit | null> {
+  const m = first(d.root, (n) => has(n, 'fg-mount')), r = first(d.root, (n) => has(n, 'fg-rider')), fr = first(d.root, (n) => has(n, 'fg-rf'));
+  if (!m || !r) return null;
+  const [tx, sx, s] = (m.a['data-t'] ?? '100 1 1').split(' ').map(Number);
+  const at = (ax: number, ay: number): [number, number] => [tx + sx * ax, 249 + s * ay];
+  const KS = ['an-t', 'an-g', 'an-h', 'an-w', 'an-q'];
+  const isPart = (n: N) => KS.some((c) => has(n, c));
+  const under = (n: N): boolean => n.k.some((k) => isPart(k) || under(k));
+  type It = { part: N } | { run: N[] } | { sh: N };
+  const its: It[] = [];
+  const walk = (n: N) => {
+    for (const c of n.k) {
+      if (['defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient'].includes(c.t)) continue;
+      if (has(c, 'an-sh')) { its.push({ sh: c }); continue; }
+      if (isPart(c)) { its.push({ part: c }); continue; }
+      if (under(c)) { walk(c); continue; }
+      const last = its[its.length - 1];
+      if (last && 'run' in last) last.run.push(c); else its.push({ run: [c] });
+    }
+  };
+  walk(m);
+  const items: RideItem[] = [];
+  let sh: Part | null = null, leg = 0;
+  for (const it of its) {
+    if ('sh' in it) { sh = await shot(d, [it.sh], px); continue; }
+    if ('run' in it) { items.push({ k: 'run', p: await shot(d, it.run, px) }); continue; }
+    const p = it.part, k = KS.find((c) => has(p, c))!.slice(3) as RideItem['k'];
+    const [ox, oy] = (p.a['data-o'] ?? '0 0').split(' ').map(Number);
+    items.push({ k, p: await shot(d, [p], px), o: at(ox, oy), ...(k === 'g' ? { leg: leg++ } : {}) });
+  }
+  const rn = fr && first(fr, (n) => has(n, 'fg-rn'));
+  const reins = rn ? await shot(d, [rn], px) : null;
+  let front: Part | null = null;
+  if (fr) { const back = rn ? cut(rn) : () => {}; front = await shot(d, [fr], px); back(); }
+  const kind = m.a['data-k'] ?? 'horse', camel = kind === 'camel';
+  const [rx, ry, R, ay] = (r.a['data-r'] ?? '0 0 1 212').split(' ').map(Number);
+  const hd = items.find((i) => i.k === 'h');
+  return { kind, items, sh, front, reins, at: [rx, ry, R, ay], body: at(0, camel ? -206 : -170), head: hd?.o ?? at(0, -200), rear: at(-66, 0), dust: [at(-66, 0), at(74, 0)] };
+}
 /** The pieces of one character in one pose and face, `px` pixels per unit (`want`: b body, f held in front, u raised arm, o over the eyes,
- *  a waving forearm, h head, e eyes). */
+ *  a waving forearm, h head, e eyes, m what is held (to swing it), r a ridden mount). */
 export async function pieces(code: string, pose: Pose, face: Xp | null, want: string, px: number): Promise<Record<string, Piece>> {
   const f = parse(code);
   if (!f) return {};
   const out: Record<string, Piece> = {};
+  const ride = rides(f);
+  const svg = (o: Parameters<typeof figureSvg>[1]) => figureSvg(f, ride ? { ...o, ride: true } : o);
+  if (want.includes('r')) out.r = { k: 'r', p: ride ? await rideKit(read(svg({ still: true })), px) : null };
   // Body and what is held over the head: the pose's. A waving body has its resting arms (and what they hold) taken
   // off, the raised arm on a part of its own and the forearm that waves on another.
-  if (/[bfua]/.test(want)) {
-    const d = read(pose === 'wave' ? figureSvg(f, { actor: true }) : figureSvg(f, { still: true, ...(pose ? { pose } : {}) }));
+  if (/[bfuam]/.test(want)) {
+    const act = pose === 'wave' || pose === 'up';
+    const d = read(act ? svg({ actor: true }) : svg({ still: true, ...(pose && pose !== 'swing' ? { pose } : {}) }));
+    if (ride) unride(d);
     if (pose === 'wave') for (const n of all(d.root, (n) => has(n, 'fg-arms') || has(n, 'fg-up'))) cut(n);
+    if (pose === 'up') {
+      // Both arms up; what stands in front (a rahl, a book) stays where it was.
+      for (const n of all(d.root, (n) => has(n, 'fg-wv'))) cut(n);
+      const holds = (n: N): boolean => has(n, 'fg-item') || n.k.some(holds);
+      const strip = (n: N) => { for (const k of [...n.k]) if (!has(k, 'fg-item')) { if (holds(k)) strip(k); else cut(k); } };
+      for (const n of all(d.root, (n) => has(n, 'fg-arms'))) strip(n);
+    }
+    // What is held, alone, about its grip (`data-o`, the item's units): the player swings it.
+    const item = pose === 'swing' ? first(d.root, (n) => has(n, 'fg-item')) : undefined;
+    if (want.includes('m')) {
+      let o: [number, number] = [100, 200];
+      const [gx, gy] = (item?.a['data-o'] ?? '0 0').split(' ').map(Number);
+      const p = item ? await shot(d, [item], px, { seen: (n, m) => { if (n === item) o = [VB.x + (m[0] * gx + m[2] * gy + m[4]) / px, VB.y + (m[1] * gx + m[3] * gy + m[5]) / px]; } }) : null;
+      out.m = { k: 'm', p: p ? { ...p, o } : null };
+    }
+    if (item) cut(item);
     const bob = first(d.root, (n) => has(n, 'fg-bob'));
     if (want.includes('b')) {
       const body = bob ? bob.k.filter((n) => !['fg-head', 'fg-fore', 'fg-up', 'fg-wv'].some((c) => has(n, c))) : [];
@@ -238,7 +311,8 @@ export async function pieces(code: string, pose: Pose, face: Xp | null, want: st
     }
     if (want.includes('u')) {
       if (arm) cut(arm);
-      out.u = { k: 'u', p: wv ? await shot(d, [wv], px) : null };
+      const up = pose === 'up' ? first(d.root, (n) => has(n, 'fg-up')) : wv;
+      out.u = { k: 'u', p: up ? await shot(d, [up], px) : null };
     }
   }
   // The head without its eyes, and the eyes cut into whites, pupils and lids.
@@ -285,7 +359,9 @@ export function bitmaps(ps: Record<string, Piece>): Transferable[] {
   const out: Transferable[] = [];
   const add = (p?: Part | null) => { if (p && typeof ImageBitmap !== 'undefined' && p.bm instanceof ImageBitmap) out.push(p.bm); };
   for (const x of Object.values(ps)) {
-    if (x.k === 'e') { add(x.p.whole); add(x.p.white); add(x.p.pupil); add(x.p.lid); } else add(x.p);
+    if (x.k === 'e') { add(x.p.whole); add(x.p.white); add(x.p.pupil); add(x.p.lid); }
+    else if (x.k === 'r') { if (x.p) { x.p.items.forEach((i) => add(i.p)); add(x.p.sh); add(x.p.front); add(x.p.reins); } }
+    else add(x.p);
   }
   return out;
 }

@@ -19,7 +19,7 @@ import { sfx } from './sfx';
 import { ownsPiece, pieceYears } from '../data/wardrobe';
 import { bt, type BadgeKey } from '../i18n/badges';
 import { PERSONAS, persona, setPersona, type Persona } from '../data/persona';
-import { gesture } from './rig';
+import { gesture, type Gesture } from './rig';
 import { mountKind } from './animals';
 import { animalsReact } from './animalActor';
 import './figure.css';
@@ -30,7 +30,7 @@ const SEASON_NAME: Partial<Record<string, string>> = { ramadan: 'ramadan', ten: 
 type Tab = 'body' | 'wardrobe' | 'persona' | 'skin' | 'eyes' | 'brows' | 'mouth' | 'cheeks' | 'age' | 'hair' | 'beard' | 'head' | 'wrap' | 'outfit' | 'pattern' | 'acc' | 'glasses' | 'hold' | 'pet' | 'pose' | 'bg';
 const TABS: Tab[] = ['body', 'wardrobe', 'persona', 'skin', 'eyes', 'brows', 'mouth', 'cheeks', 'age', 'hair', 'beard', 'head', 'wrap', 'outfit', 'pattern', 'acc', 'glasses', 'hold', 'pet', 'pose', 'bg'];
 /** Each personality's own way of being happy, shown on its tile and played on the big character (rig.ts). */
-const SIGN: Record<Persona, PoseName> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
+const SIGN: Record<Persona, PoseName & Gesture> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
 /** Face tabs (round 5): shown only with a face; their tiles zoom in on it. */
 const FACE = new Set<Tab>(['eyes', 'brows', 'mouth', 'cheeks', 'age']);
 const RARITY: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
