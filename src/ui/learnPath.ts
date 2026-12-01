@@ -803,6 +803,14 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     paint();
     toCurrent();
   });
+  // While the path scrolls its idle loops (the START bob, Noor's breath) pause: on a slow phone each running loop
+  // made every scroll frame restyle and re-prepaint the page (12× CPU: ~0.6 s of main-thread work per 5 s of scrolling).
+  let scrollRest = 0;
+  const onScroll = () => {
+    if (!scrollRest) root.classList.add('lp-scrolling'); else clearTimeout(scrollRest);
+    scrollRest = window.setTimeout(() => { scrollRest = 0; root.classList.remove('lp-scrolling'); }, 700);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('click', onClick);
   window.addEventListener('garden-changed', onChange);
   window.addEventListener('journey-changed', onChange);
@@ -811,6 +819,8 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     paintGen++;
     document.querySelector<HTMLDialogElement>('.lp-startsheet[open]')?.close(); // leaving Learn: its start sheet goes too
     document.removeEventListener('click', onClick);
+    window.removeEventListener('scroll', onScroll);
+    clearTimeout(scrollRest);
     window.removeEventListener('garden-changed', onChange);
     window.removeEventListener('journey-changed', onChange);
   };

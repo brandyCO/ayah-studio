@@ -113,6 +113,8 @@
 .lp-step:has(.hue-blue) .lp-start { color: #1d76b8; }
 .lp-step:has(.hue-rose) .lp-start { color: #c6466a; }
 @keyframes lp-bob { 50% { translate: 0 -5px; } }
+/* Paused while the path scrolls (learnPath.ts, lp-scrolling): see there. */
+.lp-scrolling .lp-start, .lp-scrolling .noor-dot { animation-play-state: paused; }
 .lp-cap { font: 800 12px var(--ui-round); color: var(--lp-sub); text-align: center; max-width: 140px; }
 
 .lp-pop {
@@ -290,6 +292,9 @@ body:has(dialog[open]) .lp-dock { visibility: hidden; }
 .lp-chest .chest.t3 { width: 104px; height: 104px; } .lp-chest .chest.t4 { width: 116px; height: 116px; }
 .lp-chest-hit { border: 0; background: none; padding: 0; cursor: pointer; }
 .lp-chest.locked .chest { filter: grayscale(.85) opacity(.7); }
+/* A chest not reached yet rests: its breathing under the grey filter above could not run on the compositor and cost
+   the main thread a style and paint pass every frame (the whole path ~25 % busy at rest at 12× CPU, 2026-12-01). */
+.lp-chest.locked .chest .ck-art { animation: none; }
 .ts-simfoot { position: sticky; bottom: 0; padding: 10px 0 calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--card) 30%); }
 .ts-simfoot .primary { width: 100%; min-height: 48px; }
 
