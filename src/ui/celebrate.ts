@@ -302,24 +302,28 @@ function crackArt() {
  *  HTML layer placed where it lands; the arc is a compositor move from the chest's mouth. Built while it waits. */
 const SPILL: [number, number][] = [[5, 86], [95, 85], [15, 90], [85, 90], [-2, 81], [102, 80], [27, 91], [73, 91], [50, 91]];
 const SPILLS = [3, 4, 6, 7, 9];
-const coinSvg = svgOf('-10 -10 20 22', '<circle cy="2" r="9" fill="#e0a000"/><circle r="9" fill="#ffd23f"/><circle r="5" fill="none" stroke="#e0a000" stroke-width="2"/><circle cx="-3.2" cy="-3.2" r="2" fill="#fff8d0"/>');
+// One picture for every coin (decoded once): an inline SVG per coin cost the slowest phones a paint each frame they flew.
+const COIN = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 20 22"><circle cy="2" r="9" fill="#e0a000"/><circle r="9" fill="#ffd23f"/><circle r="5" fill="none" stroke="#e0a000" stroke-width="2"/><circle cx="-3.2" cy="-3.2" r="2" fill="#fff8d0"/></svg>')}`;
 function spillCoins(tier: number, easy: boolean): HTMLElement {
-  const n = easy ? Math.ceil(SPILLS[tier] / 2) : SPILLS[tier];
+  const n = easy ? Math.min(2, SPILLS[tier]) : SPILLS[tier];
   return h('span', { class: 'cel-coins', 'aria-hidden': 'true' }, ...SPILL.slice(0, n).map(([x, y]) =>
-    h('i', { class: 'cel-coin', style: `left:${x}%;top:${y}%` }, coinSvg.cloneNode(true))));
+    h('img', { class: 'cel-coin', src: COIN, alt: '', draggable: 'false', decoding: 'async', style: `left:${x}%;top:${y}%` })));
 }
 /** Throws the coins: up out of the mouth on an arc, a bounce where each lands, one after another. */
 function throwCoins(box: HTMLElement, b: DOMRect) {
   [...box.querySelectorAll<HTMLElement>('.cel-coin')].forEach((c, i) => {
     const x = parseFloat(c.style.left) / 100, y = parseFloat(c.style.top) / 100;
     const dx = (0.5 - x) * b.width, dy = (0.4 - y) * b.height, top = -b.height * (0.28 + (i % 3) * 0.08);
-    c.animate([
-      { translate: `${dx}px ${dy}px`, scale: '.4', opacity: 0 },
-      { translate: `${dx * 0.55}px ${dy + top}px`, scale: '1.15', opacity: 1, offset: 0.42 },
-      { translate: '0 0', scale: '1', opacity: 1, offset: 0.8 },
-      { translate: `0 ${-b.height * 0.04}px`, scale: '1', opacity: 1, offset: 0.9 },
-      { translate: '0 0', scale: '1', opacity: 1 },
+    // Once landed the coin is a plain picture again (a finished animation that kept filling kept a layer of its own,
+    // which every later frame of the moment had to lay out).
+    const go = c.animate([
+      { translate: `${dx}px ${dy}px`, opacity: 0 },
+      { translate: `${dx * 0.55}px ${dy + top}px`, opacity: 1, offset: 0.42 },
+      { translate: '0 0', opacity: 1, offset: 0.8 },
+      { translate: `0 ${-b.height * 0.04}px`, opacity: 1, offset: 0.9 },
+      { translate: '0 0', opacity: 1 },
     ], { duration: 720 + (i % 3) * 90, delay: 40 + i * 55, easing: 'cubic-bezier(.25, .6, .4, 1)', fill: 'forwards' });
+    go.onfinish = () => { c.style.opacity = '1'; go.cancel(); };
   });
 }
 

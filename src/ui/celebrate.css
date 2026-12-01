@@ -67,7 +67,7 @@
 /* The spilled coins (celebrate.ts spillCoins): placed where they land, hidden until thrown (or shown at once when still). */
 .cel-coins { position: absolute; inset: 0; pointer-events: none; }
 .cel-coin { position: absolute; width: 10%; aspect-ratio: 20 / 22; margin: -6.6% 0 0 -5%; opacity: 0; display: block; }
-.cel-coin > svg { display: block; width: 100%; height: 100%; }
+.cel-coin { height: auto; max-width: none; user-select: none; }
 .cel.still .cel-coin { opacity: 1; }
 .cel-chest-box.open .ck-lid { translate: 0 -24%; rotate: -10deg; transition-duration: .45s; }
 .cel-chest-box.open .ck-mouth { opacity: 1; animation: cel-mouth 1.6s ease-out both; }
