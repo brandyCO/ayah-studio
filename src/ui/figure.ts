@@ -2038,7 +2038,7 @@ function arabian(): string {
  *  mounts behind, their head over the character's right shoulder. */
 const PETS: Record<number, { art: () => string; x: number; kx?: number; s: number; back?: boolean }> = {
   1: { art: kitten, x: 166, kx: 158, s: .5 },
-  2: { art: dove, x: 172, kx: 164, s: .4 },
+  2: { art: dove, x: 164, kx: 158, s: .48 },
   3: { art: fawn, x: 160, kx: 152, s: .38 },
   4: { art: falconPerch, x: 174, kx: 166, s: .4 },
   5: { art: camelKneel, x: 72, s: .5, back: true },
