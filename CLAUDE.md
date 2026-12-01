@@ -2704,6 +2704,38 @@ duas/reflections section in Me.
       (400 strokes 165 → ~8 ms). Tapping 33 times, 3 a second: 6× CPU 13 → 58 fps, 12× CPU 49 fps (52 without the picture),
       lite mode the same
 
+- [x] M35 Cute character, phase 1 (owner approval 2026-12-01, thread "Redesign chests and characters cuter"; plan artifact
+      "Character everywhere: plan"): the **v5 character** in `src/ui/figure.ts` (round head capsule, pill eyes with the pupils
+      high, lids and cheeks instead of brows, a rounded nose, the mouth to one side, capsule arms with round hands, a one-shade
+      cast for a white front sleeve on a white thobe); every part, colour, outfit, held item and earned piece kept, codes
+      unchanged. **Face for everyone** by default (No face stays a builder choice). **Living idle**: blinks (now and then a
+      double one) and the pupils glancing round in jumps (`fg-dart`: held `transform` values; animating the `translate`
+      property inside the SVG kept Chrome restyling the character every frame, ~90 % of a 12× phone at rest).
+      **Feelings** (`src/ui/rig.ts`): happy, proud, cheer, encourage, think, surprised, salam (hand on the heart, a small bow,
+      eyes closed), du'a (hands raised and cupped), plus heart, pump, point, thumb, wave and greet. A pose is drawn in four steps
+      (rest, on the way, a touch past, the pose: `poseSteps()`), each step its own HTML layer shown by a stepped opacity
+      animation while the drawn arms step aside (`.fg-lay.posing`); body and head ride spring channels (squash, lift, tilt, dip)
+      as compositor keyframes; each pose has its face (`POSE_FACE`). **Personalities** (`src/data/persona.ts`, localStorage
+      `figPersona`, synced; builder tab Personality, 30 languages): Calm (default: a slow nod, hand on the heart), Cheerful (up on
+      the toes, a fist pump), Thoughtful (one nod, points at the answer), Playful (a wink and a thumbs up); `acted()` takes turns
+      between the signature move and Happy; other players' characters act Calm. Hooked into lesson verdicts, chests and big
+      moments (an epic one: surprised, then cheer), onboarding questions and the league welcome (think), comeback, welcome back
+      and the friend invite (salam), and Me greets with du'a hands after a du'a session (`duaSaid`, sessionStorage).
+      **Launch screen**: `bench/launch.ts` plays the app's own actor on the splash violet (pops up, gives the salam, looks up
+      happy, "ayah studio" rises under him, ~1.5 s); `scripts/opening-v5.mjs FRAMES` renders it at 60 fps and
+      `scripts/opening_anim.py --frames FRAMES --webp …` packs `res/raw/opening.webp` (cropped, `OPENING_*` in AppActivity) and
+      `ios/App/App/opening.webp` (`OPENING_W=720 OPENING_CROP=0`, the whole frame). **App icon A** (approved art in
+      `resources/icon-a/*.svg`, back and front split at `<!--FRONT-->`): the v5 face in the gold ayah marker on violet #5B3FBF,
+      and the ten tiers each with its own feeling (Crystal a wink and thumbs up, Molten a raised fist, Garden eyes closed in joy
+      with a bird, Pearl wonder at a pearl, Aurora awe at the lights, Nebula holds a little star, Starlight peeks over the edge,
+      Prism a big laugh, Cosmic gate the salam, Pure light cheek to cheek with his horse). `scripts/make-character-icons.py`
+      builds the launcher layers, the themes (the main front on each theme's gradient), the monochrome (rim, face, kufi with its
+      studs, star), web `icon-a-{180,192,512}.png` + `icon.svg`, and with `--ios` the iPhone sets (launch picture: plain violet,
+      the opening starts on it); `--splash`: Android 8 and older's still picture = the opening's last frame. Measured on one
+      character against main (12× CPU): at rest 43 → 51 ms of work per 2 s; feelings 44 fps both, longest freeze 161 → 118 ms;
+      old-phone mode 54 → 55 fps, 68 → 33 ms. Bench: `bench/actor.html?figs=[…]&size=180&flat=0` (`__freeze(g, t, persona)`
+      holds a move at t s). Later phases (cute chests, season items and icons, rare looks) wait for the owner
+
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
 - [x] Tab bar **Read · Learn · Create · Me**: Listen left the bar (▶ in the mushaf's top bar `mushaf.listen`, ▶ on a

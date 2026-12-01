@@ -3,9 +3,9 @@
 .fg .fg-bob { animation: fg-bob 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
 .fg .fg-eyes { animation: fg-blink 8.4s infinite; transform-box: fill-box; transform-origin: center; }
 .fg .fg-eyes.shut { animation: none; }
-/* Living idle (phase 1 of the cute redesign): the pupils dart now and then, in jumps (one repaint per dart, never a
-   glide), each actor out of step with the others (`--dart`, set by actor.ts). */
-.fg .fg-pu { animation: fg-dart 11.6s infinite steps(1, end); animation-delay: var(--dart, 0s); }
+/* Living idle (phase 1 of the cute redesign): the pupils dart now and then, in jumps (never a glide), each actor out of
+   step with the others (`--dart`, set by actor.ts). */
+.fg .fg-pu { animation: fg-dart 11.6s linear infinite; animation-delay: var(--dart, 0s); }
 .fg .fg-glow { animation: fg-glow 2.4s ease-in-out infinite; }
 /* A mythic piece's rays behind the character turn slowly (one turn in 64 s; still pictures, lists and old phones hold). */
 .fg .fg-spin { animation: fg-spin 64s linear infinite; transform-box: view-box; }
@@ -21,7 +21,11 @@
 /* A blink about every 4 s, now and then a double one. */
 @keyframes fg-blink { 0%, 28%, 31%, 76%, 79%, 83%, 86%, 100% { transform: none; } 29.5%, 77.5%, 84.5% { transform: scaleY(.1); } }
 /* Darts 2–5 s apart: a look aside, back, a glance up and across, back. Pupils travel ≤ 5 units inside the eye. */
-@keyframes fg-dart { 0% { translate: 0 0; } 21% { translate: -4.5px 0; } 33% { translate: 0 0; } 58% { translate: 4px -2.5px; } 66% { translate: 4.5px 0; } 78% { translate: 0 0; } 92% { translate: -3px 1.5px; } 97% { translate: 0 0; } }
+/* Each look is held, then a jump in a hundredth of the loop, on `transform`: animating the `translate` property of an SVG
+   part kept Chrome restyling the whole character every frame (≈ 90 % of a 12× slower phone's main thread at rest). */
+@keyframes fg-dart { 0%, 20.9% { transform: none; } 21%, 32.9% { transform: translate(-4.5px, 0); } 33%, 57.9% { transform: none; }
+  58%, 65.9% { transform: translate(4px, -2.5px); } 66%, 77.9% { transform: translate(4.5px, 0); } 78%, 91.9% { transform: none; }
+  92%, 96.9% { transform: translate(-3px, 1.5px); } 97%, 100% { transform: none; } }
 @keyframes fg-glow { 50% { opacity: .55; } }
 /* Actors: raised arms swap in for a cheer or a wave. */
 .fg .fg-up, .fg .fg-wv { display: none; }
