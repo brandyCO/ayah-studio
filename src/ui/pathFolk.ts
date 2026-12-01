@@ -1,6 +1,7 @@
 // People along the Learn path (owner request 2026-11-30, built 2026-12-01: "characters here and there doing
-// animations"): small everyday Muslims beside some steps, each doing one calm thing — reading at a rahl, tasbih,
-// carrying a lantern, du'a, reading from a mushaf, a wave, a salam, two children reading together in a halaqah.
+// animations"): small everyday Muslims beside some steps, each doing their own thing — reading at a rahl, tasbih,
+// carrying a lantern, du'a, reading from a mushaf, a wave, a salam, two children reading together in a halaqah — with
+// moments of their own through the loop and a springy answer to every tap (folkPlay.ts PLANS).
 // Never prophets, companions or story figures; never on or near the Quran text. They are a fixed cast (the user's
 // own character is the path buddy, pathBuddy.ts), picked per surah from a seed so the path looks the same each time.
 //
@@ -24,7 +25,7 @@ const CAST: Person[][] = [
   [P({ body: WOMAN, skin: 1, head: 4, headC: 3, outfit: 3, outC: 4, hold: 1 }, 'tasbih')],                                    // tasbih
   [P({ body: BOY, skin: 6, hair: 6, head: 1, headC: 2, outfit: 0, outC: 7, hold: 5 }, 'look')],                               // a lantern
   [P({ body: GIRL, skin: 2, head: 4, headC: 6, outfit: 3, outC: 9, hold: 4 }, 'dua')],                                        // du'a
-  [P({ body: MAN, skin: 2, age: 1, beard: 3, head: 3, headC: 0, outfit: 1, outC: 1, hold: 2 }, 'read')],                      // reading a mushaf
+  [P({ body: MAN, skin: 2, age: 1, beard: 3, head: 3, headC: 0, outfit: 1, outC: 1, hold: 2 }, 'mushaf')],                    // reading a mushaf
   [P({ body: WOMAN, skin: 5, head: 4, headC: 2, outfit: 3, outC: 1, hold: 0 }, 'wave')],                                      // a wave
   [P({ body: MAN, skin: 6, beard: 1, head: 2, headC: 4, outfit: 0, outC: 0, hold: 0 }, 'salam')],                             // a salam
   [P({ body: BOY, skin: 3, hair: 1, head: 7, headC: 1, outfit: 0, outC: 3, hold: 3, pose: 1 }, 'read1'),                      // a halaqah of two
@@ -176,10 +177,14 @@ function build(el: HTMLElement) {
     });
     seen.observe(cv);
   });
+  // A tap: the person tapped answers at once (each tap their next reaction: a surprised jump, a cheer, their own move),
+  // and in a halaqah the friend joins in a moment later.
   el.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (reduced()) return;
-    el.querySelectorAll<HTMLCanvasElement>('canvas').forEach((c, i) => setTimeout(() => host()({ t: 'tap', id: Number(c.dataset.id) }), i * 160));
-    sfx.tick();
+    const hit = (ev.target as Element).closest?.('canvas');
+    const all = [...el.querySelectorAll<HTMLCanvasElement>('canvas')].sort((a, b) => (a === hit ? -1 : b === hit ? 1 : 0));
+    all.forEach((c, i) => (i ? setTimeout(() => host()({ t: 'tap', id: Number(c.dataset.id) }), 220) : host()({ t: 'tap', id: Number(c.dataset.id) })));
+    sfx.pop();
   });
 }
