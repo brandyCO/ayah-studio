@@ -14,14 +14,17 @@ export type Slot = (typeof SLOTS)[number];
 export type Fig = Record<Slot, number>;
 
 type Pair = [string, string];
-const SKIN: Pair[] = [['#f6d5b8', '#d9a882'], ['#f0c39b', '#cf9a6e'], ['#e0a676', '#bf7c4f'], ['#c98b5b', '#9f6638'],
-  ['#a8693f', '#7f4a26'], ['#8f5a39', '#6a3c22'], ['#6e4129', '#4c2916'], ['#4f2e1d', '#33190d']];
-const HAIR: Pair[] = [['#2a1c14', '#140c07'], ['#4b2e1b', '#2a190d'], ['#7a4a26', '#4f2d13'], ['#b07a3e', '#7d5122'],
-  ['#e0b46a', '#b08438'], ['#a3a9b1', '#6c727a'], ['#efece4', '#c3bfb4']];
-const CLOTH: Pair[] = [['#f7f5ef', '#cfc6b4'], ['#efe2c6', '#c8b48c'], ['#d8b98c', '#a88656'], ['#9aa3b0', '#6b7482'],
-  ['#2f3f6b', '#1b2645'], ['#2a2d38', '#15171e'], ['#2fb06a', '#1b7a47'], ['#4a8fe0', '#2a62b0'], ['#a83246', '#701c2c'], ['#7a5cd0', '#5038a0']];
-const HEADC: Pair[] = [['#ffffff', '#c9bfae'], ['#22232b', '#0b0b10'], ['#2f3f6b', '#1b2645'], ['#2fb06a', '#1b7a47'],
-  ['#a83246', '#701c2c'], ['#7a5cd0', '#5038a0'], ['#e08aa8', '#b45c7c'], ['#d8b98c', '#a88656']];
+// v5 colours (owner approval 2026-12-01): flat and bright, one shade step each; the skin also has a third tone for the
+// nose and the closed eyes and mouth (FEAT). Same order as before, so every character keeps its choices.
+const SKIN: Pair[] = [['#FFE2CC', '#F7CBAE'], ['#FFCBA3', '#F5B585'], ['#F5B092', '#E8946F'], ['#E3A06E', '#CF8655'],
+  ['#C78450', '#B06C3C'], ['#A6693D', '#8D552E'], ['#85502D', '#6D3F21'], ['#663D22', '#53311B']];
+const FEAT = ['#E8A27E', '#E28F5B', '#CF6E4C', '#AE6236', '#8A4B24', '#683A1B', '#4C2912', '#371F0E'];
+const HAIR: Pair[] = [['#3A2A22', '#2A1D17'], ['#5E3B24', '#472B19'], ['#8A5A33', '#6E4527'], ['#C98E4F', '#A9733A'],
+  ['#F2C86F', '#D9AC50'], ['#D7DCE6', '#B9C0CE'], ['#F4F1EA', '#DAD5CA']];
+const CLOTH: Pair[] = [['#FFFFFF', '#DCE6F3'], ['#F7EBD3', '#E6D3AE'], ['#E2C08E', '#CCA46C'], ['#A9B4C4', '#8E9AAD'],
+  ['#33407A', '#26305F'], ['#3A3D4A', '#2A2C36'], ['#3CC37A', '#2BA663'], ['#4EA8F5', '#3189DA'], ['#D1435A', '#B12F46'], ['#7E63E0', '#6549C4']];
+const HEADC: Pair[] = [['#FFFFFF', '#DCE6F3'], ['#33343F', '#22232B'], ['#33407A', '#26305F'], ['#2FB27A', '#22935F'],
+  ['#D1435A', '#B12F46'], ['#7E63E0', '#6549C4'], ['#FF8FB1', '#EE7298'], ['#EBD3AC', '#D6BA8C']];
 /** Disc colours behind the character (light, dark): 6 free, 2 bought. */
 export const BG: Pair[] = [['#5b8cf0', '#2f5fc4'], ['#3fd0b4', '#13836f'], ['#a98af0', '#6142c4'], ['#ffc55a', '#d98a10'],
   ['#ff9aa8', '#d2566c'], ['#79d46a', '#3a9a2c'], ['#3b4a7a', '#121a36'], ['#ffe08a', '#c47f10'],
@@ -40,7 +43,8 @@ export function options(slot: Slot, f: Fig): number[] {
   const b = f.body;
   const n = (k: number) => Array.from({ length: k }, (_, i) => i);
   switch (slot) {
-    case 'face': return [0, 1];
+    // 0 shows the v5 face ("face for everyone", owner decision 2026-12-01); 2 = no face. An old 1 (face on) becomes 0.
+    case 'face': return [0, 2];
     case 'skin': return n(SKIN.length);
     case 'body': return [MAN, WOMAN, BOY, GIRL];
     case 'hair': return b === WOMAN ? [] : b === GIRL ? [4, 5, 10, 11, 2, 9] : b === BOY ? [1, 6, 7, 8, 2, 3, 9] : [1, 6, 7, 8, 2, 3, 9, 0];
@@ -129,6 +133,8 @@ export function normalize(f: Fig): Fig {
   if (g.hold === 3) g.pose = 1;
   return g;
 }
+/** Whether the character shows a face (every character does, unless its owner picked No face). */
+export const faced = (f: Fig) => f.face !== 2;
 export const DEFAULT: Fig = normalize({ face: 0, skin: 2, body: MAN, hair: 1, hairC: 0, beard: 1, head: 1, headC: 0, outfit: 0, outC: 0, glasses: 0, hold: 1, pose: 0, bg: 0,
   eyes: 0, brows: 0, mouth: 0, cheeks: 0, age: 0, wrap: 0, pattern: 0, acc: 0 });
 /** 14 digits, or 22 when a round-5 slot is set (so a character made before stays the same code). */
@@ -160,27 +166,26 @@ export function random(keepFace: number): Fig {
 
 // --- drawing (viewBox 0 0 200 262; the ground at y 250) ---
 let uid = 0;
-/** A shape in two tones: the shade underneath, the base shifted up-left and clipped to the shape. */
+/** A shape in two tones: the shade underneath, the base shifted up-left and clipped to the shape. v5: flat colour
+ *  only, no outline and no gradient. While a robe is drawn onto the v5 body (ROBE5), the robe's own outline is the v5
+ *  torso, so it is one flat fill, and the old lap is left to the v5 body. */
 function S(d: string, base: string, shade: string, dx = -6, dy = -5) {
+  if (ROBE5) {
+    if (d === ROBE5) return `<path d="${d}" fill="${base}"/>`;
+    if (/^M(40|30) 224Q100 19[26] /.test(d)) return '';
+  }
   const id = `fg${++uid}`;
-  // Item-art pass (2026-11-24, docs/item-art.md): the lit side gets a soft gradient (one per character, LIT) and every
-  // shape a hue-matched outline in its own deepest tone, so each part reads as an illustration at any size.
-  const ink = /^#[0-9a-f]{6}$/i.test(shade) ? deep(shade) : shade;
-  return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${shade}"/><g clip-path="url(#${id})"><path d="${d}" fill="${base}" transform="translate(${dx} ${dy})"/>`
-    + `${LIT ? `<path d="${d}" fill="url(#${LIT})" transform="translate(${dx} ${dy})"/>` : ''}</g><path d="${d}" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linejoin="round" opacity=".75"/>`;
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${shade}"/><g clip-path="url(#${id})"><path d="${d}" fill="${base}" transform="translate(${dx} ${dy})"/></g>`;
 }
-/** A shape's outline colour: its shade made deeper and a little richer. */
-const deep = (hex: string) => shade(hex, -.42);
-/** The lit-side gradient of the character being drawn (set by figureSvg / bustMarkup, which add its definition). */
-let LIT = '';
-const litDefs = () => {
-  LIT = `fgL${++uid}`;
-  return `<defs><linearGradient id="${LIT}" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".12"/></linearGradient></defs>`;
-};
+/** Set while holds() draws only the thing held (the v5 arms and hands are drawn by holdParts). */
+let ITEM_ONLY = false;
+/** The v5 torso in the old box units, while robeBody draws onto it (body5). */
+let ROBE5 = '';
 const circ = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
 const ell = (x: number, y: number, rx: number, ry: number) => `M${x - rx} ${y}a${rx} ${ry} 0 1 0 ${2 * rx} 0a${rx} ${ry} 0 1 0 ${-2 * rx} 0z`;
 /** A sleeve (premium pass 2026-11-14): a soft tapered shape from the shoulder in two tones, with a cuff at the wrist. */
 function arm(x1: number, y1: number, x2: number, y2: number, [base, shadeC]: Pair, w = 20): string {
+  if (ITEM_ONLY) return '';
   const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, ux = dx / L, uy = dy / L;
   const a = w * .56, b = w * .47, f = (n: number) => n.toFixed(2);
   const P = (t: number, k: number) => `${f(x1 + dx * t + nx * k)} ${f(y1 + dy * t + ny * k)}`;
@@ -195,6 +200,7 @@ function arm(x1: number, y1: number, x2: number, y2: number, [base, shadeC]: Pai
 }
 /** A hand: a soft mitten with the thumb turned towards the body's middle (`up` for a raised hand). */
 function mitten(x: number, y: number, sk: Pair, up = false): string {
+  if (ITEM_ONLY) return '';
   const o = x < 100 ? 1 : -1, d = up ? -1 : 1;
   return S(ell(x + o * 5.4, y - 1 * d, 3.6, 5) + ell(x, y + 1.5 * d, 8.6, 10), sk[0], sk[1], -2.5, -2.5);
 }
@@ -207,9 +213,9 @@ function robeBody(f: Fig): string {
   const hem = sit ? 214 : 240;
   let s = '';
   // Premium pass 2026-11-14: rounded shoulders, a soft waist, a gentle flare and a hem that curves with the body.
-  const robe = `M68 149Q100 140 132 149Q150 154 152 174Q153 188 150 198Q153 ${hem - 22} 157 ${hem - 6}Q159 ${hem + 2} 149 ${hem + 2}Q100 ${hem + 8} 51 ${hem + 2}Q41 ${hem + 2} 43 ${hem - 6}Q47 ${hem - 22} 50 198Q47 188 48 174Q50 154 68 149Z`;
+  const robe = ROBE5 || `M68 149Q100 140 132 149Q150 154 152 174Q153 188 150 198Q153 ${hem - 22} 157 ${hem - 6}Q159 ${hem + 2} 149 ${hem + 2}Q100 ${hem + 8} 51 ${hem + 2}Q41 ${hem + 2} 43 ${hem - 6}Q47 ${hem - 22} 50 198Q47 188 48 174Q50 154 68 149Z`;
   // Shoes peeking out under the hem, so the character stands on the ground.
-  if (!sit) s += [82, 118].map((x) => { const o = x < 100 ? -1 : 1; return S(`M${x - 12 + o * 3} ${hem + 9}Q${x - 11 + o * 3} ${hem} ${x + o * 3} ${hem}Q${x + 12 + o * 3} ${hem} ${x + 13 + o * 3} ${hem + 9}Q${x + o * 3} ${hem + 13} ${x - 12 + o * 3} ${hem + 9}Z`, '#4a3428', '#2a1c14', -2, -2); }).join('');
+  if (!sit && !ROBE5) s += [82, 118].map((x) => { const o = x < 100 ? -1 : 1; return S(`M${x - 12 + o * 3} ${hem + 9}Q${x - 11 + o * 3} ${hem} ${x + o * 3} ${hem}Q${x + 12 + o * 3} ${hem} ${x + 13 + o * 3} ${hem + 9}Q${x + o * 3} ${hem + 13} ${x - 12 + o * 3} ${hem + 9}Z`, '#4a3428', '#2a1c14', -2, -2); }).join('');
   if (f.outfit === 6 && female(f.body)) {
     // The champion's abaya: black with wide gold bands.
     if (sit) s += S('M40 224Q100 196 160 224Q166 240 150 242H50Q34 240 40 224Z', '#2a2d38', '#15171e');
@@ -371,14 +377,9 @@ function ummah(f: Fig, robe: string, hem: number, sit: boolean): string {
 
 /** Soft folds on a robe (cute pass 2026-11-14): two drapes from the chest to the hem, a fold at each elbow,
  *  a light rim down the lit side and a shadow under the chin, all clipped to the cloth. */
-function folds(robe: string, dark: string, hem: number): string {
-  const g = `fg${++uid}`;
-  return clipped(robe, `<linearGradient id="${g}" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient><rect x="30" y="140" width="140" height="112" fill="url(#${g})"/>`
-    + `<g fill="none" stroke="${dark}" stroke-linecap="round" opacity=".42">`
-    + `<path d="M78 176Q74 206 70 ${hem - 6}" stroke-width="2.6"/><path d="M124 178Q128 208 132 ${hem - 6}" stroke-width="2.6"/>`
-    + `<path d="M58 196q6 4 12 2M142 196q-6 4 -12 2" stroke-width="2"/></g>`
-    + `<path d="M50 ${hem - 4}L46 186Q48 162 62 154" stroke="#fff" stroke-width="3" fill="none" opacity=".16" stroke-linecap="round"/>`
-    + `<ellipse cx="100" cy="150" rx="30" ry="9" fill="#000" opacity=".13"/>`);
+function folds(_robe: string, _dark: string, _hem: number): string {
+  // v5: no folds or gradients; the flat cloth reads by its colour alone.
+  return '';
 }
 /** A colour made lighter (k > 0) or darker (k < 0). */
 function shade(hex: string, k: number): string {
@@ -700,6 +701,7 @@ function sleeve(f: Fig): Pair {
 function withWatch(f: Fig, hand: (x: number, y: number) => string, dir = -1) {
   let first = f.acc === 1;
   return (x: number, y: number) => {
+    if (ITEM_ONLY) return '';
     const s = hand(x, y);
     if (!first) return s;
     first = false;
@@ -1028,72 +1030,6 @@ function heavensOrb(): string {
     + twinkle(60, 206, 3, '#fff6d6', 2.3) + twinkle(100, 148, 3.2, '#fff', 1.3);
 }
 
-/** The new turbans (8 Andalusian, legendary; 9 of stars, mythic), drawn over the head like the imama. */
-function turbanHQ(f: Fig): string {
-  const mythic = f.head === 9;
-  const c: Pair = mythic ? ['#33268a', '#150e46'] : ['#fbf6ea', '#d8c9a8'];
-  let s = '';
-  s += S('M142 78Q164 102 152 140Q146 120 134 108Z', c[0], c[1], -2, -2) + goldLine('M147 96Q154 116 151 134', 1.6);
-  const dome = 'M54 84Q48 34 100 32Q152 34 146 84Q100 72 54 84Z';
-  s += S(dome, c[0], c[1], -6, -5);
-  if (mythic) s += clipped(dome, glow(80, 50, 30, '#ff7ac8', .45, '') + glow(126, 60, 26, '#4fe0d0', .38, '')
-    + [[70, 48], [86, 40], [118, 44], [130, 64], [74, 68]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i % 2 ? .9 : 1.3}" fill="#fff"/>`).join(''));
-  s += `<g fill="none" stroke="${c[1]}" stroke-width="2.6" stroke-linecap="round" opacity=".8"><path d="M58 70Q96 48 140 58"/><path d="M60 80Q104 54 144 72"/><path d="M66 52Q100 40 130 46"/></g>`;
-  s += goldLine('M57 78Q100 66 143 78', 2.2) + goldLine('M62 60Q98 44 136 52', 1.4);
-  if (mythic) {
-    s += glow(100, 60, 18, '#fff2c4', .85) + `<path d="${crescentAt(98, 60, 9)}" fill="${GOLDD}" transform="translate(.5 1)"/><path d="${crescentAt(98, 60, 9)}" fill="${GOLD}"/><path d="${star4(107, 56, 3.6)}" fill="#fff"/>`;
-    return s + twinkle(56, 30, 4, '#fff6d6', .2) + twinkle(146, 26, 4.6, '#cfe6ff', 1.1) + twinkle(160, 64, 3, '#fff6d6', 1.8) + twinkle(40, 66, 3, '#ffe0f0', 2.4);
-  }
-  // The aigrette: a white plume rising from an emerald brooch ringed with pearls.
-  s += `<path d="M102 56Q98 30 116 10Q112 32 106 56Z" fill="#fffdf6" stroke="#d8c9a8" stroke-width="1.2"/><path d="M103 54Q104 32 114 14" stroke="${GOLD}" stroke-width="1.2" fill="none"/>`
-    + Array.from({ length: 5 }, (_, i) => `<path d="M${(104 + i * 2.2).toFixed(1)} ${48 - i * 8}l${(-4 + i * .4).toFixed(1)} -3" stroke="#e8dcc0" stroke-width="1" stroke-linecap="round"/>`).join('');
-  s += Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return `<circle cx="${(100 + Math.cos(a) * 8.4).toFixed(1)}" cy="${(62 + Math.sin(a) * 9.4).toFixed(1)}" r="1.7" fill="#fbf7ff" stroke="#b9b2c8" stroke-width=".5"/>`; }).join('')
-    + jewel(100, 62, 5, '#3ddc9a', '#0f6e4c');
-  return glow(100, 58, 44, '#ffe7a3', .3) + s + twinkle(124, 18, 3.4, GOLDL, .6) + twinkle(64, 40, 2.6, GOLDL, 1.5);
-}
-
-/** The new hijabs' cloth (10 pearl, legendary; 11 starlit, mythic), drawn over the plain hijab cloth. */
-const HIJAB = 'M50 104Q46 44 100 42Q154 44 150 104Q154 148 124 160L100 166L76 160Q46 148 50 104Z';
-function hijabCloth(f: Fig): string {
-  if (f.head === 11) return clipped(HIJAB, glow(72, 70, 36, '#ff7ac8', .42, '') + glow(134, 120, 34, '#4fe0d0', .36, '')
-    + [[62, 60], [80, 48], [124, 50], [140, 76], [58, 120], [144, 132], [112, 46]].map(([x, y], i) => i % 3 ? `<circle cx="${x}" cy="${y}" r="1.1" fill="#fff"/>` : `<path d="${star4(x, y, 2.6)}" fill="#e8eeff"/>`).join(''));
-  return clipped(HIJAB, `<g fill="none" stroke="${GOLD}" stroke-width="1" opacity=".32">` + Array.from({ length: 14 }, (_, i) => {
-    const x = 58 + (i % 5) * 21 + (Math.floor(i / 5) % 2) * 10, y = 56 + Math.floor(i / 5) * 40;
-    return `<path d="${khatam(x, y, 6, 3.8)}"/>`;
-  }).join('') + '</g>');
-}
-/** The new hijabs' finish over the face: a gold edge round the face, pearls or stars, a jewelled pin. */
-function hijabFinish(f: Fig, fy: number): string {
-  let s = goldLine(`M67 ${fy + 14}Q63 ${fy - 34} 100 ${fy - 37}Q137 ${fy - 34} 133 ${fy + 14}`, 2);
-  if (f.head === 10) {
-    s += Array.from({ length: 13 }, (_, i) => {
-      const t = i / 12, x = 72 + t * 56, y = fy - 27 - Math.sin(t * Math.PI) * 7;
-      return `<circle cx="${x.toFixed(1)}" cy="${(y + .5).toFixed(1)}" r="2" fill="#b9b2c8"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="#fbf7ff"/><circle cx="${(x - .6).toFixed(1)}" cy="${(y - .6).toFixed(1)}" r=".7" fill="#fff"/>`;
-    }).join('') + `<path d="M100 ${fy - 33}q4 5 0 9q-4 -4 0 -9z" fill="#3ddc9a" stroke="${GOLD}" stroke-width="1.2"/>` + jewel(118, fy + 36, 3.4, '#3ddc9a', '#0f6e4c');
-    return glow(100, fy - 30, 30, '#ffe7a3', .3) + s + twinkle(146, 60, 3.2, GOLDL, .5) + twinkle(52, 84, 2.6, GOLDL, 1.6);
-  }
-  s += glow(118, fy + 36, 12, '#fff2c4', .85) + `<path d="${crescentAt(117, fy + 36, 6)}" fill="${GOLD}"/><path d="${star4(123, fy + 33, 2.4)}" fill="#fff"/>`;
-  return s + twinkle(44, 60, 4, '#fff6d6', .1) + twinkle(158, 52, 4.4, '#cfe6ff', .9) + twinkle(162, 118, 3, '#fff6d6', 1.7) + twinkle(38, 128, 3.2, '#ffe0f0', 2.3);
-}
-
-/** The new glasses (4 khatam spectacles, legendary; 5 moonlight lenses, mythic). */
-function glassesHQ(f: Fig, ey: number): string {
-  if (f.glasses === 4) {
-    const rim = `<circle cx="82" cy="${ey}" r="12.5"/><circle cx="118" cy="${ey}" r="12.5"/><path d="M94.5 ${ey - 2}q5.5 -4 11 0"/>`;
-    return `<circle cx="82" cy="${ey}" r="12.5" fill="#ffd6e0" opacity=".18"/><circle cx="118" cy="${ey}" r="12.5" fill="#ffd6e0" opacity=".18"/>`
-      + `<g fill="none" stroke-width="3"><g stroke="${GOLDD}" transform="translate(.5 1)">${rim}</g><g stroke="${GOLD}">${rim}</g></g>`
-      + [[69, ey - 3], [131, ey - 3]].map(([x, y]) => `<path d="${khatam(x, y, 5, 3.4)}" fill="${GOLDD}" transform="translate(.4 .8)"/><path d="${khatam(x, y, 5, 3.4)}" fill="${GOLD}"/><circle cx="${x}" cy="${y}" r="1.6" fill="#d0283e"/>`).join('')
-      + `<circle cx="100" cy="${ey - 4.6}" r="1.8" fill="#3ddc9a" stroke="${GOLD}" stroke-width=".8"/>`;
-  }
-  const gid = `fg${++uid}`;
-  return glow(82, ey, 22, '#7ff5e0', .32) + glow(118, ey, 22, '#7ff5e0', .32)
-    + `<radialGradient id="${gid}" cx=".4" cy=".35"><stop offset="0" stop-color="#fff6d6" stop-opacity=".55"/><stop offset=".6" stop-color="#7ff5e0" stop-opacity=".28"/><stop offset="1" stop-color="#5b3fc4" stop-opacity=".4"/></radialGradient>`
-    + `<circle cx="82" cy="${ey}" r="12.5" fill="url(#${gid})"/><circle cx="118" cy="${ey}" r="12.5" fill="url(#${gid})"/>`
-    + `<g fill="none" stroke="${GOLD}" stroke-width="1.4"><circle cx="82" cy="${ey}" r="12.5"/><circle cx="118" cy="${ey}" r="12.5"/></g>`
-    + [82, 118].map((x) => `<path d="M${x - 13} ${ey - 1}A13 13 0 0 1 ${x + 13} ${ey - 1}A15 11 0 0 0 ${x - 13} ${ey - 1}Z" fill="${GOLD}" stroke="${GOLDD}" stroke-width=".8"/>`).join('')
-    + goldLine(`M95 ${ey - 3}q5 -3 10 0`, 1.6) + twinkle(66, ey - 12, 3.4, '#fff6d6', .3) + twinkle(134, ey - 12, 3.4, '#cfe6ff', 1.2) + twinkle(140, ey + 8, 2.4, '#fff6d6', 2);
-}
-
 /** The new backdrops' art (13 Andalusian dusk, legendary; 14 celestial garden, mythic), kept inside the disc. */
 function bgHQ(bg: number, x: number, y: number, r: number): string {
   const cid = `fg${++uid}`;
@@ -1130,385 +1066,616 @@ function bgHQ(bg: number, x: number, y: number, r: number): string {
     + town + lights;
 }
 
-/** Expressions (round 5) an actor can show for a moment: classes `xp-{name}` on the character (actor.ts). */
-export const XPS = ['happy', 'wow', 'sleepy', 'calm', 'proud', 'star'] as const;
+/** Expressions an actor can show for a moment: classes `xp-{name}` on the character (actor.ts). The first six are
+ *  round 5's; think, laugh, kind, dua, peace (salam), wink and aside (a look towards a pointing hand) came with the v5
+ *  feelings and personalities (owner approval 2026-12-01). */
+export const XPS = ['happy', 'wow', 'sleepy', 'calm', 'proud', 'star', 'think', 'laugh', 'kind', 'dua', 'peace', 'wink', 'aside'] as const;
 export type Xp = (typeof XPS)[number];
 
-const DARK = '#26160f';
 /** Two colours mixed (t = 0 → a, 1 → b). */
 function mix(a: string, b: string, t: number): string {
   const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const x = p(a), y = p(b);
-  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
+  const A = p(a), B = p(b);
+  return `#${A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
 }
-/** The skin colour the upper lid is drawn in (set by `features()` before the eyes). */
-let LID = '#e0a676';
-/** Grown men get calm eyes: one small catch light, no sparkle (owner, 2026-11-14). */
-let CALM = false;
-/** The lip colour: a natural deeper skin tone for men, never red under a beard; a warm rose-brown otherwise. */
-let LIP = '#7a3222';
-/** Lips seen through a full beard: the skin's own deeper tone, so the smile still shows. */
-let LIPB = '#cf9a6e';
-/** An eye (2026-11-14 premium pass): a white eye with a soft shade under the lid, a deep brown iris looking a little
- *  inwards, a dark pupil and two catch lights; grown-ups get a skin lid over its top edge, children a clean round eye. */
-function glossy(x: number, ey: number, rx: number, ry: number, lid = true): string {
-  const R = rx * 1.18, Y = ry * 1.08, f = (n: number) => n.toFixed(2);
-  const sc = `M${f(x - R)} ${ey}a${f(R)} ${f(Y)} 0 1 0 ${f(2 * R)} 0a${f(R)} ${f(Y)} 0 1 0 ${f(-2 * R)} 0z`;
-  const o = x < 100 ? 1 : -1;
-  const px = x + o * R * .16, py = ey + Y * .14, pr = Math.min(R, Y) * .7;
-  const lidY = ey - Y * .52;
-  let inner = `<path d="${sc}" fill="#fff"/><ellipse cx="${x}" cy="${f(ey - Y * .78)}" rx="${f(R * 1.1)}" ry="${f(Y * .55)}" fill="#cfc6d8" opacity=".55"/>`
-    + `<circle cx="${f(px)}" cy="${f(py)}" r="${f(pr)}" fill="#6b3a1f"/><circle cx="${f(px)}" cy="${f(py + pr * .28)}" r="${f(pr * .78)}" fill="#8e4f28" opacity=".7"/>`
-    + `<circle cx="${f(px)}" cy="${f(py)}" r="${f(pr * .56)}" fill="#160c07"/>`
-    + (CALM ? `<circle cx="${f(px + pr * .3)}" cy="${f(py - pr * .34)}" r="${f(pr * .2)}" fill="#fff" opacity=".9"/>`
-      : `<circle cx="${f(px + pr * .34)}" cy="${f(py - pr * .4)}" r="${f(pr * .34)}" fill="#fff"/><circle cx="${f(px - pr * .38)}" cy="${f(py + pr * .4)}" r="${f(pr * .14)}" fill="#fff" opacity=".85"/>`);
-  if (lid) inner += `<path d="M${f(x - R - 2)} ${f(ey - Y - 3)}H${f(x + R + 2)}V${f(lidY + 1)}Q${x} ${f(lidY - Y * .42)} ${f(x - R - 2)} ${f(lidY + 1)}Z" fill="${LID}"/>`;
-  const line = lid ? `M${f(x - R + .4)} ${f(lidY + .8)}Q${x} ${f(lidY - Y * .42)} ${f(x + R - .2)} ${f(lidY + .6)}`
-    : `M${f(x - R)} ${f(ey + .5)}A${f(R)} ${f(Y)} 0 0 1 ${f(x + R)} ${f(ey + .5)}`;
-  return clipped(sc, inner) + `<path d="${line}" stroke="${DARK}" stroke-width="${lid ? 2.4 : 2.1}" fill="none" stroke-linecap="round"/>`;
+
+// --- v5 (owner approval 2026-12-01, "cuter, like Duolingo", our own art): every character is built from rounded
+// shapes in flat colour with one shade step, no outlines and no gradients: a capsule head, white pill eyes whose lids
+// and cheeks carry the feeling, a rounded nose, a mouth pulled to one side, thick capsule arms with one elbow, big
+// round hands (half the head's width), a pill shadow. Inside a character the head is 100 wide with its centre at
+// (0, 0), y down (`u` units); the 200 × 262 box shows them through translate(100 hy) scale(K). Cloth details, worn
+// pieces and things to hold drawn before v5 keep their art, in their old box units, mapped onto the new body.
+const K = .74;
+type Plan = { kid: boolean; sit: boolean; top: number; W: number; hemW: number; hem: number; G: number; sh: [number, number]; rest: [number, number]; shoeW: number; hy: number; sx: number; sy: number };
+function plan(f: Fig): Plan {
+  const sit = f.pose === 1;
+  return kid(f)
+    ? { kid: true, sit, top: 60, W: 56, hemW: 62, hem: sit ? 142.8 : 174, G: 186, sh: [34, 90], rest: [66, 148], shoeW: 30, hy: 110.2, sx: 1.117, sy: 1.2 }
+    : { kid: false, sit, top: 58, W: 66, hemW: 72, hem: sit ? 164 : 204, G: 216, sh: [42, 94], rest: [80, 170], shoeW: 34, hy: 88, sx: 1.2973, sy: 1.5369 };
 }
-/** Eyes: a kind from the face (0 round, 1 almond, 2 big, 3 lashes, 4 smiling) or an expression's. */
-function eyes(kind: number | Xp, ey: number, sk: Pair, older: boolean, young: boolean): string {
-  const at = [82, 118];
-  // Grown-ups get finer eyes under a lid line; children rounder, brighter ones.
-  const k = young ? 1.2 : 1.1;
-  const arc = (x: number, up: boolean, w = 3.8) => `<path d="M${x - 7} ${ey + (up ? 2.5 : -1)}Q${x} ${ey + (up ? -6.5 : 5.5)} ${x + 7} ${ey + (up ? 2.5 : -1)}" stroke="${DARK}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
-  const lash = (x: number, o: number, up = true) => `<path d="M${x + 5.6 * o} ${ey + (up ? -4.6 : 1)}q${2.6 * o} ${up ? -1.4 : 1} ${4 * o} ${up ? -3.6 : 2.4}" stroke="${DARK}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-  let s = '';
-  if (kind === 'happy' || kind === 'proud' || kind === 4) s = at.map((x, i) => arc(x, true) + (kind === 4 ? lash(x, i ? 1 : -1, true) : '')).join('');
-  else if (kind === 'sleepy') s = at.map((x) => arc(x, false, 3.2)).join('');
-  else if (kind === 'calm') s = at.map((x, i) => `<path d="M${x - 7} ${ey}Q${x} ${ey + 6} ${x + 7} ${ey}" stroke="${DARK}" stroke-width="3.4" fill="none" stroke-linecap="round"/>` + lash(x, i ? 1 : -1, false)).join('');
-  else if (kind === 'wow') s = at.map((x) => glossy(x, ey, 6.8 * k, 8.8 * k, false)).join('');
-  else if (kind === 'star') s = at.map((x) => `<path d="${star4(x, ey, 8.6)}" fill="#ffc533" stroke="#b8860b" stroke-width="1.2" stroke-linejoin="round"/><circle cx="${x - 2}" cy="${ey - 2.4}" r="1.6" fill="#fff"/>`).join('');
-  else if (kind === 1) s = at.map((x, i) => {
-    // Almond: a slightly narrower eye under a lid line that flicks up at the outer corner.
-    const o = i ? 1 : -1;
-    return glossy(x, ey + .6, 6.4 * k, 6.6 * k, false) + `<path d="M${x - 7.4 * o} ${ey - 1}Q${x} ${ey - 9} ${x + 7.6 * o} ${ey - 3.6}l${2.4 * o} -1.6" stroke="${DARK}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }).join('');
-  else if (kind === 2) s = at.map((x) => glossy(x, ey, 7.2 * k, 8.8 * k, !young)).join('');
-  else if (kind === 3) s = at.map((x, i) => {
-    const o = i ? 1 : -1;
-    return glossy(x, ey, 6.2 * k, 7.8 * k, false) + `<path d="M${x - 6.6 * o} ${ey - 4}Q${x} ${ey - 10.2} ${x + 6.8 * o} ${ey - 4.6}" stroke="${DARK}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`
-      + `<path d="M${x + 6 * o} ${ey - 5}q${2.8 * o} -1 ${4.4 * o} -3.8M${x + 6.8 * o} ${ey - 1.8}q${3 * o} -.4 ${4.8 * o} -2.4" stroke="${DARK}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-  }).join('');
-  else s = at.map((x) => glossy(x, ey, 6.2 * k, 7.8 * k, !young)).join('');
-  // Smile lines at the outer corners for an older face.
-  if (older) s += at.map((x, i) => { const o = i ? 1 : -1; return `<path d="M${x + 10 * o} ${ey - 2.6}q${3 * o} 2.6 0 5.6" stroke="${sk[1]}" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".9"/>`; }).join('');
-  return s;
+const n2 = (n: number) => Math.round(n * 100) / 100;
+/** u units → the box. */
+const U = (P: Plan) => `translate(100 ${P.hy}) scale(${K})`;
+/** The old box units (cloth details, worn pieces) → u units on the new body. */
+const OLD = (P: Plan) => `translate(0 ${P.top}) scale(${P.sx} ${P.sy}) translate(-100 -145)`;
+const rr = (x: number, y: number, w: number, h: number, r: number, c: string, extra = '') =>
+  `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(w)}" height="${n2(h)}" rx="${n2(Math.min(r, w / 2, h / 2))}" fill="${c}"${extra ? ' ' + extra : ''}/>`;
+const cap = (pts: number[][], w: number, c: string) => `<polyline points="${pts.map((p) => n2(p[0]) + ',' + n2(p[1])).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const capsuleD = (cx: number, hw: number, y0: number, y1: number) => `M${n2(cx - hw)},${n2(y0 + hw)} A${n2(hw)},${n2(hw)} 0 0 1 ${n2(cx + hw)},${n2(y0 + hw)} L${n2(cx + hw)},${n2(y1 - hw * .8)} Q${n2(cx + hw)},${y1} ${n2(cx + hw * .2)},${y1} L${n2(cx - hw * .2)},${y1} Q${n2(cx - hw)},${y1} ${n2(cx - hw)},${n2(y1 - hw * .8)} Z`;
+/** The torso: a half-circle top, straight sides that flare a little, a soft hem (u units, or the old box units). */
+function torsoD(P: Plan, old = false): string {
+  const X = (u: number) => n2(old ? 100 + u / P.sx : u), Y = (v: number) => n2(old ? 145 + (v - P.top) / P.sy : v);
+  const W = P.W, cy = P.top + W, hw = P.hemW, hem = P.hem, rx = old ? n2(W / P.sx) : W, ry = old ? n2(W / P.sy) : W;
+  return `M${X(-W)},${Y(cy)} A${rx},${ry} 0 0 1 ${X(W)},${Y(cy)} L${X(hw)},${Y(hem - 16)} Q${X(hw)},${Y(hem)} ${X(hw - 16)},${Y(hem)} L${X(-hw + 16)},${Y(hem)} Q${X(-hw)},${Y(hem)} ${X(-hw)},${Y(hem - 16)} Z`;
 }
-/** Brows: 1 soft, 2 thick, 3 arched; an expression lifts or lowers them. */
-function brows(kind: number, ey: number, col: string, xp: Xp | null): string {
-  if (!kind) return '';
-  const lift = xp === 'wow' ? -5 : xp === 'happy' || xp === 'star' ? -2 : xp === 'proud' ? -1.5 : xp === 'sleepy' || xp === 'calm' ? 1.5 : 0;
-  const by = ey - 14 + lift;
-  return [82, 118].map((x, i) => {
-    const o = i ? 1 : -1;
-    const tilt = xp === 'calm' || xp === 'sleepy' ? 1.5 * o : 0;
-    if (kind === 2) return `<path d="M${x - 7 * o} ${by + 1 + tilt}Q${x} ${by - 3} ${x + 7 * o} ${by + 1.4 - tilt}" stroke="${col}" stroke-width="4.6" fill="none" stroke-linecap="round"/>`;
-    if (kind === 3) return `<path d="M${x - 7 * o} ${by + 1.6 + tilt}Q${x - 1 * o} ${by - 5} ${x + 7.5 * o} ${by + .6 - tilt}" stroke="${col}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
-    return `<path d="M${x - 6 * o} ${by + tilt}Q${x} ${by - 2.6} ${x + 6 * o} ${by - tilt}" stroke="${col}" stroke-width="2.8" fill="none" stroke-linecap="round"/>`;
-  }).join('');
+const SHOE = '#6B4530';
+
+// ---------- arms and hands (u units)
+type Hand = 'fist' | 'wave' | 'cup' | 'palm' | 'thumb' | 'point';
+type ArmS = { x: number; y: number; hand?: Hand; bend?: number; elbow?: number[]; front?: boolean; elbowIn?: boolean };
+/** A two-piece arm (equal capsules sharing an elbow) from the shoulder S0 to the hand H. */
+function armPts(S0: number[], H: number[], bend: number, sd: number, elbowIn?: boolean, EL?: number[]) {
+  const dx = H[0] - S0[0], dy = H[1] - S0[1], d = Math.hypot(dx, dy) || 1;
+  let px = -dy / d, py = dx / d;
+  if (((px * sd + py * .2) < 0) !== !!elbowIn) { px = -px; py = -py; }
+  const E = EL || [(S0[0] + H[0]) / 2 + px * bend * d / 2, (S0[1] + H[1]) / 2 + py * bend * d / 2];
+  const bent = !!EL || bend > .01;
+  const from = bent ? E : S0;
+  const fx = H[0] - from[0], fy = H[1] - from[1], fd = Math.hypot(fx, fy) || 1;
+  const wrist = [H[0] - fx / fd * 34, H[1] - fy / fd * 34];
+  return { pts: bent ? [S0, E, wrist] : [S0, wrist], ang: Math.atan2(fy, fx), E };
 }
-/** Mouths: 0 smile, 1 open grin, 2 soft, 3 cheeky; or an expression's. */
-function mouth(kind: number | Xp, my: number, beard: boolean, young: boolean): string {
-  const lip = LIP;
-  const ring = (_d: string) => '';
-  // An open smile: a soft D with a little tongue, teeth only on a big grin.
-  const open = (w: number, d: number, teeth: boolean) => {
-    const o = `M${100 - w} ${my}Q100 ${my + 2} ${100 + w} ${my}Q${100 + w - 1} ${my + d} 100 ${my + d}Q${100 - w + 1} ${my + d} ${100 - w} ${my}Z`;
-    return clipped(o, `<path d="${o}" fill="#5e1f16"/>${teeth ? `<path d="M${100 - w} ${my - 3}H${100 + w}V${my + 2.8}H${100 - w}Z" fill="#fff"/>` : ''}<ellipse cx="100" cy="${my + d}" rx="${w * .6}" ry="${d * .5}" fill="#ff8a90"/>`) + ring(o);
-  };
-  if (kind === 1 || kind === 'happy' || kind === 'star') return open(kind === 1 ? 10 : 11, kind === 1 ? 10 : 11, true);
-  if (kind === 'wow') return `<ellipse cx="100" cy="${my + 4}" rx="4.4" ry="5.6" fill="#5e1f16"/><ellipse cx="100" cy="${my + 6.8}" rx="2.6" ry="2.1" fill="#ff8a90"/>` + (beard ? `<ellipse cx="100" cy="${my + 4}" rx="4.4" ry="5.6" fill="none" stroke="${lip}" stroke-width="1.4"/>` : '');
-  if (kind === 'sleepy') return `<ellipse cx="100" cy="${my + 3}" rx="2.6" ry="1.8" fill="#5e1f16"/>`;
-  if (kind === 'proud') return `<path d="M88 ${my}Q100 ${my + 10} 112 ${my}" stroke="${lip}" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M87 ${my - 2}q-1.6 2 0 4M113 ${my - 2}q1.6 2 0 4" stroke="${lip}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-  if (kind === 'calm' || kind === 2) return `<path d="M94 ${my + 1}Q100 ${my + 5.4} 106 ${my + 1}" stroke="${lip}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
-  if (kind === 3) return `<path d="M92 ${my + 1.4}Q101 ${my + 7} 109 ${my - 1.6}" stroke="${lip}" stroke-width="3.2" fill="none" stroke-linecap="round"/><path d="M108 ${my - 3}q2 1 1.4 3" stroke="${lip}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-  if (young) return open(7, 7, false);
-  // A grown-up's smile: a fine curve with the soft shade of the lower lip under it.
-  return `<path d="M90 ${my}Q100 ${my + 7.5} 110 ${my}" stroke="${lip}" stroke-width="3" fill="none" stroke-linecap="round"/>`
-    + (beard ? '' : `<path d="M95 ${my + 6.4}Q100 ${my + 8.4} 105 ${my + 6.4}" stroke="#c4605a" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".35"/>`);
-}
-/** The face's features for one expression (null = the face as built). */
-function features(f: Fig, xp: Xp | null, ey: number, fr: number): string {
-  const sk = SKIN[f.skin];
-  const niqab = f.head === 5, beard = f.beard >= 1;
-  const older = f.age === 1, young = kid(f);
-  const col = older ? '#b9bcc2' : HAIR[f.hairC][1];
-  let s = '';
-  // Cheeks: 0 as before (a blush without a beard), 1 none, 2 blush, 3 freckles, 4 both. Happy faces blush more.
-  const cx = Math.min(27, fr - 12);
-  // A grown man blushes only when he chose it (owner 2026-11-14: a man with a beard doesn't have blushes).
-  const blush = (f.cheeks === 0 && !f.beard) || f.cheeks === 2 || f.cheeks === 4 || (f.body !== MAN && (xp === 'happy' || xp === 'proud' || xp === 'star'));
-  const pink = mix(sk[0], '#ff5a6e', .55);
-  LID = sk[0];
-  CALM = f.body === MAN;
-  LIPB = mix(sk[1], sk[0], .3);
-  LIP = f.body === MAN ? mix(sk[1], '#4a2216', .45) : '#7a3222';
-  if (blush && !niqab) s += [100 - cx, 100 + cx].map((x) => `<ellipse cx="${x}" cy="${ey + 11}" rx="8" ry="5" fill="${pink}" opacity="${xp ? .5 : young ? .38 : .24}"/><ellipse cx="${x}" cy="${ey + 11}" rx="4.6" ry="2.8" fill="${pink}" opacity=".35"/><circle cx="${x + 2.6}" cy="${ey + 9.4}" r="1.1" fill="#fff" opacity=".55"/>`).join('');
-  if ((f.cheeks === 3 || f.cheeks === 4) && !niqab) s += [100 - cx, 100 + cx].map((x) => [[-3, -1], [1, -2.4], [3.4, 1], [-1, 2]].map(([dx, dy]) => `<circle cx="${x + dx}" cy="${ey + 10 + dy}" r="1.15" fill="${sk[1]}"/>`).join('')).join('');
-  if (!niqab) {
-    // A small button nose with a touch of light, and smile folds for an older face.
-    s += young ? `<ellipse cx="100" cy="${ey + 9.5}" rx="3.6" ry="2.5" fill="${sk[1]}" opacity=".55"/><circle cx="98.8" cy="${ey + 8.6}" r="1" fill="#fff" opacity=".5"/>`
-      // A grown-up's nose: the bridge's soft shade and the curve of its tip.
-      : `<path d="M101 ${ey - 1}Q103 ${ey + 5} 104.6 ${ey + 8}" stroke="${sk[1]}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".45"/><path d="M97 ${ey + 10.2}Q100 ${ey + 11.8} 103.6 ${ey + 9.6}" stroke="${sk[1]}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
-    if (older && !f.beard) s += `<path d="M84 ${ey + 12}Q81 ${ey + 18} 85 ${ey + 22}M116 ${ey + 12}Q119 ${ey + 18} 115 ${ey + 22}" stroke="${sk[1]}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".8"/>`;
+/** A hand: a big circle, fingers only for a wave, a point or a thumbs up; a cupped palm for du'a. */
+function hand5(h: number[], ang: number, type: Hand, S: string, sd: number): string {
+  const [x, y] = h, r = 25;
+  if (type === 'wave') {
+    const base = [x - Math.cos(ang) * 10, y - Math.sin(ang) * 10];
+    return [-62, -24, 10, 44].map((a, i) => { const aa = ang + a * Math.PI / 180 * -sd, L = [30, 40, 40, 32][i]; return cap([base, [base[0] + Math.cos(aa) * L, base[1] + Math.sin(aa) * L]], 17.5, S); }).join('');
   }
-  const open = !xp || xp === 'wow';
-  const e = eyes(xp ?? f.eyes, ey, sk, older, young);
-  s += open ? `<g class="fg-eyes">${e}</g>` : e;
-  s += brows(f.brows || (xp === 'wow' ? 1 : 0), ey, col, xp);
-  if (!niqab) {
-    // The moustache, as in the app icon.
-    if (f.beard) {
-      s += `<path d="M86 ${ey + 14}Q100 ${ey + 8} 114 ${ey + 14}Q108 ${ey + 17} 100 ${ey + 14}Q92 ${ey + 17} 86 ${ey + 14}Z" fill="${HAIR[f.hairC][1]}"/>`;
+  if (type === 'cup') return `<g transform="translate(${n2(x)},${n2(y)}) rotate(${n2(sd * 8)})"><path d="M-23,-9 Q-23,-13 -19,-13 L19,-13 Q23,-13 23,-9 Q23,15 0,15 Q-23,15 -23,-9 Z" fill="${S}"/></g>`;
+  if (type === 'palm') return `<g transform="translate(${n2(x)},${n2(y - 6)}) rotate(${n2(-sd * 10)})">${rr(-31, -10, 62, 20, 10, S)}</g>`;
+  if (type === 'thumb') {
+    // A thumbs up that cannot be misread: a squarer fist with two finger creases (one shade darker) and the thumb
+    // rising from its inner top corner, leaning a little outward (a lone digit in the middle read as a raised finger).
+    const Sd = SKIN.find(([a]) => a === S)?.[1] ?? shade(S, -.12), i = -sd;
+    const crease = (yy: number) => `<path d="M${n2(x - i * 20)},${n2(yy)} L${n2(x + i * 4)},${n2(yy)}" stroke="${Sd}" stroke-width="3.2" stroke-linecap="round"/>`;
+    return cap([[x + i * 11, y - 8], [x + i * 8, y - r - 20]], 17, S) + rr(x - 23, y - 17, 46, 40, 16, S) + crease(y + 2) + crease(y + 12);
+  }
+  if (type === 'point') {
+    const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy * sd, ny = ux * sd, top = ny < 0 ? 1 : -1;
+    const bx = x + nx * top * 9, by = y + ny * top * 9;
+    return `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${S}"/>` + cap([[bx, by], [bx + ux * 41, by + uy * 41]], 16.7, S);
+  }
+  return `<circle cx="${n2(x)}" cy="${n2(y)}" r="${r}" fill="${S}"/>`;
+}
+/** A watch on the wrist (round 5's accessory): a dark band across the sleeve's end with a gold face. */
+function watch5(W: number[], ang: number): string {
+  const x = W[0] + Math.cos(ang) * 8, y = W[1] + Math.sin(ang) * 8;
+  return `<g transform="translate(${n2(x)},${n2(y)}) rotate(${n2(ang * 180 / Math.PI)})">${rr(-6, -18, 12, 36, 6, '#2a2d38')}<circle r="8.5" fill="#E8B04A"/><circle r="6" fill="#FFF8E6"/></g>`;
+}
+const shoulder = (P: Plan, sd: number) => [sd * P.sh[0], P.sh[1]];
+/** A forearm's shade on a cape: square at the elbow (a round end there drew a hook where the upper arm goes under). */
+const foreCast = (pts: number[][], c: string) => {
+  const [E, W] = [pts[0], pts[pts.length - 1]];
+  return `<line x1="${n2(E[0])}" y1="${n2(E[1])}" x2="${n2(W[0])}" y2="${n2(W[1])}" stroke="${c}" stroke-width="48"/><circle cx="${n2(W[0])}" cy="${n2(W[1])}" r="24" fill="${c}"/>`;
+};
+/** A whole front arm's shade on the robe: none round the shoulder (it rose there as a lump by the collar), starting a
+ *  little way down the upper arm, then the full rim to the wrist. */
+const armCast = (pts: number[][], c: string) => {
+  const [S, N] = pts, d = Math.hypot(N[0] - S[0], N[1] - S[1]) || 1, k = Math.min(.45, 14 / d);
+  const s0 = [S[0] + (N[0] - S[0]) * k, S[1] + (N[1] - S[1]) * k], W = pts[pts.length - 1];
+  return `<path d="M${[s0, ...pts.slice(1)].map((q) => `${n2(q[0])},${n2(q[1])}`).join(' L')}" fill="none" stroke="${c}" stroke-width="48" stroke-linejoin="round"/>`
+    + `<circle cx="${n2(W[0])}" cy="${n2(W[1])}" r="24" fill="${c}"/>`;
+};
+/** One arm. `part`: the whole arm, or the upper arm / forearm alone (a hijab's cape covers the upper arm and the
+ *  forearm lies over it). `front`: across the body, it casts one shade step onto the torso so a white sleeve still
+ *  reads on a white thobe (`over`: a cape's outline, for a forearm lying over it); `rim` gives the same step all round (the rig's arms turn, so no fixed clip can follow them). */
+function arm5(P: Plan, k: Pair, skin: string, sd: number, a: ArmS, o: { part?: 'all' | 'upper' | 'fore'; rim?: boolean; watch?: boolean; cuff?: string; over?: string } = {}): string {
+  const part = o.part ?? 'all';
+  const H = [a.x, a.y];
+  const A = armPts(shoulder(P, sd), H, a.bend || 0, sd, a.elbowIn, a.elbow);
+  let pts = A.pts;
+  if (part === 'fore') { if (pts.length < 3) return ''; pts = pts.slice(1); }
+  if (part === 'upper') pts = pts.length < 3 ? [pts[0], [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2]] : pts.slice(0, 2);
+  const ht = a.hand || 'fist';
+  let g = '';
+  if (o.rim) g += cap(pts, 44, k[1]);
+  // `over`: a forearm lying over a hijab's cape casts its shade on the cape too, so a white sleeve reads on white cloth.
+  // (On the cape only: below it the whole arm, drawn first, already casts it on the robe.)
+  else if (a.front && (part !== 'fore' || o.over)) { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${part === 'fore' ? o.over : torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${part === 'fore' ? foreCast(pts, k[1]) : part === 'upper' ? cap(pts, 48, k[1]) : armCast(pts, k[1])}</g>`; }
+  if (part !== 'upper' && ht !== 'wave') g += hand5(H, A.ang, ht, skin, sd);
+  g += cap(pts, 38, k[0]);
+  const W = pts[pts.length - 1];
+  if (part !== 'upper' && o.cuff) { const p = pts[pts.length - 2], dd = Math.hypot(W[0] - p[0], W[1] - p[1]) || 1, ux = (W[0] - p[0]) / dd, uy = (W[1] - p[1]) / dd; g += `<line x1="${n2(W[0] - ux * 13)}" y1="${n2(W[1] - uy * 13)}" x2="${n2(W[0] - ux * 3)}" y2="${n2(W[1] - uy * 3)}" stroke="${o.cuff}" stroke-width="38"/>`; }
+  if (part !== 'upper' && o.watch) g += watch5(W, A.ang);
+  if (part !== 'upper' && ht === 'wave') g += hand5(W, A.ang, 'wave', skin, sd);
+  return g;
+}
+const restArm = (P: Plan, sd: number): ArmS => ({ x: sd * P.rest[0], y: P.rest[1] });
+/** The cuff band of the robes that have one. */
+const cuffOf = (f: Fig) => f.outfit === 23 ? '#FFC800' : f.outfit === 24 ? '#FFD84A' : f.outfit === 7 ? '#f2c14e' : '';
+
+// ---------- what each hand holds: the old item art kept, scaled by `s` so the old point `o` lands on `m` (u units,
+// an adult's body); the hands go where the old drawing held it, through the same mapping, so the grip stays on the
+// handle. null = that arm hangs at rest.
+type HoldSpec = { o: [number, number]; m: [number, number]; s: number; l: [number, number] | null; r: [number, number] | null; lh?: Hand; rh?: Hand; dl?: [number, number]; dr?: [number, number]; el?: [number, number]; er?: [number, number]; top?: boolean };
+type Nudge = Partial<Pick<HoldSpec, 'lh' | 'rh' | 'dl' | 'dr' | 'el' | 'er' | 'top'>>;
+const ONE = (r: [number, number], m: [number, number], s: number, n: Nudge = {}): HoldSpec => ({ o: r, m, s, l: null, r, ...n });
+const TWO = (l: [number, number], r: [number, number], m: [number, number], s: number, n: Nudge = {}): HoldSpec => ({ o: [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2], m, s, l, r, ...n });
+/** The v5 hands are big (half the head), so a hand that held an item's middle before moves to its edge or under it
+ *  (dl / dr, u units) and the item shows. */
+const HOLD: Record<number, HoldSpec> = {
+  1: ONE([126, 200], [50, 128], 1.5),                                        // masbaha, hanging from the hand
+  2: TWO([66, 206], [134, 206], [0, 146], 1.5, { dl: [-4, 16], dr: [4, 16] }), // an open mushaf
+  3: TWO([76, 202], [124, 202], [0, 165], 1.5, { top: true, dl: [-14, 4], dr: [14, 4] }), // the book stand (sitting), the mushaf over the hands
+  5: ONE([142, 196], [90, 118], 1.6),                                        // lantern
+  6: ONE([142, 196], [90, 118], 1.6),                                        // golden lantern
+  7: TWO([80, 204], [120, 204], [0, 140], 1.6, { dl: [-6, 30], dr: [6, 30] }), // jar of light
+  8: ONE([152, 122], [70, 60], 1.1),                                         // crescent balloon, the hand raised
+  9: ONE([142, 196], [90, 118], 1.6),                                        // fanous
+  10: TWO([66, 204], [146, 176], [0, 140], 1.4),                             // suhoor drum and its stick
+  11: TWO([68, 206], [132, 206], [0, 150], 1.5, { dl: [2, 14], dr: [-2, 14] }), // plate of dates
+  12: TWO([80, 204], [120, 204], [0, 158], 1.6, { dl: [-4, 20], dr: [4, 20] }), // mabkhara
+  13: TWO([70, 214], [160, 206], [16, 140], 1.6, { top: true, dl: [0, 10], dr: [6, 2] }), // finjan and dallah, over the hands
+  14: TWO([70, 214], [138, 196], [8, 140], 1.6, { top: true, dl: [0, 10], dr: [6, 2] }), // tea glass and teapot, over the hands
+  15: TWO([84, 206], [116, 206], [0, 160], 1.5, { dl: [-2, 12], dr: [2, 12] }), // bouquet
+  16: TWO([68, 210], [132, 210], [0, 150], 1.5, { dl: [0, 10], dr: [0, 10] }), // Eid gift
+  17: ONE([140, 222], [54, 132], 1.6, { top: true }),                     // rosewater, over the hand
+  18: ONE([142, 186], [88, 116], 1.5),                                       // mishkat
+  19: TWO([86, 210], [114, 210], [0, 150], 1.6, { dl: [-6, 16], dr: [6, 16] }), // orb of the heavens
+};
+/** The arms (and what they hold) for the character's own pose: `back` before the body, `front` after it; `fore`
+ *  goes over the head when a cape covers the chest. */
+function holdParts(f: Fig, P: Plan, capeOver: boolean): { back: string; front: string; fore: string } {
+  const k = sleeve(f), skin = SKIN[f.skin][0], cuff = cuffOf(f);
+  const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
+  const map = (u: number, v: number) => [u * kx, P.top + (v - 58) * ky];
+  let back = '', front = '', fore = '';
+  const watchSide = f.acc === 1 ? -1 : 0;
+  if (f.hold === 4) {
+    // Du'a: both palms cupped, raised in front of the chest.
+    for (const sd of [-1, 1]) {
+      const [x, y] = map(sd * 25, 116), [ex, ey] = map(sd * 88, 150);
+      const a: ArmS = { x, y, hand: 'cup', elbow: [ex, ey], front: true };
+      if (capeOver) { front += arm5(P, k, skin, sd, a, { part: 'upper' }); fore += arm5(P, k, skin, sd, a, { part: 'fore', watch: sd === watchSide, cuff, over: capeD(f.wrap === 1) }); }
+      else front += arm5(P, k, skin, sd, a, { watch: sd === watchSide, cuff });
     }
-    s += mouth(xp ?? f.mouth, ey + (f.beard ? 18 : 15), beard, young);
+    const [gx, gy] = map(0, 86);
+    const glowArc = `<path class="fg-glow" d="M${n2(gx - 22)},${n2(gy)} Q${n2(gx)},${n2(gy - 22)} ${n2(gx + 22)},${n2(gy)}" fill="none" stroke="#FFE7A3" stroke-width="6" stroke-linecap="round" opacity=".7"/>`;
+    if (capeOver) fore += glowArc; else front += glowArc;
+    return { back, front, fore };
   }
-  return s;
+  const H = HOLD[f.hold];
+  // The old point o → m: item art in the old box units, a kid's a little smaller.
+  const s = H ? H.s * (P.kid ? .88 : 1) : 1;
+  const [mu, mv] = H ? map(H.m[0], H.m[1]) : [0, 0];
+  const at = (p: [number, number]) => [mu + (p[0] - H!.o[0]) * s, mv + (p[1] - H!.o[1]) * s];
+  let item = '';
+  if (H) {
+    ITEM_ONLY = true;
+    try { item = holds(f); } finally { ITEM_ONLY = false; }
+    item = `<g transform="translate(${n2(mu)} ${n2(mv)}) scale(${s}) translate(${-H.o[0]} ${-H.o[1]})">${item}</g>`;
+  }
+  const sides: [number, [number, number] | null | undefined, Hand | undefined, [number, number] | undefined, [number, number] | undefined][] = [[-1, H?.l, H?.lh, H?.dl, H?.el], [1, H?.r, H?.rh, H?.dr, H?.er]];
+  let arms = '', foreArms = '', upper = '';
+  for (const [sd, o, hd, nd, eo] of sides) {
+    const watchOn = sd === watchSide;
+    if (!H || !o) { back += arm5(P, k, skin, sd, restArm(P, sd), { watch: watchOn, cuff }); continue; }
+    let [x, y] = at(o);
+    if (nd) { x += nd[0] * kx; y += nd[1] * ky; }
+    const inFront = Math.abs(x) < P.W + 8 || y < P.top + 40;
+    // `el` / `er`: the elbow, from the hand (a cup presented on the palm keeps the forearm level, out of its way).
+    const a: ArmS = { x, y, hand: hd, bend: .45, front: inFront, elbow: eo ? [x + eo[0] * kx, y + eo[1] * ky] : undefined };
+    if (!inFront) { arms += arm5(P, k, skin, sd, a, { watch: watchOn, cuff }); continue; }
+    if (capeOver) { upper += arm5(P, k, skin, sd, a, { part: 'upper' }); foreArms += arm5(P, k, skin, sd, a, { part: 'fore', watch: watchOn, cuff, over: capeD(f.wrap === 1) }); }
+    else arms += arm5(P, k, skin, sd, a, { watch: watchOn, cuff });
+  }
+  // The hands go over what they hold, except a small thing held up (`top`: a cup, a bottle), which the v5 hands and
+  // sleeves would hide: it goes over them, the hand peeking out behind it.
+  const over = (a: string, it: string) => (H?.top ? a + it : it + a);
+  if (capeOver) { front += upper + arms; fore += over(foreArms, item); arms = ''; }
+  else front += over(arms, item);
+  return { back, front, fore };
 }
 
-function head(f: Fig, o: { xp?: Xp; all?: boolean } = {}): string {
-  const sk = SKIN[f.skin], hc = HAIR[f.hairC];
-  // The legendary and mythic hijabs keep their own cloth.
-  const wc: Pair = f.head === 10 ? ['#fbf3e4', '#dcc8a6'] : f.head === 11 ? ['#3b2b96', '#170f4a'] : HEADC[f.headC];
-  const covered = covers(f);
-  const wrap = covered ? f.wrap : 0;
-  const hx = 100, hy = 96;
+// ---------- eyes and mouth (u units, on the head)
+type EyeP = { lookX?: number; lookY?: number; pupil?: number; lid?: number; lidTilt?: number; cheek?: number; closed?: 'happy' | 'calm' | 'squeeze'; sparkle?: number; wink?: number; lash?: boolean };
+type MouthP = { shape: 'smile' | 'flat' | 'frown' | 'grin' | 'o' | 'open'; open?: number; side?: number };
+const EYE = '#FFFFFF', PUPIL = '#3C3C3C', MOUTH = '#B03A3A', TONGUE = '#F15A5A';
+function eye5(cx: number, cy: number, side: number, e: EyeP, S: string, F: string): string {
+  const w = 30, H0 = 40, x = cx - w / 2;
+  const lid = Math.max(0, Math.min(1, e.lid || 0));
+  const wink = e.wink && e.wink === side;
+  if (e.closed || wink || lid > .86) {
+    const k = wink ? 'happy' : e.closed || 'calm', yc = cy + (e.closed || wink ? 0 : 6);
+    const d = k === 'happy' ? `M${n2(cx - 12)},${yc + 5} Q${n2(cx)},${yc - 9} ${n2(cx + 12)},${yc + 5}`
+      : k === 'squeeze' ? `M${n2(cx - 11 * side)},${yc - 8} L${n2(cx + 9 * side)},${yc} L${n2(cx - 11 * side)},${yc + 8}`
+        : `M${n2(cx - 12)},${yc + 1} Q${n2(cx)},${yc + 6} ${n2(cx + 12)},${yc + 1}`;
+    return `<path d="${d}" fill="none" stroke="${F}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  const h = H0, top = cy - H0 / 2, bot = top + h;
+  const id = `fg${++uid}`;
+  const ps = e.pupil || 1;
+  const pw = 13 * ps, ph = 20 * ps;
+  const pcx = cx + Math.max(-1, Math.min(1, e.lookX || 0)) * (w / 2 - pw / 2 - 2.5), pcy = top + h / 2 - 6 + Math.max(-1, Math.min(1, e.lookY || 0)) * 8;
+  let g = rr(x, top, w, h, w / 2, EYE);
+  let inner = rr(pcx - pw / 2, pcy - ph / 2, pw, ph, pw / 2, PUPIL) + `<circle cx="${n2(pcx + 3.4)}" cy="${n2(pcy - 5.5 * ps)}" r="${n2(3.3 * ps)}" fill="#fff"/>`;
+  if (e.sparkle) inner += `<circle cx="${n2(pcx - 3)}" cy="${n2(pcy + 5)}" r="1.8" fill="#fff"/>`;
+  g += `<clipPath id="${id}"><rect x="${n2(x)}" y="${n2(top)}" width="${w}" height="${h}" rx="${w / 2}"/></clipPath><g clip-path="url(#${id})"><g class="fg-pu">${inner}</g></g>`;
+  if (lid > .02) {
+    const ly = top - 1 + (h + 2) * lid, t = (e.lidTilt || 0) * 10;
+    const yo = ly + t, yi = ly - t, xl = x - 3, xr = x + w + 3;
+    const yl = side < 0 ? yo : yi, yr = side < 0 ? yi : yo;
+    g += `<path d="M${n2(xl)},${n2(top - 3)} L${n2(xr)},${n2(top - 3)} L${n2(xr)},${n2(yr)} L${n2(xl)},${n2(yl)} Z" fill="${S}"/>`;
+  }
+  if ((e.cheek || 0) > .02) {
+    const c = e.cheek || 0, cyy = bot - h * .5 * c;
+    g += `<path d="M${n2(x - 3)},${n2(bot + 3)} L${n2(x - 3)},${n2(cyy + 7)} Q${n2(cx)},${n2(cyy - 9 * c)} ${n2(x + w + 3)},${n2(cyy + 7)} L${n2(x + w + 3)},${n2(bot + 3)} Z" fill="${S}"/>`;
+  }
+  // Lashes (round 5's eye shape 2): one soft flick at the outer corner.
+  if (e.lash) g += cap([[cx + side * 12, top + 8], [cx + side * 20, top + 1]], 5, PUPIL);
+  return g;
+}
+function mouth5(mx: number, my: number, m: MouthP, F: string, onDark: string | null): string {
+  const k = m.shape, sd = m.side || 1, W = 17;
+  let a = Math.max(0, Math.min(1, m.open == null ? 1 : m.open));
+  if (k === 'smile' || k === 'flat') {
+    const d = k === 'flat' ? `M${n2(mx - W * .7)},${my + 1} Q${n2(mx)},${my + 3} ${n2(mx + W * .7)},${my - 1}`
+      : `M${n2(mx - W * sd)},${my - 3} Q${n2(mx - 2 * sd)},${my + 11} ${n2(mx + W * sd)},${my - 7}`;
+    return `<path d="${d}" fill="none" stroke="${onDark || F}" stroke-width="6" stroke-linecap="round"/>`;
+  }
+  if (k === 'frown') return `<path d="M${n2(mx - W * .8)},${my + 5} Q${n2(mx)},${my - 6} ${n2(mx + W * .8)},${my + 3}" fill="none" stroke="${onDark || F}" stroke-width="6" stroke-linecap="round"/>`;
+  const id = `fg${++uid}`;
+  let d: string, H: number;
+  // The 'o' sits a little lower and smaller, clear of the nose (it touched it on a surprised face).
+  if (k === 'o') { const r = 6 + 4 * a; H = 10 + 10 * a; d = `M${n2(mx - r)},${my - 2} a${n2(r)},${n2(H / 2)} 0 1 0 ${n2(2 * r)},0 a${n2(r)},${n2(H / 2)} 0 1 0 ${n2(-2 * r)},0Z`; }
+  else { if (k === 'grin') { a = .42; } H = 6 + 13 * a; const L = mx - W * sd, R = mx + (W + 3) * sd; d = `M${n2(L)},${my - 4} Q${n2(mx)},${my - 6} ${n2(R)},${my - 8} Q${n2(R - sd)},${n2(my - 4 + H)} ${n2(mx + 2 * sd)},${n2(my - 4 + H)} Q${n2(L + sd)},${n2(my - 4 + H - 2)} ${n2(L)},${my - 4} Z`; }
+  let g = `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${MOUTH}"/><g clip-path="url(#${id})">`;
+  if (k !== 'o') g += rr(mx - 30, my - 30, 60, 30 - 1 + 4.5 * Math.min(1, a + .3), 3, '#fff');
+  if (k !== 'grin') g += `<ellipse cx="${n2(mx + 2 * sd)}" cy="${n2(my - 4 + H + 2)}" rx="10" ry="${n2(3 + 4 * a)}" fill="${TONGUE}"/>`;
+  g += '</g>';
+  return g;
+}
+
+/** The face a character shows: the user's own eyes and mouth, changed by a feeling. */
+function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: number } {
+  const e: EyeP = {};
+  if (f.eyes === 1) { e.pupil = 1.12; e.sparkle = 1; }
+  if (f.eyes === 2) e.lash = true;
+  if (f.eyes === 3) e.lid = .18;
+  if (f.eyes === 4) e.pupil = .82;
+  if (f.age === 1) e.lid = (e.lid || 0) + .12;
+  let m: MouthP = [{ shape: 'smile', side: 1 }, { shape: 'smile', side: -1 }, { shape: 'grin', side: 1 }, { shape: 'flat' }][f.mouth] as MouthP || { shape: 'smile', side: 1 };
+  const beard = f.body === MAN && f.beard > 0;
+  let nod = 0, brow = 0;
+  switch (xp) {
+    case 'happy': e.cheek = .5; m = { shape: 'grin', side: m.side || 1 }; break;
+    // An 'o' inside a beard reads as a clown's nose, so a bearded face opens its smile instead.
+    case 'wow': e.pupil = .58; e.lid = 0; m = beard ? { shape: 'open', open: .55 } : { shape: 'o', open: .9 }; brow = -7; break;
+    case 'sleepy': e.closed = 'calm'; m = beard ? { shape: 'flat' } : { shape: 'o', open: .4 }; break;
+    case 'calm': e.lid = .3; e.cheek = .4; m = { shape: 'smile', side: 1 }; break;
+    case 'proud': e.lid = .3; e.cheek = .45; m = { shape: 'smile', side: 1 }; nod = -.6; brow = -2; break;
+    case 'star': e.pupil = 1.14; e.sparkle = 1; e.cheek = .4; m = { shape: 'grin', side: 1 }; brow = -4; break;
+    case 'think': e.lookX = -.8; e.lookY = -.7; m = { shape: 'flat' }; brow = -3; break;
+    case 'laugh': e.closed = 'happy'; m = { shape: 'open', open: 1 }; break;
+    case 'kind': e.lid = .2; e.cheek = .32; m = { shape: 'smile', side: 1 }; break;
+    case 'dua': e.closed = 'calm'; m = { shape: 'flat' }; nod = .55; break;
+    case 'peace': e.closed = 'calm'; m = { shape: 'smile', side: 1 }; nod = .7; break;
+    case 'wink': e.wink = 1; e.cheek = .4; m = { shape: 'smile', side: -1 }; break;
+    case 'aside': e.lookX = 1; e.lookY = .3; e.cheek = .25; m = { shape: 'smile', side: 1 }; break;
+  }
+  return { e, m, nod, brow };
+}
+/** Eyes, brows, nose, mouth and cheek marks for one feeling (u units). */
+function features5(f: Fig, xp: Xp | null, covered: boolean, beard: boolean): string {
+  const [S, Sd] = SKIN[f.skin], F = FEAT[f.skin];
+  const { e, m, nod, brow } = look5(f, xp);
+  const open = m.shape === 'open' || m.shape === 'grin' || m.shape === 'o';
+  const dy = nod * 7, ey = -2 + dy, my = (beard ? 41 : 36) + (m.shape === 'o' ? 6 : open ? -3 : 0) + dy, X = (dx: number) => dx * (covered ? .88 : 1);
   let s = '';
-  // Behind the face: a khimar's cape, a wrapped hijab's volume, the cloth, back hair.
-  if (wrap === 1) s += S('M40 142Q100 116 160 142L168 198Q100 220 32 198Z', wc[0], wc[1], -7, -4) + `<path d="M44 186Q100 206 156 186" stroke="${wc[1]}" stroke-width="2.4" fill="none" opacity=".6"/>`;
-  if (wrap === 3) s += S(circ(100, 44, 24), wc[0], wc[1], -4, -4);
-  if (covered) s += S(HIJAB, wc[0], wc[1], -7, -5) + (f.head >= 10 ? hijabCloth(f) : '') + `<path d="M76 158Q100 150 124 158" stroke="${wc[1]}" stroke-width="3" fill="none"/>`;
-  if (wrap === 3) s += `<g fill="none" stroke="${wc[1]}" stroke-width="3" stroke-linecap="round" opacity=".85"><path d="M60 66Q96 40 140 54"/><path d="M58 58Q104 34 136 46"/></g>`;
-  if (f.head === 2) {
-    // Shemagh: white cloth with a red (or the chosen colour's) check.
-    const d = 'M50 96Q46 42 100 40Q154 42 150 96L160 156Q144 166 130 152L132 104H68L70 152Q56 166 40 156Z';
-    const ink = f.headC === 0 ? '#cf3440' : wc[0];
-    s += S(d, '#f7f4ec', '#d9cfbf', -6, -4) + clipped(d, `<g stroke="${ink}" stroke-width="2.2" opacity=".8">`
-      + Array.from({ length: 12 }, (_, i) => `<path d="M${30 + i * 12} 30L${10 + i * 12} 170"/><path d="M${10 + i * 12} 30L${30 + i * 12} 170"/>`).join('') + '</g>');
+  // Cheek marks (round 5): blush, freckles, both, or a rosier blush.
+  if (f.cheeks === 1 || f.cheeks === 3 || f.cheeks === 4) for (const d of [-1, 1]) s += rr(X(d * 30) - 12, 18 + dy, 24, f.cheeks === 4 ? 14 : 11, 6, '#FF8FA3', 'opacity=".5"');
+  if (f.cheeks === 2 || f.cheeks === 3) for (const d of [-1, 1]) s += [[-6, 20], [2, 24], [8, 19]].map(([a, b]) => `<circle cx="${n2(X(d * 30) + a)}" cy="${n2(b + dy)}" r="2.2" fill="${Sd}"/>`).join('');
+  // Closed or winking eyes never blink (a blink would flatten their arcs into lines).
+  s += `<g class="fg-eyes${e.closed || e.wink ? ' shut' : ''}">${[-1, 1].map((d) => eye5(X(d * 19.5), ey, d, e, S, F)).join('')}</g>`;
+  // Brows (round 5, none by default): rounded bars in the hair's colour that lift with surprise.
+  if (f.brows) {
+    const hc = f.age === 1 && f.hairC < 5 ? HAIR[5][0] : HAIR[f.hairC][0];
+    for (const d of [-1, 1]) {
+      const bx = X(d * 19.5), by = -30 + dy + brow - (e.closed ? -2 : 0), tilt = d * (xp === 'think' && d > 0 ? -8 : 0);
+      s += f.brows === 3 ? `<path d="M${n2(bx - 13)},${n2(by + 4)} Q${n2(bx)},${n2(by - 6)} ${n2(bx + 13)},${n2(by + 4)}" fill="none" stroke="${hc}" stroke-width="6" stroke-linecap="round" transform="rotate(${tilt} ${n2(bx)} ${n2(by)})"/>`
+        : `<g transform="rotate(${tilt} ${n2(bx)} ${n2(by)})">${rr(bx - 13, by - (f.brows === 2 ? 4.5 : 3), 26, f.brows === 2 ? 9 : 6, 4.5, hc)}</g>`;
+    }
   }
-  const hair = hairShows(f);
-  if (hair) s += hairBack(f, hc);
-  const fr = covered ? 33 : 44, fy = covered ? hy + 8 : hy;
-  // The face (cute pass 2026-11-14): a little wider at the cheeks, softly shaded, ears with a warm inner curve.
-  const soft = mix(sk[0], sk[1], .62);
-  // A neck under an uncovered face, in the shade the chin casts.
-  if (!covered && f.head !== 2) s += S(`M88 ${fy + 26}H112V${fy + 46}Q100 ${fy + 51} 88 ${fy + 46}Z`, mix(sk[0], sk[1], .45), sk[1], -3, 4);
-  if (!covered && f.head !== 2) s += S(circ(hx - fr + 1, fy + 8, 8.5), sk[0], soft, -2, -2) + S(circ(hx + fr - 1, fy + 8, 8.5), sk[0], soft, -2, -2)
-    + `<path d="M${hx - fr} ${fy + 5}q2.6 3.6 0 7M${hx + fr} ${fy + 5}q-2.6 3.6 0 7" stroke="${sk[1]}" stroke-width="2" fill="none" stroke-linecap="round"/>`;
-  const face = `M${hx - fr} ${fy}C${hx - fr} ${fy - fr * .58} ${hx - fr * .56} ${fy - fr} ${hx} ${fy - fr}C${hx + fr * .56} ${fy - fr} ${hx + fr} ${fy - fr * .58} ${hx + fr} ${fy}`
-    + `C${hx + fr * 1.02} ${fy + fr * .62} ${hx + fr * .6} ${fy + fr * .98} ${hx} ${fy + fr * .98}C${hx - fr * .6} ${fy + fr * .98} ${hx - fr * 1.02} ${fy + fr * .62} ${hx - fr} ${fy}Z`;
-  s += S(face, sk[0], soft, -5, -5);
-  // Light from behind on the far cheek, the hair's soft shadow on the forehead, the cloth's shadow round a covered face.
-  if (f.beard) s += beardOf(f);
-  if (f.head === 5) s += S('M66 104H134Q138 146 100 152Q62 146 66 104Z', wc[0], wc[1], -5, -3) + `<path d="M66 104H134" stroke="${wc[1]}" stroke-width="2.5"/>`;
-  const ey = fy + (f.head === 5 ? -3 : covered ? 2 : 8);
-  if (f.face) {
-    if (o.all) s += `<g class="fg-xp fg-x0">${features(f, null, ey, fr)}</g>` + XPS.map((x) => `<g class="fg-xp fg-x-${x}">${features(f, x, ey, fr)}</g>`).join('');
-    else s += features(f, o.xp ?? null, ey, fr);
-  }
-  if (f.glasses === 1) s += `<g fill="none" stroke="#1e2733" stroke-width="3.2"><circle cx="82" cy="${ey}" r="12.5"/><circle cx="118" cy="${ey}" r="12.5"/><path d="M94.5 ${ey - 1}h11"/></g>`;
-  if (f.glasses === 2) s += `<g fill="none" stroke="#1e2733" stroke-width="3.2"><rect x="68" y="${ey - 10}" width="27" height="20" rx="6"/><rect x="105" y="${ey - 10}" width="27" height="20" rx="6"/><path d="M95 ${ey - 2}h10"/></g>`;
-  if (f.glasses === 3) s += `<g fill="none" stroke-width="3.4"><g stroke="#a8740f" transform="translate(.6 1.2)"><circle cx="82" cy="${ey}" r="13"/><circle cx="118" cy="${ey}" r="13"/><path d="M95 ${ey - 2}q5 -4 10 0"/></g><g stroke="#f2c14e"><circle cx="82" cy="${ey}" r="13"/><circle cx="118" cy="${ey}" r="13"/><path d="M95 ${ey - 2}q5 -4 10 0"/></g></g>`;
-  if (f.glasses >= 4) s += glassesHQ(f, ey);
-  if (f.glasses) s += `<path d="M74 ${ey - 6}l5 -3M110 ${ey - 6}l5 -3" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".7"/>`;
-  if (hair) s += hairFront(f, hc);
-  if (f.head === 1) s += S('M58 82Q58 42 100 42Q142 42 142 82Q100 72 58 82Z', wc[0], wc[1], -5, -4) + `<path d="M60 78Q100 68 140 78" stroke="${wc[1]}" stroke-width="3" fill="none"/>`
-    + [0, 1, 2, 3, 4, 5, 6].map((i) => `<circle cx="${70 + i * 10}" cy="${62 + Math.abs(i - 3) * 2}" r="1.8" fill="${wc[1]}"/>`).join('');
-  if (f.head === 2) s += S('M54 60Q100 46 146 60V70Q100 56 54 70Z', '#22232b', '#0b0b10', -2, -2) + S('M56 70Q100 58 144 70V77Q100 65 56 77Z', '#22232b', '#0b0b10', -2, -2);
-  if (f.head === 3) {
-    // Turban (imama): a wrapped dome with crossing folds and a tail at the side.
-    s += S('M142 78Q160 100 150 136Q146 118 134 108Z', wc[0], wc[1], -2, -2);
-    s += S('M54 84Q48 36 100 34Q152 36 146 84Q100 72 54 84Z', wc[0], wc[1], -6, -5);
-    s += `<g fill="none" stroke="${wc[1]}" stroke-width="3" stroke-linecap="round"><path d="M58 70Q96 48 140 58"/><path d="M60 80Q104 54 144 72"/><path d="M66 52Q100 40 130 46"/></g>`;
-    s += shine('M66 60Q84 44 104 42', 4, 0.3);
-  }
-  if (f.head === 6) {
-    // A knitted cap.
-    s += S('M58 84Q56 38 100 38Q144 38 142 84Z', wc[0], wc[1], -5, -4) + S('M54 76Q100 64 146 76V90Q100 78 54 90Z', wc[0], wc[1], -2, -3);
-    s += `<g stroke="${wc[1]}" stroke-width="2" opacity=".7">${Array.from({ length: 9 }, (_, i) => `<path d="M${62 + i * 10} ${77 - Math.sin((i / 8) * Math.PI) * 4}v10"/>`).join('')}</g>`;
-  }
-  if (f.head === 8 || f.head === 9) s += turbanHQ(f);
-  if (f.head === 7) {
-    // Peci (songkok): a black velvet cap with a flat top, worn straight.
-    const p: Pair = f.headC === 0 ? ['#2a2b33', '#0e0e13'] : wc;
-    s += S('M60 80V54Q60 46 70 45Q100 41 130 45Q140 46 140 54V80Q100 70 60 80Z', p[0], p[1], -5, -4)
-      + `<path d="M62 50Q100 44 138 50" stroke="#fff" stroke-width="2" fill="none" opacity=".18"/><path d="M60 78Q100 68 140 78" stroke="${f.headC === 0 ? '#d9b35a' : p[1]}" stroke-width="2" fill="none" opacity=".8"/>`;
-  }
-  if (wrap === 2) {
-    // Shayla: the long end brought round under the chin and over the shoulder.
-    s += S('M140 120Q154 150 124 168Q94 182 58 164Q60 156 68 154Q96 166 118 154Q134 142 134 122Z', wc[0], wc[1], -3, -3)
-      + `<path d="M70 160Q98 172 120 158" stroke="${wc[1]}" stroke-width="2" fill="none" opacity=".6"/>`;
-  }
-  if (covered) {
-    // The cloth's drape: two soft folds down each side and a small pin under the chin.
-    s += `<g fill="none" stroke="${wc[1]}" stroke-linecap="round" opacity=".3"><path d="M58 84Q53 112 62 144" stroke-width="2"/><path d="M142 84Q147 112 138 144" stroke-width="2"/></g>`
-      + shine('M62 70Q80 50 100 48', 5, 0.24);
-    if (f.head >= 10) s += hijabFinish(f, fy);
-    else if (f.head === 4 && wrap !== 2) s += `<circle cx="${hx + 18}" cy="${fy + 36}" r="3.2" fill="#a8740f"/><circle cx="${hx + 17.4}" cy="${fy + 35.2}" r="2.4" fill="#f2c14e"/><circle cx="${hx + 16.6}" cy="${fy + 34.4}" r=".9" fill="#fff"/>`;
-  }
+  // Smile lines for an older look.
+  if (f.age === 1) for (const d of [-1, 1]) s += `<path d="M${n2(X(d * 38))},${n2(-6 + dy)} q${d * 4},6 0,12" fill="none" stroke="${Sd}" stroke-width="3" stroke-linecap="round"/>`;
+  if (f.head === 5) return s;   // a niqab covers the nose and mouth
+  s += mouth5(X(5 * (m.side || 1)), my, m, F, beard ? S : null);
+  s += beard ? rr(-10, 13 + dy, 20, 17, 8.5, S) : rr(-9, 11 + dy, 18, 15, 7.5, F);
   return s;
 }
 
-/** Beards as drawn in the app icon: 1 trimmed, 2 full, 3 long, in the hair colour. */
-function beardOf(f: Fig): string {
-  // As drawn in the app icon (owner, 2026-11-14: "make it like the original in the app icons").
-  const hc = f.age === 1 && f.hairC < 5 ? HAIR[5] : HAIR[f.hairC];
-  const d = f.beard === 1 ? 'M62 104Q64 140 100 144Q136 140 138 104Q130 122 116 122Q100 116 84 122Q70 122 62 104Z'
-    : f.beard === 2 ? 'M58 98Q56 148 100 152Q144 148 142 98Q134 124 120 126Q100 118 80 126Q66 124 58 98Z'
-      : 'M58 98Q54 166 100 176Q146 166 142 98Q134 124 120 126Q100 118 80 126Q66 124 58 98Z';
-  const low = f.beard === 1 ? 140 : f.beard === 2 ? 148 : 170;
-  const strands = [74, 86, 100, 114, 126].map((x, i) => `<path d="M${x} ${126 + (i % 2) * 3}Q${x + (x < 100 ? -2 : 2)} ${(126 + low) / 2} ${x + (x - 100) * .12} ${low - 6 - Math.abs(x - 100) * .2}" stroke="${hc[1]}" stroke-width="1.8" fill="none" stroke-linecap="round" opacity=".55"/>`).join('');
-  return S(d, hc[0], hc[1], -4, -4) + clipped(d, strands)
-    + `<path d="M70 120Q74 ${low - 12} 88 ${low - 4}" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" opacity=".16"/>`;
-}
-
-/** Hair behind the head (round 5): long, bun, afro, braids, ponytail. */
-function hairBack(f: Fig, hc: Pair): string {
+// ---------- head (u units): shape, ears, hair, beard, feelings, glasses, headwear
+const HEADPATH = 'M-50,-16 A50,50 0 0 1 50,-16 L50,12 Q50,54 8,54 L-8,54 Q-50,54 -50,12 Z';
+/** Headwear that wraps the face like a hijab (the face shows in an oval, the cloth falls over the shoulders). */
+const capeHead = (f: Fig) => covers(f) || f.head === 2;
+/** The cloth of a covered head. */
+const clothOf = (f: Fig): Pair => f.head === 10 ? ['#FBF3E4', '#E2D0AE'] : f.head === 11 ? ['#3B2B96', '#2A1E78'] : f.head === 2 ? ['#FFFFFF', '#E6E9F0'] : HEADC[f.headC];
+/** The hijab's cape (u units). A khimar (wrap 1) falls longer and wider. */
+const capeD = (long: boolean) => long
+  ? 'M-64,-8 A64,68 0 0 1 64,-8 L66,40 Q76,96 98,136 Q102,150 84,152 L-84,152 Q-102,150 -98,136 Q-76,96 -66,40 Z'
+  : 'M-64,-8 A64,68 0 0 1 64,-8 L66,40 Q70,86 86,108 Q90,124 70,126 L-70,126 Q-90,124 -86,108 Q-70,86 -66,40 Z';
+function hair5(f: Fig, part: 'nape' | 'back' | 'top' | 'side'): string {
+  if (!f.hair) return '';
+  // An older look greys the hair with the beard.
+  const [Hc, Hd] = HAIR[f.age === 1 && f.hairC < 5 ? 5 : f.hairC];
+  const top = (d: string) => `<path d="${d}" fill="${Hc}"/>`;
+  // Long hair falls behind the shoulders, so its lower part is drawn before the body (`nape`).
+  if (part === 'nape') return f.hair === 4 ? rr(-60, -20, 120, 124, 44, Hd) : '';
+  if (part === 'side') return `<path d="M-52,-44 L-46.5,-44 L-46.5,8 L-52,8 Z M52,-44 L46.5,-44 L46.5,8 L52,8 Z" fill="${Hc}"/>`;
+  if (part === 'back') {
+    switch (f.hair) {
+      case 4: return rr(-60, -46, 120, 70, 30, Hd) + rr(-60, -46, 120, 40, 20, Hc);
+      case 5: return `<circle cx="0" cy="-80" r="24" fill="${Hc}"/><circle cx="-6" cy="-86" r="9" fill="${Hd}"/>`;
+      case 9: return `<circle cx="0" cy="-26" r="68" fill="${Hc}"/>` + [[-52, -60], [0, -86], [52, -60], [-68, -14], [68, -14]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="24" fill="${Hc}"/>`).join('');
+      case 10: return [-1, 1].map((d) => [0, 1, 2, 3, 4].map((i) => `<circle cx="${d * 54}" cy="${20 + i * 17}" r="${12 - i * .6}" fill="${i % 2 ? Hd : Hc}"/>`).join('')
+        + `<g transform="translate(${d * 54},108)">${rr(-14, -6, 12, 12, 5, '#FF7D9A')}${rr(2, -6, 12, 12, 5, '#FF7D9A')}<circle r="5" fill="#E8577A"/></g>`).join('');
+      case 11: return `<path d="M30,-70 Q92,-68 86,10 Q84,52 68,70 Q72,24 60,-6 Q52,-36 22,-52 Z" fill="${Hc}"/>` + `<g transform="translate(38,-64) rotate(30)">${rr(-10, -7, 20, 14, 7, '#FF7D9A')}</g>`;
+    }
+    return '';
+  }
+  // The top: one big shape over the crown with a fringe edge, in a style of its own.
   switch (f.hair) {
-    case 4: return S('M48 100Q44 40 100 42Q156 40 152 100L156 168Q140 176 128 160L130 110H70L72 160Q60 176 44 168Z', hc[0], hc[1], -5, -4)
-      + `<path d="M50 120Q50 150 54 166M150 120Q150 150 146 166" stroke="${hc[1]}" stroke-width="2" fill="none" opacity=".5"/>`;
-    case 5: return S(circ(100, 44, 17), hc[0], hc[1], -3, -3) + `<path d="M88 40Q100 32 112 40" stroke="${hc[1]}" stroke-width="2" fill="none" opacity=".6"/>`;
-    case 9: {
-      // An afro: a big soft round with a scalloped edge.
-      const puffs = Array.from({ length: 14 }, (_, i) => { const a = Math.PI * (0.95 + (i / 13) * 1.1); return circ(100 + Math.cos(a) * 54, 74 + Math.sin(a) * 46, 13); });
-      return puffs.map((d) => S(d, hc[0], hc[1], -3, -3)).join('') + S('M44 100Q40 30 100 26Q160 30 156 100Q130 84 100 84Q70 84 44 100Z', hc[0], hc[1], -6, -5)
-        + Array.from({ length: 10 }, (_, i) => `<circle cx="${58 + (i * 37) % 84}" cy="${36 + (i * 23) % 40}" r="1.4" fill="${hc[1]}" opacity=".6"/>`).join('');
+    case 1: return top('M-55,-2 Q-58,-76 0,-76 Q58,-76 55,-2 L42,-8 Q30,-34 6,-32 Q-14,-42 -34,-28 Q-44,-18 -43,-6 Z');
+    case 6: return top('M-53,-6 Q-55,-72 0,-72 Q55,-72 53,-6 L45,-12 Q40,-40 0,-42 Q-40,-40 -45,-12 Z');
+    case 7: return top('M-55,-2 Q-58,-78 0,-78 Q58,-78 55,-2 L44,-12 Q40,-30 30,-28 Q24,-40 12,-32 Q4,-44 -8,-32 Q-18,-42 -28,-30 Q-40,-32 -44,-12 Z');
+    case 8: return top('M-55,-2 Q-58,-76 0,-76 Q58,-76 55,-4 Q48,-30 20,-36 Q-6,-38 -20,-46 Q-34,-26 -44,-6 Z') + rr(-23, -70, 6, 26, 3, Hd);
+    case 2: return top('M-54,-2 Q-58,-70 0,-72 Q58,-70 54,-2 L44,-14 Q30,-30 0,-32 Q-30,-30 -44,-14 Z')
+      + [[-40, -44, 18], [-20, -62, 20], [6, -68, 20], [30, -60, 19], [46, -40, 16], [-50, -22, 14], [52, -20, 13], [-24, -40, 15], [20, -42, 15]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${Hc}"/>`).join('');
+    case 3: return top('M-55,-2 Q-58,-78 0,-80 Q62,-80 56,-6 Q52,-46 18,-46 Q30,-30 8,-22 Q2,-44 -24,-36 Q-42,-26 -44,-6 Z');
+    case 9: return top('M-55,-2 Q-58,-74 0,-74 Q58,-74 55,-2 L46,-14 Q40,-34 0,-36 Q-40,-34 -46,-14 Z');
+    default: return top('M-56,4 Q-58,-76 0,-76 Q58,-76 56,4 Q40,-36 4,-36 Q-14,-34 -28,-22 Q-44,-10 -56,4 Z');
+  }
+}
+function beard5(f: Fig, scaleX: number): string {
+  const len = [0, 0, 10, 26][f.beard] ?? 0, B = 78 + len;
+  const hc = f.age === 1 && f.hairC < 5 ? HAIR[5][0] : HAIR[f.hairC][0];
+  const d = `M-50,4 L-50,30 Q-49,${B - 4} 0,${B} Q49,${B - 4} 50,30 L50,4 L45,6 Q42,30 26,31 Q12,23 0,23 Q-12,23 -26,31 Q-42,30 -45,6 Z`;
+  return `<path d="${d}" fill="${hc}"${scaleX !== 1 ? ` transform="scale(${scaleX} 1)"` : ''}/>`;
+}
+function glasses5(f: Fig): string {
+  if (!f.glasses) return '';
+  const ey = -2;
+  const [c, w] = f.glasses === 3 || f.glasses === 4 ? ['#E8B04A', 5.5] : f.glasses === 5 ? ['#8E6CF0', 5.5] : ['#33343F', 5];
+  const frame = (x: number) => f.glasses === 2 || f.glasses === 4 ? `<rect x="${x - 21}" y="${ey - 22}" width="42" height="42" rx="13" fill="#fff" fill-opacity=".12" stroke="${c}" stroke-width="${w}"/>`
+    : `<circle cx="${x}" cy="${ey}" r="22" fill="#fff" fill-opacity=".12" stroke="${c}" stroke-width="${w}"/>`;
+  let s = frame(-21) + frame(21) + `<path d="M-4,${ey - 4} Q0,${ey - 8} 4,${ey - 4}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  if (f.glasses === 4) s += `<circle cx="0" cy="${ey - 6}" r="4" fill="#2FB27A"/>`;
+  if (f.glasses === 5) s += [-1, 1].map((d) => `<path d="${star4(d * 46, ey - 14, 7)}" fill="#FFE07A" class="fg-twinkle"/>`).join('');
+  return s;
+}
+function headwear5(f: Fig): string {
+  const [C, Cd] = HEADC[f.headC];
+  switch (f.head) {
+    case 1: {
+      let g = `<path d="M-53,-40 A53,40 0 0 1 53,-40 Z" fill="${C}"/>` + rr(-55, -49, 110, 13, 6.5, Cd);
+      for (const a of [-50, -25, 0, 25, 50]) { const x = 46 * Math.sin(a * Math.PI / 180), sc = Math.cos(a * Math.PI / 180); g += `<g transform="translate(${n2(x)},-63) scale(${n2(sc)},1) rotate(45)">${rr(-4, -4, 8, 8, 2.5, Cd)}</g>`; }
+      return g;
     }
-    case 10: {
-      // Two plaits hanging beside the face, each tied with a bow.
-      let s = S('M54 92Q50 48 100 48Q150 48 146 92Z', hc[0], hc[1], -4, -4);
-      for (const x of [52, 148]) {
-        for (let y = 104; y < 168; y += 10) s += S(circ(x + ((y / 10) % 2 ? 1.2 : -1.2), y, 7.4), hc[0], hc[1], -2, -2) + `<path d="M${x - 4} ${y - 3}q4 4 8 0" stroke="${hc[1]}" stroke-width="1.4" fill="none" opacity=".7"/>`;
-        s += `<path d="M${x - 8} 172l8 4l8 -4l-2 8l-6 -3l-6 3z" fill="#ff7d9a"/><circle cx="${x}" cy="176" r="2.6" fill="#d24a6c"/>`;
-      }
-      return s;
+    case 3: case 8: case 9: {
+      // The turban (imama): a lower wrap one step darker, the top wrap, a fold; the finest ones carry a jewel.
+      const [T, Td] = f.head === 8 ? ['#FFF8EA', '#F0DCB6'] : f.head === 9 ? ['#3B2B96', '#2A1E78'] : [C, Cd];
+      let g = rr(-60, -60, 120, 34, 17, Td) + `<ellipse cx="0" cy="-66" rx="55" ry="27" fill="${T}"/>`
+        + `<path d="M-46,-52 Q0,-72 48,-54" fill="none" stroke="${Td}" stroke-width="6" stroke-linecap="round"/><path d="M-40,-78 Q-4,-92 34,-80" fill="none" stroke="${Td}" stroke-width="6" stroke-linecap="round"/>`;
+      if (f.head === 8) g += `<path d="M-50,-48 Q0,-70 50,-48" fill="none" stroke="#E8B04A" stroke-width="5" stroke-linecap="round"/><g transform="translate(0,-60) rotate(45)">${rr(-9, -9, 18, 18, 5, '#2FB27A')}${rr(-5, -5, 6, 6, 3, '#A8F0CF')}</g>`;
+      if (f.head === 9) g += `<path d="M-50,-48 Q0,-70 50,-48" fill="none" stroke="#FFD84A" stroke-width="5" stroke-linecap="round"/><path d="${crescentAt(0, -62, 11)}" fill="#FFD84A"/>`
+        + [[-30, -76], [26, -82], [40, -64], [-40, -60]].map(([x, y]) => `<path d="${star4(x, y, 4)}" fill="#FFF3C4"/>`).join('');
+      return g;
     }
-    case 11: {
-      // A ponytail swinging behind on one side, with a band.
-      return S('M128 56Q170 60 166 120Q164 150 150 160Q156 128 146 104Q140 84 120 70Z', hc[0], hc[1], -4, -3)
-        + `<path d="M146 76Q160 100 156 136" stroke="${hc[1]}" stroke-width="2" fill="none" opacity=".55"/><ellipse cx="132" cy="62" rx="7" ry="5" fill="#ff7d9a" transform="rotate(30 132 62)"/>`;
+    case 6:
+      return `<path d="M-55,-34 Q-56,-90 0,-90 Q56,-90 55,-34 Z" fill="${C}"/>` + rr(-58, -46, 116, 22, 11, Cd)
+        + [-40, -20, 0, 20, 40].map((x) => rr(x - 2.5, -86 + Math.abs(x) * .3, 5, 36 - Math.abs(x) * .3, 2.5, Cd, 'opacity=".55"')).join('') + `<circle cx="0" cy="-92" r="10" fill="${Cd}"/>`;
+    case 7: {
+      const [P0, P1] = f.headC === 0 ? ['#2A2B33', '#1A1B22'] : [C, Cd];
+      return rr(-47, -86, 94, 46, 12, P0) + rr(-47, -50, 94, 8, 4, f.headC === 0 ? '#D9B35A' : P1) + rr(-38, -84, 40, 6, 3, '#fff', 'opacity=".14"');
     }
   }
   return '';
 }
-
-/** Hair on the head (round 5): a hairline with tufts, sideburns, strands in the darker tone and a sheen. */
-function hairFront(f: Fig, hc: Pair): string {
-  const strand = (d: string, w = 2) => `<path d="${d}" stroke="${hc[1]}" stroke-width="${w}" fill="none" stroke-linecap="round" opacity=".4"/>`;
-  const side = f.beard ? '' : `<path d="M58 84Q57 93 60 99M142 84Q143 93 140 99" stroke="${hc[0]}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-  // The cap of hair that follows the skull just outside the face's own outline, so no forehead or temple shows
-  // past the hair at the sides (owner, 2026-11-14: "hair isn't properly placed on the head").
-  const R = 47, fy = 96;
-  const cap = `M${100 - R} ${fy - 2}C${100 - R} ${fy - R * .6} ${100 - R * .56} ${fy - R} 100 ${fy - R}C${100 + R * .56} ${fy - R} ${100 + R} ${fy - R * .6} ${100 + R} ${fy - 2}`
-    + `Q${100 + R - 5} ${fy - 24} ${126} ${fy - 30}Q100 ${fy - 26} 74 ${fy - 30}Q${100 - R + 5} ${fy - 24} ${100 - R} ${fy - 2}Z`;
-  let s = S(cap, hc[0], hc[1], -4, -4);
-  switch (f.hair) {
-    case 1:
-      s += S('M56 92Q50 46 100 46Q150 46 144 92Q140 74 128 68Q118 76 104 70Q90 76 78 68Q62 72 56 92Z', hc[0], hc[1], -4, -4) + side
-        + strand('M70 60Q86 52 100 52') + strand('M106 54Q124 55 134 66') + strand('M84 66Q90 60 98 58', 1.6);
-      break;
-    case 2:
-      s += S('M56 92Q50 46 100 46Q150 46 144 92Q138 70 120 66Q100 76 80 66Q62 70 56 92Z', hc[0], hc[1], -4, -4) + side;
-      for (const [x, y, r] of [[64, 66, 10], [76, 54, 12], [92, 50, 12], [108, 50, 12], [124, 54, 12], [136, 66, 10], [60, 80, 8], [140, 80, 8]]) s += S(circ(x, y, r), hc[0], hc[1], -2.5, -2.5) + `<path d="M${x - r * .5} ${y - r * .2}q${r * .4} ${-r * .5} ${r * .8} 0" stroke="${hc[1]}" stroke-width="1.6" fill="none" opacity=".6"/>`;
-      break;
-    case 3:
-      s += S('M58 88Q56 46 100 46Q150 46 144 88Q134 60 112 58Q118 70 100 74Q90 62 74 66Q62 72 58 88Z', hc[0], hc[1], -4, -4) + side
-        + strand('M70 58Q92 46 120 52') + strand('M104 60Q120 58 134 70') + strand('M84 62Q96 56 110 58', 1.6);
-      break;
-    case 6:
-      // A short fade: a thin layer close to the head, darker at the sides.
-      s += S('M57 90Q52 48 100 48Q148 48 143 90Q138 72 126 70Q100 64 74 70Q62 72 57 90Z', hc[0], hc[1], -3, -3) + side
-        + Array.from({ length: 22 }, (_, i) => `<circle cx="${64 + (i * 29) % 72}" cy="${56 + (i * 11) % 14}" r=".9" fill="${hc[1]}" opacity=".6"/>`).join('');
-      break;
-    case 7:
-      // Wavy: a scalloped fringe and a wave across the top.
-      s += S('M56 92Q50 44 100 44Q150 44 144 92Q138 76 128 74Q122 64 112 70Q104 60 94 68Q84 60 76 70Q64 70 56 92Z', hc[0], hc[1], -4, -4) + side
-        + strand('M66 62Q76 52 88 58Q100 64 112 54Q124 46 136 60') + strand('M72 70Q80 64 88 68', 1.6);
-      break;
-    case 8:
-      // A side parting with a sweep to the right.
-      s += S('M56 92Q52 46 100 46Q148 46 144 90Q132 64 98 64Q84 66 78 58Q66 70 56 92Z', hc[0], hc[1], -4, -4) + side
-        + `<path d="M79 52Q78 56 80 60" stroke="${hc[1]}" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>` + strand('M84 54Q112 48 136 66') + strand('M86 60Q110 56 130 70', 1.6);
-      break;
-    case 9:
-      s += S('M57 82Q56 54 100 52Q144 54 143 82Q128 66 100 66Q72 66 57 82Z', hc[0], hc[1], -3, -3);
-      break;
-    default:
-      // 4 long, 5 bun, 10 braids, 11 ponytail: a fringe swept to one side.
-      s += S('M54 96Q52 48 100 47Q148 48 146 96Q124 62 96 70Q74 74 54 96Z', hc[0], hc[1], -4, -4) + strand('M70 70Q88 60 110 62') + strand('M66 80Q80 70 96 70', 1.6);
+/** A head covered like a hijab: the cape and the cloth round the face (behind the face), then the band in front. */
+function coveredBack(f: Fig): string {
+  const [C, Cd] = clothOf(f);
+  let s = '';
+  if (f.wrap === 3) s += `<circle cx="0" cy="-78" r="30" fill="${C}"/>`;
+  s += `<path d="${capeD(f.wrap === 1)}" fill="${C}"/>`;
+  if (f.head === 2) { // the shemagh's check, in red on white (or the chosen colour)
+    const ink = f.headC === 0 ? '#E8434F' : HEADC[f.headC][0], id = `fg${++uid}`;
+    s += `<clipPath id="${id}"><path d="${capeD(false)}"/></clipPath><g clip-path="url(#${id})" stroke="${ink}" stroke-width="3" opacity=".75">`
+      + Array.from({ length: 16 }, (_, i) => `<path d="M${-120 + i * 16},-90 L${-180 + i * 16},140M${-180 + i * 16},-90 L${-120 + i * 16},140"/>`).join('') + '</g>';
   }
-  // A soft band of light across the crown, in the hair's own colour.
-  return s + `<path d="M68 68Q78 54 100 51Q118 50 128 56Q110 55 96 58Q80 62 68 68Z" fill="${mix(hc[0], '#ffffff', .22)}" opacity=".7"/>`;
+  if (f.head === 11) s += [[-50, 70, 4], [44, 96, 3.6], [-30, 110, 3], [60, 40, 3]].map(([x, y, r]) => `<path d="${star4(x, y, r * 1.8)}" fill="#FFD84A"/>`).join('');
+  s += `<path d="${capsuleD(0, 49, -44, 58)}" fill="${Cd}"/>`;
+  return s;
+}
+function coveredFront(f: Fig): string {
+  const [C, Cd] = clothOf(f);
+  let s = '';
+  if (f.head === 5) s += `<path d="M-44,21 L44,21 L44,46 Q44,60 30,62 L-30,62 Q-44,60 -44,46 Z" fill="${C}"/>` + rr(-44, 19, 88, 6, 3, Cd);
+  if (f.head === 2) {
+    // The shemagh: a band over the forehead and a black agal (two rounded rings) on top.
+    s += `<path d="M-50,-2 Q-52,-58 0,-60 Q52,-58 50,-2 L41,-12 Q36,-34 0,-36 Q-36,-34 -41,-12 Z" fill="${C}"/>`;
+    s += rr(-54, -56, 108, 12, 6, '#2A2B33') + rr(-52, -44, 104, 11, 5.5, '#2A2B33');
+    return s;
+  }
+  s += `<path d="M-50,-2 Q-52,-58 0,-60 Q52,-58 50,-2 L41,-12 Q36,-34 0,-36 Q-36,-34 -41,-12 Z" fill="${C}"/>`;
+  if (f.wrap === 2) s += `<path d="M60,40 Q74,92 30,110 Q-10,124 -62,104 Q-58,96 -50,94 Q-6,108 30,92 Q56,76 50,44 Z" fill="${Cd}"/>`;
+  if (f.head === 10) s += `<path d="M-46,-8 Q-48,-54 0,-56 Q48,-54 46,-8" fill="none" stroke="#E8B04A" stroke-width="5" stroke-linecap="round"/><circle cx="40" cy="44" r="7" fill="#FFF8EE"/><circle cx="38" cy="42" r="2.4" fill="#fff"/>`;
+  else if (f.head === 11) s += `<path d="M-46,-8 Q-48,-54 0,-56 Q48,-54 46,-8" fill="none" stroke="#FFD84A" stroke-width="5" stroke-linecap="round"/><path d="${crescentAt(40, 44, 8)}" fill="#FFD84A"/>`;
+  else if (f.head === 4 && f.wrap !== 2) s += `<circle cx="40" cy="44" r="6.5" fill="#FFC800"/>`;
+  return s;
+}
+function head5(f: Fig, o: { xp?: Xp | null; all?: boolean } = {}): string {
+  const [S, Sd] = SKIN[f.skin];
+  const covered = capeHead(f);
+  const beard = f.body === MAN && f.beard > 0;
+  let s = '';
+  if (covered) s += coveredBack(f);
+  else s += hair5(f, 'back');
+  // Ears (not under a cloth), then the head (or the face's oval inside the cloth).
+  if (!covered) s += [-1, 1].map((d) => `<circle cx="${d * 50}" cy="4" r="12" fill="${S}"/><circle cx="${d * 50 - d * 2.5}" cy="5" r="5.5" fill="${Sd}"/>`).join('');
+  s += covered ? `<path d="${capsuleD(0, 44, -40, 52)}" fill="${S}"/>` : `<path d="${HEADPATH}" fill="${S}"/>`;
+  const hat = [1, 3, 6, 7, 8, 9].includes(f.head);
+  if (!covered && hat && f.hair) { const id = `fg${++uid}`; s += `<clipPath id="${id}"><path d="${HEADPATH}"/></clipPath><g clip-path="url(#${id})">${hair5(f, 'side')}</g>`; }
+  if (beard) s += beard5(f, covered ? .88 : 1);
+  if (f.face !== 2) {
+    if (o.all) s += `<g class="fg-xp fg-x0">${features5(f, null, covered, beard)}</g>` + XPS.map((x) => `<g class="fg-xp fg-x-${x}">${features5(f, x, covered, beard)}</g>`).join('');
+    else s += features5(f, o.xp ?? null, covered, beard);
+  }
+  if (!covered && !hat) s += hair5(f, 'top');
+  if (covered) s += coveredFront(f);
+  s += glasses5(f);
+  if (!covered) s += headwear5(f);
+  return s;
 }
 
-/** Arms raised for a cheer (both up) or a wave (one up, swinging at the shoulder); drawn only for actors. Drawn from the
- *  rig's own joints at the rig's peak angles (src/ui/rig.ts: cheer 132° / −4°, wave 98° / 48°), so a still or quiet pose
- *  is the same arm as the moving one, rooted at the shoulder (owner 2026-11-16: the old straight arms looked detached). */
-function raised(f: Fig, which: 'up' | 'wave'): string {
-  const k = sleeve(f);
-  const sk = SKIN[f.skin];
-  // The watch sits on the left wrist (drawn first): above the hand when it hangs, below it when raised.
-  const watch = withWatch(f, (x: number, y: number) => mitten(x, y, sk, which === 'up'), which === 'up' ? 1 : -1);
-  const hand = (x: number, y: number, up: boolean, n: 'l' | 'r') => n === 'l' ? watch(x, y) : mitten(x, y, sk, up);
-  const J = rigJoints(f);
-  const turn = ([ox, oy]: [number, number], [x, y]: [number, number], deg: number): [number, number] => {
-    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), dx = x - ox, dy = y - oy;
-    return [ox + dx * c - dy * s, oy + dx * s + dy * c];
-  };
-  const bent = (n: 'l' | 'r', ua: number, fa: number) => {
-    const m = n === 'l' ? 1 : -1;
-    const [S0, E0, W0] = J[n];
-    const E = turn(S0, E0, m * ua), W = turn(E, turn(S0, W0, m * ua), m * fa);
-    const hx = W[0] + (W[0] - E[0]) * .16, hy = W[1] + (W[1] - E[1]) * .16;
-    return arm(S0[0], S0[1], E[0], E[1], k, 20) + arm(E[0], E[1], W[0], W[1], k, 18.5) + hand(hx, hy, W[1] < E[1], n);
-  };
-  if (which === 'up') return bent('l', 132, -4) + bent('r', 132, -4);
-  return bent('l', 0, 0) + `<g class="fg-wave-arm">${bent('r', 98, 48)}</g>`;
+// ---------- the body (u units)
+/** The robe (and what is worn on it), clipped to the new body; old cloth details keep their art, mapped onto it. */
+function body5(f: Fig, P: Plan): string {
+  const [S] = SKIN[f.skin], k = sleeve(f);
+  let s = '';
+  // What is carried on the back (a prayer mat, a backpack), behind everything.
+  const bk = back(f);
+  if (bk) s += `<g transform="${OLD(P)}">${bk}</g>`;
+  // Shoes under the hem, or a lap when sitting.
+  if (!P.sit) s += rr(-P.shoeW - 4, P.G - 15, P.shoeW, 16, 8, SHOE) + rr(4, P.G - 15, P.shoeW, 16, 8, SHOE);
+  else { const h = P.G - 4 - (P.hem - 10); s += rr(-P.hemW - 22, P.hem - 10, 2 * P.hemW + 44, h, h / 2, k[1]) + rr(-P.hemW - 14, P.hem - 10, 2 * P.hemW + 28, h * .55, h * .275, k[0]); }
+  // The neck (under the head).
+  s += rr(-17, 40, 34, P.top - 30, 12, SKIN[f.skin][1]);
+  ROBE5 = torsoD(P, true);
+  const id = `fg${++uid}`;
+  s += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><path d="${torsoD(P)}" fill="${k[0]}"/><g clip-path="url(#${id})"><g transform="${OLD(P)}">${robeBody(f)}</g></g>`;
+  ROBE5 = '';
+  const fr = front(f);
+  if (fr) s += `<g transform="${OLD(P)}">${fr}</g>`;
+  void S;
+  return s;
 }
 
-/** The rig's joints (view-box units, before a kid's scaling): shoulder, elbow and wrist of each arm hanging at rest
- *  (owner 2026-11-15, "Duolingo-style animations in the whole app"): the actor's arms in two pieces, upper arm and
- *  forearm with the hand, each turned about its joint by the compositor (src/ui/rig.ts). Same place as hold 0's arms. */
-export function rigJoints(f: Fig): { l: [number, number][]; r: [number, number][] } {
-  const sit = f.pose === 1;
-  const l: [number, number][] = sit ? [[68, 160], [66, 182], [64, 204]] : [[66, 160], [62, 185], [58, 210]];
-  return { l, r: l.map(([x, y]) => [200 - x, y] as [number, number]) };
+// ---------- the actor's raised arms and the rig (u units)
+/** The arm poses an actor carries: both up (a cheer), the right one waving. */
+const UP: ArmS[] = [{ x: -84, y: -62 }, { x: 84, y: -62 }];
+const WAVE: ArmS = { x: 92, y: -14, hand: 'wave', bend: .5 };
+/** Arms raised from behind the body: hidden where the torso (and a hijab's cape) covers them. */
+function raisedArms(f: Fig, P: Plan, which: 'up' | 'wave'): string {
+  const k = sleeve(f), skin = SKIN[f.skin][0], cuff = cuffOf(f), w = f.acc === 1;
+  const id = `fg${++uid}`;
+  const cover = `<path d="${torsoD(P)}" fill="#000"/>` + (capeHead(f) ? `<path d="${capeD(f.wrap === 1)}" fill="#000"/>` : '');
+  const mask = `<mask id="${id}" maskUnits="userSpaceOnUse" x="-200" y="-200" width="400" height="460"><rect x="-200" y="-200" width="400" height="460" fill="#fff"/>${cover}</mask>`;
+  const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
+  const m = (a: ArmS): ArmS => ({ ...a, x: a.x * kx, y: P.top + (a.y - 58) * ky });
+  if (which === 'up') return `${mask}<g mask="url(#${id})">${arm5(P, k, skin, -1, m(UP[0]), { watch: w, cuff })}${arm5(P, k, skin, 1, m(UP[1]), { cuff })}</g>`;
+  const wv = m(WAVE);
+  const E = armPts(shoulder(P, 1), [wv.x, wv.y], wv.bend || 0, 1).E;
+  // The waving forearm sits outside the u-space group, in the box's own units, so its pivot (the elbow) is the same
+  // point for the SVG's own wave (px origin) and for the actor's HTML layer (`data-o`, a percentage of the box).
+  const [ex, ey] = [100 + E[0] * K, P.hy + E[1] * K];
+  return `<g transform="${U(P)}">${mask}<g mask="url(#${id})">${arm5(P, k, skin, -1, restArm(P, -1), { watch: w, cuff })}${arm5(P, k, skin, 1, wv, { part: 'upper' })}</g></g>`
+    + `<g class="fg-wave-arm" data-o="${pcOf(P, E)}" style="transform-origin:${n2(ex)}px ${n2(ey)}px"><g transform="${U(P)}">${arm5(P, k, skin, 1, wv, { part: 'fore', cuff })}</g></g>`;
 }
-function rigArms(f: Fig): string {
-  const k = sleeve(f);
-  const sk = SKIN[f.skin];
-  const hand = withWatch(f, (x: number, y: number) => mitten(x, y, sk));
-  const J = rigJoints(f);
-  const side = (n: 'l' | 'r') => {
-    const [[sx, sy], [ex, ey], [wx, wy]] = J[n];
-    const hx = wx + (wx - ex) * .16, hy = wy + (wy - ey) * .16;
-    return `<g class="fg-ua fg-ua-${n}">${arm(sx, sy, ex, ey, k, 20)}</g><g class="fg-fa fg-fa-${n}">${arm(ex, ey, wx, wy, k, 18.5)}${hand(hx, hy)}</g>`;
+/** A point (u units) as a percentage of the 200 × 262 box, for the HTML layers' transform-origin. */
+const pcOf = (P: Plan, [u, v]: number[]) => `${n2((100 + u * K) / 2)}% ${n2((P.hy + v * K) / 2.62)}%`;
+// ---------- the feelings (owner approval 2026-12-01: the eight from the v5 sheet, plus each personality's own way of
+// being happy): each one a drawn pose of the arms, the art he approved, in u units for a grown-up (a child's mapped
+// like the raised arms). [screen-left arm, screen-right arm]; null = that arm hangs at rest.
+export type PoseName = 'happy' | 'proud' | 'cheer' | 'encourage' | 'think' | 'surprised' | 'salam' | 'dua' | 'heart' | 'pump' | 'point' | 'thumb';
+const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
+  happy: [{ x: -114, y: 116 }, { x: 114, y: 116 }],                                                  // a right answer: arms open
+  proud: [{ x: -64, y: 150, elbow: [-98, 116], front: true }, { x: 64, y: 150, elbow: [98, 116], front: true }], // hands on the hips
+  cheer: [{ x: -84, y: -62 }, { x: 84, y: -62 }],                                                   // both arms up
+  encourage: [null, { x: 104, y: 92, hand: 'cup', elbow: [74, 132], front: true }],                 // an open hand: "it's all right"
+  think: [{ x: -62, y: 150, elbow: [-96, 118], front: true }, { x: 22, y: 62, elbow: [80, 112], front: true }], // hand at the chin
+  surprised: [{ x: -82, y: 12, bend: .45 }, { x: 82, y: 12, bend: .45 }],                           // hands up beside the face
+  salam: [{ x: 16, y: 114, elbow: [-84, 136], front: true }, null],                                // hand on the heart, a bow
+  dua: [{ x: -25, y: 116, hand: 'cup', elbow: [-88, 150], front: true }, { x: 25, y: 116, hand: 'cup', elbow: [88, 150], front: true }],
+  heart: [{ x: 16, y: 114, elbow: [-80, 140], front: true }, null],                                 // Calm: hand on the heart
+  pump: [null, { x: 92, y: -18, bend: .55 }],                                                       // Cheerful: a fist pump
+  point: [null, { x: 100, y: 70, hand: 'point' }],                                                  // Thoughtful: points at the answer
+  thumb: [{ x: -80, y: 28, hand: 'thumb', bend: .5 }, null],                                        // Playful: a thumbs up
+};
+/** The face each pose wears. */
+export const POSE_FACE: Record<PoseName, Xp> = {
+  happy: 'happy', proud: 'proud', cheer: 'laugh', encourage: 'kind', think: 'think', surprised: 'wow', salam: 'peace', dua: 'dua',
+  heart: 'calm', pump: 'laugh', point: 'aside', thumb: 'wink',
+};
+/** A pose drawn in its steps, for rig.ts: [rest, on the way (an arc), a touch past it, the pose]. Each step is one
+ *  drawing for behind the head (arms behind the body, hidden by it; a hijab's whole front arms, under its cape) and
+ *  one for in front of it (arms across the body, or their forearms over a cape); '' where a step has nothing there.
+ *  Drawn only when a gesture first needs it, so an actor costs nothing more until it acts. */
+export function poseSteps(f: Fig, name: PoseName): { back: string[]; front: string[] } {
+  const P = plan(f);
+  const id = `fg${++uid}`;
+  const mask = `<mask id="${id}" maskUnits="userSpaceOnUse" x="-200" y="-200" width="400" height="460"><rect x="-200" y="-200" width="400" height="460" fill="#fff"/><path d="${torsoD(P)}" fill="#000"/></mask>`;
+  const svg = (inner: string, masked = false) => inner ? `<svg viewBox="0 0 200 262" class="fg-psv" aria-hidden="true"><g transform="${U(P)}">${masked ? mask : ''}${masked ? `<g mask="url(#${id})">${inner}</g>` : inner}</g></svg>` : '';
+  const steps = [0, .5, 1.08, 1].map((t) => {
+    const a = poseArms(f, P, name, t);
+    return { back: svg(a.back, true) + svg(a.under), front: svg(a.front) };
+  });
+  return { back: steps.map((s) => s.back), front: steps.map((s) => s.front) };
+}
+/** A pose's arms `t` of the way from rest (u units): `back` behind the body, `under` over the body but under the head
+ *  (a cape's whole front arms), `front` over the head (arms across the body, or their forearms over a cape). On the
+ *  way an arm swings out in an arc and bends a little; past 1 it overshoots (the follow-through), then settles. */
+function poseArms(f: Fig, P: Plan, name: PoseName, t: number): { back: string; under: string; front: string } {
+  const k = sleeve(f), skin = SKIN[f.skin][0], cuff = cuffOf(f), cape = capeHead(f), w = f.acc === 1 ? -1 : 0;
+  const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
+  const m = (a: ArmS): ArmS => ({ ...a, x: a.x * kx, y: P.top + (a.y - 58) * ky, elbow: a.elbow ? [a.elbow[0] * kx, P.top + (a.elbow[1] - 58) * ky] : undefined });
+  const pose = POSES[name];
+  const at = (sd: number): ArmS => {
+    const R = restArm(P, sd), T = pose[sd < 0 ? 0 : 1];
+    if (!T || t <= 0) return R;
+    const G = m(T);
+    if (t === 1) return G;
+    const lerp = (a: number, b: number) => a + (b - a) * t;
+    const arc = G.front || t > 1 ? 0 : Math.sin(Math.min(1, t) * Math.PI) * .22 * Math.hypot(G.x - R.x, G.y - R.y);
+    const S0 = shoulder(P, sd), E0 = [(S0[0] + R.x) / 2, (S0[1] + R.y) / 2];
+    const EG = G.elbow ?? armPts(S0, [G.x, G.y], G.bend || 0, sd, G.elbowIn).E;
+    return {
+      x: lerp(R.x, G.x) + sd * arc, y: lerp(R.y, G.y), front: G.front,
+      hand: t < 1 ? (G.hand === 'cup' || G.hand === 'point' || G.hand === 'thumb' ? 'fist' : G.hand) : G.hand,
+      elbow: G.elbow || t < 1 ? [lerp(E0[0], EG[0]) + sd * arc * .5, lerp(E0[1], EG[1])] : undefined, bend: G.elbow || t < 1 ? undefined : G.bend,
+    };
   };
-  // The joints as percentages of the 200 × 262 box (a kid's arms are scaled about its feet), for the HTML layers.
-  const m = kid(f) ? ([x, y]: [number, number]) => [100 + (x - 100) * .86, 248 + (y - 248) * .8] : ([x, y]: [number, number]) => [x, y];
-  const pc = (q: [number, number]) => { const [x, y] = m(q); return `${(x / 2).toFixed(2)}% ${(y / 2.62).toFixed(2)}%`; };
-  return `<g class="fg-rig" data-o="${[pc(J.l[0]), pc(J.l[1]), pc(J.r[0]), pc(J.r[1])].join(',')}">${side('l')}${side('r')}</g>`;
+  let back = '', under = '', front = '';
+  for (const sd of [-1, 1]) {
+    const a = at(sd), o = { watch: sd === w, cuff };
+    if (!a.front) back += arm5(P, k, skin, sd, a, o);
+    // Under a cape, the whole arm first (its shade on the robe below the cape), then the forearm over the cape.
+    else if (cape) { under += arm5(P, k, skin, sd, a, o); front += arm5(P, k, skin, sd, a, { ...o, part: 'fore', over: capeD(f.wrap === 1) }); }
+    else front += arm5(P, k, skin, sd, a, o);
+  }
+  return { back, under, front };
 }
 
 const kid = (f: Fig) => f.body === BOY || f.body === GIRL;
-/** The whole character, standing on the ground. `cls` adds classes to the moving group. */
-export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp } = {}): string {
-  const k = kid(f);
-  const defs = litDefs();
-  // An actor (a character in a moment) also carries raised arms for a cheer and a wave, shown by class.
-  // `cheer` draws the arms raised for good (a picture, e.g. the character card).
-  const arms = o.actor ? `<g class="fg-arms">${holds(f)}</g>` : o.cheer ? raised(f, 'up') : holds(f);
-  const up = o.actor ? `<g class="fg-up">${raised(f, 'up')}</g><g class="fg-wv">${raised(f, 'wave')}</g>${rigArms(f)}` : '';
-  const kidT = 'transform="translate(100 248) scale(.86 .8) translate(-100 -248)"';
-  // An actor carries every expression (shown by class); a picture shows one (`xp`, else the face as built).
-  const hd = head(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : undefined) });
-  const inner = k
-    ? `<g ${kidT}>${body(f)}${arms}</g><g transform="translate(0 20)"><g class="fg-head">${hd}</g></g>${up ? `<g ${kidT}>${up}</g>` : ''}`
-    : `${body(f)}${arms}<g class="fg-head">${hd}</g>${up}`;
+/** The whole character, standing on the ground. An actor also carries every feeling's face and raised arms. */
+export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName } = {}): string {
+  const P = plan(f), T = U(P);
+  const cape = capeHead(f);
+  // A still in one of the feelings' poses (the builder's personality tiles, the light actor): its arms in place of
+  // what is held, and its face.
+  const pa = o.pose ? poseArms(f, P, o.pose, 1) : null;
+  if (o.pose && !o.xp) o = { ...o, xp: POSE_FACE[o.pose] };
+  const hp = o.cheer ? { back: '', front: '', fore: '' } : pa ? { back: pa.back, front: pa.under, fore: pa.front } : holdParts(f, P, cape);
+  const up = o.cheer ? raisedArms(f, P, 'up') : '';
+  const hd = head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) });
+  const nape = capeHead(f) ? '' : hair5(f, 'nape');
+  const body = `<g transform="${T}">${nape}<g class="fg-arms">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g>${o.cheer ? up : ''}</g>`;
+  const head = `<g class="fg-head"><g transform="${T}">${hd}</g></g>`;
+  const fore = hp.fore ? `<g class="fg-arms fg-fore"><g transform="${T}">${hp.fore}</g></g>` : '';
+  const act = o.actor ? `<g class="fg-up"><g transform="${T}">${raisedArms(f, P, 'up')}</g></g><g class="fg-wv">${raisedArms(f, P, 'wave')}</g>` : '';
   const size = o.size ? ` width="${o.size}" height="${Math.round(o.size * 1.31)}"` : '';
-  return `<svg viewBox="0 0 200 262"${size} class="fg${o.still ? ' still' : ''}" ${o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"'}>${defs}${backLight(f)}<ellipse class="fg-shadow" cx="100" cy="250" rx="62" ry="9" fill="#1d2440" opacity=".2"/><g class="fg-act"><g class="fg-bob">${inner}</g></g></svg>`;
+  const shadow = rr(100 - (P.kid ? 46 : 56), 242.6, P.kid ? 92 : 112, 10.4, 5.2, '#1d2440', 'class="fg-shadow" opacity=".16"');
+  return `<svg viewBox="0 0 200 262"${size} class="fg${P.kid ? ' fg-k' : ''}${o.still ? ' still' : ''}" ${o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"'}>${backLight(f)}${shadow}<g class="fg-act"><g class="fg-bob">${body}${head}${fore}${act}</g></g></svg>`;
 }
 /** The prize backgrounds' own touches (centre x, y, radius r): stars on the aurora, rays on the sun. */
 export function bgDeco(bg: number, x: number, y: number, r: number): string {
@@ -1548,16 +1715,17 @@ export function bgDeco(bg: number, x: number, y: number, r: number): string {
 }
 /** Head and shoulders for an avatar disc: SVG markup in the disc's own units (centre 20,20, radius r). */
 export function bustMarkup(f: Fig, r = 17, zoom = false): string {
-  const k = kid(f);
-  const defs = litDefs();
-  const inner = k
-    ? `<g transform="translate(100 248) scale(.86 .8) translate(-100 -248)">${body(f)}${holds(f)}</g><g transform="translate(0 20)"><g class="fg-head">${head(f)}</g></g>`
-    : `${body(f)}${holds(f)}<g class="fg-head">${head(f)}</g>`;
+  const P = plan(f), T = U(P), cape = capeHead(f);
+  const hp = holdParts(f, P, cape);
+  const inner = `<g transform="${T}">${capeHead(f) ? '' : hair5(f, 'nape')}<g class="fg-arms">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g></g>`
+    + `<g class="fg-head"><g transform="${T}">${head5(f)}</g></g>${hp.fore ? `<g transform="${T}">${hp.fore}</g>` : ''}`;
   const id = `fg${++uid}`;
   const [a, b] = BG[f.bg];
-  // A window of 136 units round the head, a little below its middle so the shoulders show.
-  const cy = zoom ? (k ? 118 : 98) : k ? 120 : 102, w = zoom ? 88 : 136, s = (2 * r) / w;
-  return `${defs}<defs><clipPath id="${id}"><circle cx="20" cy="20" r="${r}"/></clipPath><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
+  // A window round the head, a little below its middle so the shoulders show (box units).
+  // v5 heads are larger: the window takes in a kufi, turban or knit cap whole (heads reach y 19–29, the hijab's
+  // crown 32) and still shows the shoulders; the close-up (the builder's face tabs) frames the face itself.
+  const w = zoom ? 112 : 140, cy = P.hy + (zoom ? -2 : 6), s = (2 * r) / w;
+  return `<defs><clipPath id="${id}"><circle cx="20" cy="20" r="${r}"/></clipPath><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
     + `<circle cx="20" cy="20" r="${r}" fill="url(#${id}g)"/>${bgDeco(f.bg, 20, 20, r)}<circle cx="14" cy="12" r="${r * 0.7}" fill="#fff" opacity=".12" clip-path="url(#${id})"/><circle cx="20" cy="20" r="${r - r * .04}" fill="none" stroke="${shade(b, -.35)}" stroke-width="${r * .08}" opacity=".45"/>`
     + `<g clip-path="url(#${id})"><g transform="translate(${20 - r} ${20 - r}) scale(${s.toFixed(4)}) translate(${-(100 - w / 2)} ${-(cy - w / 2)})">${inner}</g></g>`;
 }

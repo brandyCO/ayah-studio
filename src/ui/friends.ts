@@ -872,7 +872,7 @@ export async function showFriendInvite(root: HTMLElement, code: string): Promise
     p.mine || p.friend ? h('button', { class: 'primary brand-btn', onclick: open }, ft('fr.open'))
       : account() ? h('button', { class: 'primary brand-btn', onclick: go }, ft('fr.linkJoin'))
         : h('button', { class: 'primary brand-btn', onclick: () => { try { sessionStorage.setItem(PENDING, code); } catch { /* ignore */ } openAccount(); } }, ft('fr.linkSignIn')));
-  if (a) setTimeout(() => a.wave(2000), 500);
+  if (a) setTimeout(() => a.salam(), 500);
   return () => {};
 }
 

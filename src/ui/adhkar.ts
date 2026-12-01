@@ -223,6 +223,8 @@ async function runSession(cfg: SessionCfg) {
     if (all && (p === 's' || p === 'm')) setAdhkar(true, p);
     if (all && cfg.moment === 'sleep') { bedtimeSaid(); void import('../together/pacts').then((m) => m.markTonight()); }
     if (all && cfg.moment) markMoment(p);
+    // The character on Goals / Me raises its hands in du'a once when you come back (actor.ts duaJustSaid).
+    if (all) { try { sessionStorage.setItem('duaSaid', String(Date.now())); } catch { /* private mode */ } }
     clearTimeout(advancing);
     advancing = window.setTimeout(() => {
       advancing = 0;

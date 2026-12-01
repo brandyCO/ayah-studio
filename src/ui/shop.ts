@@ -122,17 +122,39 @@ function figFor(piece: string): Fig | null {
 }
 const canWearNow = (piece: string) => { const [slot, v] = piece.split(':'); const mine = parse(myFigureCode()) ?? DEFAULT; return options(slot as FigSlot, mine).includes(Number(v)); };
 const wearingNow = (piece: string) => { const [slot, v] = piece.split(':'); const mine = parse(myFigureCode()); return !!mine && mine[slot as FigSlot] === Number(v); };
-/** A part shown where it is worn: a headpiece or glasses close on the head, a held thing at the hands, a background
- *  as the disc behind the bust, clothes on the whole character. */
-const CROP: Partial<Record<string, string>> = { head: '38 0 124 124', glasses: '50 20 100 100', wrap: '38 0 124 124', hold: '40 140 120 116' };
-/** Close-ups for the card: the small pieces, drawn again large in a round window. */
-const ZOOM: Partial<Record<string, string>> = { glasses: '55 30 90 90', hold: '30 140 140 110', acc: '38 170 70 70' };
+/** Where each held thing sits on a grown-up (box units x0 y0 x1 y1, measured on the v5 drawing; a child's is ~14
+ *  lower): a held piece is shown, and drawn again large, centred on it. Du'a (4): the cupped hands. */
+const HELD: Record<number, number[]> = {
+  1: [119, 181, 156, 238], 2: [56, 167, 142, 216], 3: [58, 200, 140, 248], 4: [70, 150, 130, 190], 5: [131, 173, 202, 244],
+  6: [122, 161, 212, 251], 7: [60, 162, 140, 244], 8: [141, 51, 183, 132], 9: [124, 162, 209, 251], 10: [34, 158, 141, 235],
+  11: [58, 167, 140, 208], 12: [79, 132, 119, 231], 13: [48, 143, 169, 215], 14: [55, 165, 170, 221], 15: [68, 149, 128, 240],
+  16: [65, 156, 134, 217], 17: [121, 99, 163, 200], 18: [118, 160, 212, 262], 19: [49, 122, 151, 220],
+};
+/** The small worn extras' close-ups (watch, pouch, pearls, brooch, medallion, jasmine); the big ones show whole. */
+const ACC_ZOOM: Record<number, number[]> = { 1: [10, 162, 70], 3: [46, 114, 72], 5: [60, 112, 80], 6: [44, 120, 72], 9: [60, 128, 72], 10: [72, 120, 72] };
+/** A part shown where it is worn (`zoom` false: the tile; true: the card's round close-up): a headpiece or glasses
+ *  on the head, a held thing at the hands, a small extra where it hangs; clothes show on the whole character. */
+function view(f: Fig, slot: string, zoom: boolean): string | undefined {
+  const kid = f.body >= 2;
+  const box = (x: number, y: number, s: number) => `${Math.round(x)} ${Math.round(y)} ${Math.round(s)} ${Math.round(s)}`;
+  if (slot === 'hold') {
+    const b = HELD[f.hold];
+    if (!b) return undefined;
+    const s = Math.max(b[2] - b[0], b[3] - b[1], 64) + (zoom ? 18 : 44);
+    return box((b[0] + b[2]) / 2 - s / 2, (b[1] + b[3]) / 2 + (kid ? 14 : 0) - s / 2, s);
+  }
+  const dy = kid ? 22 : 0;
+  if (slot === 'head' || slot === 'wrap') return zoom ? undefined : box(30, 6 + dy, 140);
+  if (slot === 'glasses') return zoom ? box(60, 58 + dy, 80) : box(55, 50 + dy, 90);
+  if (slot === 'acc' && zoom && ACC_ZOOM[f.acc]) { const [x, y, s] = ACC_ZOOM[f.acc]; return box(x, y + dy, s); }
+  return undefined;
+}
 const figArt = (piece: string) => () => {
   const f = figFor(piece);
   if (!f) return svgBox('', 'sh-svg fig');
   const slot = piece.split(':')[0];
   if (slot === 'bg') return svgPic(`<svg viewBox="2 2 36 36">${bustMarkup(f, 18)}</svg>`, 'sh-svg fig disc');
-  const crop = CROP[slot];
+  const crop = view(f, slot, false);
   const svg = figureSvg(f, { still: true });
   return svgPic(crop ? svg.replace('viewBox="0 0 200 262"', `viewBox="${crop}"`) : svg, `sh-svg fig${crop ? ' crop' : ''}`);
 };
@@ -153,7 +175,7 @@ const figBig = (piece: string) => (got: boolean) => {
   const box = h('span', { class: `sh-big fig${slot === 'bg' ? ' on-bg' : ''}` });
   if (slot === 'bg') box.append(svgBox(`<svg viewBox="2 2 36 36">${bustMarkup(f, 18).replace(/<g clip-path[^]*$/, '')}</svg>`, 'sh-svg fig disc sh-bgdisc'));
   box.append(a.el);
-  const zoom = ZOOM[slot];
+  const zoom = view(f, slot, true);
   if (zoom) box.append(svgBox(figureSvg(f, { still: true }).replace('viewBox="0 0 200 262"', `viewBox="${zoom}"`), 'sh-zoom'));
   if (!reduced()) setTimeout(() => (got ? a.cheer(1800) : a.hop(0.5)), got ? 120 : 420);
   return box;

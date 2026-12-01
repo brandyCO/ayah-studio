@@ -85,7 +85,7 @@ export function startGuide(again = false) {
   if (open || (!again && guideSeen() && !pending())) return;
   open = true;
   const required = !again;
-  const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 1 }));
+  const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 0 }));
   const who: Actor | null = momentLight() ? lightActor('gd-actor', code) : actor('gd-actor', code);
 
   const dim = h('div', { class: 'gd-hole', 'aria-hidden': 'true' });

@@ -8,18 +8,22 @@ import { t } from '../i18n';
 import { shopAdd, shopHas, wallet } from '../data/garden';
 import { setFigure, type Status } from '../together/ranks';
 import {
-  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, figureSvg, hairHidden, normalize, options, parse, random,
-  type Fig, type Rarity, type Slot, type Xp,
+  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random,
+  type Fig, type PoseName, type Rarity, type Slot, type Xp,
 } from './figure';
 import { h, haptic, toast } from './dom';
 import { own, reduced } from './juice';
 import { glance, hop, layer, nod, poseClass, sparkle } from './actor';
 import { sfx } from './sfx';
 import { ownsPiece } from '../data/wardrobe';
+import { PERSONAS, persona, setPersona, type Persona } from '../data/persona';
+import { gesture } from './rig';
 import './figure.css';
 
-type Tab = 'body' | 'wardrobe' | 'skin' | 'eyes' | 'brows' | 'mouth' | 'cheeks' | 'age' | 'hair' | 'beard' | 'head' | 'wrap' | 'outfit' | 'pattern' | 'acc' | 'glasses' | 'hold' | 'pose' | 'bg';
-const TABS: Tab[] = ['body', 'wardrobe', 'skin', 'eyes', 'brows', 'mouth', 'cheeks', 'age', 'hair', 'beard', 'head', 'wrap', 'outfit', 'pattern', 'acc', 'glasses', 'hold', 'pose', 'bg'];
+type Tab = 'body' | 'wardrobe' | 'persona' | 'skin' | 'eyes' | 'brows' | 'mouth' | 'cheeks' | 'age' | 'hair' | 'beard' | 'head' | 'wrap' | 'outfit' | 'pattern' | 'acc' | 'glasses' | 'hold' | 'pose' | 'bg';
+const TABS: Tab[] = ['body', 'wardrobe', 'persona', 'skin', 'eyes', 'brows', 'mouth', 'cheeks', 'age', 'hair', 'beard', 'head', 'wrap', 'outfit', 'pattern', 'acc', 'glasses', 'hold', 'pose', 'bg'];
+/** Each personality's own way of being happy, shown on its tile and played on the big character (rig.ts). */
+const SIGN: Record<Persona, PoseName> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
 /** Face tabs (round 5): shown only with a face; their tiles zoom in on it. */
 const FACE = new Set<Tab>(['eyes', 'brows', 'mouth', 'cheeks', 'age']);
 const RARITY: Rarity[] = ['legendary', 'epic', 'rare', 'cute'];
@@ -69,7 +73,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     if (faceSlot) { nod(stage, 4); }
     else if (lastSlot === 'head' || lastSlot === 'headC' || lastSlot === 'wrap' || lastSlot === 'glasses' || lastSlot === 'face' || lastSlot === 'hair' || lastSlot === 'hairC' || lastSlot === 'beard') { nod(stage); hop(stage, 10, 480); } else hop(stage);
     // A new outfit or extra gets a smile (with a face).
-    if (f.face && !faceSlot && lastSlot !== 'face') expr('happy', 900);
+    if (faced(f) && !faceSlot && lastSlot !== 'face') expr('happy', 900);
     idleAt = performance.now();
   };
   // Idle: every 4–7 s a small fidget (a glance, a nod, a little hop), never while the user is busy.
@@ -78,12 +82,12 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     if (!d.open || document.hidden || performance.now() - idleAt < 4000) return;
     idleAt = performance.now() + Math.random() * 3000;
     const r = Math.random();
-    if (r < 0.35 && f.face) glance(stage); else if (r < 0.5 && f.face) expr(Math.random() < 0.5 ? 'happy' : 'wow', 1100); else if (r < 0.75) nod(stage, 3); else hop(stage, 12, 520);
+    if (r < 0.35 && faced(f)) glance(stage); else if (r < 0.5 && faced(f)) expr(Math.random() < 0.5 ? 'happy' : 'wow', 1100); else if (r < 0.75) nod(stage, 3); else hop(stage, 12, 520);
   }, 1000);
   // A passing expression on the big character (only with a face).
   let exprT = 0;
   const expr = (x: Xp, ms: number) => {
-    if (!f.face) return;
+    if (!faced(f)) return;
     clearTimeout(exprT);
     stage.querySelectorAll('svg.fg').forEach((e) => e.classList.add(`xp-${x}`));
     exprT = window.setTimeout(() => stage.querySelectorAll('svg.fg').forEach((e) => e.classList.remove(`xp-${x}`)), ms);
@@ -103,10 +107,11 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     wear.textContent = prizeOn() && !champion ? rt('fb.prize') : un ? rt('fb.earn') : c ? rt('fb.buy', { n: c }) : rt('fb.wear');
     wear.toggleAttribute('disabled', (prizeOn() && !champion) || !!un);
     light.textContent = `✦ ${wallet().toLocaleString()}`;
-    faceChips.replaceChildren(...[0, 1].map((v) => h('button', {
+    // Every character has the v5 face (0) unless its owner picks No face (2).
+    faceChips.replaceChildren(...[0, 2].map((v) => h('button', {
       class: `chip${f.face === v ? ' on' : ''}`, 'aria-pressed': String(f.face === v),
-      onclick: () => { if (f.face !== v) { lastSlot = 'face'; f = { ...f, face: v }; if (v) tab = 'eyes'; paintStage(true); paintTabs(); paintPanel(); } },
-    }, rt(v ? 'fb.faceOn' : 'fb.faceOff'))));
+      onclick: () => { if (f.face !== v) { lastSlot = 'face'; f = { ...f, face: v }; if (v === 0) tab = 'eyes'; paintStage(true); paintTabs(); paintPanel(); } },
+    }, rt(v === 0 ? 'fb.faceOn' : 'fb.faceOff'))));
   };
   const set = (slot: Slot, v: number) => {
     if (f[slot] === v) return;
@@ -117,7 +122,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     paintPanel();
   };
 
-  const visible = (x: Tab) => x === 'wardrobe' || (FACE.has(x) ? !!f.face : x === 'hair' ? options('hair', f).length > 0 && !hairHidden(f) : options(x, f).length > 1);
+  const visible = (x: Tab) => x === 'wardrobe' || x === 'persona' || (FACE.has(x) ? faced(f) : x === 'hair' ? options('hair', f).length > 0 && !hairHidden(f) : options(x, f).length > 1);
   const paintTabs = () => {
     if (!visible(tab)) tab = 'body';
     tabs.replaceChildren(...TABS.filter(visible).map((x) => h('button', {
@@ -166,6 +171,24 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
         .filter((x) => options(x.slot, f).includes(x.v))
         .sort((a, b) => RARITY.indexOf(a.p.r) - RARITY.indexOf(b.p.r) || Number(owned(b.slot, b.v)) - Number(owned(a.slot, a.v)));
       kids.push(h('p', { class: 'muted small fb-wd-sub' }, rt('fb.wardrobeSub')), h('div', { class: 'fb-grid' }, ...all.map((x) => tile(x.slot, x.v))));
+    } else if (tab === 'persona') {
+      // Personality (owner approval 2026-12-01): free, kept on this account at once, acted on the big character.
+      const mine = persona();
+      kids.push(h('p', { class: 'muted small fb-wd-sub' }, rt('fb.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.map((p) => {
+        const art = h('span', { class: 'fb-art', 'aria-hidden': 'true' });
+        art.innerHTML = figureSvg(f, { still: true, pose: SIGN[p] });
+        return h('button', {
+          class: `fb-tile${p === mine ? ' on' : ''}`, 'aria-pressed': String(p === mine),
+          'aria-label': `${rt(`fb.persona.${p}` as RankKey)} · ${rt(`fb.personaHow.${p}` as RankKey)}`,
+          onclick: () => {
+            setPersona(p);
+            haptic();
+            gesture(stage, SIGN[p], { fig: f, persona: p, face: (xp, ms) => expr(xp as Xp, ms) });
+            idleAt = performance.now() + 2000;
+            paintPanel();
+          },
+        }, art, h('span', { class: 'fb-name small' }, rt(`fb.persona.${p}` as RankKey)), h('span', { class: 'fb-how' }, rt(`fb.personaHow.${p}` as RankKey)));
+      })));
     } else if (tab === 'skin' || tab === 'bg') kids.push(swatches(tab));
     else {
       const c = COLOUR[tab];

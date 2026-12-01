@@ -14,7 +14,9 @@ and loaded slowly on the phone). The rig reads figure.ts from before the in-app 
 
   python3 scripts/opening_anim.py --webp OUT.webp      # an animated WebP, opaque on the splash colour, cropped
   python3 scripts/opening_anim.py --preview OUT.mp4   # a phone-screen video on the splash colour
-  --version hello | wake | dua | flip | catch           # which animation (VERSIONS; default catch, owner pick 2026-11-14)"""
+  --version hello | wake | dua | flip | catch           # which animation (VERSIONS; default catch, owner pick 2026-11-14)
+  --frames DIR                                         # pack frames drawn elsewhere (since 2026-12-01 the v5 launch:
+                                                       # node scripts/opening-v5.mjs DIR, the app's own character and rig)"""
 import json
 import math
 import os
@@ -1216,9 +1218,15 @@ def main():
         if '--webp' not in sys.argv:
             sys.exit('use --preview OUT.mp4 or --webp OUT.webp (the app plays res/raw/opening.webp)')
         OUT = Path(sys.argv[sys.argv.index('--webp') + 1])
-        svgs = frames(key)
-        render(svgs, d, SPLASH_BG, key)
-        full = [Image.open(f'{d}/f{i:04d}.png').convert('RGB') for i in range(len(svgs))]
+        if '--frames' in sys.argv:
+            # Frames drawn elsewhere (the v5 character by the app's own rig: scripts/opening-v5.mjs, 2026-12-01).
+            d = sys.argv[sys.argv.index('--frames') + 1]
+            n = len(list(Path(d).glob('f*.png')))
+        else:
+            svgs = frames(key)
+            render(svgs, d, SPLASH_BG, key)
+            n = len(svgs)
+        full = [Image.open(f'{d}/f{i:04d}.png').convert('RGB') for i in range(n)]
         # Stored at the size a 1080 px wide phone draws it (94 % of the width), so it is shown pixel for pixel, never
         # enlarged (owner 2026-11-19: at 720 px it looked soft, like a video).
         if full[0].width != OUT_W:
@@ -1238,6 +1246,9 @@ def main():
         x0, y0 = max(0, box[0] - m) & ~1, max(0, box[1] - m) & ~1
         x1, y1 = min(full[0].width, box[2] + m), min(full[0].height, box[3] + m)
         x1, y1 = x0 + ((x1 - x0 + 1) & ~1), y0 + ((y1 - y0 + 1) & ~1)
+        if os.environ.get('OPENING_CROP') == '0':
+            # The iPhone (AyahBridgeViewController.swift) places the whole frame: OPENING_W=720 OPENING_CROP=0.
+            x0, y0, x1, y1 = 0, 0, full[0].width, full[0].height
         crop = [im.crop((x0, y0, x1, y1)) for im in full]
         # 60 fps in whole milliseconds: 17, 17, 16, …
         dur0 = [17 if i % 3 != 2 else 16 for i in range(len(crop))]

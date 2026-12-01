@@ -525,8 +525,8 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       });
       hero.append(a.el);
       // Me kept alive between tab taps (main.ts): it greets you again each time you come back to it.
-      root.addEventListener('screen-shown', () => setTimeout(() => { if (a.el.isConnected) (look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()); }, 250));
-      setTimeout(() => (cheer ? a.cheer() : look.mode === 'morning' ? a.stretch() : look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()), 600);
+      root.addEventListener('screen-shown', () => setTimeout(() => { if (a.el.isConnected) (m.duaJustSaid() ? a.dua() : look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()); }, 250));
+      setTimeout(() => (cheer ? a.cheer() : m.duaJustSaid() ? a.dua() : look.mode === 'morning' ? a.stretch() : look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()), 600);
       // It reacts to how today is going (front-end backlog): proud once the flame is lit by reading, a look over at
       // the flame in the evening while it still waits, and calm (never sad) when the flame went out.
       setTimeout(() => {

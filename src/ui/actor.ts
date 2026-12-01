@@ -9,7 +9,8 @@ import { FIG_CODE, encode, figureSvg, normalize, parse, type Xp } from './figure
 import { h } from './dom';
 import { own, reduced } from './juice';
 import { sfx } from './sfx';
-import { gesture, type Gesture } from './rig';
+import { acted, gesture, type Gesture } from './rig';
+import { persona } from '../data/persona';
 import './figure.css';
 
 /** The character this device last saved (kept by setFigure in together/ranks.ts). */
@@ -38,7 +39,7 @@ function only(svg: SVGSVGElement, sel: string) {
 export function layer(root: Element) {
   const svg = root.querySelector<SVGSVGElement>('svg.fg');
   if (!svg || svg.parentElement?.classList.contains('fg-bb')) return;
-  const kidHead = !!svg.querySelector('g[transform="translate(0 20)"] > .fg-head');
+  const kidHead = svg.classList.contains('fg-k');
   const back = backLayers(svg);
   const copy = (sel: string) => {
     const c = svg.cloneNode(true) as SVGSVGElement;
@@ -50,23 +51,18 @@ export function layer(root: Element) {
   const up = copy('.fg-up, .fg-wv');
   up.querySelector('.fg-wave-arm')?.remove();
   const wave = copy('.fg-wave-arm');
-  // The rig's arms (src/ui/rig.ts): each upper arm on a layer turning about the shoulder, its forearm on a layer
-  // inside it turning about the elbow, so the compositor bends the arm without repainting.
-  const o = svg.querySelector('.fg-rig')?.getAttribute('data-o')?.split(',') ?? [];
-  const rig = o.length === 4 ? h('span', { class: 'fg-rg' }, ...(['l', 'r'] as const).map((n, i) => {
-    const fa = h('span', { class: `fg-rfa fg-rfa-${n}` }, copy(`.fg-fa-${n}`));
-    fa.style.transformOrigin = o[i * 2 + 1];
-    const ua = h('span', { class: `fg-rua fg-rua-${n}` }, copy(`.fg-ua-${n}`), fa);
-    ua.style.transformOrigin = o[i * 2];
-    return ua;
-  })) : null;
-  svg.querySelectorAll('.fg-head, .fg-up, .fg-wv, .fg-rig').forEach((e) => e.remove());
+  // A hijab's or shemagh's cape lies over the chest: what is held in front of it (and the hands holding it) is drawn
+  // over the head, on a layer of its own after the head's.
+  const fore = svg.querySelector('.fg-fore') ? copy('.fg-fore') : null;
+  const waveO = svg.querySelector('.fg-wave-arm')?.getAttribute('data-o');
+  svg.querySelectorAll('.fg-head, .fg-up, .fg-wv, .fg-fore').forEach((e) => e.remove());
   const lay = h('span', { class: `fg-lay${kidHead ? ' kid' : ''}` });
   const bb = h('span', { class: 'fg-bb' });
   svg.replaceWith(lay);
-  if (rig) rig.querySelectorAll<SVGSVGElement>(':scope svg').forEach((c) => { c.after(...twinkles(c)); });
-  bb.append(svg, ...twinkles(svg), ...(rig ? [rig] : []), h('span', { class: 'fg-hd' }, h('span', { class: 'fg-hn' }, head, ...twinkles(head))),
-    h('span', { class: 'fg-pt' }, up, ...twinkles(up)), h('span', { class: 'fg-wa' }, wave, ...twinkles(wave)));
+  // The feelings' arm poses (rig.ts) are added between these when they first play.
+  bb.append(svg, ...twinkles(svg), h('span', { class: 'fg-hd' }, h('span', { class: 'fg-hn' }, head, ...twinkles(head))),
+    ...(fore ? [h('span', { class: 'fg-fo' }, fore, ...twinkles(fore))] : []),
+    h('span', { class: 'fg-pt' }, up, ...twinkles(up)), h('span', { class: 'fg-wa', style: waveO ? `transform-origin:${waveO}` : undefined }, wave, ...twinkles(wave)));
   lay.append(...back);
   // One motion per layer (motion engine pass 2026-11-19): a CSS loop and a scripted move on the same element, or two
   // moves on the same one, push all of its motion onto the main thread (the chest lagged on slow phones). So the idle
@@ -249,12 +245,30 @@ export interface Actor {
   encourage(): void;
   /** Hands on the hips, chin up (a new league, a level). */
   proud(): void;
+  /** Hand at the chin, head tilted (a hint, loading). */
+  think(): void;
+  /** Hands up beside the face (a rare prize). */
+  surprised(): void;
+  /** Hand on the heart and a bow (a greeting, a friend). */
+  salam(): void;
+  /** Both hands raised in du'a, the head bowed. */
+  dua(): void;
 }
 
 /** How the character looks on Me at this moment of the day (owner idea 2026-11-10, "reacts to your day"):
  *  after a page counted today it holds the mushaf; at night it sits by its lantern, and once the bedtime du'a
  *  is said it dozes; in the morning it stretches when it first appears. */
 export type DayMode = 'morning' | 'reading' | 'night' | 'asleep' | 'day';
+/** A du'a or adhkar session said in full in the last three minutes (adhkar.ts): the character on Goals / Me raises
+ *  its hands in du'a once when you come back. Read once, then forgotten. */
+export function duaJustSaid(): boolean {
+  try {
+    const t = Number(sessionStorage.getItem('duaSaid') || 0);
+    if (!t) return false;
+    sessionStorage.removeItem('duaSaid');
+    return Date.now() - t < 180e3;
+  } catch { return false; }
+}
 export function dayLook(code: string | null, o: { read: boolean; bedtime: boolean; now?: Date }): { code: string | null; mode: DayMode } {
   const f = parse(code);
   if (!f) return { code, mode: 'day' };
@@ -292,6 +306,8 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
   const f = parse(code);
   if (!f) return null;
   const el = h('span', { class: `fg-actor ${cls}`, 'aria-hidden': 'true' });
+  // Each actor's eyes dart on their own clock, so two characters side by side never look round together.
+  el.style.setProperty('--dart', `${(-Math.random() * 11.6).toFixed(2)}s`);
   el.innerHTML = figureSvg(f, { actor: true });
   layer(el);
   rest(el);
@@ -311,9 +327,16 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
     clearTimeout(armsT);
     armsT = window.setTimeout(() => poseClass(el, c, false), ms);
   };
-  // The rig (rig.ts): arms that swing and bend, a body that squashes and settles; calm, one beat (owner 2026-11-15).
-  const rig = (g: Gesture) => !!el.querySelector('.fg-rg') && gesture(el, g, (xp, ms) => face(xp as Xp | null, ms)) > 0;
+  // The feelings (rig.ts): drawn poses reached pose to pose on springs; calm, one beat (owner 2026-11-15, 2026-12-01).
+  // Only the user's own character has a personality; everyone else's acts Calm.
+  const mine = code === myFigureCode();
+  const rig = (g: Gesture) => gesture(el, mine ? acted(g, persona()) : g, { fig: f, persona: mine ? persona() : 'calm', face: (xp, ms) => face(xp as Xp | null, ms) }) > 0;
   const quiet = () => document.documentElement.classList.contains('reciting');
+  /** A feeling, or during a recitation only a nod (the character is listening). */
+  const feel = (g: Gesture, fallback: () => void) => {
+    if (quiet()) { nod(el, 3); return; }
+    if (!rig(g)) fallback();
+  };
   const api: Actor = {
     el,
     hop: (k = 0.5) => hop(el, 10 + 22 * k, 480 + 160 * k, false),
@@ -331,17 +354,15 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
       pose('waving', ms);
       nod(el, 3);
     },
-    happy() {
-      if (quiet()) { nod(el, 3); return; }
-      if (!rig('happy')) { face('happy', 1200); hop(el, 12, 480, false); }
-    },
+    happy() { feel('happy', () => { face('happy', 1200); hop(el, 12, 480, false); }); },
     encourage() {
       if (quiet() || !rig('encourage')) api.sink();
     },
-    proud() {
-      if (quiet()) { nod(el, 3); return; }
-      if (!rig('proud')) { face('proud', 1800); hop(el, 14, 520, false); }
-    },
+    proud() { feel('proud', () => { face('proud', 1800); hop(el, 14, 520, false); }); },
+    think() { feel('think', () => face('think', 1800)); },
+    surprised() { feel('surprised', () => { face('wow', 1200); hop(el, 10, 420, false); }); },
+    salam() { feel('salam', () => { face('peace', 1600); nod(el, 6); }); },
+    dua() { feel('dua', () => face('dua', 2200)); },
     lean(dir) {
       const { lean: act, tx } = parts(el);
       if (!act || reduced()) return;
@@ -439,5 +460,9 @@ export function lightActor(cls = '', code: string | null = myFigureCode()): Acto
     happy() { jump(12, 480); },
     encourage() { tilt(-5, 900); },
     proud() { jump(14, 520); },
+    think() { tilt(4, 1100); },
+    surprised() { jump(10, 420); },
+    salam() { tilt(0, 1200, 2); },
+    dua() { tilt(0, 1600, 2); },
   };
 }

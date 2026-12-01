@@ -56,7 +56,7 @@ export async function openHifzFlow(first = false) {
   const promise = () => (left(surahsOf()).some((x) => x.ayat) ? lt('learn.hg.promise', { scope: scopeName(), date: dateFor(mins), n: mins }) : lt('learn.ht.held', { scope: scopeName() }));
   const chunkLabel = (c: ChunkSize) => (c === 'half' ? lt('learn.chunkHalf') : c === 'page' ? lt('learn.chunkPage') : lt(c === 1 ? 'learn.chunk1' : 'learn.chunkN', { n: c }));
 
-  const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 1 }));
+  const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 0 }));
   const bar = h('span', { class: 'ob-fill' });
   const back = h('button', { class: 'ob-back', 'aria-label': t('common.back') }, icon('back', 24));
   const close = h('button', { class: 'ob-back', 'aria-label': t('common.close') }, icon('close', 22));

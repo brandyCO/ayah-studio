@@ -615,8 +615,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
         requestAnimationFrame(() => requestAnimationFrame(() => {
           if (done) return;
           nr?.cheer();
-          me?.cheer(epic ? 3000 : 2200);
-          if (epic) me?.face('star', 3000);
+          if (epic) { me?.surprised(); later(1450, () => me?.cheer(2400)); } else me?.cheer(2200);
         }));
       });
       if (epic) later(260, () => fx?.burst(b.left + b.width / 2 - k.left, b.top + b.height * 0.42 - k.top, 50 + epic * 20, 1.1));
