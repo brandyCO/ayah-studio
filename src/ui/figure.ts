@@ -1878,6 +1878,18 @@ function regionOf(P: Plan, pts: number[][], pad: number): [number, number, numbe
   const x0 = Math.floor(Math.min(...xs) - p), y0 = Math.floor(Math.min(...ys) - p);
   return [x0, y0, Math.ceil(Math.max(...xs) + p) - x0, Math.ceil(Math.max(...ys) + p) - y0];
 }
+/** What the bendy player needs to draw a character's arms as soft hoses (box units): the shoulders, where the hands
+ *  rest, the sleeve, its shade and the skin, the widths, the neck, and a hijab's cape (u units, `u2b` to the box). */
+export function bendyRig(f: Fig) {
+  const P = plan(f), k = sleeve(f);
+  return {
+    kid: P.kid, sh: [-1, 1].map((sd) => toBox(P, shoulder(P, sd))), rest: [-1, 1].map((sd) => toBox(P, [sd * P.rest[0], P.rest[1]])),
+    len: Math.hypot(P.rest[0] - P.sh[0], P.rest[1] - P.sh[1]) * K, sleeve: k[0], shade: k[1], skin: SKIN[f.skin][0],
+    w: 38 * K, ws: 46 * K, r: 25 * K, u2b: [K, 0, 0, K, 100, P.hy] as [number, number, number, number, number, number],
+    cape: capeHead(f) ? capeD(f.wrap === 1) : null, torso: torsoD(P), mount: rides(f) ? ANIMALS[f.pet]!.back! : null,
+    face: [100, P.hy + 7 * K, 51 * K],
+  };
+}
 /** A pose's jointed arms, for rig.ts (made the first time a pose plays on a character). `one`: only the free left
  *  arm acts (something is held in the right hand, which stays as drawn). */
 export function poseRig(f: Fig, name: PoseName, one = false): PoseRig {
@@ -1984,8 +1996,8 @@ export function ridePlan(f: Fig) {
   const R = k ? .64 : .58, ay = k ? 214 : 212;
   return { camel, ms, mx, R, ay, tx: n2(X - 100 * R), ty: n2(Y - ay * R), X, Y };
 }
-/** The mount under its rider (`.fg-mount`), and in front of the rider its near side (`.fg-rf`): the saddle's front
- *  roll over the rider's hips and the rider's leg down to the stirrup. */
+/** The mount under its rider (`.fg-mount`), and in front of the rider its near side (`.fg-rf`): the robe draped over
+ *  the saddle from the lap (it hides where the rider is cut) and the rider's leg down to the stirrup. */
 function rideParts(f: Fig, r: ReturnType<typeof ridePlan>): { back: string; front: string } {
   const A = ANIMALS[f.pet]!;
   if (!rideCache.has(f.pet)) rideCache.set(f.pet, A.art(true));
@@ -2002,8 +2014,6 @@ function rideParts(f: Fig, r: ReturnType<typeof ridePlan>): { back: string; fron
     + `<polyline points="${pts}" fill="none" stroke="${robe}" stroke-width="${n2(44 * kd)}" stroke-linecap="round" stroke-linejoin="round"/>`
     + `<path d="M${sx + 10},${sy + L + 22} L${sx + 12},${sy + L + 30} H${sx + 52} L${sx + 54},${sy + L + 22}" fill="none" stroke="#c99a3a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`
     + `<path d="M${sx + 6},${sy + L + 22} Q${sx + 8},${sy + L - 4} ${sx + 30},${sy + L - 2} Q${sx + 54},${sy + L} ${sx + 56},${sy + L + 22} Z" fill="#4a3428"/>`;
-  const roll = r.camel ? rr(sx - 46, sy - 14, 92, 26, 13, '#8A4B24') + rr(sx - 46, sy - 14, 92, 8, 4, '#A8653A')
-    : rr(sx - 50, sy - 12, 100, 26, 13, '#8A4B24') + rr(sx - 50, sy - 12, 100, 8, 4, '#A8653A');
   // The reins, from the rider's hands to the bit (the halter on a camel), sagging a little; in box units.
   const P = plan(f), kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
   const bit = r.camel ? [189, -363] : [181, -239];
@@ -2021,7 +2031,7 @@ function rideParts(f: Fig, r: ReturnType<typeof ridePlan>): { back: string; fron
     + ` Q${n2(X + hw + 1)},${n2(Y + D * .4)} ${n2(X + hw)},${n2(Y - 8)} Z`;
   const skirt = `<path d="${sk}" fill="${robeD}" transform="translate(1.2 1.8)"/><path d="${sk}" fill="${robe}"/>`
     + `<path d="M${n2(X - hw * .4)},${n2(Y + 1)} Q${n2(X - hw * .45)},${n2(Y + D * .55)} ${n2(X - hw * .62)},${n2(Y + D)}" fill="none" stroke="${robeD}" stroke-width="1.3" stroke-linecap="round" opacity=".5"/>`;
-  const front = `<g class="fg-rf" data-t="${r.mx} ${r.ms} ${r.ms}">${skirt}<g transform="${t}">${roll}${leg}</g><g class="fg-rn">${reins}</g></g>`;
+  const front = `<g class="fg-rf" data-t="${r.mx} ${r.ms} ${r.ms}">${skirt}<g transform="${t}">${leg}</g><g class="fg-rn">${reins}</g></g>`;
   return { back, front };
 }
 
@@ -2048,7 +2058,7 @@ export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: bo
   const actG = `<g class="fg-act"><g class="fg-bob">${body}${head}${fore}${act}</g></g>`;
   if (o.ride && rides(f)) {
     const r = ridePlan(f), m = rideParts(f, r), cid = `fg-rc${r.ay}`;
-    // The rider, cut at its seat (the saddle's roll hides the edge); `data-r` lets an actor move it on a layer instead.
+    // The rider, cut at its seat (the draped robe hides the edge); `data-r` lets an actor move it on a layer instead.
     return `${open}<defs><clipPath id="${cid}"><rect x="-60" y="-80" width="320" height="${r.ay + 80}"/></clipPath></defs>${backLight(f)}${m.back}`
       + `<g class="fg-rider" transform="translate(${r.tx} ${r.ty}) scale(${r.R})" data-r="${r.tx} ${r.ty} ${r.R} ${r.ay}"><g clip-path="url(#${cid})">${actG}</g></g>${m.front}</svg>`;
   }

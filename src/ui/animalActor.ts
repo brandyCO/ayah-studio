@@ -104,7 +104,7 @@ export function animalLayer(svg: SVGSVGElement, g: Element, cls: string, ride = 
 
 // ---------- riding: the mount, the rider on it, the near side in front -------------------------------------------------
 export interface Ride { kind: string; mount: HTMLElement; front: HTMLElement; reins: HTMLElement | null; tx: number; ty: number; R: number; ay: number; rear: string }
-/** Takes a riding drawing apart (figure.ts `figureSvg(…, { ride })`): the mount onto its layers, the saddle's roll with
+/** Takes a riding drawing apart (figure.ts `figureSvg(…, { ride })`): the mount onto its layers, the draped robe with
  *  the rider's leg and the reins onto theirs, and the rider's own group unwrapped (its placement moves onto an HTML layer,
  *  `rideGroup()`), so the character's layers are built from it as for anyone standing. */
 export function rideTake(svg: SVGSVGElement): Ride | null {

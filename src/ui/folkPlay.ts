@@ -14,7 +14,7 @@ export interface Part { bm: Img; x: number; y: number; w: number; h: number }
 export interface EyesPart { whole?: Part; white?: Part; pupil?: Part; lid?: Part; blink: boolean; c: [number, number]; s: [number, number] }
 export interface ArmPart extends Part { o: [number, number] }
 /** A ridden mount's pieces (folkDraw.ts `rideKit()`): what the gait moves (legs, head, tail…) each about its point `o`,
- *  the runs between them, in drawing order; its ground shadow; the near side (the saddle's roll, the rider's leg) and the
+ *  the runs between them, in drawing order; its ground shadow; the near side (the draped robe, the rider's leg) and the
  *  reins; the rider's place [x, y, scale, seat line]; the points it rocks, tosses its head and rears about; its hooves. */
 export interface RideItem { k: 'run' | 'h' | 't' | 'g' | 'w' | 'q'; p: Part | null; o?: [number, number]; leg?: number }
 export interface RideKit {
@@ -268,7 +268,7 @@ const env = (t: number, a: number, b: number, r: number) => (t < a || t > b ? 0 
 const bump = (t: number, a: number, b: number) => (t < a || t > b ? 0 : ss((t - a) / ((b - a) / 2)) * (1 - ss((t - (a + b) / 2) / ((b - a) / 2))));
 /** A ridden horse's canter at t seconds into its 6.4 s cycle (five strides, a stand, a toss of the head): the body's bob
  *  (units) and rock, each leg, the head, the tail, the rider's bob and lean. A camel's slow sway in its 7.2 s. */
-function gait(kind: string, t: number) {
+export function gait(kind: string, t: number) {
   if (kind === 'camel') {
     const T = 7.2, P = 1.8, tt = t % T, w = (ph = 0) => Math.sin(2 * Math.PI * (tt / P - ph));
     const cb = (x: number) => -0.45 * (1 - Math.cos((4 * Math.PI * x) / P));
@@ -285,7 +285,7 @@ function gait(kind: string, t: number) {
   };
 }
 /** A hoof's puff of dust at t seconds: [opacity, scale, drift] (back hoof beats at k·0.8 + .02, front at k·0.8 + .42). */
-function dust(t: number, back: boolean): [number, number, number] {
+export function dust(t: number, back: boolean): [number, number, number] {
   const T = 6.4, tt = t % T;
   for (let k = back ? 1 : 0; k < 5; k++) {
     const t0 = k * 0.8 + (back ? 0.02 : 0.42);
@@ -755,7 +755,7 @@ export class Folk {
       this.part(it.p); ctx.restore();
     }
     ctx.restore();
-    // The rider in the saddle (cut at the seat, which the saddle's roll covers), bobbing and leaning with the gait.
+    // The rider in the saddle (cut at the seat, which the draped robe covers), bobbing and leaning with the gait.
     const [tx, ty, R, ay] = K.at;
     ctx.save();
     ctx.translate(tx, ty); ctx.scale(R, R);
