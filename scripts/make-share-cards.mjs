@@ -118,7 +118,7 @@ function frame(pal, inner, n) {
   const g = 'linear-gradient(160deg, ' + pal.join(', ') + ')';
   return '<div style="position:absolute;inset:0;background:' + g + '"></div><div class="glow"></div>' + STAR +
     '<span class="spark" style="left:1080px;top:118px">✦</span><span class="spark" style="left:96px;top:520px;font-size:18px;color:#fff">✦</span>' +
-    '<header><img src="/icon-b-192.png" alt=""><b>Ayah Studio</b>' + (n ? sn(n, 'sn') : '') + '</header>' + inner;
+    '<header><img src="/icon-a-192.png" alt=""><b>Ayah Studio</b>' + (n ? sn(n, 'sn') : '') + '</header>' + inner;
 }
 const fits = (box) => box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1;
 /** Draws one card; returns which layout it took. */
@@ -130,7 +130,7 @@ window.draw = async (card) => {
   await document.fonts.load('700 40px NotoAr', 'ا');
   if (card.type === 'kind') {
     c.innerHTML = frame(card.pal, '', 0).replace(/<header>.*<\\/header>/, '') +
-      '<div class="kind"><img src="/icon-b-512.png" alt=""><div><h1>' + esc(card.en) + '</h1><h2>' + esc(card.ar) + '</h2><p>Ayah Studio · Quran together</p></div></div>';
+      '<div class="kind"><img src="/icon-a-512.png" alt=""><div><h1>' + esc(card.en) + '</h1><h2>' + esc(card.ar) + '</h2><p>Ayah Studio · Quran together</p></div></div>';
     return 'kind';
   }
   if (card.type === 'surah') {
