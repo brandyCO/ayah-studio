@@ -700,17 +700,40 @@ export const journeyHooks = {
   putOther: (device: string, o: Other) => putOther(device, o),
   own: (): State => load(),
   /** The own journey was joined with what the cloud held: counted again, settled again, saved. */
-  ownChanged: () => { ver++; const s = load(); resettle(); if (!s.settled) save(); },
+  ownChanged: () => { ver++; if (batching) { ownDirty = true; return; } ownFlush(); },
 };
 export type { DayRec, State, Other };
 
 /** Another device's journey as kept here (cloud/syncDocs.ts adds a part to it). */
 export const otherJourney = (device: string): Other | undefined => loadOthers()[device];
 
+// A sync round's pull merges many parts at once (14 a device a year, every install the account ever had):
+// saving, settling and announcing after each made the first sync of a big account freeze the page for seconds
+// (owner report 2026-12-01: 8 devices, 11 s at 6x CPU, the back button dead). Inside `batchOthers()` the parts
+// are joined in memory and saved, settled and announced once at the end.
+let batching = 0, batchDirty = false, ownDirty = false;
+function ownFlush() { const s = load(); resettle(); if (!s.settled) save(); }
+export async function batchOthers<T>(fn: () => Promise<T>): Promise<T> {
+  batching++;
+  try { return await fn(); } finally {
+    if (--batching === 0) {
+      if (ownDirty) { ownDirty = false; ownFlush(); }
+      if (batchDirty) { batchDirty = false; flushOthers(); }
+    }
+  }
+}
+
 function putOther(device: string, o: Other): boolean {
   const all = loadOthers();
   if (JSON.stringify(all[device]) === JSON.stringify(o)) return false;
   all[device] = o;
+  if (batching) { batchDirty = true; ver++; return true; }
+  flushOthers();
+  return true;
+}
+
+function flushOthers() {
+  const all = loadOthers();
   try {
     localStorage.setItem(OTHERS, JSON.stringify(all));
   } catch {
@@ -721,7 +744,6 @@ function putOther(device: string, o: Other): boolean {
   resettle();
   window.dispatchEvent(new Event('journey-changed'));
   window.dispatchEvent(new Event('readlog-changed'));
-  return true;
 }
 
 /** Today's missed days were settled before the other devices' days arrived (the app opens before the

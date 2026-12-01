@@ -3,7 +3,7 @@
 import { bookmarkRecords, mergeBookmarks } from '../data/bookmarks';
 import { deleteDraft, deletedDrafts, getDraft, listDrafts, saveDraft } from '../data/drafts';
 import { loadReflections, mergeReflection, reflectionRecords } from '../data/reflections';
-import { journeyRecord, otherJourney, keptFrom } from '../data/journey';
+import { batchOthers, journeyRecord, otherJourney, keptFrom } from '../data/journey';
 import { mergeJourney, mergeOwnJourney } from '../data/journeyMerge';
 import { dayKey } from '../data/readLog';
 import { goalsRecord, mergeGoals } from '../data/goals';
@@ -15,10 +15,18 @@ import type { Kind, Meta, Row } from './sync';
 export { kv };
 
 // --- merging what other devices wrote ---
-export async function applyRemote(rows: Row[], meta: Meta): Promise<boolean> {
+export function applyRemote(rows: Row[], meta: Meta): Promise<boolean> {
+  return batchOthers(() => applyRows(rows, meta));
+}
+// A pull can hold hundreds of rows: the page gets the main thread back every ~12 ms, so a tap or the back button
+// is never held up for the whole merge.
+const breather = () => new Promise<void>((r) => setTimeout(r, 0));
+async function applyRows(rows: Row[], meta: Meta): Promise<boolean> {
   await loadReflections();
   let prefsChanged = false, kvChanged = false;
+  let slice = performance.now();
   for (const r of rows) {
+    if (performance.now() - slice > 12) { await breather(); slice = performance.now(); }
     const key = `${r.kind}/${r.id}`;
     // One row that cannot be merged (an older or newer app's shape) must never stop the rest syncing.
     try {
