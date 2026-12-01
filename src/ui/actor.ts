@@ -11,6 +11,9 @@ import { own, reduced } from './juice';
 import { sfx } from './sfx';
 import { acted, gesture, type Gesture } from './rig';
 import { persona } from '../data/persona';
+import { hijriDate } from '../data/hijri';
+import { nightTimes } from '../data/nightCalm';
+import { maghribOf } from '../data/rankDay';
 import './figure.css';
 
 /** The character this device last saved (kept by setFigure in together/ranks.ts). */
@@ -275,7 +278,24 @@ export interface Actor {
 /** How the character looks on Me at this moment of the day (owner idea 2026-11-10, "reacts to your day"):
  *  after a page counted today it holds the mushaf; at night it sits by its lantern, and once the bedtime du'a
  *  is said it dozes; in the morning it stretches when it first appears. */
-export type DayMode = 'morning' | 'reading' | 'night' | 'asleep' | 'day';
+export type DayMode = 'morning' | 'reading' | 'night' | 'asleep' | 'day' | 'suhoor' | 'iftar' | 'qadr';
+/** Ramadan's quiet moments (seasons phase 4, owner go 2026-12-01): at suhoor, the last hour and a half before Fajr, a
+ *  sleepy smile over a glass of water; at Maghrib, for 45 minutes, the fast broken with a date, eyes closed; on the odd
+ *  nights of the last ten, after Isha, sitting still in du'a. Faces are held by Me (`a.face(…, 0)`), nothing jumps. */
+export const QUIET_MODES: readonly DayMode[] = ['night', 'asleep', 'suhoor', 'iftar', 'qadr'];
+function ramadanMode(now: Date, bedtime: boolean): 'suhoor' | 'iftar' | 'qadr' | null {
+  const h = hijriDate(now);
+  if (h?.month !== 9) return null;
+  const ms = now.getTime(), { fajr, isha } = nightTimes(now);
+  if (ms >= fajr - 100 * 60e3 && ms < fajr) return 'suhoor';
+  const dk = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const mg = maghribOf(dk).getTime();
+  if (ms >= mg && ms < mg + 45 * 60e3) return 'iftar';
+  // The night of the 21st begins at the Maghrib of the 20th.
+  const night = ms >= mg ? h.day + 1 : ms < fajr ? h.day : 0;
+  if (!bedtime && night >= 21 && night <= 29 && night % 2 && (ms >= isha || ms < fajr)) return 'qadr';
+  return null;
+}
 /** A du'a or adhkar session said in full in the last three minutes (adhkar.ts): the character on Goals / Me raises
  *  its hands in du'a once when you come back. Read once, then forgotten. */
 export function duaJustSaid(): boolean {
@@ -289,7 +309,12 @@ export function duaJustSaid(): boolean {
 export function dayLook(code: string | null, o: { read: boolean; bedtime: boolean; now?: Date }): { code: string | null; mode: DayMode } {
   const f = parse(code);
   if (!f) return { code, mode: 'day' };
-  const hr = (o.now ?? new Date()).getHours();
+  const now = o.now ?? new Date();
+  const hr = now.getHours();
+  const rm = ramadanMode(now, o.bedtime);
+  if (rm === 'suhoor') return { code: encode(normalize({ ...f, pose: 1, hold: 20 })), mode: rm };
+  if (rm === 'iftar') return { code: encode(normalize({ ...f, pose: 1, hold: 11 })), mode: rm };
+  if (rm === 'qadr') return { code: encode(normalize({ ...f, pose: 1, hold: 4 })), mode: rm };
   const night = hr >= 21 || hr < 4;
   if (night) {
     const g = normalize({ ...f, pose: 1, hold: o.bedtime ? f.hold === 3 ? 0 : f.hold : 5 });

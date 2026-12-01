@@ -19,6 +19,12 @@ export function isCalm(now = new Date()): boolean {
   return ms >= isha || ms < fajr;
 }
 
+/** Today's Fajr and Isha (ms), from the prayer settings kept for the day, else 04:30 and 21:00. */
+export function nightTimes(now = new Date()): { fajr: number; isha: number } {
+  const t = kept(now);
+  return { fajr: t?.fajr ?? at(now, 4, 30), isha: t?.isha ?? at(now, 21, 0) };
+}
+
 let timer = 0;
 /** Keeps `html.calm` in step with the night; asks for today's prayer times once a day. */
 export function watchCalm() {

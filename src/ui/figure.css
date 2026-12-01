@@ -85,6 +85,7 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 .fb-pgrid .fb-art { width: 118px; height: 112px; overflow: visible; }
 .fb-pgrid .fb-art svg { height: 112px; }
 .fb-how { color: var(--fb-muted); font-size: 12px; font-weight: 700; text-align: center; line-height: 1.25; padding: 0 4px; }
+.fb-year { align-self: center; font-size: 10.5px; font-weight: 900; letter-spacing: .02em; color: #8a6414; background: #fff3cf; border: 1.5px dashed #e0b44a; border-radius: 6px; padding: 1px 6px; transform: rotate(-3deg); white-space: nowrap; }
 .fb-tile.on .fb-how { color: var(--fb-fg); }
 .fb-tile.on .fb-name { color: var(--fb-fg); }
 .fb-price { position: absolute; top: 4px; right: 4px; font-size: 11px; font-weight: 900; color: #2a1c00; background: #ffc533; border-radius: 999px; padding: 1px 6px; }

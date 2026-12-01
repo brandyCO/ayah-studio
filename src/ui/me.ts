@@ -2,6 +2,7 @@
 // dhikr, morning adhkar), today's prayer times, honest stats (this week against last week, month, all
 // time), milestone badges, My library. Its settings (reading time per page, prayer method and lock
 // screen, dhikr reminders) live on #/me/settings, with the way on to the app's menu.
+import { hijriDate } from '../data/hijri';
 import { richIcon } from './richIcon';
 import { levelLabel, levelOf, myXp } from '../data/xp';
 import { icon } from './icons';
@@ -514,13 +515,19 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         m.poseClass(a.el, 'sleepy', true);
         a.el.append(...['z', 'z', 'Z'].map((z, i) => h('i', { class: 'fg-z', style: `--i:${i}` }, z)));
       }
+      // Ramadan's quiet moments hold their face: sleepy over the suhoor water, eyes closed over the first date, in du'a on
+      // the odd nights of the last ten. Taps only nod; no cheering on those nights.
+      const still = look.mode === 'asleep' || look.mode === 'suhoor' || look.mode === 'iftar' || look.mode === 'qadr';
+      if (look.mode === 'suhoor') a.face('sleepy', 0);
+      else if (look.mode === 'iftar') a.face('peace', 0);
+      else if (look.mode === 'qadr') a.face('dua', 0);
       // A tap greets you, then opens your own profile (owner 2026-11-26; the Room button stays on the card). Signed
       // out or not in the ranks yet, it goes into the room as before. The page itself is built ahead, hidden, in a quiet
       // moment before the tap (friends.ts prepareMyProfile), and comes right after the greeting starts (owner
       // 2026-11-30: "opening the profile from the character is slow"; it waited 380 ms for the wave).
       if (account()) whenQuiet(() => { void import('./room').catch(() => {}); void import('./friends').then((f) => f.prepareMyProfile()).catch(() => {}); }, 1500);
       a.el.addEventListener('click', () => {
-        if (look.mode === 'asleep') a.nod(); else a.wave();
+        if (still) a.nod(); else a.wave();
         haptic(8);
         const page = account() ? import('./friends') : null;
         setTimeout(() => {
@@ -531,14 +538,16 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       });
       hero.append(a.el);
       // Me kept alive between tab taps (main.ts): it greets you again each time you come back to it.
-      root.addEventListener('screen-shown', () => setTimeout(() => { if (a.el.isConnected) (m.duaJustSaid() ? a.dua() : look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()); }, 250));
+      root.addEventListener('screen-shown', () => setTimeout(() => { if (a.el.isConnected) (still ? a.nod() : m.duaJustSaid() ? a.dua() : look.mode === 'night' ? a.nod() : a.wave()); }, 250));
       // Late at night (before the bedtime du'a) a big sleepy stretch; dozing after it, only a nod.
       const late = look.mode === 'night' && (new Date().getHours() >= 22 || new Date().getHours() < 4);
-      setTimeout(() => (cheer ? a.cheer() : m.duaJustSaid() ? a.dua() : look.mode === 'morning' || late ? a.stretch() : look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()), 600);
+      // Eid (1–3 Shawwal, 10–13 Dhul Hijjah) is the one time of the year the character celebrates when it first appears.
+      const hd = hijriDate(new Date()), eid = !!hd && ((hd.month === 10 && hd.day <= 3) || (hd.month === 12 && hd.day >= 10 && hd.day <= 13));
+      setTimeout(() => (still ? a.nod() : cheer || eid ? a.cheer() : m.duaJustSaid() ? a.dua() : look.mode === 'morning' || late ? a.stretch() : look.mode === 'night' ? a.nod() : a.wave()), 600);
       // It reacts to how today is going (front-end backlog): proud once the flame is lit by reading, a look over at
       // the flame in the evening while it still waits, and calm (never sad) when the flame went out.
       setTimeout(() => {
-        if (!a.el.isConnected || look.mode === 'asleep') return;
+        if (!a.el.isConnected || still) return;
         const st = streak();
         const lit = litMinutes(), hr = new Date().getHours();
         // Saved late in the evening: a hand wipes the forehead (phase 2 feelings, owner go 2026-12-01).

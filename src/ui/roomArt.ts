@@ -413,8 +413,8 @@ const along = (t: number): [number, number] => {
   return [k * k * a[0] + 2 * k * u * b[0] + u * u * c[0], k * k * a[1] + 2 * k * u * b[1] + u * u * c[1]];
 };
 /** The season's touches: Ramadan lanterns and a crescent in the window, Eid pennants and lights, Dhul Hijjah pennants. */
-export function seasonArt(season: string | null, night: boolean, still: boolean): { top: string; window: string } {
-  if (!season) return { top: '', window: '' };
+export function seasonArt(season: string | null, night: boolean, still: boolean, ram: { iftar?: boolean; ten?: number } = {}): { top: string; window: string; room: string } {
+  if (!season) return { top: '', window: '', room: '' };
   const line = '<path d="M0 3Q80 24 160 6Q240 24 320 3" stroke="#6a4a2a" stroke-width="1.2" fill="none" opacity=".8"/>';
   const n = 13, pts = Array.from({ length: n }, (_, i) => along((i + 0.5) / n));
   if (season === 'ramadan') {
@@ -426,7 +426,7 @@ export function seasonArt(season: string | null, night: boolean, still: boolean)
         <path d="M${x - 3.5} ${y + 4}L${x} ${y + 1.5}L${x + 3.5} ${y + 4}Z" fill="${c2}"/>${two(b, c1, c2, -.6, -.6)}<path d="M${x - 2} ${y + 6}H${x + 2}V${y + 11}H${x - 2}Z" fill="#fff6c9" opacity=".85"/>`;
     }).join('');
     const cres = `<path d="M45 33V42" stroke="#f2c94c" stroke-width=".9"/><path d="M40 50a7 7 0 1 0 10 -7a5.4 5.4 0 1 1 -10 7z" fill="#ffd25e"/><path d="${starPath(53, 45, 2.6, 1.1, 5)}" fill="#ffd25e"/>`;
-    return { top: `${line}${lamps}`, window: cres };
+    return { top: `${line}${lamps}`, window: (night && (ram.ten ?? 0) >= 21 ? tenSky(ram.ten!, still) : '') + cres, room: ram.iftar ? iftarSpread(night) : '' };
   }
   const cols = season === 'hajj' ? ['#ffffff', '#3dbf7a'] : ['#ff7a8a', '#ffd25e', '#3dd1ad', '#8a7af0'];
   const flags = pts.map(([x, y], i) => `<path d="M${x - 5} ${y}L${x + 5} ${y + 0.5}L${x} ${y + 10}Z" fill="${cols[i % cols.length]}" stroke="${mix(cols[i % cols.length], -0.3)}" stroke-width=".6"/>`).join('');
@@ -435,7 +435,72 @@ export function seasonArt(season: string | null, night: boolean, still: boolean)
     const tw = still ? '' : `<animate attributeName="opacity" values=".35;1;.35" dur="${1.8 + (i % 5) * 0.35}s" begin="${(i % 7) * 0.25}s" repeatCount="indefinite"/>`;
     return `<circle cx="${x.toFixed(1)}" cy="${(y + 1.5).toFixed(1)}" r="1.4" fill="#fff4c4">${tw}</circle>`;
   }).join('');
-  return { top: `${line}${flags}${lights}`, window: '' };
+  // Eid: three wrapped gifts on the floor; the first ten days of Dhul Hijjah: golden morning light through the window.
+  const room = season === 'hajj' ? (night ? '' : `<path d="M33 60L95 54L170 196H60Z" fill="#ffe1a0" opacity=".14"/>`) : eidGifts();
+  return { top: `${line}${flags}${lights}`, window: '', room };
+}
+/** Three wrapped Eid gifts on the floor, ribbons and bows. */
+function eidGifts(): string {
+  const box = (x: number, y: number, w: number, hh: number, c: string, r: string) =>
+    `<ellipse cx="${x + w / 2}" cy="${y + hh + 1}" rx="${w * .62}" ry="2.4" fill="url(#rmsh)"/>` + two(`M${x} ${y}h${w}v${hh}h${-w}z`, c, mix(c, -0.22), -.6, -.6)
+    + `<path d="M${x + w / 2} ${y}v${hh}M${x} ${y + hh * .4}h${w}" stroke="${r}" stroke-width="${(w * .14).toFixed(1)}"/>`
+    + `<path d="M${x + w / 2} ${y}q${-w * .32} ${-w * .3} ${-w * .3} 0q${w * .08} ${w * .1} ${w * .3} 0zM${x + w / 2} ${y}q${w * .32} ${-w * .3} ${w * .3} 0q${-w * .08} ${w * .1} ${-w * .3} 0z" fill="${r}"/>`;
+  return box(150, 176, 15, 13, '#ff7a8a', '#ffe08a') + box(167, 170, 18, 19, '#3dd1ad', '#fff4c4') + box(187, 180, 12, 9, '#8a7af0', '#ffd25e');
+}
+/** The days of the Hijri year that touch the room without a season set (seasons phase 4): the new year's calendar on the
+ *  wall (1–3 Muharram), a calm sea in the window on Ashura (9–10 Muharram), and the full moon of the White Days (13–15 of
+ *  each month) at night. Still pictures only. */
+export function hijriDayArt(id: 'newyear' | 'ashura' | 'white' | null, night: boolean): { window: string; wall: string } {
+  if (id === 'white') return { window: night ? `<circle cx="78" cy="52" r="15" fill="url(#rmglow)"/><path d="${circlePath(78, 52, 9.6)}" fill="#fff6d6"/><path d="${circlePath(75, 49, 2)}" fill="#efe2b8"/><path d="${circlePath(81.4, 55, 1.4)}" fill="#efe2b8"/>` : '', wall: '' };
+  if (id === 'ashura') {
+    const sea = night ? ['#2a3f8a', '#1a2a66'] : ['#5fb6e8', '#2f86c8'];
+    return { window: `<path d="M33 80H95V98H33Z" fill="${sea[0]}"/><path d="M33 86H95V98H33Z" fill="${sea[1]}"/><path d="M38 84h10M58 89h14M80 84h9M44 93h12" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".55"/>`, wall: '' };
+  }
+  if (id === 'newyear') {
+    // A paper calendar on a nail: a green header with a gold crescent, rows of days, the first one ringed.
+    let g = `<circle cx="60" cy="108" r="1.2" fill="#6a4a2a"/><path d="M60 108L54 113M60 108L66 113" stroke="#6a4a2a" stroke-width=".6"/>`
+      + two('M50 113H70V136H50Z', '#fffaf0', '#e2d6bd', -.6, -.6) + two('M50 113H70V119H50Z', '#2fa37a', '#1f7a5a', 0, -.6)
+      + `<path d="M61.6 114.2a2.6 2.6 0 1 0 0 3.6a2 2 0 1 1 0 -3.6z" fill="#ffd25e"/>`;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) g += `<rect x="${52.4 + c * 3.4}" y="${122 + r * 4.2}" width="2.2" height="2.2" rx=".5" fill="${r === 0 && c === 0 ? '#e0533a' : '#c9b99a'}"/>`;
+    return { window: '', wall: g + `<circle cx="53.5" cy="123.1" r="2.4" fill="none" stroke="#e0533a" stroke-width=".7"/>` };
+  }
+  return { window: '', wall: '' };
+}
+/** The last ten nights in the window (night 21 → 30): the sky a little deeper each night, and more stars, brighter. */
+function tenSky(n: number, still: boolean): string {
+  const k = Math.min(9, Math.max(0, n - 21));
+  let g = `<path d="M33 98V54Q33 33 64 33Q95 33 95 54V98Z" fill="#070618" opacity="${(0.08 + k * 0.025).toFixed(3)}"/>`;
+  const count = 6 + k * 2;
+  for (let i = 0; i < count; i++) {
+    const x = 36 + ((i * 41 + 7) % 56), y = 37 + ((i * 29 + 11) % 58);
+    if (x < 58 && y < 60) continue; // the crescent's corner
+    if (Math.hypot(x - 78, y - 52) < 12) continue; // the moon
+    const r = 0.9 + ((i * 7) % 5) * 0.22 + k * 0.05, o = Math.min(1, 0.5 + k * 0.055 + (i % 3) * 0.08);
+    const tw = still || i % 4 ? '' : `<animate attributeName="opacity" values="${(o * .5).toFixed(2)};${o.toFixed(2)};${(o * .5).toFixed(2)}" dur="${3 + (i % 3)}s" repeatCount="indefinite"/>`;
+    g += `<path d="${starPath(x, y, r * 1.8, r * .6, 4)}" fill="#fff6dc" opacity="${o.toFixed(2)}">${tw}</path>`;
+  }
+  return g;
+}
+/** The iftar spread on the floor at Maghrib: a red sufra edged in gold, a brass bowl of dates, two glasses of water, a
+ *  bowl of soup and, after dark, a small fanous lit beside them. */
+function iftarSpread(night: boolean): string {
+  const cx = 172, cy = 186;
+  let g = `<ellipse cx="${cx}" cy="${cy + 3}" rx="30" ry="7.5" fill="url(#rmsh)"/>`
+    + two(`M${cx - 28} ${cy}a28 6.6 0 1 0 56 0a28 6.6 0 1 0 -56 0z`, '#c4493a', '#8e2a20', 0, -1.2)
+    + `<path d="M${cx - 24.6} ${cy}a24.6 5 0 1 0 49.2 0a24.6 5 0 1 0 -49.2 0z" fill="none" stroke="#f2c94c" stroke-width=".9" stroke-dasharray="2 1.6"/>`;
+  // A brass bowl of dates.
+  g += two(`M${cx - 18} ${cy - 3}h12q-.6 4.4 -6 4.6q-5.4 -.2 -6 -4.6z`, '#e8b04a', '#a8731e', -.4, -.4)
+    + [[-15.4, -4.2, -20], [-12, -4.8, 15], [-8.8, -4, -10], [-12.6, -2.8, 30]].map(([x, y, a]) => `<ellipse cx="${cx + x}" cy="${cy + y}" rx="2.1" ry="1.3" fill="#6e2c10" transform="rotate(${a} ${cx + x} ${cy + y})"/>`).join('');
+  // Two glasses of water.
+  for (const x of [cx - 1, cx + 5]) g += two(`M${x - 2} ${cy - 9}h4l-.5 6.6h-3z`, '#eef8ff', '#b9d9ea', -.3, -.3) + `<path d="M${x - 1.6} ${cy - 6.6}h3.2l-.4 4h-2.4z" fill="#69bdf0" opacity=".6"/>`;
+  // A bowl of soup.
+  g += two(`M${cx + 9} ${cy - 3.6}h13q-.6 4.6 -6.5 4.8q-5.9 -.2 -6.5 -4.8z`, '#f4ead2', '#cdbb8e', -.4, -.4) + `<ellipse cx="${cx + 15.5}" cy="${cy - 3.6}" rx="6.2" ry="1.2" fill="#e0862e"/>`;
+  if (night) {
+    g += `<ellipse cx="${cx + 24}" cy="${cy - 8}" rx="16" ry="12" fill="url(#rmglow)"/>`
+      + two(`M${cx + 21} ${cy - 11}h6l-.6 7h-4.8z`, '#e0a33a', '#9c6a1a', -.3, -.3) + `<path d="M${cx + 22.4} ${cy - 9.6}h3.2v4.6h-3.2z" fill="#fff3c4"/>`
+      + `<path d="M${cx + 21} ${cy - 11}l3 -2.6l3 2.6z" fill="#c98a2a"/>`;
+  }
+  return g;
 }
 
 /** The wall (round 5): wood panels below a rail, a zellige dado, or plaster arches in relief. The window, frame and

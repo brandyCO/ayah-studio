@@ -52,10 +52,10 @@ export function options(slot: Slot, f: Fig): number[] {
     case 'beard': return b === MAN ? [0, 1, 2, 3] : [];
     case 'head': return b === MAN ? [0, 1, 7, 2, 3, 6, 8, 9] : b === BOY ? [0, 1, 7, 2, 6, 8, 9] : b === WOMAN ? [4, 5, 10, 11] : [0, 4, 6, 10, 11];
     case 'headC': return n(HEADC.length);
-    case 'outfit': return [...(b === MAN ? [0, 1, 2, 12, 13, 14, 15, 19, 20, 6] : b === BOY ? [0, 1, 2, 12, 13, 14, 19, 20] : b === WOMAN ? [3, 4, 12, 13, 15, 16, 17, 18, 21, 22, 6] : [3, 2, 12, 13, 16, 17, 18, 22]), 7, 8, 9, 10, 11, 23, 24];
+    case 'outfit': return [...(b === MAN ? [0, 1, 2, 12, 13, 14, 15, 19, 20, 6] : b === BOY ? [0, 1, 2, 12, 13, 14, 19, 20] : b === WOMAN ? [3, 4, 12, 13, 15, 16, 17, 18, 21, 22, 6] : [3, 2, 12, 13, 16, 17, 18, 22]), 7, 8, 9, 10, 11, 23, 24, 25, 26, 27];
     case 'outC': return n(CLOTH.length);
     case 'glasses': return [0, 1, 2, 3, 4, 5];
-    case 'hold': return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+    case 'hold': return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
     case 'pose': return [0, 1];
     case 'bg': return n(BG.length);
     // Round 5. The face slots keep their value while the face is off (the builder hides them then).
@@ -97,7 +97,7 @@ export const isPiece = (slot: string, v: number) => PIECES.includes(`${slot}:${v
  *  that are earned, never sold. How: a week in a league's top 3, a streak reached, or a season of the year (kept for
  *  good once earned; seasons come back every year). */
 export type Rarity = 'cute' | 'rare' | 'epic' | 'legendary';
-export type How = 'week' | 's7' | 's30' | 's100' | 's365' | 'ramadan' | 'qadr' | 'fitr' | 'hajj' | 'adha';
+export type How = 'week' | 's7' | 's30' | 's100' | 's365' | 'jumuah' | 'ramadan' | 'ten' | 'qadr' | 'fitr' | 'hajj' | 'adha';
 export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   'glasses:3': { r: 'cute', how: 'week' }, 'hold:7': { r: 'cute', how: 'week' }, 'hold:6': { r: 'rare', how: 'week' },
   'bg:8': { r: 'rare', how: 'week' }, 'bg:9': { r: 'epic', how: 'week' }, 'outfit:7': { r: 'epic', how: 'week' },
@@ -107,6 +107,10 @@ export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   'bg:11': { r: 'epic', how: 'adha' },
   // The Ramadan season (2026-11-11): the Musaharati's suhoor drum, the iftar dates, the Night of Qadr sky.
   'hold:10': { r: 'epic', how: 'ramadan' }, 'hold:11': { r: 'cute', how: 'ramadan' }, 'bg:12': { r: 'legendary', how: 'qadr' },
+  // Seasons phase 4 (owner go 2026-12-01): the Ramadan robe and the suhoor water through the month, the robe of the last
+  // ten nights from the 21st.
+  'outfit:25': { r: 'epic', how: 'ramadan' }, 'hold:20': { r: 'cute', how: 'ramadan' }, 'outfit:26': { r: 'epic', how: 'ten' },
+  'outfit:27': { r: 'rare', how: 'jumuah' },
   'outfit:6': { r: 'legendary', how: 'week' },
 };
 /** The week's piece (week 0 = 2026-11-09), as the server gives it. */
@@ -241,6 +245,9 @@ function robeBody(f: Fig): string {
   }
   if (f.outfit === 23) return s + andalus(robe, hem, sit);
   if (f.outfit === 24) return s + nightRobe(robe, hem, sit);
+  if (f.outfit === 25) return s + ramadanRobe(f, robe, hem, sit);
+  if (f.outfit === 26) return s + tenRobe(robe, hem, sit);
+  if (f.outfit === 27) return s + jumuahWhite(f, robe, hem, sit);
   if (f.outfit >= 17) return s + couture(f, robe, hem, sit);
   if (f.outfit >= 12) return s + ummah(f, robe, hem, sit);
   const outfit = f.outfit === 6 ? 0 : f.outfit;
@@ -690,6 +697,9 @@ function sleeve(f: Fig): Pair {
   if (f.outfit === 7) return ['#16a37a', '#0a5a43'];
   if (f.outfit === 23) return ['#c02d44', '#6e1424'];
   if (f.outfit === 24) return ['#3b2b96', '#170f4a'];
+  if (f.outfit === 25) return ['#2b3a8f', '#18225c'];
+  if (f.outfit === 26) return ['#22205a', '#100e30'];
+  if (f.outfit === 27) return female(f.body) ? ['#fbf7ee', '#e3d9c4'] : ['#ffffff', '#dfe4ec'];
   if (f.outfit === 18) return f.outC <= 2 ? ['#f6efe0', '#d6c9ad'] : ['#26262e', '#121218'];
   if (f.outfit === 20 && f.outC === 5) return CLOTH[0];
   if (f.outfit === 10) return eidCloth(f);
@@ -881,6 +891,16 @@ function holds(f: Fig): string {
     case 18:
       s += arm(70, 160, 74, 204, k) + arm(130, 160, 140, 182, k);
       return s + mishkat() + hand(74, 206) + hand(142, 186);
+    case 20: {
+      // Suhoor water (cute, Ramadan): a clear glass of cool water held up before Fajr, a drop of cold running down it.
+      s += arm(70, 160, 74, 204, k) + arm(130, 160, 136, 200, k);
+      s += '<ellipse cx="137" cy="203" rx="10" ry="2.4" fill="#000" opacity=".08"/>';
+      s += S('M127 174h20l-2.6 29h-14.8z', '#eef8ff', '#b9d9ea', -1, -1)
+        + '<path d="M129.8 183h14.4l-1.9 18.4h-10.6z" fill="#69bdf0" opacity=".62"/><path d="M129.8 183h14.4" stroke="#d8f1ff" stroke-width="1.6"/>'
+        + '<path d="M131 177v22" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>'
+        + '<path d="M143.6 188q1.6 2.6 0 4q-1.6 -1.4 0 -4z" fill="#fff" opacity=".9"/>';
+      return s + hand(74, 206) + hand(137, 205);
+    }
     case 19:
       s += arm(70, 160, 82, 206, k) + arm(130, 160, 118, 206, k);
       return s + heavensOrb() + hand(86, 210) + hand(114, 210);
@@ -988,6 +1008,88 @@ function nightRobe(robe: string, hem: number, sit: boolean): string {
     + `<path d="${star4(108, 160, 3)}" fill="#fff"/>`;
   return s + twinkle(34, 168, 4.4, '#fff6d6', 0) + twinkle(168, 150, 5, '#fff6d6', .8) + twinkle(28, 220, 3.4, '#cfe6ff', 1.6)
     + twinkle(174, 214, 3.8, '#ffe0f0', 2.1) + twinkle(52, 120, 3, '#fff6d6', 1.1) + twinkle(150, 112, 3.2, '#cfe6ff', .3);
+}
+
+/** The Ramadan robe (epic, Ramadan; seasons phase 4, owner go 2026-12-01): deep indigo with a gold collar and placket
+ *  (an abaya's two open edges for women and girls), a small gold crescent at the chest, and the hem a band of lit fanous
+ *  windows: little pointed arches of amber glass in gold. */
+function ramadanRobe(f: Fig, robe: string, hem: number, sit: boolean): string {
+  const c: Pair = ['#2b3a8f', '#18225c'];
+  let s = '';
+  if (sit) s += S(LAP, c[0], c[1]);
+  s += S(robe, c[0], c[1], -8, -4) + folds(robe, c[1], hem);
+  // The hem band: night blue, edged in gold, with eight lit windows along its curve.
+  const y0 = (x: number) => hem - 24 - Math.sin(((x - 44) / 112) * Math.PI) * 9;
+  const band = `M42 ${hem - 26}Q100 ${hem - 44} 158 ${hem - 26}L160 ${hem + 6}Q100 ${hem + 12} 40 ${hem + 6}Z`;
+  let win = '';
+  for (let i = 0; i < 8; i++) {
+    const x = 54 + i * 13.1, y = y0(x) + 6;
+    const d = `M${n2(x - 4.4)} ${n2(y + 11)}V${n2(y + 3)}Q${n2(x)} ${n2(y - 4)} ${n2(x + 4.4)} ${n2(y + 3)}V${n2(y + 11)}Z`;
+    win += `<path d="${d}" fill="${GOLDD}" transform="translate(.4 .8)"/><path d="${d}" fill="#ffc95e"/><path d="M${n2(x - 2)} ${n2(y + 10)}V${n2(y + 4)}Q${n2(x)} ${n2(y + .6)} ${n2(x + 2)} ${n2(y + 4)}V${n2(y + 10)}Z" fill="#fff3c4"/>`;
+  }
+  s += clipped(robe, `<path d="${band}" fill="#141b4a"/>${win}`);
+  s += goldLine(`M44 ${hem - 27}Q100 ${hem - 45} 156 ${hem - 27}`, 2.2);
+  s += goldLine('M84 151L100 172L116 151', 2.6);
+  if (female(f.body)) s += goldLine(`M95 158L90 ${hem - 34}`, 1.8) + goldLine(`M105 158L110 ${hem - 34}`, 1.8);
+  else s += goldLine(`M100 172V${hem - 36}`, 2) + [182, 194, 206].filter((y) => y < hem - 40).map((y) => `<circle cx="100" cy="${y}" r="2.4" fill="${GOLDL}"/>`).join('');
+  s += `<path d="${crescentAt(80, 174, 5.6)}" fill="${GOLDD}" transform="translate(.5 .8)"/><path d="${crescentAt(80, 174, 5.6)}" fill="${GOLD}"/><path d="${star4(86, 170, 2.2)}" fill="${GOLDL}"/>`;
+  return s;
+}
+/** The robe of the last ten nights (epic, the last ten nights of Ramadan): the deep blue of the night with dawn rising at
+ *  the hem ("peace it is, until the rise of dawn"), a gold trim and ten gold stars along it, one for each night; the odd
+ *  nights' stars a little larger. Calm: two stars twinkle slowly, nothing else moves. */
+function tenRobe(robe: string, hem: number, sit: boolean): string {
+  const c: Pair = ['#22205a', '#100e30'];
+  let s = '';
+  if (sit) s += S(LAP, c[0], c[1]);
+  s += S(robe, c[0], c[1], -8, -4);
+  s += clipped(robe, glow(100, hem + 8, 74, '#ffcf7e', .85, '', 34) + glow(100, hem + 4, 40, '#fff1c8', .7, '', 16));
+  s += folds(robe, c[1], hem);
+  // Faint stars high on the robe.
+  for (const [x, y, r] of [[70, 182, 1.2], [128, 176, 1.4], [86, 200, 1], [118, 204, 1.1], [62, 214, 1], [140, 210, 1.2]] as [number, number, number][]) if (y < hem - 34) s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#dfe6ff" opacity=".8"/>`;
+  s += goldLine(`M48 ${hem - 18}Q100 ${hem - 31} 152 ${hem - 18}`, 2);
+  // Ten stars on the trim, the 21st night first.
+  for (let i = 0; i < 10; i++) {
+    const t = (i + 0.5) / 10, x = 48 + t * 104, y = hem - 10 - Math.sin(t * Math.PI) * 6.4, odd = i % 2 === 0;
+    const r = odd ? 3.6 : 2.6;
+    s += `<path d="${star4(x, y, r)}" fill="${GOLDD}" transform="translate(.4 .7)"/><path d="${star4(x, y, r)}" fill="${odd ? '#ffe08a' : GOLD}"/>`;
+  }
+  s += goldLine('M84 151L100 172L116 151', 2.4);
+  // An eight-pointed gold star at the chest.
+  s += `<path d="${star4(100, 182, 5.4)}" fill="${GOLDD}" transform="translate(.4 .8)"/><path d="${star4(100, 182, 5.4)}" fill="${GOLD}"/><path d="${star4(100, 182, 5.4)}" fill="${GOLD}" transform="rotate(45 100 182)"/><circle cx="100" cy="182" r="1.8" fill="${GOLDL}"/>`;
+  return s + twinkle(66, 168, 2.6, '#fff6d6', 0) + twinkle(136, 190, 2.2, '#fff6d6', 2.4);
+}
+
+/** Jumu'ah white (rare, any Friday): the Friday's best. A crisp white thobe with a pale-gold embroidered collar and a
+ *  siwak in the chest pocket; for women and girls an ivory abaya with a fine gold vine down both edges and pearl buttons. */
+function jumuahWhite(f: Fig, robe: string, hem: number, sit: boolean): string {
+  const fem = female(f.body);
+  const c: Pair = fem ? ['#fbf7ee', '#e3d9c4'] : ['#ffffff', '#dfe4ec'];
+  let s = '';
+  if (sit) s += S(LAP, c[0], c[1]);
+  s += S(robe, c[0], c[1], -8, -4) + folds(robe, c[1], hem);
+  if (fem) {
+    for (const sd of [-1, 1]) {
+      const x0 = 100 + sd * 6, x1 = 100 + sd * 11;
+      s += `<path d="M${x0} 156L${x1} ${hem - 4}" stroke="#d9b45a" stroke-width="1.6"/>`;
+      for (let y = 166; y < hem - 10; y += 13) {
+        const x = x0 + (x1 - x0) * ((y - 156) / (hem - 160));
+        s += `<path d="M${n2(x)} ${y}q${sd * 5} -3 ${sd * 6} -8" stroke="#d9b45a" stroke-width="1.2" fill="none"/><ellipse cx="${n2(x + sd * 6)}" cy="${y - 8}" rx="1.8" ry="2.8" fill="#9cc48a" transform="rotate(${sd * 30} ${n2(x + sd * 6)} ${y - 8})"/>`;
+      }
+    }
+    s += [168, 182, 196].filter((y) => y < hem - 20).map((y) => `<circle cx="100" cy="${y}" r="2.6" fill="#fffdf6"/><circle cx="100" cy="${y}" r="2.6" fill="none" stroke="#d9c9a4" stroke-width="1"/>`).join('');
+    s += `<path d="M84 151Q100 166 116 151" stroke="#d9b45a" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+  } else {
+    // The collar band: pale gold thread with small diamond stitches; the placket's fine line and pearl buttons.
+    s += `<path d="M84 150Q100 160 116 150" stroke="#e2c37a" stroke-width="5.4" fill="none" stroke-linecap="round"/>`
+      + Array.from({ length: 6 }, (_, i) => { const x = 87.5 + i * 5, y = 152.6 + Math.sin(((x - 84) / 32) * Math.PI) * 3.4; return `<path d="M${n2(x)} ${n2(y - 1.6)}l1.4 1.6l-1.4 1.6l-1.4 -1.6z" fill="#fff8e0"/>`; }).join('')
+      + `<path d="M100 157V${hem - 40}" stroke="#e7ebf2" stroke-width="2.4"/>`
+      + [168, 180, 192].map((y) => `<circle cx="100" cy="${y}" r="2.2" fill="#fbfcff"/><circle cx="100" cy="${y}" r="2.2" fill="none" stroke="#c9d0dc" stroke-width=".9"/>`).join('');
+    // The chest pocket with a siwak.
+    s += `<path d="M71 174h15v10q-7.5 3 -15 0z" fill="#f1f4f8" stroke="#d3d9e3" stroke-width="1"/>`
+      + `<path d="M76 176L77.5 160" stroke="#9a6a3a" stroke-width="3.2" stroke-linecap="round"/><path d="M77.5 160L77.9 156.4" stroke="#e9dcc0" stroke-width="3.2" stroke-linecap="round"/>`;
+  }
+  return s;
 }
 
 /** The mishkat (legendary): a gilded mosque lamp of glass hung on three chains, a pearly light inside. */
@@ -1196,7 +1298,7 @@ function arm5(P: Plan, k: Pair, skin: string, sd: number, a: ArmS, o: { part?: '
 }
 const restArm = (P: Plan, sd: number): ArmS => ({ x: sd * P.rest[0], y: P.rest[1] });
 /** The cuff band of the robes that have one. */
-const cuffOf = (f: Fig) => f.outfit === 23 ? '#FFC800' : f.outfit === 24 ? '#FFD84A' : f.outfit === 7 ? '#f2c14e' : '';
+const cuffOf = (f: Fig) => f.outfit === 23 ? '#FFC800' : f.outfit === 24 || f.outfit === 26 ? '#FFD84A' : f.outfit === 7 || f.outfit === 25 ? '#f2c14e' : f.outfit === 27 ? '#e6cd8a' : '';
 
 // ---------- what each hand holds: the old item art kept, scaled by `s` so the old point `o` lands on `m` (u units,
 // an adult's body); the hands go where the old drawing held it, through the same mapping, so the grip stays on the
@@ -1226,6 +1328,7 @@ const HOLD: Record<number, HoldSpec> = {
   17: ONE([140, 222], [54, 132], 1.6, { top: true }),                     // rosewater, over the hand
   18: ONE([142, 186], [88, 116], 1.5),                                       // mishkat
   19: TWO([86, 210], [114, 210], [0, 150], 1.6, { dl: [-6, 16], dr: [6, 16] }), // orb of the heavens
+  20: ONE([137, 205], [60, 118], 1.6, { top: true }),                      // suhoor water, over the hand
 };
 /** The arms (and what they hold) for the character's own pose: `back` before the body, `front` after it; `fore`
  *  goes over the head when a cape covers the chest. */

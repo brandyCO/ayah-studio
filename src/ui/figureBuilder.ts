@@ -15,10 +15,14 @@ import { h, haptic, toast } from './dom';
 import { own, reduced } from './juice';
 import { glance, hop, layer, nod, poseClass, sparkle } from './actor';
 import { sfx } from './sfx';
-import { ownsPiece } from '../data/wardrobe';
+import { ownsPiece, pieceYears } from '../data/wardrobe';
+import { bt, type BadgeKey } from '../i18n/badges';
 import { PERSONAS, persona, setPersona, type Persona } from '../data/persona';
 import { gesture } from './rig';
 import './figure.css';
+
+/** The season names (the season icons' own) used on a piece's year stamp. */
+const SEASON_NAME: Partial<Record<string, string>> = { ramadan: 'ramadan', ten: 'qadr', qadr: 'qadr', fitr: 'fitr', hajj: 'hijjah', adha: 'adha' };
 
 type Tab = 'body' | 'wardrobe' | 'persona' | 'skin' | 'eyes' | 'brows' | 'mouth' | 'cheeks' | 'age' | 'hair' | 'beard' | 'head' | 'wrap' | 'outfit' | 'pattern' | 'acc' | 'glasses' | 'hold' | 'pose' | 'bg';
 const TABS: Tab[] = ['body', 'wardrobe', 'persona', 'skin', 'eyes', 'brows', 'mouth', 'cheeks', 'age', 'hair', 'beard', 'head', 'wrap', 'outfit', 'pattern', 'acc', 'glasses', 'hold', 'pose', 'bg'];
@@ -131,6 +135,8 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     }, rt(`fb.tab.${x}` as RankKey))));
   };
 
+  // A season's piece carries the year it came in, like a stamp: "Ramadan 1448" (seasons phase 4).
+  const years = pieceYears();
   const tile = (slot: Slot, v: number) => {
     const g = normalize({ ...f, [slot]: v });
     const on = f[slot] === v;
@@ -149,6 +155,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     pc ? h('span', { class: 'fb-rar' }, rt(`fb.r.${pc.r}` as RankKey)) : '',
     h('span', { class: 'fb-name small' }, name),
     locked && piece(slot, v) ? h('span', { class: 'fb-how' }, how) : '',
+    !locked && pc && years[key(slot, v)] && SEASON_NAME[pc.how] ? h('span', { class: 'fb-year' }, `${bt(`ic.${SEASON_NAME[pc.how]}` as BadgeKey)} ${years[key(slot, v)]}`) : '',
     price && !owned(slot, v) ? h('span', { class: 'fb-price' }, `✦ ${price}`) : '',
     key(slot, v) === PRIZE ? h('span', { class: 'fb-price prize' }, icon('trophy', 14), '#1') : '');
   };

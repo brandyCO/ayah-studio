@@ -10,6 +10,7 @@
 // lid up, quiet). The amount inside is always shown: never a random prize.
 import { h } from './dom';
 import { rewardPalette } from './theme';
+import { hijriDate } from '../data/hijri';
 import './chest.css';
 
 export type ChestTier = 0 | 1 | 2 | 3 | 4;
@@ -27,6 +28,21 @@ const MATS: Mat[] = [
   { body: '#1db37f', shade: '#0e7a55', line: '#0a6446', metal: '#ffe08a', mshade: '#d6a033', gem: '#ff4f7a', coins: 3, star: true, gems: true },
   { body: '#fff3da', shade: '#e8cf9e', line: '#d9b878', metal: '#ffc93b', mshade: '#e0921c', gem: '#7de3ff', coins: 4, star: true, gems: true, glow: true },
 ];
+
+// The Ramadan skin (seasons phase 4, owner go 2026-12-01): through the month the wood, brass and cedar chests turn the
+// blues and violet of a Ramadan night, and every lid carries a gold crescent and star instead of the khatam. Emerald and
+// pearl keep their own cloth. The Light inside never changes.
+const RAMADAN: Partial<Mat>[] = [
+  { body: '#5c62c4', shade: '#3f4396', line: '#2e3178' },
+  { body: '#3d55c0', shade: '#283b91', line: '#1d2b72' },
+  { body: '#56399e', shade: '#3a2575', line: '#2a1a5a' },
+  {}, {},
+];
+const crescent = (x: number, y: number, r: number, c: string, c2: string) => {
+  const d = (dx: number, dy: number) => { const px = x + dx + r * .5, t = y + dy - r * .866, b = y + dy + r * .866; return `M${px} ${t}A${r} ${r} 0 1 0 ${px} ${b}A${r * .78} ${r * .78} 0 0 1 ${px} ${t}Z`; };
+  const st = (sx: number, sy: number, k: number) => `M${sx} ${sy - k}L${sx + k * .3} ${sy - k * .3}L${sx + k} ${sy}L${sx + k * .3} ${sy + k * .3}L${sx} ${sy + k}L${sx - k * .3} ${sy + k * .3}L${sx - k} ${sy}L${sx - k * .3} ${sy - k * .3}Z`;
+  return `<path d="${d(1, 2)}" fill="${c2}"/><path d="${d(0, 0)}" fill="${c}"/><path d="${st(x + r * .95, y - r * .35, r * .42)}" fill="${c}"/>`;
+};
 
 let uid = 0;
 const dk = (c: string, k = 0.25) => tint(c, '#24123a', k);
@@ -57,7 +73,8 @@ const khatam = (x: number, y: number, c: string, c2: string) =>
  *  `.ck-lid`, `.ck-in`, `.ck-lock`, `.ck-gl`) the compositor moves or fades without repainting anything. */
 const ART = 'translate(1.842 .026) scale(.3816)';
 export function chestArt(tier: ChestTier): HTMLElement {
-  const m = MATS[tier];
+  const ram = hijriDate(new Date())?.month === 9;
+  const m = ram ? { ...MATS[tier], ...RAMADAN[tier] } : MATS[tier];
   const P = rewardPalette();
   const id = `ck${++uid}`;
   const B = m.body, Bd = m.shade, M = m.metal, Md = m.mshade;
@@ -93,7 +110,7 @@ export function chestArt(tier: ChestTier): HTMLElement {
     + `<rect x="14" y="88" width="172" height="14" rx="7" fill="${Md}"/><rect x="14" y="86" width="172" height="12" rx="6" fill="${M}"/><rect x="24" y="88" width="60" height="4" rx="2" fill="${lt(M, 0.55)}"/>`
     + `<path d="M46,98L46,46Q55,40 66,39L66,98Z" fill="${M}"/><path d="M134,98L134,39Q145,40 154,46L154,98Z" fill="${M}"/>`
     + `<circle cx="56" cy="56" r="3" fill="${lt(M, 0.55)}"/><circle cx="144" cy="56" r="3" fill="${lt(M, 0.55)}"/>`
-    + (m.star ? khatam(100, 62, M, m.glow ? '#fff' : m.gem) : '')
+    + (ram ? crescent(98, 64, 14, M, Md) : m.star ? khatam(100, 62, M, m.glow ? '#fff' : m.gem) : '')
     + (m.gems ? gem(28, 62, 0.6, '#ff5c8a') + gem(172, 62, 0.6, '#3fd17f') : '');
   const inside = `<path d="M26,96L26,80Q26,46 100,46Q174,46 174,80L174,96Z" fill="${dk(Bd, 0.45)}"/>`;
   const el = h('span', { class: 'ck-art', 'aria-hidden': 'true' });

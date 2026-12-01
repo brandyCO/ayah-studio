@@ -96,12 +96,12 @@ function daysUntilSeason(how: How): number {
   for (let i = 0; i < 400; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12);
     const s = seasonNow(d);
-    if (s === how || (how === 'qadr' && s === 'ramadan' && (hijri(d)?.day ?? 0) >= 21)) { out = i; break; }
+    if (s === how || ((how === 'qadr' || how === 'ten') && s === 'ramadan' && (hijri(d)?.day ?? 0) >= 21) || (how === 'jumuah' && d.getDay() === 5)) { out = i; break; }
   }
   seasonCache.set(key, out);
   return out;
 }
-const SEASONS: How[] = ['ramadan', 'qadr', 'fitr', 'hajj', 'adha'];
+const SEASONS: How[] = ['jumuah', 'ramadan', 'ten', 'qadr', 'fitr', 'hajj', 'adha'];
 const isSeason = (how: How) => SEASONS.includes(how);
 /** Weeks until a weekly prize piece comes round (0 = this week). */
 function pieceWeeks(id: string, week: string): number {

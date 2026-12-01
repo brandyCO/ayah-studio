@@ -3,7 +3,7 @@
 // and the best badges stand on the shelves; a framed flame holds the best streak; the wardrobe's rarest piece
 // hangs as a small star when it is legendary. The character sits on a cushion (reading by day, its lantern at
 // night) and hops when tapped. Share sends the character card (charCard.ts). Drawn flat in the reward style.
-import { actor, glance, myFigureCode, nod, type Actor } from './actor';
+import { actor, dayLook, glance, myFigureCode, nod, type Actor } from './actor';
 import { encode, normalize, parse, WARDROBE } from './figure';
 import { circlePath, mix, shine, starPath } from './flat';
 import { edge, two } from './roomHQ';
@@ -16,8 +16,9 @@ import { badgeArt } from './badge';
 import { hifzBadge, parseHifz } from './hifzBadge';
 import { trophy } from './rankAvatars';
 import { SLOTS, readRoomCode, roomLook, roomLookShown, type Slot } from '../data/roomItems';
-import { hijri, seasonNow } from '../data/wardrobe';
-import { CAT_BOX, CAT_VB, catArt, floorArt, itemArt, plantSplit, rugArt, seasonArt, setGrow, specialArt, viewArt, wallArt, type Special } from './roomArt';
+import { hijri, ramadanNight, seasonNow } from '../data/wardrobe';
+import { maghribOf } from '../data/rankDay';
+import { CAT_BOX, CAT_VB, catArt, floorArt, hijriDayArt, itemArt, plantSplit, rugArt, seasonArt, setGrow, specialArt, viewArt, wallArt, type Special } from './roomArt';
 import { lite, reduced } from './juice';
 import { h, haptic } from './dom';
 import { sfx } from './sfx';
@@ -33,7 +34,15 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
   const night = sky === 'night';
   // The live room (buildScene) draws the plant, the cat and the vignette on HTML layers of their own (`lifeLayers()`).
   const live = !!more.live;
-  const sea = seasonArt(season, night, still);
+  // Ramadan: the iftar spread on the floor from Maghrib for an hour; in the last ten nights the window's sky darkens and
+  // its stars grow brighter each night.
+  let ram: { iftar?: boolean; ten?: number } = {};
+  if (season === 'ramadan') {
+    const now = new Date(), mg = maghribOf(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`).getTime();
+    ram = { iftar: now.getTime() >= mg && now.getTime() < mg + 60 * 60e3, ten: ramadanNight(now) };
+  }
+  const sea = seasonArt(season, night, still, ram);
+  const hd = hijriDayArt(hijriDay(), night);
   const sp = specialArt(more.special ?? null, night, still);
   setGrow(more.days ?? best);
   const wall = night ? '#3b3466' : '#f3e2c7', wallSh = night ? '#2e2852' : '#e6cfac';
@@ -64,10 +73,10 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
     ${wallArt(look.wall, night)}
     <ellipse cx="64" cy="70" rx="78" ry="64" fill="url(#rmwin)"/>
     ${edge(win, night ? '#1c1838' : '#a8784a', 3)}${two(win, night ? '#8a6bb0' : '#e0b07a', night ? '#634a8a' : '#c08a52')}
-    <path d="${glass}" fill="url(#rmsky)"/>${sun}${viewArt(look.view, sky)}${sea.window}${sp.window}
+    <path d="${glass}" fill="url(#rmsky)"/>${sun}${viewArt(look.view, sky)}${hd.window}${sea.window}${sp.window}
     <path d="M64 33V98M33 66H95" stroke="${night ? '#634a8a' : '#c08a52'}" stroke-width="3"/>
     ${shine('M38 92V58Q38 42 52 38', 2, .4)}${look.curtain ? itemArt(look.curtain, 'curtain', night, still) : ''}
-    ${edge(frame, night ? '#1c1838' : '#8f6236', 3)}${two(frame, fm[0], fm[1], -1.5, -1.5)}<rect x="125" y="27" width="34" height="28" fill="#2a2150"/>
+    ${hd.wall}${edge(frame, night ? '#1c1838' : '#8f6236', 3)}${two(frame, fm[0], fm[1], -1.5, -1.5)}<rect x="125" y="27" width="34" height="28" fill="#2a2150"/>
     ${best >= 100 ? `${two(circlePath(120, 22, 2.6), '#ff6b7d', '#c32a43', -.6, -.6)}${two(circlePath(164, 22, 2.6), '#6fe0f5', '#1f9cc0', -.6, -.6)}${two(circlePath(120, 60, 2.6), '#6fe0f5', '#1f9cc0', -.6, -.6)}${two(circlePath(164, 60, 2.6), '#ff6b7d', '#c32a43', -.6, -.6)}` : ''}
     ${best >= 365 ? `${edge('M142 9Q133 13 134 20Q137 15 142 15Q147 15 150 20Q151 13 142 9Z', '#a8650e', 1.6)}${two('M142 9Q133 13 134 20Q137 15 142 15Q147 15 150 20Q151 13 142 9Z', '#ffe08a', '#e0a92f', -1, -1)}` : ''}
     ${two(flame, '#ffb03a', '#ff6a3d', -1, -1)}<text x="155" y="53" text-anchor="middle" font-size="9" font-weight="900" fill="#fff" font-family="Nunito, system-ui, sans-serif">${best}</text>
@@ -76,7 +85,7 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
     ${two('M0 146H320V200H0Z', night ? '#5b4a7a' : '#c99a6a', night ? '#463a62' : '#b5875a', 0, -3)}
     ${look.floor ? floorArt(look.floor, night) : [160, 176, 190].map((y) => `<path d="M0 ${y}H320" stroke="${mix(night ? '#463a62' : '#b5875a', 0.12)}" stroke-width="1.2" opacity=".6"/>`).join('')}
     ${sp.room}${rugArt(look.rug, night)}
-    <path d="M34 146H100L196 200H52Z" fill="url(#rmpool)"/>
+    <path d="M34 146H100L196 200H52Z" fill="url(#rmpool)"/>${sea.room}
     ${look.seat ? '<ellipse cx="70" cy="190" rx="40" ry="7" fill="url(#rmsh)"/>' : ''}${look.plant ? '<ellipse cx="22" cy="188" rx="22" ry="5" fill="url(#rmsh)"/>' : ''}
     ${look.side ? '<ellipse cx="272" cy="192" rx="46" ry="7" fill="url(#rmsh)"/>' : ''}${look.pet ? '<ellipse cx="211" cy="191" rx="20" ry="4" fill="url(#rmsh)"/>' : ''}
     ${look.seat ? itemArt(look.seat, 'seat', night, still) : ''}
@@ -86,6 +95,15 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
     ${night && look.hang ? '<ellipse cx="111" cy="46" rx="60" ry="46" fill="url(#rmglow)" opacity=".7"/><ellipse cx="111" cy="186" rx="70" ry="12" fill="url(#rmglow)" opacity=".5"/>' : ''}
     ${live ? '' : '<rect width="320" height="200" fill="url(#rmvig)" pointer-events="none"/>'}
   </svg>`;
+}
+
+/** The Hijri days outside the seasons that show in the room: the new year, Ashura, the White Days. */
+function hijriDay(now = new Date()): 'newyear' | 'ashura' | 'white' | null {
+  const h = hijri(now);
+  if (!h) return null;
+  if (h.month === 1 && h.day <= 3) return 'newyear';
+  if (h.month === 1 && (h.day === 9 || h.day === 10)) return 'ashura';
+  return h.day >= 13 && h.day <= 15 ? 'white' : null;
 }
 
 /** Today's special touch (round 5): Jumu'ah on Fridays, the odd nights of Ramadan's last ten (an Islamic night begins
@@ -204,13 +222,18 @@ function buildScene(visit?: Visit): Built | null {
   // The character on its cushion: reading by day, its lantern at night.
   // A friend sits with free hands, so their wave never makes a mushaf or lantern vanish for a moment (a gesture puts
   // the drawn arms, and what they hold, aside while it plays).
-  const sit = encode(normalize({ ...f, pose: 1, hold: visit ? 0 : night ? 5 : f.hold === 0 || f.hold === 1 ? 2 : f.hold }));
+  // In Ramadan your own character keeps the day's quiet moment here too: the suhoor water, the first date at Maghrib,
+  // du'a on the odd nights of the last ten.
+  const ram = visit ? null : dayLook(code, { read: false, bedtime: false });
+  const rm = ram && (ram.mode === 'suhoor' || ram.mode === 'iftar' || ram.mode === 'qadr') ? ram : null;
+  const sit = rm?.code ?? encode(normalize({ ...f, pose: 1, hold: visit ? 0 : night ? 5 : f.hold === 0 || f.hold === 1 ? 2 : f.hold }));
   const cushion = h('span', { class: 'rm-cushion', 'aria-hidden': 'true' });
   const a: Actor | null = actor('rm-actor', sit);
   if (a) {
     // A tap: your own character is happy to see you; a friend's waves back.
     // (Your own keeps its mushaf or lantern in hand: held in both hands, only its body, head and face act.)
-    a.el.addEventListener('click', () => { haptic(6); sfx.tick(); if (visit) a.wave(1800); else glad(a); beats.later(4000); });
+    if (rm) a.face(rm.mode === 'suhoor' ? 'sleepy' : rm.mode === 'iftar' ? 'peace' : 'dua', 0);
+    a.el.addEventListener('click', () => { haptic(6); sfx.tick(); if (visit) a.wave(1800); else if (rm) a.nod(); else glad(a); beats.later(4000); });
     scene.append(cushion, a.el);
   }
   scene.append(top, low);
@@ -222,7 +245,7 @@ function buildScene(visit?: Visit): Built | null {
   // The character's own idle (blinks, darting pupils, drawn inside its SVG, so the phone restyles it every frame) still
   // rests after 14 s as before; its small moments in the room (glances, nods, waves) and the layers go on.
   let restT = 0, stillT = 0;
-  const beats = roomBeats(scene, a, () => cat, night, !!visit, !visit && !night && parse(sit)?.hold === 2);
+  const beats = roomBeats(scene, a, () => cat, night, !!visit, !visit && !night && parse(sit)?.hold === 2, !!rm);
   const wake = () => {
     const was = scene.classList.contains('rest');
     scene.classList.remove('rest', 'still');
@@ -237,7 +260,7 @@ function buildScene(visit?: Visit): Built | null {
   scene.addEventListener('pointerdown', wake);
   // Greet once when the room comes into view: a friend waves, your own looks up happy and nods.
   if (a) {
-    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); setTimeout(() => (visit ? a.wave() : glad(a)), 300); } }, { threshold: 0.6 });
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); setTimeout(() => (visit ? a.wave() : rm ? a.nod() : glad(a)), 300); } }, { threshold: 0.6 });
     io.observe(scene);
   }
   return { scene, draw, sit, code: code!, night, cups: wins.length };
@@ -260,7 +283,7 @@ function pet(c: Element) {
  *  own room it reads (two small nods down the page), now and then looks out of the window for a while, or glances
  *  over at the cat, which blinks back; by lantern light it looks out at the night sky. A friend's character waves
  *  now and then. Nothing during a recitation (it is listening) and nothing with reduced motion. */
-function roomBeats(scene: HTMLElement, a: Actor | null, cat: () => HTMLElement | null, night: boolean, visit: boolean, reading = false) {
+function roomBeats(scene: HTMLElement, a: Actor | null, cat: () => HTMLElement | null, night: boolean, visit: boolean, reading = false, quiet = false) {
   let t = 0, n = 0;
   const stop = () => { clearTimeout(t); t = 0; };
   const beat = () => {
@@ -270,6 +293,7 @@ function roomBeats(scene: HTMLElement, a: Actor | null, cat: () => HTMLElement |
       n++;
       const c = cat();
       if (visit) a.wave(1800);
+      else if (quiet) nod(a.el, 1.5);
       else if (night) { if (n % 2) glance(a.el, -1, 2800); else if (c) { glance(a.el, 1, 1600); } }
       else if (n % 3 === 2) glance(a.el, -1, 2600);
       else if (c && n % 5 === 4) { glance(a.el, 1, 1600); setTimeout(() => { if (!c.classList.contains('asleep')) pet(c); }, 700); }

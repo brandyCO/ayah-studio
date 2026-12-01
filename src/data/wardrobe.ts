@@ -15,6 +15,13 @@ export function hijri(d: Date): { month: number; day: number } | null {
   const v = hijriDate(d);
   return v && { month: v.month, day: v.day };
 }
+/** The night of Ramadan it is (an Islamic night begins at Maghrib, here from 18:00), or 0 outside Ramadan. */
+export function ramadanNight(d = new Date()): number {
+  const h = hijri(d);
+  if (h?.month !== 9) return 0;
+  const hr = d.getHours();
+  return hr >= 18 ? h.day + 1 : h.day;
+}
 /** The season on now, if any. */
 export function seasonNow(d = new Date()): How | null {
   const h = hijri(d);
@@ -36,10 +43,26 @@ export function earnedPieces(now = new Date()): string[] {
   return Object.entries(WARDROBE).filter(([id, p]) => {
     if (ownsPiece(id)) return false;
     const n = STREAK[p.how];
-    return n ? best >= n : p.how === season || (p.how === 'qadr' && qadr);
+    return n ? best >= n : p.how === season || (p.how === 'qadr' && qadr) || (p.how === 'ten' && ramadanNight(now) >= 21) || (p.how === 'jumuah' && now.getDay() === 5);
   }).map(([id]) => id);
 }
-/** Gives a piece (a claim, a prize); false when it was already there. */
-export const grantPiece = (id: string) => shopAdd(`fg:${id}`, 0);
+/** Gives a piece (a claim, a prize); false when it was already there. A season's piece keeps the Hijri year it came in
+ *  (`pieceYears`, synced), shown as its stamp: "Ramadan 1448". */
+export function grantPiece(id: string): boolean {
+  const added = shopAdd(`fg:${id}`, 0);
+  const p = WARDROBE[id];
+  if (p && !STREAK[p.how] && p.how !== 'week') {
+    try {
+      const y = hijriDate(new Date())?.year;
+      const all = pieceYears();
+      if (y && !all[id]) { all[id] = y; localStorage.setItem('pieceYears', JSON.stringify(all)); }
+    } catch { /* storage blocked */ }
+  }
+  return added;
+}
+/** The Hijri year each season piece came in. */
+export function pieceYears(): Record<string, number> {
+  try { const v = JSON.parse(localStorage.getItem('pieceYears') ?? '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
+}
 /** How far a streak piece is (days so far / days needed), for the builder's locked tiles. */
 export function streakNeed(how: How): number | null { return STREAK[how] ?? null; }
