@@ -2734,7 +2734,14 @@ duas/reflections section in Me.
       the opening starts on it); `--splash`: Android 8 and older's still picture = the opening's last frame. Measured on one
       character against main (12× CPU): at rest 43 → 51 ms of work per 2 s; feelings 44 fps both, longest freeze 161 → 118 ms;
       old-phone mode 54 → 55 fps, 68 → 33 ms. Bench: `bench/actor.html?figs=[…]&size=180&flat=0` (`__freeze(g, t, persona)`
-      holds a move at t s). Later phases (cute chests, season items and icons, rare looks) wait for the owner
+      holds a move at t s). Phase 2: jointed arms (`rig.ts`, shoulder + elbow on HTML layers), 20 feelings, held items kept.
+      Phase 3: treasure chests (planks, straps, coins; gems on emerald / pearl) and calm everyday people beside Learn path steps
+      (`pathFolk.ts`; never prophets, companions or story figures), played by **our own player**: `folkDraw.ts` draws each
+      person's parts from the figure's SVG with a small canvas renderer (shapes, clips, masks, opacity, transforms) in a builder
+      worker (`folkBuild.ts`), at the screen's pixel size; `folkWorker.ts` plays them on OffscreenCanvases (`folkPlay.ts`),
+      joined by a MessageChannel; the page only hands over canvases (fallback: plays on the page, draws while idle). 12× CPU:
+      people 57–60 fps, main thread 5 % busy while they come in. Bench `bench/folkplay.html` (`grid=1`, `ref=1`, `__tap`).
+      Later phases (season items and icons, rare looks) wait for the owner
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
