@@ -56,7 +56,7 @@ TIERS = ['crystal', 'molten', 'garden', 'pearl', 'borealis', 'galaxy', 'starligh
 # streak, the Khatm for every page read, the hijab look free for everyone) and eleven season icons offered while
 # their day or season lasts (Jumu'ah … White days, src/data/seasonIcons.ts).
 SECRET = ['falconer', 'khatm', 'hijab']
-SEASONS = ['jumuah', 'ramadan', 'qadr', 'fitr', 'shawwal', 'hijjah', 'arafah', 'adha', 'newyear', 'ashura', 'white']
+SEASONS = ['jumuah', 'ramadan', 'qadr', 'fitr', 'shawwal', 'hijjah', 'arafah', 'adha', 'ashura', 'white']
 EXTRA = SECRET + SEASONS
 
 

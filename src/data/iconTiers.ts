@@ -15,7 +15,7 @@ const LEGACY: Record<string, IconTier> = { sapphire: 'garden', legend: 'borealis
 
 export const SECRET_ICONS = ['falconer', 'khatm', 'hijab'] as const;
 export type SecretIcon = (typeof SECRET_ICONS)[number];
-export const SEASON_ICONS = ['jumuah', 'ramadan', 'qadr', 'fitr', 'shawwal', 'hijjah', 'arafah', 'adha', 'newyear', 'ashura', 'white'] as const;
+export const SEASON_ICONS = ['jumuah', 'ramadan', 'qadr', 'fitr', 'shawwal', 'hijjah', 'arafah', 'adha', 'ashura', 'white'] as const;
 export type SeasonIcon = (typeof SEASON_ICONS)[number];
 /** An icon one picks from the list (a tier or a secret icon). */
 export type OwnIcon = IconTier | SecretIcon;

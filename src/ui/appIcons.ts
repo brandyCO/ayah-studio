@@ -45,7 +45,7 @@ export const TIER_GLOW: Record<IconTier, string> = {
 const GLOW: Record<SecretIcon | SeasonIcon, string> = {
   falconer: '#e0a35c', khatm: '#2fd08f', hijab: '#9f8bff',
   jumuah: '#2fd08f', ramadan: '#8f86ff', qadr: '#7d8cff', fitr: '#b9a6ff', shawwal: '#9d8bff', hijjah: '#f2b84a',
-  arafah: '#ffc94d', adha: '#4ea8f5', newyear: '#8f88f0', ashura: '#ffb27a', white: '#9fb2ff',
+  arafah: '#ffc94d', adha: '#4ea8f5', ashura: '#ffb27a', white: '#9fb2ff',
 };
 const glow = (id: AnyIcon) => (id in TIER_GLOW ? TIER_GLOW[id as IconTier] : GLOW[id as SecretIcon | SeasonIcon]);
 /** A secret icon's rule: found, never announced beforehand. The hijab look is everyone's. */

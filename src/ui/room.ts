@@ -73,10 +73,10 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
     ${wallArt(look.wall, night)}
     <ellipse cx="64" cy="70" rx="78" ry="64" fill="url(#rmwin)"/>
     ${edge(win, night ? '#1c1838' : '#a8784a', 3)}${two(win, night ? '#8a6bb0' : '#e0b07a', night ? '#634a8a' : '#c08a52')}
-    <path d="${glass}" fill="url(#rmsky)"/>${sun}${viewArt(look.view, sky)}${hd.window}${sea.window}${sp.window}
+    <path d="${glass}" fill="url(#rmsky)"/>${sun}${viewArt(look.view, sky)}${hd}${sea.window}${sp.window}
     <path d="M64 33V98M33 66H95" stroke="${night ? '#634a8a' : '#c08a52'}" stroke-width="3"/>
     ${shine('M38 92V58Q38 42 52 38', 2, .4)}${look.curtain ? itemArt(look.curtain, 'curtain', night, still) : ''}
-    ${hd.wall}${edge(frame, night ? '#1c1838' : '#8f6236', 3)}${two(frame, fm[0], fm[1], -1.5, -1.5)}<rect x="125" y="27" width="34" height="28" fill="#2a2150"/>
+    ${edge(frame, night ? '#1c1838' : '#8f6236', 3)}${two(frame, fm[0], fm[1], -1.5, -1.5)}<rect x="125" y="27" width="34" height="28" fill="#2a2150"/>
     ${best >= 100 ? `${two(circlePath(120, 22, 2.6), '#ff6b7d', '#c32a43', -.6, -.6)}${two(circlePath(164, 22, 2.6), '#6fe0f5', '#1f9cc0', -.6, -.6)}${two(circlePath(120, 60, 2.6), '#6fe0f5', '#1f9cc0', -.6, -.6)}${two(circlePath(164, 60, 2.6), '#ff6b7d', '#c32a43', -.6, -.6)}` : ''}
     ${best >= 365 ? `${edge('M142 9Q133 13 134 20Q137 15 142 15Q147 15 150 20Q151 13 142 9Z', '#a8650e', 1.6)}${two('M142 9Q133 13 134 20Q137 15 142 15Q147 15 150 20Q151 13 142 9Z', '#ffe08a', '#e0a92f', -1, -1)}` : ''}
     ${two(flame, '#ffb03a', '#ff6a3d', -1, -1)}<text x="155" y="53" text-anchor="middle" font-size="9" font-weight="900" fill="#fff" font-family="Nunito, system-ui, sans-serif">${best}</text>
@@ -97,11 +97,10 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
   </svg>`;
 }
 
-/** The Hijri days outside the seasons that show in the room: the new year, Ashura, the White Days. */
-function hijriDay(now = new Date()): 'newyear' | 'ashura' | 'white' | null {
+/** The Hijri days outside the seasons that show in the room: Ashura and the White Days. */
+function hijriDay(now = new Date()): 'ashura' | 'white' | null {
   const h = hijri(now);
   if (!h) return null;
-  if (h.month === 1 && h.day <= 3) return 'newyear';
   if (h.month === 1 && (h.day === 9 || h.day === 10)) return 'ashura';
   return h.day >= 13 && h.day <= 15 ? 'white' : null;
 }

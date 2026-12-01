@@ -61,7 +61,7 @@ const en = {
   'ic.offerWhite': 'Your icon for the White Days, the 13th to the 15th of every month, then back to yours.',
   'ic.wear': 'Wear it', 'ic.notNow': 'Not now',
   'ic.jumuah': 'Jumu’ah', 'ic.ramadan': 'Ramadan', 'ic.qadr': 'Last ten nights', 'ic.fitr': 'Eid al-Fitr', 'ic.shawwal': 'Shawwal',
-  'ic.hijjah': 'Dhul Hijjah', 'ic.arafah': 'Day of Arafah', 'ic.adha': 'Eid al-Adha', 'ic.newyear': 'Hijri New Year', 'ic.ashura': 'Ashura',
+  'ic.hijjah': 'Dhul Hijjah', 'ic.arafah': 'Day of Arafah', 'ic.adha': 'Eid al-Adha', 'ic.ashura': 'Ashura',
   'ic.white': 'White Days',
   'step': 'Next: {tier}', 'all': 'Every tier earned', 'more': '{n} more to discover',
 };
@@ -124,7 +124,7 @@ const ar: Partial<Record<BadgeKey, string>> = {
   'ic.offerWhite': 'أيقونتك للأيام البيض، من 13 إلى 15 من كل شهر، ثم تعود أيقونتك.',
   'ic.wear': 'البسها', 'ic.notNow': 'ليس الآن',
   'ic.jumuah': 'الجمعة', 'ic.ramadan': 'رمضان', 'ic.qadr': 'العشر الأواخر', 'ic.fitr': 'عيد الفطر', 'ic.shawwal': 'شوال',
-  'ic.hijjah': 'ذو الحجة', 'ic.arafah': 'يوم عرفة', 'ic.adha': 'عيد الأضحى', 'ic.newyear': 'رأس السنة الهجرية', 'ic.ashura': 'عاشوراء',
+  'ic.hijjah': 'ذو الحجة', 'ic.arafah': 'يوم عرفة', 'ic.adha': 'عيد الأضحى', 'ic.ashura': 'عاشوراء',
   'ic.white': 'الأيام البيض',
   'step': 'التالي: {tier}', 'all': 'حصلت على كل المستويات', 'more': '{n} أوسمة أخرى تنتظر اكتشافها',
 };

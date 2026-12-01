@@ -447,24 +447,15 @@ function eidGifts(): string {
     + `<path d="M${x + w / 2} ${y}q${-w * .32} ${-w * .3} ${-w * .3} 0q${w * .08} ${w * .1} ${w * .3} 0zM${x + w / 2} ${y}q${w * .32} ${-w * .3} ${w * .3} 0q${-w * .08} ${w * .1} ${-w * .3} 0z" fill="${r}"/>`;
   return box(150, 176, 15, 13, '#ff7a8a', '#ffe08a') + box(167, 170, 18, 19, '#3dd1ad', '#fff4c4') + box(187, 180, 12, 9, '#8a7af0', '#ffd25e');
 }
-/** The days of the Hijri year that touch the room without a season set (seasons phase 4): the new year's calendar on the
- *  wall (1–3 Muharram), a calm sea in the window on Ashura (9–10 Muharram), and the full moon of the White Days (13–15 of
- *  each month) at night. Still pictures only. */
-export function hijriDayArt(id: 'newyear' | 'ashura' | 'white' | null, night: boolean): { window: string; wall: string } {
-  if (id === 'white') return { window: night ? `<circle cx="78" cy="52" r="15" fill="url(#rmglow)"/><path d="${circlePath(78, 52, 9.6)}" fill="#fff6d6"/><path d="${circlePath(75, 49, 2)}" fill="#efe2b8"/><path d="${circlePath(81.4, 55, 1.4)}" fill="#efe2b8"/>` : '', wall: '' };
+/** The days of the Hijri year that touch the room without a season set (seasons phase 4): a calm sea in the window on
+ *  Ashura (9–10 Muharram) and the full moon of the White Days (13–15 of each month) at night. Still pictures only. */
+export function hijriDayArt(id: 'ashura' | 'white' | null, night: boolean): string {
+  if (id === 'white') return night ? `<circle cx="78" cy="52" r="15" fill="url(#rmglow)"/><path d="${circlePath(78, 52, 9.6)}" fill="#fff6d6"/><path d="${circlePath(75, 49, 2)}" fill="#efe2b8"/><path d="${circlePath(81.4, 55, 1.4)}" fill="#efe2b8"/>` : '';
   if (id === 'ashura') {
     const sea = night ? ['#2a3f8a', '#1a2a66'] : ['#5fb6e8', '#2f86c8'];
-    return { window: `<path d="M33 80H95V98H33Z" fill="${sea[0]}"/><path d="M33 86H95V98H33Z" fill="${sea[1]}"/><path d="M38 84h10M58 89h14M80 84h9M44 93h12" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".55"/>`, wall: '' };
+    return `<path d="M33 80H95V98H33Z" fill="${sea[0]}"/><path d="M33 86H95V98H33Z" fill="${sea[1]}"/><path d="M38 84h10M58 89h14M80 84h9M44 93h12" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".55"/>`;
   }
-  if (id === 'newyear') {
-    // A paper calendar on a nail: a green header with a gold crescent, rows of days, the first one ringed.
-    let g = `<circle cx="60" cy="108" r="1.2" fill="#6a4a2a"/><path d="M60 108L54 113M60 108L66 113" stroke="#6a4a2a" stroke-width=".6"/>`
-      + two('M50 113H70V136H50Z', '#fffaf0', '#e2d6bd', -.6, -.6) + two('M50 113H70V119H50Z', '#2fa37a', '#1f7a5a', 0, -.6)
-      + `<path d="M61.6 114.2a2.6 2.6 0 1 0 0 3.6a2 2 0 1 1 0 -3.6z" fill="#ffd25e"/>`;
-    for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) g += `<rect x="${52.4 + c * 3.4}" y="${122 + r * 4.2}" width="2.2" height="2.2" rx=".5" fill="${r === 0 && c === 0 ? '#e0533a' : '#c9b99a'}"/>`;
-    return { window: '', wall: g + `<circle cx="53.5" cy="123.1" r="2.4" fill="none" stroke="#e0533a" stroke-width=".7"/>` };
-  }
-  return { window: '', wall: '' };
+  return '';
 }
 /** The last ten nights in the window (night 21 → 30): the sky a little deeper each night, and more stars, brighter. */
 function tenSky(n: number, still: boolean): string {

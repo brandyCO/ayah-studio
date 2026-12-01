@@ -31,7 +31,6 @@ export function seasonOf(d: Date): SeasonIcon | null {
   if (m === 12 && day <= 8) return 'hijjah';
   if (m === 12 && day === 9) return 'arafah';
   if (m === 12 && day <= 13) return 'adha';
-  if (m === 1 && day <= 3) return 'newyear';
   if (m === 1 && (day === 9 || day === 10)) return 'ashura';
   if (day >= 13 && day <= 15) return 'white';
   return friday;
