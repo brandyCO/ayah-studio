@@ -1,0 +1,47 @@
+name: APK install check
+# Temporary (2026-12-01, owner OK): installs the published apk-latest on an emulator, fresh and over the previous
+# 143 MB build, to find why a phone says "package appears to be invalid".
+on:
+  push:
+    branches: [claude/apk-install-check]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ayah-studio-apk
+          run-id: 46447846073
+          github-token: ${{ github.token }}
+          path: old
+      - run: |
+          gh release download apk-latest -R "$GITHUB_REPOSITORY" -p ayah-studio.apk -D new
+          ls -l old new
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            P=com.brandyco.ayahstudio
+            echo "== fresh install of new" ; adb install new/ayah-studio.apk 2>&1 || true
+            adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 25
+            adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 ; adb shell cat /sdcard/u.xml | grep -o 'text="[^"]\+"' | head -30 || true
+            adb uninstall $P || true
+            echo "== old" ; adb install old/app-release.apk 2>&1 || true
+            echo "== new over old" ; adb install -r new/ayah-studio.apk 2>&1 || true
+            adb shell dumpsys package $P | grep -E "versionCode" || true
+            adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 25
+            adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 ; adb shell cat /sdcard/u.xml | grep -o 'text="[^"]\+"' | head -30 || true
