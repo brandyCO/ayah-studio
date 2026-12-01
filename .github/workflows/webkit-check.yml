@@ -10,6 +10,13 @@ on:
         description: 'Instead of the stress run: why Ranks can crash with the bendy player (scripts/webkit-probe.mjs)'
         type: boolean
         default: false
+      variants:
+        description: 'Probe variants to run (a pattern, e.g. noshot|scroll; empty = all) and rounds'
+        type: string
+        default: ''
+      rounds:
+        type: string
+        default: '4'
 
 permissions:
   contents: write
@@ -36,7 +43,7 @@ jobs:
           node scripts/webkit-check.mjs http://localhost:4173/ out/build || true
           # Screens with characters, many times over, the bendy player on and off (a crash seen once, 2026-12-01).
           if [ "${{ inputs.probe }}" = "true" ]; then
-            node scripts/webkit-probe.mjs http://localhost:4173/ out/probe 4 | tee -a "$GITHUB_STEP_SUMMARY" || true
+            ONLY="${{ inputs.variants }}" node scripts/webkit-probe.mjs http://localhost:4173/ out/probe "${{ inputs.rounds || '4' }}" | tee -a "$GITHUB_STEP_SUMMARY" || true
           else
             node scripts/webkit-stress.mjs http://localhost:4173/ out/stress 4 | tee -a "$GITHUB_STEP_SUMMARY" || true
           fi
