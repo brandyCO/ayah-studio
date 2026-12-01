@@ -12,7 +12,7 @@ export type Img = ImageBitmap | OffscreenCanvas | HTMLCanvasElement;
 export interface Part { bm: Img; x: number; y: number; w: number; h: number }
 export interface EyesPart { whole?: Part; white?: Part; pupil?: Part; lid?: Part; blink: boolean; c: [number, number]; s: [number, number] }
 export interface ArmPart extends Part { o: [number, number] }
-export type Piece = { k: 'b' | 'f' | 'u'; p: Part | null } | { k: 'h'; p: Part } | { k: 'e'; p: EyesPart } | { k: 'a'; p: ArmPart | null };
+export type Piece = { k: 'b' | 'f' | 'u' | 'o'; p: Part | null } | { k: 'h'; p: Part } | { k: 'e'; p: EyesPart } | { k: 'a'; p: ArmPart | null };
 
 /** What a person does through a loop of `LOOP` ms, besides breathing, blinking and looking round. Calm: one or two
  *  things in 12 s, a different moment for each person so a screen never moves together. */
