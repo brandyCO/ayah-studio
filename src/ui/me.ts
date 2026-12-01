@@ -69,7 +69,7 @@ import { daysOpened, markRevealed, newReveal, revealed } from '../data/reveal';
 import { boostsLeft, giftsOn, useBoost } from '../data/weekGift';
 import { seasonCard } from './seasonCard';
 import { RISK_TIMES, nudgeSettings, setNudgeSettings } from './nudges';
-import { smartReminder } from '../data/usualTime';
+import { litMinutes, smartReminder } from '../data/usualTime';
 import { chest } from './chest';
 import { mpt } from '../i18n/mePages';
 import { inboxBell } from './inbox';
@@ -296,6 +296,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   const offGiftAcct = onAccount(() => paintGifts());
   const onGifts = () => paintGifts();
   window.addEventListener('gifts-changed', onGifts);
+  // A friend's gift opened: both hands on the heart, grateful (phase 2 feelings, owner go 2026-12-01).
+  const onOpened = () => setTimeout(() => { if (meActor?.el.isConnected) meActor.grateful(); }, 450);
+  window.addEventListener('gifts-opened', onOpened);
   root.addEventListener('screen-shown', giftsAgain);
   // The day's string of du'a lanterns (src/ui/dayLanterns.ts, loaded with Me).
   const duaBox = h('section', { class: 'me-card dl-card', hidden: dayOne });
@@ -526,15 +529,22 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       hero.append(a.el);
       // Me kept alive between tab taps (main.ts): it greets you again each time you come back to it.
       root.addEventListener('screen-shown', () => setTimeout(() => { if (a.el.isConnected) (m.duaJustSaid() ? a.dua() : look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()); }, 250));
-      setTimeout(() => (cheer ? a.cheer() : m.duaJustSaid() ? a.dua() : look.mode === 'morning' ? a.stretch() : look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()), 600);
+      // Late at night (before the bedtime du'a) a big sleepy stretch; dozing after it, only a nod.
+      const late = look.mode === 'night' && (new Date().getHours() >= 22 || new Date().getHours() < 4);
+      setTimeout(() => (cheer ? a.cheer() : m.duaJustSaid() ? a.dua() : look.mode === 'morning' || late ? a.stretch() : look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()), 600);
       // It reacts to how today is going (front-end backlog): proud once the flame is lit by reading, a look over at
       // the flame in the evening while it still waits, and calm (never sad) when the flame went out.
       setTimeout(() => {
         if (!a.el.isConnected || look.mode === 'asleep') return;
         const st = streak();
-        if (st.litToday) a.face(look.mode === 'reading' ? 'proud' : 'happy', 2600);
+        const lit = litMinutes(), hr = new Date().getHours();
+        // Saved late in the evening: a hand wipes the forehead (phase 2 feelings, owner go 2026-12-01).
+        if (st.litToday && lit !== null && lit >= 21 * 60 + 30) a.relief();
+        else if (st.litToday) a.face(look.mode === 'reading' ? 'proud' : 'happy', 2600);
         else if (st.lost) a.face('calm', 2600);
-        else if (new Date().getHours() >= 17 && st.days > 0) {
+        // Late and still waiting: a fist up, "let's do it"; earlier in the evening a look over at the flame.
+        else if (hr >= 20 && st.days > 0) a.determined();
+        else if (hr >= 17 && st.days > 0) {
           const fl = hero.querySelector('.flame, .me-flame');
           const r = a.el.getBoundingClientRect(), f = fl?.getBoundingClientRect();
           a.lean(f && f.left + f.width / 2 < r.left + r.width / 2 ? -1 : 1);
@@ -1706,7 +1716,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     }
     document.removeEventListener('close', onClose, true);
     offSync();
-    offAcct(); offGiftAcct(); offProf(); window.removeEventListener('gifts-changed', onGifts);
+    offAcct(); offGiftAcct(); offProf(); window.removeEventListener('gifts-changed', onGifts); window.removeEventListener('gifts-opened', onOpened);
     clearInterval(syncTick);
     window.removeEventListener('journey-changed', onArrive);
     clearInterval(tick);

@@ -308,14 +308,24 @@ let heard = false;
 function listenForSurahs() {
   if (heard || typeof WeakRef === 'undefined') return;
   heard = true;
-  window.addEventListener('recitation-surah', () => {
+  const each = (run: (a: Actor) => void) => {
     for (const r of live) {
       const el = r.deref();
       if (!el || !el.isConnected) { live.delete(r); continue; }
       if (el.classList.contains('fg-off')) continue;
-      setTimeout(() => acts.get(el)?.cheer(2200), 300);
+      const a = acts.get(el);
+      if (a) run(a);
     }
-  });
+  };
+  window.addEventListener('recitation-surah', () => each((a) => setTimeout(() => a.cheer(2200), 300)));
+  // A recitation starting: every character on screen cups a hand behind the ear once, then listens quietly
+  // (phase 2 feelings, owner go 2026-12-01). Not again within a minute (pause and play).
+  let was = document.documentElement.classList.contains('reciting'), last = 0;
+  new MutationObserver(() => {
+    const on = document.documentElement.classList.contains('reciting');
+    if (on && !was && Date.now() - last > 60_000) { last = Date.now(); each((a) => setTimeout(() => a.listen(), 250)); }
+    was = on;
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
 /** The character as an actor, or null when the user has not made one. `cls` places it. */

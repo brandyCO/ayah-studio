@@ -78,7 +78,7 @@ export async function showComeback() {
   setTimeout(() => {
     sfx.pop(2);
     haptic(10);
-    if (who) { squash(who.el, 0.22); setTimeout(() => { who.salam(); sfx.shimmer(); }, 260); }
+    if (who) { squash(who.el, 0.22); setTimeout(() => { who.welcome(); sfx.shimmer(); }, 260); }
     else { light2!.hop(1); setTimeout(() => light2!.cheer(), 300); sfx.shimmer(); }
   }, 1000);
   setTimeout(() => { card.classList.add('in'); popIn(card, { stiffness: 190, damping: 17 }); kept.forEach((k, i) => popIn(k as Element, { delay: 220 + i * 110 })); }, 1250);

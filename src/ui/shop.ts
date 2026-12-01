@@ -177,7 +177,9 @@ const figBig = (piece: string) => (got: boolean) => {
   box.append(a.el);
   const zoom = view(f, slot, true);
   if (zoom) box.append(svgBox(figureSvg(f, { still: true }).replace('viewBox="0 0 200 262"', `viewBox="${zoom}"`), 'sh-zoom'));
-  if (!reduced()) setTimeout(() => (got ? a.cheer(1800) : a.hop(0.5)), got ? 120 : 420);
+  // Trying on something to wear: a little shy in it (phase 2 feelings, owner go 2026-12-01); once it is theirs, a cheer.
+  const wear = slot === 'outfit' || slot === 'pattern' || slot === 'head' || slot === 'acc' || slot === 'glasses';
+  if (!reduced()) setTimeout(() => (got ? a.cheer(1800) : wear ? a.shy() : a.hop(0.5)), got ? 120 : 420);
   return box;
 };
 /** You as you are now, without the piece. */

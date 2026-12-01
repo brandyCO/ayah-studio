@@ -911,7 +911,8 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
         if (nr) popIn(nr.el, { delay: 520 });
         later(Math.round(10 + Math.sqrt(260) * 0.5) * (1000 / 60), () => {
           sfx.land();
-          me?.hop(0.2);
+          // Fists by the cheeks: a chest to open (phase 2 feelings, owner go 2026-12-01).
+          me?.excited();
           const b = cb ?? chestBox!.getBoundingClientRect(), k = canvasBox();
           fx?.burst(b.left + b.width / 2 - k.left, b.bottom - b.height * 0.12 - k.top, 16, 0.4);
         });

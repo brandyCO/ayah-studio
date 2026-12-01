@@ -22,6 +22,12 @@ export function noteFlameTime(now = new Date()) {
   try { localStorage.setItem(KEY, JSON.stringify(out)); } catch { /* full or private */ }
 }
 
+/** Minutes after midnight the flame was lit today, or null while it waits. */
+export function litMinutes(now = new Date()): number | null {
+  const m = load()[dayKey(now)];
+  return typeof m === 'number' ? m : null;
+}
+
 /** Minutes after midnight this person usually lights the flame (median of the last 3 weeks), or
  *  null until there are 4 days to go by. Small hours count as the night before (00:00–03:59 → +24 h). */
 export function usualMinutes(now = new Date()): number | null {

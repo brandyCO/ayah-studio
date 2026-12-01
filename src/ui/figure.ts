@@ -1627,9 +1627,9 @@ const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   shy: [{ x: -8, y: 168, elbow: [-60, 130], front: true }, { x: 12, y: 172, elbow: [62, 132], front: true }], // hands together low, fidgeting
   determined: [{ x: -62, y: 150, elbow: [-96, 118], front: true }, { x: 88, y: -4, elbow: [106, 96] }], // a fist up, a hand on the hip
   excited: [{ x: -68, y: 50, elbow: [-64, 122], front: true }, { x: 68, y: 50, elbow: [64, 122], front: true }], // fists by the cheeks
-  relief: [null, { x: 22, y: -52, elbow: [104, -40], front: true }],                   // a hand wipes the forehead
+  relief: [null, { x: 30, y: -42, elbow: [108, -2], front: true }],                   // a hand wipes the forehead
   welcome: [{ x: -118, y: 46 }, { x: 118, y: 46 }],                                                 // arms open wide
-  listen: [{ x: -64, y: 6, elbow: [-110, 70], front: true }, null],                                 // a hand cupped behind the ear
+  listen: [{ x: -74, y: 4, elbow: [-112, 70], front: true }, null],                                 // a hand cupped behind the ear
   sleepy: [{ x: -8, y: -96, elbow: [-96, -26] }, { x: 8, y: -96, elbow: [96, -26] }],               // a big stretch, arms over the head
 };
 /** With something held in the right hand only (a masbaha, a lantern), a feeling is played by the free left arm: its

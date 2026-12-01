@@ -10,7 +10,7 @@ import { gesture } from '../src/ui/rig';
 
 /** The frame in figure units (the old Launch's view, scripts/opening_anim.py) and CSS pixels per unit. */
 const VB = [-160, -64, 520, 435], PX = 1.8;
-const GREET_AT = 0.24, GREET_HOLD = 1.25, END = GREET_AT + GREET_HOLD;
+const GREET_AT = 0.24, GREET_HOLD = 1.15, END = GREET_AT + GREET_HOLD;
 const u = (v: number) => `${(v * PX).toFixed(2)}px`;
 
 const stage = document.createElement('div');
