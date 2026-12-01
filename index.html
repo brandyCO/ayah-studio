@@ -25,7 +25,7 @@
     <script>
       // Start-up errors are kept so the rescue below can show them (owner report 2026-11-16: an empty green screen on iPhone).
       window.__bootErrors = [];
-      window.addEventListener('error', function (e) { var t = e.target; if (t && t !== window && (t.src || t.href)) { window.__bootErrors.push('could not load ' + (t.src || t.href).split('/').pop()); return; } window.__bootErrors.push((e.message || 'error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); }, true);
+      window.addEventListener('error', function (e) { var t = e.target, u = t && t !== window && (t.src || t.href); if (u && typeof u !== 'string') u = u.baseVal; if (u) { window.__bootErrors.push('could not load ' + String(u).split('/').pop()); return; } window.__bootErrors.push((e.message || 'error') + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); }, true);
       window.addEventListener('unhandledrejection', function (e) { var r = e.reason; window.__bootErrors.push('promise: ' + (r && (r.message || r)) ); });
     </script>
     <style>

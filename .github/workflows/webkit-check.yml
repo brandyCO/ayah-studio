@@ -5,6 +5,11 @@ name: WebKit check
 on:
   # Manual only (owner 2026-11-16: the repo is private, no run without his OK).
   workflow_dispatch:
+    inputs:
+      probe:
+        description: 'Instead of the stress run: why Ranks can crash with the bendy player (scripts/webkit-probe.mjs)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -30,7 +35,11 @@ jobs:
           sleep 4
           node scripts/webkit-check.mjs http://localhost:4173/ out/build || true
           # Screens with characters, many times over, the bendy player on and off (a crash seen once, 2026-12-01).
-          node scripts/webkit-stress.mjs http://localhost:4173/ out/stress 4 | tee -a "$GITHUB_STEP_SUMMARY" || true
+          if [ "${{ inputs.probe }}" = "true" ]; then
+            node scripts/webkit-probe.mjs http://localhost:4173/ out/probe 4 | tee -a "$GITHUB_STEP_SUMMARY" || true
+          else
+            node scripts/webkit-stress.mjs http://localhost:4173/ out/stress 4 | tee -a "$GITHUB_STEP_SUMMARY" || true
+          fi
       - name: Push to ci-recordings
         run: |
           SHA=$(git rev-parse --short=8 HEAD)

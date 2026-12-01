@@ -1,0 +1,54 @@
+// Why a screen with several bendy characters can crash WebKit (2026-12-01: Ranks crashed 2 of 4 times with the bendy
+// player on, never with it off). The same screen in variants made from outside the app (init scripts, no app change):
+// base (load, reload), stay (no reload, 20 s), keep (every handed-over canvas kept referenced), max1 (only the first
+// canvas handed to the worker), off (bendy off). Logs the step each crash happened in.
+// Usage: node scripts/webkit-probe.mjs URL OUT [rounds] [hash]
+import { webkit, devices } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const [url, out, rounds = '4', hash = '#/ranks'] = process.argv.slice(2);
+mkdirSync(out, { recursive: true });
+const FLAGS = ['onboarded', 'tourSeen', 'mushafHint', 'mushafAsked', 'guideSeen', 'mushafKept', 'listenMoved', 'fsDone'];
+const VARIANTS = {
+  base: { reload: true, init: '' },
+  stay: { reload: false, init: '' },
+  keep: { reload: true, init: `window.__keep=[];const t=HTMLCanvasElement.prototype.transferControlToOffscreen;HTMLCanvasElement.prototype.transferControlToOffscreen=function(){window.__keep.push(this);return t.call(this);};` },
+  max1: { reload: true, init: `let n=0;const t=HTMLCanvasElement.prototype.transferControlToOffscreen;HTMLCanvasElement.prototype.transferControlToOffscreen=function(){if(this.classList.contains('fg-bc')&&++n>1)throw new Error('probe');return t.call(this);};` },
+  off: { reload: true, init: `localStorage.setItem('bendy','off');` },
+};
+const log = [], tally = {};
+const b = await webkit.launch();
+for (const [name, v] of Object.entries(VARIANTS)) {
+  tally[name] = { rounds: 0, crashes: 0, steps: [] };
+  for (let r = 0; r < +rounds; r++) {
+    const c = await b.newContext({ ...devices[r % 2 ? 'iPhone SE' : 'iPhone 13'], colorScheme: r % 2 ? 'dark' : 'light' });
+    await c.addInitScript(`try{${FLAGS.map((k) => `localStorage.setItem('${k}','1');`).join('')}localStorage.setItem('rankFigure','02100043340100');${v.init}}catch(e){}`);
+    const p = await c.newPage();
+    let step = 'start';
+    const t0 = Date.now();
+    let crashed = false;
+    p.on('crash', () => { crashed = true; tally[name].crashes++; tally[name].steps.push(`${step}@${((Date.now() - t0) / 1000).toFixed(1)}s`); });
+    p.on('pageerror', (e) => log.push(`[${name}#${r}] PAGEERROR ${e.message}`));
+    const wait = async (ms) => { const end = Date.now() + ms; while (!crashed && Date.now() < end) await new Promise((res) => setTimeout(res, 250)); };
+    try {
+      step = 'load'; await p.goto(url + hash, { waitUntil: 'load', timeout: 60000 });
+      step = 'wait1'; await wait(6000);
+      if (!crashed) { step = 'shot1'; await p.screenshot({ path: `${out}/${name}-${r}-a.png`, timeout: 15000 }); }
+      if (v.reload && !crashed) {
+        step = 'reload'; await p.reload({ waitUntil: 'load', timeout: 60000 });
+        step = 'wait2'; await wait(6000);
+        if (!crashed) { step = 'shot2'; await p.screenshot({ path: `${out}/${name}-${r}-b.png`, timeout: 15000 }); }
+      } else if (!crashed) {
+        step = 'wait2'; await wait(14000);
+        if (!crashed) { step = 'shot2'; await p.screenshot({ path: `${out}/${name}-${r}-b.png`, timeout: 15000 }); }
+      }
+      if (!crashed) { const n = await p.evaluate(() => document.querySelectorAll('canvas.fg-bc').length).catch(() => -1); log.push(`[${name}#${r}] ok, ${n} bendy canvases`); }
+    } catch (e) { log.push(`[${name}#${r}] ${step}: ${e.message.split('\n')[0]}`); }
+    tally[name].rounds++;
+    await c.close().catch(() => {});
+  }
+}
+await b.close();
+const sum = Object.entries(tally).map(([k, v]) => `${k}: ${v.crashes} crashes in ${v.rounds} rounds ${v.steps.join(' ')}`).join('\n');
+writeFileSync(`${out}/log.txt`, `${sum}\n\n${log.join('\n')}\n`);
+console.log(sum);
+console.log(log.join('\n'));
