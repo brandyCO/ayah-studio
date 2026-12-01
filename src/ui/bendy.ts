@@ -41,11 +41,13 @@ export interface Want {
   open: boolean[];
   /** Snappy springs this moment (a launch, a landing): the body's stiffness times this; `arm` the hands'. */
   snap: number; arm: number;
+  /** Looser springs this moment (a landing that wobbles out like jelly): the body's damping times this. */
+  wob: number;
 }
 /** `t` seconds into a gesture lasting `d`; `T` the clock (a rider's gestures keep time with the gait). */
 export type Gesture = (t: number, d: number, rig: BendyRig, T: number) => Want;
 
-const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1 });
+const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1 });
 const ss = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const seg = (t: number, a: number, b: number) => ss((t - a) / (b - a));
 
@@ -112,6 +114,51 @@ export const GESTURES: Record<string, Gesture> = {
     return w;
   },
 };
+// Test 2 (owner: "like Duolingo exactly"): the same gestures posed by hand, as an animator would key them: a wind-up
+// held for a beat, an extreme pose reached fast (the arms smear), an overshoot, a hold, and a jelly settle.
+const sgn = (i: number) => (i ? 1 : -1);
+export const POSED: Record<string, Gesture> = {
+  // The hop: down into a deep squash and held (a little tremble), then a stretched launch with the arms rocketing up and
+  // the eyes popping, round at the top with the fingers spread, stretched again on the way down, a splat, a wobble.
+  hop: (t) => {
+    const w = W0();
+    const L0 = 0.3, AP = 0.55, LAND = 0.8;
+    if (t < L0) {
+      w.sq = 0.7 + (t > 0.1 ? 0.012 * Math.sin(t * 70) : 0); w.bulge = 0.2; w.snap = 1.7; w.face = 'happy'; w.tilt = 3;
+      w.hands = [0, 1].map((i) => [sgn(i) * 0.75, 0.5]); w.arm = 1.6;
+    } else if (t < LAND) {
+      const a = (t - L0) / (AP - L0), b = (t - AP) / (LAND - AP);
+      w.lift = t < AP ? 48 * (1 - (1 - a) * (1 - a)) : 48 * (1 - b * b);
+      w.face = t < L0 + 0.11 ? 'wow' : 'laugh'; w.open = [true, true];
+      if (t < L0 + 0.12) { w.sq = 1.38; w.bulge = -0.08; w.snap = 3.2; w.arm = 4; w.hands = [0, 1].map((i) => [sgn(i) * 0.5, -1.08]); }
+      else if (t < AP + 0.07) { w.sq = 0.94; w.bulge = 0.06; w.snap = 1.6; w.arm = 3; w.tilt = -5; w.hands = [0, 1].map((i) => [sgn(i) * 0.86, -0.82]); }
+      else { w.sq = 1.16; w.snap = 2.2; w.arm = 2.4; w.hands = [0, 1].map((i) => [sgn(i) * 0.92, -0.55]); }
+    } else if (t < LAND + 0.12) {
+      w.sq = 0.66; w.bulge = 0.16; w.snap = 3.6; w.face = 'happy'; w.arm = 2.4; w.hands = [0, 1].map((i) => [sgn(i) * 0.85, 0.62]);
+    } else { w.face = 'happy'; w.wob = 0.6; }
+    return w;
+  },
+  // The cheer: fists tucked in a crouch, held; then an explosion upward, arms rocketing into a V (smeared), eyes popping;
+  // a hold pumping the fists with a shimmy; the arms come down and the body settles like jelly.
+  cheer: (t, d) => {
+    const w = W0();
+    const GO = 0.26, DOWN = d - 0.6;
+    if (t < GO) { w.sq = 0.74 + (t > 0.08 ? 0.01 * Math.sin(t * 80) : 0); w.bulge = 0.18; w.snap = 1.7; w.tilt = 4; w.face = 'happy'; w.hands = [0, 1].map((i) => [-sgn(i) * 0.3, 0.6]); w.arm = 1.8; return w; }
+    w.open = [true, true];
+    if (t < GO + 0.12) { w.sq = 1.36; w.bulge = -0.08; w.snap = 3.2; w.arm = 4; w.face = 'wow'; w.lift = 16 * Math.sin(((t - GO) / 0.3) * Math.PI); w.hands = [0, 1].map((i) => [sgn(i) * 0.4, -1.15]); return w; }
+    if (t < DOWN) {
+      const u = t - GO - 0.12, s = Math.sin(u * Math.PI * 2 * 2.2), pump = Math.abs(Math.sin(u * Math.PI * 2 * 2.2));
+      w.face = 'laugh'; w.lift = t < GO + 0.3 ? 16 * Math.sin(((t - GO) / 0.3) * Math.PI) : 0;
+      w.sq = 1.1 + 0.06 * pump; w.bend = 9 * s; w.hip = -4 * s; w.tilt = -7 * s; w.arm = u < 0.15 ? 2 : 1.6;
+      w.hands = [0, 1].map((i) => [sgn(i) * 0.72 - 0.08 * s, -0.98 + 0.16 * pump]);
+      return w;
+    }
+    if (t < DOWN + 0.2) { w.sq = 0.86; w.bulge = 0.1; w.snap = 2.2; w.face = 'happy'; w.arm = 2; w.hands = [0, 1].map((i) => [sgn(i) * 0.7, 0.75]); w.open = [false, false]; return w; }
+    w.face = 'happy'; w.wob = 0.6; w.open = [false, false];
+    return w;
+  },
+};
+
 function riding(T: number, camel: boolean): Want {
   const w = W0();
   if (camel) {
@@ -139,8 +186,10 @@ export class Bendy {
   private eyeCache = new Map<string, { c: Img; x: number; y: number; w: number; h: number }>();
   private capePath: Path2D | null;
   private headC: number[] | null;
+  /** The head's turn and squash as last drawn (to find the face where it really is). */
+  private hL = [1, 0, 0, 1];
   /** `base`: where the body's curve starts (the feet, 250; a rider's seat). */
-  constructor(private R: BendyRig, private L: BendyLook, private px: number, private feel: Feel = FEELS.calm, private base = 250) {
+  constructor(private R: BendyRig, private L: BendyLook, private px: number, private feel: Feel = FEELS.calm, private base = 250, private v2 = false) {
     const k = feel.k, c = feel.damp;
     this.lift = new Spring(0, 900 * k, 40 * c); this.sq = new Spring(1, 520 * k, 15 * c); this.bulge = new Spring(0, 420 * k, 14 * c);
     this.bend = new Spring(0, 160 * k, 11 * c); this.hip = new Spring(0, 200 * k, 12 * c); this.tilt = new Spring(0, 140 * k, 10 * c);
@@ -168,13 +217,18 @@ export class Bendy {
   private tick(dt: number, w: Want) {
     const snap = w.snap;
     this.lift.x = w.lift; // the lift is the gesture's own path (a parabola), springs would round it off
-    const k0 = this.sq.k; this.sq.k = k0 * snap; this.sq.step(w.sq, dt); this.sq.k = k0;
+    const loose = [this.sq, this.bulge, this.bend, this.hip, this.tilt], c0 = w.wob !== 1 ? loose.map((sp) => sp.c) : null;
+    if (c0) loose.forEach((sp) => { sp.c *= w.wob; });
+    // (Test 2: a snappier spring is damped to match, so it snaps without ringing.)
+    const k0 = this.sq.k, cq = this.sq.c; this.sq.k = k0 * snap; if (this.v2) this.sq.c = cq * Math.sqrt(snap);
+    this.sq.step(w.sq, dt); this.sq.k = k0; this.sq.c = cq;
     this.bulge.step(w.bulge, dt); this.bend.step(w.bend, dt); this.hip.step(w.hip, dt); this.tilt.step(w.tilt, dt);
+    if (c0) loose.forEach((sp, j) => { sp.c = c0[j]; });
     // The head chases the top of the body's curve, and squashes after the body does.
     const nk = this.at(100, this.neck[1]);
     this.hx.step(nk[0], dt); this.hy.step(nk[1], dt); this.hs.step(this.sq.x, dt);
     // It stays on its neck: a lag of a few units, never a gap.
-    const ox = this.hx.x - nk[0], oy = this.hy.x - nk[1], od = Math.hypot(ox, oy), M = 3.5 * this.feel.head;
+    const ox = this.hx.x - nk[0], oy = this.hy.x - nk[1], od = Math.hypot(ox, oy), M = (this.v2 ? 5 : 3.5) * this.feel.head;
     if (od > M) { this.hx.x = nk[0] + (ox / od) * M; this.hy.x = nk[1] + (oy / od) * M; this.hx.v *= 0.6; this.hy.v *= 0.6; }
     for (let i = 0; i < 2; i++) {
       const S = this.at(this.R.sh[i][0], this.R.sh[i][1]), hw = w.hands[i];
@@ -183,16 +237,17 @@ export class Bendy {
       const T = hw ? [S[0] + hw[0] * this.R.len, S[1] + hw[1] * up * this.R.len] : this.at(this.R.rest[i][0], this.R.rest[i][1]);
       // A raised hand goes beside the head, never over the face.
       if (hw && this.headC) {
-        const c = [this.hx.x + this.headC[0], this.hy.x + this.headC[1]], ex = T[0] - c[0], ey = T[1] - c[1], ed = Math.hypot(ex, ey) || 1, m = this.headC[2] + this.R.r * (w.open[i] ? 1.45 : 0.9);
+        const c = this.faceAt(), ex = T[0] - c[0], ey = T[1] - c[1], ed = Math.hypot(ex, ey) || 1, m = c[2] + this.R.r * (w.open[i] ? 1.55 : 1.15);
         if (ed < m) { const sd = i ? 1 : -1, ux = ex * sd > 0 ? ex / ed : sd * 0.7, uy = ex * sd > 0 ? ey / ed : -0.7; T[0] = c[0] + ux * m; T[1] = c[1] + uy * m; }
       }
       const hx = this.hands[i].x, hy = this.hands[i].y, k0 = hx.k;
-      hx.k = hy.k = k0 * w.arm; hx.step(T[0], dt); hy.step(T[1], dt); hx.k = hy.k = k0;
+      const c1 = hx.c; hx.k = hy.k = k0 * w.arm; if (this.v2) hx.c = hy.c = c1 * Math.sqrt(w.arm) * 1.15;
+      hx.step(T[0], dt); hy.step(T[1], dt); hx.k = hy.k = k0; hx.c = hy.c = c1;
       // On its way too (a hand chasing its target, the body swaying under it): it slides round the face, never over it.
       if (this.headC) {
-        const c = [this.hx.x + this.headC[0], this.hy.x + this.headC[1]], ex = hx.x - c[0], ey = hy.x - c[1], ed = Math.hypot(ex, ey) || 1;
-        const m = this.headC[2] + this.R.r * (w.open[i] ? 1.35 : 0.8);
-        if (ed < m && ey < this.headC[2] * 1.1) {
+        const c = this.faceAt(), ex = hx.x - c[0], ey = hy.x - c[1], ed = Math.hypot(ex, ey) || 1;
+        const m = c[2] + this.R.r * (w.open[i] ? 1.45 : 1.05);
+        if (ed < m && ey < c[2] * 1.1) {
           const ux = ex / ed, uy = ey / ed, vin = hx.v * ux + hy.v * uy;
           hx.x = c[0] + ux * m; hy.x = c[1] + uy * m;
           if (vin < 0) { hx.v -= vin * ux; hy.v -= vin * uy; }
@@ -206,6 +261,11 @@ export class Bendy {
     }
   }
 
+  /** The face as a circle where it is now: its place on the head turned, squashed and stretched as last drawn. */
+  private faceAt() {
+    const C = this.headC!, L = this.hL, sc = Math.max(Math.hypot(L[0], L[1]), Math.hypot(L[2], L[3]));
+    return [this.hx.x + L[0] * C[0] + L[2] * C[1], this.hy.x + L[1] * C[0] + L[3] * C[1], C[2] * sc];
+  }
   /** Where the hands are now (to lay reins from them). */
   handsAt() { return this.hands.map((h) => [h.x.x, h.y.x]); }
   /** Draws the moment (box units: the canvas transform maps the figure's 290 × 308 box). */
@@ -227,18 +287,24 @@ export class Bendy {
     // Arms behind a hijab's cape are drawn in two: the upper arm under the head (the cape), the forearm over it.
     const arms = [0, 1].map((i) => this.arm(i));
     const cape = !!this.capePath;
+    const smear = this.v2 ? [0, 1].map((i) => this.smearOf(i)) : null;
     if (cape) for (const a of arms) this.hose(ctx, a, 'upper');
     this.body(ctx);
     if (!cape) for (const a of arms) this.hose(ctx, a, 'all');
     this.head(ctx);
     if (cape) for (const a of arms) this.hose(ctx, a, 'fore');
+    if (smear) smear.forEach((m, i) => { if (m) this.streak(ctx, arms[i].H, m); });
     for (let i = 0; i < 2; i++) this.hand(ctx, arms[i], i);
   }
   private body(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
     const p = this.L.body;
     if (!p) return;
     // Slices from the feet up, each with its own width and shear, so the outline follows the curve.
-    const N = 30, bm = p.bm, sw = (bm as { width: number }).width, sh = (bm as { height: number }).height;
+    // As many slices as the curve needs: a step in width between two slices stays under 0.35 units at the widest part.
+    const bm = p.bm, sw = (bm as { width: number }).width, sh = (bm as { height: number }).height, hw = p.w / 2;
+    let vr = 0;
+    for (let j = 0, v0 = (this.base - p.y - p.h) / this.H, dv = p.h / this.H / 8, w0 = this.wx(v0); j < 8; j++) { const w1 = this.wx(v0 + dv * (j + 1)); vr += Math.abs(w1 - w0); w0 = w1; }
+    const N = Math.min(72, Math.max(10, Math.ceil((hw * vr) / 0.35)));
     for (let i = 0; i < N; i++) {
       const y1 = p.y + p.h * (1 - i / N), y0 = p.y + p.h * (1 - (i + 1) / N); // y1 lower (bigger), y0 upper
       const v1 = (this.base - y1) / this.H, v0 = (this.base - y0) / this.H, vm = (v0 + v1) / 2;
@@ -258,10 +324,23 @@ export class Bendy {
     // Turned with the curve at the top of the body, plus its own tilt; squashed a beat after the body.
     const slope = (2 * this.bend.x * this.feel.bend) / (this.H * this.sq.x);
     const ang = Math.atan(slope) * 0.9 + (this.tilt.x * this.feel.head * Math.PI) / 180;
-    const hs = Math.max(0.6, this.hs.x), k = 1 + (hs - 1) * 0.45 * this.feel.head;
+    // (a head in a hijab or shemagh squashes and stretches less: its cloth runs on down to the shoulders, and a head pulled far
+    // from the body would pull the cloth between them into a bell)
+    const cl = this.capePath ? 0.6 : 1;
+    const hs = Math.max(0.6, this.hs.x), k0 = 1 + (hs - 1) * (this.v2 ? 0.6 * cl : 0.45) * this.feel.head, k = this.v2 ? Math.min(1.18, Math.max(0.82, k0)) : k0;
     // The head's own transform, as numbers (a cape below the chin blends from it to the body's).
     const ca = Math.cos(ang), sa = Math.sin(ang), qx = 1 / Math.sqrt(k), M = [ca * qx, sa * qx, -sa * k, ca * k, 0, 0];
+    if (this.v2) {
+      // Test 2: the whole head stretches along a fast move (about the neck) and is thinner across it.
+      const vx = this.hx.v, vy = this.hy.v, sp = Math.hypot(vx, vy), st = 1 + Math.min(0.22 * cl, Math.max(0, sp - 80) * 0.0009 * cl * this.feel.head);
+      if (st > 1.002) {
+        const ux = vx / sp, uy = vy / sp, q = 1 / Math.sqrt(st), S0 = q + (st - q) * ux * ux, S1 = (st - q) * ux * uy, S3 = q + (st - q) * uy * uy;
+        const a = S0 * M[0] + S1 * M[1], b = S1 * M[0] + S3 * M[1], c = S0 * M[2] + S1 * M[3], d = S1 * M[2] + S3 * M[3];
+        M[0] = a; M[1] = b; M[2] = c; M[3] = d;
+      }
+    }
     M[4] = this.hx.x - M[0] * n[0] - M[2] * n[1]; M[5] = this.hy.x - M[1] * n[0] - M[3] * n[1];
+    this.hL[0] = M[0]; this.hL[1] = M[1]; this.hL[2] = M[2]; this.hL[3] = M[3];
     if (h && this.capePath) this.cape(ctx, h, M);
     ctx.save();
     ctx.transform(M[0], M[1], M[2], M[3], M[4], M[5]);
@@ -269,7 +348,10 @@ export class Bendy {
     if (e) {
       const blink = this.face === '' ? this.blink() : 1;
       ctx.save();
-      if (blink !== 1) { ctx.translate(e.c[0], e.c[1]); ctx.scale(1, blink); ctx.translate(-e.c[0], -e.c[1]); }
+      // Test 2: the eyes act more than the head: squashed flat on a landing, tall on a stretch, popped wide in surprise.
+      const fe = this.v2 ? Math.min(1.15, Math.max(0.8, 1 + (hs - 1) * 0.4)) * (this.face === 'wow' ? 1.14 : 1) : 1;
+      const fx = this.v2 ? (this.face === 'wow' ? 1.12 : 1) / Math.sqrt(fe / (this.face === 'wow' ? 1.14 : 1)) : 1;
+      if (blink !== 1 || fe !== 1) { ctx.translate(e.c[0], e.c[1]); ctx.scale(fx, blink * fe); ctx.translate(-e.c[0], -e.c[1]); }
       if (e.whole) ctx.drawImage(e.whole.bm, e.whole.x, e.whole.y, e.whole.w, e.whole.h);
       else { const m = this.eyesAt(e, f); if (m) ctx.drawImage(m.c, m.x, m.y, m.w, m.h); }
       ctx.restore();
@@ -290,10 +372,16 @@ export class Bendy {
     // A point of the cloth: from where the head carries it (w 0) to where the body does (w 1), eased.
     const map = (x: number, y: number) => {
       const u = Math.min(1, Math.max(0, (y - ys) / Math.max(1, ye - ys))), w = u * u * (3 - 2 * u);
-      const hx = M[0] * x + M[2] * y + M[4], hy = M[1] * x + M[3] * y + M[5], b = this.at(x, y);
+      // (the cloth spreads with the body's squash a little less than the body, so it never flares into a tent)
+      const v = (this.base - y) / this.H, bw = 1 + (this.wx(v) - 1) * 0.4, b = [100 + (x - 100) * bw + this.bx(v), this.Y(v)];
+      const hx = M[0] * x + M[2] * y + M[4], hy = M[1] * x + M[3] * y + M[5];
       return [hx + (b[0] - hx) * w, hy + (b[1] - hy) * w];
     };
-    const N = 24, x0 = h.x, x1 = h.x + h.w, xc = (x0 + x1) / 2;
+    const x0 = h.x, x1 = h.x + h.w, xc = (x0 + x1) / 2;
+    // As many slices as the spread needs (a step at the edges under 0.35 units).
+    let vr = 0;
+    for (let j = 0, w0 = map(x1, ys)[0] - map(x0, ys)[0]; j < 8; j++) { const y = ys + ((yb - ys) * (j + 1)) / 8, w1 = map(x1, y)[0] - map(x0, y)[0]; vr += Math.abs(w1 - w0) / 2; w0 = w1; }
+    const N = Math.min(64, Math.max(12, Math.ceil(vr / 0.35)));
     for (let i = 0; i < N; i++) {
       // Each slice: its row as the middle of the slice lies, its upright from the middle of its top to the middle of its
       // bottom (so the error at the edges is shared both ways and the slices overlap by a unit).
@@ -323,9 +411,34 @@ export class Bendy {
     return c;
   }
   // ---------- the arms: a soft hose from the shoulder (on the curve) to the hand, bowed outward and dragged behind
-  private arm(i: number) {
+  /** A hand moving fast: how far back along its path it smears (P) and how strongly (a, 0–1). Never into the face. */
+  private smearOf(i: number) {
+    const h = this.hands[i], vx = h.x.v, vy = h.y.v, sp = Math.hypot(vx, vy), a = Math.min(1, Math.max(0, (sp - 520) / 480));
+    if (a <= 0) return null;
+    const r = this.R.r, ux = vx / sp, uy = vy / sp, H = [h.x.x, h.y.x];
+    let L = Math.min(sp * 0.03, r * 1.7) * a;
+    if (this.headC) {
+      // Shortened where the path back would cross the face (a smear is the hand, and a hand never covers the face).
+      const c = this.faceAt(), m = c[2] + r * 1.05;
+      for (let k = 1; k <= 8; k++) {
+        const d = (L * k) / 8, q = [H[0] - ux * d, H[1] - uy * d];
+        if (Math.hypot(q[0] - c[0], q[1] - c[1]) < m) { L = (L * (k - 1)) / 8; break; }
+      }
+    }
+    if (L < r * 0.25) return null;
+    return { a, P: [H[0] - ux * L, H[1] - uy * L], u: [ux, uy] };
+  }
+  /** The hand's smear: the hand itself drawn out back along its path, narrowing to a round end (a frame of rubber). */
+  private streak(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, H: number[], m: { a: number; P: number[]; u: number[] }) {
+    const r = this.R.r, nx = -m.u[1], ny = m.u[0], t = r * (1 - 0.32 * m.a), an = Math.atan2(ny, nx);
+    ctx.fillStyle = this.R.skin;
+    ctx.beginPath(); ctx.moveTo(H[0] + nx * r, H[1] + ny * r); ctx.lineTo(m.P[0] + nx * t, m.P[1] + ny * t);
+    ctx.arc(m.P[0], m.P[1], t, an, an + Math.PI, false);
+    ctx.lineTo(H[0] - nx * r, H[1] - ny * r); ctx.closePath(); ctx.fill();
+  }
+  private arm(i: number, at?: number[]) {
     const R = this.R, sd = i ? 1 : -1;
-    const S = this.at(R.sh[i][0], R.sh[i][1]), Hs = this.hands[i], H = [Hs.x.x, Hs.y.x];
+    const S = this.at(R.sh[i][0], R.sh[i][1]), Hs = this.hands[i], H = at ?? [Hs.x.x, Hs.y.x];
     const dx = H[0] - S[0], dy = H[1] - S[1], d = Math.hypot(dx, dy) || 1;
     // Its length: an arm can stretch like rubber, never shrink; a shorter reach bows it (the elbow, soft).
     const L = R.len, a = d < L ? d * Math.sqrt(((L / d) - 1) * 3 / 8) : 0;

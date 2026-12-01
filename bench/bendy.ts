@@ -3,7 +3,7 @@
 // window.__at(ms) draws that moment (the springs are run up to it); window.__ready once the pieces are drawn.
 import { pieces } from '../src/ui/folkDraw';
 import { VB, gait, dust, type EyesPart, type Part, type RideKit } from '../src/ui/folkPlay';
-import { Bendy, FEELS, GESTURES, type Want } from '../src/ui/bendy';
+import { Bendy, FEELS, GESTURES, POSED, type Want } from '../src/ui/bendy';
 import { DEFAULT, bendyRig, encode, ridePlan } from '../src/ui/figure';
 import { initI18n } from '../src/i18n';
 await initI18n();
@@ -11,19 +11,21 @@ const q = new URLSearchParams(location.search);
 const W = Number(q.get('w') ?? 220), dpr = devicePixelRatio;
 const figs: Record<string, number>[] = JSON.parse(q.get('figs') ?? '[{"body":0,"skin":2,"beard":1,"head":1,"outfit":0}]');
 const feels = (q.get('feel') ?? '').split(',');
+// `?v=1,2,…` per character: 2 = test 2 (posed hop and cheer, the head stretching, the eyes acting, smears).
+const vers = (q.get('v') ?? '').split(',');
 document.body.style.cssText = `margin:0;background:${q.get('bg') ?? '#f4f1ea'};display:flex;flex-wrap:wrap;justify-content:center;gap:0;padding:0`;
 export const RUN: [string, number][] = JSON.parse(q.get('run') ?? '[["idle",1.2],["hop",1.25],["idle",0.5],["wave",2.2],["idle",0.4],["cheer",1.9],["idle",0.4],["wiggle",2.2],["idle",0.8]]');
 const total = RUN.reduce((s, r) => s + r[1], 0);
 const RIDE_RUN: [string, number][] = [['ride', 2.4], ['ridewave', 2.4], ['ride', 0.8], ['ridecheer', 1.9], ['ride', 2.6]];
-function want(t: number, R: Parameters<typeof GESTURES.idle>[2]): Want {
+function want(t: number, R: Parameters<typeof GESTURES.idle>[2], v2 = false): Want {
   let s = 0;
   const run = R.mount ? RIDE_RUN : RUN;
-  for (const [g, d] of run) { if (t < s + d) return GESTURES[g](t - s, d, R, t); s += d; }
+  for (const [g, d] of run) { if (t < s + d) return ((v2 && POSED[g]) || GESTURES[g])(t - s, d, R, t); s += d; }
   return GESTURES[R.mount ? 'ride' : 'idle'](t, 1, R, t);
 }
-const FACES = ['', 'happy', 'laugh'];
+const FACES = ['', 'happy', 'laugh', 'wow'];
 const TOP = 70; // headroom for a hop
-const actors: { b: Bendy; cv: HTMLCanvasElement; rig: ReturnType<typeof bendyRig>; t: number; kit: RideKit | null; bit: number[] }[] = [];
+const actors: { b: Bendy; cv: HTMLCanvasElement; rig: ReturnType<typeof bendyRig>; t: number; kit: RideKit | null; bit: number[]; v2: boolean }[] = [];
 const px = (W * 290 / 200) * dpr / VB.w;
 for (let i = 0; i < figs.length; i++) {
   const f = { ...DEFAULT, hold: 0, pose: 0, pet: 0, ...figs[i] } as typeof DEFAULT, code = encode(f);
@@ -38,14 +40,14 @@ for (let i = 0; i < figs.length; i++) {
   const kit = rig.mount ? ((await pieces(code, '', null, 'r', px)).r?.p as RideKit | null) : null;
   const rp = rig.mount ? ridePlan(f) : { mx: 0, ms: 0 }, bp = rig.mount === 'camel' ? [189, -363] : [181, -239];
   const b = new Bendy(rig, { body, head: (fc) => heads[fc]?.h ?? null, eyes: (fc) => heads[fc]?.e ?? null, over: (fc) => heads[fc]?.o ?? null }, px,
-    FEELS[feels[i] || 'calm'] ?? FEELS.calm, kit ? kit.at[3] : 250);
-  actors.push({ b, cv, rig, t: 0, kit, bit: [rp.mx + bp[0] * rp.ms, 249 + bp[1] * rp.ms] });
+    FEELS[feels[i] || 'calm'] ?? FEELS.calm, kit ? kit.at[3] : 250, vers[i] === '2');
+  actors.push({ b, cv, rig, t: 0, kit, bit: [rp.mx + bp[0] * rp.ms, 249 + bp[1] * rp.ms], v2: vers[i] === '2' });
 }
 function at(ms: number) {
   const T = Math.min(ms / 1000, total + 5);
   for (const a of actors) {
     if (T < a.t) { a.t = 0; } // (a jump back: run again from the start)
-    while (a.t < T) { const dt = Math.min(1 / 120, T - a.t); a.b.step(dt, want(a.t + dt, a.rig)); a.t += dt; }
+    while (a.t < T) { const dt = Math.min(1 / 120, T - a.t); a.b.step(dt, want(a.t + dt, a.rig, a.v2)); a.t += dt; }
     const ctx = a.cv.getContext('2d')!;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, a.cv.width, a.cv.height);
     ctx.setTransform(px, 0, 0, px, -VB.x * px, (TOP - VB.y) * px);
@@ -104,6 +106,6 @@ function ride(ctx: CanvasRenderingContext2D, a: (typeof actors)[number], T: numb
   });
 }
 const w = window as unknown as Record<string, unknown>;
-w.__at = at; w.__total = total; w.__ready = true; w.__dbg = () => actors.map((a) => ({ sh: a.rig.sh, rest: a.rig.rest, len: a.rig.len, r: a.rig.r, at: a.kit?.at, hands: a.b.handsAt(), hc: (a.b as never as { headC: number[] }).headC, neck: (a.b as never as { neck: number[] }).neck, hp: [(a.b as never as { hx: { x: number } }).hx.x, (a.b as never as { hy: { x: number } }).hy.x], open: (a.b as never as { open: boolean[] }).open }));
+w.__at = at; w.__total = total; w.__Bendy = Bendy; w.__ready = true; w.__dbg = () => actors.map((a) => ({ sh: a.rig.sh, rest: a.rig.rest, len: a.rig.len, r: a.rig.r, at: a.kit?.at, hands: a.b.handsAt(), hc: (a.b as never as { headC: number[] }).headC, neck: (a.b as never as { neck: number[] }).neck, hp: [(a.b as never as { hx: { x: number } }).hx.x, (a.b as never as { hy: { x: number } }).hy.x], open: (a.b as never as { open: boolean[] }).open }));
 if (!q.get('hold')) { const t0 = performance.now(); const loop = () => { at((performance.now() - t0) % (total * 1000)); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
 else at(Number(q.get('t') ?? 0));
