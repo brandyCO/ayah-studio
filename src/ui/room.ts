@@ -209,7 +209,7 @@ function buildScene(visit?: Visit): Built | null {
   const a: Actor | null = actor('rm-actor', sit);
   if (a) {
     // A tap: your own character is happy to see you; a friend's waves back.
-    // (Your own keeps its mushaf or lantern in hand: a happy face and a nod, no gesture that puts it aside.)
+    // (Your own keeps its mushaf or lantern in hand: held in both hands, only its body, head and face act.)
     a.el.addEventListener('click', () => { haptic(6); sfx.tick(); if (visit) a.wave(1800); else glad(a); beats.later(4000); });
     scene.append(cushion, a.el);
   }
@@ -222,14 +222,14 @@ function buildScene(visit?: Visit): Built | null {
   // The character's own idle (blinks, darting pupils, drawn inside its SVG, so the phone restyles it every frame) still
   // rests after 14 s as before; its small moments in the room (glances, nods, waves) and the layers go on.
   let restT = 0, stillT = 0;
-  const beats = roomBeats(scene, a, () => cat, night, !!visit);
+  const beats = roomBeats(scene, a, () => cat, night, !!visit, !visit && !night && parse(sit)?.hold === 2);
   const wake = () => {
     const was = scene.classList.contains('rest');
     scene.classList.remove('rest', 'still');
     clearTimeout(restT); clearTimeout(stillT);
     restT = window.setTimeout(sleep, 45000);
     stillT = window.setTimeout(() => scene.classList.add('still'), 14000);
-    if (was) beats.later(2500);
+    if (was) beats.later(visit ? 8000 : 2500); // a friend has just waved hello
   };
   const sleep = () => { clearTimeout(stillT); scene.classList.add('rest'); beats.stop(); };
   scene.classList.add('rest');
@@ -243,10 +243,9 @@ function buildScene(visit?: Visit): Built | null {
   return { scene, draw, sit, code: code!, night, cups: wins.length };
 }
 
-/** Your character glad to see you, without letting go of what it holds. */
+/** Your character glad to see you, without letting go of what it holds (rig.ts keeps held items in hand). */
 function glad(a: Actor) {
-  a.face('happy', 1500);
-  nod(a.el, 5);
+  a.happy();
 }
 
 /** The cat being stroked: happy closed eyes and a quicker swish for a moment. */
@@ -261,7 +260,7 @@ function pet(c: Element) {
  *  own room it reads (two small nods down the page), now and then looks out of the window for a while, or glances
  *  over at the cat, which blinks back; by lantern light it looks out at the night sky. A friend's character waves
  *  now and then. Nothing during a recitation (it is listening) and nothing with reduced motion. */
-function roomBeats(scene: HTMLElement, a: Actor | null, cat: () => HTMLElement | null, night: boolean, visit: boolean) {
+function roomBeats(scene: HTMLElement, a: Actor | null, cat: () => HTMLElement | null, night: boolean, visit: boolean, reading = false) {
   let t = 0, n = 0;
   const stop = () => { clearTimeout(t); t = 0; };
   const beat = () => {
@@ -274,6 +273,7 @@ function roomBeats(scene: HTMLElement, a: Actor | null, cat: () => HTMLElement |
       else if (night) { if (n % 2) glance(a.el, -1, 2800); else if (c) { glance(a.el, 1, 1600); } }
       else if (n % 3 === 2) glance(a.el, -1, 2600);
       else if (c && n % 5 === 4) { glance(a.el, 1, 1600); setTimeout(() => { if (!c.classList.contains('asleep')) pet(c); }, 700); }
+      else if (reading) { a.face('read', 3600); nod(a.el, 2.5); setTimeout(() => nod(a.el, 2.5), 1600); }
       else { nod(a.el, 2.5); setTimeout(() => nod(a.el, 2.5), 900); }
     }
     later();
