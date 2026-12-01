@@ -18,7 +18,21 @@ export function forget(id: number) { ins.delete(id); }
 export let inWorker = false;
 /** Whether a canvas can be handed to a worker here (the bendy characters need it; without it they stay as drawn). */
 export const canWorker = () => typeof HTMLCanvasElement !== 'undefined' && 'transferControlToOffscreen' in HTMLCanvasElement.prototype
-  && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof MessageChannel !== 'undefined';
+  && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof MessageChannel !== 'undefined'
+  && !appleWebKit();
+// Safari and the iPhone app (and every iPhone browser: all are WebKit) keep the player on the page, the characters as
+// drawn: the WebKit we can test (Playwright's, 2026-12-01) crashed or froze in about a third of the loads of a screen
+// with several canvases drawn by a worker (Ranks' podium), mostly as the page reloaded, never with them off
+// (scripts/webkit-probe.mjs, webkit-check.yml). `localStorage.bendy = on` hands them to the worker anyway (to try it on
+// a phone).
+let wk: boolean | undefined;
+function appleWebKit(): boolean {
+  if (wk !== undefined) return wk;
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+  wk = (/AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua)) || /CriOS|EdgiOS|FxiOS/.test(ua);
+  try { if (wk && localStorage.getItem('bendy') === 'on') wk = false; } catch { /* ignore */ }
+  return wk;
+}
 
 /** The player's frame times since the last call (benches, the smoothness meter); null before anything was shown. */
 export function stageStat(): Promise<Stat | null> {

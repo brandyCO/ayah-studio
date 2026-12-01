@@ -2779,7 +2779,10 @@ duas/reflections section in Me.
       only characters on screen and not under a moment, a kept screen or a full-page sheet are drawn. Big moments (classes in
       `BOLD`: chests, streak, level up, ranks, harvest, unlock) get the posed hop and cheer (`POSED`, `boldhop` / `boldcheer`:
       deep crouch, stretched launch, head squash and stretch, the eyes popping, hand smears); everything else bends gently.
-      `localStorage.bendy = off` brings back the drawn actor. Bench `bench/stage.html` (the shipping stage on a clock the bench
+      `localStorage.bendy = off` brings back the drawn actor. **Safari and the iPhone app keep the drawn actor for now**
+      (`canWorker()` in stageHost.ts; the path's people play on the page there): Playwright's WebKit crashed or froze in
+      about a third of the loads of Ranks with worker-drawn canvases, never without (`scripts/webkit-probe.mjs`,
+      webkit-check.yml input `probe`); `localStorage.bendy = on` hands them to the worker to try it on a phone. Bench `bench/stage.html` (the shipping stage on a clock the bench
       sets: `?figs=`, `?bold=`, `?plan=[[s, who, cmd]]`, `__at(ms)`), `bench/bendy.html` (bendy.ts alone).
       **The character in more places**: hands over the week's gifts (weekGifts.ts), delivers the mail and rests on an empty
       inbox (notifications.ts). **Room**: each plant grows with the streak (fronds, flowers, dates, lemons, olives), a year

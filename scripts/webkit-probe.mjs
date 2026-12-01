@@ -9,6 +9,9 @@ const [url, out, rounds = '4', hash = '#/ranks'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const FLAGS = ['onboarded', 'tourSeen', 'mushafHint', 'mushafAsked', 'guideSeen', 'mushafKept', 'listenMoved', 'fsDone'];
 const VARIANTS = {
+  // Since 2026-12-01 WebKit keeps the player on the page (stageHost.ts `canWorker()`): `bendy = on` hands the canvases
+  // to the worker as before, to see whether a newer WebKit still crashes with it.
+  force: { reload: true, init: `localStorage.setItem('bendy','on');` },
   base: { reload: true, init: '' },
   stay: { reload: false, init: '' },
   keep: { reload: true, init: `window.__keep=[];const t=HTMLCanvasElement.prototype.transferControlToOffscreen;HTMLCanvasElement.prototype.transferControlToOffscreen=function(){window.__keep.push(this);return t.call(this);};` },

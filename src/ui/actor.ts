@@ -516,8 +516,8 @@ export function actor(cls = '', code: string | null = myFigureCode(), o: { ride?
 // character player in a worker (bendyStage.ts in folkPlay.ts `player()`, shared with the Learn path's people through
 // stageHost.ts). The page keeps only what is not the character: its animal, the light behind it, the level's light, the
 // zzz; it sizes the canvas, says when it is on screen and what to do. Before the first frame is drawn the still picture
-// stands in its place. A rider (in the saddle), reduced motion, a browser that cannot hand a canvas to a worker, and
-// `localStorage.bendy = off` keep the drawn actor above.
+// stands in its place. A rider (in the saddle), reduced motion, a browser that cannot hand a canvas to a worker (and
+// Safari / the iPhone app for now, stageHost.ts `canWorker()`), and `localStorage.bendy = off` keep the drawn actor above.
 /** Characters in the big moments: the hop and the cheer at full strength (bendy.ts POSED). */
 const BOLD = /\b(cel-actor|sf-actor|rkm-actor|rkm-duo-a|hv-actor|ul-actor)\b/;
 export function bendyOn(): boolean {

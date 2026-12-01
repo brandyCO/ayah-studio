@@ -1,5 +1,6 @@
 // Opens screens with characters in WebKit as an iPhone again and again (a WebKit crash was seen once on a reload,
-// 2026-12-01): the first screen, Me with a character, Goals, Ranks; with the bendy player on and off. Counts crashes
+// 2026-12-01): the first screen, Me with a character, Goals, Ranks, the Learn path's people; with the bendy player on
+// and off (on WebKit the player stays on the page unless `bendy = on`, stageHost.ts `canWorker()`). Counts crashes
 // and page errors and keeps a screenshot of each. Usage: node scripts/webkit-stress.mjs URL OUT [rounds]
 import { webkit, devices } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ const log = [];
 const tally = {};
 const b = await webkit.launch();
 const FLAGS = ['onboarded', 'tourSeen', 'mushafHint', 'mushafAsked', 'guideSeen', 'mushafKept', 'listenMoved', 'fsDone'];
-const routes = [['first', '', false], ['me', '#/me', true], ['goals', '#/goals', true], ['ranks', '#/ranks', true]];
+const routes = [['first', '', false], ['me', '#/me', true], ['goals', '#/goals', true], ['ranks', '#/ranks', true], ['learn', '#/learn', true]];
 for (const bendy of ['on', 'off']) {
   for (const [name, hash, set] of routes) {
     const key = `${name}-${bendy}`;
