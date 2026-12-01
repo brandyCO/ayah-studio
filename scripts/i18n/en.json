@@ -2405,7 +2405,9 @@
   "nw.tryHint": "Tap any piece to try it in your room first.",
   "nw.tryWith": "With it",
   "nw.tryWithout": "Without",
-  "nw.tryOn": "Try it on"
+  "nw.tryOn": "Try it on",
+  "nw.iftar": "Iftar together",
+  "nw.iftarSub": "Your friends at one table this Maghrib"
  },
  "lampWall": {
   "lw.title": "Lamp wall",

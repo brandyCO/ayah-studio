@@ -17,7 +17,8 @@ import {
 import { updatedNote } from './updatedAgo';
 import { isOffline } from '../together/outbox';
 import { myFigureCode, actor } from './actor';
-import { parse, rides } from './figure';
+import { encode, normalize, parse, rides } from './figure';
+import { mountKind } from './animals';
 import { TIER_RING, avatar, trophy } from './rankAvatars';
 import { blazingPair, powerLevel, powerUp } from './powerUp';
 import { ptsIcon, share, sheet, tierBadge } from './ranks';
@@ -37,14 +38,29 @@ import { hifzBadge, parseHifz } from './hifzBadge';
 import { badgeArt, badgePic } from './badge';
 import { countryName, flagImg, pickFlag } from './flag';
 import { nwt } from '../i18n/news';
+import { iftarTable } from './iftarTable';
 import './friends.css';
 import './news.css';
 
 const num = (n: number) => n.toLocaleString();
 const PENDING = 'pendingFriend';
 
-/** Two people side by side: characters (on fire together when `on`), else their avatar discs. */
+/** A look sitting at a book stand with the mushaf (a mount waits elsewhere: sitting on it would be riding). */
+function readingLook(code: string | null): string | null {
+  const f = parse(code);
+  return f ? encode(normalize({ ...f, hold: 3, pose: 1, pet: mountKind(f.pet) ? 0 : f.pet })) : null;
+}
+
+/** Two people side by side: characters (on fire together when `on`), else their avatar discs. While the friend is
+ *  reading now (2026-12-01, together moments), both sit side by side at their book stands. */
 function pair(me: string | null, them: Row | Profile | Friend, on: boolean, streak: number, disc = 72): HTMLElement {
+  if ('live' in them && them.live === 'read' && !them.private && me && them.figure) {
+    const ra = actor('fr-fig', readingLook(me)), rb = actor('fr-fig', readingLook(them.figure));
+    if (ra && rb) {
+      setTimeout(() => { ra.nod(); setTimeout(() => rb.nod(), 700); }, 600);
+      return h('span', { class: 'fr-pair fr-read' }, h('i', { class: 'fr-rug', 'aria-hidden': 'true' }), ra.el, rb.el);
+    }
+  }
   const a = actor('fr-fig', me);
   const b = them.private ? null : actor('fr-fig', them.figure ?? null);
   if (a && b) {
@@ -698,7 +714,7 @@ export async function friendsTab(fresh: boolean, onChange: () => void, hidden = 
   if (!hidden) setTimeout(() => void friendMilestone(data.friends), 900);
   const fresh2 = newFollowers(follows);
   if (!hidden) markFollowersSeen(follows);
-  return h('div', { class: 'fr-tab' }, updatedNote(() => keptSince('friends')), asks, newFollowersSection(fresh2, onChange),
+  return h('div', { class: 'fr-tab' }, iftarTable(data.friends), updatedNote(() => keptSince('friends')), asks, newFollowersSection(fresh2, onChange),
     cards.length ? h('section', { class: 'nw-friends' }, h('h2', { class: 'me-h' }, nwt('nw.friends')), h('div', { class: 'fr-cards' }, ...cards))
       : h('p', { class: 'muted fr-empty' }, ft('fr.empty')),
     news(feats, meta, near),

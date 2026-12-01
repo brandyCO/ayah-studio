@@ -8,6 +8,11 @@
 .fr-pair .pu-body { left: 14%; width: 72%; }
 .fr-pair.discs { display: flex; gap: 18px; align-items: center; justify-content: center; height: 120px; }
 .fr-pair.discs.on > * { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rw-n3) 70%, transparent)); }
+.fr-pair.fr-read { display: flex; align-items: flex-end; justify-content: center; gap: 2%; overflow: hidden; }
+.fr-pair.fr-read > .fg-actor { position: relative; width: 44%; flex: none; margin-bottom: 2%; }
+.fr-read > .fr-rug { position: absolute; inset-inline: 6%; bottom: 3%; height: 18%; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, #c0473a 70%, transparent), color-mix(in srgb, #8e2f26 50%, transparent) 70%, transparent);
+  opacity: .55; pointer-events: none; }
 .fr-solo { height: 180px; aspect-ratio: 200 / 262; position: relative; }
 .fr-solo .fg-actor { position: relative; width: 100%; }
 .fr-who { display: flex; flex-direction: column; align-items: center; gap: 4px; }

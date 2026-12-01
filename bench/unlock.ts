@@ -49,6 +49,18 @@ if (q.get('prof')) {
   const s = { tier: k === 'down' ? 1 : k === 'up' ? 3 : 2, weekStart: '2026-11-28', figure: encode(DEFAULT), private: false, last: { place: k === 'down' ? 14 : 2, score: 1240, tier: 2, size: 15 } };
   const players = [{ name: 'Amal', score: 900 }, { name: 'Bilal', score: 800 }, { name: 'You', me: true, score: 780, figure: encode(DEFAULT) }];
   void import('../src/ui/rankMoment').then((m) => m.playRankMoments(k === 'pass' ? { week: null, passed: ['Amal', 'Bilal'] } : { week: { ...s.last, tierNow: s.tier, weekStart: s.weekStart } as never, passed: [] }, { s: s as never, players: players as never }));
+} else if (q.get('if')) {
+  // ?if=N the iftar table with N friends (0–3); the page's clock must be set inside Ramadan after Maghrib.
+  const n = +q.get('if')!;
+  const looks = [{ ...DEFAULT, body: 1, head: 4 }, { ...DEFAULT, body: 2, skin: 5 }, { ...DEFAULT, body: 3, head: 2, skin: 2 }];
+  void import('../src/ui/iftarTable').then((m) => {
+    const el = m.iftarTable(looks.slice(0, n).map((f, i) => ({ figure: encode(f as never), name: `F${i}` })));
+    const wrap = document.createElement('div');
+    wrap.className = 'screen';
+    wrap.style.cssText = 'padding:16px;max-width:430px';
+    if (el) wrap.append(el); else wrap.textContent = 'not iftar time';
+    (document.getElementById('app') ?? document.body).append(wrap);
+  });
 } else if (q.get('wg')) {
   try { localStorage.setItem('weekGift', q.get('wg') === '1' ? JSON.stringify({ got: 0, last: null, from: '2026-11-24' }) : q.get('wg')!); } catch { /* */ }
   void import('../src/ui/weekGifts').then((m) => m.openWeekGifts());

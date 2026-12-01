@@ -1,0 +1,16 @@
+/* Iftar together (iftarTable.ts): a dusk card, the guests in a row behind a low cloth. */
+.if-card { position: relative; overflow: hidden; border-radius: 22px; margin: 0 0 14px; color: #fff;
+  background: linear-gradient(180deg, #2a2160 0%, #6a3a7a 48%, #e0805a 100%); box-shadow: 0 4px 0 rgba(0, 0, 0, .18); }
+.if-sky { position: absolute; inset: 0; pointer-events: none; }
+.if-moon { position: absolute; top: 14px; inset-inline-end: 22px; width: 22px; height: 22px; border-radius: 50%; box-shadow: -6px 4px 0 0 #fff4c4; }
+.if-lamp { position: absolute; top: 0; inset-inline-start: 18px; width: 26px; }
+.if-lamp svg { width: 100%; display: block; filter: drop-shadow(0 0 8px rgba(255, 220, 140, .7)); }
+.if-stage { position: relative; height: 150px; margin-top: 22px; }
+.if-row { position: absolute; inset: 0 4% 18px; display: flex; justify-content: center; align-items: flex-end; gap: 0; }
+.if-row > .fg-actor { position: relative; flex: none; width: 27%; margin-inline: -1.5%; }
+.if-row.n1 > .fg-actor, .if-row.n2 > .fg-actor { width: 31%; }
+.if-cloth { position: absolute; inset-inline: 0; bottom: 0; height: 52px; }
+.if-cloth svg { width: 100%; height: 100%; display: block; }
+.if-txt { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px 14px; text-align: center; background: rgba(40, 14, 30, .28); }
+.if-txt b { font-size: 18px; font-weight: 900; }
+.if-txt small { opacity: .9; font-weight: 700; }
