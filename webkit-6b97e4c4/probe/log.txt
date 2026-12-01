@@ -1,0 +1,37 @@
+base: 0 crashes in 4 rounds 
+stay: 0 crashes in 4 rounds 
+keep: 0 crashes in 4 rounds 
+max1: 0 crashes in 4 rounds 
+off: 0 crashes in 4 rounds 
+
+[base#0] PAGEERROR /localhost:4173/data/meta.json?v=49987aaf3d40 due to access control checks.
+[base#0] ok, 3 bendy canvases
+[base#1] ok, 4 bendy canvases
+[base#2] PAGEERROR /localhost:4173/data/daily.json?v=49987aaf3d40 due to access control checks.
+[base#2] PAGEERROR /localhost:4173/data/hadith/index.json due to access control checks.
+[base#2] ok, 4 bendy canvases
+[base#3] ok, 4 bendy canvases
+[stay#0] ok, 5 bendy canvases
+[stay#1] ok, 5 bendy canvases
+[stay#2] ok, 5 bendy canvases
+[stay#3] ok, 5 bendy canvases
+[keep#0] ok, 4 bendy canvases
+[keep#1] ok, 4 bendy canvases
+[keep#2] shot2: page.screenshot: Timeout 15000ms exceeded.
+[keep#3] shot1: page.screenshot: Timeout 15000ms exceeded.
+[max1#0] PAGEERROR /localhost:4173/data/daily.json?v=49987aaf3d40 due to access control checks.
+[max1#0] PAGEERROR /localhost:4173/data/hadith/index.json due to access control checks.
+[max1#0] PAGEERROR /localhost:4173/fonts/suras/s098.woff2 due to access control checks.
+[max1#0] ok, 4 bendy canvases
+[max1#1] ok, 4 bendy canvases
+[max1#2] PAGEERROR /localhost:4173/data/hadith/en.json due to access control checks.
+[max1#2] PAGEERROR /localhost:4173/fonts/suras/s086.woff2 due to access control checks.
+[max1#2] PAGEERROR /localhost:4173/data/quran-uthmani.json?v=49987aaf3d40 due to access control checks.
+[max1#2] PAGEERROR /localhost:4173/data/en-sahih.json?v=49987aaf3d40 due to access control checks.
+[max1#2] PAGEERROR /localhost:4173/fonts/suras/s087.woff2 due to access control checks.
+[max1#2] ok, 4 bendy canvases
+[max1#3] ok, 4 bendy canvases
+[off#0] ok, 0 bendy canvases
+[off#1] ok, 0 bendy canvases
+[off#2] ok, 0 bendy canvases
+[off#3] ok, 0 bendy canvases
