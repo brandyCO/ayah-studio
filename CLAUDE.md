@@ -2741,7 +2741,24 @@ duas/reflections section in Me.
       worker (`folkBuild.ts`), at the screen's pixel size; `folkWorker.ts` plays them on OffscreenCanvases (`folkPlay.ts`),
       joined by a MessageChannel; the page only hands over canvases (fallback: plays on the page, draws while idle). 12× CPU:
       people 57–60 fps, main thread 5 % busy while they come in. Bench `bench/folkplay.html` (`grid=1`, `ref=1`, `__tap`).
-      Later phases (season items and icons, rare looks) wait for the owner
+      Phase 4 (owner 2026-12-01, "season items, icons and rare looks"): **season icons** (Jumu'ah, Ramadan, the last ten nights,
+      Eid al-Fitr, Shawwal, Dhul Hijjah, Arafah, Eid al-Adha, Ashura, the White Days) worn only while their day or season lasts
+      (Umm al-Qura), then the own icon comes back; Goals offers each once per season, Jumu'ah and the White Days can switch by
+      themselves; **secret icons** (the Falconer for a year's streak, the Khatm for every page read) with a full-screen moment
+      when found; the hijab look free for everyone. No Hijri New Year (owner: Muslims do not celebrate it; also no Mawlid,
+      Isra and Mi'raj or mid-Sha'ban items; only the two Eids are celebrations). **Ramadan set**: Ramadan robe, robe of the
+      last ten nights, Jumu'ah white, suhoor water; the character sips water at suhoor, holds dates at iftar, raises du'a hands
+      on odd nights of the last ten; iftar spread and a sky filling with stars in the room; Eid gifts, Ashura sea, White Days
+      moon; Ramadan chest colours with a crescent; season pieces keep the Hijri year they came in (a stamp in the builder).
+      **Rare looks** (earned, never sold; builder Companion tab, Mythic rarity): kitten (25 Learn lessons), dove (30 nights of
+      the bedtime du'a), gazelle fawn (5 juz read), falcon (100-day streak), camel (all 30 juz), Arabian horse (Mythic, 365-day
+      streak). Kept in the pose digit (pose + 2 × pet, `parse()` / `encode()`), so codes stay 14 / 22 digits and older apps
+      show none. Companions sit at the feet on their own layer (`petLayer()` in actor.ts), mounts stand behind; in the room a
+      mount waits outside the window (`mountArt()`). **Path people come alive** (`folkPlay.ts` PLANS): moments of their own
+      through the loop (the reader looks up and smiles, the tasbih ends in a happy pop, the lantern boy peeks and hops, du'a
+      ends in Ameen, the halaqah pair bounce) and a tap gets the next of three answers (a surprised jump, a cheer, their own
+      move) with sparkles, hearts or motes; poses pop in with squash and stretch, a halaqah friend joins a moment later, only
+      a nod during a recitation. 12× CPU: 50–57 fps. PR #371 (not merged)
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
