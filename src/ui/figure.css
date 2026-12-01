@@ -95,8 +95,9 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 .fb-tile.r-rare { --rc: #5fb4ff; --rc2: #2a6cc4; }
 .fb-tile.r-epic { --rc: #b98aff; --rc2: #6d3fd0; }
 .fb-tile.r-legendary { --rc: #ffd25e; --rc2: #c4860f; }
+.fb-tile.r-mythic { --rc: #e9a6ff; --rc2: #8a3fd6; }
 .fb-tile[class*=' r-'] { background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 22%, var(--fb-card2)), var(--fb-card)); box-shadow: 0 4px 0 color-mix(in srgb, var(--rc2) 55%, var(--fb-edge)), inset 0 0 0 2px color-mix(in srgb, var(--rc) 45%, transparent); }
-.fb-tile.r-legendary::after { content: ''; position: absolute; inset: -40% auto -40% -60%; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 246, 210, .45), transparent);
+.fb-tile:is(.r-legendary, .r-mythic)::after { content: ''; position: absolute; inset: -40% auto -40% -60%; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 246, 210, .45), transparent);
   transform: rotate(20deg); animation: fb-legend 3.2s ease-in-out infinite; pointer-events: none; }
 @keyframes fb-legend { 0%, 55% { translate: 0 0; } 100% { translate: 420% 0; } }
 .fb-rar { position: absolute; top: 5px; left: 5px; font-size: 10px; font-weight: 900; letter-spacing: .02em; color: #1d1230; background: var(--rc); border-radius: 999px; padding: 1px 7px; box-shadow: 0 2px 0 var(--rc2); }
@@ -106,7 +107,7 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 .fg .fg-twinkle { animation: fg-twinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .fg .fg-twinkle:nth-of-type(2n) { animation-delay: -1.3s; }
 @keyframes fg-twinkle { 50% { opacity: .45; transform: scale(.7); } }
-@media (prefers-reduced-motion: reduce) { .fb-tile.r-legendary::after, .fg .fg-twinkle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fb-tile:is(.r-legendary, .r-mythic)::after, .fg .fg-twinkle { animation: none; } }
 .fb-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
 .fb-sw {
   position: relative; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
@@ -223,6 +224,13 @@ html.reciting .fg:not(.cheer):not(.waving):not(.sleepy):not([class*='xp-']) .fg-
 /* Twinkles, glows and the aura's rays on HTML layers (actor.ts `backLayers()` / `twinkles()`, speed pass 2026-11-24):
    the compositor fades and turns them, so the character is never repainted for them. */
 .fg-lay > .fg-bk { position: absolute; inset: 0; display: block; overflow: hidden; pointer-events: none; }
+/* The companion at the feet (rare looks): in front, on the ground while the character hops, breathing on its own. */
+.fg-lay > .fg-pl { position: absolute; inset: 0; display: block; pointer-events: none; }
+.fg-lay > .fg-pl > i { position: absolute; inset: 0; display: block; transform-origin: 84% 95%; animation: fg-pet-b 2.8s ease-in-out infinite; }
+.fg-lay > .fg-pl svg { display: block; width: 100%; height: auto; }
+@keyframes fg-pet-b { 50% { scale: 1.015 1.03; } }
+@media (prefers-reduced-motion: reduce) { .fg-lay > .fg-pl > i { animation: none; } }
+.fg-actor.fg-off .fg-pl > i, html.lite .fg-actor .fg-pl > i, html.reciting .fg-lay > .fg-pl > i { animation-play-state: paused; }
 .fg-lay > .fg-bk > i { position: absolute; inset: 0; display: block; }
 .fg-lay .fg-fxs { display: block; width: 100%; height: auto; overflow: visible; }
 .fg-lay .fg-tw { position: absolute; inset: 0; display: block; pointer-events: none; animation: fg-tw-l 2.6s ease-in-out infinite; }

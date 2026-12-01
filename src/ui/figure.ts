@@ -7,9 +7,12 @@
 // when one is set, so a code is 14 digits as before or 22.
 
 export const SLOTS = ['face', 'skin', 'body', 'hair', 'hairC', 'beard', 'head', 'headC', 'outfit', 'outC', 'glasses', 'hold', 'pose', 'bg',
-  'eyes', 'brows', 'mouth', 'cheeks', 'age', 'wrap', 'pattern', 'acc'] as const;
+  'eyes', 'brows', 'mouth', 'cheeks', 'age', 'wrap', 'pattern', 'acc', 'pet'] as const;
 /** The slots added in round 5 (digits 15–22). */
 const EXTRA = 14;
+/** The slots with a digit of their own. The companion (rare looks, phase 4) rides in the pose's digit (pose + 2 × pet), so
+ *  a code keeps its 14 or 22 digits, the server's check is unchanged, and an older app reads the character without it. */
+const DIGITS = SLOTS.filter((s) => s !== 'pet');
 export type Slot = (typeof SLOTS)[number];
 export type Fig = Record<Slot, number>;
 
@@ -67,6 +70,8 @@ export function options(slot: Slot, f: Fig): number[] {
     case 'wrap': return covers(f) ? [0, 1, 2, 3] : [];
     case 'pattern': return PATTERNED.has(f.outfit) ? [0, 1, 2, 3, 4] : [];
     case 'acc': return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    // Rare looks: 1 kitten, 2 dove, 3 gazelle fawn, 4 falcon (companions at the feet), 5 camel, 6 Arabian horse (mounts).
+    case 'pet': return [0, 1, 2, 3, 4, 5, 6];
   }
 }
 /** Outfits a pattern can go on (the earned robes and the champion's keep their own look). */
@@ -96,8 +101,9 @@ export const isPiece = (slot: string, v: number) => PIECES.includes(`${slot}:${v
 /** The wardrobe (owner request 2026-11-10, "amazing, beautiful, premium and cute depending on the rarity"): pieces
  *  that are earned, never sold. How: a week in a league's top 3, a streak reached, or a season of the year (kept for
  *  good once earned; seasons come back every year). */
-export type Rarity = 'cute' | 'rare' | 'epic' | 'legendary';
-export type How = 'week' | 's7' | 's30' | 's100' | 's365' | 'jumuah' | 'ramadan' | 'ten' | 'qadr' | 'fitr' | 'hajj' | 'adha';
+export type Rarity = 'cute' | 'rare' | 'epic' | 'legendary' | 'mythic';
+export type How = 'week' | 's7' | 's30' | 's100' | 's365' | 'jumuah' | 'ramadan' | 'ten' | 'qadr' | 'fitr' | 'hajj' | 'adha'
+  | 'lessons25' | 'nights30' | 'juz5' | 'juz30';
 export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   'glasses:3': { r: 'cute', how: 'week' }, 'hold:7': { r: 'cute', how: 'week' }, 'hold:6': { r: 'rare', how: 'week' },
   'bg:8': { r: 'rare', how: 'week' }, 'bg:9': { r: 'epic', how: 'week' }, 'outfit:7': { r: 'epic', how: 'week' },
@@ -111,6 +117,11 @@ export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   // ten nights from the 21st.
   'outfit:25': { r: 'epic', how: 'ramadan' }, 'hold:20': { r: 'cute', how: 'ramadan' }, 'outfit:26': { r: 'epic', how: 'ten' },
   'outfit:27': { r: 'rare', how: 'jumuah' },
+  // Rare looks (phase 4): companions and mounts, earned by long goals only, never sold. The kitten with 25 Learn lessons,
+  // the dove with 30 peaceful nights, the gazelle fawn with 5 juz read, the falcon with a 100-day streak, the camel with
+  // all 30 juz read, the Arabian horse with a 365-day streak.
+  'pet:1': { r: 'epic', how: 'lessons25' }, 'pet:2': { r: 'epic', how: 'nights30' }, 'pet:3': { r: 'epic', how: 'juz5' },
+  'pet:4': { r: 'legendary', how: 's100' }, 'pet:5': { r: 'legendary', how: 'juz30' }, 'pet:6': { r: 'mythic', how: 's365' },
   'outfit:6': { r: 'legendary', how: 'week' },
 };
 /** The week's piece (week 0 = 2026-11-09), as the server gives it. */
@@ -140,10 +151,10 @@ export function normalize(f: Fig): Fig {
 /** Whether the character shows a face (every character does, unless its owner picked No face). */
 export const faced = (f: Fig) => f.face !== 2;
 export const DEFAULT: Fig = normalize({ face: 0, skin: 2, body: MAN, hair: 1, hairC: 0, beard: 1, head: 1, headC: 0, outfit: 0, outC: 0, glasses: 0, hold: 1, pose: 0, bg: 0,
-  eyes: 0, brows: 0, mouth: 0, cheeks: 0, age: 0, wrap: 0, pattern: 0, acc: 0 });
+  eyes: 0, brows: 0, mouth: 0, cheeks: 0, age: 0, wrap: 0, pattern: 0, acc: 0, pet: 0 });
 /** 14 digits, or 22 when a round-5 slot is set (so a character made before stays the same code). */
 export function encode(f: Fig): string {
-  const all = SLOTS.map((s) => (f[s] ?? 0).toString(36)).join('');
+  const all = DIGITS.map((s) => (s === 'pose' ? (f.pose ?? 0) % 2 + 2 * (f.pet ?? 0) : f[s] ?? 0).toString(36)).join('');
   return /^0+$/.test(all.slice(EXTRA)) ? all.slice(0, EXTRA) : all;
 }
 /** A well-formed character code (14 or 22 base-36 digits). */
@@ -151,7 +162,9 @@ export const FIG_CODE = /^[0-9a-z]{14}(?:[0-9a-z]{8})?$/;
 export function parse(code: string | null | undefined): Fig | null {
   if (!code || !FIG_CODE.test(code)) return null;
   const f = {} as Fig;
-  SLOTS.forEach((s, i) => { f[s] = i < code.length ? parseInt(code[i], 36) : 0; });
+  DIGITS.forEach((s, i) => { f[s] = i < code.length ? parseInt(code[i], 36) : 0; });
+  f.pet = f.pose >> 1;
+  f.pose %= 2;
   return normalize(f);
 }
 export function random(keepFace: number): Fig {
@@ -1910,6 +1923,145 @@ export function napeOf(f: Fig): { svg: string; box: [number, number, number, num
   return { svg: boxSvg(P, box, d), box };
 }
 
+// --- Companions and mounts (rare looks, phase 4) ---------------------------------------------------------------------
+// The animals of the rare looks sheet, in the v5 style (flat colour, one shade step, white pill eyes with the pupil high,
+// a soft muzzle, a small smile), each in its own units with the ground at y 0. A companion sits at the character's feet,
+// in front (`.fg-pet`: an actor lifts it onto a layer of its own, so it stays on the ground when the character hops and
+// answers its feelings); a mount stands behind it (`.fg-mount`). Never a creature of the seerah, never wings on a horse.
+const ad = (x: number, y: number, r: number, c: string) => `<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(r)}" fill="${c}"/>`;
+/** An animal's pill eye: white, the pupil in its upper half looking `look` (−1 left … 1 right), with a catch light; `lid`
+ *  closes it from the top in the animal's colour (a camel's calm look). */
+function aEye(x: number, y: number, w: number, h: number, look = .3, lid = 0, lidC = ''): string {
+  const pw = w * .46, ph = h * .5, px = x + look * (w / 2 - pw / 2 - 1.5), py = y - h * .12;
+  return rr(x - w / 2, y - h / 2, w, h, w / 2, '#FFFFFF') + rr(px - pw / 2, py - ph / 2, pw, ph, pw / 2, '#3C3C3C') + ad(px + pw * .2, py - ph * .22, pw * .24, '#fff')
+    + (lid ? `<path d="M${n2(x - w / 2 - 2)},${n2(y - h / 2 - 2)}H${n2(x + w / 2 + 2)}V${n2(y - h / 2 + h * lid)}L${n2(x - w / 2 - 2)},${n2(y - h / 2 + h * lid + 3)}Z" fill="${lidC}"/>` : '');
+}
+const shadowPill = (w: number) => rr(-w / 2, -6, w, 12, 6, '#1d2440', 'opacity=".16"');
+/** The kitten: an orange tabby sitting up, looking at its person. */
+function kitten(): string {
+  const C = '#F5A25D', Cd = '#DE8540', L = '#FFE9D2', E = '#FFB2C8';
+  const ear = (sd: number) => `<path d="M${-30 * sd},-82 L${-28 * sd},-114 L${-6 * sd},-94 Z" fill="${C}" stroke="${C}" stroke-width="8" stroke-linejoin="round"/>`
+    + `<path d="M${-25 * sd},-101 L${-25 * sd},-111 L${-15 * sd},-101 Z" fill="${E}" stroke="${E}" stroke-width="3" stroke-linejoin="round"/>`;
+  return shadowPill(84)
+    + `<path d="M24,-12 Q64,-12 54,-52" fill="none" stroke="${C}" stroke-width="13" stroke-linecap="round"/>` + rr(41, -24, 14, 5, 2.5, Cd) + rr(49, -38, 13, 5, 2.5, Cd)
+    + rr(-27, -48, 54, 46, 22, C) + rr(-26, -38, 10, 5, 2.5, Cd) + rr(16, -38, 10, 5, 2.5, Cd) + rr(-27, -26, 9, 5, 2.5, Cd) + rr(18, -26, 9, 5, 2.5, Cd)
+    + rr(-14, -38, 28, 34, 14, L) + rr(-22, -12, 18, 12, 6, L) + rr(4, -12, 18, 12, 6, L)
+    + ear(1) + ear(-1) + rr(-34, -102, 68, 56, 26, C) + rr(-4, -102, 8, 12, 4, Cd) + rr(-14, -100, 6, 9, 3, Cd) + rr(8, -100, 6, 9, 3, Cd)
+    + aEye(-13, -76, 15, 20, -.45) + aEye(13, -76, 15, 20, -.45)
+    + rr(-4, -64, 8, 6, 3, '#FF86A8') + `<path d="M-7,-56 Q-3,-51 0,-56 Q3,-51 7,-56" fill="none" stroke="${Cd}" stroke-width="3" stroke-linecap="round"/>`;
+}
+/** The white dove, standing on the ground and turned to its person. */
+function dove(): string {
+  const B = '#FFFFFF', Bl = '#EEF1F7', W = '#DCE2EE', Wt = '#C3CBDB', P = '#F28C9C';
+  let g = shadowPill(70) + cap([[-8, -14], [-9, -2]], 5, P) + cap([[6, -14], [7, -2]], 5, P) + rr(-15, -4, 12, 5, 2.5, P) + rr(2, -4, 12, 5, 2.5, P);
+  g += `<g transform="translate(0 -14)">`;
+  g += [['#E3E8F1', -62], ['#CFD6E3', -76]].map(([c, a]) => `<g transform="translate(16 -22) rotate(${a})">${rr(-9, 0, 18, 46, 9, c as string)}</g>`).join('');
+  g += `<g transform="rotate(-10)">${rr(-30, -96, 60, 100, 30, B)}${rr(-26, -76, 34, 76, 17, Bl)}</g>`;
+  g += `<path d="M0,-80 Q36,-78 36,-36 Q36,0 22,16 Q4,-6 0,-40 Z" fill="${W}"/><path d="M20,-10 Q34,-20 34,-36 Q36,0 22,16 Q14,6 12,-6 Z" fill="${Wt}"/>`;
+  g += ad(-8, -108, 32, B) + aEye(-18, -112, 14, 18, -.5) + ad(-30, -94, 5, '#FFD9E0');
+  return g + `<path d="M-37,-107 L-50,-101 L-37,-96 Z" fill="${P}" stroke="${P}" stroke-width="4" stroke-linejoin="round"/></g>`;
+}
+/** The gazelle fawn, lying down with its legs folded, head up, big ears, spots along its back. */
+function fawn(): string {
+  const C = '#D9A066', Cd = '#BF8448', L = '#FFF1DE', I = '#FFC9B0', H = '#5A3A2A';
+  const ear = (x: number, y: number, a: number) => `<g transform="translate(${x} ${y}) rotate(${a})">${rr(-9, -34, 18, 38, 9, C)}${rr(-4.5, -29, 9, 26, 4.5, I)}</g>`;
+  return shadowPill(150)
+    + rr(-66, -16, 44, 16, 8, Cd) + rr(-72, -14, 12, 12, 6, H)
+    + ad(38, -30, 28, Cd) + rr(54, -60, 12, 20, 6, L)
+    + rr(-60, -58, 124, 54, 27, C) + rr(-44, -26, 70, 20, 10, L)
+    + [[-30, -46, 5], [-10, -50, 5.5], [10, -46, 5], [30, -50, 4.5], [46, -42, 4]].map(([x, y, r]) => ad(x, y, r, L)).join('')
+    + ad(32, -28, 24, C) + rr(18, -10, 40, 12, 6, Cd) + rr(52, -10, 10, 10, 5, H)
+    + cap([[-36, -46], [-48, -84]], 30, C)
+    + ear(-72, -108, -38) + ear(-36, -110, 32)
+    + rr(-82, -120, 60, 48, 24, C) + rr(-92, -100, 30, 26, 13, L) + ad(-88, -92, 4.5, '#3A2A22')
+    + `<path d="M-84,-80 Q-78,-75 -72,-80" fill="none" stroke="${Cd}" stroke-width="3" stroke-linecap="round"/>`
+    + aEye(-62, -100, 15, 19, -.4);
+}
+/** The falcon on its wakir (a falconer's perch: a padded top on a short post). */
+function falconPerch(): string {
+  const C = '#7A6A5E', Cd = '#5C4E44', L = '#F5EBDD';
+  let g = shadowPill(70) + rr(-28, -10, 56, 12, 6, '#7A5A3A') + rr(-7, -74, 14, 68, 7, '#8A6A44') + rr(-30, -86, 60, 18, 9, '#3CA86A') + rr(-30, -86, 60, 7, 3.5, '#5CC888');
+  g += `<g transform="translate(0 -86) scale(1.3)">`;
+  g += `<path d="M10,-30 L30,22 Q32,30 24,30 L14,30 Q8,30 6,22 L-2,-20 Z" fill="${Cd}"/>`;
+  g += `<g transform="rotate(-12)">${rr(-26, -78, 52, 86, 26, C)}${rr(-22, -66, 30, 70, 15, L)}</g>`;
+  g += [[-14, -48], [-6, -36], [-16, -26], [-8, -14]].map(([x, y]) => rr(x - 3, y - 2, 6, 4, 2, '#B8A99A')).join('');
+  g += `<path d="M2,-64 Q34,-62 34,-26 Q34,6 22,22 Q8,4 4,-30 Z" fill="${Cd}"/>`;
+  g += ad(-6, -92, 26, C) + `<path d="M-30,-98 Q-26,-122 0,-118 Q20,-112 18,-94 Q-4,-104 -30,-98 Z" fill="${Cd}"/>` + rr(-24, -98, 28, 30, 14, L) + rr(-14, -86, 8, 20, 4, Cd);
+  g += ad(-14, -96, 11, '#FFC800') + aEye(-14, -96, 14, 18, -.5);
+  g += `<path d="M-30,-92 Q-44,-92 -46,-80 Q-40,-84 -34,-82 Q-30,-84 -28,-86 Z" fill="#3C3C3C"/><path d="M-30,-96 Q-38,-96 -40,-90 L-28,-88 Z" fill="#FFC800"/>`;
+  return g + ad(-8, 4, 6, '#FFC800') + ad(6, 4, 6, '#FFC800') + `</g>`;
+}
+/** The camel, kneeling as it does before its rider steps down: a tasselled saddle blanket over the hump, a red halter. */
+function camelKneel(): string {
+  const C = '#E3B577', Cd = '#C9965A', Ml = '#F0CD98';
+  let g = shadowPill(330);
+  g += `<path d="M-106,-92 Q-138,-80 -132,-48" fill="none" stroke="${Cd}" stroke-width="14" stroke-linecap="round"/>` + ad(-132, -46, 9, Cd);
+  g += rr(-116, -40, 84, 38, 19, Cd) + rr(40, -40, 88, 38, 19, Cd);
+  g += rr(-118, -128, 236, 100, 50, C) + `<path d="M-92,-116 Q-86,-222 -8,-224 Q70,-222 76,-116 Z" fill="${C}"/>`;
+  g += `<path d="M-78,-150 Q-70,-214 -8,-216 Q54,-214 62,-150 L56,-104 L-72,-104 Z" fill="#E8434F"/>` + rr(-74, -122, 132, 14, 7, '#FFC800') + rr(-70, -160, 124, 8, 4, '#3CC37A');
+  g += [-64, -40, -16, 8, 32].map((x, i) => rr(x - 2, -108, 4, 14, 2, '#FFC800') + ad(x, -88, 7, ['#FF86A8', '#4EA8F5', '#FFC800', '#3CC37A', '#FF86A8'][i])).join('');
+  g += rr(-112, -46, 40, 14, 7, '#B07E45') + rr(52, -46, 44, 14, 7, '#B07E45');
+  g += `<path d="M84,-92 Q160,-84 158,-156 Q156,-206 176,-232" fill="none" stroke="${C}" stroke-width="50" stroke-linecap="round"/>`;
+  g += `<g transform="translate(196 -240) rotate(12)">${rr(-54, -32, 108, 64, 32, C)}${rr(12, -30, 50, 60, 28, Ml)}`
+    + `<path d="M-38,-22 Q-48,-40 -34,-40 Q-28,-32 -28,-22 Z" fill="${Cd}"/>`
+    + `<path d="M22,14 Q34,22 46,14" fill="none" stroke="${Cd}" stroke-width="5" stroke-linecap="round"/>${rr(38, -8, 8, 5, 2.5, Cd)}`
+    + `<path d="M-6,-26 L-6,26 M-6,0 L50,0" fill="none" stroke="#E8434F" stroke-width="5" stroke-linecap="round"/></g>`;
+  return g + aEye(184, -256, 22, 30, .5, .5, C);
+}
+/** The Arabian horse: black, a braided gold mane along its arched neck, the tail carried high, a red saddle blanket edged in
+ *  gold, a gold bridle, one front hoof lifted (pawing the ground). */
+function arabian(): string {
+  const C = '#433F52', Cd = '#34303F', M = '#F2C14E', Md = '#D9A43A', Mz = '#5A556B', HOOF = '#2B2733';
+  const HH = { x: 150, y: -268, a: 24 }, ra = HH.a * Math.PI / 180;
+  const hp = (lx: number, ly: number) => [HH.x + lx * Math.cos(ra) - ly * Math.sin(ra), HH.y + lx * Math.sin(ra) + ly * Math.cos(ra)];
+  const leg = (x: number, c: string, lift = false) => lift
+    ? cap([[x, -120], [x + 6, -70], [x + 26, -46]], 36, c) + `<g transform="translate(${x + 30} -40) rotate(-35)">${rr(-20, -11, 40, 22, 10, HOOF)}</g>`
+    : cap([[x, -120], [x, -18]], 36, c) + rr(x - 20, -22, 40, 22, 10, HOOF);
+  let g = shadowPill(320) + leg(-50, Cd) + leg(62, Cd);
+  g += `<path d="M-100,-196 Q-146,-232 -156,-170 Q-162,-120 -144,-84" fill="none" stroke="${Md}" stroke-width="36" stroke-linecap="round"/>`
+    + `<path d="M-104,-196 Q-136,-218 -141,-168 Q-144,-128 -131,-100" fill="none" stroke="${M}" stroke-width="22" stroke-linecap="round"/>`;
+  g += rr(-116, -212, 232, 112, 56, C);
+  g += `<path d="M-62,-210 Q-6,-222 50,-210 L56,-132 Q-4,-120 -68,-132 Z" fill="#E8434F"/>` + rr(-68, -148, 124, 12, 6, '#FFC800') + rr(-54, -222, 98, 22, 11, '#8A4B24');
+  g += leg(-80, C) + leg(84, C, true);
+  g += `<path d="M60,-170 Q70,-236 116,-262" fill="none" stroke="${C}" stroke-width="78" stroke-linecap="round"/>`;
+  for (let i = 0; i <= 5; i++) { const t = i / 5, x = (1 - t) ** 2 * 22 + 2 * (1 - t) * t * 30 + t * t * 84, y = (1 - t) ** 2 * -184 + 2 * (1 - t) * t * -262 + t * t * -292; g += ad(x, y, 20 - i, i % 2 ? Md : M); }
+  g += `<g transform="translate(${HH.x} ${HH.y}) rotate(${HH.a})">`
+    + `<path d="M-42,-34 Q-50,-66 -34,-64 Q-22,-52 -20,-34 Z" fill="${C}"/><path d="M-37,-40 Q-42,-58 -33,-57 Q-26,-50 -25,-40 Z" fill="${Mz}"/>`
+    + rr(-66, -42, 132, 84, 42, C) + rr(18, -40, 50, 80, 38, Mz) + rr(44, -14, 10, 8, 4, '#2B2733')
+    + `<path d="M30,22 Q44,30 56,22" fill="none" stroke="#2B2733" stroke-width="5" stroke-linecap="round"/>`
+    + rr(-58, -50, 40, 20, 10, M) + ad(-48, -46, 12, Md)
+    + `<path d="M14,-41 L14,41 M14,0 L66,0" fill="none" stroke="#FFC800" stroke-width="6" stroke-linecap="round"/></g>`;
+  const [ex, ey] = hp(-20, -8);
+  return g + aEye(ex, ey, 24, 34, .55);
+}
+/** Where each animal stands (box units: x of its own 0, scale) and how it is drawn. Companions at the right foot, in front;
+ *  mounts behind, their head over the character's right shoulder. */
+const PETS: Record<number, { art: () => string; x: number; kx?: number; s: number; back?: boolean }> = {
+  1: { art: kitten, x: 166, kx: 158, s: .5 },
+  2: { art: dove, x: 172, kx: 164, s: .4 },
+  3: { art: fawn, x: 160, kx: 152, s: .38 },
+  4: { art: falconPerch, x: 174, kx: 166, s: .4 },
+  5: { art: camelKneel, x: 72, s: .5, back: true },
+  6: { art: arabian, x: 88, s: .5, back: true },
+};
+const petCache = new Map<number, string>();
+/** A mount's own drawing (ground at y 0), for the room's window: it waits outside while its rider sits indoors. */
+export function mountArt(pet: number): string {
+  const p = PETS[pet];
+  if (!p?.back) return '';
+  if (!petCache.has(pet)) petCache.set(pet, p.art());
+  return petCache.get(pet)!;
+}
+/** The companion (in front) or the mount (behind) of a character, as SVG in box units. */
+function petParts(f: Fig): { back: string; front: string } {
+  const p = PETS[f.pet];
+  if (!p) return { back: '', front: '' };
+  const x = kid(f) ? p.kx ?? p.x : p.x;
+  if (!petCache.has(f.pet)) petCache.set(f.pet, p.art());
+  const g = `<g transform="translate(${x} 249) scale(${p.s})">${petCache.get(f.pet)}</g>`;
+  return p.back ? { back: `<g class="fg-mount">${g}</g>`, front: '' } : { back: '', front: `<g class="fg-pet">${g}</g>` };
+}
+
 const kid = (f: Fig) => f.body === BOY || f.body === GIRL;
 /** The whole character, standing on the ground. An actor also carries every feeling's face and raised arms. */
 export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName } = {}): string {
@@ -1929,7 +2081,8 @@ export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: bo
   const act = o.actor ? `<g class="fg-up"><g transform="${T}">${raisedArms(f, P, 'up')}</g></g><g class="fg-wv">${raisedArms(f, P, 'wave')}</g>` : '';
   const size = o.size ? ` width="${o.size}" height="${Math.round(o.size * 1.31)}"` : '';
   const shadow = rr(100 - (P.kid ? 46 : 56), 242.6, P.kid ? 92 : 112, 10.4, 5.2, '#1d2440', 'class="fg-shadow" opacity=".16"');
-  return `<svg viewBox="0 0 200 262"${size} class="fg${P.kid ? ' fg-k' : ''}${o.still ? ' still' : ''}" ${o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"'}>${backLight(f)}${shadow}<g class="fg-act"><g class="fg-bob">${body}${head}${fore}${act}</g></g></svg>`;
+  const pet = petParts(f);
+  return `<svg viewBox="0 0 200 262"${size} class="fg${P.kid ? ' fg-k' : ''}${o.still ? ' still' : ''}" ${o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"'}>${backLight(f)}${pet.back}${shadow}<g class="fg-act"><g class="fg-bob">${body}${head}${fore}${act}</g></g>${pet.front}</svg>`;
 }
 /** The prize backgrounds' own touches (centre x, y, radius r): stars on the aurora, rays on the sun. */
 export function bgDeco(bg: number, x: number, y: number, r: number): string {

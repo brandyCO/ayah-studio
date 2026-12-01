@@ -32,7 +32,8 @@ import { ITEMS, FREEZE_MAX, FREEZE_PRICE, bankedFreezes, buy, buyFreeze, limited
 import { shopAdd, shopHas, wallet } from '../data/garden';
 import { jumuahIn } from '../data/weekGift';
 import { fe } from '../i18n/front';
-import { ownsPiece, hijri, seasonNow, streakNeed } from '../data/wardrobe';
+import { badgeFor, ownsPiece, hijri, seasonNow, streakNeed } from '../data/wardrobe';
+import { BADGES } from '../data/badges';
 import { lightOn, stats, streak } from '../data/journey';
 import { dayKey } from '../data/readLog';
 import { rankWeek, weekEndAt } from '../data/rankDay';
@@ -60,6 +61,8 @@ interface Ware {
   why?: ShopKey;
   /** Why it is locked, and a small line (when it comes back, progress). */
   how?: string; when?: () => string; progress?: () => [number, number] | null;
+  /** The progress counts days (a streak, the default) or things done (a badge's count). */
+  count?: boolean;
   doBuy?: () => boolean;
   /** What can be done with it once owned. */
   use?: { label: ShopKey; done: ShopKey; active: () => boolean; run: () => Promise<void> | void };
@@ -312,13 +315,14 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
       if (piece === PRIZE) continue;
       const season = isSeason(p.how);
       const need = streakNeed(p.how);
+      const bd = BADGES.find((b) => b.id === badgeFor(p.how));
       out.push({
         id: `fg:${piece}`, sec: season ? 'season' : 'won', name: partName(piece), rar: p.r, for: 'sh.forChar', art: figArt(piece), big: figBig(piece), bare: figBare, why: season ? 'sh.why.season' : 'sh.why.won',
         state: () => (ownsPiece(piece) ? 'own' : 'locked'),
         how: p.how === 'week' ? `${sht('sh.top3')} · ${rt('fb.how.week')}` : rt(`fb.how.${p.how}` as RankKey),
         when: season ? () => { const n = daysUntilSeason(p.how); return n === 0 ? sht('sh.onNow') : n > 0 ? sht('sh.backIn', { n }) : ''; }
           : p.how === 'week' && PIECES.includes(piece) ? () => { const n = pieceWeeks(piece, week()); return n === 0 ? sht('sh.thisWeek') : n > 0 ? (n === 1 ? sht('sh.nextWeek') : sht('sh.backWeeks', { n })) : ''; } : undefined,
-        progress: need ? () => [Math.min(best(), need), need] : undefined,
+        progress: need ? () => [Math.min(best(), need), need] : bd ? () => [Math.min(bd.have(), bd.need), bd.need] : undefined, count: !!bd,
         use: { label: 'sh.wear', done: 'sh.worn', active: () => wearingNow(piece), run: () => wear(piece) },
       });
     }
@@ -521,7 +525,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
     const pr = w.progress?.();
     return h('span', { class: 'sh-foot lock' },
       pr ? h('span', { class: 'sh-prog', style: `--p:${pr[0] / pr[1]}` }, h('i', {})) : '',
-      h('span', { class: 'sh-lock-t' }, icon('lock', 14), when || (pr ? sht('sh.days', { n: pr[0], m: pr[1] }) : w.how ?? sht('sh.locked'))));
+      h('span', { class: 'sh-lock-t' }, icon('lock', 14), when || (pr ? sht(w.count ? 'sh.of' : 'sh.days', { n: pr[0], m: pr[1] }) : w.how ?? sht('sh.locked'))));
   };
 
   const section = (c: Sec, sub: ShopKey, list: Ware[]) => {
@@ -751,7 +755,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
       if (st === 'locked') {
         const pr = w.progress?.();
         acts.push(h('p', { class: 'sh-how' }, icon('lock', 18), w.how ?? sht('sh.locked')));
-        if (pr) acts.push(h('div', { class: 'sh-prog big', style: `--p:${pr[0] / pr[1]}` }, h('i', {})), h('p', { class: 'small muted' }, sht('sh.days', { n: pr[0], m: pr[1] })));
+        if (pr) acts.push(h('div', { class: 'sh-prog big', style: `--p:${pr[0] / pr[1]}` }, h('i', {})), h('p', { class: 'small muted' }, sht(w.count ? 'sh.of' : 'sh.days', { n: pr[0], m: pr[1] })));
         const when = w.when?.();
         if (when) acts.push(h('span', { class: 'sh-pill gold' }, when));
       }

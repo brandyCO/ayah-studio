@@ -43,6 +43,7 @@ export function layer(root: Element) {
   const svg = root.querySelector<SVGSVGElement>('svg.fg');
   if (!svg || svg.parentElement?.classList.contains('fg-bb')) return;
   const kidHead = svg.classList.contains('fg-k');
+  const pet = petLayer(svg);
   const back = backLayers(svg);
   const copy = (sel: string) => {
     const c = svg.cloneNode(true) as SVGSVGElement;
@@ -73,6 +74,31 @@ export function layer(root: Element) {
   // inside or around them: `fg-hn` the head's nods and glances, `fg-ln` leans and sinks, `fg-mv` hops and gestures,
   // the shadow's `i` its squash.
   lay.append(h('span', { class: 'fg-sh' }, h('i', {})), h('span', { class: 'fg-mv' }, h('span', { class: 'fg-ln' }, bb)));
+  if (pet) lay.append(pet);
+}
+/** The companion at the feet (rare looks, phase 4) taken out of the drawing onto a layer of its own in front: it stays on
+ *  the ground while the character hops, breathes on its own, and answers the character's feelings (`petHop`). */
+function petLayer(svg: SVGSVGElement): HTMLElement | null {
+  const g = svg.querySelector(':scope > .fg-pet');
+  if (!g) return null;
+  const c = svg.cloneNode(false) as SVGSVGElement;
+  c.removeAttribute('role'); c.removeAttribute('aria-label'); c.setAttribute('aria-hidden', 'true');
+  for (const e of svg.children) if (PLAIN.test(e.tagName)) c.append(e.cloneNode(true));
+  c.append(g);
+  return h('span', { class: 'fg-pl' }, h('i', {}, c));
+}
+/** The companion's answer to a feeling: a little hop of its own, a beat after the character's. */
+export function petHop(root: Element, k = 1) {
+  const p = root.querySelector<HTMLElement>('.fg-pl > i');
+  if (!p || reduced()) return;
+  own(p);
+  p.animate([
+    { transform: 'none' },
+    { transform: 'translateY(0) scale(1.06, .92)', offset: .2 },
+    { transform: `translateY(${(-4 * k).toFixed(2)}%) scale(.96, 1.05)`, offset: .5, easing: 'cubic-bezier(.3, 0, .6, 1)' },
+    { transform: 'translateY(0) scale(1.05, .94)', offset: .78 },
+    { transform: 'none' },
+  ], { duration: 520, delay: 140, easing: 'cubic-bezier(.3, .7, .4, 1)' });
 }
 
 // Speed pass 2026-11-24 (owner: "each preview lags on opening"): a twinkle, a glow or the aura's turning rays animated
@@ -182,6 +208,7 @@ export function hop(root: Element, height = 26, ms = 620, sound = true, quiet = 
     { transform: 'none' },
   ], { duration: ms, easing: 'cubic-bezier(.3, .7, .4, 1)' });
   shadow?.animate([{ scale: '1' }, { scale: '1.06', offset: 0.16 }, { scale: '.45', offset: 0.42 }, { scale: '1.1', offset: 0.72 }, { scale: '1' }], { duration: ms });
+  if (height >= 12) petHop(root, Math.min(1.4, height / 24));
   if (sound) setTimeout(() => sfx.land(), ms * 0.7);
 }
 /** A little nod of the head. */
@@ -354,6 +381,8 @@ function listenForSurahs() {
 }
 
 /** The character as an actor, or null when the user has not made one. `cls` places it. */
+/** The feelings the companion joins with a hop. */
+const GLAD = new Set<Gesture>(['happy', 'cheer', 'proud', 'pump', 'thumb', 'excited', 'grateful', 'relief']);
 export function actor(cls = '', code: string | null = myFigureCode()): Actor | null {
   const f = parse(code);
   if (!f) return null;
@@ -389,7 +418,12 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
   // The feelings (rig.ts): drawn poses reached pose to pose on springs; calm, one beat (owner 2026-11-15, 2026-12-01).
   // Only the user's own character has a personality; everyone else's acts Calm.
   const mine = code === myFigureCode();
-  const rig = (g: Gesture) => gesture(el, mine ? acted(g, persona()) : g, { fig: f, persona: mine ? persona() : 'calm', face: (xp, ms) => face(xp as Xp | null, ms) }) > 0;
+  const rig = (g: Gesture) => {
+    const ok = gesture(el, mine ? acted(g, persona()) : g, { fig: f, persona: mine ? persona() : 'calm', face: (xp, ms) => face(xp as Xp | null, ms) }) > 0;
+    // The companion joins the glad feelings with a hop of its own.
+    if (ok && GLAD.has(g)) petHop(el, g === 'cheer' || g === 'excited' ? 1.3 : 1);
+    return ok;
+  };
   const quiet = () => document.documentElement.classList.contains('reciting');
   /** A feeling, or during a recitation only a nod (the character is listening). */
   const feel = (g: Gesture, fallback: () => void) => {

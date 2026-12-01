@@ -7,7 +7,7 @@ import { chest } from './chest';
 import { h } from './dom';
 import { myFigureCode } from './actor';
 
-const WEIGHT: Record<Rarity, number> = { cute: 10, rare: 30, epic: 60, legendary: 120 };
+const WEIGHT: Record<Rarity, number> = { cute: 10, rare: 30, epic: 60, legendary: 120, mythic: 200 };
 
 /** A piece shown on the user's character (or the default one), in a disc. */
 export function pieceArt(id: string, size = 60): HTMLElement {
@@ -29,7 +29,7 @@ export function wardrobeCard(onDone: () => void): HTMLElement | null {
   const open = async (from: HTMLElement) => {
     const loot = ids.map((id) => {
       const [slot, v] = id.split(':');
-      return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as RankKey)} · ${rt(`fb.r.${WARDROBE[id].r}` as RankKey)}`, rare: WARDROBE[id].r === 'epic' || WARDROBE[id].r === 'legendary' };
+      return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as RankKey)} · ${rt(`fb.r.${WARDROBE[id].r}` as RankKey)}`, rare: WARDROBE[id].r === 'epic' || WARDROBE[id].r === 'legendary' || WARDROBE[id].r === 'mythic' };
     });
     for (const id of ids) grantPiece(id);
     const { celebrate } = await import('./celebrate');

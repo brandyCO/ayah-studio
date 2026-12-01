@@ -24,19 +24,19 @@ import './figure.css';
 /** The season names (the season icons' own) used on a piece's year stamp. */
 const SEASON_NAME: Partial<Record<string, string>> = { ramadan: 'ramadan', ten: 'qadr', qadr: 'qadr', fitr: 'fitr', hajj: 'hijjah', adha: 'adha' };
 
-type Tab = 'body' | 'wardrobe' | 'persona' | 'skin' | 'eyes' | 'brows' | 'mouth' | 'cheeks' | 'age' | 'hair' | 'beard' | 'head' | 'wrap' | 'outfit' | 'pattern' | 'acc' | 'glasses' | 'hold' | 'pose' | 'bg';
-const TABS: Tab[] = ['body', 'wardrobe', 'persona', 'skin', 'eyes', 'brows', 'mouth', 'cheeks', 'age', 'hair', 'beard', 'head', 'wrap', 'outfit', 'pattern', 'acc', 'glasses', 'hold', 'pose', 'bg'];
+type Tab = 'body' | 'wardrobe' | 'persona' | 'skin' | 'eyes' | 'brows' | 'mouth' | 'cheeks' | 'age' | 'hair' | 'beard' | 'head' | 'wrap' | 'outfit' | 'pattern' | 'acc' | 'glasses' | 'hold' | 'pet' | 'pose' | 'bg';
+const TABS: Tab[] = ['body', 'wardrobe', 'persona', 'skin', 'eyes', 'brows', 'mouth', 'cheeks', 'age', 'hair', 'beard', 'head', 'wrap', 'outfit', 'pattern', 'acc', 'glasses', 'hold', 'pet', 'pose', 'bg'];
 /** Each personality's own way of being happy, shown on its tile and played on the big character (rig.ts). */
 const SIGN: Record<Persona, PoseName> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
 /** Face tabs (round 5): shown only with a face; their tiles zoom in on it. */
 const FACE = new Set<Tab>(['eyes', 'brows', 'mouth', 'cheeks', 'age']);
-const RARITY: Rarity[] = ['legendary', 'epic', 'rare', 'cute'];
+const RARITY: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
 /** A wardrobe piece (earned, never sold) other than the champion's outfit, which has its own rule. */
 const piece = (slot: Slot, v: number) => key(slot, v) !== PRIZE ? WARDROBE[key(slot, v)] : undefined;
 /** The colour each tab can also change. */
 const COLOUR: Partial<Record<Tab, 'hairC' | 'headC' | 'outC'>> = { hair: 'hairC', beard: 'hairC', brows: 'hairC', age: 'hairC', head: 'headC', wrap: 'headC', outfit: 'outC', pattern: 'outC' };
 /** Tiles that show the whole character (the rest show head and shoulders). */
-const WHOLE = new Set<Tab>(['body', 'outfit', 'pattern', 'acc', 'hold', 'pose', 'wardrobe']);
+const WHOLE = new Set<Tab>(['body', 'outfit', 'pattern', 'acc', 'hold', 'pet', 'pose', 'wardrobe']);
 
 const key = (slot: Slot, v: number) => `${slot}:${v}`;
 const shopId = (slot: Slot, v: number) => `fg:${slot}:${v}`;

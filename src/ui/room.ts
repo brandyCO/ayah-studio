@@ -4,7 +4,7 @@
 // hangs as a small star when it is legendary. The character sits on a cushion (reading by day, its lantern at
 // night) and hops when tapped. Share sends the character card (charCard.ts). Drawn flat in the reward style.
 import { actor, dayLook, glance, myFigureCode, nod, type Actor } from './actor';
-import { encode, normalize, parse, WARDROBE } from './figure';
+import { encode, mountArt, normalize, parse, WARDROBE } from './figure';
 import { circlePath, mix, shine, starPath } from './flat';
 import { edge, two } from './roomHQ';
 import { BADGES, badgeStates } from '../data/badges';
@@ -30,7 +30,7 @@ const SKY: Record<Sky, [string, string]> = { dawn: ['#ffc7a8', '#f08aa0'], day: 
 
 /** The room's back: wall, window with this hour's sky, shelves, the flame frame, floor and rug (viewBox 320×200). */
 export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Record<Slot, string>> = {}, season: string | null = null, still = false,
-  more: { days?: number; special?: Special | null; live?: boolean } = {}): string {
+  more: { days?: number; special?: Special | null; live?: boolean; mount?: number } = {}): string {
   const night = sky === 'night';
   // The live room (buildScene) draws the plant, the cat and the vignette on HTML layers of their own (`lifeLayers()`).
   const live = !!more.live;
@@ -61,6 +61,9 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
   // silver at 30, gold with gems at 100, and a crescent on top at 365.
   const fm = best >= 100 ? ['#e8b85e', '#c38f35'] : best >= 30 ? ['#dfe6ee', '#a9b4c2'] : best >= 7 ? ['#d99a5b', '#a8652e'] : ['#b98a5a', '#8f6236'];
   const flame = 'M142 28Q151 37 150 44Q149 51 142 52Q135 51 134 44Q134 39 138 35Q139 40 142 40Q144 34 142 28Z';
+  // A mount (rare looks) waits outside the window, its back over the sill and its head looking in.
+  const ma = more.mount ? mountArt(more.mount) : '';
+  const mount = ma ? `<g clip-path="url(#rmglass)"><g transform="${more.mount === 5 ? 'translate(44 112)' : 'translate(48 114)'} scale(.13)">${ma}</g></g>` : '';
   return `<svg class="rm-back" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="rmsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s2}"/><stop offset="1" stop-color="${s1}"/></linearGradient>
       <radialGradient id="rmglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
@@ -73,7 +76,7 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
     ${wallArt(look.wall, night)}
     <ellipse cx="64" cy="70" rx="78" ry="64" fill="url(#rmwin)"/>
     ${edge(win, night ? '#1c1838' : '#a8784a', 3)}${two(win, night ? '#8a6bb0' : '#e0b07a', night ? '#634a8a' : '#c08a52')}
-    <path d="${glass}" fill="url(#rmsky)"/>${sun}${viewArt(look.view, sky)}${hd}${sea.window}${sp.window}
+    <path d="${glass}" fill="url(#rmsky)"/><g clip-path="url(#rmglass)">${sun}</g>${viewArt(look.view, sky)}${mount}${hd}${sea.window}${sp.window}
     <path d="M64 33V98M33 66H95" stroke="${night ? '#634a8a' : '#c08a52'}" stroke-width="3"/>
     ${shine('M38 92V58Q38 42 52 38', 2, .4)}${look.curtain ? itemArt(look.curtain, 'curtain', night, still) : ''}
     ${edge(frame, night ? '#1c1838' : '#8f6236', 3)}${two(frame, fm[0], fm[1], -1.5, -1.5)}<rect x="125" y="27" width="34" height="28" fill="#2a2150"/>
@@ -186,13 +189,13 @@ function buildScene(visit?: Visit): Built | null {
   const sky = skyOf(new Date().getHours());
   const night = sky === 'night';
   const best = visit ? theirs?.best || visit.best || 0 : Math.max(streak().best, streak().days);
-  const legendary = !visit && Object.entries(WARDROBE).some(([id, p]) => p.r === 'legendary' && ownsPiece(id));
+  const legendary = !visit && Object.entries(WARDROBE).some(([id, p]) => (p.r === 'legendary' || p.r === 'mythic') && ownsPiece(id));
   const scene = h('div', { class: `rm-scene sky-${sky}${lite() ? ' lite' : ''}` });
   const life = h('div', { class: 'rm-life' });
   let cat: HTMLElement | null = null;
   const draw = () => {
     const shown = look ?? roomLookShown();
-    const html = backSvg(sky, best, legendary, shown, seasonNow(), true, { days: visit ? best : streak().days, special: specialNow(), live: true });
+    const html = backSvg(sky, best, legendary, shown, seasonNow(), true, { days: visit ? best : streak().days, special: specialNow(), live: true, mount: f.pet >= 5 ? f.pet : 0 });
     const old = scene.querySelector('.rm-back');
     if (old) old.outerHTML = html; else scene.insertAdjacentHTML('afterbegin', html);
     const l = lifeLayers(shown, night);
@@ -225,7 +228,9 @@ function buildScene(visit?: Visit): Built | null {
   // du'a on the odd nights of the last ten.
   const ram = visit ? null : dayLook(code, { read: false, bedtime: false });
   const rm = ram && (ram.mode === 'suhoor' || ram.mode === 'iftar' || ram.mode === 'qadr') ? ram : null;
-  const sit = rm?.code ?? encode(normalize({ ...f, pose: 1, hold: visit ? 0 : night ? 5 : f.hold === 0 || f.hold === 1 ? 2 : f.hold }));
+  // A mount (camel, horse) waits outside: indoors only the small companions sit with the character.
+  const unmounted = (c: string) => { const g = parse(c); return g && g.pet >= 5 ? encode({ ...g, pet: 0 }) : c; };
+  const sit = unmounted(rm?.code ?? encode(normalize({ ...f, pose: 1, hold: visit ? 0 : night ? 5 : f.hold === 0 || f.hold === 1 ? 2 : f.hold })));
   const cushion = h('span', { class: 'rm-cushion', 'aria-hidden': 'true' });
   const a: Actor | null = actor('rm-actor', sit);
   if (a) {
