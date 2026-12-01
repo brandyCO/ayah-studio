@@ -561,30 +561,58 @@ function bWatch(x: BLive) {
   }, 4000);
 }
 /** The still look for the moment before the player's first frame: the character as drawn (no animal, no light). */
-function stillLook(f: Fig): SVGSVGElement | null {
-  const t = document.createElement('template');
-  t.innerHTML = figureSvg(f, { still: true });
-  const svg = t.content.querySelector<SVGSVGElement>('svg.fg');
-  if (!svg) return null;
-  for (const e of [...svg.children]) if (!PLAIN.test(e.tagName) && !e.matches('.fg-act, .fg-shadow')) e.remove();
-  svg.classList.add('fg-bph');
-  svg.setAttribute('aria-hidden', 'true'); svg.removeAttribute('role'); svg.removeAttribute('aria-label');
+// The still under a bendy character until its first frame: a picture (decoded off the main thread), made once per look.
+const stillPics = new Map<string, string>();
+function stillPic(code: string, f: Fig): string | null {
+  let src = stillPics.get(code);
+  if (src === undefined) {
+    const t = document.createElement('template');
+    t.innerHTML = figureSvg(f, { still: true });
+    const svg = t.content.querySelector<SVGSVGElement>('svg.fg');
+    if (!svg) return null;
+    for (const e of [...svg.children]) if (!PLAIN.test(e.tagName) && !e.matches('.fg-act, .fg-shadow')) e.remove();
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.outerHTML)}`;
+    if (stillPics.size > 12) stillPics.clear();
+    stillPics.set(code, src);
+  }
+  return src;
+}
+// The drawn character as the page keeps it (its animal, the light behind it), parsed once per look and cloned after.
+const actorTpls = new Map<string, DocumentFragment>();
+function actorSvg(code: string, f: Fig): SVGSVGElement {
+  let frag = actorTpls.get(code);
+  if (!frag) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = figureSvg(f, { actor: true });
+    frag = tpl.content;
+    if (actorTpls.size > 12) actorTpls.clear();
+    actorTpls.set(code, frag);
+  }
+  const svg = (frag.cloneNode(true) as DocumentFragment).querySelector<SVGSVGElement>('svg.fg')!;
+  // Each copy its own ids (two copies on a page must not lean on each other's clip paths and gradients).
+  const ided = svg.querySelectorAll('[id]');
+  if (ided.length) {
+    const map = new Map<string, string>();
+    ided.forEach((e) => { const n = `fgx${++xid}`; map.set(e.id, n); e.id = n; });
+    for (const e of svg.querySelectorAll('*')) for (const a of e.attributes) if (a.value.includes('url(#')) a.value = a.value.replace(/url\(#([^)]+)\)/g, (m, i: string) => map.has(i) ? `url(#${map.get(i)})` : m);
+  }
   return svg;
 }
+let xid = 0;
 function bendyActor(cls: string, code: string, f: Fig): Actor {
   const el = h('span', { class: `fg-actor fg-bendy ${cls}`, 'aria-hidden': 'true' });
   const bold = BOLD.test(cls);
   const box = bold ? BOLD_BOX : CALM_BOX;
   // What the page keeps: its animal (in front or a mount behind) and the light behind it, on layers as always.
-  const tpl = document.createElement('template');
-  tpl.innerHTML = figureSvg(f, { actor: true });
-  const svg = tpl.content.querySelector<SVGSVGElement>('svg.fg')!;
+  const svg = actorSvg(code, f);
   const petG = svg.querySelector(':scope > .fg-pet'), mountG = svg.querySelector(':scope > .fg-mount');
   const pet = petG ? animalLayer(svg, petG, 'fg-pl') : null;
   const mount = mountG ? animalLayer(svg, mountG, 'fg-mt') : null;
   const back = backLayers(svg);
   const kid = svg.classList.contains('fg-k');
-  const ph = stillLook(f);
+  const src = stillPic(code, f);
+  const ph = src ? h('img', { class: 'fg-bph', src, alt: '', draggable: 'false', decoding: 'async' }) : null;
   const cv = h('canvas', { class: 'fg-bc' }) as HTMLCanvasElement;
   cv.style.cssText = `left:${(box[0] / 2).toFixed(2)}%;top:${(box[1] / 2.62).toFixed(2)}%;width:${(box[2] / 2).toFixed(2)}%;height:${(box[3] / 2.62).toFixed(2)}%`;
   const lay = h('span', { class: `fg-lay fg-blay${kid ? ' kid' : ''}` }, ...back);
@@ -706,6 +734,8 @@ function lightPic(code: string, f: NonNullable<ReturnType<typeof parse>>, cheer:
 export function lightActor(cls = '', code: string | null = myFigureCode()): Actor | null {
   const f = parse(code);
   if (!f || !code) return null;
+  // The bendy player draws in a worker, so it costs the page nothing even where the moments are kept light.
+  if (bendyOn()) return bendyActor(cls, code, f);
   const pic = (cheer: boolean) => h('img', { class: cheer ? 'fl-up' : 'fl-rest', src: lightPic(code, f, cheer), alt: '', draggable: 'false', decoding: 'async' });
   const mv = h('span', { class: 'fl-mv' }, pic(false), pic(true));
   const el = h('span', { class: `fg-actor fg-light ${cls}`, 'aria-hidden': 'true' }, mv);
@@ -760,4 +790,15 @@ export function lightActor(cls = '', code: string | null = myFigureCode()): Acto
     welcome() { arms(1500); jump(8, 460); },
     listen() { tilt(5, 1500); },
   };
+}
+
+// The user's own look made ready while idle (the still, the parts the page keeps) and the player started, so the
+// first character on a slow phone appears at once and starts moving soon after.
+if (typeof window !== 'undefined') {
+  const warm = () => {
+    const c = myFigureCode(), f = parse(c);
+    if (!c || !f || !bendyOn()) return;
+    stillPic(c, f); actorSvg(c, f); host();
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 5000 }); else setTimeout(warm, 1500);
 }

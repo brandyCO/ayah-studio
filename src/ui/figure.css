@@ -260,6 +260,6 @@ html.reciting .fg:not(.cheer):not(.waving):not(.sleepy):not([class*='xp-']) .fg-
 .fg-actor.fg-bendy > .fg-blay { aspect-ratio: 200 / 262; width: 100%; }
 .fg-blay > .fg-bc { position: absolute; display: block; pointer-events: none; opacity: 0; }
 .fg-bendy.in .fg-blay > .fg-bc { opacity: 1; }
-.fg-blay > svg.fg-bph { position: absolute; inset: 0; width: 100%; height: auto; }
+.fg-blay > .fg-bph { position: absolute; inset: 0; width: 100%; height: auto; pointer-events: none; }
 .fg-blay > :is(.fg-pl, .fg-mt) { z-index: 1; }
 .fg-blay > .fg-mt { z-index: 0; }

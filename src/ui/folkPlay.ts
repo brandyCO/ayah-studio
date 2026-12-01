@@ -178,6 +178,8 @@ function at(ks: K[], p: number, ease: (x: number) => number = lin): number[] {
 }
 const BOB: K[] = [[0, [0, 1, 1]], [0.5, [-3, 1.01, 0.99]], [1, [0, 1, 1]]];
 const SHADOW: K[] = [[0, [1, 1, 0.16]], [0.5, [0.94, 0.9, 0.24]], [1, [1, 1, 0.16]]];
+/** The sideways shift at height `y` of a body bent by `b` at its top (≈ y 60): none at the feet, growing as a curve. */
+const bentAt = (b: number, y: number) => { const q = Math.max(0, Math.min(1, (250 - y) / 190)); return b * q * q; };
 const SWAY: K[] = [[0, [0, 0]], [0.3, [2.2, 0]], [0.62, [-1.6, 0.5]], [1, [0, 0]]];
 const BLINK: K[] = [[0, [1]], [0.28, [1]], [0.295, [0.1]], [0.31, [1]], [0.76, [1]], [0.775, [0.1]], [0.79, [1]], [0.83, [1]], [0.845, [0.1]], [0.86, [1]], [1, [1]]];
 const DART: K[] = [[0, [0, 0]], [0.209, [0, 0]], [0.21, [-4.5, 0]], [0.329, [-4.5, 0]], [0.33, [0, 0]], [0.579, [0, 0]], [0.58, [4, -2.5]], [0.659, [4, -2.5]],
@@ -333,7 +335,18 @@ export class Folk {
     this.react = r; this.reactAt = now; this.reactEnd = now + span(r);
   }
   private k(k: string, pose: string, face: string) { return this.get(key(this.code, k, pose, face, this.px)); }
-  private part(p: Part | null | undefined) { if (p) this.ctx.drawImage(p.bm, p.x, p.y, p.w, p.h); }
+  private part(p: Part | null | undefined) {
+    if (!p) return;
+    if (!this.bend) { this.ctx.drawImage(p.bm, p.x, p.y, p.w, p.h); return; }
+    // Bent: in bands, each moved sideways by the curve at its middle (overlapping a little so no seam shows).
+    const { bm } = p, N = 9, sy = bm.height / p.h, hb = p.h / N;
+    for (let i = 0; i < N; i++) {
+      const y = p.y + i * hb, ov = i < N - 1 ? 0.8 : 0;
+      this.ctx.drawImage(bm, 0, i * hb * sy, bm.width, Math.min(bm.height - i * hb * sy, (hb + ov) * sy), p.x + bentAt(this.bend, y + hb / 2), y, p.w, hb + ov);
+    }
+  }
+  /** How far the body bends sideways at its top (view-box units; 0 = upright). */
+  private bend = 0;
   /** Whites, the pupils where they look (clipped to the whites) and the lids, put together once per look. */
   private eyesAt(e: EyesPart, face: string, dx: number, dy: number) {
     const id = `${face}|${dx.toFixed(2)}|${dy.toFixed(2)}`;
@@ -463,13 +476,17 @@ export class Folk {
     // The body: the pose's (a cheer over a rahl, the swing's with the beads taken out to swing them), or two poses
     // cross-fading.
     const bodyPose = S.wave >= 0 ? 'wave' : S.cheer ? 'up' : S.sig.swing !== undefined ? 'swing' : S.pose;
+    // A gentle bend (owner 2026-12-01, "calm everyday"): the upper body follows the head's sway, the feet stay put.
+    const sw = !S.still && !calm && !this.quiet ? at(SWAY, (S.t % 7400) / 7400, IN_OUT) : null;
+    this.bend = sw ? sw[0] * 1.2 : 0;
     this.blend('b', bodyPose, S.fade);
+    this.bend = 0;
     if (S.sig.rays !== undefined) this.rays(S.sig.rays);
     // The head: its sway, then nods, glances and a look up, about the neck.
     ctx.save();
     ctx.translate(100, hy);
     if (this.quiet) ctx.translate(0, 3.1);
-    else if (!S.still && !calm) { const [r, y] = at(SWAY, (S.t % 7400) / 7400, IN_OUT); ctx.translate(0, y); ctx.rotate(rad(r)); }
+    else if (sw) { const [r, y] = sw; ctx.translate(bentAt(r * 1.2, hy), y); ctx.rotate(rad(r)); }
     if (S.nodR || S.nodY || S.glR) { ctx.translate(0, S.nodY); ctx.rotate(rad(S.nodR + S.glR)); }
     if (S.up) ctx.translate(0, -2.5 * S.up);
     if (m.hy || m.hs !== 1) { ctx.translate(0, m.hy); ctx.scale(m.hs, m.hs); }
