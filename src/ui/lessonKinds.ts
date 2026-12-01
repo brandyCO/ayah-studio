@@ -50,7 +50,10 @@ const ar = (text: string, cls = '') => h('span', { class: `lk-ar ${cls}`, lang: 
 
 export function meaningCards(c: KindCtx): HTMLElement {
   const box = h('div', { class: 'lk lk-meaning', dir: uiDir() });
-  box.append(h('p', { class: 'lk-lead' }, lt('learn.meaningLead')));
+  const lead = h('p', { class: 'lk-lead' }, lt('learn.meaningLead'));
+  box.append(lead);
+  // Said by the user's own character when they have one (Learn's narrator).
+  if (hasFigure()) void import('./noor').then((m) => { if (lead.parentNode) lead.replaceWith(m.narrate(lt('learn.meaningLead'), 'lk-lead lk-narr')); }).catch(() => {});
   for (let a = c.range[0]; a <= c.range[1]; a++) {
     const row = h('div', { class: 'lk-tiles', dir: 'rtl' });
     c.words[a - 1].forEach((w, i) => {
