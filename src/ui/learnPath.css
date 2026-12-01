@@ -113,6 +113,8 @@
 .lp-step:has(.hue-blue) .lp-start { color: #1d76b8; }
 .lp-step:has(.hue-rose) .lp-start { color: #c6466a; }
 @keyframes lp-bob { 50% { translate: 0 -5px; } }
+/* Paused while the path scrolls (learnPath.ts, lp-scrolling): see there. */
+.lp-scrolling .lp-start, .lp-scrolling .noor-dot { animation-play-state: paused; }
 .lp-cap { font: 800 12px var(--ui-round); color: var(--lp-sub); text-align: center; max-width: 140px; }
 
 .lp-pop {
