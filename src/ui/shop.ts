@@ -4,6 +4,7 @@
 // then every piece the app has, by kind — power-ups, character parts, room pieces, avatars and frames (all for
 // Light), and what can only be won (streaks, Ranks weeks, badges, seasons, app icons), locked with how and when
 // it comes back. Tap a piece: a card with it large, and Get / Wear / Put in my room / Use. Never money, nothing random.
+import { yearsWithApp } from '../data/years';
 import { howText } from './howText';
 import { coverWhileOpen } from './coverPage';
 import { flattenSvg, svgPictureFromMarkup } from './svgPicture';
@@ -196,10 +197,10 @@ const skyNow = (): 'dawn' | 'day' | 'dusk' | 'night' => { const hr = new Date().
 const roomBig = (it: RoomItem) => () => {
   const best = Math.max(streak().best, streak().days);
   const look = { ...roomLook(), [it.slot]: it.id };
-  return svgBox(backSvg(skyNow(), best, false, look, seasonNow(), reduced(), { days: streak().days, special: specialNow() }), 'sh-big room');
+  return svgBox(backSvg(skyNow(), best, false, look, seasonNow(), reduced(), { days: streak().days, special: specialNow(), years: yearsWithApp() }), 'sh-big room');
 };
 /** The user's room as it is now. */
-const roomBare = () => svgBox(backSvg(skyNow(), Math.max(streak().best, streak().days), false, roomLook(), seasonNow(), reduced(), { days: streak().days, special: specialNow() }), 'sh-big room');
+const roomBare = () => svgBox(backSvg(skyNow(), Math.max(streak().best, streak().days), false, roomLook(), seasonNow(), reduced(), { days: streak().days, special: specialNow(), years: yearsWithApp() }), 'sh-big room');
 const partRar = (p: number): Rar => (p >= 3000 ? 'mythic' : p >= 1500 ? 'legendary' : p >= 150 ? 'epic' : p >= 100 ? 'rare' : 'common');
 const RANK_RAR: Record<string, Rar> = { sun: 'epic', p1: 'legendary', p2: 'epic', p3: 'epic', w1: 'epic', w3: 'epic', w5: 'legendary', w10: 'mythic', week: 'legendary', friday: 'mythic' };
 

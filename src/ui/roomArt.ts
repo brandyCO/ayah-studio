@@ -11,9 +11,13 @@ export const SLOT_BOX: Record<Slot, [number, number, number, number]> = {
   plant: [-4, 96, 50, 96], side: [226, 108, 94, 86], rug: [36, 150, 188, 38], curtain: [8, 10, 112, 100], hang: [92, 0, 38, 50],
   wall: [146, 12, 100, 138], floor: [60, 146, 140, 54], view: [26, 26, 76, 78], seat: [34, 118, 70, 76], pet: [182, 130, 62, 64],
 };
-/** Living pieces read the day (round 5): the sprout grows with the streak. */
+/** Living pieces read the day (round 5): the sprout grows with the streak, and so does every plant (2026-12-01): more
+ *  fronds, flowers and fruit at 3, 7, 30 and 100 days. */
 let growDays = 0;
 export const setGrow = (days: number) => { growDays = days; };
+const growStage = () => (growDays < 3 ? 0 : growDays < 7 ? 1 : growDays < 30 ? 2 : growDays < 100 ? 3 : 4);
+/** How many of `all` show at this stage (`n` = at stage 0 … all at stage 4). */
+const grown = <T>(all: T[], n: number[]) => all.slice(0, n[growStage()]);
 
 const leaf = (x: number, y: number, len: number, ang: number, w = 0.32) => {
   const a = (ang * Math.PI) / 180, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
@@ -31,23 +35,26 @@ function plant(id: string, still: boolean): string {
   if (id === 'lemon') return lemon(still);
   const sway = still ? '' : '<animateTransform attributeName="transform" type="rotate" values="-1.2 21 160;1.2 21 160;-1.2 21 160" dur="6s" repeatCount="indefinite"/>';
   if (id === 'fern') {
-    const fr = [-150, -128, -106, -90, -72, -52, -30].map((a, i) => two(leaf(21, 160, 30 + (i % 3) * 6, a, 0.22), '#6fcf74', '#3f9f52', -1, -1)).join('');
+    const k = [0.62, 0.74, 0.86, 0.94, 1][growStage()];
+    const fr = grown([-90, -128, -52, -150, -30, -106, -72], [3, 4, 5, 6, 7]).map((a, i) => two(leaf(21, 160, (30 + (i % 3) * 6) * k, a, 0.22), '#6fcf74', '#3f9f52', -1, -1)).join('');
     return `<g>${fr}${sway}</g>${pot('#d9774a', '#b85a33', '#e8915f')}`;
   }
   if (id === 'palm') {
     const trunk = 'M19 162Q16 140 21 112L25 112Q21 140 24 162Z';
-    const fr = [-170, -140, -110, -70, -40, -10].map((a) => two(leaf(23, 112, 26, a, 0.18), '#4fbf6e', '#2f8f4f', -1, -1)).join('');
-    return `<g>${two(trunk, '#b8875a', '#8f6236')}<path d="M18 150H25M18 138H24M19 126H24" stroke="#7a5230" stroke-width="1.4" opacity=".7"/>${fr}${sway}</g>${pot('#3d8fc8', '#2a6ea3', '#5aa9e0')}`;
+    const fr = grown([-140, -40, -110, -70, -170, -10], [3, 4, 5, 6, 6]).map((a) => two(leaf(23, 112, [20, 22, 24, 26, 28][growStage()], a, 0.18), '#4fbf6e', '#2f8f4f', -1, -1)).join('');
+    // Dates hang under the crown from 30 days, a full cluster at 100.
+    const dates = grown([[18, 118], [27, 117], [21, 121], [15, 122], [30, 121], [24, 124]], [0, 0, 0, 3, 6]).map(([x, y]) => two(`M${x - 1.5} ${y}a1.5 2.1 0 1 0 3 0a1.5 2.1 0 1 0 -3 0z`, '#b0601e', '#7a3c12', -.4, -.4)).join('');
+    return `<g>${two(trunk, '#b8875a', '#8f6236')}<path d="M18 150H25M18 138H24M19 126H24" stroke="#7a5230" stroke-width="1.4" opacity=".7"/>${fr}${dates}${sway}</g>${pot('#3d8fc8', '#2a6ea3', '#5aa9e0')}`;
   }
   if (id === 'jasmine') {
     const bush = [[21, 140, 15], [10, 150, 10], [32, 150, 10], [21, 128, 10]].map(([x, y, r]) => two(circlePath(x, y, r), '#5fb86a', '#3f8f4f', -1.5, -1.5)).join('');
-    const fl = [[14, 136], [26, 132], [20, 146], [8, 152], [33, 147], [24, 122], [29, 141]].map(([x, y]) => `<path d="${starPath(x, y, 3, 1.3, 5)}" fill="#fff"/><path d="${circlePath(x, y, 0.9)}" fill="#ffe08a"/>`).join('');
+    const fl = grown([[14, 136], [26, 132], [20, 146], [8, 152], [33, 147], [24, 122], [29, 141]], [1, 2, 4, 6, 7]).map(([x, y]) => `<path d="${starPath(x, y, 3, 1.3, 5)}" fill="#fff"/><path d="${circlePath(x, y, 0.9)}" fill="#ffe08a"/>`).join('');
     return `<g>${bush}${fl}${sway}</g>${pot('#f3e6cf', '#d9c4a0', '#fff6e4')}`;
   }
   // olive: a small twisting tree with silver-green leaves and dark olives
   const trunk = 'M19 162Q14 146 22 136Q27 128 20 118L24 117Q31 128 26 138Q20 148 24 162Z';
   const crown = [[20, 112, 13], [9, 120, 9], [32, 118, 10], [22, 100, 9]].map(([x, y, r]) => two(circlePath(x, y, r), '#9cc48a', '#6f9a63', -1.5, -1.5)).join('');
-  const olives = [[12, 122], [27, 110], [33, 122], [19, 104], [24, 119]].map(([x, y]) => two(`M${x - 1.6} ${y}a1.6 2.2 0 1 0 3.2 0a1.6 2.2 0 1 0 -3.2 0z`, '#5b3f6e', '#3d2a4a', -.5, -.5)).join('');
+  const olives = grown([[12, 122], [27, 110], [33, 122], [19, 104], [24, 119]], [0, 1, 2, 4, 5]).map(([x, y]) => two(`M${x - 1.6} ${y}a1.6 2.2 0 1 0 3.2 0a1.6 2.2 0 1 0 -3.2 0z`, '#5b3f6e', '#3d2a4a', -.5, -.5)).join('');
   return `<g>${two(trunk, '#9a7a5a', '#735638')}${crown}${olives}${sway}</g>${pot('#c8643c', '#9e4a2a', '#de7f52')}`;
 }
 
@@ -331,14 +338,15 @@ function orchid(still: boolean): string {
     const p = [0, 72, 144, 216, 288].map((a) => two(leaf(x, y, 6.4 * k, a - 90, 0.62), '#ffffff', '#ead9f2', -.4, -.4)).join('');
     return `${p}<path d="${circlePath(x, y + .6, 2 * k)}" fill="#c2508a"/><path d="${circlePath(x, y, 1 * k)}" fill="#ffd25e"/>`;
   };
-  return `<g>${leaves}${stem}${fl(26, 112, 1)}${fl(34, 106, .9)}${fl(20, 124, .95)}${fl(40, 112, .7)}${sway}</g>${pot('#e0b04a', '#a8772a', '#f2c94c')}<path d="M10 175H32" stroke="#a8772a" stroke-width="1.2" stroke-dasharray="2 2"/>`;
+  const blooms = grown([[26, 112, 1], [34, 106, .9], [20, 124, .95], [40, 112, .7]], [1, 2, 2, 3, 4]).map(([x, y, k]) => fl(x, y, k)).join('');
+  return `<g>${leaves}${stem}${blooms}${sway}</g>${pot('#e0b04a', '#a8772a', '#f2c94c')}<path d="M10 175H32" stroke="#a8772a" stroke-width="1.2" stroke-dasharray="2 2"/>`;
 }
 function lemon(still: boolean): string {
   const sway = still ? '' : '<animateTransform attributeName="transform" type="rotate" values="-1 21 160;1 21 160;-1 21 160" dur="6.5s" repeatCount="indefinite"/>';
   const trunk = 'M19 162Q18 146 21 128L24 128Q23 146 24 162Z';
   const crown = [[21, 112, 15], [8, 122, 10], [34, 120, 11], [14, 102, 10], [30, 100, 10]].map(([x, y, r]) => two(circlePath(x, y, r), '#4fae5a', '#2f8a42', -1.5, -1.5)).join('');
   const shines = [[16, 106], [26, 98], [8, 118]].map(([x, y]) => two(leaf(x, y, 6, -40, 0.4), '#7ed67a', '#5fb86a', -.4, -.4)).join('');
-  const fruit = [[12, 124], [28, 112], [34, 126], [18, 100], [24, 120], [6, 112]].map(([x, y]) => `${two(`M${x - 3} ${y}a3 3.6 0 1 0 6 0a3 3.6 0 1 0 -6 0z`, '#ffd93a', '#e0aa12', -.8, -.8)}<path d="${circlePath(x - .9, y - 1.4, .9)}" fill="#fff6c0"/>`).join('');
+  const fruit = grown([[12, 124], [28, 112], [34, 126], [18, 100], [24, 120], [6, 112]], [1, 2, 3, 5, 6]).map(([x, y]) => `${two(`M${x - 3} ${y}a3 3.6 0 1 0 6 0a3 3.6 0 1 0 -6 0z`, '#ffd93a', '#e0aa12', -.8, -.8)}<path d="${circlePath(x - .9, y - 1.4, .9)}" fill="#fff6c0"/>`).join('');
   const blossom = [[30, 104], [10, 130]].map(([x, y]) => `<path d="${starPath(x, y, 2.6, 1.1, 5)}" fill="#fff"/>`).join('');
   const body = 'M9 165H33L30 186H12Z', lip = 'M6 160H36V167H6Z';
   let tiles = '';

@@ -2,6 +2,7 @@
 // seen in its place, then a tab per place (plant, corner, rug, curtains, lantern) and its pieces: tap one you
 // have to put it in, tap one you don't to get it for its Light (asked once), the prize lanterns show how they are
 // won. The room on Me follows at once (`onChange`).
+import { yearsWithApp } from '../data/years';
 import { limitedIn, limitedNow, thisWeek } from '../data/limited';
 import { icon } from './icons';
 import { ROOM_ITEMS, SLOTS, buyRoom, ownsRoom, roomLook, roomLookShown, roomTrying, setRoomLook, setRoomTry, type RoomItem, type Slot } from '../data/roomItems';
@@ -61,7 +62,7 @@ export function openRoomShop(onChange: () => void, sit: string | null = null, op
 
   const paint = () => {
     const look = roomLookShown();
-    const svg = backSvg(sky, Math.max(streak().best, streak().days), false, look, season, reduced(), { days: streak().days, special: specialNow() });
+    const svg = backSvg(sky, Math.max(streak().best, streak().days), false, look, season, reduced(), { days: streak().days, special: specialNow(), years: yearsWithApp() });
     const old = view.querySelector('.rm-back');
     if (opt.inRoom) { /* the room behind follows through onChange */ } else if (old) old.outerHTML = svg;
     else {

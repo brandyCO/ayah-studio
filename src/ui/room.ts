@@ -19,6 +19,7 @@ import { trophy } from './rankAvatars';
 import { SLOTS, readRoomCode, roomLook, roomLookShown, type Slot } from '../data/roomItems';
 import { hijri, ramadanNight, seasonNow } from '../data/wardrobe';
 import { maghribOf } from '../data/rankDay';
+import { yearsWithApp } from '../data/years';
 import { CAT_BOX, CAT_VB, catArt, floorArt, hijriDayArt, itemArt, plantSplit, rugArt, seasonArt, setGrow, specialArt, viewArt, wallArt, type Special } from './roomArt';
 import { lite, reduced } from './juice';
 import { h, haptic } from './dom';
@@ -30,8 +31,20 @@ const skyOf = (hr: number): Sky => (hr >= 5 && hr < 8 ? 'dawn' : hr >= 8 && hr <
 const SKY: Record<Sky, [string, string]> = { dawn: ['#ffc7a8', '#f08aa0'], day: ['#9fd8ff', '#5aa9ec'], dusk: ['#ffb86b', '#d9607a'], night: ['#2b2f7a', '#141640'] };
 
 /** The room's back: wall, window with this hour's sky, shelves, the flame frame, floor and rug (viewBox 320×200). */
+/** Under the flame's frame, a brass plaque that grows with each year (2026-12-01): a dot lights for each month with the
+ *  app, and each whole year becomes a gold star beside them (up to five shown, then the number). */
+function yearPlaque(years: number, months: number, night: boolean): string {
+  const bar = 'M118 63H166Q168 63 168 65V70Q168 72 166 72H118Q116 72 116 70V65Q116 63 118 63Z';
+  const stars = Math.min(years, 5), x0 = 121 + stars * 6;
+  const st = Array.from({ length: stars }, (_, i) => `<path d="${starPath(122 + i * 6, 67.5, 2.6, 1.1, 5)}" fill="#ffe08a" stroke="#a8650e" stroke-width=".5"/>`).join('');
+  const more = years > 5 ? `<text x="${x0 + 1}" y="70" font-size="5.4" font-weight="900" fill="#fff4cc" font-family="Nunito, system-ui, sans-serif">${years}</text>` : '';
+  const room = (165 - (years > 5 ? x0 + 8 : x0)) / 12;
+  const dots = Array.from({ length: 12 }, (_, i) => `<circle cx="${((years > 5 ? x0 + 8 : x0) + room * (i + 0.5)).toFixed(1)}" cy="67.5" r="${Math.min(1.3, room * 0.34).toFixed(2)}" fill="${i < months ? '#ffe08a' : night ? '#4a3a6a' : '#7a5230'}"${i < months ? '' : ' opacity=".55"'}/>`).join('');
+  return `${edge(bar, night ? '#1c1838' : '#7a5230', 2)}${two(bar, '#c99a4a', '#a8772a', 0, -1)}${st}${more}${dots}`;
+}
+
 export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Record<Slot, string>> = {}, season: string | null = null, still = false,
-  more: { days?: number; special?: Special | null; live?: boolean; mount?: number } = {}): string {
+  more: { days?: number; special?: Special | null; live?: boolean; mount?: number; years?: { years: number; months: number } } = {}): string {
   const night = sky === 'night';
   // The live room (buildScene) draws the plant, the cat and the vignette on HTML layers of their own (`lifeLayers()`).
   const live = !!more.live;
@@ -84,6 +97,7 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
     ${best >= 100 ? `${two(circlePath(120, 22, 2.6), '#ff6b7d', '#c32a43', -.6, -.6)}${two(circlePath(164, 22, 2.6), '#6fe0f5', '#1f9cc0', -.6, -.6)}${two(circlePath(120, 60, 2.6), '#6fe0f5', '#1f9cc0', -.6, -.6)}${two(circlePath(164, 60, 2.6), '#ff6b7d', '#c32a43', -.6, -.6)}` : ''}
     ${best >= 365 ? `${edge('M142 9Q133 13 134 20Q137 15 142 15Q147 15 150 20Q151 13 142 9Z', '#a8650e', 1.6)}${two('M142 9Q133 13 134 20Q137 15 142 15Q147 15 150 20Q151 13 142 9Z', '#ffe08a', '#e0a92f', -1, -1)}` : ''}
     ${two(flame, '#ffb03a', '#ff6a3d', -1, -1)}<text x="155" y="53" text-anchor="middle" font-size="9" font-weight="900" fill="#fff" font-family="Nunito, system-ui, sans-serif">${best}</text>
+    ${more.years ? yearPlaque(more.years.years, more.years.months, night) : ''}
     ${star ? `${edge(starPath(178, 30, 8, 3.6, 8), '#a8650e', 2)}${two(starPath(178, 30, 8, 3.6, 8), '#ffd25e', '#e09a1f', -1.5, -1.5)}` : ''}
     ${plank(70)}${plank(118)}
     ${two('M0 146H320V200H0Z', night ? '#5b4a7a' : '#c99a6a', night ? '#463a62' : '#b5875a', 0, -3)}
@@ -196,7 +210,7 @@ function buildScene(visit?: Visit): Built | null {
   let cat: HTMLElement | null = null;
   const draw = () => {
     const shown = look ?? roomLookShown();
-    const html = backSvg(sky, best, legendary, shown, seasonNow(), true, { days: visit ? best : streak().days, special: specialNow(), live: true, mount: mountKind(f.pet) ? f.pet : 0 });
+    const html = backSvg(sky, best, legendary, shown, seasonNow(), true, { days: visit ? best : streak().days, special: specialNow(), live: true, mount: mountKind(f.pet) ? f.pet : 0, years: visit ? undefined : yearsWithApp() });
     const old = scene.querySelector('.rm-back');
     if (old) old.outerHTML = html; else scene.insertAdjacentHTML('afterbegin', html);
     const l = lifeLayers(shown, night);
@@ -265,7 +279,7 @@ function buildScene(visit?: Visit): Built | null {
   scene.addEventListener('pointerdown', wake);
   // Greet once when the room comes into view: a friend waves, your own looks up happy and nods.
   if (a) {
-    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); setTimeout(() => (visit ? a.wave() : rm ? a.nod() : glad(a)), 300); } }, { threshold: 0.6 });
+    const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); setTimeout(() => (visit ? a.salam() : rm ? a.nod() : glad(a)), 300); } }, { threshold: 0.6 });
     io.observe(scene);
   }
   return { scene, draw, sit, code: code!, night, cups: wins.length };
