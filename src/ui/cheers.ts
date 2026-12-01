@@ -29,14 +29,18 @@ const icon = (k: number) => {
 };
 const phrase = (k: number) => rt(`rk.g${k}` as RankKey);
 
-/** The actor plays a gesture, with a bubble over it. */
-export function act(a: Actor | null, k: number, toward = 1) {
+/** The actor plays a gesture, with a bubble over it (phase 2 feelings, owner go 2026-12-01: the salam with a hand
+ *  on the heart, arms up for MashaAllah, a fist up for Keep going, hands raised for a du'a, fists by the cheeks to
+ *  race). `other`: the friend's character, which answers it a moment later (without a bubble). */
+export function act(a: Actor | null, k: number, toward = 1, other: Actor | null = null) {
   if (!a) return;
-  if (k === 0) a.wave();
+  if (k === 0) a.salam();
   else if (k === 1) a.cheer();
-  else if (k === 2) { a.hop(0.9); setTimeout(() => a.nod(), 520); }
-  else if (k === 3) { a.nod(); setTimeout(() => a.nod(), 700); }
-  else { a.lean(toward); setTimeout(() => a.hop(0.7), 650); }
+  else if (k === 2) a.determined();
+  else if (k === 3) a.dua();
+  else { a.lean(toward); setTimeout(() => a.excited(), 650); }
+  // The answer: the salam returned, thanks for a MashaAllah or a du'a, ready to keep going or to race.
+  if (other) setTimeout(() => { if (other.el.isConnected) [other.salam, other.grateful, other.determined, other.grateful, other.excited][k]?.call(other); }, k === 4 ? 2200 : 1500);
   const side = a.el.parentElement;
   if (!side) return;
   side.querySelector('.rk-bub')?.remove();
@@ -65,7 +69,7 @@ export function gestureRow(c: Challenge, cast: { el: HTMLElement; a: Actor; b: A
       if (busy.has(k)) return;
       busy.add(k);
       haptic(8); sfx.tick();
-      act(cast?.a ?? null, k, 1);
+      act(cast?.a ?? null, k, 1, cast?.b ?? null);
       try { toast(rt('rk.gSent', { n: await sendCheer(c.id, k) })); } catch (e) { toast((e as Error).message); }
       setTimeout(() => busy.delete(k), 1200);
     } }, icon(k), h('span', {}, rt(`rk.gs${k}` as RankKey)))));
@@ -81,7 +85,7 @@ export function gestureRow(c: Challenge, cast: { el: HTMLElement; a: Actor; b: A
       if (!es.some((x) => x.isIntersecting)) return;
       io.disconnect();
       markSeen(c.id, got.at);
-      setTimeout(() => act(cast.b, got.kind, -1), 1700);
+      setTimeout(() => act(cast.b, got.kind, -1, cast.a), 1700);
     }, { threshold: 0.6 });
     io.observe(cast.el);
   }).catch(() => { /* offline: no gestures shown */ });

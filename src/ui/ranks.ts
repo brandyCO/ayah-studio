@@ -140,7 +140,9 @@ export function podium(rows: Row[]): HTMLElement | '' {
   const box = h('div', { class: `rk-podium${first ? ' intro' : ''}` }, sv.el, g.el, br.el);
   // Gold first, then silver and bronze, each in its own task once the screen is up.
   [g, sv, br].forEach((p, i) => setTimeout(() => requestAnimationFrame(() => setTimeout(p.live, 0)), 250 + i * 120));
-  if (first) setTimeout(() => { g.a?.cheer(2400); setTimeout(() => { sv.a?.hop(0.4); br.a?.hop(0.4); }, 300); }, 1500);
+  // The top three act once a day (phase 2 feelings, owner go 2026-12-01): #1 cheers, #2 stands proud, #3 opens
+  // their arms — one after another, so a slow phone never runs three rigs at once.
+  if (first) setTimeout(() => { g.a?.cheer(2400); setTimeout(() => sv.a?.proud(), 650); setTimeout(() => br.a?.happy(), 1250); }, 1500);
   else setTimeout(() => g.a?.hop(0.3), 900);
   return box;
 }
