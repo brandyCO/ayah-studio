@@ -209,7 +209,7 @@ const union = (p: Part, q?: Part | null): [number, number, number, number] => {
 };
 
 export type Pose = '' | 'wave' | PoseName;
-/** The pieces of one character in one pose and face, `px` pixels per unit (`want`: b body, f held in front, u raised arm,
+/** The pieces of one character in one pose and face, `px` pixels per unit (`want`: b body, f held in front, u raised arm, o over the eyes,
  *  a waving forearm, h head, e eyes). */
 export async function pieces(code: string, pose: Pose, face: Xp | null, want: string, px: number): Promise<Record<string, Piece>> {
   const f = parse(code);
@@ -246,12 +246,17 @@ export async function pieces(code: string, pose: Pose, face: Xp | null, want: st
     const d = read(figureSvg(f, { still: true, ...(face ? { xp: face } : {}) }));
     const head = first(d.root, (n) => has(n, 'fg-head'));
     const eyes = head && first(head, (n) => has(n, 'fg-eyes'));
+    // What the face draws after its eyes (nose, mouth, brows, glasses…), when asked for on its own (`o`): it lies over
+    // the eyes' lids (a happy face's raised cheeks), so the native stage draws it after them.
+    const over: N[] = [];
+    if (eyes && head && want.includes('o')) for (let n: N = eyes; n !== head && n.up; n = n.up) over.push(...n.up.k.slice(n.up.k.indexOf(n) + 1));
     if (head && want.includes('h')) {
-      const back = eyes ? cut(eyes) : () => {};
+      const backs = [eyes, ...over].filter((n): n is N => !!n).map(cut);
       const p = await shot(d, [head], px);
-      back();
+      backs.reverse().forEach((b) => b());
       if (p) out.h = { k: 'h', p };
     }
+    if (over.length) out.o = { k: 'o', p: await shot(d, over, px) };
     if (eyes && want.includes('e')) {
       const shut = has(eyes, 'shut');
       const whites = eyes.k.filter((n) => n.t === 'rect'), lids = eyes.k.filter((n) => n.t === 'path');
@@ -284,3 +289,7 @@ export function bitmaps(ps: Record<string, Piece>): Transferable[] {
   }
   return out;
 }
+
+/** The reader and the drawing step, for the native player's picture worker (src/native/stageBuild.ts), which cuts a
+ *  character in a few more ways (a body with its arms taken off for a feeling) and draws the feelings' arm pieces. */
+export const folkKit = { read, shot, all, first, has, cut };

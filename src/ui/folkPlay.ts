@@ -29,17 +29,18 @@ export const PLANS: Record<string, Plan> = {
   wave: { face: '', pose: '', ev: [{ at: 2000, wave: 1800, nod: [3, 560] }] },
   salam: { face: '', pose: 'salam', ev: [{ at: 2000, nod: [9, 1100], face: ['peace', 1500] }, { at: 8000, nod: [9, 1100], face: ['peace', 1500] }] },
 };
-/** The pieces a plan needs, as [pose, face, which] (b body, f held in front, h head, e eyes, u raised arm, a waving arm). */
+/** The pieces a plan needs, as [pose, face, which] (b body, f held in front, h head, e eyes, o what the face draws over
+ *  the eyes — nose, mouth, brows — u raised arm, a waving arm). */
 export function needs(plan: Plan): [string, string, string][] {
-  const out: [string, string, string][] = [[plan.pose, plan.face, 'bfhe']];
+  const out: [string, string, string][] = [[plan.pose, plan.face, 'bfheo']];
   const faces = new Set<string>(['happy']);
   for (const e of plan.ev) { if (e.face) faces.add(e.face[0]); if (e.wave) out.push(['wave', '', 'bua']); }
   faces.delete(plan.face);
-  for (const f of faces) out.push(['', f, 'he']);
+  for (const f of faces) out.push(['', f, 'heo']);
   return out;
 }
 export const key = (code: string, k: string, pose: string, face: string, px: number) =>
-  `${code}|${k}|${k === 'h' || k === 'e' ? face : pose}|${px.toFixed(4)}`;
+  `${code}|${k}|${k === 'h' || k === 'e' || k === 'o' ? face : pose}|${px.toFixed(4)}`;
 
 // ---------- easing and keyframes (as CSS and the Web Animations do them)
 function bezier(x1: number, y1: number, x2: number, y2: number) {
@@ -118,7 +119,7 @@ export class Folk {
     return c;
   }
   /** Whether everything the plan's resting look needs is here. */
-  ready() { return !!(this.k('b', this.plan.pose, '') !== undefined && this.k('h', '', this.plan.face) && this.k('e', '', this.plan.face)); }
+  ready() { return !!(this.k('b', this.plan.pose, '') !== undefined && this.k('h', '', this.plan.face) && this.k('e', '', this.plan.face) && this.k('o', '', this.plan.face) !== undefined); }
   /** Draws the moment `now` (performance.now()); `still` = the resting picture (reduced motion). */
   draw(now: number, still = false) {
     const { ctx, px: k } = this, c = this.canvas;
@@ -178,6 +179,8 @@ export class Folk {
       }
       ctx.restore();
     }
+    // Nose, mouth and brows over the eyes, as the figure draws them (a happy face's raised cheeks stay under the nose).
+    this.part(this.k('o', '', face) as Part | null);
     ctx.restore();
     if (wave >= 0) {
       this.part(this.k('u', 'wave', '') as Part | null);
