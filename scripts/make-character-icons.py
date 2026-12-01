@@ -11,7 +11,8 @@ with his eyes and smile cut out, the star) for Android 13 themed icons. Legacy 1
 web previews in public/icons/, public/icon.svg + icon-a-{180,192,512}.png, and the manifest's activity-aliases between
 the `theme icons` markers (AppIcons.java turns one on).
 
-Run: python3 scripts/make-character-icons.py [--splash | --ios]   (Pillow, Chromium like make-icons.py)
+Run: python3 scripts/make-character-icons.py [--splash | --ios | --extra]   (Pillow, Chromium like make-icons.py)
+  --extra   only the secret and season icons (EXTRA) and the manifest
   --splash  Android 8 and older's still launch picture: the opening's last frame (res/raw/opening.webp)
   --ios     the iPhone icon sets + its launch picture (plain splash colour: the opening starts on it)
 """
@@ -51,6 +52,12 @@ THEMES = {
     'ember':       ('#ff6a3d', '#b80f2e'),
 }
 TIERS = ['crystal', 'molten', 'garden', 'pearl', 'borealis', 'galaxy', 'starlight', 'prism', 'gate', 'light']
+# Cute redesign phase 4 (owner go 2026-12-01; src/data/iconTiers.ts): three secret icons (the Falconer for a year's
+# streak, the Khatm for every page read, the hijab look free for everyone) and eleven season icons offered while
+# their day or season lasts (Jumu'ah … White days, src/data/seasonIcons.ts).
+SECRET = ['falconer', 'khatm', 'hijab']
+SEASONS = ['jumuah', 'ramadan', 'qadr', 'fitr', 'shawwal', 'hijjah', 'arafah', 'adha', 'newyear', 'ashura', 'white']
+EXTRA = SECRET + SEASONS
 
 
 # ---------------------------------------------------------------- the art
@@ -184,6 +191,9 @@ def manifest():
         aliases += mi.ALIAS.format(name='Icon' + tid.capitalize(), icon=f'ic_launcher_{tid}', enabled='false')
     # The 2026-11-11 unlockables keep their alias names, now showing the tier won the same way: a phone that wore one
     # keeps a launcher entry after the update (Android remembers MainActivity as turned off) until the app moves it on.
+    aliases += '        <!-- Secret and season icons (src/data/iconTiers.ts, seasonIcons.ts) -->\n'
+    for tid in EXTRA:
+        aliases += mi.ALIAS.format(name='Icon' + tid.capitalize(), icon=f'ic_launcher_{tid}', enabled='false')
     aliases += '        <!-- Old unlockable icons (Sapphire, Gold, Celestial), kept so their home-screen entries survive -->\n'
     for old, tid in (('Sapphire', 'garden'), ('Legend', 'borealis'), ('Celestial', 'prism')):
         aliases += mi.ALIAS.format(name='Icon' + old, icon=f'ic_launcher_{tid}', enabled='false')
@@ -222,6 +232,21 @@ def main():
             big = make(tid, parts(tid), tmp, DENS_TOP)
             save(big, pub / f'app-{tid}.webp', 256, rx=46)
             print('tier', tid)
+        extra(tmp)
+    manifest()
+    print('done')
+
+def extra(tmp):
+    """The secret and season icons: launcher layers at one size and the web pictures."""
+    for tid in EXTRA:
+        big = make(tid, parts(tid), tmp, DENS_TOP)
+        save(big, ROOT / 'public' / 'icons' / f'app-{tid}.webp', 256, rx=46)
+        print('extra', tid)
+
+def extra_only():
+    """--extra: only the secret and season icons (and the manifest), leaving the others as they are."""
+    with tempfile.TemporaryDirectory() as d:
+        extra(Path(d))
     manifest()
     print('done')
 
@@ -293,6 +318,9 @@ def ios():
         for tid in TIERS:
             ios_set(f'AppIcon-{tid}', full_png(parts(tid), tmp, tid))
             print('ios tier', tid)
+        for tid in EXTRA:
+            ios_set(f'AppIcon-{tid}', full_png(parts(tid), tmp, tid))
+            print('ios extra', tid)
     sd = IOS / 'Splash.imageset'
     for old in sd.glob('*.png'):
         old.unlink()
@@ -302,6 +330,17 @@ def ios():
                                       '    "version" : 1\n  }\n}\n')
     print('ios done')
 
+def ios_extra():
+    """--ios --extra: only the secret and season icon sets."""
+    with tempfile.TemporaryDirectory() as d:
+        for tid in EXTRA:
+            ios_set(f'AppIcon-{tid}', full_png(parts(tid), Path(d), tid))
+    print('ios extra done')
+
 
 if __name__ == '__main__':
-    splash() if '--splash' in sys.argv else ios() if '--ios' in sys.argv else main()
+    if '--splash' in sys.argv: splash()
+    elif '--ios' in sys.argv and '--extra' in sys.argv: ios_extra()
+    elif '--ios' in sys.argv: ios()
+    elif '--extra' in sys.argv: extra_only()
+    else: main()

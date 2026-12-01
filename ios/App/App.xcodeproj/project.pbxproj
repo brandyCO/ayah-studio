@@ -613,7 +613,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-aurora AppIcon-borealis AppIcon-crystal AppIcon-cyber AppIcon-ember AppIcon-galaxy AppIcon-garden AppIcon-gate AppIcon-gold AppIcon-ice AppIcon-light AppIcon-molten AppIcon-nebula AppIcon-ocean AppIcon-pearl AppIcon-prism AppIcon-rose AppIcon-starlight AppIcon-sunset AppIcon-synthwave AppIcon-ultraviolet";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-adha AppIcon-arafah AppIcon-ashura AppIcon-aurora AppIcon-borealis AppIcon-crystal AppIcon-cyber AppIcon-ember AppIcon-falconer AppIcon-fitr AppIcon-galaxy AppIcon-garden AppIcon-gate AppIcon-gold AppIcon-hijab AppIcon-hijjah AppIcon-ice AppIcon-jumuah AppIcon-khatm AppIcon-light AppIcon-molten AppIcon-nebula AppIcon-newyear AppIcon-ocean AppIcon-pearl AppIcon-prism AppIcon-qadr AppIcon-ramadan AppIcon-rose AppIcon-shawwal AppIcon-starlight AppIcon-sunset AppIcon-synthwave AppIcon-ultraviolet AppIcon-white";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
@@ -641,7 +641,7 @@
 		504EC3181FED79650016851F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-aurora AppIcon-borealis AppIcon-crystal AppIcon-cyber AppIcon-ember AppIcon-galaxy AppIcon-garden AppIcon-gate AppIcon-gold AppIcon-ice AppIcon-light AppIcon-molten AppIcon-nebula AppIcon-ocean AppIcon-pearl AppIcon-prism AppIcon-rose AppIcon-starlight AppIcon-sunset AppIcon-synthwave AppIcon-ultraviolet";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-adha AppIcon-arafah AppIcon-ashura AppIcon-aurora AppIcon-borealis AppIcon-crystal AppIcon-cyber AppIcon-ember AppIcon-falconer AppIcon-fitr AppIcon-galaxy AppIcon-garden AppIcon-gate AppIcon-gold AppIcon-hijab AppIcon-hijjah AppIcon-ice AppIcon-jumuah AppIcon-khatm AppIcon-light AppIcon-molten AppIcon-nebula AppIcon-newyear AppIcon-ocean AppIcon-pearl AppIcon-prism AppIcon-qadr AppIcon-ramadan AppIcon-rose AppIcon-shawwal AppIcon-starlight AppIcon-sunset AppIcon-synthwave AppIcon-ultraviolet AppIcon-white";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;

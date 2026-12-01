@@ -53,7 +53,9 @@ export type Moment =
   | { kind: 'flame'; badge: BadgeDef; days: number }
   | { kind: 'rosette' | 'medal' | 'khatm'; badge: BadgeDef }
   /** A Hifz badge earned (step 0) or climbed to `step` from `from`. */
-  | { kind: 'hifz'; s: number; step: number; from?: number; title: string; sub: string; kicker?: string; stats?: MomentStat[] };
+  | { kind: 'hifz'; s: number; step: number; from?: number; title: string; sub: string; kicker?: string; stats?: MomentStat[] }
+  /** An app icon won (a secret icon: the Falconer, the Khatm): the icon itself in a tier's entrance (`step`). */
+  | { kind: 'icon'; src: string; step: number; title: string; sub: string; kicker?: string };
 
 /** A line under a moment's title (a Learn lesson: the time it took, flawless, a lamp lit again). */
 export interface MomentStat { text: string; icon?: 'time' | 'flawless' | 'lamp' }
@@ -444,15 +446,17 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     stage.append(m.kind === 'lantern' ? lanternArt() : starArt());
     kicker = m.kicker ?? t(m.kind === 'lantern' ? 'cel.goal' : 'cel.all');
     title = m.title; sub = m.sub;
-  } else if (m.kind === 'hifz') {
+  } else if (m.kind === 'hifz' || m.kind === 'icon') {
     kicker = m.kicker ?? t('cel.big');
     title = m.title; sub = m.sub;
     stage.classList.add('bm');
     stage.style.cssText = TIER_C[m.step].map((x, i) => `--b${i}:${x}`).join(';');
-    stage.append(...badgeStage(m.step, false, hifzBadge(m.s, m.step, 168)));
-    if (m.from != null && m.from >= 0 && m.from < m.step && !still) old = oldBadge(hifzBadge(m.s, m.from, 168), m.from);
+    stage.append(...badgeStage(m.step, false, m.kind === 'icon'
+      ? h('img', { class: 'cel-appicon', src: m.src, alt: '', width: 168, height: 168, decoding: 'sync' })
+      : hifzBadge(m.s, m.step, 168)));
+    if (m.kind === 'hifz' && m.from != null && m.from >= 0 && m.from < m.step && !still) old = oldBadge(hifzBadge(m.s, m.from, 168), m.from);
   } else {
-    const b = (m as Exclude<Moment, { kind: 'lantern' | 'star' | 'chest' | 'hifz' }>).badge;
+    const b = (m as Exclude<Moment, { kind: 'lantern' | 'star' | 'chest' | 'hifz' | 'icon' }>).badge;
     title = badgeName(b);
     sub = badgeGoal(b);
     if (m.kind === 'flame') {
@@ -475,8 +479,8 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     }
   }
   // Sparks in the theme's colours: its neon stops, its brightest stop lifted, a near-white core.
-  const isBadge = m.kind === 'medal' || m.kind === 'rosette' || m.kind === 'khatm' || m.kind === 'hifz';
-  const bstep = m.kind === 'hifz' ? m.step : 'badge' in m ? m.badge.step : 0;
+  const isBadge = m.kind === 'medal' || m.kind === 'rosette' || m.kind === 'khatm' || m.kind === 'hifz' || m.kind === 'icon';
+  const bstep = m.kind === 'hifz' || m.kind === 'icon' ? m.step : 'badge' in m ? m.badge.step : 0;
   // A tier-up: the new tier's stage waits aside while the old badge breaks; the old one (and its shards) stand in.
   const newParts: Node[] = old ? [...stage.childNodes] : [];
   if (old) stage.replaceChildren(old.shardLayer, old.wrap);
@@ -497,7 +501,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // A phone that plays moments light gets the character as a still picture that moves whole (juice.ts momentLight).
   const easy = momentLight();
   const makeActor = easy ? lightActor : fullActor;
-  const me = (isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0)) && !still ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
+  const me = (isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0) || m.kind === 'icon') && !still ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
   if (me) stage.append(me.el);
   return new Promise((resolve) => {
     const watched = still ? null : watchMoment();

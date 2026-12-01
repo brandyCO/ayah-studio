@@ -145,6 +145,8 @@ span.cel-lantern { transform-origin: 50% 52%; }
    moving part is an HTML layer holding a still drawing; only transform / opacity animate (60 fps). */
 .cel-badge { position: absolute; z-index: 2; display: grid; place-items: center; }
 .cel-badge.small { top: 2%; inset-inline-end: 4%; }
+/* An app icon won: the icon as a phone shows it, a rounded tile with a soft lift. */
+.cel-appicon { width: 168px; height: 168px; border-radius: 22%; box-shadow: 0 10px 0 rgb(0 0 0 / .16), 0 0 0 4px rgb(255 255 255 / .55); }
 .cel-stage.bm { perspective: 900px; }
 .bm-l { position: absolute; inset: 0; display: block; pointer-events: none; }
 .bm-l > svg { display: block; width: 100%; height: 100%; overflow: visible; }

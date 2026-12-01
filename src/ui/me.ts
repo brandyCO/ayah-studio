@@ -21,7 +21,7 @@ import { addMemorised, addDays, PAGE_TIMES, pageSeconds, setPageSeconds, stats, 
 import { CUSTOM_MAX, CUSTOM_TIMES, DHIKR, DHIKR_GOALS, MEMO_GOALS, PACES, PAGE_GOALS, REEL_GOALS, acceptTip, choosePace, dismissTip, goalTip, goals, needsPace, setGoals, todayGoals, type CustomGoal, type DhikrId, type GoalProgress, type GoalTip, type Pace } from '../data/goals';
 import { badgeDone, badgeStates, type BadgeDef, type BadgeGroup, type BadgeState } from '../data/badges';
 import { badgeGoal, badgeName, bt, tierName, type BadgeKey } from '../i18n/badges';
-import { iconCard, newIconCard } from './appIcons';
+import { iconCard, newIconCard, seasonOfferCard } from './appIcons';
 import { badgeMoment } from '../data/claims';
 import { addCustom, claimBadge, claimGoal, goalClaimed, lightOn } from '../data/journey';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday, surprise } from '../data/friday';
@@ -370,6 +370,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   const liftCard = (el: HTMLElement) => { el.classList.add('lifting'); setTimeout(() => el.classList.remove('lifting'), 700); return el; };
   // Badges waiting for their Claim stay on Me itself; the rest of the badges live behind a door.
   const claimSlot = h('div', { class: 'me-claims' });
+  // A season's icon while it lasts (src/ui/appIcons.ts seasonOfferCard): asked once per Me, kept across repaints.
+  const seasonSlot = h('div', { class: 'aic-season-slot' });
+  if (!page) void seasonOfferCard().then((c) => { if (c) seasonSlot.replaceChildren(c); }).catch(() => {});
   // F37: two or more prizes waiting (badges, new pieces, gifts) fold into one row that opens them one after another.
   const waitRow = h('div', { class: 'me-wait-slot' });
   let opening = false;
@@ -1305,7 +1308,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         h('span', { class: 'cb-go' }, t('cel.claim')),
         peek())),
         waiting.length > shown.length ? h('a', { class: 'chip claim-more', href: '#/me/badges' }, `+${waiting.length - shown.length}`) : '') : '',
-      page ? '' : newIconCard() ?? '');
+      page ? '' : newIconCard() ?? '', page ? '' : seasonSlot);
     badgeBox.replaceChildren(
       h('div', { class: 'me-row' }, h('h2', { class: 'me-h' }, t('bd.badges')),
         page === 'badges' ? '' : h('a', { class: 'chip', href: '#/me/badges' }, got ? t('bd.all', { n: got, of: all.length }) : fe('g3.toEarn', { n: all.length }))),

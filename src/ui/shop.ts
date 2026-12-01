@@ -374,7 +374,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
     fxNow = n;
   }
   async function useIcon(id: AppIconId) {
-    try { localStorage.setItem('appIconPick', id); } catch { /* ignore */ }
+    try { localStorage.setItem('appIconPick', id); localStorage.removeItem('seasonIcon'); } catch { /* ignore */ }
     (await import('./theme')).refreshAppIcon();
   }
 
