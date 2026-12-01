@@ -20,7 +20,7 @@ import { freezeArt } from './flat';
 import { icon } from './icons';
 import { popIn, reduced, rise, squash, stagger } from './juice';
 import { avatar, lookName } from './rankAvatars';
-import { myFigureCode } from './actor';
+import { actor, myFigureCode } from './actor';
 import { tileArt } from './roomShop';
 import { pieceArt } from './wardrobeCard';
 
@@ -194,6 +194,8 @@ export function openWeekGifts(stamp?: number, after?: () => void) {
     openWeekGifts(got.day - 1, got.prize.opens ? () => openUnlock(got.prize.opens!) : undefined);
   };
   const grid = giftGrid({ onClaim: (t) => void claim(t), stamp });
+  // The user's own character hands the gifts over: a wave as the sheet opens, a cheer as a stamp lands.
+  const who = actor('gw-actor');
   const btn = v.ready
     ? h('button', { class: 'primary brand-btn gw-go', onclick: () => { const t = grid.querySelector<HTMLElement>('.s-today'); if (t) void claim(t); } }, fe('wg.claimToday'))
     : h('button', { class: 'primary brand-btn gw-go', onclick: close }, fe('wg.tomorrow'));
@@ -205,7 +207,7 @@ export function openWeekGifts(stamp?: number, after?: () => void) {
         h('h2', {}, fe('wg.title')),
         h('p', {}, fe(v.first ? 'wg.sub' : 'wg.subWeek'))),
       grid,
-      h('footer', { class: 'gw-foot' }, btn))) as HTMLDialogElement;
+      h('footer', { class: 'gw-foot' }, who?.el ?? '', btn))) as HTMLDialogElement;
   d.addEventListener('close', () => { d.remove(); after?.(); });
   d.addEventListener('click', (e) => { if (e.target === d) close(); });
   window.addEventListener('hashchange', () => d.open && d.close(), { once: true });
@@ -233,6 +235,7 @@ export function openWeekGifts(stamp?: number, after?: () => void) {
     const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 200));
     setTimeout(() => idle(() => { if (!d.open) return; void import('./celebrate'); void import('./sfx').then((m) => m.warmSounds()); }), 900);
   }
+  if (who && !reduced()) setTimeout(() => { if (!d.open) return; if (stamp) who.cheer(1600); else who.wave(1400); }, stamp ? 480 : 700);
   if (stamp) void import('./sfx').then((m) => setTimeout(() => { m.sfx.pop?.(); const tile = grid.children[stamp] as HTMLElement | undefined; if (tile) flare(tile, stamp === 6 ? 3 : 1, { size: tile.clientWidth * 2.2, hold: 1400 }); }, 420));
 }
 
