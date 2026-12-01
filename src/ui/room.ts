@@ -346,7 +346,8 @@ export function roomCard(edit: () => void): HTMLElement | null {
       haptic(6);
       (await import('./roomShop')).openRoomShop(b.draw, b.sit);
     } }, rt('room.decorate')), h('button', { class: 'chip', type: 'button', onclick: () => edit() }, rt('room.edit')),
-    h('button', { class: 'chip', type: 'button', onclick: () => void shareChar(b.code) }, rt('room.share'))),
+    h('button', { class: 'chip', type: 'button', onclick: () => void shareChar(b.code) }, rt('room.share')),
+    h('button', { class: 'chip', type: 'button', onclick: () => { haptic(6); void import('./stickers').then((m) => m.openStickers(b.code)); } }, rt('st.stickers'))),
     h('p', { class: 'muted small' }, b.cups ? rt('room.sub', { n: b.cups }) : rt('room.subEmpty')));
 }
 
@@ -384,7 +385,8 @@ export function roomScreen(edit: () => void, top: HTMLElement): HTMLElement | nu
       h('div', { class: 'rm-dock-main' },
         h('button', { class: 'primary brand-btn rm-shop-b', type: 'button', onclick: () => shop() }, `✦ ${rt('rs.shop')}`),
         h('button', { class: 'chip', type: 'button', onclick: () => edit() }, rt('room.edit')),
-        h('button', { class: 'chip', type: 'button', onclick: () => void shareChar(b.code) }, rt('room.share')))));
+        h('button', { class: 'chip', type: 'button', onclick: () => void shareChar(b.code) }, rt('room.share')),
+        h('button', { class: 'chip', type: 'button', onclick: () => { haptic(6); void import('./stickers').then((m) => m.openStickers(b.code)); } }, rt('st.stickers')))));
   // The room is wider than a phone: it opens at the window, then glides over to the character and the
   // shelves, which shows it can be swiped sideways.
   requestAnimationFrame(() => {

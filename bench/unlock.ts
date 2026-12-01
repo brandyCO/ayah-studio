@@ -69,6 +69,9 @@ if (q.get('prof')) {
     c.style.cssText = 'width:360px;height:640px;display:block';
     document.body.append(c);
   });
+} else if (q.get('stk')) {
+  // ?stk=1 the stickers sheet for the character.
+  void import('../src/ui/stickers').then((m) => m.openStickers(fig && fig !== 'none' ? fig : encode(DEFAULT)));
 } else if (q.get('wg')) {
   try { localStorage.setItem('weekGift', q.get('wg') === '1' ? JSON.stringify({ got: 0, last: null, from: '2026-11-24' }) : q.get('wg')!); } catch { /* */ }
   void import('../src/ui/weekGifts').then((m) => m.openWeekGifts());
