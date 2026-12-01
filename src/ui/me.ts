@@ -998,6 +998,17 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       h('button', { class: 'primary brand-btn', onclick: () => { haptic(10); void m.shareStory().then(() => storySlot.replaceChildren()); } }, fe('ws.share')),
       h('button', { class: 'icon-btn ws-x', 'aria-label': t('common.close'), onclick: close }, icon('close', 18))));
   }).catch(() => {});
+  // On the three days of Eid al-Fitr: "Your year is ready", the year from last Eid to this one (src/ui/yearStory.ts).
+  const yearSlot = h('div', {});
+  if (!page) void import('./yearStory').then((m) => {
+    if (!m.yearDue()) return;
+    const close = () => { m.yearSeen(); yearSlot.replaceChildren(); };
+    yearSlot.replaceChildren(h('section', { class: 'me-card ws-card yr-card' },
+      h('span', { class: 'ws-ic', 'aria-hidden': 'true' }, icon('crescent', 26)),
+      h('span', { class: 'ws-txt' }, h('b', {}, fe('yr.ready')), h('span', { class: 'muted small' }, fe('yr.readySub'))),
+      h('button', { class: 'primary brand-btn', onclick: () => { haptic(10); void m.shareYear().then(() => yearSlot.replaceChildren()); } }, fe('yr.share')),
+      h('button', { class: 'icon-btn ws-x', 'aria-label': t('common.close'), onclick: close }, icon('close', 18))));
+  }).catch(() => {});
   let nextSig = '';
   // The user's own character beside the step (their face, outfit and background), the step's sign on a badge.
   const nextFace = (ic: string) => {
@@ -1563,7 +1574,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       // The tab is called Goals (owner 2026-11-30): the short sky (streak + today's lanterns), then today's hifz, prizes
       // waiting and the goals, all on the first screen; Next up, the du'a lanterns, prayer line and the day's cards below.
       hero, syncLine, hifzSlot, waitRow, claimSlot, goalsBox, nextBox, duaBox, duaAsk,
-      prayerStrip, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, ayahSlot, hadithSlot,
+      prayerStrip, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), yearSlot, storySlot, ayahSlot, hadithSlot,
       tabBar('goals'));
     if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });
   } else {

@@ -61,6 +61,14 @@ if (q.get('prof')) {
     if (el) wrap.append(el); else wrap.textContent = 'not iftar time';
     (document.getElementById('app') ?? document.body).append(wrap);
   });
+} else if (q.get('yr')) {
+  // ?yr=1 the Eid year card (the page's clock must be on 1–3 Shawwal); ?yr=2 without a character.
+  if (q.get('yr') === '2') try { localStorage.removeItem('rankFigure'); } catch { /* */ }
+  void import('../src/ui/yearStory').then(async (m) => {
+    const c = await m.yearCanvas(new Date(), { pages: 1284, listen: 312000, surahs: 41, juz: 9, lessons: 120, memorised: 186, adhkar: 402, dhikr: 21500, lit: 288 });
+    c.style.cssText = 'width:360px;height:640px;display:block';
+    document.body.append(c);
+  });
 } else if (q.get('wg')) {
   try { localStorage.setItem('weekGift', q.get('wg') === '1' ? JSON.stringify({ got: 0, last: null, from: '2026-11-24' }) : q.get('wg')!); } catch { /* */ }
   void import('../src/ui/weekGifts').then((m) => m.openWeekGifts());
