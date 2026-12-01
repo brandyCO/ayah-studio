@@ -29,6 +29,8 @@ jobs:
           npx vite preview --port 4173 &
           sleep 4
           node scripts/webkit-check.mjs http://localhost:4173/ out/build || true
+          # Screens with characters, many times over, the bendy player on and off (a crash seen once, 2026-12-01).
+          node scripts/webkit-stress.mjs http://localhost:4173/ out/stress 4 | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: Push to ci-recordings
         run: |
           SHA=$(git rev-parse --short=8 HEAD)

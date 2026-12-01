@@ -19,9 +19,11 @@ dialog.fs1.up .fs1-sky { opacity: 1; }
   background: rgba(255, 255, 255, .16); color: #fff; font: 800 var(--fs-s, 14px)/1 var(--ui-round, system-ui); cursor: pointer; }
 .fs1-lang:active { scale: .96; }
 
-.fs1-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding-top: 8px; }
+.fs1-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding-top: 8px; container-type: size; }
 /* The app icon come to life: the marker and star are still pictures; only the character moves (its own layers). */
-.fs1-hero { position: relative; width: min(80vw, 360px, 44vh); aspect-ratio: 1; }
+.fs1-hero { --hs: min(80vw, 360px, 44vh); position: relative; width: var(--hs); aspect-ratio: 1; margin-bottom: calc(var(--hs) * .15); }
+/* Short phones (iPhone SE, 667 px): the hero and the character's feet below it fit the stage, never over the name. */
+@supports (width: 1cqh) { .fs1-hero { --hs: min(80vw, 360px, 44vh, 84cqh); } }
 .fs1-mark, .fs1-star { position: absolute; inset: 0; display: block; }
 .fs1-mark svg, .fs1-star svg { width: 100%; height: 100%; display: block; }
 .fs1-mark { z-index: 1; }
