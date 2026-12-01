@@ -5,7 +5,7 @@
 // Speed (owner 2026-11-10, "it lags a little when I press the characters"): the whole-body moves (hop, lean, sink,
 // stretch, the breathing bob) and the ground shadow run on HTML layers around the SVG (`layer()`), which the
 // compositor moves without repainting anything; only the head, eyes and arms still move inside the drawing.
-import { FIG_CODE, encode, figureSvg, normalize, parse, type Xp } from './figure';
+import { FIG_CODE, XPS2, encode, faceGroup, figureSvg, normalize, parse, type Xp } from './figure';
 import { h } from './dom';
 import { own, reduced } from './juice';
 import { sfx } from './sfx';
@@ -193,7 +193,10 @@ export function glance(root: Element, dir = Math.random() < 0.5 ? -1 : 1, ms = 1
   const { eyes, head, comp } = parts(root);
   if (reduced()) return;
   if (head && comp === 'replace') own(head);
-  eyes?.animate([{ transform: 'none' }, { transform: `translateX(${dir * 4}px)`, offset: 0.2 }, { transform: `translateX(${dir * 4}px)`, offset: 0.7 }, { transform: 'none' }], { duration: ms, easing: 'ease-in-out', composite: 'add' });
+  // The eyes jump there and back (as eyes do) and hold between: a glide inside the drawing kept the phone restyling
+  // the character every frame of the glance; a held look costs a frame at each jump.
+  const to = `translateX(${dir * 4}px)`;
+  eyes?.animate([{ transform: 'none' }, { transform: 'none', offset: 0.14 }, { transform: to, offset: 0.15 }, { transform: to, offset: 0.7 }, { transform: 'none', offset: 0.71 }, { transform: 'none' }], { duration: ms, composite: 'add' });
   head?.animate([{ rotate: '0deg' }, { rotate: `${dir * 4}deg`, offset: 0.25 }, { rotate: `${dir * 4}deg`, offset: 0.7 }, { rotate: '0deg' }], { duration: ms, easing: 'ease-in-out', composite: comp });
 }
 /** Sparkles bursting out of the middle of `box` (a positioned element). */
@@ -253,6 +256,20 @@ export interface Actor {
   salam(): void;
   /** Both hands raised in du'a, the head bowed. */
   dua(): void;
+  /** Both hands on the heart, a small bow (a gift from a friend). */
+  grateful(): void;
+  /** Hands together low, the head turned aside (a new look). */
+  shy(): void;
+  /** A fist up, a hand on the hip (a lesson starts, a streak to keep). */
+  determined(): void;
+  /** Fists by the cheeks, two small bounces (a chest before it opens). */
+  excited(): void;
+  /** A hand wipes the forehead (kept just in time). */
+  relief(): void;
+  /** Arms open wide (welcome back). */
+  welcome(): void;
+  /** A hand cupped behind the ear (a recitation). */
+  listen(): void;
 }
 
 /** How the character looks on Me at this moment of the day (owner idea 2026-11-10, "reacts to your day"):
@@ -315,8 +332,15 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
   // Only the copies that draw a face change with it (the head's, after `layer()`): a class on every copy made
   // the phone restyle all eight drawings at each new expression.
   let faced: SVGSVGElement[] | null = null;
+  // Phase 2's faces are drawn into the head copies the first time one is shown (most actors never need them).
+  const more = new Set<Xp>();
   const face = (xp: Xp | null, ms = 1600) => {
     faced ??= [...el.querySelectorAll<SVGSVGElement>('svg.fg')].filter((e) => e.querySelector('.fg-xp, .fg-x0'));
+    if (xp && !more.has(xp) && (XPS2 as readonly string[]).includes(xp)) {
+      more.add(xp);
+      const g = faceGroup(f, xp);
+      if (g) faced.forEach((e) => e.querySelector('.fg-x0')?.insertAdjacentHTML('afterend', g));
+    }
     faced.forEach((e) => { for (const c of [...e.classList]) if (c.startsWith('xp-')) e.classList.remove(c); if (xp) e.classList.add(`xp-${xp}`); });
     clearTimeout(faceT);
     if (xp && ms > 0) faceT = window.setTimeout(() => face(null), ms);
@@ -363,6 +387,15 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
     surprised() { feel('surprised', () => { face('wow', 1200); hop(el, 10, 420, false); }); },
     salam() { feel('salam', () => { face('peace', 1600); nod(el, 6); }); },
     dua() { feel('dua', () => face('dua', 2200)); },
+    grateful() { feel('grateful', () => { face('thanks', 1800); nod(el, 5); }); },
+    shy() { feel('shy', () => { face('shy', 1600); glance(el, 1); }); },
+    determined() { feel('determined', () => { face('set', 1600); hop(el, 8, 420, false); }); },
+    excited() { feel('excited', () => { face('excited', 1400); hop(el, 12, 460, false); }); },
+    relief() { feel('relief', () => face('relief', 1800)); },
+    welcome() { feel('welcome', () => { face('happy', 1600); hop(el, 10, 460, false); }); },
+    listen() {
+      if (!rig('listen')) face('listen', 2000);
+    },
     lean(dir) {
       const { lean: act, tx } = parts(el);
       if (!act || reduced()) return;
@@ -384,6 +417,7 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
     stretch() {
       const { lean: act, ty } = parts(el);
       if (!act || reduced()) return;
+      if (rig('sleepy')) return;
       face('sleepy', 900);
       pose('cheer', 1700);
       own(act);
@@ -464,5 +498,12 @@ export function lightActor(cls = '', code: string | null = myFigureCode()): Acto
     surprised() { jump(10, 420); },
     salam() { tilt(0, 1200, 2); },
     dua() { tilt(0, 1600, 2); },
+    grateful() { tilt(0, 1400, 2); },
+    shy() { tilt(-4, 1200); },
+    determined() { jump(8, 420); },
+    excited() { jump(12, 460); setTimeout(() => jump(8, 400), 460); },
+    relief() { tilt(-3, 1400, 1); },
+    welcome() { arms(1500); jump(8, 460); },
+    listen() { tilt(5, 1500); },
   };
 }

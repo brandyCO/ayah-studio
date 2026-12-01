@@ -1070,7 +1070,10 @@ function bgHQ(bg: number, x: number, y: number, r: number): string {
  *  round 5's; think, laugh, kind, dua, peace (salam), wink and aside (a look towards a pointing hand) came with the v5
  *  feelings and personalities (owner approval 2026-12-01). */
 export const XPS = ['happy', 'wow', 'sleepy', 'calm', 'proud', 'star', 'think', 'laugh', 'kind', 'dua', 'peace', 'wink', 'aside'] as const;
-export type Xp = (typeof XPS)[number];
+/** The faces of phase 2's feelings (owner go 2026-12-01): an actor does not carry them; each is drawn into the head the
+ *  first time its feeling plays (`faceGroup()`), so a character that never feels them costs nothing more. */
+export const XPS2 = ['thanks', 'shy', 'set', 'excited', 'relief', 'listen', 'yawn', 'read'] as const;
+export type Xp = (typeof XPS)[number] | (typeof XPS2)[number];
 
 /** Two colours mixed (t = 0 → a, 1 → b). */
 function mix(a: string, b: string, t: number): string {
@@ -1363,6 +1366,17 @@ function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: 
     case 'peace': e.closed = 'calm'; m = { shape: 'smile', side: 1 }; nod = .7; break;
     case 'wink': e.wink = 1; e.cheek = .4; m = { shape: 'smile', side: -1 }; break;
     case 'aside': e.lookX = 1; e.lookY = .3; e.cheek = .25; m = { shape: 'smile', side: 1 }; break;
+    // Phase 2 (the v5 feelings sheet): grateful, shy, determined, excited, relief, listening, a yawn.
+    case 'thanks': e.closed = 'happy'; m = { shape: 'smile', side: 1 }; nod = -.3; break;
+    case 'shy': e.lookX = 1; e.lid = .18; e.cheek = .4; m = { shape: 'smile', side: 1 }; break;
+    case 'set': e.lid = .32; e.lidTilt = -.7; m = { shape: 'smile', side: 1 }; break;
+    // Wide happy eyes; the sparkle in them only on women and children (never star eyes on a man).
+    case 'excited': e.cheek = .4; e.pupil = 1.12; if (f.body !== MAN) e.sparkle = 1; m = { shape: 'grin', side: m.side || 1 }; break;
+    case 'relief': e.closed = 'calm'; m = beard ? { shape: 'open', open: .3 } : { shape: 'o', open: .35 }; break;
+    case 'listen': e.lid = .15; e.lookX = .7; e.lookY = -1; m = { shape: 'flat' }; break;
+    case 'yawn': e.closed = 'calm'; m = beard ? { shape: 'open', open: .7 } : { shape: 'o', open: .85 }; break;
+    // Reading (the room): lids lowered, pupils down at the mushaf in the hands, the head bowed a little.
+    case 'read': e.lid = .42; e.lookY = 1; e.lookX = 0; e.cheek = .2; m = { shape: 'smile', side: 1 }; nod = .35; break;
   }
   return { e, m, nod, brow };
 }
@@ -1538,6 +1552,12 @@ function head5(f: Fig, o: { xp?: Xp | null; all?: boolean } = {}): string {
   return s;
 }
 
+/** One of phase 2's faces as a group for an actor's head copy, put in beside the faces it already carries. */
+export function faceGroup(f: Fig, xp: Xp): string {
+  const covered = capeHead(f), beard = f.body === MAN && f.beard > 0;
+  return f.face === 2 ? '' : `<g class="fg-xp fg-x-${xp}">${features5(f, xp, covered, beard)}</g>`;
+}
+
 // ---------- the body (u units)
 /** The robe (and what is worn on it), clipped to the new body; old cloth details keep their art, mapped onto it. */
 function body5(f: Fig, P: Plan): string {
@@ -1587,7 +1607,8 @@ const pcOf = (P: Plan, [u, v]: number[]) => `${n2((100 + u * K) / 2)}% ${n2((P.h
 // ---------- the feelings (owner approval 2026-12-01: the eight from the v5 sheet, plus each personality's own way of
 // being happy): each one a drawn pose of the arms, the art he approved, in u units for a grown-up (a child's mapped
 // like the raised arms). [screen-left arm, screen-right arm]; null = that arm hangs at rest.
-export type PoseName = 'happy' | 'proud' | 'cheer' | 'encourage' | 'think' | 'surprised' | 'salam' | 'dua' | 'heart' | 'pump' | 'point' | 'thumb';
+export type PoseName = 'happy' | 'proud' | 'cheer' | 'encourage' | 'think' | 'surprised' | 'salam' | 'dua' | 'heart' | 'pump' | 'point' | 'thumb'
+  | 'grateful' | 'shy' | 'determined' | 'excited' | 'relief' | 'welcome' | 'listen' | 'sleepy';
 const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   happy: [{ x: -114, y: 116 }, { x: 114, y: 116 }],                                                  // a right answer: arms open
   proud: [{ x: -64, y: 150, elbow: [-98, 116], front: true }, { x: 64, y: 150, elbow: [98, 116], front: true }], // hands on the hips
@@ -1601,59 +1622,189 @@ const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   pump: [null, { x: 92, y: -18, bend: .55 }],                                                       // Cheerful: a fist pump
   point: [null, { x: 100, y: 70, hand: 'point' }],                                                  // Thoughtful: points at the answer
   thumb: [{ x: -80, y: 28, hand: 'thumb', bend: .5 }, null],                                        // Playful: a thumbs up
+  // Phase 2 (owner go 2026-12-01): the other eight from the same sheet.
+  grateful: [{ x: 4, y: 116, elbow: [-90, 140], front: true }, { x: 26, y: 122, elbow: [92, 146], front: true }], // both hands on the heart
+  shy: [{ x: -8, y: 168, elbow: [-60, 130], front: true }, { x: 12, y: 172, elbow: [62, 132], front: true }], // hands together low, fidgeting
+  determined: [{ x: -62, y: 150, elbow: [-96, 118], front: true }, { x: 88, y: -4, elbow: [106, 96] }], // a fist up, a hand on the hip
+  excited: [{ x: -68, y: 50, elbow: [-64, 122], front: true }, { x: 68, y: 50, elbow: [64, 122], front: true }], // fists by the cheeks
+  relief: [null, { x: 22, y: -52, elbow: [104, -40], front: true }],                   // a hand wipes the forehead
+  welcome: [{ x: -118, y: 46 }, { x: 118, y: 46 }],                                                 // arms open wide
+  listen: [{ x: -64, y: 6, elbow: [-110, 70], front: true }, null],                                 // a hand cupped behind the ear
+  sleepy: [{ x: -8, y: -96, elbow: [-96, -26] }, { x: 8, y: -96, elbow: [96, -26] }],               // a big stretch, arms over the head
 };
+/** With something held in the right hand only (a masbaha, a lantern), a feeling is played by the free left arm: its
+ *  own half of the pose, or the right arm's mirrored where that arm is the one that says it (a hand at the chin, a
+ *  fist up, a fist pump, a point). The drawn right arm keeps holding the item. */
+const ONE_RIGHT: Partial<Record<PoseName, 1>> = { think: 1, determined: 1 };
+function poseTarget(name: PoseName, sd: number, one: boolean): ArmS | null {
+  const [l, r] = POSES[name];
+  if (!one) return sd < 0 ? l : r;
+  if (sd > 0) return null;
+  const mirror = (a: ArmS): ArmS => ({ ...a, x: -a.x, elbow: a.elbow ? [-a.elbow[0], a.elbow[1]] : undefined });
+  return l && !ONE_RIGHT[name] ? l : r ? mirror(r) : l;
+}
+/** Whether the character holds something in one hand only (the other is free to act). */
+export const oneHand = (f: Fig) => !!HOLD[f.hold] && !HOLD[f.hold].l;
 /** The face each pose wears. */
 export const POSE_FACE: Record<PoseName, Xp> = {
   happy: 'happy', proud: 'proud', cheer: 'laugh', encourage: 'kind', think: 'think', surprised: 'wow', salam: 'peace', dua: 'dua',
   heart: 'calm', pump: 'laugh', point: 'aside', thumb: 'wink',
+  grateful: 'thanks', shy: 'shy', determined: 'set', excited: 'excited', relief: 'relief', welcome: 'happy', listen: 'listen', sleepy: 'yawn',
 };
-/** A pose drawn in its steps, for rig.ts: [rest, on the way (an arc), a touch past it, the pose]. Each step is one
- *  drawing for behind the head (arms behind the body, hidden by it; a hijab's whole front arms, under its cape) and
- *  one for in front of it (arms across the body, or their forearms over a cape); '' where a step has nothing there.
- *  Drawn only when a gesture first needs it, so an actor costs nothing more until it acts. */
-export function poseSteps(f: Fig, name: PoseName): { back: string[]; front: string[] } {
-  const P = plan(f);
-  const id = `fg${++uid}`;
-  const mask = `<mask id="${id}" maskUnits="userSpaceOnUse" x="-200" y="-200" width="400" height="460"><rect x="-200" y="-200" width="400" height="460" fill="#fff"/><path d="${torsoD(P)}" fill="#000"/></mask>`;
-  const svg = (inner: string, masked = false) => inner ? `<svg viewBox="0 0 200 262" class="fg-psv" aria-hidden="true"><g transform="${U(P)}">${masked ? mask : ''}${masked ? `<g mask="url(#${id})">${inner}</g>` : inner}</g></svg>` : '';
-  const steps = [0, .5, 1.08, 1].map((t) => {
-    const a = poseArms(f, P, name, t);
-    return { back: svg(a.back, true) + svg(a.under), front: svg(a.front) };
-  });
-  return { back: steps.map((s) => s.back), front: steps.map((s) => s.front) };
-}
-/** A pose's arms `t` of the way from rest (u units): `back` behind the body, `under` over the body but under the head
- *  (a cape's whole front arms), `front` over the head (arms across the body, or their forearms over a cape). On the
- *  way an arm swings out in an arc and bends a little; past 1 it overshoots (the follow-through), then settles. */
-function poseArms(f: Fig, P: Plan, name: PoseName, t: number): { back: string; under: string; front: string } {
-  const k = sleeve(f), skin = SKIN[f.skin][0], cuff = cuffOf(f), cape = capeHead(f), w = f.acc === 1 ? -1 : 0;
+/** Where one arm is `t` of the way from rest to a pose (u units): on the way it swings out in an arc and bends a
+ *  little; past 1 it overshoots (the follow-through), then settles. A cup, a point or a thumbs up stays a fist until
+ *  the arm arrives. */
+function armAt(f: Fig, P: Plan, name: PoseName, sd: number, t: number, one = false): ArmS {
   const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
   const m = (a: ArmS): ArmS => ({ ...a, x: a.x * kx, y: P.top + (a.y - 58) * ky, elbow: a.elbow ? [a.elbow[0] * kx, P.top + (a.elbow[1] - 58) * ky] : undefined });
-  const pose = POSES[name];
-  const at = (sd: number): ArmS => {
-    const R = restArm(P, sd), T = pose[sd < 0 ? 0 : 1];
-    if (!T || t <= 0) return R;
-    const G = m(T);
-    if (t === 1) return G;
-    const lerp = (a: number, b: number) => a + (b - a) * t;
-    const arc = G.front || t > 1 ? 0 : Math.sin(Math.min(1, t) * Math.PI) * .22 * Math.hypot(G.x - R.x, G.y - R.y);
-    const S0 = shoulder(P, sd), E0 = [(S0[0] + R.x) / 2, (S0[1] + R.y) / 2];
-    const EG = G.elbow ?? armPts(S0, [G.x, G.y], G.bend || 0, sd, G.elbowIn).E;
-    return {
-      x: lerp(R.x, G.x) + sd * arc, y: lerp(R.y, G.y), front: G.front,
-      hand: t < 1 ? (G.hand === 'cup' || G.hand === 'point' || G.hand === 'thumb' ? 'fist' : G.hand) : G.hand,
-      elbow: G.elbow || t < 1 ? [lerp(E0[0], EG[0]) + sd * arc * .5, lerp(E0[1], EG[1])] : undefined, bend: G.elbow || t < 1 ? undefined : G.bend,
-    };
+  const R = restArm(P, sd), T = poseTarget(name, sd, one);
+  if (!T || t <= 0) return R;
+  const G = m(T);
+  if (t === 1) return G;
+  const lerp = (a: number, b: number) => a + (b - a) * t;
+  const arc = G.front || t > 1 ? 0 : Math.sin(Math.min(1, t) * Math.PI) * .22 * Math.hypot(G.x - R.x, G.y - R.y);
+  const S0 = shoulder(P, sd), E0 = [(S0[0] + R.x) / 2, (S0[1] + R.y) / 2];
+  const EG = G.elbow ?? armPts(S0, [G.x, G.y], G.bend || 0, sd, G.elbowIn).E;
+  return {
+    x: lerp(R.x, G.x) + sd * arc, y: lerp(R.y, G.y), front: G.front,
+    hand: t < 1 ? (G.hand === 'cup' || G.hand === 'point' || G.hand === 'thumb' ? 'fist' : G.hand) : G.hand,
+    elbow: G.elbow || t < 1 ? [lerp(E0[0], EG[0]) + sd * arc * .5, lerp(E0[1], EG[1])] : undefined, bend: G.elbow || t < 1 ? undefined : G.bend,
   };
+}
+/** A pose's arms `t` of the way from rest (u units): `back` behind the body, `under` over the body but under the head
+ *  (a cape's whole front arms), `front` over the head (arms across the body, or their forearms over a cape). */
+function poseArms(f: Fig, P: Plan, name: PoseName, t: number): { back: string; under: string; front: string } {
+  const k = sleeve(f), skin = SKIN[f.skin][0], cuff = cuffOf(f), cape = capeHead(f), w = f.acc === 1 ? -1 : 0;
   let back = '', under = '', front = '';
   for (const sd of [-1, 1]) {
-    const a = at(sd), o = { watch: sd === w, cuff };
+    const a = armAt(f, P, name, sd, t), o = { watch: sd === w, cuff };
     if (!a.front) back += arm5(P, k, skin, sd, a, o);
     // Under a cape, the whole arm first (its shade on the robe below the cape), then the forearm over the cape.
     else if (cape) { under += arm5(P, k, skin, sd, a, o); front += arm5(P, k, skin, sd, a, { ...o, part: 'fore', over: capeD(f.wrap === 1) }); }
     else front += arm5(P, k, skin, sd, a, o);
   }
   return { back, under, front };
+}
+
+// ---------- the rig's jointed arms (owner 2026-12-01: "not even 30 frames per second"): a pose is no longer shown as
+// a few drawings in turn; each arm is cut into its pieces — upper arm, elbow, forearm, wrist, hand — which rig.ts puts
+// on HTML layers and turns about the shoulder and the elbow, so the graphics chip moves them at the screen's own rate.
+// Everything here is in the 200 × 262 box's units (u units mapped through `U`).
+export type Pt = [number, number];
+/** One arm's joints at a moment: shoulder, elbow, wrist, the hand's centre and the forearm's angle (radians). */
+export interface Joints { S: Pt; E: Pt; W: Pt; H: Pt; af: number }
+export interface Geo { au: number; lu: number; af: number; lf: number }
+/** How far the forearm has gone when the upper arm has gone t of the way (it leads a little). */
+export const tf = (t: number) => t + .6 * t * (1 - t);
+export interface RigArm {
+  sd: number;
+  /** Across the body (over the head's layer), its sleeve shaded where it lies on the robe. */
+  front: boolean;
+  /** Under a hijab's or shemagh's cape: the whole arm under the head, the forearm again over the cape. */
+  cape: boolean;
+  sleeve: string; shade: string; skin: string; cuff: string; watch: boolean;
+  /** Sizes (box units): the sleeve's width, its shade's, the hand's radius, the wrist's distance to the hand. */
+  w: number; ws: number; r: number;
+  /** The hand the pose ends with (a cup, a point, a thumbs up), drawn round its final centre `H`; null for a fist. */
+  hand: { svg: string; box: [number, number, number, number]; H: Pt; af: number } | null;
+  joints: (t: number) => Joints;
+  /** The shoulder, and the upper arm's and the forearm's angles (radians) and lengths at rest and in the pose; the
+   *  upper arm's go from one to the other with t, the forearm's with `tf(t)` (a little ahead). */
+  S: Pt; from: Geo; to: Geo;
+  /** The arm hanging at rest, for the moments around rest when an arm across the body is still behind it. */
+  rest: { svg: string; box: [number, number, number, number] };
+}
+export interface PoseRig {
+  arms: RigArm[];
+  /** Arms that stay at rest in this pose, drawn once (behind the body). */
+  still: { svg: string; box: [number, number, number, number] }[];
+  /** The robe (where a front arm casts its shade) and a cape (where a forearm over it casts its shade), as mask
+   *  pictures over their bounding boxes. */
+  torso: { mask: string; box: [number, number, number, number] };
+  cape: { mask: string; box: [number, number, number, number] } | null;
+}
+const toBox = (P: Plan, [u, v]: number[]): Pt => [100 + u * K, P.hy + v * K];
+/** A small SVG of u-unit drawing `inner` over the box region `b` (box units). */
+function boxSvg(P: Plan, b: [number, number, number, number], inner: string): string {
+  return `<svg viewBox="${n2(b[0])} ${n2(b[1])} ${n2(b[2])} ${n2(b[3])}" aria-hidden="true"><g transform="${U(P)}">${inner}</g></svg>`;
+}
+/** A mask picture: `d` (u units) filled over the box region `b`. */
+function maskPic(P: Plan, b: [number, number, number, number], d: string): string {
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n2(b[0])} ${n2(b[1])} ${n2(b[2])} ${n2(b[3])}" preserveAspectRatio="none"><g transform="${U(P)}"><path d="${d}"/></g></svg>`);
+}
+/** The region (box units) round the u-unit points `pts`, `pad` u units wider all round. */
+function regionOf(P: Plan, pts: number[][], pad: number): [number, number, number, number] {
+  const b = pts.map((q) => toBox(P, q)), xs = b.map((q) => q[0]), ys = b.map((q) => q[1]), p = pad * K;
+  const x0 = Math.floor(Math.min(...xs) - p), y0 = Math.floor(Math.min(...ys) - p);
+  return [x0, y0, Math.ceil(Math.max(...xs) + p) - x0, Math.ceil(Math.max(...ys) + p) - y0];
+}
+/** A pose's jointed arms, for rig.ts (made the first time a pose plays on a character). `one`: only the free left
+ *  arm acts (something is held in the right hand, which stays as drawn). */
+export function poseRig(f: Fig, name: PoseName, one = false): PoseRig {
+  const P = plan(f), k = sleeve(f), skin = SKIN[f.skin][0], cuff = cuffOf(f), cape = capeHead(f), wSide = f.acc === 1 ? -1 : 0;
+  const arms: RigArm[] = [], still: PoseRig['still'] = [];
+  const restOf = (sd: number) => {
+    const R = restArm(P, sd);
+    const box = regionOf(P, [shoulder(P, sd), [R.x, R.y]], 34);
+    return { svg: boxSvg(P, box, arm5(P, k, skin, sd, R, { watch: sd === wSide, cuff })), box };
+  };
+  for (const sd of [-1, 1]) {
+    const T = poseTarget(name, sd, one);
+    if (!T) { if (!one) still.push(restOf(sd)); continue; }
+    const G = armAt(f, P, name, sd, 1, one), S0 = shoulder(P, sd);
+    // An arm's joints in a drawing: the elbow (a straight arm's halfway to the wrist), the wrist, the hand, and the
+    // upper arm's and the forearm's angles and lengths.
+    const geo = (a: ArmS) => {
+      const H = [a.x, a.y], A = armPts(S0, H, a.bend || 0, sd, a.elbowIn, a.elbow), W = A.pts[A.pts.length - 1];
+      const E = A.pts.length === 3 ? A.pts[1] : [(S0[0] + W[0]) / 2, (S0[1] + W[1]) / 2];
+      const af = Math.atan2(H[1] - E[1], H[0] - E[0]);
+      return { au: Math.atan2(E[1] - S0[1], E[0] - S0[0]), lu: Math.hypot(E[0] - S0[0], E[1] - S0[1]), af, lf: (W[0] - E[0]) * Math.cos(af) + (W[1] - E[1]) * Math.sin(af) };
+    };
+    const g0 = geo(restArm(P, sd)), g1 = geo(G);
+    // The pose's angles by the shortest way round from rest's, and the lengths in box units.
+    const short = (a: number, b: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d; };
+    const from: Geo = { au: g0.au, lu: g0.lu * K, af: g0.af, lf: g0.lf * K };
+    const to: Geo = { au: short(g0.au, g1.au), lu: g1.lu * K, af: short(g0.af, g1.af), lf: g1.lf * K };
+    let hand: RigArm['hand'] = null;
+    if (G.hand === 'cup' || G.hand === 'point' || G.hand === 'thumb') {
+      const A = armPts(shoulder(P, sd), [G.x, G.y], G.bend || 0, sd, G.elbowIn, G.elbow);
+      const box = regionOf(P, [[G.x, G.y]], 62);
+      hand = { svg: boxSvg(P, box, hand5([G.x, G.y], A.ang, G.hand, skin, sd)), box, H: toBox(P, [G.x, G.y]), af: A.ang };
+    }
+    arms.push({
+      sd, front: !!G.front, cape: !!G.front && cape, sleeve: k[0], shade: k[1], skin, cuff, watch: sd === wSide,
+      w: 38 * K, ws: 48 * K, r: 25 * K, hand, rest: restOf(sd), S: toBox(P, S0), from, to,
+      joints: (t) => {
+        // Turned at the joints, not slid: the shoulder's and the elbow's angles (and the two lengths) go from rest to
+        // the pose, so the hand stays at the end of its forearm all the way and the arm swings in an arc; past 1 the
+        // angles carry on a little (the follow-through).
+        // The forearm a little ahead of the upper arm (the hand rises early instead of dipping on the way).
+        const f = tf(t);
+        const lerp = (a: number, b: number, k = t) => a + (b - a) * k;
+        const turn = (a: number, b: number, k = t) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
+        const au = turn(g0.au, g1.au), af = turn(g0.af, g1.af, f), lu = lerp(g0.lu, g1.lu), lf = lerp(g0.lf, g1.lf, f);
+        const E = [S0[0] + Math.cos(au) * lu, S0[1] + Math.sin(au) * lu];
+        const W = [E[0] + Math.cos(af) * lf, E[1] + Math.sin(af) * lf];
+        const H = [W[0] + Math.cos(af) * 34, W[1] + Math.sin(af) * 34];
+        return { S: toBox(P, S0), E: toBox(P, E), W: toBox(P, W), H: toBox(P, H), af };
+      },
+    });
+  }
+  const tb = regionOf(P, [[-P.hemW, P.top], [P.hemW, P.hem]], 2);
+  const cb = regionOf(P, f.wrap === 1 ? [[-102, -76], [102, 152]] : [[-90, -76], [90, 126]], 2);
+  return {
+    arms, still,
+    torso: { mask: maskPic(P, tb, torsoD(P)), box: tb },
+    cape: cape ? { mask: maskPic(P, cb, capeD(f.wrap === 1)), box: cb } : null,
+  };
+}
+/** The long hair behind the shoulders (drawn before the body, `.fg-nape`): rig.ts puts a copy under the jointed arms,
+ *  which go behind the body. */
+export function napeOf(f: Fig): { svg: string; box: [number, number, number, number] } | null {
+  const d = capeHead(f) ? '' : hair5(f, 'nape');
+  if (!d) return null;
+  const P = plan(f), box = regionOf(P, [[-60, -20], [60, 104]], 2);
+  return { svg: boxSvg(P, box, d), box };
 }
 
 const kid = (f: Fig) => f.body === BOY || f.body === GIRL;
@@ -1668,8 +1819,8 @@ export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: bo
   const hp = o.cheer ? { back: '', front: '', fore: '' } : pa ? { back: pa.back, front: pa.under, fore: pa.front } : holdParts(f, P, cape);
   const up = o.cheer ? raisedArms(f, P, 'up') : '';
   const hd = head5(f, o.actor ? { all: true } : { xp: o.xp ?? (o.cheer ? 'happy' : null) });
-  const nape = capeHead(f) ? '' : hair5(f, 'nape');
-  const body = `<g transform="${T}">${nape}<g class="fg-arms">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g>${o.cheer ? up : ''}</g>`;
+  const nape = capeHead(f) || !hair5(f, 'nape') ? '' : `<g class="fg-nape">${hair5(f, 'nape')}</g>`;
+  const body = `<g transform="${T}">${nape}<g class="fg-arms fg-ab">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g>${o.cheer ? up : ''}</g>`;
   const head = `<g class="fg-head"><g transform="${T}">${hd}</g></g>`;
   const fore = hp.fore ? `<g class="fg-arms fg-fore"><g transform="${T}">${hp.fore}</g></g>` : '';
   const act = o.actor ? `<g class="fg-up"><g transform="${T}">${raisedArms(f, P, 'up')}</g></g><g class="fg-wv">${raisedArms(f, P, 'wave')}</g>` : '';

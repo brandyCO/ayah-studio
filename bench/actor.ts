@@ -1,7 +1,7 @@
 // Character preview (cute redesign, phase 1): each look as the still drawing beside the layered actor, with every
 // move and feeling one tap away. bench/actor.html?figs=[{...}] (Fig fields), &size=180, &flat=0 (actors only).
 import { actor, type Actor } from '../src/ui/actor';
-import { DEFAULT, XPS, encode, figureSvg, normalize, type Fig, type Xp } from '../src/ui/figure';
+import { DEFAULT, XPS, XPS2, encode, figureSvg, normalize, type Fig, type Xp } from '../src/ui/figure';
 import { initI18n } from '../src/i18n';
 import { gesture, type Gesture } from '../src/ui/rig';
 import type { Persona } from '../src/data/persona';
@@ -43,10 +43,11 @@ btn('hop', (a) => a.hop(0.6)); btn('wave', (a) => a.wave(1800)); btn('cheer', (a
 btn('happy', (a) => a.happy()); btn('encourage', (a) => a.encourage()); btn('proud', (a) => a.proud());
 btn('nod', (a) => a.nod()); btn('glance', (a) => a.glance(1)); btn('sink', (a) => a.sink()); btn('lean', (a) => a.lean(1));
 btn('think', (a) => a.think()); btn('surprised', (a) => a.surprised()); btn('salam', (a) => a.salam()); btn('dua', (a) => a.dua());
-const G: Gesture[] = ['happy', 'proud', 'cheer', 'encourage', 'think', 'surprised', 'salam', 'dua', 'heart', 'pump', 'point', 'thumb', 'wave'];
+const G: Gesture[] = ['happy', 'proud', 'cheer', 'encourage', 'think', 'surprised', 'salam', 'dua', 'heart', 'pump', 'point', 'thumb', 'wave',
+  'grateful', 'shy', 'determined', 'excited', 'relief', 'welcome', 'listen', 'sleepy'];
 const play = (g: Gesture, p: Persona = 'calm') => actors.forEach((a, i) => gesture(a.el, g, { fig: figs[i], persona: p, face: (xp, ms) => a.face(xp as Xp, ms) }));
 for (const g of G) btn(`g:${g}`, () => undefined).onclick = () => play(g);
-for (const x of XPS) btn(`face ${x}`, (a) => a.face(x as Xp, 2000));
+for (const x of [...XPS, ...XPS2]) btn(`face ${x}`, (a) => a.face(x as Xp, 2000));
 /** Plays gesture `g` and holds it at `t` seconds (timers held back), for still checks. */
 (window as unknown as Record<string, unknown>).__freeze = (g: Gesture, t: number, p: Persona = 'calm') => {
   const st = window.setTimeout;
@@ -54,5 +55,6 @@ for (const x of XPS) btn(`face ${x}`, (a) => a.face(x as Xp, 2000));
   try { play(g, p); } finally { window.setTimeout = st; }
   for (const an of document.getAnimations()) { an.pause(); an.currentTime = t * 1000; }
 };
+(window as unknown as Record<string, unknown>).__play = play;
 document.body.prepend(bar);
 (window as unknown as { __actors: Actor[] }).__actors = actors;
