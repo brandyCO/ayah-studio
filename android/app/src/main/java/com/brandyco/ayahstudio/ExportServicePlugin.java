@@ -19,12 +19,20 @@ public class ExportServicePlugin extends Plugin {
 
     @PluginMethod
     public void start(PluginCall call) {
+        try {
+            ContextCompat.startForegroundService(getContext(), ExportService.intent(getContext(), ExportService.ACTION_START)
+                .putExtra("title", call.getString("title", ""))
+                .putExtra("cancel", call.getString("cancel", ""))
+                .putExtra("channel", call.getString("channel", "")));
+        } catch (RuntimeException e) {
+            // Android 12+ refuses to start a foreground service while the app is in the background (a reciter
+            // download resuming there): the work carries on while the app is open, without the service.
+            lastPercent = -1;
+            call.reject("not started", e);
+            return;
+        }
         lastPercent = 0;
         ExportService.onCancel = () -> notifyListeners("cancel", new JSObject());
-        ContextCompat.startForegroundService(getContext(), ExportService.intent(getContext(), ExportService.ACTION_START)
-            .putExtra("title", call.getString("title", ""))
-            .putExtra("cancel", call.getString("cancel", ""))
-            .putExtra("channel", call.getString("channel", "")));
         rendererImportant(true);
         call.resolve();
     }
@@ -34,7 +42,11 @@ public class ExportServicePlugin extends Plugin {
         int pct = Math.max(0, Math.min(100, call.getInt("percent", 0)));
         if (lastPercent >= 0 && pct != lastPercent) {
             lastPercent = pct;
-            getContext().startService(ExportService.intent(getContext(), ExportService.ACTION_PROGRESS).putExtra("percent", pct));
+            try {
+                getContext().startService(ExportService.intent(getContext(), ExportService.ACTION_PROGRESS).putExtra("percent", pct));
+            } catch (RuntimeException e) {
+                lastPercent = -1; // the service is gone and Android refuses a background start: stop sending
+            }
         }
         call.resolve();
     }
