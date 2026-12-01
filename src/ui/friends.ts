@@ -17,6 +17,7 @@ import {
 import { updatedNote } from './updatedAgo';
 import { isOffline } from '../together/outbox';
 import { myFigureCode, actor } from './actor';
+import { parse, rides } from './figure';
 import { TIER_RING, avatar, trophy } from './rankAvatars';
 import { blazingPair, powerLevel, powerUp } from './powerUp';
 import { ptsIcon, share, sheet, tierBadge } from './ranks';
@@ -211,12 +212,15 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
       const fig = mineP ? myFigureCode() : p.figure;
       // The room is drawn after the page has slid in (first paint), like the rest below the fold; the character alone
       // stands there only when there is no room to show.
+      // A rider (owner 2026-12-01) is shown riding across the desert instead of standing in the room.
+      const pf = parse(fig);
+      const riding = !!pf && rides(pf);
       if (!fig || p.private) solo();
-      else void (paints ? Promise.resolve() : shown).then(() => import('./room')).then((m) => {
+      else void (paints ? Promise.resolve() : shown).then(() => Promise.all([import('./room'), riding ? import('./rideScene') : null])).then(([m, rs]) => {
         if (pairSig !== sig || !d.isConnected) return;
-        const scene = m.roomStage(mineP ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak });
+        const scene = rs ? rs.rideStage(fig)?.scene : m.roomStage(mineP ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak });
         if (!scene) { solo(); return; }
-        stillRoom(scene);
+        if (!rs) stillRoom(scene);
         const room = h('button', { class: 'fr-room', 'aria-label': ft('fr.visit'), onclick: () => {
           if (mineP) { close(); location.hash = '#/me/room'; } else m.openVisit({ name: p.name, figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top });
         } }, scene);
@@ -554,7 +558,7 @@ function levelLine(xp: number) {
     h('small', { class: 'muted' }, level >= 50 ? '' : ft('fr.levelNext', { n: num(need) })));
 }
 function pairSolo(p: Profile) {
-  const a = actor('fr-fig', p.figure ?? null);
+  const a = actor('fr-fig', p.figure ?? null, { ride: true });
   return a ? withLevel(a.el, levelOf(p.xp ?? myXp())) : avatar(p.avatar ?? 0, p.tier ?? 0, 116, p.frame ?? 0, p.figure);
 }
 

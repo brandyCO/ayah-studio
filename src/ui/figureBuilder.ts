@@ -2,13 +2,14 @@
 // character on top that hops at each change, a row of part tabs, tiles drawn with the part on, colour swatches,
 // faces on or off (off by default), Surprise me, and Wear it. A few parts cost Light (bought on Wear it, kept
 // in the shop like the avatars); the champion's outfit is only for a week won at #1 (checked by the server).
+import { howText } from './howText';
 import { rt, type RankKey } from '../i18n/ranks';
 import { icon } from './icons';
 import { t } from '../i18n';
 import { shopAdd, shopHas, wallet } from '../data/garden';
 import { setFigure, type Status } from '../together/ranks';
 import {
-  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random,
+  DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random, rides,
   type Fig, type PoseName, type Rarity, type Slot, type Xp,
 } from './figure';
 import { h, haptic, toast } from './dom';
@@ -19,6 +20,8 @@ import { ownsPiece, pieceYears } from '../data/wardrobe';
 import { bt, type BadgeKey } from '../i18n/badges';
 import { PERSONAS, persona, setPersona, type Persona } from '../data/persona';
 import { gesture } from './rig';
+import { mountKind } from './animals';
+import { animalsReact } from './animalActor';
 import './figure.css';
 
 /** The season names (the season icons' own) used on a piece's year stamp. */
@@ -42,6 +45,8 @@ const key = (slot: Slot, v: number) => `${slot}:${v}`;
 const shopId = (slot: Slot, v: number) => `fg:${slot}:${v}`;
 const owned = (slot: Slot, v: number) => piece(slot, v) ? ownsPiece(key(slot, v)) : !PRICE[key(slot, v)] || shopHas(shopId(slot, v));
 const label = (slot: Slot, v: number) => rt(`fb.${slot}.${v}` as RankKey);
+/** A pose's name: with a horse or a camel, standing beside it or riding it (owner 2026-12-01). */
+const poseLabel = (f: Fig, v: number) => (mountKind(f.pet) && f.hold !== 3 ? rt(v ? 'fb.pose.ride' : 'fb.pose.side') : label('pose', v));
 
 function disc(f: Fig, size: number) {
   const s = h('span', { class: 'fb-disc', 'aria-hidden': 'true' });
@@ -100,7 +105,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     const bg = SWATCH.bg[f.bg];
     stage.style.setProperty('--fb-a', bg[0]);
     stage.style.setProperty('--fb-b', bg[1]);
-    stage.innerHTML = figureSvg(f, { label: rt('fb.title'), actor: true });
+    stage.innerHTML = figureSvg(f, { label: rt('fb.title'), actor: true, ride: true });
     layer(stage);
     if (hop) {
       react();
@@ -144,9 +149,9 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     const pc = WARDROBE[key(slot, v)];
     const locked = (key(slot, v) === PRIZE && !champion) || (!!piece(slot, v) && !owned(slot, v));
     const art = h('span', { class: 'fb-art', 'aria-hidden': 'true' });
-    art.innerHTML = WHOLE.has(slot as Tab) ? figureSvg(g, { still: true }) : `<svg viewBox="2 2 36 36">${bustMarkup(g, 18, FACE.has(slot as Tab))}</svg>`;
-    const how = pc ? rt(`fb.how.${key(slot, v) === PRIZE ? 'week' : pc.how}` as RankKey) : '';
-    const name = slot === 'bg' ? (v >= 8 ? label(slot, v) : rt('fb.tab.bg')) : label(slot, v);
+    art.innerHTML = WHOLE.has(slot as Tab) ? figureSvg(g, { still: true, ride: true }) : `<svg viewBox="2 2 36 36">${bustMarkup(g, 18, FACE.has(slot as Tab))}</svg>`;
+    const how = pc ? howText(key(slot, v) === PRIZE ? 'week' : pc.how) : '';
+    const name = slot === 'bg' ? (v >= 8 ? label(slot, v) : rt('fb.tab.bg')) : slot === 'pose' ? poseLabel(f, v) : label(slot, v);
     return h('button', {
       class: `fb-tile${on ? ' on' : ''}${locked ? ' locked' : ''}${pc ? ` r-${pc.r}` : ''}`, 'aria-pressed': String(on),
       'aria-label': name + (pc ? ` · ${rt(`fb.r.${pc.r}` as RankKey)}` : '') + (price && !owned(slot, v) ? ` · ✦ ${price}` : locked ? ` · ${key(slot, v) === PRIZE ? rt('fb.prize') : how}` : ''),
@@ -190,7 +195,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
           onclick: () => {
             setPersona(p);
             haptic();
-            gesture(stage, SIGN[p], { fig: f, persona: p, face: (xp, ms) => expr(xp as Xp, ms) });
+            if (gesture(stage, SIGN[p], { fig: f, persona: p, ride: rides(f), face: (xp, ms) => expr(xp as Xp, ms) }) > 0) animalsReact(stage, SIGN[p]);
             idleAt = performance.now() + 2000;
             paintPanel();
           },

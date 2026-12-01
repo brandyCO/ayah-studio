@@ -224,13 +224,6 @@ html.reciting .fg:not(.cheer):not(.waving):not(.sleepy):not([class*='xp-']) .fg-
 /* Twinkles, glows and the aura's rays on HTML layers (actor.ts `backLayers()` / `twinkles()`, speed pass 2026-11-24):
    the compositor fades and turns them, so the character is never repainted for them. */
 .fg-lay > .fg-bk { position: absolute; inset: 0; display: block; overflow: hidden; pointer-events: none; }
-/* The companion at the feet (rare looks): in front, on the ground while the character hops, breathing on its own. */
-.fg-lay > .fg-pl { position: absolute; inset: 0; display: block; pointer-events: none; }
-.fg-lay > .fg-pl > i { position: absolute; inset: 0; display: block; transform-origin: 84% 95%; animation: fg-pet-b 2.8s ease-in-out infinite; }
-.fg-lay > .fg-pl svg { display: block; width: 100%; height: auto; }
-@keyframes fg-pet-b { 50% { scale: 1.015 1.03; } }
-@media (prefers-reduced-motion: reduce) { .fg-lay > .fg-pl > i { animation: none; } }
-.fg-actor.fg-off .fg-pl > i, html.lite .fg-actor .fg-pl > i, html.reciting .fg-lay > .fg-pl > i { animation-play-state: paused; }
 .fg-lay > .fg-bk > i { position: absolute; inset: 0; display: block; }
 .fg-lay .fg-fxs { display: block; width: 100%; height: auto; overflow: visible; }
 .fg-lay .fg-tw { position: absolute; inset: 0; display: block; pointer-events: none; animation: fg-tw-l 2.6s ease-in-out infinite; }

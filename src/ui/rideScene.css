@@ -1,0 +1,18 @@
+/* A rider's desert (rideScene.ts): the sky still, three strips of desert sliding past in time with the gait. */
+.ride-scene { position: relative; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; isolation: isolate; }
+.ride-scene > .rs-sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ride-scene > .rs-strip { position: absolute; top: 0; bottom: 0; left: 0; width: 200%; }
+.ride-scene > .rs-strip > svg { display: block; width: 100%; height: 100%; }
+.ride-scene > .rs-who { position: absolute; left: 50%; top: 1%; height: 88%; aspect-ratio: 200 / 262; translate: -46% 0; }
+.ride-scene > .rs-who .fg-actor { display: block; width: 100%; }
+/* A horse covers ground while it canters (the first 4 s of its 6.4 s cycle), then stands; a camel walks on. */
+.ride-scene.k-horse > .rs-strip { animation: rs-canter 6.4s infinite; }
+.ride-scene.k-camel > .rs-near { animation: rs-walk 7.2s linear infinite; }
+.ride-scene.k-camel > .rs-mid { animation: rs-walk 14.4s linear infinite; }
+.ride-scene.k-camel > .rs-far { animation: rs-walk 28.8s linear infinite; }
+@keyframes rs-canter { 0% { translate: 0 0; animation-timing-function: cubic-bezier(.3, 0, .7, 1); } 62.5%, 100% { translate: var(--rs) 0; } }
+@keyframes rs-walk { to { translate: var(--rs) 0; } }
+/* The desert waits with its rider: off screen, in old-phone mode, while a recitation plays, with reduced motion. */
+.ride-scene:has(.fg-actor.fg-off) > .rs-strip, html.lite .ride-scene > .rs-strip { animation-play-state: paused; }
+html.reciting .ride-scene > .rs-strip { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ride-scene > .rs-strip { animation: none; } }

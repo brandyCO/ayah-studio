@@ -398,7 +398,7 @@ export function warmGesture(name: Gesture, p: Persona = 'calm') {
   frames(name, ENERGY[p]);
 }
 
-export interface GestureOpts { fig?: Fig | null; persona?: Persona; face?: (xp: string | null, ms: number) => void }
+export interface GestureOpts { fig?: Fig | null; persona?: Persona; face?: (xp: string | null, ms: number) => void; ride?: boolean }
 
 /** Plays a gesture on a layered character (`root` holds `.fg-lay`). Returns its length in ms (0 when nothing moved). */
 export function gesture(root: Element, name: Gesture, o: GestureOpts = {}): number {
@@ -425,7 +425,8 @@ export function gesture(root: Element, name: Gesture, o: GestureOpts = {}): numb
   // Something held (a mushaf, a masbaha, a lantern) stays in the hands: the drawn arms carry it, and a pose or a wave
   // would take them away with it for the whole feeling (room-life finding 2026-12-01). Held in one hand, the free arm
   // plays the feeling; held in both, the body, head and face act.
-  const held = !!o.fig && o.fig.hold > 0 && o.fig.hold !== 4;
+  // A rider holds the reins instead (an item waits until it gets down), so its arms are free to act: the reins fade.
+  const held = !o.ride && !!o.fig && o.fig.hold > 0 && o.fig.hold !== 4;
   const one = held && oneHand(o.fig!);
   if (s.pose && (!held || one)) {
     const rig = poseRigOn(lay, o.fig!, s.pose, s.dur, one);

@@ -5,6 +5,7 @@
 // night) and hops when tapped. Share sends the character card (charCard.ts). Drawn flat in the reward style.
 import { actor, dayLook, glance, myFigureCode, nod, type Actor } from './actor';
 import { encode, mountArt, normalize, parse, WARDROBE } from './figure';
+import { mountKind } from './animals';
 import { circlePath, mix, shine, starPath } from './flat';
 import { edge, two } from './roomHQ';
 import { BADGES, badgeStates } from '../data/badges';
@@ -63,7 +64,7 @@ export function backSvg(sky: Sky, best: number, star: boolean, look: Partial<Rec
   const flame = 'M142 28Q151 37 150 44Q149 51 142 52Q135 51 134 44Q134 39 138 35Q139 40 142 40Q144 34 142 28Z';
   // A mount (rare looks) waits outside the window, its back over the sill and its head looking in.
   const ma = more.mount ? mountArt(more.mount) : '';
-  const mount = ma ? `<g clip-path="url(#rmglass)"><g transform="${more.mount === 5 ? 'translate(44 112)' : 'translate(48 114)'} scale(.13)">${ma}</g></g>` : '';
+  const mount = ma ? `<g clip-path="url(#rmglass)"><g transform="${mountKind(more.mount ?? 0) === 'camel' ? 'translate(44 112)' : 'translate(48 114)'} scale(.13)">${ma}</g></g>` : '';
   return `<svg class="rm-back" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="rmsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s2}"/><stop offset="1" stop-color="${s1}"/></linearGradient>
       <radialGradient id="rmglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
@@ -195,7 +196,7 @@ function buildScene(visit?: Visit): Built | null {
   let cat: HTMLElement | null = null;
   const draw = () => {
     const shown = look ?? roomLookShown();
-    const html = backSvg(sky, best, legendary, shown, seasonNow(), true, { days: visit ? best : streak().days, special: specialNow(), live: true, mount: f.pet >= 5 ? f.pet : 0 });
+    const html = backSvg(sky, best, legendary, shown, seasonNow(), true, { days: visit ? best : streak().days, special: specialNow(), live: true, mount: mountKind(f.pet) ? f.pet : 0 });
     const old = scene.querySelector('.rm-back');
     if (old) old.outerHTML = html; else scene.insertAdjacentHTML('afterbegin', html);
     const l = lifeLayers(shown, night);
@@ -229,7 +230,7 @@ function buildScene(visit?: Visit): Built | null {
   const ram = visit ? null : dayLook(code, { read: false, bedtime: false });
   const rm = ram && (ram.mode === 'suhoor' || ram.mode === 'iftar' || ram.mode === 'qadr') ? ram : null;
   // A mount (camel, horse) waits outside: indoors only the small companions sit with the character.
-  const unmounted = (c: string) => { const g = parse(c); return g && g.pet >= 5 ? encode({ ...g, pet: 0 }) : c; };
+  const unmounted = (c: string) => { const g = parse(c); return g && mountKind(g.pet) ? encode({ ...g, pet: 0 }) : c; };
   const sit = unmounted(rm?.code ?? encode(normalize({ ...f, pose: 1, hold: visit ? 0 : night ? 5 : f.hold === 0 || f.hold === 1 ? 2 : f.hold })));
   const cushion = h('span', { class: 'rm-cushion', 'aria-hidden': 'true' });
   const a: Actor | null = actor('rm-actor', sit);

@@ -10,8 +10,10 @@ import { nightsKept, QADR_NIGHTS } from './season';
 import { hijriDate } from './hijri';
 
 const STREAK: Partial<Record<How, number>> = { s7: 7, s30: 30, s100: 100, s365: 365 };
-/** Rare looks (phase 4): companions that come with a badge earned (synced with the journey, so never lost). */
-const BADGE: Partial<Record<How, string>> = { lessons25: 'lessons-1', nights30: 'nights-1', juz5: 'juz-1', juz30: 'juz-4' };
+/** Rare looks: animals that come with a badge earned (synced with the journey, so never lost). The first ones have a
+ *  name of their own; the rest name the badge (`b:{badge id}`). */
+const NAMED: Partial<Record<How, string>> = { lessons25: 'lessons-1', nights30: 'nights-1', juz5: 'juz-1', juz30: 'juz-4' };
+const badgeOf = (how: How): string | null => NAMED[how] ?? (how.startsWith('b:') ? how.slice(2) : null);
 
 export function hijri(d: Date): { month: number; day: number } | null {
   const v = hijriDate(d);
@@ -45,7 +47,7 @@ export function earnedPieces(now = new Date()): string[] {
   const badges = earnedBadges();
   return Object.entries(WARDROBE).filter(([id, p]) => {
     if (ownsPiece(id)) return false;
-    const b = BADGE[p.how];
+    const b = badgeOf(p.how);
     if (b) return !!badges[b];
     const n = STREAK[p.how];
     return n ? best >= n : p.how === season || (p.how === 'qadr' && qadr) || (p.how === 'ten' && ramadanNight(now) >= 21) || (p.how === 'jumuah' && now.getDay() === 5);
@@ -56,7 +58,7 @@ export function earnedPieces(now = new Date()): string[] {
 export function grantPiece(id: string): boolean {
   const added = shopAdd(`fg:${id}`, 0);
   const p = WARDROBE[id];
-  if (p && !STREAK[p.how] && !BADGE[p.how] && p.how !== 'week') {
+  if (p && !STREAK[p.how] && !badgeOf(p.how) && p.how !== 'week') {
     try {
       const y = hijriDate(new Date())?.year;
       const all = pieceYears();
@@ -72,4 +74,4 @@ export function pieceYears(): Record<string, number> {
 /** How far a streak piece is (days so far / days needed), for the builder's locked tiles. */
 export function streakNeed(how: How): number | null { return STREAK[how] ?? null; }
 /** The badge a companion comes with (rare looks), for the shop's progress bar. */
-export const badgeFor = (how: How): string | null => BADGE[how] ?? null;
+export const badgeFor = badgeOf;

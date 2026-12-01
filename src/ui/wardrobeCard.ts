@@ -1,5 +1,6 @@
 // "New for your character" on Me (owner request 2026-11-10): pieces earned by a streak or a season wait in a chest;
 // opening it gives them (the moment shows each one on the user's own character), then the builder is one tap away.
+import { howText } from './howText';
 import { BG, WARDROBE, figureSvg, parse, wearing, bustMarkup, type Rarity } from './figure';
 import { earnedPieces, grantPiece } from '../data/wardrobe';
 import { rt, type RankKey } from '../i18n/ranks';
@@ -33,7 +34,7 @@ export function wardrobeCard(onDone: () => void): HTMLElement | null {
     });
     for (const id of ids) grantPiece(id);
     const { celebrate } = await import('./celebrate');
-    await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: rt(`fb.how.${WARDROBE[ids[0]].how}` as RankKey), loot }, from, best);
+    await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how), loot }, from, best);
     card.remove();
     onDone();
   };

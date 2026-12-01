@@ -5,7 +5,7 @@
 // Speed (owner 2026-11-10, "it lags a little when I press the characters"): the whole-body moves (hop, lean, sink,
 // stretch, the breathing bob) and the ground shadow run on HTML layers around the SVG (`layer()`), which the
 // compositor moves without repainting anything; only the head, eyes and arms still move inside the drawing.
-import { FIG_CODE, XPS2, encode, faceGroup, figureSvg, normalize, parse, type Xp } from './figure';
+import { FIG_CODE, XPS2, encode, faceGroup, figureSvg, normalize, parse, rides, type Xp } from './figure';
 import { h } from './dom';
 import { own, reduced } from './juice';
 import { sfx } from './sfx';
@@ -14,6 +14,7 @@ import { persona } from '../data/persona';
 import { hijriDate } from '../data/hijri';
 import { nightTimes } from '../data/nightCalm';
 import { maghribOf } from '../data/rankDay';
+import { animalLayer, animalsReact, rideGroup, rideTake } from './animalActor';
 import './figure.css';
 
 /** The character this device last saved (kept by setFigure in together/ranks.ts). */
@@ -43,7 +44,12 @@ export function layer(root: Element) {
   const svg = root.querySelector<SVGSVGElement>('svg.fg');
   if (!svg || svg.parentElement?.classList.contains('fg-bb')) return;
   const kidHead = svg.classList.contains('fg-k');
-  const pet = petLayer(svg);
+  // The animals first (animalActor.ts): a companion in front, a mount behind, or the mount under its rider, each on
+  // layers of their own; what is left is the character, layered as always.
+  const ride = svg.classList.contains('fg-rides') ? rideTake(svg) : null;
+  const petG = svg.querySelector(':scope > .fg-pet'), mountG = svg.querySelector(':scope > .fg-mount');
+  const pet = petG ? animalLayer(svg, petG, 'fg-pl') : null;
+  const mount = !ride && mountG ? animalLayer(svg, mountG, 'fg-mt') : null;
   const back = backLayers(svg);
   const copy = (sel: string) => {
     const c = svg.cloneNode(true) as SVGSVGElement;
@@ -60,7 +66,7 @@ export function layer(root: Element) {
   const fore = svg.querySelector('.fg-fore') ? copy('.fg-fore') : null;
   const waveO = svg.querySelector('.fg-wave-arm')?.getAttribute('data-o');
   svg.querySelectorAll('.fg-head, .fg-up, .fg-wv, .fg-fore').forEach((e) => e.remove());
-  const lay = h('span', { class: `fg-lay${kidHead ? ' kid' : ''}` });
+  const lay = h('span', { class: `fg-lay${kidHead ? ' kid' : ''}${ride ? ' ride' : ''}` });
   const bb = h('span', { class: 'fg-bb' });
   svg.replaceWith(lay);
   // The feelings' arm poses (rig.ts) are added between these when they first play.
@@ -68,39 +74,17 @@ export function layer(root: Element) {
     ...(fore ? [h('span', { class: 'fg-fo' }, fore, ...twinkles(fore))] : []),
     h('span', { class: 'fg-pt' }, up, ...twinkles(up)), h('span', { class: 'fg-wa', style: waveO ? `transform-origin:${waveO}` : undefined }, wave, ...twinkles(wave)));
   lay.append(...back);
+  if (mount) lay.append(mount);
   // One motion per layer (motion engine pass 2026-11-19): a CSS loop and a scripted move on the same element, or two
   // moves on the same one, push all of its motion onto the main thread (the chest lagged on slow phones). So the idle
   // loops keep their own layers (`fg-hd` sway, `fg-bb` breath, `fg-sh` shadow) and the scripted moves get the ones
   // inside or around them: `fg-hn` the head's nods and glances, `fg-ln` leans and sinks, `fg-mv` hops and gestures,
   // the shadow's `i` its squash.
-  lay.append(h('span', { class: 'fg-sh' }, h('i', {})), h('span', { class: 'fg-mv' }, h('span', { class: 'fg-ln' }, bb)));
+  const mv = h('span', { class: 'fg-mv' }, h('span', { class: 'fg-ln' }, bb));
+  // A rider has no shadow of its own (its mount's is on the ground).
+  if (ride) lay.append(rideGroup(ride, [mv])); else lay.append(h('span', { class: 'fg-sh' }, h('i', {})), mv);
   if (pet) lay.append(pet);
 }
-/** The companion at the feet (rare looks, phase 4) taken out of the drawing onto a layer of its own in front: it stays on
- *  the ground while the character hops, breathes on its own, and answers the character's feelings (`petHop`). */
-function petLayer(svg: SVGSVGElement): HTMLElement | null {
-  const g = svg.querySelector(':scope > .fg-pet');
-  if (!g) return null;
-  const c = svg.cloneNode(false) as SVGSVGElement;
-  c.removeAttribute('role'); c.removeAttribute('aria-label'); c.setAttribute('aria-hidden', 'true');
-  for (const e of svg.children) if (PLAIN.test(e.tagName)) c.append(e.cloneNode(true));
-  c.append(g);
-  return h('span', { class: 'fg-pl' }, h('i', {}, c));
-}
-/** The companion's answer to a feeling: a little hop of its own, a beat after the character's. */
-export function petHop(root: Element, k = 1) {
-  const p = root.querySelector<HTMLElement>('.fg-pl > i');
-  if (!p || reduced()) return;
-  own(p);
-  p.animate([
-    { transform: 'none' },
-    { transform: 'translateY(0) scale(1.06, .92)', offset: .2 },
-    { transform: `translateY(${(-4 * k).toFixed(2)}%) scale(.96, 1.05)`, offset: .5, easing: 'cubic-bezier(.3, 0, .6, 1)' },
-    { transform: 'translateY(0) scale(1.05, .94)', offset: .78 },
-    { transform: 'none' },
-  ], { duration: 520, delay: 140, easing: 'cubic-bezier(.3, .7, .4, 1)' });
-}
-
 // Speed pass 2026-11-24 (owner: "each preview lags on opening"): a twinkle, a glow or the aura's turning rays animated
 // inside the drawing made the browser repaint the whole character every frame (a mythic robe in the shop: 18 fps at
 // 6× CPU). They move on HTML layers now, which the compositor fades and turns; nothing inside an SVG animates.
@@ -198,6 +182,9 @@ export function hop(root: Element, height = 26, ms = 620, sound = true, quiet = 
   if (!act || reduced()) return;
   // While a recitation plays the character only nods (it is listening), unless it is cheering a finished surah.
   if (quiet && document.documentElement.classList.contains('reciting')) { nod(root, 3); return; }
+  // A rider stays in the saddle: a small bounce, and the mount answers instead.
+  const riding = !!root.querySelector('.fg-rdg');
+  if (riding) { if (height >= 12) animalsReact(root, 'hop', 1); height = Math.min(height, 5); }
   own(act); if (shadow) own(shadow);
   act.animate([
     { transform: 'none' },
@@ -208,7 +195,7 @@ export function hop(root: Element, height = 26, ms = 620, sound = true, quiet = 
     { transform: 'none' },
   ], { duration: ms, easing: 'cubic-bezier(.3, .7, .4, 1)' });
   shadow?.animate([{ scale: '1' }, { scale: '1.06', offset: 0.16 }, { scale: '.45', offset: 0.42 }, { scale: '1.1', offset: 0.72 }, { scale: '1' }], { duration: ms });
-  if (height >= 12) petHop(root, Math.min(1.4, height / 24));
+  if (!riding && height >= 12) animalsReact(root, 'hop', Math.min(1.4, height / 24));
   if (sound) setTimeout(() => sfx.land(), ms * 0.7);
 }
 /** A little nod of the head. */
@@ -333,6 +320,9 @@ export function duaJustSaid(): boolean {
     return Date.now() - t < 180e3;
   } catch { return false; }
 }
+/** Whether this code rides its mount (a horse or camel picked, Riding chosen in the builder). */
+export const ridesCode = (code: string | null): boolean => { const f = parse(code); return !!f && rides(f); };
+
 export function dayLook(code: string | null, o: { read: boolean; bedtime: boolean; now?: Date }): { code: string | null; mode: DayMode } {
   const f = parse(code);
   if (!f) return { code, mode: 'day' };
@@ -380,18 +370,18 @@ function listenForSurahs() {
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 }
 
-/** The character as an actor, or null when the user has not made one. `cls` places it. */
-/** The feelings the companion joins with a hop. */
-const GLAD = new Set<Gesture>(['happy', 'cheer', 'proud', 'pump', 'thumb', 'excited', 'grateful', 'relief']);
-export function actor(cls = '', code: string | null = myFigureCode()): Actor | null {
+/** The character as an actor, or null when the user has not made one. `cls` places it; `ride` puts it in the saddle
+ *  when it rides its mount (the builder, its profile, Me). */
+export function actor(cls = '', code: string | null = myFigureCode(), o: { ride?: boolean } = {}): Actor | null {
   const f = parse(code);
   if (!f) return null;
   const el = h('span', { class: `fg-actor ${cls}`, 'aria-hidden': 'true' });
   // Each actor's eyes dart on their own clock, so two characters side by side never look round together.
   el.style.setProperty('--dart', `${(-Math.random() * 11.6).toFixed(2)}s`);
-  el.innerHTML = figureSvg(f, { actor: true });
+  el.innerHTML = figureSvg(f, { actor: true, ride: o.ride });
   layer(el);
   rest(el);
+  const riding = !!el.querySelector('.fg-rdg');
   let armsT = 0, faceT = 0;
   // Only the copies that draw a face change with it (the head's, after `layer()`): a class on every copy made
   // the phone restyle all eight drawings at each new expression.
@@ -419,9 +409,9 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
   // Only the user's own character has a personality; everyone else's acts Calm.
   const mine = code === myFigureCode();
   const rig = (g: Gesture) => {
-    const ok = gesture(el, mine ? acted(g, persona()) : g, { fig: f, persona: mine ? persona() : 'calm', face: (xp, ms) => face(xp as Xp | null, ms) }) > 0;
-    // The companion joins the glad feelings with a hop of its own.
-    if (ok && GLAD.has(g)) petHop(el, g === 'cheer' || g === 'excited' ? 1.3 : 1);
+    const ok = gesture(el, mine ? acted(g, persona()) : g, { fig: f, persona: mine ? persona() : 'calm', ride: riding, face: (xp, ms) => face(xp as Xp | null, ms) }) > 0;
+    // Its animal answers in its own way (a hop, a flap, a toss of the head, eyes closed in a du'a).
+    if (ok) animalsReact(el, g, g === 'cheer' || g === 'excited' ? 1.3 : 1);
     return ok;
   };
   const quiet = () => document.documentElement.classList.contains('reciting');
@@ -496,6 +486,19 @@ export function actor(cls = '', code: string | null = myFigureCode()): Actor | n
   acts.set(el, api);
   listenForSurahs();
   if (typeof WeakRef !== 'undefined') live.add(new WeakRef(el));
+  // A rider waves now and then while its mount canters (what it holds waits in the saddlebag: the reins are in its hands).
+  if (riding) {
+    const next = () => window.setTimeout(() => {
+      if (!el.isConnected) { if (seen || ++tries > 4) return; } else seen = true;
+      const lay = el.querySelector('.fg-lay');
+      const busy = !lay || lay.matches('.posing, .posing1, .cheer, .waving') || el.classList.contains('fg-off')
+        || quiet() || reduced() || document.documentElement.classList.contains('lite') || document.hidden;
+      if (!busy) api.wave(1700);
+      next();
+    }, 9000 + Math.random() * 7000);
+    let seen = false, tries = 0;
+    next();
+  }
   return api;
 }
 

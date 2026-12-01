@@ -503,7 +503,10 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       let bedtime = false;
       try { bedtime = localStorage.getItem('bedtimeDone') === dayKey(new Date(Date.now() - 12 * 3600e3)); } catch { /* ignore */ }
       const look = m.dayLook(code, { read: (readLog()[dayKey()]?.length ?? 0) > 0, bedtime });
-      meActor = m.actor(`me-actor day-${look.mode}`, look.code);
+      // A rider stays in the saddle through the day (its own look); at night and in Ramadan's quiet moments it sits
+      // down beside its mount.
+      const riding = (look.mode === 'day' || look.mode === 'morning' || look.mode === 'reading') && m.ridesCode(code);
+      meActor = m.actor(`me-actor day-${look.mode}`, riding ? code : look.code, { ride: riding });
       if (!meActor || !hero.isConnected) return;
       const a = meActor;
       // The character's level (all-time XP from Ranks) shows on it as gathered light.

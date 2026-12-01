@@ -133,6 +133,7 @@ dialog.fr-page::backdrop { background: transparent; }
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg, #000) 14%, transparent); }
 .fr-stage .fr-room { display: block; width: 100%; padding: 0; border: 0; background: none; border-radius: 22px; overflow: hidden; cursor: pointer; }
 .fr-stage .fr-room .rm-scene { border-radius: 22px; box-shadow: none; }
+.fr-stage .fr-room .ride-scene { border-radius: 22px; }
 .fr-stage:has(.fr-room) { padding: 0; background: none; }
 .fr-who h3 { display: inline-flex; align-items: center; gap: 0; }
 .fr-counts { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }

@@ -4,6 +4,7 @@
 // then every piece the app has, by kind — power-ups, character parts, room pieces, avatars and frames (all for
 // Light), and what can only be won (streaks, Ranks weeks, badges, seasons, app icons), locked with how and when
 // it comes back. Tap a piece: a card with it large, and Get / Wear / Put in my room / Use. Never money, nothing random.
+import { howText } from './howText';
 import { coverWhileOpen } from './coverPage';
 import { flattenSvg, svgPictureFromMarkup } from './svgPicture';
 import './shop.css';
@@ -319,7 +320,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
       out.push({
         id: `fg:${piece}`, sec: season ? 'season' : 'won', name: partName(piece), rar: p.r, for: 'sh.forChar', art: figArt(piece), big: figBig(piece), bare: figBare, why: season ? 'sh.why.season' : 'sh.why.won',
         state: () => (ownsPiece(piece) ? 'own' : 'locked'),
-        how: p.how === 'week' ? `${sht('sh.top3')} · ${rt('fb.how.week')}` : rt(`fb.how.${p.how}` as RankKey),
+        how: p.how === 'week' ? `${sht('sh.top3')} · ${rt('fb.how.week')}` : howText(p.how),
         when: season ? () => { const n = daysUntilSeason(p.how); return n === 0 ? sht('sh.onNow') : n > 0 ? sht('sh.backIn', { n }) : ''; }
           : p.how === 'week' && PIECES.includes(piece) ? () => { const n = pieceWeeks(piece, week()); return n === 0 ? sht('sh.thisWeek') : n > 0 ? (n === 1 ? sht('sh.nextWeek') : sht('sh.backWeeks', { n })) : ''; } : undefined,
         progress: need ? () => [Math.min(best(), need), need] : bd ? () => [Math.min(bd.have(), bd.need), bd.need] : undefined, count: !!bd,

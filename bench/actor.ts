@@ -1,10 +1,12 @@
 // Character preview (cute redesign, phase 1): each look as the still drawing beside the layered actor, with every
-// move and feeling one tap away. bench/actor.html?figs=[{...}] (Fig fields), &size=180, &flat=0 (actors only).
+// move and feeling one tap away. bench/actor.html?figs=[{...}] (Fig fields), &size=180, &flat=0 (actors only), &ride=1
+// (riders ride), &desert=1 (each rider in the profile's desert scene, &w=360 wide).
 import { actor, type Actor } from '../src/ui/actor';
 import { DEFAULT, XPS, XPS2, encode, figureSvg, normalize, type Fig, type Xp } from '../src/ui/figure';
 import { initI18n } from '../src/i18n';
 import { gesture, type Gesture } from '../src/ui/rig';
 import type { Persona } from '../src/data/persona';
+import { rideStage } from '../src/ui/rideScene';
 
 const q = new URLSearchParams(location.search);
 await initI18n();
@@ -26,7 +28,12 @@ for (const l of looks) {
     still.innerHTML = figureSvg(f, { still: true });
     cell.append(still);
   }
-  const a = actor('bench-actor', encode(f));
+  const ride = q.get('ride') === '1';
+  if (q.get('desert') === '1') {
+    const st = rideStage(encode(f));
+    if (st) { st.scene.style.width = `${q.get('w') ?? 360}px`; cell.append(st.scene); actors.push(st.who); figs.push(f); grid.append(cell); continue; }
+  }
+  const a = actor('bench-actor', encode(f), { ride });
   if (a) { a.el.style.cssText = `position:relative;display:block;width:${size}px;pointer-events:auto`; cell.append(a.el); actors.push(a); figs.push(f); }
   grid.append(cell);
 }
@@ -45,7 +52,7 @@ btn('nod', (a) => a.nod()); btn('glance', (a) => a.glance(1)); btn('sink', (a) =
 btn('think', (a) => a.think()); btn('surprised', (a) => a.surprised()); btn('salam', (a) => a.salam()); btn('dua', (a) => a.dua());
 const G: Gesture[] = ['happy', 'proud', 'cheer', 'encourage', 'think', 'surprised', 'salam', 'dua', 'heart', 'pump', 'point', 'thumb', 'wave',
   'grateful', 'shy', 'determined', 'excited', 'relief', 'welcome', 'listen', 'sleepy'];
-const play = (g: Gesture, p: Persona = 'calm') => actors.forEach((a, i) => gesture(a.el, g, { fig: figs[i], persona: p, face: (xp, ms) => a.face(xp as Xp, ms) }));
+const play = (g: Gesture, p: Persona = 'calm') => actors.forEach((a, i) => gesture(a.el, g, { fig: figs[i], persona: p, ride: q.get('ride') === '1' || q.get('desert') === '1', face: (xp, ms) => a.face(xp as Xp, ms) }));
 for (const g of G) btn(`g:${g}`, () => undefined).onclick = () => play(g);
 for (const x of [...XPS, ...XPS2]) btn(`face ${x}`, (a) => a.face(x as Xp, 2000));
 /** Plays gesture `g` and holds it at `t` seconds (timers held back), for still checks. */
