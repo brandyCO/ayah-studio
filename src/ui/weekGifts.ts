@@ -268,7 +268,8 @@ function afterSync(): Promise<void> {
 let shownDay = '';
 let waiting = false;
 export function maybeWeekGifts(tries = 4) {
-  if (waiting) return;
+  // Only once signed in (owner 2026-12-01): a guest finishes onboarding and the tour first, then signs in.
+  if (waiting || !account()) return;
   const day = new Date().toDateString();
   if (shownDay === day) return;
   waiting = true;
@@ -276,12 +277,12 @@ export function maybeWeekGifts(tries = 4) {
     if (account() && !(await import('../together/weekGiftAccount').then((m) => m.pullAccountGifts()))) { waiting = false; return; }
     waiting = false;
     if (!giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day) return;
-    const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul');
+    const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul, .gd');
     if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
     shownDay = day;
     // At a quiet moment (no sheet, moment or touch in the last 1.5 s; src/quiet.ts), at most 8 s later.
     whenQuiet(() => {
-      if (!document.querySelector('dialog[open], .cel, .ul') && !document.hidden && giftView().ready) openWeekGifts(); else shownDay = '';
+      if (!document.querySelector('dialog[open], .cel, .ul, .gd') && !document.hidden && giftView().ready) openWeekGifts(); else shownDay = '';
     }, 600, 8000);
   });
 }
