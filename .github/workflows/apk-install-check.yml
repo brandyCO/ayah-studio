@@ -35,13 +35,12 @@ jobs:
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            P=com.brandyco.ayahstudio
             echo "== fresh install of new" ; adb install new/ayah-studio.apk 2>&1 || true
-            adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 25
+            adb shell monkey -p com.brandyco.ayahstudio -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 30
             adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 ; adb shell cat /sdcard/u.xml | grep -o 'text="[^"]\+"' | head -30 || true
-            adb uninstall $P || true
+            adb uninstall com.brandyco.ayahstudio || true
             echo "== old" ; adb install old/app-release.apk 2>&1 || true
             echo "== new over old" ; adb install -r new/ayah-studio.apk 2>&1 || true
-            adb shell dumpsys package $P | grep -E "versionCode" || true
-            adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 25
+            adb shell dumpsys package com.brandyco.ayahstudio | grep -m1 -E "versionCode" || true
+            adb shell monkey -p com.brandyco.ayahstudio -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 ; sleep 30
             adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 ; adb shell cat /sdcard/u.xml | grep -o 'text="[^"]\+"' | head -30 || true
