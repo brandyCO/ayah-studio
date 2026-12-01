@@ -2770,7 +2770,35 @@ duas/reflections section in Me.
       (`pathFolk.ts`): a man at prayer on his mat (takbir, qiyam; a tap only brings a soft light, never a reaction), a boy who
       dives into a pool and a girl on her pony that rears up as she laughs, her hands kept on the reins. Same cost as before
       (12× CPU: 52–60 fps, < 12 ms a person drawn). Video: Automater `cute-redesign/animals-riding-signature-moves-60fps.mp4`.
-      The Learn path's own scrolling at 12× was fixed in the Learn thread (PR #372). PR #371 (not merged)
+      The Learn path's own scrolling at 12× was fixed in the Learn thread (PR #372).
+      Phase 5 (owner pick 2026-12-01, "Ours: bold moments, calm everyday"; then "make every feature 60 fps and light"):
+      **every character on the bendy player** — `actor()` (actor.ts `bendyActor()`) hands a canvas to the one player the
+      path people use (`stageHost.ts`: a worker, parts drawn in a second worker), where `BendyStage` (bendyStage.ts) moves
+      the user's figure like rubber (bendy.ts springs: body curve, squash, arms from the shoulders, the head a beat late,
+      feelings from `feelings.ts` SCRIPTS reaching figure.ts POSES); a still picture of the look shows until its first frame;
+      only characters on screen and not under a moment, a kept screen or a full-page sheet are drawn. Big moments (classes in
+      `BOLD`: chests, streak, level up, ranks, harvest, unlock) get the posed hop and cheer (`POSED`, `boldhop` / `boldcheer`:
+      deep crouch, stretched launch, head squash and stretch, the eyes popping, hand smears); everything else bends gently.
+      `localStorage.bendy = off` brings back the drawn actor. Bench `bench/stage.html` (the shipping stage on a clock the bench
+      sets: `?figs=`, `?bold=`, `?plan=[[s, who, cmd]]`, `__at(ms)`), `bench/bendy.html` (bendy.ts alone).
+      **The character in more places**: hands over the week's gifts (weekGifts.ts), delivers the mail and rests on an empty
+      inbox (notifications.ts). **Room**: each plant grows with the streak (fronds, flowers, dates, lemons, olives), a year
+      plaque under the flame frame (a dot a month, a star a year; `src/data/years.ts`), a visiting friend's character greets
+      with the salam. **Together**: a friend reading now sits beside you on a rug (friends.ts `fr-read`); in Ramadan from
+      Maghrib for an hour News opens on one **iftar table** with your friends seated (`iftarTable.ts`, `iftarHour()`).
+      **My year with the Quran** (`yearStory.ts`): on the three days of Eid al-Fitr a 9:16 story card of the year since the
+      last Eid (character cheering under pennants and lanterns, up to six of the year's numbers, `yearTotals()`), a Me card
+      once a Hijri year (`yearStorySeen`); week and year cards write their dates in the reader's order (`formatRange`, RTL).
+      **Learn's narrator**: the user's character says Learn's line and the meaning step's lead (`narrate()` in noor.ts).
+      **Kids friend**: the parent picks Boy / Girl / None (`kidsSettings().buddy`, default None) in the setup and the parent
+      sheet; it stands by the next lantern, cheers when one is lit and walks on, Noor over its head. **Stickers**
+      (`stickers.ts`, room → Stickers): eight 512×512 stickers of the user's character in a feeling with the phrase said with
+      it in Arabic (salam, ameen, jazakallahu khayran, masha'Allah, alhamdulillah, in sha' Allah, barakallahu fik, subhan
+      Allah; never Quran text), white sticker edge on a clear background, shared as WebP (PNG where the browser can't);
+      drawn one per task on the phone. No talking mouth (the owner removed it 2026-11-30). New strings in all 30 languages.
+      Measured (dev server, CPU throttled): iftar table, gift calendar, year card ~60 fps at 6×, 12× and old-phone mode;
+      Kids path 57 fps at 12×; stickers 60 fps at 6×, 44 fps at 12× while all eight are drawn, no long task.
+      Video: Automater `cute-redesign/characters-bendy-60fps.mp4`. PR #371
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
