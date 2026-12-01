@@ -27,6 +27,25 @@ const lockIcon = () => {
 export const parentButton = () =>
   h('button', { class: 'kids-parent', 'aria-label': t('kids.grownUps'), onclick: () => void openParent() }, lockIcon());
 
+// A calm friend on the path (2026-12-01, the plan's Kids cast): a boy or a girl character standing by the next lantern,
+// cheering once when a lantern is lit, then walking on to the next. No points, no sounds; the parent picks Boy / Girl / None.
+const BUDDY = { boy: { body: 2, skin: 3, hair: 1, head: 1, outfit: 0, outC: 0 }, girl: { body: 3, skin: 2, head: 4, headC: 5, outfit: 3, outC: 4 } } as const;
+async function buddyActor(kind: 'boy' | 'girl') {
+  const [{ actor }, f] = await Promise.all([import('./actor'), import('./figure')]);
+  return actor('kids-buddy-fig', f.encode(f.normalize({ ...f.DEFAULT, beard: 0, glasses: 0, hold: 0, pose: 0, pet: 0, ...BUDDY[kind] } as never)));
+}
+/** Boy / Girl / None chips for the friend on the path. */
+function buddyChips(): HTMLElement {
+  const box = h('div', { class: 'chips' });
+  const paint = () => {
+    const now = kidsSettings().buddy;
+    box.replaceChildren(...(['boy', 'girl', 'none'] as const).map((k) => h('button', { type: 'button', class: `chip${now === k ? ' on' : ''}`, 'aria-pressed': String(now === k),
+      onclick: () => { setKidsSettings({ buddy: k }); paint(); } }, t(k === 'boy' ? 'kids.buddyBoy' : k === 'girl' ? 'kids.buddyGirl' : 'kids.buddyNone'))));
+  };
+  paint();
+  return box;
+}
+
 /** ☰ → Kids space: the first time a short setup for the parent, then the space opens. */
 export function openKidsSpace() {
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((x) => x.close());
@@ -36,6 +55,7 @@ export function openKidsSpace() {
     h('div', { class: 'sheet-head' }, h('h2', {}, t('menu.kids')), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')),
     h('p', {}, t('kids.intro')),
     h('p', { class: 'muted small' }, t('kids.gateNote')),
+    h('div', { class: 'kids-field' }, h('span', {}, t('kids.buddy')), buddyChips()),
     h('label', { class: 'kids-field' }, h('span', {}, t('kids.nameNote')), name),
     h('button', { class: 'primary wide', onclick: () => { setKidsSettings({ name: name.value }); d.close(); enter(); } }, t('kids.open')));
   d.addEventListener('close', () => d.remove());
@@ -98,6 +118,7 @@ export async function openParent() {
     h('label', { class: 'kids-field' }, h('span', {}, t('kids.childName')), name),
     h('div', { class: 'kids-field' }, h('span', {}, t('kids.show')), h('div', { class: 'chips' },
       toggle(t('kids.translation'), k.translation, (v) => setKidsSettings({ translation: v })))),
+    h('div', { class: 'kids-field' }, h('span', {}, t('kids.buddy')), buddyChips()),
     h('div', { class: 'kids-field' }, h('span', {}, t('kids.learnedList')), learnedList),
     h('div', { class: 'kids-field' }, h('span', {}, t('kids.family')), familyBox),
     h('label', { class: 'kids-field' }, h('span', {}, t('kids.reciter')), reciterSelect),
@@ -106,6 +127,7 @@ export async function openParent() {
     h('p', { class: 'muted small' }, t('kids.privacy')));
   d.addEventListener('close', () => {
     if (cleanName(name.value) !== k.name) setKidsSettings({ name: name.value });
+    if (kidsSettings().buddy !== k.buddy) window.dispatchEvent(new HashChangeEvent('hashchange'));
     d.remove();
   });
   document.body.append(d);
@@ -266,11 +288,20 @@ export async function showKids(root: HTMLElement): Promise<() => void> {
     return el;
   });
   const noor = kidsNoor();
+  const kind = kidsSettings().buddy;
+  const withBuddy = kind !== 'none';
   const noorAt = (i: number, glide = false) => {
     const { x, y } = pts[i];
-    // Beside the next lantern, on the side away from its name; above a lit one (its stars are beside it).
+    // Beside the next lantern, on the side away from its name; above a lit one (its stars are beside it). With a friend
+    // on the path Noor floats over the friend's head.
     const out = outerSide(i);
-    noor.place(lit[i] ? `${x}%` : `calc(${x}% + ${out * 54}px)`, `${y - (lit[i] ? 58 : 30)}px`, glide);
+    noor.place(lit[i] ? `${x}%` : `calc(${x}% + ${out * (withBuddy ? 60 : 54)}px)`, `${y - (lit[i] ? 58 : withBuddy ? 74 : 30)}px`, glide);
+  };
+  const buddy = h('div', { class: 'kids-buddy', 'aria-hidden': 'true' });
+  const buddyAt = (i: number) => {
+    const { x, y } = pts[i];
+    buddy.style.left = `calc(${x}% + ${outerSide(i) * 60}px)`;
+    buddy.style.top = `${y + 34}px`;
   };
   const home = next >= 0 ? next : lit.lastIndexOf(true);
   let glideT = 0;
@@ -286,11 +317,29 @@ export async function showKids(root: HTMLElement): Promise<() => void> {
     noorAt(home);
     if (bloom >= 0) noor.brighten();
   }
+  let buddyT = 0;
+  if (withBuddy && home >= 0) {
+    const first = bloom >= 0 && home !== bloom ? bloom : home;
+    buddyAt(first);
+    void buddyActor(kind).then((a) => {
+      if (!a) return;
+      buddy.append(a.el);
+      const calm = reducedMotion();
+      if (first !== home) {
+        // The lantern just lit: the friend cheers beside it, then fades and comes back by the next one, waving.
+        if (!calm) buddyT = window.setTimeout(() => a.cheer(1500), 500);
+        window.setTimeout(() => {
+          buddy.classList.add('away');
+          buddyT = window.setTimeout(() => { buddyAt(home); buddy.classList.remove('away'); if (!calm) buddyT = window.setTimeout(() => a.wave(1400), 500); }, 700);
+        }, 2000);
+      } else if (!calm) buddyT = window.setTimeout(() => a.wave(1400), 900);
+    }).catch(() => {});
+  }
   root.append(
     h('header', { class: 'kids-top' }, h('h1', { class: 'kids-hello' }, greeting()), parentButton()),
     h('p', { class: 'kids-lead' }, t('kids.which')),
-    h('div', { class: 'kids-path', style: `height: ${height}px` }, svg, ...stops, noor.el));
+    h('div', { class: 'kids-path', style: `height: ${height}px` }, svg, ...stops, withBuddy ? buddy : '', noor.el));
   if (target) requestAnimationFrame(() => (target as HTMLElement).scrollIntoView({ block: 'center' }));
   familyNotes();
-  return () => { clearTimeout(glideT); noor.dispose(); };
+  return () => { clearTimeout(glideT); clearTimeout(buddyT); noor.dispose(); };
 }

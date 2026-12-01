@@ -13,8 +13,9 @@ export interface KidsSettings {
   speed: 0.75 | 1;
   repeats: 1 | 3;
   translation: boolean; // Sahih International under the ayah
+  buddy: 'boy' | 'girl' | 'none'; // a calm friend standing by the next lantern (the parent's choice)
 }
-const DEFAULTS: KidsSettings = { name: '', reciter: null, speed: 1, repeats: 1, translation: true };
+const DEFAULTS: KidsSettings = { name: '', reciter: null, speed: 1, repeats: 1, translation: true, buddy: 'none' };
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -48,6 +49,7 @@ export function kidsSettings(): KidsSettings {
     speed: o.speed === 0.75 ? 0.75 : 1,
     repeats: o.repeats === 3 ? 3 : 1,
     translation: typeof o.translation === 'boolean' ? o.translation : DEFAULTS.translation,
+    buddy: o.buddy === 'boy' || o.buddy === 'girl' ? o.buddy : DEFAULTS.buddy,
   };
 }
 export function setKidsSettings(patch: Partial<KidsSettings>) {
