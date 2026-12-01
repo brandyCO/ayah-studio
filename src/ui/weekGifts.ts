@@ -47,7 +47,8 @@ const frameLabel = (id: string) => lookName('frame', frameNo(id), document.docum
 
 /** A chest at rest as one picture (Marwan 2026-11-24: the calendar lagged opening on a slow phone): its still layers
  *  (shadow, box, lid) joined into one SVG image, made once per tier and theme, instead of ~6 stacked SVGs a tile
- *  the phone has to lay out and paint. The moving parts (aura, open mouth, glints) are left out; they show only
+ *  the phone has to lay out and paint. The moving parts (aura, open mouth, glints) and what shows only when it is
+ *  open (the heap of coins, the lid's inside) are left out; the moving parts show only
  *  when a chest is ready to open, which the calendar never shows. */
 const stills = new Map<string, string>();
 function stillChest(tier: ReturnType<typeof chestTier>): HTMLElement {
@@ -55,7 +56,7 @@ function stillChest(tier: ReturnType<typeof chestTier>): HTMLElement {
   let src = stills.get(key);
   if (!src) {
     const art = chestArt(tier);
-    art.querySelectorAll('.ck-aura, .ck-mouth, .ck-glints').forEach((x) => x.remove());
+    art.querySelectorAll('.ck-aura, .ck-mouth, .ck-glints, .ck-heap, .ck-in').forEach((x) => x.remove());
     const inner = [...art.querySelectorAll('svg')].map((sv) => sv.innerHTML).join('');
     src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76" overflow="visible">${inner}</svg>`)}`;
     stills.set(key, src);

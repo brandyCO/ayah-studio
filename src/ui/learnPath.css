@@ -469,6 +469,18 @@ html.lite .lp-burst { display: none; }
 @media (prefers-reduced-motion: reduce) { .lp-scene.open, .lp-scene i, .lp-scene.arrive .lp-scene-in { animation: none; } }
 html.lite .lp-scene.open, html.lite .lp-scene i, html.lite .lp-scene.arrive .lp-scene-in { animation: none; }
 @media (max-width: 340px) { .lp-scene { width: 84px; height: 84px; margin-top: -46px; } .lp-scene.left { right: calc(100% + 14px); } .lp-scene.right { left: calc(100% + 14px); } }
+/* People beside some steps (pathFolk.ts): one or two everyday readers standing (or sitting) on the step's ground line,
+   on the side away from the path's sway. Only the people take taps. */
+.lp-folk { position: absolute; bottom: -10px; width: 62px; height: 84px; pointer-events: none; z-index: 1; }
+.lp-folk.two { width: 104px; }
+.lp-folk.left { right: calc(100% + 30px); }
+.lp-folk.right { left: calc(100% + 30px); }
+.lp-folk .fg-actor { bottom: 0; width: 62px; pointer-events: auto; cursor: pointer; animation: fg-actor-in .5s cubic-bezier(.3, 1.5, .5, 1) both; }
+.lp-folk .fg-actor.p0 { left: 0; }
+.lp-folk .fg-actor.p1 { right: 0; }
+@media (prefers-reduced-motion: reduce) { .lp-folk .fg-actor { animation: none; } }
+html.lite .lp-folk .fg-actor { animation: none; }
+@media (max-width: 340px) { .lp-folk { width: 52px; } .lp-folk.two { width: 88px; } .lp-folk .fg-actor { width: 52px; } .lp-folk.left { right: calc(100% + 16px); } .lp-folk.right { left: calc(100% + 16px); } }
 
 /* The unlock moment (sceneUnlock.ts): transform / opacity only. */
 dialog.su {

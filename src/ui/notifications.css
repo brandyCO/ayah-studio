@@ -147,7 +147,8 @@
 .nt-env.open .nt-seal { top: 26px; background: color-mix(in srgb, var(--g) 30%, var(--card)); color: color-mix(in srgb, var(--g) 75%, var(--text)); box-shadow: none; }
 .nt-chest .ck-art { width: 46px; }
 .nt-chest.open .ck-art { opacity: .55; filter: saturate(.4); }
-.nt-chest.open .ck-lid { translate: 0 -22.37%; rotate: -16deg; scale: 1 .5; }
+.nt-chest.open { --ck-open: 1; }
+.nt-chest.open .ck-lid { translate: 0 -14%; rotate: -8deg; scale: 1 .72; }
 .nt-row.claimed { background: color-mix(in srgb, var(--card) 70%, var(--bg)); }
 
 /* Claim all · Read all */

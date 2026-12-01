@@ -292,10 +292,35 @@ const CRACKS = ['M27 40l3 5.5-2.2 4.5 3.6 5.5 -1.6 4', 'M53 38.5l-2.4 6.5 3 3.6-
 const CHEST_TAPS: [number, number][] = [[3, 5], [3, 5], [4, 6], [4, 7], [5, 8]];
 
 function crackArt() {
-  const el = svg(80, `<path class="seam" d="M12 37.2H68"/>${CRACKS.map((d) => `<path d="${d}" pathLength="1"/>`).join('')}`);
+  const el = svg(80, `<path class="seam" d="M10 38.2H70"/>${CRACKS.map((d) => `<path d="${d}" pathLength="1"/>`).join('')}`);
   el.setAttribute('viewBox', '0 0 80 76');
   el.classList.add('cel-crack');
   return el;
+}
+
+/** Coins that spill out of the chest when it bursts open and land round it (treasure chests, 2026-12-01). Each is an
+ *  HTML layer placed where it lands; the arc is a compositor move from the chest's mouth. Built while it waits. */
+const SPILL: [number, number][] = [[5, 86], [95, 85], [15, 90], [85, 90], [-2, 81], [102, 80], [27, 91], [73, 91], [50, 91]];
+const SPILLS = [3, 4, 6, 7, 9];
+const coinSvg = svgOf('-10 -10 20 22', '<circle cy="2" r="9" fill="#e0a000"/><circle r="9" fill="#ffd23f"/><circle r="5" fill="none" stroke="#e0a000" stroke-width="2"/><circle cx="-3.2" cy="-3.2" r="2" fill="#fff8d0"/>');
+function spillCoins(tier: number, easy: boolean): HTMLElement {
+  const n = easy ? Math.ceil(SPILLS[tier] / 2) : SPILLS[tier];
+  return h('span', { class: 'cel-coins', 'aria-hidden': 'true' }, ...SPILL.slice(0, n).map(([x, y]) =>
+    h('i', { class: 'cel-coin', style: `left:${x}%;top:${y}%` }, coinSvg.cloneNode(true))));
+}
+/** Throws the coins: up out of the mouth on an arc, a bounce where each lands, one after another. */
+function throwCoins(box: HTMLElement, b: DOMRect) {
+  [...box.querySelectorAll<HTMLElement>('.cel-coin')].forEach((c, i) => {
+    const x = parseFloat(c.style.left) / 100, y = parseFloat(c.style.top) / 100;
+    const dx = (0.5 - x) * b.width, dy = (0.4 - y) * b.height, top = -b.height * (0.28 + (i % 3) * 0.08);
+    c.animate([
+      { translate: `${dx}px ${dy}px`, scale: '.4', opacity: 0 },
+      { translate: `${dx * 0.55}px ${dy + top}px`, scale: '1.15', opacity: 1, offset: 0.42 },
+      { translate: '0 0', scale: '1', opacity: 1, offset: 0.8 },
+      { translate: `0 ${-b.height * 0.04}px`, scale: '1', opacity: 1, offset: 0.9 },
+      { translate: '0 0', scale: '1', opacity: 1 },
+    ], { duration: 720 + (i % 3) * 90, delay: 40 + i * 55, easing: 'cubic-bezier(.25, .6, .4, 1)', fill: 'forwards' });
+  });
 }
 
 /** Sizes of the badge on its stage, by tier. */
@@ -389,7 +414,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   const upBadge = up > 1 ? h('span', { class: `cel-up${still ? ` u${up} on` : ''}`, 'aria-hidden': 'true' }, still ? `×${up}` : '') : null;
   // The idle nudge (CSS) on its own layer around the jolt (taps, squashes): one motion per layer, so the graphics
   // chip moves both (motion engine pass 2026-11-19; the chest lagged on slow phones).
-  const chestBox = isChest ? h('div', { class: `cel-chest-box${still && up > 1 ? ` u${up}` : ''}` }, upAura ?? '', h('div', { class: 'cel-chest-nudge' }, jolt!), upBadge ?? '') : null;
+  const chestBox = isChest ? h('div', { class: `cel-chest-box${still && up > 1 ? ` u${up}` : ''}` }, upAura ?? '', h('div', { class: 'cel-chest-nudge' }, jolt!), spillCoins(tier, momentLight()), upBadge ?? '') : null;
   const hit = isChest ? h('button', { class: 'cel-chest-hit', 'aria-label': t('cel.tapOpen') }) : null;
   const tapLine = h('span', {}, t('cel.tapOpen'));
   // The Light inside counts up when it lands; the other prizes carry their own picture and name.
@@ -611,7 +636,10 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       requestAnimationFrame(() => {
         if (done) return;
         flare(stage, Math.min(4, tier + (epic ? 1 : 0)) as Rarity, { x: b.left + b.width / 2 - s0.left, y: b.top + b.height * 0.42 - s0.top, size: s0.width * 1.5, under: true, hold: 0 });
-        // 3. Its sparkles (flare.ts, the next frame), then 4. the character and Noor cheer.
+        // 3. Its sparkles (flare.ts, the next frame) and the coins spilling out, then 4. the character and Noor cheer.
+        requestAnimationFrame(() => {
+          if (!done) throwCoins(chestBox!, b);
+        });
         requestAnimationFrame(() => requestAnimationFrame(() => {
           if (done) return;
           nr?.cheer();

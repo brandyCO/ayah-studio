@@ -8,10 +8,15 @@
 .ck-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .ck-amt { position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10px; font-weight: 800;
   padding: 0 5px; border-radius: 99px; background: var(--card); color: var(--accent); box-shadow: 0 0 0 1px var(--line); line-height: 15px; }
-/* Origins in the 80 × 76 view-box: the lid hinges at (40, 37), the aura turns round (40, 40). Moves use the
+/* Origins in the 80 × 76 view-box: the lid hinges at (40, 38.2), the aura turns round (40, 40). Moves use the
    individual translate / rotate / scale properties (in that order, as the transforms they replace). */
-.ck-art .ck-lid { transform-origin: 50% 48.68%; transition: .5s cubic-bezier(.2, 1.4, .4, 1); transition-property: translate, rotate, scale; }
-.ck-art .ck-mouth { transform-origin: 50% 48.68%; }
+.ck-art .ck-lid { transform-origin: 50% 50.25%; transition: .5s cubic-bezier(.2, 1.4, .4, 1); transition-property: translate, rotate, scale; }
+.ck-art .ck-lid > svg, .ck-art .ck-in, .ck-art .ck-in > svg { position: absolute; inset: 0; display: block; }
+.ck-art .ck-mouth { transform-origin: 50% 50.25%; }
+/* Open (any place sets --ck-open: 1 on a parent): the lid flips back, its dark inside and the heap of coins show.
+   Opacity only, so the compositor fades them. */
+.ck-art .ck-in, .ck-art .ck-heap { opacity: var(--ck-open, 0); transition: opacity .2s; }
+.ck-art .ck-lock { opacity: calc(1 - var(--ck-open, 0)); transition: opacity .15s; }
 .ck-art .ck-mouth, .ck-art .ck-aura, .ck-art .ck-glints { opacity: 0; }
 .ck-art .ck-aura { transform-origin: 50% 52.63%; }
 .ck-art .ck-glints .ck-gl { position: absolute; inset: auto; width: 7.5%; height: 7.89%; display: block; }
@@ -39,8 +44,9 @@
 @keyframes ck-aura-o { 50% { opacity: .55; } }
 @keyframes ck-glint { 0%, 100% { scale: 0; opacity: 0; } 40% { scale: 1; opacity: 1; } 70% { scale: .4; opacity: .5; } }
 /* open: claimed, lid up and back, quiet */
+.chest.open { --ck-open: 1; }
 .chest.open .ck-art { opacity: .55; filter: saturate(.5); }
-.chest.open .ck-lid { translate: 0 -11.84%; rotate: -12deg; scale: 1 .62; }
+.chest.open .ck-lid { translate: 0 -14%; rotate: -8deg; scale: 1 .72; }
 .chest.open .ck-amt { background: none; box-shadow: none; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   .chest .ck-art, .chest .ck-lid, .chest .ck-mouth, .chest .ck-aura, .chest .ck-glints .ck-gl, .chest::before { animation: none !important; }

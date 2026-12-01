@@ -7,7 +7,8 @@
 .hv-ch .ck-art { position: relative; display: block; width: 100%; aspect-ratio: 80 / 76; }
 .hv-ch .ck-art > svg, .hv-ch .ck-art > span { position: absolute; inset: 0; }
 .hv-ch .ck-art svg { width: 100%; height: 100%; overflow: visible; }
-.hv-ch.open .ck-lid { translate: 0 -22.37%; rotate: -16deg; scale: 1 .5; }
+.hv-ch.open { --ck-open: 1; }
+.hv-ch.open .ck-lid { translate: 0 -24%; rotate: -10deg; }
 .hv-ch.open .ck-mouth { opacity: 1; transition: opacity .3s; }
 .hv-ch.open .ck-aura { opacity: .9; transition: opacity .4s; }
 .hv-n { font-size: var(--fs-xs); font-weight: 800; color: var(--rw-core); opacity: .55; font-variant-numeric: tabular-nums; transition: opacity .3s; }
