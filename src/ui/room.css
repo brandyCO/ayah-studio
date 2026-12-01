@@ -4,7 +4,7 @@
 .rm-btns { display: flex; gap: 8px; align-items: center; }
 .rm-btns .primary { flex: 1; }
 .rm-card > p { margin: 0; }
-.rm-scene { position: relative; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 0 rgba(0, 0, 0, .14); }
+.rm-scene { position: relative; container-type: inline-size; aspect-ratio: 16 / 10; border-radius: 18px; overflow: hidden; box-shadow: 0 4px 0 rgba(0, 0, 0, .14); }
 .rm-back { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .rm-shelf { position: absolute; left: 59.4%; width: 36.2%; display: flex; justify-content: center; align-items: flex-end; gap: 2px; }
 .rm-shelf.top { bottom: 62%; height: 22%; }
@@ -15,12 +15,51 @@
 .rm-cup.p1 { position: relative; isolation: isolate; }
 .rm-cup.p1::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 228, 138, .8), transparent); opacity: 0; animation: rm-glint 4s ease-in-out infinite; pointer-events: none; z-index: -1; }
 @keyframes rm-glint { 0%, 80%, 100% { opacity: 0; } 88% { opacity: 1; } }
-.rm-empty { align-self: center; max-width: 100%; font: 800 12px/1.25 var(--ui-round, system-ui); text-align: center; color: #5a3c1e; padding: 4px 10px; border-radius: 10px; background: rgba(255, 248, 235, .85); border: 1.5px dashed rgba(150, 100, 50, .45); }
+/* The hint scales with the room, so on the small card (Me) the two shelves' hints never run into each other. */
+.rm-empty { align-self: center; max-width: 100%; font: 800 clamp(8px, 2.6cqw, 12px)/1.2 var(--ui-round, system-ui); text-align: center; color: #5a3c1e; padding: .3em .8em; border-radius: 10px; background: rgba(255, 248, 235, .85); border: 1.5px dashed rgba(150, 100, 50, .45); }
 .sky-night .rm-empty { color: #efe6ff; background: rgba(40, 30, 80, .75); border-color: rgba(220, 200, 255, .4); }
 .rm-cushion { position: absolute; left: 29.6%; bottom: 13%; width: 22%; height: 9%; border-radius: 50% 50% 40% 40%;
   background: radial-gradient(circle at 40% 35%, #8fd3c5, #3c9c8a); box-shadow: 0 3px 0 #23685c; }
 .fg-actor.rm-actor { left: 29%; bottom: 15%; width: 23%; pointer-events: auto; cursor: pointer; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .rm-cup.p1::after { animation: none; } }
+/* Room life (cute redesign 2026-12-01, room.ts lifeLayers()): small HTML layers over the still back, moved by transform
+   and opacity only (the compositor plays them; nothing animates inside an SVG). Positions are in percent of the room. */
+.rm-life { position: absolute; inset: 0; pointer-events: none; }
+.rm-l, .rm-cat { position: absolute; display: block; }
+.rm-l > svg, .rm-cat > span, .rm-cat > span > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.rm-plant { transform-origin: 47.0% 96.4%; animation: rm-sway 6s ease-in-out infinite; will-change: transform; }
+@keyframes rm-sway { 0%, 100% { transform: rotate(-1.3deg); } 50% { transform: rotate(1.3deg); } }
+.rm-wisp { opacity: 0; animation: rm-rise 3.6s ease-in-out infinite; will-change: transform, opacity; }
+.rm-wisp.tall { animation-duration: 5s; }
+@keyframes rm-rise { 0% { opacity: 0; transform: translateY(10%); } 45% { opacity: .6; } 100% { opacity: 0; transform: translateY(-18%); } }
+.rm-ripple { border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(230, 246, 255, .9); opacity: 0; animation: rm-ripple 2.4s ease-out infinite; will-change: transform, opacity; }
+.rm-ripple.b { animation-delay: -1.2s; }
+@keyframes rm-ripple { 0% { opacity: .9; transform: scale(.25); } 100% { opacity: 0; transform: scale(1); } }
+.rm-pulse { border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 214, 130, .5), rgba(255, 214, 130, 0)); opacity: .2; animation: rm-pulse 3.4s ease-in-out infinite; will-change: opacity; }
+.rm-pulse.night { background: radial-gradient(closest-side, rgba(255, 210, 122, .6), rgba(255, 210, 122, 0)); }
+.rm-pulse.low { animation-duration: 4.2s; }
+@keyframes rm-pulse { 0%, 100% { opacity: .2; } 50% { opacity: .75; } }
+.rm-vig { position: absolute; inset: 0; background: radial-gradient(ellipse 75% 75% at 50% 45%, rgba(20, 10, 38, 0) 55%, rgba(20, 10, 38, .28) 100%); }
+.rm-vig.night { background: radial-gradient(ellipse 75% 75% at 50% 45%, rgba(20, 10, 38, 0) 55%, rgba(20, 10, 38, .45) 100%); }
+/* The cat: its tail swishes slowly about the root, the far ear flicks now and then, it blinks (a quick one, later a slow
+   "I like you" blink). Asleep it breathes and little z's float up. A tap: happy closed eyes and a quicker swish. */
+.rm-cat { pointer-events: auto; cursor: pointer; }
+.rm-cat-tail { transform-origin: 63.6% 87.1%; animation: rm-swish 4.6s ease-in-out infinite; will-change: transform; }
+@keyframes rm-swish { 0%, 14% { transform: rotate(0deg); } 38% { transform: rotate(-11deg); } 60% { transform: rotate(4deg); } 80%, 100% { transform: rotate(0deg); } }
+.rm-cat-ear { transform-origin: 60.6% 31.4%; animation: rm-ear 7.7s ease-in-out infinite; will-change: transform; }
+@keyframes rm-ear { 0%, 84% { transform: rotate(0deg); } 86% { transform: rotate(-16deg); } 88.5% { transform: rotate(0deg); } 90.5% { transform: rotate(-10deg); } 93%, 100% { transform: rotate(0deg); } }
+.rm-cat-lids { opacity: 0; animation: rm-blink 9.4s linear infinite; will-change: opacity; }
+@keyframes rm-blink { 0%, 31.9% { opacity: 0; } 32%, 33.4% { opacity: 1; } 33.5%, 79.9% { opacity: 0; } 80%, 85.9% { opacity: 1; } 86%, 100% { opacity: 0; } }
+.rm-cat.pet .rm-cat-lids { animation: rm-happy 1.7s linear; }
+@keyframes rm-happy { 0%, 2% { opacity: 0; } 3%, 92% { opacity: 1; } 93%, 100% { opacity: 0; } }
+.rm-cat.pet .rm-cat-tail { animation: rm-swish 1.5s ease-in-out; }
+.rm-cat.asleep { pointer-events: none; }
+.rm-cat.asleep .rm-cat-body { transform-origin: 50% 94%; animation: rm-breathe 3.8s ease-in-out infinite; will-change: transform; }
+@keyframes rm-breathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.015, 1.045); } }
+.rm-cat > .rm-z { inset: auto; left: 10%; top: 16%; width: 18%; height: 14%; opacity: 0; animation: rm-z 4.4s ease-out infinite; will-change: transform, opacity; }
+.rm-cat > .rm-z.z1 { animation-delay: -2.2s; }
+@keyframes rm-z { 0% { opacity: 0; transform: translate(0, 0) scale(.7); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(-60%, -160%) scale(1.15); } }
+@media (prefers-reduced-motion: reduce) { .rm-life * { animation: none !important; } .rm-cat-lids, .rm-z, .rm-wisp, .rm-ripple { opacity: 0 !important; } }
 /* Decorate your room (src/ui/roomShop.ts) */
 .rs-sheet { max-height: 92vh; }
 .rs-sheet .sheet-head { gap: 8px; }
@@ -52,7 +91,7 @@
 .rs-sub { margin: 12px 0 0; }
 .rs-ask { text-align: center; max-width: 320px; }
 .rs-ask .chips { justify-content: center; }
-.rm-scene.rest *, .rm-scene.rest .fg-actor * { animation-play-state: paused !important; }
+.rm-scene.rest *, .rm-scene.rest .fg-actor *, .rm-scene.still .fg-actor * { animation-play-state: paused !important; }
 
 /* The full-screen room (#/me/room, owner request 2026-11-10): wall above, the room wider than the phone (swipe
    sideways), the floor running on into a dock with a button per place, Shop, Dress up and Share. */
