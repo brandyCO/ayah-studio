@@ -210,7 +210,7 @@ const union = (p: Part, q?: Part | null): [number, number, number, number] => {
 
 /** A pose of the player's: a feeling's, the wave (`wave`), the rest with what is held cut out to swing it (`swing`), or
  *  both arms raised in a cheer over what stands in front (`up`: a rahl stays on the floor). */
-export type Pose = '' | 'wave' | 'swing' | 'up' | PoseName;
+export type Pose = '' | 'wave' | 'swing' | 'up' | 'one' | PoseName;
 /** A rider comes out of its saddle onto the box it was drawn in (its pieces move as anyone's; the player puts them back
  *  in the saddle), so the mount, the near side and the reins are only drawn by the ride kit (`r`). */
 function unride(d: Doc) {
@@ -274,9 +274,11 @@ export async function pieces(code: string, pose: Pose, face: Xp | null, want: st
   // off, the raised arm on a part of its own and the forearm that waves on another.
   if (/[bfuam]/.test(want)) {
     const act = pose === 'wave' || pose === 'up';
-    const d = read(act ? svg({ actor: true }) : svg({ still: true, ...(pose && pose !== 'swing' ? { pose } : {}) }));
+    const d = read(act ? svg({ actor: true }) : svg({ still: true, ...(pose && pose !== 'swing' && pose !== 'one' ? { pose } : {}) }));
     if (ride) unride(d);
     if (pose === 'wave') for (const n of all(d.root, (n) => has(n, 'fg-arms') || has(n, 'fg-up'))) cut(n);
+    // Held in the right hand (the bendy player): the free left arm taken off, the right one keeps the item.
+    if (pose === 'one') for (const n of all(d.root, (n) => has(n, 'fg-ab'))) cut(n);
     if (pose === 'up') {
       // Both arms up; what stands in front (a rahl, a book) stays where it was.
       for (const n of all(d.root, (n) => has(n, 'fg-wv'))) cut(n);

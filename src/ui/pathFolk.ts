@@ -11,8 +11,9 @@
 // character's vector shapes at the screen's exact size (folkBuild.ts, folkDraw.ts). They breathe, blink, look round and
 // do their thing all the time, and the page does nothing for it: a busy page never makes them stutter, and drawing them
 // never makes the page stutter. Reduced motion: a still picture.
-import { key, VB, type Msg, type Out, type Piece, type Req, type Stat } from './folkPlay';
-import { DEFAULT, encode, normalize, type Fig, type Xp } from './figure';
+import { VB, type Msg } from './folkPlay';
+import { forget, host, inWorker, nextId, onCover, onIn, skipped, stageStat } from './stageHost';
+import { DEFAULT, encode, normalize, type Fig } from './figure';
 import { reduced } from './juice';
 import { sfx } from './sfx';
 
@@ -67,73 +68,21 @@ export function folkEl(k: number, side: 'left' | 'right'): HTMLElement {
   return el;
 }
 
-// ---------- the host: hands each person's canvas to the player, says who is on screen. The page does nothing else for
-// them: the player's worker moves them, and the drawing worker draws their parts.
-let ids = 0;
+// ---------- the people's canvases, handed to the shared player (stageHost.ts); the page does nothing else for them.
 const canvases = new Map<number, HTMLCanvasElement>();
 const shown = new Set<number>();
-let post: ((m: Msg, tr?: Transferable[]) => void) | null = null;
-let onStat: ((s: Stat) => void) | null = null;
-/** The player's frame times since the last call (benches, the smoothness meter); null before any person was shown. */
-export function folkStat(): Promise<Stat | null> {
-  if (!post) return Promise.resolve(null);
-  return new Promise((r) => { onStat = (s) => { onStat = null; r(s); }; post!({ t: 'stat' }); });
+/** On screen by the observer; drawn only when also not in skipped content (a kept screen, under a moment). */
+const near_ = new Set<number>();
+let said = '';
+function say() {
+  shown.clear();
+  for (const n of near_) { const c = canvases.get(n); if (c && c.isConnected && !skipped(c)) shown.add(n); }
+  const k = [...shown].join();
+  if (k !== said) { said = k; host()({ t: 'show', ids: [...shown] }); }
 }
-/** What the player says: its frame times, or that a person's first picture is drawn (then they come in). */
-const told = (o: Out) => {
-  if (o.t === 'stat') onStat?.(o.s);
-  else { const c = canvases.get(o.id); if (c) requestAnimationFrame(() => c.classList.add('in')); }
-};
-/** Whether the player runs in a worker (the canvases are handed to it) or on the page. */
-let inWorker = false;
-/** The player, in a worker where a canvas can be handed to one (and its parts drawn in a second worker), else on the
- *  page with its parts drawn there, one at a time in idle moments. */
-function host(): (m: Msg, tr?: Transferable[]) => void {
-  if (post) return post;
-  const off = typeof HTMLCanvasElement !== 'undefined' && 'transferControlToOffscreen' in HTMLCanvasElement.prototype
-    && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined' && typeof MessageChannel !== 'undefined';
-  if (off) {
-    try {
-      const w = new Worker(new URL('./folkWorker.ts', import.meta.url), { type: 'module' });
-      const b = new Worker(new URL('./folkBuild.ts', import.meta.url), { type: 'module' });
-      const ch = new MessageChannel();
-      w.postMessage({ t: 'port', port: ch.port1 }, [ch.port1]);
-      b.postMessage({ port: ch.port2 }, [ch.port2]);
-      w.onmessage = (e: MessageEvent<Out>) => told(e.data);
-      post = (m, tr = []) => w.postMessage(m, tr);
-      inWorker = true;
-    } catch { /* below */ }
-  }
-  if (!post) {
-    let handle: ((m: Msg) => void) | null = null;
-    const queue: Msg[] = [];
-    let chain: Promise<unknown> = Promise.resolve();
-    const idle = () => new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 600 }) : setTimeout(r, 40)));
-    const build = (r: Req) => {
-      chain = chain.then(async () => {
-        const { pieces } = await import('./folkDraw');
-        await idle();
-        const ps = await pieces(r.code, r.pose as never, (r.face || null) as Xp | null, r.want, r.px).catch(() => ({}) as Record<string, Piece>);
-        handle?.({ t: 'pieces', list: [...r.want].map((k) => ({ key: key(r.code, k, r.pose, r.face, r.px), p: ps[k] ? ps[k].p : null })) });
-      });
-    };
-    void import('./folkPlay').then(({ player }) => { handle = player((f) => requestAnimationFrame(f), told, build); queue.splice(0).forEach((m) => handle!(m)); });
-    post = (m) => (handle ? handle(m) : queue.push(m));
-  }
-  const html = document.documentElement;
-  // Still while a recitation plays (listening), stopped while hidden or under a moment.
-  const sync = () => {
-    post!({ t: 'quiet', on: html.classList.contains('reciting') });
-    post!({ t: 'run', on: !document.hidden && !html.classList.contains('cel-cover') });
-  };
-  new MutationObserver(sync).observe(html, { attributes: true, attributeFilter: ['class'] });
-  document.addEventListener('visibilitychange', sync);
-  sync();
-  return post;
-}
-
-// Benches (dev server only): the player's frame times, and a heavier load to stand in for a slower phone.
-if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __folk: { stat: folkStat, load: (n: number) => host()({ t: 'load', n }) } });
+let coverHooked = false;
+/** The player's frame times since the last call (benches, the smoothness meter). */
+export const folkStat = stageStat;
 
 let io: IntersectionObserver | null = null;
 let seen: IntersectionObserver | null = null;
@@ -148,7 +97,7 @@ function build(el: HTMLElement) {
   if (!el.isConnected || el.dataset.built) return;
   el.dataset.built = '1';
   // A repainted path dropped its old canvases: the player forgets them.
-  for (const [id, c] of canvases) if (!c.isConnected) { canvases.delete(id); shown.delete(id); seen?.unobserve(c); post?.({ t: 'drop', id }); }
+  for (const [id, c] of canvases) if (!c.isConnected) { canvases.delete(id); shown.delete(id); near_.delete(id); forget(id); seen?.unobserve(c); host()({ t: 'drop', id }); }
   const k = Number(el.dataset.k);
   const go = host();
   const still = reduced();
@@ -162,7 +111,7 @@ function build(el: HTMLElement) {
     const w = cv.getBoundingClientRect().width || 90;
     const px = (w * dpr) / VB.w;
     cv.width = Math.round(VB.w * px); cv.height = Math.round(VB.h * px);
-    const id = ++ids;
+    const id = nextId();
     cv.dataset.id = String(id);
     canvases.set(id, cv);
     const code = codeOf(p);
@@ -171,17 +120,19 @@ function build(el: HTMLElement) {
     if (inWorker) {
       try { const o = cv.transferControlToOffscreen(); target = o; tr.push(o); } catch { cv.remove(); return; }
     }
-    // It comes in once the player has drawn its resting look (`told`).
+    // It comes in once the player has drawn its resting look.
+    onIn(id, () => cv.classList.add('in'));
     go({ t: 'add', id, canvas: target, px, code, plan: p.plan, kid: KIDS[k][i], offset, still }, tr);
     seen ??= new IntersectionObserver((es) => {
       for (const e of es) {
         const n = Number((e.target as HTMLElement).dataset.id);
-        if (!e.target.isConnected) { seen!.unobserve(e.target); shown.delete(n); canvases.delete(n); host()({ t: 'drop', id: n }); continue; }
-        if (e.isIntersecting) shown.add(n); else shown.delete(n);
+        if (!e.target.isConnected) { seen!.unobserve(e.target); shown.delete(n); near_.delete(n); canvases.delete(n); forget(n); host()({ t: 'drop', id: n }); continue; }
+        if (e.isIntersecting) near_.add(n); else near_.delete(n);
       }
-      host()({ t: 'show', ids: [...shown] });
+      say();
     });
     seen.observe(cv);
+    if (!coverHooked) { coverHooked = true; onCover(say); }
   });
   // A tap: the person tapped answers at once (each tap their next reaction: a surprised jump, a cheer, their own move),
   // and in a halaqah the friend joins in a moment later.

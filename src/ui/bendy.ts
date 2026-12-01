@@ -15,8 +15,19 @@ export interface BendyRig {
   w: number; ws: number; r: number; u2b: [number, number, number, number, number, number]; cape: string | null; mount: 'horse' | 'camel' | null;
   /** The face (the head's capsule, whatever is worn on it): its middle and half its size, in box units. */
   face: number[];
+  /** The skin a shade darker (a thumbs up's creases). */
+  skinD?: string;
 }
-export interface BendyLook { body: Part | null; head: (face: string) => Part | null; eyes: (face: string) => EyesPart | null; over: (face: string) => Part | null }
+/** The pictures: `body` the body without the arms that act (both, or the free left one when the right holds something);
+ *  `rest` the body as drawn at rest, arms and what they hold on it, and `fore` what lies over a cape then (forearms, an
+ *  item). With a `rest`, the drawn arms are shown until a gesture moves the arms; they hand over to the rubber ones in a
+ *  blink and come back once the hands are home. */
+export interface BendyLook {
+  body: Part | null; rest?: Part | null; fore?: Part | null;
+  head: (face: string) => Part | null; eyes: (face: string) => EyesPart | null; over: (face: string) => Part | null;
+}
+/** What the player may move: which arms are free (a held item keeps its hand), and where the drawing's rest arms are. */
+export interface BendyOpts { free?: boolean[]; phase?: number }
 /** How a personality moves (owner's four): softer or snappier springs, bigger or smaller bends. */
 export interface Feel { k: number; damp: number; bend: number; arms: number; head: number }
 export const FEELS: Record<string, Feel> = {
@@ -41,13 +52,18 @@ export interface Want {
   open: boolean[];
   /** Snappy springs this moment (a launch, a landing): the body's stiffness times this; `arm` the hands'. */
   snap: number; arm: number;
+  /** A drawn pose's hands and elbows where the drawing puts them (box units of the body at rest, carried by its curve),
+   *  in place of `hands`; and each hand's shape (fist, open, cup, point, thumb, raise, palm). */
+  at: (number[] | null)[] | null; el: (number[] | null)[] | null; shape: (string | null)[] | null;
+  /** The head bowed down (units). */
+  dip: number;
   /** Looser springs this moment (a landing that wobbles out like jelly): the body's damping times this. */
   wob: number;
 }
 /** `t` seconds into a gesture lasting `d`; `T` the clock (a rider's gestures keep time with the gait). */
 export type Gesture = (t: number, d: number, rig: BendyRig, T: number) => Want;
 
-const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1 });
+export const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1, at: null, el: null, shape: null, dip: 0 });
 const ss = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const seg = (t: number, a: number, b: number) => ss((t - a) / (b - a));
 
@@ -177,8 +193,16 @@ function riding(T: number, camel: boolean): Want {
 /** One bendy character. */
 export class Bendy {
   private lift: Spring; private sq: Spring; private bulge: Spring; private bend: Spring; private hip: Spring; private tilt: Spring;
-  private hx: Spring; private hy: Spring; private hs: Spring;
+  private hx: Spring; private hy: Spring; private hs: Spring; private dip: Spring;
   private hands: { x: Spring; y: Spring }[];
+  /** Each arm's pull towards a drawn elbow (0 none, 1 the curve runs through it) and that elbow. */
+  private elw: Spring[]; private elT: (number[] | null)[] = [null, null];
+  private shape: (string | null)[] = [null, null];
+  /** How far the rubber arms have taken over from the drawn ones (0 the drawing, 1 the rubber arms). */
+  private ao = 0;
+  private free: boolean[];
+  /** Where the pupils look (the figure's own units, as its darting eyes), set by the caller each frame. */
+  look = [0, 0];
   private neck = [100, 125];
   private t = 0;
   face = '';
@@ -189,8 +213,13 @@ export class Bendy {
   /** The head's turn and squash as last drawn (to find the face where it really is). */
   private hL = [1, 0, 0, 1];
   /** `base`: where the body's curve starts (the feet, 250; a rider's seat). */
-  constructor(private R: BendyRig, private L: BendyLook, private px: number, private feel: Feel = FEELS.calm, private base = 250, private v2 = false) {
+  constructor(private R: BendyRig, private L: BendyLook, private px: number, private feel: Feel = FEELS.calm, private base = 250, private v2 = false, o: BendyOpts = {}) {
     const k = feel.k, c = feel.damp;
+    this.free = o.free ?? [true, true];
+    this.t = o.phase ?? 0;
+    this.ao = L.rest ? 0 : 1;
+    this.dip = new Spring(0, 200 * k, 15 * c);
+    this.elw = [0, 1].map(() => new Spring(0, 220, 26));
     this.lift = new Spring(0, 900 * k, 40 * c); this.sq = new Spring(1, 520 * k, 15 * c); this.bulge = new Spring(0, 420 * k, 14 * c);
     this.bend = new Spring(0, 160 * k, 11 * c); this.hip = new Spring(0, 200 * k, 12 * c); this.tilt = new Spring(0, 140 * k, 10 * c);
     this.neck = [100, R.kid ? 147.2 : 125];
@@ -198,7 +227,7 @@ export class Bendy {
     this.hands = R.rest.map((p) => ({ x: new Spring(p[0], 150 * k, 10.5 * c), y: new Spring(p[1], 150 * k, 10.5 * c) }));
     // The face's middle (from the neck) and its radius, for keeping raised hands off it.
     this.headC = [R.face[0] - this.neck[0], R.face[1] - this.neck[1], R.face[2]];
-    this.capePath = R.cape ? (() => { const p = new Path2D(); p.addPath(new Path2D(R.cape!), new DOMMatrix(R.u2b)); return p; })() : null;
+    this.capePath = R.cape ? (() => { const p = new Path2D(), [a, b, c2, d, e, f] = R.u2b; p.addPath(new Path2D(R.cape!), { a, b, c: c2, d, e, f }); return p; })() : null;
   }
   // ---------- the body's curve: a point at height v (0 = the feet, 1 = the neck) and its width there
   private get H() { return this.base - this.neck[1]; }
@@ -211,8 +240,29 @@ export class Bendy {
   /** Moves the springs on by `dt` seconds towards what the gesture wants. */
   step(dt: number, w: Want) {
     const n = Math.max(1, Math.ceil(dt / (1 / 480))), h = dt / n;
+    for (let i = 0; i < 2; i++) this.elT[i] = w.el?.[i] && this.free[i] ? w.el[i] : null;
     for (let i = 0; i < n; i++) this.tick(h, w);
     this.t += dt; this.face = w.face; this.open = w.open;
+    this.shape = [0, 1].map((i) => w.shape?.[i] ?? (w.open[i] ? 'open' : null));
+    // The rubber arms take over as soon as a free hand is asked to move, and hand back to the drawn ones once both hands
+    // are home and still (a quick cross-fade each way; the two lie in the same place at rest).
+    // (Until the armless body is drawn, the drawn arms stay: nothing to hand over to.)
+    if (this.L.rest) {
+      let busy = false;
+      if (!this.L.body && this.free.some(Boolean)) { this.ao = 0; return; }
+      for (let i = 0; i < 2; i++) {
+        if (!this.free[i]) continue;
+        if (w.at?.[i] || w.hands[i]) { busy = true; break; }
+        const r = this.at(this.R.rest[i][0], this.R.rest[i][1]), H = this.hands[i];
+        if (Math.hypot(H.x.x - r[0], H.y.x - r[1]) > this.R.r * 0.22 || Math.hypot(H.x.v, H.y.v) > 40) busy = true;
+      }
+      this.ao = Math.min(1, Math.max(0, this.ao + (busy ? dt / 0.12 : -dt / 0.2)));
+    }
+  }
+  /** Whether everything has come to rest (the caller may draw less often). */
+  settled() {
+    const sp = [this.sq, this.bulge, this.bend, this.hip, this.tilt, this.hs, this.dip];
+    return this.ao === 0 && sp.every((s) => Math.abs(s.v) < 0.02) && this.hands.every((h) => Math.abs(h.x.v) + Math.abs(h.y.v) < 0.5);
   }
   private tick(dt: number, w: Want) {
     const snap = w.snap;
@@ -222,7 +272,8 @@ export class Bendy {
     // (Test 2: a snappier spring is damped to match, so it snaps without ringing.)
     const k0 = this.sq.k, cq = this.sq.c; this.sq.k = k0 * snap; if (this.v2) this.sq.c = cq * Math.sqrt(snap);
     this.sq.step(w.sq, dt); this.sq.k = k0; this.sq.c = cq;
-    this.bulge.step(w.bulge, dt); this.bend.step(w.bend, dt); this.hip.step(w.hip, dt); this.tilt.step(w.tilt, dt);
+    this.bulge.step(w.bulge, dt); this.bend.step(w.bend, dt); this.hip.step(w.hip, dt); this.tilt.step(w.tilt, dt); this.dip.step(w.dip, dt);
+    for (let i = 0; i < 2; i++) this.elw[i].step(this.elT[i] ? 1 : 0, dt);
     if (c0) loose.forEach((sp, j) => { sp.c = c0[j]; });
     // The head chases the top of the body's curve, and squashes after the body does.
     const nk = this.at(100, this.neck[1]);
@@ -231,20 +282,23 @@ export class Bendy {
     const ox = this.hx.x - nk[0], oy = this.hy.x - nk[1], od = Math.hypot(ox, oy), M = (this.v2 ? 5 : 3.5) * this.feel.head;
     if (od > M) { this.hx.x = nk[0] + (ox / od) * M; this.hy.x = nk[1] + (oy / od) * M; this.hx.v *= 0.6; this.hy.v *= 0.6; }
     for (let i = 0; i < 2; i++) {
-      const S = this.at(this.R.sh[i][0], this.R.sh[i][1]), hw = w.hands[i];
+      // An arm that holds something stays as drawn (its hand follows its rest place, unseen).
+      const ab = this.free[i] ? w.at?.[i] ?? null : null;
+      const S = this.at(this.R.sh[i][0], this.R.sh[i][1]), hw = this.free[i] && !ab ? w.hands[i] : null;
       // A child's raised hand reaches further (the head is big against the arm): up past the head, the arm stretching.
       const up = hw && hw[1] < 0 && this.R.kid ? 1.4 : 1;
-      const T = hw ? [S[0] + hw[0] * this.R.len, S[1] + hw[1] * up * this.R.len] : this.at(this.R.rest[i][0], this.R.rest[i][1]);
+      const T = ab ? this.at(ab[0], ab[1]) : hw ? [S[0] + hw[0] * this.R.len, S[1] + hw[1] * up * this.R.len] : this.at(this.R.rest[i][0], this.R.rest[i][1]);
       // A raised hand goes beside the head, never over the face.
       if (hw && this.headC) {
         const c = this.faceAt(), ex = T[0] - c[0], ey = T[1] - c[1], ed = Math.hypot(ex, ey) || 1, m = c[2] + this.R.r * (w.open[i] ? 1.55 : 1.15);
         if (ed < m) { const sd = i ? 1 : -1, ux = ex * sd > 0 ? ex / ed : sd * 0.7, uy = ex * sd > 0 ? ey / ed : -0.7; T[0] = c[0] + ux * m; T[1] = c[1] + uy * m; }
       }
       const hx = this.hands[i].x, hy = this.hands[i].y, k0 = hx.k;
-      const c1 = hx.c; hx.k = hy.k = k0 * w.arm; if (this.v2) hx.c = hy.c = c1 * Math.sqrt(w.arm) * 1.15;
+      const c1 = hx.c; hx.k = hy.k = k0 * w.arm; hx.c = hy.c = c1 * Math.sqrt(w.arm) * (this.v2 ? 1.15 : 1);
       hx.step(T[0], dt); hy.step(T[1], dt); hx.k = hy.k = k0; hx.c = hy.c = c1;
       // On its way too (a hand chasing its target, the body swaying under it): it slides round the face, never over it.
-      if (this.headC) {
+      // (A drawn pose's hand is placed beside the face by the drawing itself: at the chin, behind the ear.)
+      if (this.headC && !ab) {
         const c = this.faceAt(), ex = hx.x - c[0], ey = hy.x - c[1], ed = Math.hypot(ex, ey) || 1;
         const m = c[2] + this.R.r * (w.open[i] ? 1.45 : 1.05);
         if (ed < m && ey < c[2] * 1.1) {
@@ -264,7 +318,7 @@ export class Bendy {
   /** The face as a circle where it is now: its place on the head turned, squashed and stretched as last drawn. */
   private faceAt() {
     const C = this.headC!, L = this.hL, sc = Math.max(Math.hypot(L[0], L[1]), Math.hypot(L[2], L[3]));
-    return [this.hx.x + L[0] * C[0] + L[2] * C[1], this.hy.x + L[1] * C[0] + L[3] * C[1], C[2] * sc];
+    return [this.hx.x + L[0] * C[0] + L[2] * C[1], this.hy.x + this.dip.x + L[1] * C[0] + L[3] * C[1], C[2] * sc];
   }
   /** Where the hands are now (to lay reins from them). */
   handsAt() { return this.hands.map((h) => [h.x.x, h.y.x]); }
@@ -285,19 +339,27 @@ export class Bendy {
     ctx.beginPath(); ctx.ellipse(0, 0, R.kid ? 46 : 56, 5.2, 0, 0, Math.PI * 2); ctx.fillStyle = `rgba(0,0,0,${0.16 * (1 - up / 100)})`; ctx.fill(); ctx.restore();
     }
     // Arms behind a hijab's cape are drawn in two: the upper arm under the head (the cape), the forearm over it.
-    const arms = [0, 1].map((i) => this.arm(i));
-    const cape = !!this.capePath;
-    const smear = this.v2 ? [0, 1].map((i) => this.smearOf(i)) : null;
-    if (cape) for (const a of arms) this.hose(ctx, a, 'upper');
-    this.body(ctx);
-    if (!cape) for (const a of arms) this.hose(ctx, a, 'all');
+    // At rest the drawn arms (and what they hold) are part of the body; while the rubber arms act they are drawn instead,
+    // the drawn ones fading over them for a blink as they hand over.
+    const cape = !!this.capePath, ao = this.ao, rest = this.L.rest;
+    const live = ao > 0 || !rest, fi = [0, 1].filter((i) => this.free[i]);
+    const arms = live ? fi.map((i) => ({ i, A: this.arm(i) })) : [];
+    const smear = live && this.v2 ? arms.map(({ i }) => this.smearOf(i)) : null;
+    if (cape) for (const { A } of arms) this.hose(ctx, A, 'upper');
+    if (live) this.warp(ctx, this.L.body);
+    if (!cape) for (const { A } of arms) this.hose(ctx, A, 'all');
+    if (!cape) arms.forEach(({ i, A }) => this.hand(ctx, A, i));
+    if (rest && ao < 1) { ctx.globalAlpha = live ? 1 - ao : 1; this.warp(ctx, rest); ctx.globalAlpha = 1; }
     this.head(ctx);
-    if (cape) for (const a of arms) this.hose(ctx, a, 'fore');
-    if (smear) smear.forEach((m, i) => { if (m) this.streak(ctx, arms[i].H, m); });
-    for (let i = 0; i < 2; i++) this.hand(ctx, arms[i], i);
+    const fore = this.L.fore;
+    if (fore) { const fa = this.free[1] ? 1 - ao : 1; if (fa > 0.01) { ctx.globalAlpha = fa; this.warp(ctx, fore); ctx.globalAlpha = 1; } }
+    if (cape) for (const { A } of arms) this.hose(ctx, A, 'fore');
+    if (smear) smear.forEach((m, j) => { if (m) this.streak(ctx, arms[j].A.H, m); });
+    if (cape) arms.forEach(({ i, A }) => this.hand(ctx, A, i));
   }
-  private body(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
-    const p = this.L.body;
+  private body(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) { this.warp(ctx, this.L.body); }
+  /** A picture of the body (box units at rest) drawn along the body's curve. */
+  private warp(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, p: Part | null | undefined) {
     if (!p) return;
     // Slices from the feet up, each with its own width and shear, so the outline follows the curve.
     // As many slices as the curve needs: a step in width between two slices stays under 0.35 units at the widest part.
@@ -339,7 +401,7 @@ export class Bendy {
         M[0] = a; M[1] = b; M[2] = c; M[3] = d;
       }
     }
-    M[4] = this.hx.x - M[0] * n[0] - M[2] * n[1]; M[5] = this.hy.x - M[1] * n[0] - M[3] * n[1];
+    M[4] = this.hx.x - M[0] * n[0] - M[2] * n[1]; M[5] = this.hy.x + this.dip.x - M[1] * n[0] - M[3] * n[1];
     this.hL[0] = M[0]; this.hL[1] = M[1]; this.hL[2] = M[2]; this.hL[3] = M[3];
     if (h && this.capePath) this.cape(ctx, h, M);
     ctx.save();
@@ -353,7 +415,7 @@ export class Bendy {
       const fx = this.v2 ? (this.face === 'wow' ? 1.12 : 1) / Math.sqrt(fe / (this.face === 'wow' ? 1.14 : 1)) : 1;
       if (blink !== 1 || fe !== 1) { ctx.translate(e.c[0], e.c[1]); ctx.scale(fx, blink * fe); ctx.translate(-e.c[0], -e.c[1]); }
       if (e.whole) ctx.drawImage(e.whole.bm, e.whole.x, e.whole.y, e.whole.w, e.whole.h);
-      else { const m = this.eyesAt(e, f); if (m) ctx.drawImage(m.c, m.x, m.y, m.w, m.h); }
+      else { const m = this.eyesAt(e, f, this.look[0], this.look[1]); if (m) ctx.drawImage(m.c, m.x, m.y, m.w, m.h); }
       ctx.restore();
     }
     if (o) ctx.drawImage(o.bm, o.x, o.y, o.w, o.h);
@@ -395,18 +457,20 @@ export class Bendy {
     }
   }
   private blink() { const q = (this.t % 4.2) / 4.2; return q > 0.6 && q < 0.64 ? 0.12 + 0.88 * Math.abs(q - 0.62) / 0.02 : 1; }
-  private eyesAt(e: EyesPart, face: string) {
-    let c = this.eyeCache.get(face);
+  private eyesAt(e: EyesPart, face: string, dx = 0, dy = 0) {
+    const id = dx || dy ? `${face}|${dx.toFixed(1)}|${dy.toFixed(1)}` : face;
+    let c = this.eyeCache.get(id);
     if (!c && e.white && e.pupil) {
       const W = e.white, Ld = e.lid, x = Math.min(W.x, Ld?.x ?? W.x), y = Math.min(W.y, Ld?.y ?? W.y);
       const w = Math.max(W.x + W.w, Ld ? Ld.x + Ld.w : 0) - x, h = Math.max(W.y + W.h, Ld ? Ld.y + Ld.h : 0) - y, k = this.px;
       const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(Math.round(w * k), Math.round(h * k)) : Object.assign(document.createElement('canvas'), { width: Math.round(w * k), height: Math.round(h * k) });
       const g = cv.getContext('2d') as OffscreenCanvasRenderingContext2D;
-      const put = (p: Part) => g.drawImage(p.bm, (p.x - x) * k, (p.y - y) * k, p.w * k, p.h * k);
-      put(e.pupil); g.globalCompositeOperation = 'destination-in'; put(W); g.globalCompositeOperation = 'destination-over'; put(W);
+      const put = (p: Part, ox = 0, oy = 0) => g.drawImage(p.bm, (p.x + ox - x) * k, (p.y + oy - y) * k, p.w * k, p.h * k);
+      put(e.pupil, dx * e.s[0], dy * e.s[1]); g.globalCompositeOperation = 'destination-in'; put(W); g.globalCompositeOperation = 'destination-over'; put(W);
       g.globalCompositeOperation = 'source-over'; if (Ld) put(Ld);
       c = { c: cv, x, y, w, h };
-      this.eyeCache.set(face, c);
+      if (this.eyeCache.size > 40) this.eyeCache.clear();
+      this.eyeCache.set(id, c);
     }
     return c;
   }
@@ -448,6 +512,12 @@ export class Bendy {
     const vp = (Hs.x.v * nx + Hs.y.v * ny) * -0.03 * this.feel.arms;
     const bow = Math.max(-26, Math.min(30, 2 * a + 3 + vp));
     const C = [S[0] + dx / 2 + nx * bow, S[1] + dy / 2 + ny * bow];
+    // A drawn pose's elbow (hands on the hips, a hand at the chin): the curve is pulled through it, still rubbery.
+    const ew = this.elw[i].x, eT = this.elT[i];
+    if (ew > 0.001 && eT) {
+      const E = this.at(eT[0], eT[1]), Ce = [2 * E[0] - (S[0] + H[0]) / 2, 2 * E[1] - (S[1] + H[1]) / 2], k = Math.min(1, ew);
+      C[0] += (Ce[0] - C[0]) * k + nx * vp * 0.5 * k; C[1] += (Ce[1] - C[1]) * k + ny * vp * 0.5 * k;
+    }
     // The sleeve ends inside the hand.
     const cx = H[0] - C[0], cy = H[1] - C[1], cd = Math.hypot(cx, cy) || 1;
     const Wr = [H[0] - (cx / cd) * R.r * 0.55, H[1] - (cy / cd) * R.r * 0.55];
@@ -466,9 +536,10 @@ export class Bendy {
     path(); ctx.strokeStyle = this.R.sleeve; ctx.lineWidth = this.R.w; ctx.stroke();
   }
   private hand(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, A: ReturnType<Bendy['arm']>, i: number) {
-    const R = this.R, [x, y] = A.H;
+    const R = this.R, [x, y] = A.H, sh = this.shape[i];
     ctx.fillStyle = R.skin;
-    if (this.open[i]) {
+    if (sh && sh !== 'open' && sh !== 'fist' && sh !== 'wave') { this.drawnHand(ctx, x, y, A.ang, A.sd, sh); return; }
+    if (sh === 'open' || sh === 'wave' || (!sh && this.open[i])) {
       // Open, the fingers fanned (a wave, a cheer), as the figure's waving hand.
       ctx.lineCap = 'round'; ctx.strokeStyle = R.skin; ctx.lineWidth = 17.5 * 0.74;
       const base = [x - Math.cos(A.ang) * 6, y - Math.sin(A.ang) * 6];
@@ -478,5 +549,43 @@ export class Bendy {
       });
       ctx.beginPath(); ctx.arc(base[0], base[1], R.r * 0.78, 0, Math.PI * 2); ctx.fill();
     } else { ctx.beginPath(); ctx.arc(x, y, R.r, 0, Math.PI * 2); ctx.fill(); }
+  }
+  /** The drawing's own hands (figure.ts `hand5`, the sheet he approved): a cupped palm, a point, a thumbs up, a raised
+   *  open hand, a flat palm. Its units are the figure's, a hand 25 across; `k` makes them box units. */
+  private drawnHand(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, x: number, y: number, ang: number, sd: number, sh: string) {
+    const R = this.R, k = R.r / 25, ux = Math.cos(ang), uy = Math.sin(ang);
+    const cap = (ax: number, ay: number, bx: number, by: number, w: number) => {
+      ctx.lineCap = 'round'; ctx.strokeStyle = R.skin; ctx.lineWidth = w * k;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    };
+    const rr = (X: number, Y: number, W: number, H: number, r: number) => {
+      ctx.beginPath();
+      if ((ctx as CanvasRenderingContext2D).roundRect) (ctx as CanvasRenderingContext2D).roundRect(X, Y, W, H, r);
+      else ctx.rect(X, Y, W, H);
+      ctx.fill();
+    };
+    ctx.save();
+    if (sh === 'cup') {
+      ctx.translate(x, y); ctx.rotate((sd * 8 * Math.PI) / 180); ctx.scale(k, k);
+      ctx.beginPath(); ctx.moveTo(-23, -9); ctx.quadraticCurveTo(-23, -13, -19, -13); ctx.lineTo(19, -13); ctx.quadraticCurveTo(23, -13, 23, -9);
+      ctx.quadraticCurveTo(23, 15, 0, 15); ctx.quadraticCurveTo(-23, 15, -23, -9); ctx.closePath(); ctx.fill();
+    } else if (sh === 'palm') {
+      ctx.translate(x, y - 6 * k); ctx.rotate((-sd * 10 * Math.PI) / 180); ctx.scale(k, k); rr(-31, -10, 62, 20, 10);
+    } else if (sh === 'thumb') {
+      const i = -sd;
+      cap(x + i * 11 * k, y - 8 * k, x + i * 8 * k, y - (25 + 20) * k, 17);
+      ctx.translate(x, y); ctx.scale(k, k); rr(-23, -17, 46, 40, 16);
+      ctx.strokeStyle = R.skinD ?? 'rgba(0,0,0,.18)'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      for (const yy of [2, 12]) { ctx.beginPath(); ctx.moveTo(-i * 20, yy); ctx.lineTo(i * 4, yy); ctx.stroke(); }
+    } else if (sh === 'point') {
+      const nx = -uy * sd, ny = ux * sd, top = ny < 0 ? 1 : -1, bx = x + nx * top * 9 * k, by = y + ny * top * 9 * k;
+      ctx.beginPath(); ctx.arc(x, y, R.r, 0, Math.PI * 2); ctx.fill();
+      cap(bx, by, bx + ux * 41 * k, by + uy * 41 * k, 16.7);
+    } else if (sh === 'raise') {
+      const tx = -sd * 0.94, ty = -0.34;
+      cap(x - ux * 6 * k, y - uy * 6 * k, x + ux * 20 * k, y + uy * 20 * k, 31);
+      cap(x - ux * 4 * k, y - uy * 4 * k, x - ux * 4 * k + tx * 17 * k, y - uy * 4 * k + ty * 17 * k, 13);
+    } else { ctx.beginPath(); ctx.arc(x, y, R.r, 0, Math.PI * 2); ctx.fill(); }
+    ctx.restore();
   }
 }

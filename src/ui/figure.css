@@ -254,3 +254,12 @@ html.reciting .fg:not(.cheer):not(.waving):not(.sleepy):not([class*='xp-']) .fg-
 /* Held in the right hand: only the free arm is played by the rig; the drawn right arm keeps the item. */
 .fg-lay.posing1 svg.fg .fg-ab { display: none; }
 .fg-lay .fg-rg .fg-j { position: absolute; inset: 0; display: block; }
+
+/* The bendy characters (actor.ts `bendyActor()`): the character is drawn by the character player on a canvas larger
+   than its box (room for a hop and raised arms); the still picture stands in until the first frame is drawn. */
+.fg-actor.fg-bendy > .fg-blay { aspect-ratio: 200 / 262; width: 100%; }
+.fg-blay > .fg-bc { position: absolute; display: block; pointer-events: none; opacity: 0; }
+.fg-bendy.in .fg-blay > .fg-bc { opacity: 1; }
+.fg-blay > svg.fg-bph { position: absolute; inset: 0; width: 100%; height: auto; }
+.fg-blay > :is(.fg-pl, .fg-mt) { z-index: 1; }
+.fg-blay > .fg-mt { z-index: 0; }

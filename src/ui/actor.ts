@@ -5,11 +5,15 @@
 // Speed (owner 2026-11-10, "it lags a little when I press the characters"): the whole-body moves (hop, lean, sink,
 // stretch, the breathing bob) and the ground shadow run on HTML layers around the SVG (`layer()`), which the
 // compositor moves without repainting anything; only the head, eyes and arms still move inside the drawing.
-import { FIG_CODE, XPS2, encode, faceGroup, figureSvg, normalize, parse, rides, type Xp } from './figure';
+import { FIG_CODE, XPS2, bendyData, encode, faceGroup, figureSvg, normalize, parse, rides, type Fig, type Xp } from './figure';
 import { h } from './dom';
 import { own, reduced } from './juice';
 import { sfx } from './sfx';
-import { acted, gesture, type Gesture } from './rig';
+import { ENERGY, acted, gesture, type Gesture } from './rig';
+import { BOLD_BOX, CALM_BOX } from './bendyBox';
+import { canWorker, forget, host, nextId, onCover, onIn, skipped } from './stageHost';
+import type { Cmd } from './bendyStage';
+import type { Msg } from './folkPlay';
 import { persona } from '../data/persona';
 import { hijriDate } from '../data/hijri';
 import { nightTimes } from '../data/nightCalm';
@@ -153,7 +157,11 @@ function twinkles(svg: SVGSVGElement): HTMLElement[] {
 /** Sets a pose class (cheer, waving, sleepy) on the character: on every layer of a layered one. */
 export function poseClass(root: Element, c: string, on: boolean) {
   root.querySelectorAll('svg.fg, .fg-lay').forEach((e) => e.classList.toggle(c, on));
+  // A bendy character holds it in its player (the arms up, a wave, dozing).
+  const bs = root.classList.contains('fg-bendy') ? [root] : [...root.querySelectorAll('.fg-bendy')];
+  for (const b of bs) holders.get(b)?.(c, on);
 }
+const holders = new WeakMap<Element, (c: string, on: boolean) => void>();
 
 // The mover's box is the drawing (200 × 262 view-box units), so view-box units become percentages.
 const ux = (n: number) => `${(n / 2).toFixed(2)}%`;
@@ -375,6 +383,7 @@ function listenForSurahs() {
 export function actor(cls = '', code: string | null = myFigureCode(), o: { ride?: boolean } = {}): Actor | null {
   const f = parse(code);
   if (!f) return null;
+  if (bendyOn() && !(o.ride && rides(f))) return bendyActor(cls, code!, f);
   const el = h('span', { class: `fg-actor ${cls}`, 'aria-hidden': 'true' });
   // Each actor's eyes dart on their own clock, so two characters side by side never look round together.
   el.style.setProperty('--dart', `${(-Math.random() * 11.6).toFixed(2)}s`);
@@ -499,6 +508,179 @@ export function actor(cls = '', code: string | null = myFigureCode(), o: { ride?
     let seen = false, tries = 0;
     next();
   }
+  return api;
+}
+
+// --- the bendy actor ------------------------------------------------------------------------------------------------
+// Owner pick 2026-12-01 ("Ours: bold moments, calm everyday"): every character moves like rubber, played by the
+// character player in a worker (bendyStage.ts in folkPlay.ts `player()`, shared with the Learn path's people through
+// stageHost.ts). The page keeps only what is not the character: its animal, the light behind it, the level's light, the
+// zzz; it sizes the canvas, says when it is on screen and what to do. Before the first frame is drawn the still picture
+// stands in its place. A rider (in the saddle), reduced motion, a browser that cannot hand a canvas to a worker, and
+// `localStorage.bendy = off` keep the drawn actor above.
+/** Characters in the big moments: the hop and the cheer at full strength (bendy.ts POSED). */
+const BOLD = /\b(cel-actor|sf-actor|rkm-actor|rkm-duo-a|hv-actor|ul-actor)\b/;
+export function bendyOn(): boolean {
+  if (typeof window === 'undefined' || reduced() || !canWorker()) return false;
+  try { if (localStorage.getItem('bendy') === 'off') return false; } catch { /* ignore */ }
+  return true;
+}
+// One observer for every bendy character: on screen or not (the player draws only those on screen), and the ones gone
+// from the page dropped (looked for at each change and every few seconds while any are alive).
+interface BLive { el: HTMLElement; id: number; added: boolean; was: boolean; io: boolean; on: boolean }
+/** Tells the player whether `y` is to be drawn: on screen and not in skipped content (a kept screen, under a moment). */
+function bSay(y: BLive) {
+  const on = y.io && y.el.isConnected && !skipped(y.el);
+  if (on === y.on) return;
+  y.on = on;
+  if (y.added) host()({ t: 'see', id: y.id, on });
+}
+const bLive = new Map<HTMLElement, BLive>();
+let bSeen: IntersectionObserver | null = null, bSweep = 0, bCoverOn = false;
+function bWatch(x: BLive) {
+  bLive.set(x.el, x);
+  bSeen ??= new IntersectionObserver((es) => {
+    for (const e of es) {
+      const y = bLive.get(e.target as HTMLElement);
+      if (!y) continue;
+      y.io = e.isIntersecting;
+      bSay(y);
+    }
+  });
+  bSeen.observe(x.el);
+  if (!bCoverOn) { bCoverOn = true; onCover(() => bLive.forEach(bSay)); }
+  if (!bSweep) bSweep = window.setInterval(() => {
+    for (const y of bLive.values()) {
+      if (y.el.isConnected) { y.was = true; continue; }
+      // Made but not placed yet: wait; placed once and gone: dropped.
+      if (!y.was) continue;
+      bLive.delete(y.el); bSeen!.unobserve(y.el); forget(y.id);
+      if (y.added) host()({ t: 'drop', id: y.id });
+    }
+    if (!bLive.size) { clearInterval(bSweep); bSweep = 0; }
+  }, 4000);
+}
+/** The still look for the moment before the player's first frame: the character as drawn (no animal, no light). */
+function stillLook(f: Fig): SVGSVGElement | null {
+  const t = document.createElement('template');
+  t.innerHTML = figureSvg(f, { still: true });
+  const svg = t.content.querySelector<SVGSVGElement>('svg.fg');
+  if (!svg) return null;
+  for (const e of [...svg.children]) if (!PLAIN.test(e.tagName) && !e.matches('.fg-act, .fg-shadow')) e.remove();
+  svg.classList.add('fg-bph');
+  svg.setAttribute('aria-hidden', 'true'); svg.removeAttribute('role'); svg.removeAttribute('aria-label');
+  return svg;
+}
+function bendyActor(cls: string, code: string, f: Fig): Actor {
+  const el = h('span', { class: `fg-actor fg-bendy ${cls}`, 'aria-hidden': 'true' });
+  const bold = BOLD.test(cls);
+  const box = bold ? BOLD_BOX : CALM_BOX;
+  // What the page keeps: its animal (in front or a mount behind) and the light behind it, on layers as always.
+  const tpl = document.createElement('template');
+  tpl.innerHTML = figureSvg(f, { actor: true });
+  const svg = tpl.content.querySelector<SVGSVGElement>('svg.fg')!;
+  const petG = svg.querySelector(':scope > .fg-pet'), mountG = svg.querySelector(':scope > .fg-mount');
+  const pet = petG ? animalLayer(svg, petG, 'fg-pl') : null;
+  const mount = mountG ? animalLayer(svg, mountG, 'fg-mt') : null;
+  const back = backLayers(svg);
+  const kid = svg.classList.contains('fg-k');
+  const ph = stillLook(f);
+  const cv = h('canvas', { class: 'fg-bc' }) as HTMLCanvasElement;
+  cv.style.cssText = `left:${(box[0] / 2).toFixed(2)}%;top:${(box[1] / 2.62).toFixed(2)}%;width:${(box[2] / 2).toFixed(2)}%;height:${(box[3] / 2.62).toFixed(2)}%`;
+  const lay = h('span', { class: `fg-lay fg-blay${kid ? ' kid' : ''}` }, ...back);
+  if (mount) lay.append(mount);
+  if (ph) lay.append(ph);
+  lay.append(cv);
+  if (pet) lay.append(pet);
+  el.append(lay);
+  rest(el);
+  const mine = code === myFigureCode();
+  const per = mine ? persona() : 'calm';
+  const id = nextId();
+  const x: BLive = { el, id, added: false, was: false, io: false, on: false };
+  let pending: Msg[] = [];
+  const send = (m: Msg) => { if (x.added) host()(m); else { pending.push(m); if (pending.length > 12) pending = pending.slice(-12); } };
+  onIn(id, () => { el.classList.add('in'); ph?.remove(); });
+  // Sized once it is on the page (the canvas at the screen's pixels; never more than ~1.1 million of them), and again
+  // when its size changes by more than a tenth.
+  let size = 0;
+  const sizeOf = (w: number) => {
+    const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    let px = (w * dpr) / 200;
+    const area = box[2] * box[3] * px * px;
+    if (area > 1.1e6) px *= Math.sqrt(1.1e6 / area);
+    return { px, w: Math.max(1, Math.round(box[2] * px)), h: Math.max(1, Math.round(box[3] * px)) };
+  };
+  const ro = new ResizeObserver((es) => {
+    const w = es[es.length - 1].contentRect.width;
+    if (!w || !el.isConnected) return;
+    if (!x.added) {
+      const z = sizeOf(w);
+      size = w;
+      cv.width = z.w; cv.height = z.h;
+      let target: OffscreenCanvas;
+      try { target = cv.transferControlToOffscreen(); } catch { ro.disconnect(); return; }
+      host()({ t: 'addb', id, canvas: target, px: z.px, code, info: bendyData(f), bold, feel: per, e: ENERGY[per], box, still: false, phase: Math.random() * 20 }, [target]);
+      x.added = true;
+      host()({ t: 'see', id, on: x.on });
+      for (const m of pending.splice(0)) host()(m);
+    } else if (Math.abs(w - size) / size > 0.1) {
+      size = w;
+      const z = sizeOf(w);
+      host()({ t: 'size', id, px: z.px, w: z.w, h: z.h });
+    }
+  });
+  ro.observe(lay);
+  bWatch(x);
+  holders.set(el, (c, on) => send({ t: 'hold', id, c, on }));
+  const quiet = () => document.documentElement.classList.contains('reciting');
+  const cmd = (c: Cmd) => send({ t: 'g', id, c: { e: ENERGY[per], ...c } });
+  const face = (xp: Xp | null, ms = 1600) => send({ t: 'face', id, xp, ms });
+  /** A feeling (its animal answers too); during a recitation only a nod (the character is listening). */
+  const feel = (g: Gesture) => {
+    if (quiet()) { cmd({ g: 'nod' }); return; }
+    const a = mine ? acted(g, per) : g;
+    cmd({ g: a });
+    animalsReact(el, a, a === 'cheer' || a === 'excited' ? 1.3 : 1);
+  };
+  const api: Actor = {
+    el,
+    hop(k = 0.5) {
+      if (quiet()) { cmd({ g: 'nod' }); return; }
+      // In a big moment a big hop is the posed one (a deep crouch, a stretched launch, a splat); taps stay small.
+      cmd(bold && k >= 0.8 ? { g: 'boldhop', ms: 1250 } : { g: 'hop', k: bold ? Math.min(1, k * 1.25) : k, ms: 480 + 160 * k });
+      if (k >= 0.1) animalsReact(el, 'hop', Math.min(1.4, (10 + 22 * k) / 24));
+    },
+    cheer(ms = 1900) {
+      cmd(bold ? { g: 'boldcheer', ms: Math.max(1600, ms) } : { g: 'cheer' });
+      animalsReact(el, 'cheer', 1.3);
+      sparkle(el, 10, 0.3);
+    },
+    wave(ms = 2200) { if (quiet()) { cmd({ g: 'nod' }); return; } cmd({ g: 'wave', ms }); animalsReact(el, 'wave', 1); },
+    lean: (dir) => cmd({ g: 'lean', dir, ms: 700 }),
+    sink: () => cmd({ g: 'sink', ms: 1600 }),
+    nod: () => cmd({ g: 'nod', ms: 560 }),
+    glance: (dir = Math.random() < 0.5 ? -1 : 1) => cmd({ g: 'glance', dir, ms: 1300 }),
+    stretch: () => feel('sleepy'),
+    face,
+    happy: () => feel('happy'),
+    encourage: () => feel('encourage'),
+    proud: () => feel('proud'),
+    think: () => feel('think'),
+    surprised: () => feel('surprised'),
+    salam: () => feel('salam'),
+    dua: () => feel('dua'),
+    grateful: () => feel('grateful'),
+    shy: () => feel('shy'),
+    determined: () => feel('determined'),
+    excited: () => feel('excited'),
+    relief: () => feel('relief'),
+    welcome: () => feel('welcome'),
+    listen() { cmd({ g: 'listen' }); },
+  };
+  acts.set(el, api);
+  listenForSurahs();
+  if (typeof WeakRef !== 'undefined') live.add(new WeakRef(el));
   return api;
 }
 

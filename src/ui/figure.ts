@@ -1890,6 +1890,31 @@ export function bendyRig(f: Fig) {
     face: [100, P.hy + 7 * K, 51 * K],
   };
 }
+/** One arm's place in a feeling's pose for the bendy player (box units): the hand, the elbow when the drawing names one,
+ *  the hand's shape and whether the arm crosses in front of the body. */
+export interface BendyArm { H: number[]; E: number[] | null; hand: string; front: boolean }
+/** Everything the bendy player needs to know about a character besides its pictures (bendyActor.ts): its rig, each
+ *  feeling's arms (only the free left arm's when something is held in the right hand), and what it holds. */
+export function bendyData(f: Fig) {
+  const P = plan(f), rig = bendyRig(f);
+  const held = f.hold > 0 && f.hold !== 4, one = held && oneHand(f);
+  const kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
+  const map = (x: number, y: number) => toBox(P, [x * kx, P.top + (y - 58) * ky]);
+  const poses: Record<string, (BendyArm | null)[]> = {};
+  if (!held || one) {
+    for (const name of Object.keys(POSES) as PoseName[]) {
+      poses[name] = [-1, 1].map((sd) => {
+        const T = poseTarget(name, sd, one);
+        if (!T) return null;
+        return { H: map(T.x, T.y), E: T.elbow ? map(T.elbow[0], T.elbow[1]) : null, hand: T.hand ?? 'fist', front: !!T.front };
+      });
+    }
+  }
+  return {
+    rig: { ...rig, skinD: SKIN[f.skin][1] }, poses, hold: (held ? (one ? 'one' : 'two') : 'none') as 'none' | 'one' | 'two',
+    sit: f.pose === 1, rides: rides(f), faces: POSE_FACE as Record<string, string>,
+  };
+}
 /** A pose's jointed arms, for rig.ts (made the first time a pose plays on a character). `one`: only the free left
  *  arm acts (something is held in the right hand, which stays as drawn). */
 export function poseRig(f: Fig, name: PoseName, one = false): PoseRig {

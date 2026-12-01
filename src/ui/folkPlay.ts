@@ -6,6 +6,8 @@
 // hops with squash and stretch, poses that pop in, and bursts of sparkles or hearts — all timed from the clock. No DOM
 // here: it works in a worker.
 
+import { BendyStage, FEELS, type BendyInfo, type Cmd, type Region } from './bendyStage';
+
 /** The player's box in the drawing's units: the character's 200 × 262 box with room round it for raised arms. */
 export const VB = { x: -45, y: -32, w: 290, h: 308 } as const;
 /** A part's picture: a bitmap (made in the drawing worker), or a canvas where it was drawn on the page. */
@@ -823,9 +825,18 @@ export type Msg =
   | { t: 'run'; on: boolean }
   | { t: 'drop'; id: number }
   | { t: 'stat' }
-  | { t: 'load'; n: number };
+  | { t: 'load'; n: number }
+  // The bendy characters (bendyStage.ts, actor.ts `bendyActor()`): each on its own canvas, on screen or not by itself
+  // (`see`), running under a moment too (only `vis`, the page hidden, stops them).
+  | { t: 'addb'; id: number; canvas: OffscreenCanvas | HTMLCanvasElement; px: number; code: string; info: BendyInfo; bold: boolean; feel: string; e: number; box: Region; still: boolean; phase: number }
+  | { t: 'see'; id: number; on: boolean }
+  | { t: 'g'; id: number; c: Cmd }
+  | { t: 'face'; id: number; xp: string | null; ms: number }
+  | { t: 'hold'; id: number; c: string; on: boolean }
+  | { t: 'size'; id: number; px: number; w: number; h: number }
+  | { t: 'vis'; on: boolean };
 /** The player's own frame times since the last `stat` (the smoothness meter, benches). */
-export interface Stat { frames: number; slow: number; worst: number; ms: number }
+export interface Stat { frames: number; slow: number; worst: number; ms: number; work?: number; wmax?: number }
 /** What the player tells the page: its frame times, and that a person's first picture is on their canvas. */
 export type Out = { t: 'stat'; s: Stat } | { t: 'in'; id: number };
 /** A request to the drawing worker (folkDraw.ts `pieces()`); `base` = a resting look, drawn before the rest. */
@@ -836,15 +847,17 @@ export function player(later: (f: (t: number) => void) => unknown, report: (o: O
   const pieces = new Map<string, Piece['p']>();
   const asked = new Set<string>();
   const folk = new Map<number, { f: Folk; still: boolean; drawn: boolean; in: boolean }>();
-  let shown = new Set<number>(), running = true, busy = false, quiet = false;
+  const stages = new Map<number, { s: BendyStage; still: boolean; drawn: boolean; in: boolean; on: boolean }>();
+  let shown = new Set<number>(), running = true, vis = true, busy = false, quiet = false;
   let last = 0, st: Stat = { frames: 0, slow: 0, worst: 0, ms: 0 };
   /** Benches: each frame drawn `rep` times over, as a phone that many times slower would take. */
   let rep = 1;
   const frame = (now: number) => {
     busy = false;
+    const w0 = performance.now();
     if (last) { const d = now - last; st.frames++; st.ms += d; if (d > 20) st.slow++; if (d > st.worst) st.worst = d; }
     let more = false;
-    for (const id of shown) {
+    if (running && vis) for (const id of shown) {
       const x = folk.get(id);
       if (!x) continue;
       let ok: boolean;
@@ -852,15 +865,34 @@ export function player(later: (f: (t: number) => void) => unknown, report: (o: O
       else { ok = x.f.draw(now); for (let i = 1; i < rep; i++) x.f.draw(now); more = true; }
       if (ok && !x.in) { x.in = true; report({ t: 'in', id }); }
     }
-    if (more && running) { busy = true; last = now; later(frame); } else last = 0;
+    if (vis) for (const [id, x] of stages) {
+      if (!x.on) continue;
+      let ok: boolean;
+      if (x.still) { if (!x.drawn) x.drawn = x.s.draw(now, true); ok = x.drawn; if (!ok) more = true; }
+      else { ok = x.s.draw(now); for (let i = 1; i < rep; i++) x.s.draw(now, false, true); more = true; }
+      if (ok && !x.in) { x.in = true; report({ t: 'in', id }); }
+    }
+    const wk = performance.now() - w0;
+    st.work = (st.work ?? 0) + wk; if (wk > (st.wmax ?? 0)) st.wmax = wk;
+    if (more) { busy = true; last = now; later(frame); } else last = 0;
   };
-  const go = () => { if (!busy && running && shown.size) { busy = true; later(frame); } };
+  const go = () => {
+    if (busy || !vis) return;
+    if ((running && shown.size) || [...stages.values()].some((x) => x.on)) { busy = true; later(frame); }
+  };
   const ask = (code: string, plan: Plan, px: number, still: boolean) => needs(plan).slice(0, still ? 1 : undefined).forEach(([pose, face, which], i) => {
     const want = [...which].filter((k) => !asked.has(key(code, k, pose, face, px))).join('');
     if (!want) return;
     for (const k of want) asked.add(key(code, k, pose, face, px));
     build({ code, pose, face, want, px, base: i === 0 });
   });
+  /** One request from a bendy character, less what was asked before. */
+  const askB = (r: Req) => {
+    const want = [...r.want].filter((k) => !asked.has(key(r.code, k, r.pose, r.face, r.px))).join('');
+    if (!want) return;
+    for (const k of want) asked.add(key(r.code, k, r.pose, r.face, r.px));
+    build({ ...r, want });
+  };
   return (d: Msg) => {
     if (d.t === 'add') {
       const plan = PLANS[d.plan] ?? PLANS.tasbih;
@@ -868,16 +900,27 @@ export function player(later: (f: (t: number) => void) => unknown, report: (o: O
       f.quiet = quiet;
       folk.set(d.id, { f, still: d.still, drawn: false, in: false });
       ask(d.code, plan, d.px, d.still);
+    } else if (d.t === 'addb') {
+      const s = new BendyStage(d.canvas, d.px, d.code, d.info, d.bold, FEELS[d.feel as keyof typeof FEELS] ?? FEELS.calm, d.e, d.box, (k) => pieces.get(k), askB, d.phase);
+      s.quiet = quiet;
+      stages.set(d.id, { s, still: d.still, drawn: false, in: false, on: false });
     } else if (d.t === 'pieces') {
       for (const x of d.list) pieces.set(x.key, x.p);
       for (const x of folk.values()) x.drawn = false;
+      for (const x of stages.values()) x.drawn = false;
     } else if (d.t === 'show') shown = new Set(d.ids);
+    else if (d.t === 'see') { const x = stages.get(d.id); if (x) x.on = d.on; }
+    else if (d.t === 'g') stages.get(d.id)?.s.play(d.c, performance.now());
+    else if (d.t === 'face') stages.get(d.id)?.s.face(d.xp, d.ms, performance.now());
+    else if (d.t === 'hold') { const x = stages.get(d.id); if (x) { x.s.hold(d.c, d.on); x.drawn = false; } }
+    else if (d.t === 'size') { const x = stages.get(d.id); if (x) { x.s.resize(d.px, d.w, d.h); x.drawn = false; x.in = false; } }
     else if (d.t === 'tap') folk.get(d.id)?.f.tap(performance.now());
-    else if (d.t === 'quiet') { quiet = d.on; for (const x of folk.values()) { x.f.quiet = d.on; x.drawn = false; } }
+    else if (d.t === 'quiet') { quiet = d.on; for (const x of folk.values()) { x.f.quiet = d.on; x.drawn = false; } for (const x of stages.values()) { x.s.quiet = d.on; x.drawn = false; } }
     else if (d.t === 'run') running = d.on;
+    else if (d.t === 'vis') vis = d.on;
     else if (d.t === 'stat') { report({ t: 'stat', s: st }); st = { frames: 0, slow: 0, worst: 0, ms: 0 }; }
     else if (d.t === 'load') rep = Math.max(1, Math.min(20, d.n | 0));
-    else { folk.delete(d.id); shown.delete(d.id); }
+    else { folk.delete(d.id); shown.delete(d.id); stages.delete(d.id); }
     go();
   };
 }

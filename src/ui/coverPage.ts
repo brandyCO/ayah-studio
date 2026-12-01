@@ -17,6 +17,7 @@ export function coverPage(sheet: Element, delay = 380): () => void {
       c.classList.add('page-off');
       covered.push(c);
     }
+    dispatchEvent(new Event('stage-cover'));
   }, delay);
   let done = false;
   return () => {
@@ -29,7 +30,7 @@ export function coverPage(sheet: Element, delay = 380): () => void {
     const was = covered.length;
     for (const c of covered) c.classList.remove('page-off');
     covered = [];
-    if (was) dispatchEvent(new Event('page-uncovered'));
+    if (was) { dispatchEvent(new Event('page-uncovered')); dispatchEvent(new Event('stage-cover')); }
   };
 }
 
