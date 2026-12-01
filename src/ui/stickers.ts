@@ -34,19 +34,24 @@ async function sticker(code: string, pose: PoseName | 'cheer', phrase: string): 
   c.width = S; c.height = S;
   const g = c.getContext('2d')!;
   const ch = 388, cw = (ch * 200) / 262, x = (S - cw) / 2, y = 10;
-  // The white sticker edge: the character's silhouette in white, drawn round it.
+  // The white sticker edge: the character's silhouette in white, spread round it on its own layer, then that layer
+  // drawn once with a soft shadow (one blur per sticker, light on slow phones).
   const sil = document.createElement('canvas');
   sil.width = S; sil.height = S;
   const sg = sil.getContext('2d')!;
   sg.drawImage(pic, x, y, cw, ch);
   sg.globalCompositeOperation = 'source-in';
   sg.fillStyle = '#fff'; sg.fillRect(0, 0, S, S);
+  const edge = document.createElement('canvas');
+  edge.width = S; edge.height = S;
+  const eg = edge.getContext('2d')!;
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; eg.drawImage(sil, Math.cos(a) * 9, Math.sin(a) * 9); }
   g.save();
   g.shadowColor = 'rgba(30,20,60,.28)'; g.shadowBlur = 10; g.shadowOffsetY = 4;
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; g.drawImage(sil, Math.cos(a) * 9, Math.sin(a) * 9); }
+  g.drawImage(edge, 0, 0);
   g.restore();
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; g.drawImage(sil, Math.cos(a) * 9, Math.sin(a) * 9); }
   g.drawImage(pic, x, y, cw, ch);
+  sil.width = edge.width = 0;
   // The phrase in chunky Arabic with a white edge.
   g.direction = 'rtl'; g.textAlign = 'center'; g.lineJoin = 'round';
   g.font = '800 58px ArabicUI, "Noto Sans Arabic", system-ui, sans-serif';
@@ -54,7 +59,6 @@ async function sticker(code: string, pose: PoseName | 'cheer', phrase: string): 
   g.shadowColor = 'rgba(30,20,60,.28)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
   g.lineWidth = 18; g.strokeStyle = '#fff'; g.strokeText(phrase, S / 2, 482, 486);
   g.restore();
-  g.lineWidth = 18; g.strokeStyle = '#fff'; g.strokeText(phrase, S / 2, 482, 486);
   g.fillStyle = '#4a2f8f'; g.fillText(phrase, S / 2, 482, 486);
   return c;
 }
@@ -105,7 +109,7 @@ export function openStickers(code: string) {
       cell.replaceChildren(c);
       cell.disabled = false;
       cell.onclick = () => { haptic(8); cell.animate?.([{ scale: 1 }, { scale: 0.9 }, { scale: 1.04 }, { scale: 1 }], { duration: 360, easing: 'ease-out' }); void shareSticker(c, id); };
-    }).catch(() => cell.remove()).finally(() => requestAnimationFrame(next));
+    }).catch(() => cell.remove()).finally(() => setTimeout(next, 30));
   };
-  requestAnimationFrame(next);
+  setTimeout(next, 120);
 }
