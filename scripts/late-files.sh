@@ -17,7 +17,7 @@ if [ "${2:-}" = fonts ]; then
     p=$(basename "$f" .woff2); p=${p#p}
     if [ "$p" -gt 3 ]; then rm -f "$f"; fi
   done
-  left=$(ls "$dist"/fonts/qcf-v2/p*.woff2 | wc -l)
+  left=$(ls "$dist"/fonts/qcf-v2/p*.woff2 | wc -l | tr -d " ")
   [ "$left" = 3 ] || { echo "::error::Expected 3 mushaf page fonts left in the app, found $left."; exit 1; }
 fi
 [ -f "$dist/data/hadith/en.json" ] && [ -f "$dist/data/hadith/ar.json" ] && [ -f "$dist/data/en-sahih.json" ] \
