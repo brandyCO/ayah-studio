@@ -1,0 +1,207 @@
+package com.brandyco.ayahstudio;
+
+import android.graphics.Color;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.AnimationUtils;
+import android.webkit.WebView;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The native stage (src/native/stage.ts): the page asks for a character or the streak flame in a place it left empty,
+ * and StageView draws it there over the page. Pictures are decoded here, off the main thread; everything that touches
+ * the view runs on the main thread. Places come in CSS pixels of the page and become the view's pixels here.
+ */
+@CapacitorPlugin(name = "Stage")
+public class StagePlugin extends Plugin {
+    private StageView stage;
+
+    private interface UI { void run(StageView s, long now); }
+    private void ui(PluginCall call, UI f) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                StageView s = view();
+                if (s != null) { f.run(s, AnimationUtils.currentAnimationTimeMillis()); s.kick(); }
+                call.resolve();
+            } catch (Exception e) { call.reject(String.valueOf(e)); }
+        });
+    }
+
+    /** The stage, laid over the page the first time it is needed. */
+    private StageView view() {
+        if (stage != null && stage.getParent() != null) return stage;
+        WebView web = getBridge().getWebView();
+        if (web == null || !(web.getParent() instanceof ViewGroup)) return null;
+        ViewGroup parent = (ViewGroup) web.getParent();
+        stage = new StageView(getContext());
+        stage.setBackgroundColor(Color.TRANSPARENT);
+        parent.addView(stage, parent.indexOfChild(web) + 1, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return stage;
+    }
+
+    /** CSS pixels of the page → this view's pixels: [x, y, w, h]. */
+    private float[] place(StageView s, JSONObject r, float dpr) {
+        int[] a = new int[2], b = new int[2];
+        View web = getBridge().getWebView();
+        web.getLocationInWindow(a);
+        s.getLocationInWindow(b);
+        return new float[] {
+            (float) r.optDouble("x") * dpr + a[0] - b[0], (float) r.optDouble("y") * dpr + a[1] - b[1],
+            (float) r.optDouble("w") * dpr, (float) r.optDouble("h") * dpr };
+    }
+
+    @PluginMethod
+    public void clear(PluginCall call) {
+        ui(call, (s, now) -> { s.figures.clear(); s.flames.clear(); s.lib.clear(); });
+    }
+
+    @PluginMethod
+    public void actor(PluginCall call) {
+        int id = call.getInt("id", 0);
+        boolean kid = Boolean.TRUE.equals(call.getBoolean("kid", false));
+        String scope = call.getString("scope", "");
+        ui(call, (s, now) -> s.figures.put(id, new StageFigure(s, kid, scope, now)));
+    }
+
+    @PluginMethod
+    public void parts(PluginCall call) {
+        String scope = call.getString("scope", "") + "|";
+        JSArray list = call.getArray("list");
+        // Decoded here, off the main thread.
+        final List<String> keys = new ArrayList<>();
+        final List<Object> vals = new ArrayList<>();
+        if (list != null) for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o == null) continue;
+            String key = o.optString("key");
+            keys.add(key);
+            vals.add(StageFigure.read(key, o.optJSONObject("part")));
+        }
+        ui(call, (s, now) -> {
+            for (int i = 0; i < keys.size(); i++) s.lib.put(scope + keys.get(i), vals.get(i));
+            for (StageFigure f : s.figures.values()) f.changed();
+        });
+    }
+
+    @PluginMethod
+    public void gesture(PluginCall call) {
+        String key = call.getString("scope", "") + "|g|" + call.getString("key", "");
+        JSObject g = call.getObject("g");
+        if (g == null) { call.resolve(); return; }
+        final StageFigure.Gesture x = StageFigure.gesture(g);
+        ui(call, (s, now) -> s.lib.put(key, x));
+    }
+
+    @PluginMethod
+    public void show(PluginCall call) {
+        int id = call.getInt("id", 0);
+        JSObject r = call.getObject("rect");
+        float dpr = call.getFloat("dpr", 1f), dx = call.getFloat("dx", 0f), delay = call.getFloat("delay", 0f), ms = call.getFloat("ms", 0f);
+        ui(call, (s, now) -> {
+            StageFigure f = s.figures.get(id);
+            if (f == null || r == null) return;
+            float[] p = place(s, r, dpr);
+            f.show(p[0], p[1], p[2], dx * dpr, delay, ms, now);
+        });
+    }
+
+    @PluginMethod
+    public void move(PluginCall call) {
+        int id = call.getInt("id", 0);
+        JSObject r = call.getObject("rect");
+        float dpr = call.getFloat("dpr", 1f);
+        ui(call, (s, now) -> {
+            StageFigure f = s.figures.get(id);
+            if (f == null || r == null) return;
+            float[] p = place(s, r, dpr);
+            f.move(p[0], p[1], p[2]);
+        });
+    }
+
+    @PluginMethod
+    public void hide(PluginCall call) {
+        int id = call.getInt("id", 0);
+        float dx = call.getFloat("dx", 0f), ms = call.getFloat("ms", 0f);
+        float dpr = getContext().getResources().getDisplayMetrics().density;
+        ui(call, (s, now) -> {
+            StageFigure f = s.figures.get(id);
+            if (f == null) return;
+            if (ms <= 0) s.figures.remove(id); else f.hide(dx * dpr, ms, now);
+        });
+    }
+
+    @PluginMethod
+    public void act(PluginCall call) {
+        int id = call.getInt("id", 0);
+        String a = call.getString("a", "");
+        JSObject o = call.getData();
+        ui(call, (s, now) -> { StageFigure f = s.figures.get(id); if (f != null) f.act(a, o, now); });
+    }
+
+    private static int color(JSONObject o, String k) {
+        try { return Color.parseColor(o.optString(k, "#000000")); } catch (Exception e) { return Color.BLACK; }
+    }
+
+    @PluginMethod
+    public void flame(PluginCall call) {
+        int id = call.getInt("id", 0);
+        JSObject r = call.getObject("rect"), look = call.getObject("look");
+        float dpr = call.getFloat("dpr", 1f);
+        boolean face = Boolean.TRUE.equals(call.getBoolean("face", false));
+        String grey = call.getString("grey", "#c9c9c9"), greyIn = call.getString("greyIn", "#e9e9e9");
+        ui(call, (s, now) -> {
+            if (r == null || look == null) return;
+            StageFlame.Look fire = new StageFlame.Look();
+            fire.rim = color(look, "rim"); fire.top = color(look, "top"); fire.bottom = color(look, "bottom");
+            fire.inTop = color(look, "inTop"); fire.inBottom = color(look, "inBottom"); fire.core = color(look, "core");
+            StageFlame.Look g = new StageFlame.Look();
+            int gr, gi;
+            try { gr = Color.parseColor(grey); } catch (Exception e) { gr = 0xffc9c9c9; }
+            try { gi = Color.parseColor(greyIn); } catch (Exception e) { gi = 0xffe9e9e9; }
+            g.rim = gr; g.top = gi; g.bottom = gi; g.inTop = gr; g.inBottom = gr; g.core = Color.WHITE;
+            StageFlame f = new StageFlame(fire, g, face, now);
+            float[] p = place(s, r, dpr);
+            f.x = p[0]; f.y = p[1]; f.w = p[2]; f.h = p[3];
+            s.flames.put(id, f);
+        });
+    }
+
+    @PluginMethod
+    public void flameAt(PluginCall call) {
+        int id = call.getInt("id", 0);
+        float t = call.getFloat("t", 0f);
+        ui(call, (s, now) -> { StageFlame f = s.flames.get(id); if (f != null) f.at(t, now); });
+    }
+
+    @PluginMethod
+    public void flameOff(PluginCall call) {
+        int id = call.getInt("id", 0);
+        float ms = call.getFloat("ms", 0f);
+        ui(call, (s, now) -> { StageFlame f = s.flames.get(id); if (f != null) { if (ms <= 0) s.flames.remove(id); else f.off(ms, now); } });
+    }
+
+    @PluginMethod
+    public void stat(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSObject o = new JSObject();
+            StageView s = stage;
+            o.put("frames", s != null ? s.frames : 0);
+            o.put("slow", s != null ? s.slow : 0);
+            o.put("worst", s != null ? s.worst : 0);
+            o.put("ms", s != null ? s.ms : 0);
+            if (s != null) { s.frames = 0; s.slow = 0; s.worst = 0; s.ms = 0; }
+            call.resolve(o);
+        });
+    }
+}

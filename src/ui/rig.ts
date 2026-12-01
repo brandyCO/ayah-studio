@@ -408,3 +408,7 @@ export function stop(root: Element) {
   p.done();
   playing.delete(root);
 }
+
+/** What the native player (src/native/stageActor.ts) needs to play the same feelings on Android: the scripts, the
+ *  personalities' energy, the body springs and the arms' clock, exactly as above. */
+export const rigKit = { SCRIPTS, ENERGY, simulate, armPath, RET, AFPS, FPS };

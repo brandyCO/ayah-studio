@@ -17,6 +17,7 @@ import { isMilestone, milestoneScene } from './milestone';
 import './cel.css';
 import './streakMoment.css';
 import { drawFire, themeFire, type Shape } from './flatFire';
+import { argb, call, dpr as pageDpr, rectOf, stageId, stageOn } from '../native/stage';
 
 export type WeekState = 'lit' | 'frozen' | 'revived' | 'today' | 'missed' | 'future';
 export interface WeekDay { day: string; state: WeekState; label: string }
@@ -80,6 +81,8 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
   return new Promise((resolve) => {
     const frames = still ? null : fpsStart('Streak');
     let closed = false, raf = 0, t0 = 0, last = 0;
+    /** Android draws the flame itself (src/native/stage.ts): the page keeps the number, words, week and sounds. */
+    let nativeId = 0;
     const opened = performance.now();
     const close = () => {
       if (closed) return;
@@ -90,6 +93,7 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
       window.removeEventListener('hashchange', close);
       window.removeEventListener('resize', size);
       el.classList.add('out');
+      if (nativeId) call('flameOff', { id: nativeId, ms: still ? 0 : 280 });
       holdPage(false);
       setTimeout(() => { el.remove(); resolve(); }, still ? 0 : 280);
     };
@@ -144,6 +148,7 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
       skipped = true;
       for (const b of beats) if (!b.done) { b.done = true; b.run(true); }
       t0 = performance.now() - B.ok - 600;
+      if (nativeId) call('flameAt', { id: nativeId, t: B.ok + 600 });
     };
     el.addEventListener('click', (e) => {
       if (e.target === ok) return;
@@ -280,11 +285,19 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
       draw(B.settle + 4000, 0);
       return;
     }
+    if (stageOn()) {
+      nativeId = stageId();
+      call('flame', { id: nativeId, rect: rectOf(cv), dpr: pageDpr(), face,
+        look: Object.fromEntries(Object.entries(FIRE).map(([k, v]) => [k, argb(v)])), grey: argb(grey), greyIn: argb(greyIn) });
+      cv.style.visibility = 'hidden';
+    }
     const frame = (time: number) => {
       if (closed) return;
       if (!t0) t0 = time;
       const tt = time - t0;
       for (const b of beats) if (!b.done && tt >= b.at) { b.done = true; b.run(false); }
+      // The beats stay here (sounds, the number, the week); the flame is Android's.
+      if (nativeId) { last = time; raf = requestAnimationFrame(frame); return; }
       draw(tt, Math.min(0.05, (time - (last || time)) / 1000));
       last = time;
       raf = requestAnimationFrame(frame);

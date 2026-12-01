@@ -3,6 +3,8 @@
 const DEFAULTS = {
   /** Tafsir beside the translation (G4): on since 2026-11-24 (owner: "do what Tarteel does"). */
   tafsir: true,
+  /** Characters and moments drawn by Android itself (src/native/stage.ts; owner test 2026-12-01). Android only. */
+  nativeAnim: true,
 };
 export type Feature = keyof typeof DEFAULTS;
 

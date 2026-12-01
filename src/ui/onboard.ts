@@ -21,6 +21,8 @@ import { goalText } from './goalName';
 import { icon } from './icons';
 import { sfx } from './sfx';
 import { saveWhy, tailor, WHY_IC, WHYS, type Why } from './firstSteps';
+import { stageOn } from '../native/stage';
+import { stageActor, warmFeelings, type StageActor } from '../native/stageActor';
 
 type Screen = 'hi' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'heard' | 'heardSay' | 'coming' | 'done';
 const PAGES = [1, 2, 5, 10, 20] as const;
@@ -102,8 +104,17 @@ export function openOnboarding() {
   /** The character; `hold` puts something in its hands for this screen (2 the mushaf, 1 the masbaha). */
   const make = (big: boolean, hold?: number) => {
     const f = parse(code);
-    return actor(`ob-actor${big ? ' big' : ''}`, f && hold !== undefined ? encode(normalize({ ...f, hold })) : code);
+    const c = f && hold !== undefined ? encode(normalize({ ...f, hold })) : code;
+    // Android draws the character itself when it can (src/native/stage.ts); the page keeps its place.
+    if (!stageOn()) return actor(`ob-actor${big ? ' big' : ''}`, c);
+    // Its width from onboard.css, so its pictures are drawn before its screen comes in.
+    const low = matchMedia('(max-height: 640px)').matches, vw = innerWidth / 100;
+    const na = stageActor(`ob-actor${big ? ' big' : ''}`, c, big ? Math.min((low ? 36 : 56) * vw, low ? 140 : 230) : low ? 76 : 96);
+    warmFeelings(na, big ? ['wave', 'cheer'] : ['think']);
+    return na;
   };
+  /** The native character on screen now (it slides out with its page). */
+  let onStage: StageActor | null = null;
   // The next screen's character is built in a quiet moment while this one is read, so Continue only slides
   // (building a character is the one heavy step of a screen on a slow phone).
   const ready = new Map<string, Actor | null>();
@@ -247,12 +258,18 @@ export function openOnboarding() {
       : h('div', { class: 'ob-talk' }, h('div', { class: 'ob-bubble' }, bubble), h('div', { class: 'ob-who' }, a?.el ?? '', flameEl ?? ''));
     const page = h('section', { class: `ob-page s-${s}` }, talk, ...body);
     const old = stage.firstElementChild as HTMLElement | null;
+    const x = (document.documentElement.dir === 'rtl' ? -1 : 1) * dir;
+    const slid = !!old && !reduced();
     if (old && !reduced()) {
-      const x = (document.documentElement.dir === 'rtl' ? -1 : 1) * dir;
       old.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: `${-40 * x}px 0` }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
       page.animate([{ opacity: 0, translate: `${48 * x}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 360, delay: 120, easing: 'cubic-bezier(.2,.9,.3,1.15)', fill: 'backwards' });
     } else old?.remove();
     stage.append(page);
+    const na = a && (a as StageActor).native ? a as StageActor : null;
+    if (onStage && onStage !== na) onStage.hide(slid ? -40 * x : 0, slid ? 220 : 0);
+    // The native character slides in with its page (the same 48 px, delay and easing), or fades in with the dialog.
+    na?.show(slid ? 48 * x : 0, slid ? 120 : 0, slid ? 360 : 380);
+    onStage = na;
     say(bubble, line, a);
     warmNext();
     if (s === 'hi') setTimeout(() => a?.wave(2400), 380);
@@ -283,6 +300,8 @@ export function openOnboarding() {
     keepProgress(null);
     window.clearTimeout(typing);
     d.classList.add('out');
+    onStage?.hide(0, reduced() ? 0 : 300);
+    onStage = null;
     setTimeout(() => {
       d.close();
       if (pathMode() && !location.hash.startsWith('#/learn')) location.hash = '#/learn';
@@ -323,6 +342,9 @@ export function openOnboarding() {
   // Android back / Esc steps back a screen; on the first it stays (onboarding is finished, never closed).
   d.addEventListener('cancel', (e) => { e.preventDefault(); if (canBack()) { i = step(i, -1); draw(-1); } });
   d.addEventListener('close', () => {
+    onStage?.hide(0, 0);
+    onStage = null;
+    for (const r of ready.values()) (r as StageActor | null)?.hide?.(0, 0);
     if (screens[i] === 'why' && !asked) saveWhy([...picked]);
     d.remove();
   });

@@ -1,0 +1,2 @@
+/* The empty place a native character leaves in the page (src/native/stageActor.ts): the drawing's 200 × 262 box. */
+.fg-actor.fg-native .fg-ph { display: block; width: 100%; aspect-ratio: 200 / 262; }

@@ -8,6 +8,7 @@ import { clearFpsLog, fpsLog } from '../fps';
 import { errorReportsOn } from '../errors';
 import { dvt } from '../i18n/device';
 import { t } from '../i18n';
+import { hasPlugin } from '../native';
 
 const LABELS: Record<string, 'dv.webcodecs' | 'dv.aac' | 'dv.opus' | 'dv.path'> = {
   'WebCodecs available': 'dv.webcodecs', 'AAC audio (native)': 'dv.aac', 'Opus audio': 'dv.opus', 'Export path': 'dv.path',
@@ -24,6 +25,9 @@ export function openDebugPanel() {
     h('label', { class: 'sub-row flag-row' },
       h('input', { type: 'checkbox', checked: feature('tafsir'), onchange: (e: Event) => setFeature('tafsir', (e.target as HTMLInputElement).checked) }),
       h('span', {}, dvt('dv.tafsir'))),
+    ...(hasPlugin('Stage') ? [h('label', { class: 'sub-row flag-row' },
+      h('input', { type: 'checkbox', checked: feature('nativeAnim'), onchange: (e: Event) => { setFeature('nativeAnim', (e.target as HTMLInputElement).checked); location.reload(); } }),
+      h('span', {}, dvt('dv.native')))] : []),
     liteRow(),
     perfBlock(),
     fpsBlock(),

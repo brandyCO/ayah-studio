@@ -1797,6 +1797,7 @@
   "dv.checking": "Checking…",
   "dv.intro": "Can this phone make the video itself?",
   "dv.tafsir": "Tafsir beside the translation",
+  "dv.native": "Native animations (Android test)",
   "dv.errorsOn": "Error reports: on (Sentry; no account or personal data)",
   "dv.errorsOff": "Error reports: off",
   "dv.lite": "Old-phone mode",

@@ -1,0 +1,84 @@
+// The native stage (Android, owner 2026-12-01: "can't we make the animations and characters native?"): a see-through
+// Android view over the page (StageView.java) that draws the characters and the streak flame itself, on Android's
+// own render thread, where the page has left an empty place for them. Taps go through it to the page. The page keeps
+// every word, button and language; only the moving pictures are drawn natively. Off in Device check (to compare), on
+// the web and on the iPhone the page draws them as before.
+import { registerPlugin } from '@capacitor/core';
+import { hasPlugin } from '../native';
+import { feature } from '../features';
+
+/** A place on the page, in CSS pixels from the top left of the page's window. */
+export interface Rect { x: number; y: number; w: number; h: number }
+
+export interface StagePlugin {
+  /** Forgets everything on the stage (a new page: what the last one asked for is gone). */
+  clear(o: Record<string, never>): Promise<void>;
+  /** A character: its parts arrive later (`parts`), it shows once placed (`show`). */
+  actor(o: { id: number; kid: boolean; scope: string }): Promise<void>;
+  /** Pictures for every character of one look and size (`scope`), by key (PNG as base64; plain parts, eyes, the
+   *  waving arm, a feeling's small drawings). */
+  parts(o: { scope: string; list: { key: string; part: unknown }[] }): Promise<void>;
+  /** A feeling's script (body springs, the jointed arms, the face), kept by key for that scope. */
+  gesture(o: { scope: string; key: string; g: unknown }): Promise<void>;
+  /** Puts the character in its place and fades it in, sliding `dx` CSS pixels to it after `delay` ms over `ms`. */
+  show(o: { id: number; rect: Rect; dpr: number; dx: number; delay: number; ms: number }): Promise<void>;
+  move(o: { id: number; rect: Rect; dpr: number }): Promise<void>;
+  /** Slides `dx` and fades out over `ms`, then forgets the character. */
+  hide(o: { id: number; dx: number; ms: number }): Promise<void>;
+  /** A move: hop (k), nod (deg), glance (dir, ms), play (key), face (key, ms), stop. */
+  act(o: { id: number; a: string; [k: string]: unknown }): Promise<void>;
+  /** The streak moment's flame (streakMoment.ts): its place, colours and whether it has a face. */
+  flame(o: { id: number; rect: Rect; dpr: number; look: Record<string, string>; grey: string; greyIn: string; face: boolean }): Promise<void>;
+  /** Moves the flame's clock to `t` ms (a tap skips to the end). */
+  flameAt(o: { id: number; t: number }): Promise<void>;
+  /** Fades the flame out over `ms` and forgets it. */
+  flameOff(o: { id: number; ms: number }): Promise<void>;
+  /** The native frames since the last call (the smoothness meter). */
+  stat(): Promise<{ frames: number; slow: number; worst: number; ms: number }>;
+}
+
+export const Stage = registerPlugin<StagePlugin>('Stage');
+
+let ok: boolean | null = null;
+/** Whether moments and characters are drawn natively here: the Android app with the Stage plugin, a phone that can
+ *  draw the pictures in a worker, and not turned off in Device check. */
+export function stageOn(): boolean {
+  if (!feature('nativeAnim')) return false;
+  if (ok === null) {
+    ok = hasPlugin('Stage') && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
+      && 'convertToBlob' in OffscreenCanvas.prototype;
+    // A page rebuilt in place (AppActivity after the renderer died) starts with an empty stage.
+    if (ok) call('clear', {});
+  }
+  return ok;
+}
+
+let ids = 0;
+export const stageId = () => ++ids;
+
+/** A call to the stage that never throws (the page goes on whatever Android says). */
+export function call<K extends keyof StagePlugin>(k: K, o: Parameters<StagePlugin[K]>[0]) {
+  const mock = (globalThis as { __stage?: (k: string, o: unknown) => void }).__stage; // bench/stage.html
+  if (mock) { mock(k, o); return; }
+  try { void (Stage[k] as (x: unknown) => Promise<unknown>)(o).catch(() => {}); } catch { /* no plugin */ }
+}
+
+/** Where an element is on the page, in CSS pixels. */
+export function rectOf(el: Element): Rect {
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+}
+export const dpr = () => window.devicePixelRatio || 1;
+
+/** A colour as #rrggbb or #aarrggbb (Android's own form), whatever CSS form figure.ts used. */
+let colorCtx: OffscreenCanvasRenderingContext2D | null = null;
+export function argb(c: string): string {
+  colorCtx ??= new OffscreenCanvas(1, 1).getContext('2d') as OffscreenCanvasRenderingContext2D;
+  colorCtx.fillStyle = '#000'; colorCtx.fillStyle = c;
+  const v = String(colorCtx.fillStyle);
+  if (v.startsWith('#')) return v;
+  const m = v.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 1];
+  const hx = (n: number) => Math.round(n).toString(16).padStart(2, '0');
+  return `#${hx((m[3] ?? 1) * 255)}${hx(m[0])}${hx(m[1])}${hx(m[2])}`;
+}
+

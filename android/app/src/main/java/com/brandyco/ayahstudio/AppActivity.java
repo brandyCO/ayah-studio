@@ -86,6 +86,7 @@ public class AppActivity extends BridgeActivity {
         registerPlugin(FontPackPlugin.class);
         registerPlugin(LaunchPlugin.class);
         registerPlugin(ExitsPlugin.class);
+        registerPlugin(StagePlugin.class);
         keepHash(getIntent());
         firstUp = false;
         final long start = SystemClock.uptimeMillis();
