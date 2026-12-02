@@ -1,4 +1,4 @@
-// Bottom tab bar: Read · Goals · Create · Ranks · Me (owner request 2026-11-09; Goals took Learn's place 2026-11-30). Create is the raised
+// Bottom tab bar: Read · Goals · Learn · Ranks · Me (Learn in the middle since 2026-12-02; it was Create) (owner request 2026-11-09; Goals took Learn's place 2026-11-30). Create is the raised
 // round button in the middle: the studio is the heart of the app.
 // On the mushaf the bar stays hidden until the page is tapped (the page stays clean); on the
 // surah list, drafts, Learn and Me it is always shown. Listening lives in Read (owner decision
@@ -9,7 +9,7 @@ import { todaysAyah } from '../data/daily';
 import { t } from '../i18n';
 import { h, haptic, toast } from './dom';
 import { icon } from './icons';
-import { lastRead, pathMode } from './prefs';
+import { lastRead } from './prefs';
 import { followAlong, playerActive } from './playerHub';
 import { onAccount } from '../cloud/auth';
 
@@ -66,7 +66,7 @@ const hopped = (id: Tab) => hopTo === id && !(hopTo = 0);
 /** A kept tab shown again (main.ts): its bar is the one drawn before, so the tapped tab hops here. */
 export function hopKept(screen: HTMLElement) {
   const b = screen.querySelector<HTMLElement>('.tabbar .tab-btn.on');
-  const id = (['read', 'goals', 'create', 'ranks', 'me'] as string[]).find((x) => b?.classList.contains(x)) as Tab | undefined;
+  const id = (['read', 'goals', 'learn', 'ranks', 'me'] as string[]).find((x) => b?.classList.contains(x)) as Tab | undefined;
   if (!b || !id || !hopped(id)) return;
   b.classList.remove('hop');
   void b.offsetWidth;
@@ -98,17 +98,15 @@ function watchMeTab() {
 window.addEventListener('path-mode', () => {
   for (const nav of document.querySelectorAll<HTMLElement>('nav.tabbar')) {
     const on = nav.querySelector('.tab-btn.on');
-    const id = (['read', 'goals', 'create', 'ranks', 'me'] as Tab[]).find((x) => on?.classList.contains(x)) ?? 'me';
+    const id = (['read', 'goals', 'learn', 'ranks', 'me'] as Tab[]).find((x) => on?.classList.contains(x)) ?? 'me';
     nav.replaceWith(tabBar(id, {}, nav.classList.contains('auto')));
   }
 });
 
 export function tabBar(active: Tab, on: TabHandlers = {}, auto = false): HTMLElement {
   watchMeTab();
-  // The Learn path and lessons sit under Goals (owner decision 2026-11-30: Goals replaced the Learn tab), or, in
-  // journey mode, under the first tab, which is then "My path" (the mushaf stays one tap away on the path).
-  const journey = pathMode();
-  if (active === 'learn') active = journey ? 'read' : 'goals';
+  // Learn is its own tab again, in the middle (owner request 2026-12-02); Create is reached from the mushaf's top bar.
+  if (active === 'create') active = 'read';
   const btn = (id: Tab, ic: string, label: string, act: () => void) =>
     h('button', {
       class: `tab-btn ${id}${id === active ? ' on' : ''}${id === active && hopped(id) ? ' hop' : ''}${id === 'goals' && rewardWaiting() ? ' has-dot' : ''}`, 'aria-current': id === active ? 'page' : false,
@@ -116,14 +114,10 @@ export function tabBar(active: Tab, on: TabHandlers = {}, auto = false): HTMLEle
     }, (id === 'me' && meAv()) || icon(ic, 24), h('span', {}, label));
   return h('nav', { class: `tabbar${auto ? ' auto' : ''}`, 'aria-label': t('tab.nav') },
     // Listening from another screen: Read goes back to the page being recited.
-    journey
-      ? btn('read', 'sprout', t('tab.path'), () => { if (location.hash !== '#/learn') location.hash = '#/learn'; })
-      : btn('read', 'book', t('tab.read'), on.read ?? (() => (playerActive() ? followAlong() : goMushaf()))),
+    btn('read', 'book', t('tab.read'), on.read ?? (() => (playerActive() ? followAlong() : goMushaf()))),
     btn('goals', 'target', t('tab.goals'), () => { if (location.hash !== '#/goals') location.hash = '#/goals'; }),
-    h('button', {
-      class: `tab-btn create tab-fab${active === 'create' ? ' on' : ''}`, 'aria-current': active === 'create' ? 'page' : false,
-      onclick: () => { haptic(12); void openCreate(); },
-    }, h('span', { class: 'fab-disc' }, icon('plus', 28)), h('span', {}, t('tab.create'))),
+    // Learn sits in the middle (owner request 2026-12-02: the courses; Create moved to the mushaf's top bar).
+    btn('learn', 'sprout', t('tab.learn'), () => { if (location.hash !== '#/learn') location.hash = '#/learn'; }),
     btn('ranks', 'trophy', t('tab.ranks'), () => { if (location.hash !== '#/ranks') location.hash = '#/ranks'; }),
     btn('me', 'me', t('tab.me'), () => { if (location.hash !== '#/me') location.hash = '#/me'; }));
 }

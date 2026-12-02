@@ -3,11 +3,33 @@
 //   #/learn/hifz            the Hifz shelf (old links #/learn/garden and #/learn/tree/N land there too)
 //   #/learn/pages[/J]       page memory map     #/learn/page/P      page P (line starts, quiz, recite)
 //   #/learn/review          teachers label the harakat clips learners shared
-export async function learnRoute(screen: HTMLElement, a?: string, b?: string): Promise<() => void> {
+//   #/learn/c/C/U/N         a course lesson (courseLesson.ts); #/learn itself shows the course picked (courses.ts)
+export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?: string, d?: string): Promise<() => void> {
+  if (a === 'c' && b && c) return (await import('./courseLesson')).showCourseLesson(screen, b, c, d ?? '0');
   if (Number(a)) return (await import('./lesson')).showLesson(screen, Number(a), b);
   if (a === 'hifz' || a === 'garden' || a === 'tree') return (await import('./learnPath')).showHifzShelf(screen);
   if (a === 'pages') return (await import('./pageMemory')).showPageMap(screen, b);
   if (a === 'page') return (await import('./pageMemory')).showPageDrill(screen, b ?? '1');
   if (a === 'review') return (await import('./harakatReview')).showHarakatReview(screen);
+  if (!a) return pathOf(screen);
   return (await import('./learnPath')).showPath(screen);
+}
+
+/** The path of the course picked (Memorise = the hifz path), built again in place when another course is picked. */
+async function pathOf(screen: HTMLElement): Promise<() => void> {
+  const { currentCourse } = await import('../data/courses');
+  const build = async () => (currentCourse() === 'memorise' ? (await import('./learnPath')).showPath(screen) : (await import('./coursePath')).showCoursePath(screen));
+  let stop = await build();
+  let busy = false;
+  const onPick = async () => {
+    if (busy) return;
+    busy = true;
+    stop();
+    screen.replaceChildren();
+    screen.className = screen.className.split(' ').filter((k) => !/^(learn|lp|cp|lp-.*)$/.test(k)).join(' ');
+    stop = await build();
+    busy = false;
+  };
+  window.addEventListener('course-changed', onPick);
+  return () => { window.removeEventListener('course-changed', onPick); stop(); };
 }
