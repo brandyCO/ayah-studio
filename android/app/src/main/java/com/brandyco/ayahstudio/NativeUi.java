@@ -152,8 +152,13 @@ public final class NativeUi {
         float lh = (n.lh > 0 ? n.lh : Math.round(n.z * 1.3f)) * d;
         b.setLineSpacing(lh - natural, 1f);
         if (n.ln > 0) b.setMaxLines(n.ln).setEllipsize(TextUtils.TruncateAt.END);
-        return b.build();
+        StaticLayout l = b.build();
+        // Tells the emulator check (scripts/screen-check.mjs) about text cut with "…", once per text.
+        if (n.ln > 0 && l.getLineCount() > 0 && l.getEllipsisCount(l.getLineCount() - 1) > 0 && cutSeen.add(s))
+            android.util.Log.w("NativeUiCheck", "cut " + Math.round(maxW) + "px: " + s);
+        return l;
     }
+    private static final java.util.Set<String> cutSeen = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     static float[] measure(N n, float maxW, float d, boolean rtl) {
         StaticLayout l = textLayout(n, maxW, d, rtl);
         float w = 0;

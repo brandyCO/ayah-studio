@@ -330,6 +330,7 @@ applyTheme(); // the user's brand gradient, before the first screen
 applyLite(); // old-phone mode: heavy decorations off (src/lite.ts)
 try { document.documentElement.classList.toggle('easy', localStorage.getItem('easyMode') === 'on'); } catch { /* storage blocked */ } // easy mode: bigger text and buttons
 initErrors(); // crash reports, only when a Sentry DSN is set (src/errors.ts)
+try { if (localStorage.getItem('appCheck') === '1') void import('./appCheck').then((m) => m.installAppCheck()); } catch { /* none */ } // the full-app emulator check (scripts/screen-check.mjs)
 window.addEventListener('prefs-synced', () => applyTheme()); // picked on another device
 if (kidsOn()) { if (!location.hash.startsWith('#/kids')) history.replaceState(null, '', '#/kids'); }
 else if (launch) history.replaceState(null, '', pathMode() ? '#/learn' : lastRead());
