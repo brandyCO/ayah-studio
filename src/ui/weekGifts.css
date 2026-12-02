@@ -45,6 +45,7 @@ dialog.gw::backdrop { background: rgba(16, 10, 40, .82); }
 .gw-claim { margin-top: 3px; padding: 4px 12px; border-radius: 999px; background: #4caf2a; color: #fff; font: 900 12.5px/1.2 var(--ui-round, system-ui);
   box-shadow: 0 3px 0 #2f7d18; }
 .gw-tile.d7 .gw-claim { flex-basis: auto; }
+.gw-today { margin-top: 3px; padding: 3px 10px; border-radius: 999px; background: #fff3c4; color: #8a5a00; font: 900 12px/1.2 var(--ui-round, system-ui); }
 
 /* Taken: a gold stamp over a calm tile. */
 .gw-tile.s-got > :not(.gw-stamp):not(.gw-day) { opacity: .45; }
@@ -119,3 +120,4 @@ dialog.gw::backdrop { background: rgba(16, 10, 40, .82); }
 }
 .gw-x:focus:not(:focus-visible) { outline: none; }
 .gw-chest { display: block; height: auto; aspect-ratio: 80 / 76; overflow: visible; }
+div.gw-tile.s-today { cursor: default; }

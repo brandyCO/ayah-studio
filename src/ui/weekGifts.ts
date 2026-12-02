@@ -65,10 +65,10 @@ function stillChest(tier: ReturnType<typeof chestTier>): HTMLElement {
 }
 
 /** The prize's picture: a chest sized by its Light, or the piece itself. */
-function prizeArt(p: Prize, big = false): HTMLElement {
+function prizeArt(p: Prize, big = false, small = false): HTMLElement {
   const box = h('span', { class: 'gw-art', 'aria-hidden': 'true' });
   if (p.room) box.innerHTML = tileArt('plant', p.room);
-  else if (p.piece) box.append(pieceArt(p.piece, big ? 72 : 52));
+  else if (p.piece) box.append(pieceArt(p.piece, big ? (small ? 60 : 72) : small ? 40 : 50));
   else if (p.freeze) box.append(freezeArt());
   else if (p.lamps) box.append(h('span', { class: 'gw-lamps' }, lantern(true, 22), lantern(true, 30), lantern(true, 22)));
   else if (p.boost) box.append(h('span', { class: 'gw-x2' }, '×2'));
@@ -98,6 +98,11 @@ function fridayExtras(state: string): HTMLElement {
     state === 'got' ? '' : h('small', { class: 'gw-six-t' }, full ? fe('wg.sixDone') : fe('wg.sixLeft', { n: Math.max(0, need - lit) })));
 }
 
+/** "Today" in the interface language (Intl, no new string). */
+function todayWord(): string {
+  const w = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(0, 'day');
+  return w.charAt(0).toLocaleUpperCase(locale()) + w.slice(1);
+}
 /** The tile's name: "Day 3" in the first week, the weekday after it (Friday called Jumu'ah). */
 function dayName(first: boolean, i: number): string {
   if (first) return fe('wg.day', { n: i + 1 });
@@ -117,11 +122,13 @@ export function giftGrid(opt: { onClaim?: (tile: HTMLElement) => void; stamp?: n
       : p.jumuah ? fridayExtras(state) : '';
     const t = h(today && opt.onClaim ? 'button' : 'div', { class: `gw-tile s-${state}${last ? ' d7' : ''}${!v.first && last ? ' jumua' : ''}` },
       h('small', { class: 'gw-day' }, dayName(v.first, i)),
-      prizeArt(p, last),
+      prizeArt(p, last, opt.small),
       h('b', { class: 'gw-name' }, prizeLabel(p)),
       extras,
       p.opens ? h('span', { class: 'gw-opens' }, fe(`wg.opens.${p.opens}`)) : '',
-      today ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : '',
+      // A preview (the onboarding, signed out: nothing can be claimed yet) marks today's tile, never with a Claim button
+      // that does nothing (Marwan 2026-12-02: "I tried to claim this but couldn't").
+      today ? (opt.onClaim ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : h('span', { class: 'gw-today' }, todayWord())) : '',
       state === 'missed' ? h('span', { class: 'gw-missed' }, fe('wg.missed')) : '',
       state === 'got' ? h('span', { class: `gw-stamp${opt.stamp === i ? ' land' : ''}` }, icon('check', 20)) : '');
     if (today && opt.onClaim) t.addEventListener('click', () => opt.onClaim!(t));
