@@ -224,6 +224,8 @@ export interface NLayer {
   k: 0 | 1 | 2 | 3 | 4 | 5; i?: number; c?: string; gw?: number; al?: number; pre?: number; v?: number;
   st?: [number, string][]; cx?: number; cy?: number; rx?: number; ry?: number; an?: number; sp?: number; wd?: number;
   x: number; y: number; w: number; h: number; ox: number; oy: number; p: number; op: number;
+  /** Masked: kept only where an earlier picture layer `mk` is (drawn at that layer's own place). */
+  mk?: number;
 }
 /** A property's keyframes: p 0 x, 1 y (CSS px), 2 rotation (deg), 3 scale x, 4 scale y, 5 opacity, 6 a number's value;
  *  t offsets 0…1, v values, e each segment's easing (cubic bezier) or null for linear; c0 / c1: the first / last value is

@@ -242,7 +242,8 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
         chh = y
         if !n.fit { cw = inner } else {
             // a fitting column places its children against its own width
-            for (i, k) in flow.enumerated() { let al = k.selfAl ?? n.al ?? "x"; let b = boxes[i]; b.x = al == "c" ? (cw - b.w) / 2 : al == "e" ? cw - b.w : 0 }
+            let ref = n.w != nil || n.pw != nil ? inner : cw
+            for (i, k) in flow.enumerated() { let al = k.selfAl ?? n.al ?? "x"; let b = boxes[i]; b.x = al == "c" ? (ref - b.w) / 2 : al == "e" ? ref - b.w : 0 }
         }
     }
     let w = n.w ?? (n.fit ? cw + p[1] + p[3] : W)

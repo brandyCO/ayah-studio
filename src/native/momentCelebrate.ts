@@ -341,6 +341,7 @@ async function build(c: CelCtx, SC: number, hold: { close: () => void }, undo: (
   const rootL = s.layer({ k: 1, c: argb(night3), x: 0, y: 0, w: W, h: H, op: 0 });
   s.layer({ k: 3, st: [[0, argb(night)], [1, argb(night3)]], cx: 0.5, cy: 0.4, rx: 0.9, ry: 0.6, x: 0, y: 0, w: W, h: H, p: rootL });
   const boxOf = (p: Part) => ({ x: p.r.left - p.G, y: p.r.top - p.G });
+  const shines: number[] = [];
   for (const p of parts) {
     const b = boxOf(p);
     const par = p.parent >= 0 ? parts[p.parent] : null;
@@ -352,6 +353,22 @@ async function build(c: CelCtx, SC: number, hold: { close: () => void }, undo: (
       p.layer = s.layer({ k: 2, i: g.i, gw: g.gw, al: 1, pre: p.el === c.lightNum ? 1 : 0, v: 0, ...common });
     } else if (p.pic) p.layer = s.layer({ i: p.pic, ...common });
     else p.layer = s.layer({ k: 1, c: '#00000000', ...common });
+  }
+  // The badges' shine: a soft band sweeping across, kept to the badge's own shape (its mask picture).
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const sl of el.querySelectorAll<HTMLElement>('.bd-shine-l')) {
+    let host: Part | null = null;
+    for (let q: Element | null = sl.parentElement; q && q !== el; q = q.parentElement) if (idx.has(q)) { host = parts[idx.get(q)!]; break; }
+    const url = /url\("(data:[^"]+)"\)/.exec(sl.style.cssText)?.[1];
+    if (!host || host.layer < 0 || !url) continue;
+    const r = sl.getBoundingClientRect(), hb = boxOf(host);
+    const im = new Image();
+    im.src = url;
+    try { await im.decode(); } catch { continue; }
+    const mask = s.layer({ i: want(`shine|${url.length}|${Math.round(r.width)}|${SC}`, () => drawCanvas(r.width, r.height, SC, (g) => g.drawImage(im, 0, 0, r.width, r.height))),
+      x: r.left - hb.x, y: r.top - hb.y, w: r.width, h: r.height, p: host.layer, op: 0 });
+    const bw = r.width * 0.4, bh = r.height * 1.2;
+    shines.push(s.layer({ k: 4, an: 90, st: [[0, '#00ffffff'], [0.5, '#8cffffff'], [1, '#00ffffff']], x: r.left - hb.x - r.width * 0.6, y: r.top - hb.y - r.height * 0.1,
+      w: bw, h: bh, ox: 1.5, oy: 1 / 12, p: host.layer, mk: mask, op: 1 }), bw * 4.464, bh * 0.5417);
   }
   const stageR = c.stage.getBoundingClientRect();
   const SEED = 160;
@@ -390,6 +407,11 @@ async function build(c: CelCtx, SC: number, hold: { close: () => void }, undo: (
     if (stageL >= 0) { s.set(stageL, { op: 0 }); s.set(stageL, { op: parts[idx.get(c.stage)!].base.op }, BURST); }
     for (const n of c.newParts) { const l = L(n as Element); if (l >= 0) { s.set(l, { op: 0 }); s.set(l, { op: parts[idx.get(n as Element)!].base.op }, BURST + c.up); } }
     for (const p of parts) moves(p);
+    for (let i = 0; i < shines.length; i += 3) {
+      const [l, dx, dy] = [shines[i], shines[i + 1], shines[i + 2]];
+      s.anim(l, [{ transform: 'translate(0px, 0px) rotate(20deg)', offset: 0 }, { transform: 'translate(0px, 0px) rotate(20deg)', offset: 0.62, easing: 'ease-in-out' },
+        { transform: `translate(${dx}px, ${dy}px) rotate(20deg)`, offset: 1 }], { d: 5000, dl: BURST + 600, it: 0, fill: 'both' });
+    }
     // The seed: from the Claim button to the middle, gathers, bursts.
     const T = c.T;
     const dx = has ? c.from!.left + c.from!.width / 2 - cx : 0, dy = has ? c.from!.top + c.from!.height / 2 - cy : 40;

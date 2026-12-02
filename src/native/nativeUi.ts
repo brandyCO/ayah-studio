@@ -124,7 +124,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
     ch = y;
     if (!n.fit) cw = inner;
     // A column that fits its content centres / ends its children against its own width, not the room it was given.
-    else flow.forEach((k, i) => { const al = k.self ?? n.al ?? 'x'; boxes[i].x = al === 'c' ? (cw - boxes[i].w) / 2 : al === 'e' ? cw - boxes[i].w : 0; });
+    else { const ref = n.w != null || n.pw != null ? inner : cw; flow.forEach((k, i) => { const al = k.self ?? n.al ?? 'x'; boxes[i].x = al === 'c' ? (ref - boxes[i].w) / 2 : al === 'e' ? ref - boxes[i].w : 0; }); }
   }
   const w = n.w ?? (n.fit ? cw + p[1] + p[3] : W);
   const h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
@@ -186,7 +186,7 @@ function path(cx: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   cx.beginPath(); cx.roundRect(x, y, w, h, r.map((v) => Math.min(v, w / 2, h / 2)));
 }
 export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number, imgs: Map<string, CanvasImageSource>, rtl: boolean) {
-  x += b.x; y += b.y;
+  x += b.x + (rtl ? -(n.dx ?? 0) : (n.dx ?? 0)); y += b.y;
   cx.save();
   if (n.op != null) cx.globalAlpha *= n.op;
   if (n.t === 'b') {
