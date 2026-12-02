@@ -147,7 +147,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
   const w = n.w ?? (n.fit ? cw + p[1] + p[3] : W);
   const h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
   // Room a minimum height adds: a column places its children by `jc`, a row by its children's `al` (centred by default).
-  const extra = n.h == null ? h - (ch + p[0] + p[2]) : 0;
+  const extra = h - (ch + p[0] + p[2]); // (a fixed height too: an icon in a round button sits in its middle)
   if (extra > 0.5) boxes.forEach((b, i) => {
     const c = n.d === 'r' ? (flow[i].self ?? n.al ?? 'c') : n.jc;
     b.y += c === 'c' ? extra / 2 : c === 'e' ? extra : 0;

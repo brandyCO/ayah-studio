@@ -55,32 +55,35 @@ async function brand(a: Act, tap: Tap, l: Look): Promise<N> {
 // —— The three bars ——
 /** The page's own copy of the fonts, so the measures here are the phone's (the title's fit, the bar's height). */
 export const fontsIn = () => Promise.all(['900 19px Nunito', '700 15px Nunito', '600 14px Nunito'].map((f) => document.fonts.load(f))).catch(() => []);
-/** The surah name always whole: it shrinks to fit its room (down to 14 px), then takes two lines (as on the web). */
+/** The surah name always whole: it shrinks to fit its room (down to 13 px), then takes two lines (as on the web). */
 function titleText(s: string, room: number, c: string): N {
   cx ??= document.createElement('canvas').getContext('2d');
-  let z = 19;
+  let z = 18;
   if (cx) {
-    cx.font = `900 19px Nunito, ArabicUI, sans-serif`;
+    cx.font = `900 18px Nunito, ArabicUI, sans-serif`;
     const w = cx.measureText(s).width;
-    if (w > room * 0.96) z = Math.floor(19 * room * 0.96 / w * 10) / 10;
+    if (w > room * 0.96) z = Math.floor(18 * room * 0.96 / w * 10) / 10;
   }
-  return z >= 14 ? txt(s, { z, wt: 900, c, ln: 1 }) : txt(s, { z: 16, wt: 900, c, ln: 2, lh: 18 });
+  return z >= 13 ? txt(s, { z, wt: 900, c, ln: 1 }) : txt(s, { z: 15, wt: 900, c, ln: 2, lh: 17 });
 }
+/** The top bar's round buttons: small enough that the surah name keeps its room on a 360 px phone. */
+const TOP_BTN = 36, TOP_GAP = 4;
 async function topTree(m: TopModel, tap: Tap): Promise<N> {
   const l = look(), bg = l.dark ? '#ff0b6f63' : '#ff12a594', W = '#ffffffff', soft = '#ffe2fbf6', glass = '#2effffff', ink = '#ff0b6f63';
-  const head = row({ gap: 8 },
-    await iconBtn(m.back, tap, W, glass, {}, 44, 22),
-    colN({ grow: 1, gap: 1 },
-      titleText(m.title, innerWidth - 24 - 44 * (m.acts.length + 1) - 8 * (m.acts.length + 1), W),
-      m.sub ? txt(m.sub, { z: 13, wt: 600, c: soft, ln: 1 }) : null),
-    ...await Promise.all(m.acts.map((a) => iconBtn(a, tap, W, glass))));
+  const n = m.acts.length + 1, room = innerWidth - 24 - TOP_BTN * n - TOP_GAP * n - 4;
+  const head = row({ gap: TOP_GAP },
+    await iconBtn(m.back, tap, W, glass, {}, TOP_BTN, 20),
+    colN({ grow: 1, gap: 0, p: [0, 0, 0, 4] },
+      titleText(m.title, room, W),
+      m.sub ? txt(m.sub, { z: 12, wt: 600, c: soft, ln: 1 }) : null),
+    ...await Promise.all(m.acts.map((a) => iconBtn(a, tap, W, glass, {}, TOP_BTN, 19))));
   const lines: N[] = [];
   for (const it of m.today) {
     const main = row({ tap: tap(it.on), label: it.text, grow: 1, gap: 10, p: [8, 10, 8, 10], r: 10, bg: '#26ffffff' },
       await ic(it.icon, 18, W),
       colN({ grow: 1, gap: 2 }, txt(it.text, { z: 14, wt: 600, c: W, ln: it.inline ? 1 : 2 }), it.sub ? txt(it.sub, { z: 13, wt: 500, c: soft, ln: 2 }) : null));
     if (!it.acts?.length) lines.push(main);
-    else if (it.inline) lines.push(row({ gap: 6 }, main, ...await Promise.all(it.acts.map((a) => iconBtn(a, tap, ink, W, { edge: [2, '#550b6f63'] }, 40, 18)))));
+    else if (it.inline) lines.push(row({ gap: 6 }, main, ...await Promise.all(it.acts.map((a) => iconBtn(a, tap, ink, W, { edge: [2, '#550b6f63'] }, TOP_BTN, 18)))));
     else {
       const chips = it.acts.map((a) => row({ tap: tap(a.on), label: a.label, minH: 36, p: [6, 13, 6, 13], r: 999, bg: W, edge: [3, '#550b6f63'] },
         txt(a.text ?? a.label, { z: 14, wt: 700, c: ink, ln: 1 })));
@@ -168,13 +171,14 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
         if (!on) {
           const from = where(false);
           const laid = await Ui.show({ sid: o.sid, x: from.x, y: from.y, w, h, z: o.z ?? 20, body: tree, dpr: devicePixelRatio || 1, rtl: rtl() });
-          if (laid?.h) h = Math.ceil(laid.h);
+          if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: from.x, y: from.y, w, h, body: tree }); }
           on = true;
           await Ui.move({ sid: o.sid, y: where(true).y, ms: 220 });
         } else {
           const to = where(true);
           const laid = await Ui.update({ sid: o.sid, x: to.x, y: to.y, w, h, body: tree });
-          if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.move({ sid: o.sid, y: where(true).y, ms: 0 }); }
+          // The phone's own measure wins: the bar takes the height it laid out (never clipped), then sits where it belongs.
+          if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: to.x, y: where(true).y, w, h, body: tree }); await Ui.move({ sid: o.sid, y: where(true).y, ms: 0 }); }
         }
       } else if (on) {
         on = false;

@@ -79,12 +79,15 @@ export function drawn(key: string, make: () => HTMLElement | SVGElement, w: numb
     try {
       // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
       await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await new Promise((r) => { const tm = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(tm); r(0); })); });
       return await artOf(key, box);
     } catch { return ''; } finally { host.remove(); }
   })());
 }
-function remember(key: string, p: Promise<string>) {
+// A picture that never comes (a decode or the phone's answer lost) must never hold a whole screen back: after 5 s the
+// screen is laid out without it, and the next paint asks again.
+function remember(key: string, p0: Promise<string>) {
+  const p = Promise.race([p0, new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
   made.set(key, p);
   void p.then((k) => { if (!k) made.delete(key); });
   return p;
@@ -132,6 +135,17 @@ export class Taps {
 }
 
 export interface Screen { paint(): void; gone(): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
+/** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
+const reported = new Set<string>();
+function report(sid: string, kind: 'slow' | 'failed', e?: unknown) {
+  if (MOCK() || reported.has(`${sid}:${kind}`)) return;
+  reported.add(`${sid}:${kind}`);
+  void import('../../errors').then((m) => m.sentry()).then((S) => {
+    if (!S) return;
+    if (e instanceof Error) S.captureException(e, { tags: { exit: 'native-screen', sid, kind } });
+    else S.captureMessage(`native screen ${kind}: ${sid}${e ? ` ${String(e)}` : ''}`, { level: 'error', tags: { exit: 'native-screen', sid, kind } });
+  }).catch(() => {});
+}
 /**
  * A screen of the phone's own: `build` writes its tree from the app's state; it is shown while `root` (the route's empty
  * screen element) is the screen shown, and painted again on the app's `events`.
@@ -152,7 +166,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const L = look();
       const t = new Taps();
       const t0 = performance.now();
-      const b = await build(t, L);
+      const slow = window.setTimeout(() => report(sid, 'slow'), 8000);
+      const b = await build(t, L).finally(() => clearTimeout(slow));
       if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
       if (gone || away()) return;
       taps = t;
@@ -162,7 +177,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       shown = true;
       place(res?.laid ?? {}, b.glide ?? 0);
       if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
-    } catch (e) { console.warn('native screen', sid, e); } finally {
+    } catch (e) { console.warn('native screen', sid, e); report(sid, 'failed', e); } finally {
       building = false;
       if (again) { again = false; void paint(); }
     }
