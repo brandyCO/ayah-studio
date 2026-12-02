@@ -15,17 +15,17 @@ import { flare } from './flare';
 import { myFigureCode } from './actor';
 import { momentsNative } from '../native/moment';
 import { stageOn } from '../native/stage';
-import { stageActor } from '../native/stageActor';
 
 const VB = 'viewBox="0 0 300 300" preserveAspectRatio="xMidYMax meet"';
 const svg = (inner: string) => `<svg ${VB} aria-hidden="true">${inner}</svg>`;
-const layer = (cls: string, inner: string) => {
-  const el = h('span', { class: `ul-l ${cls}`, 'aria-hidden': 'true' });
-  el.innerHTML = svg(inner);
-  return el;
+/** One drawing of the piece: its class (how it moves) and its SVG inside the 300 box. */
+export interface UnlockPart { cls: string; svg: string }
+const layer = (cls: string, inner: string): UnlockPart => ({ cls, svg: inner });
+const el = (p: UnlockPart) => {
+  const e = h('span', { class: `ul-l ${p.cls}`, 'aria-hidden': 'true' });
+  e.innerHTML = svg(p.svg);
+  return e;
 };
-/** A flat two-tone shape: the shade, the base shifted up-left over it. */
-
 
 // ---------- The shop: a lantern-lit stall ----------
 function shop() {
@@ -113,35 +113,35 @@ function wardrobe() {
   };
 }
 
-const ART: Record<Reveal, () => { parts: HTMLElement[]; glows: [number, number][] }> = { shop, room, wardrobe };
+const ART: Record<Reveal, () => { parts: UnlockPart[]; glows: [number, number][] }> = { shop, room, wardrobe };
+/** The piece's drawings and its lights (x %, y % of the 300 box), as data: the phone's scene draws them itself. */
+export const unlockArt = (k: Reveal) => ART[k]();
 
+let nativeOn = false;
 /** Plays the moment for `k`; `go` opens it, `later` puts it off. */
 export function playUnlock(k: Reveal, go: () => void, later: () => void) {
-  if (document.querySelector('.ul')) return;
+  if (document.querySelector('.ul') || nativeOn) return;
+  // The phone plays it, built from its data (going native, owner 2026-12-02: moments/unlockScene.ts), no web moment behind.
+  if (!reduced() && momentsNative() && stageOn() && myFigureCode()) { void nativePlay(k, go, later); return; }
   const art = ART[k]();
   const glows = art.glows.map(([x, y]) => {
     const g = h('span', { class: 'ul-glow', 'aria-hidden': 'true' });
     g.style.cssText = `left:${x}%;top:${y}%`;
     return g;
   });
-  const scene = h('div', { class: `ul-scene k-${k}` }, h('span', { class: 'ul-rays', 'aria-hidden': 'true' }), ...glows, ...art.parts);
-  // Played by the phone where it can (going native, owner 2026-12-02): momentUnlock.ts; this screen is then only
-  // measured and drawn into pictures, and the character is drawn by the native stage.
-  const native = !reduced() && momentsNative() && stageOn() && !!myFigureCode();
-  const nme = native ? stageActor('ul-actor') : null;
-  const who = nme ?? actor('ul-actor');
+  const scene = h('div', { class: `ul-scene k-${k}` }, h('span', { class: 'ul-rays', 'aria-hidden': 'true' }), ...glows, ...art.parts.map(el));
+  const who = actor('ul-actor');
   const light = who ? null : noor('ul-noor');
   const body = who?.el ?? light!.el;
   const stage = h('div', { class: 'ul-stage', 'aria-hidden': 'true' }, scene, body, h('span', { class: 'ul-floor' }));
   // Tomorrow's stop, when there is one (src/ui/coming.ts): something to come back for.
   const openNext = () => { d.close(); void import('./weekGifts').then((m) => m.openWeekGifts()); };
   const next = h('button', { class: 'ul-next', hidden: true, onclick: openNext });
-  const tomorrow = import('./coming').then((m) => {
+  void import('./coming').then((m) => {
     const t = m.tomorrow();
     if (t) { next.textContent = fe('co.tomorrowIs', { what: m.stepTitle(t.id) }); next.hidden = false; }
   }).catch(() => {});
-  let nat: { close(): Promise<void> } | null = null;
-  const close = (then: () => void) => { haptic(10); const n = nat; nat = null; if (n) void n.close().then(() => { d.close(); then(); }); else { d.close(); then(); } };
+  const close = (then: () => void) => { haptic(10); d.close(); then(); };
   const card = h('div', { class: 'ul-card' },
     h('p', { class: 'ul-kicker' }, fe('rv.new')),
     h('h2', { class: 'ul-title' }, fe(`rv.${k}`)),
@@ -149,7 +149,6 @@ export function playUnlock(k: Reveal, go: () => void, later: () => void) {
     next,
     h('button', { class: 'primary brand-btn ul-go', onclick: () => close(go) }, fe('rv.open')),
     h('button', { class: 'chip ul-later', onclick: () => close(later) }, fe('rv.later')));
-  const goBtn = card.querySelector<HTMLElement>('.ul-go')!, laterBtn = card.querySelector<HTMLElement>('.ul-later')!;
   const d = h('dialog', { class: `ul k-${k}`, 'aria-label': fe(`rv.${k}`) },
     h('div', { class: 'ul-sky', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), stage, card) as HTMLDialogElement;
   let timers: number[] = [];
@@ -161,7 +160,7 @@ export function playUnlock(k: Reveal, go: () => void, later: () => void) {
     for (const a of d.getAnimations({ subtree: true })) if (!a.effect || (a.effect as KeyframeEffect).getComputedTiming().iterations !== Infinity) a.finish();
     who?.face('happy', 0);
   };
-  d.addEventListener('close', () => { timers.forEach(clearTimeout); holdPage(false); d.remove(); if (nat) { void nat.close(); nat = null; } });
+  d.addEventListener('close', () => { timers.forEach(clearTimeout); holdPage(false); d.remove(); });
   d.addEventListener('cancel', (e) => { e.preventDefault(); close(later); });
   stage.addEventListener('click', () => { if (!d.classList.contains('done')) end(); });
   window.addEventListener('hashchange', () => d.open && d.close(), { once: true });
@@ -169,46 +168,45 @@ export function playUnlock(k: Reveal, go: () => void, later: () => void) {
   d.showModal();
   holdPage(true);
   if (reduced()) { end(); return; }
-  if (nme) {
-    void (async () => {
-      await Promise.race([tomorrow, new Promise((r) => setTimeout(r, 300))]);
-      const m = await import('../native/momentUnlock').catch(() => null);
-      const n = m && d.open ? await m.nativeUnlock({ d, stage, scene, card, k, me: nme, go: goBtn, later: laterBtn, next,
-        onTap: (b) => b === 'go' ? close(go) : b === 'later' ? close(later) : (haptic(10), nat?.close(), nat = null, openNext()) }) : null;
-      if (!d.open) { void n?.close(); return; }
-      if (n) { nat = n; return; }
-      webPlay();
-    })();
-    return;
-  }
-  webPlay();
+  requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('up')));
+  popIn(scene, { delay: 120, stiffness: 160, damping: 15 });
+  // The character walks in from the side, two small steps, and leans in to look.
+  const rtl = document.documentElement.dir === 'rtl' ? -1 : 1;
+  body.animate([{ translate: `${-130 * rtl}% 0`, opacity: 0 }, { translate: `${-110 * rtl}% 0`, opacity: 1, offset: 0.1 }, { translate: '0 0', opacity: 1 }],
+    { duration: 1000, delay: 300, easing: 'cubic-bezier(.3, .6, .3, 1)', fill: 'backwards' });
+  at(340, () => { sfx.whoosh(); who?.hop(0.25); light?.hop(0.4); });
+  at(720, () => { who?.hop(0.25); light?.hop(0.4); });
+  at(1340, () => { who?.lean(rtl); who?.face('wow', 900); light?.lean(12 * rtl); sfx.tap(0.4, 1); haptic(6); });
+  // It comes alive.
+  at(1680, () => {
+    d.classList.add('lit');
+    sfx.open(1, k === 'shop' ? 1 : k === 'room' ? 2 : 3);
+    haptic(18);
+    sparkle(scene, 16, 0.45);
+    flare(scene, 3, { size: scene.clientWidth * 1.4, under: true, hold: 0 });
+    if (k === 'shop') scene.querySelectorAll<HTMLElement>('.ul-glow').forEach((g, i) => at(i * 140, () => { g.classList.add('on'); sfx.pop(i); }));
+  });
+  at(2000, () => { who?.cheer(1800); who?.face('happy', 2400); light?.cheer(); sfx.shimmer(); });
+  at(2350, () => { card.classList.add('in'); popIn(card, { stiffness: 190, damping: 17 }); d.classList.add('done'); });
+}
 
-  function webPlay() {
-    requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('up')));
-    popIn(scene, { delay: 120, stiffness: 160, damping: 15 });
-    // The character walks in from the side, two small steps, and leans in to look.
-    const rtl = document.documentElement.dir === 'rtl' ? -1 : 1;
-    body.animate([{ translate: `${-130 * rtl}% 0`, opacity: 0 }, { translate: `${-110 * rtl}% 0`, opacity: 1, offset: 0.1 }, { translate: '0 0', opacity: 1 }],
-      { duration: 1000, delay: 300, easing: 'cubic-bezier(.3, .6, .3, 1)', fill: 'backwards' });
-    at(340, () => { sfx.whoosh(); who?.hop(0.25); light?.hop(0.4); });
-    at(720, () => { who?.hop(0.25); light?.hop(0.4); });
-    at(1340, () => { who?.lean(rtl); who?.face('wow', 900); light?.lean(12 * rtl); sfx.tap(0.4, 1); haptic(6); });
-    // It comes alive.
-    at(1680, () => {
-      d.classList.add('lit');
-      sfx.open(1, k === 'shop' ? 1 : k === 'room' ? 2 : 3);
-      haptic(18);
-      sparkle(scene, 16, 0.45);
-      flare(scene, 3, { size: scene.clientWidth * 1.4, under: true, hold: 0 });
-      if (k === 'shop') scene.querySelectorAll<HTMLElement>('.ul-glow').forEach((g, i) => at(i * 140, () => { g.classList.add('on'); sfx.pop(i); }));
-    });
-    at(2000, () => { who?.cheer(1800); who?.face('happy', 2400); light?.cheer(); sfx.shimmer(); });
-    at(2350, () => { card.classList.add('in'); popIn(card, { stiffness: 190, damping: 17 }); d.classList.add('done'); });
-  }
+async function nativePlay(k: Reveal, go: () => void, later: () => void) {
+  nativeOn = true;
+  try {
+    const next = await import('./coming').then((m) => { const t = m.tomorrow(); return t ? fe('co.tomorrowIs', { what: m.stepTitle(t.id) }) : null; }).catch(() => null);
+    const { playUnlockScene } = await import('../native/moments/unlockScene');
+    const r = await playUnlockScene({ k, art: ART[k](), figure: myFigureCode(),
+      words: { kicker: fe('rv.new'), title: fe(`rv.${k}`), text: fe(`rv.${k}Text`), go: fe('rv.open'), later: fe('rv.later'), next } });
+    if (!r) return;
+    haptic(10);
+    if (r === 'go') go();
+    else if (r === 'later') later();
+    else void import('./weekGifts').then((m) => m.openWeekGifts());
+  } finally { nativeOn = false; }
 }
 
 /** The piece as a still picture (the timeline in coming.ts), doors closed. */
 export function miniArt(k: Reveal): HTMLElement {
-  const parts = ART[k]().parts.filter((p) => !p.classList.contains('ul-sil') && !p.classList.contains('ul-hole'));
-  return h('span', { class: `ul-mini k-${k}`, 'aria-hidden': 'true' }, ...parts);
+  const parts = ART[k]().parts.filter((p) => p.cls !== 'ul-sil' && p.cls !== 'ul-hole');
+  return h('span', { class: `ul-mini k-${k}`, 'aria-hidden': 'true' }, ...parts.map(el));
 }
