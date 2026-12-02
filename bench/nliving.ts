@@ -32,3 +32,22 @@ for (const id of Object.keys(LIVING)) {
   }
   return out;
 };
+
+// ?cmp: each picture's first frame as the phone composes it (parts drawn by livingNative.ts `raster`), beside the page's.
+import { raster } from '../src/native/livingNative';
+(window as W & { __cmp?: (id: string, px: number) => Promise<string> }).__cmp = async (id: string, px: number) => {
+  const c = document.createElement('canvas'); c.width = px; c.height = px;
+  const g = c.getContext('2d')!; const k = px / 200;
+  const parts = flat(LIVING[id].parts), alpha: number[] = [];
+  for (const [n, { p, up }] of parts.entries()) {
+    alpha[n] = (p.op ?? 1) * (up >= 0 ? alpha[up] : 1);
+    if (!p.svg || alpha[n] <= 0.002) continue;
+    const r = await raster(p.svg, k); if (!r) continue;
+    const im = new Image(); im.src = `data:image/png;base64,${r.png}`; await im.decode();
+    g.save(); g.scale(k, k);
+    // a round window clips its children (ancestors' windows)
+    for (let a = up; a >= 0; a = parts[a].up) { const rd = parts[a].p.round; if (rd) { g.beginPath(); g.arc(rd[0], rd[1], rd[2], 0, 7); g.clip(); } }
+    g.globalAlpha = alpha[n]; g.drawImage(im, r.b[0], r.b[1], r.b[2], r.b[3]); g.restore();
+  }
+  return c.toDataURL();
+};

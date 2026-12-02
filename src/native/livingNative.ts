@@ -59,7 +59,7 @@ const made = new Map<string, Promise<string | null>>();
 /** One part's drawing as a picture cropped to what it holds; null when it draws nothing. Light on slow phones: what
  *  it covers is found on a quarter-size copy, only that piece is drawn full size, and the PNG is made off the page's
  *  thread (toBlob). */
-async function raster(svg: string, scale: number): Promise<{ png: string; b: number[] } | null> {
+export async function raster(svg: string, scale: number): Promise<{ png: string; b: number[] } | null> {
   const px = Math.ceil(SPAN * scale);
   const src = svg.replace(/viewBox="0 0 200 200"/, `viewBox="${-PAD} ${-PAD} ${SPAN} ${SPAN}" width="${px}" height="${px}"`);
   const im = new Image();
