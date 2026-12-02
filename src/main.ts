@@ -129,7 +129,19 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
   ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room', 'wardrobe'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
-const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
+// The tab each native screen belongs to. The page keeps a (see-through) tab bar on it: the phone draws its own bar from
+// that one (src/native/shellBar.ts), so a screen without it had no bar at all (Marwan 2026-12-02: "the main nav disappeared").
+const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { goals: 'goals', me: 'me', news: 'ranks', notifications: 'me', ranks: 'ranks' };
+const builder = (k: string) => {
+  const b = KIT() ? BUILDERS[k] : undefined;
+  const tab = FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined);
+  if (!b || !tab) return b;
+  return () => b().then((m) => ({ ...m, mount: (root: HTMLElement, at?: string) => {
+    const stop = m.mount(root, at);
+    if (!root.querySelector(':scope > nav.tabbar')) void import('./ui/tabs').then((t) => { if (!root.querySelector(':scope > nav.tabbar')) root.append(t.tabBar(tab)); });
+    return stop;
+  } }));
+};
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
 if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('./native/dialogNative').then((m) => m.watchDialogs());
 if (hasPlugin('NativeUi')) void import('./native/kit').then((m) => m.installToast());
