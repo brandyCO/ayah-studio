@@ -303,9 +303,26 @@ public class ScreenPlugin extends Plugin {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(w, dpr), px(h, dpr));
         lp.leftMargin = px(x, dpr); lp.topMargin = px(y, dpr);
         hs.setLayoutParams(lp);
+        JSONArray st = p.optJSONArray("st");
+        if (st != null && st.length() == 4) sticks.put(id, new double[] { st.optDouble(0), st.optDouble(1), st.optDouble(2), st.optDouble(3), y, h });
+        else sticks.remove(id);
         ImageView iv = (ImageView) hs.getChildAt(0);
         iv.setImageBitmap(b);
         iv.setLayoutParams(new FrameLayout.LayoutParams(px(full, dpr), px(h, dpr)));
+    }
+
+    /** A point (CSS px, content) on a block that shows stuck: where that spot stands unstuck (taps are kept there). */
+    private float unstuck(float y) {
+        float best = y, z = -1;
+        for (Map.Entry<Integer, double[]> e : sticks.entrySet()) {
+            View v = views.get(e.getKey());
+            if (v == null) v = strips.get(e.getKey());
+            if (v == null) continue;
+            double[] k = e.getValue();
+            float t = v.getTranslationY() / dpr;
+            if (t != 0 && y >= k[4] + t && y <= k[4] + t + k[5] && v.getZ() >= z) { z = v.getZ(); best = y - t; }
+        }
+        return best;
     }
 
     /** How far (CSS px) the sideways row under the point has been scrolled since the page drew it (0 elsewhere). */
@@ -332,10 +349,12 @@ public class ScreenPlugin extends Plugin {
 
     /** The smallest tappable box holding the point (CSS px, content or bar coordinates). */
     private float[] hit(float x, float y, int layer) {
+        float y0 = y;
+        if (layer == 0) y = unstuck(y);
         float d = moved(x, y, layer);
         float[] t = pick(x + d, y, layer);
-        if (t == null || d == 0) return t;
-        float[] c = t.clone(); c[1] -= d; // where it shows now (the press)
+        if (t == null || (d == 0 && y == y0)) return t;
+        float[] c = t.clone(); c[1] -= d; c[2] += y0 - y; // where it shows now (the press)
         return c;
     }
     private float[] pick(float x, float y, int layer) {
@@ -397,7 +416,8 @@ public class ScreenPlugin extends Plugin {
         if (scroll == null) return;
         double sy = scroll.getScrollY() / dpr, vh = scroll.getHeight() / dpr;
         for (Map.Entry<Integer, double[]> e : sticks.entrySet()) {
-            ImageView v = views.get(e.getKey());
+            View v = views.get(e.getKey());
+            if (v == null) v = strips.get(e.getKey());
             if (v == null) continue;
             double[] k = e.getValue();
             double y = k[4], h = k[5];

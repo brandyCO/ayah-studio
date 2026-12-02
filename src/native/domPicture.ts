@@ -105,7 +105,38 @@ const breathe = () => new Promise<void>((r) => ('requestIdleCallback' in window 
 /** Several laid-out elements drawn in one go (one SVG, one decode of the fonts, one draw), stacked top to bottom on one
  *  canvas at `scale` px per CSS px; `top`: room above an element for what reaches out of its box, `root`: styles set on
  *  its copy. Each element's styles are read in its own quiet moment. Returns the canvas and each one's top (CSS px). */
-export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTMLCanvasElement; at: number[] }> {
+export interface Sheet { canvas: HTMLCanvasElement; at: number[]; parts: { y: number; canvas: HTMLCanvasElement }[] }
+// One canvas (and the SVG picture decoded for it) is kept under these, or a phone's web view runs out of room for it
+// and the drawing fails (a whole Learn path on one canvas was ~60,000 px tall): longer lists are drawn in parts.
+const PART_H = 4096, PART_AREA = 4_500_000;
+export async function sheet(list: Shot[], scale: number): Promise<Sheet> {
+  const groups: Shot[][] = [];
+  let g: Shot[] = [], gh = 0, gw = 0;
+  for (const x of list) {
+    const h = x.h * scale, w = Math.max(gw, x.w * scale);
+    if (g.length && ((gh + h) > PART_H || (gh + h) * w > PART_AREA)) { groups.push(g); g = []; gh = 0; gw = 0; }
+    g.push(x); gh += h; gw = Math.max(gw, x.w * scale);
+  }
+  if (g.length) groups.push(g);
+  const at: number[] = [], parts: Sheet['parts'] = [];
+  let base = 0;
+  for (const grp of groups) {
+    const one = await drawSheet(grp, scale);
+    parts.push({ y: base, canvas: one.canvas });
+    for (const a of one.at) at.push(base + a);
+    base += one.h;
+  }
+  return { canvas: parts[0].canvas, at, parts };
+}
+
+/** The part of a sheet holding CSS y `y`, and y within it. */
+export function partAt(s: { canvas: HTMLCanvasElement; parts?: Sheet['parts'] }, y: number): { canvas: HTMLCanvasElement; y: number } {
+  let p = { y: 0, canvas: s.canvas };
+  for (const q of s.parts ?? []) if (q.y <= y + 0.01) p = q;
+  return { canvas: p.canvas, y: y - p.y };
+}
+
+async function drawSheet(list: Shot[], scale: number): Promise<{ canvas: HTMLCanvasElement; at: number[]; h: number }> {
   const w = Math.max(...list.map((x) => x.w));
   let y = 0, body = '', text = '';
   const suras = new Set<number>();
@@ -176,14 +207,15 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
       }
     }
   }
-  return { canvas: c, at };
+  return { canvas: c, at, h: y };
 }
 
 /** A part of a drawn sheet as a data URL (CSS px). */
-export function cutOut(s: { canvas: HTMLCanvasElement }, y: number, w: number, h: number, scale: number, type = 'image/png'): string {
+export function cutOut(s: { canvas: HTMLCanvasElement; parts?: Sheet['parts'] }, y: number, w: number, h: number, scale: number, type = 'image/png'): string {
   const c = document.createElement('canvas');
   c.width = Math.round(w * scale); c.height = Math.round(h * scale);
-  c.getContext('2d')!.drawImage(s.canvas, 0, Math.round(y * scale), c.width, c.height, 0, 0, c.width, c.height);
+  const p = partAt(s, y);
+  c.getContext('2d')!.drawImage(p.canvas, 0, Math.round(p.y * scale), c.width, c.height, 0, 0, c.width, c.height);
   return c.toDataURL(type, 0.9);
 }
 

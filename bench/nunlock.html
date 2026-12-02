@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native unlock check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<body><div id="app"></div>
+<script type="module">
+// The unlock moments as the phone plays them (moment.ts → momentSim.ts): /bench/nunlock.html?k=shop|room|wardrobe
+const q = new URLSearchParams(location.search);
+const { DEFAULT, encode } = await import('/src/ui/figure.ts');
+try { localStorage.setItem('rankFigure', encode(DEFAULT)); } catch { /* */ }
+const { initI18n } = await import('/src/i18n/index.ts'); await initI18n();
+const { installMomentSim } = await import('/src/native/momentSim.ts'); installMomentSim();
+(await import('/src/ui/theme.ts')).applyTheme();
+await import('./nmirror.ts'); await new Promise((r) => setTimeout(r, 1500));
+const { playUnlock } = await import('/src/ui/unlock.ts');
+window.__taps = [];
+playUnlock(q.get('k') ?? 'shop', () => window.__taps.push('go'), () => window.__taps.push('later'));
+</script></body>

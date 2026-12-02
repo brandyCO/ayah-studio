@@ -5,3 +5,7 @@
 /* Welcome to your league (momentWelcome.ts): measured and drawn only. */
 .rw.nm-measure { opacity: 0 !important; pointer-events: none !important; }
 .rw.nm-measure, .rw.nm-measure * { animation: none !important; transition: none !important; }
+.ul.nm-measure { opacity: 0 !important; pointer-events: none !important; }
+/* The browser preview (momentSim.ts) draws inside a modal dialog, which its opacity would hide; its canvas is opaque. */
+.ul.nm-measure:has(> canvas[data-moment="sim"]) { opacity: 1 !important; }
+.ul.nm-measure, .ul.nm-measure * { animation: none !important; transition: none !important; }

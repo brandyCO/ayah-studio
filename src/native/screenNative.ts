@@ -46,21 +46,27 @@ export interface Plan { pieces(s: HTMLElement): Piece[]; own?: string; fixed?: s
 type Mock = { send: (k: string, o: unknown) => Promise<unknown>; on: (ev: string, f: (e: { i: number; y: number; s: -1 | 1 }) => void) => void };
 const mock = () => (globalThis as { __screen?: Mock }).__screen; // bench/nscreen.ts
 
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let can: boolean | null = null, fails = 0;
 /** Whether the phone scrolls screens here: the app with the Screen plugin, native motion on in Device check. */
 export function screenOn(): boolean {
   if (can === null) can = feature('nativeAnim') && (hasPlugin('Screen') || !!mock());
-  return can && !reduced();
+  return can;
 }
 function send<T = unknown>(k: string, o: unknown): Promise<T> {
   const m = mock();
   if (m) return m.send(k, o) as Promise<T>;
   return (Screen as unknown as Record<string, (x: unknown) => Promise<T>>)[k](o);
 }
+const told = new Set<string>();
 function failed(e: unknown) {
   if (++fails >= 3) can = false;
   if (import.meta.env.DEV) console.warn('screenNative', e);
+  // Sent once a session per kind of failure, so a phone that falls back to the web screens says why.
+  const m = String((e as Error)?.message ?? e).slice(0, 120);
+  if (told.has(m) || told.size > 4) return;
+  told.add(m);
+  void import('../errors').then(({ sentry }) => sentry()).then((S) => S?.captureException(e instanceof Error ? e : new Error(m),
+    { tags: { native: 'screen', off: String(fails >= 3) } })).catch(() => undefined);
 }
 
 const TAPPABLE = 'button, a[href], [role="button"], [role="tab"], [role="switch"], [role="checkbox"], summary, label, input, select, textarea, [tabindex]:not([tabindex="-1"]), [onclick]';
@@ -84,12 +90,13 @@ export interface Pager {
 const pagerOf = (s: HTMLElement) => (s as HTMLElement & { nscrPager?: Pager }).nscrPager;
 
 interface Kept { sig: string; y: number }
-interface Run { screen: HTMLElement; ids: WeakMap<Element, number>; next: number; kept: Map<number, Kept>; taps: Element[]; lives: HTMLElement[]; h?: number; sides: Map<number, string>; strips: Map<number, HTMLElement>; plan?: Plan }
+interface Run { screen: HTMLElement; ids: WeakMap<Element, number>; next: number; kept: Map<number, Kept>; taps: Element[]; lives: HTMLElement[]; h?: number; sides: Map<number, string>; strips: Map<number, HTMLElement>; plan?: Plan; dead?: boolean; under?: Run | null }
 let run: Run | null = null, paged = false, shown = false, dirty = true, liveDirty = false, timer = 0, quietSince = 0, working = false;
 
 /** Something the phone's pictures cannot show is happening: the page shows itself. */
 function busy(s: HTMLElement) {
-  if (document.hidden || document.querySelector('dialog[open], .cel, .rw, .ul, .gd, .tb, .moment')) return true;
+  if (document.hidden || document.querySelector('.cel, .rw, .ul, .gd, .tb, .moment')) return true;
+  for (const d of document.querySelectorAll('dialog[open]')) if (d !== s) return true; // (the screen itself may be one)
   if (s.classList.contains('screen-kept') || s.classList.contains('screen-warm') || !s.isConnected) return true;
   // A finite animation or transition running on the screen (an endless loop is drawn as it stands).
   for (const a of s.getAnimations({ subtree: true })) {
@@ -109,6 +116,13 @@ interface B { el: HTMLElement; pin: boolean; x: number; y: number; w: number; h:
  *  backdrop, what is in it as blocks over it, so a change redraws one card, not the page. */
 /** Rows that scroll sideways (chips) found by the last `blocksOf`: each drawn whole, scrolled by the phone. */
 let found: HTMLElement[] = [];
+let more = false; // blocks left for the next round (`build`)
+/** A screen that scrolls itself (a full-screen dialog: the shop) rather than the window. */
+const boxOf = (s?: HTMLElement | null) => (s instanceof HTMLDialogElement ? s : null);
+const sY = () => { const b = boxOf(run?.screen); return b ? b.scrollTop : scrollY; };
+const sTo = (y: number) => { const b = boxOf(run?.screen); if (b) b.scrollTop = y; else scrollTo(0, y); };
+const sH = () => boxOf(run?.screen)?.scrollHeight ?? document.documentElement.scrollHeight;
+const hOf = (s: HTMLElement) => (boxOf(s) ? s.scrollHeight : s.offsetHeight);
 function blocksOf(s: HTMLElement): B[] {
   const out: B[] = [];
   // Boxes holding a block that is sticky inside the screen (your own row on a board): opened down to it, so the phone
@@ -126,16 +140,18 @@ function blocksOf(s: HTMLElement): B[] {
       if (cs.position === 'fixed' || cs.position === 'absolute' || cs.display === 'none' || cs.display === 'contents') continue;
       const r = el.getBoundingClientRect();
       if (r.height < 1) continue;
-      const pin = cs.position === 'sticky' && depth === 0;
-      const b: B = { el, pin, x: r.left, y: pin ? r.top : r.top + scrollY, w: r.width, h: Math.ceil(r.height) };
+      // (A sticky bar lower down at first — the shop's categories under its stall — rides the page until it sticks.)
+      const pin = cs.position === 'sticky' && depth === 0 && (!boxOf(s) || r.top <= (parseFloat(cs.top) || 0) + 1);
+      const b: B = { el, pin, x: r.left, y: pin ? r.top : r.top + sY(), w: r.width, h: Math.ceil(r.height) };
       if (cs.position === 'sticky' && !pin) {
         // Unstuck: under the block before it (or at the top of its box); its box bounds how far it travels.
         const pr = parent.getBoundingClientRect(), pc = getComputedStyle(parent);
-        const c0 = pr.top + scrollY + parseFloat(pc.paddingTop) + parseFloat(pc.borderTopWidth);
-        const c1 = pr.bottom + scrollY - parseFloat(pc.paddingBottom) - parseFloat(pc.borderBottomWidth);
+        const top = parent === s && boxOf(s) ? 0 : pr.top + sY(), bot = parent === s && boxOf(s) ? s.scrollHeight : pr.bottom + sY();
+        const c0 = top + parseFloat(pc.paddingTop) + parseFloat(pc.borderTopWidth);
+        const c1 = bot - parseFloat(pc.paddingBottom) - parseFloat(pc.borderBottomWidth);
         const prev = el.previousElementSibling;
         const mt = parseFloat(cs.marginTop) || 0;
-        b.y = prev ? prev.getBoundingClientRect().bottom + scrollY + Math.max(mt, parseFloat(getComputedStyle(prev).marginBottom) || 0) : c0 + mt;
+        b.y = prev ? prev.getBoundingClientRect().bottom + sY() + Math.max(mt, parseFloat(getComputedStyle(prev).marginBottom) || 0) : c0 + mt;
         const px = (v: string) => (v === 'auto' ? -1 : parseFloat(v));
         b.st = [px(cs.top), px(cs.bottom), c0, c1];
       }
@@ -163,6 +179,10 @@ const look = () => { const d = document.documentElement; return `${d.lang}|${d.d
 /** Stacking: a backdrop under what is in it (deeper boxes higher). */
 const zOf = (b: B) => { let d = 0; for (let e = b.el.parentElement; e && !e.classList.contains('screen'); e = e.parentElement) d++; return b.back ? d : b.st ? d + 0.9 : d + 0.5; };
 /** A sticky block's limits for the phone, in the picture's own box (its padding around it). */
+/** Where a box inside block `b` stands unstuck, in page px (a stuck block's own place is `b.y`, not where it shows). */
+const natY = (b: B, er: DOMRect) => (b.pin ? er.top : b.st ? b.y + er.top - b.el.getBoundingClientRect().top : er.top + sY());
+/** A piece inside a sticky block (its sideways row): stuck with it, `dy` below the block's top, `h` tall. */
+const stIn = (b: B, dy: number, h: number) => (b.st ? [b.st[0] < 0 ? -1 : b.st[0] + dy, b.st[1] < 0 ? -1 : b.st[1] + b.h - dy - h, b.st[2] + dy, b.st[3] - (b.h - dy - h)] : undefined);
 const stOf = (b: B, pad: number) => (b.st ? [b.st[0] < 0 ? -1 : b.st[0] - pad, b.st[1] < 0 ? -1 : b.st[1] - pad, b.st[2] - pad, b.st[3] + pad] : undefined);
 const idOf = (r: Run, el: Element) => { let id = r.ids.get(el); if (id === undefined) { id = r.next++; r.ids.set(el, id); } return id; };
 
@@ -178,7 +198,7 @@ async function liveParts(r: Run, blocks: B[], all: boolean): Promise<Part[]> {
       if (er.width < 1 || er.height < 1) continue;
       r.lives.push(el);
       const id = idOf(r, el);
-      const p: Part = { id, x: er.left, y: b.pin ? er.top : er.top + scrollY, w: Math.ceil(er.width), h: Math.ceil(er.height), pin: b.pin, live: true };
+      const p: Part = { id, x: er.left, y: b.pin ? er.top : er.top + sY(), w: Math.ceil(er.width), h: Math.ceil(er.height), pin: b.pin, live: true };
       const sig = `${el.textContent}|${el.className}|${p.x}|${p.y}|${p.w}|${p.h}|${lk}`;
       if (!all && r.kept.get(id)?.sig === sig) continue;
       todo.push({ el, p, sig });
@@ -198,9 +218,9 @@ async function build(first: boolean) {
   if (r.plan) return buildPlan(r, first);
   const s = r.screen, sc = dpr();
   const list = blocksOf(s);
-  r.h = s.offsetHeight;
+  r.h = hOf(s);
   const lk = look();
-  const todo: B[] = [];
+  let todo: B[] = [];
   const parts: Part[] = [];
   const live = new Set<number>();
   const sigOf = (b: B) => `${hash(b.back ? (b.el.cloneNode(false) as Element).outerHTML : b.el.outerHTML)}|${b.x}|${b.w}|${b.h}|${lk}`;
@@ -211,6 +231,14 @@ async function build(first: boolean) {
     const k = r.kept.get(id);
     if (k && k.sig === sigs.get(b)) { if (k.y !== b.y || first) { const pad = b.pin ? 0 : PAD; parts.push({ id, x: 0, y: b.y - pad, w: innerWidth, h: b.h + pad * 2, pin: b.pin, z: zOf(b), st: stOf(b, pad) }); } k.y = b.y; continue; }
     todo.push(b);
+  }
+  // A long screen with much to draw (the whole shop): what is in view and a screen round it first, the phone shows it,
+  // the rest follows in the next round under the phone's view.
+  more = false;
+  if (todo.length > 8) {
+    const y = sY(), a = y - innerHeight, z = y + innerHeight * 2;
+    const near = todo.filter((b) => b.pin || (b.y + b.h > a && b.y < z));
+    if (near.length < todo.length) { todo = near; more = true; }
   }
   if (todo.length) {
     const lives = [...s.querySelectorAll<HTMLElement>(LIVE), ...found];
@@ -244,12 +272,12 @@ async function build(first: boolean) {
     for (const el of [...(b.el.matches(TAPPABLE) ? [b.el] : []), ...b.el.querySelectorAll(TAPPABLE)]) {
       const er = el.getBoundingClientRect();
       if (er.width < 4 || er.height < 4 || (el as HTMLElement).inert) continue;
-      taps.push({ i: r.taps.length, x: er.left, y: b.pin ? er.top : er.top + scrollY, w: er.width, h: er.height, r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, pin: b.pin, ...(el.hasAttribute('data-nhold') ? { hold: true } : {}) });
+      taps.push({ i: r.taps.length, x: er.left, y: natY(b, er), w: er.width, h: er.height, r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, pin: b.pin, ...(el.hasAttribute('data-nhold') ? { hold: true } : {}) });
       r.taps.push(el);
     }
   }
   const { pager, sides } = await sidesOf(r, first);
-  return { h: document.documentElement.scrollHeight, parts, gone, taps, top: list.find((b) => b.pin)?.h ?? 0, pager, sides };
+  return { h: sH(), parts, gone, taps, top: list.find((b) => b.pin)?.h ?? 0, pager, sides };
 }
 
 /** Rows that scroll sideways, each a picture of all of it in a sideways scroll of its own on the phone
@@ -266,7 +294,8 @@ async function stripParts(r: Run, blocks: B[], all: boolean, live: Set<number>):
     live.add(id); r.strips.set(id, el);
     const sw = el.scrollWidth, cw = el.clientWidth;
     const off = rtl ? sw - cw + el.scrollLeft : el.scrollLeft;
-    const p: Part = { id, x: er.left, y: b.pin ? er.top : er.top + scrollY, w: er.width, h: Math.ceil(er.height), pin: b.pin, z: zOf(b) + 0.05, hx: [sw, off] };
+    const y = natY(b, er), h = Math.ceil(er.height);
+    const p: Part = { id, x: er.left, y, w: er.width, h, pin: b.pin, z: zOf(b) + 0.05, hx: [sw, off], st: stIn(b, y - b.y, h) };
     const sig = `${hash(el.outerHTML)}|${p.x}|${p.y}|${p.w}|${p.h}|${sw}|${lk}`;
     const k = r.kept.get(id);
     if (!all && k?.sig === sig) { out.push(p); continue; }
@@ -285,7 +314,7 @@ async function stripParts(r: Run, blocks: B[], all: boolean, live: Set<number>):
  *  fixed parts where they stand, the taps inside them. */
 async function buildPlan(r: Run, first: boolean) {
   const s = r.screen, sc = dpr(), lk = look(), plan = r.plan!, own = plan.own;
-  r.h = s.offsetHeight;
+  r.h = hOf(s);
   const html = (el: Element, shallow?: boolean) => {
     if (shallow) return (el.cloneNode(false) as Element).outerHTML;
     if (!own || !el.querySelector(own)) return el.outerHTML;
@@ -319,6 +348,15 @@ async function buildPlan(r: Run, first: boolean) {
     if (k && k.sig === q.sig) { if (k.y !== q.p.y || first) parts.push(q.p); k.y = q.p.y; continue; }
     todo.push(q);
   }
+  // Nearest the view first: a long path (a whole Quran ahead, ~1,000 pieces) drawn in one go took a minute and the
+  // page stayed web meanwhile. The pieces round the view go now, the rest a batch a look later (`more`).
+  const vy = sY() + innerHeight / 2, far = (q: Q) => q.p.pin || q.p.fix ? 0 : Math.abs(q.p.y + q.p.h / 2 - vy);
+  todo.sort((a, b) => far(a) - far(b));
+  const near = innerHeight * 2.5;
+  let cut = todo.findIndex((q, i) => far(q) > near && i >= 24);
+  if (cut >= 0 && cut < todo.length) cut = Math.min(todo.length, cut + 24); else cut = todo.length;
+  if (todo.length > cut) more = true;
+  todo.length = cut;
   // One sheet a scale (the stretched backdrop, the soft scenery, the sharp pieces).
   const groups = new Map<number, Q[]>();
   for (const q of todo) groups.set(q.scale, [...(groups.get(q.scale) ?? []), q]);
@@ -346,11 +384,11 @@ async function buildPlan(r: Run, first: boolean) {
       if (own && el.closest(own)) continue;
       const er = el.getBoundingClientRect();
       if (er.width < 4 || er.height < 4 || (el as HTMLElement).inert || getComputedStyle(el).pointerEvents === 'none') continue;
-      taps.push({ i: r.taps.length, x: er.left, y: q.p.pin || q.p.fix ? er.top : er.top + scrollY, w: er.width, h: er.height, r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, pin: !!q.p.pin, fix: q.p.fix });
+      taps.push({ i: r.taps.length, x: er.left, y: q.p.pin || q.p.fix ? er.top : er.top + sY(), w: er.width, h: er.height, r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, pin: !!q.p.pin, fix: q.p.fix });
       r.taps.push(el);
     }
   }
-  return { h: document.documentElement.scrollHeight, parts, gone, taps, top: all.find((q) => q.p.pin)?.p.h ?? 0, pager: undefined as PagerOut | undefined, sides: undefined as Side[] | undefined };
+  return { h: sH(), parts, gone, taps, top: all.find((q) => q.p.pin)?.p.h ?? 0, pager: undefined as PagerOut | undefined, sides: undefined as Side[] | undefined };
 }
 
 /** Pictures of the panes beside this one (only those that changed), each from its top, a screen tall. */
@@ -401,13 +439,14 @@ async function settle() {
     if (!first && !shown) { dirty = true; quietSince = 0; later(400); return; } // the page took the screen back meanwhile
     if (!d || run !== r || busy(s)) { dirty = true; if (!shown) s.classList.remove('nscr-cap'); quietSince = 0; later(400); return; }
     if (first) {
-      const bg = argb(getComputedStyle(document.body).backgroundColor);
+      const bg = argb(getComputedStyle(boxOf(s) ?? document.body).backgroundColor);
       const grad = gradOf(s);
-      await send('show', { bg, grad, w: innerWidth, h: d.h, y: scrollY, top: d.top, dpr: dpr(), rtl: document.documentElement.dir === 'rtl', parts: d.parts, taps: d.taps, pager: d.pager, sides: d.sides });
+      await send('show', { bg, grad, w: innerWidth, h: d.h, y: sY(), top: d.top, dpr: dpr(), rtl: document.documentElement.dir === 'rtl', parts: d.parts, taps: d.taps, pager: d.pager, sides: d.sides });
       shown = true;
       document.documentElement.classList.add('nscr');
     } else await send('update', { h: d.h, top: d.top, parts: d.parts, gone: d.gone, taps: d.taps, pager: d.pager, sides: d.sides });
     fails = 0;
+    if (more) { more = false; dirty = true; later(60); }
   } catch (e) { failed(e); await giveBack(); } finally { working = false; }
 }
 /** A screen painted with a top-to-bottom linear gradient (rgb stops, % or none): what the phone paints behind the
@@ -425,7 +464,7 @@ function gradOf(s: HTMLElement): Grad | undefined {
     stops.push([c[2] ? parseFloat(c[2]) / 100 : parts.length > 1 ? i / (parts.length - 1) : 0, argb(c[1])]);
   });
   if (stops.length < 2 || stops.length !== parts.length) return undefined;
-  const y0 = s.getBoundingClientRect().top + scrollY;
+  const y0 = s.getBoundingClientRect().top + sY();
   return { y0, y1: y0 + s.offsetHeight, stops };
 }
 function later(ms: number) { if (!timer) timer = window.setTimeout(() => void settle(), ms); }
@@ -449,7 +488,7 @@ async function giveBack(forget = false) {
   shown = false;
   try {
     const { y, hx } = await send<{ y: number; hx?: Record<string, number> }>('release', {});
-    if (!paged && Math.abs(scrollY - y) > 0.5) scrollTo(0, y);
+    if (!paged && Math.abs(sY() - y) > 0.5) sTo(y);
     // The sideways rows where the phone left them.
     const rtl = document.documentElement.dir === 'rtl';
     for (const [id, off] of Object.entries(hx ?? {})) {
@@ -482,6 +521,8 @@ function meaningful(m: MutationRecord) {
 }
 const inLive = (n: Node) => !!(n instanceof Element ? n : n.parentElement)?.closest(LIVE);
 
+/** Only new pieces put in (nothing taken out or changed). */
+const grows = (m: MutationRecord) => m.type === 'childList' && !m.removedNodes.length && m.addedNodes.length > 0;
 function poke() {
   if (!run) return;
   dirty = true; quietSince = 0;
@@ -503,7 +544,7 @@ function hook() {
     // The page answers the tap itself (its press, sheet or moment); the phone takes over again once all is quiet.
     void giveBack().then(() => { if (el.isConnected) el.click(); poke(); });
   };
-  const onScroll = (e: { y: number }) => { if (shown && Math.abs(scrollY - e.y) > 0.5) scrollTo(0, e.y); };
+  const onScroll = (e: { y: number }) => { if (shown && Math.abs(sY() - e.y) > 0.5) sTo(e.y); };
   // A long press: the page hears it on the element (its own press-and-hold answer), then shows itself.
   const onHold = (e: { i: number }) => {
     const el = run?.taps[e.i] as HTMLElement | undefined;
@@ -515,7 +556,7 @@ function hook() {
     const pg = run && pagerOf(run.screen);
     if (!shown || !pg) return;
     paged = true;
-    try { pg.go(e.s, Math.max(pg.top() - scrollY, pg.bar())); } catch (x) { failed(x); }
+    try { pg.go(e.s, Math.max(pg.top() - sY(), pg.bar())); } catch (x) { failed(x); }
     void giveBack().finally(() => { paged = false; poke(); });
   };
   const m = mock();
@@ -539,8 +580,10 @@ function hook() {
 export function nativeScreen(screen: HTMLElement, plan?: Plan): () => void {
   if (!screenOn()) return () => {};
   hook();
+  // A screen laid over the one shown (the shop over Me): that one is the phone's again once this one goes.
+  const under = run && run.screen !== screen && boxOf(screen) ? run : null;
   if (run && run.screen !== screen) void giveBack(true);
-  const r: Run = { screen, ids: new WeakMap(), next: 1, kept: new Map(), taps: [], lives: [], sides: new Map(), strips: new Map(), plan };
+  const r: Run = { screen, ids: new WeakMap(), next: 1, kept: new Map(), taps: [], lives: [], sides: new Map(), strips: new Map(), plan, under };
   run = r; dirty = true; quietSince = 0;
   const mo = new MutationObserver((recs) => {
     if (run !== r) return;
@@ -550,23 +593,43 @@ export function nativeScreen(screen: HTMLElement, plan?: Plan): () => void {
     if (!real.length) return;
     // Only a ticking piece's text: its picture again, the phone keeps the screen.
     if (shown && real.every((m) => inLive(m.target))) { if (!liveDirty) { liveDirty = true; requestAnimationFrame(() => void liveUpdate()); } return; }
-    if (plan && shown) { soft(); return; }
+    if ((plan || boxOf(screen)) && shown) { soft(); return; } // (the shop's art landing as it is drawn)
+    // A planned screen still growing (the path builds a long journey a piece a task, for many seconds): pieces only added
+    // are no reason to wait, or a long path never settles and stays on the page. Drawn now, the rest added once shown.
+    if (plan && !shown && real.every(grows)) { dirty = true; later(400); return; }
     poke();
   });
   mo.observe(screen, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'src', 'hidden', 'aria-checked', 'aria-pressed', 'value'] });
   // Layout that moves without a change in the page's markup (a picture or a font coming in): looked at again.
-  const ro = new ResizeObserver(() => { if (run === r && !working && r.h !== undefined && screen.offsetHeight !== r.h) { if (plan && shown) soft(); else poke(); } });
+  const ro = new ResizeObserver(() => { if (run === r && !working && r.h !== undefined && hOf(screen) !== r.h) { if ((plan || boxOf(screen)) && shown) soft(); else poke(); } });
   ro.observe(screen);
+  if (boxOf(screen)) for (const c of screen.children) ro.observe(c); // (its content grows inside it)
   // A picture coming in: drawn again under the phone's view, which keeps the screen (a lazy chest drawn while
   // scrolling never takes the screen back mid-fling).
-  const onLoad = () => { if (run !== r) return; if (shown) soft(); else poke(); };
+  // Only a picture coming in for the first time (or with a new source): Chromium fires `load` again and again for an SVG
+  // <image> in a part laid out afresh (the path's chests in units skipped off screen), which kept a long path from ever
+  // settling, so it never went to the phone.
+  const loaded = new WeakMap<EventTarget, string>();
+  const onLoad = (ev: Event) => {
+    if (run !== r || !ev.target) return;
+    const t = ev.target as Element, src = t.getAttribute?.('href') ?? t.getAttribute?.('src') ?? (t as HTMLImageElement).currentSrc ?? '';
+    if (loaded.get(t) === src) return;
+    loaded.set(t, src);
+    // (Drawings from data URLs, and flattened ones whose bitmap is a blob, are drawn from their markup in the page's copy:
+    // nothing to wait for on a planned screen.)
+    if (shown) soft(); else if (plan && /^(data|blob):/.test(src)) later(400); else poke();
+  };
   screen.addEventListener('load', onLoad, true);
   later(1200);
   return () => {
     mo.disconnect(); ro.disconnect(); screen.removeEventListener('load', onLoad, true);
+    r.dead = true;
     if (run !== r) return;
     void giveBack(true);
-    run = null;
+    let u = r.under;
+    while (u && (u.dead || !u.screen.isConnected)) u = u.under;
+    run = u ?? null;
     clearTimeout(timer); timer = 0;
+    if (u) { u.kept.clear(); u.sides.clear(); dirty = true; quietSince = 0; later(600); }
   };
 }
