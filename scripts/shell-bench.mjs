@@ -38,7 +38,10 @@ async function run(lang, web) {
     const d = document.createElement('dialog'); d.className = 'sheet bottom'; d.innerHTML = '<div class="sheet-head"><h2>Test</h2></div><p>Body</p><p>More</p>';
     document.body.append(d); const t0 = performance.now(); d.showModal();
     await new Promise((r) => setTimeout(r, 900));
-    return { open: d.open, cls: d.className, log: (window.__shellLog || []).map((x) => `${x.k}${x.o?.kind ? ':' + x.o.kind : ''}@${Math.round(x.t - t0)}ms${x.o?.top ? ' top ' + Math.round(x.o.top) : ''}${x.o?.dim ? ' dim ' + x.o.dim : ''}`).join(' ') };
+    const openNow = d.open; const t1 = performance.now(); d.close();
+    const closedAtOnce = !d.open;
+    await new Promise((r) => setTimeout(r, 900));
+    return { openNow, closedAtOnce, closedLater: !d.open, closeLog: (window.__shellLog || []).filter((x) => x.t >= t1).map((x) => `${x.k}${x.o?.kind ? ':' + x.o.kind : ''}@${Math.round(x.t - t1)}ms`).join(' '), open: d.open, cls: d.className, log: (window.__shellLog || []).map((x) => `${x.k}${x.o?.kind ? ':' + x.o.kind : ''}@${Math.round(x.t - t0)}ms${x.o?.top ? ' top ' + Math.round(x.o.top) : ''}${x.o?.dim ? ' dim ' + x.o.dim : ''}`).join(' ') };
   });
   out.push({ label: 'bottom sheet', ...s });
   out.push({ label: 'errors', errs: await p.evaluate(() => window.__errs) });

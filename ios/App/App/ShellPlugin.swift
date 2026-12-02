@@ -92,7 +92,7 @@ public class ShellPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func thaw(_ call: CAPPluginCall) { DispatchQueue.main.async { self.end(); call.resolve() } }
 
     /// kind: push (the new screen slides in over the old), pop (the old slides away), up (a sheet rises from the
-    /// bottom; `top`: its top, CSS px = points; `dim`: its backdrop #aarrggbb), fade.
+    /// bottom; `top`: its top, CSS px = points; `dim`: its backdrop #aarrggbb), down (a sheet closing, `top` as up), fade.
     @objc func play(_ call: CAPPluginCall) {
         let kind = call.getString("kind") ?? "fade"
         let rtl = call.getBool("rtl") ?? false
@@ -153,6 +153,22 @@ public class ShellPlugin: CAPPlugin, CAPBridgedPlugin {
                     // Hand over to the page's own backdrop (same colour): a short fade, never a jump.
                     UIView.animate(withDuration: 0.11, animations: { b.alpha = 0 }, completion: { _ in if self.generation == g { self.end() } })
                 }
+            case "down":
+                // A sheet closing: the page (sheet closed) is already underneath. The dim fades off it; the sheet's
+                // part of the picture slides down off the screen.
+                let sheetTop = top + inset
+                sh.backgroundColor = dim; sh.alpha = 1
+                host.insertSubview(sh, aboveSubview: w)
+                let low = UIView(frame: CGRect(x: wf.minX, y: wf.minY + sheetTop, width: W, height: max(1, H - sheetTop)))
+                low.clipsToBounds = true
+                low.isUserInteractionEnabled = true
+                host.insertSubview(low, aboveSubview: sh)
+                p.removeFromSuperview()
+                p.frame = CGRect(x: 0, y: -sheetTop, width: W, height: H)
+                low.addSubview(p)
+                self.band = low
+                dur = min(dur, 0.26)
+                change = { sh.alpha = 0; low.transform = CGAffineTransform(translationX: 0, y: H - sheetTop) }
             default:
                 dur = min(dur, 0.22)
                 change = { p.alpha = 0 }

@@ -11,7 +11,7 @@ import { hasPlugin } from '../native';
 import { feature } from '../features';
 import { argb, dpr } from './stage';
 
-type Kind = 'push' | 'pop' | 'up' | 'fade';
+type Kind = 'push' | 'pop' | 'up' | 'down' | 'fade';
 interface ShellPlugin {
   freeze(o: Record<string, never>): Promise<void>;
   play(o: { kind: Kind; ms: number; rtl: boolean; dpr: number; top?: number; dim?: string }): Promise<void>;
@@ -55,10 +55,10 @@ async function freeze(): Promise<boolean> {
   if (!ok && !done) void p.then((late) => { if (late) void send('thaw', {}).catch(() => {}); });
   return ok;
 }
-const NAMES: Record<Kind, string> = { push: 'Native · screen opens', pop: 'Native · screen back', up: 'Native · sheet rises', fade: 'Native · screen fades' };
+const NAMES: Record<Kind, string> = { push: 'Native · screen opens', pop: 'Native · screen back', up: 'Native · sheet rises', down: 'Native · sheet closes', fade: 'Native · screen fades' };
 function play(kind: Kind, o: { ms?: number; top?: number; dim?: string } = {}) {
   fails = 0;
-  const ms = o.ms ?? (kind === 'up' ? 340 : 320);
+  const ms = o.ms ?? (kind === 'up' ? 340 : kind === 'down' ? 240 : 320);
   void send('play', { kind, ms, rtl: document.documentElement.dir === 'rtl', dpr: dpr(), top: o.top, dim: o.dim })
     .then(() => {
       // Device check's smoothness table: the phone's own count of this move's frames.
@@ -115,6 +115,11 @@ export function moveKind(from: string, to: string): Kind | null {
 function isBottomSheet(r: DOMRect) {
   return r.height > 0 && r.bottom >= innerHeight - 2 && r.top > 40 && r.width >= innerWidth * 0.9;
 }
+/** The sheet's backdrop colour (#aarrggbb), the app's usual dim when it has none of its own. */
+function dimOf(d: HTMLDialogElement) {
+  const bd = getComputedStyle(d, '::backdrop').backgroundColor;
+  return bd && bd !== 'rgba(0, 0, 0, 0)' && bd !== 'transparent' ? argb(bd) : '#73000000';
+}
 let patched = false;
 /** Bottom sheets (every `showModal()` of one) rise natively: opened unseen, the screen's picture taken, then the
  *  sheet (the page itself) moved up from below while the dim comes over the picture above it. */
@@ -124,7 +129,10 @@ export function startShellMove() {
   // Starts the trail where the app opened, so its first back is known.
   trail.push(location.hash);
   const open = HTMLDialogElement.prototype.showModal;
+  const shut = HTMLDialogElement.prototype.close;
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    // Opened again while its native close waits for the picture: closed now, as the caller expects.
+    if (this.dataset.ntClosing) { delete this.dataset.ntClosing; if (this.open) shut.call(this); }
     if (busy || !moveOn() || this.open) return open.call(this);
     this.classList.add('nt-hold');
     open.call(this);
@@ -141,9 +149,32 @@ export function startShellMove() {
         d.addEventListener('close', () => d.classList.remove('nt-still'), { once: true });
         await painted();
         const r = d.getBoundingClientRect();
-        const bd = getComputedStyle(d, '::backdrop').backgroundColor;
-        play('up', { top: r.top, dim: bd && bd !== 'rgba(0, 0, 0, 0)' ? argb(bd) : '#73000000' });
+        play('up', { top: r.top, dim: dimOf(d) });
       } finally { busy = false; }
+    })();
+  };
+  // Closing one that rose natively: the picture taken first (the close waits for it, ≤ 220 ms), then the sheet
+  // slides down off it. Closed and removed at once by its caller: it simply goes, as on the website.
+  const close = shut;
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement, rv?: string) {
+    const d = this;
+    if (busy || !d.open || !d.classList.contains('nt-still') || d.dataset.ntClosing || !moveOn()) return close.call(d, rv);
+    const r = d.getBoundingClientRect();
+    if (!isBottomSheet(r)) return close.call(d, rv);
+    d.dataset.ntClosing = '1';
+    busy = true;
+    const dim = dimOf(d);
+    void (async () => {
+      try {
+        const ok = await freeze();
+        if (!d.dataset.ntClosing) { if (ok) void send('thaw', {}).catch(() => {}); return; } // opened again meanwhile
+        const there = d.isConnected && d.open;
+        close.call(d, rv);
+        if (!ok) return;
+        if (!there) { void send('thaw', {}).catch(() => {}); return; }
+        await painted();
+        play('down', { top: r.top, dim });
+      } finally { delete d.dataset.ntClosing; busy = false; }
     })();
   };
 }

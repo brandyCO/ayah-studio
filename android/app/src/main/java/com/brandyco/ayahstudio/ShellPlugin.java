@@ -128,7 +128,7 @@ public class ShellPlugin extends Plugin {
     }
 
     /** kind: push (the new screen slides in over the old), pop (the old slides away), up (a sheet rises from the
-     *  bottom; `top`: its top, CSS px; `dim`: its backdrop #aarrggbb), fade. */
+     *  bottom; `top`: its top, CSS px; `dim`: its backdrop #aarrggbb), down (a sheet closing, `top` as up), fade. */
     @PluginMethod
     public void play(PluginCall call) {
         final String kind = call.getString("kind", "fade");
@@ -197,6 +197,23 @@ public class ShellPlugin extends Plugin {
                             clip.set(0, 0, (int) W, (int) Math.ceil(top + dy));
                             band.setClipBounds(clip);
                             shade.setAlpha(Math.min(1, e * 1.4f)); };
+                        break;
+                    }
+                    case "down": {
+                        // A sheet closing: the page (sheet closed) is already underneath; the picture's part above the
+                        // sheet (the dimmed screen) fades, the sheet's part slides down off the screen.
+                        final float fall = Math.max(1, H - top);
+                        ImageView low = new ImageView(getContext());
+                        low.setScaleType(ImageView.ScaleType.FIT_XY);
+                        low.setImageBitmap(shot);
+                        low.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                        parent.addView(low, parent.indexOfChild(pic) + 1, same(w));
+                        low.setClipBounds(new Rect(0, (int) Math.floor(top), (int) W, (int) H));
+                        pic.setClipBounds(new Rect(0, 0, (int) W, (int) Math.ceil(top)));
+                        shade = low;
+                        dur = Math.min(ms, 260);
+                        step = (a) -> { float e = (float) a.getAnimatedValue();
+                            pic.setAlpha(1 - e); low.setTranslationY(fall * e); };
                         break;
                     }
                     default: {
