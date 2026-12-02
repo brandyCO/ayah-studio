@@ -1,0 +1,109 @@
+View Hierarchy:
+      DecorView@a3fb54d[]
+        android.widget.LinearLayout{cebd802 V.E...... ......ID 0,0-1080,2400}
+          android.view.ViewStub{fc7c513 G.E...... ......I. 0,0-0,0 #10201ca android:id/action_mode_bar_stub}
+          android.widget.FrameLayout{5cce350 V.E...... ......ID 0,0-1080,2400 #1020002 android:id/content}
+            com.android.launcher3.LauncherRootView{55f5949 V.E...... ......ID 0,0-1080,2400 #7f0a01e5 app:id/launcher}
+              com.android.launcher3.dragndrop.DragLayer{e43724e V.E...... ......ID 0,0-1080,2400 #7f0a0139 app:id/drag_layer}
+                com.android.launcher3.views.AccessibilityActionsView{5df9f6f V.E...... ......ID 0,128-1080,2328}
+                com.android.launcher3.Workspace{1a4e47c V.ED..... ......ID 0,0-1080,2400 #7f0a03fa app:id/workspace}
+                  com.android.launcher3.CellLayout{4bb4105 V.ED..... ......ID 25,128-1055,1759}
+                    com.android.launcher3.ShortcutAndWidgetContainer{68655a V.E...... ......ID 32,21-998,1599}
+                      com.google.android.apps.nexuslauncher.qsb.SmartspaceViewContainer{eab9d34 V.E...... ......ID 0,0-966,282 #7f0a02cf app:id/search_container_workspace}
+                        com.google.android.systemui.smartspace.BcSmartspaceView{f980009 V.E...... ......ID 48,-15-1064,297 #7f0a00a5 app:id/bc_smartspace_view}
+                          com.google.android.systemui.smartspace.InterceptingViewPager{8f0c38b VFED...L. ......ID 0,0-1016,312 #7f0a0307 app:id/smartspace_card_pager}
+                            com.google.android.systemui.smartspace.BcSmartspaceCard{299cc68 VFE...C.. ......ID 0,0-1016,312}
+                              android.widget.RelativeLayout{833e881 V.E...... ......ID 0,79-1016,234 #7f0a0378 app:id/text_group}
+                                com.google.android.systemui.smartspace.IcuDateTextView{3b77d26 VFED..C.. ......ID 0,0-1016,71 #7f0a010f app:id/date}
+                                androidx.constraintlayout.widget.ConstraintLayout{ea60d67 V.E...... ......ID 0,98-24,155 #7f0a030a app:id/smartspace_subtitle_group}
+                                  com.google.android.systemui.smartspace.DoubleShadowTextView{9734714 VFED..C.. ......ID 0,0-0,57 #7f0a0337 app:id/subtitle_text}
+                                  com.google.android.systemui.smartspace.DoubleShadowTextView{3358bbd IFED..C.. ......ID 24,0-24,57 #7f0a00a3 app:id/base_action_icon_subtitle}
+                                android.widget.LinearLayout{f8e45b2 G.E...... ......I. 0,0-0,0 #7f0a0308 app:id/smartspace_extras_group}
+                                  android.widget.ImageView{27c1903 G.ED..... ......I. 0,0-0,0 #7f0a006e app:id/alarm_icon}
+                                  com.google.android.systemui.smartspace.DoubleShadowTextView{9c7c080 G.ED..... ......I. 0,0-0,0 #7f0a006f app:id/alarm_text}
+                                  com.google.android.systemui.smartspace.DoubleShadowTextView{9b426b9 G.ED..... ......I. 0,0-0,0 #7f0a033d app:id/supplemental_line_text}
+                                  android.widget.ImageView{1970afe G.ED..... ......I. 0,0-0,0 #7f0a012e app:id/dnd_icon}
+                          com.google.android.systemui.smartspace.PageIndicator{11d425f G.E...... ......I. 0,0-0,0 #7f0a0309 app:id/smartspace_page_indicator}
+                com.android.launcher3.Hotseat{82864ac V.ED..... ......ID 0,1824-1080,2400 #7f0a01b5 app:id/hotseat}
+                  com.android.launcher3.ShortcutAndWidgetContainer{e77575 V.E...... ......ID 57,0-1023,193}
+                    com.android.launcher3.views.DoubleShadowBubbleTextView{5d4d90a VFED..CL. ......ID 0,0-171,193 #1}
+                    com.android.launcher3.views.DoubleShadowBubbleTextView{d7da57b VFED..CL. ......ID 199,0-370,193 #2}
+                    com.android.launcher3.views.DoubleShadowBubbleTextView{f0d1f98 VFED..CL. ......ID 597,0-768,193 #3}
+                    com.android.launcher3.views.DoubleShadowBubbleTextView{fc6f3f1 VFED..CL. ......ID 796,0-967,193 #4}
+                    com.android.launcher3.uioverrides.PredictedAppIcon{36f7bd6 VFED..CL. ......ID 398,0-569,193}
+                  com.google.android.apps.nexuslauncher.qsb.SearchDelegateView{32ff75d VFE...CL. ......ID 56,261-1023,450 #7f0a02ce app:id/search_container_hotseat}
+                    android.widget.ImageView{bb71e57 VFED..C.. ......ID 12,22-156,166 #7f0a0180 app:id/g_icon}
+                    android.widget.LinearLayout{6809d44 V.E...... ......ID 667,0-955,189 #7f0a0153 app:id/end_part}
+                      com.google.android.apps.nexuslauncher.qsb.AssistantIconView{307da3 V.ED..C.. ......ID 0,0-144,189 #7f0a021e app:id/mic_icon}
+                      android.widget.ImageButton{b45de2d VFED..C.. ......ID 144,0-288,189 #7f0a01ea app:id/lens_icon}
+                com.android.launcher3.pageindicators.PageIndicatorDots{a3f7f62 V.ED..... ......ID 0,1752-1080,1824 #7f0a0275 app:id/page_indicator}
+                com.android.launcher3.DropTargetBar{da548f3 I.E...... ......ID 12,224-1068,392 #7f0a013b app:id/drop_target_bar}
+                  com.android.launcher3.DeleteDropTarget{a8c49b0 V.ED..... ......ID 126,0-478,168 #7f0a011a app:id/delete_target_text}
+                  com.android.launcher3.SecondaryDropTarget{a4f3029 V.ED..... ......ID 562,0-930,168 #7f0a03b0 app:id/uninstall_target_text}
+                com.android.launcher3.views.ScrimView{d1a2fae V.ED..... ......ID 0,0-1080,2400 #7f0a02c0 app:id/scrim_view}
+                com.android.quickstep.views.LauncherRecentsView{d41814f I.ED..... ......I. 0,0-1080,2400 #7f0a0273 app:id/overview_panel}
+                com.google.android.apps.nexuslauncher.overview.NexusOverviewActionsView{c6450dc V.E...... ......ID 0,1940-1080,2400 #7f0a0272 app:id/overview_actions_view}
+                  android.widget.LinearLayout{d81a5e5 I.E...... ......ID 0,72-1080,216 #7f0a0044 app:id/action_buttons}
+                    android.widget.Space{4dd98ba I.ED..... ......I. 0,0-169,3}
+                    android.widget.Button{bee36b VFED..C.. ......ID 169,0-534,144 #7f0a005f app:id/action_screenshot}
+                    android.widget.Space{a539ec8 I.ED..... ......I. 534,0-642,3}
+                    android.widget.Button{6abbb61 VFED..C.. ......ID 642,0-911,144 #7f0a0060 app:id/action_select}
+                    android.widget.Space{83c8686 G.ED..... ......I. 0,0-0,0 #7f0a0064 app:id/action_split_space}
+                    android.widget.Button{4664b47 GFED..C.. ......I. 0,0-0,0 #7f0a0063 app:id/action_split}
+                    android.widget.Space{a67df74 I.ED..... ......I. 911,0-1080,3}
+                    android.widget.Space{c07ac9d G.ED..... ......I. 0,0-0,0 #7f0a0269 app:id/oav_three_button_space}
+                  android.widget.FrameLayout{44a8512 G.E...... ......I. 0,0-0,0 #7f0a02e8 app:id/select_mode_buttons}
+                    android.widget.ImageButton{63254e3 VFED..C.. ......I. 0,0-0,0 #7f0a00e2 app:id/close}
+                  com.google.android.apps.nexuslauncher.overview.ShareTargetsView{3dd7ee0 I.E...... ......I. 0,48-1080,48 #7f0a02f3 app:id/share_targets_view}
+                com.google.android.apps.nexuslauncher.allapps.SearchContainerView{3377599 I.ED..... ......ID 0,0-1080,2400 #7f0a0094 app:id/apps_view}
+                  android.widget.FrameLayout{1c7e05e G.E...... ......I. 0,0-0,0 #7f0a00af app:id/bottom_sheet_background}
+                    android.view.View{f2b5c3f V.ED..... ......I. 0,0-0,0 #7f0a00b1 app:id/bottom_sheet_handle_area}
+                    android.view.View{34ba90c V.ED..... ......I. 0,0-0,0 #7f0a00b0 app:id/bottom_sheet_handle}
+                  com.android.launcher3.allapps.SearchRecyclerView{d255 GFED..... ......I. 0,0-0,0 #7f0a02d7 app:id/search_results_list_view}
+                  com.android.launcher3.allapps.AllAppsRecyclerView{32da46a VFED..... ......ID 0,248-1080,2400 #7f0a0092 app:id/apps_list_view}
+                  com.android.launcher3.allapps.FloatingHeaderView{3c350ff V.E...... ......ID 0,248-1080,815 #7f0a0077 app:id/all_apps_header}
+                    com.android.launcher3.appprediction.PredictionRowView{6837d5b V.E...... ......ID 57,108-1023,396 #7f0a028a app:id/prediction_row}
+                      com.android.launcher3.BubbleTextView{59049f8 VFED..CL. ......ID 0,-33-193,321 #7f0a01c2 app:id/icon}
+                      com.android.launcher3.BubbleTextView{2c93ed1 VFED..CL. ......ID 193,-33-386,321 #7f0a01c2 app:id/icon}
+                      com.android.launcher3.BubbleTextView{7799d36 VFED..CL. ......ID 386,-33-579,321 #7f0a01c2 app:id/icon}
+                      com.android.launcher3.BubbleTextView{a729437 VFED..CL. ......ID 579,-33-772,321 #7f0a01c2 app:id/icon}
+                      com.android.launcher3.BubbleTextView{57c0da4 VFED..CL. ......ID 772,-33-966,321 #7f0a01c2 app:id/icon}
+                    com.android.launcher3.appprediction.AppsDividerView{2d1f70d V.ED..... ......ID 57,396-1023,525 #7f0a0091 app:id/apps_divider_view}
+                    com.android.launcher3.workprofile.PersonalWorkSlidingTabStrip{dba56c2 G.E...... ......I. 0,0-0,0 #7f0a0348 app:id/tabs}
+                      android.widget.Button{ad23cd3 VFED..C.. ......I. 0,0-0,0 #7f0a0345 app:id/tab_personal}
+                      android.widget.Button{83e6010 VFED..C.. ......I. 0,0-0,0 #7f0a0346 app:id/tab_work}
+                  android.widget.TextView{33f709 V.ED..... ......ID 798,290-1023,476 #7f0a015f app:id/fast_scroller_popup}
+                  com.android.launcher3.views.RecyclerViewFastScroller{55b1d0e V.ED..... ......ID 984,290-1158,2400 #7f0a015e app:id/fast_scroller}
+                  com.google.android.apps.nexuslauncher.allapps.UniversalSearchInputView{3c38d91 V.E...... ......ID 75,149-1005,338 #7f0a02cd app:id/search_container_all_apps}
+                    android.widget.RelativeLayout{179d32f V.E...... ......ID 0,12-918,177}
+                      android.widget.FrameLayout{4916d3c V.E...... ......ID 762,4-918,160 #7f0a0041 app:id/action_btn_container}
+                        android.widget.ImageButton{99bfac5 IFED..C.. ......I. 0,0-156,156 #7f0a00db app:id/clear_btn}
+                        android.widget.ImageButton{72ffc1a IFED..C.. ......I. 0,0-156,156 #7f0a0216 app:id/menu_btn}
+                      android.widget.ImageView{45a734b VFED..C.. ......ID 12,10-156,154 #7f0a0180 app:id/g_icon}
+                      com.google.android.apps.nexuslauncher.search.TypeAheadSearchInputView{a62128 V.E...... ......ID 168,0-762,165 #7f0a03ad app:id/typeahead_input}
+                        android.widget.TextView{1c67e41 I.ED..... ......ID 0,0-594,165 #7f0a01af app:id/hint}
+                        com.google.android.apps.nexuslauncher.search.SearchEditText{341bfe6 VFED..CL. ......ID 0,0-594,165 #7f0a01d9 app:id/input}
+                      android.widget.LinearLayout{d5af927 V.E...... ......ID 630,10-918,154 #7f0a0151 app:id/end_icons}
+                        com.google.android.apps.nexuslauncher.qsb.AssistantIconView{c0abb64 V.ED..C.. ......ID 0,0-144,144 #7f0a021e app:id/mic_icon}
+                        android.widget.ImageButton{2d027d4 VFED..C.. ......ID 144,0-288,144 #7f0a01ea app:id/lens_icon}
+                    android.view.View{bbbd7d V.ED..... ......ID 0,0-930,189 #7f0a02ae app:id/ripple}
+        android.view.View{f59f472 I.ED..... ......ID 0,2328-1080,2400 #1020030 android:id/navigationBarBackground}
+        android.view.View{3f400c3 I.ED..... ......ID 0,0-1080,128 #102002f android:id/statusBarBackground}
+    Looper (main, tid 2) {f1ed40}
+    View Hierarchy:
+      DecorView@bbc83cf[MainActivity]
+        android.widget.LinearLayout{72bad25 V.E...... ........ 0,128-1080,2328}
+          android.view.ViewStub{84981e4 G.E...... ......I. 0,0-0,0 #10201ca android:id/action_mode_bar_stub}
+          android.widget.FrameLayout{bf82efa V.E...... ........ 0,0-1080,2200}
+            androidx.appcompat.widget.FitWindowsLinearLayout{6585cab V.E...... ........ 0,0-1080,2200 #7f09002a app:id/action_bar_root}
+              androidx.appcompat.widget.ViewStubCompat{737f64d G.E...... ......I. 0,0-0,0 #7f090035 app:id/action_mode_bar_stub}
+              androidx.appcompat.widget.ContentFrameLayout{71dbf08 V.E...... ........ 0,0-1080,2200 #1020002 android:id/content}
+                androidx.coordinatorlayout.widget.CoordinatorLayout{ef6a1 V.E...... ........ 0,0-1080,2200}
+                  com.getcapacitor.CapacitorWebView{2c5d3a VFEDHVC.. .F...... 0,0-1080,2200 #7f09013d app:id/webview aid=1073741824}
+                  android.widget.FrameLayout{5308a48 V.E...... ........ 0,0-1080,0}
+                    android.widget.ScrollView{8caa29e VFED..... ......ID 0,0-1080,0}
+                      android.widget.FrameLayout{7917f V.E...... ......ID 0,0-1080,2202}
+                        com.brandyco.ayahstudio.NativeUi$KitView{8c7d54c V.ED..... ......ID 0,0-1080,2202}
+                  com.brandyco.ayahstudio.MushafView{2f6cb21 I.ED..... ......I. 0,0-1080,2200}
+                  com.brandyco.ayahstudio.StageView{ae1ee3 V.ED..... ........ 0,0-1080,2200}
+    Looper (main, tid 2) {1dac001}

@@ -1,0 +1,1653 @@
+[startGroupCollapsed] %cnative %cAppIcon.set (#102195433) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cAppIcon.set (#102195433) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cApp.addListener (#102195434) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cApp.getLaunchUrl (#102195435) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cLocalNotifications.addListener (#102195436) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#102195437) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#102195438) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cApp.getLaunchUrl (#102195435) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cLaunch.ready (#102195439) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.clear (#102195440) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.clear (#102195440) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.font (#102195441) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.font (#102195441) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.font (#102195442) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.font (#102195442) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.font (#102195443) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.actor (#102195444) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[startGroupCollapsed] %cresult %cNativeUi.font (#102195443) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.actor (#102195444) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[startGroupCollapsed] %cnative %cNativeUi.font (#102195445) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.addListener (#102195446) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.addListener (#102195447) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.addListener (#102195448) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.font (#102195445) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#102195449) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cMushaf.arm (#102195450) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cLaunch.ready (#102195439) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cresult %cMushaf.arm (#102195450) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#102195449) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#102195451) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cStage.parts (#102195452) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#102195452) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.addListener (#102195453) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cMushaf.fonts (#102195454) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cMushaf.fonts (#102195454) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"pages":[]}
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#102195455) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#102195456) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#102195457) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cresult %cNativeUi.art (#102195455) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cWidgets.takeTasbih (#102195458) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.font (#102195459) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cDaily.takeLaunchHash (#102195460) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cLocalNotifications.cancel (#102195461) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cresult %cNativeUi.art (#102195457) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cWidgets.takeTasbih (#102195458) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"counts":{}}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cDaily.takeLaunchHash (#102195460) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {}
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cLocalNotifications.cancel (#102195461) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cWidgets.update (#102195462) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cApp.addListener (#102195463) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cresult %cWidgets.update (#102195462) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cWidgets.status (#102195464) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cLocalNotifications.cancel (#102195465) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cMushaf.font (#102195459) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cLocalNotifications.createChannel (#102195466) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cWidgets.status (#102195464) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"canPin":true,"on":{"streak":0,"tasbih":0,"prayer":0,"daily":0,"mine":0,"duas":0},"streakSizes":[],"streakCards":[]}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#102195456) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#102195467) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cLocalNotifications.cancel (#102195465) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cLocalNotifications.createChannel (#102195466) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#102195467) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{"fs1":[76.31999969482422,164.43838500976562,207.36000061035156,271.6416015625]},"h":734}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.actor (#102195468) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.show (#102195469) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.update (#102195470) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cStage.actor (#102195468) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.show (#102195469) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.update (#102195470) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{"fs1":[76.31999969482422,164.43838500976562,207.36000061035156,271.6416015625]},"h":734}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.move (#102195471) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cresult %cStage.move (#102195471) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cDaily.store (#102195472) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.parts (#102195473) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.track (#102195474) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cStage.parts (#102195475) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.font (#102195476) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cDaily.store (#102195472) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#102195473) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.parts (#102195477) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cMushaf.font (#102195476) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.track (#102195474) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#102195475) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#102195477) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.font (#102195478) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.parts (#102195479) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#102195479) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cMushaf.font (#102195478) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.parts (#102195480) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#102195480) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cExits.take (#102195481) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cExits.take (#102195481) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"exits":[],"sdk":34,"maker":"Google","model":"sdk_gphone64_x86_64","ramMb":2475,"lowRamDevice":false}
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cStage.hide (#102195482) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.hide (#102195482) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cStage.saveOpening (#102195483) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cStage.saveOpening (#102195483) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+--- skip the first screen, onboarding and tour; reload
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cAppIcon.set (#38373676) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cAppIcon.set (#38373676) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cApp.addListener (#38373677) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cApp.getLaunchUrl (#38373678) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cApp.getLaunchUrl (#38373678) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cLocalNotifications.addListener (#38373679) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cLaunch.ready (#38373680) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373681) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373682) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.font (#38373683) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.clear (#38373684) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.font (#38373683) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.clear (#38373684) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.font (#38373685) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[startGroupCollapsed] %cresult %cLaunch.ready (#38373680) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[startGroupCollapsed] %cresult %cNativeUi.font (#38373685) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.addListener (#38373686) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.addListener (#38373687) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.addListener (#38373688) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.actor (#38373689) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cMushaf.arm (#38373690) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cresult %cStage.actor (#38373689) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cMushaf.arm (#38373690) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/index-efrtyy0C.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cNativeUi.font (#38373691) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cStage.addListener (#38373692) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.font (#38373691) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cNativeUi.font (#38373693) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.font (#38373693) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373694) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373695) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cWidgets.takeTasbih (#38373696) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cMushaf.fonts (#38373697) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373695) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cDaily.takeLaunchHash (#38373698) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cLocalNotifications.cancel (#38373699) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cLocalNotifications.createChannel (#38373700) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cWidgets.takeTasbih (#38373696) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"counts":{}}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cWidgets.update (#38373701) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cDaily.takeLaunchHash (#38373698) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cApp.addListener (#38373702) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cLocalNotifications.cancel (#38373703) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cLocalNotifications.cancel (#38373699) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cLocalNotifications.createChannel (#38373700) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cMushaf.fonts (#38373697) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"pages":[1,2,3]}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cWidgets.update (#38373701) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cWidgets.status (#38373704) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cLocalNotifications.cancel (#38373703) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.parts (#38373705) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cWidgets.status (#38373704) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"canPin":true,"on":{"streak":0,"tasbih":0,"prayer":0,"daily":0,"mine":0,"duas":0},"streakSizes":[],"streakCards":[]}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#38373705) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cDaily.store (#38373706) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373707) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cDaily.store (#38373706) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373708) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373709) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.parts (#38373710) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.track (#38373711) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.parts (#38373712) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373708) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373709) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373707) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373713) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#38373710) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.track (#38373711) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cStage.parts (#38373712) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373713) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{"fs1":[76.31999969482422,164.43838500976562,207.36000061035156,271.6416015625]},"h":734}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.actor (#38373714) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.show (#38373715) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.update (#38373716) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.actor (#38373714) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.show (#38373715) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.update (#38373716) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{"fs1":[76.31999969482422,164.43838500976562,207.36000061035156,271.6416015625]},"h":734}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.move (#38373717) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.move (#38373717) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cStage.parts (#38373718) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#38373718) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.parts (#38373719) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#38373719) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cStage.parts (#38373720) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cStage.parts (#38373720) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cExits.take (#38373721) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cExits.take (#38373721) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"exits":[{"reason":"user requested","description":"[FORCE STOP] stop com.brandyco.ayahstudio due to from pid 6678","time":1796247930323,"importance":"on screen","status":0,"pssKb":119930,"rssKb":247752,"process":"com.brandyco.ayahstudio"}],"sdk":34,"maker":"Google","model":"sdk_gphone64_x86_64","ramMb":2475,"lowRamDevice":false}
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cStage.hide (#38373722) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cresult %cStage.hide (#38373722) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+--- #/goals
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/mushafNative-CPkrBDpu.js
+[startGroupCollapsed] %cnative %cMushaf.off (#38373723) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.removeListener (#38373724) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.removeListener (#38373725) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cMushaf.removeListener (#38373726) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cMushaf.off (#38373723) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373727) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373728) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373729) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373730) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373730) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373729) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373731) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373731) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373732) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373732) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373733) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373733) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373734) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373735) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373734) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373735) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373736) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373736) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":1074}
+[endGroup] console.groupEnd
+state {"hash":"#/goals","app":1,"shown":"screen screen-goals","html":0,"kit":true}
+--- #/learn
+[startGroupCollapsed] %cnative %cNativeUi.hide (#38373737) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.hide (#38373737) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"y":0}
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373738) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373739) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373740) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373741) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373742) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373740) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373743) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373743) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373744) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373744) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373745) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373745) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373746) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373746) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373747) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373747) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373748) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373748) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373749) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373749) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373750) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+state {"hash":"#/learn","app":2,"shown":"screen screen-learn","html":1906,"kit":true}
+--- #/ranks
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373750) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373751) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373751) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373752) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373752) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373753) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373753) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373754) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373754) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373755) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373755) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373756) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373756) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[log verbose] Rendering was performed in a subtree hidden by content-visibility. https://localhost/assets/shellBar-Bwh7oD5r.js
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373757) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.gone (#38373758) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.gone (#38373759) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.gone (#38373760) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373761) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373762) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373757) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.gone (#38373758) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.gone (#38373759) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373763) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373764) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373765) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373766) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.gone (#38373760) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373765) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373766) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373767) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373767) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373768) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373768) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373769) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373770) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373769) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373771) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373771) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373772) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373773) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373774) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373775) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373770) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373776) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373775) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373774) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373773) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373776) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":401}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.update (#38373777) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373772) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373778) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.update (#38373777) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":401}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373778) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373779) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373779) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+state {"hash":"#/ranks","app":3,"shown":"screen screen-ranks","html":0,"kit":true}
+--- #/me
+[startGroupCollapsed] %cnative %cNativeUi.hide (#38373780) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.hide (#38373780) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"y":0}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373781) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373782) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373783) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373783) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373784) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+state {"hash":"#/me","app":4,"shown":"screen screen-me","html":0,"kit":true}
+--- #/news
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373785) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373784) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373785) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":1030}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.update (#38373786) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.update (#38373786) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":1030}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.freeze (#38373787) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373788) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373789) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373790) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373791) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.freeze (#38373787) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.thaw (#38373792) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.hide (#38373793) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373790) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373791) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373794) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.thaw (#38373792) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.hide (#38373793) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"y":0}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373794) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":294}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.update (#38373795) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.update (#38373795) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":664}
+[endGroup] console.groupEnd
+[log error] Failed to load resource: the server responded with a status of 401 () https://jposubjybzstfmnngews.supabase.co/rest/v1/rpc/rank_my_follows
+state {"hash":"#/news","app":5,"shown":"screen screen-news","html":0,"kit":true}
+--- #/notifications
+[startGroupCollapsed] %cnative %cShell.freeze (#38373796) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.freeze (#38373796) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.gone (#38373797) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373798) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373799) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373800) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373801) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373802) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.gone (#38373797) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373802) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":80}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.play (#38373803) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.play (#38373803) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373804) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373805) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373806) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373807) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373805) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373806) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373807) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373804) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373808) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373808) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.update (#38373809) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.update (#38373809) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":340}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.stat (#38373810) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.stat (#38373810) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"frames":9,"slow":7,"worst":82,"ms":428}
+[endGroup] console.groupEnd
+state {"hash":"#/notifications","app":5,"shown":"screen screen-notifications","html":0,"kit":true}
+--- #/me/settings
+[startGroupCollapsed] %cnative %cShell.freeze (#38373811) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.freeze (#38373811) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.gone (#38373812) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373813) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373814) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373815) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373816) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373817) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.gone (#38373812) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.play (#38373818) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373817) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373819) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.play (#38373818) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373819) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373820) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373820) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373821) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373821) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373822) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373822) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373823) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373823) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373824) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373824) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373825) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373825) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373826) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.stat (#38373827) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373826) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373828) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.stat (#38373827) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"frames":9,"slow":9,"worst":66,"ms":378}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373828) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":692}
+[endGroup] console.groupEnd
+state {"hash":"#/me/settings","app":5,"shown":"screen screen-me","html":0,"kit":true}
+--- #/me/streak
+[startGroupCollapsed] %cnative %cShell.freeze (#38373829) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.freeze (#38373829) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.gone (#38373830) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373831) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373832) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.gone (#38373830) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373833) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.addListener (#38373834) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373835) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373836) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.art (#38373837) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373835) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373836) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.play (#38373838) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.art (#38373837) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373839) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.play (#38373838) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373839) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":809}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.stat (#38373840) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.stat (#38373840) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"frames":9,"slow":7,"worst":77,"ms":306}
+[endGroup] console.groupEnd
+state {"hash":"#/me/streak","app":5,"shown":"screen screen-me","html":0,"kit":true}
+--- #/ranks
+[startGroupCollapsed] %cnative %cShell.freeze (#38373841) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.freeze (#38373841) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.gone (#38373842) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373843) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.removeListener (#38373844) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.gone (#38373842) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.play (#38373845) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373846) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.play (#38373845) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] undefined
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373846) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":401}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cShell.stat (#38373847) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cShell.stat (#38373847) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"frames":10,"slow":8,"worst":42,"ms":261}
+[endGroup] console.groupEnd
+state {"hash":"#/ranks","app":4,"shown":"screen screen-ranks","html":0,"kit":true}
+--- #/me
+[startGroupCollapsed] %cnative %cNativeUi.hide (#38373848) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cnative %cNativeUi.show (#38373849) font-weight: lighter; color: gray font-weight: bold; color: #000
+[dir] Object
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.hide (#38373848) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"y":0}
+[endGroup] console.groupEnd
+[startGroupCollapsed] %cresult %cNativeUi.show (#38373849) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+[dir] {"laid":{},"h":1030}
+[endGroup] console.groupEnd
+state {"hash":"#/me","app":4,"shown":"screen screen-me","html":0,"kit":true}
