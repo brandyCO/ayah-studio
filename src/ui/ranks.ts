@@ -1246,6 +1246,20 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
     if (nuiStop) return;
     nuiOff = m.mountRanksUi(root, () => ({ status, league: leaguePlayers ? { players: leaguePlayers, waiting: leagueWaiting } : null, view, ends: ends.textContent ?? '',
       meNote: leagueNote, zones: { up: LEAGUE.up, down: LEAGUE.down, downFrom: LEAGUE.downFrom }, danger: false }));
+    // Friends and Global: the pane shown read from its own layout (treeScreen with one pane as the body).
+    void import('../native/treeScreen').then((t) => {
+      let paneFor = '', paneOff: (() => void) | null = null;
+      const look = () => {
+        const want = shown === 'league' ? '' : shown;
+        if (want === paneFor) return;
+        paneOff?.(); paneOff = null; paneFor = want;
+        if (want) paneOff = t.treeScreen(root, { body: `.rk-pane[data-v="${want}"]`, top: '.rk-top, .rk-tabs', own: '.fg-actor', quiet: '.fg-actor, .fg-lay, canvas' });
+      };
+      const iv = window.setInterval(look, 250);
+      look();
+      const prev = nuiOff;
+      nuiOff = () => { clearInterval(iv); paneOff?.(); prev?.(); };
+    });
   });
   return () => { nuiStop = true; nuiOff?.(); removeEventListener('rank-you', youOpen); removeEventListener('rank-cache', newsDot); root.removeEventListener('screen-shown', askNews); swipeOff?.abort(); stopped = true; off(); clearInterval(tick); clearTimeout(live); document.removeEventListener('visibilitychange', wake); root.removeEventListener('screen-shown', wake); removeEventListener('online', wake); };
 }
