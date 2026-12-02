@@ -1022,7 +1022,7 @@ extension MushafPlugin {
                     MushafPlugin.pageViews[id] = v
                     return v
                 }()
-                if v.superview == nil { parent.insertSubview(v, aboveSubview: web) }
+                if v.superview == nil { parent.insertSubview(v, aboveSubview: web); v.layer.zPosition = 1 }
                 let origin = web.convert(CGPoint.zero, to: parent)
                 let inset = web.scrollView.adjustedContentInset
                 v.frame = CGRect(x: mushafNum(o["x"]) + origin.x + inset.left, y: mushafNum(o["y"]) + origin.y + inset.top, width: w, height: h)

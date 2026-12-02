@@ -275,6 +275,7 @@ public class MushafPlugin extends Plugin {
                                 @Override public void failed(String why) { JSObject e = new JSObject(); e.put("id", id); e.put("error", why); notifyListeners("viewFail", e); }
                             };
                             parent.addView(v, parent.indexOfChild(web) + 1, new ViewGroup.LayoutParams(Math.round(w * dpr), Math.round(h * dpr)));
+                            v.setZ(1f); // over a kit screen (its root at 0) that leaves the view's place free, under its sheets
                             views.put(id, v);
                         } else {
                             ViewGroup.LayoutParams lp = v.getLayoutParams();

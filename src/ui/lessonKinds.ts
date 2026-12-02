@@ -73,7 +73,7 @@ export function meaningCards(c: KindCtx): HTMLElement {
 
 // --- Exercises ---
 
-type Card =
+export type Card =
   | { k: 'mean'; a: number; i: number; opts: [number, number][] }
   | { k: 'next'; a: number; i: number; opts: string[] }
   | { k: 'fill'; a: number; i: number; opts: string[] }
@@ -94,7 +94,7 @@ function others(c: KindCtx, answer: string, shown: string[], n = 2): string[] {
   return [...out];
 }
 
-function buildCards(c: KindCtx): Card[] {
+export function buildCards(c: KindCtx): Card[] {
   const [f, l] = c.range;
   const all: [number, number][] = [];
   for (let a = f; a <= l; a++) c.words[a - 1].forEach((_, i) => all.push([a, i]));
@@ -349,4 +349,90 @@ export function drills(c: KindCtx, done: (missed: number) => void, lamps?: Drill
   setBar();
   next();
   return box;
+}
+
+/**
+ * The same run of exercise cards as state, for the phone's own screen (src/native/screens/hifzLesson.ts): the
+ * screen is drawn from these fields and calls the methods; `changed` asks for a repaint.
+ */
+export class DrillRun {
+  readonly cards: Card[];
+  readonly queue: Card[];
+  card: Card | null = null;
+  right = 0; missed = 0; lit = 1; streak = 0; n = 0;
+  /** answered: the verdict is showing (`ok`), `chosen` the option tapped (index into opts) */
+  answered = false; ok = false; chosen = -1;
+  /** order cards: pieces placed (indices into pieces), the pool's order; after Check, `placedAt` as it was */
+  placed: number[] = []; mix: number[] = []; placedAt: number[] = [];
+  resting = false; looking = false;
+  readonly slips: [number, number][] = [];
+  private retried = new Set<Card>();
+  constructor(readonly c: KindCtx, private done: (missed: number) => void, private lamps: { wrong(): number } | null, private changed: () => void) {
+    this.cards = buildCards(c);
+    this.queue = this.cards.slice();
+    if (!this.cards.length) { queueMicrotask(() => done(0)); return; }
+    this.next();
+  }
+  get progress() { return this.cards.length ? Math.min(1, this.right / this.cards.length) : 0; }
+  /** The right answer of a choice card (index into opts). */
+  rightOpt(): number {
+    const k = this.card;
+    if (!k || k.k === 'order') return -1;
+    if (k.k === 'mean') return k.opts.findIndex(([a, i]) => a === k.a && i === k.i);
+    return k.opts.indexOf(this.c.words[k.a - 1][k.i]);
+  }
+  private verdict(ok: boolean) {
+    const card = this.card!;
+    this.answered = true; this.ok = ok;
+    this.streak = ok ? this.streak + 1 : 0;
+    if (ok) { this.right++; sfx.pop(Math.min(this.right, 4)); haptic(8); } else {
+      haptic(30);
+      this.missed++;
+      if (!this.retried.has(card)) { this.retried.add(card); this.queue.push(card); }
+      if (card.k !== 'order' && !this.slips.some(([a, i]) => a === card.a && i === card.i)) this.slips.push([card.a, card.i]);
+      if (this.lamps) this.lit = this.lamps.wrong();
+    }
+    this.changed();
+  }
+  choose(k: number) {
+    const card = this.card;
+    if (!card || card.k === 'order' || this.answered) return;
+    this.chosen = k;
+    const ok = k === this.rightOpt();
+    if (ok) { markStrong(this.c.s, card.a, card.i); void this.c.sayWord(card.a, card.i); } else {
+      markWeak(this.c.s, card.a, card.i);
+      setTimeout(() => void this.c.sayWord(card.a, card.i), 350);
+    }
+    this.verdict(ok);
+  }
+  place(i: number) { if (this.answered || this.placed.includes(i)) return; this.placed.push(i); this.changed(); }
+  unplace(k: number) { if (this.answered) return; this.placed.splice(k, 1); this.changed(); }
+  check() {
+    const card = this.card;
+    if (!card || card.k !== 'order' || this.answered || this.placed.length !== card.pieces.length) return;
+    this.placedAt = this.placed.slice();
+    this.verdict(this.placed.every((v, i) => v === i));
+  }
+  next() {
+    this.answered = false; this.ok = false; this.chosen = -1; this.placed = []; this.placedAt = [];
+    if (this.lamps && this.lit <= 0 && this.queue.length) { this.resting = true; this.changed(); return; }
+    this.resting = false;
+    const card = this.queue.shift() ?? null;
+    if (!card) {
+      this.card = null;
+      if (this.slips.length && !this.looking) { this.looking = true; this.changed(); } else this.done(this.missed);
+      return;
+    }
+    this.card = card; this.n++;
+    if (card.k === 'order') {
+      let mix = shuffle(card.pieces.map((_, i) => i));
+      if (mix.every((v, i) => v === i)) mix = mix.reverse();
+      this.mix = mix;
+    }
+    this.changed();
+  }
+  /** A lamp is lit again: on with the next card. */
+  resume() { this.lit = 1; this.next(); }
+  /** Done looking at the words missed: on to reciting. */
+  finish() { this.done(this.missed); }
 }

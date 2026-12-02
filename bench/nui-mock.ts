@@ -56,6 +56,7 @@ function render(sid: string, o: any) {
   // The dock: pinned to the bottom of the surface, like the phone's.
   if (o.dock) {
     const db = lay(o.dock, W, m, rtl);
+    { const fd = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.id) laid[n.id] = [x, y, b.w, b.h]; (n.kids ?? []).forEach((k, i) => fd(k, b.kids![i], x, y)); }; fd(o.dock, db, 0, innerHeight - (o.dockB ?? 0) - db.h); }
     const dc = cv(db, o.dock); dc.style.position = 'sticky'; dc.style.bottom = '0'; dc.style.zIndex = '2';
     dc.onclick = (e) => tap(sid, o.dock, db, e.offsetX, e.offsetY);
     s.wrap.append(dc);
