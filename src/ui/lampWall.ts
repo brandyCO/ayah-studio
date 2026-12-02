@@ -36,7 +36,7 @@ export function openLampWall(o: { onChange?: () => void } = {}) {
   const wallEl = h('div', { class: 'lw-wall' });
   const lightBtn = h('button', { class: 'primary brand-btn lw-go' }, icon('lamp', 18), lwt('lw.light'));
   const top = h('header', { class: 'lw-top' }, back, h('h1', {}, lwt('lw.title')), h('span', { class: 'lw-gap' }));
-  const d: HTMLDialogElement = h('dialog', { class: `lw-page${reduced() ? ' still' : ''}`, 'aria-label': lwt('lw.title') },
+  const d: HTMLDialogElement = h('dialog', { class: `lw-page${reduced() ? ' still' : ''}`, 'data-nt': 'push', 'aria-label': lwt('lw.title') },
     h('div', { class: 'lw-sky', 'aria-hidden': 'true' }),
     top,
     h('div', { class: 'lw-head' }, h('p', { class: 'lw-sub' }, lwt('lw.sub')), counts),
