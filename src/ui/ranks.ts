@@ -40,6 +40,7 @@ import { h, haptic, skeletonRows, toast } from './dom';
 import { goMushaf, tabBar } from './tabs';
 import { levelLabel, levelOf } from '../data/xp';
 import { withLevel } from './levelLook';
+import { screenOn } from '../native/screenNative';
 import { flattenSvg } from './svgPicture';
 import { isRankFriday, rankDay } from '../data/rankDay';
 import './ranks.css';
@@ -113,15 +114,22 @@ export function podium(rows: Row[]): HTMLElement | '' {
   try { today = new Date().toDateString(); } catch { /* ignore */ }
   let first = true;
   try { first = localStorage.getItem('rkPodium') !== today; localStorage.setItem('rkPodium', today); } catch { /* ignore */ }
+  // Scrolled by the phone (owner 2026-12-02, "the podium… characters jumping"): the steps and characters stand in
+  // their places from the first frame and the characters are the phone's own from the start, so podium and
+  // characters move as one. A step rising or a still picture swapped for the living one would move a character's
+  // place while the phone draws it, which it shows as a jump.
+  const nat = screenOn();
+  if (nat) first = false;
   const spot = (r: Row, place: number) => {
     const code = r.private || r.blocked ? null : r.figure ?? null;
     const f = code ? parse(code) : null;
     // A still drawing first (one SVG); the living character (eight layered copies) takes its place a task later,
     // one player a task, so opening Ranks never waits for three rigs (slow phones, 12× CPU: ~190 ms → split).
     let a: Actor | null = null;
-    const still = f ? h('span', { class: 'fg-actor rk-pod-fig', 'aria-hidden': 'true' }) : null;
+    if (nat && code) { a = actor('rk-pod-fig', code); if (a && r.xp != null) withLevel(a.el, levelOf(r.xp)); }
+    const still = f && !a ? h('span', { class: 'fg-actor rk-pod-fig', 'aria-hidden': 'true' }) : null;
     if (still && f) { still.innerHTML = figureSvg(f, { still: true }); flattenSvg(still); if (r.xp != null) withLevel(still, levelOf(r.xp)); }
-    const who = still ?? h('span', { class: 'rk-pod-disc' }, avatar(r.private ? null : r.avatar ?? 0, r.tier ?? 0, place === 1 ? 64 : 54, r.frame ?? 0));
+    const who = a?.el ?? still ?? h('span', { class: 'rk-pod-disc' }, avatar(r.private ? null : r.avatar ?? 0, r.tier ?? 0, place === 1 ? 64 : 54, r.frame ?? 0));
     const live = () => {
       if (!still || a || !still.isConnected) return;
       a = actor('rk-pod-fig', code);
