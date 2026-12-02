@@ -84,6 +84,10 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
     var cPlay = UIColor.clear.cgColor, cWord = UIColor.black.cgColor, cSel = UIColor.clear.cgColor, cBack = UIColor.black.cgColor, cSkel = UIColor.clear.cgColor
     var paper: CGImage?; var pm: CGFloat = 0, pw: CGFloat = 0, ph: CGFloat = 0
     var pics: [Int: MushafPic] = [:]
+    // The reader at rest (step 3): the page says nothing moves on it, so the phone draws it; the page's own overlays
+    // over the pages (pills, hints, toasts) are left out of the drawing so they show (points of this view).
+    var rest = false, holes: [CGRect] = []
+    private let holeMask = CAShapeLayer()
     var onTurn: ((Int, Int) -> Void)?, onMoving: ((Bool) -> Void)?
 
     private enum Mode { case idle, drag, settle, hold }
@@ -132,9 +136,25 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
             else if mode == .idle { cur = page }
         }
         for k in pics.keys where abs(k - cur) > 3 && abs(k - page) > 2 { pics.removeValue(forKey: k) }
-        if mode != .idle { compose() }
+        if mode != .idle { compose() } else { atRest() }
     }
-    func changed() { if mode != .idle { compose() } }
+    func changed() { if mode != .idle { compose() } else { atRest() } }
+
+    private func restOk() -> Bool { on && rest && ready && paper != nil && pics[page] != nil && cur == page && jsTurn >= turn }
+    /** At rest: up and drawing the page (touches go on to the page under it), or out of the way. */
+    private func atRest() {
+        guard mode == .idle else { return }
+        if !restOk() { isHidden = true; return }
+        isHidden = false; isUserInteractionEnabled = false
+        compose()
+        let m = CGMutablePath()
+        m.addRect(CGRect(origin: .zero, size: rect.size))
+        for h in holes { m.addRect(h.offsetBy(dx: -rect.minX, dy: -rect.minY)) }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        holeMask.fillRule = .evenOdd; holeMask.path = m; holeMask.frame = CGRect(origin: .zero, size: rect.size)
+        back.mask = holes.isEmpty ? nil : holeMask
+        CATransaction.commit()
+    }
 
     func clearAll() {
         on = false
@@ -145,6 +165,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
 
     private func show() {
         isHidden = false; isUserInteractionEnabled = true
+        back.mask = nil
         compose()
         if link == nil {
             let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
@@ -161,6 +182,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
         isHidden = true; isUserInteractionEnabled = false
         lastF = 0
         if was { onMoving?(false) }
+        atRest()
     }
 
     // ---------- the finger beside the page (the web view's pan recogniser)
@@ -175,7 +197,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
         guard on, mode == .idle, paper != nil, pics[cur] != nil else { return false }
         let v = pan.velocity(in: self), t = pan.translation(in: self)
         let start = CGPoint(x: pan.location(in: self).x - t.x, y: pan.location(in: self).y - t.y)
-        guard rect.contains(start) else { return false }
+        guard rect.contains(start), !holes.contains(where: { $0.contains(start) }) else { return false }
         if Self.now() - downAt > 0.4 { return false } // a long press: the page's selection
         let dx = abs(t.x) > 0.5 || abs(t.y) > 0.5 ? abs(t.x) : abs(v.x), dy = abs(t.x) > 0.5 || abs(t.y) > 0.5 ? abs(t.y) : abs(v.y)
         return dx > dy
@@ -408,6 +430,9 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
             v.page = Int(mushafNum(o["page"], 1)); v.count = Int(mushafNum(o["count"], 604)); v.jsTurn = Int(mushafNum(o["turn"]))
             v.playSAW = (o["play"] as? [Any])?.map { Int(mushafNum($0)) }
             v.selSLH = (o["sel"] as? [Any])?.map { Int(mushafNum($0)) }
+            v.rest = (o["rest"] as? Bool) ?? false
+            let hs = (o["holes"] as? [Any])?.map { mushafNum($0) } ?? []
+            v.holes = stride(from: 0, to: hs.count - 3, by: 4).map { CGRect(x: hs[$0] + origin.x + inset.left, y: hs[$0 + 1] + origin.y + inset.top, width: hs[$0 + 2], height: hs[$0 + 3]) }
             if let c = o["colors"] as? [String: Any] {
                 v.cPlay = mushafColor(c["play"] as? String, .clear); v.cWord = mushafColor(c["word"] as? String, .black)
                 v.cSel = mushafColor(c["sel"] as? String, .clear); v.cBack = mushafColor(c["back"] as? String, .black)

@@ -27,6 +27,7 @@ let track = { x: 0, t: 0, vx: 0 };
 
 const cv = document.createElement('canvas');
 cv.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483600;display:none';
+cv.dataset.mushafMock = '';
 document.body.append(cv);
 const ctx = cv.getContext('2d')!;
 const tmp = document.createElement('canvas');
@@ -56,21 +57,40 @@ const SLIDE = bez(0.22, 0.8, 0.24, 1);
       else if (mode === 'idle') cur = o.page;
     }
     for (const p of pics.keys()) if (!o.keep.includes(p) && Math.abs(p - cur) > 2) pics.delete(p);
-    if (mode !== 'idle') kick();
+    if (mode !== 'idle') kick(); else atRest();
   } else if (k === 'paper') {
-    void bitmap(o.png).then((bm) => { paper = { bm, m: o.m, w: o.w, h: o.h }; back = o.back; });
+    void bitmap(o.png).then((bm) => { paper = { bm, m: o.m, w: o.w, h: o.h }; back = o.back; atRest(); });
   } else if (k === 'page') {
-    void bitmap(o.png).then((bm) => { pics.set(o.page, { bm, words: o.words, bas: o.bas, w: o.w, h: o.h }); if (mode !== 'idle') kick(); });
+    void bitmap(o.png).then((bm) => { pics.set(o.page, { bm, words: o.words, bas: o.bas, w: o.w, h: o.h }); if (mode !== 'idle') kick(); else atRest(); });
   } else if (k === 'off') { arm = null; hide(); pics.clear(); paper = null; }
 };
 
 function show() {
   if (!arm) return;
   cv.style.display = 'block';
-  cv.style.left = `${arm.x}px`; cv.style.top = `${arm.y}px`; cv.style.width = `${arm.w}px`; cv.style.height = `${arm.h}px`;
-  cv.width = Math.round(arm.w * arm.dpr); cv.height = Math.round(arm.h * arm.dpr);
+  // Whole device pixels, one canvas pixel per screen pixel (as the phone draws).
+  const d = arm.dpr;
+  cv.width = Math.round(arm.w * d); cv.height = Math.round(arm.h * d);
+  cv.style.left = `${Math.round(arm.x * d) / d}px`; cv.style.top = `${Math.round(arm.y * d) / d}px`; cv.style.width = `${cv.width / d}px`; cv.style.height = `${cv.height / d}px`;
 }
-function hide() { mode = 'idle'; anim = null; off = 0; cv.style.display = 'none'; emit('moving', { on: false }); }
+function hide() { mode = 'idle'; anim = null; off = 0; emit('moving', { on: false }); atRest(); }
+
+// The reader at rest (step 3): the phone keeps drawing the page, with the page's own overlays (`holes`) left out.
+const restOk = () => !!arm && arm.on && arm.rest && arm.ready && !!paper && pics.has(arm.page) && cur === arm.page && arm.turn >= turn;
+function atRest() {
+  if (mode !== 'idle' && mode !== 'watch') return;
+  if (!restOk()) { cv.style.display = 'none'; return; }
+  show();
+  ctx.save();
+  ctx.setTransform(arm!.dpr, 0, 0, arm!.dpr, 0, 0);
+  ctx.beginPath(); ctx.rect(0, 0, arm!.w, arm!.h);
+  const h = arm!.holes;
+  for (let i = 0; i + 3 < h.length; i += 4) ctx.rect(h[i] - arm!.x, h[i + 1] - arm!.y, h[i + 2], h[i + 3]);
+  ctx.clip('evenodd');
+  draw();
+  ctx.restore();
+}
+Object.assign(globalThis, { __mushafMockVis: (on: boolean) => { cv.style.visibility = on ? '' : 'hidden'; }, __mushafRest: () => cv.style.display === 'block' && (mode === 'idle' || mode === 'watch') });
 
 let raf = 0, lastF = 0;
 function kick() { raf ||= requestAnimationFrame(frame); }

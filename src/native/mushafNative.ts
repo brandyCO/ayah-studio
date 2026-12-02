@@ -3,8 +3,10 @@
 // finger before the page does, and once a swipe is clearly sideways it takes it over, moves the sheets on its own
 // animation clock, settles on the next page or springs back, and tells the page which page it landed on. The page's own
 // reader (mushaf.ts) stays exactly as it was underneath: every word, tap, long-press selection, the selection bar, the
-// recited ayah and word, marks, page counting and languages are still the page's. The phone only draws while a sheet
-// moves, and hands back to the page as soon as the page shows the page it landed on.
+// recited ayah and word, marks, page counting and languages are still the page's. At rest the phone keeps drawing the
+// page (`rest`) once it holds that page's current picture, leaving out whatever the page lays over it (`holes`), so a
+// turn lands with no hand-over; anything it cannot draw yet (a pulsing mark, the "you stopped here" glow) leaves the
+// page to the web view.
 //
 // What the phone draws are pictures the page makes of its own laid-out pages (ink layer + paper), drawn by the web
 // view's own text engine from the same QCF V2 page fonts and the same glyph codes (the Quran text is never re-typed or
@@ -52,6 +54,12 @@ export interface Arm {
   sel: number[] | null; // [s, lo, hi]
   colors: { play: string; word: string; sel: string; back: string; skel: string };
   reduce: boolean;
+  /** The reader at rest (step 3): nothing moves on the page and the phone holds this very version of its picture, so
+   *  the phone draws the page itself and stays up, and a turn lands with no hand-over. */
+  rest: boolean;
+  /** What the page lays over the pages (pills, hints, toasts…): x, y, w, h… in CSS px; left out of the phone's
+   *  drawing so the page's own pixels show there, and swipes starting there are the page's. */
+  holes: number[];
 }
 
 export const Mushaf = registerPlugin<MushafPlugin>('Mushaf');
@@ -344,6 +352,7 @@ export function startNativePages(r: Reader) {
     const pg = r.pageEl(p);
     const ok = !dead && !wide() && !!pg && r.atRest() && clear(v) && paperSig !== '';
     const pl = r.playing(), sl = r.selection();
+    const rest = ok && !!pg && have.get(p) === inkSig(pg, p) && paperSig === paperSigOf(pg) && !pg.querySelector('.pulse, .stop-here');
     const root = pg ?? r.view;
     const acc = getComputedStyle(root).getPropertyValue('--accent');
     const area = getComputedStyle(r.area);
@@ -358,7 +367,27 @@ export function startNativePages(r: Reader) {
         back: argb(area.backgroundColor), skel: argb(getComputedStyle(root).color, 0.08),
       },
       reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      rest, holes: rest ? holesOver(v) : [],
     };
+  }
+
+  /** Everything the page shows over the pages' window: the siblings along the reader's way up to the body (where
+   *  pills, hints, bars, toasts and sheets live), visible and overlapping, each with a margin for a short slide. */
+  function holesOver(v: DOMRect): number[] {
+    const out: number[] = [];
+    const seen = new Set<Element>();
+    const look = (el: Element) => {
+      if (seen.has(el) || el.contains(r.view) || el.hasAttribute('data-mushaf-mock') || /^(SCRIPT|STYLE|LINK|TEMPLATE)$/.test(el.tagName)) return;
+      seen.add(el);
+      const b = el.getBoundingClientRect();
+      if (!b.width || !b.height || b.right <= v.left || b.left >= v.right || b.bottom <= v.top || b.top >= v.bottom) return;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.contentVisibility === 'hidden' || Number(cs.opacity) === 0) return;
+      const P = 24;
+      out.push(round(b.left - P), round(b.top - P), round(b.width + 2 * P), round(b.height + 2 * P));
+    };
+    for (let n: Element | null = r.view; n && n !== document.documentElement; n = n.parentElement) for (const c of n.parentElement?.children ?? []) look(c);
+    return out;
   }
 
   async function paintOne(): Promise<boolean> {
@@ -439,6 +468,8 @@ export function startNativePages(r: Reader) {
         await breathe();
         if (!(await paintOne())) break;
       }
+      // The page's picture is on the phone now: it may draw the page at rest (rest flips on).
+      if (!dead && JSON.stringify(armNow()) !== last) queue();
       if (!dead) void warmFonts(r.page());
     } catch (e) { problem(e); } finally { busy = false; }
   }
@@ -469,6 +500,7 @@ export function startNativePages(r: Reader) {
     dead = true;
     offs.forEach((f) => f());
     clearInterval(tick);
+    watch.disconnect();
     void send('off', {}).catch(() => {});
     if (why) void import('../errors').then((m) => m.sentry()).then((S) => S?.captureMessage(`native mushaf off: ${why}`)).catch(() => {});
   }
@@ -485,6 +517,10 @@ export function startNativePages(r: Reader) {
   ];
   // A sheet sliding over the pages moves without changing the reader: look twice a second as well.
   const tick = window.setInterval(queue, 500);
+  // Something laid over the pages (a pill, a hint, a toast) is left to the page at once, not half a second later.
+  const watch = new MutationObserver(queue);
+  for (let n: Element | null = r.view.parentElement; n && n !== document.documentElement; n = n.parentElement) watch.observe(n, { childList: true, attributes: true, subtree: false, attributeFilter: ['hidden', 'class', 'open'] });
+  for (const c of r.area.parentElement?.children ?? []) if (!c.contains(r.view)) watch.observe(c, { attributes: true, attributeFilter: ['hidden', 'class', 'open'] });
   addEventListener('resize', queue);
   queue();
 
