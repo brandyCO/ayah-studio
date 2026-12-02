@@ -263,14 +263,17 @@ final class StageBendy {
         t += dt; face = w.face; open = w.open
         for i in 0..<2 { shape[i] = w.shape[i] ?? (w.open[i] ? "open" : nil) }
         if rest() != nil {
-            var busy = false
+            // No cross-fade (bendy.ts): the rubber arms take over at once, and hand back only once home and still.
+            var busy = false, home = true
             if body() == nil && (free[0] || free[1]) { ao = 0; return }
             for i in 0..<2 where free[i] {
                 if w.at[i] != nil || w.hands[i] != nil { busy = true; break }
                 let r = at(R.rest[i].x, R.rest[i].y), X = hands[i][0], Yy = hands[i][1]
-                if hypot(X.x - r.x, Yy.x - r.y) > R.r * 0.22 || hypot(X.v, Yy.v) > 40 { busy = true }
+                let d = hypot(X.x - r.x, Yy.x - r.y), sp = hypot(X.v, Yy.v)
+                if d > R.r * 0.22 || sp > 40 { busy = true }
+                if d > R.r * 0.05 || sp > 10 { home = false }
             }
-            ao = min(1, max(0, ao + (busy ? dt / 0.12 : -dt / 0.2)))
+            if busy { ao = 1 } else if home { ao = max(0, ao - dt / 0.18) }
         } else { ao = 1 }
     }
     private func tick(_ dt: CGFloat) {
@@ -388,20 +391,38 @@ final class StageBendy {
         c.fillEllipse(in: CGRect(x: -rx, y: -5.2, width: 2 * rx, height: 10.4))
         c.restoreGState()
         let cape = R.cape, live = ao > 0 || rest() == nil
+        // Handing back (the hands home and still): the resting picture whole, the rubber arms fading out over it
+        // (bendy.ts): the resting picture is never drawn over a rubber arm.
+        let rs = rest(), fading = rs != nil && ao < 1, full = alpha, armA = fading ? ao * alpha : alpha
         var arms: [Arm?] = [nil, nil]
         if live { for i in 0..<2 where free[i] { arms[i] = arm(i) } }
         var smear: [[CGFloat]?] = [nil, nil]
-        if live && bold { for i in 0..<2 where arms[i] != nil { smear[i] = smearOf(i) } }
+        if live && bold && !fading { for i in 0..<2 where arms[i] != nil { smear[i] = smearOf(i) } }
+        // A sleeve lies behind the body while its hand is near home (as the drawn arms do at rest) and swings in front
+        // of it as the hand moves away (bendy.ts `front`).
+        alpha = armA
         if cape { for A in arms { if let A = A { hose(c, A, 1) } } }
-        if live { warp(c, body(), 1) }
         if !cape { for A in arms { if let A = A { hose(c, A, 0) } } }
+        alpha = full
+        warp(c, fading || !live ? rs : body(), 1)
+        if !cape { for i in 0..<2 { if let A = arms[i] { let f = front(i); if f > 0.01 { alpha = armA * f; hose(c, A, 0) } } } }
+        alpha = armA
         if !cape { for i in 0..<2 { if let A = arms[i] { hand(c, A, i) } } }
-        if let rs = rest(), ao < 1 { warp(c, rs, live ? 1 - ao : 1) }
+        alpha = full
         head(c)
         if let fore = P("f|") { let fa = free[1] ? 1 - ao : 1; if fa > 0.01 { warp(c, fore, fa) } }
+        alpha = armA
         if cape { for A in arms { if let A = A { hose(c, A, 2) } } }
         for i in 0..<2 { if let m = smear[i], let A = arms[i] { streak(c, A.H, m) } }
         if cape { for i in 0..<2 { if let A = arms[i] { hand(c, A, i) } } }
+        alpha = full
+    }
+
+    /// How far in front of the body a sleeve lies: 0 near home, 1 once the hand has moved a good way off.
+    private func front(_ i: Int) -> CGFloat {
+        let r = at(R.rest[i].x, R.rest[i].y)
+        let q = min(1, max(0, (hypot(hands[i][0].x - r.x, hands[i][1].x - r.y) / R.len - 0.08) / 0.37))
+        return q * q * (3 - 2 * q)
     }
 
     /// A picture of the body drawn along the body's curve, slice by slice (each its own width and shear).

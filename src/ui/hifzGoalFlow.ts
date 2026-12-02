@@ -62,7 +62,7 @@ export async function openHifzFlow(first = false) {
   const close = h('button', { class: 'ob-back', 'aria-label': t('common.close') }, icon('close', 22));
   const stage = h('div', { class: 'ob-stage' });
   const go = h('button', { class: 'ob-go' });
-  const d = h('dialog', { class: 'ob hgf', 'aria-label': lt('learn.hg.title') },
+  const d = h('dialog', { class: 'ob hgf', 'data-nt': 'fade', 'aria-label': lt('learn.hg.title') },
     h('div', { class: 'ob-sky', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
     h('header', { class: 'ob-top' }, back, h('span', { class: 'ob-bar', role: 'progressbar' }, bar), close),
     stage,
@@ -163,6 +163,8 @@ export async function openHifzFlow(first = false) {
       setGoals({ ...goals(), lessons: lessonsFor(mins) });
     }
     markHifzAsked();
+    // Opened by the phone's move (`nt-still`): the phone fades it away from a picture; otherwise the page's own fade.
+    if (d.classList.contains('nt-still')) { d.close(); return; }
     d.classList.add('out');
     setTimeout(() => d.close(), reduced() ? 0 : 300);
   };

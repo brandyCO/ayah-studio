@@ -143,7 +143,6 @@ export function unitsOf(m: SurahMeta, mushaf: Mushaf, open: boolean, ctx?: PathC
   const s = m.n;
   const places = ctx ? placesOf(mushaf, s) : [];
   const steps: PathStep[] = [];
-  const tail: PathStep[] = []; // after the whole-surah step
   let lessons = 0, simFrom = 1;
   const chunks = chunksOf(m, mushaf);
   /** Pages whose last ayah of this surah falls in a..b and whose step this surah holds. */
@@ -152,7 +151,10 @@ export function unitsOf(m: SurahMeta, mushaf: Mushaf, open: boolean, ctx?: PathC
     for (let x = a; x <= b; x++) {
       const p = places[x - 1]?.page;
       if (!p || (x < m.ayahs && places[x]?.page === p)) continue;
-      const last = Math.max(...pageSurahs(mushaf, p).map((su) => ctx!.rank.get(su) ?? -1));
+      const on = pageSurahs(mushaf, p);
+      // A page holding this whole surah and nothing else is the surah's own tasmi' (Al-Fatiha, page 1).
+      if (on.length === 1 && places[0]?.page === p && places[m.ayahs - 1]?.page === p) continue;
+      const last = Math.max(...on.map((su) => ctx!.rank.get(su) ?? -1));
       if (ctx!.rank.get(s) === last) out.push(p);
     }
     return out;
@@ -169,18 +171,16 @@ export function unitsOf(m: SurahMeta, mushaf: Mushaf, open: boolean, ctx?: PathC
       if (any) steps.push({ kind: 'similar', s, range: [simFrom, range[1]], state: 'locked' });
       simFrom = range[1] + 1;
     }
-    for (const p of pages) (end ? tail : steps).push({ kind: 'page', s, range: [range[0], range[1]], p, state: 'locked' });
+    // The surah's last page comes before its tasmi', so the tasmi' leads straight to the Hifz badge.
+    for (const p of pages) steps.push({ kind: 'page', s, range: [range[0], range[1]], p, state: 'locked' });
     if (lessons % CHEST_EVERY === 0 && !end) steps.push({ kind: 'chest', s, range, state: 'locked', k: lessons / CHEST_EVERY - 1 });
   }
   steps.push({ kind: 'whole', s, range: [1, m.ayahs], state: 'locked' });
-  const tailAt = steps.length;
-  steps.push(...tail);
   let current = !open;
-  for (const [k, st] of steps.entries()) {
-    // A grown surah counts everything before its tasmi' as done; only the page steps after it stay open.
-    const done = (full && k < tailAt) || (st.kind === 'new' ? st.range[1] <= learned
+  for (const st of steps) {
+    // A grown surah counts every step as done except a page not yet recited whole (its own test).
+    const done = st.kind === 'page' ? pageRecited(st.p!) : full || (st.kind === 'new' ? st.range[1] <= learned
       : st.kind === 'whole' ? full
-        : st.kind === 'page' ? pageRecited(st.p!)
           : st.kind === 'similar' ? similarSeen(s, st.range[0], st.range[1])
             : claimedEver(chestId(s, st.range[1])));
     if (done) st.state = 'done';

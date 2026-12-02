@@ -36,6 +36,9 @@ function hiddenNow(n: HTMLElement) {
 /** Nothing lies over the bar's buttons (hit testing ignores the page bar's opacity). */
 function clear(n: HTMLElement) {
   if (hiddenNow(n)) return true;
+  // A modal dialog (the onboarding, the hifz goal, any sheet) lies over everything, its footer button included,
+  // even while the hit test below would still find the bar (Marwan 2026-12-02: Continue hidden under the bar).
+  if (document.querySelector('dialog:modal')) return false;
   // Tested where the bar is now; a point still below the screen (the bar sliding in) is nothing to cover.
   for (const b of n.querySelectorAll<HTMLElement>('.tab-btn')) {
     const r = b.getBoundingClientRect(), y = r.top + r.height * 0.7;
@@ -138,7 +141,10 @@ async function sync() {
 }
 
 let queued = false, mo: MutationObserver | null = null, tick = 0;
-function queue() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; void sync(); }); }
+// Looked at just after a frame is drawn (its layout is then clean, so the reads cost nothing), never inside one:
+// during a screen change, reading the layout in the frame forced it again on every change of class (~260 ms over a
+// slide into Goals at 6× CPU).
+function queue() { if (queued) return; queued = true; requestAnimationFrame(() => setTimeout(() => { queued = false; void sync(); }, 0)); }
 function stop() {
   mo?.disconnect(); mo = null; clearInterval(tick);
   live = false; call('barOff', {}); show(false);

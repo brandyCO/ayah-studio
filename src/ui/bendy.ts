@@ -244,19 +244,23 @@ export class Bendy {
     for (let i = 0; i < n; i++) this.tick(h, w);
     this.t += dt; this.face = w.face; this.open = w.open;
     this.shape = [0, 1].map((i) => w.shape?.[i] ?? (w.open[i] ? 'open' : null));
-    // The rubber arms take over as soon as a free hand is asked to move, and hand back to the drawn ones once both hands
-    // are home and still (a quick cross-fade each way; the two lie in the same place at rest).
+    // The rubber arms take over the moment a free hand is asked to move (the hands are still home then, where the two
+    // lie in the same place) and hand back to the drawn ones only once both hands are home again and still, fading out
+    // over the resting picture. The resting picture is never drawn over a rubber arm: that made the arm look as if it
+    // rose from behind the back and slipped behind it again (owner, 2026-12-02).
     // (Until the armless body is drawn, the drawn arms stay: nothing to hand over to.)
     if (this.L.rest) {
-      let busy = false;
+      let busy = false, home = true;
       if (!this.L.body && this.free.some(Boolean)) { this.ao = 0; return; }
       for (let i = 0; i < 2; i++) {
         if (!this.free[i]) continue;
         if (w.at?.[i] || w.hands[i]) { busy = true; break; }
         const r = this.at(this.R.rest[i][0], this.R.rest[i][1]), H = this.hands[i];
-        if (Math.hypot(H.x.x - r[0], H.y.x - r[1]) > this.R.r * 0.22 || Math.hypot(H.x.v, H.y.v) > 40) busy = true;
+        const d = Math.hypot(H.x.x - r[0], H.y.x - r[1]), sp = Math.hypot(H.x.v, H.y.v);
+        if (d > this.R.r * 0.22 || sp > 40) busy = true;
+        if (d > this.R.r * 0.05 || sp > 10) home = false;
       }
-      this.ao = Math.min(1, Math.max(0, this.ao + (busy ? dt / 0.12 : -dt / 0.2)));
+      if (busy) this.ao = 1; else if (home) this.ao = Math.max(0, this.ao - dt / 0.18);
     }
   }
   /** Whether everything has come to rest (the caller may draw less often). */
@@ -344,20 +348,41 @@ export class Bendy {
     const cape = !!this.capePath, ao = this.ao, rest = this.L.rest;
     const live = ao > 0 || !rest, fi = [0, 1].filter((i) => this.free[i]);
     const arms = live ? fi.map((i) => ({ i, A: this.arm(i) })) : [];
-    const smear = live && this.v2 ? arms.map(({ i }) => this.smearOf(i)) : null;
+    // Handing back (the hands home and still): the resting picture whole, the rubber arms fading out over it.
+    const fading = !!rest && ao < 1, aa = fading ? ao : 1;
+    const smear = live && !fading && this.v2 ? arms.map(({ i }) => this.smearOf(i)) : null;
+    // A sleeve lies behind the body while its hand is near home (as the drawn arms do at rest) and swings in front of
+    // it as the hand moves away, so taking over and handing back never show an arm jumping in front of or behind the
+    // body (owner, 2026-12-02).
+    ctx.globalAlpha = aa;
     if (cape) for (const { A } of arms) this.hose(ctx, A, 'upper');
-    if (live) this.warp(ctx, this.L.body);
-    if (!cape) for (const { A } of arms) this.hose(ctx, A, 'all');
+    else for (const { A } of arms) this.hose(ctx, A, 'all');
+    ctx.globalAlpha = 1;
+    this.warp(ctx, fading || !live ? rest : this.L.body);
+    if (!cape) for (const { i, A } of arms) {
+      const f = this.front(i);
+      if (f > 0.01) { ctx.globalAlpha = aa * f; this.hose(ctx, A, 'all'); }
+    }
+    ctx.globalAlpha = aa;
     if (!cape) arms.forEach(({ i, A }) => this.hand(ctx, A, i));
-    if (rest && ao < 1) { ctx.globalAlpha = live ? 1 - ao : 1; this.warp(ctx, rest); ctx.globalAlpha = 1; }
+    ctx.globalAlpha = 1;
     this.head(ctx);
     const fore = this.L.fore;
     if (fore) { const fa = this.free[1] ? 1 - ao : 1; if (fa > 0.01) { ctx.globalAlpha = fa; this.warp(ctx, fore); ctx.globalAlpha = 1; } }
+    ctx.globalAlpha = aa;
     if (cape) for (const { A } of arms) this.hose(ctx, A, 'fore');
     if (smear) smear.forEach((m, j) => { if (m) this.streak(ctx, arms[j].A.H, m); });
     if (cape) arms.forEach(({ i, A }) => this.hand(ctx, A, i));
+    ctx.globalAlpha = 1;
   }
   private body(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) { this.warp(ctx, this.L.body); }
+  /** How far in front of the body a sleeve lies: 0 while its hand is near home (behind, like the drawn arms at rest),
+   *  1 once the hand has moved a good way off. */
+  front(i: number) {
+    const r = this.at(this.R.rest[i][0], this.R.rest[i][1]), H = this.hands[i];
+    const q = Math.min(1, Math.max(0, (Math.hypot(H.x.x - r[0], H.y.x - r[1]) / this.R.len - 0.08) / 0.37));
+    return q * q * (3 - 2 * q);
+  }
   /** A picture of the body (box units at rest) drawn along the body's curve. */
   private warp(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, p: Part | null | undefined) {
     if (!p) return;
