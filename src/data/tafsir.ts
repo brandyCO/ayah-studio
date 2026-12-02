@@ -113,3 +113,26 @@ export function tafsirView(html: string): DocumentFragment {
   copy(doc.body, out);
   return out;
 }
+
+/** The published text as plain blocks for a screen the phone lays out (src/native/screens/translation.ts): each block's
+ *  text unchanged (inline marks dropped, links kept as their text), whether it is a heading, a quote or Arabic. */
+export interface TafsirBlock { text: string; head?: boolean; ar?: boolean; li?: boolean }
+export function tafsirBlocks(html: string): TafsirBlock[] {
+  const out: TafsirBlock[] = [];
+  const walk = (n: Node) => {
+    for (const k of Array.from(n.childNodes)) {
+      if (k.nodeType !== Node.ELEMENT_NODE) continue;
+      const el = k as HTMLElement;
+      if (/^(P|H4|LI|BLOCKQUOTE)$/.test(el.tagName) && !el.querySelector('p, h4, li, blockquote')) {
+        const text = (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+        if (text) out.push({ text, head: el.tagName === 'H4', ar: el.classList.contains('tf-ar'), li: el.tagName === 'LI' });
+      } else walk(el);
+    }
+  };
+  const box = document.createElement('div');
+  box.append(tafsirView(html));
+  walk(box);
+  // Text not inside any block (a bare passage) is kept whole.
+  if (!out.length) { const text = (box.textContent ?? '').replace(/\s+/g, ' ').trim(); if (text) out.push({ text }); }
+  return out;
+}

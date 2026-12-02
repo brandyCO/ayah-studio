@@ -896,6 +896,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const dateFmt = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
   function openBookmarks() {
     if (!ready) { void whole().then(openBookmarks, () => {}); return; }
+    if (kit) { void import('../native/screens/bookmarkSheets').then((m) => m.bookmarksSheet(meta, (s, a) => mushaf.pageOf(s, a), (p) => { toggleBar(false); go(p); })); return; }
     const list = bookmarks();
     const rows = list.map((b) => {
       const row = h('div', { class: 'bm-row' },
@@ -910,6 +911,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
         : h('p', { class: 'muted' }, t('bm.empty')));
   }
   function openBookmark(s: number, a: number) {
+    if (kit) { void import('../native/screens/bookmarkSheets').then((m) => m.bookmarkSheet(meta, s, a, () => playHere(s, a))); return; }
     const b = bookmarks().find((x) => x.s === s && x.a === a);
     const d: HTMLDialogElement = sheet(sheetHead(uiRef(meta[s - 1], a, a), () => d.close(), 'bookmark'),
       b ? h('p', { class: 'muted small' }, t('bm.on', { date: dateFmt.format(b.at) })) : false,

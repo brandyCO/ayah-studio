@@ -299,7 +299,8 @@ public final class NativeUi {
         }
         @Override protected void onMeasure(int ws, int hs) {
             int w = MeasureSpec.getSize(ws);
-            if (root != null && w > 0 && laidW != w) layNow(w / d);
+            try { if (root != null && w > 0 && laidW != w) layNow(w / d); }
+            catch (Throwable t) { android.util.Log.e("NativeUi", "lay", t); root = null; box = null; }
             setMeasuredDimension(w, box == null ? 0 : (int) Math.ceil(box.h * d));
         }
         private void texts(N n, Box b, boolean dir) {
@@ -321,7 +322,10 @@ public final class NativeUi {
 
         @Override protected void onDraw(Canvas c) {
             if (root == null || box == null) return;
-            c.save(); c.scale(d, d); draw(c, root, box, 0, 0, 1f); c.restore();
+            int s0 = c.save();
+            try { c.scale(d, d); draw(c, root, box, 0, 0, 1f); }
+            catch (Throwable t) { android.util.Log.e("NativeUi", "draw", t); root = null; }
+            c.restoreToCount(s0);
             if (animated) postInvalidateOnAnimation();
         }
         private void round(float x, float y, float w, float h, float[] r) {

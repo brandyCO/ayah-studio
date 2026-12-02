@@ -53,7 +53,7 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
 (globalThis as any).__nui = {
   font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
-  move: async () => {}, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },
+  move: async (o: any) => { const x = surf.get(o.sid); if (!x) return; if (o.x != null) { x.o.x = o.x; x.wrap.style.left = `${o.x}px`; } if (o.y != null) { x.o.y = o.y; x.wrap.style.top = `${o.y}px`; } if (o.op != null) x.wrap.style.opacity = String(o.op); }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },
   gone: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); },
   addListener: async (e: string, f: any) => { (e === 'field' ? fls : e === 'tap' ? ls : []).push(f); return { remove: () => {} }; },
   // A text field: an <input> over the box, like the phone's own field.

@@ -148,7 +148,10 @@ public class NativeUiPlugin extends Plugin {
     }
 
     private void place(Surf s, double x, double y, double w, double h, WebView wv) {
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(w, dpr), px(h, dpr));
+        // Keep the parent's own kind of params (the page's parent is a CoordinatorLayout: FrameLayout params crash it)
+        ViewGroup.LayoutParams lp = s.root.getLayoutParams();
+        if (lp == null) lp = new ViewGroup.LayoutParams(px(w, dpr), px(h, dpr));
+        lp.width = px(w, dpr); lp.height = px(h, dpr);
         s.root.setLayoutParams(lp);
         s.root.setX(wv.getLeft() + px(x, dpr)); s.root.setY(wv.getTop() + px(y, dpr));
     }
