@@ -88,6 +88,9 @@ async function loadFace(family: string, url: string): Promise<boolean> {
  * Loads a pack page's font as `family`. Never fails: it waits for the pack (or for a connection to fetch just this
  * page from our site), so the page shows the preparing card instead of an error or a wrong font.
  */
+/** The page's font in the installed asset pack (null until the pack is in). */
+export const packFontUrl = (page: number): string | null => state.path ? Capacitor.convertFileSrc(`${state.path}/qcf-v2/p${page}.woff2`) : null;
+
 export async function loadPackFont(page: number, family: string): Promise<void> {
   start();
   const fromPack = () => Capacitor.convertFileSrc(`${state.path}/qcf-v2/p${page}.woff2`);
