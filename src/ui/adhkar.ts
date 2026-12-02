@@ -18,6 +18,7 @@ import { h, haptic, toast } from './dom';
 import { chest } from './chest';
 import { popIn, squash } from './juice';
 import { sfx } from './sfx';
+import { kitOn } from '../native';
 
 const R = 54;
 const C = 2 * Math.PI * R;
@@ -56,6 +57,7 @@ interface SessionCfg {
 async function runSession(cfg: SessionCfg) {
   const { key: p, list, title, goalId } = cfg;
   if (!list.length) return;
+  if (kitOn()) { await (await import('../native/screens/adhkar')).runNativeSession({ ...cfg, open: (m, pr) => void openDuas(m, pr) }); return; }
   const names = new Map<number, string>();
   await Promise.all([...new Set(list.flatMap((x) => [...(x.quran ? [x.quran.s] : []), ...(x.read ?? [])]))].map(async (s) => {
     try { const m = await surahMeta(s); names.set(s, surahName(m)); } catch { /* reference only */ }

@@ -12,7 +12,7 @@ import { streak } from '../data/journey';
 import { fe } from '../i18n/front';
 import { errMsg, lang, setLang, t } from '../i18n';
 import { LANGS } from '../i18n/langs';
-import { actor, type Actor } from './actor';
+import { actor, myFigureCode, type Actor } from './actor';
 import { appleLogo } from './appleLogo';
 import { WORD_PATH, WORD_VIEW } from './wordmark';
 import { h, haptic, toast } from './dom';
@@ -21,7 +21,7 @@ import { flame } from './flame';
 import { icon } from './icons';
 import { noor, popIn, reduced, rise, squash, stagger } from './juice';
 import { sfx } from './sfx';
-import { hasPlugin } from '../native';
+import { hasPlugin, kitOn } from '../native';
 
 const FLAG = 'fsSignIn';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -216,7 +216,18 @@ export async function welcomeBack() {
     h('div', { class: 'fs1-sky', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i')),
     stage, h('div', { class: 'fs1-mid', tabindex: '-1', autofocus: true }, title, info), h('div', { class: 'fs1-foot' }, go)) as HTMLDialogElement;
   const close = () => { d.classList.add('out'); setTimeout(() => d.close(), reduced() ? 0 : 280); };
-  d.addEventListener('close', () => { off(); d.remove(); });
+  d.addEventListener('close', () => { off(); nat?.gone(); d.remove(); });
+  // On the phone the kit draws it (native/screens/firstScreen.ts) from these facts; the dialog stays the page's host.
+  let nat: { paint(): void; gone(): void } | null = null;
+  const wb: { ready: boolean; streak: number; next?: { title: string; art: () => HTMLElement | SVGElement; key: string } } = { ready: false, streak: 0 };
+  if (kitOn()) {
+    d.classList.add('nui-own');
+    d.replaceChildren();
+    void import('../native/screens/firstScreen').then((m) => {
+      m.setHero(() => hero(h('span')));
+      nat = m.mountWelcomeBack(d, () => ({ title: title.textContent ?? '', code: myFigureCode(), ...wb }), () => d.close());
+    });
+  }
   window.addEventListener('hashchange', () => d.open && d.close(), { once: true });
   document.body.append(d);
   d.showModal();
@@ -227,6 +238,14 @@ export async function welcomeBack() {
     if (filled || !d.isConnected) return;
     filled = true;
     off();
+    if (kitOn()) {
+      const co = await import('./coming');
+      const next = co.steps().find((x) => !x.reached);
+      wb.streak = streak().days; wb.ready = true;
+      if (next) wb.next = { title: co.stepTitle(next.id), art: () => co.art(next), key: next.id };
+      nat?.paint();
+      return;
+    }
     const who = actor('fs1-actor');
     const light = who ? null : noor('fs1-noor');
     stage.append(hero(who?.el ?? light!.el));

@@ -249,7 +249,7 @@ public final class NativeUi {
         if (extra > 0.5f) for (int i = 0; i < boxes.size(); i++) { /* room a minimum height adds */
             N k = flow.get(i);
             char c = n.d == 'r' ? (k.self != '\0' ? k.self : n.al != '\0' ? n.al : 'c') : n.jc;
-            boxes.get(i).y += c == 'c' ? extra / 2 : c == 'e' ? extra : 0;
+            boxes.get(i).y += c == 'c' ? extra / 2 : c == 'e' ? extra : c == 'b' && boxes.size() > 1 ? extra * i / (boxes.size() - 1) : 0;
         }
         for (Box b : boxes) { b.x += p[3]; b.y += p[0]; }
         if (rtl) for (Box b : boxes) b.x = w - b.x - b.w;

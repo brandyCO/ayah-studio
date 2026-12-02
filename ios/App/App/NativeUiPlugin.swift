@@ -251,7 +251,7 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
     let h = max(n.h ?? (chh + p[0] + p[2]), n.minH)
     // room a minimum height adds: a column by `jc`, a row by its children's `al` (centred by default)
     let extra = h - (chh + p[0] + p[2]) // a fixed height too (an icon centred in its round button)
-    if extra > 0.5 { for (i, b) in boxes.enumerated() { let k = flow[i]; let c = n.d == "r" ? (k.selfAl ?? n.al ?? "c") : n.jc; b.y += c == "c" ? extra / 2 : c == "e" ? extra : 0 } }
+    if extra > 0.5 { for (i, b) in boxes.enumerated() { let k = flow[i]; let c = n.d == "r" ? (k.selfAl ?? n.al ?? "c") : n.jc; b.y += c == "c" ? extra / 2 : c == "e" ? extra : c == "b" && boxes.count > 1 ? extra * CGFloat(i) / CGFloat(boxes.count - 1) : 0 } }
     for b in boxes { b.x += p[3]; b.y += p[0] }
     if rtl { for b in boxes { b.x = w - b.x - b.w } }
     var over: [UiBox] = []
