@@ -268,6 +268,11 @@ public class NativeUiPlugin extends Plugin {
             WebView wv = web();
             if (s == null || wv == null) { call.reject("not shown"); return; }
             double w = o.optDouble("w", s.root.getWidth() / dpr);
+            if (o.has("h") || o.has("w")) { // a bar whose content grew (or shrank) takes its new size
+                if (o.has("h")) s.h = (float) o.optDouble("h", s.h);
+                ViewGroup.LayoutParams rp = s.root.getLayoutParams();
+                if (rp != null && (rp.width != px(w, dpr) || rp.height != px(s.h, dpr))) { rp.width = px(w, dpr); rp.height = px(s.h, dpr); s.root.setLayoutParams(rp); }
+            }
             NativeUi.KitView old = s.body;
             ViewGroup holder = old != null && old.getParent() instanceof ViewGroup ? (ViewGroup) old.getParent() : null;
             NativeUi.N body = tree(o, "body"), top = tree(o, "top"), dock = tree(o, "dock");

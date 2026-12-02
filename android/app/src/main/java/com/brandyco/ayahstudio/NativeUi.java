@@ -245,7 +245,7 @@ public final class NativeUi {
         }
         float w = n.w != null ? n.w : n.fit ? cw + p[1] + p[3] : W;
         float h = Math.max(n.h != null ? n.h : chh + p[0] + p[2], n.minH);
-        float extra = n.h == null ? h - (chh + p[0] + p[2]) : 0;
+        float extra = h - (chh + p[0] + p[2]); // a fixed height too (an icon centred in its round button)
         if (extra > 0.5f) for (int i = 0; i < boxes.size(); i++) { /* room a minimum height adds */
             N k = flow.get(i);
             char c = n.d == 'r' ? (k.self != '\0' ? k.self : n.al != '\0' ? n.al : 'c') : n.jc;
