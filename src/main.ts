@@ -112,9 +112,15 @@ function replaceScreens(...els: HTMLElement[]) {
 const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'learn:course']);
 let nativeOff: (() => void) | null = null;
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
-  if (!NATIVE_SCREENS.has(key) || !(hasPlugin('Screen') || (globalThis as { __screen?: unknown }).__screen)) return;
+  if (!NATIVE_SCREENS.has(key) || !(hasPlugin('Screen') || hasPlugin('NativeUi') || (globalThis as { __screen?: unknown; __nui?: unknown }).__screen || (globalThis as { __nui?: unknown }).__nui)) return;
   // Built by the phone itself (nativeUi, the Duolingo way): no pictures of the page.
   if (key === 'ranks' && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) return;
+  // The Learn path drawn by the phone from the page's own layout (src/native/treeScreen.ts, the native kit).
+  // Learn's list screens too (the Hifz shelf, the page memory map): their bars found by themselves.
+  if ((key === 'learn' || key === 'learn:hifz' || key === 'learn:pages') && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) {
+    void import('./native/treeScreen').then((m) => { if (id === routeId && screen.isConnected) nativeOff = m.treeScreen(screen, key === 'learn' ? m.PATH : {}); });
+    return;
+  }
   // The Learn path: pictures drawn tight round each of its pieces (src/native/pathScreen.ts).
   void Promise.all([import('./native/screenNative'), key === 'learn' ? import('./native/pathScreen') : null])
     .then(([m, p]) => { if (id === routeId && screen.isConnected) nativeOff = m.nativeScreen(screen, p?.pathPlan); });

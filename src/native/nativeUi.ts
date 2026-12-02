@@ -183,7 +183,7 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
   if (n.op != null) cx.globalAlpha *= n.op;
   if (n.t === 'b') {
     const r = rr(n);
-    if (n.sh) { cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0]; path(cx, x, y, b.w, b.h, r); cx.fillStyle = '#000'; cx.fill(); cx.restore(); }
+    if (n.sh) { cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0]; cx.shadowOffsetX = 10000; path(cx, x - 10000, y, b.w, b.h, r); cx.fillStyle = '#000'; cx.fill(); cx.restore(); } // (only the shadow)
     if (n.edge) { path(cx, x, y + n.edge[0], b.w, b.h, r); cx.fillStyle = cssCol(n.edge[1]); cx.fill(); }
     if (n.bg || n.g) {
       path(cx, x, y, b.w, b.h, r);
@@ -260,11 +260,17 @@ export function hex(c: string | null | undefined): string {
   if (/^#[0-9a-f]{8}$/i.test(c)) return c;
   if (/^#[0-9a-f]{6}$/i.test(c)) return `#ff${c.slice(1)}`;
   if (/^#[0-9a-f]{3}$/i.test(c)) return `#ff${c.slice(1).replace(/./g, (x) => x + x)}`;
+  const hx = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  // color-mix() as Chrome computes it: color(srgb r g b / a), 0–1
+  const cm = /color\(srgb\s+([^)]+)\)/.exec(c);
+  if (cm) {
+    const q = cm[1].split(/[\s/]+/).filter(Boolean).map(Number);
+    return `#${hx((q.length > 3 ? q[3] : 1) * 255)}${hx(q[0] * 255)}${hx(q[1] * 255)}${hx(q[2] * 255)}`;
+  }
   const m = /rgba?\(([^)]+)\)/.exec(c);
   if (!m) return '#00000000';
   const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
   const a = p.length > 3 ? Math.round(Math.min(1, p[3]) * 255) : 255;
-  const hx = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
   return `#${hx(a)}${hx(p[0])}${hx(p[1])}${hx(p[2])}`;
 }
 /** The colours of a laid-out element: its fill, text, and the chunky edge of a `0 Npx 0 colour` shadow. */
@@ -316,10 +322,12 @@ export async function art(key: string, el: Element, w: number, h: number, color?
   }
   try { await img.decode(); } catch { return ''; }
   g.drawImage(img, 0, 0, cw, ch);
-  await Ui.art({ key, png: c.toDataURL('image/png').split(',')[1], w, h });
+  await ui().art({ key, png: c.toDataURL('image/png').split(',')[1], w, h });
   sent.add(key);
   return key;
 }
+/** The phone, or a bench's stand-in for it (bench/nui-mock.ts). */
+const ui = () => (globalThis as { __nui?: Plugin }).__nui ?? Ui;
 /** Art for a piece that is itself a picture of laid-out art (the calligraphed name in its arch): its own picture. */
 export async function artOf(key: string, el: HTMLElement): Promise<string> {
   if (sent.has(key)) return key;
@@ -327,8 +335,10 @@ export async function artOf(key: string, el: HTMLElement): Promise<string> {
   const w = el.offsetWidth, h = el.offsetHeight;
   if (!w || !h) return '';
   const png = await picture(el, w, h, dpr(), { type: 'image/png' });
-  await Ui.art({ key, png: png.split(',')[1], w, h });
+  await ui().art({ key, png: png.split(',')[1], w, h });
   sent.add(key);
   return key;
 }
 export const forgetArt = () => sent.clear();
+/** Art already on the phone under this key. */
+export const hasArt = (key: string) => sent.has(key);

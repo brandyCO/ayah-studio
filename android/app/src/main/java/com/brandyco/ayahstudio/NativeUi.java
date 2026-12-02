@@ -329,7 +329,7 @@ public final class NativeUi {
             boolean down = n == pressed;
             if (n.t == 'b') {
                 float sink = down && n.hasEdge ? Math.max(0, n.edgeH - 2) : 0;
-                if (n.hasSh) { round(x, y, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(0xff000000, 0.004f)); paint.setShadowLayer(Math.max(0.1f, n.shB / 2), 0, n.shY, alpha(n.shC, a)); c.drawPath(path, paint); paint.clearShadowLayer(); }
+                if (n.hasSh) { round(x, y, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(0xff000000, 0.004f)); paint.setShadowLayer(Math.max(0.1f, n.shB / 2), 0, n.shY, alpha(Color.alpha(n.shC) == 255 ? (n.shC & 0x00ffffff) | 0xfe000000 : n.shC, a)); // (a see-through shadow colour keeps its own alpha, not the paint's) c.drawPath(path, paint); paint.clearShadowLayer(); }
                 if (n.hasEdge) { round(x, y + n.edgeH, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(n.edgeC, a)); c.drawPath(path, paint); }
                 y += sink;
                 if (n.hasBg || n.hasG) {
