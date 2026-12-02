@@ -36,7 +36,7 @@ import { markRamadanRead, noteAyah, ramadanData, ramadanNow } from '../data/rama
 // The family circles screens load on first use.
 const openCircle = (id: string) => import('./circles').then((m) => m.openCircle(id));
 import { selectionController, type Sel } from './selection';
-import { pickHint, tabBar, takeTabIntent } from './tabs';
+import { openCreate, pickHint, tabBar, takeTabIntent } from './tabs';
 
 type Seg = [number, number, string];
 
@@ -168,6 +168,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.listen'), title: t('mushaf.listen'), onclick: () => listenNow() }, icon('listen', 20)),
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.memorise'), title: t('mushaf.memorise'), onclick: () => memorisePage() }, icon('sprout', 20)),
     h('a', { class: 'icon-btn', href: '#/search', 'aria-label': t('mushaf.search'), title: t('mushaf.search') }, icon('search', 20)),
+    // Create left the tab bar for Learn (2026-12-02): the studio opens from here, with today's ayah.
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('tab.create'), title: t('tab.create'), onclick: () => void openCreate() }, icon('plus', 20)),
     today);
   // The surah name always shows whole: it shrinks to fit (down to 14 px), then takes two lines. Measured only while the bar shows.
   const fitTitle = () => {

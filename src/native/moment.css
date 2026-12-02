@@ -2,3 +2,6 @@
    into pictures once; nothing in it moves or takes a tap. */
 .cel.cel-measure { opacity: 0 !important; pointer-events: none !important; }
 .cel.cel-measure, .cel.cel-measure * { animation: none !important; transition: none !important; }
+/* Welcome to your league (momentWelcome.ts): measured and drawn only. */
+.rw.nm-measure { opacity: 0 !important; pointer-events: none !important; }
+.rw.nm-measure, .rw.nm-measure * { animation: none !important; transition: none !important; }
