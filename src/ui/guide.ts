@@ -39,6 +39,8 @@ interface Stop {
   ahead?: 'goals' | 'learn' | 'ranks' | 'me';
   /** A stop whose target may be missing (a section only some readers have) is passed over. */
   optional?: boolean;
+  /** On the phone: the id of the kit node to light (native/screens/*: laid rects). */
+  kit?: string;
   gesture?: 'wave' | 'cheer' | 'nod' | 'point';
 }
 
@@ -46,14 +48,14 @@ const STOPS: Stop[] = [
   { say: 'gd.hi', gesture: 'wave', ahead: 'goals' },
   { say: 'gd.page', on: '.mushaf-view', optional: true, gesture: 'point' },
   { say: 'gd.goalsTap', on: 'nav.tabbar .tab-btn.goals', tap: 'goals', to: '#/goals', gesture: 'point' },
-  { say: 'gd.flame', on: '.me-hero', optional: true, gesture: 'cheer', ahead: 'ranks' },
-  { say: 'gd.hifz', on: '.me-card.ht', optional: true, gesture: 'nod', ahead: 'learn' },
+  { say: 'gd.flame', on: '.me-hero', kit: 'gdHero', optional: true, gesture: 'cheer', ahead: 'ranks' },
+  { say: 'gd.hifz', on: '.me-card.ht', kit: 'gdHifz', optional: true, gesture: 'nod', ahead: 'learn' },
   { say: 'gd.learnTap', on: 'nav.tabbar .tab-btn.learn', tap: 'learn', to: '#/learn', gesture: 'point' },
-  { say: 'gd.learnSay', on: '.lp-top', optional: true, gesture: 'cheer' },
+  { say: 'gd.learnSay', on: '.lp-top', kit: 'gdLearn', optional: true, gesture: 'cheer' },
   { say: 'gd.ranksTap', on: 'nav.tabbar .tab-btn.ranks', tap: 'ranks', to: '#/ranks', gesture: 'point', ahead: 'me' },
-  { say: 'gd.ranks', on: '.rk-pane.cur .rk-body', optional: true, gesture: 'nod' },
+  { say: 'gd.ranks', on: '.rk-pane.cur .rk-body', kit: 'gdRanks', optional: true, gesture: 'nod' },
   { say: 'gd.meTap', on: 'nav.tabbar .tab-btn.me', tap: 'me', to: '#/me', gesture: 'point' },
-  { say: 'gd.me', on: '.fr-herobox', optional: true, gesture: 'wave' },
+  { say: 'gd.me', on: '.fr-herobox', kit: 'gdMe', optional: true, gesture: 'wave' },
   { say: 'gd.done', gesture: 'cheer' },
 ];
 const TAB_LABEL: Record<TabKey, 'tab.goals' | 'tab.learn' | 'tab.ranks' | 'tab.me'> = { goals: 'tab.goals', learn: 'tab.learn', ranks: 'tab.ranks', me: 'tab.me' };
@@ -110,10 +112,23 @@ export function startGuide(again = false) {
   let natTab: ((id: string) => { x: number; y: number; w: number; h: number } | null) | null = null;
   if (native) void import('../native/shellBar').then((m) => { natTab = m.tabRect; });
   let onHash: (() => void) | null = null;
+  // Kit screens tell where their nodes are laid out (base.ts 'kit-laid'): a stop on a native screen waits for its
+  // screen to be up and lights the node it names.
+  const laid = new Map<string, [number, number, number, number]>();
+  let laidAt = 0;
+  const onLaid = (e: Event) => { const d = (e as CustomEvent<{ laid: Record<string, [number, number, number, number]> }>).detail; for (const [k, r] of Object.entries(d.laid)) laid.set(k, r); laidAt = performance.now(); };
+  if (native) addEventListener('kit-laid', onLaid);
+  let kitHole: { x: number; y: number; w: number; h: number } | null = null;
+  async function kitWait(id: string, since: number, ms: number) {
+    const end = performance.now() + ms;
+    while (performance.now() < end && !(laid.has(id) && laidAt > since)) await wait(50);
+    const r = laid.get(id);
+    return r && laidAt > since ? { x: r[0], y: r[1], w: r[2], h: Math.min(r[3], innerHeight * 0.6) } : null;
+  }
   if (!native) document.body.append(root);
   document.body.classList.add('guiding');
 
-  let i = -1;
+  let i = -1, navAt = 0;
   let target: HTMLElement | null = null;
   let tapHandler: ((e: Event) => void) | null = null;
   const prebuild = (k?: string) => { if (k) window.dispatchEvent(new CustomEvent('prebuild-tab', { detail: k })); };
@@ -123,7 +138,8 @@ export function startGuide(again = false) {
     const tap = !!STOPS[i]?.tap;
     if (native) {
       const tr = tap && natTab ? natTab(STOPS[i].tap!) : null;
-      const r = tr ? { left: tr.x, top: tr.y, width: tr.w, height: tr.h } : target?.getBoundingClientRect();
+      const kr = tr ?? kitHole;
+      const r = kr ? { left: kr.x, top: kr.y, width: kr.w, height: kr.h } : target?.getBoundingClientRect();
       void natReady.then(() => nat?.paint({
         hole: r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, tap, code,
         text: text.textContent ?? '', next: next.hidden ? undefined : next.textContent ?? '', skip: skip.hidden ? undefined : skip.textContent ?? '',
@@ -188,6 +204,7 @@ export function startGuide(again = false) {
     }
     if (tapHandler) window.removeEventListener('click', tapHandler, true);
     if (onHash) removeEventListener('hashchange', onHash);
+    removeEventListener('kit-laid', onLaid);
     window.removeEventListener('resize', onResize);
     document.body.classList.remove('guiding', 'tabs-up-guide');
     root.classList.add('out');
@@ -214,7 +231,9 @@ export function startGuide(again = false) {
     if (onHash) { removeEventListener('hashchange', onHash); onHash = null; }
     // On the phone a tab stop needs no page element: the phone's bar says where the button is.
     const natHole = native && s.tap && natTab?.(s.tap);
-    target = s.on ? await find(s.on, natHole ? 0 : s.optional ? (native ? 400 : 1500) : 4000) : null;
+    kitHole = native && s.kit ? await kitWait(s.kit, navAt, 3000) : null;
+    if (!open) return;
+    target = s.on && !kitHole ? await find(s.on, natHole || (native && s.kit) ? 0 : s.optional ? (native ? 400 : 1500) : 4000) : null;
     if (!open) return;
     // On the phone the screens are its own (no page element to light): the stop is said over the screen instead.
     if (s.on && !target && s.optional && !native) { void show(k + 1); return; }
@@ -236,11 +255,12 @@ export function startGuide(again = false) {
         if (tapHandler) window.removeEventListener('click', tapHandler, true);
         tapHandler = null;
         root.classList.add('moving');
+        navAt = performance.now(); // the tab's screen comes up after this
         void (async () => {
           if (s.to) {
             const end = performance.now() + 4000;
             while (location.hash !== s.to && performance.now() < end) await wait(60);
-            await wait(reduced() ? 50 : 320); // the screen's own slide-in
+            if (!native) await wait(reduced() ? 50 : 320); // the screen's own slide-in (on the phone the stop waits for its screen)
           }
           void show(k + 1);
         })();

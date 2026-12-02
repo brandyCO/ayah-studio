@@ -78,7 +78,7 @@ export function mount(root: HTMLElement): () => void {
         chip(L, rt('rk.info'), tp.on(openHow)))]) };
     }
     const sk = (n: number) => Array.from({ length: n }, (_, i) => row({ k: `sk${i}`, h: 58, r: 16, bg: alpha(L.text, L.dark ? 0.06 : 0.04) }));
-    if (view === 'league') return { top, body: pad(status && league ? await leagueKids(tp, L, status, league, xK) : sk(7)) };
+    if (view === 'league') return { top, body: { ...pad(status && league ? await leagueKids(tp, L, status, league, xK) : sk(7)), id: 'gdRanks' } };
     if (view === 'friends') return { top, body: pad(chs && clt ? await friendsKids(tp, L) : sk(4)) };
     return { top, body: pad(global ? await globalKids(tp, L, global, xK) : sk(8)) };
   };
