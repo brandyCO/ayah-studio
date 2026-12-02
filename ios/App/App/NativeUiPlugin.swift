@@ -648,7 +648,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             s.root.layer.zPosition = s.scroll ? 0 : num(o["z"], 2)
             if s.scroll { if s.root.superview !== host {
                 // over the page and over the screens shown before it (a dialog over its screen), under the stage
-                let roots = Set(surfs.values.filter { $0.scroll && $0 !== s }.map { ObjectIdentifier($0.root) })
+                let roots = Set(self.surfs.values.filter { $0.scroll && $0 !== s }.map { ObjectIdentifier($0.root) })
                 let below = host.subviews.last { roots.contains(ObjectIdentifier($0)) } ?? w
                 s.root.removeFromSuperview(); host.insertSubview(s.root, aboveSubview: below)
             } }
