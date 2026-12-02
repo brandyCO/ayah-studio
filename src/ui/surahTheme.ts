@@ -4,6 +4,7 @@
 // motif comes from the name only, never from an interpretation of the ayat; no figures (people, animals).
 // Other surahs carry one of four geometric patterns.
 import { mix } from './flat';
+import { SURAH_PICS } from './livingSurahs';
 
 type Motif = 'arch' | 'dawn' | 'peaks' | 'storm' | 'honey' | 'night' | 'cave' | 'lamp' | 'web' | 'ornament' | 'smoke'
   | 'dunes' | 'rooms' | 'wind' | 'star' | 'moon' | 'rows' | 'pen' | 'stairs' | 'stars' | 'city' | 'sun' | 'fig' | 'time' | 'rope'
@@ -99,13 +100,14 @@ export function motifEl(s: number, m: string = surahTheme(s).m, centred = false)
  *  2026-12-02: Duolingo-level scenes that loop): nature and places, never figures. */
 const POOL = ['palm', 'dome', 'waves', 'flower', 'rain', 'lantern', 'lamp', 'dawn', 'peaks', 'night', 'dunes', 'sun', 'arch',
   'ornament', 'star'];
-/** A surah whose name is a picture opens its unit with that living picture, where there is one. */
+/** A surah whose name is a picture opens its unit with that living picture, where there is one (its own pictures in
+ *  livingSurahs.ts come first). */
 const OWN: Partial<Record<Motif, string>> = { arch: 'arch', peaks: 'peaks', night: 'night', moon: 'night', stars: 'night',
   lamp: 'lamp', ornament: 'ornament', dunes: 'dunes', star: 'star', dawn: 'dawn', sun: 'sun', storm: 'rain' };
 /** The pictures of one unit (a surah, or one part of a long one): the surah's own first (in its first part), then
  *  pool pictures in an order seeded by the surah and part, never the same twice in a unit. */
 export function scenePictures(s: number, part: number, n: number): string[] {
-  const own = OWN[surahTheme(s).m];
+  const named = OWN[surahTheme(s).m], mine = SURAH_PICS[s] ?? (named ? [named] : []);
   let seed = (s * 2654435761) >>> 0; // one order per surah; each part carries on from where the last left off
   const rnd = () => { // mulberry32
     seed = (seed + 0x6d2b79f5) >>> 0;
@@ -113,9 +115,10 @@ export function scenePictures(s: number, part: number, n: number): string[] {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
   };
-  const pool = POOL.filter((m) => m !== own);
+  const pool = POOL.filter((m) => !mine.includes(m));
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  const out: string[] = part <= 1 && own ? [own] : [];
+  // The surah's own pictures open its first part; the rest of the bays take pictures from the pool.
+  const out: string[] = part <= 1 ? mine.slice(0, n) : [];
   for (let i = Math.max(0, part - 1) * 4; out.length < n; i++) out.push(pool[i % pool.length]);
   return out;
 }

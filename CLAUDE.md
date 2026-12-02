@@ -218,18 +218,6 @@ Owner wants it to look and feel like Tarteel: a real full-screen mushaf page.
       during a slide lands it at once and follows the new swipe (chained flips); a page whose font is
       still downloading slides in as a "Page N" placeholder (spinner) and fills in when ready; fonts
       load 3 pages ahead and are freed again more than 6 pages away (`releasePageFonts()`); the player shows a spinner + "loading…" while starting or buffering
-      **Native page turning** (going native, owner 2026-12-02; `src/native/mushafNative.ts`, Android `MushafView.java` +
-      `MushafPlugin.java` (touches peeked in `AppActivity.dispatchTouchEvent`), iPhone `MushafPlugin.swift`): the phone watches the
-      finger before the page, takes a swipe once it is clearly sideways (10 CSS px, before the 420 ms long press; the page gets a
-      cancel), moves the sheets on its own clock with the page's numbers (22 % / 0.35 px/ms, 140–300 ms, cubic-bezier(.22,.8,.24,1),
-      220 ms back, resistance at 1 and 604), reports `turn`, and stays over the page until the page shows that page (arm `ready`,
-      2.5 s at most). It draws the page's own pictures of its pages: paper (+ sheet shadow) once, each page's ink (words in their QCF
-      font where the page put them, surah frames, Bismillah, marks; pages ±2), plus selection, recited ayah tint and recited word
-      (its ink tinted) from each word's place. Pictures, not fonts: the phones cannot read woff2 and TTF copies would double the
-      95 MB font set. Off with Device check's native switch, sideways phones, anything over the page; a phone error turns it off
-      for the visit (Sentry message). Check: `node scripts/mushaf-native-check.mjs [pages=…] [dark=1] [cpu=6]` (dev server on
-      5199; `bench/nmushaf.html` = the same view in the browser): glyphs identical and horizontally exact, some lines 1–2 device
-      px apart vertically (Chromium's own text snapping)
 - [x] Listen while reading (owner request): ☰ → "Listen from this page", ▶ in the selection bar, or —
       while listening — tap an ayah to play from it. `src/ui/player.ts` streams the reciter's QDC
       full-surah MP3 (seeking by the verse timings), tints the ayah being recited and colours the word
@@ -2823,35 +2811,6 @@ duas/reflections section in Me.
       Kids path 57 fps at 12×; stickers 60 fps at 6×, 44 fps at 12× while all eight are drawn, no long task.
       Video: Automater `cute-redesign/characters-bendy-60fps.mp4`. PR #371
 
-- [ ] M36 Native stage, Android + iPhone (owner 2026-12-01, "can't we make the animations and characters native?";
-      2026-12-02 "Do that": characters everywhere, full-screen moments and their effects, no art redrawn; the mushaf, the
-      Studio engine and plain screens stay web). Step 1 (built): the bendy character on a native see-through layer over
-      the WebView that never takes a touch and draws only while something moves — Android `StageView.java` +
-      `StageBendy.java` (a line-for-line port of bendy.ts `Bendy`: springs, body curve and cape by `drawBitmapMesh`, head,
-      layered eyes, hose arms, hands, smears) + `StageFlame.java`; iPhone `ios/App/App/StagePlugin.swift` (the same in Core
-      Graphics, CADisplayLink). Plugin `Stage`. The page keeps an empty place (`.fg-ph`) and `src/native/stageActor.ts`
-      (the same Actor API) hands over parts drawn once by `stageBuild.ts` (PNG at the phone's pixel size; worker on
-      Android, page on iPhone) and each move as a track: `bendyStage.ts`'s wants sampled at 60 Hz (`TRACK_F` 28 numbers a
-      frame), sent once per move; idle breath, blinks and glances are worked out natively. Onboarding and the streak
-      moment use it when `stageOn()` (feature `nativeAnim`, Device check → Native animations, with Play buttons). Check in
-      a browser: `bench/nstage.html` (the native player mirrored with bendy.ts beside the page's actor; `__ready()`,
-      `__play(g)`). Waits on the owner: a test APK + TestFlight build and his phones. Step 2 (built): every character outside
-      a full-screen moment is native (`actor()` → `src/native/stageAuto.ts`, loaded in a quiet moment where `stageOn()`):
-      the phone draws it only while its place is settled and clear; while it moves fast (scrolling, a slide) or a dialog /
-      fixed / sticky element lies over it, the page shows its still picture and the phone stops (`Stage.see`), taking
-      over again with a cross-fade; a slow drift is followed; its scrolling boxes and the tab bar clip it natively
-      (`clip`); nothing crosses the bridge while nothing changes. The page keeps the light behind it and its animal.
-      Check any screen on the dev server with `bench/nmirror.ts` (the native player mirrored; import it before the app
-      starts). **Live opening** (owner 2026-12-02, "OKAY MAKE IT LIVE NATIVE"): the launch screen is played by the native
-      player with the user's own character, not opening.webp. `src/native/openingPack.ts` (12 s after start, in a quiet
-      moment, only when the character / personality / screen size changed, localStorage `openingSig`) hands the phone a pack:
-      rig, parts at the opening's size (`openingActor()` in stageActor.ts), the `greet` track and the "ayah studio" wordmark
-      as a PNG; `Stage.saveOpening` keeps it (Android files/opening/pack.json, iPhone Application Support/opening). From the
-      next start `StageOpening` (Java / Swift) reads it off the main thread while the splash shows and plays bench/launch.ts's
-      choreography: pop from the feet, salam, happy, the wordmark rising, then holds breathing until the app is ready. No pack
-      yet (the first start after installing) or unreadable → opening.webp. Check: `bench/nopening.html`. Next: the moments
-      and their effects
-
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
 - [x] Tab bar **Read · Learn · Create · Me**: Listen left the bar (▶ in the mushaf's top bar `mushaf.listen`, ▶ on a
@@ -3113,7 +3072,7 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       which part). **Hifz goal** (`src/data/hifzGoal.ts`, `openHifzGoal()` in hifzToday.ts): what (Juz 'Amma / a surah / a
       juz / the whole Quran), minutes a day (5–45 → lessons goal 1–3), lesson size, and "you will hold … by about {date}"
       (2 / 3 / 4.5 min an ayah by surah length); asked once when Goals first shows, then "Edit hifz goal" on the card.
-      **One thing in each bay** (owner 2026-12-02, "one thing in a space, use both sides"): the path swings out to ±70 px every fourth step and leaves a wide bay on the other side; each bay holds one picture or one person (pathFolk.ts), centred in it (`.lp-deco`, `.lp-steps` is the size container), taking turns so both kinds turn up on both sides; bays next to the step to do now are left to the user's character. Pictures are **living scenes** (owner 2026-12-02, "Duolingo level … actual loop"; `src/ui/livingPics.ts`): 15 drawn pictures — palm oasis, lantern, night with a crescent, masjid, sea with a boat, flowers, rain with a rainbow, oil lamp, dawn, mountains, desert, sun, garden arch, tiled fountain, star — with no border (owner: "it's a part of the path"): no frame, circle or island edge; ground, sea and hills melt into the path (`soft()` radial masks, `band()` side + downward fades, `fadeDown()`), soft shadows and glows; each a tree of parts on a 200 box (full-box SVG, pivot, loops of rotate / scale / x / y / opacity keys that start and end at rest, round windows), played as HTML layers with Web Animations (transform / opacity only; each animation holds about a minute of its loop, since the browser wakes the page at every iteration's end), only while at least 40 % on screen (`watchLiving()`: every running loop costs the page a little on each frame its characters draw), still with reduced motion, in old-phone mode and once the page's characters stepped down for a slow phone (`pageSlow()` in stageHost.ts). The motion itself runs on the compositor; the page pays ~0.07 s a second of main-thread time per living picture at 6× CPU (frame rate within noise), nothing in old-phone mode; the same data is what the native player reads. The surah's own picture first where there is one (`OWN`), then a seeded order (`scenePictures()` in surahTheme.ts, none twice in a unit, each part carrying on). Locked = the first frame in grey (`.lpv.grey`); when the step in its row is done the full-screen unlock moment plays (`src/ui/sceneUnlock.ts`: the grey picture grows, wiggles, colour comes in and its loop starts, sparks + rays; no sparks or rays in old-phone mode) and it springs in alive on the path. Preview `bench/living.html` (`?cap=1` + `__at(ms)` for frame-exact videos); ayah numbers read on every step (white on the surah colour when current, grey pill when locked), locked steps keep their icon in a clearer grey, the step to do now has a ring
+      **One thing in each bay** (owner 2026-12-02, "one thing in a space, use both sides"): the path swings out to ±70 px every fourth step and leaves a wide bay on the other side; each bay holds one picture or one person (pathFolk.ts), centred in it (`.lp-deco`, `.lp-steps` is the size container), taking turns so both kinds turn up on both sides; bays next to the step to do now are left to the user's character. Pictures are **living scenes** (owner 2026-12-02, "Duolingo level … actual loop"; `src/ui/livingPics.ts`): 15 drawn pictures — palm oasis, lantern, night with a crescent, masjid, sea with a boat, flowers, rain with a rainbow, oil lamp, dawn, mountains, desert, sun, garden arch, tiled fountain, star — with no border (owner: "it's a part of the path"): no frame, circle or island edge; ground, sea and hills melt into the path (`soft()` radial masks, `band()` side + downward fades, `fadeDown()`), soft shadows and glows; each a tree of parts on a 200 box (full-box SVG, pivot, loops of rotate / scale / x / y / opacity keys that start and end at rest, round windows), played as HTML layers with Web Animations (transform / opacity only; each animation holds about a minute of its loop, since the browser wakes the page at every iteration's end), only while at least 40 % on screen (`watchLiving()`: every running loop costs the page a little on each frame its characters draw), still with reduced motion, in old-phone mode and once the page's characters stepped down for a slow phone (`pageSlow()` in stageHost.ts). The motion itself runs on the compositor; the page pays ~0.07 s a second of main-thread time per living picture at 6× CPU (frame rate within noise), nothing in old-phone mode; the same data is what the native player reads. **Surah pictures** (owner pick 2026-12-02, "names and stories, things only"; `src/ui/livingSurahs.ts`, drawn with the shared kit `livingKit.ts`): the thing a surah's name or story is about, never people, prophets, Companions, angels or the unseen — batch 1: the cow (2), bee and comb (16), cave with the sun passing (18), ants carrying grain (27), spider's web (29), full moon (54), reed pen writing right to left, never text (68), camel (88), fig and olive (95), elephant (105); `SURAH_PICS` opens the surah's first part with them. Otherwise the surah's own picture first where there is one (`OWN`), then a seeded order (`scenePictures()` in surahTheme.ts, none twice in a unit, each part carrying on). Locked = the first frame in grey (`.lpv.grey`); when the step in its row is done the full-screen unlock moment plays (`src/ui/sceneUnlock.ts`: the grey picture grows, wiggles, colour comes in and its loop starts, sparks + rays; no sparks or rays in old-phone mode) and it springs in alive on the path. Preview `bench/living.html` (`?cap=1` + `__at(ms)` for frame-exact videos); ayah numbers read on every step (white on the surah colour when current, grey pill when locked), locked steps keep their icon in a clearer grey, the step to do now has a ring
       **Goals opens on the day** (owner 2026-11-30): the streak card on Goals is a short sky (`compact` in `paintHero()`): flame, count,
       the week as dots, the user's character on the horizon, and a string of lanterns, one per goal today, lit as each is met (every
       one lit warms the sky; tap → `#/me/streak`); then Today's hifz and the goals, all on the first screen. The onboarding asks the
