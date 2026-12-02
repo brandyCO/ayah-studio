@@ -26,7 +26,6 @@ jobs:
           java-version: 21
           cache: gradle
       - run: npm ci
-      - run: npm i --no-save playwright-core@1.49.1
       - run: npm run build
       - run: rm -rf dist/data/words
       - run: npx cap sync android
@@ -55,15 +54,8 @@ jobs:
             adb shell monkey -p com.brandyco.ayahstudio -c android.intent.category.LAUNCHER 1
             sleep 40
             node scripts/course-check.mjs rec
-      - name: Push the recordings
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: |
-          [ -d rec ] || exit 0
-          git config user.name "launch-check"
-          git config user.email "launch-check@users.noreply.github.com"
-          d="course-${GITHUB_SHA::8}"
-          git fetch origin ci-recordings:refs/remotes/origin/ci-recordings
-          git worktree add --detach /tmp/rec origin/ci-recordings
-          cd /tmp/rec
-          cp -r "$GITHUB_WORKSPACE/rec" "$d"
-          git add -A && git commit -qm "Course check $d" && git push -q origin HEAD:ci-recordings
+        with:
+          name: course-check
+          path: rec
