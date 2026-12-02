@@ -1002,6 +1002,9 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       }
     });
     };
+    // On the phone a moment is the phone's alone (owner 2026-12-02): if it cannot play, nothing is shown in its
+    // place; the reward is already kept, and its Light still flies home.
+    const quiet = () => { el.remove(); if (light > 0 && lightPill?.isConnected) flyLight(lightPill, tier); resolve(); };
     if (natC) {
       // Played by the phone: the moment as built here, read once (its animations, pictures) and handed over.
       const sa = cheers ? stageActor('cel-actor big') : null;
@@ -1050,10 +1053,10 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
         makeSparks: () => (fxN = sparks(canvas, sparkColors)), mount: (gone) => mountMoment(el, gone),
         onClose: () => { sa?.hide(0, 220); if (light > 0) { flyLight(lightPill ?? stage, tier); sfx.whoosh(); } },
       })).then((played) => {
-        if (!played) { sa?.hide(0, 0); sa?.el.remove(); startWeb(); return; }
+        if (!played) { sa?.hide(0, 0); sa?.el.remove(); quiet(); return; }
         frames?.(); watched?.();
         resolve();
-      }, () => { sa?.el.remove(); startWeb(); });
+      }, () => { sa?.el.remove(); quiet(); });
       return;
     }
     if (!nat) { startWeb(); return; }
@@ -1063,10 +1066,10 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       tier, up, epic, least, most, need, almostAt, upAt, streakN, roll, light, from: from?.getBoundingClientRect(),
       makeSparks: () => sparks(canvas, sparkColors), mount: (gone) => mountMoment(el, gone), flyHome: (f) => flyLight(f, tier),
     }).then((played) => {
-      if (!played) { startWeb(); return; }
+      if (!played) { quiet(); return; }
       frames?.(); watched?.();
       resolve();
-    }, () => startWeb());
+    }, () => quiet());
   });
 }
 
