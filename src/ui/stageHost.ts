@@ -56,6 +56,8 @@ function stepNow(): number {
 }
 /** Canvas pixels per CSS pixel for a character played on the page (the worker draws at the screen's own). */
 export const pageDpr = () => STEPS[stepNow()];
+/** This phone has shown it is slow: the page player stepped down past old-phone mode's own start. */
+export const pageSlow = () => stepNow() >= 2;
 function stepDown() {
   if (stepNow() >= STEPS.length - 1) return;
   step++;
