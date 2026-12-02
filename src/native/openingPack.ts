@@ -67,7 +67,7 @@ export async function saveOpening() {
     if (!a) return;
     const word = await wordmark(unit);
     const pack = JSON.stringify({ v: V, sig, unit, vb: VB, ...a, word });
-    await (Stage as unknown as { saveOpening(o: { pack: string }): Promise<void> }).saveOpening({ pack });
+    await Stage.saveOpening({ pack });
     try { localStorage.setItem('openingSig', sig); } catch { /* full */ }
   } catch { /* the video plays as before */ } finally { busy = false; }
 }

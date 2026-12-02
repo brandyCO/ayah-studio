@@ -6,6 +6,7 @@ import { bendyData, parse } from '../src/ui/figure';
 import { Bendy, W0, type Want } from '../src/ui/bendy';
 import type { EyesPart, Part } from '../src/ui/folkPlay';
 import { NUL, SHAPES, TRACK_F } from '../src/native/stageActor';
+import { engine } from '../src/ui/sparksCore';
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function part(o: J | null | undefined): Promise<Part | null> {
@@ -94,6 +95,7 @@ export class Nat {
 }
 
 export const pend: Promise<unknown>[] = [];
+const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof engine> }>();
 (globalThis as { __stage?: unknown }).__stage = (k: string, o: J) => {
   const now = performance.now();
   if (k === 'actor') figures.set(o.id, new Nat(o));
@@ -108,6 +110,20 @@ export const pend: Promise<unknown>[] = [];
     if (o.a === 'play') { const t = lib.get(f.o.scope + '|t|' + o.key) as J | undefined; if (t) { f.cur = t; f.curAt = now; } }
     else if (o.a === 'face') { f.faceO = o.key || null; f.faceTill = now + (o.ms ?? 1600); }
   } else if (k === 'hide') figures.delete(o.id);
+  else if (k === 'sparks') {
+    // The native particles (StageSparks): the same engine on a canvas over the box, in the mirror's layer.
+    const c = document.createElement('canvas');
+    c.style.cssText = `position:fixed;left:${o.rect.x}px;top:${o.rect.y}px;width:${o.rect.w}px;height:${o.rect.h}px;pointer-events:none;z-index:2147483647`;
+    cv.parentElement!.append(c);
+    const rgba = (a: string) => { const n = parseInt(a.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},1)`; };
+    sparkLayers.set(o.id, { c, e: engine(c, o.colors.map(rgba), o.lite, o.dpr, o.rect.w, o.rect.h) });
+    calls.push(`sparks ${o.id}`);
+  } else if (k === 'sparksDo') {
+    const l = sparkLayers.get(o.id); if (!l) return;
+    if (o.a === 'burst') l.e.burst(o.x, o.y, o.n, o.power); else if (o.a === 'motes') l.e.motes(o.on);
+    else { setTimeout(() => { l.e.stop(); l.c.remove(); }, o.ms ?? 0); sparkLayers.delete(o.id); }
+    calls.push(`sparksDo ${o.a}`);
+  }
 };
 export let frames = 0;
 export const calls: string[] = [];
@@ -115,6 +131,7 @@ const loop = () => {
   // A modal dialog sits in the top layer, above any z-index: the mirror goes inside it (the phone's layer is above all).
   const top = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
   if (cv.parentElement !== top) top.append(cv);
+  for (const l of sparkLayers.values()) { if (l.c.parentElement !== top) top.append(l.c); if (l.c.className) l.c.className = ''; }
   if (cv.className) cv.className = ''; // a moment hides the page behind it by class (juice.ts holdPage)
   const d = devicePixelRatio;
   if (cv.width !== innerWidth * d) { cv.width = innerWidth * d; cv.height = innerHeight * d; }

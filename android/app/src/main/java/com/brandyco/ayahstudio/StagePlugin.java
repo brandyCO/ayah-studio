@@ -77,7 +77,7 @@ public class StagePlugin extends Plugin {
 
     @PluginMethod
     public void clear(PluginCall call) {
-        ui(call, (s, now) -> { s.figures.clear(); s.flames.clear(); s.lib.clear(); });
+        ui(call, (s, now) -> { s.figures.clear(); s.flames.clear(); s.sparks.clear(); s.lib.clear(); });
     }
 
     @PluginMethod
@@ -211,6 +211,43 @@ public class StagePlugin extends Plugin {
         int id = call.getInt("id", 0);
         float ms = call.getFloat("ms", 0f);
         ui(call, (s, now) -> { StageFlame f = s.flames.get(id); if (f != null) { if (ms <= 0) s.flames.remove(id); else f.off(ms, now); } });
+    }
+
+    /** The reward moments' particles (src/ui/sparks.ts): their box, colours (#aarrggbb) and whether light. */
+    @PluginMethod
+    public void sparks(PluginCall call) {
+        int id = call.getInt("id", 0);
+        JSObject r = call.getObject("rect");
+        float dpr = call.getFloat("dpr", 1f);
+        boolean lite = Boolean.TRUE.equals(call.getBoolean("lite", false));
+        JSArray ca = call.getArray("colors");
+        int n = ca == null ? 0 : ca.length();
+        int[] cols = new int[n];
+        for (int i = 0; i < n; i++) { try { cols[i] = Color.parseColor(ca.optString(i, "#ffffffff")); } catch (Exception e) { cols[i] = Color.WHITE; } }
+        ui(call, (s, now) -> {
+            if (r == null) return;
+            StageSparks f = new StageSparks(cols, lite);
+            float[] p = place(s, r, dpr);
+            f.x = p[0]; f.y = p[1]; f.w = p[2]; f.h = p[3]; f.scale = dpr;
+            s.sparks.put(id, f);
+        });
+    }
+
+    /** A burst, motes on / off, or off (fading over `ms`). */
+    @PluginMethod
+    public void sparksDo(PluginCall call) {
+        int id = call.getInt("id", 0);
+        String a = call.getString("a", "");
+        float x = call.getFloat("x", 0f), y = call.getFloat("y", 0f), power = call.getFloat("power", 1f), ms = call.getFloat("ms", 0f);
+        int n = call.getInt("n", 0);
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        ui(call, (s, now) -> {
+            StageSparks f = s.sparks.get(id);
+            if (f == null) return;
+            if ("burst".equals(a)) f.burst(x, y, n, power);
+            else if ("motes".equals(a)) f.motes(on);
+            else if ("off".equals(a)) { if (ms <= 0) s.sparks.remove(id); else f.off(ms, now); }
+        });
     }
 
     /** The live opening's pack (src/native/openingPack.ts): kept in a file, played by StageOpening from the next start. */

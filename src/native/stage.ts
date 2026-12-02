@@ -37,6 +37,12 @@ export interface StagePlugin {
   flameAt(o: { id: number; t: number }): Promise<void>;
   /** Fades the flame out over `ms` and forgets it. */
   flameOff(o: { id: number; ms: number }): Promise<void>;
+  /** The reward moments' particles over this box (sparks.ts), colours as #aarrggbb. */
+  sparks(o: { id: number; rect: Rect; dpr: number; lite: boolean; colors: string[] }): Promise<void>;
+  /** A burst (x, y in CSS px inside the box), motes on / off, or off (fading over `ms`). */
+  sparksDo(o: { id: number; a: 'burst' | 'motes' | 'off'; x?: number; y?: number; n?: number; power?: number; on?: boolean; ms?: number }): Promise<void>;
+  /** Keeps the live opening's pack (openingPack.ts). */
+  saveOpening(o: { pack: string }): Promise<void>;
   /** The native frames since the last call (the smoothness meter). */
   stat(): Promise<{ frames: number; slow: number; worst: number; ms: number }>;
 }
