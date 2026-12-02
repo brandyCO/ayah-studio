@@ -123,6 +123,8 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   news: () => import('./native/screens/news'),
   notifications: () => import('./native/screens/notifications'),
   ranks: () => import('./native/screens/ranks'),
+  drafts: () => import('./native/screens/drafts'),
+  surahs: () => import('./native/screens/surahList'),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
   ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
@@ -288,8 +290,9 @@ async function route() {
     } else if (view === 'notifications') {
       { const b = builder('notifications'); c = b ? (await b()).mount(screen) : await (await import('./ui/notifications')).showNotifications(screen); }
     } else if (view === 'drafts') {
-      const { showDrafts } = await import('./ui/drafts');
-      c = await showDrafts(screen);
+      { const b = builder('drafts'); c = b ? (await b()).mount(screen) : await (await import('./ui/drafts')).showDrafts(screen); }
+    } else if (builder('surahs')) {
+      c = (await builder('surahs')!()).mount(screen, view === 'search' ? 'search' : undefined);
     } else {
       await import('./ui/screens.css').catch(() => {});
       c = await (await import('./ui/surahList')).showSurahList(screen, view === 'search'); // the app opens on the mushaf: loaded when wanted
