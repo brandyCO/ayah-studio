@@ -31,6 +31,12 @@ import java.util.Map;
  * paper (with the sheet's shadow), then, from each word's place, the selection and the recited ayah's tint, the ink,
  * and the recited word in the accent colour (its own ink, tinted). A page with no picture yet is drawn as the page's
  * placeholder (15 soft lines), so a swipe never waits.
+ *
+ * The reader at rest (native reader, step 3): while the page says nothing moves on it (`rest`) and the phone holds the
+ * current page's picture, it stays up and draws that page itself, so a turn lands with no hand-over at all. The page
+ * underneath stays laid out exactly the same (its taps, long presses and selection still reach it: this view never
+ * takes a touch); whatever the page lays over the pages (`holes`: pills, hints, toasts) is left out of the drawing, so
+ * the page's own pixels show there.
  */
 public class MushafView extends View {
     static final int PASS = 0, TAKE = 1, CLAIM = 2;
@@ -47,6 +53,7 @@ public class MushafView extends View {
     int[] play, sel; // [s, a, w] / [s, lo, hi]
     int cPlay, cWord, cSel, cBack = 0xff000000, cSkel = 0x14000000;
     Bitmap paper; float pm, pw, ph;
+    boolean rest; float[] holes = new float[0]; // x, y, w, h in this view's pixels
     final Map<Integer, Pic> pics = new HashMap<>();
     Out out;
 
@@ -78,6 +85,18 @@ public class MushafView extends View {
     private boolean valid(int p) { return p >= 1 && p <= count; }
     boolean idle() { return mode == IDLE; }
 
+    /** The page at rest is the phone's to draw: nothing moves on it and the phone holds its picture. */
+    private boolean restOk() {
+        Pic p = pics.get(page);
+        return on && rest && ready && paper != null && p != null && p.bm != null && !p.bm.isRecycled() && cur == page && jsTurn >= turn;
+    }
+    /** At rest: up, drawing the page, or out of the way. */
+    private void atRest() {
+        if (mode != IDLE && mode != WATCH) return;
+        if (restOk()) { if (getVisibility() != VISIBLE) setVisibility(VISIBLE); invalidate(); }
+        else if (getVisibility() != INVISIBLE) setVisibility(INVISIBLE);
+    }
+
     /** A new state from the page. A page the phone turned to and the page has not taken yet is kept. */
     void armed() {
         if (jsTurn >= turn) {
@@ -88,19 +107,19 @@ public class MushafView extends View {
             Map.Entry<Integer, Pic> e = it.next();
             if (Math.abs(e.getKey() - cur) > 3 && Math.abs(e.getKey() - page) > 2) { recycle(e.getValue().bm); it.remove(); }
         }
-        if (mode != IDLE) postInvalidateOnAnimation();
+        if (mode != IDLE && mode != WATCH) postInvalidateOnAnimation(); else atRest();
     }
 
     void putPage(int p, Pic pic) {
         Pic old = pics.put(p, pic);
         if (old != null && old.bm != pic.bm) recycle(old.bm);
-        if (mode != IDLE) postInvalidateOnAnimation();
+        if (mode != IDLE && mode != WATCH) postInvalidateOnAnimation(); else atRest();
     }
 
     void putPaper(Bitmap b, float m, float w, float h, int back) {
         if (paper != null && paper != b) recycle(paper);
         paper = b; pm = m; pw = w; ph = h; cBack = back;
-        if (mode != IDLE) postInvalidateOnAnimation();
+        if (mode != IDLE && mode != WATCH) postInvalidateOnAnimation(); else atRest();
     }
 
     void clearAll() {
@@ -121,9 +140,9 @@ public class MushafView extends View {
     private void hide() {
         boolean was = mode != IDLE && mode != WATCH;
         mode = IDLE; off = 0; pointer = -1;
-        setVisibility(INVISIBLE);
         last = 0;
         if (was && out != null) out.moving(false);
+        if (restOk()) invalidate(); else setVisibility(INVISIBLE);
     }
 
     // ---------- the finger, before the page sees it
@@ -137,7 +156,7 @@ public class MushafView extends View {
         int pi = a == MotionEvent.ACTION_DOWN || pointer < 0 ? 0 : e.findPointerIndex(pointer);
         if (pi < 0) pi = 0;
         float x = e.getX(pi) - me[0], y = e.getY(pi) - me[1];
-        boolean in = x >= vx && x < vx + vw && y >= vy && y < vy + vh;
+        boolean in = x >= vx && x < vx + vw && y >= vy && y < vy + vh && !inHole(x, y);
         if (a == MotionEvent.ACTION_DOWN) {
             if ((mode == SETTLE || mode == HOLD) && in) {
                 // A swipe while a sheet still lands (or the page has not caught up): it lands now, this finger is ours.
@@ -187,6 +206,12 @@ public class MushafView extends View {
         return mode == DRAG ? TAKE : PASS;
     }
 
+    private boolean inHole(float x, float y) {
+        float[] h = holes;
+        for (int i = 0; i + 3 < h.length; i += 4) if (x >= h[i] && x < h[i] + h[i + 2] && y >= h[i + 1] && y < h[i + 1] + h[i + 3]) return true;
+        return false;
+    }
+
     private void startTrack(MotionEvent e, float x, float y) {
         pointer = e.getPointerId(0);
         downX = x; downY = y; downT = e.getEventTime();
@@ -230,7 +255,7 @@ public class MushafView extends View {
     }
 
     private void frame(Canvas c) {
-        if (mode == IDLE || mode == WATCH) return;
+        if (mode == IDLE || mode == WATCH) { if (restOk()) still(c); return; }
         long t = now();
         if (last != 0) { float d = t - last; frames++; ms += d; if (d > 20) slow++; if (d > worst) worst = d; }
         last = t;
@@ -257,6 +282,20 @@ public class MushafView extends View {
         }
         c.restore();
         if (more) postInvalidateOnAnimation(); else last = 0;
+    }
+
+    /** The page at rest, with the page's own overlays left showing through. */
+    private void still(Canvas c) {
+        c.save();
+        c.clipRect(vx, vy, vx + vw, vy + vh);
+        float[] h = holes;
+        for (int i = 0; i + 3 < h.length; i += 4) {
+            if (Build.VERSION.SDK_INT >= 26) c.clipOutRect(h[i], h[i + 1], h[i] + h[i + 2], h[i + 1] + h[i + 3]);
+            else c.clipRect(h[i], h[i + 1], h[i] + h[i + 2], h[i + 1] + h[i + 3], Region.Op.DIFFERENCE);
+        }
+        c.drawColor(cBack);
+        sheet(c, cur, vx, vy);
+        c.restore();
     }
 
     private void sheet(Canvas c, int q, float x, float y) {

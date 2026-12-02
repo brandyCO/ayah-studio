@@ -117,8 +117,9 @@ public class MushafPlugin extends Plugin {
             getBridge().getWebView().getLocationInWindow(a);
             v.getLocationInWindow(b);
             v.dpr = dpr;
-            v.vx = (float) o.optDouble("x") * dpr + a[0] - b[0];
-            v.vy = (float) o.optDouble("y") * dpr + a[1] - b[1];
+            // On whole pixels, as the web view's compositor puts the page (a page at y 10 on a 2.75 screen sits at 28, not 27.5).
+            v.vx = Math.round((float) o.optDouble("x") * dpr) + a[0] - b[0];
+            v.vy = Math.round((float) o.optDouble("y") * dpr) + a[1] - b[1];
             v.vw = (float) o.optDouble("w") * dpr;
             v.vh = (float) o.optDouble("h") * dpr;
             v.gap = (float) o.optDouble("gap", 16);
@@ -130,6 +131,15 @@ public class MushafPlugin extends Plugin {
             v.reduce = o.optBoolean("reduce");
             v.play = ints(o, "play");
             v.sel = ints(o, "sel");
+            v.rest = o.optBoolean("rest");
+            org.json.JSONArray hs = o.optJSONArray("holes");
+            float[] holes = new float[hs == null ? 0 : hs.length() / 4 * 4];
+            for (int i = 0; i < holes.length; i++) {
+                float n = (float) hs.optDouble(i, 0) * dpr;
+                int k = i % 4;
+                holes[i] = k == 0 ? n + a[0] - b[0] : k == 1 ? n + a[1] - b[1] : n;
+            }
+            v.holes = holes;
             JSONObject c = o.optJSONObject("colors");
             if (c != null) {
                 v.cPlay = color(c.optString("play"), 0x2100a080);

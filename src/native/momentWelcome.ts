@@ -9,7 +9,7 @@ import { drop, rise } from '../ui/juice';
 import { tierEmblem } from '../ui/rankMoment';
 import { sfx } from '../ui/sfx';
 import type { StageActor } from './stageActor';
-import { sheet, type Shot } from './domPicture';
+import { sheet, partAt, type Shot, type Sheet as DomSheet } from './domPicture';
 import { Scene, argb, play, ready, svgCanvas, want, type MomentEvent, type Played } from './moment';
 import './moment.css';
 
@@ -89,7 +89,7 @@ async function build(c: WelcomeCtx, SC: number): Promise<WelcomeNative | null> {
   const readyS = shot(c.btn, btnR, () => { el.classList.add('ready'); c.fill.style.visibility = 'hidden'; c.label.style.visibility = ''; });
   const textOf = new Map<number, number>([[c.sel, textFirst]]);
   for (const n of tiers) if (n !== c.sel) textOf.set(n, shot(c.text, textR, () => { el.classList.remove('ready'); c.title.textContent = c.titleOf(n); }));
-  type Sheet = Promise<{ canvas: HTMLCanvasElement; at: number[] }>;
+  type Sheet = Promise<DomSheet>;
   const sheetA: Sheet = sheet(shots.slice(0, early), SC);
   const sheetB: Sheet = sheetA.catch(() => null).then(() => sheet(shots.slice(early), SC)).finally(restore);
   const crop = (src: HTMLCanvasElement, y: number, w: number, h: number) => {
@@ -105,7 +105,7 @@ async function build(c: WelcomeCtx, SC: number): Promise<WelcomeNative | null> {
   const shotPic = (i: number) => want(`rw-shot|${Math.random()}!`, async () => {
     const first = i < early;
     const sh = await (first ? sheetA : sheetB);
-    return crop(sh.canvas, sh.at[first ? i : i - early], shots[i].w, shots[i].h);
+    return crop(partAt(sh, sh.at[first ? i : i - early]).canvas, partAt(sh, sh.at[first ? i : i - early]).y, shots[i].w, shots[i].h);
   });
   const own = shots.map((_, i) => (i < early ? shotPic(i) : 0));
   const SP = sparkR[0]?.width || 18;
