@@ -169,8 +169,20 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.memorise'), title: t('mushaf.memorise'), onclick: () => memorisePage() }, icon('sprout', 20)),
     h('a', { class: 'icon-btn', href: '#/search', 'aria-label': t('mushaf.search'), title: t('mushaf.search') }, icon('search', 20)),
     today);
+  // The surah name always shows whole: it shrinks to fit (down to 14 px), then takes two lines. Measured only while the bar shows.
+  const fitTitle = () => {
+    if (!bar.classList.contains('show')) return;
+    title.style.fontSize = ''; title.classList.remove('wrap');
+    const cw = title.clientWidth, sw = title.scrollWidth;
+    if (!cw || sw <= cw) return;
+    const px = parseFloat(getComputedStyle(title).fontSize);
+    const fit = Math.floor(px * cw / sw * 10) / 10;
+    title.style.fontSize = `${Math.max(14, fit)}px`;
+    if (fit < 14) title.classList.add('wrap');
+  };
   const toggleBar = (show = !bar.classList.contains('show')) => {
     bar.classList.toggle('show', show);
+    if (show) fitTitle();
     document.body.classList.toggle('tabs-up', show); // the tab bar comes up with the title bar
     if (show) { void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
   };
@@ -523,6 +535,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     const [s, a] = segs[0];
     title.textContent = t('common.surahTitle', { n: s, name: surahName(meta[s - 1]) });
     sub.textContent = t('common.juzPage', { juz: pg.juz, page });
+    fitTitle();
     pageNum.replaceChildren(...(ramadanDay() ? [crescent()] : []), String(page));
     history.replaceState(null, '', `#/s/${s}/${a}`);
     setLastRead(`#/s/${s}/${a}`); // reopen on this page next time
@@ -861,7 +874,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     else if (e.key === ' ' && playerActive()) { e.preventDefault(); void player().then((p) => p.toggle()); }
   };
   let resizeTimer = 0;
-  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = window.setTimeout(() => { refitAll(); place(); }, 120); };
+  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = window.setTimeout(() => { refitAll(); place(); fitTitle(); }, 120); };
   window.addEventListener('keydown', onKey);
   window.addEventListener('resize', onResize);
 
