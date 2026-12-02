@@ -139,13 +139,13 @@ function heat(t: number, level: number) {
 }
 
 export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null {
-  const me = makeActor('sf-actor');
+  const me = makeActor('sf-actor pu-web');
   if (!me) return null;
   const level = o.custom ? Math.max(1, Math.min(5, o.custom.aura)) : powerLevel(days);
   const still = reduced();
   const name = mt(`pu.l${level}` as MomentKey);
   const newLevel = level > 1 && days === LEVELS[level - 1];
-  const buddy = o.friend ? makeActor('sf-actor', o.friend.code) : null;
+  const buddy = o.friend ? makeActor('sf-actor pu-web', o.friend.code) : null;
   const actors = buddy ? [me, buddy] : [me];
 
   const bodies = actors.map((a) => h('span', { class: 'sf-body' }, a.el));

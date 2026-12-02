@@ -383,7 +383,9 @@ function listenForSurahs() {
 export function actor(cls = '', code: string | null = myFigureCode(), o: { ride?: boolean } = {}): Actor | null {
   const f = parse(code);
   if (!f) return null;
-  if (natAuto && !reduced() && !(o.ride && rides(f))) { const n = nativeActor(cls, code!, f); if (n) return n; }
+  // Not inside the power-up's flame (`pu-web`): the flame lies over the character and tints it, which the phone's layer,
+  // always on top, cannot do.
+  if (natAuto && !reduced() && !/\bpu-web\b/.test(cls) && !(o.ride && rides(f))) { const n = nativeActor(cls, code!, f); if (n) return n; }
   if (bendyOn() && !(o.ride && rides(f))) return bendyActor(cls, code!, f);
   const el = h('span', { class: `fg-actor ${cls}`, 'aria-hidden': 'true' });
   // Each actor's eyes dart on their own clock, so two characters side by side never look round together.
