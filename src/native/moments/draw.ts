@@ -69,3 +69,23 @@ export function mixHex(a: string, b: string, t: number): string {
   const A = p(a), Bc = p(b);
   return `rgb(${A.map((v, i) => Math.round(v * (1 - t) + Bc[i] * t)).join(',')})`;
 }
+/** An avatar in its frame (deco.ts: the frame's pieces in a 240 box, 1.5 × the avatar), drawn from data at `size` px
+ *  (the whole box, frame included). */
+export async function framedAvatar(i: number | null, figure: string | null, frame: number, tier: number, size: number, sc: number): Promise<HTMLCanvasElement> {
+  const [{ framePieces, pieceSvg }, { avatarSvg }] = await Promise.all([import('../../ui/deco/frames'), import('../../ui/rankAvatars')]);
+  const pieces = framePieces(frame, tier);
+  const url = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  const k = size / 240;
+  const ims = await Promise.all(pieces.map((p) => load(url(pieceSvg(p)))));
+  const av = await load(url(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="160" height="160"><defs><clipPath id="c"><circle cx="20" cy="20" r="17"/></clipPath></defs><circle cx="20" cy="20" r="17" fill="#24123a"/><g clip-path="url(#c)">${avatarSvg(i, figure)}</g></svg>`));
+  return drawCanvas(size, size, sc, (g) => {
+    const put = (z: 'back' | 'front') => pieces.forEach((p, j) => {
+      if (p.z !== z) return;
+      const [x, y, w, h] = p.box ?? [0, 0, 240, 240];
+      g.drawImage(ims[j], x * k, y * k, w * k, h * k);
+    });
+    put('back');
+    g.drawImage(av, size / 6, size / 6, size * 2 / 3, size * 2 / 3);
+    put('front');
+  });
+}
