@@ -21,7 +21,7 @@ export async function guideItems(c: Exclude<CourseId, 'memorise'>, map: CourseMa
         h('p', { class: 'cc-ar-block hd', lang: 'ar', dir: 'rtl' }, x.a),
         x.t !== x.a ? h('p', { class: 'cc-tr', dir: x.f ? 'ltr' : undefined }, x.t) : '',
         x.h?.length ? h('ul', { class: 'gb-wis' }, ...x.h.map((w) => h('li', {}, w))) : '',
-        h('p', { class: 'muted small' }, ct('c.source', { s: x.s }), x.f ? ` · ${ct('c.english')}` : ''))),
+        h('p', { class: 'muted small' }, ct('c.source', { s: x.s }), x.g ? ` · ${x.g}` : '', x.f ? ` · ${ct('c.english')}` : ''))),
     ].filter(Boolean) as Node[];
   }
   if (it.kind === 'ayah') {

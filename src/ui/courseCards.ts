@@ -48,7 +48,7 @@ export function hadithCard(x: Hadith): HTMLElement {
     x.ti ? h('p', { class: 'cc-kicker' }, x.ti) : '',
     h('p', { class: 'cc-ar-block', lang: 'ar', dir: 'rtl' }, x.a),
     x.t !== x.a ? h('p', { class: 'cc-tr', dir }, x.t) : '', // in Arabic the text is the hadith itself
-    h('p', { class: 'cc-src muted small' }, ct('c.source', { s: x.s }), x.f ? ` · ${ct('c.english')}` : ''));
+    h('p', { class: 'cc-src muted small' }, ct('c.source', { s: x.s }), x.g ? ` · ${x.g}` : '', x.f ? ` · ${ct('c.english')}` : ''));
 }
 
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {

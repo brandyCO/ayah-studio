@@ -37,7 +37,7 @@ export interface Unit {
 export interface CourseMap { levels: { units: Unit[] }[] }
 
 /** A hadith as one language holds it (scripts/make-courses.mjs). */
-export interface CHadith { t: string; s: string; ti: string; n: string; e?: string; h?: string[]; w?: [string, string][] }
+export interface CHadith { t: string; s: string; ti: string; n: string; e?: string; h?: string[]; w?: [string, string][]; g?: string }
 /** A hadith ready for a lesson: the reader's language (else English, marked `f`), and its Arabic. */
 export interface Hadith extends CHadith { id: number; a: string; an: string; aw?: [string, string][]; f?: boolean }
 
