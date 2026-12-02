@@ -36,6 +36,9 @@ function hiddenNow(n: HTMLElement) {
 /** Nothing lies over the bar's buttons (hit testing ignores the page bar's opacity). */
 function clear(n: HTMLElement) {
   if (hiddenNow(n)) return true;
+  // A modal dialog (the onboarding, the hifz goal, any sheet) lies over everything, its footer button included,
+  // even while the hit test below would still find the bar (Marwan 2026-12-02: Continue hidden under the bar).
+  if (document.querySelector('dialog:modal')) return false;
   // Tested where the bar is now; a point still below the screen (the bar sliding in) is nothing to cover.
   for (const b of n.querySelectorAll<HTMLElement>('.tab-btn')) {
     const r = b.getBoundingClientRect(), y = r.top + r.height * 0.7;

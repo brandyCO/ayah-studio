@@ -499,8 +499,20 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     cal.classList.add('lp-arch-cal');
     const box = h('span', { class: 'lp-arch', 'aria-hidden': 'true' }, motifEl(m.n), cal);
     // Until its tiny font is in, the number would show: wait, and fall back to the plain Arabic name.
-    loadSuraFont(m.n).then(() => box.classList.add('ready'), () => { cal.textContent = m.ar; cal.style.fontFamily = ''; cal.classList.add('plain'); box.classList.add('ready'); });
+    loadSuraFont(m.n).then(() => { box.classList.add('ready'); fitName(box, cal); }, () => { cal.textContent = m.ar; cal.style.fontFamily = ''; cal.classList.add('plain'); box.classList.add('ready'); });
     return box;
+  }
+
+  /** A wide name (Al-Fatiha's "سورة الفاتحة") is made smaller until it sits whole inside the arch (Marwan 2026-12-02:
+   *  cut at both sides). Measured once the banner is laid out (units off screen are skipped until near). */
+  function fitName(box: HTMLElement, cal: HTMLElement) {
+    const ro = new ResizeObserver(() => {
+      const w = cal.getBoundingClientRect().width, room = box.clientWidth - 12;
+      if (!w || !room) return;
+      ro.disconnect();
+      if (w > room) cal.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(cal).fontSize) * room / w)}px`;
+    });
+    ro.observe(cal);
   }
 
   /** A thirsty tree's review, woven into the path just before the step to do now. */
