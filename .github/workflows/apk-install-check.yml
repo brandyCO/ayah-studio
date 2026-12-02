@@ -1,6 +1,5 @@
 name: APK install check
-# Temporary (2026-12-01, owner OK): installs the published apk-latest on an emulator, fresh and over the previous
-# 143 MB build, to find why a phone says "package appears to be invalid".
+# Temporary (2026-12-02): taps through to Google sign-in on an emulator to catch the renderer crash Marwan hit.
 on:
   push:
     branches: [claude/apk-install-check]
@@ -12,15 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: ayah-studio-apk
-          run-id: 46447846073
-          github-token: ${{ github.token }}
-          path: old
+      - uses: actions/checkout@v4
       - run: |
           gh release download apk-latest -R "$GITHUB_REPOSITORY" -p ayah-studio.apk -D new
-          ls -l old new
+          ls -l new
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Enable KVM
@@ -30,18 +24,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 33
           target: google_apis
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: |
-            adb install new/ayah-studio.apk 2>&1 | tail -1
-            adb logcat -c
-            adb shell am start -n com.brandyco.ayahstudio/.AppActivity 2>&1 | tail -1 ; sleep 40
-            echo "== files after 40s" ; adb shell run-as com.brandyco.ayahstudio sh -c 'ls files/late/fonts/qcf-v2 2>/dev/null | wc -l; du -sh files/late 2>/dev/null' || true
-            sleep 80
-            echo "== files after 120s" ; adb shell run-as com.brandyco.ayahstudio sh -c 'ls files/late/fonts/qcf-v2 2>/dev/null | wc -l; du -sh files/late 2>/dev/null' || true
-            echo "== meminfo" ; adb shell dumpsys meminfo com.brandyco.ayahstudio | grep -E "TOTAL|Native Heap|Java Heap|Graphics" | head -8 || true
-            echo "== gfx" ; adb shell dumpsys gfxinfo com.brandyco.ayahstudio | grep -E "Total frames|Janky|percentile" || true
-            echo "== log" ; adb logcat -d | grep -iE "ANR|FATAL|crash|Skipped [0-9]+ frames|OutOfMemory|Capacitor.*(Error|error)|chromium.*(Uncaught|Error)|lowmemory|kill" | grep -v "Kill-switch" | tail -60 || true
-            echo "== console" ; adb logcat -d -s Capacitor/Console:* | tail -40 || true
+          script: bash scripts/signin-probe.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: "*.png"
