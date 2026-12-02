@@ -369,6 +369,7 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "font", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fonts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "draw", returnType: CAPPluginReturnPromise),
     ]
     private var view: MushafView?
     private let work = DispatchQueue(label: "mushaf.decode", qos: .userInitiated)
@@ -472,6 +473,34 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func fonts(_ call: CAPPluginCall) {
         DispatchQueue.global(qos: .utility).async { call.resolve(["pages": MushafFonts.pages()]) }
     }
+
+    /// A page laid out and drawn by the phone itself (MushafPage) from the bundled page file and its TTF page font, in
+    /// place of the page's picture of it. Rejects "no font" when the TTF is not on the phone yet (the page then sends
+    /// its picture).
+    @objc func draw(_ call: CAPPluginCall) {
+        let n = call.getInt("page") ?? 0
+        let w = CGFloat(call.getDouble("w") ?? 0), h = CGFloat(call.getDouble("h") ?? 0)
+        let dpr = CGFloat(call.getDouble("dpr") ?? 1), lh = CGFloat(call.getDouble("lh") ?? 0)
+        let c = call.getObject("colors") ?? [:]
+        work.async {
+            guard let face = MushafFonts.face(n) else { call.reject("no font"); return }
+            do {
+                let ink = MushafPage.Ink(ink: mushafColor(c["ink"] as? String, .black), frameLine: mushafColor(c["frameLine"] as? String, .black),
+                                         frameOutline: mushafColor(c["frameOutline"] as? String, .black), frameFill: mushafColor(c["frameFill"] as? String, .clear))
+                let L = try MushafPage.layout(n, try MushafPage.data(n), face, w, h, lh)
+                let im = try MushafPage.draw(L, face, ink, w, h, dpr)
+                let p = MushafPic(ink: im)
+                (p.words, p.bas) = MushafPage.flat(L)
+                p.w = w; p.h = h
+                DispatchQueue.main.async {
+                    guard let v = self.mushafView() else { call.resolve(); return }
+                    v.pics[n] = p
+                    v.changed()
+                    call.resolve(["f": Double(L.f), "lh": Double(L.lh), "words": L.words.count])
+                }
+            } catch { call.reject(String(describing: error)) } // the page sends its picture instead
+        }
+    }
 }
 
 /// The QCF V2 page fonts for the native mushaf reader, as TTF (src/native/qcfTtf.ts unpacks the woff2 already on the
@@ -492,7 +521,7 @@ enum MushafFonts {
         guard page >= 1, page <= 604, ttf.count >= 12 else { throw NSError(domain: "Mushaf", code: 1, userInfo: [NSLocalizedDescriptionKey: "page font \(page)"]) }
         lock.lock(); defer { lock.unlock() }
         try ttf.write(to: file(page), options: .atomic)
-        faces[page] = nil
+        faces[page] = nil; metrics[page] = nil
         trim(max(4, keep))
     }
 
@@ -514,6 +543,32 @@ enum MushafFonts {
         return all.compactMap { $0.hasSuffix(".ttf") ? Int($0.dropFirst().dropLast(4)) : nil }
     }
 
+    private static var metrics: [Int: (CGFloat, CGFloat, CGFloat)] = [:]
+
+    /// A page's font with its units per em and hhea ascent / descent (read from the file's tables), or nil.
+    static func face(_ page: Int) -> MushafPage.Face? {
+        guard let f = font(page) else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        if let m = metrics[page] { return MushafPage.Face(font: f, upm: m.0, asc: m.1, desc: m.2) }
+        guard let d = try? Data(contentsOf: file(page)), d.count > 12 else { return nil }
+        let b = [UInt8](d)
+        func u16(_ o: Int) -> Int { o + 1 < b.count ? Int(b[o]) << 8 | Int(b[o + 1]) : 0 }
+        func i16(_ o: Int) -> Int { let v = u16(o); return v >= 0x8000 ? v - 0x10000 : v }
+        func u32(_ o: Int) -> Int { u16(o) << 16 | u16(o + 2) }
+        var head = -1, hhea = -1
+        for i in 0..<u16(4) {
+            let o = 12 + 16 * i
+            guard o + 16 <= b.count else { break }
+            let tag = String(bytes: b[o..<o + 4], encoding: .ascii)
+            if tag == "head" { head = u32(o + 8) }
+            if tag == "hhea" { hhea = u32(o + 8) }
+        }
+        guard head >= 0, hhea >= 0 else { return nil }
+        let m = (CGFloat(u16(head + 18)), CGFloat(i16(hhea + 4)), CGFloat(-i16(hhea + 6)))
+        metrics[page] = m
+        return MushafPage.Face(font: f, upm: m.0, asc: m.1, desc: m.2)
+    }
+
     /// A page's font, or nil when its TTF is not kept (the reader asks the page for it).
     static func font(_ page: Int) -> CGFont? {
         lock.lock(); defer { lock.unlock() }
@@ -525,5 +580,244 @@ enum MushafFonts {
         order.removeAll { $0 == page }; order.append(page)
         if order.count > 12 { faces[order.removeFirst()] = nil }
         return f
+    }
+}
+
+// MARK: - A mushaf page laid out and drawn by the phone
+
+/// A mushaf page laid out and drawn by the phone (going native, owner 2026-12-02), line for line as
+/// src/native/mushafLayout.ts, the spec checked against the web reader (scripts/mushaf-layout-check.mjs: every word's
+/// box within 0.1 CSS px; Android: MushafPage.java). The text is the page's own glyph codes from the bundled page file
+/// (public/data/mushaf/p{N}.json) in its own QCF V2 page font (MushafFonts); surah names and the Bismillah are the
+/// outlines of public/data/shapes/. Nothing is re-typed: a word is drawn whole, as one run of its codes. Points = CSS px.
+enum MushafPage {
+    struct Word { var s = 0, a = 0, p = 0; var text = ""; var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, base: CGFloat = 0, lineTop: CGFloat = 0, lineH: CGFloat = 0 }
+    struct Frame { var s = 0; var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, r: CGFloat = 0, nameX: CGFloat = 0, nameBase: CGFloat = 0, namePx: CGFloat = 0 }
+    struct Bas { var s = 0; var lineX: CGFloat = 0, lineY: CGFloat = 0, lineW: CGFloat = 0, lineH: CGFloat = 0, x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0 }
+    final class Layout { var f: CGFloat = 0, lh: CGFloat = 0, height: CGFloat = 0; var words: [Word] = []; var frames: [Frame] = []; var bas: [Bas] = [] }
+    /// Path ops: 0 move x y, 1 line x y, 2 quad x1 y1 x y, 3 cubic x1 y1 x2 y2 x y, 4 close.
+    struct Shape { var d: [CGFloat] = []; var upm: CGFloat = 1, asc: CGFloat = 0, desc: CGFloat = 0, adv: CGFloat = 0, w: CGFloat = 1, h: CGFloat = 1 }
+    enum Line { case header(Int), basmala(Int), text([(s: Int, a: Int, glyphs: String)]) }
+    struct PageData { var lines: [Line] = []; var st: [Int] = [] }
+    struct Face { let font: CGFont; let upm: CGFloat, asc: CGFloat, desc: CGFloat }
+    struct Ink { var ink: CGColor, frameLine: CGColor, frameOutline: CGColor, frameFill: CGColor }
+
+    private static let padY: CGFloat = 5, padX: CGFloat = 8, base: CGFloat = 30
+    private static let lock = NSLock()
+    private static var pages: [Int: PageData] = [:]
+    private static var names: [Int: Shape] = [:]
+    private static var basmalaShape: Shape?
+
+    private static func asset(_ path: String) throws -> Any {
+        guard let root = Bundle.main.resourceURL else { throw NSError(domain: "Mushaf", code: 2) }
+        let data = try Data(contentsOf: root.appendingPathComponent("public/" + path))
+        return try JSONSerialization.jsonObject(with: data)
+    }
+
+    static func data(_ page: Int) throws -> PageData {
+        lock.lock(); defer { lock.unlock() }
+        if let d = pages[page] { return d }
+        guard let o = try asset("data/mushaf/p\(page).json") as? [String: Any], let ls = o["lines"] as? [[Any]] else { throw NSError(domain: "Mushaf", code: 3) }
+        var d = PageData()
+        for l in ls {
+            if let k = l.first as? String {
+                let n = Int(mushafNum(l.count > 1 ? l[1] : nil))
+                d.lines.append(k == "h" ? .header(n) : .basmala(n))
+                continue
+            }
+            var segs: [(s: Int, a: Int, glyphs: String)] = []
+            for g in l { if let g = g as? [Any], g.count >= 3 { segs.append((Int(mushafNum(g[0])), Int(mushafNum(g[1])), (g[2] as? String) ?? "")) } }
+            d.lines.append(.text(segs))
+        }
+        d.st = ((o["st"] as? [Any]) ?? []).map { Int(mushafNum($0)) }
+        if pages.count > 12 { pages.removeAll() }
+        pages[page] = d
+        return d
+    }
+
+    private static func shape(_ o: [String: Any]) -> Shape {
+        var s = Shape()
+        s.d = ((o["d"] as? [Any]) ?? []).map { mushafNum($0) }
+        s.upm = mushafNum(o["upm"], 1); s.asc = mushafNum(o["asc"]); s.desc = mushafNum(o["desc"]); s.adv = mushafNum(o["adv"])
+        s.w = mushafNum(o["w"], 1); s.h = mushafNum(o["h"], 1)
+        return s
+    }
+
+    static func name(_ surah: Int) -> Shape? {
+        lock.lock(); defer { lock.unlock() }
+        if let s = names[surah] { return s }
+        guard let o = try? asset(String(format: "data/shapes/s%03d.json", surah)) as? [String: Any] else { return nil }
+        let s = shape(o)
+        if names.count > 16 { names.removeAll() }
+        names[surah] = s
+        return s
+    }
+
+    static func basmala() throws -> Shape {
+        lock.lock(); defer { lock.unlock() }
+        if let s = basmalaShape { return s }
+        guard let o = try asset("data/shapes/bismillah.json") as? [String: Any] else { throw NSError(domain: "Mushaf", code: 4) }
+        let s = shape(o)
+        basmalaShape = s
+        return s
+    }
+
+    // ---------- layout (mushafLayout.ts layoutPage)
+
+    static func baselineIn(_ box: CGFloat, _ px: CGFloat, _ upm: CGFloat, _ asc: CGFloat, _ desc: CGFloat) -> CGFloat {
+        let A = asc * px / upm, D = desc * px / upm
+        return (box - px) / 2 + (px - (A + D)) / 2 + A
+    }
+
+    private static func ctLine(_ t: String, _ font: CTFont, _ color: CGColor? = nil) -> CTLine {
+        var attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font]
+        if let c = color { attrs[NSAttributedString.Key(kCTForegroundColorAttributeName as String)] = c }
+        return CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: attrs))
+    }
+    private static func measure(_ face: Face, _ t: String, _ px: CGFloat) -> CGFloat {
+        CGFloat(CTLineGetTypographicBounds(ctLine(t, CTFontCreateWithGraphicsFont(face.font, px, nil, nil)), nil, nil, nil))
+    }
+
+    /// `lhGiven` > 0: the web reader's line height (the page fitted at another height); else from the page's height.
+    static func layout(_ page: Int, _ d: PageData, _ face: Face, _ boxW: CGFloat, _ boxH: CGFloat, _ lhGiven: CGFloat) throws -> Layout {
+        let opening = page <= 2
+        let lh = lhGiven > 0 ? lhGiven : floor((boxH - 2 * padY) / 15)
+        let inner = boxW - 2 * padX
+        // Each text line's words in order (right to left on the page), with their ayah and word position.
+        var lines: [[(s: Int, a: Int, p: Int, text: String)]] = []
+        var k = 0
+        for l in d.lines {
+            guard case .text(let segs) = l else { continue }
+            var ws: [(s: Int, a: Int, p: Int, text: String)] = []
+            for sg in segs {
+                var pos = k < d.st.count ? d.st[k] : 1
+                k += 1
+                for g in sg.glyphs.split(separator: " ", omittingEmptySubsequences: false) { ws.append((sg.s, sg.a, pos, String(g))); pos += 1 }
+            }
+            lines.append(ws)
+        }
+        let at30 = CTFontCreateWithGraphicsFont(face.font, base, nil, nil)
+        var widest: CGFloat = 1
+        for l in lines {
+            var w: CGFloat = 0
+            for x in l { w += CGFloat(CTLineGetTypographicBounds(ctLine(x.text, at30), nil, nil, nil)) }
+            if opening { w += 0.25 * base * CGFloat(l.count - 1) }
+            widest = max(widest, w.rounded()) // the reader measures with scrollWidth, a whole number
+        }
+        let width = inner * (opening ? 0.8 : 1)
+        let L = Layout()
+        let f = floor(min(base * width / widest, lh * 0.72) * 4) / 4
+        L.f = f; L.lh = lh; L.height = boxH
+        let n = CGFloat(d.lines.count)
+        let room = boxH - 2 * padY
+        let LH = n * lh > room ? room / n : lh // more lines than fit share the height (flex-shrink), fewer are centred
+        var top = padY + (room - n * LH) / 2
+        let left = padX, right = boxW - padX
+        let wordBase = baselineIn(f, f, face.upm, face.asc, face.desc)
+        let atF = CTFontCreateWithGraphicsFont(face.font, f, nil, nil)
+        let bs = try basmala()
+        var ti = 0, lineSurah = 0
+        for l in d.lines {
+            switch l {
+            case .header(let sn):
+                lineSurah = sn
+                let fw = inner - 12, fh = lh * 0.8, fx = left + 6, fy = top + (LH - fh) / 2, px = lh * 0.62
+                let nm = name(sn)
+                L.frames.append(Frame(s: sn, x: fx, y: fy, w: fw, h: fh, r: fh / 2, nameX: fx + fw / 2,
+                                      nameBase: fy + (nm.map { baselineIn(fh, px, $0.upm, $0.asc, $0.desc) } ?? fh / 2), namePx: px))
+            case .basmala(let sn):
+                let bh = lh * 0.8, bw = bh * bs.w / bs.h
+                L.bas.append(Bas(s: lineSurah != 0 ? lineSurah : sn, lineX: left, lineY: top, lineW: inner, lineH: LH,
+                                 x: left + (inner - bw) / 2, y: top + (LH - bh) / 2, w: bw, h: bh))
+            case .text:
+                let ws = lines[ti]; ti += 1
+                let wd = ws.map { CGFloat(CTLineGetTypographicBounds(ctLine($0.text, atF), nil, nil, nil)) }
+                let sum = wd.reduce(0, +)
+                var gap: CGFloat = 0, x = right // x: the right edge of the next word (right to left)
+                if opening { gap = 0.25 * f; let total = sum + gap * CGFloat(ws.count - 1); x = right - (inner - total) / 2 }
+                else if ws.count > 1 && sum < inner { gap = (inner - sum) / CGFloat(ws.count - 1) }
+                let y = top + (LH - f) / 2
+                for (i, w) in ws.enumerated() {
+                    x -= wd[i]
+                    L.words.append(Word(s: w.s, a: w.a, p: w.p, text: w.text, x: x, y: y, w: wd[i], h: f, base: y + wordBase, lineTop: top, lineH: LH))
+                    x -= gap
+                }
+            }
+            top += LH
+        }
+        return L
+    }
+
+    // ---------- drawing (mushafLayout.ts drawPage): the ink layer MushafView turns
+
+    static func trace(_ d: [CGFloat], _ ox: CGFloat, _ oy: CGFloat, _ sx: CGFloat, _ sy: CGFloat) -> CGPath {
+        let p = CGMutablePath()
+        var i = 0
+        func pt(_ j: Int) -> CGPoint { CGPoint(x: ox + d[j] * sx, y: oy + d[j + 1] * sy) }
+        while i < d.count {
+            let op = Int(d[i]); i += 1
+            switch op {
+            case 0: p.move(to: pt(i)); i += 2
+            case 1: p.addLine(to: pt(i)); i += 2
+            case 2: p.addQuadCurve(to: pt(i + 2), control: pt(i)); i += 4
+            case 3: p.addCurve(to: pt(i + 4), control1: pt(i), control2: pt(i + 2)); i += 6
+            default: p.closeSubpath()
+            }
+        }
+        return p
+    }
+
+    private static func snap(_ v: CGFloat, _ dpr: CGFloat) -> CGFloat { (v * dpr).rounded() / dpr }
+
+    /// The page's ink, at `dpr` pixels per point, on a clear picture (the paper is MushafView's).
+    static func draw(_ L: Layout, _ face: Face, _ ink: Ink, _ boxW: CGFloat, _ boxH: CGFloat, _ dpr: CGFloat) throws -> CGImage {
+        let W = max(1, Int((boxW * dpr).rounded())), H = max(1, Int((boxH * dpr).rounded()))
+        guard let cx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw NSError(domain: "Mushaf", code: 5) }
+        // CSS px with y down, like the web page.
+        cx.translateBy(x: 0, y: CGFloat(H)); cx.scaleBy(x: dpr, y: -dpr)
+        cx.setShouldAntialias(true)
+        for fr in L.frames {
+            // outline 1px, 2.5px outside; fill; border 1.5px inside the box (styles.css .surah-frame).
+            let e: CGFloat = 3
+            let ro = CGRect(x: fr.x - e, y: fr.y - e, width: fr.w + 2 * e, height: fr.h + 2 * e)
+            let re = min(fr.r + e, ro.height / 2)
+            cx.setStrokeColor(ink.frameOutline); cx.setLineWidth(1)
+            cx.addPath(CGPath(roundedRect: ro, cornerWidth: re, cornerHeight: re, transform: nil)); cx.strokePath()
+            cx.setFillColor(ink.frameFill)
+            cx.addPath(CGPath(roundedRect: CGRect(x: fr.x, y: fr.y, width: fr.w, height: fr.h), cornerWidth: fr.r, cornerHeight: fr.r, transform: nil)); cx.fillPath()
+            cx.setStrokeColor(ink.frameLine); cx.setLineWidth(1.5)
+            let ri = CGRect(x: fr.x + 0.75, y: fr.y + 0.75, width: fr.w - 1.5, height: fr.h - 1.5), rr = max(0, min(fr.r - 0.75, ri.height / 2))
+            cx.addPath(CGPath(roundedRect: ri, cornerWidth: rr, cornerHeight: rr, transform: nil)); cx.strokePath()
+            if let nm = name(fr.s) {
+                let k = fr.namePx / nm.upm
+                cx.setFillColor(ink.ink)
+                cx.addPath(trace(nm.d, fr.nameX - nm.adv * k / 2, snap(fr.nameBase, dpr), k, -k)); cx.fillPath(using: .winding)
+            }
+        }
+        let bs = try basmala()
+        for b in L.bas {
+            cx.setFillColor(ink.ink)
+            cx.addPath(trace(bs.d, b.x, b.y, b.w / bs.w, b.h / bs.h)); cx.fillPath(using: .winding)
+        }
+        let font = CTFontCreateWithGraphicsFont(face.font, L.f, nil, nil)
+        for w in L.words {
+            cx.saveGState()
+            cx.translateBy(x: w.x, y: snap(w.base, dpr))
+            cx.scaleBy(x: 1, y: -1) // CoreText draws y up
+            cx.textPosition = .zero
+            CTLineDraw(ctLine(w.text, font, ink.ink), cx)
+            cx.restoreGState()
+        }
+        guard let im = cx.makeImage() else { throw NSError(domain: "Mushaf", code: 6) }
+        return im
+    }
+
+    /// The words as MushafView takes them: [s, a, p, x, y, w, h, lineTop, lineHeight]…; Bismillah lines [s, x, y, w, h]….
+    static func flat(_ L: Layout) -> (words: [CGFloat], bas: [CGFloat]) {
+        var w: [CGFloat] = [], b: [CGFloat] = []
+        for x in L.words { w += [CGFloat(x.s), CGFloat(x.a), CGFloat(x.p), x.x, x.y, x.w, x.h, x.lineTop, x.lineH] }
+        for x in L.bas { b += [CGFloat(x.s), x.lineX, x.lineY, x.lineW, x.lineH] }
+        return (w, b)
     }
 }

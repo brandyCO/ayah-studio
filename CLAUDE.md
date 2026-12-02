@@ -228,7 +228,14 @@ Owner wants it to look and feel like Tarteel: a real full-screen mushaf page.
       already on the device (`pageFontBytes()`) with Google's woff2 decoder as WebAssembly (`public/vendor/woff2/`, a classic
       worker, ~5–15 ms a page) → `Mushaf.font` / `fonts` (Android `MushafFonts.java`, iPhone `MushafFonts`: Caches/qcf-ttf,
       the last 60 pages, ~9 MB), warmed round the page read. Every glyph of pages 1, 2, 50, 77, 300, 604 draws identically
-      from the TTF and the woff2 (Chromium). Next: native layout, the native reader screen, native taps
+      from the TTF and the woff2 (Chromium). Step 2 — the phone lays out and draws the page itself: `src/native/mushafLayout.ts`
+      is the spec (the web reader's fit and CSS as numbers: f, lines, space-between words, frames, Bismillah), ported line for
+      line to Android `MushafPage.java` and iPhone `MushafPage` (in MushafPlugin.swift); data = the bundled page file
+      (`data/mushaf/p{N}.json`) + `public/data/shapes/` (Bismillah and the 114 surah-name outlines as path ops,
+      `scripts/make-mushaf-shapes.py`); `Mushaf.draw` replaces the page's picture when the TTF is there (pages with margin marks
+      still go as pictures). Check: `node scripts/mushaf-layout-check.mjs [pages=…] [dark=1] [w=…] [h=…]` (every word's box
+      within 0.1 CSS px of the web reader on 9 pages, two sizes; the ink differs only on anti-aliased edges; the exact
+      baseline is ≤ 1 px from Chromium's rounded one). Next: the native reader screen, native taps
 - [x] Listen while reading (owner request): ☰ → "Listen from this page", ▶ in the selection bar, or —
       while listening — tap an ayah to play from it. `src/ui/player.ts` streams the reciter's QDC
       full-surah MP3 (seeking by the verse timings), tints the ayah being recited and colours the word

@@ -168,6 +168,44 @@ public class MushafPlugin extends Plugin {
         } catch (Throwable e) { fail(e); call.reject(String.valueOf(e)); }
     }
 
+    /** A page laid out and drawn by the phone itself (MushafPage) from the bundled page file and its TTF page font, in
+     *  place of the page's picture of it. Rejects "no font" when the TTF is not on the phone yet (the page then sends
+     *  its picture). Off the main thread; the picture goes into graphics memory on Android 8+. */
+    @PluginMethod
+    public void draw(PluginCall call) {
+        final int n = call.getInt("page", 0);
+        final float w = call.getFloat("w", 0f), h = call.getFloat("h", 0f), dpr = call.getFloat("dpr", 1f), lh = call.getFloat("lh", 0f);
+        final String sig = call.getString("sig", "");
+        final JSONObject c = call.getObject("colors", new JSObject());
+        if (broken) { call.reject("off"); return; }
+        new Thread(() -> {
+            try {
+                MushafPage.Face face = MushafFonts.face(getContext(), n);
+                if (face == null) { call.reject("no font"); return; }
+                MushafPage.Ink ink = new MushafPage.Ink();
+                ink.ink = color(c.optString("ink"), 0xff000000);
+                ink.frameLine = color(c.optString("frameLine"), 0xb30a6e55);
+                ink.frameOutline = color(c.optString("frameOutline"), 0x660a6e55);
+                ink.frameFill = color(c.optString("frameFill"), 0x120a6e55);
+                MushafPage.Data d = MushafPage.data(getContext(), n);
+                MushafPage.Layout L = MushafPage.layout(getContext(), n, d, face, w, h, lh);
+                Bitmap bm = MushafPage.draw(getContext(), L, face, ink, w, h, dpr);
+                if (Build.VERSION.SDK_INT >= 26) { Bitmap hw = bm.copy(Bitmap.Config.HARDWARE, false); if (hw != null) { bm.recycle(); bm = hw; } }
+                else bm.prepareToDraw();
+                final MushafView.Pic p = new MushafView.Pic();
+                p.bm = bm; p.w = w; p.h = h; p.sig = sig;
+                p.words = MushafPage.words(L);
+                p.bas = MushafPage.bas(L);
+                JSObject out = new JSObject();
+                out.put("f", L.f); out.put("lh", L.lh); out.put("words", L.words.size());
+                getActivity().runOnUiThread(() -> {
+                    try { MushafView v = view(); if (v != null) v.putPage(n, p); call.resolve(out); }
+                    catch (Throwable e) { fail(e); call.reject(String.valueOf(e)); }
+                });
+            } catch (Throwable e) { call.reject(String.valueOf(e)); } // the page sends its picture instead
+        }, "mushaf-draw").start();
+    }
+
     @PluginMethod
     public void off(PluginCall call) {
         getActivity().runOnUiThread(() -> { try { if (view != null) view.clearAll(); } catch (Throwable ignored) { /* gone */ } call.resolve(); });
