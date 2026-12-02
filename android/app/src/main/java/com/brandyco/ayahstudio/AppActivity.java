@@ -15,6 +15,7 @@ import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
@@ -75,6 +76,19 @@ public class AppActivity extends BridgeActivity {
         if (h != null && h.startsWith("#/")) pendingHash = h;
     }
 
+    /** Native mushaf page turning (MushafPlugin / MushafView) sees each touch before the page does: once it takes a
+     *  sideways swipe over, the page gets a cancel and nothing more of that finger. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (MushafPlugin.touch(ev, () -> {
+            MotionEvent c = MotionEvent.obtain(ev);
+            c.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(c);
+            c.recycle();
+        })) return true;
+        return super.dispatchTouchEvent(ev);
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         ExitsPlugin.catchCrashes(this);
@@ -89,6 +103,7 @@ public class AppActivity extends BridgeActivity {
         registerPlugin(LaunchPlugin.class);
         registerPlugin(ExitsPlugin.class);
         registerPlugin(StagePlugin.class);
+        registerPlugin(MushafPlugin.class);
         keepHash(getIntent());
         firstUp = false;
         final long start = SystemClock.uptimeMillis();

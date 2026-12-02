@@ -1,0 +1,449 @@
+// Native mushaf page turning (going native, owner 2026-12-02: "MUSHAF … native too"; 60 fps, production level).
+// The phone turns the pages itself (Android MushafView.java, iPhone MushafView in MushafPlugin.swift): it watches the
+// finger before the page does, and once a swipe is clearly sideways it takes it over, moves the sheets on its own
+// animation clock, settles on the next page or springs back, and tells the page which page it landed on. The page's own
+// reader (mushaf.ts) stays exactly as it was underneath: every word, tap, long-press selection, the selection bar, the
+// recited ayah and word, marks, page counting and languages are still the page's. The phone only draws while a sheet
+// moves, and hands back to the page as soon as the page shows the page it landed on.
+//
+// What the phone draws are pictures the page makes of its own laid-out pages (ink layer + paper), drawn by the web
+// view's own text engine from the same QCF V2 page fonts and the same glyph codes (the Quran text is never re-typed or
+// laid out again: every word is drawn where the page put it). Why pictures and not the fonts on the phone: Android and
+// iOS cannot read the woff2 files, and TTF copies at build time would roughly double the 95 MB set of 604 page fonts in
+// the apps; pictures also come out the same as the page by construction (bench/nmushaf.html checks it pixel by pixel).
+// The recited ayah's tint, the recited word's colour and the selection are drawn by the phone from each word's place,
+// so a page's picture is made once and never again while listening.
+//
+// Off with Device check's native switch (`nativeAnim`), in a phone on its side (pages scroll there), while anything
+// lies over the page (the title bar, a sheet, the selection bar over the page, a dialog), and wherever the phone
+// reports a problem (then the page's own swiping, as before, for the rest of the visit).
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
+import { hasPlugin } from '../native';
+import { feature } from '../features';
+
+export interface MushafPlugin {
+  /** Where the pages are and what the phone may do now (CSS px of the web view). `turn`: the last turn by the phone
+   *  the page has taken; `ready`: the page shows `page` at rest. Colours as #aarrggbb. */
+  arm(o: Arm): Promise<void>;
+  /** The paper of every page (background, grain, inner edge and the sheet's outer shadow), `m` CSS px around it. */
+  paper(o: { sig: string; png: string; w: number; h: number; m: number; dpr: number; back: string }): Promise<void>;
+  /** One page's ink (its words, surah frames, Bismillah and margin marks, in the ink and frame colours) and each word's
+   *  place: words = [s, a, p, x, y, w, h, lineTop, lineHeight]…, bas = [s, x, y, w, h]… (CSS px inside the page). */
+  page(o: { page: number; sig: string; png: string; w: number; h: number; dpr: number; words: number[]; bas: number[] }): Promise<void>;
+  /** The phone lets go of everything (another screen). */
+  off(o: Record<string, never>): Promise<void>;
+  /** Frames drawn while sheets moved since the last call (the smoothness meter). */
+  stat(): Promise<{ frames: number; slow: number; worst: number; ms: number }>;
+  addListener(e: 'turn', f: (e: { page: number; turn: number }) => void): Promise<PluginListenerHandle>;
+  addListener(e: 'moving', f: (e: { on: boolean }) => void): Promise<PluginListenerHandle>;
+  addListener(e: 'fail', f: (e: { error: string }) => void): Promise<PluginListenerHandle>;
+}
+
+export interface Arm {
+  on: boolean; page: number; turn: number; ready: boolean;
+  x: number; y: number; w: number; h: number; gap: number; dpr: number; count: number;
+  /** Pictures the phone may keep (others it forgets). */
+  keep: number[];
+  play: number[] | null; // [s, a, w] (w 0: the whole ayah; a 0: the Bismillah)
+  sel: number[] | null; // [s, lo, hi]
+  colors: { play: string; word: string; sel: string; back: string; skel: string };
+  reduce: boolean;
+}
+
+export const Mushaf = registerPlugin<MushafPlugin>('Mushaf');
+
+type Mock = (k: string, o: unknown) => void;
+const mock = () => (globalThis as { __mushaf?: Mock }).__mushaf;
+
+/** Whether the phone turns the pages here. */
+export function nativePagesOn(): boolean {
+  if (!feature('nativeAnim')) return false;
+  if (import.meta.env.DEV && mock()) return true;
+  return hasPlugin('Mushaf');
+}
+
+function send<K extends 'arm' | 'paper' | 'page' | 'off'>(k: K, o: Parameters<MushafPlugin[K]>[0]): Promise<unknown> {
+  const m = mock();
+  if (m) { m(k, o); return Promise.resolve(); }
+  return (Mushaf[k] as (x: unknown) => Promise<unknown>)(o);
+}
+function on(e: 'turn' | 'moving' | 'fail', f: (e: never) => void): () => void {
+  const g = globalThis as { __mushaf?: unknown; __mushafOn?: Record<string, (e: unknown) => void> };
+  if (g.__mushaf) { (g.__mushafOn ??= {})[e] = f as (e: unknown) => void; return () => { delete g.__mushafOn?.[e]; }; }
+  let h: PluginListenerHandle | null = null, gone = false;
+  void (Mushaf.addListener as (e: string, f: unknown) => Promise<PluginListenerHandle>)(e, f).then((x) => { if (gone) void x.remove(); else h = x; }).catch(() => {});
+  return () => { gone = true; void h?.remove(); };
+}
+
+// ---------- colours
+
+let cctx: CanvasRenderingContext2D | null = null;
+/** Any CSS colour as #aarrggbb. */
+export function argb(c: string, alpha = 1): string {
+  cctx ??= document.createElement('canvas').getContext('2d')!;
+  cctx.fillStyle = '#000'; cctx.fillStyle = c.trim() || '#000';
+  const v = String(cctx.fillStyle);
+  let r = 0, g = 0, b = 0, a = 1;
+  if (v.startsWith('#')) { r = parseInt(v.slice(1, 3), 16); g = parseInt(v.slice(3, 5), 16); b = parseInt(v.slice(5, 7), 16); }
+  else { const m = v.match(/[\d.]+/g)?.map(Number) ?? []; [r, g, b] = m; a = m[3] ?? 1; }
+  const hx = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
+  return `#${hx(a * alpha * 255)}${hx(r)}${hx(g)}${hx(b)}`;
+}
+
+// ---------- pictures
+
+const breathe = () => new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 400 }) : setTimeout(r, 30)));
+
+function base64(c: HTMLCanvasElement): Promise<string> {
+  // toBlob encodes away from the page's main thread (Chromium); the data URL only wraps the bytes.
+  return new Promise((ok, no) => c.toBlob((b) => {
+    if (!b) { no(new Error('no picture')); return; }
+    const fr = new FileReader();
+    fr.onload = () => ok(String(fr.result).split(',')[1] ?? '');
+    fr.onerror = () => no(fr.error);
+    fr.readAsDataURL(b);
+  }, 'image/png'));
+}
+
+interface Shadow { color: string; x: number; y: number; blur: number; spread: number; inset: boolean }
+/** A computed box-shadow list ("rgba(…) 0px 0px 28px 0px inset, …"). */
+export function shadows(v: string): Shadow[] {
+  if (!v || v === 'none') return [];
+  const out: Shadow[] = [];
+  for (const part of v.split(/,(?![^(]*\))/)) {
+    const color = part.match(/(rgba?|hsla?|color)\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? 'rgba(0,0,0,0)';
+    const nums = part.replace(color, '').match(/-?[\d.]+px/g)?.map(parseFloat) ?? [];
+    out.push({ color, x: nums[0] ?? 0, y: nums[1] ?? 0, blur: nums[2] ?? 0, spread: nums[3] ?? 0, inset: /\binset\b/.test(part) });
+  }
+  return out;
+}
+
+const imgs = new Map<string, Promise<HTMLImageElement>>();
+function image(src: string): Promise<HTMLImageElement> {
+  let p = imgs.get(src);
+  if (!p) {
+    p = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('image')); i.src = src; });
+    imgs.set(src, p);
+    if (imgs.size > 8) imgs.delete(imgs.keys().next().value!);
+  }
+  return p;
+}
+
+/** The paper as the page paints it: the outer shadow, the paper colour, the grain tile from the page's top left and
+ *  the inner edge, on a canvas `m` CSS px larger on every side. */
+export async function paintPaper(pg: HTMLElement, dpr: number, m: number): Promise<HTMLCanvasElement> {
+  const cs = getComputedStyle(pg);
+  const w = pg.offsetWidth, h = pg.offsetHeight;
+  const c = document.createElement('canvas');
+  c.width = Math.round((w + 2 * m) * dpr); c.height = Math.round((h + 2 * m) * dpr);
+  const x = c.getContext('2d')!;
+  x.setTransform(dpr, 0, 0, dpr, m * dpr, m * dpr);
+  const sh = shadows(cs.boxShadow);
+  // Outer shadows under the sheet (blur → canvas shadowBlur: both a Gaussian of half the value, in device px).
+  for (const s of sh.filter((s) => !s.inset)) {
+    x.save();
+    x.shadowColor = s.color; x.shadowBlur = s.blur * dpr; x.shadowOffsetX = s.x * dpr; x.shadowOffsetY = s.y * dpr;
+    x.fillStyle = '#000';
+    x.fillRect(-s.spread, -s.spread, w + 2 * s.spread, h + 2 * s.spread);
+    x.restore();
+  }
+  x.clearRect(0, 0, w, h);
+  x.fillStyle = cs.backgroundColor;
+  x.fillRect(0, 0, w, h);
+  const url = /url\("?(.*?)"?\)$/.exec(cs.backgroundImage)?.[1];
+  if (url) {
+    // The tile drawn at the screen's own scale, as the page rasterises it.
+    const t = await image(url);
+    const tw = t.naturalWidth || 280, th = t.naturalHeight || 280;
+    const tile = document.createElement('canvas');
+    tile.width = Math.round(tw * dpr); tile.height = Math.round(th * dpr);
+    tile.getContext('2d')!.drawImage(t, 0, 0, tile.width, tile.height);
+    const pat = x.createPattern(tile, 'repeat')!;
+    pat.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, 0, 0]));
+    x.fillStyle = pat;
+    x.fillRect(0, 0, w, h);
+  }
+  // Inner edges: the shadow of a frame around the sheet, seen only inside it.
+  for (const s of sh.filter((s) => s.inset)) {
+    x.save();
+    x.beginPath(); x.rect(0, 0, w, h); x.clip();
+    x.shadowColor = s.color; x.shadowBlur = s.blur * dpr; x.shadowOffsetX = s.x * dpr; x.shadowOffsetY = s.y * dpr;
+    x.beginPath();
+    const big = s.blur * 3 + 50;
+    x.rect(-big, -big, w + 2 * big, h + 2 * big);
+    x.rect(s.spread, s.spread, w - 2 * s.spread, h - 2 * s.spread);
+    x.fillStyle = '#000';
+    x.fill('evenodd');
+    x.restore();
+  }
+  return c;
+}
+
+/** Where the page puts the baseline inside an element's box (CSS px from its top): a zero-size probe on the
+ *  baseline, measured, taken out again (the engine rounds the line box's metrics its own way). */
+function baseline(el: Element): number {
+  const pr = document.createElement('i');
+  pr.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
+  el.append(pr);
+  const v = pr.getBoundingClientRect().bottom - el.getBoundingClientRect().top;
+  pr.remove();
+  return v;
+}
+let snapDpr = 1;
+/** Text sits on whole device pixels up and down, as the page's own text does. */
+const SNAP = (v: number) => Math.round(v * snapDpr) / snapDpr;
+
+/** Text of an element drawn where the page draws it: right-aligned in its box (the page is right to left), on the
+ *  baseline its line box puts it (half the leading above the ascent). */
+function text(x: CanvasRenderingContext2D, el: Element, at: DOMRect, r: DOMRect, font: string, align: CanvasTextAlign, lead: number) {
+  x.font = font;
+  x.textAlign = align;
+  const base = SNAP(r.top - at.top + lead);
+  const px = align === 'center' ? r.left - at.left + r.width / 2 : r.right - at.left;
+  x.fillText(el.textContent ?? '', px, base);
+}
+
+function roundRect(x: CanvasRenderingContext2D, l: number, t: number, w: number, h: number, r: number) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  x.beginPath();
+  x.roundRect(l, t, w, h, r);
+}
+
+/** One page's ink as the page draws it (its own font, the same glyph codes), with each word's place. */
+export async function paintInk(pg: HTMLElement, dpr: number): Promise<{ canvas: HTMLCanvasElement; words: number[]; bas: number[] }> {
+  const at = pg.getBoundingClientRect();
+  const w = pg.offsetWidth, h = pg.offsetHeight;
+  const sx = at.width / w || 1; // a page caught mid-transform (never scaled, but stay exact)
+  snapDpr = dpr;
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const x = c.getContext('2d')!;
+  x.setTransform(dpr / sx, 0, 0, dpr / sx, 0, 0);
+  x.direction = 'rtl';
+  const cs = getComputedStyle(pg);
+  const ink = cs.color;
+  const words: number[] = [], bas: number[] = [];
+  let wordFont = '', lead = 0;
+  for (const line of pg.querySelectorAll<HTMLElement>('.mp-line')) {
+    const lr = line.getBoundingClientRect();
+    if (line.classList.contains('mp-surah')) {
+      const fr = line.querySelector<HTMLElement>('.surah-frame');
+      if (fr) {
+        const f = getComputedStyle(fr), r = fr.getBoundingClientRect();
+        const l = r.left - at.left, t = r.top - at.top, rad = parseFloat(f.borderTopLeftRadius) || 0;
+        const bw = parseFloat(f.borderTopWidth) || 0, ow = parseFloat(f.outlineWidth) || 0, off = parseFloat(f.outlineOffset) || 0;
+        if (ow && f.outlineStyle !== 'none') {
+          x.strokeStyle = f.outlineColor; x.lineWidth = ow;
+          const e = off + ow / 2;
+          roundRect(x, l - e, t - e, r.width + 2 * e, r.height + 2 * e, rad + e); x.stroke();
+        }
+        x.fillStyle = f.backgroundColor;
+        roundRect(x, l, t, r.width, r.height, rad); x.fill();
+        if (bw && f.borderTopStyle !== 'none') {
+          x.strokeStyle = f.borderTopColor; x.lineWidth = bw;
+          roundRect(x, l + bw / 2, t + bw / 2, r.width - bw, r.height - bw, rad - bw / 2); x.stroke();
+        }
+        const nm = fr.querySelector<HTMLElement>('.surah-name');
+        if (nm) {
+          const n = getComputedStyle(nm);
+          x.fillStyle = n.color;
+          text(x, nm, at, nm.getBoundingClientRect(), `${n.fontSize} ${n.fontFamily}`, 'center', baseline(nm));
+        }
+      }
+      continue;
+    }
+    if (line.classList.contains('mp-basmala')) {
+      bas.push(Number(line.dataset.s) || 0, lr.left - at.left, lr.top - at.top, lr.width, lr.height);
+      const svg = line.querySelector('svg');
+      if (svg) {
+        const r = svg.getBoundingClientRect();
+        const copy = svg.cloneNode(true) as SVGElement;
+        copy.setAttribute('width', String(r.width)); copy.setAttribute('height', String(r.height));
+        copy.style.color = getComputedStyle(svg).color;
+        if (!copy.getAttribute('xmlns')) copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+        // Drawn at the screen's scale from the vector, not stretched from a small picture.
+        const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+        try { const i = await image(src); x.drawImage(i, r.left - at.left, r.top - at.top, r.width, r.height); } catch { /* left out: the phone then shows the page's own */ throw new Error('basmala'); }
+      }
+      continue;
+    }
+    for (const wd of line.querySelectorAll<HTMLElement>('.w')) {
+      if (!wordFont) { const s = getComputedStyle(wd); wordFont = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; lead = baseline(wd); }
+      const r = wd.getBoundingClientRect();
+      x.fillStyle = ink;
+      text(x, wd, at, r, wordFont, 'right', lead);
+      words.push(Number(wd.dataset.s), Number(wd.dataset.a), Number(wd.dataset.p), r.left - at.left, r.top - at.top, r.width, r.height, lr.top - at.top, lr.height);
+    }
+  }
+  for (const mk of pg.querySelectorAll<HTMLElement>('.mp-mark')) {
+    const s = getComputedStyle(mk), r = mk.getBoundingClientRect();
+    x.save();
+    x.globalAlpha = Number(s.opacity) || 1;
+    x.fillStyle = s.backgroundColor;
+    roundRect(x, r.left - at.left, r.top - at.top, r.width, r.height, parseFloat(s.borderTopLeftRadius) || 0); x.fill();
+    x.restore();
+  }
+  return { canvas: c, words, bas };
+}
+
+// ---------- the reader's side
+
+export interface Reader {
+  /** The pages' window (.mushaf-view) and the whole reader (main.mushaf). */
+  view: HTMLElement; area: HTMLElement;
+  page(): number;
+  /** A page laid out and fitted in the strip (not a placeholder), if there is one. */
+  pageEl(p: number): HTMLElement | null;
+  /** The page shows `page` at rest (no slide under way, its sheet in place). */
+  atRest(): boolean;
+  /** The phone landed on `p`. */
+  turned(p: number): void;
+  /** The phone moves sheets now (the reader holds back its own work). */
+  moving(on: boolean): void;
+  playing(): { s: number; a: number; w: number | null } | null;
+  selection(): { surah: number; lo: number; hi: number } | null;
+  count: number;
+}
+
+const GAP = 16; // mushaf.ts W(): a page width plus a small gap between the sheets
+const M = 24; // room around the paper for the sheet's shadow (14 px blur)
+
+export function startNativePages(r: Reader) {
+  let turn = 0, dead = false, failed = 0, last = '', busy = false, queued = false;
+  let paperSig = '';
+  const have = new Map<number, string>(); // page → the picture's version the phone holds
+
+  const dprNow = () => window.devicePixelRatio || 1;
+  const wide = () => document.body.classList.contains('mushaf-wide');
+  /** Nothing lies over the pages: the middle and the edges of the window are the page's own. */
+  function clear(v: DOMRect) {
+    for (const fx of [0.06, 0.5, 0.94]) for (const fy of [0.03, 0.5, 0.97]) {
+      const el = document.elementFromPoint(v.left + v.width * fx, v.top + v.height * fy);
+      if (!el || !r.view.contains(el)) return false;
+    }
+    return true;
+  }
+  function inkSig(pg: HTMLElement, p: number) {
+    const cs = getComputedStyle(pg);
+    return [p, pg.offsetWidth, pg.offsetHeight, dprNow(), pg.style.getPropertyValue('--f'), pg.style.getPropertyValue('--lh'), cs.color, cs.fontFamily,
+      getComputedStyle(document.documentElement).getPropertyValue('--accent'), pg.querySelectorAll('.mp-mark').length,
+      [...pg.querySelectorAll('.mp-mark')].map((m) => (m as HTMLElement).style.top).join(), document.fonts.status].join('|');
+  }
+  function paperSigOf(pg: HTMLElement) {
+    const cs = getComputedStyle(pg);
+    return [pg.offsetWidth, pg.offsetHeight, dprNow(), cs.backgroundColor, cs.boxShadow, cs.backgroundImage.length].join('|');
+  }
+
+  function armNow(): Arm {
+    const v = r.view.getBoundingClientRect();
+    const p = r.page();
+    const pg = r.pageEl(p);
+    const ok = !dead && !wide() && !!pg && r.atRest() && clear(v) && paperSig !== '';
+    const pl = r.playing(), sl = r.selection();
+    const root = pg ?? r.view;
+    const acc = getComputedStyle(root).getPropertyValue('--accent');
+    const area = getComputedStyle(r.area);
+    return {
+      on: ok, page: p, turn, ready: !!pg && r.atRest(),
+      x: v.left, y: v.top, w: v.width, h: v.height, gap: GAP, dpr: dprNow(), count: r.count,
+      keep: [p - 2, p - 1, p, p + 1, p + 2].filter((q) => q >= 1 && q <= r.count),
+      play: pl ? [pl.s, pl.a, pl.w ?? 0] : null,
+      sel: sl ? [sl.surah, sl.lo, sl.hi] : null,
+      colors: {
+        play: argb(acc, 0.13), word: argb(acc), sel: argb(getComputedStyle(root).getPropertyValue('--sel') || 'rgba(0,0,0,.1)'),
+        back: argb(area.backgroundColor), skel: argb(getComputedStyle(root).color, 0.08),
+      },
+      reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    };
+  }
+
+  async function paintOne(): Promise<boolean> {
+    const p = r.page();
+    const cur = r.pageEl(p);
+    if (!cur || wide()) return false;
+    const dpr = dprNow();
+    const ps = paperSigOf(cur);
+    if (ps !== paperSig) {
+      const c = await paintPaper(cur, dpr, M);
+      await send('paper', { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(getComputedStyle(r.area).backgroundColor) });
+      paperSig = ps;
+      return true;
+    }
+    // The page, the next one (the one a reader swipes to), the previous, then two away.
+    for (const q of [p, p + 1, p - 1, p + 2, p - 2]) {
+      const pg = r.pageEl(q);
+      if (!pg) continue;
+      const sig = inkSig(pg, q);
+      if (have.get(q) === sig) continue;
+      if (document.fonts.status !== 'loaded') await document.fonts.ready;
+      const t0 = performance.now();
+      const ink = await paintInk(pg, dpr);
+      if (import.meta.env.DEV) ((globalThis as { __mushafCost?: number[] }).__mushafCost ??= []).push(performance.now() - t0);
+      if (inkSig(pg, q) !== sig) return true; // changed while drawing: again
+      await send('page', { page: q, sig, png: await base64(ink.canvas), w: pg.offsetWidth, h: pg.offsetHeight, dpr, words: ink.words.map(round), bas: ink.bas.map(round) });
+      have.set(q, sig);
+      for (const k of have.keys()) if (Math.abs(k - p) > 2) have.delete(k);
+      return true;
+    }
+    return false;
+  }
+  const round = (n: number) => Math.round(n * 100) / 100;
+
+  async function sync() {
+    if (dead) return;
+    const a = armNow();
+    const s = JSON.stringify(a);
+    if (s !== last) {
+      last = s;
+      // Ready only once the page shown has been painted (two frames: laid out, then on the screen).
+      if (a.ready) await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      if (dead) return;
+      send('arm', a.ready ? { ...armNow(), turn: a.turn } : a).catch(problem);
+    }
+    if (busy) return;
+    busy = true;
+    try {
+      while (!dead) {
+        await breathe();
+        if (!(await paintOne())) break;
+      }
+    } catch (e) { problem(e); } finally { busy = false; }
+  }
+  function queue() { if (queued || dead) return; queued = true; requestAnimationFrame(() => { queued = false; void sync(); }); }
+
+  function problem(e: unknown) {
+    failed++;
+    paperSig = ''; have.clear(); last = '';
+    if (failed > 2) stop(String(e));
+    else queue();
+  }
+  function stop(why?: string) {
+    if (dead) return;
+    dead = true;
+    offs.forEach((f) => f());
+    clearInterval(tick);
+    void send('off', {}).catch(() => {});
+    if (why) void import('../errors').then((m) => m.sentry()).then((S) => S?.captureMessage(`native mushaf off: ${why}`)).catch(() => {});
+  }
+
+  const offs = [
+    on('turn', (e: { page: number; turn: number }) => {
+      if (dead) return;
+      turn = Math.max(turn, e.turn);
+      r.turned(e.page);
+      last = ''; queue();
+    }),
+    on('moving', (e: { on: boolean }) => r.moving(e.on)),
+    on('fail', (e: { error: string }) => stop(`phone: ${e.error}`)),
+  ];
+  // A sheet sliding over the pages moves without changing the reader: look twice a second as well.
+  const tick = window.setInterval(queue, 500);
+  addEventListener('resize', queue);
+  queue();
+
+  return {
+    /** Something on the reader changed (a page laid out, the recitation, the selection, a mark). */
+    changed: queue,
+    stop: () => stop(),
+  };
+}

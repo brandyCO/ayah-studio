@@ -14,6 +14,7 @@ class AyahBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(SpeechPlugin())
         bridge?.registerPluginInstance(HapticPlugin())
         bridge?.registerPluginInstance(StagePlugin())
+        bridge?.registerPluginInstance(MushafPlugin())
         bridge?.registerPluginInstance(DailyPlugin())
         let launch = LaunchPlugin()
         launch.host = self
