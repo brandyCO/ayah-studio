@@ -1520,6 +1520,7 @@ final class StageView: UIView {
         let off = w.scrollView.contentOffset
         // A screen the phone scrolls (ScreenPlugin) lies exactly over the page: its scroll, not the page's.
         if let t = ScreenPlugin.current?.pageTop() { return CGPoint(x: o.x - off.x, y: o.y + t) }
+        if let t = NativeUiPlugin.current?.pageTop() { return CGPoint(x: o.x - off.x, y: o.y + t) } // a kit screen
         return CGPoint(x: o.x - off.x, y: o.y - off.y)
     }
     private func band() -> CGRect {
