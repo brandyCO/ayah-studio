@@ -7,7 +7,10 @@
 import { Ui, uiOn, uiFont, art, colN, row, txt, artN, lookOf, type N, type Grad } from './nativeUi';
 import { argb } from './mushafNative';
 
-interface Bar { el: HTMLElement; sid: string; side: 'top' | 'bottom'; tree(): Promise<N>; on: boolean; taps: HTMLElement[] }
+interface Bar { el: HTMLElement; sid: string; side: 'top' | 'bottom'; tree(): Promise<N>; on: boolean; taps: HTMLElement[]; shown(): boolean }
+
+/** A bar of the page to mirror: its element, the phone's surface id, the edge it slides from, and when it is up. */
+export interface BarSpec { el: HTMLElement; sid: string; side: 'top' | 'bottom'; shown?: () => boolean }
 
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const px = (v: string) => parseFloat(v) || 0;
@@ -16,8 +19,11 @@ let mockArt = false;
 /** The trees as they stand (benches: drawn with mockDraw). */
 export async function readerBarTrees(top: HTMLElement, sel: HTMLElement): Promise<N[]> {
   mockArt = true;
-  return [await titleBar(top).tree(), await selectionBar(sel).tree()];
+  return [await titleBar(top).tree(), await lineBar({ el: sel, sid: 'reader-sel', side: 'bottom' }).tree()];
 }
+
+/** Any bar as the phone draws it (benches). */
+export async function barTree(spec: BarSpec): Promise<N> { mockArt = true; return lineBar(spec).tree(); }
 
 /** An icon as art, in the colour the page gives it, sent once per look. */
 async function icon(el: Element, size: number): Promise<N | null> {
@@ -48,7 +54,8 @@ function gradOf(bgImage: string): Grad | undefined {
 async function button(el: HTMLElement, i: number, o: Partial<N> = {}): Promise<N> {
   const cs = getComputedStyle(el);
   const ic = await icon(el, Math.round(el.querySelector('svg')?.getBoundingClientRect().width || 20));
-  const words = [...el.childNodes].filter((n) => n.nodeType === 3 || (n instanceof HTMLElement && !n.querySelector('svg') && n.tagName !== 'svg')).map((n) => n.textContent ?? '').join('').trim();
+  const spin = !ic && el.querySelector('.spinner'); // starting or buffering: the page spins, the phone shows …
+  const words = spin ? '…' : [...el.childNodes].filter((n) => n.nodeType === 3 || (n instanceof HTMLElement && !n.querySelector('svg') && n.tagName !== 'svg')).map((n) => n.textContent ?? '').join('').trim();
   const g = gradOf(cs.backgroundImage);
   const lk = lookOf(el); // the chunky bottom edge of a `0 Npx 0 colour` shadow
   const bw = px(cs.borderTopWidth);
@@ -76,7 +83,7 @@ function box(el: HTMLElement): Partial<N> {
 
 /** The title bar: back · name over where we are · the actions; the Today lines under it. */
 function titleBar(el: HTMLElement): Bar {
-  const b: Bar = { el, sid: 'reader-top', side: 'top', on: false, taps: [], tree: async () => {
+  const b: Bar = { el, sid: 'reader-top', side: 'top', on: false, taps: [], shown: () => el.classList.contains('show'), tree: async () => {
     b.taps = [];
     const tap = (x: HTMLElement) => b.taps.push(x) - 1;
     const kids: N[] = [];
@@ -108,12 +115,26 @@ function titleBar(el: HTMLElement): Bar {
   return b;
 }
 
-/** The selection bar: ✕ · the reference and reel length · Listen · bookmark · copy, then the chips and Make a reel. */
-function selectionBar(el: HTMLElement): Bar {
-  const b: Bar = { el, sid: 'reader-sel', side: 'bottom', on: false, taps: [], tree: async () => {
+/** One child of a bar: a button as a button, a group holding buttons as a column of its own, anything else its words. */
+async function part(c: HTMLElement, tap: (x: HTMLElement) => number): Promise<N> {
+  const cs = getComputedStyle(c);
+  const grow = px(cs.flexGrow) > 0 || c.classList.contains('sel-label') ? 1 : undefined;
+  if (c.tagName === 'BUTTON' || c.getAttribute('role') === 'button' || c.tagName === 'A') return button(c, tap(c), c.classList.contains('chip') || c.classList.contains('primary') ? { grow: 1 } : {});
+  if (c.querySelector('button, [role=button]')) {
+    const kids: N[] = [];
+    for (const k of [...c.children] as HTMLElement[]) if (k.offsetWidth) kids.push(await part(k, tap));
+    return (cs.flexDirection.startsWith('column') ? colN : row)({ grow, gap: px(cs.rowGap) || px(cs.columnGap), p: [px(cs.paddingTop), px(cs.paddingRight), px(cs.paddingBottom), px(cs.paddingLeft)] }, ...kids);
+  }
+  return txt((c.textContent ?? '').trim(), { grow, z: px(cs.fontSize), wt: Number(cs.fontWeight) || 600, c: argb(cs.color), ln: cs.whiteSpace === 'nowrap' ? 1 : 2 });
+}
+
+/** A bar of buttons (the selection bar, the player): each line as the page lays it out (chips wrap onto rows of their
+ *  own on a phone) is a row, its children left to right as on screen. */
+function lineBar(spec: BarSpec): Bar {
+  const el = spec.el;
+  const b: Bar = { el, sid: spec.sid, side: spec.side, on: false, taps: [], shown: spec.shown ?? (() => el.classList.contains('show')), tree: async () => {
     b.taps = [];
     const tap = (x: HTMLElement) => b.taps.push(x) - 1;
-    // The rows as the page lays them out (the chips wrap onto their own rows on a phone): each rendered line a row.
     const lines = new Map<number, HTMLElement[]>();
     for (const c of [...el.children] as HTMLElement[]) {
       if (!c.offsetWidth) continue;
@@ -125,12 +146,8 @@ function selectionBar(el: HTMLElement): Bar {
     for (const [, cs0] of [...lines].sort((a, b2) => a[0] - b2[0])) {
       cs0.sort((a, b2) => a.offsetLeft - b2.offsetLeft); // left to right on screen; the kit lays rows left to right
       const kids: N[] = [];
-      for (const c of cs0) {
-        const cs = getComputedStyle(c);
-        if (c.classList.contains('sel-label')) kids.push(txt((c.textContent ?? '').trim(), { grow: 1, z: px(cs.fontSize), wt: Number(cs.fontWeight) || 600, c: argb(cs.color), ln: 2 }));
-        else kids.push(await button(c, tap(c), c.classList.contains('chip') || c.classList.contains('primary') ? { grow: 1 } : {}));
-      }
-      rows.push(row({ gap: px(getComputedStyle(el).columnGap) || 10 }, ...kids));
+      for (const c of cs0) kids.push(await part(c, tap));
+      rows.push(row({ gap: px(getComputedStyle(el).columnGap) || 10, al: 'c' }, ...kids));
     }
     return colN({ ...box(el), gap: px(getComputedStyle(el).rowGap) || 10, rtl: false }, ...rows);
   } };
@@ -139,8 +156,14 @@ function selectionBar(el: HTMLElement): Bar {
 
 /** Starts the phone's bars for a reader; returns its stop. Nothing happens without the kit on the phone. */
 export function startReaderBars(top: HTMLElement, sel: HTMLElement): () => void {
+  return startBars([titleBar(top), lineBar({ el: sel, sid: 'reader-sel', side: 'bottom' })]);
+}
+
+/** Starts the phone's drawing of any bars of buttons (the player's, …); returns its stop. */
+export function startNativeBars(specs: BarSpec[]): () => void { return startBars(specs.map(lineBar)); }
+
+function startBars(bars: Bar[]): () => void {
   if (!uiOn()) return () => {};
-  const bars = [titleBar(top), selectionBar(sel)];
   let dead = false, raf = 0;
   const offs: (() => void)[] = [];
   const give = (why: unknown) => {
@@ -160,7 +183,7 @@ export function startReaderBars(top: HTMLElement, sel: HTMLElement): () => void 
     raf = 0;
     if (dead) return;
     for (const b of bars) {
-      const shown = b.el.classList.contains('show');
+      const shown = b.shown();
       if (!shown && !b.on) continue;
       const tree = await b.tree();
       if (dead) return;
@@ -184,11 +207,10 @@ export function startReaderBars(top: HTMLElement, sel: HTMLElement): () => void 
   async function begin() {
     await uiFont();
     if (dead) return;
-    const h = await Ui.addListener('tap', (e: { sid: string; i: number; tap?: string }) => {
+    const h = await Ui.addListener('tap', (e: { sid: string; a?: string; tap?: string }) => {
       const b = bars.find((x) => x.sid === e.sid);
-      if (!b) return;
-      const n = e.tap ? Number(/^rb:(\d+)$/.exec(e.tap)?.[1]) : e.i;
-      b.taps[n]?.click();
+      const n = Number(/^rb:(\d+)$/.exec(e.tap ?? e.a ?? '')?.[1]);
+      if (b && n >= 0) b.taps[n]?.click();
     });
     offs.push(() => h.remove());
     for (const b of bars) {
@@ -197,6 +219,10 @@ export function startReaderBars(top: HTMLElement, sel: HTMLElement): () => void 
       mo.observe(b.el, { attributes: true, attributeFilter: ['class', 'hidden'], childList: true, subtree: true, characterData: true });
       offs.push(() => mo.disconnect());
     }
+    // Bars whose showing depends on the page (the player gives way to the selection bar): watch the body's classes.
+    const bo = new MutationObserver(queue);
+    bo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    offs.push(() => bo.disconnect());
     addEventListener('resize', queue);
     offs.push(() => removeEventListener('resize', queue));
     queue();

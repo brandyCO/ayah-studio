@@ -7,7 +7,7 @@
 import { starButton } from './favStar';
 import { favouritesFirst } from '../data/reciterDownload';
 import { playableUrl } from '../data/keptAudio';
-import { listenGuard } from '../native';
+import { hasPlugin, listenGuard } from '../native';
 import { qdcSurah } from '../data/qdc';
 import { mp3quranSurah } from '../data/mp3quran';
 import { alignedWords } from '../data/alignedWords';
@@ -150,6 +150,10 @@ export function createPlayer(o: PlayerHooks) {
     // More: a reel of what is playing, Night listening, and Report a problem (with what is playing right now).
     h('button', { class: 'icon-btn pl-more', 'aria-label': t('pl.more'), title: t('pl.more'), onclick: () => more() }, '⋯'),
     h('button', { class: 'icon-btn', 'aria-label': 'Stop listening', onclick: () => stop() }, icon('close', 20)));
+  // On the phone the bar is drawn, slid and pressed by the phone's own code (src/native/readerBars.ts); this one stays
+  // laid out unseen and keeps the state and the buttons' logic. It gives way to the selection bar as the page's does.
+  if (hasPlugin('NativeUi')) void import('../native/readerBars').then((m) => m.startNativeBars([{ el: bar, sid: 'player', side: 'bottom',
+    shown: () => bar.classList.contains('show') && !document.body.classList.contains('has-selbar') }]));
 
   // Starting or buffering: a spinner on the play button and "Loading…" (the recording streams).
   let loading = false;
