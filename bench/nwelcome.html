@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native welcome check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<body><div id="app"><div style="padding:60px 16px"><div class="rk-hero-em" style="width:64px;height:64px;margin:auto;background:#eee;border-radius:50%"></div>
+<div class="rk-list"><div class="rk-row" style="height:56px;margin:8px 0;background:#ddd;border-radius:12px"></div><div class="rk-row me" style="height:56px;margin:8px 0;background:#cce;border-radius:12px"></div></div></div></div>
+<script type="module">
+// Welcome to your league as the phone plays it (moment.ts → momentSim.ts): /bench/nwelcome.html?t=N (the league, or
+// none for "not known yet") &ms=M (when the league is there).
+const q = new URLSearchParams(location.search);
+const { installMomentSim } = await import('/src/native/momentSim.ts'); installMomentSim();
+(await import('/src/ui/theme.ts')).applyTheme();
+await import('./nmirror.ts'); await new Promise((r) => setTimeout(r, 1500));
+const { welcomeReveal } = await import('/src/ui/rankWelcome.ts');
+const t = q.has('t') ? Number(q.get('t')) : null;
+let known = t === null ? null : t;
+const done = new Promise((r) => setTimeout(() => { known = Number(q.get('real') ?? t ?? 2); r(); }, Number(q.get('ms') ?? 1000)));
+window.__welcome = welcomeReveal(done, () => known).then(() => { window.__welcomeDone = true; });
+</script></body>

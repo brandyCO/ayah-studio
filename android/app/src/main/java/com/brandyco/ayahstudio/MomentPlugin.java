@@ -159,10 +159,19 @@ public class MomentPlugin extends Plugin {
     public void cue(PluginCall call) {
         final int id = call.getInt("id", 0);
         final String n = call.getString("n", "");
+        final String def = call.getString("def");
+        MomentView.Cue c = null;
+        if (def != null) {
+            try { c = MomentView.parseCue(new org.json.JSONObject(def)); } catch (Exception e) { call.reject("cue " + e); return; }
+        }
+        final MomentView.Cue made = c;
         getActivity().runOnUiThread(() -> {
             if (view != null) {
                 MomentView.Player p = view.scenes.get(id);
-                if (p != null) { p.cue(n, MomentView.clock()); view.kick(); }
+                if (p != null) {
+                    if (made != null) p.s.cues.put(made.n, made);
+                    p.cue(n, MomentView.clock()); view.kick();
+                }
             }
             call.resolve();
         });

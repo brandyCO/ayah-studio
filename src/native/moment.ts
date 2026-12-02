@@ -23,7 +23,7 @@ export interface MomentPlugin {
   /** Plays a scene (JSON of `SceneData`) full screen; its `start` cue begins at once. */
   play(o: { id: number; scene: string }): Promise<void>;
   /** Starts a cue of the playing scene. */
-  cue(o: { id: number; n: string }): Promise<void>;
+  cue(o: { id: number; n: string; def?: string }): Promise<void>;
   /** Fades the scene out over `ms`, then it is gone (event `gone`). */
   end(o: { id: number; ms: number }): Promise<void>;
   /** Forgets pictures. */
@@ -344,12 +344,15 @@ export class Scene {
   /** Builds a cue: `f` runs with the clock at 0; `at()` moves it. */
   cue(n: string, f: (c: this) => void, o: { cancel?: string[]; fin?: boolean } = {}): this {
     const c: NCue = { n, a: [], ev: [], hp: [], go: [], rg: [], cx: o.cancel ?? [], ...(o.fin ? { fin: 1 as const } : {}) };
-    this.data.cues.push(c);
+    const old = this.data.cues.findIndex((x) => x.n === n);
+    if (old >= 0) this.data.cues[old] = c; else this.data.cues.push(c);
     const was = this.cur, wt = this.t;
     this.cur = c; this.t = 0;
     try { f(this); } finally { this.cur = was; this.t = wt; }
     return this;
   }
+  /** The cue named `n` as built (to send one built after the scene began, `Played.cue(n, scene.cueData(n))`). */
+  cueData(n: string): NCue | undefined { return this.data.cues.find((x) => x.n === n); }
   /** Runs `f` with the cue's clock at `ms` (moves recorded inside start then). */
   at(ms: number, f: () => void) { const was = this.t; this.t = was + ms; try { f(); } finally { this.t = was; } }
   ev(ms: number, n: string) { this.cur!.ev.push([this.t + ms, n]); }
@@ -394,8 +397,9 @@ export class Scene {
 }
 
 export interface Played {
-  /** Starts a cue now. */
-  cue(n: string): void;
+  /** Starts a cue now; `def` sends a cue built after the scene began (one that needs what is known only then, such as
+   *  where a card sits once the page behind is laid out), replacing any cue of that name. */
+  cue(n: string, def?: NCue): void;
   /** Fades out and resolves once gone. */
   end(ms?: number): Promise<void>;
 }
@@ -414,7 +418,7 @@ export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Play
   try { await call('play', { id, scene: JSON.stringify(s.data) }); } catch (e) { handlers.delete(id); throw e; }
   let ended = false;
   return {
-    cue(n) { if (!ended) void call('cue', { id, n }).catch(() => {}); },
+    cue(n, def) { if (!ended) void call('cue', { id, n, ...(def ? { def: JSON.stringify(def) } : {}) }).catch(() => {}); },
     end(ms = 260) {
       if (!ended) {
         ended = true;
@@ -425,4 +429,30 @@ export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Play
       return isGone;
     },
   };
+}
+
+/** A CSS colour as #aarrggbb (a solid layer's colour). */
+export function argb(c: string, a = 1): string {
+  const m = alpha(c, 1).match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
+  const h = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
+  return `#${h(a * 255)}${h(m[0])}${h(m[1])}${h(m[2])}`;
+}
+/** #rrggbb / rgb() / hsl() with an alpha, as a canvas colour. */
+export function alpha(c: string, a: number): string {
+  const g = document.createElement('canvas').getContext('2d')!;
+  g.fillStyle = '#000'; g.fillStyle = c;
+  const v = String(g.fillStyle);
+  if (v.startsWith('#')) {
+    const r = parseInt(v.slice(1, 3), 16), gg = parseInt(v.slice(3, 5), 16), b = parseInt(v.slice(5, 7), 16);
+    return `rgba(${r},${gg},${b},${a})`;
+  }
+  if (!v.startsWith('rgb')) {
+    // color(srgb …), oklab(…) and other forms: the colour as painted.
+    g.canvas.width = g.canvas.height = 1;
+    g.fillStyle = v; g.fillRect(0, 0, 1, 1);
+    const d = g.getImageData(0, 0, 1, 1).data;
+    return `rgba(${d[0]},${d[1]},${d[2]},${a})`;
+  }
+  const m = v.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
+  return `rgba(${m[0]},${m[1]},${m[2]},${a})`;
 }

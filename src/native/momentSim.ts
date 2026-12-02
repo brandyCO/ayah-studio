@@ -282,7 +282,12 @@ export function installMomentSim() {
         p.cue(s.start, performance.now());
         kick();
       } else if (k === 'cue') {
-        scenes.get(o.id as number)?.cue(o.n as string, performance.now()); kick();
+        const p = scenes.get(o.id as number);
+        if (p && typeof o.def === 'string') {
+          const c = JSON.parse(o.def) as NCue, at = p.s.cues.findIndex((x) => x.n === c.n);
+          if (at >= 0) p.s.cues[at] = c; else p.s.cues.push(c);
+        }
+        p?.cue(o.n as string, performance.now()); kick();
       } else if (k === 'end') {
         const p = scenes.get(o.id as number);
         if (p) { p.fade = { from: performance.now(), ms: (o.ms as number) || 1 }; kick(); } else listener?.({ id: o.id as number, n: 'gone' });

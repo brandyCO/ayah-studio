@@ -252,6 +252,58 @@ public class MomentView extends View implements Choreographer.FrameCallback {
         try { return Color.parseColor(s); } catch (Exception e) { return 0; }
     }
 
+    /** One cue (also one the page adds while the scene plays: `cue` with its definition). */
+    static Cue parseCue(JSONObject j) throws Exception {
+        Cue c = new Cue();
+        c.n = j.getString("n");
+        JSONArray as = j.getJSONArray("a");
+        c.a = new Anim[as.length()];
+        for (int q = 0; q < as.length(); q++) {
+            JSONObject x = as.getJSONObject(q);
+            Anim a = new Anim();
+            a.l = x.getInt("l"); a.d = Math.max(1, x.optDouble("d", 1)); a.dl = x.optDouble("dl", 0); a.it = x.optInt("it", 1);
+            a.ae = ease(x.optJSONArray("ae")); a.fb = x.optInt("fb", 0) == 1;
+            JSONArray tr = x.getJSONArray("tr");
+            a.tr = new Track[tr.length()];
+            for (int z = 0; z < tr.length(); z++) {
+                JSONObject y = tr.getJSONObject(z);
+                Track t = new Track();
+                t.p = y.getInt("p"); t.t = dArr(y.getJSONArray("t")); t.v = dArr(y.getJSONArray("v"));
+                JSONArray e = y.getJSONArray("e");
+                t.e = new double[e.length()][];
+                for (int w = 0; w < e.length(); w++) t.e[w] = e.isNull(w) ? null : ease(e.optJSONArray(w));
+                t.c0 = y.optInt("c0", 0) == 1; t.c1 = y.optInt("c1", 0) == 1;
+                a.tr[z] = t;
+                a.props |= 1 << t.p;
+            }
+            c.a[q] = a;
+        }
+        JSONArray ev = j.getJSONArray("ev");
+        c.evAt = new double[ev.length()]; c.ev = new String[ev.length()];
+        for (int q = 0; q < ev.length(); q++) { c.evAt[q] = ev.getJSONArray(q).getDouble(0); c.ev[q] = ev.getJSONArray(q).getString(1); }
+        JSONArray hp = j.getJSONArray("hp");
+        c.hpAt = new double[hp.length()]; c.hp = new long[hp.length()][];
+        for (int q = 0; q < hp.length(); q++) {
+            c.hpAt[q] = hp.getJSONArray(q).getDouble(0);
+            JSONArray pt = hp.getJSONArray(q).getJSONArray(1);
+            c.hp[q] = new long[pt.length()];
+            for (int z = 0; z < pt.length(); z++) c.hp[q][z] = pt.getLong(z);
+        }
+        JSONArray go = j.getJSONArray("go");
+        int g = go.length();
+        c.goAt = new double[g]; c.goJit = new double[g]; c.goCue = new String[g]; c.goGroup = new String[g];
+        for (int q = 0; q < g; q++) { JSONArray y = go.getJSONArray(q); c.goAt[q] = y.getDouble(0); c.goCue[q] = y.getString(1); c.goJit[q] = y.optDouble(2, 0); c.goGroup[q] = y.optString(3, ""); }
+        JSONArray rg = j.getJSONArray("rg");
+        int r = rg.length();
+        c.rgAt = new double[r]; c.rgR = new int[r]; c.rgOn = new boolean[r];
+        for (int q = 0; q < r; q++) { JSONArray y = rg.getJSONArray(q); c.rgAt[q] = y.getDouble(0); c.rgR[q] = y.getInt(1); c.rgOn[q] = y.getInt(2) == 1; }
+        JSONArray cx = j.optJSONArray("cx");
+        c.cx = new String[cx == null ? 0 : cx.length()];
+        for (int q = 0; q < c.cx.length; q++) c.cx[q] = cx.getString(q);
+        c.fin = j.optInt("fin", 0) == 1;
+        return c;
+    }
+
     static SceneData parse(String json) throws Exception {
         JSONObject o = new JSONObject(json);
         SceneData s = new SceneData();
@@ -284,57 +336,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
             s.layers[i] = l;
         }
         JSONArray cs = o.getJSONArray("cues");
-        for (int i = 0; i < cs.length(); i++) {
-            JSONObject j = cs.getJSONObject(i);
-            Cue c = new Cue();
-            c.n = j.getString("n");
-            JSONArray as = j.getJSONArray("a");
-            c.a = new Anim[as.length()];
-            for (int q = 0; q < as.length(); q++) {
-                JSONObject x = as.getJSONObject(q);
-                Anim a = new Anim();
-                a.l = x.getInt("l"); a.d = Math.max(1, x.optDouble("d", 1)); a.dl = x.optDouble("dl", 0); a.it = x.optInt("it", 1);
-                a.ae = ease(x.optJSONArray("ae")); a.fb = x.optInt("fb", 0) == 1;
-                JSONArray tr = x.getJSONArray("tr");
-                a.tr = new Track[tr.length()];
-                for (int z = 0; z < tr.length(); z++) {
-                    JSONObject y = tr.getJSONObject(z);
-                    Track t = new Track();
-                    t.p = y.getInt("p"); t.t = dArr(y.getJSONArray("t")); t.v = dArr(y.getJSONArray("v"));
-                    JSONArray e = y.getJSONArray("e");
-                    t.e = new double[e.length()][];
-                    for (int w = 0; w < e.length(); w++) t.e[w] = e.isNull(w) ? null : ease(e.optJSONArray(w));
-                    t.c0 = y.optInt("c0", 0) == 1; t.c1 = y.optInt("c1", 0) == 1;
-                    a.tr[z] = t;
-                    a.props |= 1 << t.p;
-                }
-                c.a[q] = a;
-            }
-            JSONArray ev = j.getJSONArray("ev");
-            c.evAt = new double[ev.length()]; c.ev = new String[ev.length()];
-            for (int q = 0; q < ev.length(); q++) { c.evAt[q] = ev.getJSONArray(q).getDouble(0); c.ev[q] = ev.getJSONArray(q).getString(1); }
-            JSONArray hp = j.getJSONArray("hp");
-            c.hpAt = new double[hp.length()]; c.hp = new long[hp.length()][];
-            for (int q = 0; q < hp.length(); q++) {
-                c.hpAt[q] = hp.getJSONArray(q).getDouble(0);
-                JSONArray pt = hp.getJSONArray(q).getJSONArray(1);
-                c.hp[q] = new long[pt.length()];
-                for (int z = 0; z < pt.length(); z++) c.hp[q][z] = pt.getLong(z);
-            }
-            JSONArray go = j.getJSONArray("go");
-            int g = go.length();
-            c.goAt = new double[g]; c.goJit = new double[g]; c.goCue = new String[g]; c.goGroup = new String[g];
-            for (int q = 0; q < g; q++) { JSONArray y = go.getJSONArray(q); c.goAt[q] = y.getDouble(0); c.goCue[q] = y.getString(1); c.goJit[q] = y.optDouble(2, 0); c.goGroup[q] = y.optString(3, ""); }
-            JSONArray rg = j.getJSONArray("rg");
-            int r = rg.length();
-            c.rgAt = new double[r]; c.rgR = new int[r]; c.rgOn = new boolean[r];
-            for (int q = 0; q < r; q++) { JSONArray y = rg.getJSONArray(q); c.rgAt[q] = y.getDouble(0); c.rgR[q] = y.getInt(1); c.rgOn[q] = y.getInt(2) == 1; }
-            JSONArray cx = j.optJSONArray("cx");
-            c.cx = new String[cx == null ? 0 : cx.length()];
-            for (int q = 0; q < c.cx.length; q++) c.cx[q] = cx.getString(q);
-            c.fin = j.optInt("fin", 0) == 1;
-            s.cues.put(c.n, c);
-        }
+        for (int i = 0; i < cs.length(); i++) { Cue c = parseCue(cs.getJSONObject(i)); s.cues.put(c.n, c); }
         JSONArray rs = o.getJSONArray("regions");
         s.regions = new Region[rs.length()];
         for (int i = 0; i < rs.length(); i++) {

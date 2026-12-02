@@ -15,7 +15,7 @@ import { t } from '../i18n';
 import { sheet, type Shot } from './domPicture';
 import { stageActor, type StageActor } from './stageActor';
 import { stageOn } from './stage';
-import { Scene, drawCanvas, play, ready, svgCanvas, want, type MomentEvent } from './moment';
+import { Scene, alpha, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent } from './moment';
 import './moment.css';
 
 export interface ChestCtx {
@@ -656,23 +656,4 @@ async function build(c: ChestCtx, me: StageActor | null, SC: number, hold: { clo
   holdPage(true);
   await done;
   return true;
-}
-
-/** A CSS colour as #aarrggbb (a solid layer's colour). */
-function argb(c: string, a = 1): string {
-  const m = alpha(c, 1).match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
-  const h = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
-  return `#${h(a * 255)}${h(m[0])}${h(m[1])}${h(m[2])}`;
-}
-/** #rrggbb / rgb() / hsl() with an alpha, as a canvas colour. */
-function alpha(c: string, a: number): string {
-  const g = document.createElement('canvas').getContext('2d')!;
-  g.fillStyle = '#000'; g.fillStyle = c;
-  const v = String(g.fillStyle);
-  if (v.startsWith('#')) {
-    const r = parseInt(v.slice(1, 3), 16), gg = parseInt(v.slice(3, 5), 16), b = parseInt(v.slice(5, 7), 16);
-    return `rgba(${r},${gg},${b},${a})`;
-  }
-  const m = v.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0];
-  return `rgba(${m[0]},${m[1]},${m[2]},${a})`;
 }

@@ -55,6 +55,34 @@ func momentColor(_ s: String?) -> UIColor {
     return UIColor(red: CGFloat((n >> 16) & 255) / 255, green: CGFloat((n >> 8) & 255) / 255, blue: CGFloat(n & 255) / 255, alpha: 1)
 }
 
+/// One cue of a scene (also one sent while the scene plays).
+func momentParseCue(_ j: [String: Any]) -> MomentCue {
+    let c = MomentCue()
+    c.n = j["n"] as? String ?? ""
+    for x in j["a"] as? [[String: Any]] ?? [] {
+        let a = MomentAnim()
+        a.l = Int(dbl(x["l"])); a.d = max(1, dbl(x["d"])); a.dl = dbl(x["dl"]); a.it = x["it"] == nil ? 1 : Int(dbl(x["it"]))
+        a.ae = ease(x["ae"]); a.fb = dbl(x["fb"]) == 1
+        for y in x["tr"] as? [[String: Any]] ?? [] {
+            let t = MomentTrack()
+            t.p = Int(dbl(y["p"])); t.t = dbls(y["t"]); t.v = dbls(y["v"])
+            t.e = (y["e"] as? [Any] ?? []).map { ease($0) }
+            t.c0 = dbl(y["c0"]) == 1; t.c1 = dbl(y["c1"]) == 1
+            a.tr.append(t); a.props |= 1 << t.p
+        }
+        c.a.append(a)
+    }
+    for e in j["ev"] as? [[Any]] ?? [] where e.count >= 2 { c.ev.append((dbl(e[0]), e[1] as? String ?? "")) }
+    for e in j["hp"] as? [[Any]] ?? [] where e.count >= 2 { c.hp.append((dbl(e[0]), dbls(e[1]))) }
+    for e in j["go"] as? [[Any]] ?? [] where e.count >= 2 {
+        c.go.append((dbl(e[0]), e[1] as? String ?? "", e.count > 2 ? dbl(e[2]) : 0, e.count > 3 ? (e[3] as? String ?? "") : ""))
+    }
+    for e in j["rg"] as? [[Any]] ?? [] where e.count >= 3 { c.rg.append((dbl(e[0]), Int(dbl(e[1])), dbl(e[2]) == 1)) }
+    c.cx = j["cx"] as? [String] ?? []
+    c.fin = dbl(j["fin"]) == 1
+    return c
+}
+
 func momentParse(_ json: String) -> MomentScene? {
     guard let data = json.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
     let s = MomentScene()
@@ -87,32 +115,7 @@ func momentParse(_ json: String) -> MomentScene? {
         }
         s.layers.append(l)
     }
-    for j in o["cues"] as? [[String: Any]] ?? [] {
-        let c = MomentCue()
-        c.n = j["n"] as? String ?? ""
-        for x in j["a"] as? [[String: Any]] ?? [] {
-            let a = MomentAnim()
-            a.l = Int(dbl(x["l"])); a.d = max(1, dbl(x["d"])); a.dl = dbl(x["dl"]); a.it = x["it"] == nil ? 1 : Int(dbl(x["it"]))
-            a.ae = ease(x["ae"]); a.fb = dbl(x["fb"]) == 1
-            for y in x["tr"] as? [[String: Any]] ?? [] {
-                let t = MomentTrack()
-                t.p = Int(dbl(y["p"])); t.t = dbls(y["t"]); t.v = dbls(y["v"])
-                t.e = (y["e"] as? [Any] ?? []).map { ease($0) }
-                t.c0 = dbl(y["c0"]) == 1; t.c1 = dbl(y["c1"]) == 1
-                a.tr.append(t); a.props |= 1 << t.p
-            }
-            c.a.append(a)
-        }
-        for e in j["ev"] as? [[Any]] ?? [] where e.count >= 2 { c.ev.append((dbl(e[0]), e[1] as? String ?? "")) }
-        for e in j["hp"] as? [[Any]] ?? [] where e.count >= 2 { c.hp.append((dbl(e[0]), dbls(e[1]))) }
-        for e in j["go"] as? [[Any]] ?? [] where e.count >= 2 {
-            c.go.append((dbl(e[0]), e[1] as? String ?? "", e.count > 2 ? dbl(e[2]) : 0, e.count > 3 ? (e[3] as? String ?? "") : ""))
-        }
-        for e in j["rg"] as? [[Any]] ?? [] where e.count >= 3 { c.rg.append((dbl(e[0]), Int(dbl(e[1])), dbl(e[2]) == 1)) }
-        c.cx = j["cx"] as? [String] ?? []
-        c.fin = dbl(j["fin"]) == 1
-        s.cues[c.n] = c
-    }
+    for j in o["cues"] as? [[String: Any]] ?? [] { let c = momentParseCue(j); s.cues[c.n] = c }
     for j in o["regions"] as? [[String: Any]] ?? [] {
         let g = MomentRegion()
         let r = dbls(j["r"]); if r.count == 4 { g.r = r.map { CGFloat($0) } }
@@ -630,8 +633,15 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
     }
     @objc func cue(_ call: CAPPluginCall) {
         let id = call.getInt("id") ?? 0, n = call.getString("n") ?? ""
+        var made: MomentCue? = nil
+        if let def = call.getString("def"), let d = def.data(using: .utf8), let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any] {
+            made = momentParseCue(j)
+        }
         DispatchQueue.main.async {
-            if let v = self.view, let p = v.scenes[id] { p.cue(n, MomentView.now()); v.kick() }
+            if let v = self.view, let p = v.scenes[id] {
+                if let c = made { p.s.cues[c.n] = c }
+                p.cue(n, MomentView.now()); v.kick()
+            }
             call.resolve()
         }
     }
