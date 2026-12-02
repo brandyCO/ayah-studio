@@ -1020,6 +1020,113 @@ final class StageFly {
     }
 }
 
+// ---------- the native tab bar (ShellBar.java, src/native/shellBar.ts): the page's bar from its pictures, pressed,
+// hopping and sliding with Core Animation; it takes a touch only on a button, everything else goes to the page.
+final class ShellBar: UIView {
+    final class Item { var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, hy: CGFloat = 0; var off: CGImage?, on: CGImage?; let layer = CALayer() }
+    private var items: [Item] = []
+    private let bgLayer = CALayer(), holder = CALayer()
+    private var bw: CGFloat = 0, bh: CGFloat = 0, by: CGFloat = 0
+    private var reduce = false, hidden = false, active = -1, pressed = -1
+    var onTap: ((Int) -> Void)?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false; backgroundColor = .clear
+        isAccessibilityElement = false; accessibilityElementsHidden = true
+        layer.addSublayer(holder)
+        holder.addSublayer(bgLayer)
+    }
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    func set(bg: CGImage, items: [Item], w: CGFloat, h: CGFloat, y: CGFloat, reduce: Bool) {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        self.items.forEach { $0.layer.removeFromSuperlayer() }
+        self.items = items; bw = w; bh = h; by = y; self.reduce = reduce
+        holder.frame = CGRect(x: 0, y: y, width: w, height: h)
+        bgLayer.frame = holder.bounds; bgLayer.contents = bg
+        for (i, it) in items.enumerated() {
+            it.layer.anchorPoint = CGPoint(x: 0.5, y: 1) // about the bottom middle, like the page's transform-origin
+            it.layer.frame = CGRect(x: it.x, y: it.y, width: it.w, height: it.h)
+            it.layer.contents = i == active ? it.on : it.off
+            holder.addSublayer(it.layer)
+        }
+        holder.transform = CATransform3DMakeTranslation(0, hidden ? bh + 48 : 0, 0)
+        CATransaction.commit()
+        isHidden = false
+    }
+
+    func state(active: Int, hidden: Bool, hop: Bool) {
+        isHidden = false
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        for (i, it) in items.enumerated() { it.layer.contents = i == active ? it.on : it.off }
+        CATransaction.commit()
+        if hidden != self.hidden {
+            self.hidden = hidden
+            let a = CABasicAnimation(keyPath: "transform.translation.y")
+            a.fromValue = holder.presentation()?.value(forKeyPath: "transform.translation.y") ?? 0
+            a.toValue = hidden ? bh + 48 : 0
+            a.duration = 0.2; a.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            holder.transform = CATransform3DMakeTranslation(0, hidden ? bh + 48 : 0, 0)
+            holder.add(a, forKey: "slide")
+        }
+        if hop && active >= 0 && active < items.count && active != self.active && !reduce {
+            // styles.css tab-hop (.5 s): squashed tall, up 7 px, wide and low, settle.
+            let k = CAKeyframeAnimation(keyPath: "transform")
+            k.values = [CATransform3DMakeScale(0.8, 1.15, 1), CATransform3DMakeTranslation(0, -7, 0), CATransform3DMakeScale(1.12, 0.88, 1), CATransform3DIdentity].map { NSValue(caTransform3D: $0) }
+            k.keyTimes = [0, 0.35, 0.6, 1]
+            k.duration = 0.5
+            k.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(controlPoints: 0.34, 1.56, 0.64, 1)]
+            items[active].layer.add(k, forKey: "hop")
+        }
+        self.active = active
+    }
+
+    func off() { isHidden = true; pressed = -1 }
+
+    private func hit(_ p: CGPoint) -> Int {
+        if isHidden || hidden { return -1 }
+        for (i, it) in items.enumerated() {
+            let r = CGRect(x: it.x, y: by + it.y + it.hy, width: it.w, height: it.h - it.hy)
+            if r.contains(p) { return i }
+        }
+        return -1
+    }
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { hit(point) >= 0 ? self : nil }
+
+    private func press(_ i: Int, _ down: Bool) {
+        guard i >= 0 && i < items.count else { return }
+        let l = items[i].layer
+        let from = l.presentation()?.value(forKeyPath: "transform.scale") ?? 1
+        let to: CGFloat = down ? 0.95 : 1
+        let a: CABasicAnimation
+        if down { a = CABasicAnimation(keyPath: "transform.scale"); a.duration = 0.1; a.timingFunction = CAMediaTimingFunction(name: .easeOut) }
+        else { let s = CASpringAnimation(keyPath: "transform.scale"); s.damping = 12; s.stiffness = 300; s.duration = s.settlingDuration; a = s }
+        a.fromValue = from; a.toValue = to
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        l.transform = CATransform3DMakeScale(to, to, 1)
+        CATransaction.commit()
+        l.add(a, forKey: "press")
+    }
+
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) {
+        guard let p = t.first?.location(in: self) else { return }
+        pressed = hit(p); press(pressed, true)
+    }
+    override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) {
+        guard pressed >= 0, let p = t.first?.location(in: self) else { return }
+        let inside = hit(p) == pressed
+        if inside != (items[pressed].layer.transform.m11 < 1) { press(pressed, inside) }
+    }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) {
+        let i = pressed; pressed = -1
+        guard i >= 0 else { return }
+        press(i, false)
+        if let p = t.first?.location(in: self), hit(p) == i { onTap?(i) }
+    }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { press(pressed, false); pressed = -1 }
+}
+
 // ---------- the view: see-through, never touched, drawn only while something is on it
 final class StageView: UIView {
     var figures: [Int: StageBendy] = [:]
@@ -1121,6 +1228,9 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "sparks", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "sparksDo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fly", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "bar", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "barState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "barOff", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveOpening", returnType: CAPPluginReturnPromise),
     ]
@@ -1144,7 +1254,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
     /// The page's CSS pixels are the web view's points: [x, y, w, h] in the stage.
-    private func place(_ s: StageView, _ r: [String: Any]) -> CGRect {
+    private func place(_ s: UIView, _ r: [String: Any]) -> CGRect {
         let o = bridge?.webView.map { $0.convert(CGPoint.zero, to: s) } ?? .zero
         let inset = bridge?.webView?.scrollView.adjustedContentInset ?? .zero
         return CGRect(x: num(r["x"]) + o.x + inset.left, y: num(r["y"]) + o.y + inset.top, width: num(r["w"]), height: num(r["h"]))
@@ -1273,6 +1383,58 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
             let o = self.place(s, ["x": 0, "y": 0, "w": 0, "h": 0])
             s.flies.append(StageFly(x0, y0, x1, y1, n, core: core, mid: mid, edge: edge, origin: o.origin, view: s.bounds, now: now))
         }
+    }
+
+    // ---------- the native tab bar (src/native/shellBar.ts)
+    private var bar: ShellBar?
+    private func barView() -> ShellBar? {
+        if let b = bar, b.superview != nil { return b }
+        guard let web = bridge?.webView, let parent = web.superview else { return nil }
+        let b = ShellBar(frame: parent.bounds)
+        b.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        b.onTap = { [weak self] i in self?.notifyListeners("barTap", data: ["i": i]) }
+        // Above the page and the stage (characters never draw over the bar).
+        if let s = stage, s.superview === parent { parent.insertSubview(b, aboveSubview: s) } else { parent.insertSubview(b, aboveSubview: web) }
+        bar = b
+        return b
+    }
+    private static func png(_ b64: String?) -> CGImage? {
+        guard let b = b64, let d = Data(base64Encoded: b, options: .ignoreUnknownCharacters) else { return nil }
+        return UIImage(data: d)?.cgImage
+    }
+
+    /// The bar's pictures and places (decoded off the main thread).
+    @objc func bar(_ call: CAPPluginCall) {
+        let w = CGFloat(call.getDouble("w") ?? 0), h = CGFloat(call.getDouble("h") ?? 0), y = CGFloat(call.getDouble("y") ?? 0)
+        let reduce = call.getBool("reduce") ?? false
+        let bgS = call.getString("bg"), list = call.getArray("items") ?? []
+        work.async {
+            guard let bg = StagePlugin.png(bgS) else { call.reject("no picture"); return }
+            var items: [ShellBar.Item] = []
+            for x in list {
+                guard let o = x as? [String: Any] else { continue }
+                let it = ShellBar.Item()
+                it.x = num(o["x"]); it.y = num(o["y"]); it.w = num(o["w"]); it.h = num(o["h"]); it.hy = num(o["hy"])
+                it.off = StagePlugin.png(o["off"] as? String); it.on = StagePlugin.png(o["on"] as? String)
+                items.append(it)
+            }
+            DispatchQueue.main.async {
+                guard let b = self.barView() else { call.reject("no page"); return }
+                // The page's CSS pixels are the web view's points.
+                let o = self.place(b, ["x": 0, "y": y, "w": 0, "h": 0])
+                b.set(bg: bg, items: items, w: w, h: h, y: o.minY, reduce: reduce)
+                call.resolve()
+            }
+        }
+    }
+
+    @objc func barState(_ call: CAPPluginCall) {
+        let active = call.getInt("active") ?? -1, hidden = call.getBool("hidden") ?? false, hop = call.getBool("hop") ?? false
+        DispatchQueue.main.async { self.barView()?.state(active: active, hidden: hidden, hop: hop); call.resolve() }
+    }
+
+    @objc func barOff(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { self.bar?.off(); call.resolve() }
     }
 
     /// The reward moments' particles (src/ui/sparks.ts): their box, colours (#aarrggbb) and whether light.

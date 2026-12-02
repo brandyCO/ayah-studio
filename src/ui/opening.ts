@@ -22,6 +22,9 @@ export function playOpening(firstScreen: Promise<unknown> = Promise.resolve()): 
     .then(() => Promise.race([Launch.ready().catch(() => {}), wait(6000)]))
     .then(() => wait(60))
     .then(() => {
+      // The phone draws the tab bar (src/native/shellBar.ts) once the first screen is up.
+      const bar = () => void import('../native/shellBar').then((m) => m.startShellBar()).catch(() => {});
+      if ('requestIdleCallback' in window) requestIdleCallback(bar, { timeout: 2000 }); else setTimeout(bar, 500);
       // The next start plays the opening live with this user's character (src/native/openingPack.ts), once the app
       // has settled.
       setTimeout(() => {

@@ -1,0 +1,164 @@
+// The native tab bar (going native, owner 2026-12-02: "everything else transition it"; phase 3, the app's frame).
+// The phone draws the bottom bar itself (Android ShellBar.java, iPhone ShellBar in StagePlugin.swift): it stays put
+// while screens change under it, presses and hops on the phone's own animation clock, and slides with the mushaf's
+// bars. The page keeps the bar it always drew (tabs.ts), see-through but in place, so every word, language, dot,
+// handler, screen reader label and the guide's measurements stay the page's own; its pictures (domPicture.ts) are
+// what the phone shows, and a tap on the phone's bar clicks the page's button. Whenever anything lies over the bar
+// (a sheet, a dialog, the guide, the player) or the phone cannot draw it, the page's own bar shows again.
+import { ask, call, dpr, listen, stageOn } from './stage';
+import { picture } from './domPicture';
+
+const TOP = 40; // CSS px above the bar for what reaches out of it (Create's raised disc and its glow)
+const HIDE = 'nb-hide';
+
+interface Btn { x: number; y: number; w: number; h: number; hy: number; off: string; on: string; label: string }
+let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1;
+// Pictures already made, by look (a theme or language switched back, a dot coming and going): the last few kept.
+const made = new Map<string, Awaited<ReturnType<typeof paint>>>();
+let cur: HTMLElement | null = null;
+
+/** The bar on the screen being shown (not a kept or warmed tab screen), when it is laid out. */
+function visibleBar(): HTMLElement | null {
+  for (const n of document.querySelectorAll<HTMLElement>('nav.tabbar')) {
+    if (n.closest('.screen-kept, .screen-warm')) continue;
+    if (!n.getClientRects().length || getComputedStyle(n).display === 'none') continue;
+    return n;
+  }
+  return null;
+}
+
+/** Whether the mushaf's bar is put away (tabs.ts / styles.css `.tabbar.auto`). */
+function hiddenNow(n: HTMLElement) {
+  const b = document.body.classList;
+  return n.classList.contains('auto') && (b.contains('has-selbar') || !(b.contains('tabs-up') || b.contains('tabs-up-guide')));
+}
+
+/** Nothing lies over the bar's buttons (hit testing ignores the page bar's opacity). */
+function clear(n: HTMLElement) {
+  if (hiddenNow(n)) return true;
+  // Tested where the bar is now; a point still below the screen (the bar sliding in) is nothing to cover.
+  for (const b of n.querySelectorAll<HTMLElement>('.tab-btn')) {
+    const r = b.getBoundingClientRect(), y = r.top + r.height * 0.7;
+    if (y >= innerHeight - 1) continue;
+    const at = document.elementFromPoint(r.left + r.width / 2, y);
+    if (!at || !n.contains(at)) { if (import.meta.env.DEV) (globalThis as { __nbCover?: string }).__nbCover = at ? `${at.tagName}.${at.className}` : 'none'; return false; }
+  }
+  return true;
+}
+
+const buttons = (n: HTMLElement) => [...n.querySelectorAll<HTMLElement>('.tab-btn')];
+const SHOWN = ['easy', 'calm', 'lite'];
+const look = (n: HTMLElement) => {
+  const d = document.documentElement;
+  return [d.lang, d.dir, d.dataset.theme, SHOWN.filter((c) => d.classList.contains(c)).join(' '), matchMedia('(prefers-color-scheme: dark)').matches,
+    innerWidth, dpr(), n.getBoundingClientRect().height,
+    ...buttons(n).map((b) => [...b.classList].filter((c) => c !== 'hop' && c !== 'on').sort().join(' ') + (b.querySelector('img')?.getAttribute('src')?.length ?? 0) + b.textContent)].join('|');
+};
+
+/** Pictures of each button off and on, the bar behind them, as the page draws them now. */
+async function paint(n: HTMLElement) {
+  const s = dpr(), nr = n.getBoundingClientRect();
+  const root = { position: 'static', transform: 'none', opacity: '1', visibility: 'visible' } as Partial<CSSStyleDeclaration>;
+  const list = buttons(n);
+  const was = list.map((b) => b.className);
+  const items: Btn[] = [];
+  n.classList.add('nb-paint'); // no transitions: each state is read at its end, not on its way there
+  try {
+    list.forEach((b) => b.classList.remove('hop'));
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i], r = b.getBoundingClientRect();
+      const one = async (on: boolean) => {
+        list.forEach((x, j) => x.classList.toggle('on', on && j === i));
+        return (await picture(b, r.width, r.height + TOP, s, { type: 'image/png', top: TOP, root: { ...root, scale: 'none' } as never })).split(',')[1];
+      };
+      // Where taps start, from the picture's top: the button, or Create's raised disc.
+      const disc = b.querySelector('.fab-disc')?.getBoundingClientRect();
+      const hy = disc ? Math.max(0, disc.top - r.top + TOP) : TOP;
+      items.push({ x: r.left - nr.left, y: r.top - nr.top - TOP, w: r.width, h: r.height + TOP, hy, off: await one(false), on: await one(true), label: b.textContent ?? '' });
+    }
+  } finally { list.forEach((b, j) => { b.className = was[j]; }); }
+  void n.offsetWidth;
+  // The bar itself without its buttons.
+  list.forEach((b) => { b.style.visibility = 'hidden'; });
+  let bg = '';
+  try { bg = (await picture(n, nr.width, nr.height, s, { type: 'image/png', root })).split(',')[1]; }
+  finally { list.forEach((b) => { b.style.visibility = ''; }); n.classList.remove('nb-paint'); }
+  // Where it rests (the mushaf's bar may be slid away right now).
+  return { items, bg, w: nr.width, h: nr.height, y: innerHeight - nr.height };
+}
+
+function show(on: boolean) {
+  document.documentElement.classList.toggle('nbar', on);
+  if (!on) { cur?.classList.remove(HIDE); cur = null; }
+}
+
+async function sync() {
+  if (busy) return;
+  const n = visibleBar();
+  if (!n || !clear(n)) {
+    if (live) { live = false; call('barOff', {}); }
+    show(false);
+    return;
+  }
+  const s = look(n);
+  if (import.meta.env.DEV) (globalThis as { __nbSig?: string[] }).__nbSig = [...((globalThis as { __nbSig?: string[] }).__nbSig ?? []), s].slice(-6);
+  if (s !== sig) {
+    busy = true;
+    try {
+      let p = made.get(s);
+      if (!p) {
+        p = await paint(n);
+        if (visibleBar() !== n) return; // the screen changed while painting: look again
+        made.set(s, p);
+        if (made.size > 4) made.delete(made.keys().next().value!);
+      }
+      await ask('bar', { ...p, dpr: dpr(), rtl: document.documentElement.dir === 'rtl', reduce: matchMedia('(prefers-reduced-motion: reduce)').matches });
+      sig = s; shownSig = '';
+    } catch { failed++; sig = ''; if (failed > 2) stop(); return; }
+    finally { busy = false; queue(); }
+  }
+  const active = buttons(n).findIndex((b) => b.classList.contains('on'));
+  const st = `${active}|${hiddenNow(n)}`;
+  if (st !== shownSig || !live) {
+    const hop = live && lastActive >= 0 && lastActive !== active;
+    lastActive = active;
+    call('barState', { active, hidden: hiddenNow(n), hop });
+    shownSig = st;
+  }
+  live = true;
+  if (cur !== n) { cur?.classList.remove(HIDE); cur = n; }
+  n.classList.add(HIDE);
+  show(true);
+}
+
+let queued = false, mo: MutationObserver | null = null, tick = 0;
+function queue() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; void sync(); }); }
+function stop() {
+  mo?.disconnect(); mo = null; clearInterval(tick);
+  live = false; call('barOff', {}); show(false);
+}
+
+/** Starts the native bar where the phone can draw it (stage.ts `stageOn()`). */
+export function startShellBar() {
+  if (mo || !stageOn()) return;
+  listen('barTap', (e) => {
+    const n = visibleBar();
+    if (n) buttons(n)[e.i]?.click();
+  });
+  // Only what can move, cover or change the bar: the page's top levels, dialogs, the bars' own classes.
+  mo = new MutationObserver((recs) => {
+    for (const r of recs) {
+      const t = r.target as Element;
+      if (r.type === 'childList' ? (t === document.body || t.id === 'app' || t.classList?.contains('screen'))
+        : (t === document.body || t === document.documentElement || t.tagName === 'DIALOG' || t.tagName === 'NAV' || t.classList.contains('tab-btn') || !!t.closest?.('.tab-btn'))) { queue(); return; }
+    }
+  });
+  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open', 'style', 'src'] });
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'lang', 'dir', 'data-theme'] });
+  addEventListener('resize', queue);
+  addEventListener('hashchange', queue);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', queue);
+  // A sheet sliding over the bar moves without changing the page's tree: look twice a second as well.
+  tick = window.setInterval(queue, 500);
+  queue();
+}

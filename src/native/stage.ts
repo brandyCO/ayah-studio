@@ -3,7 +3,7 @@
 // draws the characters and the streak flame itself, on the phone's own processor and graphics chip, where the page has
 // left an empty place for them. Taps go through it to the page. The page keeps every word, button and language; only
 // the moving pictures are drawn natively. Off in Device check (to compare); on the web the page draws them as before.
-import { registerPlugin } from '@capacitor/core';
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { hasPlugin } from '../native';
 import { feature } from '../features';
 
@@ -43,6 +43,14 @@ export interface StagePlugin {
   sparksDo(o: { id: number; a: 'burst' | 'motes' | 'off'; x?: number; y?: number; n?: number; power?: number; on?: boolean; ms?: number }): Promise<void>;
   /** The claimed Light flying into the counter (celebrate.ts flyLight), CSS pixels of the page, colours #aarrggbb. */
   fly(o: { x0: number; y0: number; x1: number; y1: number; n: number; dpr: number; core: string; mid: string; edge: string }): Promise<void>;
+  /** The native tab bar (shellBar.ts): the bar's picture, each button's picture off and on (PNG base64, placed in CSS
+   *  px from the bar's top left, `y` may be above it), the bar's size; replaces what was there. */
+  bar(o: { bg: string; w: number; h: number; y: number; dpr: number; rtl: boolean; reduce: boolean; items: { x: number; y: number; w: number; h: number; hy: number; off: string; on: string; label: string }[] }): Promise<void>;
+  /** Which button is on, whether the bar is put away (it slides), whether the new one hops. */
+  barState(o: { active: number; hidden: boolean; hop: boolean }): Promise<void>;
+  /** The page's own bar shows again (something over it, another screen): the phone's goes. */
+  barOff(o: Record<string, never>): Promise<void>;
+  addListener(e: 'barTap', f: (e: { i: number }) => void): Promise<PluginListenerHandle>;
   /** Keeps the live opening's pack (openingPack.ts). */
   saveOpening(o: { pack: string }): Promise<void>;
   /** The native frames since the last call (the smoothness meter). */
@@ -74,6 +82,19 @@ export function call<K extends keyof StagePlugin>(k: K, o: Parameters<StagePlugi
   const mock = (globalThis as { __stage?: (k: string, o: unknown) => void }).__stage; // bench/stage.html
   if (mock) { mock(k, o); return; }
   try { void (Stage[k] as (x: unknown) => Promise<unknown>)(o).catch(() => {}); } catch { /* no plugin */ }
+}
+
+/** A call whose answer matters (it rejects when the phone could not do it); the bench's stand-in answers at once. */
+export function ask<K extends keyof StagePlugin>(k: K, o: Parameters<StagePlugin[K]>[0]): Promise<unknown> {
+  const mock = (globalThis as { __stage?: (k: string, o: unknown) => void }).__stage;
+  if (mock) { mock(k, o); return Promise.resolve(); }
+  return (Stage[k] as (x: unknown) => Promise<unknown>)(o);
+}
+/** An event from the phone (the bench's stand-in keeps the handler in `__stageOn`). */
+export function listen(e: 'barTap', f: (e: { i: number }) => void) {
+  const g = globalThis as { __stage?: unknown; __stageOn?: Record<string, (e: unknown) => void> };
+  if (g.__stage) { (g.__stageOn ??= {})[e] = f as (e: unknown) => void; return; }
+  void Stage.addListener(e, f).catch(() => {});
 }
 
 /** Where an element is on the page, in CSS pixels. */

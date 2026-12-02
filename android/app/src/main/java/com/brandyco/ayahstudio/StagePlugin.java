@@ -228,6 +228,69 @@ public class StagePlugin extends Plugin {
     }
     private static int col(String c) { try { return Color.parseColor(c == null ? "#ffffffff" : c); } catch (Exception e) { return Color.WHITE; } }
 
+    // ---------- the native tab bar (src/native/shellBar.ts, ShellBar.java)
+    private ShellBar bar;
+    private ShellBar barView() {
+        if (bar != null && bar.getParent() != null) return bar;
+        WebView web = getBridge().getWebView();
+        if (web == null || !(web.getParent() instanceof ViewGroup)) return null;
+        ViewGroup parent = (ViewGroup) web.getParent();
+        bar = new ShellBar(getContext());
+        bar.onTap = (i) -> { JSObject o = new JSObject(); o.put("i", i); notifyListeners("barTap", o); };
+        // Above the page and the stage (characters never draw over the bar).
+        int at = stage != null && stage.getParent() == parent ? parent.indexOfChild(stage) + 1 : parent.indexOfChild(web) + 1;
+        parent.addView(bar, at, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return bar;
+    }
+    private static android.graphics.Bitmap png(String b64) {
+        if (b64 == null || b64.isEmpty()) return null;
+        byte[] d = android.util.Base64.decode(b64, android.util.Base64.DEFAULT);
+        return android.graphics.BitmapFactory.decodeByteArray(d, 0, d.length);
+    }
+
+    /** The bar's pictures and places (decoded here, off the main thread). */
+    @PluginMethod
+    public void bar(PluginCall call) {
+        float dpr = call.getFloat("dpr", 1f), w = call.getFloat("w", 0f), h = call.getFloat("h", 0f), y = call.getFloat("y", 0f);
+        boolean reduce = Boolean.TRUE.equals(call.getBoolean("reduce", false));
+        android.graphics.Bitmap bg = png(call.getString("bg"));
+        JSArray list = call.getArray("items");
+        int n = list == null ? 0 : list.length();
+        ShellBar.Item[] items = new ShellBar.Item[n];
+        for (int i = 0; i < n; i++) {
+            JSONObject o = list.optJSONObject(i);
+            ShellBar.Item it = new ShellBar.Item();
+            if (o != null) {
+                it.x = (float) o.optDouble("x"); it.y = (float) o.optDouble("y"); it.w = (float) o.optDouble("w"); it.h = (float) o.optDouble("h");
+                it.hy = (float) o.optDouble("hy"); it.label = o.optString("label");
+                it.off = png(o.optString("off")); it.on = png(o.optString("on"));
+            }
+            items[i] = it;
+        }
+        if (bg == null) { call.reject("no picture"); return; }
+        getActivity().runOnUiThread(() -> {
+            ShellBar b = barView();
+            if (b == null) { call.reject("no page"); return; }
+            int[] a = new int[2], c = new int[2];
+            getBridge().getWebView().getLocationInWindow(a);
+            b.getLocationInWindow(c);
+            b.set(bg, items, w, h, y + (a[1] - c[1]) / dpr, dpr, reduce);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void barState(PluginCall call) {
+        int active = call.getInt("active", -1);
+        boolean hidden = Boolean.TRUE.equals(call.getBoolean("hidden", false)), hop = Boolean.TRUE.equals(call.getBoolean("hop", false));
+        getActivity().runOnUiThread(() -> { ShellBar b = barView(); if (b != null) b.state(active, hidden, hop); call.resolve(); });
+    }
+
+    @PluginMethod
+    public void barOff(PluginCall call) {
+        getActivity().runOnUiThread(() -> { if (bar != null) bar.off(); call.resolve(); });
+    }
+
     /** The reward moments' particles (src/ui/sparks.ts): their box, colours (#aarrggbb) and whether light. */
     @PluginMethod
     public void sparks(PluginCall call) {

@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>native shell check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<!-- The whole app with the native stage mirrored on the page (bench/nmirror.ts): ?to=#/route, the native tab bar
+     (src/native/shellBar.ts) started as the phone does after the first screen. -->
+<body><div id="app"></div><script type="module">
+await import('./nmirror.ts');
+const to = new URLSearchParams(location.search).get('to'); if (to) location.hash = to;
+await import('/src/main.ts');
+if (!new URLSearchParams(location.search).get('web')) setTimeout(() => import('/src/native/shellBar.ts').then((m) => m.startShellBar()), 1500);
+</script></body></html>

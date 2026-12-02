@@ -110,6 +110,13 @@ const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof
     if (o.a === 'play') { const t = lib.get(f.o.scope + '|t|' + o.key) as J | undefined; if (t) { f.cur = t; f.curAt = now; } }
     else if (o.a === 'face') { f.faceO = o.key || null; f.faceTill = now + (o.ms ?? 1600); }
   } else if (k === 'hide') figures.delete(o.id);
+  else if (k === 'bar') {
+    // The native tab bar (ShellBar): its pictures, drawn by the loop below; a click on it is the phone's tap.
+    const img = (b: string) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; return i; };
+    bar = { o, bg: img(o.bg), items: o.items.map((it: J) => ({ ...it, offI: img(it.off), onI: img(it.on) })), active: -1, hidden: false, on: true };
+    calls.push('bar');
+  } else if (k === 'barState') { if (bar) Object.assign(bar, { active: o.active, hidden: o.hidden, on: true }); calls.push(`barState ${o.active} ${o.hidden} ${o.hop}`); }
+  else if (k === 'barOff') { if (bar) bar.on = false; calls.push('barOff'); }
   else if (k === 'fly') {
     // The flying Light (StageFly): the same dots drawn on a canvas over the page for the check.
     const c = document.createElement('canvas'); c.width = innerWidth; c.height = innerHeight;
@@ -144,6 +151,15 @@ const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof
   }
 };
 export let frames = 0;
+let bar: J | null = null;
+addEventListener('pointerdown', (e) => {
+  if (!bar?.on || bar.hidden) return;
+  const top = bar.o.y;
+  const i = bar.items.findIndex((it: J) => e.clientX >= it.x && e.clientX < it.x + it.w && e.clientY >= top + it.y + it.hy && e.clientY < top + it.y + it.h);
+  if (i < 0) return;
+  e.preventDefault(); e.stopPropagation();
+  (globalThis as { __stageOn?: Record<string, (e: unknown) => void> }).__stageOn?.barTap?.({ i });
+}, true);
 export const calls: string[] = [];
 const loop = () => {
   // A modal dialog sits in the top layer, above any z-index: the mirror goes inside it (the phone's layer is above all).
@@ -156,8 +172,14 @@ const loop = () => {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   const now = performance.now();
   figures.forEach((f) => f.draw(ctx, now));
+  if (bar?.on && !bar.hidden) {
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    const y = bar.o.y;
+    ctx.drawImage(bar.bg, 0, y, bar.o.w, bar.o.h);
+    bar.items.forEach((it: J, i: number) => ctx.drawImage(i === bar!.active ? it.onI : it.offI, it.x, y + it.y, it.w, it.h));
+  }
   frames++;
   requestAnimationFrame(loop);
 };
 requestAnimationFrame(loop);
-(globalThis as unknown as Record<string, unknown>).__nm = { figures, lib, calls };
+(globalThis as unknown as Record<string, unknown>).__nm = { figures, lib, calls, bar: () => bar };

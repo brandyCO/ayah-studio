@@ -2056,3 +2056,7 @@ html.easy .tab-btn svg { width: 28px; height: 28px; }
 .tab-btn .tab-av { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; box-sizing: content-box; padding: 0 5px; }
 .tab-btn .tab-av img { width: 37px; height: 37px; margin: -3.5px; display: block; pointer-events: none; }
 .tab-btn.me.on .tab-av { background: radial-gradient(circle, color-mix(in srgb, var(--pc) 22%, transparent) 60%, transparent 62%); }
+
+/* The native tab bar (src/native/shellBar.ts): the phone draws the bar; the page's own stays in place, see-through. */
+.tabbar.nb-hide { opacity: 0 !important; }
+.tabbar.nb-paint, .tabbar.nb-paint * { transition: none !important; animation: none !important; }
