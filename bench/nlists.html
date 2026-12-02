@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native lists check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; } @font-face { font-family: 'UthmanicHafs'; src: url('/fonts/UthmanicHafs.woff2') format('woff2'); } @font-face { font-family: 'ArabicUI'; src: url('/fonts/NotoSansArabic-Regular.woff2') format('woff2'); }</style>
+<!-- The reader's list screens laid out by the phone's stand-in (bench/nui-mock.ts): ?s=surahs|search|drafts|… &rtl=1 &dark=1 -->
+<body><div id="app"></div><script type="module">
+await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito'); await document.fonts.load('20px UthmanicHafs', 'بسم');
+const q = new URLSearchParams(location.search);
+const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
+if (q.get('lang')) localStorage.setItem('lang', q.get('lang'));
+await initI18n?.();
+if (q.get('rtl')) document.documentElement.dir = 'rtl';
+const root = document.createElement('div');
+root.className = 'screen';
+document.getElementById('app').append(root);
+const s = q.get('s') ?? 'surahs';
+const mods = { surahs: '/src/native/screens/surahList.ts', search: '/src/native/screens/surahList.ts', drafts: '/src/native/screens/drafts.ts', translation: '/src/native/screens/translation.ts' };
+const m = await import(mods[s]);
+m.mount(root, s === 'search' ? 'search' : q.get('at') ?? undefined);
+window.__ready = true;
+</script></body></html>

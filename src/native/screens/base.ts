@@ -1,7 +1,7 @@
 // What every screen builder of this folder shares (docs/native.md): the app's colours from its own theme data (never
 // read from the page), a surface that is shown / updated / hidden with the screen, taps that call functions, art made
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
-import { Ui as NUi, art, artOf, colN, row, txt, uiFont, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, colN, placeFields, row, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { dir } from '../../i18n';
@@ -115,7 +115,10 @@ export const iconBtn = (key: string, tap: string, label: string, n = 0): N => co
 
 // ---------- the surface ----------
 
-export interface Built { top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number }
+export interface Built {
+  /** Text fields placed over boxes of the tree with these ids (the kit's own field); edits come to `onField`. */
+  fields?: (FieldSpec & { id: string; pad?: number })[];
+  top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number }
 /** Taps of one tree: each id the phone sends back runs its function. */
 export class Taps {
   private n = 0;
@@ -131,7 +134,9 @@ export interface Screen { paint(): void; gone(): void }
  * A screen of the phone's own: `build` writes its tree from the app's state; it is shown while `root` (the route's empty
  * screen element) is the screen shown, and painted again on the app's `events`.
  */
-export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[]): Screen {
+export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
+  onField?: (fid: string, value: string, submit: boolean) => void): Screen {
+  let hadFields = false;
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '';
   const actors = new Map<string, StageActor & { code?: string }>();
   const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
@@ -140,7 +145,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     if (building) { again = true; return; }
     building = true;
     try {
-      if (away()) { if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } hideActors(); return; }
+      if (away()) { if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
       const t = new Taps();
@@ -152,6 +157,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const res = shown ? await ui().update(s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       shown = true;
       place(res?.laid ?? {});
+      if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
     } catch (e) { console.warn('native screen', sid, e); } finally {
       building = false;
       if (again) { again = false; void paint(); }
@@ -187,6 +193,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   let off: { remove: () => void } | null = null;
   void ui().addListener('tap', (e) => { if (e.sid === sid) taps.fns.get(String(e.tap ?? e.a ?? (e as { i?: string }).i))?.(); })
     .then((h) => { if (gone) h.remove(); else off = h; }).catch(() => {});
+  let offF: { remove: () => void } | null = null;
+  if (onField) void ui().addListener('field', (e) => { if (e.sid === sid) onField(e.fid, e.value, e.submit); })
+    .then((h) => { if (gone) h.remove(); else offF = h; }).catch(() => {});
   void paint();
   return {
     paint: soon,
@@ -196,6 +205,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       for (const e of events) window.removeEventListener(e, soon);
       mq.removeEventListener('change', soon);
       off?.remove();
+      offF?.remove();
+      if (hadFields) placeFields(sid, {}, []);
       hideActors();
       void ui().gone({ sid }).catch(() => {});
     },
