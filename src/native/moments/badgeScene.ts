@@ -12,15 +12,21 @@ import { momentLight } from '../../ui/juice';
 import { dir } from '../../i18n';
 import type { BadgeIcon, BadgeTier } from '../../data/badges';
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
-import { resampleFlip } from '../momentCelebrate';
+import { resampleFlip } from './flip';
 import * as stage from '../stage';
+import { drawFire, themeFire } from '../../ui/flatFire';
 import { FONT, glyphs, load, mixHex, round, svgCanvas, text, urlCanvas, type Txt } from './draw';
 import { stageActor } from '../stageActor';
 
 export interface BadgeMoment {
   /** A badge (medal, rosette, Khatm), or a goal's lantern / every goal's star (step, tier and icon unused). */
-  kind: 'medal' | 'rosette' | 'khatm' | 'lantern' | 'star';
+  kind: 'medal' | 'rosette' | 'khatm' | 'lantern' | 'star' | 'hifz' | 'icon' | 'flame';
+  /** A streak badge (flame): the days counted up under the flame, and the badge earned, small in the corner. */
+  days?: number; small?: { tier: BadgeTier; icon: BadgeIcon; step: number; days: string };
   step: number; tier: BadgeTier; icon: BadgeIcon;
+  /** Its own art instead of the medallion (a surah's Hifz badge, an app icon): drawn `px` square for a tier, plain
+   *  (the scene adds the shadow), with a key naming it. The old tier of a tier-up is drawn the same way. */
+  art?: { key: string; px: number; draw(step: number, px: number, sc: number): Promise<HTMLCanvasElement> };
   /** Lines under the words (time spent, flawless, lamps). */
   stats?: { text: string; icon?: 'time' | 'flawless' | 'lamp' }[];
   /** The tier it had before (a tier-up breaks it first), or null. */
@@ -55,11 +61,16 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const SC = Math.min(3, window.devicePixelRatio || 1);
   const W = innerWidth, H = innerHeight, rtl = dir() === 'rtl';
   const P = rewardPalette();
-  const badge = m.kind === 'medal' || m.kind === 'rosette' || m.kind === 'khatm';
+  const badge = m.kind !== 'lantern' && m.kind !== 'star' && m.kind !== 'flame';
   // A badge in its tier's metal; a lantern or a star in the theme's colours.
   const c = badge ? TIER_C[m.step] : [P.core, P.n3, P.n2, P.deep];
   const khatm = m.kind === 'khatm';
-  const tag = `${m.tier}|${m.icon}|${SC}`;
+  const tag = m.art ? `${m.art.key}|${m.step}|${SC}` : `${m.tier}|${m.icon}|${SC}`;
+  const art = m.art;
+  /** The badge for a tier with its drop shadow, its own art or the medallion. */
+  const badgePicOf = (step: number, tier: BadgeTier, px: number) => (art
+    ? art.draw(step, px, SC).then((cv) => shadowed(cv, px, step, SC))
+    : badgeCanvas(tier, m.icon, px, step, SC));
 
   // ---- layout (cel.css: a centred column, gap 10 px; the stage min(72vw, 280px) square)
   const S = Math.min(W * 0.72, 280), U = S / 200;
@@ -130,6 +141,40 @@ async function run(m: BadgeMoment): Promise<boolean> {
     return cls;
   };
   let firstArt = -1;
+  let flameNum = -1;
+  /** cel.css (a streak badge): rings of light pulse out, the flame rises, the days count up under it, and the badge
+   *  earned drops into the corner. */
+  function flameStage() {
+    const rw = S * 0.6;
+    for (let i = 0; i < 3; i++) {
+      const r = s.layer({ i: svgPic(`flring|${P.n2}`, rw, rw, '0 0 100 100', `<circle cx="50" cy="50" r="48.5" fill="none" stroke="${P.n2}" stroke-opacity=".5" stroke-width="${200 / rw}"/>`),
+        x: (S - rw) / 2, y: (S - rw) / 2, w: rw, h: rw, p: stageL, op: 0 });
+      loops.push({ l: r, kfs: seg([{ opacity: 0.8, scale: '.5' }, { opacity: 0, scale: '1.7' }], 'ease-out'), d: 2400, dl: i * 800, it: 0 });
+    }
+    const FIRE = themeFire();
+    const fh = 150 * (S / 280), k = fh / (170 * 1.25), fw = 66 * k * 3.2;
+    const fl = s.layer({ i: pic(`bm|flfire|${Object.values(FIRE).join('')}|${Math.round(fh)}|${SC}`, () => drawCanvas(fw, fh, SC, (g) => {
+      drawFire(g, fw / 2, fh - 4, { w: 66 * k, h: 170 * k, lean: 9 * k, bump: 52 * k, sq: 1 }, FIRE, 0);
+    })), x: (S - fw) / 2, y: (S - fh) / 2 - 20 * (S / 280), w: fw, h: fh, ox: 0.5, oy: 1, p: stageL });
+    firstArt = fl;
+    ent(fl, [{ opacity: 0, translate: '0px 60px', scale: '.3' }, { opacity: 1, translate: '0px 0px', scale: '1' }], 1000, 0, 'cubic-bezier(.2, 1.2, .4, 1)');
+    loops.push({ l: fl, kfs: seg([{ rotate: '0deg', scale: '1 1' }, { rotate: '2deg', scale: '.97 1.04' }, { rotate: '-1.5deg', scale: '1.02 .98' }, { rotate: '0deg', scale: '1 1' }], 'ease-in-out'), d: 2300, dl: 1000, it: 0 });
+    // The days under it (cel.css .cel-count: 44 px, bottom 4 %), "days" beside it in the reading order.
+    const nf = `800 44px ${FONT}`, g = glyphs(nf, P.n3, 50, SC);
+    pics.push(g.i);
+    const dw = text(m.small?.days ?? '', `600 16px ${FONT}`, rgba('#f5f3f7', 0.85), 200, 0, rtl);
+    const nw = g.gw * String(m.days ?? 0).length, rowW = nw + 6 + dw.w, ry = S * 0.96 - 50;
+    const nx = rtl ? (S + rowW) / 2 - nw : (S - rowW) / 2;
+    flameNum = s.layer({ k: 2, i: g.i, gw: g.gw, al: 1, pre: 0, v: 0, x: nx, y: ry, w: nw, h: 50, p: stageL, op: 0 });
+    const dl = s.layer({ i: pic(dw.key, () => dw.draw(SC)), x: rtl ? nx - 6 - dw.w : nx + nw + 6, y: ry + 50 - dw.h - 8, w: dw.w, h: dw.h, p: stageL, op: 0 });
+    ent(flameNum, [{ opacity: 0 }, { opacity: 1 }], 300, 200, 'ease-out');
+    ent(dl, [{ opacity: 0 }, { opacity: 1 }], 300, 200, 'ease-out');
+    if (m.small) {
+      const b = 64, bl = s.layer({ i: pic(`bm|badge|${m.small.tier}|${m.small.icon}|${SC}|${b}`, () => badgeCanvas(m.small!.tier, m.small!.icon, b, m.small!.step, SC)),
+        x: rtl ? S * 0.04 - b * 0.2 : S * 0.96 - b * 1.2, y: S * 0.02 - b * 0.2, w: b * 1.4, h: b * 1.4, p: stageL });
+      ent(bl, [{ opacity: 0, scale: '.3' }, { opacity: 1, scale: '1' }], 600, 1300, B1);
+    }
+  }
   /** cel.css: the lantern rises and sways, its light swells, motes drift up; the star's rings draw in and it pops. */
   function lanternOrStar() {
     const lantern = m.kind === 'lantern';
@@ -228,13 +273,14 @@ async function run(m: BadgeMoment): Promise<boolean> {
       ent(h2, from({ opacity: 0, scale: '.3', rotate: '-60deg' }), 800, 1000, B1);
     }
   }
+  else if (m.kind === 'flame') flameStage();
   else lanternOrStar();
   // The badge (with its drop shadow and, from Platinum, its glow), its shine kept to its own shape.
   let badgeL = -1, shine = -1, shineDx = 0, shineDy = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (badge) {
-  const bpx = BADGE_PX[m.step] - (khatm ? 10 : 0), bx = (S - bpx) / 2;
-  badgeL = s.layer({ i: pic(`bm|badge|${tag}|${bpx}`, () => badgeCanvas(m.tier, m.icon, bpx, m.step, SC)), x: bx - bpx * 0.2, y: bx - bpx * 0.2, w: bpx * 1.4, h: bpx * 1.4, p: stageL });
+  const bpx = art ? art.px : BADGE_PX[m.step] - (khatm ? 10 : 0), bx = (S - bpx) / 2;
+  badgeL = s.layer({ i: pic(`bm|badge|${tag}|${bpx}`, () => badgePicOf(m.step, m.tier, bpx)), x: bx - bpx * 0.2, y: bx - bpx * 0.2, w: bpx * 1.4, h: bpx * 1.4, p: stageL });
   const badgeMv: [KF[], number, number, string, boolean][] = [
     [[{ opacity: 0, translate: '0px -190px', ry: 0, scale: '.7' }, { opacity: 1, offset: 0.12 }, { translate: '0px 0px', ry: 1080, scale: '1.16 .84', offset: 0.72 },
       { scale: '.95 1.05', offset: 0.86 }, { translate: '0px 0px', ry: 1080, scale: '1', opacity: 1 }], 1050, 0, 'cubic-bezier(.35, 0, .45, 1)', true],
@@ -247,7 +293,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const [bk, bd, bdl, be, bflip] = badgeMv[m.step];
   ent(badgeL, bk, bd, bdl, be, bflip);
   if (!reduced) {
-    const mask = s.layer({ i: pic(`bm|shape|${m.tier}|${bpx}|${SC}`, () => urlCanvas(badgeShape(m.tier), bpx, bpx, SC)), x: bpx * 0.2, y: bpx * 0.2, w: bpx, h: bpx, p: badgeL, op: 0 });
+    const mask = s.layer({ i: pic(`bm|shape|${art ? `${art.key}|${m.step}` : m.tier}|${bpx}|${SC}`, () => (art ? art.draw(m.step, bpx, SC) : urlCanvas(badgeShape(m.tier), bpx, bpx, SC))), x: bpx * 0.2, y: bpx * 0.2, w: bpx, h: bpx, p: badgeL, op: 0 });
     const bw = bpx * 0.4, bh = bpx * 1.2;
     shine = s.layer({ k: 4, an: 90, st: [[0, '#00ffffff'], [0.5, '#8cffffff'], [1, '#00ffffff']], x: bpx * 0.2 - bpx * 0.6, y: bpx * 0.2 - bpx * 0.1, w: bw, h: bh, ox: 1.5, oy: 1 / 12, p: badgeL, mk: mask });
     shineDx = bw * 4.464; shineDy = bh * 0.5417;
@@ -270,9 +316,9 @@ async function run(m: BadgeMoment): Promise<boolean> {
   let oldL = -1;
   const cracks: number[] = [], shards: { l: number; dx: number; dy: number; rot: number }[] = [];
   if (m.oldTier && oldStep >= 0) {
-    const ob = BADGE_PX[oldStep], ox0 = (S - ob) / 2, oc = TIER_C[oldStep];
+    const ob = art ? art.px : BADGE_PX[oldStep], ox0 = (S - ob) / 2, oc = TIER_C[oldStep];
     oldL = s.layer({ k: 1, c: '#00000000', x: ox0, y: ox0, w: ob, h: ob, p: stageL, op: 0 });
-    s.layer({ i: pic(`bm|badge|${m.oldTier}|${m.icon}|${SC}|${ob}`, () => badgeCanvas(m.oldTier!, m.icon, ob, oldStep, SC)), x: -ob * 0.2, y: -ob * 0.2, w: ob * 1.4, h: ob * 1.4, p: oldL });
+    s.layer({ i: pic(`bm|badge|${art ? `${art.key}|${oldStep}` : `${m.oldTier}|${m.icon}`}|${SC}|${ob}`, () => badgePicOf(oldStep, m.oldTier!, ob)), x: -ob * 0.2, y: -ob * 0.2, w: ob * 1.4, h: ob * 1.4, p: oldL });
     for (const d of CRACK_PATHS) cracks.push(s.layer({ i: svgPic(`crack|${d.length}`, ob, ob, '0 0 200 200', `<path d="${d}" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`),
       x: 0, y: 0, w: ob, h: ob, p: oldL, op: 0 }));
     for (const p of shardPlan(oldStep)) {
@@ -423,6 +469,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
         s.anim(v.l, kfs.map(({ ry: _r, ...k }) => k), { d: v.d, dl: up + v.dl, fill: 'both' });
       }
       for (const v of loops) s.anim(v.l, v.kfs, { d: v.d, dl: up + v.dl, it: 0, fill: 'both' });
+      if (flameNum >= 0) s.count(flameNum, 0, m.days ?? 0, 1000, up + 350);
       if (shine >= 0) s.anim(shine, [{ transform: 'translate(0px, 0px) rotate(20deg)', offset: 0 }, { transform: 'translate(0px, 0px) rotate(20deg)', offset: 0.62, easing: 'ease-in-out' },
         { transform: `translate(${shineDx}px, ${shineDy}px) rotate(20deg)`, offset: 1 }], { d: 5000, dl: up + 600, it: 0, fill: 'both' });
       // The words (cel.css: kicker .5 s, title .6 s, sub .8 s, Light 1 s, button 1.05 s after the burst).
@@ -519,6 +566,17 @@ async function run(m: BadgeMoment): Promise<boolean> {
   holdPage(true);
   await finished;
   return true;
+}
+
+/** Own art (drawn `px` square) with the badge's drop shadow and, from Platinum, its glow. */
+function shadowed(im: HTMLCanvasElement, px: number, step: number, sc: number): HTMLCanvasElement {
+  const w = px * 1.4, o = px * 0.2;
+  return drawCanvas(w, w, sc, (g) => {
+    if (step >= 3) { g.shadowColor = step === 4 ? 'rgba(150, 225, 255, .55)' : 'rgba(200, 195, 255, .45)'; g.shadowBlur = (step === 4 ? 8 : 5) * sc; g.drawImage(im, o, o, px, px); }
+    g.shadowColor = step === 4 ? 'rgba(0, 40, 90, .3)' : step === 3 ? 'rgba(20, 20, 60, .3)' : 'rgba(0, 0, 0, .28)';
+    g.shadowBlur = 6 * sc; g.shadowOffsetY = 3 * sc;
+    g.drawImage(im, o, o, px, px);
+  });
 }
 
 /** The medallion with its drop shadow (and Platinum's / Diamond's glow), as the badge art draws it. */

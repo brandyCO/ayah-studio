@@ -44,8 +44,6 @@ import { warmGesture } from './rig';
 import { mt, type MomentKey } from '../i18n/moments';
 import { fpsStart } from '../fps';
 import { momentsNative } from '../native/moment';
-import { stageOn } from '../native/stage';
-import { stageActor } from '../native/stageActor';
 
 /** The theme's reward colours, read when a moment starts (so a theme change shows at once). */
 let P = rewardPalette();
@@ -376,6 +374,31 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, cheers: m.kind !== 'medal', onClose: fly,
     })).then(() => undefined, () => undefined);
   }
+  // A surah's Hifz badge, an app icon won, a streak badge: the same scene, with their own art.
+  if (!still && momentsNative() && (m.kind === 'hifz' || m.kind === 'icon' || m.kind === 'flame')) {
+    const r = from?.getBoundingClientRect();
+    const fly = (p: { x: number; y: number; w: number; h: number } | null) => {
+      if (light <= 0 || !p) return;
+      flyLight({ getBoundingClientRect: () => new DOMRect(p.x, p.y, p.w, p.h) } as Element, tier);
+      sfx.whoosh();
+    };
+    const base = { ok: t('cel.ok'), lightWord: t('me.light'), light, combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '', roll,
+      from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, onClose: fly };
+    const go = (x: Parameters<typeof import('../native/moments/badgeScene').playBadgeMoment>[0]) =>
+      import('../native/moments/badgeScene').then(({ playBadgeMoment }) => playBadgeMoment(x)).then(() => undefined, () => undefined);
+    if (m.kind === 'flame') {
+      const b = m.badge;
+      return go({ ...base, kind: 'flame', step: 0, tier: TIERS[0], icon: b.icon, oldTier: null, days: m.days,
+        small: { tier: b.tier, icon: b.icon, step: b.step, days: t('me.days') },
+        kicker: t('cel.streak'), title: badgeName(b), sub: badgeGoal(b), cheers: false });
+    }
+    const art = m.kind === 'icon'
+      ? { key: `icon|${m.src}`, px: 168, draw: (_st: number, px: number, sc: number) => iconCanvas(m.src, px, sc) }
+      : { key: `hifz|${m.s}`, px: 168, draw: (st: number, px: number, sc: number) => hifzCanvas(m.s, st, px, sc) };
+    return go({ ...base, kind: m.kind, step: m.step, tier: TIERS[m.step], icon: 'lantern', art,
+      oldTier: m.kind === 'hifz' && m.from != null && m.from >= 0 && m.from < m.step ? TIERS[m.from] : null,
+      stats, kicker: m.kicker ?? t('cel.big'), title: m.title, sub: m.sub, cheers: m.kind === 'icon' || m.step === 0 });
+  }
   // A rare prize (a jewel avatar, a rare frame) or the biggest chest gets a bigger moment: the light gathers
   // in slow motion before it bursts, a double burst, a rising swell, and the rare card lands with its own ring.
   const epic = loot.some((l) => l.kind === 'item' && l.rare) ? 2 : tier >= 4 ? 1 : 0;
@@ -495,10 +518,8 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // A phone that plays moments light gets the character as a still picture that moves whole (juice.ts momentLight).
   const easy = momentLight();
   const makeActor = easy ? lightActor : fullActor;
-  // Every other moment is played by the phone too (native/momentCelebrate.ts), the user's character on the native stage.
-  const natC = !isChest && !still && momentsNative() && stageOn();
   const cheers = isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0) || m.kind === 'icon';
-  const me = cheers && !still && !nat && !natC ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
+  const me = cheers && !still && !nat ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
   if (me) stage.append(me.el);
   return new Promise((resolve) => {
     const watched = still ? null : watchMoment();
@@ -989,63 +1010,6 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       }
     });
     };
-    // On the phone a moment is the phone's alone (owner 2026-12-02): if it cannot play, nothing is shown in its
-    // place; the reward is already kept, and its Light still flies home.
-    const quiet = () => { el.remove(); if (light > 0 && lightPill?.isConnected) flyLight(lightPill, tier); resolve(); };
-    if (natC) {
-      // Played by the phone: the moment as built here, read once (its animations, pictures) and handed over.
-      const sa = cheers ? stageActor('cel-actor big') : null;
-      if (sa) stage.append(sa.el);
-      const rr = from?.getBoundingClientRect();
-      const has = !!(rr && rr.width);
-      const FLY = (has ? 380 : 360) * (roll ? 0.65 : 1), GATHER = 180, T = FLY + 280;
-      const upMs = old ? 920 : 0;
-      const badgeBeat = isBadge ? [900, 1000, 1150, 1450, 1250][bstep] + (m.kind === 'khatm' ? 500 : 0) : 0;
-      const beat = (isBadge ? badgeBeat : m.kind === 'flame' ? 1400 : 900) * (roll ? 0.6 : 1) + upMs;
-      const big = m.kind === 'rosette' || m.kind === 'khatm' || m.kind === 'star' || m.kind === 'flame';
-      let fxN: Sparks | null = null;
-      const mid = () => { const b = stage.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2] as const; };
-      const beats: [number, () => void][] = [];
-      const B = (ms: number, f: () => void) => beats.push([ms, f]);
-      B(0, () => { const [x, y] = mid(); fxN?.burst(x, y, big ? 90 : 60, big ? 1.15 : 0.9); if (!isBadge) vibrate(m.kind === 'lantern' ? [18] : [22]); sa?.show(0, 0, 0); });
-      if (upMs) B(upMs, () => { warmSounds(); });
-      if (bstep >= 3 && isBadge) {
-        B(upMs + 280, () => { const [x, y] = mid(); fxN?.burst(x, y, 70 + (bstep - 3) * 50, 1.25 + (bstep - 3) * 0.2); });
-        if (bstep === 4) B(upMs + 620, () => { const [x, y] = mid(); fxN?.burst(x, y, 60, 1.4); });
-      }
-      if (sa) B(260 + upMs, () => sa.cheer(m.kind === 'khatm' ? 3400 : 2400));
-      if (isBadge) {
-        const at = [[[760, () => { vibrate([22]); sfx.land(); }]],
-          [[780, () => { vibrate([10, 40, 12]); sfx.tap(0.6, 1); }], [1150, () => sfx.pop(2)]],
-          [[300, () => sfx.whoosh()], [900, () => { vibrate([18]); sfx.shimmer(); }]],
-          [[250, () => vibrate([12])], [550, () => vibrate([12])], [1150, () => { vibrate([24, 90, 14]); sfx.open(0, 3); }]],
-          [[0, () => sfx.rare(900)], [1000, () => { vibrate([30, 80, 20, 80, 12]); sfx.open(2, 4); }]]][bstep] as [number, () => void][];
-        for (const [ms, f] of at) B(upMs + ms * (roll ? 0.6 : 1), f);
-      }
-      B(beat, () => {
-        const [x, y] = mid();
-        fxN?.burst(x, y, big ? 46 : 30, 0.7);
-        sfx.shimmer();
-        if (streakN >= 2) { const r = comboPill.getBoundingClientRect(); setTimeout(() => { fxN?.burst(r.left + r.width / 2, r.top + r.height / 2, 18, 0.5); sfx.shimmer(); }, 260); }
-        if (m.kind === 'khatm') sa?.cheer(2600);
-      });
-      B(beat + 300, () => fxN?.motes(true));
-      const rar = (isBadge ? bstep : m.kind === 'flame' ? (m.days >= 30 ? 3 : 2) : m.kind === 'star' ? 2 : 1) as Rarity;
-      const sw = stage.getBoundingClientRect().width || 300;
-      void import('../native/momentCelebrate').then(({ nativeCelebrate }) => nativeCelebrate({
-        el, stage, ok, comboPill, lightNum, light, count, days: m.kind === 'flame' ? m.days : 0,
-        old: old ? { wrap: old.wrap, shardLayer: old.shardLayer, ks: old.ks, shards: old.shards, step: old.step } : null, newParts,
-        from: rr, FLY, GATHER, T, rar, flareSize: sw * 1.5, flareHold: rar >= 3 ? 0 : 2600, up: upMs, beat, epic: bstep >= 3 && isBadge,
-        skip: [canvas, ...(sa ? [sa.el] : [])], beats,
-        makeSparks: () => (fxN = sparks(canvas, sparkColors)), mount: (gone) => mountMoment(el, gone),
-        onClose: () => { sa?.hide(0, 220); if (light > 0) { flyLight(lightPill ?? stage, tier); sfx.whoosh(); } },
-      })).then((played) => {
-        if (!played) { sa?.hide(0, 0); sa?.el.remove(); quiet(); return; }
-        frames?.(); watched?.();
-        resolve();
-      }, () => { sa?.el.remove(); quiet(); });
-      return;
-    }
     startWeb();
   });
 }
@@ -1112,4 +1076,22 @@ export function flyLight(from: Element, tier: number) {
     if (left) requestAnimationFrame(frame); else cv.remove();
   };
   requestAnimationFrame(frame);
+}
+
+/** A surah's Hifz badge as a picture `px` square (its own drawing, hifzBadge.ts). */
+async function hifzCanvas(s: number, step: number, px: number, sc: number): Promise<HTMLCanvasElement> {
+  const { svgCanvas } = await import('../native/moments/draw');
+  const svg = hifzBadge(s, step, px).innerHTML;
+  const inner = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  return svgCanvas(px, px, '-6 -4 132 132', inner, sc);
+}
+/** An app icon as a picture `px` square (cel.css .cel-appicon: rounded 22 %, a white rim). */
+async function iconCanvas(src: string, px: number, sc: number): Promise<HTMLCanvasElement> {
+  const [{ load }, { drawCanvas }] = await Promise.all([import('../native/moments/draw'), import('../native/moment')]);
+  const im = await load(src);
+  return drawCanvas(px, px, sc, (g) => {
+    const r = px * 0.22;
+    g.beginPath(); g.roundRect(4, 4, px - 8, px - 8, r); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill();
+    g.save(); g.beginPath(); g.roundRect(8, 8, px - 16, px - 16, r - 4); g.clip(); g.drawImage(im, 8, 8, px - 16, px - 16); g.restore();
+  });
 }
