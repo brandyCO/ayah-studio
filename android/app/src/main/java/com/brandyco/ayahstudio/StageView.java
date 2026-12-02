@@ -12,12 +12,12 @@ import java.util.Map;
 
 /**
  * The native stage (owner 2026-12-01, "can't we make the animations and characters native?"): one see-through view
- * over the whole page that draws the characters (StageFigure) and the streak flame (StageFlame) on Android's own
+ * over the whole page that draws the characters (StageBendy) and the streak flame (StageFlame) on Android's own
  * render thread, where the page left an empty place for them (src/native/stage.ts). It never takes a touch: every
  * tap goes through to the page underneath. It draws only while something is on it.
  */
 public class StageView extends View {
-    final Map<Integer, StageFigure> figures = new LinkedHashMap<>();
+    final Map<Integer, StageBendy> figures = new LinkedHashMap<>();
     final Map<Integer, StageFlame> flames = new LinkedHashMap<>();
     /** Pictures and feelings by "scope|key": shared by every character of one look and size (stageActor.ts). */
     final Map<String, Object> lib = new java.util.HashMap<>();
@@ -51,8 +51,8 @@ public class StageView extends View {
             if (d > worst) worst = d;
         }
         boolean more = false;
-        for (Iterator<StageFigure> it = figures.values().iterator(); it.hasNext(); ) {
-            StageFigure f = it.next();
+        for (Iterator<StageBendy> it = figures.values().iterator(); it.hasNext(); ) {
+            StageBendy f = it.next();
             if (f.draw(c, now)) more = true;
             if (f.gone(now)) { f.recycle(); it.remove(); }
         }

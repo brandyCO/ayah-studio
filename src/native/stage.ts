@@ -1,8 +1,8 @@
-// The native stage (Android, owner 2026-12-01: "can't we make the animations and characters native?"): a see-through
-// Android view over the page (StageView.java) that draws the characters and the streak flame itself, on Android's
-// own render thread, where the page has left an empty place for them. Taps go through it to the page. The page keeps
-// every word, button and language; only the moving pictures are drawn natively. Off in Device check (to compare), on
-// the web and on the iPhone the page draws them as before.
+// The native stage (owner 2026-12-01: "can't we make the animations and characters native?"; 2026-12-02: the iPhone too,
+// "so it can be drawn on home processor"): a see-through view over the page (StageView.java / StageView.swift) that
+// draws the characters and the streak flame itself, on the phone's own processor and graphics chip, where the page has
+// left an empty place for them. Taps go through it to the page. The page keeps every word, button and language; only
+// the moving pictures are drawn natively. Off in Device check (to compare); on the web the page draws them as before.
 import { registerPlugin } from '@capacitor/core';
 import { hasPlugin } from '../native';
 import { feature } from '../features';
@@ -13,19 +13,20 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export interface StagePlugin {
   /** Forgets everything on the stage (a new page: what the last one asked for is gone). */
   clear(o: Record<string, never>): Promise<void>;
-  /** A character: its parts arrive later (`parts`), it shows once placed (`show`). */
-  actor(o: { id: number; kid: boolean; scope: string }): Promise<void>;
+  /** A character: its rig (bendy.ts BendyRig, colours as #aarrggbb), how it moves (FEELS: k, damp, bend, arms, head),
+   *  what it holds; its parts arrive later (`parts`), it shows once placed (`show`). */
+  actor(o: { id: number; scope: string; bold: boolean; hold: string; phase: number; feel: number[]; rig: Record<string, unknown> }): Promise<void>;
   /** Pictures for every character of one look and size (`scope`), by key (PNG as base64; plain parts, eyes, the
    *  waving arm, a feeling's small drawings). */
   parts(o: { scope: string; list: { key: string; part: unknown }[] }): Promise<void>;
-  /** A feeling's script (body springs, the jointed arms, the face), kept by key for that scope. */
-  gesture(o: { scope: string; key: string; g: unknown }): Promise<void>;
+  /** A move as numbers (stageActor.ts `trackOf`: 60 frames a second, TRACK_F fields each), kept by key for that scope. */
+  track(o: { scope: string; key: string; n: number; faces: string[]; data: number[] }): Promise<void>;
   /** Puts the character in its place and fades it in, sliding `dx` CSS pixels to it after `delay` ms over `ms`. */
   show(o: { id: number; rect: Rect; dpr: number; dx: number; delay: number; ms: number }): Promise<void>;
   move(o: { id: number; rect: Rect; dpr: number }): Promise<void>;
   /** Slides `dx` and fades out over `ms`, then forgets the character. */
   hide(o: { id: number; dx: number; ms: number }): Promise<void>;
-  /** A move: hop (k), nod (deg), glance (dir, ms), play (key), face (key, ms), stop. */
+  /** A move: play (key: a track), face (key, ms), stop. */
   act(o: { id: number; a: string; [k: string]: unknown }): Promise<void>;
   /** The streak moment's flame (streakMoment.ts): its place, colours and whether it has a face. */
   flame(o: { id: number; rect: Rect; dpr: number; look: Record<string, string>; grey: string; greyIn: string; face: boolean }): Promise<void>;
@@ -45,8 +46,7 @@ let ok: boolean | null = null;
 export function stageOn(): boolean {
   if (!feature('nativeAnim')) return false;
   if (ok === null) {
-    ok = hasPlugin('Stage') && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
-      && 'convertToBlob' in OffscreenCanvas.prototype;
+    ok = hasPlugin('Stage') && typeof OffscreenCanvas !== 'undefined' && 'convertToBlob' in OffscreenCanvas.prototype;
     // A page rebuilt in place (AppActivity after the renderer died) starts with an empty stage.
     if (ok) call('clear', {});
   }

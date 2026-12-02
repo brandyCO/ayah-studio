@@ -69,9 +69,17 @@ public class StagePlugin extends Plugin {
     @PluginMethod
     public void actor(PluginCall call) {
         int id = call.getInt("id", 0);
-        boolean kid = Boolean.TRUE.equals(call.getBoolean("kid", false));
         String scope = call.getString("scope", "");
-        ui(call, (s, now) -> s.figures.put(id, new StageFigure(s, kid, scope, now)));
+        boolean bold = Boolean.TRUE.equals(call.getBoolean("bold", false));
+        String hold = call.getString("hold", "none");
+        float phase = call.getFloat("phase", 0f);
+        JSObject r = call.getObject("rig");
+        JSArray fa = call.getArray("feel");
+        float[] feel = {0.8f, 1.25f, 0.75f, 0.85f, 0.8f};
+        if (fa != null) for (int i = 0; i < 5 && i < fa.length(); i++) feel[i] = (float) fa.optDouble(i, feel[i]);
+        if (r == null) { call.resolve(); return; }
+        final StageBendy.Rig rig = StageBendy.rig(r);
+        ui(call, (s, now) -> s.figures.put(id, new StageBendy(s, scope, rig, feel, bold, hold, phase)));
     }
 
     @PluginMethod
@@ -86,20 +94,18 @@ public class StagePlugin extends Plugin {
             if (o == null) continue;
             String key = o.optString("key");
             keys.add(key);
-            vals.add(StageFigure.read(key, o.optJSONObject("part")));
+            vals.add(StageBendy.read(key, o.optJSONObject("part")));
         }
         ui(call, (s, now) -> {
             for (int i = 0; i < keys.size(); i++) s.lib.put(scope + keys.get(i), vals.get(i));
-            for (StageFigure f : s.figures.values()) f.changed();
+            for (StageBendy f : s.figures.values()) f.changed();
         });
     }
 
     @PluginMethod
-    public void gesture(PluginCall call) {
-        String key = call.getString("scope", "") + "|g|" + call.getString("key", "");
-        JSObject g = call.getObject("g");
-        if (g == null) { call.resolve(); return; }
-        final StageFigure.Gesture x = StageFigure.gesture(g);
+    public void track(PluginCall call) {
+        String key = call.getString("scope", "") + "|t|" + call.getString("key", "");
+        final StageBendy.Track x = StageBendy.track(call.getData());
         ui(call, (s, now) -> s.lib.put(key, x));
     }
 
@@ -109,7 +115,7 @@ public class StagePlugin extends Plugin {
         JSObject r = call.getObject("rect");
         float dpr = call.getFloat("dpr", 1f), dx = call.getFloat("dx", 0f), delay = call.getFloat("delay", 0f), ms = call.getFloat("ms", 0f);
         ui(call, (s, now) -> {
-            StageFigure f = s.figures.get(id);
+            StageBendy f = s.figures.get(id);
             if (f == null || r == null) return;
             float[] p = place(s, r, dpr);
             f.show(p[0], p[1], p[2], dx * dpr, delay, ms, now);
@@ -122,7 +128,7 @@ public class StagePlugin extends Plugin {
         JSObject r = call.getObject("rect");
         float dpr = call.getFloat("dpr", 1f);
         ui(call, (s, now) -> {
-            StageFigure f = s.figures.get(id);
+            StageBendy f = s.figures.get(id);
             if (f == null || r == null) return;
             float[] p = place(s, r, dpr);
             f.move(p[0], p[1], p[2]);
@@ -135,7 +141,7 @@ public class StagePlugin extends Plugin {
         float dx = call.getFloat("dx", 0f), ms = call.getFloat("ms", 0f);
         float dpr = getContext().getResources().getDisplayMetrics().density;
         ui(call, (s, now) -> {
-            StageFigure f = s.figures.get(id);
+            StageBendy f = s.figures.get(id);
             if (f == null) return;
             if (ms <= 0) s.figures.remove(id); else f.hide(dx * dpr, ms, now);
         });
@@ -146,7 +152,7 @@ public class StagePlugin extends Plugin {
         int id = call.getInt("id", 0);
         String a = call.getString("a", "");
         JSObject o = call.getData();
-        ui(call, (s, now) -> { StageFigure f = s.figures.get(id); if (f != null) f.act(a, o, now); });
+        ui(call, (s, now) -> { StageBendy f = s.figures.get(id); if (f != null) f.act(a, o, now); });
     }
 
     private static int color(JSONObject o, String k) {
