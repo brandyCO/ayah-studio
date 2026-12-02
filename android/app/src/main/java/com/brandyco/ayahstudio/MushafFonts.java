@@ -6,6 +6,7 @@ import android.util.LruCache;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.RandomAccessFile;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -17,7 +18,7 @@ import java.util.List;
  */
 final class MushafFonts {
     private static final int TYPEFACES = 12;
-    private static final LruCache<Integer, Typeface> faces = new LruCache<>(TYPEFACES);
+    private static final LruCache<Integer, MushafPage.Face> faces = new LruCache<>(TYPEFACES);
 
     private MushafFonts() {}
 
@@ -66,13 +67,38 @@ final class MushafFonts {
 
     /** A page's typeface, or null when its TTF is not kept (the reader asks the page for it). */
     static Typeface typeface(Context c, int page) {
-        Typeface t = faces.get(page);
+        MushafPage.Face f = face(c, page);
+        return f == null ? null : f.tf;
+    }
+
+    /** A page's typeface with its units per em and hhea ascent / descent (read from the file's tables), or null. */
+    static MushafPage.Face face(Context c, int page) {
+        MushafPage.Face t = faces.get(page);
         if (t != null) return t;
         File f = file(c, page);
         if (!f.isFile()) return null;
         //noinspection ResultOfMethodCallIgnored
         f.setLastModified(System.currentTimeMillis()); // read recently: kept longer
-        t = Typeface.createFromFile(f);
+        try (RandomAccessFile in = new RandomAccessFile(f, "r")) {
+            t = new MushafPage.Face();
+            in.seek(4);
+            int n = in.readUnsignedShort();
+            long head = -1, hhea = -1;
+            for (int i = 0; i < n; i++) {
+                in.seek(12 + 16L * i);
+                byte[] tag = new byte[4];
+                in.readFully(tag);
+                in.readInt(); // checksum
+                long off = in.readInt() & 0xffffffffL;
+                String s = new String(tag, java.nio.charset.StandardCharsets.US_ASCII);
+                if (s.equals("head")) head = off;
+                if (s.equals("hhea")) hhea = off;
+            }
+            if (head < 0 || hhea < 0) return null;
+            in.seek(head + 18); t.upm = in.readUnsignedShort();
+            in.seek(hhea + 4); t.asc = in.readShort(); t.desc = -in.readShort();
+            t.tf = Typeface.createFromFile(f);
+        } catch (Exception e) { return null; }
         faces.put(page, t);
         return t;
     }

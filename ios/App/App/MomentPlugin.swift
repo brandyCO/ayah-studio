@@ -546,7 +546,8 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
         if v.superview !== parent {
             v.removeFromSuperview()
             v.frame = parent.bounds
-            parent.insertSubview(v, aboveSubview: web)
+            // Over everything of the page (a native screen too), under the stage (arrange() keeps it there).
+            parent.addSubview(v)
         }
         arrange()
         return v
@@ -557,8 +558,11 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
         let inset = web.scrollView.adjustedContentInset
         v.origin = CGPoint(x: o.x + inset.left, y: o.y + inset.top)
         if let me = parent.subviews.firstIndex(of: v) {
-            for (i, c) in parent.subviews.enumerated() {
-                if c is StageView && i < me { parent.insertSubview(v, belowSubview: c); break }
+            if let st = parent.subviews.firstIndex(where: { $0 is StageView }) {
+                // Right under the stage: anything else between us (a native screen added later) goes under the moment.
+                if me != st - 1 { parent.insertSubview(v, belowSubview: parent.subviews[st]) }
+            } else if parent.subviews[(me + 1)...].contains(where: { !($0 is ShellBar) }) {
+                parent.bringSubviewToFront(v)
             }
         }
         for c in parent.subviews where c is ShellBar && hiddenBar == nil && !c.isHidden { hiddenBar = c; c.isHidden = true }

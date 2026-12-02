@@ -61,7 +61,8 @@ public class MomentPlugin extends Plugin {
         }
         if (view.getParent() != parent) {
             if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
-            parent.addView(view, parent.indexOfChild(w) + 1, place(w));
+            // Over everything of the page (a native screen too), under the stage (order() keeps it there).
+            parent.addView(view, place(w));
         } else view.setLayoutParams(place(w));
         order(parent);
         return view;
@@ -72,17 +73,24 @@ public class MomentPlugin extends Plugin {
         lp.leftMargin = w.getLeft(); lp.topMargin = w.getTop();
         return lp;
     }
-    /** Under the stage (the character over the moment), over everything else of the page; the tab bar hidden. */
+    /** Just under the stage (the character over the moment), over everything else of the page; the tab bar hidden. */
     private void order(ViewGroup parent) {
-        int me = parent.indexOfChild(view);
+        int me = parent.indexOfChild(view), stage = -1;
         for (int i = 0; i < parent.getChildCount(); i++) {
             View c = parent.getChildAt(i);
-            if (c instanceof StageView && i < me) {
-                parent.removeView(view);
-                parent.addView(view, parent.indexOfChild(c), view.getLayoutParams());
-                me = parent.indexOfChild(view);
-            }
-            if (c instanceof ShellBar && hiddenBar == null) { hiddenBar = c; barWas = c.getVisibility(); c.setVisibility(View.INVISIBLE); }
+            if (c instanceof StageView && stage < 0) stage = i;
+            if (c instanceof ShellBar && hiddenBar == null && c.getVisibility() == View.VISIBLE) { hiddenBar = c; barWas = c.getVisibility(); c.setVisibility(View.INVISIBLE); }
+        }
+        // Right under the stage: anything else between us (a native screen added later) goes under the moment.
+        if (stage >= 0 && me != stage - 1) {
+            parent.removeView(view);
+            int at = 0;
+            for (int i = 0; i < parent.getChildCount(); i++) if (parent.getChildAt(i) instanceof StageView) { at = i; break; }
+            parent.addView(view, at, view.getLayoutParams());
+        } else if (stage < 0 && me != parent.getChildCount() - 1) {
+            boolean above = false; // nothing of the page over the moment
+            for (int i = me + 1; i < parent.getChildCount(); i++) if (!(parent.getChildAt(i) instanceof ShellBar)) above = true;
+            if (above) { parent.removeView(view); parent.addView(view, view.getLayoutParams()); }
         }
     }
     /** Once the last scene is gone: the view leaves, the tab bar comes back. */

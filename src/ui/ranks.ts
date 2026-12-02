@@ -1076,12 +1076,15 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
     await new Promise((r) => requestAnimationFrame(r));
     move(-d * W * sign(), ms);
     await new Promise((r) => setTimeout(r, ms + 20));
-    const top = swipeTop();
+    landOn(to, swipeTop() + panes[to].t);
+  }
+  /** `to` is the one shown, the page scrolled to `y`; the others wait beside it again, already drawn. */
+  function landOn(to: PaneView, y: number) {
     shown = to;
     for (const v of VIEWS) { panes[v].inn.style.translate = ''; mark(panes[v].el, v === shown); }
     rest();
-    window.scrollTo(0, top + panes[to].t);
-    arrange([]); // the others wait beside it again, already drawn
+    window.scrollTo(0, y);
+    arrange([]);
     paintTabs();
     try { sessionStorage.setItem('rankView', to); } catch { /* ignore */ }
     busy = false;
@@ -1143,6 +1146,14 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
     root.addEventListener('screen-shown', () => { document.documentElement.style.touchAction = 'pan-y'; }, sig);
     arrange([]);
   }
+
+  // The phone scrolls this screen (screenNative.ts): a sideways drag there moves pictures of the panes beside it.
+  (root as HTMLElement & { nscrPager?: unknown }).nscrPager = {
+    side: (s: -1 | 1) => { const v = VIEWS[VIEWS.indexOf(shown) + s * sign()]; return v && !busy && tabs.childElementCount ? panes[v].el : null; },
+    top: swipeTop,
+    bar: () => root.querySelector<HTMLElement>('.rk-top')?.offsetHeight ?? 0,
+    go: (s: -1 | 1, y: number) => { const v = VIEWS[VIEWS.indexOf(shown) + s * sign()]; if (v && !busy) { haptic(8); landOn(v, swipeTop() - y); } },
+  };
 
   root.append(
     h('header', { class: 'topbar rk-top' }, h('div', { class: 'brand' }, h('h1', {}, rt('rk.title'))), topActs),

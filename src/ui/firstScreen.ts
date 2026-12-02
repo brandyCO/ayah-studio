@@ -67,6 +67,8 @@ export function openFirstScreen(done: () => void) {
     ended = true;
     void import('./onboard').then((m) => m.openOnboarding()).finally(() => setTimeout(() => d.close(), reduced() ? 0 : 500));
   };
+  // Loaded while the first screen is read, so Get started opens it at once.
+  setTimeout(() => void import('./onboard').then((m) => m.warmOnboarding()).catch(() => {}), 900);
   if (haveBtn) haveBtn.onclick = () => { haptic(10); sfx.tick(); showSignIn(); };
   langBtn.onclick = () => { haptic(8); pickLanguage(d); };
 

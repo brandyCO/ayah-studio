@@ -25,7 +25,7 @@ import { showReader } from './ui/reader';
 import { initAuth } from './cloud/auth';
 import { startSync } from './cloud/sync';
 import { setupOffline } from './offline';
-import { isIOS, isNative } from './native';
+import { hasPlugin, isIOS, isNative } from './native';
 import { initI18n, t } from './i18n';
 import { applyTheme } from './ui/theme';
 import { applyLite } from './lite';
@@ -107,8 +107,16 @@ function replaceScreens(...els: HTMLElement[]) {
   for (const el of [...app.children]) if (!keep.has(el as HTMLElement)) el.remove();
   app.append(...els);
 }
+// Screens the phone scrolls itself (going native, phase 4: src/native/screenNative.ts), one at a time as each is ready.
+const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks']);
+let nativeOff: (() => void) | null = null;
+function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
+  if (!NATIVE_SCREENS.has(key) || !(hasPlugin('Screen') || (globalThis as { __screen?: unknown }).__screen)) return;
+  void import('./native/screenNative').then((m) => { if (id === routeId && screen.isConnected) nativeOff = m.nativeScreen(screen); });
+}
 async function route() {
   const id = ++routeId;
+  nativeOff?.(); nativeOff = null;
   closeSheetsOnRoute();
   const [view, a, b, c4, d5] = location.hash.replace(/^#\/?/, '').split('/');
   const shown = app.querySelector<HTMLElement>(':scope > .screen:not(.screen-ghost):not(.screen-kept):not(.screen-warm)');
@@ -144,6 +152,7 @@ async function route() {
     shownTab = keepKey;
     back.el.dispatchEvent(new Event('screen-shown'));
     void import('./ui/tabs').then((m) => m.hopKept(back.el));
+    nativeScreenFor(back.el, keepKey, id);
     return;
   }
   const screen = h('div', { class: `screen screen-${view || 'home'}` });
@@ -244,7 +253,7 @@ async function route() {
     dropSkel();
     unGhost();
     if (!screen.classList.contains('screen-mushaf')) document.getElementById('prepaint')?.remove();
-    if (id === routeId) cleanup = c;
+    if (id === routeId) { cleanup = c; if (!a) nativeScreenFor(screen, view, id); }
     else { c(); if (shownTab === tabKey) shownTab = ''; }
   } catch (e) {
     dropSkel();

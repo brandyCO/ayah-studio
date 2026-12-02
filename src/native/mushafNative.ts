@@ -30,6 +30,10 @@ export interface MushafPlugin {
   /** One page's ink (its words, surah frames, Bismillah and margin marks, in the ink and frame colours) and each word's
    *  place: words = [s, a, p, x, y, w, h, lineTop, lineHeight]…, bas = [s, x, y, w, h]… (CSS px inside the page). */
   page(o: { page: number; sig: string; png: string; w: number; h: number; dpr: number; words: number[]; bas: number[] }): Promise<void>;
+  /** A page laid out and drawn by the phone itself (MushafPage, from the bundled page file and its TTF page font: the
+   *  spec is ./mushafLayout.ts), in place of `page`'s picture. Rejects "no font" until the TTF is on the phone. `lh`:
+   *  the line height the reader fitted the page with. Colours as #aarrggbb. */
+  draw(o: { page: number; sig: string; w: number; h: number; dpr: number; lh: number; colors: { ink: string; frameLine: string; frameOutline: string; frameFill: string } }): Promise<{ f: number; lh: number; words: number }>;
   /** The phone lets go of everything (another screen). */
   off(o: Record<string, never>): Promise<void>;
   /** Frames drawn while sheets moved since the last call (the smoothness meter). */
@@ -62,7 +66,7 @@ export function nativePagesOn(): boolean {
   return hasPlugin('Mushaf');
 }
 
-function send<K extends 'arm' | 'paper' | 'page' | 'off'>(k: K, o: Parameters<MushafPlugin[K]>[0]): Promise<unknown> {
+function send<K extends 'arm' | 'paper' | 'page' | 'draw' | 'off'>(k: K, o: Parameters<MushafPlugin[K]>[0]): Promise<unknown> {
   const m = mock();
   if (m) { m(k, o); return Promise.resolve(); }
   return (Mushaf[k] as (x: unknown) => Promise<unknown>)(o);
@@ -375,6 +379,11 @@ export function startNativePages(r: Reader) {
       if (!pg) continue;
       const sig = inkSig(pg, q);
       if (have.get(q) === sig) continue;
+      if (await drawNative(pg, q, sig, dpr)) {
+        have.set(q, sig);
+        for (const k of have.keys()) if (Math.abs(k - p) > 2) have.delete(k);
+        return true;
+      }
       if (document.fonts.status !== 'loaded') await document.fonts.ready;
       const t0 = performance.now();
       const ink = await paintInk(pg, dpr);
@@ -388,6 +397,29 @@ export function startNativePages(r: Reader) {
     return false;
   }
   const round = (n: number) => Math.round(n * 100) / 100;
+
+  // The phone draws the page itself when it has the page's font (step 2 of the native reader): no picture made here.
+  // A page with margin marks still goes as a picture (the phone draws marks with the reader screen, step 3).
+  let drawOff = mock() !== undefined;
+  async function drawNative(pg: HTMLElement, q: number, sig: string, dpr: number): Promise<boolean> {
+    if (drawOff || pg.classList.contains('fallback') || pg.querySelector('.mp-mark')) return false;
+    try {
+      const { ensurePageTtf } = await import('./qcfTtf');
+      if (!fontsDone.has(q)) { await ensurePageTtf(q); fontsDone.add(q); }
+      if (inkSig(pg, q) !== sig) return false;
+      const cs = getComputedStyle(pg);
+      const acc = cs.getPropertyValue('--accent');
+      await send('draw', { page: q, sig, w: pg.offsetWidth, h: pg.offsetHeight, dpr, lh: parseFloat(cs.getPropertyValue('--lh')) || 0,
+        colors: { ink: argb(cs.color), frameLine: argb(acc, 0.7), frameOutline: argb(acc, 0.4), frameFill: argb(acc, 0.07) } });
+      return true;
+    } catch (e) {
+      if (!/no font/.test(String(e))) {
+        drawOff = true; // a problem on the phone's side: pictures for the rest of the visit
+        void import('../errors').then((m) => m.sentry()).then((S) => S?.captureMessage(`native mushaf draw: ${String(e)}`)).catch(() => {});
+      }
+      return false;
+    }
+  }
 
   async function sync() {
     if (dead) return;
