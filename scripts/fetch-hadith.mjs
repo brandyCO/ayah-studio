@@ -46,6 +46,22 @@ async function idsOf(lang) {
   return { cats, ids: [...ids] };
 }
 
+// IDS=1,2,3: only these hadiths, in Arabic and every one of our languages that has them, whatever their grade
+// (the hasan ones of the Arba'in an-Nawawi course), into OUT/extra.json.gz = {lang: {id: hadith}}.
+if (process.env.IDS) {
+  const ids = process.env.IDS.split(',').map((x) => x.trim()).filter(Boolean);
+  const all = (await get('/languages')) || [];
+  const codes = all.map((l) => l.code).filter((c) => c === 'ar' || OURS.includes(c) || c.startsWith('ku'));
+  const out = {};
+  for (const lang of codes) {
+    out[lang] = {};
+    await pool(ids, 4, async (id) => { const h = await get(`/hadeeths/one/?language=${lang}&id=${id}`); if (h?.hadeeth || h?.title) out[lang][id] = h; });
+    console.log(lang, Object.keys(out[lang]).length, 'of', ids.length);
+  }
+  writeFileSync(`${OUT}/extra.json.gz`, gzipSync(JSON.stringify(out)));
+  process.exit(0);
+}
+
 const langs = (await get('/languages')) || [];
 writeFileSync(`${OUT}/languages.json`, JSON.stringify(langs, null, 1));
 console.log('languages:', langs.map((l) => l.code).join(' '));

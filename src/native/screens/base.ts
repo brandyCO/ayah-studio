@@ -1,0 +1,220 @@
+// What every screen builder of this folder shares (docs/native.md): the app's colours from its own theme data (never
+// read from the page), a surface that is shown / updated / hidden with the screen, taps that call functions, art made
+// once per key, and characters stood where the phone put their slots. A builder only writes its tree.
+import { Ui as NUi, art, artOf, colN, placeFields, row, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { stageActor, type StageActor } from '../stageActor';
+import { dpr } from '../stage';
+import { dir } from '../../i18n';
+import { themeById, themeId } from '../../ui/theme';
+import { icon } from '../../ui/icons';
+
+/** The phone, or a bench's stand-in for it (bench/nui-mock.ts). */
+export const ui = () => ((globalThis as { __nui?: typeof NUi }).__nui ?? NUi) as typeof NUi;
+export const MOCK = () => !!(globalThis as { __nui?: unknown }).__nui;
+
+// ---------- colours ----------
+
+export interface Look { dark: boolean; bg: string; card: string; text: string; muted: string; line: string; accent: string; ink: string; soft: string }
+const A = (c: string) => (c.length === 7 ? `#ff${c.slice(1)}` : c);
+function hsl(h: number, s: number, l: number): string {
+  s /= 100; l /= 100;
+  const f = (n: number) => { const k = (n + h / 30) % 12; return Math.round((l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255).toString(16).padStart(2, '0'); };
+  return `#ff${f(0)}${f(8)}${f(4)}`;
+}
+/** `a` over `b` by `k` (0–1), both #aarrggbb. */
+export function mix(a: string, b: string, k: number): string {
+  const p = (c: string, i: number) => parseInt(c.slice(i, i + 2), 16);
+  const m = (i: number) => Math.round(p(a, i) * k + p(b, i) * (1 - k)).toString(16).padStart(2, '0');
+  return `#ff${m(3)}${m(5)}${m(7)}`;
+}
+export const alpha = (c: string, a: number) => `#${Math.round(a * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
+/** The app's surfaces as styles.css sets them for this theme, light or dark. */
+export function look(): Look {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const x = themeById(themeId());
+  if (!dark) return { dark, bg: '#fff6f4ef', card: '#ffffffff', text: '#ff1f2328', muted: '#ff6b6f76', line: '#ffe7e3da', accent: A(x.accentLight), ink: '#ffffffff', soft: '#fffbfaf7' };
+  const em = x.id === 'emerald';
+  return { dark, bg: em ? '#ff07130f' : hsl(x.hue, 10, 6), card: em ? '#ff0f1c18' : hsl(x.hue, 9, 10.5), text: '#ffe6ebe8', muted: em ? '#ff8e9f98' : hsl(x.hue, 6, 62),
+    line: em ? '#ff1e2d28' : hsl(x.hue, 8, 17), accent: A(x.accentDark), ink: A(x.accentInkDark), soft: em ? '#ff13231e' : hsl(x.hue, 9, 13) };
+}
+
+// ---------- art ----------
+
+const made = new Map<string, Promise<string>>();
+/** A line icon of the app (icons.ts) in a colour, sent once. */
+export function iconArt(name: string, size: number, color: string): Promise<string> {
+  const key = `ic:${name}:${size}:${color}`;
+  return made.get(key) ?? remember(key, art(key, icon(name, size), size, size, css(color)).catch(() => ''));
+}
+/** An svg written here (a 24 box, `currentColor`) as art. */
+export function svgArt(key: string, inner: string, w: number, h: number, color: string, box = '0 0 24 24'): Promise<string> {
+  const k = `sv:${key}:${w}x${h}:${color}`;
+  if (made.has(k)) return made.get(k)!;
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', box);
+  s.innerHTML = inner;
+  return remember(k, art(k, s, w, h, css(color)).catch(() => ''));
+}
+/** A picture file of the app (flags, app icons) as art, sent once. */
+export function imageArt(url: string, w: number, h: number): Promise<string> {
+  const key = `im:${url}:${w}x${h}`;
+  if (made.has(key)) return made.get(key)!;
+  const i = new Image();
+  i.src = url;
+  return remember(key, art(key, i, w, h).catch(() => ''));
+}
+/** A drawing the app makes as an element of its own (a chest, a flame, a badge) as art: laid out out of sight, pictured
+ *  once by its key. Never the screen's page: the element is made here for the picture. */
+export function drawn(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+  if (made.has(key)) return made.get(key)!;
+  return remember(key, (async () => {
+    const host = document.createElement('div');
+    host.style.cssText = `position:fixed;left:-${w + 4000}px;top:0;width:${w}px;height:${h}px;pointer-events:none;contain:strict`;
+    const el = make() as HTMLElement;
+    const box = document.createElement('div');
+    box.style.cssText = `width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center`;
+    box.append(el);
+    host.append(box);
+    document.body.append(host);
+    try {
+      // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
+      await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return await artOf(key, box);
+    } catch { return ''; } finally { host.remove(); }
+  })());
+}
+function remember(key: string, p: Promise<string>) {
+  made.set(key, p);
+  void p.then((k) => { if (!k) made.delete(key); });
+  return p;
+}
+export const css = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
+
+// ---------- pieces ----------
+
+export const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 700, lh: Math.round(z * 1.3), ...o });
+export const img = (key: string, w: number, h = w, o: Partial<N> = {}): N | null => (key ? { t: 'i', img: key, w, h, ...o } : null);
+/** A card on the page's background. */
+export const card = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) =>
+  colN({ bg: L.card, r: 20, p: [14, 14, 14, 14], gap: 10, bd: [1.5, L.line], edge: [3, L.line], ...o }, ...kids);
+/** A small chunky button (a chip): `on` filled in the accent. */
+export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}) =>
+  row({ p: [7, 14, 7, 14], r: 99, fit: true, tap, label, bg: on ? L.accent : L.soft, bd: [1.5, on ? L.accent : L.line], edge: [3, on ? mix('#ff000000', L.accent, 0.25) : L.line], ...o },
+    tx(label, 14, on ? L.ink : L.text, { wt: 800 }));
+/** A progress bar (0–1) in `c`. */
+export const bar = (L: Look, p: number, c: string, h = 10) =>
+  row({ h, r: h / 2, bg: alpha(L.text, L.dark ? 0.14 : 0.08), clip: true, al: 's' }, p > 0 ? colN({ h, r: h / 2, bg: c, pw: Math.max(0.04, Math.min(1, p)) }) : null);
+/** A top bar: its title, then buttons from the end. */
+export const topBar = (L: Look, title: string, ...acts: (N | null)[]) =>
+  row({ p: [10, 16, 8, 16], gap: 6, bg: L.bg }, tx(title, 26, L.text, { wt: 900, grow: 1, ln: 1 }), ...acts);
+/** A round icon button with an optional count. */
+export const iconBtn = (key: string, tap: string, label: string, n = 0): N => colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap, label },
+  img(key, 26),
+  n ? colN({ abs: [2, 2, null, null], bg: '#ffe5484d', r: 9, p: [1, 5, 1, 5], fit: true }, tx(n > 9 ? '9+' : String(n), 11, '#ffffffff', { wt: 900 })) : null);
+
+// ---------- the surface ----------
+
+export interface Built {
+  /** Text fields placed over boxes of the tree with these ids (the kit's own field); edits come to `onField`. */
+  fields?: (FieldSpec & { id: string; pad?: number })[];
+  top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number }
+/** Taps of one tree: each id the phone sends back runs its function. */
+export class Taps {
+  private n = 0;
+  readonly fns = new Map<string, () => void>();
+  readonly actors = new Map<string, string>();
+  on(fn: () => void): string { const id = `t${this.n++}`; this.fns.set(id, fn); return id; }
+  /** A character's place: `code` stood there by the Stage. */
+  actor(id: string, code: string, w: number, h: number, o: Partial<N> = {}): N { this.actors.set(id, code); return { t: 'a', code, w, h, id, k: `${id}:${code}`, ...o }; }
+}
+
+export interface Screen { paint(): void; gone(): void }
+/**
+ * A screen of the phone's own: `build` writes its tree from the app's state; it is shown while `root` (the route's empty
+ * screen element) is the screen shown, and painted again on the app's `events`.
+ */
+export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
+  onField?: (fid: string, value: string, submit: boolean) => void): Screen {
+  let hadFields = false;
+  let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '';
+  const actors = new Map<string, StageActor & { code?: string }>();
+  const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
+  async function paint() {
+    if (gone) return;
+    if (building) { again = true; return; }
+    building = true;
+    try {
+      if (away()) { if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
+      if (!MOCK()) await uiFont().catch(() => {});
+      const L = look();
+      const t = new Taps();
+      const t0 = performance.now();
+      const b = await build(t, L);
+      if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
+      if (gone || away()) return;
+      taps = t;
+      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
+        grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined };
+      const res = shown ? await ui().update(s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+      shown = true;
+      place(res?.laid ?? {});
+      if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
+    } catch (e) { console.warn('native screen', sid, e); } finally {
+      building = false;
+      if (again) { again = false; void paint(); }
+    }
+  }
+  function place(laid: Record<string, [number, number, number, number]>) {
+    const sig = JSON.stringify([laid, [...taps.actors]]);
+    if (sig === laidSig) return;
+    laidSig = sig;
+    for (const [id, a] of actors) if (!taps.actors.has(id) || !laid[id]) { a.hide(); actors.delete(id); }
+    for (const [id, code] of taps.actors) {
+      const at = laid[id];
+      if (!at) continue;
+      let a = actors.get(id);
+      if (!a || a.code !== code) {
+        a?.hide();
+        a = stageActor(`nui-${sid}`, code, at[2]) ?? undefined;
+        if (!a) continue;
+        a.code = code;
+        actors.set(id, a);
+      }
+      a.place({ x: at[0], y: at[1], w: at[2], h: at[3] });
+    }
+  }
+  const hideActors = () => { actors.forEach((a) => a.hide()); actors.clear(); laidSig = ''; };
+  let timer = 0;
+  const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void paint(), 60); };
+  for (const e of events) window.addEventListener(e, soon);
+  root.addEventListener('screen-shown', soon);
+  root.addEventListener('screen-hidden', soon);
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  mq.addEventListener('change', soon);
+  let off: { remove: () => void } | null = null;
+  void ui().addListener('tap', (e) => { if (e.sid === sid) taps.fns.get(String(e.tap ?? e.a ?? (e as { i?: string }).i))?.(); })
+    .then((h) => { if (gone) h.remove(); else off = h; }).catch(() => {});
+  let offH: { remove: () => void } | null = null;
+  void ui().addListener('hold', (e) => { if (e.sid === sid) taps.fns.get(String(e.tap ?? e.a ?? (e as { i?: string }).i))?.(); })
+    .then((h) => { if (gone) h.remove(); else offH = h; }).catch(() => {});
+  let offF: { remove: () => void } | null = null;
+  if (onField) void ui().addListener('field', (e) => { if (e.sid === sid) onField(e.fid, e.value, e.submit); })
+    .then((h) => { if (gone) h.remove(); else offF = h; }).catch(() => {});
+  void paint();
+  return {
+    paint: soon,
+    gone() {
+      gone = true;
+      clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, soon);
+      mq.removeEventListener('change', soon);
+      off?.remove();
+      offF?.remove();
+      offH?.remove();
+      if (hadFields) placeFields(sid, {}, []);
+      hideActors();
+      void ui().gone({ sid }).catch(() => {});
+    },
+  };
+}

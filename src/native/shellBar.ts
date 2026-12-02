@@ -12,7 +12,7 @@ const TOP = 40; // CSS px above the bar for what reaches out of it (Create's rai
 const HIDE = 'nb-hide';
 
 interface Btn { x: number; y: number; w: number; h: number; hy: number; label: string }
-let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1;
+let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1, freeSince = 0;
 // Pictures already made, by look (a theme or language switched back, a dot coming and going): the last few kept.
 const made = new Map<string, Awaited<ReturnType<typeof paint>>>();
 let cur: HTMLElement | null = null;
@@ -35,10 +35,11 @@ function hiddenNow(n: HTMLElement) {
 
 /** Nothing lies over the bar's buttons (hit testing ignores the page bar's opacity). */
 function clear(n: HTMLElement) {
-  if (hiddenNow(n)) return true;
   // A modal dialog (the onboarding, the hifz goal, any sheet) lies over everything, its footer button included,
-  // even while the hit test below would still find the bar (Marwan 2026-12-02: Continue hidden under the bar).
+  // even while the hit test below would still find the bar (Marwan 2026-12-02: Continue hidden under the bar). Looked
+  // at first: a bar put away under it would otherwise stay the phone's, and could come up over the dialog.
   if (document.querySelector('dialog:modal')) return false;
+  if (hiddenNow(n)) return true;
   // Tested where the bar is now; a point still below the screen (the bar sliding in) is nothing to cover.
   for (const b of n.querySelectorAll<HTMLElement>('.tab-btn')) {
     const r = b.getBoundingClientRect(), y = r.top + r.height * 0.7;
@@ -103,9 +104,17 @@ async function sync() {
   if (busy) return;
   const n = visibleBar();
   if (!n || !clear(n)) {
+    freeSince = 0;
     if (live) { live = false; call('barOff', {}); }
     show(false);
     return;
+  }
+  // Back on only once the bar has stayed clear a moment: between two layers (the first screen and the onboarding, one
+  // sheet and the next) it would come up and go again (Marwan 2026-12-02). The page's own bar shows meanwhile.
+  if (!live) {
+    const now = performance.now();
+    if (!freeSince) { freeSince = now; setTimeout(queue, 360); return; }
+    if (now - freeSince < 340) return;
   }
   const s = look(n);
   if (import.meta.env.DEV) (globalThis as { __nbSig?: string[] }).__nbSig = [...((globalThis as { __nbSig?: string[] }).__nbSig ?? []), s].slice(-6);
@@ -141,7 +150,10 @@ async function sync() {
 }
 
 let queued = false, mo: MutationObserver | null = null, tick = 0;
-function queue() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; void sync(); }); }
+// Looked at just after a frame is drawn (its layout is then clean, so the reads cost nothing), never inside one:
+// during a screen change, reading the layout in the frame forced it again on every change of class (~260 ms over a
+// slide into Goals at 6× CPU).
+function queue() { if (queued) return; queued = true; requestAnimationFrame(() => setTimeout(() => { queued = false; void sync(); }, 0)); }
 function stop() {
   mo?.disconnect(); mo = null; clearInterval(tick);
   live = false; call('barOff', {}); show(false);

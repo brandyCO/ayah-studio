@@ -1,0 +1,296 @@
+// The questions of a course lesson, made from sourced items only (courseLesson.ts plays them). A question never alters
+// a text: Quran and hadith words are split only at their spaces; wrong choices are real words, meanings, titles or
+// lessons of other items, never invented ones. Each item has its own makers; a lesson's round decides which.
+import type { Hadith } from '../data/courses';
+import { ct } from '../i18n/course';
+import { h } from './dom';
+
+export interface Opt { label: string; ar?: boolean }
+/** What a card shows, as data: the web draws it as elements (`vDom`), the phone as its own views (native/courseLessonNative). */
+export type V =
+  | { t: 'box'; cls: string; kids: V[] }         // cc-hadith, cc-ayah, cc-word, cc-quote, cc-listen, '' (a plain group)
+  | { t: 'kicker'; s: string }
+  | { t: 'ar'; s: string; size?: 'block' | 'big' | 'huge'; quran?: boolean } // Arabic as written (never cut)
+  | { t: 'tr'; s: string; dir?: string }
+  | { t: 'gloss'; s: string }
+  | { t: 'small'; s: string }                       // a reference or a source line
+  | { t: 'tiles'; items: [string, string | null][] } // Arabic word + its meaning (null: no meaning line)
+  | { t: 'play'; play: () => void }
+  | { t: 'h3'; s: string }                          // a section heading (Guidebook)
+  | { t: 'fold'; title: string; kids: V[] }          // a section opened by a tap (Guidebook's hadiths)
+  | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
+  | { t: 'words'; items: [string, string, string][] }; // Guidebook word cards: Arabic, meaning, small line
+export type Card =
+  | { k: 'read'; key: string; view: V[]; item: number }
+  | { k: 'choice'; key: string; prompt: string; body?: V[]; opts: Opt[]; right: number; item: number }
+  | { k: 'order'; key: string; prompt: string; body?: V[]; pieces: string[]; ar: boolean; item: number }
+  | { k: 'match'; key: string; prompt: string; pairs: [Opt, Opt][]; item: number };
+
+const box = (cls: string, ...kids: (V | null | false | '')[]): V => ({ t: 'box', cls, kids: kids.filter(Boolean) as V[] });
+const ar = (s: string, size: 'block' | 'big' | 'huge' | undefined, quran = false): V => ({ t: 'ar', s, size, quran });
+const small = (s: string): V => ({ t: 'small', s });
+const play = (f: () => void): V => ({ t: 'play', play: f });
+
+/** A card's view as page elements (the classes course.css styles). */
+export function vDom(vs: V[]): HTMLElement {
+  const one = (v: V): Node => {
+    switch (v.t) {
+      case 'box': return h('div', { class: v.cls || undefined }, ...v.kids.map(one));
+      case 'kicker': return h('p', { class: 'cc-kicker' }, v.s);
+      case 'ar': return h('span', { class: `cc-ar${v.size ? ` cc-ar-${v.size}` : ''}`, lang: 'ar', dir: 'rtl' }, v.s);
+      case 'tr': return h('p', { class: 'cc-tr', dir: v.dir }, v.s);
+      case 'gloss': return h('p', { class: 'cc-gloss', lang: 'en', dir: 'ltr' }, v.s);
+      case 'small': return h('p', { class: 'cc-ref muted small' }, v.s);
+      case 'tiles': return h('div', { class: 'cc-tiles', dir: 'rtl' }, ...v.items.map(([w, g]) =>
+        h('span', { class: 'cc-tile' }, h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
+      case 'play': return h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶'));
+      case 'h3': return h('h3', { class: 'gb-h' }, v.s);
+      case 'fold': return h('details', { class: 'gb-item' }, h('summary', {}, v.title), ...v.kids.map(one));
+      case 'list': return h('ul', { class: 'gb-wis' }, ...v.items.map((w) => h('li', {}, w)));
+      case 'words': return h('div', { class: 'gb-words' }, ...v.items.map(([a, m, sm]) => h('div', { class: 'gb-word' },
+        h('span', { class: 'cc-ar cc-ar-big', lang: 'ar', dir: 'rtl' }, a), m ? h('span', {}, m) : '', sm ? h('small', { class: 'muted' }, sm) : '')));
+    }
+  };
+  return vs.length === 1 && vs[0].t === 'box' ? one(vs[0]) as HTMLElement : h('div', {}, ...vs.map(one));
+}
+/** Each view as its own element (a list screen's rows). */
+export const vNodes = (vs: V[]): HTMLElement[] => vs.map((v) => vDom([v]));
+
+export const shuffle = <T>(xs: T[], rnd = Math.random): T[] => {
+  const a = xs.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+};
+/** A seeded random (each round of a coin asks other questions). */
+export function seeded(seed: number): () => number {
+  let s = seed >>> 0 || 1;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+const words = (t: string) => t.split(/\s+/).filter(Boolean);
+/** `right` among up to `n - 1` others (distinct, not equal to it), shuffled: the choice card's options and answer. */
+function choice(right: string, others: string[], rnd: () => number, n = 3): { opts: string[]; right: number } | null {
+  const pool = shuffle([...new Set(others.filter((o) => o && o !== right))], rnd).slice(0, n - 1);
+  if (!pool.length) return null;
+  const opts = shuffle([right, ...pool], rnd);
+  return { opts, right: opts.indexOf(right) };
+}
+
+// ---------- Hadith ----------
+
+/** The Arabic words of a hadith after its intro (the narrator's line), as written. */
+function body(x: Hadith): string[] {
+  const all = words(x.a).filter((w) => !/^[٠-٩]+$/.test(w)); // ayah numbers in the adhkar's Quran are not words
+  const intro = words(x.an ?? '');
+  const starts = intro.length && intro.every((w, i) => all[i] === w);
+  return starts ? all.slice(intro.length) : all;
+}
+
+export function hadithCard(x: Hadith): V {
+  return box('cc-hadith',
+    x.ti ? { t: 'kicker', s: x.ti } : null,
+    ar(x.a, 'block'),
+    x.t !== x.a ? { t: 'tr', s: x.t, dir: x.f ? 'ltr' : undefined } : null, // in Arabic the text is the hadith itself
+    small(`${ct('c.source', { s: x.s })}${x.g ? ` · ${x.g}` : ''}${x.f ? ` · ${ct('c.english')}` : ''}`));
+}
+
+export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
+  const x = items[i];
+  const key = `hadith:${x.id}`;
+  const others = items.filter((_, k) => k !== i);
+  const out: Card[] = [];
+  const text = [box('cc-quote', { t: 'tr', s: x.t })];
+  const arText = [box('cc-quote', ar(x.a, 'block'))];
+  const bw = body(x);
+  // Round 0 meets the hadith; later rounds ask about it, harder each time.
+  if (round === 0) out.push({ k: 'read', key, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, hadithCard(x)] });
+  const makers: (() => Card | null)[] = [
+    () => { const c = choice(x.ti, others.map((o) => o.ti), rnd); return c && x.ti ? { k: 'choice', key, item: i, prompt: ct('c.qTitle'), body: text, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
+    () => {
+      const mine = x.h?.length ? x.h[Math.floor(rnd() * x.h.length)] : '';
+      const c = mine ? choice(mine, foreign, rnd) : null;
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qLesson'), body: text, opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+    },
+    () => { const c = x.n ? choice(x.n, others.map((o) => o.n), rnd) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qWho'), body: text, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
+    () => { const c = choice(x.s, others.map((o) => o.s), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWhere'), body: text, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
+    () => {
+      if (x.f === undefined && document.documentElement.lang === 'ar') return null; // the meaning is the text itself
+      const c = choice(x.t, others.map((o) => o.t).filter((t) => t.length < x.t.length * 2.2), rnd);
+      return c && bw.length <= 40 ? { k: 'choice', key, item: i, prompt: ct('c.qMeaning'), body: arText, opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+    },
+    () => {
+      if (bw.length < 5) return null;
+      const at = 2 + Math.floor(rnd() * Math.min(bw.length - 3, 12));
+      const c = choice(bw[at], bw.filter((_, k) => k !== at), rnd);
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qNext'), body: [box('cc-quote', ar(`${bw.slice(0, at).join(' ')} …`, 'block'))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
+    },
+    () => {
+      if (bw.length < 4 || bw.length > 40) return null;
+      const at = Math.floor(rnd() * bw.length);
+      const c = choice(bw[at], bw.filter((_, k) => k !== at), rnd);
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', ar([...bw.slice(0, at), '＿＿', ...bw.slice(at + 1)].join(' '), 'block'))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
+    },
+    () => {
+      if (bw.length < 6 || bw.length > 18) return null;
+      const n = bw.length <= 9 ? 3 : 4;
+      const pieces = Array.from({ length: n }, (_, k) => bw.slice(Math.floor((k * bw.length) / n), Math.floor(((k + 1) * bw.length) / n)).join(' '));
+      return new Set(pieces).size === n ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: text, pieces, ar: true } : null;
+    },
+    () => {
+      const w = x.aw ?? [];
+      if (document.documentElement.lang !== 'ar' || w.length < 3) return null;
+      return { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: shuffle(w, rnd).slice(0, 4).map(([a, b]) => [{ label: a, ar: true }, { label: b, ar: true }]) };
+    },
+  ];
+  // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
+  const order = round <= 1 ? [0, 1, 2, 4, 3, 5] : round === 2 ? [5, 6, 1, 7, 4, 8, 0] : [7, 6, 5, 8, 1, 4, 2];
+  for (const m of order) {
+    const c = makers[m]();
+    if (c) { out.push(c); if (out.length >= (round === 0 ? 3 : 2)) break; }
+  }
+  return out;
+}
+
+// ---------- Quran (Understand and Arabic) ----------
+
+/** One ayah with what a lesson needs: its words, their meanings, its translation, a way to hear it. */
+export interface Ayah { s: number; a: number; ref: string; words: string[]; glosses: string[]; tr: string; trDir: string; play: () => void }
+
+/** The ayah's words without its ayah-number glyph (the number is not a word of the ayah). */
+export const ayahWords = (ws: string[]) => ws.map((w) => w.replace(/\s*[٠-٩]+$/, ''));
+
+export function ayahCard(x: Ayah, kicker = ct('c.newAyah')): V {
+  return box('cc-ayah',
+    { t: 'kicker', s: `${kicker} · ${x.ref}` },
+    { t: 'tiles', items: ayahWords(x.words).map((w, k) => [w, x.glosses[k] || '']) },
+    { t: 'tr', s: x.tr, dir: x.trDir },
+    play(x.play));
+}
+
+export function ayahCards(items: Ayah[], i: number, round: number, rnd: () => number): Card[] {
+  const x = items[i];
+  const key = `ayah:${x.s}:${x.a}`;
+  const ws = ayahWords(x.words);
+  const out: Card[] = [];
+  const quote = (): V => box('cc-quote', ar(ws.join(' '), 'block', true), small(x.ref));
+  if (round === 0) out.push({ k: 'read', key, item: i, view: [ayahCard(x)] });
+  const others = items.filter((_, k) => k !== i);
+  const wordAt = () => { const k = Math.floor(rnd() * ws.length); return { k, w: ws[k], g: x.glosses[k] }; };
+  const makers: (() => Card | null)[] = [
+    () => { const c = choice(x.tr, others.map((o) => o.tr), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qMeaning'), body: [quote(), play(x.play)], opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
+    () => { const { w, g } = wordAt(); const c = g ? choice(w, ws.filter((y, k) => y !== w && x.glosses[k] !== g), rnd) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qWhichWord', { m: g }), opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null; },
+    () => { const { w, g } = wordAt(); const c = g ? choice(g, x.glosses.filter((y) => y !== g), rnd) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qWordMeans'), body: [box('cc-quote', ar(w, 'big', true))], opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
+    () => {
+      if (ws.length < 4) return null;
+      const at = 1 + Math.floor(rnd() * (ws.length - 1));
+      const c = choice(ws[at], [...ws.filter((_, k) => k !== at), ...others.flatMap((o) => ayahWords(o.words))], rnd);
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qNext'), body: [box('cc-quote', ar(`${ws.slice(0, at).join(' ')} …`, 'block', true), small(x.ref))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
+    },
+    () => {
+      if (ws.length < 3) return null;
+      const at = Math.floor(rnd() * ws.length);
+      const c = choice(ws[at], others.flatMap((o) => ayahWords(o.words)), rnd);
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', ar([...ws.slice(0, at), '＿＿', ...ws.slice(at + 1)].join(' '), 'block', true), small(x.ref))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
+    },
+    () => {
+      const c = choice(ws.join(' '), others.map((o) => ayahWords(o.words).join(' ')), rnd);
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qListen'), body: [box('cc-listen', play(x.play))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
+    },
+    () => {
+      if (ws.length < 4 || ws.length > 24) return null;
+      const n = ws.length <= 8 ? 3 : 4;
+      const pieces = Array.from({ length: n }, (_, k) => ws.slice(Math.floor((k * ws.length) / n), Math.floor(((k + 1) * ws.length) / n)).join(' '));
+      return new Set(pieces).size === n ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: [box('cc-quote', { t: 'tr', s: x.tr, dir: x.trDir }, small(x.ref))], pieces, ar: true } : null;
+    },
+    () => {
+      if (ws.length < 2 || ws.length > 8 || x.glosses.some((g) => !g)) return null;
+      return new Set(x.glosses).size === ws.length ? { k: 'order', key, item: i, prompt: ct('c.qBuild'), body: [quote()], pieces: x.glosses.slice(0, ws.length), ar: false } : null;
+    },
+    () => {
+      const pairs = shuffle(ws.map((w, k) => [w, x.glosses[k]] as [string, string]).filter(([, g]) => g), rnd);
+      const seenW = new Set<string>(), seenG = new Set<string>();
+      const uniq = pairs.filter(([w, g]) => !seenW.has(w) && !seenG.has(g) && seenW.add(w) && seenG.add(g)).slice(0, 4);
+      return uniq.length >= 3 ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: uniq.map(([w, g]) => [{ label: w, ar: true }, { label: g }]) } : null;
+    },
+  ];
+  const order = round <= 1 ? [0, 2, 1, 5, 8] : round === 2 ? [3, 4, 8, 7, 5, 0] : [6, 4, 3, 7, 1, 2];
+  for (const m of order) {
+    const c = makers[m]();
+    if (c) { out.push(c); if (out.length >= (round === 0 ? 3 : 2)) break; }
+  }
+  return out;
+}
+
+// ---------- Arabic: words and letters ----------
+
+/** A frequent Quran word, with its meaning where it first appears and that ayah. */
+export interface Word { w: string; gloss: string; ayah: Ayah; at: number; count: number }
+
+export function wordCards(items: Word[], i: number, round: number, rnd: () => number): Card[] {
+  const x = items[i];
+  const key = `word:${x.ayah.s}:${x.ayah.a}:${x.at}`;
+  const others = items.filter((_, k) => k !== i && items[k].gloss !== x.gloss);
+  const out: Card[] = [];
+  if (round === 0) out.push({ k: 'read', key, item: i, view: [box('cc-word',
+    { t: 'kicker', s: ct('c.newWord') }, ar(x.w, 'big', true), { t: 'gloss', s: x.gloss },
+    box('cc-quote', ar(ayahWords(x.ayah.words).join(' '), 'block', true), small(x.ayah.ref)), play(x.ayah.play))] });
+  const ws = ayahWords(x.ayah.words);
+  const makers: (() => Card | null)[] = [
+    () => { const c = choice(x.gloss, others.map((o) => o.gloss), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWordMeans'), body: [box('cc-quote', ar(x.w, 'big', true))], opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
+    () => { const c = choice(x.w, others.map((o) => o.w), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWhichWord', { m: x.gloss }), opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null; },
+    () => {
+      const c = choice(ws[x.at], others.map((o) => o.w), rnd);
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', ar([...ws.slice(0, x.at), '＿＿', ...ws.slice(x.at + 1)].join(' '), 'block', true), small(x.ayah.ref))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
+    },
+    () => {
+      const pick = shuffle([x, ...others], rnd).slice(0, 4);
+      const g = new Set(pick.map((p) => p.gloss));
+      return g.size === pick.length && pick.length >= 3 ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: pick.map((p) => [{ label: p.w, ar: true }, { label: p.gloss }]) } : null;
+    },
+  ];
+  const order = round <= 1 ? [0, 1, 3] : [2, 3, 1, 0];
+  for (const m of order) {
+    const c = makers[m]();
+    if (c) { out.push(c); if (out.length >= (round === 0 ? 3 : 2)) break; }
+  }
+  return out;
+}
+
+/** A letter, with Quran words that hold it and words that do not (from the unit's ayat). */
+export interface Letter { l: string; has: string[]; starts: string[]; not: string[] }
+
+export function letterCards(items: Letter[], i: number, round: number, rnd: () => number): Card[] {
+  const x = items[i];
+  const key = `letter:${x.l}`;
+  const out: Card[] = [];
+  if (round === 0) out.push({ k: 'read', key, item: i, view: [box('cc-word',
+    { t: 'kicker', s: ct('c.newLetter') }, ar(x.l, 'huge'),
+    { t: 'tiles', items: x.starts.slice(0, 3).map((w) => [w, null]) })] });
+  const makers: (() => Card | null)[] = [
+    () => { const r = x.starts[Math.floor(rnd() * x.starts.length)]; const c = r ? choice(r, x.not, rnd) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qStarts', { l: x.l }), opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null; },
+    () => { const r = x.has[Math.floor(rnd() * x.has.length)]; const c = r ? choice(r, x.not, rnd, 4) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qLetter', { l: x.l }), opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null; },
+    () => {
+      const others = items.filter((_, k) => k !== i);
+      const pairs = shuffle([x, ...others], rnd).slice(0, 4).map((y) => [{ label: y.l, ar: true }, { label: y.starts[0] ?? y.has[0], ar: true }] as [Opt, Opt]);
+      return pairs.length >= 3 && pairs.every((p) => p[1].label) && new Set(pairs.map((p) => p[1].label)).size === pairs.length ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs } : null;
+    },
+  ];
+  const order = round <= 1 ? [0, 1] : [1, 2, 0];
+  for (const m of order) {
+    const c = makers[m]();
+    if (c) { out.push(c); if (out.length >= (round === 0 ? 3 : 2)) break; }
+  }
+  return out;
+}
+
+/** A bottom sheet for the course screens (course picker, guidebook, report). */
+export function csheet(cls: string, title: string, ...body: (Node | string)[]): HTMLDialogElement {
+  const d = h('dialog', { class: `sheet bottom ${cls}` },
+    h('div', { class: 'sheet-head' }, h('h2', {}, title), h('button', { class: 'icon-btn', type: 'button', 'aria-label': '✕', onclick: () => d.close() }, '✕')),
+    ...body);
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  window.addEventListener('hashchange', () => d.close(), { once: true });
+  document.body.append(d);
+  d.showModal();
+  return d;
+}

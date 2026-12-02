@@ -23,7 +23,10 @@ async function read(k: string, o: J | null): Promise<unknown> {
 }
 
 const cv = document.createElement('canvas');
+/** The page's scroll, or the stood-in phone screen's while it shows (bench/nscreen.ts), as StageView reads ScreenPlugin's. */
+const pageY = () => { const m = document.querySelector<HTMLElement>('.nscreen-mock'); return m ? m.scrollTop : scrollY; };
 cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647';
+cv.dataset.moment = 'mirror';
 document.body.append(cv);
 const ctx = cv.getContext('2d')!;
 export const lib = new Map<string, unknown>();
@@ -32,7 +35,7 @@ const DART: [number, number, number][] = [[0, 0, 0], [0.21, -4.5, 0], [0.33, 0, 
 
 /** One native character, as StageBendy plays it. */
 export class Nat {
-  x = 0; y = 0; w = 0; placed = false; seen = true; clip: number[] | null = null; b: Bendy | null = null; t: number; last = 0;
+  x = 0; y = 0; w = 0; placed = false; seen = true; clip: number[] | null = null; doc = false; vclip: number[] | null = null; b: Bendy | null = null; t: number; last = 0;
   cur: J | null = null; curAt = 0; faceO: string | null = null; faceTill = 0;
   constructor(public o: J) { this.t = o.phase; }
   P(k: string) { return lib.get(this.o.scope + '|' + k) as Part | null | undefined; }
@@ -88,8 +91,11 @@ export class Nat {
     this.t += dt;
     const u = this.w / 200;
     c.save();
-    if (this.clip) { c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(this.clip[0], this.clip[1], this.clip[2], this.clip[3]); c.clip(); }
-    c.setTransform(u, 0, 0, u, this.x, this.y);
+    // Pinned to the page: cut to the window between its bars, moved by the page's scroll right now.
+    const ox = this.doc ? -scrollX * devicePixelRatio : 0, oy = this.doc ? -pageY() * devicePixelRatio : 0;
+    if (this.vclip) { c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(this.vclip[0], this.vclip[1], this.vclip[2], this.vclip[3]); c.clip(); }
+    if (this.clip) { c.setTransform(1, 0, 0, 1, ox, oy); c.beginPath(); c.rect(this.clip[0], this.clip[1], this.clip[2], this.clip[3]); c.clip(); }
+    c.setTransform(u, 0, 0, u, this.x + ox, this.y + oy);
     this.b!.draw(c);
     c.restore();
   }
@@ -105,7 +111,8 @@ const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof
   else if (k === 'track') lib.set(o.scope + '|t|' + o.key, o);
   else if (k === 'show' || k === 'move') {
     const f = figures.get(o.id);
-    if (f) { [f.x, f.y, f.w] = [o.rect.x * o.dpr, o.rect.y * o.dpr, o.rect.w * o.dpr]; f.placed = true; f.clip = o.clip ? [o.clip.x * o.dpr, o.clip.y * o.dpr, o.clip.w * o.dpr, o.clip.h * o.dpr] : null; }
+    const px = (q: J | null | undefined) => (q ? [q.x * o.dpr, q.y * o.dpr, q.w * o.dpr, q.h * o.dpr] : null);
+    if (f) { [f.x, f.y, f.w] = [o.rect.x * o.dpr, o.rect.y * o.dpr, o.rect.w * o.dpr]; f.placed = true; f.clip = px(o.clip); f.doc = !!o.doc; f.vclip = o.doc ? px(o.vclip) : null; }
   } else if (k === 'see') { const f = figures.get(o.id); if (f) f.seen = o.on; calls.push(`see ${o.id} ${o.on}`); }
   else if (k === 'act') {
     const f = figures.get(o.id); if (!f) return;
@@ -185,7 +192,7 @@ function drawRemotes(c: CanvasRenderingContext2D, now: number) {
       const k = (r.cw / r.w) * d;
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
       c.beginPath(); c.rect(0, rBand[0] * d, c.canvas.width, (rBand[1] - rBand[0]) * d); c.clip();
-      c.setTransform(k, 0, 0, k, (r.x - scrollX) * d, (r.y - scrollY) * d);
+      c.setTransform(k, 0, 0, k, (r.x - scrollX) * d, (r.y - pageY()) * d);
       drawLiving(c, r.lv, now);
       c.restore();
       continue;
@@ -200,7 +207,7 @@ function drawRemotes(c: CanvasRenderingContext2D, now: number) {
     const k = (r.cw / r.w) * d;
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
     c.beginPath(); c.rect(0, rBand[0] * d, c.canvas.width, (rBand[1] - rBand[0]) * d); c.clip();
-    replay(c, f, rImgs, [k, 0, 0, k, (r.x - scrollX) * d, (r.y - scrollY) * d]);
+    replay(c, f, rImgs, [k, 0, 0, k, (r.x - scrollX) * d, (r.y - pageY()) * d]);
     c.restore();
   }
 }

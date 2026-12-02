@@ -9,6 +9,8 @@ import { MAX_AYAT } from '../engine/limits';
 import { h, toast } from './dom';
 import { t, uiRef } from '../i18n';
 import { reelLook, reelReciter } from './prefs';
+import { hasPlugin } from '../native';
+import type { NativeBar, SelModel, Act } from '../native/readerBars';
 
 const fmtLength = (sec: number) => {
   const s = Math.round(sec);
@@ -64,6 +66,43 @@ export function selectionController(o: SelectionOptions) {
       if (sel) location.hash = `#/reel/${sel.surah}/${sel.lo}-${sel.hi}`;
     } }, icon('film', 18), t('sel.reel')));
 
+  // On the phone the bar is the phone's own (src/native/readerBars.ts), built from this state; the page's bar is only
+  // put in (in place of a hidden mark) if the phone refuses.
+  const kit = hasPlugin('NativeUi');
+  const mark = kit ? h('span', { class: 'selbar-native', hidden: true }) : null;
+  let nb: NativeBar<SelModel> | null = null;
+  const run = (f: (sel: Sel) => void) => () => { const sel = current(); if (sel) f(sel); };
+  const act = (label: string, look: { icon?: string; text?: string }, f: (sel: Sel) => void): Act => ({ label, ...look, on: run(f) });
+  function model(): SelModel | null {
+    const sel = current();
+    if (!sel) return null;
+    return {
+      label: `${uiRef(o.meta[sel.surah - 1], sel.lo, sel.hi)} · ${t(sel.hi > sel.lo ? 'common.ayat' : 'common.ayah', { n: sel.hi - sel.lo + 1 })}`,
+      est: estText,
+      clear: { label: t('sel.clear'), text: '✕', on: () => set(0, null, null) },
+      acts: [
+        o.onListen && act(t('sel.listen'), { text: '▶' }, o.onListen),
+        o.onBookmark && act(t('sel.bookmark'), { icon: 'bookmark' }, o.onBookmark),
+        act(t('sel.copy'), { icon: 'copy' }, (x) => void import('./copyAyat').then((m) => m.openCopy(o.meta[x.surah - 1], x.lo, x.hi))),
+      ].filter(Boolean) as Act[],
+      chips: [
+        o.onTranslate && act(t('sel.translation'), { text: t('sel.translation') }, o.onTranslate),
+        o.onReflect && act(t('sel.reflect'), { icon: 'pen', text: t('sel.reflect') }, o.onReflect),
+        o.onMemorise && act(t('sel.memo'), { icon: 'sprout', text: t('sel.memo') }, o.onMemorise),
+      ].filter(Boolean) as Act[],
+      reel: act(t('sel.reel'), { icon: 'film', text: t('sel.reel') }, (x) => { location.hash = `#/reel/${x.surah}/${x.lo}-${x.hi}`; }),
+    };
+  }
+  let estText = '';
+  const tell = () => nb?.set(model());
+  let gone = false;
+  if (kit) void import('../native/readerBars').then((m) => {
+    if (gone) return;
+    nb = m.selBar(() => { nb = null; mark!.replaceWith(bar); });
+    if (!nb) mark!.replaceWith(bar);
+    else tell();
+  }).catch(() => mark!.replaceWith(bar));
+
   function set(s: number, a: number | null, f: number | null) {
     if (a !== null && f !== null && Math.abs(f - a) + 1 > MAX_AYAT) {
       f = a + Math.sign(f - a) * (MAX_AYAT - 1);
@@ -76,6 +115,9 @@ export function selectionController(o: SelectionOptions) {
     o.paint(sel);
     bar.classList.toggle('show', !!sel);
     document.body.classList.toggle('has-selbar', !!sel);
+    estText = '';
+    tell();
+    if (kit) void import('../native/readerBars').then((m) => m.barsMoved()).catch(() => {});
     if (sel) {
       label.replaceChildren(`${uiRef(o.meta[sel.surah - 1], sel.lo, sel.hi)} · ${t(sel.hi > sel.lo ? 'common.ayat' : 'common.ayah', { n: sel.hi - sel.lo + 1 })}`, estimate);
       void showEstimate(sel);
@@ -100,7 +142,7 @@ export function selectionController(o: SelectionOptions) {
       const p = newProject(sel.surah, sel.lo, sel.hi, r.id);
       applyLook(p, reelLook(), () => true);
       const len = clip && reelDuration(clip) + pacingExtra(pacing(p), sel.hi - sel.lo + 1);
-      if (req === estReq && len) estimate.textContent = ` · ${fmtLength(len)} · ${r.short}`;
+      if (req === estReq && len) { estimate.textContent = ` · ${fmtLength(len)} · ${r.short}`; estText = `${fmtLength(len)} · ${r.short}`; tell(); }
     } catch {
       /* offline: no estimate */
     }
@@ -204,7 +246,8 @@ export function selectionController(o: SelectionOptions) {
   window.addEventListener('contextmenu', blockMenu);
 
   return {
-    bar,
+    /** What the screen puts in its place: the page's bar, or (on the phone) a hidden mark it may come back to. */
+    bar: (mark ?? bar) as HTMLElement,
     current,
     /** Re-apply the highlight after the view re-rendered (e.g. a page turn). */
     repaint: () => o.paint(current()),
@@ -212,6 +255,8 @@ export function selectionController(o: SelectionOptions) {
     clear: () => set(0, null, null),
     /** Select a single ayah programmatically. */
     select: (s: number, a: number) => set(s, a, a),
+    /** Extend the selection to ayah `a` of its surah (a tap while selecting, on a screen the phone lays out). */
+    extend: (a: number) => { if (anchor !== null) set(surah, anchor, a); },
     destroy() {
       clearTimeout(timer);
       cancelAnimationFrame(scrollRaf);
@@ -222,6 +267,8 @@ export function selectionController(o: SelectionOptions) {
       window.removeEventListener('touchmove', blockScroll);
       window.removeEventListener('contextmenu', blockMenu);
       document.body.classList.remove('has-selbar');
+      gone = true;
+      nb?.stop();
     },
   };
 }

@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native lists check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; } @font-face { font-family: 'UthmanicHafs'; src: url('/fonts/UthmanicHafs.woff2') format('woff2'); } @font-face { font-family: 'ArabicUI'; src: url('/fonts/NotoSansArabic-Regular.woff2') format('woff2'); }</style>
+<!-- The reader's list screens laid out by the phone's stand-in (bench/nui-mock.ts): ?s=surahs|search|drafts|… &rtl=1 &dark=1 -->
+<body><div id="app"></div><script type="module">
+await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito'); await document.fonts.load('20px UthmanicHafs', 'بسم');
+const q = new URLSearchParams(location.search);
+const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
+if (q.get('lang')) localStorage.setItem('lang', q.get('lang'));
+await initI18n?.();
+if (q.get('rtl')) document.documentElement.dir = 'rtl';
+const root = document.createElement('div');
+root.className = 'screen';
+document.getElementById('app').append(root);
+const s = q.get('s') ?? 'surahs';
+const mods = { surahs: '/src/native/screens/surahList.ts', search: '/src/native/screens/surahList.ts', drafts: '/src/native/screens/drafts.ts', translation: '/src/native/screens/translation.ts' };
+if (s === 'reflect' || s === 'reflections') {
+  const { loadMeta } = await import('/src/data/quran.ts');
+  const meta = await loadMeta();
+  const R = await import('/src/data/reflections.ts');
+  await R.loadReflections();
+  if (!R.reflectionAt(2, 255)) { R.writeEntry(2, 255, null, 'Ayat al-Kursi before sleep: a reminder that He never tires.'); R.writeEntry(18, 10, null, 'The young men asked for mercy first, then guidance.'); }
+  const m = await import('/src/native/screens/reflections.ts');
+  if (s === 'reflect') await m.reflectionPage(meta, 2, 255); else await m.reflectionsPage(meta, () => {});
+  window.__ready = true;
+} else if (s === 'night') {
+  const { loadMeta } = await import('/src/data/quran.ts');
+  const meta = await loadMeta();
+  const n = Number(q.get('n') ?? 2), a = Number(q.get('a') ?? 255);
+  const subs = [];
+  window.__pos = (w) => subs.forEach((f) => f({ s: n, a, w }));
+  (await import('/src/native/screens/night.ts')).openNightNative({ meta, position: () => ({ s: n, a, w: 1 }), ms: () => 0, playing: () => true, words: () => null, toggle: () => {}, subscribe: (f) => { subs.push(f); return () => {}; } });
+  window.__ready = true;
+} else if (s === 'more' || s === 'juz') {
+  const m = await import('/src/native/screens/playerSheets.ts');
+  if (s === 'juz') m.juzSheet(5, () => {});
+  else m.moreSheet({ title: 'Al-Kahf 18:10', repeat: 'surah', note: null, setRepeat: () => {}, actions: [{ label: 'Play a juz', run: () => {} }, { label: 'Turn into reel', run: () => {} }, { label: 'Night listening', run: () => {} }] });
+  window.__ready = true;
+} else if (s === 'bookmarks') {
+  localStorage.setItem('bookmarks', JSON.stringify([{ s: 2, a: 255, at: Date.now() - 864e5 }, { s: 18, a: 10, at: Date.now() }]));
+  const { loadMeta } = await import('/src/data/quran.ts');
+  const meta = await loadMeta();
+  (await import('/src/native/screens/bookmarkSheets.ts')).bookmarksSheet(meta, (s) => s * 3, () => {});
+  window.__ready = true;
+} else if (s === 'reciters') {
+  const { reciterSheet } = await import('/src/native/screens/reciterSheet.ts');
+  const { RECITERS, groupRecordings, covers } = await import('/src/data/reciters.ts');
+  const n = Number(q.get('n') ?? 18);
+  const groups = groupRecordings(RECITERS.filter((r) => covers(r, n)));
+  reciterSheet({ now: groups[0][0].id, surah: n, groups, others: RECITERS.filter((r) => !covers(r, n)).slice(0, 3), covered: () => 40, choose: () => {}, goTo: () => {}, reopen: () => {} });
+  window.__ready = true;
+} else {
+const m = await import(mods[s]);
+if (s === 'translation') m.mount(root, Number(q.get('n') ?? 1), Number(q.get('a')) || undefined); else m.mount(root, s === 'search' ? 'search' : q.get('at') ?? undefined);
+window.__ready = true;
+}
+</script></body></html>

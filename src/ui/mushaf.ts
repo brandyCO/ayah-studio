@@ -20,7 +20,7 @@ import { currentTranslation, translationInfo } from '../data/translations';
 import { markTourSeen, onboarded, tourSeen } from './prefs';
 const guidePending = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
 import { tafsirToggle } from './tafsir';
-import { applyTimeTint, crescent, fillToday, paintMarks, ramadanDay, registerMarks, registerToday } from './living';
+import { applyTimeTint, crescent, fillToday, paintMarks, ramadanDay, registerMarks, registerToday, todayItems } from './living';
 import { attachPlayer, loadPlayer, playerActive, replayPosition } from './playerHub';
 import { setLastRead, setReaderMode } from './prefs';
 import { perfLaunch } from '../perf';
@@ -36,7 +36,7 @@ import { markRamadanRead, noteAyah, ramadanData, ramadanNow } from '../data/rama
 // The family circles screens load on first use.
 const openCircle = (id: string) => import('./circles').then((m) => m.openCircle(id));
 import { selectionController, type Sel } from './selection';
-import { pickHint, tabBar, takeTabIntent } from './tabs';
+import { openCreate, pickHint, tabBar, takeTabIntent } from './tabs';
 
 type Seg = [number, number, string];
 
@@ -168,6 +168,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.listen'), title: t('mushaf.listen'), onclick: () => listenNow() }, icon('listen', 20)),
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.memorise'), title: t('mushaf.memorise'), onclick: () => memorisePage() }, icon('sprout', 20)),
     h('a', { class: 'icon-btn', href: '#/search', 'aria-label': t('mushaf.search'), title: t('mushaf.search') }, icon('search', 20)),
+    // Create left the tab bar for Learn (2026-12-02): the studio opens from here, with today's ayah.
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('tab.create'), title: t('tab.create'), onclick: () => void openCreate() }, icon('plus', 20)),
     today);
   // The surah name always shows whole: it shrinks to fit (down to 14 px), then takes two lines. Measured only while the bar shows.
   const fitTitle = () => {
@@ -180,11 +182,40 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     title.style.fontSize = `${Math.max(14, fit)}px`;
     if (fit < 14) title.classList.add('wrap');
   };
+  // On the phone the title bar is the phone's own (src/native/readerBars.ts), built from this state; the page's bar is
+  // only put in (in place of a hidden mark) if the phone refuses.
+  const kit = hasPlugin('NativeUi');
+  const topMark = h('span', { class: 'mushaf-bar-native', hidden: true });
+  let topNb: import('../native/readerBars').NativeBar<import('../native/readerBars').TopModel> | null = null;
+  let topTitle = '', topSub = '', todayLines: import('./living').TodayItem[] = [];
+  const pick = (f: () => void) => () => { toggleBar(false); f(); };
+  const go2 = (href: string) => () => { location.hash = href; };
+  const topModel = (): import('../native/readerBars').TopModel => ({
+    title: topTitle, sub: topSub,
+    back: { label: t('mushaf.allSurahs'), icon: 'back', on: go2('#/') },
+    acts: [
+      { label: t('mushaf.listen'), icon: 'listen', on: () => listenNow() },
+      { label: t('mushaf.memorise'), icon: 'sprout', on: () => memorisePage() },
+      { label: t('mushaf.search'), icon: 'search', on: go2('#/search') },
+      { label: t('tab.create'), icon: 'plus', on: () => void openCreate() },
+    ],
+    today: todayLines.map((it) => ({
+      icon: it.icon, text: it.text, sub: it.sub?.text, inline: it.inline,
+      on: pick(it.href ? go2(it.href) : () => it.onClick?.()),
+      acts: it.actions?.map((x) => ({ label: x.label, icon: x.icon, text: x.label, on: pick(x.href ? go2(x.href) : () => x.onClick?.()) })),
+    })),
+  });
+  const tellTop = () => topNb?.set(bar.classList.contains('show') ? topModel() : null);
   const toggleBar = (show = !bar.classList.contains('show')) => {
     bar.classList.toggle('show', show);
-    if (show) fitTitle();
+    if (show && !topNb) fitTitle();
     document.body.classList.toggle('tabs-up', show); // the tab bar comes up with the title bar
-    if (show) { void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
+    if (topNb) {
+      todayLines = show ? todayLines : [];
+      tellTop();
+      void import('../native/readerBars').then((m) => m.barsMoved());
+      if (show) void todayItems().then((items) => { todayLines = items; if (bar.classList.contains('show')) tellTop(); });
+    } else if (show) { void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
   };
   let markTapped = false; // the current tap started on a margin mark
 
@@ -288,7 +319,14 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     else { const f = firstAyahOnPage(); playHere(f.s, f.a); }
   };
   const tabs = tabBar('read', { read: () => toggleBar(false) }, true);
-  root.append(bar, area, sel.bar, tabs);
+  root.append(kit ? topMark : bar, area, sel.bar, tabs);
+  let barsGone = false;
+  if (kit) void import('../native/readerBars').then((m) => {
+    if (barsGone) return;
+    topNb = m.topBar(() => { topNb = null; topMark.replaceWith(bar); });
+    if (!topNb) topMark.replaceWith(bar);
+    else tellTop();
+  }).catch(() => topMark.replaceWith(bar));
 
   ramadanCtx = { goToPage: (p) => { toggleBar(false); go(p); } };
   let readTimer = 0;
@@ -547,9 +585,9 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     const pg = mushaf.pages[page - 1];
     const segs = pg.lines.filter((l) => l[0] !== 'h' && l[0] !== 'b').flat() as Seg[];
     const [s, a] = segs[0];
-    title.textContent = t('common.surahTitle', { n: s, name: surahName(meta[s - 1]) });
-    sub.textContent = t('common.juzPage', { juz: pg.juz, page });
-    fitTitle();
+    title.textContent = topTitle = t('common.surahTitle', { n: s, name: surahName(meta[s - 1]) });
+    sub.textContent = topSub = t('common.juzPage', { juz: pg.juz, page });
+    if (topNb) tellTop(); else fitTitle();
     pageNum.replaceChildren(...(ramadanDay() ? [crescent()] : []), String(page));
     history.replaceState(null, '', `#/s/${s}/${a}`);
     setLastRead(`#/s/${s}/${a}`); // reopen on this page next time
@@ -858,6 +896,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const dateFmt = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
   function openBookmarks() {
     if (!ready) { void whole().then(openBookmarks, () => {}); return; }
+    if (kit) { void import('../native/screens/bookmarkSheets').then((m) => m.bookmarksSheet(meta, (s, a) => mushaf.pageOf(s, a), (p) => { toggleBar(false); go(p); })); return; }
     const list = bookmarks();
     const rows = list.map((b) => {
       const row = h('div', { class: 'bm-row' },
@@ -872,6 +911,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
         : h('p', { class: 'muted' }, t('bm.empty')));
   }
   function openBookmark(s: number, a: number) {
+    if (kit) { void import('../native/screens/bookmarkSheets').then((m) => m.bookmarkSheet(meta, s, a, () => playHere(s, a))); return; }
     const b = bookmarks().find((x) => x.s === s && x.a === a);
     const d: HTMLDialogElement = sheet(sheetHead(uiRef(meta[s - 1], a, a), () => d.close(), 'bookmark'),
       b ? h('p', { class: 'muted small' }, t('bm.on', { date: dateFmt.format(b.at) })) : false,
@@ -984,6 +1024,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     clearTimeout(hintTimer);
     clearTimeout(resizeTimer);
     sel.destroy();
+    barsGone = true; topNb?.stop();
     detachPlayer(); // the recitation carries on (the bar moves above the tab bar)
     if (mount === mounts) document.body.classList.remove('mushaf-mode', 'listening', 'tabs-up', 'mushaf-wide');
     window.removeEventListener('keydown', onKey);

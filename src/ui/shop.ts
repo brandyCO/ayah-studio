@@ -7,6 +7,7 @@
 import { yearsWithApp } from '../data/years';
 import { howText } from './howText';
 import { coverWhileOpen } from './coverPage';
+import { nativeScreen, screenOn } from '../native/screenNative';
 import { flattenSvg, svgPictureFromMarkup } from './svgPicture';
 import './shop.css';
 import { icon } from './icons';
@@ -42,11 +43,12 @@ import { rankWeek, weekEndAt } from '../data/rankDay';
 import { actor, myFigureCode } from './actor';
 import type { Status } from '../together/ranks';
 import { backCloses } from './backCloses';
+import { hasPlugin } from '../native';
 
-type Rar = 'common' | 'cute' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'prize';
-type Sec = 'power' | 'char' | 'room' | 'look' | 'fx' | 'won' | 'season' | 'icons';
-type State = 'own' | 'buy' | 'locked';
-interface Ware {
+export type Rar = 'common' | 'cute' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'prize';
+export type Sec = 'power' | 'char' | 'room' | 'look' | 'fx' | 'won' | 'season' | 'icons';
+export type State = 'own' | 'buy' | 'locked';
+export interface Ware {
   id: string; sec: Sec; name: string; rar: Rar; price?: number; for: ShopKey;
   /** Sold one week at a time (never on the stall). */
   lim?: boolean;
@@ -92,7 +94,7 @@ const svgPic = (markup: string, cls = 'sh-svg') => { const p = svgPictureFromMar
 
 /** Days until a season comes round again (0 = on now), from the Umm al-Qura calendar; −1 when unknown. */
 const seasonCache = new Map<string, number>();
-function daysUntilSeason(how: How): number {
+export function daysUntilSeason(how: How): number {
   const key = `${dayKey()}|${how}`;
   const kept = seasonCache.get(key);
   if (kept !== undefined) return kept;
@@ -186,6 +188,11 @@ const figBig = (piece: string) => (got: boolean) => {
   const wear = slot === 'outfit' || slot === 'pattern' || slot === 'head' || slot === 'acc' || slot === 'glasses';
   if (!reduced()) setTimeout(() => (got ? a.cheer(1800) : wear ? a.shy() : a.hop(0.5)), got ? 120 : 420);
   return box;
+};
+/** A part on the user's whole character, still (the phone's piece card; with `on` false: as they are now). */
+export const figStill = (piece: string, on: boolean): Node => {
+  const f = on ? figFor(piece) : parse(myFigureCode()) ?? DEFAULT;
+  return f ? svgBox(figureSvg(f, { still: true }), 'sh-svg fig') : svgBox('', 'sh-svg fig');
 };
 /** You as you are now, without the piece. */
 const figBare = () => {
@@ -384,6 +391,19 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
     (await import('./theme')).refreshAppIcon();
   }
 
+  // On the phone the shop is the kit's own screen, built from these same pieces (docs/native.md: no page behind).
+  if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) {
+    const load = async () => {
+      if (!(await signedIn())) return;
+      const r = await import('../together/ranks');
+      const [s, p] = await Promise.all([r.rankStatus().catch(() => null), r.myPrizes().catch(() => [])]);
+      status = s;
+      wonItems = (p ?? []).map((x) => x.item).filter((i): i is string => !!i);
+    };
+    (await import('../native/screens/shop')).openShopNative({ o, wares, load, status: () => status, week });
+    return;
+  }
+
   // --- the page ---
   const purseN = h('b', { class: 'sh-purse-n' });
   const purse = h('button', { class: 'sh-purse', type: 'button', 'aria-label': sht('sh.purse') }, star(), purseN);
@@ -456,18 +476,22 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
   let quietUntil = Date.now() + 450, lastScroll = 0;
   const later = () => { if (!filling) filling = window.setTimeout(() => requestAnimationFrame(fill), 50); };
   /** The waiting art within a screen of the view, nearest first (all places read before anything changes). */
+  // Scrolled by the phone: all of it, nearest first (the phone shows pictures of the whole page).
+  // (Once the phone shows it: the rest, a little at a time, each landing drawn again under the phone's view.)
+  const native = screenOn();
+  const everyArt = () => native && document.documentElement.classList.contains('nscr');
   const wanted = () => {
-    const vh = innerHeight, out: [Element, number][] = [];
-    for (const c of near) for (const el of c.querySelectorAll('.sh-art')) {
+    const vh = innerHeight, out: [Element, number][] = [], every = everyArt();
+    for (const c of every ? sections.values() : near) for (const el of c.querySelectorAll('.sh-art')) {
       if (!pending.has(el)) continue;
       const r = el.getBoundingClientRect();
-      if (r.bottom > -vh && r.top < 2 * vh) out.push([el, r.top < 0 ? -r.bottom + vh : r.top > vh ? r.top : 0]);
+      if (every || (r.bottom > -vh && r.top < 2 * vh)) out.push([el, r.top < 0 ? -r.bottom + vh : r.top > vh ? r.top : 0]);
     }
     return out.sort((a, b) => a[1] - b[1]).map((x) => x[0]);
   };
   const fill = () => {
     filling = 0;
-    if (!pending.size || !near.size) return;
+    if (!pending.size || (!near.size && !everyArt())) return;
     if (d.classList.contains('held') || Date.now() < quietUntil || Date.now() - lastScroll < 140) { later(); return; }
     const list = wanted();
     const t0 = performance.now();
@@ -488,6 +512,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
   let lighting = 0;
   const light = () => {
     lighting = 0;
+    if (document.documentElement.classList.contains('nscr')) return; // (the phone shows them still)
     const held = d.classList.contains('held');
     if (!held && Date.now() - lastScroll < 160) { lighting = window.setTimeout(light, 180); return; }
     const want = new Set<Element>();
@@ -802,11 +827,16 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
 
   // Updates the "back in / this week" lines and the week's time left once a minute.
   const clock = window.setInterval(() => { if (d.open) paintPurse(); }, 60_000);
+  const artT = native ? window.setInterval(() => { if (pending.size) later(); else clearInterval(artT); }, 800) : 0;
+  d.addEventListener('close', () => clearInterval(artT), { once: true });
   paint(true);
   paintCats('featured');
   document.body.append(d);
   d.showModal();
   coverWhileOpen(d);
+  // Scrolled by the phone while at rest (going native, phase 4); the page takes over for every tap and motion.
+  const nativeOff = nativeScreen(d);
+  d.addEventListener('close', nativeOff, { once: true });
   quietUntil = Date.now() + 500;
   void paintCounter();
   if (!reduced()) { sfx.whoosh(); popIn(purse); }

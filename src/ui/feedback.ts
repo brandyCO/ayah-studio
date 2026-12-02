@@ -3,7 +3,7 @@
 // (same project as the crash reports, src/errors.ts; Sentry emails the owner for each one). Sent with it: the app
 // version, the platform, the phone/browser, the language and the screen it was opened from — nothing else. Offline,
 // the message (and a small screenshot) waits on this device and goes out when the app is online again.
-import { platform } from '../native';
+import { kitOn, platform } from '../native';
 import { sentry } from '../errors';
 import { fe } from '../i18n/front';
 import { t } from '../i18n';
@@ -11,16 +11,16 @@ import { h, haptic, toast } from './dom';
 import { icon } from './icons';
 import './feedback.css';
 
-type Kind = 'idea' | 'problem' | 'love' | 'other';
-const KINDS: { id: Kind; ic: string }[] = [
+export type Kind = 'idea' | 'problem' | 'love' | 'other';
+export const KINDS: { id: Kind; ic: string }[] = [
   { id: 'idea', ic: 'sparkle' }, { id: 'problem', ic: 'flag' }, { id: 'love', ic: 'star' }, { id: 'other', ic: 'pen' },
 ];
 /** English names for the owner's inbox (the message reads "Idea: …" whatever the app's language). */
 const LABEL: Record<Kind, string> = { idea: 'Idea', problem: 'Problem', love: 'Love', other: 'Other' };
 const QUEUE = 'feedbackQueue';
-const MAX = 2000;
+export const MAX = 2000;
 
-type Shot = { data: Uint8Array; type: string; name: string };
+export type Shot = { data: Uint8Array; type: string; name: string };
 type Item = { kind: Kind; text: string; email: string; screen: string; at: string; shot?: string };
 
 /** A screenshot shrunk to ≤ 1600 px on its long side, as JPEG (a phone screenshot is ~150–400 KB then). */
@@ -83,8 +83,19 @@ export async function flushFeedback() {
 }
 addEventListener('online', () => void flushFeedback());
 
-/** The sheet. */
+/** Sends it, or keeps it for later when offline: 'sent', 'later' or 'fail'. */
+export async function sendFeedback(kind: Kind, words: string, mail: string, from: string, shot: Shot | null): Promise<'sent' | 'later' | 'fail'> {
+  const screen = from.replace(/#\/([a-z]+(?:\/[a-z]+)?).*/, '#/$1').slice(0, 40) || '#/';
+  const item: Item = { kind, text: words.trim().slice(0, MAX), email: mail, screen, at: new Date().toISOString() };
+  if (await post(item, shot)) return 'sent';
+  if (!navigator.onLine) { writeQueue([...readQueue(), { ...item, ...(shot ? { shot: toB64(shot.data) } : {}) }]); return 'later'; }
+  return 'fail';
+}
+export { fromB64 };
+
+/** The sheet (the phone's own page under the native kit). */
 export function openFeedback(from = location.hash) {
+  if (kitOn()) { void import('../native/screens/dialogs').then((m) => m.openFeedbackNative(from)); return; }
   const screen = from.replace(/#\/([a-z]+(?:\/[a-z]+)?).*/, '#/$1').slice(0, 40) || '#/';
   let kind: Kind | null = null;
   let shot: Shot | null = null;

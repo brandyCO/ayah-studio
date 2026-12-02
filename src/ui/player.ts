@@ -7,7 +7,7 @@
 import { starButton } from './favStar';
 import { favouritesFirst } from '../data/reciterDownload';
 import { playableUrl } from '../data/keptAudio';
-import { listenGuard } from '../native';
+import { hasPlugin, listenGuard } from '../native';
 import { qdcSurah } from '../data/qdc';
 import { mp3quranSurah } from '../data/mp3quran';
 import { alignedWords } from '../data/alignedWords';
@@ -150,6 +150,31 @@ export function createPlayer(o: PlayerHooks) {
     // More: a reel of what is playing, Night listening, and Report a problem (with what is playing right now).
     h('button', { class: 'icon-btn pl-more', 'aria-label': t('pl.more'), title: t('pl.more'), onclick: () => more() }, '⋯'),
     h('button', { class: 'icon-btn', 'aria-label': 'Stop listening', onclick: () => stop() }, icon('close', 20)));
+  // On the phone the bar is the phone's own (src/native/readerBars.ts), built from the player's state; the page's bar is
+  // only put in (in place of a hidden mark) if the phone refuses. It gives way to the selection bar as the page's does.
+  const kit = hasPlugin('NativeUi');
+  const mark = h('span', { class: 'player-native', hidden: true });
+  let nb: import('../native/readerBars').NativeBar<import('../native/readerBars').PlayerModel> | null = null;
+  const playerModel = (): import('../native/readerBars').PlayerModel | null => {
+    if (!shown) return null;
+    const playing = !audio.paused || (introOn && !intro.paused);
+    return {
+      ref: label.textContent ?? '', loading, playing,
+      who: { label: t('welcome.reciter'), text: who.textContent ?? '', on: () => pickReciter() },
+      prev: { label: 'Previous ayah', icon: 'left', on: () => step(-1) },
+      play: { label: loading ? 'Loading' : playing ? 'Pause' : 'Play', on: () => toggle() },
+      next: { label: 'Next ayah', icon: 'right', on: () => step(1) },
+      follow: document.body.classList.contains('listening-away') ? { label: t('pl.follow'), icon: 'book', on: () => followAlong() } : null,
+      more: { label: t('pl.more'), text: '⋯', on: () => more() },
+      close: { label: 'Stop listening', icon: 'close', on: () => stop() },
+    };
+  };
+  const tellBar = () => nb?.set(playerModel());
+  if (kit) void import('../native/readerBars').then((m) => {
+    nb = m.playerBar(() => { nb = null; mark.replaceWith(bar); });
+    if (!nb) mark.replaceWith(bar);
+    else { tellBar(); addEventListener('bars-moved', tellBar); }
+  }).catch(() => mark.replaceWith(bar));
 
   // Starting or buffering: a spinner on the play button and "Loading…" (the recording streams).
   let loading = false;
@@ -168,6 +193,7 @@ export function createPlayer(o: PlayerHooks) {
       if (cur) navigator.mediaSession.metadata = new MediaMetadata({ title: label.textContent, artist: (using ?? reciter()).name, album: 'Ayah Studio' });
     }
     guard(playing);
+    tellBar();
   }
 
   // Android: a media notification + foreground service while the bar is up, so the recitation carries on
@@ -199,6 +225,7 @@ export function createPlayer(o: PlayerHooks) {
     shown = on;
     bar.classList.toggle('show', on);
     if (!on) { clearTimeout(idleTimer); guardKey = ''; listenGuard.hide(); }
+    tellBar();
     o.onShow(on);
   }
 
@@ -543,8 +570,9 @@ export function createPlayer(o: PlayerHooks) {
 
   function pickReciter() {
     const now = (using ?? reciter()).id;
+    let close = () => {};
     const choose = (r: Reciter) => {
-      d.close();
+      close();
       // Compared with the voice actually loaded: picking it again after a failed switch tries again.
       if (r.id === using?.id && loadedFor) return;
       setReelReciter(r.id); // also the default for the next reel
@@ -578,12 +606,19 @@ export function createPlayer(o: PlayerHooks) {
     const goTo = (r: Reciter) => {
       const n = Array.from({ length: 114 }, (_, i) => ((surah + i) % 114) + 1).find((x) => covers(r, x));
       if (!n) return;
-      d.close();
+      close();
       setReelReciter(r.id);
       req++; introDone?.(false); audio.pause(); ahead.pause(); aheadFor = 0; aheadWant = ''; loadedFor = '';
       toast(t('pl.other-surah', { r: r.short, s: o.meta[n - 1].en }));
       void playFrom(n, 1);
     };
+    if (hasPlugin('NativeUi')) {
+      // The phone's own sheet, from the same list (docs/native.md).
+      void import('../native/screens/reciterSheet').then((m) => {
+        close = m.reciterSheet({ now, surah, groups, others, covered: countCovered, choose, goTo, reopen: () => pickReciter() }).close;
+      });
+      return;
+    }
     const list = h('div', { class: 'menu' }, ...groups.map(row),
       others.length ? h('p', { class: 'rec-others' }, t('pl.others')) : null,
       ...others.map((r) => h('div', { class: 'rec-group' },
@@ -593,6 +628,7 @@ export function createPlayer(o: PlayerHooks) {
     const d = h('dialog', { class: 'sheet bottom reciter-sheet' },
       h('div', { class: 'sheet-head' }, h('h2', {}, 'Reciter'), h('button', { class: 'icon-btn', 'aria-label': 'Close', onclick: () => d.close() }, '✕')),
       search, list);
+    close = () => d.close();
     d.addEventListener('close', () => { stopSample(); d.remove(); });
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
     document.body.append(d);
@@ -602,6 +638,14 @@ export function createPlayer(o: PlayerHooks) {
   /** ⋯: the less frequent actions, so the bar keeps room for the reference on small phones. */
   function more() {
     const away = document.body.classList.contains('listening-away');
+    if (hasPlugin('NativeUi')) {
+      const acts = [{ label: t('pl.playJuz'), run: pickJuz }, ...(away ? [{ label: t('pl.follow'), run: followAlong }] : []),
+        { label: t('pl.reel'), run: makeReel }, { label: t('night.open'), run: openNightView }, { label: t('pl.report'), run: report }];
+      void import('../native/screens/playerSheets').then((m) => m.moreSheet({
+        title: label.textContent || t('pl.more'), repeat, setRepeat: (r) => setRepeat(r as Repeat), actions: acts,
+        note: bound ? t(repeat === 'juz' ? 'pl.juzLoop' : 'pl.juzStops', { n: bound }) : null }));
+      return;
+    }
     const item = (label: string, ic: string, f: () => void) => h('button', { class: 'menu-item', onclick: () => { d.close(); f(); } },
       h('span', { class: 'mi-ic' }, icon(ic, 20)), label);
     const d = h('dialog', { class: 'sheet bottom' },
@@ -626,6 +670,7 @@ export function createPlayer(o: PlayerHooks) {
   function pickJuz() {
     const at = cur ?? pending;
     const now = at && juz.length ? juzOf(at.s, Math.max(1, at.a)) : 0;
+    if (hasPlugin('NativeUi')) { void import('../native/screens/playerSheets').then((m) => m.juzSheet(now, playJuz)); return; }
     const d = h('dialog', { class: 'sheet bottom' },
       h('div', { class: 'sheet-head' }, h('h2', {}, t('pl.playJuz')), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')),
       h('p', { class: 'muted small' }, t('pl.juzHelp')),
@@ -668,11 +713,12 @@ export function createPlayer(o: PlayerHooks) {
     subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
   };
   function openNightView() {
-    void import('./night').then((m) => m.openNight(night)).catch(() => toast(t('common.wrong')));
+    if (hasPlugin('NativeUi')) void import('../native/screens/night').then((m) => m.openNightNative(night)).catch(() => toast(t('common.wrong')));
+    else void import('./night').then((m) => m.openNight(night)).catch(() => toast(t('common.wrong')));
   }
 
   return {
-    bar,
+    bar: (kit ? mark : bar) as HTMLElement,
     playFrom,
     playJuz,
     active: () => shown,

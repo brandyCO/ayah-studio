@@ -154,6 +154,8 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 
 /* The character on the Learn path (src/ui/pathBuddy.ts): beside the step to do now, or under a tree. */
 .fg-actor.lp-buddy { pointer-events: auto; cursor: pointer; z-index: 2; animation: fg-actor-in .5s cubic-bezier(.3, 1.5, .5, 1) .2s both; }
+/* A tap on the character, a raised arm or the ground at its feet is its own, never the step's (Marwan 2026-12-02). */
+.fg-actor.lp-buddy::after { content: ''; position: absolute; inset: -16px -8px -10px; }
 .lp-buddy.step { width: 64px; bottom: -14px; }
 .lp-buddy.step.left { right: calc(100% + 26px); }
 .lp-buddy.step.right { left: calc(100% + 26px); }

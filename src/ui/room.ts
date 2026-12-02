@@ -3,6 +3,7 @@
 // and the best badges stand on the shelves; a framed flame holds the best streak; the wardrobe's rarest piece
 // hangs as a small star when it is legendary. The character sits on a cushion (reading by day, its lantern at
 // night) and hops when tapped. Share sends the character card (charCard.ts). Drawn flat in the reward style.
+import { kitOn } from '../native';
 import { coverWhileOpen } from './coverPage';
 import { actor, dayLook, glance, myFigureCode, nod, type Actor } from './actor';
 import { encode, mountArt, normalize, parse, WARDROBE } from './figure';
@@ -401,10 +402,22 @@ export function roomScreen(edit: () => void, top: HTMLElement): HTMLElement | nu
 
 /** A friend's room, view only (round 5): opened from their row on the boards. Their character sits in it and waves;
  *  a tap makes them hop. Nothing can be changed. */
+/** The room for a picture on the phone (native/screens/room.ts): the scene without its character (the phone stands the
+ *  seated character `sit` in its place: left 29 %, bottom 15 %, 23 % wide), `w` CSS px wide. */
+export function roomPicture(w: number, v?: Visit): { scene: HTMLElement; sit: string; code: string; cups: number; night: boolean } | null {
+  const b = buildScene(v);
+  if (!b) return null;
+  b.scene.querySelector('.rm-actor')?.remove();
+  b.scene.style.width = `${w}px`;
+  b.scene.classList.add('rest', 'still');
+  return { scene: b.scene, sit: b.sit, code: b.code, cups: b.cups, night: b.night };
+}
+export { shareChar };
 /** A room scene to place in another page (the profile's header): yours with no `v`, else someone else's. */
 export function roomStage(v?: Visit): HTMLElement | null { return buildScene(v)?.scene ?? null; }
 
 export function openVisit(v: Visit & { name: string | null }) {
+  if (kitOn()) { void import('../native/screens/room').then((m) => m.openVisitNative(v)); return; }
   const b = buildScene(v);
   if (!b) return;
   // The whole screen, like your own room (Marwan 2026-12-02: a friend's room opened as a small card).

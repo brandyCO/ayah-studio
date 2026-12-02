@@ -284,3 +284,8 @@ function shineMask(rank: number, k: number, tx: number, ty: number): string {
   }
   return m;
 }
+/** The medallion's own shape as a picture URL (view box 0 0 100 100 over the badge's box): what its shine is kept to. */
+export function badgeShape(tier: BadgeTier): string {
+  const rank = RANK[tier], k = SCALE[rank];
+  return /url\("([^"]+)"\)/.exec(shineMask(rank, k, 50 - 50 * k, 50 - 50 * k + (1 - k) * 4))![1];
+}

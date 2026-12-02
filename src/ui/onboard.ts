@@ -37,6 +37,19 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Shows the flow (once: nothing when both questions were answered before). The language is the phone's, or the
  *  one picked on the first screen (src/ui/firstScreen.ts), so it is not asked here (owner 2026-11-24). */
+/** The first screen's character drawn ahead while the first screen is read (firstScreen.ts), so Get started opens on it
+ *  at once (Marwan 2026-12-02: two lines on an empty screen before the character came). Its pictures stay with the
+ *  phone, shared by the onboarding's own character of the same look and size. */
+export function warmOnboarding() {
+  if (!stageOn() || document.querySelector('.ob')) return;
+  const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 0 }));
+  const low = matchMedia('(max-height: 640px)').matches, vw = innerWidth / 100;
+  const na = stageActor('ob-actor big', code, Math.min((low ? 36 : 56) * vw, low ? 140 : 230));
+  if (!na) return;
+  warmFeelings(na, ['wave']);
+  void na.ready.then(() => setTimeout(() => na.hide(0, 0), 4000));
+}
+
 export function openOnboarding(preview = false) {
   if (document.querySelector('.ob')) return;
   // preview (Device check → Play onboarding): every screen, nothing saved, so a tester's goals and answers stay.
@@ -78,7 +91,7 @@ export function openOnboarding(preview = false) {
   const skip = h('button', { class: 'ob-skip' }, fe('why.skip'));
   const stage = h('div', { class: 'ob-stage' });
   const go = h('button', { class: 'ob-go' }, fe('why.go'));
-  const d = h('dialog', { class: 'ob', 'aria-label': fe('why.title') },
+  const d = h('dialog', { class: 'ob', 'data-nt': 'fade', 'aria-label': fe('why.title') },
     h('div', { class: 'ob-sky', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')),
     h('header', { class: 'ob-top' }, back, h('span', { class: 'ob-bar', role: 'progressbar' }, bar), skip),
     stage,
@@ -308,8 +321,12 @@ export function openOnboarding(preview = false) {
     ending = true;
     if (!preview) { markOnboarded(); keepProgress(null); }
     window.clearTimeout(typing);
-    d.classList.add('out');
-    onStage?.hide(0, reduced() ? 0 : 300);
+    // Opened by the phone's move (`nt-still`): the phone fades it away from a picture, so it closes at once, the
+    // character with it a moment later (it is in the picture); otherwise the page's own fade.
+    const nat = d.classList.contains('nt-still');
+    if (!nat) d.classList.add('out');
+    const st = onStage;
+    if (nat) setTimeout(() => st?.hide(0, 0), 280); else st?.hide(0, reduced() ? 0 : 300);
     onStage = null;
     setTimeout(() => {
       d.close();
@@ -319,7 +336,7 @@ export function openOnboarding(preview = false) {
       if (toPath) location.hash = '#/learn';
       // Then the guided tour through the tabs (owner request 2026-11-30), required too: pending until it is finished.
       void import('./guide').then((m) => { m.markGuidePending(); setTimeout(() => m.startGuide(), toPath ? 1200 : 500); });
-    }, reduced() ? 0 : 300);
+    }, nat || reduced() ? 0 : 300);
   };
   const next = () => {
     const s = screens[i];

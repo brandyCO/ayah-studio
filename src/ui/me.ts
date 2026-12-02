@@ -1559,6 +1559,10 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     paintAsk();
     const hifzSlot = h('div', { class: 'ht-slot' });
     void import('./hifzToday').then((m) => hifzSlot.replaceChildren(m.hifzToday()));
+    // The course being learned (Learn's courses, 2026-12-02): one tap back to its path.
+    const courseSlot = h('div', { class: 'cp-slot' });
+    let started = false; try { started = !!localStorage.getItem('courseDone'); } catch { /* private window */ }
+    if (started) void import('./coursePath').then(async (m) => courseSlot.replaceChildren(await m.continueCard()));
     // Ayah of the day: today's (everyone) and My ayah (src/ui/ayahCards.ts, its own chunk).
     const ayahSlot = h('div', { class: 'me-ayah-slot' });
     void import('./ayahCards').then((m) => ayahSlot.replaceChildren(m.ayahCard()));
@@ -1573,7 +1577,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         inboxBell()),
       // The tab is called Goals (owner 2026-11-30): the short sky (streak + today's lanterns), then today's hifz, prizes
       // waiting and the goals, all on the first screen; Next up, the du'a lanterns, prayer line and the day's cards below.
-      hero, syncLine, hifzSlot, waitRow, claimSlot, goalsBox, nextBox, duaBox, duaAsk,
+      hero, syncLine, hifzSlot, courseSlot, waitRow, claimSlot, goalsBox, nextBox, duaBox, duaAsk,
       prayerStrip, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), yearSlot, storySlot, ayahSlot, hadithSlot,
       tabBar('goals'));
     if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });

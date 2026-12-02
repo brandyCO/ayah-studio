@@ -18,6 +18,7 @@ import './cel.css';
 import './streakMoment.css';
 import { drawFire, themeFire, type Shape } from './flatFire';
 import { argb, call, dpr as pageDpr, rectOf, stageId, stageOn } from '../native/stage';
+import { momentsNative } from '../native/moment';
 
 export type WeekState = 'lit' | 'frozen' | 'revived' | 'today' | 'missed' | 'future';
 export interface WeekDay { day: string; state: WeekState; label: string }
@@ -52,6 +53,17 @@ const B = { melt: 520, charge: 820, launch: 1080, apex: 1520, land: 1900, shoot:
 /** Plays the moment; resolves when it is closed. */
 export function streakMoment(days: number, week: WeekDay[], today: string, face = false): Promise<void> {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // On the phone the moment is its own scene built from these numbers (native/moments/streakScene.ts); no web moment.
+  if (!still && momentsNative() && stageOn()) {
+    const frames = fpsStart('Streak');
+    return import('../native/moments/streakScene').then(({ playStreakMoment }) => playStreakMoment({
+      days, milestone: isMilestone(days), face,
+      week: week.map((w) => ({ label: w.label, state: w.state, today: w.day === today })),
+      words: { count: t(days === 1 ? 'me.day' : 'me.days'),
+        sub: isMilestone(days) ? mt(`sm.m${days}` as MomentKey) : t(days === 1 ? 'sm.sub1' : 'sm.sub'), ok: t('sm.continue') },
+      B,
+    })).catch(() => false).then(() => { frames?.(); });
+  }
   const from = Math.max(0, days - 1);
   const oldNum = h('b', { class: 'sx-n old' }, String(from));
   const newNum = h('b', { class: 'sx-n new' }, String(days));
@@ -285,12 +297,17 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
       draw(B.settle + 4000, 0);
       return;
     }
-    if (stageOn()) {
+    const startFlame = () => {
       nativeId = stageId();
       call('flame', { id: nativeId, rect: rectOf(cv), dpr: pageDpr(), face,
         look: Object.fromEntries(Object.entries(FIRE).map(([k, v]) => [k, argb(v)])), grey: argb(grey), greyIn: argb(greyIn) });
       cv.style.visibility = 'hidden';
-    }
+    };
+    const web = () => {
+      if (closed) return;
+      if (stageOn()) startFlame();
+      raf = requestAnimationFrame(frame);
+    };
     const frame = (time: number) => {
       if (closed) return;
       if (!t0) t0 = time;
@@ -302,6 +319,6 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
       last = time;
       raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
+    web();
   });
 }

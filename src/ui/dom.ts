@@ -20,7 +20,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
 }
 
 let toastTimer = 0;
-export function toast(msg: string) {
+/** On the phone the kit draws toasts itself (src/native/kit.ts); returns false to leave it to the page. */
+let toastHook: ((msg: string) => boolean) | null = null;
+export const setToastHook = (f: typeof toastHook) => { toastHook = f; };
+export function toast(msg: string, web = false) {
+  if (!web && toastHook?.(msg)) return;
   let el = document.querySelector<HTMLDivElement>('.toast');
   if (!el) {
     el = h('div', { class: 'toast', role: 'status' });

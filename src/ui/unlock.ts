@@ -12,16 +12,20 @@ import { holdPage, noor, popIn, reduced } from './juice';
 import { sfx } from './sfx';
 import { two } from './roomHQ';
 import { flare } from './flare';
+import { myFigureCode } from './actor';
+import { momentsNative } from '../native/moment';
+import { stageOn } from '../native/stage';
 
 const VB = 'viewBox="0 0 300 300" preserveAspectRatio="xMidYMax meet"';
 const svg = (inner: string) => `<svg ${VB} aria-hidden="true">${inner}</svg>`;
-const layer = (cls: string, inner: string) => {
-  const el = h('span', { class: `ul-l ${cls}`, 'aria-hidden': 'true' });
-  el.innerHTML = svg(inner);
-  return el;
+/** One drawing of the piece: its class (how it moves) and its SVG inside the 300 box. */
+export interface UnlockPart { cls: string; svg: string }
+const layer = (cls: string, inner: string): UnlockPart => ({ cls, svg: inner });
+const el = (p: UnlockPart) => {
+  const e = h('span', { class: `ul-l ${p.cls}`, 'aria-hidden': 'true' });
+  e.innerHTML = svg(p.svg);
+  return e;
 };
-/** A flat two-tone shape: the shade, the base shifted up-left over it. */
-
 
 // ---------- The shop: a lantern-lit stall ----------
 function shop() {
@@ -109,28 +113,34 @@ function wardrobe() {
   };
 }
 
-const ART: Record<Reveal, () => { parts: HTMLElement[]; glows: [number, number][] }> = { shop, room, wardrobe };
+const ART: Record<Reveal, () => { parts: UnlockPart[]; glows: [number, number][] }> = { shop, room, wardrobe };
+/** The piece's drawings and its lights (x %, y % of the 300 box), as data: the phone's scene draws them itself. */
+export const unlockArt = (k: Reveal) => ART[k]();
 
+let nativeOn = false;
 /** Plays the moment for `k`; `go` opens it, `later` puts it off. */
 export function playUnlock(k: Reveal, go: () => void, later: () => void) {
-  if (document.querySelector('.ul')) return;
+  if (document.querySelector('.ul') || nativeOn) return;
+  // The phone plays it, built from its data (going native, owner 2026-12-02: moments/unlockScene.ts), no web moment behind.
+  if (!reduced() && momentsNative() && stageOn() && myFigureCode()) { void nativePlay(k, go, later); return; }
   const art = ART[k]();
   const glows = art.glows.map(([x, y]) => {
     const g = h('span', { class: 'ul-glow', 'aria-hidden': 'true' });
     g.style.cssText = `left:${x}%;top:${y}%`;
     return g;
   });
-  const scene = h('div', { class: `ul-scene k-${k}` }, h('span', { class: 'ul-rays', 'aria-hidden': 'true' }), ...glows, ...art.parts);
+  const scene = h('div', { class: `ul-scene k-${k}` }, h('span', { class: 'ul-rays', 'aria-hidden': 'true' }), ...glows, ...art.parts.map(el));
   const who = actor('ul-actor');
   const light = who ? null : noor('ul-noor');
   const body = who?.el ?? light!.el;
   const stage = h('div', { class: 'ul-stage', 'aria-hidden': 'true' }, scene, body, h('span', { class: 'ul-floor' }));
   // Tomorrow's stop, when there is one (src/ui/coming.ts): something to come back for.
-  const next = h('button', { class: 'ul-next', hidden: true, onclick: () => { d.close(); void import('./weekGifts').then((m) => m.openWeekGifts()); } });
+  const openNext = () => { d.close(); void import('./weekGifts').then((m) => m.openWeekGifts()); };
+  const next = h('button', { class: 'ul-next', hidden: true, onclick: openNext });
   void import('./coming').then((m) => {
     const t = m.tomorrow();
     if (t) { next.textContent = fe('co.tomorrowIs', { what: m.stepTitle(t.id) }); next.hidden = false; }
-  });
+  }).catch(() => {});
   const close = (then: () => void) => { haptic(10); d.close(); then(); };
   const card = h('div', { class: 'ul-card' },
     h('p', { class: 'ul-kicker' }, fe('rv.new')),
@@ -180,8 +190,23 @@ export function playUnlock(k: Reveal, go: () => void, later: () => void) {
   at(2350, () => { card.classList.add('in'); popIn(card, { stiffness: 190, damping: 17 }); d.classList.add('done'); });
 }
 
+async function nativePlay(k: Reveal, go: () => void, later: () => void) {
+  nativeOn = true;
+  try {
+    const next = await import('./coming').then((m) => { const t = m.tomorrow(); return t ? fe('co.tomorrowIs', { what: m.stepTitle(t.id) }) : null; }).catch(() => null);
+    const { playUnlockScene } = await import('../native/moments/unlockScene');
+    const r = await playUnlockScene({ k, art: ART[k](), figure: myFigureCode(),
+      words: { kicker: fe('rv.new'), title: fe(`rv.${k}`), text: fe(`rv.${k}Text`), go: fe('rv.open'), later: fe('rv.later'), next } });
+    if (!r) return;
+    haptic(10);
+    if (r === 'go') go();
+    else if (r === 'later') later();
+    else void import('./weekGifts').then((m) => m.openWeekGifts());
+  } finally { nativeOn = false; }
+}
+
 /** The piece as a still picture (the timeline in coming.ts), doors closed. */
 export function miniArt(k: Reveal): HTMLElement {
-  const parts = ART[k]().parts.filter((p) => !p.classList.contains('ul-sil') && !p.classList.contains('ul-hole'));
-  return h('span', { class: `ul-mini k-${k}`, 'aria-hidden': 'true' }, ...parts);
+  const parts = ART[k]().parts.filter((p) => p.cls !== 'ul-sil' && p.cls !== 'ul-hole');
+  return h('span', { class: `ul-mini k-${k}`, 'aria-hidden': 'true' }, ...parts.map(el));
 }

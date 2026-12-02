@@ -1,0 +1,325 @@
+// Me's own pages built by the phone (docs/native.md): #/me/streak (the streak card, the numbers, the next fire day, a
+// month of lit days) and #/me/level (the level, XP to the next, what the next levels unlock). From the journey and XP.
+import { colN, row, type N } from '../nativeUi';
+import { Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, surface, tx, type Built, type Look } from './base';
+import { streakCard } from './goals';
+import { addDays, dayStates, streak } from '../../data/journey';
+import { dayKey } from '../../data/readLog';
+import { isFireDay } from '../../data/fireDays';
+import { MAX_LEVEL, levelLabel, levelProgress, levelStart, lookBand, myXp } from '../../data/xp';
+import { ICON_TIERS } from '../../data/iconTiers';
+import { locale } from '../../i18n';
+import { fe } from '../../i18n/front';
+import { bt, type BadgeKey } from '../../i18n/badges';
+import { mpt } from '../../i18n/mePages';
+import { haptic, toast } from '../../ui/dom';
+import { pageLast, pageSeconds, stats, weekOf, type Period, type Stats } from '../../data/journey';
+import { badgeDone, badgeStates, type BadgeState } from '../../data/badges';
+import { badgeGoal, badgeName, tierName } from '../../i18n/badges';
+import { BADGE_LIGHT } from '../../data/goals';
+import { claimBadgeMoment } from '../../data/goalActions';
+import { bookmarks } from '../../data/bookmarks';
+import { recentPages } from '../../data/history';
+import { loadMeta, type SurahMeta } from '../../data/quran';
+import { PRAYERS, locatePrayer, prayerDay, prayerSettings } from '../../data/prayer';
+import { surahName, t, uiRef, type Key } from '../../i18n';
+
+const parse = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
+let shownMonth = 0;
+
+const back = async (tp: Taps, L: Look, title: string) => row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
+  iconBtn(await iconArt('back', 24, L.text), tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/goals'; }), mpt('mp.back')),
+  tx(title, 24, L.text, { wt: 900, grow: 1, ln: 1 }));
+const tile = (L: Look, n: string, label: string, k: string, bg?: string) => colN({ k, grow: 1, al: 'c', gap: 2, p: [12, 6, 12, 6], r: 16, bg: bg ?? L.soft, bd: [1.5, L.line] },
+  tx(n, 22, L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 700, ta: 'c' }));
+
+async function streakPage(tp: Taps, L: Look): Promise<Built> {
+  const s = streak();
+  const now = new Date();
+  const month = new Date(now.getFullYear(), now.getMonth() - shownMonth, 1);
+  const days = dayStates(dayKey(month), dayKey(new Date(month.getFullYear(), month.getMonth() + 1, 0)), now);
+  const lit = days.filter((d) => d.state === 'lit' || d.state === 'revived').length;
+  const lead = (parse(days[0].day).getDay() + 1) % 7;
+  const wk = new Intl.DateTimeFormat(locale(), { weekday: 'narrow' });
+  const today = dayKey(now);
+  const freezes = (s.freeze.free ? 1 : 0) + (s.extra.free ? 1 : 0);
+  let to = s.days + 1;
+  while (!isFireDay(to)) to++;
+  const left = to - s.days;
+  const [flameK, prevK, nextK] = await Promise.all([iconArt('flame', 18, '#ffff8a1c'), iconArt('back', 20, shownMonth < 12 ? L.text : L.line), iconArt('right', 20, shownMonth ? L.text : L.line)]);
+  const cells: N[] = [
+    ...Array.from({ length: 7 }, (_, i) => tx(wk.format(parse(addDays('2026-01-03', i))), 12, L.muted, { wt: 800, ta: 'c', k: `w${i}` })),
+    ...Array.from({ length: lead }, (_, i) => colN({ k: `g${i}`, h: 40 })),
+    ...days.map((d) => {
+      const on = d.state === 'lit' || d.state === 'revived', ice = d.state === 'frozen';
+      return colN({ k: d.day, h: 40, r: 20, al: 'c', jc: 'c', bg: on ? '#ffff8a1c' : ice ? '#ff8fd3ff' : alpha(L.text, 0.05), bd: d.day === today ? [2, L.accent] : undefined },
+        tx(on ? '✓' : ice ? '❄' : String(parse(d.day).getDate()), on || ice ? 16 : 13, on ? '#ffffffff' : ice ? '#ff1f4e8c' : L.muted, { wt: 900 }));
+    }),
+  ];
+  const grid: N[] = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    const r = cells.slice(i, i + 7);
+    while (r.length < 7) r.push(colN({ h: 40 }));
+    grid.push(row({ gap: 4, k: `row${i}` }, ...r.map((c) => colN({ grow: 1 }, c))));
+  }
+  const title = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(month);
+  const step = (by: number) => tp.on(() => { const n = Math.max(0, Math.min(12, shownMonth + by)); if (n === shownMonth) return; haptic(6); shownMonth = n; scr?.paint(); });
+  return { top: await back(tp, L, mpt('mp.streak')), body: colN({ gap: 14, p: [6, 16, 120, 16] },
+    await streakCard(tp, L),
+    row({ gap: 8, k: 'tiles' }, tile(L, String(s.days), mpt('mp.stCur'), 't1'), tile(L, String(s.best), mpt('mp.stBest'), 't2'),
+      tile(L, String(s.weeks), mpt('mp.stWeeks'), 't3'), tile(L, `${freezes} ❄`, mpt('mp.stFreezes'), 't4', alpha('#ff8fd3ff', 0.25))),
+    s.days > 0 ? row({ gap: 8, k: 'fire' }, img(flameK, 18), tx(left === 1 ? fe(s.litToday ? 'st.fire1' : 'st.fire0', { m: to }) : fe('st.fireN', { n: left, m: to }), 14, L.text, { wt: 800, grow: 1 })) : null,
+    card(L, { k: 'cal' },
+      row({ gap: 8 }, iconBtn(prevK, step(1), mpt('mp.stPrev')), tx(title, 16, L.text, { wt: 900, grow: 1, ta: 'c' }), iconBtn(nextK, step(-1), mpt('mp.stNext'))),
+      ...grid,
+      tx(mpt('mp.stMonthLit', { n: lit }), 12, L.muted, { wt: 700 })),
+    tx(mpt('mp.stHow'), 12, L.muted, { wt: 600 })) };
+}
+
+async function levelPage(tp: Taps, L: Look): Promise<Built> {
+  const xp = myXp();
+  const pr = levelProgress(xp);
+  const nf = new Intl.NumberFormat(locale());
+  const { RULES } = await import('../../ui/appIcons');
+  type Step = { level: number; label: string; pic: () => Promise<string> };
+  const steps: Step[] = [];
+  for (const l of [5, 10, 20, 30, 40, 50]) steps.push({ level: l, label: mpt('mp.lvLook'), pic: () => iconArt('sparkle', 24, ['#ff6c5ce7', '#ffe9a514', '#ffd9a520'][Math.min(2, Math.floor(lookBand(l) / 2))]) });
+  for (const id of ICON_TIERS) steps.push({ level: RULES[id].level, label: mpt('mp.lvIcon', { name: bt(`ic.${id}` as BadgeKey) }),
+    pic: () => imageArt(`${import.meta.env.BASE_URL}icons/app-${id}.webp`, 40, 40) });
+  steps.sort((a, b) => a.level - b.level);
+  const next = steps.filter((x) => x.level > pr.level).slice(0, 4);
+  const got = steps.filter((x) => x.level <= pr.level).slice(-2).reverse();
+  const one = async (x: Step, done: boolean) => row({ k: `s:${x.level}:${x.label}`, gap: 12, p: [12, 12, 12, 12], r: 16, bg: done ? alpha(L.accent, 0.1) : L.card, bd: [1.5, done ? L.accent : L.line] },
+    img(await x.pic(), 40, 40),
+    colN({ grow: 1 }, tx(x.label, 14, L.text, { wt: 900 }), tx(levelLabel(x.level), 12, L.muted, { wt: 700 })),
+    tx(done ? mpt('mp.lvGot') : `${nf.format(Math.max(0, levelStart(x.level) - xp))} XP`, 13, done ? L.accent : L.muted, { wt: 900 }));
+  return { top: await back(tp, L, mpt('mp.level')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
+    colN({ k: 'hero', al: 'c', gap: 6, p: [20, 16, 20, 16], r: 24, g: { a: 160, s: [[0, '#ff8e7cf5'], [1, '#ff5a46d6']] }, edge: [5, '#ff3f2fa8'] },
+      tx(String(pr.level), 56, '#ffffffff', { wt: 900 }),
+      tx(levelLabel(pr.level), 18, '#ffffffff', { wt: 900 }),
+      tx(mpt('mp.lvXp', { n: nf.format(xp) }), 13, '#e6ffffff', { wt: 700 }),
+      row({ w: Math.max(200, innerWidth - 64), h: 12, r: 6, bg: '#40ffffff', clip: true, al: 's' }, pr.p > 0 ? colN({ h: 12, r: 6, bg: '#ffffc83d', pw: Math.max(0.04, pr.p) }) : null),
+      tx(pr.level >= MAX_LEVEL ? mpt('mp.lvMax') : mpt('mp.lvNext', { n: nf.format(pr.need), level: levelLabel(pr.level + 1) }), 13, '#ffffffff', { wt: 800, ta: 'c' })),
+    next.length ? tx(mpt('mp.lvUnlocks'), 17, L.text, { wt: 900 }) : null,
+    ...await Promise.all(next.map((x) => one(x, false))),
+    ...await Promise.all(got.map((x) => one(x, true))),
+    tx(mpt('mp.lvHow'), 12, L.muted, { wt: 600 }),
+    chip(L, mpt('mp.lvRanks'), tp.on(() => { location.hash = '#/ranks'; }))) };
+}
+
+const minutes = (sec: number) => { const m = Math.floor(sec / 60); return m >= 60 ? t('me.hm', { h: Math.floor(m / 60), m: m % 60 }) : t('me.min', { n: m }); };
+const timeLabel = (sec: number) => (sec % 60 ? t('me.minHalf', { n: Math.floor(sec / 60) }) : t('me.minN', { n: sec / 60 }));
+let period: Period = 'week';
+const badgePic = (b: BadgeState, size: number) => import('../../ui/badge').then((m) => drawn(`bdg:${b.def.tier}:${b.def.icon}:${!!b.earned}:${size}`, () => m.badgeArt(b.def.tier, b.def.icon, !!b.earned, size, true), size, size));
+
+async function statsPage(tp: Taps, L: Look): Promise<Built> {
+  const meta = await loadMeta();
+  const st: Stats = stats(period);
+  const now = new Date();
+  const last = period === 'week' ? stats('week', parse(addDays(weekOf(dayKey(now)), -1))) : null;
+  const zero = (k: keyof Stats) => !(st[k] as number) && !(last && (last[k] as number));
+  const vs = (k: keyof Stats, show = (n: number) => String(n)) => {
+    if (!last) return null;
+    const d = (st[k] as number) - (last[k] as number);
+    return d ? tx(`${d > 0 ? '▲' : '▼'} ${show(Math.abs(d))}`, 11, d > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null;
+  };
+  const names = st.surahList.slice(-3).map((x) => surahName(meta[x - 1])).join(' · ');
+  const all: [keyof Stats, string, string, boolean, (n: number) => string, string?][] = [
+    ['light', String(st.light), t('me.light'), false, String], ['pages', String(st.pages), t('me.pages'), true, String],
+    ['ayat', String(st.ayat), t('me.ayat'), false, String], ['listen', minutes(st.listen), t('me.listened'), true, minutes],
+    ['surahs', String(st.surahs), t('me.surahs'), false, String, names || undefined], ['juz', String(st.juz), t('me.juz'), false, String],
+    ['memorised', String(st.memorised), t('me.memorised'), false, String], ['dhikr', String(st.dhikr), t('me.dhikr'), false, String],
+    ['reels', String(st.reels), t('me.reels'), false, String],
+  ];
+  const shown = all.filter(([k, , , core]) => core || !zero(k));
+  const tiles = shown.map(([k, n, label, , show, sub]) => colN({ k: `st:${k}`, grow: 1, gap: 2, p: [12, 10, 12, 10], r: 16, bg: L.soft, bd: [1.5, L.line] },
+    row({ gap: 6 }, tx(n, 22, L.text, { wt: 900 }), vs(k, show)), tx(label, 12, L.muted, { wt: 700 }), sub ? tx(sub, 11, L.muted, { wt: 600, ln: 1 }) : null));
+  const grid: N[] = [];
+  for (let i = 0; i < tiles.length; i += 2) grid.push(row({ gap: 8, k: `tr${i}` }, tiles[i], tiles[i + 1] ?? colN({ grow: 1 })));
+  const tab = (p: Period, label: string) => colN({ grow: 1, h: 38, al: 'c', jc: 'c', r: 12, tap: tp.on(() => { if (period === p) return; haptic(); period = p; scr?.paint(); }),
+    ...(p === period ? { bg: L.card, edge: [3, L.line] as [number, string] } : {}) }, tx(label, 14, p === period ? L.accent : L.muted, { wt: p === period ? 900 : 700 }));
+  const empty = all.every(([k]) => zero(k));
+  // —— badges: waiting claims, then each family with what is earned and the next ——
+  const states = badgeStates();
+  const waiting = states.filter((b) => b.earned && !badgeDone(b.def.id)).sort((a, b) => b.def.step - a.def.step);
+  const fams = new Map<string, BadgeState[]>();
+  for (const b of states) fams.set(b.def.fam, [...(fams.get(b.def.fam) ?? []), b]);
+  const tapB = (b: BadgeState) => tp.on(() => {
+    if (b.earned && !badgeDone(b.def.id)) { void claimBadgeMoment(b.def); return; }
+    haptic(6);
+    toast(b.earned ? `${badgeName(b.def)} · ${t('bd.earned', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'medium' }).format(parse(b.earned)) })}` : `${badgeName(b.def)} · ${badgeGoal(b.def)}`);
+  });
+  const claimRows = await Promise.all(waiting.map(async (b) => row({ k: `cl:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, tap: tapB(b), label: badgeName(b.def),
+    g: { a: 160, s: [[0, alpha(L.accent, 0.22)], [1, alpha(L.accent, 0.08)]] }, bd: [1.5, L.accent], edge: [3, alpha(L.accent, 0.5)] },
+    img(await badgePic(b, 56), 56, 56),
+    colN({ grow: 1 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(badgeName(b.def), 15, L.text, { wt: 900 }), tx(`✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffd99a00', { wt: 900 })),
+    chip(L, t('cel.claim'), tapB(b), true))));
+  const famRows = await Promise.all([...fams.values()].filter((l) => l.some((b) => b.earned || b.have > 0)).map(async (list) => {
+    const next = list.find((b) => !b.earned);
+    const pics = await Promise.all(list.filter((b) => b.earned || b === next).map(async (b) => colN({ tap: tapB(b), fit: true, op: b.earned ? 1 : 0.85 }, img(await badgePic(b, 48), 48, 48))));
+    return card(L, { k: `fam:${list[0].def.fam}`, gap: 8 },
+      row({ gap: 8 }, tx(badgeName(list[list.length - 1].def).replace(/\s*·.*$/, ''), 15, L.text, { wt: 900, grow: 1 }),
+        tx(next ? tierName(next.def.step) : '✓', 12, L.muted, { wt: 800 })),
+      row({ gap: 6, wrap: true }, ...pics),
+      next ? row({ gap: 8 }, colN({ grow: 1 }, bar(L, next.have / next.def.need, L.accent, 8)),
+        tx(`${next.have.toLocaleString()} / ${next.def.need.toLocaleString()}`, 12, L.muted, { wt: 800 })) : null);
+  }));
+  return { top: await back(tp, L, mpt('mp.stats')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
+    ...claimRows,
+    card(L, { k: 'stats' }, tx(t('me.stats'), 17, L.text, { wt: 900 }),
+      row({ gap: 6, p: [4, 4, 4, 4], r: 14, bg: alpha(L.text, 0.05) }, tab('week', t('me.week')), tab('month', t('me.month')), tab('all', t('me.all'))),
+      ...grid,
+      tx(last && all.some(([k]) => (last[k] as number) > 0) ? t('wk.sub') : t('me.honest', { time: timeLabel(pageSeconds()) }), 12, L.muted, { wt: 600 }),
+      empty ? null : chip(L, fe('ws.share'), tp.on(() => { haptic(8); void import('../../ui/weekStory').then((m) => m.shareStory()); }))),
+    goldenShelf(tp, L),
+    tx(t('bd.badges'), 18, L.text, { wt: 900 }),
+    ...famRows,
+    famRows.length ? null : tx(fe('g3.toEarn', { n: states.length }), 14, L.muted, { wt: 600 })) };
+}
+
+/** The golden mushaf: the 30 juz as books on two shelves, each spine filling with gold as its pages are counted. */
+function goldenShelf(tp: Taps, L: Look): N {
+  const last = pageLast();
+  const start = (j: number) => (j === 1 ? 1 : 20 * (j - 1) + 2);
+  const end = (j: number) => (j === 30 ? 604 : start(j + 1) - 1);
+  const SPINE = [['#ff1d5a4a', '#ff24735f'], ['#ff6b2a2a', '#ff833535'], ['#ff3d2f6b', '#ff4c3b86']];
+  let total = 0;
+  const book = (j: number): N => {
+    const a = start(j), b = end(j);
+    let read = 0, first = 0;
+    for (let p = a; p <= b; p++) { if (last[p]) read++; else if (!first) first = p; }
+    total += read;
+    const n = b - a + 1, hgt = 84 * (0.84 + ((j * 37) % 5) * 0.04);
+    const [c0, c1] = SPINE[j % 3];
+    return colN({ k: `bk${j}`, grow: 1, h: Math.round(hgt), r: [4, 4, 2, 2], clip: true, jc: 'e', al: 'c', label: fe('gs.book', { j, n: read, of: n }),
+      ...(read ? { g: { a: 90, s: [[0, c0], [1, c1]] } } : { bg: '#26000000', bd: [1.5, '#2bffffff'] }),
+      tap: tp.on(() => { haptic(6); void import('../../ui/tabs').then((m) => m.goMushaf(`page:${first || a}`)); }) },
+      read ? colN({ abs: [null, 0, 0, 0], h: Math.round(hgt * read / n), g: { a: 90, s: [[0, '#ffb8860b'], [0.4, '#ffffd76a'], [0.6, '#fff2b632'], [1, '#ffa87a0a']] } }) : null,
+      colN({ abs: [null, 0, 5, 0], al: 'c' }, tx(String(j), 10, read ? '#ffffffff' : '#73ffffff', { wt: 900 })));
+  };
+  const shelfRow = (from: number) => colN({ gap: 0 },
+    row({ gap: 3, al: 'e', h: 88, p: [0, 6, 0, 6] }, ...Array.from({ length: 15 }, (_, i) => book(from + i))),
+    colN({ h: 8, bg: '#ff7a5233', r: 2 }));
+  const rows = [shelfRow(1), shelfRow(16)];
+  return card(L, { k: 'shelf', gap: 10 },
+    row({ gap: 8 }, tx(fe('gs.title'), 17, L.text, { wt: 900, grow: 1 }), tx(`${total} / 604`, 15, '#ffb8860b', { wt: 900 })),
+    colN({ gap: 10, p: [10, 8, 10, 8], r: 14, g: { a: 180, s: [[0, '#ff5b3a22'], [1, '#ff4a2f1b']] } }, ...rows),
+    tx(total >= 604 ? fe('gs.done') : fe('gs.sub'), 12, L.muted, { wt: 600 }));
+}
+
+async function libraryPage(tp: Taps, L: Look): Promise<Built> {
+  const meta = await loadMeta();
+  const bms = bookmarks();
+  const recent = recentPages().slice(0, 6);
+  const dr = await import('../../data/drafts');
+  const list = (await dr.listDrafts().catch(() => [])).slice(0, 8);
+  const go = (hash: string) => tp.on(() => { location.hash = hash; });
+  const reels = await Promise.all(list.map(async (d) => {
+    let k = '';
+    if (d.thumb) { const u = URL.createObjectURL(d.thumb); k = await imageArt(u, 96, 170).finally(() => URL.revokeObjectURL(u)); }
+    return colN({ k: `rl:${d.id}`, w: 96, gap: 4, tap: go(dr.draftHash(d.project, d.id)) },
+      k ? img(k, 96, 170, { r: 12 }) : colN({ w: 96, h: 170, r: 12, bg: L.soft }),
+      tx(uiRef(meta[d.project.surah - 1] as SurahMeta, d.project.from, d.project.to), 12, L.text, { wt: 800, ln: 2 }));
+  }));
+  const bySurah = new Map<number, typeof bms>();
+  for (const b of bms) bySurah.set(b.s, [...(bySurah.get(b.s) ?? []), b]);
+  return { top: await back(tp, L, mpt('mp.lib')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
+    row({ gap: 8 }, tx(t('lib.reels'), 17, L.text, { wt: 900, grow: 1 }), chip(L, t('lib.all'), go('#/drafts'))),
+    reels.length ? row({ gap: 10, wrap: true }, ...reels) : chip(L, t('dr.choose'), tp.on(() => void import('../../ui/ayahPicker').then((m) => m.openAyahPicker())), true),
+    recent.length ? tx(t('lib.lastRead'), 17, L.text, { wt: 900 }) : null,
+    recent.length ? row({ gap: 8, wrap: true }, ...recent.map((r, i) => colN({ k: `rp${i}`, w: 104, gap: 2, p: [10, 10, 10, 10], r: 14, bg: L.card, bd: [1.5, L.line], tap: go(`#/s/${r.s}/${r.a}`) },
+      tx(String(r.page), 20, L.accent, { wt: 900 }), tx((meta[r.s - 1] as SurahMeta).ar, 15, L.text, { wt: 700, rtl: true }),
+      tx(uiRef(meta[r.s - 1] as SurahMeta, r.a, r.a), 11, L.muted, { wt: 700, ln: 1 })))) : null,
+    bms.length ? tx(t('menu.bookmarks'), 17, L.text, { wt: 900 }) : null,
+    ...[...bySurah].map(([s2, l]) => card(L, { k: `bm:${s2}` }, tx(surahName(meta[s2 - 1] as SurahMeta), 15, L.text, { wt: 900 }),
+      row({ gap: 6, wrap: true }, ...l.map((b) => chip(L, `${b.s}:${b.a}`, go(`#/s/${b.s}/${b.a}`))))))) };
+}
+
+async function prayerPage(tp: Taps, L: Look): Promise<Built> {
+  const ps = prayerSettings();
+  const timeFmt = new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' });
+  const top = await back(tp, L, mpt('mp.prayer'));
+  const locate = chip(L, ps.lat === null ? t('pr.setLocation') : t('pr.update'), tp.on(async () => {
+    toast(t('pr.finding'));
+    const r = await locatePrayer(); if (!r.ok) toast(t(`pr.fail.${r.why}` as Key)); scr?.paint();
+  }), ps.lat === null);
+  if (ps.lat === null) return { top, body: colN({ gap: 12, p: [6, 16, 120, 16] }, card(L, { k: 'set' }, tx(t('pr.title'), 18, L.text, { wt: 900 }),
+    tx(t('pr.locHelp'), 14, L.muted, { wt: 600 }), locate,
+    chip(L, t('me.settings'), tp.on(() => { location.hash = '#/me/settings/prayer'; })))) };
+  const times = (await prayerDay(new Date(), ps))!;
+  const now = Date.now();
+  let next = times.findIndex((x, i) => i !== 1 && x.getTime() > now);
+  const tomorrow = next < 0 ? (await prayerDay(new Date(Date.now() + 86_400_000), ps))![0] : null;
+  const nextAt = tomorrow ?? times[next];
+  if (next < 0) next = 0;
+  const mins = Math.max(0, Math.round((nextAt.getTime() - now) / 60_000));
+  const mosK = await iconArt('mosque', 34, '#ffffffff');
+  const { anyAlert } = await import('../../ui/prayerAlerts');
+  return { top, body: colN({ gap: 12, p: [6, 16, 120, 16] },
+    colN({ k: 'next', al: 'c', gap: 6, p: [20, 16, 20, 16], r: 24, g: { a: 160, s: [[0, '#ff1b8a74'], [1, '#ff0a5b4c']] }, edge: [5, '#ff073f35'] },
+      img(mosK, 34), tx(t('pr.next', { name: t(`pr.${PRAYERS[next]}` as Key), time: timeFmt.format(nextAt), left: minutes(mins * 60) }), 17, '#ffffffff', { wt: 900, ta: 'c' })),
+    card(L, { k: 'list', gap: 0 }, ...times.map((x, i) => {
+      const on = i === next && !tomorrow;
+      return row({ k: `p${i}`, p: [12, 6, 12, 6], r: 12, bg: on ? alpha(L.accent, 0.12) : undefined, op: i === 1 ? 0.7 : 1 },
+        tx(t(`pr.${PRAYERS[i]}` as Key), 16, on ? L.accent : L.text, { wt: on ? 900 : 700, grow: 1 }), tx(timeFmt.format(x), 16, on ? L.accent : L.text, { wt: 900 }));
+    })),
+    row({ gap: 8, wrap: true }, chip(L, t(anyAlert() ? 'pa.on' : 'pa.short'), tp.on(() => { location.hash = '#/me/settings/pa'; }), anyAlert()), locate),
+    tx(t('pr.privacy'), 12, L.muted, { wt: 600 })) };
+}
+
+/** #/me/wardrobe: new earned pieces waiting in a chest (opened with the chest moment), then the way into the
+ *  builder's wardrobe. */
+async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
+  const top = await back(tp, L, mpt('mp.wardrobe'));
+  const { earnedPieces, grantPiece } = await import('../../data/wardrobe');
+  const { WEIGHT, pieceArt } = await import('../../ui/wardrobeCard');
+  const { WARDROBE } = await import('../../ui/figure');
+  const { rt } = await import('../../i18n/ranks');
+  const ids = earnedPieces();
+  const dress = tp.on(() => void import('../../ui/figureBuilder').then((b) => {
+    let code: string | null = null;
+    try { code = localStorage.getItem('rankFigure') || null; } catch { /* ignore */ }
+    b.openBuilder({ figure: code, wins: 0 }, () => scr?.paint(), 'wardrobe');
+  }));
+  let waiting: N | null = null;
+  if (ids.length) {
+    const best = ids.reduce((m, id) => Math.max(m, WEIGHT[WARDROBE[id].r]), 0);
+    const { chestArt, chestTier } = await import('../../ui/chest');
+    const chestK = await drawn(`wd-chest:${best}`, () => chestArt(chestTier(best)), 96, 92);
+    const peeks = await Promise.all(ids.slice(0, 3).map((id) => drawn(`wd-p:${id}`, () => pieceArt(id, 40), 40, 40)));
+    const open = tp.on(async () => {
+      const { howText } = await import('../../ui/howText');
+      const loot = ids.map((id) => { const [slot, v] = id.split(':'); return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as never)} · ${rt(`fb.r.${WARDROBE[id].r}` as never)}`, rare: ['epic', 'legendary', 'mythic'].includes(WARDROBE[id].r) }; });
+      for (const id of ids) grantPiece(id);
+      const { celebrate } = await import('../../ui/celebrate');
+      await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how), loot }, null, best);
+      scr?.paint();
+    });
+    waiting = card(L, { k: 'new', tap: open, label: rt('fb.newTitle') },
+      row({ gap: 12 }, img(chestK, 96, 92), colN({ grow: 1, gap: 4 }, tx(rt('fb.newTitle'), 17, L.text, { wt: 900 }),
+        tx(ids.length > 1 ? rt('fb.newSub', { n: ids.length }) : rt('fb.newSub1'), 13, L.muted), row({ gap: 6 }, ...peeks.map((k) => img(k, 40))))));
+  }
+  const shirtK = await iconArt('shirt', 20, L.ink);
+  // What is already theirs, rarest first.
+  const { ownsPiece } = await import('../../data/wardrobe');
+  const ORDER = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
+  const mine = Object.keys(WARDROBE).filter((id) => ownsPiece(id)).sort((a, b) => ORDER.indexOf(WARDROBE[a].r) - ORDER.indexOf(WARDROBE[b].r));
+  const minePics = await Promise.all(mine.slice(0, 12).map((id) => drawn(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56)));
+  const owned = mine.length ? card(L, { k: 'mine' }, tx(`${rt('fb.tab.wardrobe')} · ${mine.length}`, 16, L.text, { wt: 900 }),
+    row({ wrap: true, gap: 8 }, ...minePics.map((k, i) => colN({ w: 64, h: 64, r: 14, al: 'c', jc: 'c', bg: L.soft, k: mine[i] }, img(k, 56))))) : null;
+  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, owned,
+    card(L, { k: 'go' }, tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22 }),
+      row({ p: [14, 12, 14, 12], r: 16, jc: 'c', al: 'c', gap: 8, bg: L.accent, edge: [4, alpha('#ff000000', 0.25)], tap: dress, label: mpt('mp.wardrobeGo') }, img(shirtK, 20), tx(mpt('mp.wardrobeGo'), 16, L.ink, { wt: 900 })))) };
+}
+
+let scr: { paint(): void } | null = null;
+const PAGES: Record<string, (tp: Taps, L: Look) => Promise<Built>> = { streak: streakPage, level: levelPage, stats: statsPage, badges: statsPage, library: libraryPage, prayer: prayerPage,
+  wardrobe: wardrobePage,
+  room: (tp, L) => import('./room').then((m) => m.roomPage(tp, L, () => scr?.paint())) };
+export const PAGE_KEYS = Object.keys(PAGES);
+export function mountPage(root: HTMLElement, page: string): () => void {
+  const s = surface(`me-${page}`, root, PAGES[page], ['journey-changed', 'goals-changed', 'sync-arrived', 'theme-changed', 'rank-cache', 'my-look', 'prayer-changed']);
+  scr = s;
+  return () => { if (scr === s) scr = null; s.gone(); };
+}
+export { look };

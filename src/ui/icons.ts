@@ -104,6 +104,9 @@ const P: Record<string, string> = {
   letters: '<path d="M3.5 18 8 6l4.5 12M5.2 13.5h5.6"/><path d="M15 10.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM18 9.5V18"/>',
 };
 
+/** A drawn icon of that name (else the name is a glyph to write). */
+export const hasIcon = (name: string) => name in P;
+
 /** Parsed once per name and size, then cloned (the tool bar redraws often). */
 const made = new Map<string, SVGSVGElement>();
 export function icon(name: keyof typeof P | string, size = 22): SVGSVGElement {

@@ -36,12 +36,14 @@ import './celebrate.css';
 import { actor as fullActor, lightActor } from './actor';
 import { freezeArt, svgOf } from './flat';
 import { edge, two } from './roomHQ';
+import { BM, BM_GLINTS, CRACK_PATHS, TIER_C, shardPlan } from './badgeMomentArt';
 import { flare, warmFlare, type Rarity } from './flare';
 import { bump, combo, drop, holdPage, momentLight, mountMoment, watchMoment, uncover, noor as makeNoor, own, popIn, squash, takeOver, tick as tickNum } from './juice';
 import { sfx, warmSounds } from './sfx';
 import { warmGesture } from './rig';
 import { mt, type MomentKey } from '../i18n/moments';
 import { fpsStart } from '../fps';
+import { momentsNative } from '../native/moment';
 
 /** The theme's reward colours, read when a moment starts (so a theme change shows at once). */
 let P = rewardPalette();
@@ -195,39 +197,10 @@ function starArt() {
 //   Platinum  two rings of violet petals bloom in turn, a pillar of light comes down, the badge drops into it
 //   Diamond   light beams wheel in, a point of light condenses into the badge, diamonds circle it, glints twinkle
 // The Khatm adds a breathing halo and an outer ring of petals.
-const TIER_C = [
-  ['#ffe0c2', '#e7a266', '#b8723a', '#6e3f1c'],
-  ['#ffffff', '#e3eaf1', '#a9b6c3', '#55606b'],
-  ['#fff1b8', '#ffd25a', '#dc9f28', '#7d5710'],
-  ['#f3eeff', '#c4b0ff', '#8a6ae8', '#3a2680'],
-  ['#ffffff', '#cff4ff', '#7fd0f2', '#1f5f8f'],
-];
 const bmLayer = (cls: string, inner: string, turn = '') => {
   const art = svgOf('0 0 200 200', inner);
   return h('span', { class: `bm-l ${cls}`, 'aria-hidden': 'true' }, turn ? h('span', { class: `bm-l ${turn}` }, art) : art);
 };
-const ring = (n: number, r: number, f: (x: number, y: number, a: number, i: number) => string) =>
-  Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 - Math.PI / 2; return f(100 + r * Math.cos(a), 100 + r * Math.sin(a), a, i); }).join('');
-const petals = (n: number, len: number, w: number, c: string[], phase = 0) => {
-  const d = `M100 100C${100 + w} ${100 - len * .3} ${100 + w} ${100 - len * .7} 100 ${100 - len}C${100 - w} ${100 - len * .7} ${100 - w} ${100 - len * .3} 100 100Z`;
-  return Array.from({ length: n }, (_, i) => `<g transform="rotate(${(i * 360) / n + phase} 100 100)">${two(d, c[0], c[1], -1.5, -1.5)}</g>`).join('');
-};
-function branch(sx: number, c: string[]) {
-  let out = '';
-  for (let i = 0; i < 7; i++) {
-    const t = Math.PI / 2 + sx * (0.42 + i * 0.25);
-    const x = 100 + 84 * Math.cos(t), y = 100 + 84 * Math.sin(t);
-    const tang = t + sx * Math.PI / 2;
-    for (const side of [-1, 1]) {
-      const dir = tang + side * 0.6 * sx, len = 22 - i * 1.3, wid = 7.5 - i * .45;
-      const tx = x + Math.cos(dir) * len, ty = y + Math.sin(dir) * len;
-      const nx = -Math.sin(dir) * wid, ny = Math.cos(dir) * wid, mx = (x + tx) / 2, my = (y + ty) / 2;
-      const d = `M${x.toFixed(1)} ${y.toFixed(1)}Q${(mx + nx).toFixed(1)} ${(my + ny).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}Q${(mx - nx).toFixed(1)} ${(my - ny).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}Z`;
-      out += edge(d, c[3], 2) + two(d, c[1], c[2], -1.2, -1.2);
-    }
-  }
-  return out;
-}
 const dots = (cls: string, n: number, r: number, extra = '') => Array.from({ length: n }, (_, i) => {
   const a = (i / n) * Math.PI * 2 - Math.PI / 2;
   return h('i', { class: cls, style: `left:${(50 + r * Math.cos(a)).toFixed(1)}%;top:${(50 + r * Math.sin(a)).toFixed(1)}%;--i:${i}${extra}` });
@@ -237,52 +210,24 @@ const dots = (cls: string, n: number, r: number, extra = '') => Array.from({ len
 function badgeStage(step: number, khatm: boolean, badge: Node): Node[] {
   const c = TIER_C[step];
   const back: Node[] = [], front: Node[] = [];
-  if (khatm) {
-    back.push(bmLayer('bm-halo', `<circle cx="100" cy="100" r="99" fill="none" stroke="${c[1]}" stroke-width="5" opacity=".45"/><circle cx="100" cy="100" r="108" fill="none" stroke="${c[0]}" stroke-width="1.6" opacity=".5"/>`),
-      bmLayer('bm-outer', petals(24, 128, 9, [c[1], c[2]], 7.5).replace(/<g /g, '<g opacity=".38" '), 'bm-turn-slow'));
-  }
+  if (khatm) back.push(bmLayer('bm-halo', BM.halo(c)), bmLayer('bm-outer', BM.outer(c), 'bm-turn-slow'));
   switch (step) {
-    case 0:
-      back.push(bmLayer('bm-glow', `<circle cx="100" cy="100" r="74" fill="${c[1]}" opacity=".16"/><circle cx="100" cy="100" r="54" fill="${c[1]}" opacity=".2"/>`),
-        bmLayer('bm-dust', `<ellipse cx="100" cy="164" rx="62" ry="12" fill="none" stroke="${c[0]}" stroke-width="3" opacity=".6"/>`));
-      break;
-    case 1: {
-      const sq = (rot: number, col: string[]) => { const d = `M${100 - 56} ${100 - 56}H${100 + 56}V${100 + 56}H${100 - 56}Z`; return `<g transform="rotate(${rot} 100 100)" opacity=".38">${edge(d, col[3], 3)}${two(d, col[1], col[2], -2.5, -2.5)}</g>`; };
-      back.push(bmLayer('bm-sqa', sq(0, c)), bmLayer('bm-sqb', sq(45, c)),
+    case 0: back.push(bmLayer('bm-glow', BM.glow(c)), bmLayer('bm-dust', BM.dust(c))); break;
+    case 1:
+      back.push(bmLayer('bm-sqa', BM.sq(0, c)), bmLayer('bm-sqb', BM.sq(45, c)),
         h('span', { class: 'bm-l bm-studs', 'aria-hidden': 'true' }, ...dots('bm-stud', 8, 39.6)),
         h('span', { class: 'bm-l bm-ripple', 'aria-hidden': 'true' }, h('i', {})));
       break;
-    }
-    case 2: {
-      const wedges = ring(24, 0, (_x, _y, a, i) => {
-        const w = Math.PI / 24, p = (r: number, t: number) => `${(100 + r * Math.cos(t)).toFixed(1)} ${(100 + r * Math.sin(t)).toFixed(1)}`;
-        return `<path d="M${p(26, a - w * .5)}L${p(104, a - w * .9)}L${p(104, a + w * .9)}L${p(26, a + w * .5)}Z" fill="${i % 2 ? c[2] : c[0]}" opacity="${i % 2 ? .3 : .42}"/>`;
-      });
-      back.push(bmLayer('bm-sun', wedges, 'bm-turn'),
-        bmLayer('bm-lau l', branch(1, ['#bff5d8', '#4fd19b', '#1f9a6a', '#0b5a3c'])),
-        bmLayer('bm-lau r', branch(-1, ['#bff5d8', '#4fd19b', '#1f9a6a', '#0b5a3c'])));
-      break;
-    }
+    case 2: back.push(bmLayer('bm-sun', BM.sun(c), 'bm-turn'), bmLayer('bm-lau l', BM.laurel(1)), bmLayer('bm-lau r', BM.laurel(-1))); break;
     case 3:
-      back.push(bmLayer('bm-pa', petals(12, 100, 15, [c[1], c[2]]), 'bm-turn-slow'),
-        bmLayer('bm-pb', petals(12, 76, 12, [c[0], c[1]], 15)),
-        bmLayer('bm-pillar', `<rect x="72" y="-120" width="56" height="230" rx="28" fill="#fff" opacity=".18"/><rect x="88" y="-120" width="24" height="230" rx="12" fill="#fff" opacity=".32"/>`),
+      back.push(bmLayer('bm-pa', BM.pa(c), 'bm-turn-slow'), bmLayer('bm-pb', BM.pb(c)), bmLayer('bm-pillar', BM.pillar()),
         h('span', { class: 'bm-l bm-rings', 'aria-hidden': 'true' }, h('i', {}), h('i', {})));
       break;
-    default: {
-      const beams = ring(8, 0, (_x, _y, a, i) => {
-        const p = (r: number, t: number) => `${(100 + r * Math.cos(t)).toFixed(1)} ${(100 + r * Math.sin(t)).toFixed(1)}`;
-        return `<path d="M${p(10, a - .12)}L${p(150, a - .05)}L${p(150, a + .05)}L${p(10, a + .12)}Z" fill="${i % 2 ? c[1] : '#fff'}" opacity="${i % 2 ? .28 : .4}"/>`;
-      });
-      const gems = ring(12, 90, (x, y, a) => {
-        const d = `M${x.toFixed(1)} ${(y - 7).toFixed(1)}L${(x + 4.5).toFixed(1)} ${y.toFixed(1)}L${x.toFixed(1)} ${(y + 7).toFixed(1)}L${(x - 4.5).toFixed(1)} ${y.toFixed(1)}Z`;
-        return `<g transform="rotate(${((a * 180) / Math.PI + 90).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})">${edge(d, c[3], 1.5)}${two(d, c[0], c[2], -1.2, -1.2)}</g>`;
-      });
-      back.push(bmLayer('bm-beams', beams, 'bm-turn'), bmLayer('bm-orbit', gems, 'bm-turn-back'));
+    default:
+      back.push(bmLayer('bm-beams', BM.beams(c), 'bm-turn'), bmLayer('bm-orbit', BM.gems(c), 'bm-turn-back'));
       front.push(h('span', { class: 'bm-l bm-core', 'aria-hidden': 'true' }),
-        h('span', { class: 'bm-l bm-glints', 'aria-hidden': 'true' }, ...[[22, 24, 0], [80, 30, .7], [70, 76, 1.4], [26, 70, 2.1], [52, 8, 1.1], [90, 58, 1.8]].map(([x, y, d]) =>
+        h('span', { class: 'bm-l bm-glints', 'aria-hidden': 'true' }, ...BM_GLINTS.map(([x, y, d]) =>
           h('i', { class: 'bm-glint', style: `left:${x}%;top:${y}%;--d:${d}s` }))));
-    }
   }
   return [...back, h('span', { class: `cel-badge bm-badge s${step}` }, badge), ...front];
 }
@@ -336,22 +281,17 @@ const BADGE_PX = [250, 176, 150, 146, 146];
 function oldBadge(art: Node, step: number) {
   const c = TIER_C[step];
   // Each crack its own layer, so lighting one fades a layer instead of repainting the drawing.
-  const ks = ['M100 46l-9 26 14 12-11 22 8 18', 'M64 92l22 6 8 18-12 20', 'M138 82l-18 14 4 20 16 14', 'M78 140l20-10 22 6'].map((d) =>
+  const ks = CRACK_PATHS.map((d) =>
     h('span', { class: 'bm-l bm-crack' }, svgOf('0 0 200 200', `<path d="${d}" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`)));
   const wrap = h('span', { class: 'cel-badge bm-old', 'aria-hidden': 'true' }, art, ...ks);
   // Twelve shards scattered over the badge's face, each flying out from where it sat.
-  let seed = step * 97 + 13;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const shards = Array.from({ length: 12 }, (_, i) => {
-    const a = (i / 12) * Math.PI * 2 + rnd() * 0.4, r = 8 + rnd() * 18;
-    const x = 50 + r * Math.cos(a), y = 50 + r * Math.sin(a);
-    const pts = [0, 1, 2].map((k) => `${Math.round(50 + 50 * Math.cos(a + k * 2.1 + rnd()))}% ${Math.round(50 + 50 * Math.sin(a + k * 2.1 + rnd()))}%`).join(',');
-    const el = h('i', { class: 'bm-shard', style: `left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;width:${(9 + rnd() * 8).toFixed(1)}%;clip-path:polygon(${pts});background:linear-gradient(${Math.round(rnd() * 360)}deg,${c[0]},${c[1]} 45%,${c[2]})` });
-    return { el, dx: Math.cos(a) * (90 + rnd() * 80), dy: Math.sin(a) * (90 + rnd() * 80) + 30, rot: (rnd() - 0.5) * 540 };
-  });
+  const shards = shardPlan(step).map((p) => ({
+    el: h('i', { class: 'bm-shard', style: `left:${p.x.toFixed(1)}%;top:${p.y.toFixed(1)}%;width:${p.w.toFixed(1)}%;clip-path:polygon(${p.pts.map(([x, y]) => `${x}% ${y}%`).join(',')});background:linear-gradient(${p.ang}deg,${c[0]},${c[1]} 45%,${c[2]})` }),
+    dx: p.dx, dy: p.dy, rot: p.rot,
+  }));
   const shardLayer = h('span', { class: 'bm-l bm-shards', 'aria-hidden': 'true' }, ...shards.map((x) => x.el));
   return {
-    wrap, shardLayer,
+    wrap, shardLayer, ks, shards, step,
     /** Comes out of the burst, shudders while the cracks run through it, then breaks. Returns when it broke (ms). */
     play(later: (ms: number, f: () => void) => void, onBreak: () => void): number {
       wrap.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.1)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }],
@@ -395,11 +335,70 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // A chest: dropped in, then tapped open (a bigger one takes more taps), then what it holds comes out.
   const tier = chestTier(light);
   const isChest = m.kind === 'chest';
+  // A chest on the phone is its own scene (native/moments/chestScene.ts); the web moment is only the web / PWA one.
+  const nat = isChest && !still && momentsNative();
   const loot: Loot[] = m.kind === 'chest' ? (m.loot ?? (light > 0 ? [{ kind: 'light', n: light }] : [])) : [];
   // Rewards claimed one after another make a combo ("3 in a row"); from the third, the moment gets shorter:
   // one tap fewer, a quicker drop-in and prizes that come out faster (feel pass, owner request 2026-11-10).
   const streakN = combo();
   const roll = streakN >= 3;
+  // A badge on the phone is a scene built from its data (native/moments/badgeScene.ts, docs/native.md): no web moment
+  // is made for it, laid out or read.
+  if (!still && momentsNative() && (m.kind === 'lantern' || m.kind === 'star')) {
+    const r = from?.getBoundingClientRect();
+    return import('../native/moments/badgeScene').then(({ playBadgeMoment }) => playBadgeMoment({
+      kind: m.kind, step: 0, tier: TIERS[0], icon: 'lantern', oldTier: null, stats,
+      kicker: m.kicker ?? t(m.kind === 'lantern' ? 'cel.goal' : 'cel.all'), title: m.title, sub: m.sub,
+      ok: t('cel.ok'), lightWord: t('me.light'), light, combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '', roll,
+      from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, cheers: true,
+      onClose: (p) => {
+        if (light <= 0 || !p) return;
+        flyLight({ getBoundingClientRect: () => new DOMRect(p.x, p.y, p.w, p.h) } as Element, tier);
+        sfx.whoosh();
+      },
+    })).then(() => undefined, () => undefined);
+  }
+  if (!still && momentsNative() && (m.kind === 'medal' || m.kind === 'rosette' || m.kind === 'khatm')) {
+    const b = m.badge, khatm = m.kind === 'khatm';
+    const r = from?.getBoundingClientRect();
+    const fly = (p: { x: number; y: number; w: number; h: number } | null) => {
+      if (light <= 0 || !p) return;
+      flyLight({ getBoundingClientRect: () => new DOMRect(p.x, p.y, p.w, p.h) } as Element, tier);
+      sfx.whoosh();
+    };
+    return import('../native/moments/badgeScene').then(({ playBadgeMoment }) => playBadgeMoment({
+      kind: m.kind, step: b.step, tier: b.tier, icon: b.icon, oldTier: b.step > 0 && !khatm ? TIERS[b.step - 1] : null,
+      kicker: t(m.kind === 'medal' ? 'cel.badge' : 'cel.big'), title: khatm ? t('cel.khatm') : badgeName(b),
+      sub: khatm ? t('cel.khatmSub', { date: new Intl.DateTimeFormat(locale(), { dateStyle: 'long' }).format(new Date()) }) : badgeGoal(b),
+      ok: t('cel.ok'), lightWord: t('me.light'), light, combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '', roll,
+      from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, cheers: m.kind !== 'medal', onClose: fly,
+    })).then(() => undefined, () => undefined);
+  }
+  // A surah's Hifz badge, an app icon won, a streak badge: the same scene, with their own art.
+  if (!still && momentsNative() && (m.kind === 'hifz' || m.kind === 'icon' || m.kind === 'flame')) {
+    const r = from?.getBoundingClientRect();
+    const fly = (p: { x: number; y: number; w: number; h: number } | null) => {
+      if (light <= 0 || !p) return;
+      flyLight({ getBoundingClientRect: () => new DOMRect(p.x, p.y, p.w, p.h) } as Element, tier);
+      sfx.whoosh();
+    };
+    const base = { ok: t('cel.ok'), lightWord: t('me.light'), light, combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '', roll,
+      from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, onClose: fly };
+    const go = (x: Parameters<typeof import('../native/moments/badgeScene').playBadgeMoment>[0]) =>
+      import('../native/moments/badgeScene').then(({ playBadgeMoment }) => playBadgeMoment(x)).then(() => undefined, () => undefined);
+    if (m.kind === 'flame') {
+      const b = m.badge;
+      return go({ ...base, kind: 'flame', step: 0, tier: TIERS[0], icon: b.icon, oldTier: null, days: m.days,
+        small: { tier: b.tier, icon: b.icon, step: b.step, days: t('me.days') },
+        kicker: t('cel.streak'), title: badgeName(b), sub: badgeGoal(b), cheers: false });
+    }
+    const art = m.kind === 'icon'
+      ? { key: `icon|${m.src}`, px: 168, draw: (_st: number, px: number, sc: number) => iconCanvas(m.src, px, sc) }
+      : { key: `hifz|${m.s}`, px: 168, draw: (st: number, px: number, sc: number) => hifzCanvas(m.s, st, px, sc) };
+    return go({ ...base, kind: m.kind, step: m.step, tier: TIERS[m.step], icon: 'lantern', art,
+      oldTier: m.kind === 'hifz' && m.from != null && m.from >= 0 && m.from < m.step ? TIERS[m.from] : null,
+      stats, kicker: m.kicker ?? t('cel.big'), title: m.title, sub: m.sub, cheers: m.kind === 'icon' || m.step === 0 });
+  }
   // A rare prize (a jewel avatar, a rare frame) or the biggest chest gets a bigger moment: the light gathers
   // in slow motion before it bursts, a double burst, a rising swell, and the rare card lands with its own ring.
   const epic = loot.some((l) => l.kind === 'item' && l.rare) ? 2 : tier >= 4 ? 1 : 0;
@@ -417,6 +416,23 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // ×2 → ×3 → ×4; when it opens, the extra chests drop in beside it.
   const upAt = new Set<number>();
   while (upAt.size < up - 1) upAt.add(1 + Math.floor(Math.random() * (least - 1)));
+  // A chest on the phone is a scene built from its data (native/moments/chestScene.ts, docs/native.md): no web moment
+  // is made for it, laid out or read.
+  if (nat) {
+    const r = from?.getBoundingClientRect();
+    return import('../native/moments/chestScene').then(({ playChestMoment }) => playChestMoment({
+      tier, up, epic, least, most, need, almostAt, upAt: [...upAt], roll, light, loot,
+      from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null,
+      words: { kicker: m.kicker ?? t('cel.goal'), title: m.title, sub: m.sub, ok: t('cel.ok'), combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '',
+        hints: [t('cel.tapOpen'), mt('cel.tapMore'), mt('cel.tapNear'), mt('cel.tapAlmost')], freeze: t('cel.freeze'), lightWord: t('me.light'), rare: t('cel.rare') },
+      onClose: (p) => {
+        if (light <= 0) return;
+        const q = p ?? { x: innerWidth / 2 - 30, y: innerHeight / 2 - 30, w: 60, h: 60 };
+        flyLight({ getBoundingClientRect: () => new DOMRect(q.x, q.y, q.w, q.h) } as Element, tier);
+        sfx.whoosh();
+      },
+    })).then(() => undefined, () => undefined);
+  }
   const upAura = up > 1 ? h('span', { class: 'cel-up-aura', 'aria-hidden': 'true' }) : null;
   const upBadge = up > 1 ? h('span', { class: `cel-up${still ? ` u${up} on` : ''}`, 'aria-hidden': 'true' }, still ? `×${up}` : '') : null;
   // The idle nudge (CSS) on its own layer around the jolt (taps, squashes): one motion per layer, so the graphics
@@ -495,14 +511,15 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   if (lightNum && still) lightNum.textContent = `+${light}`;
   const comboPill = h('p', { class: 'cel-combo' }, streakN >= 2 ? t('cel.combo', { n: streakN }) : '');
   // Noor watches the chest, hops with each tap and cheers when it opens.
-  const nr = isChest && !still ? makeNoor('cel-noor') : null;
+  const nr = isChest && !still && !nat ? makeNoor('cel-noor') : null;
   if (nr) stage.append(nr.el);
   // The user's own character (when they made one) stands beside the chest, watches and cheers.
   // The character also cheers the big milestones: a first surah, a juz, ten surahs, the Khatm (round 3).
   // A phone that plays moments light gets the character as a still picture that moves whole (juice.ts momentLight).
   const easy = momentLight();
   const makeActor = easy ? lightActor : fullActor;
-  const me = (isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0) || m.kind === 'icon') && !still ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
+  const cheers = isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0) || m.kind === 'icon';
+  const me = cheers && !still && !nat ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
   if (me) stage.append(me.el);
   return new Promise((resolve) => {
     const watched = still ? null : watchMoment();
@@ -839,6 +856,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     };
     hit?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hit.click(); } });
 
+    const startWeb = () => {
     ok.addEventListener('click', close);
     el.addEventListener('click', (e) => {
       if (e.target === ok) return;
@@ -991,14 +1009,16 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
         requestAnimationFrame(tick);
       }
     });
+    };
+    startWeb();
   });
 }
 
 /** The Light just claimed flies from the moment up into the Light counter (when one is on screen), which bumps. */
-export function flyLight(from: Element, tier: number) {
+export function flyLight(from: Element | DOMRect, tier: number) {
   const chip = [...document.querySelectorAll<HTMLElement>('.lt-chip')].find((c) => c.getClientRects().length);
   if (!chip) return;
-  const a = from.getBoundingClientRect();
+  const a = from instanceof Element ? from.getBoundingClientRect() : from;
   const b = chip.getBoundingClientRect();
   const x0 = a.left + a.width / 2, y0 = a.top + a.height * 0.45;
   const x1 = b.left + 14, y1 = b.top + b.height / 2;
@@ -1056,4 +1076,22 @@ export function flyLight(from: Element, tier: number) {
     if (left) requestAnimationFrame(frame); else cv.remove();
   };
   requestAnimationFrame(frame);
+}
+
+/** A surah's Hifz badge as a picture `px` square (its own drawing, hifzBadge.ts). */
+async function hifzCanvas(s: number, step: number, px: number, sc: number): Promise<HTMLCanvasElement> {
+  const { svgCanvas } = await import('../native/moments/draw');
+  const svg = hifzBadge(s, step, px).innerHTML;
+  const inner = svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  return svgCanvas(px, px, '-6 -4 132 132', inner, sc);
+}
+/** An app icon as a picture `px` square (cel.css .cel-appicon: rounded 22 %, a white rim). */
+async function iconCanvas(src: string, px: number, sc: number): Promise<HTMLCanvasElement> {
+  const [{ load }, { drawCanvas }] = await Promise.all([import('../native/moments/draw'), import('../native/moment')]);
+  const im = await load(src);
+  return drawCanvas(px, px, sc, (g) => {
+    const r = px * 0.22;
+    g.beginPath(); g.roundRect(4, 4, px - 8, px - 8, r); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill();
+    g.save(); g.beginPath(); g.roundRect(8, 8, px - 16, px - 16, r - 4); g.clip(); g.drawImage(im, 8, 8, px - 16, px - 16); g.restore();
+  });
 }

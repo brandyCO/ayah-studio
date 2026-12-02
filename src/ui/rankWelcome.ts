@@ -12,6 +12,8 @@ import { h } from './dom';
 import { coverPage } from './coverPage';
 import { sfx } from './sfx';
 import { drop, own, rise, springValues, stagger } from './juice';
+import { momentsNative } from '../native/moment';
+import { stageOn } from '../native/stage';
 
 // Real spring physics (owner 2026-11-19: "not smooth and satisfying the squashing"), from the motion engine
 // (juice.ts): every bounce is simulated once and played as keyframes at 60 a second, so it squashes on impact,
@@ -28,7 +30,10 @@ const READY_MIN = 1500, READY_MAX = 6000;
 
 export function welcomeReveal(done: Promise<unknown>, tier: () => number | null): Promise<void> {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let sel = Math.max(0, Math.min(4, tier() ?? 0));
+  const first = tier();
+  let sel = Math.max(0, Math.min(4, first ?? 0));
+  // Played by the phone, built from its data (going native, owner 2026-12-02: moments/welcomeScene.ts), no web behind.
+  if (!still && momentsNative() && stageOn()) return nativeFlow(sel, first, done, tier);
   const em = h('span', { class: 'rw-em' }, tierEmblem(sel));
   const me = still || !myFigureCode() ? null : actor('rw-actor');
   const title = h('h2', {}, rt('rk.leagueTitle', { tier: rt(`rk.tier.${tierKey[sel]}` as RankKey) }));
@@ -110,5 +115,48 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
       }, 55, 120);
       setTimeout(() => { el.remove(); resolve(); }, still ? 0 : 520);
     });
+  });
+}
+
+/** The welcome played by the phone (moments/welcomeScene.ts). */
+async function nativeFlow(sel: number, first: number | null, done: Promise<unknown>, tier: () => number | null): Promise<void> {
+  const t0 = performance.now();
+  const { playWelcomeScene } = await import('../native/moments/welcomeScene');
+  const nat = await playWelcomeScene({ sel, known: first !== null, figure: myFigureCode(),
+    words: { kicker: rt('rk.welcomeKicker'), titles: tierKey.map((k) => rt('rk.leagueTitle', { tier: rt(`rk.tier.${k}` as RankKey) })),
+      line: rt('rk.welcomeLine'), cont: rt('rk.continue'), wait: rt('rk.joinSub') } });
+  if (!nat) return;
+  let ready = false;
+  const setReady = () => {
+    if (ready) return;
+    ready = true;
+    nat.ready(Math.max(0, Math.min(4, tier() ?? sel)));
+  };
+  let loaded = false;
+  void done.then(() => { loaded = true; }, () => { loaded = true; });
+  const check = () => {
+    const t = performance.now() - t0;
+    if ((loaded && t >= READY_MIN) || t >= READY_MAX) setReady(); else setTimeout(check, 60);
+  };
+  check();
+  return new Promise((resolve) => {
+    let gone = false;
+    const go = () => {
+      if (!ready || gone) return;
+      gone = true;
+      sfx.whoosh();
+      const to = document.querySelector('.rk-hero-em')?.getBoundingClientRect() ?? null;
+      const rows = [...document.querySelectorAll<HTMLElement>('.rk-list .rk-row')].filter((r) => {
+        const b = r.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight;
+      });
+      stagger(rows, (r, delay) => {
+        const mine = r.classList.contains('me');
+        rise(r, mine ? 44 : 34, { delay, feel: mine ? 'bouncy' : 'gentle', scale0: mine ? 0.92 : 1 });
+      }, 55, 120);
+      void nat.leave(to).then(resolve);
+    };
+    nat.onOk(go);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') { document.removeEventListener('keydown', onKey); go(); } };
+    document.addEventListener('keydown', onKey);
   });
 }

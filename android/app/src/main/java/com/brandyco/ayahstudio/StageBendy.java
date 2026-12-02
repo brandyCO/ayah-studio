@@ -218,6 +218,10 @@ final class StageBendy {
     void move(float x, float y, float w) { this.x = x; this.y = y; this.wd = w; }
     /** Where it may draw (its place's scrolling box, above the tab bar), null for anywhere. */
     android.graphics.RectF clip;
+    /** Pinned to the page (stageAuto.ts): x, y and `clip` are in the page's own pixels, StageView moves it with the
+     *  page's scroll, and `vclip` (this view's pixels) is the part of the window it may draw in. */
+    boolean doc;
+    android.graphics.RectF vclip;
     /** Off while the page scrolls it, is under a sheet or off screen (the page shows its still picture then). */
     boolean seen = true;
     void see(boolean on, long now) { if (on && !seen) { last = 0; seenAt = now; } seen = on; }
@@ -282,16 +286,19 @@ final class StageBendy {
         // The rubber arms take over as soon as a free hand is asked to move, and hand back to the drawn ones once both
         // hands are home and still.
         if (rest() != null) {
-            boolean busy = false;
+            // No cross-fade (bendy.ts): the rubber arms take over at once, and hand back only once home and still.
+            boolean busy = false, home = true;
             if (body() == null && (free[0] || free[1])) { ao = 0; return; }
             for (int i = 0; i < 2; i++) {
                 if (!free[i]) continue;
                 if (w.hasAt[i] || w.hasHand[i]) { busy = true; break; }
                 float[] r = at(R.rest[i][0], R.rest[i][1], atO);
                 Spring X = hands[i][0], Yy = hands[i][1];
-                if (Math.hypot(X.x - r[0], Yy.x - r[1]) > R.r * 0.22f || Math.hypot(X.v, Yy.v) > 40) busy = true;
+                double d = Math.hypot(X.x - r[0], Yy.x - r[1]), sp = Math.hypot(X.v, Yy.v);
+                if (d > R.r * 0.22f || sp > 40) busy = true;
+                if (d > R.r * 0.05f || sp > 10) home = false;
             }
-            ao = Math.min(1, Math.max(0, ao + (busy ? dt / 0.12f : -dt / 0.2f)));
+            if (busy) ao = 1; else if (home) ao = Math.max(0, ao - dt / 0.18f);
         } else ao = 1;
     }
     private boolean settled() {
@@ -421,22 +428,45 @@ final class StageBendy {
         c.drawOval(rf, fill);
         c.restore();
         boolean cape = R.cape, live = ao > 0 || rest() == null;
+        Part rs = rest();
+        // Handing back (the hands home and still): the resting picture whole, the rubber arms fading out over it
+        // (bendy.ts): the resting picture is never drawn over a rubber arm.
+        boolean fading = rs != null && ao < 1;
+        int full = a255, armA = fading ? Math.round(ao * a255) : a255;
         Arm[] arms = new Arm[2];
         if (live) for (int i = 0; i < 2; i++) if (free[i]) arms[i] = arm(i);
         float[][] smear = new float[2][];
-        if (live && bold) for (int i = 0; i < 2; i++) if (arms[i] != null) smear[i] = smearOf(i);
+        if (live && bold && !fading) for (int i = 0; i < 2; i++) if (arms[i] != null) smear[i] = smearOf(i);
+        // A sleeve lies behind the body while its hand is near home (as the drawn arms do at rest) and swings in front
+        // of it as the hand moves away (bendy.ts `front`).
+        a255 = armA;
         if (cape) for (Arm A : arms) if (A != null) hose(c, A, 1);
-        if (live) warp(c, body(), 1);
         if (!cape) for (Arm A : arms) if (A != null) hose(c, A, 0);
+        a255 = full;
+        warp(c, fading || !live ? rs : body(), 1);
+        if (!cape) for (int i = 0; i < 2; i++) if (arms[i] != null) {
+            float f = front(i);
+            if (f > 0.01f) { a255 = Math.round(armA * f); hose(c, arms[i], 0); }
+        }
+        a255 = armA;
         if (!cape) for (int i = 0; i < 2; i++) if (arms[i] != null) hand(c, arms[i], i);
-        Part rs = rest();
-        if (rs != null && ao < 1) warp(c, rs, live ? 1 - ao : 1);
+        a255 = full;
         head(c);
         Part fore = P("f|");
         if (fore != null) { float fa = free[1] ? 1 - ao : 1; if (fa > 0.01f) warp(c, fore, fa); }
+        a255 = armA;
         if (cape) for (Arm A : arms) if (A != null) hose(c, A, 2);
         for (int i = 0; i < 2; i++) if (smear[i] != null && arms[i] != null) streak(c, arms[i].H, smear[i]);
         if (cape) for (int i = 0; i < 2; i++) if (arms[i] != null) hand(c, arms[i], i);
+        a255 = full;
+    }
+
+    private final float[] frO = new float[2];
+    /** How far in front of the body a sleeve lies: 0 near home, 1 once the hand has moved a good way off. */
+    private float front(int i) {
+        float[] r = at(R.rest[i][0], R.rest[i][1], frO);
+        float q = StageEase.clamp(((float) Math.hypot(hands[i][0].x - r[0], hands[i][1].x - r[1]) / R.len - 0.08f) / 0.37f);
+        return q * q * (3 - 2 * q);
     }
 
     /** A picture of the body (box units at rest) drawn along the body's curve: one mesh, a row per slice. */

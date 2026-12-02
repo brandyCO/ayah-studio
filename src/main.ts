@@ -25,7 +25,7 @@ import { showReader } from './ui/reader';
 import { initAuth } from './cloud/auth';
 import { startSync } from './cloud/sync';
 import { setupOffline } from './offline';
-import { isIOS, isNative } from './native';
+import { hasPlugin, isIOS, isNative } from './native';
 import { initI18n, t } from './i18n';
 import { applyTheme } from './ui/theme';
 import { applyLite } from './lite';
@@ -57,7 +57,7 @@ let shownTab = '';
 
 /** Builds a tab ahead, hidden, while the app is idle (Me, then Learn), so even its first tap shows a ready screen. */
 async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
-  if (alive.has(key) || shownTab === key || kidsOn() || document.hidden) return;
+  if (alive.has(key) || shownTab === key || kidsOn() || document.hidden || builder(key)) return;
   try { if (key === 'me' && sessionStorage.getItem('meFocus')) return; } catch { /* private window */ }
   const screen = h('div', { class: `screen screen-${key} screen-kept` });
   screen.dataset.tab = key;
@@ -89,15 +89,15 @@ async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
 // The heaviest tab to build (Ranks) goes second; in Journey mode My path is a tab too (built at once when the app opens
 // on it, else ahead like the others).
 function prebuildTabs() {
-  const keys: ('me' | 'goals' | 'learn' | 'ranks')[] = ['goals', 'ranks', 'me'];
-  if (pathMode()) keys.unshift('learn');
+  const keys: ('me' | 'goals' | 'learn' | 'ranks')[] = ['goals', 'ranks', 'me', 'learn']; // Learn is the middle tab (2026-12-02)
+  if (pathMode()) keys.unshift(keys.pop()!);
   const next = (k: number) => { if (k < keys.length) whenQuiet(() => void prebuild(keys[k]).then(() => next(k + 1)), k ? 1500 : 2500); };
   next(0);
 }
 // The guided tour (src/ui/guide.ts) asks for the tab it shows next, so its tap opens a ready screen.
 window.addEventListener('prebuild-tab', (e) => {
   const k = (e as CustomEvent<string>).detail;
-  if (k === 'me' || k === 'goals' || k === 'ranks') void prebuild(k);
+  if (k === 'me' || k === 'goals' || k === 'ranks' || k === 'learn') void prebuild(k);
 });
 /** Puts `els` in #app in place of what was shown, leaving the kept (hidden) tab screens in it. */
 function replaceScreens(...els: HTMLElement[]) {
@@ -107,8 +107,57 @@ function replaceScreens(...els: HTMLElement[]) {
   for (const el of [...app.children]) if (!keep.has(el as HTMLElement)) el.remove();
   app.append(...els);
 }
+// Screens the phone scrolls itself (going native, phase 4: src/native/screenNative.ts), one at a time as each is ready.
+// Learn's list screens too: the Hifz shelf (and its old addresses) and the page memory map (owner 2026-12-02).
+const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'season', 'hadith', 'kids']);
+// Read from the page's own layout as native trees (src/native/treeScreen.ts): Goals, Me and its pages, News, Notifications,
+// the season, a hadith, the Kids home (owner 2026-12-02: "any screen"); characters stay the stage's.
+const TREE = (k: string) => k.startsWith('me:') || k === 'season' || k === 'hadith' || k === 'kids';
+const OWN = { own: '.fg-actor', quiet: '.fg-actor, .fg-lay, .flame, .chest, .sparks, canvas' };
+let nativeOff: (() => void) | null = null;
+// Screens laid out by the phone from the app's own data (docs/native.md): the router builds no web screen for them.
+const KIT = () => hasPlugin('NativeUi') || !!(globalThis as { __nui?: unknown }).__nui;
+const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: string): () => void }>> = {
+  goals: () => import('./native/screens/goals'),
+  me: () => import('./native/screens/profile'),
+  news: () => import('./native/screens/news'),
+  notifications: () => import('./native/screens/notifications'),
+  ranks: () => import('./native/screens/ranks'),
+  drafts: () => import('./native/screens/drafts'),
+  surahs: () => import('./native/screens/surahList'),
+  translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
+  'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
+  ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room', 'wardrobe'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
+};
+const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
+// Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
+if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('./native/dialogNative').then((m) => m.watchDialogs());
+if (hasPlugin('NativeUi')) void import('./native/kit').then((m) => m.installToast());
+/** A course's path (Learn when the course picked is not Memorise) is built by the phone itself (native/screens/coursePath.ts). */
+const coursePath = () => { try { return (localStorage.getItem('courseNow') ?? 'memorise') !== 'memorise'; } catch { return false; } };
+function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
+  if (builder(key)) return;
+  if (key === 'learn' && KIT() && coursePath()) return;
+  if (!(NATIVE_SCREENS.has(key) || key.startsWith('me:')) || !(hasPlugin('Screen') || hasPlugin('NativeUi') || (globalThis as { __screen?: unknown; __nui?: unknown }).__screen || (globalThis as { __nui?: unknown }).__nui)) return;
+  // Built by the phone itself (nativeUi, the Duolingo way): no pictures of the page.
+  if (key === 'ranks' && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) return;
+  if (TREE(key) && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) {
+    void import('./native/treeScreen').then((m) => { if (id === routeId && screen.isConnected) nativeOff = m.treeScreen(screen, OWN); });
+    return;
+  }
+  // The Learn path drawn by the phone from the page's own layout (src/native/treeScreen.ts, the native kit).
+  // Learn's list screens too (the Hifz shelf, the page memory map): their bars found by themselves.
+  if ((key === 'learn' || key === 'learn:hifz' || key === 'learn:pages') && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) {
+    void import('./native/treeScreen').then((m) => { if (id === routeId && screen.isConnected) nativeOff = m.treeScreen(screen, key === 'learn' ? m.PATH : {}); });
+    return;
+  }
+  // The Learn path: pictures drawn tight round each of its pieces (src/native/pathScreen.ts).
+  void Promise.all([import('./native/screenNative'), key === 'learn' ? import('./native/pathScreen') : null])
+    .then(([m, p]) => { if (id === routeId && screen.isConnected) nativeOff = m.nativeScreen(screen, p?.pathPlan); });
+}
 async function route() {
   const id = ++routeId;
+  nativeOff?.(); nativeOff = null;
   closeSheetsOnRoute();
   const [view, a, b, c4, d5] = location.hash.replace(/^#\/?/, '').split('/');
   const shown = app.querySelector<HTMLElement>(':scope > .screen:not(.screen-ghost):not(.screen-kept):not(.screen-warm)');
@@ -144,6 +193,7 @@ async function route() {
     shownTab = keepKey;
     back.el.dispatchEvent(new Event('screen-shown'));
     void import('./ui/tabs').then((m) => m.hopKept(back.el));
+    nativeScreenFor(back.el, keepKey, id);
     return;
   }
   const screen = h('div', { class: `screen screen-${view || 'home'}` });
@@ -175,8 +225,9 @@ async function route() {
     let c: () => void;
     if (view === 's' && Number(a)) {
       setLastRead(location.hash);
-      const show = readerMode() === 'mushaf' ? showMushaf : showReader;
-      c = await show(screen, Number(a), Number(b) || undefined);
+      const tb = readerMode() === 'mushaf' ? undefined : builder('translation');
+      if (tb) c = ((await tb()) as unknown as { mountReader(r: HTMLElement, n: number, at?: number): () => void }).mountReader(screen, Number(a), Number(b) || undefined);
+      else c = await (readerMode() === 'mushaf' ? showMushaf : showReader)(screen, Number(a), Number(b) || undefined);
     } else if (view === 'reel' && Number(a) && b) {
       const [from, to] = b.split('-').map(Number);
       try { localStorage.setItem('studioUsed', '1'); } catch { /* private window */ } // the web warm-up may now keep the studio offline
@@ -216,27 +267,34 @@ async function route() {
       // Goals have their own tab now (2026-11-30): old links and notifications land there.
       if (a === 'challenges') try { sessionStorage.setItem('meGoalTab', 'ch'); } catch { /* ignore */ }
       history.replaceState(null, '', '#/goals');
-      c = await (await import('./ui/me')).showMe(screen, '@goals');
+      const b = builder('goals');
+      c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
-      if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
+      const bm = !a ? builder('me') : !b ? builder(`me:${a}`) : undefined;
+      const bs = a === 'settings' ? builder('me:settings') : undefined;
+      if (bs) c = (await bs()).mount(screen, b);
+      else if (bm) c = (await bm()).mount(screen);
+      else if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
       else c = a === 'settings' ? showMeSettings(screen, b) : await showMe(screen, a);
     } else if (view === 'goals') {
-      c = await (await import('./ui/me')).showMe(screen, '@goals');
+      const b = builder('goals');
+      c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'learn') {
-      c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b);
+      c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b, c4, d5);
     } else if (view === 'ranks' || ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a)) {
-      c = await (await import('./ui/ranks')).ranksRoute(screen, view, a);
+      { const b = !a && view === 'ranks' ? builder('ranks') : undefined; c = b ? (await b()).mount(screen) : await (await import('./ui/ranks')).ranksRoute(screen, view, a); }
     } else if (view === 'news') {
-      c = await (await import('./ui/news')).showNews(screen);
+      { const b = builder('news'); c = b ? (await b()).mount(screen) : await (await import('./ui/news')).showNews(screen); }
     } else if (view === 'hadith') {
       // A prayer notification's hadith (#/hadith/{id}) or My hadiths (#/hadith).
       c = await (await import('./ui/hadith')).showHadith(screen, Number(a) || 0);
     } else if (view === 'notifications') {
-      c = await (await import('./ui/notifications')).showNotifications(screen);
+      { const b = builder('notifications'); c = b ? (await b()).mount(screen) : await (await import('./ui/notifications')).showNotifications(screen); }
     } else if (view === 'drafts') {
-      const { showDrafts } = await import('./ui/drafts');
-      c = await showDrafts(screen);
+      { const b = builder('drafts'); c = b ? (await b()).mount(screen) : await (await import('./ui/drafts')).showDrafts(screen); }
+    } else if (builder('surahs')) {
+      c = (await builder('surahs')!()).mount(screen, view === 'search' ? 'search' : undefined);
     } else {
       await import('./ui/screens.css').catch(() => {});
       c = await (await import('./ui/surahList')).showSurahList(screen, view === 'search'); // the app opens on the mushaf: loaded when wanted
@@ -244,7 +302,11 @@ async function route() {
     dropSkel();
     unGhost();
     if (!screen.classList.contains('screen-mushaf')) document.getElementById('prepaint')?.remove();
-    if (id === routeId) cleanup = c;
+    if (id === routeId) {
+      cleanup = c;
+      const nk = !a ? view : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
+      if (nk) nativeScreenFor(screen, nk, id);
+    }
     else { c(); if (shownTab === tabKey) shownTab = ''; }
   } catch (e) {
     dropSkel();

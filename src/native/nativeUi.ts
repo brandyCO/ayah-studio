@@ -1,0 +1,403 @@
+// Screens built by the phone itself (owner 2026-12-02: "we are heading in the Duolingo direction", "even scrolling
+// screens, any screen"; the one kit for every native screen): a screen is described as a tree of boxes in rows and
+// columns, text, art and character slots, with its own sizes and colours, which the phone lays out (`lay()` below is
+// the spec both phones port line for line), draws and scrolls with its own views (Android NativeUi.java, iPhone
+// NativeUi.swift); `mockDraw()` draws the same tree on a canvas for the benches. Text is set by the phone in the app's own font (Nunito, unpacked
+// once on the device), sizes and places are worked out there; only art (icons, chests, badges, the calligraphed surah
+// names) comes as pictures, the way an app ships its artwork. A tap comes back as the number a node carries and the
+// screen answers it (its own logic stays in TypeScript). Where the phone placed a node with an `id` is told back
+// (`laid`), so characters and living pictures (Stage) stand exactly where the phone put their place.
+import { registerPlugin } from '@capacitor/core';
+import { hasPlugin } from '../native';
+import { dpr } from './stage';
+import { woff2ToTtf } from './qcfTtf';
+
+export interface Grad { a: number; s: [number, string][] }
+export interface N {
+  t: 'b' | 'x' | 'i' | 'a';
+  /** Key among its siblings: a changed tree replaces only the children whose key or content changed. */
+  k?: string;
+  // Box
+  d?: 'r' | 'c'; gap?: number; p?: number[]; al?: 's' | 'c' | 'e' | 'x'; jc?: 's' | 'c' | 'e' | 'b'; self?: 's' | 'c' | 'e';
+  w?: number; h?: number; minH?: number; grow?: number; fit?: boolean; abs?: (number | null)[];
+  bg?: string; g?: Grad; r?: number | number[]; bd?: [number, string]; edge?: [number, string]; sh?: [number, number, string]; op?: number; clip?: boolean;
+  kids?: N[];
+  tap?: string; hold?: string; label?: string;
+  // Text
+  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
+  // Art (`img`: key of a picture sent in `imgs`) / character slot (`code`)
+  img?: string; code?: string;
+  /** moved sideways after layout (the path's sway; mirrored right to left) */
+  dx?: number;
+  /** width as a share (0–1) of the room it is given (a progress bar's fill) */
+  pw?: number;
+  /** a gentle loop of its own: `bob` up and down, `pulse` breathing in size */
+  anim?: 'bob' | 'pulse';
+  /** right to left for this box's children / this text, whatever the interface language (Arabic words in a row) */
+  rtl?: boolean;
+  /** a row whose children flow onto more lines (word tiles), each line placed by `jc` */
+  wrap?: boolean;
+  /** its place is told back (`laid`): a character or a living picture is put there */
+  id?: string;
+}
+
+// —— Builders (the screens read like layout code) ——
+export const colN = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'c', ...o, kids: kids.filter(Boolean) as N[] });
+export const row = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'r', al: 'c', ...o, kids: kids.filter(Boolean) as N[] });
+export const txt = (s: string, o: Partial<N> = {}): N => ({ t: 'x', s, z: 15, wt: 700, c: '#ff1f2a37', ...o });
+export const artN = (img: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'i', img, w, h, ...o });
+export const slot = (code: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'a', code, w, h, ...o });
+export const gap = (h: number): N => ({ t: 'b', h, kids: [] });
+export const grow = (): N => ({ t: 'b', grow: 1, kids: [] });
+
+// —— Layout (ported to Java / Swift) ——
+export type Measure = (n: N, maxW: number) => { w: number; h: number };
+export interface Box { x: number; y: number; w: number; h: number; kids?: Box[] }
+const P = (n: N) => n.p ?? [0, 0, 0, 0];
+
+/** Lays `n` out in `maxW` (its width when it fills); returns its frame and its children's, each from its parent's top left. */
+export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
+  if (n.t === 'x') { const s = m(n, n.w ?? maxW); return { x: 0, y: 0, w: n.w ?? s.w, h: n.h ?? s.h }; }
+  if (n.t !== 'b') { const w = n.w ?? maxW; return { x: 0, y: 0, w, h: n.h ?? w }; }
+  const p = P(n), g = n.gap ?? 0;
+  const W = n.w ?? (n.pw != null ? maxW * n.pw : maxW), inner = Math.max(0, W - p[1] - p[3]);
+  const flow = (n.kids ?? []).filter((k) => !k.abs);
+  const boxes: Box[] = [];
+  let cw = 0, ch = 0;
+  if (n.rtl != null) rtl = n.rtl;
+  if (n.d === 'r' && n.wrap) {
+    // Lines of children at their own size, each line placed by `jc`, items in a line by `al`.
+    const all = flow.map((k) => lay(k, inner, m, rtl));
+    let y = 0, i = 0;
+    while (i < all.length) {
+      let j = i, lw = 0, lh = 0;
+      while (j < all.length && (j === i || lw + g + all[j].w <= inner + 0.5)) { lw += (j > i ? g : 0) + all[j].w; lh = Math.max(lh, all[j].h); j++; }
+      let x = n.jc === 'c' ? (inner - lw) / 2 : n.jc === 'e' ? inner - lw : 0;
+      for (let q = i; q < j; q++) {
+        const al = flow[q].self ?? n.al ?? 'c';
+        all[q].x = x; all[q].y = y + (al === 's' ? 0 : al === 'e' ? lh - all[q].h : (lh - all[q].h) / 2);
+        x += all[q].w + g;
+      }
+      cw = Math.max(cw, lw); y += lh + (j < all.length ? g : 0); i = j;
+    }
+    ch = y;
+    if (!n.fit) cw = inner;
+    boxes.push(...all);
+  } else if (n.d === 'r') {
+    // Fixed children at their own width, growing ones share what is left.
+    const sizes = flow.map((k) => (k.grow ? null : lay(k, inner, m, rtl)));
+    const used = sizes.reduce((a, s) => a + (s ? s.w : 0), 0) + g * Math.max(0, flow.length - 1);
+    const gs = flow.reduce((a, k) => a + (k.grow ?? 0), 0);
+    const left = Math.max(0, inner - used);
+    flow.forEach((k, i) => { if (!sizes[i]) sizes[i] = lay({ ...k, w: k.w ?? (gs ? (left * (k.grow ?? 0)) / gs : 0) }, inner, m, rtl); });
+    const all = sizes as Box[];
+    ch = all.reduce((a, s) => Math.max(a, s.h), 0);
+    const total = all.reduce((a, s) => a + s.w, 0) + g * Math.max(0, all.length - 1);
+    let x = 0, step = g;
+    const free = gs ? 0 : Math.max(0, inner - total);
+    if (n.jc === 'c') x = free / 2; else if (n.jc === 'e') x = free; else if (n.jc === 'b' && all.length > 1) step = g + free / (all.length - 1);
+    all.forEach((s, i) => {
+      const k = flow[i];
+      const al = k.self ?? n.al ?? 'c';
+      let hh = s.h;
+      if (al === 'x' && !k.h) { const r2 = lay({ ...k, h: ch, w: s.w }, inner, m, rtl); r2.h = ch; all[i] = r2; hh = ch; }
+      const y = al === 's' || al === 'x' ? 0 : al === 'e' ? ch - hh : (ch - hh) / 2;
+      all[i].x = x; all[i].y = y;
+      x += all[i].w + step;
+    });
+    cw = n.fit ? total : inner;
+    boxes.push(...all);
+  } else {
+    let y = 0;
+    flow.forEach((k, i) => {
+      const al = k.self ?? n.al ?? 'x';
+      const fitKid = al !== 'x' || k.fit || !!n.fit; // (a box that fits its content stretches nothing)
+      const s = lay(fitKid && k.t === 'b' ? { ...k, fit: true } : k, inner, m, rtl);
+      if (!fitKid && k.t === 'b' && !k.w) s.w = inner;
+      if (!fitKid && k.t === 'x' && !k.w) s.w = inner; // (text fills: its alignment places it)
+      s.x = al === 'c' ? (inner - s.w) / 2 : al === 'e' ? inner - s.w : 0;
+      s.y = y;
+      y += s.h + (i < flow.length - 1 ? g : 0);
+      cw = Math.max(cw, s.w);
+      boxes.push(s);
+    });
+    ch = y;
+    if (!n.fit) cw = inner;
+    // A column that fits its content centres / ends its children against its own width, not the room it was given.
+    else { const ref = n.w != null || n.pw != null ? inner : cw; flow.forEach((k, i) => { const al = k.self ?? n.al ?? 'x'; boxes[i].x = al === 'c' ? (ref - boxes[i].w) / 2 : al === 'e' ? ref - boxes[i].w : 0; }); }
+  }
+  const w = n.w ?? (n.fit ? cw + p[1] + p[3] : W);
+  const h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
+  // Room a minimum height adds: a column places its children by `jc`, a row by its children's `al` (centred by default).
+  const extra = n.h == null ? h - (ch + p[0] + p[2]) : 0;
+  if (extra > 0.5) boxes.forEach((b, i) => {
+    const c = n.d === 'r' ? (flow[i].self ?? n.al ?? 'c') : n.jc;
+    b.y += c === 'c' ? extra / 2 : c === 'e' ? extra : 0;
+  });
+  // Column children: grown ones take what is left of a fixed height.
+  for (const b of boxes) { b.x += p[3]; b.y += p[0]; }
+  // Right to left: rows (and what sits in them) mirrored inside the box.
+  if (rtl) for (const b of boxes) b.x = w - b.x - b.w;
+  // Laid over the box (badges, glows): its insets [top, right, bottom, left], null = free.
+  const over = (n.kids ?? []).filter((k) => k.abs).map((k) => {
+    const a = k.abs!;
+    const L = rtl ? a[1] : a[3], R = rtl ? a[3] : a[1];
+    const kw = k.w ?? (L != null && R != null ? w - L - R : undefined);
+    const s = lay(kw != null ? { ...k, w: kw } : { ...k, fit: true }, w, m, rtl);
+    const kh = k.h ?? (a[0] != null && a[2] != null ? h - a[0] - a[2] : s.h);
+    s.h = kh;
+    s.x = L != null ? L : R != null ? w - R - s.w : (w - s.w) / 2;
+    s.y = a[0] != null ? a[0] : a[2] != null ? h - a[2] - kh : (h - kh) / 2;
+    return s;
+  });
+  // Children in tree order (flow and laid-over ones as they come).
+  const out: Box[] = [];
+  let fi = 0, oi = 0;
+  for (const k of n.kids ?? []) out.push(k.abs ? over[oi++] : boxes[fi++]);
+  return { x: 0, y: 0, w, h, kids: out };
+}
+// Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
+
+// —— Mock (benches): the same tree drawn on a canvas, text measured by the canvas ——
+const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : 'Nunito, ArabicUI, sans-serif'}`;
+export function canvasMeasure(cx: CanvasRenderingContext2D): Measure {
+  return (n, maxW) => {
+    cx.font = FONT(n);
+    const lines = wrap(cx, n.s ?? '', maxW, n.ln ?? 0);
+    const lh = n.lh ?? Math.round((n.z ?? 15) * 1.3);
+    return { w: Math.min(maxW, Math.ceil(Math.max(0, ...lines.map((l) => cx.measureText(l).width)))), h: lines.length * lh };
+  };
+}
+function wrap(cx: CanvasRenderingContext2D, s: string, maxW: number, ln: number): string[] {
+  const words = s.split(/(\s+)/);
+  const out: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur + w;
+    if (cur && cx.measureText(t.trimEnd()).width > maxW + 0.5) { out.push(cur.trimEnd()); cur = w.trimStart(); } else cur = t;
+  }
+  if (cur.trim() || !out.length) out.push(cur.trimEnd());
+  if (ln && out.length > ln) { out.length = ln; out[ln - 1] += '…'; }
+  return out;
+}
+const rr = (n: N) => (typeof n.r === 'number' ? [n.r, n.r, n.r, n.r] : n.r ?? [0, 0, 0, 0]);
+const cssCol = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
+function path(cx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number[]) {
+  cx.beginPath(); cx.roundRect(x, y, w, h, r.map((v) => Math.min(v, w / 2, h / 2)));
+}
+export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number, imgs: Map<string, CanvasImageSource>, rtl: boolean) {
+  x += b.x + (rtl ? -(n.dx ?? 0) : (n.dx ?? 0)); y += b.y;
+  cx.save();
+  if (n.op != null) cx.globalAlpha *= n.op;
+  if (n.t === 'b') {
+    const r = rr(n);
+    if (n.sh) { cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0]; cx.shadowOffsetX = 10000; path(cx, x - 10000, y, b.w, b.h, r); cx.fillStyle = '#000'; cx.fill(); cx.restore(); } // (only the shadow)
+    if (n.edge) { path(cx, x, y + n.edge[0], b.w, b.h, r); cx.fillStyle = cssCol(n.edge[1]); cx.fill(); }
+    if (n.bg || n.g) {
+      path(cx, x, y, b.w, b.h, r);
+      if (n.g) {
+        const a = (n.g.a * Math.PI) / 180, vx = Math.sin(a), vy = -Math.cos(a), L = Math.abs(b.w * vx) + Math.abs(b.h * vy);
+        const gr = cx.createLinearGradient(x + b.w / 2 - (vx * L) / 2, y + b.h / 2 - (vy * L) / 2, x + b.w / 2 + (vx * L) / 2, y + b.h / 2 + (vy * L) / 2);
+        for (const [o, c] of n.g.s) gr.addColorStop(o, cssCol(c));
+        cx.fillStyle = gr;
+      } else cx.fillStyle = cssCol(n.bg!);
+      cx.fill();
+    }
+    if (n.bd) { path(cx, x + n.bd[0] / 2, y + n.bd[0] / 2, b.w - n.bd[0], b.h - n.bd[0], r); cx.strokeStyle = cssCol(n.bd[1]); cx.lineWidth = n.bd[0]; cx.stroke(); }
+    if (n.clip) { path(cx, x, y, b.w, b.h, r); cx.clip(); }
+    (n.kids ?? []).forEach((k, i) => mockDraw(cx, k, b.kids![i], x, y, imgs, rtl));
+  } else if (n.t === 'x') {
+    cx.font = FONT(n);
+    cx.fillStyle = cssCol(n.c ?? '#ff000000');
+    const lines = wrap(cx, n.s ?? '', b.w, n.ln ?? 0);
+    const lh = n.lh ?? Math.round((n.z ?? 15) * 1.3);
+    const ar = /[؀-ۿ]/.test(n.s ?? '');
+    cx.direction = rtl || ar ? 'rtl' : 'ltr';
+    lines.forEach((l, i) => {
+      const lw = cx.measureText(l).width;
+      const ta = n.ta ?? 's';
+      const start = rtl ? b.w - lw : 0, end = rtl ? 0 : b.w - lw;
+      const lx = ta === 'c' ? (b.w - lw) / 2 : ta === 'e' ? end : start;
+      cx.textAlign = 'left';
+      cx.direction = 'ltr';
+      cx.textBaseline = 'middle';
+      cx.fillText(l, x + lx, y + i * lh + lh / 2);
+    });
+  } else if (n.t === 'i') {
+    const im = imgs.get(n.img!);
+    if (im) cx.drawImage(im, x, y, b.w, b.h);
+  }
+  cx.restore();
+}
+
+/** A surface: a tree shown by the phone over the page, at a place of the window (CSS px; `h` 0: down to the bottom).
+ *  `scroll`: its body scrolls (a whole screen), with `top` pinned above and `dock` fixed `dockB` px from the bottom;
+ *  else it is a bar or a card that stays where it is put (moved with `move`). Several at once, by `sid`. */
+export interface Surface {
+  sid: string; x: number; y: number; w: number; h: number; z?: number;
+  scroll?: boolean; bg?: string; grad?: SkyGrad;
+  top?: N; body: N; dock?: N; dockB?: number;
+  /** where the body starts scrolled (CSS px) on a first show */
+  at?: number;
+  /** a scrolling surface over the document (the stage's characters follow its scroll); false for one inside a dialog */
+  doc?: boolean;
+}
+/** A top-to-bottom gradient behind a scrolling body, from y0 to y1 (CSS px of the body), or a box's own fill
+ *  (`deg` as in CSS, stops over the box). */
+export interface SkyGrad { y0: number; y1: number; stops: [number, string][] }
+type Laid = { laid: Record<string, [number, number, number, number]>; h: number };
+interface Plugin {
+  font(o: { name: string; data: string }): Promise<void>;
+  art(o: { key: string; png: string; w: number; h: number }): Promise<void>;
+  show(o: Surface & { dpr: number; rtl: boolean }): Promise<Laid>;
+  /** The same surface with a new tree: its scroll place and what is pressed are kept. */
+  /** The same surface with a new tree: its scroll place and what is pressed are kept; `slide` 1 / -1: the new body comes
+   *  in from the end / start side while the old one leaves (a lesson's next card). */
+  update(o: Surface & { slide?: 1 | -1 }): Promise<Laid>;
+  /** Slides / fades it (CSS px, ms; spring-like ease). */
+  move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number }): Promise<void>;
+  /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */
+  hide(o: { sid: string }): Promise<{ y: number }>;
+  gone(o: { sid: string }): Promise<void>;
+  /** A real text field over a box of a surface (CSS px of its body, as `laid` tells them); it scrolls with it. */
+  /** A picture from the gallery, shrunk to `max` px as JPEG (base64); `{}` when cancelled. */
+  pickImage(o?: { max?: number }): Promise<{ b64?: string; w?: number; h?: number }>;
+  field(o: FieldSpec & { sid: string; fid: string; x: number; y: number; w: number; h: number }): Promise<void>;
+  fieldGone(o: { sid: string; fid: string }): Promise<void>;
+  addListener(ev: 'tap' | 'hold' | 'scroll', f: (e: { sid: string; a: string; tap: string; y: number }) => void): Promise<{ remove: () => void }>;
+  /** Each edit of a field, and Enter (`submit`). */
+  addListener(ev: 'field', f: (e: { sid: string; fid: string; value: string; submit: boolean }) => void): Promise<{ remove: () => void }>;
+}
+/** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
+export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
+export const Ui = registerPlugin<Plugin>('NativeUi');
+export const uiOn = () => hasPlugin('NativeUi') && !(globalThis as { __noNativeUi?: boolean }).__noNativeUi;
+
+/** #rrggbb / rgb() / rgba() → #aarrggbb (transparent for none). */
+export function hex(c: string | null | undefined): string {
+  if (!c) return '#00000000';
+  if (/^#[0-9a-f]{8}$/i.test(c)) return c;
+  if (/^#[0-9a-f]{6}$/i.test(c)) return `#ff${c.slice(1)}`;
+  if (/^#[0-9a-f]{3}$/i.test(c)) return `#ff${c.slice(1).replace(/./g, (x) => x + x)}`;
+  const hx = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
+  // color-mix() as Chrome computes it: color(srgb r g b / a), 0–1
+  const cm = /color\(srgb\s+([^)]+)\)/.exec(c);
+  if (cm) {
+    const q = cm[1].split(/[\s/]+/).filter(Boolean).map(Number);
+    return `#${hx((q.length > 3 ? q[3] : 1) * 255)}${hx(q[0] * 255)}${hx(q[1] * 255)}${hx(q[2] * 255)}`;
+  }
+  const m = /rgba?\(([^)]+)\)/.exec(c);
+  if (!m) return '#00000000';
+  const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  const a = p.length > 3 ? Math.round(Math.min(1, p[3]) * 255) : 255;
+  return `#${hx(a)}${hx(p[0])}${hx(p[1])}${hx(p[2])}`;
+}
+/** The colours of a laid-out element: its fill, text, and the chunky edge of a `0 Npx 0 colour` shadow. */
+export function lookOf(el: Element) {
+  const cs = getComputedStyle(el);
+  const sh = /(rgba?\([^)]+\)|#[0-9a-f]+)\s+0(?:px)?\s+(\d+(?:\.\d+)?)px\s+0(?:px)?(?!\s*\d)/i.exec(cs.boxShadow) ?? /0(?:px)?\s+(\d+(?:\.\d+)?)px\s+0(?:px)?\s+(rgba?\([^)]+\)|#[0-9a-f]+)/i.exec(cs.boxShadow);
+  let edge: string | undefined, ed: number | undefined;
+  if (sh) { const isC = /^(rgba?|#)/.test(sh[1]); edge = hex(isC ? sh[1] : sh[2]); ed = parseFloat(isC ? sh[2] : sh[1]); }
+  return { bg: hex(cs.backgroundColor), c: hex(cs.color), edge, ed, line: parseFloat(cs.borderTopWidth) ? hex(cs.borderTopColor) : undefined, lw: parseFloat(cs.borderTopWidth) || undefined, r: parseFloat(cs.borderTopLeftRadius) || 0 };
+}
+
+// --- art: pictures sent once, by key ---
+const sent = new Set<string>();
+let fontP: Promise<void> | null = null;
+/** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Noto Sans Arabic for Arabic
+ *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`). Other scripts fall back to the phone's own. */
+export function uiFont(): Promise<void> {
+  return fontP ??= (async () => {
+    for (const [name, url] of [['Nunito', 'fonts/Nunito-latin.woff2'], ['ArabicUI', 'fonts/NotoSansArabic-Regular.woff2'],
+      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2']]) {
+      const ttf = await woff2ToTtf(await (await fetch(url)).arrayBuffer());
+      await Ui.font({ name, data: b64(new Uint8Array(ttf)) });
+    }
+  })().catch((e) => { fontP = null; throw e; });
+}
+function b64(u: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+/** A drawing as art: its picture at the phone's pixels (an <svg> as it stands, colours from the page; an <img>). */
+export async function art(key: string, el: Element, w: number, h: number, color?: string): Promise<string> {
+  if (sent.has(key)) return key;
+  const sc = dpr(), cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+  const c = document.createElement('canvas');
+  c.width = cw; c.height = ch;
+  const g = c.getContext('2d')!;
+  let img: HTMLImageElement | null = null;
+  if (el instanceof HTMLImageElement) img = el;
+  else {
+    const svg = (el instanceof SVGSVGElement ? el : el.querySelector('svg'))?.cloneNode(true) as SVGSVGElement | undefined;
+    if (!svg) return '';
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    svg.setAttribute('width', String(w)); svg.setAttribute('height', String(h));
+    svg.style.color = color ?? getComputedStyle(el).color;
+    for (const im of svg.querySelectorAll<SVGImageElement>('image[data-src]')) im.setAttribute('href', im.dataset.src!);
+    img = new Image();
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+  }
+  try { await img.decode(); } catch { return ''; }
+  g.drawImage(img, 0, 0, cw, ch);
+  await ui().art({ key, png: c.toDataURL('image/png').split(',')[1], w, h });
+  sent.add(key);
+  return key;
+}
+/** The phone, or a bench's stand-in for it (bench/nui-mock.ts). */
+const ui = () => (globalThis as { __nui?: Plugin }).__nui ?? Ui;
+/** Art for a piece that is itself a picture of laid-out art (the calligraphed name in its arch): its own picture. */
+export async function artOf(key: string, el: HTMLElement): Promise<string> {
+  if (sent.has(key)) return key;
+  const { picture } = await import('./domPicture');
+  const w = el.offsetWidth, h = el.offsetHeight;
+  if (!w || !h) return '';
+  const png = await picture(el, w, h, dpr(), { type: 'image/png' });
+  await ui().art({ key, png: png.split(',')[1], w, h });
+  sent.add(key);
+  return key;
+}
+/** Art from a picture already made (a canvas's pixels): sent once under its key. */
+export async function sendArt(key: string, png: string, w: number, h: number): Promise<string> {
+  if (sent.has(key)) return key;
+  await ui().art({ key, png, w, h });
+  sent.add(key);
+  return key;
+}
+export const forgetArt = () => sent.clear();
+/** Art already on the phone under this key. */
+export const hasArt = (key: string) => sent.has(key);
+
+/** The phone's safe-area insets (status bar, home indicator) in CSS px: shared by every native screen. */
+let safeAt: { t: number; b: number } | null = null;
+export function safe(): { t: number; b: number } {
+  if (safeAt) return safeAt;
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.append(p);
+  const cs = getComputedStyle(p);
+  safeAt = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+  p.remove();
+  return safeAt;
+}
+
+/**
+ * Real text fields over boxes of a surface: each box is a node with that `id` (drawn as the field's background), and
+ * after a show / update its place (`laid`) puts the phone's own field there, padded inside. Fields no longer given are
+ * removed. Edits come back through `Ui.addListener('field', …)`.
+ */
+const fieldsOf = new Map<string, Set<string>>();
+export function placeFields(sid: string, laid: Record<string, [number, number, number, number]>, specs: (FieldSpec & { id: string; pad?: number })[]) {
+  const ui = ((globalThis as { __nui?: typeof Ui }).__nui ?? Ui) as typeof Ui;
+  const had = fieldsOf.get(sid) ?? new Set<string>(), now = new Set<string>();
+  for (const f of specs) {
+    const at = laid[f.id];
+    if (!at) continue;
+    const pad = f.pad ?? 12;
+    now.add(f.id);
+    void Promise.resolve().then(() => ui.field({ ...f, sid, fid: f.id, x: at[0] + pad, y: at[1], w: Math.max(10, at[2] - 2 * pad), h: at[3] })).catch(() => {});
+  }
+  for (const id of had) if (!now.has(id)) void Promise.resolve().then(() => ui.fieldGone({ sid, fid: id })).catch(() => {});
+  fieldsOf.set(sid, now);
+}

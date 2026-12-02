@@ -14,6 +14,8 @@ export const platform = () => Capacitor.getPlatform();
 /** Whether this app build has one of our own native plugins (the iPhone has no widgets, Play font pack or
  *  Android media service; those parts hide or skip themselves). */
 export const hasPlugin = (name: string) => isNative() && Capacitor.isPluginAvailable(name);
+/** Screens drawn by the phone's own kit (or a bench's stand-in for it). */
+export const kitOn = () => hasPlugin('NativeUi') || !!(globalThis as { __nui?: unknown }).__nui;
 
 /** Our own small native plugin (android/…/MediaScanPlugin.java): adds a written file to the gallery now. */
 const MediaScan = registerPlugin<{ scan(o: { path: string; mime: string }): Promise<void> }>('MediaScan');
@@ -162,7 +164,7 @@ export function exportGuard(title: string, cancel: string, onCancel: () => void)
   let stopped = false;
   guards++;
   const listener = ExportService.addListener('cancel', onCancel).catch(() => null);
-  void ExportService.start({ title, cancel, channel: t('notif.exportChannel') }).catch((e) => console.warn('Export service not started', e));
+  const started = ExportService.start({ title, cancel, channel: t('notif.exportChannel') }).catch((e) => console.warn('Export service not started', e));
   return {
     progress(f) {
       const pct = Math.round(f * 100);
@@ -174,7 +176,8 @@ export function exportGuard(title: string, cancel: string, onCancel: () => void)
       if (stopped) return;
       stopped = true;
       // One service for every guard (an export and reciter downloads may overlap): it ends with the last one.
-      if (--guards === 0) void ExportService.stop().catch(() => {});
+      // Only after start() has answered, so the phone never sees a stop before its start.
+      if (--guards === 0) void started.then(() => { if (guards === 0) return ExportService.stop(); }).catch(() => {});
       void listener.then((l) => l?.remove());
     },
   };

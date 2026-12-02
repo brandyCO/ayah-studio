@@ -5,6 +5,7 @@
 //  - The weekly rival (opt-in) lives on Ranks: a player of your tier who does about as much as you, the week's XP +
 //    dhikr / adhkar points under a pace limit + two duel quests a day, the same for both. Never on Me (owner: Me is full).
 import { account } from '../cloud/auth';
+import { kitOn } from '../native';
 import { icon } from './icons';
 import { clt, type ChallengeKey } from '../i18n/challenges';
 import {
@@ -19,11 +20,11 @@ import { lampOf } from '../data/shop';
 import './challenges.css';
 
 const num = (n: number) => n.toLocaleString();
-const ICON: Record<ChallengeKind, string> = { read: 'sparkle', pages: 'book', listen: 'listen', lessons: 'sprout', adhkar: 'sun', dhikr: 'beads' };
+export const ICON: Record<ChallengeKind, string> = { read: 'sparkle', pages: 'book', listen: 'listen', lessons: 'sprout', adhkar: 'sun', dhikr: 'beads' };
 const myFig = () => { try { return localStorage.getItem('rankFigure') || null; } catch { return null; } };
 const meDisc = (size: number) => avatar(0, 0, size, 0, myFig());
 const theirDisc = (r: Row | null, size: number) => avatar(r?.private ? null : r?.avatar ?? 0, r?.tier ?? 0, size, r?.frame ?? 0, r?.private ? null : r?.figure);
-const kindOf = (c: Challenge): ChallengeKind => c.kind ?? 'read';
+export const kindOf = (c: Challenge): ChallengeKind => c.kind ?? 'read';
 
 function sheet(title: string, ...body: (Node | string)[]) {
   const close = () => d.close();
@@ -43,6 +44,7 @@ export const TEAM_GOAL: Record<ChallengeKind, number> = { read: 1400, pages: 70,
 
 /** "Challenge Yusuf": a race or a team quest, then the good deed; it is sent straight to them. */
 export function openChallengePicker(friend: { pid: string; name: string }, after?: () => void) {
+  if (kitOn()) { void import('../native/screens/social').then((m) => m.challengePickerNative(friend, after)); return; }
   let team = false;
   const sub = h('p', { class: 'muted small' });
   const kinds = h('div', { class: 'cl-kinds' });
@@ -72,7 +74,7 @@ export function openChallengePicker(friend: { pid: string; name: string }, after
   paint();
 }
 
-const unit = (k: ChallengeKind) => clt(`cl.u.${k}` as ChallengeKey);
+export const unit = (k: ChallengeKind) => clt(`cl.u.${k}` as ChallengeKey);
 const bars = (me: number, them: number, friend: Row | null, k: ChallengeKind) => {
   const top = Math.max(1, me, them);
   const row = (n: number, mine: boolean, face: HTMLElement) => h('div', { class: `cl-row${mine ? ' me' : ''}` }, face,
@@ -81,7 +83,7 @@ const bars = (me: number, them: number, friend: Row | null, k: ChallengeKind) =>
   return [row(me, true, meDisc(30)), row(them, false, theirDisc(friend, 30))];
 };
 
-async function openChest(title: string, claim: () => Promise<ChallengeResult | null>, who: string, el: HTMLElement, goal = 0) {
+export async function openChest(title: string, claim: () => Promise<ChallengeResult | null>, who: string, el: HTMLElement, goal = 0) {
   try {
     const r = await claim();
     if (!r) return;

@@ -6,3 +6,9 @@
 .fg-actor.fg-auto > .fg-blay { position: absolute; inset: 0 0 auto 0; width: 100%; aspect-ratio: 200 / 262; }
 .fg-actor.fg-auto .fg-bph { opacity: 1; transition: none; }
 .fg-actor.fg-auto.nat-on .fg-bph { opacity: 0; transition: opacity .16s linear .06s; }
+/* A screen the phone scrolls (screenNative.ts) is drawn without the characters pinned to the page: the phone draws
+   them itself over its pictures and moves them with its scroll, so a still picture of one is never left behind. */
+.nscr-cap .fg-actor.fg-auto.fg-doc .fg-bph { opacity: 0; transition: none; }
+/* The path's people and living pictures are the phone's own (remoteFolk.ts, livingNative.ts): left out of the pictures of
+   a screen the phone scrolls, so a still copy of one is never under the one it draws. A locked scene is the page's. */
+.nscr-cap .lp-deco:not(.lp-scene.locked) { visibility: hidden !important; }

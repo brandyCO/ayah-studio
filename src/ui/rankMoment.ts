@@ -19,8 +19,19 @@ import { bump, holdPage, momentLight, mountMoment } from './juice';
 import { sfx } from './sfx';
 import { fpsStart } from '../fps';
 import { sparks, type Sparks } from './sparks';
+import { momentsNative } from '../native/moment';
+import { stageOn } from '../native/stage';
+import type { RankData } from '../native/moments/rankScene';
 import './cel.css';
 import './ranks.css';
+
+/** Whether the phone plays these moments, built from their data (moments/rankScene.ts; going native, owner 2026-12-02).
+ *  Then there is no web moment behind them. */
+const nativeOk = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && momentsNative() && stageOn();
+const playNative = (kind: string, d: RankData): Promise<void> => {
+  const frames = fpsStart(`Ranks · ${kind}`);
+  return import('../native/moments/rankScene').then((m) => m.playRankScene(d)).catch(() => false).then(() => { frames?.(); });
+};
 
 const NS = 'http://www.w3.org/2000/svg';
 const tierName = (n: number) => rt(`rk.tier.${tierOf(n)}` as RankKey);
@@ -114,8 +125,8 @@ function frame(kind: string, label: string, stage: HTMLElement, text: HTMLElemen
       fx?.stop();
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('hashchange', close);
-      el.classList.add('out');
       holdPage(false);
+      el.classList.add('out');
       setTimeout(() => { el.remove(); resolve(); }, still ? 0 : 280);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
@@ -150,6 +161,13 @@ const rgbaOf = (hex: string, a = 1) => {
 /** Monday's reveal: last week's league result. */
 function weekMoment(w: NonNullable<RankMoments['week']>, { s }: Ctx): Promise<void> {
   const dir = w.tierNow > w.tier ? 'up' : w.tierNow < w.tier ? 'down' : 'stay';
+  const title = rt(dir === 'up' ? 'rk.wkUp' : dir === 'down' ? 'rk.wkDown' : 'rk.wkStay', { tier: tierName(w.tierNow) });
+  const sub = rt(dir === 'up' ? 'rk.wkSubUp' : dir === 'down' ? 'rk.wkSubDown' : w.tierNow >= 4 ? 'rk.wkSubTop' : 'rk.wkSubStay');
+  const c = TIER_RING[w.tierNow];
+  const colors = [rgbaOf(c), rgbaOf('#fff7e0'), rgbaOf(TIER_RING[w.tier])];
+  if (nativeOk()) return playNative('week', { kind: 'week', dir, tier: w.tier, tierNow: w.tierNow, place: w.place, size: w.size, score: w.score,
+    me: { avatar: s.private ? null : s.avatar, figure: s.figure ?? null, name: s.name ?? '' },
+    words: { kick: rt('rk.wkKicker'), of: rt('rk.wkOf', { of: w.size }), pts: rt('rk.wkPts'), title, sub }, ok: rt('rk.continue'), colors });
   const from = tierEmblem(w.tier);
   from.classList.add('from');
   const to = tierEmblem(w.tierNow);
@@ -164,8 +182,6 @@ function weekMoment(w: NonNullable<RankMoments['week']>, { s }: Ctx): Promise<vo
   if (me) stage.append(me.el);
   const place = h('b', {}, `#${w.place}`);
   const pts = h('b', {}, num(w.score));
-  const title = rt(dir === 'up' ? 'rk.wkUp' : dir === 'down' ? 'rk.wkDown' : 'rk.wkStay', { tier: tierName(w.tierNow) });
-  const sub = rt(dir === 'up' ? 'rk.wkSubUp' : dir === 'down' ? 'rk.wkSubDown' : w.tierNow >= 4 ? 'rk.wkSubTop' : 'rk.wkSubStay');
   const text = h('div', { class: 'cel-text rkm-text' },
     h('p', { class: 'cel-kicker' }, rt('rk.wkKicker')),
     h('div', { class: 'rkm-stats' },
@@ -174,8 +190,7 @@ function weekMoment(w: NonNullable<RankMoments['week']>, { s }: Ctx): Promise<vo
     h('h2', {}, title),
     h('p', { class: 'cel-sub' }, sub),
     h('div', { class: 'rkm-me' }, avatar(s.private ? null : s.avatar, w.tierNow, 30, 0, s.figure), h('span', {}, s.name)));
-  const c = TIER_RING[w.tierNow];
-  return frame('week', title, stage, text, [rgbaOf(c), rgbaOf('#fff7e0'), rgbaOf(TIER_RING[w.tier])], ({ later, burst, fx }) => {
+  return frame('week', title, stage, text, colors, ({ later, burst, fx }) => {
     // Count the place down to the real one and the points up while the old emblem waits.
     const t0 = performance.now() + 250;
     const tick = (now: number) => {
@@ -200,6 +215,23 @@ function weekMoment(w: NonNullable<RankMoments['week']>, { s }: Ctx): Promise<vo
 /** "You passed Bilal": your row glides up past theirs. */
 function passedMoment(names: string[], { s, players }: Ctx): Promise<void> {
   const passed = names.slice(0, 3);
+  const rival = players.find((p) => p.name === passed[0]);
+  const i = players.findIndex((p) => p.me);
+  const next = i > 0 ? players[i - 1] : null;
+  const gap = next ? Math.max(0, next.score - players[i].score) : 0;
+  const title = rt('rk.passed', { names: passed.join(', ') });
+  const subLine = next ? rt('rk.passNext', { name: next.name ?? rt('rk.private'), n: num(gap) }) : rt('rk.passTop');
+  const c = TIER_RING[s.tier];
+  if (nativeOk()) {
+    const meFig = s.private ? null : s.figure ?? null;
+    const themFig = rival && !rival.private ? rival.figure ?? null : null;
+    return playNative('passed', { kind: 'passed',
+      rows: [...passed.map((n) => { const r = players.find((p) => p.name === n);
+        return { name: n, avatar: r?.private ? null : r?.avatar ?? 0, figure: r?.figure ?? null, tier: r?.tier ?? s.tier, me: false }; }),
+      { name: s.name ?? '', avatar: s.private ? null : s.avatar, figure: s.figure ?? null, tier: s.tier, me: true }],
+      duo: meFig && themFig ? { me: meFig, them: themFig } : null,
+      words: { kick: rt('rk.passKicker'), title, sub: subLine, you: rt('rk.you') }, ok: rt('rk.continue'), colors: [rgbaOf(c), rgbaOf('#fff7e0')] });
+  }
   const row = (r: Row | undefined, name: string, me: boolean) => h('div', { class: `rkm-row${me ? ' me' : ''}` },
     avatar(me ? (s.private ? null : s.avatar) : r?.private ? null : r?.avatar ?? 0, me ? s.tier : r?.tier ?? s.tier, 34, 0, me ? s.figure : r?.figure),
     h('span', { class: 'rkm-name' }, name, me ? h('span', { class: 'rk-you' }, rt('rk.you')) : ''),
@@ -209,21 +241,16 @@ function passedMoment(names: string[], { s, players }: Ctx): Promise<void> {
   const ladder = h('div', { class: 'rkm-ladder', style: `--k:${passed.length}` }, ...rows, mine);
   // Both characters (yours and the first one you passed) stand under the ladder: yours cheers, theirs waves
   // back, a good race and no more. Only when both of you have made a character and theirs is not private.
-  const rival = players.find((p) => p.name === passed[0]);
-  const meA = s.private ? null : actor('rkm-duo-a', s.figure ?? null);
-  const themA = meA && rival && !rival.private ? actor('rkm-duo-a', rival.figure ?? null) : null;
+  const mk = (code: string | null) => actor('rkm-duo-a', code);
+  const meA = s.private ? null : mk(s.figure ?? null);
+  const themA = meA && rival && !rival.private ? mk(rival.figure ?? null) : null;
   const duo = meA && themA ? h('div', { class: 'rkm-duo' }, themA.el, meA.el) : '';
   const stage = h('div', { class: 'rkm-stage passed' }, ladder, duo);
   // Who is next to catch, and by how much.
-  const i = players.findIndex((p) => p.me);
-  const next = i > 0 ? players[i - 1] : null;
-  const gap = next ? Math.max(0, next.score - players[i].score) : 0;
-  const title = rt('rk.passed', { names: passed.join(', ') });
   const text = h('div', { class: 'cel-text rkm-text' },
     h('p', { class: 'cel-kicker' }, rt('rk.passKicker')),
     h('h2', {}, title),
-    h('p', { class: 'cel-sub' }, next ? rt('rk.passNext', { name: next.name ?? rt('rk.private'), n: num(gap) }) : rt('rk.passTop')));
-  const c = TIER_RING[s.tier];
+    h('p', { class: 'cel-sub' }, subLine));
   return frame('passed', title, stage, text, [rgbaOf(c), rgbaOf('#fff7e0')], ({ later, burst }) => {
     // Snappy (owner 2026-11-11, "a bit slow"): the glide starts almost at once and lands in about half a second.
     later(260, () => {

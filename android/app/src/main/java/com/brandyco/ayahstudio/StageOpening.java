@@ -28,7 +28,7 @@ import java.util.Map;
  */
 final class StageOpening {
     static final int VERSION = 1;
-    private static final float GREET_AT = 0.24f;
+    static final float GREET_AT = 0.24f;
 
     final Map<String, Object> lib = new HashMap<>();
     String scope, hold; StageBendy.Rig rig; float[] feel = {0.8f, 1.25f, 0.75f, 0.85f, 0.8f};
@@ -93,8 +93,9 @@ final class StageOpening {
         }
     }
 
-    /** Plays it on `layer` (the splash-coloured cover). The frame sits as opening.webp's did: centred, a little high. */
-    void play(FrameLayout layer) {
+    /** Plays it on `layer` (the splash-coloured cover). The frame sits as opening.webp's did: centred, a little high.
+     *  Drawn on a thread of its own (OpeningSurface); null when that could not start and it plays on the main thread. */
+    OpeningSurface play(FrameLayout layer) {
         Context c = layer.getContext();
         android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
         float ratio = vb[3] / vb[2];
@@ -102,7 +103,21 @@ final class StageOpening {
         float left = (m.widthPixels - fw) / 2f, top = (m.heightPixels - vb[3] * s) / 2f - 0.05f * m.heightPixels;
         // Where figure unit (0, 0) is on screen.
         float ox = left - vb[0] * s, oy = top - vb[1] * s;
+        try {
+            StageView holder = new StageView(c);
+            holder.lib.putAll(lib);
+            OpeningSurface v = new OpeningSurface(c, this, holder, ox, oy, s);
+            layer.addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            return v;
+        } catch (Exception | Error e) {
+            Log.w("AyahOpening", "drawing thread", e);
+        }
+        playHere(layer, c, ox, oy, s);
+        return null;
+    }
 
+    /** The same on the main thread (a phone where the surface could not start). */
+    private void playHere(FrameLayout layer, Context c, float ox, float oy, float s) {
         StageView view = new StageView(c);
         view.lib.putAll(lib);
         layer.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

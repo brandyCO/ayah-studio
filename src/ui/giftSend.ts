@@ -4,6 +4,7 @@ import { h, haptic, toast } from './dom';
 import { icon } from './icons';
 import { star } from './lightChip';
 import { wallet } from '../data/garden';
+import { kitOn } from '../native';
 import { GIFT_LIGHT, giftLight } from '../together/lightGifts';
 import { t } from '../i18n';
 import { sht } from '../i18n/shop';
@@ -11,6 +12,7 @@ import { nwt } from '../i18n/news';
 
 /** "Send this gift to Bilal?" (owner request 2026-11-23): asked before any Light leaves; true on Yes, send. */
 export function confirmGift(name: string, what: Node | string): Promise<boolean> {
+  if (kitOn()) return import('../native/screens/social').then((m) => m.askNative(nwt('nw.giftQ', { name }), typeof what === 'string' ? what : `✦${what.textContent ?? ''}`.replace('✦ ', '✦ '), nwt('nw.giftNote'), nwt('nw.giftYes'), nwt('nw.cancel')));
   return new Promise((done) => {
     let ok = false;
     const d: HTMLDialogElement = h('dialog', { class: 'sheet gs-confirm', 'aria-label': nwt('nw.giftQ', { name }) },
@@ -29,6 +31,7 @@ export function confirmGift(name: string, what: Node | string): Promise<boolean>
 }
 
 export function openGiftSheet(pid: string, name: string) {
+  if (kitOn()) { void import('../native/screens/social').then((m) => m.giftSheetNative(pid, name)); return; }
   const d: HTMLDialogElement = h('dialog', { class: 'sheet bottom gs-sheet' });
   const paint = () => {
     const left = wallet();

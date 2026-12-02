@@ -218,6 +218,24 @@ Owner wants it to look and feel like Tarteel: a real full-screen mushaf page.
       during a slide lands it at once and follows the new swipe (chained flips); a page whose font is
       still downloading slides in as a "Page N" placeholder (spinner) and fills in when ready; fonts
       load 3 pages ahead and are freed again more than 6 pages away (`releasePageFonts()`); the player shows a spinner + "loading…" while starting or buffering
+      **Native mushaf** (going native, owner 2026-12-02; threads "Make the mushaf reader fully native"): page turning by the
+      phone (`src/native/mushafNative.ts`, Android `MushafView.java` + `MushafPlugin.java`, touches peeked in
+      `AppActivity.dispatchTouchEvent`; iPhone `MushafPlugin.swift`): a sideways swipe (10 CSS px, < 400 ms) is taken over,
+      the sheets move on the phone's clock with the page's numbers, `turn` is reported and the phone holds until the page
+      says ready; it draws pictures the page makes of its own pages (paper + ink ±2), selection / recited tint / word from
+      word rects. Check: `node scripts/mushaf-native-check.mjs [pages=…] [dark=1] [cpu=6]` (dev server on 5199). Then
+      "everything native": step 1 — the page fonts on the phone as TTF: `src/native/qcfTtf.ts` unpacks each page's woff2
+      already on the device (`pageFontBytes()`) with Google's woff2 decoder as WebAssembly (`public/vendor/woff2/`, a classic
+      worker, ~5–15 ms a page) → `Mushaf.font` / `fonts` (Android `MushafFonts.java`, iPhone `MushafFonts`: Caches/qcf-ttf,
+      the last 60 pages, ~9 MB), warmed round the page read. Every glyph of pages 1, 2, 50, 77, 300, 604 draws identically
+      from the TTF and the woff2 (Chromium). Step 2 — the phone lays out and draws the page itself: `src/native/mushafLayout.ts`
+      is the spec (the web reader's fit and CSS as numbers: f, lines, space-between words, frames, Bismillah), ported line for
+      line to Android `MushafPage.java` and iPhone `MushafPage` (in MushafPlugin.swift); data = the bundled page file
+      (`data/mushaf/p{N}.json`) + `public/data/shapes/` (Bismillah and the 114 surah-name outlines as path ops,
+      `scripts/make-mushaf-shapes.py`); `Mushaf.draw` replaces the page's picture when the TTF is there (pages with margin marks
+      still go as pictures). Check: `node scripts/mushaf-layout-check.mjs [pages=…] [dark=1] [w=…] [h=…]` (every word's box
+      within 0.1 CSS px of the web reader on 9 pages, two sizes; the ink differs only on anti-aliased edges; the exact
+      baseline is ≤ 1 px from Chromium's rounded one). **Native page view** for Learn's lessons and page memory: `src/native/mushafPageView.ts` (`openPageView({pages, x, y, w, h, pageH})` → `words({"s:a:p": state})`, `lines({"page:line": state})`, `move`, `scrollTo`, `onTap` (key, page, line), `onScroll`, `onFail`; states drawn by the styles in `lessonStyles()`; `drawView()` is the spec, `?pageview=mock` in dev draws it on a canvas) → Android `MushafPageView.java`, iPhone `MushafPagesView` (MushafPlugin.swift): pages stacked and scrolled by the phone, drawn from the same layout; a drawing error hides the view and is reported (Sentry). The view sits over the web view: move or hide it when a panel covers the page. Step 3 — the reader at rest: once the phone holds the current page's picture and nothing moves on it (`rest` in `Mushaf.arm`), the phone keeps drawing the page after a turn (no hand-over); what the page lays over the pages (pills, hints, toasts: `holes`, from the siblings up the reader's way, watched by a MutationObserver) is left out of the drawing and swipes starting there are the page's; pulsing marks and the stop glow leave the page to the web. Check: `mushaf-native-check.mjs` reports `rest` / `atRest` per page and "phone at rest" after each swipe. Reader bars on the native screen kit, built from state (docs/native.md; `src/native/readerBars.ts`: `topBar`, `selBar`, `playerBar` → `nativeBar(spec)`): the title bar (+ Today lines from `todayItems()`), the selection bar and the Listen player bar are kit trees made from plain models the reader (`mushaf.ts`), `selection.ts` and `player.ts` hand over (words, actions as functions) and the theme (`themeById()`, light / dark); the web builds no bar then (a hidden mark holds its place), a tap runs the action, `bars-moved` re-places the bottom bars; any refusal puts the page's bars back (Sentry). Bench: `bench/bars.html`. Reader screens on the kit, built from app data (`src/native/screens/`): surah list + Juz / Hizb tabs + search (kit text field) `surahList.ts`, drafts `drafts.ts`, the translation view with the tafsir panel `translation.ts` (selection through `selectionController` without its gestures: hold → `select`, tap → `extend`; `tafsirBlocks()`), the reciter picker `reciterSheet.ts`, the player's ⋯ / Play a juz `playerSheets.ts`, bookmarks `bookmarkSheets.ts`, copy ayat (kit sheet in `copyAyat.ts`) and Night listening `night.ts` (sky + glow as art, the ayah in whole-word pages, sleep timer), reflections `reflections.ts` (note page on the kit's multi-line field + searchable list). The translation view is a windowed list: only the ayat within ~2 screens are in the tree, spacers of measured heights above / below (heights from cached word widths, `quickMeasure()`, same lines as `canvasMeasure`; measured down to the window, the rest while idle; moved on the kit's `scroll` events; Al-Baqarah: a window move 2.4 ms at 6× CPU, 3.7 ms at 12×). Bench `bench/nlists.html?s=surahs|search|drafts|translation|reciters|more|juz|bookmarks|night|reflect|reflections`
 - [x] Listen while reading (owner request): ☰ → "Listen from this page", ▶ in the selection bar, or —
       while listening — tap an ayah to play from it. `src/ui/player.ts` streams the reciter's QDC
       full-surah MP3 (seeking by the verse timings), tints the ayah being recited and colours the word
@@ -2810,6 +2828,18 @@ duas/reflections section in Me.
       Measured (dev server, CPU throttled): iftar table, gift calendar, year card ~60 fps at 6×, 12× and old-phone mode;
       Kids path 57 fps at 12×; stickers 60 fps at 6×, 44 fps at 12× while all eight are drawn, no long task.
       Video: Automater `cute-redesign/characters-bendy-60fps.mp4`. PR #371
+- [x] M36 Moments played natively (owner 2026-12-02, "all moments and animations should be native"): with the Moment plugin
+      (`src/native/moment.ts`: a scene of layers + keyframed moves + cues, drawn by the phone; characters and sparks on the Stage)
+      the chests, the seven days of gifts, streak, level up / power-up, rank moments, gift opening, unlock moments and every
+      other celebration (`momentCelebrate.ts`: the web moment is laid out unseen, its CSS / WAAPI animations read back as
+      keyframes and its parts shot as pictures, so badges, lantern, star, rosette, Khatm, flame, hifz tier-ups with the old badge
+      shattering and app icons play as built) run as native scenes; the web moment stays the fallback. Bench
+      `bench/nmoment.html`, `bench/unlock.html?cel=medal:4|khatm|flame:1|hifz:3:1|icon:3…`
+      **Built from their data** (owner rule 2026-12-02, docs/native.md): on the phone a moment is a scene made from its data, never
+      read from a hidden web moment, and has no web fallback (the web moment stays for web / PWA). Done: badges, lantern and star
+      (`src/native/moments/badgeScene.ts`: tier stages, tier-up shatter, shine masked by the badge's shape — `mk` layers), chests
+      (`moments/chestScene.ts`: celebrate.css layout as numbers, chest.ts's SVG layers, prizes drawn from their own SVG);
+      shared drawing in `moments/draw.ts`. Then the streak (`moments/streakScene.ts`) and the power-up / level up (`moments/powerScene.ts`). Then every other moment: hifz tier-ups, app icons and flames (`moments/badgeScene.ts`), the Monday reveal and overtake (`moments/rankScene.ts`), gift opening (`moments/giftScene.ts`; pieces as data, framed avatars drawn from the frame's pieces, `framedAvatar()`), the unlock moments (`moments/unlockScene.ts`, the piece's drawings as SVG strings from `unlockArt()`) and the league welcome (`moments/welcomeScene.ts`). The converter (`momentCelebrate.ts` and the `moment*.ts` readers) is gone; a moment the phone cannot play shows nothing there. Bench `bench/nwelcome.html`, `bench/nmoment.html?k=shop|room|wardrobe`
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
@@ -3083,6 +3113,31 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
 - [ ] Later: finished juz gardens joined into one world; Kids version
 
 ---
+
+### Phase 10 — Levelled courses (owner request 2026-12-02; plan: Claude Doc "Levelled Quran, Hadith, Arabic and Deen courses")
+- [x] Learn is the middle tab again (`tabs.ts`: Read · Goals · Learn · Ranks · Me; Create moved to the mushaf's top bar ＋, the
+      guided tour points at Learn). `#/learn` shows the course picked (`courseNow`): **Memorise** = the hifz path as before;
+      the others are Duolingo paths (`src/ui/coursePath.ts`, lp-* classes so the phone draws them natively): a banner per unit
+      (level, title, lesson x/28, **Guidebook** `courseGuide.ts`), 7 coins played 4 times each (ring), a chest after coin 4, the
+      unit review (trophy), a checkpoint gate per level, **Jump here** (test on the levels before) and **Topics** (every unit by
+      level; a locked one opens with a short test on it, `#/learn/c/{course}/{unit}/unlock`). Units stay locked until reached.
+- [x] Courses: **Understand the Quran** (whole Quran, Al-Fatiha then An-Nas → Al-Baqarah, ≤ 21 ayat a unit; text, translation,
+      Quran.com word meanings, everyayah audio), **Quranic Arabic** (letters, then the 1,500 most frequent words), and **a course
+      per topic** (owner decision 2026-12-02) from HadeethEnc's categories, authentic hadiths only: Hadith — Arba'in an-Nawawi
+      (all 42, `scripts/courses/arbain.json`; the 5 hasan ones — 12, 18, 30, 31, 42 — fetched by `fetch-hadith.mjs` with `IDS=` (align.yml scan = hadith, only = ids → branch `hadith-extra`, put in RAW as extra.json.gz) and shown with their grade), Adhkar & du'a (Hisn al-Muslim morning/evening + du'a chapters),
+      Manners, Heart-softeners, Virtues & the Quran, Da'wah; Deen — Creed, Purification, Salah, Fasting, Zakah & Hajj, Family,
+      Transactions & justice, Seerah (168 units). `node scripts/make-courses.mjs RAW` (RAW = the hadith-raw branch) writes
+      `public/data/courses/` (index per language, maps per course and language, unit files per language: a language's own
+      translations only; the app falls back to English, marked). Names come from the encyclopedia's titles (`scripts/courses/names.json`
+      for Arba'in / Adhkar). The app builds leave the unit files out (`late-files.sh`); they download when reached + the next two,
+      or a whole level (Download), kept in Cache Storage `courses`.
+- [x] Lessons (`courseLesson.ts`, cards `courseCards.ts`, only sourced text, split only at spaces): read cards, meaning, which word,
+      word meaning, next word, fill the gap, listen, order, build the meaning, match pairs, hadith title / lesson / narrator / source.
+      A wrong answer dims a lamp and comes back at the end; weak items return in later lessons (`courseWeak`); combos; ⚑ Report
+      on every answer (`courseReport.ts` → `send_report('course', …)`, view `course_reports`, migration
+      `20261202120000_course_reports.sql`). End: +15 XP (+10 flawless, `addLesson` / `addFlawless`, so Goals count them), Light by
+      `claimGoal`. Progress `courseDone` {"course:unit": rounds} syncs as a max-merge (UNION in `cloud/kv.ts`). Goals shows a
+      Continue card. Strings `src/i18n/course.ts` (`ct()`, module `course`, 30 languages). No shake on Arabic (rule 7).
 
 ## Repository layout (target)
 

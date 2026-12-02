@@ -62,9 +62,27 @@ public class StageView extends View {
             if (d > worst) worst = d;
         }
         boolean more = false;
+        // The page's top left on this view less its scroll right now: what the page's own pixels are moved by (the
+        // people of the Learn path and characters pinned to the page move with a fling exactly).
+        float ox = 0, oy = 0;
+        if (web != null) {
+            web.getLocationInWindow(la);
+            getLocationInWindow(lb);
+            // A screen the phone scrolls (ScreenPlugin) lies exactly over the page: its scroll, not the page's.
+            ScreenPlugin sp = ScreenPlugin.self;
+            int sy = sp == null ? -1 : sp.scrolled();
+            if (sy < 0 && NativeUiPlugin.self != null) sy = NativeUiPlugin.self.scrolled(); // a kit screen (nativeUi.ts)
+            ox = la[0] - lb[0] - web.getScrollX(); oy = la[1] - lb[1] - (sy >= 0 ? sy : web.getScrollY());
+        }
         for (Iterator<StageBendy> it = figures.values().iterator(); it.hasNext(); ) {
             StageBendy f = it.next();
-            if (f.draw(c, now)) more = true;
+            if (f.doc) {
+                int sc = c.save();
+                if (f.vclip != null) c.clipRect(f.vclip);
+                c.translate(ox, oy);
+                if (f.draw(c, now)) more = true;
+                c.restoreToCount(sc);
+            } else if (f.draw(c, now)) more = true;
             if (f.gone(now)) { f.recycle(); it.remove(); }
         }
         for (Iterator<StageFlame> it = flames.values().iterator(); it.hasNext(); ) {
@@ -78,10 +96,6 @@ public class StageView extends View {
             if (f.gone(now)) it.remove();
         }
         if (!remotes.isEmpty() && web != null) {
-            // The page's top left on this view, less its scroll right now (so the people move with a fling exactly).
-            web.getLocationInWindow(la);
-            getLocationInWindow(lb);
-            float ox = la[0] - lb[0] - web.getScrollX(), oy = la[1] - lb[1] - web.getScrollY();
             int sc = c.save();
             c.clipRect(0, la[1] - lb[1] + bandTop * remoteDpr, getWidth(), la[1] - lb[1] + bandBottom * remoteDpr);
             for (StageRemote r : remotes.values()) if (r.on && (r.living != null || !r.frames.isEmpty())) { r.draw(c, now, ox, oy, remoteDpr, remoteImgs, rp, rpath, rm); more = true; }

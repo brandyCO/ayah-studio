@@ -84,6 +84,10 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
     var cPlay = UIColor.clear.cgColor, cWord = UIColor.black.cgColor, cSel = UIColor.clear.cgColor, cBack = UIColor.black.cgColor, cSkel = UIColor.clear.cgColor
     var paper: CGImage?; var pm: CGFloat = 0, pw: CGFloat = 0, ph: CGFloat = 0
     var pics: [Int: MushafPic] = [:]
+    // The reader at rest (step 3): the page says nothing moves on it, so the phone draws it; the page's own overlays
+    // over the pages (pills, hints, toasts) are left out of the drawing so they show (points of this view).
+    var rest = false, holes: [CGRect] = []
+    private let holeMask = CAShapeLayer()
     var onTurn: ((Int, Int) -> Void)?, onMoving: ((Bool) -> Void)?
 
     private enum Mode { case idle, drag, settle, hold }
@@ -132,9 +136,25 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
             else if mode == .idle { cur = page }
         }
         for k in pics.keys where abs(k - cur) > 3 && abs(k - page) > 2 { pics.removeValue(forKey: k) }
-        if mode != .idle { compose() }
+        if mode != .idle { compose() } else { atRest() }
     }
-    func changed() { if mode != .idle { compose() } }
+    func changed() { if mode != .idle { compose() } else { atRest() } }
+
+    private func restOk() -> Bool { on && rest && ready && paper != nil && pics[page] != nil && cur == page && jsTurn >= turn }
+    /** At rest: up and drawing the page (touches go on to the page under it), or out of the way. */
+    private func atRest() {
+        guard mode == .idle else { return }
+        if !restOk() { isHidden = true; return }
+        isHidden = false; isUserInteractionEnabled = false
+        compose()
+        let m = CGMutablePath()
+        m.addRect(CGRect(origin: .zero, size: rect.size))
+        for h in holes { m.addRect(h.offsetBy(dx: -rect.minX, dy: -rect.minY)) }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        holeMask.fillRule = .evenOdd; holeMask.path = m; holeMask.frame = CGRect(origin: .zero, size: rect.size)
+        back.mask = holes.isEmpty ? nil : holeMask
+        CATransaction.commit()
+    }
 
     func clearAll() {
         on = false
@@ -145,6 +165,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
 
     private func show() {
         isHidden = false; isUserInteractionEnabled = true
+        back.mask = nil
         compose()
         if link == nil {
             let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
@@ -161,6 +182,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
         isHidden = true; isUserInteractionEnabled = false
         lastF = 0
         if was { onMoving?(false) }
+        atRest()
     }
 
     // ---------- the finger beside the page (the web view's pan recogniser)
@@ -175,7 +197,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
         guard on, mode == .idle, paper != nil, pics[cur] != nil else { return false }
         let v = pan.velocity(in: self), t = pan.translation(in: self)
         let start = CGPoint(x: pan.location(in: self).x - t.x, y: pan.location(in: self).y - t.y)
-        guard rect.contains(start) else { return false }
+        guard rect.contains(start), !holes.contains(where: { $0.contains(start) }) else { return false }
         if Self.now() - downAt > 0.4 { return false } // a long press: the page's selection
         let dx = abs(t.x) > 0.5 || abs(t.y) > 0.5 ? abs(t.x) : abs(v.x), dy = abs(t.x) > 0.5 || abs(t.y) > 0.5 ? abs(t.y) : abs(v.y)
         return dx > dy
@@ -367,6 +389,14 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "page", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "off", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "font", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fonts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "draw", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "view", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "viewOff", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "words", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "lines", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "scrollTo", returnType: CAPPluginReturnPromise),
     ]
     private var view: MushafView?
     private let work = DispatchQueue(label: "mushaf.decode", qos: .userInitiated)
@@ -400,6 +430,9 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
             v.page = Int(mushafNum(o["page"], 1)); v.count = Int(mushafNum(o["count"], 604)); v.jsTurn = Int(mushafNum(o["turn"]))
             v.playSAW = (o["play"] as? [Any])?.map { Int(mushafNum($0)) }
             v.selSLH = (o["sel"] as? [Any])?.map { Int(mushafNum($0)) }
+            v.rest = (o["rest"] as? Bool) ?? false
+            let hs = (o["holes"] as? [Any])?.map { mushafNum($0) } ?? []
+            v.holes = stride(from: 0, to: hs.count - 3, by: 4).map { CGRect(x: hs[$0] + origin.x + inset.left, y: hs[$0 + 1] + origin.y + inset.top, width: hs[$0 + 2], height: hs[$0 + 3]) }
             if let c = o["colors"] as? [String: Any] {
                 v.cPlay = mushafColor(c["play"] as? String, .clear); v.cWord = mushafColor(c["word"] as? String, .black)
                 v.cSel = mushafColor(c["sel"] as? String, .clear); v.cBack = mushafColor(c["back"] as? String, .black)
@@ -450,6 +483,601 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
             let v = self.view
             call.resolve(["frames": v?.frames ?? 0, "slow": v?.slow ?? 0, "worst": Double(v?.worst ?? 0), "ms": Double(v?.ms ?? 0)])
             v?.frames = 0; v?.slow = 0; v?.worst = 0; v?.ms = 0
+        }
+    }
+
+    // --- page fonts for the native reader (MushafFonts; src/native/qcfTtf.ts) ---
+
+    @objc func font(_ call: CAPPluginCall) {
+        let page = call.getInt("page") ?? 0
+        let keep = call.getInt("keep") ?? 60
+        guard let b64 = call.getString("ttf"), let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) else {
+            call.reject("no font"); return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            do { try MushafFonts.put(page: page, ttf: data, keep: keep); call.resolve() }
+            catch { call.reject(String(describing: error)) }
+        }
+    }
+
+    @objc func fonts(_ call: CAPPluginCall) {
+        DispatchQueue.global(qos: .utility).async { call.resolve(["pages": MushafFonts.pages()]) }
+    }
+
+    /// A page laid out and drawn by the phone itself (MushafPage) from the bundled page file and its TTF page font, in
+    /// place of the page's picture of it. Rejects "no font" when the TTF is not on the phone yet (the page then sends
+    /// its picture).
+    @objc func draw(_ call: CAPPluginCall) {
+        let n = call.getInt("page") ?? 0
+        let w = CGFloat(call.getDouble("w") ?? 0), h = CGFloat(call.getDouble("h") ?? 0)
+        let dpr = CGFloat(call.getDouble("dpr") ?? 1), lh = CGFloat(call.getDouble("lh") ?? 0)
+        let c = call.getObject("colors") ?? [:]
+        work.async {
+            guard let face = MushafFonts.face(n) else { call.reject("no font"); return }
+            do {
+                let ink = MushafPage.Ink(ink: mushafColor(c["ink"] as? String, .black), frameLine: mushafColor(c["frameLine"] as? String, .black),
+                                         frameOutline: mushafColor(c["frameOutline"] as? String, .black), frameFill: mushafColor(c["frameFill"] as? String, .clear))
+                let L = try MushafPage.layout(n, try MushafPage.data(n), face, w, h, lh)
+                let im = try MushafPage.draw(L, face, ink, w, h, dpr)
+                let p = MushafPic(ink: im)
+                (p.words, p.bas) = MushafPage.flat(L)
+                p.w = w; p.h = h
+                DispatchQueue.main.async {
+                    guard let v = self.mushafView() else { call.resolve(); return }
+                    v.pics[n] = p
+                    v.changed()
+                    call.resolve(["f": Double(L.f), "lh": Double(L.lh), "words": L.words.count])
+                }
+            } catch { call.reject(String(describing: error)) } // the page sends its picture instead
+        }
+    }
+}
+
+/// The QCF V2 page fonts for the native mushaf reader, as TTF (src/native/qcfTtf.ts unpacks the woff2 already on the
+/// phone). Kept in Caches/qcf-ttf/p{page}.ttf, the oldest let go beyond `keep`; fonts of the pages in use stay loaded.
+enum MushafFonts {
+    private static let lock = NSLock()
+    private static var faces: [Int: CGFont] = [:]
+    private static var order: [Int] = []
+
+    static var dir: URL {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("qcf-ttf", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+    private static func file(_ page: Int) -> URL { dir.appendingPathComponent("p\(page).ttf") }
+
+    static func put(page: Int, ttf: Data, keep: Int) throws {
+        guard page >= 1, page <= 604, ttf.count >= 12 else { throw NSError(domain: "Mushaf", code: 1, userInfo: [NSLocalizedDescriptionKey: "page font \(page)"]) }
+        lock.lock(); defer { lock.unlock() }
+        try ttf.write(to: file(page), options: .atomic)
+        faces[page] = nil; metrics[page] = nil
+        trim(max(4, keep))
+    }
+
+    private static func trim(_ keep: Int) {
+        let fm = FileManager.default
+        guard let all = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        let ttfs = all.filter { $0.pathExtension == "ttf" }
+        guard ttfs.count > keep else { return }
+        let date = { (u: URL) -> Date in (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+        for u in ttfs.sorted(by: { date($0) < date($1) }).prefix(ttfs.count - keep) {
+            try? fm.removeItem(at: u)
+            if let p = Int(u.deletingPathExtension().lastPathComponent.dropFirst()) { faces[p] = nil }
+        }
+    }
+
+    static func pages() -> [Int] {
+        lock.lock(); defer { lock.unlock() }
+        let all = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return all.compactMap { $0.hasSuffix(".ttf") ? Int($0.dropFirst().dropLast(4)) : nil }
+    }
+
+    private static var metrics: [Int: (CGFloat, CGFloat, CGFloat)] = [:]
+
+    /// A page's font with its units per em and hhea ascent / descent (read from the file's tables), or nil.
+    static func face(_ page: Int) -> MushafPage.Face? {
+        guard let f = font(page) else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        if let m = metrics[page] { return MushafPage.Face(font: f, upm: m.0, asc: m.1, desc: m.2) }
+        guard let d = try? Data(contentsOf: file(page)), d.count > 12 else { return nil }
+        let b = [UInt8](d)
+        func u16(_ o: Int) -> Int { o + 1 < b.count ? Int(b[o]) << 8 | Int(b[o + 1]) : 0 }
+        func i16(_ o: Int) -> Int { let v = u16(o); return v >= 0x8000 ? v - 0x10000 : v }
+        func u32(_ o: Int) -> Int { u16(o) << 16 | u16(o + 2) }
+        var head = -1, hhea = -1
+        for i in 0..<u16(4) {
+            let o = 12 + 16 * i
+            guard o + 16 <= b.count else { break }
+            let tag = String(bytes: b[o..<o + 4], encoding: .ascii)
+            if tag == "head" { head = u32(o + 8) }
+            if tag == "hhea" { hhea = u32(o + 8) }
+        }
+        guard head >= 0, hhea >= 0 else { return nil }
+        let m = (CGFloat(u16(head + 18)), CGFloat(i16(hhea + 4)), CGFloat(-i16(hhea + 6)))
+        metrics[page] = m
+        return MushafPage.Face(font: f, upm: m.0, asc: m.1, desc: m.2)
+    }
+
+    /// A page's font, or nil when its TTF is not kept (the reader asks the page for it).
+    static func font(_ page: Int) -> CGFont? {
+        lock.lock(); defer { lock.unlock() }
+        if let f = faces[page] { return f }
+        let u = file(page)
+        guard let provider = CGDataProvider(url: u as CFURL), let f = CGFont(provider) else { return nil }
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: u.path)
+        faces[page] = f
+        order.removeAll { $0 == page }; order.append(page)
+        if order.count > 12 { faces[order.removeFirst()] = nil }
+        return f
+    }
+}
+
+// MARK: - A mushaf page laid out and drawn by the phone
+
+/// A mushaf page laid out and drawn by the phone (going native, owner 2026-12-02), line for line as
+/// src/native/mushafLayout.ts, the spec checked against the web reader (scripts/mushaf-layout-check.mjs: every word's
+/// box within 0.1 CSS px; Android: MushafPage.java). The text is the page's own glyph codes from the bundled page file
+/// (public/data/mushaf/p{N}.json) in its own QCF V2 page font (MushafFonts); surah names and the Bismillah are the
+/// outlines of public/data/shapes/. Nothing is re-typed: a word is drawn whole, as one run of its codes. Points = CSS px.
+enum MushafPage {
+    struct Word { var s = 0, a = 0, p = 0; var text = ""; var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, base: CGFloat = 0, lineTop: CGFloat = 0, lineH: CGFloat = 0; var line = 0 }
+    struct Frame { var s = 0; var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, r: CGFloat = 0, nameX: CGFloat = 0, nameBase: CGFloat = 0, namePx: CGFloat = 0 }
+    struct Bas { var s = 0; var lineX: CGFloat = 0, lineY: CGFloat = 0, lineW: CGFloat = 0, lineH: CGFloat = 0, x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0 }
+    final class Layout { var f: CGFloat = 0, lh: CGFloat = 0, height: CGFloat = 0, rowH: CGFloat = 0; var rows: [CGFloat] = []; var words: [Word] = []; var frames: [Frame] = []; var bas: [Bas] = [] }
+    /// Path ops: 0 move x y, 1 line x y, 2 quad x1 y1 x y, 3 cubic x1 y1 x2 y2 x y, 4 close.
+    struct Shape { var d: [CGFloat] = []; var upm: CGFloat = 1, asc: CGFloat = 0, desc: CGFloat = 0, adv: CGFloat = 0, w: CGFloat = 1, h: CGFloat = 1 }
+    enum Line { case header(Int), basmala(Int), text([(s: Int, a: Int, glyphs: String)]) }
+    struct PageData { var lines: [Line] = []; var st: [Int] = [] }
+    struct Face { let font: CGFont; let upm: CGFloat, asc: CGFloat, desc: CGFloat }
+    struct Ink { var ink: CGColor, frameLine: CGColor, frameOutline: CGColor, frameFill: CGColor }
+
+    private static let padY: CGFloat = 5, padX: CGFloat = 8, base: CGFloat = 30
+    private static let lock = NSLock()
+    private static var pages: [Int: PageData] = [:]
+    private static var names: [Int: Shape] = [:]
+    private static var basmalaShape: Shape?
+
+    private static func asset(_ path: String) throws -> Any {
+        guard let root = Bundle.main.resourceURL else { throw NSError(domain: "Mushaf", code: 2) }
+        let data = try Data(contentsOf: root.appendingPathComponent("public/" + path))
+        return try JSONSerialization.jsonObject(with: data)
+    }
+
+    static func data(_ page: Int) throws -> PageData {
+        lock.lock(); defer { lock.unlock() }
+        if let d = pages[page] { return d }
+        guard let o = try asset("data/mushaf/p\(page).json") as? [String: Any], let ls = o["lines"] as? [[Any]] else { throw NSError(domain: "Mushaf", code: 3) }
+        var d = PageData()
+        for l in ls {
+            if let k = l.first as? String {
+                let n = Int(mushafNum(l.count > 1 ? l[1] : nil))
+                d.lines.append(k == "h" ? .header(n) : .basmala(n))
+                continue
+            }
+            var segs: [(s: Int, a: Int, glyphs: String)] = []
+            for g in l { if let g = g as? [Any], g.count >= 3 { segs.append((Int(mushafNum(g[0])), Int(mushafNum(g[1])), (g[2] as? String) ?? "")) } }
+            d.lines.append(.text(segs))
+        }
+        d.st = ((o["st"] as? [Any]) ?? []).map { Int(mushafNum($0)) }
+        if pages.count > 12 { pages.removeAll() }
+        pages[page] = d
+        return d
+    }
+
+    private static func shape(_ o: [String: Any]) -> Shape {
+        var s = Shape()
+        s.d = ((o["d"] as? [Any]) ?? []).map { mushafNum($0) }
+        s.upm = mushafNum(o["upm"], 1); s.asc = mushafNum(o["asc"]); s.desc = mushafNum(o["desc"]); s.adv = mushafNum(o["adv"])
+        s.w = mushafNum(o["w"], 1); s.h = mushafNum(o["h"], 1)
+        return s
+    }
+
+    static func name(_ surah: Int) -> Shape? {
+        lock.lock(); defer { lock.unlock() }
+        if let s = names[surah] { return s }
+        guard let o = try? asset(String(format: "data/shapes/s%03d.json", surah)) as? [String: Any] else { return nil }
+        let s = shape(o)
+        if names.count > 16 { names.removeAll() }
+        names[surah] = s
+        return s
+    }
+
+    static func basmala() throws -> Shape {
+        lock.lock(); defer { lock.unlock() }
+        if let s = basmalaShape { return s }
+        guard let o = try asset("data/shapes/bismillah.json") as? [String: Any] else { throw NSError(domain: "Mushaf", code: 4) }
+        let s = shape(o)
+        basmalaShape = s
+        return s
+    }
+
+    // ---------- layout (mushafLayout.ts layoutPage)
+
+    static func baselineIn(_ box: CGFloat, _ px: CGFloat, _ upm: CGFloat, _ asc: CGFloat, _ desc: CGFloat) -> CGFloat {
+        let A = asc * px / upm, D = desc * px / upm
+        return (box - px) / 2 + (px - (A + D)) / 2 + A
+    }
+
+    private static func ctLine(_ t: String, _ font: CTFont, _ color: CGColor? = nil) -> CTLine {
+        var attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font]
+        if let c = color { attrs[NSAttributedString.Key(kCTForegroundColorAttributeName as String)] = c }
+        return CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: attrs))
+    }
+    private static func measure(_ face: Face, _ t: String, _ px: CGFloat) -> CGFloat {
+        CGFloat(CTLineGetTypographicBounds(ctLine(t, CTFontCreateWithGraphicsFont(face.font, px, nil, nil)), nil, nil, nil))
+    }
+
+    /// `lhGiven` > 0: the web reader's line height (the page fitted at another height); else from the page's height.
+    static func layout(_ page: Int, _ d: PageData, _ face: Face, _ boxW: CGFloat, _ boxH: CGFloat, _ lhGiven: CGFloat) throws -> Layout {
+        let opening = page <= 2
+        let lh = lhGiven > 0 ? lhGiven : floor((boxH - 2 * padY) / 15)
+        let inner = boxW - 2 * padX
+        // Each text line's words in order (right to left on the page), with their ayah and word position.
+        var lines: [[(s: Int, a: Int, p: Int, text: String)]] = []
+        var k = 0
+        for l in d.lines {
+            guard case .text(let segs) = l else { continue }
+            var ws: [(s: Int, a: Int, p: Int, text: String)] = []
+            for sg in segs {
+                var pos = k < d.st.count ? d.st[k] : 1
+                k += 1
+                for g in sg.glyphs.split(separator: " ", omittingEmptySubsequences: false) { ws.append((sg.s, sg.a, pos, String(g))); pos += 1 }
+            }
+            lines.append(ws)
+        }
+        let at30 = CTFontCreateWithGraphicsFont(face.font, base, nil, nil)
+        var widest: CGFloat = 1
+        for l in lines {
+            var w: CGFloat = 0
+            for x in l { w += CGFloat(CTLineGetTypographicBounds(ctLine(x.text, at30), nil, nil, nil)) }
+            if opening { w += 0.25 * base * CGFloat(l.count - 1) }
+            widest = max(widest, w.rounded()) // the reader measures with scrollWidth, a whole number
+        }
+        let width = inner * (opening ? 0.8 : 1)
+        let L = Layout()
+        let f = floor(min(base * width / widest, lh * 0.72) * 4) / 4
+        L.f = f; L.lh = lh; L.height = boxH
+        let n = CGFloat(d.lines.count)
+        let room = boxH - 2 * padY
+        let LH = n * lh > room ? room / n : lh // more lines than fit share the height (flex-shrink), fewer are centred
+        L.rowH = LH
+        var top = padY + (room - n * LH) / 2
+        let left = padX, right = boxW - padX
+        let wordBase = baselineIn(f, f, face.upm, face.asc, face.desc)
+        let atF = CTFontCreateWithGraphicsFont(face.font, f, nil, nil)
+        let bs = try basmala()
+        var ti = 0, lineSurah = 0
+        for l in d.lines {
+            L.rows.append(top)
+            switch l {
+            case .header(let sn):
+                lineSurah = sn
+                let fw = inner - 12, fh = lh * 0.8, fx = left + 6, fy = top + (LH - fh) / 2, px = lh * 0.62
+                let nm = name(sn)
+                L.frames.append(Frame(s: sn, x: fx, y: fy, w: fw, h: fh, r: fh / 2, nameX: fx + fw / 2,
+                                      nameBase: fy + (nm.map { baselineIn(fh, px, $0.upm, $0.asc, $0.desc) } ?? fh / 2), namePx: px))
+            case .basmala(let sn):
+                let bh = lh * 0.8, bw = bh * bs.w / bs.h
+                L.bas.append(Bas(s: lineSurah != 0 ? lineSurah : sn, lineX: left, lineY: top, lineW: inner, lineH: LH,
+                                 x: left + (inner - bw) / 2, y: top + (LH - bh) / 2, w: bw, h: bh))
+            case .text:
+                let ws = lines[ti]; ti += 1
+                let wd = ws.map { CGFloat(CTLineGetTypographicBounds(ctLine($0.text, atF), nil, nil, nil)) }
+                let sum = wd.reduce(0, +)
+                var gap: CGFloat = 0, x = right // x: the right edge of the next word (right to left)
+                if opening { gap = 0.25 * f; let total = sum + gap * CGFloat(ws.count - 1); x = right - (inner - total) / 2 }
+                else if ws.count > 1 && sum < inner { gap = (inner - sum) / CGFloat(ws.count - 1) }
+                let y = top + (LH - f) / 2
+                for (i, w) in ws.enumerated() {
+                    x -= wd[i]
+                    L.words.append(Word(s: w.s, a: w.a, p: w.p, text: w.text, x: x, y: y, w: wd[i], h: f, base: y + wordBase, lineTop: top, lineH: LH, line: L.rows.count - 1))
+                    x -= gap
+                }
+            }
+            top += LH
+        }
+        return L
+    }
+
+    // ---------- drawing (mushafLayout.ts drawPage): the ink layer MushafView turns
+
+    static func trace(_ d: [CGFloat], _ ox: CGFloat, _ oy: CGFloat, _ sx: CGFloat, _ sy: CGFloat) -> CGPath {
+        let p = CGMutablePath()
+        var i = 0
+        func pt(_ j: Int) -> CGPoint { CGPoint(x: ox + d[j] * sx, y: oy + d[j + 1] * sy) }
+        while i < d.count {
+            let op = Int(d[i]); i += 1
+            switch op {
+            case 0: p.move(to: pt(i)); i += 2
+            case 1: p.addLine(to: pt(i)); i += 2
+            case 2: p.addQuadCurve(to: pt(i + 2), control: pt(i)); i += 4
+            case 3: p.addCurve(to: pt(i + 4), control1: pt(i), control2: pt(i + 2)); i += 6
+            default: p.closeSubpath()
+            }
+        }
+        return p
+    }
+
+    static func snap(_ v: CGFloat, _ dpr: CGFloat) -> CGFloat { (v * dpr).rounded() / dpr }
+
+    /// The page's ink, at `dpr` pixels per point, on a clear picture (the paper is MushafView's).
+    static func draw(_ L: Layout, _ face: Face, _ ink: Ink, _ boxW: CGFloat, _ boxH: CGFloat, _ dpr: CGFloat) throws -> CGImage {
+        let W = max(1, Int((boxW * dpr).rounded())), H = max(1, Int((boxH * dpr).rounded()))
+        guard let cx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw NSError(domain: "Mushaf", code: 5) }
+        // CSS px with y down, like the web page.
+        cx.translateBy(x: 0, y: CGFloat(H)); cx.scaleBy(x: dpr, y: -dpr)
+        try drawInk(cx, L, face, ink, dpr, words: true)
+        guard let im = cx.makeImage() else { throw NSError(domain: "Mushaf", code: 6) }
+        return im
+    }
+
+    /// Frames, names and the Bismillah, then (with `words`) every word in the ink colour, onto a context in CSS px, y down.
+    static func drawInk(_ cx: CGContext, _ L: Layout, _ face: Face, _ ink: Ink, _ dpr: CGFloat, words: Bool) throws {
+        cx.setShouldAntialias(true)
+        for fr in L.frames {
+            // outline 1px, 2.5px outside; fill; border 1.5px inside the box (styles.css .surah-frame).
+            let e: CGFloat = 3
+            let ro = CGRect(x: fr.x - e, y: fr.y - e, width: fr.w + 2 * e, height: fr.h + 2 * e)
+            let re = min(fr.r + e, ro.height / 2)
+            cx.setStrokeColor(ink.frameOutline); cx.setLineWidth(1)
+            cx.addPath(CGPath(roundedRect: ro, cornerWidth: re, cornerHeight: re, transform: nil)); cx.strokePath()
+            cx.setFillColor(ink.frameFill)
+            cx.addPath(CGPath(roundedRect: CGRect(x: fr.x, y: fr.y, width: fr.w, height: fr.h), cornerWidth: fr.r, cornerHeight: fr.r, transform: nil)); cx.fillPath()
+            cx.setStrokeColor(ink.frameLine); cx.setLineWidth(1.5)
+            let ri = CGRect(x: fr.x + 0.75, y: fr.y + 0.75, width: fr.w - 1.5, height: fr.h - 1.5), rr = max(0, min(fr.r - 0.75, ri.height / 2))
+            cx.addPath(CGPath(roundedRect: ri, cornerWidth: rr, cornerHeight: rr, transform: nil)); cx.strokePath()
+            if let nm = name(fr.s) {
+                let k = fr.namePx / nm.upm
+                cx.setFillColor(ink.ink)
+                cx.addPath(trace(nm.d, fr.nameX - nm.adv * k / 2, snap(fr.nameBase, dpr), k, -k)); cx.fillPath(using: .winding)
+            }
+        }
+        let bs = try basmala()
+        for b in L.bas {
+            cx.setFillColor(ink.ink)
+            cx.addPath(trace(bs.d, b.x, b.y, b.w / bs.w, b.h / bs.h)); cx.fillPath(using: .winding)
+        }
+        guard words else { return }
+        let font = CTFontCreateWithGraphicsFont(face.font, L.f, nil, nil)
+        for w in L.words {
+            cx.saveGState()
+            cx.translateBy(x: w.x, y: snap(w.base, dpr))
+            cx.scaleBy(x: 1, y: -1) // CoreText draws y up
+            cx.textPosition = .zero
+            CTLineDraw(ctLine(w.text, font, ink.ink), cx)
+            cx.restoreGState()
+        }
+    }
+
+    static func word(_ cx: CGContext, _ w: Word, _ font: CTFont, _ color: CGColor, _ dpr: CGFloat) {
+        cx.saveGState()
+        cx.translateBy(x: w.x, y: snap(w.base, dpr))
+        cx.scaleBy(x: 1, y: -1) // CoreText draws y up
+        cx.textPosition = .zero
+        CTLineDraw(ctLine(w.text, font, color), cx)
+        cx.restoreGState()
+    }
+
+    /// The words as MushafView takes them: [s, a, p, x, y, w, h, lineTop, lineHeight]…; Bismillah lines [s, x, y, w, h]….
+    static func flat(_ L: Layout) -> (words: [CGFloat], bas: [CGFloat]) {
+        var w: [CGFloat] = [], b: [CGFloat] = []
+        for x in L.words { w += [CGFloat(x.s), CGFloat(x.a), CGFloat(x.p), x.x, x.y, x.w, x.h, x.lineTop, x.lineH] }
+        for x in L.bas { b += [CGFloat(x.s), x.lineX, x.lineY, x.lineW, x.lineH] }
+        return (w, b)
+    }
+}
+
+// MARK: - Page views for Learn (src/native/mushafPageView.ts, whose drawView() is the spec; Android MushafPageView.java)
+
+/// One or more pages laid out by MushafPage, stacked top to bottom in a rectangle over the web view and scrolled by
+/// UIKit. Each word and line may carry a named state, drawn with the style the page sent; a tap reports the word's key
+/// "s:a:p" (or none) with the page and line. Points = CSS px.
+final class MushafPagesView: UIScrollView, UIScrollViewDelegate {
+    struct Style { var bg, ring, ink, bar, underColor: CGColor?; var alpha: CGFloat = 1, underW: CGFloat = 1.5; var under: String? }
+    final class Pg { let page: Int; let L: MushafPage.Layout; let face: MushafPage.Face; let top: CGFloat
+        init(page: Int, L: MushafPage.Layout, face: MushafPage.Face, top: CGFloat) { self.page = page; self.L = L; self.face = face; self.top = top } }
+
+    let id: String
+    var dpr: CGFloat = 1, pageH: CGFloat = 0
+    var paper: CGColor = UIColor.white.cgColor, ink = MushafPage.Ink(ink: UIColor.black.cgColor, frameLine: UIColor.black.cgColor, frameOutline: UIColor.black.cgColor, frameFill: UIColor.clear.cgColor)
+    var styles: [String: Style] = [:]
+    var words: [String: String] = [:], lines: [String: String] = [:]
+    var onTap: ((String?, Int, Int) -> Void)?
+    var onScroll: ((CGFloat) -> Void)?
+    private var sheets: [MushafPageSheet] = []
+
+    init(id: String) {
+        self.id = id
+        super.init(frame: .zero)
+        delegate = self
+        showsHorizontalScrollIndicator = false
+        alwaysBounceVertical = false
+        contentInsetAdjustmentBehavior = .never
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    func set(pages: [Pg]) {
+        sheets.forEach { $0.removeFromSuperview() }
+        sheets = pages.map { pg in
+            let s = MushafPageSheet(pg: pg, owner: self)
+            s.frame = CGRect(x: 0, y: pg.top, width: bounds.width, height: pg.L.height)
+            s.contentScaleFactor = dpr
+            addSubview(s)
+            return s
+        }
+        contentSize = CGSize(width: bounds.width, height: CGFloat(pages.count) * pageH)
+    }
+
+    /// States changed: the sheets whose words or lines are concerned draw again (all of them, simply: at most a few).
+    func redraw() { sheets.forEach { $0.setNeedsDisplay() } }
+
+    @objc private func tapped(_ g: UITapGestureRecognizer) {
+        let p = g.location(in: self)
+        for s in sheets where p.y >= s.pg.top && p.y < s.pg.top + s.pg.L.height {
+            let py = p.y - s.pg.top, L = s.pg.L
+            guard let li = L.rows.firstIndex(where: { py >= $0 && py < $0 + L.rowH }) else { onTap?(nil, s.pg.page, 0); return }
+            let w = L.words.first { $0.line == li && p.x >= $0.x - 2 && p.x <= $0.x + $0.w + 2 }
+            onTap?(w.map { "\($0.s):\($0.a):\($0.p)" }, s.pg.page, li + 1)
+            return
+        }
+    }
+
+    func scrollViewDidEndDragging(_ v: UIScrollView, willDecelerate d: Bool) { if !d { onScroll?(contentOffset.y) } }
+    func scrollViewDidEndDecelerating(_ v: UIScrollView) { onScroll?(contentOffset.y) }
+}
+
+/// One page of a MushafPagesView, drawn by UIKit (y down) whenever its states change.
+final class MushafPageSheet: UIView {
+    let pg: MushafPagesView.Pg
+    weak var owner: MushafPagesView?
+    init(pg: MushafPagesView.Pg, owner: MushafPagesView) { self.pg = pg; self.owner = owner; super.init(frame: .zero); isOpaque = true; isUserInteractionEnabled = false }
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func draw(_ rect: CGRect) {
+        guard let o = owner, let cx = UIGraphicsGetCurrentContext() else { return }
+        let L = pg.L, w = bounds.width
+        cx.setFillColor(o.paper); cx.fill(bounds)
+        // line states: the line's box (8 pt corners, the page's inner width)
+        for (i, top) in L.rows.enumerated() {
+            guard let k = o.lines["\(pg.page):\(i + 1)"], let st = o.styles[k] else { continue }
+            let box = CGRect(x: 8, y: top, width: w - 16, height: L.rowH)
+            if let c = st.ring {
+                cx.setFillColor(c); cx.addPath(CGPath(roundedRect: box.insetBy(dx: -2, dy: -2), cornerWidth: 10, cornerHeight: 10, transform: nil)); cx.fillPath()
+                cx.setFillColor(o.paper); cx.addPath(CGPath(roundedRect: box, cornerWidth: 8, cornerHeight: 8, transform: nil)); cx.fillPath()
+            }
+            if let c = st.bg { cx.setFillColor(c); cx.addPath(CGPath(roundedRect: box, cornerWidth: 8, cornerHeight: 8, transform: nil)); cx.fillPath() }
+        }
+        try? MushafPage.drawInk(cx, L, pg.face, o.ink, o.dpr, words: false)
+        let font = CTFontCreateWithGraphicsFont(pg.face.font, L.f, nil, nil)
+        for wd in L.words {
+            let st = o.words["\(wd.s):\(wd.a):\(wd.p)"].flatMap { o.styles[$0] }
+            let ls = o.lines["\(pg.page):\(wd.line + 1)"].flatMap { o.styles[$0] }
+            let alpha = (st?.alpha ?? 1) * (ls?.alpha ?? 1)
+            cx.saveGState()
+            if alpha < 1 { cx.setAlpha(alpha); cx.beginTransparencyLayer(auxiliaryInfo: nil) }
+            let box = CGRect(x: wd.x, y: wd.y, width: wd.w, height: wd.h)
+            if let c = st?.ring { cx.setFillColor(c); cx.addPath(CGPath(roundedRect: box.insetBy(dx: -2, dy: -2), cornerWidth: 6, cornerHeight: 6, transform: nil)); cx.fillPath() }
+            if let c = st?.bg { cx.setFillColor(c); cx.addPath(CGPath(roundedRect: box, cornerWidth: 4, cornerHeight: 4, transform: nil)); cx.fillPath() }
+            if let c = st?.bar {
+                cx.saveGState()
+                cx.addPath(CGPath(roundedRect: box, cornerWidth: 4, cornerHeight: 4, transform: nil)); cx.clip()
+                cx.setFillColor(c); cx.fill(CGRect(x: wd.x, y: wd.y + wd.h - 3, width: wd.w, height: 3))
+                cx.restoreGState()
+            }
+            let inkC = st?.ink ?? o.ink.ink
+            if inkC.alpha > 0 { MushafPage.word(cx, wd, font, inkC, o.dpr) }
+            if let st = st, let kind = st.under {
+                let y = wd.base + 0.1 * L.f + 6, x0 = wd.x, x1 = wd.x + wd.w, t = st.underW
+                let col = st.underColor ?? inkC
+                if kind == "wavy" {
+                    let p = CGMutablePath(); p.move(to: CGPoint(x: x0, y: y))
+                    var a = x0, up = true
+                    while a < x1 { p.addQuadCurve(to: CGPoint(x: min(x1, a + 3), y: y), control: CGPoint(x: a + 1.5, y: y + (up ? -3 : 3))); a += 3; up.toggle() }
+                    cx.setStrokeColor(col); cx.setLineWidth(t); cx.addPath(p); cx.strokePath()
+                } else {
+                    cx.setFillColor(col)
+                    var a = x0 + t / 2
+                    while a <= x1 - t / 2 { cx.fillEllipse(in: CGRect(x: a - t / 2, y: y - t / 2, width: t, height: t)); a += 2 * t }
+                }
+            }
+            if alpha < 1 { cx.endTransparencyLayer() }
+            cx.restoreGState()
+        }
+    }
+}
+
+extension MushafPlugin {
+    private static var pageViews: [String: MushafPagesView] = [:]
+
+    private func styleOf(_ v: [String: Any]) -> MushafPagesView.Style {
+        func c(_ k: String) -> CGColor? { (v[k] as? String).flatMap { $0.isEmpty ? nil : mushafColor($0, .clear) } }
+        return MushafPagesView.Style(bg: c("bg"), ring: c("ring"), ink: c("ink"), bar: c("bar"), underColor: c("underColor"),
+                                     alpha: mushafNum(v["alpha"], 1), underW: mushafNum(v["underWidth"], 1.5), under: v["under"] as? String)
+    }
+
+    @objc func view(_ call: CAPPluginCall) {
+        let o = call.options ?? [:]
+        guard let id = o["id"] as? String, let ps = o["pages"] as? [Any], !ps.isEmpty else { call.reject("bad view"); return }
+        let w = mushafNum(o["w"]), h = mushafNum(o["h"]), pageH = mushafNum(o["pageH"], mushafNum(o["h"]))
+        let pages = ps.map { Int(mushafNum($0)) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            var built: [MushafPagesView.Pg] = []
+            do {
+                for (i, n) in pages.enumerated() {
+                    guard let face = MushafFonts.face(n) else { call.reject("no font"); return }
+                    built.append(MushafPagesView.Pg(page: n, L: try MushafPage.layout(n, try MushafPage.data(n), face, w, pageH, 0), face: face, top: CGFloat(i) * pageH))
+                }
+            } catch { call.reject(String(describing: error)); return }
+            DispatchQueue.main.async {
+                guard let web = self.bridge?.webView, let parent = web.superview else { call.reject("no web view"); return }
+                let v = MushafPlugin.pageViews[id] ?? {
+                    let v = MushafPagesView(id: id)
+                    v.onTap = { [weak self] key, page, line in self?.notifyListeners("viewTap", data: ["id": id, "key": key ?? NSNull(), "page": page, "line": line]) }
+                    v.onScroll = { [weak self] y in self?.notifyListeners("viewScroll", data: ["id": id, "y": Double(y)]) }
+                    MushafPlugin.pageViews[id] = v
+                    return v
+                }()
+                if v.superview == nil { parent.insertSubview(v, aboveSubview: web) }
+                let origin = web.convert(CGPoint.zero, to: parent)
+                let inset = web.scrollView.adjustedContentInset
+                v.frame = CGRect(x: mushafNum(o["x"]) + origin.x + inset.left, y: mushafNum(o["y"]) + origin.y + inset.top, width: w, height: h)
+                v.dpr = CGFloat(mushafNum(o["dpr"], UIScreen.main.scale)); v.pageH = pageH
+                if let c = o["colors"] as? [String: Any] {
+                    v.paper = mushafColor(c["paper"] as? String, .white)
+                    v.ink = MushafPage.Ink(ink: mushafColor(c["ink"] as? String, .black), frameLine: mushafColor(c["frameLine"] as? String, .black),
+                                           frameOutline: mushafColor(c["frameOutline"] as? String, .black), frameFill: mushafColor(c["frameFill"] as? String, .clear))
+                }
+                v.styles = ((o["styles"] as? [String: Any]) ?? [:]).compactMapValues { ($0 as? [String: Any]).map { self.styleOf($0) } }
+                let keep = v.contentOffset.y
+                v.set(pages: built)
+                v.isHidden = (o["hidden"] as? Bool) ?? false
+                let maxY = max(0, v.contentSize.height - h)
+                v.contentOffset = CGPoint(x: 0, y: min(maxY, max(0, o["scroll"] != nil ? mushafNum(o["scroll"]) : keep)))
+                call.resolve(["pageH": Double(pageH), "height": Double(v.contentSize.height)])
+            }
+        }
+    }
+
+    private func states(_ into: inout [String: String], _ set: [String: Any], _ clear: Bool) {
+        if clear { into.removeAll() }
+        for (k, v) in set { let s = (v as? String) ?? ""; if s.isEmpty || s == "normal" { into[k] = nil } else { into[k] = s } }
+    }
+
+    @objc func words(_ call: CAPPluginCall) {
+        let id = call.getString("id") ?? "", set = call.getObject("set") ?? [:], clear = call.getBool("clear") ?? false
+        DispatchQueue.main.async {
+            if let v = MushafPlugin.pageViews[id] { self.states(&v.words, set, clear); v.redraw() }
+            call.resolve()
+        }
+    }
+
+    @objc func lines(_ call: CAPPluginCall) {
+        let id = call.getString("id") ?? "", set = call.getObject("set") ?? [:], clear = call.getBool("clear") ?? false
+        DispatchQueue.main.async {
+            if let v = MushafPlugin.pageViews[id] { self.states(&v.lines, set, clear); v.redraw() }
+            call.resolve()
+        }
+    }
+
+    @objc func scrollTo(_ call: CAPPluginCall) {
+        let id = call.getString("id") ?? "", y = CGFloat(call.getDouble("y") ?? 0), smooth = call.getBool("smooth") ?? false
+        DispatchQueue.main.async {
+            if let v = MushafPlugin.pageViews[id] {
+                let maxY = max(0, v.contentSize.height - v.bounds.height)
+                v.setContentOffset(CGPoint(x: 0, y: min(maxY, max(0, y))), animated: smooth)
+            }
+            call.resolve()
+        }
+    }
+
+    @objc func viewOff(_ call: CAPPluginCall) {
+        let id = call.getString("id") ?? ""
+        DispatchQueue.main.async {
+            MushafPlugin.pageViews.removeValue(forKey: id)?.removeFromSuperview()
+            call.resolve()
         }
     }
 }

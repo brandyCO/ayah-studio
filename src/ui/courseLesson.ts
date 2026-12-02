@@ -1,0 +1,107 @@
+// A course lesson on the web (#/learn/c/{course}/{unit}/{n}). The lesson itself (cards, answers, lamps, the end) is the
+// shared engine in courseRun.ts; this screen only draws its state. On the phone the lesson is built by
+// native/screens/courseLesson.ts instead, and no web lesson is made at all.
+import './course.css';
+import { isTopic } from '../data/courses';
+import { ct } from '../i18n/course';
+import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
+import { vDom, type Opt } from './courseCards';
+import { h } from './dom';
+import { lampRow, lampsOut } from './learnLamps';
+
+export { unitTitle } from './courseRun';
+export { itemsOf, type Items } from './courseRun';
+
+export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: string, which: string): Promise<() => void> {
+  const { coursesNative } = await import('../native/courseUi');
+  if (coursesNative()) return (await import('../native/screens/courseLesson')).mountCourseLesson(c, unitId, which);
+  root.classList.add('learn', 'cl-screen');
+  if (isTopic(c)) root.classList.add('hadithy');
+  const back = () => { location.hash = '#/learn'; };
+  root.append(h('div', { class: 'cl-loading', 'aria-busy': 'true' }));
+  const prep = await prepareLesson(c, unitId, which);
+  root.replaceChildren();
+  if (prep === 'back') { back(); return () => {}; }
+  if (prep === 'empty') {
+    root.append(h('div', { class: 'cl-empty' }, h('p', {}, ct('c.offline')), h('button', { class: 'cl-btn', type: 'button', onclick: back }, ct('c.continue'))));
+    return stopLessonAudio;
+  }
+
+  const bar = h('i', { class: 'cl-fill' });
+  const quit = h('button', { class: 'cl-x', type: 'button', 'aria-label': ct('c.quit'), onclick: () => { if (run.at === 0 || confirm(ct('c.quit'))) run.quit(); } }, '✕');
+  const top = h('header', { class: 'cl-top' }, quit, h('div', { class: 'cl-bar' }, bar), prep.test ? h('span') : lampRow('cl-lamps'));
+  const stage = h('main', { class: 'cl-stage' });
+  const foot = h('footer', { class: 'cl-foot' });
+  const comboEl = h('div', { class: 'cl-combo', 'aria-live': 'polite' });
+  root.append(top, stage, comboEl, foot);
+  let cheersSeen = 0, cardEl: HTMLElement | null = null, sheetShown = false, outShown = false;
+
+  const optBtn = (o: Opt, cls: string, onclick?: () => void) => h('button', {
+    class: `cl-opt${o.ar ? ' ar' : ''}${cls ? ` ${cls}` : ''}`, type: 'button', lang: o.ar ? 'ar' : undefined, dir: o.ar ? 'rtl' : undefined,
+    disabled: !onclick, onclick }, o.label);
+
+  function draw() {
+    bar.style.transform = `scaleX(${run.progress})`;
+    if (run.done) { stage.replaceChildren(); foot.replaceChildren(); return; }
+    if (run.out) {
+      if (!outShown) { stage.replaceChildren(lampsOut({ resume: () => run.resume(), back: true })); foot.replaceChildren(); outShown = true; }
+      return;
+    }
+    outShown = false;
+    const card = run.card!;
+    const el = h('section', { class: 'cl-card' });
+    if (card.k === 'read') el.append(vDom(card.view));
+    else {
+      el.append(h('h2', { class: 'cl-q' }, card.prompt));
+      if (card.k !== 'match' && card.body) el.append(vDom(card.body));
+      if (card.k === 'choice') {
+        el.append(h('div', { class: 'cl-opts' }, ...card.opts.map((o, k) => optBtn(o,
+          run.sheet ? (k === card.right ? 'ok' : k === run.pick ? 'bad' : '') : run.pick === k ? 'on' : '',
+          run.sheet ? undefined : () => run.choose(k)))));
+      } else if (card.k === 'order') {
+        const piece = (k: number) => h('button', { class: `cl-piece${card.ar ? ' ar' : ''}`, type: 'button', lang: card.ar ? 'ar' : undefined, onclick: () => run.tapPiece(k) }, card.pieces[k]);
+        el.append(
+          h('div', { class: `cl-line${card.ar ? ' ar' : ''}`, dir: card.ar ? 'rtl' : undefined }, ...run.chosen.map(piece)),
+          h('div', { class: `cl-bank${card.ar ? ' ar' : ''}`, dir: card.ar ? 'rtl' : undefined }, ...run.bank.filter((k) => !run.chosen.includes(k)).map(piece)));
+      } else {
+        const col = (s: 'l' | 'r') => h('div', { class: 'cl-col' }, ...(s === 'l' ? run.L : run.R).map((k) => {
+          const st = run.matched.has(k) ? 'ok' : run.bad?.side === s && run.bad.k === k ? 'bad' : s === 'l' && run.left === k ? 'on' : '';
+          const b = optBtn(card.pairs[k][s === 'l' ? 0 : 1], `cl-m ${st}`, run.matched.has(k) || run.sheet ? undefined : () => run.tapMatch(s, k));
+          b.dataset.side = s; b.dataset.k = String(k);
+          return b;
+        }));
+        el.append(h('div', { class: 'cl-match' }, col('l'), col('r')));
+      }
+    }
+    // The card slides in when it is new; otherwise it is redrawn in place.
+    const isNew = run.fresh || !cardEl;
+    stage.replaceChildren(el);
+    if (isNew) el.animate?.([{ transform: 'translateX(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 250, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    cardEl = el;
+    if (run.cheers !== cheersSeen) {
+      cheersSeen = run.cheers;
+      comboEl.textContent = ct('c.combo', { n: run.cheer });
+      comboEl.classList.remove('show'); void comboEl.offsetWidth; comboEl.classList.add('show');
+    }
+    if (run.sheet) {
+      const s = run.sheet;
+      const sheet = h('div', { class: `cl-sheet ${s.ok ? 'good' : 'bad'}`, role: 'status' },
+        h('div', { class: 'cl-sheet-t' }, h('strong', {}, s.title),
+          h('button', { class: 'cl-flag', type: 'button', onclick: () => run.report() }, '⚑ ', ct('c.report'))),
+        s.answer ? h('p', { class: `cl-ans${s.answer.ar ? ' ar' : ''}`, lang: s.answer.ar ? 'ar' : undefined, dir: s.answer.ar ? 'rtl' : undefined }, s.answer.label) : '',
+        h('button', { class: `cl-btn ${s.ok ? 'go' : 'bad'}`, type: 'button', onclick: () => run.next() }, ct('c.next')));
+      foot.replaceChildren(sheet);
+      if (!sheetShown) sheet.animate?.([{ transform: 'translateY(100%)' }, { transform: 'translateY(-4px)', offset: 0.8 }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+      sheetShown = true;
+      return;
+    }
+    sheetShown = false;
+    if (card.k === 'read') foot.replaceChildren(h('button', { class: 'cl-btn go', type: 'button', onclick: () => run.continueRead() }, ct('c.continue')));
+    else if (card.k === 'match') foot.replaceChildren();
+    else foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', disabled: !run.canCheck, onclick: () => run.check() }, ct('c.check')));
+  }
+
+  const run: LessonRun = new LessonRun(prep, draw, back);
+  draw();
+  return stopLessonAudio;
+}

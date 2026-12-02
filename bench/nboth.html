@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>native screen + stage check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- The whole app with both the phone's screen scrolling (bench/nscreen.ts) and its stage (bench/nmirror.ts) stood in:
+     the characters, people and pictures pinned to the page ride the stood-in screen's scroll. ?to=#/route. -->
+<body><div id="app"></div><script type="module">
+await import('./nmirror.ts');
+await import('./nscreen.ts');
+const to = new URLSearchParams(location.search).get('to'); if (to) location.hash = to;
+await import('/src/main.ts');
+</script></body></html>

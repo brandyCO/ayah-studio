@@ -18,7 +18,10 @@ export interface HubPlayer {
 
 let shared: HubPlayer | null = null;
 let view: PlayerView | null = null;
-const markAway = () => document.body.classList.toggle('listening-away', !!shared?.active() && !view);
+const markAway = () => {
+  const b = document.body.classList, was = b.contains('listening-away');
+  if (b.toggle('listening-away', !!shared?.active() && !view) !== was) dispatchEvent(new Event('bars-moved')); // the phone's player bar moves up / down
+};
 
 /** player.ts: the shared player was made. */
 export function setShared(p: HubPlayer) { shared = p; }

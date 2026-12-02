@@ -65,12 +65,18 @@ for (const p of pages) {
   }
   await page.waitForTimeout(600);
   s = await state();
+  const rest = await page.evaluate(() => globalThis.__mushafRest());
+  const phoneShot = rest ? await page.locator('.mushaf-view').screenshot({ animations: 'disabled' }) : null;
+  if (OUT && phoneShot) fs.writeFileSync(`${OUT}/${s.page}-rest.png`, phoneShot);
+  await page.evaluate(() => globalThis.__mushafMockVis(false));
   const shot = await page.locator('.mushaf-view').screenshot({ animations: 'disabled' });
+  await page.evaluate(() => globalThis.__mushafMockVis(true));
   const pix = await page.evaluate((q) => globalThis.__mushafPix(q), s.page);
   if (!pix) { results.push({ page: s.page, error: 'no picture', state: s }); continue; }
   const mine = Buffer.from(pix.split(',')[1], 'base64');
   if (OUT) { fs.writeFileSync(`${OUT}/${s.page}-web.png`, shot); fs.writeFileSync(`${OUT}/${s.page}-phone.png`, mine); }
-  results.push({ page: s.page, armed: s.on, ...diff(decode(shot), decode(mine), String(s.page)) });
+  // At rest the phone draws the page itself (step 3): what the screen shows then, against the page's own.
+  results.push({ page: s.page, armed: s.on, rest, ...diff(decode(shot), decode(mine), String(s.page)), atRest: phoneShot ? diff(decode(shot), decode(phoneShot), `${s.page}-rest`) : null });
 }
 console.log(JSON.stringify({ dark, dpr, results }, null, 1));
 
@@ -95,7 +101,10 @@ async function step(name, f, want) {
   const strip = await f();
   const after = await waitFor((x) => x.mode === 'idle' && x.ready, 6000);
   const ok = want(before, after.page) && after.mode === 'idle';
-  checks.push({ name, before, after: after.page, mode: after.mode, stripMovedByPage: !!strip, ok });
+  // Landed and at rest, the phone keeps the page (no hand-over) once it holds its picture.
+  let rest = false;
+  for (let i = 0; i < 30 && !rest; i++) { rest = await page.evaluate(() => globalThis.__mushafRest()); if (!rest) await page.waitForTimeout(100); }
+  checks.push({ name: `${name}${rest ? ' · phone at rest' : ' · NOT at rest'}`, before, after: after.page, mode: after.mode, stripMovedByPage: !!strip, ok: ok && (rest || name.startsWith('long press')) });
 }
 await step('forward (finger right → next page)', () => swipe(220), (a, b) => b === a + 1);
 await page.waitForTimeout(400);

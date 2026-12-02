@@ -20,7 +20,7 @@ on:
         required: false
         default: '1'
       scan:
-        description: 'yes = instead, scan quranicaudio.com and archive.org for recordings (scripts/scan-sources.py); find = look on archive.org for the surahs Islam Sobhi lacks (scripts/find-surahs.py); audit = check the Quran.com ayah and word times against the audio (scripts/qdc-audit.py; only = reciter ids, surahs = one range); qdc = how the Quran.com recordings open (scripts/qdc-openings.py); openings = the same for the mp3quran reciters (scripts/fix-openings.py); hadith = download HadeethEnc for the prayer-notification hadiths (scripts/fetch-hadith.mjs → branch hadith-raw)'
+        description: 'yes = instead, scan quranicaudio.com and archive.org for recordings (scripts/scan-sources.py); find = look on archive.org for the surahs Islam Sobhi lacks (scripts/find-surahs.py); audit = check the Quran.com ayah and word times against the audio (scripts/qdc-audit.py; only = reciter ids, surahs = one range); qdc = how the Quran.com recordings open (scripts/qdc-openings.py); openings = the same for the mp3quran reciters (scripts/fix-openings.py); hadith = download HadeethEnc for the prayer-notification hadiths (scripts/fetch-hadith.mjs → branch hadith-raw; only = hadith ids → just those, any grade, branch hadith-extra)'
         required: false
         default: 'no'
 
@@ -45,15 +45,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: OUT="$RUNNER_TEMP/raw" node scripts/fetch-hadith.mjs
-      - name: Save to hadith-raw
+      - run: OUT="$RUNNER_TEMP/raw" IDS="${{ inputs.only }}" node scripts/fetch-hadith.mjs
+      - name: Save to hadith-raw (or hadith-extra when only = hadith ids)
         run: |
           cd "$RUNNER_TEMP/raw"
           git init -q -b hadith-raw
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A && git commit -qm "HadeethEnc raw download"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:hadith-raw
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:${{ inputs.only != '' && 'hadith-extra' || 'hadith-raw' }}
 
   plan:
     if: inputs.scan != 'yes' && inputs.scan != 'seek' && inputs.scan != 'cors' && inputs.scan != 'fixcheck' && inputs.scan != 'qdc' && inputs.scan != 'openings' && inputs.scan != 'find' && inputs.scan != 'audit' && inputs.scan != 'hadith'

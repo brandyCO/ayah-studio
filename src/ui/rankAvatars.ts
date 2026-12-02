@@ -293,6 +293,17 @@ export function lookName(kind: 'avatar' | 'frame', n: number, ar = false): strin
  *  (`src/ui/deco/`): pieces drawn once as pictures around and over the disc; `live` moves them (only on Me, an open
  *  profile and the shop preview; lists stay still, and so does old-phone mode / reduced motion). */
 const busts = new Map<string, string>();
+/** An avatar's art alone as SVG markup (viewBox 3 3 34 34): the character's bust or the medallion, for pictures drawn
+ *  from data (the native moments). */
+export function avatarSvg(i: number | null | undefined, figure?: string | null): string {
+  const priv = i === null || i === undefined;
+  const fig = priv ? null : parse(figure);
+  if (fig) return bustMarkup(fig);
+  return priv
+    ? `${twoIn(circlePath(20, 20, 17), '#8a8f94', '#5d6166', -3, -3)}${shine('M8.6 15.5A12.5 12.5 0 0 1 15.5 8.6', 1.6, .3)}<circle cx="20" cy="20" r="3" fill="rgba(255,255,255,.7)"/>`
+    : medallion(look(Math.max(0, Math.min(AVATARS - 1, i | 0))));
+}
+
 export function avatar(i: number | null | undefined, tier = 0, size = 36, frame = 0, figure?: string | null, live = false): HTMLElement {
   const priv = i === null || i === undefined;
   const fig = priv ? null : parse(figure);

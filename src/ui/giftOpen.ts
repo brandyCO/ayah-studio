@@ -18,6 +18,8 @@ import type { Gift } from '../together/lightGifts';
 
 import { bow, front, giftTier, hueOf, inside, lid, mouth, pal, svg, type GiftTier } from './giftArt';
 import { flare } from './flare';
+import { momentsNative } from '../native/moment';
+import { stageOn } from '../native/stage';
 export { giftTier, type GiftTier };
 const TAPS = [1, 2, 2, 3];
 const SIZE = [180, 215, 250, 285];
@@ -68,6 +70,26 @@ export interface PlayOpts {
 }
 
 let busy = false;
+/** A piece's drawing as data for the phone (moments/giftScene.ts): its own SVG, or an avatar in its frame. */
+async function pieceData(item: string, name: string): Promise<{ name: string; svg?: string; fig?: boolean; avatar?: { i: number | null; figure: string | null; frame: number } }> {
+  const [kind, ...rest] = item.split(':');
+  try {
+    if (kind === 'rm') {
+      const [{ ROOM_ITEMS }, { tileArt }] = await Promise.all([import('../data/roomItems'), import('./roomShop')]);
+      const it = ROOM_ITEMS.find((r) => r.id === rest[0]);
+      return { name, svg: it ? tileArt(it.slot, it.id) : undefined };
+    }
+    if (kind === 'fg') {
+      const f = await import('./figure');
+      return { name, fig: true, svg: f.figureSvg(f.wearing(f.parse((await import('./actor')).myFigureCode()) ?? f.DEFAULT, rest.join(':')), { still: true }) };
+    }
+    if (kind === 'av') return { name, avatar: { i: Number(rest[0]), figure: null, frame: 0 } };
+    if (kind === 'fr') return { name, avatar: { i: 0, figure: (await import('./actor')).myFigureCode(), frame: Number(rest[0]) } };
+  } catch { /* the gift icon */ }
+  const { icon } = await import('./icons');
+  return { name, svg: icon('gift', 64).outerHTML };
+}
+
 /** Plays one gift from start to Continue. Resolves true once it was opened here. */
 export async function playGift(g: Gift, o: PlayOpts = {}): Promise<boolean> {
   if (busy) return false;
@@ -83,22 +105,49 @@ async function run(g: Gift, o: PlayOpts): Promise<boolean> {
   const p = pal(t, hueOf(g.from.pid ?? g.from.name ?? g.id));
   const slow = lite(), still = reduced();
 
+  /** The parts' SVG (the phone draws them itself, moments/giftScene.ts). */
+  const src: Record<string, string> = { in: inside(p) };
+  if (t === 0 || t === 3) { src.fl = svg(front(t, p, 34, 100)); src.fr = svg(front(t, p, 100, 166)); }
+  else { src.body = svg(front(t, p)); src.mouth = mouth(p); }
+  src.lid = svg(lid(t, p));
+  src.bow = svg(bow(t, p));
+
+  // The phone plays it, built from its data (going native, owner 2026-12-02): no web moment behind it.
+  if (!still && momentsNative() && stageOn()) {
+    const hue = hueOf(g.from.pid ?? g.from.name ?? g.id);
+    const { playGiftScene } = await import('../native/moments/giftScene');
+    let server: Promise<boolean> | null = null;
+    const r = await playGiftScene({
+      t, hue, light: g.light, parts: src, colors: [p.rib, p.c, p.trim ?? '#ffffff', p.a, '#ffd25e'],
+      sender: { figure: !g.from.private && g.from.figure ? g.from.figure : null, avatar: g.from.private ? null : g.from.avatar ?? 0, tier: g.from.tier ?? 0 },
+      piece: piece ? await pieceData(g.item!, piece.name) : null,
+      words: { title: nwt('nw.giftFrom', { name: who }), love: nwt('nw.giftLove', { name: who }), gone: nwt('nw.giftGone'), tap: nwt('nw.giftTap'), more: nwt('nw.giftMore'),
+        go: o.next ? nwt('nw.giftNext') : nwt('nw.continue'), cont: nwt('nw.continue'), light: nwt('nw.giftLight', { n: g.light }), kept: nwt('nw.giftKept') },
+      open: () => (server ??= (o.open ?? (async () => (await import('../together/lightGifts')).openGift(g)))().catch((e) => { toast((e as Error).message); return false; })),
+      onClose: (ok, at) => {
+        haptic(8);
+        if (ok && at && g.light > 0 && !g.item) void import('./celebrate').then((m) => m.flyLight(at, Math.min(4, t + 1))).catch(() => {});
+      },
+    });
+    return !!r;
+  }
+
   // --- build everything before anything moves ---
   const parts: Record<string, HTMLElement> = {};
   const wrap = h('span', { class: 'gm-wrap' });
   const glow = h('span', { class: 'gm-l gm-glow' });
-  wrap.append(layer('gm-in', inside(p)), glow);
+  wrap.append(layer('gm-in', src.in), glow);
   if (t === 0 || t === 3) {
-    parts.fl = layer('gm-fl', svg(front(t, p, 34, 100)));
-    parts.fr = layer('gm-fr', svg(front(t, p, 100, 166)));
+    parts.fl = layer('gm-fl', src.fl);
+    parts.fr = layer('gm-fr', src.fr);
     wrap.append(parts.fl, parts.fr);
   } else {
-    parts.body = layer('gm-body', svg(front(t, p)));
-    parts.mouth = layer('gm-mouth', mouth(p));
+    parts.body = layer('gm-body', src.body);
+    parts.mouth = layer('gm-mouth', src.mouth);
     wrap.append(parts.body, parts.mouth);
   }
-  parts.lid = layer('gm-lid', svg(lid(t, p)));
-  parts.bow = layer('gm-bow', svg(bow(t, p)));
+  parts.lid = layer('gm-lid', src.lid);
+  parts.bow = layer('gm-bow', src.bow);
   wrap.append(parts.lid, parts.bow);
   const idle = h('span', { class: 'gm-idle' }, wrap);
   const gift = h('button', { class: 'gm-gift', type: 'button', 'aria-label': nwt('nw.giftTap'), style: `--gs:${SIZE[t]}px` },
@@ -107,8 +156,10 @@ async function run(g: Gift, o: PlayOpts): Promise<boolean> {
   let sender: HTMLElement;
   let act: import('./actor').Actor | null = null;
   if (g.from.figure && !g.from.private) {
-    const { actor, lightActor } = await import('./actor');
-    act = (momentLight() ? lightActor : actor)('gm-actor', g.from.figure);
+    {
+      const { actor, lightActor } = await import('./actor');
+      act = (momentLight() ? lightActor : actor)('gm-actor', g.from.figure);
+    }
   }
   if (act) sender = h('span', { class: 'gm-sender' }, act.el);
   else {

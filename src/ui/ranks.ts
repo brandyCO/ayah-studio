@@ -10,7 +10,7 @@ const iconOf = icon;
 import { lang, t, timeLeft, type Key } from '../i18n';
 import { rt, type RankKey } from '../i18n/ranks';
 import { nwt } from '../i18n/news';
-import { isNative, shareableLink } from '../native';
+import { hasPlugin, isNative, shareableLink } from '../native';
 import {
   LEAGUE, METRICS, POINTS, boardGoal, boardLink, boardPreview, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankGlobal,
   rankLeague, rankMoments, myPrizes, setFigure, claimPrize, rankName, rankStatus, report, setBoardGoal, setLook, setRankName, takeRankMoments, tierOf, weekEnds,
@@ -40,6 +40,7 @@ import { h, haptic, skeletonRows, toast } from './dom';
 import { goMushaf, tabBar } from './tabs';
 import { levelLabel, levelOf } from '../data/xp';
 import { withLevel } from './levelLook';
+import { screenOn } from '../native/screenNative';
 import { flattenSvg } from './svgPicture';
 import { isRankFriday, rankDay } from '../data/rankDay';
 import './ranks.css';
@@ -113,15 +114,22 @@ export function podium(rows: Row[]): HTMLElement | '' {
   try { today = new Date().toDateString(); } catch { /* ignore */ }
   let first = true;
   try { first = localStorage.getItem('rkPodium') !== today; localStorage.setItem('rkPodium', today); } catch { /* ignore */ }
+  // Scrolled by the phone (owner 2026-12-02, "the podium… characters jumping"): the steps and characters stand in
+  // their places from the first frame and the characters are the phone's own from the start, so podium and
+  // characters move as one. A step rising or a still picture swapped for the living one would move a character's
+  // place while the phone draws it, which it shows as a jump.
+  const nat = screenOn();
+  if (nat) first = false;
   const spot = (r: Row, place: number) => {
     const code = r.private || r.blocked ? null : r.figure ?? null;
     const f = code ? parse(code) : null;
     // A still drawing first (one SVG); the living character (eight layered copies) takes its place a task later,
     // one player a task, so opening Ranks never waits for three rigs (slow phones, 12× CPU: ~190 ms → split).
     let a: Actor | null = null;
-    const still = f ? h('span', { class: 'fg-actor rk-pod-fig', 'aria-hidden': 'true' }) : null;
+    if (nat && code) { a = actor('rk-pod-fig', code); if (a && r.xp != null) withLevel(a.el, levelOf(r.xp)); }
+    const still = f && !a ? h('span', { class: 'fg-actor rk-pod-fig', 'aria-hidden': 'true' }) : null;
     if (still && f) { still.innerHTML = figureSvg(f, { still: true }); flattenSvg(still); if (r.xp != null) withLevel(still, levelOf(r.xp)); }
-    const who = still ?? h('span', { class: 'rk-pod-disc' }, avatar(r.private ? null : r.avatar ?? 0, r.tier ?? 0, place === 1 ? 64 : 54, r.frame ?? 0));
+    const who = a?.el ?? still ?? h('span', { class: 'rk-pod-disc' }, avatar(r.private ? null : r.avatar ?? 0, r.tier ?? 0, place === 1 ? 64 : 54, r.frame ?? 0));
     const live = () => {
       if (!still || a || !still.isConnected) return;
       a = actor('rk-pod-fig', code);
@@ -392,6 +400,7 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
   }
   /** The league's top 3 stand in the hero (F33). */
   let leaguePlayers: Row[] | null = null;
+  let leagueWaiting = false, leagueNote = '';
   function heroPodium() {
     const hero = head.querySelector('.rk-hero');
     if (!hero || !leaguePlayers) return;
@@ -693,6 +702,8 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
       if (!lg) { body.replaceChildren(h('p', { class: 'muted' }, rt('rk.notYet'))); return; }
       if (!lg.waiting) void scheduleLeagueNote(lg.players);
       leaguePlayers = lg.players;
+      leagueWaiting = !!lg.waiting;
+      leagueNote = !lg.waiting && status?.rival && status.rival.gap > 0 ? rt('rk.rivalShort', { name: status.rival.name ?? rt('rk.private'), n: num(status.rival.gap), pages: Math.max(1, Math.ceil((status.rival.gap + 1) / POINTS.page)) }) : '';
       heroPodium();
       const meRow = lg.players.find((x) => x.me);
       const meAt = meRow ? lg.players.indexOf(meRow) : -1;
@@ -1076,12 +1087,15 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
     await new Promise((r) => requestAnimationFrame(r));
     move(-d * W * sign(), ms);
     await new Promise((r) => setTimeout(r, ms + 20));
-    const top = swipeTop();
+    landOn(to, swipeTop() + panes[to].t);
+  }
+  /** `to` is the one shown, the page scrolled to `y`; the others wait beside it again, already drawn. */
+  function landOn(to: PaneView, y: number) {
     shown = to;
     for (const v of VIEWS) { panes[v].inn.style.translate = ''; mark(panes[v].el, v === shown); }
     rest();
-    window.scrollTo(0, top + panes[to].t);
-    arrange([]); // the others wait beside it again, already drawn
+    window.scrollTo(0, y);
+    arrange([]);
     paintTabs();
     try { sessionStorage.setItem('rankView', to); } catch { /* ignore */ }
     busy = false;
@@ -1143,6 +1157,14 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
     root.addEventListener('screen-shown', () => { document.documentElement.style.touchAction = 'pan-y'; }, sig);
     arrange([]);
   }
+
+  // The phone scrolls this screen (screenNative.ts): a sideways drag there moves pictures of the panes beside it.
+  (root as HTMLElement & { nscrPager?: unknown }).nscrPager = {
+    side: (s: -1 | 1) => { const v = VIEWS[VIEWS.indexOf(shown) + s * sign()]; return v && !busy && tabs.childElementCount ? panes[v].el : null; },
+    top: swipeTop,
+    bar: () => root.querySelector<HTMLElement>('.rk-top')?.offsetHeight ?? 0,
+    go: (s: -1 | 1, y: number) => { const v = VIEWS[VIEWS.indexOf(shown) + s * sign()]; if (v && !busy) { haptic(8); landOn(v, swipeTop() - y); } },
+  };
 
   root.append(
     h('header', { class: 'topbar rk-top' }, h('div', { class: 'brand' }, h('h1', {}, rt('rk.title'))), topActs),
@@ -1218,7 +1240,28 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
   document.addEventListener('visibilitychange', wake);
   root.addEventListener('screen-shown', wake);
   addEventListener('online', wake);
-  return () => { removeEventListener('rank-you', youOpen); removeEventListener('rank-cache', newsDot); root.removeEventListener('screen-shown', askNews); swipeOff?.abort(); stopped = true; off(); clearInterval(tick); clearTimeout(live); document.removeEventListener('visibilitychange', wake); root.removeEventListener('screen-shown', wake); removeEventListener('online', wake); };
+  // The phone builds the screen itself where it can (src/native/ranksUi.ts): the league as native views.
+  let nuiOff: (() => void) | null = null, nuiStop = false;
+  if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('../native/ranksUi').then((m) => {
+    if (nuiStop) return;
+    nuiOff = m.mountRanksUi(root, () => ({ status, league: leaguePlayers ? { players: leaguePlayers, waiting: leagueWaiting } : null, view, ends: ends.textContent ?? '',
+      meNote: leagueNote, zones: { up: LEAGUE.up, down: LEAGUE.down, downFrom: LEAGUE.downFrom }, danger: false }));
+    // Friends and Global: the pane shown read from its own layout (treeScreen with one pane as the body).
+    void import('../native/treeScreen').then((t) => {
+      let paneFor = '', paneOff: (() => void) | null = null;
+      const look = () => {
+        const want = shown === 'league' ? '' : shown;
+        if (want === paneFor) return;
+        paneOff?.(); paneOff = null; paneFor = want;
+        if (want) paneOff = t.treeScreen(root, { body: `.rk-pane[data-v="${want}"]`, top: '.rk-top, .rk-tabs', own: '.fg-actor', quiet: '.fg-actor, .fg-lay, canvas' });
+      };
+      const iv = window.setInterval(look, 250);
+      look();
+      const prev = nuiOff;
+      nuiOff = () => { clearInterval(iv); paneOff?.(); prev?.(); };
+    });
+  });
+  return () => { nuiStop = true; nuiOff?.(); removeEventListener('rank-you', youOpen); removeEventListener('rank-cache', newsDot); root.removeEventListener('screen-shown', askNews); swipeOff?.abort(); stopped = true; off(); clearInterval(tick); clearTimeout(live); document.removeEventListener('visibilitychange', wake); root.removeEventListener('screen-shown', wake); removeEventListener('online', wake); };
 }
 
 /** #/rb/{code}: a board invite. Signed in → join and open Ranks; else the board's name and a sign-in. */

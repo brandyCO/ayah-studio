@@ -5,7 +5,9 @@
 // people with a character; reduced motion → the end picture. A tap skips to the end, a second closes.
 // blazingPair() is the same flame at rest round two friends (Ranks cards and profiles).
 import { h } from './dom';
-import { actor as makeActor, poseClass } from './actor';
+import { actor as makeActor, myFigureCode, poseClass } from './actor';
+import { momentsNative } from '../native/moment';
+import { stageOn } from '../native/stage';
 import { holdPage, lite, reduced } from './juice';
 import { sfx } from './sfx';
 import { FlatFire, flatPalette } from './flatFire';
@@ -71,7 +73,7 @@ export function blazingPair(level: number, a: HTMLElement, b: HTMLElement | null
 
 /** Plays the power-up for a streak of `days`; resolves when it is closed. Null when there is no character. */
 export interface PowerUpOpts {
-  friend?: { code: string | null; name: string; /** The friend's lamp of Light (lampPill), shown by the name. */ lamp?: Node | '' };
+  friend?: { code: string | null; name: string; /** The friend's lamp of Light (lampPill), shown by the name. */ lamp?: Node | ''; /** Its level (1–4), for the phone's own drawing. */ lampN?: number };
   /** A custom moment (a level up): its own kicker, label beside the number and line under it, and the aura level. */
   custom?: { kicker: string; label: string; sub: string; aura: number };
 }
@@ -139,10 +141,29 @@ function heat(t: number, level: number) {
 }
 
 export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null {
+  const still = reduced();
+  // The phone plays it as its own scene built from these numbers (native/moments/powerScene.ts); no web moment there.
+  if (!still && momentsNative() && stageOn() && !!myFigureCode()) {
+    const lv = o.custom ? Math.max(1, Math.min(5, o.custom.aura)) : powerLevel(days);
+    const nm = mt(`pu.l${lv}` as MomentKey);
+    const up = lv > 1 && days === LEVELS[lv - 1];
+    const nx = LEVELS[lv];
+    const frames = fpsStart('Power up');
+    return import('../native/moments/powerScene').then(({ playPowerMoment }) => playPowerMoment({
+      days, lvl: lv, B,
+      friend: o.friend ? { code: o.friend.code, lamp: o.friend.lampN } : undefined,
+      words: {
+        kick: o.custom ? o.custom.kicker : o.friend ? mt('pu.friend', { name: o.friend.name }) : up ? mt('pu.up') : mt('pu.kicker'),
+        label: o.custom ? o.custom.label : o.friend ? mt('pu.friendDays') : t(days === 1 ? 'me.day' : 'me.days'),
+        level: o.custom ? null : mt('pu.level', { n: lv, name: nm }),
+        sub: o.custom ? o.custom.sub : nx ? mt('pu.next', { n: nx - days, name: mt(`pu.l${lv + 1}` as MomentKey) }) : mt('pu.max'),
+        ok: t('sm.continue'),
+      },
+    })).catch(() => false).then(() => { frames?.(); });
+  }
   const me = makeActor('sf-actor pu-web');
   if (!me) return null;
   const level = o.custom ? Math.max(1, Math.min(5, o.custom.aura)) : powerLevel(days);
-  const still = reduced();
   const name = mt(`pu.l${level}` as MomentKey);
   const newLevel = level > 1 && days === LEVELS[level - 1];
   const buddy = o.friend ? makeActor('sf-actor pu-web', o.friend.code) : null;
@@ -162,15 +183,15 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
   const nextAt = LEVELS[level];
   const heatGlow = h('span', { class: 'sf-heat', 'aria-hidden': 'true' });
   const flash = h('span', { class: 'sf-flash', 'aria-hidden': 'true' });
+  const levelEl = o.custom ? null : h('p', { class: 'sf-level' }, mt('pu.level', { n: level, name }));
+  const subEl = h('p', { class: 'sf-sub' }, o.custom ? o.custom.sub : nextAt ? mt('pu.next', { n: nextAt - days, name: mt(`pu.l${level + 1}` as MomentKey) }) : mt('pu.max'));
+  const labelEl = h('span', { class: 'sf-label' }, o.custom ? o.custom.label : o.friend ? mt('pu.friendDays') : t(days === 1 ? 'me.day' : 'me.days'));
   const text = h('div', { class: 'sf-text' },
-    h('div', { class: 'sf-count' }, num, h('span', { class: 'sf-label' }, o.custom ? o.custom.label : o.friend ? mt('pu.friendDays') : t(days === 1 ? 'me.day' : 'me.days'))),
-    o.custom ? '' : h('p', { class: 'sf-level' }, mt('pu.level', { n: level, name })),
-    h('p', { class: 'sf-sub' }, o.custom ? o.custom.sub : nextAt ? mt('pu.next', { n: nextAt - days, name: mt(`pu.l${level + 1}` as MomentKey) }) : mt('pu.max')),
-    ok);
+    h('div', { class: 'sf-count' }, num, labelEl),
+    levelEl ?? '', subEl, ok);
   const label = o.custom ? `${o.custom.kicker} · ${o.custom.label} ${days}` : `${mt('pu.level', { n: level, name })} · ${days} ${t(days === 1 ? 'me.day' : 'me.days')}`;
-  const shake = h('div', { class: 'sf-shake' },
-    h('p', { class: 'sf-kick' }, o.custom ? o.custom.kicker : o.friend ? mt('pu.friend', { name: o.friend.name }) : newLevel ? mt('pu.up') : mt('pu.kicker'), o.friend?.lamp || ''),
-    stage, text);
+  const kickEl = h('p', { class: 'sf-kick' }, o.custom ? o.custom.kicker : o.friend ? mt('pu.friend', { name: o.friend.name }) : newLevel ? mt('pu.up') : mt('pu.kicker'), o.friend?.lamp || '');
+  const shake = h('div', { class: 'sf-shake' }, kickEl, stage, text);
   // Inside the flame (owner: "his colour becomes as if he is inside the flame"): the character is lit by the fire
   // itself, not seen through it. A gradient map recolours him in the flame's own tones (dark → deep, light → the
   // flame's pale core), blended with his own colours by `k`.
@@ -206,6 +227,7 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
     let closed = false, raf = 0, t0 = 0, skipped = false;
     const burns: number[] = [];
     let stopFire = () => {};
+    let place: () => void = () => {};
     const close = () => {
       if (closed) return;
       closed = true;
@@ -227,6 +249,8 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
     document.body.append(el);
     holdPage(true);
     ok.focus({ preventScroll: true });
+    web();
+    function web() {
 
     const fire = new FlatFire(back, front, flatPalette(level), lite());
     stopFire = () => fire.stop();
@@ -234,7 +258,7 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
     type Spot = { cx: number; foot: number; w: number; hgt: number; px: number };
     let spots: Spot[] = [];
     let numBox = { cx: 0, top: 0, w: 0 };
-    const place = () => {
+    place = () => {
       fire.resize();
       const c = back.getBoundingClientRect();
       spots = figs.map((f) => {
@@ -270,7 +294,7 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
 
     // The beats: each runs once (a tap jumps to the end, running only what sets the picture).
     const beats: { at: number; run: (skip: boolean) => void; done?: boolean }[] = [
-      { at: B.crouch, run: (skip) => { if (!skip) { sfx.gather(B.leap - B.crouch); me.face('calm', 0); buddy?.face('calm', 0); } } },
+      { at: B.crouch, run: (skip) => { if (!skip) { sfx.gather(B.leap - B.crouch); me!.face('calm', 0); buddy?.face('calm', 0); } } },
       { at: B.leap, run: (skip) => { if (!skip) { sfx.leap(); spots.forEach((s) => { fire.burst(s.cx, s.foot, 8, 300, true); fire.ring(s.cx, s.foot, s.w * 0.9); }); auras.forEach((a) => fire.swirl(a, (B.ignite - B.leap) / 1000 + 0.12)); } } },
       { at: B.ignite, run: (skip) => {
         el.classList.add('lit');
@@ -342,5 +366,6 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
       return;
     }
     raf = requestAnimationFrame(frame);
+    }
   });
 }

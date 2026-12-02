@@ -1,0 +1,677 @@
+// The chest moment as the phone's own scene, built from its data (owner 2026-12-02, docs/native.md: "a moment is a scene
+// built from its data, never read from a hidden web moment"): goal chests, the Day 1 gift and the seven days of gifts'
+// claims, Learn's path chests, the harvest's chests, Ranks prizes. Nothing of the web moment is made or measured: the
+// layout is cel.css / celebrate.css written out as numbers, the chest's layers are chest.ts's own SVG strings, the words
+// are drawn here, and every beat (the seed of light, the drop, each tap with its cracks, the almost-open, the upgrades
+// ×2 ×3 ×4 and their extra chests, the burst, the coins, the prizes pouring out, the words, Continue) is the phone's cue.
+// The page plays only the sounds, the character's feelings and the sparks (Stage) on the scene's events.
+import { drop, holdPage, momentLight, popIn, spring, squash, uncover } from '../../ui/juice';
+import { chestArt } from '../../ui/chest';
+import { freezeArt } from '../../ui/flat';
+import type { Loot } from '../../ui/celebrate';
+import { sfx } from '../../ui/sfx';
+import { rewardPalette, rgba } from '../../ui/theme';
+import { dir } from '../../i18n';
+import { picture } from '../domPicture';
+import { Scene, alpha, argb, drawCanvas, play, ready, svgCanvas as svgPicture, want, type MomentEvent, type Played } from '../moment';
+import * as stage from '../stage';
+import { stageActor } from '../stageActor';
+import { FONT, glyphs, load, round, text, type Txt } from './draw';
+
+type R = { x: number; y: number; w: number; h: number };
+export interface ChestMoment {
+  tier: number; up: number; epic: number; least: number; most: number; need: number; almostAt: number; upAt: number[];
+  roll: boolean; light: number; loot: Loot[]; from: R | null;
+  words: { kicker: string; title: string; sub: string; ok: string; combo: string; hints: [string, string, string, string]; freeze: string; lightWord: string; rare: string };
+  /** Called as it closes, with where the Light's card sat (the Light flies home from there). */
+  onClose(lightCard: R | null): void;
+}
+
+const CRACKS = ['M27 40l3 5.5-2.2 4.5 3.6 5.5 -1.6 4', 'M53 38.5l-2.4 6.5 3 3.6-2.2 6.4', 'M15 29l5.5 2.6 3.6-2.2', 'M64 45l-4.8 3 2 4.6-3.8 4', 'M41 15.5l-1.4 4.6 2.8 2.8-1.8 3.6', 'M33 60l3.4-3.2 3.6 2.6 3.2-3.4'];
+const SPILL: [number, number][] = [[5, 86], [95, 85], [15, 90], [85, 90], [-2, 81], [102, 80], [27, 91], [73, 91], [50, 91]];
+const SPILLS = [3, 4, 6, 7, 9];
+const COIN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 20 22"><circle cy="2" r="9" fill="#e0a000"/><circle r="9" fill="#ffd23f"/><circle r="5" fill="none" stroke="#e0a000" stroke-width="2"/><circle cx="-3.2" cy="-3.2" r="2" fill="#fff8d0"/></svg>';
+const TWIN_AT = [[0.96, 0.7], [0.04, 0.7], [0.5, -0.06]];
+const UPC: Record<number, [string, string]> = { 2: ['#6fd0ff', '#2a8be0'], 3: ['#c79bff', '#7a3fe0'], 4: ['#ffe07a', '#ff7a3c'] };
+
+interface Tap { p: number; almost: boolean; done: boolean; up: boolean; side: number; a: number; lit: number }
+
+/** The hidden strength of the chest played out ahead (celebrate.ts tapChest's rules; the phone answers each tap at
+ *  once, so what each tap does is decided before the first). */
+function plan(c: ChestMoment): Tap[] {
+  const out: Tap[] = [];
+  const upAt = new Set(c.upAt);
+  let force = 0, almostDone = false;
+  for (let taps = 1; taps <= c.most + 1; taps++) {
+    let w = 0.4 + Math.random() * 1.2;
+    if (taps > 1 && Math.random() < 0.35) w *= 1.2; // a quick tap now and then
+    force += w;
+    if (taps < c.least) force = Math.min(force, c.need * (0.6 + 0.3 * taps / c.least));
+    if (taps >= c.most) force = Math.max(force, c.need);
+    let p = Math.min(1, force / c.need);
+    const almost = !almostDone && p >= c.almostAt && taps < c.most;
+    if (almost) { almostDone = true; force = Math.min(force, c.need * 0.9); p = force / c.need; }
+    const done = p >= 1;
+    const a = (5 + c.tier) * (0.6 + 0.6 * p) * (0.85 + Math.random() * 0.3);
+    out.push({ p, almost, done, up: upAt.has(taps), side: Math.random() < 0.5 ? -1 : 1, a, lit: done ? CRACKS.length : Math.min(CRACKS.length - 1, Math.ceil(p * CRACKS.length)) });
+    if (done) break;
+  }
+  return out;
+}
+
+/** Plays it; false when the phone could not (nothing is shown then). Resolves when closed. */
+export async function playChestMoment(m: ChestMoment): Promise<boolean> {
+  try { return await run(m); } catch (e) { console.warn('[w] chest moment', e); return false; }
+}
+
+async function run(c: ChestMoment): Promise<boolean> {
+  const SC = Math.min(3, window.devicePixelRatio || 1);
+  const W = innerWidth, H = innerHeight, rtl = dir() === 'rtl';
+  const P = rewardPalette();
+  const { tier, words: wd } = c;
+  const core = P.core, hi = P.hi, n2 = P.n2, n3 = P.n3;
+  const night = `hsl(${P.hue} 55% 13%)`, night3 = `hsl(${P.hue} 35% 4%)`;
+  const pics: number[] = [];
+  const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null) => { const i = want(key, make); pics.push(i); return i; };
+  const tpic = (t: Txt) => pic(t.key, () => t.draw(SC));
+
+  // ---- layout (cel.css .cel: a centred column, gap 10 px, padding 24 / 16; celebrate.css: the chest's stage
+  // min(62vw, 240px), the slot of hint and prizes ≥ 112 px, prize cards 76 px wide, gap 10 / 8)
+  const SW = Math.min(W * 0.62, 240);
+  const TW = Math.min(340, W - 32);
+  const hints = wd.hints.map((h) => text(h, `700 15px ${FONT}`, core, TW, 0, rtl));
+  const tapH = Math.max(...hints.map((x) => x.h));
+  const lb = (s: string) => text(s, `700 12px ${FONT}`, core, 76, 0, rtl);
+  const gl = glyphs(`700 12px ${FONT}`, core, 16, SC);
+  pics.push(gl.i);
+  type Card = { l: Loot; label: Txt | null; word: Txt | null; nw: number; h: number; x: number; y: number };
+  const cards: Card[] = c.loot.map((l) => {
+    if (l.kind === 'light') {
+      const word = lb(wd.lightWord), nw = Math.ceil(gl.gw * (String(l.n).length + 1.2));
+      return { l, label: null, word, nw, h: 64 + 6 + 16, x: 0, y: 0 };
+    }
+    const label = lb(l.kind === 'freeze' ? wd.freeze : l.label);
+    return { l, label, word: null, nw: 0, h: 64 + 6 + label.h, x: 0, y: 0 };
+  });
+  const perRow = Math.max(1, Math.floor((W - 32 + 8) / 84));
+  const rows: Card[][] = [];
+  cards.forEach((cd, i) => { if (i % perRow === 0) rows.push([]); rows[rows.length - 1].push(cd); });
+  const lootH = rows.reduce((a, r) => a + Math.max(...r.map((x) => x.h)), 0) + Math.max(0, rows.length - 1) * 10;
+  const slotH = Math.max(112, tapH, lootH);
+  const kick = text(wd.kicker.toUpperCase(), `700 12px ${FONT}`, n3, TW, 0.12, rtl);
+  const ttl = text(wd.title, `800 26px ${FONT}`, '#f5f3f7', TW, 0, rtl);
+  const sub = text(wd.sub, `400 13px ${FONT}`, mix(hi, '#bbbbbb', 0.4), TW, 0, rtl);
+  const okT = text(wd.ok, `700 15px ${FONT}`, '#ffffff', 400, 0, rtl);
+  const okW = Math.max(180, okT.w + 44), okH = okT.h + 24;
+  const combo = wd.combo ? text(wd.combo, `800 13px ${FONT}`, core, 300, 0, rtl) : null;
+  const comboH = combo ? combo.h + 10 + 6 : 0;
+  const colH = SW + 10 + slotH + 10 + (kick.h + 4 + ttl.h + 2 + sub.h) + (combo ? 10 + comboH : 0) + 10 + 14 + okH;
+  let y = Math.max(24, (H - colH) / 2);
+  const stageR = { x: (W - SW) / 2, y, w: SW, h: SW };
+  y += SW + 10;
+  const slotY = y;
+  const tapY = slotY + (slotH - tapH) / 2;
+  let ry = slotY + (slotH - lootH) / 2;
+  for (const r of rows) {
+    const rw = r.length * 76 + (r.length - 1) * 8;
+    let rx = (W - rw) / 2;
+    const ordered = rtl ? [...r].reverse() : r;
+    for (const cd of ordered) { cd.x = rx; cd.y = ry; rx += 84; }
+    ry += Math.max(...r.map((x) => x.h)) + 10;
+  }
+  y += slotH + 10;
+  const kickY = y; y += kick.h + 4;
+  const ttlY = y; y += ttl.h + 2;
+  const subY = y; y += sub.h;
+  let comboY = 0;
+  if (combo) { y += 10; comboY = y; y += comboH; }
+  y += 10 + 14;
+  const okR = { x: (W - okW) / 2, y, w: okW, h: okH };
+  const BW = SW, AW = SW, AH = SW * 76 / 80;
+  const artY = (SW - AH) / 2;
+
+  // ---- the chest's pictures, one per layer (chest.ts's own SVG strings; cached per tier, size and look)
+  const art = chestArt(tier as 0 | 1 | 2 | 3 | 4);
+  const defs = [...art.innerHTML.matchAll(/<defs>[\s\S]*?<\/defs>/g)].map((x) => x[0]).join('');
+  const layerSvg = (sel: string) => {
+    const x = art.querySelector(sel);
+    const sv = x?.querySelector(':scope > svg') ?? null;
+    return sv ? sv.outerHTML.replace(/<svg([^>]*)>/, `<svg$1>${defs}`) : '';
+  };
+  const shadowSvg = [...art.children].find((x) => x.tagName.toLowerCase() === 'svg' && x.querySelector('.ck-shadow'))?.outerHTML ?? '';
+  const boxSvg = [...art.children].filter((x) => x.tagName.toLowerCase() === 'svg' && !x.querySelector('.ck-shadow'))[0]?.outerHTML ?? '';
+  const key = `chest|${tier}|${Math.round(AW * SC)}|${P.core}|${(art.innerHTML.match(/fill="#[0-9a-f]{6}"/g) ?? []).slice(0, 3).join()}`;
+  const ap = (name: string, svg: string) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, SC)) : 0);
+  const [pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura] = [
+    ap('shadow', shadowSvg), ap('box', boxSvg), ap('lid', layerSvg('.ck-lid')), ap('lock', layerSvg('.ck-lock')),
+    ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura')),
+  ];
+  const crackSvg = (d: string, w: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76"><path d="${d}" fill="none" stroke="${core}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const pCracks = CRACKS.map((d, i) => want(`${key}|crack${i}`, () => svgPicture(crackSvg(d, 1.3), AW, AH, SC)));
+  const pSeam = want(`${key}|seam`, () => svgPicture(crackSvg('M10 38.2H70', 2), AW, AH, SC));
+  const GL = 0.075 * AW;
+  const pGlint = want(`glint|${Math.round(GL * SC)}`, () => svgPicture('<svg viewBox="-3 -3 6 6"><path fill="#fff" d="M0 -3L.8 -.8L3 0L.8 .8L0 3L-.8 .8L-3 0L-.8 -.8Z"/></svg>', GL, GL, SC));
+  const coinW = BW * 0.1, coinH = coinW * 1.1;
+  const pCoin = want(`coin|${Math.round(coinW * SC)}`, () => svgPicture(COIN, coinW, coinH, SC));
+  const BMW = SW * 0.46, BMH = SW * 1.2;
+  const pBeam = want(`beam|${Math.round(BMW)}|${core}|${hi}`, () => drawCanvas(BMW, BMH, 1, (g) => {
+    const gr = g.createLinearGradient(0, BMH, 0, 0);
+    gr.addColorStop(0, alpha(core, 0.9)); gr.addColorStop(0.55, alpha(hi, 0.3)); gr.addColorStop(1, alpha(hi, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, BMW, BMH);
+    g.globalCompositeOperation = 'destination-in';
+    const mk = g.createLinearGradient(0, 0, BMW, 0);
+    mk.addColorStop(0, 'rgba(0,0,0,0)'); mk.addColorStop(0.34, '#000'); mk.addColorStop(0.66, '#000'); mk.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = mk; g.fillRect(0, 0, BMW, BMH);
+  }));
+  pics.push(pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, ...pCracks, pSeam, pGlint, pCoin, pBeam);
+  // The upgrade badge ×2 ×3 ×4 (celebrate.css .cel-up: a disc 30 % of the chest, white rim, its own colours).
+  const ups = c.up > 1 ? [2, 3, 4].filter((k) => k <= c.up) : [];
+  const UB = SW * 0.3, UG = 26;
+  const upPic = (k: number) => pic(`chest|up|${k}|${Math.round(UB)}|${SC}`, () => drawCanvas(UB + 2 * UG, UB + 2 * UG, SC, (g) => {
+    const [u1, u2] = UPC[k], r = UB / 2, cx = UG + r, cy = UG + r;
+    g.shadowColor = u1; g.shadowBlur = 22 * SC;
+    g.beginPath(); g.arc(cx, cy + 4, r, 0, Math.PI * 2); g.fillStyle = mix(u2, '#000000', 0.3); g.fill();
+    g.shadowBlur = 0;
+    const gr = g.createRadialGradient(cx - r * 0.3, cy - r * 0.4, 0, cx, cy, r * 1.25);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.08, '#ffffff'); gr.addColorStop(0.4, u1); gr.addColorStop(0.8, u2); gr.addColorStop(1, u2);
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fillStyle = gr; g.fill();
+    g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.beginPath(); g.arc(cx, cy, r - 1.5, 0, Math.PI * 2); g.stroke();
+    const fs = Math.max(20, Math.min(30, W * 0.07));
+    g.font = `900 ${fs}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    if (k < 4) { g.fillStyle = mix(u2, '#000000', 0.3); g.fillText(`×${k}`, cx, cy + 3); }
+    g.fillStyle = k === 4 ? '#5a2400' : '#ffffff'; g.fillText(`×${k}`, cx, cy + 1);
+  }));
+
+  // ---- the scene
+  const s = new Scene(W, H);
+  const bg = s.layer({ k: 1, c: argb(night3), x: 0, y: 0, w: W, h: H, op: 0 });
+  s.layer({ k: 3, st: [[0, argb(night)], [1, argb(night3)]], cx: 0.5, cy: 0.4, rx: 0.9, ry: 0.6, x: 0, y: 0, w: W, h: H, p: bg });
+  const flash = s.layer({ k: 3, st: [[0, argb(core, 0.75)], [0.6, argb(n3, 0.15)], [0.8, argb(n3, 0)]], cx: 0.5, cy: 0.42, rx: 0.4, ry: 0.3, x: 0, y: 0, w: W, h: H, op: 0 });
+  const SWP = W * 2.2, SHP = H * 1.4;
+  const sweep = s.layer({ k: 4, an: 105, st: [[0.42, argb(hi, 0)], [0.48, argb(hi, 0.14)], [0.5, argb(core, 0.26)], [0.52, argb(hi, 0.14)], [0.58, argb(hi, 0)]], x: -0.6 * W, y: -0.2 * H, w: SWP, h: SHP, op: 0 });
+  const stg = s.layer({ k: 1, c: '#00000000', ...stageR });
+  const RS = SW * 1.6;
+  const rays = s.layer({ k: 5, c: argb(hi, 0.55), sp: 22, wd: 7, st: [[0, '#ff000000'], [0.18, '#ff000000'], [0.66, '#00000000']], x: -0.3 * SW, y: -0.3 * SW, w: RS, h: RS, p: stg, op: 0 });
+  const beam = s.layer({ i: pBeam, x: (SW - BMW) / 2, y: SW * 0.54 - BMH, w: BMW, h: BMH, oy: 1, p: stg, op: 0 });
+  const GW = BW * 1.36;
+  const glowL = c.epic ? s.layer({ k: 3, st: [[0, '#d9ffecaa'], [0.45, '#73ffe08a'], [1, '#00ffe08a']], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: -0.18 * BW, y: -0.18 * BW, w: GW, h: GW, p: stg, op: 0 }) : -1;
+  const box = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: BW, h: BW, p: stg });
+  const UA = BW * 1.28;
+  const upAura = c.up > 1 ? s.layer({ k: 3, st: [[0, argb(UPC[c.up][0], 0.7)], [0.3, argb(UPC[c.up][0], 0.7)], [0.52, argb(UPC[c.up][1], 0.35)], [0.7, argb(UPC[c.up][1], 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: -0.14 * BW, y: -0.14 * BW, w: UA, h: UA, p: box, op: 0 }) : -1;
+  const nudge = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: BW, h: BW, oy: 0.88, p: box });
+  const jolt = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: BW, h: BW, oy: 0.88, p: nudge });
+  const artL = s.layer({ k: 1, c: '#00000000', x: 0, y: artY, w: AW, h: AH, p: jolt });
+  const L = (p: number, o: Partial<{ op: number; ox: number; oy: number }> = {}) => (p ? s.layer({ i: p, x: 0, y: 0, w: AW, h: AH, p: artL, ...o }) : -1);
+  const aura = L(pAura, { op: 0, oy: 0.5263 });
+  L(pShadow);
+  const mouth = L(pMouth, { op: 0, oy: 0.5025 });
+  L(pBox);
+  const heap = L(pHeap, { op: 0 });
+  const lid = L(pLid, { oy: 0.5025 });
+  const inside = pIn ? s.layer({ i: pIn, x: 0, y: 0, w: AW, h: AH, p: lid, op: 0 }) : -1;
+  const lock = L(pLock);
+  const cracks = pCracks.map((p) => L(p, { op: 0 }));
+  const seam = L(pSeam, { op: 0 });
+  const glints = [[16, 12], [66, 16], [70, 44], [9, 50]].map(([x, yy]) => s.layer({ i: pGlint, x: ((x - 3) / 80) * AW, y: ((yy - 3) / 76) * AH, w: GL, h: GL * 1.05, p: artL, op: 0 }));
+  const coins = SPILL.slice(0, SPILLS[tier]).map(([x, yy]) => s.layer({ i: pCoin, x: (x / 100) * BW - 0.05 * BW, y: (yy / 100) * BW - 0.066 * BW, w: coinW, h: coinH, p: box, op: 0 }));
+  const upX = rtl ? 0 : BW - UB, upY = 0.04 * BW;
+  const upL = ups.map((k) => s.layer({ i: upPic(k), x: upX - UG, y: upY - UG, w: UB + 2 * UG, h: UB + 2 * UG, p: box, op: 0 }));
+  const twins = Array.from({ length: c.up - 1 }, (_, i) => {
+    const [fx0, fy0] = TWIN_AT[i];
+    const tw = SW * 0.54;
+    const tb = s.layer({ k: 1, c: '#00000000', x: (fx0 - 0.27) * SW, y: (fy0 - 0.27) * SW, w: tw, h: tw, p: stg, op: 0, oy: 0.88 });
+    const k = tw / BW, aw = AW * k, ah = AH * k, ay = (tw - ah) / 2;
+    const tl = (p: number, op = 1) => (p ? s.layer({ i: p, x: 0, y: ay, w: aw, h: ah, p: tb, op, oy: 0.5025 }) : -1);
+    tl(pShadow); tl(pBox);
+    const th2 = tl(pHeap, 0), tlid = tl(pLid), tlock = tl(pLock);
+    return { tb, heap: th2, lid: tlid, lock: tlock };
+  });
+  const SEED = 160;
+  const scx = stageR.x + SW / 2, scy = stageR.y + SW / 2;
+  const seed = s.layer({ k: 1, c: '#00000000', x: scx - SEED / 2, y: scy - SEED / 2, w: SEED, h: SEED, op: 0 });
+  s.layer({ k: 3, st: [[0, argb(n3, 0.55)], [0.35, argb(n3, 0.3)], [1, argb(n3, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: 0, y: 0, w: SEED, h: SEED, p: seed });
+  s.layer({ k: 3, st: [[0, '#ffffffff'], [0.18, '#ffffffff'], [0.4, argb(hi)], [0.7, argb(n2)], [1, argb(n2, 0)]], cx: 0.5, cy: 0.485, rx: 0.15, ry: 0.15, x: 0, y: 0, w: SEED, h: SEED, p: seed });
+  const dim = c.epic ? s.layer({ k: 3, st: [[0.3, '#00000000'], [1, '#8c000000']], cx: 0.5, cy: 0.42, rx: 0.6, ry: 0.45, x: 0, y: 0, w: W, h: H, op: 0 }) : -1;
+  // The hint under the chest, one picture per wording.
+  const tapL = hints.map((t) => s.layer({ i: tpic(t), x: (W - t.w) / 2, y: tapY + (tapH - t.h) / 2, w: t.w, h: t.h, op: 0 }));
+  // The prizes: a card each (art in its tile, the name under it; the Light counted in its label).
+  const G = 18;
+  const tile = (rare: boolean) => pic(`chest|tile|${rare ? 1 : 0}|${n2}|${SC}`, () => drawCanvas(64 + 2 * G, 64 + 2 * G, SC, (g) => {
+    if (rare) { g.shadowColor = 'rgba(255, 224, 138, .45)'; g.shadowBlur = 18 * SC; }
+    round(g, G, G, 64, 64, 18); g.fillStyle = rgba(P.n1, 0.18); g.fill();
+    g.shadowBlur = 0; g.lineWidth = 1; g.strokeStyle = rare ? '#ffe08a' : rgba(n2, 0.45); g.stroke();
+  }));
+  const halo = pic(`chest|halo|${hi}|${SC}`, () => drawCanvas(96, 96, SC, (g) => {
+    const gr = g.createRadialGradient(48, 48, 0, 48, 48, 48);
+    gr.addColorStop(0, rgba(hi, 0.5)); gr.addColorStop(0.7, rgba(hi, 0)); g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
+  }));
+  const rib = text(wd.rare.toUpperCase(), `900 10px ${FONT}`, '#2a1c00', 120, 0.08, rtl);
+  const ribW = rib.w + 14, ribH = rib.h + 4;
+  const ribPic = pic(`chest|rib|${Math.round(ribW)}|${SC}|${rib.key}`, async () => {
+    const t = await rib.draw(SC);
+    return drawCanvas(ribW + 8, ribH + 8, SC, (g) => {
+      round(g, 4, 6, ribW, ribH, ribH / 2); g.fillStyle = '#b8892a'; g.fill();
+      round(g, 4, 4, ribW, ribH, ribH / 2);
+      const gr = g.createLinearGradient(4, 0, 4 + ribW, 0);
+      gr.addColorStop(0, '#ffe08a'); gr.addColorStop(0.5, '#fff4c4'); gr.addColorStop(1, '#ffe08a'); g.fillStyle = gr; g.fill();
+      g.drawImage(t, 4 + (ribW - rib.w) / 2, 4 + (ribH - rib.h) / 2, rib.w, rib.h);
+    });
+  });
+  let lightCard: R | null = null;
+  const cardLs = cards.map((cd) => {
+    const rare = cd.l.kind === 'item' && !!cd.l.rare;
+    const card = s.layer({ k: 1, c: '#00000000', x: cd.x, y: cd.y, w: 76, h: cd.h, op: 0 });
+    const tl = s.layer({ i: tile(rare), x: 6 - G, y: -G, w: 64 + 2 * G, h: 64 + 2 * G, p: card });
+    const hl = s.layer({ i: halo, x: 6 + 32 - 48, y: 32 - 48, w: 96, h: 96, p: card, op: 0 });
+    const ai = s.layer({ i: pic(`chest|art|${Math.random()}!`, () => prizeArt(cd.l, P, SC)), x: 6, y: 0, w: 64, h: 64, p: tl === -1 ? card : card });
+    let num = -1;
+    if (cd.l.kind === 'light') {
+      lightCard = { x: cd.x, y: cd.y, w: 76, h: cd.h };
+      const word = cd.word!, sp = 4, lw = cd.nw + sp + word.w, lx = (76 - lw) / 2;
+      const nx = rtl ? lx + word.w + sp : lx, wx = rtl ? lx : lx + cd.nw + sp;
+      num = s.layer({ k: 2, i: gl.i, gw: gl.gw, al: rtl ? 0 : 2, pre: 1, v: 0, x: nx, y: 70, w: cd.nw, h: 16, p: card });
+      s.layer({ i: tpic(word), x: wx, y: 70 + (16 - word.h) / 2, w: word.w, h: word.h, p: card });
+    } else s.layer({ i: tpic(cd.label!), x: (76 - cd.label!.w) / 2, y: 70, w: cd.label!.w, h: cd.label!.h, p: card });
+    const rb = rare ? s.layer({ i: ribPic, x: 38 - (ribW + 8) / 2, y: -12 - 4, w: ribW + 8, h: ribH + 8, p: card, op: 0 }) : -1;
+    return { card, art: ai, halo: hl, num, rib: rb };
+  });
+  const word = (t: Txt, yy: number) => s.layer({ i: tpic(t), x: (W - t.w) / 2, y: yy, w: t.w, h: t.h, op: 0 });
+  const wordsL = [word(kick, kickY), word(ttl, ttlY), word(sub, subY)];
+  const okL = s.layer({ i: pic(`chest|ok|${Math.round(okW)}|${P.deep}|${SC}`, () => drawCanvas(okW + 40, okH + 40, SC, (gx) => {
+    gx.shadowColor = rgba(n3, 0.6); gx.shadowBlur = 22 * SC; gx.shadowOffsetY = 8 * SC;
+    round(gx, 20, 20, okW, okH, okH / 2);
+    const gr = gx.createLinearGradient(20, 0, 20 + okW, okH);
+    gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); gx.fillStyle = gr; gx.fill();
+  })), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
+  s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
+  let comboL = -1;
+  if (combo) {
+    const cw = combo.w + 28;
+    comboL = s.layer({ i: pic(`chest|combo|${Math.round(cw)}|${n2}|${SC}`, () => drawCanvas(cw + 24, comboH + 24, SC, (g) => {
+      g.shadowColor = rgba(n2, 0.35); g.shadowBlur = 14 * SC;
+      round(g, 12, 12, cw, comboH, comboH / 2); g.fillStyle = rgba(n2, 0.2); g.fill();
+    })), x: (W - cw) / 2 - 12, y: comboY - 12, w: cw + 24, h: comboH + 24, op: 0 });
+    s.layer({ i: tpic(combo), x: 12 + 14, y: 12 + (comboH - combo.h) / 2, w: combo.w, h: combo.h, p: comboL });
+  }
+
+  // ---- the cues (the same beats as the web moment, celebrate.ts tapChest)
+  const roll = c.roll, has = !!(c.from && c.from.w);
+  const FLY = (has ? 560 : 360) * (roll ? 0.65 : 1), GATHER = roll ? 200 : 300, T = FLY + (roll ? 300 : 420), BURST = FLY + GATHER;
+  const fall = Math.round(10 + Math.sqrt(260) * 0.5) * (1000 / 60);
+  const taps = plan(c);
+  const Rc = s.rec.bind(s);
+  const boxAbs = { x: stageR.x, y: stageR.y, w: BW, h: BW };
+  const tapRegion = s.region([boxAbs.x - 12, boxAbs.y - 12, BW + 24, BW + 24], taps.map((_, i) => `tap${i + 1}`), 'tap', false);
+  const skipRegion = s.region(null, ['reveal'], 'skip', false);
+  const okRegion = s.region(null, [], 'ok', false, true);
+  const okBtn = s.region([okR.x - 8, okR.y - 8, okW + 16, okH + 16], [], 'ok', false, true);
+
+  s.cue('in', () => {
+    s.anim(bg, [{ opacity: 0 }, { opacity: 1 }], { d: 300, easing: 'ease-out' });
+    const dx = has ? c.from!.x + c.from!.w / 2 - scx : 0, dy = has ? c.from!.y + c.from!.h / 2 - scy : 40;
+    const k0 = has ? Math.max(0.2, Math.min(3, c.from!.w / 48)) : 0.2, k1 = has ? Math.max(0.2, Math.min(3, c.from!.h / 48)) : 0.2;
+    s.anim(seed, [
+      { transform: `translate(${dx}px, ${dy}px) scale(${k0}, ${k1})`, opacity: 0.9, offset: 0 },
+      { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - (has ? 70 : 0)}px) scale(.8)`, opacity: 1, offset: (FLY * 0.55) / T },
+      { transform: 'translate(0px, 0px) scale(1)', offset: FLY / T },
+      { transform: 'translate(0px, 0px) scale(.62)', offset: (FLY + GATHER) / T },
+      { transform: 'translate(0px, 0px) scale(2.6)', opacity: 0, offset: 1 },
+    ], { d: T, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'both' });
+    s.hap(0, [8]);
+    s.at(BURST, () => {
+      s.ev(0, 'burst');
+      s.hap(0, [22]);
+      s.anim(flash, [{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { d: 700, easing: 'ease-out' });
+      s.anim(sweep, [{ opacity: 1, transform: `translateX(${-0.45 * SWP}px)` }, { opacity: 1, transform: `translateX(${0.45 * SWP}px)` }, { opacity: 0, offset: 1 }], { d: 1400, dl: 100, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'backwards' });
+      drop(Rc(box), { height: 260, squash: 0.26, fill: 'both' });
+      s.ev(fall, 'land');
+      s.hap(fall, [16]);
+      s.anim(tapL[0], [{ opacity: 0 }, { opacity: 1 }], { d: 300, dl: 200 });
+      s.at(500, () => s.anim(tapL[0], [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], { d: 1800, it: 0, easing: 'ease-in-out' }));
+      s.at(1200, () => s.anim(nudge, [
+        { translate: '0px 0px', rotate: '0deg' }, { translate: '0px 0px', rotate: '0deg', offset: 0.7 }, { translate: '0px -7px', rotate: '-4deg', offset: 0.76 },
+        { translate: '0px -3px', rotate: '4deg', offset: 0.84 }, { translate: '0px 0px', rotate: '-1.5deg', offset: 0.92 }, { translate: '0px 0px', rotate: '0deg' },
+      ], { d: 2400, it: 0, easing: 'ease-in-out' }));
+      s.tap(roll ? 420 : 620, tapRegion, true);
+    });
+  });
+
+  let level = 1, shown = 0;
+  const hint = (j: number) => {
+    if (j === shown) return;
+    s.anim(tapL[shown], [{ opacity: 1 }, { opacity: 0 }], { d: 120 });
+    s.anim(tapL[j], [{ opacity: 0, transform: 'scale(1.25)' }, { opacity: 1, transform: 'scale(1)' }], { d: 260, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
+    s.at(260, () => s.anim(tapL[j], [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], { d: 1800, it: 0, easing: 'ease-in-out' }));
+    shown = j;
+  };
+  const strainOf = (p: number) => 900 + 450 - p * 400;
+  taps.forEach((x, i) => {
+    const n = i + 1;
+    s.cue(`tap${n}`, () => {
+      s.ev(0, `t:${n}`);
+      if (n === 1) s.anim(nudge, [{ translate: '0px 0px', rotate: '0deg' }], { d: 120 });
+      const p = x.p, a = x.a, side = x.side;
+      s.anim(jolt, [
+        { transform: 'translateY(5px) scale(1.1, .88)', offset: 0.14 },
+        { transform: `translateY(${-10 - p * 16}px) rotate(${-a * side}deg) scale(.95, 1.07)`, offset: 0.4 },
+        { transform: `translateY(-3px) rotate(${a * 0.8 * side}deg)`, offset: 0.62 },
+        { transform: `rotate(${-a * 0.35 * side}deg)`, offset: 0.82 },
+        { transform: 'none' },
+      ], { d: 440 + tier * 30 - p * 60, easing: 'ease-out' });
+      if (!x.almost && lid >= 0) s.anim(lid, [{ translate: '0px 0px', rotate: '0deg' }, { translate: `0px ${(((-2 - p * 7) / 0.76) / 100) * AH}px`, rotate: `${-2 - p * 5}deg`, offset: 0.4 }, { translate: '0px 0px', rotate: '0deg' }], { d: 420 });
+      cracks.forEach((l, j) => { if (l >= 0 && j < x.lit) s.anim(l, [{ opacity: 1 }], { d: 180, easing: 'ease-out' }); });
+      if (seam >= 0) s.anim(seam, [{ opacity: p * 0.95 }], { d: 180 });
+      if (mouth >= 0 && !x.done) s.anim(mouth, [{ opacity: p * 0.8 }], { d: 180 });
+      if (x.up) {
+        level++;
+        const j = ups.indexOf(level);
+        if (j > 0) s.anim(upL[j - 1], [{ opacity: 0 }], { d: 120 });
+        if (j >= 0) s.anim(upL[j], [{ transform: 'scale(0) rotate(-30deg)', opacity: 1 }, { transform: 'scale(1.6) rotate(8deg)', offset: 0.45 }, { transform: 'scale(.9) rotate(-3deg)', offset: 0.7 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { d: 520, easing: 'ease-out' });
+        if (upAura >= 0) s.anim(upAura, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.35)', opacity: 1, offset: 0.3 }, { transform: 'scale(1)', opacity: 0.85 }], { d: 700, easing: 'ease-out' });
+        s.hap(0, level >= 4 ? [30, 60, 30, 60, 40] : [24, 50, 24]);
+      }
+      if (x.almost) {
+        s.ev(0, 'almost');
+        if (lid >= 0) s.anim(lid, [
+          { translate: '0px 0px', rotate: '0deg' }, { translate: `0px ${-0.16 * AH}px`, rotate: '-11deg', offset: 0.3 }, { translate: `0px ${-0.18 * AH}px`, rotate: '-13deg', offset: 0.5 },
+          { translate: '0px 0px', rotate: '0deg', offset: 0.78 }, { translate: `0px ${-0.02 * AH}px`, rotate: '1deg', offset: 0.88 }, { translate: '0px 0px', rotate: '0deg' },
+        ], { d: 620, easing: 'cubic-bezier(.3, 0, .5, 1)' });
+        if (mouth >= 0) s.anim(mouth, [{ opacity: 0.4 }, { opacity: 1, offset: 0.3 }, { opacity: 1, offset: 0.55 }, { opacity: 0.6, offset: 0.78 }, { opacity: 0.6 }], { d: 620 });
+        s.anim(beam, [{ opacity: 0, scale: '1 .3' }, { opacity: 0.55, scale: '1 .8', offset: 0.35 }, { opacity: 0.4, scale: '1 .7', offset: 0.6 }, { opacity: 0, scale: '1 .2', offset: 0.8 }, { opacity: 0 }], { d: 620 });
+        hint(3);
+        s.at(470, () => {
+          squash(Rc(jolt), 0.32, { stiffness: 420, damping: 12 });
+          s.anim(stg, [{ translate: '0px 0px' }, { translate: '-4px 2px' }, { translate: '3px -1px' }, { translate: '-1px 0px' }, { translate: '0px 0px' }], { d: 240 });
+          s.ev(0, 'slam');
+          s.hap(0, [20]);
+        });
+      } else if (!x.done) hint(p >= 0.62 ? 2 : 1);
+      if (!x.done) { s.go(strainOf(p), `strain${n}`, 900, 'strain'); return; }
+      s.tap(0, tapRegion, false);
+      s.anim(tapL[shown], [{ opacity: 0 }], { d: 150 });
+      const crouch = c.epic ? 560 + c.epic * 220 : 170;
+      if (c.epic) {
+        s.ev(0, 'charge');
+        if (dim >= 0) s.anim(dim, [{ opacity: 0 }, { opacity: 1 }], { d: 500, easing: 'ease' });
+        if (glowL >= 0) s.anim(glowL, [{ opacity: 0 }, { opacity: 1 }], { d: 600, easing: 'ease' });
+        s.anim(jolt, [{ transform: 'translateY(6px) scale(1.08, .9)', offset: 0.3 }, { transform: 'translate(-2px, 9px) scale(1.14, .84)', offset: 0.55 }, { transform: 'translate(2px, 10px) scale(1.16, .82)', offset: 0.75 }, { transform: 'translateY(11px) scale(1.18, .8)' }], { d: crouch, easing: 'cubic-bezier(.3, 0, .7, 1)' });
+      } else s.anim(jolt, [{ transform: 'translateY(9px) scale(1.16, .8)' }], { d: crouch, easing: 'cubic-bezier(.3, 0, .7, 1)' });
+      s.go(crouch + 10, 'open', 0, 'open');
+    }, { cancel: ['strain'] });
+    if (!x.done) {
+      s.cue(`strain${n}`, () => {
+        const p = x.p, a = 1.5 + p * 5;
+        s.anim(artL, [{ rotate: '0deg' }, { rotate: `${-a}deg` }, { rotate: `${a}deg` }, { rotate: `${-a * 0.6}deg` }, { rotate: `${a * 0.3}deg` }, { rotate: '0deg' }], { d: 300 + p * 120, easing: 'ease-in-out' });
+        if (p > 0.35) {
+          if (lid >= 0) s.anim(lid, [{ translate: '0px 0px' }, { translate: `0px ${(-(2 + p * 4) / 100) * AH}px`, offset: 0.3 }, { translate: '0px 0px' }], { d: 260 });
+          s.ev(0, `s:${n}`);
+        }
+        s.go(strainOf(p), `strain${n}`, 900, 'strain');
+      });
+    }
+  });
+
+  const extra = c.up > 1 ? 480 + (c.up - 1) * 300 : 0;
+  const GAP = roll ? 420 : 650;
+  const pourAt = (roll ? 400 : 650 + c.epic * 250) + extra;
+  s.cue('open', () => {
+    s.ev(0, 'open');
+    s.hap(0, c.epic ? [30, 60, 40] : [26]);
+    squash(Rc(jolt), -0.3, { stiffness: 300, damping: 10 });
+    s.anim(box, [{ transform: 'scale(.92, 1.08)' }, { transform: 'scale(1.12, .9)', offset: 0.4 }, { transform: 'none' }], { d: 500, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
+    if (lid >= 0) s.anim(lid, [{ translate: '0px 0px', rotate: '0deg' }, { translate: `0px ${-0.24 * AH}px`, rotate: '-10deg' }], { d: 450, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
+    if (inside >= 0) s.anim(inside, [{ opacity: 1 }], { d: 200 });
+    if (heap >= 0) s.anim(heap, [{ opacity: 1 }], { d: 200 });
+    if (lock >= 0) s.anim(lock, [{ opacity: 0 }], { d: 150 });
+    for (const l of cracks) if (l >= 0) s.anim(l, [{ opacity: 0 }], { d: 300 });
+    if (seam >= 0) s.anim(seam, [{ opacity: 0 }], { d: 300 });
+    if (mouth >= 0) s.anim(mouth, [{ opacity: 1, scale: '.6' }, { scale: '1.5 2.2', offset: 0.3 }, { opacity: 1, scale: '1.15 1.4' }], { d: 1600, easing: 'ease-out' });
+    if (aura >= 0) { s.anim(aura, [{ opacity: 0 }, { opacity: 1 }], { d: 300 }); s.anim(aura, [{ rotate: '0deg' }, { rotate: '360deg' }], { d: 22000, it: 0 }); }
+    glints.forEach((g, i) => s.anim(g, [{ scale: '0', opacity: 0 }, { scale: '1', opacity: 1, offset: 0.4 }, { scale: '.4', opacity: 0.5, offset: 0.7 }, { scale: '0', opacity: 0 }], { d: 1600, dl: i * 300, it: 0, easing: 'ease-in-out' }));
+    s.anim(rays, [{ opacity: 0, scale: '.4' }, { opacity: c.epic ? 1 : 0.9, scale: '1' }], { d: 1000, easing: 'ease-out' });
+    s.at(1000, () => s.anim(rays, [{ rotate: '0deg' }, { rotate: '360deg' }], { d: 26000, it: 0 }));
+    s.anim(beam, [{ opacity: 0, scale: '1 .1' }, { opacity: 1, scale: '1 1', offset: 0.25 }, { opacity: 0.35, scale: '1 .85' }], { d: 1800, easing: 'ease-out' });
+    if (dim >= 0) s.anim(dim, [{ opacity: 0 }], { d: 500 });
+    if (glowL >= 0) s.anim(glowL, [{ opacity: 0 }], { d: 600 });
+    if (c.epic) s.anim(flash, [{ opacity: 0 }, { opacity: 0.9, offset: 0.12 }, { opacity: 0 }], { d: 1400, easing: 'ease-out' });
+    if (c.epic) s.ev(260, 'open2');
+    s.ev(50, 'cheer');
+    coins.forEach((l, i) => {
+      const [x, yy] = SPILL[i];
+      const dx = (0.5 - x / 100) * BW, dy = (0.4 - yy / 100) * BW, top = -BW * (0.28 + (i % 3) * 0.08);
+      s.anim(l, [
+        { translate: `${dx}px ${dy}px`, opacity: 0 }, { translate: `${dx * 0.55}px ${dy + top}px`, opacity: 1, offset: 0.42 },
+        { translate: '0px 0px', opacity: 1, offset: 0.8 }, { translate: `0px ${-BW * 0.04}px`, opacity: 1, offset: 0.9 }, { translate: '0px 0px', opacity: 1 },
+      ], { d: 720 + (i % 3) * 90, dl: 80 + i * 55, easing: 'cubic-bezier(.25, .6, .4, 1)', fill: 'backwards' });
+    });
+    twins.forEach((tw, i) => s.at(380 + i * 300, () => {
+      s.anim(tw.tb, [
+        { transform: `translateY(${-1.6 * SW * 0.54}px) scale(.7, 1.3)`, opacity: 0 }, { transform: `translateY(${0.06 * SW * 0.54}px) scale(1.28, .74)`, opacity: 1, offset: 0.55 },
+        { transform: `translateY(${-0.06 * SW * 0.54}px) scale(.92, 1.08)`, opacity: 1, offset: 0.78 }, { transform: 'none', opacity: 1 },
+      ], { d: 560, easing: 'cubic-bezier(.4, 0, .6, 1)' });
+      s.ev(0, `w:${i}`);
+      s.at(330, () => {
+        s.anim(tw.tb, [{ transform: 'scale(.92, 1.08)' }, { transform: 'scale(1.12, .9)', offset: 0.4 }, { transform: 'none' }], { d: 500, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
+        if (tw.lid >= 0) s.anim(tw.lid, [{ translate: `0px ${-0.24 * AH * 0.54}px`, rotate: '-10deg' }], { d: 450, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
+        if (tw.heap >= 0) s.anim(tw.heap, [{ opacity: 1 }], { d: 200 });
+        if (tw.lock >= 0) s.anim(tw.lock, [{ opacity: 0 }], { d: 150 });
+        s.ev(0, `wo:${i}`);
+        s.hap(0, [18, 40, 18]);
+      });
+    }));
+    s.go(pourAt, 'pour', 0, 'pour');
+    s.tap(pourAt, skipRegion, true);
+  });
+
+  const mx = scx, my = stageR.y + SW * 0.42;
+  s.cue('pour', () => {
+    cardLs.forEach((cd, i) => s.at(i * GAP, () => {
+      const r = cards[i];
+      const dx = mx - (r.x + 38), dy = my - (r.y + r.h / 2);
+      s.anim(cd.card, [
+        { transform: `translate(${dx}px, ${dy}px) scale(.15)`, opacity: 0 },
+        { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 110}px) scale(1.35)`, opacity: 1, offset: 0.55 },
+        { transform: 'scale(.9)', opacity: 1, offset: 0.86 },
+        { transform: 'none', opacity: 1 },
+      ], { d: 780, easing: 'cubic-bezier(.3, 0, .3, 1)', fill: 'backwards' });
+      s.hap(0, [8]);
+      s.at(700, () => {
+        s.ev(0, `l:${i}`);
+        squash(Rc(cd.art), 0.3);
+        s.anim(cd.halo, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, offset: 0.3 }, { opacity: 0.45, transform: 'none' }], { d: 1600, easing: 'ease-out' });
+        if (cd.rib >= 0) s.anim(cd.rib, [{ transform: 'scale(0)', opacity: 1 }, { transform: 'none', opacity: 1 }], { d: 500, easing: 'cubic-bezier(.3, 1.6, .5, 1)', fill: 'backwards' });
+        if (cd.num >= 0) {
+          const l = c.loot[i];
+          const n = l.kind === 'light' ? l.n : 0;
+          s.count(cd.num, 0, n, 900);
+          s.ev(0, `n:${i}`);
+          s.at(900, () => spring(Rc(cd.num), (d) => ({ transform: `scale(${1 + 0.35 * d})` }), { from: 1, to: 0, stiffness: 600, damping: 18 }));
+        }
+      });
+    }));
+    s.go(cardLs.length * GAP + (roll ? 300 : 500), 'reveal', 0, 'pour');
+  });
+  s.cue('reveal', () => {
+    s.ev(0, 'reveal');
+    s.tap(0, skipRegion, false);
+    cardLs.forEach((cd, i) => {
+      s.anim(cd.card, [{ opacity: 1, transform: 'none' }], { d: 1 });
+      s.anim(cd.halo, [{ opacity: 0.45 }], { d: 1 });
+      if (cd.rib >= 0) s.anim(cd.rib, [{ transform: 'none', opacity: 1 }], { d: 1 });
+      if (cd.num >= 0) {
+        const l = c.loot[i];
+        s.count(cd.num, l.kind === 'light' ? l.n : 0, l.kind === 'light' ? l.n : 0, 1);
+      }
+    });
+    const delays = [0, 80, 200];
+    wordsL.forEach((l, i) => s.anim(l, i === 1
+      ? [{ opacity: 0, transform: 'translateY(14px) scale(.9)' }, { opacity: 1, transform: 'none' }]
+      : [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { d: i === 1 ? 700 : 600, dl: delays[i] ?? 0, easing: i === 1 ? 'cubic-bezier(.2, 1.3, .4, 1)' : 'ease-out', fill: 'backwards' }));
+    s.anim(okL, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { d: 600, dl: 350, easing: 'cubic-bezier(.2, 1.4, .4, 1)', fill: 'backwards' });
+    if (comboL >= 0) s.at(120, () => popIn(Rc(comboL)));
+    s.tap(0, okBtn, true);
+    s.tap(700, okRegion, true);
+  }, { cancel: ['pour'], fin: true });
+  s.data.start = 'in';
+  s.own.push(...pics);
+
+  // ---- played; the page answers the beats with sounds, sparks (Stage) and the character
+  const lite = momentLight();
+  const sid = stage.stageOn() ? stage.stageId() : 0;
+  const spark = (x: number, yy: number, n: number, power: number) => { if (sid) stage.call('sparksDo', { id: sid, a: 'burst', x, y: yy, n, power }); };
+  if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite, colors: [P.n1, n3, hi, core].map((x) => stage.argb(x)) });
+  // celebrate.css `.cel-actor`: 46 % of the stage wide, 36 % past its start edge, 4 % below it; kept on screen.
+  const sa = stageActor('cel-actor', undefined, SW * 0.46);
+  const aw = SW * 0.46, ah = aw * 1.31, ax = rtl ? Math.min(W - 8 - aw, stageR.x + SW * 1.36 - aw) : Math.max(8, stageR.x - SW * 0.36);
+  if (sa) sa.place({ x: ax + scrollX, y: stageR.y + SW * 1.04 - ah + scrollY, w: aw, h: ah });
+  const bx = stageR.x + BW / 2, by = stageR.y + BW * 0.45, bTop = stageR.y + BW * 0.42, bBot = stageR.y + BW;
+  const timers: number[] = [];
+  const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
+  let played: Played | null = null, closed = false;
+  let done!: () => void;
+  const finished = new Promise<void>((r) => { done = r; });
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    timers.forEach(clearTimeout);
+    window.removeEventListener('hashchange', close);
+    document.removeEventListener('keydown', onKey);
+    if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 200 });
+    sa?.hide(0, 220);
+    holdPage(false);
+    c.onClose(lightCard);
+    void (played?.end(260) ?? Promise.resolve()).then(() => done());
+  };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const on = (e: MomentEvent) => {
+    const [n, arg] = e.n.split(':');
+    const i = Number(arg);
+    if (n === 'burst') { spark(scx, scy, tier >= 2 ? 90 : 60, tier >= 2 ? 1.15 : 0.9); sa?.show(0, 0, 0); }
+    else if (n === 'land') { sfx.land(); sa?.excited(); spark(bx, bBot - BW * 0.12, 16, 0.4); }
+    else if (n === 't') {
+      const x = taps[i - 1];
+      if (!x) return;
+      sfx.tap(x.p, tier);
+      if (i === 1) sa?.lean(1); else sa?.hop(0.25 + 0.35 * x.p);
+      spark(bx, by, 12 + Math.round(x.p * 30), 0.45 + x.p * 0.4);
+      if (x.up) {
+        spark(bx, by, 60, 1.1);
+        later(140, () => spark(bx, by, 34, 1.1));
+        sfx.rare(350);
+        later(120, () => sfx.shimmer());
+        sa?.face('wow', 1200);
+        sa?.hop(1);
+      }
+    }
+    else if (n === 's') { const x = taps[i - 1]; if (x) sfx.strain(x.p, tier); }
+    else if (n === 'almost') { sfx.almost(tier); spark(bx, stageR.y + BW * 0.4, 30 + tier * 8, 0.75); sa?.hop(0.9); sa?.face('wow', 1100); }
+    else if (n === 'slam') spark(bx, bBot - BW * 0.14, 14, 0.4);
+    else if (n === 'charge') sfx.rare(c.epic ? 560 + c.epic * 220 : 170);
+    else if (n === 'open') { sfx.open(c.epic, tier); spark(bx, bTop, 60 + tier * 24 + c.epic * 40, 0.95 + tier * 0.1 + c.epic * 0.15); }
+    else if (n === 'open2') spark(bx, bTop, 50 + c.epic * 20, 1.1);
+    else if (n === 'cheer') { if (c.epic) { sa?.surprised(); later(1450, () => sa?.cheer(2400)); } else sa?.cheer(2200); }
+    else if (n === 'w') sfx.whoosh();
+    else if (n === 'wo') {
+      const [fx0, fy0] = TWIN_AT[i] ?? [0.5, 0.5];
+      spark(stageR.x + SW * fx0, stageR.y + SW * fy0, 50, 0.95);
+      sfx.open(1, tier);
+      sa?.hop(0.6);
+    }
+    else if (n === 'l') {
+      const r = cards[i], l = c.loot[i];
+      const rare = !!(l && l.kind === 'item' && l.rare);
+      if (r) spark(r.x + 38, r.y + 32, 22 + tier * 4 + (rare ? 40 : 0), rare ? 0.8 : 0.55);
+      sfx.pop(i, rare);
+      if (i > 0 || rare) sa?.hop(rare ? 0.9 : 0.35);
+    }
+    else if (n === 'n') { for (let k = 0; k < 8; k++) later(70 + k * 105, () => sfx.tick()); }
+    else if (n === 'reveal') {
+      if (sid) stage.call('sparksDo', { id: sid, a: 'motes', on: true });
+      sfx.shimmer();
+      if (combo) later(260, () => { spark(W / 2, comboY + comboH / 2, 18, 0.5); sfx.shimmer(); });
+      later(1400, () => { if (!closed) uncover(); });
+    }
+    else if (n === 'ok') close();
+  };
+  await ready([pShadow, pBox, pLid, pLock], 1500);
+  try { played = await play(s, on); } catch { if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); sa?.hide(0, 0); return false; }
+  window.addEventListener('hashchange', close);
+  document.addEventListener('keydown', onKey);
+  holdPage(true);
+  await finished;
+  return true;
+}
+
+// ---------- a prize's picture (64 × 64 tile), from its own SVG where it has one
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+async function prizeArt(l: Loot, P: ReturnType<typeof rewardPalette>, sc: number): Promise<HTMLCanvasElement | null> {
+  if (l.kind === 'light') {
+    // celebrate.css .cel-orb: 38 px, white core into the theme's light, a soft glow.
+    return drawCanvas(64, 64, sc, (g) => {
+      g.shadowColor = rgba(P.n3, 0.5); g.shadowBlur = 18 * sc;
+      const gr = g.createRadialGradient(32 - 2, 32 - 4, 0, 32, 32, 19 / 0.72);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.16, '#ffffff'); gr.addColorStop(0.42, P.hi); gr.addColorStop(0.68, P.n2); gr.addColorStop(0.72, rgba(P.n2, 0));
+      g.beginPath(); g.arc(32, 32, 19, 0, Math.PI * 2); g.fillStyle = gr; g.fill();
+    });
+  }
+  const node = l.kind === 'freeze' ? freezeArt() : l.art;
+  return nodeArt(node, sc);
+}
+
+const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+function svgString(el: Element): string {
+  const c = el.cloneNode(true) as Element;
+  if (!c.getAttribute('xmlns')) c.setAttribute('xmlns', SVGNS);
+  return new XMLSerializer().serializeToString(c);
+}
+async function draw64(src: string, w: number, h: number, sc: number): Promise<HTMLCanvasElement> {
+  const im = await load(src);
+  return drawCanvas(64, 64, sc, (g) => g.drawImage(im, (64 - w) / 2, (64 - h) / 2, w, h));
+}
+async function nodeArt(n: Node, sc: number): Promise<HTMLCanvasElement | null> {
+  if (!(n instanceof Element)) return null;
+  // A bare drawing (trophies, the freeze, a frame's SVG): 44 px, as celebrate.css sets it.
+  if (n.tagName.toLowerCase() === 'svg') return draw64(svgUrl(svgString(n)), 44, 44, sc);
+  if (n instanceof HTMLImageElement && n.src) return draw64(n.src, 52, 52, sc);
+  // A "×2" tag (cel.css .cel-x2: a gold disc filling the tile).
+  if (n.classList.contains('cel-x2') || n.classList.contains('gw-x2')) {
+    const txt = n.textContent ?? '';
+    return drawCanvas(64, 64, sc, (g) => {
+      g.shadowColor = '#ffd36b99'; g.shadowBlur = 18 * sc;
+      const gr = g.createRadialGradient(22, 19, 0, 32, 32, 40);
+      gr.addColorStop(0, '#fff6c9'); gr.addColorStop(0.55, '#ffcf4d'); gr.addColorStop(1, '#e59a1c');
+      g.beginPath(); g.arc(32, 32, 32, 0, Math.PI * 2); g.fillStyle = gr; g.fill(); g.shadowBlur = 0;
+      g.font = `900 26px ${FONT}`; g.fillStyle = '#2b1a00'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 32, 33);
+    });
+  }
+  // A row of drawings (the seven days' lamps): side by side, bottom-aligned, 1 px apart.
+  const kids = [...n.children];
+  if (kids.length > 1 && kids.every((k) => k.tagName.toLowerCase() === 'svg')) {
+    const sz = kids.map((k) => [parseFloat(k.getAttribute('width') ?? '24'), parseFloat(k.getAttribute('height') ?? '24')]);
+    const rw = sz.reduce((a, [w]) => a + w, 0) + kids.length - 1, rh = Math.max(...sz.map(([, h]) => h));
+    const ims = await Promise.all(kids.map((k) => load(svgUrl(svgString(k)))));
+    return drawCanvas(64, 64, sc, (g) => {
+      let x = (64 - rw) / 2;
+      ims.forEach((im, i) => { g.drawImage(im, x, (64 + rh) / 2 - sz[i][1], sz[i][0], sz[i][1]); x += sz[i][0] + 1; });
+    });
+  }
+  // One drawing inside a wrapper: that drawing.
+  if (kids.length === 1 && (kids[0].tagName.toLowerCase() === 'svg' || kids[0] instanceof HTMLImageElement)) return nodeArt(kids[0], sc);
+  // Anything else (a character piece on its disc, a framed avatar) is the prize's own markup drawn as a picture.
+  const hold = document.createElement('div');
+  hold.style.cssText = 'position:fixed;left:-9999px;top:0;width:64px;height:64px;display:grid;place-items:center;pointer-events:none';
+  hold.append(n);
+  document.body.append(hold);
+  try {
+    const url = await picture(hold, 64, 64, sc, { type: 'image/png' });
+    return await draw64(url, 64, 64, sc);
+  } finally { hold.remove(); }
+}
+
+function mix(a: string, b: string, t: number): string {
+  const p = (x: string) => { const n = parseInt(x.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return b;
+  const A = p(a), B = p(b);
+  return `rgb(${A.map((v, i) => Math.round(v * (1 - t) + B[i] * t)).join(',')})`;
+}

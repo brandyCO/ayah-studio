@@ -9,7 +9,7 @@ import { supabase } from '../cloud/supabase';
 import { bookmarkRecords } from '../data/bookmarks';
 import { listDrafts } from '../data/drafts';
 import { loadReflections, reflections } from '../data/reflections';
-import { isNative, shareTextFile } from '../native';
+import { isNative, kitOn, shareTextFile } from '../native';
 import { h, toast } from './dom';
 import { prefRecords } from './prefs';
 
@@ -26,7 +26,7 @@ const ago = (at: number) => {
   if (s < 86400) return t('acc.hAgo', { n: Math.round(s / 3600) });
   return new Date(at).toLocaleDateString(locale());
 };
-const statusText = (s: SyncStatus) =>
+export const statusText = (s: SyncStatus) =>
   s.state === 'syncing' ? t('acc.syncing')
     : s.state === 'ok' && s.at ? t('acc.syncedAgo', { ago: ago(s.at) })
       : s.state === 'offline' ? t('acc.offline')
@@ -34,6 +34,7 @@ const statusText = (s: SyncStatus) =>
           : '';
 
 export function openAccount() {
+  if (kitOn()) { void import('../native/screens/dialogs').then((m) => m.openAccountNative()); return; }
   const body = h('div', { class: 'account' });
   const close = () => d.close();
   const d = h('dialog', { class: 'sheet bottom' },
@@ -119,7 +120,7 @@ function stored(key: string, fallback: unknown): unknown {
 }
 
 /** "Export my data": everything synced to the account, as a JSON file. */
-async function exportData() {
+export async function exportData() {
   const a = account();
   if (!a) return;
   const sb = await supabase();

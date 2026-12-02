@@ -214,6 +214,10 @@ final class StageBendy {
     func move(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) { self.x = x; self.y = y; self.wd = w }
     /// Where it may draw (its place's scrolling box, above the tab bar), nil for anywhere.
     var clip: CGRect?
+    /// Pinned to the page (stageAuto.ts): x, y and `clip` are in the page's own points, StageView moves it with the
+    /// page's scroll, and `vclip` (the stage's points) is the part of the window it may draw in.
+    var doc = false
+    var vclip: CGRect?
     /// Off while the page scrolls it, is under a sheet or off screen (the page shows its still picture then).
     var seen = true
     private var seenAt: Double = 0
@@ -263,14 +267,17 @@ final class StageBendy {
         t += dt; face = w.face; open = w.open
         for i in 0..<2 { shape[i] = w.shape[i] ?? (w.open[i] ? "open" : nil) }
         if rest() != nil {
-            var busy = false
+            // No cross-fade (bendy.ts): the rubber arms take over at once, and hand back only once home and still.
+            var busy = false, home = true
             if body() == nil && (free[0] || free[1]) { ao = 0; return }
             for i in 0..<2 where free[i] {
                 if w.at[i] != nil || w.hands[i] != nil { busy = true; break }
                 let r = at(R.rest[i].x, R.rest[i].y), X = hands[i][0], Yy = hands[i][1]
-                if hypot(X.x - r.x, Yy.x - r.y) > R.r * 0.22 || hypot(X.v, Yy.v) > 40 { busy = true }
+                let d = hypot(X.x - r.x, Yy.x - r.y), sp = hypot(X.v, Yy.v)
+                if d > R.r * 0.22 || sp > 40 { busy = true }
+                if d > R.r * 0.05 || sp > 10 { home = false }
             }
-            ao = min(1, max(0, ao + (busy ? dt / 0.12 : -dt / 0.2)))
+            if busy { ao = 1 } else if home { ao = max(0, ao - dt / 0.18) }
         } else { ao = 1 }
     }
     private func tick(_ dt: CGFloat) {
@@ -388,20 +395,38 @@ final class StageBendy {
         c.fillEllipse(in: CGRect(x: -rx, y: -5.2, width: 2 * rx, height: 10.4))
         c.restoreGState()
         let cape = R.cape, live = ao > 0 || rest() == nil
+        // Handing back (the hands home and still): the resting picture whole, the rubber arms fading out over it
+        // (bendy.ts): the resting picture is never drawn over a rubber arm.
+        let rs = rest(), fading = rs != nil && ao < 1, full = alpha, armA = fading ? ao * alpha : alpha
         var arms: [Arm?] = [nil, nil]
         if live { for i in 0..<2 where free[i] { arms[i] = arm(i) } }
         var smear: [[CGFloat]?] = [nil, nil]
-        if live && bold { for i in 0..<2 where arms[i] != nil { smear[i] = smearOf(i) } }
+        if live && bold && !fading { for i in 0..<2 where arms[i] != nil { smear[i] = smearOf(i) } }
+        // A sleeve lies behind the body while its hand is near home (as the drawn arms do at rest) and swings in front
+        // of it as the hand moves away (bendy.ts `front`).
+        alpha = armA
         if cape { for A in arms { if let A = A { hose(c, A, 1) } } }
-        if live { warp(c, body(), 1) }
         if !cape { for A in arms { if let A = A { hose(c, A, 0) } } }
+        alpha = full
+        warp(c, fading || !live ? rs : body(), 1)
+        if !cape { for i in 0..<2 { if let A = arms[i] { let f = front(i); if f > 0.01 { alpha = armA * f; hose(c, A, 0) } } } }
+        alpha = armA
         if !cape { for i in 0..<2 { if let A = arms[i] { hand(c, A, i) } } }
-        if let rs = rest(), ao < 1 { warp(c, rs, live ? 1 - ao : 1) }
+        alpha = full
         head(c)
         if let fore = P("f|") { let fa = free[1] ? 1 - ao : 1; if fa > 0.01 { warp(c, fore, fa) } }
+        alpha = armA
         if cape { for A in arms { if let A = A { hose(c, A, 2) } } }
         for i in 0..<2 { if let m = smear[i], let A = arms[i] { streak(c, A.H, m) } }
         if cape { for i in 0..<2 { if let A = arms[i] { hand(c, A, i) } } }
+        alpha = full
+    }
+
+    /// How far in front of the body a sleeve lies: 0 near home, 1 once the hand has moved a good way off.
+    private func front(_ i: Int) -> CGFloat {
+        let r = at(R.rest[i].x, R.rest[i].y)
+        let q = min(1, max(0, (hypot(hands[i][0].x - r.x, hands[i][1].x - r.y) / R.len - 0.08) / 0.37))
+        return q * q * (3 - 2 * q)
     }
 
     /// A picture of the body drawn along the body's curve, slice by slice (each its own width and shear).
@@ -1457,7 +1482,14 @@ final class StageView: UIView {
     }
     private func area() -> CGRect {
         var r = CGRect.null
-        for f in figures.values where f.placed { r = r.union(f.bounds) }
+        let at = pageAt()
+        for f in figures.values where f.placed {
+            if f.doc {
+                var b = f.bounds.offsetBy(dx: at.x, dy: at.y)
+                if let v = f.vclip { b = b.intersection(v) }
+                r = r.union(b)
+            } else { r = r.union(f.bounds) }
+        }
         for f in flames.values { r = r.union(f.bounds) }
         for f in sparks.values { r = r.union(f.bounds) }
         for f in flies { r = r.union(f.bounds) }
@@ -1481,6 +1513,16 @@ final class StageView: UIView {
         guard let w = web else { return (.zero, .zero) }
         return (w.convert(CGPoint.zero, to: self), w.scrollView.adjustedContentInset)
     }
+    /// The page's top left less its scroll right now: where the page's own points are drawn from.
+    func pageAt() -> CGPoint {
+        guard let w = web else { return .zero }
+        let (o, _) = webOrigin()
+        let off = w.scrollView.contentOffset
+        // A screen the phone scrolls (ScreenPlugin) lies exactly over the page: its scroll, not the page's.
+        if let t = ScreenPlugin.current?.pageTop() { return CGPoint(x: o.x - off.x, y: o.y + t) }
+        if let t = NativeUiPlugin.current?.pageTop() { return CGPoint(x: o.x - off.x, y: o.y + t) } // a kit screen
+        return CGPoint(x: o.x - off.x, y: o.y - off.y)
+    }
     private func band() -> CGRect {
         let (o, inset) = webOrigin()
         let top = o.y + inset.top + bandTop, bot = o.y + inset.top + bandBottom
@@ -1491,18 +1533,24 @@ final class StageView: UIView {
         let now = StageView.now()
         c.interpolationQuality = .high
         var more = false
-        if !remotes.isEmpty, let w = web {
+        if !remotes.isEmpty, web != nil {
             // The page's top left less its scroll right now, so the people move with a fling exactly.
-            let (o, _) = webOrigin()
-            let off = w.scrollView.contentOffset
-            let at = CGPoint(x: o.x - off.x, y: o.y - off.y)
+            let at = pageAt()
             c.saveGState()
             c.clip(to: band())
             for r in remotes.values where r.on && (r.living != nil || !r.frames.isEmpty) { r.draw(c, now, at, remoteImgs); more = true }
             c.restoreGState()
         }
+        let at = pageAt()
         for (id, f) in figures {
-            if f.draw(c, now) { more = true }
+            if f.doc {
+                // Pinned to the page: moved by the page's scroll right now, cut to the window between its bars.
+                c.saveGState()
+                if let v = f.vclip { c.clip(to: v) }
+                c.translateBy(x: at.x, y: at.y)
+                if f.draw(c, now) { more = true }
+                c.restoreGState()
+            } else if f.draw(c, now) { more = true }
             if f.gone(now) { figures.removeValue(forKey: id) }
         }
         for (id, f) in flames {
@@ -1579,6 +1627,21 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         return CGRect(x: num(r["x"]) + o.x + inset.left, y: num(r["y"]) + o.y + inset.top, width: num(r["w"]), height: num(r["h"]))
     }
 
+    /// Where it is and where it may draw: in the page's own points when pinned to the page (stageAuto.ts).
+    private func at(_ s: StageView, _ f: StageBendy, _ call: CAPPluginCall, _ r: [String: Any], _ clip: [String: Any]?) -> CGRect {
+        let doc = call.getBool("doc") ?? false
+        let page = { (q: [String: Any]) in CGRect(x: num(q["x"]), y: num(q["y"]), width: num(q["w"]), height: num(q["h"])) }
+        f.doc = doc
+        if doc {
+            f.clip = clip.map(page)
+            f.vclip = call.getObject("vclip").map { self.place(s, $0) }
+            return page(r)
+        }
+        f.clip = clip.map { self.place(s, $0) }
+        f.vclip = nil
+        return place(s, r)
+    }
+
     @objc func clear(_ call: CAPPluginCall) { ui(call) { s, _ in s.figures.removeAll(); s.flames.removeAll(); s.sparks.removeAll(); s.flies.removeAll(); s.lib.removeAll(); s.remotes.removeAll(); s.remoteImgs.removeAll() } }
 
     @objc func actor(_ call: CAPPluginCall) {
@@ -1626,9 +1689,8 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         let dx = CGFloat(call.getDouble("dx") ?? 0), delay = CGFloat(call.getDouble("delay") ?? 0), ms = CGFloat(call.getDouble("ms") ?? 0)
         ui(call) { s, now in
             guard let f = s.figures[id] else { return }
-            let p = self.place(s, r)
+            let p = self.at(s, f, call, r, clip)
             f.show(p.minX, p.minY, p.width, dx, delay, ms, now)
-            f.clip = clip.map { self.place(s, $0) }
         }
     }
 
@@ -1638,9 +1700,8 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         let clip = call.getObject("clip")
         ui(call) { s, _ in
             guard let f = s.figures[id] else { return }
-            let p = self.place(s, r)
+            let p = self.at(s, f, call, r, clip)
             f.move(p.minX, p.minY, p.width)
-            f.clip = clip.map { self.place(s, $0) }
         }
     }
 

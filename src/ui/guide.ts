@@ -25,7 +25,7 @@ export const markGuidePending = () => { try { localStorage.setItem(PENDING, '1')
 const markSeen = () => { try { localStorage.setItem(SEEN, '1'); localStorage.removeItem(PENDING); } catch { /* private window */ } };
 const pending = () => { try { return localStorage.getItem(PENDING) === '1'; } catch { return false; } };
 
-type TabKey = 'goals' | 'create' | 'ranks' | 'me';
+type TabKey = 'goals' | 'learn' | 'ranks' | 'me';
 interface Stop {
   say: GuideKey;
   /** What the spotlight is on (the first visible match); none → the character in the middle. */
@@ -34,7 +34,7 @@ interface Stop {
   tap?: TabKey;
   /** The route the tap leads to (waited for), and the tab to build ahead while this stop is shown. */
   to?: string;
-  ahead?: 'goals' | 'ranks' | 'me';
+  ahead?: 'goals' | 'learn' | 'ranks' | 'me';
   /** A stop whose target may be missing (a section only some readers have) is passed over. */
   optional?: boolean;
   gesture?: 'wave' | 'cheer' | 'nod' | 'point';
@@ -45,16 +45,16 @@ const STOPS: Stop[] = [
   { say: 'gd.page', on: '.mushaf-view', optional: true, gesture: 'point' },
   { say: 'gd.goalsTap', on: 'nav.tabbar .tab-btn.goals', tap: 'goals', to: '#/goals', gesture: 'point' },
   { say: 'gd.flame', on: '.me-hero', optional: true, gesture: 'cheer', ahead: 'ranks' },
-  { say: 'gd.hifz', on: '.me-card.ht', optional: true, gesture: 'nod' },
-  { say: 'gd.createTap', on: 'nav.tabbar .tab-btn.create', tap: 'create', gesture: 'point' },
-  { say: 'gd.createSay', gesture: 'cheer' },
+  { say: 'gd.hifz', on: '.me-card.ht', optional: true, gesture: 'nod', ahead: 'learn' },
+  { say: 'gd.learnTap', on: 'nav.tabbar .tab-btn.learn', tap: 'learn', to: '#/learn', gesture: 'point' },
+  { say: 'gd.learnSay', on: '.lp-top', optional: true, gesture: 'cheer' },
   { say: 'gd.ranksTap', on: 'nav.tabbar .tab-btn.ranks', tap: 'ranks', to: '#/ranks', gesture: 'point', ahead: 'me' },
   { say: 'gd.ranks', on: '.rk-pane.cur .rk-body', optional: true, gesture: 'nod' },
   { say: 'gd.meTap', on: 'nav.tabbar .tab-btn.me', tap: 'me', to: '#/me', gesture: 'point' },
   { say: 'gd.me', on: '.fr-herobox', optional: true, gesture: 'wave' },
   { say: 'gd.done', gesture: 'cheer' },
 ];
-const TAB_LABEL: Record<TabKey, 'tab.goals' | 'tab.create' | 'tab.ranks' | 'tab.me'> = { goals: 'tab.goals', create: 'tab.create', ranks: 'tab.ranks', me: 'tab.me' };
+const TAB_LABEL: Record<TabKey, 'tab.goals' | 'tab.learn' | 'tab.ranks' | 'tab.me'> = { goals: 'tab.goals', learn: 'tab.learn', ranks: 'tab.ranks', me: 'tab.me' };
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
@@ -205,8 +205,6 @@ export function startGuide(again = false) {
         const hit = (e.target as Element | null)?.closest('nav.tabbar .tab-btn');
         if (!hit || !hit.classList.contains(tab)) { if (!root.contains(e.target as Node)) { e.stopPropagation(); e.preventDefault(); } return; }
         haptic(10);
-        // Create opens the studio; in the tour the character says what it is instead (the studio stays one tap away).
-        if (tab === 'create') { e.stopPropagation(); e.preventDefault(); }
         if (tapHandler) window.removeEventListener('click', tapHandler, true);
         tapHandler = null;
         root.classList.add('moving');
