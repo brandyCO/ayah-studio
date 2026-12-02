@@ -108,7 +108,7 @@ function replaceScreens(...els: HTMLElement[]) {
   app.append(...els);
 }
 // Screens the phone scrolls itself (going native, phase 4: src/native/screenNative.ts), one at a time as each is ready.
-const NATIVE_SCREENS = new Set(['goals']);
+const NATIVE_SCREENS = new Set(['goals', 'me']);
 let nativeOff: (() => void) | null = null;
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
   if (!NATIVE_SCREENS.has(key) || !(hasPlugin('Screen') || (globalThis as { __screen?: unknown }).__screen)) return;

@@ -9,13 +9,14 @@ const b = await chromium.launch();
 for (const lang of ['en', 'ar']) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await ctx.addInitScript((l) => {
-    for (const [k, v] of Object.entries({ onboarded: '1', tourSeen: '1', guideSeen: '1', hifzGoalAsked: '1', uiLang: l })) localStorage.setItem(k, v);
+    for (const [k, v] of Object.entries({ onboarded: '1', tourSeen: '1', guideSeen: '1', hifzGoalAsked: '1', rankFigure: '0000000000000a', uiLang: l })) localStorage.setItem(k, v);
     window.__errs = []; addEventListener('error', (e) => window.__errs.push(String(e.message)));
   }, lang);
   const p = await ctx.newPage();
   const cdp = await ctx.newCDPSession(p);
-  await p.goto('http://localhost:5199/bench/nscreen.html?to=%23/goals');
-  await p.waitForSelector('.screen-goals', { timeout: 30000 });
+  const route = process.env.ROUTE || 'goals';
+  await p.goto(`http://localhost:5199/bench/nscreen.html?to=%23/${route}`);
+  await p.waitForSelector(`.screen-${route}`, { timeout: 30000 });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
   const t0 = Date.now();
   await p.waitForSelector('.nscreen-mock', { timeout: 30000 });

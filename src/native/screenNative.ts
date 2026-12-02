@@ -15,7 +15,7 @@ import { argb, dpr } from './stage';
 import { sheet, cutOut } from './domPicture';
 
 /** A picture placed on the screen (content px; `pin`: in the bar pinned at the top, `live`: over the blocks). */
-interface Part { id: number; x: number; y: number; w: number; h: number; img?: string; pin?: boolean; live?: boolean }
+interface Part { id: number; x: number; y: number; w: number; h: number; img?: string; pin?: boolean; live?: boolean; z?: number }
 interface Tap { i: number; x: number; y: number; w: number; h: number; r: number; pin: boolean }
 interface ScreenPlugin {
   show(o: { bg: string; w: number; h: number; y: number; top: number; dpr: number; rtl: boolean; parts: Part[]; taps: Tap[] }): Promise<void>;
@@ -71,21 +71,31 @@ function busy(s: HTMLElement) {
   return false;
 }
 
-interface B { el: HTMLElement; pin: boolean; x: number; y: number; w: number; h: number }
-/** The screen's blocks: its children in the flow (the sticky top bar pinned), the fixed tab bar left to the phone's bar. */
+interface B { el: HTMLElement; pin: boolean; x: number; y: number; w: number; h: number; back?: boolean }
+/** The screen's blocks: its children in the flow (a sticky bar pinned; the fixed tab bar is the phone's own). A box
+ *  taller than the screen holding several blocks (a whole profile page) is split: its own box drawn alone as a
+ *  backdrop, what is in it as blocks over it, so a change redraws one card, not the page. */
 function blocksOf(s: HTMLElement): B[] {
   const out: B[] = [];
-  for (const el of s.children as HTMLCollectionOf<HTMLElement>) {
-    const cs = getComputedStyle(el);
-    if (cs.position === 'fixed' || cs.display === 'none') continue;
-    const r = el.getBoundingClientRect();
-    if (r.height < 1) continue;
-    const pin = cs.position === 'sticky';
-    out.push({ el, pin, x: r.left, y: pin ? r.top : r.top + scrollY, w: r.width, h: Math.ceil(r.height) });
-  }
+  const walk = (parent: HTMLElement, depth: number) => {
+    for (const el of parent.children as HTMLCollectionOf<HTMLElement>) {
+      const cs = getComputedStyle(el);
+      if (cs.position === 'fixed' || cs.position === 'absolute' || cs.display === 'none' || cs.display === 'contents') continue;
+      const r = el.getBoundingClientRect();
+      if (r.height < 1) continue;
+      const pin = cs.position === 'sticky';
+      const b: B = { el, pin, x: r.left, y: pin ? r.top : r.top + scrollY, w: r.width, h: Math.ceil(r.height) };
+      const inner = [...el.children].filter((c) => { const k = getComputedStyle(c); return k.position !== 'absolute' && k.position !== 'fixed' && k.display !== 'none'; });
+      if (!pin && depth < 3 && r.height > innerHeight * 1.2 && inner.length >= 2) { out.push({ ...b, back: true }); walk(el, depth + 1); continue; }
+      out.push(b);
+    }
+  };
+  walk(s, 0);
   return out;
 }
 const look = () => { const d = document.documentElement; return `${d.lang}|${d.dir}|${d.dataset.theme}|${d.className}|${innerWidth}|${dpr()}|${matchMedia('(prefers-color-scheme: dark)').matches}`; };
+/** Stacking: a backdrop under what is in it (deeper boxes higher). */
+const zOf = (b: B) => { let d = 0; for (let e = b.el.parentElement; e && !e.classList.contains('screen'); e = e.parentElement) d++; return b.back ? d : d + 0.5; };
 const idOf = (r: Run, el: Element) => { let id = r.ids.get(el); if (id === undefined) { id = r.next++; r.ids.set(el, id); } return id; };
 
 /** The ticking pieces as their own pictures (only those that changed, unless `all`). */
@@ -94,6 +104,7 @@ async function liveParts(r: Run, blocks: B[], all: boolean): Promise<Part[]> {
   const todo: { el: HTMLElement; p: Part; sig: string }[] = [];
   r.lives = [];
   for (const b of blocks) {
+    if (b.back) continue;
     for (const el of b.el.querySelectorAll<HTMLElement>(LIVE)) {
       const er = el.getBoundingClientRect();
       if (er.width < 1 || er.height < 1) continue;
@@ -122,12 +133,12 @@ async function build(first: boolean) {
   const todo: B[] = [];
   const parts: Part[] = [];
   const live = new Set<number>();
-  const sigOf = (b: B) => `${hash(b.el.outerHTML)}|${b.x}|${b.w}|${b.h}|${lk}`;
+  const sigOf = (b: B) => `${hash(b.back ? (b.el.cloneNode(false) as Element).outerHTML : b.el.outerHTML)}|${b.x}|${b.w}|${b.h}|${lk}`;
   for (const b of list) {
     const id = idOf(r, b.el);
     live.add(id);
     const k = r.kept.get(id);
-    if (k && k.sig === sigOf(b)) { if (k.y !== b.y || first) { const pad = b.pin ? 0 : PAD; parts.push({ id, x: b.x, y: b.y - pad, w: b.w, h: b.h + pad * 2, pin: b.pin }); } k.y = b.y; continue; }
+    if (k && k.sig === sigOf(b)) { if (k.y !== b.y || first) { const pad = b.pin ? 0 : PAD; parts.push({ id, x: 0, y: b.y - pad, w: innerWidth, h: b.h + pad * 2, pin: b.pin, z: zOf(b) }); } k.y = b.y; continue; }
     todo.push(b);
   }
   if (todo.length) {
@@ -135,13 +146,17 @@ async function build(first: boolean) {
     lives.forEach((el) => el.classList.add('nscr-live')); // left out of the blocks: drawn on their own
     try {
       // Room above and below each card for its shadow and chunky bottom edge (drawn see-through around it).
-      const sh = await sheet(todo.map((b) => ({ el: b.el, w: b.w, h: b.h + PAD * 2, top: PAD, keep: true, root: b.pin ? { position: 'static', top: 'auto' } : undefined })), sc);
+      // Each drawn across the whole width at its own place in it: what reaches out of its box sideways (a profile's
+      // full-bleed page inside a padded column) is drawn too.
+      const W = innerWidth;
+      const sh = await sheet(todo.map((b) => ({ el: b.el, w: W, h: b.h + PAD * 2, top: PAD, keep: true, shallow: b.back,
+        root: { marginLeft: `${b.x}px`, ...(b.pin ? { position: 'static', top: 'auto' } : {}) } as Partial<CSSStyleDeclaration> })), sc);
       if (run !== r) return null;
       todo.forEach((b, j) => {
         const id = idOf(r, b.el);
         r.kept.set(id, { sig: sigOf(b), y: b.y });
         const pad = b.pin ? 0 : PAD;
-        parts.push({ id, x: b.x, y: b.y - pad, w: b.w, h: b.h + pad * 2, pin: b.pin, img: cutOut(sh, sh.at[j] + PAD - pad, b.w, b.h + pad * 2, sc, 'image/webp').split(',')[1] });
+        parts.push({ id, x: 0, y: b.y - pad, w: W, h: b.h + pad * 2, pin: b.pin, z: zOf(b), img: cutOut(sh, sh.at[j] + PAD - pad, W, b.h + pad * 2, sc, 'image/webp').split(',')[1] });
       });
     } finally { lives.forEach((el) => el.classList.remove('nscr-live')); }
   }
@@ -153,7 +168,8 @@ async function build(first: boolean) {
   r.taps = [];
   const taps: Tap[] = [];
   for (const b of list) {
-    for (const el of b.el.querySelectorAll(TAPPABLE)) {
+    if (b.back) continue;
+    for (const el of [...(b.el.matches(TAPPABLE) ? [b.el] : []), ...b.el.querySelectorAll(TAPPABLE)]) {
       const er = el.getBoundingClientRect();
       if (er.width < 4 || er.height < 4 || (el as HTMLElement).inert) continue;
       taps.push({ i: r.taps.length, x: er.left, y: b.pin ? er.top : er.top + scrollY, w: er.width, h: er.height, r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, pin: b.pin });
@@ -224,7 +240,7 @@ async function giveBack(forget = false) {
 }
 
 // Classes that come and go by themselves (the characters' native hand-over, off-screen pauses, this file's own).
-const OWN = new Set(['nscr-cap', 'nscr-live', 'nat-on', 'anim-off', 'fg-off', 'hop', 'rigging', 'posing', 'cel-off', 'off']);
+const OWN = new Set(['scrolled', 'nscr-cap', 'nscr-live', 'nat-on', 'anim-off', 'fg-off', 'hop', 'rigging', 'posing', 'cel-off', 'off']);
 function meaningful(m: MutationRecord) {
   if (m.type !== 'attributes' || m.attributeName !== 'class') return true;
   const a = new Set((m.oldValue ?? '').split(/\s+/).filter(Boolean)), b = new Set((m.target as Element).classList);

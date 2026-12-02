@@ -76,7 +76,7 @@ async function fontFaces(text: string) {
   return faces.join('');
 }
 
-export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void; keep?: boolean }
+export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void; keep?: boolean; shallow?: boolean }
 // Safari and the iPhone app's web view (no "Safari" in its name).
 const isSafari = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 const breathe = () => new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 300 }) : setTimeout(r, 16)));
@@ -91,7 +91,8 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
   for (const x of list) {
     await breathe();
     x.before?.();
-    const clone = x.el.cloneNode(true) as HTMLElement;
+    // `shallow`: the box alone, without what is in it (a backdrop under parts drawn on their own).
+    const clone = x.el.cloneNode(!x.shallow) as HTMLElement;
     inline(x.el, clone, false);
     clone.style.margin = '0';
     // `keep`: its own rounded corners and shadow (a card drawn whole, screenNative.ts); else a plain rectangle.

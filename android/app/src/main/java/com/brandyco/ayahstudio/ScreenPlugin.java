@@ -114,7 +114,7 @@ public class ScreenPlugin extends Plugin {
                         into.addView(v);
                     }
                     v.setImageBitmap(b);
-                    v.setZ(live ? 2 : 1);
+                    v.setZ(live ? 100 : (float) p.optDouble("z", 1));
                     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(p.optDouble("w"), dpr), px(p.optDouble("h"), dpr));
                     lp.leftMargin = px(p.optDouble("x"), dpr); lp.topMargin = px(p.optDouble("y"), dpr);
                     v.setLayoutParams(lp);
@@ -153,7 +153,7 @@ public class ScreenPlugin extends Plugin {
         d.setColor(0x14000000);
         d.setCornerRadius(t[5] * dpr);
         press.setBackground(d);
-        press.setZ(3);
+        press.setZ(200);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(t[3], dpr), px(t[4], dpr));
         lp.leftMargin = px(t[1], dpr); lp.topMargin = px(t[2], dpr);
         in.addView(press, lp);

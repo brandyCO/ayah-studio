@@ -60,7 +60,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                         into.addSubview(v!)
                     }
                     v!.image = im
-                    v!.layer.zPosition = live ? 2 : 1
+                    v!.layer.zPosition = live ? 100 : (p["z"] == nil ? 1 : num(p["z"]))
                     v!.frame = CGRect(x: num(p["x"]), y: num(p["y"]), width: num(p["w"]), height: num(p["h"]))
                 }
                 done()
@@ -80,7 +80,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         let p = UIView(frame: t.r)
         p.backgroundColor = UIColor(white: 0, alpha: 0.08)
         p.layer.cornerRadius = t.rad
-        p.layer.zPosition = 3
+        p.layer.zPosition = 200
         p.isUserInteractionEnabled = false
         v.addSubview(p)
         press = p
