@@ -31,6 +31,15 @@ public class ExportService extends Service {
 
     /** Set by ExportServicePlugin: called when the user taps Cancel in the notification. */
     static Runnable onCancel = null;
+    /**
+     * Set by ExportServicePlugin.stop() when the guard ends before Android has run onStartCommand (a reciter
+     * download that resumed and paused at once, or a busy main thread). Stopping the service then would end it
+     * before startForeground() and Android closes the whole app (ForegroundServiceDidNotStartInTimeException,
+     * AYAH-STUDIO-A), so the service goes foreground first and then ends itself.
+     */
+    static volatile boolean stopWanted = false;
+    /** startForegroundService() calls whose onStartCommand has not run yet (each must reach startForeground()). */
+    static final java.util.concurrent.atomic.AtomicInteger pending = new java.util.concurrent.atomic.AtomicInteger();
 
     private PowerManager.WakeLock wake;
     private String title = "";
@@ -61,6 +70,13 @@ public class ExportService extends Service {
             Notification n = build(0);
             int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC : 0;
             ServiceCompat.startForeground(this, ID, n, type);
+            if (pending.decrementAndGet() < 0) pending.set(0);
+            if (stopWanted && pending.get() == 0) {
+                stopWanted = false;
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+                stopSelf();
+                return START_NOT_STICKY;
+            }
             if (wake == null) {
                 PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
                 wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ayahstudio:export");
