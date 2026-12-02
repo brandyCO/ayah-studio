@@ -70,6 +70,10 @@
 /* The profile as a full page (owner 2026-11-11): both characters large on a soft sky, details below. */
 dialog.fr-page { position: fixed; inset: 0; z-index: 45; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
   color: var(--fg); background: var(--bg); display: flex; flex-direction: column; overflow: hidden; animation: fr-push .3s cubic-bezier(.2, .8, .2, 1); }
+/* Closed it stays hidden (owner 2026-12-02, "it opens the profile by itself and freezes"): the `display: flex` above beat
+   the browser's own `dialog:not([open]) { display: none }`, so your own profile, built ahead and kept closed in the page
+   (friends.ts prepareMyProfile), covered the screen with no way out (back and ✕ only act on an open page). */
+dialog.fr-page:not([open]) { display: none; }
 dialog.fr-page::backdrop { background: transparent; }
 /* Opened from any board (Marwan 2026-11-24: it rose like a sheet, then filled the screen): one whole page pushed in
    from the side, opaque from the first frame, and pushed back out on close (friends.ts). Compositor only. */

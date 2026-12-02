@@ -159,7 +159,11 @@ export function startGuide(again = false) {
   function close(read = false) {
     if (!open) return;
     open = false;
-    if (read || !required) markSeen(); // finished (or skipped from Settings)
+    if (read || !required) {
+      markSeen(); // finished (or skipped from Settings)
+      // Only now the week's gifts (owner 2026-12-02: onboarding, then the guide, then popups; weekGifts.ts).
+      setTimeout(() => void import('./weekGifts').then((m) => m.maybeWeekGifts()), 2500);
+    }
     if (tapHandler) window.removeEventListener('click', tapHandler, true);
     window.removeEventListener('resize', onResize);
     document.body.classList.remove('guiding', 'tabs-up-guide');
