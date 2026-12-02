@@ -6,6 +6,7 @@ on:
 permissions:
   contents: read
   actions: read
+  actions: read
 jobs:
   install:
     runs-on: ubuntu-latest
@@ -13,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          gh release download apk-latest -R "$GITHUB_REPOSITORY" -p ayah-studio.apk -D new
+          gh run download 46826614206 -R "$GITHUB_REPOSITORY" -n ayah-studio-apk -D new && mv new/*.apk new/ayah-studio.apk
           ls -l new
         env:
           GH_TOKEN: ${{ github.token }}
