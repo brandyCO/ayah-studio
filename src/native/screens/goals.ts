@@ -55,6 +55,25 @@ async function skyNow(): Promise<Sky> {
   return sky;
 }
 const hills = (s: Sky) => svgArt(`hills:${s}`, `<path d="M0 74Q60 46 120 64T240 56T400 64V120H0Z" fill="${SKY[s].hill[0]}"/><path d="M0 96Q70 78 150 90Q200 96 236 88V70Q236 54 258 48Q280 54 280 70V88H290V48L294 36L298 48V88Q340 84 400 92V120H0Z" fill="${SKY[s].hill[1]}"/><path d="M256 42h4v7h-4z" fill="${SKY[s].hill[1]}"/>${s === 'dhuhr' || s === 'asr' ? '' : '<path d="M250 70h4v5h-4zM262 70h4v5h-4zM295 52h2v4h-2z" fill="#ffd88a"/>'}`, 400, 120, '#ff000000', '0 0 400 120');
+// The sun or moon and the stars of each sky, as the page draws them (me.css `.me-hero::before`, `--st`).
+const STARS = [[10, 14, 1.4, 1], [25, 30, 1.1, 0.8], [84, 12, 1.6, 1], [70, 34, 1, 0.6], [46, 8, 1.2, 0.73], [92, 46, 1, 0.6], [58, 22, 1, 0.53], [6, 44, 1.2, 0.67]];
+const stars = (s: Sky) => s === 'isha' || s === 'sleep' || s === 'wake'
+  ? svgArt(`stars:${s}`, STARS.map(([x, y, r, o]) => `<circle cx="${x * 4}" cy="${y * 1.5}" r="${r}" fill="#fff" fill-opacity="${o}"/>`).join(''), 400, 150, '#ffffffff', '0 0 400 150') : Promise.resolve('');
+const SUN: Partial<Record<Sky, [string, string, string, string]>> = { // core, mid, edge, glow
+  fajr: ['#fffbea', '#ffe3a6', '#ffc98a', 'rgba(255,210,160,.5)'], dhuhr: ['#fffbe6', '#ffe27a', '#ffc94a', 'rgba(255,220,120,.45)'],
+  asr: ['#fff6dc', '#ffd27a', '#ffb54a', 'rgba(255,220,120,.45)'], maghrib: ['#fff3d6', '#ffb36a', '#ff8a50', 'rgba(255,220,120,.45)'] };
+/** [art, its top in the card] (70 × 70 with the glow round a 30 px disc). */
+const orb = async (s: Sky): Promise<[string, number]> => {
+  const top = s === 'wake' || s === 'fajr' || s === 'maghrib' ? 34 : s === 'dhuhr' ? 10 : s === 'asr' ? 22 : 12;
+  const sun = SUN[s];
+  const inner = sun
+    ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${sun[3]}"/><stop offset="1" stop-color="${sun[3]}" stop-opacity="0"/></radialGradient><radialGradient id="c"><stop offset=".38" stop-color="${sun[0]}"/><stop offset=".74" stop-color="${sun[1]}"/><stop offset=".92" stop-color="${sun[2]}"/><stop offset="1" stop-color="${sun[2]}" stop-opacity="0"/></radialGradient></defs><circle cx="35" cy="35" r="35" fill="url(#g)"/><circle cx="35" cy="35" r="${s === 'maghrib' ? 17 : 15}" fill="url(#c)"/>`
+    : s === 'sleep'
+      ? '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(240,236,210,.35)"/><stop offset="1" stop-color="rgba(240,236,210,0)"/></radialGradient><radialGradient id="c" cx=".42" cy=".4"><stop offset=".5" stop-color="#fffdf2"/><stop offset=".94" stop-color="#f3eccb"/><stop offset="1" stop-color="#f3eccb" stop-opacity="0"/></radialGradient></defs><circle cx="35" cy="35" r="32" fill="url(#g)"/><circle cx="35" cy="35" r="15" fill="url(#c)"/>'
+      // the crescent: a 30 px circle's light edge (box-shadow -8 4), turned -20°
+      : `<defs><mask id="m"><rect width="70" height="70" fill="#fff"/><circle cx="35" cy="35" r="15" fill="#000"/></mask></defs><g transform="rotate(-20 35 35)"><circle cx="${s === 'wake' ? 30 : 27}" cy="${s === 'wake' ? 38 : 39}" r="15" fill="${s === 'wake' ? '#dfe6ff' : '#ffe7a8'}" mask="url(#m)"/></g>`;
+  return [await svgArt(`orb:${s}`, inner, 70, 70, '#ffffffff', '0 0 70 70'), top - 20];
+};
 const STAR = '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>';
 const LANTERN = '<path d="M9 3h6M12 3v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="6" y="5" width="12" height="15" rx="5" fill="currentColor"/><path d="M9 21h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
 
@@ -96,7 +115,8 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
   const { flame, flameTier } = await import('../../ui/flame');
   const tier = first ? flameTier(1, true) : flameTier(s.days, s.litToday);
   const theme = document.documentElement.dataset.theme ?? '';
-  const [flK, hillK] = await Promise.all([drawn(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66), hills(sky)]);
+  const [flK, hillK, starK, [orbK, orbTop], glowK] = await Promise.all([drawn(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66), hills(sky), stars(sky), orb(sky),
+    svgArt('flame-glow', '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(255,214,140,.55)"/><stop offset="1" stop-color="rgba(255,214,140,0)"/></radialGradient></defs><circle cx="60" cy="60" r="60" fill="url(#g)"/>', 120, 120, '#ffffffff', '0 0 120 120')]);
   const list = needsPace() ? [] : todayGoals();
   const lit = list.filter((g) => g.done >= g.target).length;
   const W = '#ffffffff', dim = '#b3ffffff';
@@ -104,11 +124,14 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
   const code = myFigureCode();
   return colN({ k: 'streak', r: 24, clip: true, p: [14, 16, 16, 16], gap: 8, minH: 150, tap: tp.on(() => { haptic(6); location.hash = '#/me/streak'; }), label: mpt('mp.stOpen'),
     g: { a: 180, s: [[0, SKY[sky].g[0]], [0.55, SKY[sky].g[1]], [1, SKY[sky].g[2]]] }, edge: [5, mix('#ff000000', SKY[sky].g[0], 0.35)] },
+    starK ? { t: 'i', img: starK, abs: [0, 0, 0, 0] } : null,
+    { t: 'i', img: orbK, abs: [orbTop, 76, null, null], w: 70, h: 70 },
     hillK ? { t: 'i', img: hillK, abs: [null, 0, 0, 0], h: 44 } : null,
+    { t: 'i', img: glowK, abs: [-14, null, null, -10], w: 120, h: 120, op: s.litToday || first ? 1 : 0.5 },
     row({ gap: 12, al: 'c' },
       img(flK, 66, 66, { op: first ? 0.55 : 1, anim: first ? 'pulse' : undefined }),
       colN({ grow: 1, gap: 6 },
-        first ? tx(fe('g2.title'), 20, W, { wt: 900 })
+        first ? tx(fe('g2.title'), 18, W, { wt: 900 })
           : row({ gap: 6, al: 'e' }, tx(String(s.days), 34, W, { wt: 900, lh: 38 }), tx(t(s.days === 1 ? 'me.day' : 'me.days'), 16, dim, { wt: 800 })),
         row({ gap: 6 }, ...s.week.map((w, i) => dot(w.state, i))),
         list.length ? tx(t('me.lanternsLit', { n: lit, m: list.length }), 13, dim, { wt: 700 }) : null),
@@ -124,34 +147,46 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
   const [meta, juzOf] = await Promise.all([loadMeta(), surahJuz()]);
   const { hifzAt } = await import('../../data/garden');
   const rows: N[] = [];
-  const line = (k: string, ic: string, title: string, sub: string, hash: string) =>
-    row({ k, gap: 12, p: [10, 12, 10, 12], r: 16, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => { haptic(); location.hash = hash; }), label: title },
-      img(ic, 40),
-      colN({ grow: 1, gap: 2 }, tx(title, 15, L.text, { wt: 800, ln: 2 }), tx(sub, 13, L.muted, { wt: 600, ln: 2 })),
-      tx(lt('learn.ht.go'), 14, L.accent, { wt: 900 }));
+  // As the page's card (hifzToday.css): chunky rows with a coloured picture tile and a filled Go button.
+  const line = (k: string, ic: N | null, title: string, sub: string, hash: string, hc = '#ff17a273', he = '#ff0e7d58', tile = hc) =>
+    row({ k, gap: 12, p: [10, 12, 10, 12], r: 18, bg: L.card, bd: [2, L.line], edge: [4, L.line], tap: tp.on(() => { haptic(); location.hash = hash; }), label: title },
+      colN({ w: 50, h: 50, r: 16, al: 'c', jc: 'c', bg: tile, edge: tile === hc ? [4, '#1f000000'] : undefined }, ic),
+      colN({ grow: 1, gap: 2 }, tx(title, 16, L.text, { wt: 900, ln: 2 }), tx(sub, 13, L.muted, { wt: 700, ln: 1 })),
+      colN({ fit: true, p: [8, 14, 8, 14], r: 12, bg: hc, edge: [3, he] }, tx(lt('learn.ht.go'), 14, '#ffffffff', { wt: 900, ls: 0.4 })));
   const { hifzBadge } = await import('../../ui/hifzBadge');
   for (const tr of reviewSteps().slice(0, 3)) {
     const m = meta[tr.s - 1], tt = tree(tr.s) ?? tr, hz = hifzAt(tt), tier = hz?.tier ?? 0, st = hz ? 'due' : 'locked';
     const k = await drawn(`hz:${tr.s}:${tier}:${st}`, () => hifzBadge(tr.s, tier, 40, st), 40, 40);
-    rows.push(line(`r${tr.s}`, k, lt('learn.reviewOf', { name: surahName(m) }), lt(hz ? 'learn.ht.reviewSub' : 'learn.ht.keepSub'), `#/learn/${tr.s}`));
+    rows.push(line(`r${tr.s}`, img(k, 40), lt('learn.reviewOf', { name: surahName(m) }), lt(hz ? 'learn.ht.reviewSub' : 'learn.ht.keepSub'), `#/learn/${tr.s}`, '#ff2f9be8', '#ff1d76b8', mix(L.card, '#ff2f9be8', 0.14)));
   }
   const ord = pathOrder(pathStart(), juzOf), pos = pathPosition(ord);
-  const book = await iconArt('book', 28, L.accent);
+  const book = await iconArt('book', 28, '#ffffffff');
   if (pos < ord.length) {
     const s = ord[pos], m: SurahMeta = meta[s - 1], learned = tree(s)?.learned ?? 0;
-    rows.push(line(`n${s}`, book, learned >= m.ayahs ? lt('learn.ht.tasmi') : lt('learn.ht.new'),
+    rows.push(line(`n${s}`, img(book, 28), learned >= m.ayahs ? lt('learn.ht.tasmi') : lt('learn.ht.new'),
       learned >= m.ayahs ? surahName(m) : `${surahName(m)} · ${lt('learn.ht.from', { a: learned + 1 })}`, `#/learn/${s}`));
   }
   const target = goalSettings().lessons, done = todayRec().ls ?? 0;
+  const f = target ? Math.min(1, done / target) : 0, met = !!target && done >= target, C = 2 * Math.PI * 16;
+  const ring = await svgArt(`htring:${Math.round(f * 100)}:${met}`, `<circle cx="18" cy="18" r="16" fill="${met ? '#4caf2a' : 'none'}" stroke="rgba(76,175,42,.18)" stroke-width="4"/>`
+    + (met ? '' : `<circle cx="18" cy="18" r="16" fill="none" stroke="#4caf2a" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}" transform="rotate(-90 18 18)"/>`), 40, 40, '#ff4caf2a', '0 0 36 36');
+  const [tgt, arrow] = await Promise.all([
+    svgArt('hg:target', '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/>', 28, 28, '#ffffffff'),
+    svgArt('hg:arrow', '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>', 20, 20, '#ff17a273')]);
+  const { hifzAsked } = await import('../../data/hifzGoal');
   return card(L, { k: 'hifz' },
-    row({ gap: 10 },
+    row({ gap: 12 },
+      colN({ w: 40, h: 40, al: 'c', jc: 'c' }, img(ring, 40, 40, { abs: [0, 0, 0, 0] }), tx(String(done), 11, met ? '#ffffffff' : '#ff3b8f1f', { wt: 900 })),
       colN({ grow: 1, gap: 2 }, tx(lt('learn.ht.title'), 19, L.text, { wt: 900 }),
-        tx(target ? lt('learn.dayAria', { n: done, of: target }) : rows.length ? lt('learn.ht.reviewFirst') : lt('learn.ht.done'), 13, L.muted, { wt: 600 })),
+        tx(rows.length ? lt('learn.ht.reviewFirst') : lt('learn.ht.done'), 13, L.muted, { wt: 600 })),
       chip(L, lt('learn.ht.path'), tp.on(() => { haptic(); location.hash = '#/learn'; }))),
-    target ? bar(L, done / target, L.accent, 8) : null,
     ...rows,
-    row({ gap: 10, p: [10, 12, 10, 12], r: 16, bg: alpha(L.accent, 0.12), tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') },
-      tx(lt('learn.hg.title'), 15, L.accent, { wt: 900, grow: 1 }), tx('›', 20, L.accent, { wt: 900 })));
+    // The goal as one catchy button (as on the page: green gradient, its icon tile, a white arrow disc).
+    row({ k: 'goal', gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 135, s: [[0, '#ff4caf2a'], [0.55, '#ff17a273'], [1, '#ff12a594']] }, edge: [5, '#ff2f7d1a'], clip: true,
+      tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') },
+      colN({ w: 50, h: 50, r: 16, al: 'c', jc: 'c', bg: '#2effffff', edge: [3, '#1f000000'], anim: hifzAsked() ? undefined : 'pulse' }, img(tgt, 28)),
+      colN({ grow: 1, gap: 2 }, tx(lt('learn.hg.title'), 17, '#ffffffff', { wt: 900 }), tx(lt('learn.hg.firstSub'), 13, '#ebffffff', { wt: 700, lh: 18 })),
+      colN({ w: 34, h: 34, r: 17, al: 'c', jc: 'c', bg: '#ffffffff' }, img(arrow, 20))));
 }
 
 // —— badges earned, waiting for their Claim ——
