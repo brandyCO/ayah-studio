@@ -11,7 +11,12 @@ const KINDS: [string, { fast?: boolean; own?: string }][] = [
 ];
 const live = new Map<HTMLDialogElement, () => void>();
 
+let stamp = 0;
 function check() {
+  for (const d of document.querySelectorAll<HTMLDialogElement>('dialog')) {
+    if (d.open && !d.dataset.nuiAt) d.dataset.nuiAt = String(++stamp);
+    else if (!d.open && d.dataset.nuiAt) delete d.dataset.nuiAt;
+  }
   for (const [d, off] of live) if (!d.isConnected || !d.open) { off(); live.delete(d); }
   for (const [sel, o] of KINDS) for (const d of document.querySelectorAll<HTMLDialogElement>(`${sel}[open]`)) {
     if (live.has(d) || d.classList.contains('sheet')) continue;

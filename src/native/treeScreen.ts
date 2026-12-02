@@ -18,13 +18,17 @@ export interface TreePlan {
   quiet?: string;
   /** The screen scrolls inside this element (a full-screen dialog), not the document. */
   box?: HTMLElement;
+  /** Only this element is the scrolling body (one pane of several), not the whole screen. */
+  body?: string;
   /** Redrawn quickly after a change (a counter tapped many times a second). */
   fast?: boolean;
 }
 
 const busyOf = (s: HTMLElement) => !s.isConnected || s.classList.contains('screen-kept') || s.classList.contains('screen-warm') || s.inert
   || (s instanceof HTMLDialogElement && !s.open)
-  || [...document.querySelectorAll('dialog[open]:not(.nscr-skip)')].some((d) => d !== s && !d.contains(s) && !s.contains(d));
+  || [...document.querySelectorAll<HTMLElement>('dialog[open]:not(.nscr-skip)')].some((d) => d !== s && !d.contains(s) && !s.contains(d) && !under(d, s));
+/** A dialog opened before this dialog lies under it (dialogNative.ts stamps each dialog when it first sees it open). */
+const under = (d: HTMLElement, s: HTMLElement) => s instanceof HTMLDialogElement && !!d.dataset.nuiAt && !!s.dataset.nuiAt && Number(d.dataset.nuiAt) < Number(s.dataset.nuiAt);
 
 /** The tab bar's top (the body ends there), in viewport px. */
 function tabTop(): number {
@@ -99,8 +103,9 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
       const vx = vr ? vr.left : 0, vy = vr ? vr.top : 0, vw = vr ? box!.clientWidth : innerWidth;
       const docH = box ? box.scrollHeight : Math.max(document.documentElement.scrollHeight, screen.getBoundingClientRect().bottom + scrollY);
       const bodyH = box ? box.clientHeight : tabTop();
-      const body = await mirror(wrapOf(box ?? screen), { x: vx, y: vy - sY() + scrollY, w: vw, h: docH, skip });
-      if (box) body.n.kids = body.n.kids?.[0]?.kids ?? []; // the box's own fill is the surface's background
+      const only = plan.body ? (box ?? screen).querySelector<HTMLElement>(plan.body) : null;
+      const body = await mirror(wrapOf(only ?? box ?? screen), { x: vx, y: vy - sY() + scrollY, w: vw, h: docH, skip });
+      if (box && !only) body.n.kids = body.n.kids?.[0]?.kids ?? []; // the box's own fill is the surface's background
       if (gone) return;
       const sig = JSON.stringify(body.n);
       if (busyOf(screen)) { await stepAside(); return; }
@@ -161,6 +166,10 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
   if (box) box.classList.add('nui-dlg');
   const onShown = () => soon(40), onHidden = () => void stepAside();
   screen.addEventListener('screen-shown', onShown);
+  // A card that fades or slides in is mirrored again once it has arrived (caught at opacity 0 otherwise).
+  const onSettled = (e: Event) => { if (!quiet(e.target as Node)) soon(30); };
+  screen.addEventListener('animationend', onSettled);
+  screen.addEventListener('transitionend', onSettled);
   screen.addEventListener('screen-hidden', onHidden);
   // The page scrolled by itself (a jump to a step): the phone goes there too.
   const onScroll = () => {
@@ -177,6 +186,7 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
     mo.disconnect(); dlg.disconnect(); clearTimeout(t);
     (box ?? window).removeEventListener('scroll', onScroll); removeEventListener('resize', onResize);
     screen.removeEventListener('screen-shown', onShown); screen.removeEventListener('screen-hidden', onHidden);
+    screen.removeEventListener('animationend', onSettled); screen.removeEventListener('transitionend', onSettled);
     offs.forEach((h) => h.remove());
     document.documentElement.classList.remove('nui-screen');
     for (const sid of [sidBody, sidTop, sidDock]) void Ui.gone({ sid }).catch(() => {});
