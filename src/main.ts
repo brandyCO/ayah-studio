@@ -112,7 +112,7 @@ function replaceScreens(...els: HTMLElement[]) {
 const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'season', 'hadith', 'kids']);
 // Read from the page's own layout as native trees (src/native/treeScreen.ts): Goals, Me and its pages, News, Notifications,
 // the season, a hadith, the Kids home (owner 2026-12-02: "any screen"); characters stay the stage's.
-const TREE = (k: string) => k.startsWith('me:') || k === 'news' || k === 'notifications' || k === 'season' || k === 'hadith' || k === 'kids';
+const TREE = (k: string) => k.startsWith('me:') || k === 'season' || k === 'hadith' || k === 'kids';
 const OWN = { own: '.fg-actor', quiet: '.fg-actor, .fg-lay, .flame, .chest, .sparks, canvas' };
 let nativeOff: (() => void) | null = null;
 // Screens laid out by the phone from the app's own data (docs/native.md): the router builds no web screen for them.
@@ -120,6 +120,8 @@ const KIT = () => hasPlugin('NativeUi') || !!(globalThis as { __nui?: unknown })
 const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement): () => void }>> = {
   goals: () => import('./native/screens/goals'),
   me: () => import('./native/screens/profile'),
+  news: () => import('./native/screens/news'),
+  notifications: () => import('./native/screens/notifications'),
 };
 const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
@@ -270,12 +272,12 @@ async function route() {
     } else if (view === 'ranks' || ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a)) {
       c = await (await import('./ui/ranks')).ranksRoute(screen, view, a);
     } else if (view === 'news') {
-      c = await (await import('./ui/news')).showNews(screen);
+      { const b = builder('news'); c = b ? (await b()).mount(screen) : await (await import('./ui/news')).showNews(screen); }
     } else if (view === 'hadith') {
       // A prayer notification's hadith (#/hadith/{id}) or My hadiths (#/hadith).
       c = await (await import('./ui/hadith')).showHadith(screen, Number(a) || 0);
     } else if (view === 'notifications') {
-      c = await (await import('./ui/notifications')).showNotifications(screen);
+      { const b = builder('notifications'); c = b ? (await b()).mount(screen) : await (await import('./ui/notifications')).showNotifications(screen); }
     } else if (view === 'drafts') {
       const { showDrafts } = await import('./ui/drafts');
       c = await showDrafts(screen);

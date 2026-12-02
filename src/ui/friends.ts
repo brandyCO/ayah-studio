@@ -648,7 +648,7 @@ export async function friendDayMoment(list: Friend[]) {
 /** Challenge a friend in a good deed (src/ui/challenges.ts). */
 let chLabel = 'Challenge';
 void import('../i18n/challenges').then((m) => { chLabel = m.clt('cl.challenge'); });
-function challenge(pid: string | null | undefined, name: string, after?: () => void) {
+export function challenge(pid: string | null | undefined, name: string, after?: () => void) {
   if (!pid) return;
   haptic(8);
   void import('./challenges').then((m) => m.openChallengePicker({ pid, name }, after));
@@ -781,16 +781,17 @@ export function featLabel(f: Feat, meta: SurahMeta[] | null): string {
 }
 const FEAT_IC: Record<Feat['kind'], string> = { streak: 'flame', level: 'star', surah: 'book', juz: 'book', khatm: 'trophy' };
 /** A milestone's premium icon: the theme's own streak flame, a level shield with its number, the mushaf, a trophy. */
-const featArt = (f: Feat, size: number): HTMLElement => f.kind === 'level' ? levelIcon(f.n, size)
+export const featArt = (f: Feat, size: number): HTMLElement => f.kind === 'level' ? levelIcon(f.n, size)
   : f.kind === 'khatm' ? h('span', { class: 'rich-ic' }, trophy(1, size)) : richIcon(FEAT_IC[f.kind], size);
-function ago(at: string) {
+export function ago(at: string) {
   const s = Math.max(0, (Date.now() - Date.parse(at)) / 1000);
   return s < 60 ? ft('fn.now') : s < 3600 ? ft('fn.min', { n: Math.floor(s / 60) }) : s < 86400 ? ft('fn.h', { n: Math.floor(s / 3600) }) : ft('fn.d', { n: Math.floor(s / 86400) });
 }
 /** The feed (News page): milestones of friends, of people you follow and of readers near you, newest first, each with one
  *  MashaAllah; chips narrow it. Then mine that others cheered. */
-type FeedRow = FriendFeat & { scope: 'friend' | 'follow' | 'near' };
-let feedFilter: 'all' | FeedRow['scope'] = 'all';
+export type FeedRow = FriendFeat & { scope: 'friend' | 'follow' | 'near' };
+export let feedFilter: 'all' | FeedRow['scope'] = 'all';
+export const setFeedFilter = (k: typeof feedFilter) => { feedFilter = k; };
 function news(feats: Feats | null, meta: SurahMeta[] | null, near: NearFeat[] | null): HTMLElement | string {
   const all: FeedRow[] = [...(feats?.friends ?? []).map((f) => ({ ...f, scope: 'friend' as const })), ...(near ?? [])]
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
