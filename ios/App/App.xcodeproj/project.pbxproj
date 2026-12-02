@@ -21,6 +21,7 @@
 		51D4B8DC668ACA3DC121CF1B /* AyahBridgeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8078DCA2FD09D19338C8145C /* AyahBridgeViewController.swift */; };
 		5A97F316D8AE2CE208FACC07 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 522C95336D9E3012DB65A3EA /* PrivacyInfo.xcprivacy */; };
 		66BEEC21E4EE01FA07BBA5B7 /* HapticPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C653A83206BF49C20251EAF /* HapticPlugin.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* StagePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F60718293A4B5C6D /* StagePlugin.swift */; };
 		94628D6A4474D1F3055ECBFD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2C58A50368BFED8C1AF6F1DA /* InfoPlist.strings */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		B10C2162F66C38E2708998A6 /* ExportServicePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D2CD1614A5B7E7D292EBBB5 /* ExportServicePlugin.swift */; };
@@ -97,6 +98,7 @@
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 		9C653A83206BF49C20251EAF /* HapticPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HapticPlugin.swift; sourceTree = "<group>"; };
+		B2C3D4E5F60718293A4B5C6D /* StagePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StagePlugin.swift; sourceTree = "<group>"; };
 		A4634AF2739D5A353EFF62F6 /* sq */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = sq; path = sq.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		B0E2E592E2CC6F03BEE545DD /* ur */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ur; path = ur.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C2D047E6377A1611012F9B0D /* ko */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -210,6 +212,7 @@
 				022500F288BCD0E3FFB4E261 /* App.entitlements */,
 				2C58A50368BFED8C1AF6F1DA /* InfoPlist.strings */,
 				9C653A83206BF49C20251EAF /* HapticPlugin.swift */,
+				B2C3D4E5F60718293A4B5C6D /* StagePlugin.swift */,
 				C8D2A991E76DE85492D96595 /* LaunchPlugin.swift */,
 				F6B421CD4268674ACF557F17 /* opening.webp */,
 				B951937CD05E268A3A33E17A /* DailyPlugin.swift */,
@@ -383,6 +386,7 @@
 				B10C2162F66C38E2708998A6 /* ExportServicePlugin.swift in Sources */,
 				03CB584A04C84F86795AC439 /* SpeechPlugin.swift in Sources */,
 				66BEEC21E4EE01FA07BBA5B7 /* HapticPlugin.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* StagePlugin.swift in Sources */,
 				F995398F8D3F811D6DFABAC1 /* LaunchPlugin.swift in Sources */,
 				5AFCE67B136E3C3060635DD6 /* DailyPlugin.swift in Sources */,
 			);

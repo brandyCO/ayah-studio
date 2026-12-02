@@ -1,9 +1,8 @@
-// The native player's picture worker (Android, owner 2026-12-01 "make the animations and characters native"): draws a
+// The native player's parts (Android and iPhone, owner 2026-12-01 "make the animations and characters native"): draws a
 // character's parts once, from its vector shapes, at the phone's exact pixel size (folkDraw.ts, the same drawing the
-// path people use) and hands each one over as a PNG for Android to keep as a bitmap. Nothing here touches the page.
-// Besides the parts folkDraw cuts (body, head, eyes, held in front, the raised and the waving arm) it draws a body with
-// its arms taken off (a feeling's jointed arms replace them) and the small drawings of the feelings' arms (hands,
-// wrists, the arms that stay at rest, the cloth a sleeve's shade lies on).
+// bendy player uses) and hands each one over as a PNG for the phone to keep as a bitmap: body (with the arms and the
+// armless one the rubber arms join), head per face, eyes in layers, what is held in front. Runs in a worker on Android,
+// on the page on the iPhone (WebKit workers that draw are not trusted).
 import { pieces, type Pose } from '../ui/folkDraw';
 import type { Xp } from '../ui/figure';
 import type { EyesPart, Part, Piece } from '../ui/folkPlay';

@@ -2803,17 +2803,20 @@ duas/reflections section in Me.
       Kids path 57 fps at 12×; stickers 60 fps at 6×, 44 fps at 12× while all eight are drawn, no long task.
       Video: Automater `cute-redesign/characters-bendy-60fps.mp4`. PR #371
 
-- [ ] M36 Native stage, Android (owner 2026-12-01, "can't we make the animations and characters native?"; Android only,
-      first onboarding + the streak moment): `StageView.java` (one see-through view over the WebView, never takes a touch,
-      draws only while something moves) with `StageFigure.java` (the user's character) and `StageFlame.java` (the streak
-      flame, `flatFire.ts` line for line); `StagePlugin.java` (`Stage`). The page keeps an empty place (`.fg-ph`) and
-      `src/native/stageActor.ts` (the same Actor API) hands over parts drawn once by `stageBuild.ts` (folkDraw, PNG at the
-      phone's pixel size, kept per look + size) and each feeling as numbers from rig.ts / figure.ts (body springs, jointed
-      arm nodes on the arm's clock, show steps, sleeve shade masks); the idle loops (breath, sway, shadow, blinks, glances)
-      are figure.css's keyframes in Java. Onboarding (`onboard.ts`) and `streakMoment.ts` use it when `stageOn()`
-      (feature `nativeAnim`, Device check → Native animations). Check in a browser: `bench/stage.html` (StageFigure.java
-      mirrored on a canvas, fed by the page's real calls, beside the web actor; `__ready(g)`, `__freeze(g, t)`). Waits on
-      the owner: one test APK build and his phone
+- [ ] M36 Native stage, Android + iPhone (owner 2026-12-01, "can't we make the animations and characters native?";
+      2026-12-02 "Do that": characters everywhere, full-screen moments and their effects, no art redrawn; the mushaf, the
+      Studio engine and plain screens stay web). Step 1 (built): the bendy character on a native see-through layer over
+      the WebView that never takes a touch and draws only while something moves — Android `StageView.java` +
+      `StageBendy.java` (a line-for-line port of bendy.ts `Bendy`: springs, body curve and cape by `drawBitmapMesh`, head,
+      layered eyes, hose arms, hands, smears) + `StageFlame.java`; iPhone `ios/App/App/StagePlugin.swift` (the same in Core
+      Graphics, CADisplayLink). Plugin `Stage`. The page keeps an empty place (`.fg-ph`) and `src/native/stageActor.ts`
+      (the same Actor API) hands over parts drawn once by `stageBuild.ts` (PNG at the phone's pixel size; worker on
+      Android, page on iPhone) and each move as a track: `bendyStage.ts`'s wants sampled at 60 Hz (`TRACK_F` 28 numbers a
+      frame), sent once per move; idle breath, blinks and glances are worked out natively. Onboarding and the streak
+      moment use it when `stageOn()` (feature `nativeAnim`, Device check → Native animations, with Play buttons). Check in
+      a browser: `bench/nstage.html` (the native player mirrored with bendy.ts beside the page's actor; `__ready()`,
+      `__play(g)`). Waits on the owner: a test APK + TestFlight build and his phones. Next: characters on every screen
+      (podium and profiles first), then the moments and their effects
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").

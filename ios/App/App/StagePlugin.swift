@@ -1,0 +1,1077 @@
+import UIKit
+import QuartzCore
+import Capacitor
+
+// The native stage on the iPhone (owner 2026-12-02: "make characters and everything that is engine heavy native … so it
+// can be drawn on home processor"): the same as Android's StagePlugin / StageView / StageBendy / StageFlame (Java), line
+// for line, drawn with Core Graphics on a see-through view over the web view. The page leaves an empty place for each
+// character or flame (src/native/stage.ts) and hands over its pictures once (PNG at the phone's pixel size) and each move
+// as a track of numbers (src/native/stageActor.ts `trackOf`). It never takes a touch.
+
+// ---------- easing (StageEase.java)
+struct StageEase {
+    let ax, bx, cx, ay, by, cy: CGFloat
+    init(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat) {
+        let cx = 3 * x1, bx = 3 * (x2 - x1) - cx, cy = 3 * y1, by = 3 * (y2 - y1) - cy
+        self.cx = cx; self.bx = bx; self.ax = 1 - cx - bx; self.cy = cy; self.by = by; self.ay = 1 - cy - by
+    }
+    func at(_ x: CGFloat) -> CGFloat {
+        if x <= 0 || x >= 1 { return x }
+        var t = x
+        for _ in 0..<6 {
+            let X = ((ax * t + bx) * t + cx) * t - x, d = (3 * ax * t + 2 * bx) * t + cx
+            if abs(d) < 1e-6 { break }
+            t -= X / d
+        }
+        t = max(0, min(1, t))
+        return ((ay * t + by) * t + cy) * t
+    }
+    static let IN = StageEase(0.42, 0, 1, 1)
+    static let SLIDE = StageEase(0.2, 0.9, 0.3, 1.15)
+    static func clamp(_ v: CGFloat) -> CGFloat { v < 0 ? 0 : v > 1 ? 1 : v }
+}
+
+/// A colour from "#rrggbb" or "#aarrggbb" (stage.ts `argb`).
+func stageColor(_ s: String?, _ def: UIColor) -> CGColor {
+    guard var h = s, h.hasPrefix("#") else { return def.cgColor }
+    h.removeFirst()
+    guard let v = UInt64(h, radix: 16) else { return def.cgColor }
+    let a: CGFloat, r: CGFloat, g: CGFloat, b: CGFloat
+    if h.count == 8 { a = CGFloat((v >> 24) & 255) / 255; r = CGFloat((v >> 16) & 255) / 255; g = CGFloat((v >> 8) & 255) / 255; b = CGFloat(v & 255) / 255 }
+    else if h.count == 6 { a = 1; r = CGFloat((v >> 16) & 255) / 255; g = CGFloat((v >> 8) & 255) / 255; b = CGFloat(v & 255) / 255 }
+    else { return def.cgColor }
+    return UIColor(red: r, green: g, blue: b, alpha: a).cgColor
+}
+
+func num(_ v: Any?, _ def: CGFloat = 0) -> CGFloat {
+    if let n = v as? NSNumber { return CGFloat(truncating: n) }
+    if let d = v as? Double { return CGFloat(d) }
+    return def
+}
+
+/// Draws `im` over `r` in a context whose y runs down (a UIKit view, or a bitmap set up the same way).
+func stageImage(_ c: CGContext, _ im: CGImage, _ r: CGRect) {
+    c.saveGState()
+    c.translateBy(x: r.minX, y: r.maxY)
+    c.scaleBy(x: 1, y: -1)
+    c.draw(im, in: CGRect(x: 0, y: 0, width: r.width, height: r.height))
+    c.restoreGState()
+}
+
+// ---------- the pictures (src/native/stageBuild.ts)
+final class StagePart { var bm: CGImage; var x, y, w, h: CGFloat
+    init(bm: CGImage, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat) { self.bm = bm; self.x = x; self.y = y; self.w = w; self.h = h }
+    var rect: CGRect { CGRect(x: x, y: y, width: w, height: h) }
+}
+final class StageEyes { var whole, white, pupil, lid: StagePart?; var blink = true; var cx: CGFloat = 0, cy: CGFloat = 0, sx: CGFloat = 1, sy: CGFloat = 1 }
+
+enum StageRead {
+    /// A PNG decoded now (off the main thread), so the first frame that draws it does not.
+    static func image(_ b64: String) -> CGImage? {
+        guard let data = Data(base64Encoded: b64), let ui = UIImage(data: data), let cg = ui.cgImage else { return nil }
+        let w = cg.width, h = cg.height
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return cg }
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return ctx.makeImage() ?? cg
+    }
+    static func part(_ o: [String: Any]?) -> StagePart? {
+        guard let o = o, let png = o["png"] as? String, !png.isEmpty, let bm = image(png) else { return nil }
+        return StagePart(bm: bm, x: num(o["x"]), y: num(o["y"]), w: num(o["w"]), h: num(o["h"]))
+    }
+    static func read(_ key: String, _ o: [String: Any]?) -> AnyObject? {
+        if !key.hasPrefix("e|") { return part(o) }
+        guard let o = o else { return nil }
+        let e = StageEyes()
+        e.whole = part(o["whole"] as? [String: Any]); e.white = part(o["white"] as? [String: Any])
+        e.pupil = part(o["pupil"] as? [String: Any]); e.lid = part(o["lid"] as? [String: Any])
+        e.blink = (o["blink"] as? Bool) ?? true
+        if let c = o["c"] as? [Any], c.count > 1 { e.cx = num(c[0]); e.cy = num(c[1]) }
+        if let s = o["s"] as? [Any], s.count > 1 { e.sx = num(s[0]); e.sy = num(s[1]) }
+        return e
+    }
+}
+
+// ---------- the moves (stageActor.ts `trackOf`)
+final class StageTrack { var n = 1; var d: [CGFloat] = []; var faces: [String] = [""] }
+let TRACK_F = 28
+let TRACK_NUL: CGFloat = 9999
+let TRACK_SHAPES = ["fist", "open", "cup", "point", "thumb", "raise", "palm", "wave"]
+
+struct StageWant {
+    var lift: CGFloat = 0, sq: CGFloat = 1, bulge: CGFloat = 0, bend: CGFloat = 0, hip: CGFloat = 0, tilt: CGFloat = 0, dip: CGFloat = 0
+    var snap: CGFloat = 1, arm: CGFloat = 1, wob: CGFloat = 1, lookX: CGFloat = 0
+    var hands: [CGPoint?] = [nil, nil], open = [false, false], at: [CGPoint?] = [nil, nil], el: [CGPoint?] = [nil, nil]
+    var shape: [String?] = [nil, nil]
+    var face = ""
+    mutating func frame(_ t: StageTrack, _ i0: Int) {
+        let i = max(0, min(t.n - 1, i0)), o = i * TRACK_F, d = t.d
+        guard o + TRACK_F <= d.count else { self = StageWant(); return }
+        lift = d[o]; sq = d[o + 1]; bulge = d[o + 2]; bend = d[o + 3]; hip = d[o + 4]; tilt = d[o + 5]; dip = d[o + 6]
+        snap = d[o + 7]; arm = d[o + 8]; wob = d[o + 9]
+        for j in 0..<2 {
+            hands[j] = d[o + 10 + 2 * j] == TRACK_NUL ? nil : CGPoint(x: d[o + 10 + 2 * j], y: d[o + 11 + 2 * j])
+            open[j] = d[o + 14 + j] != 0
+            at[j] = d[o + 16 + 2 * j] == TRACK_NUL ? nil : CGPoint(x: d[o + 16 + 2 * j], y: d[o + 17 + 2 * j])
+            el[j] = d[o + 20 + 2 * j] == TRACK_NUL ? nil : CGPoint(x: d[o + 20 + 2 * j], y: d[o + 21 + 2 * j])
+            let s = Int(d[o + 24 + j])
+            shape[j] = s >= 0 && s < TRACK_SHAPES.count ? TRACK_SHAPES[s] : nil
+        }
+        let fi = Int(d[o + 26])
+        face = fi >= 0 && fi < t.faces.count ? t.faces[fi] : ""
+        lookX = d[o + 27]
+    }
+}
+
+final class StageSpring {
+    var x: CGFloat, v: CGFloat = 0, k: CGFloat, c: CGFloat
+    init(_ x: CGFloat, _ k: CGFloat, _ c: CGFloat) { self.x = x; self.k = k; self.c = c }
+    func step(_ target: CGFloat, _ dt: CGFloat) { v += (k * (target - x) - c * v) * dt; x += v * dt }
+}
+
+struct StageRig {
+    var kid = false, cape = false
+    var sh: [CGPoint] = [.zero, .zero], rest: [CGPoint] = [.zero, .zero]
+    var len: CGFloat = 60, w: CGFloat = 20, ws: CGFloat = 24, r: CGFloat = 13
+    var face: [CGFloat]? = nil
+    var sleeve: CGColor = UIColor.white.cgColor, shade: CGColor = UIColor.lightGray.cgColor
+    var skin: CGColor = UIColor.brown.cgColor, skinD: CGColor = UIColor(white: 0, alpha: 0.18).cgColor
+    init(_ o: [String: Any]) {
+        kid = (o["kid"] as? Bool) ?? false; cape = (o["cape"] as? Bool) ?? false
+        let pt = { (a: Any?) -> CGPoint in let v = a as? [Any] ?? []; return CGPoint(x: num(v.first), y: num(v.count > 1 ? v[1] : nil)) }
+        let s = o["sh"] as? [Any] ?? [], r0 = o["rest"] as? [Any] ?? []
+        for i in 0..<2 { sh[i] = pt(i < s.count ? s[i] : nil); rest[i] = pt(i < r0.count ? r0[i] : nil) }
+        if let f = o["face"] as? [Any], f.count > 2 { face = [num(f[0]), num(f[1]), num(f[2])] }
+        len = num(o["len"], 60); w = num(o["w"], 20); ws = num(o["ws"], 24); r = num(o["r"], 13)
+        sleeve = stageColor(o["sleeve"] as? String, .white); shade = stageColor(o["shade"] as? String, .lightGray)
+        skin = stageColor(o["skin"] as? String, .brown); skinD = stageColor(o["skinD"] as? String, UIColor(white: 0, alpha: 0.18))
+    }
+}
+
+// ---------- the bendy character (StageBendy.java, src/ui/bendy.ts)
+final class StageBendy {
+    private weak var stage: StageView?
+    private let scope: String
+    let R: StageRig
+    private let bold: Bool
+    private let free: [Bool]
+    private let fk, fdamp, fbend, farms, fhead: CGFloat
+    private let lift, sq, bulge, bend, hip, tilt, hx, hy, hs, dip: StageSpring
+    private var hands: [[StageSpring]] = []
+    private var elw: [StageSpring] = []
+    private var elT: [CGPoint?] = [nil, nil]
+    private var shape: [String?] = [nil, nil]
+    private var open = [false, false]
+    private var ao: CGFloat = 0
+    private var look = CGPoint.zero
+    private let neck: CGPoint
+    private var t: CGFloat
+    private var face = ""
+    private let headC: [CGFloat]?
+    private var hL: [CGFloat] = [1, 0, 0, 1]
+    private let BASE: CGFloat = 250
+    private var cur: StageTrack?; private var curAt: Double = 0
+    private var faceO: String?; private var faceTill: Double = 0
+    private var w = StageWant()
+
+    var x: CGFloat = 0, y: CGFloat = 0, wd: CGFloat = 0
+    var placed = false
+    private var slide: CGFloat = 0, slideAt: Double = 0, slideMs: CGFloat = 0, slideDelay: CGFloat = 0
+    private var leaving = false, leaveDx: CGFloat = 0, leaveAt: Double = 0, leaveMs: CGFloat = 1
+    private var readyAt: Double = 0, last: Double = 0
+    private var alpha: CGFloat = 1
+    private var M: [CGFloat] = [1, 0, 0, 1, 0, 0]
+
+    init(stage: StageView, scope: String, rig: StageRig, feel: [CGFloat], bold: Bool, hold: String, phase: CGFloat) {
+        self.stage = stage; self.scope = scope + "|"; self.R = rig; self.bold = bold
+        fk = feel[0]; fdamp = feel[1]; fbend = feel[2]; farms = feel[3]; fhead = feel[4]
+        free = hold == "two" ? [false, false] : hold == "one" ? [true, false] : [true, true]
+        t = phase
+        let k = fk, c = fdamp
+        dip = StageSpring(0, 200 * k, 15 * c)
+        elw = [StageSpring(0, 220, 26), StageSpring(0, 220, 26)]
+        lift = StageSpring(0, 900 * k, 40 * c); sq = StageSpring(1, 520 * k, 15 * c); bulge = StageSpring(0, 420 * k, 14 * c)
+        bend = StageSpring(0, 160 * k, 11 * c); hip = StageSpring(0, 200 * k, 12 * c); tilt = StageSpring(0, 140 * k, 10 * c)
+        neck = CGPoint(x: 100, y: rig.kid ? 147.2 : 125)
+        hx = StageSpring(neck.x, 380 * k, 15 * c); hy = StageSpring(neck.y, 380 * k, 15 * c); hs = StageSpring(1, 300 * k, 9 * c)
+        hands = (0..<2).map { i in [StageSpring(rig.rest[i].x, 150 * k, 10.5 * c), StageSpring(rig.rest[i].y, 150 * k, 10.5 * c)] }
+        if let f = rig.face { headC = [f[0] - neck.x, f[1] - neck.y, f[2]] } else { headC = nil }
+    }
+
+    private func lib(_ k: String) -> AnyObject? { stage?.lib[scope + k] }
+    private func P(_ k: String) -> StagePart? { lib(k) as? StagePart }
+    private func E(_ k: String) -> StageEyes? { lib(k) as? StageEyes }
+    private func has(_ k: String) -> Bool { stage?.lib.keys.contains(scope + k) ?? false }
+    private func rest() -> StagePart? { P("b|") }
+    private func body() -> StagePart? { !free[0] && !free[1] ? nil : P(free[1] ? "b|wave" : "b|one") }
+    private func ready() -> Bool { has("b|") && P("h|") != nil && has("e|") }
+
+    func show(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ dx: CGFloat, _ delay: CGFloat, _ ms: CGFloat, _ now: Double) {
+        self.x = x; self.y = y; self.wd = w; placed = true
+        slide = dx; slideDelay = delay; slideMs = ms; slideAt = now
+    }
+    func move(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) { self.x = x; self.y = y; self.wd = w }
+    func hide(_ dx: CGFloat, _ ms: CGFloat, _ now: Double) { leaving = true; leaveDx = dx; leaveMs = max(1, ms); leaveAt = now }
+    func gone(_ now: Double) -> Bool { leaving && CGFloat(now - leaveAt) >= leaveMs }
+    func changed() { eyeCache.removeAll() }
+
+    func act(_ a: String, _ o: [String: Any], _ now: Double) {
+        switch a {
+        case "play":
+            if let tr = lib("t|" + ((o["key"] as? String) ?? "")) as? StageTrack { cur = tr; curAt = now }
+        case "face":
+            let k = (o["key"] as? String) ?? ""
+            if k.isEmpty { faceO = nil } else { faceO = k; faceTill = now + Double(num(o["ms"], 1600)) }
+        case "stop": cur = nil
+        default: break
+        }
+    }
+
+    // The moment's wants (bendyStage.ts `want()`).
+    private func want(_ now: Double) {
+        if let c = cur {
+            let i = Int((now - curAt) / 1000 * 60)
+            if i >= c.n { cur = nil } else { w.frame(c, i); return }
+        }
+        w = StageWant()
+        let T = t, amp: CGFloat = bold ? 1 : 0.8, B: CGFloat = 3.2, tau = CGFloat.pi * 2
+        w.sq = 1 + 0.016 * amp * sin(T * tau / B)
+        w.bulge = 0.022 * amp * sin(T * tau / B)
+        w.bend = 2 * amp * sin(T * tau / 4.6)
+        w.tilt = -1.6 * sin(T * tau / 7.4 + 0.8)
+    }
+    private static let DART: [(CGFloat, CGFloat, CGFloat)] = [(0, 0, 0), (0.21, -4.5, 0), (0.33, 0, 0), (0.58, 4, -2.5), (0.66, 4.5, 0), (0.78, 0, 0), (0.92, -3, 1.5), (0.97, 0, 0)]
+
+    // The body's curve: a point at height v (0 = the feet, 1 = the neck) and its width there.
+    private var H: CGFloat { BASE - neck.y }
+    private func bx(_ v: CGFloat) -> CGFloat { (bend.x * v * v + hip.x * sin(.pi * min(1, max(0, v)))) * fbend }
+    private func wx(_ v: CGFloat) -> CGFloat { let sy = max(0.5, sq.x); return (1 / sqrt(sy)) * (1 + bulge.x * sin(.pi * min(1, max(0, v)))) }
+    private func Y(_ v: CGFloat) -> CGFloat { BASE - lift.x - v * H * sq.x }
+    private func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { let v = (BASE - y) / H; return CGPoint(x: 100 + (x - 100) * wx(v) + bx(v), y: Y(v)) }
+
+    private func step(_ dt: CGFloat) {
+        let n = max(1, Int(ceil(dt / (1 / 480)))), h = dt / CGFloat(n)
+        for i in 0..<2 { elT[i] = free[i] ? w.el[i] : nil }
+        for _ in 0..<n { tick(h) }
+        t += dt; face = w.face; open = w.open
+        for i in 0..<2 { shape[i] = w.shape[i] ?? (w.open[i] ? "open" : nil) }
+        if rest() != nil {
+            var busy = false
+            if body() == nil && (free[0] || free[1]) { ao = 0; return }
+            for i in 0..<2 where free[i] {
+                if w.at[i] != nil || w.hands[i] != nil { busy = true; break }
+                let r = at(R.rest[i].x, R.rest[i].y), X = hands[i][0], Yy = hands[i][1]
+                if hypot(X.x - r.x, Yy.x - r.y) > R.r * 0.22 || hypot(X.v, Yy.v) > 40 { busy = true }
+            }
+            ao = min(1, max(0, ao + (busy ? dt / 0.12 : -dt / 0.2)))
+        } else { ao = 1 }
+    }
+    private func tick(_ dt: CGFloat) {
+        let snap = w.snap
+        lift.x = w.lift
+        let loose = [sq, bulge, bend, hip, tilt], c0 = loose.map { $0.c }
+        if w.wob != 1 { for s in loose { s.c *= w.wob } }
+        let k0 = sq.k, cq = sq.c
+        sq.k = k0 * snap; if bold { sq.c = cq * sqrt(snap) }
+        sq.step(w.sq, dt); sq.k = k0; sq.c = cq
+        bulge.step(w.bulge, dt); bend.step(w.bend, dt); hip.step(w.hip, dt); tilt.step(w.tilt, dt); dip.step(w.dip, dt)
+        for i in 0..<2 { elw[i].step(elT[i] != nil ? 1 : 0, dt) }
+        if w.wob != 1 { for (j, s) in loose.enumerated() { s.c = c0[j] } }
+        let nk = at(100, neck.y)
+        hx.step(nk.x, dt); hy.step(nk.y, dt); hs.step(sq.x, dt)
+        let ox = hx.x - nk.x, oy = hy.x - nk.y, od = hypot(ox, oy), Mx = (bold ? 5 : 3.5) * fhead
+        if od > Mx { hx.x = nk.x + ox / od * Mx; hy.x = nk.y + oy / od * Mx; hx.v *= 0.6; hy.v *= 0.6 }
+        for i in 0..<2 {
+            let ab: CGPoint? = free[i] ? w.at[i] : nil
+            let S = at(R.sh[i].x, R.sh[i].y)
+            let hw: CGPoint? = free[i] && ab == nil ? w.hands[i] : nil
+            let up: CGFloat = (hw != nil && hw!.y < 0 && R.kid) ? 1.4 : 1
+            var T: CGPoint
+            if let a = ab { T = at(a.x, a.y) }
+            else if let h = hw { T = CGPoint(x: S.x + h.x * R.len, y: S.y + h.y * up * R.len) }
+            else { T = at(R.rest[i].x, R.rest[i].y) }
+            if hw != nil, headC != nil {
+                let c = faceAt(), ex = T.x - c.x, ey = T.y - c.y, ed = hypot(ex, ey) == 0 ? 1 : hypot(ex, ey)
+                let m = c.r + R.r * (w.open[i] ? 1.55 : 1.15)
+                if ed < m {
+                    let sd: CGFloat = i == 1 ? 1 : -1
+                    let ux = ex * sd > 0 ? ex / ed : sd * 0.7, uy = ex * sd > 0 ? ey / ed : -0.7
+                    T = CGPoint(x: c.x + ux * m, y: c.y + uy * m)
+                }
+            }
+            let X = hands[i][0], Yy = hands[i][1], hk = X.k, hc = X.c
+            X.k = hk * w.arm; Yy.k = hk * w.arm
+            X.c = hc * sqrt(w.arm) * (bold ? 1.15 : 1); Yy.c = X.c
+            X.step(T.x, dt); Yy.step(T.y, dt)
+            X.k = hk; Yy.k = hk; X.c = hc; Yy.c = hc
+            if headC != nil && ab == nil {
+                let c = faceAt(), ex = X.x - c.x, ey = Yy.x - c.y, ed = hypot(ex, ey) == 0 ? 1 : hypot(ex, ey)
+                let m = c.r + R.r * (w.open[i] ? 1.45 : 1.05)
+                if ed < m && ey < c.r * 1.1 {
+                    let ux = ex / ed, uy = ey / ed, vin = X.v * ux + Yy.v * uy
+                    X.x = c.x + ux * m; Yy.x = c.y + uy * m
+                    if vin < 0 { X.v -= vin * ux; Yy.v -= vin * uy }
+                }
+            }
+            let floor = 250 - lift.x - R.r
+            if Yy.x > floor { Yy.x = floor; if Yy.v > 0 { Yy.v *= -0.2 } }
+        }
+    }
+    private func faceAt() -> (x: CGFloat, y: CGFloat, r: CGFloat) {
+        let C = headC!, sc = max(hypot(hL[0], hL[1]), hypot(hL[2], hL[3]))
+        return (hx.x + hL[0] * C[0] + hL[2] * C[1], hy.x + dip.x + hL[1] * C[0] + hL[3] * C[1], C[2] * sc)
+    }
+
+    /// The region it may draw in, in the stage's points (for redrawing only that).
+    var bounds: CGRect { let u = wd / 200; return CGRect(x: x - 80 * u + min(0, slide), y: y - 120 * u, width: 360 * u + abs(slide) + abs(leaveDx), height: 400 * u) }
+
+    /// Draws this moment; true while it should keep being drawn.
+    func draw(_ c: CGContext, _ now: Double) -> Bool {
+        if !placed { return false }
+        if !ready() { return leaving }
+        if readyAt == 0 { readyAt = now }
+        var a = StageEase.clamp(CGFloat(now - readyAt) / 200), dx: CGFloat = 0
+        if slideMs > 0 || slide != 0 {
+            let p = slideMs > 0 ? StageEase.clamp((CGFloat(now - slideAt) - slideDelay) / slideMs) : 1
+            let e = StageEase.SLIDE.at(p)
+            dx = slide * (1 - e); a *= StageEase.clamp(e)
+        }
+        if leaving {
+            let p = StageEase.clamp(CGFloat(now - leaveAt) / leaveMs)
+            dx += leaveDx * StageEase.IN.at(p); a *= 1 - p
+        }
+        let dt = last != 0 ? min(0.05, max(0, CGFloat(now - last) / 1000)) : 1 / 60
+        last = now
+        want(now)
+        if faceO != nil && now > faceTill { faceO = nil }
+        var f = !w.face.isEmpty ? w.face : (faceO ?? "")
+        if !f.isEmpty && P("h|" + f) == nil { f = "" }
+        w.face = f
+        look = .zero
+        if cur == nil && faceO == nil {
+            let p = t.truncatingRemainder(dividingBy: 11.6) / 11.6
+            for d in StageBendy.DART where p >= d.0 { look = CGPoint(x: d.1, y: d.2) }
+        } else if cur != nil { look = CGPoint(x: w.lookX, y: 0) }
+        step(dt)
+        if a <= 0 { return true }
+        alpha = a
+        c.saveGState()
+        let u = wd / 200
+        c.translateBy(x: x + dx, y: y)
+        c.scaleBy(x: u, y: u)
+        paint(c)
+        c.restoreGState()
+        return true
+    }
+
+    private func paint(_ c: CGContext) {
+        let up = max(0, lift.x)
+        c.saveGState()
+        c.translateBy(x: 100, y: 247.8); c.scaleBy(x: (1 - up / 130) * wx(0), y: 1 - up / 130)
+        let rx: CGFloat = R.kid ? 46 : 56
+        c.setFillColor(UIColor(white: 0, alpha: 0.16 * (1 - up / 100) * alpha).cgColor)
+        c.fillEllipse(in: CGRect(x: -rx, y: -5.2, width: 2 * rx, height: 10.4))
+        c.restoreGState()
+        let cape = R.cape, live = ao > 0 || rest() == nil
+        var arms: [Arm?] = [nil, nil]
+        if live { for i in 0..<2 where free[i] { arms[i] = arm(i) } }
+        var smear: [[CGFloat]?] = [nil, nil]
+        if live && bold { for i in 0..<2 where arms[i] != nil { smear[i] = smearOf(i) } }
+        if cape { for A in arms { if let A = A { hose(c, A, 1) } } }
+        if live { warp(c, body(), 1) }
+        if !cape { for A in arms { if let A = A { hose(c, A, 0) } } }
+        if !cape { for i in 0..<2 { if let A = arms[i] { hand(c, A, i) } } }
+        if let rs = rest(), ao < 1 { warp(c, rs, live ? 1 - ao : 1) }
+        head(c)
+        if let fore = P("f|") { let fa = free[1] ? 1 - ao : 1; if fa > 0.01 { warp(c, fore, fa) } }
+        if cape { for A in arms { if let A = A { hose(c, A, 2) } } }
+        for i in 0..<2 { if let m = smear[i], let A = arms[i] { streak(c, A.H, m) } }
+        if cape { for i in 0..<2 { if let A = arms[i] { hand(c, A, i) } } }
+    }
+
+    /// A picture of the body drawn along the body's curve, slice by slice (each its own width and shear).
+    private func warp(_ c: CGContext, _ p: StagePart?, _ al: CGFloat) {
+        guard let p = p else { return }
+        let hw = p.w / 2
+        var vr: CGFloat = 0
+        let v0s = (BASE - p.y - p.h) / H, dv = p.h / H / 8
+        var w0 = wx(v0s)
+        for j in 0..<8 { let w1 = wx(v0s + dv * CGFloat(j + 1)); vr += abs(w1 - w0); w0 = w1 }
+        let N = min(72, max(10, Int(ceil(hw * vr / 0.35))))
+        c.saveGState()
+        c.setAlpha(al * alpha)
+        for i in 0..<N {
+            let y1 = p.y + p.h * (1 - CGFloat(i) / CGFloat(N)), y0 = p.y + p.h * (1 - CGFloat(i + 1) / CGFloat(N))
+            let v1 = (BASE - y1) / H, v0 = (BASE - y0) / H, vm = (v0 + v1) / 2
+            let xb = 100 + bx(v1), Yb = Y(v1), xt = 100 + bx(v0), Yt = Y(v0)
+            let a = wx(vm), cc = (xt - xb) / (y0 - y1), d = (Yt - Yb) / (y0 - y1)
+            let ov: CGFloat = i < N - 1 ? 1.2 : 0
+            c.saveGState()
+            c.concatenate(CGAffineTransform(a: a, b: 0, c: cc, d: d, tx: xb - a * 100 - cc * y1, ty: Yb - d * y1))
+            c.clip(to: CGRect(x: p.x - 1, y: y0 - ov, width: p.w + 2, height: y1 - y0 + ov))
+            stageImage(c, p.bm, p.rect)
+            c.restoreGState()
+        }
+        c.restoreGState()
+    }
+
+    private func head(_ c: CGContext) {
+        let f = face
+        let h = P("h|" + f) ?? P("h|"), e = E("e|" + f) ?? E("e|")
+        let o = P("h|" + f) != nil ? P("o|" + f) : P("o|")
+        let slope = 2 * bend.x * fbend / (H * sq.x)
+        let ang = atan(slope) * 0.9 + tilt.x * fhead * .pi / 180
+        let cl: CGFloat = R.cape ? 0.6 : 1
+        let hsx = max(0.6, hs.x), k0 = 1 + (hsx - 1) * (bold ? 0.6 * cl : 0.45) * fhead, k = bold ? min(1.18, max(0.82, k0)) : k0
+        let ca = cos(ang), sa = sin(ang), qx = 1 / sqrt(k)
+        M = [ca * qx, sa * qx, -sa * k, ca * k, 0, 0]
+        if bold {
+            let vx = hx.v, vy = hy.v, sp = hypot(vx, vy), st = 1 + min(0.22 * cl, max(0, sp - 80) * 0.0009 * cl * fhead)
+            if st > 1.002 {
+                let ux = vx / sp, uy = vy / sp, q = 1 / sqrt(st), S0 = q + (st - q) * ux * ux, S1 = (st - q) * ux * uy, S3 = q + (st - q) * uy * uy
+                let a = S0 * M[0] + S1 * M[1], b = S1 * M[0] + S3 * M[1], cc = S0 * M[2] + S1 * M[3], d = S1 * M[2] + S3 * M[3]
+                M[0] = a; M[1] = b; M[2] = cc; M[3] = d
+            }
+        }
+        M[4] = hx.x - M[0] * neck.x - M[2] * neck.y; M[5] = hy.x + dip.x - M[1] * neck.x - M[3] * neck.y
+        hL = [M[0], M[1], M[2], M[3]]
+        c.saveGState()
+        c.setAlpha(alpha)
+        if let h = h, R.cape { cape(c, h) }
+        c.concatenate(CGAffineTransform(a: M[0], b: M[1], c: M[2], d: M[3], tx: M[4], ty: M[5]))
+        if let h = h, !R.cape { stageImage(c, h.bm, h.rect) }
+        if let e = e {
+            let blink = f.isEmpty ? self.blink() : 1
+            c.saveGState()
+            let wow: CGFloat = f == "wow" ? 1.14 : 1
+            let fe: CGFloat = bold ? min(1.15, max(0.8, 1 + (hsx - 1) * 0.4)) * wow : 1
+            let fx: CGFloat = bold ? (f == "wow" ? 1.12 : 1) / sqrt(fe / wow) : 1
+            if blink != 1 || fe != 1 { c.translateBy(x: e.cx, y: e.cy); c.scaleBy(x: fx, y: blink * fe); c.translateBy(x: -e.cx, y: -e.cy) }
+            if let wh = e.whole { stageImage(c, wh.bm, wh.rect) } else if let m = eyes(e, f, look.x, look.y) { stageImage(c, m.bm, m.rect) }
+            c.restoreGState()
+        }
+        if let o = o { stageImage(c, o.bm, o.rect) }
+        c.restoreGState()
+    }
+    private func capeMap(_ x: CGFloat, _ y: CGFloat, _ ys: CGFloat, _ ye: CGFloat) -> CGPoint {
+        let uu = min(1, max(0, (y - ys) / max(1, ye - ys))), ww = uu * uu * (3 - 2 * uu)
+        let v = (BASE - y) / H, bw = 1 + (wx(v) - 1) * 0.4, bX = 100 + (x - 100) * bw + bx(v), bY = Y(v)
+        let hxx = M[0] * x + M[2] * y + M[4], hyy = M[1] * x + M[3] * y + M[5]
+        return CGPoint(x: hxx + (bX - hxx) * ww, y: hyy + (bY - hyy) * ww)
+    }
+    /// A head with a cape: above the chin it turns with the head; below, the cloth is pulled from the head's place to the
+    /// body's, slice by slice, so it always lies on the shoulders however the body bends.
+    private func cape(_ c: CGContext, _ h: StagePart) {
+        let ys = max(h.y, neck.y - 8), ye = min(h.y + h.h, R.sh[0].y + 4), yb = h.y + h.h
+        if ys > h.y {
+            c.saveGState()
+            c.concatenate(CGAffineTransform(a: M[0], b: M[1], c: M[2], d: M[3], tx: M[4], ty: M[5]))
+            c.clip(to: CGRect(x: h.x - 1, y: h.y - 1, width: h.w + 2, height: ys - h.y + 1))
+            stageImage(c, h.bm, h.rect)
+            c.restoreGState()
+        }
+        let x0 = h.x, x1 = h.x + h.w, xc = (x0 + x1) / 2
+        var vr: CGFloat = 0, w0 = capeMap(x1, ys, ys, ye).x - capeMap(x0, ys, ys, ye).x
+        for j in 0..<8 { let yy = ys + (yb - ys) * CGFloat(j + 1) / 8, w1 = capeMap(x1, yy, ys, ye).x - capeMap(x0, yy, ys, ye).x; vr += abs(w1 - w0) / 2; w0 = w1 }
+        let N = min(64, max(12, Int(ceil(vr / 0.35))))
+        for i in 0..<N {
+            let yt = ys + (yb - ys) * CGFloat(i) / CGFloat(N) - ((i > 0 || ys > h.y + 1.5) ? 1.2 : 0)
+            let y2 = ys + (yb - ys) * CGFloat(i + 1) / CGFloat(N), ym = (yt + y2) / 2
+            let A = capeMap(xc, yt, ys, ye), C = capeMap(xc, y2, ys, ye), Rl = capeMap(x0, ym, ys, ye), Rr = capeMap(x1, ym, ys, ye)
+            let ax = (Rr.x - Rl.x) / (x1 - x0), ay = (Rr.y - Rl.y) / (x1 - x0), cx = (C.x - A.x) / (y2 - yt), cy = (C.y - A.y) / (y2 - yt)
+            c.saveGState()
+            c.concatenate(CGAffineTransform(a: ax, b: ay, c: cx, d: cy, tx: A.x - ax * xc - cx * yt, ty: A.y - ay * xc - cy * yt))
+            c.clip(to: CGRect(x: x0 - 1, y: yt, width: h.w + 2, height: y2 - yt))
+            stageImage(c, h.bm, h.rect)
+            c.restoreGState()
+        }
+    }
+    private func blink() -> CGFloat { let q = t.truncatingRemainder(dividingBy: 4.2) / 4.2; return q > 0.6 && q < 0.64 ? 0.12 + 0.88 * abs(q - 0.62) / 0.02 : 1 }
+
+    // The whites, the pupils where they look (inside the whites) and the lids, put together once per look.
+    private var eyeCache: [String: StagePart] = [:]
+    private func eyes(_ e: StageEyes, _ fc: String, _ dx: CGFloat, _ dy: CGFloat) -> StagePart? {
+        guard let W = e.white, let pu = e.pupil else { return nil }
+        let id = "\(fc)|\(dx)|\(dy)"
+        if let m = eyeCache[id] { return m }
+        let L = e.lid
+        let x0 = min(W.x, L?.x ?? W.x), y0 = min(W.y, L?.y ?? W.y)
+        let x1 = max(W.x + W.w, L.map { $0.x + $0.w } ?? 0), y1 = max(W.y + W.h, L.map { $0.y + $0.h } ?? 0)
+        let k = CGFloat(W.bm.width) / W.w
+        let pw = max(1, Int(((x1 - x0) * k).rounded())), ph = max(1, Int(((y1 - y0) * k).rounded()))
+        guard let g = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        g.translateBy(x: 0, y: CGFloat(ph)); g.scaleBy(x: 1, y: -1) // y down, as the view
+        g.interpolationQuality = .high
+        let r = { (p: StagePart, ox: CGFloat, oy: CGFloat) in CGRect(x: (p.x + ox - x0) * k, y: (p.y + oy - y0) * k, width: p.w * k, height: p.h * k) }
+        stageImage(g, pu.bm, r(pu, dx * e.sx, dy * e.sy))
+        g.setBlendMode(.destinationIn); stageImage(g, W.bm, r(W, 0, 0))
+        g.setBlendMode(.destinationOver); stageImage(g, W.bm, r(W, 0, 0))
+        g.setBlendMode(.normal)
+        if let L = L { stageImage(g, L.bm, r(L, 0, 0)) }
+        guard let im = g.makeImage() else { return nil }
+        let m = StagePart(bm: im, x: x0, y: y0, w: x1 - x0, h: y1 - y0)
+        if eyeCache.count > 40 { eyeCache.removeAll() }
+        eyeCache[id] = m
+        return m
+    }
+
+    // The arms: a soft hose from the shoulder (on the curve) to the hand, bowed outward and dragged behind.
+    struct Arm { var S, C, W, H: CGPoint; var ang: CGFloat; var sd: CGFloat }
+    private func smearOf(_ i: Int) -> [CGFloat]? {
+        let X = hands[i][0], Yy = hands[i][1]
+        let vx = X.v, vy = Yy.v, sp = hypot(vx, vy), a = min(1, max(0, (sp - 520) / 480))
+        if a <= 0 { return nil }
+        let r = R.r, ux = vx / sp, uy = vy / sp
+        var L = min(sp * 0.03, r * 1.7) * a
+        if headC != nil {
+            let c = faceAt(), m = c.r + r * 1.05
+            for k in 1...8 {
+                let d = L * CGFloat(k) / 8
+                if hypot(X.x - ux * d - c.x, Yy.x - uy * d - c.y) < m { L = L * CGFloat(k - 1) / 8; break }
+            }
+        }
+        if L < r * 0.25 { return nil }
+        return [a, X.x - ux * L, Yy.x - uy * L, ux, uy]
+    }
+    private func streak(_ c: CGContext, _ H: CGPoint, _ m: [CGFloat]) {
+        let r = R.r, nx = -m[4], ny = m[3], tt = r * (1 - 0.32 * m[0]), an = atan2(ny, nx)
+        c.saveGState(); c.setAlpha(alpha)
+        c.setFillColor(R.skin)
+        c.beginPath()
+        c.move(to: CGPoint(x: H.x + nx * r, y: H.y + ny * r)); c.addLine(to: CGPoint(x: m[1] + nx * tt, y: m[2] + ny * tt))
+        c.addArc(center: CGPoint(x: m[1], y: m[2]), radius: tt, startAngle: an, endAngle: an + .pi, clockwise: false)
+        c.addLine(to: CGPoint(x: H.x - nx * r, y: H.y - ny * r)); c.closePath()
+        c.fillPath()
+        c.restoreGState()
+    }
+    private func arm(_ i: Int) -> Arm {
+        let sd: CGFloat = i == 1 ? 1 : -1
+        let S = at(R.sh[i].x, R.sh[i].y), X = hands[i][0], Yy = hands[i][1], H = CGPoint(x: X.x, y: Yy.x)
+        let dx = H.x - S.x, dy = H.y - S.y, d = hypot(dx, dy) == 0 ? 1 : hypot(dx, dy)
+        let L = R.len, a: CGFloat = d < L ? d * sqrt((L / d - 1) * 3 / 8) : 0
+        var nx = -dy / d, ny = dx / d
+        if nx * sd + ny * 0.25 < 0 { nx = -nx; ny = -ny }
+        let vp = (X.v * nx + Yy.v * ny) * -0.03 * farms
+        let bow = max(-26, min(30, 2 * a + 3 + vp))
+        var C = CGPoint(x: S.x + dx / 2 + nx * bow, y: S.y + dy / 2 + ny * bow)
+        let ew = elw[i].x
+        if ew > 0.001, let eT = elT[i] {
+            let E = at(eT.x, eT.y), cex = 2 * E.x - (S.x + H.x) / 2, cey = 2 * E.y - (S.y + H.y) / 2, k = min(1, ew)
+            C.x += (cex - C.x) * k + nx * vp * 0.5 * k; C.y += (cey - C.y) * k + ny * vp * 0.5 * k
+        }
+        let cx = H.x - C.x, cy = H.y - C.y, cd = hypot(cx, cy) == 0 ? 1 : hypot(cx, cy)
+        let Wr = CGPoint(x: H.x - cx / cd * R.r * 0.55, y: H.y - cy / cd * R.r * 0.55)
+        return Arm(S: S, C: C, W: Wr, H: H, ang: atan2(cy, cx), sd: sd)
+    }
+    /// part: 0 all, 1 the upper arm, 2 the forearm.
+    private func hose(_ c: CGContext, _ A: Arm, _ part: Int) {
+        var p0 = A.S, p1 = A.C, p2 = A.W
+        if part != 0 {
+            let m = CGPoint(x: (p0.x + 2 * p1.x + p2.x) / 4, y: (p0.y + 2 * p1.y + p2.y) / 4)
+            if part == 1 { p1 = CGPoint(x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2); p2 = m }
+            else { p0 = m; p1 = CGPoint(x: (A.C.x + A.W.x) / 2, y: (A.C.y + A.W.y) / 2) }
+        }
+        c.saveGState(); c.setAlpha(alpha)
+        c.setLineCap(part == 2 ? .butt : .round); c.setLineJoin(.round)
+        for (col, wd) in [(R.shade, R.ws), (R.sleeve, R.w)] {
+            c.beginPath(); c.move(to: p0); c.addQuadCurve(to: p2, control: p1)
+            c.setStrokeColor(col); c.setLineWidth(wd); c.strokePath()
+        }
+        c.restoreGState()
+    }
+    private static let FAN: [CGFloat] = [-62, -24, 10, 44], FAN_L: [CGFloat] = [30, 40, 40, 32]
+    private func hand(_ c: CGContext, _ A: Arm, _ i: Int) {
+        let x = A.H.x, y = A.H.y, sh = shape[i]
+        c.saveGState(); c.setAlpha(alpha)
+        c.setFillColor(R.skin); c.setStrokeColor(R.skin)
+        defer { c.restoreGState() }
+        if let s = sh, s != "open", s != "fist", s != "wave" { drawnHand(c, x, y, A.ang, A.sd, s); return }
+        if sh == "open" || sh == "wave" || (sh == nil && open[i]) {
+            c.setLineCap(.round); c.setLineWidth(17.5 * 0.74)
+            let b0 = CGPoint(x: x - cos(A.ang) * 6, y: y - sin(A.ang) * 6)
+            for j in 0..<4 {
+                let aa = A.ang + StageBendy.FAN[j] * .pi / 180 * -A.sd, Lf = StageBendy.FAN_L[j] * 0.74
+                c.beginPath(); c.move(to: b0); c.addLine(to: CGPoint(x: b0.x + cos(aa) * Lf, y: b0.y + sin(aa) * Lf)); c.strokePath()
+            }
+            c.fillEllipse(in: CGRect(x: b0.x - R.r * 0.78, y: b0.y - R.r * 0.78, width: R.r * 1.56, height: R.r * 1.56))
+        } else { c.fillEllipse(in: CGRect(x: x - R.r, y: y - R.r, width: 2 * R.r, height: 2 * R.r)) }
+    }
+    private func cap(_ c: CGContext, _ a: CGPoint, _ b: CGPoint, _ w: CGFloat, _ k: CGFloat) {
+        c.setLineCap(.round); c.setStrokeColor(R.skin); c.setLineWidth(w * k)
+        c.beginPath(); c.move(to: a); c.addLine(to: b); c.strokePath()
+    }
+    private func drawnHand(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ ang: CGFloat, _ sd: CGFloat, _ sh: String) {
+        let k = R.r / 25, ux = cos(ang), uy = sin(ang)
+        c.saveGState()
+        defer { c.restoreGState() }
+        switch sh {
+        case "cup":
+            c.translateBy(x: x, y: y); c.rotate(by: sd * 8 * .pi / 180); c.scaleBy(x: k, y: k)
+            c.beginPath(); c.move(to: CGPoint(x: -23, y: -9)); c.addQuadCurve(to: CGPoint(x: -19, y: -13), control: CGPoint(x: -23, y: -13))
+            c.addLine(to: CGPoint(x: 19, y: -13)); c.addQuadCurve(to: CGPoint(x: 23, y: -9), control: CGPoint(x: 23, y: -13))
+            c.addQuadCurve(to: CGPoint(x: 0, y: 15), control: CGPoint(x: 23, y: 15)); c.addQuadCurve(to: CGPoint(x: -23, y: -9), control: CGPoint(x: -23, y: 15))
+            c.closePath(); c.fillPath()
+        case "palm":
+            c.translateBy(x: x, y: y - 6 * k); c.rotate(by: -sd * 10 * .pi / 180); c.scaleBy(x: k, y: k)
+            c.addPath(CGPath(roundedRect: CGRect(x: -31, y: -10, width: 62, height: 20), cornerWidth: 10, cornerHeight: 10, transform: nil)); c.fillPath()
+        case "thumb":
+            let i = -sd
+            cap(c, CGPoint(x: x + i * 11 * k, y: y - 8 * k), CGPoint(x: x + i * 8 * k, y: y - 45 * k), 17, k)
+            c.translateBy(x: x, y: y); c.scaleBy(x: k, y: k)
+            c.addPath(CGPath(roundedRect: CGRect(x: -23, y: -17, width: 46, height: 40), cornerWidth: 16, cornerHeight: 16, transform: nil)); c.fillPath()
+            c.setStrokeColor(R.skinD); c.setLineWidth(3.2); c.setLineCap(.round)
+            for yy: CGFloat in [2, 12] { c.beginPath(); c.move(to: CGPoint(x: -i * 20, y: yy)); c.addLine(to: CGPoint(x: i * 4, y: yy)); c.strokePath() }
+        case "point":
+            let nx = -uy * sd, ny = ux * sd, top: CGFloat = ny < 0 ? 1 : -1, b0 = CGPoint(x: x + nx * top * 9 * k, y: y + ny * top * 9 * k)
+            c.fillEllipse(in: CGRect(x: x - R.r, y: y - R.r, width: 2 * R.r, height: 2 * R.r))
+            cap(c, b0, CGPoint(x: b0.x + ux * 41 * k, y: b0.y + uy * 41 * k), 16.7, k)
+        case "raise":
+            let tx = -sd * 0.94, ty: CGFloat = -0.34
+            cap(c, CGPoint(x: x - ux * 6 * k, y: y - uy * 6 * k), CGPoint(x: x + ux * 20 * k, y: y + uy * 20 * k), 31, k)
+            let b = CGPoint(x: x - ux * 4 * k, y: y - uy * 4 * k)
+            cap(c, b, CGPoint(x: b.x + tx * 17 * k, y: b.y + ty * 17 * k), 13, k)
+        default:
+            c.fillEllipse(in: CGRect(x: x - R.r, y: y - R.r, width: 2 * R.r, height: 2 * R.r))
+        }
+    }
+}
+
+// ---------- the streak moment's flame (StageFlame.java, src/ui/streakMoment.ts + flatFireCore.ts)
+final class StageFlame {
+    static let MELT: CGFloat = 520, CHARGE: CGFloat = 820, LAUNCH: CGFloat = 1080, LAND: CGFloat = 1900, SHOOT: CGFloat = 1960, SETTLE: CGFloat = 2180
+    struct Shape { var w, h, lean, bump, sq: CGFloat }
+    struct Look { var rim, top, bottom, inTop, inBottom, core: CGColor }
+    final class Bit { var x: CGFloat = 0, y: CGFloat = 0, vx: CGFloat = 0, vy: CGFloat = 0, r: CGFloat = 0, life: CGFloat = 0, max: CGFloat = 0; var comma = false }
+    static let REST = Shape(w: 66, h: 170, lean: 9, bump: 52, sq: 1), PUDDLE = Shape(w: 84, h: 88, lean: 0, bump: 0, sq: 0.42)
+    static let TAU = CGFloat.pi * 2
+
+    let fire, grey: Look
+    let face: Bool
+    var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0
+    private let born: Double
+    private var t0: Double, offAt: Double = 0, offMs: CGFloat = 1, off = false, lastNow: Double = 0, prevTt: CGFloat = -1
+    private var bits: [Bit] = []
+    private var trail: [CGPoint] = []
+    private var al: CGFloat = 1
+
+    init(fire: Look, grey: Look, face: Bool, now: Double) { self.fire = fire; self.grey = grey; self.face = face; t0 = now; born = now }
+    func at(_ t: CGFloat, _ now: Double) { t0 = now - Double(t); prevTt = t; trail.removeAll() }
+    func setOff(_ ms: CGFloat, _ now: Double) { off = true; offMs = max(1, ms); offAt = now }
+    func gone(_ now: Double) -> Bool { off && CGFloat(now - offAt) >= offMs }
+    var bounds: CGRect { CGRect(x: x - w, y: y - h, width: 3 * w, height: 2.2 * h) }
+
+    private static func clamp(_ v: CGFloat) -> CGFloat { StageEase.clamp(v) }
+    private static func ease(_ v: CGFloat) -> CGFloat { let q = 1 - clamp(v); return 1 - q * q * q }
+    private static func easeIn(_ v: CGFloat) -> CGFloat { let q = clamp(v); return q * q }
+    private static func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
+    private static func mix(_ a: Shape, _ b: Shape, _ t: CGFloat) -> Shape { Shape(w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t), lean: lerp(a.lean, b.lean, t), bump: lerp(a.bump, b.bump, t), sq: lerp(a.sq, b.sq, t)) }
+    private static func spring(_ from: CGFloat, _ to: CGFloat, _ s: CGFloat, _ f: CGFloat, _ damp: CGFloat) -> CGFloat { to + (from - to) * exp(-damp * s) * cos(TAU * f * s) }
+
+    private func headAt(_ tt: CGFloat) -> (CGFloat, CGFloat, CGFloat) {
+        let S = StageFlame.self
+        let u = S.clamp((tt - S.LAUNCH) / (S.LAND - S.LAUNCH))
+        let up = u < 0.55 ? S.ease(u / 0.55) : 1 - S.easeIn((u - 0.55) / 0.45)
+        let swirl = sin(u * S.TAU * 1.6) * 74 * sin(.pi * min(1, u * 1.3))
+        return (swirl, -40 - 270 * up, u)
+    }
+
+    func draw(_ c: CGContext, _ now: Double) -> Bool {
+        let S = StageFlame.self
+        let tt = CGFloat(now - t0)
+        let dt: CGFloat = lastNow == 0 ? 0 : min(0.05, CGFloat(now - lastNow) / 1000)
+        lastNow = now
+        al = S.clamp(CGFloat(now - born) / 300) * (off ? 1 - S.clamp(CGFloat(now - offAt) / offMs) : 1)
+        let k = min(w / 300, h / 400)
+        c.saveGState()
+        c.translateBy(x: x + w / 2, y: y + h - 12 * k)
+        c.scaleBy(x: k, y: k)
+        var s: Shape, lit: CGFloat = 1, show = true
+        if tt < S.MELT { s = S.REST; lit = 0 }
+        else if tt < S.CHARGE { s = S.mix(S.REST, S.PUDDLE, S.easeIn((tt - S.MELT) / (S.CHARGE - S.MELT))); lit = 0 }
+        else if tt < S.LAUNCH {
+            let q = (tt - S.CHARGE) / (S.LAUNCH - S.CHARGE), sn = sin(q * .pi)
+            s = Shape(w: S.PUDDLE.w * (1 + 0.08 * sn), h: S.PUDDLE.h, lean: S.PUDDLE.lean, bump: S.PUDDLE.bump, sq: S.PUDDLE.sq * (1 - 0.18 * sn))
+            lit = S.ease(q * 1.4)
+        } else if tt < S.LAND { s = S.PUDDLE; show = false }
+        else if tt < S.SHOOT { s = Shape(w: 96, h: 80, lean: 0, bump: 0, sq: S.lerp(0.3, 0.5, (tt - S.LAND) / (S.SHOOT - S.LAND))) }
+        else if tt < S.SETTLE {
+            let q = S.ease((tt - S.SHOOT) / (S.SETTLE - S.SHOOT))
+            s = Shape(w: S.lerp(96, 50, q), h: S.lerp(40, 330, q), lean: S.lerp(0, -8, q), bump: S.lerp(0, 90, q), sq: S.lerp(0.5, 1, q))
+        } else {
+            let sec = (tt - S.SETTLE) / 1000
+            let fl = sin(tt / 210) * 0.035 + sin(tt / 83) * 0.015
+            s = Shape(w: S.spring(50, S.REST.w, sec, 2.2, 4.4), h: S.spring(330, S.REST.h, sec, 2.4, 4) * (1 + fl),
+                      lean: S.spring(-8, S.REST.lean, sec, 1.6, 3) + sin(tt / 340) * 5,
+                      bump: S.spring(90, S.REST.bump, sec, 2.8, 4) * (1 + sin(tt / 170 + 1) * 0.08), sq: 1)
+        }
+        let leaping = tt >= S.LAUNCH && tt < S.LAND
+        let gw = (show ? s.w : 44) * (leaping ? 0.6 + 0.4 * abs(headAt(tt).2 * 2 - 1) : 1)
+        c.setFillColor(tt < S.CHARGE ? UIColor(white: 0, alpha: 0.1 * al).cgColor : fire.bottom.copy(alpha: 0.3 * al) ?? fire.bottom)
+        c.fillEllipse(in: CGRect(x: -gw * 1.2, y: -6, width: gw * 2.4, height: 20))
+        if tt >= S.LAND && tt < S.LAND + 600 {
+            let q = (tt - S.LAND) / 600, e = S.ease(q), rx = 50 + 140 * e, ry = 40 + 130 * e
+            c.saveGState()
+            c.setStrokeColor(fire.inBottom.copy(alpha: (1 - q) * al) ?? fire.inBottom); c.setLineWidth(16 * (1 - q) + 2)
+            let p = CGMutablePath()
+            p.addArc(center: .zero, radius: 1, startAngle: .pi, endAngle: 2 * .pi, clockwise: false,
+                     transform: CGAffineTransform(translationX: 0, y: -10).scaledBy(x: rx, y: ry))
+            c.addPath(p); c.strokePath()
+            c.restoreGState()
+        }
+        if show {
+            drawFire(c, 0, 0, s, grey, 1, 1)
+            if lit > 0 { drawFire(c, 0, 0, s, fire, 1, lit) }
+            if face && tt > S.SETTLE + 150 { drawFace(c, s, tt, S.clamp((tt - S.SETTLE - 150) / 250)) }
+        }
+        if tt >= S.LAUNCH && tt < S.LAND + 40 {
+            let hd = headAt(tt)
+            trail.append(CGPoint(x: hd.0, y: hd.1))
+            if trail.count > 16 { trail.removeFirst() }
+            ribbon(c, trail, 9, fire.inBottom)
+            let ph = tt / 70, n = CGFloat(trail.count)
+            let twin = trail.enumerated().map { (i, q) in CGPoint(x: q.x + cos(ph - CGFloat(i) * 0.5) * 40 * (CGFloat(i) / n), y: q.y + sin(ph - CGFloat(i) * 0.5) * 14) }
+            ribbon(c, twin, 4, fire.inBottom)
+            var ang: CGFloat = 0
+            if trail.count > 2 { let q = trail[trail.count - 3]; ang = atan2(hd.0 - q.x, -(hd.1 - q.y)) }
+            c.saveGState(); c.translateBy(x: hd.0, y: hd.1 + 18); c.rotate(by: ang * 0.35)
+            drawFire(c, 0, 0, Shape(w: 15, h: 44, lean: 3, bump: 12, sq: 1), fire, 1, 1)
+            c.restoreGState()
+            if CGFloat.random(in: 0..<1) < dt * 22 { addBit(hd.0, hd.1, (CGFloat.random(in: 0..<1) - 0.5) * 200, (CGFloat.random(in: 0..<1) - 0.3) * 160, 4 + CGFloat.random(in: 0..<4), 0.5, true) }
+        } else { trail.removeAll() }
+        if prevTt < S.LAUNCH && tt >= S.LAUNCH { fling(0, -20, 6, 260, false) }
+        if prevTt < S.LAND && tt >= S.LAND { fling(0, -6, 14, 420, true) }
+        prevTt = tt
+        if tt > S.SETTLE && CGFloat.random(in: 0..<1) < dt * 4 {
+            addBit((CGFloat.random(in: 0..<1) - 0.5) * 40, -S.REST.h * 0.8, (CGFloat.random(in: 0..<1) - 0.5) * 30, -60 - CGFloat.random(in: 0..<50), 3 + CGFloat.random(in: 0..<2.5), 1.2, false)
+        }
+        bits = bits.filter { b in
+            b.life += dt
+            if b.life >= b.max { return false }
+            b.vx *= 1 - 2 * dt; b.vy = b.vy * (1 - 2 * dt) + (b.comma ? 380 : -10) * dt
+            b.x += b.vx * dt; b.y += b.vy * dt
+            let f = b.life / b.max, r = b.r * (f < 0.2 ? 0.5 + f * 2.5 : 1 - (f - 0.2) / 0.8)
+            let rr = b.comma ? max(0.1, r) * 0.75 : r * 0.8
+            c.setFillColor(fire.inBottom.copy(alpha: (b.comma ? 1 : 1 - f) * al) ?? fire.inBottom)
+            c.fillEllipse(in: CGRect(x: b.x - rr, y: b.y - rr, width: 2 * rr, height: 2 * rr))
+            return true
+        }
+        c.restoreGState()
+        return true
+    }
+    private func addBit(_ x: CGFloat, _ y: CGFloat, _ vx: CGFloat, _ vy: CGFloat, _ r: CGFloat, _ max: CGFloat, _ comma: Bool) {
+        let b = Bit(); b.x = x; b.y = y; b.vx = vx; b.vy = vy; b.r = r; b.max = max; b.comma = comma; bits.append(b)
+    }
+    private func fling(_ x: CGFloat, _ y: CGFloat, _ n: Int, _ speed: CGFloat, _ flat: Bool) {
+        for i in 0..<n {
+            let r1 = CGFloat.random(in: 0..<1)
+            let a: CGFloat = flat ? (i % 2 == 1 ? .pi : 0) + (r1 - 0.5) * 0.8 - (i % 2 == 1 ? -0.35 : 0.35) : -.pi / 2 + (r1 - 0.5) * 2.4
+            let sp = speed * (0.5 + CGFloat.random(in: 0..<0.6))
+            addBit(x, y, cos(a) * sp, sin(a) * sp * (flat ? 0.5 : 1) - (flat ? 160 : 0), 5 + CGFloat.random(in: 0..<6), 0.55 + CGFloat.random(in: 0..<0.4), true)
+        }
+    }
+    private func ribbon(_ c: CGContext, _ pts: [CGPoint], _ wd: CGFloat, _ color: CGColor) {
+        guard pts.count > 1 else { return }
+        c.saveGState()
+        c.setLineCap(.round); c.setLineJoin(.round); c.setStrokeColor(color.copy(alpha: al) ?? color)
+        for i in 1..<pts.count {
+            c.setLineWidth(wd * 2 * pow(CGFloat(i) / CGFloat(pts.count - 1), 1.2))
+            c.beginPath(); c.move(to: pts[i - 1]); c.addLine(to: pts[i]); c.strokePath()
+        }
+        c.restoreGState()
+    }
+    private func drawFace(_ c: CGContext, _ sh: Shape, _ tt: CGFloat, _ a: CGFloat) {
+        let cx = sh.lean * 0.12, cy = -sh.w * 1.3, e = sh.w * 0.13, gap = sh.w * 0.34
+        let ph = tt.truncatingRemainder(dividingBy: 3400), blink = ph < 130 ? abs(ph - 65) / 65 : 1
+        let A = a * al
+        c.saveGState()
+        c.setFillColor(UIColor(red: 1, green: 120 / 255, blue: 120 / 255, alpha: 0.45 * A).cgColor)
+        for sx: CGFloat in [-1, 1] { c.fillEllipse(in: CGRect(x: cx + sx * gap * 1.35 - e * 1.1, y: cy + e * 1.7 - e * 0.65, width: e * 2.2, height: e * 1.3)) }
+        let brown = UIColor(red: 0x4a / 255, green: 0x24 / 255, blue: 0x10 / 255, alpha: A).cgColor
+        c.setFillColor(brown)
+        let ey = e * 1.3 * max(0.12, blink)
+        for sx: CGFloat in [-1, 1] { c.fillEllipse(in: CGRect(x: cx + sx * gap - e, y: cy - ey, width: 2 * e, height: 2 * ey)) }
+        if blink > 0.6 {
+            c.setFillColor(UIColor(white: 1, alpha: A).cgColor)
+            for sx: CGFloat in [-1, 1] { let r = e * 0.36; c.fillEllipse(in: CGRect(x: cx + sx * gap + e * 0.32 - r, y: cy - e * 0.45 - r, width: 2 * r, height: 2 * r)) }
+        }
+        c.setStrokeColor(brown); c.setLineWidth(e * 0.55); c.setLineCap(.round)
+        c.beginPath()
+        c.addArc(center: CGPoint(x: cx, y: cy + e * 1.1), radius: e * 0.85, startAngle: 36 * .pi / 180, endAngle: 144 * .pi / 180, clockwise: false)
+        c.strokePath()
+        c.restoreGState()
+    }
+    private func flamePath(_ x: CGFloat, _ y: CGFloat, _ s: Shape) -> CGPath {
+        let R = s.w, sq = s.sq, lean = s.lean, H = max(s.h, R * 1.05), rise = H - R
+        let cy = y - R * sq, Tx = x + R * 0.12 + lean, Ty = y - H * sq, sh = min(R * 0.22, s.bump * 0.18)
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: x + R, y: cy))
+        p.addCurve(to: CGPoint(x: Tx, y: Ty), control1: CGPoint(x: x + R, y: cy - rise * 0.55 * sq), control2: CGPoint(x: Tx + R * 0.32, y: Ty + rise * 0.28 * sq))
+        p.addCurve(to: CGPoint(x: x - R, y: cy), control1: CGPoint(x: Tx - R * 0.42, y: Ty + rise * 0.3 * sq), control2: CGPoint(x: x - R - sh, y: cy - rise * 0.42 * sq))
+        p.addArc(center: .zero, radius: 1, startAngle: .pi, endAngle: 0, clockwise: true, transform: CGAffineTransform(translationX: x, y: cy).scaledBy(x: R, y: R * sq))
+        p.closeSubpath()
+        return p
+    }
+    /// The flame's shape filled with its gradient, its edge rounded (a fill and a round-joined stroke as one).
+    private func fill(_ c: CGContext, _ sh: Shape, _ x: CGFloat, _ yy: CGFloat, _ top: CGColor, _ bottom: CGColor, _ round: CGFloat) {
+        let path = flamePath(x, yy, sh)
+        guard let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [top, bottom] as CFArray, locations: [0, 1]) else { return }
+        let a = CGPoint(x: 0, y: yy - sh.h * sh.sq), b = CGPoint(x: 0, y: yy)
+        for p in [path, path.copy(strokingWithWidth: round, lineCap: .butt, lineJoin: .round, miterLimit: 10)] {
+            c.saveGState(); c.addPath(p); c.clip(using: .winding)
+            c.drawLinearGradient(g, start: a, end: b, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+            c.restoreGState()
+        }
+    }
+    private func drawFire(_ c: CGContext, _ x: CGFloat, _ y: CGFloat, _ s: Shape, _ look: Look, _ drop: CGFloat, _ alpha: CGFloat) {
+        let A = alpha * al
+        if A <= 0 { return }
+        c.saveGState()
+        c.setAlpha(A)
+        c.beginTransparencyLayer(auxiliaryInfo: nil)
+        let soft = min(s.w * 0.22, max(s.h, s.w) * 0.2), base = y - soft * 0.5 * s.sq
+        fill(c, s, x, base, look.top, look.bottom, soft)
+        let inn = Shape(w: s.w * 0.7, h: max(s.w * 0.75, s.h * 0.68), lean: s.lean * 0.55, bump: s.bump * 0.5, sq: s.sq)
+        fill(c, inn, x, base - s.w * 0.08 * s.sq, look.inTop, look.inBottom, soft * 0.75)
+        if drop > 0 {
+            let r = s.w * 0.3 * drop, cx = x + s.lean * 0.1, cy = base - s.w * 0.62 * s.sq
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: cx, y: cy - r * 1.75 * s.sq))
+            p.addCurve(to: CGPoint(x: cx + r, y: cy), control1: CGPoint(x: cx + r * 0.35, y: cy - r * 1.25 * s.sq), control2: CGPoint(x: cx + r, y: cy - r * 0.7 * s.sq))
+            p.addArc(center: .zero, radius: 1, startAngle: 0, endAngle: .pi, clockwise: false, transform: CGAffineTransform(translationX: cx, y: cy).scaledBy(x: r, y: r * s.sq))
+            p.addCurve(to: CGPoint(x: cx, y: cy - r * 1.75 * s.sq), control1: CGPoint(x: cx - r, y: cy - r * 0.7 * s.sq), control2: CGPoint(x: cx - r * 0.35, y: cy - r * 1.25 * s.sq))
+            c.setFillColor(look.core); c.addPath(p); c.fillPath()
+        }
+        c.endTransparencyLayer()
+        c.restoreGState()
+    }
+}
+
+// ---------- the view: see-through, never touched, drawn only while something is on it
+final class StageView: UIView {
+    var figures: [Int: StageBendy] = [:]
+    var flames: [Int: StageFlame] = [:]
+    var lib: [String: AnyObject] = [:]
+    private var link: CADisplayLink?
+    private var dirty = CGRect.null
+    var frames = 0, slow = 0
+    var worst: Double = 0, ms: Double = 0
+    private var lastFrame: Double = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        layer.drawsAsynchronously = true
+        contentMode = .redraw
+    }
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
+
+    static func now() -> Double { CACurrentMediaTime() * 1000 }
+
+    /// Something changed: draw frames while anything moves.
+    func kick() {
+        if link == nil {
+            let l = CADisplayLink(target: self, selector: #selector(tick))
+            if #available(iOS 15.0, *) { l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60) }
+            l.add(to: .main, forMode: .common)
+            link = l
+        }
+        link?.isPaused = false
+        invalidate()
+    }
+    private func area() -> CGRect {
+        var r = CGRect.null
+        for f in figures.values where f.placed { r = r.union(f.bounds) }
+        for f in flames.values { r = r.union(f.bounds) }
+        return r
+    }
+    private func invalidate() {
+        let r = area()
+        let all = dirty.union(r)
+        dirty = r
+        if !all.isNull { setNeedsDisplay(all.insetBy(dx: -4, dy: -4)) }
+    }
+    @objc private func tick() {
+        let now = StageView.now()
+        if lastFrame != 0 { let d = now - lastFrame; frames += 1; ms += d; if d > 20 { slow += 1 }; if d > worst { worst = d } }
+        lastFrame = now
+        invalidate()
+    }
+    override func draw(_ rect: CGRect) {
+        guard let c = UIGraphicsGetCurrentContext() else { return }
+        let now = StageView.now()
+        c.interpolationQuality = .high
+        var more = false
+        for (id, f) in figures {
+            if f.draw(c, now) { more = true }
+            if f.gone(now) { figures.removeValue(forKey: id) }
+        }
+        for (id, f) in flames {
+            if f.draw(c, now) { more = true }
+            if f.gone(now) { flames.removeValue(forKey: id) }
+        }
+        if !more { link?.isPaused = true; lastFrame = 0 }
+    }
+}
+
+// ---------- the plugin (src/native/stage.ts)
+@objc(StagePlugin)
+public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "StagePlugin"
+    public let jsName = "Stage"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "actor", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "parts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "track", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "move", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hide", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "act", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "flame", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "flameAt", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "flameOff", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
+    ]
+    private var stage: StageView?
+    private let work = DispatchQueue(label: "stage.decode", qos: .userInitiated)
+
+    /// The stage, laid over the web view the first time it is needed.
+    private func view() -> StageView? {
+        if let s = stage, s.superview != nil { return s }
+        guard let web = bridge?.webView, let parent = web.superview else { return nil }
+        let s = StageView(frame: parent.bounds)
+        s.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        parent.insertSubview(s, aboveSubview: web)
+        stage = s
+        return s
+    }
+    private func ui(_ call: CAPPluginCall, _ f: @escaping (StageView, Double) -> Void) {
+        DispatchQueue.main.async {
+            if let s = self.view() { f(s, StageView.now()); s.kick() }
+            call.resolve()
+        }
+    }
+    /// The page's CSS pixels are the web view's points: [x, y, w, h] in the stage.
+    private func place(_ s: StageView, _ r: [String: Any]) -> CGRect {
+        let o = bridge?.webView.map { $0.convert(CGPoint.zero, to: s) } ?? .zero
+        let inset = bridge?.webView?.scrollView.adjustedContentInset ?? .zero
+        return CGRect(x: num(r["x"]) + o.x + inset.left, y: num(r["y"]) + o.y + inset.top, width: num(r["w"]), height: num(r["h"]))
+    }
+
+    @objc func clear(_ call: CAPPluginCall) { ui(call) { s, _ in s.figures.removeAll(); s.flames.removeAll(); s.lib.removeAll() } }
+
+    @objc func actor(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, scope = call.getString("scope") ?? "", bold = call.getBool("bold") ?? false
+        let hold = call.getString("hold") ?? "none", phase = CGFloat(call.getDouble("phase") ?? 0)
+        var feel: [CGFloat] = [0.8, 1.25, 0.75, 0.85, 0.8]
+        if let fa = call.getArray("feel") { for i in 0..<min(5, fa.count) { feel[i] = num(fa[i], feel[i]) } }
+        guard let r = call.getObject("rig") else { call.resolve(); return }
+        let rig = StageRig(r)
+        ui(call) { s, _ in s.figures[id] = StageBendy(stage: s, scope: scope, rig: rig, feel: feel, bold: bold, hold: hold, phase: phase) }
+    }
+
+    @objc func parts(_ call: CAPPluginCall) {
+        let scope = (call.getString("scope") ?? "") + "|"
+        let list = call.getArray("list") ?? []
+        work.async {
+            var got: [(String, AnyObject?)] = []
+            for item in list {
+                guard let o = item as? [String: Any], let key = o["key"] as? String else { continue }
+                got.append((key, StageRead.read(key, o["part"] as? [String: Any])))
+            }
+            self.ui(call) { s, _ in
+                for (k, v) in got { s.lib[scope + k] = v ?? NSNull() }
+                for f in s.figures.values { f.changed() }
+            }
+        }
+    }
+
+    @objc func track(_ call: CAPPluginCall) {
+        let key = (call.getString("scope") ?? "") + "|t|" + (call.getString("key") ?? "")
+        let t = StageTrack()
+        t.n = max(1, call.getInt("n") ?? 1)
+        let d = call.getArray("data") ?? []
+        t.d = [CGFloat](repeating: 0, count: t.n * TRACK_F)
+        for i in 0..<min(d.count, t.d.count) { t.d[i] = num(d[i]) }
+        t.faces = (call.getArray("faces") ?? []).map { ($0 as? String) ?? "" }
+        if t.faces.isEmpty { t.faces = [""] }
+        ui(call) { s, _ in s.lib[key] = t }
+    }
+
+    @objc func show(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0
+        guard let r = call.getObject("rect") else { call.resolve(); return }
+        let dx = CGFloat(call.getDouble("dx") ?? 0), delay = CGFloat(call.getDouble("delay") ?? 0), ms = CGFloat(call.getDouble("ms") ?? 0)
+        ui(call) { s, now in
+            guard let f = s.figures[id] else { return }
+            let p = self.place(s, r)
+            f.show(p.minX, p.minY, p.width, dx, delay, ms, now)
+        }
+    }
+
+    @objc func move(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0
+        guard let r = call.getObject("rect") else { call.resolve(); return }
+        ui(call) { s, _ in
+            guard let f = s.figures[id] else { return }
+            let p = self.place(s, r)
+            f.move(p.minX, p.minY, p.width)
+        }
+    }
+
+    @objc func hide(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, dx = CGFloat(call.getDouble("dx") ?? 0), ms = CGFloat(call.getDouble("ms") ?? 0)
+        ui(call) { s, now in
+            guard let f = s.figures[id] else { return }
+            if ms <= 0 { s.figures.removeValue(forKey: id) } else { f.hide(dx, ms, now) }
+        }
+    }
+
+    @objc func act(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, a = call.getString("a") ?? ""
+        let o = call.options as? [String: Any] ?? [:]
+        ui(call) { s, now in s.figures[id]?.act(a, o, now) }
+    }
+
+    @objc func flame(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0
+        guard let r = call.getObject("rect"), let look = call.getObject("look") else { call.resolve(); return }
+        let face = call.getBool("face") ?? false
+        let col = { (k: String) in stageColor(look[k] as? String, .black) }
+        let fire = StageFlame.Look(rim: col("rim"), top: col("top"), bottom: col("bottom"), inTop: col("inTop"), inBottom: col("inBottom"), core: col("core"))
+        let gr = stageColor(call.getString("grey"), UIColor(white: 0.79, alpha: 1)), gi = stageColor(call.getString("greyIn"), UIColor(white: 0.91, alpha: 1))
+        let grey = StageFlame.Look(rim: gr, top: gi, bottom: gi, inTop: gr, inBottom: gr, core: UIColor.white.cgColor)
+        ui(call) { s, now in
+            let f = StageFlame(fire: fire, grey: grey, face: face, now: now)
+            let p = self.place(s, r)
+            f.x = p.minX; f.y = p.minY; f.w = p.width; f.h = p.height
+            s.flames[id] = f
+        }
+    }
+
+    @objc func flameAt(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, t = CGFloat(call.getDouble("t") ?? 0)
+        ui(call) { s, now in s.flames[id]?.at(t, now) }
+    }
+
+    @objc func flameOff(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, ms = CGFloat(call.getDouble("ms") ?? 0)
+        ui(call) { s, now in
+            guard let f = s.flames[id] else { return }
+            if ms <= 0 { s.flames.removeValue(forKey: id) } else { f.setOff(ms, now) }
+        }
+    }
+
+    @objc func stat(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let s = self.stage
+            call.resolve(["frames": s?.frames ?? 0, "slow": s?.slow ?? 0, "worst": s?.worst ?? 0, "ms": s?.ms ?? 0])
+            s?.frames = 0; s?.slow = 0; s?.worst = 0; s?.ms = 0
+        }
+    }
+}
