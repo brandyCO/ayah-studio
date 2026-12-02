@@ -166,6 +166,8 @@ export function lastTen(at = new Date()): { year: number; tonight: number | null
 export const nightsKept = (at = new Date()) => lastTen(at).kept;
 
 // --- the first-day teaser (owner: "send that to all new users … in the first day … after syncing their account") ---
-const SEEN = 'seasonTeaser';
-export const teaserSeen = () => { try { return !!localStorage.getItem(SEEN); } catch { return true; } };
-export const setTeaserSeen = () => { try { localStorage.setItem(SEEN, String(Date.now())); } catch { /* ignore */ } };
+// Once each Ramadan for everyone (Marwan 2026-12-02: "Ramadan in 68 days" never came after a reinstall; it was only for
+// a new account's first day). Kept as the Hijri year it was shown for (synced), so another phone never shows it again.
+const SEEN = 'seasonTeaserYear';
+export const teaserSeen = () => { try { return Number(localStorage.getItem(SEEN)) >= seasonState().year; } catch { return true; } };
+export const setTeaserSeen = () => { try { localStorage.setItem(SEEN, String(seasonState().year)); } catch { /* ignore */ } };

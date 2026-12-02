@@ -61,9 +61,11 @@ export function openFirstScreen(done: () => void) {
   startBtn.onclick = () => {
     haptic(12); sfx.tick();
     done();
-    // The onboarding opens over the first screen, which then goes underneath it: never a moment with the page (and its
-    // tab bar) between the two (Marwan 2026-12-02: the bar came up and left again).
-    void import('./onboard').then((m) => { m.openOnboarding(); close(); }, () => close());
+    // The conversation opens over this screen, which leaves only once it is in place: closing first showed the page
+    // behind for a moment (Marwan 2026-12-02: "two lines on a blank screen before the character").
+    if (ended) return;
+    ended = true;
+    void import('./onboard').then((m) => m.openOnboarding()).finally(() => setTimeout(() => d.close(), reduced() ? 0 : 500));
   };
   // Loaded while the first screen is read, so Get started opens it at once.
   setTimeout(() => void import('./onboard').then((m) => m.warmOnboarding()).catch(() => {}), 900);
