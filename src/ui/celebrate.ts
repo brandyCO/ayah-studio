@@ -347,6 +347,20 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   const roll = streakN >= 3;
   // A badge on the phone is a scene built from its data (native/moments/badgeScene.ts, docs/native.md): no web moment
   // is made for it, laid out or read.
+  if (!still && momentsNative() && (m.kind === 'lantern' || m.kind === 'star')) {
+    const r = from?.getBoundingClientRect();
+    return import('../native/moments/badgeScene').then(({ playBadgeMoment }) => playBadgeMoment({
+      kind: m.kind, step: 0, tier: TIERS[0], icon: 'lantern', oldTier: null, stats,
+      kicker: m.kicker ?? t(m.kind === 'lantern' ? 'cel.goal' : 'cel.all'), title: m.title, sub: m.sub,
+      ok: t('cel.ok'), lightWord: t('me.light'), light, combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '', roll,
+      from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, cheers: true,
+      onClose: (p) => {
+        if (light <= 0 || !p) return;
+        flyLight({ getBoundingClientRect: () => new DOMRect(p.x, p.y, p.w, p.h) } as Element, tier);
+        sfx.whoosh();
+      },
+    })).then(() => undefined, () => undefined);
+  }
   if (!still && momentsNative() && (m.kind === 'medal' || m.kind === 'rosette' || m.kind === 'khatm')) {
     const b = m.badge, khatm = m.kind === 'khatm';
     const r = from?.getBoundingClientRect();
