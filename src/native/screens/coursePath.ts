@@ -31,7 +31,7 @@ const chunky = (label: string, tap: string | undefined, bg: string, edge: string
   row({ bg, edge: [4, edge], r: 16, minH: 50, jc: 'c', p: [12, 16, 12, 16], tap, label, ...o }, tx(label.toUpperCase(), 16, c, { wt: 900, ls: 0.8, ta: 'c' }));
 
 /** The top bar every course screen shares: the course and its picker, Topics, lamps, Light, the streak. */
-async function topRow(tp: Taps, L: Look, c: CourseId): Promise<N> {
+export async function topRow(tp: Taps, L: Look, c: CourseId): Promise<N> {
   const [icK, listK, lampK, starK] = await Promise.all([
     svgArt(`course:${c}`, courseIcon(c), 20, 20, L.accent), svgArt('list', G.list, 18, 18, L.text),
     svgArt(lamps().n ? 'lamp-on' : 'lamp-off', lampInner(lamps().n > 0), 15, 19, '#ff000000', '0 0 24 30'), svgArt('star', STAR, 18, 18, '#ffffc83d')]);
@@ -103,7 +103,7 @@ export function mount(root: HTMLElement): () => void {
 }
 
 /** Where to start scrolled: the step marked START in the middle of the screen. */
-function startAt(body: N, top: N): number | undefined {
+export function startAt(body: N, top: N): number | undefined {
   try {
     const cx = document.createElement('canvas').getContext('2d')!;
     const m = canvasMeasure(cx);

@@ -27,7 +27,12 @@ export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?
 /** The path of the course picked (Memorise = the hifz path), built again in place when another course is picked. */
 async function pathOf(screen: HTMLElement): Promise<() => void> {
   const { currentCourse } = await import('../data/courses');
-  const build = async () => (currentCourse() === 'memorise' ? (await import('./learnPath')).showPath(screen) : (await import('./coursePath')).showCoursePath(screen));
+  const build = async () => {
+    if (currentCourse() !== 'memorise') return (await import('./coursePath')).showCoursePath(screen);
+    // On the phone the kit lays the hifz path out from the path's own data (native/screens/learnPath.ts).
+    if ((await import('../native/courseUi')).coursesNative()) return (await import('../native/screens/learnPath')).mount(screen);
+    return (await import('./learnPath')).showPath(screen);
+  };
   let stop = await build();
   let busy = false;
   const onPick = async () => {
