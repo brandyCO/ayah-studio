@@ -6,7 +6,7 @@
 // requestAnimationFrame loop, which would itself make every frame cost more.
 // Usage: BENCH_PAGES=1 npx vite build && DIST=dist-bench node scripts/reward-bench.mjs [cpu=12] [runs=2]
 //   (or the dev server: npx vite --port 5199). LITE=1 old-phone mode, LIGHT=1 a phone whose moments already play light,
-//   FIG=none without a character, ONLY=regex, PROF=regex (functions), TRACE=regex (full trace in TRACEDIR), JSON=out.json
+//   FIG=none without a character, BENDY=off|page|worker, ONLY=regex, TRACEALL=1 a trace per run, PROF=regex (functions), TRACE=regex (full trace in TRACEDIR), JSON=out.json
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -33,7 +33,7 @@ const all = {};
 for (let run = 0; run < RUNS; run++) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true, locale: 'en-US' });
   await ctx.route((u) => !u.href.startsWith(BASE), (r) => r.abort());
-  await ctx.addInitScript(([lite, light, full]) => {
+  await ctx.addInitScript(([lite, light, full, bendy]) => {
     // No requestAnimationFrame probe: one would ask for a main-thread frame on every vsync and re-style every moving
     // part of the moment (the app itself avoids that), so frames are read from the compositor's own trace instead.
     window.__lt = [];
@@ -44,8 +44,10 @@ for (let run = 0; run < RUNS; run++) {
       // FULL=1: moments never switch to light during the run (the before picture on any phone).
       if (full) { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k !== 'momentLight') set.call(this, k, v); }; }
       localStorage.setItem('onboarded', '1');
+      // BENDY=off the drawn character, page / worker where the bendy player runs (stageHost.ts).
+      if (bendy) localStorage.setItem('bendy', bendy);
     } catch { /* */ }
-  }, [!!process.env.LITE, !!process.env.LIGHT, !!process.env.FULL]);
+  }, [!!process.env.LITE, !!process.env.LIGHT, !!process.env.FULL, process.env.BENDY || '']);
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log('pageerror', e.message));
   // Warm the dev server's module graph at full speed, then slow down.
@@ -55,8 +57,8 @@ for (let run = 0; run < RUNS; run++) {
   const now = () => page.evaluate(() => performance.now());
   const step = async (name, act, settle, nav = false) => {
     const prof = run === 0 && process.env.PROF && new RegExp(process.env.PROF).test(name);
-    const full = run === 0 && process.env.TRACE && new RegExp(process.env.TRACE).test(name);
-    const file = `${process.env.TRACEDIR || '/tmp'}/rb-${name.replace(/\W+/g, '-')}.json`;
+    const full = (run === 0 || process.env.TRACEALL) && process.env.TRACE && new RegExp(process.env.TRACE).test(name);
+    const file = `${process.env.TRACEDIR || '/tmp'}/rb-${name.replace(/\W+/g, '-')}${process.env.TRACEALL ? `-${run}` : ''}.json`;
     if (prof) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 300 }); await cdp.send('Profiler.start'); }
     await browser.startTracing(page, { path: file, categories: full ? ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.frame', 'benchmark', 'cc', 'blink', 'blink.animations', 'devtools.timeline.async'] : ['benchmark', 'cc', 'disabled-by-default-devtools.timeline.frame', 'toplevel'] });
     tapsDone = 0;

@@ -35,7 +35,7 @@ export const themeVars = (s: number) => { const t = surahTheme(s); return `--hc:
 
 const W = 'fill="#fff"';
 const L = 'fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"';
-const dots = (pts: number[][], r = 1.8) => pts.map(([x, y, k]) => `<circle cx="${x}" cy="${y}" r="${k ?? r}" ${W}/>`).join('');
+const dots = (pts: number[][], r = 1.8) => pts.map(([x, y, k]) => `<circle class="dt" cx="${x}" cy="${y}" r="${k ?? r}" ${W}/>`).join('');
 const geo = (k: number) => {
   if (k === 0) { // eight-pointed stars in a lattice
     const st = (x: number, y: number) => `<path d="M${x} ${y - 13}L${x + 4} ${y - 4}L${x + 13} ${y}L${x + 4} ${y + 4}L${x} ${y + 13}L${x - 4} ${y + 4}L${x - 13} ${y}L${x - 4} ${y - 4}Z" ${L} stroke-width="2"/>`;
@@ -51,7 +51,7 @@ const geo = (k: number) => {
 function motifSvg(m: Motif): string {
   switch (m) {
     case 'arch': return `<path d="M50 116V58Q50 20 84 8Q118 20 118 58V116" ${L} stroke-width="6"/><path d="M64 116V62Q64 36 84 26Q104 36 104 62V116Z" ${W} opacity=".35"/>`;
-    case 'dawn': return `<circle cx="84" cy="92" r="34" ${W} opacity=".35"/><circle cx="84" cy="92" r="20" ${W} opacity=".6"/><path d="M0 96Q50 84 130 94V130H0Z" fill="#000" opacity=".18"/>${[0, 1, 2, 3, 4].map((i) => `<path d="M84 50V36" ${L} stroke-width="4" transform="rotate(${-60 + i * 30} 84 92)"/>`).join('')}`;
+    case 'dawn': return `<circle cx="84" cy="92" r="34" ${W} opacity=".35"/><circle cx="84" cy="92" r="20" ${W} opacity=".6"/><path class="gr" d="M0 96Q50 84 130 94V130H0Z" fill="#000" opacity=".18"/>${[0, 1, 2, 3, 4].map((i) => `<path d="M84 50V36" ${L} stroke-width="4" transform="rotate(${-60 + i * 30} 84 92)"/>`).join('')}`;
     case 'peaks': return `<path d="M10 116L48 50L68 80L90 34L130 116Z" ${W} opacity=".45"/><path d="M90 34L80 52L90 48L98 54Z M48 50L41 62L48 59L54 64Z" ${W}/>`;
     case 'storm': return `<path d="M44 52Q40 30 62 28Q72 12 92 20Q114 16 116 38Q130 44 122 58H48Q34 58 44 52Z" ${W} opacity=".5"/><path d="M86 62L74 86H86L78 110L102 78H90L98 62Z" ${W}/>`;
     case 'honey': { const hx = (x: number, y: number, o: number) => `<path d="M${x} ${y - 13}L${x + 11} ${y - 6.5}V${y + 6.5}L${x} ${y + 13}L${x - 11} ${y + 6.5}V${y - 6.5}Z" ${W} opacity="${o}"/>`; return hx(70, 30, .55) + hx(93, 30, .35) + hx(58, 52, .35) + hx(81, 52, .6) + hx(104, 52, .4) + hx(70, 74, .45) + hx(93, 74, .3) + hx(81, 96, .4); }
@@ -92,6 +92,24 @@ export function motifEl(s: number, m: string = surahTheme(s).m, centred = false)
   el.setAttribute('class', 'lp-motif');
   el.setAttribute('aria-hidden', 'true');
   el.innerHTML = motifSvg(m as Motif);
+  return el;
+}
+
+/** A picture on its own, Duolingo style (owner 2026-12-02: "the first frame as a grey sticker and not a square", "only
+ *  like Duolingo's"): the motif drawn in solid shapes on a base that hugs its own shapes, with a darker 3D bottom edge
+ *  like the lesson buttons, and no tile behind. The layers are copies of the same shapes with wider strokes, coloured
+ *  by CSS (`.stk` in learnPath.css), so the grey (locked) and the coloured (open) picture are one drawing; scenes that
+ *  run to the edge are cut round an oval. */
+let stkId = 0;
+export function stickerEl(m: string): SVGSVGElement {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  el.setAttribute('viewBox', '14 -10 140 140');
+  el.setAttribute('class', 'stk');
+  el.setAttribute('aria-hidden', 'true');
+  const art = motifSvg(m as Motif), k = ++stkId;
+  el.innerHTML = `<defs><clipPath id="stk-a${k}"><ellipse cx="84" cy="60" rx="60" ry="58"/></clipPath></defs>`
+    + `<g class="stk-low" clip-path="url(#stk-a${k})" transform="translate(0 7)">${art}</g>`
+    + `<g clip-path="url(#stk-a${k})"><g class="stk-base">${art}</g><g class="stk-art">${art}</g></g>`;
   return el;
 }
 
