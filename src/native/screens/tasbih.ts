@@ -96,7 +96,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     }
     const chips = row({ gap: 8, wrap: true, jc: 'c' }, ...DHIKR.map((x) => row({ p: [8, 14, 8, 14], r: 99, fit: true, bg: x.id === id ? L.accent : alpha(L.card, 0.9), bd: [1.5, x.id === id ? L.accent : L.line],
       tap: tp.on(() => { if (id === x.id) return; haptic(6); id = x.id; setPic(false); scr.paint(); }), label: x.ar },
-    tx(x.ar, 16, x.id === id ? WHITE : L.text, { wt: 700, f: 'q', rtl: true }))));
+    tx(x.ar, 16, x.id === id ? WHITE : L.text, { wt: 400, f: 'q', rtl: true }))));
     const btn = colN({ w: size, h: size, r: size / 2, bg: alpha(L.card, met ? 0.96 : 0.9), bd: met ? [1.5, L.accent] : undefined, sh: met ? [0, 40, alpha(L.accent, 0.5)] : undefined,
       jc: 'c', al: 'c', gap: 6, tap: tp.on(tapCount), label: t('tb.count') },
     colN({ abs: [0, 0, 0, 0] }, img(ringK, size)),
@@ -111,7 +111,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const main = colN({ abs: [0, 0, 0, 0], p: [0, 16, sf.b + 16, 16], al: 'c', gap: 10 },
       top, chips,
       colN({ al: 'c', gap: 2, p: [4, 16, 8, 16], r: 20, fit: true, bg: pic ? alpha(L.bg, 0.78) : undefined },
-        tx(d.ar, Math.min(44, Math.max(30, W * 0.08)), L.text, { f: 'q', rtl: true, ta: 'c', lh: 64 }),
+        tx(d.ar, Math.min(44, Math.max(30, W * 0.08)), L.text, { f: 'q', wt: 400, rtl: true, ta: 'c', lh: 64 }),
         tx(t(d.key as Key), 15, L.muted, { ta: 'c' })),
       colN({ grow: 1, jc: 'c', al: 'c' }, btn),
       colN({ p: [6, 12, 6, 12], r: 14, fit: true, bg: pic ? alpha(L.bg, 0.78) : undefined }, tx(t('tb.hint'), 13, L.muted, { ta: 'c' })));
