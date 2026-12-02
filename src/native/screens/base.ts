@@ -55,6 +55,14 @@ export function svgArt(key: string, inner: string, w: number, h: number, color: 
   s.innerHTML = inner;
   return remember(k, art(k, s, w, h, css(color)).catch(() => ''));
 }
+/** A picture file of the app (flags, app icons) as art, sent once. */
+export function imageArt(url: string, w: number, h: number): Promise<string> {
+  const key = `im:${url}:${w}x${h}`;
+  if (made.has(key)) return made.get(key)!;
+  const i = new Image();
+  i.src = url;
+  return remember(key, art(key, i, w, h).catch(() => ''));
+}
 /** A drawing the app makes as an element of its own (a chest, a flame, a badge) as art: laid out out of sight, pictured
  *  once by its key. Never the screen's page: the element is made here for the picture. */
 export function drawn(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
@@ -69,6 +77,8 @@ export function drawn(key: string, make: () => HTMLElement | SVGElement, w: numb
     host.append(box);
     document.body.append(host);
     try {
+      // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
+      await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return await artOf(key, box);
     } catch { return ''; } finally { host.remove(); }

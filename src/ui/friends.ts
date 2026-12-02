@@ -3,6 +3,7 @@
 // friends at once. Two friends keep a friend streak (the days in a row both earned points, counted by the server). While
 // both have earned points today their characters stand on fire together, and on 7 / 30 / 100 / 365 days they power up
 // together full screen (powerUp.ts). Simple on purpose: no explaining needed beyond one line.
+import { hasPlugin } from '../native';
 import { mover } from '../native/moveHook';
 import { coverWhileOpen } from './coverPage';
 import { account } from '../cloud/auth';
@@ -133,6 +134,10 @@ function stillRoom(scene: HTMLElement) {
  *  `extra` (e.g. the settings gear) in its top bar; no back button, no history entry. */
 export interface ProfileHost { host: HTMLElement; extra?: Node[] }
 export async function openProfile(row: Row, onChange: () => void = () => {}, mineMore?: () => void, inl?: ProfileHost) {
+  // On the phone's own kit the page is laid out natively from the profile data (docs/native.md).
+  if (!inl && row.pid && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) {
+    return void import('../native/screens/profile').then((m) => m.openNativeProfile(row, onChange));
+  }
   buildProfile(row, onChange, mineMore, inl)?.present();
 }
 interface Built { d: HTMLElement; pid: string; present(): void }
@@ -426,7 +431,7 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
   }
 }
 /** Followers or Following of a player: a sheet of rows (tap → that profile), with Follow / Remove on your own. */
-function openFollowList(pid: string, kind: 'followers' | 'following', name: string, onChange: () => void) {
+export function openFollowList(pid: string, kind: 'followers' | 'following', name: string, onChange: () => void) {
   const box = h('div', { class: 'fr-follow-list' }, skeletonRows(4, true));
   const d = sheet(kind === 'followers' ? ft('fr.followers') : ft('fr.followingN'), box);
   void followList(pid, kind).then((rows) => {
@@ -643,7 +648,7 @@ export async function friendDayMoment(list: Friend[]) {
 /** Challenge a friend in a good deed (src/ui/challenges.ts). */
 let chLabel = 'Challenge';
 void import('../i18n/challenges').then((m) => { chLabel = m.clt('cl.challenge'); });
-function challenge(pid: string | null | undefined, name: string, after?: () => void) {
+export function challenge(pid: string | null | undefined, name: string, after?: () => void) {
   if (!pid) return;
   haptic(8);
   void import('./challenges').then((m) => m.openChallengePicker({ pid, name }, after));
@@ -776,16 +781,17 @@ export function featLabel(f: Feat, meta: SurahMeta[] | null): string {
 }
 const FEAT_IC: Record<Feat['kind'], string> = { streak: 'flame', level: 'star', surah: 'book', juz: 'book', khatm: 'trophy' };
 /** A milestone's premium icon: the theme's own streak flame, a level shield with its number, the mushaf, a trophy. */
-const featArt = (f: Feat, size: number): HTMLElement => f.kind === 'level' ? levelIcon(f.n, size)
+export const featArt = (f: Feat, size: number): HTMLElement => f.kind === 'level' ? levelIcon(f.n, size)
   : f.kind === 'khatm' ? h('span', { class: 'rich-ic' }, trophy(1, size)) : richIcon(FEAT_IC[f.kind], size);
-function ago(at: string) {
+export function ago(at: string) {
   const s = Math.max(0, (Date.now() - Date.parse(at)) / 1000);
   return s < 60 ? ft('fn.now') : s < 3600 ? ft('fn.min', { n: Math.floor(s / 60) }) : s < 86400 ? ft('fn.h', { n: Math.floor(s / 3600) }) : ft('fn.d', { n: Math.floor(s / 86400) });
 }
 /** The feed (News page): milestones of friends, of people you follow and of readers near you, newest first, each with one
  *  MashaAllah; chips narrow it. Then mine that others cheered. */
-type FeedRow = FriendFeat & { scope: 'friend' | 'follow' | 'near' };
-let feedFilter: 'all' | FeedRow['scope'] = 'all';
+export type FeedRow = FriendFeat & { scope: 'friend' | 'follow' | 'near' };
+export let feedFilter: 'all' | FeedRow['scope'] = 'all';
+export const setFeedFilter = (k: typeof feedFilter) => { feedFilter = k; };
 function news(feats: Feats | null, meta: SurahMeta[] | null, near: NearFeat[] | null): HTMLElement | string {
   const all: FeedRow[] = [...(feats?.friends ?? []).map((f) => ({ ...f, scope: 'friend' as const })), ...(near ?? [])]
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

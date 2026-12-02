@@ -19,11 +19,11 @@ import { lampOf } from '../data/shop';
 import './challenges.css';
 
 const num = (n: number) => n.toLocaleString();
-const ICON: Record<ChallengeKind, string> = { read: 'sparkle', pages: 'book', listen: 'listen', lessons: 'sprout', adhkar: 'sun', dhikr: 'beads' };
+export const ICON: Record<ChallengeKind, string> = { read: 'sparkle', pages: 'book', listen: 'listen', lessons: 'sprout', adhkar: 'sun', dhikr: 'beads' };
 const myFig = () => { try { return localStorage.getItem('rankFigure') || null; } catch { return null; } };
 const meDisc = (size: number) => avatar(0, 0, size, 0, myFig());
 const theirDisc = (r: Row | null, size: number) => avatar(r?.private ? null : r?.avatar ?? 0, r?.tier ?? 0, size, r?.frame ?? 0, r?.private ? null : r?.figure);
-const kindOf = (c: Challenge): ChallengeKind => c.kind ?? 'read';
+export const kindOf = (c: Challenge): ChallengeKind => c.kind ?? 'read';
 
 function sheet(title: string, ...body: (Node | string)[]) {
   const close = () => d.close();
@@ -72,7 +72,7 @@ export function openChallengePicker(friend: { pid: string; name: string }, after
   paint();
 }
 
-const unit = (k: ChallengeKind) => clt(`cl.u.${k}` as ChallengeKey);
+export const unit = (k: ChallengeKind) => clt(`cl.u.${k}` as ChallengeKey);
 const bars = (me: number, them: number, friend: Row | null, k: ChallengeKind) => {
   const top = Math.max(1, me, them);
   const row = (n: number, mine: boolean, face: HTMLElement) => h('div', { class: `cl-row${mine ? ' me' : ''}` }, face,
@@ -81,7 +81,7 @@ const bars = (me: number, them: number, friend: Row | null, k: ChallengeKind) =>
   return [row(me, true, meDisc(30)), row(them, false, theirDisc(friend, 30))];
 };
 
-async function openChest(title: string, claim: () => Promise<ChallengeResult | null>, who: string, el: HTMLElement, goal = 0) {
+export async function openChest(title: string, claim: () => Promise<ChallengeResult | null>, who: string, el: HTMLElement, goal = 0) {
   try {
     const r = await claim();
     if (!r) return;
