@@ -33,6 +33,9 @@ import { popIn, reduced, squash } from './juice';
 import { lightChip } from './lightChip';
 import { sfx } from './sfx';
 import { tabBar } from './tabs';
+import { kitOn } from '../native';
+import type { DrillKit, DrillMode, QuizView } from '../native/screens/pageDrill';
+import type { Act } from '../native/screens/hifzLesson';
 
 type Mod = typeof import('../data/mushaf');
 type Mushaf = Awaited<ReturnType<Mod['loadMushaf']>>;
@@ -176,6 +179,18 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
   const p = Math.min(mod.PAGE_COUNT, Math.max(1, Number(pArg) || 1));
   const data = await pageData(mushaf, p);
   const next = p < mod.PAGE_COUNT ? await pageData(mushaf, p + 1) : null;
+  // On the phone the kit draws the drill from this state (src/native/screens/pageDrill.ts); no web page is built.
+  const K = kitOn() ? await import('../native/screens/pageDrill').catch(() => null) : null;
+  let kit: DrillKit | null = null;
+  const pkOf = new Map<string, string>(), atPk = new Map<string, [number, number]>(); // "li:wi" ⇄ page key "s:a:pos"
+  mushaf.pages[p - 1].lines.forEach((l, li) => {
+    if (l[0] === 'h' || l[0] === 'b') return;
+    let wi = 0;
+    for (const seg of l as Seg[]) {
+      let pos = mushaf.segStart.get(seg) ?? 1;
+      for (const _ of seg[2].split(' ')) { const pk = `${seg[0]}:${seg[1]}:${pos}`; if (data.lines[li]![wi]?.i >= 0) { pkOf.set(`${li}:${wi}`, pk); atPk.set(pk, [li, wi]); } pos++; wi++; }
+    }
+  });
   root.classList.add('learn', 'lp', 'pm', 'pm-drill');
   if (document.body.classList.contains('listening-away')) window.dispatchEvent(new Event('player-quiet')); // its own recitation; the bar comes back, paused, after
   let mode: Mode = (sessionStorage.getItem('pmMode') as Mode) || 'starts';
@@ -217,7 +232,36 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
     if (mode === 'recite') return !checking && !shown.has(k) && !said.has(k) && !sayP.has(k) && !skip.has(k) && !skipP.has(k);
     return false;
   };
+  const isWord = (k: string) => (K ? pkOf.has(k) : els.has(k));
+  const wordCount = () => (K ? pkOf.size : els.size);
+  let peekK = '';
+  /** A word's state on the phone's page view (the web's classes, as one name). */
+  const natState = (li: number, wi: number): string => {
+    const k = `${li}:${wi}`;
+    if (mode === 'starts') return wi === firstOf(li) && !revealed.has(li) ? 'start' : hidden(li, wi) ? 'hidden' : '';
+    if (mode !== 'recite') return '';
+    if (checking) return missed.has(k) ? 'missed' : helped.has(k) ? 'helped' : '';
+    if (peekK === k) return 'helped';
+    if (hkS.has(k)) return 'harakah';
+    if (skip.has(k) || skipP.has(k)) return wrongS.has(k) || wrongP.has(k) ? 'wrong' : 'skipped';
+    if (unclearS.has(k) || unclearP.has(k)) return 'unclear';
+    if (said.has(k) || sayP.has(k)) return 'heard';
+    return hidden(li, wi) ? 'hidden' : helped.has(k) ? 'helped' : '';
+  };
+  const natStates = (): Record<string, string> => {
+    if (mode === 'quiz') return nq ? nq.states() : {};
+    const out: Record<string, string> = {};
+    for (const [k, pk] of pkOf) { const [li, wi] = k.split(':').map(Number); const st = natState(li, wi); if (st) out[pk] = st; }
+    return out;
+  };
   function refresh(only?: Set<string>) {
+    if (kit) {
+      if (!only) { kit.full(); return; }
+      const set: Record<string, string> = {};
+      for (const k of only) { const pk = pkOf.get(k); if (pk) { const [li, wi] = k.split(':').map(Number); set[pk] = natState(li, wi) || 'normal'; } }
+      kit.words(set);
+      return;
+    }
     for (const [k, el] of only ? [...only].map((k) => [k, els.get(k)] as const) : els) {
       if (!el) continue;
       const [li, wi] = k.split(':').map(Number);
@@ -250,14 +294,14 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
     h('a', { class: 'chip', href: `#/learn/pages/${mushaf.pages[p - 1].juz}` }, lt('learn.pmAll')),
     p < mod.PAGE_COUNT ? h('a', { class: 'chip', href: `#/learn/page/${p + 1}` }, lt('learn.pageN', { n: p + 1 }), ' ›') : h('span'));
 
-  const page = pageEl(mushaf, mod, p, data, (li, wi, el) => tapWord(li, wi, el), (li) => tapLine(li));
+  const page = K ? h('div') : pageEl(mushaf, mod, p, data, (li, wi, el) => tapWord(li, wi, el), (li) => tapLine(li));
   page.querySelectorAll<HTMLElement>('.mp-line.text').forEach((line) => {
     const li = Number(line.dataset.line);
     [...line.children].forEach((w, wi) => { if (w.classList.contains('lw')) els.set(`${li}:${wi}`, w as HTMLElement); });
   });
   pageBox.append(page);
 
-  root.append(
+  if (!K) root.append(
     h('header', { class: 'ls-head pm-head' },
       h('a', { class: 'icon-btn back-btn', href: `#/learn/pages/${mushaf.pages[p - 1].juz}`, 'aria-label': lt('learn.pmAll') }, icon('back', 22)),
       titleEl, badge, noorBtn, focusBtn),
@@ -266,6 +310,7 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
   // Focus page (as in a lesson): the page fills the screen; the page links come up on a tap of the
   // light or a swipe up from the bottom. Same switch as lessons (localStorage learnFocus).
   function paintFocus() {
+    if (K) return;
     const on = focusOn();
     root.classList.toggle('ls-focus', on);
     root.classList.toggle('pm-focus', on);
@@ -284,9 +329,10 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
   actions.addEventListener('pointerup', () => { swipeY = -1; });
   root.addEventListener('click', (e) => { if (root.classList.contains('peek') && !(e.target as Element).closest('.pm-nav, .ls-noor')) peek(false); });
   const pro = new ResizeObserver(() => { if (!pageBox.hidden) fit(page); });
-  pro.observe(pageBox);
+  if (!K) pro.observe(pageBox);
 
   function paintBadge() {
+    if (kit) { kit.paint(); return; }
     const lv = level(p);
     badge.className = `pm-badge ${lv}`;
     badge.textContent = lt(LEVEL_KEY[lv]);
@@ -299,6 +345,22 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
     refresh(); paintActions();
   }
   let peekTimer = 0;
+  function natTap(key: string | null, line: number) {
+    if (mode === 'quiz') { nq?.tapLine(line - 1); return; }
+    const at = key ? atPk.get(key) : null;
+    if (!at) { if (data.lines[line - 1]) tapLine(line - 1); return; }
+    const [li, wi] = at, k = `${li}:${wi}`;
+    if (mode === 'starts') { tapLine(li); return; }
+    if (mode !== 'recite') return;
+    if (checking) { if (missed.has(k)) missed.delete(k); else missed.add(k); haptic(6); refresh(new Set([k])); paintActions(); return; }
+    if (!hidden(li, wi)) return;
+    helped.add(k); peekK = k;
+    refresh(new Set([k]));
+    clearTimeout(peekTimer);
+    peekTimer = window.setTimeout(() => { peekK = ''; refresh(new Set([k])); }, 1800);
+    haptic(6);
+    paintActions();
+  }
   function tapWord(li: number, wi: number, el: HTMLElement) {
     const k = `${li}:${wi}`;
     if (mode === 'starts') { tapLine(li); return; }
@@ -315,9 +377,9 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
   function stuck() {
     for (const li of textLines) for (const [wi] of data.lines[li]!.entries()) {
       const k = `${li}:${wi}`;
-      if (!els.has(k) || !hidden(li, wi)) continue;
+      if (!isWord(k) || !hidden(li, wi)) continue;
       shown.add(k); helped.add(k); refresh();
-      els.get(k)!.classList.add('peek');
+      els.get(k)?.classList.add('peek');
       haptic(10); paintActions();
       return;
     }
@@ -329,7 +391,7 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
     let prev = '';
     for (const li of textLines) data.lines[li]!.forEach((g, wi) => {
       const k = `${li}:${wi}`;
-      if (!els.has(k) || g.i < 0) return;
+      if (!isWord(k) || g.i < 0) return;
       const id = `${g.s}:${g.a}:${g.i}`;
       if (id === prev) { twins.get(list[list.length - 1].key)?.push(k); return; }
       prev = id;
@@ -426,7 +488,8 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
     resetFollowUse();
     mode = m;
     try { sessionStorage.setItem('pmMode', m); } catch { /* ignore */ }
-    revealed.clear(); helped.clear(); shown.clear(); missed.clear(); checking = false;
+    revealed.clear(); helped.clear(); shown.clear(); missed.clear(); checking = false; peekK = '';
+    if (kit) { nq = m === 'quiz' ? natQuiz() : null; if (import.meta.env.DEV) (globalThis as { __pd?: unknown }).__pd = { nq, tap: natTap }; kit.full(); kit.paint(); return; }
     tabs.replaceChildren(...([['starts', 'learn.pmStarts'], ['quiz', 'learn.pmQuiz'], ['recite', 'learn.pmRecite']] as const).map(([id, k]) =>
       h('button', { class: `pm-tab${id === mode ? ' on' : ''}`, role: 'tab', 'aria-selected': String(id === mode), onclick: () => setMode(id) }, lt(k))));
     pageBox.hidden = m === 'quiz';
@@ -442,6 +505,7 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
     root.classList.toggle('ls-memory', mode === 'recite' && !checking);
     root.classList.toggle('ls-check', mode === 'recite' && checking);
     root.classList.toggle('pm-quizon', mode === 'quiz');
+    if (kit) { kit.paint(); return; }
     if (mode === 'starts') {
       const left = textLines.filter((li) => !revealed.has(li));
       actions.replaceChildren(
@@ -460,8 +524,8 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
         primary(lt('learn.reveal'), reveal));
     } else {
       const total = new Set([...helped, ...missed]).size;
-      const verdict = total === 0 ? 2 : total <= Math.max(2, Math.round(els.size * 0.04)) ? 1 : 0;
-      const outcome = (v?: number): FollowOutcome => ({ mode: 'page', ref: `p:${p}`, words: fw.length || els.size, said, skipped: skip,
+      const verdict = total === 0 ? 2 : total <= Math.max(2, Math.round(wordCount() * 0.04)) ? 1 : 0;
+      const outcome = (v?: number): FollowOutcome => ({ mode: 'page', ref: `p:${p}`, words: fw.length || wordCount(), said, skipped: skip,
         wrong: wrongS, unclear: unclearS, missed, helped: helped.size, verdict: v });
       const res = (k: 0 | 1 | 2, label: string) => {
         const go = () => { sendFollowStat(outcome(k)); done(k); };
@@ -513,11 +577,11 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
   // card back once at the end), asked on the real page: its words hidden in place, the line in question
   // marked, the words asked about pulsing where they stand; the answer appears there.
   const qro = new ResizeObserver(() => { const pg = quizBox.querySelector<HTMLElement>('.pm-qpage .pm-page'); if (pg) fit(pg); });
-  qro.observe(quizBox);
-  function quiz(): HTMLElement {
-    type QC =
-      | { k: 'pick'; q: string; mark: number; slot: string[]; show?: boolean; opts: string[]; answer: string; before?: boolean }
-      | { k: 'tap'; q: string; sub: string; line: number };
+  if (!K) qro.observe(quizBox);
+  type QC =
+    | { k: 'pick'; q: string; mark: number; slot: string[]; show?: boolean; opts: string[]; answer: string; before?: boolean }
+    | { k: 'tap'; q: string; sub: string; line: number };
+  function quizCards(): QC[] {
     const cards: QC[] = [];
     const others = (pages: number[], fn: (d: PageData) => string) => pages.map((x) => fn(pageCache.get(x)!)).filter(Boolean);
     const startOf = (d: PageData) => { const li = d.lines.findIndex((l) => l && l.some((g) => g.i >= 0)); const g = d.lines[li]!.find((x) => x.i >= 0)!; return run(g.s, g.a, g.i, 3); };
@@ -555,6 +619,78 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
     const starts: [number, number, number][] = []; // s, a, line
     textLines.forEach((li) => data.lines[li]!.forEach((g) => { if (g.i === 0) starts.push([g.s, g.a, li]); }));
     for (const [s, a, li] of shuffle(starts).slice(0, 2)) cards.push({ k: 'tap', q: lt('learn.pmQWhere', { ref: uiRef(meta[s - 1], a) }), sub: run(s, a, 0, 3), line: li });
+    return cards;
+  }
+
+  // The quiz on the phone: the same run of cards as state, drawn by the kit (the page view shows each card's page).
+  let nq: ReturnType<typeof natQuiz> | null = null;
+  function natQuiz() {
+    const cards = quizCards(), queue = shuffle(cards), retried = new Set<QC>();
+    let right = 0, firstTry = 0, n = 0, answered = false, ok = false, chosen = -1, tapped = -1;
+    let card: QC | null = queue.shift() ?? null;
+    const goods = () => { right++; if (card && !retried.has(card)) firstTry++; sfx.pop(Math.min(right, 4)); haptic(8); };
+    const bad = () => { haptic(30); if (card && !retried.has(card)) { retried.add(card); queue.push(card); } };
+    const settle = () => { kit?.full(); kit?.paint(); };
+    const lineOf = (li: number) => data.lines[li]?.map((_, wi) => `${li}:${wi}`) ?? [];
+    return {
+      states(): Record<string, string> {
+        const out: Record<string, string> = {};
+        if (!card) return out;
+        const shownL = new Set<number>(), fill = new Set<string>(), slot = new Set<string>();
+        if (card.k === 'pick') {
+          if (card.show) shownL.add(card.mark);
+          for (const k of card.slot) (answered ? fill : slot).add(k);
+        } else if (answered) for (const k of lineOf(card.line)) fill.add(k);
+        for (const [k, pk] of pkOf) {
+          const li = Number(k.split(':')[0]);
+          out[pk] = fill.has(k) ? 'fill' : slot.has(k) ? 'slot' : shownL.has(li) ? '' : 'hidden';
+          if (!out[pk]) delete out[pk];
+        }
+        return out;
+      },
+      lines(): Record<string, string> {
+        const out: Record<string, string> = {};
+        if (!card) return out;
+        if (card.k === 'pick') out[`${p}:${card.mark + 1}`] = 'mark';
+        else if (answered) {
+          out[`${p}:${card.line + 1}`] = 'right';
+          if (tapped !== card.line && tapped >= 0) out[`${p}:${tapped + 1}`] = 'wrong-line';
+        }
+        return out;
+      },
+      tapLine(li: number) {
+        if (!card || card.k !== 'tap' || answered) return;
+        answered = true; tapped = li; ok = li === card.line;
+        if (ok) goods(); else bad();
+        settle();
+      },
+      view(): QuizView {
+        if (!card) {
+          const act = (label: string, on: () => void, main = false): Act => ({ t: 'b', label, on, main });
+          return { n, progress: 1, q: '', tap: false, opts: [], answered: false, ok: false, answer: '', answerAr: false, choose() {}, cont() {},
+            done: { text: lt('learn.pmQuizDone', { n: firstTry, of: cards.length }), acts: [act(lt('learn.pmRecitePage'), () => setMode('recite'), true), act(lt('learn.pmAgain'), () => setMode('quiz'))] } };
+        }
+        const c = card;
+        const label = (o: string) => (c.k === 'pick' && c.before ? `… ${o}` : `${o} …`);
+        return {
+          n, progress: Math.min(1, right / Math.max(1, cards.length)), q: c.q, sub: c.k === 'tap' ? c.sub : undefined, tap: c.k === 'tap',
+          opts: c.k === 'pick' ? c.opts.map((o, k) => ({ label: label(o), st: answered ? (o === c.answer ? (ok ? 'ok' : 'soft') : k === chosen ? 'bad' : '') : '' })) : [],
+          answered, ok,
+          answer: c.k === 'pick' ? label(c.answer) : lt('learn.pmLineN', { n: c.line + 1 }), answerAr: c.k === 'pick',
+          choose(k: number) {
+            if (answered || c.k !== 'pick') return;
+            answered = true; chosen = k; ok = c.opts[k] === c.answer;
+            if (ok) goods(); else bad();
+            settle();
+          },
+          cont() { card = queue.shift() ?? null; if (!card && firstTry === cards.length && cards.length) sfx.shimmer(); answered = false; ok = false; chosen = -1; tapped = -1; n++; settle(); },
+          done: null,
+        };
+      },
+    };
+  }
+  function quiz(): HTMLElement {
+    const cards = quizCards();
 
     const dir = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr';
     const ar = (text: string) => h('span', { class: 'lk-ar', lang: 'ar', dir: 'rtl' }, text);
@@ -671,10 +807,51 @@ export async function showPageDrill(root: HTMLElement, pArg: string): Promise<()
   for (let x = Math.max(1, p - 3); x <= Math.min(mod.PAGE_COUNT, p + 3); x++) neighbours.push(x);
   for (const x of neighbours) pageCache.set(x, x === p ? data : x === p + 1 && next ? next : await pageData(mushaf, x));
 
+  if (K) {
+    const juz = mushaf.pages[p - 1].juz;
+    const act = (label: string, on: () => void, main = false): Act => ({ t: 'b', label, on, main });
+    const natActs = (): Act[] => {
+      if (mode === 'starts') {
+        const left = textLines.filter((li) => !revealed.has(li));
+        return [{ t: 'p', text: lt('learn.pmStartsHint'), muted: true },
+          { t: 'r', acts: [act(lt('learn.pmHideAll'), () => { revealed.clear(); refresh(); paintActions(); })] },
+          left.length ? act(lt('learn.pmNextLine'), () => { revealed.add(left[0]); refresh(); paintActions(); }, true) : act(lt('learn.pmRecitePage'), () => setMode('recite'), true)];
+      }
+      if (mode === 'quiz') return [];
+      if (!checking) {
+        const slips = new Set([...helped, ...skip, ...skipP]).size;
+        const fol: Act[] = canFollow ? [{ t: 'b', label: lt(follower ? 'learn.following' : 'learn.follow'), on: () => void toggleFollow(), live: !!follower, beta: true, dot: 'mic' }] : [];
+        return [{ t: 'p', text: slips ? lt(skip.size || skipP.size ? 'learn.followSkipped' : 'learn.slipsSoFar', { n: slips }) : lt(follower ? 'learn.followHint' : 'learn.memoryHint'), muted: true },
+          { t: 'r', acts: [...fol, act(lt('learn.stuck'), stuck)] },
+          act(lt('learn.reveal'), reveal, true)];
+      }
+      const total = new Set([...helped, ...missed]).size;
+      const verdict = total === 0 ? 2 : total <= Math.max(2, Math.round(wordCount() * 0.04)) ? 1 : 0;
+      const outcome = (v?: number): FollowOutcome => ({ mode: 'page', ref: `p:${p}`, words: fw.length || wordCount(), said, skipped: skip,
+        wrong: wrongS, unclear: unclearS, missed, helped: helped.size, verdict: v });
+      const res = (k: 0 | 1 | 2, label: string) => act(label, () => { sendFollowStat(outcome(k)); done(k); }, k === verdict);
+      const out: Act[] = [{ t: 'p', text: lt('learn.tapMissed') }, { t: 'p', text: total ? lt('learn.slipsN', { n: total }) : lt('learn.noSlips'), muted: true }];
+      if (hkS.size) out.push({ t: 'p', text: lt('learn.harakahN', { n: hkS.size }), muted: true });
+      if (followUse()) out.push({ t: 'r', acts: [act(lt('learn.followReport'), () => reportFollow(outcome()))] });
+      const rs = [res(0, lt('learn.notYet')), res(1, lt('learn.someSlips')), res(2, lt('learn.hadIt'))];
+      out.push(rs[verdict], { t: 'r', acts: rs.filter((_, i) => i !== verdict).map((x) => ({ ...x, main: false })) });
+      return out;
+    };
+    const figure = (await import('./actor').then((x) => x.myFigureCode()).catch(() => '')) ?? '';
+    kit = K.mountPageDrillKit(root, {
+      p, title: lt('learn.pageN', { n: p }), ref, back: `#/learn/pages/${juz}`, backLabel: lt('learn.pmAll'), figure,
+      prev: p > 1 ? `#/learn/page/${p - 1}` : null, next: p < mod.PAGE_COUNT ? `#/learn/page/${p + 1}` : null,
+      level: () => { const lv = level(p); return { label: lt(LEVEL_KEY[lv]), k: lv }; },
+      mode: () => mode as DrillMode, setMode: (x) => setMode(x),
+      tabs: [['starts', lt('learn.pmStarts')], ['quiz', lt('learn.pmQuiz')], ['recite', lt('learn.pmRecite')]],
+      states: natStates, lines: () => (mode === 'quiz' && nq ? nq.lines() : {}),
+      tap: natTap, acts: natActs, quiz: () => (mode === 'quiz' && nq ? nq.view() : null),
+    });
+  }
   paintBadge();
   paintFocus();
   setMode(mode);
   const onResize = () => { if (!pageBox.hidden) fit(page); };
   window.addEventListener('resize', onResize);
-  return () => { if (follower) stopFollow(); clearTimeout(peekTimer); pro.disconnect(); qro.disconnect(); window.removeEventListener('resize', onResize); };
+  return () => { kit?.gone(); kit = null; if (follower) stopFollow(); clearTimeout(peekTimer); pro.disconnect(); qro.disconnect(); window.removeEventListener('resize', onResize); };
 }
