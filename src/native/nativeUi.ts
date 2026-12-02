@@ -123,9 +123,17 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
     });
     ch = y;
     if (!n.fit) cw = inner;
+    // A column that fits its content centres / ends its children against its own width, not the room it was given.
+    else flow.forEach((k, i) => { const al = k.self ?? n.al ?? 'x'; boxes[i].x = al === 'c' ? (cw - boxes[i].w) / 2 : al === 'e' ? cw - boxes[i].w : 0; });
   }
   const w = n.w ?? (n.fit ? cw + p[1] + p[3] : W);
   const h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
+  // Room a minimum height adds: a column places its children by `jc`, a row by its children's `al` (centred by default).
+  const extra = n.h == null ? h - (ch + p[0] + p[2]) : 0;
+  if (extra > 0.5) boxes.forEach((b, i) => {
+    const c = n.d === 'r' ? (flow[i].self ?? n.al ?? 'c') : n.jc;
+    b.y += c === 'c' ? extra / 2 : c === 'e' ? extra : 0;
+  });
   // Column children: grown ones take what is left of a fixed height.
   for (const b of boxes) { b.x += p[3]; b.y += p[0]; }
   // Right to left: rows (and what sits in them) mirrored inside the box.
@@ -231,6 +239,8 @@ export interface Surface {
   top?: N; body: N; dock?: N; dockB?: number;
   /** where the body starts scrolled (CSS px) on a first show */
   at?: number;
+  /** a scrolling surface over the document (the stage's characters follow its scroll); false for one inside a dialog */
+  doc?: boolean;
 }
 /** A top-to-bottom gradient behind a scrolling body, from y0 to y1 (CSS px of the body), or a box's own fill
  *  (`deg` as in CSS, stops over the box). */
@@ -336,6 +346,13 @@ export async function artOf(key: string, el: HTMLElement): Promise<string> {
   if (!w || !h) return '';
   const png = await picture(el, w, h, dpr(), { type: 'image/png' });
   await ui().art({ key, png: png.split(',')[1], w, h });
+  sent.add(key);
+  return key;
+}
+/** Art from a picture already made (a canvas's pixels): sent once under its key. */
+export async function sendArt(key: string, png: string, w: number, h: number): Promise<string> {
+  if (sent.has(key)) return key;
+  await ui().art({ key, png, w, h });
   sent.add(key);
   return key;
 }

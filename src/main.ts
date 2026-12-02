@@ -111,6 +111,8 @@ function replaceScreens(...els: HTMLElement[]) {
 // Learn's list screens too: the Hifz shelf (and its old addresses) and the page memory map (owner 2026-12-02).
 const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'learn:course']);
 let nativeOff: (() => void) | null = null;
+// Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
+if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('./native/dialogNative').then((m) => m.watchDialogs());
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
   if (!NATIVE_SCREENS.has(key) || !(hasPlugin('Screen') || hasPlugin('NativeUi') || (globalThis as { __screen?: unknown; __nui?: unknown }).__screen || (globalThis as { __nui?: unknown }).__nui)) return;
   // Built by the phone itself (nativeUi, the Duolingo way): no pictures of the page.

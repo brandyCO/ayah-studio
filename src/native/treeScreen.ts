@@ -16,10 +16,15 @@ export interface TreePlan {
   dock?: string;
   /** Changes inside these are no reason to draw again (the stage's own, animations). */
   quiet?: string;
+  /** The screen scrolls inside this element (a full-screen dialog), not the document. */
+  box?: HTMLElement;
+  /** Redrawn quickly after a change (a counter tapped many times a second). */
+  fast?: boolean;
 }
 
 const busyOf = (s: HTMLElement) => !s.isConnected || s.classList.contains('screen-kept') || s.classList.contains('screen-warm') || s.inert
-  || !!document.querySelector('dialog[open]:not(.nscr-skip)');
+  || (s instanceof HTMLDialogElement && !s.open)
+  || [...document.querySelectorAll('dialog[open]:not(.nscr-skip)')].some((d) => d !== s && !d.contains(s) && !s.contains(d));
 
 /** The tab bar's top (the body ends there), in viewport px. */
 function tabTop(): number {
@@ -57,7 +62,7 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
   let last: Parameters<typeof Ui.update>[0] | null = null, nativeY = 0;
   // Without a plan: the screen's own bars, found by how they are placed (sticky / fixed at the top or bottom).
   if (!plan.top && !plan.dock) {
-    for (const c of screen.children as HTMLCollectionOf<HTMLElement>) {
+    for (const c of (plan.box ?? screen).children as HTMLCollectionOf<HTMLElement>) {
       const cs = getComputedStyle(c);
       if ((cs.position !== 'sticky' && cs.position !== 'fixed') || c.matches('.tabbar, nav')) continue;
       const sel = `:scope > ${c.tagName.toLowerCase()}${c.classList[0] ? `.${CSS.escape(c.classList[0])}` : ''}`;
@@ -67,11 +72,17 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
   }
   const skip = [plan.own, plan.top, plan.dock, '.tabbar'].filter(Boolean).join(', ');
 
+  const box = plan.box;
+  const sY = () => (box ? box.scrollTop : scrollY);
+  const sTo = (y: number) => { if (box) box.scrollTop = y; else scrollTo(0, y); };
+  const sigs: Record<string, string> = {};
   async function surface(el: HTMLElement | null, sid: string, z: number): Promise<Mirror | null> {
-    if (!el || getComputedStyle(el).display === 'none') { await Ui.hide({ sid }).catch(() => {}); return null; }
+    if (!el || getComputedStyle(el).display === 'none') { if (sigs[sid]) { sigs[sid] = ''; await Ui.hide({ sid }).catch(() => {}); } return null; }
     const r = el.getBoundingClientRect();
     const only = await mirror(wrapOf(el), { x: r.left, y: r.top + scrollY, w: r.width, h: r.height, skip: plan.own });
-    await Ui.show({ sid, x: r.left, y: r.top, w: r.width, h: r.height, z, body: only.n, dpr: devicePixelRatio || 1, rtl: false });
+    const sig = `${r.left},${r.top},${r.width},${r.height}|${JSON.stringify(only.n)}`;
+    if (sig !== sigs[sid]) await Ui.show({ sid, x: r.left, y: r.top, w: r.width, h: r.height, z, body: only.n, dpr: devicePixelRatio || 1, rtl: false });
+    sigs[sid] = sig;
     taps[sid] = only.taps;
     return only;
   }
@@ -83,21 +94,28 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
     try {
       if (!mock()) await uiFont().catch(() => {});
       if (busyOf(screen)) { await stepAside(); return; }
-      const docH = Math.max(document.documentElement.scrollHeight, screen.getBoundingClientRect().bottom + scrollY);
-      const bodyH = tabTop();
-      const body = await mirror(wrapOf(screen), { x: 0, y: 0, w: innerWidth, h: docH, skip });
+      // the scrolling area (the document, or the dialog itself) and its content's origin in page px
+      const vr = box ? box.getBoundingClientRect() : null;
+      const vx = vr ? vr.left : 0, vy = vr ? vr.top : 0, vw = vr ? box!.clientWidth : innerWidth;
+      const docH = box ? box.scrollHeight : Math.max(document.documentElement.scrollHeight, screen.getBoundingClientRect().bottom + scrollY);
+      const bodyH = box ? box.clientHeight : tabTop();
+      const body = await mirror(wrapOf(box ?? screen), { x: vx, y: vy - sY() + scrollY, w: vw, h: docH, skip });
+      if (box) body.n.kids = body.n.kids?.[0]?.kids ?? []; // the box's own fill is the surface's background
       if (gone) return;
       const sig = JSON.stringify(body.n);
       if (busyOf(screen)) { await stepAside(); return; }
-      const bg = hex(getComputedStyle(screen).backgroundColor) === '#00000000' ? hex(getComputedStyle(document.body).backgroundColor) : hex(getComputedStyle(screen).backgroundColor);
-      const surf = { sid: sidBody, x: 0, y: 0, w: innerWidth, h: bodyH, z: 1, scroll: true, bg, grad: skyOf(screen, docH), body: body.n };
+      const own = box ?? screen;
+      const bg = hex(getComputedStyle(own).backgroundColor) === '#00000000' ? hex(getComputedStyle(document.body).backgroundColor) : hex(getComputedStyle(own).backgroundColor);
+      const grad = box ? undefined : skyOf(screen, docH);
+      const surf = { sid: sidBody, x: vx, y: vy, w: vw, h: bodyH, z: 1, scroll: true, doc: !box, bg, ...(grad ? { grad } : {}), body: body.n };
+      if (box) { const g = /linear-gradient/.test(getComputedStyle(box).backgroundImage) ? skyOf(box, docH) : undefined; if (g) Object.assign(surf, { grad: { ...g, y0: 0, y1: docH } }); }
       last = surf;
-      if (!shown) { await Ui.show({ ...surf, at: scrollY, dpr: devicePixelRatio || 1, rtl: false }); nativeY = scrollY; }
+      if (!shown) { await Ui.show({ ...surf, at: sY(), dpr: devicePixelRatio || 1, rtl: false }); nativeY = sY(); }
       else if (sig !== lastSig) await Ui.update(surf);
       lastSig = sig;
       taps[sidBody] = body.taps;
-      const topEl = plan.top ? screen.querySelector<HTMLElement>(plan.top) : null;
-      const dockEl = plan.dock ? screen.querySelector<HTMLElement>(plan.dock) : null;
+      const topEl = plan.top ? own.querySelector<HTMLElement>(plan.top) : null;
+      const dockEl = plan.dock ? own.querySelector<HTMLElement>(plan.dock) : null;
       // a bar pinned at the top sits where the page shows it (sticky: at the top of the screen)
       await surface(topEl, sidTop, 4);
       await surface(dockEl, sidDock, 5);
@@ -110,7 +128,7 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
   }
   async function stepAside() {
     if (!shown) return;
-    shown = false; lastSig = '';
+    shown = false; lastSig = ''; for (const k in sigs) sigs[k] = '';
     document.documentElement.classList.remove('nui-screen');
     await Promise.all([sidBody, sidTop, sidDock].map((sid) => Ui.hide({ sid }).catch(() => {})));
   }
@@ -120,7 +138,7 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
   const offs: { remove: () => void }[] = [];
   void Ui.addListener('scroll', (e) => {
     if (e.sid !== sidBody || gone) return;
-    nativeY = e.y; following = true; scrollTo(0, e.y); requestAnimationFrame(() => { following = false; });
+    nativeY = e.y; following = true; sTo(e.y); requestAnimationFrame(() => { following = false; });
   }).then((h) => (gone ? h.remove() : offs.push(h)));
   void Ui.addListener('tap', (e) => {
     const list = taps[e.sid];
@@ -135,28 +153,29 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
   const quiet = (n: Node | null) => !!plan.quiet && !!(n instanceof Element ? n : n?.parentElement)?.closest(plan.quiet);
   const mo = new MutationObserver((ms) => {
     if (ms.every((m) => quiet(m.target))) return;
-    soon();
+    soon(plan.fast ? 24 : 160);
   });
   mo.observe(screen, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'style', 'disabled'] });
   const dlg = new MutationObserver(() => soon(40));
   dlg.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  if (box) box.classList.add('nui-dlg');
   const onShown = () => soon(40), onHidden = () => void stepAside();
   screen.addEventListener('screen-shown', onShown);
   screen.addEventListener('screen-hidden', onHidden);
   // The page scrolled by itself (a jump to a step): the phone goes there too.
   const onScroll = () => {
-    if (following || !shown || !last || Math.abs(scrollY - nativeY) < 4) return;
-    nativeY = scrollY;
-    void Ui.show({ ...last, at: scrollY, dpr: devicePixelRatio || 1, rtl: false }).catch(() => {});
+    if (following || !shown || !last || Math.abs(sY() - nativeY) < 4) return;
+    nativeY = sY();
+    void Ui.show({ ...last, at: sY(), dpr: devicePixelRatio || 1, rtl: false }).catch(() => {});
   };
-  addEventListener('scroll', onScroll, { passive: true });
+  (box ?? window).addEventListener('scroll', onScroll, { passive: true });
   const onResize = () => soon(100);
   addEventListener('resize', onResize);
   soon(0);
   return () => {
     gone = true;
     mo.disconnect(); dlg.disconnect(); clearTimeout(t);
-    removeEventListener('scroll', onScroll); removeEventListener('resize', onResize);
+    (box ?? window).removeEventListener('scroll', onScroll); removeEventListener('resize', onResize);
     screen.removeEventListener('screen-shown', onShown); screen.removeEventListener('screen-hidden', onHidden);
     offs.forEach((h) => h.remove());
     document.documentElement.classList.remove('nui-screen');

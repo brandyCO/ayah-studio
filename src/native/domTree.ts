@@ -3,7 +3,7 @@
 // edge, shadow, opacity, clip) at the place the page gave it; each run of text a native text in the app's own fonts;
 // icons and drawings art sent once. The phone draws, scrolls and presses them itself; what a tap does stays the page's
 // own (the tapped element is clicked). Characters and living pictures are the stage's (`skip`).
-import { art, artOf, hasArt, hex, type N } from './nativeUi';
+import { art, artOf, hasArt, hex, sendArt, type N } from './nativeUi';
 
 export interface MirrorOpts {
   /** Left out (drawn by the stage, or a surface of its own). */
@@ -87,6 +87,15 @@ export async function mirror(root: HTMLElement, o: MirrorOpts): Promise<Mirror> 
     const w = Math.round(r.width), h = Math.round(r.height);
     if (w < 1 || h < 1) return null;
     const color = style(el).color;
+    if (el instanceof HTMLCanvasElement) { // a canvas: keyed by its pixels (they change without the markup changing)
+      let png = '';
+      try { png = el.toDataURL('image/png').split(',')[1] ?? ''; } catch { return null; }
+      if (!png) return null;
+      const key = `c:${hash(png)}:${w}x${h}`;
+      const n: N = { t: 'i', img: key, w: r.width, h: r.height, abs: [r.top - base.top, null, null, r.left - base.left] };
+      if (!hasArt(key)) { artN++; jobs.push(sendArt(key, png, r.width, r.height).then(() => {}, () => { n.img = undefined; })); }
+      return n;
+    }
     // the key: what the drawing is (its markup, read again only when its class, size or children changed)
     const sig = `${el.getAttribute('class')}|${el.childElementCount}|${w}x${h}|${color}|${(el as HTMLImageElement).src ?? ''}`;
     let k0 = keys.get(el);
