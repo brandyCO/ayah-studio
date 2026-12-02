@@ -3,6 +3,7 @@
 // friends at once. Two friends keep a friend streak (the days in a row both earned points, counted by the server). While
 // both have earned points today their characters stand on fire together, and on 7 / 30 / 100 / 365 days they power up
 // together full screen (powerUp.ts). Simple on purpose: no explaining needed beyond one line.
+import { mover } from '../native/moveHook';
 import { coverWhileOpen } from './coverPage';
 import { account } from '../cloud/auth';
 import { icon } from './icons';
@@ -181,6 +182,9 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
     if (!d.open || d.classList.contains('leaving')) return;
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { d.close(); return; }
     d.classList.add('leaving');
+    // On the phone the page slides away natively (src/native/shellMove.ts).
+    const mv = mover();
+    if (mv) { void mv.moveScreens('pop', async () => { d.close(); }); return; }
     const out = document.documentElement.dir === 'rtl' ? '-100%' : '100%';
     d.animate([{ translate: '0 0' }, { translate: `${out} 0` }], { duration: 220, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' }).finished.then(() => d.close(), () => d.close());
   };
@@ -398,7 +402,7 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
   // Kept out of the way (a closed dialog is not drawn) until it is presented.
   document.body.append(d);
   return { d, pid, present: () => {
-    if (d.open || !d.isConnected) return;
+    if (d.open || d.classList.contains('nt-still') || !d.isConnected) return; // nt-still: opening natively right now
     try { history.pushState({ frPage: pid }, ''); pushed = true; } catch { /* ignore */ }
     window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', () => { pushed = false; d.close(); }, { once: true });
@@ -409,7 +413,11 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
   // Not modal (owner 2026-11-30: "opening and closing the profile is slow"): showModal made every other element on the
   // page inert, so opening and closing each restyled the whole app behind it (~1,600 elements, ~0.2 s each way at 12x
   // CPU). The page is opaque and covers the screen, so it needs no inert page behind it; Esc closes it by hand.
-  (d as HTMLDialogElement).show();
+  // On the phone it slides in natively over a picture of the screen (src/native/shellMove.ts), not by its CSS.
+  const mv = mover();
+  if (mv) { d.classList.add('nt-still'); void mv.moveScreens('push', async () => { (d as HTMLDialogElement).show(); }); }
+  else (d as HTMLDialogElement).show();
+  d.addEventListener('close', () => d.classList.remove('nt-still', 'leaving'), { once: true });
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && d.open && !document.querySelector('dialog[open]:modal')) { e.preventDefault(); close(); } };
   document.addEventListener('keydown', onKey);
   d.addEventListener('close', () => document.removeEventListener('keydown', onKey), { once: true });

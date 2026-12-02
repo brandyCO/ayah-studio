@@ -28,6 +28,7 @@ import { hifzBadge } from './hifzBadge';
 import { badgeGoal, badgeName } from '../i18n/badges';
 import { flame } from './flame';
 import { sparks, type Sparks } from './sparks';
+import * as stage from '../native/stage';
 import { chestArt, chestTier } from './chest';
 import { rewardPalette, rgba } from './theme';
 import './cel.css';
@@ -1003,6 +1004,17 @@ export function flyLight(from: Element, tier: number) {
   const x1 = b.left + 14, y1 = b.top + b.height / 2;
   const lite = document.documentElement.classList.contains('lite');
   const n = lite ? 4 + tier * 2 : 6 + tier * 3;
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  const land = (i: number) => {
+    if (i % 2 === 0 || i === n - 1) { bump(chip, i === n - 1 ? 0.3 : 0.14); sfx.tick(); }
+    if (i === n - 1) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+  };
+  if (stage.stageOn()) {
+    // The phone draws the lights (native stage, the same paths and timing); the counter bumps as each one lands.
+    stage.call('fly', { x0, y0, x1, y1, n, dpr: stage.dpr(), core: stage.argb(P.core), mid: stage.argb(rgba(P.n3, 1)), edge: stage.argb(rgba(P.n2, 1)) });
+    for (let i = 0; i < n; i++) setTimeout(() => land(i), 820 + i * 45);
+    return;
+  }
   // All the lights fly on one canvas over the page (one draw call each a frame, no DOM nodes to lay out).
   const dpr = Math.min(lite ? 1.5 : 2, window.devicePixelRatio || 1);
   const cv = h('canvas', { class: 'lt-fly-layer', 'aria-hidden': 'true' }) as HTMLCanvasElement;
@@ -1019,7 +1031,6 @@ export function flyLight(from: Element, tier: number) {
     const sx = x0 + Math.cos(i * 2.4) * (18 + (i % 4) * 10), sy = y0 + Math.sin(i * 2.4) * (18 + (i % 4) * 10);
     return { i, sx, sy, mx: (sx + x1) / 2 + (i % 2 ? 60 : -60), my: Math.min(sy, y1) - 40, dur: 820 + i * 45, size: i === 0 ? 34 : 20, done: false };
   });
-  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
   const t0 = performance.now();
   const frame = (now: number) => {
     g.clearRect(0, 0, cv.width, cv.height);
@@ -1039,8 +1050,7 @@ export function flyLight(from: Element, tier: number) {
       g.drawImage(spr, x * dpr - w / 2, y * dpr - w / 2, w, w);
       if (p >= 1) {
         d.done = true;
-        if (d.i % 2 === 0 || d.i === n - 1) { bump(chip, d.i === n - 1 ? 0.3 : 0.14); sfx.tick(); }
-        if (d.i === n - 1) { chip.classList.remove('bump'); void chip.offsetWidth; chip.classList.add('bump'); }
+        land(d.i);
       } else left++;
     }
     if (left) requestAnimationFrame(frame); else cv.remove();

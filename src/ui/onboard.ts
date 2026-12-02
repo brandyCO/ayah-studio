@@ -22,6 +22,8 @@ import { goalText } from './goalName';
 import { icon } from './icons';
 import { sfx } from './sfx';
 import { saveWhy, tailor, WHY_IC, WHYS, type Why } from './firstSteps';
+import { stageOn } from '../native/stage';
+import { stageActor, warmFeelings, type StageActor } from '../native/stageActor';
 
 type Screen = 'hi' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'heard' | 'heardSay' | 'coming' | 'done';
 const PAGES = [1, 2, 5, 10, 20] as const;
@@ -35,17 +37,19 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Shows the flow (once: nothing when both questions were answered before). The language is the phone's, or the
  *  one picked on the first screen (src/ui/firstScreen.ts), so it is not asked here (owner 2026-11-24). */
-export function openOnboarding() {
+export function openOnboarding(preview = false) {
   if (document.querySelector('.ob')) return;
+  // preview (Device check → Play onboarding): every screen, nothing saved, so a tester's goals and answers stay.
   // Picked up where it was left: every answer and the screen are kept as they go. Onboarding is required for every new
   // user (owner 2026-11-30; only "I already have an account" passes it), so it always reopens on the screen it was left
   // at, however long ago, until it is finished.
-  const kept = keptProgress();
+  const kept = preview ? null : keptProgress();
   const fresh = !!kept;
   let asked = false;
   try { asked = localStorage.getItem('whyHere') !== null; } catch { /* private */ }
   if (kept) asked = kept.asked;
-  const pace = kept ? true : needsPace();
+  if (preview) asked = false;
+  const pace = kept || preview ? true : needsPace();
   if (asked && !pace) return;
   // The hifz goal (owner 2026-11-30) comes after the daily goals, only for someone who picked Memorise (`shown()`).
   const goalsPart: Screen[] = ['pages', 'pagesSay', 'tasbih', 'tasbihSay', 'hifz'];
@@ -65,7 +69,7 @@ export function openOnboarding() {
   /** The next screen this person sees from `k` in direction `dir`. */
   const step = (k: number, dir: number) => { let j = k + dir; while (j >= 0 && j < screens.length && !shown(screens[j])) j += dir; return j; };
   let hifzForm: { el: HTMLElement; promise: HTMLElement; save: () => void } | null = null;
-  const persist = () => keepProgress({ at: Date.now(), asked, screens, i, picked: [...picked], pagesN, tasbihN, heard });
+  const persist = () => preview || keepProgress({ at: Date.now(), asked, screens, i, picked: [...picked], pagesN, tasbihN, heard });
   let typing = 0;
 
   const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 0 }));
@@ -103,8 +107,17 @@ export function openOnboarding() {
   /** The character; `hold` puts something in its hands for this screen (2 the mushaf, 1 the masbaha). */
   const make = (big: boolean, hold?: number) => {
     const f = parse(code);
-    return actor(`ob-actor${big ? ' big' : ''}`, f && hold !== undefined ? encode(normalize({ ...f, hold })) : code);
+    const c = f && hold !== undefined ? encode(normalize({ ...f, hold })) : code;
+    // Android draws the character itself when it can (src/native/stage.ts); the page keeps its place.
+    if (!stageOn()) return actor(`ob-actor${big ? ' big' : ''}`, c);
+    // Its width from onboard.css, so its pictures are drawn before its screen comes in.
+    const low = matchMedia('(max-height: 640px)').matches, vw = innerWidth / 100;
+    const na = stageActor(`ob-actor${big ? ' big' : ''}`, c, big ? Math.min((low ? 36 : 56) * vw, low ? 140 : 230) : low ? 76 : 96);
+    warmFeelings(na, big ? ['wave', 'cheer'] : ['think']);
+    return na;
   };
+  /** The native character on screen now (it slides out with its page). */
+  let onStage: StageActor | null = null;
   // The next screen's character is built in a quiet moment while this one is read, so Continue only slides
   // (building a character is the one heavy step of a screen on a slow phone).
   const ready = new Map<string, Actor | null>();
@@ -255,12 +268,18 @@ export function openOnboarding() {
       : h('div', { class: 'ob-talk' }, h('div', { class: 'ob-bubble' }, bubble), h('div', { class: 'ob-who' }, a?.el ?? '', flameEl ?? ''));
     const page = h('section', { class: `ob-page s-${s}` }, talk, ...body);
     const old = stage.firstElementChild as HTMLElement | null;
+    const x = (document.documentElement.dir === 'rtl' ? -1 : 1) * dir;
+    const slid = !!old && !reduced();
     if (old && !reduced()) {
-      const x = (document.documentElement.dir === 'rtl' ? -1 : 1) * dir;
       old.animate([{ opacity: 1, translate: '0 0' }, { opacity: 0, translate: `${-40 * x}px 0` }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).onfinish = () => old.remove();
       page.animate([{ opacity: 0, translate: `${48 * x}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 360, delay: 120, easing: 'cubic-bezier(.2,.9,.3,1.15)', fill: 'backwards' });
     } else old?.remove();
     stage.append(page);
+    const na = a && (a as StageActor).native ? a as StageActor : null;
+    if (onStage && onStage !== na) onStage.hide(slid ? -40 * x : 0, slid ? 220 : 0);
+    // The native character slides in with its page (the same 48 px, delay and easing), or fades in with the dialog.
+    na?.show(slid ? 48 * x : 0, slid ? 120 : 0, slid ? 360 : 380);
+    onStage = na;
     say(bubble, line, a);
     warmNext();
     if (s === 'hi') setTimeout(() => a?.wave(2400), 380);
@@ -275,7 +294,7 @@ export function openOnboarding() {
 
   /** The daily goals from the answers: the nearest pace as a base, then the pages and the tasbih as said. */
   const apply = () => {
-    if (pagesN === null) return;
+    if (pagesN === null || preview) return;
     choosePace(pagesN >= 5 ? 'devoted' : pagesN >= 2 ? 'steady' : 'gentle');
     const g = goals();
     g.pages = pagesN;
@@ -287,12 +306,14 @@ export function openOnboarding() {
   const finish = () => {
     if (ending) return;
     ending = true;
-    markOnboarded();
-    keepProgress(null);
+    if (!preview) { markOnboarded(); keepProgress(null); }
     window.clearTimeout(typing);
     d.classList.add('out');
+    onStage?.hide(0, reduced() ? 0 : 300);
+    onStage = null;
     setTimeout(() => {
       d.close();
+      if (preview) return;
       // Path mode lands on the Learn path first, then the tour starts there (it used to be skipped).
       const toPath = pathMode() && !location.hash.startsWith('#/learn');
       if (toPath) location.hash = '#/learn';
@@ -302,10 +323,10 @@ export function openOnboarding() {
   };
   const next = () => {
     const s = screens[i];
-    if (s === 'why') saveWhy([...picked]);
+    if (s === 'why' && !preview) saveWhy([...picked]);
     if (s === 'tasbihSay' || s === 'tasbih') apply();
-    if (s === 'hifz') { hifzForm?.save(); sfx.shimmer(); }
-    if (s === 'heard' && heard) { try { localStorage.setItem('heardFrom', heard); } catch { /* private */ } mark(`ev:heard-${heard}`); }
+    if (s === 'hifz') { if (!preview) hifzForm?.save(); sfx.shimmer(); }
+    if (s === 'heard' && heard && !preview) { try { localStorage.setItem('heardFrom', heard); } catch { /* private */ } mark(`ev:heard-${heard}`); }
     haptic(12);
     sfx.tick();
     const j = step(i, 1);
@@ -318,7 +339,7 @@ export function openOnboarding() {
   back.onclick = () => { if (canBack()) { i = step(i, -1); draw(-1); } };
   skip.onclick = () => {
     const s = screens[i];
-    if (s === 'why') { picked.clear(); saveWhy([]); i = step(i, 1); draw(1); return; }
+    if (s === 'why') { picked.clear(); if (!preview) saveWhy([]); i = step(i, 1); draw(1); return; }
     // The hifz goal has no answer screen: skipping it goes on to the next question.
     if (s === 'hifz') { const j = step(i, 1); if (j >= screens.length) { finish(); return; } i = j; draw(1); return; }
     // Skipping a question also skips the character's answer to it.
@@ -331,9 +352,12 @@ export function openOnboarding() {
     draw(1);
   };
   // Android back / Esc steps back a screen; on the first it stays (onboarding is finished, never closed).
-  d.addEventListener('cancel', (e) => { e.preventDefault(); if (canBack()) { i = step(i, -1); draw(-1); } });
+  d.addEventListener('cancel', (e) => { e.preventDefault(); if (preview && !canBack()) { d.close(); return; } if (canBack()) { i = step(i, -1); draw(-1); } });
   d.addEventListener('close', () => {
-    if (screens[i] === 'why' && !asked) saveWhy([...picked]);
+    onStage?.hide(0, 0);
+    onStage = null;
+    for (const r of ready.values()) (r as StageActor | null)?.hide?.(0, 0);
+    if (screens[i] === 'why' && !asked && !preview) saveWhy([...picked]);
     d.remove();
   });
   document.body.append(d);

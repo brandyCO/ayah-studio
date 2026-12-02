@@ -15,6 +15,7 @@ import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
@@ -59,6 +60,8 @@ public class AppActivity extends BridgeActivity {
     private static final int OPENING_FULL_W = 1016, OPENING_FULL_H = 850, OPENING_CROP_X = 170, OPENING_CROP_Y = 146,
         OPENING_CROP_W = 678, OPENING_CROP_H = 670;
     private volatile AnimatedImageDrawable opening = null;
+    /** The live opening with the user's own character (StageOpening), when the page has handed one over. */
+    private volatile StageOpening live = null;
     private volatile boolean noPicture = false;
 
     /** The app address a widget tap asked for, once (DailyPlugin.takeLaunchHash). */
@@ -71,6 +74,19 @@ public class AppActivity extends BridgeActivity {
     private static synchronized void keepHash(Intent intent) {
         String h = intent == null ? null : intent.getStringExtra(EXTRA_HASH);
         if (h != null && h.startsWith("#/")) pendingHash = h;
+    }
+
+    /** Native mushaf page turning (MushafPlugin / MushafView) sees each touch before the page does: once it takes a
+     *  sideways swipe over, the page gets a cancel and nothing more of that finger. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (MushafPlugin.touch(ev, () -> {
+            MotionEvent c = MotionEvent.obtain(ev);
+            c.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(c);
+            c.recycle();
+        })) return true;
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override
@@ -86,6 +102,9 @@ public class AppActivity extends BridgeActivity {
         registerPlugin(FontPackPlugin.class);
         registerPlugin(LaunchPlugin.class);
         registerPlugin(ExitsPlugin.class);
+        registerPlugin(StagePlugin.class);
+        registerPlugin(MushafPlugin.class);
+        registerPlugin(ShellPlugin.class);
         keepHash(getIntent());
         firstUp = false;
         final long start = SystemClock.uptimeMillis();
@@ -94,6 +113,13 @@ public class AppActivity extends BridgeActivity {
         if (animate) {
             new Thread(() -> {
                 try {
+                    // The live opening first (owner 2026-12-02, "make it live native"); the video when none is kept yet.
+                    StageOpening p = StageOpening.load(this);
+                    if (p != null) {
+                        live = p;
+                        Log.i("AyahOpening", "live ready in " + (SystemClock.uptimeMillis() - start) + " ms");
+                        return;
+                    }
                     // From the bytes, not createSource(getResources(), …): a res/raw picture counts as 160 dpi, so the
                     // decoder enlarged every frame to the screen density (3x: nine times the pixels to decode, 60 times
                     // a second), which made it lag on mid-range phones (owner, 2026-11-20). Its own size, pixel for pixel.
@@ -119,12 +145,15 @@ public class AppActivity extends BridgeActivity {
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         splash.setKeepOnScreenCondition(() -> {
             long now = SystemClock.uptimeMillis();
-            if (!noPicture && opening == null && now >= start + WAIT_PICTURE) noPicture = true;
-            if (!noPicture) return opening == null;
+            if (!noPicture && opening == null && live == null && now >= start + WAIT_PICTURE) noPicture = true;
+            if (!noPicture) return opening == null && live == null;
             return !animate && !firstUp && now < start + MAX_SPLASH; // Android 9+: the still character takes over at once
         });
         splash.setOnExitAnimationListener((v) -> {
-            if (!noPicture && opening != null) {
+            if (!noPicture && live != null) {
+                Log.i("AyahOpening", "playing live after " + (SystemClock.uptimeMillis() - start) + " ms");
+                playLive(live, start);
+            } else if (!noPicture && opening != null) {
                 Log.i("AyahOpening", "playing after " + (SystemClock.uptimeMillis() - start) + " ms");
                 playOpening(opening, start);
             } else {
@@ -205,6 +234,27 @@ public class AppActivity extends BridgeActivity {
         boolean night = (getResources().getConfiguration().uiMode
             & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(night ? 0xff07130f : 0xffffffff));
+    }
+
+    /** The live opening (StageOpening): played by the native character player, held until the first screen is up. */
+    private void playLive(StageOpening p, long start) {
+        coverUsed = true;
+        final FrameLayout layer = ensureCover();
+        try { p.play(layer); } catch (Exception | OutOfMemoryError e) { Log.w("AyahOpening", "live opening failed", e); }
+        final long min = SystemClock.uptimeMillis() + p.minMs();
+        final Handler h = new Handler(Looper.getMainLooper());
+        h.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                long now = SystemClock.uptimeMillis();
+                if (!(now >= min && firstUp) && now < start + MAX_OPENING) {
+                    h.postDelayed(this, 40);
+                    return;
+                }
+                layer.animate().alpha(0f).setDuration(250).setInterpolator(new DecelerateInterpolator())
+                    .withEndAction(() -> { removeCover(); live = null; }).start();
+            }
+        }, 40);
     }
 
     private void playOpening(AnimatedImageDrawable pic, long start) {

@@ -4,6 +4,7 @@
 // moment's own animations. One worker for all moments, started with this module; without OffscreenCanvas the
 // same engine runs on the page.
 import { engine, type Engine } from './sparksCore';
+import * as stage from '../native/stage';
 import { momentLight } from './juice';
 
 export interface Sparks { burst(x: number, y: number, n: number, power?: number): void; motes(on: boolean): void; stop(): void }
@@ -15,9 +16,21 @@ try {
     worker = new Worker(new URL('./sparksWorker.ts', import.meta.url), { type: 'module' });
 } catch { worker = null; }
 
+/** The phone's own particles (going native, owner 2026-12-02): drawn on the native stage over this canvas's box
+ *  where the phone can draw (stage.ts `stageOn()`). */
 /** Starts the particle layer on `canvas` (sized to its box) with these colours (rgba(…, 1) strings). */
 export function sparks(canvas: HTMLCanvasElement, colors: string[]): Sparks {
   const lite = momentLight();
+  if (stage.stageOn()) {
+    const m = stage, id = m.stageId();
+    m.call('sparks', { id, rect: m.rectOf(canvas), dpr: m.dpr(), lite, colors: colors.map((c) => m.argb(c)) });
+    canvas.style.visibility = 'hidden';
+    return {
+      burst(x, y, n, power = 1) { m.call('sparksDo', { id, a: 'burst', x, y, n, power }); },
+      motes(on) { m.call('sparksDo', { id, a: 'motes', on }); },
+      stop() { m.call('sparksDo', { id, a: 'off', ms: 200 }); },
+    };
+  }
   const dpr = window.devicePixelRatio || 1;
   // The box size is read once and then kept by a ResizeObserver (never read in a frame).
   const w = canvas.clientWidth, h = canvas.clientHeight;

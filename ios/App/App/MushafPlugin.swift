@@ -1,0 +1,455 @@
+import UIKit
+import Capacitor
+
+// Native mushaf page turning on the iPhone (src/native/mushafNative.ts; the Android twin is MushafView.java and
+// MushafPlugin.java, bench/nmushaf.ts plays the same in a browser). A pan recogniser on the web view watches the finger
+// beside the page; once a swipe is clearly sideways (UIKit's own start distance, before a long press would select) it
+// takes it over — the page's touch is cancelled, as when a finger slides off — and the sheets move as layers on the
+// phone's own compositor, whatever the page is busy with. Released past 22 % of the width or flung (0.35 pt/ms) they
+// land on the next page in 140–300 ms carrying the finger's speed (cubic-bezier(.22,.8,.24,1), as the page's slide) and
+// the page is told (`turn`); otherwise they spring back in 220 ms. The view stays over the page until the page says it
+// shows the page landed on, then hides. A finger landing meanwhile is its own (chained flips).
+//
+// The sheets are the page's pictures of its own pages: the paper (with the sheet's shadow), the selection and the
+// recited ayah's tint from each word's place, the ink, and the recited word in the accent colour (its own ink as a
+// mask). A page with no picture yet shows the page's placeholder (15 soft lines). The page's CSS pixels are points.
+
+private func mushafNum(_ v: Any?, _ def: CGFloat = 0) -> CGFloat {
+    if let n = v as? NSNumber { return CGFloat(truncating: n) }
+    if let d = v as? Double { return CGFloat(d) }
+    return def
+}
+
+/// "#aarrggbb" / "#rrggbb" → a colour.
+private func mushafColor(_ s: String?, _ def: UIColor) -> CGColor {
+    guard let s = s, s.hasPrefix("#") else { return def.cgColor }
+    let h = String(s.dropFirst())
+    guard let v = UInt64(h, radix: 16) else { return def.cgColor }
+    var a: CGFloat = 1
+    if h.count == 8 { a = CGFloat((v >> 24) & 255) / 255 } else if h.count != 6 { return def.cgColor }
+    let r = CGFloat((v >> 16) & 255) / 255, g = CGFloat((v >> 8) & 255) / 255, b = CGFloat(v & 255) / 255
+    return UIColor(red: r, green: g, blue: b, alpha: a).cgColor
+}
+
+/// A PNG decoded now (off the main thread), so its first frame on screen never waits for it.
+private func mushafPicture(_ b64: String?) -> CGImage? {
+    guard let b64 = b64, let data = Data(base64Encoded: b64), let ui = UIImage(data: data) else { return nil }
+    if #available(iOS 15.0, *), let ready = ui.preparingForDisplay(), let cg = ready.cgImage { return cg }
+    return ui.cgImage
+}
+
+private let mushafSlide: (CGFloat) -> CGFloat = { x in
+    // cubic-bezier(.22,.8,.24,1)
+    let x1: CGFloat = 0.22, y1: CGFloat = 0.8, x2: CGFloat = 0.24, y2: CGFloat = 1
+    if x <= 0 { return 0 }
+    if x >= 1 { return 1 }
+    let cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx
+    let cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by
+    var t = x
+    for _ in 0..<8 {
+        let X = ((ax * t + bx) * t + cx) * t - x
+        let d = (3 * ax * t + 2 * bx) * t + cx
+        if abs(d) < 1e-6 { break }
+        t -= X / d
+    }
+    t = max(0, min(1, t))
+    return ((ay * t + by) * t + cy) * t
+}
+
+final class MushafPic { var ink: CGImage; var words: [CGFloat] = []; var bas: [CGFloat] = []; var w: CGFloat = 0, h: CGFloat = 0
+    init(ink: CGImage) { self.ink = ink } }
+
+/// One sheet on the screen: paper, highlights, ink, the recited word.
+private final class MushafSheet {
+    let box = CALayer(), paper = CALayer(), sel = CAShapeLayer(), play = CAShapeLayer(), ink = CALayer(), inkMask = CAShapeLayer()
+    let word = CALayer(), wordMask = CALayer(), skel = CAShapeLayer()
+    var page = 0
+    init() {
+        for l in [box, paper, ink, word, wordMask] as [CALayer] { l.actions = ["position": NSNull(), "bounds": NSNull(), "contents": NSNull(), "hidden": NSNull(), "frame": NSNull(), "path": NSNull(), "backgroundColor": NSNull(), "mask": NSNull()] }
+        for l in [sel, play, inkMask, skel] { l.actions = ["path": NSNull(), "fillColor": NSNull(), "hidden": NSNull(), "position": NSNull(), "bounds": NSNull(), "frame": NSNull()] }
+        paper.contentsGravity = .resize; ink.contentsGravity = .resize; wordMask.contentsGravity = .resize
+        inkMask.fillRule = .evenOdd
+        word.masksToBounds = true
+        word.mask = wordMask
+        box.addSublayer(paper); box.addSublayer(skel); box.addSublayer(sel); box.addSublayer(play); box.addSublayer(ink); box.addSublayer(word)
+    }
+}
+
+final class MushafView: UIView, UIGestureRecognizerDelegate {
+    // From the page (Mushaf.arm), in points of this view.
+    var on = false, ready = false, reduce = false
+    var page = 1, count = 604, jsTurn = 0
+    var rect = CGRect.zero, gap: CGFloat = 16
+    var playSAW: [Int]? = nil, selSLH: [Int]? = nil
+    var cPlay = UIColor.clear.cgColor, cWord = UIColor.black.cgColor, cSel = UIColor.clear.cgColor, cBack = UIColor.black.cgColor, cSkel = UIColor.clear.cgColor
+    var paper: CGImage?; var pm: CGFloat = 0, pw: CGFloat = 0, ph: CGFloat = 0
+    var pics: [Int: MushafPic] = [:]
+    var onTurn: ((Int, Int) -> Void)?, onMoving: ((Bool) -> Void)?
+
+    private enum Mode { case idle, drag, settle, hold }
+    private var mode = Mode.idle
+    private var cur = 1, turn = 0
+    private var off: CGFloat = 0
+    private var animT: CFTimeInterval = 0, holdT: CFTimeInterval = 0, animFrom: CGFloat = 0, animTo: CGFloat = 0, animMs: CGFloat = 220
+    private var animTarget = 1
+    private var link: CADisplayLink?
+    private var downAt: CFTimeInterval = 0
+    // A finger of our own (chained flips): its start and speed, as the page measures it (selection.ts).
+    private var ownX: CGFloat = 0, trackX: CGFloat = 0, trackV: CGFloat = 0, trackT: CFTimeInterval = 0
+    private let back = CALayer()
+    private var sheets: [MushafSheet] = [MushafSheet(), MushafSheet(), MushafSheet()]
+    // The smoothness meter (Mushaf.stat).
+    var frames = 0, slow = 0; var worst: CGFloat = 0, ms: CGFloat = 0
+    private var lastF: CFTimeInterval = 0
+    let pan = UIPanGestureRecognizer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false; backgroundColor = .clear
+        isAccessibilityElement = false; accessibilityElementsHidden = true
+        isHidden = true; isUserInteractionEnabled = false
+        back.actions = ["frame": NSNull(), "backgroundColor": NSNull(), "position": NSNull(), "bounds": NSNull()]
+        back.masksToBounds = true
+        layer.addSublayer(back)
+        for s in sheets { back.addSublayer(s.box) }
+        pan.delegate = self
+        pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = true
+        pan.delaysTouchesBegan = false
+        pan.delaysTouchesEnded = false
+        pan.addTarget(self, action: #selector(panned(_:)))
+    }
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    private func valid(_ p: Int) -> Bool { p >= 1 && p <= count }
+    private static func now() -> CFTimeInterval { CACurrentMediaTime() }
+
+    // ---------- from the page
+
+    func armed() {
+        if jsTurn >= turn {
+            if mode == .hold && page == cur && ready { hide() }
+            else if mode == .idle { cur = page }
+        }
+        for k in pics.keys where abs(k - cur) > 3 && abs(k - page) > 2 { pics.removeValue(forKey: k) }
+        if mode != .idle { compose() }
+    }
+    func changed() { if mode != .idle { compose() } }
+
+    func clearAll() {
+        on = false
+        hide()
+        pics.removeAll(); paper = nil
+        for s in sheets { s.ink.contents = nil; s.paper.contents = nil; s.wordMask.contents = nil; s.page = 0 }
+    }
+
+    private func show() {
+        isHidden = false; isUserInteractionEnabled = true
+        compose()
+        if link == nil {
+            let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+            if #available(iOS 15.0, *) { l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) }
+            l.add(to: .main, forMode: .common)
+            link = l
+        }
+    }
+
+    private func hide() {
+        let was = mode != .idle
+        mode = .idle; off = 0
+        link?.invalidate(); link = nil
+        isHidden = true; isUserInteractionEnabled = false
+        lastF = 0
+        if was { onMoving?(false) }
+    }
+
+    // ---------- the finger beside the page (the web view's pan recogniser)
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        downAt = touch.timestamp
+        return true
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
+        guard on, mode == .idle, paper != nil, pics[cur] != nil else { return false }
+        let v = pan.velocity(in: self), t = pan.translation(in: self)
+        let start = CGPoint(x: pan.location(in: self).x - t.x, y: pan.location(in: self).y - t.y)
+        guard rect.contains(start) else { return false }
+        if Self.now() - downAt > 0.4 { return false } // a long press: the page's selection
+        let dx = abs(t.x) > 0.5 || abs(t.y) > 0.5 ? abs(t.x) : abs(v.x), dy = abs(t.x) > 0.5 || abs(t.y) > 0.5 ? abs(t.y) : abs(v.y)
+        return dx > dy
+    }
+
+    @objc private func panned(_ g: UIPanGestureRecognizer) {
+        switch g.state {
+        case .began:
+            mode = .drag
+            onMoving?(true)
+            follow(g.translation(in: self).x)
+            show()
+        case .changed:
+            follow(g.translation(in: self).x)
+        case .ended, .cancelled, .failed:
+            if mode == .drag { release(g.translation(in: self).x, g.velocity(in: self).x / 1000, cancelled: g.state != .ended) }
+        default: break
+        }
+    }
+
+    private func follow(_ dx: CGFloat) { off = valid(cur + (dx > 0 ? 1 : -1)) ? dx : dx * 0.25 }
+
+    // While a sheet lands (or the page has not caught up), a finger on the pages is ours: no page under it to touch.
+    override func point(inside p: CGPoint, with e: UIEvent?) -> Bool { mode != .idle && rect.contains(p) }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let t = touches.first, mode == .settle || mode == .hold else { return }
+        if mode == .settle { land() }
+        let wasIdle = mode == .idle
+        let x = t.location(in: self).x
+        ownX = x; trackX = x; trackT = t.timestamp; trackV = 0
+        off = 0; mode = .drag
+        show()
+        if wasIdle { onMoving?(true) }
+    }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let t = touches.first, mode == .drag, pan.state == .possible || pan.state == .failed else { return }
+        let x = t.location(in: self).x, dt = CGFloat((t.timestamp - trackT) * 1000)
+        if dt > 0 { trackV = 0.7 * ((x - trackX) / dt) + 0.3 * trackV; trackX = x; trackT = t.timestamp }
+        follow(x - ownX)
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { ownUp(touches, cancelled: false) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { ownUp(touches, cancelled: true) }
+    private func ownUp(_ touches: Set<UITouch>, cancelled: Bool) {
+        guard let t = touches.first, mode == .drag, pan.state == .possible || pan.state == .failed else { return }
+        let v = (t.timestamp - trackT) * 1000 > 80 ? 0 : trackV
+        release(t.location(in: self).x - ownX, v, cancelled: cancelled)
+    }
+
+    private func release(_ dx: CGFloat, _ v: CGFloat, cancelled: Bool) {
+        let dir: Int = dx > 0 ? 1 : -1, target = cur + dir, W = rect.width + gap
+        let fling = abs(v) > 0.35 && (v > 0 ? 1 : -1) == dir
+        mode = .settle; animT = Self.now(); animFrom = off
+        if !cancelled && valid(target) && (abs(dx) > W * 0.22 || fling) {
+            let rest = max(0, W - abs(dx)), sp = abs(v)
+            animMs = reduce ? 1 : min(300, max(140, sp > 0.3 ? (rest / sp) * 1.6 : 160 + 140 * (rest / W))).rounded()
+            animTo = CGFloat(dir) * W; animTarget = target
+            turn += 1
+            onTurn?(target, turn)
+        } else { animMs = reduce ? 1 : 220; animTo = 0; animTarget = cur }
+    }
+
+    private func land() {
+        off = 0
+        if animTarget != cur {
+            cur = animTarget; mode = .hold; holdT = Self.now()
+            if jsTurn >= turn && page == cur && ready { hide() } else { compose() }
+        } else { hide() }
+    }
+
+    @objc private func tick(_ l: CADisplayLink) {
+        let t = l.timestamp
+        if lastF != 0 { let d = CGFloat((t - lastF) * 1000); frames += 1; ms += d; if d > 20 { slow += 1 }; if d > worst { worst = d } }
+        lastF = t
+        if mode == .settle {
+            let p = min(1, CGFloat((Self.now() - animT) * 1000) / max(1, animMs))
+            off = animFrom + (animTo - animFrom) * mushafSlide(p)
+            if p >= 1 { land() }
+            if mode == .idle { return }
+        }
+        if mode == .hold && Self.now() - holdT > 2.5 { hide(); return } // the page never answered: its own page shows
+        place()
+    }
+
+    // ---------- the sheets
+
+    /** Which page each sheet shows, and what is drawn on it (only when that changes). */
+    private func compose() {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        back.frame = rect
+        back.backgroundColor = cBack
+        let want = [cur - 1, cur, cur + 1]
+        // Keep a sheet already showing a page it still shows (no change of contents mid-swipe).
+        var free = sheets.filter { !want.contains($0.page) }
+        for q in want {
+            var sheet: MushafSheet? = sheets.first(where: { $0.page == q })
+            if sheet == nil, !free.isEmpty { sheet = free.removeFirst() }
+            guard let s = sheet else { continue }
+            s.page = q
+            fill(s, q)
+        }
+        CATransaction.commit()
+        place()
+    }
+
+    private func fill(_ s: MushafSheet, _ q: Int) {
+        let w = rect.width, h = rect.height
+        s.box.isHidden = !valid(q)
+        s.box.bounds = CGRect(x: 0, y: 0, width: w, height: h)
+        s.box.anchorPoint = .zero
+        s.paper.contents = paper
+        s.paper.frame = CGRect(x: -pm, y: -pm, width: pw + 2 * pm, height: ph + 2 * pm)
+        guard let p = pics[q] else {
+            // The page's own placeholder: 15 soft lines.
+            let path = CGMutablePath(), lh = (h - 36) / 15, hh = max(10, (h / 15) * 0.32)
+            for i in 0..<15 {
+                let lw = (w - 44) * (i == 14 ? 0.58 : 1)
+                path.addRoundedRect(in: CGRect(x: (w - lw) / 2, y: 18 + lh * (CGFloat(i) + 0.5) - hh / 2, width: lw, height: hh), cornerWidth: hh / 2, cornerHeight: hh / 2)
+            }
+            s.skel.path = path; s.skel.fillColor = cSkel; s.skel.isHidden = false
+            s.ink.contents = nil; s.word.isHidden = true; s.sel.isHidden = true; s.play.isHidden = true
+            return
+        }
+        s.skel.isHidden = true
+        let wd = p.words
+        // The selection (styles.css .w.sel: its background and a 2 px ring, 4 px corners).
+        if let sl = selSLH, sl.count == 3 {
+            let path = CGMutablePath()
+            var i = 0
+            while i + 8 < wd.count {
+                let a = Int(wd[i + 1])
+                if Int(wd[i]) == sl[0] && a >= sl[1] && a <= sl[2] { path.addRoundedRect(in: CGRect(x: wd[i + 3] - 2, y: wd[i + 4] - 2, width: wd[i + 5] + 4, height: wd[i + 6] + 4), cornerWidth: 6, cornerHeight: 6) }
+                i += 9
+            }
+            s.sel.path = path; s.sel.fillColor = cSel; s.sel.isHidden = false
+        } else { s.sel.isHidden = true }
+        // The recited ayah's tint, and the recited word's place.
+        var wordRect: CGRect? = nil
+        if let pl = playSAW, pl.count == 3 {
+            let path = CGMutablePath()
+            if pl[1] == 0 {
+                var i = 0
+                while i + 4 < p.bas.count { if Int(p.bas[i]) == pl[0] { path.addRect(CGRect(x: p.bas[i + 1], y: p.bas[i + 2], width: p.bas[i + 3], height: p.bas[i + 4])) }; i += 5 }
+            } else {
+                var i = 0
+                while i + 8 < wd.count {
+                    if Int(wd[i]) == pl[0] && Int(wd[i + 1]) == pl[1] {
+                        path.addRect(CGRect(x: wd[i + 3], y: wd[i + 4], width: wd[i + 5], height: wd[i + 6]))
+                        if pl[2] > 0 && Int(wd[i + 2]) == pl[2] { wordRect = CGRect(x: wd[i + 3], y: wd[i + 7], width: wd[i + 5], height: wd[i + 8]) }
+                    }
+                    i += 9
+                }
+            }
+            s.play.path = path; s.play.fillColor = cPlay; s.play.isHidden = false
+        } else { s.play.isHidden = true }
+        s.ink.contents = p.ink
+        s.ink.frame = CGRect(x: 0, y: 0, width: p.w, height: p.h)
+        if let wr = wordRect {
+            // The ink without the word, then the word's own ink in the accent colour.
+            let m = CGMutablePath()
+            m.addRect(CGRect(x: -1, y: -1, width: p.w + 2, height: p.h + 2)); m.addRect(wr)
+            s.inkMask.path = m; s.inkMask.frame = s.ink.bounds
+            s.ink.mask = s.inkMask
+            s.word.frame = wr; s.word.backgroundColor = cWord; s.word.isHidden = false
+            s.wordMask.contents = p.ink
+            s.wordMask.frame = CGRect(x: -wr.minX, y: -wr.minY, width: p.w, height: p.h)
+        } else {
+            s.ink.mask = nil
+            s.word.isHidden = true
+        }
+    }
+
+    /** Where each sheet is now (the only thing that changes while a sheet moves). */
+    private func place() {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        let W = rect.width + gap
+        for s in sheets where s.page != 0 {
+            s.box.position = CGPoint(x: CGFloat(cur - s.page) * W + off, y: 0)
+        }
+        CATransaction.commit()
+    }
+}
+
+public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "MushafPlugin"
+    public let jsName = "Mushaf"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "arm", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "paper", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "page", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "off", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
+    ]
+    private var view: MushafView?
+    private let work = DispatchQueue(label: "mushaf.decode", qos: .userInitiated)
+
+    /// Right above the web view (the characters' stage and the native tab bar stay above it); its pan recogniser on
+    /// the web view, so it sees the finger beside the page.
+    private func mushafView() -> MushafView? {
+        if let v = view, v.superview != nil { return v }
+        guard let web = bridge?.webView, let parent = web.superview else { return nil }
+        let v = MushafView(frame: parent.bounds)
+        v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        parent.insertSubview(v, aboveSubview: web)
+        web.addGestureRecognizer(v.pan)
+        v.onTurn = { [weak self] p, t in self?.notifyListeners("turn", data: ["page": p, "turn": t]) }
+        v.onMoving = { [weak self] on in self?.notifyListeners("moving", data: ["on": on]) }
+        view = v
+        return v
+    }
+
+    @objc func arm(_ call: CAPPluginCall) {
+        let o = call.options ?? [:]
+        DispatchQueue.main.async {
+            guard let v = self.mushafView() else { call.resolve(); return }
+            let origin = self.bridge?.webView.map { $0.convert(CGPoint.zero, to: v) } ?? .zero
+            let inset = self.bridge?.webView?.scrollView.adjustedContentInset ?? .zero
+            v.rect = CGRect(x: mushafNum(o["x"]) + origin.x + inset.left, y: mushafNum(o["y"]) + origin.y + inset.top, width: mushafNum(o["w"]), height: mushafNum(o["h"]))
+            v.gap = mushafNum(o["gap"], 16)
+            v.on = (o["on"] as? Bool) ?? false
+            v.ready = (o["ready"] as? Bool) ?? false
+            v.reduce = (o["reduce"] as? Bool) ?? false
+            v.page = Int(mushafNum(o["page"], 1)); v.count = Int(mushafNum(o["count"], 604)); v.jsTurn = Int(mushafNum(o["turn"]))
+            v.playSAW = (o["play"] as? [Any])?.map { Int(mushafNum($0)) }
+            v.selSLH = (o["sel"] as? [Any])?.map { Int(mushafNum($0)) }
+            if let c = o["colors"] as? [String: Any] {
+                v.cPlay = mushafColor(c["play"] as? String, .clear); v.cWord = mushafColor(c["word"] as? String, .black)
+                v.cSel = mushafColor(c["sel"] as? String, .clear); v.cBack = mushafColor(c["back"] as? String, .black)
+                v.cSkel = mushafColor(c["skel"] as? String, .clear)
+            }
+            v.armed()
+            call.resolve()
+        }
+    }
+
+    @objc func paper(_ call: CAPPluginCall) {
+        let png = call.getString("png"), m = CGFloat(call.getDouble("m") ?? 0), w = CGFloat(call.getDouble("w") ?? 0), h = CGFloat(call.getDouble("h") ?? 0)
+        let back = call.getString("back")
+        work.async {
+            guard let im = mushafPicture(png) else { call.reject("no picture"); return }
+            DispatchQueue.main.async {
+                guard let v = self.mushafView() else { call.resolve(); return }
+                v.paper = im; v.pm = m; v.pw = w; v.ph = h; v.cBack = mushafColor(back, .black)
+                v.changed()
+                call.resolve()
+            }
+        }
+    }
+
+    @objc func page(_ call: CAPPluginCall) {
+        let png = call.getString("png"), n = call.getInt("page") ?? 0
+        let w = CGFloat(call.getDouble("w") ?? 0), h = CGFloat(call.getDouble("h") ?? 0)
+        let words = (call.getArray("words") ?? []).map { mushafNum($0) }, bas = (call.getArray("bas") ?? []).map { mushafNum($0) }
+        work.async {
+            guard let im = mushafPicture(png) else { call.reject("no picture"); return }
+            let p = MushafPic(ink: im)
+            p.words = words; p.bas = bas; p.w = w; p.h = h
+            DispatchQueue.main.async {
+                guard let v = self.mushafView() else { call.resolve(); return }
+                v.pics[n] = p
+                v.changed()
+                call.resolve()
+            }
+        }
+    }
+
+    @objc func off(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { self.view?.clearAll(); call.resolve() }
+    }
+
+    @objc func stat(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let v = self.view
+            call.resolve(["frames": v?.frames ?? 0, "slow": v?.slow ?? 0, "worst": Double(v?.worst ?? 0), "ms": Double(v?.ms ?? 0)])
+            v?.frames = 0; v?.slow = 0; v?.worst = 0; v?.ms = 0
+        }
+    }
+}

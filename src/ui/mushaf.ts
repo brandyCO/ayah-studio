@@ -11,7 +11,8 @@ import { todaysAyah } from '../data/daily';
 import { fallbackWords, lateFont, loadMushaf, loadMushafPage, loadPageFont, PAGE_COUNT, peekMushaf, releasePageFonts, surahFirstPage, type Mushaf, type MushafLine } from '../data/mushaf';
 import { keepWholeMushaf, unmetered } from '../data/mushafDownload';
 import { FONT_PACK, packWaiting } from '../data/fontPack';
-import { isNative } from '../native';
+import { hasPlugin, isNative } from '../native';
+import { feature } from '../features';
 import { lastWritten, loadReflections, reflectionAt, reflections } from '../data/reflections';
 import { h, toast } from './dom';
 import { locale, surahName, t, uiRef } from '../i18n';
@@ -199,7 +200,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       // Where listening stops is where to pick up next time (kept as the ayah changes).
       if (pos && pos.a > 0 && (pos.s !== playing?.s || pos.a !== playing?.a)) noteStop(pos.s, pos.a, mushaf.pageOf(pos.s, pos.a), 'listen');
       playing = pos;
-      if (pos && !panning && !animating) {
+      if (pos && !panning && !animating && !nativeMoving) {
         const target = mushaf.wordPage(pos.s, Math.max(1, pos.a), pos.w ?? 1); // a = 0: the Bismillah before ayah 1
         if (firstPosition) following = target === page; // opened on another page: stay on it
         else if (target === page) following = true;
@@ -214,6 +215,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     },
   });
   function paintPlaying() {
+    nat?.changed();
     for (const el of strip.querySelectorAll('.play-ayah, .play-word')) el.classList.remove('play-ayah', 'play-word');
     if (!playing) return;
     if (playing.a === 0) {
@@ -243,6 +245,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     meta,
     area,
     paint: (s: Sel | null) => {
+      nat?.changed();
       for (const el of strip.querySelectorAll<HTMLElement>('.w')) {
         const a = Number(el.dataset.a);
         el.classList.toggle('sel', !!s && Number(el.dataset.s) === s.surah && a >= s.lo && a <= s.hi);
@@ -598,6 +601,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       paintPlaying();
       pulseNotes();
       checkStop();
+      nat?.changed();
     };
     attach();
     header();
@@ -614,7 +618,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     // at a time, so the flip after next lands without any layout work (it used to fit the new
     // neighbour in the frame right after the landing, ~60 ms on a mid-range phone).
     const prepare = (p: number) => {
-      if (id !== renderId || !valid(p) || Math.abs(p - page) !== 2 || panning || animating) return;
+      if (id !== renderId || !valid(p) || Math.abs(p - page) !== 2 || panning || animating || nativeMoving) return;
       // Covered by a full-screen page (the first screen, a profile, the shop): fitting would lay out the hidden mushaf in
       // the middle of that page's animation (the first screen's opening stuttered, 2026-11-30); once it is uncovered.
       if (document.querySelector('body > .page-off')) { addEventListener('page-uncovered', () => idle(() => prepare(p)), { once: true }); return; }
@@ -635,6 +639,37 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     for (const p of built.keys()) if (Math.abs(p - page) > 3) { built.delete(p); building.delete(p); }
     releasePageFonts((p) => Math.abs(p - page) <= 12); // pages far away give their font's memory back
     for (const p of placeholders.keys()) if (Math.abs(p - page) > 1) placeholders.delete(p);
+  }
+
+  // --- native page turning (src/native/mushafNative.ts): the phone moves the sheets, the page stays the page ---
+  let nat: { changed(): void; stop(): void } | null = null;
+  let nativeMoving = false, natGone = false;
+  if (feature('nativeAnim') && (hasPlugin('Mushaf') || (import.meta.env.DEV && '__mushaf' in globalThis))) {
+    void import('../native/mushafNative').then((m) => {
+      if (natGone) return;
+      nat = m.startNativePages({
+        view, area, count: PAGE_COUNT,
+        page: () => page,
+        pageEl: (p) => { const el = built.get(p); return el && el.parentNode === strip && el.dataset.fit ? el : null; },
+        atRest: () => !panning && !animating && !pendingLayout && !strip.style.transform,
+        turned: (p) => {
+          if (!valid(p)) return;
+          lastPan = performance.now();
+          if (animating) finishNow?.();
+          flushLayout();
+          if (p === page) return;
+          following = false;
+          void import('./sfx').then((x) => x.sfx.page());
+          page = p;
+          place();
+          setStrip(0);
+          layout();
+        },
+        moving: (on) => { nativeMoving = on; lastPan = performance.now(); },
+        playing: () => playing,
+        selection: () => sel.current(),
+      });
+    }).catch(() => {});
   }
 
   // --- swiping: the page follows the finger, then settles on the next page or springs back ---
@@ -907,6 +942,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
 
   return () => {
     renderId++;
+    natGone = true;
+    nat?.stop();
     cancelAnimationFrame(pendingLayout);
     cancelAnimationFrame(panRaf);
     clearInterval(tintTimer);

@@ -227,7 +227,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     }, ms));
   };
   const close = () => d.close();
-  const d: HTMLDialogElement = h('dialog', { class: 'fb', 'aria-label': rt('fb.title') },
+  const d: HTMLDialogElement = h('dialog', { class: 'fb', 'data-nt': 'push', 'aria-label': rt('fb.title') },
     h('div', { class: 'fb-top' },
       h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: close }, '✕'),
       h('h2', {}, rt('fb.title')), light),

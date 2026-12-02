@@ -383,6 +383,9 @@ function listenForSurahs() {
 export function actor(cls = '', code: string | null = myFigureCode(), o: { ride?: boolean } = {}): Actor | null {
   const f = parse(code);
   if (!f) return null;
+  // Not inside the power-up's flame (`pu-web`): the flame lies over the character and tints it, which the phone's layer,
+  // always on top, cannot do.
+  if (natAuto && !reduced() && !/\bpu-web\b/.test(cls) && !(o.ride && rides(f))) { const n = nativeActor(cls, code!, f); if (n) return n; }
   if (bendyOn() && !(o.ride && rides(f))) return bendyActor(cls, code!, f);
   const el = h('span', { class: `fg-actor ${cls}`, 'aria-hidden': 'true' });
   // Each actor's eyes dart on their own clock, so two characters side by side never look round together.
@@ -719,6 +722,43 @@ function bendyActor(cls: string, code: string, f: Fig): Actor {
   listenForSurahs();
   if (typeof WeakRef !== 'undefined') live.add(new WeakRef(el));
   return api;
+}
+
+// Native characters on ordinary screens (owner 2026-12-02, going native step 2; src/native/stageAuto.ts): the phone
+// draws the character over the page; the page keeps the light behind it, its animal and its still picture (shown
+// whenever the phone is not drawing it). Full-screen moments keep the bendy player until step 3. The native code is
+// loaded in a quiet moment after start, only where the phone can draw (stage.ts `stageOn()`).
+let natAuto: typeof import('../native/stageAuto') | null = null;
+function nativeActor(cls: string, code: string, f: Fig): Actor | null {
+  const a = natAuto!.autoActor(cls, code);
+  if (!a) return null;
+  const svg = actorSvg(code, f);
+  const petG = svg.querySelector(':scope > .fg-pet'), mountG = svg.querySelector(':scope > .fg-mount');
+  const pet = petG ? animalLayer(svg, petG, 'fg-pl') : null;
+  const mount = mountG ? animalLayer(svg, mountG, 'fg-mt') : null;
+  const lay = h('span', { class: `fg-lay fg-blay${svg.classList.contains('fg-k') ? ' kid' : ''}` }, ...backLayers(svg));
+  if (mount) lay.append(mount);
+  const src = stillPic(code, f);
+  if (src) lay.append(h('img', { class: 'fg-bph', src, alt: '', draggable: 'false', decoding: 'async' }));
+  if (pet) lay.append(pet);
+  a.el.append(lay);
+  const g = a as unknown as Record<string, (...x: unknown[]) => void>;
+  // Its animal answers its moves, as with the bendy player.
+  for (const [k, n] of [['hop', 1], ['cheer', 1.3], ['wave', 1]] as const) {
+    const was = g[k];
+    g[k] = (...x: unknown[]) => { was(...x); animalsReact(a.el, k, n); };
+  }
+  acts.set(a.el, a);
+  listenForSurahs();
+  if (typeof WeakRef !== 'undefined') live.add(new WeakRef(a.el));
+  return a;
+}
+if (typeof window !== 'undefined') {
+  const load = () => {
+    if (reduced()) return;
+    void import('../native/stage').then((m) => m.stageOn() ? import('../native/stageAuto') : null).then((m) => { natAuto = m; }, () => {});
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 4000 }); else setTimeout(load, 1200);
 }
 
 // --- the light actor (slow phones) ---------------------------------------------------------------------------------

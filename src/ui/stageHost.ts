@@ -93,8 +93,12 @@ export function stageStat(): Promise<Stat | null> {
   if (!post) return Promise.resolve(null);
   return new Promise((r) => { onStat = (s) => { onStat = null; r(s); }; post!({ t: 'stat' }); });
 }
+/** Where the frames of people the phone plays go (src/native/remoteFolk.ts). */
+let remote: ((o: Out) => void) | null = null;
+export function onRemote(f: (o: Out) => void) { remote = f; }
 const told = (o: Out) => {
   if (o.t === 'stat') onStat?.(o.s);
+  else if (o.t === 'rec' || o.t === 'img') remote?.(o);
   else { const f = ins.get(o.id); if (f) { ins.delete(o.id); requestAnimationFrame(f); } }
 };
 

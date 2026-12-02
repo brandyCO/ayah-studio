@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>native mushaf check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<!-- The app with the native mushaf page turning mirrored on the page (bench/nmushaf.ts): ?to=#/s/2/1.
+     scripts/mushaf-native-check.mjs compares the phone's pictures with the page pixel by pixel and swipes. -->
+<body><div id="app"></div><script type="module">
+await import('./nmushaf.ts');
+const to = new URLSearchParams(location.search).get('to'); if (to) location.hash = to;
+await import('/src/main.ts');
+</script></body></html>

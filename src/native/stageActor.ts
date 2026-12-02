@@ -1,0 +1,292 @@
+// The user's character drawn natively (stage.ts): the same Actor as actor.ts, the same bendy character (bendy.ts), on
+// the phone's own processor and graphics chip. The page keeps an empty place of the character's size (`.fg-ph`); the
+// phone draws the character over it, from parts drawn once by the picture worker (stageBuild.ts), and moves it with
+// its own copy of the bendy springs (StageBendy.java / StageBendy.swift). What each move asks of the body is worked out
+// here by bendyStage.ts itself and handed over once as numbers, so the phone never needs its own copy of the gestures.
+import { bendyData, parse, type Xp } from '../ui/figure';
+import { ENERGY, acted } from '../ui/rig';
+import type { Gesture } from '../ui/feelings';
+import { BendyStage, FEELS, type BendyInfo, type Cmd } from '../ui/bendyStage';
+import type { Want } from '../ui/bendy';
+import { myFigureCode, sparkle, type Actor } from '../ui/actor';
+import { persona, type Persona } from '../data/persona';
+import { reduced } from '../ui/juice';
+import { h } from '../ui/dom';
+import type { Pose } from '../ui/folkDraw';
+import type { BuildReq, BuildRes, NPiece } from './stageBuild';
+import { argb, call, dpr, rectOf, stageId, type Rect } from './stage';
+import './stage.css';
+
+// ---------- the pictures: drawn on the page (workers that draw crashed the WebView renderer on Android and are not
+// trusted on WebKit: canWorker() in stageHost.ts), a part at a time
+let worker: Worker | null = null;
+let nreq = 0;
+const waiting = new Map<number, (r: BuildRes) => void>();
+type Req = Omit<BuildReq, 'id'>;
+// Android too since 2026-12-02: canvases drawn in a worker made the WebView's renderer crash on the owner's phone at
+// sign-in (the bendy player moved to the page for the same reason, stageHost.ts). `localStorage.stageWorker = on` tries it.
+const inWorker = () => {
+  try { if (localStorage.getItem('stageWorker') === 'on') return typeof Worker !== 'undefined'; } catch { /* */ }
+  return false;
+};
+function build(r: Req): Promise<BuildRes> {
+  const id = ++nreq;
+  if (!inWorker()) return import('./stageBuild').then((m) => m.run({ ...r, id }));
+  worker ??= new Worker(new URL('./stageBuild.ts', import.meta.url), { type: 'module' });
+  worker.onmessage = (e: MessageEvent<BuildRes>) => { const f = waiting.get(e.data.id); waiting.delete(e.data.id); f?.(e.data); };
+  return new Promise((res) => { waiting.set(id, res); worker!.postMessage({ ...r, id }); });
+}
+
+// ---------- a move, as numbers: bendyStage.ts's own `want()` sampled 60 times a second (the same gestures, feelings and
+// poses as the page's bendy character), handed over once. Android runs the springs and draws (StageBendy.java).
+/** Fields of one frame: the body's targets, the hands, the drawn pose's hands and elbows, the hands' shapes, the face,
+ *  where the pupils look. A missing hand or elbow is NUL. */
+export const TRACK_F = 28;
+export const NUL = 9999;
+export const SHAPES = ['fist', 'open', 'cup', 'point', 'thumb', 'raise', 'palm', 'wave'];
+export interface NTrack { n: number; faces: string[]; data: number[] }
+const r3 = (v: number) => Math.round(v * 1000) / 1000;
+type Sampler = { cur: { d: number } | null; t: number; want(now: number): Want; play(c: Cmd, now: number): void };
+export function trackOf(info: BendyInfo, bold: boolean, feel: Persona, c: Cmd): NTrack {
+  const fake = { getContext: () => null, width: 1, height: 1 } as unknown as OffscreenCanvas;
+  const s = new BendyStage(fake, 1, '', info, bold, FEELS[feel], ENERGY[feel], [0, 0, 1, 1], () => undefined, () => {}, 0) as unknown as Sampler;
+  s.play(c, 0);
+  const d = s.cur?.d ?? 1, n = Math.max(1, Math.ceil(d * 60) - 1);
+  const faces = [''], data: number[] = [];
+  const two = (a: (number[] | null)[] | null | undefined, i: number) => { const v = a?.[i]; return v ? [r3(v[0]), r3(v[1])] : [NUL, NUL]; };
+  for (let i = 0; i < n; i++) {
+    const t = i / 60;
+    s.t = t;
+    const w = s.want(t * 1000);
+    let fi = faces.indexOf(w.face || '');
+    if (fi < 0) { fi = faces.length; faces.push(w.face); }
+    const sh = (j: number) => { const v = w.shape?.[j]; return v ? SHAPES.indexOf(v) : -1; };
+    const look = c.g === 'glance' && t > 0.15 * d && t < 0.7 * d ? 4 * (c.dir ?? 1) : 0;
+    data.push(r3(w.lift), r3(w.sq), r3(w.bulge), r3(w.bend), r3(w.hip), r3(w.tilt), r3(w.dip), r3(w.snap), r3(w.arm), r3(w.wob),
+      ...two(w.hands, 0), ...two(w.hands, 1), w.open[0] ? 1 : 0, w.open[1] ? 1 : 0,
+      ...two(w.at, 0), ...two(w.at, 1), ...two(w.el, 0), ...two(w.el, 1), sh(0), sh(1), fi, look);
+  }
+  return { n, faces, data };
+}
+
+// ---------- what Android already has: pictures and feelings are kept per character and pixel size (`scope`), so the
+// next screen's character (onboarding builds a new one for each screen) reuses them without drawing them again.
+const done = new Map<string, Promise<unknown>>();
+function once<T>(key: string, f: () => Promise<T>): Promise<T> {
+  let p = done.get(key) as Promise<T> | undefined;
+  if (!p) { p = f(); done.set(key, p); p.catch(() => done.delete(key)); }
+  return p;
+}
+function send(scope: string, list: { key: string; part: unknown }[]) { if (list.length) call('parts', { scope, list }); }
+
+// ---------- the actor
+/** The Actor of actor.ts, drawn natively, with its place on the page to follow. */
+export interface StageActor extends Actor {
+  /** Puts it on screen where its place is now: `dx` = how far the page is still to slide (CSS px), after `delay` ms over `ms`. */
+  show(dx?: number, delay?: number, ms?: number): void;
+  /** Its place moved (scrolled, resized). */
+  follow(): void;
+  /** Slides `dx` and fades out, then it is gone. */
+  hide(dx?: number, ms?: number): void;
+  /** Where it may draw from now on (its scrolling box, above the tab bar), null for anywhere. */
+  clip(r: Rect | null): void;
+  /** Drawn or not, kept either way (stageAuto.ts). */
+  see(on: boolean): void;
+  /** Resolved once its first pictures are with the phone. */
+  readonly ready: Promise<void>;
+  readonly native: true;
+}
+
+const BOLD = /\b(cel-actor|sf-actor|rkm-actor|rkm-duo-a|hv-actor|ul-actor)\b/;
+
+/** The user's character drawn natively, or null without a character code. `width`: how wide its place will be (CSS
+ *  px), when known before it is in the page, so its pictures are drawn while the screen before it is still shown. */
+export function stageActor(cls = '', code: string | null = myFigureCode(), width = 0): StageActor | null {
+  const f = parse(code);
+  if (!f || !code) return null;
+  const id = stageId();
+  const ph = h('span', { class: 'fg-ph' });
+  const el = h('span', { class: `fg-actor fg-native ${cls}`, 'aria-hidden': 'true' }, ph);
+  const mine = code === myFigureCode();
+  const who: Persona = mine ? persona() : 'calm';
+  const bold = BOLD.test(cls);
+  const info = bendyData(f) as BendyInfo;
+  const R = info.rig;
+  let px = 0, scope = '', shown = false, gone = false;
+  /** Resolved once the place has a size, so every picture is drawn at the right pixel size. */
+  let sized!: () => void;
+  const hasSize = new Promise<void>((r) => { sized = r; });
+  const want = (pose: Pose, face: string, which: string) => once(`${scope}|${pose}|${face}|${which}`, () =>
+    build({ t: 'pieces', code, pose, face, want: which, px }).then((r) => {
+      const list: { key: string; part: unknown }[] = [];
+      for (const [w, v] of Object.entries(r.pieces ?? {}) as [string, NPiece][])
+        list.push({ key: w === 'h' || w === 'e' || w === 'o' ? `${w}|${face}` : `${w}|${pose}`, part: v.p });
+      send(scope, list);
+    }));
+  const faceReady = (xp: string) => (xp ? want('', xp, 'heo') : Promise.resolve());
+  /** The pictures every screen needs first: at rest, the body the arms act on, the faces most moments wear. */
+  const base = () => Promise.all([
+    want('', '', 'bfheo'),
+    info.hold === 'two' ? null : want(info.hold === 'one' ? 'one' : 'wave', '', 'b'),
+    ...(bold ? ['happy', 'laugh', 'wow'] : ['happy']).map(faceReady),
+  ]);
+  /** Gets a move ready (its numbers, its faces); true when it can play. */
+  const ready = (c: Cmd): Promise<string | null> => hasSize.then(() => {
+    const key = `${who}|${bold ? 1 : 0}|${JSON.stringify(c)}`;
+    return once(`${scope}|${key}`, async () => {
+      const t = trackOf(info, bold, who, c);
+      await Promise.all(t.faces.map(faceReady));
+      call('track', { scope, key, n: t.n, faces: t.faces, data: t.data });
+      return key;
+    });
+  }).catch(() => null);
+  /** Ready once its place has a size (the pictures are drawn at the phone's exact pixel size for it). */
+  let started: Promise<unknown> | null = null;
+  let isReady!: () => void;
+  const shownReady = new Promise<void>((r) => { isReady = r; });
+  const start = () => {
+    if (started) return started;
+    const w = (el.isConnected && (ph.getBoundingClientRect().width || el.getBoundingClientRect().width)) || width;
+    if (!w) return null;
+    px = Math.round((w / 200) * dpr() * 100) / 100;
+    scope = `${code}|${px}`;
+    const F = FEELS[who];
+    call('actor', {
+      id, scope, bold, hold: info.hold, phase: Math.random() * 20, feel: [F.k, F.damp, F.bend, F.arms, F.head],
+      rig: {
+        kid: R.kid, sh: R.sh, rest: R.rest, len: R.len, w: R.w, ws: R.ws, r: R.r, face: R.face, cape: !!R.cape,
+        sleeve: argb(R.sleeve), shade: argb(R.shade), skin: argb(R.skin), skinD: argb(R.skinD ?? 'rgba(0,0,0,.18)'),
+      },
+    });
+    sized();
+    started = base();
+    // A moment more for the phone to decode them.
+    started.then(() => setTimeout(isReady, 120), () => {});
+    return started;
+  };
+  // Built ahead (onboarding builds the next screen's character in a quiet moment): start once it is in the page.
+  // Looked for each frame at first, then a few times a second (a screen built ahead may stay unseen a long while).
+  let tries = 0, placedOnce = false;
+  const until = () => {
+    if (gone) return;
+    if (el.isConnected) placedOnce = true; else if (placedOnce) return;
+    if (!start()) { if (++tries < 60) requestAnimationFrame(until); else setTimeout(until, 250); }
+  };
+  if (!width || !start()) requestAnimationFrame(until);
+
+  const face = (xp: Xp | null, ms = 1600) => {
+    if (gone) return;
+    if (!xp) { call('act', { id, a: 'face', key: '' }); return; }
+    void hasSize.then(() => faceReady(xp)).then(() => call('act', { id, a: 'face', key: xp, ms }));
+  };
+  const cmd = (c: Cmd) => {
+    if (reduced() || gone) return;
+    void ready({ e: ENERGY[who], ...c }).then((key) => { if (key && !gone) call('act', { id, a: 'play', key }); });
+  };
+  const feel = (g: Gesture) => cmd({ g: mine ? acted(g, who) : g });
+
+  let follow = 0;
+  let clipNow: Rect | undefined;
+  const api: StageActor = {
+    native: true,
+    ready: shownReady,
+    el,
+    clip(r) { clipNow = r ?? undefined; },
+    see(on) { if (!gone) call('see', { id, on }); },
+    show(dx = 0, delay = 0, ms = 0) {
+      if (gone) return;
+      void start();
+      const r = rectOf(ph);
+      call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms, clip: clipNow });
+      shown = true;
+      // Measured again once everything round it has settled (a dialog's own opening, the page's slide).
+      window.clearTimeout(follow);
+      follow = window.setTimeout(() => api.follow(), delay + ms + 80);
+    },
+    follow() { if (shown && !gone && el.isConnected) call('move', { id, rect: rectOf(ph), dpr: dpr(), clip: clipNow }); },
+    hide(dx = 0, ms = 0) {
+      if (gone) return;
+      gone = true;
+      window.clearTimeout(follow);
+      call('hide', { id, dx, ms });
+    },
+    hop(k = 0.5) { cmd(bold && k >= 0.8 ? { g: 'boldhop', ms: 1250 } : { g: 'hop', k: bold ? Math.min(1, k * 1.25) : k, ms: 480 + 160 * k }); },
+    cheer(ms = 1900) { cmd(bold ? { g: 'boldcheer', ms: Math.max(1600, ms) } : { g: 'cheer' }); sparkle(el, 10, 0.3); },
+    wave(ms = 2200) { cmd({ g: 'wave', ms }); },
+    happy: () => feel('happy'),
+    encourage: () => feel('encourage'),
+    proud: () => feel('proud'),
+    think: () => feel('think'),
+    surprised: () => feel('surprised'),
+    salam: () => feel('salam'),
+    dua: () => feel('dua'),
+    grateful: () => feel('grateful'),
+    shy: () => feel('shy'),
+    determined: () => feel('determined'),
+    excited: () => feel('excited'),
+    relief: () => feel('relief'),
+    welcome: () => feel('welcome'),
+    listen: () => cmd({ g: 'listen' }),
+    lean: (dir) => cmd({ g: 'lean', dir, ms: 700 }),
+    sink: () => cmd({ g: 'sink', ms: 1600 }),
+    nod: () => cmd({ g: 'nod', ms: 560 }),
+    glance: (dir = Math.random() < 0.5 ? -1 : 1) => cmd({ g: 'glance', dir, ms: 1300 }),
+    face,
+    stretch: () => feel('sleepy'),
+  };
+  /** Moves this character will likely play, got ready while nothing else is happening. */
+  api.el.addEventListener('stage-warm', ((e: CustomEvent<Gesture[]>) => {
+    for (const g of e.detail) {
+      if (g === 'wave') void ready({ e: ENERGY[who], g: 'wave', ms: 2200 });
+      else if (g === 'cheer') void ready({ e: ENERGY[who], ...(bold ? { g: 'boldcheer', ms: 1900 } : { g: 'cheer' }) });
+      else void ready({ e: ENERGY[who], g: mine ? acted(g, who) : g });
+    }
+  }) as EventListener);
+  return api;
+}
+
+/** Gets these feelings of `a` ready ahead (their numbers and faces), when it is a native actor. */
+export function warmFeelings(a: Actor | null, gs: Gesture[]) {
+  if (a && (a as StageActor).native) a.el.dispatchEvent(new CustomEvent('stage-warm', { detail: gs }));
+}
+
+// ---------- the opening (owner 2026-12-02, "OKAY MAKE IT LIVE NATIVE"): what the phone needs to play the launch screen
+// itself the next time the app starts, before the page exists: the character's rig, its pictures at the opening's
+// size and the greeting as numbers. Saved by openingPack.ts; played by StageOpening.java / the iPhone's opening.
+export interface OpeningActor {
+  scope: string; hold: string; feel: number[]; rig: Record<string, unknown>;
+  parts: { key: string; part: unknown }[]; tracks: Record<string, NTrack>;
+}
+export async function openingActor(code: string, px: number, who: Persona, gestures: Cmd[]): Promise<OpeningActor | null> {
+  const f = parse(code);
+  if (!f) return null;
+  const info = bendyData(f) as BendyInfo;
+  const R = info.rig, F = FEELS[who];
+  const parts: { key: string; part: unknown }[] = [];
+  const got = new Set<string>();
+  const want = async (pose: Pose, face: string, which: string) => {
+    const tag = `${pose}|${face}|${which}`;
+    if (got.has(tag)) return;
+    got.add(tag);
+    const r = await build({ t: 'pieces', code, pose, face, want: which, px });
+    for (const [w, v] of Object.entries(r.pieces ?? {}) as [string, NPiece][])
+      parts.push({ key: w === 'h' || w === 'e' || w === 'o' ? `${w}|${face}` : `${w}|${pose}`, part: v.p });
+  };
+  await want('', '', 'bfheo');
+  if (info.hold !== 'two') await want(info.hold === 'one' ? 'one' : 'wave', '', 'b');
+  const tracks: Record<string, NTrack> = {};
+  const faces = new Set(['happy']);
+  for (const c of gestures) {
+    const t = trackOf(info, false, who, { e: ENERGY[who], ...c });
+    tracks[c.g] = t;
+    for (const x of t.faces) if (x) faces.add(x);
+  }
+  for (const x of faces) await want('', x, 'heo');
+  return {
+    scope: `${code}|${px}`, hold: info.hold, feel: [F.k, F.damp, F.bend, F.arms, F.head], parts, tracks,
+    rig: {
+      kid: R.kid, sh: R.sh, rest: R.rest, len: R.len, w: R.w, ws: R.ws, r: R.r, face: R.face, cape: !!R.cape,
+      sleeve: argb(R.sleeve), shade: argb(R.shade), skin: argb(R.skin), skinD: argb(R.skinD ?? 'rgba(0,0,0,.18)'),
+    },
+  };
+}
