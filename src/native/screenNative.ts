@@ -56,7 +56,7 @@ const idle = (ms: number) => new Promise<void>((r) => ('requestIdleCallback' in 
 function hash(s: string) { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; }
 
 interface Kept { sig: string; y: number }
-interface Run { screen: HTMLElement; ids: WeakMap<Element, number>; next: number; kept: Map<number, Kept>; taps: Element[]; lives: HTMLElement[] }
+interface Run { screen: HTMLElement; ids: WeakMap<Element, number>; next: number; kept: Map<number, Kept>; taps: Element[]; lives: HTMLElement[]; h?: number }
 let run: Run | null = null, shown = false, dirty = true, liveDirty = false, timer = 0, quietSince = 0, working = false;
 
 /** Something the phone's pictures cannot show is happening: the page shows itself. */
@@ -129,6 +129,7 @@ async function build(first: boolean) {
   const r = run!;
   const s = r.screen, sc = dpr();
   const list = blocksOf(s);
+  r.h = s.offsetHeight;
   const lk = look();
   const todo: B[] = [];
   const parts: Part[] = [];
@@ -297,9 +298,14 @@ export function nativeScreen(screen: HTMLElement): () => void {
     poke();
   });
   mo.observe(screen, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'src', 'hidden', 'aria-checked', 'aria-pressed', 'value'] });
+  // Layout that moves without a change in the page's markup (a picture or a font coming in): looked at again.
+  const ro = new ResizeObserver(() => { if (run === r && !working && r.h !== undefined && screen.offsetHeight !== r.h) poke(); });
+  ro.observe(screen);
+  const onLoad = () => { if (run === r) poke(); };
+  screen.addEventListener('load', onLoad, true);
   later(1200);
   return () => {
-    mo.disconnect();
+    mo.disconnect(); ro.disconnect(); screen.removeEventListener('load', onLoad, true);
     if (run !== r) return;
     void giveBack(true);
     run = null;

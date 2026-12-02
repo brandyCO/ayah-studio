@@ -25,7 +25,7 @@ function place(p: J) {
       content = document.createElement('div'); content.style.cssText = `position:relative;height:${o.h}px`;
       bar = document.createElement('div'); bar.style.cssText = `position:fixed;left:0;right:0;top:0;height:${o.top}px;z-index:3`;
       view.append(content, bar);
-      document.body.append(view);
+      document.documentElement.append(view) // outside the body: the screen watches the body for sheets laid over it;
       view.scrollTop = o.y;
       taps = o.taps;
       for (const [id, el] of els) if (!o.parts.some((p: J) => p.id === id)) { el.remove(); els.delete(id); }
