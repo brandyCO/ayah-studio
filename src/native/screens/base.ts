@@ -105,7 +105,7 @@ export const iconBtn = (key: string, tap: string, label: string, n = 0): N => co
 
 // ---------- the surface ----------
 
-export interface Built { top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][] }
+export interface Built { top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number }
 /** Taps of one tree: each id the phone sends back runs its function. */
 export class Taps {
   private n = 0;
@@ -137,7 +137,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const b = await build(t, L);
       if (gone || away()) return;
       taps = t;
-      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: 0,
+      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
         grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined };
       const res = shown ? await ui().update(s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       shown = true;
