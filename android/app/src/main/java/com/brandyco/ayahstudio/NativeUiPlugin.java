@@ -246,6 +246,7 @@ public class NativeUiPlugin extends Plugin {
                     } else parent.addView(s.root);
                 }
                 double x = o.optDouble("x", 0), y = o.optDouble("y", 0), w = o.optDouble("w", wv.getWidth() / dpr), h = o.optDouble("h", wv.getHeight() / dpr);
+                if (h <= 0) h = Math.max(1, wv.getHeight() / dpr - y); // `h` 0: down to the bottom (nativeUi.ts Surface)
                 s.scroll = scrolls; s.h = (float) h; s.dockB = (float) o.optDouble("dockB", 0);
                 s.root.setZ(scrolls ? 0 : (float) o.optDouble("z", 2)); s.root.setAlpha(1f); s.root.setVisibility(View.VISIBLE);
                 s.root.setTranslationX(0); s.root.setTranslationY(0);

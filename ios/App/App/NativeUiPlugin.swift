@@ -644,7 +644,8 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             var keepY: CGFloat = -1
             if let old = self.surfs[sid] { s = old; keepY = old.sv?.contentOffset.y ?? -1 } else { s = Surf(sid); self.surfs[sid] = s; self.order.append(sid) }
             let inset = w.scrollView.adjustedContentInset.top
-            let x = num(o["x"]), y = num(o["y"]), ww = num(o["w"], w.bounds.width), hh = num(o["h"], w.bounds.height - inset)
+            let x = num(o["x"]), y = num(o["y"]), ww = num(o["w"], w.bounds.width), hh0 = num(o["h"], w.bounds.height - inset)
+            let hh = hh0 > 0 ? hh0 : max(1, w.bounds.height - inset - y) // `h` 0: down to the bottom (nativeUi.ts Surface)
             s.scroll = (o["scroll"] as? Bool) ?? false; s.doc = (o["doc"] as? Bool) ?? true; s.h = hh; s.w = ww; s.dockB = num(o["dockB"])
             s.y0 = inset + y
             s.root.layer.removeAllAnimations()

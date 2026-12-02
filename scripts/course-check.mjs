@@ -60,5 +60,8 @@ await step('back', 'history.back()', 6000);
 await step('picker by address', "location.hash = '#/learn/courses'", 8000);
 await step('pick understand', "(() => { localStorage.setItem('courseNow','understand'); dispatchEvent(new Event('course-changed')); location.hash = '#/learn'; })()", 10000);
 await step('picker from course path', "location.hash = '#/learn/courses'", 8000);
+await step('me', "location.hash = '#/me'", 8000);
+await step('ranks', "location.hash = '#/ranks'", 8000);
+await step('goals', "location.hash = '#/goals'", 8000);
 try { fs.writeFileSync(`${OUT}/logcat.txt`, sh('adb logcat -d | grep -iE "Capacitor|NativeUi|chromium|AndroidRuntime|FATAL|Exception" | tail -600')); } catch { /* none */ }
 process.exit(0);
