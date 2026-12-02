@@ -8,6 +8,7 @@
 // Stops while the app is hidden or offline and carries on later; once all are kept it never runs again.
 // For a large crowd: it can be switched off remotely (`mushafDownload`), and when the server says it is
 // busy or failing it rests 5–15 minutes.
+import { afterMoment } from '../quiet';
 import { Capacitor } from '@capacitor/core';
 import { PAGE_COUNT, keepPageFont, keptPageFonts, lateFont } from './mushaf';
 import { remoteConfig } from '../net';
@@ -116,6 +117,7 @@ async function run() {
       // The apps write each page through the native bridge: three at a time, each batch in an idle moment, so the
       // first screens (onboarding, the tour) never stutter on a slow phone.
       if (!fast || appLate()) await idle();
+      await afterMoment();
       const at = near();
       const next = [...left].sort((a, b) => Math.abs(a - at) - Math.abs(b - at)).slice(0, appLate() ? 3 : fast ? 6 : 3);
       await Promise.all(next.map((p) => keepPageFont(p).then(() => { left.delete(p); kept++; }, () => {})));

@@ -2779,10 +2779,18 @@ duas/reflections section in Me.
       only characters on screen and not under a moment, a kept screen or a full-page sheet are drawn. Big moments (classes in
       `BOLD`: chests, streak, level up, ranks, harvest, unlock) get the posed hop and cheer (`POSED`, `boldhop` / `boldcheer`:
       deep crouch, stretched launch, head squash and stretch, the eyes popping, hand smears); everything else bends gently.
-      `localStorage.bendy = off` brings back the drawn actor. **Safari and the iPhone app keep the drawn actor for now**
-      (`canWorker()` in stageHost.ts; the path's people play on the page there): Playwright's WebKit crashed or froze in
-      about a third of the loads of Ranks with worker-drawn canvases, never without (`scripts/webkit-probe.mjs`,
-      webkit-check.yml input `probe`); `localStorage.bendy = on` hands them to the worker to try it on a phone. Bench `bench/stage.html` (the shipping stage on a clock the bench
+      `localStorage.bendy = off` brings back the drawn actor. **Safari and the iPhone app play the bendy characters on the
+      page** (2026-12-02, owner: "make it native if native is the answer"; `canWorker()` in stageHost.ts, the path's people
+      too): Playwright's WebKit crashed or froze in about a third of the loads of Ranks with worker-drawn canvases, never
+      with them on the page (`scripts/webkit-probe.mjs`, webkit-check.yml input `probe`). On the page the canvases get at
+      most 2 pixels per CSS pixel and step down (1.5, 1.15, then 30 fps) when a third of 90 frames come late twice running,
+      remembered two weeks (`bendyPage`, `pageDpr()`); old-phone mode starts at 1.5. `localStorage.bendy`: `worker` hands
+      them to the worker anyway (to try it on a phone), `page` plays on the page anywhere (benches). 6× CPU (Chromium):
+      Goals / Me / Learn / Ranks 60 fps on the page. Native characters for both phones: thread "Plan going native for
+      smoother app". **Reward moments own the phone** (`holdMoment()` / `afterMoment()` in quiet.ts, from juice.ts
+      `holdPage()`): page-font, translation and hadith downloads through the native bridge (mushafDownload.ts,
+      lateFiles.ts) wait while a chest, streak, level, gift or unlock moment plays; onboarding and the guide are not
+      moments, downloads run on behind them (owner: they buy the time to download). Bench `bench/stage.html` (the shipping stage on a clock the bench
       sets: `?figs=`, `?bold=`, `?plan=[[s, who, cmd]]`, `__at(ms)`), `bench/bendy.html` (bendy.ts alone).
       **The character in more places**: hands over the week's gifts (weekGifts.ts), delivers the mail and rests on an empty
       inbox (notifications.ts). **Room**: each plant grows with the streak (fronds, flowers, dates, lemons, olives), a year

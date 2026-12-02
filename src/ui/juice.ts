@@ -4,6 +4,7 @@
 // no body, feeling shown only by light) — who watches, hops when you tap and carries the Light home.
 // Everything runs on WAAPI transforms + opacity (compositor only), so it stays smooth on old phones.
 import { h } from './dom';
+import { holdMoment } from '../quiet';
 import './juice.css';
 
 export const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -306,7 +307,9 @@ export function uncover() {
 }
 let paused: Animation[] = [];
 export function holdPage(on: boolean) {
+  const was = held;
   held = Math.max(0, held + (on ? 1 : -1));
+  if (held !== was) holdMoment(on);
   clearTimeout(coverT);
   // Once the sky covers the screen (not in the moment's first frames, which are busy enough).
   if (held > 0) coverT = window.setTimeout(() => {

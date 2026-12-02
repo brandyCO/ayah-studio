@@ -11,7 +11,7 @@ import { own, reduced } from './juice';
 import { sfx } from './sfx';
 import { ENERGY, acted, gesture, type Gesture } from './rig';
 import { BOLD_BOX, CALM_BOX } from './bendyBox';
-import { canWorker, forget, host, nextId, onCover, onIn, skipped } from './stageHost';
+import { forget, host, inWorker, nextId, onCover, onIn, pageDpr, skipped } from './stageHost';
 import type { Cmd } from './bendyStage';
 import type { Msg } from './folkPlay';
 import { persona } from '../data/persona';
@@ -516,18 +516,19 @@ export function actor(cls = '', code: string | null = myFigureCode(), o: { ride?
 // character player in a worker (bendyStage.ts in folkPlay.ts `player()`, shared with the Learn path's people through
 // stageHost.ts). The page keeps only what is not the character: its animal, the light behind it, the level's light, the
 // zzz; it sizes the canvas, says when it is on screen and what to do. Before the first frame is drawn the still picture
-// stands in its place. A rider (in the saddle), reduced motion, a browser that cannot hand a canvas to a worker (and
-// Safari / the iPhone app for now, stageHost.ts `canWorker()`), and `localStorage.bendy = off` keep the drawn actor above.
+// stands in its place. Where a canvas cannot be handed to a worker (and on Safari / the iPhone app, stageHost.ts
+// `canWorker()`) the player runs on the page with the same canvases. A rider (in the saddle), reduced motion, a browser
+// without a 2D canvas and `localStorage.bendy = off` keep the drawn actor above.
 /** Characters in the big moments: the hop and the cheer at full strength (bendy.ts POSED). */
 const BOLD = /\b(cel-actor|sf-actor|rkm-actor|rkm-duo-a|hv-actor|ul-actor)\b/;
 export function bendyOn(): boolean {
-  if (typeof window === 'undefined' || reduced() || !canWorker()) return false;
+  if (typeof window === 'undefined' || typeof HTMLCanvasElement === 'undefined' || reduced()) return false;
   try { if (localStorage.getItem('bendy') === 'off') return false; } catch { /* ignore */ }
   return true;
 }
 // One observer for every bendy character: on screen or not (the player draws only those on screen), and the ones gone
 // from the page dropped (looked for at each change and every few seconds while any are alive).
-interface BLive { el: HTMLElement; id: number; added: boolean; was: boolean; io: boolean; on: boolean }
+interface BLive { el: HTMLElement; id: number; added: boolean; was: boolean; io: boolean; on: boolean; re?: () => void }
 /** Tells the player whether `y` is to be drawn: on screen and not in skipped content (a kept screen, under a moment). */
 function bSay(y: BLive) {
   const on = y.io && y.el.isConnected && !skipped(y.el);
@@ -548,7 +549,12 @@ function bWatch(x: BLive) {
     }
   });
   bSeen.observe(x.el);
-  if (!bCoverOn) { bCoverOn = true; onCover(() => bLive.forEach(bSay)); }
+  if (!bCoverOn) {
+    bCoverOn = true;
+    onCover(() => bLive.forEach(bSay));
+    // The page player stepped down its pixels: each character sized again.
+    addEventListener('stage-dpr', () => bLive.forEach((y) => y.re?.()));
+  }
   if (!bSweep) bSweep = window.setInterval(() => {
     for (const y of bLive.values()) {
       if (y.el.isConnected) { y.was = true; continue; }
@@ -633,7 +639,7 @@ function bendyActor(cls: string, code: string, f: Fig): Actor {
   // when its size changes by more than a tenth.
   let size = 0;
   const sizeOf = (w: number) => {
-    const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    const dpr = Math.min(inWorker ? 2.5 : pageDpr(), window.devicePixelRatio || 1);
     let px = (w * dpr) / 200;
     const area = box[2] * box[3] * px * px;
     if (area > 1.1e6) px *= Math.sqrt(1.1e6 / area);
@@ -643,12 +649,14 @@ function bendyActor(cls: string, code: string, f: Fig): Actor {
     const w = es[es.length - 1].contentRect.width;
     if (!w || !el.isConnected) return;
     if (!x.added) {
+      const go = host();
       const z = sizeOf(w);
       size = w;
       cv.width = z.w; cv.height = z.h;
-      let target: OffscreenCanvas;
-      try { target = cv.transferControlToOffscreen(); } catch { ro.disconnect(); return; }
-      host()({ t: 'addb', id, canvas: target, px: z.px, code, info: bendyData(f), bold, feel: per, e: ENERGY[per], box, still: false, phase: Math.random() * 20 }, [target]);
+      // In the worker the canvas is handed over; on the page the player draws on it where it is.
+      let target: OffscreenCanvas | HTMLCanvasElement = cv;
+      if (inWorker) try { target = cv.transferControlToOffscreen(); } catch { ro.disconnect(); return; }
+      go({ t: 'addb', id, canvas: target, px: z.px, code, info: bendyData(f), bold, feel: per, e: ENERGY[per], box, still: false, phase: Math.random() * 20 }, inWorker ? [target as OffscreenCanvas] : []);
       x.added = true;
       host()({ t: 'see', id, on: x.on });
       for (const m of pending.splice(0)) host()(m);
@@ -659,6 +667,7 @@ function bendyActor(cls: string, code: string, f: Fig): Actor {
     }
   });
   ro.observe(lay);
+  x.re = () => { if (!x.added || !size) return; const z = sizeOf(size); host()({ t: 'size', id, px: z.px, w: z.w, h: z.h }); };
   bWatch(x);
   holders.set(el, (c, on) => send({ t: 'hold', id, c, on }));
   const quiet = () => document.documentElement.classList.contains('reciting');
