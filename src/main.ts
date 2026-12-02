@@ -122,6 +122,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement): () => v
   me: () => import('./native/screens/profile'),
   news: () => import('./native/screens/news'),
   notifications: () => import('./native/screens/notifications'),
+  ranks: () => import('./native/screens/ranks'),
 };
 const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
@@ -270,7 +271,7 @@ async function route() {
     } else if (view === 'learn') {
       c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b, c4, d5);
     } else if (view === 'ranks' || ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a)) {
-      c = await (await import('./ui/ranks')).ranksRoute(screen, view, a);
+      { const b = !a && view === 'ranks' ? builder('ranks') : undefined; c = b ? (await b()).mount(screen) : await (await import('./ui/ranks')).ranksRoute(screen, view, a); }
     } else if (view === 'news') {
       { const b = builder('news'); c = b ? (await b()).mount(screen) : await (await import('./ui/news')).showNews(screen); }
     } else if (view === 'hadith') {
