@@ -162,7 +162,7 @@ export function onCover(f: () => void) {
   covers.add(f);
 }
 /** Whether `el` is in skipped content. */
-export const skipped = (el: Element) => !!el.closest('.cel-off, .page-off, .screen-kept, .screen-warm');
+export const skipped = (el: Element) => !!el.closest('.cel-off, .page-off, .screen-kept, .screen-warm, .nscr-cap');
 
 // Benches (dev server only): the player's frame times, and a heavier load to stand in for a slower phone.
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __folk: { stat: stageStat, load: (n: number) => host()({ t: 'load', n }) } });

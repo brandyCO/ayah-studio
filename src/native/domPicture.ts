@@ -5,7 +5,7 @@
 const SKIP = /^(animation|transition|will-change|cursor|pointer-events|user-select|-webkit-user|caret|outline|content-visibility|contain|view-transition|offset)/;
 const SVG_PROPS = ['fill', 'fill-opacity', 'stop-color', 'stop-opacity', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'color', 'display', 'width', 'height', 'transform', 'transform-origin', 'overflow'];
 
-const SVG_BOX = [...SVG_PROPS, 'background-color', 'padding', 'border-radius', 'box-sizing', 'margin'];
+const SVG_BOX = [...SVG_PROPS, 'background-color', 'padding', 'border-radius', 'box-sizing', 'margin', 'position', 'top', 'left', 'right', 'bottom', 'z-index', 'vertical-align', 'flex-shrink'];
 
 function styleText(cs: CSSStyleDeclaration, props?: string[]) {
   let s = '';
@@ -76,7 +76,7 @@ async function fontFaces(text: string) {
   return faces.join('');
 }
 
-export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void }
+export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void; keep?: boolean }
 // Safari and the iPhone app's web view (no "Safari" in its name).
 const isSafari = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 const breathe = () => new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 300 }) : setTimeout(r, 16)));
@@ -94,8 +94,8 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
     const clone = x.el.cloneNode(true) as HTMLElement;
     inline(x.el, clone, false);
     clone.style.margin = '0';
-    clone.style.borderRadius = '0';
-    clone.style.boxShadow = 'none';
+    // `keep`: its own rounded corners and shadow (a card drawn whole, screenNative.ts); else a plain rectangle.
+    if (!x.keep) { clone.style.borderRadius = '0'; clone.style.boxShadow = 'none'; }
     if (x.top) clone.style.marginTop = `${x.top}px`;
     if (x.root) Object.assign(clone.style, x.root);
     body += `<div style="position:absolute;left:0;top:${y}px;width:${x.w}px;height:${x.h}px;overflow:hidden">${new XMLSerializer().serializeToString(clone)}</div>`;

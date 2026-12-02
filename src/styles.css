@@ -2066,3 +2066,7 @@ html.easy .tab-btn svg { width: 28px; height: 28px; }
 dialog.nt-hold { visibility: hidden !important; animation: none !important; }
 dialog.nt-hold::backdrop { background: transparent !important; animation: none !important; backdrop-filter: none !important; }
 dialog.nt-still, dialog.nt-still::backdrop { animation: none !important; }
+/* A screen the phone scrolls (src/native/screenNative.ts): its loops rest under the pictures; a ticking piece is
+   left out of its block's picture (drawn on its own). */
+html.nscr .nscr-cap *, html.nscr .nscr-cap *::before, html.nscr .nscr-cap *::after { animation-play-state: paused !important; }
+.nscr-live { visibility: hidden !important; }

@@ -83,6 +83,7 @@ public class ShellPlugin: CAPPlugin, CAPBridgedPlugin {
             snap.isUserInteractionEnabled = true // taps wait until the move is over
             snap.accessibilityElementsHidden = true
             host.insertSubview(snap, aboveSubview: w)
+            ScreenPlugin.current?.dropNow() // a screen the phone scrolls is in the picture: its own view goes
             self.pic = snap
             self.arm(1.5)
             call.resolve()

@@ -89,6 +89,9 @@ public class ShellPlugin extends Plugin {
                 end();
                 WebView w = web();
                 if (w == null || !(w.getParent() instanceof ViewGroup) || w.getWidth() <= 0 || w.getHeight() <= 0) { call.reject("no page"); return; }
+                // A screen the phone scrolls (ScreenPlugin) is in the picture taken now: its own view goes, so the move
+                // carries the picture and the page alone.
+                final ScreenPlugin scr = ScreenPlugin.self;
                 final ViewGroup parent = (ViewGroup) w.getParent();
                 final Bitmap b = bitmap(w.getWidth(), w.getHeight());
                 final Runnable place = () -> {
@@ -101,6 +104,7 @@ public class ShellPlugin extends Plugin {
                         pic.setClickable(true); // taps wait until the move is over
                         pic.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
                         parent.addView(pic, parent.indexOfChild(w) + 1, same(w));
+                        if (scr != null) scr.dropNow();
                         main.postDelayed(safety, SAFETY);
                         call.resolve();
                     } catch (Exception e) { end(); call.reject(String.valueOf(e)); }
