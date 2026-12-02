@@ -105,6 +105,7 @@ public class AppActivity extends BridgeActivity {
         registerPlugin(StagePlugin.class);
         registerPlugin(MushafPlugin.class);
         registerPlugin(ShellPlugin.class);
+        registerPlugin(MomentPlugin.class);
         keepHash(getIntent());
         firstUp = false;
         final long start = SystemClock.uptimeMillis();

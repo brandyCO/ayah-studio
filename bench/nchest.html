@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native chest check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<body><div id="app"></div><script type="module">
+// The chest moment as the phone plays it (moment.ts → momentSim.ts stand-in, the character through nmirror.ts):
+// /bench/nchest.html?chest=N&light=L (same parameters as unlock.html).
+const { installMomentSim } = await import('/src/native/momentSim.ts'); installMomentSim();
+(await import('/src/ui/theme.ts')).applyTheme();
+await import('./nmirror.ts'); await new Promise((r) => setTimeout(r, 1500)); await import('./unlock.ts');
+</script></body>

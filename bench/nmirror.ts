@@ -24,6 +24,7 @@ async function read(k: string, o: J | null): Promise<unknown> {
 
 const cv = document.createElement('canvas');
 cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647';
+cv.dataset.moment = 'mirror';
 document.body.append(cv);
 const ctx = cv.getContext('2d')!;
 export const lib = new Map<string, unknown>();

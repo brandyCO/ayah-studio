@@ -42,6 +42,8 @@ import { sfx, warmSounds } from './sfx';
 import { warmGesture } from './rig';
 import { mt, type MomentKey } from '../i18n/moments';
 import { fpsStart } from '../fps';
+import { momentsNative } from '../native/moment';
+import { nativeChest } from '../native/momentChest';
 
 /** The theme's reward colours, read when a moment starts (so a theme change shows at once). */
 let P = rewardPalette();
@@ -395,6 +397,8 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // A chest: dropped in, then tapped open (a bigger one takes more taps), then what it holds comes out.
   const tier = chestTier(light);
   const isChest = m.kind === 'chest';
+  // A chest is played by the phone where it can (native/momentChest.ts); the web moment is the fallback.
+  const nat = isChest && !still && momentsNative();
   const loot: Loot[] = m.kind === 'chest' ? (m.loot ?? (light > 0 ? [{ kind: 'light', n: light }] : [])) : [];
   // Rewards claimed one after another make a combo ("3 in a row"); from the third, the moment gets shorter:
   // one tap fewer, a quicker drop-in and prizes that come out faster (feel pass, owner request 2026-11-10).
@@ -495,14 +499,14 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   if (lightNum && still) lightNum.textContent = `+${light}`;
   const comboPill = h('p', { class: 'cel-combo' }, streakN >= 2 ? t('cel.combo', { n: streakN }) : '');
   // Noor watches the chest, hops with each tap and cheers when it opens.
-  const nr = isChest && !still ? makeNoor('cel-noor') : null;
+  const nr = isChest && !still && !nat ? makeNoor('cel-noor') : null;
   if (nr) stage.append(nr.el);
   // The user's own character (when they made one) stands beside the chest, watches and cheers.
   // The character also cheers the big milestones: a first surah, a juz, ten surahs, the Khatm (round 3).
   // A phone that plays moments light gets the character as a still picture that moves whole (juice.ts momentLight).
   const easy = momentLight();
   const makeActor = easy ? lightActor : fullActor;
-  const me = (isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0) || m.kind === 'icon') && !still ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
+  const me = (isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0) || m.kind === 'icon') && !still && !nat ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
   if (me) stage.append(me.el);
   return new Promise((resolve) => {
     const watched = still ? null : watchMoment();
@@ -839,6 +843,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     };
     hit?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hit.click(); } });
 
+    const startWeb = () => {
     ok.addEventListener('click', close);
     el.addEventListener('click', (e) => {
       if (e.target === ok) return;
@@ -991,6 +996,18 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
         requestAnimationFrame(tick);
       }
     });
+    };
+    if (!nat) { startWeb(); return; }
+    // Played by the phone: the page lays the moment out unseen, draws it into pictures and answers its beats.
+    void nativeChest({
+      el, stage, chestBox: chestBox!, jolt: jolt!, tapLine, upBadge, upAura, lootCards, loot, lootLight, ok, comboPill, canvas,
+      tier, up, epic, least, most, need, almostAt, upAt, streakN, roll, light, from: from?.getBoundingClientRect(),
+      makeSparks: () => sparks(canvas, sparkColors), mount: (gone) => mountMoment(el, gone), flyHome: (f) => flyLight(f, tier),
+    }).then((played) => {
+      if (!played) { startWeb(); return; }
+      frames?.(); watched?.();
+      resolve();
+    }, () => startWeb());
   });
 }
 
