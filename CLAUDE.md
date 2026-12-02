@@ -2894,7 +2894,7 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       Choose pill shows only its icon and the unit banner puts the Arabic name under the title (< 375 px), so the page
       never zooms out.
       More kinds of step (`unitsOf(…, ctx)` in `src/data/learnPath.ts`): **Page N** after the lesson that finishes a mushaf
-      page (held by the surah on that page that comes last in path order; a surah's last page comes after its tasmi') →
+      page (held by the surah on that page that comes last in path order; a surah's last page comes before its tasmi', which leads to the Hifz badge; a page holding one whole surah alone, Al-Fatiha's, is that tasmi' and gets no step) →
       the page memory screen, done once the page is recited whole there (`learnPageTasmi`; then back to the path);
       **Similar ayat** at each page end / surah end when the ayat since the last one have similar ayat → the similar sheet
       with "I see the differences" (`learnSimilar`); a **chest** every 4 lessons (`PATH_CHEST` 15 Light, `lc:{s}:{a}`,
