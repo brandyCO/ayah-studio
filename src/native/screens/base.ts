@@ -7,6 +7,7 @@ import { dpr } from '../stage';
 import { dir } from '../../i18n';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';
+import { tok } from '../tokens';
 
 /** The phone, or a bench's stand-in for it (bench/nui-mock.ts). */
 export const ui = () => ((globalThis as { __nui?: typeof NUi }).__nui ?? NUi) as typeof NUi;
@@ -32,10 +33,17 @@ export const alpha = (c: string, a: number) => `#${Math.round(a * 255).toString(
 export function look(): Look {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const x = themeById(themeId());
-  if (!dark) return { dark, bg: '#fff6f4ef', card: '#ffffffff', text: '#ff1f2328', muted: '#ff6b6f76', line: '#ffe7e3da', accent: A(x.accentLight), ink: '#ffffffff', soft: '#fffbfaf7' };
+  // Read from the stylesheet (tokens.ts), so the phone's colours are exactly the web's; the old numbers stay as a
+  // fallback for a page without styles.
+  const t = (k: string, f: string) => tok(k) || f;
+  if (!dark) {
+    const bg = t('bg', '#fff6f4ef'), card = t('card', '#ffffffff');
+    return { dark, bg, card, text: t('text', '#ff1f2328'), muted: t('muted', '#ff6b6f76'), line: t('line', '#ffe7e3da'), accent: t('accent', A(x.accentLight)), ink: t('accent-ink', '#ffffffff'), soft: mix(card, bg, 0.6) };
+  }
   const em = x.id === 'emerald';
-  return { dark, bg: em ? '#ff07130f' : hsl(x.hue, 10, 6), card: em ? '#ff0f1c18' : hsl(x.hue, 9, 10.5), text: '#ffe6ebe8', muted: em ? '#ff8e9f98' : hsl(x.hue, 6, 62),
-    line: em ? '#ff1e2d28' : hsl(x.hue, 8, 17), accent: A(x.accentDark), ink: A(x.accentInkDark), soft: em ? '#ff13231e' : hsl(x.hue, 9, 13) };
+  const bg = t('bg', em ? '#ff07130f' : hsl(x.hue, 10, 6)), card = t('card', em ? '#ff0f1c18' : hsl(x.hue, 9, 10.5));
+  return { dark, bg, card, text: t('text', '#ffe6ebe8'), muted: t('muted', em ? '#ff8e9f98' : hsl(x.hue, 6, 62)),
+    line: t('line', em ? '#ff1e2d28' : hsl(x.hue, 8, 17)), accent: t('accent', A(x.accentDark)), ink: t('accent-ink', A(x.accentInkDark)), soft: em ? '#ff13231e' : hsl(x.hue, 9, 13) };
 }
 
 // ---------- art ----------
