@@ -186,6 +186,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
       place(res?.laid ?? {}, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});
+      window.dispatchEvent(new CustomEvent('kit-laid', { detail: { sid, laid: res?.laid ?? {} } })); // the guide's holes
       if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
     } catch (e) { console.warn('native screen', sid, e); report(sid, 'failed', e); } finally {
       building = false;

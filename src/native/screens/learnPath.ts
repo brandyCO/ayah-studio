@@ -353,7 +353,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
 
     // —— the top bar: the course row plus where to start (page memory, the Hifz shelf) ——
     const bookK = await svgArt('lp-book', G.book, 18, 18, L.text);
-    const top = colN({},
+    const top = colN({ id: 'gdLearn' },
       await topRow(tp, L, 'memorise'),
       row({ p: [0, 12, 6, 12], gap: 6, bg: alpha(L.bg, 0.92) },
         row({ gap: 6, p: [7, 12, 7, 10], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], edge: [3, L.line], al: 'c', tap: tp.on(() => openMenu()), label: lt('learn.chooseStartAria') },

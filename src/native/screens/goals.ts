@@ -78,8 +78,8 @@ async function build(tp: Taps, L: Look): Promise<Built> {
     iconBtn(bellK, go('#/notifications'), n ? nt('nt.bell', { n }) : nt('nt.title'), n));
 
   const kids: (N | null)[] = [];
-  kids.push(await streakCard(tp, L));
-  kids.push(await hifzCard(tp, L));
+  kids.push({ ...await streakCard(tp, L), id: 'gdHero' });
+  kids.push({ ...await hifzCard(tp, L), id: 'gdHifz' });
   kids.push(...await waitingBadges(tp, L));
   kids.push(needsPace() ? paceCard(tp, L) : await goalsCard(tp, L));
   if (isFriday() && !needsPace()) kids.push(await kahfCard(tp, L));

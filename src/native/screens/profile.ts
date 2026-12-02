@@ -33,7 +33,7 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   const name = p.name ?? rt('rk.private');
   const out: N[] = [];
   // —— the hero: a banner in the league's colour, the character standing on it (or the avatar) ——
-  out.push(colN({ k: 'hero', r: 24, clip: true, minH: 190, al: 'c', jc: 'e', p: [16, 16, 0, 16],
+  out.push(colN({ k: 'hero', id: 'gdMe', r: 24, clip: true, minH: 190, al: 'c', jc: 'e', p: [16, 16, 0, 16],
     g: { a: 180, s: [[0, mix('#ff000000', ring, 0.35)], [0.7, ring], [1, mix('#ffffffff', ring, 0.3)]] }, edge: [5, mix('#ff000000', ring, 0.45)] },
     fig ? tp.actor(`fig:${pid}`, fig, 132, 158) : img(avK, 104, 104, { anim: 'bob' })));
   // —— name, flag, league, lamp, counts, level, actions ——
