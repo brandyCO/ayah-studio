@@ -1,0 +1,20 @@
+View Hierarchy:
+      DecorView@42b5c8b[MainActivity]
+        android.widget.LinearLayout{cfbfee1 V.E...... ........ 0,128-1080,2328}
+          android.view.ViewStub{66d4453 G.E...... ......I. 0,0-0,0 #10201ca android:id/action_mode_bar_stub}
+          android.widget.FrameLayout{1fa4406 V.E...... ........ 0,0-1080,2200}
+            androidx.appcompat.widget.FitWindowsLinearLayout{aecfac7 V.E...... ........ 0,0-1080,2200 #7f09002a app:id/action_bar_root}
+              androidx.appcompat.widget.ViewStubCompat{2899190 G.E...... ......I. 0,0-0,0 #7f090035 app:id/action_mode_bar_stub}
+              androidx.appcompat.widget.ContentFrameLayout{83998f4 V.E...... ........ 0,0-1080,2200 #1020002 android:id/content}
+                androidx.coordinatorlayout.widget.CoordinatorLayout{dd8a81d V.E...... ........ 0,0-1080,2200}
+                  com.getcapacitor.CapacitorWebView{546a981 VFEDHVC.. .F...... 0,0-1080,2200 #7f09013d app:id/webview aid=1073741824}
+                  android.widget.FrameLayout{3e3bd2e V.E...... ........ 0,0-1080,2200}
+                    android.widget.ScrollView{c119aeb VFED..... ........ 0,0-1080,2200}
+                      android.widget.FrameLayout{486e9ea V.E...... ........ 0,0-1080,3270}
+                        com.brandyco.ayahstudio.NativeUi$KitView{db314db V.ED..... ........ 0,180-1080,3270}
+                    com.brandyco.ayahstudio.NativeUi$KitView{d74c048 V.ED..... ........ 0,0-1080,180}
+                  com.brandyco.ayahstudio.MomentView{6727e3a VFED..C.. ........ 0,0-1080,2200}
+                  com.brandyco.ayahstudio.StageView{b2aa83e V.ED..... ........ 0,0-1080,2200}
+                  com.brandyco.ayahstudio.ShellBar{f8d1544 G.ED..... ......I. 0,0-1080,2200}
+                  com.brandyco.ayahstudio.MushafView{acc33c4 I.ED..... ........ 0,0-1080,2200}
+    Looper (main, tid 2) {f0ee4dd}

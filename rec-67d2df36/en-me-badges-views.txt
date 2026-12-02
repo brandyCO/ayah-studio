@@ -1,0 +1,40 @@
+View Hierarchy:
+      DecorView@9f9c25a[MainActivity]
+        android.widget.LinearLayout{6727e3a V.E...... ........ 0,128-1080,2328}
+          android.view.ViewStub{8e1bab6 G.E...... ......I. 0,0-0,0 #10201ca android:id/action_mode_bar_stub}
+          android.widget.FrameLayout{c119aeb V.E...... ........ 0,0-1080,2200}
+            androidx.appcompat.widget.FitWindowsLinearLayout{d74c048 V.E...... ........ 0,0-1080,2200 #7f09002a app:id/action_bar_root}
+              androidx.appcompat.widget.ViewStubCompat{dc423b7 G.E...... ......I. 0,0-0,0 #7f090035 app:id/action_mode_bar_stub}
+              androidx.appcompat.widget.ContentFrameLayout{cfbfee1 V.E...... ........ 0,0-1080,2200 #1020002 android:id/content}
+                androidx.coordinatorlayout.widget.CoordinatorLayout{1fa4406 V.E...... ........ 0,0-1080,2200}
+                  com.getcapacitor.CapacitorWebView{b2af168 VFEDHVC.. .F...... 0,0-1080,2200 #7f09013d app:id/webview aid=1073741824}
+                  android.widget.FrameLayout{efc2cb9 V.E...... ........ 0,0-1080,2200}
+                    android.widget.ScrollView{b43b85f VFED..... ........ 0,0-1080,2200}
+                      android.widget.FrameLayout{c71c9d6 V.E...... ........ 0,0-1080,2448}
+                        com.brandyco.ayahstudio.NativeUi$KitView{2957b7b V.ED..... ........ 0,180-1080,2448}
+                    com.brandyco.ayahstudio.NativeUi$KitView{67ca2ac V.ED..... ........ 0,0-1080,180}
+                  android.widget.FrameLayout{b1d466f G.E...... ......ID 0,0-1080,2200}
+                    android.widget.ScrollView{fc6ff7c VFED..... .......D 0,0-1080,2200}
+                      android.widget.FrameLayout{429768 V.E...... .......D 0,0-1080,3402}
+                        com.brandyco.ayahstudio.NativeUi$KitView{8ec5781 V.ED..... ......ID 0,180-1080,3402}
+                    com.brandyco.ayahstudio.NativeUi$KitView{f7ac005 V.ED..... ......ID 0,0-1080,180}
+                  android.widget.FrameLayout{45ea84f G.E...... ......ID 0,0-1080,2200}
+                    android.widget.ScrollView{fafebdc VFED..... .......D 0,0-1080,2200}
+                      android.widget.FrameLayout{f16cbe3 V.E...... .......D 0,0-1080,20739}
+                        com.brandyco.ayahstudio.NativeUi$KitView{36629e0 V.ED..... ......ID 0,270-1080,20547}
+                    com.brandyco.ayahstudio.NativeUi$KitView{feca4e5 V.ED..... ......ID 0,0-1080,270}
+                    com.brandyco.ayahstudio.NativeUi$KitView{1e2bba V.ED..... ......ID 0,1762-1080,2008}
+                  android.widget.FrameLayout{57d09c2 G.E...... ......ID 0,0-1080,2200}
+                    android.widget.ScrollView{d4273d3 VFED..... .......D 0,0-1080,2200}
+                      android.widget.FrameLayout{8360f1a V.E...... .......D 0,0-1080,1383}
+                        com.brandyco.ayahstudio.NativeUi$KitView{367a2f V.ED..... ......ID 0,180-1080,1383}
+                    com.brandyco.ayahstudio.NativeUi$KitView{cc7cb10 V.ED..... ......ID 0,0-1080,180}
+                  android.widget.FrameLayout{2af6772 G.E...... ......ID 0,0-1080,2200}
+                    android.widget.ScrollView{a5ff7c3 VFED..... .......D 0,0-1080,2200}
+                      android.widget.FrameLayout{b404d1f V.E...... .......D 0,0-1080,3270}
+                        com.brandyco.ayahstudio.NativeUi$KitView{6da786c V.ED..... ......ID 0,180-1080,3270}
+                    com.brandyco.ayahstudio.NativeUi$KitView{c2c1840 V.ED..... ......ID 0,0-1080,180}
+                  com.brandyco.ayahstudio.StageView{d06f1cf V.ED..... ........ 0,0-1080,2200}
+                  com.brandyco.ayahstudio.ShellBar{406f103 G.ED..... ......I. 0,0-1080,2200}
+                  com.brandyco.ayahstudio.MushafView{82ecde7 I.ED..... ........ 0,0-1080,2200}
+    Looper (main, tid 2) {f0ee4dd}
