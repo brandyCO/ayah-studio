@@ -193,6 +193,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   let off: { remove: () => void } | null = null;
   void ui().addListener('tap', (e) => { if (e.sid === sid) taps.fns.get(String(e.tap ?? e.a ?? (e as { i?: string }).i))?.(); })
     .then((h) => { if (gone) h.remove(); else off = h; }).catch(() => {});
+  let offH: { remove: () => void } | null = null;
+  void ui().addListener('hold', (e) => { if (e.sid === sid) taps.fns.get(String(e.tap ?? e.a ?? (e as { i?: string }).i))?.(); })
+    .then((h) => { if (gone) h.remove(); else offH = h; }).catch(() => {});
   let offF: { remove: () => void } | null = null;
   if (onField) void ui().addListener('field', (e) => { if (e.sid === sid) onField(e.fid, e.value, e.submit); })
     .then((h) => { if (gone) h.remove(); else offF = h; }).catch(() => {});
@@ -206,6 +209,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       mq.removeEventListener('change', soon);
       off?.remove();
       offF?.remove();
+      offH?.remove();
       if (hadFields) placeFields(sid, {}, []);
       hideActors();
       void ui().gone({ sid }).catch(() => {});

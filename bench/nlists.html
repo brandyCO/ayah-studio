@@ -16,6 +16,6 @@ document.getElementById('app').append(root);
 const s = q.get('s') ?? 'surahs';
 const mods = { surahs: '/src/native/screens/surahList.ts', search: '/src/native/screens/surahList.ts', drafts: '/src/native/screens/drafts.ts', translation: '/src/native/screens/translation.ts' };
 const m = await import(mods[s]);
-m.mount(root, s === 'search' ? 'search' : q.get('at') ?? undefined);
+if (s === 'translation') m.mount(root, Number(q.get('n') ?? 1), Number(q.get('a')) || undefined); else m.mount(root, s === 'search' ? 'search' : q.get('at') ?? undefined);
 window.__ready = true;
 </script></body></html>
