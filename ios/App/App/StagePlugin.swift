@@ -1028,7 +1028,7 @@ final class ShellBar: UIView {
     private var items: [Item] = []
     private let bgLayer = CALayer(), holder = CALayer()
     private var bw: CGFloat = 0, bh: CGFloat = 0, by: CGFloat = 0
-    private var reduce = false, hidden = false, active = -1, pressed = -1
+    private var reduce = false, down = false, active = -1, pressed = -1
     var onTap: ((Int) -> Void)?
 
     override init(frame: CGRect) {
@@ -1052,7 +1052,7 @@ final class ShellBar: UIView {
             it.layer.contents = i == active ? it.on : it.off
             holder.addSublayer(it.layer)
         }
-        holder.transform = CATransform3DMakeTranslation(0, hidden ? bh + 48 : 0, 0)
+        holder.transform = CATransform3DMakeTranslation(0, down ? bh + 48 : 0, 0)
         CATransaction.commit()
         isHidden = false
     }
@@ -1062,13 +1062,13 @@ final class ShellBar: UIView {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         for (i, it) in items.enumerated() { it.layer.contents = i == active ? it.on : it.off }
         CATransaction.commit()
-        if hidden != self.hidden {
-            self.hidden = hidden
+        if hidden != down {
+            down = hidden
             let a = CABasicAnimation(keyPath: "transform.translation.y")
             a.fromValue = holder.presentation()?.value(forKeyPath: "transform.translation.y") ?? 0
-            a.toValue = hidden ? bh + 48 : 0
+            a.toValue = down ? bh + 48 : 0
             a.duration = 0.2; a.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            holder.transform = CATransform3DMakeTranslation(0, hidden ? bh + 48 : 0, 0)
+            holder.transform = CATransform3DMakeTranslation(0, down ? bh + 48 : 0, 0)
             holder.add(a, forKey: "slide")
         }
         if hop && active >= 0 && active < items.count && active != self.active && !reduce {
@@ -1086,7 +1086,7 @@ final class ShellBar: UIView {
     func off() { isHidden = true; pressed = -1 }
 
     private func hit(_ p: CGPoint) -> Int {
-        if isHidden || hidden { return -1 }
+        if isHidden || down { return -1 }
         for (i, it) in items.enumerated() {
             let r = CGRect(x: it.x, y: by + it.y + it.hy, width: it.w, height: it.h - it.hy)
             if r.contains(p) { return i }
