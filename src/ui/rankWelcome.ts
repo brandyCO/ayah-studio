@@ -14,7 +14,6 @@ import { sfx } from './sfx';
 import { drop, own, rise, springValues, stagger } from './juice';
 import { momentsNative } from '../native/moment';
 import { stageOn } from '../native/stage';
-import { stageActor, type StageActor } from '../native/stageActor';
 
 // Real spring physics (owner 2026-11-19: "not smooth and satisfying the squashing"), from the motion engine
 // (juice.ts): every bounce is simulated once and played as keyframes at 60 a second, so it squashes on impact,
@@ -33,12 +32,10 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const first = tier();
   let sel = Math.max(0, Math.min(4, first ?? 0));
+  // Played by the phone, built from its data (going native, owner 2026-12-02: moments/welcomeScene.ts), no web behind.
+  if (!still && momentsNative() && stageOn()) return nativeFlow(sel, first, done, tier);
   const em = h('span', { class: 'rw-em' }, tierEmblem(sel));
-  // Played by the phone where it can (going native, owner 2026-12-02): momentWelcome.ts; this screen is then only
-  // measured and drawn into its pictures, and the character is drawn by the native stage.
-  const native = !still && momentsNative();
-  const nme: StageActor | null = native && stageOn() && myFigureCode() ? stageActor('rw-actor') : null;
-  const me = nme ?? (still || !myFigureCode() ? null : actor('rw-actor'));
+  const me = still || !myFigureCode() ? null : actor('rw-actor');
   const title = h('h2', {}, rt('rk.leagueTitle', { tier: rt(`rk.tier.${tierKey[sel]}` as RankKey) }));
   const label = h('span', { class: 'rw-label' }, rt('rk.continue'));
   const fill = h('i', { class: 'rw-fill' });
@@ -59,9 +56,6 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
   // (just after the Continue button's pop has started, which runs on the graphics chip), so the emblem can fly into it.
   const uncover = coverPage(el, still ? 0 : 220);
   const t0 = performance.now();
-  if (native) return nativeWelcomeFlow(el, { em, title, btn, fill, label, wait, me: nme, sel, first, done, tier, uncover, t0 }, () => webFlow());
-  return webFlow();
-  function webFlow(): Promise<void> {
   if (!still) {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       el.classList.add('go');
@@ -123,36 +117,25 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
     });
   });
 }
-}
 
-interface NativeArgs {
-  em: HTMLElement; title: HTMLElement; btn: HTMLButtonElement; fill: HTMLElement; label: HTMLElement; wait: HTMLElement;
-  me: StageActor | null; sel: number; first: number | null; done: Promise<unknown>; tier: () => number | null; uncover: () => void; t0: number;
-}
-/** The welcome played by the phone (momentWelcome.ts); the web one when the phone cannot. */
-async function nativeWelcomeFlow(el: HTMLElement, a: NativeArgs, web: () => Promise<void>): Promise<void> {
-  const m = await import('../native/momentWelcome').catch(() => null);
-  const nat = m ? await m.nativeWelcome({
-    el, em: a.em, text: el.querySelector<HTMLElement>('.rw-text')!, title: a.title, foot: el.querySelector<HTMLElement>('.rw-foot')!,
-    btn: a.btn, fill: a.fill, label: a.label, wait: a.wait, me: a.me, sel: a.sel, known: a.first !== null,
-    titleOf: (n) => rt('rk.leagueTitle', { tier: rt(`rk.tier.${tierKey[n]}` as RankKey) }), pop,
-  }).catch(() => null) : null;
-  if (!nat) return web();
+/** The welcome played by the phone (moments/welcomeScene.ts). */
+async function nativeFlow(sel: number, first: number | null, done: Promise<unknown>, tier: () => number | null): Promise<void> {
+  const t0 = performance.now();
+  const { playWelcomeScene } = await import('../native/moments/welcomeScene');
+  const nat = await playWelcomeScene({ sel, known: first !== null, figure: myFigureCode(),
+    words: { kicker: rt('rk.welcomeKicker'), titles: tierKey.map((k) => rt('rk.leagueTitle', { tier: rt(`rk.tier.${k}` as RankKey) })),
+      line: rt('rk.welcomeLine'), cont: rt('rk.continue'), wait: rt('rk.joinSub') } });
+  if (!nat) return;
   let ready = false;
   const setReady = () => {
     if (ready) return;
     ready = true;
-    const n = Math.max(0, Math.min(4, a.tier() ?? a.sel));
-    a.title.textContent = rt('rk.leagueTitle', { tier: rt(`rk.tier.${tierKey[n]}` as RankKey) });
-    a.btn.disabled = false;
-    el.classList.add('ready');
-    nat.ready(n);
-    setTimeout(a.uncover, 120);
+    nat.ready(Math.max(0, Math.min(4, tier() ?? sel)));
   };
   let loaded = false;
-  void a.done.then(() => { loaded = true; }, () => { loaded = true; });
+  void done.then(() => { loaded = true; }, () => { loaded = true; });
   const check = () => {
-    const t = performance.now() - a.t0;
+    const t = performance.now() - t0;
     if ((loaded && t >= READY_MIN) || t >= READY_MAX) setReady(); else setTimeout(check, 60);
   };
   check();
@@ -161,7 +144,6 @@ async function nativeWelcomeFlow(el: HTMLElement, a: NativeArgs, web: () => Prom
     const go = () => {
       if (!ready || gone) return;
       gone = true;
-      a.uncover();
       sfx.whoosh();
       const to = document.querySelector('.rk-hero-em')?.getBoundingClientRect() ?? null;
       const rows = [...document.querySelectorAll<HTMLElement>('.rk-list .rk-row')].filter((r) => {
@@ -174,7 +156,7 @@ async function nativeWelcomeFlow(el: HTMLElement, a: NativeArgs, web: () => Prom
       void nat.leave(to).then(resolve);
     };
     nat.onOk(go);
-    // A keyboard's Enter on the (unseen) focused button.
-    a.btn.addEventListener('click', go);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') { document.removeEventListener('keydown', onKey); go(); } };
+    document.addEventListener('keydown', onKey);
   });
 }
