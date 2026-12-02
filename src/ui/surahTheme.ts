@@ -4,6 +4,7 @@
 // motif comes from the name only, never from an interpretation of the ayat; no figures (people, animals).
 // Other surahs carry one of four geometric patterns.
 import { mix } from './flat';
+import { SURAH_PICS } from './livingSurahs';
 
 type Motif = 'arch' | 'dawn' | 'peaks' | 'storm' | 'honey' | 'night' | 'cave' | 'lamp' | 'web' | 'ornament' | 'smoke'
   | 'dunes' | 'rooms' | 'wind' | 'star' | 'moon' | 'rows' | 'pen' | 'stairs' | 'stars' | 'city' | 'sun' | 'fig' | 'time' | 'rope'
@@ -95,32 +96,18 @@ export function motifEl(s: number, m: string = surahTheme(s).m, centred = false)
   return el;
 }
 
-/** A picture on its own, Duolingo style (owner 2026-12-02: "the first frame as a grey sticker and not a square", "only
- *  like Duolingo's"): the motif drawn in solid shapes on a base that hugs its own shapes, with a darker 3D bottom edge
- *  like the lesson buttons, and no tile behind. The layers are copies of the same shapes with wider strokes, coloured
- *  by CSS (`.stk` in learnPath.css), so the grey (locked) and the coloured (open) picture are one drawing; scenes that
- *  run to the edge are cut round an oval. */
-let stkId = 0;
-export function stickerEl(m: string): SVGSVGElement {
-  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  el.setAttribute('viewBox', '14 -10 140 140');
-  el.setAttribute('class', 'stk');
-  el.setAttribute('aria-hidden', 'true');
-  const art = motifSvg(m as Motif), k = ++stkId;
-  el.innerHTML = `<defs><clipPath id="stk-a${k}"><ellipse cx="84" cy="60" rx="60" ry="58"/></clipPath></defs>`
-    + `<g class="stk-low" clip-path="url(#stk-a${k})" transform="translate(0 7)">${art}</g>`
-    + `<g clip-path="url(#stk-a${k})"><g class="stk-base">${art}</g><g class="stk-art">${art}</g></g>`;
-  return el;
-}
-
-/** Calm pictures for the path between a surah's own one (owner 2026-11-30: "more often, and variety"): nature and
- *  places, never figures, none that stands for one surah's name. */
-const POOL: Motif[] = ['palm', 'dome', 'waves', 'flower', 'rain', 'lantern', 'lamp', 'dawn', 'peaks', 'night', 'dunes',
-  'sun', 'moon', 'stars', 'arch', 'ornament', 'star'];
+/** The living pictures (livingPics.ts) that stand beside the steps (owner 2026-11-30: "more often, and variety";
+ *  2026-12-02: Duolingo-level scenes that loop): nature and places, never figures. */
+const POOL = ['palm', 'dome', 'waves', 'flower', 'rain', 'lantern', 'lamp', 'dawn', 'peaks', 'night', 'dunes', 'sun', 'arch',
+  'ornament', 'star'];
+/** A surah whose name is a picture opens its unit with that living picture, where there is one (its own pictures in
+ *  livingSurahs.ts come first). */
+const OWN: Partial<Record<Motif, string>> = { arch: 'arch', peaks: 'peaks', night: 'night', moon: 'night', stars: 'night',
+  lamp: 'lamp', ornament: 'ornament', dunes: 'dunes', star: 'star', dawn: 'dawn', sun: 'sun', storm: 'rain' };
 /** The pictures of one unit (a surah, or one part of a long one): the surah's own first (in its first part), then
  *  pool pictures in an order seeded by the surah and part, never the same twice in a unit. */
 export function scenePictures(s: number, part: number, n: number): string[] {
-  const own = surahTheme(s).m;
+  const named = OWN[surahTheme(s).m], mine = SURAH_PICS[s] ?? (named ? [named] : []);
   let seed = (s * 2654435761) >>> 0; // one order per surah; each part carries on from where the last left off
   const rnd = () => { // mulberry32
     seed = (seed + 0x6d2b79f5) >>> 0;
@@ -128,9 +115,10 @@ export function scenePictures(s: number, part: number, n: number): string[] {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
   };
-  const pool = POOL.filter((m) => m !== own);
+  const pool = POOL.filter((m) => !mine.includes(m));
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  const out: string[] = part <= 1 ? [own] : [];
+  // The surah's own pictures open its first part; the rest of the bays take pictures from the pool.
+  const out: string[] = part <= 1 ? mine.slice(0, n) : [];
   for (let i = Math.max(0, part - 1) * 4; out.length < n; i++) out.push(pool[i % pool.length]);
   return out;
 }
