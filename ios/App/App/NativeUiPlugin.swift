@@ -509,6 +509,8 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         CAPPluginMethod(name: "move", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hide", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "gone", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "field", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fieldGone", returnType: CAPPluginReturnPromise),
     ]
     static weak var current: NativeUiPlugin?
     static var arts: [String: CGImage] = [:]
@@ -518,6 +520,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         var body: UiKitView?, top: UiKitView?, dock: UiKitView?
         var topH: CGFloat = 0, dockB: CGFloat = 0, h: CGFloat = 0, w: CGFloat = 0, y0: CGFloat = 0
         var scroll = false, doc = true, lastScroll: CFTimeInterval = 0
+        var fields: [String: UiField] = [:]
         init(_ s: String) { sid = s }
     }
     private var surfs: [String: Surf] = [:]
@@ -609,6 +612,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         }
         if let t = s.top { t.frame = CGRect(x: 0, y: 0, width: s.w, height: s.topH); s.root.addSubview(t) }
         if let d = s.dock { let dh = d.box?.h ?? 0; d.frame = CGRect(x: 0, y: s.h - s.dockB - dh, width: s.w, height: dh); s.root.addSubview(d) }
+        for f in s.fields.values { ((s.sv as UIView?) ?? s.root).addSubview(f) }
         return out
     }
 
@@ -732,6 +736,44 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         }
     }
 
+    /// A real text field over a box of a surface (CSS px of its body, as `laid` tells them), scrolling with it; each
+    /// edit is told as `field` {sid, fid, value, submit}, Enter sends submit true.
+    @objc func field(_ call: CAPPluginCall) {
+        guard let sid = call.getString("sid"), let fid = call.getString("fid") else { call.reject("no field"); return }
+        let o = call.options as? [String: Any] ?? [:]
+        DispatchQueue.main.async {
+            guard let s = self.surfs[sid] else { call.reject("no surface"); return }
+            let f: UiField
+            if let old = s.fields[fid] { f = old } else {
+                f = UiField(frame: .zero)
+                f.onEdit = { [weak self] v, submit in self?.notifyListeners("field", data: ["sid": sid, "fid": fid, "value": v, "submit": submit]) }
+                s.fields[fid] = f
+                ((s.sv as UIView?) ?? s.root).addSubview(f)
+            }
+            let z = num(o["z"], 16)
+            f.font = UIFont.systemFont(ofSize: z, weight: .semibold)
+            f.textColor = UIColor(cgColor: stageColor(o["c"] as? String ?? "#ff1f2a37", .black))
+            let hc = UIColor(cgColor: stageColor(o["hc"] as? String ?? "#ff8a8f98", .gray))
+            f.attributedPlaceholder = NSAttributedString(string: o["hint"] as? String ?? "", attributes: [.foregroundColor: hc])
+            f.keyboardType = (o["num"] as? Bool) == true ? .numberPad : .default
+            let enter = o["enter"] as? String ?? "done"
+            f.returnKeyType = enter == "search" ? .search : enter == "go" ? .go : .done
+            if let r = o["rtl"] as? Bool { f.textAlignment = r ? .right : .left } else { f.textAlignment = .natural }
+            if let v = o["value"] as? String, v != (f.text ?? "") { f.text = v }
+            f.frame = CGRect(x: num(o["x"]), y: num(o["y"]), width: num(o["w"], 100), height: num(o["h"], 40))
+            f.layer.zPosition = 6
+            if (o["focus"] as? Bool) == true { f.becomeFirstResponder() }
+            call.resolve()
+        }
+    }
+    @objc func fieldGone(_ call: CAPPluginCall) {
+        guard let sid = call.getString("sid"), let fid = call.getString("fid") else { call.reject("no field"); return }
+        DispatchQueue.main.async {
+            if let f = self.surfs[sid]?.fields.removeValue(forKey: fid) { f.resignFirstResponder(); f.removeFromSuperview() }
+            call.resolve()
+        }
+    }
+
     @objc func gone(_ call: CAPPluginCall) {
         guard let sid = call.getString("sid") else { call.reject("no sid"); return }
         DispatchQueue.main.async {
@@ -745,4 +787,17 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
 extension UiKitView {
     /// A new tree for this view (laid at once when it already has a width).
     func root_set(_ n: UiN) { set(n) }
+}
+
+/// The kit's text field: tells each edit and Enter.
+final class UiField: UITextField, UITextFieldDelegate {
+    var onEdit: ((String, Bool) -> Void)?
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        borderStyle = .none; backgroundColor = .clear; autocorrectionType = .no; delegate = self
+        addTarget(self, action: #selector(changed), for: .editingChanged)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    @objc private func changed() { onEdit?(text ?? "", false) }
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool { onEdit?(text ?? "", true); return true }
 }

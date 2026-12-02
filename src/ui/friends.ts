@@ -603,7 +603,7 @@ export async function friendMilestone(list: Friend[]) {
   if (!f) return;
   try { localStorage.setItem(`frMs:${f.pid}:${f.streak}`, '1'); } catch { return; }
   playing = true;
-  try { await powerUp(f.streak, { friend: { code: f.private ? null : f.figure ?? null, name: f.name ?? '', lamp: f.private ? '' : lampPill(f.lamp, true) } }); } finally { playing = false; }
+  try { await powerUp(f.streak, { friend: { code: f.private ? null : f.figure ?? null, name: f.name ?? '', lamp: f.private ? '' : lampPill(f.lamp, true), lampN: f.private ? undefined : f.lamp } }); } finally { playing = false; }
 }
 
 /** The daily friend streak moment (owner 2026-11-12: "the same flame … animated, the character inside the flame"):
@@ -619,7 +619,7 @@ export async function friendDayMoment(list: Friend[]) {
     const top = [...list].sort((x, y) => y.streak - x.streak)[0];
     playing = true;
     try {
-      const p = powerUp(Math.max(1, top.streak), { friend: { code: top.private ? null : top.figure ?? null, name: top.private ? rt('rk.private') : top.name ?? '', lamp: top.private ? '' : lampPill(top.lamp, true) } });
+      const p = powerUp(Math.max(1, top.streak), { friend: { code: top.private ? null : top.figure ?? null, name: top.private ? rt('rk.private') : top.name ?? '', lamp: top.private ? '' : lampPill(top.lamp, true), lampN: top.private ? undefined : top.lamp } });
       if (p) { await p; return; }
     } finally { playing = false; }
   }

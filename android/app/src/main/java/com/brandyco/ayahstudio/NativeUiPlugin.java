@@ -16,7 +16,13 @@ import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityManager;
 import android.view.animation.PathInterpolator;
 import android.webkit.WebView;
+import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.ScrollView;
 
 import com.getcapacitor.JSObject;
@@ -55,6 +61,7 @@ public class NativeUiPlugin extends Plugin {
     private final class Surf {
         final String sid; FrameLayout root; ScrollView sv; FrameLayout content;
         NativeUi.KitView body, top, dock; float topH, dockB, h; boolean scroll, doc = true; long lastScroll;
+        final Map<String, EditText> fields = new HashMap<>();
         Surf(String sid) { this.sid = sid; }
     }
 
@@ -141,7 +148,10 @@ public class NativeUiPlugin extends Plugin {
     }
 
     private void place(Surf s, double x, double y, double w, double h, WebView wv) {
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(w, dpr), px(h, dpr));
+        // Keep the parent's own kind of params (the page's parent is a CoordinatorLayout: FrameLayout params crash it)
+        ViewGroup.LayoutParams lp = s.root.getLayoutParams();
+        if (lp == null) lp = new ViewGroup.LayoutParams(px(w, dpr), px(h, dpr));
+        lp.width = px(w, dpr); lp.height = px(h, dpr);
         s.root.setLayoutParams(lp);
         s.root.setX(wv.getLeft() + px(x, dpr)); s.root.setY(wv.getTop() + px(y, dpr));
     }
@@ -149,6 +159,7 @@ public class NativeUiPlugin extends Plugin {
     /** The dock sits `dockB` CSS px over the bottom; the top bar at the top; both over the scrolled body. */
     private void build(Surf s, JSObject o, double w, double h) {
         Context cx = getContext();
+        for (EditText f : s.fields.values()) if (f.getParent() instanceof ViewGroup) ((ViewGroup) f.getParent()).removeView(f);
         s.root.removeAllViews(); s.sv = null; s.content = null;
         s.body = null; s.top = null; s.dock = null;
         NativeUi.N body = tree(o, "body"), top = tree(o, "top"), dock = tree(o, "dock");
@@ -187,6 +198,8 @@ public class NativeUiPlugin extends Plugin {
             s.root.addView(s.dock, lp); s.dock.setZ(5);
         }
         s.root.setTag(laid);
+        ViewGroup host = s.content != null ? s.content : s.root;
+        for (EditText f : s.fields.values()) host.addView(f);
     }
     private final Map<String, Runnable> told = new HashMap<>();
     private Runnable scrollTold(Surf s) {
@@ -311,6 +324,75 @@ public class NativeUiPlugin extends Plugin {
             if (s != null) s.root.setVisibility(View.GONE);
             call.resolve(r);
         });
+    }
+
+    /**
+     * A real text field over a box of a surface (`x`, `y`, `w`, `h`: CSS px of the surface's body, as `laid` tells
+     * them), scrolling with it. Each edit is told as `field` {sid, fid, value, submit}; Enter sends submit true.
+     */
+    @PluginMethod public void field(PluginCall call) {
+        final String sid = call.getString("sid"), fid = call.getString("fid");
+        final JSObject o = call.getData();
+        getActivity().runOnUiThread(() -> {
+            Surf s = surfs.get(sid);
+            if (s == null || fid == null) { call.reject("no surface"); return; }
+            EditText f = s.fields.get(fid);
+            boolean fresh = f == null;
+            if (fresh) {
+                f = new EditText(getContext());
+                f.setBackground(null); f.setSingleLine(true); f.setPadding(0, 0, 0, 0);
+                f.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+                final EditText ff = f;
+                f.addTextChangedListener(new TextWatcher() {
+                    public void beforeTextChanged(CharSequence a, int b, int c, int d) { }
+                    public void onTextChanged(CharSequence a, int b, int c, int d) { }
+                    public void afterTextChanged(Editable e) { if (!Boolean.TRUE.equals(ff.getTag())) tellField(sid, fid, e.toString(), false); }
+                });
+                f.setOnEditorActionListener((v, id, ev) -> { tellField(sid, fid, ff.getText().toString(), true); return false; });
+                s.fields.put(fid, f);
+                ViewGroup host = s.content != null ? s.content : s.root;
+                host.addView(f);
+            }
+            boolean num = o.optBoolean("num", false);
+            f.setInputType(num ? InputType.TYPE_CLASS_NUMBER : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            String enter = o.optString("enter", "done");
+            f.setImeOptions(("search".equals(enter) ? EditorInfo.IME_ACTION_SEARCH : "go".equals(enter) ? EditorInfo.IME_ACTION_GO : EditorInfo.IME_ACTION_DONE) | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) o.optDouble("z", 16) * dpr);
+            f.setTextColor(NativeUi.col(o.optString("c", "#ff1f2a37")));
+            f.setHintTextColor(NativeUi.col(o.optString("hc", "#ff8a8f98")));
+            f.setHint(o.optString("hint", ""));
+            f.setTextDirection(o.has("rtl") ? (o.optBoolean("rtl") ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR) : View.TEXT_DIRECTION_FIRST_STRONG);
+            try { NativeUi.N fn = new NativeUi.N(); fn.wt = 700; android.graphics.Typeface tf = NativeUi.face(fn); if (tf != null) f.setTypeface(tf); } catch (Throwable ignored) { }
+            if (o.has("value") && !o.optString("value", "").equals(f.getText().toString())) {
+                f.setTag(Boolean.TRUE); f.setText(o.optString("value", "")); f.setSelection(f.getText().length()); f.setTag(null);
+            }
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(o.optDouble("w", 100), dpr), px(o.optDouble("h", 40), dpr));
+            float bodyTop = 0; // `laid` already counts the pinned bar above a scrolling body
+            lp.leftMargin = px(o.optDouble("x", 0), dpr); lp.topMargin = (int) (px(o.optDouble("y", 0), dpr) + bodyTop);
+            f.setLayoutParams(lp); f.setZ(6);
+            if (o.optBoolean("focus", false)) {
+                final EditText ff = f;
+                f.post(() -> { ff.requestFocus(); InputMethodManager im = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE); if (im != null) im.showSoftInput(ff, InputMethodManager.SHOW_IMPLICIT); });
+            }
+            call.resolve();
+        });
+    }
+    @PluginMethod public void fieldGone(PluginCall call) {
+        final String sid = call.getString("sid"), fid = call.getString("fid");
+        getActivity().runOnUiThread(() -> {
+            Surf s = surfs.get(sid);
+            EditText f = s == null ? null : s.fields.remove(fid);
+            if (f != null) {
+                InputMethodManager im = (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+                if (im != null) im.hideSoftInputFromWindow(f.getWindowToken(), 0);
+                if (f.getParent() instanceof ViewGroup) ((ViewGroup) f.getParent()).removeView(f);
+            }
+            call.resolve();
+        });
+    }
+    private void tellField(String sid, String fid, String value, boolean submit) {
+        JSObject e = new JSObject(); e.put("sid", sid); e.put("fid", fid); e.put("value", value); e.put("submit", submit);
+        notifyListeners("field", e);
     }
 
     @PluginMethod public void gone(PluginCall call) {

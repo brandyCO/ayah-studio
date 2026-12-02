@@ -61,3 +61,10 @@ export function sampleButton(r: Reciter): HTMLElement | null {
   }, icon('play', 16));
   return btn;
 }
+
+/** Where a sample of `r` plays from (the phone's own reciter sheet plays it itself). */
+export function sampleUrl(r: Reciter): Promise<string | null> {
+  if (r.everyayah) return Promise.resolve(`https://everyayah.com/data/${r.everyayah}/001001.mp3`);
+  if (r.mp3quran) return mp3quranSample(r).catch(() => null);
+  return Promise.resolve(null);
+}
