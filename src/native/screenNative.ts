@@ -319,7 +319,7 @@ async function giveBack(forget = false) {
 }
 
 // Classes that come and go by themselves (the characters' native hand-over, off-screen pauses, this file's own).
-const OWN = new Set(['scrolled', 'nscr-cap', 'nscr-live', 'nat-on', 'anim-off', 'fg-off', 'hop', 'rigging', 'posing', 'cel-off', 'off']);
+const OWN = new Set(['scrolled', 'nscr-cap', 'nscr-live', 'nat-on', 'fg-doc', 'anim-off', 'fg-off', 'hop', 'rigging', 'posing', 'cel-off', 'off']);
 function meaningful(m: MutationRecord) {
   // Set again to what it was (a badge's count written each poll): nothing changed.
   if (m.type === 'childList') {

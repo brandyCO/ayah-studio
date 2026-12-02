@@ -163,6 +163,9 @@ export function onCover(f: () => void) {
 }
 /** Whether `el` is in skipped content. */
 export const skipped = (el: Element) => !!el.closest('.cel-off, .page-off, .screen-kept, .screen-warm, .nscr-cap');
+/** Skipped for what the phone draws itself (native characters pinned to the page, the path's people): a screen the
+ *  phone scrolls (`.nscr-cap`, screenNative.ts) is not, as the phone moves them with its own scroll over its pictures. */
+export const skippedNative = (el: Element) => !!el.closest('.cel-off, .page-off, .screen-kept, .screen-warm');
 
 // Benches (dev server only): the player's frame times, and a heavier load to stand in for a slower phone.
 if (import.meta.env.DEV && typeof window !== 'undefined') Object.assign(window, { __folk: { stat: stageStat, load: (n: number) => host()({ t: 'load', n }) } });

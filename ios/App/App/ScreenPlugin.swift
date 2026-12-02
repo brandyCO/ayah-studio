@@ -37,6 +37,14 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
 
     public override func load() { ScreenPlugin.current = self }
 
+    /// Where the page's top lies in the screen this shows (points from its top), or nil while the page scrolls itself.
+    /// StageView moves the characters, people and pictures pinned to the page by it, so they ride the native scroll
+    /// exactly. Kept until the view is taken away (`gone`), by when the page stands at the same place. Main thread.
+    func pageTop() -> CGFloat? {
+        guard let r = root, r.superview != nil, let s = scroll, let c = content else { return nil }
+        return c.frame.minY - s.contentOffset.y
+    }
+
     /// Taken away at once (a native slide's picture already holds it; ShellPlugin.freeze).
     func dropNow() { root?.removeFromSuperview(); root?.isUserInteractionEnabled = false }
 

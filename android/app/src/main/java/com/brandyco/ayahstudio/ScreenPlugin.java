@@ -64,6 +64,11 @@ public class ScreenPlugin extends Plugin {
 
     @Override public void load() { self = this; }
 
+    /** How far the phone has scrolled the screen it shows (px), or -1 while the page scrolls itself. StageView moves
+     *  the characters, people and pictures pinned to the page by this, so they ride the native scroll exactly. Kept
+     *  until the view is taken away (`gone`), by when the page stands at the same place. Main thread. */
+    int scrolled() { return root != null && root.getParent() != null && scroll != null ? scroll.getScrollY() : -1; }
+
     // Side by side panes (Ranks' League · Friends · Global): a sideways drag moves this one and the picture of the one
     // beside it with the finger; let go past its point it slides on and the page is told (`page`), else springs back.
     private final ImageView[] side = new ImageView[2]; // [0] the pane on the left, [1] on the right
