@@ -18,9 +18,9 @@ const PREF = 'ayahSide';
 const side = (): Side => { try { return localStorage.getItem(PREF) === 'mine' ? 'mine' : 'today'; } catch { return 'today'; } };
 const setSide = (s: Side) => { try { localStorage.setItem(PREF, s); } catch { /* ignore */ } };
 
-interface Shown { s: number; from: number; to: number; ar: string; tr: string; ref: string; kicker: string; credit: string; trDir: string }
+export interface Shown { s: number; from: number; to: number; ar: string; tr: string; ref: string; kicker: string; credit: string; trDir: string }
 
-async function shown(meta: SurahMeta[], s: number, from: number, to: number, kicker: string): Promise<Shown> {
+export async function shown(meta: SurahMeta[], s: number, from: number, to: number, kicker: string): Promise<Shown> {
   const id = currentTranslation();
   const [ar, tr] = await Promise.all([surahText(s), surahTranslation(s, id)]);
   const info = translationInfo(id);
@@ -31,7 +31,7 @@ async function shown(meta: SurahMeta[], s: number, from: number, to: number, kic
 export const whyLine = (meta: SurahMeta[], m: MyAyah) =>
   dyt(`dy.why.${m.why}` as DailyKey, { surah: surahName(meta[m.s - 1]) });
 
-async function share(x: Shown) {
+export async function shareAyah(x: Shown) {
   const link = shareableLink(`#/s/${x.s}/${x.from}`);
   const text = `${x.ar}\n\n${x.tr}\n\n— ${x.ref} · ${x.credit}\n\n${dyt('dy.shareInvite')}`;
   const { share: send } = await import('./ranks');
@@ -71,7 +71,7 @@ export function ayahCard(): HTMLElement {
           } }, icon('play', 18), dyt('dy.listen')),
           h('a', { class: 'ayc-act', href: `#/s/${x.s}/${x.from}` }, icon('book', 18), dyt('dy.read')),
           h('a', { class: 'ayc-act', href: `#/reel/${x.s}/${x.from}-${x.to}` }, icon('film', 18), dyt('dy.reel')),
-          h('button', { class: 'ayc-act', type: 'button', onclick: () => { haptic(); void share(x); } }, icon('share', 18), dyt('dy.share'))));
+          h('button', { class: 'ayc-act', type: 'button', onclick: () => { haptic(); void shareAyah(x); } }, icon('share', 18), dyt('dy.share'))));
       if (move && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         body.animate([{ opacity: 0, translate: `${cur === 'mine' ? 14 : -14}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.1)' });
       }
@@ -99,7 +99,7 @@ export function todayAyahCard(): HTMLElement {
       h('p', { class: 'ayc-tr', dir: x.trDir }, x.tr),
       h('div', { class: 'ayc-foot' },
         h('p', { class: 'ayc-ref' }, h('b', {}, x.ref)),
-        h('button', { class: 'ayc-share', type: 'button', onclick: () => { haptic(); void share(x); } }, icon('share', 18), dyt('dy.share'))));
+        h('button', { class: 'ayc-share', type: 'button', onclick: () => { haptic(); void shareAyah(x); } }, icon('share', 18), dyt('dy.share'))));
     card.hidden = false;
   })().catch((e) => console.warn('Today\'s ayah', e));
   return card;
