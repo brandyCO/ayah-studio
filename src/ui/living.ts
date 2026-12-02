@@ -117,14 +117,19 @@ const todaySources: TodaySource[] = [];
 export const registerToday = (src: TodaySource) => void todaySources.push(src);
 
 /** Fills `card` with today's lines; hidden when there is nothing to say. */
-export async function fillToday(card: HTMLElement, onPick: () => void) {
-  const items = (await Promise.all(todaySources.map(async (src) => {
+/** Today's lines as data (the phone draws them itself: src/native/readerBars.ts). */
+export async function todayItems(): Promise<TodayItem[]> {
+  return (await Promise.all(todaySources.map(async (src) => {
     try {
       return await src();
     } catch {
       return [];
     }
   }))).flat();
+}
+
+export async function fillToday(card: HTMLElement, onPick: () => void) {
+  const items = await todayItems();
   card.replaceChildren(...items.map((it) => {
     const content = [h('span', { class: 'today-icon', 'aria-hidden': 'true' }, icon(it.icon, 18)),
       h('span', { class: 'today-text' }, it.text,
