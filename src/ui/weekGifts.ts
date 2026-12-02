@@ -126,8 +126,7 @@ export function giftGrid(opt: { onClaim?: (tile: HTMLElement) => void; stamp?: n
       h('b', { class: 'gw-name' }, prizeLabel(p)),
       extras,
       p.opens ? h('span', { class: 'gw-opens' }, fe(`wg.opens.${p.opens}`)) : '',
-      // A preview (the onboarding, signed out: nothing can be claimed yet) marks today's tile, never with a Claim button
-      // that does nothing (Marwan 2026-12-02: "I tried to claim this but couldn't").
+      // Without a claim handler today's tile is only marked; never a Claim button that does nothing.
       today ? (opt.onClaim ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : h('span', { class: 'gw-today' }, todayWord())) : '',
       state === 'missed' ? h('span', { class: 'gw-missed' }, fe('wg.missed')) : '',
       state === 'got' ? h('span', { class: `gw-stamp${opt.stamp === i ? ' land' : ''}` }, icon('check', 20)) : '');
@@ -170,34 +169,43 @@ function openUnlock(k: Reveal) {
 }
 
 /** The calendar sheet. `stamp`: the day just claimed (its stamp lands); `after`: run when it closes. */
+let taking = false;
+/** Takes today's tile and plays its chest (the calendar sheet and the onboarding's preview). `before` runs just before
+ *  the chest moment (the sheet closes). 'taken' = this account already took it on another phone. */
+export async function claimToday(tile: HTMLElement, before?: () => void): Promise<ReturnType<typeof claimGift> | 'taken'> {
+  // Signed in, the tile is taken on the account first (src/together/weekGiftAccount.ts): a day this account took on
+  // another phone or before a reinstall is refused there and shows as taken here, without crediting it again.
+  const g = giftId();
+  if (!g || taking) return null;
+  taking = true;
+  try {
+    const acc = await import('../together/weekGiftAccount');
+    if (await acc.takeOnAccount(g.id, g.day) === 'taken') { toast(fe('wg.taken')); return 'taken'; }
+  } catch (e) {
+    toast(fe(e && typeof e === 'object' && 'offline' in e ? 'wg.offline' : 'wg.failed'));
+    return null;
+  } finally { taking = false; }
+  const got = claimGift();
+  if (!got) return null;
+  haptic(14);
+  squash(tile);
+  const { celebrate } = await import('./celebrate');
+  before?.();
+  const last = got.day === 7;
+  await celebrate({ kind: 'chest', title: dayName(got.first, got.day - 1), sub: fe(last ? (got.first ? 'wg.lastSub' : got.full ? 'wg.fridaySub' : 'wg.fridayPart') : 'wg.chestSub'),
+    kicker: fe('wg.title'), loot: lootOf(got.prize, got) }, null, got.light);
+  return got;
+}
+
 export function openWeekGifts(stamp?: number, after?: () => void) {
   if (document.querySelector('dialog.gw')) return;
   if (!giftsOn(daysOpened(), firstSyncPending())) { void syncNow(); return; }
   const v = giftView();
   const close = () => { haptic(8); d.close(); };
-  let taking = false;
   const claim = async (tile: HTMLElement) => {
-    // Signed in, the tile is taken on the account first (src/together/weekGiftAccount.ts): a day this account took on
-    // another phone or before a reinstall is refused there and shows as taken here, without crediting it again.
-    const g = giftId();
-    if (!g || taking) return;
-    taking = true;
-    try {
-      const acc = await import('../together/weekGiftAccount');
-      if (await acc.takeOnAccount(g.id, g.day) === 'taken') { toast(fe('wg.taken')); d.close(); openWeekGifts(); return; }
-    } catch (e) {
-      toast(fe(e && typeof e === 'object' && 'offline' in e ? 'wg.offline' : 'wg.failed'));
-      return;
-    } finally { taking = false; }
-    const got = claimGift();
+    const got = await claimToday(tile, () => d.close());
+    if (got === 'taken') { d.close(); openWeekGifts(); return; }
     if (!got) return;
-    haptic(14);
-    squash(tile);
-    const { celebrate } = await import('./celebrate');
-    d.close();
-    const last = got.day === 7;
-    await celebrate({ kind: 'chest', title: dayName(got.first, got.day - 1), sub: fe(last ? (got.first ? 'wg.lastSub' : got.full ? 'wg.fridaySub' : 'wg.fridayPart') : 'wg.chestSub'),
-      kicker: fe('wg.title'), loot: lootOf(got.prize, got) }, null, got.light);
     openWeekGifts(got.day - 1, got.prize.opens ? () => openUnlock(got.prize.opens!) : undefined);
   };
   const grid = giftGrid({ onClaim: (t) => void claim(t), stamp });
