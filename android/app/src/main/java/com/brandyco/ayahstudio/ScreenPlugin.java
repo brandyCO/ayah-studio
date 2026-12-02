@@ -17,7 +17,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityManager;
 import android.webkit.WebView;
+import android.graphics.Rect;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.ScrollView;
 
@@ -58,8 +60,12 @@ public class ScreenPlugin extends Plugin {
     private boolean rtl;
     private final Map<Integer, ImageView> views = new HashMap<>();
     private final Map<Integer, Bitmap> pics = new HashMap<>();
-    private final List<float[]> taps = new ArrayList<>(); // i, x, y, w, h, r, pin
+    private final List<float[]> taps = new ArrayList<>(); // i, x, y, w, h, r, pin, hold
     private final Map<Integer, double[]> sticks = new HashMap<>(); // sticky inside the screen: top, bottom, box top, box bottom, y, h
+    // Rows that scroll sideways (Notifications' tabs): the whole row's picture in a sideways scroll of its own.
+    private final Map<Integer, HorizontalScrollView> strips = new HashMap<>();
+    private final Map<Integer, float[]> stripAt = new HashMap<>(); // x, y, w, h, where the page had it scrolled, bar
+    private final GestureDetector[] detectors = new GestureDetector[2]; // content, bar
     private long lastSent;
 
     @Override public void load() { self = this; }
@@ -86,7 +92,7 @@ public class ScreenPlugin extends Plugin {
             if (released) return true;
             if (!pager) return super.onInterceptTouchEvent(e);
             switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: x0 = e.getX(); y0 = e.getY(); axis = 0; dx = 0; break;
+                case MotionEvent.ACTION_DOWN: x0 = e.getX(); y0 = e.getY(); axis = inStrip(e) ? 2 : 0; dx = 0; break;
                 case MotionEvent.ACTION_MOVE:
                     if (axis == 0) {
                         float ax = Math.abs(e.getX() - x0), ay = Math.abs(e.getY() - y0);
@@ -107,6 +113,13 @@ public class ScreenPlugin extends Plugin {
             else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { axis = 0; dragEnd(dx, System.currentTimeMillis() - t0, a == MotionEvent.ACTION_CANCEL); }
             return true;
         }
+    }
+
+    /** A touch on a sideways row: it scrolls the row, never the panes. */
+    private boolean inStrip(MotionEvent e) {
+        Rect r = new Rect();
+        for (HorizontalScrollView h : strips.values()) if (h.getGlobalVisibleRect(r) && r.contains((int) e.getRawX(), (int) e.getRawY())) return true;
+        return false;
     }
 
     private float width() { return root == null ? 0 : root.getWidth(); }
@@ -218,8 +231,10 @@ public class ScreenPlugin extends Plugin {
                     if (b == null) continue;
                     pics.put(id, b);
                     boolean pin = p.optBoolean("pin"), live = p.optBoolean("live");
-                    ImageView v = views.get(id);
                     FrameLayout into = pin ? bar : content;
+                    JSONArray hx = p.optJSONArray("hx");
+                    if (hx != null && hx.length() == 2) { strip(id, p, hx, b, into, pin); continue; }
+                    ImageView v = views.get(id);
                     if (v == null || v.getParent() != into) {
                         if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
                         v = new ImageView(getContext());
@@ -243,19 +258,78 @@ public class ScreenPlugin extends Plugin {
         });
     }
 
+    @SuppressLint("ClickableViewAccessibility")
+    private void strip(int id, JSONObject p, JSONArray hx, Bitmap b, FrameLayout into, boolean pin) {
+        ImageView old = views.remove(id);
+        if (old != null && old.getParent() instanceof ViewGroup) ((ViewGroup) old.getParent()).removeView(old);
+        float full = (float) hx.optDouble(0), x = (float) p.optDouble("x"), y = (float) p.optDouble("y"), w = (float) p.optDouble("w"), h = (float) p.optDouble("h");
+        HorizontalScrollView hs = strips.get(id);
+        float[] at = stripAt.get(id);
+        if (hs == null || hs.getParent() != into) {
+            if (hs != null && hs.getParent() instanceof ViewGroup) ((ViewGroup) hs.getParent()).removeView(hs);
+            hs = new HorizontalScrollView(getContext());
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+            hs.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            ImageView iv = new ImageView(getContext());
+            iv.setScaleType(ImageView.ScaleType.FIT_XY);
+            hs.addView(iv);
+            final HorizontalScrollView me = hs;
+            // Taps and long presses on the row's chips: the layer's own detector, in the layer's coordinates.
+            hs.setOnTouchListener((v, e) -> {
+                GestureDetector g = detectors[pin ? 1 : 0];
+                if (g != null) { MotionEvent c = MotionEvent.obtain(e); c.offsetLocation(me.getLeft() - me.getScrollX(), me.getTop()); g.onTouchEvent(c); c.recycle(); }
+                if (e.getActionMasked() == MotionEvent.ACTION_MOVE && press != null && Math.abs(me.getScrollX() - (int) (stripAt.get(id)[4] * dpr)) > 0) hidePress();
+                return false;
+            });
+            into.addView(hs);
+            strips.put(id, hs);
+            at = new float[] { x, y, w, h, (float) hx.optDouble(1), pin ? 1 : 0 };
+            final int off = px(at[4], dpr);
+            hs.post(() -> me.scrollTo(off, 0));
+        }
+        at = new float[] { x, y, w, h, at[4], pin ? 1 : 0 };
+        stripAt.put(id, at);
+        hs.setZ((float) p.optDouble("z", 1));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(w, dpr), px(h, dpr));
+        lp.leftMargin = px(x, dpr); lp.topMargin = px(y, dpr);
+        hs.setLayoutParams(lp);
+        ImageView iv = (ImageView) hs.getChildAt(0);
+        iv.setImageBitmap(b);
+        iv.setLayoutParams(new FrameLayout.LayoutParams(px(full, dpr), px(h, dpr)));
+    }
+
+    /** How far (CSS px) the sideways row under the point has been scrolled since the page drew it (0 elsewhere). */
+    private float moved(float x, float y, boolean pin) {
+        for (Map.Entry<Integer, float[]> e : stripAt.entrySet()) {
+            float[] a = e.getValue();
+            HorizontalScrollView h = strips.get(e.getKey());
+            if (h == null || (a[5] == 1) != pin) continue;
+            if (x >= a[0] && x <= a[0] + a[2] && y >= a[1] && y <= a[1] + a[3]) return h.getScrollX() / dpr - a[4];
+        }
+        return 0;
+    }
+
     private void setTaps(JSArray a) {
         if (a == null) return;
         taps.clear();
         try {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject t = a.getJSONObject(i);
-                taps.add(new float[] { t.optInt("i"), (float) t.optDouble("x"), (float) t.optDouble("y"), (float) t.optDouble("w"), (float) t.optDouble("h"), (float) t.optDouble("r"), t.optBoolean("pin") ? 1 : 0 });
+                taps.add(new float[] { t.optInt("i"), (float) t.optDouble("x"), (float) t.optDouble("y"), (float) t.optDouble("w"), (float) t.optDouble("h"), (float) t.optDouble("r"), t.optBoolean("pin") ? 1 : 0, t.optBoolean("hold") ? 1 : 0 });
             }
         } catch (Exception ignored) { }
     }
 
     /** The smallest tappable box holding the point (CSS px, content or bar coordinates). */
     private float[] hit(float x, float y, boolean pin) {
+        float d = moved(x, y, pin);
+        float[] t = pick(x + d, y, pin);
+        if (t == null || d == 0) return t;
+        float[] c = t.clone(); c[1] -= d; // where it shows now (the press)
+        return c;
+    }
+    private float[] pick(float x, float y, boolean pin) {
         float[] best = null;
         for (float[] t : taps) {
             if ((t[6] == 1) != pin) continue;
@@ -282,9 +356,16 @@ public class ScreenPlugin extends Plugin {
     @SuppressLint("ClickableViewAccessibility")
     private void touches(FrameLayout in, boolean pin) {
         final float[][] down = new float[1][];
-        GestureDetector g = new GestureDetector(getContext(), new GestureDetector.SimpleOnGestureListener() {
+        GestureDetector g = detectors[pin ? 1 : 0] = new GestureDetector(getContext(), new GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(MotionEvent e) { down[0] = hit(e.getX() / dpr, e.getY() / dpr, pin); return true; }
             @Override public void onShowPress(MotionEvent e) { showPress(down[0], in); }
+            @Override public void onLongPress(MotionEvent e) {
+                float[] t = down[0];
+                if (t == null || t.length < 8 || t[7] != 1) return;
+                hidePress();
+                JSObject o = new JSObject(); o.put("i", (int) t[0]);
+                notifyListeners("hold", o);
+            }
             @Override public boolean onSingleTapUp(MotionEvent e) {
                 float[] t = down[0];
                 if (t == null) return false;
@@ -359,7 +440,7 @@ public class ScreenPlugin extends Plugin {
                 touches(bar, true);
                 scroll.setOnScrollChangeListener((v, sx, sy, ox, oy) -> { hidePress(); applySticks(); sendScroll(false); main.removeCallbacks(settled); main.postDelayed(settled, 140); });
                 // Views of an earlier show of this screen: their pictures are kept (`pics`), the views made again.
-                views.clear(); sticks.clear();
+                views.clear(); sticks.clear(); strips.clear(); stripAt.clear();
                 setTaps(tp);
                 ViewGroup.MarginLayoutParams lp = new ViewGroup.MarginLayoutParams(w.getWidth(), w.getHeight());
                 lp.leftMargin = w.getLeft(); lp.topMargin = w.getTop();
@@ -409,6 +490,9 @@ public class ScreenPlugin extends Plugin {
             if (root != null) root.released = true;
             if (scroll != null) scroll.fling(0); // a fling still running stops where it is
             JSObject o = new JSObject(); o.put("y", scroll == null ? 0 : scroll.getScrollY() / dpr);
+            JSObject hx = new JSObject();
+            for (Map.Entry<Integer, HorizontalScrollView> e : strips.entrySet()) hx.put(String.valueOf(e.getKey()), e.getValue().getScrollX() / dpr);
+            o.put("hx", hx);
             call.resolve(o);
         });
     }
@@ -423,7 +507,7 @@ public class ScreenPlugin extends Plugin {
             if (slide != null) slide.cancel();
             root = null; scroll = null; content = null; bar = null; side[0] = side[1] = null; paging = false; pager = false;
             views.clear();
-            sticks.clear();
+            sticks.clear(); strips.clear(); stripAt.clear();
             if (forget) pics.clear();
             call.resolve();
         });
