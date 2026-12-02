@@ -1407,15 +1407,19 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func bar(_ call: CAPPluginCall) {
         let w = CGFloat(call.getDouble("w") ?? 0), h = CGFloat(call.getDouble("h") ?? 0), y = CGFloat(call.getDouble("y") ?? 0)
         let reduce = call.getBool("reduce") ?? false
-        let bgS = call.getString("bg"), list = call.getArray("items") ?? []
+        let bgS = call.getString("bg"), offS = call.getString("off"), onS = call.getString("on"), list = call.getArray("items") ?? []
+        let top = CGFloat(call.getDouble("top") ?? 0), d = CGFloat(call.getDouble("dpr") ?? 1)
         work.async {
             guard let bg = StagePlugin.png(bgS) else { call.reject("no picture"); return }
+            let offAll = StagePlugin.png(offS), onAll = StagePlugin.png(onS)
             var items: [ShellBar.Item] = []
             for x in list {
                 guard let o = x as? [String: Any] else { continue }
                 let it = ShellBar.Item()
                 it.x = num(o["x"]); it.y = num(o["y"]); it.w = num(o["w"]); it.h = num(o["h"]); it.hy = num(o["hy"])
-                it.off = StagePlugin.png(o["off"] as? String); it.on = StagePlugin.png(o["on"] as? String)
+                // Each button cut out of the bar's two pictures (its place there: x, y + top), in their pixels.
+                let r = CGRect(x: it.x * d, y: (it.y + top) * d, width: it.w * d, height: it.h * d).integral
+                it.off = offAll?.cropping(to: r); it.on = onAll?.cropping(to: r)
                 items.append(it)
             }
             DispatchQueue.main.async {

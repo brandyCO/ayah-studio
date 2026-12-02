@@ -43,9 +43,10 @@ export interface StagePlugin {
   sparksDo(o: { id: number; a: 'burst' | 'motes' | 'off'; x?: number; y?: number; n?: number; power?: number; on?: boolean; ms?: number }): Promise<void>;
   /** The claimed Light flying into the counter (celebrate.ts flyLight), CSS pixels of the page, colours #aarrggbb. */
   fly(o: { x0: number; y0: number; x1: number; y1: number; n: number; dpr: number; core: string; mid: string; edge: string }): Promise<void>;
-  /** The native tab bar (shellBar.ts): the bar's picture, each button's picture off and on (PNG base64, placed in CSS
-   *  px from the bar's top left, `y` may be above it), the bar's size; replaces what was there. */
-  bar(o: { bg: string; w: number; h: number; y: number; dpr: number; rtl: boolean; reduce: boolean; items: { x: number; y: number; w: number; h: number; hy: number; off: string; on: string; label: string }[] }): Promise<void>;
+  /** The native tab bar (shellBar.ts): the bar without its buttons (`bg`, w × h CSS px) and its buttons all off / all
+   *  on (`off`, `on`: w × (h + top), the bar starting `top` below their top), PNG base64; each button's place from the
+   *  bar's top left (`y` above it by `top`), cut out of them. Replaces what was there. */
+  bar(o: { bg: string; off: string; on: string; top: number; w: number; h: number; y: number; dpr: number; rtl: boolean; reduce: boolean; items: { x: number; y: number; w: number; h: number; hy: number; label: string }[] }): Promise<void>;
   /** Which button is on, whether the bar is put away (it slides), whether the new one hops. */
   barState(o: { active: number; hidden: boolean; hop: boolean }): Promise<void>;
   /** The page's own bar shows again (something over it, another screen): the phone's goes. */

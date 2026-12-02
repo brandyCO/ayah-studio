@@ -248,12 +248,21 @@ public class StagePlugin extends Plugin {
         return android.graphics.BitmapFactory.decodeByteArray(d, 0, d.length);
     }
 
+    private static android.graphics.Bitmap cut(android.graphics.Bitmap b, float x, float y, float w, float h) {
+        if (b == null) return null;
+        int l = Math.max(0, Math.round(x)), t = Math.max(0, Math.round(y));
+        int r = Math.min(b.getWidth(), Math.round(x + w)), bt = Math.min(b.getHeight(), Math.round(y + h));
+        if (r <= l || bt <= t) return null;
+        return android.graphics.Bitmap.createBitmap(b, l, t, r - l, bt - t);
+    }
+
     /** The bar's pictures and places (decoded here, off the main thread). */
     @PluginMethod
     public void bar(PluginCall call) {
         float dpr = call.getFloat("dpr", 1f), w = call.getFloat("w", 0f), h = call.getFloat("h", 0f), y = call.getFloat("y", 0f);
         boolean reduce = Boolean.TRUE.equals(call.getBoolean("reduce", false));
-        android.graphics.Bitmap bg = png(call.getString("bg"));
+        android.graphics.Bitmap bg = png(call.getString("bg")), offAll = png(call.getString("off")), onAll = png(call.getString("on"));
+        float top = call.getFloat("top", 0f);
         JSArray list = call.getArray("items");
         int n = list == null ? 0 : list.length();
         ShellBar.Item[] items = new ShellBar.Item[n];
@@ -263,10 +272,14 @@ public class StagePlugin extends Plugin {
             if (o != null) {
                 it.x = (float) o.optDouble("x"); it.y = (float) o.optDouble("y"); it.w = (float) o.optDouble("w"); it.h = (float) o.optDouble("h");
                 it.hy = (float) o.optDouble("hy"); it.label = o.optString("label");
-                it.off = png(o.optString("off")); it.on = png(o.optString("on"));
+                // Each button cut out of the bar's two pictures (its place there: x, y + top).
+                it.off = cut(offAll, it.x * dpr, (it.y + top) * dpr, it.w * dpr, it.h * dpr);
+                it.on = cut(onAll, it.x * dpr, (it.y + top) * dpr, it.w * dpr, it.h * dpr);
             }
             items[i] = it;
         }
+        if (offAll != null) offAll.recycle();
+        if (onAll != null) onAll.recycle();
         if (bg == null) { call.reject("no picture"); return; }
         getActivity().runOnUiThread(() -> {
             ShellBar b = barView();

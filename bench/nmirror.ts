@@ -113,7 +113,7 @@ const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof
   else if (k === 'bar') {
     // The native tab bar (ShellBar): its pictures, drawn by the loop below; a click on it is the phone's tap.
     const img = (b: string) => { const i = new Image(); i.src = 'data:image/png;base64,' + b; return i; };
-    bar = { o, bg: img(o.bg), items: o.items.map((it: J) => ({ ...it, offI: img(it.off), onI: img(it.on) })), active: -1, hidden: false, on: true };
+    bar = { o, bg: img(o.bg), offI: img(o.off), onI: img(o.on), items: o.items, active: -1, hidden: false, on: true };
     calls.push('bar');
   } else if (k === 'barState') { if (bar) Object.assign(bar, { active: o.active, hidden: o.hidden, on: true }); calls.push(`barState ${o.active} ${o.hidden} ${o.hop}`); }
   else if (k === 'barOff') { if (bar) bar.on = false; calls.push('barOff'); }
@@ -176,7 +176,8 @@ const loop = () => {
     ctx.setTransform(d, 0, 0, d, 0, 0);
     const y = bar.o.y;
     ctx.drawImage(bar.bg, 0, y, bar.o.w, bar.o.h);
-    bar.items.forEach((it: J, i: number) => ctx.drawImage(i === bar!.active ? it.onI : it.offI, it.x, y + it.y, it.w, it.h));
+    const k = bar.o.dpr;
+    bar.items.forEach((it: J, i: number) => ctx.drawImage(i === bar!.active ? bar!.onI : bar!.offI, it.x * k, (it.y + bar!.o.top) * k, it.w * k, it.h * k, it.x, y + it.y, it.w, it.h));
   }
   frames++;
   requestAnimationFrame(loop);

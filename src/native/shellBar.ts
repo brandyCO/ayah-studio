@@ -6,12 +6,12 @@
 // what the phone shows, and a tap on the phone's bar clicks the page's button. Whenever anything lies over the bar
 // (a sheet, a dialog, the guide, the player) or the phone cannot draw it, the page's own bar shows again.
 import { ask, call, dpr, listen, stageOn } from './stage';
-import { picture } from './domPicture';
+import { cutOut, sheet } from './domPicture';
 
 const TOP = 40; // CSS px above the bar for what reaches out of it (Create's raised disc and its glow)
 const HIDE = 'nb-hide';
 
-interface Btn { x: number; y: number; w: number; h: number; hy: number; off: string; on: string; label: string }
+interface Btn { x: number; y: number; w: number; h: number; hy: number; label: string }
 let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1;
 // Pictures already made, by look (a theme or language switched back, a dot coming and going): the last few kept.
 const made = new Map<string, Awaited<ReturnType<typeof paint>>>();
@@ -55,36 +55,40 @@ const look = (n: HTMLElement) => {
     ...buttons(n).map((b) => [...b.classList].filter((c) => c !== 'hop' && c !== 'on').sort().join(' ') + (b.querySelector('img')?.getAttribute('src')?.length ?? 0) + b.textContent)].join('|');
 };
 
-/** Pictures of each button off and on, the bar behind them, as the page draws them now. */
+/** Three pictures, as the page draws them now: the bar without its buttons, and the buttons all off and all on (with
+ *  room above for Create's disc, on a clear background); the phone cuts each button out of them. Each picture waits
+ *  for a quiet moment, so the page never stops for long. */
 async function paint(n: HTMLElement) {
   const s = dpr(), nr = n.getBoundingClientRect();
   const root = { position: 'static', transform: 'none', opacity: '1', visibility: 'visible' } as Partial<CSSStyleDeclaration>;
+  const bare = { ...root, background: 'transparent', borderTopColor: 'transparent', backdropFilter: 'none', boxShadow: 'none' } as Partial<CSSStyleDeclaration>;
   const list = buttons(n);
   const was = list.map((b) => b.className);
-  const items: Btn[] = [];
+  const items: Btn[] = list.map((b) => {
+    const r = b.getBoundingClientRect();
+    // Where taps start, from the picture's top: the button, or Create's raised disc.
+    const disc = b.querySelector('.fab-disc')?.getBoundingClientRect();
+    return { x: r.left - nr.left, y: r.top - nr.top - TOP, w: r.width, h: r.height + TOP, hy: disc ? Math.max(0, disc.top - r.top + TOP) : TOP, label: b.textContent ?? '' };
+  });
   n.classList.add('nb-paint'); // no transitions: each state is read at its end, not on its way there
+  const all = (v: boolean) => { list.forEach((b) => { b.classList.remove('hop'); b.classList.toggle('on', v); }); };
+  let off = '', on = '', bg = '';
   try {
-    list.forEach((b) => b.classList.remove('hop'));
-    for (let i = 0; i < list.length; i++) {
-      const b = list[i], r = b.getBoundingClientRect();
-      const one = async (on: boolean) => {
-        list.forEach((x, j) => x.classList.toggle('on', on && j === i));
-        return (await picture(b, r.width, r.height + TOP, s, { type: 'image/png', top: TOP, root: { ...root, scale: 'none' } as never })).split(',')[1];
-      };
-      // Where taps start, from the picture's top: the button, or Create's raised disc.
-      const disc = b.querySelector('.fab-disc')?.getBoundingClientRect();
-      const hy = disc ? Math.max(0, disc.top - r.top + TOP) : TOP;
-      items.push({ x: r.left - nr.left, y: r.top - nr.top - TOP, w: r.width, h: r.height + TOP, hy, off: await one(false), on: await one(true), label: b.textContent ?? '' });
-    }
-  } finally { list.forEach((b, j) => { b.className = was[j]; }); }
-  void n.offsetWidth;
-  // The bar itself without its buttons.
-  list.forEach((b) => { b.style.visibility = 'hidden'; });
-  let bg = '';
-  try { bg = (await picture(n, nr.width, nr.height, s, { type: 'image/png', root })).split(',')[1]; }
-  finally { list.forEach((b) => { b.style.visibility = ''; }); n.classList.remove('nb-paint'); }
+    const hb = nr.height + TOP;
+    const sh = await sheet([
+      { el: n, w: nr.width, h: hb, top: TOP, root: bare, before: () => all(false) },
+      { el: n, w: nr.width, h: hb, top: TOP, root: bare, before: () => all(true) },
+      { el: n, w: nr.width, h: nr.height, root, before: () => { list.forEach((b, j) => { b.className = was[j]; b.style.visibility = 'hidden'; }); } },
+    ], s);
+    off = cutOut(sh, sh.at[0], nr.width, hb, s).split(',')[1];
+    on = cutOut(sh, sh.at[1], nr.width, hb, s).split(',')[1];
+    bg = cutOut(sh, sh.at[2], nr.width, nr.height, s).split(',')[1];
+  } finally {
+    list.forEach((b, j) => { b.className = was[j]; b.style.visibility = ''; });
+    n.classList.remove('nb-paint');
+  }
   // Where it rests (the mushaf's bar may be slid away right now).
-  return { items, bg, w: nr.width, h: nr.height, y: innerHeight - nr.height };
+  return { items, bg, off, on, top: TOP, w: nr.width, h: nr.height, y: innerHeight - nr.height };
 }
 
 function show(on: boolean) {
@@ -107,7 +111,9 @@ async function sync() {
     try {
       let p = made.get(s);
       if (!p) {
+        const t0 = performance.now();
         p = await paint(n);
+        if (import.meta.env.DEV) (globalThis as { __nbPaint?: number[] }).__nbPaint = [t0, performance.now()];
         if (visibleBar() !== n) return; // the screen changed while painting: look again
         made.set(s, p);
         if (made.size > 4) made.delete(made.keys().next().value!);
@@ -139,6 +145,9 @@ function stop() {
 }
 
 /** Starts the native bar where the phone can draw it (stage.ts `stageOn()`). */
+/** Paints again (the bench's check of the cost). */
+export function repaintShellBar() { made.clear(); sig = ''; queue(); }
+
 export function startShellBar() {
   if (mo || !stageOn()) return;
   listen('barTap', (e) => {
