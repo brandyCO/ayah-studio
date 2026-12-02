@@ -71,9 +71,9 @@ let listening = false;
 function listen() {
   if (listening) return;
   listening = true;
-  const f = (e: { sid: string; i: string | number }) => {
+  const f = (e: { sid: string; a?: string; tap?: string; i?: string | number }) => {
     if (e.sid !== SID || !current) return;
-    current.fns.get(String(e.i))?.();
+    current.fns.get(String(e.tap ?? e.i ?? e.a))?.();
   };
   const m = mock();
   if (m) { m.on(f); return; }
@@ -100,12 +100,12 @@ export async function picture(key: string, el: HTMLElement | null): Promise<stri
 
 // ---------- showing ----------
 
-let shown = false, wanted = 0;
+let shown = false, wanted = 0, owner: object | null = null;
 let fonts: Promise<void> | null = null;
 export interface Tree { top?: N; body: N; dock?: N; bg: string; sky?: [number, string][]; at?: number }
 
 /** The course surface with this tree (a first show, or an update keeping its scroll; `slide` for a lesson's next card). */
-export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?: boolean } = {}): Promise<Record<string, [number, number, number, number]> | null> {
+export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?: boolean; by?: object } = {}): Promise<Record<string, [number, number, number, number]> | null> {
   listen();
   const me = ++wanted;
   fonts ??= mock() ? Promise.resolve() : uiFont().catch(() => { fonts = null; });
@@ -117,6 +117,7 @@ export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?:
     top: t.top, body: t.body, dock: t.dock, dockB: 0, at: t.at,
   };
   current = taps;
+  owner = o.by ?? null;
   try {
     const m = mock();
     const r = m ? await m.show({ ...s, slide: o.slide }) : shown && !o.fresh ? await Ui.update({ ...s, slide: o.slide }) : await Ui.show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
@@ -126,7 +127,8 @@ export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?:
   } catch { return null; }
 }
 /** Gone (the page's own screen, a moment or a dialog shows). */
-export function goneTree() {
+export function goneTree(by?: object) {
+  if (by && owner && by !== owner) return;
   wanted++;
   if (!shown) return;
   shown = false; current = null;

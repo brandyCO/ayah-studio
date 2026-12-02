@@ -298,11 +298,12 @@ export type Kind = 'path' | 'list' | 'lesson';
 
 /** Hands `root` to the phone while it is on screen; returns the stop. */
 export function mirror(root: HTMLElement, kind: Kind): () => void {
-  let stopped = false, queued = false, lastCard: Element | null = null, busy = false, again = false;
+  const me = {};
+  let hidden = false, stopped = false, queued = false, lastCard: Element | null = null, busy = false, again = false;
   const th = () => theme(root, kind === 'lesson');
   const paint = async () => {
     queued = false;
-    if (stopped || !root.isConnected) return;
+    if (stopped || hidden || !root.isConnected) return;
     if (busy) { again = true; return; }
     busy = true;
     try {
@@ -312,7 +313,7 @@ export function mirror(root: HTMLElement, kind: Kind): () => void {
       // lamps sheet): the phone's screen steps aside until it is gone, then comes back as it was.
       const open = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')];
       const ours = open.filter((x) => /(^|\s)cp-/.test(x.className) && !x.querySelector('input, textarea'));
-      if (document.querySelector('body > :is(.cel, .gm, .ul), dialog[open] > :is(.cel, .gm, .ul)') || open.length > ours.length) { goneTree(); return; }
+      if (document.querySelector('body > :is(.cel, .gm, .ul), dialog[open] > :is(.cel, .gm, .ul)') || open.length > ours.length) { goneTree(me); return; }
       const sheet = ours[ours.length - 1];
       // A long sheet (the course picker) becomes a screen of its own; a short question rises at the bottom.
       const tree = sheet && sheet.classList.contains('cp-courses') ? await sheetScreen(sheet, taps, t)
@@ -321,16 +322,16 @@ export function mirror(root: HTMLElement, kind: Kind): () => void {
       const card = root.querySelector('.cl-stage > *');
       const slide = kind === 'lesson' && lastCard && card !== lastCard ? (1 as const) : undefined;
       lastCard = card;
-      if (stopped) return;
+      if (stopped || hidden) return;
       if (kind === 'path' && first) { first = false; tree.at = centreOf(root); }
-      await showTree(tree, taps, { slide });
-    } finally {
+      await showTree(tree, taps, { slide, by: me });
+    } catch (e) { console.error('course mirror', e); } finally {
       busy = false;
       if (again && !stopped) { again = false; queue(); }
     }
   };
   let first = true;
-  const queue = () => { if (queued || stopped) return; queued = true; requestAnimationFrame(() => void paint()); };
+  const queue = () => { if (queued || stopped || hidden) return; queued = true; requestAnimationFrame(() => void paint()); };
   const mo = new MutationObserver(queue);
   mo.observe(root, { subtree: true, childList: true, attributes: true, characterData: true, attributeFilter: ['class', 'style', 'disabled', 'hidden'] });
   // Dialogs opening / closing anywhere, moments coming and going at the top of the page.
@@ -338,8 +339,8 @@ export function mirror(root: HTMLElement, kind: Kind): () => void {
   dmo.observe(document.body, { childList: true });
   const omo = new MutationObserver(queue);
   omo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
-  const onHidden = () => goneTree();
-  const onShown = () => { first = true; queue(); };
+  const onHidden = () => { hidden = true; goneTree(me); };
+  const onShown = () => { hidden = false; first = true; queue(); };
   root.addEventListener('screen-hidden', onHidden);
   root.addEventListener('screen-shown', onShown);
   queue();
@@ -348,7 +349,7 @@ export function mirror(root: HTMLElement, kind: Kind): () => void {
     mo.disconnect(); dmo.disconnect(); omo.disconnect();
     root.removeEventListener('screen-hidden', onHidden);
     root.removeEventListener('screen-shown', onShown);
-    goneTree();
+    goneTree(me);
   };
 }
 /** Where the path opens: its current step in the middle of the screen (CSS px of the body). */
