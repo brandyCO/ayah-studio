@@ -45,7 +45,7 @@ function skyOf(s: HTMLElement, h: number) {
   if (!m) return undefined;
   const parts = m[1].split(/,(?![^(]*\))/).map((x) => x.trim()).filter((x) => !/deg$|^to /.test(x));
   const stops = parts.map((p, i) => {
-    const c = /(rgba?\([^)]*\)|#[0-9a-f]{3,8})/i.exec(p)?.[1] ?? 'rgba(0,0,0,0)';
+    const c = /((?:rgba?|color|hsla?)\([^)]*\)|#[0-9a-f]{3,8})/i.exec(p)?.[1] ?? 'rgba(0,0,0,0)';
     const at = /([\d.]+)%/.exec(p.replace(c, ''));
     return [at ? parseFloat(at[1]) / 100 : i / Math.max(1, parts.length - 1), hex(c)] as [number, string];
   });

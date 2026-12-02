@@ -32,7 +32,7 @@ function shadows(v: string): Shadows {
   const out: Shadows = {};
   for (const part of v.split(/,(?![^(]*\))/)) {
     const inset = /inset/.test(part);
-    const col = /(rgba?\([^)]*\)|#[0-9a-f]{3,8})/i.exec(part)?.[1] ?? 'rgb(0,0,0)';
+    const col = /((?:rgba?|color|hsla?|oklch|oklab|lab|lch)\([^)]*\)|#[0-9a-f]{3,8})/i.exec(part)?.[1] ?? 'rgb(0,0,0)';
     const nums = part.replace(col, '').replace('inset', '').trim().split(/\s+/).map(px);
     const [x = 0, y = 0, blur = 0, spread = 0] = nums;
     if (clear(col)) continue;
@@ -54,9 +54,9 @@ function gradient(v: string): { g?: N['g']; bg?: string } {
   if (/deg$/.test(parts[0])) a = px(parts.shift()!);
   else if (/^to /.test(parts[0])) { const t = parts.shift()!; a = /right/.test(t) ? 90 : /left/.test(t) ? 270 : /top/.test(t) ? 0 : 180; }
   const stops = parts.map((p, i) => {
-    const c = /(rgba?\([^)]*\)|#[0-9a-f]{3,8})/i.exec(p)?.[1] ?? 'rgba(0,0,0,0)';
-    const at = /(-?[\d.]+)%/.exec(p.replace(c, ''));
-    return [at ? px(at[1]) / 100 : parts.length > 1 ? i / (parts.length - 1) : 0, hex(c)] as [number, string];
+    const c = /((?:rgba?|color|hsla?|oklch|oklab|lab|lch)\([^)]*\)|#[0-9a-f]{3,8})/i.exec(p)?.[1] ?? 'rgba(0,0,0,0)';
+    const rest = p.replace(c, ''), at = /(-?[\d.]+)%/.exec(rest), atPx = /(-?[\d.]+)px/.exec(rest);
+    return [at ? px(at[1]) / 100 : atPx && !px(atPx[1]) ? 0 : parts.length > 1 ? i / (parts.length - 1) : 0, hex(c)] as [number, string];
   });
   return stops.length >= 2 ? { g: { a, s: stops } } : {};
 }

@@ -2,6 +2,9 @@
 // phone's pixels: what the page shows behind the element, without its content. Layers in CSS order, the colour under all.
 const split = (v: string) => { const out: string[] = []; let d = 0, s = 0; for (let i = 0; i < v.length; i++) { const c = v[i]; if (c === '(') d++; else if (c === ')') d--; else if (c === ',' && !d) { out.push(v.slice(s, i).trim()); s = i + 1; } } out.push(v.slice(s).trim()); return out; };
 const num = (v: string, of: number) => (/%$/.test(v) ? (parseFloat(v) / 100) * of : parseFloat(v) || 0);
+import { hex } from './nativeUi';
+/** A colour the canvas reads (color(srgb …) as rgba). */
+const canvasColor = (c: string) => { if (!/^color\(/.test(c)) return c; const h = hex(c); return `rgba(${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${parseInt(h.slice(7, 9), 16)},${parseInt(h.slice(1, 3), 16) / 255})`; };
 const COLOR = /^(rgba?\(|hsla?\(|#|color\(|oklch\(|transparent|[a-z]+$)/i;
 
 function stops(g: CanvasGradient, parts: string[], len: number) {
@@ -17,7 +20,7 @@ function stops(g: CanvasGradient, parts: string[], len: number) {
     for (let k = i; k < j; k++) list[k].at = list[i - 1].at + ((list[j].at - list[i - 1].at) * (k - i + 1)) / (j - i + 1);
   }
   let last = 0;
-  for (const s of list) { last = Math.min(1, Math.max(last, s.at)); try { g.addColorStop(last, s.c); } catch { /* a colour the canvas does not read */ } }
+  for (const s of list) { last = Math.min(1, Math.max(last, s.at)); try { g.addColorStop(last, canvasColor(s.c)); } catch { /* a colour the canvas does not read */ } }
 }
 
 function linear(cx: CanvasRenderingContext2D, body: string, w: number, h: number) {
@@ -92,7 +95,7 @@ export async function paintBg(cs: CSSStyleDeclaration, w: number, h: number, sca
   c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
   const cx = c.getContext('2d')!;
   cx.scale(scale, scale);
-  if (cs.backgroundColor) { cx.fillStyle = cs.backgroundColor; cx.fillRect(0, 0, w, h); }
+  if (cs.backgroundColor) { cx.fillStyle = canvasColor(cs.backgroundColor); cx.fillRect(0, 0, w, h); }
   const layers = split(cs.backgroundImage).reverse();
   const sizes = split(cs.backgroundSize).reverse(), poss = split(cs.backgroundPosition).reverse();
   for (let i = 0; i < layers.length; i++) {
