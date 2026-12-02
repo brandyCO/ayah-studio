@@ -1,0 +1,2699 @@
+  startGroupCollapsed: %cnative %cAppIcon.set (#7136265) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cAppIcon.set (#7136265) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cApp.addListener (#7136266) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cApp.getLaunchUrl (#7136267) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.addListener (#7136268) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cApp.getLaunchUrl (#7136267) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#7136269) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#7136270) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLaunch.ready (#7136271) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.clear (#7136272) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.clear (#7136272) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#7136273) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#7136273) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.actor (#7136274) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#7136275) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.actor (#7136274) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#7136275) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#7136276) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.addListener (#7136277) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.addListener (#7136278) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.addListener (#7136279) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.arm (#7136280) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cMushaf.arm (#7136280) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#7136276) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.parts (#7136281) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#7136282) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.parts (#7136281) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#7136282) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#7136283) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#7136284) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLaunch.ready (#7136271) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#7136284) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.fonts (#7136285) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cMushaf.fonts (#7136285) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"pages":[]}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.font (#7136286) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cMushaf.font (#7136286) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.parts (#7136287) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.track (#7136288) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.addListener (#7136289) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.parts (#7136287) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.track (#7136288) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cWidgets.takeTasbih (#7136290) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cDaily.takeLaunchHash (#7136291) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.cancel (#7136292) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cWidgets.takeTasbih (#7136290) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"counts":{}}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cDaily.takeLaunchHash (#7136291) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cWidgets.update (#7136293) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLocalNotifications.cancel (#7136292) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cWidgets.update (#7136293) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cWidgets.status (#7136294) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cApp.addListener (#7136295) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.createChannel (#7136296) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.cancel (#7136297) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cWidgets.status (#7136294) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"canPin":true,"on":{"streak":0,"tasbih":0,"prayer":0,"daily":0,"mine":0,"duas":0},"streakSizes":[],"streakCards":[]}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLocalNotifications.createChannel (#7136296) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLocalNotifications.cancel (#7136297) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#7136298) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#7136299) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#7136300) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.font (#7136301) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cDaily.store (#7136302) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.parts (#7136303) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#7136299) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#7136300) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cMushaf.font (#7136301) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.font (#7136304) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#7136298) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#7136305) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cDaily.store (#7136302) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.parts (#7136303) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#7136305) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{"fs1":[76.31999969482422,164.43838500976562,207.36000061035156,271.6416015625]},"h":734}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.actor (#7136306) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.show (#7136307) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.update (#7136308) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.move (#7136309) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cMushaf.font (#7136304) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.actor (#7136306) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.show (#7136307) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.update (#7136308) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{"fs1":[76.31999969482422,164.43838500976562,207.36000061035156,271.6416015625]},"h":734}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.move (#7136309) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.parts (#7136310) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.parts (#7136310) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.parts (#7136311) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.parts (#7136312) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.parts (#7136311) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.parts (#7136312) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cExits.take (#7136313) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cExits.take (#7136313) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"exits":[],"sdk":34,"maker":"Google","model":"sdk_gphone64_x86_64","ramMb":2475,"lowRamDevice":false}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.hide (#7136314) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.hide (#7136314) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.saveOpening (#7136315) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.saveOpening (#7136315) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+=== start
+  hash #/s/1/1 · plugins NativeUi=true
+  startGroupCollapsed: %cnative %cMushaf.off (#7136316) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.removeListener (#7136317) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.removeListener (#7136318) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cMushaf.removeListener (#7136319) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cAppIcon.set (#53676134) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cAppIcon.set (#53676134) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cApp.addListener (#53676135) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cApp.getLaunchUrl (#53676136) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.addListener (#53676137) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cApp.getLaunchUrl (#53676136) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLaunch.ready (#53676138) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.clear (#53676139) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remote (#53676140) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remoteBand (#53676141) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remotePlace (#53676142) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLaunch.ready (#53676138) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676143) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676144) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.clear (#53676139) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remote (#53676140) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remoteBand (#53676141) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remotePlace (#53676142) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cWidgets.takeTasbih (#53676145) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.addListener (#53676146) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cDaily.takeLaunchHash (#53676147) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.cancel (#53676148) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.createChannel (#53676149) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#53676150) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cWidgets.takeTasbih (#53676145) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"counts":{}}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cDaily.takeLaunchHash (#53676147) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLocalNotifications.cancel (#53676148) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLocalNotifications.createChannel (#53676149) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cWidgets.update (#53676151) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cApp.addListener (#53676152) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.cancel (#53676153) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#53676150) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cWidgets.update (#53676151) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cWidgets.status (#53676154) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLocalNotifications.cancel (#53676153) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cWidgets.status (#53676154) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"canPin":true,"on":{"streak":0,"tasbih":0,"prayer":0,"daily":0,"mine":0,"duas":0},"streakSizes":[],"streakCards":[]}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cDaily.store (#53676155) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#53676156) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cDaily.store (#53676155) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#53676156) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#53676157) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#53676157) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cExits.take (#53676158) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#53676159) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cExits.take (#53676158) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"exits":[],"sdk":34,"maker":"Google","model":"sdk_gphone64_x86_64","ramMb":2475,"lowRamDevice":false}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#53676159) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676160) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676161) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676162) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676163) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676164) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676165) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676166) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676167) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676168) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676169) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676170) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676171) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676172) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676173) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676174) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676175) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676176) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676177) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676178) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676179) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676180) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676181) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676182) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676183) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676184) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676185) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676186) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676187) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676160) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676162) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676164) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676168) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676163) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676165) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676169) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676170) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676167) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676166) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676161) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676176) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676175) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676173) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676174) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676172) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676171) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676177) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676178) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676179) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676180) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676181) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676182) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676186) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676185) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676187) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676184) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676183) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676188) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676189) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676190) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676191) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676192) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676193) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676194) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676195) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676196) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676197) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676198) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676199) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676200) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676201) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676202) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676188) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676189) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676190) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676191) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676192) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676193) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676194) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676196) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676195) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676197) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676198) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676199) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676200) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676201) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676202) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cAppIcon.set (#53676134) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cAppIcon.set (#53676134) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cApp.addListener (#53676135) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cApp.getLaunchUrl (#53676136) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.addListener (#53676137) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cApp.getLaunchUrl (#53676136) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLaunch.ready (#53676138) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.clear (#53676139) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remote (#53676140) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remoteBand (#53676141) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remotePlace (#53676142) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLaunch.ready (#53676138) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676143) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676144) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.clear (#53676139) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remote (#53676140) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remoteBand (#53676141) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remotePlace (#53676142) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cWidgets.takeTasbih (#53676145) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.addListener (#53676146) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cDaily.takeLaunchHash (#53676147) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.cancel (#53676148) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.createChannel (#53676149) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#53676150) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cWidgets.takeTasbih (#53676145) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"counts":{}}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cDaily.takeLaunchHash (#53676147) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLocalNotifications.cancel (#53676148) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLocalNotifications.createChannel (#53676149) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cWidgets.update (#53676151) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cApp.addListener (#53676152) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cLocalNotifications.cancel (#53676153) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#53676150) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cWidgets.update (#53676151) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cWidgets.status (#53676154) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cLocalNotifications.cancel (#53676153) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cWidgets.status (#53676154) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"canPin":true,"on":{"streak":0,"tasbih":0,"prayer":0,"daily":0,"mine":0,"duas":0},"streakSizes":[],"streakCards":[]}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cDaily.store (#53676155) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#53676156) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cDaily.store (#53676155) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#53676156) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#53676157) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#53676157) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cExits.take (#53676158) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.font (#53676159) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cExits.take (#53676158) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"exits":[],"sdk":34,"maker":"Google","model":"sdk_gphone64_x86_64","ramMb":2475,"lowRamDevice":false}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.font (#53676159) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676160) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676161) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676162) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676163) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676164) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676165) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676166) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676167) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676168) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676169) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676170) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676171) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676172) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676173) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676174) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676175) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676176) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676177) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676178) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676179) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676180) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676181) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676182) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676183) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676184) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676185) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676186) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676187) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676160) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676162) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676164) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676168) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676163) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676165) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676169) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676170) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676167) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676166) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676161) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676176) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676175) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676173) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676174) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676172) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676171) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676177) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676178) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676179) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676180) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676181) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676182) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676186) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676185) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676187) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676184) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676183) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676188) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676189) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676190) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676191) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676192) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676193) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676194) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676195) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676196) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676197) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676198) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676199) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676200) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676201) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676202) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676188) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676189) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676190) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676191) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676192) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676193) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676194) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676196) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676195) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676197) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676198) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676199) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676200) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676201) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676202) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+=== learn memorise
+  -> "#/learn"
+  startGroupCollapsed: %cnative %cStage.bar (#53676203) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.bar (#53676203) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676204) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676204) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676205) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676205) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.bar (#53676203) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.bar (#53676203) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.barState (#53676206) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.barState (#53676206) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676204) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676204) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676205) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676205) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676207) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676207) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.barState (#53676206) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.barState (#53676206) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676207) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676207) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":7078.14599609375}
+  dir: {"laid":{},"h":7078.14599609375}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676208) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676208) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676209) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676209) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676210) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676210) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676211) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676211) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.addListener (#53676143) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.addListener (#53676143) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"sid":"ts1:body","a":"","y":66.33333587646484}
+  dir: {"sid":"ts1:body","a":"","y":66.33333587646484}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676209) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676209) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676210) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676210) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676211) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676211) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676208) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676208) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676212) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676212) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676212) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676212) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":64}
+  dir: {"laid":{},"h":64}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676213) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676213) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676214) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676214) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676214) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676214) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676213) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676213) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676215) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676215) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676215) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676215) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":60}
+  dir: {"laid":{},"h":60}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676216) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676216) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676216) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676216) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676217) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676217) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676217) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676217) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":7078.14599609375}
+  dir: {"laid":{},"h":7078.14599609375}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676218) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676218) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676218) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676218) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676219) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676219) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676219) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676219) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":7078.14599609375}
+  dir: {"laid":{},"h":7078.14599609375}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676220) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676220) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676220) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676220) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676221) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676221) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676221) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676221) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":7078.14599609375}
+  dir: {"laid":{},"h":7078.14599609375}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676222) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676222) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676222) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676222) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676223) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676223) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676223) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676223) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":7078.14599609375}
+  dir: {"laid":{},"h":7078.14599609375}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676224) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676224) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676224) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676224) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":7078.14599609375}
+  dir: {"laid":{},"h":7078.14599609375}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676225) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676225) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676225) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676225) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":7078.14599609375}
+  endGroup: console.groupEnd
+  dir: {"laid":{},"h":7078.14599609375}
+  endGroup: console.groupEnd
+  hash #/learn · plugins NativeUi=true
+=== tap course chip
+  -> "chip true"
+  startGroupCollapsed: %cnative %cShell.freeze (#53676226) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.freeze (#53676226) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.freeze (#53676226) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.freeze (#53676226) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676227) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676227) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676228) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676228) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676229) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676229) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676230) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676230) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676231) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676231) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remoteBand (#53676232) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.remoteBand (#53676232) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.barOff (#53676233) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.barOff (#53676233) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676227) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676227) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676228) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676228) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676229) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676229) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676234) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676234) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676235) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676235) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remoteBand (#53676236) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.remoteBand (#53676236) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remoteBand (#53676232) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.remoteBand (#53676232) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.barOff (#53676233) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.barOff (#53676233) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cShell.play (#53676237) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.play (#53676237) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remoteBand (#53676236) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.remoteBand (#53676236) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676238) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676238) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.play (#53676237) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.play (#53676237) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676238) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676238) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676239) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676239) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676239) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676239) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676240) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676240) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676240) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676240) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676241) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676241) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.barState (#53676242) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.barState (#53676242) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676241) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676241) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676243) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676243) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.barState (#53676242) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.barState (#53676242) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676243) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676243) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676244) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676244) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676244) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676244) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676245) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676245) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cShell.stat (#53676246) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.stat (#53676246) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676245) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676245) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676247) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676247) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.stat (#53676246) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.stat (#53676246) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"frames":6,"slow":6,"worst":92,"ms":406}
+  dir: {"frames":6,"slow":6,"worst":92,"ms":406}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676247) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676247) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676248) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676248) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676248) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676248) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676249) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676249) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676249) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676249) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676250) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676250) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676250) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676250) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676251) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676251) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676251) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676251) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676252) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676252) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676252) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676252) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676253) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676253) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676253) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676253) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676254) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676254) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676254) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676254) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676255) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676255) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676255) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676255) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676256) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676256) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676256) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676256) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676257) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676257) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676257) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676257) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676258) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676258) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676258) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676258) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":1691}
+  dir: {"laid":{},"h":1691}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676259) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676259) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676260) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676260) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.barOff (#53676261) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.barOff (#53676261) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  endGroup: console.groupEnd
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.barOff (#53676261) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.barOff (#53676261) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676262) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676262) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676263) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676263) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676264) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676264) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676265) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676265) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676266) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676266) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676267) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676267) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676268) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676268) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676269) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676269) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676270) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676270) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676271) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676271) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676272) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676272) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676273) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676273) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676262) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676262) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676263) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676263) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676265) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676265) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676269) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676269) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676268) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676268) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676270) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676270) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676266) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676266) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676267) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676267) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676264) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  hash #/learn/courses · plugins NativeUi=true
+=== back
+  dir: 
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676264) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  endGroup: console.groupEnd
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676271) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676271) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676272) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676272) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676273) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676273) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676274) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676274) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  -> {"id":12,"result":{"result":{"type":"undefined"}}}
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676274) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676274) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":614}
+  dir: {"laid":{},"h":614}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676275) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676275) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676276) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676276) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676277) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676277) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676278) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676278) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676279) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676279) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676280) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676280) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676281) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676281) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676282) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676282) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676275) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676275) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"y":0}
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676276) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"y":0}
+  endGroup: console.groupEnd
+  dir: {"y":0}
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676276) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  endGroup: console.groupEnd
+  dir: {"y":0}
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676277) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  endGroup: console.groupEnd
+  dir: {"y":0}
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676277) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  endGroup: console.groupEnd
+  dir: {"y":0}
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676278) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676278) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676279) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  dir: 
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676279) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  endGroup: console.groupEnd
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676280) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676280) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.barState (#53676283) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.barState (#53676283) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.barState (#53676283) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.barState (#53676283) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  hash #/learn/courses · plugins NativeUi=true
+=== picker by address
+  -> "#/learn/courses"
+  hash #/learn/courses · plugins NativeUi=true
+=== pick understand
+  startGroupCollapsed: %cnative %cShell.freeze (#53676284) font-weight: lighter; color: gray font-weight: bold; color: #000
+  -> {"id":18,"result":{"result":{"type":"undefined"}}}
+  startGroupCollapsed: %cnative %cShell.freeze (#53676284) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676285) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676285) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676286) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676286) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.freeze (#53676284) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.freeze (#53676284) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676287) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676287) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676288) font-weight: lighter; color: gray font-weight: bold; color: #000
+  endGroup: console.groupEnd
+  dir: Object
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676288) font-weight: lighter; color: gray font-weight: bold; color: #000
+  endGroup: console.groupEnd
+  dir: Object
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676289) font-weight: lighter; color: gray font-weight: bold; color: #000
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676289) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cShell.play (#53676290) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.play (#53676290) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676287) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676287) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676291) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676291) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676292) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676292) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676293) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676293) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676294) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676294) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.play (#53676290) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.play (#53676290) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676291) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676291) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676292) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676292) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676293) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676293) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676294) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676294) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676295) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676295) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676295) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676295) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676296) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676296) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676296) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676296) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676297) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676297) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676297) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676297) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676298) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676298) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676298) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676298) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remoteBand (#53676299) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.remoteBand (#53676299) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.remoteDrop (#53676300) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.remoteDrop (#53676300) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remoteBand (#53676299) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.remoteBand (#53676299) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.remoteDrop (#53676300) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cStage.remoteDrop (#53676300) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cShell.stat (#53676301) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.stat (#53676301) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.stat (#53676301) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.stat (#53676301) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"frames":5,"slow":4,"worst":113,"ms":366}
+  dir: {"frames":5,"slow":4,"worst":113,"ms":366}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676302) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676302) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676302) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676302) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676303) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676303) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676303) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676303) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676304) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676304) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676304) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676304) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676305) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676305) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676305) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676305) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676306) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676306) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676306) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676306) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{"start":[130,225,100,145]},"h":3862}
+  dir: {"laid":{"start":[130,225,100,145]},"h":3862}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  hash #/learn · plugins NativeUi=true
+=== picker from course path
+  -> "#/learn/courses"
+  startGroupCollapsed: %cnative %cShell.freeze (#53676307) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.freeze (#53676307) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676308) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676308) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676309) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676309) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676310) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676310) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676311) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676311) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.freeze (#53676307) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.freeze (#53676307) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cShell.thaw (#53676312) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.thaw (#53676312) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676310) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676310) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":1691}
+  dir: {"laid":{},"h":1691}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676311) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676311) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"y":0}
+  dir: {"y":0}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.thaw (#53676312) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.thaw (#53676312) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  hash #/learn/courses · plugins NativeUi=true
+=== me
+  -> "#/me"
+  startGroupCollapsed: %cnative %cShell.freeze (#53676313) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.freeze (#53676313) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.freeze (#53676313) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.freeze (#53676313) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676314) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.gone (#53676314) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676315) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676315) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676316) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.removeListener (#53676316) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cStage.barOff (#53676317) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cStage.barOff (#53676317) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676314) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.gone (#53676314) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cStage.barOff (#53676317) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  startGroupCollapsed: %cresult %cStage.barOff (#53676317) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  endGroup: console.groupEnd
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676318) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676318) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676319) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676319) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676320) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676320) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676321) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676321) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676322) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676322) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cShell.play (#53676323) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.play (#53676323) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676320) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676320) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676321) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676321) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676322) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676322) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.play (#53676323) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.play (#53676323) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676324) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676324) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cShell.stat (#53676325) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cShell.stat (#53676325) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cShell.stat (#53676325) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cShell.stat (#53676325) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"frames":6,"slow":4,"worst":94,"ms":315}
+  dir: {"frames":6,"slow":4,"worst":94,"ms":315}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676324) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676324) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676326) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676326) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676326) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676326) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":1030}
+  dir: {"laid":{},"h":1030}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676327) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676327) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676327) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676327) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":1030}
+  dir: {"laid":{},"h":1030}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  hash #/me · plugins NativeUi=true
+=== ranks
+  -> "#/ranks"
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676328) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676328) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676329) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676329) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676330) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676330) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676331) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676331) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676332) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676332) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676331) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676331) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676332) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676332) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676328) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676328) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"y":0}
+  dir: {"y":0}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676333) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676333) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676333) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676333) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676334) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676334) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676334) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676334) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  endGroup: console.groupEnd
+  dir: 
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676335) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676335) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676335) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676335) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":401}
+  dir: {"laid":{},"h":401}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676336) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.update (#53676336) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676336) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.update (#53676336) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":401}
+  dir: {"laid":{},"h":401}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  hash #/ranks · plugins NativeUi=true
+=== goals
+  -> "#/goals"
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676337) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676337) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676338) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.addListener (#53676338) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676339) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676339) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676339) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676339) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676340) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.hide (#53676340) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676340) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.hide (#53676340) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"y":0}
+  dir: {"y":0}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676341) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676341) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676341) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676341) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676342) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676342) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676342) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676342) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676343) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676343) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676344) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.art (#53676344) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676344) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676344) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676343) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.art (#53676343) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: 
+  dir: 
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676345) font-weight: lighter; color: gray font-weight: bold; color: #000
+  startGroupCollapsed: %cnative %cNativeUi.show (#53676345) font-weight: lighter; color: gray font-weight: bold; color: #000
+  dir: Object
+  dir: Object
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676345) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  startGroupCollapsed: %cresult %cNativeUi.show (#53676345) font-style: italic; font-weight: lighter; color: gray font-style: italic; font-weight: bold; color: #444
+  dir: {"laid":{},"h":1074}
+  dir: {"laid":{},"h":1074}
+  endGroup: console.groupEnd
+  endGroup: console.groupEnd
+  hash #/goals · plugins NativeUi=true
