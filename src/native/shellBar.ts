@@ -92,7 +92,7 @@ async function paint(n: HTMLElement) {
         g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
         g.drawImage(av, cx - r, cy - r, r * 2, r * 2); g.restore();
       } else if (arts[i]) g.drawImage(arts[i]!, cx - icon / 2, cy - icon / 2, icon, icon);
-      if (id === 'goals' && dotOn(n)) { g.beginPath(); g.arc(cx + 18, cy - 17, 5, 0, Math.PI * 2); g.fillStyle = '#ff4b4b'; g.fill(); g.lineWidth = 2; g.strokeStyle = css(L.card); g.stroke(); }
+      if (id === 'goals' && dotOn(n)) { g.beginPath(); g.arc(cx + 15, cy - 14, 4.5, 0, Math.PI * 2); g.fillStyle = '#ff4b4b'; g.fill(); g.lineWidth = 2; g.strokeStyle = css(L.card); g.stroke(); }
     });
     return c.toDataURL('image/png').split(',')[1];
   };

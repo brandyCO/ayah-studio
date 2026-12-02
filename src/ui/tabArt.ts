@@ -67,8 +67,8 @@ const ART: Record<TabId, string> = {
 };
 
 /** A tab's drawing as a whole <svg> (48 box). */
-export const tabSvg = (id: TabId, size = 38) =>
+export const tabSvg = (id: TabId, size = 32) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">${ART[id]}</svg>`;
 
 /** Sizes shared by both bars (CSS px): the bar's button row, the box round the tab shown, the drawing. */
-export const BAR = { row: 64, max: 120, pad: 8, icon: 38, boxW: 60, boxH: 50, boxR: 14, line: 2.5 };
+export const BAR = { row: 64, max: 120, pad: 8, icon: 32, boxW: 50, boxH: 42, boxR: 12, line: 2 }; // Duolingo's proportions (owner 2026-12-02): a 32 dp icon in a 64 dp bar, a slim box hugging it
