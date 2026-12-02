@@ -126,7 +126,7 @@ function bez(e: number[] | null, p: number) {
   return f(t, y1, y2);
 }
 /** A turn about the vertical axis (a coin tossed, a gem spun) as the width it leaves: sampled densely. */
-function resampleFlip(kfs: (KF & { ry?: number })[]): KF[] {
+export function resampleFlip(kfs: (KF & { ry?: number })[]): KF[] {
   const n = kfs.length;
   const off = kfs.map((k, i) => (typeof k.offset === 'number' ? k.offset : n > 1 ? i / (n - 1) : 1));
   const track = (get: (k: KF & { ry?: number }) => number | undefined, d: number) => {
