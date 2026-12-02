@@ -545,3 +545,12 @@ dialog.su.go { opacity: 1; }
 .su.easy .su-card, .su.easy .su-col, .su.easy .su-kicker, .su.easy .su-title, .su.easy .su-ok { animation: none !important; opacity: 1; scale: 1; translate: 0 0; }
 .su.easy .su-rays { display: none; }
 .su.lite .su-rays { display: none; }
+
+/* Living pictures (livingPics.ts): every part an HTML layer over the whole picture, moved by Web Animations on
+   transform / opacity. Locked: the first frame, flat grey and still. */
+.lv { position: relative; display: block; width: 100%; height: 100%; }
+.lv-p { position: absolute; inset: 0; display: block; }
+.lv-p > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.lv-win { position: absolute; display: block; border-radius: 50%; overflow: hidden; }
+.lv.grey { filter: grayscale(1) contrast(.62) brightness(1.18); }
+@media (prefers-color-scheme: dark) { .screen.lp .lv.grey { filter: grayscale(1) contrast(.5) brightness(.62); } }
