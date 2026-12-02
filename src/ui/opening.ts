@@ -20,5 +20,13 @@ export function playOpening(firstScreen: Promise<unknown> = Promise.resolve()): 
     // work main.ts holds until then never competes with the character playing (owner 2026-11-30: "laggy opening");
     // never more than 6 s.
     .then(() => Promise.race([Launch.ready().catch(() => {}), wait(6000)]))
-    .then(() => wait(60));
+    .then(() => wait(60))
+    .then(() => {
+      // The next start plays the opening live with this user's character (src/native/openingPack.ts), once the app
+      // has settled.
+      setTimeout(() => {
+        const go = () => void import('../native/openingPack').then((m) => m.saveOpening()).catch(() => {});
+        if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 8000 }); else go();
+      }, 12000);
+    });
 }

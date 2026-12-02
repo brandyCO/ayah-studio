@@ -2822,7 +2822,15 @@ duas/reflections section in Me.
       over again with a cross-fade; a slow drift is followed; its scrolling boxes and the tab bar clip it natively
       (`clip`); nothing crosses the bridge while nothing changes. The page keeps the light behind it and its animal.
       Check any screen on the dev server with `bench/nmirror.ts` (the native player mirrored; import it before the app
-      starts). Next: the moments and their effects
+      starts). **Live opening** (owner 2026-12-02, "OKAY MAKE IT LIVE NATIVE"): the launch screen is played by the native
+      player with the user's own character, not opening.webp. `src/native/openingPack.ts` (12 s after start, in a quiet
+      moment, only when the character / personality / screen size changed, localStorage `openingSig`) hands the phone a pack:
+      rig, parts at the opening's size (`openingActor()` in stageActor.ts), the `greet` track and the "ayah studio" wordmark
+      as a PNG; `Stage.saveOpening` keeps it (Android files/opening/pack.json, iPhone Application Support/opening). From the
+      next start `StageOpening` (Java / Swift) reads it off the main thread while the splash shows and plays bench/launch.ts's
+      choreography: pop from the feet, salam, happy, the wordmark rising, then holds breathing until the app is ready. No pack
+      yet (the first start after installing) or unreadable → opening.webp. Check: `bench/nopening.html`. Next: the moments
+      and their effects
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").

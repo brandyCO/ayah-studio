@@ -213,6 +213,16 @@ public class StagePlugin extends Plugin {
         ui(call, (s, now) -> { StageFlame f = s.flames.get(id); if (f != null) { if (ms <= 0) s.flames.remove(id); else f.off(ms, now); } });
     }
 
+    /** The live opening's pack (src/native/openingPack.ts): kept in a file, played by StageOpening from the next start. */
+    @PluginMethod
+    public void saveOpening(PluginCall call) {
+        String pack = call.getString("pack", "");
+        new Thread(() -> {
+            try { StageOpening.save(getContext(), pack); call.resolve(); }
+            catch (Exception e) { call.reject(String.valueOf(e)); }
+        }, "opening-save").start();
+    }
+
     @PluginMethod
     public void stat(PluginCall call) {
         getActivity().runOnUiThread(() -> {

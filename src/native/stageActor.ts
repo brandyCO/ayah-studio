@@ -244,3 +244,44 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
 export function warmFeelings(a: Actor | null, gs: Gesture[]) {
   if (a && (a as StageActor).native) a.el.dispatchEvent(new CustomEvent('stage-warm', { detail: gs }));
 }
+
+// ---------- the opening (owner 2026-12-02, "OKAY MAKE IT LIVE NATIVE"): what the phone needs to play the launch screen
+// itself the next time the app starts, before the page exists: the character's rig, its pictures at the opening's
+// size and the greeting as numbers. Saved by openingPack.ts; played by StageOpening.java / the iPhone's opening.
+export interface OpeningActor {
+  scope: string; hold: string; feel: number[]; rig: Record<string, unknown>;
+  parts: { key: string; part: unknown }[]; tracks: Record<string, NTrack>;
+}
+export async function openingActor(code: string, px: number, who: Persona, gestures: Cmd[]): Promise<OpeningActor | null> {
+  const f = parse(code);
+  if (!f) return null;
+  const info = bendyData(f) as BendyInfo;
+  const R = info.rig, F = FEELS[who];
+  const parts: { key: string; part: unknown }[] = [];
+  const got = new Set<string>();
+  const want = async (pose: Pose, face: string, which: string) => {
+    const tag = `${pose}|${face}|${which}`;
+    if (got.has(tag)) return;
+    got.add(tag);
+    const r = await build({ t: 'pieces', code, pose, face, want: which, px });
+    for (const [w, v] of Object.entries(r.pieces ?? {}) as [string, NPiece][])
+      parts.push({ key: w === 'h' || w === 'e' || w === 'o' ? `${w}|${face}` : `${w}|${pose}`, part: v.p });
+  };
+  await want('', '', 'bfheo');
+  if (info.hold !== 'two') await want(info.hold === 'one' ? 'one' : 'wave', '', 'b');
+  const tracks: Record<string, NTrack> = {};
+  const faces = new Set(['happy']);
+  for (const c of gestures) {
+    const t = trackOf(info, false, who, { e: ENERGY[who], ...c });
+    tracks[c.g] = t;
+    for (const x of t.faces) if (x) faces.add(x);
+  }
+  for (const x of faces) await want('', x, 'heo');
+  return {
+    scope: `${code}|${px}`, hold: info.hold, feel: [F.k, F.damp, F.bend, F.arms, F.head], parts, tracks,
+    rig: {
+      kid: R.kid, sh: R.sh, rest: R.rest, len: R.len, w: R.w, ws: R.ws, r: R.r, face: R.face, cape: !!R.cape,
+      sleeve: argb(R.sleeve), shade: argb(R.shade), skin: argb(R.skin), skinD: argb(R.skinD ?? 'rgba(0,0,0,.18)'),
+    },
+  };
+}

@@ -35,6 +35,28 @@ class AyahBridgeViewController: CAPBridgeViewController {
         layer.backgroundColor = splash
         view.addSubview(layer)
         cover = layer
+        // The live opening with the user's own character (StageOpening, owner 2026-12-02 "make it live native"), when
+        // the page has handed one over; read and decoded off the main thread while the splash colour shows.
+        if StageOpening.exists() {
+            DispatchQueue.global(qos: .userInteractive).async { [weak self] in
+                let p = StageOpening.load()
+                DispatchQueue.main.async {
+                    guard let self = self, let layer = self.cover else { return }
+                    guard let p = p else { self.playVideo(layer); return }
+                    p.play(on: layer)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + StageOpening.minSeconds) { [weak self] in
+                        self?.played = true
+                        self?.finishSoon()
+                    }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in self?.dropCover() }
+            return
+        }
+        playVideo(layer)
+    }
+
+    private func playVideo(_ layer: UIView) {
         guard let url = Bundle.main.url(forResource: "opening", withExtension: "webp"),
               let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let first = CGImageSourceCreateImageAtIndex(src, 0, nil) else {

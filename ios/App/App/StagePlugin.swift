@@ -951,6 +951,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "flameAt", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "flameOff", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveOpening", returnType: CAPPluginReturnPromise),
     ]
     private var stage: StageView?
     private let work = DispatchQueue(label: "stage.decode", qos: .userInitiated)
@@ -1092,6 +1093,14 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    /// The live opening's pack (src/native/openingPack.ts): kept in a file, played by StageOpening from the next start.
+    @objc func saveOpening(_ call: CAPPluginCall) {
+        let pack = call.getString("pack") ?? ""
+        work.async {
+            do { try StageOpening.save(pack); call.resolve() } catch { call.reject(String(describing: error)) }
+        }
+    }
+
     @objc func stat(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             let s = self.stage
@@ -1099,4 +1108,114 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
             s?.frames = 0; s?.slow = 0; s?.worst = 0; s?.ms = 0
         }
     }
+}
+
+// ---------- the live opening (owner 2026-12-02, "OKAY MAKE IT LIVE NATIVE"; Android: StageOpening.java)
+/// The launch screen played by the native character player with the user's own character, instead of opening.webp.
+/// The page hands over a pack once (src/native/openingPack.ts: rig, pictures at the opening's size, the greeting as
+/// numbers, the wordmark), kept in Application Support/opening/pack.json; from the next start it is read and decoded
+/// off the main thread and played here (bench/launch.ts's choreography): he pops up out of his place, gives the salam,
+/// looks up happy and holds, breathing and blinking, while "ayah studio" rises in under him, until the app is ready.
+final class StageOpening {
+    static let version = 1
+    static let greetAt = 0.24
+    var lib: [String: AnyObject] = [:]
+    var scope = "", hold = "none", rig: StageRig!, feel: [CGFloat] = [0.8, 1.25, 0.75, 0.85, 0.8]
+    var vb: [CGFloat] = [-160, -64, 520, 435]
+    var word: StagePart?
+
+    static func file() -> URL? {
+        guard let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        return dir.appendingPathComponent("opening", isDirectory: true).appendingPathComponent("pack.json")
+    }
+    static func exists() -> Bool { file().map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
+
+    static func save(_ pack: String) throws {
+        guard let data = pack.data(using: .utf8),
+              let o = try JSONSerialization.jsonObject(with: data) as? [String: Any], (o["v"] as? Int) == version,
+              let f = file() else { throw NSError(domain: "opening", code: 1) }
+        try FileManager.default.createDirectory(at: f.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: f, options: .atomic)
+    }
+
+    /// The kept pack, decoded (call off the main thread), or nil.
+    static func load() -> StageOpening? {
+        guard let f = file(), let data = try? Data(contentsOf: f),
+              let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], (o["v"] as? Int) == version,
+              let r = o["rig"] as? [String: Any] else { return nil }
+        let p = StageOpening()
+        p.scope = (o["scope"] as? String) ?? ""
+        p.hold = (o["hold"] as? String) ?? "none"
+        p.rig = StageRig(r)
+        if let fe = o["feel"] as? [Any] { for i in 0..<min(5, fe.count) { p.feel[i] = num(fe[i], p.feel[i]) } }
+        if let v = o["vb"] as? [Any], v.count == 4 { p.vb = v.map { num($0) } }
+        let pre = p.scope + "|"
+        for item in (o["parts"] as? [Any]) ?? [] {
+            guard let x = item as? [String: Any], let key = x["key"] as? String else { continue }
+            p.lib[pre + key] = StageRead.read(key, x["part"] as? [String: Any]) ?? NSNull()
+        }
+        for (k, v) in (o["tracks"] as? [String: Any]) ?? [:] {
+            guard let x = v as? [String: Any] else { continue }
+            let t = StageTrack()
+            t.n = max(1, (x["n"] as? Int) ?? 1)
+            let d = (x["data"] as? [Any]) ?? []
+            t.d = [CGFloat](repeating: 0, count: t.n * TRACK_F)
+            for i in 0..<min(d.count, t.d.count) { t.d[i] = num(d[i]) }
+            t.faces = ((x["faces"] as? [Any]) ?? []).map { ($0 as? String) ?? "" }
+            if t.faces.isEmpty { t.faces = [""] }
+            p.lib[pre + "t|" + k] = t
+        }
+        p.word = StageRead.part(o["word"] as? [String: Any])
+        guard p.lib[pre + "b|"] is StagePart, p.lib[pre + "h|"] is StagePart else { return nil }
+        return p
+    }
+
+    /// Plays it on `layer` (the splash-coloured cover), the frame where opening.webp sat: centred, a little high.
+    func play(on layer: UIView) {
+        let b = layer.bounds
+        let ratio = vb[3] / vb[2]
+        let fw = min(b.width * 0.94, b.height * 0.66 / ratio), s = fw / vb[2]
+        let left = (b.width - fw) / 2, top = (b.height - vb[3] * s) / 2 - 0.05 * b.height
+        let ox = left - vb[0] * s, oy = top - vb[1] * s
+
+        let view = StageView(frame: b)
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.lib = lib
+        layer.addSubview(view)
+        let now = StageView.now()
+        let f = StageBendy(stage: view, scope: scope, rig: rig, feel: feel, bold: false, hold: hold, phase: 0)
+        f.show(ox, oy, 200 * s, 0, 0, 0, now)
+        f.act("face", ["key": "happy", "ms": 1e9], now)
+        view.figures[1] = f
+
+        // The pop: up out of his place with a little overshoot, from his feet.
+        let px = ox + 100 * s, py = oy + 250 * s
+        let about = { (k: CGFloat) in CGAffineTransform(translationX: px, y: py).scaledBy(x: k, y: k).translatedBy(x: -px, y: -py) }
+        view.transform = about(0.01)
+        view.kick()
+        UIView.animate(withDuration: 0.3, delay: 0.02, usingSpringWithDamping: 0.6, initialSpringVelocity: 0, options: [], animations: {
+            view.transform = .identity
+        })
+        // The salam, then happy again with the hand still on the heart until the app is ready.
+        DispatchQueue.main.asyncAfter(deadline: .now() + StageOpening.greetAt) { [weak view, weak f] in
+            let t = StageView.now()
+            f?.act("play", ["key": "greet"], t)
+            f?.act("face", ["key": "happy", "ms": 1e9], t)
+            view?.kick()
+        }
+        // "ayah studio" rises in under him.
+        if let w = word {
+            let iv = UIImageView(image: UIImage(cgImage: w.bm))
+            iv.frame = CGRect(x: ox + w.x * s, y: oy + w.y * s, width: w.w * s, height: w.h * s)
+            iv.alpha = 0
+            iv.transform = CGAffineTransform(translationX: 0, y: 10 * s).scaledBy(x: 0.9, y: 0.9)
+            layer.addSubview(iv)
+            UIView.animate(withDuration: 0.32, delay: 0.2, usingSpringWithDamping: 0.62, initialSpringVelocity: 0, options: [], animations: {
+                iv.alpha = 1; iv.transform = .identity
+            })
+        }
+    }
+
+    /// How long it plays before it may leave (the greeting played out).
+    static let minSeconds = greetAt + 1.15
 }
