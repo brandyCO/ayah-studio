@@ -61,8 +61,12 @@ export function openFirstScreen(done: () => void) {
   startBtn.onclick = () => {
     haptic(12); sfx.tick();
     done();
-    close(() => void import('./onboard').then((m) => m.openOnboarding()));
+    // The onboarding opens over the first screen, which then goes underneath it: never a moment with the page (and its
+    // tab bar) between the two (Marwan 2026-12-02: the bar came up and left again).
+    void import('./onboard').then((m) => { m.openOnboarding(); close(); }, () => close());
   };
+  // Loaded while the first screen is read, so Get started opens it at once.
+  setTimeout(() => void import('./onboard').then((m) => m.warmOnboarding()).catch(() => {}), 900);
   if (haveBtn) haveBtn.onclick = () => { haptic(10); sfx.tick(); showSignIn(); };
   langBtn.onclick = () => { haptic(8); pickLanguage(d); };
 

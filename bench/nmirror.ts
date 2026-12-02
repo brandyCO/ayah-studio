@@ -32,7 +32,7 @@ const DART: [number, number, number][] = [[0, 0, 0], [0.21, -4.5, 0], [0.33, 0, 
 
 /** One native character, as StageBendy plays it. */
 export class Nat {
-  x = 0; y = 0; w = 0; placed = false; seen = true; clip: number[] | null = null; b: Bendy | null = null; t: number; last = 0;
+  x = 0; y = 0; w = 0; placed = false; seen = true; clip: number[] | null = null; doc = false; vclip: number[] | null = null; b: Bendy | null = null; t: number; last = 0;
   cur: J | null = null; curAt = 0; faceO: string | null = null; faceTill = 0;
   constructor(public o: J) { this.t = o.phase; }
   P(k: string) { return lib.get(this.o.scope + '|' + k) as Part | null | undefined; }
@@ -88,8 +88,11 @@ export class Nat {
     this.t += dt;
     const u = this.w / 200;
     c.save();
-    if (this.clip) { c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(this.clip[0], this.clip[1], this.clip[2], this.clip[3]); c.clip(); }
-    c.setTransform(u, 0, 0, u, this.x, this.y);
+    // Pinned to the page: cut to the window between its bars, moved by the page's scroll right now.
+    const ox = this.doc ? -scrollX * devicePixelRatio : 0, oy = this.doc ? -scrollY * devicePixelRatio : 0;
+    if (this.vclip) { c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(this.vclip[0], this.vclip[1], this.vclip[2], this.vclip[3]); c.clip(); }
+    if (this.clip) { c.setTransform(1, 0, 0, 1, ox, oy); c.beginPath(); c.rect(this.clip[0], this.clip[1], this.clip[2], this.clip[3]); c.clip(); }
+    c.setTransform(u, 0, 0, u, this.x + ox, this.y + oy);
     this.b!.draw(c);
     c.restore();
   }
@@ -105,7 +108,8 @@ const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof
   else if (k === 'track') lib.set(o.scope + '|t|' + o.key, o);
   else if (k === 'show' || k === 'move') {
     const f = figures.get(o.id);
-    if (f) { [f.x, f.y, f.w] = [o.rect.x * o.dpr, o.rect.y * o.dpr, o.rect.w * o.dpr]; f.placed = true; f.clip = o.clip ? [o.clip.x * o.dpr, o.clip.y * o.dpr, o.clip.w * o.dpr, o.clip.h * o.dpr] : null; }
+    const px = (q: J | null | undefined) => (q ? [q.x * o.dpr, q.y * o.dpr, q.w * o.dpr, q.h * o.dpr] : null);
+    if (f) { [f.x, f.y, f.w] = [o.rect.x * o.dpr, o.rect.y * o.dpr, o.rect.w * o.dpr]; f.placed = true; f.clip = px(o.clip); f.doc = !!o.doc; f.vclip = o.doc ? px(o.vclip) : null; }
   } else if (k === 'see') { const f = figures.get(o.id); if (f) f.seen = o.on; calls.push(`see ${o.id} ${o.on}`); }
   else if (k === 'act') {
     const f = figures.get(o.id); if (!f) return;
