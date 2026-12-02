@@ -10,7 +10,7 @@ const iconOf = icon;
 import { lang, t, timeLeft, type Key } from '../i18n';
 import { rt, type RankKey } from '../i18n/ranks';
 import { nwt } from '../i18n/news';
-import { isNative, shareableLink } from '../native';
+import { hasPlugin, isNative, shareableLink } from '../native';
 import {
   LEAGUE, METRICS, POINTS, boardGoal, boardLink, boardPreview, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankGlobal,
   rankLeague, rankMoments, myPrizes, setFigure, claimPrize, rankName, rankStatus, report, setBoardGoal, setLook, setRankName, takeRankMoments, tierOf, weekEnds,
@@ -400,6 +400,7 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
   }
   /** The league's top 3 stand in the hero (F33). */
   let leaguePlayers: Row[] | null = null;
+  let leagueWaiting = false, leagueNote = '';
   function heroPodium() {
     const hero = head.querySelector('.rk-hero');
     if (!hero || !leaguePlayers) return;
@@ -701,6 +702,8 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
       if (!lg) { body.replaceChildren(h('p', { class: 'muted' }, rt('rk.notYet'))); return; }
       if (!lg.waiting) void scheduleLeagueNote(lg.players);
       leaguePlayers = lg.players;
+      leagueWaiting = !!lg.waiting;
+      leagueNote = !lg.waiting && status?.rival && status.rival.gap > 0 ? rt('rk.rivalShort', { name: status.rival.name ?? rt('rk.private'), n: num(status.rival.gap), pages: Math.max(1, Math.ceil((status.rival.gap + 1) / POINTS.page)) }) : '';
       heroPodium();
       const meRow = lg.players.find((x) => x.me);
       const meAt = meRow ? lg.players.indexOf(meRow) : -1;
@@ -1237,7 +1240,14 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
   document.addEventListener('visibilitychange', wake);
   root.addEventListener('screen-shown', wake);
   addEventListener('online', wake);
-  return () => { removeEventListener('rank-you', youOpen); removeEventListener('rank-cache', newsDot); root.removeEventListener('screen-shown', askNews); swipeOff?.abort(); stopped = true; off(); clearInterval(tick); clearTimeout(live); document.removeEventListener('visibilitychange', wake); root.removeEventListener('screen-shown', wake); removeEventListener('online', wake); };
+  // The phone builds the screen itself where it can (src/native/ranksUi.ts): the league as native views.
+  let nuiOff: (() => void) | null = null, nuiStop = false;
+  if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('../native/ranksUi').then((m) => {
+    if (nuiStop) return;
+    nuiOff = m.mountRanksUi(root, () => ({ status, league: leaguePlayers ? { players: leaguePlayers, waiting: leagueWaiting } : null, view, ends: ends.textContent ?? '',
+      meNote: leagueNote, zones: { up: LEAGUE.up, down: LEAGUE.down, downFrom: LEAGUE.downFrom }, danger: false }));
+  });
+  return () => { nuiStop = true; nuiOff?.(); removeEventListener('rank-you', youOpen); removeEventListener('rank-cache', newsDot); root.removeEventListener('screen-shown', askNews); swipeOff?.abort(); stopped = true; off(); clearInterval(tick); clearTimeout(live); document.removeEventListener('visibilitychange', wake); root.removeEventListener('screen-shown', wake); removeEventListener('online', wake); };
 }
 
 /** #/rb/{code}: a board invite. Signed in → join and open Ranks; else the board's name and a sign-in. */

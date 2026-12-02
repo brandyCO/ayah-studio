@@ -96,6 +96,9 @@ export interface StageActor extends Actor {
   pin(doc: boolean, view?: Rect | null): void;
   /** Drawn or not, kept either way (stageAuto.ts). */
   see(on: boolean): void;
+  /** Stands at a place the phone gave (a native screen's slot, CSS px of its scrolling body; `doc`: moved with that
+   *  scroll), not where its element is. Shown there at once, moved there after. */
+  place(r: Rect): void;
   /** Resolved once its first pictures are with the phone. */
   readonly ready: Promise<void>;
   readonly native: true;
@@ -150,7 +153,7 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   const shownReady = new Promise<void>((r) => { isReady = r; });
   const start = () => {
     if (started) return started;
-    const w = (el.isConnected && (ph.getBoundingClientRect().width || el.getBoundingClientRect().width)) || width;
+    const w = fixed?.w || (el.isConnected && (ph.getBoundingClientRect().width || el.getBoundingClientRect().width)) || width;
     if (!w) return null;
     px = Math.round((w / 200) * dpr() * 100) / 100;
     scope = `${code}|${px}`;
@@ -171,6 +174,7 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   // Built ahead (onboarding builds the next screen's character in a quiet moment): start once it is in the page.
   // Looked for each frame at first, then a few times a second (a screen built ahead may stay unseen a long while).
   let tries = 0, placedOnce = false;
+  let fixed: Rect | null = null;
   const until = () => {
     if (gone) return;
     if (el.isConnected) placedOnce = true; else if (placedOnce) return;
@@ -191,7 +195,7 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
 
   let follow = 0;
   let clipNow: Rect | undefined, docNow = false, viewNow: Rect | undefined;
-  const at = () => { const r = rectOf(ph); if (docNow) { r.x += scrollX; r.y += scrollY; } return r; };
+  const at = () => { if (fixed) return { ...fixed }; const r = rectOf(ph); if (docNow) { r.x += scrollX; r.y += scrollY; } return r; };
   const api: StageActor = {
     native: true,
     ready: shownReady,
@@ -209,7 +213,11 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       window.clearTimeout(follow);
       follow = window.setTimeout(() => api.follow(), delay + ms + 80);
     },
-    follow() { if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
+    place(r) {
+      fixed = { ...r }; docNow = true;
+      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: true }); else api.show();
+    },
+    follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: true }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
     hide(dx = 0, ms = 0) {
       if (gone) return;
       gone = true;

@@ -9,3 +9,7 @@
 /* The browser preview (momentSim.ts) draws inside a modal dialog, which its opacity would hide; its canvas is opaque. */
 .ul.nm-measure:has(> canvas[data-moment="sim"]) { opacity: 1 !important; }
 .ul.nm-measure, .ul.nm-measure * { animation: none !important; transition: none !important; }
+/* A friend's gift (momentGift.ts): measured and drawn only. */
+.gm.nm-measure { opacity: 0 !important; pointer-events: none !important; }
+.gm.nm-measure:has(> canvas[data-moment="sim"]) { opacity: 1 !important; }
+.gm.nm-measure, .gm.nm-measure * { animation: none !important; transition: none !important; }
