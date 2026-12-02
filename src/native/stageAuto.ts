@@ -16,7 +16,7 @@
 // cut it, the phone cuts it the same way (`clip`). Nothing is asked of the phone while nothing changes.
 import { stageActor, type StageActor } from './stageActor';
 import type { Rect } from './stage';
-import { onCover, skipped } from '../ui/stageHost';
+import { onCover, skipped, skippedNative } from '../ui/stageHost';
 
 interface W {
   a: StageActor; el: HTMLElement; ph: Element;
@@ -90,9 +90,9 @@ function frame() {
       continue;
     }
     w.was = true;
-    if (!w.io || !w.ready || document.hidden || skipped(w.el)) { turn(w, false); w.last = null; continue; }
-    any = true;
     if (w.doc === null) { boxesOf(w); w.a.pin(!!w.doc, null); }
+    if (!w.io || !w.ready || document.hidden || hidden(w)) { turn(w, false); w.last = null; continue; }
+    any = true;
     if (w.doc) { docFrame(w); continue; }
     const r = w.ph.getBoundingClientRect(), rc = { x: r.left, y: r.top, w: r.width, h: r.height };
     const d = w.last ? Math.max(Math.abs(rc.x - w.last.x), Math.abs(rc.y - w.last.y), Math.abs(rc.w - w.last.w)) : Infinity;
@@ -114,6 +114,13 @@ function frame() {
     turn(w, free);
   }
   if (any) raf = requestAnimationFrame(frame);
+}
+
+/** Not drawn: under a moment or a full-page sheet, on a kept screen. A screen the phone scrolls (screenNative.ts
+ *  `.nscr-cap`) keeps its characters pinned to the page: the phone moves them with its own scroll (StageView reads
+ *  ScreenPlugin's), so the pictures of the screen leave their place empty and they go on living over them. */
+function hidden(w: W): boolean {
+  return w.doc ? skippedNative(w.el) : skipped(w.el);
 }
 
 /** A character pinned to the page: its place in the page (window place + scroll), which a scroll does not change. */
@@ -157,6 +164,7 @@ function boxesOf(w: W): Element[] {
     if (s.position === 'fixed' || e.tagName === 'DIALOG') { doc = false; break; }
   }
   w.doc = doc;
+  w.el.classList.toggle('fg-doc', doc);
   return (w.boxes = out);
 }
 

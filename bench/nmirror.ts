@@ -23,6 +23,8 @@ async function read(k: string, o: J | null): Promise<unknown> {
 }
 
 const cv = document.createElement('canvas');
+/** The page's scroll, or the stood-in phone screen's while it shows (bench/nscreen.ts), as StageView reads ScreenPlugin's. */
+const pageY = () => { const m = document.querySelector<HTMLElement>('.nscreen-mock'); return m ? m.scrollTop : scrollY; };
 cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647';
 document.body.append(cv);
 const ctx = cv.getContext('2d')!;
@@ -89,7 +91,7 @@ export class Nat {
     const u = this.w / 200;
     c.save();
     // Pinned to the page: cut to the window between its bars, moved by the page's scroll right now.
-    const ox = this.doc ? -scrollX * devicePixelRatio : 0, oy = this.doc ? -scrollY * devicePixelRatio : 0;
+    const ox = this.doc ? -scrollX * devicePixelRatio : 0, oy = this.doc ? -pageY() * devicePixelRatio : 0;
     if (this.vclip) { c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(this.vclip[0], this.vclip[1], this.vclip[2], this.vclip[3]); c.clip(); }
     if (this.clip) { c.setTransform(1, 0, 0, 1, ox, oy); c.beginPath(); c.rect(this.clip[0], this.clip[1], this.clip[2], this.clip[3]); c.clip(); }
     c.setTransform(u, 0, 0, u, this.x + ox, this.y + oy);
@@ -189,7 +191,7 @@ function drawRemotes(c: CanvasRenderingContext2D, now: number) {
       const k = (r.cw / r.w) * d;
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
       c.beginPath(); c.rect(0, rBand[0] * d, c.canvas.width, (rBand[1] - rBand[0]) * d); c.clip();
-      c.setTransform(k, 0, 0, k, (r.x - scrollX) * d, (r.y - scrollY) * d);
+      c.setTransform(k, 0, 0, k, (r.x - scrollX) * d, (r.y - pageY()) * d);
       drawLiving(c, r.lv, now);
       c.restore();
       continue;
@@ -204,7 +206,7 @@ function drawRemotes(c: CanvasRenderingContext2D, now: number) {
     const k = (r.cw / r.w) * d;
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
     c.beginPath(); c.rect(0, rBand[0] * d, c.canvas.width, (rBand[1] - rBand[0]) * d); c.clip();
-    replay(c, f, rImgs, [k, 0, 0, k, (r.x - scrollX) * d, (r.y - scrollY) * d]);
+    replay(c, f, rImgs, [k, 0, 0, k, (r.x - scrollX) * d, (r.y - pageY()) * d]);
     c.restore();
   }
 }

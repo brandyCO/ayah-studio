@@ -68,7 +68,10 @@ public class StageView extends View {
         if (web != null) {
             web.getLocationInWindow(la);
             getLocationInWindow(lb);
-            ox = la[0] - lb[0] - web.getScrollX(); oy = la[1] - lb[1] - web.getScrollY();
+            // A screen the phone scrolls (ScreenPlugin) lies exactly over the page: its scroll, not the page's.
+            ScreenPlugin sp = ScreenPlugin.self;
+            int sy = sp == null ? -1 : sp.scrolled();
+            ox = la[0] - lb[0] - web.getScrollX(); oy = la[1] - lb[1] - (sy >= 0 ? sy : web.getScrollY());
         }
         for (Iterator<StageBendy> it = figures.values().iterator(); it.hasNext(); ) {
             StageBendy f = it.next();
