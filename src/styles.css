@@ -493,8 +493,6 @@ body.has-selbar .player.show { transform: translate(-50%, 160%); } /* the select
   transform: translateY(-110%); transition: transform .2s ease;
 }
 .mushaf-bar.show { transform: none; }
-/* drawn by the phone (src/native/readerBars.ts): the page's own stays laid out for its state and logic, unseen */
-.mushaf-bar.nb-on, .selbar.nb-on, .player.nb-on { visibility: hidden !important; }
 .menu { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .menu-item {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: var(--sp-3) 10px;

@@ -57,7 +57,7 @@ let shownTab = '';
 
 /** Builds a tab ahead, hidden, while the app is idle (Me, then Learn), so even its first tap shows a ready screen. */
 async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
-  if (alive.has(key) || shownTab === key || kidsOn() || document.hidden) return;
+  if (alive.has(key) || shownTab === key || kidsOn() || document.hidden || builder(key)) return;
   try { if (key === 'me' && sessionStorage.getItem('meFocus')) return; } catch { /* private window */ }
   const screen = h('div', { class: `screen screen-${key} screen-kept` });
   screen.dataset.tab = key;
@@ -112,12 +112,20 @@ function replaceScreens(...els: HTMLElement[]) {
 const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'season', 'hadith', 'kids']);
 // Read from the page's own layout as native trees (src/native/treeScreen.ts): Goals, Me and its pages, News, Notifications,
 // the season, a hadith, the Kids home (owner 2026-12-02: "any screen"); characters stay the stage's.
-const TREE = (k: string) => k === 'goals' || k === 'me' || k.startsWith('me:') || k === 'news' || k === 'notifications' || k === 'season' || k === 'hadith' || k === 'kids';
+const TREE = (k: string) => k.startsWith('me:') || k === 'news' || k === 'notifications' || k === 'season' || k === 'hadith' || k === 'kids';
 const OWN = { own: '.fg-actor', quiet: '.fg-actor, .fg-lay, .flame, .chest, .sparks, canvas' };
 let nativeOff: (() => void) | null = null;
+// Screens laid out by the phone from the app's own data (docs/native.md): the router builds no web screen for them.
+const KIT = () => hasPlugin('NativeUi') || !!(globalThis as { __nui?: unknown }).__nui;
+const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement): () => void }>> = {
+  goals: () => import('./native/screens/goals'),
+  me: () => import('./native/screens/profile'),
+};
+const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
 if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('./native/dialogNative').then((m) => m.watchDialogs());
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
+  if (builder(key)) return;
   if (!(NATIVE_SCREENS.has(key) || key.startsWith('me:')) || !(hasPlugin('Screen') || hasPlugin('NativeUi') || (globalThis as { __screen?: unknown; __nui?: unknown }).__screen || (globalThis as { __nui?: unknown }).__nui)) return;
   // Built by the phone itself (nativeUi, the Duolingo way): no pictures of the page.
   if (key === 'ranks' && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) return;
@@ -246,13 +254,17 @@ async function route() {
       // Goals have their own tab now (2026-11-30): old links and notifications land there.
       if (a === 'challenges') try { sessionStorage.setItem('meGoalTab', 'ch'); } catch { /* ignore */ }
       history.replaceState(null, '', '#/goals');
-      c = await (await import('./ui/me')).showMe(screen, '@goals');
+      const b = builder('goals');
+      c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
-      if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
+      const bm = !a ? builder('me') : undefined;
+      if (bm) c = (await bm()).mount(screen);
+      else if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
       else c = a === 'settings' ? showMeSettings(screen, b) : await showMe(screen, a);
     } else if (view === 'goals') {
-      c = await (await import('./ui/me')).showMe(screen, '@goals');
+      const b = builder('goals');
+      c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'learn') {
       c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b, c4, d5);
     } else if (view === 'ranks' || ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a)) {

@@ -85,7 +85,7 @@ export function night(x: BrandTheme) {
   };
 }
 
-function hslHex(h: number, s: number, l: number): string {
+export function hslHex(h: number, s: number, l: number): string {
   s /= 100; l /= 100;
   const f = (n: number) => {
     const k = (n + h / 30) % 12;
