@@ -149,7 +149,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
       const t = new Taps();
+      const t0 = performance.now();
       const b = await build(t, L);
+      if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
       if (gone || away()) return;
       taps = t;
       const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,

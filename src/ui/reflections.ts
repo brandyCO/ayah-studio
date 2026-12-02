@@ -11,6 +11,7 @@ import {
   type Entry, type Reflection,
 } from '../data/reflections';
 import { h, toast } from './dom';
+import { hasPlugin } from '../native';
 import { locale, surahName, t as tr, uiRef } from '../i18n';
 
 // Built on use: the interface language is known only after start-up.
@@ -44,6 +45,7 @@ function editor(value: string, placeholder: string, save: (text: string) => void
 
 /** The note on s:a — read it, add today's paragraph, edit earlier ones. */
 export async function openReflection(meta: SurahMeta[], s: number, a: number) {
+  if (hasPlugin('NativeUi')) { await import('../native/screens/reflections').then((m) => m.reflectionPage(meta, s, a)); return; }
   await loadReflections(); // never write over a stored note that is not loaded yet
   const ref = uiRef(meta[s - 1], a, a);
   const pending: (() => void)[] = []; // savers to run when the sheet closes
@@ -130,6 +132,7 @@ function snippet(text: string, q: string): (Node | string)[] {
 
 /** ☰ → Reflections: every note, grouped by surah, with a search box. */
 export async function openReflections(meta: SurahMeta[], onGo: (s: number, a: number) => void) {
+  if (hasPlugin('NativeUi')) { await import('../native/screens/reflections').then((m) => m.reflectionsPage(meta, onGo)); return; }
   await loadReflections();
   const input = h('input', { type: 'search', class: 'search', placeholder: tr('rf.search'), 'aria-label': tr('rf.search') });
   const list = h('div', { class: 'sheet-scroll rf-list' });

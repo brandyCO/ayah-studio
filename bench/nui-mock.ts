@@ -5,6 +5,8 @@ type L = (e: { sid: string; i: number; tap?: string; y: number }) => void;
 const imgs = new Map<string, HTMLImageElement>();
 const ls: L[] = [];
 const fls: any[] = [];
+const sls: any[] = [];
+const count = (n: any): number => 1 + (n?.kids ?? []).filter(Boolean).reduce((s: number, k: any) => s + count(k), 0);
 const fields = new Map<string, HTMLInputElement>();
 const surf = new Map<string, { wrap: HTMLElement; o: any }>();
 const cx = document.createElement('canvas').getContext('2d')!;
@@ -15,6 +17,7 @@ function render(sid: string, o: any) {
   if (!s) {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'position:fixed;inset:0;z-index:50;overflow-y:auto;background:' + '#fff';
+    wrap.addEventListener('scroll', () => sls.forEach((f) => f({ sid, a: '', y: wrap.scrollTop })));
     document.body.append(wrap);
     s = { wrap, o }; surf.set(sid, s);
   }
@@ -38,9 +41,16 @@ function render(sid: string, o: any) {
   delete o.at;
   s.wrap.replaceChildren();
   if (tb) { const t = cv(tb, o.top); t.style.position = 'sticky'; t.style.top = '0'; t.style.zIndex = '2'; t.onclick = (e) => tap(sid, o.top, tb, e.offsetX, e.offsetY); s.wrap.append(t); }
-  const bc = cv(bb, o.body); bc.onclick = (e) => tap(sid, o.body, bb, e.offsetX, e.offsetY); s.wrap.append(bc);
+  // a tall body (a long surah) in slices: one canvas can't be that tall
+  const SL = 8000;
+  for (let y0 = 0; y0 < Math.max(1, bb.h); y0 += SL) {
+    const hh = Math.min(SL, bb.h - y0), c = document.createElement('canvas');
+    c.width = W * d; c.height = Math.max(1, Math.ceil(hh * d)); c.style.cssText = `width:${W}px;height:${hh}px;display:block`;
+    const g = c.getContext('2d')!; g.scale(d, d); g.translate(0, -y0); mockDraw(g, o.body, bb, 0, 0, imgs as any, rtl);
+    c.onclick = (e) => tap(sid, o.body, bb, e.offsetX, e.offsetY + y0); s.wrap.append(c);
+  }
   s.wrap.scrollTop = y;
-  (globalThis as any).__nuiLog?.push({ sid, h: bb.h, laid });
+  (globalThis as any).__nuiLog?.push({ sid, h: bb.h, laid, at: performance.now(), nodes: count(o.body) });
   return { laid, h: bb.h };
 }
 const cssC = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
@@ -55,7 +65,7 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
   move: async (o: any) => { const x = surf.get(o.sid); if (!x) return; if (o.x != null) { x.o.x = o.x; x.wrap.style.left = `${o.x}px`; } if (o.y != null) { x.o.y = o.y; x.wrap.style.top = `${o.y}px`; } if (o.op != null) x.wrap.style.opacity = String(o.op); }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },
   gone: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); },
-  addListener: async (e: string, f: any) => { (e === 'field' ? fls : e === 'tap' ? ls : []).push(f); return { remove: () => {} }; },
+  addListener: async (e: string, f: any) => { (e === 'field' ? fls : e === 'tap' ? ls : e === 'scroll' ? sls : []).push(f); return { remove: () => {} }; },
   // A text field: an <input> over the box, like the phone's own field.
   field: async (o: any) => {
     const k = o.sid + ':' + o.fid;
