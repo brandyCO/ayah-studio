@@ -108,11 +108,14 @@ function replaceScreens(...els: HTMLElement[]) {
   app.append(...els);
 }
 // Screens the phone scrolls itself (going native, phase 4: src/native/screenNative.ts), one at a time as each is ready.
-const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications']);
+// Learn's list screens too: the Hifz shelf (and its old addresses) and the page memory map (owner 2026-12-02).
+const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages']);
 let nativeOff: (() => void) | null = null;
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
   if (!NATIVE_SCREENS.has(key) || !(hasPlugin('Screen') || (globalThis as { __screen?: unknown }).__screen)) return;
-  void import('./native/screenNative').then((m) => { if (id === routeId && screen.isConnected) nativeOff = m.nativeScreen(screen); });
+  // The Learn path: pictures drawn tight round each of its pieces (src/native/pathScreen.ts).
+  void Promise.all([import('./native/screenNative'), key === 'learn' ? import('./native/pathScreen') : null])
+    .then(([m, p]) => { if (id === routeId && screen.isConnected) nativeOff = m.nativeScreen(screen, p?.pathPlan); });
 }
 async function route() {
   const id = ++routeId;
@@ -253,7 +256,11 @@ async function route() {
     dropSkel();
     unGhost();
     if (!screen.classList.contains('screen-mushaf')) document.getElementById('prepaint')?.remove();
-    if (id === routeId) { cleanup = c; if (!a) nativeScreenFor(screen, view, id); }
+    if (id === routeId) {
+      cleanup = c;
+      const nk = !a ? view : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : '';
+      if (nk) nativeScreenFor(screen, nk, id);
+    }
     else { c(); if (shownTab === tabKey) shownTab = ''; }
   } catch (e) {
     dropSkel();
