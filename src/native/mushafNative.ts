@@ -407,7 +407,22 @@ export function startNativePages(r: Reader) {
         await breathe();
         if (!(await paintOne())) break;
       }
+      if (!dead) void warmFonts(r.page());
     } catch (e) { problem(e); } finally { busy = false; }
+  }
+  // The native reader's fonts (src/native/qcfTtf.ts): the pages round this one, unpacked while the phone is idle, so
+  // the reader finds them on the phone. A failure here never touches page turning.
+  const fontsDone = new Set<number>();
+  async function warmFonts(p: number) {
+    try {
+      const { ensurePageTtf } = await import('./qcfTtf');
+      for (const q of [p, p + 1, p - 1, p + 2, p - 2]) {
+        if (dead || q < 1 || q > r.count || fontsDone.has(q)) continue;
+        await breathe();
+        await ensurePageTtf(q);
+        fontsDone.add(q);
+      }
+    } catch { /* tried again at the next page */ }
   }
   function queue() { if (queued || dead) return; queued = true; requestAnimationFrame(() => { queued = false; void sync(); }); }
 
