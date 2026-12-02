@@ -17,6 +17,7 @@ import { lampChip } from './learnLamps';
 import { scenery } from './learnPath';
 import { lightChip } from './lightChip';
 import { tabBar } from './tabs';
+import { flame, flameTier } from './flame';
 
 export { G, courseIcon, courseName, position } from './courseModel';
 const svg = (inner: string, size = 34) => {
@@ -64,7 +65,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   const sk = streak();
   const topicsBtn = h('button', { class: 'lp-pill cp-topics', type: 'button', 'aria-label': ct('c.topics'), hidden: true }, svg(G.list, 18), h('span', { class: 'lp-pill-t' }, ct('c.topics')));
   top.append(courseChip(), topicsBtn, h('span', { class: 'lp-gap' }), lampChip(), lightChip(),
-    sk.days ? h('span', { class: 'lp-streak' }, `🔥${sk.days}`) : '');
+    sk.days ? h('span', { class: 'lp-streak' }, flame(flameTier(sk.days, sk.litToday), 20, true), String(sk.days)) : '');
   if (isTopic(c)) {
     const known = await topics().catch(() => null);
     // A course no longer offered (or a stale pick): back to Memorise.

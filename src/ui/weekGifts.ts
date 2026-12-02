@@ -5,6 +5,7 @@
 // moment with exactly what the tile showed, then the calendar comes back with the stamp landing; a gift that opens the
 // shop, the room or the wardrobe plays that unlock moment after it. Data: src/data/weekGift.ts.
 import { flare } from './flare';
+import { hasPlugin } from '../native';
 import './weekGifts.css';
 import { claimGift, giftId, giftsOn, giftView, jumuahPiece, lanternsLit, lanternsNeed, type Prize } from '../data/weekGift';
 import { daysOpened, markRevealed, type Reveal } from '../data/reveal';
@@ -43,7 +44,7 @@ function lantern(lit: boolean, size = 18): SVGSVGElement {
 }
 const frameNo = (id: string) => +id.split(':')[1];
 const frameArtEl = (id: string, size: number) => avatar(0, 0, size, frameNo(id), myFigureCode());
-const frameLabel = (id: string) => lookName('frame', frameNo(id), document.documentElement.lang === 'ar') ?? fe('wg.frame');
+export const frameLabel = (id: string) => lookName('frame', frameNo(id), document.documentElement.lang === 'ar') ?? fe('wg.frame');
 
 /** A chest at rest as one picture (Marwan 2026-11-24: the calendar lagged opening on a slow phone): its still layers
  *  (shadow, box, lid) joined into one SVG image, made once per tier and theme, instead of ~6 stacked SVGs a tile
@@ -65,7 +66,7 @@ function stillChest(tier: ReturnType<typeof chestTier>): HTMLElement {
 }
 
 /** The prize's picture: a chest sized by its Light, or the piece itself. */
-function prizeArt(p: Prize, big = false, small = false): HTMLElement {
+export function prizeArt(p: Prize, big = false, small = false): HTMLElement {
   const box = h('span', { class: 'gw-art', 'aria-hidden': 'true' });
   if (p.room) box.innerHTML = tileArt('plant', p.room);
   else if (p.piece) box.append(pieceArt(p.piece, big ? (small ? 60 : 72) : small ? 40 : 50));
@@ -76,7 +77,7 @@ function prizeArt(p: Prize, big = false, small = false): HTMLElement {
   else box.append(stillChest(chestTier(p.light ?? 0)));
   return box;
 }
-function prizeLabel(p: Prize): string {
+export function prizeLabel(p: Prize): string {
   if (p.room) return rt(`rs.i.${p.room}` as 'rs.i.palm');
   if (p.piece) return rt(`fb.${p.piece.replace(':', '.')}` as 'fb.hold.5');
   if (p.freeze) return fe('wg.freeze');
@@ -99,12 +100,12 @@ function fridayExtras(state: string): HTMLElement {
 }
 
 /** "Today" in the interface language (Intl, no new string). */
-function todayWord(): string {
+export function todayWord(): string {
   const w = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(0, 'day');
   return w.charAt(0).toLocaleUpperCase(locale()) + w.slice(1);
 }
 /** The tile's name: "Day 3" in the first week, the weekday after it (Friday called Jumu'ah). */
-function dayName(first: boolean, i: number): string {
+export function dayName(first: boolean, i: number): string {
   if (first) return fe('wg.day', { n: i + 1 });
   if (i === 6) return fe('wg.friday');
   const d = new Date(2026, 10, 21 + i); // 21 Nov 2026 was a Saturday
@@ -148,7 +149,7 @@ function lootOf(p: Prize, got: { light: number; piece: string | null; full: bool
   return loot;
 }
 
-function openUnlock(k: Reveal) {
+export function openUnlock(k: Reveal) {
   const done = () => markRevealed(k);
   const go = () => {
     done();
@@ -200,6 +201,8 @@ export async function claimToday(tile: HTMLElement, before?: () => void): Promis
 export function openWeekGifts(stamp?: number, after?: () => void) {
   if (document.querySelector('dialog.gw')) return;
   if (!giftsOn(daysOpened(), firstSyncPending())) { void syncNow(); return; }
+  // On the phone the calendar is a sheet of the kit, built from the same data (docs/native.md: no page behind).
+  if (hasPlugin('NativeUi')) { void import('../native/screens/weekGifts').then((m) => m.openWeekGiftsNative(stamp, after)); return; }
   const v = giftView();
   const close = () => { haptic(8); d.close(); };
   const claim = async (tile: HTMLElement) => {

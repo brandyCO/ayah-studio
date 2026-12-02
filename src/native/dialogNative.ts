@@ -7,15 +7,12 @@ const KINDS: [string, { fast?: boolean; own?: string }][] = [
   ['dialog.tasbih', { fast: true }],
   ['dialog.adhkar', { fast: true }],
   ['dialog.ob', { own: '.fg-actor' }],
-  ['dialog.fs1', { own: '.fg-actor' }],
-  // Full pages that open over a screen (screens thread): profiles, the shop, the character builder, a friend's room,
-  // the rival duel, the seven days of gifts, the season teaser. Characters stay the stage's.
+  ['dialog.fs1-wb', { own: '.fg-actor' }], // (the first screen itself is the kit's own: native/screens/firstScreen.ts)
+  // Full pages that open over a screen (screens thread): profiles, a friend's room, the rival duel, the season teaser.
+  // (The shop, the character builder and the seven days of gifts are the kit's own screens: native/screens/.)
   ['dialog.fr-page', { own: '.fg-actor' }],
-  ['dialog.sh-page', { own: '.fg-actor' }],
-  ['dialog.fb', { own: '.fg-actor' }],
   ['dialog.rm-full', { own: '.fg-actor' }],
   ['dialog.du-page', { own: '.fg-actor' }],
-  ['dialog.gw', { own: '.fg-actor' }],
   ['dialog.sn-tease', { own: '.fg-actor' }],
 ];
 const live = new Map<HTMLDialogElement, () => void>();

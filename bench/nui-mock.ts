@@ -76,7 +76,7 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
       i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') fls.forEach((f) => f({ sid: o.sid, fid: o.fid, value: i!.value, submit: true })); });
       document.body.append(i); fields.set(k, i);
     }
-    if (i.value !== (o.value ?? '')) i.value = o.value ?? '';
+    if (o.value !== undefined && i.value !== o.value) i.value = o.value;
     i.placeholder = o.hint ?? '';
     i.style.cssText = `position:fixed;left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;z-index:99;border:0;background:transparent;font:600 ${o.z ?? 15}px Nunito;color:${o.c ? cssC(o.c) : '#000'};outline:none`;
     if (o.focus) i.focus();

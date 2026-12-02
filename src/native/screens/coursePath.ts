@@ -36,7 +36,12 @@ async function topRow(tp: Taps, L: Look, c: CourseId): Promise<N> {
     svgArt(`course:${c}`, courseIcon(c), 20, 20, L.accent), svgArt('list', G.list, 18, 18, L.text),
     svgArt(lamps().n ? 'lamp-on' : 'lamp-off', lampInner(lamps().n > 0), 15, 19, '#ff000000', '0 0 24 30'), svgArt('star', STAR, 18, 18, '#ffffc83d')]);
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 5, p: [7, 10, 7, 9], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], edge: [3, L.line], ...o }, ...k);
-  const sk = streak().days;
+  const st = streak(), sk = st.days;
+  // The app's own streak flame (the one on Goals), never an emoji.
+  const fl = sk ? await import('../../ui/flame').then(({ flame, flameTier }) => {
+    const tier = flameTier(sk, st.litToday), theme = document.documentElement.dataset.theme ?? '';
+    return drawn(`flame:${tier}:${theme}:20`, () => flame(tier, 20, true), 20, 20);
+  }) : '';
   return row({ p: [safe().t + 10, 12, 8, 12], gap: 6, bg: alpha(L.bg, 0.92) },
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick'), grow: 1, fit: false },
       img(icK, 20), tx(courseName(c), 15, L.text, { wt: 900, ln: 1, grow: 1 }), tx('▾', 13, L.muted)),
@@ -44,7 +49,7 @@ async function topRow(tp: Taps, L: Look, c: CourseId): Promise<N> {
     pill({ tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
       img(lampK, 15, 19), tx(`${lamps().n}/${LAMPS}`, 14, L.text, { wt: 900 })),
     pill({ tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(wallet()) }, img(starK, 18), tx(wallet().toLocaleString(), 14, L.text, { wt: 900 })),
-    sk ? tx(`🔥${sk}`, 15, '#ffff9600', { wt: 900 }) : null);
+    sk ? row({ gap: 2, fit: true, al: 'c' }, img(fl, 20), tx(String(sk), 15, '#ffff9600', { wt: 900 })) : null);
 }
 
 /** Mounts a course's path on the phone for the route's (empty) screen element. */

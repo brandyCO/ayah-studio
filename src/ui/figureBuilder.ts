@@ -23,30 +23,31 @@ import { gesture, type Gesture } from './rig';
 import { mountKind } from './animals';
 import { animalsReact } from './animalActor';
 import './figure.css';
+import { hasPlugin } from '../native';
 
 /** The season names (the season icons' own) used on a piece's year stamp. */
-const SEASON_NAME: Partial<Record<string, string>> = { ramadan: 'ramadan', ten: 'qadr', qadr: 'qadr', fitr: 'fitr', hajj: 'hijjah', adha: 'adha' };
+export const SEASON_NAME: Partial<Record<string, string>> = { ramadan: 'ramadan', ten: 'qadr', qadr: 'qadr', fitr: 'fitr', hajj: 'hijjah', adha: 'adha' };
 
-type Tab = 'body' | 'wardrobe' | 'persona' | 'skin' | 'eyes' | 'brows' | 'mouth' | 'cheeks' | 'age' | 'hair' | 'beard' | 'head' | 'wrap' | 'outfit' | 'pattern' | 'acc' | 'glasses' | 'hold' | 'pet' | 'pose' | 'bg';
-const TABS: Tab[] = ['body', 'wardrobe', 'persona', 'skin', 'eyes', 'brows', 'mouth', 'cheeks', 'age', 'hair', 'beard', 'head', 'wrap', 'outfit', 'pattern', 'acc', 'glasses', 'hold', 'pet', 'pose', 'bg'];
+export type Tab = 'body' | 'wardrobe' | 'persona' | 'skin' | 'eyes' | 'brows' | 'mouth' | 'cheeks' | 'age' | 'hair' | 'beard' | 'head' | 'wrap' | 'outfit' | 'pattern' | 'acc' | 'glasses' | 'hold' | 'pet' | 'pose' | 'bg';
+export const TABS: Tab[] = ['body', 'wardrobe', 'persona', 'skin', 'eyes', 'brows', 'mouth', 'cheeks', 'age', 'hair', 'beard', 'head', 'wrap', 'outfit', 'pattern', 'acc', 'glasses', 'hold', 'pet', 'pose', 'bg'];
 /** Each personality's own way of being happy, shown on its tile and played on the big character (rig.ts). */
-const SIGN: Record<Persona, PoseName & Gesture> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
+export const SIGN: Record<Persona, PoseName & Gesture> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
 /** Face tabs (round 5): shown only with a face; their tiles zoom in on it. */
-const FACE = new Set<Tab>(['eyes', 'brows', 'mouth', 'cheeks', 'age']);
-const RARITY: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
+export const FACE = new Set<Tab>(['eyes', 'brows', 'mouth', 'cheeks', 'age']);
+export const RARITY: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
 /** A wardrobe piece (earned, never sold) other than the champion's outfit, which has its own rule. */
-const piece = (slot: Slot, v: number) => key(slot, v) !== PRIZE ? WARDROBE[key(slot, v)] : undefined;
+export const piece = (slot: Slot, v: number) => key(slot, v) !== PRIZE ? WARDROBE[key(slot, v)] : undefined;
 /** The colour each tab can also change. */
-const COLOUR: Partial<Record<Tab, 'hairC' | 'headC' | 'outC'>> = { hair: 'hairC', beard: 'hairC', brows: 'hairC', age: 'hairC', head: 'headC', wrap: 'headC', outfit: 'outC', pattern: 'outC' };
+export const COLOUR: Partial<Record<Tab, 'hairC' | 'headC' | 'outC'>> = { hair: 'hairC', beard: 'hairC', brows: 'hairC', age: 'hairC', head: 'headC', wrap: 'headC', outfit: 'outC', pattern: 'outC' };
 /** Tiles that show the whole character (the rest show head and shoulders). */
-const WHOLE = new Set<Tab>(['body', 'outfit', 'pattern', 'acc', 'hold', 'pet', 'pose', 'wardrobe']);
+export const WHOLE = new Set<Tab>(['body', 'outfit', 'pattern', 'acc', 'hold', 'pet', 'pose', 'wardrobe']);
 
-const key = (slot: Slot, v: number) => `${slot}:${v}`;
-const shopId = (slot: Slot, v: number) => `fg:${slot}:${v}`;
-const owned = (slot: Slot, v: number) => piece(slot, v) ? ownsPiece(key(slot, v)) : !PRICE[key(slot, v)] || shopHas(shopId(slot, v));
-const label = (slot: Slot, v: number) => rt(`fb.${slot}.${v}` as RankKey);
+export const key = (slot: Slot, v: number) => `${slot}:${v}`;
+export const shopId = (slot: Slot, v: number) => `fg:${slot}:${v}`;
+export const owned = (slot: Slot, v: number) => piece(slot, v) ? ownsPiece(key(slot, v)) : !PRICE[key(slot, v)] || shopHas(shopId(slot, v));
+export const label = (slot: Slot, v: number) => rt(`fb.${slot}.${v}` as RankKey);
 /** A pose's name: with a horse or a camel, standing beside it or riding it (owner 2026-12-01). */
-const poseLabel = (f: Fig, v: number) => (mountKind(f.pet) && f.hold !== 3 ? rt(v ? 'fb.pose.ride' : 'fb.pose.side') : label('pose', v));
+export const poseLabel = (f: Fig, v: number) => (mountKind(f.pet) && f.hold !== 3 ? rt(v ? 'fb.pose.ride' : 'fb.pose.side') : label('pose', v));
 
 function disc(f: Fig, size: number) {
   const s = h('span', { class: 'fb-disc', 'aria-hidden': 'true' });
@@ -56,6 +57,8 @@ function disc(f: Fig, size: number) {
 
 /** Opens the builder; `done` runs after the character was saved (or taken off). */
 export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void, first: Tab = 'body') {
+  // On the phone the builder is the kit's own screen, built from these same parts (docs/native.md: no page behind).
+  if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) { void import('../native/screens/builder').then((m) => m.openBuilderNative(s, done, first)); return; }
   let f: Fig = parse(s.figure) ?? { ...DEFAULT };
   let tab: Tab = first;
   const champion = (s.wins ?? 0) > 0;

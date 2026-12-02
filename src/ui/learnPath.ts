@@ -12,6 +12,7 @@ import './learnPath.css';
 import { CHUNK_SIZES, hifzAll, hifzAt, hifzNext, juzGate, juzGates, setChunk, started, surahJuz, tree, trees, type ChunkSize } from '../data/garden';
 import { CHEST_EVERY, GATE_LIGHT, chestId, chestLight, loadSimilarKeys, markSimilarSeen, pathChunk, pathOrder, pathPosition, pathSet, pathStart, reviewSteps, setPath, startQuick, takeGrowth, unitsOf, type PathCtx, type PathStep, type PathUnit, type Start } from '../data/learnPath';
 import { claimGoal, streak, todayRec } from '../data/journey';
+import { flame, flameTier } from './flame';
 import { LESSON_GOALS, goals, setGoals } from '../data/goals';
 import { strength } from '../data/pageMemory';
 import { chest } from './chest';
@@ -46,8 +47,6 @@ const SEEN = 'lpSeen';
 const seenStates = (): Record<string, string> | null => { try { const v = sessionStorage.getItem(SEEN); return v ? JSON.parse(v) as Record<string, string> : null; } catch { return null; } };
 const stepKey = (st: PathStep) => `${st.s}:${st.kind}:${st.range[0]}:${st.k ?? st.p ?? ''}`;
 const SPARKS = 10;
-/** A small flame for the START bubble (the day's streak), drawn flat like the app's flame. */
-const FLAME = '<path d="M12 2.5c.6 3.2 4.9 5.4 4.9 10.3a4.9 4.9 0 0 1-9.8 0c0-2.4 1.3-3.6 2.2-4.6.2 1.3.9 2.2 1.8 2.5-.4-3 .1-5.8.9-8.2z" fill="currentColor"/><path d="M12 11.5c.3 1.5 2.3 2.4 2.3 4.6a2.3 2.3 0 0 1-4.6 0c0-1.3.8-2 1.3-2.6.2.6.5 1 .9 1.1 0-1.2 0-2.2.1-3.1z" fill="#fff" opacity=".85"/>';
 
 const svg = (inner: string, size = 34) => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -171,7 +170,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   const startMark = (word: string, cls = '') => {
     const sk = streak();
     return h('div', { class: `lp-start${cls}`, 'aria-hidden': 'true' }, word,
-      sk.days > 0 ? h('span', { class: `lp-start-fl${sk.litToday ? '' : ' dim'}` }, svg(FLAME, 16), String(sk.days)) : '');
+      sk.days > 0 ? h('span', { class: `lp-start-fl${sk.litToday ? '' : ' dim'}` }, flame(flameTier(sk.days, sk.litToday), 16, true), String(sk.days)) : '');
   };
   const list = h('div', { class: 'lp-list' });
   const top = h('header', { class: 'lp-top' });

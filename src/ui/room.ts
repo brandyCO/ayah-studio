@@ -401,6 +401,17 @@ export function roomScreen(edit: () => void, top: HTMLElement): HTMLElement | nu
 
 /** A friend's room, view only (round 5): opened from their row on the boards. Their character sits in it and waves;
  *  a tap makes them hop. Nothing can be changed. */
+/** The room for a picture on the phone (native/screens/room.ts): the scene without its character (the phone stands the
+ *  seated character `sit` in its place: left 29 %, bottom 15 %, 23 % wide), `w` CSS px wide. */
+export function roomPicture(w: number): { scene: HTMLElement; sit: string; code: string; cups: number; night: boolean } | null {
+  const b = buildScene();
+  if (!b) return null;
+  b.scene.querySelector('.rm-actor')?.remove();
+  b.scene.style.width = `${w}px`;
+  b.scene.classList.add('rest', 'still');
+  return { scene: b.scene, sit: b.sit, code: b.code, cups: b.cups, night: b.night };
+}
+export { shareChar };
 /** A room scene to place in another page (the profile's header): yours with no `v`, else someone else's. */
 export function roomStage(v?: Visit): HTMLElement | null { return buildScene(v)?.scene ?? null; }
 

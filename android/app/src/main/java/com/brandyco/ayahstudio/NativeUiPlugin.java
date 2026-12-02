@@ -29,7 +29,9 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import androidx.activity.result.ActivityResult;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -353,8 +355,14 @@ public class NativeUiPlugin extends Plugin {
                 ViewGroup host = s.content != null ? s.content : s.root;
                 host.addView(f);
             }
-            boolean num = o.optBoolean("num", false);
-            f.setInputType(num ? InputType.TYPE_CLASS_NUMBER : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            boolean num = o.optBoolean("num", false), email = o.optBoolean("email", false);
+            int lines = o.optInt("lines", 1);
+            f.setSingleLine(lines <= 1);
+            if (lines > 1) { f.setMaxLines(Integer.MAX_VALUE); f.setGravity(android.view.Gravity.TOP | android.view.Gravity.START); }
+            else f.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+            f.setInputType(num ? InputType.TYPE_CLASS_NUMBER
+                : email ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | (lines > 1 ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
             String enter = o.optString("enter", "done");
             f.setImeOptions(("search".equals(enter) ? EditorInfo.IME_ACTION_SEARCH : "go".equals(enter) ? EditorInfo.IME_ACTION_GO : EditorInfo.IME_ACTION_DONE) | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
             f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) o.optDouble("z", 16) * dpr);
@@ -376,6 +384,35 @@ public class NativeUiPlugin extends Plugin {
             }
             call.resolve();
         });
+    }
+    /**
+     * A picture from the gallery (a screenshot for feedback): the system's own picker, then the picture shrunk to
+     * `max` px (1600) on its long side as JPEG, told back as base64 (`b64`), or nothing when the person cancels.
+     */
+    @PluginMethod public void pickImage(PluginCall call) {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_GET_CONTENT);
+        i.setType("image/*"); i.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        startActivityForResult(call, android.content.Intent.createChooser(i, null), "picked");
+    }
+    @ActivityCallback private void picked(PluginCall call, ActivityResult r) {
+        if (call == null) return;
+        android.net.Uri uri = r.getData() == null ? null : r.getData().getData();
+        if (r.getResultCode() != android.app.Activity.RESULT_OK || uri == null) { call.resolve(new JSObject()); return; }
+        final int max = call.getInt("max", 1600);
+        new Thread(() -> {
+            try (java.io.InputStream in = getContext().getContentResolver().openInputStream(uri)) {
+                Bitmap b = android.graphics.BitmapFactory.decodeStream(in);
+                if (b == null) { call.reject("no image"); return; }
+                float k = Math.min(1f, max / (float) Math.max(b.getWidth(), b.getHeight()));
+                if (k < 1f) b = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                b.compress(Bitmap.CompressFormat.JPEG, 82, out);
+                JSObject o = new JSObject();
+                o.put("b64", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP));
+                o.put("w", b.getWidth()); o.put("h", b.getHeight());
+                call.resolve(o);
+            } catch (Throwable e) { call.reject("no image"); }
+        }).start();
     }
     @PluginMethod public void fieldGone(PluginCall call) {
         final String sid = call.getString("sid"), fid = call.getString("fid");

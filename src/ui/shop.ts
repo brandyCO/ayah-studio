@@ -43,11 +43,12 @@ import { rankWeek, weekEndAt } from '../data/rankDay';
 import { actor, myFigureCode } from './actor';
 import type { Status } from '../together/ranks';
 import { backCloses } from './backCloses';
+import { hasPlugin } from '../native';
 
-type Rar = 'common' | 'cute' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'prize';
-type Sec = 'power' | 'char' | 'room' | 'look' | 'fx' | 'won' | 'season' | 'icons';
-type State = 'own' | 'buy' | 'locked';
-interface Ware {
+export type Rar = 'common' | 'cute' | 'rare' | 'epic' | 'legendary' | 'mythic' | 'prize';
+export type Sec = 'power' | 'char' | 'room' | 'look' | 'fx' | 'won' | 'season' | 'icons';
+export type State = 'own' | 'buy' | 'locked';
+export interface Ware {
   id: string; sec: Sec; name: string; rar: Rar; price?: number; for: ShopKey;
   /** Sold one week at a time (never on the stall). */
   lim?: boolean;
@@ -93,7 +94,7 @@ const svgPic = (markup: string, cls = 'sh-svg') => { const p = svgPictureFromMar
 
 /** Days until a season comes round again (0 = on now), from the Umm al-Qura calendar; −1 when unknown. */
 const seasonCache = new Map<string, number>();
-function daysUntilSeason(how: How): number {
+export function daysUntilSeason(how: How): number {
   const key = `${dayKey()}|${how}`;
   const kept = seasonCache.get(key);
   if (kept !== undefined) return kept;
@@ -187,6 +188,11 @@ const figBig = (piece: string) => (got: boolean) => {
   const wear = slot === 'outfit' || slot === 'pattern' || slot === 'head' || slot === 'acc' || slot === 'glasses';
   if (!reduced()) setTimeout(() => (got ? a.cheer(1800) : wear ? a.shy() : a.hop(0.5)), got ? 120 : 420);
   return box;
+};
+/** A part on the user's whole character, still (the phone's piece card; with `on` false: as they are now). */
+export const figStill = (piece: string, on: boolean): Node => {
+  const f = on ? figFor(piece) : parse(myFigureCode()) ?? DEFAULT;
+  return f ? svgBox(figureSvg(f, { still: true }), 'sh-svg fig') : svgBox('', 'sh-svg fig');
 };
 /** You as you are now, without the piece. */
 const figBare = () => {
@@ -383,6 +389,19 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
   async function useIcon(id: AppIconId) {
     try { localStorage.setItem('appIconPick', id); localStorage.removeItem('seasonIcon'); } catch { /* ignore */ }
     (await import('./theme')).refreshAppIcon();
+  }
+
+  // On the phone the shop is the kit's own screen, built from these same pieces (docs/native.md: no page behind).
+  if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) {
+    const load = async () => {
+      if (!(await signedIn())) return;
+      const r = await import('../together/ranks');
+      const [s, p] = await Promise.all([r.rankStatus().catch(() => null), r.myPrizes().catch(() => [])]);
+      status = s;
+      wonItems = (p ?? []).map((x) => x.item).filter((i): i is string => !!i);
+    };
+    (await import('../native/screens/shop')).openShopNative({ o, wares, load, status: () => status, week });
+    return;
   }
 
   // --- the page ---
