@@ -861,10 +861,117 @@ final class StageFlame {
     }
 }
 
+// ---------- the reward moments' light particles (StageSparks.java, src/ui/sparksCore.ts)
+final class StageSparks {
+    final class P { var x: CGFloat = 0, y: CGFloat = 0, vx: CGFloat = 0, vy: CGFloat = 0, life: CGFloat = 0, max: CGFloat = 1, size: CGFloat = 0, tw: CGFloat = 0, g: CGFloat = 0; var spr = 0; var star = false }
+    private var ps: [P] = []
+    private var sprites: [CGImage] = []
+    private let ncol: Int, lite: Bool, cap: Int
+    var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0 // the box in points (= CSS pixels)
+    private var mote = false, off = false
+    private var lastMote: Double = 0, last: Double = 0, offAt: Double = 0, offMs: CGFloat = 1
+    var bounds: CGRect { CGRect(x: x, y: y, width: w, height: h) }
+
+    init(colors: [CGColor], lite: Bool) {
+        self.lite = lite; cap = lite ? 110 : 220
+        let cols = colors.isEmpty ? [UIColor.white.cgColor] : colors
+        ncol = cols.count
+        for c in cols { sprites.append(StageSparks.sprite(c, false)); sprites.append(StageSparks.sprite(c, true)) }
+    }
+
+    private static func sprite(_ color: CGColor, _ star: Bool) -> CGImage {
+        let px: CGFloat = 64, r = px / 2
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = false
+        let img = UIGraphicsImageRenderer(size: CGSize(width: px, height: px), format: f).image { ctx in
+            let c = ctx.cgContext
+            let clear = color.copy(alpha: 0) ?? UIColor.clear.cgColor
+            let cs = CGColorSpaceCreateDeviceRGB()
+            if star {
+                let path = CGMutablePath()
+                for i in 0..<8 {
+                    let a = CGFloat(i) * .pi / 4 - .pi / 2, rad = i % 2 == 1 ? r * 0.16 : r
+                    let pt = CGPoint(x: r + rad * cos(a), y: r + rad * sin(a))
+                    if i == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
+                }
+                path.closeSubpath()
+                c.addPath(path); c.clip()
+                if let g = CGGradient(colorsSpace: cs, colors: [UIColor.white.cgColor, color, clear] as CFArray, locations: [0, 0.25, 1]) {
+                    c.drawRadialGradient(g, startCenter: CGPoint(x: r, y: r), startRadius: 0, endCenter: CGPoint(x: r, y: r), endRadius: r, options: [])
+                }
+            } else {
+                let mid = color.copy(alpha: 0.35 * color.alpha) ?? color
+                if let g = CGGradient(colorsSpace: cs, colors: [UIColor.white.cgColor, color, mid, clear] as CFArray, locations: [0, 0.2, 0.5, 1]) {
+                    c.drawRadialGradient(g, startCenter: CGPoint(x: r, y: r), startRadius: 0, endCenter: CGPoint(x: r, y: r), endRadius: r, options: [])
+                }
+            }
+        }
+        return img.cgImage!
+    }
+
+    private func rand(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + CGFloat.random(in: 0..<1) * (b - a) }
+
+    /// A burst at (bx, by), CSS pixels inside the box.
+    func burst(_ bx: CGFloat, _ by: CGFloat, _ n0: Int, _ power: CGFloat) {
+        let n = min(lite ? (n0 + 1) / 2 : n0, max(0, cap - ps.count))
+        guard n > 0 else { return }
+        for i in 0..<n {
+            let a = rand(0, .pi * 2), p = P()
+            p.star = i % 4 == 0
+            let v = rand(140, 420) * power * (p.star ? 0.8 : 1)
+            p.x = bx; p.y = by; p.vx = cos(a) * v; p.vy = sin(a) * v - rand(40, 120) * power
+            p.max = rand(1.1, 2.1); p.size = p.star ? rand(16, 28) : rand(6, 14)
+            p.spr = Int.random(in: 0..<ncol) * 2; p.tw = rand(0, 6); p.g = rand(120, 220)
+            ps.append(p)
+        }
+    }
+    func motes(_ on: Bool) { mote = on }
+    func setOff(_ ms: CGFloat, _ now: Double) { off = true; offMs = max(1, ms); offAt = now; mote = false }
+    func gone(_ now: Double) -> Bool { off && (CGFloat(now - offAt) >= offMs || ps.isEmpty) }
+
+    /// Draws a frame; true while anything is left to draw.
+    func draw(_ c: CGContext, _ now: Double) -> Bool {
+        let dt: CGFloat = last != 0 ? min(0.05, CGFloat(now - last) / 1000) : 1 / 60
+        last = now
+        if mote && now - lastMote > 140 {
+            lastMote = now
+            let p = P()
+            p.x = rand(w * 0.2, w * 0.8); p.y = h * rand(0.45, 0.62); p.vx = rand(-6, 6); p.vy = rand(-26, -14)
+            p.max = rand(2.6, 4); p.size = rand(5, 10); p.spr = Int.random(in: 0..<ncol) * 2; p.tw = rand(0, 6); p.g = -2
+            ps.append(p)
+        }
+        if ps.isEmpty { return mote }
+        let fadeAll: CGFloat = off ? 1 - StageEase.clamp(CGFloat(now - offAt) / offMs) : 1
+        c.saveGState()
+        c.clip(to: bounds)
+        c.setBlendMode(.plusLighter)
+        var i = ps.count - 1
+        while i >= 0 {
+            let p = ps[i]
+            p.life += dt
+            if p.life >= p.max { ps.remove(at: i); i -= 1; continue }
+            let drag = pow(p.star ? 0.2 : 0.12, dt)
+            p.vx *= drag
+            p.vy = p.vy * drag + p.g * dt
+            p.x += p.vx * dt; p.y += p.vy * dt
+            let k = p.life / p.max
+            let fade = k < 0.08 ? k / 0.08 : pow(1 - k, 1.4)
+            let twinkle: CGFloat = p.star ? 0.65 + 0.35 * sin(p.tw + p.life * 14) : 1
+            let sz = p.size * (p.star ? 1 - k * 0.4 : 1 - k * 0.6)
+            c.setAlpha(max(0, min(1, fade * twinkle * fadeAll)))
+            let cx = x + p.x, cy = y + p.y
+            c.draw(sprites[p.spr + (p.star ? 1 : 0)], in: CGRect(x: cx - sz / 2, y: cy - sz / 2, width: sz, height: sz))
+            i -= 1
+        }
+        c.restoreGState()
+        return !ps.isEmpty || mote
+    }
+}
+
 // ---------- the view: see-through, never touched, drawn only while something is on it
 final class StageView: UIView {
     var figures: [Int: StageBendy] = [:]
     var flames: [Int: StageFlame] = [:]
+    var sparks: [Int: StageSparks] = [:]
     var lib: [String: AnyObject] = [:]
     private var link: CADisplayLink?
     private var dirty = CGRect.null
@@ -901,6 +1008,7 @@ final class StageView: UIView {
         var r = CGRect.null
         for f in figures.values where f.placed { r = r.union(f.bounds) }
         for f in flames.values { r = r.union(f.bounds) }
+        for f in sparks.values { r = r.union(f.bounds) }
         return r
     }
     private func invalidate() {
@@ -928,6 +1036,10 @@ final class StageView: UIView {
             if f.draw(c, now) { more = true }
             if f.gone(now) { flames.removeValue(forKey: id) }
         }
+        for (id, f) in sparks {
+            if f.draw(c, now) { more = true }
+            if f.gone(now) { sparks.removeValue(forKey: id) }
+        }
         if !more { link?.isPaused = true; lastFrame = 0 }
     }
 }
@@ -950,6 +1062,8 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "flame", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "flameAt", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "flameOff", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sparks", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sparksDo", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveOpening", returnType: CAPPluginReturnPromise),
     ]
@@ -979,7 +1093,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         return CGRect(x: num(r["x"]) + o.x + inset.left, y: num(r["y"]) + o.y + inset.top, width: num(r["w"]), height: num(r["h"]))
     }
 
-    @objc func clear(_ call: CAPPluginCall) { ui(call) { s, _ in s.figures.removeAll(); s.flames.removeAll(); s.lib.removeAll() } }
+    @objc func clear(_ call: CAPPluginCall) { ui(call) { s, _ in s.figures.removeAll(); s.flames.removeAll(); s.sparks.removeAll(); s.lib.removeAll() } }
 
     @objc func actor(_ call: CAPPluginCall) {
         let id = call.getInt("id") ?? 0, scope = call.getString("scope") ?? "", bold = call.getBool("bold") ?? false
@@ -1090,6 +1204,33 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         ui(call) { s, now in
             guard let f = s.flames[id] else { return }
             if ms <= 0 { s.flames.removeValue(forKey: id) } else { f.setOff(ms, now) }
+        }
+    }
+
+    /// The reward moments' particles (src/ui/sparks.ts): their box, colours (#aarrggbb) and whether light.
+    @objc func sparks(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, lite = call.getBool("lite") ?? false
+        guard let r = call.getObject("rect") else { call.resolve(); return }
+        let cols = (call.getArray("colors") ?? []).map { stageColor($0 as? String, .white) }
+        ui(call) { s, _ in
+            let f = StageSparks(colors: cols, lite: lite)
+            let p = self.place(s, r)
+            f.x = p.minX; f.y = p.minY; f.w = p.width; f.h = p.height
+            s.sparks[id] = f
+        }
+    }
+
+    /// A burst, motes on / off, or off (fading over `ms`).
+    @objc func sparksDo(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, a = call.getString("a") ?? ""
+        let x = CGFloat(call.getDouble("x") ?? 0), y = CGFloat(call.getDouble("y") ?? 0)
+        let power = CGFloat(call.getDouble("power") ?? 1), ms = CGFloat(call.getDouble("ms") ?? 0)
+        let n = call.getInt("n") ?? 0, on = call.getBool("on") ?? false
+        ui(call) { s, now in
+            guard let f = s.sparks[id] else { return }
+            if a == "burst" { f.burst(x, y, n, power) }
+            else if a == "motes" { f.motes(on) }
+            else if a == "off" { if ms <= 0 { s.sparks.removeValue(forKey: id) } else { f.setOff(ms, now) } }
         }
     }
 
