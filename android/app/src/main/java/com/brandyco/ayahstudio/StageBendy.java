@@ -215,7 +215,13 @@ final class StageBendy {
         this.x = x; this.y = y; this.wd = w; placed = true;
         slide = dx; slideDelay = delay; slideMs = ms; slideAt = now;
     }
-    void move(float x, float y, float w) { this.x = x; this.y = y; this.wd = w; }
+    void move(float x, float y, float w) { if (gMs > 0) { gtx = x; gty = y; gtw = w; return; } this.x = x; this.y = y; this.wd = w; }
+    /** Glides to a new place and size over `ms` (a screen whose character changes place, onboarding). */
+    void glide(float x, float y, float w, float ms, long now) {
+        if (!placed || ms <= 0) { gMs = 0; move(x, y, w); return; }
+        gx = this.x; gy = this.y; gw = this.wd; gtx = x; gty = y; gtw = w; gAt = now; gMs = ms;
+    }
+    private float gx, gy, gw, gtx, gty, gtw, gMs; private long gAt;
     /** Where it may draw (its place's scrolling box, above the tab bar), null for anywhere. */
     android.graphics.RectF clip;
     /** Pinned to the page (stageAuto.ts): x, y and `clip` are in the page's own pixels, StageView moves it with the
@@ -373,6 +379,11 @@ final class StageBendy {
     /** Draws this moment; true while it should keep being drawn. */
     boolean draw(Canvas c, long now) {
         if (!placed) return false;
+        if (gMs > 0) {
+            float p = StageEase.clamp((now - gAt) / gMs), q = 1 - p, e = 1 - q * q * q * (1 - 1.6f * p);
+            x = gx + (gtx - gx) * e; y = gy + (gty - gy) * e; wd = gw + (gtw - gw) * e;
+            if (p >= 1) { gMs = 0; x = gtx; y = gty; wd = gtw; }
+        }
         if (!seen) return leaving;
         if (!ready()) return leaving;
         if (readyAt == 0) readyAt = now;

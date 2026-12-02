@@ -14,6 +14,8 @@ import { DEFAULT, encode, normalize } from './figure';
 import { h, haptic } from './dom';
 import { momentLight } from './juice';
 import { goMushaf } from './tabs';
+import { kitOn } from '../native';
+import type { GuideView } from '../native/screens/guide';
 
 // Required after onboarding (owner 2026-11-30): `guidePending` is set when onboarding ends and cleared only when the
 // tour is finished, so a reader who leaves the app mid-tour gets it again on the next start (mushaf.ts). That run has
@@ -98,7 +100,13 @@ export function startGuide(again = false) {
   const skip = h('button', { class: 'gd-skip', type: 'button' }, gdt('gd.skip'));
   skip.hidden = required;
   const root = h('div', { class: 'gd', role: 'dialog', 'aria-modal': 'true', 'aria-label': gdt('gd.label') }, dim, ...blocks, arrow, card, skip);
-  document.body.append(root);
+  // On the phone the tour is drawn by the phone above its own screens (native/screens/guide.ts); the page's overlay
+  // would lie under them.
+  const native = kitOn();
+  let nat: { paint(v: GuideView): Promise<void>; gone(): void } | null = null;
+  const natReady = native ? import('../native/screens/guide').then((m) => { nat = m.guideSurface(); }) : Promise.resolve();
+  let holeTap: (() => void) | null = null;
+  if (!native) document.body.append(root);
   document.body.classList.add('guiding');
 
   let i = -1;
@@ -109,6 +117,15 @@ export function startGuide(again = false) {
   /** The hole round the target (or none), the blockers round the hole, the arrow and the card on the other side. */
   function place() {
     const tap = !!STOPS[i]?.tap;
+    if (native) {
+      const r = target?.getBoundingClientRect();
+      void natReady.then(() => nat?.paint({
+        hole: r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, tap, code,
+        text: text.textContent ?? '', next: next.hidden ? undefined : next.textContent ?? '', skip: skip.hidden ? undefined : skip.textContent ?? '',
+        onNext: () => next.click(), onSkip: () => skip.click(), onHole: () => holeTap?.(),
+      }));
+      return;
+    }
     if (!target) {
       root.classList.add('no-hole');
       arrow.hidden = true;
@@ -168,6 +185,7 @@ export function startGuide(again = false) {
     window.removeEventListener('resize', onResize);
     document.body.classList.remove('guiding', 'tabs-up-guide');
     root.classList.add('out');
+    nat?.gone();
     setTimeout(() => root.remove(), reduced() ? 0 : 260);
     if (read && !document.body.classList.contains('mushaf-mode')) goMushaf();
   }
@@ -187,9 +205,10 @@ export function startGuide(again = false) {
       await wait(reduced() ? 30 : 280); // the bar slides up (.2 s): measured once it is in place, the whole button lit
     }
     prebuild(s.ahead);
-    target = s.on ? await find(s.on, s.optional ? 1500 : 4000) : null;
+    target = s.on ? await find(s.on, s.optional ? (native ? 400 : 1500) : 4000) : null;
     if (!open) return;
-    if (s.on && !target && s.optional) { void show(k + 1); return; }
+    // On the phone the screens are its own (no page element to light): the stop is said over the screen instead.
+    if (s.on && !target && s.optional && !native) { void show(k + 1); return; }
     target?.scrollIntoView?.({ block: 'nearest' });
     await frame();
     text.textContent = gdt(s.say, s.tap ? { tab: t(TAB_LABEL[s.tap]) } : undefined);
@@ -217,7 +236,10 @@ export function startGuide(again = false) {
           void show(k + 1);
         })();
       };
-      window.addEventListener('click', tapHandler, true);
+      if (native) {
+        const btn = target;
+        holeTap = () => { holeTap = null; btn?.click(); tapHandler?.({ target: btn } as unknown as Event); };
+      } else window.addEventListener('click', tapHandler, true);
     }
   }
   next.onclick = () => { haptic(8); void show(i + 1); };

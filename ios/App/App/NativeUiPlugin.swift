@@ -250,7 +250,7 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
     let w = n.w ?? (n.fit ? cw + p[1] + p[3] : W)
     let h = max(n.h ?? (chh + p[0] + p[2]), n.minH)
     // room a minimum height adds: a column by `jc`, a row by its children's `al` (centred by default)
-    let extra = n.h == nil ? h - (chh + p[0] + p[2]) : 0
+    let extra = h - (chh + p[0] + p[2]) // a fixed height too (an icon centred in its round button)
     if extra > 0.5 { for (i, b) in boxes.enumerated() { let k = flow[i]; let c = n.d == "r" ? (k.selfAl ?? n.al ?? "c") : n.jc; b.y += c == "c" ? extra / 2 : c == "e" ? extra : 0 } }
     for b in boxes { b.x += p[3]; b.y += p[0] }
     if rtl { for b in boxes { b.x = w - b.x - b.w } }
@@ -673,6 +673,8 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         DispatchQueue.main.async {
             guard let s = self.surfs[sid] else { call.reject("not shown"); return }
             if let ww = o["w"] { s.w = num(ww) }
+            if let hh = o["h"] { s.h = num(hh) }
+            if o["w"] != nil || o["h"] != nil, s.root.frame.size != CGSize(width: s.w, height: s.h) { s.root.frame.size = CGSize(width: s.w, height: s.h) } // a bar whose content grew takes its new size
             let body = NativeUiPlugin.tree(o, "body"), top = NativeUiPlugin.tree(o, "top"), dock = NativeUiPlugin.tree(o, "dock")
             if slide != 0, let old = s.body, let holder = old.superview, let b = body {
                 // The next card comes in from the end side (start side for -1) while the old one leaves.

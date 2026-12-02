@@ -56,7 +56,25 @@ export interface Box { x: number; y: number; w: number; h: number; kids?: Box[] 
 const P = (n: N) => n.p ?? [0, 0, 0, 0];
 
 /** Lays `n` out in `maxW` (its width when it fills); returns its frame and its children's, each from its parent's top left. */
+/** Kit rule (Marwan 2026-12-02): an icon or a word alone in a sized button, pill or circle sits in its middle, both ways,
+ *  on both phones. Applied to every tree before it is laid out or sent; a box that says where its kid goes keeps that. */
+export function centreIcons(n: N | undefined): N | undefined {
+  if (!n || (n as { _c?: 1 })._c) return n;
+  (n as { _c?: 1 })._c = 1;
+  const kids = n.kids ?? [];
+  if (n.t === 'b' && n.w != null && n.h != null && n.jc == null && n.al == null) {
+    const flow = kids.filter((k) => !k.abs);
+    if (flow.length === 1 && (flow[0].t === 'i' || flow[0].t === 'x')) {
+      n.jc = 'c'; n.al = 'c';
+      if (flow[0].t === 'x' && flow[0].ta == null) flow[0].ta = 'c';
+    }
+  }
+  for (const k of kids) centreIcons(k);
+  return n;
+}
+
 export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
+  centreIcons(n);
   if (n.t === 'x') { const s = m(n, n.w ?? maxW); return { x: 0, y: 0, w: n.w ?? s.w, h: n.h ?? s.h }; }
   if (n.t !== 'b') { const w = n.w ?? maxW; return { x: 0, y: 0, w, h: n.h ?? w }; }
   const p = P(n), g = n.gap ?? 0;
@@ -129,7 +147,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
   const w = n.w ?? (n.fit ? cw + p[1] + p[3] : W);
   const h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
   // Room a minimum height adds: a column places its children by `jc`, a row by its children's `al` (centred by default).
-  const extra = n.h == null ? h - (ch + p[0] + p[2]) : 0;
+  const extra = h - (ch + p[0] + p[2]); // (a fixed height too: an icon in a round button sits in its middle)
   if (extra > 0.5) boxes.forEach((b, i) => {
     const c = n.d === 'r' ? (flow[i].self ?? n.al ?? 'c') : n.jc;
     b.y += c === 'c' ? extra / 2 : c === 'e' ? extra : 0;
@@ -270,7 +288,16 @@ interface Plugin {
 }
 /** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
 export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
-export const Ui = registerPlugin<Plugin>('NativeUi');
+const rawUi = registerPlugin<Plugin>('NativeUi');
+const centred = <T extends { top?: N; body?: N; dock?: N }>(o: T): T => { centreIcons(o.top); centreIcons(o.body); centreIcons(o.dock); return o; };
+/** The phone's kit; every tree it is sent goes through `centreIcons` first. */
+export const Ui: Plugin = new Proxy(rawUi, {
+  get(t, k) {
+    if (k === 'show') return (o: Parameters<Plugin['show']>[0]) => t.show(centred(o));
+    if (k === 'update') return (o: Parameters<Plugin['update']>[0]) => t.update(centred(o));
+    return (t as unknown as Record<string | symbol, unknown>)[k];
+  },
+});
 export const uiOn = () => hasPlugin('NativeUi') && !(globalThis as { __noNativeUi?: boolean }).__noNativeUi;
 
 /** #rrggbb / rgb() / rgba() → #aarrggbb (transparent for none). */

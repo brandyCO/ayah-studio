@@ -168,7 +168,7 @@ async function stepNode(s: Step, tp: Taps, L: Look, c: CourseId, act: (a: Act) =
   const [fill, edge, ic] = s.state === 'done' ? [GOLD[0], GOLD[1], WHITE] : s.state === 'current' ? [hue[0], hue[1], WHITE] : [lk, le, lic];
   const glyph = await svgArt(`g:${s.k}:${s.state}:${ic}`, s.glyph, 34, 34, ic);
   const coin = colN({ w, h, r: h / 2, bg: fill, edge: [7, edge], jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label },
-    colN({ abs: [8, null, null, 14], w: 28, h: 11, r: 6, bg: alpha(WHITE, s.state === 'locked' ? 0.5 : 0.35) }),
+    s.state === 'locked' ? null : colN({ abs: [5, null, null, w * 0.3], w: w * 0.4, h: 5, r: 3, bg: alpha(WHITE, 0.3) }),
     img(glyph, 34));
   // The ring fills a quarter a round (Duolingo's levels inside a node).
   let node: N = coin;

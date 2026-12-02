@@ -626,7 +626,7 @@ enum MushafPage {
     struct Bas { var s = 0; var lineX: CGFloat = 0, lineY: CGFloat = 0, lineW: CGFloat = 0, lineH: CGFloat = 0, x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0 }
     final class Layout { var f: CGFloat = 0, lh: CGFloat = 0, height: CGFloat = 0, rowH: CGFloat = 0; var rows: [CGFloat] = []; var words: [Word] = []; var frames: [Frame] = []; var bas: [Bas] = [] }
     /// Path ops: 0 move x y, 1 line x y, 2 quad x1 y1 x y, 3 cubic x1 y1 x2 y2 x y, 4 close.
-    struct Shape { var d: [CGFloat] = []; var upm: CGFloat = 1, asc: CGFloat = 0, desc: CGFloat = 0, adv: CGFloat = 0, w: CGFloat = 1, h: CGFloat = 1 }
+    struct Shape { var d: [CGFloat] = []; var upm: CGFloat = 1, asc: CGFloat = 0, desc: CGFloat = 0, adv: CGFloat = 0, w: CGFloat = 1, h: CGFloat = 1, mx: CGFloat? = nil, my: CGFloat? = nil } // mx / my: the ink's middle (font units, y up)
     enum Line { case header(Int), basmala(Int), text([(s: Int, a: Int, glyphs: String)]) }
     struct PageData { var lines: [Line] = []; var st: [Int] = [] }
     struct Face { let font: CGFont; let upm: CGFloat, asc: CGFloat, desc: CGFloat }
@@ -668,7 +668,7 @@ enum MushafPage {
     private static func shape(_ o: [String: Any]) -> Shape {
         var s = Shape()
         s.d = ((o["d"] as? [Any]) ?? []).map { mushafNum($0) }
-        s.upm = mushafNum(o["upm"], 1); s.asc = mushafNum(o["asc"]); s.desc = mushafNum(o["desc"]); s.adv = mushafNum(o["adv"])
+        s.upm = mushafNum(o["upm"], 1); s.asc = mushafNum(o["asc"]); s.desc = mushafNum(o["desc"]); s.adv = mushafNum(o["adv"]); if o["mx"] != nil, o["my"] != nil { s.mx = mushafNum(o["mx"]); s.my = mushafNum(o["my"]) }
         s.w = mushafNum(o["w"], 1); s.h = mushafNum(o["h"], 1)
         return s
     }
@@ -755,8 +755,10 @@ enum MushafPage {
                 lineSurah = sn
                 let fw = inner - 12, fh = lh * 0.8, fx = left + 6, fy = top + (LH - fh) / 2, px = lh * 0.62
                 let nm = name(sn)
-                L.frames.append(Frame(s: sn, x: fx, y: fy, w: fw, h: fh, r: fh / 2, nameX: fx + fw / 2,
-                                      nameBase: fy + (nm.map { baselineIn(fh, px, $0.upm, $0.asc, $0.desc) } ?? fh / 2), namePx: px))
+                var fr = Frame(s: sn, x: fx, y: fy, w: fw, h: fh, r: fh / 2, nameX: fx + fw / 2,
+                               nameBase: fy + (nm.map { baselineIn(fh, px, $0.upm, $0.asc, $0.desc) } ?? fh / 2), namePx: px)
+                if let nm = nm, let mx = nm.mx, let my = nm.my { let k = px / nm.upm; fr.nameX += (nm.adv / 2 - mx) * k; fr.nameBase = fy + fh / 2 + my * k } // the ink centred
+                L.frames.append(fr)
             case .basmala(let sn):
                 let bh = lh * 0.8, bw = bh * bs.w / bs.h
                 L.bas.append(Bas(s: lineSurah != 0 ? lineSurah : sn, lineX: left, lineY: top, lineW: inner, lineH: LH,

@@ -24,6 +24,9 @@ import { sfx } from './sfx';
 import { saveWhy, tailor, WHY_IC, WHYS, type Why } from './firstSteps';
 import { stageOn } from '../native/stage';
 import { stageActor, warmFeelings, type StageActor } from '../native/stageActor';
+import { kitOn } from '../native';
+import type { ObOpt, ObView } from '../native/screens/onboard';
+import type { HifzGoalModel } from './hifzToday';
 
 type Screen = 'hi' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'heard' | 'heardSay' | 'coming' | 'done';
 const PAGES = [1, 2, 5, 10, 20] as const;
@@ -82,6 +85,7 @@ export function openOnboarding(preview = false) {
   /** The next screen this person sees from `k` in direction `dir`. */
   const step = (k: number, dir: number) => { let j = k + dir; while (j >= 0 && j < screens.length && !shown(screens[j])) j += dir; return j; };
   let hifzForm: { el: HTMLElement; promise: HTMLElement; save: () => void } | null = null;
+  let nativeHifzSave: (() => void) | null = null;
   const persist = () => preview || keepProgress({ at: Date.now(), asked, screens, i, picked: [...picked], pagesN, tasbihN, heard });
   let typing = 0;
 
@@ -177,7 +181,8 @@ export function openOnboarding(preview = false) {
   const opt = (cls: string, on: boolean, kids: (Node | string)[], onclick: () => void) =>
     h('button', { class: `ob-opt ${cls}${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick: () => { onclick(); persist(); warmNext(); } }, ...kids);
 
-  function draw(dir = 1) {
+  let draw = domDraw;
+  function domDraw(dir = 1) {
     if (!ending) persist();
     const s = screens[i];
     bar.style.width = `${Math.round(((i + 1) / screens.length) * 100)}%`;
@@ -305,6 +310,90 @@ export function openOnboarding(preview = false) {
     else if (s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard') setTimeout(() => a?.think(), 900);
   }
 
+
+  // On the phone (Marwan 2026-12-02): one native screen, one character that glides between places, words and choices
+  // sliding (native/screens/onboard.ts). The same answers, steps and saving as the page's version above.
+  let nat: { paint(): void; gone(): void } | null = null;
+  if (kitOn()) {
+    let hm: HifzGoalModel | null = null, hmLoading = false;
+    const why = () => ([...picked].length ? [...picked] : whyNow());
+    const WHY_HUE: Record<Why, string> = { read: '#ff12a594', memorise: '#ff4caf2a', understand: '#ff6c5ce7', reels: '#ffff6b4a', dhikr: '#fff59f00' };
+    const HEARD_HUE: Record<Heard, string> = { instagram: '#ffd6249f', tiktok: '#ff111111', youtube: '#ffe62117', friend: '#ffff6b4a', store: '#ff12a594', masjid: '#ff6c5ce7', search: '#ff3b82f6', other: '#ff9aa3a0' };
+    const view = (): ObView => {
+      const s = screens[i];
+      const [big] = castOf(s);
+      const v: ObView = { s, i, n: screens.length, back: canBack(), skip: s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard',
+        line: '', opts: [], go: fe('why.go'), goOff: false, ask: !big };
+      const o = (id: string, title: string, on: boolean, hue: string, x: Partial<ObOpt> = {}): ObOpt => ({ id, title, on, hue, ...x });
+      if (s === 'hi') v.line = fe('ob.hi');
+      else if (s === 'few') v.line = fe('ob.few');
+      else if (s === 'react') {
+        v.line = picked.size > 1 ? fe('ob.many') : picked.size ? fe(`ob.${[...picked][0]}` as FrontKey) : fe('ob.none');
+        if (why().includes('memorise')) v.opts = [o('path', t('tab.path'), pathMode(), WHY_HUE.memorise, { ic: 'sprout', sub: t('set.pathHelp') })];
+      } else if (s === 'why') {
+        v.line = fe('why.title'); v.hint = fe('ob.whyHint'); v.goOff = !picked.size;
+        v.opts = WHYS.map((w) => o(`w:${w}`, fe(`why.${w}` as FrontKey), picked.has(w), WHY_HUE[w], { ic: WHY_IC[w], sub: fe(`why.${w}Sub` as FrontKey) }));
+      } else if (s === 'pages') {
+        v.line = fe('ob.pages'); v.hint = fe('ob.pagesHint');
+        pagesN ??= why().includes('memorise') ? 2 : 1;
+        v.opts = PAGES.map((n) => o(`p:${n}`, goalText('pages', n), pagesN === n, '#ff12a594', { num: String(n), sub: fe('ob.min', { n: PAGE_MIN[n] }) }));
+      } else if (s === 'pagesSay') v.line = fe(`ob.p${pagesN ?? 1}` as FrontKey);
+      else if (s === 'tasbih') {
+        v.line = fe('ob.tasbih'); v.hint = fe('ob.tasbihHint'); v.goOff = tasbihN === null;
+        v.opts = TASBIH.map((n) => o(`t:${n}`, n ? fe('ob.times', { n }) : fe('ob.tasbihNone'), tasbihN === n, n ? '#fff59f00' : '#ff9aa3a0',
+          { num: n ? String(n) : '–', sub: n ? (TASBIH_MIN[n] > 1 ? fe('ob.min', { n: TASBIH_MIN[n] }) : fe('ob.underMin')) : undefined }));
+      } else if (s === 'tasbihSay') v.line = fe(`ob.t${tasbihN ?? 0}` as FrontKey);
+      else if (s === 'hifz') {
+        if (!hm && !hmLoading) { hmLoading = true; void import('./hifzToday').then(async (m) => { hm = await m.hifzGoalModel(); const h0 = hm; nativeHifzSave = () => h0.save(); hifzLine = m.hifzAskLine(); nat?.paint(); }); }
+        v.line = hifzLine || fe('ob.pages'); v.hifz = hm; v.goOff = !hm;
+      } else if (s === 'heard') {
+        v.line = fe('ob.heard'); v.goOff = heard === null;
+        v.opts = HEARD.map((x) => o(`h:${x}`, fe(`ob.h.${x}` as FrontKey), heard === x, HEARD_HUE[x], { ic: HEARD_IC[x] }));
+      } else if (s === 'heardSay') v.line = fe(`ob.hs.${heard ?? 'other'}` as FrontKey);
+      else if (s === 'coming') { v.line = fe('wg.say'); v.gifts = true; giftsOn(daysOpened()); }
+      else if (s === 'done') {
+        v.line = pagesN === null ? fe('ob.doneLater') : t('fs.paceSet', { goal: goalText('pages', goals().pages) });
+        v.go = fe('ob.start'); v.flame = true;
+        if (!account() && signInAvailable()) v.safe = fe('g1.ob');
+      }
+      return v;
+    };
+    let hifzLine = '';
+    const pick = (id: string) => {
+      const [k, val] = id.split(':');
+      if (id === 'path') setPathMode(!pathMode());
+      else if (k === 'w') { const w = val as Why; if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); nat && (onStageNat()?.hop(0.25)); } }
+      else { if (k === 'p') pagesN = Number(val); if (k === 't') tasbihN = Number(val); if (k === 'h') heard = val as Heard; sfx.pop(1); onStageNat()?.hop(0.3); }
+      persist();
+      nat?.paint();
+    };
+    let natMod: typeof import('../native/screens/onboard') | null = null;
+    const onStageNat = () => natScreen?.actor('ob');
+    let natScreen: { actor(id: string): StageActor | undefined } | null = null;
+    draw = () => { if (!ending) persist(); nat?.paint(); };
+    d.classList.add('nui-own');
+    d.replaceChildren();
+    void import('../native/screens/onboard').then((m) => {
+      natMod = m;
+      const scr = m.mountOnboard(d, {
+        code, view, pick, next: () => next(), back: () => { if (canBack()) { i = step(i, -1); draw(-1); } }, skip: () => skip.click(),
+        gifts: () => { void import('../native/screens/weekGifts').then((w) => w.openWeekGiftsNative()); },
+        hifzChanged: () => {},
+        cue: (s, a) => {
+          if (s === 'hi' || s === 'coming') a.wave(2400);
+          else if (s === 'react' || s === 'heardSay' || s === 'done') a.cheer(2000);
+          else if (s === 'pagesSay') { if ((pagesN ?? 1) >= 5) a.cheer(2000); else { a.nod(); a.hop(0.6); } }
+          else if (s === 'tasbihSay') { if ((tasbihN ?? 0) >= 300) a.cheer(2000); else if (tasbihN) a.hop(0.6); else a.nod(); }
+          else if (s === 'few') a.nod();
+          else a.think();
+        },
+      });
+      nat = scr; natScreen = scr as never;
+    });
+    void natMod;
+    d.addEventListener('close', () => { nat?.gone(); nat = null; });
+  }
+
   /** The daily goals from the answers: the nearest pace as a base, then the pages and the tasbih as said. */
   const apply = () => {
     if (pagesN === null || preview) return;
@@ -342,7 +431,7 @@ export function openOnboarding(preview = false) {
     const s = screens[i];
     if (s === 'why' && !preview) saveWhy([...picked]);
     if (s === 'tasbihSay' || s === 'tasbih') apply();
-    if (s === 'hifz') { if (!preview) hifzForm?.save(); sfx.shimmer(); }
+    if (s === 'hifz') { if (!preview) { hifzForm?.save(); (nativeHifzSave as (() => void) | null)?.(); } sfx.shimmer(); }
     if (s === 'heard' && heard && !preview) { try { localStorage.setItem('heardFrom', heard); } catch { /* private */ } mark(`ev:heard-${heard}`); }
     haptic(12);
     sfx.tick();

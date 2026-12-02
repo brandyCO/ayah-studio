@@ -34,7 +34,7 @@ final class MushafPage {
     static final class Bas { int s; float lineX, lineY, lineW, lineH, x, y, w, h; }
     static final class Layout { float f, lh, height, rowH; final List<Float> rows = new ArrayList<>(); final List<Word> words = new ArrayList<>(); final List<Frame> frames = new ArrayList<>(); final List<Bas> bas = new ArrayList<>(); }
     /** Path ops: 0 move x y, 1 line x y, 2 quad x1 y1 x y, 3 cubic x1 y1 x2 y2 x y, 4 close. */
-    static final class Shape { float[] d; float upm, asc, desc, adv, w, h; }
+    static final class Shape { float[] d; float upm, asc, desc, adv, w, h, mx = Float.NaN, my = Float.NaN; } // mx / my: the ink's middle (font units, y up)
     /** A page file: its lines (h = a surah header, b = a Bismillah, else segments [s, a, glyphs]) and each segment's
      *  first word position in its ayah (st). */
     static final class Data { final List<Object> lines = new ArrayList<>(); int[] st; }
@@ -98,7 +98,7 @@ final class MushafPage {
             JSONObject o = new JSONObject(asset(c, String.format(java.util.Locale.ROOT, "data/shapes/s%03d.json", surah)));
             s = new Shape();
             s.d = ops(o.getJSONArray("d"));
-            s.upm = (float) o.getDouble("upm"); s.asc = (float) o.getDouble("asc"); s.desc = (float) o.getDouble("desc"); s.adv = (float) o.getDouble("adv");
+            s.upm = (float) o.getDouble("upm"); s.asc = (float) o.getDouble("asc"); s.desc = (float) o.getDouble("desc"); s.adv = (float) o.getDouble("adv"); if (o.has("mx") && o.has("my")) { s.mx = (float) o.getDouble("mx"); s.my = (float) o.getDouble("my"); }
             names.put(surah, s);
             return s;
         } catch (Exception e) { return null; }
@@ -177,6 +177,7 @@ final class MushafPage {
                     Frame fr = new Frame();
                     fr.s = lineSurah; fr.x = fx; fr.y = fy; fr.w = fw; fr.h = fh; fr.r = fh / 2; fr.nameX = fx + fw / 2; fr.namePx = px;
                     fr.nameBase = fy + (nm != null ? baselineIn(fh, px, nm.upm, nm.asc, nm.desc) : fh / 2);
+                    if (nm != null && !Float.isNaN(nm.mx)) { float k = px / nm.upm; fr.nameX += (nm.adv / 2 - nm.mx) * k; fr.nameBase = fy + fh / 2 + nm.my * k; } // the ink centred
                     L.frames.add(fr);
                 } else {
                     float bh = lh * 0.8f, bw = bh * bs.w / bs.h;

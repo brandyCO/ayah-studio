@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native onboarding</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; } dialog.ob { opacity: 0; pointer-events: none; } dialog.ob::backdrop { display: none; }</style>
+<!-- The onboarding laid out by the phone's stand-in (bench/nui-mock.ts); __obNext() taps Continue -->
+<body><div id="app"></div><script type="module">
+globalThis.__nuiLog = []; await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito');
+const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
+await initI18n?.();
+(await import('/src/ui/onboard.ts')).openOnboarding(true);
+window.__ready = true;
+</script>
