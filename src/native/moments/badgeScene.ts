@@ -17,8 +17,11 @@ import * as stage from '../stage';
 import { stageActor } from '../stageActor';
 
 export interface BadgeMoment {
-  kind: 'medal' | 'rosette' | 'khatm';
+  /** A badge (medal, rosette, Khatm), or a goal's lantern / every goal's star (step, tier and icon unused). */
+  kind: 'medal' | 'rosette' | 'khatm' | 'lantern' | 'star';
   step: number; tier: BadgeTier; icon: BadgeIcon;
+  /** Lines under the words (time spent, flawless, lamps). */
+  stats?: { text: string; icon?: 'time' | 'flawless' | 'lamp' }[];
   /** The tier it had before (a tier-up breaks it first), or null. */
   oldTier: BadgeTier | null;
   kicker: string; title: string; sub: string; ok: string; lightWord: string;
@@ -32,6 +35,11 @@ export interface BadgeMoment {
 }
 
 const BADGE_PX = [250, 176, 150, 146, 146];
+const STAT_ICONS = {
+  time: '<circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M12 9v4l3 2M10 3h4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+  flawless: '<path d="M12 2l2.6 6.4L21 9l-5 4.4L17.6 20 12 16.6 6.4 20 8 13.4 3 9l6.4-.6z" fill="currentColor"/>',
+  lamp: '<path d="M12 3c2.4 2.7 3.4 4.7 3.4 6.8a3.4 3.4 0 0 1-6.8 0C8.6 7.7 9.6 5.7 12 3z" fill="currentColor"/><path d="M7 15h10l-1 6H8z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>',
+};
 const FONT = "Nunito, 'ArabicUI', system-ui, sans-serif";
 type KF = Keyframe & { translate?: string; rotate?: string; scale?: string; ry?: number };
 /** CSS timing on every segment (a CSS animation eases each keyframe gap, not the whole run). */
@@ -47,7 +55,9 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const SC = Math.min(3, window.devicePixelRatio || 1);
   const W = innerWidth, H = innerHeight, rtl = dir() === 'rtl';
   const P = rewardPalette();
-  const c = TIER_C[m.step];
+  const badge = m.kind === 'medal' || m.kind === 'rosette' || m.kind === 'khatm';
+  // A badge in its tier's metal; a lantern or a star in the theme's colours.
+  const c = badge ? TIER_C[m.step] : [P.core, P.n3, P.n2, P.deep];
   const khatm = m.kind === 'khatm';
   const tag = `${m.tier}|${m.icon}|${SC}`;
 
@@ -62,7 +72,12 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const hasLight = m.light > 0;
   const pillH = 32;
   const combo = m.combo ? text(m.combo, `800 13px ${FONT}`, P.core, 300, 0, rtl) : null;
-  const colH = S + 10 + (kick.h + 4 + ttl.h + 2 + sub.h) + (hasLight ? 10 + pillH : 0) + 10 + 14 + okH + (combo ? 10 + combo.h + 8 : 0);
+  const stats = (m.stats ?? []).map((x) => ({ ...x, t: text(x.text, `800 13px ${FONT}`, x.icon === 'flawless' ? '#3a2a00' : x.icon === 'lamp' ? '#ffd98a' : P.core, 300, 0, rtl) }));
+  const statW = (x: (typeof stats)[number]) => x.t.w + 24 + (x.icon ? 22 : 0);
+  const statRows: (typeof stats)[] = [];
+  for (const x of stats) { const r = statRows[statRows.length - 1]; if (r && r.reduce((a, y) => a + statW(y) + 8, 0) + statW(x) <= 340) r.push(x); else statRows.push([x]); }
+  const statH = 30, statsH = statRows.length ? 12 + statRows.length * statH + (statRows.length - 1) * 8 : 0;
+  const colH = S + 10 + (kick.h + 4 + ttl.h + 2 + sub.h) + (hasLight ? 10 + pillH : 0) + statsH + 10 + 14 + okH + (combo ? 10 + combo.h + 8 : 0);
   let y = Math.max(24, (H - colH) / 2);
   const sx = (W - S) / 2, sy = y;
   y += S + 10;
@@ -84,7 +99,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const raysL = s.layer({ k: 5, st: [[0, argb(c[0], 0.22)], [0.55, argb(c[1], 0.08)], [1, argb(c[1], 0)]], sp: 14, wd: 6, x: sx - S * 0.3, y: sy - S * 0.3, w: S * 1.6, h: S * 1.6, p: rootL, op: 0 });
   // cel.css bm-wash: radial-gradient(circle at 50% 42%, white, tint .55 at 40 %, clear at 75 %), sized to the farthest corner.
   const wR = Math.hypot(W / 2, H * 0.58);
-  const washL = m.step >= 3 ? s.layer({ k: 3, st: [[0, '#ffffffff'], [0.4, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0.55)], [0.75, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0)]],
+  const washL = badge && m.step >= 3 ? s.layer({ k: 3, st: [[0, '#ffffffff'], [0.4, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0.55)], [0.75, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0)]],
     cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: W / 2 - wR, y: H * 0.42 - wR, w: 2 * wR, h: 2 * wR, p: rootL, op: 0 }) : -1;
 
   // ---- the stage: every drawing a layer on the 200-unit box
@@ -114,7 +129,60 @@ async function run(m: BadgeMoment): Promise<boolean> {
     ent(l, [{ opacity: 0.9, scale: '.6' }, { opacity: 0, scale: '1.7' }], d, dl, 'ease-out');
     return cls;
   };
-  switch (m.step) {
+  let firstArt = -1;
+  /** cel.css: the lantern rises and sways, its light swells, motes drift up; the star's rings draw in and it pops. */
+  function lanternOrStar() {
+    const lantern = m.kind === 'lantern';
+    const g = lantern ? 'r="92" cx="100" cy="104"' : 'r="98" cx="100" cy="100"';
+    const burst = s.layer({ k: 3, st: lantern ? [[0, argb(P.core, 0.95)], [0.4, argb(P.n3, 0.45)], [1, argb(P.n1, 0)]] : [[0, argb(P.n3, 0.55)], [1, argb(P.n3, 0)]],
+      cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: (lantern ? 8 : 2) * U, y: (lantern ? 12 : 2) * U, w: (lantern ? 184 : 196) * U, h: (lantern ? 184 : 196) * U, p: stageL, op: 0.8 });
+    void g;
+    ent(burst, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(1.15)', offset: 0.4 }, { opacity: 0.8, transform: 'scale(1)' }], 1400, lantern ? 900 : 1100, 'ease-out');
+    if (lantern) {
+      const body = `<path d="M100 22V44" stroke="${P.n3}" stroke-width="2" stroke-linecap="round"/><path d="M86 44H114L110 54H90Z" fill="${P.deep2}"/>
+        <defs><linearGradient id="L" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${P.n1}"/><stop offset=".5" stop-color="${P.hi}"/><stop offset="1" stop-color="${P.n1}"/></linearGradient></defs>
+        <path d="M80 54C72 80 72 128 80 154H120C128 128 128 80 120 54Z" fill="url(#L)"/>
+        <path d="M91 54C86 84 86 124 91 154M109 54C114 84 114 124 109 154M100 54V154" fill="none" stroke="${P.deep}" stroke-opacity=".35" stroke-width="1.5"/>
+        <path d="M90 154H110L106 162H94Z" fill="${P.deep2}"/><path d="M100 162V178" stroke="${P.n3}" stroke-width="2" stroke-linecap="round"/>`;
+      const L = part(`lantern|${P.n1}|${P.hi}`, body, { box: [60, 16, 80, 168], ox: 0.5, oy: (104 - 16) / 168 });
+      firstArt = L;
+      ent(L, [{ opacity: 0, scale: '.15 .04' }, { opacity: 1, scale: '1.1 1.12', offset: 0.45 }, { scale: '.97 .96', offset: 0.7 }, { scale: '1', opacity: 1 }], 900, 0, 'cubic-bezier(.2, 1, .3, 1)');
+      loops.push({ l: L, kfs: seg([{ rotate: '-2deg' }, { rotate: '2deg' }, { rotate: '-2deg' }], 'ease-in-out'), d: 6000, dl: 1000, it: 0 });
+      const core = s.layer({ i: svgPic(`core|${P.core}`, 26 * U, 56 * U, '87 76 26 56', `<ellipse cx="100" cy="104" rx="13" ry="28" fill="${P.core}"/>`),
+        x: (87 - 60) * U, y: (76 - 16) * U, w: 26 * U, h: 56 * U, p: L });
+      ent(core, [{ opacity: 0.3, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.5)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], 1400, 700, 'ease-out');
+    } else {
+      const sq = (rot: number) => Array.from({ length: 4 }, (_, i) => { const a = ((i * 90 + rot) * Math.PI) / 180; return `${(100 + 74 * Math.cos(a)).toFixed(2)},${(100 + 74 * Math.sin(a)).toFixed(2)}`; }).join(' ');
+      const st = `fill="none" stroke="${P.n3}" stroke-width="2.2" stroke-linejoin="round"`;
+      const draw = (key: string, inner: string, dl: number, rot: number) => {
+        const l = part(`star|${key}|${P.n3}`, `<g ${st}>${inner}</g>`, { box: [-4, -4, 208, 208] });
+        ent(l, [{ opacity: 0, rotate: `${rot}deg`, scale: '.82' }, { opacity: 1, rotate: '0deg', scale: '1' }], 900, dl, 'ease-in-out');
+      };
+      draw('ring', '<circle cx="100" cy="100" r="86" stroke-opacity=".55"/>', 0, -40);
+      draw('sq1', `<polygon points="${sq(45)}"/>`, 150, -45);
+      draw('sq2', `<polygon points="${sq(0)}"/>`, 400, 45);
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 - Math.PI / 2;
+        const l = part(`star|ray${i}|${P.n3}`, `<line x1="${(100 + 26 * Math.cos(a)).toFixed(1)}" y1="${(100 + 26 * Math.sin(a)).toFixed(1)}" x2="${(100 + 52 * Math.cos(a)).toFixed(1)}" y2="${(100 + 52 * Math.sin(a)).toFixed(1)}" ${st} stroke-linecap="round"/>`, { box: [44, 44, 112, 112] });
+        ent(l, [{ opacity: 0, scale: '.4' }, { opacity: 1, scale: '1' }], 900, 900 + i * 50, 'ease-in-out');
+      }
+      const pts = Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8 - Math.PI / 2, r = i % 2 ? 38 : 50; return `${(100 + r * Math.cos(a)).toFixed(2)},${(100 + r * Math.sin(a)).toFixed(2)}`; }).join(' ');
+      const fill = part(`star|fill|${P.core}|${P.n3}|${P.n1}|${P.hi}`, `<defs><radialGradient id="S" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="${P.core}"/><stop offset=".55" stop-color="${P.n3}"/><stop offset="1" stop-color="${P.n1}"/></radialGradient></defs>
+        <polygon points="${pts}" fill="url(#S)" stroke="${P.hi}" stroke-width="1.5"/><circle cx="100" cy="100" r="16" fill="${P.core}"/>`, { box: [48, 48, 104, 104] });
+      firstArt = fill;
+      ent(fill, from({ opacity: 0, scale: '.3', rotate: '-22deg' }), 700, 1100, 'cubic-bezier(.2, 1.4, .4, 1)');
+    }
+    // Motes rising from the light (cel-mote: 2.2 s from their own delay).
+    const n = lantern ? 14 : 12, spread = lantern ? 46 : 60, my = lantern ? 104 : 100;
+    for (let i = 0; i < n; i++) {
+      const x = 100 + (((i * 37) % (spread * 2)) - spread), r = 1.6 + (i % 3) * 0.8;
+      const d = 0.9 + ((i * 0.13) % 0.9), rise = -70 - ((i * 23) % 60);
+      const l = s.layer({ i: svgPic(`mote|${r}|${P.n3}`, 2 * r * U, 2 * r * U, `${-r} ${-r} ${2 * r} ${2 * r}`, `<circle r="${r}" fill="${P.n3}"/>`),
+        x: (x - r) * U, y: (my - r) * U, w: 2 * r * U, h: 2 * r * U, p: stageL, op: 0 });
+      ent(l, [{ opacity: 0, translate: '0px 0px' }, { opacity: 1, offset: 0.2 }, { opacity: 0, translate: `0px ${rise}px` }], 2200, d * 1000, 'ease-out');
+    }
+  }
+  if (badge) switch (m.step) {
     case 0: {
       ent(part('glow', BM.glow(c)), from({ opacity: 0, scale: '.3' }), 700, 550, 'ease-out');
       const dust = part('dust', BM.dust(c), { op: 0, oy: 0.82 });
@@ -160,9 +228,13 @@ async function run(m: BadgeMoment): Promise<boolean> {
       ent(h2, from({ opacity: 0, scale: '.3', rotate: '-60deg' }), 800, 1000, B1);
     }
   }
+  else lanternOrStar();
   // The badge (with its drop shadow and, from Platinum, its glow), its shine kept to its own shape.
+  let badgeL = -1, shine = -1, shineDx = 0, shineDy = 0;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (badge) {
   const bpx = BADGE_PX[m.step] - (khatm ? 10 : 0), bx = (S - bpx) / 2;
-  const badgeL = s.layer({ i: pic(`bm|badge|${tag}|${bpx}`, () => badgeCanvas(m.tier, m.icon, bpx, m.step, SC)), x: bx - bpx * 0.2, y: bx - bpx * 0.2, w: bpx * 1.4, h: bpx * 1.4, p: stageL });
+  badgeL = s.layer({ i: pic(`bm|badge|${tag}|${bpx}`, () => badgeCanvas(m.tier, m.icon, bpx, m.step, SC)), x: bx - bpx * 0.2, y: bx - bpx * 0.2, w: bpx * 1.4, h: bpx * 1.4, p: stageL });
   const badgeMv: [KF[], number, number, string, boolean][] = [
     [[{ opacity: 0, translate: '0px -190px', ry: 0, scale: '.7' }, { opacity: 1, offset: 0.12 }, { translate: '0px 0px', ry: 1080, scale: '1.16 .84', offset: 0.72 },
       { scale: '.95 1.05', offset: 0.86 }, { translate: '0px 0px', ry: 1080, scale: '1', opacity: 1 }], 1050, 0, 'cubic-bezier(.35, 0, .45, 1)', true],
@@ -174,8 +246,6 @@ async function run(m: BadgeMoment): Promise<boolean> {
   ];
   const [bk, bd, bdl, be, bflip] = badgeMv[m.step];
   ent(badgeL, bk, bd, bdl, be, bflip);
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let shine = -1, shineDx = 0, shineDy = 0;
   if (!reduced) {
     const mask = s.layer({ i: pic(`bm|shape|${m.tier}|${bpx}|${SC}`, () => urlCanvas(badgeShape(m.tier), bpx, bpx, SC)), x: bpx * 0.2, y: bpx * 0.2, w: bpx, h: bpx, p: badgeL, op: 0 });
     const bw = bpx * 0.4, bh = bpx * 1.2;
@@ -193,9 +263,10 @@ async function run(m: BadgeMoment): Promise<boolean> {
         d: 2600, dl: 1300 + gd * 1000, it: 0 });
     }
   }
+  }
 
   // ---- a tier-up: the badge it had before, its cracks and its shards
-  const oldStep = m.oldTier ? m.step - 1 : -1;
+  const oldStep = badge && m.oldTier ? m.step - 1 : -1;
   let oldL = -1;
   const cracks: number[] = [], shards: { l: number; dx: number; dy: number; rot: number }[] = [];
   if (m.oldTier && oldStep >= 0) {
@@ -219,6 +290,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const kickL = word(kick, y); y += kick.h + 4;
   const ttlL = word(ttl, y); y += ttl.h + 2;
   const subL = word(sub, y); y += sub.h;
+  const statLs: [number, number][] = [];
   let pillL = -1, numL = -1, pillBox: { x: number; y: number; w: number; h: number } | null = null;
   if (hasLight) {
     y += 10;
@@ -244,6 +316,34 @@ async function run(m: BadgeMoment): Promise<boolean> {
     pics.push(g.i);
     y += pillH;
   }
+  if (statRows.length) {
+    y += 12;
+    statRows.forEach((row, ri) => {
+      const rw = row.reduce((a, x) => a + statW(x), 0) + (row.length - 1) * 8;
+      let at = (W - rw) / 2;
+      const ordered = rtl ? [...row].reverse() : row;
+      for (const x of ordered) {
+        const w = statW(x), n = stats.indexOf(x);
+        const fl = x.icon === 'flawless', col = fl ? '#3a2a00' : x.icon === 'lamp' ? '#ffd98a' : P.core;
+        const chip = s.layer({ i: pic(`bm|stat|${Math.round(w)}|${x.icon ?? ''}|${SC}`, () => drawCanvas(w + 20, statH + 20, SC, (g) => {
+          round(g, 10, 10, w, statH, statH / 2);
+          if (fl) { const gr = g.createLinearGradient(0, 10, 0, 10 + statH); gr.addColorStop(0, '#ffe28a'); gr.addColorStop(1, '#ffc83d'); g.shadowColor = '#ffc83d66'; g.shadowBlur = 18 * SC; g.fillStyle = gr; }
+          else g.fillStyle = 'rgba(255,255,255,.08)';
+          g.fill(); g.shadowBlur = 0; g.lineWidth = 1; g.strokeStyle = fl ? '#ffd65c' : 'rgba(255,255,255,.12)'; g.stroke();
+        })), x: at - 10, y: y - 10, w: w + 20, h: statH + 20, p: rootL, op: 0 });
+        let ix = 10 + 12;
+        if (x.icon) {
+          const ico = STAT_ICONS[x.icon].replace(/currentColor/g, col);
+          s.layer({ i: svgPic(`stat|${x.icon}|${col}`, 16, 16, '0 0 24 24', ico), x: rtl ? 10 + w - 12 - 16 : ix, y: 10 + (statH - 16) / 2, w: 16, h: 16, p: chip });
+          if (!rtl) ix += 22;
+        }
+        s.layer({ i: pic(x.t.key, () => x.t.draw(SC)), x: rtl ? 10 + 12 : ix, y: 10 + (statH - x.t.h) / 2, w: x.t.w, h: x.t.h, p: chip });
+        statLs.push([chip, n]);
+        at += w + 8;
+      }
+      y += statH + (ri < statRows.length - 1 ? 8 : 0);
+    });
+  }
   y += 10 + 14;
   const okX = (W - okW) / 2, okY = y;
   const okL = s.layer({ i: pic(`bm|ok|${Math.round(okW)}|${P.deep}|${SC}`, () => drawCanvas(okW + 40, okH + 40, SC, (gx) => {
@@ -268,8 +368,8 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const K = m.roll ? 0.6 : 1;
   const FLY = (has ? 380 : 360) * (m.roll ? 0.65 : 1), GATHER = 180, T = FLY + 280, BURST = FLY + GATHER;
   const up = oldL >= 0 ? 920 : 0;
-  const beat = ([900, 1000, 1150, 1450, 1250][m.step] + (khatm ? 500 : 0)) * K + up;
-  const big = m.kind !== 'medal';
+  const beat = (badge ? [900, 1000, 1150, 1450, 1250][m.step] + (khatm ? 500 : 0) : 900) * K + up;
+  const big = m.kind !== 'medal' && m.kind !== 'lantern';
 
   const skipR = s.region(null, ['skip'], 'skip', false);
   const closeR = s.region(null, [], 'ok', false, true);
@@ -331,6 +431,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
       w(ttlL, [{ opacity: 0, transform: 'translate(0px, 14px) scale(.9)' }, { opacity: 1, transform: 'translate(0px, 0px) scale(1)' }], 700, 600, B1);
       w(subL, [{ opacity: 0, transform: 'translate(0px, 10px)' }, { opacity: 1, transform: 'translate(0px, 0px)' }], 600, 800, 'ease-out');
       if (pillL >= 0) w(pillL, [{ opacity: 0, transform: 'translate(0px, 10px)' }, { opacity: 1, transform: 'translate(0px, 0px)' }], 600, 1000, 'ease-out');
+      for (const [l, n] of statLs) w(l, [{ opacity: 0, transform: 'translate(0px, 10px)' }, { opacity: 1, transform: 'translate(0px, 0px)' }], 500, 1050 + n * 180, B1);
       w(okL, [{ opacity: 0, transform: 'translate(0px, 10px)' }, { opacity: 1, transform: 'translate(0px, 0px)' }], 600, 1050, 'cubic-bezier(.2, 1.4, .4, 1)');
       if (comboL >= 0) w(comboL, [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.1)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], 500, beat - up + 120, B1);
       if (numL >= 0) { s.count(numL, 0, m.light, 900, beat + 150); s.ev(beat + 150, 'n'); }
@@ -356,10 +457,11 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const sid = stage.stageOn() ? stage.stageId() : 0;
   const spark = (x: number, yy: number, n: number, power: number) => { if (sid) stage.call('sparksDo', { id: sid, a: 'burst', x, y: yy, n, power }); };
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite,
-    colors: [...c.slice(0, 3), ...(m.step === 2 ? ['#4fd19b'] : [])].map((x) => stage.argb(x)) });
+    colors: (badge ? [...c.slice(0, 3), ...(m.step === 2 ? ['#4fd19b'] : [])] : [P.n1, P.n3, P.hi, P.core]).map((x) => stage.argb(x)) });
   const sa = m.cheers ? stageActor('cel-actor big', undefined, S * 0.4) : null;
   // cel.css `.cel-actor.big`: 40 % of the stage wide, 30 % past its end edge, 10 % below it (figure 200 × 262).
-  const aw = S * 0.4, ah = aw * 1.31, ax = rtl ? sx - S * 0.3 : sx + S * 1.3 - aw;
+  // Kept on screen on a narrow phone (8 px from the edge).
+  const aw = S * 0.4, ah = aw * 1.31, ax = rtl ? Math.max(8, sx - S * 0.3) : Math.min(W - 8 - aw, sx + S * 1.3 - aw);
   if (sa) sa.place({ x: ax + scrollX, y: sy + S * 1.1 - ah + scrollY, w: aw, h: ah });
   const timers: number[] = [];
   const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
@@ -393,12 +495,13 @@ async function run(m: BadgeMoment): Promise<boolean> {
       spark(cx, cy, big ? 90 : 60, big ? 1.15 : 0.9);
       sa?.show(0, 0, 0);
       if (up) later(up, () => warmSounds());
-      if (m.step >= 3) {
+      if (!badge) navigator.vibrate?.(m.kind === 'lantern' ? [18] : [22]);
+      if (badge && m.step >= 3) {
         later(up + 280, () => spark(cx, cy, 70 + (m.step - 3) * 50, 1.25 + (m.step - 3) * 0.2));
         if (m.step === 4) later(up + 620, () => spark(cx, cy, 60, 1.4));
       }
       if (sa) later(260 + up, () => sa.cheer(khatm ? 3400 : 2400));
-      for (const [ms, f] of tierBeats[m.step]) later(up + ms * K, f);
+      if (badge) for (const [ms, f] of tierBeats[m.step]) later(up + ms * K, f);
     } else if (n === 'crack' && oldStep >= 0) sfx.tap(0.35 + i * 0.15, Math.min(4, oldStep + 1));
     else if (n === 'break') { spark(cx, cy, 70, 1.05); sfx.pop(2); }
     else if (n === 'beat') {
@@ -409,7 +512,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
     else if (n === 'n') { for (let k = 0; k < 8; k++) later(70 + k * 105, () => sfx.tick()); }
     else if (n === 'ok') close();
   };
-  await ready([badgeL >= 0 ? s.data.layers[badgeL].i! : 0], 1500);
+  await ready([s.data.layers[badgeL >= 0 ? badgeL : firstArt].i ?? 0], 1500);
   try { played = await play(s, on); } catch { if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); sa?.hide(0, 0); return false; }
   window.addEventListener('hashchange', close);
   document.addEventListener('keydown', onKey);
