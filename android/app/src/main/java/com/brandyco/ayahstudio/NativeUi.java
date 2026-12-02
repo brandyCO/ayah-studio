@@ -223,7 +223,7 @@ public final class NativeUi {
             for (int i = 0; i < flow.size(); i++) {
                 N k = flow.get(i);
                 char al = k.self != '\0' ? k.self : n.al != '\0' ? n.al : 'x';
-                boolean fitKid = al != 'x' || k.fit;
+                boolean fitKid = al != 'x' || k.fit || n.fit;
                 N kk = k;
                 if (fitKid && k.t == 'b') { kk = k.copy(); kk.fit = true; }
                 Box s = lay(kk, inner, d, rtl);
