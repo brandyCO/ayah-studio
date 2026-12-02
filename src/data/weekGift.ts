@@ -130,6 +130,13 @@ export function giftId(): { id: string; day: string } | null {
   return { id: v.first ? `wg:0:${v.at + 1}` : `wg:${saturday()}:${v.at}`, day: today() };
 }
 
+/** This phone's furthest first-week tile and its day, when it is still in its first week (a new user who took Day 1
+ *  in the onboarding before making an account): the account made afterwards records it (weekGiftAccount.ts). */
+export function firstWeekTop(): { id: string; day: string } | null {
+  const s = load();
+  return !s.old && s.got > 0 && s.last ? { id: `wg:0:${s.got}`, day: s.last } : null;
+}
+
 /** Brings this phone's calendar in line with what the account has taken (rows from `week_gift_claims_mine`): days
  *  taken on another phone or before a reinstall show as taken here, never to be taken again. Nothing is credited
  *  here: what they held reached this account where they were taken (journey claims sync). */

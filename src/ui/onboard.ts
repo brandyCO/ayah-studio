@@ -4,7 +4,8 @@
 // the answers below; one big Continue at the bottom. What brings you here → its answer → how much each day → the
 // first goal. Saves exactly what the old sheets saved (`whyHere`, the pace, `tailor()`).
 import { coverWhileOpen } from './coverPage';
-import { giftGrid } from './weekGifts';
+import { claimToday, giftGrid } from './weekGifts';
+import { giftsOn } from '../data/weekGift';
 import { daysOpened } from '../data/reveal';
 import './onboard.css';
 import { choosePace, goals, needsPace, setGoals } from '../data/goals';
@@ -234,7 +235,14 @@ export function openOnboarding() {
     } else if (s === 'heardSay') line = fe(`ob.hs.${heard ?? 'other'}` as FrontKey);
     else if (s === 'coming') {
       line = fe('wg.say');
-      body.push(giftGrid({ small: true }));
+      // Day 1 can be taken right here (Marwan 2026-12-02): it is this phone's first week, and it goes to the account
+      // made later (weekGiftAccount.ts); signing in to an older account brings that account's own calendar instead.
+      giftsOn(daysOpened());
+      const grid = (stamp?: number): HTMLElement => giftGrid({ small: true, stamp, onClaim: (tile) => void claimToday(tile).then((got) => {
+        if (got && got !== 'taken') { const g = grid(got.day - 1); cal.replaceWith(g); cal = g; }
+      }) });
+      let cal = grid();
+      body.push(cal);
     } else if (s === 'done') {
       line = pagesN === null ? fe('ob.doneLater') : t('fs.paceSet', { goal: goalText('pages', goals().pages) });
       go.textContent = fe('ob.start');
@@ -285,9 +293,11 @@ export function openOnboarding() {
     d.classList.add('out');
     setTimeout(() => {
       d.close();
-      if (pathMode() && !location.hash.startsWith('#/learn')) location.hash = '#/learn';
+      // Path mode lands on the Learn path first, then the tour starts there (it used to be skipped).
+      const toPath = pathMode() && !location.hash.startsWith('#/learn');
+      if (toPath) location.hash = '#/learn';
       // Then the guided tour through the tabs (owner request 2026-11-30), required too: pending until it is finished.
-      else void import('./guide').then((m) => { m.markGuidePending(); setTimeout(() => m.startGuide(), 500); });
+      void import('./guide').then((m) => { m.markGuidePending(); setTimeout(() => m.startGuide(), toPath ? 1200 : 500); });
     }, reduced() ? 0 : 300);
   };
   const next = () => {
