@@ -42,11 +42,14 @@ async function open() {
 }
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; waiting.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); setTimeout(() => { if (waiting.has(i)) { waiting.delete(i); r({ timeout: true }); } }, 15000); });
 const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result?.result?.value ?? r.result?.exceptionDetails?.exception?.description ?? r; };
+const HOOK = `(() => { const C = window.Capacitor; if (!C || C.__hooked) return 'no'; C.__hooked = 1; window.__calls = []; const np = C.nativePromise.bind(C);
+  C.nativePromise = (p, m, o) => { if (p === 'NativeUi' && /^(show|hide|gone)$/.test(m)) window.__calls.push(m + ':' + (o && o.sid)); return np(p, m, o); }; return 'hooked'; })()`;
 async function step(name, expr, wait) {
   log(`=== ${name}`);
   try { if (expr) log(`  -> ${JSON.stringify(await ev(expr))}`); } catch (e) { log(`  step error: ${e}`); }
   await sleep(wait);
   try { log(`  hash ${await ev('location.hash')} · plugins NativeUi=${await ev("!!window.Capacitor?.isPluginAvailable?.('NativeUi')")}`); } catch (e) { log(`  ${e}`); }
+  try { log(`  calls ${await ev('JSON.stringify((window.__calls||[]).splice(0))')} · dialogs ${await ev("[...document.querySelectorAll('dialog[open]')].map(d=>d.className).join('|')")} · screens ${await ev("[...document.querySelectorAll('#app > *')].map(e=>e.className).join('|')")}`); } catch (e) { log(`  ${e}`); }
   shot(name.replace(/\W+/g, '-'));
 }
 await open();
@@ -54,6 +57,7 @@ await step('start', '', 1000);
 await ev(`(() => { for (const [k, v] of [['onboarded','1'],['guideSeen','1'],['tourSeen','1'],['seasonTeaser','1'],['courseNow','memorise'],['mushafAsked','1'],['comebackSeen','1']]) localStorage.setItem(k, v); location.hash = '#/learn'; location.reload(); return 'reload'; })()`);
 await sleep(15000);
 await open();
+log(`  ${await ev(HOOK)}`);
 await step('learn memorise', "location.hash = '#/learn'", 8000);
 await step('tap course chip', "(() => { const c = document.querySelector('.cp-chip'); if (c) c.click(); return 'chip ' + !!c; })()", 8000);
 await step('back', 'history.back()', 6000);
