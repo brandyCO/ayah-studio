@@ -87,7 +87,7 @@ public class ShellBar extends View {
             if (b == null) continue;
             // Press: down to .95 in 100 ms, back up on the spring in 200 ms.
             float pt = clamp((t - pressAt[i]) / (down[i] ? 100f : 220f));
-            float to = down[i] ? 0.05f : 0;
+            float to = down[i] ? 0.12f : 0; // a chunky press (owner 2026-12-02, Duolingo-style bar)
             press[i] = pressFrom[i] + (to - pressFrom[i]) * (down[i] ? easeOut(pt) : spring(pt));
             if (pt < 1) more = true;
             float sx = 1 - press[i], sy = 1 - press[i], ty = 0;

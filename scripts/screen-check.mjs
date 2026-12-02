@@ -22,7 +22,7 @@ function undialog() {
   }
 }
 // What lies over the page: the app's views (kit surfaces, the stage, the opening's cover) with their visibility.
-const views = (name) => { try { writeFileSync(`${OUT}/${name}-views.txt`, sh(`adb shell dumpsys activity top | sed -n '/View Hierarchy/,/Looper/p' | head -120`)); } catch { /* none */ } };
+const views = (name) => { try { writeFileSync(`${OUT}/${name}-views.txt`, sh(`adb shell dumpsys activity top | awk '/ACTIVITY com.brandyco/{on=1} on' | sed -n '/View Hierarchy/,/Looper/p' | head -80`)); } catch { /* none */ } };
 const shot = (name) => { undialog(); writeFileSync(`${OUT}/${name}.png`, execSync('adb exec-out screencap -p')); views(name); };
 
 async function connect() {
@@ -89,5 +89,5 @@ for (const s of screens) {
   log(`state ${info}`);
   shot(`${String(i++).padStart(2, '0')}-${s.replace('/', '-')}`);
 }
-try { writeFileSync(`${OUT}/logcat.txt`, sh(`adb logcat -d | grep -E "NativeUi|Capacitor|chromium|AndroidRuntime|FATAL|Exception" | tail -400`)); } catch { /* none */ }
+try { writeFileSync(`${OUT}/logcat.txt`, sh(`adb logcat -d | grep -E "AyahOpening|Stage|NativeUi|AndroidRuntime|FATAL|Exception|chromium" | grep -v "Capacitor/Console\\|Capacitor/Plugin\\|Capacitor:" | tail -400`)); } catch { /* none */ }
 process.exit(0);
