@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native first screen</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- The first screen laid out by the phone's stand-in (bench/nui-mock.ts): ?step=sign -->
+<body><div id="app"></div><script type="module">
+await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito');
+const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
+await initI18n?.();
+await import('/src/ui/firstScreen.css');
+const d = document.createElement('dialog'); d.className = 'fs1'; document.body.append(d);
+const fs = await import('/src/ui/firstScreen.ts');
+(await import('/src/native/screens/firstScreen.ts')).mountFirst(d, { start() {}, async signIn() {}, hero: () => fs.heroForBench(), googleG: () => document.createElement('span') });
+window.__ready = true;
+</script>

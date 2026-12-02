@@ -1,0 +1,356 @@
+// The Ranks moments as the phone's own scenes, built from their data (docs/native.md: a moment is a scene built from
+// its data, never read from a hidden web moment): Monday's reveal (last week's emblem waits while the place counts
+// down and the points up, then lifts away as the new one blooms in, sinks as the new one settles, or pulses with
+// rings when staying) and the players passed (your row glides up the ladder past theirs). The layout is cel.css and
+// ranks.css (.rkm-*) written out as numbers; the emblems and avatars are drawn from their own SVG. The page plays only
+// the sounds, the sparks (Stage) and the characters' feelings.
+import { sfx } from '../../ui/sfx';
+import { holdPage, momentLight } from '../../ui/juice';
+import { rewardPalette, rgba } from '../../ui/theme';
+import { avatarSvg, TIER_RING } from '../../ui/rankAvatars';
+import { tierEmblem } from '../../ui/rankMoment';
+import { dir } from '../../i18n';
+import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
+import * as stage from '../stage';
+import { stageActor, type StageActor } from '../stageActor';
+import { FONT, measure, mixHex, round, svgCanvas, text, type Txt } from './draw';
+
+interface Common { ok: string; colors: string[] }
+export interface RankWeekData extends Common {
+  kind: 'week';
+  dir: 'up' | 'down' | 'stay';
+  tier: number; tierNow: number;
+  place: number; size: number; score: number;
+  me: { avatar: number | null; figure: string | null; name: string };
+  words: { kick: string; of: string; pts: string; title: string; sub: string };
+}
+export interface RankPassedRow { name: string; avatar: number | null; figure: string | null; tier: number; me: boolean }
+export interface RankPassedData extends Common {
+  kind: 'passed';
+  /** The players passed (top first), then you. */
+  rows: RankPassedRow[];
+  /** Both characters under the ladder (yours, the first one passed), or null. */
+  duo: { me: string; them: string } | null;
+  words: { kick: string; title: string; sub: string; you: string };
+}
+export type RankData = RankWeekData | RankPassedData;
+
+/** Plays it; false when the phone could not (nothing is shown then). Resolves when closed. */
+export async function playRankScene(d: RankData): Promise<boolean> {
+  try { return await run(d); } catch (e) { console.warn('[w] rank moment', e); return false; }
+}
+
+const vib = (p: number[]) => { try { navigator.vibrate?.(p); } catch { /* */ } };
+
+async function run(d: RankData): Promise<boolean> {
+  const SC = Math.min(3, window.devicePixelRatio || 1);
+  const W = innerWidth, H = innerHeight, rtl = dir() === 'rtl';
+  const P = rewardPalette();
+  const night = `hsl(${P.hue} 55% 13%)`, night3 = `hsl(${P.hue} 35% 4%)`;
+  // color-mix(in srgb, var(--rw-hi) 60%, #bbb): the stat labels and the line.
+  const soft = mixHex(P.hi, '#bbbbbb', 0.4), subCol = soft;
+  const pics: number[] = [];
+  const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null) => { const i = want(key, make); pics.push(i); return i; };
+  const tpic = (t: Txt) => pic(t.key, () => t.draw(SC));
+  const avatarPic = (i: number | null, figure: string | null, tier: number, px: number) => pic(`rk-av|${i}|${figure}|${tier}|${px}|${SC}`, () => svgCanvas(px, px, '1 1 38 38',
+    `<defs><clipPath id="c"><circle cx="20" cy="20" r="17"/></clipPath></defs><circle cx="20" cy="20" r="17" fill="rgba(255,255,255,.12)"/>`
+    + `<g clip-path="url(#c)">${avatarSvg(i, figure)}</g><circle cx="20" cy="20" r="17.6" fill="none" stroke="${TIER_RING[Math.max(0, Math.min(4, tier))]}" stroke-width="2"/>`, SC));
+
+  // The shared words: kicker, title, line, Continue (cel.css).
+  const kickT = text(d.words.kick.toUpperCase(), `700 12px ${FONT}`, P.n3, Math.min(340, W - 32), 0.12, rtl);
+  const titleT = text(d.words.title, `800 26px ${FONT}`, '#f5f3f7', Math.min(340, W - 32), 0, rtl);
+  const subT = text(d.words.sub, `400 13px ${FONT}`, subCol, Math.min(340, W - 32), 0, rtl);
+  const okT = text(d.ok, `700 15px ${FONT}`, '#ffffff', W - 80, 0, rtl);
+  const okW = Math.max(180, okT.w + 44), okH = okT.h + 24;
+
+  const s = new Scene(W, H);
+  const bg = s.layer({ k: 1, c: argb(night3), x: 0, y: 0, w: W, h: H });
+  s.layer({ k: 3, st: [[0, argb(night)], [1, argb(night3)]], cx: 0.5, cy: 0.4, rx: 0.9, ry: 0.6, x: 0, y: 0, w: W, h: H, p: bg });
+  const at = (t: Txt, x: number, y: number, p = -1, op = 0) => s.layer({ i: tpic(t), x, y, w: t.w, h: t.h, p, op });
+  const okLayer = (x: number, y: number) => {
+    const l = s.layer({ i: pic(`rk-ok|${Math.round(okW)}|${P.deep}|${SC}`, () => drawCanvas(okW + 40, okH + 40, SC, (g) => {
+      g.shadowColor = rgba(P.n3, 0.6); g.shadowBlur = 22 * SC; g.shadowOffsetY = 8 * SC;
+      round(g, 20, 20, okW, okH, okH / 2);
+      const gr = g.createLinearGradient(20, 0, 20 + okW, okH);
+      gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); g.fillStyle = gr; g.fill();
+    })), x: x - 20, y: y - 20, w: okW + 40, h: okH + 40, op: 0 });
+    s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: l });
+    return l;
+  };
+  const rise = (l: number, dl: number, d = 500, title = false) => s.anim(l, title
+    ? [{ opacity: 0, transform: 'translateY(14px) scale(.9)' }, { opacity: 1, transform: 'none' }]
+    : [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { d, dl, easing: title ? 'cubic-bezier(.2, 1.3, .4, 1)' : 'ease-out', fill: 'backwards' });
+
+  const sid = stage.stageOn() ? stage.stageId() : 0;
+  const spark = (x: number, y: number, n: number, power: number) => { if (sid) stage.call('sparksDo', { id: sid, a: 'burst', x, y, n, power }); };
+  const evs: Record<string, () => void> = {};
+  const actors: StageActor[] = [];
+  let closeAt = 900, okR = { x: 0, y: 0 };
+
+  if (d.kind === 'week') {
+    // ---- the column: the stage (min(64vw, 240) square), the words, Continue; centred like .cel
+    const S = Math.min(W * 0.64, 240);
+    const tc = TIER_RING[d.tierNow], tf = TIER_RING[d.tier];
+    const numFont = `700 28px ${FONT}`;
+    const labFont = `400 12px ${FONT}`;
+    const countPts = d.score < 1000;
+    const placeLab = text(d.words.of, labFont, soft, 140, 0, rtl);
+    const ptsLab = text(d.words.pts, labFont, soft, 140, 0, rtl);
+    measure.font = numFont;
+    const placeW = measure.measureText(`#${d.size}`).width, ptsStr = d.score.toLocaleString();
+    const ptsW = measure.measureText(ptsStr).width;
+    const numH = 31;
+    const colW = [Math.max(placeW, placeLab.w), Math.max(ptsW, ptsLab.w)];
+    const statsW = colW[0] + 22 + colW[1], statsH = numH + placeLab.h;
+    const nameT = text(d.me.name, `600 13px ${FONT}`, '#ffffff', Math.min(240, W - 80), 0, rtl);
+    const pillW = 4 + 30 + 8 + nameT.w + 12, pillH = 38;
+    const total = S + 8 + 10 + kickT.h + 8 + statsH + 2 + 6 + titleT.h + 2 + subT.h + 10 + pillH + 10 + 14 + okH;
+    let y = Math.max(24, (H - total) / 2);
+    const stX = (W - S) / 2, stY = y; y += S + 8 + 10;
+    const kickY = y; y += kickT.h + 8;
+    const statsY = y; y += statsH + 2 + 6;
+    const titleY = y; y += titleT.h + 2;
+    const subY = y; y += subT.h + 10;
+    const pillY = y; y += pillH + 10 + 14;
+    okR = { x: (W - okW) / 2, y: Math.min(y, H - 24 - okH) };
+
+    // ---- the stage
+    const st = s.layer({ k: 1, c: '#00000000', x: stX, y: stY, w: S, h: S });
+    const E = S * 0.72, ex = (S - E) / 2;
+    const emb = (n: number) => pic(`rk-em|${n}|${Math.round(E)}|${SC}`, () => svgCanvas(E, E, '0 0 100 100', tierEmblem(n).innerHTML, SC));
+    const glowOf = (col: string) => s.layer({ k: 3, st: [[0, argb(col, 0.55)], [0.45, argb(col, 0.25)], [0.7, argb(col, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
+      x: ex - E * 0.25, y: ex - E * 0.25, w: E * 1.5, h: E * 1.5, p: st, op: 0 });
+    const rays = s.layer({ k: 5, c: argb(tc, 0.3), sp: 22, wd: 6, st: [[0, '#ff000000'], [0.21, '#ff000000'], [0.707, '#00000000']], x: -0.3 * S, y: -0.3 * S, w: 1.6 * S, h: 1.6 * S, p: st, op: 0 });
+    const RW = S * 0.8;
+    const ring = s.layer({ i: pic(`rk-ring|${tc}|${Math.round(RW)}|${SC}`, () => drawCanvas(RW, RW, SC, (g) => {
+      g.strokeStyle = tc; g.lineWidth = 2;
+      g.beginPath(); g.arc(RW / 2, RW / 2, RW / 2 - 1, 0, Math.PI * 2); g.stroke();
+    })), x: (S - RW) / 2, y: (S - RW) / 2, w: RW, h: RW, p: st, op: 0 });
+    const BL = S * 1.5;
+    const bloom = s.layer({ k: 3, st: [[0, argb('#fff7e0', 0.85)], [0.3, argb(tc, 0.4)], [0.65, argb(tc, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: (S - BL) / 2, y: (S - BL) / 2, w: BL, h: BL, p: st, op: 0 });
+    const stay = d.dir === 'stay';
+    const gFrom = stay ? -1 : glowOf(tf);
+    const from = stay ? -1 : s.layer({ i: emb(d.tier), x: ex, y: ex, w: E, h: E, p: st, op: 0 });
+    const gTo = glowOf(tc);
+    const to = s.layer({ i: emb(d.tierNow), x: ex, y: ex, w: E, h: E, p: st, op: 0 });
+    let arrow = -1;
+    if (!stay) {
+      const col = d.dir === 'down' ? mixHex(tf, '#bbbbbb', 0.4) : tc;
+      const aT = text(d.dir === 'down' ? '▼' : '▲', `800 30px ${FONT}`, col, 60, 0, false);
+      arrow = at(aT, (S - aT.w) / 2, d.dir === 'down' ? S * 1.06 - aT.h : -0.06 * S, st);
+    }
+
+    // ---- the words
+    const kick = at(kickT, (W - kickT.w) / 2, kickY);
+    const stats = s.layer({ k: 1, c: '#00000000', x: (W - statsW) / 2, y: statsY, w: statsW, h: statsH, op: 0 });
+    const colX = rtl ? [colW[1] + 22, 0] : [0, colW[0] + 22];
+    measure.font = numFont;
+    const gw = Math.ceil(Math.max(measure.measureText('0').width, measure.measureText('#').width) + 1);
+    const strip = pic(`rk-gl|${numFont}|${SC}`, () => drawCanvas(gw * 11, numH, SC, (g) => {
+      g.font = numFont; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      '0123456789#'.split('').forEach((ch, j) => g.fillText(ch, gw * j + gw / 2, numH / 2 + 1));
+    }));
+    const placeN = s.layer({ k: 2, i: strip, gw, al: 1, pre: 1, v: d.size, x: colX[0] + colW[0] / 2 - (placeW + 40) / 2, y: 0, w: placeW + 40, h: numH, p: stats });
+    const ptsN = countPts
+      ? s.layer({ k: 2, i: strip, gw, al: 1, pre: 0, v: 0, x: colX[1] + colW[1] / 2 - (ptsW + 40) / 2, y: 0, w: ptsW + 40, h: numH, p: stats })
+      : at(text(ptsStr, numFont, '#ffffff', 200, 0, false), colX[1] + (colW[1] - ptsW) / 2 - 2, 0, stats, 1);
+    at(placeLab, colX[0] + (colW[0] - placeLab.w) / 2, numH, stats, 1);
+    at(ptsLab, colX[1] + (colW[1] - ptsLab.w) / 2, numH, stats, 1);
+    const title = at(titleT, (W - titleT.w) / 2, titleY);
+    const sub = at(subT, (W - subT.w) / 2, subY);
+    // You: the pill with your avatar and name (.rkm-me).
+    const pill = s.layer({ i: pic(`rk-pill|${Math.round(pillW)}|${SC}`, () => drawCanvas(pillW, pillH, SC, (g) => {
+      round(g, 0, 0, pillW, pillH, pillH / 2); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill();
+    })), x: (W - pillW) / 2, y: pillY, w: pillW, h: pillH, op: 0 });
+    s.layer({ i: avatarPic(d.me.avatar, d.me.figure, d.tierNow, 30), x: rtl ? pillW - 34 : 4, y: 4, w: 30, h: 30, p: pill });
+    at(nameT, rtl ? 12 : 42, (pillH - nameT.h) / 2, pill, 1);
+    const okL = okLayer(okR.x, okR.y);
+    const okBtn = s.region([okR.x - 4, okR.y - 4, okW + 8, okH + 8], [], 'ok', false, true);
+    const anywhere = s.region(null, [], 'ok', false, true);
+    const lift = E;
+    closeAt = 2400;
+
+    s.cue('in', () => {
+      s.anim(bg, [{ opacity: 0 }, { opacity: 1 }], { d: 300, easing: 'ease-out' });
+      const wait = (l: number) => s.anim(l, [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 1, transform: 'scale(1.04)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], { d: 1300, easing: 'ease-out' });
+      if (stay) { wait(to); wait(gTo); } else { wait(from); wait(gFrom); }
+      rise(kick, 500); rise(stats, 200); rise(title, 1550, 700, true); rise(sub, 1750); rise(pill, 1950); rise(okL, 2200);
+      s.count(placeN, d.size, d.place, 900, 250);
+      if (countPts) s.count(ptsN, 0, d.score, 900, 250);
+      s.ev(1150, 'counted');
+      s.at(1150, () => s.anim(stats, [{ scale: '1' }, { scale: '1.08', offset: 0.4 }, { scale: '1' }], { d: 320, easing: 'ease-out' }));
+      s.hap(0, [8]);
+      s.tap(2200, okBtn, true);
+      s.tap(closeAt, anywhere, true);
+      s.at(1300, () => {
+        s.ev(0, 'go');
+        if (d.dir === 'up') {
+          s.anim(from, [{ opacity: 1, transform: 'none' }, { transform: 'scale(1.06)', offset: 0.3 }, { opacity: 0, transform: `translateY(${-0.46 * lift}px) scale(.5)` }], { d: 700, easing: 'cubic-bezier(.5, 0, .7, .4)' });
+          s.anim(gFrom, [{ opacity: 1 }, { opacity: 0 }], { d: 600 });
+          const bloomIn = [{ opacity: 0, transform: `translateY(${0.3 * lift}px) scale(.3)` }, { opacity: 1, transform: `translateY(${-0.03 * lift}px) scale(1.12)`, offset: 0.6 }, { opacity: 1, transform: 'none' }];
+          s.anim(to, bloomIn, { d: 1000, dl: 350, easing: 'cubic-bezier(.2, 1.4, .4, 1)', fill: 'backwards' });
+          s.anim(gTo, bloomIn, { d: 1000, dl: 350, easing: 'cubic-bezier(.2, 1.4, .4, 1)', fill: 'backwards' });
+          s.anim(rays, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 0.9, transform: 'scale(1)' }], { d: 1200, dl: 400, easing: 'ease-out', fill: 'backwards' });
+          s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { d: 30000, it: 0, easing: 'linear' });
+          s.anim(arrow, [{ opacity: 0, transform: 'translateY(60px) scale(.6)' }, { opacity: 1, offset: 0.4 }, { opacity: 1, transform: 'translateY(-8px) scale(1)' }], { d: 1100, dl: 200, easing: 'ease-out', fill: 'backwards' });
+          s.anim(bloom, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.15)' }], { d: 1300, easing: 'ease-out' });
+          s.ev(350, 'motes');
+        } else if (d.dir === 'down') {
+          s.anim(from, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateY(${0.26 * lift}px) scale(.82)` }], { d: 900, easing: 'ease-in' });
+          s.anim(gFrom, [{ opacity: 1 }, { opacity: 0 }], { d: 700 });
+          const settle = [{ opacity: 0, transform: `translateY(${-0.22 * lift}px) scale(.9)` }, { opacity: 1, transform: 'none' }];
+          s.anim(to, settle, { d: 1100, dl: 500, easing: 'cubic-bezier(.2, .9, .3, 1)', fill: 'backwards' });
+          s.anim(gTo, settle, { d: 1100, dl: 500, easing: 'cubic-bezier(.2, .9, .3, 1)', fill: 'backwards' });
+          s.anim(arrow, [{ opacity: 0, transform: 'translateY(-20px)' }, { opacity: 0.8, offset: 0.4 }, { opacity: 0, transform: 'translateY(16px)' }], { d: 1200, easing: 'ease-in-out' });
+          s.hap(0, [10]);
+        } else {
+          s.anim(ring, [{ opacity: 0.9, transform: 'scale(.85)' }, { opacity: 0, transform: 'scale(1.5)' }], { d: 1600, it: 2, easing: 'ease-out' });
+          s.anim(gTo, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1.35)', offset: 0.5 }, { opacity: 1, transform: 'scale(1)' }], { d: 1600, easing: 'ease-in-out' });
+          s.anim(bloom, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 0.6, transform: 'scale(.9)', offset: 0.4 }, { opacity: 0, transform: 'scale(1.1)' }], { d: 1100, easing: 'ease-out' });
+        }
+      });
+    });
+    // Your character watches beside the emblem (.rkm-actor: start -24 %, bottom -8 %, 40 % wide).
+    const aw = S * 0.4, ah = aw * 262 / 200;
+    const me = stageActor('rkm-actor', d.me.figure, aw);
+    if (me) { me.place({ x: (rtl ? stX + S * 1.24 - aw : stX - S * 0.24) + scrollX, y: stY + S * 1.08 - ah + scrollY, w: aw, h: ah }); actors.push(me); }
+    const cx = stX + S / 2, cy = stY + S / 2;
+    evs.counted = () => sfx.tick();
+    evs.go = () => {
+      if (d.dir === 'up') { spark(cx, cy, 70, 1.05); sfx.open(); me?.proud(); }
+      else if (d.dir === 'stay') { spark(cx, cy, 28, 0.6); sfx.pop(2); me?.happy(); me?.face('proud', 1800); }
+      else { vib([10]); me?.encourage(); }
+    };
+    evs.motes = () => { if (sid) stage.call('sparksDo', { id: sid, a: 'motes', on: true }); sfx.shimmer(); };
+  } else {
+    // ---- the ladder (.rkm-ladder: rows 52 tall, 8 apart; min(86vw, 320) wide), the duo, the words
+    const LW = Math.min(W * 0.86, 320);
+    const n = d.rows.length, k = n - 1, ROW = 60, RH = 52;
+    const ladH = n * RH + (n - 1) * 8;
+    const duoH = d.duo ? 14 + 92 * 262 / 200 : 0;
+    const total = ladH + duoH + 10 + kickT.h + 4 + titleT.h + 2 + subT.h + 10 + 14 + okH;
+    let y = Math.max(24, (H - total) / 2);
+    const lx = (W - LW) / 2, ly = y; y += ladH;
+    const duoY = y + 14; y += duoH + 10;
+    const kickY = y; y += kickT.h + 4;
+    const titleY = y; y += titleT.h + 2;
+    const subY = y; y += subT.h + 10 + 14;
+    okR = { x: (W - okW) / 2, y: Math.min(y, H - 24 - okH) };
+
+    const nameFont = `600 15px ${FONT}`;
+    const fit = (s0: string, max: number) => {
+      measure.font = nameFont;
+      if (measure.measureText(s0).width <= max) return s0;
+      let t = s0;
+      while (t.length > 1 && measure.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+      return `${t.trimEnd()}…`;
+    };
+    const rowL = d.rows.map((r, i) => {
+      const hold = s.layer({ k: 1, c: '#00000000', x: lx, y: ly + i * (RH + 8), w: LW, h: RH });
+      const bgP = pic(`rk-row|${r.me ? P.n3 : ''}|${Math.round(LW)}|${SC}`, () => drawCanvas(LW + 48, RH + 48, SC, (g) => {
+        round(g, 24.5, 24.5, LW - 1, RH - 1, 16);
+        if (r.me) { g.shadowColor = rgba(P.n3, 0.35); g.shadowBlur = 24 * SC; g.fillStyle = rgba(P.n3, 0.3); }
+        else g.fillStyle = 'rgba(255,255,255,.07)';
+        g.fill();
+        g.shadowColor = 'transparent';
+        g.lineWidth = 1; g.strokeStyle = r.me ? rgba(P.n3, 0.6) : 'rgba(255,255,255,.08)'; g.stroke();
+      }));
+      const l = s.layer({ i: bgP, x: -24, y: -24, w: LW + 48, h: RH + 48, p: hold, op: 0 });
+      const av = 34, ax = rtl ? 24 + LW - 9 - av : 24 + 9;
+      s.layer({ i: avatarPic(r.avatar, r.figure, r.tier, av), x: ax, y: 24 + (RH - av) / 2, w: av, h: av, p: l });
+      const youT = r.me ? text(d.words.you, `700 11px ${FONT}`, '#ffffff', 80, 0, rtl) : null;
+      const youW = youT ? youT.w + 12 : 0;
+      const arrT = text(r.me ? '▲' : '▼', `800 13px ${FONT}`, r.me ? '#4ade80' : '#f87171', 30, 0, false);
+      const nameMax = LW - 9 - av - 10 - 14 - arrT.w - 10 - (youW ? youW + 6 : 0);
+      const nameT = text(fit(r.name, nameMax), nameFont, '#ffffff', nameMax + 8, 0, rtl);
+      const nx = rtl ? ax - 10 - nameT.w : ax + av + 10;
+      at(nameT, nx, 24 + (RH - nameT.h) / 2, l, 1);
+      if (youT) {
+        const yx = rtl ? nx - 6 - youW : nx + nameT.w + 6, yh = youT.h + 2;
+        const yl = s.layer({ i: pic(`rk-you|${Math.round(youW)}|${SC}`, () => drawCanvas(youW, yh, SC, (g) => {
+          round(g, 0, 0, youW, yh, yh / 2); g.fillStyle = P.deep; g.fill();
+        })), x: yx, y: 24 + (RH - yh) / 2, w: youW, h: yh, p: l });
+        at(youT, 6, 1, yl, 1);
+      }
+      const arr = at(arrT, rtl ? 24 + 14 : 24 + LW - 14 - arrT.w, 24 + (RH - arrT.h) / 2, l, 0);
+      return { hold, l, arr };
+    });
+    const kick = at(kickT, (W - kickT.w) / 2, kickY);
+    const title = at(titleT, (W - titleT.w) / 2, titleY);
+    const sub = at(subT, (W - subT.w) / 2, subY);
+    const okL = okLayer(okR.x, okR.y);
+    const okBtn = s.region([okR.x - 4, okR.y - 4, okW + 8, okH + 8], [], 'ok', false, true);
+    const anywhere = s.region(null, [], 'ok', false, true);
+    const mine = rowL[rowL.length - 1];
+    const T = 260;
+    closeAt = 900;
+    s.cue('in', () => {
+      s.anim(bg, [{ opacity: 0 }, { opacity: 1 }], { d: 300, easing: 'ease-out' });
+      rowL.forEach(({ l }, i) => s.anim(l, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { d: 280, dl: i * 40, easing: 'ease-out', fill: 'backwards' }));
+      rise(kick, 100, 350); rise(title, 450, 500, true); rise(sub, 600, 400); rise(okL, 750, 350);
+      s.tap(750, okBtn, true);
+      s.tap(closeAt, anywhere, true);
+      s.at(T, () => {
+        s.ev(0, 'go');
+        rowL.slice(0, -1).forEach(({ hold }) => s.anim(hold, [{ transform: 'translateY(0px)' }, { transform: `translateY(${ROW}px)` }], { d: 380, dl: 120, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'backwards' }));
+        s.anim(mine.hold, [{ transform: 'translateY(0px) scale(1)' }, { transform: `translateY(${-ROW * k}px) scale(1.04)` }], { d: 520, easing: 'cubic-bezier(.45, -0.15, .25, 1.25)' });
+        for (const r of rowL) s.anim(r.arr, [{ opacity: 0 }, { opacity: 1 }], { d: 200, dl: 450, fill: 'backwards' });
+        for (let j = 0; j < k; j++) s.ev(120 + j * 90, 'tick');
+        s.ev(480 + k * 60, 'landed');
+        s.at(480 + k * 60, () => s.anim(mine.l, [{ scale: '1' }, { scale: '1.12', offset: 0.4 }, { scale: '1' }], { d: 320, easing: 'ease-out' }));
+      });
+    });
+    // Both characters under the ladder (.rkm-duo: 92 px each, 6 apart): theirs first, then yours.
+    let meA: StageActor | null = null, themA: StageActor | null = null;
+    if (d.duo) {
+      const aw = 92, ah = aw * 262 / 200;
+      themA = stageActor('rkm-duo-a', d.duo.them, aw);
+      meA = stageActor('rkm-duo-a', d.duo.me, aw);
+      const xs = rtl ? [W / 2 + 3, W / 2 - 3 - aw] : [W / 2 - 3 - aw, W / 2 + 3];
+      [themA, meA].forEach((a, i) => { if (a) { a.place({ x: xs[i] + scrollX, y: duoY + scrollY, w: aw, h: ah }); actors.push(a); } });
+    }
+    evs.go = () => sfx.whoosh();
+    evs.tick = () => sfx.tick();
+    evs.landed = () => {
+      spark(W / 2, ly + 22, 40, 0.7);
+      sfx.shimmer();
+      if (meA && themA) { meA.cheer(); window.setTimeout(() => themA?.wave(), 350); }
+    };
+  }
+  s.data.start = 'in';
+  s.own.push(...pics);
+
+  // ---- played
+  if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite: momentLight(), colors: d.colors.map((x) => stage.argb(x)) });
+  let played: Played | null = null, closed = false;
+  let done!: () => void;
+  const finished = new Promise<void>((r) => { done = r; });
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    window.removeEventListener('hashchange', close);
+    document.removeEventListener('keydown', onKey);
+    if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 200 });
+    for (const a of actors) a.hide(0, 220);
+    holdPage(false);
+    void (played?.end(260) ?? Promise.resolve()).then(() => done());
+  };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const on = (e: MomentEvent) => {
+    if (e.n === 'ok') { close(); return; }
+    if (!closed) evs[e.n]?.();
+  };
+  await ready(pics, 2500);
+  try { played = await play(s, on); } catch {
+    if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 });
+    for (const a of actors) a.hide(0, 0);
+    return false;
+  }
+  // The characters come in beside the emblem / under the ladder (the web's fg-actor-in, .5 s late).
+  for (const a of actors) a.show(0, 500, 400);
+  window.addEventListener('hashchange', close);
+  document.addEventListener('keydown', onKey);
+  holdPage(true);
+  await finished;
+  return true;
+}
