@@ -10,13 +10,13 @@ function place(p: J) {
   let el = els.get(p.id);
   if (!el) { el = document.createElement('img'); el.style.cssText = 'position:absolute;display:block'; els.set(p.id, el); }
   if (p.img) (el as HTMLImageElement).src = `data:image/${p.live ? 'png' : 'webp'};base64,${p.img}`;
-  Object.assign(el.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px`, zIndex: p.live ? '2' : '1' });
+  Object.assign(el.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${p.w}px`, height: `${p.h}px`, zIndex: p.live ? '100' : String(Math.round((p.z ?? 1) * 2)) });
   (p.pin ? bar! : content!).append(el);
 }
 (globalThis as J).__screen = {
   on: (ev: string, f: (e: J) => void) => { on[ev] = f; },
   send: async (k: string, o: J) => {
-    log.push({ k, t: performance.now(), n: o?.parts?.length, imgs: o?.parts?.filter((p: J) => p.img).length });
+    log.push({ k, t: performance.now(), n: o?.parts?.length, imgs: o?.parts?.filter((p: J) => p.img).length, geo: o?.parts?.map((p: J) => [p.id, Math.round(p.x), Math.round(p.y), Math.round(p.w), Math.round(p.h), p.z, p.pin ? 'pin' : '', p.live ? 'live' : '']) });
     if (k === 'show') {
       view?.remove();
       view = document.createElement('div');
@@ -30,7 +30,7 @@ function place(p: J) {
       }
       bar = document.createElement('div'); bar.style.cssText = `position:fixed;left:0;right:0;top:0;height:${o.top}px;z-index:3`;
       view.append(content, bar);
-      document.body.append(view);
+      document.documentElement.append(view) // outside the body: the screen watches the body for sheets laid over it;
       view.scrollTop = o.y;
       taps = o.taps;
       for (const [id, el] of els) if (!o.parts.some((p: J) => p.id === id)) { el.remove(); els.delete(id); }

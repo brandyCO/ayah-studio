@@ -17,6 +17,11 @@ function styleText(cs: CSSStyleDeclaration, props?: string[]) {
   return s;
 }
 
+function collapses(cs: CSSStyleDeclaration, c: Element | null, side: 'Top' | 'Bottom') {
+  if (!c || parseFloat(cs[`padding${side}`]) || parseFloat(cs[`border${side}Width`]) || cs.overflow !== 'visible') return false;
+  return parseFloat(getComputedStyle(c)[`margin${side}`]) > 0;
+}
+
 function inline(src: Element, dst: Element, inSvg: boolean) {
   const svg = inSvg || src instanceof SVGElement;
   if (src instanceof HTMLCanvasElement) {
@@ -36,6 +41,9 @@ function inline(src: Element, dst: Element, inSvg: boolean) {
     const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
     if (tops.size === 1) (dst as HTMLElement).style.whiteSpace = 'nowrap';
   }
+  // A child's margin that passes through this box in the page (margins collapsing) is kept only while its height is
+  // free: a fixed height keeps the margin inside and the boxes below come up.
+  if (!svg && cs.display === 'block' && (collapses(cs, src.firstElementChild, 'Top') || collapses(cs, src.lastElementChild, 'Bottom'))) (dst as HTMLElement).style.height = 'auto';
   const sk = src.children, dk = dst.children;
   const pairs: [Element, Element][] = [];
   for (let i = 0; i < sk.length; i++) pairs.push([sk[i], dk[i]]);
@@ -87,7 +95,7 @@ async function fontFaces(text: string) {
   return faces.join('');
 }
 
-export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void; keep?: boolean }
+export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void; keep?: boolean; shallow?: boolean }
 // Safari and the iPhone app's web view (no "Safari" in its name).
 const isSafari = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 const breathe = () => new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 300 }) : setTimeout(r, 16)));
@@ -102,7 +110,8 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
   for (const x of list) {
     await breathe();
     x.before?.();
-    const clone = x.el.cloneNode(true) as HTMLElement;
+    // `shallow`: the box alone, without what is in it (a backdrop under parts drawn on their own).
+    const clone = x.el.cloneNode(!x.shallow) as HTMLElement;
     inline(x.el, clone, false);
     clone.style.margin = '0';
     // `keep`: its own rounded corners and shadow (a card drawn whole, screenNative.ts); else a plain rectangle.

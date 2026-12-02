@@ -61,6 +61,11 @@ public class ScreenPlugin extends Plugin {
 
     @Override public void load() { self = this; }
 
+    /** How far the phone has scrolled the screen it shows (px), or -1 while the page scrolls itself. StageView moves
+     *  the characters, people and pictures pinned to the page by this, so they ride the native scroll exactly. Kept
+     *  until the view is taken away (`gone`), by when the page stands at the same place. Main thread. */
+    int scrolled() { return root != null && root.getParent() != null && scroll != null ? scroll.getScrollY() : -1; }
+
     /** The page's root: takes no touches once released (the page answers them). */
     private static class Root extends FrameLayout {
         boolean released;
@@ -115,7 +120,7 @@ public class ScreenPlugin extends Plugin {
                         into.addView(v);
                     }
                     v.setImageBitmap(b);
-                    v.setZ(live ? 2 : 1);
+                    v.setZ(live ? 100 : (float) p.optDouble("z", 1));
                     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(p.optDouble("w"), dpr), px(p.optDouble("h"), dpr));
                     lp.leftMargin = px(p.optDouble("x"), dpr); lp.topMargin = px(p.optDouble("y"), dpr);
                     v.setLayoutParams(lp);
@@ -154,7 +159,7 @@ public class ScreenPlugin extends Plugin {
         d.setColor(0x14000000);
         d.setCornerRadius(t[5] * dpr);
         press.setBackground(d);
-        press.setZ(3);
+        press.setZ(200);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(t[3], dpr), px(t[4], dpr));
         lp.leftMargin = px(t[1], dpr); lp.topMargin = px(t[2], dpr);
         in.addView(press, lp);

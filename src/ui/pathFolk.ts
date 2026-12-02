@@ -12,7 +12,7 @@
 // do their thing all the time, and the page does nothing for it: a busy page never makes them stutter, and drawing them
 // never makes the page stutter. Reduced motion: a still picture.
 import { VB, type Msg } from './folkPlay';
-import { forget, host, inWorker, nextId, onCover, onIn, pageDpr, skipped, stageStat } from './stageHost';
+import { forget, host, inWorker, nextId, onCover, onIn, pageDpr, skipped, skippedNative, stageStat } from './stageHost';
 import { DEFAULT, encode, normalize, type Fig } from './figure';
 import { reduced } from './juice';
 import { addRemote, dropRemote, remoteFolkOk, remoteShown } from '../native/remoteFolk';
@@ -77,7 +77,7 @@ const near_ = new Set<number>();
 let said = '';
 function say() {
   shown.clear();
-  for (const n of near_) { const c = canvases.get(n); if (c && c.isConnected && !skipped(c)) shown.add(n); }
+  for (const n of near_) { const c = canvases.get(n); if (c && c.isConnected && !(phone ? skippedNative(c) : skipped(c))) shown.add(n); }
   const k = [...shown].join();
   if (k !== said) { said = k; host()({ t: 'show', ids: [...shown] }); if (phone) remoteShown(shown); }
 }

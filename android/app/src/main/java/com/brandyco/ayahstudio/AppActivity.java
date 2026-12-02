@@ -241,7 +241,9 @@ public class AppActivity extends BridgeActivity {
     private void playLive(StageOpening p, long start) {
         coverUsed = true;
         final FrameLayout layer = ensureCover();
-        try { p.play(layer); } catch (Exception | OutOfMemoryError e) { Log.w("AyahOpening", "live opening failed", e); }
+        OpeningSurface drawn = null;
+        try { drawn = p.play(layer); } catch (Exception | OutOfMemoryError e) { Log.w("AyahOpening", "live opening failed", e); }
+        final OpeningSurface sv = drawn;
         final long min = SystemClock.uptimeMillis() + p.minMs();
         final Handler h = new Handler(Looper.getMainLooper());
         h.postDelayed(new Runnable() {
@@ -252,8 +254,10 @@ public class AppActivity extends BridgeActivity {
                     h.postDelayed(this, 40);
                     return;
                 }
+                // He and the word fade on their own thread (a surface over the window ignores the layer's alpha).
+                if (sv != null) sv.leave(250, null);
                 layer.animate().alpha(0f).setDuration(250).setInterpolator(new DecelerateInterpolator())
-                    .withEndAction(() -> { removeCover(); live = null; }).start();
+                    .withEndAction(() -> { removeCover(); if (sv != null) sv.end(); live = null; }).start();
             }
         }, 40);
     }

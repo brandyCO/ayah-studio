@@ -31,6 +31,14 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
 
     public override func load() { ScreenPlugin.current = self }
 
+    /// Where the page's top lies in the screen this shows (points from its top), or nil while the page scrolls itself.
+    /// StageView moves the characters, people and pictures pinned to the page by it, so they ride the native scroll
+    /// exactly. Kept until the view is taken away (`gone`), by when the page stands at the same place. Main thread.
+    func pageTop() -> CGFloat? {
+        guard let r = root, r.superview != nil, let s = scroll, let c = content else { return nil }
+        return c.frame.minY - s.contentOffset.y
+    }
+
     /// Taken away at once (a native slide's picture already holds it; ShellPlugin.freeze).
     func dropNow() { root?.removeFromSuperview(); root?.isUserInteractionEnabled = false }
 
@@ -60,7 +68,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                         into.addSubview(v!)
                     }
                     v!.image = im
-                    v!.layer.zPosition = live ? 2 : 1
+                    v!.layer.zPosition = live ? 100 : (p["z"] == nil ? 1 : num(p["z"]))
                     v!.frame = CGRect(x: num(p["x"]), y: num(p["y"]), width: num(p["w"]), height: num(p["h"]))
                 }
                 done()
@@ -80,7 +88,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         let p = UIView(frame: t.r)
         p.backgroundColor = UIColor(white: 0, alpha: 0.08)
         p.layer.cornerRadius = t.rad
-        p.layer.zPosition = 3
+        p.layer.zPosition = 200
         p.isUserInteractionEnabled = false
         v.addSubview(p)
         press = p

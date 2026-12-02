@@ -6,7 +6,6 @@ import { h } from './dom';
 import { snt } from '../i18n/season';
 import { daysLeft, lastTen, seasonState, setTeaserSeen, teaserSeen } from '../data/season';
 import { PAGES, planPages, ramadanData } from '../data/ramadan';
-import { allDays } from '../data/journey';
 import { kidsOn } from '../data/kids';
 import { account } from '../cloud/auth';
 import { onSyncStatus } from '../cloud/sync';
@@ -70,8 +69,7 @@ export async function scheduleSeasonReminders(): Promise<void> {
 
 // --- the first-day teaser ---
 /** A new user: today is the only day the app was opened (after the account's days were merged in). */
-const firstDay = () => Object.values(allDays()).filter((r) => r.o).length <= 1;
-const busy = () => !!document.querySelector('dialog[open], .rw, .cel, .ul') || /^#\/(reel|kids)/.test(location.hash) || document.hidden;
+const busy = () => !!document.querySelector('dialog[open], .rw, .cel, .ul, .gd') || document.body.classList.contains('guiding') || !!localStorage.getItem('obProgress') || /^#\/(reel|kids)/.test(location.hash) || document.hidden;
 
 /** App start: the season's reminders and notification taps, and the teaser once the account has synced. */
 export function initSeason() {
@@ -82,14 +80,16 @@ export function initSeason() {
   let off: (() => void) | null = null;
   let done = false;
   const tryShow = () => {
-    if (done || teaserSeen() || !account()) return;
-    if (!firstDay() || seasonState().phase === 'eid') { done = true; off?.(); return; }
+    if (done || teaserSeen()) return;
+    if (seasonState().phase !== 'soon') { done = true; off?.(); return; }
     if (busy()) { setTimeout(tryShow, 8000); return; }
     done = true;
     off?.();
     setTeaserSeen();
     void import('./season').then((m) => m.openSeasonTeaser());
   };
+  // Signed in: after the account's sync (its own year may already be marked). A guest: once the app has settled.
   off = onSyncStatus((s) => { if (s.state === 'ok') setTimeout(tryShow, 1500); });
   if (done) off();
+  else if (!account()) setTimeout(() => { if (!account()) tryShow(); }, 20_000);
 }
