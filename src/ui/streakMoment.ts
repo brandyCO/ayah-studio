@@ -19,7 +19,6 @@ import './streakMoment.css';
 import { drawFire, themeFire, type Shape } from './flatFire';
 import { argb, call, dpr as pageDpr, rectOf, stageId, stageOn } from '../native/stage';
 import { momentsNative } from '../native/moment';
-import { rewardPalette } from './theme';
 
 export type WeekState = 'lit' | 'frozen' | 'revived' | 'today' | 'missed' | 'future';
 export interface WeekDay { day: string; state: WeekState; label: string }

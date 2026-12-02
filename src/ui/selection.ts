@@ -255,6 +255,8 @@ export function selectionController(o: SelectionOptions) {
     clear: () => set(0, null, null),
     /** Select a single ayah programmatically. */
     select: (s: number, a: number) => set(s, a, a),
+    /** Extend the selection to ayah `a` of its surah (a tap while selecting, on a screen the phone lays out). */
+    extend: (a: number) => { if (anchor !== null) set(surah, anchor, a); },
     destroy() {
       clearTimeout(timer);
       cancelAnimationFrame(scrollRaf);

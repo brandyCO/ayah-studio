@@ -4,6 +4,8 @@ import { lay, mockDraw, canvasMeasure, type N, type Box } from '../src/native/na
 type L = (e: { sid: string; i: number; tap?: string; y: number }) => void;
 const imgs = new Map<string, HTMLImageElement>();
 const ls: L[] = [];
+const fls: any[] = [];
+const fields = new Map<string, HTMLInputElement>();
 const surf = new Map<string, { wrap: HTMLElement; o: any }>();
 const cx = document.createElement('canvas').getContext('2d')!;
 const m = canvasMeasure(cx);
@@ -26,6 +28,7 @@ function render(sid: string, o: any) {
   const laid: Record<string, number[]> = {};
   const find = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.id) laid[n.id] = [x, y + (tb?.h ?? 0), b.w, b.h]; (n.kids ?? []).forEach((k, i) => find(k, b.kids![i], x, y)); };
   find(o.body, bb, 0, 0);
+  if (o.top && tb) { const ft = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.id) laid[n.id] = [x, y, b.w, b.h]; (n.kids ?? []).forEach((k, i) => ft(k, b.kids![i], x, y)); }; ft(o.top, tb, 0, 0); }
   const d = 2;
   const cv = (b: Box, n: N) => { const c = document.createElement('canvas'); c.width = W * d; c.height = Math.ceil(b.h * d); c.style.cssText = `width:${W}px;height:${b.h}px;display:block`; const g = c.getContext('2d')!; g.scale(d, d); mockDraw(g, n, b, 0, 0, imgs as any, rtl); return c; };
   s.wrap.style.background = o.bg ? cssC(o.bg) : 'transparent';
@@ -52,5 +55,21 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
   move: async () => {}, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },
   gone: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); },
-  addListener: async (_e: string, f: L) => { ls.push(f); return { remove: () => {} }; },
+  addListener: async (e: string, f: any) => { (e === 'field' ? fls : e === 'tap' ? ls : []).push(f); return { remove: () => {} }; },
+  // A text field: an <input> over the box, like the phone's own field.
+  field: async (o: any) => {
+    const k = o.sid + ':' + o.fid;
+    let i = fields.get(k);
+    if (!i) {
+      i = document.createElement('input');
+      i.addEventListener('input', () => fls.forEach((f) => f({ sid: o.sid, fid: o.fid, value: i!.value, submit: false })));
+      i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') fls.forEach((f) => f({ sid: o.sid, fid: o.fid, value: i!.value, submit: true })); });
+      document.body.append(i); fields.set(k, i);
+    }
+    if (i.value !== (o.value ?? '')) i.value = o.value ?? '';
+    i.placeholder = o.hint ?? '';
+    i.style.cssText = `position:fixed;left:${o.x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;z-index:99;border:0;background:transparent;font:600 ${o.z ?? 15}px Nunito;color:${o.c ? cssC(o.c) : '#000'};outline:none`;
+    if (o.focus) i.focus();
+  },
+  fieldGone: async (o: any) => { fields.get(o.sid + ':' + o.fid)?.remove(); fields.delete(o.sid + ':' + o.fid); },
 };

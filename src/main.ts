@@ -123,6 +123,9 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   news: () => import('./native/screens/news'),
   notifications: () => import('./native/screens/notifications'),
   ranks: () => import('./native/screens/ranks'),
+  drafts: () => import('./native/screens/drafts'),
+  surahs: () => import('./native/screens/surahList'),
+  translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
   ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
@@ -222,8 +225,9 @@ async function route() {
     let c: () => void;
     if (view === 's' && Number(a)) {
       setLastRead(location.hash);
-      const show = readerMode() === 'mushaf' ? showMushaf : showReader;
-      c = await show(screen, Number(a), Number(b) || undefined);
+      const tb = readerMode() === 'mushaf' ? undefined : builder('translation');
+      if (tb) c = ((await tb()) as unknown as { mountReader(r: HTMLElement, n: number, at?: number): () => void }).mountReader(screen, Number(a), Number(b) || undefined);
+      else c = await (readerMode() === 'mushaf' ? showMushaf : showReader)(screen, Number(a), Number(b) || undefined);
     } else if (view === 'reel' && Number(a) && b) {
       const [from, to] = b.split('-').map(Number);
       try { localStorage.setItem('studioUsed', '1'); } catch { /* private window */ } // the web warm-up may now keep the studio offline
@@ -288,8 +292,9 @@ async function route() {
     } else if (view === 'notifications') {
       { const b = builder('notifications'); c = b ? (await b()).mount(screen) : await (await import('./ui/notifications')).showNotifications(screen); }
     } else if (view === 'drafts') {
-      const { showDrafts } = await import('./ui/drafts');
-      c = await showDrafts(screen);
+      { const b = builder('drafts'); c = b ? (await b()).mount(screen) : await (await import('./ui/drafts')).showDrafts(screen); }
+    } else if (builder('surahs')) {
+      c = (await builder('surahs')!()).mount(screen, view === 'search' ? 'search' : undefined);
     } else {
       await import('./ui/screens.css').catch(() => {});
       c = await (await import('./ui/surahList')).showSurahList(screen, view === 'search'); // the app opens on the mushaf: loaded when wanted
