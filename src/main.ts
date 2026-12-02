@@ -122,12 +122,17 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement): () => v
   me: () => import('./native/screens/profile'),
   news: () => import('./native/screens/news'),
   notifications: () => import('./native/screens/notifications'),
+  ranks: () => import('./native/screens/ranks'),
+  ...Object.fromEntries(['streak', 'level'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
 const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
 if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('./native/dialogNative').then((m) => m.watchDialogs());
+/** A course's path (Learn when the course picked is not Memorise) is built by the phone itself (native/screens/coursePath.ts). */
+const coursePath = () => { try { return (localStorage.getItem('courseNow') ?? 'memorise') !== 'memorise'; } catch { return false; } };
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
   if (builder(key)) return;
+  if (key === 'learn' && KIT() && coursePath()) return;
   if (!(NATIVE_SCREENS.has(key) || key.startsWith('me:')) || !(hasPlugin('Screen') || hasPlugin('NativeUi') || (globalThis as { __screen?: unknown; __nui?: unknown }).__screen || (globalThis as { __nui?: unknown }).__nui)) return;
   // Built by the phone itself (nativeUi, the Duolingo way): no pictures of the page.
   if (key === 'ranks' && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) return;
@@ -260,7 +265,7 @@ async function route() {
       c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
-      const bm = !a ? builder('me') : undefined;
+      const bm = !a ? builder('me') : !b ? builder(`me:${a}`) : undefined;
       if (bm) c = (await bm()).mount(screen);
       else if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
       else c = a === 'settings' ? showMeSettings(screen, b) : await showMe(screen, a);
@@ -270,7 +275,7 @@ async function route() {
     } else if (view === 'learn') {
       c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b, c4, d5);
     } else if (view === 'ranks' || ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a)) {
-      c = await (await import('./ui/ranks')).ranksRoute(screen, view, a);
+      { const b = !a && view === 'ranks' ? builder('ranks') : undefined; c = b ? (await b()).mount(screen) : await (await import('./ui/ranks')).ranksRoute(screen, view, a); }
     } else if (view === 'news') {
       { const b = builder('news'); c = b ? (await b()).mount(screen) : await (await import('./ui/news')).showNews(screen); }
     } else if (view === 'hadith') {
@@ -290,7 +295,7 @@ async function route() {
     if (!screen.classList.contains('screen-mushaf')) document.getElementById('prepaint')?.remove();
     if (id === routeId) {
       cleanup = c;
-      const nk = !a && view === 'learn' && hasPlugin('NativeUi') && (localStorage.getItem('courseNow') ?? 'memorise') !== 'memorise' ? '' : !a ? view : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
+      const nk = !a ? view : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
       if (nk) nativeScreenFor(screen, nk, id);
     }
     else { c(); if (shownTab === tabKey) shownTab = ''; }

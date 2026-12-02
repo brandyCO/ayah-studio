@@ -2,7 +2,7 @@
 // any player's page opened over a screen (sid `profile`). From the Ranks data kept on the phone, then the server's
 // answer; Follow, Add friend, Accept, the "what others see" switches call the same functions as the web page.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, alpha, bar, card, chip, drawn, iconArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, type Built, type Look } from './base';
+import { Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, type Built, type Look } from './base';
 import { SHOW, answerFriend, askFriend, followPlayer, myFlag, myShow, peekProfile, rankProfile, removeFriend, sendProfile, tierOf, unfollowPlayer, type Profile, type Row, type ShowKey } from '../../together/ranks';
 import { account } from '../../cloud/auth';
 import { BADGES, badgeStates } from '../../data/badges';
@@ -37,7 +37,7 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     g: { a: 180, s: [[0, mix('#ff000000', ring, 0.35)], [0.7, ring], [1, mix('#ffffffff', ring, 0.3)]] }, edge: [5, mix('#ff000000', ring, 0.45)] },
     fig ? tp.actor(`fig:${pid}`, fig, 132, 158) : img(avK, 104, 104, { anim: 'bob' })));
   // —— name, flag, league, lamp, counts, level, actions ——
-  const flagK = !p.private && p.flag ? await drawn(`fl:${p.flag}`, () => { const i = new Image(); i.src = `flags/${p.flag!.toLowerCase()}.svg`; i.style.cssText = 'width:24px;height:18px'; return i; }, 24, 18) : '';
+  const flagK = !p.private && p.flag ? await imageArt(`flags/${p.flag.toLowerCase()}.svg`, 24, 18) : '';
   const fw = p.follow;
   const main: (N | null)[] = [
     row({ gap: 8 }, tx(o.guest ? name : o.mine ? `${name} · ${ft('fr.you2')}` : name, 22, L.text, { wt: 900, ln: 2 }), img(flagK, 24, 18)),

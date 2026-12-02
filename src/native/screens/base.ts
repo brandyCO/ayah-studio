@@ -55,6 +55,14 @@ export function svgArt(key: string, inner: string, w: number, h: number, color: 
   s.innerHTML = inner;
   return remember(k, art(k, s, w, h, css(color)).catch(() => ''));
 }
+/** A picture file of the app (flags, app icons) as art, sent once. */
+export function imageArt(url: string, w: number, h: number): Promise<string> {
+  const key = `im:${url}:${w}x${h}`;
+  if (made.has(key)) return made.get(key)!;
+  const i = new Image();
+  i.src = url;
+  return remember(key, art(key, i, w, h).catch(() => ''));
+}
 /** A drawing the app makes as an element of its own (a chest, a flame, a badge) as art: laid out out of sight, pictured
  *  once by its key. Never the screen's page: the element is made here for the picture. */
 export function drawn(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
@@ -69,6 +77,8 @@ export function drawn(key: string, make: () => HTMLElement | SVGElement, w: numb
     host.append(box);
     document.body.append(host);
     try {
+      // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
+      await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       return await artOf(key, box);
     } catch { return ''; } finally { host.remove(); }
@@ -105,7 +115,7 @@ export const iconBtn = (key: string, tap: string, label: string, n = 0): N => co
 
 // ---------- the surface ----------
 
-export interface Built { top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][] }
+export interface Built { top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number }
 /** Taps of one tree: each id the phone sends back runs its function. */
 export class Taps {
   private n = 0;
@@ -137,7 +147,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const b = await build(t, L);
       if (gone || away()) return;
       taps = t;
-      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: 0,
+      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
         grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined };
       const res = shown ? await ui().update(s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       shown = true;
