@@ -225,6 +225,41 @@ export async function hifzGoalForm(): Promise<{ el: HTMLElement; promise: HTMLEl
   return { el, promise, save };
 }
 
+/** The same form as plain state for the phone's own screen (native/screens/onboard.ts): no page elements. */
+export async function hifzGoalModel() {
+  const [meta, juzOf] = await Promise.all([loadMeta(), surahJuz()]);
+  let start: Start = pathStart(), whole = hifzWhole(), chunk: ChunkSize = pathChunk();
+  let mins = hifzMinutes() || 10;
+  type K = 'amma' | 'surah' | 'juz' | 'all';
+  const kind = (): K => (whole ? 'all' : start.kind);
+  return {
+    meta,
+    kinds: [['amma', lt('learn.startAmma'), lt('learn.startAmmaSub')], ['surah', lt('learn.startSurah'), lt('learn.startSurahSub')],
+      ['juz', lt('learn.startJuz'), lt('learn.startJuzSub')], ['all', lt('learn.hg.quran'), lt('learn.hg.quranSub')]] as [K, string, string][],
+    minutes: HIFZ_MINUTES.map((n) => [n, lt('learn.hg.min', { n })] as [number, string]),
+    chunks: CHUNK_SIZES.map((c) => [c, chunkLabel(c)] as [ChunkSize, string]),
+    titles: { what: lt('learn.hg.what'), time: lt('learn.hg.time'), chunk: lt('learn.chunkTitle'), surah: lt('learn.pickSurah'), juz: lt('learn.pickJuz') },
+    kind,
+    /** The surah or juz picked (for its chip), else 0. */
+    which: () => (start.kind === 'surah' ? start.s : start.kind === 'juz' ? start.j : 0),
+    whichLabel: () => (start.kind === 'surah' ? `${start.s}. ${surahName(meta[start.s - 1])}` : start.kind === 'juz' ? lt('learn.juzN', { n: start.j }) : ''),
+    pick(k: K, n?: number) {
+      whole = k === 'all';
+      const s0 = start.kind === 'surah' ? start.s : 1, j0 = start.kind === 'juz' ? start.j : 1;
+      start = k === 'all' || k === 'amma' ? { kind: 'amma' } : k === 'surah' ? { kind: 'surah', s: n ?? s0 } : { kind: 'juz', j: n ?? j0 };
+    },
+    mins: () => mins, setMins: (n: number) => { mins = n; },
+    chunk: () => chunk, setChunk: (c: ChunkSize) => { chunk = c; },
+    promise() {
+      const sc = scopeOf(juzOf, start, whole);
+      const left = leftOf(sc.surahs, meta);
+      return left.some((x) => x.ayat) ? lt('learn.hg.promise', { scope: sc.name(meta), date: dateIn(daysLeft(left, mins)), n: mins }) : lt('learn.ht.held', { scope: sc.name(meta) });
+    },
+    save() { setPath(start, chunk); setHifzGoal(mins, whole); markHifzAsked(); setGoals({ ...goals(), lessons: lessonsFor(mins) }); },
+  };
+}
+export type HifzGoalModel = Awaited<ReturnType<typeof hifzGoalModel>>;
+
 /** What the character asks in the onboarding before the form. */
 export const hifzAskLine = () => lt('learn.hg.firstSub');
 

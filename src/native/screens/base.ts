@@ -118,7 +118,9 @@ export const iconBtn = (key: string, tap: string, label: string, n = 0): N => co
 export interface Built {
   /** Text fields placed over boxes of the tree with these ids (the kit's own field); edits come to `onField`. */
   fields?: (FieldSpec & { id: string; pad?: number })[];
-  top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number }
+  top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number;
+  /** The body slides in from the end (1) / start (-1) side while the old one leaves (a next step). */ slide?: 1 | -1;
+  /** A character already standing glides to its new place and size over this many ms (it does not jump). */ glide?: number }
 /** Taps of one tree: each id the phone sends back runs its function. */
 export class Taps {
   private n = 0;
@@ -129,7 +131,7 @@ export class Taps {
   actor(id: string, code: string, w: number, h: number, o: Partial<N> = {}): N { this.actors.set(id, code); return { t: 'a', code, w, h, id, k: `${id}:${code}`, ...o }; }
 }
 
-export interface Screen { paint(): void; gone(): void }
+export interface Screen { paint(): void; gone(): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /**
  * A screen of the phone's own: `build` writes its tree from the app's state; it is shown while `root` (the route's empty
  * screen element) is the screen shown, and painted again on the app's `events`.
@@ -156,16 +158,16 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       taps = t;
       const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
         grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined };
-      const res = shown ? await ui().update(s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+      const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       shown = true;
-      place(res?.laid ?? {});
+      place(res?.laid ?? {}, b.glide ?? 0);
       if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
     } catch (e) { console.warn('native screen', sid, e); } finally {
       building = false;
       if (again) { again = false; void paint(); }
     }
   }
-  function place(laid: Record<string, [number, number, number, number]>) {
+  function place(laid: Record<string, [number, number, number, number]>, glide = 0) {
     const sig = JSON.stringify([laid, [...taps.actors]]);
     if (sig === laidSig) return;
     laidSig = sig;
@@ -174,6 +176,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const at = laid[id];
       if (!at) continue;
       let a = actors.get(id);
+      const had = !!a && a.code === code;
       if (!a || a.code !== code) {
         a?.hide();
         a = stageActor(`nui-${sid}`, code, at[2]) ?? undefined;
@@ -181,7 +184,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         a.code = code;
         actors.set(id, a);
       }
-      a.place({ x: at[0], y: at[1], w: at[2], h: at[3] });
+      a.place({ x: at[0], y: at[1], w: at[2], h: at[3] }, had ? glide : 0);
     }
   }
   const hideActors = () => { actors.forEach((a) => a.hide()); actors.clear(); laidSig = ''; };
@@ -204,6 +207,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   void paint();
   return {
     paint: soon,
+    actor: (id) => actors.get(id),
     gone() {
       gone = true;
       clearTimeout(timer);

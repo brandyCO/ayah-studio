@@ -3,6 +3,8 @@
 import { lay, mockDraw, canvasMeasure, type N, type Box } from '../src/native/nativeUi';
 type L = (e: { sid: string; i: number; tap?: string; y: number }) => void;
 const imgs = new Map<string, HTMLImageElement>();
+// The phone's surfaces are never part of the page, so covering the page (coverPage.ts) leaves them alone.
+document.head.append(Object.assign(document.createElement('style'), { textContent: '[data-nui].page-off{content-visibility:visible!important;visibility:visible!important}' }));
 const ls: L[] = [];
 const fls: any[] = [];
 const sls: any[] = [];
@@ -16,6 +18,7 @@ function render(sid: string, o: any) {
   let s = surf.get(sid);
   if (!s) {
     const wrap = document.createElement('div');
+    wrap.dataset.nui = '1';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:50;overflow-y:auto;background:' + '#fff';
     wrap.addEventListener('scroll', () => sls.forEach((f) => f({ sid, a: '', y: wrap.scrollTop })));
     document.body.append(wrap);
@@ -50,6 +53,13 @@ function render(sid: string, o: any) {
     c.onclick = (e) => tap(sid, o.body, bb, e.offsetX, e.offsetY + y0); s.wrap.append(c);
   }
   s.wrap.scrollTop = y;
+  // The dock: pinned to the bottom of the surface, like the phone's.
+  if (o.dock) {
+    const db = lay(o.dock, W, m, rtl);
+    const dc = cv(db, o.dock); dc.style.position = 'sticky'; dc.style.bottom = '0'; dc.style.zIndex = '2';
+    dc.onclick = (e) => tap(sid, o.dock, db, e.offsetX, e.offsetY);
+    s.wrap.append(dc);
+  }
   (globalThis as any).__nuiLog?.push({ sid, h: bb.h, laid, at: performance.now(), nodes: count(o.body) });
   return { laid, h: bb.h };
 }
@@ -60,6 +70,17 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   walk(n, b, 0, 0);
   if (hit) ls.forEach((f) => f({ sid, i: 0, tap: hit, y: 0 }));
 }
+/** Benches: taps the first node of any surface whose label starts with `label` (a modal dialog on the page makes the
+ *  stand-in's canvases inert, unlike the phone's own surfaces). */
+(globalThis as any).__nuiTap = (label: string) => {
+  for (const [sid, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) {
+    let hit: string | undefined;
+    const walk = (k: N) => { if (hit) return; if (k.tap && k.label && k.label.startsWith(label)) hit = k.tap; (k.kids ?? []).forEach(walk); };
+    if (n) walk(n);
+    if (hit) { ls.forEach((f) => f({ sid, i: 0, tap: hit, y: 0 })); return true; }
+  }
+  return false;
+};
 (globalThis as any).__nui = {
   font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),

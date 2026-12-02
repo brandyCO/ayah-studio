@@ -166,7 +166,8 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         const [fill, edge, ic] = st.state === 'done' ? [GOLD[0], GOLD[1], WHITE] : st.state === 'current' ? [hue[0], hue[1], WHITE] : [lk, le, lic];
         const g = await svgArt(`lpg:${st.state === 'done' ? 'check' : st.kind}:${ic}`, st.state === 'done' ? G.check : glyphOf(st), 34, 34, ic);
         const coin = colN({ w, h, r: h / 2, bg: fill, edge: [7, edge], jc: 'c', al: 'c', tap: tapCard, label },
-          colN({ abs: [8, null, null, 14], w: 28, h: 11, r: 6, bg: alpha(WHITE, st.state === 'locked' ? 0.5 : 0.35) }),
+          // A thin gloss along the top edge, clear of the glyph (none on a locked step: it read as a grey blob).
+          st.state === 'locked' ? null : colN({ abs: [5, null, null, w * 0.3], w: w * 0.4, h: 5, r: 3, bg: alpha(WHITE, 0.3) }),
           img(g, 34));
         const flaw = st.kind === 'new' && st.state === 'done' && isFlawless(st.s, st.range[1]);
         const starK = flaw ? await svgArt('lp-flaw', G.star, 18, 18, '#ffffb800') : '';
