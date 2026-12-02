@@ -8,6 +8,15 @@ const KINDS: [string, { fast?: boolean; own?: string }][] = [
   ['dialog.adhkar', { fast: true }],
   ['dialog.ob', { own: '.fg-actor' }],
   ['dialog.fs1', { own: '.fg-actor' }],
+  // Full pages that open over a screen (screens thread): profiles, the shop, the character builder, a friend's room,
+  // the rival duel, the seven days of gifts, the season teaser. Characters stay the stage's.
+  ['dialog.fr-page', { own: '.fg-actor' }],
+  ['dialog.sh-page', { own: '.fg-actor' }],
+  ['dialog.fb', { own: '.fg-actor' }],
+  ['dialog.rm-full', { own: '.fg-actor' }],
+  ['dialog.du-page', { own: '.fg-actor' }],
+  ['dialog.gw', { own: '.fg-actor' }],
+  ['dialog.sn-tease', { own: '.fg-actor' }],
 ];
 const live = new Map<HTMLDialogElement, () => void>();
 
