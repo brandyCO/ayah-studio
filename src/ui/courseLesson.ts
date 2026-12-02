@@ -225,7 +225,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       // Match: tap one on each side; a right pair goes quiet, a wrong one is marked and counts as a mistake.
       let left: number | null = null, done = 0, wrong = 0;
       const L = shuffle(card.pairs.map((_, k) => k)), R = shuffle(card.pairs.map((_, k) => k));
-      const btn = (o: Opt, side: 'l' | 'r', k: number) => h('button', { class: `cl-opt cl-m${o.ar ? ' ar' : ''}`, type: 'button', lang: o.ar ? 'ar' : undefined, dataset: { side, k: String(k) } }, o.label);
+      const btn = (o: Opt, side: 'l' | 'r', k: number) => h('button', { class: `cl-opt cl-m${o.ar ? ' ar' : ''}`, type: 'button', lang: o.ar ? 'ar' : undefined, 'data-side': side, 'data-k': String(k) }, o.label);
       const lcol = h('div', { class: 'cl-col' }, ...L.map((k) => btn(card.pairs[k][0], 'l', k)));
       const rcol = h('div', { class: 'cl-col' }, ...R.map((k) => btn(card.pairs[k][1], 'r', k)));
       const grid = h('div', { class: 'cl-match' }, lcol, rcol);
