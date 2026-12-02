@@ -26,6 +26,7 @@ const cv = document.createElement('canvas');
 /** The page's scroll, or the stood-in phone screen's while it shows (bench/nscreen.ts), as StageView reads ScreenPlugin's. */
 const pageY = () => { const m = document.querySelector<HTMLElement>('.nscreen-mock'); return m ? m.scrollTop : scrollY; };
 cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647';
+cv.dataset.moment = 'mirror';
 document.body.append(cv);
 const ctx = cv.getContext('2d')!;
 export const lib = new Map<string, unknown>();

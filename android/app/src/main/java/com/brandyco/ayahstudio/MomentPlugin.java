@@ -1,0 +1,208 @@
+package com.brandyco.ayahstudio;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Reward moments played by the phone (src/native/moment.ts): pictures are decoded here off the main thread and kept by
+ * id; a scene is read off the main thread and played by MomentView, laid over the page and under the native stage
+ * (StageView: the user's character and the sparks stand in front of the moment). The native tab bar (ShellBar) is
+ * hidden while a moment covers the screen, as the web moment covers the page's own.
+ */
+@CapacitorPlugin(name = "Moment")
+public class MomentPlugin extends Plugin {
+    private final Map<Integer, Bitmap> pics = new ConcurrentHashMap<>();
+    private final ExecutorService decode = Executors.newFixedThreadPool(2);
+    private final ExecutorService read = Executors.newSingleThreadExecutor();
+    private MomentView view;
+    private View hiddenBar; private int barWas;
+
+    private final MomentView.Events events = new MomentView.Events() {
+        @Override public void ev(int id, String n, int c, float x, float y) {
+            JSObject o = new JSObject();
+            o.put("id", id); o.put("n", n);
+            if (c > 0) { o.put("c", c); o.put("x", x); o.put("y", y); }
+            notifyListeners("ev", o);
+            if ("gone".equals(n)) getActivity().runOnUiThread(MomentPlugin.this::tidy);
+        }
+        @Override public void buzz(long[] p) { vibrate(p); }
+    };
+
+    private WebView web() { return getBridge() == null ? null : getBridge().getWebView(); }
+
+    /** The moment's view, placed over the page and just under the native stage (kept there if the stage comes later). */
+    private MomentView view() {
+        WebView w = web();
+        if (w == null || !(w.getParent() instanceof ViewGroup)) return null;
+        ViewGroup parent = (ViewGroup) w.getParent();
+        if (view == null) {
+            view = new MomentView(getContext(), pics, events);
+            view.setClickable(true);
+            view.each = () -> { if (view.getParent() instanceof ViewGroup) order((ViewGroup) view.getParent()); };
+        }
+        if (view.getParent() != parent) {
+            if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            // Over everything of the page (a native screen too), under the stage (order() keeps it there).
+            parent.addView(view, place(w));
+        } else view.setLayoutParams(place(w));
+        order(parent);
+        return view;
+    }
+    private static ViewGroup.MarginLayoutParams place(View w) {
+        ViewGroup.MarginLayoutParams lp = new ViewGroup.MarginLayoutParams(w.getWidth() > 0 ? w.getWidth() : ViewGroup.LayoutParams.MATCH_PARENT,
+            w.getHeight() > 0 ? w.getHeight() : ViewGroup.LayoutParams.MATCH_PARENT);
+        lp.leftMargin = w.getLeft(); lp.topMargin = w.getTop();
+        return lp;
+    }
+    /** Just under the stage (the character over the moment), over everything else of the page; the tab bar hidden. */
+    private void order(ViewGroup parent) {
+        int me = parent.indexOfChild(view), stage = -1;
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View c = parent.getChildAt(i);
+            if (c instanceof StageView && stage < 0) stage = i;
+            if (c instanceof ShellBar && hiddenBar == null && c.getVisibility() == View.VISIBLE) { hiddenBar = c; barWas = c.getVisibility(); c.setVisibility(View.INVISIBLE); }
+        }
+        // Right under the stage: anything else between us (a native screen added later) goes under the moment.
+        if (stage >= 0 && me != stage - 1) {
+            parent.removeView(view);
+            int at = 0;
+            for (int i = 0; i < parent.getChildCount(); i++) if (parent.getChildAt(i) instanceof StageView) { at = i; break; }
+            parent.addView(view, at, view.getLayoutParams());
+        } else if (stage < 0 && me != parent.getChildCount() - 1) {
+            boolean above = false; // nothing of the page over the moment
+            for (int i = me + 1; i < parent.getChildCount(); i++) if (!(parent.getChildAt(i) instanceof ShellBar)) above = true;
+            if (above) { parent.removeView(view); parent.addView(view, view.getLayoutParams()); }
+        }
+    }
+    /** Once the last scene is gone: the view leaves, the tab bar comes back. */
+    private void tidy() {
+        if (view != null && view.scenes.isEmpty()) {
+            if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            if (hiddenBar != null) { hiddenBar.setVisibility(barWas); hiddenBar = null; }
+        }
+    }
+
+    private void vibrate(long[] p) {
+        try {
+            Vibrator v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator() || p.length == 0) return;
+            // navigator.vibrate's pattern starts with a buzz; Android's with a pause.
+            long[] w = new long[p.length + 1];
+            System.arraycopy(p, 0, w, 1, p.length);
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(w, -1));
+            else v.vibrate(w, -1);
+        } catch (Exception ignored) { }
+    }
+
+    @PluginMethod
+    public void img(PluginCall call) {
+        final int i = call.getInt("i", -1);
+        final String d = call.getString("d");
+        if (i < 0 || d == null) { call.reject("no picture"); return; }
+        decode.execute(() -> {
+            try {
+                byte[] b = android.util.Base64.decode(d, android.util.Base64.DEFAULT);
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+                Bitmap bm = BitmapFactory.decodeByteArray(b, 0, b.length, o);
+                if (bm == null) { call.reject("bad picture"); return; }
+                bm.prepareToDraw(); // uploaded to the GPU now, not in the frame it first shows
+                pics.put(i, bm);
+                call.resolve();
+                getActivity().runOnUiThread(() -> { if (view != null) view.invalidate(); });
+            } catch (Throwable e) { call.reject(String.valueOf(e)); }
+        });
+    }
+
+    @PluginMethod
+    public void play(PluginCall call) {
+        final int id = call.getInt("id", 0);
+        final String scene = call.getString("scene");
+        if (scene == null) { call.reject("no scene"); return; }
+        read.execute(() -> {
+            final MomentView.SceneData s;
+            try { s = MomentView.parse(scene); } catch (Exception e) { call.reject("scene " + e); return; }
+            getActivity().runOnUiThread(() -> {
+                try {
+                    MomentView v = view();
+                    if (v == null) { call.reject("no page"); return; }
+                    MomentView.Player p = new MomentView.Player(s, id, events);
+                    v.scenes.put(id, p);
+                    p.cue(s.start, MomentView.clock());
+                    v.kick();
+                    call.resolve();
+                } catch (Exception e) { call.reject(String.valueOf(e)); }
+            });
+        });
+    }
+
+    @PluginMethod
+    public void cue(PluginCall call) {
+        final int id = call.getInt("id", 0);
+        final String n = call.getString("n", "");
+        getActivity().runOnUiThread(() -> {
+            if (view != null) {
+                MomentView.Player p = view.scenes.get(id);
+                if (p != null) { p.cue(n, MomentView.clock()); view.kick(); }
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void end(PluginCall call) {
+        final int id = call.getInt("id", 0);
+        final double ms = call.getDouble("ms", 260.0);
+        getActivity().runOnUiThread(() -> {
+            MomentView.Player p = view == null ? null : view.scenes.get(id);
+            if (p != null) { p.fadeFrom = MomentView.clock(); p.fadeMs = Math.max(1, ms); view.kick(); }
+            else events.ev(id, "gone", 0, 0, 0);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void forget(PluginCall call) {
+        JSArray ids = call.getArray("ids");
+        try { if (ids != null) for (int i = 0; i < ids.length(); i++) pics.remove(ids.getInt(i)); } catch (Exception ignored) { }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void stat(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSObject o = new JSObject();
+            MomentView v = view;
+            o.put("frames", v == null ? 0 : v.statFrames);
+            o.put("slow", v == null ? 0 : v.statSlow);
+            o.put("worst", v == null ? 0 : Math.round(v.statWorst));
+            o.put("ms", v == null ? 0 : Math.round(v.statMs));
+            if (v != null) { v.statFrames = 0; v.statSlow = 0; v.statWorst = 0; v.statMs = 0; }
+            call.resolve(o);
+        });
+    }
+
+    @Override protected void handleOnDestroy() {
+        if (view != null) view.stopAll();
+        decode.shutdownNow(); read.shutdownNow();
+    }
+}

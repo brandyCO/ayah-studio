@@ -24,6 +24,7 @@
 		A1B2C3D4E5F60718293A4B5C /* StagePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F60718293A4B5C6D /* StagePlugin.swift */; };
 		C3D4E5F60718293A4B5C6D7E /* MushafPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F60718293A4B5C6D7E8F /* MushafPlugin.swift */; };
 		5E11A1B2C3D4E5F607182930 /* ShellPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E11F1B2C3D4E5F607182931 /* ShellPlugin.swift */; };
+		5E11A1B2C3D4E5F6071829A0 /* MomentPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E11F1B2C3D4E5F6071829A1 /* MomentPlugin.swift */; };
 		5E11A1B2C3D4E5F607182940 /* ScreenPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E11F1B2C3D4E5F607182941 /* ScreenPlugin.swift */; };
 		94628D6A4474D1F3055ECBFD /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 2C58A50368BFED8C1AF6F1DA /* InfoPlist.strings */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
@@ -104,6 +105,7 @@
 		B2C3D4E5F60718293A4B5C6D /* StagePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StagePlugin.swift; sourceTree = "<group>"; };
 		D4E5F60718293A4B5C6D7E8F /* MushafPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MushafPlugin.swift; sourceTree = "<group>"; };
 		5E11F1B2C3D4E5F607182931 /* ShellPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShellPlugin.swift; sourceTree = "<group>"; };
+		5E11F1B2C3D4E5F6071829A1 /* MomentPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MomentPlugin.swift; sourceTree = "<group>"; };
 		5E11F1B2C3D4E5F607182941 /* ScreenPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScreenPlugin.swift; sourceTree = "<group>"; };
 		A4634AF2739D5A353EFF62F6 /* sq */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = sq; path = sq.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		B0E2E592E2CC6F03BEE545DD /* ur */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ur; path = ur.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -221,6 +223,7 @@
 				B2C3D4E5F60718293A4B5C6D /* StagePlugin.swift */,
 				D4E5F60718293A4B5C6D7E8F /* MushafPlugin.swift */,
 				5E11F1B2C3D4E5F607182931 /* ShellPlugin.swift */,
+				5E11F1B2C3D4E5F6071829A1 /* MomentPlugin.swift */,
 				5E11F1B2C3D4E5F607182941 /* ScreenPlugin.swift */,
 				C8D2A991E76DE85492D96595 /* LaunchPlugin.swift */,
 				F6B421CD4268674ACF557F17 /* opening.webp */,
@@ -398,6 +401,7 @@
 				A1B2C3D4E5F60718293A4B5C /* StagePlugin.swift in Sources */,
 				C3D4E5F60718293A4B5C6D7E /* MushafPlugin.swift in Sources */,
 				5E11A1B2C3D4E5F607182930 /* ShellPlugin.swift in Sources */,
+				5E11A1B2C3D4E5F6071829A0 /* MomentPlugin.swift in Sources */,
 				5E11A1B2C3D4E5F607182940 /* ScreenPlugin.swift in Sources */,
 				F995398F8D3F811D6DFABAC1 /* LaunchPlugin.swift in Sources */,
 				5AFCE67B136E3C3060635DD6 /* DailyPlugin.swift in Sources */,

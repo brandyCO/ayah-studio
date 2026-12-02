@@ -129,11 +129,15 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
     c.height = Math.round(y * scale);
     const ctx = c.getContext('2d')!;
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    if (isSafari) {
-      // Safari can miss the nested pictures on the first draw: draw twice.
-      await new Promise((r) => setTimeout(r, 30));
-      ctx.clearRect(0, 0, c.width, c.height);
-      ctx.drawImage(img, 0, 0, c.width, c.height);
+    // The picture's own fonts (data URLs, parsed again by every picture) can still be loading when it first draws, and
+    // text waiting for its font draws as nothing (seen with Arabic in Chromium); Safari can also miss the nested
+    // pictures on the first draw. Drawn again a moment later, and once more for a slow phone.
+    if (isSafari || css) {
+      for (const ms of [40, 160]) {
+        await new Promise((r) => setTimeout(r, ms));
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+      }
     }
   }
   return { canvas: c, at };

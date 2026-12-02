@@ -1,0 +1,4 @@
+/* A moment played by the phone (momentChest.ts): the page's copy is laid out unseen, only to be measured and drawn
+   into pictures once; nothing in it moves or takes a tap. */
+.cel.cel-measure { opacity: 0 !important; pointer-events: none !important; }
+.cel.cel-measure, .cel.cel-measure * { animation: none !important; transition: none !important; }

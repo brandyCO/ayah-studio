@@ -264,7 +264,7 @@ export function noor(cls = ''): Noor {
 let held = 0, coverT = 0, covered: Element[] = [];
 // Each element of the page is skipped by a class of its own: a class on <html> with `body > :not(.cel)` made the
 // browser restyle the whole document twice (~90 ms on a slow phone, once covering and once uncovering).
-const isMoment = (c: Element) => c.classList.contains('cel') || c.classList.contains('gm') || c.classList.contains('ul') || c.classList.contains('lt-fly-layer');
+const isMoment = (c: Element) => c.hasAttribute('data-moment') || c.classList.contains('cel') || c.classList.contains('gm') || c.classList.contains('ul') || c.classList.contains('lt-fly-layer');
 const MOMENT_SEL = ':scope > :is(.cel, .gm, .ul)';
 const cover = () => {
   for (const c of document.body.children) {
