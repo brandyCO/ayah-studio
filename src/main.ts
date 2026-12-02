@@ -89,15 +89,15 @@ async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
 // The heaviest tab to build (Ranks) goes second; in Journey mode My path is a tab too (built at once when the app opens
 // on it, else ahead like the others).
 function prebuildTabs() {
-  const keys: ('me' | 'goals' | 'learn' | 'ranks')[] = ['goals', 'ranks', 'me'];
-  if (pathMode()) keys.unshift('learn');
+  const keys: ('me' | 'goals' | 'learn' | 'ranks')[] = ['goals', 'ranks', 'me', 'learn']; // Learn is the middle tab (2026-12-02)
+  if (pathMode()) keys.unshift(keys.pop()!);
   const next = (k: number) => { if (k < keys.length) whenQuiet(() => void prebuild(keys[k]).then(() => next(k + 1)), k ? 1500 : 2500); };
   next(0);
 }
 // The guided tour (src/ui/guide.ts) asks for the tab it shows next, so its tap opens a ready screen.
 window.addEventListener('prebuild-tab', (e) => {
   const k = (e as CustomEvent<string>).detail;
-  if (k === 'me' || k === 'goals' || k === 'ranks') void prebuild(k);
+  if (k === 'me' || k === 'goals' || k === 'ranks' || k === 'learn') void prebuild(k);
 });
 /** Puts `els` in #app in place of what was shown, leaving the kept (hidden) tab screens in it. */
 function replaceScreens(...els: HTMLElement[]) {
@@ -236,7 +236,7 @@ async function route() {
     } else if (view === 'goals') {
       c = await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'learn') {
-      c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b);
+      c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b, c4, d5);
     } else if (view === 'ranks' || ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a)) {
       c = await (await import('./ui/ranks')).ranksRoute(screen, view, a);
     } else if (view === 'news') {

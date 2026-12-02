@@ -9,7 +9,7 @@ import { isNative, platform } from '../native';
 import { t } from '../i18n';
 import { h, toast } from './dom';
 
-export type ReportKind = 'start' | 'highlight' | 'voice' | 'skip' | 'cut' | 'text' | 'reel' | 'app' | 'other' | 'follow';
+export type ReportKind = 'start' | 'highlight' | 'voice' | 'skip' | 'cut' | 'text' | 'reel' | 'app' | 'other' | 'follow' | 'course';
 /** What was happening; small and plain (the database keeps ≤ 2000 characters of it). */
 export type ReportContext = Record<string, string | number | boolean | null | undefined>;
 
@@ -56,6 +56,12 @@ export async function flushReports() {
 }
 addEventListener('online', () => void flushReports());
 
+/** A report sent without the sheet (a course answer's flag, courseReport.ts): offline it waits like the others. */
+export async function sendReport(kind: ReportKind, note: string, context: ReportContext) {
+  const ctx = { ...base(), ...context };
+  if (!(await post(kind, note, ctx))) writeQueue([...readQueue(), { kind, note, context: ctx }]);
+}
+
 /** The sheet: what went wrong (chips), an optional note, and what will be sent with it. */
 export function openReport(context: ReportContext = {}, opts: { listening?: boolean; summary?: string; kind?: ReportKind } = {}) {
   let kind: ReportKind | null = opts.kind ?? null;
@@ -69,7 +75,7 @@ export function openReport(context: ReportContext = {}, opts: { listening?: bool
           for (const x of chips.querySelectorAll('.chip')) { x.classList.toggle('on', x === c); x.setAttribute('aria-checked', String(x === c)); }
           send.disabled = false;
         },
-      }, t(`rp.k.${k.id}`));
+      }, t(`rp.k.${k.id as Exclude<ReportKind, 'course'>}`));
       return c;
     }));
   const note = h('textarea', { class: 'search rp-note', maxlength: '500', rows: '3', placeholder: t('rp.note') }) as HTMLTextAreaElement;

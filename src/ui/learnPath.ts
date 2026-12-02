@@ -6,6 +6,7 @@
 // path stands. The start sheet picks where the path begins (Juz 'Amma, a surah or a juz), the chunk size
 // and, for those who already know some surahs, a quick tasmi' of each that earns their badges straight away.
 // #/learn/hifz is the Hifz shelf: every surah held, by juz.
+import { courseChip } from './coursePath';
 import './learn.css';
 import './learnPath.css';
 import { CHUNK_SIZES, hifzAll, hifzAt, hifzNext, juzGate, juzGates, setChunk, started, surahJuz, tree, trees, type ChunkSize } from '../data/garden';
@@ -70,7 +71,7 @@ const G = {
 };
 
 /** Light-coloured hills and the sun behind the path (decoration only). */
-function scenery(): SVGSVGElement {
+export function scenery(): SVGSVGElement {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('class', 'lp-scenery'); s.setAttribute('aria-hidden', 'true');
   s.setAttribute('viewBox', '0 0 390 844'); s.setAttribute('preserveAspectRatio', 'xMidYMin slice');
@@ -184,6 +185,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
 
   function paintTop() {
     top.replaceChildren(
+      courseChip(),
       h('button', { class: 'lp-pill', type: 'button', onclick: () => openMenu(), 'aria-label': lt('learn.chooseStartAria') }, svg(G.book, 18), h('span', { class: 'lp-pill-t' }, lt('learn.choose'))),
       // Journey mode: the path is the first tab, so the mushaf is one tap away here.
       pathMode() ? h('button', { class: 'lp-pill lp-mushaf', type: 'button', onclick: () => { haptic(); goMushaf(); }, 'aria-label': t('tab.read') }, svg(G.page, 18)) : '',

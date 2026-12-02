@@ -3102,6 +3102,31 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
 
 ---
 
+### Phase 10 — Levelled courses (owner request 2026-12-02; plan: Claude Doc "Levelled Quran, Hadith, Arabic and Deen courses")
+- [x] Learn is the middle tab again (`tabs.ts`: Read · Goals · Learn · Ranks · Me; Create moved to the mushaf's top bar ＋, the
+      guided tour points at Learn). `#/learn` shows the course picked (`courseNow`): **Memorise** = the hifz path as before;
+      the others are Duolingo paths (`src/ui/coursePath.ts`, lp-* classes so the phone draws them natively): a banner per unit
+      (level, title, lesson x/28, **Guidebook** `courseGuide.ts`), 7 coins played 4 times each (ring), a chest after coin 4, the
+      unit review (trophy), a checkpoint gate per level, **Jump here** (test on the levels before) and **Topics** (every unit by
+      level; a locked one opens with a short test on it, `#/learn/c/{course}/{unit}/unlock`). Units stay locked until reached.
+- [x] Courses: **Understand the Quran** (whole Quran, Al-Fatiha then An-Nas → Al-Baqarah, ≤ 21 ayat a unit; text, translation,
+      Quran.com word meanings, everyayah audio), **Quranic Arabic** (letters, then the 1,500 most frequent words), and **a course
+      per topic** (owner decision 2026-12-02) from HadeethEnc's categories, authentic hadiths only: Hadith — Arba'in an-Nawawi
+      (the 37 graded sahih, `scripts/courses/arbain.json`), Adhkar & du'a (Hisn al-Muslim morning/evening + du'a chapters),
+      Manners, Heart-softeners, Virtues & the Quran, Da'wah; Deen — Creed, Purification, Salah, Fasting, Zakah & Hajj, Family,
+      Transactions & justice, Seerah (168 units). `node scripts/make-courses.mjs RAW` (RAW = the hadith-raw branch) writes
+      `public/data/courses/` (index per language, maps per course and language, unit files per language: a language's own
+      translations only; the app falls back to English, marked). Names come from the encyclopedia's titles (`scripts/courses/names.json`
+      for Arba'in / Adhkar). The app builds leave the unit files out (`late-files.sh`); they download when reached + the next two,
+      or a whole level (Download), kept in Cache Storage `courses`.
+- [x] Lessons (`courseLesson.ts`, cards `courseCards.ts`, only sourced text, split only at spaces): read cards, meaning, which word,
+      word meaning, next word, fill the gap, listen, order, build the meaning, match pairs, hadith title / lesson / narrator / source.
+      A wrong answer dims a lamp and comes back at the end; weak items return in later lessons (`courseWeak`); combos; ⚑ Report
+      on every answer (`courseReport.ts` → `send_report('course', …)`, view `course_reports`, migration
+      `20261202120000_course_reports.sql`). End: +15 XP (+10 flawless, `addLesson` / `addFlawless`, so Goals count them), Light by
+      `claimGoal`. Progress `courseDone` {"course:unit": rounds} syncs as a max-merge (UNION in `cloud/kv.ts`). Goals shows a
+      Continue card. Strings `src/i18n/course.ts` (`ct()`, module `course`, 30 languages). No shake on Arabic (rule 7).
+
 ## Repository layout (target)
 
 ```
