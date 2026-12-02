@@ -65,6 +65,8 @@ export function watchRewards() {
   // Seven days of gifts (src/ui/weekGifts.ts): the calendar when the app opens, while today's gift waits.
   const gifts = () => void import('./weekGifts').then((m) => m.maybeWeekGifts());
   setTimeout(gifts, 2200);
+  // And after each finished sync round (a launch whose first round failed shows it once a later one succeeds).
+  void import('../cloud/sync').then((sy) => sy.onSyncStatus((st) => { if (st.state === 'ok') setTimeout(gifts, 600); }));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(gifts, 1600); });
   // Season icons (src/data/seasonIcons.ts): one worn by itself is put on as its day begins, and one whose season ended
   // gives the own icon back while the app stays open. Loaded only when the user wears season icons.

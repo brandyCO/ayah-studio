@@ -65,10 +65,10 @@ function stillChest(tier: ReturnType<typeof chestTier>): HTMLElement {
 }
 
 /** The prize's picture: a chest sized by its Light, or the piece itself. */
-function prizeArt(p: Prize, big = false): HTMLElement {
+function prizeArt(p: Prize, big = false, small = false): HTMLElement {
   const box = h('span', { class: 'gw-art', 'aria-hidden': 'true' });
   if (p.room) box.innerHTML = tileArt('plant', p.room);
-  else if (p.piece) box.append(pieceArt(p.piece, big ? 72 : 52));
+  else if (p.piece) box.append(pieceArt(p.piece, big ? (small ? 60 : 72) : small ? 40 : 50));
   else if (p.freeze) box.append(freezeArt());
   else if (p.lamps) box.append(h('span', { class: 'gw-lamps' }, lantern(true, 22), lantern(true, 30), lantern(true, 22)));
   else if (p.boost) box.append(h('span', { class: 'gw-x2' }, '×2'));
@@ -98,6 +98,11 @@ function fridayExtras(state: string): HTMLElement {
     state === 'got' ? '' : h('small', { class: 'gw-six-t' }, full ? fe('wg.sixDone') : fe('wg.sixLeft', { n: Math.max(0, need - lit) })));
 }
 
+/** "Today" in the interface language (Intl, no new string). */
+function todayWord(): string {
+  const w = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(0, 'day');
+  return w.charAt(0).toLocaleUpperCase(locale()) + w.slice(1);
+}
 /** The tile's name: "Day 3" in the first week, the weekday after it (Friday called Jumu'ah). */
 function dayName(first: boolean, i: number): string {
   if (first) return fe('wg.day', { n: i + 1 });
@@ -117,11 +122,13 @@ export function giftGrid(opt: { onClaim?: (tile: HTMLElement) => void; stamp?: n
       : p.jumuah ? fridayExtras(state) : '';
     const t = h(today && opt.onClaim ? 'button' : 'div', { class: `gw-tile s-${state}${last ? ' d7' : ''}${!v.first && last ? ' jumua' : ''}` },
       h('small', { class: 'gw-day' }, dayName(v.first, i)),
-      prizeArt(p, last),
+      prizeArt(p, last, opt.small),
       h('b', { class: 'gw-name' }, prizeLabel(p)),
       extras,
       p.opens ? h('span', { class: 'gw-opens' }, fe(`wg.opens.${p.opens}`)) : '',
-      today ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : '',
+      // A preview (the onboarding, signed out: nothing can be claimed yet) marks today's tile, never with a Claim button
+      // that does nothing (Marwan 2026-12-02: "I tried to claim this but couldn't").
+      today ? (opt.onClaim ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : h('span', { class: 'gw-today' }, todayWord())) : '',
       state === 'missed' ? h('span', { class: 'gw-missed' }, fe('wg.missed')) : '',
       state === 'got' ? h('span', { class: `gw-stamp${opt.stamp === i ? ' land' : ''}` }, icon('check', 20)) : '');
     if (today && opt.onClaim) t.addEventListener('click', () => opt.onClaim!(t));
@@ -255,32 +262,38 @@ export function weekGiftCard(): HTMLElement | '' {
     v.ready ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : icon('right', 18));
 }
 
-/** Signed in: resolves once this launch's sync round has finished (ok, failed or offline); at most 20 s. */
-function afterSync(): Promise<void> {
-  if (!account()) return Promise.resolve();
+// True once this launch's sync has finished a round (Marwan 2026-12-02: "he don't get the popup until syncing"). An
+// error, no connection or a sync still running after a minute gives false: no popup this time, it is tried again when
+// the app comes back (rewards.ts), never shown on a phone that has not caught up with the account.
+function afterSync(): Promise<boolean> {
+  if (!account()) return Promise.resolve(false);
   return new Promise((res) => {
-    let stop: (() => void) | null = null;
-    const done = () => { clearTimeout(t); queueMicrotask(() => stop?.()); res(); };
-    const t = setTimeout(done, 20e3);
-    stop = onSyncStatus((st) => { if (st.state === 'ok' || st.state === 'error' || st.state === 'offline') done(); });
+    let stop: (() => void) | null = null, over = false;
+    const done = (ok: boolean) => { if (over) return; over = true; clearTimeout(t); queueMicrotask(() => stop?.()); res(ok); };
+    const t = setTimeout(() => done(false), 60e3);
+    stop = onSyncStatus((st) => { if (st.state === 'ok') done(true); else if (st.state === 'error' || st.state === 'offline') done(false); });
   });
 }
 
 /** When the app opens (and on each return, once a day at most per launch): the calendar, while today's gift waits.
  *  Never in the app's first seconds (Marwan 2026-11-30): signed in it waits until this launch's sync has finished
  *  and the account's calendar has been read (another phone may have taken today's tile), then for a quiet moment. */
+const guideOwed = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
 let shownDay = '';
 let waiting = false;
 export function maybeWeekGifts(tries = 4) {
-  // Only once signed in (owner 2026-12-01): a guest finishes onboarding and the tour first, then signs in.
-  if (waiting || !account()) return;
+  // Only once signed in (owner 2026-12-01): a guest finishes onboarding and the tour first, then signs in. Never while
+  // the guided tour after onboarding is still owed (owner 2026-12-02: onboarding first, then the guide, then popups,
+  // which gives the phone that time to download; guide.ts asks again when it ends).
+  if (waiting || !account() || guideOwed()) return;
   const day = new Date().toDateString();
   if (shownDay === day) return;
   waiting = true;
-  void afterSync().then(async () => {
+  void afterSync().then(async (synced) => {
+    if (!synced) { waiting = false; return; }
     if (account() && !(await import('../together/weekGiftAccount').then((m) => m.pullAccountGifts()))) { waiting = false; return; }
     waiting = false;
-    if (!giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day) return;
+    if (guideOwed() || !giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day) return;
     const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul, .gd');
     if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
     shownDay = day;
