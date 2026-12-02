@@ -142,7 +142,7 @@ export function watchNative(root: HTMLElement, fallback: () => void): boolean {
       if (r.state === 0 && e.isIntersecting) start(el, r, e.boundingClientRect.width);
       else if (r.state === 2) livingShown(r.id, e.isIntersecting);
     }
-  }, { rootMargin: '120px 0px' });
+  }, { rootMargin: '60% 0px' }); // well ahead: a screen the phone scrolls (screenNative.ts) tells the page its place only every 100 ms
   io.observe(root);
   return true;
 }

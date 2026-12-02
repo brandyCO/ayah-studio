@@ -239,16 +239,20 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
     const toggle = () => { haptic(6); if (picked.has(e.k)) picked.delete(e.k); else picked.add(e.k); if (!picked.size) selecting = false; sync(); };
     // Press and hold: start selecting with this row; a tap while selecting toggles it.
     let timer = 0, held = false, sx = 0, sy = 0;
+    const hold = () => {
+      held = true; haptic(18);
+      try { localStorage.setItem('notifHint', '1'); } catch { /* ignore */ }
+      if (!selecting) { selecting = true; picked.clear(); }
+      picked.add(e.k); sync();
+    };
     el.addEventListener('pointerdown', (ev) => {
       held = false; sx = ev.clientX; sy = ev.clientY;
-      timer = window.setTimeout(() => {
-        held = true; haptic(18);
-        try { localStorage.setItem('notifHint', '1'); } catch { /* ignore */ }
-        if (!selecting) { selecting = true; picked.clear(); }
-        picked.add(e.k); sync();
-      }, LONG);
+      timer = window.setTimeout(hold, LONG);
       el.classList.add('pressing');
     });
+    // The phone's own long press while it scrolls this screen (screenNative.ts).
+    el.dataset.nhold = '';
+    el.addEventListener('nscr-hold', () => { hold(); held = false; });
     const cancel = () => { clearTimeout(timer); el.classList.remove('pressing'); };
     el.addEventListener('pointermove', (ev) => { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) cancel(); });
     el.addEventListener('pointerup', cancel);

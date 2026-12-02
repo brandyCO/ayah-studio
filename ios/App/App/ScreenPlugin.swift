@@ -22,11 +22,15 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
     private var scroll: UIScrollView?
     private var content: UIView?
     private var bar: UIView?
+    private var fixd: UIView?
     private var press: UIView?
     private var views: [Int: UIImageView] = [:]
     private var pics: [Int: UIImage] = [:]
     private var sticks: [Int: [CGFloat]] = [:] // sticky inside the screen: top, bottom, box top, box bottom, y, h
-    private var taps: [(i: Int, r: CGRect, rad: CGFloat, pin: Bool)] = []
+    // Rows that scroll sideways (Notifications' tabs): the whole row's picture in a sideways scroll of its own;
+    // `off0` = where the page had it, so taps are moved by how far it has been scrolled since.
+    private var strips: [Int: (sv: UIScrollView, r: CGRect, off0: CGFloat, pin: Bool)] = [:]
+    private var taps: [(i: Int, r: CGRect, rad: CGFloat, layer: Int, hold: Bool)] = []
     private var lastSent: CFTimeInterval = 0
     private let decoder = DispatchQueue(label: "screen.decode", qos: .userInitiated)
     // Side by side panes (Ranks' League · Friends · Global): a sideways drag moves this one and the picture of the one
@@ -64,7 +68,32 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
                     guard let im = fresh[id] ?? self.pics[id] else { continue }
                     self.pics[id] = im
                     let pin = p["pin"] as? Bool ?? false, live = p["live"] as? Bool ?? false
-                    let into = pin ? bar : content
+                    let into = pin ? bar : (p["fix"] as? Bool ?? false) ? (self.fixd ?? content) : content
+                    let fr = CGRect(x: num(p["x"]), y: num(p["y"]), width: num(p["w"]), height: num(p["h"]))
+                    if let hx = p["hx"] as? [Any], hx.count == 2 {
+                        self.views[id]?.removeFromSuperview(); self.views.removeValue(forKey: id)
+                        let full = num(hx[0]), off0 = num(hx[1])
+                        var st = self.strips[id]
+                        if st == nil || st!.sv.superview !== into {
+                            st?.sv.removeFromSuperview()
+                            let sv = UIScrollView()
+                            sv.showsHorizontalScrollIndicator = false; sv.showsVerticalScrollIndicator = false
+                            sv.alwaysBounceVertical = false; sv.isDirectionalLockEnabled = true
+                            sv.contentInsetAdjustmentBehavior = .never
+                            let iv = UIImageView(); iv.accessibilityElementsHidden = true; iv.tag = 7
+                            sv.addSubview(iv); into.addSubview(sv)
+                            st = (sv: sv, r: fr, off0: off0, pin: pin)
+                            sv.frame = fr; sv.contentOffset = CGPoint(x: off0, y: 0)
+                        }
+                        let sv = st!.sv
+                        sv.frame = fr
+                        sv.layer.zPosition = p["z"] == nil ? 1 : num(p["z"])
+                        sv.contentSize = CGSize(width: full, height: fr.height)
+                        (sv.viewWithTag(7) as? UIImageView)?.image = im
+                        sv.viewWithTag(7)?.frame = CGRect(x: 0, y: 0, width: full, height: fr.height)
+                        self.strips[id] = (sv: sv, r: fr, off0: st!.off0, pin: pin)
+                        continue
+                    }
                     var v = self.views[id]
                     if v == nil || v?.superview !== into {
                         v?.removeFromSuperview()
@@ -76,7 +105,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
                     v!.image = im
                     v!.layer.zPosition = live ? 100 : (p["z"] == nil ? 1 : num(p["z"]))
                     v!.transform = .identity
-                    v!.frame = CGRect(x: num(p["x"]), y: num(p["y"]), width: num(p["w"]), height: num(p["h"]))
+                    v!.frame = fr
                     if let st = p["st"] as? [Any], st.count == 4 { self.sticks[id] = st.map { num($0) } + [num(p["y"]), num(p["h"])] } else { self.sticks.removeValue(forKey: id) }
                 }
                 self.applySticks()
@@ -101,12 +130,20 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
 
     private func setTaps(_ a: [JSObject]?) {
         guard let a = a else { return }
-        taps = a.map { t in (i: t["i"] as? Int ?? 0, r: CGRect(x: num(t["x"]), y: num(t["y"]), width: num(t["w"]), height: num(t["h"])), rad: num(t["r"]), pin: t["pin"] as? Bool ?? false) }
+        taps = a.map { t in (i: t["i"] as? Int ?? 0, r: CGRect(x: num(t["x"]), y: num(t["y"]), width: num(t["w"]), height: num(t["h"])), rad: num(t["r"]), layer: (t["pin"] as? Bool ?? false) ? 1 : (t["fix"] as? Bool ?? false) ? 2 : 0, hold: t["hold"] as? Bool ?? false) }
     }
-    private func hit(_ p: CGPoint, pin: Bool) -> (i: Int, r: CGRect, rad: CGFloat, pin: Bool)? {
-        taps.filter { $0.pin == pin && $0.r.contains(p) }.min { $0.r.width * $0.r.height < $1.r.width * $1.r.height }
+    /// How far the sideways row under the point has been scrolled since the page drew it (0 elsewhere).
+    private func moved(_ p: CGPoint, layer: Int) -> CGFloat {
+        for (_, s) in strips where (s.pin ? 1 : 0) == layer && s.r.contains(p) { return s.sv.contentOffset.x - s.off0 }
+        return 0
     }
-    private func showPress(_ t: (i: Int, r: CGRect, rad: CGFloat, pin: Bool), in v: UIView) {
+    fileprivate func hit(_ p: CGPoint, layer: Int) -> (i: Int, r: CGRect, rad: CGFloat, layer: Int, hold: Bool)? {
+        let d = moved(p, layer: layer), q = CGPoint(x: p.x + d, y: p.y)
+        guard var t = taps.filter({ $0.layer == layer && $0.r.contains(q) }).min(by: { $0.r.width * $0.r.height < $1.r.width * $1.r.height }) else { return nil }
+        t.r = t.r.offsetBy(dx: -d, dy: 0) // where it shows now (the press)
+        return t
+    }
+    private func showPress(_ t: (i: Int, r: CGRect, rad: CGFloat, layer: Int, hold: Bool), in v: UIView) {
         press?.removeFromSuperview()
         let p = UIView(frame: t.r)
         p.backgroundColor = UIColor(white: 0, alpha: 0.08)
@@ -118,10 +155,17 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
         UIView.animate(withDuration: 0.16, delay: 0.12, options: [.allowUserInteraction]) { p.alpha = 0 } completion: { _ in p.removeFromSuperview() }
     }
 
+    /// A long press on a row that answers one (Notifications: start selecting).
+    @objc private func held(_ g: UILongPressGestureRecognizer) {
+        guard g.state == .began, !paging, let v = g.view else { return }
+        guard let t = hit(g.location(in: v), layer: v === bar ? 1 : v === fixd ? 2 : 0), t.hold else { return }
+        notifyListeners("hold", data: ["i": t.i])
+    }
+
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard !paging, let v = g.view else { return }
-        let pin = v === bar
-        guard let t = hit(g.location(in: v), pin: pin) else { return }
+        let layer = v === bar ? 1 : v === fixd ? 2 : 0
+        guard let t = hit(g.location(in: v), layer: layer) else { return }
         showPress(t, in: v)
         notifyListeners("tap", data: ["i": t.i])
     }
@@ -171,6 +215,8 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
 
     public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         guard pager, !paging, let p = g as? UIPanGestureRecognizer, let v = g.view else { return false }
+        // A drag that starts on a sideways row scrolls the row, not the panes.
+        for (_, s) in strips where s.sv.bounds.contains(p.location(in: s.sv)) { return false }
         let t = p.velocity(in: v)
         return abs(t.x) > abs(t.y) * 1.2
     }
@@ -211,6 +257,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
         if UIAccessibility.isVoiceOverRunning { call.reject("screen reader"); return }
         let h = CGFloat(call.getDouble("h") ?? 0), y = CGFloat(call.getDouble("y") ?? 0), top = CGFloat(call.getDouble("top") ?? 0)
         let bg = UIColor(cgColor: stageColor(call.getString("bg"), UIColor.black))
+        let grad = call.getObject("grad")
         let parts = call.getArray("parts", JSObject.self) ?? []
         let tp = call.getArray("taps", JSObject.self)
         let pg = call.getObject("pager"), sides = call.getArray("sides", JSObject.self)
@@ -227,20 +274,46 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
             s.alwaysBounceVertical = true
             s.delegate = self
             let c = UIView(frame: CGRect(x: 0, y: inset, width: root.bounds.width, height: h))
+            if let g = grad, let st = g["stops"] as? JSArray, st.count >= 2 {
+                // The screen's own top-to-bottom gradient behind the blocks (Learn's sky); first / last colour outside it.
+                let y0 = CGFloat((g["y0"] as? Double) ?? 0), y1 = CGFloat((g["y1"] as? Double) ?? Double(h))
+                var cols: [CGColor] = [], locs: [NSNumber] = []
+                for e in st { if let a = e as? JSArray, a.count == 2, let f = a[0] as? Double, let col = a[1] as? String { locs.append(NSNumber(value: f)); cols.append(stageColor(col, UIColor.black)) } }
+                if cols.count >= 2 {
+                    let gl = CAGradientLayer()
+                    gl.colors = cols; gl.locations = locs
+                    gl.frame = CGRect(x: 0, y: y0, width: root.bounds.width, height: max(1, y1 - y0))
+                    c.layer.insertSublayer(gl, at: 0)
+                    c.backgroundColor = UIColor(cgColor: cols[cols.count - 1])
+                    root.backgroundColor = UIColor(cgColor: cols[0])
+                }
+            }
             s.addSubview(c)
             s.contentSize = CGSize(width: root.bounds.width, height: h + inset)
             let b = UIView(frame: CGRect(x: 0, y: inset, width: root.bounds.width, height: top))
             b.layer.zPosition = 4
-            root.addSubview(s); root.addSubview(b)
-            for v in [c, b] { v.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.tapped(_:)))) }
+            // What stays put on the screen (a dock above the tab bar): over everything, touches passing through it
+            // wherever it has nothing to tap.
+            let f = ScreenFixedView(frame: CGRect(x: 0, y: inset, width: root.bounds.width, height: root.bounds.height - inset))
+            f.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            f.plugin = self
+            f.layer.zPosition = 5
+            root.addSubview(s); root.addSubview(b); root.addSubview(f)
+            for v in [c, b, f] {
+                let tap = UITapGestureRecognizer(target: self, action: #selector(self.tapped(_:)))
+                let hold = UILongPressGestureRecognizer(target: self, action: #selector(self.held(_:)))
+                hold.minimumPressDuration = 0.45
+                tap.require(toFail: hold)
+                v.addGestureRecognizer(tap); v.addGestureRecognizer(hold)
+            }
             let pan = UIPanGestureRecognizer(target: self, action: #selector(self.panned(_:)))
             pan.delegate = self
             root.addGestureRecognizer(pan)
             s.panGestureRecognizer.require(toFail: pan)
-            self.root = root; self.scroll = s; self.content = c; self.bar = b
+            self.root = root; self.scroll = s; self.content = c; self.bar = b; self.fixd = f
             self.side = [nil, nil]; self.paging = false; self.pager = false
             self.setSides(pg, sides)
-            self.views = [:]; self.sticks = [:]
+            self.views = [:]; self.sticks = [:]; self.strips = [:]
             self.setTaps(tp)
             self.place(parts) {
                 guard self.root === root else { call.reject("gone"); return }
@@ -273,7 +346,9 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
             self.press?.removeFromSuperview()
             self.root?.isUserInteractionEnabled = false
             if let s = self.scroll { s.setContentOffset(s.contentOffset, animated: false) } // a fling still running stops
-            call.resolve(["y": Double((self.scroll?.contentOffset.y ?? 0))])
+            var hx: [String: Double] = [:]
+            for (id, s) in self.strips { hx[String(id)] = Double(s.sv.contentOffset.x) }
+            call.resolve(["y": Double((self.scroll?.contentOffset.y ?? 0)), "hx": hx])
         }
     }
 
@@ -281,9 +356,9 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
         let forget = call.getBool("forget") ?? false
         DispatchQueue.main.async {
             self.root?.removeFromSuperview()
-            self.root = nil; self.scroll = nil; self.content = nil; self.bar = nil; self.press = nil
+            self.root = nil; self.scroll = nil; self.content = nil; self.bar = nil; self.fixd = nil; self.press = nil
             self.side = [nil, nil]; self.paging = false; self.pager = false
-            self.views = [:]; self.sticks = [:]
+            self.views = [:]; self.sticks = [:]; self.strips = [:]
             if forget { self.pics = [:] }
             call.resolve()
         }
@@ -295,4 +370,10 @@ private func num(_ v: Any?) -> CGFloat {
     if let i = v as? Int { return CGFloat(i) }
     if let n = v as? NSNumber { return CGFloat(truncating: n) }
     return 0
+}
+
+/// The layer of what stays put on a screen: takes a touch only where it has something to tap.
+final class ScreenFixedView: UIView {
+    weak var plugin: ScreenPlugin?
+    override func point(inside p: CGPoint, with e: UIEvent?) -> Bool { plugin?.hit(p, layer: 2) != nil }
 }
