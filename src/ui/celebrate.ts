@@ -1015,10 +1015,10 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
 }
 
 /** The Light just claimed flies from the moment up into the Light counter (when one is on screen), which bumps. */
-export function flyLight(from: Element, tier: number) {
+export function flyLight(from: Element | DOMRect, tier: number) {
   const chip = [...document.querySelectorAll<HTMLElement>('.lt-chip')].find((c) => c.getClientRects().length);
   if (!chip) return;
-  const a = from.getBoundingClientRect();
+  const a = from instanceof Element ? from.getBoundingClientRect() : from;
   const b = chip.getBoundingClientRect();
   const x0 = a.left + a.width / 2, y0 = a.top + a.height * 0.45;
   const x1 = b.left + 14, y1 = b.top + b.height / 2;
