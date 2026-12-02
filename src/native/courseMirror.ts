@@ -146,7 +146,7 @@ async function stepNode(st: HTMLElement, taps: Taps, th: Theme): Promise<N> {
   }
   const cap = st.querySelector<HTMLElement>(':scope > .lp-cap');
   if (cap) kids.push(gap(6), tx(clean(cap.textContent), 12, th.muted, { wt: 800, ta: 'c', w: 140 }));
-  return colN({ al: 'c', w: 160, dx: x }, ...kids);
+  return colN({ al: 'c', dx: x }, ...kids);
 }
 
 // ---------- list screens (Topics, the Guidebook, the picker) ----------
