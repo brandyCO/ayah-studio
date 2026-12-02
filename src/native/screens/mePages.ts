@@ -268,7 +268,8 @@ async function prayerPage(tp: Taps, L: Look): Promise<Built> {
 }
 
 let scr: { paint(): void } | null = null;
-const PAGES: Record<string, (tp: Taps, L: Look) => Promise<Built>> = { streak: streakPage, level: levelPage, stats: statsPage, badges: statsPage, library: libraryPage, prayer: prayerPage };
+const PAGES: Record<string, (tp: Taps, L: Look) => Promise<Built>> = { streak: streakPage, level: levelPage, stats: statsPage, badges: statsPage, library: libraryPage, prayer: prayerPage,
+  room: (tp, L) => import('./room').then((m) => m.roomPage(tp, L, () => scr?.paint())) };
 export const PAGE_KEYS = Object.keys(PAGES);
 export function mountPage(root: HTMLElement, page: string): () => void {
   const s = surface(`me-${page}`, root, PAGES[page], ['journey-changed', 'goals-changed', 'sync-arrived', 'theme-changed', 'rank-cache', 'my-look', 'prayer-changed']);
