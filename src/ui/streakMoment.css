@@ -32,8 +32,9 @@
 .sx-pip.sx-on .sx-c, .sx.filled .sx-pip.sx-now .sx-c { background: var(--sx-o); }
 .sx-pip.sx-frozen .sx-c { background: #74c0fc; color: #fff; }
 /* Lit days next to each other are joined into one bar. */
-.sx-pip.sx-on + .sx-pip:is(.sx-on, .sx-now) .sx-c::before { content: ''; position: absolute; top: 0; bottom: 0; right: 50%; width: 42px; background: var(--sx-o); z-index: 0; }
+.sx-pip.sx-on + .sx-pip:is(.sx-on, .sx-now) .sx-c::before { content: ''; position: absolute; top: 0; bottom: 0; inset-inline-end: 50%; width: 42px; background: var(--sx-o); z-index: 0; }
 .sx-pip.sx-on + .sx-pip.sx-now .sx-c::before { transform-origin: 0 50%; scale: 0 1; transition: scale .35s ease-out; }
+.sx-pip.sx-on + .sx-pip.sx-now .sx-c:dir(rtl)::before { transform-origin: 100% 50%; }
 .sx.filled .sx-pip.sx-on + .sx-pip.sx-now .sx-c::before { scale: 1 1; }
 .sx.filled .sx-pip.sx-now .sx-c { animation: sx-fill .5s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes sx-fill { 0% { scale: .3; } 60% { scale: 1.22; } 100% { scale: 1; } }

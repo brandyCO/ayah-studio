@@ -42,7 +42,7 @@ if (q.get('prof')) {
 } else if (q.get('sm')) {
   // ?sm=N the daily streak moment.
   const days = +q.get('sm')!;
-  void import('../src/ui/streakMoment').then((m) => m.streakMoment(days, ['lit', 'lit', 'lit', 'today', 'future', 'future', 'future'].map((s, i) => ({ day: `2026-11-${28 + i}`, state: s, label: 'SSMTWTF'[i] })) as never, '2026-12-01', true));
+  void import('../src/ui/streakMoment').then((m) => m.streakMoment(days, ['lit', 'lit', 'lit', 'today', 'future', 'future', 'future'].map((s, i) => ({ day: `2026-11-${28 + i}`, state: s, label: 'SSMTWTF'[i] })) as never, '2026-11-31', true));
 } else if (q.get('rk')) {
   // ?rk=up|stay|down the Monday reveal, ?rk=pass the overtake ladder.
   const k = q.get('rk')!;
