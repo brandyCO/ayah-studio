@@ -134,7 +134,7 @@ export class Taps {
   actor(id: string, code: string, w: number, h: number, o: Partial<N> = {}): N { this.actors.set(id, code); return { t: 'a', code, w, h, id, k: `${id}:${code}`, ...o }; }
 }
 
-export interface Screen { paint(): void; gone(): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
+export interface Screen { paint(): void; gone(): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
 const reported = new Set<string>();
 function report(sid: string, kind: 'slow' | 'failed', e?: unknown) {
@@ -159,6 +159,7 @@ export function coverKit(sid: string | null) {
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
   let hadFields = false, held = false;
+  const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '';
   const actors = new Map<string, StageActor & { code?: string }>();
   const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
@@ -183,6 +184,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       shown = true;
       place(res?.laid ?? {}, b.glide ?? 0);
+      for (const f of laidFns) f(res?.laid ?? {});
       if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
     } catch (e) { console.warn('native screen', sid, e); report(sid, 'failed', e); } finally {
       building = false;
@@ -231,6 +233,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   void paint();
   return {
     paint: soon,
+    onLaid: (f) => { laidFns.push(f); },
     actor: (id) => actors.get(id),
     gone() {
       gone = true;

@@ -38,7 +38,7 @@ import { lt, type LearnKey } from '../i18n/learn';
 import { celebrate, type MomentStat } from './celebrate';
 import { drills, meaningCards, type DrillLamps, type KindCtx } from './lessonKinds';
 import { lampRow, lampsOut, spentLabel } from './learnLamps';
-import { Recorder, keepRecording, recKey, recording, similarIn, similarSheet } from './tasmi';
+import { Recorder, keepRecording, recKey, recording, similarIn, similarPairs, similarSheet } from './tasmi';
 import { ClipJar, helpCard, helpChoice } from './harakatClips';
 import { kidsOn } from '../data/kids';
 import { followFailKey, followChecksHarakat, followSupported, followUse, resetFollowUse, startFollow, type Follower } from './follow';
@@ -51,6 +51,9 @@ import { hifzBadge } from './hifzBadge';
 import { icon } from './icons';
 import { reduced } from './juice';
 import { lastRead, reelReciter } from './prefs';
+import { kitOn } from '../native';
+import type { Act, End, LessonKit, PageMap } from '../native/screens/hifzLesson';
+import { DrillRun } from './lessonKinds';
 
 type Step = 'new' | 'link' | 'whole' | 'water';
 type Phase = 'meaning' | 'listen' | 'practice' | 'drill' | 'memory' | 'check' | 'done';
@@ -121,6 +124,11 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     range = [1, m.ayahs];
   }
   await plan();
+  // On the phone the screen is the kit's (src/native/screens/hifzLesson.ts), built from this lesson's state below.
+  const K = kitOn() ? await import('../native/screens/hifzLesson').catch(() => null) : null;
+  let nat: LessonKit | null = null;
+  let natEnd: End | null = null, natKind: 'meaning' | DrillRun | null = null, natPop: { ar: string; mean: string; ref: string } | null = null, litKey = '';
+  let statusText = '';
 
   // --- screen ---
   const ref = h('p', { class: 'ls-ref', dir: 'ltr' });
@@ -129,7 +137,8 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   const textEl = h('div', { class: 'ls-text', lang: 'ar', dir: 'rtl' });
   const pop = h('div', { class: 'ls-pop', hidden: true, 'aria-live': 'polite' });
   const trEl = h('div', { class: 'ls-trs' }); // page view: the chunk's translation, kept on screen under the page
-  const status = h('p', { class: 'ls-status', 'aria-live': 'polite' });
+  const status = K ? ({ get textContent() { return statusText; }, set textContent(v: string) { statusText = v; nat?.paint(); } } as unknown as HTMLElement)
+    : h('p', { class: 'ls-status', 'aria-live': 'polite' });
   const ring = h('span', { class: 'ls-ring', 'aria-hidden': 'true' });
   const actions = h('div', { class: 'ls-actions' });
   const doneEl = h('section', { class: 'ls-done', hidden: true });
@@ -181,7 +190,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   // Focus page: the page fills the screen between two thin margins; the tools come up only when asked.
   const noorBtn = h('button', { class: 'ls-noor', type: 'button', 'aria-label': lt('learn.focusTools'), 'aria-expanded': 'false', onclick: () => peek(!root.classList.contains('peek')) }, h('i', { 'aria-hidden': 'true' }));
   const focusBtn = h('button', { class: 'icon-btn ls-focus-btn', type: 'button', onclick: () => { setPref('learnFocus', focusOn() ? 'off' : 'on'); paintFocus(); paintActions(); } });
-  root.append(
+  if (!K) root.append(
     h('header', { class: 'ls-head' },
       h('a', { class: 'icon-btn back-btn', href: pick ? lastRead() : '#/learn', 'aria-label': pick ? t('tab.read') : lt('learn.backToPath') }, icon('back', 22)),
       h('div', { class: 'ls-title' }, h('h1', {}, surahName(m)), ref),
@@ -244,6 +253,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   new ResizeObserver(() => { if (root.classList.contains('ls-focus')) textEl.querySelectorAll<HTMLElement>('.ls-page').forEach(fitPage); }).observe(textEl.parentElement ?? textEl);
   /** Focus page is on in the page view while the page itself is the lesson (not Meaning or Exercises). */
   function paintFocus() {
+    if (nat) return;
     const on = focusOn() && pageView() && !kindEl && phase !== 'done';
     const was = root.classList.contains('ls-focus');
     root.classList.toggle('ls-focus', on);
@@ -261,6 +271,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   const reps = () => Number(pref('learnReps', ['1', '3', '5'], '3'));
 
   function paintChips() {
+    if (nat) { nat.paint(); return; }
     speedBtn.textContent = speed() === 1 ? '1×' : '0.75×';
     speedBtn.setAttribute('aria-label', lt(speed() === 1 ? 'learn.speedNormal' : 'learn.speedSlow'));
     repBtn.textContent = `×${reps()}`;
@@ -272,6 +283,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     meaningBtn.setAttribute('aria-pressed', String(showMeaning()));
   }
   function paintHead() {
+    if (nat) { nat.paint(); return; }
     // The surah's name is the title just above, so the line under it names only the ayat.
     ref.textContent = range[0] === range[1] ? `${s}:${range[0]}` : `${s}:${range[0]}–${range[1]}`;
     const tr = tree(s)!;
@@ -379,6 +391,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   }
   let kindEl: HTMLElement | null = null; // the Meaning or Exercises screen while that phase is on
   function paintText() {
+    if (nat) { nat.paint(); return; }
     textEl.classList.toggle('ls-kind', !!kindEl);
     if (kindEl) {
       root.classList.remove('ls-pageview');
@@ -410,6 +423,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   }
   /** Repaints only these words (voice follow-along updates many times a second). */
   function refreshKeys(keys: Set<string>) {
+    if (nat) { nat.words(keys); return; }
     for (const k of keys) {
       const [a, i] = k.split(':').map(Number);
       for (const el of [wordEls.get(k), ...moreEls.filter(([x]) => x === k).map(([, e]) => e)]) {
@@ -420,6 +434,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     }
   }
   function refreshHidden() {
+    if (nat) { nat.paint(); return; }
     for (const [k, el] of [...wordEls, ...moreEls]) {
       const [a, i] = k.split(':').map(Number);
       const keep = el.classList.contains('on') ? ' on' : '';
@@ -428,6 +443,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   }
 
   function paintActions() {
+    if (nat) { nat.paint(); return; }
     const b = (label: string, on: () => void, cls = 'chip') => h('button', { class: cls, onclick: on }, label);
     const primary = (label: string, on: () => void) => b(label, on, 'primary brand-btn');
     const n = range[1] - range[0] + 1;
@@ -650,10 +666,13 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     }
     if (p === 'check') { missed.clear(); for (const k of skip) missed.add(k); } // passed over: marked, untap if the phone misheard
     phase = p;
-    pop.hidden = true;
+    pop.hidden = true; natPop = null;
     peeked.clear();
-    kindEl = p === 'meaning' ? meaningCards(kindCtx()) : p === 'drill' ? (practice ? drills(kindCtx(), (n) => void practiceDone(n)) : drills(kindCtx(), (n) => { drillMissed = n; go('memory'); }, drillLamps())) : null;
-    if (root.classList.contains('ls-focus') && !reduced()) textEl.animate([{ opacity: 0.25, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 420, easing: 'ease-out' });
+    if (K) {
+      natKind = p === 'meaning' ? 'meaning' : p === 'drill' ? new DrillRun(kindCtx(), practice ? (n) => void practiceDone(n) : (n) => { drillMissed = n; go('memory'); }, practice ? null : { wrong: dimLamp }, () => nat?.paint()) : null;
+      (globalThis as { __drill?: unknown }).__drill = natKind; // (benches answer through it)
+    } else kindEl = p === 'meaning' ? meaningCards(kindCtx()) : p === 'drill' ? (practice ? drills(kindCtx(), (n) => void practiceDone(n)) : drills(kindCtx(), (n) => { drillMissed = n; go('memory'); }, drillLamps())) : null;
+    if (!K && root.classList.contains('ls-focus') && !reduced()) textEl.animate([{ opacity: 0.25, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 420, easing: 'ease-out' });
     textEl.scrollTop = 0;
     if ((p === 'memory' || p === 'check') && !pageView()) textEl.scrollTop = 0;
     paintText();
@@ -664,6 +683,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     // One next step at a time (front-end review G8): the player waits for the Listen step.
     root.classList.toggle('ls-meaning', p === 'meaning');
     if (p !== 'memory') memExtras.replaceChildren();
+    nat?.paint();
   }
 
   // Lamps (src/data/learnLamps.ts): a wrong answer in a new lesson's exercises dims one. With none lit, a new
@@ -684,11 +704,13 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   }
   function rest() {
     stopAll();
-    for (const el of [phaseEl, textEl.parentElement!, actions, tools]) (el as HTMLElement).hidden = true;
+    for (const el of [phaseEl, textEl.parentElement ?? textEl, actions, tools]) (el as HTMLElement).hidden = true;
     status.textContent = '';
     doneEl.hidden = false;
     paintHead();
-    doneEl.replaceChildren(lampsOut({ surah: s, resume: startStep, review: reviewHere, back: true }));
+    natEnd = { k: 'rest', resume: startStep, review: reviewHere };
+    if (!K) doneEl.replaceChildren(lampsOut({ surah: s, resume: startStep, review: reviewHere, back: true }));
+    nat?.paint();
   }
   // Time spent on this step (shown when it is passed); time with the app hidden is left out.
   let t0 = performance.now(), away = 0, hidAt = 0;
@@ -696,10 +718,10 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
 
   function startStep() {
     if (step === 'new' && lamps().n === 0) { rest(); return; }
-    doneEl.hidden = true;
+    doneEl.hidden = true; natEnd = null;
     t0 = performance.now(); away = 0; hidAt = document.hidden ? t0 : 0;
     drillMissed = -1;
-    for (const el of [phaseEl, textEl.parentElement!, actions, tools]) (el as HTMLElement).hidden = false;
+    for (const el of [phaseEl, textEl.parentElement ?? textEl, actions, tools]) (el as HTMLElement).hidden = false;
     level = 0;
     simCount = 0;
     void similarIn(s, range[0], range[1]).then((l) => { simCount = l.length; if (phase === 'check') paintActions(); });
@@ -722,7 +744,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     if (audios) return true;
     const reciter = timedReciterById(learnReciter());
     status.textContent = t('common.loading');
-    playBtn.replaceChildren(h('span', { class: 'spinner' }));
+    if (!nat) playBtn.replaceChildren(h('span', { class: 'spinner' }));
     try {
       let src: string;
       let q;
@@ -765,6 +787,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     }
   }
   function paintPlay() {
+    if (nat) { nat.paint(); return; }
     playBtn.replaceChildren(icon(playing ? 'pause' : 'play', 26));
     playBtn.setAttribute('aria-label', playing ? lt('learn.pause') : lt('learn.listen'));
   }
@@ -822,6 +845,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
 
   let lit: HTMLElement | null = null;
   const lightWord = (a: number) => (w: number | null) => {
+    if (nat) { const k = w === null ? '' : `${a}:${w}`; if (k === litKey) return; const old = litKey; litKey = k; nat.words([old, k]); return; }
     const el = w === null ? null : wordEls.get(`${a}:${w}`) ?? null;
     if (el === lit) return;
     lit?.classList.remove('on');
@@ -840,7 +864,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     playing = true;
     paintPlay();
     paintActions();
-    pop.hidden = true;
+    pop.hidden = true; natPop = null;
     const total = rounds && phase === 'listen' ? reps() : 1;
     for (let r = 1; r <= total; r++) {
       status.textContent = total > 1 ? lt('learn.round', { r, n: total }) : '';
@@ -881,6 +905,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     root.classList.remove('ls-your-turn');
     lit?.classList.remove('on');
     lit = null;
+    if (nat && litKey) { const old = litKey; litKey = ''; nat.words([old]); }
     paintPlay();
     status.textContent = '';
   }
@@ -913,7 +938,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   let peekTimer = 0;
   async function tapWord(a: number, i: number) {
     const el = wordEls.get(`${a}:${i}`);
-    if (!el) return;
+    if (!el && !nat) return;
     if (phase === 'check') {
       // Honest tasmi': tap the words that were missed or said wrong.
       const k = `${a}:${i}`;
@@ -923,6 +948,17 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
       paintActions();
       return;
     }
+    if (nat && hiddenWord(a, i)) {
+      peeked.add(`${a}:${i}`);
+      if (phase === 'memory') helped.add(`${a}:${i}`);
+      haptic(6);
+      nat.paint(); nat.words([`${a}:${i}`]);
+      clearTimeout(peekTimer);
+      peekTimer = window.setTimeout(() => { peeked.delete(`${a}:${i}`); nat?.paint(); nat?.words([`${a}:${i}`]); }, 1800);
+      return;
+    }
+    if (nat) { natPop = { ar: words[a - 1][i], mean: meaningOf(a, i) || lt('learn.noMeaning'), ref: `${s}:${a} · ${lt('learn.wbwCredit')}` }; nat.paint(); await sayWord(a, i); return; }
+    if (!el) return;
     if (el.classList.contains('hid')) {
       // From memory: a peek at one word, for a moment (a slip).
       peeked.add(`${a}:${i}`);
@@ -1030,13 +1066,17 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     const earned = earnLamp();
     const stats: MomentStat[] = [{ text: lt('learn.timeLearn', { t: spentLabel(spent()) }), icon: 'time' }];
     if (earned) stats.push({ text: lt('learn.lampEarned'), icon: 'lamp' });
-    await celebrate({ kind: wrong ? 'lantern' : 'star', kicker: fe('pr.done'), title: uiRef(m, range[0], range[1]), sub: fe(wrong ? 'pr.doneSub' : 'pr.doneClean'), stats }, actions.firstElementChild, light);
-    for (const el of [phaseEl, textEl.parentElement!, actions, tools]) (el as HTMLElement).hidden = true;
+    await celebrate({ kind: wrong ? 'lantern' : 'star', kicker: fe('pr.done'), title: uiRef(m, range[0], range[1]), sub: fe(wrong ? 'pr.doneSub' : 'pr.doneClean'), stats }, K ? null : actions.firstElementChild, light);
+    for (const el of [phaseEl, textEl.parentElement ?? textEl, actions, tools]) (el as HTMLElement).hidden = true;
     status.textContent = '';
     doneEl.hidden = false;
     paintHead();
     const nx = practiceTarget(s);
-    doneEl.replaceChildren(
+    natEnd = { k: 'plain', title: fe('pr.doneTitle'), sub: fe('pr.doneMore'), acts: [
+      { t: 'b', label: lt('learn.backToPath'), on: () => { location.hash = '#/learn'; }, main: !nx },
+      ...(nx ? [{ t: 'b' as const, main: true, label: fe(nx.kind === 'page' ? 'pr.nextPage' : 'pr.nextWords', nx.kind === 'page' ? { p: nx.p } : { name: surahName(meta[nx.s - 1]) }), on: () => { location.hash = nx.href; } }] : [])] };
+    nat?.paint();
+    if (!K) doneEl.replaceChildren(
       h('h2', {}, fe('pr.doneTitle')),
       h('p', { class: 'muted' }, fe('pr.doneMore')),
       h('div', { class: 'ls-done-actions' },
@@ -1045,13 +1085,18 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   }
 
   async function showDone(tr: Readonly<Tree>, was: Step) {
-    for (const el of [phaseEl, textEl.parentElement!, actions, tools]) (el as HTMLElement).hidden = true;
+    for (const el of [phaseEl, textEl.parentElement ?? textEl, actions, tools]) (el as HTMLElement).hidden = true;
     status.textContent = '';
     doneEl.hidden = false;
     paintHead();
     const next = tr.full ? null : nextChunk(tr.learned, m.ayahs, tr.chunk, typeof tr.chunk === 'number' ? [] : await places());
     const label = tr.full ? null : next ? lt(next[0] === next[1] ? 'learn.goAyah' : 'learn.goAyat', { a: next[0], b: next[1] }) : lt('learn.goWhole');
-    doneEl.replaceChildren(
+    natEnd = { k: 'done', tier: hifzAt(tr)?.tier ?? 0, state: tr.full ? '' : 'locked', title: lt(tr.full ? (was === 'whole' ? 'learn.doneHeld' : 'learn.doneReviewed') : 'learn.doneToday'),
+      sub: tr.full ? lt('learn.doneHeldSub') : lt('learn.doneSub', { n: tr.learned, of: m.ayahs }), acts: [
+        ...(label ? [{ t: 'b' as const, main: true, label: lt('learn.moreToday', { what: label }), on: () => void plan().then(startStep) }] : []),
+        { t: 'b', label: lt('learn.backToPath'), on: () => { location.hash = '#/learn'; }, main: !label }] };
+    nat?.paint();
+    if (!K) doneEl.replaceChildren(
       hifzBadge(s, hifzAt(tr)?.tier ?? 0, 132, tr.full ? '' : 'locked'),
       h('h2', {}, lt(tr.full ? (was === 'whole' ? 'learn.doneHeld' : 'learn.doneReviewed') : 'learn.doneToday')),
       h('p', { class: 'muted' }, tr.full ? lt('learn.doneHeldSub') : lt('learn.doneSub', { n: tr.learned, of: m.ayahs })),
@@ -1062,18 +1107,156 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === ' ' && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLSelectElement)) { e.preventDefault(); if (playing) stopAll(); else void listen(phase === 'listen'); }
-    if (e.key === 'Escape') pop.hidden = true;
+    if (e.key === 'Escape') { pop.hidden = true; if (natPop) { natPop = null; nat?.paint(); } }
   };
   document.addEventListener('keydown', onKey);
   const onHide = () => {
     if (document.hidden) { stopAll(); if (!hidAt) hidAt = performance.now(); } else if (hidAt) { away += performance.now() - hidAt; hidAt = 0; }
   };
   document.addEventListener('visibilitychange', onHide);
+  if (K) {
+    // ---- the phone's own screen: its model, read from the state above ----
+    const natState = (a: number, i: number): string => {
+      const k = `${a}:${i}`, c = wordCls(a, i), has = (x: string) => c.includes(` ${x}`);
+      const hid = has('hid');
+      if (litKey === k) return hid ? 'hidden lit' : 'lit';
+      if (phase === 'check' && missed.has(k)) return 'missed';
+      for (const x of ['wrong', 'skipped', 'harakah', 'unclear', 'heard', 'helped', 'hint'] as const) if (has(x)) return x;
+      return hid ? 'hidden' : '';
+    };
+    type Seg = [number, number, string];
+    let pmKey = '', pm: Omit<PageMap, 'states'> & { out: string[] } = { pages: [], lines: {}, at: new Map(), keysOf: new Map(), out: [] };
+    const pageMap = (): PageMap => {
+      const key = `${range[0]}-${range[1]}`;
+      if (key !== pmKey) {
+        pmKey = key;
+        const inChunk = (seg: Seg) => seg[0] === s && seg[1] >= range[0] && seg[1] <= range[1];
+        const segsOf = (p: number) => mushaf.pages[p - 1].lines.filter((l) => l[0] !== 'h' && l[0] !== 'b').flat() as Seg[];
+        const pages = [mushaf.pageOf(s, range[0])];
+        while (pages.length < 3 && pages[pages.length - 1] < mushafMod.PAGE_COUNT && segsOf(pages[pages.length - 1] + 1).some(inChunk)) pages.push(pages[pages.length - 1] + 1);
+        const at = new Map<string, [number, number]>(), keysOf = new Map<string, string[]>(), out: string[] = [], lines: Record<string, string> = {};
+        for (const p of pages) {
+          let head = 0;
+          mushaf.pages[p - 1].lines.forEach((l, li) => {
+            if (l[0] === 'h' || l[0] === 'b') {
+              if (l[0] === 'h') head = Number(l[1]);
+              if (!(head === s && range[0] === 1)) lines[`${p}:${li + 1}`] = 'dim';
+              return;
+            }
+            for (const seg of l as Seg[]) {
+              let pos = mushaf.segStart.get(seg) ?? 1;
+              for (const _ of seg[2].split(' ')) {
+                const pk = `${seg[0]}:${seg[1]}:${pos}`;
+                if (!inChunk(seg)) out.push(pk);
+                else {
+                  const i = displayIndex(seg[1], pos);
+                  if (i >= 0) { at.set(pk, [seg[1], i]); const k = `${seg[1]}:${i}`; keysOf.set(k, [...(keysOf.get(k) ?? []), pk]); }
+                }
+                pos++;
+              }
+            }
+          });
+        }
+        pm = { pages, lines, at, keysOf, out };
+      }
+      const states: Record<string, string> = {};
+      for (const pk of pm.out) states[pk] = 'dim';
+      for (const [pk, [a, i]] of pm.at) { const st = natState(a, i); if (st) states[pk] = st; }
+      return { pages: pm.pages, states, lines: pm.lines, at: pm.at, keysOf: pm.keysOf };
+    };
+    const natActs = (): Act[] => {
+      const b = (label: string, on: () => void, main = false): Act => ({ t: 'b', label, on, main });
+      if (natKind === 'meaning') return [b(lt('learn.toListen'), () => go('listen'), true)];
+      if (natKind) return practice ? [] : [b(lt('learn.skipDrill'), () => go('memory'))];
+      if (phase === 'listen') return [b(playing ? lt('learn.listening') : lt('learn.listenRounds', { n: reps() }), () => void listen(true), true), b(lt('learn.skipToPractice'), () => go('practice'))];
+      if (phase === 'practice') return [{ t: 'r', acts: [b(lt(level === 0 ? 'learn.hideSome' : level === 1 ? 'learn.hideAll' : 'learn.showAll'), () => { level = (level + 1) % 3; peeked.clear(); nat?.paint(); })] }, b(lt('learn.toDrill'), () => go('drill'), true)];
+      if (phase === 'memory') {
+        const slips = new Set([...helped, ...skip, ...skipP]).size;
+        const row: Act[] = [];
+        if (canFollow) row.push({ t: 'b', label: lt(follower ? 'learn.following' : 'learn.follow'), on: () => void toggleFollow(), live: !!follower, beta: true, dot: 'mic' });
+        row.push(b(lt('learn.stuck'), promptNext));
+        if (!follower && Recorder.supported) row.push({ t: 'b', label: lt(rec.on ? 'learn.recording' : 'learn.record'), on: () => void toggleRec(), live: rec.on, dot: 'rec' });
+        if (step === 'new') row.push(b(lt('learn.practiseFirst'), () => go('practice')));
+        return [{ t: 'p', muted: true, text: slips ? lt(skip.size || skipP.size ? 'learn.followSkipped' : 'learn.slipsSoFar', { n: slips }) : lt(follower ? 'learn.followHint' : 'learn.memoryHint') },
+          { t: 'r', acts: row }, b(lt('learn.reveal'), () => go('check'), true)];
+      }
+      if (phase === 'check') {
+        const total = new Set([...helped, ...missed]).size;
+        let all = 0;
+        for (let a = range[0]; a <= range[1]; a++) all += words[a - 1].length;
+        const verdict = total === 0 ? 2 : total <= Math.max(2, Math.round(all * 0.05)) ? 1 : 0;
+        const outcome = (v?: number): FollowOutcome => ({ mode: 'lesson', ref: `${s}:${range[0]}-${range[1]}`, words: all, said, skipped: skip, wrong: wrongS, unclear: unclearS, missed, helped: helped.size, verdict: v });
+        const pick = (k: number, label: string, on: () => void): Act => b(label, () => { sendFollowStat(outcome(k)); on(); }, k === verdict);
+        const ab: Act[] = [];
+        if (recUrl) ab.push(b(`▶ ${lt('learn.playMine')}`, () => playMine()));
+        ab.push(b(`▶ ${lt('learn.playSheikh')}`, () => { mine.pause(); void listen(); }));
+        if (simCount) ab.push(b(lt('learn.simN', { n: simCount }), () => nat?.similar(similarPairs(s, range[0], range[1]))));
+        if (followUse()) ab.push(b(lt('learn.followReport'), () => reportFollow(outcome())));
+        const out: Act[] = [{ t: 'p', text: lt('learn.tapMissed') }, { t: 'p', text: total ? lt('learn.slipsN', { n: total }) : lt('learn.noSlips') }];
+        if (skip.size) out.push({ t: 'p', muted: true, text: lt('learn.skippedN', { n: skip.size }) });
+        if (hkS.size) out.push({ t: 'p', muted: true, text: lt('learn.harakahN', { n: hkS.size }) });
+        out.push({ t: 'r', acts: ab });
+        out.push(pick(0, lt('learn.notYet'), () => {
+          keepWeak();
+          if (step !== 'new') { const ps: number[] = []; for (let x = range[0]; x <= range[1]; x++) ps.push(mushaf.pageOf(s, x)); recordPages(ps, 0); }
+          if (quick) { toast(lt('learn.quickNotYet')); const n = nextQuick(s); location.replace(n ? `#/learn/${n}/tasmi` : '#/learn'); return; }
+          level = Math.max(0, level - 1); go(step === 'new' ? 'practice' : 'memory');
+        }));
+        if (canFollow && !heardAll) {
+          out.push(b(lt('learn.voiceGate'), () => { phase = 'listen'; go('memory'); void toggleFollow(); }, true), { t: 'p', muted: true, text: lt('learn.voiceGateHint') });
+        } else {
+          if (verdict >= 1 || !heardAll) out.push(pick(1, lt('learn.someSlips'), () => { keepWeak(); void pass(false, null); }));
+          if (verdict >= 2 || !heardAll) out.push(pick(2, lt('learn.hadIt'), () => { keepWeak(); void pass(true, null); }));
+        }
+        return out;
+      }
+      return [];
+    };
+    const n = () => range[1] - range[0] + 1;
+    const phaseList = (): [Phase, LearnKey][] => step === 'new' && !practice
+      ? [['meaning', 'learn.phMeaning'], ['listen', 'learn.phListen'], ['practice', 'learn.phPractice'], ['drill', 'learn.phDrill'], ['memory', 'learn.phMemory']] : [];
+    const figure = await import('./actor').then((x) => x.myFigureCode() ?? '').catch(() => '');
+    nat = K.mountLessonKit(root, {
+      s, title: surahName(m), back: pick ? lastRead() : '#/learn', backLabel: pick ? t('tab.read') : lt('learn.backToPath'), figure,
+      ref: () => (range[0] === range[1] ? `${s}:${range[0]}` : `${s}:${range[0]}–${range[1]}`),
+      badge: () => { const hz = hifzAt(tree(s)!); return { tier: hz?.tier ?? 0, state: hz ? (hz.due ? 'due' : '') : 'locked' }; },
+      steps: () => practice ? [{ label: fe('pr.btn'), on: true }]
+        : (step === 'water' ? [['water', 'learn.stepWater']] as [Step, LearnKey][] : [['new', 'learn.stepNew'], ['link', 'learn.stepLink'], ['whole', 'learn.stepWhole']] as [Step, LearnKey][]).map(([id, k]) => ({ label: lt(k), on: id === step })),
+      goal: () => practice ? fe('pr.goal') : lt(step === 'new' && n() === 1 ? 'learn.goal.new1' : `learn.goal.${step}` as LearnKey, { n: n() }),
+      phases: () => phaseList().map(([, k]) => lt(k)),
+      cur: () => phaseList().findIndex(([p]) => p === phase || (p === 'memory' && phase === 'check')),
+      phase: () => phase,
+      page: pageView, meaningOn: showMeaning,
+      range: () => range, words, trans, tr: { lang: tInfo.lang, dir: tInfo.dir, name: tInfo.translator },
+      state: natState, pageMap,
+      pop: () => natPop,
+      status: () => statusText, playing: () => playing,
+      speed: () => (speed() === 1 ? '1×' : '0.75×'), reps: () => `×${reps()}`,
+      acts: natActs,
+      kind: () => natKind, ctx: kindCtx,
+      end: () => natEnd,
+      tap: (a, i) => void tapWord(a, i),
+      play: () => (playing ? stopAll() : void listen(phase === 'listen')),
+      cycleSpeed: () => { setPref('learnSpeed', speed() === 1 ? '0.75' : '1'); nat?.paint(); },
+      cycleReps: () => { const v = String(reps()); setPref('learnReps', v === '1' ? '3' : v === '3' ? '5' : '1'); nat?.paint(); },
+      toggleView: () => { setPref('lessonView', pageView() ? 'ayat' : 'page'); nat?.paint(); },
+      toggleMeaning: () => { setPref('learnMeaning', showMeaning() ? 'off' : 'on'); nat?.paint(); },
+      reciter: () => ({
+        name: reciterCredit(timedReciterById(learnReciter())),
+        open: () => void import('../native/screens/reciterSheet').then((R) => {
+          const now = learnReciter();
+          const choose = (r: Reciter) => { sh.close(); if (r.id === now) return; setPref('learnReciter', String(r.id)); audios = null; stopAll(); nat?.paint(); };
+          const sh = R.reciterSheet({ now, surah: s, groups: groupRecordings(favouritesFirst(TIMED_RECITERS)), others: [], covered: () => 114, choose, goTo: choose, reopen: () => {} });
+        }),
+      }),
+    });
+  }
   paintChips();
   paintPlay();
   startStep();
   if (tree(s)!.learned === 0 && step === 'new') toast(lt('learn.firstLesson'));
   return () => {
+    nat?.gone();
     stopAll();
     if (follower) stopFollow();
     void rec.stop();
