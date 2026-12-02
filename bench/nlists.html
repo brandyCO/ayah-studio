@@ -15,7 +15,27 @@ root.className = 'screen';
 document.getElementById('app').append(root);
 const s = q.get('s') ?? 'surahs';
 const mods = { surahs: '/src/native/screens/surahList.ts', search: '/src/native/screens/surahList.ts', drafts: '/src/native/screens/drafts.ts', translation: '/src/native/screens/translation.ts' };
+if (s === 'more' || s === 'juz') {
+  const m = await import('/src/native/screens/playerSheets.ts');
+  if (s === 'juz') m.juzSheet(5, () => {});
+  else m.moreSheet({ title: 'Al-Kahf 18:10', repeat: 'surah', note: null, setRepeat: () => {}, actions: [{ label: 'Play a juz', run: () => {} }, { label: 'Turn into reel', run: () => {} }, { label: 'Night listening', run: () => {} }] });
+  window.__ready = true;
+} else if (s === 'bookmarks') {
+  localStorage.setItem('bookmarks', JSON.stringify([{ s: 2, a: 255, at: Date.now() - 864e5 }, { s: 18, a: 10, at: Date.now() }]));
+  const { loadMeta } = await import('/src/data/quran.ts');
+  const meta = await loadMeta();
+  (await import('/src/native/screens/bookmarkSheets.ts')).bookmarksSheet(meta, (s) => s * 3, () => {});
+  window.__ready = true;
+} else if (s === 'reciters') {
+  const { reciterSheet } = await import('/src/native/screens/reciterSheet.ts');
+  const { RECITERS, groupRecordings, covers } = await import('/src/data/reciters.ts');
+  const n = Number(q.get('n') ?? 18);
+  const groups = groupRecordings(RECITERS.filter((r) => covers(r, n)));
+  reciterSheet({ now: groups[0][0].id, surah: n, groups, others: RECITERS.filter((r) => !covers(r, n)).slice(0, 3), covered: () => 40, choose: () => {}, goTo: () => {}, reopen: () => {} });
+  window.__ready = true;
+} else {
 const m = await import(mods[s]);
 if (s === 'translation') m.mount(root, Number(q.get('n') ?? 1), Number(q.get('a')) || undefined); else m.mount(root, s === 'search' ? 'search' : q.get('at') ?? undefined);
 window.__ready = true;
+}
 </script></body></html>
