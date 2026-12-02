@@ -30,12 +30,12 @@ export function guideSurface() {
     const kids: N[] = [];
     const h = v.hole;
     if (h) {
-      const pad = v.tap ? 6 : 8;
+      const pad = v.tap ? 3 : 5;
       const x = Math.max(4, h.x - pad), y = Math.max(4, h.y - pad), w = Math.min(W - 8, h.x + h.w + pad) - x, hh = Math.min(H - 8, h.y + h.h + pad) - y;
       // Four dark boxes round the hole, a soft white ring on it.
       kids.push(colN({ abs: [0, 0, null, 0], h: y, bg: DIM }), colN({ abs: [y + hh, 0, 0, 0], bg: DIM }),
         colN({ abs: [y, null, null, 0], w: x, h: hh, bg: DIM }), colN({ abs: [y, 0, null, x + w], h: hh, bg: DIM }),
-        colN({ abs: [y, null, null, x], w, h: hh, r: v.tap ? 22 : 18, bd: [3, alpha('#ffffffff', 0.9)], tap: v.tap ? t.on(v.onHole) : undefined, label: v.text }));
+        colN({ abs: [y, null, null, x], w, h: hh, r: v.tap ? 17 : 16, bd: [2, alpha('#ffffffff', 0.85)], tap: v.tap ? t.on(v.onHole) : undefined, label: v.text }));
       if (v.tap) {
         const above = y + hh / 2 > H / 2;
         kids.push(colN({ abs: [above ? y - 46 : y + hh + 6, null, null, x + w / 2 - 18], w: 36, h: 40, anim: 'bob' },

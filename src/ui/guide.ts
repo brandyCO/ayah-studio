@@ -106,6 +106,10 @@ export function startGuide(again = false) {
   let nat: { paint(v: GuideView): Promise<void>; gone(): void } | null = null;
   const natReady = native ? import('../native/screens/guide').then((m) => { nat = m.guideSurface(); }) : Promise.resolve();
   let holeTap: (() => void) | null = null;
+  // The phone's own tab bar: where it draws each button (the page's bar is see-through under it).
+  let natTab: ((id: string) => { x: number; y: number; w: number; h: number } | null) | null = null;
+  if (native) void import('../native/shellBar').then((m) => { natTab = m.tabRect; });
+  let onHash: (() => void) | null = null;
   if (!native) document.body.append(root);
   document.body.classList.add('guiding');
 
@@ -118,7 +122,8 @@ export function startGuide(again = false) {
   function place() {
     const tap = !!STOPS[i]?.tap;
     if (native) {
-      const r = target?.getBoundingClientRect();
+      const tr = tap && natTab ? natTab(STOPS[i].tap!) : null;
+      const r = tr ? { left: tr.x, top: tr.y, width: tr.w, height: tr.h } : target?.getBoundingClientRect();
       void natReady.then(() => nat?.paint({
         hole: r ? { x: r.left, y: r.top, w: r.width, h: r.height } : null, tap, code,
         text: text.textContent ?? '', next: next.hidden ? undefined : next.textContent ?? '', skip: skip.hidden ? undefined : skip.textContent ?? '',
@@ -182,6 +187,7 @@ export function startGuide(again = false) {
       setTimeout(() => void import('./weekGifts').then((m) => m.maybeWeekGifts()), 2500);
     }
     if (tapHandler) window.removeEventListener('click', tapHandler, true);
+    if (onHash) removeEventListener('hashchange', onHash);
     window.removeEventListener('resize', onResize);
     document.body.classList.remove('guiding', 'tabs-up-guide');
     root.classList.add('out');
@@ -205,7 +211,10 @@ export function startGuide(again = false) {
       await wait(reduced() ? 30 : 280); // the bar slides up (.2 s): measured once it is in place, the whole button lit
     }
     prebuild(s.ahead);
-    target = s.on ? await find(s.on, s.optional ? (native ? 400 : 1500) : 4000) : null;
+    if (onHash) { removeEventListener('hashchange', onHash); onHash = null; }
+    // On the phone a tab stop needs no page element: the phone's bar says where the button is.
+    const natHole = native && s.tap && natTab?.(s.tap);
+    target = s.on ? await find(s.on, natHole ? 0 : s.optional ? (native ? 400 : 1500) : 4000) : null;
     if (!open) return;
     // On the phone the screens are its own (no page element to light): the stop is said over the screen instead.
     if (s.on && !target && s.optional && !native) { void show(k + 1); return; }
@@ -237,8 +246,11 @@ export function startGuide(again = false) {
         })();
       };
       if (native) {
-        const btn = target;
+        const btn = target ?? document.querySelector<HTMLElement>(`nav.tabbar .tab-btn.${tab}`);
         holeTap = () => { holeTap = null; btn?.click(); tapHandler?.({ target: btn } as unknown as Event); };
+        // A tap on the phone's own bar button (under the hole) moves on too.
+        onHash = () => { if (s.to && location.hash === s.to && tapHandler) { holeTap = null; tapHandler({ target: btn } as unknown as Event); } };
+        addEventListener('hashchange', onHash);
       } else window.addEventListener('click', tapHandler, true);
     }
   }

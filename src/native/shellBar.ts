@@ -166,6 +166,18 @@ function stop() {
   live = false; call('barOff', {}); show(false);
 }
 
+/** Where the phone draws a tab's button (its outlined box), in window CSS px, while the phone's bar is up; the guide
+ *  lights it there (the page's own bar is see-through then). */
+export function tabRect(id: string): { x: number; y: number; w: number; h: number } | null {
+  const i = IDS.indexOf(id as TabId);
+  if (!live || i < 0) return null;
+  const W = innerWidth, H = BAR.row + 2 + safe().b;
+  const bw = Math.min(BAR.max, (W - 2 * BAR.pad) / IDS.length), x0 = (W - bw * IDS.length) / 2;
+  const k = document.documentElement.dir === 'rtl' ? IDS.length - 1 - i : i;
+  const cx = x0 + k * bw + bw / 2, cy = innerHeight - H + 2 + BAR.row / 2;
+  return { x: cx - BAR.boxW / 2, y: cy - BAR.boxH / 2, w: BAR.boxW, h: BAR.boxH };
+}
+
 /** Starts the native bar where the phone can draw it (stage.ts `stageOn()`). */
 /** Paints again (the bench's check of the cost). */
 export function repaintShellBar() { made.clear(); sig = ''; queue(); }
