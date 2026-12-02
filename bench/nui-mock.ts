@@ -50,7 +50,7 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
 (globalThis as any).__nui = {
   font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
-  move: async () => {}, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },
+  move: async (o: any) => { const w = surf.get(o.sid)?.wrap; if (!w) return; if (o.x != null) w.style.left = `${o.x}px`; if (o.y != null) w.style.top = `${o.y}px`; if (o.op != null) w.style.opacity = String(o.op); }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },
   gone: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); },
   addListener: async (_e: string, f: L) => { ls.push(f); return { remove: () => {} }; },
 };
