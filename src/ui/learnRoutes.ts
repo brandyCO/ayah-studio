@@ -20,7 +20,10 @@ export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?
     if ((await import('../native/courseUi')).coursesNative()) return (await import('../native/screens/hifzShelf')).mount(screen);
     return (await import('./learnPath')).showHifzShelf(screen);
   }
-  if (a === 'pages') return (await import('./pageMemory')).showPageMap(screen, b);
+  if (a === 'pages') {
+    if ((await import('../native/courseUi')).coursesNative()) return (await import('../native/screens/pageMap')).mount(screen, b);
+    return (await import('./pageMemory')).showPageMap(screen, b);
+  }
   if (a === 'page') return (await import('./pageMemory')).showPageDrill(screen, b ?? '1');
   if (a === 'review') return (await import('./harakatReview')).showHarakatReview(screen);
   if (!a) return pathOf(screen);
