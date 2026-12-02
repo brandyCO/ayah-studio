@@ -285,9 +285,11 @@ export function openOnboarding() {
     d.classList.add('out');
     setTimeout(() => {
       d.close();
-      if (pathMode() && !location.hash.startsWith('#/learn')) location.hash = '#/learn';
+      // Path mode lands on the Learn path first, then the tour starts there (it used to be skipped).
+      const toPath = pathMode() && !location.hash.startsWith('#/learn');
+      if (toPath) location.hash = '#/learn';
       // Then the guided tour through the tabs (owner request 2026-11-30), required too: pending until it is finished.
-      else void import('./guide').then((m) => { m.markGuidePending(); setTimeout(() => m.startGuide(), 500); });
+      void import('./guide').then((m) => { m.markGuidePending(); setTimeout(() => m.startGuide(), toPath ? 1200 : 500); });
     }, reduced() ? 0 : 300);
   };
   const next = () => {
