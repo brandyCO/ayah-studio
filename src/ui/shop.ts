@@ -400,7 +400,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
       h('div', { class: 'sh-wallet' }, h('span', { class: 'sh-wallet-k small' }, sht('sh.purse')), purse, earnLine, lampLine)),
     h('div', { class: 'sh-awning', 'aria-hidden': 'true' }));
   const giftBar = o.giftTo ? h('div', { class: 'sh-giftbar' }, icon('gift', 18), sht('sh.giftMode', { name: o.giftTo.name })) : '';
-  const d: HTMLDialogElement = h('dialog', { class: `sh-page${reduced() ? ' still' : ''}`, 'aria-label': sht('sh.title') }, giftBar, stall, cats, body);
+  const d: HTMLDialogElement = h('dialog', { class: `sh-page${reduced() ? ' still' : ''}`, 'data-nt': 'push', 'aria-label': sht('sh.title') }, giftBar, stall, cats, body);
 
   let pushed = false;
   /** Closes the piece open over the page (Esc on the page goes to it first). */

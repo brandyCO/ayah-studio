@@ -44,6 +44,20 @@ async function run(lang, web) {
     return { openNow, closedAtOnce, closedLater: !d.open, closeLog: (window.__shellLog || []).filter((x) => x.t >= t1).map((x) => `${x.k}${x.o?.kind ? ':' + x.o.kind : ''}@${Math.round(x.t - t1)}ms`).join(' '), open: d.open, cls: d.className, log: (window.__shellLog || []).map((x) => `${x.k}${x.o?.kind ? ':' + x.o.kind : ''}@${Math.round(x.t - t0)}ms${x.o?.top ? ' top ' + Math.round(x.o.top) : ''}${x.o?.dim ? ' dim ' + x.o.dim : ''}`).join(' ') };
   });
   out.push({ label: 'bottom sheet', ...s });
+  // A full page (the shop): slides in like a screen and back out.
+  const sp = await p.evaluate(async () => {
+    window.__shellLog && (window.__shellLog.length = 0);
+    const t0 = performance.now();
+    const m = await import('/src/ui/shop.ts');
+    void m.openShop({});
+    await new Promise((r) => setTimeout(r, 1200));
+    const d = document.querySelector('dialog.sh-page');
+    const openNow = !!d?.open; const t1 = performance.now();
+    d?.close();
+    await new Promise((r) => setTimeout(r, 900));
+    return { openNow, closed: !document.querySelector('dialog.sh-page'), log: (window.__shellLog || []).map((x) => `${x.k}${x.o?.kind ? ':' + x.o.kind : ''}@${Math.round(x.t - (x.t >= t1 ? t1 : t0))}ms`).join(' ') };
+  });
+  out.push({ label: 'shop page', ...sp });
   out.push({ label: 'errors', errs: await p.evaluate(() => window.__errs) });
   await ctx.close();
   return out;

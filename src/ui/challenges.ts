@@ -217,7 +217,7 @@ export async function duelBadge(filled = false): Promise<HTMLElement> {
 export async function openDuel(onChange?: () => void): Promise<void> {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const { actor } = await import('./actor');
-  const page = h('dialog', { class: `du-page${still ? ' still' : ''}`, 'aria-label': clt('du.title') });
+  const page = h('dialog', { class: `du-page${still ? ' still' : ''}`, 'data-nt': 'push', 'aria-label': clt('du.title') });
   const close = () => { if (page.open) page.close(); };
   const shut = h('button', { class: 'icon-btn du-close', 'aria-label': '✕', onclick: close }, '✕');
   const stage = h('div', { class: 'du-stage' });

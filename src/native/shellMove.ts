@@ -136,7 +136,9 @@ export function startShellMove() {
     if (busy || !moveOn() || this.open) return open.call(this);
     this.classList.add('nt-hold');
     open.call(this);
-    if (!isBottomSheet(this.getBoundingClientRect())) { this.classList.remove('nt-hold'); return; }
+    // A full page (the shop, …: `data-nt="push"`) slides in like a screen; a bottom sheet rises.
+    const page = this.dataset.nt === 'push';
+    if (!page && !isBottomSheet(this.getBoundingClientRect())) { this.classList.remove('nt-hold'); return; }
     const d = this;
     busy = true;
     void (async () => {
@@ -148,6 +150,7 @@ export function startShellMove() {
         d.classList.add('nt-still');
         d.addEventListener('close', () => d.classList.remove('nt-still'), { once: true });
         await painted();
+        if (page) { play('push'); return; }
         const r = d.getBoundingClientRect();
         play('up', { top: r.top, dim: dimOf(d) });
       } finally { busy = false; }
@@ -159,8 +162,9 @@ export function startShellMove() {
   HTMLDialogElement.prototype.close = function (this: HTMLDialogElement, rv?: string) {
     const d = this;
     if (busy || !d.open || !d.classList.contains('nt-still') || d.dataset.ntClosing || !moveOn()) return close.call(d, rv);
+    const page = d.dataset.nt === 'push';
     const r = d.getBoundingClientRect();
-    if (!isBottomSheet(r)) return close.call(d, rv);
+    if (!page && !isBottomSheet(r)) return close.call(d, rv);
     d.dataset.ntClosing = '1';
     busy = true;
     const dim = dimOf(d);
@@ -173,7 +177,7 @@ export function startShellMove() {
         if (!ok) return;
         if (!there) { void send('thaw', {}).catch(() => {}); return; }
         await painted();
-        play('down', { top: r.top, dim });
+        if (page) play('pop'); else play('down', { top: r.top, dim });
       } finally { delete d.dataset.ntClosing; busy = false; }
     })();
   };
