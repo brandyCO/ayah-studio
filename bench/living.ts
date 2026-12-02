@@ -1,12 +1,12 @@
 // The Learn path's living pictures (livingPics.ts): each one grey and still (locked), then alive.
-// ?size=N px; ?only=id; ?unlock=id (the unlock moment); ?cap=1 pauses everything and exposes __at(ms) (the grey row turns to colour at 1 s, live from
+// ?size=N px; ?only=id[,id…]; ?unlock=id (the unlock moment); ?cap=1 pauses everything and exposes __at(ms) (the grey row turns to colour at 1 s, live from
 // 1.2 s) for frame-exact recordings.
 import '../src/ui/learnPath.css';
 import { LIVING, livingEl, wake } from '../src/ui/livingPics';
 
 const q = new URLSearchParams(location.search);
 const size = Number(q.get('size') ?? 160);
-const ids = q.get('only') ? [q.get('only')!] : Object.keys(LIVING);
+const ids = q.get('only') ? q.get('only')!.split(',') : Object.keys(LIVING);
 const screen = document.createElement('div');
 screen.className = 'screen lp';
 screen.style.cssText = 'max-width:none;display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:center;padding:28px 12px;min-height:100dvh';
