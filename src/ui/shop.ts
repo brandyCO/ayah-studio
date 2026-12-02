@@ -7,6 +7,7 @@
 import { yearsWithApp } from '../data/years';
 import { howText } from './howText';
 import { coverWhileOpen } from './coverPage';
+import { nativeScreen, screenOn } from '../native/screenNative';
 import { flattenSvg, svgPictureFromMarkup } from './svgPicture';
 import './shop.css';
 import { icon } from './icons';
@@ -456,18 +457,22 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
   let quietUntil = Date.now() + 450, lastScroll = 0;
   const later = () => { if (!filling) filling = window.setTimeout(() => requestAnimationFrame(fill), 50); };
   /** The waiting art within a screen of the view, nearest first (all places read before anything changes). */
+  // Scrolled by the phone: all of it, nearest first (the phone shows pictures of the whole page).
+  // (Once the phone shows it: the rest, a little at a time, each landing drawn again under the phone's view.)
+  const native = screenOn();
+  const everyArt = () => native && document.documentElement.classList.contains('nscr');
   const wanted = () => {
-    const vh = innerHeight, out: [Element, number][] = [];
-    for (const c of near) for (const el of c.querySelectorAll('.sh-art')) {
+    const vh = innerHeight, out: [Element, number][] = [], every = everyArt();
+    for (const c of every ? sections.values() : near) for (const el of c.querySelectorAll('.sh-art')) {
       if (!pending.has(el)) continue;
       const r = el.getBoundingClientRect();
-      if (r.bottom > -vh && r.top < 2 * vh) out.push([el, r.top < 0 ? -r.bottom + vh : r.top > vh ? r.top : 0]);
+      if (every || (r.bottom > -vh && r.top < 2 * vh)) out.push([el, r.top < 0 ? -r.bottom + vh : r.top > vh ? r.top : 0]);
     }
     return out.sort((a, b) => a[1] - b[1]).map((x) => x[0]);
   };
   const fill = () => {
     filling = 0;
-    if (!pending.size || !near.size) return;
+    if (!pending.size || (!near.size && !everyArt())) return;
     if (d.classList.contains('held') || Date.now() < quietUntil || Date.now() - lastScroll < 140) { later(); return; }
     const list = wanted();
     const t0 = performance.now();
@@ -488,6 +493,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
   let lighting = 0;
   const light = () => {
     lighting = 0;
+    if (document.documentElement.classList.contains('nscr')) return; // (the phone shows them still)
     const held = d.classList.contains('held');
     if (!held && Date.now() - lastScroll < 160) { lighting = window.setTimeout(light, 180); return; }
     const want = new Set<Element>();
@@ -802,11 +808,16 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
 
   // Updates the "back in / this week" lines and the week's time left once a minute.
   const clock = window.setInterval(() => { if (d.open) paintPurse(); }, 60_000);
+  const artT = native ? window.setInterval(() => { if (pending.size) later(); else clearInterval(artT); }, 800) : 0;
+  d.addEventListener('close', () => clearInterval(artT), { once: true });
   paint(true);
   paintCats('featured');
   document.body.append(d);
   d.showModal();
   coverWhileOpen(d);
+  // Scrolled by the phone while at rest (going native, phase 4); the page takes over for every tap and motion.
+  const nativeOff = nativeScreen(d);
+  d.addEventListener('close', nativeOff, { once: true });
   quietUntil = Date.now() + 500;
   void paintCounter();
   if (!reduced()) { sfx.whoosh(); popIn(purse); }
