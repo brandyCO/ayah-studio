@@ -218,6 +218,17 @@ Owner wants it to look and feel like Tarteel: a real full-screen mushaf page.
       during a slide lands it at once and follows the new swipe (chained flips); a page whose font is
       still downloading slides in as a "Page N" placeholder (spinner) and fills in when ready; fonts
       load 3 pages ahead and are freed again more than 6 pages away (`releasePageFonts()`); the player shows a spinner + "loading…" while starting or buffering
+      **Native mushaf** (going native, owner 2026-12-02; threads "Make the mushaf reader fully native"): page turning by the
+      phone (`src/native/mushafNative.ts`, Android `MushafView.java` + `MushafPlugin.java`, touches peeked in
+      `AppActivity.dispatchTouchEvent`; iPhone `MushafPlugin.swift`): a sideways swipe (10 CSS px, < 400 ms) is taken over,
+      the sheets move on the phone's clock with the page's numbers, `turn` is reported and the phone holds until the page
+      says ready; it draws pictures the page makes of its own pages (paper + ink ±2), selection / recited tint / word from
+      word rects. Check: `node scripts/mushaf-native-check.mjs [pages=…] [dark=1] [cpu=6]` (dev server on 5199). Then
+      "everything native": step 1 — the page fonts on the phone as TTF: `src/native/qcfTtf.ts` unpacks each page's woff2
+      already on the device (`pageFontBytes()`) with Google's woff2 decoder as WebAssembly (`public/vendor/woff2/`, a classic
+      worker, ~5–15 ms a page) → `Mushaf.font` / `fonts` (Android `MushafFonts.java`, iPhone `MushafFonts`: Caches/qcf-ttf,
+      the last 60 pages, ~9 MB), warmed round the page read. Every glyph of pages 1, 2, 50, 77, 300, 604 draws identically
+      from the TTF and the woff2 (Chromium). Next: native layout, the native reader screen, native taps
 - [x] Listen while reading (owner request): ☰ → "Listen from this page", ▶ in the selection bar, or —
       while listening — tap an ayah to play from it. `src/ui/player.ts` streams the reciter's QDC
       full-surah MP3 (seeking by the verse timings), tints the ayah being recited and colours the word
