@@ -8,7 +8,6 @@ import { h } from './dom';
 import { actor as makeActor, myFigureCode, poseClass } from './actor';
 import { momentsNative } from '../native/moment';
 import { stageOn } from '../native/stage';
-import { stageActor } from '../native/stageActor';
 import { holdPage, lite, reduced } from './juice';
 import { sfx } from './sfx';
 import { FlatFire, flatPalette } from './flatFire';
@@ -74,7 +73,7 @@ export function blazingPair(level: number, a: HTMLElement, b: HTMLElement | null
 
 /** Plays the power-up for a streak of `days`; resolves when it is closed. Null when there is no character. */
 export interface PowerUpOpts {
-  friend?: { code: string | null; name: string; /** The friend's lamp of Light (lampPill), shown by the name. */ lamp?: Node | '' };
+  friend?: { code: string | null; name: string; /** The friend's lamp of Light (lampPill), shown by the name. */ lamp?: Node | ''; /** Its level (1–4), for the phone's own drawing. */ lampN?: number };
   /** A custom moment (a level up): its own kicker, label beside the number and line under it, and the aura level. */
   custom?: { kicker: string; label: string; sub: string; aura: number };
 }
@@ -143,14 +142,31 @@ function heat(t: number, level: number) {
 
 export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null {
   const still = reduced();
-  // The phone plays it all when it can (momentPower.ts): the characters drawn by the stage.
-  const native = !still && momentsNative() && stageOn() && !!myFigureCode();
-  const me = native ? stageActor('sf-actor') : makeActor('sf-actor pu-web');
+  // The phone plays it as its own scene built from these numbers (native/moments/powerScene.ts); no web moment there.
+  if (!still && momentsNative() && stageOn() && !!myFigureCode()) {
+    const lv = o.custom ? Math.max(1, Math.min(5, o.custom.aura)) : powerLevel(days);
+    const nm = mt(`pu.l${lv}` as MomentKey);
+    const up = lv > 1 && days === LEVELS[lv - 1];
+    const nx = LEVELS[lv];
+    const frames = fpsStart('Power up');
+    return import('../native/moments/powerScene').then(({ playPowerMoment }) => playPowerMoment({
+      days, lvl: lv, B,
+      friend: o.friend ? { code: o.friend.code, lamp: o.friend.lampN } : undefined,
+      words: {
+        kick: o.custom ? o.custom.kicker : o.friend ? mt('pu.friend', { name: o.friend.name }) : up ? mt('pu.up') : mt('pu.kicker'),
+        label: o.custom ? o.custom.label : o.friend ? mt('pu.friendDays') : t(days === 1 ? 'me.day' : 'me.days'),
+        level: o.custom ? null : mt('pu.level', { n: lv, name: nm }),
+        sub: o.custom ? o.custom.sub : nx ? mt('pu.next', { n: nx - days, name: mt(`pu.l${lv + 1}` as MomentKey) }) : mt('pu.max'),
+        ok: t('sm.continue'),
+      },
+    })).catch(() => false).then(() => { frames?.(); });
+  }
+  const me = makeActor('sf-actor pu-web');
   if (!me) return null;
   const level = o.custom ? Math.max(1, Math.min(5, o.custom.aura)) : powerLevel(days);
   const name = mt(`pu.l${level}` as MomentKey);
   const newLevel = level > 1 && days === LEVELS[level - 1];
-  const buddy = o.friend ? (native ? stageActor('sf-actor', o.friend.code) : makeActor('sf-actor pu-web', o.friend.code)) : null;
+  const buddy = o.friend ? makeActor('sf-actor pu-web', o.friend.code) : null;
   const actors = buddy ? [me, buddy] : [me];
 
   const bodies = actors.map((a) => h('span', { class: 'sf-body' }, a.el));
@@ -224,30 +240,15 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
       window.removeEventListener('resize', place);
       el.classList.add('out');
       holdPage(false);
-      if (nat) { void nat.close().then(() => { el.remove(); resolve(); }); return; }
       setTimeout(() => { el.remove(); resolve(); }, still ? 0 : 280);
     };
-    let nat: { close(): Promise<void> } | null = null;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter') close(); };
     ok.addEventListener('click', (e) => { e.stopPropagation(); close(); });
     document.addEventListener('keydown', onKey);
     window.addEventListener('hashchange', close);
-    if (native) el.classList.add('cel-measure');
     document.body.append(el);
     holdPage(true);
     ok.focus({ preventScroll: true });
-    if (native) {
-      const P = rewardPalette();
-      void import('../native/momentPower').then((m) => m.nativePower({
-        el, figs, actors: actors as never, kick: kickEl, num, numOld, numNew, label: labelEl, level: levelEl, sub: subEl, ok,
-        lvl: level, colors: [P.n1, P.n2, P.n3, P.core], B, onClose: close,
-      })).catch(() => null).then((n) => {
-        if (n) { nat = n; frames?.(); if (closed) void n.close(); return; }
-        el.classList.remove('cel-measure');
-        web();
-      });
-      return;
-    }
     web();
     function web() {
 
