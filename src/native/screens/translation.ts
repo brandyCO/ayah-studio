@@ -3,8 +3,8 @@
 // reference, and "Tafsir" folding open the published tafsir as written (picker of Quran.com's library, credited, linked).
 // Hold an ayah to select it, tap another to extend; the selection bar is the phone's own (readerBars.ts) driven by the
 // same selection logic as the web view.
-import { canvasMeasure, colN, lay, row, safe, type N } from '../nativeUi';
-import { Taps, alpha, mix, surface, svgArt, tx, img, type Built, type Look } from './base';
+import { colN, lay, row, safe, type Measure, type N } from '../nativeUi';
+import { Taps, alpha, mix, surface, svgArt, tx, img, ui, type Built, type Look } from './base';
 import { loadMeta, surahText, surahTranslation, type SurahMeta } from '../../data/quran';
 import { currentTranslation, translationInfo } from '../../data/translations';
 import { feature } from '../../features';
@@ -24,6 +24,37 @@ const span = (v: string[]) => {
 
 type TState = { open: boolean; loading?: boolean; failed?: boolean; src?: TafsirSource; x?: Tafsir; blocks?: TafsirBlock[]; picking?: boolean };
 
+/** Card heights per surah, kept for the next visit. */
+const HEIGHTS = new Map<number, ({ key: string; h: number } | undefined)[]>();
+/** The kit's text measure (canvasMeasure's wrapping) from cached word widths: the same lines, without measuring each
+ *  growing line again (an ayah's words are measured once per font, so 286 cards lay out in a few ms). */
+let fast: Measure | null = null;
+export function quickMeasure(): Measure {
+  const cx = document.createElement('canvas').getContext('2d')!;
+  const cache = new Map<string, Map<string, number>>();
+  const width = (font: string, s: string) => {
+    let m = cache.get(font);
+    if (!m) { m = new Map(); cache.set(font, m); }
+    let w = m.get(s);
+    if (w === undefined) { cx.font = font; w = cx.measureText(s).width; m.set(s, w); }
+    return w;
+  };
+  return (n, maxW) => {
+    const font = `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : 'Nunito, ArabicUI, sans-serif'}`;
+    const lh = n.lh ?? Math.round((n.z ?? 15) * 1.3);
+    const words = (n.s ?? '').split(/\s+/).filter(Boolean);
+    const sp = width(font, ' ');
+    let lines = words.length ? 1 : 1, cur = 0, wide = 0;
+    for (const w of words) {
+      const ww = width(font, w);
+      if (cur && cur + sp + ww > maxW + 0.5) { wide = Math.max(wide, cur); lines++; cur = ww; } else cur = cur ? cur + sp + ww : ww;
+    }
+    wide = Math.max(wide, cur);
+    if (n.ln && lines > n.ln) lines = n.ln;
+    return { w: Math.min(maxW, Math.ceil(wide)), h: lines * lh };
+  };
+}
+
 export function mount(root: HTMLElement, n: number, focusAyah?: number): () => void {
   let meta: SurahMeta[] | null = null, arabic: string[] = [], tr: string[] = [];
   let sel: Sel | null = null;
@@ -33,6 +64,22 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
   // The selection logic of the web view, without its gestures (the phone reports holds and taps).
   let ctl: ReturnType<typeof selectionController> | null = null;
   const area = document.createElement('div');
+  const heights = (HEIGHTS.get(n) ?? HEIGHTS.set(n, []).get(n))!;
+  let tops: number[] = [], win: [number, number] = [0, 0], scrollY = 0;
+  const measure = () => (fast ??= quickMeasure());
+  // The rest of the cards measured while the phone is idle (nothing repainted: they are below the window).
+  let idleT = 0;
+  const idleMeasure = (m: (i: number) => number, known: (i: number) => number | undefined) => {
+    clearTimeout(idleT);
+    const step = () => {
+      const t0 = performance.now();
+      let i = 0;
+      while (i < arabic.length && known(i) !== undefined) i++;
+      for (; i < arabic.length && performance.now() - t0 < 6; i++) if (known(i) === undefined) m(i);
+      if (i < arabic.length) idleT = window.setTimeout(step, 30);
+    };
+    idleT = window.setTimeout(step, 300);
+  };
 
   async function openTafsir(a: number, pick?: number) {
     const st = taf.get(a) ?? { open: true };
@@ -81,29 +128,64 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
       pill(t('reader.mushaf'), tp.on(() => { haptic(6); setReaderMode('mushaf'); window.dispatchEvent(new HashChangeEvent('hashchange')); }), tx(t('reader.mushaf'), 14, L.text, { wt: 800 })));
 
     const selBg = mix(L.accent, L.card, L.dark ? 0.18 : 0.1);
-    const cards: N[] = arabic.map((text, i) => {
+    const card = (i: number): N => {
       const a = i + 1, on = !!sel && a >= sel.lo && a <= sel.hi;
       const hold = tp.on(() => { haptic(12); ctl?.select(n, a); });
       const tap = tp.on(() => { if (sel) { haptic(6); ctl?.extend(a); } });
       return colN({ k: `a${a}`, id: `a${a}`, gap: 10, p: [16, 16, 12, 16], r: 18, bg: on ? selBg : L.card, bd: [on ? 2 : 1.5, on ? L.accent : L.line], edge: [3, on ? L.accent : L.line], tap, hold, label: `${n}:${a}` },
-        tx(text, Math.round(28 * k), L.text, { f: 'q', wt: 400, rtl: true, ta: 'e', lh: Math.round(28 * k * 1.95) }),
+        tx(arabic[i], Math.round(28 * k), L.text, { f: 'q', wt: 400, rtl: true, ta: 'e', lh: Math.round(28 * k * 1.95) }),
         row({ gap: 8, al: 's', rtl: info.dir === 'rtl' },
           colN({ p: [2, 7, 2, 7], r: 8, fit: true, bg: alpha(L.accent, L.dark ? 0.2 : 0.12), rtl: false }, tx(`${n}:${a}`, 12, L.accent, { wt: 900 })),
           tx(tr[i] ?? '', Math.round(16 * k), L.text, { wt: 600, grow: 1, lh: Math.round(16 * k * 1.5), rtl: info.dir === 'rtl' })),
         feature('tafsir') ? tafsirPart(tp, L, a) : null);
-    });
-    const body = colN({ p: [12, 14, 170, 14], gap: 12 },
-      tx(t('reader.hint'), 13, L.muted, { ta: 'c' }),
-      ...cards);
-    // Opens on the ayah asked for: its place worked out by the same layout the phone uses.
-    if (!laidOnce && focusAyah && focusAyah > 1) {
-      const cx = document.createElement('canvas').getContext('2d');
-      if (cx) {
-        const b = lay(body, innerWidth, canvasMeasure(cx), dir() === 'rtl');
-        const at = b.kids?.[focusAyah];
-        if (at) firstAt = Math.max(0, at.y - innerHeight / 3);
+    };
+    // Only the ayat near the screen are in the tree (a long surah stays a short tree, so an update stays cheap); the
+    // rest are spacers of their measured height, so the scroll place never moves. Heights come from the kit's own
+    // layout and are kept until the card's content changes.
+    const cw = innerWidth - 28, rtl = dir() === 'rtl';
+    const tsig = (a: number) => { const st = taf.get(a); return st?.open ? `${st.loading ? 'l' : st.failed ? 'f' : `${st.src?.id}:${st.blocks?.length}:${st.x?.verses.length}`}${st.picking ? 'p' : ''}` : ''; };
+    const keyOf = (i: number) => `${info.id}:${k}:${cw}:${tsig(i + 1)}`;
+    const known = (i: number) => { const c = heights[i]; return c && c.key === keyOf(i) ? c.h : undefined; };
+    const measureCard = (i: number) => { const h = lay(card(i), cw, measure(), rtl).h; heights[i] = { key: keyOf(i), h }; return h; };
+    const hint = tx(t('reader.hint'), 13, L.muted, { ta: 'c' });
+    const GAP = 12, hintH = lay(hint, cw, measure(), rtl).h, top0 = 12 + hintH + GAP;
+    // Every card down to the end of the window is measured (the spacer above is then exact, so nothing ever moves);
+    // the ones below stand in at the average until the idle pass measures them. Long work yields every ~8 ms.
+    const view = innerHeight;
+    const want = () => (!laidOnce && focusAyah && focusAyah > 1 ? Infinity : scrollY + view * 2.5);
+    const hs: number[] = [];
+    let y = top0, mark = performance.now();
+    for (let i = 0; i < arabic.length; i++) {
+      let h = known(i);
+      if (h === undefined) {
+        if (y > want() && !(focusAyah && !laidOnce && i < focusAyah + 8)) break;
+        h = measureCard(i);
+        if (performance.now() - mark > 8) { await new Promise((r) => setTimeout(r)); mark = performance.now(); }
       }
+      hs.push(h);
+      y += h + GAP;
+      if (!laidOnce && focusAyah && focusAyah > 1 && i === focusAyah - 1) scrollY = Math.max(0, y - h - GAP - view / 3);
+      if (y > scrollY + view * 2.5 && (!focusAyah || laidOnce || i >= focusAyah + 8) && known(i + 1) === undefined) break;
     }
+    const measured = hs.length;
+    const avg = measured ? hs.reduce((x, v) => x + v, 0) / measured : 300;
+    for (let i = measured; i < arabic.length; i++) hs.push(known(i) ?? avg);
+    tops = []; let y0 = top0;
+    hs.forEach((h) => { tops.push(y0); y0 += h + GAP; });
+    if (!laidOnce && focusAyah && focusAyah > 1) firstAt = scrollY;
+    const from = Math.max(0, scrollY - view * 1.5), to = scrollY + view * 2.5;
+    if (measured < arabic.length) idleMeasure(measureCard, known);
+    let first = tops.findIndex((v, i) => v + hs[i] >= from);
+    if (first < 0) first = Math.max(0, hs.length - 1);
+    let last = first;
+    while (last + 1 < measured && tops[last + 1] <= to) last++;
+    win = [tops[first] ?? 0, (tops[last] ?? 0) + (hs[last] ?? 0)];
+    const span = (a: number, b: number) => { let sum = 0; for (let i = a; i < b; i++) sum += hs[i] + GAP; return sum - GAP; };
+    const body = colN({ p: [12, 14, 170, 14], gap: GAP },
+      hint,
+      first > 0 ? colN({ k: 'above', h: span(0, first) }) : null,
+      ...Array.from({ length: last - first + 1 }, (_, j) => card(first + j)),
+      last < hs.length - 1 ? colN({ k: 'below', h: span(last + 1, hs.length) }) : null);
     laidOnce = true;
     return { top, body, at: firstAt } satisfies Built;
   }, ['theme-changed', 'translation-changed', 'bars-moved']);
@@ -145,5 +227,15 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
   const TAFSIR_LIST = () => TAFSIRS;
   void import('../../data/tafsir').then((m) => { TAFSIRS = m.TAFSIRS; });
 
-  return () => { ctl?.destroy(); scr.gone(); };
+  // Scrolling moves the window of ayat in the tree when the screen nears its edge.
+  let offScroll: { remove: () => void } | null = null, gone = false;
+  void ui().addListener('scroll', (e) => {
+    if (e.sid !== `reader-${n}`) return;
+    scrollY = e.y;
+    const view = innerHeight;
+    const end = tops.length ? tops[tops.length - 1] : 0;
+    if ((scrollY - win[0] < view * 0.5 && win[0] > (tops[0] ?? 0)) || (win[1] - (scrollY + view) < view * 0.5 && win[1] < end)) scr.paint();
+  }).then((h) => { if (gone) h.remove(); else offScroll = h; }).catch(() => {});
+
+  return () => { gone = true; clearTimeout(idleT); offScroll?.remove(); ctl?.destroy(); scr.gone(); };
 }
