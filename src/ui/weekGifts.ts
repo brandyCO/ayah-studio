@@ -284,10 +284,12 @@ export function maybeWeekGifts(tries = 4) {
     const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul, .gd');
     if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
     shownDay = day;
-    // At a quiet moment (no sheet, moment or touch in the last 1.5 s; src/quiet.ts), at most 8 s later.
-    whenQuiet(() => {
+    // Never while the app is still starting (Marwan 2026-12-02: "immediately after I opened the app … laggy popup"):
+    // not before 9 s after the page loaded, so the first page, its neighbours and the start-up work are done; then at a
+    // quiet moment (no sheet, moment or touch in the last 1.5 s; src/quiet.ts), at most 8 s later.
+    setTimeout(() => whenQuiet(() => {
       if (!document.querySelector('dialog[open], .cel, .ul, .gd') && !document.hidden && giftView().ready) openWeekGifts(); else shownDay = '';
-    }, 600, 8000);
+    }, 1500, 8000), Math.max(0, 9000 - performance.now()));
   });
 }
 
