@@ -82,7 +82,7 @@ export async function openCourses() {
 }
 
 /** Where the learner stands in a course: the first unit not finished (its coin and round), levels gated by checkpoints. */
-function position(c: Kind, map: CourseMap) {
+export function position(c: Kind, map: CourseMap) {
   let flat = 0;
   for (let lv = 0; lv < map.levels.length; lv++) {
     for (const u of map.levels[lv].units) {
@@ -154,7 +154,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
         h('h2', {}, title),
         h('span', { class: 'lp-banner-sub' }, ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })),
         h('span', { class: 'lp-banner-bar', 'aria-hidden': 'true' }, h('i', { style: `transform:scaleX(${pct})` }))),
-      h('button', { class: 'cp-guide', type: 'button', onclick: () => void openGuide(u, title) }, svg(G.book, 18), h('span', {}, ct('c.guidebook'))));
+      h('button', { class: 'cp-guide', type: 'button', onclick: () => openGuide(u) }, svg(G.book, 18), h('span', {}, ct('c.guidebook'))));
     const steps: HTMLElement[] = [];
     let i = 0;
     for (let coin = 0; coin < COINS; coin++) {
@@ -256,40 +256,9 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       h('button', { class: 'cl-btn', type: 'button', onclick: () => { d.close(); go(u, 'unlock'); } }, ct('c.jumpGo')));
   }
 
-  /** Every unit of the course by level: any one can be opened straight away (topics do not build on each other). */
-  function openTopics() {
-    haptic();
-    let flat = 0;
-    const rows: HTMLElement[] = [];
-    map.levels.forEach((level, lv) => {
-      rows.push(h('h3', { class: 'gb-h' }, `${ct('c.level', { n: lv + 1 })} · ${ct(LV[lv] ?? 'c.lv5')}`));
-      for (const u of level.units) {
-        const title = unitTitle(u, flat++);
-        const done = roundsDone(c, u.id);
-        const open = isOpen(u, flat - 1);
-        rows.push(h('button', { class: `cp-topic${done > UNIT_ROUNDS ? ' done' : done ? ' on' : ''}${open ? '' : ' locked'}`, type: 'button', dataset: { q: title.toLowerCase() },
-          onclick: () => { d.close(); if (open) go(u, Math.min(done, UNIT_ROUNDS)); else askUnlock(u); } },
-        h('span', { class: 'cp-topic-t' }, title),
-        h('span', { class: 'cp-topic-n' }, !open ? '🔒' : done > UNIT_ROUNDS ? '✓' : `${Math.min(done, UNIT_ROUNDS)}/${UNIT_ROUNDS}`)));
-      }
-    });
-    const box = h('div', { class: 'cp-topic-list' }, ...rows);
-    const q = h('input', { class: 'cp-topic-q', type: 'search', placeholder: '🔍', 'aria-label': ct('c.topics') }) as HTMLInputElement;
-    q.oninput = () => {
-      const v = q.value.trim().toLowerCase();
-      for (const b of box.querySelectorAll<HTMLElement>('.cp-topic')) b.hidden = !!v && !b.dataset.q!.includes(v);
-    };
-    const d = csheet('cp-topics-sheet', ct('c.topics'), h('p', { class: 'muted small' }, ct('c.topicsSub')), q, box);
-  }
-
-  async function openGuide(u: Unit, title: string) {
-    haptic();
-    const body = h('div', { class: 'cp-guidebook', 'aria-busy': 'true' });
-    csheet('cp-guide-sheet', `${ct('c.guidebook')} · ${title}`, body);
-    const { guideItems } = await import('./courseGuide');
-    body.replaceChildren(...await guideItems(c, map, u));
-    body.removeAttribute('aria-busy');
-  }
+  /** Every unit of the course by level, and a unit's Guidebook: their own screens, scrolled by the phone (courseScreens.ts). */
+  function openTopics() { haptic(); location.hash = `#/learn/c/${c}/topics`; }
+  function openGuide(u: Unit) { haptic(); location.hash = `#/learn/c/${c}/${u.id}/guide`; }
 
   paint();
   const onShown = () => paint();

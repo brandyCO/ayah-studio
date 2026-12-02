@@ -19,6 +19,8 @@ public class ExportServicePlugin extends Plugin {
 
     @PluginMethod
     public void start(PluginCall call) {
+        ExportService.stopWanted = false;
+        ExportService.pending.incrementAndGet();
         try {
             ContextCompat.startForegroundService(getContext(), ExportService.intent(getContext(), ExportService.ACTION_START)
                 .putExtra("title", call.getString("title", ""))
@@ -27,6 +29,7 @@ public class ExportServicePlugin extends Plugin {
         } catch (RuntimeException e) {
             // Android 12+ refuses to start a foreground service while the app is in the background (a reciter
             // download resuming there): the work carries on while the app is open, without the service.
+            ExportService.pending.decrementAndGet();
             lastPercent = -1;
             call.reject("not started", e);
             return;
@@ -55,7 +58,13 @@ public class ExportServicePlugin extends Plugin {
     public void stop(PluginCall call) {
         lastPercent = -1;
         ExportService.onCancel = null;
-        getContext().stopService(ExportService.intent(getContext(), ExportService.ACTION_START));
+        if (ExportService.pending.get() == 0) {
+            getContext().stopService(ExportService.intent(getContext(), ExportService.ACTION_START));
+        } else {
+            // Not foreground yet: stopping now would make Android close the app. The service ends itself
+            // right after startForeground() (ExportService.stopWanted).
+            ExportService.stopWanted = true;
+        }
         rendererImportant(false);
         call.resolve();
     }

@@ -92,6 +92,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
                         (sv.viewWithTag(7) as? UIImageView)?.image = im
                         sv.viewWithTag(7)?.frame = CGRect(x: 0, y: 0, width: full, height: fr.height)
                         self.strips[id] = (sv: sv, r: fr, off0: st!.off0, pin: pin)
+                        if let k = p["st"] as? [Any], k.count == 4 { self.sticks[id] = k.map { num($0) } + [fr.minY, fr.height] } else { self.sticks.removeValue(forKey: id) }
                         continue
                     }
                     var v = self.views[id]
@@ -119,7 +120,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
         guard let s = scroll, let c = content else { return }
         let sy = s.contentOffset.y, vh = s.bounds.height - c.frame.minY
         for (id, k) in sticks {
-            guard let v = views[id] else { continue }
+            guard let v: UIView = views[id] ?? strips[id]?.sv else { continue }
             var y = k[4]
             let h = k[5]
             if k[0] >= 0 { y = max(y, min(sy + k[0], k[3] - h)) }
@@ -137,10 +138,21 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
         for (_, s) in strips where (s.pin ? 1 : 0) == layer && s.r.contains(p) { return s.sv.contentOffset.x - s.off0 }
         return 0
     }
-    fileprivate func hit(_ p: CGPoint, layer: Int) -> (i: Int, r: CGRect, rad: CGFloat, layer: Int, hold: Bool)? {
+    /// A point on a block that shows stuck: where that spot stands unstuck (taps are kept there).
+    private func unstuck(_ p: CGPoint) -> CGPoint {
+        var best = p, z: CGFloat = -1
+        for (id, k) in sticks {
+            guard let v: UIView = views[id] ?? strips[id]?.sv else { continue }
+            let t = v.transform.ty
+            if t != 0 && p.y >= k[4] + t && p.y <= k[4] + t + k[5] && v.layer.zPosition >= z { z = v.layer.zPosition; best = CGPoint(x: p.x, y: p.y - t) }
+        }
+        return best
+    }
+    fileprivate func hit(_ p0: CGPoint, layer: Int) -> (i: Int, r: CGRect, rad: CGFloat, layer: Int, hold: Bool)? {
+        let p = layer == 0 ? unstuck(p0) : p0
         let d = moved(p, layer: layer), q = CGPoint(x: p.x + d, y: p.y)
         guard var t = taps.filter({ $0.layer == layer && $0.r.contains(q) }).min(by: { $0.r.width * $0.r.height < $1.r.width * $1.r.height }) else { return nil }
-        t.r = t.r.offsetBy(dx: -d, dy: 0) // where it shows now (the press)
+        t.r = t.r.offsetBy(dx: -d, dy: p0.y - p.y) // where it shows now (the press)
         return t
     }
     private func showPress(_ t: (i: Int, r: CGRect, rad: CGFloat, layer: Int, hold: Bool), in v: UIView) {
