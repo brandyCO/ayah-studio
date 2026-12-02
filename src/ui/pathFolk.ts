@@ -103,7 +103,7 @@ function build(el: HTMLElement) {
   const still = reduced();
   // One clock offset for a scene, so two people side by side keep their beat apart; different for each scene.
   const offset = Math.floor(Math.random() * 12000);
-  // On the page (Safari, the iPhone app) fewer pixels: the page player's frames are the page's own work.
+  // On the page (Safari, the iPhone app, Android) fewer pixels: the page player's frames are the page's own work.
   const dpr = Math.min(inWorker ? 3 : pageDpr(), window.devicePixelRatio || 1);
   CAST[k].forEach((p, i) => {
     const cv = document.createElement('canvas');

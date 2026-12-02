@@ -23,20 +23,23 @@ export const canWorker = () => typeof HTMLCanvasElement !== 'undefined' && 'tran
 // Safari and the iPhone app (and every iPhone browser: all are WebKit) play on the page: the WebKit we can test
 // (Playwright's, 2026-12-01) crashed or froze in about a third of the loads of a screen with several canvases drawn by
 // a worker (Ranks' podium), mostly as the page reloaded, never with them on the page (scripts/webkit-probe.mjs,
-// webkit-check.yml). `localStorage.bendy`: `worker` hands them to the worker anyway (to try it on a phone), `page`
-// keeps them on the page anywhere (benches).
+// webkit-check.yml). Android too (2026-12-02): the only WebView renderer crashes in Sentry came with the worker's
+// canvases, on Marwan's Tecno as Google sign-in sent the app to the background and back (the same page-lifecycle moment
+// that broke WebKit), so phones play them on the page until the native player takes them over.
+// `localStorage.bendy`: `worker` hands them to the worker anyway (to try it on a phone), `page` keeps them on the page
+// anywhere (benches).
 let at: 'worker' | 'page' | '' | undefined;
 function where(): 'worker' | 'page' | '' {
   if (at !== undefined) return at;
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-  const wk = (/AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua)) || /CriOS|EdgiOS|FxiOS/.test(ua);
+  const wk = (/AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|Android/.test(ua)) || /CriOS|EdgiOS|FxiOS|Android/.test(ua);
   let set = '';
   try { set = localStorage.getItem('bendy') ?? ''; } catch { /* ignore */ }
   at = set === 'worker' ? 'worker' : set === 'page' || wk ? 'page' : '';
   return at;
 }
 
-// On the page (Safari, the iPhone app) the player's frames are the page's own work, so it draws fewer pixels: at most 2
+// On the page (Safari, the iPhone app, Android) the player's frames are the page's own work, so it draws fewer pixels: at most 2
 // per CSS pixel, and when its frames come slowly (a third of 90 frames late, twice running) one step down — 1.5, then
 // 1.15, then 30 frames a second — remembered on this phone for two weeks (`bendyPage`). Old-phone mode starts at 1.5.
 const STEPS = [2, 1.5, 1.15, 1.15];
