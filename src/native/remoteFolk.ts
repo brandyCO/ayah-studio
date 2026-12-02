@@ -65,6 +65,25 @@ function hook() {
   const mo = new MutationObserver(() => look());
   mo.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
   mo.observe(document.body, { childList: true });
+  // The page above them changed size (a unit laid out for the first time as it comes near, the path built further):
+  // their places in the page moved, so the phone is told before the next frame (Marwan 2026-12-02: pictures and
+  // people jumped while scrolling, held at their old places for up to a second).
+  new ResizeObserver(() => { if (regs.size) look(); }).observe(document.body);
+  // And a few times a second while the page scrolls (a change of size the observer does not see: one unit growing
+  // while another shrinks).
+  let soon = 0;
+  addEventListener('scroll', () => { if (!soon && regs.size) soon = window.setTimeout(() => { soon = 0; look(); }, 150); }, { passive: true });
+}
+
+/** Whether `hit` (what lies at a person's place) is a layer over them: a dialog, or anything fixed or sticky between
+ *  it and what holds them. Their neighbours on the path (a step, the user's own character) are not. */
+function covers(hit: Element, cv: Element): boolean {
+  for (let e: Element | null = hit; e && !e.contains(cv); e = e.parentElement) {
+    if (e.tagName === 'DIALOG') return true;
+    const p = getComputedStyle(e).position;
+    if (p === 'fixed' || p === 'sticky') return true;
+  }
+  return false;
 }
 
 /** Messages keep their order (a picture is always on the phone before the frames that use it). */
@@ -174,7 +193,7 @@ function look() {
       const cy = Math.min(bot - 2, Math.max(top + 2, q.top + q.height * 0.6)), cx = q.left + q.width / 2;
       if (q.bottom > top && q.top < bot) {
         const at = document.elementFromPoint(cx, cy);
-        if (at && at !== r.cv && !r.cv.parentElement?.contains(at) && !at.contains(r.cv)) phone = false;
+        if (at && at !== r.cv && !r.cv.parentElement?.contains(at) && !at.contains(r.cv) && covers(at, r.cv)) phone = false;
       }
       k = `${phone ? 1 : 0}|${Math.round((q.left + scrollX) * 4)}|${Math.round((q.top + scrollY) * 4)}|${Math.round(q.width * 4)}`;
       if (k !== r.sent) {

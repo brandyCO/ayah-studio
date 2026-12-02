@@ -90,6 +90,10 @@ export interface StageActor extends Actor {
   hide(dx?: number, ms?: number): void;
   /** Where it may draw from now on (its scrolling box, above the tab bar), null for anywhere. */
   clip(r: Rect | null): void;
+  /** Placed in the page's own coordinates from now on (`doc`): the phone moves it with the page's scroll itself, frame
+   *  for frame, and `view` (window coordinates) is the part of the window it may draw in; its clip is then in page
+   *  coordinates too. Off: window coordinates, as before. */
+  pin(doc: boolean, view?: Rect | null): void;
   /** Drawn or not, kept either way (stageAuto.ts). */
   see(on: boolean): void;
   /** Resolved once its first pictures are with the phone. */
@@ -186,24 +190,26 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   const feel = (g: Gesture) => cmd({ g: mine ? acted(g, who) : g });
 
   let follow = 0;
-  let clipNow: Rect | undefined;
+  let clipNow: Rect | undefined, docNow = false, viewNow: Rect | undefined;
+  const at = () => { const r = rectOf(ph); if (docNow) { r.x += scrollX; r.y += scrollY; } return r; };
   const api: StageActor = {
     native: true,
     ready: shownReady,
     el,
     clip(r) { clipNow = r ?? undefined; },
+    pin(doc, view) { docNow = doc; viewNow = view ?? undefined; },
     see(on) { if (!gone) call('see', { id, on }); },
     show(dx = 0, delay = 0, ms = 0) {
       if (gone) return;
       void start();
-      const r = rectOf(ph);
-      call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms, clip: clipNow });
+      const r = at();
+      call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms, clip: clipNow, doc: docNow, vclip: viewNow });
       shown = true;
       // Measured again once everything round it has settled (a dialog's own opening, the page's slide).
       window.clearTimeout(follow);
       follow = window.setTimeout(() => api.follow(), delay + ms + 80);
     },
-    follow() { if (shown && !gone && el.isConnected) call('move', { id, rect: rectOf(ph), dpr: dpr(), clip: clipNow }); },
+    follow() { if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
     hide(dx = 0, ms = 0) {
       if (gone) return;
       gone = true;

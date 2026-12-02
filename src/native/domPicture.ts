@@ -5,7 +5,7 @@
 const SKIP = /^(animation|transition|will-change|cursor|pointer-events|user-select|-webkit-user|caret|outline|content-visibility|contain|view-transition|offset)/;
 const SVG_PROPS = ['fill', 'fill-opacity', 'stop-color', 'stop-opacity', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'stroke-dashoffset', 'opacity', 'color', 'display', 'width', 'height', 'transform', 'transform-origin', 'overflow'];
 
-const SVG_BOX = [...SVG_PROPS, 'background-color', 'padding', 'border-radius', 'box-sizing', 'margin'];
+const SVG_BOX = [...SVG_PROPS, 'background-color', 'padding', 'border-radius', 'box-sizing', 'margin', 'position', 'top', 'left', 'right', 'bottom', 'z-index', 'vertical-align', 'flex-shrink'];
 
 function styleText(cs: CSSStyleDeclaration, props?: string[]) {
   let s = '';
@@ -15,6 +15,11 @@ function styleText(cs: CSSStyleDeclaration, props?: string[]) {
     if (!SKIP.test(p)) s += `${p}:${cs.getPropertyValue(p)};`;
   }
   return s;
+}
+
+function collapses(cs: CSSStyleDeclaration, c: Element | null, side: 'Top' | 'Bottom') {
+  if (!c || parseFloat(cs[`padding${side}`]) || parseFloat(cs[`border${side}Width`]) || cs.overflow !== 'visible') return false;
+  return parseFloat(getComputedStyle(c)[`margin${side}`]) > 0;
 }
 
 function inline(src: Element, dst: Element, inSvg: boolean) {
@@ -29,6 +34,9 @@ function inline(src: Element, dst: Element, inSvg: boolean) {
   const cs = getComputedStyle(src);
   // An <svg> placed in the page keeps its box styles (a tab's tinted pill is its background); its shapes, the SVG ones.
   dst.setAttribute('style', svg ? styleText(cs, inSvg ? SVG_PROPS : SVG_BOX) : styleText(cs));
+  // A child's margin that passes through this box in the page (margins collapsing) is kept only while its height is
+  // free: a fixed height keeps the margin inside and the boxes below come up.
+  if (!svg && cs.display === 'block' && (collapses(cs, src.firstElementChild, 'Top') || collapses(cs, src.lastElementChild, 'Bottom'))) (dst as HTMLElement).style.height = 'auto';
   const sk = src.children, dk = dst.children;
   const pairs: [Element, Element][] = [];
   for (let i = 0; i < sk.length; i++) pairs.push([sk[i], dk[i]]);
@@ -76,7 +84,7 @@ async function fontFaces(text: string) {
   return faces.join('');
 }
 
-export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void }
+export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void; keep?: boolean; shallow?: boolean }
 // Safari and the iPhone app's web view (no "Safari" in its name).
 const isSafari = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 const breathe = () => new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 300 }) : setTimeout(r, 16)));
@@ -91,11 +99,12 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
   for (const x of list) {
     await breathe();
     x.before?.();
-    const clone = x.el.cloneNode(true) as HTMLElement;
+    // `shallow`: the box alone, without what is in it (a backdrop under parts drawn on their own).
+    const clone = x.el.cloneNode(!x.shallow) as HTMLElement;
     inline(x.el, clone, false);
     clone.style.margin = '0';
-    clone.style.borderRadius = '0';
-    clone.style.boxShadow = 'none';
+    // `keep`: its own rounded corners and shadow (a card drawn whole, screenNative.ts); else a plain rectangle.
+    if (!x.keep) { clone.style.borderRadius = '0'; clone.style.boxShadow = 'none'; }
     if (x.top) clone.style.marginTop = `${x.top}px`;
     if (x.root) Object.assign(clone.style, x.root);
     body += `<div style="position:absolute;left:0;top:${y}px;width:${x.w}px;height:${x.h}px;overflow:hidden">${new XMLSerializer().serializeToString(clone)}</div>`;

@@ -68,6 +68,25 @@ public class StagePlugin extends Plugin {
         return new android.graphics.RectF(p[0], p[1], p[0] + p[2], p[1] + p[3]);
     }
 
+    /** CSS pixels of the page itself (scroll included) → its pixels: drawn by StageView less the scroll right now. */
+    private static float[] inPage(JSONObject r, float dpr) {
+        return new float[] { (float) r.optDouble("x") * dpr, (float) r.optDouble("y") * dpr, (float) r.optDouble("w") * dpr, (float) r.optDouble("h") * dpr };
+    }
+
+    /** Where it is and where it may draw: in the page's own coordinates when pinned to the page (stageAuto.ts). */
+    private void at(StageView s, StageBendy f, PluginCall call, JSONObject r, float dpr, boolean show, float dx, float delay, float ms, long now) {
+        boolean doc = Boolean.TRUE.equals(call.getBoolean("doc", false));
+        float[] p = doc ? inPage(r, dpr) : place(s, r, dpr);
+        if (show) f.show(p[0], p[1], p[2], dx * dpr, delay, ms, now); else f.move(p[0], p[1], p[2]);
+        JSONObject c = call.getObject("clip");
+        if (doc) {
+            f.clip = c == null ? null : rectOf(inPage(c, dpr));
+            f.vclip = clipOf(s, call.getObject("vclip"), dpr);
+        } else { f.clip = clipOf(s, c, dpr); f.vclip = null; }
+        f.doc = doc;
+    }
+    private static android.graphics.RectF rectOf(float[] p) { return new android.graphics.RectF(p[0], p[1], p[0] + p[2], p[1] + p[3]); }
+
     /** On or off without forgetting it (stageAuto.ts: scrolling, a sheet over it, off screen). */
     @PluginMethod
     public void see(PluginCall call) {
@@ -132,9 +151,7 @@ public class StagePlugin extends Plugin {
         ui(call, (s, now) -> {
             StageBendy f = s.figures.get(id);
             if (f == null || r == null) return;
-            float[] p = place(s, r, dpr);
-            f.show(p[0], p[1], p[2], dx * dpr, delay, ms, now);
-            f.clip = clipOf(s, call.getObject("clip"), dpr);
+            at(s, f, call, r, dpr, true, dx, delay, ms, now);
         });
     }
 
@@ -146,9 +163,7 @@ public class StagePlugin extends Plugin {
         ui(call, (s, now) -> {
             StageBendy f = s.figures.get(id);
             if (f == null || r == null) return;
-            float[] p = place(s, r, dpr);
-            f.move(p[0], p[1], p[2]);
-            f.clip = clipOf(s, call.getObject("clip"), dpr);
+            at(s, f, call, r, dpr, false, 0, 0, 0, now);
         });
     }
 

@@ -218,6 +218,10 @@ final class StageBendy {
     void move(float x, float y, float w) { this.x = x; this.y = y; this.wd = w; }
     /** Where it may draw (its place's scrolling box, above the tab bar), null for anywhere. */
     android.graphics.RectF clip;
+    /** Pinned to the page (stageAuto.ts): x, y and `clip` are in the page's own pixels, StageView moves it with the
+     *  page's scroll, and `vclip` (this view's pixels) is the part of the window it may draw in. */
+    boolean doc;
+    android.graphics.RectF vclip;
     /** Off while the page scrolls it, is under a sheet or off screen (the page shows its still picture then). */
     boolean seen = true;
     void see(boolean on, long now) { if (on && !seen) { last = 0; seenAt = now; } seen = on; }

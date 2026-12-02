@@ -516,11 +516,12 @@ export async function mountMyProfile(host: HTMLElement, extra: Node[] = []): Pro
  *  0 followers and a "sign in" card under the name. */
 export function mountGuestProfile(host: HTMLElement, extra: Node[] = [], local: {
   xp: number; streak: number; pages: number; listen: number; badges: string[]; badgeN: number;
-}): void {
+}, signedIn = false): void {
   const row: Row = { name: ft('fr.you2'), score: 0, me: true, pid: 'guest', xp: local.xp, tier: undefined, avatar: 0, frame: 0, figure: myFigureCode(), flag: myFlag() || null, fx: myEffect() };
   const prof: Profile = { ...fromRow(row), relation: 'me', show: 63, bestTier: 0, streak: local.streak, pages: local.pages, listen: local.listen,
     follow: { on: false, back: false, followers: 0, following: 0 }, badges: { top: local.badges, n: local.badgeN } };
   buildProfile(row, () => {}, undefined, { host, extra }, prof)?.present();
+  if (signedIn) host.querySelector('.fr-connect')?.remove(); // signed in, only not in Ranks yet: no sign-in card
 }
 export async function openMyProfile(): Promise<boolean> {
   const ready = takeMine();
