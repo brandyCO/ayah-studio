@@ -283,9 +283,12 @@ public final class NativeUi {
         private N pressed; private float px0, py0; private boolean held, animated;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path(); private final RectF rf = new RectF();
-        private final Runnable hold = () -> { if (pressed != null && pressed.hold != null) { held = true; on.tap(pressed.hold, true); pressed = null; invalidate(); } };
+        private final Runnable hold;
 
-        public KitView(Context c, float dpr, boolean rtl, On on) { super(c); d = dpr; this.rtl = rtl; this.on = on; setWillNotDraw(false); }
+        public KitView(Context c, float dpr, boolean rtl, On on) {
+            super(c); d = dpr; this.rtl = rtl; this.on = on; setWillNotDraw(false);
+            hold = () -> { if (pressed != null && pressed.hold != null) { held = true; on.tap(pressed.hold, true); pressed = null; invalidate(); } };
+        }
 
         public void set(N n) { root = n; laidW = -1; requestLayout(); invalidate(); }
         /** Laid out at `w` CSS px now (the host needs its height and places before it is attached). */
