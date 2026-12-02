@@ -4,7 +4,7 @@
 import { account } from '../cloud/auth';
 import { supabase } from '../cloud/supabase';
 import { localMsg } from '../i18n';
-import { applyAccount } from '../data/weekGift';
+import { applyAccount, firstWeekTop } from '../data/weekGift';
 import { Offline } from './outbox';
 
 const signedIn = () => !!account();
@@ -21,7 +21,15 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 export async function pullAccountGifts(): Promise<boolean> {
   if (!signedIn()) return true;
   try {
-    applyAccount(await rpc<{ gift: string; day: string }[]>('week_gift_claims_mine') ?? []);
+    const rows = await rpc<{ gift: string; day: string }[]>('week_gift_claims_mine') ?? [];
+    // A new account made after taking Day 1 (or more) signed out, in the onboarding: the account records this phone's
+    // furthest tile, so another phone or a reinstall never gives it again. An account that already has first-week days
+    // keeps its own calendar (applyAccount; the synced calendar state of an older account wins in kv.ts).
+    const top = firstWeekTop();
+    if (top && !rows.some((r) => r.gift.startsWith('wg:0:'))) {
+      if (await rpc<boolean>('week_gift_claim', { g: top.id, d: top.day }).catch(() => false)) rows.push({ gift: top.id, day: top.day });
+    }
+    applyAccount(rows);
     return true;
   } catch { return false; }
 }
