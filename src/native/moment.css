@@ -1,4 +1,4 @@
-/* A moment played by the phone (momentChest.ts): the page's copy is laid out unseen, only to be measured and drawn
+/* A moment played by the phone (the converter, momentCelebrate.ts): the page's copy is laid out unseen, only to be measured and drawn
    into pictures once; nothing in it moves or takes a tap. */
 .cel.cel-measure { opacity: 0 !important; pointer-events: none !important; }
 /* Every other celebration (momentCelebrate.ts): laid out unseen once with its animations running, to be read. */

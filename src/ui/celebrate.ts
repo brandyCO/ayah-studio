@@ -44,7 +44,6 @@ import { warmGesture } from './rig';
 import { mt, type MomentKey } from '../i18n/moments';
 import { fpsStart } from '../fps';
 import { momentsNative } from '../native/moment';
-import { nativeChest } from '../native/momentChest';
 import { stageOn } from '../native/stage';
 import { stageActor } from '../native/stageActor';
 
@@ -338,7 +337,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // A chest: dropped in, then tapped open (a bigger one takes more taps), then what it holds comes out.
   const tier = chestTier(light);
   const isChest = m.kind === 'chest';
-  // A chest is played by the phone where it can (native/momentChest.ts); the web moment is the fallback.
+  // A chest on the phone is its own scene (native/moments/chestScene.ts); the web moment is only the web / PWA one.
   const nat = isChest && !still && momentsNative();
   const loot: Loot[] = m.kind === 'chest' ? (m.loot ?? (light > 0 ? [{ kind: 'light', n: light }] : [])) : [];
   // Rewards claimed one after another make a combo ("3 in a row"); from the third, the moment gets shorter:
@@ -394,6 +393,23 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // ×2 → ×3 → ×4; when it opens, the extra chests drop in beside it.
   const upAt = new Set<number>();
   while (upAt.size < up - 1) upAt.add(1 + Math.floor(Math.random() * (least - 1)));
+  // A chest on the phone is a scene built from its data (native/moments/chestScene.ts, docs/native.md): no web moment
+  // is made for it, laid out or read.
+  if (nat) {
+    const r = from?.getBoundingClientRect();
+    return import('../native/moments/chestScene').then(({ playChestMoment }) => playChestMoment({
+      tier, up, epic, least, most, need, almostAt, upAt: [...upAt], roll, light, loot,
+      from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null,
+      words: { kicker: m.kicker ?? t('cel.goal'), title: m.title, sub: m.sub, ok: t('cel.ok'), combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '',
+        hints: [t('cel.tapOpen'), mt('cel.tapMore'), mt('cel.tapNear'), mt('cel.tapAlmost')], freeze: t('cel.freeze'), lightWord: t('me.light'), rare: t('cel.rare') },
+      onClose: (p) => {
+        if (light <= 0) return;
+        const q = p ?? { x: innerWidth / 2 - 30, y: innerHeight / 2 - 30, w: 60, h: 60 };
+        flyLight({ getBoundingClientRect: () => new DOMRect(q.x, q.y, q.w, q.h) } as Element, tier);
+        sfx.whoosh();
+      },
+    })).then(() => undefined, () => undefined);
+  }
   const upAura = up > 1 ? h('span', { class: 'cel-up-aura', 'aria-hidden': 'true' }) : null;
   const upBadge = up > 1 ? h('span', { class: `cel-up${still ? ` u${up} on` : ''}`, 'aria-hidden': 'true' }, still ? `×${up}` : '') : null;
   // The idle nudge (CSS) on its own layer around the jolt (taps, squashes): one motion per layer, so the graphics
@@ -1030,17 +1046,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       }, () => { sa?.el.remove(); quiet(); });
       return;
     }
-    if (!nat) { startWeb(); return; }
-    // Played by the phone: the page lays the moment out unseen, draws it into pictures and answers its beats.
-    void nativeChest({
-      el, stage, chestBox: chestBox!, jolt: jolt!, tapLine, upBadge, upAura, lootCards, loot, lootLight, ok, comboPill, canvas,
-      tier, up, epic, least, most, need, almostAt, upAt, streakN, roll, light, from: from?.getBoundingClientRect(),
-      makeSparks: () => sparks(canvas, sparkColors), mount: (gone) => mountMoment(el, gone), flyHome: (f) => flyLight(f, tier),
-    }).then((played) => {
-      if (!played) { quiet(); return; }
-      frames?.(); watched?.();
-      resolve();
-    }, () => quiet());
+    startWeb();
   });
 }
 
