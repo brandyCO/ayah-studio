@@ -150,10 +150,31 @@ export function createPlayer(o: PlayerHooks) {
     // More: a reel of what is playing, Night listening, and Report a problem (with what is playing right now).
     h('button', { class: 'icon-btn pl-more', 'aria-label': t('pl.more'), title: t('pl.more'), onclick: () => more() }, '⋯'),
     h('button', { class: 'icon-btn', 'aria-label': 'Stop listening', onclick: () => stop() }, icon('close', 20)));
-  // On the phone the bar is drawn, slid and pressed by the phone's own code (src/native/readerBars.ts); this one stays
-  // laid out unseen and keeps the state and the buttons' logic. It gives way to the selection bar as the page's does.
-  if (hasPlugin('NativeUi')) void import('../native/readerBars').then((m) => m.startNativeBars([{ el: bar, sid: 'player', side: 'bottom',
-    shown: () => bar.classList.contains('show') && !document.body.classList.contains('has-selbar') }]));
+  // On the phone the bar is the phone's own (src/native/readerBars.ts), built from the player's state; the page's bar is
+  // only put in (in place of a hidden mark) if the phone refuses. It gives way to the selection bar as the page's does.
+  const kit = hasPlugin('NativeUi');
+  const mark = h('span', { class: 'player-native', hidden: true });
+  let nb: import('../native/readerBars').NativeBar<import('../native/readerBars').PlayerModel> | null = null;
+  const playerModel = (): import('../native/readerBars').PlayerModel | null => {
+    if (!shown) return null;
+    const playing = !audio.paused || (introOn && !intro.paused);
+    return {
+      ref: label.textContent ?? '', loading, playing,
+      who: { label: t('welcome.reciter'), text: who.textContent ?? '', on: () => pickReciter() },
+      prev: { label: 'Previous ayah', icon: 'left', on: () => step(-1) },
+      play: { label: loading ? 'Loading' : playing ? 'Pause' : 'Play', on: () => toggle() },
+      next: { label: 'Next ayah', icon: 'right', on: () => step(1) },
+      follow: document.body.classList.contains('listening-away') ? { label: t('pl.follow'), icon: 'book', on: () => followAlong() } : null,
+      more: { label: t('pl.more'), text: '⋯', on: () => more() },
+      close: { label: 'Stop listening', icon: 'close', on: () => stop() },
+    };
+  };
+  const tellBar = () => nb?.set(playerModel());
+  if (kit) void import('../native/readerBars').then((m) => {
+    nb = m.playerBar(() => { nb = null; mark.replaceWith(bar); });
+    if (!nb) mark.replaceWith(bar);
+    else { tellBar(); addEventListener('bars-moved', tellBar); }
+  }).catch(() => mark.replaceWith(bar));
 
   // Starting or buffering: a spinner on the play button and "Loading…" (the recording streams).
   let loading = false;
@@ -172,6 +193,7 @@ export function createPlayer(o: PlayerHooks) {
       if (cur) navigator.mediaSession.metadata = new MediaMetadata({ title: label.textContent, artist: (using ?? reciter()).name, album: 'Ayah Studio' });
     }
     guard(playing);
+    tellBar();
   }
 
   // Android: a media notification + foreground service while the bar is up, so the recitation carries on
@@ -203,6 +225,7 @@ export function createPlayer(o: PlayerHooks) {
     shown = on;
     bar.classList.toggle('show', on);
     if (!on) { clearTimeout(idleTimer); guardKey = ''; listenGuard.hide(); }
+    tellBar();
     o.onShow(on);
   }
 
@@ -676,7 +699,7 @@ export function createPlayer(o: PlayerHooks) {
   }
 
   return {
-    bar,
+    bar: (kit ? mark : bar) as HTMLElement,
     playFrom,
     playJuz,
     active: () => shown,

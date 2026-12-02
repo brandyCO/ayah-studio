@@ -351,7 +351,7 @@ export function startNativePages(r: Reader) {
     const p = r.page();
     const pg = r.pageEl(p);
     // A bar the phone draws (./readerBars.ts) lies over the pages as the page's own did.
-    const ok = !dead && !wide() && !!pg && r.atRest() && clear(v) && paperSig !== '' && !document.querySelector('.nb-on.show');
+    const ok = !dead && !wide() && !!pg && r.atRest() && clear(v) && paperSig !== '';
     const pl = r.playing(), sl = r.selection();
     const rest = ok && !!pg && have.get(p) === inkSig(pg, p) && paperSig === paperSigOf(pg) && !pg.querySelector('.pulse, .stop-here');
     const root = pg ?? r.view;
