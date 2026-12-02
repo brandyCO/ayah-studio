@@ -236,11 +236,12 @@ public final class NativeUi {
             }
             chh = y;
             if (!n.fit) cw = inner;
-            else for (int i = 0; i < flow.size(); i++) { /* a fitting column places its children against its own width */
+            else { float ref = n.w != null || n.pw != null ? inner : cw;
+                for (int i = 0; i < flow.size(); i++) { /* a fitting column places its children against its own width */
                 N k = flow.get(i); Box b = boxes.get(i);
                 char al = k.self != '\0' ? k.self : n.al != '\0' ? n.al : 'x';
-                b.x = al == 'c' ? (cw - b.w) / 2 : al == 'e' ? cw - b.w : 0;
-            }
+                b.x = al == 'c' ? (ref - b.w) / 2 : al == 'e' ? ref - b.w : 0;
+            } }
         }
         float w = n.w != null ? n.w : n.fit ? cw + p[1] + p[3] : W;
         float h = Math.max(n.h != null ? n.h : chh + p[0] + p[2], n.minH);
