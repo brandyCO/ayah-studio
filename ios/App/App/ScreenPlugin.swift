@@ -22,11 +22,12 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
     private var scroll: UIScrollView?
     private var content: UIView?
     private var bar: UIView?
+    private var fixd: UIView?
     private var press: UIView?
     private var views: [Int: UIImageView] = [:]
     private var pics: [Int: UIImage] = [:]
     private var sticks: [Int: [CGFloat]] = [:] // sticky inside the screen: top, bottom, box top, box bottom, y, h
-    private var taps: [(i: Int, r: CGRect, rad: CGFloat, pin: Bool)] = []
+    private var taps: [(i: Int, r: CGRect, rad: CGFloat, layer: Int)] = []
     private var lastSent: CFTimeInterval = 0
     private let decoder = DispatchQueue(label: "screen.decode", qos: .userInitiated)
     // Side by side panes (Ranks' League · Friends · Global): a sideways drag moves this one and the picture of the one
@@ -64,7 +65,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
                     guard let im = fresh[id] ?? self.pics[id] else { continue }
                     self.pics[id] = im
                     let pin = p["pin"] as? Bool ?? false, live = p["live"] as? Bool ?? false
-                    let into = pin ? bar : content
+                    let into = pin ? bar : (p["fix"] as? Bool ?? false) ? (self.fixd ?? content) : content
                     var v = self.views[id]
                     if v == nil || v?.superview !== into {
                         v?.removeFromSuperview()
@@ -101,12 +102,12 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
 
     private func setTaps(_ a: [JSObject]?) {
         guard let a = a else { return }
-        taps = a.map { t in (i: t["i"] as? Int ?? 0, r: CGRect(x: num(t["x"]), y: num(t["y"]), width: num(t["w"]), height: num(t["h"])), rad: num(t["r"]), pin: t["pin"] as? Bool ?? false) }
+        taps = a.map { t in (i: t["i"] as? Int ?? 0, r: CGRect(x: num(t["x"]), y: num(t["y"]), width: num(t["w"]), height: num(t["h"])), rad: num(t["r"]), layer: (t["pin"] as? Bool ?? false) ? 1 : (t["fix"] as? Bool ?? false) ? 2 : 0) }
     }
-    private func hit(_ p: CGPoint, pin: Bool) -> (i: Int, r: CGRect, rad: CGFloat, pin: Bool)? {
-        taps.filter { $0.pin == pin && $0.r.contains(p) }.min { $0.r.width * $0.r.height < $1.r.width * $1.r.height }
+    fileprivate func hit(_ p: CGPoint, layer: Int) -> (i: Int, r: CGRect, rad: CGFloat, layer: Int)? {
+        taps.filter { $0.layer == layer && $0.r.contains(p) }.min { $0.r.width * $0.r.height < $1.r.width * $1.r.height }
     }
-    private func showPress(_ t: (i: Int, r: CGRect, rad: CGFloat, pin: Bool), in v: UIView) {
+    private func showPress(_ t: (i: Int, r: CGRect, rad: CGFloat, layer: Int), in v: UIView) {
         press?.removeFromSuperview()
         let p = UIView(frame: t.r)
         p.backgroundColor = UIColor(white: 0, alpha: 0.08)
@@ -120,8 +121,8 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard !paging, let v = g.view else { return }
-        let pin = v === bar
-        guard let t = hit(g.location(in: v), pin: pin) else { return }
+        let layer = v === bar ? 1 : v === fixd ? 2 : 0
+        guard let t = hit(g.location(in: v), layer: layer) else { return }
         showPress(t, in: v)
         notifyListeners("tap", data: ["i": t.i])
     }
@@ -231,13 +232,19 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
             s.contentSize = CGSize(width: root.bounds.width, height: h + inset)
             let b = UIView(frame: CGRect(x: 0, y: inset, width: root.bounds.width, height: top))
             b.layer.zPosition = 4
-            root.addSubview(s); root.addSubview(b)
-            for v in [c, b] { v.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.tapped(_:)))) }
+            // What stays put on the screen (a dock above the tab bar): over everything, touches passing through it
+            // wherever it has nothing to tap.
+            let f = ScreenFixedView(frame: CGRect(x: 0, y: inset, width: root.bounds.width, height: root.bounds.height - inset))
+            f.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            f.plugin = self
+            f.layer.zPosition = 5
+            root.addSubview(s); root.addSubview(b); root.addSubview(f)
+            for v in [c, b, f] { v.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.tapped(_:)))) }
             let pan = UIPanGestureRecognizer(target: self, action: #selector(self.panned(_:)))
             pan.delegate = self
             root.addGestureRecognizer(pan)
             s.panGestureRecognizer.require(toFail: pan)
-            self.root = root; self.scroll = s; self.content = c; self.bar = b
+            self.root = root; self.scroll = s; self.content = c; self.bar = b; self.fixd = f
             self.side = [nil, nil]; self.paging = false; self.pager = false
             self.setSides(pg, sides)
             self.views = [:]; self.sticks = [:]
@@ -281,7 +288,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UI
         let forget = call.getBool("forget") ?? false
         DispatchQueue.main.async {
             self.root?.removeFromSuperview()
-            self.root = nil; self.scroll = nil; self.content = nil; self.bar = nil; self.press = nil
+            self.root = nil; self.scroll = nil; self.content = nil; self.bar = nil; self.fixd = nil; self.press = nil
             self.side = [nil, nil]; self.paging = false; self.pager = false
             self.views = [:]; self.sticks = [:]
             if forget { self.pics = [:] }
@@ -295,4 +302,10 @@ private func num(_ v: Any?) -> CGFloat {
     if let i = v as? Int { return CGFloat(i) }
     if let n = v as? NSNumber { return CGFloat(truncating: n) }
     return 0
+}
+
+/// The layer of what stays put on a screen: takes a touch only where it has something to tap.
+final class ScreenFixedView: UIView {
+    weak var plugin: ScreenPlugin?
+    override func point(inside p: CGPoint, with e: UIEvent?) -> Bool { plugin?.hit(p, layer: 2) != nil }
 }

@@ -68,7 +68,7 @@ function font(url: string): Promise<string> {
   }
   return p;
 }
-async function fontFaces(text: string) {
+async function fontFaces(text: string, suras: Set<number>) {
   const base = import.meta.env.BASE_URL;
   // Only the faces the text needs (each one is parsed again with every picture).
   const list: [string, string, string][] = [];
@@ -77,6 +77,8 @@ async function fontFaces(text: string) {
   if (/[؀-ۿ]/.test(text)) {
     list.push(['ArabicUI', `${base}fonts/NotoSansArabic-Regular.woff2`, '100 600'], ['ArabicUI', `${base}fonts/NotoSansArabic-Bold.woff2`, '601 1000']);
   }
+  // A surah's calligraphed name (suraName.ts): its own tiny font.
+  for (const n of suras) list.push([`sn${n}`, `${base}fonts/suras/s${String(n).padStart(3, '0')}.woff2`, '100 1000']);
   const faces = await Promise.all(list.map(async ([fam, url, wt]) => {
     const d = await font(url);
     return d ? `@font-face{font-family:'${fam}';src:url(${d}) format('woff2');font-weight:${wt};}` : '';
@@ -95,6 +97,7 @@ const breathe = () => new Promise<void>((r) => ('requestIdleCallback' in window 
 export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTMLCanvasElement; at: number[] }> {
   const w = Math.max(...list.map((x) => x.w));
   let y = 0, body = '', text = '';
+  const suras = new Set<number>();
   const at: number[] = [];
   for (const x of list) {
     await breathe();
@@ -108,13 +111,16 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
     if (x.top) clone.style.marginTop = `${x.top}px`;
     if (x.root) Object.assign(clone.style, x.root);
     x.fix?.(clone);
+    // Flattened drawings (svgPicture.ts) point at a blob bitmap a foreignObject cannot load: their drawing instead.
+    for (const im of clone.querySelectorAll<SVGImageElement>('image[data-src]')) im.setAttribute('href', im.dataset.src!);
     body += `<div style="position:absolute;left:0;top:${y}px;width:${x.w}px;height:${x.h}px;overflow:hidden">${new XMLSerializer().serializeToString(clone)}</div>`;
     text += x.el.textContent ?? '';
+    for (const e of [x.el, ...x.el.querySelectorAll<HTMLElement>('.surah-name')]) { const m = /^sn(\d+)$/.exec(e.style.fontFamily ?? ''); if (m) suras.add(+m[1]); }
     at.push(y);
     y += x.h;
   }
   // Images inside an SVG picture must be loaded already: every <img> here is a data URL.
-  const css = await fontFaces(text);
+  const css = await fontFaces(text, suras);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w * scale)}" height="${Math.round(y * scale)}" viewBox="0 0 ${w} ${y}">`
     + `<foreignObject x="0" y="0" width="${w}" height="${y}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${w}px;height:${y}px;overflow:hidden">`
     + `<style>${css}</style>${body}</div></foreignObject></svg>`;

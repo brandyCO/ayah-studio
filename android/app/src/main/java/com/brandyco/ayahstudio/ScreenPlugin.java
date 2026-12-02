@@ -52,7 +52,7 @@ public class ScreenPlugin extends Plugin {
     private final ExecutorService decoder = Executors.newSingleThreadExecutor();
     private Root root;
     private ScrollView scroll;
-    private FrameLayout content, bar;
+    private FrameLayout content, bar, fixd;
     private View press;
     private float dpr = 1f;
     private boolean rtl;
@@ -77,6 +77,15 @@ public class ScreenPlugin extends Plugin {
     private ValueAnimator slide;
 
     /** The page's root: takes no touches once released (the page answers them); takes a sideways drag between panes. */
+    /** The layer of what stays put: takes a touch only where it has something to tap. */
+    private class Fixed extends FrameLayout {
+        Fixed(Context c) { super(c); }
+        @Override public boolean dispatchTouchEvent(MotionEvent e) {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN && hit(e.getX() / dpr, e.getY() / dpr, 2) == null) return false;
+            return super.dispatchTouchEvent(e);
+        }
+    }
+
     private class Root extends FrameLayout {
         boolean released;
         private float x0, y0, dx; private long t0; private int axis; // 0 undecided, 1 sideways, 2 up and down
@@ -219,7 +228,7 @@ public class ScreenPlugin extends Plugin {
                     pics.put(id, b);
                     boolean pin = p.optBoolean("pin"), live = p.optBoolean("live");
                     ImageView v = views.get(id);
-                    FrameLayout into = pin ? bar : content;
+                    FrameLayout into = pin ? bar : p.optBoolean("fix") && fixd != null ? fixd : content;
                     if (v == null || v.getParent() != into) {
                         if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
                         v = new ImageView(getContext());
@@ -249,16 +258,16 @@ public class ScreenPlugin extends Plugin {
         try {
             for (int i = 0; i < a.length(); i++) {
                 JSONObject t = a.getJSONObject(i);
-                taps.add(new float[] { t.optInt("i"), (float) t.optDouble("x"), (float) t.optDouble("y"), (float) t.optDouble("w"), (float) t.optDouble("h"), (float) t.optDouble("r"), t.optBoolean("pin") ? 1 : 0 });
+                taps.add(new float[] { t.optInt("i"), (float) t.optDouble("x"), (float) t.optDouble("y"), (float) t.optDouble("w"), (float) t.optDouble("h"), (float) t.optDouble("r"), t.optBoolean("pin") ? 1 : t.optBoolean("fix") ? 2 : 0 });
             }
         } catch (Exception ignored) { }
     }
 
     /** The smallest tappable box holding the point (CSS px, content or bar coordinates). */
-    private float[] hit(float x, float y, boolean pin) {
+    private float[] hit(float x, float y, int layer) {
         float[] best = null;
         for (float[] t : taps) {
-            if ((t[6] == 1) != pin) continue;
+            if ((int) t[6] != layer) continue;
             if (x >= t[1] && x <= t[1] + t[3] && y >= t[2] && y <= t[2] + t[4] && (best == null || t[3] * t[4] < best[3] * best[4])) best = t;
         }
         return best;
@@ -280,10 +289,10 @@ public class ScreenPlugin extends Plugin {
     private void hidePress() { if (press != null && press.getParent() instanceof ViewGroup) ((ViewGroup) press.getParent()).removeView(press); press = null; }
 
     @SuppressLint("ClickableViewAccessibility")
-    private void touches(FrameLayout in, boolean pin) {
+    private void touches(FrameLayout in, int layer) {
         final float[][] down = new float[1][];
         GestureDetector g = new GestureDetector(getContext(), new GestureDetector.SimpleOnGestureListener() {
-            @Override public boolean onDown(MotionEvent e) { down[0] = hit(e.getX() / dpr, e.getY() / dpr, pin); return true; }
+            @Override public boolean onDown(MotionEvent e) { down[0] = hit(e.getX() / dpr, e.getY() / dpr, layer); return true; }
             @Override public void onShowPress(MotionEvent e) { showPress(down[0], in); }
             @Override public boolean onSingleTapUp(MotionEvent e) {
                 float[] t = down[0];
@@ -355,8 +364,14 @@ public class ScreenPlugin extends Plugin {
                 root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 root.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(top, dpr)));
                 bar.setZ(4);
-                touches(content, false);
-                touches(bar, true);
+                // What stays put on the screen (a dock above the tab bar): over everything, touches passing through it
+                // wherever it has nothing to tap.
+                fixd = new Fixed(getContext());
+                root.addView(fixd, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                fixd.setZ(5);
+                touches(content, 0);
+                touches(bar, 1);
+                touches(fixd, 2);
                 scroll.setOnScrollChangeListener((v, sx, sy, ox, oy) -> { hidePress(); applySticks(); sendScroll(false); main.removeCallbacks(settled); main.postDelayed(settled, 140); });
                 // Views of an earlier show of this screen: their pictures are kept (`pics`), the views made again.
                 views.clear(); sticks.clear();
@@ -421,7 +436,7 @@ public class ScreenPlugin extends Plugin {
             hidePress();
             if (root != null && root.getParent() instanceof ViewGroup) ((ViewGroup) root.getParent()).removeView(root);
             if (slide != null) slide.cancel();
-            root = null; scroll = null; content = null; bar = null; side[0] = side[1] = null; paging = false; pager = false;
+            root = null; scroll = null; content = null; bar = null; fixd = null; side[0] = side[1] = null; paging = false; pager = false;
             views.clear();
             sticks.clear();
             if (forget) pics.clear();

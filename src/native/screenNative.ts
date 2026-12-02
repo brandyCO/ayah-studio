@@ -15,8 +15,8 @@ import { argb, dpr } from './stage';
 import { sheet, cutOut } from './domPicture';
 
 /** A picture placed on the screen (content px; `pin`: in the bar pinned at the top, `live`: over the blocks). */
-interface Part { id: number; x: number; y: number; w: number; h: number; img?: string; pin?: boolean; live?: boolean; z?: number; st?: number[] }
-interface Tap { i: number; x: number; y: number; w: number; h: number; r: number; pin: boolean }
+interface Part { id: number; x: number; y: number; w: number; h: number; img?: string; pin?: boolean; live?: boolean; z?: number; st?: number[]; fix?: boolean }
+interface Tap { i: number; x: number; y: number; w: number; h: number; r: number; pin: boolean; fix?: boolean }
 /** The panes beside this one (`s` -1 on the left, 1 on the right; `img` null: none there) and where they stand. */
 interface Side { s: -1 | 1; img?: string | null }
 interface PagerOut { on: boolean; top: number; bar: number }
@@ -30,6 +30,16 @@ interface ScreenPlugin {
   addListener(ev: 'tap' | 'scroll' | 'page', f: (e: { i: number; y: number; s: -1 | 1 }) => void): Promise<{ remove: () => void }>;
 }
 const Screen = registerPlugin<ScreenPlugin>('Screen');
+
+/** A piece of a screen drawn on its own (a screen's plan, pathScreen.ts): its picture's box in page px (`x, y, w, h`,
+ *  with room for what reaches out of it), its own box (`box`), drawn at `scale` px per CSS px (the phone's when left
+ *  out; a gradient drawn tiny is stretched by the phone); `shallow`: the box alone, without what is in it. */
+export interface Piece { el: HTMLElement; x: number; y: number; w: number; h: number; box: { x: number; y: number; w: number; h: number }; scale?: number; shallow?: boolean; z?: number }
+/** How a screen is drawn when strips of its blocks do not fit it (pieces reaching past each other, scenery placed
+ *  absolutely): its pieces; `own`: what in it the phone draws itself (left out of the pictures, their signatures and
+ *  taps, and their changes no reason to show the page); `fixed`: what stays put on the screen (a dock above the tab
+ *  bar), drawn where it stands, touches passing through it elsewhere. */
+export interface Plan { pieces(s: HTMLElement): Piece[]; own?: string; fixed?: string }
 type Mock = { send: (k: string, o: unknown) => Promise<unknown>; on: (ev: string, f: (e: { i: number; y: number; s: -1 | 1 }) => void) => void };
 const mock = () => (globalThis as { __screen?: Mock }).__screen; // bench/nscreen.ts
 
@@ -71,7 +81,7 @@ export interface Pager {
 const pagerOf = (s: HTMLElement) => (s as HTMLElement & { nscrPager?: Pager }).nscrPager;
 
 interface Kept { sig: string; y: number }
-interface Run { screen: HTMLElement; ids: WeakMap<Element, number>; next: number; kept: Map<number, Kept>; taps: Element[]; lives: HTMLElement[]; h?: number; sides: Map<number, string> }
+interface Run { screen: HTMLElement; ids: WeakMap<Element, number>; next: number; kept: Map<number, Kept>; taps: Element[]; lives: HTMLElement[]; h?: number; sides: Map<number, string>; plan?: Plan }
 let run: Run | null = null, paged = false, shown = false, dirty = true, liveDirty = false, timer = 0, quietSince = 0, working = false;
 
 /** Something the phone's pictures cannot show is happening: the page shows itself. */
@@ -178,6 +188,7 @@ async function liveParts(r: Run, blocks: B[], all: boolean): Promise<Part[]> {
 /** Draws the blocks that changed (all of them in one picture) and what the phone needs to place them. */
 async function build(first: boolean) {
   const r = run!;
+  if (r.plan) return buildPlan(r, first);
   const s = r.screen, sc = dpr();
   const list = blocksOf(s);
   r.h = s.offsetHeight;
@@ -230,6 +241,78 @@ async function build(first: boolean) {
   }
   const { pager, sides } = await sidesOf(r, first);
   return { h: document.documentElement.scrollHeight, parts, gone, taps, top: list.find((b) => b.pin)?.h ?? 0, pager, sides };
+}
+
+/** A planned screen's pictures: each piece drawn tight at its own scale (only those that changed), its sticky bar and
+ *  fixed parts where they stand, the taps inside them. */
+async function buildPlan(r: Run, first: boolean) {
+  const s = r.screen, sc = dpr(), lk = look(), plan = r.plan!, own = plan.own;
+  r.h = s.offsetHeight;
+  const html = (el: Element, shallow?: boolean) => {
+    if (shallow) return (el.cloneNode(false) as Element).outerHTML;
+    if (!own || !el.querySelector(own)) return el.outerHTML;
+    const c = el.cloneNode(true) as Element;
+    c.querySelectorAll(own).forEach((e) => e.replaceChildren());
+    return c.outerHTML;
+  };
+  type Q = { el: HTMLElement; p: Part; sig: string; scale: number; shot: { top: number; left: number; box: { w: number; h: number }; shallow?: boolean; pin?: boolean } };
+  const all: Q[] = [];
+  for (const b of blocksOf(s).filter((x) => x.pin)) {
+    all.push({ el: b.el, scale: sc, sig: `${hash(html(b.el))}|${b.x}|${b.w}|${b.h}|${lk}`, p: { id: idOf(r, b.el), x: 0, y: b.y, w: innerWidth, h: b.h, pin: true, z: 1 },
+      shot: { top: 0, left: b.x, box: { w: b.w, h: b.h }, pin: true } });
+  }
+  for (const p of plan.pieces(s)) {
+    const sig = `${hash(html(p.el, p.shallow))}|${p.x}|${p.w}|${p.h}|${p.box.x - p.x}|${p.box.y - p.y}|${p.box.w}|${p.box.h}|${p.scale ?? ''}|${lk}`;
+    all.push({ el: p.el, scale: p.scale ?? sc, sig, p: { id: idOf(r, p.el), x: p.x, y: p.y, w: p.w, h: p.h, z: p.z ?? 1 },
+      shot: { top: p.box.y - p.y, left: p.box.x - p.x, box: p.box, shallow: p.shallow } });
+  }
+  const fixed = plan.fixed ? [...s.querySelectorAll<HTMLElement>(plan.fixed)].filter((el) => !el.hidden && getComputedStyle(el).display !== 'none') : [];
+  for (const el of fixed) {
+    const q = el.getBoundingClientRect();
+    if (q.width < 1 || q.height < 1) continue;
+    const x = Math.max(0, q.left - PAD), w = Math.min(innerWidth, q.right + PAD) - x;
+    all.push({ el, scale: sc, sig: `${hash(html(el))}|${q.left}|${q.top}|${q.width}|${q.height}|${lk}`, p: { id: idOf(r, el), x, y: q.top - PAD, w, h: q.height + PAD * 2, fix: true, z: 6 },
+      shot: { top: PAD, left: q.left - x, box: { w: q.width, h: q.height } } });
+  }
+  const parts: Part[] = [], live = new Set<number>(), todo: Q[] = [];
+  for (const q of all) {
+    live.add(q.p.id);
+    const k = r.kept.get(q.p.id);
+    if (k && k.sig === q.sig) { if (k.y !== q.p.y || first) parts.push(q.p); k.y = q.p.y; continue; }
+    todo.push(q);
+  }
+  // One sheet a scale (the stretched backdrop, the soft scenery, the sharp pieces).
+  const groups = new Map<number, Q[]>();
+  for (const q of todo) groups.set(q.scale, [...(groups.get(q.scale) ?? []), q]);
+  const hide = own ? [...s.querySelectorAll<HTMLElement>(own)] : [];
+  hide.forEach((e) => e.classList.add('nscr-live')); // (visibility hidden while drawn: the phone draws them)
+  try {
+    for (const [k, g] of groups) {
+      const sh = await sheet(g.map((q) => ({ el: q.el, w: q.p.w, h: q.p.h, top: q.shot.top, keep: true, shallow: q.shot.shallow,
+        root: { marginLeft: `${q.shot.left}px`, position: q.shot.pin ? 'static' : 'relative', inset: 'auto', translate: 'none', transform: 'none',
+          width: `${q.shot.box.w}px`, height: `${q.shot.box.h}px`, minHeight: '0', maxWidth: 'none' } as Partial<CSSStyleDeclaration> })), k);
+      if (run !== r) return null;
+      g.forEach((q, j) => {
+        r.kept.set(q.p.id, { sig: q.sig, y: q.p.y });
+        parts.push({ ...q.p, img: cutOut(sh, sh.at[j], q.p.w, q.p.h, k, q.shot.shallow ? 'image/png' : 'image/webp').split(',')[1] });
+      });
+    }
+  } finally { hide.forEach((e) => e.classList.remove('nscr-live')); }
+  const gone = [...r.kept.keys()].filter((id) => !live.has(id));
+  gone.forEach((id) => r.kept.delete(id));
+  r.taps = [];
+  const taps: Tap[] = [];
+  for (const q of all) {
+    if (q.shot.shallow) continue;
+    for (const el of [...(q.el.matches(TAPPABLE) ? [q.el] : []), ...q.el.querySelectorAll(TAPPABLE)]) {
+      if (own && el.closest(own)) continue;
+      const er = el.getBoundingClientRect();
+      if (er.width < 4 || er.height < 4 || (el as HTMLElement).inert || getComputedStyle(el).pointerEvents === 'none') continue;
+      taps.push({ i: r.taps.length, x: er.left, y: q.p.pin || q.p.fix ? er.top : er.top + scrollY, w: er.width, h: er.height, r: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, pin: !!q.p.pin, fix: q.p.fix });
+      r.taps.push(el);
+    }
+  }
+  return { h: document.documentElement.scrollHeight, parts, gone, taps, top: all.find((q) => q.p.pin)?.p.h ?? 0, pager: undefined as PagerOut | undefined, sides: undefined as Side[] | undefined };
 }
 
 /** Pictures of the panes beside this one (only those that changed), each from its top, a screen tall. */
@@ -343,6 +426,10 @@ function poke() {
   if (shown) void giveBack();
   later(400);
 }
+/** A change drawn again under the phone's view, which keeps the screen: a planned screen's pieces are drawn one by
+ *  one, so the path built on as it scrolls or a picture coming in never takes the screen back mid-fling (anything the
+ *  pictures cannot show, `busy`, still gives the page back when it settles). */
+function soft() { dirty = true; later(300); }
 let hooked = false;
 function hook() {
   if (hooked) return;
@@ -379,25 +466,30 @@ function hook() {
 }
 
 /** Lets the phone scroll `screen` while it is shown and at rest; the cleanup gives the page back. */
-export function nativeScreen(screen: HTMLElement): () => void {
+export function nativeScreen(screen: HTMLElement, plan?: Plan): () => void {
   if (!screenOn()) return () => {};
   hook();
   if (run && run.screen !== screen) void giveBack(true);
-  const r: Run = { screen, ids: new WeakMap(), next: 1, kept: new Map(), taps: [], lives: [], sides: new Map() };
+  const r: Run = { screen, ids: new WeakMap(), next: 1, kept: new Map(), taps: [], lives: [], sides: new Map(), plan };
   run = r; dirty = true; quietSince = 0;
   const mo = new MutationObserver((recs) => {
     if (run !== r) return;
-    const real = recs.filter(meaningful);
+    // What the phone draws itself (a plan's `own`): its changes are no reason to show the page.
+    const mine = (n: Node) => !!plan?.own && !!(n instanceof Element ? n : n.parentElement)?.closest(plan.own);
+    const real = recs.filter((m) => meaningful(m) && !(mine(m.target) || (m.type === 'childList' && [...m.addedNodes, ...m.removedNodes].every(mine) && m.addedNodes.length + m.removedNodes.length > 0)));
     if (!real.length) return;
     // Only a ticking piece's text: its picture again, the phone keeps the screen.
     if (shown && real.every((m) => inLive(m.target))) { if (!liveDirty) { liveDirty = true; requestAnimationFrame(() => void liveUpdate()); } return; }
+    if (plan && shown) { soft(); return; }
     poke();
   });
   mo.observe(screen, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'src', 'hidden', 'aria-checked', 'aria-pressed', 'value'] });
   // Layout that moves without a change in the page's markup (a picture or a font coming in): looked at again.
-  const ro = new ResizeObserver(() => { if (run === r && !working && r.h !== undefined && screen.offsetHeight !== r.h) poke(); });
+  const ro = new ResizeObserver(() => { if (run === r && !working && r.h !== undefined && screen.offsetHeight !== r.h) { if (plan && shown) soft(); else poke(); } });
   ro.observe(screen);
-  const onLoad = () => { if (run === r) poke(); };
+  // A picture coming in: drawn again under the phone's view, which keeps the screen (a lazy chest drawn while
+  // scrolling never takes the screen back mid-fling).
+  const onLoad = () => { if (run !== r) return; if (shown) soft(); else poke(); };
   screen.addEventListener('load', onLoad, true);
   later(1200);
   return () => {

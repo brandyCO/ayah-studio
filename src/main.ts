@@ -108,11 +108,13 @@ function replaceScreens(...els: HTMLElement[]) {
   app.append(...els);
 }
 // Screens the phone scrolls itself (going native, phase 4: src/native/screenNative.ts), one at a time as each is ready.
-const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks']);
+const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'learn']);
 let nativeOff: (() => void) | null = null;
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
   if (!NATIVE_SCREENS.has(key) || !(hasPlugin('Screen') || (globalThis as { __screen?: unknown }).__screen)) return;
-  void import('./native/screenNative').then((m) => { if (id === routeId && screen.isConnected) nativeOff = m.nativeScreen(screen); });
+  // The Learn path: pictures drawn tight round each of its pieces (src/native/pathScreen.ts).
+  void Promise.all([import('./native/screenNative'), key === 'learn' ? import('./native/pathScreen') : null])
+    .then(([m, p]) => { if (id === routeId && screen.isConnected) nativeOff = m.nativeScreen(screen, p?.pathPlan); });
 }
 async function route() {
   const id = ++routeId;
