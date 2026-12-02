@@ -29,7 +29,7 @@ const svg = (inner: string, size = 34) => {
   s.innerHTML = inner;
   return s;
 };
-const G = {
+export const G = {
   check: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>',
   star: '<path d="M12 2.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 8.8l6.1-.7z" fill="currentColor"/>',
   trophy: '<path d="M7 3h10v4a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM20 4h-3v3a3 3 0 0 0 3-3zM10 13h4v3h3v3H7v-3h3z" fill="currentColor"/>',
@@ -261,9 +261,10 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   function openGuide(u: Unit) { haptic(); location.hash = `#/learn/c/${c}/${u.id}/guide`; }
 
   paint();
+  const handBack = await import('../native/courseMirror').then((m) => m.handOver(root, 'path')).catch(() => () => {});
   const onShown = () => paint();
   root.addEventListener('screen-shown', onShown);
-  return () => root.removeEventListener('screen-shown', onShown);
+  return () => { handBack(); root.removeEventListener('screen-shown', onShown); };
 }
 
 /** Goals: a card back to the course being learned (only once one beyond Memorise has been started). */

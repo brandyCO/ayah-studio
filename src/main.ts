@@ -109,7 +109,7 @@ function replaceScreens(...els: HTMLElement[]) {
 }
 // Screens the phone scrolls itself (going native, phase 4: src/native/screenNative.ts), one at a time as each is ready.
 // Learn's list screens too: the Hifz shelf (and its old addresses) and the page memory map (owner 2026-12-02).
-const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'learn:course', 'season', 'hadith', 'kids']);
+const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'season', 'hadith', 'kids']);
 // Read from the page's own layout as native trees (src/native/treeScreen.ts): Goals, Me and its pages, News, Notifications,
 // the season, a hadith, the Kids home (owner 2026-12-02: "any screen"); characters stay the stage's.
 const TREE = (k: string) => k === 'goals' || k === 'me' || k.startsWith('me:') || k === 'news' || k === 'notifications' || k === 'season' || k === 'hadith' || k === 'kids';
@@ -276,7 +276,7 @@ async function route() {
     if (!screen.classList.contains('screen-mushaf')) document.getElementById('prepaint')?.remove();
     if (id === routeId) {
       cleanup = c;
-      const nk = !a ? view : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
+      const nk = !a && view === 'learn' && hasPlugin('NativeUi') && (localStorage.getItem('courseNow') ?? 'memorise') !== 'memorise' ? '' : !a ? view : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
       if (nk) nativeScreenFor(screen, nk, id);
     }
     else { c(); if (shownTab === tabKey) shownTab = ''; }

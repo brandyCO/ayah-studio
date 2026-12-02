@@ -319,7 +319,8 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   }
 
   next();
-  return () => { audioEl?.pause(); };
+  const handBack = await import('../native/courseMirror').then((m) => m.handOver(root, 'lesson')).catch(() => () => {});
+  return () => { handBack(); audioEl?.pause(); };
 }
 
 export function unitTitle(u: Unit, k: number): string {
