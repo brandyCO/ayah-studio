@@ -249,7 +249,7 @@ interface Plugin {
   /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */
   hide(o: { sid: string }): Promise<{ y: number }>;
   gone(o: { sid: string }): Promise<void>;
-  addListener(ev: 'tap' | 'hold' | 'scroll', f: (e: { sid: string; i: number; y: number }) => void): Promise<{ remove: () => void }>;
+  addListener(ev: 'tap' | 'hold' | 'scroll', f: (e: { sid: string; a: string; tap: string; y: number }) => void): Promise<{ remove: () => void }>;
 }
 export const Ui = registerPlugin<Plugin>('NativeUi');
 export const uiOn = () => hasPlugin('NativeUi') && !(globalThis as { __noNativeUi?: boolean }).__noNativeUi;
