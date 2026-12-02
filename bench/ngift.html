@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native moment preview</title>
+<link rel="stylesheet" href="/src/styles.css">
+<body><script type="module">
+// The gift moment (bench/gift.ts, same query) as the phone plays it.
+// the native stage mirrored by nmirror.ts).
+const { installMomentSim } = await import('/src/native/momentSim.ts'); installMomentSim();
+(await import('/src/ui/theme.ts')).applyTheme();
+await import('./nmirror.ts'); await new Promise((r) => setTimeout(r, 1500));
+await import("./gift.ts");
+</script></body>
