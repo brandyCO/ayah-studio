@@ -12,7 +12,7 @@ import type { Actor } from '../ui/actor';
 import { sfx } from '../ui/sfx';
 import { mt } from '../i18n/moments';
 import { t } from '../i18n';
-import { sheet, type Shot } from './domPicture';
+import { sheet, partAt, type Shot, type Sheet as DomSheet } from './domPicture';
 import { stageActor, type StageActor } from './stageActor';
 import { stageOn } from './stage';
 import { Scene, alpha, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent } from './moment';
@@ -191,14 +191,14 @@ async function build(c: ChestCtx, me: StageActor | null, SC: number, hold: { clo
     for (const x of c.lootCards) x.classList.remove('in', 'landed');
     c.tapLine.textContent = t('cel.tapOpen');
   };
-  type Sheet = Promise<{ canvas: HTMLCanvasElement; at: number[] }>;
+  type Sheet = Promise<DomSheet>;
   // Drawn one after the other (each puts the page in its own state while it is copied), starting now.
   const sheetA: Sheet = sheet(shots.slice(0, early), SC);
   const sheetB: Sheet = sheetA.catch(() => null).then(() => sheet(shots.slice(early), SC)).finally(restore);
   const shotPic = (i: number) => want(`shot|${Math.random()}!`, async () => {
     const first = i < early;
     const sh = await (first ? sheetA : sheetB);
-    return crop(sh.canvas, sh.at[first ? i : i - early], shots[i].w, shots[i].h, SC);
+    return crop(partAt(sh, sh.at[first ? i : i - early]).canvas, partAt(sh, sh.at[first ? i : i - early]).y, shots[i].w, shots[i].h, SC);
   });
 
   // Asked in the order they show: the chest, the hints, the rest (the light is drawn by the phone itself).

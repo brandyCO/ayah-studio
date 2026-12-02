@@ -46,21 +46,27 @@ export interface Plan { pieces(s: HTMLElement): Piece[]; own?: string; fixed?: s
 type Mock = { send: (k: string, o: unknown) => Promise<unknown>; on: (ev: string, f: (e: { i: number; y: number; s: -1 | 1 }) => void) => void };
 const mock = () => (globalThis as { __screen?: Mock }).__screen; // bench/nscreen.ts
 
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let can: boolean | null = null, fails = 0;
 /** Whether the phone scrolls screens here: the app with the Screen plugin, native motion on in Device check. */
 export function screenOn(): boolean {
   if (can === null) can = feature('nativeAnim') && (hasPlugin('Screen') || !!mock());
-  return can && !reduced();
+  return can;
 }
 function send<T = unknown>(k: string, o: unknown): Promise<T> {
   const m = mock();
   if (m) return m.send(k, o) as Promise<T>;
   return (Screen as unknown as Record<string, (x: unknown) => Promise<T>>)[k](o);
 }
+const told = new Set<string>();
 function failed(e: unknown) {
   if (++fails >= 3) can = false;
   if (import.meta.env.DEV) console.warn('screenNative', e);
+  // Sent once a session per kind of failure, so a phone that falls back to the web screens says why.
+  const m = String((e as Error)?.message ?? e).slice(0, 120);
+  if (told.has(m) || told.size > 4) return;
+  told.add(m);
+  void import('../errors').then(({ sentry }) => sentry()).then((S) => S?.captureException(e instanceof Error ? e : new Error(m),
+    { tags: { native: 'screen', off: String(fails >= 3) } })).catch(() => undefined);
 }
 
 const TAPPABLE = 'button, a[href], [role="button"], [role="tab"], [role="switch"], [role="checkbox"], summary, label, input, select, textarea, [tabindex]:not([tabindex="-1"]), [onclick]';
@@ -342,6 +348,15 @@ async function buildPlan(r: Run, first: boolean) {
     if (k && k.sig === q.sig) { if (k.y !== q.p.y || first) parts.push(q.p); k.y = q.p.y; continue; }
     todo.push(q);
   }
+  // Nearest the view first: a long path (a whole Quran ahead, ~1,000 pieces) drawn in one go took a minute and the
+  // page stayed web meanwhile. The pieces round the view go now, the rest a batch a look later (`more`).
+  const vy = sY() + innerHeight / 2, far = (q: Q) => q.p.pin || q.p.fix ? 0 : Math.abs(q.p.y + q.p.h / 2 - vy);
+  todo.sort((a, b) => far(a) - far(b));
+  const near = innerHeight * 2.5;
+  let cut = todo.findIndex((q, i) => far(q) > near && i >= 24);
+  if (cut >= 0 && cut < todo.length) cut = Math.min(todo.length, cut + 24); else cut = todo.length;
+  if (todo.length > cut) more = true;
+  todo.length = cut;
   // One sheet a scale (the stretched backdrop, the soft scenery, the sharp pieces).
   const groups = new Map<number, Q[]>();
   for (const q of todo) groups.set(q.scale, [...(groups.get(q.scale) ?? []), q]);
@@ -506,6 +521,8 @@ function meaningful(m: MutationRecord) {
 }
 const inLive = (n: Node) => !!(n instanceof Element ? n : n.parentElement)?.closest(LIVE);
 
+/** Only new pieces put in (nothing taken out or changed). */
+const grows = (m: MutationRecord) => m.type === 'childList' && !m.removedNodes.length && m.addedNodes.length > 0;
 function poke() {
   if (!run) return;
   dirty = true; quietSince = 0;
@@ -577,6 +594,9 @@ export function nativeScreen(screen: HTMLElement, plan?: Plan): () => void {
     // Only a ticking piece's text: its picture again, the phone keeps the screen.
     if (shown && real.every((m) => inLive(m.target))) { if (!liveDirty) { liveDirty = true; requestAnimationFrame(() => void liveUpdate()); } return; }
     if ((plan || boxOf(screen)) && shown) { soft(); return; } // (the shop's art landing as it is drawn)
+    // A planned screen still growing (the path builds a long journey a piece a task, for many seconds): pieces only added
+    // are no reason to wait, or a long path never settles and stays on the page. Drawn now, the rest added once shown.
+    if (plan && !shown && real.every(grows)) { dirty = true; later(400); return; }
     poke();
   });
   mo.observe(screen, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'src', 'hidden', 'aria-checked', 'aria-pressed', 'value'] });
@@ -586,7 +606,19 @@ export function nativeScreen(screen: HTMLElement, plan?: Plan): () => void {
   if (boxOf(screen)) for (const c of screen.children) ro.observe(c); // (its content grows inside it)
   // A picture coming in: drawn again under the phone's view, which keeps the screen (a lazy chest drawn while
   // scrolling never takes the screen back mid-fling).
-  const onLoad = () => { if (run !== r) return; if (shown) soft(); else poke(); };
+  // Only a picture coming in for the first time (or with a new source): Chromium fires `load` again and again for an SVG
+  // <image> in a part laid out afresh (the path's chests in units skipped off screen), which kept a long path from ever
+  // settling, so it never went to the phone.
+  const loaded = new WeakMap<EventTarget, string>();
+  const onLoad = (ev: Event) => {
+    if (run !== r || !ev.target) return;
+    const t = ev.target as Element, src = t.getAttribute?.('href') ?? t.getAttribute?.('src') ?? (t as HTMLImageElement).currentSrc ?? '';
+    if (loaded.get(t) === src) return;
+    loaded.set(t, src);
+    // (Drawings from data URLs, and flattened ones whose bitmap is a blob, are drawn from their markup in the page's copy:
+    // nothing to wait for on a planned screen.)
+    if (shown) soft(); else if (plan && /^(data|blob):/.test(src)) later(400); else poke();
+  };
   screen.addEventListener('load', onLoad, true);
   later(1200);
   return () => {
