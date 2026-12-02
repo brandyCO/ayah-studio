@@ -27,7 +27,7 @@ for run in 1 2 3; do
   wait $rec
   sleep 1
   adb pull /sdcard/launch$run.mp4 "$OUT/launch$run.mp4"
-  adb logcat -d | grep -E "AyahOpening|AndroidRuntime|FATAL" > "$OUT/log$run.txt"
+  adb logcat -d | grep -E "AyahOpening|AndroidRuntime|FATAL|DEBUG|libc|Capacitor|NativeUi|crash|Exception" > "$OUT/log$run.txt"
   sleep 4
 done
 exit 0
