@@ -54,6 +54,17 @@ const B = { melt: 520, charge: 820, launch: 1080, apex: 1520, land: 1900, shoot:
 /** Plays the moment; resolves when it is closed. */
 export function streakMoment(days: number, week: WeekDay[], today: string, face = false): Promise<void> {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // On the phone the moment is its own scene built from these numbers (native/moments/streakScene.ts); no web moment.
+  if (!still && momentsNative() && stageOn()) {
+    const frames = fpsStart('Streak');
+    return import('../native/moments/streakScene').then(({ playStreakMoment }) => playStreakMoment({
+      days, milestone: isMilestone(days), face,
+      week: week.map((w) => ({ label: w.label, state: w.state, today: w.day === today })),
+      words: { count: t(days === 1 ? 'me.day' : 'me.days'),
+        sub: isMilestone(days) ? mt(`sm.m${days}` as MomentKey) : t(days === 1 ? 'sm.sub1' : 'sm.sub'), ok: t('sm.continue') },
+      B,
+    })).catch(() => false).then(() => { frames?.(); });
+  }
   const from = Math.max(0, days - 1);
   const oldNum = h('b', { class: 'sx-n old' }, String(from));
   const newNum = h('b', { class: 'sx-n new' }, String(days));
@@ -85,8 +96,6 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
     let closed = false, raf = 0, t0 = 0, last = 0;
     /** Android draws the flame itself (src/native/stage.ts): the page keeps the number, words, week and sounds. */
     let nativeId = 0;
-    /** The whole moment played by the phone (momentStreak.ts), when it can. */
-    let nat: { close(): Promise<void> } | null = null;
     const opened = performance.now();
     const close = () => {
       if (closed) return;
@@ -99,15 +108,12 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
       el.classList.add('out');
       if (nativeId) call('flameOff', { id: nativeId, ms: still ? 0 : 280 });
       holdPage(false);
-      if (nat) { void nat.close().then(() => { el.remove(); resolve(); }); return; }
       setTimeout(() => { el.remove(); resolve(); }, still ? 0 : 280);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter') close(); };
     ok.addEventListener('click', (e) => { e.stopPropagation(); close(); });
     document.addEventListener('keydown', onKey);
     window.addEventListener('hashchange', close);
-    const native = !still && momentsNative() && stageOn();
-    if (native) el.classList.add('cel-measure');
     mountMoment(el, close);
     holdPage(true);
     ok.focus({ preventScroll: true });
@@ -314,20 +320,6 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
       last = time;
       raf = requestAnimationFrame(frame);
     };
-    if (!native) { web(); return; }
-    // The phone plays it all: the beats, words, week and scenes here, the flame on the stage over them.
-    const P = rewardPalette();
-    void import('../native/momentStreak').then((m) => m.nativeStreak({
-      el, stage: cv.parentElement as HTMLElement, roll, oldNum, newNum, label, sub, row,
-      now: pips.find((p) => p.classList.contains('sx-now')) ?? null, ok, mark: () => dayMark('lit'),
-      days, milestone: !!scene, colors: [P.n1, P.n2, P.core, '#ffffff'].filter(Boolean) as string[], B,
-      flame: () => { if (!closed && !nativeId) startFlame(); },
-      flameAt: (ms) => { if (nativeId) call('flameAt', { id: nativeId, t: ms }); },
-      onClose: close,
-    })).catch(() => null).then((n) => {
-      if (n) { nat = n; frames?.(); if (closed) void n.close(); return; }
-      el.classList.remove('cel-measure');
-      web();
-    });
+    web();
   });
 }

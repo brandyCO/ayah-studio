@@ -16,7 +16,7 @@ const lantern = (hue: string, deep: string) => `<svg viewBox="0 0 20 30" aria-hi
   <path d="M7 25H13V28.5H7Z" fill="#5a3412"/></svg>`;
 const HUES: [string, string][] = [['#ffd36b', '#ff9a3c'], ['#ffc2a8', '#ff7a6b'], ['#ffe6a0', '#f5b13a'], ['#fff0b8', '#ffc65a']];
 // Each lantern is drawn once as a picture (a data URL) and reused: no SVG to parse per lantern, cheap to move.
-/** Lantern `i`'s picture as a standalone SVG (the native moment draws it, src/native/momentStreak.ts). */
+/** Lantern `i`'s picture as a standalone SVG (the native moment draws it, src/native/moments/streakScene.ts). */
 export const lanternSvg = (i: number) => lantern(...HUES[i % HUES.length]).replace(' aria-hidden="true"', ' xmlns="http://www.w3.org/2000/svg"');
 const PICS = HUES.map((_, i) => `url("data:image/svg+xml,${encodeURIComponent(lanternSvg(i))}")`);
 export const MOON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><path d="M38 6A24 24 0 1 0 54 44A20 20 0 1 1 38 6Z" fill="#fff1bf"/><path d="M38 6A24 24 0 0 0 30 52Q20 40 24 24Q28 12 38 6Z" fill="#ffe08a"/></svg>`;
