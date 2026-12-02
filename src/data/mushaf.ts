@@ -3,9 +3,10 @@
 // (public/fonts/qcf-v2/p{page}.woff2). The words' text is verified against the bundled Quran text.
 
 import { Capacitor } from '@capacitor/core';
-import { FONT_PACK, IN_APP_PAGES, inPack, loadPackFont } from './fontPack';
+import { FONT_PACK, IN_APP_PAGES, inPack, loadPackFont, packFontUrl } from './fontPack';
 import { LATE_FILES, keepFile, keptIn, keptUrl } from './lateFiles';
 import { timedFetch } from '../net';
+import { PUBLIC_URL } from '../cloud/config';
 
 /** ["h", surah] header · ["b", surah] basmala · [[surah, ayah, "glyph glyph …"], ...] text line */
 export type MushafLine = ['h', number] | ['b', number] | [number, number, string][];
@@ -245,6 +246,18 @@ export function loadPageFont(page: number): Promise<void> {
     fonts.set(page, p);
   }
   return fonts.get(page)!;
+}
+
+/** A page's woff2 font as bytes, from wherever it is on this device (the phones' native reader unpacks it to TTF,
+ *  src/native/qcfTtf.ts). Fetched now only when it is not on the device yet, as `loadPageFont` would. */
+export async function pageFontBytes(page: number): Promise<ArrayBuffer> {
+  await loadPageFont(page);
+  const url = (inPack(page) && packFontUrl(page)) || (lateFont(page) ? await keptUrl(fontPath(page)) : pageFontUrl(page))
+    || (inPack(page) ? `${PUBLIC_URL}fonts/qcf-v2/p${page}.woff2` : null);
+  if (!url) throw new Error(`page font ${page} not kept`);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`page font ${page}: HTTP ${res.status}`);
+  return res.arrayBuffer();
 }
 
 /**

@@ -367,6 +367,8 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "page", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "off", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "font", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fonts", returnType: CAPPluginReturnPromise),
     ]
     private var view: MushafView?
     private let work = DispatchQueue(label: "mushaf.decode", qos: .userInitiated)
@@ -451,5 +453,77 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
             call.resolve(["frames": v?.frames ?? 0, "slow": v?.slow ?? 0, "worst": Double(v?.worst ?? 0), "ms": Double(v?.ms ?? 0)])
             v?.frames = 0; v?.slow = 0; v?.worst = 0; v?.ms = 0
         }
+    }
+
+    // --- page fonts for the native reader (MushafFonts; src/native/qcfTtf.ts) ---
+
+    @objc func font(_ call: CAPPluginCall) {
+        let page = call.getInt("page") ?? 0
+        let keep = call.getInt("keep") ?? 60
+        guard let b64 = call.getString("ttf"), let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters) else {
+            call.reject("no font"); return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            do { try MushafFonts.put(page: page, ttf: data, keep: keep); call.resolve() }
+            catch { call.reject(String(describing: error)) }
+        }
+    }
+
+    @objc func fonts(_ call: CAPPluginCall) {
+        DispatchQueue.global(qos: .utility).async { call.resolve(["pages": MushafFonts.pages()]) }
+    }
+}
+
+/// The QCF V2 page fonts for the native mushaf reader, as TTF (src/native/qcfTtf.ts unpacks the woff2 already on the
+/// phone). Kept in Caches/qcf-ttf/p{page}.ttf, the oldest let go beyond `keep`; fonts of the pages in use stay loaded.
+enum MushafFonts {
+    private static let lock = NSLock()
+    private static var faces: [Int: CGFont] = [:]
+    private static var order: [Int] = []
+
+    static var dir: URL {
+        let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("qcf-ttf", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+    private static func file(_ page: Int) -> URL { dir.appendingPathComponent("p\(page).ttf") }
+
+    static func put(page: Int, ttf: Data, keep: Int) throws {
+        guard page >= 1, page <= 604, ttf.count >= 12 else { throw NSError(domain: "Mushaf", code: 1, userInfo: [NSLocalizedDescriptionKey: "page font \(page)"]) }
+        lock.lock(); defer { lock.unlock() }
+        try ttf.write(to: file(page), options: .atomic)
+        faces[page] = nil
+        trim(max(4, keep))
+    }
+
+    private static func trim(_ keep: Int) {
+        let fm = FileManager.default
+        guard let all = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        let ttfs = all.filter { $0.pathExtension == "ttf" }
+        guard ttfs.count > keep else { return }
+        let date = { (u: URL) -> Date in (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+        for u in ttfs.sorted(by: { date($0) < date($1) }).prefix(ttfs.count - keep) {
+            try? fm.removeItem(at: u)
+            if let p = Int(u.deletingPathExtension().lastPathComponent.dropFirst()) { faces[p] = nil }
+        }
+    }
+
+    static func pages() -> [Int] {
+        lock.lock(); defer { lock.unlock() }
+        let all = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return all.compactMap { $0.hasSuffix(".ttf") ? Int($0.dropFirst().dropLast(4)) : nil }
+    }
+
+    /// A page's font, or nil when its TTF is not kept (the reader asks the page for it).
+    static func font(_ page: Int) -> CGFont? {
+        lock.lock(); defer { lock.unlock() }
+        if let f = faces[page] { return f }
+        let u = file(page)
+        guard let provider = CGDataProvider(url: u as CFURL), let f = CGFont(provider) else { return nil }
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: u.path)
+        faces[page] = f
+        order.removeAll { $0 == page }; order.append(page)
+        if order.count > 12 { faces[order.removeFirst()] = nil }
+        return f
     }
 }

@@ -185,6 +185,30 @@ public class MushafPlugin extends Plugin {
         });
     }
 
+    // --- page fonts for the native reader (MushafFonts; src/native/qcfTtf.ts) ---
+
+    @PluginMethod
+    public void font(PluginCall call) {
+        int page = call.getInt("page", 0), keep = call.getInt("keep", 60);
+        String b64 = call.getString("ttf");
+        if (b64 == null) { call.reject("no font"); return; }
+        new Thread(() -> {
+            try { MushafFonts.put(getContext(), page, Base64.decode(b64, Base64.DEFAULT), keep); call.resolve(); }
+            catch (Throwable e) { call.reject(String.valueOf(e)); }
+        }, "mushaf-font").start();
+    }
+
+    @PluginMethod
+    public void fonts(PluginCall call) {
+        new Thread(() -> {
+            JSObject o = new JSObject();
+            JSArray a = new JSArray();
+            for (int p : MushafFonts.pages(getContext())) a.put(p);
+            o.put("pages", a);
+            call.resolve(o);
+        }, "mushaf-fonts").start();
+    }
+
     /** The touch, before the page: true when the phone keeps it (AppActivity then hands the page nothing, or a cancel
      *  first when the phone has just taken the swipe over). */
     static boolean touch(MotionEvent e, Runnable cancelPage) {
