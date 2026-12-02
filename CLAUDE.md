@@ -2779,10 +2779,18 @@ duas/reflections section in Me.
       only characters on screen and not under a moment, a kept screen or a full-page sheet are drawn. Big moments (classes in
       `BOLD`: chests, streak, level up, ranks, harvest, unlock) get the posed hop and cheer (`POSED`, `boldhop` / `boldcheer`:
       deep crouch, stretched launch, head squash and stretch, the eyes popping, hand smears); everything else bends gently.
-      `localStorage.bendy = off` brings back the drawn actor. **Safari and the iPhone app keep the drawn actor for now**
-      (`canWorker()` in stageHost.ts; the path's people play on the page there): Playwright's WebKit crashed or froze in
-      about a third of the loads of Ranks with worker-drawn canvases, never without (`scripts/webkit-probe.mjs`,
-      webkit-check.yml input `probe`); `localStorage.bendy = on` hands them to the worker to try it on a phone. Bench `bench/stage.html` (the shipping stage on a clock the bench
+      `localStorage.bendy = off` brings back the drawn actor. **Safari and the iPhone app play the bendy characters on the
+      page** (2026-12-02, owner: "make it native if native is the answer"; `canWorker()` in stageHost.ts, the path's people
+      too): Playwright's WebKit crashed or froze in about a third of the loads of Ranks with worker-drawn canvases, never
+      with them on the page (`scripts/webkit-probe.mjs`, webkit-check.yml input `probe`). On the page the canvases get at
+      most 2 pixels per CSS pixel and step down (1.5, 1.15, then 30 fps) when a third of 90 frames come late twice running,
+      remembered two weeks (`bendyPage`, `pageDpr()`); old-phone mode starts at 1.5. `localStorage.bendy`: `worker` hands
+      them to the worker anyway (to try it on a phone), `page` plays on the page anywhere (benches). 6× CPU (Chromium):
+      Goals / Me / Learn / Ranks 60 fps on the page. Native characters for both phones: thread "Plan going native for
+      smoother app". **Reward moments own the phone** (`holdMoment()` / `afterMoment()` in quiet.ts, from juice.ts
+      `holdPage()`): page-font, translation and hadith downloads through the native bridge (mushafDownload.ts,
+      lateFiles.ts) wait while a chest, streak, level, gift or unlock moment plays; onboarding and the guide are not
+      moments, downloads run on behind them (owner: they buy the time to download). Bench `bench/stage.html` (the shipping stage on a clock the bench
       sets: `?figs=`, `?bold=`, `?plan=[[s, who, cmd]]`, `__at(ms)`), `bench/bendy.html` (bendy.ts alone).
       **The character in more places**: hands over the week's gifts (weekGifts.ts), delivers the mail and rests on an empty
       inbox (notifications.ts). **Room**: each plant grows with the streak (fronds, flowers, dates, lemons, olives), a year
@@ -3064,7 +3072,7 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       which part). **Hifz goal** (`src/data/hifzGoal.ts`, `openHifzGoal()` in hifzToday.ts): what (Juz 'Amma / a surah / a
       juz / the whole Quran), minutes a day (5–45 → lessons goal 1–3), lesson size, and "you will hold … by about {date}"
       (2 / 3 / 4.5 min an ayah by surah length); asked once when Goals first shows, then "Edit hifz goal" on the card.
-      Pictures beside the steps, one every 3–4 steps on alternate sides (the surah's own first, then a seeded order of 17 calm pictures: palm, dome, waves, flower, rain, lantern, lamp, dawn, peaks, night, dunes, sun, moon, stars, arch, ornament, star; `scenePictures()` in surahTheme.ts, none twice in a unit, each part carrying on), each wait grey with a lock until the step in its row is done, then plays a full-screen unlock moment (`src/ui/sceneUnlock.ts`: grey picture grows, lock pops off, colour comes in, sparks + rays; transform / opacity only, no sparks or rays in old-phone mode) and floats in colour on the path; ayah numbers read on every step (white on the surah colour when current, grey pill when locked), locked steps keep their icon in a clearer grey, the step to do now has a ring
+      **One thing in each bay** (owner 2026-12-02, "one thing in a space, use both sides"): the path swings out to ±70 px every fourth step and leaves a wide bay on the other side; each bay holds one picture or one person (pathFolk.ts), centred in it (`.lp-deco`, `.lp-steps` is the size container), taking turns so both kinds turn up on both sides; bays next to the step to do now are left to the user's character. Pictures (the surah's own first, then a seeded order of 17 calm pictures: palm, dome, waves, flower, rain, lantern, lamp, dawn, peaks, night, dunes, sun, moon, stars, arch, ornament, star; `scenePictures()` in surahTheme.ts, none twice in a unit, each part carrying on) are drawn Duolingo style, never on a tile (`stickerEl()`: the motif's own shapes as a solid base with a darker 3D bottom edge, white details on top, cut round an oval where a scene runs to the edge; preview `bench/stickers.html`); each waits flat grey and still until the step in its row is done, then plays a full-screen unlock moment (`src/ui/sceneUnlock.ts`: the grey picture grows, wiggles, colour comes in, sparks + rays; transform / opacity only, no sparks or rays in old-phone mode) and floats in colour on the path; ayah numbers read on every step (white on the surah colour when current, grey pill when locked), locked steps keep their icon in a clearer grey, the step to do now has a ring
       **Goals opens on the day** (owner 2026-11-30): the streak card on Goals is a short sky (`compact` in `paintHero()`): flame, count,
       the week as dots, the user's character on the horizon, and a string of lanterns, one per goal today, lit as each is met (every
       one lit warms the sky; tap → `#/me/streak`); then Today's hifz and the goals, all on the first screen. The onboarding asks the

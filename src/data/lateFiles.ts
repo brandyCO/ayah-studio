@@ -9,6 +9,7 @@
 // Builds with VITE_LATE_FILES=1 only (android.yml, ios.yml, release.yml). The web build and older test builds keep
 // every file where it always was.
 
+import { afterMoment } from '../quiet';
 import { Capacitor } from '@capacitor/core';
 import { PUBLIC_URL } from '../cloud/config';
 import { FILES, timedFetch } from '../net';
@@ -86,6 +87,8 @@ export function keepFile(path: string, ms = 20000): Promise<void> {
         if (res?.ok) break;
       }
       if (!res?.ok) throw new Error(`${path}: ${res ? `HTTP ${res.status}` : 'no connection'}`);
+      // Through the native bridge: never while a reward moment plays (quiet.ts).
+      await afterMoment();
       const data = await base64(await res.blob());
       const { Filesystem, Directory } = await fs();
       const { dir, name } = split(path);

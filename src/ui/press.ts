@@ -16,8 +16,11 @@ export function initPress() {
   const ms = (vs.length - 1) * (1000 / 60);
   let down: Element | null = null;
   addEventListener('pointerdown', (e) => {
-    const t = (e.target as Element | null)?.closest?.(SEL);
-    down = t && !t.closest(CALM) && !(t as HTMLButtonElement).disabled ? t : null;
+    const at = e.target as Element | null;
+    const t = at?.closest?.(SEL);
+    // A character answers a tap itself (a hop, a wave): never the button it stands in (the Learn path's buddy sits
+    // inside the current step, Marwan 2026-12-02: "why the coin bounce when pressing on character").
+    down = t && !t.closest(CALM) && !at!.closest('.fg-actor') && !(t as HTMLButtonElement).disabled ? t : null;
   }, { passive: true, capture: true });
   addEventListener('pointerup', (e) => {
     const t = (e.target as Element | null)?.closest?.(SEL);

@@ -12,7 +12,7 @@
 // do their thing all the time, and the page does nothing for it: a busy page never makes them stutter, and drawing them
 // never makes the page stutter. Reduced motion: a still picture.
 import { VB, type Msg } from './folkPlay';
-import { forget, host, inWorker, nextId, onCover, onIn, skipped, stageStat } from './stageHost';
+import { forget, host, inWorker, nextId, onCover, onIn, pageDpr, skipped, stageStat } from './stageHost';
 import { DEFAULT, encode, normalize, type Fig } from './figure';
 import { reduced } from './juice';
 import { sfx } from './sfx';
@@ -103,7 +103,8 @@ function build(el: HTMLElement) {
   const still = reduced();
   // One clock offset for a scene, so two people side by side keep their beat apart; different for each scene.
   const offset = Math.floor(Math.random() * 12000);
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  // On the page (Safari, the iPhone app, Android) fewer pixels: the page player's frames are the page's own work.
+  const dpr = Math.min(inWorker ? 3 : pageDpr(), window.devicePixelRatio || 1);
   CAST[k].forEach((p, i) => {
     const cv = document.createElement('canvas');
     cv.className = `lp-folk-c p${i}`;

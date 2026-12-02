@@ -17,3 +17,20 @@ export function whenQuiet(fn: () => void, ms = 0, maxWait = Infinity) {
   const tryIt = () => (busyNow() && performance.now() - start < maxWait ? setTimeout(tryIt, 1500) : fn());
   setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(tryIt, { timeout: 4000 }) : tryIt()), ms);
 }
+
+// Reward moments (a chest opening, a streak, a level up, a gift…; juice.ts `holdPage()`): for those few seconds the
+// phone is the moment's alone, so background downloads that pass files through the app's native bridge (the mushaf's
+// page fonts, translations, hadith lists) wait, and go on once it has faded out. Onboarding and the guide are not
+// moments: downloads run on behind them (Marwan 2026-12-02: they buy the time to download).
+let moments = 0;
+let waiters: (() => void)[] = [];
+/** juice.ts: a moment started (`true`) or ended. */
+export function holdMoment(on: boolean) {
+  moments = Math.max(0, moments + (on ? 1 : -1));
+  if (!moments && waiters.length) setTimeout(() => { if (moments) return; const w = waiters; waiters = []; w.forEach((f) => f()); }, 500);
+}
+/** Resolves at once, or once the reward moment on screen has ended (at most `maxWait` ms later). */
+export function afterMoment(maxWait = 20000): Promise<void> {
+  if (!moments) return Promise.resolve();
+  return new Promise((r) => { waiters.push(r); setTimeout(r, maxWait); });
+}
