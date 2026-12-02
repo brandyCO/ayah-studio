@@ -54,6 +54,15 @@ for (const id of Object.keys(ar)) {
   direct.get(c).push(id);
 }
 const raws = Object.fromEntries(LANGS.map((l) => [l, l === 'ar' ? arRaw : l === 'en' ? enRaw : read(`${theirs(l)}.json.gz`)]));
+// extra.json.gz (fetch-hadith.mjs with IDS=…, branch hadith-extra): chosen hadiths of any grade in every language,
+// e.g. the hasan ones of An-Nawawi's Forty. Added to each language's set; only the courses that name them use them.
+const extraRaw = read('extra.json.gz') ?? {};
+for (const [l, hs] of Object.entries(extraRaw)) {
+  const ours = l === 'ku' ? 'ckb' : l;
+  if (!raws[ours] && ours !== 'ar') continue;
+  const into = ours === 'ar' ? ar : (raws[ours].hadiths ??= {});
+  for (const [id, h] of Object.entries(hs)) if (!into[id]) into[id] = h;
+}
 const catTitle = new Map(LANGS.map((l) => [l, new Map((raws[l]?.cats ?? []).map((c) => [c.id, clean(c.title)]))]));
 const arLen = (id) => clean(ar[id].hadeeth).length;
 
@@ -83,6 +92,8 @@ function itemOf(id, l) {
   const h = l === 'ar' ? a : raws[l]?.hadiths?.[id];
   if (!h || !clean(h.hadeeth)) return null;
   const it = { t: clean(h.hadeeth), s: clean(h.attribution), ti: clean(h.title), n: clean(h.hadeeth_intro) };
+  // Not graded sahih (An-Nawawi's hasan ones): the grade goes with it, as the encyclopedia words it in this language.
+  if (!/صحيح|متفق/.test(clean(a.grade_ar || a.grade))) it.g = clean(h.grade) || clean(a.grade);
   const e = clean(h.explanation); if (e) it.e = e;
   const hs = list(h.hints); if (hs.length) it.h = hs;
   if (l === 'ar') { const w = (a.words_meanings ?? []).map((x) => [clean(x.word), clean(x.meaning)]).filter((x) => x[0] && x[1]); if (w.length) it.w = w; }
@@ -118,9 +129,9 @@ function hadithCourse(name, tops, extra = []) {
 const NAMES = JSON.parse(readFileSync('scripts/courses/names.json', 'utf8'));
 const named = (k, l) => NAMES[k][l] ?? NAMES[k].en;
 
-// An-Nawawi's Forty (the authentic ones, scripts/courses/arbain.json), in his order, ~10 a unit.
+// An-Nawawi's Forty (scripts/courses/arbain.json; the hasan ones once their translations are in extra.json.gz), in his order, ~10 a unit.
 const arbain = JSON.parse(readFileSync('scripts/courses/arbain.json', 'utf8')).map.map(([, id]) => id)
-  .filter((id) => clean(ar[id]?.hadeeth) && clean(enRaw.hadiths[id]?.hadeeth) && /صحيح|متفق/.test(clean(ar[id].grade_ar || ar[id].grade)));
+  .filter((id) => clean(ar[id]?.hadeeth) && clean(enRaw.hadiths[id]?.hadeeth) && /صحيح|متفق|حسن/.test(clean(ar[id].grade_ar || ar[id].grade)));
 const arbainUnits = [0, 1, 2, 3].map((k) => ({
   id: `a${k + 1}`, level: k, p: k + 1, ids: arbain.slice(Math.floor((k * arbain.length) / 4), Math.floor(((k + 1) * arbain.length) / 4)),
   title: (l) => named('arbain', l),
