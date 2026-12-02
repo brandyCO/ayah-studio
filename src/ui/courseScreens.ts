@@ -41,7 +41,7 @@ export async function showCourseGuide(root: HTMLElement, c: Kind, unit: string):
     body.replaceChildren(...await guideItems(c, map, at.u));
   } else body.replaceChildren(h('p', { class: 'muted' }, ct('c.offline')));
   body.removeAttribute('aria-busy');
-  return () => {};
+  return await import('../native/courseMirror').then((m) => m.handOver(root, 'list')).catch(() => () => {});
 }
 
 export async function showCourseTopics(root: HTMLElement, c: Kind): Promise<() => void> {
@@ -73,5 +73,5 @@ export async function showCourseTopics(root: HTMLElement, c: Kind): Promise<() =
     for (const b of box.querySelectorAll<HTMLElement>('.cp-topic')) b.hidden = !!v && !b.dataset.q!.includes(v);
   };
   root.append(top(ct('c.topics')), h('main', { class: 'cp-screen-body' }, h('p', { class: 'muted small' }, ct('c.topicsSub')), q, box));
-  return () => {};
+  return await import('../native/courseMirror').then((m) => m.handOver(root, 'list')).catch(() => () => {});
 }
