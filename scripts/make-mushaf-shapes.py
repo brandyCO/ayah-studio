@@ -9,6 +9,7 @@ Bismillah in its viewBox units (y down), names in font units (y up). Needs: pip 
     python3 scripts/make-mushaf-shapes.py   # writes public/data/shapes/: bismillah.json, s001.json … s114.json
 """
 import json, os, re
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont
 from fontTools.pens.basePen import BasePen
 from fontTools.svgLib.path import parse_path
@@ -56,7 +57,10 @@ for n in range(1, 115):
     g = liga[tuple(NAMES[int(c)] for c in f'{n:03d}')]
     p = Rec(gs)
     gs[g].draw(p)
-    names[n] = {'adv': font['hmtx'][g][0], 'd': [clean(v) for v in p.d]}
+    b = BoundsPen(gs); gs[g].draw(b); x0, y0, x1, y1 = b.bounds
+    # mx / my: the ink's middle, so the reader centres the name by its ink (the glyphs' side bearings are uneven);
+    # src/data/suraNudge.ts and index.html carry the same as em offsets for the web reader.
+    names[n] = {'adv': font['hmtx'][g][0], 'd': [clean(v) for v in p.d], 'mx': round((x0 + x1) / 2, 1), 'my': round((y0 + y1) / 2, 1)}
 hh = font['hhea']
 dirp = os.path.join(ROOT, 'public/data/shapes')
 os.makedirs(dirp, exist_ok=True)

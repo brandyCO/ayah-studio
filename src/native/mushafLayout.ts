@@ -10,7 +10,8 @@ import type { MushafLine } from '../data/mushaf';
 export interface PageFile { juz: number; lines: MushafLine[]; st: number[] }
 /** Path ops (scripts/make-mushaf-shapes.py): 0 move x y, 1 line x y, 2 quad x1 y1 x y, 3 cubic x1 y1 x2 y2 x y, 4 close. */
 export interface Shape { d: number[] }
-export interface NameShape extends Shape { upm: number; asc: number; desc: number; adv: number }
+/** `mx` / `my`: the middle of the name's ink in font units (y up): the name is centred by its ink, not its advance. */
+export interface NameShape extends Shape { upm: number; asc: number; desc: number; adv: number; mx?: number; my?: number }
 export interface BasmalaShape extends Shape { w: number; h: number }
 
 /** The page font: its advance widths (shaped as the platform shapes them) and its hhea ascent / descent. */
@@ -84,8 +85,10 @@ export function layoutPage(pg: PageFile, font: PageFont, box: Box, names: (s: nu
       lineSurah = Number(l[1]);
       const fw = inner - 12, fh = lh * 0.8, fx = left + 6, fy = top + (LH - fh) / 2;
       const nm = names(lineSurah), px = lh * 0.62;
-      frames.push({ s: lineSurah, x: fx, y: fy, w: fw, h: fh, r: fh / 2, nameX: fx + fw / 2, namePx: px,
-        nameBase: fy + (box.nameBase !== undefined ? (fh - px) / 2 + box.nameBase : nm ? baselineIn(fh, px, nm.upm, nm.asc, nm.desc) : fh / 2) });
+      // The ink's middle on the frame's middle (the web nudges its span the same way: suraNudge.ts).
+      const k = nm ? px / nm.upm : 0, inked = nm?.mx !== undefined && nm.my !== undefined;
+      frames.push({ s: lineSurah, x: fx, y: fy, w: fw, h: fh, r: fh / 2, nameX: fx + fw / 2 + (inked ? (nm!.adv / 2 - nm!.mx!) * k : 0), namePx: px,
+        nameBase: fy + (inked ? fh / 2 + nm!.my! * k : box.nameBase !== undefined ? (fh - px) / 2 + box.nameBase : nm ? baselineIn(fh, px, nm.upm, nm.asc, nm.desc) : fh / 2) });
     } else if (l[0] === 'b') {
       // .mp-basmala svg: height 0.8 lh, its own width, centred.
       const bh = lh * 0.8, bw = (bh * basmala.w) / basmala.h;
