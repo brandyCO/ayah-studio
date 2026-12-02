@@ -23,7 +23,7 @@ import { liteMode } from '../lite';
 import { h, haptic, toast } from './dom';
 import { hifzBadge, juzGateArt } from './hifzBadge';
 import { flattenSvg } from './svgPicture';
-import { motifEl, scenePictures, themeVars } from './surahTheme';
+import { motifEl, scenePictures, stickerEl, themeVars } from './surahTheme';
 import { folkEl, folkFor } from './pathFolk';
 import { loadSuraFont, suraName } from './suraName';
 import { icon } from './icons';
@@ -410,39 +410,36 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       earned?.s === m.n ? hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked') : flattenSvg(hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked')), h('span', { class: 'lp-cap' }, cap));
   }
 
-  /** Pictures beside the steps (owner 2026-11-30): one every 3–4 steps, on alternate sides, the surah's own first, then
-   *  others from a calm set (`scenePictures()`). Each waits grey and still with a lock until the step in its row is
-   *  done, then is in its colour and gently alive. Done just now → the unlock moment plays (sceneUnlock.ts). */
+  /** What stands beside the steps (owner 2026-12-02: "one thing in a space … we have two sides of the path, use them").
+   *  The path swings out to ±70 px every fourth step and leaves a wide empty bay on the other side; each bay holds one
+   *  thing, centred in it, well clear of the lessons: a picture or a person, taking turns, so the two sides alternate.
+   *  Bays next to the step to do now are left to the user's own character (pathBuddy.ts). A picture is a die-cut
+   *  sticker (stickerEl): grey and still until the step in its row is done, then in its colour and gently alive; done
+   *  just now → the unlock moment plays (sceneUnlock.ts). The surah's own picture comes first. */
   function sceneBeside(steps: HTMLElement[], u: PathUnit, s: number) {
     if (steps.length < 2) return;
-    const rows: number[] = [];
+    const cur = steps.findIndex((w) => w.classList.contains('is-current'));
+    const bays: number[] = [];
     for (let i = 1; i < steps.length; i++) {
-      if (SWAY[i % SWAY.length] === 0 || steps[i].classList.contains('is-current')) continue;
-      if (rows.length && i - rows[rows.length - 1] < 3) continue;
-      rows.push(i);
+      if (Math.abs(SWAY[i % SWAY.length]) !== 70 || (cur >= 0 && Math.abs(i - cur) < 2)) continue;
+      bays.push(i);
     }
-    const pics = scenePictures(s, u.part, rows.length);
-    rows.forEach((k, n) => {
+    if (!bays.length) return;
+    // A picture first in every other unit, so pictures and people each turn up on both sides as the path goes on.
+    const flip = (s + u.part) % 2;
+    const pic = bays.filter((_, n) => (n + flip) % 2 === 0), ppl = bays.filter((_, n) => (n + flip) % 2 === 1);
+    const pics = scenePictures(s, u.part, pic.length);
+    const sideOf = (k: number) => (SWAY[k % SWAY.length] > 0 ? 'left' : 'right');
+    pic.forEach((k, n) => {
       const open = u.steps[k].state === 'done';
       const fresh = open && steps[k].classList.contains('just');
-      const side = SWAY[k % SWAY.length] > 0 ? 'left' : 'right';
-      steps[k].append(h('span', { class: `lp-scene ${side}${open && !fresh ? ' open' : ' locked'}${fresh ? ' unlock' : ''}`, 'aria-hidden': 'true', 'data-s': String(s), 'data-m': pics[n] },
-        h('span', { class: 'lp-scene-in' }, motifEl(s, pics[n], true), h('i', {}), h('i', {}), h('i', {})),
-        h('span', { class: 'lp-scene-lock' }, icon('lock', 18))));
+      steps[k].append(h('span', { class: `lp-deco ${sideOf(k)} lp-scene${open && !fresh ? ' open' : ' locked'}${fresh ? ' unlock' : ''}`, 'aria-hidden': 'true', 'data-s': String(s), 'data-m': pics[n] },
+        h('span', { class: 'lp-pic' }, stickerEl(pics[n]), h('i', {}), h('i', {}), h('i', {}))));
     });
-    // People beside some other steps (pathFolk.ts): rows with room on one side, away from the pictures, the step to
-    // do now and the steps next to it (the user's own character stands there), one every 5 steps or so.
-    const cur = steps.findIndex((w) => w.classList.contains('is-current'));
-    const folk: number[] = [];
-    for (let i = 1; i < steps.length; i++) {
-      if (SWAY[i % SWAY.length] === 0 || Math.abs(i - cur) < 2 || steps[i].classList.contains('lp-chest')) continue;
-      if (rows.some((r) => Math.abs(r - i) < 2) || (folk.length && i - folk[folk.length - 1] < 4)) continue;
-      folk.push(i);
-    }
-    if (!folk.length) return;
-    const who = folkFor(s, u.part, folk.length, folkSeen);
+    if (!ppl.length) return;
+    const who = folkFor(s, u.part, ppl.length, folkSeen);
     folkSeen.push(...who);
-    folk.forEach((k, n) => steps[k].append(folkEl(who[n], SWAY[k % SWAY.length] > 0 ? 'left' : 'right')));
+    ppl.forEach((k, n) => steps[k].append(h('span', { class: `lp-deco ${sideOf(k)}`, 'aria-hidden': 'true' }, folkEl(who[n], sideOf(k)))));
   }
 
   /** A surah's unit. Reviews that are due come first, in their own blue block, so the banner and the step under it
