@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native hifz shelf</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- The Memorise path laid out by the phone's stand-in (bench/nui-mock.ts) -->
+<body><div id="app"></div><script type="module">
+const now = Date.now(), D = 864e5;
+const t = (s, full, hk, learned = 0) => ({ s, x: -1, y: -1, v: 0, chunk: 3, learned, linked: learned, step: 2, hz: 0, hk, full, water: now - 2 * D, planted: now - 99 * D, at: now });
+localStorage.setItem('garden', JSON.stringify({ trees: { 1: t(1, now - 400 * D, now - 380 * D, 7), 112: t(112, now - 40 * D, now - 35 * D, 4), 113: t(113, now - 10 * D, now - 9 * D, 5), 114: t(114, now - 3 * D, now - 2 * D, 6), 78: t(78, 0, 0, 12), 67: t(67, now - 100 * D, now - 95 * D, 30) }, decos: {}, owned: {} }));
+globalThis.__nuiLog = []; await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito');
+const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
+await initI18n?.();
+const root = document.getElementById('app');
+await (await import('/src/native/screens/hifzShelf.ts')).mount(root);
+window.__ready = true;
+</script>
