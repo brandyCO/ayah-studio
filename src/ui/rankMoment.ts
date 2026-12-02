@@ -19,8 +19,16 @@ import { bump, holdPage, momentLight, mountMoment } from './juice';
 import { sfx } from './sfx';
 import { fpsStart } from '../fps';
 import { sparks, type Sparks } from './sparks';
+import { momentsNative } from '../native/moment';
+import { stageOn } from '../native/stage';
+import { stageActor } from '../native/stageActor';
+import type { RankCtx, RankNative } from '../native/momentRank';
 import './cel.css';
 import './ranks.css';
+
+/** Whether the phone plays these moments (momentRank.ts; going native, owner 2026-12-02). */
+const nativeOk = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && momentsNative() && stageOn();
+type NatArgs = Pick<RankCtx, 'colors' | 'm'>;
 
 const NS = 'http://www.w3.org/2000/svg';
 const tierName = (n: number) => rt(`rk.tier.${tierOf(n)}` as RankKey);
@@ -95,10 +103,11 @@ export async function playRankMoments(m: RankMoments, ctx: Ctx): Promise<void> {
 }
 
 /** The shared full-screen frame: an overlay with a spark layer, the stage, text and a button. */
-function frame(kind: string, label: string, stage: HTMLElement, text: HTMLElement, colors: string[], run: (o: { fx: () => Sparks | null; later: (ms: number, f: () => void) => void; burst: (n: number, p: number, dy?: number) => void }) => void): Promise<void> {
+function frame(kind: string, label: string, stage: HTMLElement, text: HTMLElement, colors: string[], run: (o: { fx: () => Sparks | null; later: (ms: number, f: () => void) => void; burst: (n: number, p: number, dy?: number) => void }) => void, nat?: NatArgs): Promise<void> {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   return new Promise((resolve) => {
-    const frames = still ? null : fpsStart(`Ranks · ${kind}`);
+    let frames = still || nat ? null : fpsStart(`Ranks · ${kind}`);
+    let played: RankNative | null = null;
     const ok = h('button', { class: 'cel-ok' }, rt('rk.continue'));
     const canvas = h('canvas', { class: 'cel-sparks', 'aria-hidden': 'true' });
     const el = h('div', { class: `cel go rkm rkm-${kind}${still ? ' still' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': label },
@@ -114,8 +123,9 @@ function frame(kind: string, label: string, stage: HTMLElement, text: HTMLElemen
       fx?.stop();
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('hashchange', close);
-      el.classList.add('out');
       holdPage(false);
+      if (played) { const p = played; played = null; void p.close().then(() => { el.remove(); resolve(); }); return; }
+      el.classList.add('out');
       setTimeout(() => { el.remove(); resolve(); }, still ? 0 : 280);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
@@ -124,10 +134,26 @@ function frame(kind: string, label: string, stage: HTMLElement, text: HTMLElemen
     el.addEventListener('click', (e) => { if (e.target !== ok && performance.now() - opened > (kind === 'passed' ? 900 : 2400)) close(); });
     document.addEventListener('keydown', onKey);
     window.addEventListener('hashchange', close);
+    if (nat && !still) el.classList.add('cel-measure');
     mountMoment(el, close);
     holdPage(true);
     ok.focus({ preventScroll: true });
     if (still) return;
+    const web = () => {
+      el.classList.remove('cel-measure');
+      frames ??= fpsStart(`Ranks · ${kind}`);
+      webRun();
+    };
+    if (nat) {
+      // Played by the phone: the screen is only measured and drawn into pictures (momentRank.ts).
+      void import('../native/momentRank').then((m) => m.nativeRank({ el, stage, text, ok, ...nat, onClose: close })).catch(() => null).then((n) => {
+        if (done) { void n?.close(); return; }
+        if (n) played = n; else web();
+      });
+      return;
+    }
+    webRun();
+    function webRun() {
     fx = sparks(canvas, colors);
     run({
       fx: () => fx,
@@ -139,6 +165,7 @@ function frame(kind: string, label: string, stage: HTMLElement, text: HTMLElemen
         flare(stage, n >= 70 ? 3 : n >= 40 ? 2 : 1, { y: stage.clientHeight / 2 + dy, under: true, hold: n >= 70 ? 0 : 2600 });
       },
     });
+    }
   });
 }
 
@@ -160,7 +187,8 @@ function weekMoment(w: NonNullable<RankMoments['week']>, { s }: Ctx): Promise<vo
   const stage = h('div', { class: `rkm-stage ${dir}`, style: `--tc:${TIER_RING[w.tierNow]};--tf:${TIER_RING[w.tier]}` },
     rays, ring, dir === 'stay' ? '' : from, to, dir === 'stay' ? '' : arrow);
   // The user's character watches the result beside the emblem: cheers going up, nods staying, sinks a little going down.
-  const me = actor('rkm-actor', s.figure ?? null);
+  const native = nativeOk();
+  const me = native ? stageActor('rkm-actor', s.figure ?? null) : actor('rkm-actor', s.figure ?? null);
   if (me) stage.append(me.el);
   const place = h('b', {}, `#${w.place}`);
   const pts = h('b', {}, num(w.score));
@@ -194,7 +222,8 @@ function weekMoment(w: NonNullable<RankMoments['week']>, { s }: Ctx): Promise<vo
       else if (dir === 'stay') { burst(28, 0.6); sfx.pop(2); me?.happy(); me?.face('proud', 1800); }
       else { vibrate([10]); me?.encourage(); }
     });
-  });
+  }, native ? { colors: [rgbaOf(c), rgbaOf('#fff7e0'), rgbaOf(TIER_RING[w.tier])],
+    m: { kind: 'week', dir, from: dir === 'stay' ? null : from, to, ring, rays, arrow: dir === 'stay' ? null : arrow, place, pts, w, tc: c, tf: TIER_RING[w.tier], me: me as ReturnType<typeof stageActor> } } : undefined);
 }
 
 /** "You passed Bilal": your row glides up past theirs. */
@@ -210,8 +239,10 @@ function passedMoment(names: string[], { s, players }: Ctx): Promise<void> {
   // Both characters (yours and the first one you passed) stand under the ladder: yours cheers, theirs waves
   // back, a good race and no more. Only when both of you have made a character and theirs is not private.
   const rival = players.find((p) => p.name === passed[0]);
-  const meA = s.private ? null : actor('rkm-duo-a', s.figure ?? null);
-  const themA = meA && rival && !rival.private ? actor('rkm-duo-a', rival.figure ?? null) : null;
+  const native = nativeOk();
+  const mk = (code: string | null) => (native ? stageActor('rkm-duo-a', code) : actor('rkm-duo-a', code));
+  const meA = s.private ? null : mk(s.figure ?? null);
+  const themA = meA && rival && !rival.private ? mk(rival.figure ?? null) : null;
   const duo = meA && themA ? h('div', { class: 'rkm-duo' }, themA.el, meA.el) : '';
   const stage = h('div', { class: 'rkm-stage passed' }, ladder, duo);
   // Who is next to catch, and by how much.
@@ -232,5 +263,6 @@ function passedMoment(names: string[], { s, players }: Ctx): Promise<void> {
       passed.forEach((_, k) => later(120 + k * 90, () => sfx.tick()));
     });
     later(260 + 480 + passed.length * 60, () => { burst(40, 0.7, -ladder.offsetHeight / 2 + 22); sfx.shimmer(); bump(mine, 0.12); if (duo) { meA!.cheer(); later(350, () => themA!.wave()); } });
-  });
+  }, native ? { colors: [rgbaOf(c), rgbaOf('#fff7e0')],
+    m: { kind: 'passed', rows, mine, ladder, me: duo ? meA as ReturnType<typeof stageActor> : null, them: duo ? themA as ReturnType<typeof stageActor> : null } } : undefined);
 }
