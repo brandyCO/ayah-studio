@@ -1,6 +1,8 @@
 /* A moment played by the phone (momentChest.ts): the page's copy is laid out unseen, only to be measured and drawn
    into pictures once; nothing in it moves or takes a tap. */
 .cel.cel-measure { opacity: 0 !important; pointer-events: none !important; }
+/* Every other celebration (momentCelebrate.ts): laid out unseen once with its animations running, to be read. */
+.cel.cel-probe { opacity: 0 !important; pointer-events: none !important; }
 .cel.cel-measure, .cel.cel-measure * { animation: none !important; transition: none !important; }
 /* Welcome to your league (momentWelcome.ts): measured and drawn only. */
 .rw.nm-measure { opacity: 0 !important; pointer-events: none !important; }

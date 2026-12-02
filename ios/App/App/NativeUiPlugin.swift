@@ -240,10 +240,16 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
             boxes.append(s)
         }
         chh = y
-        if !n.fit { cw = inner }
+        if !n.fit { cw = inner } else {
+            // a fitting column places its children against its own width
+            for (i, k) in flow.enumerated() { let al = k.selfAl ?? n.al ?? "x"; let b = boxes[i]; b.x = al == "c" ? (cw - b.w) / 2 : al == "e" ? cw - b.w : 0 }
+        }
     }
     let w = n.w ?? (n.fit ? cw + p[1] + p[3] : W)
     let h = max(n.h ?? (chh + p[0] + p[2]), n.minH)
+    // room a minimum height adds: a column by `jc`, a row by its children's `al` (centred by default)
+    let extra = n.h == nil ? h - (chh + p[0] + p[2]) : 0
+    if extra > 0.5 { for (i, b) in boxes.enumerated() { let k = flow[i]; let c = n.d == "r" ? (k.selfAl ?? n.al ?? "c") : n.jc; b.y += c == "c" ? extra / 2 : c == "e" ? extra : 0 } }
     for b in boxes { b.x += p[3]; b.y += p[0] }
     if rtl { for b in boxes { b.x = w - b.x - b.w } }
     var over: [UiBox] = []
@@ -510,7 +516,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         let sid: String; let root = UIView(); var sv: UIScrollView?
         var body: UiKitView?, top: UiKitView?, dock: UiKitView?
         var topH: CGFloat = 0, dockB: CGFloat = 0, h: CGFloat = 0, w: CGFloat = 0, y0: CGFloat = 0
-        var scroll = false, lastScroll: CFTimeInterval = 0
+        var scroll = false, doc = true, lastScroll: CFTimeInterval = 0
         init(_ s: String) { sid = s }
     }
     private var surfs: [String: Surf] = [:]
@@ -523,7 +529,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     /// to `laid` places through it), or nil.
     func pageTop() -> CGFloat? {
         for id in order {
-            guard let s = surfs[id], s.scroll, let sv = s.sv, s.root.superview != nil, !s.root.isHidden else { continue }
+            guard let s = surfs[id], s.scroll, s.doc, let sv = s.sv, s.root.superview != nil, !s.root.isHidden else { continue }
             return s.y0 - sv.contentOffset.y
         }
         return nil
@@ -632,13 +638,20 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             if let old = self.surfs[sid] { s = old; keepY = old.sv?.contentOffset.y ?? -1 } else { s = Surf(sid); self.surfs[sid] = s; self.order.append(sid) }
             let inset = w.scrollView.adjustedContentInset.top
             let x = num(o["x"]), y = num(o["y"]), ww = num(o["w"], w.bounds.width), hh = num(o["h"], w.bounds.height - inset)
-            s.scroll = (o["scroll"] as? Bool) ?? false; s.h = hh; s.w = ww; s.dockB = num(o["dockB"])
+            s.scroll = (o["scroll"] as? Bool) ?? false; s.doc = (o["doc"] as? Bool) ?? true; s.h = hh; s.w = ww; s.dockB = num(o["dockB"])
             s.y0 = inset + y
             s.root.layer.removeAllAnimations()
             s.root.transform = .identity; s.root.alpha = 1; s.root.isHidden = false
             s.root.frame = CGRect(x: w.frame.minX + x, y: w.frame.minY + inset + y, width: ww, height: hh)
-            s.root.layer.zPosition = num(o["z"], 2)
-            if s.root.superview !== host { s.root.removeFromSuperview(); host.addSubview(s.root) } else { host.bringSubviewToFront(s.root) }
+            // A whole screen lies right over the page, under the stage (its characters stand on it); a bar or a card on top.
+            s.root.layer.zPosition = s.scroll ? 0 : num(o["z"], 2)
+            if s.scroll { if s.root.superview !== host {
+                // over the page and over the screens shown before it (a dialog over its screen), under the stage
+                let roots = Set(surfs.values.filter { $0.scroll && $0 !== s }.map { ObjectIdentifier($0.root) })
+                let below = host.subviews.last { roots.contains(ObjectIdentifier($0)) } ?? w
+                s.root.removeFromSuperview(); host.insertSubview(s.root, aboveSubview: below)
+            } }
+            else if s.root.superview !== host { s.root.removeFromSuperview(); host.addSubview(s.root) } else { host.bringSubviewToFront(s.root) }
             let out = self.build(s, o)
             let at = o["at"] != nil ? num(o["at"]) : keepY
             if let sv = s.sv, at > 0 { sv.contentOffset = CGPoint(x: 0, y: min(at, max(0, sv.contentSize.height - sv.bounds.height))) }
