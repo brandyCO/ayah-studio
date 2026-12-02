@@ -94,7 +94,7 @@ export function lampChip(): HTMLElement {
 }
 
 /** Where a lamp can be earned now: a thirsty tree first, then the surah reviewed longest ago. */
-function earnTarget(skip?: number): number | null {
+export function earnTarget(skip?: number): number | null {
   const learned = trees().filter((t) => t.learned > 0 && t.s !== skip);
   const dry = learned.filter((t) => thirsty(t)).sort((a, b) => a.water - b.water);
   const any = (dry.length ? dry : learned.sort((a, b) => a.water - b.water))[0];
