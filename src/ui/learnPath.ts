@@ -80,6 +80,8 @@ function scenery(): SVGSVGElement {
 }
 
 export async function showPath(root: HTMLElement): Promise<() => void> {
+  // A tour left half way resumes here too when the app opens on the path (path mode), as it does on the mushaf.
+  try { if (localStorage.getItem('guidePending') === '1') void import('./guide').then((m) => setTimeout(() => m.startGuide(), 900)); } catch { /* private */ }
   const [meta, juzOf, mushaf, similar] = await Promise.all([loadMeta(), surahJuz(), import('../data/mushaf').then((x) => x.loadMushaf()), loadSimilarKeys()]);
   root.classList.add('learn', 'lp');
   const earned = takeGrowth(); // a badge just earned or climbed: its place on the path glows once
