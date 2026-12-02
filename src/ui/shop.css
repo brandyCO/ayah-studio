@@ -43,7 +43,7 @@
 .sh-cat.on { background: #fff3cf; border-color: var(--sh-gold-d); color: #6a4600; }
 .sh-cat:active { translate: 0 2px; border-bottom-width: 2px; }
 
-.sh-body { display: grid; gap: 22px; padding: 4px 16px calc(28px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
+.sh-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 4px 16px calc(28px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
 .sh-sec h2 { margin: 0; font: 1000 20px var(--ui-round, inherit); }
 .sh-sec > .muted { margin: 2px 0 10px; }
 .sh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }

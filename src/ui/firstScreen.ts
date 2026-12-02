@@ -61,7 +61,11 @@ export function openFirstScreen(done: () => void) {
   startBtn.onclick = () => {
     haptic(12); sfx.tick();
     done();
-    close(() => void import('./onboard').then((m) => m.openOnboarding()));
+    // The conversation opens over this screen, which leaves only once it is in place: closing first showed the page
+    // behind for a moment (Marwan 2026-12-02: "two lines on a blank screen before the character").
+    if (ended) return;
+    ended = true;
+    void import('./onboard').then((m) => m.openOnboarding()).finally(() => setTimeout(() => d.close(), reduced() ? 0 : 500));
   };
   if (haveBtn) haveBtn.onclick = () => { haptic(10); sfx.tick(); showSignIn(); };
   langBtn.onclick = () => { haptic(8); pickLanguage(d); };
