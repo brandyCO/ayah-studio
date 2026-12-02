@@ -4,10 +4,7 @@
 import { treeScreen } from './treeScreen';
 
 const KINDS: [string, { fast?: boolean; own?: string }][] = [
-  ['dialog.tasbih', { fast: true }],
-  ['dialog.adhkar', { fast: true }],
-  ['dialog.ob', { own: '.fg-actor' }],
-  ['dialog.fs1-wb', { own: '.fg-actor' }], // (the first screen itself is the kit's own: native/screens/firstScreen.ts)
+  // (onboarding, the first screen, welcome back, tasbih and the adhkar are the kit's own: native/screens/)
   // Full pages that open over a screen (screens thread): profiles, a friend's room, the rival duel, the season teaser.
   // (The shop, the character builder and the seven days of gifts are the kit's own screens: native/screens/.)
   ['dialog.fr-page', { own: '.fg-actor' }],

@@ -93,3 +93,48 @@ export function mountFirst(d: HTMLDialogElement, acts: FirstActs): () => void {
   }
   return () => scr.gone();
 }
+
+/** What welcome back shows: nothing yet while the progress is on its way, then the streak and the next unlock. */
+export interface WbView { title: string; ready: boolean; streak: number; next?: { title: string; art: () => HTMLElement | SVGElement; key: string }; code: string | null }
+
+/** Welcome back after signing in on this phone (ui/firstScreen.ts welcomeBack keeps the facts): the user's own character
+ *  greets with the salam on the violet sky, their streak and the next thing to unlock rise in, one button goes on. */
+export function mountWelcomeBack(d: HTMLDialogElement, view: () => WbView, go: () => void) {
+  let greeted = false;
+  const scr = surface('welcome-back', d, async (tp: Taps) => {
+    const v = view();
+    const H = innerHeight, W = innerWidth, sf = safe();
+    const hs = Math.min(W * 0.7, 300, H * 0.36), box = Math.round(hs * 1.36), pad = (box - hs) / 2;
+    const code = v.code ?? encode(normalize({ ...DEFAULT, face: 0 }));
+    const [heroK, flameK, nextK] = await Promise.all([
+      drawn(`fs1-hero:${Math.round(hs)}`, () => {
+        const w = document.createElement('div');
+        w.style.cssText = `width:${box}px;height:${box}px;display:grid;place-items:center`;
+        const hero = heroOf(); hero.style.setProperty('--hs', `${hs}px`); hero.style.margin = '0';
+        w.append(hero); return w;
+      }, box, box),
+      v.ready && v.streak > 0 ? import('../../ui/flame').then(({ flame }) => drawn(`wb-flame:${v.streak >= 7 ? 2 : 1}`, () => flame(v.streak >= 7 ? 2 : 1, 44), 44, 44)) : Promise.resolve(''),
+      v.ready && v.next ? drawn(`wb-next:${v.next.key}`, v.next.art, 44, 44) : Promise.resolve('')]);
+    const rowN = (k: string, lead: string, ...kids: (N | null)[]) => row({ gap: 12, p: [12, 16, 12, 16], r: 18, al: 'c', bg: '#29ffffff', w: Math.min(W - 48, 400), self: 'c', k },
+      lead ? img(lead, 44) : null, colN({ grow: 1, gap: 2 }, ...kids));
+    const info: N[] = !v.ready
+      ? [tx(fe('fw.bringing'), 15, '#dbffffff', { wt: 800, ta: 'c' })]
+      : [v.streak > 0 ? rowN('st', flameK, tx(fe('fw.streak', { n: v.streak }), 17, WHITE, { wt: 900 })) : null,
+        v.next ? rowN('nx', nextK, tx(fe('fw.next'), 12.5, '#ccffffff', { wt: 800 }), tx(v.next.title, 16, WHITE, { wt: 900 })) : null].filter(Boolean) as N[];
+    const body = colN({ h: H, jc: 'b' },
+      colN({ al: 'c', jc: 'c', p: [sf.t + 40, 0, 0, 0] },
+        colN({ w: box, h: box },
+          img(heroK, box, box),
+          tp.actor('wb', code, hs * 0.72, hs * 0.72 * 262 / 200, { abs: [null, null, pad - hs * 0.16, pad + hs * 0.14] }))),
+      colN({ p: [10, 24, 0, 24], gap: 12, al: 'c' }, tx(v.title, 26, WHITE, { wt: 900, ta: 'c', lh: 32 }), ...info),
+      colN({ p: [26, 20, 22 + sf.b, 20], al: 'c' },
+        row({ w: Math.min(W - 40, 420), minH: 54, p: [14, 18, 14, 18], r: 16, jc: 'c', bg: WHITE, edge: [5, '#ffd6cdf7'], tap: tp.on(() => { haptic(12); go(); }), label: fe('why.go') },
+          tx(fe('why.go'), 17, INK, { wt: 900, ta: 'c' }))));
+    if (v.ready && !greeted) { greeted = true; setTimeout(() => scr.actor('wb')?.salam?.(), 500); }
+    return { body, bg: VIOLET, sky: SKY, glide: 300 };
+  }, []);
+  return { paint: () => scr.paint(), gone: () => scr.gone() };
+}
+let heroOf: () => HTMLElement = () => document.createElement('span');
+/** The marker behind the character (ui/firstScreen.ts hero()), handed over once. */
+export const setHero = (f: () => HTMLElement) => { heroOf = f; };

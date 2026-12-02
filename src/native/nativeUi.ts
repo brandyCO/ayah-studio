@@ -150,7 +150,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
   const extra = h - (ch + p[0] + p[2]); // (a fixed height too: an icon in a round button sits in its middle)
   if (extra > 0.5) boxes.forEach((b, i) => {
     const c = n.d === 'r' ? (flow[i].self ?? n.al ?? 'c') : n.jc;
-    b.y += c === 'c' ? extra / 2 : c === 'e' ? extra : 0;
+    b.y += c === 'c' ? extra / 2 : c === 'e' ? extra : c === 'b' && boxes.length > 1 ? (extra * i) / (boxes.length - 1) : 0;
   });
   // Column children: grown ones take what is left of a fixed height.
   for (const b of boxes) { b.x += p[3]; b.y += p[0]; }
