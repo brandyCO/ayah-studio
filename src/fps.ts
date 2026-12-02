@@ -43,3 +43,10 @@ export function fpsStart(name: string): () => void {
 }
 
 export function clearFpsLog() { try { localStorage.removeItem(FPS_KEY); } catch { /* ignore */ } }
+
+/** A move the phone timed itself (src/native/shellMove.ts: its own frames, not the page's), kept like a moment. */
+export function fpsAdd(name: string, s: { frames: number; slow: number; worst: number; ms: number }) {
+  if (!s || s.frames < 8 || !s.ms) return;
+  const e: FpsEntry = { name, at: Date.now(), fps: Math.round((s.frames / s.ms) * 1000), worst: Math.round(s.worst), jank: Math.round((s.slow / s.frames) * 100) };
+  try { localStorage.setItem(FPS_KEY, JSON.stringify([...fpsLog(), e].slice(-40))); } catch { /* storage blocked */ }
+}

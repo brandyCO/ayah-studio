@@ -7,6 +7,7 @@ import { Bendy, W0, type Want } from '../src/ui/bendy';
 import type { EyesPart, Part } from '../src/ui/folkPlay';
 import { NUL, SHAPES, TRACK_F } from '../src/native/stageActor';
 import { engine } from '../src/ui/sparksCore';
+import { between, decodeFrames, replay } from '../src/native/replay';
 
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function part(o: J | null | undefined): Promise<Part | null> {
@@ -97,6 +98,7 @@ export class Nat {
 export const pend: Promise<unknown>[] = [];
 const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof engine> }>();
 (globalThis as { __stage?: unknown }).__stage = (k: string, o: J) => {
+  if (remote(k, o)) return;
   const now = performance.now();
   if (k === 'actor') figures.set(o.id, new Nat(o));
   else if (k === 'parts') pend.push(Promise.all(o.list.map(async (x: J) => lib.set(o.scope + '|' + x.key, await read(x.key, x.part)))));
@@ -150,6 +152,45 @@ const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof
     calls.push(`sparksDo ${o.a}`);
   }
 };
+// The path's people played by the phone (remoteFolk.ts, StageRemote): pictures by id, frames by the page's clock, each
+// person at their place on the page (the page's scroll read every frame, as the phones read the web view's).
+const rImgs = new Map<number, CanvasImageSource>();
+const remotes = new Map<number, { w: number; h: number; fr: { t: number; f: Float32Array; sig: number }[]; off: number; still: boolean; on: boolean; x: number; y: number; cw: number }>();
+let rBand = [0, 1e9];
+function remote(k: string, o: J) {
+  const now = performance.now();
+  if (k === 'remote') remotes.set(o.id, { w: o.w, h: o.h, fr: [], off: -1e9, still: false, on: false, x: 0, y: 0, cw: 0 });
+  else if (k === 'remoteDrop') remotes.delete(o.id);
+  else if (k === 'remoteImg') { const im = new Image(); im.src = `data:image/png;base64,${o.d}`; rImgs.set(o.i, im); }
+  else if (k === 'remoteBand') rBand = [o.top, o.bottom];
+  else if (k === 'remotePlace') { const r = remotes.get(o.id); if (r) { r.on = o.on; if (o.on) Object.assign(r, { x: o.x, y: o.y, cw: o.w }); } }
+  else if (k === 'remoteFrames') {
+    const r = remotes.get(o.id); if (!r) return;
+    r.off = Math.max(r.off, o.pnow - now); // the page's clock against ours (the smallest delay seen)
+    r.still = o.still;
+    if (o.from) r.fr = r.fr.filter((x) => x.t < o.t0);
+    decodeFrames(o.data).forEach((x, j) => r.fr.push({ t: o.t0 + j * o.dt, ...x }));
+  } else return false;
+  calls.push(k);
+  return true;
+}
+function drawRemotes(c: CanvasRenderingContext2D, now: number) {
+  const d = devicePixelRatio;
+  for (const r of remotes.values()) {
+    if (!r.on || !r.fr.length) continue;
+    const t = now + r.off;
+    while (r.fr.length > 2 && r.fr[1].t <= t) r.fr.shift();
+    let a = r.fr[0], b = r.fr[1];
+    if (r.still || t <= a.t) b = undefined as never;
+    const q = b ? Math.min(1, (t - a.t) / (b.t - a.t)) : 0;
+    const f = between(a, b, q);
+    const k = (r.cw / r.w) * d;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+    c.beginPath(); c.rect(0, rBand[0] * d, c.canvas.width, (rBand[1] - rBand[0]) * d); c.clip();
+    replay(c, f, rImgs, [k, 0, 0, k, (r.x - scrollX) * d, (r.y - scrollY) * d]);
+    c.restore();
+  }
+}
 export let frames = 0;
 let bar: J | null = null;
 addEventListener('pointerdown', (e) => {
@@ -172,6 +213,7 @@ const loop = () => {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   const now = performance.now();
   figures.forEach((f) => f.draw(ctx, now));
+  drawRemotes(ctx, now);
   if (bar?.on && !bar.hidden) {
     ctx.setTransform(d, 0, 0, d, 0, 0);
     const y = bar.o.y;
@@ -183,4 +225,4 @@ const loop = () => {
   requestAnimationFrame(loop);
 };
 requestAnimationFrame(loop);
-(globalThis as unknown as Record<string, unknown>).__nm = { figures, lib, calls, bar: () => bar };
+(globalThis as unknown as Record<string, unknown>).__nm = { figures, lib, calls, bar: () => bar, remotes };

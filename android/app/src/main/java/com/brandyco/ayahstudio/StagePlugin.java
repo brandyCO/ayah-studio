@@ -45,6 +45,7 @@ public class StagePlugin extends Plugin {
         if (web == null || !(web.getParent() instanceof ViewGroup)) return null;
         ViewGroup parent = (ViewGroup) web.getParent();
         stage = new StageView(getContext());
+        stage.web = web;
         stage.setBackgroundColor(Color.TRANSPARENT);
         parent.addView(stage, parent.indexOfChild(web) + 1, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         return stage;
@@ -77,7 +78,7 @@ public class StagePlugin extends Plugin {
 
     @PluginMethod
     public void clear(PluginCall call) {
-        ui(call, (s, now) -> { s.figures.clear(); s.flames.clear(); s.sparks.clear(); s.flies.clear(); s.lib.clear(); });
+        ui(call, (s, now) -> { s.figures.clear(); s.flames.clear(); s.sparks.clear(); s.flies.clear(); s.lib.clear(); s.remotes.clear(); s.remoteImgs.clear(); });
     }
 
     @PluginMethod
@@ -349,6 +350,63 @@ public class StagePlugin extends Plugin {
             try { StageOpening.save(getContext(), pack); call.resolve(); }
             catch (Exception e) { call.reject(String.valueOf(e)); }
         }, "opening-save").start();
+    }
+
+    // ---------- the Learn path's people (src/native/remoteFolk.ts, StageRemote)
+    @PluginMethod
+    public void remote(PluginCall call) {
+        int id = call.getInt("id", 0), w = Math.max(1, call.getInt("w", 1)), h = Math.max(1, call.getInt("h", 1));
+        ui(call, (s, now) -> { if (!s.remotes.containsKey(id)) s.remotes.put(id, new StageRemote(w, h)); });
+    }
+
+    @PluginMethod
+    public void remoteDrop(PluginCall call) {
+        int id = call.getInt("id", 0);
+        ui(call, (s, now) -> s.remotes.remove(id));
+    }
+
+    /** A picture the frames use, by id (decoded here, off the main thread). */
+    @PluginMethod
+    public void remoteImg(PluginCall call) {
+        int i = call.getInt("i", 0);
+        android.graphics.Bitmap b = png(call.getString("d"));
+        if (b == null) { call.resolve(); return; }
+        ui(call, (s, now) -> s.remoteImgs.put(i, b));
+    }
+
+    @PluginMethod
+    public void remoteFrames(PluginCall call) {
+        int id = call.getInt("id", 0);
+        double t0 = call.getDouble("t0", 0d), dt = call.getDouble("dt", 50d), pnow = call.getDouble("pnow", 0d);
+        boolean from = Boolean.TRUE.equals(call.getBoolean("from", false)), still = Boolean.TRUE.equals(call.getBoolean("still", false));
+        String data = call.getString("data", "");
+        // Read here, off the main thread.
+        final List<Integer> sigs = new ArrayList<>();
+        final List<float[]> fs;
+        try { fs = StageRemote.decode(android.util.Base64.decode(data, android.util.Base64.DEFAULT), sigs); }
+        catch (Exception e) { call.reject("bad frames"); return; }
+        ui(call, (s, now) -> { StageRemote r = s.remotes.get(id); if (r != null) r.add(fs, sigs, t0, dt, from, still, pnow, now); });
+    }
+
+    /** Where the people may draw: under the page's top bar, above its Continue button and the tab bar (CSS px). */
+    @PluginMethod
+    public void remoteBand(PluginCall call) {
+        float top = call.getFloat("top", 0f), bottom = call.getFloat("bottom", 1e6f), dpr = call.getFloat("dpr", 1f);
+        ui(call, (s, now) -> { s.bandTop = top; s.bandBottom = bottom; s.remoteDpr = dpr; });
+    }
+
+    /** A person's place in the page (CSS px from its top left, scroll included), or off (something lies over them). */
+    @PluginMethod
+    public void remotePlace(PluginCall call) {
+        int id = call.getInt("id", 0);
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        float x = call.getFloat("x", 0f), y = call.getFloat("y", 0f), w = call.getFloat("w", 0f);
+        ui(call, (s, now) -> {
+            StageRemote r = s.remotes.get(id);
+            if (r == null) return;
+            r.on = on;
+            if (on) { r.x = x; r.y = y; r.cw = w; }
+        });
     }
 
     @PluginMethod

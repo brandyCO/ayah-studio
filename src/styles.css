@@ -2060,3 +2060,9 @@ html.easy .tab-btn svg { width: 28px; height: 28px; }
 /* The native tab bar (src/native/shellBar.ts): the phone draws the bar; the page's own stays in place, see-through. */
 .tabbar.nb-hide { opacity: 0 !important; }
 .tabbar.nb-paint, .tabbar.nb-paint * { transition: none !important; animation: none !important; }
+
+/* Sheets rising natively (src/native/shellMove.ts): opened unseen while the phone takes the screen's picture, then
+   shown with no entry animation of their own (the phone moves them). */
+dialog.nt-hold { visibility: hidden !important; animation: none !important; }
+dialog.nt-hold::backdrop { background: transparent !important; animation: none !important; backdrop-filter: none !important; }
+dialog.nt-still, dialog.nt-still::backdrop { animation: none !important; }
