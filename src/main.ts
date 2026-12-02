@@ -113,6 +113,8 @@ const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications',
 let nativeOff: (() => void) | null = null;
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
   if (!NATIVE_SCREENS.has(key) || !(hasPlugin('Screen') || (globalThis as { __screen?: unknown }).__screen)) return;
+  // Built by the phone itself (nativeUi, the Duolingo way): no pictures of the page.
+  if (key === 'ranks' && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) return;
   // The Learn path: pictures drawn tight round each of its pieces (src/native/pathScreen.ts).
   void Promise.all([import('./native/screenNative'), key === 'learn' ? import('./native/pathScreen') : null])
     .then(([m, p]) => { if (id === routeId && screen.isConnected) nativeOff = m.nativeScreen(screen, p?.pathPlan); });

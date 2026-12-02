@@ -111,7 +111,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
     let y = 0;
     flow.forEach((k, i) => {
       const al = k.self ?? n.al ?? 'x';
-      const fitKid = al !== 'x' || k.fit;
+      const fitKid = al !== 'x' || k.fit || !!n.fit; // (a box that fits its content stretches nothing)
       const s = lay(fitKid && k.t === 'b' ? { ...k, fit: true } : k, inner, m, rtl);
       if (!fitKid && k.t === 'b' && !k.w) s.w = inner;
       if (!fitKid && k.t === 'x' && !k.w) s.w = inner; // (text fills: its alignment places it)
