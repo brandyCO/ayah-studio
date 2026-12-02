@@ -17,7 +17,7 @@ export async function guideItems(c: Exclude<CourseId, 'memorise'>, map: CourseMa
     return [
       wis.length ? h('h3', { class: 'gb-h' }, ct('c.wisdoms')) : '',
       ...it.items.map((x) => h('details', { class: 'gb-item' },
-        h('summary', {}, x.ti || x.t.slice(0, 90) + (x.t.length > 90 ? '…' : '')),
+        h('summary', {}, x.ti || ct('c.source', { s: x.s })), // never a cut hadith
         h('p', { class: 'cc-ar-block hd', lang: 'ar', dir: 'rtl' }, x.a),
         x.t !== x.a ? h('p', { class: 'cc-tr', dir: x.f ? 'ltr' : undefined }, x.t) : '',
         x.h?.length ? h('ul', { class: 'gb-wis' }, ...x.h.map((w) => h('li', {}, w))) : '',
