@@ -21,7 +21,7 @@ async function read(k: string, o: J | null): Promise<unknown> {
 }
 
 const cv = document.createElement('canvas');
-cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9';
+cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483647';
 document.body.append(cv);
 const ctx = cv.getContext('2d')!;
 export const lib = new Map<string, unknown>();
@@ -112,6 +112,10 @@ export const pend: Promise<unknown>[] = [];
 export let frames = 0;
 export const calls: string[] = [];
 const loop = () => {
+  // A modal dialog sits in the top layer, above any z-index: the mirror goes inside it (the phone's layer is above all).
+  const top = [...document.querySelectorAll('dialog[open]')].pop() ?? document.body;
+  if (cv.parentElement !== top) top.append(cv);
+  if (cv.className) cv.className = ''; // a moment hides the page behind it by class (juice.ts holdPage)
   const d = devicePixelRatio;
   if (cv.width !== innerWidth * d) { cv.width = innerWidth * d; cv.height = innerHeight * d; }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
@@ -121,3 +125,4 @@ const loop = () => {
   requestAnimationFrame(loop);
 };
 requestAnimationFrame(loop);
+(globalThis as unknown as Record<string, unknown>).__nm = { figures, lib, calls };

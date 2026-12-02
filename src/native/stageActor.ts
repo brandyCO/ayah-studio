@@ -17,13 +17,18 @@ import type { BuildReq, BuildRes, NPiece } from './stageBuild';
 import { argb, call, dpr, rectOf, stageId, type Rect } from './stage';
 import './stage.css';
 
-// ---------- the picture worker (Android); on the iPhone the page draws them itself (WebKit's workers that draw are
-// not to be trusted yet: canWorker() in stageHost.ts)
+// ---------- the pictures: drawn on the page (workers that draw crashed the WebView renderer on Android and are not
+// trusted on WebKit: canWorker() in stageHost.ts), a part at a time
 let worker: Worker | null = null;
 let nreq = 0;
 const waiting = new Map<number, (r: BuildRes) => void>();
 type Req = Omit<BuildReq, 'id'>;
-const inWorker = () => typeof Worker !== 'undefined' && !/iPhone|iPad|Macintosh/.test(navigator.userAgent);
+// Android too since 2026-12-02: canvases drawn in a worker made the WebView's renderer crash on the owner's phone at
+// sign-in (the bendy player moved to the page for the same reason, stageHost.ts). `localStorage.stageWorker = on` tries it.
+const inWorker = () => {
+  try { if (localStorage.getItem('stageWorker') === 'on') return typeof Worker !== 'undefined'; } catch { /* */ }
+  return false;
+};
 function build(r: Req): Promise<BuildRes> {
   const id = ++nreq;
   if (!inWorker()) return import('./stageBuild').then((m) => m.run({ ...r, id }));
