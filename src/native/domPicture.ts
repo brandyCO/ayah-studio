@@ -17,6 +17,11 @@ function styleText(cs: CSSStyleDeclaration, props?: string[]) {
   return s;
 }
 
+function collapses(cs: CSSStyleDeclaration, c: Element | null, side: 'Top' | 'Bottom') {
+  if (!c || parseFloat(cs[`padding${side}`]) || parseFloat(cs[`border${side}Width`]) || cs.overflow !== 'visible') return false;
+  return parseFloat(getComputedStyle(c)[`margin${side}`]) > 0;
+}
+
 function inline(src: Element, dst: Element, inSvg: boolean) {
   const svg = inSvg || src instanceof SVGElement;
   if (src instanceof HTMLCanvasElement) {
@@ -29,6 +34,9 @@ function inline(src: Element, dst: Element, inSvg: boolean) {
   const cs = getComputedStyle(src);
   // An <svg> placed in the page keeps its box styles (a tab's tinted pill is its background); its shapes, the SVG ones.
   dst.setAttribute('style', svg ? styleText(cs, inSvg ? SVG_PROPS : SVG_BOX) : styleText(cs));
+  // A child's margin that passes through this box in the page (margins collapsing) is kept only while its height is
+  // free: a fixed height keeps the margin inside and the boxes below come up.
+  if (!svg && cs.display === 'block' && (collapses(cs, src.firstElementChild, 'Top') || collapses(cs, src.lastElementChild, 'Bottom'))) (dst as HTMLElement).style.height = 'auto';
   const sk = src.children, dk = dst.children;
   const pairs: [Element, Element][] = [];
   for (let i = 0; i < sk.length; i++) pairs.push([sk[i], dk[i]]);
