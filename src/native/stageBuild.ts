@@ -43,6 +43,7 @@ async function run(r: BuildReq): Promise<BuildRes> {
     const ps = await pieces(r.code, r.pose, (r.face || null) as Xp | null, r.want, r.px);
     const out: Record<string, NPiece> = {};
     for (const [k, v] of Object.entries(ps) as [string, Piece][]) {
+      if (v.k === 'r' || v.k === 'm') continue; // a ridden mount / a second arm piece: not drawn natively yet
       if (v.k === 'e') out[k] = { k: 'e', p: await eyes(v.p) };
       else if (v.k === 'a') { const p = await png(v.p); out[k] = { k: 'a', p: p && v.p ? { ...p, o: v.p.o } : null }; }
       else out[k] = { k: v.k, p: await png(v.p) } as NPiece;
