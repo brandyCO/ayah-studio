@@ -645,7 +645,12 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             s.root.frame = CGRect(x: w.frame.minX + x, y: w.frame.minY + inset + y, width: ww, height: hh)
             // A whole screen lies right over the page, under the stage (its characters stand on it); a bar or a card on top.
             s.root.layer.zPosition = s.scroll ? 0 : num(o["z"], 2)
-            if s.scroll { if s.root.superview !== host || s.root.superview?.subviews.firstIndex(of: s.root) != (host.subviews.firstIndex(of: w)).map({ $0 + 1 }) { s.root.removeFromSuperview(); host.insertSubview(s.root, aboveSubview: w) } }
+            if s.scroll { if s.root.superview !== host {
+                // over the page and over the screens shown before it (a dialog over its screen), under the stage
+                let roots = Set(surfs.values.filter { $0.scroll && $0 !== s }.map { ObjectIdentifier($0.root) })
+                let below = host.subviews.last { roots.contains(ObjectIdentifier($0)) } ?? w
+                s.root.removeFromSuperview(); host.insertSubview(s.root, aboveSubview: below)
+            } }
             else if s.root.superview !== host { s.root.removeFromSuperview(); host.addSubview(s.root) } else { host.bringSubviewToFront(s.root) }
             let out = self.build(s, o)
             let at = o["at"] != nil ? num(o["at"]) : keepY

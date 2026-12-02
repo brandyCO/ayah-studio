@@ -24,7 +24,7 @@ export interface TreePlan {
   fast?: boolean;
 }
 
-const busyOf = (s: HTMLElement) => !s.isConnected || s.classList.contains('screen-kept') || s.classList.contains('screen-warm') || s.inert
+const busyOf = (s: HTMLElement) => !s.isConnected || !!document.querySelector('.gd') || s.classList.contains('screen-kept') || s.classList.contains('screen-warm') || s.inert
   || (s instanceof HTMLDialogElement && !s.open)
   || [...document.querySelectorAll<HTMLElement>('dialog[open]:not(.nscr-skip)')].some((d) => d !== s && !d.contains(s) && !s.contains(d) && !under(d, s));
 /** A dialog opened before this dialog lies under it (dialogNative.ts stamps each dialog when it first sees it open). */
@@ -163,6 +163,8 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
   mo.observe(screen, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'style', 'disabled'] });
   const dlg = new MutationObserver(() => soon(40));
   dlg.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  const gd = new MutationObserver((ms) => { if (ms.some((m) => [...m.addedNodes, ...m.removedNodes].some((x) => x instanceof Element && x.classList.contains('gd')))) soon(40); });
+  gd.observe(document.body, { childList: true }); // the guided tour lays its holes over the page: the page shows meanwhile
   if (box) box.classList.add('nui-dlg');
   const onShown = () => soon(40), onHidden = () => void stepAside();
   screen.addEventListener('screen-shown', onShown);
@@ -183,7 +185,7 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
   soon(0);
   return () => {
     gone = true;
-    mo.disconnect(); dlg.disconnect(); clearTimeout(t);
+    mo.disconnect(); dlg.disconnect(); gd.disconnect(); clearTimeout(t);
     (box ?? window).removeEventListener('scroll', onScroll); removeEventListener('resize', onResize);
     screen.removeEventListener('screen-shown', onShown); screen.removeEventListener('screen-hidden', onHidden);
     screen.removeEventListener('animationend', onSettled); screen.removeEventListener('transitionend', onSettled);

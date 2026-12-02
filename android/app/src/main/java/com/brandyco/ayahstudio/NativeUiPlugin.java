@@ -66,6 +66,8 @@ public class NativeUiPlugin extends Plugin {
         return -1;
     }
 
+    private boolean isScrollRoot(View v) { for (Surf o : surfs.values()) if (o.root == v && o.scroll) return true; return false; }
+
     private WebView web() { return getBridge() == null ? null : getBridge().getWebView(); }
     private static int px(double v, float d) { return (int) Math.round(v * d); }
 
@@ -222,7 +224,11 @@ public class NativeUiPlugin extends Plugin {
                     if (s.root.getParent() instanceof ViewGroup) ((ViewGroup) s.root.getParent()).removeView(s.root);
                     // A whole screen lies right over the page, under the stage (its characters stand on it) and the
                     // mushaf; a bar or a card on top of everything.
-                    if (scrolls) parent.addView(s.root, parent.indexOfChild(wv) + 1); else parent.addView(s.root);
+                    if (scrolls) { /* over the page and over the screens shown before it (a dialog over its screen), under the stage */
+                        int at = parent.indexOfChild(wv) + 1;
+                        while (at < parent.getChildCount() && isScrollRoot(parent.getChildAt(at))) at++;
+                        parent.addView(s.root, at);
+                    } else parent.addView(s.root);
                 }
                 double x = o.optDouble("x", 0), y = o.optDouble("y", 0), w = o.optDouble("w", wv.getWidth() / dpr), h = o.optDouble("h", wv.getHeight() / dpr);
                 s.scroll = scrolls; s.h = (float) h; s.dockB = (float) o.optDouble("dockB", 0);
