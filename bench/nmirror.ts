@@ -155,7 +155,7 @@ const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof
 // The path's people played by the phone (remoteFolk.ts, StageRemote): pictures by id, frames by the page's clock, each
 // person at their place on the page (the page's scroll read every frame, as the phones read the web view's).
 const rImgs = new Map<number, CanvasImageSource>();
-const remotes = new Map<number, { w: number; h: number; fr: { t: number; f: Float32Array; sig: number }[]; off: number; still: boolean; on: boolean; x: number; y: number; cw: number }>();
+const remotes = new Map<number, { lv?: Lv; w: number; h: number; fr: { t: number; f: Float32Array; sig: number }[]; off: number; still: boolean; on: boolean; x: number; y: number; cw: number }>();
 let rBand = [0, 1e9];
 function remote(k: string, o: J) {
   const now = performance.now();
@@ -163,7 +163,11 @@ function remote(k: string, o: J) {
   else if (k === 'remoteDrop') remotes.delete(o.id);
   else if (k === 'remoteImg') { const im = new Image(); im.src = `data:image/png;base64,${o.d}`; rImgs.set(o.i, im); }
   else if (k === 'remoteBand') rBand = [o.top, o.bottom];
-  else if (k === 'remotePlace') { const r = remotes.get(o.id); if (r) { r.on = o.on; if (o.on) Object.assign(r, { x: o.x, y: o.y, cw: o.w }); } }
+  else if (k === 'remoteLiving') {
+    const r = remotes.get(o.id) ?? { w: 200, h: 200, fr: [], off: -1e9, still: false, on: false, x: 0, y: 0, cw: 0 };
+    r.lv = { born: now, parts: JSON.parse(o.data).parts };
+    remotes.set(o.id, r);
+  } else if (k === 'remotePlace') { const r = remotes.get(o.id); if (r) { r.on = o.on; if (o.on) Object.assign(r, { x: o.x, y: o.y, cw: o.w }); } }
   else if (k === 'remoteFrames') {
     const r = remotes.get(o.id); if (!r) return;
     r.off = Math.max(r.off, o.pnow - now); // the page's clock against ours (the smallest delay seen)
@@ -177,6 +181,15 @@ function remote(k: string, o: J) {
 function drawRemotes(c: CanvasRenderingContext2D, now: number) {
   const d = devicePixelRatio;
   for (const r of remotes.values()) {
+    if (r.on && r.lv) {
+      const k = (r.cw / r.w) * d;
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
+      c.beginPath(); c.rect(0, rBand[0] * d, c.canvas.width, (rBand[1] - rBand[0]) * d); c.clip();
+      c.setTransform(k, 0, 0, k, (r.x - scrollX) * d, (r.y - scrollY) * d);
+      drawLiving(c, r.lv, now);
+      c.restore();
+      continue;
+    }
     if (!r.on || !r.fr.length) continue;
     const t = now + r.off;
     while (r.fr.length > 2 && r.fr[1].t <= t) r.fr.shift();
@@ -190,6 +203,54 @@ function drawRemotes(c: CanvasRenderingContext2D, now: number) {
     replay(c, f, rImgs, [k, 0, 0, k, (r.x - scrollX) * d, (r.y - scrollY) * d]);
     c.restore();
   }
+}
+// StageLiving.java, line for line (the living pictures of the path).
+interface LvTrack { p: number; t: number[]; v: number[]; e: (number[] | null)[] }
+interface LvPart { i: number; b: number[]; o?: number[]; op?: number; p?: number; rd?: number[]; a?: { d: number; dl?: number; tr: LvTrack[] }[] }
+interface Lv { born: number; parts: LvPart[] }
+const cbz = (a: number, b: number, s: number) => ((1 - 3 * b + 3 * a) * s + (3 * b - 6 * a)) * s * s + 3 * a * s;
+function bez(e: number[], q: number) {
+  if (q <= 0) return 0; if (q >= 1) return 1;
+  let lo = 0, hi = 1, s = q;
+  for (let i = 0; i < 30; i++) { if (cbz(e[0], e[2], s) < q) lo = s; else hi = s; s = (lo + hi) / 2; }
+  return cbz(e[1], e[3], s);
+}
+function lvAt(t: LvTrack, ph: number, rest: number) {
+  let t0 = 0, v0 = rest, e0: number[] | null = null, i = 0;
+  if (t.t.length && t.t[0] <= 0) { v0 = t.v[0]; e0 = t.e[0]; i = 1; }
+  const seg = (a: number, b: number, q: number, e: number[] | null) => a + (b - a) * (e ? bez(e, q) : q);
+  for (; i < t.t.length; i++) {
+    if (ph <= t.t[i]) return seg(v0, t.v[i], (ph - t0) / Math.max(1e-6, t.t[i] - t0), e0);
+    t0 = t.t[i]; v0 = t.v[i]; e0 = t.e[i];
+  }
+  return t0 >= 1 ? v0 : seg(v0, rest, (ph - t0) / Math.max(1e-6, 1 - t0), e0);
+}
+function drawLiving(c: CanvasRenderingContext2D, lv: Lv, now: number) {
+  const ms = now - lv.born, alpha: number[] = [], depthOf: number[] = [];
+  let depth = 0;
+  lv.parts.forEach((q, n) => {
+    const d = q.p !== undefined && q.p >= 0 ? depthOf[q.p] + 1 : 0;
+    depthOf[n] = d;
+    while (depth > d) { c.restore(); depth--; }
+    const v = [0, 0, 0, 1, 1, q.op ?? 1];
+    for (const l of q.a ?? []) {
+      if (ms < (l.dl ?? 0)) continue;
+      const ph = ((ms - (l.dl ?? 0)) % l.d) / l.d;
+      for (const t of l.tr) v[t.p] = lvAt(t, ph, t.p === 3 || t.p === 4 ? 1 : t.p === 5 ? q.op ?? 1 : 0);
+    }
+    const [ox, oy] = q.o ?? [100, 100];
+    alpha[n] = Math.max(0, Math.min(1, v[5])) * (q.p !== undefined && q.p >= 0 ? alpha[q.p] : 1);
+    c.save();
+    c.translate(ox + v[0], oy + v[1]); c.rotate((v[2] * Math.PI) / 180); c.scale(v[3], v[4]); c.translate(-ox, -oy);
+    const im = rImgs.get(q.i);
+    if (im && alpha[n] > 0.002) { c.globalAlpha = alpha[n]; c.drawImage(im, q.b[0], q.b[1], q.b[2], q.b[3]); c.globalAlpha = 1; }
+    const kids = lv.parts.some((x) => x.p === n);
+    if (kids) {
+      if (q.rd) { c.beginPath(); c.arc(q.rd[0], q.rd[1], q.rd[2], 0, Math.PI * 2); c.clip(); }
+      depth++;
+    } else c.restore();
+  });
+  while (depth > 0) { c.restore(); depth--; }
 }
 export let frames = 0;
 let bar: J | null = null;

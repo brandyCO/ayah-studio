@@ -1133,6 +1133,121 @@ final class ShellBar: UIView {
 /// The page records each person's frames a couple of seconds ahead (src/native/rec.ts); they are replayed here on the
 /// phone's clock, easing between two frames of the same kind, at the person's place in the page as the page scrolls
 /// right now (read from the web view every frame). src/native/replay.ts does the same, line for line.
+/// A living picture of the Learn path (src/ui/livingPics.ts) played by the phone (src/native/livingNative.ts); the same
+/// as StageLiving.java, line for line: the page drew each part once, this plays only the loops on the phone's clock.
+final class StageLiving {
+    struct Track { let prop: Int; let t: [CGFloat]; let v: [CGFloat]; let e: [[CGFloat]?] }
+    struct Loop { let d: CGFloat; let delay: CGFloat; let tr: [Track] }
+    final class Part {
+        var img = 0, parent = -1, depth = 0, kids = false
+        var b = CGRect.zero, ox: CGFloat = 100, oy: CGFloat = 100, op: CGFloat = 1
+        var round: [CGFloat]? = nil, loops: [Loop] = []
+        var val: [CGFloat] = [0, 0, 0, 1, 1, 1], alpha: CGFloat = 1
+    }
+    static let X = 0, Y = 1, R = 2, SX = 3, SY = 4, OP = 5
+    let parts: [Part]
+    var born: Double = 0
+
+    init?(_ json: String) {
+        guard let d = json.data(using: .utf8), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
+              let a = o["parts"] as? [[String: Any]] else { return nil }
+        func n(_ x: Any?) -> CGFloat { CGFloat((x as? NSNumber)?.doubleValue ?? 0) }
+        var ps: [Part] = []
+        for po in a {
+            let p = Part()
+            p.img = (po["i"] as? NSNumber)?.intValue ?? 0
+            p.parent = (po["p"] as? NSNumber)?.intValue ?? -1
+            if let b = po["b"] as? [Any], b.count == 4 { p.b = CGRect(x: n(b[0]), y: n(b[1]), width: n(b[2]), height: n(b[3])) }
+            if let og = po["o"] as? [Any], og.count == 2 { p.ox = n(og[0]); p.oy = n(og[1]) }
+            if let op = po["op"] { p.op = n(op) }
+            if let rd = po["rd"] as? [Any], rd.count == 3 { p.round = [n(rd[0]), n(rd[1]), n(rd[2])] }
+            for lo in (po["a"] as? [[String: Any]]) ?? [] {
+                var tr: [Track] = []
+                for to in (lo["tr"] as? [[String: Any]]) ?? [] {
+                    let ee = (to["e"] as? [Any]) ?? []
+                    tr.append(Track(prop: (to["p"] as? NSNumber)?.intValue ?? 0,
+                                    t: ((to["t"] as? [Any]) ?? []).map { (x: Any) in n(x) }, v: ((to["v"] as? [Any]) ?? []).map { (x: Any) in n(x) },
+                                    e: ee.map { (x: Any) -> [CGFloat]? in (x as? [Any])?.map { (y: Any) in n(y) } }))
+                }
+                p.loops.append(Loop(d: max(1, n(lo["d"])), delay: n(lo["dl"]), tr: tr))
+            }
+            if p.parent >= 0 && p.parent < ps.count { p.depth = ps[p.parent].depth + 1; ps[p.parent].kids = true }
+            ps.append(p)
+        }
+        parts = ps
+    }
+
+    /// Draws the picture at the phone's `now`, on `c` already set to box units.
+    func draw(_ c: CGContext, _ now: Double, _ imgs: [Int: CGImage]) {
+        let ms = CGFloat(now - born)
+        var depth = 0
+        for q in parts {
+            while depth > q.depth { c.restoreGState(); depth -= 1 }
+            eval(q, ms)
+            let up: Part? = q.parent >= 0 ? parts[q.parent] : nil
+            var m = CGAffineTransform(translationX: q.ox + q.val[StageLiving.X], y: q.oy + q.val[StageLiving.Y])
+            m = m.rotated(by: q.val[StageLiving.R] * .pi / 180).scaledBy(x: q.val[StageLiving.SX], y: q.val[StageLiving.SY]).translatedBy(x: -q.ox, y: -q.oy)
+            q.alpha = max(0, min(1, q.val[StageLiving.OP])) * (up?.alpha ?? 1)
+            c.saveGState()
+            c.concatenate(m)
+            if let im = imgs[q.img], q.alpha > 0.002 {
+                c.saveGState(); c.setAlpha(q.alpha); stageImage(c, im, q.b); c.restoreGState()
+            }
+            if q.kids && depth < 16 {
+                if let r = q.round { c.addEllipse(in: CGRect(x: r[0] - r[2], y: r[1] - r[2], width: 2 * r[2], height: 2 * r[2])); c.clip() }
+                depth += 1
+            } else { c.restoreGState() }
+        }
+        while depth > 0 { c.restoreGState(); depth -= 1 }
+    }
+
+    private func eval(_ q: Part, _ ms: CGFloat) {
+        q.val = [0, 0, 0, 1, 1, q.op]
+        for l in q.loops {
+            if ms < l.delay { continue }
+            let ph = (ms - l.delay).truncatingRemainder(dividingBy: l.d) / l.d
+            for t in l.tr where t.prop >= 0 && t.prop < 6 {
+                q.val[t.prop] = StageLiving.at(t, ph, t.prop == StageLiving.SX || t.prop == StageLiving.SY ? 1 : t.prop == StageLiving.OP ? q.op : 0)
+            }
+        }
+    }
+    private static func at(_ t: Track, _ ph: CGFloat, _ rest: CGFloat) -> CGFloat {
+        let n = t.t.count
+        var t0: CGFloat = 0, v0 = rest, e0: [CGFloat]? = nil
+        var i = 0
+        if n > 0 && t.t[0] <= 0 { v0 = t.v[0]; e0 = t.e.first ?? nil; i = 1 }
+        while i < n {
+            if ph <= t.t[i] { return seg(v0, t.v[i], (ph - t0) / max(1e-6, t.t[i] - t0), e0) }
+            t0 = t.t[i]; v0 = t.v[i]; e0 = i < t.e.count ? t.e[i] : nil
+            i += 1
+        }
+        return t0 >= 1 ? v0 : seg(v0, rest, (ph - t0) / max(1e-6, 1 - t0), e0)
+    }
+    private static func seg(_ a: CGFloat, _ b: CGFloat, _ q0: CGFloat, _ e: [CGFloat]?) -> CGFloat {
+        var q = q0
+        if let e = e, e.count == 4 { q = bezier(e[0], e[1], e[2], e[3], q) }
+        return a + (b - a) * q
+    }
+    /// cubic-bezier(x1, y1, x2, y2) at x = q.
+    static func bezier(_ x1: CGFloat, _ y1: CGFloat, _ x2: CGFloat, _ y2: CGFloat, _ q: CGFloat) -> CGFloat {
+        if q <= 0 { return 0 }
+        if q >= 1 { return 1 }
+        func cb(_ a: CGFloat, _ b: CGFloat, _ s: CGFloat) -> CGFloat { ((1 - 3 * b + 3 * a) * s + (3 * b - 6 * a)) * s * s + 3 * a * s }
+        func dcb(_ a: CGFloat, _ b: CGFloat, _ s: CGFloat) -> CGFloat { 3 * (1 - 3 * b + 3 * a) * s * s + 2 * (3 * b - 6 * a) * s + 3 * a }
+        var s = q
+        for _ in 0..<8 {
+            let x = cb(x1, x2, s) - q, dx = dcb(x1, x2, s)
+            if abs(x) < 1e-5 || abs(dx) < 1e-6 { break }
+            s -= x / dx
+        }
+        if s < 0 || s > 1 || abs(cb(x1, x2, s) - q) > 1e-3 {
+            var lo: CGFloat = 0, hi: CGFloat = 1; s = q
+            for _ in 0..<24 { if cb(x1, x2, s) < q { lo = s } else { hi = s }; s = (lo + hi) / 2 }
+        }
+        return cb(y1, y2, s)
+    }
+}
+
 final class StageRemote {
     struct Frame { let t: Double; let f: [Float]; let sig: Int }
     let w: CGFloat, h: CGFloat
@@ -1141,6 +1256,8 @@ final class StageRemote {
     var still = false, on = false
     var x: CGFloat = 0, y: CGFloat = 0, cw: CGFloat = 0
     private var mix: [Float] = []
+    /// Set for a living picture (StageLiving) instead of recorded frames.
+    var living: StageLiving?
     init(w: CGFloat, h: CGFloat) { self.w = max(1, w); self.h = max(1, h) }
 
     /// remoteFolk.ts `encode` read back: each frame's list and kind.
@@ -1177,7 +1294,15 @@ final class StageRemote {
 
     /// Draws the frame for `now` with the page's top left (less its scroll) at `o`, in points.
     func draw(_ c: CGContext, _ now: Double, _ o: CGPoint, _ imgs: [Int: CGImage]) {
-        guard on, !frames.isEmpty else { return }
+        guard on else { return }
+        if let lv = living {
+            let k = cw / w
+            c.saveGState(); c.translateBy(x: o.x + x, y: o.y + y); c.scaleBy(x: k, y: k)
+            lv.draw(c, now, imgs)
+            c.restoreGState()
+            return
+        }
+        guard !frames.isEmpty else { return }
         let t = now + off
         while frames.count > 2 && frames[1].t <= t { frames.removeFirst() }
         let a = frames[0]
@@ -1373,7 +1498,7 @@ final class StageView: UIView {
             let at = CGPoint(x: o.x - off.x, y: o.y - off.y)
             c.saveGState()
             c.clip(to: band())
-            for r in remotes.values where r.on && !r.frames.isEmpty { r.draw(c, now, at, remoteImgs); more = true }
+            for r in remotes.values where r.on && (r.living != nil || !r.frames.isEmpty) { r.draw(c, now, at, remoteImgs); more = true }
             c.restoreGState()
         }
         for (id, f) in figures {
@@ -1425,6 +1550,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "remoteFrames", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remoteBand", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remotePlace", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remoteLiving", returnType: CAPPluginReturnPromise),
     ]
     private var stage: StageView?
     private let work = DispatchQueue(label: "stage.decode", qos: .userInitiated)
@@ -1702,6 +1828,19 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func remoteBand(_ call: CAPPluginCall) {
         let top = CGFloat(call.getDouble("top") ?? 0), bottom = CGFloat(call.getDouble("bottom") ?? 1e6)
         ui(call) { s, _ in s.bandTop = top; s.bandBottom = bottom }
+    }
+    /// A living picture (src/native/livingNative.ts, StageLiving): its parts, their pictures' ids and loops, as JSON.
+    @objc func remoteLiving(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, data = call.getString("data") ?? ""
+        work.async {
+            guard let lv = StageLiving(data) else { call.reject("bad picture"); return }
+            self.ui(call) { s, now in
+                let r = s.remotes[id] ?? StageRemote(w: 200, h: 200)
+                s.remotes[id] = r
+                lv.born = now
+                r.living = lv
+            }
+        }
     }
     /// A person's place in the page (CSS px from its top left, scroll included), or off (something lies over them).
     @objc func remotePlace(_ call: CAPPluginCall) {

@@ -11,6 +11,7 @@
 // Animations on transform / opacity only (the compositor's work, smooth on slow phones).
 import { h } from './dom';
 import { pageSlow } from './stageHost';
+import { remoteFolkOk } from '../native/remoteFolk';
 import {
   S, f, sway, soft, fadeDown, band, SS, lawn, shadowOf, glowOf, spin, twinkle, pulse, mote, star8, crescent, spark, GOLD, tufts, CLOUD, cloud, bloom, stem,
   type Key, type Living, type Loop, type Part,
@@ -457,7 +458,7 @@ let uids = 0;
 /** A picture's parts as HTML layers. `live` starts its loops; otherwise it shows the first frame, still. */
 export function livingEl(id: string, live = false): HTMLElement {
   const pic = LIVING[id], uid = ++uids;
-  const root = h('span', { class: 'lpv', 'aria-hidden': 'true' });
+  const root = h('span', { class: 'lpv', 'aria-hidden': 'true', 'data-lv': id });
   const loops: [HTMLElement, Loop][] = [];
   const add = (into: HTMLElement, p: Part, box: [number, number, number] | null) => {
     const el = h('span', { class: 'lpv-p' });
@@ -517,11 +518,22 @@ let io: IntersectionObserver | null = null;
 const seen = new Set<HTMLElement>();
 /** Too slow a phone for the loops: old-phone mode, or the page's own characters had to step down. */
 const still = () => document.documentElement.classList.contains('lite') || pageSlow();
+/** Whether the page keeps pictures still (the phone's own player still plays them: livingNative.ts). */
+export const livingStill = still;
 /** A picture on the path: alive only while mostly on screen; still with reduced motion and on slow phones. Each loop
  * the compositor runs still costs the page a little on every frame it draws (its characters draw every frame), so
  * pictures off screen or half out rest where they are. */
 export function watchLiving(root: HTMLElement) {
-  if (typeof IntersectionObserver === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches || still()) return;
+  if (typeof IntersectionObserver === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // In the app the phone plays them (60 fps on every phone, slow ones too); the page's copy stays still meanwhile.
+  if (remoteFolkOk()) {
+    const web = () => { if (!still()) webWatch(root); };
+    void import('../native/livingNative').then((m) => { if (!m.watchNative(root, web)) web(); }).catch(web);
+    return;
+  }
+  if (!still()) webWatch(root);
+}
+function webWatch(root: HTMLElement) {
   if (!io) {
     io = new IntersectionObserver((es) => {
       for (const e of es) {

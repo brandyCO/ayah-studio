@@ -12,7 +12,11 @@ import { replay } from './replay';
 import { inWorker, onRemote } from '../ui/stageHost';
 import type { Img, Out } from '../ui/folkPlay';
 
-interface Reg { cv: HTMLCanvasElement; w: number; h: number; shown: boolean; phone: boolean; got: { t0: number; dt: number; f: Float32Array }[]; sent: string }
+interface Reg {
+  cv: HTMLCanvasElement | HTMLElement; w: number; h: number; shown: boolean; phone: boolean; got: { t0: number; dt: number; f: Float32Array }[]; sent: string;
+  /** A living picture (livingNative.ts): told when the phone takes it over or gives it back. */
+  living?: (phone: boolean) => void;
+}
 const regs = new Map<number, Reg>();
 const imgs = new Map<number, CanvasImageSource>();
 let chain: Promise<unknown> = Promise.resolve();
@@ -32,9 +36,22 @@ export function dropRemote(id: number) {
   if (!regs.delete(id)) return;
   send(() => call('remoteDrop', { id }));
 }
+/** A living picture (livingNative.ts) the phone plays at `el`'s place; `turn` hears who shows it. */
+export function addLiving(id: number, el: HTMLElement, turn: (phone: boolean) => void) {
+  hook();
+  regs.set(id, { cv: el, w: 200, h: 200, shown: false, phone: false, got: [], sent: '', living: turn });
+}
+/** Whether a living picture is on screen and alive. */
+export function livingShown(id: number, on: boolean) {
+  const r = regs.get(id);
+  if (!r || r.shown === on) return;
+  r.shown = on;
+  look();
+  if (!tick && regs.size) tick = window.setInterval(look, 1000);
+}
 /** Which people are on screen and not in skipped content (pathFolk.ts `say`). */
 export function remoteShown(ids: Set<number>) {
-  for (const [id, r] of regs) r.shown = ids.has(id);
+  for (const [id, r] of regs) if (!r.living) r.shown = ids.has(id);
   look();
   if (!tick && regs.size) tick = window.setInterval(look, 1000);
 }
@@ -115,6 +132,7 @@ function encode(frames: { ops: Float32Array; sig: number }[]): Float32Array {
 
 /** The frame kept for `now` on the page's canvas (or nothing). */
 function paint(r: Reg, now: number) {
+  if (!(r.cv instanceof HTMLCanvasElement)) return;
   const g = r.cv.getContext('2d');
   if (!g) return;
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -166,7 +184,8 @@ function look() {
     } else if (r.sent !== k) { r.sent = k; call('remotePlace', { id, on: false }); }
     if (phone !== r.phone) {
       r.phone = phone;
-      if (phone) { const g = r.cv.getContext('2d'); g?.clearRect(0, 0, r.w, r.h); } else if (r.shown) paint(r, now);
+      if (r.living) r.living(phone);
+      else if (phone) { const g = (r.cv as HTMLCanvasElement).getContext('2d'); g?.clearRect(0, 0, r.w, r.h); } else if (r.shown) paint(r, now);
     }
   }
 }

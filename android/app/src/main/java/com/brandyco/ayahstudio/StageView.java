@@ -84,7 +84,7 @@ public class StageView extends View {
             float ox = la[0] - lb[0] - web.getScrollX(), oy = la[1] - lb[1] - web.getScrollY();
             int sc = c.save();
             c.clipRect(0, la[1] - lb[1] + bandTop * remoteDpr, getWidth(), la[1] - lb[1] + bandBottom * remoteDpr);
-            for (StageRemote r : remotes.values()) if (r.on && !r.frames.isEmpty()) { r.draw(c, now, ox, oy, remoteDpr, remoteImgs, rp, rpath, rm); more = true; }
+            for (StageRemote r : remotes.values()) if (r.on && (r.living != null || !r.frames.isEmpty())) { r.draw(c, now, ox, oy, remoteDpr, remoteImgs, rp, rpath, rm); more = true; }
             c.restoreToCount(sc);
         }
         for (Iterator<StageFly> it = flies.iterator(); it.hasNext(); ) { if (it.next().draw(c, now)) more = true; else it.remove(); }
