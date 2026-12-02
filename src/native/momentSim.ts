@@ -271,10 +271,10 @@ export function installMomentSim() {
         const s = JSON.parse(o.scene as string) as SceneData;
         if (!cv) {
           cv = document.createElement('canvas');
-          cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483000;touch-action:none';
+          cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483000;touch-action:none;pointer-events:auto';
           cv.dataset.moment = 'sim';
           cv.addEventListener('pointerdown', (e) => { for (const p of scenes.values()) p.tap(e.clientX, e.clientY, performance.now()); });
-          document.body.append(cv);
+          (document.querySelector("dialog[open]:modal") ?? document.body).append(cv); // over a modal dialog (the top layer), as the phone's view is
           g = cv.getContext('2d');
         }
         const p = new Player(s, (n, c, x, y) => listener?.({ id, n, c, x, y }), (pt) => { try { navigator.vibrate?.(pt); } catch { /* */ } });
