@@ -1,6 +1,6 @@
 // The tab bar's pictures (owner request 2026-12-02, "Duolingo style bottom nav icons"): chunky, full-colour drawings in
 // the app's own style — flat shapes, a darker shade on the lower side, a soft light on top, no outlines. Read is an open
-// mushaf on its rahl, Goals a lit lantern, Learn a domed madrasa, Ranks a trophy; Me is the user's own avatar (meTabAv),
+// mushaf on its rahl, Goals a target with an arrow (owner pick 2026-12-02), Learn a domed madrasa, Ranks a trophy; Me is the user's own avatar (meTabAv),
 // this drawing only until it is made. Every icon stays in colour; the tab shown sits in a rounded outlined box.
 // One source for both bars: the page's (tabs.ts) and the phone's (native/shellBar.ts draws these on its own canvas).
 
@@ -22,18 +22,16 @@ const ART: Record<TabId, string> = {
     <path d="M11 16 Q16 14 20 16.5 M11 20 Q16 18 20 20.5 M28 16.5 Q32 14 37 16 M28 20.5 Q32 18 37 20" stroke="#d9b98a" stroke-width="2" stroke-linecap="round" fill="none"/>
     <path d="M24 4 l1.6 3.2 3.5.5-2.5 2.5.6 3.5-3.2-1.7-3.2 1.7.6-3.5-2.5-2.5 3.5-.5z" fill="#ffc800"/>`,
   goals: `
-    <circle cx="24" cy="5.5" r="3" fill="none" stroke="#d98a00" stroke-width="2.4"/>
-    <path d="M14 15 Q24 4 34 15 Z" fill="#ffb020"/>
-    <path d="M24 8.5 Q30 10 34 15 L24 15 Z" fill="#e59400"/>
-    <rect x="12" y="14" width="24" height="4" rx="2" fill="#d98a00"/>
-    <path d="M14 18 L34 18 L32 37 L16 37 Z" fill="#ffd84d"/>
-    <path d="M27 18 L34 18 L32 37 L27 37 Z" fill="#ffc21a"/>
-    <path d="M24 22 Q30 28 27 33 Q24 36 21 33 Q18 28 24 22 Z" fill="#ff7a1a"/>
-    <path d="M24 27 Q27 30 25.5 32.5 Q24 34 22.5 32.5 Q21 30 24 27 Z" fill="#fff3b0"/>
-    <path d="M19.5 18 L18.5 37 M28.5 18 L29.5 37" stroke="#e59400" stroke-width="1.8"/>
-    <path d="M13 37 L35 37 L33 42 L15 42 Z" fill="#e59400"/>
-    <rect x="13" y="36" width="22" height="3" rx="1.5" fill="#ffb020"/>
-    <path d="M17 19.5 L16.3 27" stroke="#fff6cf" stroke-width="2.2" stroke-linecap="round"/>`,
+    <circle cx="22" cy="26" r="18" fill="#e5484d"/>
+    <path d="M22 8 A18 18 0 0 1 22 44 Q34 36 34 26 Q34 15 22 8Z" fill="#c9363c"/>
+    <circle cx="22" cy="26" r="12.5" fill="#fff6e2"/>
+    <path d="M22 13.5 A12.5 12.5 0 0 1 22 38.5 Q30 33 30 26 Q30 18 22 13.5Z" fill="#f3dfb4"/>
+    <circle cx="22" cy="26" r="7.5" fill="#e5484d"/>
+    <circle cx="22" cy="26" r="3" fill="#ffc800"/>
+    <path d="M13 16 Q16.5 11.8 21.5 10.6" stroke="#ff8a8f" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+    <path d="M22 26 L37 11" stroke="#8f4a20" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M39 9 L37.5 3.5 L35 8.5 L39.5 13 L44.5 10.5 Z" fill="#ff9600"/>
+    <path d="M39 9 L35 8.5 L39.5 13 Z" fill="#e07a00"/>`,
   learn: `
     <path d="M24 3 a3 3 0 1 0 2.6 4.6 a2.4 2.4 0 1 1 0-3.2 A3 3 0 0 0 24 3z" fill="#ffc800"/>
     <rect x="23" y="8" width="2" height="5" rx="1" fill="#ffc800"/>
