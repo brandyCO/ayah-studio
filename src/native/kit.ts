@@ -1,0 +1,115 @@
+// The kit's shared pieces over any screen (docs/native.md rule 7): a toast and a bottom sheet, drawn by the phone as
+// surfaces of their own. Both are plain kit trees, so they need nothing new from the phone: a toast is a small pill
+// that slides down from the top and passes touches through; a sheet is a dimmed backdrop (tap to close) plus a panel
+// sliding up from the bottom, closed by Android's back too.
+import { colN, row, safe, type N, type Surface } from './nativeUi';
+import { ui, look, tx, Taps, type Look } from './screens/base';
+import { dpr } from './stage';
+import { dir } from '../i18n';
+import { errMsg } from '../i18n';
+
+const show = (s: Surface) => ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+
+// ---------- toast ----------
+
+let toastSeq = 0;
+/** A short message at the top of the screen for 2.2 s (the app's `toast()` on the phone). */
+export async function nativeToast(msg: string): Promise<void> {
+  const me = ++toastSeq;
+  const top = safe().t + 8;
+  const body = colN({ al: 'c', p: [top, 16, 8, 16] },
+    row({ fit: true, bg: '#f21f2a37', r: 16, p: [10, 16, 10, 16], sh: [6, 18, '#40000000'] },
+      tx(errMsg(msg), 15, '#ffffffff', { wt: 800, ta: 'c' })));
+  const H = 160;
+  const res = await show({ sid: 'kit-toast', x: 0, y: -H, w: innerWidth, h: H, z: 60, body, bg: '#00000000' });
+  if (me !== toastSeq) return;
+  const h = Math.min(H, res?.h ?? H);
+  await ui().move({ sid: 'kit-toast', y: -(H - h), ms: 260 }).catch(() => {});
+  window.setTimeout(() => {
+    if (me !== toastSeq) return;
+    void ui().move({ sid: 'kit-toast', y: -H, op: 0, ms: 220 }).catch(() => {});
+    window.setTimeout(() => { if (me === toastSeq) void ui().gone({ sid: 'kit-toast' }).catch(() => {}); }, 260);
+  }, 2200);
+}
+
+// ---------- sheet ----------
+
+export interface Sheet { update(): Promise<void>; close(): void }
+/**
+ * A bottom sheet: `build` writes its content (taps through `t.on(fn)`), painted again by `update()`. Closed by a tap on
+ * the backdrop, Android's back / the browser's back, a new screen, or `close()`; `onClose` then runs once.
+ */
+export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void): Sheet {
+  const n = ++sheetSeq, scrimId = `kit-scrim-${n}`, panelId = `kit-sheet-${n}`;
+  let taps = new Taps(), closed = false, shown = false, ph = 0;
+  const H = innerHeight, maxH = Math.round(H * 0.88);
+  const scrimTaps = new Taps();
+  const shut = scrimTaps.on(() => close());
+  const tapOff = ui().addListener('tap', (e) => {
+    if (e.sid === scrimId) scrimTaps.fns.get(String(e.tap ?? e.a))?.();
+    else if (e.sid === panelId) taps.fns.get(String(e.tap ?? e.a))?.();
+  });
+  history.pushState({ ...(history.state ?? {}), kitSheet: n }, '');
+  const onPop = () => close(true);
+  addEventListener('popstate', onPop);
+  addEventListener('hashchange', onPop);
+
+  async function tree(): Promise<N> {
+    const L = look();
+    taps = new Taps();
+    const content = await build(taps, L, () => close());
+    return colN({ bg: L.card, r: [24, 24, 0, 0], p: [10, 16, 16 + safe().b, 16], gap: 12 },
+      colN({ self: 'c', w: 40, h: 5, r: 3, bg: L.line }),
+      content);
+  }
+  async function open() {
+    const L = look();
+    // backdrop: shown off screen, made clear, put in place, then faded in (a show is always opaque at once)
+    await show({ sid: scrimId, x: innerWidth * 2, y: 0, w: innerWidth, h: H, z: 40, bg: '#00000000',
+      body: colN({ h: H, bg: L.dark ? '#99000000' : '#66000000', tap: shut, label: 'Close' }) });
+    await ui().move({ sid: scrimId, op: 0, ms: 0 }).catch(() => {});
+    await ui().move({ sid: scrimId, x: 0, ms: 0 }).catch(() => {});
+    if (closed) return;
+    void ui().move({ sid: scrimId, op: 1, ms: 220 }).catch(() => {});
+    const body = await tree();
+    let res = await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: H, z: 41, bg: '#00000000', body });
+    ph = res?.h ?? 0;
+    if (ph > maxH) { // too tall: a scrolling panel of the most the screen allows
+      res = await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: maxH, z: 41, scroll: true, doc: false, bg: look().card, body });
+      ph = maxH;
+    }
+    shown = true;
+    if (closed) return void ui().gone({ sid: panelId }).catch(() => {});
+    await ui().move({ sid: panelId, y: H - ph, ms: 300 }).catch(() => {});
+  }
+  async function update() {
+    if (!shown || closed) return;
+    const body = await tree();
+    const res = await ui().update({ sid: panelId, x: 0, y: H - ph, w: innerWidth, h: ph > 0 && ph >= maxH ? maxH : H, body, bg: '#00000000' });
+    const nh = Math.min(maxH, res?.h ?? ph);
+    if (Math.abs(nh - ph) > 1 && ph < maxH) { ph = nh; await ui().move({ sid: panelId, y: H - ph, ms: 200 }).catch(() => {}); }
+  }
+  function close(fromHistory = false) {
+    if (closed) return;
+    closed = true;
+    removeEventListener('popstate', onPop);
+    removeEventListener('hashchange', onPop);
+    if (!fromHistory && history.state?.kitSheet === n) history.back();
+    void tapOff.then((h) => h.remove()).catch(() => {});
+    void ui().move({ sid: panelId, y: H, ms: 220 }).catch(() => {});
+    void ui().move({ sid: scrimId, op: 0, ms: 220 }).catch(() => {});
+    window.setTimeout(() => { void ui().gone({ sid: panelId }).catch(() => {}); void ui().gone({ sid: scrimId }).catch(() => {}); }, 240);
+    onClose?.();
+  }
+  void open().catch(() => close());
+  return { update, close };
+}
+let sheetSeq = 0;
+
+/** Every `toast()` of the app is drawn by the phone (the page's own when the kit refuses, e.g. with a screen reader). */
+export function installToast() {
+  void import('../ui/dom').then(({ setToastHook, toast }) => setToastHook((m) => {
+    void nativeToast(m).catch(() => toast(m, true));
+    return true;
+  }));
+}

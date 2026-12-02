@@ -129,6 +129,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
 const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
 if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('./native/dialogNative').then((m) => m.watchDialogs());
+if (hasPlugin('NativeUi')) void import('./native/kit').then((m) => m.installToast());
 /** A course's path (Learn when the course picked is not Memorise) is built by the phone itself (native/screens/coursePath.ts). */
 const coursePath = () => { try { return (localStorage.getItem('courseNow') ?? 'memorise') !== 'memorise'; } catch { return false; } };
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {

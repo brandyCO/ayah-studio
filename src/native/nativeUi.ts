@@ -259,8 +259,15 @@ interface Plugin {
   /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */
   hide(o: { sid: string }): Promise<{ y: number }>;
   gone(o: { sid: string }): Promise<void>;
+  /** A real text field over a box of a surface (CSS px of its body, as `laid` tells them); it scrolls with it. */
+  field(o: FieldSpec & { sid: string; fid: string; x: number; y: number; w: number; h: number }): Promise<void>;
+  fieldGone(o: { sid: string; fid: string }): Promise<void>;
   addListener(ev: 'tap' | 'hold' | 'scroll', f: (e: { sid: string; a: string; tap: string; y: number }) => void): Promise<{ remove: () => void }>;
+  /** Each edit of a field, and Enter (`submit`). */
+  addListener(ev: 'field', f: (e: { sid: string; fid: string; value: string; submit: boolean }) => void): Promise<{ remove: () => void }>;
 }
+/** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
+export interface FieldSpec { value?: string; hint?: string; num?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
 export const Ui = registerPlugin<Plugin>('NativeUi');
 export const uiOn = () => hasPlugin('NativeUi') && !(globalThis as { __noNativeUi?: boolean }).__noNativeUi;
 
@@ -371,4 +378,24 @@ export function safe(): { t: number; b: number } {
   safeAt = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
   p.remove();
   return safeAt;
+}
+
+/**
+ * Real text fields over boxes of a surface: each box is a node with that `id` (drawn as the field's background), and
+ * after a show / update its place (`laid`) puts the phone's own field there, padded inside. Fields no longer given are
+ * removed. Edits come back through `Ui.addListener('field', …)`.
+ */
+const fieldsOf = new Map<string, Set<string>>();
+export function placeFields(sid: string, laid: Record<string, [number, number, number, number]>, specs: (FieldSpec & { id: string; pad?: number })[]) {
+  const ui = ((globalThis as { __nui?: typeof Ui }).__nui ?? Ui) as typeof Ui;
+  const had = fieldsOf.get(sid) ?? new Set<string>(), now = new Set<string>();
+  for (const f of specs) {
+    const at = laid[f.id];
+    if (!at) continue;
+    const pad = f.pad ?? 12;
+    now.add(f.id);
+    void Promise.resolve().then(() => ui.field({ ...f, sid, fid: f.id, x: at[0] + pad, y: at[1], w: Math.max(10, at[2] - 2 * pad), h: at[3] })).catch(() => {});
+  }
+  for (const id of had) if (!now.has(id)) void Promise.resolve().then(() => ui.fieldGone({ sid, fid: id })).catch(() => {});
+  fieldsOf.set(sid, now);
 }
