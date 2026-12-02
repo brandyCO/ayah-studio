@@ -1,5 +1,6 @@
 import UIKit
 import QuartzCore
+import WebKit
 import Capacitor
 
 // The native stage on the iPhone (owner 2026-12-02: "make characters and everything that is engine heavy native … so it
@@ -1128,12 +1129,176 @@ final class ShellBar: UIView {
 }
 
 // ---------- the view: see-through, never touched, drawn only while something is on it
+// ---------- the Learn path's people played by the phone (src/native/remoteFolk.ts; Android: StageRemote.java)
+/// The page records each person's frames a couple of seconds ahead (src/native/rec.ts); they are replayed here on the
+/// phone's clock, easing between two frames of the same kind, at the person's place in the page as the page scrolls
+/// right now (read from the web view every frame). src/native/replay.ts does the same, line for line.
+final class StageRemote {
+    struct Frame { let t: Double; let f: [Float]; let sig: Int }
+    let w: CGFloat, h: CGFloat
+    var frames: [Frame] = []
+    var off: Double = -1e12
+    var still = false, on = false
+    var x: CGFloat = 0, y: CGFloat = 0, cw: CGFloat = 0
+    private var mix: [Float] = []
+    init(w: CGFloat, h: CGFloat) { self.w = max(1, w); self.h = max(1, h) }
+
+    /// remoteFolk.ts `encode` read back: each frame's list and kind.
+    static func decode(_ data: Data) -> [(f: [Float], sig: Int)] {
+        let len = data.count / 4
+        var d = [Float](repeating: 0, count: len)
+        _ = d.withUnsafeMutableBytes { data.copyBytes(to: $0, count: len * 4) }  // little-endian, as every iPhone
+        var out: [(f: [Float], sig: Int)] = []
+        var i = 0
+        var prev: [Float]? = nil
+        while i + 3 <= len {
+            let n = Int(d[i]), sig = Int(d[i + 1]), kind = Int(d[i + 2]); i += 3
+            var f: [Float]
+            if kind == 1, let p = prev {
+                f = p
+                let m = Int(d[i]); i += 1
+                var j = 0
+                while j < m && i + 1 < len { let at = Int(d[i]); if at >= 0 && at < f.count { f[at] = d[i + 1] }; i += 2; j += 1 }
+            } else {
+                if n < 0 || i + n > len { break }
+                f = Array(d[i..<(i + n)]); i += n
+            }
+            out.append((f, sig)); prev = f
+        }
+        return out
+    }
+
+    func add(_ fs: [(f: [Float], sig: Int)], t0: Double, dt: Double, from: Bool, still: Bool, pnow: Double, now: Double) {
+        off = max(off, pnow - now)
+        self.still = still
+        if from { frames.removeAll { $0.t >= t0 } }
+        for (j, x) in fs.enumerated() { frames.append(Frame(t: t0 + Double(j) * dt, f: x.f, sig: x.sig)) }
+    }
+
+    /// Draws the frame for `now` with the page's top left (less its scroll) at `o`, in points.
+    func draw(_ c: CGContext, _ now: Double, _ o: CGPoint, _ imgs: [Int: CGImage]) {
+        guard on, !frames.isEmpty else { return }
+        let t = now + off
+        while frames.count > 2 && frames[1].t <= t { frames.removeFirst() }
+        let a = frames[0]
+        var b: Frame? = frames.count > 1 ? frames[1] : nil
+        if still || t <= a.t { b = nil }
+        var f = a.f
+        if let b = b {
+            let q = Float(min(1, (t - a.t) / max(1, b.t - a.t)))
+            if b.sig != a.sig || b.f.count != a.f.count { f = q < 0.5 ? a.f : b.f }
+            else if q > 0 {
+                if mix.count != a.f.count { mix = [Float](repeating: 0, count: a.f.count) }
+                for i in 0..<mix.count { mix[i] = a.f[i] + (b.f[i] - a.f[i]) * q }
+                f = mix
+            }
+        }
+        let k = cw / w
+        c.saveGState()
+        c.translateBy(x: o.x + x, y: o.y + y)
+        c.scaleBy(x: k, y: k)
+        StageRemote.replay(c, f, imgs)
+        c.restoreGState()
+    }
+
+    private static func col(_ o: [Float], _ at: Int, _ a: Float = 1) -> CGColor {
+        CGColor(srgbRed: CGFloat(o[at]), green: CGFloat(o[at + 1]), blue: CGFloat(o[at + 2]), alpha: CGFloat(max(0, min(1, o[at + 3] * a))))
+    }
+    private static func mat(_ o: [Float], _ i: Int) -> CGAffineTransform {
+        CGAffineTransform(a: CGFloat(o[i]), b: CGFloat(o[i + 1]), c: CGFloat(o[i + 2]), d: CGFloat(o[i + 3]), tx: CGFloat(o[i + 4]), ty: CGFloat(o[i + 5]))
+    }
+    private static func path(_ o: [Float], _ i0: Int) -> (CGMutablePath, Int) {
+        var i = i0
+        let n = Int(o[i]); i += 1
+        let end = min(o.count, i + n)
+        let p = CGMutablePath()
+        func P(_ j: Int) -> CGPoint { CGPoint(x: CGFloat(o[j]), y: CGFloat(o[j + 1])) }
+        while i < end {
+            let c = Int(o[i]); i += 1
+            switch c {
+            case 0: p.move(to: P(i)); i += 2
+            case 1: if p.isEmpty { p.move(to: P(i)) } else { p.addLine(to: P(i)) }; i += 2
+            case 2: if !p.isEmpty { p.addQuadCurve(to: P(i + 2), control: P(i)) }; i += 4
+            case 3: if !p.isEmpty { p.addCurve(to: P(i + 4), control1: P(i), control2: P(i + 2)) }; i += 6
+            default: if !p.isEmpty { p.closeSubpath() }
+            }
+        }
+        return (p, end)
+    }
+    enum Paint { case solid(CGColor); case radial(CGPoint, CGFloat, CGPoint, CGFloat, CGGradient?) }
+    private static let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    private static func paint(_ o: [Float], _ i0: Int) -> (Paint, Int) {
+        var i = i0
+        if Int(o[i]) == 0 { i += 1; return (.solid(col(o, i)), i + 4) }
+        i += 1
+        let p0 = CGPoint(x: CGFloat(o[i]), y: CGFloat(o[i + 1])), r0 = CGFloat(o[i + 2])
+        let p1 = CGPoint(x: CGFloat(o[i + 3]), y: CGFloat(o[i + 4])), r1 = CGFloat(o[i + 5])
+        i += 6
+        let k = Int(o[i]); i += 1
+        var cols: [CGColor] = [], locs: [CGFloat] = []
+        for _ in 0..<max(0, k) { locs.append(CGFloat(o[i])); cols.append(col(o, i + 1)); i += 5 }
+        let g = cols.isEmpty ? nil : CGGradient(colorsSpace: space, colors: cols as CFArray, locations: locs)
+        return (.radial(p0, r0, p1, r1, g), i)
+    }
+
+    /// replay.ts `replay`: the frame's ops on `c` (its matrix = where the person's canvas sits).
+    static func replay(_ c: CGContext, _ o: [Float], _ imgs: [Int: CGImage]) {
+        var i = 0
+        let n = o.count
+        var depth = 0
+        while i < n {
+            let op = Int(o[i]); i += 1
+            switch op {
+            case 1:
+                let id = Int(o[i]), a = CGFloat(o[i + 1]); i += 2
+                let m = mat(o, i); i += 6
+                let src = CGRect(x: CGFloat(o[i]), y: CGFloat(o[i + 1]), width: CGFloat(o[i + 2]), height: CGFloat(o[i + 3])); i += 4
+                guard let im = imgs[id] else { continue }
+                c.saveGState(); c.concatenate(m); c.setAlpha(a); c.clip(to: src)
+                // One picture pixel is one unit of the frame (drawImage(im, sx, sy, sw, sh, sx, sy, sw, sh)).
+                stageImage(c, im, CGRect(x: 0, y: 0, width: im.width, height: im.height))
+                c.restoreGState()
+            case 2, 3:
+                let a = CGFloat(o[i]); i += 1
+                let (pt, j) = paint(o, i); i = j
+                var lw: CGFloat = 1, cap = 0
+                if op == 3 { lw = CGFloat(o[i]); cap = Int(o[i + 1]); i += 2 }
+                let m = mat(o, i); i += 6
+                let (pth, e) = StageRemote.path(o, i); i = e
+                c.saveGState(); c.concatenate(m); c.setAlpha(a)
+                c.addPath(pth)
+                if op == 3 {
+                    c.setLineWidth(lw); c.setLineCap(cap == 1 ? .round : cap == 2 ? .square : .butt)
+                    if case .solid(let col) = pt { c.setStrokeColor(col); c.strokePath() } else { c.replacePathWithStrokedPath(); c.clip() }
+                } else if case .solid(let col) = pt { c.setFillColor(col); c.fillPath() } else { c.clip() }
+                if case .radial(let p0, let r0, let p1, let r1, let g) = pt, let g = g {
+                    c.drawRadialGradient(g, startCenter: p0, startRadius: r0, endCenter: p1, endRadius: r1, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+                }
+                c.restoreGState()
+            case 4:
+                var m = mat(o, i); i += 6
+                let (pth, e) = StageRemote.path(o, i); i = e
+                if let q = pth.copy(using: &m) { c.addPath(q); c.clip() }
+            case 5: c.saveGState(); depth += 1
+            case 6: if depth > 0 { c.restoreGState(); depth -= 1 }
+            default: i = n
+            }
+        }
+        while depth > 0 { c.restoreGState(); depth -= 1 }
+    }
+}
+
 final class StageView: UIView {
     var figures: [Int: StageBendy] = [:]
     var flames: [Int: StageFlame] = [:]
     var sparks: [Int: StageSparks] = [:]
     var flies: [StageFly] = []
     var lib: [String: AnyObject] = [:]
+    /// The Learn path's people played here, their pictures by id, and where they may draw (CSS px of the page = points).
+    var remotes: [Int: StageRemote] = [:]
+    var remoteImgs: [Int: CGImage] = [:]
+    var bandTop: CGFloat = 0, bandBottom: CGFloat = 1e6
+    weak var web: WKWebView?
     private var link: CADisplayLink?
     private var dirty = CGRect.null
     var frames = 0, slow = 0
@@ -1171,6 +1336,7 @@ final class StageView: UIView {
         for f in flames.values { r = r.union(f.bounds) }
         for f in sparks.values { r = r.union(f.bounds) }
         for f in flies { r = r.union(f.bounds) }
+        if remotes.values.contains(where: { $0.on }) { r = r.union(band()) }
         return r
     }
     private func invalidate() {
@@ -1185,11 +1351,31 @@ final class StageView: UIView {
         lastFrame = now
         invalidate()
     }
+    /// The web view's top left in this view, and the band the people may draw in.
+    private func webOrigin() -> (CGPoint, UIEdgeInsets) {
+        guard let w = web else { return (.zero, .zero) }
+        return (w.convert(CGPoint.zero, to: self), w.scrollView.adjustedContentInset)
+    }
+    private func band() -> CGRect {
+        let (o, inset) = webOrigin()
+        let top = o.y + inset.top + bandTop, bot = o.y + inset.top + bandBottom
+        return CGRect(x: 0, y: top, width: bounds.width, height: max(0, min(bounds.height, bot) - top))
+    }
     override func draw(_ rect: CGRect) {
         guard let c = UIGraphicsGetCurrentContext() else { return }
         let now = StageView.now()
         c.interpolationQuality = .high
         var more = false
+        if !remotes.isEmpty, let w = web {
+            // The page's top left less its scroll right now, so the people move with a fling exactly.
+            let (o, _) = webOrigin()
+            let off = w.scrollView.contentOffset
+            let at = CGPoint(x: o.x - off.x, y: o.y - off.y)
+            c.saveGState()
+            c.clip(to: band())
+            for r in remotes.values where r.on && !r.frames.isEmpty { r.draw(c, now, at, remoteImgs); more = true }
+            c.restoreGState()
+        }
         for (id, f) in figures {
             if f.draw(c, now) { more = true }
             if f.gone(now) { figures.removeValue(forKey: id) }
@@ -1233,6 +1419,12 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "barOff", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveOpening", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remote", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remoteDrop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remoteImg", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remoteFrames", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remoteBand", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remotePlace", returnType: CAPPluginReturnPromise),
     ]
     private var stage: StageView?
     private let work = DispatchQueue(label: "stage.decode", qos: .userInitiated)
@@ -1244,6 +1436,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         let s = StageView(frame: parent.bounds)
         s.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         parent.insertSubview(s, aboveSubview: web)
+        s.web = web
         stage = s
         return s
     }
@@ -1260,7 +1453,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         return CGRect(x: num(r["x"]) + o.x + inset.left, y: num(r["y"]) + o.y + inset.top, width: num(r["w"]), height: num(r["h"]))
     }
 
-    @objc func clear(_ call: CAPPluginCall) { ui(call) { s, _ in s.figures.removeAll(); s.flames.removeAll(); s.sparks.removeAll(); s.flies.removeAll(); s.lib.removeAll() } }
+    @objc func clear(_ call: CAPPluginCall) { ui(call) { s, _ in s.figures.removeAll(); s.flames.removeAll(); s.sparks.removeAll(); s.flies.removeAll(); s.lib.removeAll(); s.remotes.removeAll(); s.remoteImgs.removeAll() } }
 
     @objc func actor(_ call: CAPPluginCall) {
         let id = call.getInt("id") ?? 0, scope = call.getString("scope") ?? "", bold = call.getBool("bold") ?? false
@@ -1473,6 +1666,51 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         let pack = call.getString("pack") ?? ""
         work.async {
             do { try StageOpening.save(pack); call.resolve() } catch { call.reject(String(describing: error)) }
+        }
+    }
+
+    // ---------- the Learn path's people (src/native/remoteFolk.ts, StageRemote)
+    @objc func remote(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0
+        let w = CGFloat(call.getDouble("w") ?? 1), h = CGFloat(call.getDouble("h") ?? 1)
+        ui(call) { s, _ in if s.remotes[id] == nil { s.remotes[id] = StageRemote(w: w, h: h) } }
+    }
+    @objc func remoteDrop(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0
+        ui(call) { s, _ in s.remotes.removeValue(forKey: id) }
+    }
+    /// A picture the frames use, by id (decoded off the main thread).
+    @objc func remoteImg(_ call: CAPPluginCall) {
+        let i = call.getInt("i") ?? 0, d = call.getString("d") ?? ""
+        work.async {
+            guard let im = StageRead.image(d) else { call.resolve(); return }
+            self.ui(call) { s, _ in s.remoteImgs[i] = im }
+        }
+    }
+    @objc func remoteFrames(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0
+        let t0 = call.getDouble("t0") ?? 0, dt = call.getDouble("dt") ?? 50, pnow = call.getDouble("pnow") ?? 0
+        let from = call.getBool("from") ?? false, still = call.getBool("still") ?? false
+        let b64 = call.getString("data") ?? ""
+        work.async {
+            guard let data = Data(base64Encoded: b64) else { call.reject("bad frames"); return }
+            let fs = StageRemote.decode(data)
+            self.ui(call) { s, now in s.remotes[id]?.add(fs, t0: t0, dt: dt, from: from, still: still, pnow: pnow, now: now) }
+        }
+    }
+    /// Where the people may draw: under the page's top bar, above its Continue button and the tab bar (CSS px).
+    @objc func remoteBand(_ call: CAPPluginCall) {
+        let top = CGFloat(call.getDouble("top") ?? 0), bottom = CGFloat(call.getDouble("bottom") ?? 1e6)
+        ui(call) { s, _ in s.bandTop = top; s.bandBottom = bottom }
+    }
+    /// A person's place in the page (CSS px from its top left, scroll included), or off (something lies over them).
+    @objc func remotePlace(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, on = call.getBool("on") ?? false
+        let x = CGFloat(call.getDouble("x") ?? 0), y = CGFloat(call.getDouble("y") ?? 0), w = CGFloat(call.getDouble("w") ?? 0)
+        ui(call) { s, _ in
+            guard let r = s.remotes[id] else { return }
+            r.on = on
+            if on { r.x = x; r.y = y; r.cw = w }
         }
     }
 

@@ -15,6 +15,7 @@ import { VB, type Msg } from './folkPlay';
 import { forget, host, inWorker, nextId, onCover, onIn, pageDpr, skipped, stageStat } from './stageHost';
 import { DEFAULT, encode, normalize, type Fig } from './figure';
 import { reduced } from './juice';
+import { addRemote, dropRemote, remoteFolkOk, remoteShown } from '../native/remoteFolk';
 import { sfx } from './sfx';
 
 /** A person: a look and what they do (a plan in folkPlay.ts); `big`: drawn larger (a rider on her horse). */
@@ -78,9 +79,13 @@ function say() {
   shown.clear();
   for (const n of near_) { const c = canvases.get(n); if (c && c.isConnected && !skipped(c)) shown.add(n); }
   const k = [...shown].join();
-  if (k !== said) { said = k; host()({ t: 'show', ids: [...shown] }); }
+  if (k !== said) { said = k; host()({ t: 'show', ids: [...shown] }); if (phone) remoteShown(shown); }
 }
 let coverHooked = false;
+/** Played by the phone (src/native/remoteFolk.ts): decided once. */
+let phone_: boolean | null = null;
+const phoneNow = () => (phone_ ??= remoteFolkOk());
+let phone = false;
 /** The player's frame times since the last call (benches, the smoothness meter). */
 export const folkStat = stageStat;
 
@@ -97,10 +102,11 @@ function build(el: HTMLElement) {
   if (!el.isConnected || el.dataset.built) return;
   el.dataset.built = '1';
   // A repainted path dropped its old canvases: the player forgets them.
-  for (const [id, c] of canvases) if (!c.isConnected) { canvases.delete(id); shown.delete(id); near_.delete(id); forget(id); seen?.unobserve(c); host()({ t: 'drop', id }); }
+  for (const [id, c] of canvases) if (!c.isConnected) { canvases.delete(id); shown.delete(id); near_.delete(id); forget(id); seen?.unobserve(c); host()({ t: 'drop', id }); dropRemote(id); }
   const k = Number(el.dataset.k);
   const go = host();
   const still = reduced();
+  phone = phoneNow();
   // One clock offset for a scene, so two people side by side keep their beat apart; different for each scene.
   const offset = Math.floor(Math.random() * 12000);
   // On the page (Safari, the iPhone app, Android) fewer pixels: the page player's frames are the page's own work.
@@ -116,18 +122,26 @@ function build(el: HTMLElement) {
     cv.dataset.id = String(id);
     canvases.set(id, cv);
     const code = codeOf(p);
+    if (phone) {
+      // The phone draws them at its own full sharpness; the page's canvas only shows a frame when something covers them.
+      const pd = Math.min(3, window.devicePixelRatio || 1), npx = (w * pd) / VB.w;
+      const W = Math.round(VB.w * npx), H = Math.round(VB.h * npx);
+      addRemote(id, cv, W, H);
+      cv.classList.add('in');
+      go({ t: 'addn', id, w: W, h: H, px: npx, code, plan: p.plan, kid: KIDS[k][i], offset, still });
+    }
     let target: OffscreenCanvas | HTMLCanvasElement = cv;
     const tr: Transferable[] = [];
-    if (inWorker) {
+    if (inWorker && !phone) {
       try { const o = cv.transferControlToOffscreen(); target = o; tr.push(o); } catch { cv.remove(); return; }
     }
     // It comes in once the player has drawn its resting look.
-    onIn(id, () => cv.classList.add('in'));
-    go({ t: 'add', id, canvas: target, px, code, plan: p.plan, kid: KIDS[k][i], offset, still }, tr);
+    if (!phone) onIn(id, () => cv.classList.add('in'));
+    if (!phone) go({ t: 'add', id, canvas: target, px, code, plan: p.plan, kid: KIDS[k][i], offset, still }, tr);
     seen ??= new IntersectionObserver((es) => {
       for (const e of es) {
         const n = Number((e.target as HTMLElement).dataset.id);
-        if (!e.target.isConnected) { seen!.unobserve(e.target); shown.delete(n); near_.delete(n); canvases.delete(n); forget(n); host()({ t: 'drop', id: n }); continue; }
+        if (!e.target.isConnected) { seen!.unobserve(e.target); shown.delete(n); near_.delete(n); canvases.delete(n); forget(n); host()({ t: 'drop', id: n }); dropRemote(n); continue; }
         if (e.isIntersecting) near_.add(n); else near_.delete(n);
       }
       say();

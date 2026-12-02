@@ -6,6 +6,7 @@
 // hops with squash and stretch, poses that pop in, and bursts of sparkles or hearts — all timed from the clock. No DOM
 // here: it works in a worker.
 
+import { Pics, Rec } from '../native/rec';
 import { BendyStage, FEELS, type BendyInfo, type Cmd, type Region } from './bendyStage';
 
 /** The player's box in the drawing's units: the character's 200 × 262 box with room round it for raised arms. */
@@ -835,6 +836,9 @@ export class Folk {
 /** A message to the player: from the page, or (`pieces`) from the drawing worker. */
 export type Msg =
   | { t: 'add'; id: number; canvas: OffscreenCanvas | HTMLCanvasElement; px: number; code: string; plan: string; kid: boolean; offset: number; still: boolean }
+  // A person the phone plays (going native, src/native/rec.ts): drawn into a recorder a few seconds ahead, and the
+  // frames handed to the page (`rec`) for the phone. `w` × `h` = the canvas they would be drawn on.
+  | { t: 'addn'; id: number; w: number; h: number; px: number; code: string; plan: string; kid: boolean; offset: number; still: boolean }
   | { t: 'pieces'; list: { key: string; p: Piece['p'] }[] }
   | { t: 'show'; ids: number[] }
   | { t: 'tap'; id: number }
@@ -855,9 +859,18 @@ export type Msg =
 /** The player's own frame times since the last `stat` (the smoothness meter, benches). */
 export interface Stat { frames: number; slow: number; worst: number; ms: number; work?: number; wmax?: number }
 /** What the player tells the page: its frame times, and that a person's first picture is on their canvas. */
-export type Out = { t: 'stat'; s: Stat } | { t: 'in'; id: number };
+export type Out = { t: 'stat'; s: Stat } | { t: 'in'; id: number }
+  // Recorded frames of a person the phone plays, from `t0` every `dt` ms (`from`: they replace what was sent from `t0`
+  // on; `still`: one picture), and each new picture they use, once.
+  | { t: 'rec'; id: number; t0: number; dt: number; frames: { ops: Float32Array; sig: number }[]; from: boolean; still: boolean }
+  | { t: 'img'; i: number; img: Img };
 /** A request to the drawing worker (folkDraw.ts `pieces()`); `base` = a resting look, drawn before the rest. */
 export interface Req { code: string; pose: string; face: string; want: string; px: number; base: boolean }
+/** A person the phone plays: its recorder, how far it is recorded, what waits to be sent. */
+interface Nat { f: Folk; rec: Rec; still: boolean; until: number; t0: number; buf: { ops: Float32Array; sig: number }[]; from: boolean; sent: boolean }
+/** Recorded frames: every `REC_DT` ms, 20 a second (the phone eases between them; bench/nfolk.html?fps=: 0.4 % of pixels off on average against 0.3 % at 30), `REC_AHEAD` ms ahead, sent `REC_BATCH` at a time;
+ *  after a cut the new frames start `REC_LEAD` ms from now (what the phone takes to hear of them). */
+const REC_DT = 50, REC_AHEAD = 2500, REC_BATCH = 20, REC_LEAD = 50;
 /** The player: people by id, the pieces they share, a frame loop that runs only while one is on screen. It asks
  *  `build` for the pieces each person needs, and they come back as a `pieces` message. */
 export function player(later: (f: (t: number) => void) => unknown, report: (o: Out) => void, build: (r: Req) => void) {
@@ -865,6 +878,8 @@ export function player(later: (f: (t: number) => void) => unknown, report: (o: O
   const asked = new Set<string>();
   const folk = new Map<number, { f: Folk; still: boolean; drawn: boolean; in: boolean }>();
   const stages = new Map<number, { s: BendyStage; still: boolean; drawn: boolean; in: boolean; on: boolean }>();
+  const natives = new Map<number, Nat>();
+  let pics: Pics | null = null;
   let shown = new Set<number>(), running = true, vis = true, busy = false, quiet = false;
   let last = 0, st: Stat = { frames: 0, slow: 0, worst: 0, ms: 0 };
   /** Benches: each frame drawn `rep` times over, as a phone that many times slower would take. */
@@ -882,6 +897,7 @@ export function player(later: (f: (t: number) => void) => unknown, report: (o: O
       else { ok = x.f.draw(now); for (let i = 1; i < rep; i++) x.f.draw(now); more = true; }
       if (ok && !x.in) { x.in = true; report({ t: 'in', id }); }
     }
+    if (running && vis) for (const id of shown) { const x = natives.get(id); if (x) { record(id, x, now); more = true; } }
     if (vis) for (const [id, x] of stages) {
       if (!x.on) continue;
       let ok: boolean;
@@ -893,6 +909,31 @@ export function player(later: (f: (t: number) => void) => unknown, report: (o: O
     st.work = (st.work ?? 0) + wk; if (wk > (st.wmax ?? 0)) st.wmax = wk;
     if (more) { busy = true; last = now; later(frame); } else last = 0;
   };
+  /** A person the phone plays: recorded `AHEAD` ms ahead of now, a few frames a tick (more right after a cut), sent
+   *  in batches of `BATCH` frames (at once after a cut, so the phone has the new moment soon). */
+  const record = (id: number, x: Nat, now: number) => {
+    if (x.still) {
+      if (x.sent) return;
+      if (!x.f.draw(now, true)) { x.rec.take(); return; }
+      x.sent = true;
+      report({ t: 'rec', id, t0: now, dt: 0, frames: [x.rec.take()], from: true, still: true });
+      return;
+    }
+    if (x.until < now - 4 * REC_DT) { x.until = now + REC_LEAD; x.buf = []; x.from = true; } // was off screen: from now on
+    const burst = x.from ? 12 : 4;
+    for (let n = 0; n < burst && x.until < now + REC_AHEAD; n++) {
+      if (!x.f.draw(x.until)) { x.rec.take(); x.until = now + REC_LEAD; x.buf = []; x.from = true; return; } // not ready yet
+      if (!x.buf.length) x.t0 = x.until;
+      x.buf.push(x.rec.take());
+      x.until += REC_DT;
+    }
+    if (x.buf.length >= REC_BATCH || (x.from && x.buf.length >= 6) || (x.buf.length && x.until >= now + REC_AHEAD)) {
+      report({ t: 'rec', id, t0: x.t0, dt: REC_DT, frames: x.buf, from: x.from, still: false });
+      x.buf = []; x.from = false;
+    }
+  };
+  /** Whatever the phone holds for `x` from a moment from now is out of date (a tap, the pieces, a recitation): again. */
+  const cut = (x: Nat) => { x.until = performance.now() + REC_LEAD; x.buf = []; x.from = true; x.sent = false; };
   const go = () => {
     if (busy || !vis) return;
     if ((running && shown.size) || [...stages.values()].some((x) => x.on)) { busy = true; later(frame); }
@@ -917,6 +958,15 @@ export function player(later: (f: (t: number) => void) => unknown, report: (o: O
       f.quiet = quiet;
       folk.set(d.id, { f, still: d.still, drawn: false, in: false });
       ask(d.code, plan, d.px, d.still);
+    } else if (d.t === 'addn') {
+      const plan = PLANS[d.plan] ?? PLANS.tasbih;
+      pics ??= new Pics((i, img) => report({ t: 'img', i, img: img as Img }));
+      const rec = new Rec({ width: d.w, height: d.h }, pics);
+      const canvas = { width: d.w, height: d.h, getContext: () => rec } as unknown as HTMLCanvasElement;
+      const f = new Folk(canvas, d.px, d.code, plan, d.kid, d.offset, (k) => pieces.get(k), performance.now());
+      f.quiet = quiet;
+      natives.set(d.id, { f, rec, still: d.still, until: -1e9, t0: 0, buf: [], from: true, sent: false });
+      ask(d.code, plan, d.px, d.still);
     } else if (d.t === 'addb') {
       const s = new BendyStage(d.canvas, d.px, d.code, d.info, d.bold, FEELS[d.feel as keyof typeof FEELS] ?? FEELS.calm, d.e, d.box, (k) => pieces.get(k), askB, d.phase);
       s.quiet = quiet;
@@ -925,19 +975,20 @@ export function player(later: (f: (t: number) => void) => unknown, report: (o: O
       for (const x of d.list) pieces.set(x.key, x.p);
       for (const x of folk.values()) x.drawn = false;
       for (const x of stages.values()) x.drawn = false;
+      for (const x of natives.values()) cut(x);
     } else if (d.t === 'show') shown = new Set(d.ids);
     else if (d.t === 'see') { const x = stages.get(d.id); if (x) x.on = d.on; }
     else if (d.t === 'g') stages.get(d.id)?.s.play(d.c, performance.now());
     else if (d.t === 'face') stages.get(d.id)?.s.face(d.xp, d.ms, performance.now());
     else if (d.t === 'hold') { const x = stages.get(d.id); if (x) { x.s.hold(d.c, d.on); x.drawn = false; } }
     else if (d.t === 'size') { const x = stages.get(d.id); if (x) { x.s.resize(d.px, d.w, d.h); x.drawn = false; x.in = false; } }
-    else if (d.t === 'tap') folk.get(d.id)?.f.tap(performance.now());
-    else if (d.t === 'quiet') { quiet = d.on; for (const x of folk.values()) { x.f.quiet = d.on; x.drawn = false; } for (const x of stages.values()) { x.s.quiet = d.on; x.drawn = false; } }
+    else if (d.t === 'tap') { folk.get(d.id)?.f.tap(performance.now()); const x = natives.get(d.id); if (x) { x.f.tap(performance.now()); cut(x); } }
+    else if (d.t === 'quiet') { quiet = d.on; for (const x of folk.values()) { x.f.quiet = d.on; x.drawn = false; } for (const x of stages.values()) { x.s.quiet = d.on; x.drawn = false; } for (const x of natives.values()) if (x.f.quiet !== d.on) { x.f.quiet = d.on; cut(x); } }
     else if (d.t === 'run') running = d.on;
     else if (d.t === 'vis') vis = d.on;
     else if (d.t === 'stat') { report({ t: 'stat', s: st }); st = { frames: 0, slow: 0, worst: 0, ms: 0 }; }
     else if (d.t === 'load') rep = Math.max(1, Math.min(20, d.n | 0));
-    else { folk.delete(d.id); shown.delete(d.id); stages.delete(d.id); }
+    else { folk.delete(d.id); shown.delete(d.id); stages.delete(d.id); natives.delete(d.id); }
     go();
   };
 }

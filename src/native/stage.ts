@@ -54,6 +54,14 @@ export interface StagePlugin {
   addListener(e: 'barTap', f: (e: { i: number }) => void): Promise<PluginListenerHandle>;
   /** Keeps the live opening's pack (openingPack.ts). */
   saveOpening(o: { pack: string }): Promise<void>;
+  /** The Learn path's people played by the phone (remoteFolk.ts, StageRemote): a person, its pictures and frames, where
+   *  it may draw (CSS px of the viewport) and its place in the page (CSS px, scroll included). */
+  remote(o: { id: number; w: number; h: number }): Promise<void>;
+  remoteDrop(o: { id: number }): Promise<void>;
+  remoteImg(o: { i: number; d: string }): Promise<void>;
+  remoteFrames(o: { id: number; t0: number; dt: number; from?: boolean; still?: boolean; pnow: number; data: string }): Promise<void>;
+  remoteBand(o: { top: number; bottom: number; dpr: number }): Promise<void>;
+  remotePlace(o: { id: number; on: boolean; x?: number; y?: number; w?: number; h?: number }): Promise<void>;
   /** The native frames since the last call (the smoothness meter). */
   stat(): Promise<{ frames: number; slow: number; worst: number; ms: number }>;
 }
