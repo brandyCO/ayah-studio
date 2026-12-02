@@ -1,0 +1,420 @@
+package com.brandyco.ayahstudio;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.Build;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextDirectionHeuristics;
+import android.text.TextPaint;
+import android.text.TextUtils;
+import android.util.Base64;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.animation.AnimationUtils;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The one native screen kit (owner 2026-12-02: "we are heading in the Duolingo direction", "even scrolling screens,
+ * any screen"). A screen is a tree of boxes in rows and columns, text, art and character slots (src/native/nativeUi.ts,
+ * the spec): built, laid out (`lay()` is nativeUi.ts's lay() line for line), drawn and touched here. Text is measured
+ * with StaticLayout in the app's own fonts (Nunito, Noto Sans Arabic, KFGQPC as TTF). One view draws a whole tree
+ * (one display list: scrolling it costs nothing). NativeUiPlugin hosts the trees over the page.
+ */
+public final class NativeUi {
+    private NativeUi() { }
+
+    /** A node of the tree (nativeUi.ts `N`). */
+    static final class N {
+        char t; String k; char d = 'c'; float gap; float[] p = new float[4]; char al, jc, self; Float w, h, pw; float minH, grow, dx; boolean fit, wrap;
+        Boolean rtl;
+        Float[] abs; int bg; float[] gp; int[] gc; float ga; float[] r = new float[4]; float bdw; int bdc; float edgeH; int edgeC; float shY, shB; int shC; boolean hasSh, hasBg, hasG, hasBd, hasEdge;
+        float op = 1; boolean clip; List<N> kids = new ArrayList<>(); String tap, hold, label, id, anim;
+        String s; float z = 15, lh; int wt = 700, c = 0xff1f2a37; char f = 'u', ta = 's'; int ln; float ls; String img, code;
+        StaticLayout text; boolean textRtl;
+        N copy() {
+            N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.rtl = rtl;
+            n.abs = abs; n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC; n.shY = shY; n.shB = shB; n.shC = shC; n.hasSh = hasSh; n.hasBg = hasBg; n.hasG = hasG; n.hasBd = hasBd; n.hasEdge = hasEdge;
+            n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code;
+            return n;
+        }
+    }
+    static int col(String s) { try { return (int) Long.parseLong(s.substring(1), 16); } catch (Exception e) { return 0; } }
+    private static char ch(JSONObject o, String k, char def) { String v = o.optString(k, ""); return v.isEmpty() ? def : v.charAt(0); }
+    private static Float opt(JSONObject o, String k) { return o.has(k) && !o.isNull(k) ? (float) o.optDouble(k) : null; }
+    private static String str(JSONObject o, String k) { return o.has(k) && !o.isNull(k) ? o.optString(k) : null; }
+
+    static N parse(JSONObject o) {
+        N n = new N();
+        n.t = ch(o, "t", 'b'); n.k = str(o, "k"); n.d = ch(o, "d", 'c'); n.gap = (float) o.optDouble("gap", 0);
+        JSONArray p = o.optJSONArray("p"); if (p != null) for (int i = 0; i < 4; i++) n.p[i] = (float) p.optDouble(i, 0);
+        n.al = ch(o, "al", '\0'); n.jc = ch(o, "jc", 's'); n.self = ch(o, "self", '\0');
+        n.w = opt(o, "w"); n.h = opt(o, "h"); n.pw = opt(o, "pw"); n.minH = (float) o.optDouble("minH", 0); n.grow = (float) o.optDouble("grow", 0);
+        n.fit = o.optBoolean("fit"); n.wrap = o.optBoolean("wrap"); n.dx = (float) o.optDouble("dx", 0);
+        if (o.has("rtl")) n.rtl = o.optBoolean("rtl");
+        JSONArray a = o.optJSONArray("abs");
+        if (a != null) { n.abs = new Float[4]; for (int i = 0; i < 4; i++) n.abs[i] = a.isNull(i) ? null : (float) a.optDouble(i); }
+        if (o.has("bg")) { n.bg = col(o.optString("bg")); n.hasBg = true; }
+        JSONObject g = o.optJSONObject("g");
+        if (g != null) {
+            JSONArray st = g.optJSONArray("s");
+            if (st != null) { n.gp = new float[st.length()]; n.gc = new int[st.length()]; for (int i = 0; i < st.length(); i++) { JSONArray e = st.optJSONArray(i); n.gp[i] = (float) e.optDouble(0); n.gc[i] = col(e.optString(1)); } n.ga = (float) g.optDouble("a", 180); n.hasG = true; }
+        }
+        Object r = o.opt("r");
+        if (r instanceof JSONArray) for (int i = 0; i < 4; i++) n.r[i] = (float) ((JSONArray) r).optDouble(i, 0);
+        else if (r instanceof Number) { float v = ((Number) r).floatValue(); n.r = new float[] { v, v, v, v }; }
+        JSONArray bd = o.optJSONArray("bd"); if (bd != null) { n.bdw = (float) bd.optDouble(0); n.bdc = col(bd.optString(1)); n.hasBd = true; }
+        JSONArray ed = o.optJSONArray("edge"); if (ed != null) { n.edgeH = (float) ed.optDouble(0); n.edgeC = col(ed.optString(1)); n.hasEdge = true; }
+        JSONArray sh = o.optJSONArray("sh"); if (sh != null) { n.shY = (float) sh.optDouble(0); n.shB = (float) sh.optDouble(1); n.shC = col(sh.optString(2)); n.hasSh = true; }
+        n.op = (float) o.optDouble("op", 1); n.clip = o.optBoolean("clip");
+        n.tap = str(o, "tap"); n.hold = str(o, "hold"); n.label = str(o, "label"); n.id = str(o, "id"); n.anim = str(o, "anim");
+        n.s = str(o, "s"); n.z = (float) o.optDouble("z", 15); n.lh = (float) o.optDouble("lh", 0); n.wt = o.optInt("wt", 700);
+        if (o.has("c")) n.c = col(o.optString("c"));
+        n.f = ch(o, "f", 'u'); n.ta = ch(o, "ta", 's'); n.ln = o.optInt("ln", 0); n.ls = (float) o.optDouble("ls", 0);
+        n.img = str(o, "img"); n.code = str(o, "code");
+        JSONArray k = o.optJSONArray("kids");
+        if (k != null) for (int i = 0; i < k.length(); i++) { JSONObject c = k.optJSONObject(i); if (c != null) n.kids.add(parse(c)); }
+        return n;
+    }
+
+    // —— Fonts: the app's own, sent once as TTF (`font`) ——
+    private static final Map<String, File> fontFiles = new HashMap<>();
+    private static final Map<String, Typeface> faces = new HashMap<>();
+    static void font(Context cx, String name, String b64) {
+        try {
+            File f = new File(cx.getCacheDir(), "ui-" + name + ".ttf");
+            try (FileOutputStream out = new FileOutputStream(f)) { out.write(Base64.decode(b64, Base64.DEFAULT)); }
+            fontFiles.put(name, f);
+            faces.clear();
+        } catch (Exception ignored) { }
+    }
+    private static final java.util.regex.Pattern AR = java.util.regex.Pattern.compile("[\\u0600-\\u06ff\\u0750-\\u077f\\u08a0-\\u08ff\\ufb50-\\ufdff\\ufe70-\\ufeff]");
+    static boolean arabic(String s) { return s != null && AR.matcher(s).find(); }
+    static Typeface face(N n) {
+        boolean ar = arabic(n.s);
+        String name = n.f == 'q' ? "UthmanicHafs" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : "Nunito";
+        String key = name + n.wt;
+        Typeface t = faces.get(key);
+        if (t != null) return t;
+        File file = fontFiles.get(name);
+        try {
+            if (file != null) {
+                if (Build.VERSION.SDK_INT >= 26) {
+                    Typeface.Builder b = new Typeface.Builder(file);
+                    if (name.equals("Nunito")) b.setFontVariationSettings("'wght' " + n.wt);
+                    t = b.build();
+                } else {
+                    t = Typeface.createFromFile(file);
+                    if (n.wt >= 600) t = Typeface.create(t, Typeface.BOLD);
+                }
+            }
+        } catch (Exception ignored) { t = null; }
+        if (t == null) t = Typeface.create(Typeface.DEFAULT, n.wt >= 600 ? Typeface.BOLD : Typeface.NORMAL);
+        faces.put(key, t);
+        return t;
+    }
+
+    // —— Layout (nativeUi.ts lay()) ——
+    static final class Box { float x, y, w, h; List<Box> kids; }
+    private static final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+
+    static StaticLayout textLayout(N n, float maxW, float d, boolean rtl) {
+        tp.setTypeface(face(n));
+        tp.setTextSize(n.z * d);
+        tp.setColor(n.c);
+        tp.setLetterSpacing(n.ls != 0 ? n.ls / n.z : 0);
+        int w = Math.max(1, (int) Math.ceil(maxW * d));
+        String s = n.s == null ? "" : n.s;
+        StaticLayout.Builder b = StaticLayout.Builder.obtain(s, 0, s.length(), new TextPaint(tp), w)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false)
+                .setTextDirection(rtl ? TextDirectionHeuristics.FIRSTSTRONG_RTL : TextDirectionHeuristics.FIRSTSTRONG_LTR);
+        Paint.FontMetrics fm = tp.getFontMetrics();
+        float natural = fm.descent - fm.ascent;
+        float lh = (n.lh > 0 ? n.lh : Math.round(n.z * 1.3f)) * d;
+        b.setLineSpacing(lh - natural, 1f);
+        if (n.ln > 0) b.setMaxLines(n.ln).setEllipsize(TextUtils.TruncateAt.END);
+        return b.build();
+    }
+    static float[] measure(N n, float maxW, float d, boolean rtl) {
+        StaticLayout l = textLayout(n, maxW, d, rtl);
+        float w = 0;
+        for (int i = 0; i < l.getLineCount(); i++) w = Math.max(w, l.getLineWidth(i));
+        float lh = n.lh > 0 ? n.lh : Math.round(n.z * 1.3f);
+        return new float[] { Math.min(maxW, (float) Math.ceil(w / d)), l.getLineCount() * lh };
+    }
+
+    static Box lay(N n, float maxW, float d, boolean rtl) {
+        Box out = new Box();
+        if (n.rtl != null) rtl = n.rtl;
+        if (n.t == 'x') { float[] s = measure(n, n.w != null ? n.w : maxW, d, rtl); out.w = n.w != null ? n.w : s[0]; out.h = n.h != null ? n.h : s[1]; return out; }
+        if (n.t != 'b') { out.w = n.w != null ? n.w : maxW; out.h = n.h != null ? n.h : out.w; return out; }
+        float[] p = n.p; float g = n.gap;
+        float W = n.w != null ? n.w : n.pw != null ? maxW * n.pw : maxW, inner = Math.max(0, W - p[1] - p[3]);
+        List<N> flow = new ArrayList<>();
+        for (N k : n.kids) if (k.abs == null) flow.add(k);
+        List<Box> boxes = new ArrayList<>();
+        float cw = 0, chh;
+        if (n.d == 'r' && n.wrap) {
+            Box[] all = new Box[flow.size()];
+            for (int i = 0; i < all.length; i++) all[i] = lay(flow.get(i), inner, d, rtl);
+            float y = 0; int i = 0;
+            while (i < all.length) {
+                int j = i; float lw = 0, lh = 0;
+                while (j < all.length && (j == i || lw + g + all[j].w <= inner + 0.5f)) { lw += (j > i ? g : 0) + all[j].w; lh = Math.max(lh, all[j].h); j++; }
+                float x = n.jc == 'c' ? (inner - lw) / 2 : n.jc == 'e' ? inner - lw : 0;
+                for (int q = i; q < j; q++) {
+                    char al = flow.get(q).self != '\0' ? flow.get(q).self : n.al != '\0' ? n.al : 'c';
+                    all[q].x = x; all[q].y = y + (al == 's' ? 0 : al == 'e' ? lh - all[q].h : (lh - all[q].h) / 2);
+                    x += all[q].w + g;
+                }
+                cw = Math.max(cw, lw); y += lh + (j < all.length ? g : 0); i = j;
+            }
+            chh = y;
+            if (!n.fit) cw = inner;
+            for (Box s : all) boxes.add(s);
+        } else if (n.d == 'r') {
+            Box[] sizes = new Box[flow.size()];
+            float used = 0, gs = 0;
+            for (int i = 0; i < flow.size(); i++) { N k = flow.get(i); if (k.grow == 0) { sizes[i] = lay(k, inner, d, rtl); used += sizes[i].w; } gs += k.grow; }
+            used += g * Math.max(0, flow.size() - 1);
+            float left = Math.max(0, inner - used);
+            for (int i = 0; i < flow.size(); i++) if (sizes[i] == null) {
+                N k = flow.get(i).copy();
+                if (k.w == null) k.w = gs > 0 ? left * flow.get(i).grow / gs : 0;
+                sizes[i] = lay(k, inner, d, rtl);
+            }
+            chh = 0; float total = 0;
+            for (Box s : sizes) { chh = Math.max(chh, s.h); total += s.w; }
+            total += g * Math.max(0, sizes.length - 1);
+            float x = 0, step = g, free = gs > 0 ? 0 : Math.max(0, inner - total);
+            if (n.jc == 'c') x = free / 2; else if (n.jc == 'e') x = free; else if (n.jc == 'b' && sizes.length > 1) step = g + free / (sizes.length - 1);
+            for (int i = 0; i < sizes.length; i++) {
+                N k = flow.get(i);
+                char al = k.self != '\0' ? k.self : n.al != '\0' ? n.al : 'c';
+                float hh = sizes[i].h;
+                if (al == 'x' && k.h == null) { N c2 = k.copy(); c2.h = chh; c2.w = sizes[i].w; Box r2 = lay(c2, inner, d, rtl); r2.h = chh; sizes[i] = r2; hh = chh; }
+                float y = al == 's' || al == 'x' ? 0 : al == 'e' ? chh - hh : (chh - hh) / 2;
+                sizes[i].x = x; sizes[i].y = y;
+                x += sizes[i].w + step;
+            }
+            cw = n.fit ? total : inner;
+            for (Box s : sizes) boxes.add(s);
+        } else {
+            float y = 0;
+            for (int i = 0; i < flow.size(); i++) {
+                N k = flow.get(i);
+                char al = k.self != '\0' ? k.self : n.al != '\0' ? n.al : 'x';
+                boolean fitKid = al != 'x' || k.fit || n.fit;
+                N kk = k;
+                if (fitKid && k.t == 'b') { kk = k.copy(); kk.fit = true; }
+                Box s = lay(kk, inner, d, rtl);
+                if (!fitKid && (k.t == 'b' || k.t == 'x') && k.w == null) s.w = inner;
+                s.x = al == 'c' ? (inner - s.w) / 2 : al == 'e' ? inner - s.w : 0;
+                s.y = y;
+                y += s.h + (i < flow.size() - 1 ? g : 0);
+                cw = Math.max(cw, s.w);
+                boxes.add(s);
+            }
+            chh = y;
+            if (!n.fit) cw = inner;
+        }
+        float w = n.w != null ? n.w : n.fit ? cw + p[1] + p[3] : W;
+        float h = Math.max(n.h != null ? n.h : chh + p[0] + p[2], n.minH);
+        for (Box b : boxes) { b.x += p[3]; b.y += p[0]; }
+        if (rtl) for (Box b : boxes) b.x = w - b.x - b.w;
+        List<Box> over = new ArrayList<>();
+        for (N k : n.kids) {
+            if (k.abs == null) continue;
+            Float[] a = k.abs;
+            Float L = rtl ? a[1] : a[3], R = rtl ? a[3] : a[1];
+            Float kw = k.w != null ? k.w : (L != null && R != null ? w - L - R : null);
+            N kk = k.copy();
+            if (kw != null) kk.w = kw; else kk.fit = true;
+            Box s = lay(kk, w, d, rtl);
+            float kh = k.h != null ? k.h : (a[0] != null && a[2] != null ? h - a[0] - a[2] : s.h);
+            s.h = kh;
+            s.x = L != null ? L : R != null ? w - R - s.w : (w - s.w) / 2;
+            s.y = a[0] != null ? a[0] : a[2] != null ? h - a[2] - kh : (h - kh) / 2;
+            over.add(s);
+        }
+        out.w = w; out.h = h; out.kids = new ArrayList<>();
+        int fi = 0, oi = 0;
+        for (N k : n.kids) out.kids.add(k.abs != null ? over.get(oi++) : boxes.get(fi++));
+        return out;
+    }
+
+    /** One view drawing a whole tree: taps (a Duolingo press: the piece sinks onto its edge), places told back. */
+    @SuppressLint("ViewConstructor")
+    public static final class KitView extends View {
+        public interface On { void tap(String a, boolean hold); }
+        N root; Box box; private final float d; private final boolean rtl; private final On on;
+        private float laidW = -1;
+        private N pressed; private float px0, py0; private boolean held, animated;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path(); private final RectF rf = new RectF();
+        private final Runnable hold = () -> { if (pressed != null && pressed.hold != null) { held = true; on.tap(pressed.hold, true); pressed = null; invalidate(); } };
+
+        public KitView(Context c, float dpr, boolean rtl, On on) { super(c); d = dpr; this.rtl = rtl; this.on = on; setWillNotDraw(false); }
+
+        public void set(N n) { root = n; laidW = -1; requestLayout(); invalidate(); }
+        /** Laid out at `w` CSS px now (the host needs its height and places before it is attached). */
+        public Box layNow(float w) {
+            if (root == null) return null;
+            box = lay(root, w, d, rtl); laidW = Math.round(w * d); animated = false; texts(root, box, rtl);
+            return box;
+        }
+        @Override protected void onMeasure(int ws, int hs) {
+            int w = MeasureSpec.getSize(ws);
+            if (root != null && w > 0 && laidW != w) layNow(w / d);
+            setMeasuredDimension(w, box == null ? 0 : (int) Math.ceil(box.h * d));
+        }
+        private void texts(N n, Box b, boolean dir) {
+            if (n.rtl != null) dir = n.rtl;
+            if (n.anim != null) animated = true;
+            if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
+            if (b.kids == null) return;
+            for (int i = 0; i < n.kids.size(); i++) texts(n.kids.get(i), b.kids.get(i), dir);
+        }
+        /** Where each node with an `id` (or a character slot) was put: CSS px from this view's top left. */
+        void places(JSONObject out) { if (root != null && box != null) places(root, box, 0, 0, out); }
+        private void places(N n, Box b, float x, float y, JSONObject out) {
+            x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
+            String key = n.id != null ? n.id : n.t == 'a' ? "slot:" + n.code : null;
+            if (key != null) { try { out.put(key, new JSONArray().put(x).put(y).put(b.w).put(b.h)); } catch (Exception ignored) { } }
+            if (b.kids == null) return;
+            for (int i = 0; i < n.kids.size(); i++) places(n.kids.get(i), b.kids.get(i), x, y, out);
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            if (root == null || box == null) return;
+            c.save(); c.scale(d, d); draw(c, root, box, 0, 0, 1f); c.restore();
+            if (animated) postInvalidateOnAnimation();
+        }
+        private void round(float x, float y, float w, float h, float[] r) {
+            path.reset(); rf.set(x, y, x + w, y + h);
+            float m = Math.min(w, h) / 2;
+            float a = Math.min(r[0], m), b = Math.min(r[1], m), cc = Math.min(r[2], m), dd = Math.min(r[3], m);
+            path.addRoundRect(rf, new float[] { a, a, b, b, cc, cc, dd, dd }, Path.Direction.CW);
+        }
+        private static int alpha(int c, float a) { return Color.argb(Math.round(Color.alpha(c) * a), Color.red(c), Color.green(c), Color.blue(c)); }
+        private void draw(Canvas c, N n, Box b, float x, float y, float a) {
+            x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
+            a *= n.op;
+            if (a < 0.01f) return;
+            int sc0 = c.save();
+            if (n.anim != null) {
+                float t = AnimationUtils.currentAnimationTimeMillis() / 1000f;
+                if (n.anim.equals("bob")) c.translate(0, (float) (-2.5 + 2.5 * Math.cos(t * Math.PI * 2 / 1.8)));
+                else if (n.anim.equals("pulse")) { float s = 1 + 0.04f * (float) Math.sin(t * Math.PI * 2 / 2.2); c.scale(s, s, x + b.w / 2, y + b.h / 2); }
+            }
+            boolean down = n == pressed;
+            if (n.t == 'b') {
+                float sink = down && n.hasEdge ? Math.max(0, n.edgeH - 2) : 0;
+                if (n.hasSh) { round(x, y, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(0xff000000, 0.004f)); paint.setShadowLayer(Math.max(0.1f, n.shB / 2), 0, n.shY, alpha(n.shC, a)); c.drawPath(path, paint); paint.clearShadowLayer(); }
+                if (n.hasEdge) { round(x, y + n.edgeH, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(n.edgeC, a)); c.drawPath(path, paint); }
+                y += sink;
+                if (n.hasBg || n.hasG) {
+                    round(x, y, b.w, b.h, n.r);
+                    if (n.hasG) {
+                        double ang = Math.toRadians(n.ga); float vx = (float) Math.sin(ang), vy = (float) -Math.cos(ang), L = Math.abs(b.w * vx) + Math.abs(b.h * vy);
+                        int[] cs = new int[n.gc.length]; for (int i = 0; i < cs.length; i++) cs[i] = alpha(n.gc[i], a);
+                        paint.setShader(new LinearGradient(x + b.w / 2 - vx * L / 2, y + b.h / 2 - vy * L / 2, x + b.w / 2 + vx * L / 2, y + b.h / 2 + vy * L / 2, cs, n.gp, Shader.TileMode.CLAMP));
+                    } else { paint.setShader(null); paint.setColor(alpha(n.bg, a)); }
+                    c.drawPath(path, paint);
+                    paint.setShader(null);
+                }
+                if (n.hasBd) { float h2 = n.bdw / 2; round(x + h2, y + h2, b.w - n.bdw, b.h - n.bdw, n.r); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(n.bdw); paint.setColor(alpha(n.bdc, a)); c.drawPath(path, paint); paint.setStyle(Paint.Style.FILL); }
+                if (down && !n.hasEdge && (n.hasBg || n.hasG)) { round(x, y, b.w, b.h, n.r); paint.setColor(0x14000000); c.drawPath(path, paint); }
+                int sc = c.save();
+                if (n.clip) { round(x, y, b.w, b.h, n.r); c.clipPath(path); }
+                if (down && !n.hasEdge && !n.hasBg && !n.hasG) c.scale(0.96f, 0.96f, x + b.w / 2, y + b.h / 2); // art pressed: a small squeeze
+                if (b.kids != null) for (int i = 0; i < n.kids.size(); i++) draw(c, n.kids.get(i), b.kids.get(i), x, y, a);
+                c.restoreToCount(sc);
+            } else if (n.t == 'x' && n.text != null) {
+                StaticLayout l = n.text;
+                c.translate(x, y);
+                for (int i = 0; i < l.getLineCount(); i++) {
+                    float lw = l.getLineWidth(i) / d;
+                    boolean right = n.textRtl;
+                    float start = right ? b.w - lw : 0, end = right ? 0 : b.w - lw;
+                    float lx = n.ta == 'c' ? (b.w - lw) / 2 : n.ta == 'e' ? end : start;
+                    float shift = lx - l.getLineLeft(i) / d;
+                    int s2 = c.save();
+                    c.clipRect(-2, l.getLineTop(i) / d - 2, b.w + 2, l.getLineBottom(i) / d + 4);
+                    c.translate(shift, 0);
+                    c.scale(1 / d, 1 / d);
+                    l.getPaint().setColor(n.c);
+                    l.getPaint().setAlpha(Math.round(Color.alpha(n.c) * a));
+                    l.draw(c);
+                    c.restoreToCount(s2);
+                }
+            } else if (n.t == 'i' && n.img != null) {
+                Bitmap bm = NativeUiPlugin.arts.get(n.img);
+                if (bm != null) { paint.setShader(null); paint.setAlpha(Math.round(255 * a)); rf.set(x, y, x + b.w, y + b.h); paint.setFilterBitmap(true); c.drawBitmap(bm, null, rf, paint); paint.setAlpha(255); }
+            }
+            c.restoreToCount(sc0);
+        }
+
+        /** The deepest node with a tap under (x, y) CSS px. */
+        private N hit(N n, Box b, float x, float y, float px, float py) {
+            x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
+            boolean in = px >= x && py >= y && px <= x + b.w && py <= y + b.h;
+            if (!in && (n.t != 'b' || !hasAbs(n))) return null;
+            if (b.kids != null) for (int i = n.kids.size() - 1; i >= 0; i--) { N r = hit(n.kids.get(i), b.kids.get(i), x, y, px, py); if (r != null) return r; }
+            return in && (n.tap != null || n.hold != null) ? n : null;
+        }
+        private static boolean hasAbs(N n) { for (N k : n.kids) if (k.abs != null) return true; return false; }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (root == null || box == null) return false;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    px0 = e.getX(); py0 = e.getY(); held = false;
+                    pressed = hit(root, box, 0, 0, e.getX() / d, e.getY() / d);
+                    if (pressed == null) return false;
+                    removeCallbacks(hold); postDelayed(hold, 450);
+                    invalidate();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (pressed != null && (Math.abs(e.getX() - px0) > 10 * d || Math.abs(e.getY() - py0) > 10 * d)) { pressed = null; removeCallbacks(hold); invalidate(); }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    removeCallbacks(hold);
+                    if (pressed != null && !held && pressed.tap != null) {
+                        final String t = pressed.tap;
+                        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                        postDelayed(() -> on.tap(t, false), 70); // the piece is seen rising again first
+                    }
+                    pressed = null; invalidate();
+                    return true;
+                default:
+                    removeCallbacks(hold); pressed = null; invalidate();
+                    return true;
+            }
+        }
+    }
+
+    static Bitmap decode(String b64) {
+        try { byte[] b = Base64.decode(b64, Base64.DEFAULT); return BitmapFactory.decodeByteArray(b, 0, b.length); } catch (Exception e) { return null; }
+    }
+}

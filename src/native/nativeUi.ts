@@ -111,7 +111,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
     let y = 0;
     flow.forEach((k, i) => {
       const al = k.self ?? n.al ?? 'x';
-      const fitKid = al !== 'x' || k.fit;
+      const fitKid = al !== 'x' || k.fit || !!n.fit; // (a box that fits its content stretches nothing)
       const s = lay(fitKid && k.t === 'b' ? { ...k, fit: true } : k, inner, m, rtl);
       if (!fitKid && k.t === 'b' && !k.w) s.w = inner;
       if (!fitKid && k.t === 'x' && !k.w) s.w = inner; // (text fills: its alignment places it)
@@ -249,7 +249,7 @@ interface Plugin {
   /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */
   hide(o: { sid: string }): Promise<{ y: number }>;
   gone(o: { sid: string }): Promise<void>;
-  addListener(ev: 'tap' | 'hold' | 'scroll', f: (e: { sid: string; i: number; y: number }) => void): Promise<{ remove: () => void }>;
+  addListener(ev: 'tap' | 'hold' | 'scroll', f: (e: { sid: string; a: string; tap: string; y: number }) => void): Promise<{ remove: () => void }>;
 }
 export const Ui = registerPlugin<Plugin>('NativeUi');
 export const uiOn = () => hasPlugin('NativeUi') && !(globalThis as { __noNativeUi?: boolean }).__noNativeUi;

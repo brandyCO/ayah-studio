@@ -291,6 +291,9 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   };
   const tabs = tabBar('read', { read: () => toggleBar(false) }, true);
   root.append(bar, area, sel.bar, tabs);
+  // The bars in the phone's own code (src/native/readerBars.ts): the page's own stay laid out underneath, unseen.
+  let stopBars: (() => void) | null = null, barsGone = false;
+  if (hasPlugin('NativeUi')) void import('../native/readerBars').then((m) => { if (!barsGone) stopBars = m.startReaderBars(bar, sel.bar); }).catch(() => {});
 
   ramadanCtx = { goToPage: (p) => { toggleBar(false); go(p); } };
   let readTimer = 0;
@@ -986,6 +989,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     clearTimeout(hintTimer);
     clearTimeout(resizeTimer);
     sel.destroy();
+    barsGone = true; stopBars?.();
     detachPlayer(); // the recitation carries on (the bar moves above the tab bar)
     if (mount === mounts) document.body.classList.remove('mushaf-mode', 'listening', 'tabs-up', 'mushaf-wide');
     window.removeEventListener('keydown', onKey);

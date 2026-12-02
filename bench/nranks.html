@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native ranks check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- Native Ranks (src/native/ranksUi.ts) drawn by the phone's stand-in (bench/nui-mock.ts) from a made-up league. ?rtl=1 -->
+<body><div id="app"></div><script type="module">
+await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito');
+if (new URLSearchParams(location.search).get('rtl')) document.documentElement.dir = 'rtl';
+const { mountRanksUi } = await import('/src/native/ranksUi.ts');
+const { tierEmblem } = await import('/src/ui/rankMoment.ts');
+const root = document.createElement('div');
+root.innerHTML = `<header class="rk-top"><button class="rk-info-btn">i</button><button class="rk-news-btn icon-btn"><svg viewBox="0 0 24 24" width="24" height="24"><rect x="4" y="5" width="16" height="14" rx="3" fill="none" stroke="#333" stroke-width="2"/></svg></button><button class="ib-bell"><svg viewBox="0 0 24 24" width="24" height="24"><path d="M6 17h12l-2-3V10a4 4 0 0 0-8 0v4z" fill="none" stroke="#333" stroke-width="2"/></svg><i class="ib-n">3</i></button></header>
+<div class="rk-tabs"><button class="tab">League</button><button class="tab">Friends</button><button class="tab">Global</button></div>
+<div class="rk-pane" data-v="league"><div class="rk-hero"><h2 class="rk-hero-title">Badr league</h2></div></div>`;
+document.getElementById('app').append(root);
+const names = ['Yusuf', 'Maryam', 'Bilal', 'Aisha', 'Omar', 'Khadija', 'You', 'Hamza', 'Zaynab', 'Ali', 'Sara', 'Idris', 'Huda', 'Musa', 'Layla'];
+const fig = '0000000000000a';
+const players = names.map((n, i) => ({ name: n, score: 900 - i * 55, me: n === 'You', pid: 'p' + i, xp: 4000 - i * 200, tier: 2, move: i % 4 === 1 ? 2 : i % 5 === 2 ? -1 : 0, avatar: i % 8, frame: 0, figure: i < 3 ? fig : null, flag: ['sa', 'eg', 'tr', 'id', 'pk'][i % 5] }));
+mountRanksUi(root, () => ({ status: { tier: 2, week: 640 }, league: { players, waiting: false }, view: 'league', ends: 'ends in 2 d 4 h', meNote: 'Bilal is 120 points ahead', zones: { up: 3, down: 3, downFrom: 8 }, danger: false }));
+window.__ready = true;
+</script></body></html>
