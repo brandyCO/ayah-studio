@@ -271,7 +271,7 @@ export function mountRanksUi(root: HTMLElement, state: () => RankState) {
   root.addEventListener('screen-shown', soon);
   root.addEventListener('screen-hidden', soon);
   let tapOff: { remove: () => void } | null = null;
-  void Ui.addListener('tap', (e) => { if (e.sid === sid) act(String((e as unknown as { tap?: string }).tap ?? e.i)); }).then((h) => { if (gone) h.remove(); else tapOff = h; });
+  void Ui.addListener('tap', (e) => { if (e.sid === sid) act(String(e.tap ?? e.a)); }).then((h) => { if (gone) h.remove(); else tapOff = h; });
   soon();
   return () => {
     gone = true;

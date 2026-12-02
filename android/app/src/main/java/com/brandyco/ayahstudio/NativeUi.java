@@ -236,9 +236,20 @@ public final class NativeUi {
             }
             chh = y;
             if (!n.fit) cw = inner;
+            else for (int i = 0; i < flow.size(); i++) { /* a fitting column places its children against its own width */
+                N k = flow.get(i); Box b = boxes.get(i);
+                char al = k.self != '\0' ? k.self : n.al != '\0' ? n.al : 'x';
+                b.x = al == 'c' ? (cw - b.w) / 2 : al == 'e' ? cw - b.w : 0;
+            }
         }
         float w = n.w != null ? n.w : n.fit ? cw + p[1] + p[3] : W;
         float h = Math.max(n.h != null ? n.h : chh + p[0] + p[2], n.minH);
+        float extra = n.h == null ? h - (chh + p[0] + p[2]) : 0;
+        if (extra > 0.5f) for (int i = 0; i < boxes.size(); i++) { /* room a minimum height adds */
+            N k = flow.get(i);
+            char c = n.d == 'r' ? (k.self != '\0' ? k.self : n.al != '\0' ? n.al : 'c') : n.jc;
+            boxes.get(i).y += c == 'c' ? extra / 2 : c == 'e' ? extra : 0;
+        }
         for (Box b : boxes) { b.x += p[3]; b.y += p[0]; }
         if (rtl) for (Box b : boxes) b.x = w - b.x - b.w;
         List<Box> over = new ArrayList<>();
@@ -329,7 +340,7 @@ public final class NativeUi {
             boolean down = n == pressed;
             if (n.t == 'b') {
                 float sink = down && n.hasEdge ? Math.max(0, n.edgeH - 2) : 0;
-                if (n.hasSh) { round(x, y, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(0xff000000, 0.004f)); paint.setShadowLayer(Math.max(0.1f, n.shB / 2), 0, n.shY, alpha(n.shC, a)); c.drawPath(path, paint); paint.clearShadowLayer(); }
+                if (n.hasSh) { round(x, y, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(0xff000000, 0.004f)); paint.setShadowLayer(Math.max(0.1f, n.shB / 2), 0, n.shY, alpha(Color.alpha(n.shC) == 255 ? (n.shC & 0x00ffffff) | 0xfe000000 : n.shC, a)); /* a see-through shadow colour keeps its own alpha, not the paint's */ c.drawPath(path, paint); paint.clearShadowLayer(); }
                 if (n.hasEdge) { round(x, y + n.edgeH, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(n.edgeC, a)); c.drawPath(path, paint); }
                 y += sink;
                 if (n.hasBg || n.hasG) {

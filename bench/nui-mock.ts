@@ -8,7 +8,7 @@ const surf = new Map<string, { wrap: HTMLElement; o: any }>();
 const cx = document.createElement('canvas').getContext('2d')!;
 const m = canvasMeasure(cx);
 function render(sid: string, o: any) {
-  const rtl = document.documentElement.dir === 'rtl';
+  const rtl = o.rtl ?? surf.get(sid)?.o.rtl ?? document.documentElement.dir === 'rtl';
   let s = surf.get(sid);
   if (!s) {
     const wrap = document.createElement('div');
@@ -16,7 +16,10 @@ function render(sid: string, o: any) {
     document.body.append(wrap);
     s = { wrap, o }; surf.set(sid, s);
   }
-  s.o = o;
+  s.o = { ...s.o, ...o };
+  o = s.o;
+  // where the surface sits (a whole screen by default), drawn over the page like the phone does
+  s.wrap.style.cssText = `position:fixed;left:${o.x ?? 0}px;top:${o.y ?? 0}px;width:${o.w || innerWidth}px;height:${o.h || innerHeight}px;z-index:${50 + (o.z ?? 0)};overflow-y:${o.scroll ? 'auto' : 'hidden'}`;
   const W = o.w || innerWidth;
   const tb = o.top ? lay(o.top, W, m, rtl) : null;
   const bb = lay(o.body, W, m, rtl);
@@ -25,8 +28,11 @@ function render(sid: string, o: any) {
   find(o.body, bb, 0, 0);
   const d = 2;
   const cv = (b: Box, n: N) => { const c = document.createElement('canvas'); c.width = W * d; c.height = Math.ceil(b.h * d); c.style.cssText = `width:${W}px;height:${b.h}px;display:block`; const g = c.getContext('2d')!; g.scale(d, d); mockDraw(g, n, b, 0, 0, imgs as any, rtl); return c; };
-  s.wrap.style.background = cssC(o.bg ?? '#ffffffff');
-  const y = s.wrap.scrollTop;
+  s.wrap.style.background = o.bg ? cssC(o.bg) : 'transparent';
+  if (o.grad) s.wrap.style.backgroundImage = `linear-gradient(${o.grad.stops.map(([f, c]: [number, string]) => `${cssC(c)} ${o.grad.y0 + f * (o.grad.y1 - o.grad.y0)}px`).join(',')})`;
+  if (o.grad) { s.wrap.style.backgroundSize = `100% ${bb.h}px`; s.wrap.style.backgroundAttachment = 'local'; }
+  const y = o.at != null ? o.at : s.wrap.scrollTop;
+  delete o.at;
   s.wrap.replaceChildren();
   if (tb) { const t = cv(tb, o.top); t.style.position = 'sticky'; t.style.top = '0'; t.style.zIndex = '2'; t.onclick = (e) => tap(sid, o.top, tb, e.offsetX, e.offsetY); s.wrap.append(t); }
   const bc = cv(bb, o.body); bc.onclick = (e) => tap(sid, o.body, bb, e.offsetX, e.offsetY); s.wrap.append(bc);
