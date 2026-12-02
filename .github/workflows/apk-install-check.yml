@@ -1,0 +1,36 @@
+name: APK install check
+# Temporary (2026-12-02): taps through to Google sign-in on an emulator to catch the renderer crash Marwan hit.
+on:
+  push:
+    branches: [claude/apk-install-check]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh run download 46826614206 -R "$GITHUB_REPOSITORY" -n ayah-studio-apk -D new && mv new/*.apk new/ayah-studio.apk
+          ls -l new
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash scripts/signin-probe.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: "*.png"
