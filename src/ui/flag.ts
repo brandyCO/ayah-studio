@@ -4,6 +4,7 @@
 // languages work without translating ~250 names. The list is ISO 3166-1 (the server checks the same list).
 import { h, haptic, toast } from './dom';
 import { locale } from '../i18n';
+import { kitOn } from '../native';
 
 export const COUNTRIES = ('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR '
   + 'CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU '
@@ -43,6 +44,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCas
  *  `labels` are the interface lines (from the friends strings); `save` gets the code picked (empty = none). */
 export function pickFlag(current: string, labels: { title: string; sub: string; none: string; search: string },
   save: (code: string) => Promise<void>): void {
+  if (kitOn()) { void import('../native/screens/social').then((m) => m.flagPickerNative(current, labels, save)); return; }
   const all = COUNTRIES.map((c) => ({ c, n: countryName(c) })).sort((a, b) => a.n.localeCompare(b.n, locale()));
   const region = phoneRegion();
   const list = h('div', { class: 'flag-list', role: 'listbox', 'aria-label': labels.title });

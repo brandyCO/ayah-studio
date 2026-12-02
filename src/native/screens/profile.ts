@@ -48,7 +48,8 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   if (fw) main.push(row({ gap: 20 },
     colN({ fit: true, tap: o.guest ? undefined : tp.on(() => void import('../../ui/friends').then((m) => m.openFollowList(pid, 'followers', name, () => {}))) },
       tx(num(fw.followers), 18, L.text, { wt: 900 }), tx(ft('fr.followers'), 12, L.muted, { wt: 700 })),
-    colN({ fit: true }, tx(num(fw.following), 18, L.text, { wt: 900 }), tx(ft('fr.followingN'), 12, L.muted, { wt: 700 })),
+    colN({ fit: true, tap: o.guest ? undefined : tp.on(() => void import('../../ui/friends').then((m) => m.openFollowList(pid, 'following', name, () => {}))) },
+      tx(num(fw.following), 18, L.text, { wt: 900 }), tx(ft('fr.followingN'), 12, L.muted, { wt: 700 })),
     !o.mine && fw.back ? row({ p: [3, 10, 3, 10], r: 99, bg: L.soft, fit: true }, tx(ft('fr.followsYou'), 12, L.muted, { wt: 800 })) : null));
   if (p.xp != null) {
     const { level, p: f, need } = levelProgress(p.xp);
@@ -70,7 +71,8 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
     else if (p.relation === 'asked') acts.push(chip(L, ft('fr.accept'), go({ ...p, relation: 'friend' }, () => answerFriend(pid, true), () => toast(ft('fr.joined'))), true),
       chip(L, ft('fr.decline'), go({ ...p, relation: 'none' }, () => answerFriend(pid, false))));
     else if (p.relation === 'friend') acts.push(row({ p: [7, 12, 7, 12], r: 99, bg: alpha(L.accent, 0.14), fit: true }, tx(`✓ ${ft('fr.friends')}`, 14, L.accent, { wt: 900 })),
-      chip(L, ft('fr.gift'), tp.on(() => void import('../../ui/giftSend').then((m) => m.openGiftSheet(pid, name)))));
+      chip(L, ft('fr.gift'), tp.on(() => void import('../../ui/giftSend').then((m) => m.openGiftSheet(pid, name)))),
+      chip(L, `⚔ ${(await import('../../i18n/challenges')).clt('cl.challenge')}`, tp.on(() => void import('./social').then((m) => m.challengePickerNative({ pid, name }, o.refresh)))));
     if (acts.length) main.push(row({ gap: 8, wrap: true }, ...acts));
   }
   out.push(card(L, { k: 'main' }, ...main));
@@ -197,7 +199,12 @@ export function openNativeProfile(r: Row, onChange: () => void = () => {}) {
   const build = async (tp: Taps, L: Look): Promise<Built> => {
     const back = await iconArt('back', 24, L.text);
     const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg }, iconBtn(back, tp.on(close), t('common.close')),
-      tx(r.me ? ft('fr.mine') : p.name ?? rt('rk.private'), 20, L.text, { wt: 900, grow: 1, ln: 1 }));
+      tx(r.me ? ft('fr.mine') : p.name ?? rt('rk.private'), 20, L.text, { wt: 900, grow: 1, ln: 1 }),
+      r.me ? null : row({ w: 42, h: 42, r: 21, jc: 'c', al: 'c', tap: tp.on(() => void import('./social').then((m) => m.playerMenuNative({
+        pid, name: p.name ?? null, friend: p.relation === 'friend', blocked: !!p.blocked,
+        onChange: () => { onChange(); void refresh(); },
+        onBlocked: () => { p = { ...p, blocked: true }; scr.paint(); onChange(); },
+      }))), label: ft('fr.more') }, tx('⋯', 22, L.text, { wt: 900 })));
     const kids = p.blocked ? [card(L, { k: 'blocked' }, tx(ft('fr.blocked'), 15, L.muted, { wt: 700 }))]
       : await profileKids(tp, L, p, { mine: !!r.me, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); } });
     return { top, body: colN({ gap: 14, p: [6, 16, 60, 16] }, ...kids) };

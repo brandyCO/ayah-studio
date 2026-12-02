@@ -5,6 +5,7 @@
 //  - The weekly rival (opt-in) lives on Ranks: a player of your tier who does about as much as you, the week's XP +
 //    dhikr / adhkar points under a pace limit + two duel quests a day, the same for both. Never on Me (owner: Me is full).
 import { account } from '../cloud/auth';
+import { kitOn } from '../native';
 import { icon } from './icons';
 import { clt, type ChallengeKey } from '../i18n/challenges';
 import {
@@ -43,6 +44,7 @@ export const TEAM_GOAL: Record<ChallengeKind, number> = { read: 1400, pages: 70,
 
 /** "Challenge Yusuf": a race or a team quest, then the good deed; it is sent straight to them. */
 export function openChallengePicker(friend: { pid: string; name: string }, after?: () => void) {
+  if (kitOn()) { void import('../native/screens/social').then((m) => m.challengePickerNative(friend, after)); return; }
   let team = false;
   const sub = h('p', { class: 'muted small' });
   const kinds = h('div', { class: 'cl-kinds' });
