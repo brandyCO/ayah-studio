@@ -5,7 +5,7 @@
 // and goes out when the app is online again. The owner reads them in the Supabase dashboard.
 import { SUPABASE_KEY, SUPABASE_URL } from '../cloud/config';
 import { installId } from '../net';
-import { isNative, platform } from '../native';
+import { isNative, kitOn, platform } from '../native';
 import { t } from '../i18n';
 import { h, toast } from './dom';
 
@@ -14,7 +14,7 @@ export type ReportKind = 'start' | 'highlight' | 'voice' | 'skip' | 'cut' | 'tex
 export type ReportContext = Record<string, string | number | boolean | null | undefined>;
 
 /** `only`: shown only when the sheet opens on it (Follow my voice's check screen). */
-const KINDS: { id: ReportKind; listen?: boolean; only?: boolean }[] = [
+export const KINDS: { id: ReportKind; listen?: boolean; only?: boolean }[] = [
   { id: 'start', listen: true }, { id: 'highlight', listen: true }, { id: 'skip', listen: true }, { id: 'voice', listen: true },
   { id: 'cut', listen: true }, { id: 'text' }, { id: 'reel' }, { id: 'app' }, { id: 'other' }, { id: 'follow', only: true },
 ];
@@ -63,7 +63,17 @@ export async function sendReport(kind: ReportKind, note: string, context: Report
 }
 
 /** The sheet: what went wrong (chips), an optional note, and what will be sent with it. */
+/** Sends a report from the sheet (what was going on added); offline it waits. True when it went out now. */
+export async function submitReport(kind: ReportKind, note: string, context: ReportContext): Promise<boolean> {
+  const clean: ReportContext = {};
+  for (const [k, v] of Object.entries({ ...base(), ...context })) if (v !== undefined) clean[k] = v;
+  if (await post(kind, note.trim().slice(0, 500), clean)) return true;
+  writeQueue([...readQueue(), { kind, note: note.trim().slice(0, 500), context: clean }]);
+  return false;
+}
+
 export function openReport(context: ReportContext = {}, opts: { listening?: boolean; summary?: string; kind?: ReportKind } = {}) {
+  if (kitOn()) { void import('../native/screens/dialogs').then((m) => m.openReportNative(context, opts)); return; }
   let kind: ReportKind | null = opts.kind ?? null;
   const send = h('button', { class: 'primary brand-btn', disabled: !kind }, t('rp.send')) as HTMLButtonElement;
   const chips = h('div', { class: 'chips rp-kinds', role: 'radiogroup', 'aria-label': t('rp.what') },

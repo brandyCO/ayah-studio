@@ -229,16 +229,8 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     await item('rep', 'flag', t('set.report'), later(() => import('../../ui/report').then((m) => m.openReport()))))) };
 }
 
-/** Choosing a city needs a text box, which the native kit does not have yet: the city search opens as a sheet. */
-function openCity() {
-  void import('../../ui/citySearch').then((m) => {
-    const d = h('dialog', { class: 'sheet' }, h('div', { class: 'sheet-head' }, h('h2', {}, t('pr.city')),
-      h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')), m.citySearch()) as HTMLDialogElement;
-    d.addEventListener('close', () => d.remove());
-    document.body.append(d);
-    d.showModal();
-  });
-}
+/** Prayer times by city: the kit's own page with a text field. */
+const openCity = () => void import('./dialogs').then((m) => m.openCityNative());
 
 export function mountSettings(root: HTMLElement, at?: string): () => void {
   const sub = at === 'pa' ? 'prayer' : PAGES.includes(at as Page) ? at as Page : null;

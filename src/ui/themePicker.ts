@@ -3,6 +3,7 @@
 // is the last step of the first-launch welcome (src/ui/welcome.ts).
 import { h, haptic, toast } from './dom';
 import { t, tOr } from '../i18n';
+import { kitOn } from '../native';
 import { THEMES, rgba, setTheme, themeId } from './theme';
 
 /** The live preview and the grid of themes. */
@@ -35,6 +36,7 @@ export function themeChooser(quiet = false): HTMLElement[] {
 }
 
 export function openThemePicker() {
+  if (kitOn()) { void import('../native/screens/dialogs').then((m) => m.openThemeNative()); return; }
   const d = h('dialog', { class: 'sheet bottom theme-sheet' });
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });

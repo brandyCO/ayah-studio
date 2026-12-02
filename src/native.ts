@@ -14,6 +14,8 @@ export const platform = () => Capacitor.getPlatform();
 /** Whether this app build has one of our own native plugins (the iPhone has no widgets, Play font pack or
  *  Android media service; those parts hide or skip themselves). */
 export const hasPlugin = (name: string) => isNative() && Capacitor.isPluginAvailable(name);
+/** Screens drawn by the phone's own kit (or a bench's stand-in for it). */
+export const kitOn = () => hasPlugin('NativeUi') || !!(globalThis as { __nui?: unknown }).__nui;
 
 /** Our own small native plugin (android/…/MediaScanPlugin.java): adds a written file to the gallery now. */
 const MediaScan = registerPlugin<{ scan(o: { path: string; mime: string }): Promise<void> }>('MediaScan');

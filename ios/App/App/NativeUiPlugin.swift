@@ -3,6 +3,7 @@ import QuartzCore
 import CoreText
 import WebKit
 import Capacitor
+import PhotosUI
 
 // The one native screen kit on the iPhone (owner 2026-12-02: "we are heading in the Duolingo direction", "even scrolling
 // screens, any screen"): the same as Android's NativeUi.java / NativeUiPlugin.java, line for line where it lays out.
@@ -511,6 +512,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         CAPPluginMethod(name: "gone", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "field", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fieldGone", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pickImage", returnType: CAPPluginReturnPromise),
     ]
     static weak var current: NativeUiPlugin?
     static var arts: [String: CGImage] = [:]
@@ -520,7 +522,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         var body: UiKitView?, top: UiKitView?, dock: UiKitView?
         var topH: CGFloat = 0, dockB: CGFloat = 0, h: CGFloat = 0, w: CGFloat = 0, y0: CGFloat = 0
         var scroll = false, doc = true, lastScroll: CFTimeInterval = 0
-        var fields: [String: UiField] = [:]
+        var fields: [String: UIView] = [:]
         init(_ s: String) { sid = s }
     }
     private var surfs: [String: Surf] = [:]
@@ -743,27 +745,64 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         let o = call.options as? [String: Any] ?? [:]
         DispatchQueue.main.async {
             guard let s = self.surfs[sid] else { call.reject("no surface"); return }
-            let f: UiField
-            if let old = s.fields[fid] { f = old } else {
-                f = UiField(frame: .zero)
-                f.onEdit = { [weak self] v, submit in self?.notifyListeners("field", data: ["sid": sid, "fid": fid, "value": v, "submit": submit]) }
+            let multi = num(o["lines"], 1) > 1
+            let f: UIView
+            if let old = s.fields[fid], (old is UiArea) == multi { f = old } else {
+                s.fields.removeValue(forKey: fid)?.removeFromSuperview()
+                let edit: (String, Bool) -> Void = { [weak self] v, submit in self?.notifyListeners("field", data: ["sid": sid, "fid": fid, "value": v, "submit": submit]) }
+                if multi { let a = UiArea(frame: .zero); a.onEdit = edit; f = a } else { let t = UiField(frame: .zero); t.onEdit = edit; f = t }
                 s.fields[fid] = f
                 ((s.sv as UIView?) ?? s.root).addSubview(f)
             }
             let z = num(o["z"], 16)
-            f.font = UIFont.systemFont(ofSize: z, weight: .semibold)
-            f.textColor = UIColor(cgColor: stageColor(o["c"] as? String ?? "#ff1f2a37", .black))
+            let font = UIFont.systemFont(ofSize: z, weight: .semibold)
+            let tc = UIColor(cgColor: stageColor(o["c"] as? String ?? "#ff1f2a37", .black))
             let hc = UIColor(cgColor: stageColor(o["hc"] as? String ?? "#ff8a8f98", .gray))
-            f.attributedPlaceholder = NSAttributedString(string: o["hint"] as? String ?? "", attributes: [.foregroundColor: hc])
-            f.keyboardType = (o["num"] as? Bool) == true ? .numberPad : .default
-            let enter = o["enter"] as? String ?? "done"
-            f.returnKeyType = enter == "search" ? .search : enter == "go" ? .go : .done
-            if let r = o["rtl"] as? Bool { f.textAlignment = r ? .right : .left } else { f.textAlignment = .natural }
-            if let v = o["value"] as? String, v != (f.text ?? "") { f.text = v }
+            let hint = o["hint"] as? String ?? ""
+            let kb: UIKeyboardType = (o["num"] as? Bool) == true ? .numberPad : (o["email"] as? Bool) == true ? .emailAddress : .default
+            let align: NSTextAlignment = (o["rtl"] as? Bool).map { $0 ? .right : .left } ?? .natural
+            if let a = f as? UiArea {
+                a.font = font; a.textColor = tc; a.hint.font = font; a.hint.textColor = hc; a.hint.text = hint
+                a.keyboardType = kb; a.textAlignment = align; a.hint.textAlignment = align
+                if let v = o["value"] as? String, v != a.text { a.text = v }
+                a.hint.isHidden = !a.text.isEmpty
+            } else if let t = f as? UiField {
+                t.font = font; t.textColor = tc
+                t.attributedPlaceholder = NSAttributedString(string: hint, attributes: [.foregroundColor: hc])
+                t.keyboardType = kb
+                if (o["email"] as? Bool) == true { t.autocapitalizationType = .none }
+                let enter = o["enter"] as? String ?? "done"
+                t.returnKeyType = enter == "search" ? .search : enter == "go" ? .go : .done
+                t.textAlignment = align
+                if let v = o["value"] as? String, v != (t.text ?? "") { t.text = v }
+            }
             f.frame = CGRect(x: num(o["x"]), y: num(o["y"]), width: num(o["w"], 100), height: num(o["h"], 40))
             f.layer.zPosition = 6
-            if (o["focus"] as? Bool) == true { f.becomeFirstResponder() }
+            if (o["focus"] as? Bool) == true { _ = f.becomeFirstResponder() }
             call.resolve()
+        }
+    }
+    /// A picture from the photo library (a screenshot for feedback), shrunk to `max` px (1600) on its long side as
+    /// JPEG and told back as base64 (`b64`); nothing when the person cancels.
+    private var picking: (CAPPluginCall, ImagePick)?
+    @objc func pickImage(_ call: CAPPluginCall) {
+        let max = CGFloat(call.getInt("max") ?? 1600)
+        DispatchQueue.main.async {
+            var cfg = PHPickerConfiguration(); cfg.filter = .images; cfg.selectionLimit = 1
+            let vc = PHPickerViewController(configuration: cfg)
+            let pick = ImagePick { [weak self] img in
+                self?.picking = nil
+                guard let img = img else { call.resolve([:]); return }
+                let k = min(1, max / Swift.max(img.size.width, img.size.height))
+                let size = CGSize(width: (img.size.width * k).rounded(), height: (img.size.height * k).rounded())
+                let f = UIGraphicsImageRendererFormat(); f.scale = 1
+                let out = UIGraphicsImageRenderer(size: size, format: f).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+                guard let data = out.jpegData(compressionQuality: 0.82) else { call.reject("no image"); return }
+                call.resolve(["b64": data.base64EncodedString(), "w": size.width, "h": size.height])
+            }
+            vc.delegate = pick
+            self.picking = (call, pick)
+            self.bridge?.viewController?.present(vc, animated: true)
         }
     }
     @objc func fieldGone(_ call: CAPPluginCall) {
@@ -800,4 +839,30 @@ final class UiField: UITextField, UITextFieldDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     @objc private func changed() { onEdit?(text ?? "", false) }
     func textFieldShouldReturn(_ textField: UITextField) -> Bool { onEdit?(text ?? "", true); return true }
+}
+
+/// The kit's field of several lines (`lines` > 1): a text view with its hint drawn under the text while empty.
+final class UiArea: UITextView, UITextViewDelegate {
+    var onEdit: ((String, Bool) -> Void)?
+    let hint = UILabel()
+    override init(frame: CGRect, textContainer: NSTextContainer?) {
+        super.init(frame: frame, textContainer: textContainer)
+        backgroundColor = .clear; autocorrectionType = .default; delegate = self
+        textContainerInset = .zero; textContainer?.lineFragmentPadding = 0
+        hint.numberOfLines = 0; addSubview(hint)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override func layoutSubviews() { super.layoutSubviews(); hint.frame = CGRect(x: 0, y: 0, width: bounds.width, height: hint.sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height) }
+    func textViewDidChange(_ textView: UITextView) { hint.isHidden = !text.isEmpty; onEdit?(text, false) }
+}
+
+/// The photo picker's answer: the picture chosen (loaded as an image) or nil.
+final class ImagePick: NSObject, PHPickerViewControllerDelegate {
+    let done: (UIImage?) -> Void
+    init(_ done: @escaping (UIImage?) -> Void) { self.done = done }
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let p = results.first?.itemProvider, p.canLoadObject(ofClass: UIImage.self) else { done(nil); return }
+        p.loadObject(ofClass: UIImage.self) { o, _ in DispatchQueue.main.async { self.done(o as? UIImage) } }
+    }
 }

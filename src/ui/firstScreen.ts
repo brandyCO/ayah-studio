@@ -21,6 +21,7 @@ import { flame } from './flame';
 import { icon } from './icons';
 import { noor, popIn, reduced, rise, squash, stagger } from './juice';
 import { sfx } from './sfx';
+import { hasPlugin } from '../native';
 
 const FLAG = 'fsSignIn';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -70,6 +71,18 @@ export function openFirstScreen(done: () => void) {
   // Loaded while the first screen is read, so Get started opens it at once.
   setTimeout(() => void import('./onboard').then((m) => m.warmOnboarding()).catch(() => {}), 900);
   if (haveBtn) haveBtn.onclick = () => { haptic(10); sfx.tick(); showSignIn(); };
+  /** Signs in from the first screen (the web's buttons and the phone's); welcome back once signed in. */
+  async function doSignIn(how: SignInWith) {
+    set(FLAG, '1'); // the web leaves for Google here and comes back signed in
+    try {
+      await signIn(how);
+      if (account()) { done(); close(() => void welcomeBack()); }
+    } catch (err) {
+      set(FLAG, null);
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/cancel|1001/i.test(msg)) toast(t('acc.signInFailed', { msg: errMsg(err) }));
+    }
+  }
   langBtn.onclick = () => { haptic(8); pickLanguage(d); };
 
   /** The two buttons give way to the sign-in buttons (Apple first in the iPhone app, then Google). */
@@ -77,15 +90,7 @@ export function openFirstScreen(done: () => void) {
     const btn = (how: SignInWith) => h('button', { class: `fs1-btn fs1-sign ${how}`, onclick: async (e: Event) => {
       const b = e.currentTarget as HTMLButtonElement;
       b.disabled = true;
-      set(FLAG, '1'); // the web leaves for Google here and comes back signed in
-      try {
-        await signIn(how);
-        if (account()) { done(); close(() => void welcomeBack()); }
-      } catch (err) {
-        set(FLAG, null);
-        const msg = err instanceof Error ? err.message : String(err);
-        if (!/cancel|1001/i.test(msg)) toast(t('acc.signInFailed', { msg: errMsg(err) }));
-      } finally { b.disabled = false; }
+      try { await doSignIn(how); } finally { b.disabled = false; }
     } }, how === 'apple' ? appleLogo() : googleG(), t(how === 'apple' ? 'acc.apple' : 'acc.google'));
     const back = h('button', { class: 'fs1-link', onclick: () => { haptic(8); swap(foot, [startBtn, haveBtn]); tag.textContent = fe('fw.tagline'); } }, t('common.back'));
     tag.textContent = fe('fw.signText');
@@ -105,6 +110,17 @@ export function openFirstScreen(done: () => void) {
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();
+  if (hasPlugin('NativeUi')) {
+    // The phone draws it from these facts (native/screens/firstScreen.ts); the dialog only holds the page's place.
+    d.classList.add('nui-own');
+    d.replaceChildren();
+    void import('../native/screens/firstScreen').then((m) => {
+      const off = m.mountFirst(d, { start: () => startBtn.click(), signIn: doSignIn, hero: () => hero(h('span')), googleG });
+      d.addEventListener('close', off, { once: true });
+    });
+    coverWhileOpen(d, 0);
+    return;
+  }
   // Opaque violet from its first frame: the mushaf behind it is skipped at once (it used to be styled and laid out for
   // another 0.4 s while the character sprang up, which made the opening stutter on a slow phone, owner 2026-11-30).
   coverWhileOpen(d, 0);
@@ -121,6 +137,7 @@ export function openFirstScreen(done: () => void) {
 }
 
 /** The app icon come to life: the white ayah marker with the gold Light star, the character standing in front. */
+export const heroForBench = () => hero(h("span"));
 function hero(body: HTMLElement): HTMLElement {
   const box = h('span', { class: 'fs1-hero' });
   const rose = (r: number, c = 256) => {
