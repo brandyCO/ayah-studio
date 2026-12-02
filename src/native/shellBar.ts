@@ -138,7 +138,10 @@ async function sync() {
 }
 
 let queued = false, mo: MutationObserver | null = null, tick = 0;
-function queue() { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; void sync(); }); }
+// Looked at just after a frame is drawn (its layout is then clean, so the reads cost nothing), never inside one:
+// during a screen change, reading the layout in the frame forced it again on every change of class (~260 ms over a
+// slide into Goals at 6× CPU).
+function queue() { if (queued) return; queued = true; requestAnimationFrame(() => setTimeout(() => { queued = false; void sync(); }, 0)); }
 function stop() {
   mo?.disconnect(); mo = null; clearInterval(tick);
   live = false; call('barOff', {}); show(false);

@@ -139,12 +139,21 @@ export function hifzToday(opts: HifzTodayOpts = {}): HTMLElement {
   };
   void paint().then(maybeAsk);
   // Existing learners (owner 2026-11-30): the goal's questions once, the first time Goals is on screen.
+  // It waits until Goals has settled on screen for a moment and the phone is quiet (the slide into Goals, after the
+  // onboarding or a tab tap, never shares its frames with building the goal's page).
+  let onScreenAt = 0;
   function maybeAsk() {
     if (hifzAsked() || !card.isConnected) return;
     const scr = card.closest('.screen-kept, .screen-warm');
-    if (scr || document.hidden || document.querySelector('dialog[open], .cel, .rw, .ul, .gd')) { setTimeout(maybeAsk, 1500); return; }
-    markHifzAsked();
-    void openHifzGoal(true);
+    if (scr || document.hidden || document.querySelector('dialog[open], .cel, .rw, .ul, .gd')) { onScreenAt = 0; setTimeout(maybeAsk, 1500); return; }
+    if (!onScreenAt) onScreenAt = performance.now();
+    if (performance.now() - onScreenAt < 1200) { setTimeout(maybeAsk, 400); return; }
+    const go = () => {
+      if (hifzAsked() || !card.isConnected || card.closest('.screen-kept, .screen-warm') || document.querySelector('dialog[open], .cel, .rw, .ul, .gd')) { onScreenAt = 0; if (!hifzAsked() && card.isConnected) setTimeout(maybeAsk, 1500); return; }
+      markHifzAsked();
+      void openHifzGoal(true);
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 200);
   }
   // Repainted while on screen; once the card has left the page for good, it stops listening.
   const EVS = ['journey-changed', 'garden-changed', 'goals-changed'];
