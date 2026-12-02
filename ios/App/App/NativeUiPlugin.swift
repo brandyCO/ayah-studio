@@ -644,7 +644,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             var keepY: CGFloat = -1
             if let old = self.surfs[sid] { s = old; keepY = old.sv?.contentOffset.y ?? -1 } else { s = Surf(sid); self.surfs[sid] = s; self.order.append(sid) }
             let inset = w.scrollView.adjustedContentInset.top
-            let x = num(o["x"]), y = num(o["y"]), ww = num(o["w"], w.bounds.width), hh = num(o["h"], w.bounds.height - inset)
+            let x = num(o["x"]), y = num(o["y"]), ww = num(o["w"], w.bounds.width), hh = num(o["h"], 0) > 0 ? num(o["h"]) : w.bounds.height - inset /* 0 = the whole page (a screen) */
             s.scroll = (o["scroll"] as? Bool) ?? false; s.doc = (o["doc"] as? Bool) ?? true; s.h = hh; s.w = ww; s.dockB = num(o["dockB"])
             s.y0 = inset + y
             s.root.layer.removeAllAnimations()
@@ -673,8 +673,8 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         DispatchQueue.main.async {
             guard let s = self.surfs[sid] else { call.reject("not shown"); return }
             if let ww = o["w"] { s.w = num(ww) }
-            if let hh = o["h"] { s.h = num(hh) }
-            if o["w"] != nil || o["h"] != nil, s.root.frame.size != CGSize(width: s.w, height: s.h) { s.root.frame.size = CGSize(width: s.w, height: s.h) } // a bar whose content grew takes its new size
+            if let hh = o["h"], num(hh) > 0 { s.h = num(hh) } // 0 = a screen keeps the page's height
+            if o["w"] != nil || num(o["h"], 0) > 0, s.root.frame.size != CGSize(width: s.w, height: s.h) { s.root.frame.size = CGSize(width: s.w, height: s.h) } // a bar whose content grew takes its new size
             let body = NativeUiPlugin.tree(o, "body"), top = NativeUiPlugin.tree(o, "top"), dock = NativeUiPlugin.tree(o, "dock")
             if slide != 0, let old = s.body, let holder = old.superview, let b = body {
                 // The next card comes in from the end side (start side for -1) while the old one leaves.

@@ -249,7 +249,7 @@ public class NativeUiPlugin extends Plugin {
                         parent.addView(s.root, at);
                     } else parent.addView(s.root);
                 }
-                double x = o.optDouble("x", 0), y = o.optDouble("y", 0), w = o.optDouble("w", wv.getWidth() / dpr), h = o.optDouble("h", wv.getHeight() / dpr);
+                double x = o.optDouble("x", 0), y = o.optDouble("y", 0), w = o.optDouble("w", wv.getWidth() / dpr), h0 = o.optDouble("h", 0), h = h0 > 0 ? h0 : wv.getHeight() / dpr; // 0 = the whole page (a screen)
                 s.scroll = scrolls; s.h = (float) h; s.dockB = (float) o.optDouble("dockB", 0);
                 s.root.setZ(scrolls ? 0 : (float) o.optDouble("z", 2)); s.root.setAlpha(1f); s.root.setVisibility(View.VISIBLE);
                 s.root.setTranslationX(0); s.root.setTranslationY(0);
@@ -273,7 +273,7 @@ public class NativeUiPlugin extends Plugin {
             if (s == null || wv == null) { call.reject("not shown"); return; }
             double w = o.optDouble("w", s.root.getWidth() / dpr);
             if (o.has("h") || o.has("w")) { // a bar whose content grew (or shrank) takes its new size
-                if (o.has("h")) s.h = (float) o.optDouble("h", s.h);
+                if (o.has("h") && o.optDouble("h", 0) > 0) s.h = (float) o.optDouble("h", s.h); // 0 = a screen keeps the page's height
                 ViewGroup.LayoutParams rp = s.root.getLayoutParams();
                 if (rp != null && (rp.width != px(w, dpr) || rp.height != px(s.h, dpr))) { rp.width = px(w, dpr); rp.height = px(s.h, dpr); s.root.setLayoutParams(rp); }
             }
