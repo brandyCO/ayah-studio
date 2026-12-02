@@ -280,6 +280,12 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
 
   ramadanCtx = { goToPage: (p) => { toggleBar(false); go(p); } };
   let readTimer = 0;
+  // Nobody is reading while the page is covered: the onboarding, the guided tour, a full-page sheet or a modal dialog.
+  // (Marwan 2026-12-02: the page counted behind the onboarding, so the tour's Goals stop played a streak he never earned.)
+  const covered = () => {
+    if (document.body.classList.contains('guiding') || document.querySelector('body > .page-off')) return true;
+    try { return !!document.querySelector('dialog:modal'); } catch { return false; }
+  };
   const startReadTimer = () => {
     clearInterval(readTimer);
     const p = page;
@@ -291,7 +297,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     let seen = 0;
     readTimer = window.setInterval(() => {
       if (p !== page) { clearInterval(readTimer); return; }
-      if (document.hidden) return;
+      if (document.hidden || covered()) return;
       seen++;
       if (seen === 20 && ramadan) markRamadanRead(p);
       if (seen === 20 && !playing) { const f = firstAyahOnPage(); noteStop(f.s, f.a, p, 'read'); }
@@ -403,6 +409,13 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
    *  Wide and low (a phone on its side): the page keeps a mushaf page's shape at the full width
    *  and scrolls up and down, so the words keep their size instead of shrinking into wide gaps. */
   function fit(el: HTMLElement) {
+    // Under a full-page cover (the first screen, the onboarding: content-visibility hidden) the page has no size yet;
+    // fitting then set a 0 px font and the page stayed blank (Marwan 2026-12-02, the tour's mushaf stop). Fit it when
+    // the cover goes.
+    if (el.closest('.page-off') || el.clientHeight < 160 || !el.clientWidth) {
+      if (!refitPending) { refitPending = true; addEventListener('page-uncovered', () => { refitPending = false; requestAnimationFrame(() => { refitAll(); place(); if (built.get(page)?.dataset.fit) document.getElementById('prepaint')?.remove(); }); }, { once: true }); }
+      return;
+    }
     const lines = el.querySelectorAll<HTMLElement>('.mp-line');
     const tall = document.body.classList.contains('mushaf-wide');
     const lh = tall ? Math.floor((el.clientWidth * 1.45) / 15) : Math.floor((el.clientHeight - 10) / 15); // inside the page's 5 px top/bottom padding
@@ -423,6 +436,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   }
   const setWide = () => document.body.classList.toggle('mushaf-wide', innerWidth > innerHeight && innerHeight < 640);
   setWide();
+  let refitPending = false;
   const refitAll = () => { setWide(); strip.querySelectorAll<HTMLElement>('.mushaf-page').forEach(fit); };
 
   // --- pages: built once (font loaded), kept while near the current page ---
