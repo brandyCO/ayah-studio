@@ -1,0 +1,23 @@
+<!doctype html><html><meta charset="utf-8"><title>surah names</title>
+<body style="margin:0;background:#1a8a6a"><div id="g" style="display:flex;flex-wrap:wrap;gap:4px;padding:4px"></div><script type="module">
+const { suraName, loadSuraFont } = await import('/src/ui/suraName.ts');
+const g = document.getElementById('g'), out = [];
+for (let n = 1; n <= 114; n++) {
+  await loadSuraFont(n);
+  const box = document.createElement('div'); box.style.cssText = 'width:120px;height:52px;display:grid;place-items:center;outline:1px solid #fff4;position:relative';
+  const e = suraName(n); e.style.fontSize = '40px'; e.style.color = '#fff'; e.style.lineHeight = '1';
+  box.append(e); g.append(box);
+}
+await document.fonts.ready;
+await new Promise((r) => setTimeout(r, 500));
+for (const box of g.children) {
+  const b = box.getBoundingClientRect();
+  // ink bounds from a canvas of the glyphs
+  const e = box.firstChild; const cs = getComputedStyle(e);
+  const c = document.createElement('canvas'); c.width = 400; c.height = 200; const x = c.getContext('2d');
+  x.font = `${cs.fontSize} ${cs.fontFamily}`; x.fillStyle = '#000'; x.textBaseline = 'alphabetic';
+  const m = x.measureText(e.textContent);
+  out.push({ n: out.length + 1, w: Math.round(m.actualBoundingBoxLeft + m.actualBoundingBoxRight), h: Math.round(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent), asc: Math.round(m.actualBoundingBoxAscent), desc: Math.round(m.actualBoundingBoxDescent), adv: Math.round(m.width), l: Math.round(m.actualBoundingBoxLeft) });
+}
+window.__out = out; window.__ready = true;
+</script>

@@ -218,7 +218,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const [hc, he] = themeHue(m.n);
       const arTitle = surahName(m) === m.ar || document.documentElement.lang === 'ar';
       const [nameK, dotsK] = await Promise.all([
-        loadSuraFont(m.n).then(() => drawn(`lparch:${m.n}`, () => { const e = suraName(m.n); e.style.fontSize = '40px'; e.style.color = '#fff'; e.style.lineHeight = '1'; return e; }, 120, 52)).catch(() => ''),
+        loadSuraFont(m.n).then(() => drawn(`lparch2:${m.n}`, () => { const e = suraName(m.n); e.style.fontSize = '40px'; e.style.color = '#fff'; e.style.lineHeight = '1'; const b = document.createElement('div'); b.style.cssText = 'width:120px;height:52px;display:grid;place-items:center'; b.append(e); return b; }, 120, 52)).catch(() => ''),
         svgArt('lp-dots-w', G.dots, 20, 20, WHITE)]);
       const pct = u.steps.length ? done / u.steps.length : 0;
       return row({ bg: hc, edge: [5, he], r: 20, p: [14, 12, 14, 16], gap: 8, al: 'c', k: `b${m.n}:${u.part}` },
