@@ -4,8 +4,7 @@
 // it says, which actions it offers) and the theme's colours; the phone lays it out, draws it, slides it and presses it.
 // A tap runs the action's own function. The web page builds no bar of its own then; only if the phone refuses does the
 // caller put the page's bars back (reported to Sentry).
-import { Ui, uiOn, uiFont, art, colN, row, txt, artN, hex, lay, canvasMeasure, type N, type Grad } from './nativeUi';
-import { safe } from './courseUi';
+import { Ui, uiOn, uiFont, art, colN, row, txt, artN, hex, lay, canvasMeasure, safe, type N, type Grad } from './nativeUi';
 import { icon as svgIcon, hasIcon } from '../ui/icons';
 import { hslHex, themeById, themeId } from '../ui/theme';
 import { dir } from '../i18n';

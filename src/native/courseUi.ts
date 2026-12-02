@@ -6,6 +6,7 @@
 // Text goes over as it is: Quran and hadith text unchanged (split only where the page splits it, at spaces), never cut
 // (no `ln` on it), the Quran in KFGQPC Uthmanic Hafs (`f: 'q'`). Rule 7: nothing on the Arabic shakes.
 import { Ui, art, artOf, gap, grow, hex, row, colN, txt, uiFont, uiOn, artN, type N, type Surface } from './nativeUi';
+import { safe } from './nativeUi';
 import { dpr } from './stage';
 import { dir } from '../i18n';
 
@@ -286,17 +287,7 @@ export async function listTop(title: string, back: () => void, taps: Taps, th: T
     { ...tx(title, 19, th.text, { wt: 900 }), grow: 1 });
 }
 
-let safeAt: { t: number; b: number } | null = null;
-export function safe(): { t: number; b: number } {
-  if (safeAt) return safeAt;
-  const p = document.createElement('div');
-  p.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
-  document.body.append(p);
-  const cs = getComputedStyle(p);
-  safeAt = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
-  p.remove();
-  return safeAt;
-}
+export { safe };
 /** The native tab bar's height over the bottom of a tab screen (room kept under the body and the dock). */
 export function tabRoom(): number {
   const bar = document.querySelector<HTMLElement>('.tabbar, .tab-bar, nav.tabs');

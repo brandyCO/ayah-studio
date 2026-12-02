@@ -359,3 +359,16 @@ export async function sendArt(key: string, png: string, w: number, h: number): P
 export const forgetArt = () => sent.clear();
 /** Art already on the phone under this key. */
 export const hasArt = (key: string) => sent.has(key);
+
+/** The phone's safe-area insets (status bar, home indicator) in CSS px: shared by every native screen. */
+let safeAt: { t: number; b: number } | null = null;
+export function safe(): { t: number; b: number } {
+  if (safeAt) return safeAt;
+  const p = document.createElement('div');
+  p.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.append(p);
+  const cs = getComputedStyle(p);
+  safeAt = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+  p.remove();
+  return safeAt;
+}
