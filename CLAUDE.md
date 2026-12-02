@@ -2839,7 +2839,7 @@ duas/reflections section in Me.
       read from a hidden web moment, and has no web fallback (the web moment stays for web / PWA). Done: badges, lantern and star
       (`src/native/moments/badgeScene.ts`: tier stages, tier-up shatter, shine masked by the badge's shape — `mk` layers), chests
       (`moments/chestScene.ts`: celebrate.css layout as numbers, chest.ts's SVG layers, prizes drawn from their own SVG);
-      shared drawing in `moments/draw.ts`. Still on the converter: hifz, icon, flame, streak, power-up, rank, welcome, gift, unlock
+      shared drawing in `moments/draw.ts`. Then the streak (`moments/streakScene.ts`) and the power-up / level up (`moments/powerScene.ts`). Still on the converter: hifz, icon, flame, rank, welcome, gift, unlock
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
