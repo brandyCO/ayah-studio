@@ -89,7 +89,7 @@ async function build(tp: Taps, L: Look): Promise<Built> {
 }
 
 // —— the streak, as a short sky ——
-async function streakCard(tp: Taps, L: Look): Promise<N> {
+export async function streakCard(tp: Taps, L: Look): Promise<N> {
   const s = streak();
   const first = s.days === 0 && s.best === 0 && !s.lost;
   const sky = await skyNow();

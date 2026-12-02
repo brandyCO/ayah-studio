@@ -123,6 +123,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement): () => v
   news: () => import('./native/screens/news'),
   notifications: () => import('./native/screens/notifications'),
   ranks: () => import('./native/screens/ranks'),
+  ...Object.fromEntries(['streak', 'level'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
 const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
@@ -261,7 +262,7 @@ async function route() {
       c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
-      const bm = !a ? builder('me') : undefined;
+      const bm = !a ? builder('me') : !b ? builder(`me:${a}`) : undefined;
       if (bm) c = (await bm()).mount(screen);
       else if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
       else c = a === 'settings' ? showMeSettings(screen, b) : await showMe(screen, a);

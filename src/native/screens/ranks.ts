@@ -3,7 +3,7 @@
 // all time by measure, your place). From the Ranks answers kept on the phone first, then the server's; a tap on a player
 // opens their native profile; challenges, chests and moments call the same functions as the web page.
 import { colN, row, txt, type N } from '../nativeUi';
-import { Taps, alpha, card, chip, drawn, iconArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
+import { Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import {
   LEAGUE, METRICS, POINTS, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
   rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
@@ -35,7 +35,7 @@ async function avK(r: { private?: boolean; blocked?: boolean; avatar?: number | 
   const fig = withFig && !hide ? r.figure ?? '' : '';
   return drawn(`rav:${hide ? 'x' : `${r.avatar ?? 0}:${r.frame ?? 0}:${fig}`}:${r.tier ?? 0}:${size}`, () => avatar(hide ? null : r.avatar ?? 0, r.tier ?? 0, size, r.frame ?? 0, fig || null), size, size);
 }
-const flagK = (code: string) => drawn(`fl:${code}`, () => { const i = new Image(); i.src = `flags/${code.toLowerCase()}.svg`; i.style.cssText = 'width:16px;height:12px'; return i; }, 16, 12);
+const flagK = (code: string) => imageArt(`flags/${code.toLowerCase()}.svg`, 16, 12);
 const ptsK = () => import('../../ui/ranks').then((m) => drawn('rk:pts', () => m.ptsIcon() as unknown as HTMLElement, 20, 20));
 const emK = (tier: number) => import('../../ui/rankMoment').then((m) => drawn(`rk:em:${tier}`, () => m.tierEmblem(tier) as unknown as HTMLElement, 72, 72));
 
