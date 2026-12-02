@@ -276,7 +276,16 @@ let firstUp = () => {};
 const firstScreen = new Promise<void>((r) => { firstUp = r; });
 const opening = playOpening(firstScreen);
 
-window.addEventListener('hashchange', route);
+// Screens slide natively on the phone (src/native/shellMove.ts, going native phase 3), loaded after the first screen;
+// until then, and on the website, a change of address simply routes.
+let mover: typeof import('./native/shellMove') | null = null;
+let lastHash = location.hash;
+window.addEventListener('hashchange', () => {
+  const from = lastHash;
+  lastHash = location.hash;
+  const k = mover?.moveKind(from, lastHash);
+  if (mover && k) void mover.moveScreens(k, route); else void route();
+});
 // Everything below the first screen waits until that screen is up (and the phone has a quiet moment),
 // so a first open downloads and runs only what page 1 needs. Each part is idempotent and listens for
 // later changes itself, so starting it a moment later loses nothing.
@@ -323,6 +332,10 @@ document.addEventListener('visibilitychange', markOpen);
 later(() => void import('./ui/rewards').then((m) => m.watchRewards()));
 later(() => void import('./data/nightCalm').then((m) => m.watchCalm()));
 later(() => void import('./ui/press').then((m) => m.initPress())); // a boing on what was tapped; the page stretches at its ends, the tab bar stays
+later(() => {
+  if (!isNative() && !(import.meta.env.DEV && (globalThis as { __shell?: unknown }).__shell)) return;
+  void import('./native/shellMove').then((m) => { m.startShellMove(); if (m.moveOn()) mover = m; }).catch(() => {});
+});
 later(initUsage); // anonymous usage counts, sent once a day per key (src/usage.ts)
 // Me and Learn are ready before their first tap (front-end review G12): fetched and parsed in a quiet moment
 // once the first screen is up, not on Data Saver.

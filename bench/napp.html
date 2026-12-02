@@ -4,6 +4,7 @@
      (src/native/shellBar.ts) started as the phone does after the first screen. -->
 <body><div id="app"></div><script type="module">
 await import('./nmirror.ts');
+if (!new URLSearchParams(location.search).get('web')) await import('./nshell.ts');
 const to = new URLSearchParams(location.search).get('to'); if (to) location.hash = to;
 await import('/src/main.ts');
 if (!new URLSearchParams(location.search).get('web')) setTimeout(() => import('/src/native/shellBar.ts').then((m) => m.startShellBar()), 1500);
