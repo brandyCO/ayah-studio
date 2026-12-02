@@ -3,6 +3,7 @@
 // and the best badges stand on the shelves; a framed flame holds the best streak; the wardrobe's rarest piece
 // hangs as a small star when it is legendary. The character sits on a cushion (reading by day, its lantern at
 // night) and hops when tapped. Share sends the character card (charCard.ts). Drawn flat in the reward style.
+import { coverWhileOpen } from './coverPage';
 import { actor, dayLook, glance, myFigureCode, nod, type Actor } from './actor';
 import { encode, mountArt, normalize, parse, WARDROBE } from './figure';
 import { mountKind } from './animals';
@@ -406,15 +407,23 @@ export function roomStage(v?: Visit): HTMLElement | null { return buildScene(v)?
 export function openVisit(v: Visit & { name: string | null }) {
   const b = buildScene(v);
   if (!b) return;
+  // The whole screen, like your own room (Marwan 2026-12-02: a friend's room opened as a small card).
   const close = () => d.close();
-  const d = h('dialog', { class: 'sheet bottom rm-visit' },
-    h('div', { class: 'sheet-head' }, h('h2', {}, rt('room.visit', { name: v.name ?? '' })), h('button', { class: 'icon-btn', 'aria-label': rt('room.close'), onclick: close }, '✕')),
-    b.scene,
-    h('p', { class: 'muted small' }, rt('room.visitSub')));
+  const stage = h('div', { class: 'rm-stage' }, h('div', { class: 'rm-room' }, b.scene));
+  const d = h('dialog', { class: `rm-full rm-visit${b.night ? ' night' : ''}` },
+    h('div', { class: 'rm-full-bar' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': rt('room.close'), onclick: close }, '‹'),
+      h('h1', {}, rt('room.visit', { name: v.name ?? '' }))),
+    stage,
+    h('div', { class: 'rm-dock' }, h('p', { class: 'rm-full-sub small' }, rt('room.visitSub'))));
   d.addEventListener('close', () => d.remove());
-  d.addEventListener('click', (e) => { if (e.target === d) close(); });
   window.addEventListener('hashchange', close, { once: true });
   document.body.append(d);
   d.showModal();
+  coverWhileOpen(d);
+  requestAnimationFrame(() => {
+    const to = (stage.scrollWidth - stage.clientWidth) * 0.8;
+    if (to > 0) stage.scrollLeft = to;
+  });
   haptic(6);
 }
