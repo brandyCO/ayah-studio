@@ -23,6 +23,11 @@ function place(p: J) {
       view.className = 'nscreen-mock';
       view.style.cssText = `position:fixed;inset:0;overflow-y:auto;z-index:50;background:${o.bg}`;
       content = document.createElement('div'); content.style.cssText = `position:relative;height:${o.h}px`;
+      if (o.grad) { // #aarrggbb → css
+        const css = (c: string) => c.length === 7 ? c : `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
+        const g = o.grad as { y0: number; y1: number; stops: [number, string][] };
+        content.style.background = `linear-gradient(${g.stops.map(([f, c]) => `${css(c)} ${f * 100}%`).join(',')}) 0 ${g.y0}px / 100% ${g.y1 - g.y0}px no-repeat`;
+      }
       bar = document.createElement('div'); bar.style.cssText = `position:fixed;left:0;right:0;top:0;height:${o.top}px;z-index:3`;
       view.append(content, bar);
       document.body.append(view);

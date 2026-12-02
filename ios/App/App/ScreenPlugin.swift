@@ -109,6 +109,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         if UIAccessibility.isVoiceOverRunning { call.reject("screen reader"); return }
         let h = CGFloat(call.getDouble("h") ?? 0), y = CGFloat(call.getDouble("y") ?? 0), top = CGFloat(call.getDouble("top") ?? 0)
         let bg = UIColor(cgColor: stageColor(call.getString("bg"), UIColor.black))
+        let grad = call.getObject("grad")
         let parts = call.getArray("parts", JSObject.self) ?? []
         let tp = call.getArray("taps", JSObject.self)
         DispatchQueue.main.async {
@@ -124,6 +125,20 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             s.alwaysBounceVertical = true
             s.delegate = self
             let c = UIView(frame: CGRect(x: 0, y: inset, width: root.bounds.width, height: h))
+            if let g = grad, let st = g["stops"] as? JSArray, st.count >= 2 {
+                // The screen's own top-to-bottom gradient behind the blocks (Learn's sky); first / last colour outside it.
+                let y0 = CGFloat((g["y0"] as? Double) ?? 0), y1 = CGFloat((g["y1"] as? Double) ?? Double(h))
+                var cols: [CGColor] = [], locs: [NSNumber] = []
+                for e in st { if let a = e as? JSArray, a.count == 2, let f = a[0] as? Double, let col = a[1] as? String { locs.append(NSNumber(value: f)); cols.append(stageColor(col, UIColor.black)) } }
+                if cols.count >= 2 {
+                    let gl = CAGradientLayer()
+                    gl.colors = cols; gl.locations = locs
+                    gl.frame = CGRect(x: 0, y: y0, width: root.bounds.width, height: max(1, y1 - y0))
+                    c.layer.insertSublayer(gl, at: 0)
+                    c.backgroundColor = UIColor(cgColor: cols[cols.count - 1])
+                    root.backgroundColor = UIColor(cgColor: cols[0])
+                }
+            }
             s.addSubview(c)
             s.contentSize = CGSize(width: root.bounds.width, height: h + inset)
             let b = UIView(frame: CGRect(x: 0, y: inset, width: root.bounds.width, height: top))
