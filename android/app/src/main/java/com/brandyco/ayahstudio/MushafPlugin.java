@@ -206,6 +206,146 @@ public class MushafPlugin extends Plugin {
         }, "mushaf-draw").start();
     }
 
+    // --- page views for Learn (MushafPageView; src/native/mushafPageView.ts) ---
+
+    private final java.util.Map<String, MushafPageView> views = new java.util.HashMap<>();
+
+    private static Integer colorOrNull(JSONObject o, String k) {
+        String c = o.optString(k, null);
+        return c == null || c.isEmpty() ? null : color(c, 0);
+    }
+
+    @PluginMethod
+    public void view(PluginCall call) {
+        final JSObject o = call.getData();
+        final String id = o.optString("id", "");
+        final float dpr = (float) o.optDouble("dpr", 1), w = (float) o.optDouble("w"), h = (float) o.optDouble("h");
+        final float pageH = (float) o.optDouble("pageH", h);
+        final org.json.JSONArray ps = o.optJSONArray("pages");
+        if (broken) { call.reject("off"); return; }
+        if (id.isEmpty() || ps == null || ps.length() == 0 || w <= 0 || h <= 0) { call.reject("bad view"); return; }
+        new Thread(() -> {
+            try {
+                java.util.List<MushafPageView.Pg> pages = new java.util.ArrayList<>();
+                for (int i = 0; i < ps.length(); i++) {
+                    int n = ps.getInt(i);
+                    MushafPage.Face face = MushafFonts.face(getContext(), n);
+                    if (face == null) { call.reject("no font"); return; }
+                    MushafPageView.Pg pg = new MushafPageView.Pg();
+                    pg.page = n; pg.face = face; pg.top = i * pageH;
+                    pg.L = MushafPage.layout(getContext(), n, MushafPage.data(getContext(), n), face, w, pageH, 0);
+                    pages.add(pg);
+                }
+                java.util.Map<String, MushafPageView.Style> styles = new java.util.HashMap<>();
+                JSONObject so = o.optJSONObject("styles");
+                if (so != null) for (java.util.Iterator<String> it = so.keys(); it.hasNext(); ) {
+                    String k = it.next();
+                    JSONObject v = so.optJSONObject(k);
+                    if (v == null) continue;
+                    MushafPageView.Style st = new MushafPageView.Style();
+                    st.bg = colorOrNull(v, "bg"); st.ring = colorOrNull(v, "ring"); st.ink = colorOrNull(v, "ink");
+                    st.bar = colorOrNull(v, "bar"); st.underColor = colorOrNull(v, "underColor");
+                    st.alpha = (float) v.optDouble("alpha", 1); st.underW = (float) v.optDouble("underWidth", 1.5);
+                    st.under = v.optString("under", null);
+                    styles.put(k, st);
+                }
+                JSONObject c = o.optJSONObject("colors");
+                getActivity().runOnUiThread(() -> {
+                    try {
+                        WebView web = getBridge().getWebView();
+                        if (web == null || !(web.getParent() instanceof ViewGroup)) { call.reject("no web view"); return; }
+                        ViewGroup parent = (ViewGroup) web.getParent();
+                        MushafPageView v = views.get(id);
+                        boolean fresh = v == null || v.getParent() == null;
+                        if (fresh) {
+                            v = new MushafPageView(getContext(), id);
+                            v.out = new MushafPageView.Out() {
+                                @Override public void tap(String key, int page, int line) { JSObject e = new JSObject(); e.put("id", id); e.put("key", key == null ? JSONObject.NULL : key); e.put("page", page); e.put("line", line); notifyListeners("viewTap", e); }
+                                @Override public void scrolled(float y) { JSObject e = new JSObject(); e.put("id", id); e.put("y", y); notifyListeners("viewScroll", e); }
+                                @Override public void failed(String why) { JSObject e = new JSObject(); e.put("id", id); e.put("error", why); notifyListeners("viewFail", e); }
+                            };
+                            parent.addView(v, parent.indexOfChild(web) + 1, new ViewGroup.LayoutParams(Math.round(w * dpr), Math.round(h * dpr)));
+                            views.put(id, v);
+                        } else {
+                            ViewGroup.LayoutParams lp = v.getLayoutParams();
+                            lp.width = Math.round(w * dpr); lp.height = Math.round(h * dpr);
+                            v.setLayoutParams(lp);
+                        }
+                        int[] a = new int[2], b = new int[2];
+                        web.getLocationInWindow(a);
+                        parent.getLocationInWindow(b);
+                        v.setX((float) o.optDouble("x") * dpr + a[0] - b[0]);
+                        v.setY((float) o.optDouble("y") * dpr + a[1] - b[1]);
+                        v.dpr = dpr; v.w = w; v.h = h; v.pageH = pageH;
+                        v.pages = pages;
+                        v.styles.clear(); v.styles.putAll(styles);
+                        if (c != null) {
+                            v.cPaper = color(c.optString("paper"), 0xfffffbf2); v.cInk = color(c.optString("ink"), 0xff000000);
+                            v.cFrameLine = color(c.optString("frameLine"), 0xb30a6e55); v.cFrameOutline = color(c.optString("frameOutline"), 0x660a6e55);
+                            v.cFrameFill = color(c.optString("frameFill"), 0x120a6e55);
+                        }
+                        v.setVisibility(o.optBoolean("hidden") ? View.INVISIBLE : View.VISIBLE);
+                        if (o.has("scroll")) v.scrollTo((float) o.optDouble("scroll"), false);
+                        else v.scrollTo(v.scrollY(), false); // keep the place, inside the new height
+                        v.invalidate();
+                        JSObject res = new JSObject();
+                        res.put("pageH", pageH); res.put("height", v.height());
+                        call.resolve(res);
+                    } catch (Throwable e) { call.reject(String.valueOf(e)); }
+                });
+            } catch (Throwable e) { call.reject(String.valueOf(e)); }
+        }, "mushaf-view").start();
+    }
+
+    private interface ViewUI { void run(MushafPageView v) throws Exception; }
+    private void onView(PluginCall call, ViewUI f) {
+        String id = call.getString("id", "");
+        getActivity().runOnUiThread(() -> {
+            try { MushafPageView v = views.get(id); if (v != null) f.run(v); call.resolve(); }
+            catch (Throwable e) { call.reject(String.valueOf(e)); }
+        });
+    }
+
+    private static void states(java.util.Map<String, String> into, JSONObject set, boolean clear) {
+        if (clear) into.clear();
+        if (set == null) return;
+        for (java.util.Iterator<String> it = set.keys(); it.hasNext(); ) {
+            String k = it.next(), v = set.optString(k, "");
+            if (v.isEmpty() || v.equals("normal")) into.remove(k); else into.put(k, v);
+        }
+    }
+
+    @PluginMethod
+    public void words(PluginCall call) {
+        final JSONObject set = call.getObject("set", new JSObject());
+        final boolean clear = Boolean.TRUE.equals(call.getBoolean("clear", false));
+        onView(call, (v) -> { states(v.words, set, clear); v.invalidate(); });
+    }
+
+    @PluginMethod
+    public void lines(PluginCall call) {
+        final JSONObject set = call.getObject("set", new JSObject());
+        final boolean clear = Boolean.TRUE.equals(call.getBoolean("clear", false));
+        onView(call, (v) -> { states(v.lines, set, clear); v.invalidate(); });
+    }
+
+    @PluginMethod
+    public void scrollTo(PluginCall call) {
+        final float y = call.getFloat("y", 0f);
+        final boolean smooth = Boolean.TRUE.equals(call.getBoolean("smooth", false));
+        onView(call, (v) -> { if (smooth) v.smoothTo(y); else v.scrollTo(y, false); });
+    }
+
+    @PluginMethod
+    public void viewOff(PluginCall call) {
+        String id = call.getString("id", "");
+        getActivity().runOnUiThread(() -> {
+            MushafPageView v = views.remove(id);
+            if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+            call.resolve();
+        });
+    }
+
     @PluginMethod
     public void off(PluginCall call) {
         getActivity().runOnUiThread(() -> { try { if (view != null) view.clearAll(); } catch (Throwable ignored) { /* gone */ } call.resolve(); });

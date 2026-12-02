@@ -21,10 +21,11 @@ export interface PageFont { measure(text: string, px: number): number; upm: numb
  *  snaps it to its own rounded font metrics; the phone uses the exact one, under a pixel away). */
 export interface Box { page: number; w: number; h: number; wide?: boolean; lh?: number; wordBase?: number; nameBase?: number }
 
-export interface Word { s: number; a: number; p: number; text: string; x: number; y: number; w: number; h: number; base: number; lineTop: number; lineH: number }
+export interface Word { s: number; a: number; p: number; text: string; line: number; x: number; y: number; w: number; h: number; base: number; lineTop: number; lineH: number }
 export interface Frame { s: number; x: number; y: number; w: number; h: number; r: number; nameX: number; nameBase: number; namePx: number }
 export interface Basmala { s: number; lineX: number; lineY: number; lineW: number; lineH: number; x: number; y: number; w: number; h: number }
-export interface Layout { f: number; lh: number; words: Word[]; frames: Frame[]; bas: Basmala[]; height: number }
+/** `rows`: each line's top (CSS px; headers and the Bismillah are lines too), all `rowH` tall. */
+export interface Layout { f: number; lh: number; words: Word[]; frames: Frame[]; bas: Basmala[]; height: number; rows: number[]; rowH: number }
 
 // styles.css .mushaf-page: padding 5px 8px; line-height 1. fit(): base 30, f ≤ 0.72 lh, quarter pixels.
 const PAD_Y = 5, PAD_X = 8, BASE = 30;
@@ -73,10 +74,11 @@ export function layoutPage(pg: PageFile, font: PageFont, box: Box, names: (s: nu
   const height = box.wide ? 2 * PAD_Y + n * lh + 19 : box.h; // wide: padding-bottom 24px
   let top = box.wide ? PAD_Y : PAD_Y + (room - n * LH) / 2;
   const left = PAD_X, right = box.w - PAD_X;
-  const words: Word[] = [], frames: Frame[] = [], bas: Basmala[] = [];
+  const words: Word[] = [], frames: Frame[] = [], bas: Basmala[] = [], rows: number[] = [];
   const base = box.wordBase ?? baselineIn(f, f, font.upm, font.asc, font.desc);
   let ti = 0, lineSurah = 0;
   for (const l of pg.lines) {
+    rows.push(top);
     if (l[0] === 'h') {
       // .surah-frame: width 100% − 12px, height 0.8 lh, centred; the name at 0.62 lh, centred in it.
       lineSurah = Number(l[1]);
@@ -99,13 +101,13 @@ export function layoutPage(pg: PageFile, font: PageFont, box: Box, names: (s: nu
       const y = top + (LH - f) / 2;
       ws.forEach((w, i) => {
         x -= wd[i];
-        words.push({ ...w, x, y, w: wd[i], h: f, base: y + base, lineTop: top, lineH: LH });
+        words.push({ ...w, line: rows.length - 1, x, y, w: wd[i], h: f, base: y + base, lineTop: top, lineH: LH });
         x -= gap;
       });
     }
     top += LH;
   }
-  return { f, lh, words, frames, bas, height };
+  return { f, lh, words, frames, bas, height, rows, rowH: LH };
 }
 
 // ---------- drawing (the ink layer: what MushafView turns)

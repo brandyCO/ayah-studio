@@ -29,10 +29,10 @@ import java.util.List;
 final class MushafPage {
     private MushafPage() {}
 
-    static final class Word { int s, a, p; String text; float x, y, w, h, base, lineTop, lineH; }
+    static final class Word { int s, a, p, line; String text; float x, y, w, h, base, lineTop, lineH; }
     static final class Frame { int s; float x, y, w, h, r, nameX, nameBase, namePx; }
     static final class Bas { int s; float lineX, lineY, lineW, lineH, x, y, w, h; }
-    static final class Layout { float f, lh, height; final List<Word> words = new ArrayList<>(); final List<Frame> frames = new ArrayList<>(); final List<Bas> bas = new ArrayList<>(); }
+    static final class Layout { float f, lh, height, rowH; final List<Float> rows = new ArrayList<>(); final List<Word> words = new ArrayList<>(); final List<Frame> frames = new ArrayList<>(); final List<Bas> bas = new ArrayList<>(); }
     /** Path ops: 0 move x y, 1 line x y, 2 quad x1 y1 x y, 3 cubic x1 y1 x2 y2 x y, 4 close. */
     static final class Shape { float[] d; float upm, asc, desc, adv, w, h; }
     /** A page file: its lines (h = a surah header, b = a Bismillah, else segments [s, a, glyphs]) and each segment's
@@ -159,13 +159,14 @@ final class MushafPage {
         int n = d.lines.size();
         float room = boxH - 2 * PAD_Y;
         float LH = n * lh > room ? room / n : lh; // more lines than fit share the height (flex-shrink), fewer are centred
-        L.height = boxH;
+        L.height = boxH; L.rowH = LH;
         float top = PAD_Y + (room - n * LH) / 2;
         float left = PAD_X, right = boxW - PAD_X;
         float base = baselineIn(f, f, face.upm, face.asc, face.desc);
         int ti = 0, lineSurah = 0;
         Shape bs = basmala(c);
         for (Object l : d.lines) {
+            L.rows.add(top);
             if (l instanceof Object[]) {
                 Object[] hb = (Object[]) l;
                 int sn = (Integer) hb[1];
@@ -199,7 +200,7 @@ final class MushafPage {
                     W src = ws.get(i);
                     x -= wd[i];
                     Word w = new Word();
-                    w.s = src.s; w.a = src.a; w.p = src.p; w.text = src.text;
+                    w.s = src.s; w.a = src.a; w.p = src.p; w.text = src.text; w.line = L.rows.size() - 1;
                     w.x = x; w.y = y; w.w = wd[i]; w.h = f; w.base = y + base; w.lineTop = top; w.lineH = LH;
                     L.words.add(w);
                     x -= gap;
@@ -237,6 +238,12 @@ final class MushafPage {
         Bitmap bm = Bitmap.createBitmap(Math.max(1, Math.round(boxW * dpr)), Math.max(1, Math.round(boxH * dpr)), Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bm);
         cv.scale(dpr, dpr);
+        drawInk(c, cv, L, face, ink, dpr, true);
+        return bm;
+    }
+
+    /** Frames, names and the Bismillah, then (with `words`) every word in the ink colour, onto a canvas in CSS px. */
+    static void drawInk(Context c, Canvas cv, Layout L, Face face, Ink ink, float dpr, boolean words) throws Exception {
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         fill.setStyle(Paint.Style.FILL);
         Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -270,14 +277,16 @@ final class MushafPage {
             fill.setColor(ink.ink);
             cv.drawPath(path, fill);
         }
+        if (!words) return;
         Paint pt = textPaint(face.tf);
         pt.setColor(ink.ink);
         pt.setTextSize(L.f);
         for (Word w : L.words) cv.drawText(w.text, w.x, snap(w.base, dpr), pt);
-        return bm;
     }
 
-    private static float snap(float v, float dpr) { return Math.round(v * dpr) / dpr; }
+    static Paint wordPaint(Face face, float f) { Paint p = textPaint(face.tf); p.setTextSize(f); return p; }
+
+    static float snap(float v, float dpr) { return Math.round(v * dpr) / dpr; }
 
     /** The words as MushafView takes them: [s, a, p, x, y, w, h, lineTop, lineHeight]…; Bismillah lines [s, x, y, w, h]…. */
     static float[] words(Layout L) {
