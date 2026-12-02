@@ -11,7 +11,19 @@ mkdirSync(OUT, { recursive: true });
 const sh = (c) => execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (s) => { console.log(s); appendFileSync(`${OUT}/console.txt`, `${s}\n`); };
-const shot = (name) => writeFileSync(`${OUT}/${name}.png`, execSync('adb exec-out screencap -p'));
+// The slow emulator's own "Pixel Launcher isn't responding" dialog sits over everything: tap Wait.
+function undialog() {
+  for (let k = 0; k < 3; k++) {
+    let xml = '';
+    try { sh('adb shell uiautomator dump /sdcard/u.xml'); xml = sh('adb shell cat /sdcard/u.xml'); } catch { return; }
+    const m = /text="(?:Wait|Close app)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(xml.replace(/text="Close app"/, 'text="x"'));
+    if (!m) return;
+    sh(`adb shell input tap ${(+m[1] + +m[3]) >> 1} ${(+m[2] + +m[4]) >> 1}`);
+  }
+}
+// What lies over the page: the app's views (kit surfaces, the stage, the opening's cover) with their visibility.
+const views = (name) => { try { writeFileSync(`${OUT}/${name}-views.txt`, sh(`adb shell dumpsys activity top | sed -n '/View Hierarchy/,/Looper/p' | head -120`)); } catch { /* none */ } };
+const shot = (name) => { undialog(); writeFileSync(`${OUT}/${name}.png`, execSync('adb exec-out screencap -p')); views(name); };
 
 async function connect() {
   for (let i = 0; i < 40; i++) {
@@ -60,19 +72,19 @@ const launch = async () => {
 };
 
 await launch();
-await sleep(15000);
+await sleep(30000);
 shot('00-first-open');
 log('--- skip the first screen, onboarding and tour; reload');
 await run(`(() => { for (const [k, v] of Object.entries({ tourSeen: '1', onboarded: '1', guideSeen: '1', mushafHint: '1', whyHere: '[]' })) localStorage.setItem(k, v); localStorage.removeItem('obProgress'); return 1; })()`);
 await launch();
-await sleep(12000);
+await sleep(30000);
 shot('01-read');
 const screens = ['goals', 'learn', 'ranks', 'me', 'news', 'notifications', 'me/settings', 'me/streak', 'ranks', 'me'];
 let i = 2;
 for (const s of screens) {
   log(`--- #/${s}`);
   await run(`location.hash = '#/${s}'`);
-  await sleep(6000);
+  await sleep(8000);
   const info = await run(`JSON.stringify({ hash: location.hash, app: document.getElementById('app')?.children.length, shown: document.querySelector('#app > .screen:not(.screen-kept)')?.className, html: document.querySelector('#app > .screen:not(.screen-kept)')?.innerHTML.length, kit: !!(window.Capacitor?.isPluginAvailable?.('NativeUi')) })`);
   log(`state ${info}`);
   shot(`${String(i++).padStart(2, '0')}-${s.replace('/', '-')}`);

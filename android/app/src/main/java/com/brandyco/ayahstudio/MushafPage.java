@@ -177,7 +177,7 @@ final class MushafPage {
                     Frame fr = new Frame();
                     fr.s = lineSurah; fr.x = fx; fr.y = fy; fr.w = fw; fr.h = fh; fr.r = fh / 2; fr.nameX = fx + fw / 2; fr.namePx = px;
                     fr.nameBase = fy + (nm != null ? baselineIn(fh, px, nm.upm, nm.asc, nm.desc) : fh / 2);
-                    if (nm != null && !Float.isNaN(nm.mx)) { float k = px / nm.upm; fr.nameX += (nm.adv / 2 - nm.mx) * k; fr.nameBase = fy + fh / 2 + nm.my * k; } // the ink centred
+                    if (nm != null && !Float.isNaN(nm.mx)) { float nk = px / nm.upm; fr.nameX += (nm.adv / 2 - nm.mx) * nk; fr.nameBase = fy + fh / 2 + nm.my * nk; } // the ink centred
                     L.frames.add(fr);
                 } else {
                     float bh = lh * 0.8f, bw = bh * bs.w / bs.h;

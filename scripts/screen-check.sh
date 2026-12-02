@@ -7,6 +7,6 @@ adb shell wm size 1080x2400
 adb shell wm density 480
 adb install -r "$APK"
 adb shell settings put global hide_error_dialogs 1
-sleep 40
+sleep 90
 node scripts/screen-check.mjs "$OUT"
 exit 0
