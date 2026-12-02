@@ -48,6 +48,8 @@ export function openFirstScreen(done: () => void) {
     h('div', { class: 'fs1-sky', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i')),
     h('header', { class: 'fs1-top' }, langBtn),
     stage, h('div', { class: 'fs1-mid', tabindex: '-1', autofocus: true }, word, tag), foot) as HTMLDialogElement;
+  // Stays while the reader is built behind it (main.ts opens it before the first route; backCloses.ts closeSheetsOnRoute).
+  d.dataset.keep = '';
 
   let ended = false;
   const close = (then?: () => void) => {

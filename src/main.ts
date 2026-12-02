@@ -287,7 +287,24 @@ const runLater = () => {
   afterFirst = null;
   for (const f of list ?? []) try { f(); } catch (e) { console.error(e); }
 };
-void initI18n().then(route).finally(() => {
+// A brand-new install (owner 2026-12-02: "the first thing I saw was the mushaf, then after seconds the onboarding,
+// laggy"): the first screen (Get started / I already have an account, firstScreen.ts) is the very first thing drawn, the
+// native splash staying until it is; the reader is built behind it a moment later, while the person reads it (the time
+// onboarding and the guide give the phone to download and settle). mushaf.ts finds it open and leaves it be.
+const fresh = (() => {
+  if (kidsOn()) return false;
+  try {
+    if (localStorage.getItem('onboarded') || localStorage.getItem('obProgress') || localStorage.getItem('fsSignIn')) return false;
+    return !Object.keys(localStorage).some((k) => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  } catch { return false; }
+})();
+const boot = fresh
+  ? initI18n().then(() => import('./ui/firstScreen')).then((m) => {
+    m.openFirstScreen(() => { try { localStorage.setItem('tourSeen', '1'); } catch { /* ignore */ } });
+    return new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+  }).then(() => { setTimeout(route, 1200); })
+  : initI18n().then(route);
+void boot.finally(() => {
   firstUp();
   void opening.then(() => {
     if ('requestIdleCallback' in window) requestIdleCallback(runLater, { timeout: 1500 });
