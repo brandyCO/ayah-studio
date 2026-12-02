@@ -56,29 +56,41 @@ const PAD = 20, SPAN = 200 + 2 * PAD;
 let nextImg = 2_000_000, nextId = 3_000_000;
 const made = new Map<string, Promise<string | null>>();
 
-/** One part's drawing as a picture cropped to what it holds; null when it draws nothing. */
+/** One part's drawing as a picture cropped to what it holds; null when it draws nothing. Light on slow phones: what
+ *  it covers is found on a quarter-size copy, only that piece is drawn full size, and the PNG is made off the page's
+ *  thread (toBlob). */
 async function raster(svg: string, scale: number): Promise<{ png: string; b: number[] } | null> {
   const px = Math.ceil(SPAN * scale);
   const src = svg.replace(/viewBox="0 0 200 200"/, `viewBox="${-PAD} ${-PAD} ${SPAN} ${SPAN}" width="${px}" height="${px}"`);
   const im = new Image();
   im.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(src)}`;
   await im.decode();
-  const c = document.createElement('canvas');
-  c.width = px; c.height = px;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(im, 0, 0, px, px);
-  const d = g.getImageData(0, 0, px, px).data;
-  let x0 = px, y0 = px, x1 = -1, y1 = -1;
-  for (let y = 0; y < px; y++) for (let x = 0, i = y * px * 4 + 3; x < px; x++, i += 4) {
+  const q = 4, sp = Math.ceil(px / q);
+  const sc = document.createElement('canvas');
+  sc.width = sp; sc.height = sp;
+  const sg = sc.getContext('2d', { willReadFrequently: true })!;
+  sg.drawImage(im, 0, 0, sp, sp);
+  const d = sg.getImageData(0, 0, sp, sp).data;
+  let x0 = sp, y0 = sp, x1 = -1, y1 = -1;
+  for (let y = 0; y < sp; y++) for (let x = 0, i = y * sp * 4 + 3; x < sp; x++, i += 4) {
     if (d[i]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
   if (x1 < 0) return null;
-  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  // Back to full size, a small cell of margin round it (a faint edge the small copy rounded away).
+  const X0 = Math.max(0, (x0 - 1) * q), Y0 = Math.max(0, (y0 - 1) * q);
+  const X1 = Math.min(px, (x1 + 2) * q), Y1 = Math.min(px, (y1 + 2) * q), w = X1 - X0, h = Y1 - Y0;
   const o = document.createElement('canvas');
   o.width = w; o.height = h;
-  o.getContext('2d')!.drawImage(c, x0, y0, w, h, 0, 0, w, h);
-  const url = o.toDataURL('image/png');
-  return { png: url.slice(url.indexOf(',') + 1), b: [x0 / scale - PAD, y0 / scale - PAD, w / scale, h / scale] };
+  o.getContext('2d')!.drawImage(im, X0, Y0, w, h, 0, 0, w, h);
+  const blob = await new Promise<Blob | null>((ok) => o.toBlob(ok, 'image/png'));
+  if (!blob) return null;
+  const png = await new Promise<string>((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => { const u = String(r.result); ok(u.slice(u.indexOf(',') + 1)); };
+    r.onerror = no;
+    r.readAsDataURL(blob);
+  });
+  return { png, b: [X0 / scale - PAD, Y0 / scale - PAD, w / scale, h / scale] };
 }
 
 const idle = () => new Promise<void>((ok) => ('requestIdleCallback' in window ? requestIdleCallback(() => ok(), { timeout: 600 }) : setTimeout(ok, 30)));
