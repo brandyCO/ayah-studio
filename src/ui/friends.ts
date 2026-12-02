@@ -3,6 +3,7 @@
 // friends at once. Two friends keep a friend streak (the days in a row both earned points, counted by the server). While
 // both have earned points today their characters stand on fire together, and on 7 / 30 / 100 / 365 days they power up
 // together full screen (powerUp.ts). Simple on purpose: no explaining needed beyond one line.
+import { hasPlugin } from '../native';
 import { mover } from '../native/moveHook';
 import { coverWhileOpen } from './coverPage';
 import { account } from '../cloud/auth';
@@ -133,6 +134,10 @@ function stillRoom(scene: HTMLElement) {
  *  `extra` (e.g. the settings gear) in its top bar; no back button, no history entry. */
 export interface ProfileHost { host: HTMLElement; extra?: Node[] }
 export async function openProfile(row: Row, onChange: () => void = () => {}, mineMore?: () => void, inl?: ProfileHost) {
+  // On the phone's own kit the page is laid out natively from the profile data (docs/native.md).
+  if (!inl && row.pid && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) {
+    return void import('../native/screens/profile').then((m) => m.openNativeProfile(row, onChange));
+  }
   buildProfile(row, onChange, mineMore, inl)?.present();
 }
 interface Built { d: HTMLElement; pid: string; present(): void }
@@ -426,7 +431,7 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
   }
 }
 /** Followers or Following of a player: a sheet of rows (tap → that profile), with Follow / Remove on your own. */
-function openFollowList(pid: string, kind: 'followers' | 'following', name: string, onChange: () => void) {
+export function openFollowList(pid: string, kind: 'followers' | 'following', name: string, onChange: () => void) {
   const box = h('div', { class: 'fr-follow-list' }, skeletonRows(4, true));
   const d = sheet(kind === 'followers' ? ft('fr.followers') : ft('fr.followingN'), box);
   void followList(pid, kind).then((rows) => {

@@ -112,13 +112,14 @@ function replaceScreens(...els: HTMLElement[]) {
 const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'season', 'hadith', 'kids']);
 // Read from the page's own layout as native trees (src/native/treeScreen.ts): Goals, Me and its pages, News, Notifications,
 // the season, a hadith, the Kids home (owner 2026-12-02: "any screen"); characters stay the stage's.
-const TREE = (k: string) => k === 'me' || k.startsWith('me:') || k === 'news' || k === 'notifications' || k === 'season' || k === 'hadith' || k === 'kids';
+const TREE = (k: string) => k.startsWith('me:') || k === 'news' || k === 'notifications' || k === 'season' || k === 'hadith' || k === 'kids';
 const OWN = { own: '.fg-actor', quiet: '.fg-actor, .fg-lay, .flame, .chest, .sparks, canvas' };
 let nativeOff: (() => void) | null = null;
 // Screens laid out by the phone from the app's own data (docs/native.md): the router builds no web screen for them.
 const KIT = () => hasPlugin('NativeUi') || !!(globalThis as { __nui?: unknown }).__nui;
 const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement): () => void }>> = {
   goals: () => import('./native/screens/goals'),
+  me: () => import('./native/screens/profile'),
 };
 const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
@@ -257,7 +258,9 @@ async function route() {
       c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
-      if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
+      const bm = !a ? builder('me') : undefined;
+      if (bm) c = (await bm()).mount(screen);
+      else if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
       else c = a === 'settings' ? showMeSettings(screen, b) : await showMe(screen, a);
     } else if (view === 'goals') {
       const b = builder('goals');
