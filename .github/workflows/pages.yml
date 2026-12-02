@@ -213,7 +213,11 @@ jobs:
             echo "$h" | grep -qi '^access-control-allow-origin: \*' || { echo "::error::$p did not answer with CORS"; echo "$h"; exit 1; }
             echo "ok $p"
           done
-          got=$(curl -sf "$url/version.json")
+          for i in $(seq 1 12); do
+            got=$(curl -sf -H 'Cache-Control: no-cache' "$url/version.json?t=$(date +%s)$i" || true)
+            test "$got" = "$want" && break
+            sleep 10
+          done
           test "$got" = "$want" || { echo "::error::Cloudflare serves $got, this build is $want"; exit 1; }
           echo "The app's files are served from $url ($got)" >> "$GITHUB_STEP_SUMMARY"
       - name: Check the web app's address

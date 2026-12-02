@@ -65,10 +65,10 @@ function stillChest(tier: ReturnType<typeof chestTier>): HTMLElement {
 }
 
 /** The prize's picture: a chest sized by its Light, or the piece itself. */
-function prizeArt(p: Prize, big = false): HTMLElement {
+function prizeArt(p: Prize, big = false, small = false): HTMLElement {
   const box = h('span', { class: 'gw-art', 'aria-hidden': 'true' });
   if (p.room) box.innerHTML = tileArt('plant', p.room);
-  else if (p.piece) box.append(pieceArt(p.piece, big ? 72 : 52));
+  else if (p.piece) box.append(pieceArt(p.piece, big ? (small ? 60 : 72) : small ? 40 : 50));
   else if (p.freeze) box.append(freezeArt());
   else if (p.lamps) box.append(h('span', { class: 'gw-lamps' }, lantern(true, 22), lantern(true, 30), lantern(true, 22)));
   else if (p.boost) box.append(h('span', { class: 'gw-x2' }, '×2'));
@@ -98,6 +98,11 @@ function fridayExtras(state: string): HTMLElement {
     state === 'got' ? '' : h('small', { class: 'gw-six-t' }, full ? fe('wg.sixDone') : fe('wg.sixLeft', { n: Math.max(0, need - lit) })));
 }
 
+/** "Today" in the interface language (Intl, no new string). */
+function todayWord(): string {
+  const w = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(0, 'day');
+  return w.charAt(0).toLocaleUpperCase(locale()) + w.slice(1);
+}
 /** The tile's name: "Day 3" in the first week, the weekday after it (Friday called Jumu'ah). */
 function dayName(first: boolean, i: number): string {
   if (first) return fe('wg.day', { n: i + 1 });
@@ -117,11 +122,12 @@ export function giftGrid(opt: { onClaim?: (tile: HTMLElement) => void; stamp?: n
       : p.jumuah ? fridayExtras(state) : '';
     const t = h(today && opt.onClaim ? 'button' : 'div', { class: `gw-tile s-${state}${last ? ' d7' : ''}${!v.first && last ? ' jumua' : ''}` },
       h('small', { class: 'gw-day' }, dayName(v.first, i)),
-      prizeArt(p, last),
+      prizeArt(p, last, opt.small),
       h('b', { class: 'gw-name' }, prizeLabel(p)),
       extras,
       p.opens ? h('span', { class: 'gw-opens' }, fe(`wg.opens.${p.opens}`)) : '',
-      today ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : '',
+      // Without a claim handler today's tile is only marked; never a Claim button that does nothing.
+      today ? (opt.onClaim ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : h('span', { class: 'gw-today' }, todayWord())) : '',
       state === 'missed' ? h('span', { class: 'gw-missed' }, fe('wg.missed')) : '',
       state === 'got' ? h('span', { class: `gw-stamp${opt.stamp === i ? ' land' : ''}` }, icon('check', 20)) : '');
     if (today && opt.onClaim) t.addEventListener('click', () => opt.onClaim!(t));
@@ -163,34 +169,43 @@ function openUnlock(k: Reveal) {
 }
 
 /** The calendar sheet. `stamp`: the day just claimed (its stamp lands); `after`: run when it closes. */
+let taking = false;
+/** Takes today's tile and plays its chest (the calendar sheet and the onboarding's preview). `before` runs just before
+ *  the chest moment (the sheet closes). 'taken' = this account already took it on another phone. */
+export async function claimToday(tile: HTMLElement, before?: () => void): Promise<ReturnType<typeof claimGift> | 'taken'> {
+  // Signed in, the tile is taken on the account first (src/together/weekGiftAccount.ts): a day this account took on
+  // another phone or before a reinstall is refused there and shows as taken here, without crediting it again.
+  const g = giftId();
+  if (!g || taking) return null;
+  taking = true;
+  try {
+    const acc = await import('../together/weekGiftAccount');
+    if (await acc.takeOnAccount(g.id, g.day) === 'taken') { toast(fe('wg.taken')); return 'taken'; }
+  } catch (e) {
+    toast(fe(e && typeof e === 'object' && 'offline' in e ? 'wg.offline' : 'wg.failed'));
+    return null;
+  } finally { taking = false; }
+  const got = claimGift();
+  if (!got) return null;
+  haptic(14);
+  squash(tile);
+  const { celebrate } = await import('./celebrate');
+  before?.();
+  const last = got.day === 7;
+  await celebrate({ kind: 'chest', title: dayName(got.first, got.day - 1), sub: fe(last ? (got.first ? 'wg.lastSub' : got.full ? 'wg.fridaySub' : 'wg.fridayPart') : 'wg.chestSub'),
+    kicker: fe('wg.title'), loot: lootOf(got.prize, got) }, null, got.light);
+  return got;
+}
+
 export function openWeekGifts(stamp?: number, after?: () => void) {
   if (document.querySelector('dialog.gw')) return;
   if (!giftsOn(daysOpened(), firstSyncPending())) { void syncNow(); return; }
   const v = giftView();
   const close = () => { haptic(8); d.close(); };
-  let taking = false;
   const claim = async (tile: HTMLElement) => {
-    // Signed in, the tile is taken on the account first (src/together/weekGiftAccount.ts): a day this account took on
-    // another phone or before a reinstall is refused there and shows as taken here, without crediting it again.
-    const g = giftId();
-    if (!g || taking) return;
-    taking = true;
-    try {
-      const acc = await import('../together/weekGiftAccount');
-      if (await acc.takeOnAccount(g.id, g.day) === 'taken') { toast(fe('wg.taken')); d.close(); openWeekGifts(); return; }
-    } catch (e) {
-      toast(fe(e && typeof e === 'object' && 'offline' in e ? 'wg.offline' : 'wg.failed'));
-      return;
-    } finally { taking = false; }
-    const got = claimGift();
+    const got = await claimToday(tile, () => d.close());
+    if (got === 'taken') { d.close(); openWeekGifts(); return; }
     if (!got) return;
-    haptic(14);
-    squash(tile);
-    const { celebrate } = await import('./celebrate');
-    d.close();
-    const last = got.day === 7;
-    await celebrate({ kind: 'chest', title: dayName(got.first, got.day - 1), sub: fe(last ? (got.first ? 'wg.lastSub' : got.full ? 'wg.fridaySub' : 'wg.fridayPart') : 'wg.chestSub'),
-      kicker: fe('wg.title'), loot: lootOf(got.prize, got) }, null, got.light);
     openWeekGifts(got.day - 1, got.prize.opens ? () => openUnlock(got.prize.opens!) : undefined);
   };
   const grid = giftGrid({ onClaim: (t) => void claim(t), stamp });
