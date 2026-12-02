@@ -713,7 +713,8 @@ export function createPlayer(o: PlayerHooks) {
     subscribe(f) { listeners.add(f); return () => listeners.delete(f); },
   };
   function openNightView() {
-    void import('./night').then((m) => m.openNight(night)).catch(() => toast(t('common.wrong')));
+    if (hasPlugin('NativeUi')) void import('../native/screens/night').then((m) => m.openNightNative(night)).catch(() => toast(t('common.wrong')));
+    else void import('./night').then((m) => m.openNight(night)).catch(() => toast(t('common.wrong')));
   }
 
   return {

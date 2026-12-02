@@ -15,7 +15,15 @@ root.className = 'screen';
 document.getElementById('app').append(root);
 const s = q.get('s') ?? 'surahs';
 const mods = { surahs: '/src/native/screens/surahList.ts', search: '/src/native/screens/surahList.ts', drafts: '/src/native/screens/drafts.ts', translation: '/src/native/screens/translation.ts' };
-if (s === 'more' || s === 'juz') {
+if (s === 'night') {
+  const { loadMeta } = await import('/src/data/quran.ts');
+  const meta = await loadMeta();
+  const n = Number(q.get('n') ?? 2), a = Number(q.get('a') ?? 255);
+  const subs = [];
+  window.__pos = (w) => subs.forEach((f) => f({ s: n, a, w }));
+  (await import('/src/native/screens/night.ts')).openNightNative({ meta, position: () => ({ s: n, a, w: 1 }), ms: () => 0, playing: () => true, words: () => null, toggle: () => {}, subscribe: (f) => { subs.push(f); return () => {}; } });
+  window.__ready = true;
+} else if (s === 'more' || s === 'juz') {
   const m = await import('/src/native/screens/playerSheets.ts');
   if (s === 'juz') m.juzSheet(5, () => {});
   else m.moreSheet({ title: 'Al-Kahf 18:10', repeat: 'surah', note: null, setRepeat: () => {}, actions: [{ label: 'Play a juz', run: () => {} }, { label: 'Turn into reel', run: () => {} }, { label: 'Night listening', run: () => {} }] });
