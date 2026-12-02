@@ -1135,10 +1135,10 @@ final class ShellBar: UIView {
         guard i >= 0 && i < items.count else { return }
         let l = items[i].layer
         let from = l.presentation()?.value(forKeyPath: "transform.scale") ?? 1
-        let to: CGFloat = down ? 0.95 : 1
+        let to: CGFloat = down ? 0.88 : 1 // a chunky press (Duolingo-style bar, 2026-12-02)
         let a: CABasicAnimation
         if down { a = CABasicAnimation(keyPath: "transform.scale"); a.duration = 0.1; a.timingFunction = CAMediaTimingFunction(name: .easeOut) }
-        else { let s = CASpringAnimation(keyPath: "transform.scale"); s.damping = 12; s.stiffness = 300; s.duration = s.settlingDuration; a = s }
+        else { let s = CASpringAnimation(keyPath: "transform.scale"); s.damping = 9; s.stiffness = 320; s.duration = s.settlingDuration; a = s }
         a.fromValue = from; a.toValue = to
         CATransaction.begin(); CATransaction.setDisableActions(true)
         l.transform = CATransform3DMakeScale(to, to, 1)
@@ -1153,7 +1153,7 @@ final class ShellBar: UIView {
     override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) {
         guard pressed >= 0, let p = t.first?.location(in: self) else { return }
         let inside = hit(p) == pressed
-        if inside != (items[pressed].layer.transform.m11 < 1) { press(pressed, inside) }
+        if inside != (items[pressed].layer.transform.m11 < 0.99) { press(pressed, inside) }
     }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) {
         let i = pressed; pressed = -1

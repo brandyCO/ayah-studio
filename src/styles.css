@@ -2072,3 +2072,24 @@ dialog.nt-still, dialog.nt-still::backdrop { animation: none !important; }
    left out of its block's picture (drawn on its own). */
 html.nscr .nscr-cap *, html.nscr .nscr-cap *::before, html.nscr .nscr-cap *::after { animation-play-state: paused !important; }
 .nscr-live { visibility: hidden !important; }
+
+/* Duolingo-style tab bar (owner 2026-12-02): full-colour drawings (tabArt.ts), no words under them (each button keeps its
+   name for screen readers), the tab shown in a rounded outlined box in its colour, a bouncy press. Sizes = tabArt BAR,
+   which the phone's own bar (native/shellBar.ts) draws with. */
+.tabbar { padding: 0 8px env(safe-area-inset-bottom); background: var(--card); border-top: 2px solid var(--line); }
+.tab-btn { min-height: 64px; max-width: 120px; gap: 0; color: inherit; }
+.tab-btn > .tab-box { display: grid; place-items: center; width: 60px; height: 50px; box-sizing: border-box; border-radius: 14px;
+  border: 2.5px solid transparent; transition: background-color var(--dur-2), border-color var(--dur-2); }
+.tab-btn > .tab-box > svg { width: 38px; height: 38px; display: block; padding: 0; background: none; }
+.tab-btn.on > .tab-box { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 13%, transparent); }
+.tab-btn.on > .tab-box > svg { background: none; }
+.tab-btn .tab-box .tab-av { padding: 0; width: 38px; height: 38px; }
+.tab-btn .tab-box .tab-av img { width: 44px; height: 44px; margin: -3px; }
+.tab-btn.me.on .tab-box .tab-av { background: none; }
+.tab-btn:active > .tab-box { transform: scale(.86); transition: transform 80ms ease-out; }
+.tab-btn > .tab-box { transition: transform .38s var(--ease-spring), background-color var(--dur-2), border-color var(--dur-2); }
+.tab-btn.hop > .tab-box { animation: tab-hop .5s var(--ease-spring); transform-origin: 50% 100%; }
+.tab-btn.hop > svg, .tab-btn.hop > .tab-av { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tab-btn.hop > .tab-box { animation: none; } }
+html.easy .tab-btn > .tab-box > svg { width: 42px; height: 42px; }
+.tab-btn.goals.has-dot::after { top: 8px; inset-inline-start: calc(50% + 14px); }
