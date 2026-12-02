@@ -10,7 +10,7 @@ import WebKit
 
 // ---------- the scene, as momentSim.ts reads it
 final class MomentLayer {
-    var k = 0, i = -1, al = 1, p = -1
+    var k = 0, i = -1, al = 1, p = -1, mk = -1
     var c: UIColor = .clear
     var pre = false
     var gw: CGFloat = 10, v: Double = 0, x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0
@@ -106,6 +106,7 @@ func momentParse(_ json: String) -> MomentScene? {
         if j["ox"] != nil { l.ox = CGFloat(dbl(j["ox"])) }
         if j["oy"] != nil { l.oy = CGFloat(dbl(j["oy"])) }
         if j["p"] != nil { l.p = Int(dbl(j["p"])) }
+        if j["mk"] != nil { l.mk = Int(dbl(j["mk"])) }
         l.op = j["op"] == nil ? 1 : dbl(j["op"])
         if let st = j["st"] as? [[Any]], !st.isEmpty {
             var off: [CGFloat] = [], col: [UIColor] = []
@@ -418,8 +419,23 @@ final class MomentView: UIView {
         let fade = p.fadeMs > 0 ? max(0, 1 - (now - p.fadeFrom) / p.fadeMs) : 1
         // The page's CSS pixels are the web view's points.
         let shift = CGAffineTransform(translationX: origin.x, y: origin.y)
+        var mats = [CGAffineTransform](repeating: .identity, count: p.s.layers.count)
         p.frame(now) { i, m, o, v in
             let c = ls[i], l = p.s.layers[i]
+            mats[i] = m
+            // Masked: kept only where an earlier picture layer is (its own place, in this layer's space).
+            if l.mk >= 0 && l.mk < i {
+                let ml = p.s.layers[l.mk]
+                if c.mask == nil, ml.i >= 0, let img = images[ml.i] {
+                    let mk = CALayer()
+                    mk.anchorPoint = .zero; mk.position = .zero
+                    mk.bounds = CGRect(x: 0, y: 0, width: ml.w, height: ml.h)
+                    mk.contents = img; mk.contentsGravity = .resize; mk.actions = MomentView.noActions
+                    c.mask = mk
+                }
+                c.mask?.setAffineTransform(mats[l.mk].concatenating(m.inverted()))
+                if c.mask == nil { c.isHidden = true; return }
+            }
             let show = o > 0.002
             var ready = true
             if l.k == 0 || l.k == 2 {

@@ -186,6 +186,7 @@ export class Player {
   }
 
   /** Each layer's place on screen (2D matrix a b c d e f, CSS px) and opacity. */
+  mats: number[][] = [];
   frame(now: number, draw: (l: NLayer, m: number[], op: number, v: number) => void) {
     const L = this.s.layers;
     const mats: number[][] = [], ops: number[] = [];
@@ -202,6 +203,7 @@ export class Player {
       let m = [a, b, c, d, e, f], o = Math.max(0, Math.min(1, op));
       if (l.p >= 0) { m = mul(mats[l.p], m); o *= ops[l.p]; }
       mats.push(m); ops.push(o);
+      this.mats = mats;
       if (o > 0.002) draw(l, m, o * fade, v);
     }
   }
@@ -215,6 +217,13 @@ function mul(m: number[], n: number[]) {
 export function numText(l: NLayer, v: number) { return `${l.pre ? '+' : ''}${Math.round(v)}`; }
 
 /** Installs the stand-in on the page (dev server / benches only). */
+let scratchCv: HTMLCanvasElement | null = null;
+function scratch(w: number, h: number) {
+  if (!scratchCv) scratchCv = document.createElement('canvas');
+  if (scratchCv.width !== w || scratchCv.height !== h) { scratchCv.width = w; scratchCv.height = h; }
+  return scratchCv;
+}
+
 export function installMomentSim() {
   const imgs = new Map<number, HTMLImageElement>();
   let listener: ((e: MomentEvent) => void) | null = null;
@@ -237,6 +246,23 @@ export function installMomentSim() {
       p.tick(t);
       if (noDraw) { if (p.fade && t - p.fade.from >= p.fade.ms) { scenes.delete(id); listener?.({ id, n: 'gone' }); } continue; }
       p.frame(t, (l, m, op, v) => {
+        // Masked: drawn on a scratch canvas, kept only where the mask layer's picture is.
+        const mk = l.mk ?? -1;
+        if (mk >= 0) {
+          const ml = p.s.layers[mk], mim = ml.i !== undefined ? imgs.get(ml.i) : undefined;
+          if (!mim) return;
+          const sc = scratch(cv!.width, cv!.height), sg = sc.getContext('2d')!;
+          sg.setTransform(1, 0, 0, 1, 0, 0); sg.globalCompositeOperation = 'source-over'; sg.clearRect(0, 0, sc.width, sc.height);
+          const keep = g!; g = sg;
+          sg.setTransform(m[0] * dpr, m[1] * dpr, m[2] * dpr, m[3] * dpr, m[4] * dpr, m[5] * dpr); sg.globalAlpha = op;
+          if (l.k === 3 || l.k === 4 || l.k === 5) light(sg, l); else if (l.k === 1) { sg.fillStyle = css(l.c ?? '#ff000000'); sg.fillRect(0, 0, l.w, l.h); }
+          g = keep;
+          const n = p.mats[mk];
+          sg.setTransform(n[0] * dpr, n[1] * dpr, n[2] * dpr, n[3] * dpr, n[4] * dpr, n[5] * dpr); sg.globalAlpha = 1;
+          sg.globalCompositeOperation = 'destination-in'; sg.drawImage(mim, 0, 0, ml.w, ml.h);
+          g!.setTransform(1, 0, 0, 1, 0, 0); g!.globalAlpha = 1; g!.drawImage(sc, 0, 0);
+          return;
+        }
         g!.setTransform(m[0] * dpr, m[1] * dpr, m[2] * dpr, m[3] * dpr, m[4] * dpr, m[5] * dpr);
         g!.globalAlpha = op;
         if (l.k === 1) { g!.fillStyle = css(l.c ?? '#ff000000'); g!.fillRect(0, 0, l.w, l.h); return; }

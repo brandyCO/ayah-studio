@@ -9,6 +9,8 @@ import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -112,13 +114,38 @@ public class MomentView extends View implements Choreographer.FrameCallback {
         return getResources().getDisplayMetrics().density;
     }
 
+    private final Matrix mmx = new Matrix();
+    private final RectF mrf = new RectF();
+    private final Paint mpaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private static final PorterDuffXfermode DST_IN = new PorterDuffXfermode(PorterDuff.Mode.DST_IN);
+
     @Override protected void onDraw(Canvas c) {
         if (scenes.isEmpty()) return;
         float k = scale();
         double t = now > 0 ? now : clock();
         for (Player p : scenes.values()) {
             final float fade = p.fadeMs > 0 ? (float) Math.max(0, 1 - (t - p.fadeFrom) / p.fadeMs) : 1f;
-            p.frame(t, (l, m, op, v) -> draw(c, k, l, m, op * fade, v));
+            p.frame(t, (l, m, op, v) -> {
+                if (l.mk < 0) { draw(c, k, l, m, op * fade, v); return; }
+                // Masked: drawn into a layer the size of the mask's box, then kept only where the mask's picture is.
+                Layer ml = p.s.layers[l.mk];
+                Bitmap mb = pics.get(ml.i);
+                if (mb == null) return;
+                float[] n = p.mats[l.mk];
+                mv[0] = n[0] * k; mv[1] = n[2] * k; mv[2] = n[4] * k; mv[3] = n[1] * k; mv[4] = n[3] * k; mv[5] = n[5] * k; mv[6] = 0; mv[7] = 0; mv[8] = 1;
+                mmx.setValues(mv);
+                mrf.set(0, 0, ml.w, ml.h);
+                mmx.mapRect(mrf);
+                int sc = c.saveLayer(mrf, null);
+                draw(c, k, l, m, op * fade, v);
+                c.save();
+                c.concat(mmx);
+                rf.set(0, 0, ml.w, ml.h);
+                mpaint.setXfermode(DST_IN);
+                c.drawBitmap(mb, null, rf, mpaint);
+                c.restore();
+                c.restoreToCount(sc);
+            });
         }
     }
 
@@ -230,7 +257,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
     // ------------------------------------------------------------------ the scene, as momentSim.ts reads it
 
     static final class Layer {
-        int k, i = -1, c = 0, al = 1, p = -1;
+        int k, i = -1, c = 0, al = 1, p = -1, mk = -1;
         boolean pre;
         float gw = 10, v, x, y, w, h, ox = .5f, oy = .5f, op = 1;
         float cx = .5f, cy = .5f, rx = .5f, ry = .5f, an = 180, sp = 22, wd = 7;
@@ -320,7 +347,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
             l.cx = (float) j.optDouble("cx", .5); l.cy = (float) j.optDouble("cy", .5); l.rx = (float) j.optDouble("rx", .5); l.ry = (float) j.optDouble("ry", .5);
             l.an = (float) j.optDouble("an", 180); l.sp = (float) Math.max(1, j.optDouble("sp", 22)); l.wd = (float) j.optDouble("wd", 7);
             l.x = (float) j.optDouble("x"); l.y = (float) j.optDouble("y"); l.w = (float) j.optDouble("w"); l.h = (float) j.optDouble("h");
-            l.ox = (float) j.optDouble("ox", .5); l.oy = (float) j.optDouble("oy", .5); l.p = j.optInt("p", -1); l.op = (float) j.optDouble("op", 1);
+            l.ox = (float) j.optDouble("ox", .5); l.oy = (float) j.optDouble("oy", .5); l.p = j.optInt("p", -1); l.mk = j.optInt("mk", -1); l.op = (float) j.optDouble("op", 1);
             JSONArray st = j.optJSONArray("st");
             int n = st == null ? 0 : st.length();
             if (n == 1) n = 2;
@@ -393,7 +420,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
         final int[] taps; final boolean[] regionOn;
         final List<Beat> pending = new ArrayList<>();
         double fadeFrom = 0, fadeMs = 0;
-        private final float[][] mats; private final float[] ops; private final double[] vals = new double[7];
+        final float[][] mats; private final float[] ops; private final double[] vals = new double[7];
 
         Player(SceneData s, int id, Events out) {
             this.s = s; this.id = id; this.out = out;
