@@ -139,9 +139,19 @@ export function podium(rows: Row[]): HTMLElement | '' {
   const [g, sv, br] = [spot(top[0], 1), spot(top[1], 2), spot(top[2], 3)];
   const box = h('div', { class: `rk-podium${first ? ' intro' : ''}` }, sv.el, g.el, br.el);
   // Gold first, then silver and bronze, each in its own task once the screen is up.
-  [g, sv, br].forEach((p, i) => setTimeout(() => requestAnimationFrame(() => setTimeout(p.live, 0)), 250 + i * 120));
-  if (first) setTimeout(() => { g.a?.cheer(2400); setTimeout(() => { sv.a?.hop(0.4); br.a?.hop(0.4); }, 300); }, 1500);
-  else setTimeout(() => g.a?.hop(0.3), 900);
+  // Built ahead while another tab shows (main.ts prebuild), the podium waits: its characters and their cheer are
+  // made only once Ranks is on screen, never while Learn or Read is being used (2026-12-01, slow-phone pass).
+  const start = () => {
+    [g, sv, br].forEach((p, i) => setTimeout(() => requestAnimationFrame(() => setTimeout(p.live, 0)), 250 + i * 120));
+    // The top three act once a day (phase 2 feelings, owner go 2026-12-01): #1 cheers, #2 stands proud, #3 opens
+    // their arms — one after another, so a slow phone never runs three rigs at once.
+    if (first) setTimeout(() => { g.a?.cheer(2400); setTimeout(() => sv.a?.proud(), 650); setTimeout(() => br.a?.happy(), 1250); }, 1500);
+    else setTimeout(() => g.a?.hop(0.3), 900);
+  };
+  setTimeout(() => {
+    const kept = box.closest<HTMLElement>('.screen-kept, .screen-warm');
+    if (kept) kept.addEventListener('screen-shown', start, { once: true }); else start();
+  }, 0);
   return box;
 }
 

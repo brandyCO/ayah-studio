@@ -6,6 +6,7 @@ import { anyGoalMet, checkGoals } from '../data/goals';
 import { pendingRewards } from '../data/claims';
 import { lightFlame, todayRec } from '../data/journey';
 import { checkNudges } from './nudges';
+import { refreshAppIcon } from './theme';
 
 /** Puts the dot on every Me tab while a reward waits. */
 export function paintRewardDots() {
@@ -65,6 +66,14 @@ export function watchRewards() {
   const gifts = () => void import('./weekGifts').then((m) => m.maybeWeekGifts());
   setTimeout(gifts, 2200);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(gifts, 1600); });
+  // Season icons (src/data/seasonIcons.ts): one worn by itself is put on as its day begins, and one whose season ended
+  // gives the own icon back while the app stays open. Loaded only when the user wears season icons.
+  const seasonIcon = () => {
+    try { if (!localStorage.getItem('seasonIcon') && (localStorage.getItem('seasonIconAuto') ?? '[]') === '[]') return; } catch { return; }
+    void import('../data/seasonIcons').then((m) => { m.autoSeasonIcon(); refreshAppIcon(); });
+  };
+  setTimeout(seasonIcon, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(seasonIcon, 1200); });
   // Du'a notes on: a soft banner after each adhan / salah while the app is open (src/ui/prayerAlerts.ts).
   try { if (/"(duas|salah)":true/.test(localStorage.getItem('prayerAlerts') ?? '')) void import('./prayerAlerts').then((m) => m.watchDuaBanners()); } catch { /* ignore */ }
 }

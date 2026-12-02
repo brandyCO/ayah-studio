@@ -9,11 +9,15 @@ import { alhambra, astrolabe, auroraView, cosmos, hilal, nurRug, nurTop } from '
 /** The part of the room each place takes, for the shop's tiles (x, y, w, h). */
 export const SLOT_BOX: Record<Slot, [number, number, number, number]> = {
   plant: [-4, 96, 50, 96], side: [226, 108, 94, 86], rug: [36, 150, 188, 38], curtain: [8, 10, 112, 100], hang: [92, 0, 38, 50],
-  wall: [146, 12, 100, 138], floor: [60, 146, 140, 54], view: [26, 26, 76, 78], seat: [34, 118, 70, 76], pet: [188, 146, 46, 46],
+  wall: [146, 12, 100, 138], floor: [60, 146, 140, 54], view: [26, 26, 76, 78], seat: [34, 118, 70, 76], pet: [182, 130, 62, 64],
 };
-/** Living pieces read the day (round 5): the sprout grows with the streak. */
+/** Living pieces read the day (round 5): the sprout grows with the streak, and so does every plant (2026-12-01): more
+ *  fronds, flowers and fruit at 3, 7, 30 and 100 days. */
 let growDays = 0;
 export const setGrow = (days: number) => { growDays = days; };
+const growStage = () => (growDays < 3 ? 0 : growDays < 7 ? 1 : growDays < 30 ? 2 : growDays < 100 ? 3 : 4);
+/** How many of `all` show at this stage (`n` = at stage 0 … all at stage 4). */
+const grown = <T>(all: T[], n: number[]) => all.slice(0, n[growStage()]);
 
 const leaf = (x: number, y: number, len: number, ang: number, w = 0.32) => {
   const a = (ang * Math.PI) / 180, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
@@ -31,24 +35,41 @@ function plant(id: string, still: boolean): string {
   if (id === 'lemon') return lemon(still);
   const sway = still ? '' : '<animateTransform attributeName="transform" type="rotate" values="-1.2 21 160;1.2 21 160;-1.2 21 160" dur="6s" repeatCount="indefinite"/>';
   if (id === 'fern') {
-    const fr = [-150, -128, -106, -90, -72, -52, -30].map((a, i) => two(leaf(21, 160, 30 + (i % 3) * 6, a, 0.22), '#6fcf74', '#3f9f52', -1, -1)).join('');
+    const k = [0.62, 0.74, 0.86, 0.94, 1][growStage()];
+    const fr = grown([-90, -128, -52, -150, -30, -106, -72], [3, 4, 5, 6, 7]).map((a, i) => two(leaf(21, 160, (30 + (i % 3) * 6) * k, a, 0.22), '#6fcf74', '#3f9f52', -1, -1)).join('');
     return `<g>${fr}${sway}</g>${pot('#d9774a', '#b85a33', '#e8915f')}`;
   }
   if (id === 'palm') {
     const trunk = 'M19 162Q16 140 21 112L25 112Q21 140 24 162Z';
-    const fr = [-170, -140, -110, -70, -40, -10].map((a) => two(leaf(23, 112, 26, a, 0.18), '#4fbf6e', '#2f8f4f', -1, -1)).join('');
-    return `<g>${two(trunk, '#b8875a', '#8f6236')}<path d="M18 150H25M18 138H24M19 126H24" stroke="#7a5230" stroke-width="1.4" opacity=".7"/>${fr}${sway}</g>${pot('#3d8fc8', '#2a6ea3', '#5aa9e0')}`;
+    const fr = grown([-140, -40, -110, -70, -170, -10], [3, 4, 5, 6, 6]).map((a) => two(leaf(23, 112, [20, 22, 24, 26, 28][growStage()], a, 0.18), '#4fbf6e', '#2f8f4f', -1, -1)).join('');
+    // Dates hang under the crown from 30 days, a full cluster at 100.
+    const dates = grown([[18, 118], [27, 117], [21, 121], [15, 122], [30, 121], [24, 124]], [0, 0, 0, 3, 6]).map(([x, y]) => two(`M${x - 1.5} ${y}a1.5 2.1 0 1 0 3 0a1.5 2.1 0 1 0 -3 0z`, '#b0601e', '#7a3c12', -.4, -.4)).join('');
+    return `<g>${two(trunk, '#b8875a', '#8f6236')}<path d="M18 150H25M18 138H24M19 126H24" stroke="#7a5230" stroke-width="1.4" opacity=".7"/>${fr}${dates}${sway}</g>${pot('#3d8fc8', '#2a6ea3', '#5aa9e0')}`;
   }
   if (id === 'jasmine') {
     const bush = [[21, 140, 15], [10, 150, 10], [32, 150, 10], [21, 128, 10]].map(([x, y, r]) => two(circlePath(x, y, r), '#5fb86a', '#3f8f4f', -1.5, -1.5)).join('');
-    const fl = [[14, 136], [26, 132], [20, 146], [8, 152], [33, 147], [24, 122], [29, 141]].map(([x, y]) => `<path d="${starPath(x, y, 3, 1.3, 5)}" fill="#fff"/><path d="${circlePath(x, y, 0.9)}" fill="#ffe08a"/>`).join('');
+    const fl = grown([[14, 136], [26, 132], [20, 146], [8, 152], [33, 147], [24, 122], [29, 141]], [1, 2, 4, 6, 7]).map(([x, y]) => `<path d="${starPath(x, y, 3, 1.3, 5)}" fill="#fff"/><path d="${circlePath(x, y, 0.9)}" fill="#ffe08a"/>`).join('');
     return `<g>${bush}${fl}${sway}</g>${pot('#f3e6cf', '#d9c4a0', '#fff6e4')}`;
   }
   // olive: a small twisting tree with silver-green leaves and dark olives
   const trunk = 'M19 162Q14 146 22 136Q27 128 20 118L24 117Q31 128 26 138Q20 148 24 162Z';
   const crown = [[20, 112, 13], [9, 120, 9], [32, 118, 10], [22, 100, 9]].map(([x, y, r]) => two(circlePath(x, y, r), '#9cc48a', '#6f9a63', -1.5, -1.5)).join('');
-  const olives = [[12, 122], [27, 110], [33, 122], [19, 104], [24, 119]].map(([x, y]) => two(`M${x - 1.6} ${y}a1.6 2.2 0 1 0 3.2 0a1.6 2.2 0 1 0 -3.2 0z`, '#5b3f6e', '#3d2a4a', -.5, -.5)).join('');
+  const olives = grown([[12, 122], [27, 110], [33, 122], [19, 104], [24, 119]], [0, 1, 2, 4, 5]).map(([x, y]) => two(`M${x - 1.6} ${y}a1.6 2.2 0 1 0 3.2 0a1.6 2.2 0 1 0 -3.2 0z`, '#5b3f6e', '#3d2a4a', -.5, -.5)).join('');
   return `<g>${two(trunk, '#9a7a5a', '#735638')}${crown}${olives}${sway}</g>${pot('#c8643c', '#9e4a2a', '#de7f52')}`;
+}
+
+/** A plant split for the live room (room.ts): its leaves (`top`, which sway on an HTML layer about the soil at 21,160)
+ *  and its pot (drawn in the still back). Every plant is drawn as `<g>leaves</g>pot`. */
+export function plantSplit(id: string): { top: string; pot: string } {
+  const s = plant(id, true);
+  if (!s.startsWith('<g>')) return { top: '', pot: s };
+  let depth = 0;
+  const re = /<g[\s>]|<\/g>/g;
+  for (let m = re.exec(s); m; m = re.exec(s)) {
+    depth += m[0] === '</g>' ? -1 : 1;
+    if (!depth) return { top: s.slice(3, m.index), pot: s.slice(m.index + 4) };
+  }
+  return { top: '', pot: s };
 }
 
 /** The sprout grows with the streak: two leaves, then four, a stem with leaves at 7 days, buds at 30, in flower at 100. */
@@ -317,14 +338,15 @@ function orchid(still: boolean): string {
     const p = [0, 72, 144, 216, 288].map((a) => two(leaf(x, y, 6.4 * k, a - 90, 0.62), '#ffffff', '#ead9f2', -.4, -.4)).join('');
     return `${p}<path d="${circlePath(x, y + .6, 2 * k)}" fill="#c2508a"/><path d="${circlePath(x, y, 1 * k)}" fill="#ffd25e"/>`;
   };
-  return `<g>${leaves}${stem}${fl(26, 112, 1)}${fl(34, 106, .9)}${fl(20, 124, .95)}${fl(40, 112, .7)}${sway}</g>${pot('#e0b04a', '#a8772a', '#f2c94c')}<path d="M10 175H32" stroke="#a8772a" stroke-width="1.2" stroke-dasharray="2 2"/>`;
+  const blooms = grown([[26, 112, 1], [34, 106, .9], [20, 124, .95], [40, 112, .7]], [1, 2, 2, 3, 4]).map(([x, y, k]) => fl(x, y, k)).join('');
+  return `<g>${leaves}${stem}${blooms}${sway}</g>${pot('#e0b04a', '#a8772a', '#f2c94c')}<path d="M10 175H32" stroke="#a8772a" stroke-width="1.2" stroke-dasharray="2 2"/>`;
 }
 function lemon(still: boolean): string {
   const sway = still ? '' : '<animateTransform attributeName="transform" type="rotate" values="-1 21 160;1 21 160;-1 21 160" dur="6.5s" repeatCount="indefinite"/>';
   const trunk = 'M19 162Q18 146 21 128L24 128Q23 146 24 162Z';
   const crown = [[21, 112, 15], [8, 122, 10], [34, 120, 11], [14, 102, 10], [30, 100, 10]].map(([x, y, r]) => two(circlePath(x, y, r), '#4fae5a', '#2f8a42', -1.5, -1.5)).join('');
   const shines = [[16, 106], [26, 98], [8, 118]].map(([x, y]) => two(leaf(x, y, 6, -40, 0.4), '#7ed67a', '#5fb86a', -.4, -.4)).join('');
-  const fruit = [[12, 124], [28, 112], [34, 126], [18, 100], [24, 120], [6, 112]].map(([x, y]) => `${two(`M${x - 3} ${y}a3 3.6 0 1 0 6 0a3 3.6 0 1 0 -6 0z`, '#ffd93a', '#e0aa12', -.8, -.8)}<path d="${circlePath(x - .9, y - 1.4, .9)}" fill="#fff6c0"/>`).join('');
+  const fruit = grown([[12, 124], [28, 112], [34, 126], [18, 100], [24, 120], [6, 112]], [1, 2, 3, 5, 6]).map(([x, y]) => `${two(`M${x - 3} ${y}a3 3.6 0 1 0 6 0a3 3.6 0 1 0 -6 0z`, '#ffd93a', '#e0aa12', -.8, -.8)}<path d="${circlePath(x - .9, y - 1.4, .9)}" fill="#fff6c0"/>`).join('');
   const blossom = [[30, 104], [10, 130]].map(([x, y]) => `<path d="${starPath(x, y, 2.6, 1.1, 5)}" fill="#fff"/>`).join('');
   const body = 'M9 165H33L30 186H12Z', lip = 'M6 160H36V167H6Z';
   let tiles = '';
@@ -384,7 +406,7 @@ export function itemArt(id: string, slot: Slot, night: boolean, still: boolean):
   if (slot === 'floor') return floorArt(id, night);
   if (slot === 'view') return viewArt(id, night ? 'night' : 'day');
   if (slot === 'seat') return seat(id);
-  if (slot === 'pet') return cat(id, night, still);
+  if (slot === 'pet') return cat(id, night);
   if (slot === 'plant') return plant(id, still);
   if (slot === 'side') return side(id, night, still);
   if (slot === 'curtain') return curtain(id);
@@ -399,8 +421,8 @@ const along = (t: number): [number, number] => {
   return [k * k * a[0] + 2 * k * u * b[0] + u * u * c[0], k * k * a[1] + 2 * k * u * b[1] + u * u * c[1]];
 };
 /** The season's touches: Ramadan lanterns and a crescent in the window, Eid pennants and lights, Dhul Hijjah pennants. */
-export function seasonArt(season: string | null, night: boolean, still: boolean): { top: string; window: string } {
-  if (!season) return { top: '', window: '' };
+export function seasonArt(season: string | null, night: boolean, still: boolean, ram: { iftar?: boolean; ten?: number } = {}): { top: string; window: string; room: string } {
+  if (!season) return { top: '', window: '', room: '' };
   const line = '<path d="M0 3Q80 24 160 6Q240 24 320 3" stroke="#6a4a2a" stroke-width="1.2" fill="none" opacity=".8"/>';
   const n = 13, pts = Array.from({ length: n }, (_, i) => along((i + 0.5) / n));
   if (season === 'ramadan') {
@@ -412,7 +434,7 @@ export function seasonArt(season: string | null, night: boolean, still: boolean)
         <path d="M${x - 3.5} ${y + 4}L${x} ${y + 1.5}L${x + 3.5} ${y + 4}Z" fill="${c2}"/>${two(b, c1, c2, -.6, -.6)}<path d="M${x - 2} ${y + 6}H${x + 2}V${y + 11}H${x - 2}Z" fill="#fff6c9" opacity=".85"/>`;
     }).join('');
     const cres = `<path d="M45 33V42" stroke="#f2c94c" stroke-width=".9"/><path d="M40 50a7 7 0 1 0 10 -7a5.4 5.4 0 1 1 -10 7z" fill="#ffd25e"/><path d="${starPath(53, 45, 2.6, 1.1, 5)}" fill="#ffd25e"/>`;
-    return { top: `${line}${lamps}`, window: cres };
+    return { top: `${line}${lamps}`, window: (night && (ram.ten ?? 0) >= 21 ? tenSky(ram.ten!, still) : '') + cres, room: ram.iftar ? iftarSpread(night) : '' };
   }
   const cols = season === 'hajj' ? ['#ffffff', '#3dbf7a'] : ['#ff7a8a', '#ffd25e', '#3dd1ad', '#8a7af0'];
   const flags = pts.map(([x, y], i) => `<path d="M${x - 5} ${y}L${x + 5} ${y + 0.5}L${x} ${y + 10}Z" fill="${cols[i % cols.length]}" stroke="${mix(cols[i % cols.length], -0.3)}" stroke-width=".6"/>`).join('');
@@ -421,7 +443,63 @@ export function seasonArt(season: string | null, night: boolean, still: boolean)
     const tw = still ? '' : `<animate attributeName="opacity" values=".35;1;.35" dur="${1.8 + (i % 5) * 0.35}s" begin="${(i % 7) * 0.25}s" repeatCount="indefinite"/>`;
     return `<circle cx="${x.toFixed(1)}" cy="${(y + 1.5).toFixed(1)}" r="1.4" fill="#fff4c4">${tw}</circle>`;
   }).join('');
-  return { top: `${line}${flags}${lights}`, window: '' };
+  // Eid: three wrapped gifts on the floor; the first ten days of Dhul Hijjah: golden morning light through the window.
+  const room = season === 'hajj' ? (night ? '' : `<path d="M33 60L95 54L170 196H60Z" fill="#ffe1a0" opacity=".14"/>`) : eidGifts();
+  return { top: `${line}${flags}${lights}`, window: '', room };
+}
+/** Three wrapped Eid gifts on the floor, ribbons and bows. */
+function eidGifts(): string {
+  const box = (x: number, y: number, w: number, hh: number, c: string, r: string) =>
+    `<ellipse cx="${x + w / 2}" cy="${y + hh + 1}" rx="${w * .62}" ry="2.4" fill="url(#rmsh)"/>` + two(`M${x} ${y}h${w}v${hh}h${-w}z`, c, mix(c, -0.22), -.6, -.6)
+    + `<path d="M${x + w / 2} ${y}v${hh}M${x} ${y + hh * .4}h${w}" stroke="${r}" stroke-width="${(w * .14).toFixed(1)}"/>`
+    + `<path d="M${x + w / 2} ${y}q${-w * .32} ${-w * .3} ${-w * .3} 0q${w * .08} ${w * .1} ${w * .3} 0zM${x + w / 2} ${y}q${w * .32} ${-w * .3} ${w * .3} 0q${-w * .08} ${w * .1} ${-w * .3} 0z" fill="${r}"/>`;
+  return box(150, 176, 15, 13, '#ff7a8a', '#ffe08a') + box(167, 170, 18, 19, '#3dd1ad', '#fff4c4') + box(187, 180, 12, 9, '#8a7af0', '#ffd25e');
+}
+/** The days of the Hijri year that touch the room without a season set (seasons phase 4): a calm sea in the window on
+ *  Ashura (9–10 Muharram) and the full moon of the White Days (13–15 of each month) at night. Still pictures only. */
+export function hijriDayArt(id: 'ashura' | 'white' | null, night: boolean): string {
+  if (id === 'white') return night ? `<circle cx="78" cy="52" r="15" fill="url(#rmglow)"/><path d="${circlePath(78, 52, 9.6)}" fill="#fff6d6"/><path d="${circlePath(75, 49, 2)}" fill="#efe2b8"/><path d="${circlePath(81.4, 55, 1.4)}" fill="#efe2b8"/>` : '';
+  if (id === 'ashura') {
+    const sea = night ? ['#2a3f8a', '#1a2a66'] : ['#5fb6e8', '#2f86c8'];
+    return `<path d="M33 80H95V98H33Z" fill="${sea[0]}"/><path d="M33 86H95V98H33Z" fill="${sea[1]}"/><path d="M38 84h10M58 89h14M80 84h9M44 93h12" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".55"/>`;
+  }
+  return '';
+}
+/** The last ten nights in the window (night 21 → 30): the sky a little deeper each night, and more stars, brighter. */
+function tenSky(n: number, still: boolean): string {
+  const k = Math.min(9, Math.max(0, n - 21));
+  let g = `<path d="M33 98V54Q33 33 64 33Q95 33 95 54V98Z" fill="#070618" opacity="${(0.08 + k * 0.025).toFixed(3)}"/>`;
+  const count = 6 + k * 2;
+  for (let i = 0; i < count; i++) {
+    const x = 36 + ((i * 41 + 7) % 56), y = 37 + ((i * 29 + 11) % 58);
+    if (x < 58 && y < 60) continue; // the crescent's corner
+    if (Math.hypot(x - 78, y - 52) < 12) continue; // the moon
+    const r = 0.9 + ((i * 7) % 5) * 0.22 + k * 0.05, o = Math.min(1, 0.5 + k * 0.055 + (i % 3) * 0.08);
+    const tw = still || i % 4 ? '' : `<animate attributeName="opacity" values="${(o * .5).toFixed(2)};${o.toFixed(2)};${(o * .5).toFixed(2)}" dur="${3 + (i % 3)}s" repeatCount="indefinite"/>`;
+    g += `<path d="${starPath(x, y, r * 1.8, r * .6, 4)}" fill="#fff6dc" opacity="${o.toFixed(2)}">${tw}</path>`;
+  }
+  return g;
+}
+/** The iftar spread on the floor at Maghrib: a red sufra edged in gold, a brass bowl of dates, two glasses of water, a
+ *  bowl of soup and, after dark, a small fanous lit beside them. */
+function iftarSpread(night: boolean): string {
+  const cx = 172, cy = 186;
+  let g = `<ellipse cx="${cx}" cy="${cy + 3}" rx="30" ry="7.5" fill="url(#rmsh)"/>`
+    + two(`M${cx - 28} ${cy}a28 6.6 0 1 0 56 0a28 6.6 0 1 0 -56 0z`, '#c4493a', '#8e2a20', 0, -1.2)
+    + `<path d="M${cx - 24.6} ${cy}a24.6 5 0 1 0 49.2 0a24.6 5 0 1 0 -49.2 0z" fill="none" stroke="#f2c94c" stroke-width=".9" stroke-dasharray="2 1.6"/>`;
+  // A brass bowl of dates.
+  g += two(`M${cx - 18} ${cy - 3}h12q-.6 4.4 -6 4.6q-5.4 -.2 -6 -4.6z`, '#e8b04a', '#a8731e', -.4, -.4)
+    + [[-15.4, -4.2, -20], [-12, -4.8, 15], [-8.8, -4, -10], [-12.6, -2.8, 30]].map(([x, y, a]) => `<ellipse cx="${cx + x}" cy="${cy + y}" rx="2.1" ry="1.3" fill="#6e2c10" transform="rotate(${a} ${cx + x} ${cy + y})"/>`).join('');
+  // Two glasses of water.
+  for (const x of [cx - 1, cx + 5]) g += two(`M${x - 2} ${cy - 9}h4l-.5 6.6h-3z`, '#eef8ff', '#b9d9ea', -.3, -.3) + `<path d="M${x - 1.6} ${cy - 6.6}h3.2l-.4 4h-2.4z" fill="#69bdf0" opacity=".6"/>`;
+  // A bowl of soup.
+  g += two(`M${cx + 9} ${cy - 3.6}h13q-.6 4.6 -6.5 4.8q-5.9 -.2 -6.5 -4.8z`, '#f4ead2', '#cdbb8e', -.4, -.4) + `<ellipse cx="${cx + 15.5}" cy="${cy - 3.6}" rx="6.2" ry="1.2" fill="#e0862e"/>`;
+  if (night) {
+    g += `<ellipse cx="${cx + 24}" cy="${cy - 8}" rx="16" ry="12" fill="url(#rmglow)"/>`
+      + two(`M${cx + 21} ${cy - 11}h6l-.6 7h-4.8z`, '#e0a33a', '#9c6a1a', -.3, -.3) + `<path d="M${cx + 22.4} ${cy - 9.6}h3.2v4.6h-3.2z" fill="#fff3c4"/>`
+      + `<path d="M${cx + 21} ${cy - 11}l3 -2.6l3 2.6z" fill="#c98a2a"/>`;
+  }
+  return g;
 }
 
 /** The wall (round 5): wood panels below a rail, a zellige dado, or plaster arches in relief. The window, frame and
@@ -559,35 +637,77 @@ function seat(id: string): string {
   };
   return `${c(60, 150, 30, 26, '#e0a33a', '#b8801f')}${c(42, 172, 40, 18, '#3a6fb0', '#2a4f80')}`;
 }
-/** A cat on the floor by the rug (round 5): sits and swishes its tail by day, sleeps curled up at night. */
-function cat(id: string, night: boolean, still: boolean): string {
-  const P: Record<string, [string, string, string, string]> = {
-    ginger: ['#f0a050', '#c8732e', '#fff1dc', '#3a8a3a'], tabby: ['#a8a8b4', '#76768a', '#eeeef2', '#d9a52a'],
-    snow: ['#f7f4ee', '#d2cbbd', '#ffffff', '#4aa8ff'], ink: ['#3a3846', '#1d1c26', '#5a586a', '#ffd25e'],
-  };
-  const [c1, c2, belly, eye] = P[id] ?? P.ginger;
-  const stripes = id === 'ginger' || id === 'tabby' ? 1 : 0;
+/** A cat on the floor by the rug (round 5; v5 cute style 2026-12-01: flat colour, one shade step, rounded, pill eyes). By day it
+ *  sits looking over at the character, at night it sleeps curled up with its tail round its paws. The live room moves its
+ *  tail, ear, blink and breath on HTML layers (room.ts, `catArt()`); here it is drawn still, for the shop and still rooms. */
+const CAT_COATS: Record<string, { C: string; Cd: string; L: string; ear: string; tabby?: boolean; fluffy?: boolean; pupil?: string }> = {
+  ginger: { C: '#F5A25B', Cd: '#E0874A', L: '#FFE9D2', ear: '#FFB2C8', tabby: true },
+  tabby: { C: '#A7ADBC', Cd: '#878EA0', L: '#ECEEF3', ear: '#E8AFC2', tabby: true },
+  snow: { C: '#FFFFFF', Cd: '#E4E1EA', L: '#FFFFFF', ear: '#FFC2D2', fluffy: true, pupil: '#3A6FB8' },
+  ink: { C: '#3C3A48', Cd: '#2A2833', L: '#4E4C5E', ear: '#8A7E9C' },
+};
+/** Where the cat stands (its feet at y 191) and its size in the room. */
+const CAT_AT = { x: 212, y: 173.36, s: 0.42 };
+/** The drawing's own box (local units, feet at y 42), shared by every layer. */
+export const CAT_VB: [number, number, number, number] = [-62, -90, 132, 140];
+/** The same box in the room's units (x, y, w, h), where room.ts places the layers. */
+export const CAT_BOX: [number, number, number, number] = [CAT_AT.x + CAT_VB[0] * CAT_AT.s, CAT_AT.y + CAT_VB[1] * CAT_AT.s, CAT_VB[2] * CAT_AT.s, CAT_VB[3] * CAT_AT.s];
+const cr = (x: number, y: number, w: number, h: number, r: number, c: string) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${Math.min(r, w / 2, h / 2)}" fill="${c}"/>`;
+const catEye = (x: number, y: number, w: number, h: number, look: number, pupil: string) => {
+  const pw = w * 0.46, ph = h * 0.5, px = x + look * (w / 2 - pw / 2 - 1.5), py = y - h * 0.12;
+  return cr(x - w / 2, y - h / 2, w, h, w / 2, '#FFFFFF') + cr(px - pw / 2, py - ph / 2, pw, ph, pw / 2, pupil) + `<circle cx="${(px + pw * 0.2).toFixed(2)}" cy="${(py - ph * 0.22).toFixed(2)}" r="${(pw * 0.24).toFixed(2)}" fill="#fff"/>`;
+};
+/** The cat's parts in its own units: `tail` (behind, swishes about its root), `ear` (the far ear, flicks), `body` (the
+ *  rest), `lids` (closed eyes, shown for a blink). Asleep, everything is in `body` and it breathes as one. */
+export function catArt(id: string, night: boolean): { tail: string; ear: string; body: string; lids: string } {
+  const k = CAT_COATS[id] ?? CAT_COATS.ginger;
+  const { C, Cd, L } = k;
+  const line = id === 'ink' ? '#1C1B24' : '#3C3C3C';
   if (night) {
-    const body = 'M194 188Q192 172 210 170Q228 170 230 184Q228 192 210 192Q198 192 194 188Z';
-    const breathe = still ? '' : '<animateTransform attributeName="transform" type="scale" values="1 1;1.02 1.04;1 1" dur="3.4s" repeatCount="indefinite" additive="sum"/>';
-    return `<ellipse cx="212" cy="191" rx="20" ry="3" fill="#000" opacity=".2"/><g transform-origin="212 190">${edge(body, mix(c2, -0.3), 1.5)}${two(body, c1, c2, -1.2, -1.2)}
-      <path d="M228 186Q236 190 226 192Q214 194 200 191" stroke="${c2}" stroke-width="4.4" fill="none" stroke-linecap="round"/>
-      ${two(circlePath(200, 181, 7), c1, c2, -1, -1)}<path d="M195 176L193 169L199 174ZM203 175L206 169L206 176Z" fill="${c1}"/>
-      <path d="M196 182q2 1.4 4 0M201 182q2 1.4 4 0" stroke="${mix(c2, -0.5)}" stroke-width="1" fill="none" stroke-linecap="round"/>
-      ${stripes ? `<path d="M212 172q2 4 0 8M218 172q2 4 0 8M206 173q1 3 0 6" stroke="${c2}" stroke-width="1.6" fill="none"/>` : ''}${breathe}</g>
-      ${still ? '' : `<text x="190" y="166" font-size="7" font-weight="900" fill="#e6e0ff" opacity="0" font-family="Nunito, system-ui">z<animate attributeName="opacity" values="0;.8;0" dur="3.4s" repeatCount="indefinite"/><animateTransform attributeName="transform" type="translate" values="0 2;-3 -5" dur="3.4s" repeatCount="indefinite"/></text>`}`;
+    // Curled up asleep: a round loaf, the head resting on its front, eyes closed, the tail wrapped round its paws.
+    let g = cr(-56, 36, 112, 12, 6, '#00000014');
+    g += cr(-40, -4, 92, 46, 23, C);
+    if (k.tabby) g += [[0, -2], [14, -2], [28, 0]].map(([x, y]) => cr(x - 3, y, 6, 12, 3, Cd)).join('');
+    g += cr(-46, 30, 20, 12, 6, L);
+    g += `<path d="M44,26 Q36,46 -6,42 Q-26,41 -34,34" fill="none" stroke="${Cd}" stroke-width="13" stroke-linecap="round"/>`;
+    g += `<path d="M-50,-14 L-52,-42 L-32,-26 Z" fill="${C}" stroke="${C}" stroke-width="8" stroke-linejoin="round"/><path d="M-14,-22 L-8,-48 L-30,-30 Z" fill="${C}" stroke="${C}" stroke-width="8" stroke-linejoin="round"/>`;
+    g += `<path d="M-47,-30 L-48,-38 L-40,-31 Z" fill="${k.ear}" stroke="${k.ear}" stroke-width="3" stroke-linejoin="round"/><path d="M-15,-33 L-12,-41 L-21,-34 Z" fill="${k.ear}" stroke="${k.ear}" stroke-width="3" stroke-linejoin="round"/>`;
+    g += cr(-60, -34, 60, 50, 24, C);
+    if (k.tabby) g += cr(-34, -34, 8, 11, 4, Cd) + cr(-45, -32, 6, 8, 3, Cd) + cr(-21, -32, 6, 8, 3, Cd);
+    g += cr(-48, -2, 36, 16, 8, L);
+    const shut = (x: number) => `<path d="M${x - 7},-12 Q${x},-6 ${x + 7},-12" fill="none" stroke="${line}" stroke-width="3.4" stroke-linecap="round"/>`;
+    g += shut(-42) + shut(-18) + cr(-34, -4, 8, 6, 3, id === 'ink' ? '#C98AA0' : '#FF86A8');
+    return { tail: '', ear: '', body: g, lids: '' };
   }
-  const body = 'M200 190Q196 172 206 162Q212 158 218 162Q228 172 224 190Z';
-  const tail = `<path d="M222 186Q236 184 234 170Q233 162 228 160" stroke="${c2}" stroke-width="4" fill="none" stroke-linecap="round">${still ? '' : '<animateTransform attributeName="transform" type="rotate" values="0 222 186;-12 222 186;4 222 186;0 222 186" dur="2.8s" repeatCount="indefinite"/>'}</path>`;
-  const blink = still ? '' : '<animate attributeName="ry" values="2;2;.3;2;2" keyTimes="0;.9;.93;.96;1" dur="5s" repeatCount="indefinite"/>';
-  return `<ellipse cx="212" cy="191" rx="16" ry="3" fill="#000" opacity=".2"/>${tail}${edge(body, mix(c2, -0.3), 1.5)}${two(body, c1, c2, -1.2, -1.2)}
-    <path d="M207 176Q212 170 217 176V188H207Z" fill="${belly}" opacity=".85"/>${stripes ? `<path d="M201 176q4 1 6 -1M200 182q4 1 6 -1M223 176q-4 1 -6 -1M224 182q-4 1 -6 -1" stroke="${c2}" stroke-width="1.6" fill="none"/>` : ''}
-    <path d="M204 189q2 -4 5 0M215 189q2 -4 5 0" stroke="${mix(c2, -0.2)}" stroke-width="1.4" fill="none"/>
-    ${two(circlePath(212, 154, 9), c1, c2, -1.2, -1.2)}<path d="M204 150L203 141L210 147ZM214 147L221 141L220 150Z" fill="${c1}"/><path d="M205 148L204.6 144L208 147ZM216 147L219.6 144L219 148Z" fill="#ff9aa8"/>
-    ${stripes ? `<path d="M209 146l1 4M212 145v4M215 146l-1 4" stroke="${c2}" stroke-width="1.3"/>` : ''}
-    <ellipse cx="208.5" cy="154" rx="1.8" ry="2" fill="${eye}">${blink}</ellipse><ellipse cx="215.5" cy="154" rx="1.8" ry="2" fill="${eye}">${blink}</ellipse>
-    <path d="M211 157.5l1 1l1 -1Z" fill="#ff8a9a"/><path d="M212 158.6q-1.4 1.6 -3 .6M212 158.6q1.4 1.6 3 .6" stroke="${mix(c2, -0.4)}" stroke-width=".8" fill="none"/>
-    <path d="M203 157H197M203 159L197 160M221 157H227M221 159L227 160" stroke="${night ? '#999' : '#fff'}" stroke-width=".6" opacity=".7"/>`;
+  // Sitting, looking over at the character (to its left).
+  const tail = `<path d="M22,32 Q62,32 54,-8" fill="none" stroke="${C}" stroke-width="${k.fluffy ? 20 : 13}" stroke-linecap="round"/>`
+    + (k.tabby ? [[46, 26], [55, 10]].map(([x, y]) => cr(x - 7, y - 2, 14, 5, 2.5, Cd)).join('') : '');
+  const ear = `<path d="M30,-40 L28,-72 L6,-52 Z" fill="${C}" stroke="${C}" stroke-width="8" stroke-linejoin="round"/><path d="M25,-59 L25,-69 L15,-59 Z" fill="${k.ear}" stroke="${k.ear}" stroke-width="3" stroke-linejoin="round"/>`;
+  const bw = k.fluffy ? 64 : 54;
+  let b = cr(-40, 36, 80, 12, 6, '#00000014');
+  b += cr(-bw / 2, -6, bw, 46, 22, C);
+  // one shade step: the far side of the body
+  b += `<path d="M${bw / 2 - 10},-2 Q${bw / 2},4 ${bw / 2},18 V24 Q${bw / 2},40 ${bw / 2 - 18},40 H${bw / 2 - 14} Q${bw / 2 - 6},30 ${bw / 2 - 8},10 Z" fill="${Cd}" opacity=".55"/>`;
+  if (k.fluffy) b += [[-30, 6], [-32, 24], [30, 6], [32, 24]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="${C}"/>`).join('');
+  if (k.tabby) b += cr(-26, 4, 10, 5, 2.5, Cd) + cr(16, 4, 10, 5, 2.5, Cd) + cr(-27, 16, 9, 5, 2.5, Cd) + cr(18, 16, 9, 5, 2.5, Cd);
+  b += cr(-14, 4, 28, 34, 14, L);
+  b += cr(-22, 30, 18, 12, 6, L) + cr(4, 30, 18, 12, 6, L);
+  b += `<path d="M-30,-40 L-28,-72 L-6,-52 Z" fill="${C}" stroke="${C}" stroke-width="8" stroke-linejoin="round"/><path d="M-25,-59 L-25,-69 L-15,-59 Z" fill="${k.ear}" stroke="${k.ear}" stroke-width="3" stroke-linejoin="round"/>`;
+  if (k.fluffy) b += [[-36, -26], [36, -26], [-30, -8], [30, -8], [-20, 0], [20, 0], [0, 2]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="11" fill="${C}"/>`).join('');
+  b += cr(-34, -60, 68, 56, 26, C);
+  if (k.tabby) b += cr(-4, -60, 8, 12, 4, Cd) + cr(-14, -58, 6, 9, 3, Cd) + cr(8, -58, 6, 9, 3, Cd);
+  const ey = k.fluffy ? -32 : -34, eh = k.fluffy ? 17 : 20;
+  // A white cat's eyes get a soft ring so the white of the eye still reads against its coat.
+  if (k.fluffy) b += cr(-21.5, ey - eh / 2 - 1.5, 17, eh + 3, 8.5, Cd) + cr(4.5, ey - eh / 2 - 1.5, 17, eh + 3, 8.5, Cd);
+  b += catEye(-13, ey, 15, eh, -0.45, k.pupil ?? '#3C3C3C') + catEye(13, ey, 15, eh, -0.45, k.pupil ?? '#3C3C3C');
+  b += cr(-4, -22, 8, 6, 3, id === 'ink' ? '#C98AA0' : '#FF86A8') + `<path d="M-7,-14 Q-3,-9 0,-14 Q3,-9 7,-14" fill="none" stroke="${id === 'ink' ? '#8A84A0' : Cd}" stroke-width="3" stroke-linecap="round"/>`;
+  // Closed eyes for a blink: the coat over the eye and a soft curve.
+  const lid = (x: number) => cr(x - 9, ey - eh / 2 - 2, 18, eh + 4, 9, k.fluffy ? Cd : C) + `<path d="M${x - 7},${ey + 1} Q${x},${ey + 6} ${x + 7},${ey + 1}" fill="none" stroke="${line}" stroke-width="3.2" stroke-linecap="round"/>`;
+  return { tail, ear, body: b, lids: lid(-13) + lid(13) };
+}
+function cat(id: string, night: boolean): string {
+  const a = catArt(id, night);
+  return `<g transform="translate(${CAT_AT.x} ${CAT_AT.y}) scale(${CAT_AT.s})">${a.tail}${a.ear}${a.body}</g>`;
 }
 /** Special days (round 5): Jumu'ah (sunbeams through the window and a vase of white flowers), the odd nights of the
  *  last ten of Ramadan (a sky full of stars and soft light falling), the day of Arafah (warm light on the floor). */

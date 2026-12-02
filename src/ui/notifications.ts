@@ -13,6 +13,7 @@ import { loadWords, viewOf, waitingKeys, type NView } from './notifText';
 import { tabBar } from './tabs';
 import { chestArt, chestTier } from './chest';
 import { star } from './lightChip';
+import { actor } from './actor';
 
 type Tab = 'all' | NGroup;
 const TAB_KEY: Record<Tab, NotifKey> = { all: 'nt.gAll', win: 'nt.gWin', friend: 'nt.gFriend', league: 'nt.gLeague', news: 'nt.gNews' };
@@ -275,13 +276,16 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
     hint.hidden = selecting || (() => { try { return !!localStorage.getItem('notifHint'); } catch { return true; } })();
   };
 
+  let emptyWho: ReturnType<typeof actor> | undefined;
   const paint = () => {
     // A reward already claimed is not "new" (owner 2026-11-26: its dot stayed after the chest was opened).
     for (const e of visibleNotifs()) if (fresh.has(e.k) && viewOf(e, words, waiting).claimed) fresh.delete(e.k);
     paintTabs(); paintHead(); paintActions(); paintBox(true);
     const items = shown();
     if (!items.length) {
-      list.replaceChildren(h('div', { class: 'nt-empty' }, h('span', { class: 'nt-empty-ic', 'aria-hidden': 'true' }, icon('bell', 34)),
+      // All read: the user's own character rests here (made once for the screen), else the bell.
+      if (emptyWho === undefined) emptyWho = actor('nt-empty-who');
+      list.replaceChildren(h('div', { class: 'nt-empty' }, emptyWho ? emptyWho.el : h('span', { class: 'nt-empty-ic', 'aria-hidden': 'true' }, icon('bell', 34)),
         h('p', {}, tab === 'all' ? nt('nt.empty') : nt('nt.emptyGroup'))));
       hint.hidden = true;
       return;
@@ -315,7 +319,11 @@ export async function showNotifications(root: HTMLElement): Promise<() => void> 
           h('p', {}, nt('nt.claimedMsg'))) : '',
         h('p', { class: 'nt-mail-when' }, when(e.at)),
         h('div', { class: 'nt-mail-acts' }, ...btns)));
+    // The user's own character delivers the letter: a wave as it opens, a cheer over a prize already taken.
+    const who = actor('nt-mail-who');
+    if (who) card.append(who.el);
     const d = h('dialog', { class: `nt-mail g-${e.g}${v.reward && v.claimed ? ' is-claimed' : ''}`, 'aria-label': v.title }, card) as HTMLDialogElement;
+    if (who && !matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => { if (d.open && !closing) { if (v.reward && v.claimed) who.cheer(1400); else who.wave(1300); } }, 520);
     let closing = false;
     function shut() {
       if (closing || !d.open) return;

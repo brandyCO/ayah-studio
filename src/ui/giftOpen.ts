@@ -300,5 +300,6 @@ export async function openWaitingGifts(): Promise<number> {
     else break;
   }
   window.dispatchEvent(new Event('gifts-changed'));
+  if (n) window.dispatchEvent(new Event('gifts-opened'));
   return n;
 }

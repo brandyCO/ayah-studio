@@ -303,6 +303,15 @@ details[open] > summary .fold-chev { rotate: 180deg; }
 .aic-new .aic-img { width: 48px; height: 48px; border-radius: 12px; }
 .aic-go { font-size: 22px; opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .aic-opt.r-myth .aic-img, .aic-opt.fresh { animation: none; } }
+/* Season and secret icons (src/ui/appIcons.ts): headings, the actions beside a season, the secret card's question mark. */
+.aic-h { margin: 18px 2px 2px; font-size: var(--fs-m, 16px); font-weight: 900; }
+.aic-secret { display: flex; align-items: center; gap: 6px; margin: 2px 4px 10px; }
+.aic-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; flex: none; max-width: 46%; }
+.aic-new .aic-acts { justify-content: flex-start; max-width: none; margin-top: 6px; }
+.aic-new.aic-season { align-items: flex-start; }
+button.aic-new { width: 100%; font: inherit; border: 0; text-align: start; cursor: pointer; }
+.aic-mystery { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 26px; font-weight: 900; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--aic) 85%, #fff), color-mix(in srgb, var(--aic) 70%, #000)); box-shadow: 0 0 0 2px var(--aic), 0 6px 20px -4px var(--aic); }
 .me-chip.me-level { text-decoration: none; font-weight: 900; color: #fff; background: color-mix(in srgb, #6c5ce7 70%, transparent); }
 
 /* Sync, as the user sees it (cloud/sync.ts): a new phone's streak while the account's data arrives, the

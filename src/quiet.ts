@@ -3,7 +3,8 @@
 // is on screen, and for 1.5 s after a touch, so pop-ins, closes, swipes and taps keep the phone to themselves.
 let lastInput = 0;
 if (typeof window !== 'undefined') {
-  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const) {
+  // 'scroll' too: a fling keeps the page moving after the finger lifts, and a screen built then would stall it.
+  for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchmove', 'scroll'] as const) {
     addEventListener(ev, () => { lastInput = performance.now(); }, { capture: true, passive: true });
   }
 }

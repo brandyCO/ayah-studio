@@ -53,7 +53,9 @@ export type Moment =
   | { kind: 'flame'; badge: BadgeDef; days: number }
   | { kind: 'rosette' | 'medal' | 'khatm'; badge: BadgeDef }
   /** A Hifz badge earned (step 0) or climbed to `step` from `from`. */
-  | { kind: 'hifz'; s: number; step: number; from?: number; title: string; sub: string; kicker?: string; stats?: MomentStat[] };
+  | { kind: 'hifz'; s: number; step: number; from?: number; title: string; sub: string; kicker?: string; stats?: MomentStat[] }
+  /** An app icon won (a secret icon: the Falconer, the Khatm): the icon itself in a tier's entrance (`step`). */
+  | { kind: 'icon'; src: string; step: number; title: string; sub: string; kicker?: string };
 
 /** A line under a moment's title (a Learn lesson: the time it took, flawless, a lamp lit again). */
 export interface MomentStat { text: string; icon?: 'time' | 'flawless' | 'lamp' }
@@ -292,10 +294,39 @@ const CRACKS = ['M27 40l3 5.5-2.2 4.5 3.6 5.5 -1.6 4', 'M53 38.5l-2.4 6.5 3 3.6-
 const CHEST_TAPS: [number, number][] = [[3, 5], [3, 5], [4, 6], [4, 7], [5, 8]];
 
 function crackArt() {
-  const el = svg(80, `<path class="seam" d="M12 37.2H68"/>${CRACKS.map((d) => `<path d="${d}" pathLength="1"/>`).join('')}`);
+  const el = svg(80, `<path class="seam" d="M10 38.2H70"/>${CRACKS.map((d) => `<path d="${d}" pathLength="1"/>`).join('')}`);
   el.setAttribute('viewBox', '0 0 80 76');
   el.classList.add('cel-crack');
   return el;
+}
+
+/** Coins that spill out of the chest when it bursts open and land round it (treasure chests, 2026-12-01). Each is an
+ *  HTML layer placed where it lands; the arc is a compositor move from the chest's mouth. Built while it waits. */
+const SPILL: [number, number][] = [[5, 86], [95, 85], [15, 90], [85, 90], [-2, 81], [102, 80], [27, 91], [73, 91], [50, 91]];
+const SPILLS = [3, 4, 6, 7, 9];
+// One picture for every coin (decoded once): an inline SVG per coin cost the slowest phones a paint each frame they flew.
+const COIN = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 20 22"><circle cy="2" r="9" fill="#e0a000"/><circle r="9" fill="#ffd23f"/><circle r="5" fill="none" stroke="#e0a000" stroke-width="2"/><circle cx="-3.2" cy="-3.2" r="2" fill="#fff8d0"/></svg>')}`;
+function spillCoins(tier: number, easy: boolean): HTMLElement {
+  const n = easy ? Math.min(2, SPILLS[tier]) : SPILLS[tier];
+  return h('span', { class: 'cel-coins', 'aria-hidden': 'true' }, ...SPILL.slice(0, n).map(([x, y]) =>
+    h('img', { class: 'cel-coin', src: COIN, alt: '', draggable: 'false', decoding: 'async', style: `left:${x}%;top:${y}%` })));
+}
+/** Throws the coins: up out of the mouth on an arc, a bounce where each lands, one after another. */
+function throwCoins(box: HTMLElement, b: DOMRect) {
+  [...box.querySelectorAll<HTMLElement>('.cel-coin')].forEach((c, i) => {
+    const x = parseFloat(c.style.left) / 100, y = parseFloat(c.style.top) / 100;
+    const dx = (0.5 - x) * b.width, dy = (0.4 - y) * b.height, top = -b.height * (0.28 + (i % 3) * 0.08);
+    // Once landed the coin is a plain picture again (a finished animation that kept filling kept a layer of its own,
+    // which every later frame of the moment had to lay out).
+    const go = c.animate([
+      { translate: `${dx}px ${dy}px`, opacity: 0 },
+      { translate: `${dx * 0.55}px ${dy + top}px`, opacity: 1, offset: 0.42 },
+      { translate: '0 0', opacity: 1, offset: 0.8 },
+      { translate: `0 ${-b.height * 0.04}px`, opacity: 1, offset: 0.9 },
+      { translate: '0 0', opacity: 1 },
+    ], { duration: 720 + (i % 3) * 90, delay: 40 + i * 55, easing: 'cubic-bezier(.25, .6, .4, 1)', fill: 'forwards' });
+    go.onfinish = () => { c.style.opacity = '1'; go.cancel(); };
+  });
 }
 
 /** Sizes of the badge on its stage, by tier. */
@@ -389,7 +420,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   const upBadge = up > 1 ? h('span', { class: `cel-up${still ? ` u${up} on` : ''}`, 'aria-hidden': 'true' }, still ? `×${up}` : '') : null;
   // The idle nudge (CSS) on its own layer around the jolt (taps, squashes): one motion per layer, so the graphics
   // chip moves both (motion engine pass 2026-11-19; the chest lagged on slow phones).
-  const chestBox = isChest ? h('div', { class: `cel-chest-box${still && up > 1 ? ` u${up}` : ''}` }, upAura ?? '', h('div', { class: 'cel-chest-nudge' }, jolt!), upBadge ?? '') : null;
+  const chestBox = isChest ? h('div', { class: `cel-chest-box${still && up > 1 ? ` u${up}` : ''}` }, upAura ?? '', h('div', { class: 'cel-chest-nudge' }, jolt!), spillCoins(tier, momentLight()), upBadge ?? '') : null;
   const hit = isChest ? h('button', { class: 'cel-chest-hit', 'aria-label': t('cel.tapOpen') }) : null;
   const tapLine = h('span', {}, t('cel.tapOpen'));
   // The Light inside counts up when it lands; the other prizes carry their own picture and name.
@@ -415,15 +446,17 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     stage.append(m.kind === 'lantern' ? lanternArt() : starArt());
     kicker = m.kicker ?? t(m.kind === 'lantern' ? 'cel.goal' : 'cel.all');
     title = m.title; sub = m.sub;
-  } else if (m.kind === 'hifz') {
+  } else if (m.kind === 'hifz' || m.kind === 'icon') {
     kicker = m.kicker ?? t('cel.big');
     title = m.title; sub = m.sub;
     stage.classList.add('bm');
     stage.style.cssText = TIER_C[m.step].map((x, i) => `--b${i}:${x}`).join(';');
-    stage.append(...badgeStage(m.step, false, hifzBadge(m.s, m.step, 168)));
-    if (m.from != null && m.from >= 0 && m.from < m.step && !still) old = oldBadge(hifzBadge(m.s, m.from, 168), m.from);
+    stage.append(...badgeStage(m.step, false, m.kind === 'icon'
+      ? h('img', { class: 'cel-appicon', src: m.src, alt: '', width: 168, height: 168, decoding: 'sync' })
+      : hifzBadge(m.s, m.step, 168)));
+    if (m.kind === 'hifz' && m.from != null && m.from >= 0 && m.from < m.step && !still) old = oldBadge(hifzBadge(m.s, m.from, 168), m.from);
   } else {
-    const b = (m as Exclude<Moment, { kind: 'lantern' | 'star' | 'chest' | 'hifz' }>).badge;
+    const b = (m as Exclude<Moment, { kind: 'lantern' | 'star' | 'chest' | 'hifz' | 'icon' }>).badge;
     title = badgeName(b);
     sub = badgeGoal(b);
     if (m.kind === 'flame') {
@@ -446,8 +479,8 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     }
   }
   // Sparks in the theme's colours: its neon stops, its brightest stop lifted, a near-white core.
-  const isBadge = m.kind === 'medal' || m.kind === 'rosette' || m.kind === 'khatm' || m.kind === 'hifz';
-  const bstep = m.kind === 'hifz' ? m.step : 'badge' in m ? m.badge.step : 0;
+  const isBadge = m.kind === 'medal' || m.kind === 'rosette' || m.kind === 'khatm' || m.kind === 'hifz' || m.kind === 'icon';
+  const bstep = m.kind === 'hifz' || m.kind === 'icon' ? m.step : 'badge' in m ? m.badge.step : 0;
   // A tier-up: the new tier's stage waits aside while the old badge breaks; the old one (and its shards) stand in.
   const newParts: Node[] = old ? [...stage.childNodes] : [];
   if (old) stage.replaceChildren(old.shardLayer, old.wrap);
@@ -468,7 +501,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // A phone that plays moments light gets the character as a still picture that moves whole (juice.ts momentLight).
   const easy = momentLight();
   const makeActor = easy ? lightActor : fullActor;
-  const me = (isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0)) && !still ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
+  const me = (isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0) || m.kind === 'icon') && !still ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
   if (me) stage.append(me.el);
   return new Promise((resolve) => {
     const watched = still ? null : watchMoment();
@@ -611,12 +644,14 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       requestAnimationFrame(() => {
         if (done) return;
         flare(stage, Math.min(4, tier + (epic ? 1 : 0)) as Rarity, { x: b.left + b.width / 2 - s0.left, y: b.top + b.height * 0.42 - s0.top, size: s0.width * 1.5, under: true, hold: 0 });
-        // 3. Its sparkles (flare.ts, the next frame), then 4. the character and Noor cheer.
+        // 3. Its sparkles (flare.ts, the next frame) and the coins spilling out, then 4. the character and Noor cheer.
+        requestAnimationFrame(() => {
+          if (!done) throwCoins(chestBox!, b);
+        });
         requestAnimationFrame(() => requestAnimationFrame(() => {
           if (done) return;
           nr?.cheer();
-          me?.cheer(epic ? 3000 : 2200);
-          if (epic) me?.face('star', 3000);
+          if (epic) { me?.surprised(); later(1450, () => me?.cheer(2400)); } else me?.cheer(2200);
         }));
       });
       if (epic) later(260, () => fx?.burst(b.left + b.width / 2 - k.left, b.top + b.height * 0.42 - k.top, 50 + epic * 20, 1.1));
@@ -912,7 +947,8 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
         if (nr) popIn(nr.el, { delay: 520 });
         later(Math.round(10 + Math.sqrt(260) * 0.5) * (1000 / 60), () => {
           sfx.land();
-          me?.hop(0.2);
+          // Fists by the cheeks: a chest to open (phase 2 feelings, owner go 2026-12-01).
+          me?.excited();
           const b = cb ?? chestBox!.getBoundingClientRect(), k = canvasBox();
           fx?.burst(b.left + b.width / 2 - k.left, b.bottom - b.height * 0.12 - k.top, 16, 0.4);
         });

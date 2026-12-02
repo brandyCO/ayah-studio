@@ -1,19 +1,36 @@
 /* Characters (src/ui/figure.ts) and the builder (src/ui/figureBuilder.ts), loaded with the builder. */
 .fg { overflow: visible; display: block; }
 .fg .fg-bob { animation: fg-bob 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
-.fg .fg-eyes { animation: fg-blink 4.6s infinite; transform-box: fill-box; transform-origin: center; }
+.fg .fg-eyes { animation: fg-blink 8.4s infinite; transform-box: fill-box; transform-origin: center; }
+.fg .fg-eyes.shut { animation: none; }
+/* Living idle (phase 1 of the cute redesign): the pupils dart now and then, in jumps (never a glide), each actor out of
+   step with the others (`--dart`, set by actor.ts). */
+.fg .fg-pu { animation: fg-dart 11.6s linear infinite; animation-delay: var(--dart, 0s); }
 .fg .fg-glow { animation: fg-glow 2.4s ease-in-out infinite; }
+/* Only the face on show blinks and glances. An actor carries every feeling's face (hidden ones too), and a hidden
+   SVG part's loop still runs: whenever anything else asked for a frame, the phone restyled 9 pairs of eyes and 19
+   pupils per character (room-life measure, 2026-12-01). */
+.fg .fg-xp:not(.fg-x0) :is(.fg-eyes, .fg-pu), .fg[class*='xp-'] .fg-x0 :is(.fg-eyes, .fg-pu),
+.fg:is(.cheer, .waving, .sleepy) .fg-x0 :is(.fg-eyes, .fg-pu), html.reciting .fg .fg-x0 :is(.fg-eyes, .fg-pu) { animation: none; }
 /* A mythic piece's rays behind the character turn slowly (one turn in 64 s; still pictures, lists and old phones hold). */
 .fg .fg-spin { animation: fg-spin 64s linear infinite; transform-box: view-box; }
 @keyframes fg-spin { to { transform: rotate(360deg); } }
-.fg .fg-head { animation: fg-sway 7.4s ease-in-out infinite; transform-box: view-box; transform-origin: 100px 150px; }
+.fg .fg-head { animation: fg-sway 7.4s ease-in-out infinite; transform-box: view-box; transform-origin: 100px 125px; }
+.fg.fg-k .fg-head { transform-origin: 100px 147px; }
 .fg .fg-shadow { animation: fg-shadow 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .fg .fg-act { transform-box: view-box; transform-origin: 100px 250px; }
-.fg.still .fg-spin, .fg.still .fg-bob, .fg.still .fg-twinkle, .fg.still .fg-eyes, .fg.still .fg-glow, .fg.still .fg-head, .fg.still .fg-shadow { animation: none; }
+.fg.still .fg-spin, .fg.still .fg-bob, .fg.still .fg-twinkle, .fg.still .fg-eyes, .fg.still .fg-pu, .fg.still .fg-glow, .fg.still .fg-head, .fg.still .fg-shadow { animation: none; }
 @keyframes fg-sway { 0%, 100% { transform: none; } 30% { transform: rotate(2.2deg); } 62% { transform: rotate(-1.6deg) translateY(.5px); } }
 @keyframes fg-shadow { 50% { transform: scale(.94, .9); opacity: .24; } }
 @keyframes fg-bob { 50% { transform: translateY(-3px) scale(1.01, .99); } }
-@keyframes fg-blink { 0%, 93%, 100% { transform: none; } 95% { transform: scaleY(.1); } }
+/* A blink about every 4 s, now and then a double one. */
+@keyframes fg-blink { 0%, 28%, 31%, 76%, 79%, 83%, 86%, 100% { transform: none; } 29.5%, 77.5%, 84.5% { transform: scaleY(.1); } }
+/* Darts 2–5 s apart: a look aside, back, a glance up and across, back. Pupils travel ≤ 5 units inside the eye. */
+/* Each look is held, then a jump in a hundredth of the loop, on `transform`: animating the `translate` property of an SVG
+   part kept Chrome restyling the whole character every frame (≈ 90 % of a 12× slower phone's main thread at rest). */
+@keyframes fg-dart { 0%, 20.9% { transform: none; } 21%, 32.9% { transform: translate(-4.5px, 0); } 33%, 57.9% { transform: none; }
+  58%, 65.9% { transform: translate(4px, -2.5px); } 66%, 77.9% { transform: translate(4.5px, 0); } 78%, 91.9% { transform: none; }
+  92%, 96.9% { transform: translate(-3px, 1.5px); } 97%, 100% { transform: none; } }
 @keyframes fg-glow { 50% { opacity: .55; } }
 /* Actors: raised arms swap in for a cheer or a wave. */
 .fg .fg-up, .fg .fg-wv { display: none; }
@@ -21,7 +38,7 @@
 .fg.cheer .fg-arms, .fg.waving .fg-arms { display: none; }
 .fg .fg-wave-arm { transform-box: view-box; transform-origin: 134px 160px; animation: fg-wave .5s ease-in-out infinite alternate; }
 @keyframes fg-wave { from { transform: rotate(-14deg); } to { transform: rotate(12deg); } }
-@media (prefers-reduced-motion: reduce) { .fg .fg-spin, .fg .fg-bob, .fg .fg-eyes, .fg .fg-glow, .fg .fg-head, .fg .fg-shadow { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fg .fg-spin, .fg .fg-bob, .fg .fg-eyes, .fg .fg-pu, .fg .fg-glow, .fg .fg-head, .fg .fg-shadow { animation: none; } }
 
 dialog.fb {
   --fb-card: #172033; --fb-card2: #1d2940; --fb-edge: #0a0f19; --fb-fg: #eef2fa; --fb-muted: #9aa6bd;
@@ -63,6 +80,13 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 .fb-art svg { height: 74px; width: auto; flex: none; }
 .fb-art svg[viewBox^="2 2"] { height: 68px; margin-bottom: 4px; }
 .fb-name { color: var(--fb-muted); font-weight: 800; text-align: center; line-height: 1.2; }
+/* Personalities: two big tiles a row, the move shown whole (hands reach past a small tile), and how it acts. */
+.fb-pgrid { grid-template-columns: repeat(2, 1fr); }
+.fb-pgrid .fb-art { width: 118px; height: 112px; overflow: visible; }
+.fb-pgrid .fb-art svg { height: 112px; }
+.fb-how { color: var(--fb-muted); font-size: 12px; font-weight: 700; text-align: center; line-height: 1.25; padding: 0 4px; }
+.fb-year { align-self: center; font-size: 10.5px; font-weight: 900; letter-spacing: .02em; color: #8a6414; background: #fff3cf; border: 1.5px dashed #e0b44a; border-radius: 6px; padding: 1px 6px; transform: rotate(-3deg); white-space: nowrap; }
+.fb-tile.on .fb-how { color: var(--fb-fg); }
 .fb-tile.on .fb-name { color: var(--fb-fg); }
 .fb-price { position: absolute; top: 4px; right: 4px; font-size: 11px; font-weight: 900; color: #2a1c00; background: #ffc533; border-radius: 999px; padding: 1px 6px; }
 .fb-price.prize { background: #f2c14e; }
@@ -71,8 +95,9 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 .fb-tile.r-rare { --rc: #5fb4ff; --rc2: #2a6cc4; }
 .fb-tile.r-epic { --rc: #b98aff; --rc2: #6d3fd0; }
 .fb-tile.r-legendary { --rc: #ffd25e; --rc2: #c4860f; }
+.fb-tile.r-mythic { --rc: #e9a6ff; --rc2: #8a3fd6; }
 .fb-tile[class*=' r-'] { background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 22%, var(--fb-card2)), var(--fb-card)); box-shadow: 0 4px 0 color-mix(in srgb, var(--rc2) 55%, var(--fb-edge)), inset 0 0 0 2px color-mix(in srgb, var(--rc) 45%, transparent); }
-.fb-tile.r-legendary::after { content: ''; position: absolute; inset: -40% auto -40% -60%; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 246, 210, .45), transparent);
+.fb-tile:is(.r-legendary, .r-mythic)::after { content: ''; position: absolute; inset: -40% auto -40% -60%; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 246, 210, .45), transparent);
   transform: rotate(20deg); animation: fb-legend 3.2s ease-in-out infinite; pointer-events: none; }
 @keyframes fb-legend { 0%, 55% { translate: 0 0; } 100% { translate: 420% 0; } }
 .fb-rar { position: absolute; top: 5px; left: 5px; font-size: 10px; font-weight: 900; letter-spacing: .02em; color: #1d1230; background: var(--rc); border-radius: 999px; padding: 1px 7px; box-shadow: 0 2px 0 var(--rc2); }
@@ -82,7 +107,7 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 .fg .fg-twinkle { animation: fg-twinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .fg .fg-twinkle:nth-of-type(2n) { animation-delay: -1.3s; }
 @keyframes fg-twinkle { 50% { opacity: .45; transform: scale(.7); } }
-@media (prefers-reduced-motion: reduce) { .fb-tile.r-legendary::after, .fg .fg-twinkle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fb-tile:is(.r-legendary, .r-mythic)::after, .fg .fg-twinkle { animation: none; } }
 .fb-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
 .fb-sw {
   position: relative; width: 44px; height: 44px; border-radius: 50%; border: 0; cursor: pointer;
@@ -138,7 +163,7 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 .lp-buddy.tree.right { right: -30px; }
 @media (prefers-reduced-motion: reduce) { .fg-actor.lp-buddy { animation: none; } }
 /* Off screen, or an old phone: the idle loop rests (src/ui/actor.ts, round 3 speed pass). */
-.fg-actor.fg-off :is(.fg-spin, .fg-bob, .fg-eyes, .fg-glow, .fg-head, .fg-shadow, .fg-twinkle, .fg-wave-arm, .fg-z, .fg-bb, .fg-sh, .fg-hd, .fg-hn, .fg-wa, .lv-deco i), html.lite .fg-actor .fg-bob, html.lite .fg-actor .fg-head, html.lite .fg-actor .fg-shadow, html.lite .fg-actor .fg-twinkle, html.lite .fg-actor .fg-spin { animation-play-state: paused !important; }
+.fg-actor.fg-off :is(.fg-spin, .fg-bob, .fg-eyes, .fg-pu, .fg-glow, .fg-head, .fg-shadow, .fg-twinkle, .fg-wave-arm, .fg-z, .fg-bb, .fg-sh, .fg-hd, .fg-hn, .fg-wa, .lv-deco i), html.lite .fg-actor .fg-bob, html.lite .fg-actor .fg-pu, html.lite .fg-actor .fg-eyes, html.lite .fg-actor .fg-head, html.lite .fg-actor .fg-shadow, html.lite .fg-actor .fg-twinkle, html.lite .fg-actor .fg-spin { animation-play-state: paused !important; }
 /* Layered actor (actor.ts `layer()`): the shadow, the whole-body moves and the breathing bob are HTML layers the
    compositor moves without repainting; the SVG's own shadow and bob are switched off so the picture is the same. */
 .fg-lay { position: relative; display: block; flex: none; }
@@ -147,8 +172,9 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 .fg-lay.sleepy .fg-bb { animation-duration: 6s; }
 .fg-lay svg .fg-bob { animation: none; }
 .fg-lay svg .fg-shadow { display: none; }
-.fg-lay > .fg-sh { position: absolute; left: 19%; width: 62%; top: 91.98%; height: 6.87%; opacity: .3;
+.fg-lay > .fg-sh { position: absolute; left: 22%; width: 56%; top: 92.6%; height: 3.97%; opacity: .16;
   animation: fg-shadow 3.2s ease-in-out infinite; }
+.fg-lay.kid > .fg-sh { left: 27%; width: 46%; }
 /* The shadow's shape on its own layer inside the breathing one, squashed by hops (one motion per layer). */
 .fg-lay > .fg-sh > i { position: absolute; inset: 0; border-radius: 50%; background: #000; }
 @keyframes fg-bob-l { 50% { transform: translateY(-1.145%) scale(1.01, .99); } }
@@ -156,30 +182,23 @@ dialog.fb[open] { animation: fb-in .28s cubic-bezier(.2, .9, .3, 1.1); }
 html.lite .fg-actor .fg-bb, html.lite .fg-actor .fg-sh { animation-play-state: paused !important; }
 /* The stacked copies (head, raised arms, waving arm) lie exactly over the body copy. */
 .fg-lay .fg-bb { position: relative; }
-.fg-lay .fg-hd, .fg-lay .fg-pt, .fg-lay .fg-wa { position: absolute; inset: 0; display: block; }
-/* The rig's arms (src/ui/rig.ts): shown while a gesture plays, in place of the drawn arms (and what they hold). */
-.fg .fg-rig { display: none; }
-.fg-lay .fg-rg, .fg-lay .fg-rua, .fg-lay .fg-rfa { position: absolute; inset: 0; display: block; }
-.fg-lay .fg-rg { visibility: hidden; }
-.fg-lay .fg-rg svg { display: block; width: 100%; height: auto; }
-.fg-lay .fg-rg .fg-rig { display: inline; }
-.fg-lay.rigging .fg-rg { visibility: visible; }
-.fg-lay.rigging svg.fg .fg-arms, .fg-lay.rigging .fg-pt, .fg-lay.rigging .fg-wa { display: none; }
-.fg-lay .fg-hd > svg, .fg-lay .fg-pt > svg, .fg-lay .fg-wa > svg { display: block; width: 100%; height: auto; }
+.fg-lay .fg-hd, .fg-lay .fg-fo, .fg-lay .fg-pt, .fg-lay .fg-wa { position: absolute; inset: 0; display: block; }
+.fg-lay.posing svg.fg .fg-arms, .fg-lay.posing .fg-pt, .fg-lay.posing .fg-wa, .fg-lay.posing .fg-fo { display: none; }
+.fg-lay .fg-hd > svg, .fg-lay .fg-fo > svg, .fg-lay .fg-pt > svg, .fg-lay .fg-wa > svg { display: block; width: 100%; height: auto; }
+.fg-lay.cheer .fg-fo, .fg-lay.waving .fg-fo { display: none; }
 .fg-lay svg .fg-head, .fg-lay svg .fg-wave-arm { animation: none; }
-.fg-lay .fg-hd { transform-origin: 50% 57.25%; animation: fg-sway-l 7.4s ease-in-out infinite; }
-.fg-lay.kid .fg-hd { transform-origin: 50% 64.89%; }
+.fg-lay .fg-hd { transform-origin: 50% 47.71%; animation: fg-sway-l 7.4s ease-in-out infinite; }
+.fg-lay.kid .fg-hd { transform-origin: 50% 56.18%; }
 /* Nods, glances and gestures move the head on this layer inside the sway. */
-.fg-lay .fg-hn { position: absolute; inset: 0; display: block; transform-origin: 50% 57.25%; }
-.fg-lay.kid .fg-hn { transform-origin: 50% 64.89%; }
+.fg-lay .fg-hn { position: absolute; inset: 0; display: block; transform-origin: 50% 47.71%; }
+.fg-lay.kid .fg-hn { transform-origin: 50% 56.18%; }
 .fg-lay .fg-hn > svg { display: block; width: 100%; height: auto; }
 /* Individual rotate / translate properties: Chrome re-layers the page every frame for an animated rotate() in
    `transform`, not for the `rotate` property (measured). */
 /* `transform`, not the `rotate` / `translate` properties: Chromium ran those on the main thread here (~20 % of a
    mid-range phone's time while a screen with a character sat still); as a transform the graphics chip moves it. */
 @keyframes fg-sway-l { 0%, 100% { transform: none; } 30% { transform: rotate(2.2deg); } 62% { transform: translate(0, .19%) rotate(-1.6deg); } }
-.fg-lay .fg-wa { display: none; transform-origin: 67% 61.07%; }
-.fg-lay.kid .fg-wa { transform-origin: 64.62% 67.79%; }
+.fg-lay .fg-wa { display: none; }
 .fg-lay.waving .fg-wa { display: block; animation: fg-wave-l .5s ease-in-out infinite alternate; }
 @keyframes fg-wave-l { from { rotate: -14deg; } to { rotate: 12deg; } }
 @media (prefers-reduced-motion: reduce) { .fg-lay .fg-hd { animation: none; } }
@@ -193,7 +212,11 @@ html.reciting .fg-lay .fg-bb { animation-duration: 6s; }
 .fg .fg-xp { display: none; }
 .fg .fg-x0 { display: inline; }
 .fg[class*='xp-'] .fg-x0 { display: none; }
-.fg.xp-happy .fg-x-happy, .fg.xp-wow .fg-x-wow, .fg.xp-sleepy .fg-x-sleepy, .fg.xp-calm .fg-x-calm, .fg.xp-proud .fg-x-proud, .fg.xp-star .fg-x-star { display: inline; }
+.fg.xp-happy .fg-x-happy, .fg.xp-wow .fg-x-wow, .fg.xp-sleepy .fg-x-sleepy, .fg.xp-calm .fg-x-calm, .fg.xp-proud .fg-x-proud, .fg.xp-star .fg-x-star,
+.fg.xp-think .fg-x-think, .fg.xp-laugh .fg-x-laugh, .fg.xp-kind .fg-x-kind, .fg.xp-dua .fg-x-dua,
+.fg.xp-peace .fg-x-peace, .fg.xp-wink .fg-x-wink, .fg.xp-aside .fg-x-aside,
+.fg.xp-thanks .fg-x-thanks, .fg.xp-shy .fg-x-shy, .fg.xp-set .fg-x-set, .fg.xp-excited .fg-x-excited, .fg.xp-relief .fg-x-relief,
+.fg.xp-listen .fg-x-listen, .fg.xp-yawn .fg-x-yawn, .fg.xp-read .fg-x-read { display: inline; }
 .fg.cheer:not([class*='xp-']) .fg-x0, .fg.waving:not([class*='xp-']) .fg-x0, .fg.sleepy:not([class*='xp-']) .fg-x0 { display: none; }
 .fg.cheer:not([class*='xp-']) .fg-x-happy, .fg.waving:not(.cheer):not([class*='xp-']) .fg-x-happy, .fg.sleepy:not(.cheer):not(.waving):not([class*='xp-']) .fg-x-sleepy { display: inline; }
 html.reciting .fg:not(.cheer):not(.waving):not(.sleepy):not([class*='xp-']) .fg-x0 { display: none; }
@@ -216,3 +239,27 @@ html.reciting .fg:not(.cheer):not(.waving):not(.sleepy):not([class*='xp-']) .fg-
 .fg-light .fl-up { position: absolute; inset: 0; opacity: 0; }
 .fg-light.up .fl-up { opacity: 1; }
 .fg-light.up .fl-rest { opacity: 0; }
+/* The feelings' jointed arms (src/ui/rig.ts): each piece of an arm on its own layer, turned about its joint by the
+   compositor while a feeling plays, in place of the drawn arms (and what they hold). Behind the body: the body copy
+   is positioned so the pieces before it stay under it. */
+.fg-lay .fg-bb > svg.fg { position: relative; }
+.fg-lay .fg-rg { position: absolute; inset: 0; display: block; pointer-events: none; }
+.fg-lay .fg-rg[hidden] { display: none; }
+.fg-lay .fg-rw, .fg-lay .fg-rk { position: absolute; inset: 0; display: block; }
+.fg-lay .fg-rk { inset: auto; mask-size: 100% 100%; -webkit-mask-size: 100% 100%; mask-repeat: no-repeat; -webkit-mask-repeat: no-repeat; }
+.fg-lay .fg-rg i, .fg-lay .fg-rp { position: absolute; display: block; }
+.fg-lay .fg-rg .fg-rd { border-radius: 50%; }
+.fg-lay .fg-rp > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fg-lay.posing svg.fg .fg-nape, .fg-lay.posing1 svg.fg .fg-nape { visibility: hidden; }
+/* Held in the right hand: only the free arm is played by the rig; the drawn right arm keeps the item. */
+.fg-lay.posing1 svg.fg .fg-ab { display: none; }
+.fg-lay .fg-rg .fg-j { position: absolute; inset: 0; display: block; }
+
+/* The bendy characters (actor.ts `bendyActor()`): the character is drawn by the character player on a canvas larger
+   than its box (room for a hop and raised arms); the still picture stands in until the first frame is drawn. */
+.fg-actor.fg-bendy > .fg-blay { aspect-ratio: 200 / 262; width: 100%; }
+.fg-blay > .fg-bc { position: absolute; display: block; pointer-events: none; opacity: 0; }
+.fg-bendy.in .fg-blay > .fg-bc { opacity: 1; }
+.fg-blay > .fg-bph { position: absolute; inset: 0; width: 100%; height: auto; pointer-events: none; }
+.fg-blay > :is(.fg-pl, .fg-mt) { z-index: 1; }
+.fg-blay > .fg-mt { z-index: 0; }

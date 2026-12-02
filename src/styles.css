@@ -1182,6 +1182,9 @@ body[data-view="kids"] {
    while it glides; no face or body. Constellations of learned surahs (one star per ayah) ---- */
 .kids-noor { position: absolute; inset: 0; pointer-events: none; z-index: 2; transition: opacity .9s ease; }
 .kids-noor.away { opacity: 0; }
+.kids-buddy { position: absolute; width: 54px; transform: translate(-50%, -100%); pointer-events: none; z-index: 1; transition: opacity .7s ease; }
+.kids-buddy.away { opacity: 0; }
+.kids-buddy .kids-buddy-fig { position: relative; width: 100%; }
 .kids-noor > span {
   position: absolute; left: var(--nx, 50%); top: var(--ny, 50%); transform: translate(-50%, -50%); border-radius: 50%;
   transition: left 3.2s cubic-bezier(.45, 0, .55, 1), top 3.2s cubic-bezier(.45, 0, .55, 1), opacity 1s ease, width 1s ease, height 1s ease, box-shadow 1s ease;

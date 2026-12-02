@@ -2,6 +2,7 @@
 // dhikr, morning adhkar), today's prayer times, honest stats (this week against last week, month, all
 // time), milestone badges, My library. Its settings (reading time per page, prayer method and lock
 // screen, dhikr reminders) live on #/me/settings, with the way on to the app's menu.
+import { hijriDate } from '../data/hijri';
 import { richIcon } from './richIcon';
 import { levelLabel, levelOf, myXp } from '../data/xp';
 import { icon } from './icons';
@@ -21,7 +22,7 @@ import { addMemorised, addDays, PAGE_TIMES, pageSeconds, setPageSeconds, stats, 
 import { CUSTOM_MAX, CUSTOM_TIMES, DHIKR, DHIKR_GOALS, MEMO_GOALS, PACES, PAGE_GOALS, REEL_GOALS, acceptTip, choosePace, dismissTip, goalTip, goals, needsPace, setGoals, todayGoals, type CustomGoal, type DhikrId, type GoalProgress, type GoalTip, type Pace } from '../data/goals';
 import { badgeDone, badgeStates, type BadgeDef, type BadgeGroup, type BadgeState } from '../data/badges';
 import { badgeGoal, badgeName, bt, tierName, type BadgeKey } from '../i18n/badges';
-import { iconCard, newIconCard } from './appIcons';
+import { iconCard, newIconCard, seasonOfferCard } from './appIcons';
 import { badgeMoment } from '../data/claims';
 import { addCustom, claimBadge, claimGoal, goalClaimed, lightOn } from '../data/journey';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday, surprise } from '../data/friday';
@@ -69,7 +70,7 @@ import { daysOpened, markRevealed, newReveal, revealed } from '../data/reveal';
 import { boostsLeft, giftsOn, useBoost } from '../data/weekGift';
 import { seasonCard } from './seasonCard';
 import { RISK_TIMES, nudgeSettings, setNudgeSettings } from './nudges';
-import { smartReminder } from '../data/usualTime';
+import { litMinutes, smartReminder } from '../data/usualTime';
 import { chest } from './chest';
 import { mpt } from '../i18n/mePages';
 import { inboxBell } from './inbox';
@@ -296,6 +297,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   const offGiftAcct = onAccount(() => paintGifts());
   const onGifts = () => paintGifts();
   window.addEventListener('gifts-changed', onGifts);
+  // A friend's gift opened: both hands on the heart, grateful (phase 2 feelings, owner go 2026-12-01).
+  const onOpened = () => setTimeout(() => { if (meActor?.el.isConnected) meActor.grateful(); }, 450);
+  window.addEventListener('gifts-opened', onOpened);
   root.addEventListener('screen-shown', giftsAgain);
   // The day's string of du'a lanterns (src/ui/dayLanterns.ts, loaded with Me).
   const duaBox = h('section', { class: 'me-card dl-card', hidden: dayOne });
@@ -367,6 +371,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   const liftCard = (el: HTMLElement) => { el.classList.add('lifting'); setTimeout(() => el.classList.remove('lifting'), 700); return el; };
   // Badges waiting for their Claim stay on Me itself; the rest of the badges live behind a door.
   const claimSlot = h('div', { class: 'me-claims' });
+  // A season's icon while it lasts (src/ui/appIcons.ts seasonOfferCard): asked once per Me, kept across repaints.
+  const seasonSlot = h('div', { class: 'aic-season-slot' });
+  if (!page) void seasonOfferCard().then((c) => { if (c) seasonSlot.replaceChildren(c); }).catch(() => {});
   // F37: two or more prizes waiting (badges, new pieces, gifts) fold into one row that opens them one after another.
   const waitRow = h('div', { class: 'me-wait-slot' });
   let opening = false;
@@ -496,7 +503,10 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       let bedtime = false;
       try { bedtime = localStorage.getItem('bedtimeDone') === dayKey(new Date(Date.now() - 12 * 3600e3)); } catch { /* ignore */ }
       const look = m.dayLook(code, { read: (readLog()[dayKey()]?.length ?? 0) > 0, bedtime });
-      meActor = m.actor(`me-actor day-${look.mode}`, look.code);
+      // A rider stays in the saddle through the day (its own look); at night and in Ramadan's quiet moments it sits
+      // down beside its mount.
+      const riding = (look.mode === 'day' || look.mode === 'morning' || look.mode === 'reading') && m.ridesCode(code);
+      meActor = m.actor(`me-actor day-${look.mode}`, riding ? code : look.code, { ride: riding });
       if (!meActor || !hero.isConnected) return;
       const a = meActor;
       // The character's level (all-time XP from Ranks) shows on it as gathered light.
@@ -508,13 +518,19 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         m.poseClass(a.el, 'sleepy', true);
         a.el.append(...['z', 'z', 'Z'].map((z, i) => h('i', { class: 'fg-z', style: `--i:${i}` }, z)));
       }
+      // Ramadan's quiet moments hold their face: sleepy over the suhoor water, eyes closed over the first date, in du'a on
+      // the odd nights of the last ten. Taps only nod; no cheering on those nights.
+      const still = look.mode === 'asleep' || look.mode === 'suhoor' || look.mode === 'iftar' || look.mode === 'qadr';
+      if (look.mode === 'suhoor') a.face('sleepy', 0);
+      else if (look.mode === 'iftar') a.face('peace', 0);
+      else if (look.mode === 'qadr') a.face('dua', 0);
       // A tap greets you, then opens your own profile (owner 2026-11-26; the Room button stays on the card). Signed
       // out or not in the ranks yet, it goes into the room as before. The page itself is built ahead, hidden, in a quiet
       // moment before the tap (friends.ts prepareMyProfile), and comes right after the greeting starts (owner
       // 2026-11-30: "opening the profile from the character is slow"; it waited 380 ms for the wave).
       if (account()) whenQuiet(() => { void import('./room').catch(() => {}); void import('./friends').then((f) => f.prepareMyProfile()).catch(() => {}); }, 1500);
       a.el.addEventListener('click', () => {
-        if (look.mode === 'asleep') a.nod(); else a.wave();
+        if (still) a.nod(); else a.wave();
         haptic(8);
         const page = account() ? import('./friends') : null;
         setTimeout(() => {
@@ -525,16 +541,25 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       });
       hero.append(a.el);
       // Me kept alive between tab taps (main.ts): it greets you again each time you come back to it.
-      root.addEventListener('screen-shown', () => setTimeout(() => { if (a.el.isConnected) (look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()); }, 250));
-      setTimeout(() => (cheer ? a.cheer() : look.mode === 'morning' ? a.stretch() : look.mode === 'asleep' || look.mode === 'night' ? a.nod() : a.wave()), 600);
+      root.addEventListener('screen-shown', () => setTimeout(() => { if (a.el.isConnected) (still ? a.nod() : m.duaJustSaid() ? a.dua() : look.mode === 'night' ? a.nod() : a.wave()); }, 250));
+      // Late at night (before the bedtime du'a) a big sleepy stretch; dozing after it, only a nod.
+      const late = look.mode === 'night' && (new Date().getHours() >= 22 || new Date().getHours() < 4);
+      // Eid (1–3 Shawwal, 10–13 Dhul Hijjah) is the one time of the year the character celebrates when it first appears.
+      const hd = hijriDate(new Date()), eid = !!hd && ((hd.month === 10 && hd.day <= 3) || (hd.month === 12 && hd.day >= 10 && hd.day <= 13));
+      setTimeout(() => (still ? a.nod() : cheer || eid ? a.cheer() : m.duaJustSaid() ? a.dua() : look.mode === 'morning' || late ? a.stretch() : look.mode === 'night' ? a.nod() : a.wave()), 600);
       // It reacts to how today is going (front-end backlog): proud once the flame is lit by reading, a look over at
       // the flame in the evening while it still waits, and calm (never sad) when the flame went out.
       setTimeout(() => {
-        if (!a.el.isConnected || look.mode === 'asleep') return;
+        if (!a.el.isConnected || still) return;
         const st = streak();
-        if (st.litToday) a.face(look.mode === 'reading' ? 'proud' : 'happy', 2600);
+        const lit = litMinutes(), hr = new Date().getHours();
+        // Saved late in the evening: a hand wipes the forehead (phase 2 feelings, owner go 2026-12-01).
+        if (st.litToday && lit !== null && lit >= 21 * 60 + 30) a.relief();
+        else if (st.litToday) a.face(look.mode === 'reading' ? 'proud' : 'happy', 2600);
         else if (st.lost) a.face('calm', 2600);
-        else if (new Date().getHours() >= 17 && st.days > 0) {
+        // Late and still waiting: a fist up, "let's do it"; earlier in the evening a look over at the flame.
+        else if (hr >= 20 && st.days > 0) a.determined();
+        else if (hr >= 17 && st.days > 0) {
           const fl = hero.querySelector('.flame, .me-flame');
           const r = a.el.getBoundingClientRect(), f = fl?.getBoundingClientRect();
           a.lean(f && f.left + f.width / 2 < r.left + r.width / 2 ? -1 : 1);
@@ -973,6 +998,17 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       h('button', { class: 'primary brand-btn', onclick: () => { haptic(10); void m.shareStory().then(() => storySlot.replaceChildren()); } }, fe('ws.share')),
       h('button', { class: 'icon-btn ws-x', 'aria-label': t('common.close'), onclick: close }, icon('close', 18))));
   }).catch(() => {});
+  // On the three days of Eid al-Fitr: "Your year is ready", the year from last Eid to this one (src/ui/yearStory.ts).
+  const yearSlot = h('div', {});
+  if (!page) void import('./yearStory').then((m) => {
+    if (!m.yearDue()) return;
+    const close = () => { m.yearSeen(); yearSlot.replaceChildren(); };
+    yearSlot.replaceChildren(h('section', { class: 'me-card ws-card yr-card' },
+      h('span', { class: 'ws-ic', 'aria-hidden': 'true' }, icon('crescent', 26)),
+      h('span', { class: 'ws-txt' }, h('b', {}, fe('yr.ready')), h('span', { class: 'muted small' }, fe('yr.readySub'))),
+      h('button', { class: 'primary brand-btn', onclick: () => { haptic(10); void m.shareYear().then(() => yearSlot.replaceChildren()); } }, fe('yr.share')),
+      h('button', { class: 'icon-btn ws-x', 'aria-label': t('common.close'), onclick: close }, icon('close', 18))));
+  }).catch(() => {});
   let nextSig = '';
   // The user's own character beside the step (their face, outfit and background), the step's sign on a badge.
   const nextFace = (ic: string) => {
@@ -1295,7 +1331,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         h('span', { class: 'cb-go' }, t('cel.claim')),
         peek())),
         waiting.length > shown.length ? h('a', { class: 'chip claim-more', href: '#/me/badges' }, `+${waiting.length - shown.length}`) : '') : '',
-      page ? '' : newIconCard() ?? '');
+      page ? '' : newIconCard() ?? '', page ? '' : seasonSlot);
     badgeBox.replaceChildren(
       h('div', { class: 'me-row' }, h('h2', { class: 'me-h' }, t('bd.badges')),
         page === 'badges' ? '' : h('a', { class: 'chip', href: '#/me/badges' }, got ? t('bd.all', { n: got, of: all.length }) : fe('g3.toEarn', { n: all.length }))),
@@ -1538,7 +1574,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       // The tab is called Goals (owner 2026-11-30): the short sky (streak + today's lanterns), then today's hifz, prizes
       // waiting and the goals, all on the first screen; Next up, the du'a lanterns, prayer line and the day's cards below.
       hero, syncLine, hifzSlot, waitRow, claimSlot, goalsBox, nextBox, duaBox, duaAsk,
-      prayerStrip, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), storySlot, ayahSlot, hadithSlot,
+      prayerStrip, safeCard, dayCard() ?? '', revealCard(dressUp), comingSlot(), yearSlot, storySlot, ayahSlot, hadithSlot,
       tabBar('goals'));
     if (!dayOne) void widgetHint().then((card) => { if (card && hero.isConnected) hero.after(card); });
   } else {
@@ -1706,7 +1742,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     }
     document.removeEventListener('close', onClose, true);
     offSync();
-    offAcct(); offGiftAcct(); offProf(); window.removeEventListener('gifts-changed', onGifts);
+    offAcct(); offGiftAcct(); offProf(); window.removeEventListener('gifts-changed', onGifts); window.removeEventListener('gifts-opened', onOpened);
     clearInterval(syncTick);
     window.removeEventListener('journey-changed', onArrive);
     clearInterval(tick);

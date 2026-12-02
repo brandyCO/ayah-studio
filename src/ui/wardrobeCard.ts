@@ -1,5 +1,6 @@
 // "New for your character" on Me (owner request 2026-11-10): pieces earned by a streak or a season wait in a chest;
 // opening it gives them (the moment shows each one on the user's own character), then the builder is one tap away.
+import { howText } from './howText';
 import { BG, WARDROBE, figureSvg, parse, wearing, bustMarkup, type Rarity } from './figure';
 import { earnedPieces, grantPiece } from '../data/wardrobe';
 import { rt, type RankKey } from '../i18n/ranks';
@@ -7,7 +8,7 @@ import { chest } from './chest';
 import { h } from './dom';
 import { myFigureCode } from './actor';
 
-const WEIGHT: Record<Rarity, number> = { cute: 10, rare: 30, epic: 60, legendary: 120 };
+const WEIGHT: Record<Rarity, number> = { cute: 10, rare: 30, epic: 60, legendary: 120, mythic: 200 };
 
 /** A piece shown on the user's character (or the default one), in a disc. */
 export function pieceArt(id: string, size = 60): HTMLElement {
@@ -29,11 +30,11 @@ export function wardrobeCard(onDone: () => void): HTMLElement | null {
   const open = async (from: HTMLElement) => {
     const loot = ids.map((id) => {
       const [slot, v] = id.split(':');
-      return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as RankKey)} · ${rt(`fb.r.${WARDROBE[id].r}` as RankKey)}`, rare: WARDROBE[id].r === 'epic' || WARDROBE[id].r === 'legendary' };
+      return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as RankKey)} · ${rt(`fb.r.${WARDROBE[id].r}` as RankKey)}`, rare: WARDROBE[id].r === 'epic' || WARDROBE[id].r === 'legendary' || WARDROBE[id].r === 'mythic' };
     });
     for (const id of ids) grantPiece(id);
     const { celebrate } = await import('./celebrate');
-    await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: rt(`fb.how.${WARDROBE[ids[0]].how}` as RankKey), loot }, from, best);
+    await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how), loot }, from, best);
     card.remove();
     onDone();
   };

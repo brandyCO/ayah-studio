@@ -275,6 +275,8 @@ const cover = () => {
     }
     c.classList.add('cel-off'); covered.push(c);
   }
+  // The character player stops drawing what is now skipped (stageHost.ts `onCover`).
+  dispatchEvent(new Event('stage-cover'));
 };
 /** Where a full-screen moment goes (Marwan 2026-11-30: the duel page's "last week" chest showed an empty purple
  *  screen until back was pressed): over an open modal sheet, everything outside the sheet is inert and drawn under it,
@@ -298,6 +300,7 @@ export function uncover() {
   if (!covered.length) return;
   for (const c of covered) c.classList.remove('cel-off');
   covered = [];
+  dispatchEvent(new Event('stage-cover'));
   for (const a of paused) try { a.play(); } catch { /* removed meanwhile */ }
   paused = [];
 }

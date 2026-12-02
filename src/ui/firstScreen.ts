@@ -33,7 +33,7 @@ export const signInPending = () => get(FLAG) === '1';
 /** The first screen. `done` runs once the person goes on (new or signed in): the mushaf marks its first visit. */
 export function openFirstScreen(done: () => void) {
   if (document.querySelector('dialog.fs1')) return;
-  const code = encode(normalize({ ...DEFAULT, face: 1 }));
+  const code = encode(normalize({ ...DEFAULT, face: 0 }));
   const who: Actor | null = actor('fs1-actor', code);
   const stage = h('div', { class: 'fs1-stage', 'aria-hidden': 'true' }, hero(who?.el ?? noor('fs1-noor').el));
   const cur = LANGS.find((l) => l.id === lang());
@@ -214,7 +214,7 @@ export async function welcomeBack() {
       h('span', {}, h('small', {}, fe('fw.next')), h('b', {}, co.stepTitle(next.id)))));
     info.replaceChildren(...rows);
     if (reduced()) return;
-    if (who) { popIn(who.el, { stiffness: 200, damping: 15 }); setTimeout(() => { squash(who.el, 0.18); who.wave(1800); who.face('happy', 2400); sfx.shimmer(); }, 360); }
+    if (who) { popIn(who.el, { stiffness: 200, damping: 15 }); setTimeout(() => { squash(who.el, 0.18); who.salam(); sfx.shimmer(); }, 360); }
     else { light!.hop(1); sfx.shimmer(); }
     stagger(rows, (el, delay) => popIn(el, { delay }), 110, 200);
   };

@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><body><script type="module">
+import { pieces } from '../src/ui/folkDraw';
+import { DEFAULT, encode, normalize } from '../src/ui/figure';
+const out = {};
+for (const [n, l] of [['man', {}], ['woman', { body: 1, head: 4 }], ['boy', { body: 2, head: 0, hair: 6 }]]) {
+  const code = encode(normalize({ ...DEFAULT, ...l }));
+  for (const pose of ['', 'one', 'wave']) {
+    const ps = await pieces(code, pose, null, 'b', 1);
+    const p = ps.b?.p;
+    out[`${n}:${pose}`] = p ? [p.x, p.y, p.w, p.h].map((v) => Math.round(v)) : null;
+  }
+}
+window.__out = out;
+</script>

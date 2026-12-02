@@ -10,7 +10,7 @@ import { started, thirstyTrees, trees } from '../data/garden';
 import { dayKey, readLogAll } from '../data/readLog';
 import { h } from './dom';
 import { bustMarkup, parse } from './figure';
-import { myFigureCode } from './actor';
+import { actor, myFigureCode } from './actor';
 
 const en = {
   lit: 'Your flame is lit for today. See you tomorrow.',
@@ -96,8 +96,27 @@ function speaker(): HTMLElement {
   return me;
 }
 
-/** The speaker beside a speech bubble. */
+/** A line said by the user's own living character (Learn's narrator, 2026-12-01): it waves once when the line first
+ *  comes into view, then rests; Noor's light without a character. */
+export function narrate(text: string, cls = ''): HTMLElement {
+  const a = (() => { try { return actor('noor-act'); } catch { return null; } })();
+  const say = h('span', { class: 'noor-say' }, text);
+  if (!a) return h('div', { class: `noor-line ${cls}`, role: 'note' }, h('span', { class: 'noor-dot', 'aria-hidden': 'true' }), say);
+  const el = h('div', { class: `noor-line live ${cls}`, role: 'note' }, a.el, say);
+  if (typeof IntersectionObserver !== 'undefined' && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const io = new IntersectionObserver((es) => {
+      if (!es.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      setTimeout(() => { if (el.isConnected) a.wave(1300); }, 450);
+    }, { threshold: 0.6 });
+    io.observe(el);
+  }
+  return el;
+}
+
+/** The speaker beside a speech bubble (on Learn the living narrator). */
 export function noorLine(where: Where): HTMLElement {
+  if (where === 'learn') return narrate(noorText(where), 'at-learn');
   return h('div', { class: `noor-line at-${where}`, role: 'note' },
     speaker(),
     h('span', { class: 'noor-say' }, noorText(where)));

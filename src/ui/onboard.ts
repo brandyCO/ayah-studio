@@ -67,7 +67,7 @@ export function openOnboarding() {
   const persist = () => keepProgress({ at: Date.now(), asked, screens, i, picked: [...picked], pagesN, tasbihN, heard });
   let typing = 0;
 
-  const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 1 }));
+  const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 0 }));
   const bar = h('span', { class: 'ob-fill' });
   const back = h('button', { class: 'ob-back', 'aria-label': fe('ob.back') }, icon('back', 24));
   const skip = h('button', { class: 'ob-skip' }, fe('why.skip'));
@@ -262,6 +262,7 @@ export function openOnboarding() {
     else if (s === 'done') setTimeout(() => { a?.cheer(2200); sfx.shimmer(); }, 420);
     else if (s === 'few') setTimeout(() => a?.nod(), 400);
     else if (s === 'coming') setTimeout(() => a?.wave(2000), 420);
+    else if (s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard') setTimeout(() => a?.think(), 900);
   }
 
   /** The daily goals from the answers: the nearest pace as a base, then the pages and the tasbih as said. */

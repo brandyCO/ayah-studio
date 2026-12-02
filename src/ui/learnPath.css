@@ -113,6 +113,8 @@
 .lp-step:has(.hue-blue) .lp-start { color: #1d76b8; }
 .lp-step:has(.hue-rose) .lp-start { color: #c6466a; }
 @keyframes lp-bob { 50% { translate: 0 -5px; } }
+/* Paused while the path scrolls (learnPath.ts, lp-scrolling): see there. */
+.lp-scrolling .lp-start, .lp-scrolling .noor-dot { animation-play-state: paused; }
 .lp-cap { font: 800 12px var(--ui-round); color: var(--lp-sub); text-align: center; max-width: 140px; }
 
 .lp-pop {
@@ -290,6 +292,9 @@ body:has(dialog[open]) .lp-dock { visibility: hidden; }
 .lp-chest .chest.t3 { width: 104px; height: 104px; } .lp-chest .chest.t4 { width: 116px; height: 116px; }
 .lp-chest-hit { border: 0; background: none; padding: 0; cursor: pointer; }
 .lp-chest.locked .chest { filter: grayscale(.85) opacity(.7); }
+/* A chest not reached yet rests: its breathing under the grey filter above could not run on the compositor and cost
+   the main thread a style and paint pass every frame (the whole path ~25 % busy at rest at 12× CPU, 2026-12-01). */
+.lp-chest.locked .chest .ck-art { animation: none; }
 .ts-simfoot { position: sticky; bottom: 0; padding: 10px 0 calc(6px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--card) 30%); }
 .ts-simfoot .primary { width: 100%; min-height: 48px; }
 
@@ -469,6 +474,22 @@ html.lite .lp-burst { display: none; }
 @media (prefers-reduced-motion: reduce) { .lp-scene.open, .lp-scene i, .lp-scene.arrive .lp-scene-in { animation: none; } }
 html.lite .lp-scene.open, html.lite .lp-scene i, html.lite .lp-scene.arrive .lp-scene-in { animation: none; }
 @media (max-width: 340px) { .lp-scene { width: 84px; height: 84px; margin-top: -46px; } .lp-scene.left { right: calc(100% + 14px); } .lp-scene.right { left: calc(100% + 14px); } }
+/* People beside some steps (pathFolk.ts): one or two everyday readers standing (or sitting) on the step's ground line,
+   on the side away from the path's sway. Only the people take taps. */
+.lp-folk { --fw: 62px; position: absolute; bottom: -10px; width: 62px; height: 84px; pointer-events: none; z-index: 1; }
+.lp-folk.two { width: 104px; }
+.lp-folk.big { --fw: 96px; width: 96px; }
+.lp-folk.left { right: calc(100% + 30px); }
+.lp-folk.right { left: calc(100% + 30px); }
+/* A person's canvas (pathFolk.ts): the character's box (--fw wide) with room round it for raised arms, in the drawing's
+   units (folkPlay.ts VB: x −45…245, y −32…276 of the 200 × 262 box). */
+.lp-folk .lp-folk-c { position: absolute; bottom: calc(var(--fw) * -14 / 200); width: calc(var(--fw) * 290 / 200); height: calc(var(--fw) * 308 / 200);
+  pointer-events: auto; cursor: pointer; opacity: 0; transform: translateY(6px); transition: opacity .35s ease, transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+.lp-folk .lp-folk-c.in { opacity: 1; transform: none; }
+.lp-folk .lp-folk-c.p0 { left: calc(var(--fw) * -45 / 200); }
+.lp-folk .lp-folk-c.p1 { right: calc(var(--fw) * -45 / 200); }
+@media (prefers-reduced-motion: reduce) { .lp-folk .lp-folk-c { transition: none; transform: none; } }
+@media (max-width: 340px) { .lp-folk { --fw: 52px; width: 52px; } .lp-folk.two { width: 88px; } .lp-folk.big { --fw: 80px; width: 80px; } .lp-folk.left { right: calc(100% + 16px); } .lp-folk.right { left: calc(100% + 16px); } }
 
 /* The unlock moment (sceneUnlock.ts): transform / opacity only. */
 dialog.su {

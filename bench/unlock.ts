@@ -36,6 +36,42 @@ if (q.get('prof')) {
   const lt = +(q.get('light') ?? 30);
   void Promise.all([import('../src/ui/celebrate'), import('../src/ui/dom'), import('../src/i18n/front')]).then(([c, d, f]) => c.celebrate({ kind: 'chest', title: 'Read 5 pages', sub: 'Goal met', up,
     loot: [{ kind: 'light', n: lt * up }, ...(up > 1 ? [{ kind: 'item' as const, art: d.h('span', { class: 'cel-x2' }, `×${up}`), label: f.fe('ch.up', { n: up }), rare: true }] : [])] }, null, lt * up));
+} else if (q.get('pu')) {
+  // ?pu=N the power-up on an N-day streak (&friend=1 with a friend).
+  void import('../src/ui/powerUp').then((m) => m.powerUp(+q.get('pu')!, q.get('friend') ? { friend: { name: 'Yusuf', code: encode({ ...DEFAULT, body: 1, head: 4 } as never) } } as never : {}));
+} else if (q.get('sm')) {
+  // ?sm=N the daily streak moment.
+  const days = +q.get('sm')!;
+  void import('../src/ui/streakMoment').then((m) => m.streakMoment(days, ['lit', 'lit', 'lit', 'today', 'future', 'future', 'future'].map((s, i) => ({ day: `2026-11-${28 + i}`, state: s, label: 'SSMTWTF'[i] })) as never, '2026-12-01', true));
+} else if (q.get('rk')) {
+  // ?rk=up|stay|down the Monday reveal, ?rk=pass the overtake ladder.
+  const k = q.get('rk')!;
+  const s = { tier: k === 'down' ? 1 : k === 'up' ? 3 : 2, weekStart: '2026-11-28', figure: encode(DEFAULT), private: false, last: { place: k === 'down' ? 14 : 2, score: 1240, tier: 2, size: 15 } };
+  const players = [{ name: 'Amal', score: 900 }, { name: 'Bilal', score: 800 }, { name: 'You', me: true, score: 780, figure: encode(DEFAULT) }];
+  void import('../src/ui/rankMoment').then((m) => m.playRankMoments(k === 'pass' ? { week: null, passed: ['Amal', 'Bilal'] } : { week: { ...s.last, tierNow: s.tier, weekStart: s.weekStart } as never, passed: [] }, { s: s as never, players: players as never }));
+} else if (q.get('if')) {
+  // ?if=N the iftar table with N friends (0–3); the page's clock must be set inside Ramadan after Maghrib.
+  const n = +q.get('if')!;
+  const looks = [{ ...DEFAULT, body: 1, head: 4 }, { ...DEFAULT, body: 2, skin: 5 }, { ...DEFAULT, body: 3, head: 2, skin: 2 }];
+  void import('../src/ui/iftarTable').then((m) => {
+    const el = m.iftarTable(looks.slice(0, n).map((f, i) => ({ figure: encode(f as never), name: `F${i}` })));
+    const wrap = document.createElement('div');
+    wrap.className = 'screen';
+    wrap.style.cssText = 'padding:16px;max-width:430px';
+    if (el) wrap.append(el); else wrap.textContent = 'not iftar time';
+    (document.getElementById('app') ?? document.body).append(wrap);
+  });
+} else if (q.get('yr')) {
+  // ?yr=1 the Eid year card (the page's clock must be on 1–3 Shawwal); ?yr=2 without a character.
+  if (q.get('yr') === '2') try { localStorage.removeItem('rankFigure'); } catch { /* */ }
+  void import('../src/ui/yearStory').then(async (m) => {
+    const c = await m.yearCanvas(new Date(), { pages: 1284, listen: 312000, surahs: 41, juz: 9, lessons: 120, memorised: 186, adhkar: 402, dhikr: 21500, lit: 288 });
+    c.style.cssText = 'width:360px;height:640px;display:block';
+    document.body.append(c);
+  });
+} else if (q.get('stk')) {
+  // ?stk=1 the stickers sheet for the character.
+  void import('../src/ui/stickers').then((m) => m.openStickers(fig && fig !== 'none' ? fig : encode(DEFAULT)));
 } else if (q.get('wg')) {
   try { localStorage.setItem('weekGift', q.get('wg') === '1' ? JSON.stringify({ got: 0, last: null, from: '2026-11-24' }) : q.get('wg')!); } catch { /* */ }
   void import('../src/ui/weekGifts').then((m) => m.openWeekGifts());

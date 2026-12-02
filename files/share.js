@@ -84,7 +84,7 @@ function page({ origin, url, app, title, description, image, lang }) {
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(description)}">
 <meta name="twitter:image" content="${esc(image)}">
-<link rel="icon" href="${origin}/icon-b-192.png">
+<link rel="icon" href="${origin}/icon-a-192.png">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07130f;color:#fff;font:600 18px system-ui,sans-serif}a{color:#5eead4}</style>
 </head><body><a href="${esc(app)}">${esc(title)}</a>
 <script>location.replace(${JSON.stringify(app).replace(/</g, '\\u003c')})</script></body></html>`;

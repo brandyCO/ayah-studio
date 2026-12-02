@@ -164,7 +164,7 @@ jobs:
         run: |
           key=$(cat scripts/make-share-cards.mjs files/site/data/meta.json files/site/data/quran-uthmani.json files/site/data/en-sahih.json \
             files/site/fonts/UthmanicHafs.woff2 files/site/fonts/Nunito-latin.woff2 files/site/fonts/NotoSansArabic-Bold.woff2 \
-            files/site/fonts/suras/*.woff2 files/site/icon-b-192.png files/site/icon-b-512.png | sha256sum | cut -c1-16)
+            files/site/fonts/suras/*.woff2 files/site/icon-a-192.png files/site/icon-a-512.png | sha256sum | cut -c1-16)
           echo "key=share-cards-$key" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v4
         id: cards-cache

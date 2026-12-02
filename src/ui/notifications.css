@@ -48,6 +48,7 @@
 .nt-list.selecting .nt-act { display: none; }
 .nt-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 56px 24px; color: var(--muted); }
 .nt-empty p { max-width: 30ch; }
+.nt-empty-who { position: relative; width: 96px; }
 .nt-empty-ic { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent); }
 .nt-hint { text-align: center; margin: 10px 0 0; }
 
@@ -110,6 +111,7 @@
   display: grid; place-items: end center; }
 .nt-mail-ic { width: 72px; height: 72px; margin-bottom: -36px; border-radius: 50%; display: grid; place-items: center; background: var(--card);
   color: var(--g); border: 3px solid var(--g); box-shadow: 0 6px 16px rgba(0, 0, 0, .18); animation: nt-pop .42s .12s cubic-bezier(.2, 1.5, .4, 1) both; }
+.nt-mail-who { position: absolute; top: 10px; inset-inline-end: 12px; width: 62px; pointer-events: none; }
 .nt-mail-body { padding: 46px 22px 20px; text-align: center; display: flex; flex-direction: column; gap: 6px; }
 .nt-mail-kick { margin: 0; font-size: 12px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--g); }
 .nt-mail-body h2 { margin: 0; font-size: 21px; line-height: 1.25; overflow-wrap: break-word; }
@@ -147,7 +149,8 @@
 .nt-env.open .nt-seal { top: 26px; background: color-mix(in srgb, var(--g) 30%, var(--card)); color: color-mix(in srgb, var(--g) 75%, var(--text)); box-shadow: none; }
 .nt-chest .ck-art { width: 46px; }
 .nt-chest.open .ck-art { opacity: .55; filter: saturate(.4); }
-.nt-chest.open .ck-lid { translate: 0 -22.37%; rotate: -16deg; scale: 1 .5; }
+.nt-chest.open { --ck-open: 1; }
+.nt-chest.open .ck-lid { translate: 0 -14%; rotate: -8deg; scale: 1 .72; }
 .nt-row.claimed { background: color-mix(in srgb, var(--card) 70%, var(--bg)); }
 
 /* Claim all · Read all */

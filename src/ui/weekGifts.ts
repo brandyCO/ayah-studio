@@ -20,7 +20,7 @@ import { freezeArt } from './flat';
 import { icon } from './icons';
 import { popIn, reduced, rise, squash, stagger } from './juice';
 import { avatar, lookName } from './rankAvatars';
-import { myFigureCode } from './actor';
+import { actor, myFigureCode } from './actor';
 import { tileArt } from './roomShop';
 import { pieceArt } from './wardrobeCard';
 
@@ -47,7 +47,8 @@ const frameLabel = (id: string) => lookName('frame', frameNo(id), document.docum
 
 /** A chest at rest as one picture (Marwan 2026-11-24: the calendar lagged opening on a slow phone): its still layers
  *  (shadow, box, lid) joined into one SVG image, made once per tier and theme, instead of ~6 stacked SVGs a tile
- *  the phone has to lay out and paint. The moving parts (aura, open mouth, glints) are left out; they show only
+ *  the phone has to lay out and paint. The moving parts (aura, open mouth, glints) and what shows only when it is
+ *  open (the heap of coins, the lid's inside) are left out; the moving parts show only
  *  when a chest is ready to open, which the calendar never shows. */
 const stills = new Map<string, string>();
 function stillChest(tier: ReturnType<typeof chestTier>): HTMLElement {
@@ -55,7 +56,7 @@ function stillChest(tier: ReturnType<typeof chestTier>): HTMLElement {
   let src = stills.get(key);
   if (!src) {
     const art = chestArt(tier);
-    art.querySelectorAll('.ck-aura, .ck-mouth, .ck-glints').forEach((x) => x.remove());
+    art.querySelectorAll('.ck-aura, .ck-mouth, .ck-glints, .ck-heap, .ck-in').forEach((x) => x.remove());
     const inner = [...art.querySelectorAll('svg')].map((sv) => sv.innerHTML).join('');
     src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76" overflow="visible">${inner}</svg>`)}`;
     stills.set(key, src);
@@ -193,6 +194,8 @@ export function openWeekGifts(stamp?: number, after?: () => void) {
     openWeekGifts(got.day - 1, got.prize.opens ? () => openUnlock(got.prize.opens!) : undefined);
   };
   const grid = giftGrid({ onClaim: (t) => void claim(t), stamp });
+  // The user's own character hands the gifts over: a wave as the sheet opens, a cheer as a stamp lands.
+  const who = actor('gw-actor');
   const btn = v.ready
     ? h('button', { class: 'primary brand-btn gw-go', onclick: () => { const t = grid.querySelector<HTMLElement>('.s-today'); if (t) void claim(t); } }, fe('wg.claimToday'))
     : h('button', { class: 'primary brand-btn gw-go', onclick: close }, fe('wg.tomorrow'));
@@ -204,7 +207,7 @@ export function openWeekGifts(stamp?: number, after?: () => void) {
         h('h2', {}, fe('wg.title')),
         h('p', {}, fe(v.first ? 'wg.sub' : 'wg.subWeek'))),
       grid,
-      h('footer', { class: 'gw-foot' }, btn))) as HTMLDialogElement;
+      h('footer', { class: 'gw-foot' }, who?.el ?? '', btn))) as HTMLDialogElement;
   d.addEventListener('close', () => { d.remove(); after?.(); });
   d.addEventListener('click', (e) => { if (e.target === d) close(); });
   window.addEventListener('hashchange', () => d.open && d.close(), { once: true });
@@ -232,6 +235,7 @@ export function openWeekGifts(stamp?: number, after?: () => void) {
     const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 2500 }) : setTimeout(f, 200));
     setTimeout(() => idle(() => { if (!d.open) return; void import('./celebrate'); void import('./sfx').then((m) => m.warmSounds()); }), 900);
   }
+  if (who && !reduced()) setTimeout(() => { if (!d.open) return; if (stamp) who.cheer(1600); else who.wave(1400); }, stamp ? 480 : 700);
   if (stamp) void import('./sfx').then((m) => setTimeout(() => { m.sfx.pop?.(); const tile = grid.children[stamp] as HTMLElement | undefined; if (tile) flare(tile, stamp === 6 ? 3 : 1, { size: tile.clientWidth * 2.2, hold: 1400 }); }, 420));
 }
 

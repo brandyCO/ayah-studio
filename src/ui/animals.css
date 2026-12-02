@@ -1,0 +1,129 @@
+/* Animals beside their person and under their rider (animalActor.ts). Every layer is the whole box (200 × 262 view-box
+   units), so a part's pivot is a percentage of it; only transform and opacity move, on the compositor. Idle loops by kind
+   on each part's outer layer; answers to the character's feelings on the inner `<i>` (Web Animations). */
+.an { position: absolute; inset: 0; display: block; pointer-events: none; }
+.an i, .an span { position: absolute; inset: 0; display: block; }
+.an svg { display: block; width: 100%; height: auto; }
+/* Every run of the drawing is its own picture of the whole box, one over another (never stacked down the page). */
+.an .an-b > svg { position: absolute; left: 0; top: 0; }
+.an .an-lc { opacity: 0; }
+
+/* A blink now and then (a double one in each cycle), each animal on its own clock. */
+.an .an-ld { opacity: 0; animation: an-blink 7.4s linear infinite; animation-delay: var(--ad, 0s); }
+@keyframes an-blink { 0%, 46%, 47.6%, 91%, 92.3%, 94.4%, 95.7%, 100% { opacity: 0; } 46.1%, 47.5%, 91.1%, 92.2%, 94.5%, 95.6% { opacity: 1; } }
+
+/* Breathing, about the middle of its feet. */
+.an .an-b { animation: an-breath 3.4s ease-in-out infinite; animation-delay: var(--ad, 0s); }
+@keyframes an-breath { 50% { scale: 1.012 1.026; } }
+
+/* Cats: the tail swishes, the head tilts up towards its person (on the left) and away again. */
+.an[data-k=cat] .an-t { animation: an-cat-tail 3.8s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * 1.3); }
+@keyframes an-cat-tail { 0%, 100% { rotate: 0deg; } 32% { rotate: 10deg; } 66% { rotate: -5deg; } }
+.an[data-k=cat] .an-h { animation: an-cat-look 11s ease-in-out infinite; animation-delay: var(--ad, 0s); }
+@keyframes an-cat-look { 0%, 16%, 52%, 63%, 88%, 100% { rotate: 0deg; } 24%, 44% { rotate: -8deg; } 70%, 81% { rotate: 5deg; } }
+
+/* Birds move in little jumps: the head turns quickly and holds, the tail flicks, the wing ruffles. */
+.an:is([data-k=bird], [data-k=dove]) .an-h { animation: an-bird-head 6.2s cubic-bezier(.2, .9, .3, 1) infinite; animation-delay: var(--ad, 0s); }
+@keyframes an-bird-head { 0%, 14%, 83%, 100% { rotate: 0deg; } 17%, 38% { rotate: -12deg; } 41%, 58% { rotate: 7deg; } 61%, 80% { rotate: -4deg; } }
+.an[data-k=falcon] .an-h { animation: an-falcon-head 9s cubic-bezier(.3, .8, .3, 1) infinite; animation-delay: var(--ad, 0s); }
+@keyframes an-falcon-head { 0%, 20%, 90%, 100% { rotate: 0deg; } 25%, 48% { rotate: -9deg; } 54%, 82% { rotate: 6deg; } }
+.an:is([data-k=bird], [data-k=dove], [data-k=falcon]) .an-w { animation: an-wing 7.6s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * .7); }
+@keyframes an-wing { 0%, 80%, 100% { rotate: 0deg; } 84% { rotate: -12deg; } 88% { rotate: 2deg; } 92% { rotate: -7deg; } 96% { rotate: 0deg; } }
+.an:is([data-k=bird], [data-k=dove], [data-k=falcon]) .an-t { animation: an-flick 4.6s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * 1.6); }
+@keyframes an-flick { 0%, 84%, 100% { rotate: 0deg; } 88% { rotate: 8deg; } 93% { rotate: -2deg; } }
+
+/* The peacock's fan shimmers open and sways; its head bobs. */
+.an[data-k=peacock] .an-t { animation: an-fan 6s ease-in-out infinite; animation-delay: var(--ad, 0s); }
+@keyframes an-fan { 0%, 100% { rotate: 0deg; scale: 1; } 30% { rotate: -1.6deg; scale: 1.03; } 65% { rotate: 1.4deg; scale: 1.01; } }
+.an[data-k=peacock] .an-h { animation: an-bird-head 7.2s cubic-bezier(.2, .9, .3, 1) infinite; animation-delay: calc(var(--ad, 0s) * 1.4); }
+
+/* The young ones: a quick tail flick, the head tilting (the foal and the calf were drawn turned round). */
+.an[data-k=fawn] .an-t { animation: an-flick 3.4s ease-in-out infinite; animation-delay: var(--ad, 0s); }
+.an[data-k=fawn] .an-h { animation: an-cat-look 10s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * 1.2); }
+.an[data-k=foal] .an-t { animation: an-swish-r 4.4s ease-in-out infinite; animation-delay: var(--ad, 0s); }
+.an[data-k=foal] .an-h { animation: an-nod-r 8.4s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * 1.2); }
+.an[data-k=calf] .an-t { animation: an-swish-r 5s ease-in-out infinite; animation-delay: var(--ad, 0s); }
+.an[data-k=calf] .an-h { animation: an-chew-r 9s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * 1.2); }
+@keyframes an-swish-r { 0%, 100% { rotate: 0deg; } 30% { rotate: -9deg; } 64% { rotate: 5deg; } }
+@keyframes an-nod-r { 0%, 20%, 56%, 100% { rotate: 0deg; } 30%, 44% { rotate: -6deg; } 72%, 84% { rotate: 3deg; } }
+@keyframes an-chew-r { 0%, 100% { rotate: 0deg; } 25% { rotate: 3deg; } 50% { rotate: -2deg; } 75% { rotate: 2deg; } }
+
+/* A horse beside its person: a slow swish, a nod, and now and then it paws the ground. */
+.an[data-k=horse] .an-t { animation: an-swish 5.2s ease-in-out infinite; animation-delay: var(--ad, 0s); }
+@keyframes an-swish { 0%, 100% { rotate: 0deg; } 30% { rotate: 7deg; } 64% { rotate: -4deg; } }
+.an[data-k=horse] .an-h { animation: an-nod 9.6s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * 1.3); }
+@keyframes an-nod { 0%, 18%, 50%, 62%, 92%, 100% { rotate: 0deg; } 26%, 40% { rotate: 5deg; } 70%, 76% { rotate: -6deg; } 82% { rotate: 1deg; } }
+.an[data-k=horse] .an-f { animation: an-paw 8.8s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * .8); }
+@keyframes an-paw { 0%, 68%, 92%, 100% { rotate: 0deg; } 73% { rotate: -24deg; } 78% { rotate: 2deg; } 83% { rotate: -20deg; } 88% { rotate: 0deg; } }
+
+/* A camel kneeling beside its person: it chews slowly, swishes, its fringe of tassels sways. */
+.an[data-k=camel] .an-h { animation: an-chew 8.6s ease-in-out infinite; animation-delay: var(--ad, 0s); }
+@keyframes an-chew { 0%, 100% { rotate: 0deg; } 25% { rotate: -3deg; } 50% { rotate: 2deg; } 75% { rotate: -2deg; } }
+.an[data-k=camel] .an-t { animation: an-swish 5.8s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * 1.3); }
+.an[data-k=camel] .an-q { animation: an-fringe 3.6s ease-in-out infinite; animation-delay: calc(var(--ad, 0s) * .6); }
+@keyframes an-fringe { 0%, 100% { transform: skewX(0deg); } 30% { transform: skewX(-5deg); } 68% { transform: skewX(4deg); } }
+
+/* Riding: the mount, the rider in the saddle and the near side over it, one group (it rears as one). The rider is the
+   character's own layers, placed and scaled into the saddle (`fg-rdr`), bobbing with the gait (`fg-rdb`). */
+.fg-lay .fg-rdg, .fg-lay .fg-rdr, .fg-lay .fg-rdb { position: relative; display: block; }
+.fg-lay .fg-rdr { transform-origin: 0 0; }
+.fg-lay .fg-rdb > .fg-mv { display: block; transform-origin: 50% 95.42%; }
+.fg-lay .fg-rdf, .fg-lay .fg-rdn { position: absolute; inset: 0; display: block; pointer-events: none; }
+.fg-lay .fg-rdn i { position: absolute; inset: 0; display: block; }
+.fg-lay .fg-rdf > svg, .fg-lay .fg-rdn svg { display: block; width: 100%; height: auto; }
+/* Hands off the reins (a pose, a cheer, a wave): the reins fall away until they hold them again. */
+.fg-lay:is(.posing, .cheer, .waving) .fg-rdn { opacity: 0; }
+.fg-lay .fg-rdn { transition: opacity .15s; }
+/* Dust at the hooves, on the ground. */
+.an .an-du { inset: auto; width: 15%; height: 6.4%; translate: -50% -78%; }
+.an .an-du > i { border-radius: 50%; opacity: 0; background: radial-gradient(closest-side, rgba(226, 205, 170, .95), rgba(226, 205, 170, .55) 55%, rgba(226, 205, 170, 0)); }
+
+/* Off screen, in old-phone mode and with reduced motion they rest; while a recitation plays a mount stands still. */
+.fg-actor.fg-off :is(.an .an-b, .an .an-p, .an .an-ld, .an .an-du > i, .fg-rdf, .fg-rdn, .fg-rdn > i, .fg-rdb),
+html.lite .fg-actor :is(.an .an-b, .an .an-p, .an .an-ld, .an .an-du > i, .fg-rdf, .fg-rdn, .fg-rdn > i, .fg-rdb) { animation-play-state: paused !important; }
+html.reciting .fg-lay :is(.an-ride .an-b, .an-ride .an-p, .an .an-du > i, .fg-rdf, .fg-rdn, .fg-rdn > i, .fg-rdb) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .an :is(.an-b, .an-p, .an-ld, .an-du > i), .fg-lay :is(.fg-rdf, .fg-rdn, .fg-rdn > i, .fg-rdb) { animation: none !important; } }
+
+/* Riding (generated by the gait script: each channel's turning points, a sine ease between them). */
+.an-ride[data-k=horse] .an-b, .fg-rdg.k-horse > :is(.fg-rdf, .fg-rdn) { animation: rd-h-bob 6.4s cubic-bezier(.37, 0, .63, 1) -6.392s infinite, rd-h-rock 6.4s cubic-bezier(.37, 0, .63, 1) 0.000s infinite; }
+.an-ride[data-k=horse] .an-g0 { animation: rd-h-g0 6.4s cubic-bezier(.37, 0, .63, 1) 0.000s infinite; }
+.an-ride[data-k=horse] .an-g1 { animation: rd-h-g1 6.4s cubic-bezier(.37, 0, .63, 1) 0.000s infinite; }
+.an-ride[data-k=horse] .an-g2 { animation: rd-h-g2 6.4s cubic-bezier(.37, 0, .63, 1) 0.000s infinite; }
+.an-ride[data-k=horse] .an-g3 { animation: rd-h-g3 6.4s cubic-bezier(.37, 0, .63, 1) 0.000s infinite; }
+.an-ride[data-k=horse] .an-h, .fg-rdg.k-horse > .fg-rdn > i { animation: rd-h-head 6.4s cubic-bezier(.37, 0, .63, 1) 0.000s infinite; }
+.an-ride[data-k=horse] .an-t { animation: rd-h-tail 6.4s cubic-bezier(.37, 0, .63, 1) 0.000s infinite; }
+.fg-rdg.k-horse .fg-rdb { animation: rd-h-rb 6.4s cubic-bezier(.37, 0, .63, 1) -6.334s infinite, rd-h-rl 6.4s cubic-bezier(.37, 0, .63, 1) 0.000s infinite; }
+.fg-rdg.k-horse .an-du.b > i { animation: rd-h-du-b 6.4s linear infinite; }
+.fg-rdg.k-horse .an-du.f > i { animation: rd-h-du-f 6.4s linear infinite; }
+.an-ride[data-k=camel] .an-b, .fg-rdg.k-camel > :is(.fg-rdf, .fg-rdn) { animation: rd-c-bob 7.2s cubic-bezier(.37, 0, .63, 1) 0.000s infinite, rd-c-rock 7.2s cubic-bezier(.37, 0, .63, 1) -6.750s infinite; }
+.an-ride[data-k=camel] .an-g0 { animation: rd-c-g0 7.2s cubic-bezier(.37, 0, .63, 1) -6.750s infinite; }
+.an-ride[data-k=camel] .an-g1 { animation: rd-c-g1 7.2s cubic-bezier(.37, 0, .63, 1) -6.678s infinite; }
+.an-ride[data-k=camel] .an-g2 { animation: rd-c-g2 7.2s cubic-bezier(.37, 0, .63, 1) -6.750s infinite; }
+.an-ride[data-k=camel] .an-g3 { animation: rd-c-g3 7.2s cubic-bezier(.37, 0, .63, 1) -6.678s infinite; }
+.an-ride[data-k=camel] .an-h, .fg-rdg.k-camel > .fg-rdn > i { animation: rd-c-head 7.2s cubic-bezier(.37, 0, .63, 1) -6.498s infinite; }
+.an-ride[data-k=camel] .an-t { animation: rd-c-tail 7.2s cubic-bezier(.37, 0, .63, 1) -6.318s infinite; }
+.an-ride[data-k=camel] .an-q { animation: rd-c-q 7.2s cubic-bezier(.37, 0, .63, 1) -7.146s infinite; }
+.fg-rdg.k-camel .fg-rdb { animation: rd-c-rb 7.2s cubic-bezier(.37, 0, .63, 1) -7.100s infinite, rd-c-rl 7.2s cubic-bezier(.37, 0, .63, 1) -6.588s infinite; }
+@keyframes rd-h-bob { 0% { translate: 0 -0.00% } 6.78% { translate: 0 -1.50% } 12.38% { translate: 0 -0.00% } 18.62% { translate: 0 -1.60% } 24.88% { translate: 0 -0.00% } 31.13% { translate: 0 -1.60% } 37.38% { translate: 0 -0.00% } 43.62% { translate: 0 -1.60% } 49.88% { translate: 0 -0.00% } 55.47% { translate: 0 -1.50% } 62.25% { translate: 0 -0.00% } 100% { translate: 0 -0.00% } }
+@keyframes rd-h-rock { 0% { rotate: -0.00deg } 4.28% { rotate: -1.05deg } 9.38% { rotate: 2.20deg } 15.62% { rotate: -2.20deg } 21.88% { rotate: 2.20deg } 28.12% { rotate: -2.20deg } 34.38% { rotate: 2.20deg } 40.62% { rotate: -2.20deg } 46.88% { rotate: 2.20deg } 53.12% { rotate: -2.20deg } 58.22% { rotate: 1.05deg } 62.5% { rotate: 0.00deg } 100% { rotate: -0.00deg } }
+@keyframes rd-h-g0 { 0% { rotate: 0.00deg } 4.28% { rotate: 7.65deg } 9.38% { rotate: -16.00deg } 15.62% { rotate: 16.00deg } 21.88% { rotate: -16.00deg } 28.12% { rotate: 16.00deg } 34.38% { rotate: -16.00deg } 40.62% { rotate: 16.00deg } 46.88% { rotate: -16.00deg } 53.12% { rotate: 16.00deg } 58.22% { rotate: -7.65deg } 62.5% { rotate: 0.00deg } 100% { rotate: 0.00deg } }
+@keyframes rd-h-g1 { 0% { rotate: 0.00deg } 4.28% { rotate: -7.65deg } 9.38% { rotate: 16.00deg } 15.62% { rotate: -16.00deg } 21.88% { rotate: 16.00deg } 28.12% { rotate: -16.00deg } 34.38% { rotate: 16.00deg } 40.62% { rotate: -16.00deg } 46.88% { rotate: 16.00deg } 53.12% { rotate: -16.00deg } 58.22% { rotate: 7.65deg } 62.5% { rotate: 0.00deg } 100% { rotate: 0.00deg } }
+@keyframes rd-h-g2 { 0% { rotate: 0.00deg } 0.66% { rotate: -0.07deg } 5.03% { rotate: 12.75deg } 10.38% { rotate: -20.00deg } 16.62% { rotate: 20.00deg } 22.88% { rotate: -20.00deg } 29.12% { rotate: 20.00deg } 35.38% { rotate: -20.00deg } 41.62% { rotate: 20.00deg } 47.88% { rotate: -20.00deg } 54.12% { rotate: 20.00deg } 58.94% { rotate: -6.51deg } 62.5% { rotate: 0.00deg } 100% { rotate: 0.00deg } }
+@keyframes rd-h-g3 { 0% { rotate: 0.00deg } 0.66% { rotate: 0.07deg } 5.03% { rotate: -12.75deg } 10.38% { rotate: 20.00deg } 16.62% { rotate: -20.00deg } 22.88% { rotate: 20.00deg } 29.12% { rotate: -20.00deg } 35.38% { rotate: 20.00deg } 41.62% { rotate: -20.00deg } 47.88% { rotate: 20.00deg } 54.12% { rotate: -20.00deg } 58.94% { rotate: 6.51deg } 62.5% { rotate: 0.00deg } 76.56% { rotate: -0.00deg } 81.25% { rotate: -14.00deg } 85.94% { rotate: 0.00deg } 89.84% { rotate: -10.00deg } 93.75% { rotate: -0.00deg } 100% { rotate: 0.00deg } }
+@keyframes rd-h-head { 0% { rotate: 0.00deg } 0.81% { rotate: -0.02deg } 5.22% { rotate: 2.37deg } 10.62% { rotate: -3.50deg } 16.88% { rotate: 3.50deg } 23.12% { rotate: -3.50deg } 29.38% { rotate: 3.50deg } 35.62% { rotate: -3.50deg } 41.88% { rotate: 3.50deg } 48.12% { rotate: -3.50deg } 54.37% { rotate: 3.50deg } 59.13% { rotate: -1.02deg } 62.5% { rotate: 0.00deg } 67.19% { rotate: 0.00deg } 73.44% { rotate: -7.00deg } 79.69% { rotate: 0.00deg } 82.81% { rotate: 0.00deg } 89.06% { rotate: 3.00deg } 95.31% { rotate: 0.00deg } 100% { rotate: 0.00deg } }
+@keyframes rd-h-tail { 0% { rotate: 0.00deg } 0.72% { rotate: 0.02deg } 6.41% { rotate: -8.73deg } 11.88% { rotate: 2.00deg } 18.12% { rotate: -10.00deg } 24.38% { rotate: 2.00deg } 30.63% { rotate: -10.00deg } 36.88% { rotate: 2.00deg } 43.12% { rotate: -10.00deg } 49.38% { rotate: 2.00deg } 55.28% { rotate: -9.75deg } 60.88% { rotate: 0.14deg } 62.5% { rotate: 0.00deg } 70.31% { rotate: 0.00deg } 77.34% { rotate: 9.00deg } 91.41% { rotate: -6.00deg } 98.44% { rotate: 0.00deg } 100% { rotate: 0.00deg } }
+@keyframes rd-h-rb { 0% { translate: 0 -0.00% } 6.81% { translate: 0 -2.75% } 12.41% { translate: 0 -0.00% } 18.66% { translate: 0 -2.93% } 24.91% { translate: 0 -0.00% } 31.16% { translate: 0 -2.93% } 37.41% { translate: 0 -0.00% } 43.66% { translate: 0 -2.93% } 49.91% { translate: 0 -0.00% } 55.5% { translate: 0 -2.75% } 62.31% { translate: 0 -0.00% } 100% { translate: 0 -0.00% } }
+@keyframes rd-h-rl { 0% { rotate: -0.00deg } 1.25% { rotate: -0.02deg } 5.69% { rotate: 0.69deg } 11.25% { rotate: -0.90deg } 17.5% { rotate: 0.90deg } 23.75% { rotate: -0.90deg } 30% { rotate: 0.90deg } 36.25% { rotate: -0.90deg } 42.5% { rotate: 0.90deg } 48.75% { rotate: -0.90deg } 54.91% { rotate: 0.90deg } 59.56% { rotate: -0.19deg } 62.5% { rotate: -0.00deg } 100% { rotate: -0.00deg } }
+@keyframes rd-h-du-b { 0% { opacity: 0; scale: .4; translate: 0 0 } 12.81% { opacity: 0; scale: .4; translate: 0 0; animation-timing-function: ease-out } 14.22% { opacity: .55; scale: .8; translate: -8% -6%; animation-timing-function: ease-out } 21.41% { opacity: 0; scale: 1.5; translate: -26% -22% } 25.31% { opacity: 0; scale: .4; translate: 0 0; animation-timing-function: ease-out } 26.72% { opacity: .55; scale: .8; translate: -8% -6%; animation-timing-function: ease-out } 33.91% { opacity: 0; scale: 1.5; translate: -26% -22% } 37.81% { opacity: 0; scale: .4; translate: 0 0; animation-timing-function: ease-out } 39.22% { opacity: .55; scale: .8; translate: -8% -6%; animation-timing-function: ease-out } 46.41% { opacity: 0; scale: 1.5; translate: -26% -22% } 50.31% { opacity: 0; scale: .4; translate: 0 0; animation-timing-function: ease-out } 51.72% { opacity: .55; scale: .8; translate: -8% -6%; animation-timing-function: ease-out } 58.91% { opacity: 0; scale: 1.5; translate: -26% -22% } 100% { opacity: 0; scale: .4; translate: 0 0 } }
+@keyframes rd-h-du-f { 0% { opacity: 0; scale: .4; translate: 0 0 } 6.56% { opacity: 0; scale: .4; translate: 0 0; animation-timing-function: ease-out } 7.97% { opacity: .55; scale: .8; translate: -8% -6%; animation-timing-function: ease-out } 15.16% { opacity: 0; scale: 1.5; translate: -26% -22% } 19.06% { opacity: 0; scale: .4; translate: 0 0; animation-timing-function: ease-out } 20.47% { opacity: .55; scale: .8; translate: -8% -6%; animation-timing-function: ease-out } 27.66% { opacity: 0; scale: 1.5; translate: -26% -22% } 31.56% { opacity: 0; scale: .4; translate: 0 0; animation-timing-function: ease-out } 32.97% { opacity: .55; scale: .8; translate: -8% -6%; animation-timing-function: ease-out } 40.16% { opacity: 0; scale: 1.5; translate: -26% -22% } 44.06% { opacity: 0; scale: .4; translate: 0 0; animation-timing-function: ease-out } 45.47% { opacity: .55; scale: .8; translate: -8% -6%; animation-timing-function: ease-out } 52.66% { opacity: 0; scale: 1.5; translate: -26% -22% } 56.56% { opacity: 0; scale: .4; translate: 0 0; animation-timing-function: ease-out } 57.97% { opacity: .55; scale: .8; translate: -8% -6%; animation-timing-function: ease-out } 65.16% { opacity: 0; scale: 1.5; translate: -26% -22% } 100% { opacity: 0; scale: .4; translate: 0 0 } }
+@keyframes rd-c-bob { 0% { translate: 0 -0.00% } 6.25% { translate: 0 -0.90% } 12.5% { translate: 0 -0.00% } 18.75% { translate: 0 -0.90% } 25% { translate: 0 -0.00% } 31.25% { translate: 0 -0.90% } 37.5% { translate: 0 -0.00% } 43.75% { translate: 0 -0.90% } 50% { translate: 0 -0.00% } 56.25% { translate: 0 -0.90% } 62.5% { translate: 0 -0.00% } 68.75% { translate: 0 -0.90% } 75% { translate: 0 -0.00% } 81.25% { translate: 0 -0.90% } 87.5% { translate: 0 -0.00% } 93.75% { translate: 0 -0.90% } 100% { translate: 0 -0.00% } }
+@keyframes rd-c-rock { 0% { rotate: 1.30deg } 12.5% { rotate: -1.30deg } 25% { rotate: 1.30deg } 37.5% { rotate: -1.30deg } 50% { rotate: 1.30deg } 62.5% { rotate: -1.30deg } 75% { rotate: 1.30deg } 87.5% { rotate: -1.30deg } 100% { rotate: 1.30deg } }
+@keyframes rd-c-g0 { 0% { rotate: 11.00deg } 12.5% { rotate: -11.00deg } 25% { rotate: 11.00deg } 37.5% { rotate: -11.00deg } 50% { rotate: 11.00deg } 62.5% { rotate: -11.00deg } 75% { rotate: 11.00deg } 87.5% { rotate: -11.00deg } 100% { rotate: 11.00deg } }
+@keyframes rd-c-g1 { 0% { rotate: 11.00deg } 12.5% { rotate: -11.00deg } 25% { rotate: 11.00deg } 37.5% { rotate: -11.00deg } 50% { rotate: 11.00deg } 62.5% { rotate: -11.00deg } 75% { rotate: 11.00deg } 87.5% { rotate: -11.00deg } 100% { rotate: 11.00deg } }
+@keyframes rd-c-g2 { 0% { rotate: -11.00deg } 12.5% { rotate: 11.00deg } 25% { rotate: -11.00deg } 37.5% { rotate: 11.00deg } 50% { rotate: -11.00deg } 62.5% { rotate: 11.00deg } 75% { rotate: -11.00deg } 87.5% { rotate: 11.00deg } 100% { rotate: -11.00deg } }
+@keyframes rd-c-g3 { 0% { rotate: -11.00deg } 12.5% { rotate: 11.00deg } 25% { rotate: -11.00deg } 37.5% { rotate: 11.00deg } 50% { rotate: -11.00deg } 62.5% { rotate: 11.00deg } 75% { rotate: -11.00deg } 87.5% { rotate: 11.00deg } 100% { rotate: -11.00deg } }
+@keyframes rd-c-head { 0% { rotate: 4.00deg } 12.5% { rotate: -4.00deg } 25% { rotate: 4.00deg } 37.5% { rotate: -4.00deg } 50% { rotate: 4.00deg } 62.5% { rotate: -4.00deg } 75% { rotate: 4.00deg } 87.5% { rotate: -4.00deg } 100% { rotate: 4.00deg } }
+@keyframes rd-c-tail { 0% { rotate: 7.00deg } 12.5% { rotate: -7.00deg } 25% { rotate: 7.00deg } 37.5% { rotate: -7.00deg } 50% { rotate: 7.00deg } 62.5% { rotate: -7.00deg } 75% { rotate: 7.00deg } 87.5% { rotate: -7.00deg } 100% { rotate: 7.00deg } }
+@keyframes rd-c-q { 0% { transform: skewX(6.00deg) } 12.5% { transform: skewX(-6.00deg) } 25% { transform: skewX(6.00deg) } 37.5% { transform: skewX(-6.00deg) } 50% { transform: skewX(6.00deg) } 62.5% { transform: skewX(-6.00deg) } 75% { transform: skewX(6.00deg) } 87.5% { transform: skewX(-6.00deg) } 100% { transform: skewX(6.00deg) } }
+@keyframes rd-c-rb { 0% { translate: 0 -0.00% } 6.25% { translate: 0 -1.65% } 12.5% { translate: 0 -0.00% } 18.75% { translate: 0 -1.65% } 25% { translate: 0 -0.00% } 31.25% { translate: 0 -1.65% } 37.5% { translate: 0 -0.00% } 43.75% { translate: 0 -1.65% } 50% { translate: 0 -0.00% } 56.25% { translate: 0 -1.65% } 62.5% { translate: 0 -0.00% } 68.75% { translate: 0 -1.65% } 75% { translate: 0 -0.00% } 81.25% { translate: 0 -1.65% } 87.5% { translate: 0 -0.00% } 93.75% { translate: 0 -1.65% } 100% { translate: 0 -0.00% } }
+@keyframes rd-c-rl { 0% { rotate: 1.60deg } 12.5% { rotate: -1.60deg } 25% { rotate: 1.60deg } 37.5% { rotate: -1.60deg } 50% { rotate: 1.60deg } 62.5% { rotate: -1.60deg } 75% { rotate: 1.60deg } 87.5% { rotate: -1.60deg } 100% { rotate: 1.60deg } }

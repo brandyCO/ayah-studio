@@ -2704,6 +2704,105 @@ duas/reflections section in Me.
       (400 strokes 165 → ~8 ms). Tapping 33 times, 3 a second: 6× CPU 13 → 58 fps, 12× CPU 49 fps (52 without the picture),
       lite mode the same
 
+- [x] M35 Cute character, phase 1 (owner approval 2026-12-01, thread "Redesign chests and characters cuter"; plan artifact
+      "Character everywhere: plan"): the **v5 character** in `src/ui/figure.ts` (round head capsule, pill eyes with the pupils
+      high, lids and cheeks instead of brows, a rounded nose, the mouth to one side, capsule arms with round hands, a one-shade
+      cast for a white front sleeve on a white thobe); every part, colour, outfit, held item and earned piece kept, codes
+      unchanged. **Face for everyone** by default (No face stays a builder choice). **Living idle**: blinks (now and then a
+      double one) and the pupils glancing round in jumps (`fg-dart`: held `transform` values; animating the `translate`
+      property inside the SVG kept Chrome restyling the character every frame, ~90 % of a 12× phone at rest).
+      **Feelings** (`src/ui/rig.ts`): happy, proud, cheer, encourage, think, surprised, salam (hand on the heart, a small bow,
+      eyes closed), du'a (hands raised and cupped), plus heart, pump, point, thumb, wave and greet. A pose is drawn in four steps
+      (rest, on the way, a touch past, the pose: `poseSteps()`), each step its own HTML layer shown by a stepped opacity
+      animation while the drawn arms step aside (`.fg-lay.posing`); body and head ride spring channels (squash, lift, tilt, dip)
+      as compositor keyframes; each pose has its face (`POSE_FACE`). **Personalities** (`src/data/persona.ts`, localStorage
+      `figPersona`, synced; builder tab Personality, 30 languages): Calm (default: a slow nod, hand on the heart), Cheerful (up on
+      the toes, a fist pump), Thoughtful (one nod, points at the answer), Playful (a wink and a thumbs up); `acted()` takes turns
+      between the signature move and Happy; other players' characters act Calm. Hooked into lesson verdicts, chests and big
+      moments (an epic one: surprised, then cheer), onboarding questions and the league welcome (think), comeback, welcome back
+      and the friend invite (salam), and Me greets with du'a hands after a du'a session (`duaSaid`, sessionStorage).
+      **Launch screen**: `bench/launch.ts` plays the app's own actor on the splash violet (pops up, gives the salam, looks up
+      happy, "ayah studio" rises under him, ~1.5 s); `scripts/opening-v5.mjs FRAMES` renders it at 60 fps and
+      `scripts/opening_anim.py --frames FRAMES --webp …` packs `res/raw/opening.webp` (cropped, `OPENING_*` in AppActivity) and
+      `ios/App/App/opening.webp` (`OPENING_W=720 OPENING_CROP=0`, the whole frame). **App icon A** (approved art in
+      `resources/icon-a/*.svg`, back and front split at `<!--FRONT-->`): the v5 face in the gold ayah marker on violet #5B3FBF,
+      and the ten tiers each with its own feeling (Crystal a wink and thumbs up, Molten a raised fist, Garden eyes closed in joy
+      with a bird, Pearl wonder at a pearl, Aurora awe at the lights, Nebula holds a little star, Starlight peeks over the edge,
+      Prism a big laugh, Cosmic gate the salam, Pure light cheek to cheek with his horse). `scripts/make-character-icons.py`
+      builds the launcher layers, the themes (the main front on each theme's gradient), the monochrome (rim, face, kufi with its
+      studs, star), web `icon-a-{180,192,512}.png` + `icon.svg`, and with `--ios` the iPhone sets (launch picture: plain violet,
+      the opening starts on it); `--splash`: Android 8 and older's still picture = the opening's last frame. Measured on one
+      character against main (12× CPU): at rest 43 → 51 ms of work per 2 s; feelings 44 fps both, longest freeze 161 → 118 ms;
+      old-phone mode 54 → 55 fps, 68 → 33 ms. Bench: `bench/actor.html?figs=[…]&size=180&flat=0` (`__freeze(g, t, persona)`
+      holds a move at t s). Phase 2: jointed arms (`rig.ts`, shoulder + elbow on HTML layers), 20 feelings, held items kept.
+      Phase 3: treasure chests (planks, straps, coins; gems on emerald / pearl) and calm everyday people beside Learn path steps
+      (`pathFolk.ts`; never prophets, companions or story figures), played by **our own player**: `folkDraw.ts` draws each
+      person's parts from the figure's SVG with a small canvas renderer (shapes, clips, masks, opacity, transforms) in a builder
+      worker (`folkBuild.ts`), at the screen's pixel size; `folkWorker.ts` plays them on OffscreenCanvases (`folkPlay.ts`),
+      joined by a MessageChannel; the page only hands over canvases (fallback: plays on the page, draws while idle). 12× CPU:
+      people 57–60 fps, main thread 5 % busy while they come in. Bench `bench/folkplay.html` (`grid=1`, `ref=1`, `__tap`).
+      Phase 4 (owner 2026-12-01, "season items, icons and rare looks"): **season icons** (Jumu'ah, Ramadan, the last ten nights,
+      Eid al-Fitr, Shawwal, Dhul Hijjah, Arafah, Eid al-Adha, Ashura, the White Days) worn only while their day or season lasts
+      (Umm al-Qura), then the own icon comes back; Goals offers each once per season, Jumu'ah and the White Days can switch by
+      themselves; **secret icons** (the Falconer for a year's streak, the Khatm for every page read) with a full-screen moment
+      when found; the hijab look free for everyone. No Hijri New Year (owner: Muslims do not celebrate it; also no Mawlid,
+      Isra and Mi'raj or mid-Sha'ban items; only the two Eids are celebrations). **Ramadan set**: Ramadan robe, robe of the
+      last ten nights, Jumu'ah white, suhoor water; the character sips water at suhoor, holds dates at iftar, raises du'a hands
+      on odd nights of the last ten; iftar spread and a sky filling with stars in the room; Eid gifts, Ashura sea, White Days
+      moon; Ramadan chest colours with a crescent; season pieces keep the Hijri year they came in (a stamp in the builder).
+      **Rare looks** (earned, never sold; builder Companion tab, Mythic rarity): kitten (25 Learn lessons), dove (30 nights of
+      the bedtime du'a), gazelle fawn (5 juz read), falcon (100-day streak), camel (all 30 juz), Arabian horse (Mythic, 365-day
+      streak). Kept in the pose digit (pose + 2 × pet, `parse()` / `encode()`), so codes stay 14 / 22 digits and older apps
+      show none. Companions sit at the feet on their own layer (`petLayer()` in actor.ts), mounts stand behind; in the room a
+      mount waits outside the window (`mountArt()`). **Path people come alive** (`folkPlay.ts` PLANS): moments of their own
+      through the loop (the reader looks up and smiles, the tasbih ends in a happy pop, the lantern boy peeks and hops, du'a
+      ends in Ameen, the halaqah pair bounce) and a tap gets the next of three answers (a surprised jump, a cheer, their own
+      move) with sparkles, hearts or motes; poses pop in with squash and stretch, a halaqah friend joins a moment later, only
+      a nod during a recitation. 12× CPU: 50–57 fps. **Animals** (owner 2026-12-01): 38 kinds live beside their person
+      (`src/ui/animals.ts`, `animalActor.ts`: each cut into parts, head, tail, wings, legs, fringe, that blink, swish, look
+      up at their person and answer the character's feelings), earned with badges (`b:{badge id}` in wardrobe.ts); a horse or
+      camel can be ridden (builder Beside me / Riding, pose 1): the horse canters with dust at its hooves, the camel sways with
+      its tassels, the rider bobs and waves now and then, and a profile shows the rider crossing a desert in the sky of the
+      hour (`rideScene.ts`) instead of the room. **A signature move for each path person** (`folkPlay.ts` `Ev.sig` →
+      `move()`, squash / lift / turn about the feet): the reader turns the rahl's page, the tasbih swings, the lantern boy
+      backflips with a trail of light, lights rise from du'a hands, the elder's mushaf opens with light and its pages riffle,
+      a girl twirls, a gentle salam bow (kept shallow), the halaqah pair sway and cheer together; new in the cast
+      (`pathFolk.ts`): a man at prayer on his mat (takbir, qiyam; a tap only brings a soft light, never a reaction), a boy who
+      dives into a pool and a girl on her pony that rears up as she laughs, her hands kept on the reins. Same cost as before
+      (12× CPU: 52–60 fps, < 12 ms a person drawn). Video: Automater `cute-redesign/animals-riding-signature-moves-60fps.mp4`.
+      The Learn path's own scrolling at 12× was fixed in the Learn thread (PR #372).
+      Phase 5 (owner pick 2026-12-01, "Ours: bold moments, calm everyday"; then "make every feature 60 fps and light"):
+      **every character on the bendy player** — `actor()` (actor.ts `bendyActor()`) hands a canvas to the one player the
+      path people use (`stageHost.ts`: a worker, parts drawn in a second worker), where `BendyStage` (bendyStage.ts) moves
+      the user's figure like rubber (bendy.ts springs: body curve, squash, arms from the shoulders, the head a beat late,
+      feelings from `feelings.ts` SCRIPTS reaching figure.ts POSES); a still picture of the look shows until its first frame;
+      only characters on screen and not under a moment, a kept screen or a full-page sheet are drawn. Big moments (classes in
+      `BOLD`: chests, streak, level up, ranks, harvest, unlock) get the posed hop and cheer (`POSED`, `boldhop` / `boldcheer`:
+      deep crouch, stretched launch, head squash and stretch, the eyes popping, hand smears); everything else bends gently.
+      `localStorage.bendy = off` brings back the drawn actor. **Safari and the iPhone app keep the drawn actor for now**
+      (`canWorker()` in stageHost.ts; the path's people play on the page there): Playwright's WebKit crashed or froze in
+      about a third of the loads of Ranks with worker-drawn canvases, never without (`scripts/webkit-probe.mjs`,
+      webkit-check.yml input `probe`); `localStorage.bendy = on` hands them to the worker to try it on a phone. Bench `bench/stage.html` (the shipping stage on a clock the bench
+      sets: `?figs=`, `?bold=`, `?plan=[[s, who, cmd]]`, `__at(ms)`), `bench/bendy.html` (bendy.ts alone).
+      **The character in more places**: hands over the week's gifts (weekGifts.ts), delivers the mail and rests on an empty
+      inbox (notifications.ts). **Room**: each plant grows with the streak (fronds, flowers, dates, lemons, olives), a year
+      plaque under the flame frame (a dot a month, a star a year; `src/data/years.ts`), a visiting friend's character greets
+      with the salam. **Together**: a friend reading now sits beside you on a rug (friends.ts `fr-read`); in Ramadan from
+      Maghrib for an hour News opens on one **iftar table** with your friends seated (`iftarTable.ts`, `iftarHour()`).
+      **My year with the Quran** (`yearStory.ts`): on the three days of Eid al-Fitr a 9:16 story card of the year since the
+      last Eid (character cheering under pennants and lanterns, up to six of the year's numbers, `yearTotals()`), a Me card
+      once a Hijri year (`yearStorySeen`); week and year cards write their dates in the reader's order (`formatRange`, RTL).
+      **Learn's narrator**: the user's character says Learn's line and the meaning step's lead (`narrate()` in noor.ts).
+      **Kids friend**: the parent picks Boy / Girl / None (`kidsSettings().buddy`, default None) in the setup and the parent
+      sheet; it stands by the next lantern, cheers when one is lit and walks on, Noor over its head. **Stickers**
+      (`stickers.ts`, room → Stickers): eight 512×512 stickers of the user's character in a feeling with the phrase said with
+      it in Arabic (salam, ameen, jazakallahu khayran, masha'Allah, alhamdulillah, in sha' Allah, barakallahu fik, subhan
+      Allah; never Quran text), white sticker edge on a clear background, shared as WebP (PNG where the browser can't);
+      drawn one per task on the phone. No talking mouth (the owner removed it 2026-11-30). New strings in all 30 languages.
+      Measured (dev server, CPU throttled): iftar table, gift calendar, year card ~60 fps at 6×, 12× and old-phone mode;
+      Kids path 57 fps at 12×; stickers 60 fps at 6×, 44 fps at 12× while all eight are drawn, no long task.
+      Video: Automater `cute-redesign/characters-bendy-60fps.mp4`. PR #371
+
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").
 - [x] Tab bar **Read · Learn · Create · Me**: Listen left the bar (▶ in the mushaf's top bar `mushaf.listen`, ▶ on a

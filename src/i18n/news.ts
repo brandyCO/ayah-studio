@@ -48,6 +48,8 @@ const en = {
   'nw.tryWith': 'With it',
   'nw.tryWithout': 'Without',
   'nw.tryOn': 'Try it on',
+  'nw.iftar': 'Iftar together',
+  'nw.iftarSub': 'Your friends at one table this Maghrib',
 };
 export type NewsKey = keyof typeof en;
 
@@ -96,6 +98,8 @@ const ar: Partial<Record<NewsKey, string>> = {
   'nw.tryWith': 'معها',
   'nw.tryWithout': 'بدونها',
   'nw.tryOn': 'جرّبها',
+  'nw.iftar': 'إفطار معًا',
+  'nw.iftarSub': 'أصدقاؤك على مائدة واحدة في هذا المغرب',
 };
 
 export function nwt(key: NewsKey, vars?: Record<string, string | number>): string {

@@ -24,6 +24,7 @@ import { h, haptic, toast } from './dom';
 import { hifzBadge, juzGateArt } from './hifzBadge';
 import { flattenSvg } from './svgPicture';
 import { motifEl, scenePictures, themeVars } from './surahTheme';
+import { folkEl, folkFor } from './pathFolk';
 import { loadSuraFont, suraName } from './suraName';
 import { icon } from './icons';
 import { lightChip } from './lightChip';
@@ -89,6 +90,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   const openRuns = new Set<string>(); // folded juz lines the learner opened
   let due: { s: number }[] = []; // reviews still to weave in (paint → unitEl)
   let leadDone = false; // the START mark is placed once a paint
+  const folkSeen: number[] = []; // people placed so far this paint, so a scene does not repeat close by (pathFolk.ts)
   /** The next thing to do (the step carrying START), for the Continue button. */
   let next: { what: string; hue: string; vars?: string; glyph: string; run: () => void } | null = null;
   let paintGen = 0; // a newer paint drops the pieces an older one still had to build
@@ -428,6 +430,19 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
         h('span', { class: 'lp-scene-in' }, motifEl(s, pics[n], true), h('i', {}), h('i', {}), h('i', {})),
         h('span', { class: 'lp-scene-lock' }, icon('lock', 18))));
     });
+    // People beside some other steps (pathFolk.ts): rows with room on one side, away from the pictures, the step to
+    // do now and the steps next to it (the user's own character stands there), one every 5 steps or so.
+    const cur = steps.findIndex((w) => w.classList.contains('is-current'));
+    const folk: number[] = [];
+    for (let i = 1; i < steps.length; i++) {
+      if (SWAY[i % SWAY.length] === 0 || Math.abs(i - cur) < 2 || steps[i].classList.contains('lp-chest')) continue;
+      if (rows.some((r) => Math.abs(r - i) < 2) || (folk.length && i - folk[folk.length - 1] < 4)) continue;
+      folk.push(i);
+    }
+    if (!folk.length) return;
+    const who = folkFor(s, u.part, folk.length, folkSeen);
+    folkSeen.push(...who);
+    folk.forEach((k, n) => steps[k].append(folkEl(who[n], SWAY[k % SWAY.length] > 0 ? 'left' : 'right')));
   }
 
   /** A surah's unit. Reviews that are due come first, in their own blue block, so the banner and the step under it
@@ -566,6 +581,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     const dueList = reviewSteps();
     due = pos < ord.length ? [...dueList] : [];
     leadDone = false;
+    folkSeen.length = 0;
     next = null;
     // Near where the path stands every unit is open; further away, one folded line per juz. Each piece is
     // built in path order; what lies well below the step to do now is built after the screen shows, a few
@@ -787,6 +803,14 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     paint();
     toCurrent();
   });
+  // While the path scrolls its idle loops (the START bob, Noor's breath) pause: on a slow phone each running loop
+  // made every scroll frame restyle and re-prepaint the page (12× CPU: ~0.6 s of main-thread work per 5 s of scrolling).
+  let scrollRest = 0;
+  const onScroll = () => {
+    if (!scrollRest) root.classList.add('lp-scrolling'); else clearTimeout(scrollRest);
+    scrollRest = window.setTimeout(() => { scrollRest = 0; root.classList.remove('lp-scrolling'); }, 700);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('click', onClick);
   window.addEventListener('garden-changed', onChange);
   window.addEventListener('journey-changed', onChange);
@@ -795,6 +819,8 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     paintGen++;
     document.querySelector<HTMLDialogElement>('.lp-startsheet[open]')?.close(); // leaving Learn: its start sheet goes too
     document.removeEventListener('click', onClick);
+    window.removeEventListener('scroll', onScroll);
+    clearTimeout(scrollRest);
     window.removeEventListener('garden-changed', onChange);
     window.removeEventListener('journey-changed', onChange);
   };

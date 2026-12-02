@@ -1,0 +1,373 @@
+// Our own character player, the drawing side (owner 2026-12-01: "why can't we have our own player"). A character is
+// cut into its parts — body, head, eyes (whites, pupils, lids), what is held in front of the head, the waving arm — and
+// each part is drawn once from its vector shapes at the screen's exact pixel size. The drawing is our own: figure.ts
+// writes the character's SVG as text, and this file reads that text and draws its shapes on a canvas (paths, rectangles,
+// circles, lines; fills, strokes, opacity, clip paths and masks: all the drawing uses). No DOM and no browser SVG
+// renderer, so it runs in a worker (folkBuild.ts) and the page does no work for it. The player (folkPlay.ts) moves the parts.
+import { figureSvg, parse, rides, type PoseName, type Xp } from './figure';
+import { VB, type ArmPart, type EyesPart, type Img, type Part, type Piece, type RideItem, type RideKit } from './folkPlay';
+
+// ---------- reading the SVG text figure.ts writes (elements with quoted attributes, no text, no comments)
+interface N { t: string; a: Record<string, string>; k: N[]; up: N | null; c: string[] }
+interface Doc { root: N; ids: Map<string, N> }
+function read(src: string): Doc {
+  const ids = new Map<string, N>();
+  const root: N = { t: '#', a: {}, k: [], up: null, c: [] };
+  let cur = root;
+  const tag = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/g, att = /([\w:-]+)="([^"]*)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = tag.exec(src))) {
+    if (m[1]) { cur = cur.up ?? root; continue; }
+    const a: Record<string, string> = {};
+    let x: RegExpExecArray | null;
+    att.lastIndex = 0;
+    while ((x = att.exec(m[3]))) a[x[1]] = x[2];
+    const n: N = { t: m[2], a, k: [], up: cur, c: a.class ? a.class.split(/\s+/) : [] };
+    cur.k.push(n);
+    if (a.id) ids.set(a.id, n);
+    if (!m[4]) cur = n;
+  }
+  return { root, ids };
+}
+const has = (n: N, c: string) => n.c.includes(c);
+function all(n: N, ok: (n: N) => boolean, out: N[] = []): N[] { for (const k of n.k) { if (ok(k)) out.push(k); all(k, ok, out); } return out; }
+const first = (n: N, ok: (n: N) => boolean) => all(n, ok)[0] as N | undefined;
+function cut(n: N) { const p = n.up; if (!p) return () => {}; const i = p.k.indexOf(n); p.k.splice(i, 1); return () => p.k.splice(i, 0, n); }
+
+// ---------- 2D matrices [a b c d e f], as canvas setTransform takes them
+type M = [number, number, number, number, number, number];
+const mul = (p: M, q: M): M => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
+  p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
+const nums = (s: string) => (s.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
+function tf(s: string): M {
+  let m: M = [1, 0, 0, 1, 0, 0];
+  const re = /(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g;
+  let x: RegExpExecArray | null;
+  while ((x = re.exec(s))) {
+    const v = nums(x[2]);
+    let q: M;
+    if (x[1] === 'matrix') q = v.slice(0, 6) as M;
+    else if (x[1] === 'translate') q = [1, 0, 0, 1, v[0], v[1] ?? 0];
+    else if (x[1] === 'scale') q = [v[0], 0, 0, v[1] ?? v[0], 0, 0];
+    else if (x[1] === 'rotate') {
+      const r = (v[0] * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
+      q = [cs, sn, -sn, cs, 0, 0];
+      if (v.length > 2) q = mul(mul([1, 0, 0, 1, v[1], v[2]], q), [1, 0, 0, 1, -v[1], -v[2]]);
+    } else if (x[1] === 'skewX') q = [1, 0, Math.tan((v[0] * Math.PI) / 180), 1, 0, 0];
+    else q = [1, Math.tan((v[0] * Math.PI) / 180), 0, 1, 0, 0];
+    m = mul(m, q);
+  }
+  return m;
+}
+
+// ---------- drawing
+type Ctx = OffscreenCanvasRenderingContext2D | CanvasRenderingContext2D;
+type Cv = OffscreenCanvas | HTMLCanvasElement;
+const canvas = (w: number, h: number): Cv => {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
+};
+const ctx2d = (c: Cv, read = false) => c.getContext('2d', read ? { willReadFrequently: true } : undefined) as Ctx;
+/** The painting properties a shape inherits from its groups. */
+interface St { fill: string; fo: number; fr: CanvasFillRule; stroke: string; sw: number; lc: CanvasLineCap; lj: CanvasLineJoin; da: number[]; so: number; ml: number }
+const ST0: St = { fill: '#000', fo: 1, fr: 'nonzero', stroke: 'none', sw: 1, lc: 'butt', lj: 'miter', da: [], so: 1, ml: 4 };
+function inherit(s: St, a: Record<string, string>): St {
+  if (!(a.fill || a.stroke || a['stroke-width'] || a['fill-opacity'] || a['fill-rule'] || a['stroke-linecap'] || a['stroke-linejoin']
+    || a['stroke-dasharray'] || a['stroke-opacity'] || a['stroke-miterlimit'])) return s;
+  return {
+    fill: a.fill ?? s.fill, fo: a['fill-opacity'] ? +a['fill-opacity'] : s.fo, fr: (a['fill-rule'] as CanvasFillRule) ?? s.fr,
+    stroke: a.stroke ?? s.stroke, sw: a['stroke-width'] ? +a['stroke-width'] : s.sw,
+    lc: (a['stroke-linecap'] as CanvasLineCap) ?? s.lc, lj: (a['stroke-linejoin'] as CanvasLineJoin) ?? s.lj,
+    da: a['stroke-dasharray'] ? (a['stroke-dasharray'] === 'none' ? [] : nums(a['stroke-dasharray'])) : s.da,
+    so: a['stroke-opacity'] ? +a['stroke-opacity'] : s.so, ml: a['stroke-miterlimit'] ? +a['stroke-miterlimit'] : s.ml,
+  };
+}
+const SHAPE = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon']);
+const n0 = (v: string | undefined) => (v ? parseFloat(v) || 0 : 0);
+/** A shape's outline in its own units. */
+function outline(n: N): Path2D | null {
+  const a = n.a;
+  if (n.t === 'path') return a.d ? new Path2D(a.d) : null;
+  const p = new Path2D();
+  if (n.t === 'rect') {
+    const x = n0(a.x), y = n0(a.y), w = n0(a.width), h = n0(a.height);
+    if (w <= 0 || h <= 0) return null;
+    let rx = a.rx !== undefined ? n0(a.rx) : n0(a.ry), ry = a.ry !== undefined ? n0(a.ry) : rx;
+    rx = Math.min(Math.max(rx, 0), w / 2); ry = Math.min(Math.max(ry, 0), h / 2);
+    if (!rx || !ry) { p.rect(x, y, w, h); return p; }
+    const H = Math.PI / 2;
+    p.moveTo(x + rx, y); p.lineTo(x + w - rx, y); p.ellipse(x + w - rx, y + ry, rx, ry, 0, -H, 0);
+    p.lineTo(x + w, y + h - ry); p.ellipse(x + w - rx, y + h - ry, rx, ry, 0, 0, H);
+    p.lineTo(x + rx, y + h); p.ellipse(x + rx, y + h - ry, rx, ry, 0, H, 2 * H);
+    p.lineTo(x, y + ry); p.ellipse(x + rx, y + ry, rx, ry, 0, 2 * H, 3 * H); p.closePath();
+  } else if (n.t === 'circle') { const r = n0(a.r); if (r <= 0) return null; p.arc(n0(a.cx), n0(a.cy), r, 0, 2 * Math.PI); p.closePath(); }
+  else if (n.t === 'ellipse') { const rx = n0(a.rx), ry = n0(a.ry); if (rx <= 0 || ry <= 0) return null; p.ellipse(n0(a.cx), n0(a.cy), rx, ry, 0, 0, 2 * Math.PI); p.closePath(); }
+  else if (n.t === 'line') { p.moveTo(n0(a.x1), n0(a.y1)); p.lineTo(n0(a.x2), n0(a.y2)); }
+  else {
+    const v = nums(a.points ?? '');
+    if (v.length < 4) return null;
+    p.moveTo(v[0], v[1]);
+    for (let i = 2; i + 1 < v.length; i += 2) p.lineTo(v[i], v[i + 1]);
+    if (n.t === 'polygon') p.closePath();
+  }
+  return p;
+}
+const ref = (u: string | undefined, ids: Map<string, N>) => { const m = u && /url\(\s*#([^)\s]+)\s*\)/.exec(u); return m ? ids.get(m[1]) : undefined; };
+/** What one drawing pass draws: only `keep` (and what lies under it), through `on` (their groups); `free` = leave out the
+ *  clip paths of the groups round them (the pupils, drawn whole and clipped by the player where they look). */
+interface Pass { ids: Map<string, N>; w: number; h: number; keep: Set<N>; on: Set<N>; free: boolean; seen?: (n: N, m: M) => void }
+const layer = (P: Pass) => ctx2d(canvas(P.w, P.h));
+/** Takes a picture's alpha down to the luminance of a mask drawn in `mk` (white keeps, black takes away). */
+function luminance(m: Ctx, w: number, h: number) {
+  const d = m.getImageData(0, 0, w, h), px = d.data;
+  for (let i = 0; i < px.length; i += 4) {
+    px[i + 3] = Math.round((0.2125 * px[i] + 0.7154 * px[i + 1] + 0.0721 * px[i + 2]) * (px[i + 3] / 255));
+    px[i] = px[i + 1] = px[i + 2] = 0;
+  }
+  m.putImageData(d, 0, 0);
+}
+function paint(c: Ctx, n: N, m: M, s: St, alpha: number) {
+  const p = outline(n);
+  if (!p) return;
+  c.setTransform(...m);
+  if (s.fill !== 'none' && n.t !== 'line') {
+    c.globalAlpha = alpha * s.fo; c.fillStyle = s.fill; c.fill(p, s.fr);
+  }
+  if (s.stroke !== 'none' && s.sw > 0) {
+    c.globalAlpha = alpha * s.so; c.strokeStyle = s.stroke; c.lineWidth = s.sw; c.lineCap = s.lc; c.lineJoin = s.lj; c.miterLimit = s.ml;
+    c.setLineDash(s.da); c.stroke(p);
+  }
+  c.globalAlpha = 1;
+}
+/** Fills the shapes of a clip path or mask (each with its own transform) on `c`, in the user space `m`. */
+function shapes(c: Ctx, kids: N[], m: M, s: St, P: Pass, fillOnly: boolean) {
+  for (const k of kids) {
+    const mm = k.a.transform ? mul(m, tf(k.a.transform)) : m;
+    if (k.t === 'g') { shapes(c, k.k, mm, inherit(s, k.a), P, fillOnly); continue; }
+    if (!SHAPE.has(k.t)) continue;
+    const ss = inherit(s, k.a);
+    if (fillOnly) { const p = outline(k); if (p) { c.setTransform(...mm); c.fillStyle = '#000'; c.fill(p, (k.a['clip-rule'] as CanvasFillRule) ?? 'nonzero'); } }
+    else paint(c, k, mm, ss, k.a.opacity ? +k.a.opacity : 1);
+  }
+}
+function draw(c: Ctx, n: N, m: M, s: St, P: Pass, kept: boolean) {
+  if (n.t === 'clipPath' || n.t === 'mask' || n.t === 'defs' || n.a.display === 'none') return;
+  if (!kept) { if (P.keep.has(n)) kept = true; else if (!P.on.has(n)) return; }
+  const mm = n.a.transform ? mul(m, tf(n.a.transform)) : m;
+  P.seen?.(n, mm);
+  const ss = inherit(s, n.a), op = n.a.opacity ? +n.a.opacity : 1;
+  const leaf = SHAPE.has(n.t);
+  const clip = kept || !P.free ? ref(n.a['clip-path'], P.ids) : undefined;
+  const mask = ref(n.a.mask, P.ids);
+  const both = leaf && ss.fill !== 'none' && ss.stroke !== 'none';
+  const lay = !!mask || (!!clip && clip.k.length !== 1) || (op < 1 && (!leaf || both));
+  const t = lay ? layer(P) : c;
+  t.save();
+  if (clip && clip.k.length === 1) {
+    const k = clip.k[0], km = k.a.transform ? mul(mm, tf(k.a.transform)) : mm, p = SHAPE.has(k.t) ? outline(k) : null;
+    if (p) { t.setTransform(...km); t.clip(p, (k.a['clip-rule'] as CanvasFillRule) ?? 'nonzero'); }
+  }
+  if (leaf) { if (kept) paint(t, n, mm, ss, lay ? 1 : op); }
+  else for (const k of n.k) draw(t, k, mm, ss, P, kept);
+  t.restore();
+  if (!lay) return;
+  // A clip of several shapes, a mask: cut the layer down to them; then the layer goes on with its opacity.
+  const cut = (k: Ctx) => { t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'destination-in'; t.drawImage(k.canvas, 0, 0); t.restore(); };
+  if (clip && clip.k.length !== 1) { const k = layer(P); shapes(k, clip.k, mm, ST0, P, true); cut(k); }
+  if (mask) { const k = ctx2d(canvas(P.w, P.h), true); shapes(k, mask.k, mm, ST0, P, false); luminance(k, P.w, P.h); cut(k); }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = op; c.drawImage(t.canvas, 0, 0); c.restore();
+}
+
+/** Draws `keep` of the drawing on the player's pixel grid (1 unit = `px` pixels) and keeps what it covers, as a picture
+ *  placed in the drawing's units. */
+async function shot(d: Doc, keep: N[], px: number, o: { free?: boolean; seen?: (n: N, m: M) => void } = {}): Promise<Part | null> {
+  if (!keep.length) return null;
+  const w = Math.round(VB.w * px), h = Math.round(VB.h * px);
+  const on = new Set<N>();
+  for (const k of keep) for (let u = k.up; u; u = u.up) on.add(u);
+  const P: Pass = { ids: d.ids, w, h, keep: new Set(keep), on, free: !!o.free, seen: o.seen };
+  const cv = canvas(w, h), c = ctx2d(cv, true);
+  draw(c, d.root, [px, 0, 0, px, -VB.x * px, -VB.y * px], ST0, P, false);
+  // What it covers.
+  const a = c.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    const row = y * w * 4;
+    for (let x = 0; x < w; x++) if (a[row + x * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  }
+  if (x1 < 0) return null;
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  let bm: Img;
+  if (typeof createImageBitmap !== 'undefined') bm = await createImageBitmap(cv, x0, y0, bw, bh);
+  else { const k = canvas(bw, bh); ctx2d(k).drawImage(cv, x0, y0, bw, bh, 0, 0, bw, bh); bm = k; }
+  return { bm, x: VB.x + x0 / px, y: VB.y + y0 / px, w: bw / px, h: bh / px };
+}
+const union = (p: Part, q?: Part | null): [number, number, number, number] => {
+  if (!q) return [p.x, p.y, p.w, p.h];
+  const x = Math.min(p.x, q.x), y = Math.min(p.y, q.y);
+  return [x, y, Math.max(p.x + p.w, q.x + q.w) - x, Math.max(p.y + p.h, q.y + q.h) - y];
+};
+
+/** A pose of the player's: a feeling's, the wave (`wave`), the rest with what is held cut out to swing it (`swing`), or
+ *  both arms raised in a cheer over what stands in front (`up`: a rahl stays on the floor). */
+export type Pose = '' | 'wave' | 'swing' | 'up' | 'one' | PoseName;
+/** A rider comes out of its saddle onto the box it was drawn in (its pieces move as anyone's; the player puts them back
+ *  in the saddle), so the mount, the near side and the reins are only drawn by the ride kit (`r`). */
+function unride(d: Doc) {
+  const r = first(d.root, (n) => has(n, 'fg-rider'));
+  if (!r || !r.up) return;
+  const inner = r.k.find((n) => n.a['clip-path']) ?? r, p = r.up;
+  p.k.splice(p.k.indexOf(r), 1, ...inner.k);
+  for (const k of inner.k) k.up = p;
+}
+/** A ridden mount cut as the live one is (animalActor.ts `animalLayer()`): the parts the gait moves (legs, head, tail,
+ *  wings, a camel's tassels), each about its point, and the runs of everything else between them, in drawing order. */
+async function rideKit(d: Doc, px: number): Promise<RideKit | null> {
+  const m = first(d.root, (n) => has(n, 'fg-mount')), r = first(d.root, (n) => has(n, 'fg-rider')), fr = first(d.root, (n) => has(n, 'fg-rf'));
+  if (!m || !r) return null;
+  const [tx, sx, s] = (m.a['data-t'] ?? '100 1 1').split(' ').map(Number);
+  const at = (ax: number, ay: number): [number, number] => [tx + sx * ax, 249 + s * ay];
+  const KS = ['an-t', 'an-g', 'an-h', 'an-w', 'an-q'];
+  const isPart = (n: N) => KS.some((c) => has(n, c));
+  const under = (n: N): boolean => n.k.some((k) => isPart(k) || under(k));
+  type It = { part: N } | { run: N[] } | { sh: N };
+  const its: It[] = [];
+  const walk = (n: N) => {
+    for (const c of n.k) {
+      if (['defs', 'clipPath', 'mask', 'linearGradient', 'radialGradient'].includes(c.t)) continue;
+      if (has(c, 'an-sh')) { its.push({ sh: c }); continue; }
+      if (isPart(c)) { its.push({ part: c }); continue; }
+      if (under(c)) { walk(c); continue; }
+      const last = its[its.length - 1];
+      if (last && 'run' in last) last.run.push(c); else its.push({ run: [c] });
+    }
+  };
+  walk(m);
+  const items: RideItem[] = [];
+  let sh: Part | null = null, leg = 0;
+  for (const it of its) {
+    if ('sh' in it) { sh = await shot(d, [it.sh], px); continue; }
+    if ('run' in it) { items.push({ k: 'run', p: await shot(d, it.run, px) }); continue; }
+    const p = it.part, k = KS.find((c) => has(p, c))!.slice(3) as RideItem['k'];
+    const [ox, oy] = (p.a['data-o'] ?? '0 0').split(' ').map(Number);
+    items.push({ k, p: await shot(d, [p], px), o: at(ox, oy), ...(k === 'g' ? { leg: leg++ } : {}) });
+  }
+  const rn = fr && first(fr, (n) => has(n, 'fg-rn'));
+  const reins = rn ? await shot(d, [rn], px) : null;
+  let front: Part | null = null;
+  if (fr) { const back = rn ? cut(rn) : () => {}; front = await shot(d, [fr], px); back(); }
+  const kind = m.a['data-k'] ?? 'horse', camel = kind === 'camel';
+  const [rx, ry, R, ay] = (r.a['data-r'] ?? '0 0 1 212').split(' ').map(Number);
+  const hd = items.find((i) => i.k === 'h');
+  return { kind, items, sh, front, reins, at: [rx, ry, R, ay], body: at(0, camel ? -206 : -170), head: hd?.o ?? at(0, -200), rear: at(-66, 0), dust: [at(-66, 0), at(74, 0)] };
+}
+/** The pieces of one character in one pose and face, `px` pixels per unit (`want`: b body, f held in front, u raised arm, o over the eyes,
+ *  a waving forearm, h head, e eyes, m what is held (to swing it), r a ridden mount). */
+export async function pieces(code: string, pose: Pose, face: Xp | null, want: string, px: number): Promise<Record<string, Piece>> {
+  const f = parse(code);
+  if (!f) return {};
+  const out: Record<string, Piece> = {};
+  const ride = rides(f);
+  const svg = (o: Parameters<typeof figureSvg>[1]) => figureSvg(f, ride ? { ...o, ride: true } : o);
+  if (want.includes('r')) out.r = { k: 'r', p: ride ? await rideKit(read(svg({ still: true })), px) : null };
+  // Body and what is held over the head: the pose's. A waving body has its resting arms (and what they hold) taken
+  // off, the raised arm on a part of its own and the forearm that waves on another.
+  if (/[bfuam]/.test(want)) {
+    const act = pose === 'wave' || pose === 'up';
+    const d = read(act ? svg({ actor: true }) : svg({ still: true, ...(pose && pose !== 'swing' && pose !== 'one' ? { pose } : {}) }));
+    if (ride) unride(d);
+    if (pose === 'wave') for (const n of all(d.root, (n) => has(n, 'fg-arms') || has(n, 'fg-up'))) cut(n);
+    // Held in the right hand (the bendy player): the free left arm taken off, the right one keeps the item.
+    if (pose === 'one') for (const n of all(d.root, (n) => has(n, 'fg-ab'))) cut(n);
+    if (pose === 'up') {
+      // Both arms up; what stands in front (a rahl, a book) stays where it was.
+      for (const n of all(d.root, (n) => has(n, 'fg-wv'))) cut(n);
+      const holds = (n: N): boolean => has(n, 'fg-item') || n.k.some(holds);
+      const strip = (n: N) => { for (const k of [...n.k]) if (!has(k, 'fg-item')) { if (holds(k)) strip(k); else cut(k); } };
+      for (const n of all(d.root, (n) => has(n, 'fg-arms'))) strip(n);
+    }
+    // What is held, alone, about its grip (`data-o`, the item's units): the player swings it.
+    const item = pose === 'swing' ? first(d.root, (n) => has(n, 'fg-item')) : undefined;
+    if (want.includes('m')) {
+      let o: [number, number] = [100, 200];
+      const [gx, gy] = (item?.a['data-o'] ?? '0 0').split(' ').map(Number);
+      const p = item ? await shot(d, [item], px, { seen: (n, m) => { if (n === item) o = [VB.x + (m[0] * gx + m[2] * gy + m[4]) / px, VB.y + (m[1] * gx + m[3] * gy + m[5]) / px]; } }) : null;
+      out.m = { k: 'm', p: p ? { ...p, o } : null };
+    }
+    if (item) cut(item);
+    const bob = first(d.root, (n) => has(n, 'fg-bob'));
+    if (want.includes('b')) {
+      const body = bob ? bob.k.filter((n) => !['fg-head', 'fg-fore', 'fg-up', 'fg-wv'].some((c) => has(n, c))) : [];
+      out.b = { k: 'b', p: await shot(d, body, px) };
+    }
+    if (want.includes('f')) out.f = { k: 'f', p: await shot(d, all(d.root, (n) => has(n, 'fg-fore')), px) };
+    const wv = first(d.root, (n) => has(n, 'fg-wv')), arm = wv && first(wv, (n) => has(n, 'fg-wave-arm'));
+    if (want.includes('a')) {
+      let a: ArmPart | null = null;
+      const p = arm ? await shot(d, [arm], px) : null;
+      if (arm && p) {
+        const m = /transform-origin:\s*([-\d.]+)px\s+([-\d.]+)px/.exec(arm.a.style ?? '');
+        a = { ...p, o: m ? [+m[1], +m[2]] : [p.x, p.y + p.h] };
+      }
+      out.a = { k: 'a', p: a };
+    }
+    if (want.includes('u')) {
+      if (arm) cut(arm);
+      const up = pose === 'up' ? first(d.root, (n) => has(n, 'fg-up')) : wv;
+      out.u = { k: 'u', p: up ? await shot(d, [up], px) : null };
+    }
+  }
+  // The head without its eyes, and the eyes cut into whites, pupils and lids.
+  if (/[he]/.test(want)) {
+    const d = read(figureSvg(f, { still: true, ...(face ? { xp: face } : {}) }));
+    const head = first(d.root, (n) => has(n, 'fg-head'));
+    const eyes = head && first(head, (n) => has(n, 'fg-eyes'));
+    // What the face draws after its eyes (nose, mouth, brows, glasses…), when asked for on its own (`o`): it lies over
+    // the eyes' lids (a happy face's raised cheeks), so the native stage draws it after them.
+    const over: N[] = [];
+    if (eyes && head && want.includes('o')) for (let n: N = eyes; n !== head && n.up; n = n.up) over.push(...n.up.k.slice(n.up.k.indexOf(n) + 1));
+    if (head && want.includes('h')) {
+      const backs = [eyes, ...over].filter((n): n is N => !!n).map(cut);
+      const p = await shot(d, [head], px);
+      backs.reverse().forEach((b) => b());
+      if (p) out.h = { k: 'h', p };
+    }
+    if (over.length) out.o = { k: 'o', p: await shot(d, over, px) };
+    if (eyes && want.includes('e')) {
+      const shut = has(eyes, 'shut');
+      const whites = eyes.k.filter((n) => n.t === 'rect'), lids = eyes.k.filter((n) => n.t === 'path');
+      const pus = all(eyes, (n) => has(n, 'fg-pu'));
+      let e: EyesPart;
+      if (shut || !whites.length || !pus.length) {
+        const whole = await shot(d, [eyes], px);
+        e = { whole: whole ?? undefined, blink: !shut, c: whole ? [whole.x + whole.w / 2, whole.y + whole.h / 2] : [100, 100], s: [1, 1] };
+      } else {
+        let s: [number, number] = [1, 1];
+        const white = await shot(d, whites, px);
+        // The pupils without the clip that holds them inside the whites (the player clips them where they look).
+        const pupil = await shot(d, pus, px, { free: true, seen: (n, m) => { if (has(n, 'fg-pu')) s = [Math.hypot(m[0], m[1]) / px, Math.hypot(m[2], m[3]) / px]; } });
+        const lid = await shot(d, lids, px);
+        const b = white ? union(white, lid) : [100, 100, 0, 0];
+        e = { white: white ?? undefined, pupil: pupil ?? undefined, lid: lid ?? undefined, blink: true, c: [b[0] + b[2] / 2, b[1] + b[3] / 2], s };
+      }
+      out.e = { k: 'e', p: e };
+    }
+  }
+  return out;
+}
+
+/** The bitmaps in a set of pieces (to transfer them to the player's worker). */
+export function bitmaps(ps: Record<string, Piece>): Transferable[] {
+  const out: Transferable[] = [];
+  const add = (p?: Part | null) => { if (p && typeof ImageBitmap !== 'undefined' && p.bm instanceof ImageBitmap) out.push(p.bm); };
+  for (const x of Object.values(ps)) {
+    if (x.k === 'e') { add(x.p.whole); add(x.p.white); add(x.p.pupil); add(x.p.lid); }
+    else if (x.k === 'r') { if (x.p) { x.p.items.forEach((i) => add(i.p)); add(x.p.sh); add(x.p.front); add(x.p.reins); } }
+    else add(x.p);
+  }
+  return out;
+}
+
+/** The reader and the drawing step, for the native player's picture worker (src/native/stageBuild.ts), which cuts a
+ *  character in a few more ways (a body with its arms taken off for a feeling) and draws the feelings' arm pieces. */
+export const folkKit = { read, shot, all, first, has, cut };

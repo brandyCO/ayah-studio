@@ -60,6 +60,7 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
     }));
     setTimeout(() => { sfx.pop(2); vibrate(12); }, 60 + 18 * F);      // the emblem hits the ground
     setTimeout(() => { me?.wave(1400); }, 650);
+    setTimeout(() => { if (!ready) me?.think(); }, 2300);   // still on its way: a hand at the chin while it waits
   }
   let ready = false;
   const setReady = () => {

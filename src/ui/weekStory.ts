@@ -35,18 +35,19 @@ export function storyDue(now = new Date()): boolean {
 }
 export const storySeen = () => { try { localStorage.setItem('weekStorySeen', storyWeek().week); } catch { /* ignore */ } };
 
-function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();
   g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
   g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 }
-const img = (svg: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; });
+export const img = (svg: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`; });
 
 export async function storyCanvas(now = new Date()): Promise<HTMLCanvasElement> {
   const w = storyWeek(now);
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d')!;
+  g.direction = document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr';
   await document.fonts?.load('900 64px Nunito').catch(() => {});
   const font = (wt: number, px: number) => `${wt} ${px}px Nunito, system-ui, sans-serif`;
   // Friday evening: night above, the last warm light low down.
@@ -73,7 +74,7 @@ export async function storyCanvas(now = new Date()): Promise<HTMLCanvasElement> 
   g.fillText(fe('ws.title'), W / 2, 390);
   const fmt = new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short' });
   g.fillStyle = 'rgba(255,255,255,.7)'; g.font = font(700, 36);
-  g.fillText(`${fmt.format(parseKey(w.week))} – ${fmt.format(parseKey(w.end))}`, W / 2, 446);
+  g.fillText((() => { try { return fmt.formatRange(parseKey(w.week), parseKey(w.end)); } catch { return `${fmt.format(parseKey(w.week))} – ${fmt.format(parseKey(w.end))}`; } })(), W / 2, 446);
 
   // The hero: the user's character cheering beside a flame with the streak, or the flame alone.
   const glow = g.createRadialGradient(W / 2, 740, 30, W / 2, 740, 400);
@@ -160,7 +161,7 @@ export async function storyCanvas(now = new Date()): Promise<HTMLCanvasElement> 
 }
 
 /** Signed in: your friend invite link (a new friend joining with it gives you both Light), else the app's link. */
-async function storyLink(): Promise<string> {
+export async function storyLink(): Promise<string> {
   try {
     const { account } = await import('../cloud/auth');
     if (account()) {
@@ -171,19 +172,15 @@ async function storyLink(): Promise<string> {
   return shareableLink('#/');
 }
 
-/** Shares the card (Android share sheet, Web Share with files, else a download and the text copied). */
-export async function shareStory() {
+/** Shares a card (Android share sheet, Web Share with files, else a download and the text copied). */
+export async function shareImage(c: HTMLCanvasElement, name: string, title: string, text: string) {
   try {
-    const c = await storyCanvas();
     const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'));
-    const name = `ayah-studio-my-week-${storyWeek().week}.png`;
-    const text = `${fe('ws.text')} ${await storyLink()}`;
-    storySeen();
     if (isNative()) {
       const { Filesystem, Directory } = await import('@capacitor/filesystem');
       const data = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
       const { uri } = await Filesystem.writeFile({ directory: Directory.Cache, path: name, data });
-      await shareFile(uri, fe('ws.share'), text);
+      await shareFile(uri, title, text);
       return;
     }
     const file = new File([blob], name, { type: 'image/png' });
@@ -194,4 +191,14 @@ export async function shareStory() {
     try { await navigator.clipboard.writeText(text); } catch { /* ignore */ }
     toast(fe('ws.saved'));
   } catch (e) { if ((e as Error).name !== 'AbortError') toast((e as Error).message); }
+}
+
+/** Shares the week's card. */
+export async function shareStory() {
+  try {
+    const c = await storyCanvas();
+    const text = `${fe('ws.text')} ${await storyLink()}`;
+    storySeen();
+    await shareImage(c, `ayah-studio-my-week-${storyWeek().week}.png`, fe('ws.share'), text);
+  } catch (e) { toast((e as Error).message); }
 }

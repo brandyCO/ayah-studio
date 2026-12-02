@@ -4,6 +4,8 @@
 // then every piece the app has, by kind — power-ups, character parts, room pieces, avatars and frames (all for
 // Light), and what can only be won (streaks, Ranks weeks, badges, seasons, app icons), locked with how and when
 // it comes back. Tap a piece: a card with it large, and Get / Wear / Put in my room / Use. Never money, nothing random.
+import { yearsWithApp } from '../data/years';
+import { howText } from './howText';
 import { coverWhileOpen } from './coverPage';
 import { flattenSvg, svgPictureFromMarkup } from './svgPicture';
 import './shop.css';
@@ -32,7 +34,8 @@ import { ITEMS, FREEZE_MAX, FREEZE_PRICE, bankedFreezes, buy, buyFreeze, limited
 import { shopAdd, shopHas, wallet } from '../data/garden';
 import { jumuahIn } from '../data/weekGift';
 import { fe } from '../i18n/front';
-import { ownsPiece, hijri, seasonNow, streakNeed } from '../data/wardrobe';
+import { badgeFor, ownsPiece, hijri, seasonNow, streakNeed } from '../data/wardrobe';
+import { BADGES } from '../data/badges';
 import { lightOn, stats, streak } from '../data/journey';
 import { dayKey } from '../data/readLog';
 import { rankWeek, weekEndAt } from '../data/rankDay';
@@ -60,6 +63,8 @@ interface Ware {
   why?: ShopKey;
   /** Why it is locked, and a small line (when it comes back, progress). */
   how?: string; when?: () => string; progress?: () => [number, number] | null;
+  /** The progress counts days (a streak, the default) or things done (a badge's count). */
+  count?: boolean;
   doBuy?: () => boolean;
   /** What can be done with it once owned. */
   use?: { label: ShopKey; done: ShopKey; active: () => boolean; run: () => Promise<void> | void };
@@ -96,12 +101,12 @@ function daysUntilSeason(how: How): number {
   for (let i = 0; i < 400; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12);
     const s = seasonNow(d);
-    if (s === how || (how === 'qadr' && s === 'ramadan' && (hijri(d)?.day ?? 0) >= 21)) { out = i; break; }
+    if (s === how || ((how === 'qadr' || how === 'ten') && s === 'ramadan' && (hijri(d)?.day ?? 0) >= 21) || (how === 'jumuah' && d.getDay() === 5)) { out = i; break; }
   }
   seasonCache.set(key, out);
   return out;
 }
-const SEASONS: How[] = ['ramadan', 'qadr', 'fitr', 'hajj', 'adha'];
+const SEASONS: How[] = ['jumuah', 'ramadan', 'ten', 'qadr', 'fitr', 'hajj', 'adha'];
 const isSeason = (how: How) => SEASONS.includes(how);
 /** Weeks until a weekly prize piece comes round (0 = this week). */
 function pieceWeeks(id: string, week: string): number {
@@ -122,17 +127,39 @@ function figFor(piece: string): Fig | null {
 }
 const canWearNow = (piece: string) => { const [slot, v] = piece.split(':'); const mine = parse(myFigureCode()) ?? DEFAULT; return options(slot as FigSlot, mine).includes(Number(v)); };
 const wearingNow = (piece: string) => { const [slot, v] = piece.split(':'); const mine = parse(myFigureCode()); return !!mine && mine[slot as FigSlot] === Number(v); };
-/** A part shown where it is worn: a headpiece or glasses close on the head, a held thing at the hands, a background
- *  as the disc behind the bust, clothes on the whole character. */
-const CROP: Partial<Record<string, string>> = { head: '38 0 124 124', glasses: '50 20 100 100', wrap: '38 0 124 124', hold: '40 140 120 116' };
-/** Close-ups for the card: the small pieces, drawn again large in a round window. */
-const ZOOM: Partial<Record<string, string>> = { glasses: '55 30 90 90', hold: '30 140 140 110', acc: '38 170 70 70' };
+/** Where each held thing sits on a grown-up (box units x0 y0 x1 y1, measured on the v5 drawing; a child's is ~14
+ *  lower): a held piece is shown, and drawn again large, centred on it. Du'a (4): the cupped hands. */
+const HELD: Record<number, number[]> = {
+  1: [119, 181, 156, 238], 2: [56, 167, 142, 216], 3: [58, 200, 140, 248], 4: [70, 150, 130, 190], 5: [131, 173, 202, 244],
+  6: [122, 161, 212, 251], 7: [60, 162, 140, 244], 8: [141, 51, 183, 132], 9: [124, 162, 209, 251], 10: [34, 158, 141, 235],
+  11: [58, 167, 140, 208], 12: [79, 132, 119, 231], 13: [48, 143, 169, 215], 14: [55, 165, 170, 221], 15: [68, 149, 128, 240],
+  16: [65, 156, 134, 217], 17: [121, 99, 163, 200], 18: [118, 160, 212, 262], 19: [49, 122, 151, 220],
+};
+/** The small worn extras' close-ups (watch, pouch, pearls, brooch, medallion, jasmine); the big ones show whole. */
+const ACC_ZOOM: Record<number, number[]> = { 1: [10, 162, 70], 3: [46, 114, 72], 5: [60, 112, 80], 6: [44, 120, 72], 9: [60, 128, 72], 10: [72, 120, 72] };
+/** A part shown where it is worn (`zoom` false: the tile; true: the card's round close-up): a headpiece or glasses
+ *  on the head, a held thing at the hands, a small extra where it hangs; clothes show on the whole character. */
+function view(f: Fig, slot: string, zoom: boolean): string | undefined {
+  const kid = f.body >= 2;
+  const box = (x: number, y: number, s: number) => `${Math.round(x)} ${Math.round(y)} ${Math.round(s)} ${Math.round(s)}`;
+  if (slot === 'hold') {
+    const b = HELD[f.hold];
+    if (!b) return undefined;
+    const s = Math.max(b[2] - b[0], b[3] - b[1], 64) + (zoom ? 18 : 44);
+    return box((b[0] + b[2]) / 2 - s / 2, (b[1] + b[3]) / 2 + (kid ? 14 : 0) - s / 2, s);
+  }
+  const dy = kid ? 22 : 0;
+  if (slot === 'head' || slot === 'wrap') return zoom ? undefined : box(30, 6 + dy, 140);
+  if (slot === 'glasses') return zoom ? box(60, 58 + dy, 80) : box(55, 50 + dy, 90);
+  if (slot === 'acc' && zoom && ACC_ZOOM[f.acc]) { const [x, y, s] = ACC_ZOOM[f.acc]; return box(x, y + dy, s); }
+  return undefined;
+}
 const figArt = (piece: string) => () => {
   const f = figFor(piece);
   if (!f) return svgBox('', 'sh-svg fig');
   const slot = piece.split(':')[0];
   if (slot === 'bg') return svgPic(`<svg viewBox="2 2 36 36">${bustMarkup(f, 18)}</svg>`, 'sh-svg fig disc');
-  const crop = CROP[slot];
+  const crop = view(f, slot, false);
   const svg = figureSvg(f, { still: true });
   return svgPic(crop ? svg.replace('viewBox="0 0 200 262"', `viewBox="${crop}"`) : svg, `sh-svg fig${crop ? ' crop' : ''}`);
 };
@@ -153,9 +180,11 @@ const figBig = (piece: string) => (got: boolean) => {
   const box = h('span', { class: `sh-big fig${slot === 'bg' ? ' on-bg' : ''}` });
   if (slot === 'bg') box.append(svgBox(`<svg viewBox="2 2 36 36">${bustMarkup(f, 18).replace(/<g clip-path[^]*$/, '')}</svg>`, 'sh-svg fig disc sh-bgdisc'));
   box.append(a.el);
-  const zoom = ZOOM[slot];
+  const zoom = view(f, slot, true);
   if (zoom) box.append(svgBox(figureSvg(f, { still: true }).replace('viewBox="0 0 200 262"', `viewBox="${zoom}"`), 'sh-zoom'));
-  if (!reduced()) setTimeout(() => (got ? a.cheer(1800) : a.hop(0.5)), got ? 120 : 420);
+  // Trying on something to wear: a little shy in it (phase 2 feelings, owner go 2026-12-01); once it is theirs, a cheer.
+  const wear = slot === 'outfit' || slot === 'pattern' || slot === 'head' || slot === 'acc' || slot === 'glasses';
+  if (!reduced()) setTimeout(() => (got ? a.cheer(1800) : wear ? a.shy() : a.hop(0.5)), got ? 120 : 420);
   return box;
 };
 /** You as you are now, without the piece. */
@@ -168,10 +197,10 @@ const skyNow = (): 'dawn' | 'day' | 'dusk' | 'night' => { const hr = new Date().
 const roomBig = (it: RoomItem) => () => {
   const best = Math.max(streak().best, streak().days);
   const look = { ...roomLook(), [it.slot]: it.id };
-  return svgBox(backSvg(skyNow(), best, false, look, seasonNow(), reduced(), { days: streak().days, special: specialNow() }), 'sh-big room');
+  return svgBox(backSvg(skyNow(), best, false, look, seasonNow(), reduced(), { days: streak().days, special: specialNow(), years: yearsWithApp() }), 'sh-big room');
 };
 /** The user's room as it is now. */
-const roomBare = () => svgBox(backSvg(skyNow(), Math.max(streak().best, streak().days), false, roomLook(), seasonNow(), reduced(), { days: streak().days, special: specialNow() }), 'sh-big room');
+const roomBare = () => svgBox(backSvg(skyNow(), Math.max(streak().best, streak().days), false, roomLook(), seasonNow(), reduced(), { days: streak().days, special: specialNow(), years: yearsWithApp() }), 'sh-big room');
 const partRar = (p: number): Rar => (p >= 3000 ? 'mythic' : p >= 1500 ? 'legendary' : p >= 150 ? 'epic' : p >= 100 ? 'rare' : 'common');
 const RANK_RAR: Record<string, Rar> = { sun: 'epic', p1: 'legendary', p2: 'epic', p3: 'epic', w1: 'epic', w3: 'epic', w5: 'legendary', w10: 'mythic', week: 'legendary', friday: 'mythic' };
 
@@ -288,13 +317,14 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
       if (piece === PRIZE) continue;
       const season = isSeason(p.how);
       const need = streakNeed(p.how);
+      const bd = BADGES.find((b) => b.id === badgeFor(p.how));
       out.push({
         id: `fg:${piece}`, sec: season ? 'season' : 'won', name: partName(piece), rar: p.r, for: 'sh.forChar', art: figArt(piece), big: figBig(piece), bare: figBare, why: season ? 'sh.why.season' : 'sh.why.won',
         state: () => (ownsPiece(piece) ? 'own' : 'locked'),
-        how: p.how === 'week' ? `${sht('sh.top3')} · ${rt('fb.how.week')}` : rt(`fb.how.${p.how}` as RankKey),
+        how: p.how === 'week' ? `${sht('sh.top3')} · ${rt('fb.how.week')}` : howText(p.how),
         when: season ? () => { const n = daysUntilSeason(p.how); return n === 0 ? sht('sh.onNow') : n > 0 ? sht('sh.backIn', { n }) : ''; }
           : p.how === 'week' && PIECES.includes(piece) ? () => { const n = pieceWeeks(piece, week()); return n === 0 ? sht('sh.thisWeek') : n > 0 ? (n === 1 ? sht('sh.nextWeek') : sht('sh.backWeeks', { n })) : ''; } : undefined,
-        progress: need ? () => [Math.min(best(), need), need] : undefined,
+        progress: need ? () => [Math.min(best(), need), need] : bd ? () => [Math.min(bd.have(), bd.need), bd.need] : undefined, count: !!bd,
         use: { label: 'sh.wear', done: 'sh.worn', active: () => wearingNow(piece), run: () => wear(piece) },
       });
     }
@@ -350,7 +380,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
     fxNow = n;
   }
   async function useIcon(id: AppIconId) {
-    try { localStorage.setItem('appIconPick', id); } catch { /* ignore */ }
+    try { localStorage.setItem('appIconPick', id); localStorage.removeItem('seasonIcon'); } catch { /* ignore */ }
     (await import('./theme')).refreshAppIcon();
   }
 
@@ -497,7 +527,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
     const pr = w.progress?.();
     return h('span', { class: 'sh-foot lock' },
       pr ? h('span', { class: 'sh-prog', style: `--p:${pr[0] / pr[1]}` }, h('i', {})) : '',
-      h('span', { class: 'sh-lock-t' }, icon('lock', 14), when || (pr ? sht('sh.days', { n: pr[0], m: pr[1] }) : w.how ?? sht('sh.locked'))));
+      h('span', { class: 'sh-lock-t' }, icon('lock', 14), when || (pr ? sht(w.count ? 'sh.of' : 'sh.days', { n: pr[0], m: pr[1] }) : w.how ?? sht('sh.locked'))));
   };
 
   const section = (c: Sec, sub: ShopKey, list: Ware[]) => {
@@ -727,7 +757,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
       if (st === 'locked') {
         const pr = w.progress?.();
         acts.push(h('p', { class: 'sh-how' }, icon('lock', 18), w.how ?? sht('sh.locked')));
-        if (pr) acts.push(h('div', { class: 'sh-prog big', style: `--p:${pr[0] / pr[1]}` }, h('i', {})), h('p', { class: 'small muted' }, sht('sh.days', { n: pr[0], m: pr[1] })));
+        if (pr) acts.push(h('div', { class: 'sh-prog big', style: `--p:${pr[0] / pr[1]}` }, h('i', {})), h('p', { class: 'small muted' }, sht(w.count ? 'sh.of' : 'sh.days', { n: pr[0], m: pr[1] })));
         const when = w.when?.();
         if (when) acts.push(h('span', { class: 'sh-pill gold' }, when));
       }
