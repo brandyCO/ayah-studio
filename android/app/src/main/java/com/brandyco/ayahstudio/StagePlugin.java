@@ -395,6 +395,22 @@ public class StagePlugin extends Plugin {
         ui(call, (s, now) -> { s.bandTop = top; s.bandBottom = bottom; s.remoteDpr = dpr; });
     }
 
+    /** A living picture (src/native/livingNative.ts, StageLiving): its parts, their pictures' ids and loops, as JSON. */
+    @PluginMethod
+    public void remoteLiving(PluginCall call) {
+        int id = call.getInt("id", 0);
+        String data = call.getString("data", "");
+        new Thread(() -> {
+            StageLiving lv;
+            try { lv = new StageLiving(data, 0); } catch (Exception e) { call.reject("bad picture"); return; }
+            ui(call, (s, now) -> {
+                StageRemote r = s.remotes.get(id);
+                if (r == null) { r = new StageRemote(200, 200); s.remotes.put(id, r); }
+                r.living = lv.at(now);
+            });
+        }).start();
+    }
+
     /** A person's place in the page (CSS px from its top left, scroll included), or off (something lies over them). */
     @PluginMethod
     public void remotePlace(PluginCall call) {

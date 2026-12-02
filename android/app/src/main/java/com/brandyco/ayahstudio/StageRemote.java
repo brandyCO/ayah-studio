@@ -34,6 +34,8 @@ public class StageRemote {
     /** Place in the page (CSS px, scroll included) and width on the page. */
     float x, y, cw;
     private float[] mix = new float[0];
+    /** Set for a living picture (StageLiving) instead of recorded frames. */
+    StageLiving living;
 
     StageRemote(int w, int h) { this.w = w; this.h = h; }
 
@@ -77,7 +79,17 @@ public class StageRemote {
 
     /** Draws the frame for `now`; (ox, oy) = the page's top left on this view, less its scroll; k = view px per CSS px. */
     void draw(Canvas c, long now, float ox, float oy, float dpr, Map<Integer, Bitmap> imgs, Paint p, Path path, Matrix mt) {
-        if (!on || frames.isEmpty()) return;
+        if (!on) return;
+        if (living != null) {
+            float k = (cw / w) * dpr;
+            int sc = c.save();
+            c.translate(ox + x * dpr, oy + y * dpr);
+            c.scale(k, k);
+            try { living.draw(c, now, imgs, p); } catch (RuntimeException e) { /* a bad picture: skip it */ }
+            c.restoreToCount(sc);
+            return;
+        }
+        if (frames.isEmpty()) return;
         double t = now + off;
         while (frames.size() > 2 && frames.get(1).t <= t) frames.remove(0);
         Frame a = frames.get(0), b = frames.size() > 1 ? frames.get(1) : null;

@@ -62,6 +62,8 @@ export interface StagePlugin {
   remoteFrames(o: { id: number; t0: number; dt: number; from?: boolean; still?: boolean; pnow: number; data: string }): Promise<void>;
   remoteBand(o: { top: number; bottom: number; dpr: number }): Promise<void>;
   remotePlace(o: { id: number; on: boolean; x?: number; y?: number; w?: number; h?: number }): Promise<void>;
+  /** A living picture (livingNative.ts, StageLiving): its parts as JSON (`{parts: [{i, b, o, op, p, rd, a}]}`). */
+  remoteLiving(o: { id: number; data: string }): Promise<void>;
   /** The native frames since the last call (the smoothness meter). */
   stat(): Promise<{ frames: number; slow: number; worst: number; ms: number }>;
 }
