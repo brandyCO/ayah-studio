@@ -166,7 +166,8 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         const [fill, edge, ic] = st.state === 'done' ? [GOLD[0], GOLD[1], WHITE] : st.state === 'current' ? [hue[0], hue[1], WHITE] : [lk, le, lic];
         const g = await svgArt(`lpg:${st.state === 'done' ? 'check' : st.kind}:${ic}`, st.state === 'done' ? G.check : glyphOf(st), 34, 34, ic);
         const coin = colN({ w, h, r: h / 2, bg: fill, edge: [7, edge], jc: 'c', al: 'c', tap: tapCard, label },
-          colN({ abs: [8, null, null, 14], w: 28, h: 11, r: 6, bg: alpha(WHITE, st.state === 'locked' ? 0.5 : 0.35) }),
+          // A thin gloss along the top edge, clear of the glyph (none on a locked step: it read as a grey blob).
+          st.state === 'locked' ? null : colN({ abs: [5, null, null, w * 0.3], w: w * 0.4, h: 5, r: 3, bg: alpha(WHITE, 0.3) }),
           img(g, 34));
         const flaw = st.kind === 'new' && st.state === 'done' && isFlawless(st.s, st.range[1]);
         const starK = flaw ? await svgArt('lp-flaw', G.star, 18, 18, '#ffffb800') : '';
@@ -217,7 +218,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const [hc, he] = themeHue(m.n);
       const arTitle = surahName(m) === m.ar || document.documentElement.lang === 'ar';
       const [nameK, dotsK] = await Promise.all([
-        loadSuraFont(m.n).then(() => drawn(`lparch:${m.n}`, () => { const e = suraName(m.n); e.style.fontSize = '40px'; e.style.color = '#fff'; e.style.lineHeight = '1'; return e; }, 120, 52)).catch(() => ''),
+        loadSuraFont(m.n).then(() => drawn(`lparch2:${m.n}`, () => { const e = suraName(m.n); e.style.fontSize = '40px'; e.style.color = '#fff'; e.style.lineHeight = '1'; const b = document.createElement('div'); b.style.cssText = 'width:120px;height:52px;display:grid;place-items:center'; b.append(e); return b; }, 120, 52)).catch(() => ''),
         svgArt('lp-dots-w', G.dots, 20, 20, WHITE)]);
       const pct = u.steps.length ? done / u.steps.length : 0;
       return row({ bg: hc, edge: [5, he], r: 20, p: [14, 12, 14, 16], gap: 8, al: 'c', k: `b${m.n}:${u.part}` },

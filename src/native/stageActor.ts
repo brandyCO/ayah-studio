@@ -98,7 +98,7 @@ export interface StageActor extends Actor {
   see(on: boolean): void;
   /** Stands at a place the phone gave (a native screen's slot, CSS px of its scrolling body; `doc`: moved with that
    *  scroll), not where its element is. Shown there at once, moved there after. */
-  place(r: Rect): void;
+  place(r: Rect, ms?: number): void;
   /** Resolved once its first pictures are with the phone. */
   readonly ready: Promise<void>;
   readonly native: true;
@@ -213,9 +213,9 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       window.clearTimeout(follow);
       follow = window.setTimeout(() => api.follow(), delay + ms + 80);
     },
-    place(r) {
+    place(r, ms = 0) {
       fixed = { ...r }; docNow = true;
-      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: true }); else api.show();
+      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: true, ms }); else api.show();
     },
     follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: true }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
     hide(dx = 0, ms = 0) {

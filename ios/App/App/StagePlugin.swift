@@ -211,7 +211,13 @@ final class StageBendy {
         self.x = x; self.y = y; self.wd = w; placed = true
         slide = dx; slideDelay = delay; slideMs = ms; slideAt = now
     }
-    func move(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) { self.x = x; self.y = y; self.wd = w }
+    func move(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) { if gMs > 0 { gtx = x; gty = y; gtw = w; return }; self.x = x; self.y = y; self.wd = w }
+    /// Glides to a new place and size over `ms` (a screen whose character changes place, onboarding).
+    func glide(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ ms: CGFloat, _ now: Double) {
+        if !placed || ms <= 0 { gMs = 0; move(x, y, w); return }
+        gx = self.x; gy = self.y; gw = self.wd; gtx = x; gty = y; gtw = w; gAt = now; gMs = ms
+    }
+    private var gx: CGFloat = 0, gy: CGFloat = 0, gw: CGFloat = 0, gtx: CGFloat = 0, gty: CGFloat = 0, gtw: CGFloat = 0, gMs: CGFloat = 0, gAt: Double = 0
     /// Where it may draw (its place's scrolling box, above the tab bar), nil for anywhere.
     var clip: CGRect?
     /// Pinned to the page (stageAuto.ts): x, y and `clip` are in the page's own points, StageView moves it with the
@@ -347,6 +353,11 @@ final class StageBendy {
     /// Draws this moment; true while it should keep being drawn.
     func draw(_ c: CGContext, _ now: Double) -> Bool {
         if !placed { return false }
+        if gMs > 0 {
+            let p = min(1, max(0, CGFloat(now - gAt) / gMs)), q = 1 - p, e = 1 - q * q * q * (1 - 1.6 * p)
+            x = gx + (gtx - gx) * e; y = gy + (gty - gy) * e; wd = gw + (gtw - gw) * e
+            if p >= 1 { gMs = 0; x = gtx; y = gty; wd = gtw }
+        }
         if !seen { return leaving }
         if !ready() { return leaving }
         if readyAt == 0 { readyAt = now }
@@ -1698,10 +1709,11 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         let id = call.getInt("id") ?? 0
         guard let r = call.getObject("rect") else { call.resolve(); return }
         let clip = call.getObject("clip")
-        ui(call) { s, _ in
+        ui(call) { s, now in
             guard let f = s.figures[id] else { return }
             let p = self.at(s, f, call, r, clip)
-            f.move(p.minX, p.minY, p.width)
+            let ms = CGFloat(call.getDouble("ms") ?? 0)
+            if ms > 0 { f.glide(p.minX, p.minY, p.width, ms, now) } else { f.move(p.minX, p.minY, p.width) }
         }
     }
 
