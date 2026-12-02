@@ -14,7 +14,7 @@ import { reduced } from '../ui/juice';
 import { h } from '../ui/dom';
 import type { Pose } from '../ui/folkDraw';
 import type { BuildReq, BuildRes, NPiece } from './stageBuild';
-import { argb, call, dpr, rectOf, stageId } from './stage';
+import { argb, call, dpr, rectOf, stageId, type Rect } from './stage';
 import './stage.css';
 
 // ---------- the picture worker (Android); on the iPhone the page draws them itself (WebKit's workers that draw are
@@ -83,6 +83,12 @@ export interface StageActor extends Actor {
   follow(): void;
   /** Slides `dx` and fades out, then it is gone. */
   hide(dx?: number, ms?: number): void;
+  /** Where it may draw from now on (its scrolling box, above the tab bar), null for anywhere. */
+  clip(r: Rect | null): void;
+  /** Drawn or not, kept either way (stageAuto.ts). */
+  see(on: boolean): void;
+  /** Resolved once its first pictures are with the phone. */
+  readonly ready: Promise<void>;
   readonly native: true;
 }
 
@@ -131,6 +137,8 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   }).catch(() => null);
   /** Ready once its place has a size (the pictures are drawn at the phone's exact pixel size for it). */
   let started: Promise<unknown> | null = null;
+  let isReady!: () => void;
+  const shownReady = new Promise<void>((r) => { isReady = r; });
   const start = () => {
     if (started) return started;
     const w = (el.isConnected && (ph.getBoundingClientRect().width || el.getBoundingClientRect().width)) || width;
@@ -147,10 +155,18 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     });
     sized();
     started = base();
+    // A moment more for the phone to decode them.
+    started.then(() => setTimeout(isReady, 120), () => {});
     return started;
   };
   // Built ahead (onboarding builds the next screen's character in a quiet moment): start once it is in the page.
-  const until = () => { if (gone) return; if (!start()) requestAnimationFrame(until); };
+  // Looked for each frame at first, then a few times a second (a screen built ahead may stay unseen a long while).
+  let tries = 0, placedOnce = false;
+  const until = () => {
+    if (gone) return;
+    if (el.isConnected) placedOnce = true; else if (placedOnce) return;
+    if (!start()) { if (++tries < 60) requestAnimationFrame(until); else setTimeout(until, 250); }
+  };
   if (!width || !start()) requestAnimationFrame(until);
 
   const face = (xp: Xp | null, ms = 1600) => {
@@ -165,20 +181,24 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   const feel = (g: Gesture) => cmd({ g: mine ? acted(g, who) : g });
 
   let follow = 0;
+  let clipNow: Rect | undefined;
   const api: StageActor = {
     native: true,
+    ready: shownReady,
     el,
+    clip(r) { clipNow = r ?? undefined; },
+    see(on) { if (!gone) call('see', { id, on }); },
     show(dx = 0, delay = 0, ms = 0) {
       if (gone) return;
       void start();
       const r = rectOf(ph);
-      call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms });
+      call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms, clip: clipNow });
       shown = true;
       // Measured again once everything round it has settled (a dialog's own opening, the page's slide).
       window.clearTimeout(follow);
       follow = window.setTimeout(() => api.follow(), delay + ms + 80);
     },
-    follow() { if (shown && !gone && el.isConnected) call('move', { id, rect: rectOf(ph), dpr: dpr() }); },
+    follow() { if (shown && !gone && el.isConnected) call('move', { id, rect: rectOf(ph), dpr: dpr(), clip: clipNow }); },
     hide(dx = 0, ms = 0) {
       if (gone) return;
       gone = true;

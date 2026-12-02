@@ -22,8 +22,11 @@ export interface StagePlugin {
   /** A move as numbers (stageActor.ts `trackOf`: 60 frames a second, TRACK_F fields each), kept by key for that scope. */
   track(o: { scope: string; key: string; n: number; faces: string[]; data: number[] }): Promise<void>;
   /** Puts the character in its place and fades it in, sliding `dx` CSS pixels to it after `delay` ms over `ms`. */
-  show(o: { id: number; rect: Rect; dpr: number; dx: number; delay: number; ms: number }): Promise<void>;
-  move(o: { id: number; rect: Rect; dpr: number }): Promise<void>;
+  show(o: { id: number; rect: Rect; dpr: number; dx: number; delay: number; ms: number; clip?: Rect }): Promise<void>;
+  /** Its place moved; `clip`: where it may draw (its scrolling box, above the bars), none for anywhere. */
+  move(o: { id: number; rect: Rect; dpr: number; clip?: Rect }): Promise<void>;
+  /** Drawn or not, kept either way (stageAuto.ts: while its page scrolls, under a sheet, off screen). */
+  see(o: { id: number; on: boolean }): Promise<void>;
   /** Slides `dx` and fades out over `ms`, then forgets the character. */
   hide(o: { id: number; dx: number; ms: number }): Promise<void>;
   /** A move: play (key: a track), face (key, ms), stop. */
@@ -47,6 +50,8 @@ export function stageOn(): boolean {
   if (!feature('nativeAnim')) return false;
   if (ok === null) {
     ok = hasPlugin('Stage') && typeof OffscreenCanvas !== 'undefined' && 'convertToBlob' in OffscreenCanvas.prototype;
+    // The dev server with a stand-in stage (bench/nstage.ts, scripts that set `__stage`): as if on the phone.
+    if (import.meta.env.DEV && (globalThis as { __stage?: unknown }).__stage) ok = true;
     // A page rebuilt in place (AppActivity after the renderer died) starts with an empty stage.
     if (ok) call('clear', {});
   }

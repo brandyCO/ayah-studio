@@ -216,6 +216,12 @@ final class StageBendy {
         slide = dx; slideDelay = delay; slideMs = ms; slideAt = now;
     }
     void move(float x, float y, float w) { this.x = x; this.y = y; this.wd = w; }
+    /** Where it may draw (its place's scrolling box, above the tab bar), null for anywhere. */
+    android.graphics.RectF clip;
+    /** Off while the page scrolls it, is under a sheet or off screen (the page shows its still picture then). */
+    boolean seen = true;
+    void see(boolean on, long now) { if (on && !seen) { last = 0; seenAt = now; } seen = on; }
+    private long seenAt;
     void hide(float dx, float ms, long now) { leaving = true; leaveDx = dx; leaveMs = Math.max(1, ms); leaveAt = now; }
     boolean gone(long now) { return leaving && now - leaveAt >= leaveMs; }
     void recycle() { eyeCache.clear(); }
@@ -360,6 +366,7 @@ final class StageBendy {
     /** Draws this moment; true while it should keep being drawn. */
     boolean draw(Canvas c, long now) {
         if (!placed) return false;
+        if (!seen) return leaving;
         if (!ready()) return leaving;
         if (readyAt == 0) readyAt = now;
         float alpha = StageEase.clamp((now - readyAt) / 200f), dx = 0;
@@ -369,6 +376,7 @@ final class StageBendy {
             dx = slide * (1 - e);
             alpha *= StageEase.clamp(e);
         }
+        if (seenAt != 0) alpha *= StageEase.clamp((now - seenAt) / 160f);
         if (leaving) {
             float p = StageEase.clamp((now - leaveAt) / leaveMs);
             dx += leaveDx * StageEase.IN.at(p);
@@ -394,6 +402,7 @@ final class StageBendy {
         bmp.setAlpha(a255);
 
         c.save();
+        if (clip != null) c.clipRect(clip);
         float u = wd / 200f;
         c.translate(x + dx, y);
         c.scale(u, u);

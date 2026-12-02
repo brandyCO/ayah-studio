@@ -2815,8 +2815,14 @@ duas/reflections section in Me.
       frame), sent once per move; idle breath, blinks and glances are worked out natively. Onboarding and the streak
       moment use it when `stageOn()` (feature `nativeAnim`, Device check → Native animations, with Play buttons). Check in
       a browser: `bench/nstage.html` (the native player mirrored with bendy.ts beside the page's actor; `__ready()`,
-      `__play(g)`). Waits on the owner: a test APK + TestFlight build and his phones. Next: characters on every screen
-      (podium and profiles first), then the moments and their effects
+      `__play(g)`). Waits on the owner: a test APK + TestFlight build and his phones. Step 2 (built): every character outside
+      a full-screen moment is native (`actor()` → `src/native/stageAuto.ts`, loaded in a quiet moment where `stageOn()`):
+      the phone draws it only while its place is settled and clear; while it moves fast (scrolling, a slide) or a dialog /
+      fixed / sticky element lies over it, the page shows its still picture and the phone stops (`Stage.see`), taking
+      over again with a cross-fade; a slow drift is followed; its scrolling boxes and the tab bar clip it natively
+      (`clip`); nothing crosses the bridge while nothing changes. The page keeps the light behind it and its animal.
+      Check any screen on the dev server with `bench/nmirror.ts` (the native player mirrored; import it before the app
+      starts). Next: the moments and their effects
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").

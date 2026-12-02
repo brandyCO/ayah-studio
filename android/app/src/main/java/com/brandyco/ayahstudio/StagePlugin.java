@@ -61,6 +61,20 @@ public class StagePlugin extends Plugin {
             (float) r.optDouble("w") * dpr, (float) r.optDouble("h") * dpr };
     }
 
+    private android.graphics.RectF clipOf(StageView s, JSONObject r, float dpr) {
+        if (r == null) return null;
+        float[] p = place(s, r, dpr);
+        return new android.graphics.RectF(p[0], p[1], p[0] + p[2], p[1] + p[3]);
+    }
+
+    /** On or off without forgetting it (stageAuto.ts: scrolling, a sheet over it, off screen). */
+    @PluginMethod
+    public void see(PluginCall call) {
+        int id = call.getInt("id", 0);
+        boolean on = call.getBoolean("on", true);
+        ui(call, (s, now) -> { StageBendy f = s.figures.get(id); if (f != null) f.see(on, now); });
+    }
+
     @PluginMethod
     public void clear(PluginCall call) {
         ui(call, (s, now) -> { s.figures.clear(); s.flames.clear(); s.lib.clear(); });
@@ -119,6 +133,7 @@ public class StagePlugin extends Plugin {
             if (f == null || r == null) return;
             float[] p = place(s, r, dpr);
             f.show(p[0], p[1], p[2], dx * dpr, delay, ms, now);
+            f.clip = clipOf(s, call.getObject("clip"), dpr);
         });
     }
 
@@ -132,6 +147,7 @@ public class StagePlugin extends Plugin {
             if (f == null || r == null) return;
             float[] p = place(s, r, dpr);
             f.move(p[0], p[1], p[2]);
+            f.clip = clipOf(s, call.getObject("clip"), dpr);
         });
     }
 

@@ -211,6 +211,12 @@ final class StageBendy {
         slide = dx; slideDelay = delay; slideMs = ms; slideAt = now
     }
     func move(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) { self.x = x; self.y = y; self.wd = w }
+    /// Where it may draw (its place's scrolling box, above the tab bar), nil for anywhere.
+    var clip: CGRect?
+    /// Off while the page scrolls it, is under a sheet or off screen (the page shows its still picture then).
+    var seen = true
+    private var seenAt: Double = 0
+    func see(_ on: Bool, _ now: Double) { if on && !seen { last = 0; seenAt = now }; seen = on }
     func hide(_ dx: CGFloat, _ ms: CGFloat, _ now: Double) { leaving = true; leaveDx = dx; leaveMs = max(1, ms); leaveAt = now }
     func gone(_ now: Double) -> Bool { leaving && CGFloat(now - leaveAt) >= leaveMs }
     func changed() { eyeCache.removeAll() }
@@ -323,11 +329,17 @@ final class StageBendy {
     }
 
     /// The region it may draw in, in the stage's points (for redrawing only that).
-    var bounds: CGRect { let u = wd / 200; return CGRect(x: x - 80 * u + min(0, slide), y: y - 120 * u, width: 360 * u + abs(slide) + abs(leaveDx), height: 400 * u) }
+    var bounds: CGRect {
+        if !seen { return .null }
+        let u = wd / 200
+        let b = CGRect(x: x - 80 * u + min(0, slide), y: y - 120 * u, width: 360 * u + abs(slide) + abs(leaveDx), height: 400 * u)
+        return clip.map { b.intersection($0) } ?? b
+    }
 
     /// Draws this moment; true while it should keep being drawn.
     func draw(_ c: CGContext, _ now: Double) -> Bool {
         if !placed { return false }
+        if !seen { return leaving }
         if !ready() { return leaving }
         if readyAt == 0 { readyAt = now }
         var a = StageEase.clamp(CGFloat(now - readyAt) / 200), dx: CGFloat = 0
@@ -336,6 +348,7 @@ final class StageBendy {
             let e = StageEase.SLIDE.at(p)
             dx = slide * (1 - e); a *= StageEase.clamp(e)
         }
+        if seenAt != 0 { a *= StageEase.clamp(CGFloat(now - seenAt) / 160) }
         if leaving {
             let p = StageEase.clamp(CGFloat(now - leaveAt) / leaveMs)
             dx += leaveDx * StageEase.IN.at(p); a *= 1 - p
@@ -356,6 +369,7 @@ final class StageBendy {
         if a <= 0 { return true }
         alpha = a
         c.saveGState()
+        if let k = clip { c.clip(to: k) }
         let u = wd / 200
         c.translateBy(x: x + dx, y: y)
         c.scaleBy(x: u, y: u)
@@ -931,6 +945,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "move", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "hide", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "see", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "act", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "flame", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "flameAt", returnType: CAPPluginReturnPromise),
@@ -1006,22 +1021,32 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func show(_ call: CAPPluginCall) {
         let id = call.getInt("id") ?? 0
         guard let r = call.getObject("rect") else { call.resolve(); return }
+        let clip = call.getObject("clip")
         let dx = CGFloat(call.getDouble("dx") ?? 0), delay = CGFloat(call.getDouble("delay") ?? 0), ms = CGFloat(call.getDouble("ms") ?? 0)
         ui(call) { s, now in
             guard let f = s.figures[id] else { return }
             let p = self.place(s, r)
             f.show(p.minX, p.minY, p.width, dx, delay, ms, now)
+            f.clip = clip.map { self.place(s, $0) }
         }
     }
 
     @objc func move(_ call: CAPPluginCall) {
         let id = call.getInt("id") ?? 0
         guard let r = call.getObject("rect") else { call.resolve(); return }
+        let clip = call.getObject("clip")
         ui(call) { s, _ in
             guard let f = s.figures[id] else { return }
             let p = self.place(s, r)
             f.move(p.minX, p.minY, p.width)
+            f.clip = clip.map { self.place(s, $0) }
         }
+    }
+
+    /// On or off without forgetting it (stageAuto.ts: scrolling, a sheet over it, off screen).
+    @objc func see(_ call: CAPPluginCall) {
+        let id = call.getInt("id") ?? 0, on = call.getBool("on") ?? true
+        ui(call) { s, now in s.figures[id]?.see(on, now) }
     }
 
     @objc func hide(_ call: CAPPluginCall) {

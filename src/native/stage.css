@@ -1,2 +1,8 @@
 /* The empty place a native character leaves in the page (src/native/stageActor.ts): the drawing's 200 × 262 box. */
 .fg-actor.fg-native .fg-ph { display: block; width: 100%; aspect-ratio: 200 / 262; }
+/* A native character on an ordinary screen (stageAuto.ts): the page keeps what is not the character (the light behind
+   it, its animal) and its still picture, shown while the phone is not drawing it (scrolling, under a sheet), faded out
+   once the phone has taken over. */
+.fg-actor.fg-auto > .fg-blay { position: absolute; inset: 0 0 auto 0; width: 100%; aspect-ratio: 200 / 262; }
+.fg-actor.fg-auto .fg-bph { opacity: 1; transition: none; }
+.fg-actor.fg-auto.nat-on .fg-bph { opacity: 0; transition: opacity .16s linear .06s; }

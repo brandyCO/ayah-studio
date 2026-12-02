@@ -1,0 +1,123 @@
+// The native stage played back in a browser, the way StageBendy.java / StageBendy.swift play it (bench/nstage.ts, and
+// any page of the app on the dev server: `import('/bench/nmirror.ts')` before it starts, so `__stage` catches what the
+// page hands the phone): the parts decoded from their PNGs, each move's track read frame by frame into the bendy
+// player's wants (bendy.ts `Bendy`, the engine the phones copy), the idle breath, blinks and glances worked out here.
+import { bendyData, parse } from '../src/ui/figure';
+import { Bendy, W0, type Want } from '../src/ui/bendy';
+import type { EyesPart, Part } from '../src/ui/folkPlay';
+import { NUL, SHAPES, TRACK_F } from '../src/native/stageActor';
+
+type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+async function part(o: J | null | undefined): Promise<Part | null> {
+  if (!o || !o.png) return null;
+  const b = await (await fetch(`data:image/png;base64,${o.png}`)).blob();
+  return { bm: await createImageBitmap(b), x: o.x, y: o.y, w: o.w, h: o.h } as Part;
+}
+async function read(k: string, o: J | null): Promise<unknown> {
+  if (!k.startsWith('e|')) return part(o);
+  if (!o) return null;
+  const [whole, white, pupil, lid] = await Promise.all([part(o.whole), part(o.white), part(o.pupil), part(o.lid)]);
+  return { whole, white, pupil, lid, blink: o.blink ?? true, c: o.c ?? [0, 0], s: o.s ?? [1, 1] } as EyesPart;
+}
+
+const cv = document.createElement('canvas');
+cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9';
+document.body.append(cv);
+const ctx = cv.getContext('2d')!;
+export const lib = new Map<string, unknown>();
+export const figures = new Map<number, Nat>();
+const DART: [number, number, number][] = [[0, 0, 0], [0.21, -4.5, 0], [0.33, 0, 0], [0.58, 4, -2.5], [0.66, 4.5, 0], [0.78, 0, 0], [0.92, -3, 1.5], [0.97, 0, 0]];
+
+/** One native character, as StageBendy plays it. */
+export class Nat {
+  x = 0; y = 0; w = 0; placed = false; seen = true; clip: number[] | null = null; b: Bendy | null = null; t: number; last = 0;
+  cur: J | null = null; curAt = 0; faceO: string | null = null; faceTill = 0;
+  constructor(public o: J) { this.t = o.phase; }
+  P(k: string) { return lib.get(this.o.scope + '|' + k) as Part | null | undefined; }
+  ready() { return lib.has(this.o.scope + '|b|') && !!this.P('h|') && lib.has(this.o.scope + '|e|'); }
+  make() {
+    const code = String(this.o.scope).split('|')[0], f = parse(code)!, rig = bendyData(f).rig;
+    const hold = this.o.hold, act = hold === 'one' ? 'one' : 'wave', P = (k: string) => this.P(k);
+    const look = {
+      get body() { return hold === 'two' ? null : P('b|' + act) ?? null; },
+      rest: P('b|') ?? null, fore: P('f|') ?? null,
+      head: (x: string) => P('h|' + x) ?? null, eyes: (x: string) => (lib.get(this.o.scope + '|e|' + x) as EyesPart | undefined) ?? null,
+      over: (x: string) => P('o|' + x) ?? null,
+    };
+    const [k, damp, bend, arms, head] = this.o.feel;
+    const free = hold === 'two' ? [false, false] : hold === 'one' ? [true, false] : [true, true];
+    this.b = new Bendy(rig, look, Number(String(this.o.scope).split('|').pop()) || 1, { k, damp, bend, arms, head }, 250, this.o.bold, { free, phase: this.t });
+  }
+  want(now: number): Want {
+    if (this.cur) {
+      const i = Math.floor(((now - this.curAt) / 1000) * 60);
+      if (i >= this.cur.n) this.cur = null;
+      else {
+        const d = this.cur.data, o = i * TRACK_F, w = W0();
+        [w.lift, w.sq, w.bulge, w.bend, w.hip, w.tilt, w.dip, w.snap, w.arm, w.wob] = d.slice(o, o + 10);
+        const two = (j: number) => (d[j] === NUL ? null : [d[j], d[j + 1]]);
+        w.hands = [two(o + 10), two(o + 12)]; w.open = [!!d[o + 14], !!d[o + 15]];
+        w.at = [two(o + 16), two(o + 18)]; w.el = [two(o + 20), two(o + 22)];
+        w.shape = [SHAPES[d[o + 24]] ?? null, SHAPES[d[o + 25]] ?? null];
+        w.face = this.cur.faces[d[o + 26]] ?? ''; (w as J).lookX = d[o + 27];
+        return w;
+      }
+    }
+    const w = W0(), T = this.t, amp = this.o.bold ? 1 : 0.8;
+    w.sq = 1 + 0.016 * amp * Math.sin((T * Math.PI * 2) / 3.2); w.bulge = 0.022 * amp * Math.sin((T * Math.PI * 2) / 3.2);
+    w.bend = 2 * amp * Math.sin((T * Math.PI * 2) / 4.6); w.tilt = -1.6 * Math.sin((T * Math.PI * 2) / 7.4 + 0.8);
+    return w;
+  }
+  draw(c: CanvasRenderingContext2D, now: number) {
+    if (!this.placed || !this.ready() || !this.seen) return;
+    if (!this.b) this.make();
+    const dt = this.last ? Math.min(0.05, Math.max(0, (now - this.last) / 1000)) : 1 / 60;
+    this.last = now;
+    const w = this.want(now);
+    if (this.faceO && now > this.faceTill) this.faceO = null;
+    let f = w.face || this.faceO || '';
+    if (f && !this.P('h|' + f)) f = '';
+    w.face = f;
+    let look = [0, 0];
+    if (!this.cur && !this.faceO) { const p = (this.t % 11.6) / 11.6; for (const [a, x, y] of DART) if (p >= a) look = [x, y]; }
+    else if (this.cur) look = [(w as J).lookX, 0];
+    this.b!.look = look;
+    this.b!.step(dt, w);
+    this.t += dt;
+    const u = this.w / 200;
+    c.save();
+    if (this.clip) { c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(this.clip[0], this.clip[1], this.clip[2], this.clip[3]); c.clip(); }
+    c.setTransform(u, 0, 0, u, this.x, this.y);
+    this.b!.draw(c);
+    c.restore();
+  }
+}
+
+export const pend: Promise<unknown>[] = [];
+(globalThis as { __stage?: unknown }).__stage = (k: string, o: J) => {
+  const now = performance.now();
+  if (k === 'actor') figures.set(o.id, new Nat(o));
+  else if (k === 'parts') pend.push(Promise.all(o.list.map(async (x: J) => lib.set(o.scope + '|' + x.key, await read(x.key, x.part)))));
+  else if (k === 'track') lib.set(o.scope + '|t|' + o.key, o);
+  else if (k === 'show' || k === 'move') {
+    const f = figures.get(o.id);
+    if (f) { [f.x, f.y, f.w] = [o.rect.x * o.dpr, o.rect.y * o.dpr, o.rect.w * o.dpr]; f.placed = true; f.clip = o.clip ? [o.clip.x * o.dpr, o.clip.y * o.dpr, o.clip.w * o.dpr, o.clip.h * o.dpr] : null; }
+  } else if (k === 'see') { const f = figures.get(o.id); if (f) f.seen = o.on; calls.push(`see ${o.id} ${o.on}`); }
+  else if (k === 'act') {
+    const f = figures.get(o.id); if (!f) return;
+    if (o.a === 'play') { const t = lib.get(f.o.scope + '|t|' + o.key) as J | undefined; if (t) { f.cur = t; f.curAt = now; } }
+    else if (o.a === 'face') { f.faceO = o.key || null; f.faceTill = now + (o.ms ?? 1600); }
+  } else if (k === 'hide') figures.delete(o.id);
+};
+export let frames = 0;
+export const calls: string[] = [];
+const loop = () => {
+  const d = devicePixelRatio;
+  if (cv.width !== innerWidth * d) { cv.width = innerWidth * d; cv.height = innerHeight * d; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  const now = performance.now();
+  figures.forEach((f) => f.draw(ctx, now));
+  frames++;
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
