@@ -36,6 +36,22 @@ if (q.get('prof')) {
   const lt = +(q.get('light') ?? 30);
   void Promise.all([import('../src/ui/celebrate'), import('../src/ui/dom'), import('../src/i18n/front')]).then(([c, d, f]) => c.celebrate({ kind: 'chest', title: 'Read 5 pages', sub: 'Goal met', up,
     loot: [{ kind: 'light', n: lt * up }, ...(up > 1 ? [{ kind: 'item' as const, art: d.h('span', { class: 'cel-x2' }, `×${up}`), label: f.fe('ch.up', { n: up }), rare: true }] : [])] }, null, lt * up));
+} else if (q.get('cel')) {
+  // ?cel=lantern | star | medal:STEP | rosette:STEP | khatm | flame:STEP | hifz:STEP[:FROM] | icon:STEP
+  const [k, a, b2] = q.get('cel')!.split(':');
+  void Promise.all([import('../src/ui/celebrate'), import('../src/data/badges')]).then(([c, bd]) => {
+    const fam: Record<string, string> = { flame: 'streak', medal: 'pages', rosette: 'surahs', khatm: 'pages' };
+    const st = +(a ?? 0);
+    let m: Parameters<typeof c.celebrate>[0];
+    if (k === 'lantern' || k === 'star') m = { kind: k, title: 'Read 5 pages', sub: 'Goal met', stats: [{ text: 'Learning · 4 min 12 s', icon: 'time' }] };
+    else if (k === 'hifz') m = { kind: 'hifz', s: 67, step: st, from: b2 != null ? +b2 : undefined, title: 'Al-Mulk', sub: 'Hifz badge', stats: [{ text: 'Flawless', icon: 'flawless' }] };
+    else if (k === 'icon') m = { kind: 'icon', src: '/icons/app-falconer.webp', step: st, title: 'The Falconer', sub: 'A secret icon' };
+    else {
+      const badge = bd.BADGES.find((x) => x.fam === fam[k] && x.step === (k === 'khatm' ? 4 : st)) ?? bd.BADGES[0];
+      m = k === 'flame' ? { kind: 'flame', badge, days: badge.need } : { kind: k as 'medal', badge };
+    }
+    void c.celebrate(m, null, 25);
+  });
 } else if (q.get('pu')) {
   // ?pu=N the power-up on an N-day streak (&friend=1 with a friend).
   void import('../src/ui/powerUp').then((m) => m.powerUp(+q.get('pu')!, q.get('friend') ? { friend: { name: 'Yusuf', code: encode({ ...DEFAULT, body: 1, head: 4 } as never) } } as never : {}));

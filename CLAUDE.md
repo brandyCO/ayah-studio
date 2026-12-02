@@ -2828,6 +2828,13 @@ duas/reflections section in Me.
       Measured (dev server, CPU throttled): iftar table, gift calendar, year card ~60 fps at 6×, 12× and old-phone mode;
       Kids path 57 fps at 12×; stickers 60 fps at 6×, 44 fps at 12× while all eight are drawn, no long task.
       Video: Automater `cute-redesign/characters-bendy-60fps.mp4`. PR #371
+- [x] M36 Moments played natively (owner 2026-12-02, "all moments and animations should be native"): with the Moment plugin
+      (`src/native/moment.ts`: a scene of layers + keyframed moves + cues, drawn by the phone; characters and sparks on the Stage)
+      the chests, the seven days of gifts, streak, level up / power-up, rank moments, gift opening, unlock moments and every
+      other celebration (`momentCelebrate.ts`: the web moment is laid out unseen, its CSS / WAAPI animations read back as
+      keyframes and its parts shot as pictures, so badges, lantern, star, rosette, Khatm, flame, hifz tier-ups with the old badge
+      shattering and app icons play as built) run as native scenes; the web moment stays the fallback. Bench
+      `bench/nmoment.html`, `bench/unlock.html?cel=medal:4|khatm|flame:1|hifz:3:1|icon:3…`
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").

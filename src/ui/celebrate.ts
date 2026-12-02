@@ -44,6 +44,8 @@ import { mt, type MomentKey } from '../i18n/moments';
 import { fpsStart } from '../fps';
 import { momentsNative } from '../native/moment';
 import { nativeChest } from '../native/momentChest';
+import { stageOn } from '../native/stage';
+import { stageActor } from '../native/stageActor';
 
 /** The theme's reward colours, read when a moment starts (so a theme change shows at once). */
 let P = rewardPalette();
@@ -353,7 +355,7 @@ function oldBadge(art: Node, step: number) {
   });
   const shardLayer = h('span', { class: 'bm-l bm-shards', 'aria-hidden': 'true' }, ...shards.map((x) => x.el));
   return {
-    wrap, shardLayer,
+    wrap, shardLayer, ks, shards, step,
     /** Comes out of the burst, shudders while the cracks run through it, then breaks. Returns when it broke (ms). */
     play(later: (ms: number, f: () => void) => void, onBreak: () => void): number {
       wrap.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.1)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }],
@@ -506,7 +508,10 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // A phone that plays moments light gets the character as a still picture that moves whole (juice.ts momentLight).
   const easy = momentLight();
   const makeActor = easy ? lightActor : fullActor;
-  const me = (isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0) || m.kind === 'icon') && !still && !nat ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
+  // Every other moment is played by the phone too (native/momentCelebrate.ts), the user's character on the native stage.
+  const natC = !isChest && !still && momentsNative() && stageOn();
+  const cheers = isChest || m.kind === 'rosette' || m.kind === 'khatm' || (m.kind === 'hifz' && m.step === 0) || m.kind === 'icon';
+  const me = cheers && !still && !nat && !natC ? makeActor(`cel-actor${isChest ? '' : ' big'}`) : null;
   if (me) stage.append(me.el);
   return new Promise((resolve) => {
     const watched = still ? null : watchMoment();
@@ -997,6 +1002,60 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       }
     });
     };
+    if (natC) {
+      // Played by the phone: the moment as built here, read once (its animations, pictures) and handed over.
+      const sa = cheers ? stageActor('cel-actor big') : null;
+      if (sa) stage.append(sa.el);
+      const rr = from?.getBoundingClientRect();
+      const has = !!(rr && rr.width);
+      const FLY = (has ? 380 : 360) * (roll ? 0.65 : 1), GATHER = 180, T = FLY + 280;
+      const upMs = old ? 920 : 0;
+      const badgeBeat = isBadge ? [900, 1000, 1150, 1450, 1250][bstep] + (m.kind === 'khatm' ? 500 : 0) : 0;
+      const beat = (isBadge ? badgeBeat : m.kind === 'flame' ? 1400 : 900) * (roll ? 0.6 : 1) + upMs;
+      const big = m.kind === 'rosette' || m.kind === 'khatm' || m.kind === 'star' || m.kind === 'flame';
+      let fxN: Sparks | null = null;
+      const mid = () => { const b = stage.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2] as const; };
+      const beats: [number, () => void][] = [];
+      const B = (ms: number, f: () => void) => beats.push([ms, f]);
+      B(0, () => { const [x, y] = mid(); fxN?.burst(x, y, big ? 90 : 60, big ? 1.15 : 0.9); if (!isBadge) vibrate(m.kind === 'lantern' ? [18] : [22]); sa?.show(0, 0, 0); });
+      if (upMs) B(upMs, () => { warmSounds(); });
+      if (bstep >= 3 && isBadge) {
+        B(upMs + 280, () => { const [x, y] = mid(); fxN?.burst(x, y, 70 + (bstep - 3) * 50, 1.25 + (bstep - 3) * 0.2); });
+        if (bstep === 4) B(upMs + 620, () => { const [x, y] = mid(); fxN?.burst(x, y, 60, 1.4); });
+      }
+      if (sa) B(260 + upMs, () => sa.cheer(m.kind === 'khatm' ? 3400 : 2400));
+      if (isBadge) {
+        const at = [[[760, () => { vibrate([22]); sfx.land(); }]],
+          [[780, () => { vibrate([10, 40, 12]); sfx.tap(0.6, 1); }], [1150, () => sfx.pop(2)]],
+          [[300, () => sfx.whoosh()], [900, () => { vibrate([18]); sfx.shimmer(); }]],
+          [[250, () => vibrate([12])], [550, () => vibrate([12])], [1150, () => { vibrate([24, 90, 14]); sfx.open(0, 3); }]],
+          [[0, () => sfx.rare(900)], [1000, () => { vibrate([30, 80, 20, 80, 12]); sfx.open(2, 4); }]]][bstep] as [number, () => void][];
+        for (const [ms, f] of at) B(upMs + ms * (roll ? 0.6 : 1), f);
+      }
+      B(beat, () => {
+        const [x, y] = mid();
+        fxN?.burst(x, y, big ? 46 : 30, 0.7);
+        sfx.shimmer();
+        if (streakN >= 2) { const r = comboPill.getBoundingClientRect(); setTimeout(() => { fxN?.burst(r.left + r.width / 2, r.top + r.height / 2, 18, 0.5); sfx.shimmer(); }, 260); }
+        if (m.kind === 'khatm') sa?.cheer(2600);
+      });
+      B(beat + 300, () => fxN?.motes(true));
+      const rar = (isBadge ? bstep : m.kind === 'flame' ? (m.days >= 30 ? 3 : 2) : m.kind === 'star' ? 2 : 1) as Rarity;
+      const sw = stage.getBoundingClientRect().width || 300;
+      void import('../native/momentCelebrate').then(({ nativeCelebrate }) => nativeCelebrate({
+        el, stage, ok, comboPill, lightNum, light, count, days: m.kind === 'flame' ? m.days : 0,
+        old: old ? { wrap: old.wrap, shardLayer: old.shardLayer, ks: old.ks, shards: old.shards, step: old.step } : null, newParts,
+        from: rr, FLY, GATHER, T, rar, flareSize: sw * 1.5, flareHold: rar >= 3 ? 0 : 2600, up: upMs, beat, epic: bstep >= 3 && isBadge,
+        skip: [canvas, ...(sa ? [sa.el] : [])], beats,
+        makeSparks: () => (fxN = sparks(canvas, sparkColors)), mount: (gone) => mountMoment(el, gone),
+        onClose: () => { sa?.hide(0, 220); if (light > 0) { flyLight(lightPill ?? stage, tier); sfx.whoosh(); } },
+      })).then((played) => {
+        if (!played) { sa?.hide(0, 0); sa?.el.remove(); startWeb(); return; }
+        frames?.(); watched?.();
+        resolve();
+      }, () => { sa?.el.remove(); startWeb(); });
+      return;
+    }
     if (!nat) { startWeb(); return; }
     // Played by the phone: the page lays the moment out unseen, draws it into pictures and answers its beats.
     void nativeChest({
