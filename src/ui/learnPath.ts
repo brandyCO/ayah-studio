@@ -23,7 +23,8 @@ import { liteMode } from '../lite';
 import { h, haptic, toast } from './dom';
 import { hifzBadge, juzGateArt } from './hifzBadge';
 import { flattenSvg } from './svgPicture';
-import { motifEl, scenePictures, stickerEl, themeVars } from './surahTheme';
+import { motifEl, scenePictures, themeVars } from './surahTheme';
+import { livingEl, watchLiving } from './livingPics';
 import { folkEl, folkFor } from './pathFolk';
 import { loadSuraFont, suraName } from './suraName';
 import { icon } from './icons';
@@ -127,6 +128,8 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
         await sceneUnlock(s, surahName(meta[s - 1]), sc.dataset.m);
         sc.classList.replace('locked', 'open');
         sc.classList.add('arrive');
+        const lv = sc.querySelector<HTMLElement>('.lpv');
+        if (lv) { lv.classList.remove('grey'); watchLiving(lv); }
       }
     }, still() ? 200 : 1100);
   };
@@ -415,9 +418,10 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   /** What stands beside the steps (owner 2026-12-02: "one thing in a space … we have two sides of the path, use them").
    *  The path swings out to ±70 px every fourth step and leaves a wide empty bay on the other side; each bay holds one
    *  thing, centred in it, well clear of the lessons: a picture or a person, taking turns, so the two sides alternate.
-   *  Bays next to the step to do now are left to the user's own character (pathBuddy.ts). A picture is a die-cut
-   *  sticker (stickerEl): grey and still until the step in its row is done, then in its colour and gently alive; done
-   *  just now → the unlock moment plays (sceneUnlock.ts). The surah's own picture comes first. */
+   *  Bays next to the step to do now are left to the user's own character (pathBuddy.ts). A picture is a living scene
+   *  (livingPics.ts): its first frame in grey and still until the step in its row is done, then in colour with its own
+   *  loop running while it is on screen; done just now → the unlock moment plays (sceneUnlock.ts). The surah's own
+   *  picture comes first. */
   function sceneBeside(steps: HTMLElement[], u: PathUnit, s: number) {
     if (steps.length < 2) return;
     const cur = steps.findIndex((w) => w.classList.contains('is-current'));
@@ -435,8 +439,10 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
     pic.forEach((k, n) => {
       const open = u.steps[k].state === 'done';
       const fresh = open && steps[k].classList.contains('just');
+      const lv = livingEl(pics[n]);
+      if (open && !fresh) watchLiving(lv); else lv.classList.add('grey');
       steps[k].append(h('span', { class: `lp-deco ${sideOf(k)} lp-scene${open && !fresh ? ' open' : ' locked'}${fresh ? ' unlock' : ''}`, 'aria-hidden': 'true', 'data-s': String(s), 'data-m': pics[n] },
-        h('span', { class: 'lp-pic' }, stickerEl(pics[n]), h('i', {}), h('i', {}), h('i', {}))));
+        h('span', { class: 'lp-pic' }, lv)));
     });
     if (!ppl.length) return;
     const who = folkFor(s, u.part, ppl.length, folkSeen);
