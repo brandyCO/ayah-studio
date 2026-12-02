@@ -267,8 +267,54 @@ async function prayerPage(tp: Taps, L: Look): Promise<Built> {
     tx(t('pr.privacy'), 12, L.muted, { wt: 600 })) };
 }
 
+/** #/me/wardrobe: new earned pieces waiting in a chest (opened with the chest moment), then the way into the
+ *  builder's wardrobe. */
+async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
+  const top = await back(tp, L, mpt('mp.wardrobe'));
+  const { earnedPieces, grantPiece } = await import('../../data/wardrobe');
+  const { WEIGHT, pieceArt } = await import('../../ui/wardrobeCard');
+  const { WARDROBE } = await import('../../ui/figure');
+  const { rt } = await import('../../i18n/ranks');
+  const ids = earnedPieces();
+  const dress = tp.on(() => void import('../../ui/figureBuilder').then((b) => {
+    let code: string | null = null;
+    try { code = localStorage.getItem('rankFigure') || null; } catch { /* ignore */ }
+    b.openBuilder({ figure: code, wins: 0 }, () => scr?.paint(), 'wardrobe');
+  }));
+  let waiting: N | null = null;
+  if (ids.length) {
+    const best = ids.reduce((m, id) => Math.max(m, WEIGHT[WARDROBE[id].r]), 0);
+    const { chestArt, chestTier } = await import('../../ui/chest');
+    const chestK = await drawn(`wd-chest:${best}`, () => chestArt(chestTier(best)), 96, 92);
+    const peeks = await Promise.all(ids.slice(0, 3).map((id) => drawn(`wd-p:${id}`, () => pieceArt(id, 40), 40, 40)));
+    const open = tp.on(async () => {
+      const { howText } = await import('../../ui/howText');
+      const loot = ids.map((id) => { const [slot, v] = id.split(':'); return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as never)} · ${rt(`fb.r.${WARDROBE[id].r}` as never)}`, rare: ['epic', 'legendary', 'mythic'].includes(WARDROBE[id].r) }; });
+      for (const id of ids) grantPiece(id);
+      const { celebrate } = await import('../../ui/celebrate');
+      await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how), loot }, null, best);
+      scr?.paint();
+    });
+    waiting = card(L, { k: 'new', tap: open, label: rt('fb.newTitle') },
+      row({ gap: 12 }, img(chestK, 96, 92), colN({ grow: 1, gap: 4 }, tx(rt('fb.newTitle'), 17, L.text, { wt: 900 }),
+        tx(ids.length > 1 ? rt('fb.newSub', { n: ids.length }) : rt('fb.newSub1'), 13, L.muted), row({ gap: 6 }, ...peeks.map((k) => img(k, 40))))));
+  }
+  const shirtK = await iconArt('shirt', 20, L.ink);
+  // What is already theirs, rarest first.
+  const { ownsPiece } = await import('../../data/wardrobe');
+  const ORDER = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
+  const mine = Object.keys(WARDROBE).filter((id) => ownsPiece(id)).sort((a, b) => ORDER.indexOf(WARDROBE[a].r) - ORDER.indexOf(WARDROBE[b].r));
+  const minePics = await Promise.all(mine.slice(0, 12).map((id) => drawn(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56)));
+  const owned = mine.length ? card(L, { k: 'mine' }, tx(`${rt('fb.tab.wardrobe')} · ${mine.length}`, 16, L.text, { wt: 900 }),
+    row({ wrap: true, gap: 8 }, ...minePics.map((k, i) => colN({ w: 64, h: 64, r: 14, al: 'c', jc: 'c', bg: L.soft, k: mine[i] }, img(k, 56))))) : null;
+  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, owned,
+    card(L, { k: 'go' }, tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22 }),
+      row({ p: [14, 12, 14, 12], r: 16, jc: 'c', al: 'c', gap: 8, bg: L.accent, edge: [4, alpha('#ff000000', 0.25)], tap: dress, label: mpt('mp.wardrobeGo') }, img(shirtK, 20), tx(mpt('mp.wardrobeGo'), 16, L.ink, { wt: 900 })))) };
+}
+
 let scr: { paint(): void } | null = null;
 const PAGES: Record<string, (tp: Taps, L: Look) => Promise<Built>> = { streak: streakPage, level: levelPage, stats: statsPage, badges: statsPage, library: libraryPage, prayer: prayerPage,
+  wardrobe: wardrobePage,
   room: (tp, L) => import('./room').then((m) => m.roomPage(tp, L, () => scr?.paint())) };
 export const PAGE_KEYS = Object.keys(PAGES);
 export function mountPage(root: HTMLElement, page: string): () => void {

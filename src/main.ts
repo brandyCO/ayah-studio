@@ -124,7 +124,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   notifications: () => import('./native/screens/notifications'),
   ranks: () => import('./native/screens/ranks'),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
-  ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
+  ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room', 'wardrobe'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
 const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.

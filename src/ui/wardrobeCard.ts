@@ -8,7 +8,7 @@ import { chest } from './chest';
 import { h } from './dom';
 import { myFigureCode } from './actor';
 
-const WEIGHT: Record<Rarity, number> = { cute: 10, rare: 30, epic: 60, legendary: 120, mythic: 200 };
+export const WEIGHT: Record<Rarity, number> = { cute: 10, rare: 30, epic: 60, legendary: 120, mythic: 200 };
 
 /** A piece shown on the user's character (or the default one), in a disc. */
 export function pieceArt(id: string, size = 60): HTMLElement {
