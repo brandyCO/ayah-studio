@@ -359,6 +359,8 @@ public class ScreenPlugin extends Plugin {
                 scroll.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
                 content = new FrameLayout(getContext());
                 content.setMinimumHeight(px(h, dpr));
+                JSObject grad = call.getObject("grad");
+                if (grad != null) content.setBackground(gradient(grad, dpr));
                 scroll.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(h, dpr)));
                 bar = new FrameLayout(getContext());
                 root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -389,6 +391,24 @@ public class ScreenPlugin extends Plugin {
         });
     }
     private final Runnable settled = () -> sendScroll(true);
+
+    /** The screen's own top-to-bottom gradient behind the blocks (Learn's sky), held to its first / last colour
+     *  outside y0…y1. */
+    private static android.graphics.drawable.Drawable gradient(JSObject g, float d) {
+        try {
+            final float y0 = (float) g.getDouble("y0") * d, y1 = (float) g.getDouble("y1") * d;
+            JSONArray st = g.getJSONArray("stops");
+            final int[] cs = new int[st.length()]; final float[] pos = new float[st.length()];
+            for (int i = 0; i < st.length(); i++) { JSONArray e = st.getJSONArray(i); pos[i] = (float) e.getDouble(0); cs[i] = Color.parseColor(e.getString(1)); }
+            android.graphics.drawable.ShapeDrawable sd = new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.RectShape());
+            sd.setShaderFactory(new android.graphics.drawable.ShapeDrawable.ShaderFactory() {
+                @Override public android.graphics.Shader resize(int w, int h) {
+                    return new android.graphics.LinearGradient(0, y0, 0, Math.max(y0 + 1, y1), cs, pos, android.graphics.Shader.TileMode.CLAMP);
+                }
+            });
+            return sd;
+        } catch (Exception e) { return null; }
+    }
 
     @PluginMethod
     public void update(PluginCall call) {

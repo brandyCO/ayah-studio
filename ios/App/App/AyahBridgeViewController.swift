@@ -16,6 +16,7 @@ class AyahBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(StagePlugin())
         bridge?.registerPluginInstance(MushafPlugin())
         bridge?.registerPluginInstance(ShellPlugin())
+        bridge?.registerPluginInstance(MomentPlugin())
         bridge?.registerPluginInstance(ScreenPlugin())
         bridge?.registerPluginInstance(DailyPlugin())
         let launch = LaunchPlugin()

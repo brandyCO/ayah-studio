@@ -34,6 +34,13 @@ function inline(src: Element, dst: Element, inSvg: boolean) {
   const cs = getComputedStyle(src);
   // An <svg> placed in the page keeps its box styles (a tab's tinted pill is its background); its shapes, the SVG ones.
   dst.setAttribute('style', svg ? styleText(cs, inSvg ? SVG_PROPS : SVG_BOX) : styleText(cs));
+  // Text the page sets on one line stays on one line: the picture can shape it a hair wider (Arabic) and wrap it.
+  if (!svg && src.firstChild && !src.children.length && cs.whiteSpace === 'normal') {
+    const r = document.createRange();
+    r.selectNodeContents(src);
+    const tops = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
+    if (tops.size === 1) (dst as HTMLElement).style.whiteSpace = 'nowrap';
+  }
   // A child's margin that passes through this box in the page (margins collapsing) is kept only while its height is
   // free: a fixed height keeps the margin inside and the boxes below come up.
   if (!svg && cs.display === 'block' && (collapses(cs, src.firstElementChild, 'Top') || collapses(cs, src.lastElementChild, 'Bottom'))) (dst as HTMLElement).style.height = 'auto';
@@ -41,6 +48,9 @@ function inline(src: Element, dst: Element, inSvg: boolean) {
   const pairs: [Element, Element][] = [];
   for (let i = 0; i < sk.length; i++) pairs.push([sk[i], dk[i]]);
   for (const [a, b] of pairs) if (b) inline(a, b, svg);
+  // A scrolled row (the juz chips) keeps its place: its children are moved by the scroll.
+  const sl = src.scrollLeft, st = src.scrollTop;
+  if (!svg && (sl || st)) for (const [, b] of pairs) if (b instanceof HTMLElement) b.style.translate = `${-sl}px ${-st}px`;
   if (svg) return;
   for (const ps of ['::before', '::after'] as const) {
     const pc = getComputedStyle(src, ps);
@@ -55,6 +65,7 @@ function inline(src: Element, dst: Element, inSvg: boolean) {
 }
 
 const fontData = new Map<string, Promise<string>>();
+const warmFaces = new Set<string>();
 function font(url: string): Promise<string> {
   let p = fontData.get(url);
   if (!p) {
@@ -121,6 +132,9 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
   }
   // Images inside an SVG picture must be loaded already: every <img> here is a data URL.
   const css = await fontFaces(text, suras);
+  // A face an SVG picture has not used before can still be loading when the picture is first drawn (its text then
+  // comes out blank, seen with the Arabic faces): such a picture is decoded once to load the faces, then again.
+  const fresh = css.split('}').some((f) => f && !warmFaces.has(f));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w * scale)}" height="${Math.round(y * scale)}" viewBox="0 0 ${w} ${y}">`
     + `<foreignObject x="0" y="0" width="${w}" height="${y}"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:${w}px;height:${y}px;overflow:hidden">`
     + `<style>${css}</style>${body}</div></foreignObject></svg>`;
@@ -129,17 +143,37 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
   {
     const img = new Image();
     // A data URL (a blob one can leave the canvas unreadable in Safari with a foreignObject inside).
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    if (fresh) {
+      // Every face is used once (fonts load only when text needs them), each with the text it will draw.
+      const sample = text.replace(/[<&>]/g, ' ').slice(0, 300);
+      const spans = css.split('}').filter(Boolean).map((f) => {
+        const fam = /font-family:'([^']+)'/.exec(f)?.[1] ?? '';
+        const wt = /font-weight:(\d+)/.exec(f)?.[1] ?? '400';
+        return `<span style="font-family:'${fam}';font-weight:${wt}">${sample}</span>`;
+      }).join('');
+      const warm = new Image();
+      warm.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><foreignObject width="8" height="8"><div xmlns="http://www.w3.org/1999/xhtml">'
+        + `<style>${css}</style>${spans}</div></foreignObject></svg>`)}`;
+      await warm.decode().catch(() => undefined);
+      await new Promise((r) => setTimeout(r, 60));
+      for (const f of css.split('}')) if (f) warmFaces.add(f);
+    }
+    img.src = src;
     await img.decode();
     c.width = Math.round(w * scale);
     c.height = Math.round(y * scale);
     const ctx = c.getContext('2d')!;
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    if (isSafari) {
-      // Safari can miss the nested pictures on the first draw: draw twice.
-      await new Promise((r) => setTimeout(r, 30));
-      ctx.clearRect(0, 0, c.width, c.height);
-      ctx.drawImage(img, 0, 0, c.width, c.height);
+    // The picture's own fonts (data URLs, parsed again by every picture) can still be loading when it first draws, and
+    // text waiting for its font draws as nothing (seen with Arabic in Chromium); Safari can also miss the nested
+    // pictures on the first draw. Drawn again a moment later, and once more for a slow phone.
+    if (isSafari || css) {
+      for (const ms of [40, 160]) {
+        await new Promise((r) => setTimeout(r, ms));
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+      }
     }
   }
   return { canvas: c, at };

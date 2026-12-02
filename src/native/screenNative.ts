@@ -21,7 +21,7 @@ interface Tap { i: number; x: number; y: number; w: number; h: number; r: number
 interface Side { s: -1 | 1; img?: string | null }
 interface PagerOut { on: boolean; top: number; bar: number }
 interface ScreenPlugin {
-  show(o: { bg: string; w: number; h: number; y: number; top: number; dpr: number; rtl: boolean; parts: Part[]; taps: Tap[]; pager?: PagerOut; sides?: Side[] }): Promise<void>;
+  show(o: { bg: string; grad?: Grad; w: number; h: number; y: number; top: number; dpr: number; rtl: boolean; parts: Part[]; taps: Tap[]; pager?: PagerOut; sides?: Side[] }): Promise<void>;
   update(o: { h?: number; top?: number; parts: Part[]; gone: number[]; taps?: Tap[]; pager?: PagerOut; sides?: Side[] }): Promise<void>;
   /** Stops taking touches and says where it is scrolled; its pictures stay until `gone`. */
   release(o: Record<string, never>): Promise<{ y: number }>;
@@ -29,6 +29,8 @@ interface ScreenPlugin {
   gone(o: { forget: boolean }): Promise<void>;
   addListener(ev: 'tap' | 'scroll' | 'page', f: (e: { i: number; y: number; s: -1 | 1 }) => void): Promise<{ remove: () => void }>;
 }
+/** The screen's own vertical gradient (Learn's sky): stops [offset 0–1, #aarrggbb] from y0 to y1 (content px). */
+interface Grad { y0: number; y1: number; stops: [number, string][] }
 const Screen = registerPlugin<ScreenPlugin>('Screen');
 
 /** A piece of a screen drawn on its own (a screen's plan, pathScreen.ts): its picture's box in page px (`x, y, w, h`,
@@ -364,12 +366,31 @@ async function settle() {
     if (!d || run !== r || busy(s)) { dirty = true; if (!shown) s.classList.remove('nscr-cap'); quietSince = 0; later(400); return; }
     if (first) {
       const bg = argb(getComputedStyle(document.body).backgroundColor);
-      await send('show', { bg, w: innerWidth, h: d.h, y: scrollY, top: d.top, dpr: dpr(), rtl: document.documentElement.dir === 'rtl', parts: d.parts, taps: d.taps, pager: d.pager, sides: d.sides });
+      const grad = gradOf(s);
+      await send('show', { bg, grad, w: innerWidth, h: d.h, y: scrollY, top: d.top, dpr: dpr(), rtl: document.documentElement.dir === 'rtl', parts: d.parts, taps: d.taps, pager: d.pager, sides: d.sides });
       shown = true;
       document.documentElement.classList.add('nscr');
     } else await send('update', { h: d.h, top: d.top, parts: d.parts, gone: d.gone, taps: d.taps, pager: d.pager, sides: d.sides });
     fails = 0;
   } catch (e) { failed(e); await giveBack(); } finally { working = false; }
+}
+/** A screen painted with a top-to-bottom linear gradient (rgb stops, % or none): what the phone paints behind the
+ *  blocks, so the space between cards matches. Anything else (angles, images): none, the body colour stays. */
+function gradOf(s: HTMLElement): Grad | undefined {
+  const img = getComputedStyle(s).backgroundImage;
+  const m = /^linear-gradient\((.*)\)$/.exec(img);
+  if (!m || /url\(|gradient\(.*gradient\(/.test(img)) return undefined;
+  const parts = m[1].split(/,(?![^(]*\))/).map((x) => x.trim());
+  if (parts[0] && !/^rgba?\(/.test(parts[0])) { if (parts[0] !== 'to bottom' && parts[0] !== '180deg') return undefined; parts.shift(); }
+  const stops: [number, string][] = [];
+  parts.forEach((x, i) => {
+    const c = /^(rgba?\([^)]*\))\s*([\d.]+%)?$/.exec(x);
+    if (!c) return;
+    stops.push([c[2] ? parseFloat(c[2]) / 100 : parts.length > 1 ? i / (parts.length - 1) : 0, argb(c[1])]);
+  });
+  if (stops.length < 2 || stops.length !== parts.length) return undefined;
+  const y0 = s.getBoundingClientRect().top + scrollY;
+  return { y0, y1: y0 + s.offsetHeight, stops };
 }
 function later(ms: number) { if (!timer) timer = window.setTimeout(() => void settle(), ms); }
 
