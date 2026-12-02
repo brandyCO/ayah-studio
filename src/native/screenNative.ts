@@ -15,19 +15,22 @@ import { argb, dpr } from './stage';
 import { sheet, cutOut } from './domPicture';
 
 /** A picture placed on the screen (content px; `pin`: in the bar pinned at the top, `live`: over the blocks). */
-interface Part { id: number; x: number; y: number; w: number; h: number; img?: string; pin?: boolean; live?: boolean; z?: number }
+interface Part { id: number; x: number; y: number; w: number; h: number; img?: string; pin?: boolean; live?: boolean; z?: number; st?: number[] }
 interface Tap { i: number; x: number; y: number; w: number; h: number; r: number; pin: boolean }
+/** The panes beside this one (`s` -1 on the left, 1 on the right; `img` null: none there) and where they stand. */
+interface Side { s: -1 | 1; img?: string | null }
+interface PagerOut { on: boolean; top: number; bar: number }
 interface ScreenPlugin {
-  show(o: { bg: string; w: number; h: number; y: number; top: number; dpr: number; rtl: boolean; parts: Part[]; taps: Tap[] }): Promise<void>;
-  update(o: { h?: number; top?: number; parts: Part[]; gone: number[]; taps?: Tap[] }): Promise<void>;
+  show(o: { bg: string; w: number; h: number; y: number; top: number; dpr: number; rtl: boolean; parts: Part[]; taps: Tap[]; pager?: PagerOut; sides?: Side[] }): Promise<void>;
+  update(o: { h?: number; top?: number; parts: Part[]; gone: number[]; taps?: Tap[]; pager?: PagerOut; sides?: Side[] }): Promise<void>;
   /** Stops taking touches and says where it is scrolled; its pictures stay until `gone`. */
   release(o: Record<string, never>): Promise<{ y: number }>;
   /** Takes its view away; its pictures are kept for the next `show` of the same screen unless `forget`. */
   gone(o: { forget: boolean }): Promise<void>;
-  addListener(ev: 'tap' | 'scroll', f: (e: { i: number; y: number }) => void): Promise<{ remove: () => void }>;
+  addListener(ev: 'tap' | 'scroll' | 'page', f: (e: { i: number; y: number; s: -1 | 1 }) => void): Promise<{ remove: () => void }>;
 }
 const Screen = registerPlugin<ScreenPlugin>('Screen');
-type Mock = { send: (k: string, o: unknown) => Promise<unknown>; on: (ev: string, f: (e: { i: number; y: number }) => void) => void };
+type Mock = { send: (k: string, o: unknown) => Promise<unknown>; on: (ev: string, f: (e: { i: number; y: number; s: -1 | 1 }) => void) => void };
 const mock = () => (globalThis as { __screen?: Mock }).__screen; // bench/nscreen.ts
 
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -55,9 +58,21 @@ const painted = () => new Promise<void>((r) => requestAnimationFrame(() => reque
 const idle = (ms: number) => new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: ms }) : setTimeout(r, 60)));
 function hash(s: string) { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; }
 
+/** Panes side by side on a screen (Ranks): the phone moves this one and a picture of the one beside it with the finger
+ *  and says which one it slid to; the page then shows that one, its top `y` px down the screen. Set on the screen as
+ *  `nscrPager`. */
+export interface Pager {
+  /** The pane on the left (-1) or right (1) of this one, or null. */
+  side(s: -1 | 1): HTMLElement | null;
+  /** Where the panes start (page px) and the bar over them (screen px). */
+  top(): number; bar(): number;
+  go(s: -1 | 1, y: number): void;
+}
+const pagerOf = (s: HTMLElement) => (s as HTMLElement & { nscrPager?: Pager }).nscrPager;
+
 interface Kept { sig: string; y: number }
-interface Run { screen: HTMLElement; ids: WeakMap<Element, number>; next: number; kept: Map<number, Kept>; taps: Element[]; lives: HTMLElement[]; h?: number }
-let run: Run | null = null, shown = false, dirty = true, liveDirty = false, timer = 0, quietSince = 0, working = false;
+interface Run { screen: HTMLElement; ids: WeakMap<Element, number>; next: number; kept: Map<number, Kept>; taps: Element[]; lives: HTMLElement[]; h?: number; sides: Map<number, string> }
+let run: Run | null = null, paged = false, shown = false, dirty = true, liveDirty = false, timer = 0, quietSince = 0, working = false;
 
 /** Something the phone's pictures cannot show is happening: the page shows itself. */
 function busy(s: HTMLElement) {
@@ -66,36 +81,72 @@ function busy(s: HTMLElement) {
   // A finite animation or transition running on the screen (an endless loop is drawn as it stands).
   for (const a of s.getAnimations({ subtree: true })) {
     const t = a.effect?.getTiming();
+    // (One run by scrolling, not by time — a fade at a scrolling row's edge — is drawn as it stands.)
+    if (a.timeline && !(a.timeline instanceof DocumentTimeline)) continue;
     if (a.playState === 'running' && t && t.iterations !== Infinity) return true;
   }
   return false;
 }
 
-interface B { el: HTMLElement; pin: boolean; x: number; y: number; w: number; h: number; back?: boolean }
+/** `st`: sticky inside the screen (your own row on a board): [top or -1, bottom or -1, its box's top, its box's bottom]
+ *  in page px; the phone keeps it where CSS would as it scrolls, `y` being where it stands unstuck. */
+interface B { el: HTMLElement; pin: boolean; x: number; y: number; w: number; h: number; back?: boolean; st?: number[] }
 /** The screen's blocks: its children in the flow (a sticky bar pinned; the fixed tab bar is the phone's own). A box
  *  taller than the screen holding several blocks (a whole profile page) is split: its own box drawn alone as a
  *  backdrop, what is in it as blocks over it, so a change redraws one card, not the page. */
 function blocksOf(s: HTMLElement): B[] {
   const out: B[] = [];
+  // Boxes holding a block that is sticky inside the screen (your own row on a board): opened down to it, so the phone
+  // can keep it stuck as it scrolls.
+  const holds = new Set<Element>();
+  for (const el of s.querySelectorAll<HTMLElement>('*')) {
+    if (el.parentElement === s || getComputedStyle(el).position !== 'sticky') continue;
+    for (let e = el.parentElement; e && e !== s && !holds.has(e); e = e.parentElement) holds.add(e);
+  }
   const walk = (parent: HTMLElement, depth: number) => {
     for (const el of parent.children as HTMLCollectionOf<HTMLElement>) {
       const cs = getComputedStyle(el);
       if (cs.position === 'fixed' || cs.position === 'absolute' || cs.display === 'none' || cs.display === 'contents') continue;
       const r = el.getBoundingClientRect();
       if (r.height < 1) continue;
-      const pin = cs.position === 'sticky';
+      const pin = cs.position === 'sticky' && depth === 0;
       const b: B = { el, pin, x: r.left, y: pin ? r.top : r.top + scrollY, w: r.width, h: Math.ceil(r.height) };
+      if (cs.position === 'sticky' && !pin) {
+        // Unstuck: under the block before it (or at the top of its box); its box bounds how far it travels.
+        const pr = parent.getBoundingClientRect(), pc = getComputedStyle(parent);
+        const c0 = pr.top + scrollY + parseFloat(pc.paddingTop) + parseFloat(pc.borderTopWidth);
+        const c1 = pr.bottom + scrollY - parseFloat(pc.paddingBottom) - parseFloat(pc.borderBottomWidth);
+        const prev = el.previousElementSibling;
+        const mt = parseFloat(cs.marginTop) || 0;
+        b.y = prev ? prev.getBoundingClientRect().bottom + scrollY + Math.max(mt, parseFloat(getComputedStyle(prev).marginBottom) || 0) : c0 + mt;
+        const px = (v: string) => (v === 'auto' ? -1 : parseFloat(v));
+        b.st = [px(cs.top), px(cs.bottom), c0, c1];
+      }
       const inner = [...el.children].filter((c) => { const k = getComputedStyle(c); return k.position !== 'absolute' && k.position !== 'fixed' && k.display !== 'none'; });
-      if (!pin && depth < 3 && r.height > innerHeight * 1.2 && inner.length >= 2) { out.push({ ...b, back: true }); walk(el, depth + 1); continue; }
+      if (!pin && !b.st && depth < 7 && inner.length >= 1 && (holds.has(el) || r.height > innerHeight * 1.2)) {
+        if (paints(el, cs)) out.push({ ...b, back: true }); // (a box that draws nothing of its own needs no picture)
+        walk(el, depth + 1); continue;
+      }
       out.push(b);
     }
   };
   walk(s, 0);
   return out;
 }
+/** Whether a box draws anything of its own (a background, border, shadow, outline or a ::before / ::after). */
+function paints(el: Element, cs: CSSStyleDeclaration) {
+  const clear = (c: string) => c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c);
+  if (!clear(cs.backgroundColor) || cs.backgroundImage !== 'none' || cs.boxShadow !== 'none') return true;
+  if (parseFloat(cs.borderTopWidth) || parseFloat(cs.borderBottomWidth) || parseFloat(cs.borderLeftWidth) || parseFloat(cs.borderRightWidth)) return true;
+  if (cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth)) return true;
+  for (const ps of ['::before', '::after']) { const c = getComputedStyle(el, ps).content; if (c && c !== 'none' && c !== 'normal') return true; }
+  return false;
+}
 const look = () => { const d = document.documentElement; return `${d.lang}|${d.dir}|${d.dataset.theme}|${d.className}|${innerWidth}|${dpr()}|${matchMedia('(prefers-color-scheme: dark)').matches}`; };
 /** Stacking: a backdrop under what is in it (deeper boxes higher). */
-const zOf = (b: B) => { let d = 0; for (let e = b.el.parentElement; e && !e.classList.contains('screen'); e = e.parentElement) d++; return b.back ? d : d + 0.5; };
+const zOf = (b: B) => { let d = 0; for (let e = b.el.parentElement; e && !e.classList.contains('screen'); e = e.parentElement) d++; return b.back ? d : b.st ? d + 0.9 : d + 0.5; };
+/** A sticky block's limits for the phone, in the picture's own box (its padding around it). */
+const stOf = (b: B, pad: number) => (b.st ? [b.st[0] < 0 ? -1 : b.st[0] - pad, b.st[1] < 0 ? -1 : b.st[1] - pad, b.st[2] - pad, b.st[3] + pad] : undefined);
 const idOf = (r: Run, el: Element) => { let id = r.ids.get(el); if (id === undefined) { id = r.next++; r.ids.set(el, id); } return id; };
 
 /** The ticking pieces as their own pictures (only those that changed, unless `all`). */
@@ -139,7 +190,7 @@ async function build(first: boolean) {
     const id = idOf(r, b.el);
     live.add(id);
     const k = r.kept.get(id);
-    if (k && k.sig === sigOf(b)) { if (k.y !== b.y || first) { const pad = b.pin ? 0 : PAD; parts.push({ id, x: 0, y: b.y - pad, w: innerWidth, h: b.h + pad * 2, pin: b.pin, z: zOf(b) }); } k.y = b.y; continue; }
+    if (k && k.sig === sigOf(b)) { if (k.y !== b.y || first) { const pad = b.pin ? 0 : PAD; parts.push({ id, x: 0, y: b.y - pad, w: innerWidth, h: b.h + pad * 2, pin: b.pin, z: zOf(b), st: stOf(b, pad) }); } k.y = b.y; continue; }
     todo.push(b);
   }
   if (todo.length) {
@@ -151,13 +202,13 @@ async function build(first: boolean) {
       // full-bleed page inside a padded column) is drawn too.
       const W = innerWidth;
       const sh = await sheet(todo.map((b) => ({ el: b.el, w: W, h: b.h + PAD * 2, top: PAD, keep: true, shallow: b.back,
-        root: { marginLeft: `${b.x}px`, ...(b.pin ? { position: 'static', top: 'auto' } : {}) } as Partial<CSSStyleDeclaration> })), sc);
+        root: { marginLeft: `${b.x}px`, ...(b.pin || b.st ? { position: 'static', top: 'auto', bottom: 'auto' } : {}) } as Partial<CSSStyleDeclaration> })), sc);
       if (run !== r) return null;
       todo.forEach((b, j) => {
         const id = idOf(r, b.el);
         r.kept.set(id, { sig: sigOf(b), y: b.y });
         const pad = b.pin ? 0 : PAD;
-        parts.push({ id, x: 0, y: b.y - pad, w: W, h: b.h + pad * 2, pin: b.pin, z: zOf(b), img: cutOut(sh, sh.at[j] + PAD - pad, W, b.h + pad * 2, sc, 'image/webp').split(',')[1] });
+        parts.push({ id, x: 0, y: b.y - pad, w: W, h: b.h + pad * 2, pin: b.pin, z: zOf(b), st: stOf(b, pad), img: cutOut(sh, sh.at[j] + PAD - pad, W, b.h + pad * 2, sc, 'image/webp').split(',')[1] });
       });
     } finally { lives.forEach((el) => el.classList.remove('nscr-live')); }
   }
@@ -177,7 +228,33 @@ async function build(first: boolean) {
       r.taps.push(el);
     }
   }
-  return { h: document.documentElement.scrollHeight, parts, gone, taps, top: list.find((b) => b.pin)?.h ?? 0 };
+  const { pager, sides } = await sidesOf(r, first);
+  return { h: document.documentElement.scrollHeight, parts, gone, taps, top: list.find((b) => b.pin)?.h ?? 0, pager, sides };
+}
+
+/** Pictures of the panes beside this one (only those that changed), each from its top, a screen tall. */
+async function sidesOf(r: Run, first: boolean): Promise<{ pager?: PagerOut; sides?: Side[] }> {
+  const pg = pagerOf(r.screen);
+  if (!pg) return {};
+  if (first) r.sides.clear(); // a new view on the phone: its side pictures sent again
+  const pager = { on: true, top: pg.top(), bar: pg.bar() };
+  const sides: Side[] = [], todo: { s: -1 | 1; el: HTMLElement; sig: string }[] = [];
+  const lk = look();
+  for (const s of [-1, 1] as const) {
+    const el = pg.side(s);
+    const sig = el ? `${hash(el.outerHTML)}|${lk}|${innerHeight}` : '';
+    if (r.sides.get(s) === sig) continue;
+    r.sides.set(s, sig);
+    if (el) todo.push({ s, el, sig }); else sides.push({ s, img: null });
+  }
+  if (todo.length) {
+    const W = innerWidth, H = innerHeight, sc = dpr();
+    const flat = (c: HTMLElement) => { c.style.translate = 'none'; for (const k of c.children as HTMLCollectionOf<HTMLElement>) k.style.translate = 'none'; };
+    const sh = await sheet(todo.map((t) => ({ el: t.el, w: W, h: H, fix: flat,
+      root: { position: 'relative', inset: 'auto', height: `${H}px` } as Partial<CSSStyleDeclaration> })), sc);
+    todo.forEach((t, j) => sides.push({ s: t.s, img: cutOut(sh, sh.at[j], W, H, sc, 'image/webp').split(',')[1] }));
+  }
+  return { pager, sides };
 }
 
 /** Looks again once the screen has been quiet for half a second: draws what changed, hands the screen to the phone. */
@@ -200,13 +277,14 @@ async function settle() {
     await painted();
     dirty = false;
     const d = await build(first);
+    if (!first && !shown) { dirty = true; quietSince = 0; later(400); return; } // the page took the screen back meanwhile
     if (!d || run !== r || busy(s)) { dirty = true; if (!shown) s.classList.remove('nscr-cap'); quietSince = 0; later(400); return; }
     if (first) {
       const bg = argb(getComputedStyle(document.body).backgroundColor);
-      await send('show', { bg, w: innerWidth, h: d.h, y: scrollY, top: d.top, dpr: dpr(), rtl: document.documentElement.dir === 'rtl', parts: d.parts, taps: d.taps });
+      await send('show', { bg, w: innerWidth, h: d.h, y: scrollY, top: d.top, dpr: dpr(), rtl: document.documentElement.dir === 'rtl', parts: d.parts, taps: d.taps, pager: d.pager, sides: d.sides });
       shown = true;
       document.documentElement.classList.add('nscr');
-    } else await send('update', { h: d.h, top: d.top, parts: d.parts, gone: d.gone, taps: d.taps });
+    } else await send('update', { h: d.h, top: d.top, parts: d.parts, gone: d.gone, taps: d.taps, pager: d.pager, sides: d.sides });
     fails = 0;
   } catch (e) { failed(e); await giveBack(); } finally { working = false; }
 }
@@ -231,7 +309,7 @@ async function giveBack(forget = false) {
   shown = false;
   try {
     const { y } = await send<{ y: number }>('release', {});
-    if (Math.abs(scrollY - y) > 0.5) scrollTo(0, y);
+    if (!paged && Math.abs(scrollY - y) > 0.5) scrollTo(0, y);
   } catch (e) { failed(e); }
   s?.classList.remove('nscr-cap');
   document.documentElement.classList.remove('nscr');
@@ -243,6 +321,13 @@ async function giveBack(forget = false) {
 // Classes that come and go by themselves (the characters' native hand-over, off-screen pauses, this file's own).
 const OWN = new Set(['scrolled', 'nscr-cap', 'nscr-live', 'nat-on', 'anim-off', 'fg-off', 'hop', 'rigging', 'posing', 'cel-off', 'off']);
 function meaningful(m: MutationRecord) {
+  // Set again to what it was (a badge's count written each poll): nothing changed.
+  if (m.type === 'childList') {
+    const txt = (l: NodeList) => { let t = ''; for (const n of l) { if (n.nodeType !== 3) return null; t += n.textContent; } return t; };
+    const a = txt(m.removedNodes), b = txt(m.addedNodes);
+    return a === null || b === null || a !== b;
+  }
+  if (m.type === 'attributes' && m.attributeName && m.oldValue === (m.target as Element).getAttribute(m.attributeName)) return false;
   if (m.type !== 'attributes' || m.attributeName !== 'class') return true;
   const a = new Set((m.oldValue ?? '').split(/\s+/).filter(Boolean)), b = new Set((m.target as Element).classList);
   for (const c of a) if (!b.has(c) && !OWN.has(c)) return true;
@@ -269,13 +354,24 @@ function hook() {
     void giveBack().then(() => { if (el.isConnected) el.click(); poke(); });
   };
   const onScroll = (e: { y: number }) => { if (shown && Math.abs(scrollY - e.y) > 0.5) scrollTo(0, e.y); };
+  // Slid to the pane beside it by the phone: the page shows that one where the phone left it, then takes over again.
+  const onPage = (e: { s: -1 | 1 }) => {
+    const pg = run && pagerOf(run.screen);
+    if (!shown || !pg) return;
+    paged = true;
+    try { pg.go(e.s, Math.max(pg.top() - scrollY, pg.bar())); } catch (x) { failed(x); }
+    void giveBack().finally(() => { paged = false; poke(); });
+  };
   const m = mock();
-  if (m) { m.on('tap', onTap); m.on('scroll', onScroll); } else {
+  if (m) { m.on('tap', onTap); m.on('scroll', onScroll); m.on('page', onPage); } else {
     void Screen.addListener('tap', onTap).catch(failed);
     void Screen.addListener('scroll', onScroll).catch(failed);
+    void Screen.addListener('page', onPage).catch(failed);
   }
   // Anything laid over the screen (a sheet, a moment, a dialog), a theme or language change: the page first.
-  new MutationObserver(poke).observe(document.body, { childList: true });
+  // (A dialog built ahead and kept shut, a script or style: nothing shows; a dialog opening is heard by `open` below.)
+  const quiet = (n: Node) => n instanceof HTMLDialogElement || n instanceof HTMLScriptElement || n instanceof HTMLStyleElement || n instanceof HTMLLinkElement || n.nodeType !== 1;
+  new MutationObserver((ms) => { if (ms.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => !quiet(n)))) poke(); }).observe(document.body, { childList: true });
   new MutationObserver(poke).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
   new MutationObserver(poke).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'dir', 'data-theme'] });
   document.addEventListener('visibilitychange', poke);
@@ -287,7 +383,7 @@ export function nativeScreen(screen: HTMLElement): () => void {
   if (!screenOn()) return () => {};
   hook();
   if (run && run.screen !== screen) void giveBack(true);
-  const r: Run = { screen, ids: new WeakMap(), next: 1, kept: new Map(), taps: [], lives: [] };
+  const r: Run = { screen, ids: new WeakMap(), next: 1, kept: new Map(), taps: [], lives: [], sides: new Map() };
   run = r; dirty = true; quietSince = 0;
   const mo = new MutationObserver((recs) => {
     if (run !== r) return;

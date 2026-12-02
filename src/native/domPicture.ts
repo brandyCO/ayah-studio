@@ -84,7 +84,7 @@ async function fontFaces(text: string) {
   return faces.join('');
 }
 
-export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void; keep?: boolean; shallow?: boolean }
+export interface Shot { el: HTMLElement; w: number; h: number; top?: number; root?: Partial<CSSStyleDeclaration>; before?: () => void; keep?: boolean; shallow?: boolean; fix?: (clone: HTMLElement) => void }
 // Safari and the iPhone app's web view (no "Safari" in its name).
 const isSafari = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 const breathe = () => new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 300 }) : setTimeout(r, 16)));
@@ -107,6 +107,7 @@ export async function sheet(list: Shot[], scale: number): Promise<{ canvas: HTML
     if (!x.keep) { clone.style.borderRadius = '0'; clone.style.boxShadow = 'none'; }
     if (x.top) clone.style.marginTop = `${x.top}px`;
     if (x.root) Object.assign(clone.style, x.root);
+    x.fix?.(clone);
     body += `<div style="position:absolute;left:0;top:${y}px;width:${x.w}px;height:${x.h}px;overflow:hidden">${new XMLSerializer().serializeToString(clone)}</div>`;
     text += x.el.textContent ?? '';
     at.push(y);

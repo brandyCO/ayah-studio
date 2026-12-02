@@ -8,7 +8,7 @@ import WebKit
 /// back (the element's number) and the page answers it itself, after `release` has let touches through to it again.
 /// Off with VoiceOver (the page's own labels are what it reads). CSS px = points here.
 @objc(ScreenPlugin)
-public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
+public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     public let identifier = "ScreenPlugin"
     public let jsName = "Screen"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -25,9 +25,15 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     private var press: UIView?
     private var views: [Int: UIImageView] = [:]
     private var pics: [Int: UIImage] = [:]
+    private var sticks: [Int: [CGFloat]] = [:] // sticky inside the screen: top, bottom, box top, box bottom, y, h
     private var taps: [(i: Int, r: CGRect, rad: CGFloat, pin: Bool)] = []
     private var lastSent: CFTimeInterval = 0
     private let decoder = DispatchQueue(label: "screen.decode", qos: .userInitiated)
+    // Side by side panes (Ranks' League · Friends · Global): a sideways drag moves this one and the picture of the one
+    // beside it with the finger; let go past its point it slides on and the page is told (`page`), else springs back.
+    private var side: [UIImageView?] = [nil, nil] // [0] the pane on the left, [1] on the right
+    private var pager = false, paging = false
+    private var paneTop: CGFloat = 0, paneBar: CGFloat = 0
 
     public override func load() { ScreenPlugin.current = self }
 
@@ -61,10 +67,27 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                     }
                     v!.image = im
                     v!.layer.zPosition = live ? 100 : (p["z"] == nil ? 1 : num(p["z"]))
+                    v!.transform = .identity
                     v!.frame = CGRect(x: num(p["x"]), y: num(p["y"]), width: num(p["w"]), height: num(p["h"]))
+                    if let st = p["st"] as? [Any], st.count == 4 { self.sticks[id] = st.map { num($0) } + [num(p["y"]), num(p["h"])] } else { self.sticks.removeValue(forKey: id) }
                 }
+                self.applySticks()
                 done()
             }
+        }
+    }
+
+    /** Sticky blocks kept where CSS keeps them: within their box, under `top` / above `bottom` of the screen. */
+    private func applySticks() {
+        guard let s = scroll, let c = content else { return }
+        let sy = s.contentOffset.y, vh = s.bounds.height - c.frame.minY
+        for (id, k) in sticks {
+            guard let v = views[id] else { continue }
+            var y = k[4]
+            let h = k[5]
+            if k[0] >= 0 { y = max(y, min(sy + k[0], k[3] - h)) }
+            if k[1] >= 0 { y = min(y, max(sy + vh - k[1] - h, k[2])) }
+            v.transform = CGAffineTransform(translationX: 0, y: y - k[4])
         }
     }
 
@@ -88,7 +111,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     }
 
     @objc private func tapped(_ g: UITapGestureRecognizer) {
-        guard let v = g.view else { return }
+        guard !paging, let v = g.view else { return }
         let pin = v === bar
         guard let t = hit(g.location(in: v), pin: pin) else { return }
         showPress(t, in: v)
@@ -101,9 +124,80 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         lastSent = t
         notifyListeners("scroll", data: ["y": Double((scroll?.contentOffset.y ?? 0) + (scroll?.adjustedContentInset.top ?? 0))])
     }
-    public func scrollViewDidScroll(_ s: UIScrollView) { sendScroll(false) }
+    public func scrollViewDidScroll(_ s: UIScrollView) { applySticks(); sendScroll(false) }
     public func scrollViewDidEndDecelerating(_ s: UIScrollView) { sendScroll(true) }
     public func scrollViewDidEndDragging(_ s: UIScrollView, willDecelerate d: Bool) { if !d { sendScroll(true) } }
+
+    /** The panes beside this one (`sides`: s -1 left, 1 right, img or null when there is none) and where they stand. */
+    private func setSides(_ pg: JSObject?, _ sides: [JSObject]?) {
+        guard let pg = pg else { return }
+        pager = pg["on"] as? Bool ?? false
+        paneTop = num(pg["top"]); paneBar = num(pg["bar"])
+        guard let sides = sides else { return }
+        decoder.async {
+            var got: [Int: UIImage?] = [:]
+            for o in sides {
+                guard o.keys.contains("img") else { continue }
+                let k = num(o["s"]) < 0 ? 0 : 1
+                if let str = o["img"] as? String, !str.isEmpty, let d = Data(base64Encoded: str), let im = UIImage(data: d, scale: 1) { got[k] = .some(im.preparingForDisplay() ?? im) } else { got[k] = .some(nil) }
+            }
+            DispatchQueue.main.async {
+                guard let root = self.root else { return }
+                for (k, im) in got {
+                    if self.side[k] == nil {
+                        let v = UIImageView(frame: root.bounds)
+                        v.contentMode = .scaleToFill
+                        v.clipsToBounds = true
+                        v.accessibilityElementsHidden = true
+                        v.layer.zPosition = 1
+                        v.isUserInteractionEnabled = false
+                        v.transform = CGAffineTransform(translationX: k == 0 ? -root.bounds.width - 1e4 : root.bounds.width + 1e4, y: 0)
+                        root.addSubview(v)
+                        self.side[k] = v
+                    }
+                    self.side[k]?.image = im
+                }
+            }
+        }
+    }
+
+    public func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard pager, !paging, let p = g as? UIPanGestureRecognizer, let v = g.view else { return false }
+        let t = p.velocity(in: v)
+        return abs(t.x) > abs(t.y) * 1.2
+    }
+    private var panT0: CFTimeInterval = 0, sideY: CGFloat = 0
+    private func moveBy(_ d: CGFloat) {
+        let w = root?.bounds.width ?? 0
+        scroll?.transform = CGAffineTransform(translationX: d, y: 0)
+        side[0]?.transform = CGAffineTransform(translationX: d - w, y: sideY)
+        side[1]?.transform = CGAffineTransform(translationX: d + w, y: sideY)
+    }
+    @objc private func panned(_ g: UIPanGestureRecognizer) {
+        guard let root = root else { return }
+        let w = root.bounds.width, dx = g.translation(in: root).x
+        let to = dx < 0 ? side[1] : side[0]
+        switch g.state {
+        case .began:
+            press?.removeFromSuperview()
+            panT0 = CACurrentMediaTime()
+            sideY = max(paneTop - (scroll?.contentOffset.y ?? 0), paneBar)
+            moveBy(0)
+        case .changed:
+            moveBy(to?.image == nil ? dx / 4 : dx)
+        case .ended, .cancelled, .failed:
+            let ms = (CACurrentMediaTime() - panT0) * 1000
+            let fling = abs(dx) / CGFloat(max(1, ms)) > 0.45
+            let go = g.state == .ended && to?.image != nil && (abs(dx) > w * 0.22 || (fling && abs(dx) > 30))
+            if go { paging = true }
+            let end: CGFloat = go ? (dx < 0 ? -w : w) : 0
+            let dur = go ? max(0.15, 0.3 * Double(1 - abs(dx) / w)) : 0.24
+            UIView.animate(withDuration: dur, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) { self.moveBy(end) } completion: { _ in
+                if go { self.notifyListeners("page", data: ["s": dx < 0 ? 1 : -1]) }
+            }
+        default: break
+        }
+    }
 
     @objc func show(_ call: CAPPluginCall) {
         if UIAccessibility.isVoiceOverRunning { call.reject("screen reader"); return }
@@ -111,6 +205,7 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         let bg = UIColor(cgColor: stageColor(call.getString("bg"), UIColor.black))
         let parts = call.getArray("parts", JSObject.self) ?? []
         let tp = call.getArray("taps", JSObject.self)
+        let pg = call.getObject("pager"), sides = call.getArray("sides", JSObject.self)
         DispatchQueue.main.async {
             guard let w = self.bridge?.webView, let host = w.superview else { call.reject("no page"); return }
             self.root?.removeFromSuperview()
@@ -130,8 +225,14 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             b.layer.zPosition = 4
             root.addSubview(s); root.addSubview(b)
             for v in [c, b] { v.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(self.tapped(_:)))) }
+            let pan = UIPanGestureRecognizer(target: self, action: #selector(self.panned(_:)))
+            pan.delegate = self
+            root.addGestureRecognizer(pan)
+            s.panGestureRecognizer.require(toFail: pan)
             self.root = root; self.scroll = s; self.content = c; self.bar = b
-            self.views = [:]
+            self.side = [nil, nil]; self.paging = false; self.pager = false
+            self.setSides(pg, sides)
+            self.views = [:]; self.sticks = [:]
             self.setTaps(tp)
             self.place(parts) {
                 guard self.root === root else { call.reject("gone"); return }
@@ -147,12 +248,14 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         let gone = call.getArray("gone", Int.self) ?? []
         let tp = call.getArray("taps", JSObject.self)
         let h = call.getDouble("h"), top = call.getDouble("top")
+        let pg = call.getObject("pager"), sides = call.getArray("sides", JSObject.self)
         DispatchQueue.main.async {
             guard let c = self.content, let s = self.scroll, let b = self.bar else { call.reject("not shown"); return }
-            for id in gone { self.views.removeValue(forKey: id)?.removeFromSuperview(); self.pics.removeValue(forKey: id) }
+            for id in gone { self.views.removeValue(forKey: id)?.removeFromSuperview(); self.pics.removeValue(forKey: id); self.sticks.removeValue(forKey: id) }
             if let h = h { c.frame.size.height = CGFloat(h); s.contentSize = CGSize(width: s.bounds.width, height: CGFloat(h) + c.frame.minY) }
             if let top = top { b.frame.size.height = CGFloat(top) }
             self.setTaps(tp)
+            self.setSides(pg, sides)
             self.place(parts) { call.resolve() }
         }
     }
@@ -171,7 +274,8 @@ public class ScreenPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         DispatchQueue.main.async {
             self.root?.removeFromSuperview()
             self.root = nil; self.scroll = nil; self.content = nil; self.bar = nil; self.press = nil
-            self.views = [:]
+            self.side = [nil, nil]; self.paging = false; self.pager = false
+            self.views = [:]; self.sticks = [:]
             if forget { self.pics = [:] }
             call.resolve()
         }

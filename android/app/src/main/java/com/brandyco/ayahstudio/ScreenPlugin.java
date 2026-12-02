@@ -5,7 +5,9 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.animation.ValueAnimator;
 import android.graphics.drawable.GradientDrawable;
+import android.view.animation.PathInterpolator;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Base64;
@@ -26,6 +28,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -56,16 +59,123 @@ public class ScreenPlugin extends Plugin {
     private final Map<Integer, ImageView> views = new HashMap<>();
     private final Map<Integer, Bitmap> pics = new HashMap<>();
     private final List<float[]> taps = new ArrayList<>(); // i, x, y, w, h, r, pin
+    private final Map<Integer, double[]> sticks = new HashMap<>(); // sticky inside the screen: top, bottom, box top, box bottom, y, h
     private long lastSent;
 
     @Override public void load() { self = this; }
 
-    /** The page's root: takes no touches once released (the page answers them). */
-    private static class Root extends FrameLayout {
+    // Side by side panes (Ranks' League · Friends · Global): a sideways drag moves this one and the picture of the one
+    // beside it with the finger; let go past its point it slides on and the page is told (`page`), else springs back.
+    private final ImageView[] side = new ImageView[2]; // [0] the pane on the left, [1] on the right
+    private boolean pager, paging;
+    private double paneTop, paneBar;
+    private ValueAnimator slide;
+
+    /** The page's root: takes no touches once released (the page answers them); takes a sideways drag between panes. */
+    private class Root extends FrameLayout {
         boolean released;
+        private float x0, y0, dx; private long t0; private int axis; // 0 undecided, 1 sideways, 2 up and down
         Root(Context c) { super(c); }
-        @Override public boolean dispatchTouchEvent(MotionEvent e) { return !released && super.dispatchTouchEvent(e); }
-        @Override public boolean onInterceptTouchEvent(MotionEvent e) { return released || super.onInterceptTouchEvent(e); }
+        @Override public boolean dispatchTouchEvent(MotionEvent e) { return !released && !paging && super.dispatchTouchEvent(e); }
+        @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+            if (released) return true;
+            if (!pager) return super.onInterceptTouchEvent(e);
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: x0 = e.getX(); y0 = e.getY(); axis = 0; dx = 0; break;
+                case MotionEvent.ACTION_MOVE:
+                    if (axis == 0) {
+                        float ax = Math.abs(e.getX() - x0), ay = Math.abs(e.getY() - y0);
+                        if (ax < 10 * dpr && ay < 10 * dpr) break;
+                        axis = ax > ay * 1.2f ? 1 : 2;
+                        if (axis == 1) { x0 = e.getX(); t0 = System.currentTimeMillis(); dragStart(); return true; }
+                    }
+                    break;
+                default: break;
+            }
+            return super.onInterceptTouchEvent(e);
+        }
+        @SuppressLint("ClickableViewAccessibility")
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            if (axis != 1) return super.onTouchEvent(e);
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_MOVE) { dx = e.getX() - x0; dragTo(dx); }
+            else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { axis = 0; dragEnd(dx, System.currentTimeMillis() - t0, a == MotionEvent.ACTION_CANCEL); }
+            return true;
+        }
+    }
+
+    private float width() { return root == null ? 0 : root.getWidth(); }
+    private void dragStart() {
+        hidePress();
+        if (slide != null) slide.cancel();
+        float y = (float) Math.max(paneTop - (scroll == null ? 0 : scroll.getScrollY() / dpr), paneBar) * dpr;
+        for (ImageView v : side) if (v != null) v.setTranslationY(y);
+    }
+    /** `dx` px: this pane and the ones beside it moved together (held back at the first and last). */
+    private void dragTo(float dx) {
+        ImageView to = dx < 0 ? side[1] : side[0];
+        float d = to == null || to.getDrawable() == null ? dx / 4 : dx, w = width();
+        if (scroll != null) scroll.setTranslationX(d);
+        if (side[0] != null) side[0].setTranslationX(d - w);
+        if (side[1] != null) side[1].setTranslationX(d + w);
+    }
+    private void dragEnd(float dx, long ms, boolean cancel) {
+        float w = width();
+        ImageView to = dx < 0 ? side[1] : side[0];
+        boolean fling = Math.abs(dx / dpr) / Math.max(1, ms) > 0.45f;
+        boolean go = !cancel && to != null && to.getDrawable() != null && (Math.abs(dx) > w * 0.22f || (fling && Math.abs(dx) > 30 * dpr));
+        float from = scroll == null ? 0 : scroll.getTranslationX(), end = go ? (dx < 0 ? -w : w) : 0;
+        if (go) paging = true;
+        slide = ValueAnimator.ofFloat(from, end);
+        slide.setDuration(go ? Math.round(Math.max(150, 300 * (1 - Math.abs(dx) / w))) : 240);
+        slide.setInterpolator(new PathInterpolator(.22f, .8f, .24f, 1f));
+        slide.addUpdateListener((an) -> {
+            float d = (float) an.getAnimatedValue();
+            if (scroll != null) scroll.setTranslationX(d);
+            if (side[0] != null) side[0].setTranslationX(d - w);
+            if (side[1] != null) side[1].setTranslationX(d + w);
+        });
+        if (go) slide.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator an) { JSObject o = new JSObject(); o.put("s", dx < 0 ? 1 : -1); notifyListeners("page", o); }
+        });
+        slide.start();
+    }
+
+    /** The panes beside this one (`sides`: s -1 left, 1 right, img or null when there is none) and where they stand. */
+    private void setSides(PluginCall call) {
+        JSObject pg = call.getObject("pager");
+        if (pg == null) return;
+        pager = pg.optBoolean("on");
+        paneTop = pg.optDouble("top", 0); paneBar = pg.optDouble("bar", 0);
+        final JSArray sides = call.getArray("sides");
+        if (sides == null) return;
+        final List<JSONObject> list = new ArrayList<>();
+        try { for (int i = 0; i < sides.length(); i++) list.add(sides.getJSONObject(i)); } catch (Exception ignored) { }
+        decoder.execute(() -> {
+            final Bitmap[] got = new Bitmap[2]; final boolean[] set = new boolean[2];
+            for (JSONObject o : list) {
+                int k = o.optInt("s") < 0 ? 0 : 1;
+                if (!o.has("img")) continue;
+                set[k] = true;
+                String img = o.isNull("img") ? "" : o.optString("img", "");
+                got[k] = img.isEmpty() ? null : decode(img);
+            }
+            main.post(() -> {
+                if (root == null) return;
+                for (int k = 0; k < 2; k++) {
+                    if (!set[k]) continue;
+                    if (side[k] == null) {
+                        side[k] = new ImageView(getContext());
+                        side[k].setScaleType(ImageView.ScaleType.FIT_START);
+                        side[k].setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                        side[k].setZ(1);
+                        root.addView(side[k], new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                        side[k].setTranslationX(k == 0 ? -root.getWidth() - 1e4f : root.getWidth() + 1e4f);
+                    }
+                    side[k].setImageBitmap(got[k]);
+                }
+            });
+        });
     }
 
     private WebView web() { return getBridge() == null ? null : getBridge().getWebView(); }
@@ -118,7 +228,11 @@ public class ScreenPlugin extends Plugin {
                     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(px(p.optDouble("w"), dpr), px(p.optDouble("h"), dpr));
                     lp.leftMargin = px(p.optDouble("x"), dpr); lp.topMargin = px(p.optDouble("y"), dpr);
                     v.setLayoutParams(lp);
+                    JSONArray st = p.optJSONArray("st");
+                    if (st != null && st.length() == 4) sticks.put(id, new double[] { st.optDouble(0), st.optDouble(1), st.optDouble(2), st.optDouble(3), p.optDouble("y"), p.optDouble("h") });
+                    else sticks.remove(id);
                 }
+                applySticks();
                 done.run();
             });
         });
@@ -183,6 +297,21 @@ public class ScreenPlugin extends Plugin {
         });
     }
 
+    /** Sticky blocks kept where CSS keeps them (CSS px): within their box, under `top` / above `bottom` of the screen. */
+    private void applySticks() {
+        if (scroll == null) return;
+        double sy = scroll.getScrollY() / dpr, vh = scroll.getHeight() / dpr;
+        for (Map.Entry<Integer, double[]> e : sticks.entrySet()) {
+            ImageView v = views.get(e.getKey());
+            if (v == null) continue;
+            double[] k = e.getValue();
+            double y = k[4], h = k[5];
+            if (k[0] >= 0) y = Math.max(y, Math.min(sy + k[0], k[3] - h));
+            if (k[1] >= 0) y = Math.min(y, Math.max(sy + vh - k[1] - h, k[2]));
+            v.setTranslationY((float) ((y - k[4]) * dpr));
+        }
+    }
+
     private void sendScroll(boolean now) {
         long t = System.currentTimeMillis();
         if (!now && t - lastSent < 100) return;
@@ -209,6 +338,7 @@ public class ScreenPlugin extends Plugin {
                 dpr = d; rtl = isRtl;
                 if (root != null && root.getParent() instanceof ViewGroup) ((ViewGroup) root.getParent()).removeView(root);
                 root = new Root(getContext());
+                side[0] = side[1] = null; paging = false; pager = false;
                 try { root.setBackgroundColor(Color.parseColor(bg)); } catch (Exception e) { root.setBackgroundColor(Color.BLACK); }
                 scroll = new ScrollView(getContext());
                 scroll.setVerticalScrollBarEnabled(false);
@@ -222,12 +352,13 @@ public class ScreenPlugin extends Plugin {
                 bar.setZ(4);
                 touches(content, false);
                 touches(bar, true);
-                scroll.setOnScrollChangeListener((v, sx, sy, ox, oy) -> { hidePress(); sendScroll(false); main.removeCallbacks(settled); main.postDelayed(settled, 140); });
+                scroll.setOnScrollChangeListener((v, sx, sy, ox, oy) -> { hidePress(); applySticks(); sendScroll(false); main.removeCallbacks(settled); main.postDelayed(settled, 140); });
                 // Views of an earlier show of this screen: their pictures are kept (`pics`), the views made again.
-                views.clear();
+                views.clear(); sticks.clear();
                 setTaps(tp);
                 ViewGroup.MarginLayoutParams lp = new ViewGroup.MarginLayoutParams(w.getWidth(), w.getHeight());
                 lp.leftMargin = w.getLeft(); lp.topMargin = w.getTop();
+                setSides(call);
                 place(parts, () -> {
                     if (root == null) { call.reject("gone"); return; }
                     parent.addView(root, parent.indexOfChild(w) + 1, lp);
@@ -254,12 +385,14 @@ public class ScreenPlugin extends Plugin {
                         ImageView v = views.remove(id);
                         if (v != null && v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
                         pics.remove(id);
+                        sticks.remove(id);
                     }
                 } catch (Exception ignored) { }
             }
             if (h != null) { ViewGroup.LayoutParams lp = content.getLayoutParams(); lp.height = px(h, dpr); content.setLayoutParams(lp); }
             if (top != null) { ViewGroup.LayoutParams lp = bar.getLayoutParams(); lp.height = px(top, dpr); bar.setLayoutParams(lp); }
             setTaps(tp);
+            setSides(call);
             place(parts, call::resolve);
         });
     }
@@ -282,8 +415,10 @@ public class ScreenPlugin extends Plugin {
             main.removeCallbacks(settled);
             hidePress();
             if (root != null && root.getParent() instanceof ViewGroup) ((ViewGroup) root.getParent()).removeView(root);
-            root = null; scroll = null; content = null; bar = null;
+            if (slide != null) slide.cancel();
+            root = null; scroll = null; content = null; bar = null; side[0] = side[1] = null; paging = false; pager = false;
             views.clear();
+            sticks.clear();
             if (forget) pics.clear();
             call.resolve();
         });
