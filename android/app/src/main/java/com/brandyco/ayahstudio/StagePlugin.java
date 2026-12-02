@@ -77,7 +77,7 @@ public class StagePlugin extends Plugin {
 
     @PluginMethod
     public void clear(PluginCall call) {
-        ui(call, (s, now) -> { s.figures.clear(); s.flames.clear(); s.sparks.clear(); s.lib.clear(); });
+        ui(call, (s, now) -> { s.figures.clear(); s.flames.clear(); s.sparks.clear(); s.flies.clear(); s.lib.clear(); });
     }
 
     @PluginMethod
@@ -212,6 +212,21 @@ public class StagePlugin extends Plugin {
         float ms = call.getFloat("ms", 0f);
         ui(call, (s, now) -> { StageFlame f = s.flames.get(id); if (f != null) { if (ms <= 0) s.flames.remove(id); else f.off(ms, now); } });
     }
+
+    /** The Light flying into the counter (celebrate.ts flyLight): from (x0, y0) to (x1, y1), CSS pixels of the page. */
+    @PluginMethod
+    public void fly(PluginCall call) {
+        float x0 = call.getFloat("x0", 0f), y0 = call.getFloat("y0", 0f), x1 = call.getFloat("x1", 0f), y1 = call.getFloat("y1", 0f);
+        float dpr = call.getFloat("dpr", 1f);
+        int n = Math.max(1, Math.min(40, call.getInt("n", 6)));
+        int core = col(call.getString("core")), mid = col(call.getString("mid")), edge = col(call.getString("edge"));
+        ui(call, (s, now) -> {
+            JSObject z = new JSObject(); z.put("x", 0); z.put("y", 0); z.put("w", 0); z.put("h", 0);
+            float[] p = place(s, z, dpr);
+            s.flies.add(new StageFly(x0, y0, x1, y1, n, core, mid, edge, p[0], p[1], dpr, now));
+        });
+    }
+    private static int col(String c) { try { return Color.parseColor(c == null ? "#ffffffff" : c); } catch (Exception e) { return Color.WHITE; } }
 
     /** The reward moments' particles (src/ui/sparks.ts): their box, colours (#aarrggbb) and whether light. */
     @PluginMethod

@@ -41,6 +41,8 @@ export interface StagePlugin {
   sparks(o: { id: number; rect: Rect; dpr: number; lite: boolean; colors: string[] }): Promise<void>;
   /** A burst (x, y in CSS px inside the box), motes on / off, or off (fading over `ms`). */
   sparksDo(o: { id: number; a: 'burst' | 'motes' | 'off'; x?: number; y?: number; n?: number; power?: number; on?: boolean; ms?: number }): Promise<void>;
+  /** The claimed Light flying into the counter (celebrate.ts flyLight), CSS pixels of the page, colours #aarrggbb. */
+  fly(o: { x0: number; y0: number; x1: number; y1: number; n: number; dpr: number; core: string; mid: string; edge: string }): Promise<void>;
   /** Keeps the live opening's pack (openingPack.ts). */
   saveOpening(o: { pack: string }): Promise<void>;
   /** The native frames since the last call (the smoothness meter). */

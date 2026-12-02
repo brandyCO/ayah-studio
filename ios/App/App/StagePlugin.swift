@@ -967,11 +967,65 @@ final class StageSparks {
     }
 }
 
+// ---------- the claimed Light flying into the counter (StageFly.java, celebrate.ts flyLight)
+final class StageFly {
+    private var sx: [CGFloat] = [], sy: [CGFloat] = [], mx: [CGFloat] = [], my: [CGFloat] = [], dur: [CGFloat] = [], size: [CGFloat] = []
+    private var done: [Bool] = []
+    private let x0, y0, x1, y1, ox, oy: CGFloat
+    private let t0: Double
+    private let spr: CGImage?
+    var bounds: CGRect
+
+    init(_ x0: CGFloat, _ y0: CGFloat, _ x1: CGFloat, _ y1: CGFloat, _ n: Int, core: CGColor, mid: CGColor, edge: CGColor, origin: CGPoint, view: CGRect, now: Double) {
+        self.x0 = x0; self.y0 = y0; self.x1 = x1; self.y1 = y1; ox = origin.x; oy = origin.y; t0 = now; bounds = view
+        for i in 0..<n {
+            let r = CGFloat(18 + (i % 4) * 10), a = CGFloat(i) * 2.4
+            let px = x0 + cos(a) * r, py = y0 + sin(a) * r
+            sx.append(px); sy.append(py)
+            mx.append((px + x1) / 2 + (i % 2 == 1 ? 60 : -60)); my.append(min(py, y1) - 40)
+            dur.append(CGFloat(820 + i * 45)); size.append(i == 0 ? 34 : 20); done.append(false)
+        }
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = false
+        spr = UIGraphicsImageRenderer(size: CGSize(width: 48, height: 48), format: f).image { ctx in
+            let cols = [core, mid.copy(alpha: 0.95) ?? mid, edge.copy(alpha: 0.35) ?? edge, edge.copy(alpha: 0) ?? edge] as CFArray
+            if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cols, locations: [0, 0.3, 0.65, 1]) {
+                ctx.cgContext.drawRadialGradient(g, startCenter: CGPoint(x: 24, y: 24), startRadius: 0, endCenter: CGPoint(x: 24, y: 24), endRadius: 24, options: [])
+            }
+        }.cgImage
+    }
+
+    private static func ease(_ t: CGFloat) -> CGFloat { t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2 }
+
+    /// Draws a frame; false once every dot has arrived.
+    func draw(_ c: CGContext, _ now: Double) -> Bool {
+        guard let spr = spr else { return false }
+        var left = 0
+        c.saveGState()
+        for i in 0..<sx.count where !done[i] {
+            let p = min(1, CGFloat(now - t0) / dur[i])
+            var x: CGFloat, y: CGFloat, s: CGFloat, o: CGFloat
+            if p < 0.25 { let k = StageFly.ease(p / 0.25); x = x0 + (sx[i] - x0) * k; y = y0 + (sy[i] - y0) * k; s = 0.3 + 0.9 * k; o = k }
+            else {
+                let k = StageFly.ease((p - 0.25) / 0.75), u = 1 - k
+                x = u * u * sx[i] + 2 * u * k * mx[i] + k * k * x1; y = u * u * sy[i] + 2 * u * k * my[i] + k * k * y1
+                s = 1.2 - 0.7 * k; o = 1 - 0.1 * k
+            }
+            let w = size[i] * s
+            c.setAlpha(max(0, min(1, o)))
+            c.draw(spr, in: CGRect(x: ox + x - w / 2, y: oy + y - w / 2, width: w, height: w))
+            if p >= 1 { done[i] = true } else { left += 1 }
+        }
+        c.restoreGState()
+        return left > 0
+    }
+}
+
 // ---------- the view: see-through, never touched, drawn only while something is on it
 final class StageView: UIView {
     var figures: [Int: StageBendy] = [:]
     var flames: [Int: StageFlame] = [:]
     var sparks: [Int: StageSparks] = [:]
+    var flies: [StageFly] = []
     var lib: [String: AnyObject] = [:]
     private var link: CADisplayLink?
     private var dirty = CGRect.null
@@ -1009,6 +1063,7 @@ final class StageView: UIView {
         for f in figures.values where f.placed { r = r.union(f.bounds) }
         for f in flames.values { r = r.union(f.bounds) }
         for f in sparks.values { r = r.union(f.bounds) }
+        for f in flies { r = r.union(f.bounds) }
         return r
     }
     private func invalidate() {
@@ -1040,6 +1095,7 @@ final class StageView: UIView {
             if f.draw(c, now) { more = true }
             if f.gone(now) { sparks.removeValue(forKey: id) }
         }
+        flies = flies.filter { f in let on = f.draw(c, now); if on { more = true }; return on }
         if !more { link?.isPaused = true; lastFrame = 0 }
     }
 }
@@ -1064,6 +1120,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "flameOff", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "sparks", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "sparksDo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "fly", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveOpening", returnType: CAPPluginReturnPromise),
     ]
@@ -1093,7 +1150,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         return CGRect(x: num(r["x"]) + o.x + inset.left, y: num(r["y"]) + o.y + inset.top, width: num(r["w"]), height: num(r["h"]))
     }
 
-    @objc func clear(_ call: CAPPluginCall) { ui(call) { s, _ in s.figures.removeAll(); s.flames.removeAll(); s.sparks.removeAll(); s.lib.removeAll() } }
+    @objc func clear(_ call: CAPPluginCall) { ui(call) { s, _ in s.figures.removeAll(); s.flames.removeAll(); s.sparks.removeAll(); s.flies.removeAll(); s.lib.removeAll() } }
 
     @objc func actor(_ call: CAPPluginCall) {
         let id = call.getInt("id") ?? 0, scope = call.getString("scope") ?? "", bold = call.getBool("bold") ?? false
@@ -1204,6 +1261,17 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         ui(call) { s, now in
             guard let f = s.flames[id] else { return }
             if ms <= 0 { s.flames.removeValue(forKey: id) } else { f.setOff(ms, now) }
+        }
+    }
+
+    /// The Light flying into the counter (celebrate.ts flyLight): from (x0, y0) to (x1, y1), CSS pixels of the page.
+    @objc func fly(_ call: CAPPluginCall) {
+        let g = { (k: String) in CGFloat(call.getDouble(k) ?? 0) }
+        let x0 = g("x0"), y0 = g("y0"), x1 = g("x1"), y1 = g("y1"), n = max(1, min(40, call.getInt("n") ?? 6))
+        let core = stageColor(call.getString("core"), .white), mid = stageColor(call.getString("mid"), .white), edge = stageColor(call.getString("edge"), .white)
+        ui(call) { s, now in
+            let o = self.place(s, ["x": 0, "y": 0, "w": 0, "h": 0])
+            s.flies.append(StageFly(x0, y0, x1, y1, n, core: core, mid: mid, edge: edge, origin: o.origin, view: s.bounds, now: now))
         }
     }
 

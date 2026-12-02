@@ -20,6 +20,7 @@ public class StageView extends View {
     final Map<Integer, StageBendy> figures = new LinkedHashMap<>();
     final Map<Integer, StageFlame> flames = new LinkedHashMap<>();
     final Map<Integer, StageSparks> sparks = new LinkedHashMap<>();
+    final java.util.List<StageFly> flies = new java.util.ArrayList<>();
     /** Pictures and feelings by "scope|key": shared by every character of one look and size (stageActor.ts). */
     final Map<String, Object> lib = new java.util.HashMap<>();
 
@@ -67,6 +68,7 @@ public class StageView extends View {
             if (f.draw(c, now)) more = true;
             if (f.gone(now)) it.remove();
         }
+        for (Iterator<StageFly> it = flies.iterator(); it.hasNext(); ) { if (it.next().draw(c, now)) more = true; else it.remove(); }
         if (more) { last = now; postInvalidateOnAnimation(); } else last = 0;
     }
 }

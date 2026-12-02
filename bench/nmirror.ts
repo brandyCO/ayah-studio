@@ -110,7 +110,25 @@ const sparkLayers = new Map<number, { c: HTMLCanvasElement; e: ReturnType<typeof
     if (o.a === 'play') { const t = lib.get(f.o.scope + '|t|' + o.key) as J | undefined; if (t) { f.cur = t; f.curAt = now; } }
     else if (o.a === 'face') { f.faceO = o.key || null; f.faceTill = now + (o.ms ?? 1600); }
   } else if (k === 'hide') figures.delete(o.id);
-  else if (k === 'sparks') {
+  else if (k === 'fly') {
+    // The flying Light (StageFly): the same dots drawn on a canvas over the page for the check.
+    const c = document.createElement('canvas'); c.width = innerWidth; c.height = innerHeight;
+    c.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483647';
+    cv.parentElement!.append(c); const g = c.getContext('2d')!; const t0 = performance.now();
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+    const f = () => {
+      g.clearRect(0, 0, c.width, c.height); let left = 0;
+      for (let i = 0; i < o.n; i++) {
+        const r = 18 + (i % 4) * 10, sx = o.x0 + Math.cos(i * 2.4) * r, sy = o.y0 + Math.sin(i * 2.4) * r;
+        const mx = (sx + o.x1) / 2 + (i % 2 ? 60 : -60), my = Math.min(sy, o.y1) - 40, p = Math.min(1, (performance.now() - t0) / (820 + i * 45));
+        let x, y; if (p < 0.25) { const k2 = ease(p / 0.25); x = o.x0 + (sx - o.x0) * k2; y = o.y0 + (sy - o.y0) * k2; }
+        else { const k2 = ease((p - 0.25) / 0.75), u = 1 - k2; x = u * u * sx + 2 * u * k2 * mx + k2 * k2 * o.x1; y = u * u * sy + 2 * u * k2 * my + k2 * k2 * o.y1; }
+        if (p < 1) { left++; g.fillStyle = '#' + o.mid.slice(3); g.beginPath(); g.arc(x, y, i ? 7 : 11, 0, 7); g.fill(); }
+      }
+      if (left) requestAnimationFrame(f); else c.remove();
+    };
+    requestAnimationFrame(f); calls.push('fly');
+  } else if (k === 'sparks') {
     // The native particles (StageSparks): the same engine on a canvas over the box, in the mirror's layer.
     const c = document.createElement('canvas');
     c.style.cssText = `position:fixed;left:${o.rect.x}px;top:${o.rect.y}px;width:${o.rect.w}px;height:${o.rect.h}px;pointer-events:none;z-index:2147483647`;
