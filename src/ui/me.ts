@@ -439,7 +439,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     let seen = '';
     try { seen = localStorage.getItem('flameSeen') ?? ''; } catch { /* ignore */ }
     if (seen === dayKey()) return;
-    if (document.querySelector('dialog[open], .cel')) return;
+    if (document.querySelector('dialog[open], .cel') || document.body.classList.contains('guiding')) return; // never over the tour
     try { localStorage.setItem('flameSeen', dayKey()); } catch { /* ignore */ }
     streakPlaying = true;
     const week = s.week.map((w) => ({ ...w, label: dayFmt.format(parse(w.day)) }));
@@ -1634,7 +1634,10 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         if (ok) { profFailed = false; return; }
         if (attempt < 3 && navigator.onLine !== false) { profT = window.setTimeout(() => mountProf(attempt + 1), [1200, 3000, 6000][attempt]); return; }
         profFailed = true;
-        if (!profHost.contains(hero)) profHost.replaceChildren(...local());
+        // Not in Ranks yet (a new account, a reinstall before the first report) or offline: the same profile page from
+        // what this phone holds (character, room, badges), never the old character card (Marwan 2026-12-02).
+        void import('./friends').then((m) => { if (mine === profTry && profHost.isConnected) m.mountGuestProfile(profHost, [inboxBell(), gear()], guestStats(), true); })
+          .catch(() => { if (!profHost.contains(hero)) profHost.replaceChildren(...local()); });
       });
     };
     const onArrived = () => { if (!account() || !profHost.querySelector('.fr-inline')) mountProf(); };
