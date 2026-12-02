@@ -110,6 +110,7 @@ interface B { el: HTMLElement; pin: boolean; x: number; y: number; w: number; h:
  *  backdrop, what is in it as blocks over it, so a change redraws one card, not the page. */
 /** Rows that scroll sideways (chips) found by the last `blocksOf`: each drawn whole, scrolled by the phone. */
 let found: HTMLElement[] = [];
+let more = false; // blocks left for the next round (`build`)
 /** A screen that scrolls itself (a full-screen dialog: the shop) rather than the window. */
 const boxOf = (s?: HTMLElement | null) => (s instanceof HTMLDialogElement ? s : null);
 const sY = () => { const b = boxOf(run?.screen); return b ? b.scrollTop : scrollY; };
@@ -213,7 +214,7 @@ async function build(first: boolean) {
   const list = blocksOf(s);
   r.h = hOf(s);
   const lk = look();
-  const todo: B[] = [];
+  let todo: B[] = [];
   const parts: Part[] = [];
   const live = new Set<number>();
   const sigOf = (b: B) => `${hash(b.back ? (b.el.cloneNode(false) as Element).outerHTML : b.el.outerHTML)}|${b.x}|${b.w}|${b.h}|${lk}`;
@@ -224,6 +225,14 @@ async function build(first: boolean) {
     const k = r.kept.get(id);
     if (k && k.sig === sigs.get(b)) { if (k.y !== b.y || first) { const pad = b.pin ? 0 : PAD; parts.push({ id, x: 0, y: b.y - pad, w: innerWidth, h: b.h + pad * 2, pin: b.pin, z: zOf(b), st: stOf(b, pad) }); } k.y = b.y; continue; }
     todo.push(b);
+  }
+  // A long screen with much to draw (the whole shop): what is in view and a screen round it first, the phone shows it,
+  // the rest follows in the next round under the phone's view.
+  more = false;
+  if (todo.length > 8) {
+    const y = sY(), a = y - innerHeight, z = y + innerHeight * 2;
+    const near = todo.filter((b) => b.pin || (b.y + b.h > a && b.y < z));
+    if (near.length < todo.length) { todo = near; more = true; }
   }
   if (todo.length) {
     const lives = [...s.querySelectorAll<HTMLElement>(LIVE), ...found];
@@ -422,6 +431,7 @@ async function settle() {
       document.documentElement.classList.add('nscr');
     } else await send('update', { h: d.h, top: d.top, parts: d.parts, gone: d.gone, taps: d.taps, pager: d.pager, sides: d.sides });
     fails = 0;
+    if (more) { more = false; dirty = true; later(60); }
   } catch (e) { failed(e); await giveBack(); } finally { working = false; }
 }
 /** A screen painted with a top-to-bottom linear gradient (rgb stops, % or none): what the phone paints behind the
