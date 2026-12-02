@@ -1,0 +1,37 @@
+# One-off (owner OK 2026-12-02): sizes only of synced data per account, to rebuild the sign-in crash. No contents, ids or emails.
+name: Sync size probe
+on:
+  push:
+    branches: [claude/sync-size-probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      SB_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: jposubjybzstfmnngews
+    steps:
+      - name: Sizes
+        run: |
+          q() { jq -n --arg q "$1" '{query:$q}' | curl -sf -X POST -H "Authorization: Bearer $SB_TOKEN" -H 'Content-Type: application/json' -d @- "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" | jq -c '.[]'; }
+          echo "== top accounts"
+          q "with u as (select user_id, count(*) n, count(distinct device_id) devs, sum(length(data::text)) b, max(length(data::text)) mx,
+              sum(length(data::text)) filter (where kind='state' and (id like 'journey:%' or id like 'jm:%')) jb,
+              count(*) filter (where kind='state' and id like 'journey:%') jdevs,
+              sum(length(data::text)) filter (where kind='state' and id like 'kv:%') kvb,
+              count(*) filter (where kind='state' and id like 'kv:%') kvn,
+              sum(length(data::text)) filter (where id like 'log%' or id like 'readlog%') lb,
+              max(updated_at) last from public.user_docs where not deleted group by user_id)
+            select row_number() over (order by b desc) rank, n rows, devs, jdevs journey_devices, round(b/1e6,2) mb, round(mx/1e3) max_row_kb,
+              round(coalesce(jb,0)/1e6,2) journey_mb, kvn kv_rows, round(coalesce(kvb,0)/1e6,2) kv_mb, round(coalesce(lb,0)/1e6,2) log_mb, last
+            from u order by b desc limit 8"
+          echo "== biggest account: rows by id pattern"
+          q "with t as (select user_id from public.user_docs where not deleted group by user_id order by sum(length(data::text)) desc limit 1)
+            select kind, regexp_replace(id, ':[^:]*\$', ':*') pat, count(*) n, round(sum(length(data::text))/1e3) kb, round(max(length(data::text))/1e3) max_kb
+            from public.user_docs d join t using (user_id) where not deleted group by 1,2 order by kb desc limit 25"
+          echo "== biggest account: per device"
+          q "with t as (select user_id from public.user_docs where not deleted group by user_id order by sum(length(data::text)) desc limit 1)
+            select row_number() over (order by sum(length(data::text)) desc) dev, count(*) n, round(sum(length(data::text))/1e3) kb, min(updated_at) first, max(updated_at) last
+            from public.user_docs d join t using (user_id) where not deleted group by device_id order by kb desc limit 40"
+          echo "== biggest kv keys (names only)"
+          q "with t as (select user_id from public.user_docs where not deleted group by user_id order by sum(length(data::text)) desc limit 1)
+            select id, round(length(data::text)/1e3) kb from public.user_docs d join t using (user_id) where not deleted order by length(data::text) desc limit 15"
