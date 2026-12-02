@@ -54,8 +54,14 @@ jobs:
             adb shell monkey -p com.brandyco.ayahstudio -c android.intent.category.LAUNCHER 1
             sleep 40
             node scripts/course-check.mjs rec
-      - uses: actions/upload-artifact@v4
+      - name: Push the screens
         if: always()
-        with:
-          name: course-check
-          path: rec
+        run: |
+          [ -d rec ] || exit 0
+          git config user.name "course-check"
+          git config user.email "course-check@users.noreply.github.com"
+          git checkout --orphan course-check-rec
+          git rm -rqf --cached .
+          git add -f rec
+          git commit -qm "Course check screens ${GITHUB_SHA::8}"
+          git push -qf origin HEAD:refs/heads/course-check-rec

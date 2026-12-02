@@ -58,7 +58,7 @@ await step('learn memorise', "location.hash = '#/learn'", 8000);
 await step('tap course chip', "(() => { const c = document.querySelector('.cp-chip'); if (c) c.click(); return 'chip ' + !!c; })()", 8000);
 await step('back', 'history.back()', 6000);
 await step('picker by address', "location.hash = '#/learn/courses'", 8000);
-await step('pick understand', "(() => { localStorage.setItem('courseNow','understand'); location.hash = '#/learn'; })()", 10000);
+await step('pick understand', "(() => { localStorage.setItem('courseNow','understand'); dispatchEvent(new Event('course-changed')); location.hash = '#/learn'; })()", 10000);
 await step('picker from course path', "location.hash = '#/learn/courses'", 8000);
 try { fs.writeFileSync(`${OUT}/logcat.txt`, sh('adb logcat -d | grep -iE "Capacitor|NativeUi|chromium|AndroidRuntime|FATAL|Exception" | tail -600')); } catch { /* none */ }
 process.exit(0);
