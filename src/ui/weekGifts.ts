@@ -255,32 +255,38 @@ export function weekGiftCard(): HTMLElement | '' {
     v.ready ? h('span', { class: 'gw-claim' }, fe('wg.claim')) : icon('right', 18));
 }
 
-/** Signed in: resolves once this launch's sync round has finished (ok, failed or offline); at most 20 s. */
-function afterSync(): Promise<void> {
-  if (!account()) return Promise.resolve();
+// True once this launch's sync has finished a round (Marwan 2026-12-02: "he don't get the popup until syncing"). An
+// error, no connection or a sync still running after a minute gives false: no popup this time, it is tried again when
+// the app comes back (rewards.ts), never shown on a phone that has not caught up with the account.
+function afterSync(): Promise<boolean> {
+  if (!account()) return Promise.resolve(false);
   return new Promise((res) => {
-    let stop: (() => void) | null = null;
-    const done = () => { clearTimeout(t); queueMicrotask(() => stop?.()); res(); };
-    const t = setTimeout(done, 20e3);
-    stop = onSyncStatus((st) => { if (st.state === 'ok' || st.state === 'error' || st.state === 'offline') done(); });
+    let stop: (() => void) | null = null, over = false;
+    const done = (ok: boolean) => { if (over) return; over = true; clearTimeout(t); queueMicrotask(() => stop?.()); res(ok); };
+    const t = setTimeout(() => done(false), 60e3);
+    stop = onSyncStatus((st) => { if (st.state === 'ok') done(true); else if (st.state === 'error' || st.state === 'offline') done(false); });
   });
 }
 
 /** When the app opens (and on each return, once a day at most per launch): the calendar, while today's gift waits.
  *  Never in the app's first seconds (Marwan 2026-11-30): signed in it waits until this launch's sync has finished
  *  and the account's calendar has been read (another phone may have taken today's tile), then for a quiet moment. */
+const guideOwed = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
 let shownDay = '';
 let waiting = false;
 export function maybeWeekGifts(tries = 4) {
-  // Only once signed in (owner 2026-12-01): a guest finishes onboarding and the tour first, then signs in.
-  if (waiting || !account()) return;
+  // Only once signed in (owner 2026-12-01): a guest finishes onboarding and the tour first, then signs in. Never while
+  // the guided tour after onboarding is still owed (owner 2026-12-02: onboarding first, then the guide, then popups,
+  // which gives the phone that time to download; guide.ts asks again when it ends).
+  if (waiting || !account() || guideOwed()) return;
   const day = new Date().toDateString();
   if (shownDay === day) return;
   waiting = true;
-  void afterSync().then(async () => {
+  void afterSync().then(async (synced) => {
+    if (!synced) { waiting = false; return; }
     if (account() && !(await import('../together/weekGiftAccount').then((m) => m.pullAccountGifts()))) { waiting = false; return; }
     waiting = false;
-    if (!giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day) return;
+    if (guideOwed() || !giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day) return;
     const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul, .gd');
     if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
     shownDay = day;
