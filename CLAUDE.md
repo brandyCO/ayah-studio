@@ -2839,7 +2839,7 @@ duas/reflections section in Me.
       read from a hidden web moment, and has no web fallback (the web moment stays for web / PWA). Done: badges, lantern and star
       (`src/native/moments/badgeScene.ts`: tier stages, tier-up shatter, shine masked by the badge's shape — `mk` layers), chests
       (`moments/chestScene.ts`: celebrate.css layout as numbers, chest.ts's SVG layers, prizes drawn from their own SVG);
-      shared drawing in `moments/draw.ts`. Then the streak (`moments/streakScene.ts`) and the power-up / level up (`moments/powerScene.ts`). Still on the converter: hifz, icon, flame, rank, welcome, gift, unlock
+      shared drawing in `moments/draw.ts`. Then the streak (`moments/streakScene.ts`) and the power-up / level up (`moments/powerScene.ts`). Then every other moment: hifz tier-ups, app icons and flames (`moments/badgeScene.ts`), the Monday reveal and overtake (`moments/rankScene.ts`), gift opening (`moments/giftScene.ts`; pieces as data, framed avatars drawn from the frame's pieces, `framedAvatar()`), the unlock moments (`moments/unlockScene.ts`, the piece's drawings as SVG strings from `unlockArt()`) and the league welcome (`moments/welcomeScene.ts`). The converter (`momentCelebrate.ts` and the `moment*.ts` readers) is gone; a moment the phone cannot play shows nothing there. Bench `bench/nwelcome.html`, `bench/nmoment.html?k=shop|room|wardrobe`
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").

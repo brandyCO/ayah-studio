@@ -6,6 +6,10 @@ name: Launch check
 on:
   # Manual only (owner 2026-11-16: the repo is private, no run without his OK).
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'launch = record cold starts; screens = open every main screen and log its console'
+        default: launch
 
 permissions:
   contents: write
@@ -45,7 +49,7 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/launch-record.sh android/app/build/outputs/apk/debug/app-debug.apk rec
+          script: bash scripts/${{ inputs.mode == 'screens' && 'screen-check' || 'launch-record' }}.sh android/app/build/outputs/apk/debug/app-debug.apk rec
       - name: Push the recordings
         if: always()
         run: |

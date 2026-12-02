@@ -5,6 +5,7 @@
 //  - The weekly rival (opt-in) lives on Ranks: a player of your tier who does about as much as you, the week's XP +
 //    dhikr / adhkar points under a pace limit + two duel quests a day, the same for both. Never on Me (owner: Me is full).
 import { account } from '../cloud/auth';
+import { kitOn } from '../native';
 import { icon } from './icons';
 import { clt, type ChallengeKey } from '../i18n/challenges';
 import {
@@ -43,6 +44,7 @@ export const TEAM_GOAL: Record<ChallengeKind, number> = { read: 1400, pages: 70,
 
 /** "Challenge Yusuf": a race or a team quest, then the good deed; it is sent straight to them. */
 export function openChallengePicker(friend: { pid: string; name: string }, after?: () => void) {
+  if (kitOn()) { void import('../native/screens/social').then((m) => m.challengePickerNative(friend, after)); return; }
   let team = false;
   const sub = h('p', { class: 'muted small' });
   const kinds = h('div', { class: 'cl-kinds' });
@@ -164,18 +166,18 @@ export async function challengesPanel(repaint: () => void, fresh = false, kept =
 /** Something waits on the Challenges tab (an answer to give or a chest), from the answers kept on this device. */
 export const challengesWaiting = (list: Challenge[]) => list.some((c) => c.incoming || (c.over && !c.claimed && c.start));
 
-const questText = (q: DuelQuest) => clt(q.kind === 'adhkar' && q.target > 1 ? 'du.q.adhkar2' : `du.q.${q.kind}` as ChallengeKey, { n: q.target });
-const QUEST_IC: Record<DuelQuest['kind'], string> = { pages: 'book', listen: 'listen', lessons: 'sprout', adhkar: 'sun', dhikr: 'beads' };
+export const questText = (q: DuelQuest) => clt(q.kind === 'adhkar' && q.target > 1 ? 'du.q.adhkar2' : `du.q.${q.kind}` as ChallengeKey, { n: q.target });
+export const QUEST_IC: Record<DuelQuest['kind'], string> = { pages: 'book', listen: 'listen', lessons: 'sprout', adhkar: 'sun', dhikr: 'beads' };
 
 /** Where each duel quest is done: the mushaf, listening, Learn, the adhkar of this time of day, the tasbih. */
-function goDo(kind: DuelQuest['kind']) {
+export function goDo(kind: DuelQuest['kind']) {
   if (kind === 'lessons') { location.hash = '#/learn'; return; }
   if (kind === 'dhikr') { void import('./tasbih').then((m) => m.openTasbih()); return; }
   if (kind === 'adhkar') { void import('./dayLanterns').then((m) => m.openNextMoment()); return; }
   void import('./tabs').then((m) => m.goMushaf(kind === 'listen' ? 'listen' : undefined));
 }
 
-const clock = (ms: number, days = false) => {
+export const clock = (ms: number, days = false) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   const d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
   const c = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
@@ -215,6 +217,7 @@ export async function duelBadge(filled = false): Promise<HTMLElement> {
 /** The weekly rival, full screen (owner 2026-11-12): both characters walk in and face off in a burst of light,
  *  settle, then the scores, today's two duel quests (each opens where it is done) and the countdowns with seconds. */
 export async function openDuel(onChange?: () => void): Promise<void> {
+  if (kitOn()) { void import('../native/screens/duel').then((m) => m.openDuelNative(onChange)); return; }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const { actor } = await import('./actor');
   const page = h('dialog', { class: `du-page${still ? ' still' : ''}`, 'data-nt': 'push', 'aria-label': clt('du.title') });

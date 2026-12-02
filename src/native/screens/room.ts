@@ -149,3 +149,26 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
       tx(`${nwt('nw.tryHint')} ${rt('rs.sub')}`, 12, L.muted));
   }, () => { if (roomTrying()) { setRoomTry(null); repaint(); } });
 }
+
+/** A friend's room, view only: their room as one picture, their character seated in it (a tap: a small hop). */
+export function openVisitNative(v: import('../../ui/room').Visit & { name: string | null }) {
+  haptic(6);
+  void import('./overlay').then(({ overlay }) => overlay('visit', async (tp, L, close) => {
+    const { roomPicture } = await import('../../ui/room');
+    const backK = await iconArt('back', 24, L.text);
+    const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
+      iconBtn(backK, tp.on(() => { haptic(6); close(); }), mpt('mp.back')),
+      tx(rt('room.visit', { name: v.name ?? '' }), 22, L.text, { wt: 900, grow: 1, ln: 1 }));
+    const W = Math.min(innerWidth, 720), H = Math.round(W * 0.625);
+    let parts: ReturnType<typeof roomPicture> = null;
+    const k = await drawn(`visit:${W}:${JSON.stringify([v.figure, v.room, v.badges, v.best, new Date().getHours(), themeId()])}`,
+      () => { parts = roomPicture(W, v); return parts?.scene ?? document.createElement('div'); }, W, H);
+    parts ??= roomPicture(W, v);
+    const p = parts as ReturnType<typeof roomPicture>;
+    const sitW = Math.round(W * 0.23), sitH = Math.round(sitW * 1.31);
+    const room = colN({ w: W, h: H, self: 'c', rtl: false },
+      img(k, W, H),
+      p ? colN({ abs: [null, null, Math.round(H * 0.15), Math.round(W * 0.29)], w: sitW, h: sitH, tap: tp.on(() => haptic(6)) }, tp.actor('rv-them', p.sit, sitW, sitH)) : null);
+    return { top, body: colN({ p: [0, 0, 120, 0], gap: 14 }, room, tx(rt('room.visitSub'), 13, L.muted, { ta: 'c', p: [0, 16, 0, 16] })) };
+  }));
+}

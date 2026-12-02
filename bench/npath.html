@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native learn path</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- The Memorise path laid out by the phone's stand-in (bench/nui-mock.ts) -->
+<body><div id="app"></div><script type="module">
+globalThis.__nuiLog = []; await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito');
+const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
+await initI18n?.();
+const root = document.getElementById('app');
+await (await import('/src/native/screens/learnPath.ts')).mount(root);
+window.__ready = true;
+</script>

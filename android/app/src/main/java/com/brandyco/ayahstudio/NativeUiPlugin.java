@@ -83,13 +83,17 @@ public class NativeUiPlugin extends Plugin {
     @PluginMethod public void font(PluginCall call) {
         final String name = call.getString("name"), data = call.getString("data");
         if (name == null || data == null) { call.reject("no font"); return; }
-        new Thread(() -> { NativeUi.font(getContext(), name, data); call.resolve(); }).start();
+        new Thread(() -> { try { NativeUi.font(getContext(), name, data); call.resolve(); } catch (Throwable e) { call.reject("font " + e); } }).start();
     }
 
     @PluginMethod public void art(PluginCall call) {
         final String key = call.getString("key"), png = call.getString("png");
         if (key == null || png == null) { call.reject("no art"); return; }
-        new Thread(() -> { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); }).start();
+        new Thread(() -> {
+            // Never left unanswered (an OutOfMemoryError is not an Exception): a screen waits for this answer.
+            try { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); }
+            catch (Throwable e) { call.reject("art " + e); }
+        }).start();
     }
     /** Art that arrived after a tree was drawn: drawn again. */
     private void refresh() { main.post(() -> { for (Surf s : surfs.values()) for (View v : new View[] { s.body, s.top, s.dock }) if (v != null) v.invalidate(); }); }

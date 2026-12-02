@@ -3,7 +3,7 @@
 // friends at once. Two friends keep a friend streak (the days in a row both earned points, counted by the server). While
 // both have earned points today their characters stand on fire together, and on 7 / 30 / 100 / 365 days they power up
 // together full screen (powerUp.ts). Simple on purpose: no explaining needed beyond one line.
-import { hasPlugin } from '../native';
+import { hasPlugin, kitOn } from '../native';
 import { mover } from '../native/moveHook';
 import { coverWhileOpen } from './coverPage';
 import { account } from '../cloud/auth';
@@ -432,6 +432,7 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
 }
 /** Followers or Following of a player: a sheet of rows (tap → that profile), with Follow / Remove on your own. */
 export function openFollowList(pid: string, kind: 'followers' | 'following', name: string, onChange: () => void) {
+  if (kitOn()) { void import('../native/screens/social').then((m) => m.followListNative(pid, kind, name, onChange)); return; }
   const box = h('div', { class: 'fr-follow-list' }, skeletonRows(4, true));
   const d = sheet(kind === 'followers' ? ft('fr.followers') : ft('fr.followingN'), box);
   void followList(pid, kind).then((rows) => {
