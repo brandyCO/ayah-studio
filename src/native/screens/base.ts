@@ -150,15 +150,22 @@ function report(sid: string, kind: 'slow' | 'failed', e?: unknown) {
  * A screen of the phone's own: `build` writes its tree from the app's state; it is shown while `root` (the route's empty
  * screen element) is the screen shown, and painted again on the app's `events`.
  */
+/** A full-screen kit surface over the others (the tasbih counter): screens under it hold their repaints until it goes. */
+let coverBy: string | null = null;
+export function coverKit(sid: string | null) {
+  coverBy = sid;
+  if (!sid) window.dispatchEvent(new Event('kit-uncovered'));
+}
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
-  let hadFields = false;
+  let hadFields = false, held = false;
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '';
   const actors = new Map<string, StageActor & { code?: string }>();
   const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
   async function paint() {
     if (gone) return;
     if (building) { again = true; return; }
+    if (coverBy && coverBy !== sid && shown) { held = true; return; }
     building = true;
     try {
       if (away()) { if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
@@ -206,6 +213,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   let timer = 0;
   const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void paint(), 60); };
   for (const e of events) window.addEventListener(e, soon);
+  const uncovered = () => { if (held) { held = false; soon(); } };
+  window.addEventListener('kit-uncovered', uncovered);
   root.addEventListener('screen-shown', soon);
   root.addEventListener('screen-hidden', soon);
   const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -227,6 +236,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       gone = true;
       clearTimeout(timer);
       for (const e of events) window.removeEventListener(e, soon);
+      window.removeEventListener('kit-uncovered', uncovered);
       mq.removeEventListener('change', soon);
       off?.remove();
       offF?.remove();
