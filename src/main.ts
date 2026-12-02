@@ -117,13 +117,14 @@ const OWN = { own: '.fg-actor', quiet: '.fg-actor, .fg-lay, .flame, .chest, .spa
 let nativeOff: (() => void) | null = null;
 // Screens laid out by the phone from the app's own data (docs/native.md): the router builds no web screen for them.
 const KIT = () => hasPlugin('NativeUi') || !!(globalThis as { __nui?: unknown }).__nui;
-const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement): () => void }>> = {
+const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: string): () => void }>> = {
   goals: () => import('./native/screens/goals'),
   me: () => import('./native/screens/profile'),
   news: () => import('./native/screens/news'),
   notifications: () => import('./native/screens/notifications'),
   ranks: () => import('./native/screens/ranks'),
-  ...Object.fromEntries(['streak', 'level'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
+  'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
+  ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
 const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
@@ -266,7 +267,9 @@ async function route() {
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
       const bm = !a ? builder('me') : !b ? builder(`me:${a}`) : undefined;
-      if (bm) c = (await bm()).mount(screen);
+      const bs = a === 'settings' ? builder('me:settings') : undefined;
+      if (bs) c = (await bs()).mount(screen, b);
+      else if (bm) c = (await bm()).mount(screen);
       else if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
       else c = a === 'settings' ? showMeSettings(screen, b) : await showMe(screen, a);
     } else if (view === 'goals') {
