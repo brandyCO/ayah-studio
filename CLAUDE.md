@@ -2835,6 +2835,11 @@ duas/reflections section in Me.
       keyframes and its parts shot as pictures, so badges, lantern, star, rosette, Khatm, flame, hifz tier-ups with the old badge
       shattering and app icons play as built) run as native scenes; the web moment stays the fallback. Bench
       `bench/nmoment.html`, `bench/unlock.html?cel=medal:4|khatm|flame:1|hifz:3:1|icon:3…`
+      **Built from their data** (owner rule 2026-12-02, docs/native.md): on the phone a moment is a scene made from its data, never
+      read from a hidden web moment, and has no web fallback (the web moment stays for web / PWA). Done: badges, lantern and star
+      (`src/native/moments/badgeScene.ts`: tier stages, tier-up shatter, shine masked by the badge's shape — `mk` layers), chests
+      (`moments/chestScene.ts`: celebrate.css layout as numbers, chest.ts's SVG layers, prizes drawn from their own SVG);
+      shared drawing in `moments/draw.ts`. Still on the converter: hifz, icon, flame, streak, power-up, rank, welcome, gift, unlock
 
 ### Phase 9 — Learn: the juz gardens (owner request 2026-11-02)
 Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the juz gardens").

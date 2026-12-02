@@ -5,7 +5,13 @@
 //   #/learn/review          teachers label the harakat clips learners shared
 //   #/learn/c/C/U/N         a course lesson (courseLesson.ts); #/learn itself shows the course picked (courses.ts)
 //   #/learn/c/C/U/guide     a unit's Guidebook   #/learn/c/C/topics  every unit of a course (courseScreens.ts)
+//   #/learn/courses         the course picker built by the phone (the web opens it as a sheet)
 export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?: string, d?: string): Promise<() => void> {
+  if (a === 'courses') {
+    if ((await import('../native/courseUi')).coursesNative()) return (await import('../native/screens/coursePath')).mountPicker(screen);
+    location.replace('#/learn');
+    return () => {};
+  }
   if (a === 'c' && b && c === 'topics') return (await import('./courseScreens')).showCourseTopics(screen, b as never);
   if (a === 'c' && b && c && d === 'guide') return (await import('./courseScreens')).showCourseGuide(screen, b as never, c);
   if (a === 'c' && b && c) return (await import('./courseLesson')).showCourseLesson(screen, b, c, d ?? '0');

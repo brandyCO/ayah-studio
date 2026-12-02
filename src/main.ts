@@ -128,8 +128,11 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement): () => v
 const builder = (k: string) => (KIT() ? BUILDERS[k] : undefined);
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
 if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('./native/dialogNative').then((m) => m.watchDialogs());
+/** A course's path (Learn when the course picked is not Memorise) is built by the phone itself (native/screens/coursePath.ts). */
+const coursePath = () => { try { return (localStorage.getItem('courseNow') ?? 'memorise') !== 'memorise'; } catch { return false; } };
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
   if (builder(key)) return;
+  if (key === 'learn' && KIT() && coursePath()) return;
   if (!(NATIVE_SCREENS.has(key) || key.startsWith('me:')) || !(hasPlugin('Screen') || hasPlugin('NativeUi') || (globalThis as { __screen?: unknown; __nui?: unknown }).__screen || (globalThis as { __nui?: unknown }).__nui)) return;
   // Built by the phone itself (nativeUi, the Duolingo way): no pictures of the page.
   if (key === 'ranks' && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) return;
@@ -292,7 +295,7 @@ async function route() {
     if (!screen.classList.contains('screen-mushaf')) document.getElementById('prepaint')?.remove();
     if (id === routeId) {
       cleanup = c;
-      const nk = !a && view === 'learn' && hasPlugin('NativeUi') && (localStorage.getItem('courseNow') ?? 'memorise') !== 'memorise' ? '' : !a ? view : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
+      const nk = !a ? view : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
       if (nk) nativeScreenFor(screen, nk, id);
     }
     else { c(); if (shownTab === tabKey) shownTab = ''; }

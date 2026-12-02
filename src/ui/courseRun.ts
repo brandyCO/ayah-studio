@@ -1,0 +1,316 @@
+// A course lesson's engine (#/learn/c/{course}/{unit}/{n}): Duolingo's rhythm with our own sourced questions (courseCards.ts).
+//   n = 0 … UNIT_ROUNDS - 1   coin ⌊n / ROUNDS⌋, round n % ROUNDS (each round harder, earlier coins mixed back in)
+//   n = UNIT_ROUNDS            the unit review: every item of the unit
+//   n = 'jump' / 'cp' / 'unlock'  a test: skip to this level / the level's checkpoint / open one unit (no lamps; 3 mistakes allowed)
+// A wrong answer dims a lamp, shows the right answer and comes back once at the end; the item is kept as weak and asked
+// again in the next lessons. The state lives here; the web (courseLesson.ts) and the phone (native/courseLessonNative.ts)
+// only draw it and call its actions.
+import { COINS, ROUNDS, UNIT_ROUNDS, addRound, courseMap, isTopic, hadithUnit, prefetchAfter, type CourseId, type CourseMap, type Hadith, type Unit } from '../data/courses';
+import { addFlawless, addLesson, claimGoal } from '../data/journey';
+import { dimLamp, lamps } from '../data/learnLamps';
+import { loadMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
+import { DEFAULT_RECITER, everyayahUrl, reciterById } from '../data/reciters';
+import { currentTranslation, translationInfo } from '../data/translations';
+import { displayWords, parseSpans } from '../engine/words';
+import { uiRef } from '../i18n';
+import { ct, type CourseKey } from '../i18n/course';
+import { celebrate, type MomentStat } from './celebrate';
+import { ayahCards, ayahWords, hadithCards, letterCards, seeded, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word } from './courseCards';
+import { haptic, toast } from './dom';
+import { spentLabel } from './learnLamps';
+import { sfx } from './sfx';
+
+export type Kind = Exclude<CourseId, 'memorise'>;
+const WEAK = 'courseWeak';
+const weakOf = (c: string, u: string): number[] => { try { return (JSON.parse(localStorage.getItem(WEAK) || '{}') as Record<string, number[]>)[`${c}:${u}`] ?? []; } catch { return []; } };
+function setWeak(c: string, u: string, idx: number, weak: boolean) {
+  try {
+    const all = JSON.parse(localStorage.getItem(WEAK) || '{}') as Record<string, number[]>;
+    const s = new Set(all[`${c}:${u}`] ?? []);
+    if (weak) s.add(idx); else s.delete(idx);
+    all[`${c}:${u}`] = [...s].slice(-20);
+    localStorage.setItem(WEAK, JSON.stringify(all));
+  } catch { /* ignore */ }
+}
+
+// ---------- items ----------
+
+let audioEl: HTMLAudioElement | null = null;
+function playAyah(s: number, a: number) {
+  audioEl?.pause();
+  audioEl = new Audio(everyayahUrl(reciterById(DEFAULT_RECITER), s, a));
+  void audioEl.play().catch(() => toast(ct('c.offline')));
+}
+
+async function ayatOf(ranges: [number, number, number][]): Promise<Ayah[]> {
+  const [meta, map] = await Promise.all([loadMeta(), loadWordMap().catch(() => ({} as Record<string, string>))]);
+  const tInfo = translationInfo(currentTranslation());
+  const out: Ayah[] = [];
+  for (const [s, from, to] of ranges) {
+    const [ar, tr, wbw] = await Promise.all([surahText(s), surahTranslation(s).catch(() => [] as string[]), surahWordMeanings(s).catch(() => [] as string[])]);
+    for (let a = from; a <= to; a++) {
+      const words = displayWords(ar[a - 1]);
+      const list = (wbw[a - 1] ?? '').split('|');
+      const spans = parseSpans(map[`${s}:${a}`]);
+      const glosses = words.map((_, i) => spans ? spans.map(([f, l], p) => (i >= f && i <= l ? list[p] : '')).filter(Boolean).join(' ') : list[i] ?? '');
+      out.push({ s, a, ref: uiRef(meta[s - 1], a, a), words, glosses, tr: tr[a - 1] ?? '', trDir: tInfo.dir, play: () => playAyah(s, a) });
+    }
+  }
+  return out;
+}
+
+async function wordsOf(u: Unit): Promise<Word[]> {
+  const ws = u.w ?? [];
+  const ayat = await ayatOf(ws.map(([, s, a]) => [s, a, a] as [number, number, number]));
+  return ws.map(([w, , , at, count], k) => ({ w, gloss: ayat[k].glosses[at] ?? '', ayah: ayat[k], at, count })).filter((x) => x.gloss);
+}
+
+/** Letters met in Al-Fatiha and the last surahs: words that start with each, hold it, and do not. */
+async function lettersOf(u: Unit): Promise<Letter[]> {
+  const surahs = [1, 108, 109, 110, 111, 112, 113, 114, 103, 105, 106, 107];
+  const texts = await Promise.all(surahs.map((s) => surahText(s)));
+  const all = [...new Set(texts.flat().flatMap((t) => ayahWords(displayWords(t))))];
+  const base = (ch: string) => (/[ٱأإآ]/.test(ch) ? 'ا' : ch);
+  const letters = (w: string) => [...w].filter((ch) => /[ء-يٱ]/.test(ch)).map(base);
+  return (u.l ?? []).map((l) => ({
+    l,
+    starts: all.filter((w) => letters(w)[0] === l).slice(0, 12),
+    has: all.filter((w) => letters(w).includes(l)).slice(0, 20),
+    not: all.filter((w) => !letters(w).includes(l) && w.length <= 8).slice(0, 30),
+  }));
+}
+
+export type Items = { kind: 'hadith'; items: Hadith[]; foreign: string[] } | { kind: 'ayah'; items: Ayah[] } | { kind: 'word'; items: Word[] } | { kind: 'letter'; items: Letter[] };
+
+export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items | null> {
+  if (isTopic(c)) {
+    const items = await hadithUnit(c, u);
+    if (!items?.length) return null;
+    // Wrong lessons come from far away (another level's topic), so a wrong choice is never also true of this hadith.
+    const all = map.levels.flatMap((lv) => lv.units);
+    const far = all[(all.findIndex((x) => x.id === u.id) + Math.floor(all.length / 2)) % all.length];
+    const other = far && far.id !== u.id ? await hadithUnit(c, far).catch(() => null) : null;
+    prefetchAfter(c, map, u.id);
+    return { kind: 'hadith', items, foreign: (other ?? []).flatMap((x) => x.h ?? []) };
+  }
+  if (c === 'understand') return { kind: 'ayah', items: await ayatOf(u.r ?? []) };
+  if (u.l) return { kind: 'letter', items: await lettersOf(u) };
+  return { kind: 'word', items: await wordsOf(u) };
+}
+
+function cardsFor(it: Items, i: number, round: number, rnd: () => number): Card[] {
+  if (it.kind === 'hadith') return hadithCards(it.items, i, round, rnd, it.foreign);
+  if (it.kind === 'ayah') return ayahCards(it.items, i, round, rnd);
+  if (it.kind === 'word') return wordCards(it.items, i, round, rnd);
+  return letterCards(it.items, i, round, rnd);
+}
+const coinOf = (n: number, i: number) => Math.min(COINS - 1, Math.floor((i * COINS) / n));
+
+/** The cards of one lesson. */
+export function lessonCards(it: Items, c: string, u: string, step: number, seed: number): Card[] {
+  const rnd = seeded(seed);
+  const n = it.items.length;
+  const idx = Array.from({ length: n }, (_, i) => i);
+  if (step >= UNIT_ROUNDS) { // unit review / tests: one hard question per item
+    return shuffle(idx, rnd).slice(0, 15).flatMap((i) => cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read').slice(0, 1));
+  }
+  const coin = Math.floor(step / ROUNDS), round = step % ROUNDS;
+  const mine = idx.filter((i) => coinOf(n, i) === coin);
+  const before = idx.filter((i) => coinOf(n, i) < coin);
+  const weak = weakOf(c, u).filter((i) => i < n && !mine.includes(i));
+  const back = [...weak, ...shuffle(before, rnd)].filter((v, k, a) => a.indexOf(v) === k).slice(0, round === 0 ? 2 : 4);
+  const fresh = mine.map((i) => cardsFor(it, i, round, rnd));
+  const reads = fresh.flatMap((cs) => cs.filter((x) => x.k === 'read'));
+  const asks = shuffle([...fresh.flatMap((cs) => cs.filter((x) => x.k !== 'read')),
+    ...back.flatMap((i) => cardsFor(it, i, Math.max(1, round), rnd).filter((x) => x.k !== 'read').slice(0, 1))], rnd);
+  // New items are met first, then the questions, about 12 in all.
+  return [...reads, ...asks].slice(0, Math.max(12, reads.length + 6));
+}
+
+
+// ---------- the run ----------
+
+export interface Prep { c: Kind; unitId: string; which: string; test: boolean; step: number; map: CourseMap; units: Unit[]; u: Unit; cards: Card[] }
+
+/** Loads a lesson's items and makes its cards: a `Prep`, 'back' (no such unit) or 'empty' (offline, nothing to ask). */
+export async function prepareLesson(c: Kind, unitId: string, which: string): Promise<Prep | 'back' | 'empty'> {
+  const map = await courseMap(c);
+  const units = map.levels.flatMap((lv) => lv.units);
+  const u = units.find((x) => x.id === unitId);
+  const test = which === 'jump' || which === 'cp' || which === 'unlock';
+  const step = test ? UNIT_ROUNDS : Number(which) || 0;
+  if (!u) return 'back';
+  let it: Items | null = null;
+  // A test samples the units it covers: the level's (checkpoint) or the levels before (jump).
+  let testItems: Items[] = [];
+  try {
+    if (test) {
+      const lv = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
+      // unlock: a test on this unit alone opens it early (from Topics), as Duolingo's jump does.
+      const pool = which === 'unlock' ? [u] : which === 'cp' ? map.levels[lv].units : map.levels.slice(0, lv).flatMap((l) => l.units);
+      const pick = shuffle(pool).slice(0, 3);
+      testItems = (await Promise.all(pick.map((x) => itemsOf(c, map, x).catch(() => null)))).filter((x): x is Items => !!x && x.items.length > 0);
+      it = testItems[0] ?? null;
+    } else it = await itemsOf(c, map, u);
+  } catch { it = null; }
+  if (!it || !it.items.length) return 'empty';
+  const seed = Date.now() & 0xffffff;
+  const cards = test
+    ? shuffle(testItems.flatMap((x, k) => lessonCards(x, c, `t${k}`, UNIT_ROUNDS, seed + k).slice(0, testItems.length === 1 ? 12 : 5))).slice(0, 12)
+    : lessonCards(it, c, unitId, step, seed + step);
+  if (!cards.length) return 'back';
+  return { c, unitId, which, test, step, map, units, u, cards };
+}
+
+export interface Sheet { ok: boolean; title: string; answer: Opt | null }
+/** A lesson in play. Every action changes the state and calls `changed`; the screens draw `this` again. */
+export class LessonRun {
+  readonly cards: Card[];
+  at = 0; right = 0; asked = 0; mistakes = 0; combo = 0;
+  readonly started = Date.now();
+  private readonly missed = new Set<Card>();
+  /** the card's own answer state */
+  pick = -1; chosen: number[] = []; bank: number[] = [];
+  left: number | null = null; matched = new Set<number>(); wrongMatch = 0; bad: { side: 'l' | 'r'; k: number } | null = null;
+  L: number[] = []; R: number[] = [];
+  sheet: Sheet | null = null;
+  /** a combo to cheer (3, 5, 10, 15), with a count that changes each time so a screen can play it once */
+  cheer = 0; cheers = 0;
+  out = false; done = false;
+  /** 1 when the card just changed (a screen slides it in) */
+  fresh = true;
+  constructor(readonly p: Prep, private readonly changed: () => void, readonly back: () => void = () => { location.hash = '#/learn'; }) {
+    this.cards = p.cards.slice();
+    this.enter();
+  }
+  get card(): Card | undefined { return this.cards[this.at]; }
+  get progress() { return Math.min(1, this.at / Math.max(1, this.cards.length)); }
+  get canCheck(): boolean {
+    const c = this.card;
+    if (!c || this.sheet) return false;
+    return c.k === 'choice' ? this.pick >= 0 : c.k === 'order' ? this.chosen.length === c.pieces.length : false;
+  }
+  private enter() {
+    const c = this.card;
+    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true;
+    if (c?.k === 'order') this.bank = shuffle(c.pieces.map((_, k) => k));
+    if (c?.k === 'match') { this.L = shuffle(c.pairs.map((_, k) => k)); this.R = shuffle(c.pairs.map((_, k) => k)); }
+  }
+  private emit() { this.changed(); this.fresh = false; }
+  /** The next card (or the end). */
+  private nextCard() {
+    if (this.at >= this.cards.length) { void this.finish(); return; }
+    this.enter(); this.emit();
+  }
+  continueRead() { haptic(); this.at++; this.nextCard(); }
+  choose(k: number) { if (this.sheet) return; haptic(); sfx.tick(); this.pick = k; this.emit(); }
+  /** a piece of an order card: from the bank to the line, or back */
+  tapPiece(k: number) {
+    const c = this.card;
+    if (this.sheet || c?.k !== 'order') return;
+    haptic(); sfx.tick();
+    const at = this.chosen.indexOf(k);
+    if (at < 0) this.chosen.push(k); else this.chosen.splice(at, 1);
+    this.emit();
+  }
+  /** Match: tap one on each side; a right pair goes quiet, a wrong one is marked and counts as a mistake. */
+  tapMatch(side: 'l' | 'r', k: number) {
+    const c = this.card;
+    if (this.sheet || c?.k !== 'match' || this.matched.has(k)) return;
+    haptic();
+    if (side === 'l') { this.left = k; sfx.tick(); this.emit(); return; }
+    if (this.left === null) return;
+    if (this.left === k) {
+      this.matched.add(k); sfx.pop(Math.min(this.matched.size, 4));
+      this.left = null; this.bad = null;
+      if (this.matched.size === c.pairs.length) { this.judge(c, this.wrongMatch === 0, null); return; }
+      this.emit();
+    } else {
+      this.wrongMatch++; haptic(30);
+      this.bad = { side, k }; this.emit();
+      setTimeout(() => { if (this.bad?.k === k && this.bad.side === side) { this.bad = null; this.emit(); } }, 450);
+    }
+  }
+  check() {
+    const c = this.card;
+    if (!c || !this.canCheck) return;
+    if (c.k === 'choice') this.judge(c, this.pick === c.right, c.opts[c.right]);
+    else if (c.k === 'order') this.judge(c, this.chosen.every((v, k) => v === k || c.pieces[v] === c.pieces[k]), { label: c.pieces.join(' '), ar: c.ar });
+  }
+  private judge(card: Card, ok: boolean, answer: Opt | null) {
+    const { c, unitId } = this.p;
+    this.asked++;
+    if (ok) {
+      this.right++; this.combo++;
+      sfx.pop(Math.min(this.combo, 4)); haptic(10);
+      if (!this.missed.has(card)) setWeak(c, unitId, card.item, false);
+      if ([3, 5, 10, 15].includes(this.combo)) { this.cheer = this.combo; this.cheers++; }
+    } else {
+      this.combo = 0; this.mistakes++; haptic(30);
+      setWeak(c, unitId, card.item, true);
+      if (!this.missed.has(card)) { this.missed.add(card); this.cards.push(card); } // it comes back once at the end
+      if (!this.p.test) dimLamp();
+    }
+    this.sheet = { ok, answer: ok ? null : answer, title: ok ? ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3]) : ct('c.answer') };
+    this.emit();
+  }
+  /** The answer sheet's Next. */
+  next() {
+    if (!this.sheet) return;
+    haptic(); this.at++;
+    if (!this.p.test && lamps().n === 0 && this.at < this.cards.length) { this.out = true; this.sheet = null; this.emit(); return; }
+    if (this.p.test && this.mistakes > 3) { void this.finish(); return; }
+    this.nextCard();
+  }
+  /** A lamp came back (or was bought): the lesson goes on. */
+  resume() { if (!this.out) return; this.out = false; this.nextCard(); }
+  report() {
+    const c = this.card ?? this.cards[this.at - 1];
+    if (c) void import('./courseReport').then((m) => m.reportCard(this.p.c, this.p.unitId, c, this.sheet?.answer?.label ?? ''));
+  }
+  quit() { this.back(); }
+
+  private async finish() {
+    if (this.done) return;
+    this.done = true; this.emit();
+    const { c, unitId, test, which, map, units, u, step } = this.p;
+    const ms = Date.now() - this.started;
+    const acc = this.asked ? Math.round((this.right / this.asked) * 100) : 100;
+    if (test) {
+      const pass = this.mistakes <= 3;
+      if (pass) {
+        if (which === 'unlock') addRound(c, `open-${unitId}`, 1);
+        else if (which === 'cp') addRound(c, `cp${map.levels.findIndex((l) => l.units.some((x) => x.id === unitId))}`, 1);
+        else {
+          // Every unit and checkpoint before this level counts as passed.
+          for (const x of units.slice(0, units.findIndex((y) => y.id === unitId))) addRound(c, x.id, UNIT_ROUNDS + 1);
+          const lv = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
+          for (let k = 0; k < lv; k++) addRound(c, `cp${k}`, 1);
+        }
+        addLesson();
+      }
+      await celebrate({ kind: pass ? 'star' : 'lantern', kicker: ct(pass ? 'c.testPass' : 'c.testFail'), title: u.t ?? ct('c.checkpoint'), sub: '', stats: [{ text: `${ct('c.accuracy')} ${acc}%` }] }, null, pass ? 20 : 0);
+      this.back();
+      return;
+    }
+    const flawless = this.mistakes === 0;
+    const stats: MomentStat[] = [
+      { text: `+${15 + (flawless ? 10 : 0)} ${ct('c.xp')}` },
+      { text: flawless ? ct('c.perfect') : `${ct('c.accuracy')} ${acc}%`, icon: flawless ? 'flawless' : undefined },
+      { text: spentLabel(ms), icon: 'time' },
+    ];
+    addRound(c, unitId, step + 1);
+    addLesson();
+    if (flawless) addFlawless();
+    const light = step >= UNIT_ROUNDS ? 20 : 5;
+    claimGoal(`co:${c}:${unitId}:${step}`, light);
+    await celebrate({ kind: flawless ? 'star' : 'lantern', kicker: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: Math.min(step + 1, UNIT_ROUNDS), b: UNIT_ROUNDS }), stats }, null, light);
+    this.back();
+  }
+}
+export const stopLessonAudio = () => audioEl?.pause();
+
+export function unitTitle(u: Unit, k: number): string {
+  if (u.t) return u.p ? `${u.t} · ${ct('c.part', { n: u.p })}` : u.t;
+  return ct('c.unit', { n: k + 1 });
+}

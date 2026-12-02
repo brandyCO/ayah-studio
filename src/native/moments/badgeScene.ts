@@ -14,6 +14,7 @@ import type { BadgeIcon, BadgeTier } from '../../data/badges';
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import { resampleFlip } from '../momentCelebrate';
 import * as stage from '../stage';
+import { FONT, glyphs, load, mixHex, round, svgCanvas, text, urlCanvas, type Txt } from './draw';
 import { stageActor } from '../stageActor';
 
 export interface BadgeMoment {
@@ -40,7 +41,6 @@ const STAT_ICONS = {
   flawless: '<path d="M12 2l2.6 6.4L21 9l-5 4.4L17.6 20 12 16.6 6.4 20 8 13.4 3 9l6.4-.6z" fill="currentColor"/>',
   lamp: '<path d="M12 3c2.4 2.7 3.4 4.7 3.4 6.8a3.4 3.4 0 0 1-6.8 0C8.6 7.7 9.6 5.7 12 3z" fill="currentColor"/><path d="M7 15h10l-1 6H8z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>',
 };
-const FONT = "Nunito, 'ArabicUI', system-ui, sans-serif";
 type KF = Keyframe & { translate?: string; rotate?: string; scale?: string; ry?: number };
 /** CSS timing on every segment (a CSS animation eases each keyframe gap, not the whole run). */
 const seg = (kfs: KF[], e: string): KF[] => kfs.map((k, i) => (i < kfs.length - 1 ? { ...k, easing: e } : k));
@@ -521,67 +521,6 @@ async function run(m: BadgeMoment): Promise<boolean> {
   return true;
 }
 
-// ---------- drawing helpers (pictures made here, from strings; never from the page)
-interface Txt { key: string; w: number; h: number; draw(sc: number): HTMLCanvasElement }
-const measure = document.createElement('canvas').getContext('2d')!;
-/** A centred block of words, wrapped at spaces to `max` px. */
-function text(s: string, font: string, color: string, max: number, spacing: number, rtl: boolean): Txt {
-  measure.font = font;
-  const px = parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '14');
-  const ls = spacing * px;
-  const ctx = measure as CanvasRenderingContext2D & { letterSpacing?: string };
-  if ('letterSpacing' in ctx) ctx.letterSpacing = `${ls}px`;
-  const lines: string[] = [];
-  let cur = '';
-  for (const w of s.split(/\s+/).filter(Boolean)) {
-    const tryL = cur ? `${cur} ${w}` : w;
-    if (cur && measure.measureText(tryL).width > max) { lines.push(cur); cur = w; } else cur = tryL;
-  }
-  if (cur) lines.push(cur);
-  const lh = Math.round(px * 1.3);
-  const w = Math.min(max, Math.ceil(Math.max(1, ...lines.map((l) => measure.measureText(l).width))) + 4);
-  if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-  const h = Math.max(lh, lines.length * lh);
-  return {
-    key: `txt|${font}|${color}|${spacing}|${rtl ? 1 : 0}|${max}|${s}`, w, h,
-    draw: (sc) => drawCanvas(w, h, sc, (g) => {
-      g.font = font; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.direction = rtl ? 'rtl' : 'ltr';
-      const gg = g as CanvasRenderingContext2D & { letterSpacing?: string };
-      if ('letterSpacing' in gg) gg.letterSpacing = `${ls}px`;
-      lines.forEach((l, i) => g.fillText(l, w / 2, lh * i + lh / 2 + 1));
-    }),
-  };
-}
-/** The glyph strip of a counted number (0–9 and +), as moment.ts kind 2 reads it. */
-function glyphs(font: string, color: string, h: number, sc: number) {
-  measure.font = font;
-  const gw = measure.measureText('0').width;
-  const i = want(`glyphs|${font}|${color}|${sc}|${h}`, () => drawCanvas(gw * 11, h, sc, (g) => {
-    g.font = font; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
-    '0123456789+'.split('').forEach((ch, j) => g.fillText(ch, gw * j + gw / 2, h / 2 + 1));
-  }));
-  return { i, gw };
-}
-function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  g.beginPath();
-  g.roundRect(x, y, w, h, r);
-}
-function load(url: string): Promise<HTMLImageElement> {
-  const im = new Image();
-  im.decoding = 'async';
-  im.src = url;
-  return im.decode().then(() => im);
-}
-async function svgCanvas(w: number, h: number, vb: string, inner: string, sc: number): Promise<HTMLCanvasElement> {
-  const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" width="${Math.max(1, Math.round(w * sc))}" height="${Math.max(1, Math.round(h * sc))}" overflow="visible">${inner}</svg>`)}`;
-  const im = await load(url);
-  return drawCanvas(w, h, sc, (g) => g.drawImage(im, 0, 0, w, h));
-}
-async function urlCanvas(url: string, w: number, h: number, sc: number): Promise<HTMLCanvasElement> {
-  const im = await load(url);
-  return drawCanvas(w, h, sc, (g) => g.drawImage(im, 0, 0, w, h));
-}
 /** The medallion with its drop shadow (and Platinum's / Diamond's glow), as the badge art draws it. */
 async function badgeCanvas(tier: BadgeTier, icon: BadgeIcon, px: number, step: number, sc: number): Promise<HTMLCanvasElement> {
   const im = await load(badgePic(tier, icon, true));
@@ -592,10 +531,4 @@ async function badgeCanvas(tier: BadgeTier, icon: BadgeIcon, px: number, step: n
     g.shadowBlur = 6 * sc; g.shadowOffsetY = 3 * sc;
     g.drawImage(im, 0, 0, w, w);
   });
-}
-function mixHex(a: string, b: string, t: number): string {
-  const p = (x: string) => { const n = parseInt(x.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-  if (!/^#[0-9a-f]{6}$/i.test(a) || !/^#[0-9a-f]{6}$/i.test(b)) return b;
-  const A = p(a), Bc = p(b);
-  return `rgb(${A.map((v, i) => Math.round(v * (1 - t) + Bc[i] * t)).join(',')})`;
 }
