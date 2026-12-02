@@ -3112,7 +3112,7 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
 - [x] Courses: **Understand the Quran** (whole Quran, Al-Fatiha then An-Nas → Al-Baqarah, ≤ 21 ayat a unit; text, translation,
       Quran.com word meanings, everyayah audio), **Quranic Arabic** (letters, then the 1,500 most frequent words), and **a course
       per topic** (owner decision 2026-12-02) from HadeethEnc's categories, authentic hadiths only: Hadith — Arba'in an-Nawawi
-      (the 37 graded sahih, `scripts/courses/arbain.json`), Adhkar & du'a (Hisn al-Muslim morning/evening + du'a chapters),
+      (all 42, `scripts/courses/arbain.json`; the 5 hasan ones — 12, 18, 30, 31, 42 — fetched by `fetch-hadith.mjs` with `IDS=` (align.yml scan = hadith, only = ids → branch `hadith-extra`, put in RAW as extra.json.gz) and shown with their grade), Adhkar & du'a (Hisn al-Muslim morning/evening + du'a chapters),
       Manners, Heart-softeners, Virtues & the Quran, Da'wah; Deen — Creed, Purification, Salah, Fasting, Zakah & Hajj, Family,
       Transactions & justice, Seerah (168 units). `node scripts/make-courses.mjs RAW` (RAW = the hadith-raw branch) writes
       `public/data/courses/` (index per language, maps per course and language, unit files per language: a language's own
