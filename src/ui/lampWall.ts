@@ -8,6 +8,7 @@ import { h, haptic, toast } from './dom';
 import { star } from './lightChip';
 import { reduced } from './juice';
 import { account } from '../cloud/auth';
+import { kitOn } from '../native';
 import { wallet } from '../data/garden';
 import { keptWall, lampWall, lightLamp, LAMP_SIZES, removeLamp, reportLamp, sayAmeen, type Lamp, type Wall } from '../together/lampWall';
 import { lang, t } from '../i18n';
@@ -31,6 +32,7 @@ function lampEl(l: Lamp, i: number, onTap: (l: Lamp) => void, fresh = false): HT
 }
 
 export function openLampWall(o: { onChange?: () => void } = {}) {
+  if (kitOn()) { void import('../native/screens/lampWall').then((m) => m.openLampWallNative(o)); return; }
   const back = h('button', { class: 'icon-btn lw-back back-btn', 'aria-label': t('common.close') }, icon('back', 22));
   const counts = h('p', { class: 'lw-counts small' });
   const wallEl = h('div', { class: 'lw-wall' });

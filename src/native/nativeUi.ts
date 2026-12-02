@@ -260,6 +260,8 @@ interface Plugin {
   hide(o: { sid: string }): Promise<{ y: number }>;
   gone(o: { sid: string }): Promise<void>;
   /** A real text field over a box of a surface (CSS px of its body, as `laid` tells them); it scrolls with it. */
+  /** A picture from the gallery, shrunk to `max` px as JPEG (base64); `{}` when cancelled. */
+  pickImage(o?: { max?: number }): Promise<{ b64?: string; w?: number; h?: number }>;
   field(o: FieldSpec & { sid: string; fid: string; x: number; y: number; w: number; h: number }): Promise<void>;
   fieldGone(o: { sid: string; fid: string }): Promise<void>;
   addListener(ev: 'tap' | 'hold' | 'scroll', f: (e: { sid: string; a: string; tap: string; y: number }) => void): Promise<{ remove: () => void }>;
@@ -267,7 +269,7 @@ interface Plugin {
   addListener(ev: 'field', f: (e: { sid: string; fid: string; value: string; submit: boolean }) => void): Promise<{ remove: () => void }>;
 }
 /** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
-export interface FieldSpec { value?: string; hint?: string; num?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
+export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
 export const Ui = registerPlugin<Plugin>('NativeUi');
 export const uiOn = () => hasPlugin('NativeUi') && !(globalThis as { __noNativeUi?: boolean }).__noNativeUi;
 

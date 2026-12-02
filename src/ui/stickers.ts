@@ -7,13 +7,13 @@ import './stickers.css';
 import { figureSvg, parse, type PoseName } from './figure';
 import { img } from './weekStory';
 import { h, haptic, toast } from './dom';
-import { isNative, shareFile } from '../native';
+import { isNative, kitOn, shareFile } from '../native';
 import { rt } from '../i18n/ranks';
 import { t } from '../i18n';
 
 const S = 512;
 // The pose and the phrase said with it. Common words of du'a and greeting, never Quran text.
-const SET: [PoseName | 'cheer', string, string][] = [
+export const SET: [PoseName | 'cheer', string, string][] = [
   ['salam', 'السلام عليكم', 'salam'],
   ['dua', 'آمين', 'ameen'],
   ['heart', 'جزاك الله خيرًا', 'jazakallah'],
@@ -24,7 +24,7 @@ const SET: [PoseName | 'cheer', string, string][] = [
   ['surprised', 'سبحان الله', 'subhanallah'],
 ];
 
-async function sticker(code: string, pose: PoseName | 'cheer', phrase: string): Promise<HTMLCanvasElement> {
+export async function sticker(code: string, pose: PoseName | 'cheer', phrase: string): Promise<HTMLCanvasElement> {
   const f = parse(code);
   if (!f) throw new Error('no character');
   const svg = figureSvg(f, pose === 'cheer' ? { still: true, cheer: true } : { still: true, pose })
@@ -65,7 +65,7 @@ async function sticker(code: string, pose: PoseName | 'cheer', phrase: string): 
 
 const blobOf = (c: HTMLCanvasElement) => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/webp', 0.92));
 
-async function shareSticker(c: HTMLCanvasElement, id: string) {
+export async function shareSticker(c: HTMLCanvasElement, id: string) {
   try {
     const blob = await blobOf(c);
     const ext = blob.type === 'image/webp' ? 'webp' : 'png';
@@ -88,6 +88,7 @@ async function shareSticker(c: HTMLCanvasElement, id: string) {
 
 /** The stickers sheet: the eight stickers drawn one per frame, a tap shares one. */
 export function openStickers(code: string) {
+  if (kitOn()) { void import('../native/screens/dialogs').then((m) => m.openStickersNative(code)); return; }
   const grid = h('div', { class: 'stk-grid' });
   const d = h('dialog', { class: 'sheet bottom stk-sheet' },
     h('div', { class: 'sheet-head' }, h('h2', {}, rt('st.title')), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')),
