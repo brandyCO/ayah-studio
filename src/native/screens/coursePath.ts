@@ -1,6 +1,9 @@
 // A course's path (#/learn when the course picked is not Memorise) and the course picker (#/learn/courses), laid out
 // by the phone from the course's own data (ui/courseModel.ts), never from the page (docs/native.md). No web path is
 // built under it. Taps call the same functions the web path calls (courseModel.ts goLesson / openPathChest).
+import '../../ui/learn.css';
+import '../../ui/learnPath.css';
+import '../../ui/course.css';
 import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
 import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, type Built, type Look } from './base';
 import { COINS, ROUNDS, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap } from '../../data/courses';
@@ -12,6 +15,9 @@ import { dir, t } from '../../i18n';
 import { G, courseGroups, courseIcon, courseName, goLesson, openPathChest, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
+import { lampArt } from '../../ui/learnLamps';
+import { star } from '../../ui/lightChip';
+import { cssBox, cssIcon, cssSize, cssText } from '../tokens';
 import { haptic, toast } from '../../ui/dom';
 import { tabBar } from '../../ui/tabs';
 
@@ -30,26 +36,35 @@ const tabRoom = () => 64 + safe().b;
 const chunky = (label: string, tap: string | undefined, bg: string, edge: string, c = WHITE, o: Partial<N> = {}) =>
   row({ bg, edge: [4, edge], r: 16, minH: 50, jc: 'c', p: [12, 16, 12, 16], tap, label, ...o }, tx(label.toUpperCase(), 16, c, { wt: 900, ls: 0.8, ta: 'c' }));
 
-/** The top bar every course screen shares: the course and its picker, Topics, lamps, Light, the streak. */
-export async function topRow(tp: Taps, L: Look, c: CourseId): Promise<N> {
-  const [icK, listK, lampK, starK] = await Promise.all([
-    svgArt(`course:${c}`, courseIcon(c), 20, 20, L.accent), svgArt('list', G.list, 18, 18, L.text),
-    svgArt(lamps().n ? 'lamp-on' : 'lamp-off', lampInner(lamps().n > 0), 15, 19, '#ff000000', '0 0 24 30'), svgArt('star', STAR, 18, 18, '#ffffc83d')]);
-  const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 5, p: [7, 10, 7, 9], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], edge: [3, L.line], ...o }, ...k);
-  const st = streak(), sk = st.days;
-  // The app's own streak flame (the one on Goals), never an emoji.
-  const fl = sk ? await import('../../ui/flame').then(({ flame, flameTier }) => {
-    const tier = flameTier(sk, st.litToday), theme = document.documentElement.dataset.theme ?? '';
-    return drawn(`flame:${tier}:${theme}:20`, () => flame(tier, 20, true), 20, 20);
-  }) : '';
-  return row({ p: [safe().t + 10, 12, 8, 12], gap: 6, bg: alpha(L.bg, 0.92) },
-    pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick'), grow: 1, fit: false },
-      img(icK, 20), tx(courseName(c), 15, L.text, { wt: 900, ln: 1, grow: 1 }), tx('▾', 13, L.muted)),
-    c === 'memorise' ? null : pill({ tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/topics`; }), label: ct('c.topics') }, img(listK, 18)),
-    pill({ tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
-      img(lampK, 15, 19), tx(`${lamps().n}/${LAMPS}`, 14, L.text, { wt: 900 })),
-    pill({ tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(wallet()) }, img(starK, 18), tx(wallet().toLocaleString(), 14, L.text, { wt: 900 })),
-    sk ? row({ gap: 2, fit: true, al: 'c' }, img(fl, 20), tx(String(sk), 15, '#ffff9600', { wt: 900 })) : null);
+/** The top bar every course screen shares, as the web's (.lp-top): the course and its picker, then `extra` (Topics,
+ *  or the Memorise path's Choose), then the lamps and, once any was earned, the Light. Style from the web's CSS. */
+export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = []): Promise<N> {
+  const W = ['screen lp', 'lp-top'];
+  const bar = cssBox('lp-top', ['screen lp']), pb = cssBox('lp-pill', W), pt = cssText('lp-pill', W), ph = cssSize('lp-pill', W).minH;
+  const icC = cssIcon([...W, 'lp-pill']);
+  const lampB = cssBox('lp-pill lp-lamps', W), lampT = cssText(lamps().n ? 'lp-pill lp-lamps' : 'lp-pill lp-lamps none', W);
+  const caret = cssText('cp-caret', [...W, 'lp-pill cp-chip']);
+  const [icK, lampK] = await Promise.all([
+    svgArt(`course:${c}:${icC}`, courseIcon(c), 20, 20, icC),
+    drawn(`lamp-chip:${lamps().n > 0}`, () => { const e = lampArt(18); e.classList.add('lamp-art'); const b = document.createElement('span'); b.className = `screen lp lp-lamps${lamps().n ? '' : ' none'}`; b.style.display = 'contents'; b.append(e); return b; }, 16, 20)]);
+  const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, ...o }, ...k);
+  const lt0 = wallet(), ltC = lt0 > 0 ? cssBox('lt-chip') : null, ltT = cssText('lt-chip');
+  const starK = ltC ? await drawn('lt-star:17', () => { const e = star(); e.style.width = e.style.height = '17px'; return e; }, 17, 17) : '';
+  return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', g: bar.g, bg: bar.g ? undefined : alpha(L.bg, 0.92) },
+    pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
+      img(icK, 20), tx(courseName(c), pt.z!, pt.c ?? L.text, { wt: pt.wt, ln: 1 }), tx('▾', caret.z!, alpha(pt.c ?? L.text, 0.6))),
+    ...extra.map((e) => pill({ tap: e.tap, label: e.label }, ...(e.kids ?? []))),
+    row({ grow: 1 }),
+    pill({ ...lampB, tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
+      img(lampK, 16, 20), tx(`${lamps().n}/${LAMPS}`, lampT.z!, lampT.c ?? L.text, { wt: lampT.wt })),
+    ltC ? row({ gap: 5, al: 'c', fit: true, ...ltC, tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(lt0) },
+      img(starK, 17), tx(lt0.toLocaleString(), ltT.z!, ltT.c ?? L.text, { wt: ltT.wt })) : null);
+}
+/** A pill's content for `topRow`'s `extra`: an icon (the pill's icon colour) and a label. */
+export async function topPill(tp: Taps, key: string, glyph: string, label: string, run: () => void, aria: string): Promise<N> {
+  const W = ['screen lp', 'lp-top'], icC = cssIcon([...W, 'lp-pill']), pt = cssText('lp-pill', W);
+  const k = await svgArt(`${key}:${icC}`, glyph, 18, 18, icC);
+  return { t: 'b', d: 'r', al: 'c', tap: tp.on(() => { haptic(); run(); }), label: aria, kids: [img(k, 18), ...(label ? [tx(label, pt.z!, pt.c!, { wt: pt.wt })] : [])] } as N;
 }
 
 /** Mounts a course's path on the phone for the route's (empty) screen element. */
@@ -63,7 +78,7 @@ export function mount(root: HTMLElement): () => void {
       if (known && !known.some((x) => x.id === c)) { setCourse('memorise'); location.hash = '#/learn'; }
     }
     if (!map && !failed) map = await courseMap(c).catch(() => { failed = true; return null; });
-    const top = await topRow(tp, L, c);
+    const top = await topRow(tp, L, c, isTopic(c) || c !== 'memorise' ? [await topPill(tp, 'list', G.list, '', () => { location.hash = `#/learn/c/${c}/topics`; }, ct('c.topics'))] : []);
     if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
     const act = (a: Act) => {
