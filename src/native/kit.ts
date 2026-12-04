@@ -98,10 +98,13 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     void tapOff.then((h) => h.remove()).catch(() => {});
     void ui().move({ sid: panelId, y: H, ms: 220 }).catch(() => {});
     void ui().move({ sid: scrimId, op: 0, ms: 220 }).catch(() => {});
-    window.setTimeout(() => { void ui().gone({ sid: panelId }).catch(() => {}); void ui().gone({ sid: scrimId }).catch(() => {}); }, 240);
+    // Gone only after the show itself has landed: a close before that (a tab tapped at once) left the dim behind for good.
+    const goneBoth = () => { void ui().gone({ sid: panelId }).catch(() => {}); void ui().gone({ sid: scrimId }).catch(() => {}); };
+    void opening.then(() => window.setTimeout(goneBoth, 240), () => goneBoth());
     onClose?.();
   }
-  void open().catch(() => close());
+  const opening: Promise<void> = open();
+  void opening.catch(() => close());
   return { update, close };
 }
 let sheetSeq = 0;

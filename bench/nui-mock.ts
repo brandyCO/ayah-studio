@@ -82,6 +82,7 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   }
   return false;
 };
+(globalThis as any).__nuiLive = () => [...surf.keys()];
 (globalThis as any).__nui = {
   font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),

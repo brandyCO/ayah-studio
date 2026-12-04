@@ -58,9 +58,39 @@ const P = (n: N) => n.p ?? [0, 0, 0, 0];
 /** Lays `n` out in `maxW` (its width when it fills); returns its frame and its children's, each from its parent's top left. */
 /** Kit rule (Marwan 2026-12-02): an icon or a word alone in a sized button, pill or circle sits in its middle, both ways,
  *  on both phones. Applied to every tree before it is laid out or sent; a box that says where its kid goes keeps that. */
+// The phone reads colours only as #aarrggbb. Anything else (an hsl() or a name from the stylesheet) made a whole screen
+// see-through and its text invisible (Marwan 2026-12-04): every colour of every tree is checked here, once per node.
+const AARRGGBB = /^#[0-9a-f]{8}$/i;
+const fixed = new Map<string, string>();
+export function okColour(c: string): string {
+  if (AARRGGBB.test(c)) return c;
+  let v = fixed.get(c);
+  if (v == null) {
+    v = /^#[0-9a-f]{6}$/i.test(c) ? `#ff${c.slice(1)}` : '';
+    if (!v && typeof document !== 'undefined') {
+      const p = document.createElement('i');
+      p.style.color = c;
+      document.documentElement.append(p);
+      v = hex(getComputedStyle(p).color);
+      p.remove();
+    }
+    if (import.meta.env.DEV && c) console.warn('kit colour not #aarrggbb:', c, '→', v);
+    fixed.set(c, v ||= '#00000000');
+  }
+  return v;
+}
+function okColours(n: N) {
+  if (n.bg != null) n.bg = okColour(n.bg);
+  if (n.c != null) n.c = okColour(n.c);
+  if (n.bd) n.bd = [n.bd[0], okColour(n.bd[1])];
+  if (n.edge) n.edge = [n.edge[0], okColour(n.edge[1])];
+  if (n.sh) n.sh = [n.sh[0], n.sh[1], okColour(n.sh[2])];
+  if (n.g) n.g = { a: n.g.a, s: n.g.s.map(([f, c]) => [f, okColour(c)] as [number, string]) };
+}
 export function centreIcons(n: N | undefined): N | undefined {
   if (!n || (n as { _c?: 1 })._c) return n;
   (n as { _c?: 1 })._c = 1;
+  okColours(n);
   const kids = n.kids ?? [];
   if (n.t === 'b' && n.w != null && n.h != null && n.jc == null && n.al == null) {
     const flow = kids.filter((k) => !k.abs);
@@ -289,7 +319,12 @@ interface Plugin {
 /** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
 export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
 const rawUi = registerPlugin<Plugin>('NativeUi');
-const centred = <T extends { top?: N; body?: N; dock?: N }>(o: T): T => { centreIcons(o.top); centreIcons(o.body); centreIcons(o.dock); return o; };
+const centred = <T extends { top?: N; body?: N; dock?: N; bg?: string; grad?: { stops: [number, string][] } }>(o: T): T => {
+  centreIcons(o.top); centreIcons(o.body); centreIcons(o.dock);
+  if (o.bg != null) o.bg = okColour(o.bg);
+  if (o.grad) o.grad = { ...o.grad, stops: o.grad.stops.map(([f, c]) => [f, okColour(c)] as [number, string]) };
+  return o;
+};
 /** The phone's kit; every tree it is sent goes through `centreIcons` first. */
 export const Ui: Plugin = new Proxy(rawUi, {
   get(t, k) {
