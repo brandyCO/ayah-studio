@@ -112,7 +112,7 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
     ...rows,
     row({ gap: 8, al: 'c' },
       colN({ grow: 1, minH: 46, p: [10, 14, 10, 14], al: 'c', jc: 'c', r: 16, ...bB, label: rt('rs.shop'), tap: tp.on(() => openPlace(undefined, repaint)) },
-        tx(`✦ ${rt('rs.shop')}`, bT.z ?? 16, bT.c ?? '#ffffffff', { wt: Math.max(bT.wt ?? 800, 800), ln: 1 })),
+        tx(`✦ ${rt('rs.shop')}`, bT.z ?? 16, bT.c ?? '#ffffffff', { wt: Math.max(bT.wt ?? 800, 800), ln: 1, f: bT.f })),
       cream(rt('room.edit'), tp.on(() => dressUp(repaint))),
       cream(rt('room.share'), tp.on(() => void shareChar(p.code))),
       cream(rt('st.stickers'), tp.on(() => { haptic(6); void import('../../ui/stickers').then((m) => m.openStickers(p.code)); }))));
