@@ -26,6 +26,12 @@ export const SID = 'course-path';
 const GREEN = ['#ff58cc02', '#ff58a700'], WHITE = '#ffffffff';
 const STAR = G.star;
 const sky = (L: Look): [number, string][] => cssBox('screen lp').g?.s ?? [[0, L.bg], [1, L.bg]];
+/** The sky's colour at fraction `f` of its height (its stops mixed). */
+function skyAt(L: Look, f: number): string {
+  const s = sky(L);
+  for (let i = 1; i < s.length; i++) if (f <= s[i][0]) { const [a, b] = [s[i - 1], s[i]]; return mix(b[1], a[1], (f - a[0]) / Math.max(1e-6, b[0] - a[0])); }
+  return s[s.length - 1][1];
+}
 const tabRoom = () => 64 + safe().b;
 const chunky = (label: string, tap: string | undefined, bg: string, edge: string, c = WHITE, o: Partial<N> = {}) =>
   row({ bg, edge: [4, edge], r: 16, minH: 50, jc: 'c', p: [12, 16, 12, 16], tap, label, ...o }, tx(label.toUpperCase(), 16, c, { wt: 900, ls: 0.8, ta: 'c' }));
@@ -43,12 +49,7 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = []): P
     drawn(`lamp-chip:${lamps().n > 0}`, () => { const e = lampArt(18); e.classList.add('lamp-art'); const b = document.createElement('span'); b.className = `screen lp lp-lamps${lamps().n ? '' : ' none'}`; b.style.display = 'contents'; b.append(e); return b; }, 16, 20)]);
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, ...o }, ...k);
   const lt0 = wallet(), ltC = lt0 > 0 ? cssBox('lt-chip') : null, ltT = cssText('lt-chip');
-  // A long course name keeps its words: the extra pills (Topics) show their icon only then, and the name takes that room.
-  let cap = innerWidth * 0.28;
-  if (capW(courseName(c), pt.z!, pt.wt ?? 800, cap).w && extra.some((e) => (e.kids?.length ?? 0) > 1)) {
-    extra = extra.map((e) => ({ ...e, kids: e.kids?.slice(0, 1) }));
-    cap = innerWidth * 0.46;
-  }
+  const cap = innerWidth * 0.28; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
   const starK = ltC ? await drawn('lt-star:17', () => { const e = star(); e.style.width = e.style.height = '17px'; return e; }, 17, 17) : '';
   return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', g: bar.g, bg: bar.g ? undefined : alpha(L.bg, 0.92) },
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
@@ -100,7 +101,9 @@ export function mount(root: HTMLElement): () => void {
     }));
     const sceneK = await drawn(`lpscene:${L.dark}:${innerWidth}`, () => { const e = scenery(); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px`; return e; }, innerWidth, innerHeight);
     const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 },
-      sceneK ? colN({ abs: [-6 - 70, null, null, -16], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight)) : null, ...kids);
+      sceneK ? colN({ abs: [-6 - 70, null, null, -16], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight),
+        // the web's mask (#000 72% → transparent): the hills fade into the sky behind instead of ending in an edge
+        colN({ abs: [innerHeight * 0.72, null, null, 0], w: innerWidth, h: innerHeight * 0.28 + 1, g: { a: 180, s: [[0, alpha(skyAt(L, 0.86), 0)], [1, skyAt(L, 1)]] } })) : null, ...kids);
     // The dock: a question (jump here / open early), or Continue to the step to do now.
     let dock: N | undefined;
     if (ask) {
@@ -164,7 +167,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
       tx(it.title, lT.z!, lT.c ?? L.text, { wt: lT.wt, grow: 1 }),
       it.locked ? row({ fit: true, ...jB, tap: tp.on(() => jump(it.lv)), label: ct('c.jump') }, tx(ct('c.jump'), jT.z!, jT.c!, { wt: jT.wt })) : null,
       it.download ? row({ fit: true, jc: 'c', al: 'c', ...dB, tap: tp.on(() => void keepLevel(c, map, it.lv).then((n) => toast(n ? ct('c.downloaded') : ct('c.offline')))), label: ct('c.download') },
-        img(await svgArt(`down:${dC}`, G.down, 18, 18, dC), 18)) : null));
+        img(await svgArt(`cdown:${dC}`, G.down, 18, 18, dC || L.text), 18)) : null));
   }
   const hue = it.k === 'gate' ? 'amber' : it.hue, U = unitOf(hue), S = [...U, 'lp-steps'];
   const steps: N[] = [];
