@@ -1,8 +1,8 @@
 // Drafts (#/drafts) laid out by the phone from the drafts store (docs/native.md): each reel's thumbnail, reference, reciter
 // and when it was edited; tap to keep editing, ✕ asks before deleting. Empty: make today's reel or choose ayat.
 import { colN, row, safe, type N } from '../nativeUi';
-import { alpha, iconArt, cssB, cssT, cssTopbar, imageArt, img, surface, svgArt, tx, type Built } from './base';
-import { cssWH } from '../tokens';
+import { alpha, css, iconArt, cssB, cssT, cssTopbar, imageArt, img, surface, svgArt, tx, type Built } from './base';
+import { cssSize, cssVal, cssWH } from '../tokens';
 import '../../ui/screens.css'; // the list screens' web look (read by cssB / cssT)
 import { deleteDraft, draftHash, listDrafts, type Draft } from '../../data/drafts';
 import { loadMeta } from '../../data/quran';
@@ -43,13 +43,20 @@ export function mount(root: HTMLElement): () => void {
       // .empty.empty-glow.dr-empty: the line, the brand button, the chip
       const E = ['screen', 'empty empty-glow dr-empty'];
       const sparkK = await iconArt('sparkle', 18, '#ffffffff');
-      return { top, body: colN({ ...cssB('empty empty-glow dr-empty', ['screen']), al: 'c' },
-        cssT(t('dr.empty'), '<p> muted', E, { ta: 'c' }),
+      // its glow: radial-gradient(closest-side, colour, transparent) — a picture of it laid over the whole box
+      // (cssVal gives a value holding a colour back as that colour, #aarrggbb)
+      const gv = cssVal('empty empty-glow dr-empty', ['screen'], 'background-image');
+      const gc = /^#[0-9a-f]{8}$/i.test(gv) ? css(gv) : /rgba?\([^)]*\)/i.exec(gv)?.[0] ?? 'rgba(255,107,74,.16)';
+      const glowK = await svgArt(`dr-glow:${gc}`, `<defs><radialGradient id="drglow" r=".5"><stop offset="0" stop-color="${gc}"/><stop offset="1" stop-color="${gc}" stop-opacity="0"/></radialGradient></defs><rect width="100" height="100" fill="url(#drglow)"/>`, 300, 300, '#ffffffff', '0 0 100 100');
+      const mt = cssSize('empty empty-glow dr-empty', ['screen']).mt;
+      return { top, body: colN({ ...cssB('screen'), p: [mt, cssB('screen').p?.[1] ?? 16, 0, cssB('screen').p?.[3] ?? 16] }, colN({ ...cssB('empty empty-glow dr-empty', ['screen']), al: 'c', g: undefined },
+        glowK ? { t: 'i', img: glowK, abs: [0, 0, 0, 0] } as N : null,
+        colN({ p: [cssSize('<p> muted', E).mt, 0, cssSize('<p> muted', E).mt, 0], al: 'c' }, cssT(t('dr.empty'), '<p> muted', E, { ta: 'c' })),
         row({ ...cssB('primary brand-btn', E), fit: true, label: t('dr.make'),
           tap: tp.on(() => { haptic(); void todaysAyah().then((d) => { location.hash = d ? `#/reel/${d.s}/${d.from}-${d.to}` : '#/'; }); }) },
         img(sparkK, 18), cssT(t('dr.make'), 'primary brand-btn', E, { ln: 1, lh: undefined })),
         row({ ...cssB('chip', E), fit: true, label: t('dr.choose'),
-          tap: tp.on(() => { haptic(6); void import('../../ui/ayahPicker').then((m) => m.openAyahPicker()); }) }, cssT(t('dr.choose'), 'chip', E, { ln: 1, lh: undefined }))) } satisfies Built;
+          tap: tp.on(() => { haptic(6); void import('../../ui/ayahPicker').then((m) => m.openAyahPicker()); }) }, cssT(t('dr.choose'), 'chip', E, { ln: 1, lh: undefined })))) } satisfies Built;
     }
     const grid = cssB('draft-grid', ['screen']), gg = grid.gap ?? 14;
     const W = Math.floor((innerWidth - 16 * 2 - gg) / 2), H = Math.round(W * 16 / 9);

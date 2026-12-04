@@ -13,6 +13,7 @@ import { avatarSvg, TIER_RING } from '../../ui/rankAvatars';
 import { dir } from '../../i18n';
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
+import { nFlare } from './flare';
 import { stageActor, type StageActor } from '../stageActor';
 import { FONT, cText, cssBox, cssText, framedAvatar, measure, paintBox, round, shadowBox, svgCanvas as svgBox, tCol, tEm, tFont, text, type Txt } from './draw';
 
@@ -96,6 +97,8 @@ async function run(c: GiftMoment): Promise<boolean | null> {
   const RS = 1.5 * Math.max(W, H);
   const rays = s.layer({ k: 5, c: t === 3 ? argb('#ffd678', 0.28) : argb('#ffffff', 0.22), sp: t === 3 ? 18 : 22, wd: t === 3 ? 6 : 7,
     st: [[0, '#ff000000'], [0.49, '#00000000']], x: W / 2 - RS / 2, y: gy - RS / 2, w: RS, h: RS, op: 0 });
+  // flare(stage, tier + 1, { y: the gift's middle, size: min(520, 1.2 × the stage), under: true, hold: 0 from silk up }).
+  const flr = nFlare(s, pics, ([1, 2, 3, 4] as const)[t], gx, gy, Math.min(520, W * 1.2), SC, t >= 2 ? 0 : 2600);
   let pillar = -1;
   if (t === 3) {
     const pw = 150, ph = sh * 1.2, pb = stY + sh * 0.58;
@@ -142,7 +145,6 @@ async function run(c: GiftMoment): Promise<boolean | null> {
   part('body');
   const mouth = part('mouth', 0.5, 0.5, 0);
   const lid = part('lid', 0.5, 0.44), bow = part('bow', 0.5, 0.44);
-  const bloom = s.layer({ k: 3, st: [[0, argb('#fff7e0', 0.9)], [0.3, argb('#ffd878', 0.5)], [0.7, argb('#ffd878', 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: gx - GW, y: gy - GW, w: GW * 2, h: GW * 2, op: 0 });
 
   // What it holds (.gm-loot: 2 % from the stage's top, 220 wide, a column 4 apart), rising out; the Light counted up.
   const LW = 220;
@@ -245,7 +247,7 @@ async function run(c: GiftMoment): Promise<boolean | null> {
     s.tap(0, tapR, false);
     for (const hl of hintL) s.set(hl, { op: 0 });
     s.set(glow, { op: 1 });
-    s.anim(bloom, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(.9)', offset: 0.25 }, { opacity: 0, transform: 'scale(1.25)' }], { d: 900 + t * 120, easing: 'cubic-bezier(.15,.75,.3,1)' });
+    flr.burst();
     if (t === 0) {
       A(bow, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-34px) scale(1.5) rotate(25deg)', opacity: 0 }], 360);
       A(lid, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-60px) rotate(-14deg)', opacity: 0 }], 420, 60);

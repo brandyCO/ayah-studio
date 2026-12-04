@@ -125,6 +125,18 @@ export function paintBox(g: CanvasRenderingContext2D, b: CBox, x: number, y: num
 }
 /** A box with its CSS shadow (drawn `pad` px inside a canvas so the glow fits). */
 export function shadowBox(g: CanvasRenderingContext2D, b: CBox, x: number, y: number, w: number, h: number, sc: number, fb?: string) {
+  if (b.sh && b.shs) {
+    // A spread (box-shadow: 0 8px 22px -10px): the shadow of the box grown / shrunk by it, cast from off the canvas.
+    const sp = b.shs, far = 10000;
+    g.save();
+    g.shadowColor = cssCol(b.sh[2]); g.shadowBlur = b.sh[1] * sc; g.shadowOffsetY = b.sh[0] * sc; g.shadowOffsetX = far * sc;
+    const r = typeof b.r === 'number' ? Math.max(0, b.r + sp) : 0;
+    g.fillStyle = '#000';
+    g.beginPath(); g.roundRect(x - sp - far, y - sp, w + 2 * sp, h + 2 * sp, r); g.fill();
+    g.restore();
+    paintBox(g, { ...b, sh: undefined }, x, y, w, h, fb);
+    return;
+  }
   g.save();
   if (b.sh) { g.shadowColor = cssCol(b.sh[2]); g.shadowBlur = b.sh[1] * sc; g.shadowOffsetY = b.sh[0] * sc; }
   paintBox(g, b, x, y, w, h, fb);

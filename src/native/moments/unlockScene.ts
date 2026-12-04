@@ -16,6 +16,7 @@ import * as stage from '../stage';
 import { stageActor } from '../stageActor';
 import { cText, cssBox, cssText, paintBox, cssCol, svgCanvas, tok, type Txt } from './draw';
 import { sp } from '../tokens';
+import { nFlare } from './flare';
 
 export interface UnlockMoment {
   k: Reveal;
@@ -133,14 +134,14 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
   s.layer({ i: pFd, x: fx, y: fy, w: fw, h: fh });
   const fl = s.layer({ i: pFl, x: fx, y: fy, w: fw, h: fh, op: 0 });
   const scene = s.layer({ k: 1, c: '#00000000', x: sx, y: sy, w: SW, h: SW, op: 0 });
+  // flare(scene, 3, { size: 1.4 × the scene, under: true, hold: 0 }): under everything in the scene.
+  const flr = nFlare(s, pics, 3, SW / 2, SW / 2, SW * 1.4, SC, 0, scene);
   const rays = s.layer({ k: 5, c: '#47ffffff', sp: 22.5, wd: 6, st: [[0, '#ff000000'], [0.08, '#ff000000'], [0.46, '#00000000']],
     x: SW / 2 - RW / 2, y: 0.46 * SW - RW / 2, w: RW, h: RW, p: scene, op: 0 });
   const gw = GLOW_W[k] * SW;
   const glowAt = c.art.glows.map(([px, py]) => [px / 100 * SW, py / 100 * SW] as const);
   const glow = glowAt.map(([gx, gy]) => s.layer({ k: 3, st: [[0, '#f2ffecaa'], [0.18, '#f2ffecaa'], [0.42, '#73ffd678'], [0.7, '#00ffd678']],
     cx: 0.5, cy: 0.5, rx: 0.707, ry: 0.707, x: gx - gw / 2, y: gy - gw / 2, w: gw, h: gw, p: scene, op: 0 }));
-  const BL = SW * 1.4;
-  const bloom = s.layer({ k: 3, st: [[0, '#fffff4d6'], [0.25, '#b3ffd36b'], [0.6, '#00ffb53d']], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: (SW - BL) / 2, y: (SW - BL) / 2, w: BL, h: BL, p: scene, op: 0 });
   const L = c.art.parts.map((p, i) => ({ cls: p.cls, l: s.layer({ i: partP[i], x: 0, y: 0, w: SW, h: SW, p: scene, ox: PIVOT[p.cls] ?? 0.5, op: p.cls === 'ul-lamps' ? 0.25 : 1 }) }));
   const part = (cls: string) => L.find((x) => x.cls === cls)?.l ?? -1;
   const card = s.layer({ i: cardP, x: cx0 - G, y: cy0 - G, w: CW + 2 * G, h: CH + 2 * G, op: 0 });
@@ -168,7 +169,7 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
     door('ul-door', 0.21, 0); door('ul-dl', 0.17, 0); door('ul-dr', 0.17, 80);
     s.anim(rays, [{ opacity: 0 }, { opacity: 1 }], { d: 1000, dl: 200, easing: 'ease', fill: 'backwards' });
     s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { d: 50000, it: 0, easing: 'linear' });
-    s.anim(bloom, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.15)' }], { d: 1100, easing: 'ease-out' });
+    flr.burst();
     glow.forEach((g, i) => {
       const dl = k === 'shop' ? i * 140 : 0;
       s.anim(g, [{ opacity: 0 }, { opacity: 1 }], { d: 600, dl, easing: 'ease', fill: 'backwards' });
@@ -204,6 +205,7 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
     s.set(rays, { op: 1 });
     s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { d: 50000, it: 0, easing: 'linear' });
     for (const g of glow) s.set(g, { op: 1, sx: 1, sy: 1 });
+    flr.still();
     buttonsOn();
     s.ev(0, 'skipped');
   }, { cancel: ['tl'], fin: true });

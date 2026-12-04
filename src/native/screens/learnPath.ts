@@ -142,7 +142,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     const flT = cssText(`lp-start-fl${st0.litToday ? '' : ' dim'}`, [...S, 'lp-step is-current', 'lp-start']);
     const startBubble = (word: string, hue: string): N => colN({ al: 'c', fit: true, anim: 'bob', id: 'start' },
       row({ ...sB, fit: true, gap: 8, al: 'c' },
-        tx(word.toUpperCase(), sT.z!, hue, { wt: sT.wt, ls: sT.ls }),
+        tx(word.toUpperCase(), sT.z!, L.dark ? (hue === HUE.violet[0] ? '#ffb3a2ff' : WHITE) : hue, { wt: sT.wt, ls: sT.ls }),
         flameK ? row({ gap: 2, al: 'c', fit: true, p: [0, 0, 0, 8] }, colN({ w: 2, h: 16, bg: sB.bd?.[1] ?? L.line, abs: [null, null, null, 0] }), img(flameK, 16), tx(String(st0.days), sT.z!, flT.c!, { wt: sT.wt })) : null),
       img(tipK, 16, 9));
 
@@ -190,8 +190,10 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         // The ring round the step to do now: 11 px out at the sides and the top, 16 below (the coin's edge), in the hue.
         const ringW = cssBox('lp-ring', [...wrapC]).bd?.[0] ?? 6;
         node = colN({ w: w + 30, h: h + 10, al: 'c', jc: 's' },
-          cur ? colN({ abs: [-11 + 6, null, null, 15 - 11], w: w + 22, h: h + 27, r: (h + 27) / 2, bd: [ringW, alpha(hue[0], 0.3)] }) : null,
+          cur ? colN({ abs: [-11 + 6, null, null, 15 - 11], w: w + 22, h: h + 27, r: (h + 27) / 2, bd: [ringW, L.dark ? alpha(mix(hue[0], '#ffffffff', 0.55), 0.82) : alpha(hue[0], 0.3)] }) : null,
           colN({ abs: [6, null, null, 15] }, coin),
+          // Dark: the step to do now has a light ring round its colour (the web's 0 0 0 3px box-shadow).
+          cur && L.dark ? colN({ abs: [6 - 3, null, null, 15 - 3], w: w + 6, h: h + 6, r: (h + 6) / 2, bd: [3, mix(hue[0], '#ffffffff', 0.4)] }) : null,
           flaw ? colN({ abs: [0, 6, null, null] }, img(starK, 18)) : null,
           st.kind === 'new' ? row({ abs: [null, null, -9, null], ...rgB, bg: cur ? hue[0] : rgB.bg, fit: true },
             tx(st.range[0] === st.range[1] ? String(st.range[0]) : `${st.range[0]}–${st.range[1]}`, rgT.z!, cur ? WHITE : rgT.c!, { wt: rgT.wt })) : null);

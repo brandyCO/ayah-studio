@@ -741,7 +741,12 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             if o["y"] != nil { f.origin.y = w.frame.minY + inset + num(o["y"]); s.y0 = inset + num(o["y"]) }
             let a = o["op"] != nil ? num(o["op"], 1) : s.root.alpha
             let go = { s.root.frame = f; s.root.alpha = a }
-            if ms > 0 { UIView.animate(withDuration: Double(ms) / 1000, delay: 0, usingSpringWithDamping: 0.88, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: go) }
+            if ms > 0, (o["ease"] as? String) == "css" {
+                // the web's own `ease` curve, cubic-bezier(.25, .1, .25, 1)
+                let an = UIViewPropertyAnimator(duration: Double(ms) / 1000, controlPoint1: CGPoint(x: 0.25, y: 0.1), controlPoint2: CGPoint(x: 0.25, y: 1), animations: go)
+                an.isUserInteractionEnabled = true
+                an.startAnimation()
+            } else if ms > 0 { UIView.animate(withDuration: Double(ms) / 1000, delay: 0, usingSpringWithDamping: 0.88, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: go) }
             else { go() }
             call.resolve()
         }

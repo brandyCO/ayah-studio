@@ -59,6 +59,7 @@ public class NativeUiPlugin extends Plugin {
     private final Map<String, Surf> surfs = new LinkedHashMap<>();
     private float dpr = 1f; private boolean rtl;
     private static final PathInterpolator EASE = new PathInterpolator(0.2f, 0.9f, 0.25f, 1.06f);
+    private static final PathInterpolator CSS_EASE = new PathInterpolator(0.25f, 0.1f, 0.25f, 1f);
 
     private final class Surf {
         final String sid; FrameLayout root; ScrollView sv; FrameLayout content;
@@ -318,7 +319,8 @@ public class NativeUiPlugin extends Plugin {
             Surf s = surfs.get(sid); WebView wv = web();
             if (s == null || wv == null) { call.reject("not shown"); return; }
             int ms = o.optInt("ms", 0);
-            android.view.ViewPropertyAnimator a = s.root.animate().setDuration(Math.max(0, ms)).setInterpolator(EASE);
+            // ease: "css" = the web's own `ease` curve (bars that slide as the page's did), else the kit's soft overshoot
+            android.view.ViewPropertyAnimator a = s.root.animate().setDuration(Math.max(0, ms)).setInterpolator("css".equals(o.optString("ease")) ? CSS_EASE : EASE);
             if (o.has("x")) a.x(wv.getLeft() + px(o.optDouble("x", 0), dpr));
             if (o.has("y")) a.y(wv.getTop() + px(o.optDouble("y", 0), dpr));
             if (o.has("op")) a.alpha((float) o.optDouble("op", 1));

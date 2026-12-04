@@ -55,7 +55,7 @@ function bloom([hi, c]: [string, string, string]): string {
   return `<defs><radialGradient id="b" cx="100" cy="100" r="100" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".25" stop-color="${hi}" stop-opacity=".8"/><stop offset=".6" stop-color="${c}" stop-opacity=".3"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient></defs><circle cx="100" cy="100" r="100" fill="url(#b)"/>`;
 }
 
-interface Art { rays: string; rays2?: string; ring: string; khatam: string; spark: string; spark2?: string; bloom: string }
+export interface Art { rays: string; rays2?: string; ring: string; khatam: string; spark: string; spark2?: string; bloom: string }
 type Piece = keyof Art;
 
 // Bitmaps (2026-11-26, Marwan: "the last opening reveal frames lag a bit … smooth on any phone"). An SVG picture is
@@ -107,15 +107,22 @@ export function warmFlare(r: Rarity, size: number) {
   };
   next();
 }
+/** Each piece's SVG drawing (viewBox 0 0 200 200, inner markup); the phone's moments draw the same pieces
+ *  (src/native/moments/flare.ts). */
+export function flareInner(r: Rarity): Art {
+  const c = COL[r];
+  return {
+    rays: rays(c[1], r >= 3 ? 16 : 12), ring: ring(c), khatam: khatam(c), spark: spark(c), bloom: bloom(c),
+    ...(r === 4 ? { rays2: rays(c[2], 12, 15), spark2: spark(['#e9fdff', c[2], c[1]]) } : {}),
+  };
+}
+export const FLARE_SPARKS = SPARKS;
 const cache = new Map<Rarity, Art>();
 function art(r: Rarity): Art {
   let a = cache.get(r);
   if (a) return a;
-  const c = COL[r];
-  a = {
-    rays: url(rays(c[1], r >= 3 ? 16 : 12)), ring: url(ring(c)), khatam: url(khatam(c)), spark: url(spark(c)), bloom: url(bloom(c)),
-    ...(r === 4 ? { rays2: url(rays(c[2], 12, 15)), spark2: url(spark(['#e9fdff', c[2], c[1]])) } : {}),
-  };
+  const inner = flareInner(r);
+  a = Object.fromEntries(Object.entries(inner).map(([k, v]) => [k, url(v as string)])) as unknown as Art;
   cache.set(r, a);
   return a;
 }
