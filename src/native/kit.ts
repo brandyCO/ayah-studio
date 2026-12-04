@@ -39,6 +39,10 @@ export interface Sheet { update(): Promise<void>; close(): void }
  * A bottom sheet: `build` writes its content (taps through `t.on(fn)`), painted again by `update()`. Closed by a tap on
  * the backdrop, Android's back / the browser's back, a new screen, or `close()`; `onClose` then runs once.
  */
+// A sheet closed by a button steps back over its history entry. That back lands a moment later: a sheet opened in the
+// meantime (⋯ → Play a juz) took it for Android's back and closed at once, leaving its dim behind (Marwan 2026-12-04).
+let stepsBack = 0;
+addEventListener('popstate', (e) => { if (stepsBack > 0) { stepsBack--; (e as { kitStep?: boolean }).kitStep = true; } });
 export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void): Sheet {
   const n = ++sheetSeq, scrimId = `kit-scrim-${n}`, panelId = `kit-sheet-${n}`;
   let taps = new Taps(), closed = false, shown = false, ph = 0;
@@ -50,7 +54,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     else if (e.sid === panelId) taps.fns.get(String(e.tap ?? e.a))?.();
   });
   history.pushState({ ...(history.state ?? {}), kitSheet: n }, '');
-  const onPop = () => close(true);
+  const onPop = (e: Event) => { if (!(e as { kitStep?: boolean }).kitStep) close(true); };
   addEventListener('popstate', onPop);
   addEventListener('hashchange', onPop);
 
@@ -94,14 +98,17 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     closed = true;
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', onPop);
-    if (!fromHistory && history.state?.kitSheet === n) history.back();
+    if (!fromHistory && history.state?.kitSheet === n) { stepsBack++; history.back(); }
     void tapOff.then((h) => h.remove()).catch(() => {});
     void ui().move({ sid: panelId, y: H, ms: 220 }).catch(() => {});
     void ui().move({ sid: scrimId, op: 0, ms: 220 }).catch(() => {});
-    window.setTimeout(() => { void ui().gone({ sid: panelId }).catch(() => {}); void ui().gone({ sid: scrimId }).catch(() => {}); }, 240);
+    // Gone only after the show itself has landed: a close before that (a tab tapped at once) left the dim behind for good.
+    const goneBoth = () => { void ui().gone({ sid: panelId }).catch(() => {}); void ui().gone({ sid: scrimId }).catch(() => {}); };
+    void opening.then(() => window.setTimeout(goneBoth, 240), () => goneBoth());
     onClose?.();
   }
-  void open().catch(() => close());
+  const opening: Promise<void> = open();
+  void opening.catch(() => close());
   return { update, close };
 }
 let sheetSeq = 0;

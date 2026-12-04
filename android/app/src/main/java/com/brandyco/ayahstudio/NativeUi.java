@@ -117,10 +117,16 @@ public final class NativeUi {
     static boolean arabic(String s) { return s != null && AR.matcher(s).find(); }
     static Typeface face(N n) {
         boolean ar = arabic(n.s);
-        String name = n.f == 'q' ? "UthmanicHafs" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : "Nunito";
+        String name = n.f == 'q' ? "UthmanicHafs" : n.f == 'a' ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : n.f == 's' ? "system" : "Nunito";
         String key = name + n.wt;
         Typeface t = faces.get(key);
         if (t != null) return t;
+        if (name.equals("system")) { // the web's body text (system-ui): the phone's own font at the weight asked
+            t = Build.VERSION.SDK_INT >= 28 ? Typeface.create(Typeface.SANS_SERIF, Math.max(100, Math.min(900, n.wt)), false)
+                : Typeface.create(Typeface.SANS_SERIF, n.wt >= 600 ? Typeface.BOLD : Typeface.NORMAL);
+            faces.put(key, t);
+            return t;
+        }
         File file = fontFiles.get(name);
         try {
             if (file != null) {
@@ -292,6 +298,12 @@ public final class NativeUi {
         N root; Box box; private final float d; private final boolean rtl; private final On on;
         private float laidW = -1;
         private N pressed; private float px0, py0; private boolean held, animated;
+        // The web's press boing (press.ts): released, a button springs back from 0.94 past its size and settles.
+        private N boing; private long boingT0;
+        private static float boingAt(float t) { // spring 0.94 → 1, stiffness 420, damping 13, mass 1
+            final double w = Math.sqrt(420), z = 13 / (2 * w), wd = w * Math.sqrt(1 - z * z);
+            return (float) (1 - 0.06 * Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)));
+        }
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path(); private final RectF rf = new RectF();
         private final Runnable hold;
@@ -357,6 +369,10 @@ public final class NativeUi {
                 else if (n.anim.equals("pulse")) { float s = 1 + 0.04f * (float) Math.sin(t * Math.PI * 2 / 2.2); c.scale(s, s, x + b.w / 2, y + b.h / 2); }
             }
             boolean down = n == pressed;
+            if (n == boing) {
+                float bt = (AnimationUtils.currentAnimationTimeMillis() - boingT0) / 1000f;
+                if (bt < 0.7f) { float s = boingAt(bt); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); } else boing = null;
+            }
             if (n.t == 'b') {
                 float sink = down && n.hasEdge ? Math.max(0, n.edgeH - 2) : 0;
                 if (n.hasSh) { round(x, y, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(0xff000000, 0.004f)); paint.setShadowLayer(Math.max(0.1f, n.shB / 2), 0, n.shY, alpha(Color.alpha(n.shC) == 255 ? (n.shC & 0x00ffffff) | 0xfe000000 : n.shC, a)); /* a see-through shadow colour keeps its own alpha, not the paint's */ c.drawPath(path, paint); paint.clearShadowLayer(); }
@@ -389,11 +405,17 @@ public final class NativeUi {
                     float lx = n.ta == 'c' ? (b.w - lw) / 2 : n.ta == 'e' ? end : start;
                     float shift = lx - l.getLineLeft(i) / d;
                     int s2 = c.save();
-                    c.clipRect(-2, l.getLineTop(i) / d - 2, b.w + 2, l.getLineBottom(i) / d + 4);
+                    float pad = n.hasSh ? n.shB : 0; // a text halo (`sh` on a text: the web's text-shadow glow) reaches out
+                    c.clipRect(-2 - pad, l.getLineTop(i) / d - 2 - pad, b.w + 2 + pad, l.getLineBottom(i) / d + 4 + pad);
                     c.translate(shift, 0);
                     c.scale(1 / d, 1 / d);
                     l.getPaint().setColor(n.c);
                     l.getPaint().setAlpha(Math.round(Color.alpha(n.c) * a));
+                    if (n.hasSh) { // drawn twice under the text with a soft shadow in the halo colour, then the text itself
+                        l.getPaint().setShadowLayer(Math.max(0.1f, n.shB / 2) * d, 0, n.shY * d, alpha(n.shC, a));
+                        l.draw(c); l.draw(c);
+                        l.getPaint().clearShadowLayer();
+                    }
                     l.draw(c);
                     c.restoreToCount(s2);
                 }
@@ -413,6 +435,12 @@ public final class NativeUi {
             return in && (n.tap != null || n.hold != null) ? n : null;
         }
         private static boolean hasAbs(N n) { for (N k : n.kids) if (k.abs != null) return true; return false; }
+        private static Box find(N n, Box b, N want) {
+            if (n == want) return b;
+            if (b == null || b.kids == null) return null;
+            for (int i = 0; i < n.kids.size() && i < b.kids.size(); i++) { Box r = find(n.kids.get(i), b.kids.get(i), want); if (r != null) return r; }
+            return null;
+        }
 
         @SuppressLint("ClickableViewAccessibility")
         @Override public boolean onTouchEvent(MotionEvent e) {
@@ -433,6 +461,8 @@ public final class NativeUi {
                     if (pressed != null && !held && pressed.tap != null) {
                         final String t = pressed.tap;
                         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                        Box pb = find(root, box, pressed);
+                        if (pb != null && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) && (pb.w < 0.92f * box.w || pb.h < 72)) { boing = pressed; boingT0 = AnimationUtils.currentAnimationTimeMillis(); }
                         postDelayed(() -> on.tap(t, false), 70); // the piece is seen rising again first
                     }
                     pressed = null; invalidate();

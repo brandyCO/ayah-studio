@@ -24,8 +24,17 @@ export function moreSheet(m: MoreModel) {
         cssChip(t(`pl.rep.${r}`), tp.on(() => { haptic(6); m.setRepeat(r); close(); }), m.repeat === r, RW, { k: r }))),
       m.note ? cssNote(m.note) : null,
       colN({ ...cssB('menu', SHEET), p: [8, 0, 0, 0] }, ...m.actions.map((a, i) =>
-        cssMenuItem(a.label, tp.on(() => { haptic(6); close(); a.run(); }), { icon: ics[i] || undefined, k: `a${i}` }))));
+        cssMenuItem(a.label, tp.on(() => { haptic(6); close(); afterBack(a.run); }), { icon: ics[i] || undefined, k: `a${i}` }))));
   });
+}
+
+/** Run once the sheet's own history entry is gone: its close goes back a step, and a sheet opened before that
+ *  (Play a juz from the ⋯ sheet) would take that back for its own and close at once. */
+function afterBack(fn: () => void) {
+  let done = false;
+  const go = () => { if (done) return; done = true; removeEventListener('popstate', go); window.setTimeout(fn, 0); };
+  addEventListener('popstate', go);
+  window.setTimeout(go, 400);
 }
 
 export function juzSheet(now: number, play: (j: number) => void) {

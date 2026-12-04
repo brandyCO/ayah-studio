@@ -35,6 +35,7 @@ public class MomentPlugin extends Plugin {
     private final ExecutorService read = Executors.newSingleThreadExecutor();
     private MomentView view;
     private View hiddenBar; private int barWas;
+    private View stage; private float stageZ;
 
     private final MomentView.Events events = new MomentView.Events() {
         @Override public void ev(int id, String n, int c, float x, float y) {
@@ -81,6 +82,9 @@ public class MomentPlugin extends Plugin {
             if (c instanceof StageView && stage < 0) stage = i;
             if (c instanceof ShellBar && hiddenBar == null && c.getVisibility() == View.VISIBLE) { hiddenBar = c; barWas = c.getVisibility(); c.setVisibility(View.INVISIBLE); }
         }
+        // Kit sheets and cards are raised (Z 2): the moment, and the stage with its characters, above them while it plays.
+        view.setZ(60);
+        if (stage >= 0 && this.stage == null) { this.stage = parent.getChildAt(stage); stageZ = this.stage.getZ(); this.stage.setZ(61); }
         // Right under the stage: anything else between us (a native screen added later) goes under the moment.
         if (stage >= 0 && me != stage - 1) {
             parent.removeView(view);
@@ -98,6 +102,7 @@ public class MomentPlugin extends Plugin {
         if (view != null && view.scenes.isEmpty()) {
             if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
             if (hiddenBar != null) { hiddenBar.setVisibility(barWas); hiddenBar = null; }
+            if (stage != null) { stage.setZ(stageZ); stage = null; }
         }
     }
 

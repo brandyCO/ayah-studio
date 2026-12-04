@@ -32,3 +32,18 @@ from app state and data. Only the Studio stays web.
 8. **Same bar for every screen**: 60 fps at 6× and 12× CPU and in lite mode, RTL (`dir()`), all 30
    languages through the existing string functions, dark and light, and a bench check
    (`bench/nui-mock.ts`) before merging into `claude/native-stage`.
+
+## Lessons from 4 Dec 2026 (see-through screens, stray characters)
+
+- **Colours reach the phone as `#aarrggbb` only.** Theme tokens can be `hsl()` (dark mode, non-emerald themes);
+  `tok()` / `argb()` / `okColour()` resolve every CSS colour first. Check each new screen in dark mode with a
+  non-emerald theme.
+- **Characters show only on the top surface**: `kitShown` / `kitHidden` (`src/native/kitTop.ts`) are called by
+  `surface()` and treeScreen; `stageAuto` hides any character outside `kitTop()`.
+- **Sheets**: a `nativeSheet`'s own `history.back()` is marked (`kitStep`), so it never closes the next sheet;
+  its scrim leaves only after the show has finished.
+- **Layers**: kit sheets / cards sit at z 2; a moment plays at z 60 with the stage (its characters) at 61.
+- **Text glow**: a text node with `sh` draws a halo (text over a picture, e.g. the tasbih photo), not a box.
+- **Columns have no `grow`** (only rows do): group the head and use `jc: 'b'`.
+- **Pictures are asked for at once** (`Promise.all`); each `drawn()` waits two frames, so awaiting them one by
+  one made the Learn path take seconds.

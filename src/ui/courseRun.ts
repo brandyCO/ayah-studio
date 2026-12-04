@@ -38,8 +38,12 @@ function setWeak(c: string, u: string, idx: number, weak: boolean) {
 let audioEl: HTMLAudioElement | null = null;
 function playAyah(s: number, a: number) {
   audioEl?.pause();
-  audioEl = new Audio(everyayahUrl(reciterById(DEFAULT_RECITER), s, a));
-  void audioEl.play().catch(() => toast(ct('c.offline')));
+  const el = new Audio(everyayahUrl(reciterById(DEFAULT_RECITER), s, a));
+  audioEl = el;
+  // "Connect to the internet" only when the file really could not be fetched: a play cut short by the next one (an
+  // AbortError) said it while the phone was online (Marwan 2026-12-04).
+  el.addEventListener('error', () => { if (audioEl === el) toast(ct('c.offline')); }, { once: true });
+  void el.play().catch((e: Error) => { if (audioEl === el && e?.name !== 'AbortError' && !navigator.onLine) toast(ct('c.offline')); });
 }
 
 async function ayatOf(ranges: [number, number, number][]): Promise<Ayah[]> {

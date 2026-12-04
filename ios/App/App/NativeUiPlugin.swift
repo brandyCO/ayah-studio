@@ -102,12 +102,14 @@ enum UiFonts {
     }
     static func font(_ n: UiN) -> CTFont {
         let ar = arabic(n.s)
-        let name = n.f == "q" ? "UthmanicHafs" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : "Nunito"
+        let name = n.f == "q" ? "UthmanicHafs" : n.f == "a" ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : n.f == "s" ? "system" : "Nunito"
         let key = "\(name)\(n.wt)@\(n.z)"
         lock.lock(); defer { lock.unlock() }
         if let f = cache[key] { return f }
         var out: CTFont
-        if let g = files[name] {
+        if name == "system" { // the web's body text (system-ui): the phone's own font at the weight asked
+            out = UIFont.systemFont(ofSize: n.z, weight: n.wt >= 800 ? .heavy : n.wt >= 700 ? .bold : n.wt >= 600 ? .semibold : n.wt >= 500 ? .medium : .regular) as CTFont
+        } else if let g = files[name] {
             if name == "Nunito" {
                 let attrs: [CFString: Any] = [kCTFontVariationAttribute: [0x77676874: n.wt]] // 'wght'
                 out = CTFontCreateWithGraphicsFont(g, n.z, nil, CTFontDescriptorCreateWithAttributes(attrs as CFDictionary))
@@ -395,7 +397,8 @@ final class UiKitView: UIView {
             if let ks = b.kids { for (i, k) in n.kids.enumerated() { let c = build(k, ks[i], 0, 0); L.kids.append(c); holder.addSublayer(c.root) } }
         } else if n.t == "x" {
             rl.addSublayer(L.face)
-            let tl = CALayer(); tl.frame = local.insetBy(dx: -2, dy: -2); tl.contentsScale = UIScreen.main.scale
+            let hp: CGFloat = n.shC != nil ? n.shB : 0
+            let tl = CALayer(); tl.frame = CGRect(x: local.minX - 2 - hp, y: local.minY - 2 - hp, width: local.width + 4 + 2 * hp, height: local.height + 6 + 2 * hp); tl.contentsScale = UIScreen.main.scale
             tl.contents = textImage(n, b)
             L.face.addSublayer(tl)
         } else if n.t == "i" {
@@ -421,11 +424,12 @@ final class UiKitView: UIView {
     /// A text node drawn once at the screen's scale, each line placed as the Java view places it.
     private func textImage(_ n: UiN, _ b: UiBox) -> CGImage? {
         let lh = uiLineH(n), sc = UIScreen.main.scale
-        let W = b.w + 4, H = b.h + 6
+        let pad: CGFloat = n.shC != nil ? n.shB : 0 // a text halo (`sh` on a text) reaches out of the box
+        let W = b.w + 4 + 2 * pad, H = b.h + 6 + 2 * pad
         let fmt = UIGraphicsImageRendererFormat(); fmt.scale = sc; fmt.opaque = false
         let img = UIGraphicsImageRenderer(size: CGSize(width: W, height: H), format: fmt).image { ctx in
             let c = ctx.cgContext
-            c.translateBy(x: 2, y: 2)
+            c.translateBy(x: 2 + pad, y: 2 + pad)
             for (i, l) in n.lines.enumerated() {
                 var asc: CGFloat = 0, desc: CGFloat = 0, lead: CGFloat = 0
                 let full = CGFloat(CTLineGetTypographicBounds(l, &asc, &desc, &lead))
@@ -440,6 +444,12 @@ final class UiKitView: UIView {
                 c.translateBy(x: lx, y: base); c.scaleBy(x: 1, y: -1)
                 c.setFillColor(n.c)
                 let runs = (CTLineGetGlyphRuns(l) as? [CTRun]) ?? []
+                if let hc = n.shC { // the halo: drawn twice with a soft shadow in its colour, then the text itself
+                    c.saveGState()
+                    c.setShadow(offset: CGSize(width: 0, height: -n.shY), blur: n.shB, color: hc)
+                    for _ in 0..<2 { for r in runs { CTRunDraw(r, c, CFRange(location: 0, length: 0)) } }
+                    c.restoreGState()
+                }
                 for r in runs { CTRunDraw(r, c, CFRange(location: 0, length: 0)) }
                 c.restoreGState()
             }
@@ -490,6 +500,13 @@ final class UiKitView: UIView {
         holdTimer?.invalidate()
         if let p = pressed, !held, let a = p.node.tap {
             tick.impactOccurred()
+            // The web's press boing (press.ts): a button springs back from 0.94 past its size and settles.
+            if !UIAccessibility.isReduceMotionEnabled, p.box.w < 0.92 * bounds.width || p.box.h < 72 {
+                let sp = CASpringAnimation(keyPath: "transform.scale")
+                sp.fromValue = 0.94; sp.toValue = 1; sp.stiffness = 420; sp.damping = 13; sp.mass = 1
+                sp.duration = sp.settlingDuration
+                p.root.add(sp, forKey: "boing")
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) { [weak self] in self?.on(a, false) } // seen rising first
         }
         press(pressed, false); pressed = nil
@@ -724,7 +741,12 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             if o["y"] != nil { f.origin.y = w.frame.minY + inset + num(o["y"]); s.y0 = inset + num(o["y"]) }
             let a = o["op"] != nil ? num(o["op"], 1) : s.root.alpha
             let go = { s.root.frame = f; s.root.alpha = a }
-            if ms > 0 { UIView.animate(withDuration: Double(ms) / 1000, delay: 0, usingSpringWithDamping: 0.88, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: go) }
+            if ms > 0, (o["ease"] as? String) == "css" {
+                // the web's own `ease` curve, cubic-bezier(.25, .1, .25, 1)
+                let an = UIViewPropertyAnimator(duration: Double(ms) / 1000, controlPoint1: CGPoint(x: 0.25, y: 0.1), controlPoint2: CGPoint(x: 0.25, y: 1), animations: go)
+                an.isUserInteractionEnabled = true
+                an.startAnimation()
+            } else if ms > 0 { UIView.animate(withDuration: Double(ms) / 1000, delay: 0, usingSpringWithDamping: 0.88, initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState], animations: go) }
             else { go() }
             call.resolve()
         }

@@ -24,7 +24,7 @@ export interface N {
   kids?: N[];
   tap?: string; hold?: string; label?: string;
   // Text
-  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
+  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q' | 'a' | 's'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
   // Art (`img`: key of a picture sent in `imgs`) / character slot (`code`)
   img?: string; code?: string;
   /** moved sideways after layout (the path's sway; mirrored right to left) */
@@ -44,7 +44,9 @@ export interface N {
 // —— Builders (the screens read like layout code) ——
 export const colN = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'c', ...o, kids: kids.filter(Boolean) as N[] });
 export const row = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'r', al: 'c', ...o, kids: kids.filter(Boolean) as N[] });
-export const txt = (s: string, o: Partial<N> = {}): N => ({ t: 'x', s, z: 15, wt: 700, c: '#ff1f2a37', ...o });
+// The web's body text is the phone's own font (system-ui); headings, buttons, chips and tabs are Nunito, bold. Text
+// whose font is not named takes the system font below weight 700 and Nunito from 700 (cssText names it when it knows).
+export const txt = (s: string, o: Partial<N> = {}): N => ({ t: 'x', s, z: 15, wt: 700, c: '#ff1f2a37', ...o, f: o.f ?? ((o.wt ?? 700) < 700 ? 's' : undefined) });
 export const artN = (img: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'i', img, w, h, ...o });
 export const slot = (code: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'a', code, w, h, ...o });
 export const gap = (h: number): N => ({ t: 'b', h, kids: [] });
@@ -58,9 +60,39 @@ const P = (n: N) => n.p ?? [0, 0, 0, 0];
 /** Lays `n` out in `maxW` (its width when it fills); returns its frame and its children's, each from its parent's top left. */
 /** Kit rule (Marwan 2026-12-02): an icon or a word alone in a sized button, pill or circle sits in its middle, both ways,
  *  on both phones. Applied to every tree before it is laid out or sent; a box that says where its kid goes keeps that. */
+// The phone reads colours only as #aarrggbb. Anything else (an hsl() or a name from the stylesheet) made a whole screen
+// see-through and its text invisible (Marwan 2026-12-04): every colour of every tree is checked here, once per node.
+const AARRGGBB = /^#[0-9a-f]{8}$/i;
+const fixed = new Map<string, string>();
+export function okColour(c: string): string {
+  if (AARRGGBB.test(c)) return c;
+  let v = fixed.get(c);
+  if (v == null) {
+    v = /^#[0-9a-f]{6}$/i.test(c) ? `#ff${c.slice(1)}` : '';
+    if (!v && typeof document !== 'undefined') {
+      const p = document.createElement('i');
+      p.style.color = c;
+      document.documentElement.append(p);
+      v = hex(getComputedStyle(p).color);
+      p.remove();
+    }
+    if (import.meta.env.DEV && c) console.warn('kit colour not #aarrggbb:', c, '→', v);
+    fixed.set(c, v ||= '#00000000');
+  }
+  return v;
+}
+function okColours(n: N) {
+  if (n.bg != null) n.bg = okColour(n.bg);
+  if (n.c != null) n.c = okColour(n.c);
+  if (n.bd) n.bd = [n.bd[0], okColour(n.bd[1])];
+  if (n.edge) n.edge = [n.edge[0], okColour(n.edge[1])];
+  if (n.sh) n.sh = [n.sh[0], n.sh[1], okColour(n.sh[2])];
+  if (n.g) n.g = { a: n.g.a, s: n.g.s.map(([f, c]) => [f, okColour(c)] as [number, string]) };
+}
 export function centreIcons(n: N | undefined): N | undefined {
   if (!n || (n as { _c?: 1 })._c) return n;
   (n as { _c?: 1 })._c = 1;
+  okColours(n);
   const kids = n.kids ?? [];
   if (n.t === 'b' && n.w != null && n.h != null && n.jc == null && n.al == null) {
     const flow = kids.filter((k) => !k.abs);
@@ -177,7 +209,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
 // Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
 
 // —— Mock (benches): the same tree drawn on a canvas, text measured by the canvas ——
-const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : 'Nunito, ArabicUI, sans-serif'}`;
+const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : n.f === 'a' ? 'AmiriQuran' : n.f === 's' ? 'system-ui, ArabicUI, sans-serif' : 'Nunito, ArabicUI, sans-serif'}`;
 export function canvasMeasure(cx: CanvasRenderingContext2D): Measure {
   return (n, maxW) => {
     cx.font = FONT(n);
@@ -239,6 +271,10 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
       cx.textAlign = 'left';
       cx.direction = 'ltr';
       cx.textBaseline = 'middle';
+      if (n.sh) { // a text halo, as the phones draw it: twice with a soft shadow, then the text
+        cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0];
+        cx.fillText(l, x + lx, y + i * lh + lh / 2); cx.fillText(l, x + lx, y + i * lh + lh / 2); cx.restore();
+      }
       cx.fillText(l, x + lx, y + i * lh + lh / 2);
     });
   } else if (n.t === 'i') {
@@ -273,7 +309,7 @@ interface Plugin {
    *  in from the end / start side while the old one leaves (a lesson's next card). */
   update(o: Surface & { slide?: 1 | -1 }): Promise<Laid>;
   /** Slides / fades it (CSS px, ms; spring-like ease). */
-  move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number }): Promise<void>;
+  move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number; ease?: 'css' }): Promise<void>;
   /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */
   hide(o: { sid: string }): Promise<{ y: number }>;
   gone(o: { sid: string }): Promise<void>;
@@ -289,7 +325,12 @@ interface Plugin {
 /** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
 export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
 const rawUi = registerPlugin<Plugin>('NativeUi');
-const centred = <T extends { top?: N; body?: N; dock?: N }>(o: T): T => { centreIcons(o.top); centreIcons(o.body); centreIcons(o.dock); return o; };
+const centred = <T extends { top?: N; body?: N; dock?: N; bg?: string; grad?: { stops: [number, string][] } }>(o: T): T => {
+  centreIcons(o.top); centreIcons(o.body); centreIcons(o.dock);
+  if (o.bg != null) o.bg = okColour(o.bg);
+  if (o.grad) o.grad = { ...o.grad, stops: o.grad.stops.map(([f, c]) => [f, okColour(c)] as [number, string]) };
+  return o;
+};
 /** The phone's kit; every tree it is sent goes through `centreIcons` first. */
 export const Ui: Plugin = new Proxy(rawUi, {
   get(t, k) {
@@ -332,11 +373,11 @@ export function lookOf(el: Element) {
 const sent = new Set<string>();
 let fontP: Promise<void> | null = null;
 /** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Noto Sans Arabic for Arabic
- *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`). Other scripts fall back to the phone's own. */
+ *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), Amiri Quran for dhikr (`f: 'a'`, the web's .tb-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
   return fontP ??= (async () => {
     for (const [name, url] of [['Nunito', 'fonts/Nunito-latin.woff2'], ['ArabicUI', 'fonts/NotoSansArabic-Regular.woff2'],
-      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2']]) {
+      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2'], ['AmiriQuran', 'fonts/AmiriQuran.woff2']]) {
       const ttf = await woff2ToTtf(await (await fetch(url)).arrayBuffer());
       await Ui.font({ name, data: b64(new Uint8Array(ttf)) });
     }
@@ -398,15 +439,19 @@ export const hasArt = (key: string) => sent.has(key);
 
 /** The phone's safe-area insets (status bar, home indicator) in CSS px: shared by every native screen. */
 let safeAt: { t: number; b: number } | null = null;
+if (typeof window !== 'undefined') addEventListener('resize', () => { safeAt = null; });
 export function safe(): { t: number; b: number } {
   if (safeAt) return safeAt;
   const p = document.createElement('div');
   p.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
   document.body.append(p);
   const cs = getComputedStyle(p);
-  safeAt = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+  const got = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
   p.remove();
-  return safeAt;
+  // The iPhone's web view reports its insets only once it is laid out: a 0 read at start stayed for good and every
+  // native top bar sat under the status bar / Dynamic Island (Marwan 2026-12-04). Only a real inset is kept.
+  if (got.t || got.b) safeAt = got;
+  return got;
 }
 
 /**
