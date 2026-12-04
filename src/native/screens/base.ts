@@ -6,6 +6,7 @@ import { Ui as NUi, art, artOf, colN, placeFields, row, safe, txt, uiFont, type 
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
+import { kitHidden, kitShown } from '../kitTop';
 import { dir } from '../../i18n';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';
@@ -208,7 +209,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     if (coverBy && coverBy !== sid && shown) { held = true; return; }
     building = true;
     try {
-      if (away()) { if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
+      if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
       const t = new Taps();
@@ -222,6 +223,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined };
       const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       shown = true;
+      kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
       place(res?.laid ?? {}, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});
@@ -287,6 +289,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       offH?.remove();
       if (hadFields) placeFields(sid, {}, []);
       hideActors();
+      kitHidden(sid);
       void ui().gone({ sid }).catch(() => {});
     },
   };

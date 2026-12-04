@@ -17,6 +17,7 @@
 import { stageActor, type StageActor } from './stageActor';
 import type { Rect } from './stage';
 import { onCover, skipped, skippedNative } from '../ui/stageHost';
+import { kitTop } from './kitTop';
 
 interface W {
   a: StageActor; el: HTMLElement; ph: Element;
@@ -47,6 +48,7 @@ export function autoActor(cls: string, code: string | null): StageActor | null {
     hooked = true;
     onCover(recheck);
     document.addEventListener('visibilitychange', recheck);
+    addEventListener('kit-top', recheck);
     // A sheet or dialog opening, a layer added to the page: looked at again at once (not a frame late).
     const mo = new MutationObserver(recheck);
     mo.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['open'] });
@@ -120,6 +122,8 @@ function frame() {
  *  `.nscr-cap`) keeps its characters pinned to the page: the phone moves them with its own scroll (StageView reads
  *  ScreenPlugin's), so the pictures of the screen leave their place empty and they go on living over them. */
 function hidden(w: W): boolean {
+  const top = kitTop(); // a screen the phone draws lies over the page: only its own page's characters
+  if (top && !top.contains(w.el)) return true;
   return w.doc ? skippedNative(w.el) : skipped(w.el);
 }
 
