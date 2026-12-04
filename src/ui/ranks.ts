@@ -165,7 +165,7 @@ export function podium(rows: Row[]): HTMLElement | '' {
 
 /** A league as it looks once signed in: three readers on the podium with the user's own character climbing to #3
  *  and two more rows fading out below. Names and points are an example, never real players. */
-function sampleLeague(): HTMLElement {
+export function sampleRows(): Row[] {
   let mine: string | null = null;
   try { mine = localStorage.getItem('rankFigure') || null; } catch { /* ignore */ }
   const fig = (o: Partial<typeof DEFAULT>) => encode(normalize({ ...DEFAULT, ...o }));
@@ -178,6 +178,10 @@ function sampleLeague(): HTMLElement {
     { name: nm('Bilal', 'بلال'), score: 260, me: false, tier: 0, avatar: 5 },
     { name: nm('Aisha', 'عائشة'), score: 215, me: false, tier: 0, avatar: 9 },
   ];
+  return rows;
+}
+function sampleLeague(): HTMLElement {
+  const rows = sampleRows();
   const pod = podium(rows);
   const more = h('ol', { class: 'rk-list rk-sample-list', 'aria-hidden': 'true' }, ...rows.slice(3).map((r, i) => h('li', { class: 'rk-row' },
     h('span', { class: 'rk-place' }, String(i + 4)), avatar(r.avatar ?? 0, 0, 34),

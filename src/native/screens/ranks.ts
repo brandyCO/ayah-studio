@@ -2,8 +2,10 @@
 // player), Friends (challenges to answer, races and team quests, chests, a friend to challenge) and Global (this week /
 // all time by measure, your place). From the Ranks answers kept on the phone first, then the server's; a tap on a player
 // opens their native profile; challenges, chests and moments call the same functions as the web page.
-import { colN, row, txt, type N } from '../nativeUi';
-import { Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
+import { colN, row, safe, txt, type N } from '../nativeUi';
+import '../../ui/ranks.css';
+import { cssBox, cssText } from '../tokens';
+import { meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import {
   LEAGUE, METRICS, POINTS, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
   rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
@@ -60,21 +62,27 @@ export function mount(root: HTMLElement): () => void {
         ...(on ? { bg: L.card, edge: [3, L.line] as [number, string] } : {}) },
       tx(v === 'league' ? rt('rk.tLeague') : v === 'friends' ? ft('fr.tab') : rt('rk.tGlobal'), 15, on ? VIOLET : L.muted, { wt: on ? 900 : 700 }));
     });
-    const top = colN({ p: [10, 16, 8, 16], gap: 8, bg: L.bg },
-      row({ gap: 4 },
-        tx(rt('rk.title'), 26, L.text, { wt: 900, grow: 1 }),
-        iconBtn(infoK, tp.on(openHow), rt('rk.info')),
+    // The page's `.topbar` (title, the ⓘ as `.rk-info-btn`, News, the bell) and, signed in, the tabs under it.
+    const ib = cssBox('button.rk-info-btn'), it = cssText('button.rk-info-btn');
+    const info = colN({ ...ib, w: 32, h: 32, r: 16, al: 'c', jc: 'c', tap: tp.on(openHow), label: rt('rk.info') }, tx('i', it.z ?? 15, it.c ?? VIOLET, { wt: 900 }));
+    const top = colN({ bg: L.bg },
+      topBar(L, rt('rk.title'), info,
         iconBtn(newsK, tp.on(() => { haptic(6); location.hash = '#/news'; }), nwt('nw.title'), newsDot ? 1 : 0),
         iconBtn(bellK, tp.on(() => { location.hash = '#/notifications'; }), nwt('nw.title'), unreadCount())),
-      account() ? row({ gap: 6, p: [4, 4, 4, 4], bg: alpha(L.text, 0.05), r: 14 }, ...tabs) : null);
+      account() ? colN({ p: [8, 16, 8, 16] }, row({ gap: 6, p: [4, 4, 4, 4], bg: alpha(L.text, 0.05), r: 14 }, ...tabs)) : null);
     const pad = (kids: (N | null)[]) => colN({ gap: 8, p: [12, 16, 120, 16] }, ...kids);
     if (!account()) {
-      const code = myFigureCode();
-      return { top, body: pad([card(L, { k: 'out', al: 'c' },
-        code ? tp.actor('out', code, 110, 132) : img(await emK(0), 72, 72),
-        tx(rt('rk.outTitle'), 22, L.text, { wt: 900, ta: 'c' }),
-        tx(rt('rk.outLine'), 14, L.muted, { wt: 600, ta: 'c' }),
-        chip(L, rt('rk.signIn'), tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), true),
+      // What you would be joining (as the page, F19): an example league with your own character at #3, two rows fading out.
+      const { sampleRows } = await import('../../ui/ranks');
+      const sr = sampleRows();
+      const bb = cssBox('primary brand-btn');
+      return { top, body: pad([meCard(L, { k: 'out', al: 'c', gap: 10 },
+        await podiumN(tp, sr.slice(0, 3), xK, true),
+        colN({ gap: 6, self: 's' }, ...await Promise.all(sr.slice(3).map(async (r, i) => ({ ...await rowN(tp, L, r, i + 3, xK), tap: undefined, op: i ? 0.35 : 1 })))),
+        tx(rt('rk.outTitle'), cssText('h2').z ?? 22, L.text, { wt: 900, ta: 'c' }),
+        tx(rt('rk.outLine'), 15, L.muted, { wt: 500, ta: 'c' }),
+        colN({ ...bb, p: [12, 18, 12, 18], r: bb.r ?? 14, fit: true, al: 'c', tap: tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), label: rt('rk.signIn') },
+          tx(rt('rk.signIn'), 16, '#ffffffff', { wt: 900 })),
         chip(L, rt('rk.info'), tp.on(openHow)))]) };
     }
     const sk = (n: number) => Array.from({ length: n }, (_, i) => row({ k: `sk${i}`, h: 58, r: 16, bg: alpha(L.text, L.dark ? 0.06 : 0.04) }));
@@ -83,24 +91,30 @@ export function mount(root: HTMLElement): () => void {
     return { top, body: pad(global ? await globalKids(tp, L, global, xK) : sk(8)) };
   };
 
-  async function leagueKids(tp: Taps, L: Look, st: Status, lg: League, xK: string): Promise<N[]> {
-    const tc = TIER[Math.max(0, Math.min(4, st.tier))];
-    const rows = lg.players;
-    const pod = rows.slice(0, 3);
-    const podium: N | null = pod.length === 3 && pod[0].score > 0 ? row({ al: 'e', gap: 6, p: [18, 10, 0, 10], r: 24, clip: true, edge: [5, '#ff0c0b24'],
+  /** The top three on gold, silver and bronze steps, each standing as their character (or avatar). */
+  async function podiumN(tp: Taps, pod: Row[], xK: string, sample = false): Promise<N> {
+    return row({ al: 'e', gap: 6, p: [18, 10, 0, 10], r: 24, clip: true, edge: [5, '#ff0c0b24'],
       g: { a: 180, s: [[0, '#ff131233'], [0.5, '#ff1c1946'], [1, '#ff3b2f7a']] } }, ...await Promise.all(([[pod[1], 2], [pod[0], 1], [pod[2], 3]] as [Row, number][]).map(async ([r, place]) => {
       const code = r.private || r.blocked ? null : r.figure ?? null;
       const w = place === 1 ? 104 : 86, s = place === 1 ? 64 : 54;
       const who: N = code ? tp.actor(`pod${place}`, code, w, Math.round(w * 1.18), { self: 'c' })
         : colN({ h: Math.round(w * 1.18), al: 'c', jc: 'e', self: 'c' }, img(await avK(r, s, false), s, s, { anim: 'bob' }));
       const [c1, c2, hgt] = STEP[place - 1];
-      return colN({ grow: place === 1 ? 1.15 : 1, al: 'x', gap: 4, self: 'e', tap: tp.on(() => openPlayer(r)), label: r.name ?? rt('rk.private') },
+      return colN({ grow: place === 1 ? 1.15 : 1, al: 'x', gap: 4, self: 'e', tap: sample ? undefined : tp.on(() => openPlayer(r)), label: r.name ?? rt('rk.private') },
         who,
-        tx(r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), 13, '#ffffffff', { wt: 800, ln: 1, ta: 'c' }),
+        r.me && sample ? row({ self: 'c', fit: true, p: [2, 8, 2, 8], r: 99, bg: '#ff0e7d58' }, tx(ft('fr.you2'), 11, '#ffffffff', { wt: 900 }))
+          : tx(r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), 13, '#ffffffff', { wt: 800, ln: 1, ta: 'c' }),
         colN({ h: hgt, al: 'c', p: [8, 0, 0, 0], r: [14, 14, 0, 0], g: { a: 180, s: [[0, c1], [1, c2]] } },
           tx(String(place), 30, '#ff2a1c00', { wt: 900 }),
           row({ gap: 3, fit: true }, img(xK, 14), tx(num(r.score), 12, '#cc2a1c00', { wt: 800 }))));
-    }))) : null;
+    })));
+  }
+
+  async function leagueKids(tp: Taps, L: Look, st: Status, lg: League, xK: string): Promise<N[]> {
+    const tc = TIER[Math.max(0, Math.min(4, st.tier))];
+    const rows = lg.players;
+    const pod = rows.slice(0, 3);
+    const podium = pod.length === 3 && pod[0].score > 0 ? await podiumN(tp, pod, xK) : null;
     const ends = rt('rk.ends', { left: timeLeft(weekEnds().getTime() - Date.now()) });
     const out: N[] = [colN({ k: 'hero', al: 'c', gap: 4, p: [16, 12, 14, 12], r: 22, sh: [10, 28, `#b3${tc.slice(3)}`],
       g: { a: 180, s: [[0, tc], [0.6, darker(tc, 0.7)], [1, darker(tc, 0.42)]] }, tap: tp.on(() => void import('../../ui/challenges').then((m) => m.openDuel(() => void load(true)))) },
@@ -244,7 +258,7 @@ export function mount(root: HTMLElement): () => void {
       const [back, xK, starK] = await Promise.all([iconArt('back', 24, L.text), ptsK(), svgArt('star', '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>', 28, 28, '#ffffc83d')]);
       const earn = async (ic: string, label: string, sub: string, n: number) => row({ gap: 10, k: `e:${label}` }, img(await iconArt(ic, 20, L.accent), 20),
         colN({ grow: 1 }, tx(label, 14, L.text, { wt: 800 }), sub ? tx(sub, 12, L.muted, { wt: 600 }) : null), tx(`+${n}`, 15, VIOLET, { wt: 900 }));
-      const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg }, iconBtn(back, tp.on(shut), rt('rk.info')), tx(rt('rk.info'), 22, L.text, { wt: 900, grow: 1 }));
+      const top = row({ p: [10 + safe().t, 12, 8, 12], gap: 6, bg: L.bg }, iconBtn(back, tp.on(shut), rt('rk.info')), tx(rt('rk.info'), 22, L.text, { wt: 900, grow: 1 }));
       return { top, body: colN({ gap: 14, p: [6, 16, 80, 16] },
         card(L, { k: 'pts' }, row({ gap: 8 }, img(xK, 28), tx(rt('rk.iPtsTitle'), 18, L.text, { wt: 900 })), tx(rt('rk.iPtsBody'), 14, L.text, { wt: 600, lh: 20 }),
           tx(rt('rk.iEarn'), 13, L.muted, { wt: 800 }),

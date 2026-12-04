@@ -1,6 +1,7 @@
 // What every screen builder of this folder shares (docs/native.md): the app's colours from its own theme data (never
 // read from the page), a surface that is shown / updated / hidden with the screen, taps that call functions, art made
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
+import '../../ui/me.css';
 import { Ui as NUi, art, artOf, colN, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
@@ -110,11 +111,16 @@ export const img = (key: string, w: number, h = w, o: Partial<N> = {}): N | null
 /** A card on the page's background. */
 export const card = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) =>
   colN({ bg: L.card, r: 20, p: [14, 14, 14, 14], gap: 10, bd: [1.5, L.line], edge: [3, L.line], ...o }, ...kids);
+/** A card as the web's `.me-card` (me.css on the tab screens): no border, a chunky line under it. */
+export const meCard = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) => {
+  const b = cssBox('me-card');
+  return colN({ bg: L.card, r: b.r ?? 22, p: b.p ?? [14, 16, 14, 16], gap: 10, edge: b.edge ?? [4, L.line], ...o }, ...kids);
+};
 /** A small chunky button (a chip): `on` filled in the accent. */
 export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}) => {
   // As the web's `.chip` / `.chip.on` (box, 3D edge and text from the stylesheet), centred like its inline-flex.
   const b = cssBox(on ? 'button.chip on' : 'button.chip'), tt = cssText(on ? 'button.chip on' : 'button.chip');
-  return row({ p: [8, 13, 8, 13], r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: tok('tap-s', 'n') || undefined, ...b, bg: b.bg ?? (on ? L.accent : L.soft),
+  return colN({ p: [8, 13, 8, 13], r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: tok('tap-s', 'n') || undefined, ...b, bg: b.bg ?? (on ? L.accent : L.soft),
     bd: b.bd ?? [1.5, on ? L.accent : L.line], ...o },
     tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }));
 };
@@ -125,7 +131,14 @@ export const bar = (L: Look, p: number, c: string, h = 10) =>
 export const topBar = (L: Look, title: string, ...acts: (N | null)[]) => {
   const b = cssBox('topbar'), h1 = cssText('h1', ['topbar', 'brand']);
   return colN({ bg: L.bg },
-    row({ p: [10, 16, 10, 16], gap: 12, al: 'c' }, tx(title, h1.z ?? 19, L.text, { wt: h1.wt ?? 650, grow: 1, ln: 1 }), ...acts.filter(Boolean).map((a) => ({ ...a!, fit: true }))),
+    row({ p: [10 + safeTop(), 16, 10, 16], gap: 12, al: 'c' }, tx(title, h1.z ?? 19, L.text, { wt: h1.wt ?? 650, grow: 1, ln: 1 }), ...acts.filter(Boolean).map((a) => ({ ...a!, fit: true }))),
+    colN({ h: b.bd?.[0] ?? 1, bg: L.line }));
+};
+/** A top bar with a back button first (`.topbar` with `.icon-btn.back-btn`), then the title and buttons. */
+export const backBar = (L: Look, backK: string, tap: string, label: string, title: string, ...acts: (N | null)[]) => {
+  const b = cssBox('topbar'), h1 = cssText('h1', ['topbar', 'brand']);
+  return colN({ bg: L.bg },
+    row({ p: [10 + safeTop(), 16, 10, 16], gap: 12, al: 'c' }, iconBtn(backK, tap, label), tx(title, h1.z ?? 19, L.text, { wt: h1.wt ?? 650, grow: 1, ln: 1 }), ...acts.filter(Boolean).map((a) => ({ ...a!, fit: true }))),
     colN({ h: b.bd?.[0] ?? 1, bg: L.line }));
 };
 /** A round icon button as the web's `.icon-btn` (a card disc with a hairline), with an optional count. */

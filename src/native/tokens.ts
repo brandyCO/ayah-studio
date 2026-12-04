@@ -74,7 +74,16 @@ function probe<T>(cls: string, within: string[], read: (cs: CSSStyleDeclaration,
   try { return read(getComputedStyle(el), el); } finally { host.replaceChildren(); }
 }
 
-function grad(img: string): Grad | undefined {
+/** The layers of a background-image, split at its top-level commas. */
+function layers(img: string): string[] {
+  const out: string[] = []; let d = 0, at = 0;
+  for (let i = 0; i < img.length; i++) { const ch = img[i]; if (ch === '(') d++; else if (ch === ')') d--; else if (ch === ',' && !d) { out.push(img.slice(at, i).trim()); at = i + 1; } }
+  out.push(img.slice(at).trim());
+  return out;
+}
+function grad(img0: string): Grad | undefined {
+  // A background of several layers (pictures, glows over a gradient): its lowest linear gradient is the card's colour.
+  const img = layers(img0).filter((l) => l.startsWith('linear-gradient(')).pop() ?? '';
   const m = img.match(/linear-gradient\((.*)\)\s*$/);
   if (!m) return;
   const parts = m[1].split(/,(?![^()]*\))/).map((s) => s.trim());

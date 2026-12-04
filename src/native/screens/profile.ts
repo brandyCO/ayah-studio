@@ -1,7 +1,7 @@
 // Profiles built by the phone (docs/native.md): the Me tab (your own profile with your wardrobe, gifts and doors) and
 // any player's page opened over a screen (sid `profile`). From the Ranks data kept on the phone, then the server's
 // answer; Follow, Add friend, Accept, the "what others see" switches call the same functions as the web page.
-import { colN, row, type N } from '../nativeUi';
+import { colN, row, safe, type N } from '../nativeUi';
 import '../../ui/friends.css';
 import { cssBox } from '../tokens';
 import { Taps, alpha, bar, card, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, type Built, type Look } from './base';
@@ -61,7 +61,7 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
   out.push(colN({ k: 'hero', id: 'gdMe', h: 150 + 62 + 6 },
     banK ? { t: 'i', img: banK, abs: [0, 0, null, 0], h: 150 } : colN({ abs: [0, 0, null, 0], h: 150, g: { a: 160, s: [[0, mix('#ff1b1040', tc, 0.85)], [1, mix('#ff120a30', tc, 0.35)]] } }),
     colN({ abs: [150 - 62 - 6, null, null, 22], w: 136, h: 136, r: 68, bg: ringBg, al: 'c', jc: 'c' }, img(avK, 136, 136, { anim: 'bob' })),
-    o.buttons ? { ...o.buttons, abs: [10, 12, null, null] } : null));
+    o.buttons ? { ...o.buttons, abs: [10 + safe().t, 12, null, null] } : null));
   // —— name, flag, league, lamp, counts, level, actions ——
   const flagK = !p.private && p.flag ? await imageArt(`flags/${p.flag.toLowerCase()}.svg`, 24, 18) : '';
   const fw = p.follow;
@@ -240,7 +240,7 @@ export function openNativeProfile(r: Row, onChange: () => void = () => {}) {
   const build = async (tp: Taps, L: Look): Promise<Built> => {
     const back = await iconArt('back', 22, '#ffffffff');
     // `.fr-dc .fr-page-top`: dark round buttons on the page's own night.
-    const top = row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: mix('#ff0f0a1f', tcOf(p.tier ?? 0), 0.22) }, darkBtn(back, tp.on(close), t('common.close')),
+    const top = row({ p: [10 + safe().t, 12, 8, 12], gap: 6, al: 'c', bg: mix('#ff0f0a1f', tcOf(p.tier ?? 0), 0.22) }, darkBtn(back, tp.on(close), t('common.close')),
       tx(r.me ? ft('fr.mine') : p.name ?? rt('rk.private'), 20, '#ffffffff', { wt: 900, grow: 1, ln: 1 }),
       r.me ? null : row({ w: 42, h: 42, r: 21, jc: 'c', al: 'c', tap: tp.on(() => void import('./social').then((m) => m.playerMenuNative({
         pid, name: p.name ?? null, friend: p.relation === 'friend', blocked: !!p.blocked,
