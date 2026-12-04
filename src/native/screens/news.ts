@@ -3,7 +3,9 @@
 // follow, invite rewards and the invite. From the Ranks answers kept on the phone first, then the server's; every button
 // calls the same functions as the web page.
 import { colN, row, txt, type N } from '../nativeUi';
-import { Taps, alpha, card, chip, drawn, iconArt, iconBtn, img, look, surface, svgArt, topBar, tx, type Built, type Look } from './base';
+import { cssBox } from '../tokens';
+import '../../ui/news.css';
+import { backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, img, look, surface, svgArt, topBar, tx, type Built, type Look } from './base';
 import {
   answerFriend, cheerFeat, claimInvite, featsFeed, featsNear, followPlayer, friendInvite, friendInviteLink, markFollowersSeen,
   myFlag, myFollows, myFriends, myInvites, newFollowers, setFlag, type Feats, type Follows, type Friends, type Invites,
@@ -50,14 +52,17 @@ export function mount(root: HTMLElement): () => void {
   const h3 = (L: Look, s: string) => tx(s, 17, L.text, { wt: 900 });
 
   const build = async (tp: Taps, L: Look): Promise<Built> => {
-    const [backK, bellK, starK, newsK] = await Promise.all([iconArt('back', 24, L.text), iconArt('bell', 26, L.text), svgArt('star', STAR, 18, 18, '#ffffc83d'), iconArt('news', 30, L.accent)]);
+    const [backK, bellK, starK, newsK] = await Promise.all([iconArt('back', 22, L.text), iconArt('bell', 22, L.text), svgArt('star', STAR, 18, 18, '#ffffc83d'), iconArt('news', 30, '#ffffffff')]);
+    const shK = await iconArt('share', 18, '#ffffffff');
     const n = unreadCount();
-    const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
-      iconBtn(backK, tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/ranks'; }), t('common.close')),
-      tx(nwt('nw.title'), 26, L.text, { wt: 900, grow: 1, ln: 1 }),
+    const top = backBar(L, backK, tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/ranks'; }), t('common.close'), nwt('nw.title'),
       iconBtn(bellK, tp.on(() => { location.hash = '#/notifications'; }), nwt('nw.title'), n));
     const kids: (N | null)[] = [
-      row({ gap: 12, p: [4, 4, 4, 4] }, img(newsK, 30), tx(nwt('nw.sub'), 14, L.muted, { wt: 700, grow: 1 })),
+      // `.nw-hero`: the page's banner (its gradient, the icon on a glass tile, the line in white).
+      (() => { const hb = cssBox('nw-hero'), ib = cssBox('nw-hero-ic');
+        return row({ ...hb, gap: 12, al: 'c', p: hb.p ?? [14, 16, 14, 16], r: hb.r ?? 22 },
+          colN({ w: 52, h: 52, r: ib.r ?? 16, bg: ib.bg ?? '#33ffffff', al: 'c', jc: 'c' }, img(newsK, 30)),
+          tx(nwt('nw.sub'), 16, '#ffffffff', { wt: 800, grow: 1, lh: 21 })); })(),
     ];
     // —— today's ayah, the same for everyone ——
     if (ayah) {
@@ -67,11 +72,15 @@ export function mount(root: HTMLElement): () => void {
         txt(a.ar, { z: 24, c: L.text, f: 'q', ta: 'c', lh: 46, rtl: true }),
         tx(a.tr, 15, L.text, { wt: 600, lh: 22 }),
         row({ gap: 8 }, tx(a.ref, 13, L.muted, { wt: 900, grow: 1 }),
-          chip(L, dyt('dy.share'), tp.on(() => { haptic(); void import('../../ui/ayahCards').then((m) => m.shareAyah(a)); })))));
+          // `.ayc-share`: a filled pill in the card's colour with the share icon.
+          row({ gap: 6, al: 'c', fit: true, p: [9, 16, 9, 14], r: 99, bg: L.accent, edge: [3, mix('#ff000000', L.accent, 0.4)], tap: tp.on(() => { haptic(); void import('../../ui/ayahCards').then((m) => m.shareAyah(a)); }), label: dyt('dy.share') },
+            img(shK, 18), tx(dyt('dy.share'), 16, '#ffffffff', { wt: 900 })))));
     }
     if (!account()) {
-      kids.push(card(L, { k: 'out' }, tx(nwt('nw.signIn'), 15, L.text, { wt: 700 }),
-        chip(L, rt('rk.signIn'), tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), true)));
+      const bb = cssBox('primary brand-btn');
+      kids.push(meCard(L, { k: 'out', al: 'c', gap: 12, p: [20, 20, 20, 20] }, tx(nwt('nw.signIn'), 17, L.text, { wt: 700, ta: 'c' }),
+        colN({ ...bb, p: [12, 18, 12, 18], r: bb.r ?? 14, fit: true, al: 'c', tap: tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), label: rt('rk.signIn') },
+          tx(rt('rk.signIn'), 16, '#ffffffff', { wt: 900 }))));
       return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, ...kids) };
     }
     if (!data) {

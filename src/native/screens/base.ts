@@ -133,6 +133,13 @@ export const topBar = (L: Look, title: string, ...acts: (N | null)[]) => {
     row({ p: [10, 16, 10, 16], gap: 12, al: 'c' }, tx(title, h1.z ?? 19, L.text, { wt: h1.wt ?? 650, grow: 1, ln: 1 }), ...acts.filter(Boolean).map((a) => ({ ...a!, fit: true }))),
     colN({ h: b.bd?.[0] ?? 1, bg: L.line }));
 };
+/** A top bar with a back button first (`.topbar` with `.icon-btn.back-btn`), then the title and buttons. */
+export const backBar = (L: Look, backK: string, tap: string, label: string, title: string, ...acts: (N | null)[]) => {
+  const b = cssBox('topbar'), h1 = cssText('h1', ['topbar', 'brand']);
+  return colN({ bg: L.bg },
+    row({ p: [10, 16, 10, 16], gap: 12, al: 'c' }, iconBtn(backK, tap, label), tx(title, h1.z ?? 19, L.text, { wt: h1.wt ?? 650, grow: 1, ln: 1 }), ...acts.filter(Boolean).map((a) => ({ ...a!, fit: true }))),
+    colN({ h: b.bd?.[0] ?? 1, bg: L.line }));
+};
 /** A round icon button as the web's `.icon-btn` (a card disc with a hairline), with an optional count. */
 export const iconBtn = (key: string, tap: string, label: string, n = 0): N => {
   const d = tok('tap', 'n') || 44, bx = cssBox('icon-btn');
