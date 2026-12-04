@@ -8,13 +8,18 @@ import { nt, type NotifKey } from '../../i18n/notifs';
 import { locale, t } from '../../i18n';
 import { isNative } from '../../native';
 import { haptic, toast } from '../../ui/dom';
+import { icon } from '../../ui/icons';
+import '../../ui/notifications.css';
 import { loadWords, viewOf, waitingKeys, type NView } from '../../ui/notifText';
 import { myFigureCode } from '../../ui/actor';
 
 type Tab = 'all' | NGroup;
 const TAB_KEY: Record<Tab, NotifKey> = { all: 'nt.gAll', win: 'nt.gWin', friend: 'nt.gFriend', league: 'nt.gLeague', news: 'nt.gNews' };
 const KICK: Record<NGroup, NotifKey> = { win: 'nt.kWin', friend: 'nt.kFriend', league: 'nt.kLeague', news: 'nt.kNews' };
-const GC: Record<NGroup, string> = { win: '#fff59f00', friend: '#ff12a594', league: '#ff6c5ce7', news: '#ff4c9be8' };
+const GC: Record<NGroup, string> = { win: '#fff59f00', friend: '#ffff6b4a', league: '#ff6c5ce7', news: '#ff12a594' };
+// As the web's `.nt-act` / `.nt-all`: a solid pill in the group's colour with a darker 3D edge.
+const act = (label: string, tap: string, bg: string, fg: string, z = 14, p: [number, number, number, number] = [8, 14, 8, 14], o: Partial<N> = {}) =>
+  colN({ p, r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: 36, bg, edge: [3, mix('#ff000000', bg, 0.35)], ...o }, tx(label, z, fg, { wt: 900, ln: 1 }));
 const STAR = '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>';
 
 export function mount(root: HTMLElement): () => void {
@@ -49,6 +54,16 @@ export function mount(root: HTMLElement): () => void {
     return drawn(`ntchest:${tier}`, () => chestArt(tier as 0), 44, 40).catch(() => '');
   };
 
+  // The web's envelope (`.nt-ic.nt-env`): sealed with its kind's icon, opened once read; pictured from the same CSS.
+  const envK = (L: Look, g: string, open: boolean, ic: string) => drawn(`ntenv:${g}:${open ? 1 : 0}:${ic}:${L.dark ? 1 : 0}`, () => {
+    const css = `#${g.slice(3)}`;
+    const el = document.createElement('span');
+    el.className = `nt-ic nt-env${open ? ' open' : ''}`; el.style.setProperty('--g', css);
+    const flap = document.createElement('i'); flap.className = 'nt-flap';
+    const seal = document.createElement('b'); seal.className = 'nt-seal'; seal.append(icon(ic, 14));
+    el.append(flap, seal); return el;
+  }, 48, 42).catch(() => '');
+
   const build = async (tp: Taps, L: Look): Promise<Built> => {
     if (!words || !claims) return { body: colN({ p: [40, 16, 40, 16] }) };
     const W = words;
@@ -60,11 +75,11 @@ export function mount(root: HTMLElement): () => void {
     // —— top bar ——
     const top = selecting
       ? row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg }, iconBtn(closeK, tp.on(() => { selecting = false; picked.clear(); scr.paint(); }), nt('nt.cancel')),
-        tx(nt('nt.selected', { n: picked.size }), 22, L.text, { wt: 900, grow: 1, ln: 1 }),
+        tx(nt('nt.selected', { n: picked.size }), 19, L.text, { wt: 800, grow: 1, ln: 1 }),
         chip(L, allOn ? nt('nt.cancel') : nt('nt.selectAll'), tp.on(() => { haptic(6); if (allOn) picked.clear(); else items.forEach((e) => picked.add(e.k)); scr.paint(); })))
       : row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
         iconBtn(backK, tp.on(() => { if (history.length > 1) history.back(); else location.hash = '#/me'; }), t('common.close')),
-        tx(nt('nt.mail'), 26, L.text, { wt: 900, grow: 1, ln: 1 }),
+        tx(nt('nt.mail'), 19, L.text, { wt: 800, grow: 1, ln: 1 }),
         items.length ? iconBtn(checkK, tp.on(() => { haptic(6); selecting = true; scr.paint(); }), nt('nt.select')) : null,
         iconBtn(gearK, tp.on(openSettings), nt('nt.settings')));
     const kids: (N | null)[] = [];
@@ -81,11 +96,17 @@ export function mount(root: HTMLElement): () => void {
     const unread = visibleNotifs().filter((e) => fresh.has(e.k)).length;
     if (!selecting && (w.n || unread)) {
       const claim = w.n > 0;
-      kids.push(row({ k: 'box', gap: 12, p: [12, 14, 12, 14], r: 20, bg: claim ? alpha('#fff59f00', 0.14) : L.card, bd: [1.5, claim ? '#fff59f00' : L.line], edge: [3, claim ? '#ffd98a00' : L.line] },
-        claim ? img(await chestK(Math.max(2, w.light >= 100 ? 4 : w.light >= 50 ? 3 : 2)), 44, 40) : img(await iconArt('bell', 28, L.accent), 28),
+      const env = claim ? '' : await envK(L, '#ff' + L.accent.slice(3), false, 'bell');
+      kids.push(row({ k: 'box', gap: 12, p: [12, 12, 12, 10], r: 20, bd: [2, claim ? mix('#fff59f00', L.line, 0.55) : L.line],
+        bg: L.card, g: claim ? { a: 135, s: [[0, mix('#ffffc53d', L.card, 0.26)], [1, mix('#fff59f00', L.card, 0.1)]] } : undefined } as Partial<N>,
+        colN({ w: 54, h: 48, al: 'c', jc: 'c' },
+          claim ? img(await chestK(Math.max(2, w.light >= 100 ? 4 : w.light >= 50 ? 3 : 2)), 54, 48) : img(env, 48, 42),
+          colN({ abs: [-8, null, null, -6], minH: 22, p: [0, 6, 0, 6], r: 11, bg: '#ffe5484d', bd: [2, L.card], al: 'c', jc: 'c' },
+            tx(String(claim ? w.n : unread), 12, '#ffffffff', { wt: 900 }))),
         colN({ grow: 1, gap: 2 }, tx(claim ? nt('nt.waiting') : nt('nt.unread'), 15, L.text, { wt: 900 }),
-          claim && w.light ? row({ gap: 4 }, img(starK, 16), tx(String(w.light), 13, L.text, { wt: 900 })) : null),
-        chip(L, claim ? nt('nt.claimAll') : nt('nt.readAll'), busy ? '' : tp.on(() => void claimAll(claim)), true)));
+          claim && w.light ? row({ gap: 4 }, img(starK, 18), tx(String(w.light), 18, L.dark ? '#ffffc53d' : '#ffc27c00', { wt: 900 })) : null),
+        claim ? act(nt('nt.claimAll'), busy ? '' : tp.on(() => void claimAll(claim)), '#fff5a100', '#ff3a2500', 15, [12, 16, 12, 16], { g: { a: 180, s: [[0, '#ffffd35a'], [1, '#fff5a100']] }, edge: [3, '#ffb86e00'] })
+          : act(nt('nt.readAll'), busy ? '' : tp.on(() => void claimAll(claim)), L.accent, L.ink, 15, [12, 16, 12, 16])));
     }
     // —— the list ——
     if (!items.length) {
@@ -97,9 +118,10 @@ export function mount(root: HTMLElement): () => void {
       let last = '';
       for (const e of items) {
         const b = bucket(e.at);
-        if (b !== last) { kids.push(tx(nt(b), 14, L.muted, { wt: 900, k: `h:${b}` })); last = b; }
+        if (b !== last) { kids.push(tx(nt(b).toUpperCase(), 12, L.muted, { wt: 900, ls: 0.84, p: [last ? 6 : 0, 4, 0, 4], k: `h:${b}` })); last = b; }
         kids.push(await rowOf(tp, L, e, viewOf(e, W, waiting)));
       }
+      if (!selecting) kids.push(tx(nt('nt.holdHint'), 13, L.muted, { wt: 600, ta: 'c', k: 'hint' }));
     }
     // —— dock: select actions, or Undo ——
     let dock: N | undefined;
@@ -121,24 +143,25 @@ export function mount(root: HTMLElement): () => void {
     const unread = fresh.has(e.k);
     const gc = GC[e.g];
     const tile = v.reward
-      ? img(await chestK(v.claimed ? 0 : 2), 44, 40)
-      : colN({ w: 44, h: 40, r: 10, al: 'c', jc: 'c', bg: unread ? gc : alpha(gc, 0.18), bd: [1.5, gc] }, img(await iconArt(v.icon, 20, unread ? '#ffffffff' : gc), 20));
+      ? img(await chestK(v.claimed ? 0 : 2), 48, 42)
+      : img(await envK(L, gc, !unread, v.icon), 48, 42);
     const tap = tp.on(() => {
       if (selecting) { haptic(6); if (picked.has(e.k)) picked.delete(e.k); else picked.add(e.k); if (!picked.size) selecting = false; scr.paint(); return; }
       haptic(6); seen(e.k); openMail(e, v);
     });
     return row({ k: `n:${e.k}`, gap: 12, p: [12, 12, 12, 12], r: 18, tap, label: v.title,
-      bg: on ? alpha(L.accent, 0.14) : unread ? mix(gc, L.card, 0.08) : L.card, bd: [1.5, on ? L.accent : unread ? alpha(gc, 0.6) : L.line], edge: [3, L.line] },
+      bg: on ? mix(L.accent, L.card, 0.12) : unread ? mix(gc, L.card, 0.08) : v.claimed ? mix(L.card, L.bg, 0.7) : L.card,
+      bd: [1.5, on ? L.accent : unread ? mix(gc, L.line, 0.38) : L.line] },
       selecting ? colN({ w: 22, h: 22, r: 11, bg: on ? L.accent : L.soft, bd: [1.5, on ? L.accent : L.line], al: 'c', jc: 'c' },
         on ? img(await iconArt('check', 14, L.ink), 14) : null) : null,
       tile,
       colN({ grow: 1, gap: 2 },
-        tx(v.title, 14, L.text, { wt: unread ? 900 : 700, ln: 2 }),
-        v.sub ? tx(v.sub, 13, L.muted, { wt: 600, ln: 2 }) : null,
-        tx(when(e.at), 11, L.muted, { wt: 700 })),
-      !selecting && v.act ? chip(L, v.act, tp.on(() => { haptic(6); seen(e.k); v.go(); }), true)
+        tx(v.title, 15, L.text, { wt: 800, ln: 2 }),
+        v.sub ? tx(v.sub, 14, L.muted, { ln: 2 }) : null,
+        tx(when(e.at), 12, L.muted, { op: 0.85 })),
+      !selecting && v.act ? act(v.act, tp.on(() => { haptic(6); seen(e.k); v.go(); }), gc, e.g === 'win' ? '#ff1d1a10' : '#ffffffff')
         : !selecting && v.claimed ? tx(`✓ ${nt('nt.claimed')}`, 12, '#ff2fb344', { wt: 900 }) : null,
-      unread && !v.act ? colN({ w: 10, h: 10, r: 5, bg: gc }) : null);
+      unread ? colN({ w: 8, h: 8, r: 4, bg: gc, abs: v.act ? [8, 8, null, null] : [12, 12, null, null] }) : null);
   }
 
   function seen(k: string) { markRead([k]); if (fresh.delete(k)) scr.paint(); }
