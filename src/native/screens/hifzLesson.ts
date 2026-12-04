@@ -55,11 +55,11 @@ const TRANS = new Set(['listen', 'practice', 'check']);
 const AMBER = '#ffe08a00';
 
 // The lesson's look, read from the web's own rules (learn.css: .ls-*, .lk-*), never typed here (docs/native.md).
-const LS = ['screen learn lesson'];
+export const LS = ['screen learn lesson'];
 const LT = [...LS, 'ls-main', 'ls-text ls-kind'];
 const LK = [...LT, 'lk lk-drill'], CARD = [...LK, 'lk-stage', 'lk-card'];
 const LM = [...LT, 'lk lk-meaning'];
-function sty() {
+export function sty() {
   const v = (k: string) => cssVal('lk lk-drill', LT, k);
   const good = v('--good'), bad = v('--bad'), goodBg = v('--good-bg'), badBg = v('--bad-bg');
   const prim = cssBox('button:primary', LK), primT = cssText('button:primary', LK);
@@ -83,11 +83,29 @@ function sty() {
     fixw: cssBox('button:lk-fixw', [...CARD.slice(0, -1), 'lk-card lk-fix', 'lk-fixlist']),
   };
 }
-type Sty = ReturnType<typeof sty>;
+export type Sty = ReturnType<typeof sty>;
 /** A chunky button as the web's .primary, in `bg` / `edge` when given (green Check, red Continue…). */
-const prim = (S: Sty, label: string, tap: string | undefined, bg?: string, edge?: string): N =>
+export const prim = (S: Sty, label: string, tap: string | undefined, bg?: string, edge?: string): N =>
   row({ ...S.prim, bg: bg ?? S.prim.bg, g: bg ? undefined : S.prim.g, edge: S.prim.edge ? [S.prim.edge[0], edge ?? S.prim.edge[1]] : undefined, jc: 'c', al: 'c', minH: 50, tap, label },
     tx(label, S.primT.z!, S.primT.c ?? WHITE, { wt: S.primT.wt, ls: S.primT.ls, ta: 'c' }));
+
+/** A lesson action as the web's .ls-actions buttons: .primary.brand-btn for the main one, chips for the rest. */
+export function lessonAct(a: Act, tp: Taps, L: Look, within: string[] = [...LS, 'ls-actions']): N | null {
+  if (a.t === 'p') return tx(a.text, a.muted ? 13 : 15, a.muted ? L.muted : L.text, { ta: 'c', wt: a.muted ? 700 : 800 });
+  if (a.t === 'r') return row({ gap: 8, wrap: true, jc: 'c' }, ...a.acts.map((x) => lessonAct(x, tp, L, within)));
+  const S = sty();
+  if (a.main) {
+    const bB = cssBox('button:primary brand-btn', within), bT = cssText('button:primary brand-btn', within);
+    return row({ ...bB, jc: 'c', al: 'c', minH: cssSize('button:primary brand-btn', within).minH || 50, tap: tp.on(a.on), label: a.label }, tx(a.label, bT.z!, bT.c ?? WHITE, { wt: bT.wt, ta: 'c' }));
+  }
+  // a chip in .ls-actions; the record / follow chips light up as the web's .ts-rec.on / .ts-follow.live
+  const ch = S.chip(a.live ? (a.dot === 'rec' ? 'chip ts-rec on' : 'chip ts-follow live') : 'chip', within);
+  const live = a.live ? ch.t.c ?? L.accent : '';
+  return row({ ...ch.b, fit: true, gap: 6, al: 'c', minH: ch.z.minH || undefined, tap: tp.on(a.on), label: a.label },
+    a.dot ? colN({ w: 10, h: 10, r: 5, bg: a.dot === 'rec' ? cssText('button:chip ts-rec on', within).c ?? L.accent : L.accent }) : null,
+    tx(a.label, ch.t.z!, live || ch.t.c || L.text, { wt: ch.t.wt }),
+    a.beta ? row({ p: [1, 6, 1, 6], r: 99, bg: alpha(L.accent, 0.16), fit: true }, tx(lt('learn.beta'), 10, L.accent, { wt: 900 })) : null);
+}
 
 /** Ayat view and exercise words: a word's look from its lesson state. */
 function wordLook(st: string, L: Look): { bg?: string; c: string; bar?: string } {
@@ -183,19 +201,7 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
   }
 
   // ---------- pieces ----------
-  const actN = (a: Act, tp: Taps, L: Look): N | null => {
-    if (a.t === 'p') return tx(a.text, a.muted ? 13 : 15, a.muted ? L.muted : L.text, { ta: 'c', wt: a.muted ? 700 : 800 });
-    if (a.t === 'r') return row({ gap: 8, wrap: true, jc: 'c' }, ...a.acts.map((x) => actN(x, tp, L)));
-    const S = sty();
-    if (a.main) return row({ ...S.brand, jc: 'c', al: 'c', minH: 50, tap: tp.on(a.on), label: a.label }, tx(a.label, S.brandT.z!, S.brandT.c ?? WHITE, { wt: S.brandT.wt, ta: 'c' }));
-    // a chip in .ls-actions; the record / follow chips light up as the web's .ts-rec.on / .ts-follow.live
-    const ch = S.chip(a.live ? (a.dot === 'rec' ? 'chip ts-rec on' : 'chip ts-follow live') : 'chip', [...LS, 'ls-actions']);
-    const live = a.live ? ch.t.c ?? L.accent : '';
-    return row({ ...ch.b, fit: true, gap: 6, al: 'c', minH: ch.z.minH || undefined, tap: tp.on(a.on), label: a.label },
-      a.dot ? colN({ w: 10, h: 10, r: 5, bg: a.dot === 'rec' ? cssText('button:chip ts-rec on', [...LS, 'ls-actions']).c ?? L.accent : L.accent }) : null,
-      tx(a.label, ch.t.z!, live || ch.t.c || L.text, { wt: ch.t.wt }),
-      a.beta ? row({ p: [1, 6, 1, 6], r: 99, bg: alpha(L.accent, 0.16), fit: true }, tx(lt('learn.beta'), 10, L.accent, { wt: 900 })) : null);
-  };
+  const actN = lessonAct;
   const lampRowN = async (n: number, size = 18) => {
     const [on, off] = await Promise.all([svgArt('lamp-on', lampInner(true), size, size * 1.25, '#ff000000', '0 0 24 30'), svgArt('lamp-off', lampInner(false), size, size * 1.25, '#ff000000', '0 0 24 30')]);
     return row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => img(i < n ? on : off, size, size * 1.25)));
