@@ -5,7 +5,7 @@
 import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
-import { Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
+import { meCard, Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
 import { streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
 import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
@@ -292,11 +292,6 @@ function paceCard(tp: Taps, L: Look): N {
         tx(t(`pace.${p}` as Key), 16, L.text, { wt: 800 }), tx(line(p), sm.z ?? 13, L.muted, { wt: 500 }));
     }));
 }
-/** A card as the web's `.me-card` on Goals (me.css): no border, a chunky line under it. */
-const meCard = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) => {
-  const b = cssBox('me-card');
-  return colN({ bg: L.card, r: b.r ?? 22, p: b.p ?? [14, 16, 14, 16], gap: 10, edge: b.edge ?? [4, L.line], ...o }, ...kids);
-};
 
 // —— Friday: Al-Kahf ——
 async function kahfCard(tp: Taps, L: Look): Promise<N> {
