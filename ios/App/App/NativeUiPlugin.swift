@@ -395,7 +395,8 @@ final class UiKitView: UIView {
             if let ks = b.kids { for (i, k) in n.kids.enumerated() { let c = build(k, ks[i], 0, 0); L.kids.append(c); holder.addSublayer(c.root) } }
         } else if n.t == "x" {
             rl.addSublayer(L.face)
-            let tl = CALayer(); tl.frame = local.insetBy(dx: -2, dy: -2); tl.contentsScale = UIScreen.main.scale
+            let hp: CGFloat = n.shC != nil ? n.shB : 0
+            let tl = CALayer(); tl.frame = CGRect(x: local.minX - 2 - hp, y: local.minY - 2 - hp, width: local.width + 4 + 2 * hp, height: local.height + 6 + 2 * hp); tl.contentsScale = UIScreen.main.scale
             tl.contents = textImage(n, b)
             L.face.addSublayer(tl)
         } else if n.t == "i" {
@@ -421,11 +422,12 @@ final class UiKitView: UIView {
     /// A text node drawn once at the screen's scale, each line placed as the Java view places it.
     private func textImage(_ n: UiN, _ b: UiBox) -> CGImage? {
         let lh = uiLineH(n), sc = UIScreen.main.scale
-        let W = b.w + 4, H = b.h + 6
+        let pad: CGFloat = n.shC != nil ? n.shB : 0 // a text halo (`sh` on a text) reaches out of the box
+        let W = b.w + 4 + 2 * pad, H = b.h + 6 + 2 * pad
         let fmt = UIGraphicsImageRendererFormat(); fmt.scale = sc; fmt.opaque = false
         let img = UIGraphicsImageRenderer(size: CGSize(width: W, height: H), format: fmt).image { ctx in
             let c = ctx.cgContext
-            c.translateBy(x: 2, y: 2)
+            c.translateBy(x: 2 + pad, y: 2 + pad)
             for (i, l) in n.lines.enumerated() {
                 var asc: CGFloat = 0, desc: CGFloat = 0, lead: CGFloat = 0
                 let full = CGFloat(CTLineGetTypographicBounds(l, &asc, &desc, &lead))
@@ -440,6 +442,12 @@ final class UiKitView: UIView {
                 c.translateBy(x: lx, y: base); c.scaleBy(x: 1, y: -1)
                 c.setFillColor(n.c)
                 let runs = (CTLineGetGlyphRuns(l) as? [CTRun]) ?? []
+                if let hc = n.shC { // the halo: drawn twice with a soft shadow in its colour, then the text itself
+                    c.saveGState()
+                    c.setShadow(offset: CGSize(width: 0, height: -n.shY), blur: n.shB, color: hc)
+                    for _ in 0..<2 { for r in runs { CTRunDraw(r, c, CFRange(location: 0, length: 0)) } }
+                    c.restoreGState()
+                }
                 for r in runs { CTRunDraw(r, c, CFRange(location: 0, length: 0)) }
                 c.restoreGState()
             }

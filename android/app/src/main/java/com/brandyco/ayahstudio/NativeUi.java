@@ -389,11 +389,17 @@ public final class NativeUi {
                     float lx = n.ta == 'c' ? (b.w - lw) / 2 : n.ta == 'e' ? end : start;
                     float shift = lx - l.getLineLeft(i) / d;
                     int s2 = c.save();
-                    c.clipRect(-2, l.getLineTop(i) / d - 2, b.w + 2, l.getLineBottom(i) / d + 4);
+                    float pad = n.hasSh ? n.shB : 0; // a text halo (`sh` on a text: the web's text-shadow glow) reaches out
+                    c.clipRect(-2 - pad, l.getLineTop(i) / d - 2 - pad, b.w + 2 + pad, l.getLineBottom(i) / d + 4 + pad);
                     c.translate(shift, 0);
                     c.scale(1 / d, 1 / d);
                     l.getPaint().setColor(n.c);
                     l.getPaint().setAlpha(Math.round(Color.alpha(n.c) * a));
+                    if (n.hasSh) { // drawn twice under the text with a soft shadow in the halo colour, then the text itself
+                        l.getPaint().setShadowLayer(Math.max(0.1f, n.shB / 2) * d, 0, n.shY * d, alpha(n.shC, a));
+                        l.draw(c); l.draw(c);
+                        l.getPaint().clearShadowLayer();
+                    }
                     l.draw(c);
                     c.restoreToCount(s2);
                 }

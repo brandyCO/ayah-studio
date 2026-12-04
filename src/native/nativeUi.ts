@@ -269,6 +269,10 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
       cx.textAlign = 'left';
       cx.direction = 'ltr';
       cx.textBaseline = 'middle';
+      if (n.sh) { // a text halo, as the phones draw it: twice with a soft shadow, then the text
+        cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0];
+        cx.fillText(l, x + lx, y + i * lh + lh / 2); cx.fillText(l, x + lx, y + i * lh + lh / 2); cx.restore();
+      }
       cx.fillText(l, x + lx, y + i * lh + lh / 2);
     });
   } else if (n.t === 'i') {

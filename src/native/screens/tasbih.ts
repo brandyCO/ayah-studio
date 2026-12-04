@@ -15,11 +15,17 @@ const WHITE = '#ffffffff';
 // The counter's look, read from the web's own rules (styles.css: .tasbih, .tb-*), never typed here (docs/native.md).
 const TB = ['tasbih'];
 /** A picture of a web box's own background (radial gradients the kit cannot draw), shadow left to the kit. */
-const face = (key: string, cls: string, w: number, h: number, round = false) => drawn(key, () => {
+const face = (key: string, cls: string, w: number, h: number, round = false, within = '') => drawn(key, () => {
   const el = document.createElement('div');
   el.className = cls;
   el.style.cssText = `display:block;position:static;margin:0;padding:0;width:${w}px;height:${h}px;box-shadow:none;max-width:none;max-height:none${round ? ';border-radius:50%' : ''}`;
-  return el;
+  if (!within) return el;
+  // A rule that needs its parent (`.tasbih.pic .tb-btn`): the parent around it, with no look of its own.
+  const p = document.createElement('div');
+  p.className = within;
+  p.style.cssText = `display:block;position:static;margin:0;padding:0;width:${w}px;height:${h}px;background:none;border:0`;
+  p.append(el);
+  return p;
 }, w, h);
 
 export function openTasbihNative(start: DhikrId = 'subhan') {
@@ -87,6 +93,8 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const n = count(), goal = target();
     const laps = n % goal === 0 && n > 0 ? goal : n % goal;
     const met = n >= goal;
+    // Over the picture the words keep a glow in the background's colour (the web's text-shadow), never a box.
+    const halo: Partial<N> = pic ? { sh: [0, 14, L.bg] } : {};
     const W = innerWidth, H = innerHeight, sf = safe();
     const size = Math.min(W * 0.78, 300);
     const R = 104, C = 2 * Math.PI * R, q = Math.round((laps / goal) * 120);
@@ -96,7 +104,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const [picK, closeK] = await Promise.all([iconArt('scenes', 20, cssText('button:icon-btn', [...TB, 'tb-top', 'tb-acts']).c ?? L.text), iconArt('close', 22, L.text)]);
     const [skyK, faceK] = await Promise.all([
       face(`tb-sky:${L.accent}:${L.bg}:${W}x${H}`, 'tasbih', W, H),
-      face(`tb-face:${L.accent}:${L.card}:${pic ? 1 : 0}:${size}`, pic ? 'tasbih pic tb-btn' : 'tb-btn', size, size, true)]);
+      face(`tb-face:${L.accent}:${L.card}:${pic ? 1 : 0}:${size}`, 'tb-btn', size, size, true, pic ? 'tasbih pic' : '')]);
 
     const kids: N[] = [colN({ abs: [0, 0, 0, 0] }, img(skyK, W, H))];
     if (pic) {
@@ -118,24 +126,27 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const btn = colN({ w: size, h: size, r: size / 2, sh: bb.sh, bd: met ? [1, L.accent] : [1, L.line], jc: 'c', al: 'c', gap: 6, tap: tp.on(tapCount), label: t('tb.count') },
       colN({ abs: [0, 0, 0, 0] }, img(faceK, size)),
       colN({ abs: [0, 0, 0, 0] }, img(ringK, size)),
-      tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, ta: 'c' }),
-      tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), ofT.z!, ofT.c ?? L.muted, { wt: ofT.wt, ta: 'c' }));
+      tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, ta: 'c', ...halo }),
+      tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), ofT.z!, ofT.c ?? L.muted, { wt: ofT.wt, ta: 'c', ...halo }));
     const TP = [...TB, 'tb-top'], ib = cssSize('button:icon-btn', TP), ibB = cssBox('button:icon-btn', TP), h2 = cssText('h2:', TP);
     const und = cssBox('button:chip', [...TP, 'tb-acts']), undT = cssText('button:chip', [...TP, 'tb-acts']);
     const top = row({ p: [sf.t + (cssBox('tasbih').p?.[0] ?? 12), 0, 6, 0], gap: 6, al: 'c' },
       colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', tap: tp.on(close), label: t('common.close') }, img(closeK, 22)),
-      tx(t('tb.title'), h2.z!, h2.c ?? L.text, { wt: h2.wt, grow: 1, ta: 'c' }),
+      tx(t('tb.title'), h2.z!, h2.c ?? L.text, { wt: h2.wt, grow: 1, ta: 'c', ...halo }),
       colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', op: pic ? 1 : 0.55, tap: tp.on(() => togglePic(!pic)), label: t('tb.pic') }, img(picK, 20)),
       row({ ...und, bg: pic ? alpha(L.card, 0.72) : und.bg, fit: true, al: 'c', tap: tp.on(() => { if (count() > 0) { addDhikr(id, -1); setPic(false); scr.paint(); } }), label: t('tb.undo') },
         tx(t('tb.undo'), undT.z!, undT.c ?? L.text, { wt: undT.wt })));
     const arT = cssText('p:tb-ar', TB), enT = cssText('p:tb-en muted', TB), hiT = cssText('p:muted small tb-hint', TB);
-    const main = colN({ abs: [0, 0, 0, 0], p: [0, 16, sf.b + 16, 16], al: 'c', gap: cssSize('tasbih').gap || 10 },
-      top, chips,
-      colN({ al: 'c', gap: 2, p: [4, 16, 8, 16], r: 20, fit: true, bg: pic && photoKey ? alpha(L.bg, 0.78) : undefined },
-        tx(d.ar, Math.min(arT.z || 44, Math.max(30, W * 0.08)), arT.c ?? L.text, { f: 'q', wt: 400, rtl: true, ta: 'c', lh: arT.lh || 64 }),
-        tx(t(d.key as Key), enT.z!, enT.c ?? L.muted, { ta: 'c' })),
-      colN({ grow: 1, jc: 'c', al: 'c' }, btn),
-      colN({ p: [6, 12, 6, 12], r: 14, fit: true, bg: pic && photoKey ? alpha(L.bg, 0.78) : undefined }, tx(t('tb.hint'), hiT.z!, hiT.c ?? L.muted, { ta: 'c' })));
+    // As the web's column: the head at the top, the hint at the bottom, the button centred in what is left (margin: auto).
+    const gp = cssSize('tasbih').gap || 10;
+    const main = colN({ abs: [0, null, null, 0], w: W, h: H, p: [0, 16, Math.max(16, sf.b), 16], al: 'c', jc: 'b' },
+      colN({ al: 'c', gap: gp },
+        top, chips,
+        colN({ al: 'c', gap: 0, p: [18 - gp + 10, 0, 0, 0], fit: true },
+          tx(d.ar, Math.min(arT.z || 44, Math.max(30, W * 0.08)), arT.c ?? L.text, { f: 'q', wt: 400, rtl: true, ta: 'c', lh: arT.lh || 64, ...halo }),
+          tx(t(d.key as Key), enT.z!, pic ? L.text : enT.c ?? L.muted, { ta: 'c', wt: enT.wt, ...halo }))),
+      btn,
+      tx(t('tb.hint'), hiT.z!, pic ? L.text : hiT.c ?? L.muted, { ta: 'c', wt: hiT.wt, ...halo }));
     return { body: colN({ w: W, h: H, clip: true }, ...kids, main), bg: L.bg };
   }, ['theme-changed', 'journey-changed']);
 
