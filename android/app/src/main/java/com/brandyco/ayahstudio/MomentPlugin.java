@@ -63,7 +63,20 @@ public class MomentPlugin extends Plugin {
             if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
             // Over everything of the page (a native screen too), under the stage (order() keeps it there).
             parent.addView(view, place(w));
-        } else view.setLayoutParams(place(w));
+        } else {
+            // Update the params the parent made (a CoordinatorLayout's own kind): plain margin params set here crash its measure.
+            ViewGroup.LayoutParams lp = view.getLayoutParams();
+            ViewGroup.MarginLayoutParams p = place(w);
+            if (lp == null) { view.setLayoutParams(p); }
+            else {
+                lp.width = p.width; lp.height = p.height;
+                if (lp instanceof ViewGroup.MarginLayoutParams) {
+                    ((ViewGroup.MarginLayoutParams) lp).leftMargin = p.leftMargin;
+                    ((ViewGroup.MarginLayoutParams) lp).topMargin = p.topMargin;
+                }
+                view.setLayoutParams(lp);
+            }
+        }
         order(parent);
         return view;
     }
