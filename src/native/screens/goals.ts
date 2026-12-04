@@ -3,7 +3,9 @@
 // lanterns. Everything from the app's own data (journey, goals, garden, path); taps call the same functions the web
 // Goals tab calls (src/data/goalActions.ts). No web screen is built under it.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, alpha, bar, card, chip, drawn, iconArt, img, look, mix, surface, svgArt, topBar, iconBtn, tx, type Built, type Look } from './base';
+import '../../ui/me.css';
+import { cssBox, cssText } from '../tokens';
+import { Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
 import { streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
 import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
@@ -54,26 +56,6 @@ async function skyNow(): Promise<Sky> {
   } catch { /* by the hour */ }
   return sky;
 }
-const hills = (s: Sky) => svgArt(`hills:${s}`, `<path d="M0 74Q60 46 120 64T240 56T400 64V120H0Z" fill="${SKY[s].hill[0]}"/><path d="M0 96Q70 78 150 90Q200 96 236 88V70Q236 54 258 48Q280 54 280 70V88H290V48L294 36L298 48V88Q340 84 400 92V120H0Z" fill="${SKY[s].hill[1]}"/><path d="M256 42h4v7h-4z" fill="${SKY[s].hill[1]}"/>${s === 'dhuhr' || s === 'asr' ? '' : '<path d="M250 70h4v5h-4zM262 70h4v5h-4zM295 52h2v4h-2z" fill="#ffd88a"/>'}`, 400, 120, '#ff000000', '0 0 400 120');
-// The sun or moon and the stars of each sky, as the page draws them (me.css `.me-hero::before`, `--st`).
-const STARS = [[10, 14, 1.4, 1], [25, 30, 1.1, 0.8], [84, 12, 1.6, 1], [70, 34, 1, 0.6], [46, 8, 1.2, 0.73], [92, 46, 1, 0.6], [58, 22, 1, 0.53], [6, 44, 1.2, 0.67]];
-const stars = (s: Sky) => s === 'isha' || s === 'sleep' || s === 'wake'
-  ? svgArt(`stars:${s}`, STARS.map(([x, y, r, o]) => `<circle cx="${x * 4}" cy="${y * 1.5}" r="${r}" fill="#fff" fill-opacity="${o}"/>`).join(''), 400, 150, '#ffffffff', '0 0 400 150') : Promise.resolve('');
-const SUN: Partial<Record<Sky, [string, string, string, string]>> = { // core, mid, edge, glow
-  fajr: ['#fffbea', '#ffe3a6', '#ffc98a', 'rgba(255,210,160,.5)'], dhuhr: ['#fffbe6', '#ffe27a', '#ffc94a', 'rgba(255,220,120,.45)'],
-  asr: ['#fff6dc', '#ffd27a', '#ffb54a', 'rgba(255,220,120,.45)'], maghrib: ['#fff3d6', '#ffb36a', '#ff8a50', 'rgba(255,220,120,.45)'] };
-/** [art, its top in the card] (70 × 70 with the glow round a 30 px disc). */
-const orb = async (s: Sky): Promise<[string, number]> => {
-  const top = s === 'wake' || s === 'fajr' || s === 'maghrib' ? 34 : s === 'dhuhr' ? 10 : s === 'asr' ? 22 : 12;
-  const sun = SUN[s];
-  const inner = sun
-    ? `<defs><radialGradient id="g"><stop offset="0" stop-color="${sun[3]}"/><stop offset="1" stop-color="${sun[3]}" stop-opacity="0"/></radialGradient><radialGradient id="c"><stop offset=".38" stop-color="${sun[0]}"/><stop offset=".74" stop-color="${sun[1]}"/><stop offset=".92" stop-color="${sun[2]}"/><stop offset="1" stop-color="${sun[2]}" stop-opacity="0"/></radialGradient></defs><circle cx="35" cy="35" r="35" fill="url(#g)"/><circle cx="35" cy="35" r="${s === 'maghrib' ? 17 : 15}" fill="url(#c)"/>`
-    : s === 'sleep'
-      ? '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(240,236,210,.35)"/><stop offset="1" stop-color="rgba(240,236,210,0)"/></radialGradient><radialGradient id="c" cx=".42" cy=".4"><stop offset=".5" stop-color="#fffdf2"/><stop offset=".94" stop-color="#f3eccb"/><stop offset="1" stop-color="#f3eccb" stop-opacity="0"/></radialGradient></defs><circle cx="35" cy="35" r="32" fill="url(#g)"/><circle cx="35" cy="35" r="15" fill="url(#c)"/>'
-      // the crescent: a 30 px circle's light edge (box-shadow -8 4), turned -20°
-      : `<defs><mask id="m"><rect width="70" height="70" fill="#fff"/><circle cx="35" cy="35" r="15" fill="#000"/></mask></defs><g transform="rotate(-20 35 35)"><circle cx="${s === 'wake' ? 30 : 27}" cy="${s === 'wake' ? 38 : 39}" r="15" fill="${s === 'wake' ? '#dfe6ff' : '#ffe7a8'}" mask="url(#m)"/></g>`;
-  return [await svgArt(`orb:${s}`, inner, 70, 70, '#ffffffff', '0 0 70 70'), top - 20];
-};
 const STAR = '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>';
 const LANTERN = '<path d="M9 3h6M12 3v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="6" y="5" width="12" height="15" rx="5" fill="currentColor"/><path d="M9 21h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
 
@@ -89,22 +71,35 @@ export function mount(root: HTMLElement): () => void {
 async function build(tp: Taps, L: Look): Promise<Built> {
   const go = (hash: string) => tp.on(() => { haptic(6); location.hash = hash; });
   // —— top bar: the title, Light to spend, the bell ——
-  const [starK, bellK] = await Promise.all([svgArt('star', STAR, 20, 20, '#ffffc83d'), iconArt('bell', 26, L.text)]);
+  const [starK, bellK] = await Promise.all([svgArt('star16', STAR, 16, 16, '#ffffc83d'), iconArt('bell', 26, L.text)]);
   const n = unreadCount();
   const top = topBar(L, t('tab.goals'),
-    row({ gap: 4, p: [6, 12, 6, 10], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: mpt('mp.toSpend') },
-      img(starK, 20), tx(wallet().toLocaleString(), 15, L.text, { wt: 900 })),
+    lightChipN(starK, wallet(), wallet() > 0 || stats('all').light > 0, tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), mpt('mp.toSpend')),
     iconBtn(bellK, go('#/notifications'), n ? nt('nt.bell', { n }) : nt('nt.title'), n));
 
   const kids: (N | null)[] = [];
   kids.push({ ...await streakCard(tp, L), id: 'gdHero' });
   kids.push({ ...await hifzCard(tp, L), id: 'gdHifz' });
+  kids.push(await seasonCard(tp, L));
   kids.push(...await waitingBadges(tp, L));
   kids.push(needsPace() ? paceCard(tp, L) : await goalsCard(tp, L));
   if (isFriday() && !needsPace()) kids.push(await kahfCard(tp, L));
   kids.push(await lanternsCard(tp, L));
   kids.push(lightCard(tp, L));
   return { top, body: colN({ gap: 14, p: [6, 16, 140, 16] }, ...kids) };
+}
+
+// —— a season's app icon while it lasts (me.css `.aic-new.aic-season`) ——
+async function seasonCard(tp: Taps, L: Look): Promise<N | null> {
+  const o = await (await import('../../ui/appIcons')).seasonOfferModel();
+  if (!o) return null;
+  const c = o.glow.slice(1), k = await imageArt(o.src, 48, 48), b = cssText('b', ['aic-txt']);
+  return row({ k: 'season', gap: 12, al: 's', p: [10, 14, 10, 10], r: 16, g: { a: 120, s: [[0, `#38${c}`], [1, `#00${c}`]] }, bd: [1.5, `#8c${c}`] },
+    img(k, 48, 48, { r: 12 }),
+    colN({ grow: 1, gap: 2 }, tx(o.title, 16, L.text, { wt: b.wt ?? 800 }), tx(o.sub, 14, L.muted, { wt: 500 }),
+      row({ gap: 6, p: [6, 0, 0, 0] },
+        chip(L, o.yes, tp.on(() => void o.wear().then(() => window.dispatchEvent(new Event('goals-changed')))), true),
+        chip(L, o.no, tp.on(() => { o.skip(); window.dispatchEvent(new Event('goals-changed')); })))));
 }
 
 // —— the streak, as a short sky ——
@@ -115,7 +110,12 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
   const { flame, flameTier } = await import('../../ui/flame');
   const tier = first ? flameTier(1, true) : flameTier(s.days, s.litToday);
   const theme = document.documentElement.dataset.theme ?? '';
-  const [flK, hillK, starK, [orbK, orbTop], glowK] = await Promise.all([drawn(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66), hills(sky), stars(sky), orb(sky),
+  // The sky is the page's own card (me.css `.me-hero.compact.sky-*`: gradient, clouds, hills, sun or moon, stars) as a
+  // picture, so the phone shows exactly the web's sky; the flame, week and lanterns are laid over it.
+  const SW = Math.max(280, Math.round(innerWidth - 32)), SH = 168;
+  const skyBox = cssBox(`me-hero compact sky-${sky}`);
+  const [flK, skyK, glowK] = await Promise.all([drawn(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66),
+    drawn(`skyc:${sky}:${theme}:${SW}`, () => { const e = document.createElement('section'); e.className = `me-hero compact sky-${sky}`; e.style.cssText = `margin:0;padding:0;width:${SW}px;height:${SH}px;box-shadow:none;border-radius:0`; return e; }, SW, SH),
     svgArt('flame-glow', '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(255,214,140,.55)"/><stop offset="1" stop-color="rgba(255,214,140,0)"/></radialGradient></defs><circle cx="60" cy="60" r="60" fill="url(#g)"/>', 120, 120, '#ffffffff', '0 0 120 120')]);
   const list = needsPace() ? [] : todayGoals();
   const lit = list.filter((g) => g.done >= g.target).length;
@@ -123,10 +123,8 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
   const dot = (st: string, i: number) => colN({ k: `d${i}`, w: 12, h: 12, r: 6, bg: st === 'lit' || st === 'revived' ? '#ffffc83d' : st === 'frozen' ? '#ff8fd3ff' : st === 'today' ? '#66ffffff' : '#33ffffff', bd: st === 'today' ? [2, '#ffffc83d'] : undefined });
   const code = myFigureCode();
   return colN({ k: 'streak', r: 24, clip: true, p: [14, 16, 16, 16], gap: 8, minH: 150, tap: tp.on(() => { haptic(6); location.hash = '#/me/streak'; }), label: mpt('mp.stOpen'),
-    g: { a: 180, s: [[0, SKY[sky].g[0]], [0.55, SKY[sky].g[1]], [1, SKY[sky].g[2]]] }, edge: [5, mix('#ff000000', SKY[sky].g[0], 0.35)] },
-    starK ? { t: 'i', img: starK, abs: [0, 0, 0, 0] } : null,
-    { t: 'i', img: orbK, abs: [orbTop, 76, null, null], w: 70, h: 70 },
-    hillK ? { t: 'i', img: hillK, abs: [null, 0, 0, 0], h: 44 } : null,
+    g: skyBox.g ?? { a: 180, s: [[0, SKY[sky].g[0]], [1, SKY[sky].g[2]]] }, edge: skyBox.edge ?? [5, mix('#ff000000', SKY[sky].g[0], 0.35)] },
+    skyK ? { t: 'i', img: skyK, abs: [0, 0, 0, 0] } : null,
     { t: 'i', img: glowK, abs: [-14, null, null, -10], w: 120, h: 120, op: s.litToday || first ? 1 : 0.5 },
     row({ gap: 12, al: 'c' },
       img(flK, 66, 66, { op: first ? 0.55 : 1, anim: first ? 'pulse' : undefined }),
@@ -174,7 +172,7 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
     svgArt('hg:target', '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/>', 28, 28, '#ffffffff'),
     svgArt('hg:arrow', '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>', 20, 20, '#ff17a273')]);
   const { hifzAsked } = await import('../../data/hifzGoal');
-  return card(L, { k: 'hifz' },
+  return meCard(L, { k: 'hifz' },
     row({ gap: 12 },
       colN({ w: 40, h: 40, al: 'c', jc: 'c' }, img(ring, 40, 40, { abs: [0, 0, 0, 0] }), tx(String(done), 11, met ? '#ffffffff' : '#ff3b8f1f', { wt: 900 })),
       colN({ grow: 1, gap: 2 }, tx(lt('learn.ht.title'), 19, L.text, { wt: 900 }),
@@ -273,7 +271,7 @@ async function goalsCard(tp: Taps, L: Look): Promise<N> {
     for (const g of order(wk, true)) rows.push(await goalRow(tp, L, g, weekClaimed(g.id), () => void claimGoalChest(g)));
     if (wk.length > 1) rows.push(await allRow(tp, L, 'wall', t('wkg.chest'), wk.filter((g) => g.done >= g.target).length, wk.length, WEEK_ALL_LIGHT, weekClaimed(weekAllId()), () => void claimWeekChest()));
   }
-  return card(L, { k: 'goals' }, head, ...rows);
+  return meCard(L, { k: 'goals' }, head, ...rows);
 }
 /** Chests waiting first, then the goals to do (closest to done first), then the done ones. */
 function order(list: GoalProgress[], week: boolean) {
@@ -286,10 +284,19 @@ function paceCard(tp: Taps, L: Look): N {
     const dk = Object.values(v.dhikr).reduce((a, b) => a + (b ?? 0), 0);
     return [goalText('pages', v.pages), v.memorise ? goalText('memorise', v.memorise) : '', t('pace.dhikr', { n: dk }), v.adhkar ? t('goal.eAdhkar') : ''].filter(Boolean).join(' · ');
   };
-  return card(L, { k: 'pace' }, tx(t('pace.title'), 19, L.text, { wt: 900 }), tx(t('pace.sub'), 13, L.muted, { wt: 600 }),
-    ...(['gentle', 'steady', 'devoted'] as Pace[]).map((p) => colN({ k: p, gap: 2, p: [12, 14, 12, 14], r: 16, bg: p === 'steady' ? alpha(L.accent, 0.12) : L.soft, bd: [1.5, p === 'steady' ? L.accent : L.line],
-      tap: tp.on(() => { choosePace(p); haptic(); }) }, tx(t(`pace.${p}` as Key), 16, L.text, { wt: 900 }), tx(line(p), 13, L.muted, { wt: 600 }))));
+  const h2 = cssText('h2.me-h'), sm = cssText('span.muted small');
+  return meCard(L, { k: 'pace' }, tx(t('pace.title'), h2.z ?? 22, L.text, { wt: h2.wt ?? 900 }), tx(t('pace.sub'), sm.z ?? 13, L.muted, { wt: 500 }),
+    ...(['gentle', 'steady', 'devoted'] as Pace[]).map((p) => {
+      const bx = cssBox(`button.pace-opt${p === 'steady' ? ' rec' : ''}`);
+      return colN({ k: p, gap: 2, ...bx, bd: p === 'steady' ? [2, L.accent] : bx.bd, tap: tp.on(() => { choosePace(p); haptic(); }) },
+        tx(t(`pace.${p}` as Key), 16, L.text, { wt: 800 }), tx(line(p), sm.z ?? 13, L.muted, { wt: 500 }));
+    }));
 }
+/** A card as the web's `.me-card` on Goals (me.css): no border, a chunky line under it. */
+const meCard = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) => {
+  const b = cssBox('me-card');
+  return colN({ bg: L.card, r: b.r ?? 22, p: b.p ?? [14, 16, 14, 16], gap: 10, edge: b.edge ?? [4, L.line], ...o }, ...kids);
+};
 
 // —— Friday: Al-Kahf ——
 async function kahfCard(tp: Taps, L: Look): Promise<N> {
@@ -298,7 +305,7 @@ async function kahfCard(tp: Taps, L: Look): Promise<N> {
   const met = read.length >= KAHF_PAGES.length, claimed = goalClaimed('kahf');
   const next = KAHF_PAGES.find((p) => !read.includes(p));
   const ch = await chestArt(KAHF_LIGHT, claimed ? 'open' : met ? 'ready' : 'locked');
-  return card(L, { k: 'kahf', g: { a: 160, s: [[0, mix('#ff12a594', L.card, 0.16)], [1, L.card]] } },
+  return meCard(L, { k: 'kahf', g: { a: 160, s: [[0, mix('#ff12a594', L.card, 0.16)], [1, L.card]] } },
     row({ gap: 6 }, tx(mpt('mp.fri.title'), 17, L.text, { wt: 900, grow: 1 }), tx(mpt('mp.fri.xp'), 13, '#ff6c5ce7', { wt: 900 })),
     row({ gap: 10 },
       colN({ grow: 1, gap: 5 }, tx(mpt('mp.fri.kahf'), 15, L.text, { wt: 800 }), bar(L, read.length / KAHF_PAGES.length, L.accent), tx(mpt('mp.fri.pages', { n: read.length, of: KAHF_PAGES.length }), 12, L.muted, { wt: 700 })),
@@ -312,7 +319,7 @@ async function lanternsCard(tp: Taps, L: Look): Promise<N> {
   const { akt } = await import('../../i18n/adhkar');
   const [on, off] = await Promise.all([svgArt('ln', LANTERN, 26, 30, '#ffffc83d'), svgArt('ln', LANTERN, 26, 30, alpha(L.text, 0.25))]);
   const lit = LANTERNS.filter((k) => dm.includes(k)).length;
-  return card(L, { k: 'duas' },
+  return meCard(L, { k: 'duas' },
     row({ gap: 6 }, tx(akt('du.moments'), 17, L.text, { wt: 900, grow: 1 }), tx(akt('du.lit', { n: lit, of: LANTERNS.length }), 14, L.muted, { wt: 800 })),
     row({ jc: 'b' }, ...LANTERNS.map((k) => {
       const [m, p] = k.split(':') as [string, string | undefined];

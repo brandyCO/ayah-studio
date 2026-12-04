@@ -46,8 +46,10 @@ function probe<T>(cls: string, within: string[], read: (cs: CSSStyleDeclaration,
   }
   let at: HTMLElement = host;
   for (const w of within) { const e = document.createElement('div'); e.className = w; at.append(e); at = e; }
-  const el = document.createElement(cls.split(' ').includes('btn') || cls.includes('button') ? 'button' : 'div');
-  el.className = cls; el.textContent = 'Ag';
+  // A leading tag names the element ('h1', 'b', 'a.chip'): rules such as `.brand h1` need it.
+  const tg = /^(h[1-6]|p|b|a|span|small|strong|button|label)(?=$|[.\s])/.exec(cls)?.[1];
+  const el = document.createElement(tg ?? (cls.split(' ').includes('btn') || cls.includes('button') ? 'button' : 'div'));
+  el.className = (tg ? cls.slice(tg.length) : cls).replace(/\./g, ' ').trim(); el.textContent = 'Ag';
   at.append(el);
   try { return read(getComputedStyle(el), el); } finally { host.replaceChildren(); }
 }
