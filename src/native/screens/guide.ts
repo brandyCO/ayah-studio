@@ -3,10 +3,12 @@
 // own above them (the page's overlay sat under the native screens: blank stops, Marwan 2026-12-02). A stop with a
 // target darkens the screen round it; a tab stop takes the tap inside the hole itself. Built from the stop's own data.
 import { colN, row, safe, type N } from '../nativeUi';
-import { ui, look, drawn, img, tx, alpha, Taps } from './base';
+import { ui, look, drawn, img, tx, Taps } from './base';
 import { dpr } from '../stage';
 import { dir } from '../../i18n';
 import { figureSvg, parse } from '../../ui/figure';
+import { argb, cssBox, cssText, cssVal } from '../tokens';
+import '../../ui/guide.css';
 
 export interface GuideView {
   hole: { x: number; y: number; w: number; h: number } | null;
@@ -16,7 +18,18 @@ export interface GuideView {
 }
 
 const SID = 'guide';
-const DIM = '#b3000000';
+// The look, read from the web's own rules (guide.css: .gd-*), never typed here (docs/native.md).
+const GD = ['gd in'], CD = [...GD, 'gd-card'];
+/** The hole's three shadows: the dim round it, the gold ring, the glow (in that order in .gd-hole). */
+let holeC: string[] | null = null;
+const holeColours = () => {
+  if (holeC) return holeC;
+  const g = document.createElement('div'), e = document.createElement('div');
+  g.className = 'gd in'; g.style.visibility = 'hidden'; e.className = 'gd-hole'; g.append(e); document.body.append(g);
+  const v = getComputedStyle(e).boxShadow; g.remove();
+  return (holeC = (v.match(/rgba?\([^)]*\)/g) ?? []).map((c) => argb(c)));
+};
+addEventListener('theme-changed', () => { holeC = null; });
 
 export function guideSurface() {
   let taps = new Taps(), shown = false, gone = false;
@@ -29,29 +42,33 @@ export function guideSurface() {
     const me = fig ? await drawn(`gd-me:${v.code}`, () => { const s = document.createElement('div'); s.style.cssText = 'width:84px;height:108px'; s.innerHTML = figureSvg(fig, { still: true }); const g = s.firstElementChild as SVGElement | null; g?.setAttribute('width', '84'); g?.setAttribute('height', '108'); return s; }, 84, 108) : '';
     const kids: N[] = [];
     const h = v.hole;
+    const [DIM, RING, GLOW] = holeColours(), arrowC = cssVal('svg:', [...GD, 'gd-arrow'], 'stroke');
     if (h) {
       const pad = v.tap ? 3 : 5;
       const x = Math.max(4, h.x - pad), y = Math.max(4, h.y - pad), w = Math.min(W - 8, h.x + h.w + pad) - x, hh = Math.min(H - 8, h.y + h.h + pad) - y;
       // Four dark boxes round the hole, a soft white ring on it.
       kids.push(colN({ abs: [0, 0, null, 0], h: y, bg: DIM }), colN({ abs: [y + hh, 0, 0, 0], bg: DIM }),
         colN({ abs: [y, null, null, 0], w: x, h: hh, bg: DIM }), colN({ abs: [y, 0, null, x + w], h: hh, bg: DIM }),
-        colN({ abs: [y, null, null, x], w, h: hh, r: v.tap ? 17 : 16, bd: [2, alpha('#ffffffff', 0.85)], tap: v.tap ? t.on(v.onHole) : undefined, label: v.text }));
+        colN({ abs: [y, null, null, x], w, h: hh, r: v.tap ? 17 : 16, bd: [3, RING], sh: GLOW ? [0, 22, GLOW] : undefined, tap: v.tap ? t.on(v.onHole) : undefined, label: v.text }));
       if (v.tap) {
         const above = y + hh / 2 > H / 2;
         kids.push(colN({ abs: [above ? y - 46 : y + hh + 6, null, null, x + w / 2 - 18], w: 36, h: 40, anim: 'bob' },
-          tx(above ? '▼' : '▲', 30, '#ffffd25e', { wt: 900, ta: 'c' })));
+          tx(above ? '▼' : '▲', 30, arrowC, { wt: 900, ta: 'c' })));
       }
-    } else kids.push(colN({ abs: [0, 0, 0, 0], bg: '#59000000' }));
+    } else kids.push(colN({ abs: [0, 0, 0, 0], bg: DIM }));
     const low = !!h && h.y + h.h / 2 > H / 2;
-    const card = row({ gap: 10, al: 'e', p: [0, 14, 0, 14] },
+    const bub = cssBox('gd-bubble', CD), say = cssText('p:gd-say', [...CD, 'gd-bubble']), nxB = cssBox('button:gd-next', [...CD, 'gd-bubble']), nxT = cssText('button:gd-next', [...CD, 'gd-bubble']);
+    const card = row({ gap: 10, al: 'e', p: [0, 12, 0, 12] },
       me ? img(me, 84, 108) : null,
-      colN({ grow: 1, p: [14, 16, 14, 16], r: 20, bg: L.card, bd: [2, L.line], edge: [4, L.line], gap: 12 },
-        tx(v.text, 16.5, L.text, { wt: 800, lh: 23 }),
-        v.next ? row({ self: 'e', p: [10, 18, 10, 18], r: 14, bg: L.accent, edge: [4, alpha(L.text, 0.25)], fit: true, tap: t.on(v.onNext), label: v.next },
-          tx(v.next.toUpperCase(), 15, '#ffffffff', { wt: 900, ls: 0.6 })) : null));
+      colN({ ...bub, grow: 1, gap: 10 },
+        tx(v.text, say.z!, say.c ?? L.text, { wt: say.wt, lh: say.lh }),
+        v.next ? row({ ...nxB, self: 'e', fit: true, tap: t.on(v.onNext), label: v.next },
+          tx(v.next, nxT.z!, nxT.c ?? L.text, { wt: nxT.wt })) : null));
     kids.push(colN(low ? { abs: [sf.t + 70, 0, null, 0] } : { abs: [null, 0, sf.b + 96, 0] }, card));
-    if (v.skip) kids.push(colN({ abs: [sf.t + 12, dir() === 'rtl' ? null : 14, null, dir() === 'rtl' ? 14 : null], p: [8, 14, 8, 14], r: 99, bg: alpha('#ff000000', 0.45), fit: true, tap: t.on(v.onSkip), label: v.skip },
-      tx(v.skip, 14, '#ffffffff', { wt: 800 })));
+    // .gd-skip sits at the inline end (right in English, left in Arabic)
+    const skB = cssBox('button:gd-skip', GD), skT = cssText('button:gd-skip', GD);
+    if (v.skip) kids.push(colN({ ...skB, abs: [sf.t + 12, dir() === 'rtl' ? null : 12, null, dir() === 'rtl' ? 12 : null], fit: true, tap: t.on(v.onSkip), label: v.skip },
+      tx(v.skip, skT.z!, skT.c ?? L.text, { wt: skT.wt })));
     const body = colN({ w: W, h: H }, ...kids);
     taps = t;
     if (!shown) { shown = true; await ui().show({ sid: SID, x: 0, y: 0, w: W, h: H, z: 60, bg: '#00000000', body, dpr: dpr(), rtl: dir() === 'rtl' }); }
