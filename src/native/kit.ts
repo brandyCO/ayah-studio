@@ -5,6 +5,7 @@
 import { colN, row, safe, type N, type Surface } from './nativeUi';
 import { ui, look, tx, Taps, type Look } from './screens/base';
 import { dpr } from './stage';
+import { cssBox } from './tokens';
 import { dir } from '../i18n';
 import { errMsg } from '../i18n';
 
@@ -62,9 +63,9 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     const L = look();
     taps = new Taps();
     const content = await build(taps, L, () => close());
-    return colN({ bg: L.card, r: [24, 24, 0, 0], p: [10, 16, 16 + safe().b, 16], gap: 12 },
-      colN({ self: 'c', w: 40, h: 5, r: 3, bg: L.line }),
-      content);
+    // As the web's `.sheet.bottom` (styles.css): its corners, 1 px line and padding; no grip, as on the web.
+    const b = cssBox('dialog:sheet bottom'), p = b.p ?? [16, 18, 16, 18];
+    return colN({ bg: b.bg ?? L.card, r: b.r ?? [18, 18, 0, 0], bd: b.bd ?? [1, L.line], p: [p[0], p[1], Math.max(p[2], safe().b), p[3]], gap: 12 }, content);
   }
   async function open() {
     const L = look();
@@ -74,7 +75,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     await ui().move({ sid: scrimId, op: 0, ms: 0 }).catch(() => {});
     await ui().move({ sid: scrimId, x: 0, ms: 0 }).catch(() => {});
     if (closed) return;
-    void ui().move({ sid: scrimId, op: 1, ms: 220 }).catch(() => {});
+    void ui().move({ sid: scrimId, op: 1, ms: 120 }).catch(() => {});
     const body = await tree();
     let res = await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: H, z: 41, bg: '#00000000', body });
     ph = res?.h ?? 0;
@@ -84,7 +85,10 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     }
     shown = true;
     if (closed) return void ui().gone({ sid: panelId }).catch(() => {});
-    await ui().move({ sid: panelId, y: H - ph, ms: 300 }).catch(() => {});
+    // The web's sheet-up: from 24 px lower at .4 opacity to its place, .32 s on the CSS ease (reduced motion: at once).
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { await ui().move({ sid: panelId, y: H - ph, ms: 0 }).catch(() => {}); return; }
+    await ui().move({ sid: panelId, y: H - ph + 24, op: 0.4, ms: 0 }).catch(() => {});
+    await ui().move({ sid: panelId, y: H - ph, op: 1, ms: 320, ease: 'css' }).catch(() => {});
   }
   async function update() {
     if (!shown || closed) return;
@@ -100,11 +104,11 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     removeEventListener('hashchange', onPop);
     if (!fromHistory && history.state?.kitSheet === n) { stepsBack++; history.back(); }
     void tapOff.then((h) => h.remove()).catch(() => {});
-    void ui().move({ sid: panelId, y: H, ms: 220 }).catch(() => {});
-    void ui().move({ sid: scrimId, op: 0, ms: 220 }).catch(() => {});
+    void ui().move({ sid: panelId, y: H - ph + 24, op: 0, ms: 160, ease: 'css' }).catch(() => {});
+    void ui().move({ sid: scrimId, op: 0, ms: 160 }).catch(() => {});
     // Gone only after the show itself has landed: a close before that (a tab tapped at once) left the dim behind for good.
     const goneBoth = () => { void ui().gone({ sid: panelId }).catch(() => {}); void ui().gone({ sid: scrimId }).catch(() => {}); };
-    void opening.then(() => window.setTimeout(goneBoth, 240), () => goneBoth());
+    void opening.then(() => window.setTimeout(goneBoth, 180), () => goneBoth());
     onClose?.();
   }
   const opening: Promise<void> = open();

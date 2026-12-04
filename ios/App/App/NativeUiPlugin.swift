@@ -615,9 +615,11 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                     if cols.count >= 2 {
                         let y0 = num(g["y0"]), y1 = num(g["y1"], bodyH)
                         let gl = CAGradientLayer(); gl.colors = cols; gl.locations = locs
+                        // The sky is the screen's own background, as on the web: from the screen's top (behind the top
+                        // bar), scrolling with the body; past its end the last colour.
                         gl.frame = CGRect(x: 0, y: y0, width: s.w, height: max(1, y1 - y0))
-                        b.layer.insertSublayer(gl, at: 0)
-                        b.backgroundColor = UIColor(cgColor: cols[cols.count - 1])
+                        sv.layer.insertSublayer(gl, at: 0)
+                        sv.backgroundColor = UIColor(cgColor: cols[cols.count - 1])
                         if s.root.backgroundColor == .clear { s.root.backgroundColor = UIColor(cgColor: cols[0]) }
                     }
                 }

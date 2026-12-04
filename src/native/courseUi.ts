@@ -65,8 +65,14 @@ export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?:
   current = taps;
   owner = o.by ?? null;
   try {
+    const first = !shown;
     const r = shown && !o.fresh ? await plug().update({ ...s, slide: o.slide }) : await plug().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
     shown = true;
+    // A lesson rises in like the web's full-screen lesson (.screen sheet-up: 24 px and a fade, .26 s).
+    if (first && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      await plug().move({ sid: SID, y: 24, op: 0, ms: 0 }).catch(() => {});
+      void plug().move({ sid: SID, y: 0, op: 1, ms: 260 }).catch(() => {});
+    }
     toastHook(true);
     return r.laid;
   } catch { return null; }
