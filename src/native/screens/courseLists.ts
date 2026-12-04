@@ -66,7 +66,7 @@ export function mountTopics(root: HTMLElement, c: CourseId): () => void {
     if (ask) {
       const a = ask;
       dock = colN({ p: [18, 16, 16 + safe().b, 16], gap: 12, bg: L.card, r: [24, 24, 0, 0], bd: [1.5, L.line] },
-        tx(ct('c.jump'), 20, L.text, { wt: 900 }), tx(ct('c.unlockSub'), 15, L.muted, { lh: 21, wt: 400 }),
+        tx(ct('c.jump'), 20, L.text, { wt: 900 }), tx(ct('c.unlockSub'), 15, L.muted, { lh: 21, wt: 400, f: 'ui' }),
         row({ bg: GREEN[0], edge: [4, GREEN[1]], r: 16, minH: 50, jc: 'c', tap: tp.on(() => { ask = null; goLesson(c, a.u, 'unlock'); }), label: ct('c.jumpGo') },
           tx(ct('c.jumpGo').toUpperCase(), 16, WHITE, { wt: 900, ls: 0.8 })),
         row({ bg: L.soft, edge: [4, L.line], bd: [2, L.line], r: 16, minH: 50, jc: 'c', tap: tp.on(() => { ask = null; scr.paint(); }), label: t('common.cancel') },

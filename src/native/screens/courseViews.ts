@@ -10,7 +10,7 @@ export interface Ink { text: string; muted: string; card: string; line: string }
 export interface TapMaker { on(fn: () => void): string }
 const BLUE = '#ff1cb0f6', BLUE_E = '#ff1899d6', WHITE = '#ffffffff', KICK = '#ffce82ff';
 const a = (c: string, k: number) => `#${Math.round(k * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
-const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 400, lh: Math.round(z * 1.5), ...o });
+const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 400, f: 'ui', lh: Math.round(z * 1.5), ...o }); // course screens are in Nunito (--ui-round), as the web
 /** A web class's text (course.css), its colour falling back to `c`. */
 const cx = (s: string, cls: string, within: string[], c: string, o: Partial<N> = {}) => { const k = cssText(cls, within); return txt(s, { ...k, c: k.c ?? c, ...o }); };
 const CL = ['screen learn lp cp', 'cl-screen'], GB = ['screen learn lp cp cp-guide-screen', 'cp-guidebook'];
@@ -30,7 +30,8 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         const kids = viewNodes(v.kids, taps, th, hadith, { ...o, inQuote: quote, at: `${key}.` });
         if (!v.cls || listen) return colN({ gap: 12, al: listen ? 'c' : 'x', p: listen ? [16, 0, 16, 0] : [0, 0, 0, 0] }, ...kids);
         const b = cssBox(v.cls, CL);
-        return colN({ bg: th.card, r: 18, edge: [3, a(th.text, 0.1)], p: [16, 16, 16, 16], gap: quote ? 6 : 12, al: quote ? 'c' : 'x', ...b, bg: b.bg ?? th.card }, ...kids);
+        // a class course.css gives no card (the Guidebook's ayah groups) stays a plain column, as on the web
+        return colN({ gap: quote ? 6 : 12, al: quote ? 'c' : 'x', ...b }, ...kids);
       }
       case 'kicker': return cx(v.s.toUpperCase(), 'p:cc-kicker', CL, KICK);
       case 'ar': {
@@ -53,8 +54,8 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         // The web's <details class="gb-item">: a plain row over a thin line, its summary with the ▶ / ▼ marker.
         const fb = cssBox('details:gb-item', GB);
         return colN({ k: `f${key}` }, colN({ p: fb.p ?? [10, 0, 10, 0], gap: 8 },
-          row({ gap: 6, al: 'c', tap: o.toggle ? taps.on(() => o.toggle!(key)) : undefined, label: v.title },
-            tx(isOpen ? '▼' : '▶', 11, th.text), tx(v.title, 16, th.text, { wt: 800, grow: 1 })),
+          row({ gap: 6, al: 's', tap: o.toggle ? taps.on(() => o.toggle!(key)) : undefined, label: v.title },
+            colN({ p: [4, 0, 0, 0], fit: true }, tx(isOpen ? '▼' : '▶', 11, th.text)), tx(v.title, 16, th.text, { wt: 800, grow: 1 })),
           ...(isOpen ? viewNodes(v.kids, taps, th, hadith, { ...o, at: `${key}.` }) : [])), row({ h: 1, bg: th.line }));
       }
     }

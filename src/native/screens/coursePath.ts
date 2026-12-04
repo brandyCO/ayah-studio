@@ -26,6 +26,12 @@ export const SID = 'course-path';
 const GREEN = ['#ff58cc02', '#ff58a700'], WHITE = '#ffffffff';
 const STAR = G.star;
 const sky = (L: Look): [number, string][] => cssBox('screen lp').g?.s ?? [[0, L.bg], [1, L.bg]];
+/** The sky's colour at fraction `f` of its height (its stops mixed). */
+function skyAt(L: Look, f: number): string {
+  const s = sky(L);
+  for (let i = 1; i < s.length; i++) if (f <= s[i][0]) { const [a, b] = [s[i - 1], s[i]]; return mix(b[1], a[1], (f - a[0]) / Math.max(1e-6, b[0] - a[0])); }
+  return s[s.length - 1][1];
+}
 const tabRoom = () => 64 + safe().b;
 const chunky = (label: string, tap: string | undefined, bg: string, edge: string, c = WHITE, o: Partial<N> = {}) =>
   row({ bg, edge: [4, edge], r: 16, minH: 50, jc: 'c', p: [12, 16, 12, 16], tap, label, ...o }, tx(label.toUpperCase(), 16, c, { wt: 900, ls: 0.8, ta: 'c' }));
@@ -93,9 +99,11 @@ export function mount(root: HTMLElement): () => void {
     for (const it of m.items) kids.push(await itemNode(it, tp, L, c, map, act, () => { earlier += 6; scr.paint(); }, (lv) => {
       haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint();
     }));
-    const sceneK = await drawn(`lpscene2:${L.dark}:${innerWidth}`, () => { const e = scenery(); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)`; return e; }, innerWidth, innerHeight);
+    const sceneK = await drawn(`lpscene:${L.dark}:${innerWidth}`, () => { const e = scenery(); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px`; return e; }, innerWidth, innerHeight);
     const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 },
-      sceneK ? colN({ abs: [-6 - 70, null, null, -16], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight)) : null, ...kids);
+      sceneK ? colN({ abs: [-6 - 70, null, null, -16], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight),
+        // the web's mask (#000 72% → transparent): the hills fade into the sky behind instead of ending in an edge
+        colN({ abs: [innerHeight * 0.72, null, null, 0], w: innerWidth, h: innerHeight * 0.28 + 1, g: { a: 180, s: [[0, alpha(skyAt(L, 0.86), 0)], [1, skyAt(L, 1)]] } })) : null, ...kids);
     // The dock: a question (jump here / open early), or Continue to the step to do now.
     let dock: N | undefined;
     if (ask) {
@@ -159,7 +167,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
       tx(it.title, lT.z!, lT.c ?? L.text, { wt: lT.wt, grow: 1 }),
       it.locked ? row({ fit: true, ...jB, tap: tp.on(() => jump(it.lv)), label: ct('c.jump') }, tx(ct('c.jump'), jT.z!, jT.c!, { wt: jT.wt })) : null,
       it.download ? row({ fit: true, jc: 'c', al: 'c', ...dB, tap: tp.on(() => void keepLevel(c, map, it.lv).then((n) => toast(n ? ct('c.downloaded') : ct('c.offline')))), label: ct('c.download') },
-        img(await svgArt(`down:${dC}`, G.down, 18, 18, dC), 18)) : null));
+        img(await svgArt(`cdown:${dC}`, G.down, 18, 18, dC || L.text), 18)) : null));
   }
   const hue = it.k === 'gate' ? 'amber' : it.hue, U = unitOf(hue), S = [...U, 'lp-steps'];
   const steps: N[] = [];
