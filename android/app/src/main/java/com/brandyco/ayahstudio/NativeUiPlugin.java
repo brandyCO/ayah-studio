@@ -185,7 +185,9 @@ public class NativeUiPlugin extends Plugin {
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.topMargin = px(s.topH, dpr);
                 lp.bottomMargin = px(s.dockB, dpr);
-                try { JSONObject g = o.getJSONObject("grad"); ShapeDrawable sd = g == null ? null : gradient(g, dpr); if (sd != null) s.body.setBackground(sd); } catch (Exception ignored) { }
+                // The sky is the screen's own background, as on the web: from the screen's top (behind the top bar), at least
+                // the screen's height (fillViewport), scrolling with the body.
+                try { JSONObject g = o.getJSONObject("grad"); ShapeDrawable sd = g == null ? null : gradient(g, dpr); if (sd != null) { s.content.setBackground(sd); s.sv.setFillViewport(true); } } catch (Exception ignored) { }
                 s.content.addView(s.body, lp);
             }
             s.sv.addView(s.content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

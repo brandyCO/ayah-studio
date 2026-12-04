@@ -15,7 +15,10 @@ import { claimBadgeMoment, claimDayChest, claimGoalChest, claimKahfChest, claimW
 import { prayerDay } from '../../data/prayer';
 import { wallet } from '../../data/garden';
 import { unreadCount } from '../../data/notifs';
-import { reviewSteps, pathOrder, pathPosition, pathStart } from '../../data/learnPath';
+import { reviewSteps, pathOrder, pathPosition, pathStart, pathChunk } from '../../data/learnPath';
+import { practiceTarget } from '../../data/practice';
+import { surahTheme } from '../../ui/surahTheme';
+import { argb } from '../tokens';
 import { surahJuz, tree } from '../../data/garden';
 import { loadMeta, type SurahMeta } from '../../data/quran';
 import { goals as goalSettings } from '../../data/goals';
@@ -120,7 +123,9 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
   const list = needsPace() ? [] : todayGoals();
   const lit = list.filter((g) => g.done >= g.target).length;
   const W = '#ffffffff', dim = '#b3ffffff';
-  const dot = (st: string, i: number) => colN({ k: `d${i}`, w: 12, h: 12, r: 6, bg: st === 'lit' || st === 'revived' ? '#ffffc83d' : st === 'frozen' ? '#ff8fd3ff' : st === 'today' ? '#66ffffff' : '#33ffffff', bd: st === 'today' ? [2, '#ffffc83d'] : undefined });
+  // As `.me-dots i`: 8 px, gold with a soft glow when lit, ice when frozen, a gold ring today.
+  const dot = (st: string, i: number) => colN({ k: `d${i}`, w: 8, h: 8, r: 4, bg: st === 'lit' || st === 'revived' ? '#ffffd36b' : st === 'frozen' ? '#ff8fd3ff' : st === 'today' ? undefined : '#47ffffff',
+    bd: st === 'today' ? [2, '#ffffd36b'] : undefined, sh: st === 'lit' || st === 'revived' ? [0, 6, '#ccffd36b'] : undefined });
   const code = myFigureCode();
   return colN({ k: 'streak', r: 24, clip: true, p: [14, 16, 16, 16], gap: 8, minH: 150, tap: tp.on(() => { haptic(6); location.hash = '#/me/streak'; }), label: mpt('mp.stOpen'),
     g: skyBox.g ?? { a: 180, s: [[0, SKY[sky].g[0]], [1, SKY[sky].g[2]]] }, edge: skyBox.edge ?? [5, mix('#ff000000', SKY[sky].g[0], 0.35)] },
@@ -131,7 +136,7 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
       colN({ grow: 1, gap: 6 },
         first ? tx(fe('g2.title'), 18, W, { wt: 900 })
           : row({ gap: 6, al: 'e' }, tx(String(s.days), 34, W, { wt: 900, lh: 38 }), tx(t(s.days === 1 ? 'me.day' : 'me.days'), 16, dim, { wt: 800 })),
-        row({ gap: 6 }, ...s.week.map((w, i) => dot(w.state, i))),
+        row({ gap: 4, p: [4, 0, 0, 0] }, ...s.week.map((w, i) => dot(w.state, i))),
         list.length ? tx(t('me.lanternsLit', { n: lit, m: list.length }), 13, dim, { wt: 700 }) : null),
       code ? tp.actor('me', code, 70, 86, { self: 'e' }) : null),
     list.length ? row({ gap: 8, jc: 'c' }, ...list.map((g, i) => {
@@ -140,30 +145,45 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
     })) : null);
 }
 
+// The page card's icons (ui/hifzToday.ts).
+const BOOK = '<path d="M2.5 6.2c3.3-1.6 6.4-1.3 8.7.7V20c-2.3-1.7-5.4-2-8.7-.6z" fill="currentColor"/><path d="M21.5 6.2c-3.3-1.6-6.4-1.3-8.7.7V20c2.3-1.7 5.4-2 8.7-.6z" fill="currentColor" opacity=".8"/>';
+const PAGE = '<rect x="5" y="3" width="14" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>';
+const MIC = '<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>';
+const CHECK = '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>';
 // —— Today's hifz ——
 async function hifzCard(tp: Taps, L: Look): Promise<N> {
   const [meta, juzOf] = await Promise.all([loadMeta(), surahJuz()]);
   const { hifzAt } = await import('../../data/garden');
   const rows: N[] = [];
   // As the page's card (hifzToday.css): chunky rows with a coloured picture tile and a filled Go button.
-  const line = (k: string, ic: N | null, title: string, sub: string, hash: string, hc = '#ff17a273', he = '#ff0e7d58', tile = hc) =>
+  const line = (k: string, ic: N | null, title: string, sub: string, hash: string, hc = '#ff17a273', he = '#ff0e7d58', tile = hc, go = true) =>
     row({ k, gap: 12, p: [10, 12, 10, 12], r: 18, bg: L.card, bd: [2, L.line], edge: [4, L.line], tap: tp.on(() => { haptic(); location.hash = hash; }), label: title },
       colN({ w: 50, h: 50, r: 16, al: 'c', jc: 'c', bg: tile, edge: tile === hc ? [4, '#1f000000'] : undefined }, ic),
       colN({ grow: 1, gap: 2 }, tx(title, 16, L.text, { wt: 900, ln: 2 }), tx(sub, 13, L.muted, { wt: 700, ln: 1 })),
-      colN({ fit: true, p: [8, 14, 8, 14], r: 12, bg: hc, edge: [3, he] }, tx(lt('learn.ht.go'), 14, '#ffffffff', { wt: 900, ls: 0.4 })));
+      go ? colN({ fit: true, p: [8, 14, 8, 14], r: 12, bg: hc, edge: [3, he] }, tx(lt('learn.ht.go'), 14, '#ffffffff', { wt: 900, ls: 0.42 })) : null);
   const { hifzBadge } = await import('../../ui/hifzBadge');
   for (const tr of reviewSteps().slice(0, 3)) {
     const m = meta[tr.s - 1], tt = tree(tr.s) ?? tr, hz = hifzAt(tt), tier = hz?.tier ?? 0, st = hz ? 'due' : 'locked';
-    const k = await drawn(`hz:${tr.s}:${tier}:${st}`, () => hifzBadge(tr.s, tier, 40, st), 40, 40);
-    rows.push(line(`r${tr.s}`, img(k, 40), lt('learn.reviewOf', { name: surahName(m) }), lt(hz ? 'learn.ht.reviewSub' : 'learn.ht.keepSub'), `#/learn/${tr.s}`, '#ff2f9be8', '#ff1d76b8', mix(L.card, '#ff2f9be8', 0.14)));
+    const k = await drawn(`hz:${tr.s}:${tier}:${st}:46`, () => hifzBadge(tr.s, tier, 46, st), 46, 46);
+    rows.push(line(`r${tr.s}`, img(k, 46), lt('learn.reviewOf', { name: surahName(m) }), lt(hz ? 'learn.ht.reviewSub' : 'learn.ht.keepSub'), `#/learn/${tr.s}`, '#ff2f9be8', '#ff1d76b8', mix('#ff2f9be8', L.card, 0.14)));
   }
   const ord = pathOrder(pathStart(), juzOf), pos = pathPosition(ord);
-  const book = await iconArt('book', 28, '#ffffffff');
+  const W24 = (key: string, d: string) => svgArt(`ht:${key}`, d, 24, 24, '#ffffffff');
+  const [book, mic, page, check] = await Promise.all([W24('book', BOOK), W24('mic', MIC), W24('page', PAGE), W24('check', CHECK)]);
   if (pos < ord.length) {
-    const s = ord[pos], m: SurahMeta = meta[s - 1], learned = tree(s)?.learned ?? 0;
-    rows.push(line(`n${s}`, img(book, 28), learned >= m.ayahs ? lt('learn.ht.tasmi') : lt('learn.ht.new'),
-      learned >= m.ayahs ? surahName(m) : `${surahName(m)} · ${lt('learn.ht.from', { a: learned + 1 })}`, `#/learn/${s}`));
+    const s = ord[pos], m: SurahMeta = meta[s - 1], tr = tree(s), learned = tr?.learned ?? 0;
+    const th = surahTheme(s), hc = argb(th.c), he = argb(th.e);
+    if (learned >= m.ayahs) rows.push(line(`n${s}`, img(mic, 24), lt('learn.ht.tasmi'), surahName(m), `#/learn/${s}`, hc, he));
+    else {
+      const chunk = tr?.chunk ?? pathChunk();
+      const a = learned + 1, b = typeof chunk === 'number' ? Math.min(m.ayahs, learned + chunk) : 0;
+      const ref = b > a ? lt('learn.stepAyat', { a, b }) : b === a ? lt('learn.stepAyah', { a }) : lt('learn.ht.from', { a });
+      rows.push(line(`n${s}`, img(book, 24), lt('learn.ht.new'), `${surahName(m)} · ${ref}`, `#/learn/${s}`, hc, he));
+    }
   }
+  const pr = practiceTarget();
+  if (pr?.kind === 'page') rows.push(line('page', img(page, 24), lt('learn.ht.page'), lt('learn.ht.pageSub', { p: pr.p }), pr.href, '#ff12a594', '#ff0a7568'));
+  const doneRow = rows.length ? null : line('done', img(check, 24), lt('learn.ht.done'), lt('learn.ht.doneSub'), '#/learn', '#ff4caf2a', '#ff3b8f1f', '#ff4caf2a', false);
   const target = goalSettings().lessons, done = todayRec().ls ?? 0;
   const f = target ? Math.min(1, done / target) : 0, met = !!target && done >= target, C = 2 * Math.PI * 16;
   const ring = await svgArt(`htring:${Math.round(f * 100)}:${met}`, `<circle cx="18" cy="18" r="16" fill="${met ? '#4caf2a' : 'none'}" stroke="rgba(76,175,42,.18)" stroke-width="4"/>`
@@ -174,11 +194,12 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
   const { hifzAsked } = await import('../../data/hifzGoal');
   return meCard(L, { k: 'hifz' },
     row({ gap: 12 },
-      colN({ w: 40, h: 40, al: 'c', jc: 'c' }, img(ring, 40, 40, { abs: [0, 0, 0, 0] }), tx(String(done), 11, met ? '#ffffffff' : '#ff3b8f1f', { wt: 900 })),
+      colN({ w: 40, h: 40, al: 'c', jc: 'c' }, img(ring, 40, 40, { abs: [0, 0, 0, 0] }), met ? img(await svgArt('ht:check16', CHECK, 16, 16, '#ffffffff'), 16) : tx(target ? `${done}/${target}` : String(done), 11, '#ff3b8f1f', { wt: 900 })),
       colN({ grow: 1, gap: 2 }, tx(lt('learn.ht.title'), 19, L.text, { wt: 900 }),
         tx(rows.length ? lt('learn.ht.reviewFirst') : lt('learn.ht.done'), 13, L.muted, { wt: 600 })),
       chip(L, lt('learn.ht.path'), tp.on(() => { haptic(); location.hash = '#/learn'; }))),
     ...rows,
+    doneRow,
     // The goal as one catchy button (as on the page: green gradient, its icon tile, a white arrow disc).
     row({ k: 'goal', gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 135, s: [[0, '#ff4caf2a'], [0.55, '#ff17a273'], [1, '#ff12a594']] }, edge: [5, '#ff2f7d1a'], clip: true,
       tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') },

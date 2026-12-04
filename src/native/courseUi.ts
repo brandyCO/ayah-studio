@@ -65,8 +65,14 @@ export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?:
   current = taps;
   owner = o.by ?? null;
   try {
+    const first = !shown;
     const r = shown && !o.fresh ? await plug().update({ ...s, slide: o.slide }) : await plug().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
     shown = true;
+    // A lesson rises in like the web's full-screen lesson (.screen sheet-up: 24 px and a fade, .26 s).
+    if (first && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      await plug().move({ sid: SID, y: 24, op: 0, ms: 0 }).catch(() => {});
+      void plug().move({ sid: SID, y: 0, op: 1, ms: 260 }).catch(() => {});
+    }
     toastHook(true);
     return r.laid;
   } catch { return null; }
@@ -99,6 +105,6 @@ export { gap, grow, row, colN, artN, txt };
 
 /** Arabic as one block: never cut or split here, the Quran in its own font. */
 export const arText = (s: string, quran: boolean, z: number, c: string, o: Partial<N> = {}) =>
-  txt(s, { z, c, wt: quran ? 400 : 500, f: quran ? 'q' : 'ui', lh: Math.round(z * (quran ? 2 : 1.7)), ta: 'c', rtl: true, ...o });
+  txt(s, { z, c, wt: 400, f: quran ? 'q' : 's', lh: Math.round(z * (quran ? 2 : 1.7)), ta: 'c', rtl: true, ...o }); // a hadith's Arabic: the system's (Noto Naskh on Android), as the web
 
 export { safe } from './nativeUi';

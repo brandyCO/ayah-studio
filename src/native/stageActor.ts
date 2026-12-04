@@ -225,7 +225,8 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       call('hide', { id, dx, ms });
     },
     hop(k = 0.5) { cmd(bold && k >= 0.8 ? { g: 'boldhop', ms: 1250 } : { g: 'hop', k: bold ? Math.min(1, k * 1.25) : k, ms: 480 + 160 * k }); },
-    cheer(ms = 1900) { cmd(bold ? { g: 'boldcheer', ms: Math.max(1600, ms) } : { g: 'cheer' }); sparkle(el, 10, 0.3); },
+    // a long cheer (the power-up holds one for its whole moment) keeps its length; a plain one plays its script's own
+    cheer(ms?: number) { cmd(bold ? { g: 'boldcheer', ms: Math.max(1600, ms ?? 1900) } : ms && ms > 2500 ? { g: 'boldcheer', ms } : { g: 'cheer' }); sparkle(el, 10, 0.3); },
     wave(ms = 2200) { cmd({ g: 'wave', ms }); },
     happy: () => feel('happy'),
     encourage: () => feel('encourage'),

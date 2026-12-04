@@ -39,7 +39,9 @@ export function guideSurface() {
     const L = look(), W = innerWidth, H = innerHeight, sf = safe();
     const t = new Taps();
     const fig = parse(v.code);
-    const me = fig ? await drawn(`gd-me:${v.code}`, () => { const s = document.createElement('div'); s.style.cssText = 'width:84px;height:108px'; s.innerHTML = figureSvg(fig, { still: true }); const g = s.firstElementChild as SVGElement | null; g?.setAttribute('width', '84'); g?.setAttribute('height', '108'); return s; }, 84, 108) : '';
+    // .gd-actor: 92 px beside the bubble; with no hole (.gd.no-hole) min(46vw, 190px) standing over it
+    const aw = v.hole ? 84 : Math.round(Math.min(W * 0.46, 190)), ah = Math.round(aw * 108 / 84);
+    const me = fig ? await drawn(`gd-me:${v.code}:${aw}`, () => { const s = document.createElement('div'); s.style.cssText = `width:${aw}px;height:${ah}px`; s.innerHTML = figureSvg(fig, { still: true }); const g = s.firstElementChild as SVGElement | null; g?.setAttribute('width', String(aw)); g?.setAttribute('height', String(ah)); return s; }, aw, ah) : '';
     const kids: N[] = [];
     const h = v.hole;
     const [DIM, RING, GLOW] = holeColours(), arrowC = cssVal('svg:', [...GD, 'gd-arrow'], 'stroke');
@@ -58,13 +60,19 @@ export function guideSurface() {
     } else kids.push(colN({ abs: [0, 0, 0, 0], bg: DIM }));
     const low = !!h && h.y + h.h / 2 > H / 2;
     const bub = cssBox('gd-bubble', CD), say = cssText('p:gd-say', [...CD, 'gd-bubble']), nxB = cssBox('button:gd-next', [...CD, 'gd-bubble']), nxT = cssText('button:gd-next', [...CD, 'gd-bubble']);
-    const card = row({ gap: 10, al: 'e', p: [0, 12, 0, 12] },
-      me ? img(me, 84, 108) : null,
-      colN({ ...bub, grow: 1, gap: 10 },
-        tx(v.text, say.z!, say.c ?? L.text, { wt: say.wt, lh: say.lh }),
-        v.next ? row({ ...nxB, self: 'e', fit: true, tap: t.on(v.onNext), label: v.next },
-          tx(v.next, nxT.z!, nxT.c ?? L.text, { wt: nxT.wt })) : null));
-    kids.push(colN(low ? { abs: [sf.t + 70, 0, null, 0] } : { abs: [null, 0, sf.b + 96, 0] }, card));
+    const mid = !h, bw = Math.min(W - 24, 420);
+    const bubble = colN({ ...bub, grow: mid ? 0 : 1, w: mid ? bw : undefined, gap: 10 },
+      tx(v.text, say.z!, say.c ?? L.text, { wt: say.wt, lh: say.lh, ta: mid ? 'c' : undefined, w: mid ? bw - (bub.p?.[1] ?? 16) - (bub.p?.[3] ?? 16) : undefined }),
+      v.next ? row({ ...nxB, self: mid ? 'c' : 'e', fit: true, tap: t.on(v.onNext), label: v.next },
+        tx(v.next, nxT.z!, nxT.c ?? L.text, { wt: nxT.wt })) : null);
+    if (mid) {
+      // centred on the screen: the character standing over the bubble
+      const card = colN({ al: 'c', gap: 10, p: [0, 12, 0, 12] }, me ? img(me, aw, ah) : null, bubble);
+      kids.push(colN({ abs: [0, 0, null, 0], h: H, jc: 'c' }, card));
+    } else {
+      const card = row({ gap: 10, al: 'e', p: [0, 12, 0, 12] }, me ? img(me, aw, ah) : null, bubble);
+      kids.push(colN(low ? { abs: [sf.t + 64, 0, null, 0] } : { abs: [null, 0, sf.b + 96, 0] }, card));
+    }
     // .gd-skip sits at the inline end (right in English, left in Arabic)
     const skB = cssBox('button:gd-skip', GD), skT = cssText('button:gd-skip', GD);
     if (v.skip) kids.push(colN({ ...skB, abs: [sf.t + 12, dir() === 'rtl' ? null : 12, null, dir() === 'rtl' ? 12 : null], fit: true, tap: t.on(v.onSkip), label: v.skip },

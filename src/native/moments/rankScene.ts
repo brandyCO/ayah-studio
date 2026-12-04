@@ -13,6 +13,7 @@ import { dir } from '../../i18n';
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor, type StageActor } from '../stageActor';
+import { nFlare } from './flare';
 import { FONT, cText, celOk, cssBox, cssCol, cssText, measure, mixHex, paintBox, round, shadowBox, svgCanvas, tCol, tFont, text, tok, type Txt } from './draw';
 
 interface Common { ok: string; colors: string[] }
@@ -50,7 +51,7 @@ async function run(d: RankData): Promise<boolean> {
   const IN = ['cel go rkm rkm-' + d.kind];
   const night = cssCol(tok('rw-night'), `hsl(${P.hue} 55% 13%)`), night3 = cssCol(tok('rw-night3'), `hsl(${P.hue} 35% 4%)`);
   const tKi = cssText('cel-kicker', [...IN, 'cel-text']), tTi = cssText('cel-title', [...IN, 'cel-text']), tSu = cssText('cel-sub', [...IN, 'cel-text']);
-  const tStat = cssText('rkm-stat', [...IN, 'rkm-stats']), tNum = cssText('rkm-num', [...IN, 'rkm-stats', 'rkm-stat']);
+  const tStat = cssText('rkm-stat', [...IN, 'rkm-stats']), tNum = { ...cssText('rkm-num', [...IN, 'rkm-stats', 'rkm-stat']), wt: 700 }; // a <b> on the page: bolder than the stat (400 → 700)
   const tMe = cssText('rkm-me', IN), bMe = cssBox('rkm-me', IN);
   const soft = tCol(tStat, mixHex(P.hi, '#bbbbbb', 0.4)), subCol = tCol(tSu, soft);
   const pics: number[] = [];
@@ -114,6 +115,8 @@ async function run(d: RankData): Promise<boolean> {
 
     // ---- the stage
     const st = s.layer({ k: 1, c: '#00000000', x: stX, y: stY, w: S, h: S });
+    // The opening flare under the emblem (rankMoment.ts burst → flare.ts): up legendary and kept, stay rare.
+    const fl = d.dir === 'down' ? null : nFlare(s, pics, d.dir === 'up' ? 3 : 1, S / 2, S / 2, S * 0.9, SC, d.dir === 'up' ? 0 : 2600, st);
     const E = S * 0.72, ex = (S - E) / 2;
     const emb = (n: number) => pic(`rk-em|${n}|${Math.round(E)}|${SC}`, () => svgCanvas(E, E, '0 0 100 100', tierEmblem(n).innerHTML, SC));
     const glowOf = (col: string) => s.layer({ k: 3, st: [[0, argb(col, 0.55)], [0.45, argb(col, 0.25)], [0.7, argb(col, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
@@ -124,8 +127,6 @@ async function run(d: RankData): Promise<boolean> {
       g.strokeStyle = tc; g.lineWidth = 2;
       g.beginPath(); g.arc(RW / 2, RW / 2, RW / 2 - 1, 0, Math.PI * 2); g.stroke();
     })), x: (S - RW) / 2, y: (S - RW) / 2, w: RW, h: RW, p: st, op: 0 });
-    const BL = S * 1.5;
-    const bloom = s.layer({ k: 3, st: [[0, argb('#fff7e0', 0.85)], [0.3, argb(tc, 0.4)], [0.65, argb(tc, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: (S - BL) / 2, y: (S - BL) / 2, w: BL, h: BL, p: st, op: 0 });
     const stay = d.dir === 'stay';
     const gFrom = stay ? -1 : glowOf(tf);
     const from = stay ? -1 : s.layer({ i: emb(d.tier), x: ex, y: ex, w: E, h: E, p: st, op: 0 });
@@ -191,7 +192,7 @@ async function run(d: RankData): Promise<boolean> {
           s.anim(rays, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 0.9, transform: 'scale(1)' }], { d: 1200, dl: 400, easing: 'ease-out', fill: 'backwards' });
           s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { d: 30000, it: 0, easing: 'linear' });
           s.anim(arrow, [{ opacity: 0, transform: 'translateY(60px) scale(.6)' }, { opacity: 1, offset: 0.4 }, { opacity: 1, transform: 'translateY(-8px) scale(1)' }], { d: 1100, dl: 200, easing: 'ease-out', fill: 'backwards' });
-          s.anim(bloom, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.15)' }], { d: 1300, easing: 'ease-out' });
+          fl?.burst();
           s.ev(350, 'motes');
         } else if (d.dir === 'down') {
           s.anim(from, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateY(${0.26 * lift}px) scale(.82)` }], { d: 900, easing: 'ease-in' });
@@ -204,7 +205,7 @@ async function run(d: RankData): Promise<boolean> {
         } else {
           s.anim(ring, [{ opacity: 0.9, transform: 'scale(.85)' }, { opacity: 0, transform: 'scale(1.5)' }], { d: 1600, it: 2, easing: 'ease-out' });
           s.anim(gTo, [{ opacity: 1, transform: 'scale(1)' }, { opacity: 1, transform: 'scale(1.35)', offset: 0.5 }, { opacity: 1, transform: 'scale(1)' }], { d: 1600, easing: 'ease-in-out' });
-          s.anim(bloom, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 0.6, transform: 'scale(.9)', offset: 0.4 }, { opacity: 0, transform: 'scale(1.1)' }], { d: 1100, easing: 'ease-out' });
+          fl?.burst();
         }
       });
     });
@@ -234,6 +235,8 @@ async function run(d: RankData): Promise<boolean> {
     const titleY = y; y += titleT.h + 2;
     const subY = y; y += subT.h + 10 + 14;
     okR = { x: (W - okW) / 2, y: Math.min(y, H - 24 - okH) };
+    // The opening flare under the ladder as your row lands (rankMoment.ts burst(40) → flare.ts, epic).
+    const fl = nFlare(s, pics, 2, W / 2, ly + duoH / 2 + 22, Math.min(420, Math.min(LW, ladH + duoH) * 0.9), SC, 2600);
 
     const RI = [...IN, 'rkm-ladder'];
     const bRow = cssBox('rkm-row', RI), bRowMe = cssBox('rkm-row me', RI), tName = cssText('rkm-name', [...RI, 'rkm-row']);
@@ -294,6 +297,7 @@ async function run(d: RankData): Promise<boolean> {
         for (const r of rowL) s.anim(r.arr, [{ opacity: 0 }, { opacity: 1 }], { d: 200, dl: 450, fill: 'backwards' });
         for (let j = 0; j < k; j++) s.ev(120 + j * 90, 'tick');
         s.ev(480 + k * 60, 'landed');
+        fl.burst(480 + k * 60);
         s.at(480 + k * 60, () => s.anim(mine.l, [{ scale: '1' }, { scale: '1.12', offset: 0.4 }, { scale: '1' }], { d: 320, easing: 'ease-out' }));
       });
     });

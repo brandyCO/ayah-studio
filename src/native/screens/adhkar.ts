@@ -2,7 +2,9 @@
 // source, a big counter (beads for the 33s) tapped for each time it is said, moving on by itself when one is said in
 // full. Built from the session's data (data/adhkar.ts, data/duas.ts) and drawn by the kit; nothing here reads the page.
 import { colN, row, safe, type N } from '../nativeUi';
-import { alpha, coverKit, drawn, iconArt, img, mix, surface, svgArt, tx, type Look, type Taps } from './base';
+import { alpha, chip as kitChip, coverKit, drawn, iconArt, iconBtn, img, mix, surface, svgArt, tx, type Look, type Taps } from './base';
+import { cssBox, cssText } from '../tokens';
+import '../../ui/adhkar.css';
 import { dhikrLight, lastAt, say, saidCount, setLastAt, type SessionKey } from '../../data/adhkar';
 import { bedtimeSaid, PRAYER_LIST, type Dua, type Moment, type Prayer } from '../../data/duas';
 import { claimGoal, goalClaimed, markMoment, setAdhkar } from '../../data/journey';
@@ -40,7 +42,7 @@ export async function runNativeSession(cfg: NativeSession) {
   let finished = list.every(isDone);
   let size = Math.min(SIZES.length - 1, Math.max(0, pref('adhkarSize', 1)));
   let meaning = pref('adhkarMeaning', lang() === 'ar' ? 0 : 1) === 1;
-  let advancing = 0, gain = '', gainT = 0, slide: 1 | -1 | undefined;
+  let advancing = 0, gain = '', gainT = 0, slide: 1 | -1 | undefined, howOpen = false;
   const quiet = cfg.moment === 'sleep';
 
   const root = document.createElement('div');
@@ -114,23 +116,36 @@ export async function runNativeSession(cfg: NativeSession) {
   const scr = surface('adhkar', root, async (tp: Taps, L0: Look) => {
     const L = lookOf(L0);
     const hue = HUE[cfg.variant] ?? L.accent;
-    const sky: [number, string][] = [[0, mix(hue, L.bg, cfg.moment === 'sleep' ? 0.24 : 0.16)], [0.4, L.bg], [1, L.bg]];
+    // The web's sky: a wide radial glow of the moment's colour from the top, gone by 65 % of 60 % of the screen.
+    const D = [`dialog:adhkar ${cfg.variant}`];
+    const fade = (0.39 * innerHeight) / Math.max(innerHeight, 1200);
+    const sky: [number, string][] = cfg.moment === 'sleep' ? [[0, '#ff16173d'], [(0.42 * innerHeight) / Math.max(innerHeight, 1200), '#ff07081a'], [1, '#ff07081a']]
+      : [[0, mix(HUE[cfg.variant] ?? L.accent, L.bg, cfg.variant === 'du-wake' ? 0.18 : cfg.variant === 'du-sleep' ? 0.24 : cfg.variant === 'ak-m' || cfg.variant === 'du-adhan' ? 0.16 : 0.14)], [fade, L.bg], [1, L.bg]];
     const sf = safe(), W = innerWidth, onAccent = cfg.moment === 'sleep' ? '#ff07081a' : '#ffffffff';
     const s = slide; slide = undefined;
     const [closeK, prevK, nextK] = await Promise.all([iconArt('close', 22, L.text),
       iconArt(dir() === 'rtl' ? 'right' : 'back', 24, i > 0 && !finished ? L.text : L.line), iconArt(dir() === 'rtl' ? 'back' : 'right', 24, i < list.length - 1 && !finished ? L.text : L.line)]);
 
-    const chipB = (label: string, on: boolean, fn: () => void, o: Partial<N> = {}) => row({ p: [7, 12, 7, 12], r: 99, fit: true, bg: on ? alpha(L.accent, 0.22) : L.soft, bd: [1.5, on ? L.accent : L.line],
-      tap: tp.on(fn), label, ...o }, tx(label, 13.5, on ? L.text : L.muted, { wt: 800 }));
-    const top = colN({ p: [sf.t + 8, 12, 6, 12], gap: 8 },
+    // Chips, close and titles as the web's own classes (.chip, .icon-btn, .ak-title, .ak-step: adhkar.css, styles.css).
+    const chipB = (label: string, on: boolean, fn: () => void, o: Partial<N> = {}) => kitChip(L, label, tp.on(fn), on, { label, ...o });
+    const hT = cssText('h2:', [...D, 'ak-top', 'ak-title']), stT = cssText('span:ak-step', [...D, 'ak-top', 'ak-title']);
+    const bar = list.length > 9, dW = innerWidth - 32 - (bar ? 12 : 0);
+    const dot = (d: Dua, k: number): N => {
+      const done = isDone(d), cur = k === i && !finished;
+      if (bar) return colN({ grow: 1, h: 6, r: 3, bg: done ? L.accent : cur ? alpha(L.accent, 0.55) : alpha(L.accent, 0.16), bd: cur ? [1.5, L.accent] : undefined, tap: tp.on(() => go(k)), label: String(k + 1) });
+      const z = cur ? 13.5 : 10;
+      return colN({ w: z, h: z, r: z / 2, bg: done ? L.accent : undefined, bd: [1.5, done || cur ? L.accent : L.line], tap: tp.on(() => go(k)), label: String(k + 1) });
+    };
+    const top = colN({ p: [Math.max(10, sf.t), 16, 0, 16], gap: 8 },
       row({ gap: 8, al: 'c' },
-        colN({ w: 42, h: 42, r: 21, tap: tp.on(close), label: t('common.close') }, img(closeK, 22)),
-        colN({ grow: 1, gap: 0 }, tx(title, 18, L.text, { wt: 900, ln: 1 }), finished ? null : tx(akt('ak.of', { n: i + 1, of: list.length }), 12.5, L.muted, { wt: 800 })),
-        chipB(akt('ak.translation'), meaning, () => { meaning = !meaning; setPref('adhkarMeaning', meaning ? 1 : 0); scr.paint(); }),
-        chipB('Aa', false, () => { size = (size + 1) % SIZES.length; setPref('adhkarSize', size); scr.paint(); }, { label: akt('ak.size') })),
+        iconBtn(closeK, tp.on(close), t('common.close')),
+        colN({ grow: 1, gap: 0, al: 'c' }, tx(title, hT.z || 18, hT.c ?? L.text, { wt: hT.wt || 900, f: hT.f, ln: 1, ta: 'c' }), finished ? null : tx(akt('ak.of', { n: i + 1, of: list.length }), stT.z || 13, stT.c ?? L.muted, { wt: stT.wt, f: stT.f, ta: 'c' })),
+        row({ gap: 6, fit: true, al: 'c' },
+          chipB(akt('ak.translation'), meaning, () => { meaning = !meaning; setPref('adhkarMeaning', meaning ? 1 : 0); scr.paint(); }),
+          chipB('Aa', false, () => { size = (size + 1) % SIZES.length; setPref('adhkarSize', size); scr.paint(); }, { label: akt('ak.size') }))),
       cfg.prayer ? row({ gap: 6, wrap: true, jc: 'c' }, ...PRAYER_LIST.map((x) => chipB(prayerName(x), x === cfg.prayer, () => { if (x !== cfg.prayer) { close(); cfg.open(cfg.moment!, x); } }))) : null,
-      row({ gap: 4, h: 8 }, ...list.map((d, k) => colN({ grow: 1, h: k === i && !finished ? 8 : 6, r: 3,
-        bg: isDone(d) ? L.accent : k === i && !finished ? alpha(L.accent, 0.55) : alpha(L.accent, 0.16), tap: tp.on(() => go(k)), label: String(k + 1) }))));
+      bar ? row({ gap: 2, p: [4, 6, 6, 6], al: 'c' }, ...list.map(dot))
+        : row({ gap: 5, wrap: true, jc: 'c', al: 'c', p: [2, 0, 4, 0], w: dW }, ...list.map(dot)));
 
     let body: N, dock: N | undefined;
     if (finished) {
@@ -162,43 +177,58 @@ export async function runNativeSession(cfg: NativeSession) {
       setLastAt(p, d.id);
       const n = saidCount(p, d.id);
       const note = noteOf(d);
-      const arZ = Math.min(30, Math.max(22, W * 0.062)) * SIZES[size] * (d.quran ? 1.07 : 1);
+      // .ak-ar (AmiriQuran, line-height 2) and .ak-ar.quran (KFGQPC, 2.1), sized as the web's clamp()s.
+      const arZ = (d.quran ? Math.min(32, Math.max(24, W * 0.066)) : Math.min(30, Math.max(22, W * 0.062))) * SIZES[size];
+      const arF = d.quran ? 'q' as const : 'a' as const, arLh = Math.round(arZ * (d.quran ? 2.1 : 2));
+      const kT = cssText('p:ak-kicker', D), tmT = cssText('p:ak-times muted small', D), opT = cssText('p:ak-open', D), enT = cssText('p:ak-en', D),
+        glT = cssText('li:', [...D, 'ul:ak-gloss']), noB = cssBox('p:ak-note', D), noT = cssText('p:ak-note', D), rfT = cssText('p:ak-ref muted small', D);
       // In "what to do", the words to say (the book's (( ))) stand on their own line in the accent; the text is unchanged.
-      const arParts = d.act ? textOf(d).split(/(\(\(.+?\)\))/s).filter((x) => x.trim()).map((x, k) => tx(x.trim(), arZ, k % 2 || /^\(\(/.test(x) ? L.accent : L.text, { f: 'q', wt: 400, rtl: true, ta: 'c', lh: Math.round(arZ * 2) }))
-        : [tx(textOf(d), arZ, L.text, { f: 'q', wt: 400, rtl: true, ta: 'c', lh: Math.round(arZ * 2) })];
-      body = colN({ p: [10, 20, 20, 20], gap: 10, k: `d:${d.id}` },
-        tx(kickerOf(d), 13, L.accent, { wt: 900, ta: 'c' }),
-        d.quran && !d.act ? tx(timesLine(d.count), 12.5, L.muted, { ta: 'c' }) : null,
-        d.opening ? tx(d.opening, arZ * 0.8, L.muted, { f: 'q', wt: 400, rtl: true, ta: 'c' }) : null,
+      const arParts = d.act ? textOf(d).split(/(\(\(.+?\)\))/s).filter((x) => x.trim()).map((x, k) => tx(x.trim(), arZ, k % 2 || /^\(\(/.test(x) ? L.accent : L.text, { f: arF, wt: 400, rtl: true, ta: 'c', lh: arLh }))
+        : [tx(textOf(d), arZ, L.text, { f: arF, wt: 400, rtl: true, ta: 'c', lh: arLh })];
+      body = colN({ p: [6, 20, 12, 20], gap: 10, k: `d:${d.id}` },
+        tx(kickerOf(d), kT.z || 13, L.accent, { wt: kT.wt, f: kT.f, ls: kT.ls, ta: 'c' }),
+        d.quran && !d.act ? colN({ p: [-6, 0, 0, 0] }, tx(timesLine(d.count), tmT.z || 13, tmT.c ?? L.muted, { wt: tmT.wt, f: tmT.f, ta: 'c' })) : null,
+        d.opening ? colN({ p: [4, 0, 0, 0] }, tx(d.opening, opT.z || 20, opT.c ?? L.muted, { f: 'a', wt: 400, rtl: true, ta: 'c' })) : null,
         ...arParts,
-        meaning ? tx(enOf(d), 15, L.text, { lh: 22, ta: 'c', rtl: false }) : null,
-        meaning && d.gloss?.length ? colN({ gap: 4 }, ...d.gloss.map((g) => tx(`• ${g}`, 13, L.muted, { lh: 18, rtl: false }))) : null,
+        meaning ? tx(enOf(d), enT.z || 16, enT.c ?? L.muted, { wt: enT.wt, f: enT.f, lh: enT.lh || 24, ta: 'c', rtl: false }) : null,
+        meaning && d.gloss?.length ? colN({ gap: 4, op: 0.85 }, ...d.gloss.map((g) => tx(g, glT.z || 13, glT.c ?? L.muted, { wt: glT.wt, f: glT.f, ta: 'c', rtl: false }))) : null,
         d.read?.length ? row({ gap: 6, wrap: true, jc: 'c' }, ...d.read.map((sN) => chipB(akt('du.open', { name: names.get(sN) ?? String(sN) }), false, () => { close(); location.hash = `#/s/${sN}`; }))) : null,
-        note ? colN({ p: [8, 12, 8, 12], r: 12, bg: alpha(L.accent, 0.09), gap: 8 },
-          note.length > 110 ? tx(akt('ak.howSay'), 13.5, L.text, { wt: 900 }) : null,
-          tx(note, 13.5, L.muted, { lh: 19 }),
+        // a long book note folds behind "How to say it" (.ak-how), a short one is a tinted line (.ak-note)
+        note && note.length > 110 ? colN({ p: [8, 12, 8, 12], r: 12, bg: alpha(L.accent, 0.07), gap: 8, tap: tp.on(() => { howOpen = !howOpen; scr.paint(); }), label: akt('ak.howSay') },
+          tx(`${akt('ak.howSay')} ${howOpen ? '▴' : '▾'}`, noT.z || 13, L.accent, { wt: 800, f: 'ui', ta: 'c' }),
+          howOpen ? tx(note, noT.z || 13, L.text, { wt: noT.wt, f: noT.f, lh: Math.round((noT.z || 13) * 1.55) }) : null)
+        : note ? colN({ p: noB.p ?? [8, 12, 8, 12], r: noB.r ?? 12, bg: noB.bg ?? alpha(L.accent, 0.09), gap: 8, al: 'c' },
+          tx(note, noT.z || 13, noT.c ?? L.text, { wt: noT.wt, f: noT.f, ta: 'c' }),
           d.note === 'lazy' && !isDone(d) ? chipB(akt('ak.lazyBtn'), false, () => { say(p, d, d.count, d.count); completed(d); }) : null) : null,
-        tx(akt('ak.source', { ref: lang() === 'ar' ? d.refAr : d.ref }), 12, L.muted, { ta: 'c', lh: 17 }),
+        tx(akt('ak.source', { ref: lang() === 'ar' ? d.refAr : d.ref }), rfT.z || 13, rfT.c ?? L.muted, { wt: rfT.wt, f: rfT.f, ta: 'c' }),
         n > 0 ? row({ jc: 'c' }, chipB(akt('ak.undo'), false, () => { if (saidCount(p, d.id) > 0) { say(p, d, -1, d.count); scr.paint(); } })) : null);
 
-      // —— the counter: a ring (beads for the 33s) round the count ——
-      const S = 132, R = 54, C = 2 * Math.PI * R, met = n >= d.count;
-      let ring = `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${'#' + L.line.slice(3)}" stroke-width="${d.beads ? 1.5 : 7}"/>`;
+      // —— the counter (.ak-count): a disc lit from above, a ring (beads for the 33s) round the count ——
+      const S = Math.round(Math.min(W * 0.38, 150)), R = 54, C = 2 * Math.PI * R, met = n >= d.count;
+      const lineC = '#' + L.line.slice(3), dimC = '#' + alpha(L.text, 0.16).slice(3), dimA = parseInt(alpha(L.text, 0.16).slice(1, 3), 16) / 255;
+      let ring = d.beads ? '' : `<circle cx="60" cy="60" r="${R}" fill="none" stroke="${lineC}" stroke-width="6"/>`;
       if (d.beads) for (let k = 0; k < d.count; k++) {
         const a = -Math.PI / 2 + (k * 2 * Math.PI) / d.count;
-        ring += `<circle cx="${(60 + R * Math.cos(a)).toFixed(2)}" cy="${(60 + R * Math.sin(a)).toFixed(2)}" r="${d.count > 40 ? (k < n ? 2.6 : 2.2) : (k < n ? 3.6 : 3.1)}" fill="${k < n ? 'currentColor' : '#' + L.line.slice(3)}"/>`;
-      } else if (n) ring += `<circle cx="60" cy="60" r="${R}" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - n / d.count)}" transform="rotate(-90 60 60)"/>`;
-      const ringK = await svgArt(`akring:${d.beads ? 'b' : 'r'}:${d.count}:${n}:${L.line}`, ring, S, S, L.accent, '0 0 120 120');
-      const counter = colN({ w: S, h: S, r: S / 2, jc: 'c', al: 'c', bg: met ? mix(L.accent, L.card, 0.18) : L.card, sh: met ? [0, 26, alpha(L.accent, 0.45)] : undefined,
+        ring += `<circle cx="${(60 + R * Math.cos(a)).toFixed(2)}" cy="${(60 + R * Math.sin(a)).toFixed(2)}" r="${d.count > 40 ? 2.4 : 3.4}" fill="${k < n ? 'currentColor' : dimC}" ${k < n ? '' : `fill-opacity="${dimA.toFixed(2)}"`}/>`;
+      } else if (n) ring += `<circle cx="60" cy="60" r="${R}" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - n / d.count)}" transform="rotate(-90 60 60)"/>`;
+      const ringK = await svgArt(`akring2:${d.beads ? 'b' : 'r'}:${d.count}:${n}:${L.line}:${L.text}`, ring, S, S, L.accent, '0 0 120 120');
+      const CN = [...D, 'ak-foot', 'ak-mid', 'button:ak-count', 'span:ak-center'];
+      const nmT = cssText('b:ak-num', CN), ofT = cssText('span:ak-of', CN), hiT = cssText('p:muted small ak-hint', [...D, 'ak-foot', 'ak-mid']);
+      const counter = colN({ w: S, h: S, r: S / 2, al: 'c', g: { a: 180, s: [[0, mix(L.accent, L.card, 0.22)], [0.75, L.card], [1, L.card]] }, bd: [1, met ? L.accent : L.line],
+        sh: met ? [8, 44, alpha(L.accent, 0.55)] : [8, 32, alpha(L.accent, 0.28)],
         tap: tp.on(tap), label: d.act ? akt('du.didIt') : akt('ak.tapAria', { n, of: d.count }) },
       colN({ abs: [0, 0, 0, 0] }, img(ringK, S)),
-      d.act ? tx(met ? '✓' : akt('du.didIt'), met ? 30 : 13, L.text, { wt: 900, ta: 'c' }) : tx(String(n), 38, L.text, { wt: 900, ta: 'c' }),
-      d.act ? null : tx(`/ ${d.count}`, 13, L.muted, { wt: 800, ta: 'c' }));
-      const nav = (k: number, ic: string, label: string) => colN({ w: 52, h: 52, r: 26, bg: L.soft, op: k >= 0 && k < list.length ? 1 : 0.4, tap: tp.on(() => go(k)), label }, img(ic, 24));
-      dock = colN({ p: [8, 16, 12 + sf.b, 16], gap: 6, al: 'c', bg: L.bg, bd: [1, L.line] },
-        gain ? row({ p: [4, 12, 4, 12], r: 99, fit: true, bg: alpha(L.accent, 0.18) }, tx(gain, 13, L.accent, { wt: 900 })) : null,
-        row({ gap: 18, al: 'c', jc: 'c' }, nav(i - 1, prevK, akt('ak.prev')), counter, nav(i + 1, nextK, akt('ak.next'))),
-        tx(d.act ? akt('du.tapDone') : akt('ak.tap'), 12.5, L.muted, { ta: 'c' }));
+      d.act ? colN({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx('✓', 40, alpha(L.accent, met ? 1 : 0.35), { wt: 800, ta: 'c' }))
+        : row({ abs: [Math.round(S * 0.38) - Math.round((nmT.z || 42) * 0.16), 0, null, 0], jc: 'c', al: 'e', gap: 4 },
+          tx(String(n), nmT.z || 42, nmT.c ?? L.text, { wt: nmT.wt || 800, f: nmT.f, lh: nmT.z || 42 }),
+          tx(`/ ${d.count}`, ofT.z || 16, ofT.c ?? L.muted, { wt: ofT.wt || 600, f: ofT.f, p: [0, 0, Math.round((nmT.z || 42) * 0.08), 0] })));
+      const ib = cssBox('button:icon-btn ak-nav', [...D, 'ak-foot']);
+      const nav = (k: number, ic: string, label: string) => colN({ w: 48, h: 48, r: 24, jc: 'c', al: 'c', bg: ib.bg, bd: ib.bd, op: k >= 0 && k < list.length ? 1 : 0.25, tap: tp.on(() => go(k)), label }, img(ic, 24));
+      dock = colN({ p: [8, 16, Math.max(12, sf.b), 16], gap: 4, bg: L.bg },
+        gain ? row({ jc: 'c' }, tx(gain, 13, L.accent, { wt: 700 })) : null,
+        row({ al: 'c', jc: 'b' }, nav(i - 1, prevK, akt('ak.prev')),
+          colN({ al: 'c', gap: 4, fit: true }, counter, tx(d.act ? akt('du.tapDone') : akt('ak.tap'), hiT.z || 13, hiT.c ?? L.muted, { wt: hiT.wt, f: hiT.f, ta: 'c' })),
+          nav(i + 1, nextK, akt('ak.next'))));
     }
     return { top, body, dock, bg: L.bg, sky, slide: s, at: 0 };
   }, ['theme-changed']);

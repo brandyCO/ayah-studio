@@ -39,7 +39,7 @@ function render(sid: string, o: any) {
   const cv = (b: Box, n: N) => { const c = document.createElement('canvas'); c.width = W * d; c.height = Math.ceil(b.h * d); c.style.cssText = `width:${W}px;height:${b.h}px;display:block`; const g = c.getContext('2d')!; g.scale(d, d); mockDraw(g, n, b, 0, 0, imgs as any, rtl); return c; };
   s.wrap.style.background = o.bg ? cssC(o.bg) : 'transparent';
   if (o.grad) s.wrap.style.backgroundImage = `linear-gradient(${o.grad.stops.map(([f, c]: [number, string]) => `${cssC(c)} ${o.grad.y0 + f * (o.grad.y1 - o.grad.y0)}px`).join(',')})`;
-  if (o.grad) { s.wrap.style.backgroundSize = `100% ${bb.h}px`; s.wrap.style.backgroundAttachment = 'local'; }
+  if (o.grad) { s.wrap.style.backgroundSize = `100% ${Math.max(bb.h + (tb?.h ?? 0), o.grad.y1)}px`; s.wrap.style.backgroundRepeat = 'no-repeat'; s.wrap.style.backgroundAttachment = 'local'; }
   const y = o.at != null ? o.at : s.wrap.scrollTop;
   delete o.at;
   s.wrap.replaceChildren();

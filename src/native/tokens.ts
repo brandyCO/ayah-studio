@@ -9,7 +9,7 @@
 // state). Results are kept until the theme or the colour scheme changes.
 import type { N, Grad } from './nativeUi';
 
-type Box = Pick<N, 'bg' | 'g' | 'r' | 'p' | 'bd' | 'edge' | 'sh' | 'op' | 'gap' | 'minH'>;
+type Box = Pick<N, 'bg' | 'g' | 'r' | 'p' | 'bd' | 'edge' | 'sh' | 'op' | 'gap' | 'minH'> & { /** the shadow's spread (px; moments draw it) */ shs?: number };
 type Txt = Pick<N, 'z' | 'wt' | 'c' | 'ls' | 'lh' | 'lhA' | 'f'>;
 
 /** css colour → #aarrggbb ('' when transparent) */
@@ -143,7 +143,7 @@ export function cssBox(cls: string, within: string[] = []): Box {
       if (/inset/.test(s)) { if (!n[2] && n[3] > 0 && !o.bd) o.bd = [n[3], c]; continue; }
       const [, y = 0, blur = 0] = n;
       if (!blur && y > 0 && !o.edge) o.edge = [y, c];
-      else if (blur && !o.sh) o.sh = [y, blur, c];
+      else if (blur && !o.sh) { o.sh = [y, blur, c]; if (n[3]) o.shs = n[3]; }
     }
     // A bottom border thicker than the others (border-bottom-width: 5px) is the same chunky 3D edge.
     const bb = px(cs.borderBottomWidth);

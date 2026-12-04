@@ -17,6 +17,8 @@ import * as stage from '../stage';
 import { drawFire, themeFire } from '../../ui/flatFire';
 import { FONT, cText, celOk, cssBox, cssCol, cssText, glyphs, load, mixHex, round, shadowBox, svgCanvas, tFont, text, urlCanvas, type Txt } from './draw';
 import { stageActor } from '../stageActor';
+import { nFlare } from './flare';
+import type { Rarity } from '../../ui/flare';
 
 export interface BadgeMoment {
   /** A badge (medal, rosette, Khatm), or a goal's lantern / every goal's star (step, tier and icon unused). */
@@ -111,10 +113,10 @@ async function run(m: BadgeMoment): Promise<boolean> {
   const night = `hsl(${P.hue} 55% 13%)`, night3 = `hsl(${P.hue} 35% 4%)`;
   const rootL = s.layer({ k: 1, c: argb(night3), x: 0, y: 0, w: W, h: H, op: 0 });
   s.layer({ k: 3, st: [[0, argb(night)], [1, argb(night3)]], cx: 0.5, cy: 0.4, rx: 0.9, ry: 0.6, x: 0, y: 0, w: W, h: H, p: rootL });
-  // The epic wash (Platinum, Diamond) and the flare under the stage: soft light and turning rays in the tier's metal.
-  const glowL = s.layer({ k: 3, st: [[0, argb(c[1], 0.55)], [0.4, argb(c[2], 0.22)], [1, argb(c[2], 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
-    x: sx - S * 0.35, y: sy - S * 0.35, w: S * 1.7, h: S * 1.7, p: rootL, op: 0 });
-  const raysL = s.layer({ k: 5, st: [[0, argb(c[0], 0.22)], [0.55, argb(c[1], 0.08)], [1, argb(c[1], 0)]], sp: 14, wd: 6, x: sx - S * 0.3, y: sy - S * 0.3, w: S * 1.6, h: S * 1.6, p: rootL, op: 0 });
+  // The opening flare under the stage (celebrate.ts → flare.ts): the badge's tier, or the flame / star / lantern's
+  // rarity; legendary and up keep turning behind it.
+  const rar = (badge ? m.step : m.kind === 'flame' ? ((m.days ?? 0) >= 30 ? 3 : 2) : m.kind === 'star' ? 2 : 1) as Rarity;
+  const fl = nFlare(s, pics, rar, cx, cy, S * 1.5, SC, rar >= 3 ? 0 : 2600, rootL);
   // cel.css bm-wash: radial-gradient(circle at 50% 42%, white, tint .55 at 40 %, clear at 75 %), sized to the farthest corner.
   const wR = Math.hypot(W / 2, H * 0.58);
   const washL = badge && m.step >= 3 ? s.layer({ k: 3, st: [[0, '#ffffffff'], [0.4, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0.55)], [0.75, argb(m.step === 3 ? '#b496ff' : '#a0e6ff', 0)]],
@@ -434,10 +436,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
     s.at(BURST, () => {
       s.ev(0, 'burst');
       s.tap(0, skipR, true);
-      // The glow and the rays come up behind the stage, the rays turning slowly.
-      s.anim(glowL, [{ opacity: 0, transform: 'scale(.4)' }, { opacity: 1, transform: 'scale(1)' }], { d: 700, dl: up, easing: 'ease-out', fill: 'both' });
-      s.anim(raysL, [{ opacity: 0 }, { opacity: m.step >= 2 ? 0.9 : 0.6 }], { d: 900, dl: up + 200, easing: 'ease-out', fill: 'both' });
-      s.anim(raysL, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { d: 60000, it: 0 });
+      fl.burst(up);
       if (washL >= 0) s.anim(washL, seg([{ opacity: 0 }, { opacity: m.step === 3 ? 0.85 : 0.9, offset: 0.12 }, { opacity: 0 }], 'ease-out'), { d: 1400, dl: up });
       // The tier-up: the old badge comes out of the burst, shudders while the cracks run through it, and breaks.
       if (oldL >= 0) {
@@ -490,6 +489,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   s.cue('skip', () => {
     s.tap(0, skipR, false);
     s.tap(0, closeR, true);
+    fl.still();
     if (numL >= 0) s.count(numL, m.light, m.light, 1);
     s.set(stageL, { op: 1 });
     if (oldL >= 0) { s.set(oldL, { op: 0 }); for (const k of cracks) s.set(k, { op: 0 }); for (const x of shards) s.set(x.l, { op: 0 }); }
