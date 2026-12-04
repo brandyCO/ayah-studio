@@ -10,7 +10,7 @@
 import type { N, Grad } from './nativeUi';
 
 type Box = Pick<N, 'bg' | 'g' | 'r' | 'p' | 'bd' | 'edge' | 'sh' | 'op' | 'gap' | 'minH'> & { /** the shadow's spread (px; moments draw it) */ shs?: number };
-type Txt = Pick<N, 'z' | 'wt' | 'c' | 'ls' | 'lh' | 'f'>;
+type Txt = Pick<N, 'z' | 'wt' | 'c' | 'ls' | 'lh' | 'lhA' | 'f'>;
 
 /** css colour → #aarrggbb ('' when transparent) */
 export function argb(v: string): string {
@@ -163,12 +163,24 @@ export function cssText(cls: string, within: string[] = []): Txt {
   const key = within.join('>') + '|' + cls;
   const hit = texts.get(key);
   if (hit) return hit;
-  const t = probe(cls, within, (cs) => {
+  const t = probe(cls, within, (cs, el) => {
     const o: Txt = { z: px(cs.fontSize), wt: parseInt(cs.fontWeight) || 400, c: argb(cs.color) || undefined };
     const ff = cs.fontFamily.trim().toLowerCase();
     if (/^(system-ui|-apple-system|blinkmacsystemfont)/.test(ff)) o.f = 's'; else if (ff.startsWith('nunito')) o.f = 'ui'; else if (/^["']?(noto serif|georgia|times|serif\b)/.test(ff)) o.f = 'r';
     const ls = px(cs.letterSpacing); if (ls) o.ls = ls;
     const lh = px(cs.lineHeight); if (lh) o.lh = lh;
+    else if (cs.lineHeight === 'normal' && el instanceof HTMLElement) {
+      // 'normal' (a `font:` shorthand resets it) is the font's own height: Nunito ~1.36, Noto Sans Arabic far taller.
+      // Measured on the script the interface writes in, as the web's line box takes it.
+      // Measured on Latin and on Arabic: the line box takes the fonts its text uses (txt() picks by the text)
+      // a block inside it holds one line box (the element's own padding and border left out)
+      const line = document.createElement('div'); line.style.cssText = 'display:block;padding:0;border:0;margin:0';
+      el.replaceChildren(line);
+      const at = (t: string) => { line.textContent = t; return Math.round(line.getBoundingClientRect().height * 10) / 10; };
+      const h = at('Ag'), ha = at('بجـهٍ');
+      if (h > 0) o.lh = h;
+      if (ha > h + 0.5) o.lhA = ha;
+    }
     return o;
   });
   texts.set(key, t);

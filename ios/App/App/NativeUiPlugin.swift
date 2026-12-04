@@ -16,7 +16,7 @@ final class UiN {
     var t: Character = "b", k: String?, d: Character = "c", gap: CGFloat = 0, p: [CGFloat] = [0, 0, 0, 0]
     var al: Character? = nil, jc: Character = "s", selfAl: Character? = nil
     var w: CGFloat?, h: CGFloat?, pw: CGFloat?, minH: CGFloat = 0, grow: CGFloat = 0, dx: CGFloat = 0
-    var fit = false, wrap = false, rtl: Bool?
+    var fit = false, wrap = false, hs = false, rtl: Bool?
     var abs: [CGFloat?]?
     var bg: CGColor?, gp: [CGFloat] = [], gc: [CGColor] = [], ga: CGFloat = 180
     var r: [CGFloat] = [0, 0, 0, 0], bdw: CGFloat = 0, bdc: CGColor?, edgeH: CGFloat = 0, edgeC: CGColor?
@@ -30,7 +30,7 @@ final class UiN {
     func copy() -> UiN {
         let n = UiN()
         n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.selfAl = selfAl; n.w = w; n.h = h; n.pw = pw
-        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.rtl = rtl; n.abs = abs
+        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.rtl = rtl; n.abs = abs
         n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC
         n.shY = shY; n.shB = shB; n.shC = shC; n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold
         n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta
@@ -55,7 +55,7 @@ final class UiN {
         if let p = o["p"] as? [Any] { for i in 0..<min(4, p.count) { n.p[i] = num(p[i]) } }
         n.al = ch(o, "al"); n.jc = ch(o, "jc") ?? "s"; n.selfAl = ch(o, "self")
         n.w = fl(o, "w"); n.h = fl(o, "h"); n.pw = fl(o, "pw"); n.minH = fl(o, "minH") ?? 0; n.grow = fl(o, "grow") ?? 0
-        n.fit = (o["fit"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.dx = fl(o, "dx") ?? 0
+        n.fit = (o["fit"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.hs = (o["hs"] as? Bool) ?? false; n.dx = fl(o, "dx") ?? 0
         n.rtl = o["rtl"] as? Bool
         if let a = o["abs"] as? [Any] { n.abs = (0..<4).map { i -> CGFloat? in i < a.count && !(a[i] is NSNull) ? num(a[i]) : nil } }
         n.bg = col(o["bg"])
@@ -81,7 +81,7 @@ final class UiN {
     }
 }
 
-final class UiBox { var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0; var kids: [UiBox]? }
+final class UiBox { var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, hsMax: CGFloat = 0; var kids: [UiBox]? }
 
 // ---------- fonts: the app's own, sent once as TTF (`font`)
 enum UiFonts {
@@ -227,6 +227,7 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
             x += all[i].w + step
         }
         cw = n.fit ? total : inner
+        if n.hs { out.hsMax = max(0, total - inner) } // a row that scrolls sideways (the web's overflow-x: auto)
         boxes = all
     } else {
         var y: CGFloat = 0
@@ -297,12 +298,12 @@ private func uiPath(_ r: CGRect, _ rad: [CGFloat]) -> CGPath {
 
 /// The layers of one node: `face` holds what sinks when pressed (fill, border, kids).
 final class UiLayers {
-    let node: UiN; let box: UiBox; let root = CALayer(); let face = CALayer(); var shade: CAShapeLayer?
+    let node: UiN; let box: UiBox; let root = CALayer(); let face = CALayer(); var shade: CAShapeLayer?; var strip: CALayer?
     var kids: [UiLayers] = []; var frameIn: CGRect
     init(_ n: UiN, _ b: UiBox, _ fr: CGRect) { node = n; box = b; frameIn = fr }
 }
 
-final class UiKitView: UIView {
+final class UiKitView: UIView, UIGestureRecognizerDelegate {
     let rtl: Bool; let on: (String, Bool) -> Void
     private(set) var root: UiN?; private(set) var box: UiBox?
     private var laidW: CGFloat = -1, top: UiLayers?
@@ -314,6 +315,7 @@ final class UiKitView: UIView {
         self.rtl = rtl; self.on = on
         super.init(frame: .zero)
         backgroundColor = .clear; isMultipleTouchEnabled = false
+        addGestureRecognizer(pan)
     }
     required init?(coder: NSCoder) { fatalError() }
 
@@ -392,9 +394,15 @@ final class UiKitView: UIView {
                 let s = CAShapeLayer(); s.frame = local; s.path = uiPath(local, n.r); s.fillColor = UIColor(white: 0, alpha: 0.08).cgColor; s.isHidden = true
                 L.shade = s; L.face.addSublayer(s)
             }
-            let holder = CALayer(); holder.frame = local
+            var holder = CALayer(); holder.frame = local
             if n.clip { let m = CAShapeLayer(); m.path = uiPath(local, n.r); holder.mask = m }
             L.face.addSublayer(holder)
+            if n.hs { // the children ride a strip moved sideways inside a clipped window
+                let win = CALayer(); win.frame = local.insetBy(dx: 0, dy: -8); win.masksToBounds = true; holder.addSublayer(win)
+                let strip = CALayer(); strip.frame = CGRect(x: 0, y: 8, width: b.w, height: b.h); win.addSublayer(strip)
+                L.strip = strip; holder = strip
+                strip.setAffineTransform(CGAffineTransform(translationX: hsShift(n, b), y: 0))
+            }
             if let ks = b.kids { for (i, k) in n.kids.enumerated() { let c = build(k, ks[i], 0, 0); L.kids.append(c); holder.addSublayer(c.root) } }
         } else if n.t == "x" {
             rl.addSublayer(L.face)
@@ -463,12 +471,64 @@ final class UiKitView: UIView {
         let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY
         let inside = p.x >= x && p.y >= y && p.x <= x + L.frameIn.width && p.y <= y + L.frameIn.height
         if !inside && !(L.node.t == "b" && L.node.kids.contains(where: { $0.abs != nil })) { return nil }
-        for k in L.kids.reversed() { if let r = hit(k, x, y, p) { return r } }
+        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x
+        for k in L.kids.reversed() { if let r = hit(k, kx, y, p) { return r } }
         return inside && (L.node.tap != nil || L.node.hold != nil) ? L : nil
     }
     override func point(inside p: CGPoint, with event: UIEvent?) -> Bool {
         guard let t = top else { return false }
-        return hit(t, 0, 0, p) != nil
+        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil
+    }
+
+    // —— rows that scroll sideways (`hs`): their place kept by id across new trees, dragged and flung like a list
+    private var hsOff: [String: CGFloat] = [:]
+    private var hsL: UiLayers?, hsStart: CGFloat = 0, hsV: CGFloat = 0, hsT: CFTimeInterval = 0, hsLink: CADisplayLink?
+    private lazy var pan: UIPanGestureRecognizer = { let g = UIPanGestureRecognizer(target: self, action: #selector(panned(_:))); g.delegate = self; return g }()
+    private func hsKey(_ n: UiN) -> String { n.id ?? "hs" }
+    private func hsOffOf(_ n: UiN, _ b: UiBox) -> CGFloat { max(0, min(b.hsMax, hsOff[hsKey(n)] ?? 0)) }
+    /// How far the children move: left as it scrolls on (right in a right-to-left row).
+    func hsShift(_ n: UiN, _ b: UiBox) -> CGFloat { let o = hsOffOf(n, b); return rtl ? o : -o }
+    private func hsFind(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ p: CGPoint) -> UiLayers? {
+        let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY
+        guard p.x >= x, p.y >= y, p.x <= x + L.frameIn.width, p.y <= y + L.frameIn.height else { return nil }
+        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x
+        for k in L.kids.reversed() { if let r = hsFind(k, kx, y, p) { return r } }
+        return L.node.hs && L.box.hsMax > 0 ? L : nil
+    }
+    private func hsSet(_ L: UiLayers, _ o: CGFloat) {
+        hsOff[hsKey(L.node)] = max(0, min(L.box.hsMax, o))
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        L.strip?.setAffineTransform(CGAffineTransform(translationX: hsShift(L.node, L.box), y: 0))
+        CATransaction.commit()
+    }
+    @objc private func panned(_ g: UIPanGestureRecognizer) {
+        guard let L = hsL else { return }
+        let dx = g.translation(in: self).x
+        switch g.state {
+        case .began: hsLink?.invalidate(); hsStart = hsOffOf(L.node, L.box); holdTimer?.invalidate(); press(pressed, false); pressed = nil
+        case .changed: hsSet(L, hsStart + (rtl ? dx : -dx))
+        case .ended, .cancelled:
+            let v = g.velocity(in: self).x
+            hsV = rtl ? v : -v; hsT = CACurrentMediaTime()
+            hsLink?.invalidate()
+            let link = CADisplayLink(target: self, selector: #selector(glide)); link.add(to: .main, forMode: .common); hsLink = link
+        default: break
+        }
+    }
+    @objc private func glide() { // the list's own deceleration (UIScrollView.DecelerationRate.normal)
+        guard let L = hsL else { hsLink?.invalidate(); return }
+        let now = CACurrentMediaTime(), dt = max(0, now - hsT); hsT = now
+        let o = hsOffOf(L.node, L.box) + hsV * CGFloat(dt)
+        hsV *= CGFloat(pow(0.998, dt * 1000))
+        hsSet(L, o)
+        if abs(hsV) < 5 || o <= 0 || o >= L.box.hsMax { hsLink?.invalidate(); hsLink = nil }
+    }
+    override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        guard g === pan, let t = top else { return super.gestureRecognizerShouldBegin(g) }
+        let v = pan.velocity(in: self)
+        guard abs(v.x) > abs(v.y) else { return false }
+        hsL = hsFind(t, 0, 0, pan.location(in: self))
+        return hsL != nil
     }
     private func press(_ L: UiLayers?, _ on: Bool) {
         guard let L = L else { return }
@@ -478,6 +538,9 @@ final class UiKitView: UIView {
         else if let s = L.shade { s.isHidden = !on }
         else { L.face.transform = on ? CATransform3DMakeScale(0.96, 0.96, 1) : CATransform3DIdentity }
         CATransaction.commit()
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        g === pan && other.view is UIScrollView && other is UIPanGestureRecognizer
     }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let t = touches.first, let tp = top else { return }

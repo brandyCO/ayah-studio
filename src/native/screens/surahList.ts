@@ -110,13 +110,16 @@ export function mount(root: HTMLElement, at?: string): () => void {
       row({ ...bar, p: [bp[0] + safe().t, bp[1], bp[2], bp[3]] },
         colN({ grow: 1, gap: 0 }, cssT('Ayah Studio', '<h1> brand-name', B, { c: L.accent, ln: 1 }), cssT(t('list.tagline'), '<p> muted', B, { ln: 1 })),
         row({ ...cssB('icon-btn', ['screen', 'topbar']), w: gw, h: gh, r: gw / 2, jc: 'c', al: 'c', tap: tp.on(() => { haptic(6); location.hash = '#/me/settings'; }), label: t('me.settings') }, img(gearK, 22))),
-      colN({ h: 1, bg: L.line }),
-      colN({ p: [sw.p?.[0] ?? 14, 16, sw.p?.[2] ?? 6, 16], gap: 0 },
+      colN({ h: 1, bg: L.line }));
+    // Only the .topbar stays (sticky on the web); the search box, recents and tabs scroll with the list, as there.
+    const head = colN({ gap: 0 },
+      colN({ p: [sw.p?.[0] ?? 14, 16, (sw.p?.[2] ?? 6) + 4 /* the input sits on the line's baseline: 4 px of descender under it */, 16], gap: 0 },
         // The search box: a native field is placed over this box by the phone (kit text input).
-        row({ ...srch, ...(query || location.hash.startsWith('#/search') ? { bd: [srch.bd?.[0] ?? 1, '#ff12a594'] as [number, string] } : {}), gap: 8, p: [0, 6, 0, srch.p?.[3] ?? 14], minH: (srch.p?.[0] ?? 12) * 2 + Math.round(fieldZ * 1.4) + 2 * (srch.bd?.[0] ?? 2) },
+        row({ ...srch, h: cssWH('search', ['screen', 'search-wrap'])[1] || undefined, ...(query || location.hash.startsWith('#/search') ? { bd: [srch.bd?.[0] ?? 1, '#ff12a594'] as [number, string] } : {}), gap: 8, p: [0, 6, 0, srch.p?.[3] ?? 14], minH: (srch.p?.[0] ?? 12) * 2 + Math.round(fieldZ * 1.4) + 2 * (srch.bd?.[0] ?? 2) },
           colN({ id: 'f:search', grow: 1, h: Math.round(fieldZ * 1.4) + 8 }),
           query ? row({ w: 36, h: 36, r: 18, jc: 'c', tap: tp.on(() => { haptic(6); setQuery(''); wantFocus = true; }), label: t('hist.clear') }, tx('✕', 15, L.muted, { wt: 900 })) : null)),
-      query.trim() ? null : row({ ...cssB('tabs nav-tabs', ['screen']), p: [6, 16, 10, 16] }, ...TABS.map((k) => tabChip(L, t(`nav.${k}`), k === tab, tp.on(() => { haptic(6); tab = k; saveTab(k); firstAt = undefined; scr.paint(); })))));
+      query.trim() ? null : colN({ p: [0, 16, 0, 16] }, recentBox(tp, L, ref)),
+      query.trim() ? null : row({ ...cssB('tabs nav-tabs', ['screen']), p: [6, 16, 4, 16] }, ...TABS.map((k) => tabChip(L, t(`nav.${k}`), k === tab, tp.on(() => { haptic(6); tab = k; saveTab(k); firstAt = undefined; scr.paint(); })))));
 
     const q = query.trim();
     let body: N;
@@ -124,7 +127,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
       if (found?.q !== q) void runSearch(meta);
       body = searchBody(tp, L, meta, q, ref);
     } else if (tab === 'surahs') {
-      body = colN({ p: [4, 16, 150, 16], gap: ROW_GAP }, recentBox(tp, L, ref), ...meta.map((s) => surahRow(tp, L, s)));
+      body = colN({ p: [4, 16, 150, 16], gap: ROW_GAP }, ...meta.map((s) => surahRow(tp, L, s)));
     } else {
       divs ??= await Promise.all([loadDivisions(), loadMushaf()]).then(([d, m]) => ({ d, m })).catch(() => null);
       if (!divs) body = colN({ p: [40, 24, 0, 24] }, tx(t('common.wrong'), 15, L.muted, { ta: 'c' }));
@@ -132,6 +135,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
     }
     const focus = wantFocus;
     wantFocus = false;
+    body = colN({ gap: 0 }, head, body);
     return { top, body, at: firstAt, fields: [{ id: 'f:search', pad: 2, value: query, hint: t('list.search'), enter: 'search', focus, z: cssText('search', ['screen', 'search-wrap']).z ?? 16, c: L.text, hc: L.muted, rtl: dir() === 'rtl' }] } satisfies Built;
   }, ['theme-changed', 'translation-changed', 'favourites-changed'], (fid, value, submit) => {
     if (fid !== 'f:search') return;
@@ -208,7 +212,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
     // Opens with the reader's juz / quarter in the middle of the screen.
     if (firstAt === undefined && hereIdx >= 0) {
       const headsBefore = which === 'quarters' ? Math.floor(hereIdx / 8) + 1 : 0;
-      firstAt = Math.max(0, hereIdx * (ROW_H + ROW_GAP) + headsBefore * (30 + ROW_GAP) - innerHeight / 2 + 160);
+      firstAt = Math.max(0, hereIdx * (ROW_H + ROW_GAP) + headsBefore * (30 + ROW_GAP) - innerHeight / 2 + 270);
     }
     return colN({ p: [4, 16, 150, 16], gap: ROW_GAP }, ...kids);
   }
@@ -221,24 +225,44 @@ export function mount(root: HTMLElement, at?: string): () => void {
     // .nav-recent: a .nav-recent-head (title + .linkish Clear) over .nav-chips of .chip, then .nav-page cards
     const qs = recentSearches(), ps = recentPages();
     if (!qs.length && !ps.length) return null;
-    const R = ['screen', 'nav-body', 'nav-recent', 'section:'];
-    const head = (title: string, clear: () => void) => row({ ...cssB('nav-recent-head', R), al: 'e' },
-      colN({ grow: 1 }, groupTitle(title, undefined, [...R, 'nav-recent-head'])),
-      row({ ...cssB('button: linkish', [...R, 'nav-recent-head']), fit: true, tap: tp.on(() => { haptic(6); clear(); scr.paint(); }), label: t('hist.clear') },
-        cssT(t('hist.clear'), 'button: linkish', [...R, 'nav-recent-head'], { ln: 1 })));
+    const R = ['screen', 'nav-recent', 'section:'];
+    // The title (its h2 margin above) and Clear on one baseline, as align-items: baseline puts them: the button's text
+    // sits 4 px over its bottom, so the title keeps 5 px under it (web: head 41 px, h2 at 18, Clear 28 px at the bottom)
+    const H = [...R, 'nav-recent-head'], hmt = parseFloat(cssVal('<h2> nav-group-title', H, 'margin-top')) || 18;
+    const htt = cssVal('<h2> nav-group-title', H, 'text-transform');
+    const head = (title: string, clear: () => void) => {
+      // align-items: baseline puts the two on one line: the Clear button (taller) centred on the title's line, reaching
+      // above it into the h2's top margin; the head ends at whichever is lower (web: 41 px in English)
+      const T = cssT(htt === 'uppercase' ? title.toUpperCase() : title, '<h2> nav-group-title', H, { ln: 1 });
+      const lhT = T.lh ?? 18, LB = [...R, 'nav-recent-head'], bb = cssB('button: linkish', LB), bt = cssT(t('hist.clear'), 'button: linkish', LB, { ln: 1 });
+      const bh = (bb.p?.[0] ?? 4) + (bb.p?.[2] ?? 4) + (bt.lh ?? 19.5), c = hmt + lhT / 2;
+      const top = Math.min(hmt, c - bh / 2), bottom = Math.max(hmt + lhT + 2, c + bh / 2);
+      return row({ ...cssB('nav-recent-head', R), al: 's', h: bottom, p: [top, 0, 0, 0] },
+        colN({ grow: 1, p: [hmt - top, 6, 0, 6] }, T),
+        colN({ fit: true, p: [c - bh / 2 - top, 0, 0, 0] }, row({ ...bb, h: bh, fit: true, tap: tp.on(() => { haptic(6); clear(); scr.paint(); }), label: t('hist.clear') }, bt)));
+    };
     const C = [...R, 'nav-chips'], P = [...R, 'nav-pages'];
-    const pg = cssWH('nav-page', P);
-    return colN({ gap: 4 },
+    return colN({ gap: 0 },
       qs.length ? head(t('hist.searches'), clearSearches) : null,
-      qs.length ? row({ ...cssB('nav-chips', R), wrap: true, jc: 's' }, ...qs.map((x) => row({ ...cssB('chip', C), fit: true, k: `r:${x}`,
+      qs.length ? row({ ...cssB('nav-chips', R), wrap: true, jc: 's' }, ...qs.map((x) => row({ ...cssB('chip', C), minH: cssWH('chip', C)[1] || undefined, fit: true, k: `r:${x}`,
         tap: tp.on(() => { haptic(6); setQuery(x); }), label: x }, cssT(x, 'chip', C, { ln: 1 })))) : null,
+      ps.length && qs.length ? colN({ h: 4 }) : null, // section + section: its 4 px top margin
       ps.length ? head(t('hist.pages'), clearRecentPages) : null,
-      // (the web scrolls these sideways; here they wrap)
-      ps.length ? row({ ...cssB('nav-pages', R), p: [cssB('nav-pages', R).p?.[0] ?? 4, 0, cssB('nav-pages', R).p?.[2] ?? 8, 0], wrap: true, jc: 's' },
-        ...ps.map((p) => colN({ ...cssB('nav-page', P), w: Math.max(pg[0], cssSize('nav-page', P).w || 132), k: `p${p.page}:${p.at}`, tap: tp.on(() => open(ayahHash(p.s, p.a))), label: t('common.page', { n: p.page }) },
-          cssT(t('common.page', { n: p.page }), '<strong>', [...P, 'nav-page'], { ln: 1 }),
-          cssT(ref(p.s, p.a), '<span>', [...P, 'nav-page'], { ln: 1 }),
-          cssT(ago(p.at), '<span> muted', [...P, 'nav-page'], { ln: 1 })))) : null);
+      // scrolled sideways edge to edge, as the web's .nav-pages (margin 0 -16px, padding-inline 16px)
+      ps.length ? row({ ...cssB('nav-pages', R), id: 'hs:pages', hs: true, w: innerWidth, dx: -16, p: [cssB('nav-pages', R).p?.[0] ?? 4, 16, cssB('nav-pages', R).p?.[2] ?? 8, 16], jc: 's', al: 'x' },
+        ...ps.map((p) => {
+          // .nav-page: a card whose only border is its 4 px top in teal (screens.css), the rounded corners keeping it:
+          // drawn as the teal card with the card's colour laid over all but its top 4 px
+          const bx = cssB('nav-page', P), top = cssVal('nav-page', P, 'border-top-width'), tw = parseFloat(top) || 4;
+          const tc = cssVal('nav-page', P, 'border-top-color') || '#ff12a594', r = typeof bx.r === 'number' ? bx.r : 18;
+          const minW = parseFloat(cssVal('nav-page', P, 'min-width')) || 132, px2 = (bx.p?.[1] ?? 12) + (bx.p?.[3] ?? 12);
+          return colN({ ...bx, bd: undefined, bg: tc, p: [(bx.p?.[0] ?? 10) + tw, bx.p?.[1] ?? 12, bx.p?.[2] ?? 10, bx.p?.[3] ?? 12], fit: true, /* flex: none + min-width: as wide as its text, at least 132 px */ k: `p${p.page}:${p.at}`, tap: tp.on(() => open(ayahHash(p.s, p.a))), label: t('common.page', { n: p.page }) },
+            colN({ abs: [tw, 0, 0, 0], bg: bx.bg ?? L.card, r: [Math.max(0, r - tw), Math.max(0, r - tw), r, r] }),
+            colN({ w: minW - px2, h: 0 }),
+            cssT(t('common.page', { n: p.page }), '<strong>', [...P, 'nav-page'], { ln: 1 }),
+            cssT(ref(p.s, p.a), '<span>', [...P, 'nav-page'], { ln: 1 }),
+            cssT(ago(p.at), '<span> muted', [...P, 'nav-page'], { ln: 1 }));
+        })) : null);
   }
   /** Text word by word (never cut), the matched words on the `mark` colour (the web's <mark>), styled as `cls`. */
   function words(s: string, marked: (i: number, w: string) => boolean, cls: string, within: string[], mark: string, o: { rtl?: boolean; q?: boolean }): N {
