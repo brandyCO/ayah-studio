@@ -113,7 +113,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
       colN({ h: 1, bg: L.line }),
       colN({ p: [sw.p?.[0] ?? 14, 16, sw.p?.[2] ?? 6, 16], gap: 0 },
         // The search box: a native field is placed over this box by the phone (kit text input).
-        row({ ...srch, gap: 8, p: [0, 6, 0, srch.p?.[3] ?? 14], minH: (srch.p?.[0] ?? 12) * 2 + Math.round(fieldZ * 1.4) + 2 * (srch.bd?.[0] ?? 2) },
+        row({ ...srch, ...(query || location.hash.startsWith('#/search') ? { bd: [srch.bd?.[0] ?? 1, '#ff12a594'] as [number, string] } : {}), gap: 8, p: [0, 6, 0, srch.p?.[3] ?? 14], minH: (srch.p?.[0] ?? 12) * 2 + Math.round(fieldZ * 1.4) + 2 * (srch.bd?.[0] ?? 2) },
           colN({ id: 'f:search', grow: 1, h: Math.round(fieldZ * 1.4) + 8 }),
           query ? row({ w: 36, h: 36, r: 18, jc: 'c', tap: tp.on(() => { haptic(6); setQuery(''); wantFocus = true; }), label: t('hist.clear') }, tx('✕', 15, L.muted, { wt: 900 })) : null)),
       query.trim() ? null : row({ ...cssB('tabs nav-tabs', ['screen']), p: [6, 16, 10, 16] }, ...TABS.map((k) => tabChip(L, t(`nav.${k}`), k === tab, tp.on(() => { haptic(6); tab = k; saveTab(k); firstAt = undefined; scr.paint(); })))));
