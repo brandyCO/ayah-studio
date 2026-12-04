@@ -102,12 +102,14 @@ enum UiFonts {
     }
     static func font(_ n: UiN) -> CTFont {
         let ar = arabic(n.s)
-        let name = n.f == "q" ? "UthmanicHafs" : n.f == "a" ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : "Nunito"
+        let name = n.f == "q" ? "UthmanicHafs" : n.f == "a" ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : n.f == "s" ? "system" : "Nunito"
         let key = "\(name)\(n.wt)@\(n.z)"
         lock.lock(); defer { lock.unlock() }
         if let f = cache[key] { return f }
         var out: CTFont
-        if let g = files[name] {
+        if name == "system" { // the web's body text (system-ui): the phone's own font at the weight asked
+            out = UIFont.systemFont(ofSize: n.z, weight: n.wt >= 800 ? .heavy : n.wt >= 700 ? .bold : n.wt >= 600 ? .semibold : n.wt >= 500 ? .medium : .regular) as CTFont
+        } else if let g = files[name] {
             if name == "Nunito" {
                 let attrs: [CFString: Any] = [kCTFontVariationAttribute: [0x77676874: n.wt]] // 'wght'
                 out = CTFontCreateWithGraphicsFont(g, n.z, nil, CTFontDescriptorCreateWithAttributes(attrs as CFDictionary))
@@ -498,6 +500,13 @@ final class UiKitView: UIView {
         holdTimer?.invalidate()
         if let p = pressed, !held, let a = p.node.tap {
             tick.impactOccurred()
+            // The web's press boing (press.ts): a button springs back from 0.94 past its size and settles.
+            if !UIAccessibility.isReduceMotionEnabled, p.box.w < 0.92 * bounds.width || p.box.h < 72 {
+                let sp = CASpringAnimation(keyPath: "transform.scale")
+                sp.fromValue = 0.94; sp.toValue = 1; sp.stiffness = 420; sp.damping = 13; sp.mass = 1
+                sp.duration = sp.settlingDuration
+                p.root.add(sp, forKey: "boing")
+            }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) { [weak self] in self?.on(a, false) } // seen rising first
         }
         press(pressed, false); pressed = nil
