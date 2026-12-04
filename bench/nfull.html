@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>native vs web</title>
 <link rel="stylesheet" href="/src/styles.css">
-<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; } @font-face { font-family: 'AmiriQuran'; src: url('/fonts/AmiriQuran.woff2') format('woff2'); } @font-face { font-family: 'UthmanicHafs'; src: url('/fonts/UthmanicHafs.woff2') format('woff2'); }</style>
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; } @font-face { font-family: 'AmiriQuran'; src: url('/fonts/AmiriQuran.woff2') format('woff2'); } @font-face { font-family: 'UthmanicHafs'; src: url('/fonts/UthmanicHafs.woff2') format('woff2'); }@font-face { font-family: 'ArabicUI'; src: url('/fonts/NotoSansArabic-Regular.woff2') format('woff2'); font-weight: 100 600; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; } @font-face { font-family: 'ArabicUI'; src: url('/fonts/NotoSansArabic-Bold.woff2') format('woff2'); font-weight: 601 1000; unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF, U+200C-200F; }</style>
 <!-- The whole app with the phone's kit stood in (bench/nui-mock.ts): every kit screen drawn as the phone would. ?to=#/route.
      The same route on /index.html is the web version (scripts/style-compare.cjs puts the two side by side). -->
 <body><div id="app"></div><script type="module">
 globalThis.__nuiLog = []; await import('./nui-mock.ts');
-await Promise.all(['900 16px Nunito', '24px AmiriQuran', '24px UthmanicHafs'].map((f) => document.fonts.load(f)));
+await Promise.all(['900 16px Nunito', '24px AmiriQuran', '24px UthmanicHafs', '400 16px ArabicUI', '700 16px ArabicUI'].map((f) => document.fonts.load(f, f.includes('Arabic') ? 'ب' : undefined)));
 const to = new URLSearchParams(location.search).get('to'); if (to) location.hash = to;
 await import('/src/main.ts');
 setTimeout(() => import('/src/native/shellBar.ts').then((m) => m.startShellBar()).catch(() => {}), 1500);

@@ -11,6 +11,8 @@ import { registerPlugin } from '@capacitor/core';
 import { hasPlugin } from '../native';
 import { dpr } from './stage';
 import { woff2ToTtf } from './qcfTtf';
+import { resetTokens } from './tokens';
+import { dir } from '../i18n';
 
 export interface Grad { a: number; s: [number, string][] }
 export interface N {
@@ -24,6 +26,8 @@ export interface N {
   kids?: N[];
   tap?: string; hold?: string; label?: string;
   // Text
+  /** the line height for Arabic text where the CSS says 'normal' (the Arabic face is taller; tokens.ts) */
+  lhA?: number;
   s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q' | 'a' | 's'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
   // Art (`img`: key of a picture sent in `imgs`) / character slot (`code`)
   img?: string; code?: string;
@@ -37,6 +41,8 @@ export interface N {
   rtl?: boolean;
   /** a row whose children flow onto more lines (word tiles), each line placed by `jc` */
   wrap?: boolean;
+  /** a row that scrolls sideways (the web's overflow-x: auto): children at their own width, the rest dragged into view (needs an `id` to keep its place) */
+  hs?: boolean;
   /** its place is told back (`laid`): a character or a living picture is put there */
   id?: string;
 }
@@ -46,7 +52,8 @@ export const colN = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): 
 export const row = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'r', al: 'c', ...o, kids: kids.filter(Boolean) as N[] });
 // The web's body text is the phone's own font (system-ui); headings, buttons, chips and tabs are Nunito, bold. Text
 // whose font is not named takes the system font below weight 700 and Nunito from 700 (cssText names it when it knows).
-export const txt = (s: string, o: Partial<N> = {}): N => ({ t: 'x', s, z: 15, wt: 700, c: '#ff1f2a37', ...o, f: o.f ?? ((o.wt ?? 700) < 700 ? 's' : undefined) });
+export const txt = (s: string, o: Partial<N> = {}): N => ({ t: 'x', s, z: 15, wt: 700, c: '#ff1f2a37', ...o, f: o.f ?? ((o.wt ?? 700) < 700 ? 's' : undefined),
+  ...(o.lhA && /[\u0600-\u06ff]/.test(s) ? { lh: o.lhA } : {}) });
 export const artN = (img: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'i', img, w, h, ...o });
 export const slot = (code: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'a', code, w, h, ...o });
 export const gap = (h: number): N => ({ t: 'b', h, kids: [] });
@@ -54,7 +61,7 @@ export const grow = (): N => ({ t: 'b', grow: 1, kids: [] });
 
 // —— Layout (ported to Java / Swift) ——
 export type Measure = (n: N, maxW: number) => { w: number; h: number };
-export interface Box { x: number; y: number; w: number; h: number; kids?: Box[] }
+export interface Box { x: number; y: number; w: number; h: number; kids?: Box[]; /** how far an `hs` row can scroll */ hsMax?: number }
 const P = (n: N) => n.p ?? [0, 0, 0, 0];
 
 /** Lays `n` out in `maxW` (its width when it fills); returns its frame and its children's, each from its parent's top left. */
@@ -113,7 +120,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
   const W = n.w ?? (n.pw != null ? maxW * n.pw : maxW), inner = Math.max(0, W - p[1] - p[3]);
   const flow = (n.kids ?? []).filter((k) => !k.abs);
   const boxes: Box[] = [];
-  let cw = 0, ch = 0;
+  let cw = 0, ch = 0, hsMax = 0;
   if (n.rtl != null) rtl = n.rtl;
   if (n.d === 'r' && n.wrap) {
     // Lines of children at their own size, each line placed by `jc`, items in a line by `al`.
@@ -156,6 +163,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
       x += all[i].w + step;
     });
     cw = n.fit ? total : inner;
+    if (n.hs) hsMax = Math.max(0, total - inner);
     boxes.push(...all);
   } else {
     let y = 0;
@@ -204,7 +212,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
   const out: Box[] = [];
   let fi = 0, oi = 0;
   for (const k of n.kids ?? []) out.push(k.abs ? over[oi++] : boxes[fi++]);
-  return { x: 0, y: 0, w, h, kids: out };
+  return { x: 0, y: 0, w, h, kids: out, ...(hsMax ? { hsMax } : {}) };
 }
 // Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
 
@@ -255,6 +263,7 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
     }
     if (n.bd) { path(cx, x + n.bd[0] / 2, y + n.bd[0] / 2, b.w - n.bd[0], b.h - n.bd[0], r); cx.strokeStyle = cssCol(n.bd[1]); cx.lineWidth = n.bd[0]; cx.stroke(); }
     if (n.clip) { path(cx, x, y, b.w, b.h, r); cx.clip(); }
+    if (n.hs) { cx.beginPath(); cx.rect(x, y - 8, b.w, b.h + 16); cx.clip(); }
     (n.kids ?? []).forEach((k, i) => mockDraw(cx, k, b.kids![i], x, y, imgs, rtl));
   } else if (n.t === 'x') {
     cx.font = FONT(n);
@@ -376,6 +385,9 @@ let fontP: Promise<void> | null = null;
  *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), Amiri Quran for dhikr (`f: 'a'`, the web's .tb-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
   return fontP ??= (async () => {
+    // The page's own Arabic interface face too: line heights the screens read from CSS ('normal' = the font's) are
+    // only right once it is in, so what was measured before is measured again (tokens.ts)
+    if (dir() === 'rtl') await Promise.all(['400 16px ArabicUI', '700 16px ArabicUI'].map((f) => document.fonts.load(f, 'ب'))).then(() => resetTokens()).catch(() => {});
     for (const [name, url] of [['Nunito', 'fonts/Nunito-latin.woff2'], ['ArabicUI', 'fonts/NotoSansArabic-Regular.woff2'],
       ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2'], ['AmiriQuran', 'fonts/AmiriQuran.woff2']]) {
       const ttf = await woff2ToTtf(await (await fetch(url)).arrayBuffer());
