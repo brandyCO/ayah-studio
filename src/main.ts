@@ -145,11 +145,12 @@ const builder = (k: string) => {
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
 if (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui) void import('./native/dialogNative').then((m) => m.watchDialogs());
 if (hasPlugin('NativeUi')) void import('./native/kit').then((m) => m.installToast());
-/** A course's path (Learn when the course picked is not Memorise) is built by the phone itself (native/screens/coursePath.ts). */
-const coursePath = () => { try { return (localStorage.getItem('courseNow') ?? 'memorise') !== 'memorise'; } catch { return false; } };
+const kitCourses = () => { try { return !!(globalThis as { __nui?: unknown }).__nui || localStorage.getItem('courseNative') !== 'off'; } catch { return true; } };
 function nativeScreenFor(screen: HTMLElement, key: string, id: number) {
   if (builder(key)) return;
-  if (key === 'learn' && KIT() && coursePath()) return;
+  // Learn's path (any course), the Hifz shelf and the page map are laid out by the phone itself (learnRoutes.ts). A
+  // mirror of the page's root on top of them hid the path under an empty screen with a lone character (Marwan 2026-12-04).
+  if ((key === 'learn' || key === 'learn:hifz' || key === 'learn:pages') && KIT() && kitCourses()) return;
   if (!(NATIVE_SCREENS.has(key) || key.startsWith('me:')) || !(hasPlugin('Screen') || hasPlugin('NativeUi') || (globalThis as { __screen?: unknown; __nui?: unknown }).__screen || (globalThis as { __nui?: unknown }).__nui)) return;
   // Built by the phone itself (nativeUi, the Duolingo way): no pictures of the page.
   if (key === 'ranks' && (hasPlugin('NativeUi') || (globalThis as { __nui?: unknown }).__nui)) return;
