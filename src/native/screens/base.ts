@@ -1,13 +1,14 @@
 // What every screen builder of this folder shares (docs/native.md): the app's colours from its own theme data (never
 // read from the page), a surface that is shown / updated / hidden with the screen, taps that call functions, art made
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
-import { Ui as NUi, art, artOf, colN, placeFields, row, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, colN, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { dir } from '../../i18n';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';
-import { tok, cssBox, cssText } from '../tokens';
+import { tok, cssBox, cssText, cssWH as sizeOf } from '../tokens';
 
 /** The phone, or a bench's stand-in for it (bench/nui-mock.ts). */
 export const ui = () => ((globalThis as { __nui?: typeof NUi }).__nui ?? NUi) as typeof NUi;
@@ -276,4 +277,41 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       void ui().gone({ sid }).catch(() => {});
     },
   };
+}
+
+// ---------- the web's own CSS (tokens.ts): a piece named by its web classes, never hand-typed numbers ----------
+/** Text as the stylesheet sets it for `cls` inside `within` (font size, weight, colour, line height, spacing). */
+export const cssT = (s: string, cls: string, within: string[] = [], o: Partial<N> = {}) => txt(s, { ...cssText(cls, within), ...o });
+/** A box as the stylesheet draws it for `cls` inside `within` (background, radius, padding, border, edge, gap). */
+export const cssB = (cls: string, within: string[] = [], o: Partial<N> = {}): Partial<N> => ({ ...cssBox(cls, within), ...o });
+/** The web's `.topbar` (round .icon-btn back, .brand with its h1 and p.muted, then `acts`), from the stylesheet, under the
+ *  phone's status bar, with its bottom line. */
+export function cssTopbar(L: Look, back: { key: string; tap: string; label: string } | null, title: string, sub: string, ...acts: (N | null)[]): N {
+  const TB = ['screen', 'topbar'], bar = cssBox('topbar', ['screen']), bp = bar.p ?? [10, 16, 10, 16];
+  const [bw, bh] = back ? sizeOf('icon-btn back-btn', TB) : [0, 0];
+  return colN({ bg: L.bg, gap: 0 },
+    row({ ...bar, p: [bp[0] + safeTop(), bp[1], bp[2], bp[3]] },
+      back ? row({ ...cssBox('icon-btn back-btn', TB), w: bw, h: bh, r: bw / 2, jc: 'c', al: 'c', tap: back.tap, label: back.label }, { t: 'i', img: back.key, w: 22, h: 22 }) : null,
+      colN({ grow: 1, gap: 0 },
+        cssT(title, '<h1>', [...TB, 'brand'], { ln: 1, lh: undefined }),
+        sub ? cssT(sub, '<p> muted', [...TB, 'brand'], { ln: 2 }) : null),
+      ...acts),
+    colN({ h: 1, bg: L.line }));
+}
+/** Pieces of the web's sheets (`dialog.sheet.bottom`), from the stylesheet: the head's h2, a `.menu-item` row (an
+ *  optional icon in `.mi-ic`, or kids of its own), a `.chip`, and a `p.muted.small` line. */
+export const SHEET = ['sheet bottom'];
+export const cssSheetTitle = (s: string) => cssT(s, '<h2>', [...SHEET, 'sheet-head'], { ln: 2 });
+export const cssNote = (s: string) => cssT(s, '<p> muted small', SHEET);
+export function cssMenuItem(label: string, tap: string, o: { icon?: string; k?: string; cls?: string; kids?: (N | null)[] } = {}): N {
+  const cls = o.cls ?? 'menu-item', M = [...SHEET, 'menu'];
+  return row({ ...cssBox(cls, M), k: o.k, tap, label },
+    o.icon ? row({ ...cssBox('mi-ic', [...M, cls]), fit: true }, { t: 'i', img: o.icon, w: 20, h: 20 }) : null,
+    ...(o.kids ?? [cssT(label, cls, M, { grow: 1, ln: 2 })]));
+}
+export function cssChip(label: string, tap: string, on: boolean, within: string[] = SHEET, o: Partial<N> & { cls?: string } = {}): N {
+  const { cls: extra, ...rest } = o;
+  const cls = `chip${extra ? ` ${extra}` : ''}${on ? ' on' : ''}`;
+  o = rest;
+  return row({ ...cssBox(cls, within), fit: true, tap, label, ...o, ...(o.fit === false ? { jc: 'c' as const } : {}) }, cssT(label, cls, within, { ln: 1, lh: undefined }));
 }

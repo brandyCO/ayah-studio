@@ -9,7 +9,7 @@
 // state). Results are kept until the theme or the colour scheme changes.
 import type { N, Grad } from './nativeUi';
 
-type Box = Pick<N, 'bg' | 'g' | 'r' | 'p' | 'bd' | 'edge' | 'sh' | 'op'>;
+type Box = Pick<N, 'bg' | 'g' | 'r' | 'p' | 'bd' | 'edge' | 'sh' | 'op' | 'gap' | 'minH'>;
 type Txt = Pick<N, 'z' | 'wt' | 'c' | 'ls' | 'lh'>;
 
 /** css colour → #aarrggbb ('' when transparent) */
@@ -36,6 +36,8 @@ let host: HTMLElement | null = null;
 const boxes = new Map<string, Box>(), texts = new Map<string, Txt>();
 let root: Record<string, string> | null = null;
 function reset() { boxes.clear(); texts.clear(); sizes.clear(); root = null; }
+/** Forget what was read (after a :root variable the screens set themselves changed, e.g. --reader-scale). */
+export const resetTokens = reset;
 addEventListener('theme-changed', reset);
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reset); } catch { /* old engines */ }
 
@@ -62,6 +64,8 @@ function probe<T>(cls: string, within: string[], read: (cs: CSSStyleDeclaration,
   }
   let at: Element = host;
   for (const w of within) { const e = make(w); at.append(e); at = e; }
+  // Short forms: '<h1> brand' = h1:brand; '~ muted' = not the first child (a plain span before it)
+  cls = cls.replace(/^~\s*/, 'span ~ ').replace(/(^|~ )<(\w+)>\s*/g, '$1$2:');
   const parts = cls.split(' ~ ');
   for (const sib of parts.slice(0, -1)) at.append(make(sib));
   const el = make(parts[parts.length - 1]);
@@ -114,7 +118,10 @@ export function cssBox(cls: string, within: string[] = []): Box {
       if (!blur && y > 0 && !o.edge) o.edge = [y, c];
       else if (blur && !o.sh) o.sh = [y, blur, c];
     }
-    const op = parseFloat(cs.opacity); if (op < 1) o.op = op;
+    // an entrance animation's first frame is not the resting opacity
+    const op = parseFloat(cs.opacity); if (op < 1 && cs.animationName === 'none') o.op = op;
+    const gp = px(cs.columnGap) || px(cs.rowGap); if (gp) o.gap = gp;
+    const mh = px(cs.minHeight); if (mh) o.minH = mh;
     return o;
   });
   boxes.set(key, b);
@@ -184,3 +191,5 @@ export function cssVal(cls: string, within: string[], prop: string): string {
   const v = probe(cls, within, (cs) => cs.getPropertyValue(prop).trim());
   return argb(v) || v;
 }
+/** A component's set width and height as a pair (0 where its CSS leaves them to the content). */
+export const cssWH = (cls: string, within: string[] = []): [number, number] => { const z = cssSize(cls, within); return [z.w, z.h]; };
