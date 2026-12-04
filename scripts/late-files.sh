@@ -9,8 +9,12 @@ set -euo pipefail
 dist=$1
 before=$(du -sm "$dist" | cut -f1)
 rm -rf "$dist"/data/words "$dist"/data/hadith/*/ "$dist"/data/tr/*.json
-# Topic courses' unit files come when the learner reaches them (src/data/courses.ts); maps and the index stay.
-rm -rf "$dist"/data/courses/*/*/
+# Topic courses' unit files come when the learner reaches them (src/data/courses.ts); maps and the index stay. Arabic
+# and English stay in the app (~11 MB), so every unit opens offline and on the first try (another language falls back
+# to English, marked, until its file is downloaded).
+for d in "$dist"/data/courses/*/*/; do
+  case $(basename "$d") in en|ar) ;; *) rm -rf "$d" ;; esac
+done
 for f in "$dist"/data/hadith/*.json; do
   case $(basename "$f") in en.json|ar.json|index.json) ;; *) rm -f "$f" ;; esac
 done

@@ -123,7 +123,10 @@ function unitFile(c: string, l: string, u: string): Promise<Record<string, CHadi
   const path = `data/courses/${c}/${l}/${u}.json`;
   if (!units.has(path)) {
     // A language with none of this unit's hadiths translated has no file: nothing to show from it.
-    const p = file<{ items: Record<string, CHadith> }>(path).then((d) => d.items, () => ({}));
+    const p = file<{ items: Record<string, CHadith> }>(path).then((d) => d.items, () => {
+      units.delete(path); // a failed download is asked again next time, never kept as empty
+      return {};
+    });
     units.set(path, p);
   }
   return units.get(path)!;
