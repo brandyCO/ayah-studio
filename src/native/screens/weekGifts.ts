@@ -48,6 +48,9 @@ function tile(t: Taps, p: Prize, i: number, state: TileState, first: boolean, pi
 
 /** The calendar as a sheet. `stamp`: the tile just taken (shown taken); `after` runs when it closes. */
 export async function openWeekGiftsNative(_stamp?: number, after?: () => void) {
+  // Only over the screen it was opened on: a tab switch while its pictures are made, or during the claim's chest
+  // moment, leaves it closed (it used to open again over Read / Ranks after the user had left).
+  const here = location.hash;
   const v = giftView();
   const pics = await Promise.all(v.prizes.map((p, i) => artOf(p, i, i === 6)));
   const code = myFigureCode();
@@ -57,11 +60,13 @@ export async function openWeekGiftsNative(_stamp?: number, after?: () => void) {
     if (busy) return;
     busy = true;
     const got = await claimToday(document.createElement('div'), close).finally(() => { busy = false; });
-    if (got === 'taken') { close(); void openWeekGiftsNative(); return; }
+    if (got === 'taken') { close(); if (location.hash === here) void openWeekGiftsNative(); return; }
     if (!got) return;
+    if (location.hash !== here) { if (got.prize.opens) openUnlock(got.prize.opens); return; }
     void openWeekGiftsNative(got.day - 1, got.prize.opens ? () => openUnlock(got.prize.opens!) : undefined);
   };
   let closing: (() => void) | null = null;
+  if (location.hash !== here) return;
   nativeSheet((t, _L, close) => {
     closing = close;
     const w = giftView();

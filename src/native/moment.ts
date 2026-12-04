@@ -331,6 +331,8 @@ export class Scene {
   readonly own: number[] = [];
   private cur: NCue | null = null;
   private t = 0;
+  /** The screen it was made for: a moment never starts over another one (see `play`). */
+  readonly route = location.hash;
   constructor(w: number, h: number) { this.data = { w, h, layers: [], cues: [], regions: [], start: 'in', back: '' }; }
 
   layer(o: Partial<NLayer> & { x: number; y: number; w: number; h: number }): number {
@@ -409,6 +411,9 @@ export interface Played {
 let nextScene = 1;
 /** Plays a scene; `on` gets its events. Resolves once the phone has it (rejects when it cannot: play the web one). */
 export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Played> {
+  // Left the screen while its pictures were being made (a tab switch, back): it is not played over the new screen.
+  // Every scene's caller treats a refused play as nothing shown and puts its characters and sparks away.
+  if (location.hash !== s.route) { forget(s.own); throw new Error('moment: screen left'); }
   listen();
   const id = nextScene++;
   let gone!: () => void;
