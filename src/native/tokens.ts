@@ -118,6 +118,9 @@ export function cssBox(cls: string, within: string[] = []): Box {
       if (!blur && y > 0 && !o.edge) o.edge = [y, c];
       else if (blur && !o.sh) o.sh = [y, blur, c];
     }
+    // A bottom border thicker than the others (border-bottom-width: 5px) is the same chunky 3D edge.
+    const bb = px(cs.borderBottomWidth);
+    if (!o.edge && bb > bw && cs.borderBottomStyle !== 'none') { const c = argb(cs.borderBottomColor); if (c) o.edge = [bb - bw, c]; }
     // an entrance animation's first frame is not the resting opacity
     const op = parseFloat(cs.opacity); if (op < 1 && cs.animationName === 'none') o.op = op;
     const gp = px(cs.columnGap) || px(cs.rowGap); if (gp) o.gap = gp;

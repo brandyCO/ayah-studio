@@ -6,18 +6,20 @@
 import { colN, row, safe, type N } from '../nativeUi';
 import { alpha, drawn, iconArt, img, mix, surface, svgArt, tx, type Look, type Taps } from './base';
 import { overlay, type Overlay } from './overlay';
-import { BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, arText, btn } from '../courseUi';
+import { WHITE, arText } from '../courseUi';
 import { lampInner } from './courseViews';
 import { openPageView, pageViewAvailable, type PageView } from '../mushafPageView';
 import type { DrillRun, KindCtx } from '../../ui/lessonKinds';
 import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
-import { earnTarget, untilNext } from '../../ui/learnLamps';
+import { earnTarget, lampArt, untilNext } from '../../ui/learnLamps';
 import { loadMeta } from '../../data/quran';
 import { surahName, t } from '../../i18n';
 import { lt } from '../../i18n/learn';
 import { hifzBadge } from '../../ui/hifzBadge';
 import { haptic, toast } from '../../ui/dom';
 import { sfx } from '../../ui/sfx';
+import { cssBox, cssSize, cssText, cssVal } from '../tokens';
+import '../../ui/learn.css';
 
 export type Act = { t: 'b'; label: string; on: () => void; main?: boolean; live?: boolean; beta?: boolean; dot?: 'rec' | 'mic' }
   | { t: 'p'; text: string; muted?: boolean } | { t: 'r'; acts: Act[] };
@@ -48,13 +50,49 @@ export interface LessonModel {
 export interface LessonKit { paint(): void; words(keys: Iterable<string>): void; similar(pairs: Promise<SimPair[]>): void; gone(): void }
 export interface SimPair { here: { ref: string; ws: string[]; same: boolean[] }; there: { ref: string; ws: string[]; same: boolean[] } }
 
-const TOOLS = new Set(['listen', 'practice', 'memory', 'check']);
+const TOOLS = new Set(['listen', 'practice', 'drill', 'memory', 'check']); // the web hides .ls-tools only in Meaning
 const TRANS = new Set(['listen', 'practice', 'check']);
 const AMBER = '#ffe08a00';
+
+// The lesson's look, read from the web's own rules (learn.css: .ls-*, .lk-*), never typed here (docs/native.md).
+const LS = ['screen learn lesson'];
+const LT = [...LS, 'ls-main', 'ls-text ls-kind'];
+const LK = [...LT, 'lk lk-drill'], CARD = [...LK, 'lk-stage', 'lk-card'];
+const LM = [...LT, 'lk lk-meaning'];
+function sty() {
+  const v = (k: string) => cssVal('lk lk-drill', LT, k);
+  const good = v('--good'), bad = v('--bad'), goodBg = v('--good-bg'), badBg = v('--bad-bg');
+  const prim = cssBox('button:primary', LK), primT = cssText('button:primary', LK);
+  const foot = (ok: boolean) => [...LK, `lk-foot show ${ok ? 'good' : 'bad'} with-coach`];
+  return {
+    good, bad, goodBg, badBg, prim, primT,
+    bar: cssBox('lk-bar', [...LK, 'lk-top']), barH: cssSize('lk-bar', [...LK, 'lk-top']).h || 14, fill: cssBox('span:', [...LK, 'lk-top', 'lk-bar']),
+    q: cssText('p:lk-q', CARD), meant: cssText('p:lk-meant', CARD), ref: cssText('p:lk-ayahref', CARD), line: cssText('p:lk-line', CARD),
+    blank: cssBox('span:lk-blank', [...CARD, 'p:lk-line']),
+    opt: (st: '' | ' right' | ' wrong') => ({ b: cssBox(`button:lk-opt${st}`, [...CARD, 'lk-opts']), t: cssText(`button:lk-opt${st}`, [...CARD, 'lk-opts']) }),
+    piece: (st: '' | ' right' | ' wrong') => ({ b: cssBox(`button:lk-piece${st}`, [...CARD, 'lk-slots']), t: cssText(`button:lk-piece${st}`, [...CARD, 'lk-slots']) }),
+    slots: cssBox('lk-slots', CARD), slotsH: cssSize('lk-slots', CARD).minH || 64,
+    foot: (ok: boolean) => cssBox(`lk-foot show ${ok ? 'good' : 'bad'} with-coach`, LK),
+    verdict: (ok: boolean) => cssText('strong:', [...foot(ok), 'lk-verdict']),
+    cont: (ok: boolean) => cssBox('button:primary lk-continue', foot(ok)),
+    tile: cssBox('button:lk-tile', [...LM, 'lk-tiles']), tileW: parseFloat(cssVal('button:lk-tile', [...LM, 'lk-tiles'], 'min-width')) || 64,
+    credit: cssText('p:muted small lk-credit', LM), tileAr: cssText('span:lk-ar', [...LM, 'lk-tiles', 'button:lk-tile']),
+    gloss: cssText('span:lk-gloss', [...LM, 'lk-tiles', 'button:lk-tile']), lead: cssText('p:lk-lead', LM), trans: cssText('p:lk-trans', LM),
+    brand: cssBox('button:primary brand-btn', [...LS, 'ls-actions']), brandT: cssText('button:primary brand-btn', [...LS, 'ls-actions']),
+    chip: (cls: string, within: string[]) => ({ b: cssBox(`button:${cls}`, within), t: cssText(`button:${cls}`, within), z: cssSize(`button:${cls}`, within) }),
+    fixw: cssBox('button:lk-fixw', [...CARD.slice(0, -1), 'lk-card lk-fix', 'lk-fixlist']),
+  };
+}
+type Sty = ReturnType<typeof sty>;
+/** A chunky button as the web's .primary, in `bg` / `edge` when given (green Check, red Continue…). */
+const prim = (S: Sty, label: string, tap: string | undefined, bg?: string, edge?: string): N =>
+  row({ ...S.prim, bg: bg ?? S.prim.bg, g: bg ? undefined : S.prim.g, edge: S.prim.edge ? [S.prim.edge[0], edge ?? S.prim.edge[1]] : undefined, jc: 'c', al: 'c', minH: 50, tap, label },
+    tx(label, S.primT.z!, S.primT.c ?? WHITE, { wt: S.primT.wt, ls: S.primT.ls, ta: 'c' }));
 
 /** Ayat view and exercise words: a word's look from its lesson state. */
 function wordLook(st: string, L: Look): { bg?: string; c: string; bar?: string } {
   const has = (k: string) => st.split(' ').includes(k);
+  const RED = cssText('span:lw missed', [...LS, 'ls-main', 'ls-text', 'p:ls-ayah']).c ?? '#ffd4383d';
   if (has('lit')) return { bg: alpha(L.accent, 0.2), c: L.accent };
   if (has('missed')) return { bg: alpha(RED, 0.14), c: RED, bar: RED };
   if (has('wrong') || has('skipped')) return { c: RED, bar: RED };
@@ -148,96 +186,106 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
   const actN = (a: Act, tp: Taps, L: Look): N | null => {
     if (a.t === 'p') return tx(a.text, a.muted ? 13 : 15, a.muted ? L.muted : L.text, { ta: 'c', wt: a.muted ? 700 : 800 });
     if (a.t === 'r') return row({ gap: 8, wrap: true, jc: 'c' }, ...a.acts.map((x) => actN(x, tp, L)));
-    if (a.main) return btn(a.label, tp.on(a.on), GREEN, GREEN_E);
-    const live = a.live ? (a.dot === 'rec' ? RED : L.accent) : '';
-    return row({ p: [9, 14, 9, 14], r: 99, fit: true, gap: 6, bg: live ? alpha(live, 0.14) : L.soft, bd: [1.5, live || L.line], edge: [3, live || L.line], tap: tp.on(a.on), label: a.label },
-      a.dot ? colN({ w: 10, h: 10, r: 5, bg: a.dot === 'rec' ? RED : L.accent }) : null,
-      tx(a.label, 14, live || L.text, { wt: 800 }),
+    const S = sty();
+    if (a.main) return row({ ...S.brand, jc: 'c', al: 'c', minH: 50, tap: tp.on(a.on), label: a.label }, tx(a.label, S.brandT.z!, S.brandT.c ?? WHITE, { wt: S.brandT.wt, ta: 'c' }));
+    // a chip in .ls-actions; the record / follow chips light up as the web's .ts-rec.on / .ts-follow.live
+    const ch = S.chip(a.live ? (a.dot === 'rec' ? 'chip ts-rec on' : 'chip ts-follow live') : 'chip', [...LS, 'ls-actions']);
+    const live = a.live ? ch.t.c ?? L.accent : '';
+    return row({ ...ch.b, fit: true, gap: 6, al: 'c', minH: ch.z.minH || undefined, tap: tp.on(a.on), label: a.label },
+      a.dot ? colN({ w: 10, h: 10, r: 5, bg: a.dot === 'rec' ? cssText('button:chip ts-rec on', [...LS, 'ls-actions']).c ?? L.accent : L.accent }) : null,
+      tx(a.label, ch.t.z!, live || ch.t.c || L.text, { wt: ch.t.wt }),
       a.beta ? row({ p: [1, 6, 1, 6], r: 99, bg: alpha(L.accent, 0.16), fit: true }, tx(lt('learn.beta'), 10, L.accent, { wt: 900 })) : null);
   };
   const lampRowN = async (n: number, size = 18) => {
     const [on, off] = await Promise.all([svgArt('lamp-on', lampInner(true), size, size * 1.25, '#ff000000', '0 0 24 30'), svgArt('lamp-off', lampInner(false), size, size * 1.25, '#ff000000', '0 0 24 30')]);
     return row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => img(i < n ? on : off, size, size * 1.25)));
   };
-  const ghost = (L: Look, label: string, tap: string) => btn(label, tap, L.card, L.line, L.text, { bd: [2, L.line] });
 
   function meaningNodes(c: KindCtx, tp: Taps, L: Look): N[] {
-    const out: N[] = [tx(lt('learn.meaningLead'), 17, L.text, { wt: 800 })];
+    const S = sty();
+    const out: N[] = [tx(lt('learn.meaningLead'), S.lead.z!, S.lead.c ?? L.text, { wt: S.lead.wt, ta: 'c' })];
     for (let a = c.range[0]; a <= c.range[1]; a++) {
       if (c.range[0] < c.range[1]) out.push(tx(c.refOf(a), 13, L.muted, { wt: 800 }));
-      out.push(row({ wrap: true, rtl: true, gap: 8 }, ...c.words[a - 1].map((w, i) => {
+      out.push(row({ wrap: true, rtl: true, gap: 8, jc: 'c' }, ...c.words[a - 1].map((w, i) => {
         const mean = c.meaningOf(a, i);
-        return colN({ p: [8, 10, 8, 10], r: 14, gap: 2, al: 'c', bg: L.card, bd: [1.5, L.line], edge: [3, L.line], fit: true, tap: tp.on(() => void c.sayWord(a, i)), label: `${w}: ${mean}` },
-          tx(w, 26, L.text, { f: 'q', wt: 400, lh: 48, rtl: true }), tx(mean || '·', 12, L.muted, { ta: 'c', wt: 700 }));
+        const pad = (S.tile.p?.[1] ?? 10) + (S.tile.p?.[3] ?? 10) + 2 * (S.tile.bd?.[0] ?? 2);
+        return colN({ ...S.tile, op: undefined, al: 'c', fit: true, tap: tp.on(() => void c.sayWord(a, i)), label: `${w}: ${mean}` },
+          colN({ w: Math.max(0, S.tileW - pad), h: 0 }), // the web's min-width
+          tx(w, S.tileAr.z!, S.tileAr.c ?? L.text, { f: 'q', wt: 400, lh: S.tileAr.lh || Math.round(S.tileAr.z! * 1.9), rtl: true }), tx(mean || '·', S.gloss.z!, S.gloss.c ?? L.muted, { ta: 'c', wt: S.gloss.wt, lh: S.gloss.lh }));
       })));
-      if (c.trans[a - 1]) out.push(tx(c.trans[a - 1], 15, L.text, { lh: 22, rtl: c.tr.dir === 'rtl' }));
+      if (c.trans[a - 1]) out.push(tx(c.trans[a - 1], S.trans.z!, S.trans.c ?? L.text, { wt: S.trans.wt, lh: S.trans.lh, ta: 'c', rtl: c.tr.dir === 'rtl' }));
     }
-    out.push(tx(`${lt('learn.wbwCredit')} · ${c.tr.name}`, 12, L.muted));
+    out.push(tx(`${lt('learn.wbwCredit')} · ${c.tr.name}`, S.credit.z!, S.credit.c ?? L.muted, { wt: S.credit.wt, ta: 'c' }));
     return out;
   }
 
   async function drillNodes(d: DrillRun, tp: Taps, L: Look): Promise<{ body: N[]; dock: N | null }> {
-    const c = d.c, sf = safe();
-    const head = row({ gap: 10 }, row({ grow: 1, h: 14, r: 7, bg: alpha(L.text, 0.12), clip: true, al: 's' }, row({ h: 14, r: 7, pw: Math.max(0.04, d.progress), g: { a: 180, s: [[0, '#ff7bdc5f'], [1, GREEN]] } })),
-      await lampRowN(lamps().n));
+    const c = d.c, sf = safe(), S = sty();
+    const head = row({ gap: 10 }, row({ grow: 1, h: S.barH, r: S.bar.r, bg: S.bar.bg, clip: true, al: 's' }, row({ h: S.barH, r: S.bar.r, pw: Math.max(0.04, d.progress), g: S.fill.g, bg: S.fill.g ? undefined : S.fill.bg })),
+      d.usesLamps ? await lampRowN(lamps().n) : null);
     if (d.resting) return { body: [head, ...(await restNodes({ k: 'rest', resume: () => d.resume(), review: (x) => { location.hash = `#/learn/${x}/review`; } }, tp, L))], dock: null };
     if (d.looking) {
       return {
         body: [head, tx(lt('learn.fixTitle'), 22, L.text, { wt: 900 }), tx(lt('learn.fixSub'), 14, L.muted),
-          row({ wrap: true, rtl: true, gap: 8 }, ...d.slips.map(([a, i]) => colN({ p: [8, 12, 8, 12], r: 14, gap: 2, al: 'c', bg: L.card, bd: [1.5, L.line], edge: [3, L.line], fit: true, tap: tp.on(() => void c.sayWord(a, i)), label: c.words[a - 1][i] },
+          row({ wrap: true, rtl: true, gap: 8 }, ...d.slips.map(([a, i]) => colN({ ...S.fixw, gap: 2, al: 'c', fit: true, tap: tp.on(() => void c.sayWord(a, i)), label: c.words[a - 1][i] },
             tx(c.words[a - 1][i], 28, L.text, { f: 'q', wt: 400, lh: 52, rtl: true }), tx(c.meaningOf(a, i).trim() || '·', 12, L.muted, { wt: 700, ta: 'c' }), tx(c.refOf(a), 11, L.muted, { wt: 800 }))))],
-        dock: colN({ p: [14, 16, 14 + sf.b, 16], bg: L.bg }, btn(lt('learn.fixGo'), tp.on(() => d.finish()), GREEN, GREEN_E)),
+        dock: colN({ p: [14, 16, 14 + sf.b, 16], bg: L.bg }, prim(S, lt('learn.fixGo'), tp.on(() => d.finish()))),
       };
     }
     const card = d.card;
     if (!card) return { body: [head], dock: null };
     const right = d.rightOpt();
     const opt = (label: string, k: number) => {
-      const st = d.answered ? (k === right ? 'ok' : k === d.chosen ? 'bad' : '') : '';
-      const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, L.card, 0.12), RED_E] : st === 'ok' ? [GREEN, mix(GREEN, L.card, 0.14), GREEN_E] : [alpha(L.text, 0.15), L.card, L.text];
-      return colN({ p: [10, 16, 10, 16], r: 16, bd: [2, line], edge: [3, line], bg: fill, minH: 56, jc: 'c', al: 'c', tap: d.answered ? undefined : tp.on(() => d.choose(k)), label, k: `o${d.n}:${k}` },
-        arText(label, true, 26, ink));
+      const st = d.answered ? (k === right ? ' right' : k === d.chosen ? ' wrong' : '') : '';
+      const o = S.opt(st);
+      return colN({ ...o.b, minH: 56, jc: 'c', al: 'c', tap: d.answered ? undefined : tp.on(() => d.choose(k)), label, k: `o${d.n}:${k}` },
+        arText(label, true, o.t.z!, o.t.c ?? L.text));
     };
     const body: N[] = [head];
     if (card.k === 'mean') {
-      body.push(tx(lt('learn.qMeans'), 20, L.text, { wt: 900 }), tx(`“${c.meaningOf(card.a, card.i)}”`, 18, L.accent, { wt: 800 }),
+      body.push(tx(lt('learn.qMeans'), S.q.z!, S.q.c ?? L.text, { wt: S.q.wt, ta: 'c' }), tx(`“${c.meaningOf(card.a, card.i)}”`, S.meant.z!, S.meant.c ?? L.accent, { wt: S.meant.wt, ta: 'c' }),
         colN({ gap: 10 }, ...card.opts.map(([a, i], k) => opt(c.words[a - 1][i], k))));
     } else if (card.k === 'next' || card.k === 'fill') {
       const ws = c.words[card.a - 1];
       const filled = d.answered;
       const line = ws.flatMap((w, i): N[] => i === card.i
-        ? [colN({ p: [2, 8, 2, 8], r: 10, minH: 46, w: filled ? undefined : 70, fit: filled, bd: [2, filled ? (d.ok ? GREEN : RED) : alpha(L.text, 0.3)], bg: filled ? alpha(d.ok ? GREEN : RED, 0.1) : undefined, jc: 'c' },
-          filled ? tx(w, 26, L.text, { f: 'q', wt: 400, lh: 48, rtl: true }) : null)]
-        : card.k === 'next' && i > card.i ? [] : [tx(w, 26, L.text, { f: 'q', wt: 400, lh: 48, rtl: true })]);
-      if (card.k === 'next') line.push(tx('…', 26, L.muted));
-      body.push(tx(lt(card.k === 'next' ? 'learn.qNext' : 'learn.qFill'), 20, L.text, { wt: 900 }), tx(c.refOf(card.a), 13, L.muted, { wt: 800 }),
-        row({ wrap: true, rtl: true, gap: 6, al: 'c' }, ...line),
+        ? [colN({ minH: 46, w: filled ? undefined : S.line.z! * 2.4, fit: filled, jc: 'e', r: S.blank.r },
+          filled ? tx(w, S.line.z!, d.ok ? S.good : S.bad, { f: 'q', wt: 400, lh: S.line.lh, rtl: true }) : null,
+          colN({ h: 3, r: 2, bg: filled ? (d.ok ? S.good : S.bad) : L.accent }))]
+        : card.k === 'next' && i > card.i ? [] : [tx(w, S.line.z!, L.text, { f: 'q', wt: 400, lh: S.line.lh, rtl: true })]);
+      if (card.k === 'next') line.push(tx('…', S.line.z!, L.muted));
+      body.push(tx(lt(card.k === 'next' ? 'learn.qNext' : 'learn.qFill'), S.q.z!, S.q.c ?? L.text, { wt: S.q.wt, ta: 'c' }), tx(c.refOf(card.a), S.ref.z!, S.ref.c ?? L.muted, { wt: S.ref.wt, ls: S.ref.ls, ta: 'c' }),
+        row({ wrap: true, rtl: true, gap: 6, al: 'e', jc: 'c' }, ...line),
         colN({ gap: 10 }, ...card.opts.map((w, k) => opt(w, k))));
     } else {
-      const piece = (i: number, tap?: string, st = '') => colN({ p: [8, 12, 8, 12], r: 14, fit: true, bd: [2, st === 'ok' ? GREEN : st === 'bad' ? RED : alpha(L.text, 0.15)], edge: [2, st === 'ok' ? GREEN : st === 'bad' ? RED : alpha(L.text, 0.15)],
-        bg: st ? mix(st === 'ok' ? GREEN : RED, L.card, 0.12) : L.card, tap, label: card.pieces[i].text, k: `pc${d.n}:${i}` },
-      arText(card.pieces[i].text, true, 22, L.text));
+      const piece = (i: number, tap?: string, st = '') => {
+        const o = S.piece(st === 'ok' ? ' right' : st === 'bad' ? ' wrong' : '');
+        return colN({ ...o.b, tap, label: card.pieces[i].text, k: `pc${d.n}:${i}` }, arText(card.pieces[i].text, true, o.t.z!, o.t.c ?? L.text));
+      };
       const slots = d.answered
         ? (d.ok ? d.placedAt.map((i) => piece(i, undefined, 'ok')) : card.pieces.map((_, i) => piece(i, undefined, d.placedAt[i] === i ? 'ok' : 'bad')))
         : d.placed.map((i, k) => piece(i, tp.on(() => d.unplace(k))));
-      body.push(tx(lt(card.ayat ? 'learn.qOrder' : 'learn.qOrderParts'), 20, L.text, { wt: 900 }),
-        colN({ gap: 8, minH: 70, p: [8, 8, 8, 8], r: 14, bd: [2, alpha(L.text, 0.12)] }, ...slots),
+      body.push(tx(lt(card.ayat ? 'learn.qOrder' : 'learn.qOrderParts'), S.q.z!, S.q.c ?? L.text, { wt: S.q.wt, ta: 'c' }),
+        colN({ ...S.slots, gap: 8, minH: S.slotsH }, ...slots),
         ...(d.answered ? [] : [colN({ gap: 8 }, ...d.mix.filter((i) => !d.placed.includes(i)).map((i) => piece(i, tp.on(() => d.place(i)))))]));
     }
     let dock: N;
     if (d.answered) {
-      const ink = d.ok ? GREEN_E : RED_E;
+      const ink = d.ok ? S.good : S.bad, fB = S.foot(d.ok), vT = S.verdict(d.ok), cB = S.cont(d.ok);
       const goods = ['learn.good1', 'learn.good2', 'learn.good3'] as const;
       const ans = !d.ok && card.k !== 'order' ? c.words[card.a - 1][card.i] : '';
       const mean = ans && card.k !== 'order' && card.k !== 'mean' ? c.meaningOf(card.a, card.i).trim() : '';
-      dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(d.ok ? GREEN : RED, L.bg, d.ok ? 0.18 : 0.15), k: `v${d.n}` },
-        row({ gap: 10 },
-          m.figure ? tp.actor('lk-coach', m.figure, 52, 64) : null,
-          colN({ grow: 1, gap: 4 },
-            tx(lt(d.ok ? goods[d.right % 3] : 'learn.notQuite'), 20, ink, { wt: 900 }),
-            card.k === 'order' && !d.ok ? tx(lt('learn.rightOrder'), 15, L.text) : null,
-            ans ? row({ gap: 6, wrap: true }, tx(lt('learn.answerIs'), 15, L.text), tx(ans, 24, L.text, { f: 'q', wt: 400, lh: 44, rtl: true }), mean ? tx(`“${mean}”`, 14, L.muted) : null) : null)),
-        btn(lt('learn.continue'), tp.on(() => d.next()), d.ok ? GREEN : RED, d.ok ? GREEN_E : RED_E));
+      // the web's .lk-foot: a rounded box at the bottom of the card, in the verdict's colour
+      // the verdict and Continue side by side, as the web's flex row; Continue is at least 140 wide (.lk-continue)
+      const fT = cssText(`lk-foot show ${d.ok ? 'good' : 'bad'}`, LK), ansT = cssText('span:lk-ar', [...LK, `lk-foot show ${d.ok ? 'good' : 'bad'}`, 'lk-verdict', 'lk-answer']);
+      const cMin = parseFloat(cssVal('button:primary lk-continue', [...LK, `lk-foot show ${d.ok ? 'good' : 'bad'}`], 'min-width')) || 140;
+      dock = colN({ p: [0, 12, 8 + sf.b, 12], k: `v${d.n}` }, row({ ...fB, op: undefined, gap: fB.gap ?? 10, al: 'c' },
+        m.figure ? tp.actor('lk-coach', m.figure, 52, 64) : null,
+        colN({ grow: 1, gap: 2 },
+          tx(lt(d.ok ? goods[d.right % 3] : 'learn.notQuite'), vT.z!, ink, { wt: vT.wt }),
+          card.k === 'order' && !d.ok ? tx(lt('learn.rightOrder'), fT.z!, fT.c ?? ink) : null,
+          ans ? row({ gap: 6, wrap: true, al: 'c' }, tx(lt('learn.answerIs'), fT.z!, fT.c ?? ink), tx(ans, ansT.z || 26, fT.c ?? ink, { f: 'q', wt: 400, lh: Math.round((ansT.z || 26) * 1.7), rtl: true }), mean ? tx(`“${mean}”`, fT.z!, fT.c ?? ink) : null) : null),
+        colN({ w: cMin }, prim(S, lt('learn.continue'), tp.on(() => d.next()), cB.bg, mix('#ff000000', cB.bg ?? ink, 0.25)))));
       if (m.figure) setTimeout(() => {
         const a = scr.actor('lk-coach');
         if (!a) return;
@@ -245,7 +293,7 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
       }, 260);
     } else if (card.k === 'order') {
       const ok = d.placed.length === card.pieces.length;
-      dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: L.bg }, ok ? btn(lt('learn.check'), tp.on(() => d.check()), GREEN, GREEN_E) : btn(lt('learn.check'), undefined, alpha(L.text, 0.12), '#00000000', L.muted));
+      dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: L.bg, op: ok ? undefined : 0.5 }, prim(S, lt('learn.check'), ok ? tp.on(() => d.check()) : undefined));
     } else dock = colN({ h: sf.b });
     return { body, dock };
   }
@@ -253,17 +301,26 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
   async function restNodes(e: Extract<End, { k: 'rest' }>, tp: Taps, L: Look): Promise<N[]> {
     const { n } = lamps();
     const s = earnTarget() ?? null;
-    const big = await svgArt(n > 0 ? 'lamp-on' : 'lamp-off', lampInner(n > 0), 56, 70, '#ff000000', '0 0 24 30');
+    // The web's lamps-out panel (learn.css .lamp-out, .lamp-btn go / recite / review / refill / ghost), the lamp drawn by its own art.
+    const O = [...LS, `lamp-out${n > 0 ? ' lit' : ''}`];
+    const artB = cssBox('lamp-out-art', O), artZ = cssSize('lamp-out-art', O);
+    const art = await drawn(`lamp-out:${n > 0}`, () => { const w = document.createElement('div'); w.className = `lamp-out${n > 0 ? ' lit' : ''}`; w.style.display = 'contents'; const i = document.createElement('div'); i.className = 'lamp-out-art'; i.style.cssText = 'background:none;width:64px;height:64px'; i.append(lampArt(64)); w.append(i); return w; }, 64, 64);
+    const hT = cssText('h2:', O), pT = cssText('p:muted', O), wT = cssText('p:lamp-wait', [...O, 'lamp-ways']);
+    const lb = (cls: string, label: string, tap: string | undefined) => {
+      const W = cls === 'review' || cls === 'ghost' ? [...O, 'lamp-ways', 'lamp-earn'] : cls.startsWith('refill') ? [...O, 'lamp-ways'] : O;
+      const b = cssBox(`button:lamp-btn ${cls}`, W), t = cssText(`button:lamp-btn ${cls}`, W);
+      return row({ ...b, jc: 'c', al: 'c', minH: cssSize(`button:lamp-btn ${cls}`, W).minH || 50, tap, label }, tx(label, t.z!, t.c ?? WHITE, { wt: t.wt, ta: 'c' }));
+    };
     return [
-      colN({ al: 'c', p: [16, 0, 0, 0] }, img(big, 56, 70)),
-      tx(lt('learn.lampsOutTitle'), 22, L.text, { wt: 900, ta: 'c' }),
-      tx(lt('learn.lampsOutSub'), 14, L.muted, { ta: 'c' }),
-      n > 0 ? btn(lt('learn.lampsGo'), tp.on(e.resume), GREEN, GREEN_E) : null,
-      e.recite ? btn(lt('learn.lampsRecite'), tp.on(e.recite), BLUE, BLUE_E) : null,
-      tx(n >= LAMPS ? lt('learn.lampsFull') : lt('learn.lampsNext', { t: untilNext() }), 15, L.text, { ta: 'c', wt: 800 }),
-      s && meta ? ghost(L, lt('learn.lampsEarn', { name: surahName(meta[s - 1]) }), tp.on(() => e.review(s))) : null,
-      ghost(L, lt('learn.lampsEarnPages'), tp.on(() => { location.hash = '#/learn/pages'; })),
-      n >= LAMPS ? null : ghost(L, lt('learn.lampsRefill', { n: REFILL_PRICE }), tp.on(() => {
+      colN({ al: 'c' }, colN({ ...artB, w: artZ.w || 104, h: artZ.h || 104, r: (artZ.w || 104) / 2, jc: 'c', al: 'c' }, img(art, 64))),
+      tx(lt('learn.lampsOutTitle'), hT.z!, hT.c ?? L.text, { wt: hT.wt, ta: 'c' }),
+      tx(lt('learn.lampsOutSub'), pT.z!, pT.c ?? L.muted, { ta: 'c', lh: pT.lh }),
+      n > 0 ? lb('go', lt('learn.lampsGo'), tp.on(e.resume)) : null,
+      e.recite ? lb('recite', lt('learn.lampsRecite'), tp.on(e.recite)) : null,
+      tx(n >= LAMPS ? lt('learn.lampsFull') : lt('learn.lampsNext', { t: untilNext() }), wT.z!, wT.c ?? L.muted, { ta: 'c', wt: wT.wt }),
+      s && meta ? lb('review', lt('learn.lampsEarn', { name: surahName(meta[s - 1]) }), tp.on(() => e.review(s))) : null,
+      lb('ghost', lt('learn.lampsEarnPages'), tp.on(() => { location.hash = '#/learn/pages'; })),
+      lb(n >= LAMPS ? 'refill short' : 'refill', lt('learn.lampsRefill', { n: REFILL_PRICE }), n >= LAMPS ? undefined : tp.on(() => {
         if (!refillLamps()) { toast(lt('learn.lampsNoLight', { n: REFILL_PRICE })); return; }
         sfx.pop(4); toast(lt('learn.lampsRefilled')); e.resume();
       })),
@@ -275,26 +332,49 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
     const sf = safe(), W = innerWidth;
     const b = m.badge();
     const [backK, badgeK] = await Promise.all([iconArt('back', 22, L.text),
-      drawn(`hzl:${m.s}:${b.tier}:${b.state}`, () => hifzBadge(m.s, b.tier, 40, b.state), 44, 44)]);
+      drawn(`hzl:${m.s}:${b.tier}:${b.state}`, () => hifzBadge(m.s, b.tier, 52, b.state), 56, 56)]);
     const phases = m.phases(), cur = m.cur();
-    const top = colN({ id: 'lsTop', bg: L.bg, p: [sf.t + 6, 10, 6, 10], gap: 4 },
-      row({ gap: 6 },
-        colN({ w: 42, h: 42, r: 21, jc: 'c', al: 'c', tap: tp.on(() => { location.hash = m.back; }), label: m.backLabel }, img(backK, 22)),
-        colN({ grow: 1, gap: 0 }, tx(m.title, 19, L.text, { wt: 900, ln: 1 }), tx(m.ref(), 13, L.muted, { wt: 800, ln: 1, rtl: false })),
-        colN({ w: 42, h: 42, r: 21, jc: 'c', al: 'c', tap: tp.on(openMore), label: lt('learn.lessonOpts') }, tx('⋯', 24, L.text, { wt: 900 })),
-        colN({ w: 44, h: 44, tap: tp.on(() => { haptic(6); toast(lt('learn.hzTip', { name: m.title })); }), label: lt('learn.hzTip', { name: m.title }) }, img(badgeK, 44))),
-      m.end() ? null : row({ gap: 8, p: [0, 6, 2, 6] },
-        tx(m.goal(), 13, L.muted, { wt: 800, grow: 1, ln: 1 }),
-        cur >= 0 ? tx(phases[cur], 13, L.accent, { wt: 900 }) : null),
-      !m.end() && phases.length ? row({ gap: 4, p: [0, 6, 0, 6] }, ...phases.map((_, i) => colN({ grow: 1, h: 5, r: 3, bg: i === cur ? L.accent : i < cur ? alpha(L.accent, 0.45) : alpha(L.text, 0.12) }))) : null);
+    // Header and phase bar as the web's .ls-head / .ls-phase (learn.css).
+    const H = [...LS, 'ls-head'], P = [...LS, 'p:ls-phase'];
+    const hd = cssBox('ls-head', LS), ttl = cssText('h1:', [...H, 'ls-title']), rf = cssText('p:ls-ref', [...H, 'ls-title']);
+    const ib = cssSize('button:icon-btn', H), ibB = cssBox('button:icon-btn', H), bz = cssSize('button:ls-badge', H).w || 56;
+    const mo = cssText('button:icon-btn ls-more-btn', H);
+    const goalT = cssText('span:ls-goal', P), nowT = cssText('span:ls-ph-now', P);
+    const phZ = cssSize('ls-phases', P), seg = (k: string) => cssBox(`span:${k}`, [...P, 'ls-phases']);
+    const segH = cssSize('span:', [...P, 'ls-phases']).h || 6;
+    const top = colN({ id: 'lsTop', bg: L.bg, p: [sf.t + (hd.p?.[0] ?? 10), 10, 6, 10], gap: 4 },
+      row({ gap: hd.gap ?? 8, al: 'c' },
+        colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', tap: tp.on(() => { location.hash = m.back; }), label: m.backLabel }, img(backK, 22)),
+        colN({ grow: 1, gap: 0, al: 'c' }, tx(m.title, ttl.z!, ttl.c ?? L.text, { wt: ttl.wt, ln: 1, ta: 'c' }), tx(m.ref(), rf.z!, rf.c ?? L.muted, { wt: rf.wt, ln: 1, rtl: false, ta: 'c' })),
+        colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', tap: tp.on(openMore), label: lt('learn.lessonOpts') }, tx('⋯', mo.z || 22, mo.c ?? L.text, { wt: mo.wt || 900 })),
+        colN({ w: bz, h: bz, jc: 'c', al: 'c', tap: tp.on(() => { haptic(6); toast(lt('learn.hzTip', { name: m.title })); }), label: lt('learn.hzTip', { name: m.title }) }, img(badgeK, bz))),
+      m.end() ? null : row({ gap: 0, jc: 'c', p: [6, 6, 0, 6] },
+        tx(m.goal(), goalT.z!, goalT.c ?? L.text, { wt: goalT.wt, ln: 1 }),
+        cur >= 0 ? tx(` · ${phases[cur]}`, nowT.z!, nowT.c ?? L.accent, { wt: nowT.wt }) : null),
+      !m.end() && phases.length ? row({ jc: 'c', p: [2, 0, 4, 0] }, row({ gap: phZ.gap || 5, w: Math.min(innerWidth - 32, 300) }, ...phases.map((_, i) => {
+        const b = seg(i === cur ? 'on' : i < cur ? 'past' : '');
+        return colN({ grow: 1, h: segH, r: b.r, bg: b.bg, sh: b.sh });
+      }))) : null);
 
+    // The web's .ls-tools row (play, speed, repeats), under the text and under the exercises alike.
+    const toolsRow = async (): Promise<N | null> => {
+      if (!TOOLS.has(m.phase())) return null;
+      const playK = await iconArt(m.playing() ? 'pause' : 'play', 24, cssText('button:ls-play', [...LS, 'ls-tools']).c ?? WHITE);
+      const TL = [...LS, 'ls-tools'], pl = cssBox('button:ls-play', TL), plZ = cssSize('button:ls-play', TL), tc = sty().chip('chip', TL);
+      const tchip = (label: string, f: () => void) => row({ ...tc.b, fit: true, al: 'c', minH: tc.z.minH || undefined, tap: tp.on(f), label }, tx(label, tc.t.z!, tc.t.c ?? L.text, { wt: tc.t.wt }));
+      return row({ gap: cssSize('ls-tools', LS).gap || 8, jc: 'c', al: 'c', p: [8, 0, 0, 0] },
+      colN({ abs: [0, 0, null, 0], h: 1, bg: cssBox('ls-tools', LS).bd?.[1] ?? L.line }),
+      colN({ ...pl, w: plZ.w || 48, h: plZ.h || 48, jc: 'c', al: 'c', tap: tp.on(() => m.play()), label: lt(m.playing() ? 'learn.pause' : 'learn.listen') }, img(playK, 24)),
+      tchip(m.speed(), () => m.cycleSpeed()), tchip(m.reps(), () => m.cycleReps()));
+    };
     const end = m.end();
     if (end) {
       let kids: N[];
       if (end.k === 'rest') kids = await restNodes(end, tp, L);
       else {
         const badge = end.k === 'done' ? await drawn(`hzd:${m.s}:${end.tier}:${end.state}`, () => hifzBadge(m.s, end.tier, 132, end.state), 136, 136) : '';
-        kids = [badge ? colN({ al: 'c' }, img(badge, 136)) : null, tx(end.title, 24, L.text, { wt: 900, ta: 'c' }), tx(end.sub, 15, L.muted, { ta: 'c', lh: 21 }),
+        const dH = cssText('h2:', [...LS, 'ls-done']), dP = cssText('p:', [...LS, 'ls-done']);
+        kids = [badge ? colN({ al: 'c' }, img(badge, 136)) : null, tx(end.title, dH.z!, dH.c ?? L.text, { wt: dH.wt, ta: 'c' }), tx(end.sub, dP.z!, dP.c ?? L.muted, { ta: 'c', lh: dP.lh }),
           ...end.acts.map((a) => actN(a, tp, L))].filter(Boolean) as N[];
       }
       return { top, body: colN({ p: [24, 20, 40 + sf.b, 20], gap: 14, al: 'x' }, ...kids), bg: L.bg };
@@ -302,41 +382,40 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
 
     const kind = m.kind();
     if (kind === 'meaning') {
-      return { top, body: colN({ p: [12, 16, 40, 16], gap: 12 }, ...meaningNodes(m.ctx(), tp, L)), bg: L.bg,
+      return { top, body: colN({ p: [12, 18, 40, 18], gap: cssSize('lk lk-meaning', LT).gap || 10 }, ...meaningNodes(m.ctx(), tp, L)), bg: L.bg,
         dock: colN({ id: 'lsDock', p: [12, 16, 12 + sf.b, 16], bg: L.bg, gap: 8 }, ...m.acts().map((a) => actN(a, tp, L))) };
     }
     if (kind) {
       const d = await drillNodes(kind, tp, L);
       const skip = m.acts().map((a) => actN(a, tp, L)).filter(Boolean) as N[];
-      return { top, body: colN({ p: [12, 16, 40, 16], gap: 14 }, ...d.body, ...(kind.answered ? [] : skip)), bg: L.bg, dock: d.dock ?? undefined };
+      const tl = !kind.answered && !kind.resting && !kind.looking ? await toolsRow() : null;
+      const dock = tl ? colN({ p: [0, 16, 10 + sf.b, 16], gap: 8, bg: L.bg }, ...(kind.card?.k === 'order' && d.dock ? [colN({ p: [10, 0, 0, 0] }, ...(d.dock.kids ?? []))] : []), tl) : d.dock ?? undefined;
+      return { top, body: colN({ p: [12, 16, 40, 16], gap: 14 }, ...d.body, ...(kind.answered ? [] : skip)), bg: L.bg, dock };
     }
 
     const ph = m.phase(), [a0, a1] = m.range();
     const pop = m.pop();
-    const [playK] = await Promise.all([iconArt(m.playing() ? 'pause' : 'play', 24, L.ink)]);
-    const tools = TOOLS.has(ph) ? row({ gap: 8, jc: 'c' },
-      colN({ w: 48, h: 48, r: 24, jc: 'c', al: 'c', bg: L.accent, edge: [3, mix('#ff000000', L.accent, 0.25)], tap: tp.on(() => m.play()), label: lt(m.playing() ? 'learn.pause' : 'learn.listen') }, img(playK, 24)),
-      row({ p: [8, 14, 8, 14], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => m.cycleSpeed()), label: m.speed() }, tx(m.speed(), 14, L.text, { wt: 800 })),
-      row({ p: [8, 14, 8, 14], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => m.cycleReps()), label: m.reps() }, tx(m.reps(), 14, L.text, { wt: 800 }))) : null;
-    const status = m.status();
+    const status = m.status(), rf0 = cssText('p:ls-ref', [...LS, 'ls-head', 'ls-title']);
     const page = usePage();
     const transOn = m.meaningOn() && TRANS.has(ph);
     const trs: N[] = [];
-    if (page && transOn) for (let a = a0; a <= a1; a++) if (m.trans[a - 1]) trs.push(tx(`${a}. ${m.trans[a - 1]}`, 13, L.muted, { lh: 18, ln: 2, rtl: m.tr.dir === 'rtl' }));
+    const trT = cssText('p:ls-tr', [...LS, 'ls-trs']), stT = cssText('p:ls-status', [...LS, 'ls-main']);
+    const popB = cssBox('ls-pop', [...LS, 'ls-main']), popAr = cssText('ls-pop-ar', [...LS, 'ls-main', 'ls-pop']), popEn = cssText('ls-pop-en', [...LS, 'ls-main', 'ls-pop']);
+    if (page && transOn) for (let a = a0; a <= a1; a++) if (m.trans[a - 1]) trs.push(tx(`${a}. ${m.trans[a - 1]}`, trT.z!, trT.c ?? L.muted, { lh: trT.lh, ln: 2, ta: 'c', rtl: m.tr.dir === 'rtl' }));
     const dock = colN({ id: 'lsDock', p: [10, 16, 10 + sf.b, 16], gap: 8, bg: L.bg },
       colN({ h: 1, bg: L.line, abs: [0, 0, null, 0] }),
-      pop ? row({ p: [10, 12, 10, 12], r: 14, gap: 10, bg: L.card, bd: [1.5, L.line] },
-        tx(pop.ar, 26, L.text, { f: 'q', wt: 400, lh: 46, rtl: true }), colN({ grow: 1, gap: 2 }, tx(pop.mean, 15, L.text, { wt: 800 }), tx(pop.ref, 11, L.muted))) : null,
+      pop ? colN({ ...popB, op: undefined, gap: 2, al: 'c', self: 'c', fit: true },
+        tx(pop.ar, popAr.z!, popAr.c ?? L.text, { f: 'q', wt: 400, lh: popAr.lh, rtl: true }), tx(pop.mean, popEn.z!, popEn.c ?? L.text, { wt: popEn.wt, ta: 'c' }), tx(pop.ref, rf0.z!, rf0.c ?? L.muted, { ta: 'c' })) : null,
       ...trs.slice(0, 2),
-      status ? tx(status, 14, L.accent, { wt: 900, ta: 'c' }) : null,
+      status ? tx(status, stT.z!, stT.c ?? L.muted, { wt: stT.wt, ta: 'c' }) : null,
       ...m.acts().map((a) => actN(a, tp, L)),
-      tools);
+      await toolsRow());
     if (page) return { top, body: colN({ h: 40 }), dock, bg: L.bg };
     // The ayat ay by ayah, word by word in their states.
-    const blocks: N[] = [];
+    const blocks: N[] = [], trA = cssText('p:ls-tr', [...LS, 'ls-main', 'ls-text']);
     for (let a = a0; a <= a1; a++) {
       blocks.push(row({ wrap: true, rtl: true, gap: 2, jc: 's' }, ...m.words[a - 1].map((w, i) => wordBox(w, m.state(a, i), L, tp.on(() => m.tap(a, i))))));
-      if (transOn && m.trans[a - 1]) blocks.push(tx(`${a}. ${m.trans[a - 1]}`, 15, L.muted, { lh: 22, rtl: m.tr.dir === 'rtl' }));
+      if (transOn && m.trans[a - 1]) blocks.push(tx(`${a}. ${m.trans[a - 1]}`, trA.z!, trA.c ?? L.muted, { lh: trA.lh, rtl: m.tr.dir === 'rtl' }));
     }
     return { top, body: colN({ p: [12, 16, 40, 16], gap: 12, w: W }, ...blocks), dock, bg: L.bg };
   }, ['lamps-changed', 'theme-changed']);

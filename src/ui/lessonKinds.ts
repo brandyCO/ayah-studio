@@ -367,6 +367,8 @@ export class DrillRun {
   resting = false; looking = false;
   readonly slips: [number, number][] = [];
   private retried = new Set<Card>();
+  /** a new lesson's run: wrong answers dim the lamps (the lamp row shows beside the bar) */
+  get usesLamps(): boolean { return !!this.lamps; }
   constructor(readonly c: KindCtx, private done: (missed: number) => void, private lamps: { wrong(): number } | null, private changed: () => void) {
     this.cards = buildCards(c);
     this.queue = this.cards.slice();
