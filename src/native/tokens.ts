@@ -10,7 +10,7 @@
 import type { N, Grad } from './nativeUi';
 
 type Box = Pick<N, 'bg' | 'g' | 'r' | 'p' | 'bd' | 'edge' | 'sh' | 'op' | 'gap' | 'minH'>;
-type Txt = Pick<N, 'z' | 'wt' | 'c' | 'ls' | 'lh'>;
+type Txt = Pick<N, 'z' | 'wt' | 'c' | 'ls' | 'lh' | 'f'>;
 
 /** css colour → #aarrggbb ('' when transparent) */
 export function argb(v: string): string {
@@ -165,6 +165,8 @@ export function cssText(cls: string, within: string[] = []): Txt {
   if (hit) return hit;
   const t = probe(cls, within, (cs) => {
     const o: Txt = { z: px(cs.fontSize), wt: parseInt(cs.fontWeight) || 400, c: argb(cs.color) || undefined };
+    const ff = cs.fontFamily.trim().toLowerCase();
+    if (/^(system-ui|-apple-system|blinkmacsystemfont)/.test(ff)) o.f = 's'; else if (ff.startsWith('nunito')) o.f = 'ui';
     const ls = px(cs.letterSpacing); if (ls) o.ls = ls;
     const lh = px(cs.lineHeight); if (lh) o.lh = lh;
     return o;

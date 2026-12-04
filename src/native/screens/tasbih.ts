@@ -63,13 +63,26 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     photoKey = key;
     scr.paint();
   };
+  // A tap's motion, as the web's: the stroke paints in over STROKE_MS (the cover sent a few times a second while it
+  // moves) and the ring's fill eases to its new length over .25 s (.tb-fill's transition).
+  let ringFrom = 0, ringTo = 0, ringT0 = 0, loopT = 0;
+  const ringNow = () => { const p = Math.min(1, (performance.now() - ringT0) / 250); return ringFrom + (ringTo - ringFrom) * (1 - (1 - p) ** 3); };
+  const motion = () => {
+    clearTimeout(loopT);
+    const t0 = performance.now();
+    const step = () => {
+      const el = performance.now() - t0;
+      if (pic) sendCover(); else scr.paint();
+      if (el < STROKE_MS + 60) loopT = window.setTimeout(step, 80);
+    };
+    loopT = window.setTimeout(step, 40);
+  };
   const setPic = (tap: boolean) => {
     if (!pic) return;
     pic.set(id, count(), target(), tap);
     void sendPhoto();
     clearTimeout(sendT);
     sendCover();
-    if (tap) sendT = window.setTimeout(sendCover, STROKE_MS + 40);
   };
   const togglePic = (on: boolean) => {
     setPicOn(on);
@@ -84,6 +97,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     haptic(before + 1 === target() ? 30 : 8);
     void import('../../ui/sfx').then((m) => m.sfx.bead(before + 1 === target()));
     setPic(true);
+    motion();
     scr.paint();
   };
 
@@ -97,7 +111,9 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const halo: Partial<N> = pic ? { sh: [0, 14, L.bg] } : {};
     const W = innerWidth, H = innerHeight, sf = safe();
     const size = Math.min(W * 0.78, 300);
-    const R = 104, C = 2 * Math.PI * R, q = Math.round((laps / goal) * 120);
+    const want = laps / goal;
+    if (Math.abs(want - ringTo) > 1e-6) { ringFrom = ringT0 ? ringNow() : want; ringTo = want; ringT0 = performance.now(); }
+    const R = 104, C = 2 * Math.PI * R, q = Math.round(ringNow() * 120);
     const ringK = await svgArt(`tbring:${q}:${L.line}`, `<circle cx="120" cy="120" r="${R}" fill="none" stroke="${'#' + L.line.slice(3)}" stroke-width="8"/>`
       + (q ? `<circle cx="120" cy="120" r="${R}" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - q / 120)}" transform="rotate(-90 120 120)"/>` : ''),
     size, size, L.accent, '0 0 240 240');
@@ -126,11 +142,11 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const btn = colN({ w: size, h: size, r: size / 2, sh: bb.sh, bd: met ? [1, L.accent] : [1, L.line], jc: 'c', al: 'c', gap: 6, tap: tp.on(tapCount), label: t('tb.count') },
       colN({ abs: [0, 0, 0, 0] }, img(faceK, size)),
       colN({ abs: [0, 0, 0, 0] }, img(ringK, size)),
-      tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, ta: 'c', ...halo }),
-      tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), ofT.z!, ofT.c ?? L.muted, { wt: ofT.wt, ta: 'c', ...halo }));
+      tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, f: numT.f, ta: 'c', ...halo }),
+      tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), ofT.z!, ofT.c ?? L.muted, { wt: ofT.wt, f: ofT.f, ta: 'c', ...halo }));
     const TP = [...TB, 'tb-top'], ib = cssSize('button:icon-btn', TP), ibB = cssBox('button:icon-btn', TP), h2 = cssText('h2:', TP);
     const und = cssBox('button:chip', [...TP, 'tb-acts']), undT = cssText('button:chip', [...TP, 'tb-acts']);
-    const top = row({ p: [sf.t + (cssBox('tasbih').p?.[0] ?? 12), 0, 6, 0], gap: 6, al: 'c' },
+    const top = row({ p: [sf.t + (cssBox('tasbih').p?.[0] ?? 12), 0, 0, 0], gap: 6, al: 'c' },
       colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', tap: tp.on(close), label: t('common.close') }, img(closeK, 22)),
       tx(t('tb.title'), h2.z!, h2.c ?? L.text, { wt: h2.wt, grow: 1, ta: 'c', ...halo }),
       colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', op: pic ? 1 : 0.55, tap: tp.on(() => togglePic(!pic)), label: t('tb.pic') }, img(picK, 20)),
@@ -143,15 +159,16 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
       colN({ al: 'c', gap: gp },
         top, chips,
         colN({ al: 'c', gap: 0, p: [18 - gp + 10, 0, 0, 0], fit: true },
-          tx(d.ar, Math.min(arT.z || 44, Math.max(30, W * 0.08)), arT.c ?? L.text, { f: 'q', wt: 400, rtl: true, ta: 'c', lh: arT.lh || 64, ...halo }),
-          tx(t(d.key as Key), enT.z!, pic ? L.text : enT.c ?? L.muted, { ta: 'c', wt: enT.wt, ...halo }))),
+          tx(d.ar, arT.z || Math.min(44, Math.max(30, W * 0.08)), arT.c ?? L.text, { f: 'a', wt: 400, rtl: true, ta: 'c', lh: arT.lh || Math.round(1.6 * Math.min(44, Math.max(30, W * 0.08))), ...halo }),
+          tx(t(d.key as Key), enT.z!, pic ? L.text : enT.c ?? L.muted, { ta: 'c', wt: enT.wt, f: enT.f, ...halo }))),
       btn,
-      tx(t('tb.hint'), hiT.z!, pic ? L.text : hiT.c ?? L.muted, { ta: 'c', wt: hiT.wt, ...halo }));
+      // The web's <p> keeps its 1em bottom margin above the dialog's padding.
+      colN({ p: [0, 0, hiT.z ?? 13, 0], al: 'c' }, tx(t('tb.hint'), hiT.z!, pic ? L.text : hiT.c ?? L.muted, { ta: 'c', wt: hiT.wt, f: hiT.f, ...halo })));
     return { body: colN({ w: W, h: H, clip: true }, ...kids, main), bg: L.bg };
   }, ['theme-changed', 'journey-changed']);
 
   function close() {
-    clearTimeout(sendT);
+    clearTimeout(sendT); clearTimeout(loopT);
     pic?.destroy();
     host.remove();
     scr.gone();

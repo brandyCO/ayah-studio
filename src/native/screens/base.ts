@@ -163,7 +163,14 @@ export interface Built {
   fields?: (FieldSpec & { id: string; pad?: number })[];
   top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number;
   /** The body slides in from the end (1) / start (-1) side while the old one leaves (a next step). */ slide?: 1 | -1;
-  /** A character already standing glides to its new place and size over this many ms (it does not jump). */ glide?: number }
+  /** A character already standing glides to its new place and size over this many ms (it does not jump). */ glide?: number;
+  /** How it comes in on its first show (default by its sid, `ENTER`). */ enter?: Enter }
+type Enter = 'push' | 'up' | 'none';
+// As the web: tab screens switch at once (kept screens shown again), a page is pushed in from the side and back out
+// (dialog.fr-page's fr-push, .3s), a sheet-like page rises (sheet-up). Compositor only, on the phone's own clock.
+const ENTER: Record<string, Enter> = { me: 'none', ranks: 'none', goals: 'none', 'learn-path': 'none', 'course-path': 'none', 'course-pick': 'none',
+  'first-screen': 'none', onboard: 'none', 'welcome-back': 'none', tasbih: 'up', ntmail: 'up', ntset: 'up', rkhow: 'up' };
+const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Taps of one tree: each id the phone sends back runs its function. */
 export class Taps {
   private n = 0;
@@ -200,7 +207,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
   let hadFields = false, held = false;
   const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
-  let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '';
+  let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;
   const actors = new Map<string, StageActor & { code?: string }>();
   const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
   async function paint() {
@@ -221,7 +228,15 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       taps = t;
       const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
         grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined };
+      const enter: Enter = entered === null && !reduce() ? (b.enter ?? ENTER[sid] ?? 'push') : 'none';
+      const side = dir() === 'rtl' ? -1 : 1;
+      if (!shown && enter === 'push') s.x = side * innerWidth;
       const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+      if (!shown && entered === null) {
+        entered = enter;
+        if (enter === 'push') void ui().move({ sid, x: 0, ms: 300 }).catch(() => {});
+        else if (enter === 'up') { await ui().move({ sid, y: 24, op: 0, ms: 0 }).catch(() => {}); void ui().move({ sid, y: 0, op: 1, ms: 260 }).catch(() => {}); }
+      }
       shown = true;
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
@@ -290,7 +305,12 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (hadFields) placeFields(sid, {}, []);
       hideActors();
       kitHidden(sid);
-      void ui().gone({ sid }).catch(() => {});
+      // Pushed back out the way it came (or sunk away), then gone.
+      if (shown && (entered === 'push' || entered === 'up') && !reduce()) {
+        const side = dir() === 'rtl' ? -1 : 1;
+        void ui().move(entered === 'push' ? { sid, x: side * innerWidth, ms: 240 } : { sid, y: 24, op: 0, ms: 180 }).catch(() => {});
+        setTimeout(() => void ui().gone({ sid }).catch(() => {}), entered === 'push' ? 250 : 190);
+      } else void ui().gone({ sid }).catch(() => {});
     },
   };
 }
