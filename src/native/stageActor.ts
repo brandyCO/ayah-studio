@@ -81,7 +81,13 @@ function send(scope: string, list: { key: string; part: unknown }[]) { if (list.
 
 // ---------- the actor
 /** The Actor of actor.ts, drawn natively, with its place on the page to follow. */
+/** Inside the flame (the power-up): `m` the gradient map as a 4×5 colour matrix (as Android's ColorMatrix, offsets
+ *  0–255), blended by `k` over `ms`; `front` a PNG (base64) of the flame's base laid over the feet at `fx, fy, fw, fh`
+ *  (box units: the figure is 200 wide), shown at opacity `fop` over `fms`. */
+export interface FireLook { m?: number[]; k?: number; ms?: number; front?: string; fx?: number; fy?: number; fw?: number; fh?: number; fop?: number; fms?: number }
 export interface StageActor extends Actor {
+  /** Lights it from inside a flame (the power-up). */
+  fire(o: FireLook): void;
   /** Puts it on screen where its place is now: `dx` = how far the page is still to slide (CSS px), after `delay` ms over `ms`. */
   show(dx?: number, delay?: number, ms?: number): void;
   /** Its place moved (scrolled, resized). */
@@ -203,6 +209,7 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     clip(r) { clipNow = r ?? undefined; },
     pin(doc, view) { docNow = doc; viewNow = view ?? undefined; },
     see(on) { if (!gone) call('see', { id, on }); },
+    fire(o) { if (!gone) void hasSize.then(() => { if (!gone) call('act', { id, a: 'fire', ...o }); }); },
     show(dx = 0, delay = 0, ms = 0) {
       if (gone) return;
       void start();

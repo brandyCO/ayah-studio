@@ -170,6 +170,41 @@ async function visit(lang, label, act) {
   if (!alive) await launch(lang);
 }
 
+// —— FOCUS=1: only the sideways rows (recent pages, swiped and flung, English and Arabic) and the power-up's frames ——
+if (process.env.FOCUS) {
+  const shot = (name) => writeFileSync(`${OUT}/${name}.png`, execSync('adb exec-out screencap -p', { maxBuffer: 64 << 20 }));
+  const pages = Array.from({ length: 12 }, (_, i) => ({ page: 10 + i * 37, s: 2 + i, a: 1, at: Date.now() - i * 60000 }));
+  for (const lang of ['en', 'ar']) {
+    await launch(lang);
+    await run(`localStorage.setItem('recentPages', ${JSON.stringify(JSON.stringify(pages))}); location.hash = '#/x'; setTimeout(() => { location.hash = '#/'; }, 300)`);
+    await sleep(5000); undialog();
+    shot(`${lang}-hs-0`);
+    const sw = lang === 'ar' ? [200, 900] : [900, 200];
+    for (const y of [560, 640, 720, 800]) { // the row's place, from the top bar, the search box and the heading
+      shq(`adb shell input swipe ${sw[0]} ${y} ${sw[1]} ${y} 400`); await sleep(1500);
+      shot(`${lang}-hs-drag-${y}`);
+      shq(`adb shell input swipe ${sw[0]} ${y} ${sw[1]} ${y} 60`); await sleep(300);
+      shot(`${lang}-hs-fling-${y}-a`); await sleep(1500);
+      shot(`${lang}-hs-fling-${y}-b`);
+    }
+    if (!shq(`adb shell pidof ${PKG}`)) problems.push(`- **${lang}**: the app closed while swiping the recent pages`);
+    const cat = shq(`adb logcat -d -s AndroidRuntime:E DEBUG:F`);
+    if (/FATAL EXCEPTION|Fatal signal/.test(cat)) problems.push(`- **${lang}** crash: ${(/(?:FATAL EXCEPTION|Fatal signal)[\s\S]{0,600}/.exec(cat)?.[0] ?? '').replace(/\s+/g, ' ')}`);
+  }
+  // The power-up: the character lit by the flame and its feet inside it.
+  await launch('en');
+  await run(`location.hash = '#/me'`); await sleep(2500);
+  shq('adb logcat -c');
+  await run(`globalThis.__check.run('moment:powerup')`);
+  for (let i = 0; i < 8; i++) { shot(`powerup-${i}`); await sleep(600); }
+  const cat = shq(`adb logcat -d -s AndroidRuntime:E DEBUG:F`);
+  if (/FATAL EXCEPTION|Fatal signal/.test(cat) || !shq(`adb shell pidof ${PKG}`)) problems.push(`- power-up crash: ${(/(?:FATAL EXCEPTION|Fatal signal)[\s\S]{0,600}/.exec(cat)?.[0] ?? 'app not running').replace(/\s+/g, ' ')}`);
+  for (const e of [...new Set(errs)].slice(0, 8)) problems.push(`- error: ${e}`);
+  writeReport();
+  console.log(readFileSync(`${OUT}/report.md`, 'utf8').split('## Every visit')[0]);
+  process.exit(0);
+}
+
 for (const lang of ['en', 'ar']) {
   await launch(lang);
   for (const r of ROUTES) await visit(lang, r, () => run(`location.hash = '#/${r}'`));

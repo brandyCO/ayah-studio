@@ -212,7 +212,7 @@ export function drawCanvas(w: number, h: number, scale: number, f: (g: CanvasRen
 
 // ---------- the scene
 /** A layer: 0 a picture, 1 a solid colour (`c`, #aarrggbb), 2 a number drawn from a strip of glyphs (picture `i`:
- *  '0'…'9' then '+' side by side, each `gw` CSS px wide, as tall as the layer; `al` 0 start, 1 centre, 2 end; `pre` 1 shows a '+'). Light drawn by the
+ *  '0'…'9' then '+' side by side, each `gw` CSS px wide, as tall as the layer; `al` 0 start, 1 centre, 2 end; `pre` 1 shows a '+', which advances by `pw` CSS px when given, its own width as in text). Light drawn by the
  *  phone itself (no picture to make or hand over, sharp at any size): 3 a radial gradient filling the box (centre
  *  `cx, cy` and radii `rx, ry` as fractions of the box: an ellipse; `st` stops [offset, #aarrggbb]), 4 a linear one
  *  (`an` its CSS angle in degrees, 0 upwards, 90 to the right, over the CSS gradient line; `st`), 5 rays from the
@@ -221,7 +221,7 @@ export function drawCanvas(w: number, h: number, scale: number, f: (g: CanvasRen
  *  Box `x, y, w, h` in CSS px of its parent (the screen for none), pivot `ox, oy` as fractions of the box, `op` its
  *  opacity at rest. */
 export interface NLayer {
-  k: 0 | 1 | 2 | 3 | 4 | 5; i?: number; c?: string; gw?: number; al?: number; pre?: number; v?: number;
+  k: 0 | 1 | 2 | 3 | 4 | 5; i?: number; c?: string; gw?: number; pw?: number; al?: number; pre?: number; v?: number;
   st?: [number, string][]; cx?: number; cy?: number; rx?: number; ry?: number; an?: number; sp?: number; wd?: number;
   x: number; y: number; w: number; h: number; ox: number; oy: number; p: number; op: number;
   /** Masked: kept only where an earlier picture layer `mk` is (drawn at that layer's own place). */

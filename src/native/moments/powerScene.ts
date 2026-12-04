@@ -212,6 +212,36 @@ async function run(c: PowerMoment): Promise<boolean> {
   // Where each character stands, and (pose(): APEX × the stage's height) the top of its leap.
   const spotR = (i: number, up = 0) => ({ x: spotsX[i] - figW / 2 + scrollX, y: foot - figH + scrollY + up * sh, w: figW, h: figH });
   me.forEach((a, i) => a.place(spotR(i)));
+  // Inside the flame, as powerUp.ts: the character lit by the fire's gradient map (dark → deep2 … light → core, the
+  // web's feComponentTransfer table fitted as one colour matrix per channel, 80 % at rest), and the flame's base
+  // closing over the feet in front of it (flatFire.ts staticFlame's ff-front: six bands fading in from the knees).
+  const stops = [P.deep2, P.n3, P.n2, P.hi, P.core].map((hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16)));
+  const gm: number[] = [];
+  for (let ch = 0; ch < 3; ch++) {
+    const ys = stops.map((c) => c[ch]), mx = 0.5, my = ys.reduce((a, b) => a + b, 0) / 5;
+    let cov = 0, vr = 0;
+    ys.forEach((y2, i) => { const x = i / 4 - mx; cov += x * (y2 - my); vr += x * x; });
+    const b = cov / vr / 255, a = my - b * 255 * mx; // out = a + b·L, L = .3R + .59G + .11B (0–255)
+    gm.push(b * 0.3, b * 0.59, b * 0.11, 0, a);
+  }
+  gm.push(0, 0, 0, 1, 0);
+  const u = figW / 200, fL = -0.8 * figW, fT = -figH * 0.2 - 4, fW = figW * 1.6, fH = figH * 0.2 + 4 + figW * 0.06 + R * 0.5;
+  const front = drawCanvas(fW, fH, SC, (g) => {
+    g.lineJoin = 'round';
+    g.translate(-fL, -fT); // origin at the feet's centre
+    const y1 = -figH * 0.2, n = 6;
+    for (let i = 0; i < n; i++) {
+      const y0 = y1 + ((0 - y1) * i) / n;
+      g.save();
+      g.beginPath(); g.rect(-figW * 2, y0, figW * 4, i === n - 1 ? figH : -y1 / n + 0.5); g.clip();
+      g.globalAlpha = ((i + 1) / n) ** 1.4;
+      drawFire(g, 0, baseDy, FS, FIRE, 0);
+      g.restore();
+    }
+  }).toDataURL('image/png').split(',')[1];
+  // Box units: the feet's centre is (100, figH/u) in the figure's box.
+  for (const a of me) a.fire({ m: gm, k: 0, ms: 0, front, fx: 100 + fL / u, fy: figH / u + fT / u, fw: fW / u, fh: fH / u, fop: 0, fms: 0 });
+  const litUp = (ms: number) => { for (const a of me) a.fire({ k: 0.8, ms, fop: 1, fms: ms ? 260 : 0 }); };
   const mid = foot - figH * 0.5;
   const burns: number[] = [];
   let played: Played | null = null, closed = false, skipped = false;
@@ -235,6 +265,7 @@ async function run(c: PowerMoment): Promise<boolean> {
       if (skipped) return;
       skipped = true;
       for (const a of me) { a.face('star', 0); a.cheer(1200); }
+      litUp(0);
       return;
     }
     if (skipped || closed) return;
@@ -243,6 +274,7 @@ async function run(c: PowerMoment): Promise<boolean> {
       case 'leap': sfx.leap(); me.forEach((a, i) => a.place(spotR(i, APEX), B.ignite - B.leap)); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
       case 'ignite': {
         sfx.ignite(lvl);
+        litUp(420);
         // It holds the cheer, burning, until the moment closes (powerUp.ts keeps poseClass 'cheer').
         for (const a of me) { a.face('star', 0); a.cheer(60000); }
         spotsX.forEach((x) => spark(x, mid, 22 + lvl * 4, 0.9 + lvl * 0.05));

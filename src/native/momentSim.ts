@@ -268,12 +268,12 @@ export function installMomentSim() {
         if (l.k === 1) { g!.fillStyle = css(l.c ?? '#ff000000'); g!.fillRect(0, 0, l.w, l.h); return; }
         if (l.k === 3 || l.k === 4 || l.k === 5) { light(g!, l); return; }
         if (l.k === 2) {
-          const s = numText(l, v), gw = l.gw ?? 10, W = s.length * gw;
+          const s = numText(l, v), gw = l.gw ?? 10, pw = l.pw || gw, W = s.length * gw - (l.pre ? gw - pw : 0);
           let x0 = l.al === 0 ? 0 : l.al === 2 ? l.w - W : (l.w - W) / 2;
           const im = l.i !== undefined ? imgs.get(l.i) : undefined;
           if (!im) return;
           const cw = im.naturalWidth / 11;
-          for (const ch of s) { const j = ch === '+' ? 10 : +ch; g!.drawImage(im, j * cw, 0, cw, im.naturalHeight, x0, 0, gw, l.h); x0 += gw; }
+          for (const ch of s) { const j = ch === '+' ? 10 : +ch; g!.drawImage(im, j * cw, 0, cw, im.naturalHeight, j === 10 ? x0 - (gw - pw) / 2 : x0, 0, gw, l.h); x0 += j === 10 ? pw : gw; }
           return;
         }
         const im = l.i !== undefined ? imgs.get(l.i) : undefined;

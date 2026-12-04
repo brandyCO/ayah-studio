@@ -184,7 +184,7 @@ async function run(c: GiftMoment): Promise<boolean | null> {
         g.fillStyle = tCol(tN, '#ffd25e'); g.fillText(ch, x, yy);
       });
     }));
-    cnt = s.layer({ k: 2, i: strip, gw, al: 1, pre: 1, v: 0, x: 0, y: artH + 4, w: LW, h: gh, p: loot });
+    cnt = s.layer({ k: 2, i: strip, gw, pw: gw - measure.measureText('0').width + measure.measureText('+').width, al: 1, pre: 1, v: 0, x: 0, y: artH + 4, w: LW, h: gh, p: loot });
   }
   // .gm-lsub: a dark pill.
   const lP = bLs.p ?? [2, 10, 2, 10], pillW = subT.w + lP[1] + lP[3], pillH = subT.h + lP[0] + lP[2];

@@ -172,7 +172,8 @@ public class MomentView extends View implements Choreographer.FrameCallback {
                 Bitmap b = pics.get(l.i);
                 if (b == null) break;
                 String s = (l.pre ? "+" : "") + Math.round(v);
-                float W = s.length() * l.gw;
+                float pw = l.pw > 0 ? l.pw : l.gw; // the '+' advances by its own width, as text does
+                float W = s.length() * l.gw - (l.pre ? l.gw - pw : 0);
                 float x0 = l.al == 0 ? 0 : l.al == 2 ? l.w - W : (l.w - W) / 2;
                 float cw = b.getWidth() / 11f;
                 paint.setAlpha(a);
@@ -181,10 +182,11 @@ public class MomentView extends View implements Choreographer.FrameCallback {
                     int j = ch == '+' ? 10 : ch == '-' ? -1 : ch - '0';
                     if (j >= 0) {
                         src.set(Math.round(j * cw), 0, Math.round((j + 1) * cw), b.getHeight());
-                        rf.set(x0, 0, x0 + l.gw, l.h);
+                        float sx = j == 10 ? x0 - (l.gw - pw) / 2 : x0;
+                        rf.set(sx, 0, sx + l.gw, l.h);
                         c.drawBitmap(b, src, rf, paint);
                     }
-                    x0 += l.gw;
+                    x0 += j == 10 ? pw : l.gw;
                 }
                 break;
             }
@@ -259,7 +261,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
     static final class Layer {
         int k, i = -1, c = 0, al = 1, p = -1, mk = -1;
         boolean pre;
-        float gw = 10, v, x, y, w, h, ox = .5f, oy = .5f, op = 1;
+        float gw = 10, pw, v, x, y, w, h, ox = .5f, oy = .5f, op = 1;
         float cx = .5f, cy = .5f, rx = .5f, ry = .5f, an = 180, sp = 22, wd = 7;
         int[] stCol; float[] stOff;
         Shader shader; Path path;
@@ -343,7 +345,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
             Layer l = new Layer();
             l.k = j.optInt("k", 0); l.i = j.optInt("i", -1);
             if (j.has("c")) l.c = col(j.getString("c"));
-            l.gw = (float) j.optDouble("gw", 10); l.al = j.optInt("al", 1); l.pre = j.optInt("pre", 0) == 1; l.v = (float) j.optDouble("v", 0);
+            l.gw = (float) j.optDouble("gw", 10); l.pw = (float) j.optDouble("pw", 0); l.al = j.optInt("al", 1); l.pre = j.optInt("pre", 0) == 1; l.v = (float) j.optDouble("v", 0);
             l.cx = (float) j.optDouble("cx", .5); l.cy = (float) j.optDouble("cy", .5); l.rx = (float) j.optDouble("rx", .5); l.ry = (float) j.optDouble("ry", .5);
             l.an = (float) j.optDouble("an", 180); l.sp = (float) Math.max(1, j.optDouble("sp", 22)); l.wd = (float) j.optDouble("wd", 7);
             l.x = (float) j.optDouble("x"); l.y = (float) j.optDouble("y"); l.w = (float) j.optDouble("w"); l.h = (float) j.optDouble("h");

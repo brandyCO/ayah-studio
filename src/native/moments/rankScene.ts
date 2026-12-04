@@ -149,7 +149,7 @@ async function run(d: RankData): Promise<boolean> {
       g.font = numFont; g.fillStyle = tCol(tNum, '#ffffff'); g.textAlign = 'center'; g.textBaseline = 'middle';
       '0123456789#'.split('').forEach((ch, j) => g.fillText(ch, gw * j + gw / 2, numH / 2 + 1));
     }));
-    const placeN = s.layer({ k: 2, i: strip, gw, al: 1, pre: 1, v: d.size, x: colX[0] + colW[0] / 2 - (placeW + 40) / 2, y: 0, w: placeW + 40, h: numH, p: stats });
+    const placeN = s.layer({ k: 2, i: strip, gw, pw: gw - measure.measureText('0').width + measure.measureText('#').width, al: 1, pre: 1, v: d.size, x: colX[0] + colW[0] / 2 - (placeW + 40) / 2, y: 0, w: placeW + 40, h: numH, p: stats });
     const ptsN = countPts
       ? s.layer({ k: 2, i: strip, gw, al: 1, pre: 0, v: 0, x: colX[1] + colW[1] / 2 - (ptsW + 40) / 2, y: 0, w: ptsW + 40, h: numH, p: stats })
       : at(text(ptsStr, numFont, tCol(tNum, '#ffffff'), 200, 0, false), colX[1] + (colW[1] - ptsW) / 2 - 2, 0, stats, 1);

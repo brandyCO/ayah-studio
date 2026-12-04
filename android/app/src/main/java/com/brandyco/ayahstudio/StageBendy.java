@@ -4,6 +4,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -238,6 +240,30 @@ final class StageBendy {
     /** New pictures came in: eyes put together before them may be out of date. */
     void changed() { eyeCache.clear(); }
 
+    // ---------- inside the flame (powerUp.ts): lit in the flame's colours (its gradient map as a colour matrix, blended
+    // by k over `ms`), and the flame's low base drawn again over the feet (`front`, box units), so it stands in the fire.
+    private float[] fireM; private float fireK0, fireK1, fireMs; private long fireAt;
+    private Bitmap frontBm; private final RectF frontR = new RectF(); private float frontOp0, frontOp1, frontMs; private long frontAt;
+    private final Paint layerP = new Paint(); private final float[] cmv = new float[20]; private float cmK = -1;
+    void fire(JSONObject o, Bitmap front, long now) {
+        JSONArray m = o.optJSONArray("m");
+        if (m != null && m.length() == 20) { fireM = new float[20]; for (int i = 0; i < 20; i++) fireM[i] = (float) m.optDouble(i, 0); }
+        fireK0 = fireK(now); fireK1 = (float) o.optDouble("k", 0); fireMs = (float) o.optDouble("ms", 0); fireAt = now;
+        if (front != null) {
+            frontBm = front;
+            frontR.set((float) o.optDouble("fx"), (float) o.optDouble("fy"), (float) (o.optDouble("fx") + o.optDouble("fw")), (float) (o.optDouble("fy") + o.optDouble("fh")));
+        }
+        if (o.has("fop")) { frontOp0 = frontOp(now); frontOp1 = (float) o.optDouble("fop", 0); frontMs = (float) o.optDouble("fms", 0); frontAt = now; }
+    }
+    private float fireK(long now) {
+        float p = fireMs > 0 ? StageEase.clamp((now - fireAt) / fireMs) : 1, q = 1 - p;
+        return fireK0 + (fireK1 - fireK0) * (1 - q * q * q);
+    }
+    private float frontOp(long now) {
+        float p = frontMs > 0 ? StageEase.clamp((now - frontAt) / frontMs) : 1;
+        return frontOp0 + (frontOp1 - frontOp0) * p;
+    }
+
     void act(String a, JSONObject o, long now) {
         switch (a) {
             case "play": {
@@ -424,13 +450,31 @@ final class StageBendy {
         float u = wd / 200f;
         c.translate(x + dx, y);
         c.scale(u, u);
-        paint(c);
+        shadow(c);
+        float k = fireM != null ? fireK(now) : 0;
+        if (k > 0.002f) {
+            if (Math.abs(k - cmK) > 0.001f) {
+                for (int i = 0; i < 20; i++) cmv[i] = k * fireM[i] + (1 - k) * (i % 6 == 0 && i < 19 ? 1 : 0);
+                layerP.setColorFilter(new ColorMatrixColorFilter(new ColorMatrix(cmv)));
+                cmK = k;
+            }
+            rf.set(-60, -140, 260, 280);
+            c.saveLayer(rf, layerP);
+            paint(c);
+            c.restore();
+        } else paint(c);
+        float fo = frontBm != null ? frontOp(now) : 0;
+        if (fo > 0.002f) {
+            bmp.setAlpha(Math.round(fo * a255));
+            c.drawBitmap(frontBm, null, frontR, bmp);
+            bmp.setAlpha(a255);
+        }
         c.restore();
         return true;
     }
 
-    private void paint(Canvas c) {
-        // The shadow on the ground, smaller while up.
+    /** The shadow on the ground, smaller while up (outside the flame's light, as the web's .sf-shadow). */
+    private void shadow(Canvas c) {
         float up = Math.max(0, lift.x);
         c.save(); c.translate(100, 247.8f); c.scale((1 - up / 130) * wx(0), 1 - up / 130);
         float rx = R.kid ? 46 : 56;
@@ -438,6 +482,9 @@ final class StageBendy {
         fill.setColor(Color.BLACK); fill.setAlpha(Math.round(0.16f * (1 - up / 100) * a255));
         c.drawOval(rf, fill);
         c.restore();
+    }
+
+    private void paint(Canvas c) {
         boolean cape = R.cape, live = ao > 0 || rest() == null;
         Part rs = rest();
         // Handing back (the hands home and still): the resting picture whole, the rubber arms fading out over it

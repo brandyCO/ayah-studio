@@ -351,7 +351,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
     y += 10;
     const tLi = cssText('cel-light', IN), bLi = cssBox('cel-light', IN), liC = cssCol(tLi.c, P.core), liF = tFont(tLi);
     const star = text('✦', liF, liC, 40, 0, false), lw = text(m.lightWord, liF, liC, 200, 0, rtl);
-    const g = glyphs(liF, liC, pillH, SC), nw = g.gw * String(`+${m.light}`).length;
+    const g = glyphs(liF, liC, pillH, SC), nw = g.gw * String(m.light).length + g.pw;
     const inner = star.w + 6 + nw + 6 + lw.w, pw = inner + 28;
     const px = (W - pw) / 2;
     pillBox = { x: px, y, w: pw, h: pillH };
@@ -364,7 +364,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
     const place = (w: number) => { const x = rtl ? pw + 24 - at - w : at; at += w + 6; return x; };
     for (const [w, k] of seq) {
       const x = place(w);
-      if (k === 1) numL = s.layer({ k: 2, i: g.i, gw: g.gw, al: 1, pre: 1, v: 0, x, y: 12, w, h: pillH, p: pillL });
+      if (k === 1) numL = s.layer({ k: 2, i: g.i, gw: g.gw, pw: g.pw, al: 1, pre: 1, v: 0, x, y: 12, w, h: pillH, p: pillL });
       else { const t = k === 0 ? star : lw; s.layer({ i: pic(t.key, () => t.draw(SC)), x, y: 12 + (pillH - t.h) / 2, w: t.w, h: t.h, p: pillL }); }
     }
     pics.push(g.i);

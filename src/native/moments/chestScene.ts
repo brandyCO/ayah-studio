@@ -90,7 +90,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   type Card = { l: Loot; label: Txt | null; word: Txt | null; nw: number; h: number; x: number; y: number };
   const cards: Card[] = c.loot.map((l) => {
     if (l.kind === 'light') {
-      const word = lb(wd.lightWord), nw = Math.ceil(gl.gw * (String(l.n).length + 1.2));
+      const word = lb(wd.lightWord), nw = Math.ceil(gl.gw * String(l.n).length + gl.pw);
       return { l, label: null, word, nw, h: 64 + 6 + 16, x: 0, y: 0 };
     }
     const label = lb(l.kind === 'freeze' ? wd.freeze : l.label);
@@ -300,7 +300,7 @@ async function run(c: ChestMoment): Promise<boolean> {
       lightCard = { x: cd.x, y: cd.y, w: 76, h: cd.h };
       const word = cd.word!, sp = 4, lw = cd.nw + sp + word.w, lx = (76 - lw) / 2;
       const nx = rtl ? lx + word.w + sp : lx, wx = rtl ? lx : lx + cd.nw + sp;
-      num = s.layer({ k: 2, i: gl.i, gw: gl.gw, al: rtl ? 0 : 2, pre: 1, v: 0, x: nx, y: 70, w: cd.nw, h: 16, p: card });
+      num = s.layer({ k: 2, i: gl.i, gw: gl.gw, pw: gl.pw, al: rtl ? 0 : 2, pre: 1, v: 0, x: nx, y: 70, w: cd.nw, h: 16, p: card });
       s.layer({ i: tpic(word), x: wx, y: 70 + (16 - word.h) / 2, w: word.w, h: word.h, p: card });
     } else s.layer({ i: tpic(cd.label!), x: (76 - cd.label!.w) / 2, y: 70, w: cd.label!.w, h: cd.label!.h, p: card });
     const rb = rare ? s.layer({ i: ribPic, x: 38 - (ribW + 8) / 2, y: -12 - 4, w: ribW + 8, h: ribH + 8, p: card, op: 0 }) : -1;

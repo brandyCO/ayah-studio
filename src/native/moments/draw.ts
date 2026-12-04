@@ -6,7 +6,7 @@ import { cssBox, cssText, tok } from '../tokens';
 export const FONT = "Nunito, 'ArabicUI', system-ui, sans-serif";
 export interface Txt { key: string; w: number; h: number; draw(sc: number): HTMLCanvasElement }
 export const measure = document.createElement('canvas').getContext('2d')!;
-/** A centred block of words, wrapped at spaces to `max` px. */
+/** A centred block of words, wrapped at spaces and hyphens to `max` px. */
 export function text(s: string, font: string, color: string, max: number, spacing: number, rtl: boolean): Txt {
   measure.font = font;
   const px = parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '14');
@@ -15,11 +15,13 @@ export function text(s: string, font: string, color: string, max: number, spacin
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${ls}px`;
   const lines: string[] = [];
   let cur = '';
-  for (const w of s.split(/\s+/).filter(Boolean)) {
-    const tryL = cur ? `${cur} ${w}` : w;
-    if (cur && measure.measureText(tryL).width > max) { lines.push(cur); cur = w; } else cur = tryL;
+  // Break where the browser does: at spaces and after a hyphen inside a word ("Al-|Khandaq").
+  const segs = s.trim().replace(/\s+/g, ' ').match(/[^ -]*-(?=[^ -])|[^ ]+ ?/g) ?? [];
+  for (const seg of segs) {
+    const tryL = cur + seg;
+    if (cur.trim() && measure.measureText(tryL.trimEnd()).width > max) { lines.push(cur.trimEnd()); cur = seg; } else cur = tryL;
   }
-  if (cur) lines.push(cur);
+  if (cur.trim()) lines.push(cur.trimEnd());
   const lh = Math.round(px * 1.3);
   const w = Math.min(max, Math.ceil(Math.max(1, ...lines.map((l) => measure.measureText(l).width))) + 4);
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
@@ -43,7 +45,7 @@ export function glyphs(font: string, color: string, h: number, sc: number) {
     g.font = font; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
     '0123456789+'.split('').forEach((ch, j) => g.fillText(ch, gw * j + gw / 2, h / 2 + 1));
   }));
-  return { i, gw };
+  return { i, gw, pw: measure.measureText('+').width };
 }
 export function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();

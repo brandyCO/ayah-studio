@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'launch = record cold starts; screens = open every main screen and log its console'
+        description: 'launch = record cold starts; screens = open every main screen and log its console; focus = sideways rows + power-up only'
         default: launch
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash scripts/${{ inputs.mode == 'screens' && 'screen-check' || 'launch-record' }}.sh android/app/build/outputs/apk/debug/app-debug.apk rec
+          script: FOCUS=${{ inputs.mode == 'focus' && '1' || '' }} bash scripts/${{ (inputs.mode == 'screens' || inputs.mode == 'focus') && 'screen-check' || 'launch-record' }}.sh android/app/build/outputs/apk/debug/app-debug.apk rec
       - name: Push the recordings
         if: always()
         run: |
