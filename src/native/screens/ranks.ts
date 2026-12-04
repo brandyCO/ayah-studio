@@ -4,7 +4,7 @@
 // opens their native profile; challenges, chests and moments call the same functions as the web page.
 import { colN, row, safe, txt, type N } from '../nativeUi';
 import '../../ui/ranks.css';
-import { cssBox, cssText } from '../tokens';
+import { cssBox, cssText, tok } from '../tokens';
 import { meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import {
   LEAGUE, METRICS, POINTS, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
@@ -78,7 +78,7 @@ export function mount(root: HTMLElement): () => void {
       const bb = cssBox('primary brand-btn');
       return { top, body: pad([meCard(L, { k: 'out', al: 'c', gap: 10 },
         await podiumN(tp, sr.slice(0, 3), xK, true),
-        colN({ gap: 6, self: 's' }, ...await Promise.all(sr.slice(3).map(async (r, i) => ({ ...await rowN(tp, L, r, i + 3, xK), tap: undefined, op: i ? 0.35 : 1 })))),
+        colN({ gap: 6, self: 's' }, ...await Promise.all(sr.slice(3).map(async (r, i) => ({ ...await rowN(tp, L, r, i + 3, xK, '', false, false, true), tap: undefined, bg: L.card, bd: [1, L.line] as [number, string], op: i ? 0.25 : 0.75 })))),
         tx(rt('rk.outTitle'), cssText('h2').z ?? 22, L.text, { wt: 900, ta: 'c' }),
         tx(rt('rk.outLine'), 15, L.muted, { wt: 500, ta: 'c' }),
         colN({ ...bb, p: [12, 18, 12, 18], r: bb.r ?? 14, fit: true, al: 'c', tap: tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), label: rt('rk.signIn') },
@@ -93,18 +93,20 @@ export function mount(root: HTMLElement): () => void {
 
   /** The top three on gold, silver and bronze steps, each standing as their character (or avatar). */
   async function podiumN(tp: Taps, pod: Row[], xK: string, sample = false): Promise<N> {
-    return row({ al: 'e', gap: 6, p: [18, 10, 0, 10], r: 24, clip: true, edge: [5, '#ff0c0b24'],
+    const L = look();
+    return row({ al: 'e', gap: 6, p: [18, 10, 0, 10], r: 24, clip: true, edge: [5, '#ff0c0b24'], minH: 270, self: 's',
       g: { a: 180, s: [[0, '#ff131233'], [0.5, '#ff1c1946'], [1, '#ff3b2f7a']] } }, ...await Promise.all(([[pod[1], 2], [pod[0], 1], [pod[2], 3]] as [Row, number][]).map(async ([r, place]) => {
       const code = r.private || r.blocked ? null : r.figure ?? null;
-      const w = place === 1 ? 104 : 86, s = place === 1 ? 64 : 54;
-      const who: N = code ? tp.actor(`pod${place}`, code, w, Math.round(w * 1.18), { self: 'c' })
-        : colN({ h: Math.round(w * 1.18), al: 'c', jc: 'e', self: 'c' }, img(await avK(r, s, false), s, s, { anim: 'bob' }));
+      // As `.rk-pod-who` (118 px, #1 136) with its figure 84 % / 94 % wide (≤ 104 / 116).
+      const hh = place === 1 ? 136 : 118, w = place === 1 ? 116 : 100, s = place === 1 ? 64 : 54;
+      const who: N = code ? tp.actor(`pod${place}`, code, w, hh, { self: 'c' })
+        : colN({ h: hh, al: 'c', jc: 'e', self: 'c' }, img(await avK(r, s, false), s, s, { anim: 'bob' }));
       const [c1, c2, hgt] = STEP[place - 1];
       return colN({ grow: place === 1 ? 1.15 : 1, al: 'x', gap: 4, self: 'e', tap: sample ? undefined : tp.on(() => openPlayer(r)), label: r.name ?? rt('rk.private') },
         who,
-        r.me && sample ? row({ self: 'c', fit: true, p: [2, 8, 2, 8], r: 99, bg: '#ff0e7d58' }, tx(ft('fr.you2'), 11, '#ffffffff', { wt: 900 }))
+        r.me && sample ? row({ self: 'c', fit: true, p: [1, 6, 1, 6], r: 99, bg: L.accent }, tx(rt('rk.you'), tok('fs-2xs', 'n') || 11, '#ffffffff', { wt: 800 }))
           : tx(r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), 13, '#ffffffff', { wt: 800, ln: 1, ta: 'c' }),
-        colN({ h: hgt, al: 'c', p: [8, 0, 0, 0], r: [14, 14, 0, 0], g: { a: 180, s: [[0, c1], [1, c2]] } },
+        colN({ h: hgt, al: 'c', p: [8, 0, 0, 0], r: [14, 14, 0, 0], g: { a: 180, s: [[0, c1], [1, c2]] }, bd: r.me ? [3, '#ffffffff'] : undefined },
           tx(String(place), 30, '#ff2a1c00', { wt: 900 }),
           row({ gap: 3, fit: true }, img(xK, 14), tx(num(r.score), 12, '#cc2a1c00', { wt: 800 }))));
     })));
@@ -138,16 +140,17 @@ export function mount(root: HTMLElement): () => void {
     return out;
   }
 
-  async function rowN(tp: Taps, L: Look, r: Row, i: number, xK: string, note = '', up = false, down = false): Promise<N> {
-    const medal = i < 3 ? MEDAL[i] : null;
+  async function rowN(tp: Taps, L: Look, r: Row, i: number, xK: string, note = '', up = false, down = false, plain = false): Promise<N> {
+    const medal = i < 3 && !plain ? MEDAL[i] : null;
+    const top10 = i < 10 && !plain;
     const name = r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private');
     const lv = r.xp != null ? levelOf(r.xp) : 0;
     const fl = !r.private && !r.blocked && r.flag ? await flagK(r.flag) : '';
     return row({ k: `r${i}:${r.pid ?? i}`, gap: 10, p: [9, 12, 9, 12], r: 16, tap: tp.on(() => openPlayer(r)), label: name,
-      bg: r.me ? mix(L.accent, L.card, 0.12) : i < 10 ? mix(L.accent, L.card, 0.05) : L.card,
-      bd: [r.me ? 2 : medal ? 1.5 : 1, r.me ? L.accent : medal ? `#8c${medal.slice(3)}` : L.line] },
+      bg: r.me ? mix(L.accent, L.card, 0.12) : medal ? L.card : top10 ? mix(L.accent, L.card, 0.06) : L.card,
+      bd: [r.me ? 2 : medal ? 1.5 : 1, r.me ? L.accent : medal ? `#8c${medal.slice(3)}` : top10 ? mix(L.accent, L.line, 0.22) : L.line] },
     medal ? colN({ w: 30, h: 30, r: 15, al: 'c', jc: 'c', g: { a: 180, s: [[0, medal], [1, darker(medal)]] } }, tx(String(i + 1), 14, '#ffffffff', { wt: 900 }))
-      : tx(String(i + 1), 15, i < 10 ? L.accent : L.muted, { wt: 800, w: 30, ta: 'c' }),
+      : tx(String(i + 1), 15, top10 ? L.accent : L.muted, { wt: 800, w: 30, ta: 'c' }),
     img(await avK(r, 40), 40, 40),
     colN({ grow: 1, gap: 2 },
       row({ gap: 5 }, fl ? img(fl, 16, 12) : null,

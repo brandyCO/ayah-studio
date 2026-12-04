@@ -184,7 +184,8 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
           const laid = await Ui.show({ sid: o.sid, x: from.x, y: from.y, w, h, z: o.z ?? 20, body: tree, dpr: devicePixelRatio || 1, rtl: rtl() });
           if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: from.x, y: from.y, w, h, body: tree }); }
           on = true;
-          await Ui.move({ sid: o.sid, y: where(true).y, ms: 220 });
+          // slides in as the page's bars did: .mushaf-bar / .selbar / .player `transition: transform .2s ease`
+          await Ui.move({ sid: o.sid, y: where(true).y, ms: 200, ease: 'css' });
         } else {
           const to = where(true);
           const laid = await Ui.update({ sid: o.sid, x: to.x, y: to.y, w, h, body: tree });
@@ -193,7 +194,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
         }
       } else if (on) {
         on = false;
-        await Ui.move({ sid: o.sid, y: where(false).y, ms: 200 });
+        await Ui.move({ sid: o.sid, y: where(false).y, ms: 200, ease: 'css' });
         if (!on && !dead) await Ui.hide({ sid: o.sid });
       }
     } catch (e) { fail(e); } finally {

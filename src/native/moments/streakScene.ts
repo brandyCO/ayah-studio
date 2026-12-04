@@ -6,6 +6,8 @@
 // the words are drawn here; the page plays only the sounds and the sparks (Stage).
 import { sfx } from '../../ui/sfx';
 import { lanternSvg, MOON_SVG } from '../../ui/milestone';
+import { nFlare } from './flare';
+import type { Rarity } from '../../ui/flare';
 import { holdPage } from '../../ui/juice';
 import { momentLight } from '../../ui/juice';
 import { rewardPalette, rgba } from '../../ui/theme';
@@ -92,14 +94,8 @@ async function run(c: StreakMoment): Promise<boolean> {
   const fx0 = stageR.x + sw / 2, fy0 = stageR.y + sh * 0.62;
   const S = Math.min(420, Math.min(sw, sh) * 0.9);
   const sq = (k: number) => ({ x: fx0 - (S * k) / 2, y: fy0 - (S * k) / 2, w: S * k, h: S * k });
-  const glow = fillCol;
-  const rays = lvl >= 2 ? s.layer({ k: 5, c: argb(glow, lvl >= 3 ? 0.55 : 0.35), sp: 30, wd: 9, st: [[0, '#ff000000'], [0.12, '#ff000000'], [0.5, '#00000000']], ...sq(1.4), op: 0 }) : -1;
-  const bloom = s.layer({ k: 3, st: [[0, argb('#fff7e0', 0.9)], [0.3, argb(glow, 0.55)], [0.7, argb(glow, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, ...sq(1.1), op: 0 });
-  const ringB = sq(0.7);
-  const ring = s.layer({ i: pic(`sx-ring|${glow}|${Math.round(ringB.w)}|${SC}`, () => drawCanvas(ringB.w, ringB.h, SC, (g) => {
-    g.strokeStyle = glow; g.lineWidth = 5;
-    g.beginPath(); g.arc(ringB.w / 2, ringB.h / 2, ringB.w / 2 - 4, 0, Math.PI * 2); g.stroke();
-  })), ...ringB, op: 0 });
+  // The opening flare (flare.ts), as the page throws it behind the flame when it shoots up: rarity by the streak.
+  const fl = nFlare(s, pics, (days >= 30 || c.milestone ? 3 : days >= 7 ? 2 : 1) as Rarity, fx0, fy0, S, SC, 0);
   // The roll: a holder that bumps, the old number (grey) leaving upwards, the new one rising in.
   const roll = s.layer({ k: 1, c: '#00000000', ...rollR });
   const oldL = s.layer({ i: tpic(oldT), x: (rollW - oldT.w) / 2, y: (rollH - oldT.h) / 2, w: oldT.w, h: oldT.h, p: roll });
@@ -157,13 +153,7 @@ async function run(c: StreakMoment): Promise<boolean> {
       s.anim(newL, [{ opacity: 0, transform: `translateY(${rollH * 0.55}px)` }, { opacity: 1, offset: 0.35 }, { opacity: 1, transform: 'none' }], { d: 500, dl: 60, easing: 'cubic-bezier(.3, 1.45, .45, 1)', fill: 'backwards' });
       s.anim(roll, [{ scale: '1' }, { scale: '1.18', offset: 0.35 }, { scale: '.96', offset: 0.7 }, { scale: '1' }], { d: 520, easing: 'ease-out' });
     });
-    s.at(B.shoot, () => {
-      s.anim(bloom, [{ opacity: 0, transform: 'scale(.2)' }, { opacity: 1, transform: 'scale(.9)', offset: 0.25 }, { opacity: 0, transform: 'scale(1.25)' }], { d: 900 + lvl * 120, easing: 'cubic-bezier(.15, .75, .3, 1)' });
-      s.anim(ring, [{ opacity: 0.95, transform: 'scale(.15)' }, { opacity: 0, transform: 'scale(1.6)' }], { d: 800, dl: 60, easing: 'cubic-bezier(.15, .75, .3, 1)' });
-      if (rays >= 0) {
-        s.anim(rays, [{ opacity: 0, transform: 'scale(.3) rotate(0deg)' }, { opacity: 1, transform: 'scale(1) rotate(20deg)', offset: 0.35 }, { opacity: 1, transform: 'scale(1) rotate(40deg)', offset: 0.75 }, { opacity: 0, transform: 'scale(1.05) rotate(55deg)' }], { d: 2000, easing: 'ease-out' });
-      }
-    });
+    s.at(B.shoot, () => fl.burst());
     rise(labelL, B.label);
     rise(rowL, B.week, 18, 500);
     s.anim(subL, [{ opacity: 0 }, { opacity: 1 }], { d: 400, dl: B.week, fill: 'backwards' });
@@ -179,6 +169,7 @@ async function run(c: StreakMoment): Promise<boolean> {
   // A tap while it plays: everything to its end picture (the moves end; the flame jumps).
   s.cue('skip', () => {
     s.tap(0, skipR, false);
+    fl.still();
     s.tap(0, okBtn, true);
     s.tap(400, closeR, true);
   }, { fin: true });
