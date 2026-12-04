@@ -201,6 +201,17 @@ export function newIconCard(): HTMLElement | null {
 
 /** On Me while a season's icon may be worn: an offer, once per season (Jumu'ah and the White Days: once, as "every
  *  Friday" / "every month"). Null when there is nothing to offer. */
+/** The season icon offered now, as plain data for the phone's own card (src/native/screens/goals.ts). */
+export async function seasonOfferModel() {
+  const m = await import('../data/seasonIcons');
+  const o = m.seasonOffer();
+  if (!o) return null;
+  const often = (m.OFTEN as readonly string[]).includes(o.id);
+  return { id: o.id, glow: glow(o.id), src: src(o.id), title: bt('ic.offer', { name: nameOf(o.id) }),
+    sub: bt(often ? (o.id === 'jumuah' ? 'ic.offerFri' : 'ic.offerWhite') : 'ic.offerSub'),
+    yes: bt(often ? (o.id === 'jumuah' ? 'ic.everyFri' : 'ic.everyWhite') : 'ic.wear'), no: bt('ic.notNow'),
+    wear: () => wearSeasonIcon(o.id, often), skip: () => m.skipOffer() };
+}
 export async function seasonOfferCard(): Promise<HTMLElement | null> {
   const m = await import('../data/seasonIcons');
   const o = m.seasonOffer();

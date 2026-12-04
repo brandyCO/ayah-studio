@@ -42,7 +42,10 @@ try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', rese
 /** An element for one probe item: `classes`, or `tag:classes` (an svg, a button…). */
 function make(item: string): Element {
   const m = item.match(/^([a-z0-9]+):(.*)$/i);
-  const tag = m ? m[1] : /\b(btn|primary|chip)\b/.test(item) ? 'button' : 'div', cls = (m ? m[2] : item).trim();
+  // Also a leading tag in CSS form ('h1', 'b', 'a.chip' → <a class="chip">): rules such as `.brand h1` need it.
+  const tg = m ? null : /^(h[1-6]|p|b|a|span|small|strong|button|label)(?=$|[.\s])/.exec(item)?.[1];
+  const tag = m ? m[1] : tg ?? (/\b(btn|primary|chip)\b/.test(item) ? 'button' : 'div');
+  const cls = (m ? m[2] : tg ? item.slice(tg.length).replace(/\./g, ' ') : item).trim();
   const el = tag === 'svg' ? document.createElementNS('http://www.w3.org/2000/svg', 'svg') : document.createElement(tag);
   if (cls) el.setAttribute('class', cls);
   return el;

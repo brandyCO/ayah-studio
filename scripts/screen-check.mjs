@@ -6,7 +6,7 @@
 // to reach the phone, long frozen frames. They go to OUT/report.md (read that, then only the screenshots it names).
 // Usage: node scripts/screen-check.mjs OUTDIR   (adb on the PATH, the debug app installed; src/appCheck.ts loads with localStorage appCheck = 1)
 import { execSync } from 'node:child_process';
-import { writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 
 const OUT = process.argv[2] ?? 'rec';
@@ -112,7 +112,7 @@ async function open() {
   };
   await send('Runtime.enable'); await send('Log.enable');
 }
-const send = (method, params = {}) => new Promise((r) => { const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (waiting.delete(id)) r({}); }, 15000); });
+const send = (method, params = {}) => new Promise((r) => { if (!ws || ws.readyState !== 1) return r({}); const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (waiting.delete(id)) r({}); }, 8000); });
 const run = async (expr) => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
 
 const FLAGS = { tourSeen: '1', onboarded: '1', guideSeen: '1', mushafHint: '1', whyHere: '[]', appCheck: '1', welcomed: '1', comebackSeen: '9999-12-31' };
@@ -128,6 +128,11 @@ async function launch(lang) {
   for (let i = 0; i < 20 && !(await run('!!globalThis.__check')); i++) await sleep(1000);
 }
 
+function writeReport() {
+  const report = `# Full-app emulator check\n\nAndroid 14 emulator (software GPU: frame times are slower than a real phone; only freezes ≥ 150 ms are flagged).\n\n` +
+  `## Problems (${problems.length})\n\n${problems.join('\n') || 'None.'}\n\n## Every visit\n\n| lang | what | ready ms | frames | janky | p90 ms | result |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}\n`;
+writeFileSync(`${OUT}/report.md`, report);
+}
 // —— One visit ——
 const rows = [], problems = [];
 async function visit(lang, label, act) {
@@ -136,9 +141,9 @@ async function visit(lang, label, act) {
   errs = [];
   await run('globalThis.__uiAt = 0');
   const t0 = Date.now();
-  await act();
+  await Promise.race([act(), sleep(8000)]);
   let ready = 0;
-  for (let i = 0; i < 40; i++) { await sleep(250); if (await run('globalThis.__uiAt || 0')) { ready = Date.now() - t0; break; } }
+  for (let i = 0; i < 40 && ws?.readyState === 1; i++) { await sleep(250); if (await run('globalThis.__uiAt || 0')) { ready = Date.now() - t0; break; } }
   await sleep(2500);
   undialog();
   const file = `${lang}-${label.replace(/[^a-z0-9]+/gi, '-')}`;
@@ -161,6 +166,7 @@ async function visit(lang, label, act) {
   rows.push(`| ${lang} | ${label || 'surah list'} | ${ready || '–'} | ${f.total} | ${f.janky} % | ${f.p90} | ${issues.length ? '⚠ ' + issues.length : 'ok'} |`);
   if (issues.length) problems.push(`- **${lang} ${label || 'surah list'}** (${file}.png): ${issues.join('; ')}`);
   console.log(lang, label, ready, issues.length);
+  writeReport();
   if (!alive) await launch(lang);
 }
 
@@ -172,13 +178,12 @@ for (const lang of ['en', 'ar']) {
   for (const name of names) {
     await run(`location.hash = '#/me'`); await sleep(2500);
     await visit(lang, name, () => run(`globalThis.__check.run(${JSON.stringify(name)})`));
-    for (let k = 0; k < 3; k++) { shq('adb shell input keyevent KEYCODE_BACK'); await sleep(500); }
+    shq('adb shell input keyevent KEYCODE_BACK'); await sleep(600);
     if (!shq(`adb shell pidof ${PKG}`)) await launch(lang);
   }
 }
 
-const report = `# Full-app emulator check\n\nAndroid 14 emulator (software GPU: frame times are slower than a real phone; only freezes ≥ 150 ms are flagged).\n\n` +
-  `## Problems (${problems.length})\n\n${problems.join('\n') || 'None.'}\n\n## Every visit\n\n| lang | what | ready ms | frames | janky | p90 ms | result |\n|---|---|---|---|---|---|---|\n${rows.join('\n')}\n`;
-writeFileSync(`${OUT}/report.md`, report);
+writeReport();
+const report = readFileSync(`${OUT}/report.md`, 'utf8');
 console.log(report.split('## Every visit')[0]);
 process.exit(0);
