@@ -6,6 +6,9 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { Taps, alpha, chip, drawn, iconArt, iconBtn, img, tx, type Built, type Look } from './base';
+import { safe } from '../nativeUi';
+import { cssBox, cssText, tok } from '../tokens';
+import '../../ui/room.css';
 import { ROOM_ITEMS, SLOTS, buyRoom, ownsRoom, roomLook, roomLookShown, roomTrying, setRoomLook, setRoomTry, type RoomItem, type Slot } from '../../data/roomItems';
 import { limitedIn, limitedNow, thisWeek } from '../../data/limited';
 import { prizeWins, wallet } from '../../data/garden';
@@ -31,47 +34,89 @@ let sendT = 0;
 const share = () => { clearTimeout(sendT); sendT = window.setTimeout(() => void import('../../together/ranks').then((m) => m.sendRoom()), 3000); };
 
 export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<Built> {
-  const backK = await iconArt('back', 24, L.text);
-  const starK = await drawn('sh-star', () => star(), 24, 24);
-  const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
-    iconBtn(backK, tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/me'; }), mpt('mp.back')),
-    tx(mpt('mp.room'), 24, L.text, { wt: 900, grow: 1, ln: 1 }),
-    row({ gap: 4, p: [6, 12, 6, 10], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop({ focus: 'room', onChange: repaint }))) },
-      img(starK, 20), tx(wallet().toLocaleString(), 15, L.text, { wt: 900 })));
   const { roomPicture, shareChar } = await import('../../ui/room');
-  const W = Math.min(innerWidth, 720), H = Math.round(W * 0.625);
-  const sky = new Date().getHours();
-  const best = Math.max(streak().best, streak().days);
-  const sig = JSON.stringify([roomLookShown(), sky, best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId()]);
-  let parts: ReturnType<typeof roomPicture> = null;
-  const roomK = await drawn(`room:${W}:${sig}`, () => { parts = roomPicture(W); return parts?.scene ?? document.createElement('div'); }, W, H);
-  parts ??= roomPicture(W);
-  if (!parts) {
+  const probe = roomPicture(100);
+  if (!probe) {
+    const backK = await iconArt('back', 24, L.text);
+    const top = row({ p: [10 + safe().t, 12, 8, 12], gap: 6, bg: L.bg },
+      iconBtn(backK, tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/me'; }), mpt('mp.back')),
+      tx(mpt('mp.room'), 19, L.text, { wt: 800, grow: 1, ln: 1 }));
     return { top, body: colN({ p: [40, 24, 40, 24], al: 'c', gap: 14 }, tx(mpt('mp.roomMake'), 17, L.text, { ta: 'c' }),
       chip(L, rt('room.edit'), tp.on(() => dressUp(repaint)), true)) };
   }
-  const p = parts;
-  const sitW = Math.round(W * 0.23), sitH = Math.round(sitW * 1.31);
-  const room = colN({ w: W, h: H, self: 'c', rtl: false },
-    img(roomK, W, H),
-    colN({ abs: [null, null, Math.round(H * 0.15), Math.round(W * 0.29)], w: sitW, h: sitH, tap: tp.on(() => haptic(6)) }, tp.actor('rm-me', p.sit, sitW, sitH)));
+  // As the web's `.rm-full` (ui/room.ts roomScreen): the room fills the screen on its wall colour, its bar floating on
+  // it, the dock on the floor colour below. The web's room is wider than the phone and glides to 80 % of its width;
+  // the phone shows that same part of it.
+  const night = probe.night;
+  const WALL = night ? '#ff3b3466' : '#fff3e2c7', FLOOR = night ? '#ff5b4a7a' : '#ffc99a6a', FLOOR2 = night ? '#ff463a62' : '#ffb5875a';
+  const INK = night ? '#fff3eeff' : '#ff3b2a16';
+  const backK = await iconArt('back', 26, '#ff3b2a16');
+  const starK = await drawn('sh-star', () => star(), 24, 24);
+  const top = row({ p: [10 + safe().t, 12, 6, 12], gap: 8, bg: WALL },
+    colN({ w: 40, h: 40, r: 20, bg: '#d9ffffff', edge: [3, '#2e000000'], al: 'c', jc: 'c', label: mpt('mp.back'),
+      tap: tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/me'; }) }, img(backK, 26)),
+    tx(mpt('mp.room'), tok('fs-l', 'n') || 20, INK, { wt: 900, grow: 1, ln: 1 }),
+    row({ gap: 4, p: [6, 12, 6, 10], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop({ focus: 'room', onChange: repaint }))) },
+      img(starK, 20), tx(wallet().toLocaleString(), 15, L.text, { wt: 900 })));
+  const W = Math.min(innerWidth, 720);
   const look = roomLook();
-  const slotBtns = await Promise.all(SLOTS.map(async (s) => colN({ k: s, w: 74, al: 'c', gap: 4, p: [6, 4, 8, 4], r: 16, bg: look[s] ? L.card : L.soft, bd: [1.5, look[s] ? L.accent : L.line], edge: [3, L.line],
+  const set = SLOTS.filter((s) => look[s]).length;
+  const dockH = 10 + 78 * 2 + 8 + 10 + 48 + 12 + (probe.cups ? 26 : 0);
+  const Hs = Math.max(260, Math.round(innerHeight - safe().t - 56 - dockH - safe().b));
+  const sh = Math.round(Math.min(Hs, W * 0.8)), sceneW = Math.round(sh * 1.6);
+  const roomW = Math.max(W, sceneW), off = Math.round((roomW - W) * 0.8);
+  const sky = new Date().getHours();
+  const best = Math.max(streak().best, streak().days);
+  const sig = JSON.stringify([roomLookShown(), sky, best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), set]);
+  let parts: ReturnType<typeof roomPicture> = null;
+  // The scene itself is one picture, the part of it the web scrolls to; the wall above it (its stripes and the darker
+  // band at the top) is laid out here, as `.rm-room`'s backgrounds draw it.
+  const roomK = await drawn(`roomfull:${W}:${sh}:${sig}`, () => {
+    parts = roomPicture(sceneW);
+    const win = document.createElement('div');
+    win.style.cssText = `width:${W}px;height:${sh}px;overflow:hidden;position:relative`;
+    if (parts) { parts.scene.style.marginInlineStart = `${Math.round((roomW - sceneW) / 2) - off}px`; parts.scene.style.height = `${sh}px`; win.append(parts.scene); }
+    return win;
+  }, W, sh);
+  parts ??= roomPicture(sceneW);
+  const p = parts ?? probe;
+  const sitW = Math.round(sceneW * 0.23), sitH = Math.round(sitW * 1.31);
+  const x0 = Math.round((roomW - sceneW) / 2 + sceneW * 0.29 - off);
+  const WALL2 = night ? '#732e2852' : '#73e6cfac';
+  const stripes: N[] = [];
+  for (let i = 0; i < 4; i++) {
+    const x = Math.round((roomW - sceneW) / 2 + sceneW * (i * 0.25 + 0.1094) - off), w = Math.round(sceneW * 0.0312);
+    if (x + w > 0 && x < W) stripes.push(colN({ abs: [0, null, 0, x], w, bg: WALL2 }));
+  }
+  const room = colN({ w: W, h: Hs, self: 'c', rtl: false, clip: true, bg: WALL },
+    ...stripes,
+    colN({ abs: [0, 0, null, 0], h: 10, bg: night ? '#ff2e2852' : '#ffe6cfac' }),
+    colN({ abs: [null, null, 0, 0], w: W, h: sh }, img(roomK, W, sh)),
+    colN({ abs: [null, null, Math.round(sh * 0.15), x0], w: sitW, h: sitH, tap: tp.on(() => haptic(6)) }, tp.actor('rm-me', p.sit, sitW, sitH)));
+  // The dock: a tile per place (`.rm-slot-b`: cream, its piece, a + while empty), then Shop and the chips.
+  const plusK = await drawn('rm-plus', () => { const e = document.createElement('b'); e.textContent = '+'; e.style.cssText = 'font:900 24px/1 var(--ui-round,system-ui);color:#b5875a'; return e; }, 24, 24);
+  const slotBtns = await Promise.all(SLOTS.map(async (s) => colN({ k: s, w: 64, al: 'c', gap: 2, p: [6, 2, 5, 2], r: 16, bg: '#fffff8ec', edge: [4, '#38000000'],
     tap: tp.on(() => openPlace(s, repaint)), label: rt(`rs.${s}` as RankKey) },
-    img(await tilePic(s, look[s] ?? null, 52), 52), tx(rt(`rs.${s}` as RankKey), 11.5, L.text, { wt: 800, ta: 'c', ln: 1 }))));
+    colN({ w: 58, h: 48, r: 10, clip: true, al: 'c', jc: 'c' },
+      colN({ op: look[s] ? 1 : 0.5 }, img(await tilePic(s, look[s] ?? null, 58), 58, 48)),
+      look[s] ? null : colN({ abs: [12, null, null, 17] }, img(plusK, 24))),
+    tx(rt(`rs.${s}` as RankKey), 11, '#ff3b2a16', { wt: 900, ta: 'c', ln: 2, lh: 13 }))));
   const rows: N[] = [];
-  for (let i = 0; i < slotBtns.length; i += 4) rows.push(row({ gap: 8, jc: 'c' }, ...slotBtns.slice(i, i + 4)));
-  const body = colN({ p: [0, 0, 120, 0], gap: 14 },
-    room,
-    colN({ p: [0, 16, 0, 16], gap: 12 },
-      p.cups ? tx(rt('room.sub', { n: p.cups }), 13, L.muted, { ta: 'c' }) : null,
-      ...rows,
-      row({ gap: 8, wrap: true, jc: 'c' },
-        chip(L, `✦ ${rt('rs.shop')}`, tp.on(() => openPlace(undefined, repaint)), true),
-        chip(L, rt('room.edit'), tp.on(() => dressUp(repaint))),
-        chip(L, rt('room.share'), tp.on(() => void shareChar(p.code))),
-        chip(L, rt('st.stickers'), tp.on(() => { haptic(6); void import('../../ui/stickers').then((m) => m.openStickers(p.code)); })))));
-  return { top, body };
+  for (let i = 0; i < slotBtns.length; i += 5) rows.push(row({ gap: 8, jc: 'c' }, ...slotBtns.slice(i, i + 5)));
+  const cream = (label: string, tap: string) => colN({ p: [10, 14, 10, 14], r: 99, fit: true, bg: '#fffff8ec', edge: [3, '#38000000'], al: 'c', jc: 'c', tap, label },
+    tx(label, 14, '#ff3b2a16', { wt: 800, ln: 1 }));
+  const bB = cssBox('button:primary brand-btn'), bT = cssText('button:primary brand-btn');
+  const dock = colN({ p: [8, 12, 12 + safe().b, 12], gap: 10, bg: FLOOR },
+    colN({ h: 3, bg: FLOOR2, abs: [0, 0, null, 0] }),
+    probe.cups ? tx(rt('room.sub', { n: probe.cups }), 13, night ? '#d9f3eeff' : '#ffffffff', { wt: 800, ta: 'c' }) : null,
+    ...rows,
+    row({ gap: 8, al: 'c' },
+      colN({ grow: 1, minH: 46, p: [10, 14, 10, 14], al: 'c', jc: 'c', r: 16, ...bB, label: rt('rs.shop'), tap: tp.on(() => openPlace(undefined, repaint)) },
+        tx(`✦ ${rt('rs.shop')}`, bT.z ?? 16, bT.c ?? '#ffffffff', { wt: Math.max(bT.wt ?? 800, 800), ln: 1 })),
+      cream(rt('room.edit'), tp.on(() => dressUp(repaint))),
+      cream(rt('room.share'), tp.on(() => void shareChar(p.code))),
+      cream(rt('st.stickers'), tp.on(() => { haptic(6); void import('../../ui/stickers').then((m) => m.openStickers(p.code)); }))));
+  return { top, body: colN({ bg: WALL }, room), dock, bg: WALL };
 }
 
 function dressUp(repaint: () => void) {
