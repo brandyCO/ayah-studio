@@ -35,7 +35,7 @@ const px = (v: string) => parseFloat(v) || 0;
 let host: HTMLElement | null = null;
 const boxes = new Map<string, Box>(), texts = new Map<string, Txt>();
 let root: Record<string, string> | null = null;
-function reset() { boxes.clear(); texts.clear(); sizes.clear(); root = null; }
+function reset() { boxes.clear(); texts.clear(); sizes.clear(); cols.clear(); root = null; }
 /** Forget what was read (after a :root variable the screens set themselves changed, e.g. --reader-scale). */
 export const resetTokens = reset;
 addEventListener('theme-changed', reset);
@@ -175,7 +175,23 @@ export function tok(name: string, as: 'n'): number;
 export function tok(name: string, as?: 'n'): string | number {
   const v = vars()['--' + name] ?? getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
   if (as === 'n') return px(v);
-  return argb(v) || v;
+  return argb(v) || colour(v) || v;
+}
+/** Any other css colour (hsl(), oklch(), color-mix(), a named one) as the browser computes it, as #aarrggbb; '' when
+ *  it is not a colour. Custom properties keep the text they were written with (the theme's night surfaces are hsl()),
+ *  and the phone reads only #aarrggbb: an unread one drew as transparent (sheets, letters, pages without a background). */
+const cols = new Map<string, string>();
+function colour(v: string): string {
+  if (!v || /^-?[\d.]+(px|%|em|rem|s|ms)?$/.test(v) || !CSS.supports('color', v)) return '';
+  const hit = cols.get(v);
+  if (hit != null) return hit;
+  const el = document.createElement('i');
+  el.style.cssText = `position:fixed;visibility:hidden;color:${v}`;
+  document.body.append(el);
+  const c = argb(getComputedStyle(el).color);
+  el.remove();
+  cols.set(v, c);
+  return c;
 }
 /** The spacing / radius / type scale (--sp-1…6, --r-xs…pill, --fs-2xs…h1) as numbers. */
 export const sp = (n: 1 | 2 | 3 | 4 | 5 | 6) => tok(`sp-${n}`, 'n');
