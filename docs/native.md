@@ -14,7 +14,8 @@ from app state and data. Only the Studio stays web.
    edges, gradients and shadows come from `src/native/tokens.ts`: `tok('accent')`, `sp(3)`, `rad('l')`, `fs('h1')`
    for the `:root` tokens, `cssBox('primary brand-btn', [parents])` / `cssText('chip')` for a component's box and
    text as the stylesheet resolves it (on a detached probe, not a screen's elements). Icons and pictures are the web's
-   own (`icons.ts`, the same art functions). Check: `bench/nfull.html?to=#/route` against `/index.html#/route`.
+   own (`icons.ts`, the same art functions). A screen imports the CSS files of the components it reads (the probe needs the
+   rules loaded; the web screen's module may never load on the phone). Check: `bench/nfull.html?to=#/route` against `/index.html#/route`.
 3. **No web screen behind**: on the phone, when a route has a builder the router does not build the web
    screen at all (`nativeScreenFor` in `main.ts` returns the builder; the web view shows nothing under it).
    The web build stays for the web / PWA only.

@@ -6,6 +6,7 @@
 import { canvasMeasure, colN, lay, row, safe, sendArt, txt, type N, type Surface } from '../nativeUi';
 import { dpr } from '../stage';
 import { ui, Taps } from './base';
+import { cssBox, cssWH, cssText } from '../tokens';
 import { breathAt, type NightSource } from '../../ui/night';
 import { loadWordMap, surahText, surahTranslation } from '../../data/quran';
 import { currentTranslation, translationInfo } from '../../data/translations';
@@ -87,8 +88,9 @@ export async function openNightNative(src: NightSource) {
   function trPages(text: string, n: number): { size: number; parts: string[] } {
     const words = text.split(/\s+/).filter(Boolean);
     const parts = n < 2 ? [text] : Array.from({ length: n }, (_, k) => words.slice(Math.round((k * words.length) / n), Math.round(((k + 1) * words.length) / n)).join(' '));
-    for (const z of [17, 16, 15, 14]) if (parts.every((p) => hOf(txt(p, { z, wt: 600, lh: Math.round(z * 1.55) })) <= maxTr)) return { size: z, parts };
-    return { size: 14, parts };
+    const big = cssText('night-en', ['night', 'night-block']).z ?? 17, wt = cssText('night-en', ['night', 'night-block']).wt ?? 400;
+    for (const z of [big, big - 1, big - 2, big - 3]) if (parts.every((p) => hOf(txt(p, { z, wt, lh: Math.round(z * 1.55) })) <= maxTr)) return { size: z, parts };
+    return { size: big - 3, parts };
   }
 
   async function paintText(fade: boolean) {
@@ -102,12 +104,12 @@ export async function openNightNative(src: NightSource) {
     const body = colN({ w: W, h: H, jc: 'c', al: 'c', p: [sa.t + 64, 20, sa.b + 96, 20], tap: wk, label: b.ref },
       colN({ w: TW, gap: 14, al: 'c' },
         arN(b.words.slice(x, y + 1).join(' '), b.size),
-        b.tr[b.page] ? txt(b.tr[b.page], { z: b.trSize, c: SOFT, wt: 600, lh: Math.round(b.trSize * 1.55), ta: 'c', rtl: trRtl }) : null,
-        txt(b.ref, { z: 13, c: DIM, wt: 600, ta: 'c' }),
+        b.tr[b.page] ? txt(b.tr[b.page], { ...cssText('night-en', ['night', 'night-block']), z: b.trSize, lh: Math.round(b.trSize * 1.55), ta: 'c', rtl: trRtl }) : null,
+        txt(b.ref, { ...cssText('night-ref', ['night', 'night-block']), ta: 'c' }),
         many ? row({ gap: 14, fit: true, al: 'c' },
-          row({ w: 40, minH: 40, r: 20, jc: 'c', al: 'c', bg: '#26ffffff', tap: turn(dir() === 'rtl' ? 1 : -1), label: '‹' }, txt('‹', { z: 20, c: INK, wt: 900 })),
+          row({ ...cssBox('icon-btn night-btn', ['night', 'night-controls']), w: 40, minH: 40, r: 20, jc: 'c', al: 'c', tap: turn(dir() === 'rtl' ? 1 : -1), label: '‹' }, txt('‹', { z: 20, c: INK, wt: 900 })),
           txt(`${b.page + 1} / ${b.pages.length}`, { z: 13, c: DIM, wt: 700 }),
-          row({ w: 40, minH: 40, r: 20, jc: 'c', al: 'c', bg: '#26ffffff', tap: turn(dir() === 'rtl' ? -1 : 1), label: '›' }, txt('›', { z: 20, c: INK, wt: 900 }))) : null));
+          row({ ...cssBox('icon-btn night-btn', ['night', 'night-controls']), w: 40, minH: 40, r: 20, jc: 'c', al: 'c', tap: turn(dir() === 'rtl' ? -1 : 1), label: '›' }, txt('›', { z: 20, c: INK, wt: 900 }))) : null));
     if (fade) { move({ sid: 'night-text', op: 0, ms: 160 }); await new Promise((r) => setTimeout(r, 170)); }
     if (block !== b) return;
     await show({ sid: 'night-text', x: 0, y: 0, w: W, h: H, z: Z + 2, bg: '#00000000', body });
@@ -150,16 +152,24 @@ export async function openNightNative(src: NightSource) {
   async function paintCtl() {
     ctlTaps = new Taps();
     const on = src.playing();
-    const btn = (label: string, ch: string, f: () => void) => row({ w: 46, minH: 46, r: 23, jc: 'c', al: 'c', bg: '#33ffffff', tap: ctlTaps.on(() => { haptic(6); f(); showControls(); }), label },
-      txt(ch, { z: 18, c: INK, wt: 900 }));
+    // .night-controls (top) and .night-controls.night-bottom: .icon-btn.night-btn, the .night-sleep row of .chip
+    const NC = ['night', 'night-controls'], NB = ['night', 'night-controls night-bottom', 'night-sleep'];
+    const [bw] = cssWH('icon-btn night-btn', NC);
+    const btn = (label: string, ch: string, f: () => void) => row({ ...cssBox('icon-btn night-btn', NC), w: bw, h: bw, r: bw / 2, jc: 'c', al: 'c', tap: ctlTaps.on(() => { haptic(6); f(); showControls(); }), label },
+      txt(ch, { ...cssText('icon-btn night-btn', NC), z: 18, wt: 900, ln: 1 }));
     const left = sleepAt ? Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;
+    const topB = cssBox('night-controls', ['night']), botB = cssBox('night-controls night-bottom', ['night']);
     await show({ sid: 'night-top', x: 0, y: ctlShown ? 0 : -TOPH, w: W, h: TOPH, z: Z + 4, bg: '#00000000',
-      body: row({ p: [sa.t + 10, 16, 8, 16], gap: 8 }, btn(t('night.close'), '✕', close), colN({ grow: 1 }), btn(on ? 'Pause' : 'Play', on ? '❚❚' : '▶', () => src.toggle())) });
+      body: row({ g: topB.g, w: W, h: TOPH, p: [sa.t + 10, 12, 8, 12], gap: topB.gap ?? 8, al: 's' }, btn(t('night.close'), '✕', close), colN({ grow: 1 }), btn(on ? 'Pause' : 'Play', on ? '❚❚' : '▶', () => src.toggle())) });
+    const chip = (mn: number) => {
+      const cls = mn === sleepMin ? 'chip on' : 'chip';
+      return row({ ...cssBox(cls, NB), k: `s${mn}`, fit: true, tap: ctlTaps.on(() => { haptic(6); setSleep(mn); showControls(); }), label: mn ? t('night.min', { n: mn }) : t('night.off') },
+        txt(mn ? t('night.min', { n: mn }) : t('night.off'), { ...cssText(cls, NB), ln: 1, lh: undefined }));
+    };
     await show({ sid: 'night-bot', x: 0, y: ctlShown ? H - BOTH : H, w: W, h: BOTH, z: Z + 4, bg: '#00000000',
-      body: row({ p: [12, 16, sa.b + 12, 16], gap: 8, wrap: true, jc: 'c', al: 'c' },
-        txt(`☾  ${sleepAt ? t('night.left', { n: left }) : t('night.sleep')}`, { z: 14, c: SOFT, wt: 800 }),
-        ...SLEEP.map((mn) => row({ k: `s${mn}`, p: [7, 12, 7, 12], r: 99, fit: true, bg: mn === sleepMin ? '#fff5d28a' : '#26ffffff', tap: ctlTaps.on(() => { haptic(6); setSleep(mn); showControls(); }), label: mn ? t('night.min', { n: mn }) : t('night.off') },
-          txt(mn ? t('night.min', { n: mn }) : t('night.off'), { z: 13, c: mn === sleepMin ? '#ff1a1530' : INK, wt: 800 })))) });
+      body: row({ g: botB.g, w: W, h: BOTH, p: [18, 12, sa.b + 14, 12], gap: cssBox('night-sleep', ['night', 'night-controls night-bottom']).gap ?? 6, wrap: true, jc: 'c', al: 'c' },
+        txt(`☾ ${sleepAt ? t('night.left', { n: left }) : t('night.sleep')}`, { ...cssText('night-sleep-label', NB), ln: 1 }),
+        ...SLEEP.map(chip)) });
   }
   function showControls() {
     clearTimeout(hideT);

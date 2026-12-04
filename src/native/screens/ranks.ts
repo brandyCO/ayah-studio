@@ -2,7 +2,7 @@
 // player), Friends (challenges to answer, races and team quests, chests, a friend to challenge) and Global (this week /
 // all time by measure, your place). From the Ranks answers kept on the phone first, then the server's; a tap on a player
 // opens their native profile; challenges, chests and moments call the same functions as the web page.
-import { colN, row, txt, type N } from '../nativeUi';
+import { colN, row, safe, txt, type N } from '../nativeUi';
 import '../../ui/ranks.css';
 import { cssBox, cssText } from '../tokens';
 import { meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
@@ -258,7 +258,7 @@ export function mount(root: HTMLElement): () => void {
       const [back, xK, starK] = await Promise.all([iconArt('back', 24, L.text), ptsK(), svgArt('star', '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>', 28, 28, '#ffffc83d')]);
       const earn = async (ic: string, label: string, sub: string, n: number) => row({ gap: 10, k: `e:${label}` }, img(await iconArt(ic, 20, L.accent), 20),
         colN({ grow: 1 }, tx(label, 14, L.text, { wt: 800 }), sub ? tx(sub, 12, L.muted, { wt: 600 }) : null), tx(`+${n}`, 15, VIOLET, { wt: 900 }));
-      const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg }, iconBtn(back, tp.on(shut), rt('rk.info')), tx(rt('rk.info'), 22, L.text, { wt: 900, grow: 1 }));
+      const top = row({ p: [10 + safe().t, 12, 8, 12], gap: 6, bg: L.bg }, iconBtn(back, tp.on(shut), rt('rk.info')), tx(rt('rk.info'), 22, L.text, { wt: 900, grow: 1 }));
       return { top, body: colN({ gap: 14, p: [6, 16, 80, 16] },
         card(L, { k: 'pts' }, row({ gap: 8 }, img(xK, 28), tx(rt('rk.iPtsTitle'), 18, L.text, { wt: 900 })), tx(rt('rk.iPtsBody'), 14, L.text, { wt: 600, lh: 20 }),
           tx(rt('rk.iEarn'), 13, L.muted, { wt: 800 }),

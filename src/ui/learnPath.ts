@@ -6,6 +6,7 @@
 // path stands. The start sheet picks where the path begins (Juz 'Amma, a surah or a juz), the chunk size
 // and, for those who already know some surahs, a quick tasmi' of each that earns their badges straight away.
 // #/learn/hifz is the Hifz shelf: every surah held, by juz.
+import { scenery } from './lpScenery';
 import { courseChip } from './coursePath';
 import './learn.css';
 import './learnPath.css';
@@ -70,16 +71,6 @@ const G = {
 };
 
 /** Light-coloured hills and the sun behind the path (decoration only). */
-export function scenery(): SVGSVGElement {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('class', 'lp-scenery'); s.setAttribute('aria-hidden', 'true');
-  s.setAttribute('viewBox', '0 0 390 844'); s.setAttribute('preserveAspectRatio', 'xMidYMin slice');
-  s.innerHTML = `<circle cx="358" cy="112" r="36" class="lp-sun-halo"/><circle cx="358" cy="112" r="23" class="lp-sun"/><circle cx="368" cy="105" r="20" class="lp-moon-cut"/>`
-    + `<path d="M0 220 C70 185 120 198 180 216 C250 236 300 192 390 206 L390 844 L0 844 Z" class="lp-hill1"/>`
-    + `<path d="M0 270 C90 242 160 260 230 276 C300 292 340 266 390 272 L390 844 L0 844 Z" class="lp-hill2"/>`;
-  return s;
-}
-
 export async function showPath(root: HTMLElement): Promise<() => void> {
   // A tour left half way resumes here too when the app opens on the path (path mode), as it does on the mushaf.
   try { if (localStorage.getItem('guidePending') === '1') void import('./guide').then((m) => setTimeout(() => m.startGuide(), 900)); } catch { /* private */ }

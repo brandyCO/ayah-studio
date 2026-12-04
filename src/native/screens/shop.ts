@@ -10,7 +10,7 @@ import { nwt } from '../../i18n/news';
 import { lwt } from '../../i18n/lampWall';
 import { t as tt, timeLeft } from '../../i18n';
 import { rt, type RankKey } from '../../i18n/ranks';
-import { colN, row, type N } from '../nativeUi';
+import { colN, row, safe, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { surface, drawn, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look } from './base';
 import { wallet } from '../../data/garden';
@@ -212,7 +212,7 @@ export function openShopNative(c: ShopCtx) {
     const purse = row({ gap: 8, fit: true, p: [8, 18, 8, 12], r: 99, bg: '#ffffffff', edge: [4, '#ffc98a00'], al: 'c', tap: tp.on(() => { earnOpen = !earnOpen; scr.paint(); }), label: sht('sh.purse') }, img(star30, 30), tx(num(wallet()), 30, '#ff3b2a00', { wt: 900 }));
     const stall = colN({ minH: 248, clip: true, bg: '#ff3a2a78' },
       img(stallK, W, 248, { abs: [0, 0, 0, 0] }),
-      colN({ p: [10, 16, 30, 16], gap: 18 },
+      colN({ p: [Math.max(10, safe().t), 16, 30, 16], gap: 18 },
         row({ gap: 8, al: 'c' },
           colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: '#24ffffff', tap: tp.on(close), label: tt('common.close') }, img(backK, 24)),
           tx(sht('sh.title'), 22, '#ffffffff', { wt: 900, grow: 1, ta: 'c', ls: 0.4 }),
