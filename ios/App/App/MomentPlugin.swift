@@ -540,6 +540,7 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
     private var view: MomentView?
     private var hiddenBar: UIView?
+    private var stageZ: CGFloat?
     private let work = DispatchQueue(label: "moment.decode", qos: .userInitiated, attributes: .concurrent)
     private let haptic = UIImpactFeedbackGenerator(style: .medium)
 
@@ -585,12 +586,17 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         for c in parent.subviews where c is ShellBar && hiddenBar == nil && !c.isHidden { hiddenBar = c; c.isHidden = true }
+        // Kit sheets and cards sit at zPosition 2: the moment (and the stage, its characters) above them while it plays.
+        v.layer.zPosition = 60
+        if let st = parent.subviews.first(where: { $0 is StageView }) { if stageZ == nil { stageZ = st.layer.zPosition }; st.layer.zPosition = 61 }
     }
     private func tidy() {
         guard let v = view, v.scenes.isEmpty else { return }
         v.removeFromSuperview()
         hiddenBar?.isHidden = false
         hiddenBar = nil
+        if let z = stageZ, let st = v.superview?.subviews.first(where: { $0 is StageView }) ?? bridge?.webView?.superview?.subviews.first(where: { $0 is StageView }) { st.layer.zPosition = z }
+        stageZ = nil
     }
     private func buzz(_ p: [Double]) {
         // navigator.vibrate's pattern: buzz, pause, buzz… → one tap per buzz, stronger for longer ones.
