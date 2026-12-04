@@ -14,6 +14,9 @@ type Txt = Pick<N, 'z' | 'wt' | 'c' | 'ls' | 'lh'>;
 
 /** css colour → #aarrggbb ('' when transparent) */
 export function argb(v: string): string {
+  // color-mix() and other modern colours compute to color(srgb r g b / a), channels 0–1
+  const k = v.match(/color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.]+%?))?\s*\)/);
+  if (k) return argb(`rgba(${+k[1] * 255}, ${+k[2] * 255}, ${+k[3] * 255}, ${k[4] ?? 1})`);
   const m = v.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+%?))?\s*\)/);
   if (!m) {
     const h = v.trim().match(/^#([0-9a-f]{3,8})$/i);
@@ -65,7 +68,7 @@ function grad(img: string): Grad | undefined {
     a = { 'to top': 0, 'to right': 90, 'to bottom': 180, 'to left': 270, 'to bottom right': 135, 'to top right': 45, 'to bottom left': 225, 'to top left': 315 }[d] ?? 180;
   }
   const s: [number, string][] = parts.map((p, i): [number, string] => {
-    const c = p.match(/rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '';
+    const c = p.match(/color\(srgb[^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '';
     const at = p.match(/([\d.]+)%\s*$/);
     return [at ? parseFloat(at[1]) / 100 : parts.length > 1 ? i / (parts.length - 1) : 0, argb(c)];
   }).filter((x) => x[1]);
@@ -90,8 +93,8 @@ export function cssBox(cls: string, within: string[] = []): Box {
     // box-shadow: a solid offset with no blur under the box is the chunky 3D edge; a blurred one is a shadow.
     for (const s of cs.boxShadow === 'none' ? [] : cs.boxShadow.split(/,(?![^()]*\))/)) {
       if (/inset/.test(s)) continue;
-      const c = argb(s.match(/rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '');
-      const n = (s.replace(/rgba?\([^)]*\)|#[0-9a-f]+/ig, '').match(/-?[\d.]+px|\b0\b/g) ?? []).map(px);
+      const c = argb(s.match(/color\(srgb[^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '');
+      const n = (s.replace(/color\(srgb[^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/ig, '').match(/-?[\d.]+px|\b0\b/g) ?? []).map(px);
       if (!c) continue;
       const [, y = 0, blur = 0] = n;
       if (!blur && y > 0 && !o.edge) o.edge = [y, c];

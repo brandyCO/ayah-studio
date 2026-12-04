@@ -16,7 +16,7 @@ import { picture } from '../domPicture';
 import { Scene, alpha, argb, drawCanvas, play, ready, svgCanvas as svgPicture, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
-import { FONT, glyphs, load, round, text, type Txt } from './draw';
+import { FONT, cText, celOk, cssCol, cssText, glyphs, tEm, tFont, load, round, text, type Txt } from './draw';
 
 type R = { x: number; y: number; w: number; h: number };
 export interface ChestMoment {
@@ -79,10 +79,11 @@ async function run(c: ChestMoment): Promise<boolean> {
   // min(62vw, 240px), the slot of hint and prizes ≥ 112 px, prize cards 76 px wide, gap 10 / 8)
   const SW = Math.min(W * 0.62, 240);
   const TW = Math.min(340, W - 32);
-  const hints = wd.hints.map((h) => text(h, `700 15px ${FONT}`, core, TW, 0, rtl));
+  const tTap = cssText('cel-tap', ['cel go cel-chest']), tLb = cssText('cel-loot-lb', ['cel go cel-chest']), lbF = tFont(tLb), lbC = cssCol(tLb.c, core);
+  const hints = wd.hints.map((h) => cText(h, tTap, core, TW, rtl));
   const tapH = Math.max(...hints.map((x) => x.h));
-  const lb = (s: string) => text(s, `700 12px ${FONT}`, core, 76, 0, rtl);
-  const gl = glyphs(`700 12px ${FONT}`, core, 16, SC);
+  const lb = (s: string) => text(s, lbF, lbC, 76, tEm(tLb), rtl);
+  const gl = glyphs(lbF, lbC, 16, SC);
   pics.push(gl.i);
   type Card = { l: Loot; label: Txt | null; word: Txt | null; nw: number; h: number; x: number; y: number };
   const cards: Card[] = c.loot.map((l) => {
@@ -98,12 +99,17 @@ async function run(c: ChestMoment): Promise<boolean> {
   cards.forEach((cd, i) => { if (i % perRow === 0) rows.push([]); rows[rows.length - 1].push(cd); });
   const lootH = rows.reduce((a, r) => a + Math.max(...r.map((x) => x.h)), 0) + Math.max(0, rows.length - 1) * 10;
   const slotH = Math.max(112, tapH, lootH);
-  const kick = text(wd.kicker.toUpperCase(), `700 12px ${FONT}`, n3, TW, 0.12, rtl);
-  const ttl = text(wd.title, `800 26px ${FONT}`, '#f5f3f7', TW, 0, rtl);
-  const sub = text(wd.sub, `400 13px ${FONT}`, mix(hi, '#bbbbbb', 0.4), TW, 0, rtl);
-  const okT = text(wd.ok, `700 15px ${FONT}`, '#ffffff', 400, 0, rtl);
-  const okW = Math.max(180, okT.w + 44), okH = okT.h + 24;
-  const combo = wd.combo ? text(wd.combo, `800 13px ${FONT}`, core, 300, 0, rtl) : null;
+  // cel.css itself (tokens.ts): the kicker, title, line, combo pill and Continue
+  const IN = [`cel go cel-${'chest'}`];
+  const tKi = cssText('cel-kicker', [...IN, 'cel-text']), tTi = cssText('cel-title', [...IN, 'cel-text']), tSu = cssText('cel-sub', [...IN, 'cel-text']);
+  const tCo = cssText('cel-combo', IN);
+  const ok = celOk(wd.ok, IN, W - 36, rtl);
+  const kick = cText(wd.kicker.toUpperCase(), tKi, n3, TW, rtl);
+  const ttl = cText(wd.title, tTi, '#f5f3f7', TW, rtl);
+  const sub = cText(wd.sub, tSu, mix(hi, '#bbbbbb', 0.4), TW, rtl);
+  const okT = ok.T;
+  const okW = ok.w, okH = ok.h;
+  const combo = wd.combo ? cText(wd.combo, tCo, core, 300, rtl) : null;
   const comboH = combo ? combo.h + 10 + 6 : 0;
   const colH = SW + 10 + slotH + 10 + (kick.h + 4 + ttl.h + 2 + sub.h) + (combo ? 10 + comboH : 0) + 10 + 14 + okH;
   let y = Math.max(24, (H - colH) / 2);
@@ -277,12 +283,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   });
   const word = (t: Txt, yy: number) => s.layer({ i: tpic(t), x: (W - t.w) / 2, y: yy, w: t.w, h: t.h, op: 0 });
   const wordsL = [word(kick, kickY), word(ttl, ttlY), word(sub, subY)];
-  const okL = s.layer({ i: pic(`chest|ok|${Math.round(okW)}|${P.deep}|${SC}`, () => drawCanvas(okW + 40, okH + 40, SC, (gx) => {
-    gx.shadowColor = rgba(n3, 0.6); gx.shadowBlur = 22 * SC; gx.shadowOffsetY = 8 * SC;
-    round(gx, 20, 20, okW, okH, okH / 2);
-    const gr = gx.createLinearGradient(20, 0, 20 + okW, okH);
-    gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); gx.fillStyle = gr; gx.fill();
-  })), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
+  const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
   s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
   let comboL = -1;
   if (combo) {
