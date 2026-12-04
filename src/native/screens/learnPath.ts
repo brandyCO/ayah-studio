@@ -283,10 +283,12 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       return img(k, dw) as N;
     }
 
-    async function unitNodes(u: PathUnit): Promise<N[]> {
+    // Every picture of the path is asked for at once (each `drawn` waits two frames): the side effects (`leadDone`,
+    // `next`, `due`) keep the walk's order, as each builder sets them before it waits.
+    function unitNodes(u: PathUnit): Promise<N[]> {
       const m = meta[u.s - 1];
-      const out: N[] = [];
-      const steps: N[] = [];
+      const out: Promise<N>[] = [];
+      const steps: Promise<N>[] = [];
       let i = 0;
       // Bays as the web's sceneBeside: where the path swings out to ±70, clear of the step to do now; pictures take
       // every other bay (which first turns with the unit), centred in the bay the path leaves.
@@ -298,41 +300,42 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const cw = innerWidth - 32, dw = Math.max(80, Math.min(116, 0.3 * cw)), reach = Math.min(0.25 * cw + 53, 200);
       for (const st of u.steps) {
         if (st.state === 'current' && due.length) {
-          const rv: N[] = [];
-          for (let q = 0; q < due.length; q++) rv.push(await reviewNode(due[q].s, q + 1, q === 0));
+          const rv = due.map((d, q) => reviewNode(d.s, q + 1, q === 0));
           due = []; leadDone = true;
-          out.push(colN({ gap: 14, al: 'c', k: 'reviews' }, ...rv));
+          out.push(Promise.all(rv).then((r) => colN({ gap: 14, al: 'c', k: 'reviews' }, ...r)));
         }
         const lead = st.state === 'current' && !leadDone;
         if (lead) leadDone = true;
-        const n = await stepNode(st, i, m, lead);
+        const n = stepNode(st, i, m, lead);
         const pb = picBays.indexOf(i);
         if (pb >= 0 && pics[pb]) {
           const side = SWAY[i % SWAY.length] > 0 ? -1 : 1;
-          const pic = await picture(pics[pb], st.state === 'done');
-          steps.push({ ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach }, pic), ...(n.kids ?? [])] });
+          steps.push(Promise.all([n, picture(pics[pb], st.state === 'done')]).then(([sn, pic]) =>
+            ({ ...sn, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach }, pic), ...(sn.kids ?? [])] })));
         } else steps.push(n);
         i++;
       }
-      out.push(colN({ gap: cssSize('lp-unit', [...W, 'lp-list']).gap || 10, k: `u${m.n}:${u.part}` }, await banner(u, m), colN({ gap: cssSize('lp-steps', [...W, 'lp-list', 'lp-unit']).gap || 24, al: 'c', p: cssBox('lp-steps', [...W, 'lp-list', 'lp-unit']).p ?? [14, 0, 4, 0] }, ...steps), u.last ? await hifzEnd(m) : null));
-      return out;
+      out.push(Promise.all([banner(u, m), Promise.all(steps), u.last ? hifzEnd(m) : null]).then(([bn, sts, he]) =>
+        colN({ gap: cssSize('lp-unit', [...W, 'lp-list']).gap || 10, k: `u${m.n}:${u.part}` }, bn, colN({ gap: cssSize('lp-steps', [...W, 'lp-list', 'lp-unit']).gap || 24, al: 'c', p: cssBox('lp-steps', [...W, 'lp-list', 'lp-unit']).p ?? [14, 0, 4, 0] }, ...sts), he)));
+      return Promise.all(out);
     }
 
     async function gateNode(j: number): Promise<N[]> {
       const state = gateState(j);
       const out: N[] = [];
       const cur = state === 'current' && !leadDone;
+      let rvP: Promise<N[]> | null = null;
       if (cur && due.length) {
-        const rv: N[] = [];
-        for (let q = 0; q < due.length; q++) rv.push(await reviewNode(due[q].s, q + 1, q === 0));
+        rvP = Promise.all(due.map((d, q) => reviewNode(d.s, q + 1, q === 0)));
         due = []; leadDone = true;
-        out.push(colN({ gap: 14, al: 'c' }, ...rv));
       }
       const lead = cur && !leadDone;
       if (cur) leadDone = true;
       const title = lt('learn.gateTitle', { n: j });
       if (lead) next = { what: lt('learn.gateKicker', { n: j }), hue: HUE.violet, glyph: G.mic, run: () => startGate(j, gatePage(j)) };
-      const k = await drawn(`lpgate:${j}:${state}`, () => juzGateArt(j, state, 112), 116, 116);
+      const kP = drawn(`lpgate:${j}:${state}`, () => juzGateArt(j, state, 112), 116, 116);
+      if (rvP) out.push(colN({ gap: 14, al: 'c' }, ...await rvP));
+      const k = await kP;
       out.push(colN({ al: 'c', gap: 6, k: `gate${j}`, p: [10, 0, 10, 0] },
         lead ? startBubble(lt('learn.start'), HUE.violet[0]) : null,
         tx(lt('learn.gateKicker', { n: j }).toUpperCase(), 12, L.muted, { wt: 900, ls: 0.5 }),
@@ -377,12 +380,13 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         tx(lt('learn.introAt', { where }), iT.z!, iT.c!, { wt: iT.wt, ta: 'c' }),
         row({ gap: 14, jc: 'c' }, ...[lt('learn.introChange'), lt('learn.knowTitle')].map((w) => colN({ gap: 2, fit: true, al: 'x', tap: tp.on(() => openStart()), label: w }, tx(w, lT.z!, lT.c!, { wt: lT.wt }), colN({ h: 1.5, bg: lT.c })))))));
     }
+    const parts: Promise<N[]>[] = [];
     let k = 0;
     while (k < ord.length) {
       if (k >= lo && k < hi) {
-        for (const u of units(k)) kids.push(...await unitNodes(u));
+        for (const u of units(k)) parts.push(unitNodes(u));
         const j = gates.get(k);
-        if (j) kids.push(...await gateNode(j));
+        if (j) parts.push(gateNode(j));
         k++;
         continue;
       }
@@ -390,17 +394,17 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       let e = k;
       while (e < ord.length && !(e >= lo && e < hi) && juzOf[ord[e] - 1] === j) e++;
       const run = ord.slice(k, e), key = `${j}:${run[0]}`, open = openRuns.has(key);
-      kids.push(await foldNode(run, j, key, open));
+      parts.push(foldNode(run, j, key, open).then((n) => [n]));
       for (let q = k; q < e; q++) {
-        if (open) for (const u of units(q)) kids.push(...await unitNodes(u));
+        if (open) for (const u of units(q)) parts.push(unitNodes(u));
         const gj = gates.get(q);
-        if (gj && (open || gateState(gj) === 'current')) kids.push(...await gateNode(gj));
+        if (gj && (open || gateState(gj) === 'current')) parts.push(gateNode(gj));
       }
       k = e;
     }
+    for (const p of await Promise.all(parts)) kids.push(...p);
     if (pos >= ord.length) {
-      const rv: N[] = [];
-      for (let q = 0; q < dueList.length; q++) rv.push(await reviewNode(dueList[q].s, q + 1, q === 0));
+      const rv = await Promise.all(dueList.map((d, q) => reviewNode(d.s, q + 1, q === 0)));
       if (rv.length) kids.push(colN({ gap: 14, al: 'c' }, tx(lt('learn.reviewKicker').toUpperCase(), 12, L.muted, { wt: 900 }), ...rv));
       kids.push(colN({ p: [20, 10, 20, 10] }, tx(lt('learn.allDone'), 16, L.muted, { wt: 800, ta: 'c' })));
     }
