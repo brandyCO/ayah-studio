@@ -58,7 +58,13 @@ public final class NativeUi {
             return n;
         }
     }
-    static int col(String s) { try { return (int) Long.parseLong(s.substring(1), 16); } catch (Exception e) { return 0; } }
+    static int col(String s) {
+        // #aarrggbb as the page sends it; #rrggbb (opaque) and any other form Android reads as a fallback
+        try {
+            if (s.length() == 7) return 0xff000000 | (int) Long.parseLong(s.substring(1), 16);
+            return (int) Long.parseLong(s.substring(1), 16);
+        } catch (Exception e) { try { return android.graphics.Color.parseColor(s); } catch (Exception e2) { return 0; } }
+    }
     private static char ch(JSONObject o, String k, char def) { String v = o.optString(k, ""); return v.isEmpty() ? def : v.charAt(0); }
     private static Float opt(JSONObject o, String k) { return o.has(k) && !o.isNull(k) ? (float) o.optDouble(k) : null; }
     private static String str(JSONObject o, String k) { return o.has(k) && !o.isNull(k) ? o.optString(k) : null; }

@@ -20,7 +20,7 @@ export function argb(v: string): string {
   const m = v.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+%?))?\s*\)/);
   if (!m) {
     const h = v.trim().match(/^#([0-9a-f]{3,8})$/i);
-    if (!h) return '';
+    if (!h) return resolved(v);
     let s = h[1];
     if (s.length <= 4) s = [...s].map((c) => c + c).join('');
     return s.length === 8 ? `#${s.slice(6)}${s.slice(0, 6)}` : `#ff${s}`;
@@ -31,11 +31,29 @@ export function argb(v: string): string {
   return `#${Math.round(a * 255).toString(16).padStart(2, '0')}${x(m[1])}${x(m[2])}${x(m[3])}`;
 }
 const px = (v: string) => parseFloat(v) || 0;
+// Any other colour the page can paint (hsl(), named colours, var() chains): the browser's own computed rgb(), so the
+// phone never gets a colour it cannot read (a dark theme's hsl() night came through as nothing: see-through screens).
+let cprobe: HTMLElement | null = null;
+const seen = new Map<string, string>();
+function resolved(v: string): string {
+  const s = v.trim();
+  if (!s || /^(none|transparent|initial|inherit|currentcolor)$/i.test(s) || typeof document === 'undefined') return '';
+  const hit = seen.get(s);
+  if (hit !== undefined) return hit;
+  cprobe ??= Object.assign(document.createElement('i'), { hidden: true });
+  if (!cprobe.isConnected) document.documentElement.append(cprobe);
+  cprobe.style.color = '';
+  cprobe.style.color = s;
+  const c = cprobe.style.color ? getComputedStyle(cprobe).color : '';
+  const out = c && /^(rgb|color)/.test(c) ? argb(c) : '';
+  seen.set(s, out);
+  return out;
+}
 
 let host: HTMLElement | null = null;
 const boxes = new Map<string, Box>(), texts = new Map<string, Txt>();
 let root: Record<string, string> | null = null;
-function reset() { boxes.clear(); texts.clear(); sizes.clear(); root = null; }
+function reset() { boxes.clear(); texts.clear(); sizes.clear(); cols.clear(); root = null; }
 /** Forget what was read (after a :root variable the screens set themselves changed, e.g. --reader-scale). */
 export const resetTokens = reset;
 addEventListener('theme-changed', reset);
@@ -175,7 +193,23 @@ export function tok(name: string, as: 'n'): number;
 export function tok(name: string, as?: 'n'): string | number {
   const v = vars()['--' + name] ?? getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
   if (as === 'n') return px(v);
-  return argb(v) || v;
+  return argb(v) || colour(v) || v;
+}
+/** Any other css colour (hsl(), oklch(), color-mix(), a named one) as the browser computes it, as #aarrggbb; '' when
+ *  it is not a colour. Custom properties keep the text they were written with (the theme's night surfaces are hsl()),
+ *  and the phone reads only #aarrggbb: an unread one drew as transparent (sheets, letters, pages without a background). */
+const cols = new Map<string, string>();
+function colour(v: string): string {
+  if (!v || /^-?[\d.]+(px|%|em|rem|s|ms)?$/.test(v) || !CSS.supports('color', v)) return '';
+  const hit = cols.get(v);
+  if (hit != null) return hit;
+  const el = document.createElement('i');
+  el.style.cssText = `position:fixed;visibility:hidden;color:${v}`;
+  document.body.append(el);
+  const c = argb(getComputedStyle(el).color);
+  el.remove();
+  cols.set(v, c);
+  return c;
 }
 /** The spacing / radius / type scale (--sp-1…6, --r-xs…pill, --fs-2xs…h1) as numbers. */
 export const sp = (n: 1 | 2 | 3 | 4 | 5 | 6) => tok(`sp-${n}`, 'n');
