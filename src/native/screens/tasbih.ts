@@ -2,7 +2,8 @@
 // goal, and behind it today's photo paints in a stroke per count. Built from the journey's counts and drawn by the kit;
 // the strokes are the web picture's own (tasbihPicture.ts, painted on a small canvas off screen) sent as a picture.
 import { colN, row, safe, type N } from '../nativeUi';
-import { alpha, coverKit, iconArt, img, surface, svgArt, tx, ui, type Look, type Taps } from './base';
+import { alpha, coverKit, drawn, iconArt, img, surface, svgArt, tx, ui, type Look, type Taps } from './base';
+import { cssBox, cssSize, cssText } from '../tokens';
 import { addDhikr, todayRec } from '../../data/journey';
 import { DHIKR, goals, type DhikrId } from '../../data/goals';
 import { t, type Key } from '../../i18n';
@@ -11,6 +12,15 @@ import { picOn, setPicOn, tasbihPicture, type TasbihPicture } from '../../ui/tas
 
 const MW = 270, MH = 480, STROKE_MS = 550;
 const WHITE = '#ffffffff';
+// The counter's look, read from the web's own rules (styles.css: .tasbih, .tb-*), never typed here (docs/native.md).
+const TB = ['tasbih'];
+/** A picture of a web box's own background (radial gradients the kit cannot draw), shadow left to the kit. */
+const face = (key: string, cls: string, w: number, h: number, round = false) => drawn(key, () => {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.style.cssText = `display:block;position:static;margin:0;padding:0;width:${w}px;height:${h}px;box-shadow:none;max-width:none;max-height:none${round ? ';border-radius:50%' : ''}`;
+  return el;
+}, w, h);
 
 export function openTasbihNative(start: DhikrId = 'subhan') {
   let id: DhikrId = start;
@@ -83,38 +93,49 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const ringK = await svgArt(`tbring:${q}:${L.line}`, `<circle cx="120" cy="120" r="${R}" fill="none" stroke="${'#' + L.line.slice(3)}" stroke-width="8"/>`
       + (q ? `<circle cx="120" cy="120" r="${R}" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - q / 120)}" transform="rotate(-90 120 120)"/>` : ''),
     size, size, L.accent, '0 0 240 240');
-    const [picK, closeK] = await Promise.all([iconArt('scenes', 20, pic ? L.text : L.muted), iconArt('close', 22, L.text)]);
+    const [picK, closeK] = await Promise.all([iconArt('scenes', 20, cssText('button:icon-btn', [...TB, 'tb-top', 'tb-acts']).c ?? L.text), iconArt('close', 22, L.text)]);
+    const [skyK, faceK] = await Promise.all([
+      face(`tb-sky:${L.accent}:${L.bg}:${W}x${H}`, 'tasbih', W, H),
+      face(`tb-face:${L.accent}:${L.card}:${pic ? 1 : 0}:${size}`, pic ? 'tasbih pic tb-btn' : 'tb-btn', size, size, true)]);
 
-    const kids: N[] = [];
+    const kids: N[] = [colN({ abs: [0, 0, 0, 0] }, img(skyK, W, H))];
     if (pic) {
       const s = Math.max(W / MW, H / MH), pw = MW * s, ph = MH * s;
       const at = [(H - ph) / 2, null, null, (W - pw) / 2];
       if (photoKey) kids.push(colN({ abs: at, w: pw, h: ph }, img(photoKey, pw, ph)));
       if (coverN > 0) kids.push(colN({ abs: at, w: pw, h: ph }, img('tb-cover', pw, ph)));
-      else if (!photoKey || coverN === 0) kids.push(colN({ abs: [0, 0, 0, 0], bg: L.bg }));
+      else if (!photoKey || coverN === 0) kids.push(colN({ abs: [0, 0, 0, 0] }, img(skyK, W, H)));
       kids.push(colN({ abs: [0, 0, 0, 0], bg: alpha(L.bg, 0.5 * shown) }));
     }
-    const chips = row({ gap: 8, wrap: true, jc: 'c' }, ...DHIKR.map((x) => row({ p: [8, 14, 8, 14], r: 99, fit: true, bg: x.id === id ? L.accent : alpha(L.card, 0.9), bd: [1.5, x.id === id ? L.accent : L.line],
-      tap: tp.on(() => { if (id === x.id) return; haptic(6); id = x.id; setPic(false); scr.paint(); }), label: x.ar },
-    tx(x.ar, 16, x.id === id ? WHITE : L.text, { wt: 400, f: 'q', rtl: true }))));
-    const btn = colN({ w: size, h: size, r: size / 2, bg: alpha(L.card, met ? 0.96 : 0.9), bd: met ? [1.5, L.accent] : undefined, sh: met ? [0, 40, alpha(L.accent, 0.5)] : undefined,
-      jc: 'c', al: 'c', gap: 6, tap: tp.on(tapCount), label: t('tb.count') },
-    colN({ abs: [0, 0, 0, 0] }, img(ringK, size)),
-    tx(String(n), Math.min(84, W * 0.18), L.text, { wt: 900, ta: 'c' }),
-    tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), 15, L.muted, { wt: 700, ta: 'c' }));
-    const top = row({ p: [sf.t + 10, 12, 6, 12], gap: 8, al: 'c' },
-      colN({ w: 42, h: 42, r: 21, tap: tp.on(close), label: t('common.close') }, img(closeK, 22)),
-      tx(t('tb.title'), 20, L.text, { wt: 900, grow: 1, ta: 'c' }),
-      colN({ w: 42, h: 42, r: 21, op: pic ? 1 : 0.6, tap: tp.on(() => togglePic(!pic)), label: t('tb.pic') }, img(picK, 20)),
-      row({ p: [7, 12, 7, 12], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => { if (count() > 0) { addDhikr(id, -1); setPic(false); scr.paint(); } }), label: t('tb.undo') },
-        tx(t('tb.undo'), 14, L.text, { wt: 800 })));
-    const main = colN({ abs: [0, 0, 0, 0], p: [0, 16, sf.b + 16, 16], al: 'c', gap: 10 },
+    const CH = [...TB, 'chips tb-chips'];
+    const chips = row({ gap: cssSize('chips tb-chips', TB).gap || 8, wrap: true, jc: 'c' }, ...DHIKR.map((x) => {
+      const on = x.id === id, cb = cssBox(`button:chip${on ? ' on' : ''}`, CH), ct = cssText(`button:chip${on ? ' on' : ''}`, CH);
+      return row({ ...cb, bg: !on && pic ? alpha(L.card, 0.72) : cb.bg, fit: true, al: 'c', tap: tp.on(() => { if (id === x.id) return; haptic(6); id = x.id; setPic(false); scr.paint(); }), label: x.ar },
+        tx(x.ar, ct.z!, ct.c ?? L.text, { wt: ct.wt, rtl: true }));
+    }));
+    const BT = [...TB, `button:tb-btn${met ? ' met' : ''}`], bb = cssBox(`button:tb-btn${met ? ' met' : ''}`, TB);
+    const numT = cssText('b:tb-num', [...BT, 'tb-center']), ofT = cssText('span:tb-of', [...BT, 'tb-center']);
+    const btn = colN({ w: size, h: size, r: size / 2, sh: bb.sh, bd: met ? [1, L.accent] : [1, L.line], jc: 'c', al: 'c', gap: 6, tap: tp.on(tapCount), label: t('tb.count') },
+      colN({ abs: [0, 0, 0, 0] }, img(faceK, size)),
+      colN({ abs: [0, 0, 0, 0] }, img(ringK, size)),
+      tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, ta: 'c' }),
+      tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), ofT.z!, ofT.c ?? L.muted, { wt: ofT.wt, ta: 'c' }));
+    const TP = [...TB, 'tb-top'], ib = cssSize('button:icon-btn', TP), ibB = cssBox('button:icon-btn', TP), h2 = cssText('h2:', TP);
+    const und = cssBox('button:chip', [...TP, 'tb-acts']), undT = cssText('button:chip', [...TP, 'tb-acts']);
+    const top = row({ p: [sf.t + (cssBox('tasbih').p?.[0] ?? 12), 0, 6, 0], gap: 6, al: 'c' },
+      colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', tap: tp.on(close), label: t('common.close') }, img(closeK, 22)),
+      tx(t('tb.title'), h2.z!, h2.c ?? L.text, { wt: h2.wt, grow: 1, ta: 'c' }),
+      colN({ ...ibB, p: undefined, w: ib.w || 44, h: ib.h || 44, jc: 'c', al: 'c', op: pic ? 1 : 0.55, tap: tp.on(() => togglePic(!pic)), label: t('tb.pic') }, img(picK, 20)),
+      row({ ...und, bg: pic ? alpha(L.card, 0.72) : und.bg, fit: true, al: 'c', tap: tp.on(() => { if (count() > 0) { addDhikr(id, -1); setPic(false); scr.paint(); } }), label: t('tb.undo') },
+        tx(t('tb.undo'), undT.z!, undT.c ?? L.text, { wt: undT.wt })));
+    const arT = cssText('p:tb-ar', TB), enT = cssText('p:tb-en muted', TB), hiT = cssText('p:muted small tb-hint', TB);
+    const main = colN({ abs: [0, 0, 0, 0], p: [0, 16, sf.b + 16, 16], al: 'c', gap: cssSize('tasbih').gap || 10 },
       top, chips,
-      colN({ al: 'c', gap: 2, p: [4, 16, 8, 16], r: 20, fit: true, bg: pic ? alpha(L.bg, 0.78) : undefined },
-        tx(d.ar, Math.min(44, Math.max(30, W * 0.08)), L.text, { f: 'q', wt: 400, rtl: true, ta: 'c', lh: 64 }),
-        tx(t(d.key as Key), 15, L.muted, { ta: 'c' })),
+      colN({ al: 'c', gap: 2, p: [4, 16, 8, 16], r: 20, fit: true, bg: pic && photoKey ? alpha(L.bg, 0.78) : undefined },
+        tx(d.ar, Math.min(arT.z || 44, Math.max(30, W * 0.08)), arT.c ?? L.text, { f: 'q', wt: 400, rtl: true, ta: 'c', lh: arT.lh || 64 }),
+        tx(t(d.key as Key), enT.z!, enT.c ?? L.muted, { ta: 'c' })),
       colN({ grow: 1, jc: 'c', al: 'c' }, btn),
-      colN({ p: [6, 12, 6, 12], r: 14, fit: true, bg: pic ? alpha(L.bg, 0.78) : undefined }, tx(t('tb.hint'), 13, L.muted, { ta: 'c' })));
+      colN({ p: [6, 12, 6, 12], r: 14, fit: true, bg: pic && photoKey ? alpha(L.bg, 0.78) : undefined }, tx(t('tb.hint'), hiT.z!, hiT.c ?? L.muted, { ta: 'c' })));
     return { body: colN({ w: W, h: H, clip: true }, ...kids, main), bg: L.bg };
   }, ['theme-changed', 'journey-changed']);
 
