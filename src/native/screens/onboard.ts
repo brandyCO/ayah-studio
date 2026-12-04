@@ -4,7 +4,7 @@
 // the choices slide. The bar and Continue stay put. Built from the flow's own state; nothing here reads the page.
 import { colN, row, safe, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { alpha, drawn, img, mix, surface, tx, type Taps } from './base';
+import { alpha, drawn, img, mix, surface, svgArt, tx, type Taps } from './base';
 import { icon } from '../../ui/icons';
 import { flame } from '../../ui/flame';
 import { haptic } from '../../ui/dom';
@@ -49,7 +49,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
       ...v.opts.map((o) => (o.ic ? drawn(`ob-ic:${o.ic}`, () => white(icon(o.ic!, 24)), 24, 24) : Promise.resolve('')))]);
     const flameK = v.flame ? await drawn('ob-flame', () => flame(1, 76, true), 76, 76) : '';
 
-    const top = row({ p: [sf.t + 10, 14, 8, 14], gap: 12, al: 'c' },
+    const top = row({ p: [sf.t + 12, 16, 8, 16], gap: 12, al: 'c' },
       colN({ w: 40, h: 40, jc: 'c', al: 'c', op: v.back ? 1 : 0, tap: v.back ? tp.on(() => { haptic(8); slide = -1; ctx.back(); }) : undefined, label: fe('ob.back') }, img(backK, 24)),
       row({ ...barB, grow: 1, h: 16, clip: true },
         colN({ ...fillB, h: 16, r: barB.r, pw: Math.max(0.06, (v.i + 1) / v.n) }, colN({ abs: [3, 8, null, 8], h: 4, r: 2, bg: alpha(WHITE, 0.35) }))),
@@ -57,12 +57,33 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
         tx(fe('why.skip'), skT.z!, skT.c ?? L.muted, { wt: skT.wt })));
 
     const TK = [...PG, v.ask ? 'ob-talk ask' : 'ob-talk'], bB = cssBox('ob-bubble', TK), sayT = cssText('p:ob-say', [...TK, 'ob-bubble']);
-    const bubble = colN({ ...bB, grow: v.ask ? 1 : 0, self: v.ask ? undefined : 'c' },
-      tx(v.line, sayT.z!, sayT.c ?? L.text, { wt: sayT.wt, lh: sayT.lh, ta: v.ask ? 's' : 'c' }));
+    // The web's bubble: text-wrap balance (its lines of even length, measured here), and its tail (.ob-bubble::after)
+    // under it pointing at the character, or at its start side on a question screen.
+    const bp = bB.p ?? [16, 20, 16, 20], maxW = Math.min(W * 0.88, 400), inner = maxW - bp[1] - bp[3] - 4;
+    let bw: number | undefined, tw: number | undefined;
+    if (!v.ask && v.line) {
+      const cx = document.createElement('canvas').getContext('2d')!;
+      cx.font = `${sayT.wt ?? 800} ${sayT.z}px Nunito`;
+      const total = cx.measureText(v.line).width, lines = Math.ceil(total / inner);
+      if (lines > 1) { bw = maxW; tw = Math.min(inner, Math.ceil(total / lines + (sayT.z ?? 20) * 1.6)); }
+    }
+    const card = bB.bg ?? L.card, ln = bB.bd?.[1] ?? L.line, hx = (c: string) => '#' + c.slice(3);
+    const tailK = await svgArt(`ob-tail:${v.ask ? 's' : 'd'}:${card}:${ln}`, v.ask
+      ? `<path d="M14 0L1 13L14 26z" fill="${hx(card)}"/><path d="M14 1L1.5 13L14 25" fill="none" stroke="${hx(ln)}" stroke-width="2" stroke-linejoin="round"/>`
+      : `<path d="M0 0L13 13L26 0z" fill="${hx(card)}"/><path d="M1 0L13 12L25 0" fill="none" stroke="${hx(ln)}" stroke-width="2" stroke-linejoin="round"/>`,
+      v.ask ? 14 : 26, v.ask ? 26 : 14, L.text, v.ask ? '0 0 14 26' : '0 0 26 14');
+    const rtl = dir() === 'rtl';
+    const tail = v.ask
+      ? colN({ abs: [null, rtl ? -12 : null, 12, rtl ? null : -12], w: 14, h: 26 }, img(tailK, 14, 26))
+      : row({ abs: [null, 0, -12, 0], jc: 'c' }, img(tailK, 26, 14));
+    const bub = colN({ ...bB, self: v.ask ? undefined : 'c', w: bw },
+      tx(v.line, sayT.z!, sayT.c ?? L.text, { wt: sayT.wt, lh: sayT.lh, ta: v.ask ? 's' : 'c', w: tw, self: tw ? 'c' : undefined }), tail);
+    const bubble = v.ask ? colN({ grow: 1, p: [0, 0, 44, 0] }, bub) : bub;
     const me = tp.actor('ob', ctx.code, cw, ch);
     const talk = v.ask
       ? row({ gap: 12, al: 'e', p: [6, 0, 8, 0] }, me, bubble)
-      : colN({ al: 'c', gap: 14, p: [low ? 8 : 28, 0, 0, 0] }, bubble, me, flameK ? img(flameK, 76) : null);
+      // .ob-talk: the bubble and the character centred in the room the page has (flex 1, gap 22, 4vh under it)
+      : colN({ al: 'c', jc: 'c', gap: 22, p: [0, 0, Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 76) : null);
 
     const LI = [...PG, 'ob-list'];
     const opt = (o: ObOpt, k: string | undefined): N => {
@@ -76,6 +97,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     };
 
     const below: N[] = [];
+    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.gifts || v.safe ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 4 - 18); }
     const hT = cssText('p:ob-hint', PG);
     if (v.hint) below.push(tx(v.hint, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh }));
     if (v.opts.length) below.push(colN({ gap: 10 }, ...v.opts.map((o, k) => opt(o, icK[k] || undefined))));
@@ -84,12 +106,12 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
       tx(fe('wg.title'), 16, WHITE, { wt: 900 })));
     if (v.safe) below.push(tx(v.safe, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh, ta: 'c' }));
 
-    const body = colN({ p: [4, 18, 110, 18], gap: 14, minH: H - sf.t - 160, k: `ob:${v.s}` }, talk, ...below);
+    const body = colN({ p: [8, 16, 16, 16], gap: 14, k: `ob:${v.s}` }, talk, ...below);
     // .ob-foot (a line on top) and .ob-go (the brand fill, its darker edge; greyed and faded while disabled)
     const ft = cssBox('ob-foot', OB), goB = cssBox('button:ob-go', [...OB, 'ob-foot']), goT = cssText('button:ob-go', [...OB, 'ob-foot']);
     const ftLine = cssVal('ob-foot', OB, 'border-top-color');
     const goBg = goB.bg ?? accent, goEdge = goB.edge ?? [5, accD];
-    const dock = colN({ p: [ft.p?.[0] ?? 12, 16, 14 + sf.b, 16] },
+    const dock = colN({ p: [ft.p?.[0] ?? 12, 16, 16 + sf.b, 16] },
       ftLine ? colN({ h: 2, bg: ftLine, abs: [0, 0, null, 0] }) : null,
       row({ ...goB, g: v.goOff ? undefined : goB.g, bg: v.goOff ? gray(goBg) : goBg, edge: v.goOff ? [goEdge[0], gray(goEdge[1])] : goEdge, op: v.goOff ? 0.45 : undefined, minH: 56, jc: 'c', al: 'c',
         tap: v.goOff ? undefined : tp.on(() => { haptic(12); slide = 1; ctx.next(); }), label: v.go },
@@ -105,7 +127,9 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
       setTimeout(() => { const a = scr.actor('ob'); if (a) ctx.cue(v.s, a); }, moved ? 520 : 700);
     }
     const obg = cssBox('dialog:ob');
-    return { top, body, dock, bg: obg.bg ?? L.bg, sky: obg.g?.s, slide: moved ? s ?? 1 : undefined, glide: moved ? 460 : 0 };
+    // dark: a radial glow of the accent from the top (radial-gradient(120% 70% at 50% 0%, accent 22%, bg 62%))
+    const sky = obg.g?.s ?? (L.dark ? [[0, mix(accent, L.bg, 0.22)], [(0.7 * 0.62 * H) / Math.max(H, 1200), L.bg], [1, L.bg]] as [number, string][] : undefined);
+    return { top, body, dock, bg: obg.bg ?? L.bg, sky, slide: moved ? s ?? 1 : undefined, glide: moved ? 460 : 0 };
   }, ['theme-changed', 'language-changed']);
   return { paint: () => scr.paint(), gone: () => scr.gone(), actor: (id: string) => scr.actor(id) };
 }
