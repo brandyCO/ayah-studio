@@ -24,7 +24,7 @@ export interface N {
   kids?: N[];
   tap?: string; hold?: string; label?: string;
   // Text
-  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q' | 'a' | 's'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
+  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q' | 'a' | 's' | 'r'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
   // Art (`img`: key of a picture sent in `imgs`) / character slot (`code`)
   img?: string; code?: string;
   /** moved sideways after layout (the path's sway; mirrored right to left) */
@@ -209,7 +209,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
 // Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
 
 // —— Mock (benches): the same tree drawn on a canvas, text measured by the canvas ——
-const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : n.f === 'a' ? 'AmiriQuran' : n.f === 's' ? 'system-ui, ArabicUI, sans-serif' : 'Nunito, ArabicUI, sans-serif'}`;
+const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : n.f === 'a' ? 'AmiriQuran' : n.f === 's' ? 'system-ui, ArabicUI, sans-serif' : n.f === 'r' ? "'Noto Serif', Georgia, serif" : 'Nunito, ArabicUI, sans-serif'}`;
 export function canvasMeasure(cx: CanvasRenderingContext2D): Measure {
   return (n, maxW) => {
     cx.font = FONT(n);

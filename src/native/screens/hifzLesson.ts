@@ -209,7 +209,7 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
 
   function meaningNodes(c: KindCtx, tp: Taps, L: Look): N[] {
     const S = sty();
-    const out: N[] = [tx(lt('learn.meaningLead'), S.lead.z!, S.lead.c ?? L.text, { wt: S.lead.wt, ta: 'c' })];
+    const out: N[] = [tx(lt('learn.meaningLead'), S.lead.z!, S.lead.c ?? L.text, { wt: S.lead.wt, f: S.lead.f })];
     for (let a = c.range[0]; a <= c.range[1]; a++) {
       if (c.range[0] < c.range[1]) out.push(tx(c.refOf(a), 13, L.muted, { wt: 800 }));
       out.push(row({ wrap: true, rtl: true, gap: 8, jc: 'c' }, ...c.words[a - 1].map((w, i) => {
@@ -217,11 +217,11 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
         const pad = (S.tile.p?.[1] ?? 10) + (S.tile.p?.[3] ?? 10) + 2 * (S.tile.bd?.[0] ?? 2);
         return colN({ ...S.tile, op: undefined, al: 'c', fit: true, tap: tp.on(() => void c.sayWord(a, i)), label: `${w}: ${mean}` },
           colN({ w: Math.max(0, S.tileW - pad), h: 0 }), // the web's min-width
-          tx(w, S.tileAr.z!, S.tileAr.c ?? L.text, { f: 'q', wt: 400, lh: S.tileAr.lh || Math.round(S.tileAr.z! * 1.9), rtl: true }), tx(mean || '·', S.gloss.z!, S.gloss.c ?? L.muted, { ta: 'c', wt: S.gloss.wt, lh: S.gloss.lh }));
+          tx(w, S.tileAr.z!, S.tileAr.c ?? L.text, { f: 'q', wt: 400, lh: S.tileAr.lh || Math.round(S.tileAr.z! * 1.9), rtl: true }), tx(mean || '·', S.gloss.z!, S.gloss.c ?? L.muted, { ta: 'c', wt: S.gloss.wt, f: S.gloss.f, lh: S.gloss.lh }));
       })));
-      if (c.trans[a - 1]) out.push(tx(c.trans[a - 1], S.trans.z!, S.trans.c ?? L.text, { wt: S.trans.wt, lh: S.trans.lh, ta: 'c', rtl: c.tr.dir === 'rtl' }));
+      if (c.trans[a - 1]) out.push(tx(c.trans[a - 1], S.trans.z!, S.trans.c ?? L.text, { wt: S.trans.wt, f: S.trans.f, lh: S.trans.lh, ta: 'c', rtl: c.tr.dir === 'rtl' }));
     }
-    out.push(tx(`${lt('learn.wbwCredit')} · ${c.tr.name}`, S.credit.z!, S.credit.c ?? L.muted, { wt: S.credit.wt, ta: 'c' }));
+    out.push(tx(`${lt('learn.wbwCredit')} · ${c.tr.name}`, S.credit.z!, S.credit.c ?? L.muted, { wt: S.credit.wt, f: S.credit.f, ta: 'c' }));
     return out;
   }
 

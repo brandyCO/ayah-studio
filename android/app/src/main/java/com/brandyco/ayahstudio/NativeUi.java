@@ -117,13 +117,14 @@ public final class NativeUi {
     static boolean arabic(String s) { return s != null && AR.matcher(s).find(); }
     static Typeface face(N n) {
         boolean ar = arabic(n.s);
-        String name = n.f == 'q' ? "UthmanicHafs" : n.f == 'a' ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : n.f == 's' ? "system" : "Nunito";
+        String name = n.f == 'q' ? "UthmanicHafs" : n.f == 'a' ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : n.f == 's' ? "system" : n.f == 'r' ? "serif" : "Nunito";
         String key = name + n.wt;
         Typeface t = faces.get(key);
         if (t != null) return t;
-        if (name.equals("system")) { // the web's body text (system-ui): the phone's own font at the weight asked
-            t = Build.VERSION.SDK_INT >= 28 ? Typeface.create(Typeface.SANS_SERIF, Math.max(100, Math.min(900, n.wt)), false)
-                : Typeface.create(Typeface.SANS_SERIF, n.wt >= 600 ? Typeface.BOLD : Typeface.NORMAL);
+        if (name.equals("system") || name.equals("serif")) { // the web's system-ui body text / its serif translations: the phone's own
+            Typeface base = name.equals("serif") ? Typeface.SERIF : Typeface.SANS_SERIF;
+            t = Build.VERSION.SDK_INT >= 28 ? Typeface.create(base, Math.max(100, Math.min(900, n.wt)), false)
+                : Typeface.create(base, n.wt >= 600 ? Typeface.BOLD : Typeface.NORMAL);
             faces.put(key, t);
             return t;
         }

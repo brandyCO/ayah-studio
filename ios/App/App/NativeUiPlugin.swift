@@ -102,13 +102,14 @@ enum UiFonts {
     }
     static func font(_ n: UiN) -> CTFont {
         let ar = arabic(n.s)
-        let name = n.f == "q" ? "UthmanicHafs" : n.f == "a" ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : n.f == "s" ? "system" : "Nunito"
+        let name = n.f == "q" ? "UthmanicHafs" : n.f == "a" ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : n.f == "s" ? "system" : n.f == "r" ? "serif" : "Nunito"
         let key = "\(name)\(n.wt)@\(n.z)"
         lock.lock(); defer { lock.unlock() }
         if let f = cache[key] { return f }
         var out: CTFont
-        if name == "system" { // the web's body text (system-ui): the phone's own font at the weight asked
-            out = UIFont.systemFont(ofSize: n.z, weight: n.wt >= 800 ? .heavy : n.wt >= 700 ? .bold : n.wt >= 600 ? .semibold : n.wt >= 500 ? .medium : .regular) as CTFont
+        if name == "system" || name == "serif" { // the web's body text (system-ui) / its serif translations: the phone's own font at the weight asked
+            let sys = UIFont.systemFont(ofSize: n.z, weight: n.wt >= 800 ? .heavy : n.wt >= 700 ? .bold : n.wt >= 600 ? .semibold : n.wt >= 500 ? .medium : .regular)
+            if name == "serif", let d = sys.fontDescriptor.withDesign(.serif) { out = UIFont(descriptor: d, size: n.z) as CTFont } else { out = sys as CTFont }
         } else if let g = files[name] {
             if name == "Nunito" {
                 let attrs: [CFString: Any] = [kCTFontVariationAttribute: [0x77676874: n.wt]] // 'wght'
