@@ -12,7 +12,7 @@ import { t as tt, timeLeft } from '../../i18n';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { surface, drawn, iconArt, img, tx, card, chip, alpha, mix, type Taps, type Look } from './base';
+import { surface, drawn, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look } from './base';
 import { wallet } from '../../data/garden';
 import { lightOn, stats } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
@@ -32,6 +32,13 @@ const RAR: Record<Rar, [string, string]> = {
 };
 const CATS: (Sec | 'featured')[] = ['featured', 'power', 'char', 'room', 'look', 'fx', 'won', 'season', 'icons'];
 const SUB: Record<Sec, ShopKey> = { power: 'sh.powerSub', char: 'sh.charSub', room: 'sh.roomSub', look: 'sh.lookSub', fx: 'sh.fxSub', won: 'sh.wonSub', season: 'sh.seasonSub', icons: 'sh.iconsSub' };
+const FEAT: Record<'week' | 'stall' | 'limited' | 'lamps' | 'season', Partial<N>> = {
+  week: { bg: '#ff3b2f8f', g: { a: 135, s: [[0, '#ff7c5cff'], [0.55, '#ff3b2f8f'], [1, '#ff22195c']] } },
+  stall: { bg: '#ffc2410c', g: { a: 225, s: [[0, '#ffff8a4c'], [0.55, '#ffc2410c'], [1, '#ff7c2d12']] } },
+  limited: { bg: '#ff141842', g: { a: 180, s: [[0, '#ff2a2f7a'], [0.6, '#ff141842'], [1, '#ff0b0d26']] }, bd: [2, '#55ffd36b'] },
+  lamps: { bg: '#ff241a52', g: { a: 225, s: [[0, '#ff6a3c7a'], [0.55, '#ff241a52'], [1, '#ff0d0f2c']] }, edge: [4, '#ff070820'] },
+  season: { bg: '#ff13284a', g: { a: 225, s: [[0, '#ff2c5d73'], [0.55, '#ff13284a'], [1, '#ff0b1530']] }, edge: [4, '#ff050b1c'] },
+};
 const ORDER: Record<Rar, number> = { mythic: 0, legendary: 1, prize: 2, epic: 3, rare: 4, cute: 5, common: 6 };
 const num = (n: number) => new Intl.NumberFormat(document.documentElement.lang || undefined).format(n);
 
@@ -87,33 +94,42 @@ export function openShopNative(c: ShopCtx) {
   addEventListener('hashchange', onHash);
   const close = () => { if (history.state?.shop) history.back(); else shut(); };
 
-  const priceRow = (L: Look, w: Ware, starK: string, z = 14) => row({ gap: 4, fit: true },
-    w.was ? tx(num(w.was), z - 2, L.muted, { wt: 700, op: 0.7 }) : null, img(starK, z + 2), tx(num(w.price ?? 0), z, L.text, { wt: 900 }));
+  // `.sh-foot.price`: a gold pill (the old price first on today's stall).
+  const priceRow = (L: Look, w: Ware, starK: string, z = 13) => row({ gap: 4, fit: true, al: 'c', p: [3, 10, 3, 6], r: 99, bg: '#fffff3cf' },
+    w.was ? tx(num(w.was), z - 2, '#996a4600', { wt: 700 }) : null, img(starK, 16), tx(num(w.price ?? 0), z, '#ff6a4600', { wt: 900 }));
   const footOf = (L: Look, w: Ware, starK: string, lockK: string): N => {
     const st = w.state();
-    if (st === 'own') return tx(`✓ ${w.use?.active() ? sht(w.use.done) : sht('sh.owned')}`, 12, '#ff2fb344', { wt: 900, ta: 'c' });
-    if (st === 'buy') return priceRow(L, w, starK, 14);
+    if (st === 'own') return tx(`✓ ${w.use?.active() ? sht(w.use.done) : sht('sh.owned')}`, 13, '#ff2f9e44', { wt: 900, ta: 'c' });
+    if (st === 'buy') return priceRow(L, w, starK);
     const pr = w.progress?.();
     const when = w.when?.() ?? '';
     return colN({ gap: 4, al: 'c' },
-      pr ? row({ w: 70, h: 6, r: 3, bg: alpha(L.text, 0.1), clip: true }, colN({ h: 6, r: 3, bg: '#ffe6a100', pw: Math.max(0.04, pr[0] / pr[1]) })) : null,
+      pr ? row({ w: 80, h: 6, r: 3, bg: alpha(L.text, 0.14), clip: true }, colN({ h: 6, r: 3, bg: '#ffff9a3c', pw: Math.max(0.04, pr[0] / pr[1]) })) : null,
       row({ gap: 3, fit: true }, img(lockK, 12), tx(when || (pr ? sht(w.count ? 'sh.of' : 'sh.days', { n: pr[0], m: pr[1] }) : w.how ?? sht('sh.locked')), 11, L.muted, { wt: 800, ln: 2, ta: 'c' })));
   };
-  const tile = (tp: Taps, L: Look, w: Ware, starK: string, lockK: string): N => {
-    const [rc, r2] = RAR[w.rar];
+  /** `.sh-tile`: the rarity's pale shelf on top (dark: its colour in the card), ribbon in the corner, name, price or how it is won. */
+  const tile = (tp: Taps, L: Look, w: Ware, starK: string, lockK: string, wide = false): N => {
+    const [rc, r2l] = RAR[w.rar];
+    const r2 = L.dark ? mix(rc, L.card, 0.22) : r2l;
     const st = w.state();
     const short = st === 'buy' && (w.price ?? 0) > wallet();
-    return colN({ grow: 1, bg: L.card, r: 18, p: [8, 6, 10, 6], gap: 6, al: 'c', bd: [2, w.rar === 'common' ? L.line : rc], edge: [4, w.rar === 'common' ? L.line : mix('#ff000000', rc, 0.2)],
-      tap: tp.on(() => openWare(w)), label: w.name, k: w.id },
-      row({ p: [2, 8, 2, 8], r: 99, fit: true, bg: rc }, tx(sht(`sh.r.${w.rar}` as ShopKey).toUpperCase(), 9.5, '#ffffffff', { wt: 900 })),
-      colN({ w: 76, h: 76, r: 38, al: 'c', jc: 'c', bg: L.dark ? alpha(rc, 0.18) : r2, op: st === 'locked' ? 0.6 : 1 }, img(pic(w.id, w.art, 72), 72) ?? colN({ w: 72, h: 72 })),
-      tx(w.name, 12.5, L.text, { wt: 900, ta: 'c', ln: 2 }),
-      colN({ op: short ? 0.55 : 1, al: 'c' }, footOf(L, w, starK, lockK)));
+    const line = st === 'own' ? alpha('#ff2f9e44', 0.55) : alpha(rc, 0.45);
+    const rib = row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc }, tx(sht(`sh.r.${w.rar}` as ShopKey).toUpperCase(), 10, '#ffffffff', { wt: 900, ls: 0.5 }));
+    const art = img(pic(w.id, w.art, wide ? 80 : 84), wide ? 80 : 84) ?? colN({ w: 84, h: 84 });
+    const foot = colN({ op: short ? 0.65 : 1, al: 'c' }, footOf(L, w, starK, lockK));
+    const base = { r: 18, bd: [2, line] as [number, string], edge: [5, line] as [number, string], tap: tp.on(() => openWare(w)), label: w.name, k: w.id };
+    if (wide) return row({ ...base, grow: 1, p: [10, 14, 10, 8], gap: 12, al: 'c', g: { a: 90, s: [[0, r2], [0.34, r2], [0.34, L.card], [1, L.card]] }, bg: L.card },
+      colN({ w: 96, al: 'c' }, art), colN({ grow: 1, gap: 4, al: 's' }, rib, tx(w.name, 17, L.text, { wt: 800, ln: 2 })), { ...foot, grow: 0, fit: true });
+    return colN({ ...base, grow: 1, p: [8, 6, 8, 6], gap: 4, al: 'c', g: { a: 180, s: [[0, r2], [0.62, r2], [0.62, L.card], [1, L.card]] }, bg: L.card },
+      { ...rib, abs: [6, null, null, 6] },
+      colN({ p: [14, 0, 0, 0] }, art),
+      colN({ grow: 1, jc: 'c' }, tx(w.name, 13, L.text, { wt: 800, ta: 'c', ln: 2 })),
+      foot);
   };
   const grid = (tp: Taps, L: Look, list: Ware[], starK: string, lockK: string, cols = 3): N => {
     const rows: N[] = [];
     for (let i = 0; i < list.length; i += cols) {
-      const part = list.slice(i, i + cols).map((w) => tile(tp, L, w, starK, lockK));
+      const part = list.slice(i, i + cols).map((w) => tile(tp, L, w, starK, lockK, cols === 1));
       while (part.length < cols) part.push(colN({ grow: 1 }));
       rows.push(row({ gap: 10, al: 'x', k: `r${i}` }, ...part));
     }
@@ -127,78 +143,101 @@ export function openShopNative(c: ShopCtx) {
     return l;
   };
 
-  const featured = (tp: Taps, L: Look, starK: string, lockK: string): N[] => {
+  // The featured cards (`.sh-feat`, shop.css): night cards whose radial glows are given as gradients from the same corner.
+  const feat = (kind: 'week' | 'stall' | 'limited' | 'lamps' | 'season', o: Partial<N>, ...kids: (N | null)[]) => colN({ r: 22, p: [14, 14, 14, 14], gap: 10, ...FEAT[kind], ...o }, ...kids);
+  const pill = (s: string, gold = false) => row({ p: [3, 10, 3, 10], r: 99, fit: true, bg: gold ? '#ffffe9a8' : '#29ffffff' }, tx(s, 12, gold ? '#ff6a4600' : '#ffffffff', { wt: 800 }));
+  const head = (title: string, icK: string, p: N | null) => row({ gap: 8 }, row({ gap: 6, grow: 1 }, icK ? img(icK, 18) : null, tx(title, 17, '#ffffffff', { wt: 900, grow: 1 })), p);
+  const sub = (s: string) => tx(s, 13, '#ffd9d1ff');
+  /** `.sh-prize`: a piece in its rarity's glass with its tag under it. */
+  const prize = (tp: Taps, w: Ware, tag: N | null, sm = false) => colN({ grow: 1, al: 'c', gap: 4, p: [6, 4, 8, 4], r: 16,
+    bg: sm ? '#0fffffff' : alpha(RAR[w.rar][0], 0.3), bd: [2, sm ? '#1fffffff' : alpha(RAR[w.rar][0], 0.7)], op: w.state() === 'own' && !sm ? 0.7 : 1,
+    tap: sm ? undefined : tp.on(() => openWare(w)), label: w.name },
+    colN({ op: sm ? 0.8 : 1 }, img(pic(w.id, w.art, sm ? 60 : 76), sm ? 60 : 76) ?? colN({ w: sm ? 60 : 76, h: sm ? 60 : 76 })), tag);
+  const tag = (s: string, deal = false) => deal ? row({ p: [2, 8, 2, 8], r: 99, fit: true, bg: '#33ffffff' }, tx(s, 12, '#ffffffff', { wt: 900 })) : tx(s, 12, '#ffffe08a', { wt: 900 });
+  const three = (kids: N[], n = 3) => { while (kids.length < n) kids.push(colN({ grow: 1 })); return row({ gap: 10, al: 'x' }, ...kids); };
+
+  const featured = (tp: Taps, starK: string, ic: Record<'trophy' | 'lamp' | 'lamp30' | 'moon', string>): N[] => {
     const wk = c.week(), left = weekEndAt().getTime() - Date.now();
     const out: N[] = [];
-    const pill = (s: string, gold = false) => row({ p: [3, 10, 3, 10], r: 99, fit: true, bg: gold ? '#ffffd25e' : alpha(L.text, 0.08) }, tx(s, 11.5, gold ? '#ff4a2a00' : L.text, { wt: 900 }));
-    const head = (title: string, p: N | null) => row({ gap: 8 }, tx(title, 17, L.text, { wt: 900, grow: 1 }), p);
-    const mini = (w: Ware, tag: string, deal = false) => colN({ grow: 1, al: 'c', gap: 4, p: [8, 4, 8, 4], r: 16, bg: L.dark ? alpha(RAR[w.rar][0], 0.16) : RAR[w.rar][1], bd: [2, RAR[w.rar][0]],
-      tap: tp.on(() => openWare(w)), label: w.name },
-      img(pic(w.id, w.art, 64), 64) ?? colN({ w: 64, h: 64 }),
-      row({ p: [2, 8, 2, 8], r: 99, fit: true, bg: deal ? '#ffe5484d' : RAR[w.rar][0] }, tx(tag, 11, '#ffffffff', { wt: 900 })));
     const lim = all.find((w) => w.id === limitedNow(wk));
-    if (lim) out.push(card(L, { tap: tp.on(() => openWare(lim)), label: lim.name, bd: [2, RAR[lim.rar][0]] },
-      head(`✦ ${sht('sh.limTitle')}`, pill(sht('sh.weekEnds', { t: timeLeft(left) }), true)),
-      row({ gap: 12 }, img(pic(lim.id, lim.art, 96), 96) ?? colN({ w: 96, h: 96 }),
-        colN({ grow: 1, gap: 4 }, tx(lim.name, 16, L.text, { wt: 900 }), tx(lim.state() === 'own' ? `✓ ${sht('sh.owned')}` : sht('sh.limSub'), 13, L.muted),
-          lim.state() === 'own' ? null : priceRow(L, lim, starK, 15)))));
+    if (lim) out.push(feat('limited', { tap: tp.on(() => openWare(lim)), label: lim.name },
+      head(`✦ ${sht('sh.limTitle')}`, '', pill(sht('sh.weekEnds', { t: timeLeft(left) }), true)),
+      row({ gap: 14 }, img(pic(lim.id, lim.art, 104), 104) ?? colN({ w: 104, h: 104 }),
+        colN({ grow: 1, gap: 4 }, tx(lim.name, 18.4, '#ffffffff', { wt: 900 }), tx(lim.state() === 'own' ? `✓ ${sht('sh.owned')}` : sht('sh.limSub'), 13, '#e6ffffff'),
+          lim.state() === 'own' ? null : row({ gap: 4, fit: true, p: [3, 10, 3, 6], r: 99, bg: '#fffff3cf' }, img(starK, 16), tx(num(lim.price ?? 0), 13, '#ff6a4600', { wt: 900 }))))));
     const deals = all.filter((w) => w.was);
     if (deals.length) {
       const mid = new Date(); mid.setHours(24, 0, 0, 0);
-      out.push(card(L, {}, head(sht('sh.stallTitle'), pill(sht('sh.stallEnds', { t: timeLeft(mid.getTime() - Date.now()) }))),
-        row({ gap: 8, al: 'x' }, ...deals.map((w) => mini(w, w.state() === 'own' ? `✓ ${sht('sh.owned')}` : '−30%', w.state() !== 'own'))),
-        tx(sht('sh.stallSub'), 12.5, L.muted)));
+      out.push(feat('stall', {}, head(sht('sh.stallTitle'), ic.lamp, pill(sht('sh.stallEnds', { t: timeLeft(mid.getTime() - Date.now()) }))),
+        three(deals.map((w) => prize(tp, w, tag(w.state() === 'own' ? `✓ ${sht('sh.owned')}` : '−30%', true)))), sub(sht('sh.stallSub'))));
     }
     const ids = [weekPrize(wk, 1), weekPrize(wk, 2), `fg:${weekPiece(wk)}`];
     const tags = [sht('sh.first'), sht('sh.top23'), sht('sh.top3')];
     const prizes = ids.map((id, i) => [all.find((w) => w.id === id), tags[i]] as const).filter((x): x is readonly [Ware, string] => !!x[0]);
-    out.push(card(L, {}, head(sht('sh.weekTitle'), pill(sht('sh.weekEnds', { t: timeLeft(left) }))),
-      row({ gap: 8, al: 'x' }, ...prizes.map(([w, tag]) => mini(w, tag))), tx(sht('sh.weekSub'), 12.5, L.muted)));
-    out.push(card(L, { tap: tp.on(() => void import('../../ui/lampWall').then((m) => m.openLampWall({ onChange: () => scr.paint() }))), label: lwt('lw.door') },
-      row({ gap: 12 }, colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', bg: '#ff2a2050' }, img(lampK, 24)),
-        colN({ grow: 1, gap: 2 }, tx(lwt('lw.door'), 16, L.text, { wt: 900 }), tx(lwt('lw.doorSub'), 13, L.muted)))));
+    out.push(feat('week', {}, head(sht('sh.weekTitle'), ic.trophy, pill(sht('sh.weekEnds', { t: timeLeft(left) }))),
+      three(prizes.map(([w, t]) => prize(tp, w, tag(t)))), sub(sht('sh.weekSub'))));
+    out.push(feat('lamps', { tap: tp.on(() => void import('../../ui/lampWall').then((m) => m.openLampWall({ onChange: () => scr.paint() }))), label: lwt('lw.door') },
+      row({ gap: 12 }, img(ic.lamp30, 34),
+        colN({ grow: 1, gap: 4 }, tx(lwt('lw.door'), 18.4, '#ffffffff', { wt: 900 }), tx(lwt('lw.doorSub'), 13, '#ffe5d6ff')))));
     const seasonal = by('season');
     const next = Math.min(...seasonal.map((w) => daysUntilSeason(WARDROBE[w.id.slice(3)].how)).filter((n) => n >= 0));
     const on = seasonNow();
-    out.push(colN({ r: 20, p: [14, 14, 14, 14], gap: 10, g: { a: 180, s: [[0, '#ff1c2257'], [1, '#ff3a2a78']] }, bg: '#ff1c2257', edge: [4, '#ff121640'],
-      tap: tp.on(() => { tab = 'season'; scr.paint(); }), label: sht('sh.c.season') },
-      row({ gap: 8 }, tx(`☾ ${on ? sht('sh.seasonNow') : sht('sh.seasonTitle')}`, 17, '#ffffffff', { wt: 900, grow: 1 }),
-        Number.isFinite(next) && !on ? row({ p: [3, 10, 3, 10], r: 99, fit: true, bg: '#ffffd25e' }, tx(sht('sh.seasonIn', { n: next }), 11.5, '#ff4a2a00', { wt: 900 })) : null),
-      row({ gap: 8 }, ...seasonal.slice(0, 4).map((w) => colN({ grow: 1, al: 'c', p: [6, 0, 6, 0], r: 14, bg: '#1fffffff' }, img(pic(w.id, w.art, 56), 56) ?? colN({ w: 56, h: 56 }))))));
+    out.push(feat('season', { clip: true, tap: tp.on(() => { tab = 'season'; scr.paint(); }), label: sht('sh.c.season') },
+      img(ic.moon, 106, 102, { abs: [-22, -14, null, null], op: 0.55 }),
+      head(on ? sht('sh.seasonNow') : sht('sh.seasonTitle'), '', Number.isFinite(next) && !on ? pill(sht('sh.seasonIn', { n: next }), true) : null),
+      three(seasonal.slice(0, 4).map((w) => prize(tp, w, null, true)), 4)));
     return out;
   };
 
-  let lampK = '';
+  let earnOpen = false;
   const scr = surface('shop', host, async (tp, L) => {
     all = c.wares();
-    const [backK, starK, lockK, lk, giftK] = await Promise.all([iconArt('back', 24, '#ffffffff'), drawn('sh-star', () => star(), 24, 24),
-      iconArt('lock', 14, L.muted), iconArt('lamp', 24, '#ffffcf55'), o.giftTo ? iconArt('gift', 18, L.text) : Promise.resolve('')]);
-    lampK = lk;
+    const W = Math.round(innerWidth);
+    const cssC = (h: string) => `#${h.slice(3)}${h.slice(1, 3)}`;
+    const MOON = '<defs><mask id="m"><rect x="-14" width="106" height="102" fill="#fff"/><circle cx="46" cy="46" r="46" fill="#000"/></mask></defs><circle cx="32" cy="56" r="46" mask="url(#m)"/>';
+    const [backK, starK, star30, lockK, giftK, trophyK, lampS, lamp30, moonK, stallK] = await Promise.all([iconArt('back', 24, '#ffffffff'), drawn('sh-star', () => star(), 24, 24),
+      drawn('sh-star30', () => star(), 30, 30), iconArt('lock', 14, L.muted), o.giftTo ? iconArt('gift', 18, L.text) : Promise.resolve(''),
+      iconArt('trophy', 18, '#ffffffff'), iconArt('lamp', 18, '#ffffffff'), iconArt('lamp', 30, '#ffffb648'), svgArt('sh-moon', MOON, 106, 102, '#ffffe7a6', '-14 0 106 102'),
+      // The stall's own night sky, warm glow, lanterns and the awning's scalloped edge (`.sh-stall`), as a picture.
+      drawn(`sh-stall:${W}:${L.bg}`, () => {
+        const d = document.createElement('div'); d.className = 'sh-page'; d.style.cssText = `--bg:${cssC(L.bg)};width:${W}px;height:248px;overflow:hidden;background:none`;
+        const st = document.createElement('header'); st.className = 'sh-stall'; st.style.cssText = 'height:248px;box-sizing:border-box';
+        const ln = document.createElement('div'); ln.className = 'sh-lanterns';
+        for (let i = 0; i < 5; i++) { const e = document.createElement('i'); e.style.cssText = `--i:${i};animation:none`; ln.append(e); }
+        const aw = document.createElement('div'); aw.className = 'sh-awning';
+        st.append(ln, aw); d.append(st); return d;
+      }, W, 248)]);
     const code = myFigureCode();
     const lamp = lampOf(), nextLamp = lampNext();
-    const purse = row({ gap: 5, fit: true, p: [5, 12, 5, 8], r: 99, bg: '#33000000' }, img(starK, 20), tx(num(wallet()), 18, '#ffffffff', { wt: 900 }));
-    const top = colN({ g: { a: 180, s: [[0, '#ff1c2257'], [1, '#ff3a2a78']] }, bg: '#ff1c2257', p: [8, 12, 10, 12], gap: 8 },
-      row({ gap: 8 },
-        colN({ w: 42, h: 42, r: 21, al: 'c', jc: 'c', tap: tp.on(close), label: tt('common.close') }, img(backK, 24)),
-        tx(sht('sh.title'), 22, '#ffffffff', { wt: 900, grow: 1 }),
-        purse),
-      row({ wrap: true, gap: 6 }, ...CATS.map((k) => row({ p: [5, 11, 5, 11], r: 99, fit: true, bg: k === tab ? '#ffffffff' : '#26ffffff',
+    const purse = row({ gap: 8, fit: true, p: [8, 18, 8, 12], r: 99, bg: '#ffffffff', edge: [4, '#ffc98a00'], al: 'c', tap: tp.on(() => { earnOpen = !earnOpen; scr.paint(); }), label: sht('sh.purse') }, img(star30, 30), tx(num(wallet()), 30, '#ff3b2a00', { wt: 900 }));
+    const stall = colN({ minH: 248, clip: true, bg: '#ff3a2a78' },
+      img(stallK, W, 248, { abs: [0, 0, 0, 0] }),
+      colN({ p: [10, 16, 30, 16], gap: 18 },
+        row({ gap: 8, al: 'c' },
+          colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: '#24ffffff', tap: tp.on(close), label: tt('common.close') }, img(backK, 24)),
+          tx(sht('sh.title'), 22, '#ffffffff', { wt: 900, grow: 1, ta: 'c', ls: 0.4 }),
+          colN({ w: 40, h: 40 })),
+        row({ gap: 12, al: 'e' },
+          colN({ w: 112, h: 150, al: 'c', jc: 'e' }, code ? tp.actor('sh-me', code, 104, 150) : colN({ w: 70, h: 70, r: 35, bg: '#88ffe39a' })),
+          colN({ grow: 1, gap: 6, p: [0, 0, 8, 0] },
+            tx(sht('sh.purse').toUpperCase(), 13, '#ffffe7b8', { wt: 800, ls: 0.5 }),
+            purse,
+            earnOpen ? tx(sht('sh.earned', { d: num(lightOn(dayKey())), w: num(stats('week').light), a: num(stats('all').light) }), 13, '#ffffe7b8') : null))));
+    const cats = row({ wrap: true, gap: 8, p: [10, 16, 10, 16], bg: L.bg }, ...CATS.map((k) => {
+      const on = k === tab;
+      return row({ p: [7, 14, 7, 14], r: 99, fit: true, bg: on ? '#fffff3cf' : L.card, bd: [2, on ? '#ffc98a00' : L.line], edge: [4, on ? '#ffc98a00' : L.line],
         tap: tp.on(() => { if (tab === k) return; haptic(6); tab = k; scr.paint(); }), label: sht(`sh.c.${k}` as ShopKey) },
-        tx(sht(`sh.c.${k}` as ShopKey), 12.5, k === tab ? '#ff3a2a78' : '#ffffffff', { wt: 900 })))));
-    // The stall: the user at the counter with the Light to spend (on Featured).
-    const hero = colN({ r: 22, p: [14, 14, 14, 14], g: { a: 180, s: [[0, '#ff3a2a78'], [1, '#ff8a3f7c']] }, bg: '#ff3a2a78', edge: [4, '#ff2a1d5c'] },
-      row({ gap: 12 },
-        code ? tp.actor('sh-me', code, 84, 104) : colN({ w: 64, h: 64, r: 32, bg: '#33ffcf55' }),
-        colN({ grow: 1, gap: 4 },
-          tx(sht('sh.purse'), 12, alpha('#ffffffff', 0.8), { wt: 800 }),
-          row({ gap: 6, fit: true }, img(starK, 26), tx(num(wallet()), 28, '#ffffffff', { wt: 900 })),
-          tx(sht('sh.earned', { d: num(lightOn(dayKey())), w: num(stats('week').light), a: num(stats('all').light) }), 11.5, alpha('#ffffffff', 0.78)),
-          lamp ? tx(`${rt(`rk.lamp${lamp}` as RankKey)} · ${nextLamp === null ? sht('sh.lampTop') : sht('sh.lampNext', { n: num(nextLamp) })}`, 11.5, '#ffffd25e', { wt: 800 }) : null)),
-      o.giftTo ? row({ gap: 6, p: [6, 10, 6, 10], r: 12, bg: '#ffffffff' }, img(giftK, 18), tx(sht('sh.giftMode', { name: o.giftTo.name }), 13, '#ff2c2250', { wt: 900 })) : null);
-    const kids: N[] = tab === 'featured' ? [hero, ...featured(tp, L, starK, lockK)]
-      : [tx(sht(`sh.c.${tab}` as ShopKey), 22, L.text, { wt: 900 }), tx(sht(SUB[tab]), 13.5, L.muted), grid(tp, L, by(tab), starK, lockK, tab === 'power' ? 1 : 3)];
-    const body = colN({ p: [14, 14, 40, 14], gap: 14 }, ...kids, tx(sht('sh.note'), 12, L.muted, { ta: 'c' }));
-    return { top, body };
+        tx(sht(`sh.c.${k}` as ShopKey), 14, on ? '#ff6a4600' : L.text, { wt: 800 }));
+    }));
+    const lines = [
+      lamp ? tx(`${rt(`rk.lamp${lamp}` as RankKey)} · ${nextLamp === null ? sht('sh.lampTop') : sht('sh.lampNext', { n: num(nextLamp) })}`, 13, L.muted, { ta: 'c', wt: 800 }) : null,
+      o.giftTo ? row({ gap: 6, p: [6, 10, 6, 10], r: 12, bg: L.card, bd: [1.5, L.line] }, img(giftK, 18), tx(sht('sh.giftMode', { name: o.giftTo.name }), 13, L.text, { wt: 900 })) : null,
+    ];
+    const kids: N[] = tab === 'featured' ? [colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))]
+      : [colN({ gap: 2 }, tx(sht(`sh.c.${tab}` as ShopKey), 20, L.text, { wt: 900 }), tx(sht(SUB[tab]), 13.5, L.muted)), grid(tp, L, by(tab), starK, lockK, tab === 'power' ? 1 : 3)];
+    const body = colN({ gap: 0 }, stall, cats,
+      colN({ p: [4, 16, 40, 16], gap: 14 }, ...lines.filter(Boolean) as N[], ...kids, tx(sht('sh.note'), 12, L.muted, { ta: 'c' })));
+    return { body, bg: L.bg };
   }, ['theme-changed', 'light-changed', 'my-look']);
 
   // --- one piece, large, in a sheet ---
