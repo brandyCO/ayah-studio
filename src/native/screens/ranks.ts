@@ -251,7 +251,8 @@ export function mount(root: HTMLElement): () => void {
     const host = document.createElement('div');
     host.className = 'screen nui-host';
     document.body.append(host);
-    const shut = () => { s.gone(); host.remove(); };
+    const shut = () => { removeEventListener('hashchange', shut); s.gone(); host.remove(); };
+    addEventListener('hashchange', shut);
     const secs = pageSeconds();
     const t2 = secs % 60 ? `${Math.floor(secs / 60)}½` : String(secs / 60);
     const s = surface('rkhow', host, async (tp, L) => {
