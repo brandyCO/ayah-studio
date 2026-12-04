@@ -3,7 +3,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { SHEET, cssB, cssMenuItem, cssNote, cssSheetTitle, cssT, iconArt } from './base';
-import { cssSize, cssText } from '../tokens';
+import { cssWH, cssText } from '../tokens';
 import { bookmarks, removeBookmark } from '../../data/bookmarks';
 import type { SurahMeta } from '../../data/quran';
 import { haptic, toast } from '../../ui/dom';
@@ -15,7 +15,7 @@ export function bookmarksSheet(meta: SurahMeta[], pageOf: (s: number, a: number)
   // As the web: head, then .bm-row rows (.menu-item.bm-go with the reference and a muted small line, a ✕ .icon-btn)
   const sh = nativeSheet((tp, _L, close) => {
     const list = bookmarks(), R = [...SHEET, 'sheet-scroll'], BR = [...R, 'bm-row'], GO = [...BR, 'menu-item bm-go'];
-    const [xw, xh] = cssSize('icon-btn', BR);
+    const [xw, xh] = cssWH('icon-btn', BR);
     const rows: N[] = list.map((b) => row({ ...cssB('bm-row', R), k: `${b.s}:${b.a}` },
       colN({ ...cssB('menu-item bm-go', BR), grow: 1, tap: tp.on(() => { haptic(6); close(); go(pageOf(b.s, b.a)); }), label: uiRef(meta[b.s - 1], b.a, b.a) },
         cssT(uiRef(meta[b.s - 1], b.a, b.a), '<span>', GO, { ln: 2 }),

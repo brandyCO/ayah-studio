@@ -2,7 +2,9 @@
 // any player's page opened over a screen (sid `profile`). From the Ranks data kept on the phone, then the server's
 // answer; Follow, Add friend, Accept, the "what others see" switches call the same functions as the web page.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, type Built, type Look } from './base';
+import '../../ui/friends.css';
+import { cssBox } from '../tokens';
+import { Taps, alpha, bar, card, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, type Built, type Look } from './base';
 import { SHOW, answerFriend, askFriend, followPlayer, myFlag, myShow, peekProfile, rankProfile, removeFriend, sendProfile, tierOf, unfollowPlayer, type Profile, type Row, type ShowKey } from '../../together/ranks';
 import { account } from '../../cloud/auth';
 import { BADGES, badgeStates } from '../../data/badges';
@@ -22,38 +24,64 @@ const TIER_RING = ['#ffc47a4c', '#ffa9b0f2', '#ff5fcfc0', '#ffe891aa', '#fff2c14
 const num = (n: number) => n.toLocaleString();
 const STAR = '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>';
 
-/** The profile's own pieces: hero, counts, level, actions, stats, badges, trophies and (yours) what others see. */
-async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; guest?: boolean; change: (next: Profile) => void; refresh: () => void }): Promise<N[]> {
+/** The profile's look (friends.css `.fr-dc`): a deep night tinted with the league's colour, glassy cards, white text. */
+const tcOf = (tier: number) => TIER_RING[tier] ?? TIER_RING[0];
+function darkLook(L: Look): Look { return { ...L, dark: true, text: '#ffffffff', muted: '#adffffff', card: '#6b0a0618', soft: '#12ffffff', line: '#14ffffff', bg: '#ff0e0a1c' }; }
+/** The page behind the profile (`.fr-dc` background), top → bottom. */
+export const profileSky = (tier: number): [number, string][] => [[0, mix('#ff120b26', tcOf(tier), 0.3)], [0.7, '#ff0e0a1c'], [1, '#ff0e0a1c']];
+/** `.fr-box`: a glass card with a hairline inside. */
+const box = (o: Partial<N>, ...kids: (N | null | false | undefined)[]) => colN({ r: 18, p: [14, 14, 14, 14], gap: 10, bg: '#6b0a0618', bd: [1, '#14ffffff'], ...o }, ...kids);
+/** `.fr-box > h3`: a small spaced capital heading. */
+const h3 = (s: string) => tx(s.toUpperCase(), 12, '#99ffffff', { wt: 900, ls: 1 });
+/** `.fr-dc .chip` (on: the league's colour). */
+const dchip = (label: string, tap: string, on = false, tc = '#ff6c5ce7') =>
+  row({ p: [8, 14, 8, 14], r: 99, fit: true, al: 'c', jc: 'c', tap, label, bg: on ? tc : '#1affffff', edge: [3, '#59000000'] }, tx(label, 14, '#ffffffff', { wt: 800 }));
+
+/** The profile's own pieces: [hero, …cards]: banner + avatar, name, counts, level, actions, stats, room, badges, trophies, (yours) what others see. */
+async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; guest?: boolean; change: (next: Profile) => void; refresh: () => void; buttons?: N | null }): Promise<N[]> {
+  const L = darkLook(L0);
   const pid = p.pid!;
   const tier = p.tier ?? 0;
-  const ring = TIER_RING[tier] ?? TIER_RING[0];
+  const tc = tcOf(tier), tcHex = '#' + tc.slice(3);
   const fig = p.private ? null : o.mine ? myFigureCode() : p.figure ?? null;
   const { avatar } = await import('../../ui/rankAvatars');
-  const avK = await drawn(`pav:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 104, p.frame ?? 0, null), 104, 104);
+  const W = Math.round(innerWidth);
+  const [avK, banK] = await Promise.all([
+    drawn(`pav2:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}:${fig ?? ''}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 112, p.frame ?? 0, fig), 136, 136),
+    // The page's own banner (`.fr-banner` with its khatam pattern) as a picture.
+    drawn(`fban:${tier}:${W}`, () => {
+      const d = document.createElement('div'); d.className = 'fr-page fr-dc fr-inline'; d.style.cssText = `--tc:${tcHex};width:${W}px;height:150px;margin:0;padding:0;background:none;display:block;border-radius:0`;
+      const b = document.createElement('div'); b.className = 'fr-banner'; b.style.cssText = 'height:150px;border-radius:0';
+      const k = document.createElement('span'); k.className = 'fr-khatam'; b.append(k); d.append(b); return d;
+    }, W, 150)]);
   const name = p.name ?? rt('rk.private');
   const out: N[] = [];
-  // —— the hero: a banner in the league's colour, the character standing on it (or the avatar) ——
-  out.push(colN({ k: 'hero', id: 'gdMe', r: 24, clip: true, minH: 190, al: 'c', jc: 'e', p: [16, 16, 0, 16],
-    g: { a: 180, s: [[0, mix('#ff000000', ring, 0.35)], [0.7, ring], [1, mix('#ffffffff', ring, 0.3)]] }, edge: [5, mix('#ff000000', ring, 0.45)] },
-    fig ? tp.actor(`fig:${pid}`, fig, 132, 158) : img(avK, 104, 104, { anim: 'bob' })));
+  // —— the hero: the banner, the avatar overlapping its foot in a ring of the page's colour ——
+  const ringBg = mix('#ff120b26', tc, 0.3);
+  out.push(colN({ k: 'hero', id: 'gdMe', h: 150 + 62 + 6 },
+    banK ? { t: 'i', img: banK, abs: [0, 0, null, 0], h: 150 } : colN({ abs: [0, 0, null, 0], h: 150, g: { a: 160, s: [[0, mix('#ff1b1040', tc, 0.85)], [1, mix('#ff120a30', tc, 0.35)]] } }),
+    colN({ abs: [150 - 62 - 6, null, null, 22], w: 136, h: 136, r: 68, bg: ringBg, al: 'c', jc: 'c' }, img(avK, 136, 136, { anim: 'bob' })),
+    o.buttons ? { ...o.buttons, abs: [10, 12, null, null] } : null));
   // —— name, flag, league, lamp, counts, level, actions ——
   const flagK = !p.private && p.flag ? await imageArt(`flags/${p.flag.toLowerCase()}.svg`, 24, 18) : '';
   const fw = p.follow;
+  const tierText = mix('#ffffffff', tc, 0.55);
   const main: (N | null)[] = [
-    row({ gap: 8 }, tx(o.guest ? name : o.mine ? `${name} · ${ft('fr.you2')}` : name, 22, L.text, { wt: 900, ln: 2 }), img(flagK, 24, 18)),
+    row({ gap: 8, al: 'c' }, tx(o.guest ? name : o.mine ? `${name} · ${ft('fr.you2')}` : name, 26, L.text, { wt: 900, ln: 2, lh: 30 }), img(flagK, 24, 18)),
     row({ gap: 6, wrap: true },
-      p.tier !== undefined ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha(ring, 0.22), fit: true }, tx(rt(`rk.tier.${tierOf(p.tier)}` as RankKey), 12, L.text, { wt: 900 })) : null,
+      p.tier !== undefined && !o.guest ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha(tc, 0.22), fit: true }, tx(rt(`rk.tier.${tierOf(p.tier)}` as RankKey), 12, tierText, { wt: 900 })) : null,
       p.lamp && !p.private ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha('#ffffc83d', 0.22), fit: true }, tx(rt(`rk.lamp${p.lamp}` as RankKey), 12, L.text, { wt: 800 })) : null),
   ];
-  if (fw) main.push(row({ gap: 20 },
-    colN({ fit: true, tap: o.guest ? undefined : tp.on(() => void import('../../ui/friends').then((m) => m.openFollowList(pid, 'followers', name, () => {}))) },
-      tx(num(fw.followers), 18, L.text, { wt: 900 }), tx(ft('fr.followers'), 12, L.muted, { wt: 700 })),
-    colN({ fit: true, tap: o.guest ? undefined : tp.on(() => void import('../../ui/friends').then((m) => m.openFollowList(pid, 'following', name, () => {}))) },
-      tx(num(fw.following), 18, L.text, { wt: 900 }), tx(ft('fr.followingN'), 12, L.muted, { wt: 700 })),
-    !o.mine && fw.back ? row({ p: [3, 10, 3, 10], r: 99, bg: L.soft, fit: true }, tx(ft('fr.followsYou'), 12, L.muted, { wt: 800 })) : null));
+  const count = (k: string, n: number, label: string, tap?: string) => colN({ k, al: 'c', p: [6, 22, 6, 22], r: 14, bg: '#12ffffff', fit: true, tap },
+    tx(num(n), 18, L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 600 }));
+  const signIn = () => void import('../../ui/account').then((m) => m.openAccount());
+  if (fw) main.push(row({ gap: 8, wrap: true },
+    count('fol', fw.followers, ft('fr.followers'), tp.on(() => { if (o.guest) signIn(); else void import('../../ui/friends').then((m) => m.openFollowList(pid, 'followers', name, () => {})); })),
+    count('fing', fw.following, ft('fr.followingN'), tp.on(() => { if (o.guest) signIn(); else void import('../../ui/friends').then((m) => m.openFollowList(pid, 'following', name, () => {})); })),
+    !o.mine && fw.back ? row({ p: [3, 10, 3, 10], r: 99, bg: '#24ffffff', fit: true }, tx(ft('fr.followsYou'), 12, L.muted, { wt: 800 })) : null));
   if (p.xp != null) {
     const { level, p: f, need } = levelProgress(p.xp);
-    main.push(row({ gap: 10 }, row({ p: [3, 10, 3, 10], r: 99, bg: level >= 50 ? '#ffd9a520' : '#ff6c5ce7', fit: true }, tx(levelLabel(level), 12, '#ffffffff', { wt: 900 })),
+    main.push(row({ gap: 10, al: 'c' }, row({ p: [3, 8, 3, 8], r: 99, bg: level >= 50 ? '#ffd9a520' : '#ff6c5ce7', fit: true }, tx(levelLabel(level), 12, '#ffffffff', { wt: 900 })),
       colN({ grow: 1 }, bar(L, f, '#ff6c5ce7', 8)), level >= 50 ? null : tx(ft('fr.levelNext', { n: num(need) }), 12, L.muted, { wt: 700 })));
   }
   if (!o.mine && !o.guest) {
@@ -64,45 +92,58 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
       o.change(next);
       void fn().then((r) => { done?.(r); o.refresh(); }).catch((e) => { toast((e as Error).message); o.change(was); });
     });
-    if (fw) acts.push(fw.on ? chip(L, `✓ ${ft('fr.followingBtn')}`, go({ ...p, follow: { ...fw, on: false, followers: Math.max(0, fw.followers - 1) } }, () => unfollowPlayer(pid)))
-      : chip(L, fw.back ? ft('fr.followBack') : `＋ ${ft('fr.follow')}`, go({ ...p, follow: { ...fw, on: true, followers: fw.followers + 1 } }, () => followPlayer(pid)), true));
-    if (p.relation === 'none') acts.push(chip(L, ft('fr.add'), go({ ...p, relation: 'sent' }, () => askFriend(pid), (r) => toast(r === 'friend' ? ft('fr.joined') : ft('fr.sent')))));
-    else if (p.relation === 'sent') acts.push(chip(L, `${ft('fr.sent')} · ${ft('fr.cancel')}`, go({ ...p, relation: 'none' }, () => removeFriend(pid))));
-    else if (p.relation === 'asked') acts.push(chip(L, ft('fr.accept'), go({ ...p, relation: 'friend' }, () => answerFriend(pid, true), () => toast(ft('fr.joined'))), true),
-      chip(L, ft('fr.decline'), go({ ...p, relation: 'none' }, () => answerFriend(pid, false))));
-    else if (p.relation === 'friend') acts.push(row({ p: [7, 12, 7, 12], r: 99, bg: alpha(L.accent, 0.14), fit: true }, tx(`✓ ${ft('fr.friends')}`, 14, L.accent, { wt: 900 })),
-      chip(L, ft('fr.gift'), tp.on(() => void import('../../ui/giftSend').then((m) => m.openGiftSheet(pid, name)))),
-      chip(L, `⚔ ${(await import('../../i18n/challenges')).clt('cl.challenge')}`, tp.on(() => void import('./social').then((m) => m.challengePickerNative({ pid, name }, o.refresh)))));
+    if (fw) acts.push(fw.on ? dchip(`✓ ${ft('fr.followingBtn')}`, go({ ...p, follow: { ...fw, on: false, followers: Math.max(0, fw.followers - 1) } }, () => unfollowPlayer(pid)))
+      : dchip(fw.back ? ft('fr.followBack') : `＋ ${ft('fr.follow')}`, go({ ...p, follow: { ...fw, on: true, followers: fw.followers + 1 } }, () => followPlayer(pid)), true, tc));
+    if (p.relation === 'none') acts.push(dchip(ft('fr.add'), go({ ...p, relation: 'sent' }, () => askFriend(pid), (r) => toast(r === 'friend' ? ft('fr.joined') : ft('fr.sent')))));
+    else if (p.relation === 'sent') acts.push(dchip(`${ft('fr.sent')} · ${ft('fr.cancel')}`, go({ ...p, relation: 'none' }, () => removeFriend(pid))));
+    else if (p.relation === 'asked') acts.push(dchip(ft('fr.accept'), go({ ...p, relation: 'friend' }, () => answerFriend(pid, true), () => toast(ft('fr.joined'))), true, tc),
+      dchip(ft('fr.decline'), go({ ...p, relation: 'none' }, () => answerFriend(pid, false))));
+    else if (p.relation === 'friend') acts.push(row({ p: [8, 12, 8, 12], r: 99, bg: '#247ff0c8', fit: true }, tx(`✓ ${ft('fr.friends')}`, 14, '#ff7ff0c8', { wt: 900 })),
+      dchip(ft('fr.gift'), tp.on(() => void import('../../ui/giftSend').then((m) => m.openGiftSheet(pid, name)))),
+      dchip(`⚔ ${(await import('../../i18n/challenges')).clt('cl.challenge')}`, tp.on(() => void import('./social').then((m) => m.challengePickerNative({ pid, name }, o.refresh)))));
     if (acts.length) main.push(row({ gap: 8, wrap: true }, ...acts));
   }
-  out.push(card(L, { k: 'main' }, ...main));
+  out.push(box({ k: 'main' }, ...main));
+  // —— a guest: what an account adds (`.fr-connect`) ——
+  if (o.guest && !account()) {
+    const [usK] = await Promise.all([iconArt('users', 22, '#adffffff')]);
+    const bb = cssBox('primary brand-btn');
+    out.push(box({ k: 'signin', al: 'c', gap: 8, p: [18, 16, 18, 16] }, img(usK, 22),
+      tx(t('me.profTitle'), 18, L.text, { wt: 900, ta: 'c' }), tx(t('me.profSub'), 14, L.muted, { wt: 500, ta: 'c' }),
+      colN({ ...bb, p: [12, 18, 12, 18], r: bb.r ?? 14, fit: true, al: 'c', tap: tp.on(signIn), label: t('acc.signInToSync') }, tx(t('acc.signInToSync'), 16, '#ffffffff', { wt: 900 }))));
+  }
   // —— the friend streak ——
   if (p.friend) {
     const f = p.friend, both = f.meToday && f.themToday;
     const { flame } = await import('../../ui/flame');
     const fl = await drawn(`fflame:${both ? 2 : f.streak ? 1 : 0}`, () => flame(both ? 2 : f.streak ? 1 : 0, 30, true), 30, 30);
-    out.push(card(L, { k: 'fstreak', d: 'r', al: 'c' }, img(fl, 30),
+    out.push(box({ k: 'fstreak' }, row({ gap: 10, al: 'c', p: [8, 10, 8, 10], r: 14, bg: '#0fffffff' }, img(fl, 30),
       colN({ grow: 1, gap: 2 }, tx(f.streak ? ft('fr.streak', { n: f.streak }) : ft('fr.streak0'), 16, L.text, { wt: 900 }),
-        tx(both ? ft('fr.both') : f.themToday ? ft('fr.you') : f.meToday ? ft('fr.them', { name }) : ft('fr.neither'), 12, L.muted, { wt: 700 }))));
+        tx(both ? ft('fr.both') : f.themToday ? ft('fr.you') : f.meToday ? ft('fr.them', { name }) : ft('fr.neither'), 12, L.muted, { wt: 700 })))));
   }
-  // —— stats ——
+  // —— stats (`.fr-stat`: the number with its icon, the label under it) ——
   const bits = o.mine && !o.guest ? myShow() : 63;
-  const stat = (k: ShowKey | 'total', label: string, v: number | undefined): N | null => v === undefined ? null
-    : colN({ k, grow: 1, al: 'c', gap: 2, p: [10, 4, 10, 4], r: 14, bg: L.soft, op: k !== 'total' && !(bits & SHOW[k as ShowKey]) ? 0.4 : 1 },
-      tx(num(v), 18, L.text, { wt: 900 }), tx(label, 11, L.muted, { wt: 700, ta: 'c', ln: 2 }));
-  const st = [stat('total', ft('fr.total'), p.xp ?? undefined), stat('week', ft('fr.week'), p.week), stat('streak', ft('fr.flame'), p.streak), stat('trophies', ft('fr.trophies'), p.trophies),
+  const { ptsIcon } = await import('../../ui/ranks');
+  const [xpK, flK, cupK] = await Promise.all([
+    drawn('ptsIcon:16', () => ptsIcon() as unknown as HTMLElement, 16, 16),
+    import('../../ui/flame').then((m) => drawn('miniflame:16', () => m.flame(1, 16, true), 16, 16)),
+    iconArt('trophy', 16, '#ffffc83d')]);
+  const stat = (k: ShowKey | 'total', label: string, v: number | undefined, ic = ''): N | null => v === undefined ? null
+    : colN({ k, grow: 1, al: 'c', gap: 2, p: [8, 6, 8, 6], r: 14, bg: '#12ffffff', op: k !== 'total' && !(bits & SHOW[k as ShowKey]) ? 0.4 : 1 },
+      row({ gap: 4, al: 'c', fit: true }, ic ? img(ic, 16, 16) : null, tx(num(v), 17, L.text, { wt: 900 })), tx(label, 12, L.muted, { wt: 600, ta: 'c', ln: 2 }));
+  const st = [stat('total', ft('fr.total'), p.xp ?? undefined, xpK), stat('week', ft('fr.week'), p.week, xpK), stat('streak', ft('fr.flame'), p.streak, flK), stat('trophies', ft('fr.trophies'), p.trophies, cupK),
     stat('pages', ft('fr.pages'), p.pages), stat('listen', ft('fr.listen'), p.listen)].filter((x): x is N => !!x);
   if (st.length) {
     const rows: N[] = [];
-    for (let i = 0; i < st.length; i += 3) rows.push(row({ k: `sr${i}`, gap: 8 }, ...st.slice(i, i + 3)));
-    out.push(card(L, { k: 'stats' }, ...rows));
+    for (let i = 0; i < st.length; i += 3) rows.push(row({ k: `sr${i}`, gap: 8 }, ...st.slice(i, i + 3), ...Array.from({ length: Math.max(0, 3 - st.slice(i, i + 3).length) }, (_, j) => colN({ k: `sp${j}`, grow: 1 }))));
+    out.push(box({ k: 'stats', gap: 8 }, ...rows));
   }
   // —— the room: their room as a picture, their character in front of it ——
-  if (!p.private && fig) {
+  if (!p.private && fig && !o.guest) {
     const room = await import('../../ui/room');
     const rk = await drawn(`room:${o.mine ? 'me' : pid}:${JSON.stringify(p.room ?? null)}:${(p.badges?.top ?? []).join(',')}`,
       () => room.roomStage(o.mine ? { figure: null, room: null } : { figure: null, room: p.room ?? null, badges: p.badges?.top, best: p.streak }) ?? document.createElement('div'), 340, 220);
-    if (rk) out.push(card(L, { k: 'room', p: [12, 12, 12, 12] }, tx(ft('fr.visit'), 16, L.text, { wt: 900 }),
+    if (rk) out.push(box({ k: 'room', p: [14, 14, 6, 14] }, h3(ft('fr.visit')),
       colN({ r: 16, clip: true, tap: tp.on(() => { if (o.mine) location.hash = '#/me/room'; else void room.openVisit({ name: p.name, figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top }); }) }, img(rk, 340, 220))));
   }
   // —— badges and trophies ——
@@ -110,29 +151,32 @@ async function profileKids(tp: Taps, L: Look, p: Profile, o: { mine: boolean; gu
   if (defs.length) {
     const { badgeArt } = await import('../../ui/badge');
     const arts = await Promise.all(defs.slice(0, 8).map((d) => drawn(`bd:${d.tier}:${d.icon}:48`, () => badgeArt(d.tier, d.icon, true, 48), 48, 48)));
-    out.push(card(L, { k: 'badges' }, tx(ft('fr.badges') + (p.badges && p.badges.n > defs.length ? ` · ${ft('fr.badgesN', { n: p.badges.n })}` : ''), 16, L.text, { wt: 900 }),
+    out.push(box({ k: 'badges' }, h3(ft('fr.badges') + (p.badges && p.badges.n > defs.length ? ` · ${ft('fr.badgesN', { n: p.badges.n })}` : '')),
       row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 48, 48, { k: `b${i}` })))));
   }
   if (p.cups?.length) {
     const { trophy } = await import('../../ui/rankAvatars');
     const arts = await Promise.all(p.cups.slice(0, 10).map((pl) => drawn(`cup:${pl}`, () => trophy(pl, 34) as unknown as HTMLElement, 34, 34)));
-    out.push(card(L, { k: 'cups' }, tx(ft('fr.trophies'), 16, L.text, { wt: 900 }), row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 34, 34, { k: `c${i}` })))));
+    out.push(box({ k: 'cups' }, h3(ft('fr.trophies')), row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 34, 34, { k: `c${i}` })))));
   }
   // —— yours: what others see ——
   if (o.mine && !o.guest) {
     const keys: [ShowKey, string][] = [['week', ft('fr.weekXp')], ['streak', ft('fr.flame')], ['trophies', ft('fr.trophies')], ['pages', ft('fr.pages')], ['listen', ft('fr.listen')], ['badges', ft('fr.badges')]];
     const code = p.flag ?? myFlag();
-    out.push(card(L, { k: 'mine' }, tx(ft('fr.edit'), 16, L.text, { wt: 900 }),
-      row({ gap: 8 }, chip(L, code ? code.toUpperCase() : ft('fr.flagAdd'), tp.on(() => void import('../../ui/flag').then((m) => m.pickFlag(code ?? '', { title: ft('fr.flagPick'), sub: ft('fr.flagSub'), none: ft('fr.flagNone'), search: ft('fr.flagSearch') },
+    out.push(box({ k: 'mine' }, h3(ft('fr.edit')),
+      row({ gap: 8 }, dchip(code ? code.toUpperCase() : ft('fr.flagAdd'), tp.on(() => void import('../../ui/flag').then((m) => m.pickFlag(code ?? '', { title: ft('fr.flagPick'), sub: ft('fr.flagSub'), none: ft('fr.flagNone'), search: ft('fr.flagSearch') },
         async (c) => { const r = await import('../../together/ranks'); await r.setFlag(c); o.change({ ...p, flag: c || null }); }))))),
       tx(ft('fr.mineSub'), 13, L.muted, { wt: 600 }),
       row({ gap: 8, wrap: true }, ...keys.map(([k, label]) => {
         const on = !!(bits & SHOW[k]);
-        return chip(L, `${on ? '✓ ' : ''}${label}`, tp.on(() => { haptic(6); const b = bits ^ SHOW[k]; void sendProfile(b, true); o.change({ ...p }); }), on);
+        return dchip(`${on ? '✓ ' : ''}${label}`, tp.on(() => { haptic(6); const b = bits ^ SHOW[k]; void sendProfile(b, true); o.change({ ...p }); }), on, tc);
       }))));
   }
   return out;
 }
+/** A round dark button on the banner (`.fr-dc .fr-page-top .icon-btn`). */
+const darkBtn = (key: string, tap: string, label: string, n = 0): N => colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', bg: '#59000000', tap, label },
+  img(key, 22), n ? colN({ abs: [-2, -2, null, null], bg: '#ffe5484d', r: 9, p: [1, 5, 1, 5], fit: true }, tx(n > 9 ? '9+' : String(n), 11, '#ffffffff', { wt: 900 })) : null);
 
 // —— the Me tab ——
 export function mount(root: HTMLElement): () => void {
@@ -151,22 +195,19 @@ export function mount(root: HTMLElement): () => void {
     } else scr.paint();
   };
   const build = async (tp: Taps, L: Look): Promise<Built> => {
-    const [starK, bellK, gearK] = await Promise.all([svgArt('star', STAR, 20, 20, '#ffffc83d'), iconArt('bell', 26, L.text), iconArt('gear', 26, L.text)]);
+    const [bellK, gearK] = await Promise.all([iconArt('bell', 22, '#ffffffff'), iconArt('gear', 22, '#ffffffff')]);
     const n = unreadCount();
-    const top = topBar(L, t('me.title'),
-      row({ gap: 4, p: [6, 12, 6, 10], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())) }, img(starK, 20), tx(wallet().toLocaleString(), 15, L.text, { wt: 900 })),
-      iconBtn(bellK, tp.on(() => { location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n),
-      iconBtn(gearK, tp.on(() => { location.hash = '#/me/settings'; }), t('me.settings')));
+    const buttons = row({ gap: 8, fit: true },
+      darkBtn(bellK, tp.on(() => { location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n),
+      darkBtn(gearK, tp.on(() => { location.hash = '#/me/settings'; }), t('me.settings')));
     const guest = !account() || !row0?.pid;
     const p: Profile = !guest && prof ? prof : guestProfile(row0);
-    const kids = await profileKids(tp, L, p, { mine: true, guest, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load() });
-    if (!account()) kids.splice(2, 0, card(L, { k: 'signin' }, tx(t('me.profTitle'), 16, L.text, { wt: 900 }), tx(t('me.profSub'), 13, L.muted, { wt: 600 }),
-      chip(L, t('acc.signInToSync'), tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), true)));
+    const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load() });
     // Doors: the wardrobe, stats & badges, the library.
-    const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: L.card, bd: [1.5, L.line], edge: [3, L.line], tap: tp.on(() => { haptic(6); location.hash = hash; }) },
-      tx(label, 16, L.text, { wt: 900, grow: 1 }), tx('›', 22, L.muted, { wt: 900 }));
-    kids.push(door('wd', mpt('mp.wardrobe'), '#/me/wardrobe'), door('stats', mpt('mp.stats'), '#/me/stats'), door('lib', mpt('mp.lib'), '#/me/library'));
-    return { top, body: colN({ gap: 14, p: [6, 16, 140, 16] }, ...kids) };
+    const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: '#6b0a0618', bd: [1, '#14ffffff'], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },
+      tx(label, 16, '#ffffffff', { wt: 900, grow: 1 }), tx('›', 22, '#adffffff', { wt: 900 }));
+    if (!guest) kids.push(door('wd', mpt('mp.wardrobe'), '#/me/wardrobe'), door('stats', mpt('mp.stats'), '#/me/stats'), door('lib', mpt('mp.lib'), '#/me/library'));
+    return { bg: '#ff0e0a1c', sky: profileSky(p.tier ?? 0), body: colN({ gap: 0, p: [0, 0, 140, 0] }, hero, colN({ gap: 10, p: [0, 16, 0, 16] }, ...kids)) };
   };
   const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed']);
   void load();
@@ -197,17 +238,18 @@ export function openNativeProfile(r: Row, onChange: () => void = () => {}) {
   document.body.append(host);
   const close = () => { if (pushed) history.back(); else done(); };
   const build = async (tp: Taps, L: Look): Promise<Built> => {
-    const back = await iconArt('back', 24, L.text);
-    const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg }, iconBtn(back, tp.on(close), t('common.close')),
-      tx(r.me ? ft('fr.mine') : p.name ?? rt('rk.private'), 20, L.text, { wt: 900, grow: 1, ln: 1 }),
+    const back = await iconArt('back', 22, '#ffffffff');
+    // `.fr-dc .fr-page-top`: dark round buttons on the page's own night.
+    const top = row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: mix('#ff0f0a1f', tcOf(p.tier ?? 0), 0.22) }, darkBtn(back, tp.on(close), t('common.close')),
+      tx(r.me ? ft('fr.mine') : p.name ?? rt('rk.private'), 20, '#ffffffff', { wt: 900, grow: 1, ln: 1 }),
       r.me ? null : row({ w: 42, h: 42, r: 21, jc: 'c', al: 'c', tap: tp.on(() => void import('./social').then((m) => m.playerMenuNative({
         pid, name: p.name ?? null, friend: p.relation === 'friend', blocked: !!p.blocked,
         onChange: () => { onChange(); void refresh(); },
         onBlocked: () => { p = { ...p, blocked: true }; scr.paint(); onChange(); },
-      }))), label: ft('fr.more') }, tx('⋯', 22, L.text, { wt: 900 })));
-    const kids = p.blocked ? [card(L, { k: 'blocked' }, tx(ft('fr.blocked'), 15, L.muted, { wt: 700 }))]
-      : await profileKids(tp, L, p, { mine: !!r.me, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); } });
-    return { top, body: colN({ gap: 14, p: [6, 16, 60, 16] }, ...kids) };
+      }))), label: ft('fr.more') }, tx('⋯', 22, '#ffffffff', { wt: 900 })));
+    if (p.blocked) return { top, body: colN({ gap: 14, p: [6, 16, 60, 16] }, card(L, { k: 'blocked' }, tx(ft('fr.blocked'), 15, L.muted, { wt: 700 }))) };
+    const [hero, ...kids] = await profileKids(tp, L, p, { mine: !!r.me, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); } });
+    return { top, bg: '#ff0e0a1c', sky: profileSky(p.tier ?? 0), body: colN({ gap: 0, p: [0, 0, 60, 0] }, hero, colN({ gap: 10, p: [0, 16, 0, 16] }, ...kids)) };
   };
   const scr = surface('profile', host, build, ['theme-changed', 'rank-cache', 'my-look']);
   const refresh = async () => { try { const v = await rankProfile(pid, true); if (v) { p = v; scr.paint(); } } catch { /* kept */ } };

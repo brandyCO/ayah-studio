@@ -14,7 +14,7 @@ import { csheet } from './courseCards';
 import { G, courseGroups, courseIcon, courseName, courseSub, goLesson, hueOf, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
 import { lampChip } from './learnLamps';
-import { scenery } from './learnPath';
+import { scenery } from './lpScenery';
 import { lightChip } from './lightChip';
 import { tabBar } from './tabs';
 import { flame, flameTier } from './flame';

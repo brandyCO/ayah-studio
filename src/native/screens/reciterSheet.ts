@@ -4,7 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { cssB, cssT, type Look, type Taps } from './base';
-import { cssSize } from '../tokens';
+import { cssWH } from '../tokens';
 import { recordingLabel, reciterPickerLabel, type Reciter } from '../../data/reciters';
 import { isFavourite } from '../../data/reciterDownload';
 import { offlineSurahs } from '../../data/offlineMarks';
@@ -51,7 +51,7 @@ export function reciterSheet(m: ReciterModel): { close(): void } {
   const RS = ['sheet bottom reciter-sheet', 'menu', 'rec-group'], MI = [...RS, 'menu-item'];
   const side = (L: Look, tp: Taps, r: Reciter): N[] => {
     const fav = isFavourite(r.id), fcls = fav ? 'fav-star on' : 'fav-star', vcls = playing === r.id ? 'voice-sample playing' : 'voice-sample';
-    const [fw, fh] = cssSize(fcls, MI), [vw, vh] = cssSize(vcls, MI);
+    const [fw, fh] = cssWH(fcls, MI), [vw, vh] = cssWH(vcls, MI);
     return [
       row({ ...cssB(fcls, MI), w: fw, minH: fh, r: fw / 2, jc: 'c', al: 'c', tap: tp.on(() => star(r)), label: t(fav ? 'fav.manage' : 'fav.add', { name: r.short }) },
         cssT(fav ? '★' : '☆', fcls, MI, { ln: 1, lh: undefined })),

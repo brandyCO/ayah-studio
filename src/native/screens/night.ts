@@ -6,7 +6,7 @@
 import { canvasMeasure, colN, lay, row, safe, sendArt, txt, type N, type Surface } from '../nativeUi';
 import { dpr } from '../stage';
 import { ui, Taps } from './base';
-import { cssBox, cssSize, cssText } from '../tokens';
+import { cssBox, cssWH, cssText } from '../tokens';
 import { breathAt, type NightSource } from '../../ui/night';
 import { loadWordMap, surahText, surahTranslation } from '../../data/quran';
 import { currentTranslation, translationInfo } from '../../data/translations';
@@ -154,7 +154,7 @@ export async function openNightNative(src: NightSource) {
     const on = src.playing();
     // .night-controls (top) and .night-controls.night-bottom: .icon-btn.night-btn, the .night-sleep row of .chip
     const NC = ['night', 'night-controls'], NB = ['night', 'night-controls night-bottom', 'night-sleep'];
-    const [bw] = cssSize('icon-btn night-btn', NC);
+    const [bw] = cssWH('icon-btn night-btn', NC);
     const btn = (label: string, ch: string, f: () => void) => row({ ...cssBox('icon-btn night-btn', NC), w: bw, h: bw, r: bw / 2, jc: 'c', al: 'c', tap: ctlTaps.on(() => { haptic(6); f(); showControls(); }), label },
       txt(ch, { ...cssText('icon-btn night-btn', NC), z: 18, wt: 900, ln: 1 }));
     const left = sleepAt ? Math.max(0, Math.ceil((sleepAt - Date.now()) / 60000)) : 0;

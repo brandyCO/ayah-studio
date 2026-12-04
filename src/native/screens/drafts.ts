@@ -2,7 +2,7 @@
 // and when it was edited; tap to keep editing, ✕ asks before deleting. Empty: make today's reel or choose ayat.
 import { colN, row, safe, type N } from '../nativeUi';
 import { alpha, iconArt, cssB, cssT, cssTopbar, imageArt, img, surface, svgArt, tx, type Built } from './base';
-import { cssSize } from '../tokens';
+import { cssWH } from '../tokens';
 import '../../ui/screens.css'; // the list screens' web look (read by cssB / cssT)
 import { deleteDraft, draftHash, listDrafts, type Draft } from '../../data/drafts';
 import { loadMeta } from '../../data/quran';
@@ -54,7 +54,7 @@ export function mount(root: HTMLElement): () => void {
     const grid = cssB('draft-grid', ['screen']), gg = grid.gap ?? 14;
     const W = Math.floor((innerWidth - 16 * 2 - gg) / 2), H = Math.round(W * 16 / 9);
     const thumbs = await Promise.all(list.map((d) => { const u = thumbUrl(d); return u ? imageArt(u, W, H).catch(() => '') : Promise.resolve(''); }));
-    const DO = ['screen', 'draft-grid', 'draft', 'draft-open'], delW = cssSize('bg-del draft-del', ['draft'])[0] || 24;
+    const DO = ['screen', 'draft-grid', 'draft', 'draft-open'], delW = cssWH('bg-del draft-del', ['draft'])[0] || 24;
     const cards: N[] = list.map((d, i) => {
       const s = meta[d.project.surah - 1];
       const title = s ? uiRef(s, d.project.from, d.project.to) : `${d.project.surah}:${d.project.from}`;

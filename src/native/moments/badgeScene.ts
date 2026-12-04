@@ -15,7 +15,7 @@ import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Play
 import { resampleFlip } from './flip';
 import * as stage from '../stage';
 import { drawFire, themeFire } from '../../ui/flatFire';
-import { FONT, glyphs, load, mixHex, round, svgCanvas, text, urlCanvas, type Txt } from './draw';
+import { FONT, cText, celOk, cssBox, cssCol, cssText, glyphs, load, mixHex, round, shadowBox, svgCanvas, tFont, text, urlCanvas, type Txt } from './draw';
 import { stageActor } from '../stageActor';
 
 export interface BadgeMoment {
@@ -75,15 +75,22 @@ async function run(m: BadgeMoment): Promise<boolean> {
   // ---- layout (cel.css: a centred column, gap 10 px; the stage min(72vw, 280px) square)
   const S = Math.min(W * 0.72, 280), U = S / 200;
   const TW = Math.min(340, W - 32);
-  const kick = text(m.kicker.toUpperCase(), `700 12px ${FONT}`, P.n3, TW, 0.12, rtl);
-  const ttl = text(m.title, `800 26px ${FONT}`, '#f5f3f7', TW, 0, rtl);
-  const sub = text(m.sub, `400 13px ${FONT}`, mixHex(P.hi, '#bbbbbb', 0.4), TW, 0, rtl);
-  const okT = text(m.ok, `700 15px ${FONT}`, '#ffffff', 400, 0, rtl);
-  const okW = Math.max(180, okT.w + 44), okH = okT.h + 24;
+  // cel.css itself (tokens.ts): the kicker, title, line, combo pill and Continue
+  const IN = [`cel go cel-${m.kind}`];
+  const tKi = cssText('cel-kicker', [...IN, 'cel-text']), tTi = cssText('cel-title', [...IN, 'cel-text']), tSu = cssText('cel-sub', [...IN, 'cel-text']);
+  const tCo = cssText('cel-combo', IN);
+  const SI = [...IN, 'cel-stats'], tSt = cssText('cel-stat', SI), bSt = cssBox('cel-stat', SI), bStF = cssBox('cel-stat flawless', SI);
+  const statCol = (ic?: string) => cssCol((ic === 'flawless' ? cssText('cel-stat flawless', SI) : ic === 'lamp' ? cssText('cel-stat lamp', SI) : tSt).c, P.core);
+  const ok = celOk(m.ok, IN, W - 36, rtl);
+  const kick = cText(m.kicker.toUpperCase(), tKi, P.n3, TW, rtl);
+  const ttl = cText(m.title, tTi, '#f5f3f7', TW, rtl);
+  const sub = cText(m.sub, tSu, mixHex(P.hi, '#bbbbbb', 0.4), TW, rtl);
+  const okT = ok.T;
+  const okW = ok.w, okH = ok.h;
   const hasLight = m.light > 0;
   const pillH = 32;
-  const combo = m.combo ? text(m.combo, `800 13px ${FONT}`, P.core, 300, 0, rtl) : null;
-  const stats = (m.stats ?? []).map((x) => ({ ...x, t: text(x.text, `800 13px ${FONT}`, x.icon === 'flawless' ? '#3a2a00' : x.icon === 'lamp' ? '#ffd98a' : P.core, 300, 0, rtl) }));
+  const combo = m.combo ? cText(m.combo, tCo, P.core, 300, rtl) : null;
+  const stats = (m.stats ?? []).map((x) => ({ ...x, t: cText(x.text, tSt, statCol(x.icon), 300, rtl) }));
   const statW = (x: (typeof stats)[number]) => x.t.w + 24 + (x.icon ? 22 : 0);
   const statRows: (typeof stats)[] = [];
   for (const x of stats) { const r = statRows[statRows.length - 1]; if (r && r.reduce((a, y) => a + statW(y) + 8, 0) + statW(x) <= 340) r.push(x); else statRows.push([x]); }
@@ -340,15 +347,14 @@ async function run(m: BadgeMoment): Promise<boolean> {
   let pillL = -1, numL = -1, pillBox: { x: number; y: number; w: number; h: number } | null = null;
   if (hasLight) {
     y += 10;
-    const star = text('✦', `700 15px ${FONT}`, P.core, 40, 0, false), lw = text(m.lightWord, `700 15px ${FONT}`, P.core, 200, 0, rtl);
-    const g = glyphs(`700 15px ${FONT}`, P.core, pillH, SC), nw = g.gw * String(`+${m.light}`).length;
+    const tLi = cssText('cel-light', IN), bLi = cssBox('cel-light', IN), liC = cssCol(tLi.c, P.core), liF = tFont(tLi);
+    const star = text('✦', liF, liC, 40, 0, false), lw = text(m.lightWord, liF, liC, 200, 0, rtl);
+    const g = glyphs(liF, liC, pillH, SC), nw = g.gw * String(`+${m.light}`).length;
     const inner = star.w + 6 + nw + 6 + lw.w, pw = inner + 28;
     const px = (W - pw) / 2;
     pillBox = { x: px, y, w: pw, h: pillH };
     pillL = s.layer({ i: pic(`bm|pill|${Math.round(pw)}|${P.n2}|${SC}`, () => drawCanvas(pw + 24, pillH + 24, SC, (gx) => {
-      gx.shadowColor = rgba(P.n2, 0.35); gx.shadowBlur = 18 * SC;
-      round(gx, 12, 12, pw, pillH, pillH / 2); gx.fillStyle = rgba(P.n2, 0.22); gx.fill();
-      gx.shadowBlur = 0; gx.lineWidth = 1; gx.strokeStyle = rgba(P.n2, 0.45); gx.stroke();
+      shadowBox(gx, { ...bLi, r: pillH / 2 }, 12, 12, pw, pillH, SC, rgba(P.n2, 0.22));
     })), x: px - 12, y: y - 12, w: pw + 24, h: pillH + 24, p: rootL, op: 0 });
     // Left to right in the reading order: ✦ +25 Light (Arabic: from the right).
     const seq: [number, number][] = [[star.w, 0], [nw, 1], [lw.w, 2]];
@@ -370,12 +376,9 @@ async function run(m: BadgeMoment): Promise<boolean> {
       const ordered = rtl ? [...row].reverse() : row;
       for (const x of ordered) {
         const w = statW(x), n = stats.indexOf(x);
-        const fl = x.icon === 'flawless', col = fl ? '#3a2a00' : x.icon === 'lamp' ? '#ffd98a' : P.core;
+        const fl = x.icon === 'flawless', col = statCol(x.icon);
         const chip = s.layer({ i: pic(`bm|stat|${Math.round(w)}|${x.icon ?? ''}|${SC}`, () => drawCanvas(w + 20, statH + 20, SC, (g) => {
-          round(g, 10, 10, w, statH, statH / 2);
-          if (fl) { const gr = g.createLinearGradient(0, 10, 0, 10 + statH); gr.addColorStop(0, '#ffe28a'); gr.addColorStop(1, '#ffc83d'); g.shadowColor = '#ffc83d66'; g.shadowBlur = 18 * SC; g.fillStyle = gr; }
-          else g.fillStyle = 'rgba(255,255,255,.08)';
-          g.fill(); g.shadowBlur = 0; g.lineWidth = 1; g.strokeStyle = fl ? '#ffd65c' : 'rgba(255,255,255,.12)'; g.stroke();
+          shadowBox(g, { ...(fl ? bStF : bSt), r: statH / 2 }, 10, 10, w, statH, SC, 'rgba(255,255,255,.08)');
         })), x: at - 10, y: y - 10, w: w + 20, h: statH + 20, p: rootL, op: 0 });
         let ix = 10 + 12;
         if (x.icon) {
@@ -392,12 +395,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   }
   y += 10 + 14;
   const okX = (W - okW) / 2, okY = y;
-  const okL = s.layer({ i: pic(`bm|ok|${Math.round(okW)}|${P.deep}|${SC}`, () => drawCanvas(okW + 40, okH + 40, SC, (gx) => {
-    gx.shadowColor = rgba(P.n3, 0.6); gx.shadowBlur = 22 * SC; gx.shadowOffsetY = 8 * SC;
-    round(gx, 20, 20, okW, okH, okH / 2);
-    const gr = gx.createLinearGradient(20, 0, 20 + okW, okH);
-    gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); gx.fillStyle = gr; gx.fill();
-  })), x: okX - 20, y: okY - 20, w: okW + 40, h: okH + 40, p: rootL, op: 0 });
+  const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okX - 20, y: okY - 20, w: okW + 40, h: okH + 40, p: rootL, op: 0 });
   s.layer({ i: pic(okT.key, () => okT.draw(SC)), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
   y += okH;
   let comboL = -1;

@@ -4,7 +4,7 @@
 // Hold an ayah to select it, tap another to extend; the selection bar is the phone's own (readerBars.ts) driven by the
 // same selection logic as the web view.
 import { colN, lay, row, safe, txt, type Measure, type N } from '../nativeUi';
-import { cssSize, cssText, resetTokens } from '../tokens';
+import { cssWH, cssText, resetTokens } from '../tokens';
 import { Taps, alpha, cssB, cssT, mix, surface, svgArt, tx, img, ui, type Built, type Look } from './base';
 import { loadMeta, surahText, surahTranslation, type SurahMeta } from '../../data/quran';
 import { currentTranslation, translationInfo } from '../../data/translations';
@@ -115,7 +115,7 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
       : '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', 22, 22, L.text);
     // .topbar: the round back .icon-btn, .brand (h1 + p.muted), the size button and the Mushaf .chip, as the web
     const TB = ['screen', 'topbar'], bar = cssB('topbar', ['screen']), bp = bar.p ?? [10, 16, 10, 16];
-    const [bw, bh] = cssSize('icon-btn back-btn', TB);
+    const [bw, bh] = cssWH('icon-btn back-btn', TB);
     const chip = cssB('chip', TB), chipT = cssText('chip', TB);
     const pill = (label: string, tap: string, ...kids: N[]) => row({ ...chip, fit: true, gap: 2, al: 'e', tap, label }, ...kids);
     const top = colN({ bg: L.bg, gap: 0 },

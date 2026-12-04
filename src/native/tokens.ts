@@ -14,9 +14,9 @@ type Txt = Pick<N, 'z' | 'wt' | 'c' | 'ls' | 'lh'>;
 
 /** css colour → #aarrggbb ('' when transparent) */
 export function argb(v: string): string {
-  // color-mix() computes to color(srgb r g b / a) in Chromium (0–1 channels)
+  // color-mix() and other modern colours compute to color(srgb r g b / a), channels 0–1
   const k = v.match(/color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.]+%?))?\s*\)/);
-  if (k) v = `rgba(${+k[1] * 255}, ${+k[2] * 255}, ${+k[3] * 255}, ${k[4] ?? 1})`;
+  if (k) return argb(`rgba(${+k[1] * 255}, ${+k[2] * 255}, ${+k[3] * 255}, ${k[4] ?? 1})`);
   const m = v.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+%?))?\s*\)/);
   if (!m) {
     const h = v.trim().match(/^#([0-9a-f]{3,8})$/i);
@@ -35,29 +35,41 @@ const px = (v: string) => parseFloat(v) || 0;
 let host: HTMLElement | null = null;
 const boxes = new Map<string, Box>(), texts = new Map<string, Txt>();
 let root: Record<string, string> | null = null;
-function reset() { boxes.clear(); texts.clear(); root = null; }
+function reset() { boxes.clear(); texts.clear(); sizes.clear(); root = null; }
 /** Forget what was read (after a :root variable the screens set themselves changed, e.g. --reader-scale). */
 export const resetTokens = reset;
 addEventListener('theme-changed', reset);
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', reset); } catch { /* old engines */ }
 
-/** A probe holding `cls` inside its usual parents (`within`, outermost first), out of sight and out of the page's flow. */
-function probe<T>(cls: string, within: string[], read: (cs: CSSStyleDeclaration, el: HTMLElement) => T): T {
+/** An element for one probe item: `classes`, or `tag:classes` (an svg, a button…). */
+function make(item: string): Element {
+  const m = item.match(/^([a-z0-9]+):(.*)$/i);
+  // Also a leading tag in CSS form ('h1', 'b', 'a.chip' → <a class="chip">): rules such as `.brand h1` need it.
+  const tg = m ? null : /^(h[1-6]|p|b|a|span|small|strong|button|label)(?=$|[.\s])/.exec(item)?.[1];
+  const tag = m ? m[1] : tg ?? (/\b(btn|primary|chip)\b/.test(item) ? 'button' : 'div');
+  const cls = (m ? m[2] : tg ? item.slice(tg.length).replace(/\./g, ' ') : item).trim();
+  const el = tag === 'svg' ? document.createElementNS('http://www.w3.org/2000/svg', 'svg') : document.createElement(tag);
+  if (cls) el.setAttribute('class', cls);
+  return el;
+}
+/** A probe holding `cls` inside its usual parents (`within`, outermost first), out of sight and out of the page's flow.
+ *  `cls` may name siblings before it with ` ~ ` ('lp-node done ~ lp-range': a range pill beside a done step), so rules
+ *  written with `:has()` or sibling selectors resolve as on the page. */
+function probe<T>(cls: string, within: string[], read: (cs: CSSStyleDeclaration, el: Element) => T): T {
   if (!host) {
     host = document.createElement('div');
     host.setAttribute('aria-hidden', 'true');
     host.style.cssText = 'position:fixed;left:-10000px;top:0;width:360px;visibility:hidden;pointer-events:none;contain:strict;height:0;overflow:hidden';
     document.body.append(host);
   }
-  let at: HTMLElement = host;
-  for (const w of within) { const e = document.createElement('div'); e.className = w; at.append(e); at = e; }
-  // '<h1> brand-title': the element is an h1 (for rules written on a tag, `.brand h1`)
-  // '~ muted': not the first child (a plain sibling before it), for rules on :first-child
-  if (cls.startsWith('~')) { cls = cls.slice(1).trim(); at.append(document.createElement('span')); }
-  const tag = cls.match(/^<(\w+)>\s*/);
-  if (tag) cls = cls.slice(tag[0].length);
-  const el = document.createElement(tag ? tag[1] : cls.split(' ').includes('btn') || cls.includes('button') ? 'button' : 'div');
-  el.className = cls; el.textContent = 'Ag';
+  let at: Element = host;
+  for (const w of within) { const e = make(w); at.append(e); at = e; }
+  // Short forms: '<h1> brand' = h1:brand; '~ muted' = not the first child (a plain span before it)
+  cls = cls.replace(/^~\s*/, 'span ~ ').replace(/(^|~ )<(\w+)>\s*/g, '$1$2:');
+  const parts = cls.split(' ~ ');
+  for (const sib of parts.slice(0, -1)) at.append(make(sib));
+  const el = make(parts[parts.length - 1]);
+  if (!(el instanceof SVGElement)) el.textContent = 'Ag';
   at.append(el);
   try { return read(getComputedStyle(el), el); } finally { host.replaceChildren(); }
 }
@@ -73,7 +85,7 @@ function grad(img: string): Grad | undefined {
     a = { 'to top': 0, 'to right': 90, 'to bottom': 180, 'to left': 270, 'to bottom right': 135, 'to top right': 45, 'to bottom left': 225, 'to top left': 315 }[d] ?? 180;
   }
   const s: [number, string][] = parts.map((p, i): [number, string] => {
-    const c = p.match(/color\([^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '';
+    const c = p.match(/color\(srgb[^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '';
     const at = p.match(/([\d.]+)%\s*$/);
     return [at ? parseFloat(at[1]) / 100 : parts.length > 1 ? i / (parts.length - 1) : 0, argb(c)];
   }).filter((x) => x[1]);
@@ -97,16 +109,18 @@ export function cssBox(cls: string, within: string[] = []): Box {
     if (bw && bc && cs.borderTopStyle !== 'none') o.bd = [bw, bc];
     // box-shadow: a solid offset with no blur under the box is the chunky 3D edge; a blurred one is a shadow.
     for (const s of cs.boxShadow === 'none' ? [] : cs.boxShadow.split(/,(?![^()]*\))/)) {
-      if (/inset/.test(s)) continue;
-      const c = argb(s.match(/color\([^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '');
-      const n = (s.replace(/color\([^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/ig, '').match(/-?[\d.]+px|\b0\b/g) ?? []).map(px);
+      const c = argb(s.match(/color\(srgb[^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '');
+      const n = (s.replace(/color\(srgb[^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/ig, '').match(/-?[\d.]+px|\b0\b/g) ?? []).map(px);
       if (!c) continue;
+      // An inset ring (inset 0 0 0 2px) is drawn as the box's border.
+      if (/inset/.test(s)) { if (!n[2] && n[3] > 0 && !o.bd) o.bd = [n[3], c]; continue; }
       const [, y = 0, blur = 0] = n;
       if (!blur && y > 0 && !o.edge) o.edge = [y, c];
       else if (blur && !o.sh) o.sh = [y, blur, c];
     }
-    const op = parseFloat(cs.opacity); if (op < 1 && cs.animationName === 'none') o.op = op; // an entrance animation's first frame is no look
-    const gap = px(cs.columnGap); if (gap) o.gap = gap;
+    // an entrance animation's first frame is not the resting opacity
+    const op = parseFloat(cs.opacity); if (op < 1 && cs.animationName === 'none') o.op = op;
+    const gp = px(cs.columnGap) || px(cs.rowGap); if (gp) o.gap = gp;
     const mh = px(cs.minHeight); if (mh) o.minH = mh;
     return o;
   });
@@ -155,7 +169,27 @@ export function tok(name: string, as?: 'n'): string | number {
 export const sp = (n: 1 | 2 | 3 | 4 | 5 | 6) => tok(`sp-${n}`, 'n');
 export const rad = (n: 'xs' | 's' | 'm' | 'l' | 'pill') => tok(`r-${n}`, 'n');
 export const fs = (n: '2xs' | 'xs' | 's' | 'm' | 'base' | 'l' | 'xl' | 'h3' | 'h2' | 'h1') => tok(`fs-${n}`, 'n');
-/** A component's own width and height where its CSS sets them (round buttons, badges), as numbers. */
-export function cssSize(cls: string, within: string[] = []): [number, number] {
-  return probe(cls, within, (cs) => [px(cs.width), px(cs.height)]);
+
+type Size = { w: number; h: number; gap: number; minH: number; mt: number };
+const sizes = new Map<string, Size>();
+/** A component's set size, gap and top margin as its CSS gives them (0 where the CSS leaves them to the content). */
+export function cssSize(cls: string, within: string[] = []): Size {
+  const key = within.join('>') + '|' + cls;
+  const hit = sizes.get(key);
+  if (hit) return hit;
+  const z = probe(cls, within, (cs) => ({ w: /px$/.test(cs.width) && cs.width !== 'auto' ? px(cs.width) : 0, h: px(cs.height), gap: px(cs.rowGap) || px(cs.columnGap),
+    minH: px(cs.minHeight), mt: px(cs.marginTop) }));
+  sizes.set(key, z);
+  return z;
 }
+/** The colour an svg (an icon) takes inside a component: `fill` / `color` of `svg` there. */
+export function cssIcon(within: string[]): string {
+  return probe('svg:', within, (cs) => argb(cs.color)) || tok('text');
+}
+/** One computed property of a component, raw ('stroke', 'fill', 'text-transform'…); a colour comes back as #aarrggbb. */
+export function cssVal(cls: string, within: string[], prop: string): string {
+  const v = probe(cls, within, (cs) => cs.getPropertyValue(prop).trim());
+  return argb(v) || v;
+}
+/** A component's set width and height as a pair (0 where its CSS leaves them to the content). */
+export const cssWH = (cls: string, within: string[] = []): [number, number] => { const z = cssSize(cls, within); return [z.w, z.h]; };

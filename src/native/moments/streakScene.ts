@@ -13,7 +13,7 @@ import { themeFire } from '../../ui/flatFire';
 import { dir } from '../../i18n';
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
-import { FONT, mixHex, round, text, type Txt } from './draw';
+import { FONT, cText, celOk, cssBox, cssCol, cssText, mixHex, round, tCol, tEm, tFont, text, type Txt } from './draw';
 
 export interface StreakMoment {
   days: number; milestone: boolean; face: boolean;
@@ -38,9 +38,17 @@ async function run(c: StreakMoment): Promise<boolean> {
   const P = rewardPalette();
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   // streakMoment.css: a plain background, the theme's flame colours.
-  const bgCol = dark ? `hsl(${P.hue} 35% 4%)` : '#ffffff';
-  const fillCol = P.n1, numCol = mixHex(P.n1, P.deep2, 0.45);
-  const greyN = dark ? '#39403e' : '#d4d4d4', greyIn = dark ? '#4a524f' : '#ececec', dimCol = dark ? '#2a302e' : '#e5e5e5', txtCol = dark ? '#aab3b0' : '#777777';
+  // streakMoment.css itself (tokens.ts): the page, the numbers, the label, the line, the week row, Continue
+  const IN = ['cel go sx'];
+  const bgCol = cssCol(cssBox('cel go sx').bg, dark ? `hsl(${P.hue} 35% 4%)` : '#ffffff');
+  const tRoll = cssText('sx-roll', IN), tOld = cssText('sx-n old', [...IN, 'sx-roll']), tNew = cssText('sx-n new', [...IN, 'sx-roll']);
+  const tLab = cssText('sx-label', IN), tSub = cssText('sx-sub', IN);
+  const tDay = cssText('sx-d', [...IN, 'sx-pip']), tNow = cssText('sx-d', [...IN, 'sx-pip sx-now']);
+  const bWeek = cssBox('sx-week', IN), bDim = cssBox('sx-c', [...IN, 'sx-pip']);
+  const bOn = cssBox('sx-c', [...IN, 'sx-pip sx-on']), bFz = cssBox('sx-c', [...IN, 'sx-pip sx-frozen']);
+  const fillCol = cssCol(bOn.bg, P.n1), numCol = tCol(tNew, mixHex(P.n1, P.deep2, 0.45));
+  const greyN = tCol(tOld, dark ? '#39403e' : '#d4d4d4'), greyIn = dark ? '#4a524f' : '#ececec', dimCol = cssCol(bDim.bg, dark ? '#2a302e' : '#e5e5e5');
+  const txtCol = tCol(tDay, dark ? '#aab3b0' : '#777777'), fzCol = cssCol(bFz.bg, '#74c0fc');
   const pics: number[] = [];
   const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null) => { const i = want(key, make); pics.push(i); return i; };
   const tpic = (t: Txt) => pic(t.key, () => t.draw(SC));
@@ -52,23 +60,22 @@ async function run(c: StreakMoment): Promise<boolean> {
   let y = Math.max(H * 0.07, 24);
   const stageR = { x: (W - sw) / 2, y, w: sw, h: sh };
   y += sh - 4;
-  const fs = Math.max(76, Math.min(110, W * 0.24));
-  const oldT = text(String(Math.max(0, days - 1)), `900 ${fs}px ${FONT}`, greyN, W, -0.02, false);
-  const newT = text(String(days), `900 ${fs}px ${FONT}`, numCol, W, -0.02, false);
+  const fs = tRoll.z || Math.max(76, Math.min(110, W * 0.24));
+  const oldT = text(String(Math.max(0, days - 1)), tFont(tOld, fs), greyN, W, tEm(tOld), false);
+  const newT = text(String(days), tFont(tNew, fs), numCol, W, tEm(tNew), false);
   const rollH = fs * 1.02;
   const rollW = Math.max(oldT.w, newT.w) + 16;
   const rollR = { x: (W - rollW) / 2, y, w: rollW, h: rollH };
   y += rollH;
-  const label = text(c.words.count, `900 22px ${FONT}`, numCol, W - 32, 0, rtl);
+  const label = cText(c.words.count, tLab, numCol, W - 32, rtl);
   const labelY = y; y += label.h;
   y += 14;
-  const sub = text(c.words.sub, `400 13px ${FONT}`, txtCol, Math.min(320, W - 32), 0, rtl);
+  const sub = cText(c.words.sub, tSub, txtCol, Math.min(320, W - 32), rtl);
   const subY = y; y += sub.h;
   y += 18;
   const n = c.week.length, PW = 42, rowW = n * PW + 20 + 4, rowH = 2 + 12 + 16 + 6 + 30 + 14 + 2;
   const rowR = { x: (W - rowW) / 2, y, w: rowW, h: rowH };
-  const okT = text(c.words.ok.toUpperCase(), `900 15px ${FONT}`, '#ffffff', 400, 0.06, rtl);
-  const okW = Math.min(W - 32, 420), okH = okT.h + 24;
+  const ok = celOk(c.words.ok.toUpperCase(), IN, Math.min(W - 32, 420), rtl, Math.min(W - 32, 420), 'cel-ok sx-ok'), okT = ok.T, okW = ok.w, okH = ok.h;
   const okR = { x: (W - okW) / 2, y: H - 24 - 8 - okH, w: okW, h: okH };
   // Each day's place in the row (reading order), its circle's box.
   const order = rtl ? [...c.week.keys()].reverse() : [...c.week.keys()];
@@ -100,12 +107,12 @@ async function run(c: StreakMoment): Promise<boolean> {
   const labelL = s.layer({ i: tpic(label), x: (W - label.w) / 2, y: labelY, w: label.w, h: label.h, op: 0 });
   const subL = s.layer({ i: tpic(sub), x: (W - sub.w) / 2, y: subY, w: sub.w, h: sub.h, op: 0 });
   // The week as it waits (today's circle still empty), one picture.
-  const letters = c.week.map((w) => text(w.label, `800 12px ${FONT}`, w.today ? numCol : txtCol, 40, 0, false));
+  const letters = c.week.map((w) => cText(w.label, w.today ? tNow : tDay, w.today ? numCol : txtCol, 40, false));
   const rowP = pic(`sx-row|${c.week.map((w) => `${w.label}${w.state}${w.today ? 1 : 0}`).join()}|${fillCol}|${dark ? 1 : 0}|${rtl ? 1 : 0}|${SC}`, async () => {
     const ls = await Promise.all(letters.map((t) => t.draw(SC)));
     const check = await svgCanvas(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${CHECK}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`, 23.4, 23.4, SC);
     return drawCanvas(rowW, rowH, SC, (g) => {
-      round(g, 1, 1, rowW - 2, rowH - 2, 18); g.lineWidth = 2; g.strokeStyle = dimCol; g.stroke();
+      const bw = bWeek.bd?.[0] ?? 2; round(g, bw / 2, bw / 2, rowW - bw, rowH - bw, typeof bWeek.r === 'number' ? bWeek.r : 18); g.lineWidth = bw; g.strokeStyle = cssCol(bWeek.bd?.[1], dimCol); g.stroke();
       // Lit days next to each other are joined by a bar behind their circles.
       c.week.forEach((_, i) => {
         if (i > 0 && lit(i - 1) && lit(i)) { const a = pipX(i - 1) + 21, b = pipX(i) + 21; g.fillStyle = fillCol; g.fillRect(Math.min(a, b), 2 + 12 + 22, Math.abs(b - a), 30); }
@@ -115,7 +122,7 @@ async function run(c: StreakMoment): Promise<boolean> {
         g.drawImage(ls[i], x + (PW - letters[i].w) / 2, 2 + 12 + (16 - letters[i].h) / 2, letters[i].w, letters[i].h);
         const fz = w.state === 'frozen' && !w.today;
         g.beginPath(); g.arc(x + 21, 2 + 12 + 22 + 15, 15, 0, Math.PI * 2);
-        g.fillStyle = lit(i) ? fillCol : fz ? '#74c0fc' : dimCol; g.fill();
+        g.fillStyle = lit(i) ? fillCol : fz ? fzCol : dimCol; g.fill();
         if (lit(i)) g.drawImage(check, x + 21 - 11.7, 2 + 12 + 22 + 15 - 11.7, 23.4, 23.4);
         if (fz) { g.font = `700 16px ${FONT}`; g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('❄', x + 21, 2 + 12 + 22 + 16); }
       });
@@ -131,12 +138,7 @@ async function run(c: StreakMoment): Promise<boolean> {
   const bar = joined && nb ? s.layer({ k: 1, c: argb(fillCol), x: towards < 0 ? nb.x + 15 - 30 : nb.x + 15, y: nb.y, w: 30, h: 30, ox: towards < 0 ? 1 : 0, op: 0 }) : -1;
   const nowL = nb ? s.layer({ i: pic(`sx-now|${fillCol}|${SC}`, () => svgCanvas(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30"><circle cx="15" cy="15" r="15" fill="${fillCol}"/><g transform="translate(3.3 3.3) scale(.975)"><path d="${CHECK}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`, 30, 30, SC)), ...nb, op: 0 }) : -1;
   // Continue (cel.css .cel-ok, the theme's deep gradient).
-  const okL = s.layer({ i: pic(`sx-ok|${Math.round(okW)}|${P.deep}|${SC}`, () => drawCanvas(okW + 40, okH + 40, SC, (gx) => {
-    gx.shadowColor = rgba(P.n3, 0.6); gx.shadowBlur = 22 * SC; gx.shadowOffsetY = 8 * SC;
-    round(gx, 20, 20, okW, okH, okH / 2);
-    const gr = gx.createLinearGradient(20, 0, 20 + okW, okH);
-    gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); gx.fillStyle = gr; gx.fill();
-  })), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
+  const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
   s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
   const okBtn = s.region([okR.x - 4, okR.y - 4, okW + 8, okH + 8], [], 'ok', false, true);
   const skipR = s.region(null, ['skip'], 'skip', false);

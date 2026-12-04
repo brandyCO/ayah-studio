@@ -115,7 +115,7 @@
 .rkm-text h2 { margin-top: 6px; }
 .rkm-stats { display: flex; justify-content: center; gap: 22px; margin: 8px 0 2px; animation: cel-up .5s .2s ease-out both; }
 .rkm-stat { display: flex; flex-direction: column; align-items: center; color: color-mix(in srgb, var(--rw-hi) 60%, #bbb); font-size: var(--fs-xs); }
-.rkm-stat b { font-size: 28px; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; direction: ltr; }
+.rkm-stat b, .rkm-num { font-size: 28px; line-height: 1.1; color: #fff; font-variant-numeric: tabular-nums; direction: ltr; }
 .rkm-me { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 4px 12px 4px 4px; border-radius: 99px;
   background: rgba(255, 255, 255, .08); color: #fff; font-weight: 600; font-size: var(--fs-s); animation: cel-up .5s 1.2s ease-out both; }
 /* Players passed: a small ladder, your row glides up past theirs. */

@@ -8,7 +8,7 @@ import { dpr } from '../stage';
 import { dir } from '../../i18n';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';
-import { tok, cssBox, cssText, cssSize as sizeOf } from '../tokens';
+import { tok, cssBox, cssText, cssWH as sizeOf } from '../tokens';
 
 /** The phone, or a bench's stand-in for it (bench/nui-mock.ts). */
 export const ui = () => ((globalThis as { __nui?: typeof NUi }).__nui ?? NUi) as typeof NUi;
@@ -111,19 +111,36 @@ export const img = (key: string, w: number, h = w, o: Partial<N> = {}): N | null
 export const card = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) =>
   colN({ bg: L.card, r: 20, p: [14, 14, 14, 14], gap: 10, bd: [1.5, L.line], edge: [3, L.line], ...o }, ...kids);
 /** A small chunky button (a chip): `on` filled in the accent. */
-export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}) =>
-  row({ p: [7, 14, 7, 14], r: 99, fit: true, tap, label, bg: on ? L.accent : L.soft, bd: [1.5, on ? L.accent : L.line], edge: [3, on ? mix('#ff000000', L.accent, 0.25) : L.line], ...o },
-    tx(label, 14, on ? L.ink : L.text, { wt: 800 }));
+export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}) => {
+  // As the web's `.chip` / `.chip.on` (box, 3D edge and text from the stylesheet), centred like its inline-flex.
+  const b = cssBox(on ? 'button.chip on' : 'button.chip'), tt = cssText(on ? 'button.chip on' : 'button.chip');
+  return row({ p: [8, 13, 8, 13], r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: tok('tap-s', 'n') || undefined, ...b, bg: b.bg ?? (on ? L.accent : L.soft),
+    bd: b.bd ?? [1.5, on ? L.accent : L.line], ...o },
+    tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }));
+};
 /** A progress bar (0–1) in `c`. */
 export const bar = (L: Look, p: number, c: string, h = 10) =>
   row({ h, r: h / 2, bg: alpha(L.text, L.dark ? 0.14 : 0.08), clip: true, al: 's' }, p > 0 ? colN({ h, r: h / 2, bg: c, pw: Math.max(0.04, Math.min(1, p)) }) : null);
-/** A top bar: its title, then buttons from the end. */
-export const topBar = (L: Look, title: string, ...acts: (N | null)[]) =>
-  row({ p: [10, 16, 8, 16], gap: 6, bg: L.bg }, tx(title, 26, L.text, { wt: 900, grow: 1, ln: 1 }), ...acts);
-/** A round icon button with an optional count. */
-export const iconBtn = (key: string, tap: string, label: string, n = 0): N => colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap, label },
-  img(key, 26),
-  n ? colN({ abs: [2, 2, null, null], bg: '#ffe5484d', r: 9, p: [1, 5, 1, 5], fit: true }, tx(n > 9 ? '9+' : String(n), 11, '#ffffffff', { wt: 900 })) : null);
+/** A top bar as the web's `.topbar`: its title (`.brand h1`), then buttons from the end; a hairline under it. */
+export const topBar = (L: Look, title: string, ...acts: (N | null)[]) => {
+  const b = cssBox('topbar'), h1 = cssText('h1', ['topbar', 'brand']);
+  return colN({ bg: L.bg },
+    row({ p: [10, 16, 10, 16], gap: 12, al: 'c' }, tx(title, h1.z ?? 19, L.text, { wt: h1.wt ?? 650, grow: 1, ln: 1 }), ...acts.filter(Boolean).map((a) => ({ ...a!, fit: true }))),
+    colN({ h: b.bd?.[0] ?? 1, bg: L.line }));
+};
+/** A round icon button as the web's `.icon-btn` (a card disc with a hairline), with an optional count. */
+export const iconBtn = (key: string, tap: string, label: string, n = 0): N => {
+  const d = tok('tap', 'n') || 44, bx = cssBox('icon-btn');
+  return colN({ w: d, h: d, al: 'c', jc: 'c', r: d / 2, tap, label, bg: bx.bg, bd: bx.bd },
+    img(key, 22),
+    n ? colN({ abs: [-2, -2, null, null], bg: '#ffe5484d', r: 9, p: [1, 5, 1, 5], fit: true }, tx(n > 9 ? '9+' : String(n), 11, '#ffffffff', { wt: 900 })) : null);
+};
+/** The Light count as the web's `.lt-chip` (hidden before any Light is earned, like the web). */
+export const lightChipN = (starK: string, n: number, earned: boolean, tap: string, label: string): N | null => {
+  if (!earned) return null;
+  const b = cssBox('lt-chip'), t = cssText('lt-chip'), bt = cssText('b', ['lt-chip']);
+  return row({ ...b, h: 30, p: [0, 11, 0, 8], gap: 6, al: 'c', fit: true, tap, label }, img(starK, 16), tx(n.toLocaleString(), t.z ?? 13, t.c ?? '#ff000000', { wt: bt.wt ?? 700 }));
+};
 
 // ---------- the surface ----------
 

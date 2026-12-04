@@ -4,7 +4,7 @@
 // functions as ui/surahList.ts.
 import { colN, row, safe, type N } from '../nativeUi';
 import { Taps, alpha, cssB, cssT, iconArt, iconBtn, img, mix, surface, tx, type Built, type Look } from './base';
-import { cssSize, cssText } from '../tokens';
+import { cssWH, cssText } from '../tokens';
 import '../../ui/screens.css'; // the list screens' web look, read by cssB / cssT
 import { loadMeta, surahText, surahTranslation, type SurahMeta } from '../../data/quran';
 import { loadMushaf, type Mushaf } from '../../data/mushaf';
@@ -103,7 +103,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
     // .topbar (brand + ⚙), then .search-wrap with the .search box and the .nav-tabs, as the web lays them
     const bar = cssB('topbar', ['screen']), bp = bar.p ?? [10, 16, 10, 16], srch = cssB('search', ['screen', 'search-wrap']), sw = cssB('search-wrap', ['screen']);
     const B = ['screen', 'topbar', 'brand'], fieldZ = cssText('search', ['screen', 'search-wrap']).z ?? 16;
-    const [gw, gh] = cssSize('icon-btn', ['screen', 'topbar']);
+    const [gw, gh] = cssWH('icon-btn', ['screen', 'topbar']);
     const top = colN({ bg: L.bg, gap: 0 },
       row({ ...bar, p: [bp[0] + safe().t, bp[1], bp[2], bp[3]] },
         colN({ grow: 1, gap: 0 }, cssT('Ayah Studio', '<h1> brand-name', B, { c: L.accent, ln: 1 }), cssT(t('list.tagline'), '<p> muted', B, { ln: 1 })),
@@ -155,7 +155,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
   }
   function badge(_L: Look, s: string): N {
     const W = ['screen', 'surah-list', 'surah-row'];
-    const [w, h] = cssSize('surah-num', W);
+    const [w, h] = cssWH('surah-num', W);
     return row({ ...cssB('surah-num', W), w, minH: h, al: 'c', jc: 'c' }, cssT(s, 'surah-num', W, { ln: 1 }));
   }
   function surahRow(tp: Taps, L: Look, s: SurahMeta): N {

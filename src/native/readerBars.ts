@@ -6,7 +6,7 @@
 // caller put the page's bars back (reported to Sentry).
 import { Ui, uiOn, uiFont, art, colN, row, txt, artN, lay, canvasMeasure, safe, type N } from './nativeUi';
 import { icon as svgIcon, hasIcon } from '../ui/icons';
-import { cssBox, cssSize, cssText, tok } from './tokens';
+import { cssBox, cssWH, cssText, tok } from './tokens';
 import { dir } from '../i18n';
 
 /** An action on a bar: a round icon button, a chip, the brand button (Make a reel). */
@@ -33,7 +33,7 @@ async function ic(name: string, size: number, color: string): Promise<N> {
 }
 /** A round .icon-btn as the CSS draws it inside `within` (the bar's own rules: the Read bar's glass, the player's play). */
 async function iconBtn(a: Act, tap: Tap, cls: string, within: string[], isz = 20): Promise<N> {
-  const size = cssSize(cls, within)[0] || tap0(), b = cssBox(cls, within), t = cssText(cls, within), c = t.c ?? '#ff1f2328';
+  const size = cssWH(cls, within)[0] || tap0(), b = cssBox(cls, within), t = cssText(cls, within), c = t.c ?? '#ff1f2328';
   return row({ tap: tap(a.on), label: a.label, w: size, h: size, jc: 'c', ...b, r: size / 2, p: undefined, gap: undefined, minH: undefined },
     a.icon ? await ic(a.icon, isz, c) : txt(a.text ?? '', { ...t, lh: undefined, ln: 1 }));
 }
