@@ -175,7 +175,8 @@ export function mount(root: HTMLElement): () => void {
     host.className = 'screen nui-host';
     document.body.append(host);
     const claimed = !!(v.reward && v.claimed);
-    const shut = () => { s.gone(); host.remove(); if (mailOff === shut) mailOff = null; };
+    const shut = () => { removeEventListener('hashchange', shut); s.gone(); host.remove(); if (mailOff === shut) mailOff = null; };
+    addEventListener('hashchange', shut);
     const gc = GC[e.g];
     const s = surface('ntmail', host, async (tp, L) => {
       const code = myFigureCode();
@@ -207,7 +208,8 @@ export function mount(root: HTMLElement): () => void {
     host.className = 'screen nui-host';
     document.body.append(host);
     const native = isNative();
-    const shut = () => { s.gone(); host.remove(); scr.paint(); };
+    const shut = () => { removeEventListener('hashchange', shut); s.gone(); host.remove(); scr.paint(); };
+    addEventListener('hashchange', shut);
     const hour = (i: number) => new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(new Date(2020, 0, 1, i));
     const s = surface('ntset', host, async (tp, L) => {
       const p = notifPrefs();
