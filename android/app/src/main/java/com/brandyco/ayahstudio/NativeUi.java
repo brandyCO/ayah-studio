@@ -117,7 +117,7 @@ public final class NativeUi {
     static boolean arabic(String s) { return s != null && AR.matcher(s).find(); }
     static Typeface face(N n) {
         boolean ar = arabic(n.s);
-        String name = n.f == 'q' ? "UthmanicHafs" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : "Nunito";
+        String name = n.f == 'q' ? "UthmanicHafs" : n.f == 'a' ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : "Nunito";
         String key = name + n.wt;
         Typeface t = faces.get(key);
         if (t != null) return t;

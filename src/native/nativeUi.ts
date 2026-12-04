@@ -24,7 +24,7 @@ export interface N {
   kids?: N[];
   tap?: string; hold?: string; label?: string;
   // Text
-  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
+  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q' | 'a'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
   // Art (`img`: key of a picture sent in `imgs`) / character slot (`code`)
   img?: string; code?: string;
   /** moved sideways after layout (the path's sway; mirrored right to left) */
@@ -207,7 +207,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
 // Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
 
 // —— Mock (benches): the same tree drawn on a canvas, text measured by the canvas ——
-const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : 'Nunito, ArabicUI, sans-serif'}`;
+const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : n.f === 'a' ? 'AmiriQuran' : 'Nunito, ArabicUI, sans-serif'}`;
 export function canvasMeasure(cx: CanvasRenderingContext2D): Measure {
   return (n, maxW) => {
     cx.font = FONT(n);
@@ -307,7 +307,7 @@ interface Plugin {
    *  in from the end / start side while the old one leaves (a lesson's next card). */
   update(o: Surface & { slide?: 1 | -1 }): Promise<Laid>;
   /** Slides / fades it (CSS px, ms; spring-like ease). */
-  move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number }): Promise<void>;
+  move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number; ease?: 'css' }): Promise<void>;
   /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */
   hide(o: { sid: string }): Promise<{ y: number }>;
   gone(o: { sid: string }): Promise<void>;
@@ -371,11 +371,12 @@ export function lookOf(el: Element) {
 const sent = new Set<string>();
 let fontP: Promise<void> | null = null;
 /** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Noto Sans Arabic for Arabic
- *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`). Other scripts fall back to the phone's own. */
+ *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), AmiriQuran for surah names (`f: 'a'`, as .surah-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
   return fontP ??= (async () => {
     for (const [name, url] of [['Nunito', 'fonts/Nunito-latin.woff2'], ['ArabicUI', 'fonts/NotoSansArabic-Regular.woff2'],
-      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2']]) {
+      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2'],
+      ['AmiriQuran', 'fonts/AmiriQuran.woff2']]) {
       const ttf = await woff2ToTtf(await (await fetch(url)).arrayBuffer());
       await Ui.font({ name, data: b64(new Uint8Array(ttf)) });
     }
