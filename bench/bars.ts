@@ -5,6 +5,9 @@ import { icon as svgIcon } from '../src/ui/icons';
 const a = (label: string, icon?: string, text?: string): Act => ({ label, icon, text, on: () => {} });
 const rtl = new URLSearchParams(location.search).has('rtl');
 void (async () => {
+  // ?theme=ultraviolet: a brand theme as the app applies it (its night surfaces are hsl())
+  const th = new URLSearchParams(location.search).get('theme');
+  if (th) { try { localStorage.setItem('brandTheme', th); } catch { /* private */ } (await import('../src/ui/theme')).applyTheme(th); }
   await fontsIn();
   const trees = await barTrees(
     { title: new URLSearchParams(location.search).get('t') ?? '2. Al-Baqarah', sub: 'Juz 1 · Page 2', back: a('back', 'back'), acts: [a('l', 'listen'), a('m', 'sprout'), a('s', 'search'), a('c', 'plus')],
