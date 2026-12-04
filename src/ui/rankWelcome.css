@@ -38,7 +38,7 @@
 
 .rw-text { max-width: 340px; margin-bottom: auto; }
 .rw-kick { margin: 0; font-size: 14px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: #6c5ce7; }
-.rw-text h2 { margin: 6px 0 0; font-size: 32px; font-weight: 1000; line-height: 1.08; }
+.rw-title { margin: 6px 0 0; font-size: 32px; font-weight: 1000; line-height: 1.08; }
 .rw-line { margin: 10px 0 0; font-size: 17px; font-weight: 700; color: var(--muted, #6b6880); line-height: 1.35; }
 
 .rw-foot { width: 100%; max-width: 380px; margin-top: auto; }

@@ -14,7 +14,7 @@ import { dir } from '../../i18n';
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor, type StageActor } from '../stageActor';
-import { FONT, framedAvatar, measure, round, svgCanvas as svgBox, text, type Txt } from './draw';
+import { FONT, cText, cssBox, cssText, framedAvatar, measure, paintBox, round, shadowBox, svgCanvas as svgBox, tCol, tEm, tFont, text, type Txt } from './draw';
 
 export interface GiftMoment {
   t: 0 | 1 | 2 | 3;
@@ -61,15 +61,22 @@ async function run(c: GiftMoment): Promise<boolean | null> {
   const tpic = (x: Txt) => pic(x.key, () => x.draw(SC));
 
   // ---- the column (giftOpen.css .gm): the title, the stage, the hint, Continue; centred, 10 apart
-  const fsT = Math.max(22, Math.min(30, W * 0.064));
+  // giftOpen.css itself (tokens.ts): the title, the hint, the button, what comes out (the sky's radial gradient and the
+  // ink of the sender's hue are made from the gift's data, as the CSS does with --h)
+  const IN = [`gm t${t}`];
+  const tTi = cssText('gm-title', IN), tHi = cssText('gm-hint', IN), tN = cssText('gm-n', [...IN, 'gm-loot']);
+  const tPn = cssText('gm-pname', [...IN, 'gm-loot']), tLs = cssText('gm-lsub', [...IN, 'gm-loot']), bLs = cssBox('gm-lsub', [...IN, 'gm-loot']);
+  const bArt = cssBox('gm-piece-art', [...IN, 'gm-loot']);
+  const bGo = cssBox('primary brand-btn gm-go on', IN), tGo = cssText('primary brand-btn gm-go on', IN);
+  const fsT = tTi.z || Math.max(22, Math.min(30, W * 0.064));
   const tMax = Math.min(W - 32, fsT * 22 * 0.58);
-  const titleFont = `900 ${fsT}px ${FONT}`;
+  const titleFont = tFont(tTi, fsT);
   const titles = [c.words.title, c.words.love, c.words.gone].map((x) => text(x, titleFont, titleInk, tMax, 0, rtl));
   const titleH = Math.max(...titles.map((x) => x.h));
-  const hints = [c.words.tap, c.words.more].map((x) => text(x, `800 15px ${FONT}`, ink, W - 32, 0, rtl));
+  const hints = [c.words.tap, c.words.more].map((x) => text(x, tFont(tHi), ink, W - 32, tEm(tHi), rtl));
   const hintH = Math.max(21, ...hints.map((x) => x.h));
-  const goTs = [c.words.go, c.words.cont].map((x) => text(x, `700 18px ${FONT}`, '#ffffff', W - 80, 0, rtl));
-  const goW = Math.max(220, ...goTs.map((x) => x.w + 44)), goH = 52;
+  const goTs = [c.words.go, c.words.cont].map((x) => cText(x, tGo, '#ffffff', W - 80, rtl));
+  const gP = bGo.p ?? [12, 22, 12, 22], goW = Math.max(220, ...goTs.map((x) => x.w + gP[1] + gP[3])), goH = Math.max(52, ...goTs.map((x) => x.h + gP[0] + gP[2]));
   const sw = Math.min(W - 32, 460), sh = Math.min(H * 0.62, 480);
   const total = titleH + 10 + sh + 10 + hintH + 10 + goH;
   let y = Math.max(16, (H - total) / 2);
@@ -140,10 +147,10 @@ async function run(c: GiftMoment): Promise<boolean | null> {
   // What it holds (.gm-loot: 2 % from the stage's top, 220 wide, a column 4 apart), rising out; the Light counted up.
   const LW = 220;
   const artW = c.piece ? 120 : 84, artH = c.piece ? (c.piece.fig ? 150 : 120) : 84;
-  const numFs = Math.max(40, Math.min(56, W * 0.12));
-  const numFont = `1000 ${numFs}px ${FONT}`;
-  const nameT = c.piece ? text(c.piece.name, `900 20px ${FONT}`, ink, LW, 0, rtl) : null;
-  const subT = text(c.piece ? c.words.kept : c.words.light, `900 15px ${FONT}`, '#ffffff', LW - 20, 0, rtl);
+  const numFs = tN.z || Math.max(40, Math.min(56, W * 0.12));
+  const numFont = tFont(tN, numFs);
+  const nameT = c.piece ? text(c.piece.name, tFont(tPn), ink, LW, tEm(tPn), rtl) : null;
+  const subT = cText(c.piece ? c.words.kept : c.words.light, tLs, '#ffffff', LW - 20, rtl);
   const midH = nameT ? nameT.h : numFs + 6;
   const lootH = artH + 4 + midH + 4 + subT.h + 4;
   const lootY = stY + sh * 0.02;
@@ -156,8 +163,7 @@ async function run(c: GiftMoment): Promise<boolean | null> {
   if (pc && !pc.fig && !pc.avatar) {
     // .gm-piece-art: a white tile, rounded 24, a hard shadow under it.
     s.layer({ i: pic(`gm-tile|${SC}`, () => drawCanvas(120, 126, SC, (g) => {
-      round(g, 0, 6, 120, 120, 24); g.fillStyle = 'rgba(0,0,0,.15)'; g.fill();
-      round(g, 0, 0, 120, 120, 24); g.fillStyle = 'rgba(255,255,255,.85)'; g.fill();
+      paintBox(g, bArt, 0, 0, 120, 120, 'rgba(255,255,255,.85)');
     })), x: (LW - 120) / 2, y: 0, w: 120, h: 126, p: loot });
   }
   s.layer({ i: artP, x: (LW - artW) / 2, y: 0, w: artW, h: artH, p: loot });
@@ -173,26 +179,23 @@ async function run(c: GiftMoment): Promise<boolean | null> {
         const x = gw * j + gw / 2, yy = gh / 2;
         g.fillStyle = 'rgba(80,40,0,.35)'; g.fillText(ch, x, yy + 3);
         g.strokeStyle = 'rgba(80,40,0,.45)'; g.lineWidth = 4; g.strokeText(ch, x, yy);
-        g.fillStyle = '#ffd25e'; g.fillText(ch, x, yy);
+        g.fillStyle = tCol(tN, '#ffd25e'); g.fillText(ch, x, yy);
       });
     }));
     cnt = s.layer({ k: 2, i: strip, gw, al: 1, pre: 1, v: 0, x: 0, y: artH + 4, w: LW, h: gh, p: loot });
   }
   // .gm-lsub: a dark pill.
-  const pillW = subT.w + 20, pillH = subT.h + 4;
+  const lP = bLs.p ?? [2, 10, 2, 10], pillW = subT.w + lP[1] + lP[3], pillH = subT.h + lP[0] + lP[2];
   const pill = s.layer({ i: pic(`gm-pill|${Math.round(pillW)}|${SC}`, () => drawCanvas(pillW, pillH, SC, (g) => {
-    round(g, 0, 0, pillW, pillH, pillH / 2); g.fillStyle = 'rgba(0,0,0,.28)'; g.fill();
+    paintBox(g, { ...bLs, r: pillH / 2 }, 0, 0, pillW, pillH, 'rgba(0,0,0,.28)');
   })), x: (LW - pillW) / 2, y: artH + 4 + midH + 4, w: pillW, h: pillH, p: loot });
-  s.layer({ i: tpic(subT), x: 10, y: 2, w: subT.w, h: subT.h, p: pill });
+  s.layer({ i: tpic(subT), x: lP[3], y: lP[0], w: subT.w, h: subT.h, p: pill });
 
   // The words.
   const titleL = titles.map((x, i) => s.layer({ i: tpic(x), x: (W - x.w) / 2, y: titleY + (titleH - x.h) / 2, w: x.w, h: x.h, op: i === 0 ? 1 : 0 }));
   const hintL = hints.map((x) => s.layer({ i: tpic(x), x: (W - x.w) / 2, y: hintY + (hintH - x.h) / 2, w: x.w, h: x.h, op: 0 }));
   const goBg = pic(`gm-go|${Math.round(goW)}|${P.deep}|${SC}`, () => drawCanvas(goW + 40, goH + 40, SC, (g) => {
-    g.shadowColor = rgba(P.n3, 0.45); g.shadowBlur = 18 * SC; g.shadowOffsetY = 6 * SC;
-    round(g, 20, 20, goW, goH, goH / 2);
-    const gr = g.createLinearGradient(20, 0, 20 + goW, goH);
-    gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); g.fillStyle = gr; g.fill();
+    shadowBox(g, bGo, 20, 20, goW, goH, SC, P.deep);
   }));
   const goL = goTs.map((x) => {
     const l = s.layer({ i: goBg, x: goR.x - 20, y: goR.y - 20, w: goW + 40, h: goH + 40, ox: 0.5, oy: 0.5, op: 0 });

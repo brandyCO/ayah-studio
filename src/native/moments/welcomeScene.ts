@@ -11,7 +11,7 @@ import { sfx } from '../../ui/sfx';
 import { dir } from '../../i18n';
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import { stageActor } from '../stageActor';
-import { FONT, mixHex, round, svgCanvas, text, type Txt } from './draw';
+import { cText, cssBox, cssText, mixHex, paintBox, cssCol, svgCanvas, tCol, tFont, text, type Txt } from './draw';
 
 export interface WelcomeMoment {
   /** The league shown now, and whether it is known (else every league's words are drawn, the right one shown at ready). */
@@ -43,23 +43,31 @@ async function run(c: WelcomeMoment): Promise<WelcomeHandle | null> {
   const SC = Math.min(3, window.devicePixelRatio || 1);
   const W = innerWidth, H = innerHeight, rtl = dir() === 'rtl';
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-  const bgCol = dark ? '#07130f' : '#f6f4ef', ink = dark ? '#e6ebe8' : '#1f1d2b', muted = dark ? '#8e9f98' : '#6b6880';
+  // rankWelcome.css itself (tokens.ts): the page, the words, the chunky button and its loading bar
+  const bRw = cssBox('rw go'), tRw = cssText('rw go');
+  const bgCol = cssCol(bRw.bg, dark ? '#07130f' : '#f6f4ef'), ink = tCol(tRw, dark ? '#e6ebe8' : '#1f1d2b');
+  const tK = cssText('rw-kick', ['rw go', 'rw-text']), TI = cssText('rw-title', ['rw go', 'rw-text']), tLi = cssText('rw-line', ['rw go', 'rw-text']);
+  const tWa = cssText('rw-wait', ['rw go']);
+  const bBtn = cssBox('rw-btn', ['rw go']), tBtn = cssText('rw-btn', ['rw go']);
+  const bBtnR = cssBox('rw-btn', ['rw go ready']), tBtnR = cssText('rw-btn', ['rw go ready']);
+  const bFill = cssBox('rw-fill', ['rw go', 'rw-btn']);
+  const BR = typeof bBtn.r === 'number' ? bBtn.r : 16;
   const pics: number[] = [];
   const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null) => { const i = want(key, make); pics.push(i); return i; };
   const tpic = (x: Txt) => pic(x.key, () => x.draw(SC));
 
   // ---- rankWelcome.css as numbers: a column (padding 40 20 24) of the stage, the words and the foot
   const TW = Math.min(W - 40, 340);
-  const kick = text(c.words.kicker.toLocaleUpperCase(), `900 14px ${FONT}`, '#6c5ce7', TW, 0.12, rtl);
+  const kick = cText(c.words.kicker.toLocaleUpperCase(), tK, '#6c5ce7', TW, rtl);
   const tiers = c.known ? [c.sel] : [0, 1, 2, 3, 4];
-  const titles = new Map(tiers.map((n) => [n, text(c.words.titles[n] ?? '', `1000 32px ${FONT}`, ink, TW, 0, rtl)] as const));
-  const line = text(c.words.line, `700 17px ${FONT}`, muted, TW, 0, rtl);
+  const titles = new Map(tiers.map((n) => [n, cText(c.words.titles[n] ?? '', TI, ink, TW, rtl)] as const));
+  const line = cText(c.words.line, tLi, ink, TW, rtl);
   const tH = Math.max(...[...titles.values()].map((x) => x.h));
   const textH = kick.h + 6 + tH + 10 + line.h;
   const FW = Math.min(W - 40, 380), BH = 54;
-  const lab = text(c.words.cont.toLocaleUpperCase(), `1000 17px ${FONT}`, '#a9a6bd', FW - 24, 0.06, rtl);
-  const labR = text(c.words.cont.toLocaleUpperCase(), `1000 17px ${FONT}`, '#ffffff', FW - 24, 0.06, rtl);
-  const waitT = text(c.words.wait, `700 14px ${FONT}`, muted, FW, 0, rtl);
+  const lab = cText(c.words.cont.toLocaleUpperCase(), tBtn, '#a9a6bd', FW - 24, rtl);
+  const labR = cText(c.words.cont.toLocaleUpperCase(), tBtnR, '#ffffff', FW - 24, rtl);
+  const waitT = cText(c.words.wait, tWa, ink, FW, rtl);
   const footH = BH + 4 + 10 + waitT.h;
   const avail = H - 64;
   const stH = Math.max(200, Math.min(330, avail - textH - footH));
@@ -75,12 +83,11 @@ async function run(c: WelcomeMoment): Promise<WelcomeHandle | null> {
   const emIds = new Map(tiers.map((n) => [n, emPic(n)] as const));
   const star = pic(`rw-star|${SC}`, () => svgCanvas(18, 18, '0 0 100 100', STAR, SC));
   const btnPic = (on: boolean) => pic(`rw-btn|${on ? 1 : 0}|${Math.round(FW)}|${SC}`, () => drawCanvas(FW, BH + 4, SC, (g) => {
-    round(g, 0, 4, FW, BH, 16); g.fillStyle = on ? '#4b3cc4' : '#cfcbe3'; g.fill();
-    round(g, 0, 0, FW, BH, 16); g.fillStyle = on ? '#6c5ce7' : '#e7e5f2'; g.fill();
+    paintBox(g, on ? bBtnR : bBtn, 0, 0, FW, BH, on ? '#6c5ce7' : '#e7e5f2');
   }));
   const pBase = btnPic(false), pReady = btnPic(true);
   const pFill = pic(`rw-fill|${Math.round(FW)}|${SC}`, () => drawCanvas(FW, BH, SC, (g) => {
-    round(g, 0, 0, FW, BH, 16); g.fillStyle = mixHex('#e7e5f2', '#6c5ce7', 0.26); g.fill();
+    paintBox(g, { bg: bFill.bg, r: BR }, 0, 0, FW, BH, mixHex('#e7e5f2', '#6c5ce7', 0.26));
   }));
 
   // ---- the scene

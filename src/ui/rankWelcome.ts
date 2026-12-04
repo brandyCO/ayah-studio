@@ -36,7 +36,7 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
   if (!still && momentsNative() && stageOn()) return nativeFlow(sel, first, done, tier);
   const em = h('span', { class: 'rw-em' }, tierEmblem(sel));
   const me = still || !myFigureCode() ? null : actor('rw-actor');
-  const title = h('h2', {}, rt('rk.leagueTitle', { tier: rt(`rk.tier.${tierKey[sel]}` as RankKey) }));
+  const title = h('h2', { class: 'rw-title' }, rt('rk.leagueTitle', { tier: rt(`rk.tier.${tierKey[sel]}` as RankKey) }));
   const label = h('span', { class: 'rw-label' }, rt('rk.continue'));
   const fill = h('i', { class: 'rw-fill' });
   const btn = h('button', { class: 'rw-btn', disabled: true, 'aria-label': rt('rk.continue') }, fill, label);

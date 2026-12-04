@@ -13,7 +13,7 @@ import { dir } from '../../i18n';
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
-import { FONT, mixHex, round, text, type Txt } from './draw';
+import { cText, celOk, cssBox, cssCol, cssText, mixHex, tCol, tEm, tFont, text, type Txt } from './draw';
 
 export interface PowerMoment {
   days: number;
@@ -43,9 +43,12 @@ async function run(c: PowerMoment): Promise<boolean> {
   const W = innerWidth, H = innerHeight, rtl = dir() === 'rtl';
   const P = rewardPalette();
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-  const bgCol = dark ? `hsl(${P.hue} 35% 4%)` : '#ffffff';
-  const softCol = dark ? '#aab3b0' : '#777777';
-  const accent = mixHex(P.n1, P.deep2, 0.45);
+  // streakFire.css itself (tokens.ts): the page, the kicker, the count, the label, the level, the line and Continue
+  const IN = [`cel go sf sf-l${lvl}`];
+  const bgCol = cssCol(cssBox('cel go sf').bg, dark ? `hsl(${P.hue} 35% 4%)` : '#ffffff');
+  const tKi = cssText('sf-kick', IN), tNum = cssText('sf-num', IN), tN = cssText('sf-n', [...IN, 'sf-num']), tLa = cssText('sf-label', IN);
+  const tLv = cssText('sf-level', IN), tSu = cssText('sf-sub', IN);
+  const accent = tCol(tN, mixHex(P.n1, P.deep2, 0.45));
   const FIRE = themeFire();
   const pics: number[] = [];
   const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null) => { const i = want(key, make); pics.push(i); return i; };
@@ -55,25 +58,24 @@ async function run(c: PowerMoment): Promise<boolean> {
   // level, the line, Continue)
   let y = Math.max(H * 0.05, 24);
   const lampW = c.friend?.lamp ? 22 : 0;
-  const kickT = text(c.words.kick.toUpperCase(), `900 12px ${FONT}`, accent, W - 32 - lampW - 4, 0.18, rtl);
+  const kickT = cText(c.words.kick.toUpperCase(), tKi, accent, W - 32 - lampW - 4, rtl);
   const kickY = y; y += kickT.h + 4;
   const sw = Math.min(W - 32, 520), sh = Math.min(H * 0.5, 440);
   const stageX = (W - sw) / 2, stageY = y; y += sh;
   const figH = sh * 0.54, figW = figH * 200 / 262, foot = stageY + sh * 0.92;
   const duo = !!c.friend;
   const spotsX = duo ? [stageX + sw * 0.3, stageX + sw * 0.7] : [W / 2];
-  const fs = Math.max(92, Math.min(156, W * 0.3));
-  const oldT = text(String(Math.max(0, days - 1)), `900 ${fs}px ${FONT}`, accent, W, -0.02, false);
-  const newT = text(String(days), `900 ${fs}px ${FONT}`, accent, W, -0.02, false);
+  const fs = tNum.z || Math.max(92, Math.min(156, W * 0.3));
+  const oldT = text(String(Math.max(0, days - 1)), tFont(tNum, fs), accent, W, tEm(tNum), false);
+  const newT = text(String(days), tFont(tNum, fs), accent, W, tEm(tNum), false);
   const numH = fs * 0.95, numY = y; y += numH;
-  const labelT = text(c.words.label.toLowerCase(), `900 22px ${FONT}`, softCol, W - 32, 0.04, rtl);
+  const labelT = cText(c.words.label.toLowerCase(), tLa, '#777777', W - 32, rtl);
   const labelY = y; y += labelT.h;
-  const levelT = c.words.level ? text(c.words.level, `900 15px ${FONT}`, accent, W - 32, 0, rtl) : null;
+  const levelT = c.words.level ? cText(c.words.level, tLv, accent, W - 32, rtl) : null;
   const levelY = y + 4 + 8; if (levelT) y = levelY + levelT.h;
-  const subT = text(c.words.sub, `400 13px ${FONT}`, softCol, Math.min(320, W - 32), 0, rtl);
+  const subT = cText(c.words.sub, tSu, '#777777', Math.min(320, W - 32), rtl);
   const subY = y + 4; y = subY + subT.h;
-  const okT = text(c.words.ok.toUpperCase(), `900 15px ${FONT}`, '#ffffff', W - 80, 0.06, rtl);
-  const okW = Math.max(180, okT.w + 44), okH = okT.h + 24;
+  const ok = celOk(c.words.ok.toUpperCase(), IN, W - 36, rtl, undefined, 'cel-ok sf-ok'), okT = ok.T, okW = ok.w, okH = ok.h;
   const okR = { x: (W - okW) / 2, y: Math.min(y + 4 + 14, H - 24 - okH), w: okW, h: okH };
   const numCx = W / 2, numCy = numY + numH / 2;
 
@@ -112,12 +114,7 @@ async function run(c: PowerMoment): Promise<boolean> {
   const levelL = levelT ? s.layer({ i: tpic(levelT), x: (W - levelT.w) / 2, y: levelY, w: levelT.w, h: levelT.h, p: shake, op: 0 }) : -1;
   const subL = s.layer({ i: tpic(subT), x: (W - subT.w) / 2, y: subY, w: subT.w, h: subT.h, p: shake, op: 0 });
   // Continue (cel.css .cel-ok: the theme's deep gradient, its glow).
-  const okL = s.layer({ i: pic(`pw-ok|${Math.round(okW)}|${P.deep}|${SC}`, () => drawCanvas(okW + 40, okH + 40, SC, (gx) => {
-    gx.shadowColor = rgba(P.n3, 0.6); gx.shadowBlur = 22 * SC; gx.shadowOffsetY = 8 * SC;
-    round(gx, 20, 20, okW, okH, okH / 2);
-    const gr = gx.createLinearGradient(20, 0, 20 + okW, okH);
-    gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); gx.fillStyle = gr; gx.fill();
-  })), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, p: shake, op: 0 });
+  const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, p: shake, op: 0 });
   s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
   const flash = s.layer({ k: 1, c: '#ffffffff', x: 0, y: 0, w: W, h: H, op: 0 });
 
