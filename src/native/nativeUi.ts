@@ -24,7 +24,7 @@ export interface N {
   kids?: N[];
   tap?: string; hold?: string; label?: string;
   // Text
-  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
+  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q' | 'a' | 's'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
   // Art (`img`: key of a picture sent in `imgs`) / character slot (`code`)
   img?: string; code?: string;
   /** moved sideways after layout (the path's sway; mirrored right to left) */
@@ -44,7 +44,9 @@ export interface N {
 // —— Builders (the screens read like layout code) ——
 export const colN = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'c', ...o, kids: kids.filter(Boolean) as N[] });
 export const row = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'r', al: 'c', ...o, kids: kids.filter(Boolean) as N[] });
-export const txt = (s: string, o: Partial<N> = {}): N => ({ t: 'x', s, z: 15, wt: 700, c: '#ff1f2a37', ...o });
+// The web's body text is the phone's own font (system-ui); headings, buttons, chips and tabs are Nunito, bold. Text
+// whose font is not named takes the system font below weight 700 and Nunito from 700 (cssText names it when it knows).
+export const txt = (s: string, o: Partial<N> = {}): N => ({ t: 'x', s, z: 15, wt: 700, c: '#ff1f2a37', ...o, f: o.f ?? ((o.wt ?? 700) < 700 ? 's' : undefined) });
 export const artN = (img: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'i', img, w, h, ...o });
 export const slot = (code: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'a', code, w, h, ...o });
 export const gap = (h: number): N => ({ t: 'b', h, kids: [] });
@@ -207,7 +209,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
 // Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
 
 // —— Mock (benches): the same tree drawn on a canvas, text measured by the canvas ——
-const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : 'Nunito, ArabicUI, sans-serif'}`;
+const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : n.f === 'a' ? 'AmiriQuran' : n.f === 's' ? 'system-ui, ArabicUI, sans-serif' : 'Nunito, ArabicUI, sans-serif'}`;
 export function canvasMeasure(cx: CanvasRenderingContext2D): Measure {
   return (n, maxW) => {
     cx.font = FONT(n);
@@ -371,11 +373,11 @@ export function lookOf(el: Element) {
 const sent = new Set<string>();
 let fontP: Promise<void> | null = null;
 /** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Noto Sans Arabic for Arabic
- *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`). Other scripts fall back to the phone's own. */
+ *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), Amiri Quran for dhikr (`f: 'a'`, the web's .tb-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
   return fontP ??= (async () => {
     for (const [name, url] of [['Nunito', 'fonts/Nunito-latin.woff2'], ['ArabicUI', 'fonts/NotoSansArabic-Regular.woff2'],
-      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2']]) {
+      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2'], ['AmiriQuran', 'fonts/AmiriQuran.woff2']]) {
       const ttf = await woff2ToTtf(await (await fetch(url)).arrayBuffer());
       await Ui.font({ name, data: b64(new Uint8Array(ttf)) });
     }
