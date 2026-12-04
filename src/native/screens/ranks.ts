@@ -2,9 +2,10 @@
 // player), Friends (challenges to answer, races and team quests, chests, a friend to challenge) and Global (this week /
 // all time by measure, your place). From the Ranks answers kept on the phone first, then the server's; a tap on a player
 // opens their native profile; challenges, chests and moments call the same functions as the web page.
+import { t as tc } from '../../i18n';
 import { colN, row, safe, txt, type N } from '../nativeUi';
 import '../../ui/ranks.css';
-import { cssBox, cssText } from '../tokens';
+import { cssBox, cssText, tok } from '../tokens';
 import { meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import {
   LEAGUE, METRICS, POINTS, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
@@ -78,7 +79,7 @@ export function mount(root: HTMLElement): () => void {
       const bb = cssBox('primary brand-btn');
       return { top, body: pad([meCard(L, { k: 'out', al: 'c', gap: 10 },
         await podiumN(tp, sr.slice(0, 3), xK, true),
-        colN({ gap: 6, self: 's' }, ...await Promise.all(sr.slice(3).map(async (r, i) => ({ ...await rowN(tp, L, r, i + 3, xK), tap: undefined, op: i ? 0.35 : 1 })))),
+        colN({ gap: 6, self: 's' }, ...await Promise.all(sr.slice(3).map(async (r, i) => ({ ...await rowN(tp, L, r, i + 3, xK, '', false, false, true), tap: undefined, bg: L.card, bd: [1, L.line] as [number, string], op: i ? 0.25 : 0.75 })))),
         tx(rt('rk.outTitle'), cssText('h2').z ?? 22, L.text, { wt: 900, ta: 'c' }),
         tx(rt('rk.outLine'), 15, L.muted, { wt: 500, ta: 'c' }),
         colN({ ...bb, p: [12, 18, 12, 18], r: bb.r ?? 14, fit: true, al: 'c', tap: tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), label: rt('rk.signIn') },
@@ -93,18 +94,20 @@ export function mount(root: HTMLElement): () => void {
 
   /** The top three on gold, silver and bronze steps, each standing as their character (or avatar). */
   async function podiumN(tp: Taps, pod: Row[], xK: string, sample = false): Promise<N> {
-    return row({ al: 'e', gap: 6, p: [18, 10, 0, 10], r: 24, clip: true, edge: [5, '#ff0c0b24'],
+    const L = look();
+    return row({ al: 'e', gap: 6, p: [18, 10, 0, 10], r: 24, clip: true, edge: [5, '#ff0c0b24'], minH: 270, self: 's',
       g: { a: 180, s: [[0, '#ff131233'], [0.5, '#ff1c1946'], [1, '#ff3b2f7a']] } }, ...await Promise.all(([[pod[1], 2], [pod[0], 1], [pod[2], 3]] as [Row, number][]).map(async ([r, place]) => {
       const code = r.private || r.blocked ? null : r.figure ?? null;
-      const w = place === 1 ? 104 : 86, s = place === 1 ? 64 : 54;
-      const who: N = code ? tp.actor(`pod${place}`, code, w, Math.round(w * 1.18), { self: 'c' })
-        : colN({ h: Math.round(w * 1.18), al: 'c', jc: 'e', self: 'c' }, img(await avK(r, s, false), s, s, { anim: 'bob' }));
+      // As `.rk-pod-who` (118 px, #1 136) with its figure 84 % / 94 % wide (≤ 104 / 116).
+      const hh = place === 1 ? 136 : 118, w = place === 1 ? 116 : 100, s = place === 1 ? 64 : 54;
+      const who: N = code ? tp.actor(`pod${place}`, code, w, hh, { self: 'c' })
+        : colN({ h: hh, al: 'c', jc: 'e', self: 'c' }, img(await avK(r, s, false), s, s, { anim: 'bob' }));
       const [c1, c2, hgt] = STEP[place - 1];
       return colN({ grow: place === 1 ? 1.15 : 1, al: 'x', gap: 4, self: 'e', tap: sample ? undefined : tp.on(() => openPlayer(r)), label: r.name ?? rt('rk.private') },
         who,
-        r.me && sample ? row({ self: 'c', fit: true, p: [2, 8, 2, 8], r: 99, bg: '#ff0e7d58' }, tx(ft('fr.you2'), 11, '#ffffffff', { wt: 900 }))
+        r.me && sample ? row({ self: 'c', fit: true, p: [1, 6, 1, 6], r: 99, bg: L.accent }, tx(rt('rk.you'), tok('fs-2xs', 'n') || 11, '#ffffffff', { wt: 800 }))
           : tx(r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), 13, '#ffffffff', { wt: 800, ln: 1, ta: 'c' }),
-        colN({ h: hgt, al: 'c', p: [8, 0, 0, 0], r: [14, 14, 0, 0], g: { a: 180, s: [[0, c1], [1, c2]] } },
+        colN({ h: hgt, al: 'c', p: [8, 0, 0, 0], r: [14, 14, 0, 0], g: { a: 180, s: [[0, c1], [1, c2]] }, bd: r.me ? [3, '#ffffffff'] : undefined },
           tx(String(place), 30, '#ff2a1c00', { wt: 900 }),
           row({ gap: 3, fit: true }, img(xK, 14), tx(num(r.score), 12, '#cc2a1c00', { wt: 800 }))));
     })));
@@ -138,16 +141,17 @@ export function mount(root: HTMLElement): () => void {
     return out;
   }
 
-  async function rowN(tp: Taps, L: Look, r: Row, i: number, xK: string, note = '', up = false, down = false): Promise<N> {
-    const medal = i < 3 ? MEDAL[i] : null;
+  async function rowN(tp: Taps, L: Look, r: Row, i: number, xK: string, note = '', up = false, down = false, plain = false): Promise<N> {
+    const medal = i < 3 && !plain ? MEDAL[i] : null;
+    const top10 = i < 10 && !plain;
     const name = r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private');
     const lv = r.xp != null ? levelOf(r.xp) : 0;
     const fl = !r.private && !r.blocked && r.flag ? await flagK(r.flag) : '';
     return row({ k: `r${i}:${r.pid ?? i}`, gap: 10, p: [9, 12, 9, 12], r: 16, tap: tp.on(() => openPlayer(r)), label: name,
-      bg: r.me ? mix(L.accent, L.card, 0.12) : i < 10 ? mix(L.accent, L.card, 0.05) : L.card,
-      bd: [r.me ? 2 : medal ? 1.5 : 1, r.me ? L.accent : medal ? `#8c${medal.slice(3)}` : L.line] },
+      bg: r.me ? mix(L.accent, L.card, 0.12) : medal ? L.card : top10 ? mix(L.accent, L.card, 0.06) : L.card,
+      bd: [r.me ? 2 : medal ? 1.5 : 1, r.me ? L.accent : medal ? `#8c${medal.slice(3)}` : top10 ? mix(L.accent, L.line, 0.22) : L.line] },
     medal ? colN({ w: 30, h: 30, r: 15, al: 'c', jc: 'c', g: { a: 180, s: [[0, medal], [1, darker(medal)]] } }, tx(String(i + 1), 14, '#ffffffff', { wt: 900 }))
-      : tx(String(i + 1), 15, i < 10 ? L.accent : L.muted, { wt: 800, w: 30, ta: 'c' }),
+      : tx(String(i + 1), 15, top10 ? L.accent : L.muted, { wt: 800, w: 30, ta: 'c' }),
     img(await avK(r, 40), 40, 40),
     colN({ grow: 1, gap: 2 },
       row({ gap: 5 }, fl ? img(fl, 16, 12) : null,
@@ -246,37 +250,44 @@ export function mount(root: HTMLElement): () => void {
   }
 
   /** How Ranks work: its own page (sid `rkhow`). */
+  // As the page's sheet (ui/ranks.ts openHow): a bottom sheet over Ranks, four coloured `.rk-info` cards, the ways to earn
+  // XP as small cards with a violet +n pill.
   function openHow() {
     haptic(6);
-    const host = document.createElement('div');
-    host.className = 'screen nui-host';
-    document.body.append(host);
-    const shut = () => { removeEventListener('hashchange', shut); s.gone(); host.remove(); };
-    addEventListener('hashchange', shut);
     const secs = pageSeconds();
     const t2 = secs % 60 ? `${Math.floor(secs / 60)}½` : String(secs / 60);
-    const s = surface('rkhow', host, async (tp, L) => {
-      const [back, xK, starK] = await Promise.all([iconArt('back', 24, L.text), ptsK(), svgArt('star', '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>', 28, 28, '#ffffc83d')]);
-      const earn = async (ic: string, label: string, sub: string, n: number) => row({ gap: 10, k: `e:${label}` }, img(await iconArt(ic, 20, L.accent), 20),
-        colN({ grow: 1 }, tx(label, 14, L.text, { wt: 800 }), sub ? tx(sub, 12, L.muted, { wt: 600 }) : null), tx(`+${n}`, 15, VIOLET, { wt: 900 }));
-      const top = row({ p: [10 + safe().t, 12, 8, 12], gap: 6, bg: L.bg }, iconBtn(back, tp.on(shut), rt('rk.info')), tx(rt('rk.info'), 22, L.text, { wt: 900, grow: 1 }));
-      return { top, body: colN({ gap: 14, p: [6, 16, 80, 16] },
-        card(L, { k: 'pts' }, row({ gap: 8 }, img(xK, 28), tx(rt('rk.iPtsTitle'), 18, L.text, { wt: 900 })), tx(rt('rk.iPtsBody'), 14, L.text, { wt: 600, lh: 20 }),
-          tx(rt('rk.iEarn'), 13, L.muted, { wt: 800 }),
-          await earn('book', rt('rk.eaPage'), rt('rk.eaPageSub', { t: t2 }), POINTS.page),
-          await earn('listen', rt('rk.eaMinute'), rt('rk.eaMinuteSub'), POINTS.minute),
-          await earn('sprout', rt('rk.eaLesson'), rt('rk.eaLessonSub'), POINTS.lesson),
-          await earn('sparkle', rt('rk.eaFlawless'), rt('rk.eaFlawlessSub'), POINTS.flawless),
-          await earn('check', rt('rk.eaSurah'), '', POINTS.surah),
-          await earn('film', rt('rk.eaReel'), rt('rk.eaReelSub'), POINTS.reel),
-          await earn('calendar', rt('rk.eaDay'), rt('rk.eaDaySub'), POINTS.day),
-          await earn('target', rt('rk.eaQuest'), rt('rk.eaQuestSub'), 50)),
-        card(L, { k: 'light' }, row({ gap: 8 }, img(starK, 28), tx(rt('rk.iLightTitle'), 18, L.text, { wt: 900 })), tx(rt('rk.iLightBody'), 14, L.text, { wt: 600, lh: 20 })),
-        card(L, { k: 'league' }, row({ gap: 8 }, img(await emK(0), 32, 32), tx(rt('rk.iLeagueTitle'), 18, L.text, { wt: 900 })),
-          tx(rt('rk.iLeagueBody', { size: LEAGUE.size, up: LEAGUE.up, down: LEAGUE.down }), 14, L.text, { wt: 600, lh: 20 })),
-        card(L, { k: 'when' }, tx(`⏱ ${rt('rk.iWhenTitle')}`, 18, L.text, { wt: 900 }), tx(rt('rk.iWhenBody'), 14, L.text, { wt: 600, lh: 20 })),
-        tx(rt('rk.fair'), 12, L.muted, { wt: 600 }), tx(rt('rk.fairNote'), 12, L.muted, { wt: 600 })) };
-    }, ['theme-changed']);
+    void import('../kit').then(({ nativeSheet }) => nativeSheet(async (tp, L, close) => {
+      const [closeK, xK, starK] = await Promise.all([iconArt('close', 22, L.text), ptsK(),
+        svgArt('star', '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>', 32, 32, '#ffffc83d')]);
+      const P = cssText('p'), sub = L.dark ? '#ffb3a9ff' : VIOLET, small = tok('fs-2xs', 'n') || 12;
+      const body = (s2: string) => tx(s2, P.z ?? 17, L.text, { lh: P.lh, f: P.f, wt: P.wt });
+      const earn = async (ic: string, label: string, sb: string, n: number) => row({ k: `e:${label}`, gap: 10, p: [8, 10, 8, 10], r: 12, bg: L.card, bd: [1, L.line] },
+        colN({ w: 26, al: 'c' }, img(await iconArt(ic, 20, L.text), 20)),
+        colN({ grow: 1 }, tx(label, 16, L.text, { wt: 800 }), sb ? tx(sb, small, L.muted, { lh: Math.round(small * 1.35) }) : null),
+        colN({ p: [3, 9, 3, 9], r: 99, bg: '#ff6c5ce7', fit: true }, tx(`+${n}`, 13, '#ffffffff', { wt: 800 })));
+      const info = (k: string, ic: string, icon: N | null, title: string, ...kids: (N | null)[]) => colN({ k, gap: 8, p: [14, 14, 14, 14], r: 18,
+        bd: [2, ic || L.line], bg: ic ? mix(ic, L.card, 0.09) : L.card },
+        row({ gap: 10 }, colN({ w: 36, h: 36, al: 'c', jc: 'c' }, icon), tx(title, 17, L.text, { wt: 800, lh: 21, grow: 1 })), ...kids.filter((x): x is N => !!x));
+      return colN({ gap: 12 },
+        row({ gap: 8 }, tx(rt('rk.info'), tok('fs-h3', 'n') || 20, L.text, { wt: 800, grow: 1 }),
+          colN({ w: 40, h: 40, r: 20, bd: [2, L.text], al: 'c', jc: 'c', tap: tp.on(close), label: tc('common.close') }, img(closeK, 22))),
+        info('pts', '#ff6c5ce7', img(xK, 32), rt('rk.iPtsTitle'), body(rt('rk.iPtsBody')),
+          tx(rt('rk.iEarn'), tok('fs-s', 'n') || 14, sub, { wt: 800 }),
+          colN({ gap: 6 },
+            await earn('book', rt('rk.eaPage'), rt('rk.eaPageSub', { t: t2 }), POINTS.page),
+            await earn('listen', rt('rk.eaMinute'), rt('rk.eaMinuteSub'), POINTS.minute),
+            await earn('sprout', rt('rk.eaLesson'), rt('rk.eaLessonSub'), POINTS.lesson),
+            await earn('sparkle', rt('rk.eaFlawless'), rt('rk.eaFlawlessSub'), POINTS.flawless),
+            await earn('check', rt('rk.eaSurah'), '', POINTS.surah),
+            await earn('film', rt('rk.eaReel'), rt('rk.eaReelSub'), POINTS.reel),
+            await earn('calendar', rt('rk.eaDay'), rt('rk.eaDaySub'), POINTS.day),
+            await earn('target', rt('rk.eaQuest'), rt('rk.eaQuestSub'), 50))),
+        info('light', '#ffe9a514', img(starK, 32), rt('rk.iLightTitle'), body(rt('rk.iLightBody'))),
+        info('league', '#ff2f7fd6', img(await emK(0), 36, 36), rt('rk.iLeagueTitle'), body(rt('rk.iLeagueBody', { size: LEAGUE.size, up: LEAGUE.up, down: LEAGUE.down }))),
+        info('when', '', tx('⏱', 22, L.text), rt('rk.iWhenTitle'), body(rt('rk.iWhenBody'))),
+        tx(rt('rk.fair'), tok('fs-s', 'n') || 14, L.muted),
+        tx(rt('rk.fairNote'), tok('fs-s', 'n') || 14, L.muted));
+    }));
   }
 
   let loading = false, played = false;

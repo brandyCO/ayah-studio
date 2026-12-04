@@ -93,7 +93,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
       const ib = cssBox(`set-row-ic s-${IC[k] ?? k}`);
       return row({ k, gap: 14, p: [12, 10, 12, 10], r: 14, al: 'c', tap, label: title },
         colN({ w: 42, h: 42, r: ib.r ?? 13, al: 'c', jc: 'c', bg: ib.bg ?? tint }, img(await ico(icon, '#ffffffff', 22), 22, 22)),
-        colN({ grow: 1, gap: 2 }, tx(title, bt.z ?? 16, L.text, { wt: bt.wt ?? 800 }), tx(line, sm.z ?? 13, L.muted, { wt: 500 })),
+        colN({ grow: 1, gap: 2 }, tx(title, bt.z ?? 16, L.text, { wt: bt.wt ?? 800, lh: bt.lh, f: bt.f }), tx(line, sm.z ?? 13, L.muted, { wt: sm.wt ?? 400, lh: sm.lh, f: sm.f })),
         img(await ico('right', L.muted, 18), 18, 18, { op: 0.45 }));
     };
     const page = (p: Page) => tp.on(() => { haptic(6); go(`#/me/settings/${p}`); });

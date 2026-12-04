@@ -105,6 +105,6 @@ export { gap, grow, row, colN, artN, txt };
 
 /** Arabic as one block: never cut or split here, the Quran in its own font. */
 export const arText = (s: string, quran: boolean, z: number, c: string, o: Partial<N> = {}) =>
-  txt(s, { z, c, wt: quran ? 400 : 500, f: quran ? 'q' : 'ui', lh: Math.round(z * (quran ? 2 : 1.7)), ta: 'c', rtl: true, ...o });
+  txt(s, { z, c, wt: 400, f: quran ? 'q' : 's', lh: Math.round(z * (quran ? 2 : 1.7)), ta: 'c', rtl: true, ...o }); // a hadith's Arabic: the system's (Noto Naskh on Android), as the web
 
 export { safe } from './nativeUi';

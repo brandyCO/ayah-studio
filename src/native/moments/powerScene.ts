@@ -9,6 +9,7 @@ import { sfx } from '../../ui/sfx';
 import { holdPage, momentLight } from '../../ui/juice';
 import { rewardPalette, rgba } from '../../ui/theme';
 import { drawFire, themeFire } from '../../ui/flatFire';
+import { APEX, heat as heatAt, pose } from '../../ui/powerUp';
 import { dir } from '../../i18n';
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
@@ -84,12 +85,15 @@ async function run(c: PowerMoment): Promise<boolean> {
   s.layer({ k: 1, c: argb(bgCol), x: 0, y: 0, w: W, h: H });
   const shake = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: W, h: H });
   const heat = s.layer({ k: 3, st: [[0, argb('#ffaa28', 0.28)], [0.72, argb('#ffaa28', 0)]], cx: 0.5, cy: 0.4, rx: 0.5, ry: 0.36, x: 0, y: 0, w: W, h: H, p: shake, op: 0.09 });
-  // The flame each character stands in: the streak flame's resting shape, about 1.45 × the character's height.
-  const k = (figH * 1.45) / 170;
-  const fw = 66 * k * 3.2, fhh = 170 * k * 1.25;
-  const flameP = pic(`pw-fire|${Object.values(FIRE).join('')}|${Math.round(fw)}|${SC}`, () => drawCanvas(fw, fhh, SC, (g) => {
-    drawFire(g, fw / 2, fhh - 4, { w: 66 * k, h: 170 * k, lean: 9 * k, bump: 52 * k, sq: 1 }, FIRE, 0);
+  // The flame each character stands in, as flatFire.ts's staticFlame draws it: R = 0.6 × the figure's width, as
+  // tall as 1.18 × its height, its base just under the feet; drops pinch off the tip (ff-drops in streakFire.css).
+  const R = figW * 0.6, FS = { w: R, h: figH * 1.18, lean: figW * 0.06, bump: figH * 0.42, sq: 1 };
+  const fw = figW * 1.6, fhh = FS.h + 30 + R * 0.5, baseDy = figW * 0.06, fax = figW * 0.8, fay = FS.h + 30;
+  const flameP = pic(`pw-fire|${Object.values(FIRE).join('')}|${Math.round(fw)}|${Math.round(fhh)}|${SC}`, () => drawCanvas(fw, fhh, SC, (g) => {
+    g.lineJoin = 'round';
+    drawFire(g, fax, fay, FS, FIRE, 0);
   }));
+  const dropP = pic(`pw-drop|${FIRE.rim}|${SC}`, () => drawCanvas(24, 24, SC, (g) => { g.fillStyle = FIRE.rim; g.beginPath(); g.arc(12, 12, 12, 0, Math.PI * 2); g.fill(); }));
   const ringW = figW * 0.6;
   const ringP = pic(`pw-ring|${P.n3}|${Math.round(ringW)}|${SC}`, () => drawCanvas(ringW, ringW, SC, (g) => {
     g.strokeStyle = P.n3; g.lineWidth = 6;
@@ -97,9 +101,16 @@ async function run(c: PowerMoment): Promise<boolean> {
   }));
   const spots = spotsX.map((cx) => {
     const shadow = s.layer({ k: 3, st: [[0, argb('#5a2800', 0.3)], [1, argb('#5a2800', 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: cx - figW * 0.38, y: foot - figH * 0.06, w: figW * 0.76, h: figH * 0.09, p: shake });
-    const flame = s.layer({ i: flameP, x: cx - fw / 2, y: foot + figH * 0.04 - fhh, w: fw, h: fhh, ox: 0.5, oy: 1, p: shake, op: 0 });
+    const baseY = foot + baseDy;
+    const flame = s.layer({ i: flameP, x: cx - fax, y: baseY - fay, w: fw, h: fhh, ox: fax / fw, oy: fay / fhh, p: shake, op: 0 });
+    const drops = Array.from({ length: 9 }, (_, i) => {
+      const u = (i / 8 - 0.5) * 1.5, r = figW * (0.08 + ((i * 7) % 5) * 0.012);
+      const dx = fax + u * figW * 0.45, dy = baseY - figH * (0.78 + 0.42 * (1 - Math.abs(u))) - (baseY - fay);
+      return { l: s.layer({ i: dropP, x: dx - r / 2, y: dy - r / 2, w: r, h: r, p: flame }), dx: ((i * 37) % 11) - 5, rise: -90 - ((i * 53) % 60),
+        d: (0.5 + ((i * 29) % 7) * 0.05) * 1000 };
+    });
     const rings = [0, 1].map(() => s.layer({ i: ringP, x: cx - ringW / 2, y: foot + figH * 0.02 - ringW / 2, w: ringW, h: ringW, p: shake, op: 0 }));
-    return { cx, shadow, flame, rings };
+    return { cx, shadow, flame, rings, drops };
   });
   // The words.
   const kickX = (W - kickT.w - (lampW ? lampW + 4 : 0)) / 2;
@@ -129,27 +140,33 @@ async function run(c: PowerMoment): Promise<boolean> {
     s.anim(shake, kf, { d: ms, easing: 'linear' });
   };
   const rise = (l: number, dl: number, dy = 10, d = 400) => { if (l >= 0) s.anim(l, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }], { d, dl, easing: 'cubic-bezier(.2, 1.4, .4, 1)', fill: 'backwards' }); };
-  const burnOn = (fl: number) => {
-    s.anim(fl, [{ scale: '1 1' }, { scale: '.97 1.05' }, { scale: '1.02 .97' }, { scale: '.98 1.03' }, { scale: '1 1' }], { d: 1300, it: 0, easing: 'ease-in-out' });
-    s.anim(fl, [{ rotate: '0deg' }, { rotate: '2deg' }, { rotate: '-1.5deg' }, { rotate: '0deg' }], { d: 2300, it: 0, easing: 'ease-in-out' });
-  };
   const peak = 0.85 + lvl * 0.06;
+  const fk = (t: number, d: number) => {
+    const hg = Math.min(1.25, heatAt(t - d, lvl)), lift = pose(t, d).y * sh;
+    const fl = 1 + 0.04 * Math.sin(t / 1000 * 5.2) + 0.02 * Math.sin(t / 1000 * 13);
+    const sk = Math.atan((Math.sin(t / 1000 * 2.1) * figW * 0.05) / FS.h);
+    return { opacity: hg < 0.3 ? 0 : 1, transform: `translate(0px, ${lift.toFixed(1)}px) skewX(${sk.toFixed(4)}rad) scale(${Math.min(1, 0.55 + hg * 0.45).toFixed(3)}, ${(Math.min(1.15, hg) * fl).toFixed(3)})` };
+  };
+  const run = (a: number, b: number, d: number) => { const kf: Keyframe[] = []; for (let t = a; t <= b + 0.5; t += 1000 / 30) kf.push(fk(t, d)); return kf; };
+  const lp = 1300 * 4;
+  const burnLoop = (fl: number, d: number) => { const kf = run(B.done + d, B.done + d + lp, d); kf[kf.length - 1] = kf[0]; s.anim(fl, kf, { d: lp, it: 0, easing: 'linear' }); };
 
   s.cue('in', () => {
     s.tap(250, skipR, true);
-    for (const [n, at] of [['crouch', B.crouch], ['leap', B.leap], ['ignite', B.ignite], ['land', B.land], ['slam', B.slam], ['slam2', B.slam + 200], ['flip', B.flip], ['flip2', B.flip + 160]] as const) s.ev(at, n);
+    for (const [n, at] of [['crouch', B.crouch], ['leap', B.leap], ['ignite', B.ignite], ['fall', B.fall], ['land', B.land], ['slam', B.slam], ['slam2', B.slam + 200], ['flip', B.flip], ['flip2', B.flip + 160]] as const) s.ev(at, n);
     // The glow builds while it gathers, flares as the fire catches, then breathes.
     s.anim(heat, [{ opacity: 0.09 }, { opacity: 0.4 }], { d: B.leap - B.crouch, dl: B.crouch, easing: 'ease-in' });
     s.at(B.ignite, () => s.anim(heat, [{ opacity: 0.45 }, { opacity: 1, offset: 0.15 }, { opacity: peak * 0.7 }], { d: B.done - B.ignite, easing: 'ease-out' }));
     s.at(B.done, () => s.anim(heat, [{ opacity: peak * 0.7 }, { opacity: peak * 0.6 }, { opacity: peak * 0.7 }], { d: 1700, it: 0, easing: 'ease-in-out' }));
     spots.forEach((p, i) => {
       const d = i * 70;
-      // A flicker at the feet while it gathers, then the flame bursts up round it, and burns on.
-      s.at(B.crouch + d, () => s.anim(p.flame, [{ opacity: 0, scale: '.18 .1' }, { opacity: 0.85, scale: '.4 .3' }], { d: B.leap - B.crouch, easing: 'ease-in', fill: 'forwards' }));
-      s.at(B.leap + d, () => s.anim(p.flame, [{ opacity: 0.85, scale: '.4 .3' }, { opacity: 1, scale: '.55 .7', offset: 0.6 }, { opacity: 0.9, scale: '.5 .55' }], { d: B.ignite - B.leap, easing: 'ease-out', fill: 'forwards' }));
-      s.at(B.ignite + d, () => s.anim(p.flame, [{ opacity: 1, scale: '.5 .55' }, { opacity: 1, scale: '1.15 1.3', offset: 0.3 }, { opacity: 1, scale: '.94 .92', offset: 0.65 }, { opacity: 1, scale: '1 1' }], { d: 700, easing: 'cubic-bezier(.2, .9, .3, 1)', fill: 'forwards' }));
-      s.at(B.land + d, () => s.anim(p.flame, [{ scale: '1 1' }, { scale: '1.12 .86', offset: 0.25 }, { scale: '.96 1.08', offset: 0.6 }, { scale: '1 1' }], { d: 520, easing: 'ease-out' }));
-      s.at(B.done + d, () => burnOn(p.flame));
+      // flatFire.ts's staticFlame, sampled 30 times a second from powerUp.ts's own heat() and pose(): hidden while
+      // the heat is under 0.3 (it catches at the top of the leap), riding the jump, swelling with the blast, then
+      // burning on with the bounce. Transforms about its base only.
+      s.anim(p.flame, run(B.ignite - 40, B.done + d, d), { d: B.done + d - B.ignite + 40, dl: B.ignite - 40, easing: 'linear', fill: 'forwards' });
+      s.at(B.done + d, () => burnLoop(p.flame, d));
+      // Drops pinch off the tip and rise away (streakFire.css ff-drop).
+      p.drops.forEach((dr, k) => s.anim(dr.l, [{ transform: 'translate(0px, 0px) scale(1)', opacity: 1 }, { transform: `translate(${dr.dx}px, ${dr.rise}px) scale(.25)`, opacity: 0 }], { d: dr.d, dl: B.ignite + d + ((k * 137) % 600), it: 0, easing: 'linear', fill: 'backwards' }));
       s.anim(p.shadow, [{ scale: '1' }, { scale: '.45' }, { scale: '.45', offset: 0.7 }, { scale: '1' }], { d: B.land - B.leap, dl: B.leap + d, easing: 'ease-in-out' });
       // Shock rings at the feet on landing.
       s.at(B.land + d, () => p.rings.forEach((rl, j) => s.anim(rl, [{ opacity: 0.95, scale: '.15 .05' }, { opacity: 0, scale: `${3.2 + j * 0.8} ${(3.2 + j * 0.8) * 0.3}` }], { d: 620 + j * 160, dl: j * 70, easing: 'cubic-bezier(.1, .7, .3, 1)' })));
@@ -180,7 +197,7 @@ async function run(c: PowerMoment): Promise<boolean> {
     s.set(oldL, { op: 0 }); s.set(newL, { op: 1 }); s.set(labelL, { op: 1 }); s.set(subL, { op: 1 }); s.set(okL, { op: 1 });
     if (levelL >= 0) s.set(levelL, { op: 1 });
     s.set(heat, { op: peak * 0.7 });
-    spots.forEach((p) => { s.set(p.flame, { op: 1 }); burnOn(p.flame); });
+    spots.forEach((p, i) => { s.set(p.flame, { op: 1 }); burnLoop(p.flame, i * 70); });
     s.tap(0, okBtn, true);
     s.tap(300, closeR, true);
   }, { fin: true });
@@ -192,7 +209,9 @@ async function run(c: PowerMoment): Promise<boolean> {
   const spark = (x: number, yy: number, n: number, power: number) => { if (sid) stage.call('sparksDo', { id: sid, a: 'burst', x, y: yy, n, power }); };
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite: momentLight(), colors: [P.n1, P.n2, P.n3, P.core].map((x) => stage.argb(x)) });
   const me = [stageActor('sf-actor', undefined, figW), ...(duo && c.friend?.code ? [stageActor('sf-actor', c.friend.code, figW)] : [])].filter((a) => !!a);
-  me.forEach((a, i) => a.place({ x: spotsX[i] - figW / 2 + scrollX, y: foot - figH + scrollY, w: figW, h: figH }));
+  // Where each character stands, and (pose(): APEX × the stage's height) the top of its leap.
+  const spotR = (i: number, up = 0) => ({ x: spotsX[i] - figW / 2 + scrollX, y: foot - figH + scrollY + up * sh, w: figW, h: figH });
+  me.forEach((a, i) => a.place(spotR(i)));
   const mid = foot - figH * 0.5;
   const burns: number[] = [];
   let played: Played | null = null, closed = false, skipped = false;
@@ -221,16 +240,24 @@ async function run(c: PowerMoment): Promise<boolean> {
     if (skipped || closed) return;
     switch (e.n) {
       case 'crouch': sfx.gather(B.leap - B.crouch); for (const a of me) a.face('calm', 0); break;
-      case 'leap': sfx.leap(); for (const a of me) a.hop(1); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
+      case 'leap': sfx.leap(); me.forEach((a, i) => a.place(spotR(i, APEX), B.ignite - B.leap)); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
       case 'ignite': {
         sfx.ignite(lvl);
-        for (const a of me) { a.face('star', 0); a.cheer(1800); }
+        // It holds the cheer, burning, until the moment closes (powerUp.ts keeps poseClass 'cheer').
+        for (const a of me) { a.face('star', 0); a.cheer(60000); }
         spotsX.forEach((x) => spark(x, mid, 22 + lvl * 4, 0.9 + lvl * 0.05));
         const burn = () => { if (closed) return; sfx.burn(2400, lvl); burns.push(window.setTimeout(burn, 2300)); };
         burns.push(window.setTimeout(burn, 500));
         break;
       }
-      case 'land': sfx.slam(); spotsX.forEach((x) => spark(x, foot, 16 + lvl * 2, 0.75)); break;
+      case 'fall': me.forEach((a, i) => a.place(spotR(i), B.land - B.fall)); break;
+      case 'land': {
+        // Then it bounces on the spot in its flames every 1.3 s.
+        const bounce = () => { if (closed) return; for (const a of me) a.hop(0.35); burns.push(window.setTimeout(bounce, 1300)); };
+        burns.push(window.setTimeout(bounce, B.done - B.land));
+        sfx.slam(); spotsX.forEach((x) => spark(x, foot, 16 + lvl * 2, 0.75));
+        break;
+      }
       case 'slam2': spark(numCx, numY + numH * 0.4, 14, 0.6); sfx.pop(4, true); break;
       case 'flip2': spark(numCx, numY + numH * 0.4, 12 + lvl * 2, 0.7); sfx.ignite(Math.max(1, lvl - 1)); break;
     }
