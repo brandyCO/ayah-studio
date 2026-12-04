@@ -89,7 +89,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
   if (card.k === 'read') kids.push(...viewNodes(card.view, taps, th, hadith));
   else {
-    kids.push(tx(card.prompt, 22, th.text, { wt: 900 }));
+    kids.push(colN({ p: [6, 0, 0, 0] }, tx(card.prompt, 22, th.text, { wt: 900 })));
     if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith));
     if (card.k === 'choice') kids.push(colN({ gap: 10 }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith))));
     else if (card.k === 'order') {
@@ -113,7 +113,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), k: s.ok ? 'good' : 'bad' },
       row({ gap: 8 }, { ...tx(s.title, 20, ink, { wt: 900 }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.report()), fit: true, label: ct('c.report') }, tx(`⚑ ${ct('c.report')}`, 13, ink, { wt: 800, op: 0.8 }))),
-      s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 22, th.text, { ta: 's' }) : tx(s.answer.label, 16, th.text)) : null,
+      s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 22, th.text, { ta: 's', lh: 32 }) : tx(s.answer.label, 16, th.text)) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
   } else {
     const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
@@ -132,11 +132,11 @@ function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: 
   const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, th.card, 0.12), RED_E] : st === 'ok' ? [GREEN, mix(GREEN, th.card, 0.14), GREEN_E]
     : st === 'on' ? [BLUE, mix(BLUE, th.card, 0.12), BLUE_E] : [alpha(th.text, 0.15), th.card, th.text];
   return colN({ p: [14, 16, 14, 16], r: 16, bd: [2, line], edge: [2, line], bg: fill, minH: 52, jc: 'c', tap, label: o.label, k: `o${o.label}` },
-    o.ar ? arText(o.label, !hadith, 22, ink) : tx(o.label, 16, ink, { lh: 23 }));
+    o.ar ? arText(o.label, !hadith, 22, ink, { lh: 32 }) : tx(o.label, 16, ink, { lh: 23, ta: 's' }));
 }
 function pieceNode(s: string, ar: boolean, tap: string, th: Look, hadith: boolean): N {
   return row({ p: [10, 14, 10, 14], r: 14, bd: [2, alpha(th.text, 0.15)], edge: [2, alpha(th.text, 0.15)], bg: th.card, fit: true, tap, label: s, k: `p${s}` },
-    ar ? arText(s, !hadith, 22, th.text, { ta: 'c' }) : tx(s, 16, th.text));
+    ar ? arText(s, !hadith, 22, th.text, { ta: 'c', lh: 32 }) : tx(s, 16, th.text));
 }
 
 /** The lamps are out: wait, earn one, or light all five for Light (the page's lampsOut, from data). */

@@ -43,12 +43,7 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = []): P
     drawn(`lamp-chip:${lamps().n > 0}`, () => { const e = lampArt(18); e.classList.add('lamp-art'); const b = document.createElement('span'); b.className = `screen lp lp-lamps${lamps().n ? '' : ' none'}`; b.style.display = 'contents'; b.append(e); return b; }, 16, 20)]);
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, ...o }, ...k);
   const lt0 = wallet(), ltC = lt0 > 0 ? cssBox('lt-chip') : null, ltT = cssText('lt-chip');
-  // A long course name keeps its words: the extra pills (Topics) show their icon only then, and the name takes that room.
-  let cap = innerWidth * 0.28;
-  if (capW(courseName(c), pt.z!, pt.wt ?? 800, cap).w && extra.some((e) => (e.kids?.length ?? 0) > 1)) {
-    extra = extra.map((e) => ({ ...e, kids: e.kids?.slice(0, 1) }));
-    cap = innerWidth * 0.46;
-  }
+  const cap = innerWidth * 0.28; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
   const starK = ltC ? await drawn('lt-star:17', () => { const e = star(); e.style.width = e.style.height = '17px'; return e; }, 17, 17) : '';
   return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', g: bar.g, bg: bar.g ? undefined : alpha(L.bg, 0.92) },
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
@@ -98,7 +93,7 @@ export function mount(root: HTMLElement): () => void {
     for (const it of m.items) kids.push(await itemNode(it, tp, L, c, map, act, () => { earlier += 6; scr.paint(); }, (lv) => {
       haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint();
     }));
-    const sceneK = await drawn(`lpscene:${L.dark}:${innerWidth}`, () => { const e = scenery(); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px`; return e; }, innerWidth, innerHeight);
+    const sceneK = await drawn(`lpscene2:${L.dark}:${innerWidth}`, () => { const e = scenery(); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)`; return e; }, innerWidth, innerHeight);
     const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 },
       sceneK ? colN({ abs: [-6 - 70, null, null, -16], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight)) : null, ...kids);
     // The dock: a question (jump here / open early), or Continue to the step to do now.

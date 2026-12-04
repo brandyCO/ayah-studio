@@ -139,3 +139,6 @@
 /* Hadith and adhkar Arabic is not Quran text: the same face as the hadith screen (KFGQPC lacks the Arabic comma). */
 .cc-hadith .cc-ar-block, .cl-screen.hadithy .cc-ar, .cl-screen.hadithy .cc-ar-block, .cl-screen.hadithy .cl-opt.ar, .cl-screen.hadithy .cl-piece.ar,
 .cl-screen.hadithy .cl-ans.ar, .gb-item .cc-ar-block.hd { font-family: 'Noto Naskh Arabic', 'AmiriQuran', 'ArabicUI', serif; }
+/* A new letter shown alone, and a word's meaning under it: sizes the phone's course screens read too. */
+.cc-ar-huge { display: block; font-size: 72px; line-height: 1.4; text-align: center; }
+.cc-gloss { margin: 0; font-size: 18px; font-weight: 800; color: var(--muted); text-align: center; }
