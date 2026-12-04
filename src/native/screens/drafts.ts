@@ -1,7 +1,9 @@
 // Drafts (#/drafts) laid out by the phone from the drafts store (docs/native.md): each reel's thumbnail, reference, reciter
 // and when it was edited; tap to keep editing, ✕ asks before deleting. Empty: make today's reel or choose ayat.
 import { colN, row, safe, type N } from '../nativeUi';
-import { alpha, imageArt, img, surface, svgArt, tx, type Built } from './base';
+import { alpha, iconArt, cssB, cssT, cssTopbar, imageArt, img, surface, svgArt, tx, type Built } from './base';
+import { cssSize } from '../tokens';
+import '../../ui/screens.css'; // the list screens' web look (read by cssB / cssT)
 import { deleteDraft, draftHash, listDrafts, type Draft } from '../../data/drafts';
 import { loadMeta } from '../../data/quran';
 import { reciterById } from '../../data/reciters';
@@ -36,34 +38,37 @@ export function mount(root: HTMLElement): () => void {
     drafts = list;
     const backK = await svgArt(`back:${dir()}`, dir() === 'rtl' ? '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
       : '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', 22, 22, L.text);
-    const top = row({ p: [safe().t + 8, 12, 10, 12], gap: 8, bg: L.bg },
-      row({ w: 42, h: 42, r: 21, jc: 'c', tap: tp.on(() => { haptic(6); location.hash = '#/'; }), label: t('mushaf.allSurahs') }, img(backK, 22)),
-      colN({ grow: 1, gap: 2 }, tx(t('list.drafts'), 24, L.text, { wt: 900 }), tx(t('dr.sub'), 13, L.muted)));
+    const top = cssTopbar(L, { key: backK, tap: tp.on(() => { haptic(6); location.hash = '#/'; }), label: t('mushaf.allSurahs') }, t('list.drafts'), t('dr.sub'));
     if (!list.length) {
-      return { top, body: colN({ p: [60, 24, 150, 24], gap: 14, al: 'c' },
-        tx(t('dr.empty'), 16, L.muted, { ta: 'c', lh: 22 }),
-        row({ p: [14, 22, 14, 22], r: 16, fit: true, bg: L.accent, edge: [4, alpha(L.text, 0.25)], label: t('dr.make'),
+      // .empty.empty-glow.dr-empty: the line, the brand button, the chip
+      const E = ['screen', 'empty empty-glow dr-empty'];
+      const sparkK = await iconArt('sparkle', 18, '#ffffffff');
+      return { top, body: colN({ ...cssB('empty empty-glow dr-empty', ['screen']), al: 'c' },
+        cssT(t('dr.empty'), '<p> muted', E, { ta: 'c' }),
+        row({ ...cssB('primary brand-btn', E), fit: true, label: t('dr.make'),
           tap: tp.on(() => { haptic(); void todaysAyah().then((d) => { location.hash = d ? `#/reel/${d.s}/${d.from}-${d.to}` : '#/'; }); }) },
-        tx(t('dr.make'), 16, L.ink, { wt: 900 })),
-        row({ p: [10, 18, 10, 18], r: 99, fit: true, bg: L.card, bd: [1.5, L.line], label: t('dr.choose'),
-          tap: tp.on(() => { haptic(6); void import('../../ui/ayahPicker').then((m) => m.openAyahPicker()); }) }, tx(t('dr.choose'), 15, L.text, { wt: 800 }))) } satisfies Built;
+        img(sparkK, 18), cssT(t('dr.make'), 'primary brand-btn', E, { ln: 1, lh: undefined })),
+        row({ ...cssB('chip', E), fit: true, label: t('dr.choose'),
+          tap: tp.on(() => { haptic(6); void import('../../ui/ayahPicker').then((m) => m.openAyahPicker()); }) }, cssT(t('dr.choose'), 'chip', E, { ln: 1, lh: undefined }))) } satisfies Built;
     }
-    const W = Math.floor((innerWidth - 16 * 2 - 12) / 2), H = Math.round(W * 16 / 9);
+    const grid = cssB('draft-grid', ['screen']), gg = grid.gap ?? 14;
+    const W = Math.floor((innerWidth - 16 * 2 - gg) / 2), H = Math.round(W * 16 / 9);
     const thumbs = await Promise.all(list.map((d) => { const u = thumbUrl(d); return u ? imageArt(u, W, H).catch(() => '') : Promise.resolve(''); }));
+    const DO = ['screen', 'draft-grid', 'draft', 'draft-open'], delW = cssSize('bg-del draft-del', ['draft'])[0] || 24;
     const cards: N[] = list.map((d, i) => {
       const s = meta[d.project.surah - 1];
       const title = s ? uiRef(s, d.project.from, d.project.to) : `${d.project.surah}:${d.project.from}`;
-      return colN({ k: `${d.id}:${d.updated}`, w: W, gap: 6, tap: tp.on(() => { haptic(6); location.hash = draftHash(d.project, d.id); }), label: title },
-        colN({ w: W, h: H, r: 14, clip: true, bg: L.soft, bd: [1.5, L.line] },
+      return colN({ k: `${d.id}:${d.updated}`, w: W, gap: cssB('draft-open', ['draft']).gap ?? 4, tap: tp.on(() => { haptic(6); location.hash = draftHash(d.project, d.id); }), label: title },
+        colN({ ...cssB('draft-thumb', DO), w: W, h: H, clip: true },
           thumbs[i] ? img(thumbs[i], W, H) : null,
-          row({ abs: [6, null, null, 6], w: 32, h: 32, r: 16, jc: 'c', bg: '#99000000', label: t('dr.delete'), tap: tp.on(() => { haptic(6); ask = d; scr.paint(); }) },
-            tx('✕', 15, '#ffffffff', { wt: 900 }))),
-        tx(title, 14, L.text, { wt: 800, ln: 2 }),
-        d.project.series ? tx(t('ed.series-part', { k: d.project.series.part, n: d.project.series.of }), 12, L.muted) : null,
-        tx(`${reciterById(d.project.reciterId).short} · ${ago(d.updated)}`, 12, L.muted, { ln: 1 }));
+          row({ ...cssB('bg-del draft-del', ['draft']), abs: [6, null, null, 6], w: delW, h: delW, r: delW / 2, jc: 'c', label: t('dr.delete'), tap: tp.on(() => { haptic(6); ask = d; scr.paint(); }) },
+            cssT('✕', 'bg-del draft-del', ['draft'], { ln: 1, lh: undefined }))),
+        cssT(title, '<strong>', DO, { ln: 2, p: [4, 0, 0, 0] }),
+        d.project.series ? cssT(t('ed.series-part', { k: d.project.series.part, n: d.project.series.of }), '~ muted small', DO) : null,
+        cssT(`${reciterById(d.project.reciterId).short} · ${ago(d.updated)}`, '~ muted small', DO, { ln: 1 }));
     });
     const rows: N[] = [];
-    for (let i = 0; i < cards.length; i += 2) rows.push(row({ gap: 12, al: 's', k: `r${i}` }, cards[i], cards[i + 1] ?? null));
+    for (let i = 0; i < cards.length; i += 2) rows.push(row({ gap: gg, al: 's', k: `r${i}` }, cards[i], cards[i + 1] ?? null));
     let dock: N | undefined;
     if (ask) {
       const d = ask;
@@ -77,7 +82,7 @@ export function mount(root: HTMLElement): () => void {
         row({ bg: L.soft, edge: [4, L.line], bd: [2, L.line], r: 16, minH: 50, jc: 'c', label: t('common.cancel'), tap: tp.on(() => { ask = null; scr.paint(); }) },
           tx(t('common.cancel'), 16, L.text, { wt: 900 })));
     }
-    return { top, body: colN({ p: [8, 16, 150, 16], gap: 16 }, ...rows), dock } satisfies Built;
+    return { top, body: colN({ p: [grid.p?.[0] ?? 8, 16, 150, 16], gap: gg }, ...rows), dock } satisfies Built;
   }, ['theme-changed', 'drafts-changed']);
   return () => { scr.gone(); urls.forEach((u) => URL.revokeObjectURL(u)); };
 }

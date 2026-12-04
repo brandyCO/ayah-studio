@@ -639,8 +639,8 @@ export function createPlayer(o: PlayerHooks) {
   function more() {
     const away = document.body.classList.contains('listening-away');
     if (hasPlugin('NativeUi')) {
-      const acts = [{ label: t('pl.playJuz'), run: pickJuz }, ...(away ? [{ label: t('pl.follow'), run: followAlong }] : []),
-        { label: t('pl.reel'), run: makeReel }, { label: t('night.open'), run: openNightView }, { label: t('pl.report'), run: report }];
+      const acts = [{ label: t('pl.playJuz'), icon: 'book', run: pickJuz }, ...(away ? [{ label: t('pl.follow'), icon: 'book', run: followAlong }] : []),
+        { label: t('pl.reel'), icon: 'create', run: makeReel }, { label: t('night.open'), icon: 'moon', run: openNightView }, { label: t('pl.report'), icon: 'flag', run: report }];
       void import('../native/screens/playerSheets').then((m) => m.moreSheet({
         title: label.textContent || t('pl.more'), repeat, setRepeat: (r) => setRepeat(r as Repeat), actions: acts,
         note: bound ? t(repeat === 'juz' ? 'pl.juzLoop' : 'pl.juzStops', { n: bound }) : null }));

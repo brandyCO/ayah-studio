@@ -3,7 +3,9 @@
 // Arabic or the translation, whole, with the matched words marked). Never read from the web page; the same data/search
 // functions as ui/surahList.ts.
 import { colN, row, safe, type N } from '../nativeUi';
-import { Taps, alpha, iconArt, iconBtn, img, mix, surface, tx, type Built, type Look } from './base';
+import { Taps, alpha, cssB, cssT, iconArt, iconBtn, img, mix, surface, tx, type Built, type Look } from './base';
+import { cssSize, cssText } from '../tokens';
+import '../../ui/screens.css'; // the list screens' web look, read by cssB / cssT
 import { loadMeta, surahText, surahTranslation, type SurahMeta } from '../../data/quran';
 import { loadMushaf, type Mushaf } from '../../data/mushaf';
 import {
@@ -98,16 +100,21 @@ export function mount(root: HTMLElement, at?: string): () => void {
     const meta = await loadMeta();
     const ref = (s: number, a: number) => `${surahName(meta[s - 1])} · ${s}:${a}`;
     const gearK = await iconArt('gear', 22, L.text);
-    const searchK = await iconArt('search', 20, L.muted);
-    const top = colN({ p: [safe().t + 8, 16, 10, 16], gap: 10, bg: L.bg },
-      row({ gap: 8 },
-        colN({ grow: 1, gap: 2 }, tx('Ayah Studio', 24, L.accent, { wt: 900 }), tx(t('list.tagline'), 13, L.muted)),
-        iconBtn(gearK, tp.on(() => { haptic(6); location.hash = '#/me/settings'; }), t('me.settings'))),
-      // The search box: a native field is placed over this box by the phone (kit text input).
-      row({ gap: 8, p: [0, 6, 0, 12], minH: 46, r: 14, bg: L.card, bd: [1.5, L.line] },
-        img(searchK, 20), colN({ id: 'f:search', grow: 1, h: 44 }),
-        query ? row({ w: 36, h: 36, r: 18, jc: 'c', tap: tp.on(() => { haptic(6); setQuery(''); wantFocus = true; }), label: t('hist.clear') }, tx('✕', 15, L.muted, { wt: 900 })) : null),
-      query.trim() ? null : row({ gap: 8 }, ...TABS.map((k) => tabChip(L, t(`nav.${k}`), k === tab, tp.on(() => { haptic(6); tab = k; saveTab(k); firstAt = undefined; scr.paint(); })))));
+    // .topbar (brand + ⚙), then .search-wrap with the .search box and the .nav-tabs, as the web lays them
+    const bar = cssB('topbar', ['screen']), bp = bar.p ?? [10, 16, 10, 16], srch = cssB('search', ['screen', 'search-wrap']), sw = cssB('search-wrap', ['screen']);
+    const B = ['screen', 'topbar', 'brand'], fieldZ = cssText('search', ['screen', 'search-wrap']).z ?? 16;
+    const [gw, gh] = cssSize('icon-btn', ['screen', 'topbar']);
+    const top = colN({ bg: L.bg, gap: 0 },
+      row({ ...bar, p: [bp[0] + safe().t, bp[1], bp[2], bp[3]] },
+        colN({ grow: 1, gap: 0 }, cssT('Ayah Studio', '<h1> brand-name', B, { c: L.accent, ln: 1 }), cssT(t('list.tagline'), '<p> muted', B, { ln: 1 })),
+        row({ ...cssB('icon-btn', ['screen', 'topbar']), w: gw, h: gh, r: gw / 2, jc: 'c', al: 'c', tap: tp.on(() => { haptic(6); location.hash = '#/me/settings'; }), label: t('me.settings') }, img(gearK, 22))),
+      colN({ h: 1, bg: L.line }),
+      colN({ p: [sw.p?.[0] ?? 14, 16, sw.p?.[2] ?? 6, 16], gap: 0 },
+        // The search box: a native field is placed over this box by the phone (kit text input).
+        row({ ...srch, gap: 8, p: [0, 6, 0, srch.p?.[3] ?? 14], minH: (srch.p?.[0] ?? 12) * 2 + Math.round(fieldZ * 1.4) + 2 * (srch.bd?.[0] ?? 2) },
+          colN({ id: 'f:search', grow: 1, h: Math.round(fieldZ * 1.4) + 8 }),
+          query ? row({ w: 36, h: 36, r: 18, jc: 'c', tap: tp.on(() => { haptic(6); setQuery(''); wantFocus = true; }), label: t('hist.clear') }, tx('✕', 15, L.muted, { wt: 900 })) : null)),
+      query.trim() ? null : row({ ...cssB('tabs nav-tabs', ['screen']), p: [6, 16, 10, 16] }, ...TABS.map((k) => tabChip(L, t(`nav.${k}`), k === tab, tp.on(() => { haptic(6); tab = k; saveTab(k); firstAt = undefined; scr.paint(); })))));
 
     const q = query.trim();
     let body: N;
@@ -123,7 +130,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
     }
     const focus = wantFocus;
     wantFocus = false;
-    return { top, body, at: firstAt, fields: [{ id: 'f:search', pad: 2, value: query, hint: t('list.search'), enter: 'search', focus, z: 15, c: L.text, hc: L.muted, rtl: dir() === 'rtl' }] } satisfies Built;
+    return { top, body, at: firstAt, fields: [{ id: 'f:search', pad: 2, value: query, hint: t('list.search'), enter: 'search', focus, z: cssText('search', ['screen', 'search-wrap']).z ?? 16, c: L.text, hc: L.muted, rtl: dir() === 'rtl' }] } satisfies Built;
   }, ['theme-changed', 'translation-changed', 'favourites-changed'], (fid, value, submit) => {
     if (fid !== 'f:search') return;
     if (submit) {
@@ -142,20 +149,23 @@ export function mount(root: HTMLElement, at?: string): () => void {
 
   // —— pieces ——
   const offline = (() => { const rid = listenReciterId(); return rid ? offlineSurahs(rid) : new Set<number>(); })();
-  function tabChip(L: Look, label: string, on: boolean, tap: string): N {
-    return row({ p: [8, 14, 8, 14], r: 99, fit: true, tap, label, bg: on ? L.accent : L.card, bd: [1.5, on ? L.accent : L.line] },
-      tx(label, 14, on ? L.ink : L.text, { wt: 800 }));
+  function tabChip(_L: Look, label: string, on: boolean, tap: string): N {
+    const cls = on ? 'tab on' : 'tab', W = ['screen', 'tabs nav-tabs'];
+    return row({ ...cssB(cls, W), fit: true, tap, label }, cssT(label, cls, W, { ln: 1 }));
   }
-  function badge(L: Look, s: string): N {
-    return row({ w: 40, minH: 40, r: 12, al: 'c', jc: 'c', bg: alpha(L.accent, L.dark ? 0.18 : 0.12) }, tx(s, s.length > 2 ? 13 : 15, L.accent, { wt: 900 }));
+  function badge(_L: Look, s: string): N {
+    const W = ['screen', 'surah-list', 'surah-row'];
+    const [w, h] = cssSize('surah-num', W);
+    return row({ ...cssB('surah-num', W), w, minH: h, al: 'c', jc: 'c' }, cssT(s, 'surah-num', W, { ln: 1 }));
   }
   function surahRow(tp: Taps, L: Look, s: SurahMeta): N {
-    return row({ k: `s${s.n}`, gap: 12, p: [10, 14, 10, 14], minH: ROW_H, r: 16, bg: L.card, bd: [1.5, L.line], edge: [3, L.line], tap: tp.on(() => open(`#/s/${s.n}`)), label: s.en },
+    const W = ['screen', 'surah-list'], N2 = [...W, 'surah-row', 'surah-names'];
+    return row({ ...cssB('surah-row', W), k: `s${s.n}`, minH: ROW_H, tap: tp.on(() => open(`#/s/${s.n}`)), label: s.en },
       badge(L, String(s.n)),
-      colN({ grow: 1, gap: 2 },
-        row({ gap: 6 }, tx(s.en, 16, L.text, { wt: 800 }), offline.has(s.n) ? colN({ w: 16, h: 16, r: 8, bg: L.accent, al: 'c', jc: 'c', label: t('list.offline') }, tx('✓', 10, L.ink, { wt: 900 })) : null),
-        tx(t('list.surahInfo', { tr: surahMeaning(s), n: s.ayahs }), 13, L.muted, { wt: 600, ln: 1 })),
-      tx(s.ar, 22, L.text, { wt: 400, f: 'q', rtl: true }));
+      colN({ grow: 1, gap: 0 },
+        row({ gap: 6 }, cssT(s.en, '<strong>', N2, { ln: 1 }), offline.has(s.n) ? colN({ w: 16, h: 16, r: 8, bg: L.accent, al: 'c', jc: 'c', label: t('list.offline') }, tx('✓', 10, L.ink, { wt: 900 })) : null),
+        cssT(t('list.surahInfo', { tr: surahMeaning(s), n: s.ayahs }), '~ muted', N2, { ln: 2 })),
+      cssT(s.ar, 'surah-ar', [...W, 'surah-row'], { f: 'q', rtl: true, ln: 1 }));
   }
   function divRow(tp: Taps, L: Look, key: string, b: string, title: string, [s, a]: [number, number], m: Mushaf, ref: (s: number, a: number) => string, isHere: boolean): N {
     return row({ k: key, gap: 12, p: [10, 14, 10, 14], minH: ROW_H, r: 16, bg: isHere ? mix(L.accent, L.card, L.dark ? 0.16 : 0.1) : L.card,

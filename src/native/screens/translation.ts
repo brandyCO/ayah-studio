@@ -3,8 +3,9 @@
 // reference, and "Tafsir" folding open the published tafsir as written (picker of Quran.com's library, credited, linked).
 // Hold an ayah to select it, tap another to extend; the selection bar is the phone's own (readerBars.ts) driven by the
 // same selection logic as the web view.
-import { colN, lay, row, safe, type Measure, type N } from '../nativeUi';
-import { Taps, alpha, mix, surface, svgArt, tx, img, ui, type Built, type Look } from './base';
+import { colN, lay, row, safe, txt, type Measure, type N } from '../nativeUi';
+import { cssSize, cssText, resetTokens } from '../tokens';
+import { Taps, alpha, cssB, cssT, mix, surface, svgArt, tx, img, ui, type Built, type Look } from './base';
 import { loadMeta, surahText, surahTranslation, type SurahMeta } from '../../data/quran';
 import { currentTranslation, translationInfo } from '../../data/translations';
 import { feature } from '../../features';
@@ -112,31 +113,42 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
     const k = readSize();
     const backK = await svgArt(`back:${dir()}`, dir() === 'rtl' ? '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
       : '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', 22, 22, L.text);
-    const pill = (label: string, tap: string, ...kids: N[]) => row({ p: [7, 12, 7, 12], r: 99, fit: true, gap: 2, al: 'e', bg: L.card, bd: [1.5, L.line], tap, label }, ...kids);
-    const top = row({ p: [safe().t + 8, 10, 10, 10], gap: 6, bg: L.bg, edge: [2, L.line] },
-      row({ w: 42, h: 42, r: 21, jc: 'c', tap: tp.on(() => { haptic(6); location.hash = '#/'; }), label: t('mushaf.allSurahs') }, img(backK, 22)),
-      colN({ grow: 1, gap: 2 },
-        tx(t('common.surahTitle', { n: s.n, name: surahName(s) }), 18, L.text, { wt: 900, ln: 1 }),
-        tx(t('list.surahInfo', { tr: surahMeaning(s), n: s.ayahs }), 12, L.muted, { ln: 1 })),
-      pill(t('reader.textSize'), tp.on(() => {
-        haptic(6);
-        const v = SIZES[(SIZES.indexOf(readSize()) + 1) % SIZES.length];
-        try { localStorage.setItem('readerText', String(v)); } catch { /* ignore */ }
-        document.documentElement.style.setProperty('--reader-scale', String(v));
-        scr.paint();
-      }), tx('A', 13, L.text, { wt: 800 }), tx('A', 18, L.text, { wt: 900 })),
-      pill(t('reader.mushaf'), tp.on(() => { haptic(6); setReaderMode('mushaf'); window.dispatchEvent(new HashChangeEvent('hashchange')); }), tx(t('reader.mushaf'), 14, L.text, { wt: 800 })));
+    // .topbar: the round back .icon-btn, .brand (h1 + p.muted), the size button and the Mushaf .chip, as the web
+    const TB = ['screen', 'topbar'], bar = cssB('topbar', ['screen']), bp = bar.p ?? [10, 16, 10, 16];
+    const [bw, bh] = cssSize('icon-btn back-btn', TB);
+    const chip = cssB('chip', TB), chipT = cssText('chip', TB);
+    const pill = (label: string, tap: string, ...kids: N[]) => row({ ...chip, fit: true, gap: 2, al: 'e', tap, label }, ...kids);
+    const top = colN({ bg: L.bg, gap: 0 },
+      row({ ...bar, p: [bp[0] + safe().t, bp[1], bp[2], bp[3]] },
+        row({ ...cssB('icon-btn back-btn', TB), w: bw, h: bh, r: bw / 2, jc: 'c', al: 'c', tap: tp.on(() => { haptic(6); location.hash = '#/'; }), label: t('mushaf.allSurahs') }, img(backK, 22)),
+        colN({ grow: 1, gap: 0 },
+          cssT(t('common.surahTitle', { n: s.n, name: surahName(s) }), '<h1>', [...TB, 'brand'], { ln: 1, lh: undefined }),
+          cssT(t('list.surahInfo', { tr: surahMeaning(s), n: s.ayahs }), '<p> muted', [...TB, 'brand'], { ln: 1 })),
+        pill(t('reader.textSize'), tp.on(() => {
+          haptic(6);
+          const v = SIZES[(SIZES.indexOf(readSize()) + 1) % SIZES.length];
+          try { localStorage.setItem('readerText', String(v)); } catch { /* ignore */ }
+          document.documentElement.style.setProperty('--reader-scale', String(v));
+          resetTokens();
+          scr.paint();
+        }), txt('A', { ...chipT, z: (chipT.z ?? 14) - 1, ln: 1 }), txt('A', { ...chipT, z: (chipT.z ?? 14) + 4, ln: 1 })),
+        pill(t('reader.mushaf'), tp.on(() => { haptic(6); setReaderMode('mushaf'); window.dispatchEvent(new HashChangeEvent('hashchange')); }), txt(t('reader.mushaf'), { ...chipT, ln: 1 }))),
+      colN({ h: 1, bg: L.line }));
 
     const selBg = mix(L.accent, L.card, L.dark ? 0.18 : 0.1);
+    // .ayat > .ayah: .ayah-ar, then .ayah-en with its .ayah-num, as the web's reading view (sizes follow --reader-scale)
+    const W = ['ayat'];
     const card = (i: number): N => {
       const a = i + 1, on = !!sel && a >= sel.lo && a <= sel.hi;
       const hold = tp.on(() => { haptic(12); ctl?.select(n, a); });
       const tap = tp.on(() => { if (sel) { haptic(6); ctl?.extend(a); } });
-      return colN({ k: `a${a}`, id: `a${a}`, gap: 10, p: [16, 16, 12, 16], r: 18, bg: on ? selBg : L.card, bd: [on ? 2 : 1.5, on ? L.accent : L.line], edge: [3, on ? L.accent : L.line], tap, hold, label: `${n}:${a}` },
-        tx(arabic[i], Math.round(28 * k), L.text, { f: 'q', wt: 400, rtl: true, ta: 'e', lh: Math.round(28 * k * 1.95) }),
-        row({ gap: 8, al: 's', rtl: info.dir === 'rtl' },
-          colN({ p: [2, 7, 2, 7], r: 8, fit: true, bg: alpha(L.accent, L.dark ? 0.2 : 0.12), rtl: false }, tx(`${n}:${a}`, 12, L.accent, { wt: 900 })),
-          tx(tr[i] ?? '', Math.round(16 * k), L.text, { wt: 600, grow: 1, lh: Math.round(16 * k * 1.5), rtl: info.dir === 'rtl' })),
+      const box = cssB(on ? 'ayah sel' : 'ayah', W), en = cssB('ayah-en', [...W, 'ayah']);
+      return colN({ ...box, k: `a${a}`, id: `a${a}`, gap: 0, tap, hold, label: `${n}:${a}` },
+        cssT(arabic[i], 'ayah-ar', [...W, 'ayah'], { f: 'q', wt: 400, rtl: true, ta: 'e' }),
+        row({ gap: 0, al: 's', p: [8, 0, 0, 0], rtl: info.dir === 'rtl', op: en.op },
+          colN({ ...cssB('ayah-num', [...W, 'ayah', 'ayah-en']), fit: true, rtl: false, self: 's' }, cssT(`${n}:${a}`, 'ayah-num', [...W, 'ayah', 'ayah-en'], { ln: 1, lh: undefined })),
+          colN({ w: 8 }),
+          cssT(tr[i] ?? '', 'ayah-en', [...W, 'ayah'], { grow: 1, rtl: info.dir === 'rtl' })),
         feature('tafsir') ? tafsirPart(tp, L, a) : null);
     };
     // Only the ayat near the screen are in the tree (a long surah stays a short tree, so an update stays cheap); the
@@ -147,7 +159,7 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
     const keyOf = (i: number) => `${info.id}:${k}:${cw}:${tsig(i + 1)}`;
     const known = (i: number) => { const c = heights[i]; return c && c.key === keyOf(i) ? c.h : undefined; };
     const measureCard = (i: number) => { const h = lay(card(i), cw, measure(), rtl).h; heights[i] = { key: keyOf(i), h }; return h; };
-    const hint = tx(t('reader.hint'), 13, L.muted, { ta: 'c' });
+    const hint = cssT(t('reader.hint'), 'hint muted', ['screen'], { ta: 'c' });
     const GAP = 12, hintH = lay(hint, cw, measure(), rtl).h, top0 = 12 + hintH + GAP;
     // Every card down to the end of the window is measured (the spacer above is then exact, so nothing ever moves);
     // the ones below stand in at the average until the idle pass measures them. Long work yields every ~8 ms.
@@ -195,7 +207,7 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
     const link = row({ p: [6, 0, 2, 0], gap: 6, fit: true, label: t('tafsir.link'), tap: tp.on(() => {
       haptic(6);
       if (st?.open) { st.open = false; scr.paint(); } else void openTafsir(a);
-    }) }, tx(t('tafsir.link'), 14, L.accent, { wt: 800 }), tx(st?.open ? '▴' : '▾', 13, L.accent, { wt: 900 }));
+    }) }, cssT(`${t('tafsir.link')} ${st?.open ? '▴' : '▾'}`, '<button> tafsir-link', ['ayah', 'tafsir-wrap'], { ln: 1 }));
     if (!st?.open) return link;
     const kids: (N | null)[] = [link];
     if (st.loading) kids.push(tx(t('common.loading'), 13, L.muted));
@@ -221,7 +233,7 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
       kids.push(row({ p: [6, 0, 2, 0], fit: true, label: t('tafsir.source'), tap: tp.on(() => { window.open(`https://quran.com/${n}:${a}/tafsirs/${src.slug}`, '_blank', 'noopener'); }) },
         tx(t('tafsir.source'), 14, L.accent, { wt: 800 })));
     }
-    return colN({ gap: 8, p: [10, 12, 12, 12], r: 14, bg: L.soft, bd: [1.5, L.line] }, ...kids);
+    return colN({ ...cssB('tafsir', ['ayah', 'tafsir-wrap']), gap: 8 }, ...kids);
   }
   let TAFSIRS: TafsirSource[] = [];
   const TAFSIR_LIST = () => TAFSIRS;

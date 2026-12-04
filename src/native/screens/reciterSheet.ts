@@ -3,7 +3,8 @@
 // sheets), ▶ a short sample; reciters without this surah below, with how many surahs they have.
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { mix, tx, type Look, type Taps } from './base';
+import { cssB, cssT, type Look, type Taps } from './base';
+import { cssSize } from '../tokens';
 import { recordingLabel, reciterPickerLabel, type Reciter } from '../../data/reciters';
 import { isFavourite } from '../../data/reciterDownload';
 import { offlineSurahs } from '../../data/offlineMarks';
@@ -45,36 +46,44 @@ export function reciterSheet(m: ReciterModel): { close(): void } {
       else f.askDownload(r, m.surah || null, m.reopen);
     });
   };
-  const side = (L: Look, tp: Taps, r: Reciter): N[] => [
-    row({ w: 38, minH: 38, r: 19, jc: 'c', al: 'c', tap: tp.on(() => star(r)), label: t(isFavourite(r.id) ? 'fav.manage' : 'fav.add', { name: r.short }) },
-      tx(isFavourite(r.id) ? '★' : '☆', 20, isFavourite(r.id) ? '#fff5a623' : L.muted, { wt: 900 })),
-    ...(r.everyayah || r.mp3quran ? [row({ w: 38, minH: 38, r: 19, jc: 'c', al: 'c', bg: playing === r.id ? L.accent : L.card, bd: [1.5, L.line], tap: tp.on(() => sample(r)), label: t('voice.sample', { name: r.short }) },
-      tx(playing === r.id ? '❚❚' : '▶', 13, playing === r.id ? L.ink : L.text, { wt: 900 }))] : []),
-  ];
+  // As the web's .reciter-sheet: a .menu of .menu-item rows (the chosen one .on, others .off), a ☆ .fav-star and a
+  // .voice-sample ▶ beside each, the recordings as .rec-chips under the name; every look from the stylesheet.
+  const RS = ['sheet bottom reciter-sheet', 'menu', 'rec-group'], MI = [...RS, 'menu-item'];
+  const side = (L: Look, tp: Taps, r: Reciter): N[] => {
+    const fav = isFavourite(r.id), fcls = fav ? 'fav-star on' : 'fav-star', vcls = playing === r.id ? 'voice-sample playing' : 'voice-sample';
+    const [fw, fh] = cssSize(fcls, MI), [vw, vh] = cssSize(vcls, MI);
+    return [
+      row({ ...cssB(fcls, MI), w: fw, minH: fh, r: fw / 2, jc: 'c', al: 'c', tap: tp.on(() => star(r)), label: t(fav ? 'fav.manage' : 'fav.add', { name: r.short }) },
+        cssT(fav ? '★' : '☆', fcls, MI, { ln: 1, lh: undefined })),
+      ...(r.everyayah || r.mp3quran ? [row({ ...cssB(vcls, MI), w: vw, h: vh, r: vw / 2, jc: 'c', al: 'c', tap: tp.on(() => sample(r)), label: t('voice.sample', { name: r.short }) },
+        cssT(playing === r.id ? '❚❚' : '▶', vcls, MI, { z: 13, wt: 900, ln: 1, lh: undefined }))] : []),
+    ];
+  };
   const sh = nativeSheet((tp, L) => {
     const rows: N[] = m.groups.map((g) => {
       const r = g.find((x) => x.id === m.now) ?? g[0];
-      const on = g.some((x) => x.id === m.now);
+      const on = g.some((x) => x.id === m.now), cls = on ? 'menu-item on' : 'menu-item';
       const kept = !!m.surah && g.some((x) => offlineSurahs(x.id).has(m.surah));
-      return colN({ k: `g${g[0].id}`, gap: 8, p: [10, 12, 10, 12], r: 14, bg: on ? mix(L.accent, L.card, L.dark ? 0.2 : 0.12) : L.soft, bd: [1.5, on ? L.accent : L.line] },
-        row({ gap: 8 },
-          colN({ grow: 1, gap: 2, tap: tp.on(() => { haptic(6); m.choose(r); }), label: r.name },
-            tx(g.length > 1 ? r.name : reciterPickerLabel(r), 15, L.text, { wt: 800 }),
-            kept ? tx(`✓ ${t('list.offlineShort')}`, 12, L.accent, { wt: 800 }) : null),
+      return colN({ k: `g${g[0].id}`, gap: 0 },
+        row({ ...cssB(cls, RS), tap: tp.on(() => { haptic(6); m.choose(r); }), label: r.name },
+          cssT(g.length > 1 ? r.name : reciterPickerLabel(r), cls, RS, { grow: 1, ln: 2 }),
+          kept ? row({ ...cssB('off-pill', MI), fit: true }, cssT(`✓ ${t('list.offlineShort')}`, 'off-pill', MI, { ln: 1, lh: undefined })) : null,
           ...side(L, tp, r)),
-        g.length > 1 ? row({ gap: 6, wrap: true, jc: 's' }, ...g.map((x) => row({ k: `c${x.id}`, p: [6, 12, 6, 12], r: 99, fit: true,
-          bg: x.id === m.now ? L.accent : L.card, bd: [1.5, x.id === m.now ? L.accent : L.line], tap: tp.on(() => { haptic(6); m.choose(x); }), label: recordingLabel(x) },
-          tx(recordingLabel(x), 13, x.id === m.now ? L.ink : L.text, { wt: 800 })))) : null);
+        g.length > 1 ? row({ ...cssB('rec-chips', RS), gap: 6, wrap: true, jc: 's' }, ...g.map((x) => {
+          const c = x.id === m.now ? 'chip on' : 'chip', CW = [...RS, 'rec-chips'];
+          return row({ ...cssB(c, CW), k: `c${x.id}`, fit: true, tap: tp.on(() => { haptic(6); m.choose(x); }), label: recordingLabel(x) },
+            cssT(recordingLabel(x), c, CW, { ln: 1, lh: undefined }));
+        })) : null);
     });
-    const others: N[] = m.others.map((r) => row({ k: `o${r.id}`, gap: 8, p: [10, 12, 10, 12], r: 14, bd: [1.5, L.line] },
-      colN({ grow: 1, gap: 2, tap: tp.on(() => { haptic(6); m.goTo(r); }), label: r.name },
-        tx(reciterPickerLabel(r), 15, L.muted, { wt: 800 }),
-        tx(t('pl.has', { n: m.covered(r) }), 12, L.muted)),
+    const others: N[] = m.others.map((r) => row({ k: `o${r.id}`, gap: 0 },
+      row({ ...cssB('menu-item off', RS), grow: 1, tap: tp.on(() => { haptic(6); m.goTo(r); }), label: r.name },
+        cssT(reciterPickerLabel(r), 'menu-item off', RS, { grow: 1, ln: 2 }),
+        cssT(t('pl.has', { n: m.covered(r) }), '<small> rec-has', MI, { ln: 1, lh: undefined })),
       ...side(L, tp, r)));
-    return colN({ gap: 8 },
-      tx(t('kids.reciter'), 20, L.text, { wt: 900 }),
+    return colN({ ...cssB('menu', ['sheet bottom reciter-sheet']), p: undefined },
+      cssT(t('kids.reciter'), '<h2>', ['sheet bottom reciter-sheet', 'sheet-head'], { ln: 1 }),
       ...rows,
-      others.length ? tx(t('pl.others'), 13, L.muted, { wt: 800, p: [8, 0, 0, 0] }) : null,
+      others.length ? cssT(t('pl.others'), '<p> rec-others', ['sheet bottom reciter-sheet', 'menu'], { p: [14, 4, 4, 4] }) : null,
       ...others);
   }, stop);
   return sh;
