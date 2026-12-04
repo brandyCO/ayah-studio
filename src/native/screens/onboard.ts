@@ -11,6 +11,8 @@ import { haptic } from '../../ui/dom';
 import { dir } from '../../i18n';
 import { fe } from '../../i18n/front';
 import type { HifzGoalModel } from '../../ui/hifzToday';
+import { cssBox, cssText, cssVal } from '../tokens';
+import '../../ui/onboard.css';
 
 export interface ObOpt { id: string; title: string; sub?: string; ic?: string; num?: string; hue: string; on: boolean }
 /** What one step shows: from ui/onboard.ts. */
@@ -25,7 +27,11 @@ export interface ObCtx {
   hifzChanged(): void;
 }
 
-const WHITE = '#ffffffff', SKY: [number, string][] = [[0, '#ffd9f1ea'], [0.46, '#fff3f8f1'], [1, '#fffff9ee']];
+const WHITE = '#ffffffff';
+// The look, read from the web's own rules (onboard.css: dialog.ob, .ob-*), never typed here (docs/native.md).
+const OB = ['dialog:ob'], PG = [...OB, 'ob-stage', 'ob-page'];
+/** The web's `filter: grayscale(1)` on a colour (#aarrggbb). */
+const gray = (c: string) => { const n = parseInt(c.slice(3), 16), y = Math.round(0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)).toString(16).padStart(2, '0'); return `#${c.slice(1, 3)}${y}${y}${y}`; };
 const white = (e: SVGElement | HTMLElement) => { e.style.color = '#fff'; return e; };
 
 export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
@@ -36,45 +42,58 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     const accent = L.accent, accD = mix(accent, '#ff000000', 0.72);
     const big = Math.min(W * (low ? 0.36 : 0.56), low ? 140 : 230), small = low ? 76 : 96;
     const cw = v.ask ? small : big, ch = cw * 262 / 200;
+    const TP = [...OB, 'ob-top'], skT = cssText('button:ob-skip', TP), barB = cssBox('ob-bar', TP), fillB = cssBox('span:ob-fill', [...TP, 'ob-bar']);
+    const backC = cssText('button:ob-back', TP).c ?? L.muted;
     const [backK, ...icK] = await Promise.all([
-      drawn(`ob-back:${L.dark}`, () => { const e = icon('back', 24); e.style.color = L.dark ? '#cfd8d4' : '#5f6b66'; return e; }, 24, 24),
+      drawn(`ob-back:${backC}`, () => { const e = icon('back', 24); e.style.color = '#' + backC.slice(3); return e; }, 24, 24),
       ...v.opts.map((o) => (o.ic ? drawn(`ob-ic:${o.ic}`, () => white(icon(o.ic!, 24)), 24, 24) : Promise.resolve('')))]);
     const flameK = v.flame ? await drawn('ob-flame', () => flame(1, 76, true), 76, 76) : '';
 
     const top = row({ p: [sf.t + 10, 14, 8, 14], gap: 12, al: 'c' },
       colN({ w: 40, h: 40, jc: 'c', al: 'c', op: v.back ? 1 : 0, tap: v.back ? tp.on(() => { haptic(8); slide = -1; ctx.back(); }) : undefined, label: fe('ob.back') }, img(backK, 24)),
-      row({ grow: 1, h: 16, r: 8, bg: alpha(L.text, 0.1), clip: true },
-        colN({ h: 16, r: 8, bg: accent, pw: Math.max(0.06, (v.i + 1) / v.n) }, colN({ abs: [3, 8, null, 8], h: 4, r: 2, bg: alpha(WHITE, 0.35) }))),
+      row({ ...barB, grow: 1, h: 16, clip: true },
+        colN({ ...fillB, h: 16, r: barB.r, pw: Math.max(0.06, (v.i + 1) / v.n) }, colN({ abs: [3, 8, null, 8], h: 4, r: 2, bg: alpha(WHITE, 0.35) }))),
       colN({ p: [8, 4, 8, 4], op: v.skip ? 1 : 0, fit: true, tap: v.skip ? tp.on(() => { haptic(8); slide = 1; ctx.skip(); }) : undefined, label: fe('why.skip') },
-        tx(fe('why.skip'), 15, L.muted, { wt: 800 })));
+        tx(fe('why.skip'), skT.z!, skT.c ?? L.muted, { wt: skT.wt })));
 
-    const bubble = colN({ p: [16, 20, 16, 20], r: 22, bg: L.card, bd: [2, L.line], edge: [3, L.line], grow: v.ask ? 1 : 0, self: v.ask ? undefined : 'c' },
-      tx(v.line, v.ask ? 18 : 20, L.text, { wt: 800, lh: v.ask ? 25 : 28, ta: v.ask ? 's' : 'c' }));
+    const TK = [...PG, v.ask ? 'ob-talk ask' : 'ob-talk'], bB = cssBox('ob-bubble', TK), sayT = cssText('p:ob-say', [...TK, 'ob-bubble']);
+    const bubble = colN({ ...bB, grow: v.ask ? 1 : 0, self: v.ask ? undefined : 'c' },
+      tx(v.line, sayT.z!, sayT.c ?? L.text, { wt: sayT.wt, lh: sayT.lh, ta: v.ask ? 's' : 'c' }));
     const me = tp.actor('ob', ctx.code, cw, ch);
     const talk = v.ask
       ? row({ gap: 12, al: 'e', p: [6, 0, 8, 0] }, me, bubble)
       : colN({ al: 'c', gap: 14, p: [low ? 8 : 28, 0, 0, 0] }, bubble, me, flameK ? img(flameK, 76) : null);
 
-    const opt = (o: ObOpt, k: string | undefined): N => row({ p: [12, 14, 12, 14], r: 18, gap: 12, al: 'c', minH: 64,
-      bg: o.on ? mix(accent, L.card, 0.12) : L.card, bd: [2, o.on ? accent : L.line], edge: [4, o.on ? accD : L.line],
-      tap: tp.on(() => { haptic(8); ctx.pick(o.id); }), label: o.title },
-    colN({ w: 46, h: 46, r: 14, jc: 'c', al: 'c', bg: o.hue }, k ? img(k, 24) : tx(o.num ?? '', o.num && o.num.length > 2 ? 15 : 17, WHITE, { wt: 900 })),
-    colN({ grow: 1, gap: 2 }, tx(o.title, 16, L.text, { wt: 900 }), o.sub ? tx(o.sub, 13.5, L.muted, { wt: 700, lh: 18 }) : null),
-    colN({ w: 26, h: 26, r: 13, jc: 'c', al: 'c', bg: o.on ? accent : '#00000000', bd: [2, o.on ? accent : L.line] }, o.on ? tx('✓', 14, WHITE, { wt: 900 }) : null));
+    const LI = [...PG, 'ob-list'];
+    const opt = (o: ObOpt, k: string | undefined): N => {
+      const O = `button:ob-opt${o.on ? ' on' : ''}`, oB = cssBox(O, LI), IN = [...LI, O];
+      const icB = cssBox(o.num ? 'span:ob-ic ob-num' : 'span:ob-ic', IN), icT = cssText('span:ob-ic ob-num', IN);
+      const tT = cssText('b:', [...IN, 'ob-txt']), sT = cssText('small:', [...IN, 'ob-txt']), tick = cssBox('span:ob-tick', IN);
+      return row({ ...oB, al: 'c', minH: 64, tap: tp.on(() => { haptic(8); ctx.pick(o.id); }), label: o.title },
+        colN({ ...icB, w: 46, h: 46, jc: 'c', al: 'c', bg: o.hue }, k ? img(k, 24) : tx(o.num ?? '', o.num && o.num.length > 2 ? icT.z! - 2 : icT.z!, icT.c ?? WHITE, { wt: icT.wt })),
+        colN({ grow: 1, gap: 3 }, tx(o.title, tT.z!, tT.c ?? L.text, { wt: tT.wt }), o.sub ? tx(o.sub, sT.z!, sT.c ?? L.muted, { lh: sT.lh }) : null),
+        colN({ ...tick, w: 26, h: 26, jc: 'c', al: 'c' }, o.on ? tx('✓', 14, WHITE, { wt: 900 }) : null));
+    };
 
     const below: N[] = [];
-    if (v.hint) below.push(tx(v.hint, 14, L.muted, { wt: 700, lh: 20, p: undefined }));
+    const hT = cssText('p:ob-hint', PG);
+    if (v.hint) below.push(tx(v.hint, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh }));
     if (v.opts.length) below.push(colN({ gap: 10 }, ...v.opts.map((o, k) => opt(o, icK[k] || undefined))));
     if (v.hifz) below.push(hifzForm(tp, L, v.hifz, accent, () => { ctx.hifzChanged(); scr.paint(); }));
     if (v.gifts) below.push(row({ self: 'c', p: [12, 20, 12, 20], r: 16, bg: '#ff5b3fc4', edge: [4, '#ff3a2392'], fit: true, tap: tp.on(() => { haptic(10); ctx.gifts(); }), label: fe('wg.title') },
       tx(fe('wg.title'), 16, WHITE, { wt: 900 })));
-    if (v.safe) below.push(tx(v.safe, 14, L.muted, { wt: 700, lh: 20, ta: 'c' }));
+    if (v.safe) below.push(tx(v.safe, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh, ta: 'c' }));
 
     const body = colN({ p: [4, 18, 110, 18], gap: 14, minH: H - sf.t - 160, k: `ob:${v.s}` }, talk, ...below);
-    const dock = colN({ p: [10, 18, 14 + sf.b, 18], bg: alpha(L.card, 0.0) },
-      row({ h: 56, r: 18, jc: 'c', al: 'c', bg: v.goOff ? alpha(L.text, 0.12) : accent, edge: [5, v.goOff ? alpha(L.text, 0.18) : accD],
+    // .ob-foot (a line on top) and .ob-go (the brand fill, its darker edge; greyed and faded while disabled)
+    const ft = cssBox('ob-foot', OB), goB = cssBox('button:ob-go', [...OB, 'ob-foot']), goT = cssText('button:ob-go', [...OB, 'ob-foot']);
+    const ftLine = cssVal('ob-foot', OB, 'border-top-color');
+    const goBg = goB.bg ?? accent, goEdge = goB.edge ?? [5, accD];
+    const dock = colN({ p: [ft.p?.[0] ?? 12, 16, 14 + sf.b, 16] },
+      ftLine ? colN({ h: 2, bg: ftLine, abs: [0, 0, null, 0] }) : null,
+      row({ ...goB, g: v.goOff ? undefined : goB.g, bg: v.goOff ? gray(goBg) : goBg, edge: v.goOff ? [goEdge[0], gray(goEdge[1])] : goEdge, op: v.goOff ? 0.45 : undefined, minH: 56, jc: 'c', al: 'c',
         tap: v.goOff ? undefined : tp.on(() => { haptic(12); slide = 1; ctx.next(); }), label: v.go },
-      tx(v.go.toUpperCase(), 17, v.goOff ? L.muted : WHITE, { wt: 900, ls: 0.8, ta: 'c' })));
+      tx(v.go.toUpperCase(), goT.z!, goT.c ?? WHITE, { wt: goT.wt, ls: goT.ls, ta: 'c' })));
 
     const moved = lastS !== '' && lastS !== v.s;
     const s = slide;
@@ -85,7 +104,8 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
       // Its gesture once it has glided to its place (and on the first step once it stood up).
       setTimeout(() => { const a = scr.actor('ob'); if (a) ctx.cue(v.s, a); }, moved ? 520 : 700);
     }
-    return { top, body, dock, bg: L.dark ? L.bg : '#fff3f8f1', sky: L.dark ? undefined : SKY, slide: moved ? s ?? 1 : undefined, glide: moved ? 460 : 0 };
+    const obg = cssBox('dialog:ob');
+    return { top, body, dock, bg: obg.bg ?? L.bg, sky: obg.g?.s, slide: moved ? s ?? 1 : undefined, glide: moved ? 460 : 0 };
   }, ['theme-changed', 'language-changed']);
   return { paint: () => scr.paint(), gone: () => scr.gone(), actor: (id: string) => scr.actor(id) };
 }
