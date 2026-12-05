@@ -14,7 +14,7 @@ const TOP = 40; // CSS px above the bar for what reaches out of it (Create's rai
 const HIDE = 'nb-hide';
 
 interface Btn { x: number; y: number; w: number; h: number; hy: number; label: string }
-let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1, freeSince = 0;
+let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1, freeSince = 0, goneSince = 0;
 // Pictures already made, by look (a theme or language switched back, a dot coming and going): the last few kept.
 const made = new Map<string, Awaited<ReturnType<typeof paint>>>();
 let cur: HTMLElement | null = null;
@@ -110,6 +110,15 @@ function show(on: boolean) {
 async function sync() {
   if (busy) return;
   const n = visibleBar();
+  // No bar at all for a moment while a route builds its screen (the course picker, Topics: Marwan 2026-12-05, "the
+  // nav disappears and then reappears"): the next screen's bar is usually a few ticks away, so the phone's stays up
+  // ~0.2 s first. A dialog or the mushaf putting its bar away still takes it down at once.
+  if (!n && live && !document.querySelector('dialog:modal')) {
+    const now = performance.now();
+    if (!goneSince) { goneSince = now; setTimeout(queue, 220); return; }
+    if (now - goneSince < 200) return;
+  }
+  goneSince = 0;
   if (!n || !clear(n)) {
     freeSince = 0;
     if (live) { live = false; call('barOff', {}); }

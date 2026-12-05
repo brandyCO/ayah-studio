@@ -469,7 +469,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
 
     const sceneK = await drawn(`lpscene:${L.dark}:${innerWidth}`, () => { const e = scenery(); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px`; return e; }, innerWidth, innerHeight);
     const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', W).gap || 28 },
-      sceneK ? colN({ abs: [-6 - 70, null, null, -16], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight)) : null, ...kids);
+      sceneK ? colN({ abs: [-6 - 70, null, null, 0], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight)) : null, ...kids);
     let at: number | undefined;
     if (first) { first = false; at = startAt(body, top); }
     return { top, body, dock, dockB: tabRoom(), sky: sky(L), bg: L.bg, at };

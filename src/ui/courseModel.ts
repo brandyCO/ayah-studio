@@ -1,11 +1,11 @@
 // A course's path, its Topics and the course list as plain data (no elements): the web draws them (coursePath.ts,
 // courseScreens.ts) and the phone builds them (native/screens/coursePath.ts, courseLists.ts). What a tap does lives
 // here too, so both call the same logic.
-import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, isTopic, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
+import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
 import { unitTitle } from './courseRun';
-import { haptic } from './dom';
+import { haptic, toast } from './dom';
 
 export const SWAY = [0, 46, 70, 46, 0, -46, -70, -46];
 export const HUES = ['green', 'blue', 'violet', 'amber', 'teal', 'rose'];
@@ -170,3 +170,37 @@ export const TICK = '<circle cx="12" cy="12" r="11" fill="currentColor"/><path d
 export const NEXT = '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
 export const NEXT_RTL = '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
 export const FLAG = '<path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
+
+/** A level's lessons kept for offline use (the Download pill on its card): busy while it downloads, done once kept.
+ *  Marwan 2026-12-05: a bare icon gave no sign it was a button, or that the tap did anything. */
+const kept = new Map<string, 'busy' | 'done'>();
+export const levelKept = (c: CourseId, lv: number) => kept.get(`${c}:${lv}`);
+export function downloadLevel(c: CourseId, map: CourseMap, lv: number) {
+  const k = `${c}:${lv}`;
+  if (kept.get(k)) return;
+  haptic();
+  kept.set(k, 'busy');
+  dispatchEvent(new Event('course-kept'));
+  void keepLevel(c, map, lv).catch(() => 0).then((n) => {
+    if (n) kept.set(k, 'done'); else kept.delete(k);
+    toast(n ? ct('c.downloaded') : ct('c.offline'));
+    dispatchEvent(new Event('course-kept'));
+  });
+}
+
+/** First visit to a course path: the user's character explains each part once, Duolingo style (Marwan 2026-12-05,
+ *  "do the users know what each one does?"). The path, then the unit card + Guidebook, the level card + Download,
+ *  then Topics; the part spoken of is outlined in gold. Kept as a count (synced like any setting). */
+export const TIPS = ['path', 'unit', 'level', 'topics'] as const;
+export type Tip = (typeof TIPS)[number];
+const TIP_KEY = { path: 'c.tipPath', unit: 'c.tipUnit', level: 'c.tipLevel', topics: 'c.tipTopics' } as const;
+export function courseTip(): Tip | null {
+  try { return TIPS[Number(localStorage.getItem('courseTips') ?? 0)] ?? null; } catch { return null; }
+}
+export const tipText = (k: Tip) => ct(TIP_KEY[k]);
+/** Past the tip `from` (named, so a second tap or a second copy of the screen never skips the next one). */
+export function tipNext(from: Tip) {
+  haptic();
+  try { if (courseTip() === from) localStorage.setItem('courseTips', String(TIPS.indexOf(from) + 1)); } catch { /* ignore */ }
+  dispatchEvent(new Event('course-tip'));
+}

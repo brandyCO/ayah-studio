@@ -11,8 +11,9 @@ import { streak } from '../data/journey';
 import { ct } from '../i18n/course';
 import { chest } from './chest';
 import { csheet } from './courseCards';
-import { CARET, NEXT, TICK, G, courseGroups, courseIcon, courseName, courseSub, goLesson, hueOf, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
+import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, goLesson, hueOf, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
+import { t } from '../i18n';
 import { lampChip } from './learnLamps';
 import { scenery } from './lpScenery';
 import { lightChip } from './lightChip';
@@ -62,7 +63,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   const list = h('div', { class: 'lp-list' });
   const cont = h('button', { class: 'lp-cont', type: 'button' });
   const dock = h('div', { class: 'lp-dock' }, cont);
-  root.append(scenery(), top, list, dock, tabBar('learn'));
+  root.append(scenery(false), top, list, dock, tabBar('learn'));
   const sk = streak();
   const topicsBtn = h('button', { class: 'lp-pill cp-topics', type: 'button', 'aria-label': ct('c.topics'), hidden: true }, svg(G.list, 18), h('span', { class: 'lp-pill-t' }, ct('c.topics')));
   top.append(courseChip(), topicsBtn, h('span', { class: 'lp-gap' }), lampChip(), lightChip(),
@@ -116,11 +117,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
     if (it.k === 'level') {
       return h('div', { class: `cp-level${it.locked ? ' locked' : ''}` }, h('b', {}, it.title),
         it.locked ? h('button', { class: 'cp-jump', type: 'button', onclick: () => ask(ct('c.jumpSub'), { t: 'go', u: map.levels[it.lv].units[0], n: 'jump' }) }, ct('c.jump')) : '',
-        it.download ? h('button', { class: 'cp-down', type: 'button', 'aria-label': ct('c.download'), onclick: async (e: Event) => {
-          const b = e.currentTarget as HTMLButtonElement; b.disabled = true;
-          const n = await keepLevel(c, map, it.lv);
-          toast(n ? ct('c.downloaded') : ct('c.offline')); b.disabled = false;
-        } }, svg(G.down, 18)) : '');
+        it.download ? downBtn(c, map, it.lv) : '');
     }
     const steps = h('div', { class: 'lp-steps' }, ...it.steps.map(stepEl));
     if (it.k === 'gate') return h('section', { class: 'lp-unit cp-gate hue-amber' }, steps);
@@ -135,6 +132,26 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
     const m = pathModel(c, map, earlier);
     list.replaceChildren(...m.items.map(itemEl));
     const n = m.next;
+    // First visit: the character explains each part once, the part spoken of outlined (courseModel.ts TIPS).
+    const tip = courseTip();
+    for (const e of root.querySelectorAll('.cp-hi')) e.classList.remove('cp-hi');
+    if (tip) {
+      const at = tip === 'path' ? list.querySelector('.lp-step.is-current .lp-nodewrap') : tip === 'unit' ? list.querySelector('.cp-banner')
+        : tip === 'level' ? list.querySelector('.cp-level') : topicsBtn;
+      at?.classList.add('cp-hi');
+      if (tip !== 'topics') requestAnimationFrame(() => at?.scrollIntoView({ block: 'center' }));
+      const me = h('span', { class: 'cp-tip-me' });
+      void Promise.all([import('./actor'), import('./figure')]).then(([{ actor, myFigureCode }, f]) => {
+        const a = actor('cp-tip-a', myFigureCode() ?? f.encode(f.DEFAULT));
+        if (a) { me.append(a.el); setTimeout(() => a.wave(1600), 200); }
+      });
+      dock.hidden = false;
+      dock.replaceChildren(h('div', { class: 'cp-tip', role: 'status' }, me,
+        h('div', { class: 'cp-tip-b' }, h('p', {}, tipText(tip)),
+          h('button', { class: 'cl-btn', type: 'button', onclick: () => { tipNext(tip); paint(); } }, ct('c.continue')))));
+      return;
+    }
+    if (!dock.contains(cont)) dock.replaceChildren(cont);
     dock.hidden = !n;
     if (n) {
       cont.replaceChildren(h('span', { class: 'lp-cont-t' }, h('b', {}, ct('c.continue')), h('span', {}, n.what)), svg(G.star, 26));
@@ -160,4 +177,20 @@ export async function continueCard(): Promise<HTMLElement | ''> {
       h('span', { class: 'ht-txt' }, h('b', {}, ct('c.continueCard', { course: courseName(c) })),
         h('span', {}, unitsDone(c) ? ct('c.unitsDone', { n: unitsDone(c) }) : courseSub(c))),
       h('span', { class: 'ht-go', 'aria-hidden': 'true' }, '›')));
+}
+
+/** A level's Download pill: icon + word, "…" while it downloads, a tick once its lessons are kept. */
+function downBtn(c: Parameters<typeof levelKept>[0], map: CourseMap, lv: number): HTMLElement {
+  const b = h('button', { class: 'cp-down', type: 'button', onclick: () => downloadLevel(c, map, lv) });
+  const upd = () => {
+    if (!b.isConnected && b.dataset.on) { removeEventListener('course-kept', upd); return; }
+    const st = levelKept(c, lv);
+    b.className = `cp-down${st ? ` ${st}` : ''}`;
+    b.disabled = !!st;
+    b.setAttribute('aria-label', st === 'done' ? ct('c.downloaded') : ct('c.download'));
+    b.replaceChildren(svg(st === 'done' ? TICK : G.down, 18), h('span', {}, st === 'busy' ? '…' : st === 'done' ? '' : t('fav.download')));
+  };
+  upd(); b.dataset.on = '1';
+  addEventListener('course-kept', upd);
+  return b;
 }
