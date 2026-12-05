@@ -44,11 +44,18 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
   host.className = 'tasbih';
   host.style.cssText = `position:fixed;left:-${innerWidth + 4000}px;top:0;width:${innerWidth}px;height:${innerHeight}px;display:block;pointer-events:none`;
   document.body.append(host);
+  // One cover on its way at a time (Marwan 5 Dec: fast taps stacked a picture and a repaint every 80 ms each and lagged);
+  // a cover asked for meanwhile goes once the one in flight has landed.
+  let sending = false, again = false;
   const sendCover = () => {
     const c = pic?.el.querySelector('canvas');
     if (!c) return;
+    if (sending) { again = true; return; }
+    sending = true;
     const op = c.style.opacity === '0' ? 0 : 1;
-    void ui().art({ key: 'tb-cover', png: (c as HTMLCanvasElement).toDataURL('image/png').split(',')[1], w: MW, h: MH }).then(() => { coverN = op ? coverN + 1 : -1; scr.paint(); }).catch(() => {});
+    void ui().art({ key: 'tb-cover', png: (c as HTMLCanvasElement).toDataURL('image/png').split(',')[1], w: MW, h: MH })
+      .then(() => { coverN = op ? coverN + 1 : -1; scr.paint(); }).catch(() => {})
+      .finally(() => { sending = false; if (again) { again = false; sendCover(); } });
   };
   const sendPhoto = async () => {
     const im = pic?.el.querySelector('img');
@@ -73,8 +80,8 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const t0 = performance.now();
     const step = () => {
       const el = performance.now() - t0;
-      if (pic) sendCover(); else scr.paint();
-      if (el < STROKE_MS + 60) loopT = window.setTimeout(step, 80);
+      if (pic) sendCover(); else if (el < 300) scr.paint(); // the ring's ease is .25 s; no picture: nothing else moves
+      if (el < (pic ? STROKE_MS + 60 : 300)) loopT = window.setTimeout(step, pic ? 120 : 60);
     };
     loopT = window.setTimeout(step, 40);
   };
@@ -135,17 +142,20 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
       kids.push(colN({ abs: [0, 0, 0, 0], bg: alpha(L.bg, 0.5 * shown) }));
     }
     const CH = [...TB, 'chips tb-chips'];
-    const chips = row({ gap: cssSize('chips tb-chips', TB).gap || 8, wrap: true, jc: 'c' }, ...DHIKR.map((x) => {
+    // Rows of 3, 2 and 1, each centred on its own (Marwan 5 Dec: the wrapped rows sat off to one side).
+    const cg = cssSize('chips tb-chips', TB).gap || 8;
+    const chipN = DHIKR.map((x) => {
       const on = x.id === id, cb = cssBox(`button:chip${on ? ' on' : ''}`, CH), ct = cssText(`button:chip${on ? ' on' : ''}`, CH);
       return row({ ...cb, bg: !on && pic ? alpha(L.card, 0.72) : cb.bg, fit: true, al: 'c', tap: tp.on(() => { if (id === x.id) return; haptic(6); id = x.id; setPic(false); scr.paint(); }), label: x.ar },
         tx(x.ar, ct.z!, ct.c ?? L.text, { wt: ct.wt, rtl: true }));
-    }));
+    });
+    const chips = colN({ gap: cg, w: W - 32 }, ...[[0, 3], [3, 5], [5, chipN.length]].map(([a, b]) => row({ gap: cg, jc: 'c', w: W - 32 }, ...chipN.slice(a, b))));
     const BT = [...TB, `button:tb-btn${met ? ' met' : ''}`], bb = cssBox(`button:tb-btn${met ? ' met' : ''}`, TB);
     const numT = cssText('b:tb-num', [...BT, 'tb-center']), ofT = cssText('span:tb-of', [...BT, 'tb-center']);
     const btn = colN({ w: size, h: size, r: size / 2, sh: bb.sh, bd: met ? [1, L.accent] : [1, L.line], jc: 'c', al: 'c', gap: 6, tap: tp.on(tapCount), label: t('tb.count') },
       colN({ abs: [0, 0, 0, 0] }, img(faceK, size)),
       colN({ abs: [0, 0, 0, 0] }, img(ringK, size)),
-      colN({ k: `n:${n === goal ? 'met' : 'c'}`, anim: n === goal ? 'pulse' : undefined }, tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, f: numT.f, ta: 'c', ...halo })),
+      colN({ k: n === goal ? 'n:met' : `n:${id}:${n}`, anim: n === goal ? 'pulse' : 'pop' }, tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, f: numT.f, ta: 'c', ...halo })),
       tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), ofT.z!, ofT.c ?? L.muted, { wt: ofT.wt, f: ofT.f, ta: 'c', ...halo }));
     const TP = [...TB, 'tb-top'], ib = cssSize('button:icon-btn', TP), ibB = cssBox('button:icon-btn', TP), h2 = cssText('h2:', TP);
     const und = cssBox('button:chip', [...TP, 'tb-acts']), undT = cssText('button:chip', [...TP, 'tb-acts']);
@@ -162,7 +172,9 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
       colN({ al: 'c', gap: gp },
         top, chips,
         colN({ al: 'c', gap: 0, p: [18 - gp + 10, 0, 0, 0], fit: true },
-          tx(d.ar, arT.z || Math.min(44, Math.max(30, W * 0.08)), arT.c ?? L.text, { f: 'a', wt: 400, rtl: true, ta: 'c', lh: arT.lh || Math.round(1.6 * Math.min(44, Math.max(30, W * 0.08))), ...halo }),
+          // Amiri's marks rise high and its baseline sits low: a roomy line so the meaning never runs into it (5 Dec)
+          tx(d.ar, arT.z || Math.min(44, Math.max(30, W * 0.08)), arT.c ?? L.text, { f: 'a', wt: 400, rtl: true, ta: 'c', lh: Math.round(2.1 * (arT.z || Math.min(44, Math.max(30, W * 0.08)))), ...halo }),
+          colN({ h: 6 }),
           tx(t(d.key as Key), enT.z!, pic ? L.text : enT.c ?? L.muted, { ta: 'c', wt: enT.wt, f: enT.f, ...halo }))),
       btn,
       // The web's <p> keeps its 1em bottom margin above the dialog's padding.

@@ -331,7 +331,7 @@ public final class NativeUi {
         }
         private void texts(N n, Box b, boolean dir) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill")) animated = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop")) animated = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
             for (int i = 0; i < n.kids.size(); i++) texts(n.kids.get(i), b.kids.get(i), dir);
@@ -361,6 +361,7 @@ public final class NativeUi {
             path.addRoundRect(rf, new float[] { a, a, b, b, cc, cc, dd, dd }, Path.Direction.CW);
         }
         static final java.util.HashMap<String, float[]> FILLS = new java.util.HashMap<>();
+        static final java.util.HashMap<String, Float> POPS = new java.util.HashMap<>();
         private static float fillAt(float[] f, float t) {
             float p = Math.min(1, Math.max(0, (t - f[2]) / 0.9f)), q = p - 1;
             float e = 1 + 2.2f * q * q * q + 1.2f * q * q; // ease out with a small overshoot
@@ -376,6 +377,13 @@ public final class NativeUi {
                 float t = AnimationUtils.currentAnimationTimeMillis() / 1000f;
                 if (n.anim.equals("bob")) c.translate(0, (float) (-2.5 + 2.5 * Math.cos(t * Math.PI * 2 / 1.8)));
                 else if (n.anim.equals("pulse")) { float s = 1 + 0.04f * (float) Math.sin(t * Math.PI * 2 / 2.2); c.scale(s, s, x + b.w / 2, y + b.h / 2); }
+                else if (n.anim.equals("pop") && n.k != null) {
+                    // A one-off pop when this key first shows (a count going up): 1 → 1.08 → 1 over .25 s.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    float pp = (t - p0) / 0.25f;
+                    if (pp < 1) { float s = 1 + 0.08f * (float) Math.sin(Math.PI * pp); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); }
+                }
                 else if (n.anim.equals("fill") && n.k != null) {
                     // A progress fill grows to its width from where it last stood (0 the first time), with a little overshoot.
                     float[] f = FILLS.get(n.k);
