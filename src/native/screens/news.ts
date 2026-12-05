@@ -6,7 +6,7 @@ import { colN, row, txt, type N } from '../nativeUi';
 import { argb, cssBox, tok } from '../tokens';
 import { rewardPalette } from '../../ui/theme';
 import '../../ui/news.css';
-import { backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, imageArt, img, look, surface, svgArt, topBar, tx, type Built, type Look } from './base';
+import { backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, imageArt, img, look, surface, svgArt, topBar, tx, signInHero, type Built, type Look } from './base';
 import {
   answerFriend, cheerFeat, claimInvite, featsFeed, featsNear, followPlayer, friendInvite, friendInviteLink, markFollowersSeen,
   myFlag, myFollows, myFriends, myInvites, newFollowers, setFlag, type Feats, type Follows, type Friends, type Invites,
@@ -81,10 +81,7 @@ export function mount(root: HTMLElement): () => void {
             img(shK, 18), tx(dyt('dy.share'), 16, L.ink, { wt: 800 })))));
     }
     if (!account()) {
-      const bb = cssBox('primary brand-btn');
-      kids.push(meCard(L, { k: 'out', al: 'c', gap: 12, p: [20, 20, 20, 20] }, tx(nwt('nw.signIn'), 17, L.text, { wt: 700, ta: 'c' }),
-        colN({ ...bb, p: [12, 18, 12, 18], r: bb.r ?? 14, fit: true, al: 'c', tap: tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), label: rt('rk.signIn') },
-          tx(rt('rk.signIn'), 16, '#ffffffff', { wt: 900 }))));
+      kids.push(await signInHero(tp, L, { k: 'out', title: nwt('nw.signIn'), label: rt('rk.signIn'), tap: tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), code: (await import('../../ui/actor')).myFigureCode() }));
       return { top, body: colN({ gap: 14, p: [8, 32, 120, 32] }, ...kids) };
     }
     if (!data) {

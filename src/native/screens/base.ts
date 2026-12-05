@@ -365,3 +365,22 @@ export function cssChip(label: string, tap: string, on: boolean, within: string[
   o = rest;
   return row({ ...cssBox(cls, within), fit: true, tap, label, ...o, ...(o.fit === false ? { jc: 'c' as const } : {}) }, cssT(label, cls, within, { ln: 1, lh: undefined }));
 }
+
+/** A sign-in invitation as Duolingo makes it: three friends' discs round the user's character, a bold line, what it
+ *  adds, and one chunky full-width button. */
+export async function signInHero(tp: Taps, L: Look, o: { k: string; title: string; sub?: string; label: string; tap: string; code?: string | null; dark?: boolean }): Promise<N> {
+  const DISC = ['#ff12a594', '#ffff6b4a', '#ff6c5ce7'];
+  const [usK, flK, stK] = await Promise.all([iconArt('user', 26, '#ffffffff'), iconArt('flame', 16, '#ffffffff'), iconArt('star', 16, '#ffffffff')]);
+  const disc = (c: string, x: number, y: number, s: number, badge?: [string, string]) => colN({ abs: [y, null, null, x], w: s, h: s, r: s / 2, al: 'c', jc: 'c', bg: c, edge: [4, mix(c, '#ff000000', 0.7)], bd: [3, L.card] },
+    img(usK, Math.round(s * 0.5)),
+    badge ? colN({ abs: [-6, -6, null, null], w: 24, h: 24, r: 12, al: 'c', jc: 'c', bg: badge[1], bd: [2, L.card] }, img(badge[0], 14)) : null);
+  const bb = cssBox('primary brand-btn'), bt = cssText('primary brand-btn');
+  const W = 220;
+  return colN({ k: o.k, gap: 10, p: [22, 18, 20, 18], r: 24, bg: L.card, g: { a: 180, s: [[0, mix(L.accent, L.card, 0.14)], [1, L.card]] }, bd: [2, L.line], edge: [5, L.line] },
+    row({ jc: 'c' }, colN({ w: W, h: 116 },
+      disc(DISC[1], 8, 30, 58, [flK, '#ffff8a1c']), disc(DISC[2], W - 66, 30, 58, [stK, '#ffe9a514']),
+      o.code ? colN({ abs: [0, null, null, W / 2 - 46], w: 92, h: 116 }, tp.actor(`${o.k}-me`, o.code, 92, 116)) : disc(DISC[0], W / 2 - 40, 10, 80))),
+    tx(o.title, 20, L.text, { wt: 900, ta: 'c' }),
+    o.sub ? tx(o.sub, 14, L.muted, { wt: 500, ta: 'c' }) : null,
+    colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', tap: o.tap, label: o.label }, tx(o.label, 17, bt.c ?? '#ffffffff', { wt: 900, f: bt.f })));
+}
