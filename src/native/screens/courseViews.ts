@@ -55,7 +55,7 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         const fb = cssBox('details:gb-item', GB);
         return colN({ k: `f${key}` }, colN({ p: fb.p ?? [10, 0, 10, 0], gap: 8 },
           row({ gap: 6, al: 's', tap: o.toggle ? taps.on(() => o.toggle!(key)) : undefined, label: v.title },
-            colN({ p: [4, 0, 0, 0], fit: true }, tx(isOpen ? '▼' : '▶', 11, th.text)), tx(v.title, 16, th.text, { wt: 800, grow: 1 })),
+            colN({ p: [4, 0, 0, 0], fit: true }, tx(isOpen ? '▼' : document.documentElement.dir === 'rtl' ? '◀' : '▶', 11, th.text)), tx(v.title, 16, th.text, { wt: 800, grow: 1 })),
           ...(isOpen ? viewNodes(v.kids, taps, th, hadith, { ...o, at: `${key}.` }) : [])), row({ h: 1, bg: th.line }));
       }
     }
