@@ -1,7 +1,8 @@
 // Me's own pages built by the phone (docs/native.md): #/me/streak (the streak card, the numbers, the next fire day, a
 // month of lit days) and #/me/level (the level, XP to the next, what the next levels unlock). From the journey and XP.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, surface, tx, type Built, type Look } from './base';
+import { Taps, meCard, alpha, bar, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, tx, type Built, type Look } from './base';
+import { tok } from '../tokens';
 import { streakCard } from './goals';
 import { addDays, dayStates, streak } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
@@ -29,7 +30,7 @@ let shownMonth = 0;
 
 const back = async (tp: Taps, L: Look, title: string) => row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
   iconBtn(await iconArt('back', 24, L.text), tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/goals'; }), mpt('mp.back')),
-  tx(title, 24, L.text, { wt: 900, grow: 1, ln: 1 }));
+  tx(title, 19, L.text, { wt: 800, grow: 1, ln: 1 }));
 const tile = (L: Look, n: string, label: string, k: string, bg?: string) => colN({ k, grow: 1, al: 'c', gap: 2, p: [12, 6, 12, 6], r: 16, bg: bg ?? L.soft, bd: [1.5, L.line] },
   tx(n, 22, L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 700, ta: 'c' }));
 
@@ -214,25 +215,38 @@ async function libraryPage(tp: Taps, L: Look): Promise<Built> {
   const dr = await import('../../data/drafts');
   const list = (await dr.listDrafts().catch(() => [])).slice(0, 8);
   const go = (hash: string) => tp.on(() => { location.hash = hash; });
+  // `.lib-reel`: a 9:16 picture (#1d2a26 until it has one) with a soft edge, its reference under it; none yet: the coral
+  // dashed "＋ Choose ayat" tile (`.lib-new`).
   const reels = await Promise.all(list.map(async (d) => {
     let k = '';
-    if (d.thumb) { const u = URL.createObjectURL(d.thumb); k = await imageArt(u, 96, 170).finally(() => URL.revokeObjectURL(u)); }
-    return colN({ k: `rl:${d.id}`, w: 96, gap: 4, tap: go(dr.draftHash(d.project, d.id)) },
-      k ? img(k, 96, 170, { r: 12 }) : colN({ w: 96, h: 170, r: 12, bg: L.soft }),
-      tx(uiRef(meta[d.project.surah - 1] as SurahMeta, d.project.from, d.project.to), 12, L.text, { wt: 800, ln: 2 }));
+    if (d.thumb) { const u = URL.createObjectURL(d.thumb); k = await imageArt(u, 96, 171).finally(() => URL.revokeObjectURL(u)); }
+    return colN({ k: `rl:${d.id}`, w: 96, gap: 6, tap: go(dr.draftHash(d.project, d.id)) },
+      colN({ w: 96, h: 171, r: 14, clip: true, bg: '#ff1d2a26', edge: [3, '#22000000'] }, k ? img(k, 96, 171) : null),
+      tx(uiRef(meta[d.project.surah - 1] as SurahMeta, d.project.from, d.project.to), 12.5, L.text, { wt: 700, ln: 2, lh: 16 }));
   }));
+  if (!reels.length) {
+    const plusK = await iconArt('plus', 28, '#ffff6b4a');
+    reels.push(colN({ k: 'rl:new', w: 96, gap: 6, tap: tp.on(() => void import('../../ui/ayahPicker').then((m) => m.openAyahPicker())) },
+      colN({ w: 96, h: 171, r: 14, al: 'c', jc: 'c', bg: mix('#ffff6b4a', L.card, 0.16), bd: [2, '#77ff6b4a'], edge: [3, '#22000000'] }, img(plusK, 28)),
+      tx(t('dr.choose'), 12.5, L.text, { wt: 700, ln: 2, lh: 16 })));
+  }
   const bySurah = new Map<number, typeof bms>();
   for (const b of bms) bySurah.set(b.s, [...(bySurah.get(b.s) ?? []), b]);
-  return { top: await back(tp, L, mpt('mp.lib')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
-    row({ gap: 8 }, tx(t('lib.reels'), 17, L.text, { wt: 900, grow: 1 }), chip(L, t('lib.all'), go('#/drafts'))),
-    reels.length ? row({ gap: 10, wrap: true }, ...reels) : chip(L, t('dr.choose'), tp.on(() => void import('../../ui/ayahPicker').then((m) => m.openAyahPicker())), true),
-    recent.length ? tx(t('lib.lastRead'), 17, L.text, { wt: 900 }) : null,
-    recent.length ? row({ gap: 8, wrap: true }, ...recent.map((r, i) => colN({ k: `rp${i}`, w: 104, gap: 2, p: [10, 10, 10, 10], r: 14, bg: L.card, bd: [1.5, L.line], tap: go(`#/s/${r.s}/${r.a}`) },
-      tx(String(r.page), 20, L.accent, { wt: 900 }), tx((meta[r.s - 1] as SurahMeta).ar, 15, L.text, { wt: 700, rtl: true }),
-      tx(uiRef(meta[r.s - 1] as SurahMeta, r.a, r.a), 11, L.muted, { wt: 700, ln: 1 })))) : null,
-    bms.length ? tx(t('menu.bookmarks'), 17, L.text, { wt: 900 }) : null,
-    ...[...bySurah].map(([s2, l]) => card(L, { k: `bm:${s2}` }, tx(surahName(meta[s2 - 1] as SurahMeta), 15, L.text, { wt: 900 }),
-      row({ gap: 6, wrap: true }, ...l.map((b) => chip(L, `${b.s}:${b.a}`, go(`#/s/${b.s}/${b.a}`))))))) };
+  const [filmK, bookK, bmK] = await Promise.all([iconArt('film', 20, L.text), iconArt('book', 20, L.text), iconArt('bookmark', 20, L.text)]);
+  const h2 = (k: string, s2: string) => row({ gap: 8, al: 'c', grow: 1 }, img(k, 20), tx(s2, tok('fs-h2', 'n') || 20, L.text, { wt: 900, ln: 1 }));
+  const hs = (id: string, kids: N[]) => row({ id, hs: true, w: innerWidth - 32, dx: -16, p: [4, 18, 12, 18], gap: 10, jc: 's', al: 's' }, ...kids);
+  // `.lib-page`: a paper card (the page's paper colour, dark ink), centred: the page number, the surah in Arabic, the reference.
+  const paper = '#fffbf6ea', ink = '#ff2b2418';
+  return { top: await back(tp, L, mpt('mp.lib')), body: colN({ p: [6, 16, 120, 16] }, meCard(L, { gap: 10 },
+    row({ gap: 8, al: 'c' }, h2(filmK, t('lib.reels')), chip(L, t('lib.all'), go('#/drafts'))),
+    hs('hs:libr', reels),
+    recent.length ? h2(bookK, t('lib.lastRead')) : null,
+    recent.length ? hs('hs:libp', recent.map((r, i) => colN({ k: `rp${i}`, w: 104, gap: 6, p: [10, 10, 10, 10], r: 12, al: 'c', bg: paper, bd: [1, '#0f000000'], edge: [3, '#14000000'], tap: go(`#/s/${r.s}/${r.a}`) },
+      tx(String(r.page), 26, ink, { wt: 900, ta: 'c', lh: 26 }), tx((meta[r.s - 1] as SurahMeta).ar, 17, ink, { f: 'q', rtl: true, ta: 'c', ln: 1 }),
+      tx(uiRef(meta[r.s - 1] as SurahMeta, r.a, r.a), 12.5, ink, { wt: 700, ln: 2, ta: 'c', lh: 16 })))) : null,
+    bms.length ? h2(bmK, t('menu.bookmarks')) : null,
+    ...[...bySurah].map(([s2, l]) => colN({ k: `bm:${s2}`, gap: 6, p: [6, 0, 10, 0] }, tx(surahName(meta[s2 - 1] as SurahMeta), 16, L.text, { wt: 800 }),
+      row({ gap: 6, wrap: true }, ...l.map((b) => chip(L, `${b.s}:${b.a}`, go(`#/s/${b.s}/${b.a}`)))))))) };
 }
 
 async function prayerPage(tp: Taps, L: Look): Promise<Built> {
