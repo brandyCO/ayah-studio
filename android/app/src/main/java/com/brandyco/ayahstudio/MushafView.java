@@ -90,6 +90,12 @@ public class MushafView extends View {
         Pic p = pics.get(page);
         return on && rest && ready && paper != null && p != null && p.bm != null && !p.bm.isRecycled() && cur == page && jsTurn >= turn;
     }
+    /** Back on screen after the app was left: draw again (or step aside) at once. */
+    @Override protected void onWindowVisibilityChanged(int v) {
+        super.onWindowVisibilityChanged(v);
+        if (v == VISIBLE) { atRest(); if (getVisibility() == VISIBLE) invalidate(); }
+    }
+
     /** At rest: up, drawing the page, or out of the way. */
     private void atRest() {
         if (mode != IDLE && mode != WATCH) return;
