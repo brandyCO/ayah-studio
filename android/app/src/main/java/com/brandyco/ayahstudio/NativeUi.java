@@ -331,7 +331,7 @@ public final class NativeUi {
         }
         private void texts(N n, Box b, boolean dir) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop")) animated = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon")) animated = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
             for (int i = 0; i < n.kids.size(); i++) texts(n.kids.get(i), b.kids.get(i), dir);
@@ -362,6 +362,14 @@ public final class NativeUi {
         }
         static final java.util.HashMap<String, float[]> FILLS = new java.util.HashMap<>();
         static final java.util.HashMap<String, Float> POPS = new java.util.HashMap<>();
+    /** scale x, scale y, lift (share of the height) of a try-on hop at p in 0..1. */
+    static float[] tryAt(float p) {
+        double sx, sy, ty = 0;
+        if (p < 0.14) { double q = p / 0.14; sx = 1 + 0.10 * q; sy = 1 - 0.12 * q; }
+        else if (p < 0.46) { double q = (p - 0.14) / 0.32, s = Math.sin(Math.PI * q), r = Math.pow(1 - q, 3); sx = 1 + 0.10 * r - 0.06 * s; sy = 1 - 0.12 * r + 0.10 * s; ty = -0.09 * s; }
+        else { double u = (p - 0.46) / 0.54, d = Math.exp(-4 * u) * Math.cos(2.5 * Math.PI * u); sx = 1 + 0.08 * d; sy = 1 - 0.10 * d; }
+        return new float[] { (float) sx, (float) sy, (float) ty };
+    }
         private static float fillAt(float[] f, float t) {
             float p = Math.min(1, Math.max(0, (t - f[2]) / 0.9f)), q = p - 1;
             float e = 1 + 2.2f * q * q * q + 1.2f * q * q; // ease out with a small overshoot
@@ -384,6 +392,13 @@ public final class NativeUi {
                     float pp = (t - p0) / 0.25f;
                     if (pp < 1) { float s = 1 + 0.08f * (float) Math.sin(Math.PI * pp); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); }
                 }
+                else if (n.anim.equals("tryon") && n.k != null) {
+                    // A piece tried on (the builder's character): squash, hop, land and wobble about the feet, once per look, .75 s.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    float pp = (t - p0) / 0.75f;
+                    if (pp < 1) { float[] v = tryAt(pp); c.translate(0, v[2] * b.h); c.scale(v[0], v[1], x + b.w / 2, y + b.h); postInvalidateOnAnimation(); }
+                }
                 else if (n.anim.equals("fill") && n.k != null) {
                     // A progress fill grows to its width from where it last stood (0 the first time), with a little overshoot.
                     float[] f = FILLS.get(n.k);
@@ -393,7 +408,7 @@ public final class NativeUi {
                     if (b.w > 0) c.scale(Math.max(0.001f, w / b.w), 1, rtl ? x + b.w : x, y);
                 }
             }
-            boolean down = n == pressed;
+            boolean down = n == pressed && !holdsActor(n);
             if (n == boing) {
                 float bt = (AnimationUtils.currentAnimationTimeMillis() - boingT0) / 1000f;
                 if (bt < 0.7f) { float s = boingAt(bt); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); } else boing = null;
@@ -532,7 +547,7 @@ public final class NativeUi {
                         final String t = pressed.tap;
                         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
                         Box pb = find(root, box, pressed);
-                        if (pb != null && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) && (pb.w < 0.92f * box.w || pb.h < 72)) { boing = pressed; boingT0 = AnimationUtils.currentAnimationTimeMillis(); }
+                        if (pb != null && !holdsActor(pressed) && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) && (pb.w < 0.92f * box.w || pb.h < 72)) { boing = pressed; boingT0 = AnimationUtils.currentAnimationTimeMillis(); }
                         postDelayed(() -> on.tap(t, false), 70); // the piece is seen rising again first
                     }
                     pressed = null; invalidate();
@@ -544,6 +559,9 @@ public final class NativeUi {
         }
     }
 
+    /** A box holding a character (its slot) never sinks or springs when pressed: the character, drawn by the stage over
+     *  it, would stay put while the box moved (Marwan 2026-12-05, the streak card). */
+    static boolean holdsActor(N n) { if (n == null) return false; if (n.t == 'a') return true; if (n.kids != null) for (N k : n.kids) if (holdsActor(k)) return true; return false; }
     static Bitmap decode(String b64) {
         try { byte[] b = Base64.decode(b64, Base64.DEFAULT); return BitmapFactory.decodeByteArray(b, 0, b.length); } catch (Exception e) { return null; }
     }

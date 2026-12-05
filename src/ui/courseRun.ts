@@ -15,7 +15,7 @@ import { displayWords, parseSpans } from '../engine/words';
 import { uiRef } from '../i18n';
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, hookCard, useCard, whyOf } from './courseCards';
+import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -163,6 +163,8 @@ function noteSkill(c: string, acc: number) {
   try { localStorage.setItem('courseSkill', JSON.stringify(all)); } catch { /* private mode */ }
 }
 export const HARD_LIGHT = 2;
+/** A lesson's time as a clock (2:44): short enough for its tile in every language. */
+const clock = (ms: number) => { const t = Math.max(1, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 /** How many rounds further a level's questions start (levels 1–5). */
 const LEVEL_UP = [0, 1, 1, 2, 3];
 const coinOf = (n: number, i: number) => Math.min(COINS - 1, Math.floor((i * COINS) / n));
@@ -194,19 +196,25 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
   const weak = weakOf(c, u).filter((i) => i < n && !fresh.includes(i));
   const out: Card[] = [];
   fresh.forEach((i, k) => {
+    // Teach, then ask about it straight away (cards marked inl stay where they are); never a guess before teaching.
     const cs = cardsFor(it, i, 0, rnd);
-    const hook = k === 0 ? hookCard(it, i, rnd) : null;
-    const use = k === 0 ? useCard(it, i) : null;
-    out.push(...(hook ? [hook] : []), ...cs.filter((x) => x.k === 'read'), ...why(shuffle(asksOf(cs, up ? cardsFor(it, i, up, rnd) : []), rnd).slice(0, 3)), ...(use ? [use] : []));
+    const taught = cs.filter((x) => x.k === 'read' || x.inl);
+    const rest = cs.filter((x) => !x.inl);
+    out.push(...why(taught), ...why(shuffle(asksOf(rest, up ? cardsFor(it, i, up, rnd) : []), rnd).slice(0, 4)));
   });
   // A long hadith's next part (and then the whole of it) comes back as a read card in the lessons after it was met.
   const reads = met.flatMap((x) => cardsFor(it, x.i, x.age, rnd).filter((y) => y.k === 'read'));
-  const metAsks = met.flatMap((x) => why(shuffle(mark(hard(x.age), cardsFor(it, x.i, hard(x.age), rnd)).filter((y) => y.k !== 'read'), rnd).slice(0, 2)));
+  const metAsks = met.flatMap((x) => why(shuffle(mark(hard(x.age), cardsFor(it, x.i, hard(x.age), rnd)).filter((y) => y.k !== 'read'), rnd).slice(0, Math.max(2, Math.ceil(8 / met.length)))));
   const back = [...weak, ...shuffle(before, rnd)].filter((v, k, a) => a.indexOf(v) === k && !met.some((x) => x.i === v)).slice(0, 6);
   const backAsks = back.flatMap((i) => why(mark(hard(Math.max(1, round)), cardsFor(it, i, hard(Math.max(1, round)), rnd)).filter((x) => x.k !== 'read').slice(0, 1)));
   const asked = out.filter((x) => x.k !== 'read' && !x.hook).length;
-  const review = shuffle([...metAsks, ...backAsks], rnd).slice(0, Math.max(4, 10 + up - asked));
-  return [...out, ...reads, ...review];
+  const review = shuffle([...metAsks, ...backAsks], rnd).slice(0, Math.max(4, 12 + up - asked));
+  // one question of each kind per item (fill-ins and tiles may repeat: each asks a different word)
+  const seen = new Set<string>();
+  return [...out, ...reads, ...review].filter((x) => {
+    if (x.k === 'read' || x.k === 'order' || x.prompt === ct('c.qFill')) return true;
+    const k = `${x.item}|${x.prompt}`; if (seen.has(k)) return false; seen.add(k); return true;
+  });
 }
 
 // ---------- the run ----------
@@ -251,12 +259,12 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     const first = cards.find((x) => x.item >= 0 && x.k !== 'read')?.item ?? -1;
     const sp = first >= 0 ? speakText(it, first) : null;
     if (sp) {
-      const at = cards.findIndex((x) => x.use !== undefined);
+      const at = (() => { let k = -1; cards.forEach((x, j) => { if (x.item === first && (x.k === 'read' || x.inl)) k = j; }); return k >= 0 ? k + 1 : -1; })();
       cards.splice(at >= 0 ? at : Math.min(cards.length, 5), 0, { k: 'read', key: 'speak', item: first, speak: sp.s, speakQ: sp.q,
         view: [{ t: 'kicker', s: ct('c.speakKicker') }, { t: 'coach', s: ct('c.speakQ') }] });
     }
   }
-  const usedOn = cards.find((x) => x.use !== undefined);
+  const usedOn = test ? undefined : cards.find((x) => x.k === 'read' && x.item >= 0 && x.key.startsWith('hadith:'));
   const qx = usedOn && it.kind === 'hadith' ? it.items[usedOn.item] : null;
   return { c, unitId, which, test, step, map, units, u, cards, seed, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined };
 }
@@ -304,7 +312,13 @@ export class LessonRun {
   /** the cast member keeping the learner company this lesson */
   cast: CastId = 'huda';
   private endDone: (() => void) | null = null;
-  endGo() { const f = this.endDone; this.endDone = null; f?.(); }
+  /** 0: the stats; 1: what goes with it (Try it today, the league), on a screen of its own so neither scrolls */
+  endPage = 0;
+  endGo() {
+    const e = this.end;
+    if (e && this.endPage === 0 && (e.quest || e.league || e.wquest)) { this.endPage = 1; this.emit(); return; }
+    const f = this.endDone; this.endDone = null; f?.();
+  }
   private showEnd(e: LessonEnd) { this.end = e; this.emit(); return new Promise<void>((r) => { this.endDone = r; }); }
   /** 1 when the card just changed (a screen slides it in) */
   fresh = true;
@@ -530,7 +544,7 @@ export class LessonRun {
       const lvNow = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
       // Placement (Duolingo's): level after level until one is new to the learner; that one is where they start.
       const place = which === 'place';
-      await this.showEnd({ title: ct(pass ? 'c.testPass' : place ? 'c.placeHere' : 'c.testFail'), sub: place ? levelName(pass ? lvNow : Math.max(0, lvNow - 1)) : u.t ?? ct('c.checkpoint'), xp: pass ? 15 : 0, acc, time: spentLabel(ms), flawless: this.mistakes === 0, pass });
+      await this.showEnd({ title: ct(pass ? 'c.testPass' : place ? 'c.placeHere' : 'c.testFail'), sub: place ? levelName(pass ? lvNow : Math.max(0, lvNow - 1)) : u.t ?? ct('c.checkpoint'), xp: pass ? 15 : 0, acc, time: clock(ms), flawless: this.mistakes === 0, pass });
       this.done = true; this.emit();
       if (!pass) { this.back(); return; }
       if (pass) {
@@ -560,7 +574,7 @@ export class LessonRun {
     const xp = 15 + (flawless ? 10 : 0);
     const rk = await import('../together/ranks').then((m) => ({ l: m.leagueAfter(xp), q: m.lessonQuestAfter() })).catch(() => ({ l: null, q: null }));
     const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
-    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: spentLabel(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, quest: questToday()?.text, league, wquest: rk.q ?? undefined });
+    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, quest: questToday()?.text, league, wquest: rk.q ?? undefined });
     this.done = true; this.emit();
     addRound(c, unitId, step + 1);
     addLesson();
@@ -578,7 +592,7 @@ export class LessonRun {
     const { c, unitId, u, units, mode } = this.p;
     const legend = mode === 'legend', pass = !legend || this.mistakes <= 2, flawless = this.mistakes === 0;
     await this.showEnd({ title: ct(legend ? (pass ? 'c.legendWon' : 'c.legendLost') : 'c.practiceDone'), sub: legend ? unitTitle(u, units.indexOf(u)) : ct('c.practiceSub'),
-      xp: pass ? 15 + (flawless ? 10 : 0) : 0, acc, time: spentLabel(ms), flawless, pass, bonus: 0, legend });
+      xp: pass ? 15 + (flawless ? 10 : 0) : 0, acc, time: clock(ms), flawless, pass, bonus: 0, legend });
     this.done = true; this.emit();
     if (!pass) { this.back(); return; }
     addLesson();

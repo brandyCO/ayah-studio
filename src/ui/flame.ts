@@ -62,7 +62,9 @@ export function flame(tier: FlameTier, size = 140, still = false): HTMLElement {
   }
   const p = rewardPalette();
   const look: FireLook = { rim: p.n3, top: p.n2, bottom: p.n3, inTop: p.n1, inBottom: p.n2, core: '#ffffff' };
-  el.innerHTML = `<span class="fl-glow">${sv(`<ellipse cx="50" cy="94" rx="62" ry="58" fill="url(#${id}g)"/>`,
+  // A still flame (a picture: the phone's screens, widgets) has no glow behind it: drawn on a sky or a dark bar, the
+  // theme's deep glow read as a dark smudge (Marwan 2026-12-05: "the shadow of the streak icon looks cheap").
+  el.innerHTML = still ? '' : `<span class="fl-glow">${sv(`<ellipse cx="50" cy="94" rx="62" ry="58" fill="url(#${id}g)"/>`,
       `<radialGradient id="${id}g" cx="50%" cy="70%" r="55%"><stop offset="0" style="stop-color:var(--fl-glow)" stop-opacity=".6"/><stop offset=".45" style="stop-color:var(--fl-glow)" stop-opacity=".22"/><stop offset="1" style="stop-color:var(--fl-glow)" stop-opacity="0"/></radialGradient>`)}</span>
     <span class="fl-embers">${embers}</span>`;
   const body = document.createElement('span'); body.className = 'fl-body';

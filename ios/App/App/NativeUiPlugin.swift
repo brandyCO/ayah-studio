@@ -446,6 +446,24 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     an.timingFunction = CAMediaTimingFunction(name: .easeOut)
                     rl.add(an, forKey: "anim")
                 }
+            } else if a == "tryon", let k = n.k {
+                // A piece tried on (the builder's character): squash, hop, land and wobble about the feet, once per look, .75 s.
+                if !NativeUiPlugin.pops.contains(k) {
+                    if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
+                    NativeUiPlugin.pops.insert(k)
+                    let h = fr.height
+                    func at(_ p: Double) -> CATransform3D {
+                        var sx = 1.0, sy = 1.0, ty = 0.0
+                        if p < 0.14 { let q = p / 0.14; sx = 1 + 0.10 * q; sy = 1 - 0.12 * q }
+                        else if p < 0.46 { let q = (p - 0.14) / 0.32, s = sin(Double.pi * q), r = pow(1 - q, 3); sx = 1 + 0.10 * r - 0.06 * s; sy = 1 - 0.12 * r + 0.10 * s; ty = -0.09 * s }
+                        else { let u = (p - 0.46) / 0.54, d = exp(-4 * u) * cos(2.5 * Double.pi * u); sx = 1 + 0.08 * d; sy = 1 - 0.10 * d }
+                        return CATransform3DConcat(CATransform3DMakeScale(CGFloat(sx), CGFloat(sy), 1), CATransform3DMakeTranslation(0, h * CGFloat((1 - sy) / 2 + ty), 0))
+                    }
+                    let an = CAKeyframeAnimation(keyPath: "transform")
+                    let ts = (0...24).map { Double($0) / 24 }
+                    an.values = ts.map { NSValue(caTransform3D: at($0)) }; an.keyTimes = ts.map { NSNumber(value: $0) }; an.duration = 0.75
+                    rl.add(an, forKey: "anim")
+                }
             } else if a == "pulse" {
                 let an = CAKeyframeAnimation(keyPath: "transform.scale")
                 an.values = [1, 1.04, 1, 0.96, 1]; an.keyTimes = [0, 0.25, 0.5, 0.75, 1]; an.duration = 2.2; an.repeatCount = .infinity
@@ -560,6 +578,9 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         guard let L = L else { return }
         CATransaction.begin(); CATransaction.setAnimationDuration(on ? 0.06 : 0.12)
         let n = L.node
+        // A box holding a character (its slot) never sinks: the stage's character over it would stay put (the streak card).
+        func holds(_ m: UiN) -> Bool { m.t == "a" || m.kids.contains(where: holds) }
+        if holds(n) { CATransaction.commit(); return }
         if n.edgeC != nil { L.face.transform = on ? CATransform3DMakeTranslation(0, max(0, n.edgeH - 2), 0) : CATransform3DIdentity }
         else if let s = L.shade { s.isHidden = !on }
         else { L.face.transform = on ? CATransform3DMakeScale(0.96, 0.96, 1) : CATransform3DIdentity }

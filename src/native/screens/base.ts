@@ -96,6 +96,22 @@ export function drawn(key: string, make: () => HTMLElement | SVGElement, w: numb
     } catch { return ''; } finally { host.remove(); }
   })());
 }
+/** `drawn`, but never holding the screen back: '' at once while it is drawn, then every screen paints again with it
+ *  (Marwan 2026-12-05: screens blank for a second or two while their pictures were drawn). */
+const ready = new Map<string, string>();
+let artSoon = 0;
+export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+  const k0 = ready.get(key);
+  if (k0) return Promise.resolve(k0);
+  void drawn(key, make, w, h).then((k) => {
+    if (!k || ready.has(key)) return;
+    ready.set(key, k);
+    if (ready.size > 400) ready.delete(ready.keys().next().value as string);
+    clearTimeout(artSoon);
+    artSoon = window.setTimeout(() => window.dispatchEvent(new Event('kit-art')), 60);
+  });
+  return Promise.resolve('');
+}
 // A picture that never comes (a decode or the phone's answer lost) must never hold a whole screen back: after 5 s the
 // screen is laid out without it, and the next paint asks again.
 function remember(key: string, p0: Promise<string>) {
@@ -110,6 +126,13 @@ export const css = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseIn
 
 export const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 700, lh: Math.round(z * 1.3), ...o });
 export const img = (key: string, w: number, h = w, o: Partial<N> = {}): N | null => (key ? { t: 'i', img: key, w, h, ...o } : null);
+/** An avatar in its frame: the frame reaches past the disc (1.5× its size, as the web's `.dk` box), so the picture is
+ *  drawn that big and laid over the disc's box, never cut by it (Marwan 2026-12-05: "cut off by an invisible border"). */
+export const avDrawn = (key: string, make: () => HTMLElement | SVGElement, size: number) => drawn(`${key}:dk`, make, Math.round(size * 1.5), Math.round(size * 1.5));
+export const avImg = (key: string, size: number, o: Partial<N> = {}): N | null => {
+  const S = Math.round(size * 1.5), m = Math.round((S - size) / 2);
+  return key ? colN({ w: size, h: size, ...o }, { t: 'i', img: key, w: S, h: S, abs: [-m, null, null, -m] } as N) : null;
+};
 /** A card on the page's background. */
 export const card = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) =>
   colN({ bg: L.card, r: 20, p: [14, 14, 14, 14], gap: 10, bd: [1.5, L.line], edge: [3, L.line], ...o }, ...kids);
@@ -239,14 +262,16 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         if (!MOCK()) await uiFont().catch(() => {});
         const wt = new Taps(), wl = look();
         const wb = await build(wt, wl).catch(() => null);
-        // Kept for its first show (within 2 min, same look): the tap shows it at once; a fresh build follows.
+        // Kept for its first show (same look): the tap shows it at once; a fresh build follows.
         if (wb) warm = { t: wt, b: wb, at: Date.now(), dark: wl.dark };
         return;
       }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
-      const w0 = !shown && warm && Date.now() - warm.at < 120000 && warm.dark === L.dark ? warm : null;
+      // Shown at once from what was built ahead however long ago (a fresh build follows): a tab first opened after a few
+      // minutes was built from nothing again (Marwan 2026-12-05: "I don't want to wait 1 to 2 seconds even the first time").
+      const w0 = !shown && warm && warm.dark === L.dark ? warm : null;
       warm = null;
       const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
@@ -342,6 +367,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   window.addEventListener('kit-moment', onMoment);
   let timer = 0;
   const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void paint(), 60); };
+  events = [...events, 'kit-art'];
   for (const e of events) window.addEventListener(e, soon);
   const uncovered = () => { if (held) { held = false; soon(); } };
   window.addEventListener('kit-uncovered', uncovered);

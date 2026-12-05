@@ -5,7 +5,7 @@
 // it in the room behind, then Get it for Light.
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { Taps, alpha, chip, drawn, iconArt, iconBtn, img, tx, type Built, type Look } from './base';
+import { Taps, alpha, chip, css, drawn, iconArt, iconBtn, img, tx, type Built, type Look } from './base';
 import { safe } from '../nativeUi';
 import { cssBox, cssText, tok } from '../tokens';
 import '../../ui/room.css';
@@ -18,7 +18,6 @@ import { rt, type RankKey } from '../../i18n/ranks';
 import { nwt } from '../../i18n/news';
 import { mpt } from '../../i18n/mePages';
 import { haptic, toast } from '../../ui/dom';
-import { star } from '../../ui/lightChip';
 import { themeId } from '../../ui/theme';
 
 const RAR: Record<string, string> = { common: '#ff8c9bb0', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', prize: '#ffe6a100' };
@@ -51,7 +50,6 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
   const WALL = night ? '#ff3b3466' : '#fff3e2c7', FLOOR = night ? '#ff5b4a7a' : '#ffc99a6a', FLOOR2 = night ? '#ff463a62' : '#ffb5875a';
   const INK = night ? '#fff3eeff' : '#ff3b2a16';
   const backK = await iconArt('back', 26, '#ff3b2a16');
-  const starK = await drawn('sh-star', () => star(), 24, 24);
   const top = row({ p: [10 + safe().t, 12, 6, 12], gap: 8, bg: WALL },
     colN({ w: 40, h: 40, r: 20, bg: '#d9ffffff', edge: [3, '#2e000000'], al: 'c', jc: 'c', label: mpt('mp.back'),
       tap: tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/me'; }) }, img(backK, 26)),
@@ -60,43 +58,38 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
   const look = roomLook();
   const set = SLOTS.filter((s) => look[s]).length;
   const dockH = 10 + 78 + 4 + 10 + 48 + 12 + (probe.cups ? 26 : 0);
-  // While decorating, the room fits above the low sheet, so the piece tried on is seen in place.
-  const Hs = decorating ? Math.max(200, Math.round(innerHeight * 0.5 - safe().t - 56)) : Math.max(260, Math.round(innerHeight - safe().t - 56 - dockH - safe().b));
-  const sh = Math.round(Math.min(Hs, decorating ? W / 1.6 : W * 0.8)), sceneW = Math.round(sh * 1.6);
-  const roomW = Math.max(W, sceneW), off = Math.round((roomW - W) * 0.8);
+  // The room fills the screen above the dock (Marwan 2026-12-05: "inside a box", the window cut off): drawn at that
+  // height, wider than the phone, starting at the window and the character, swiped sideways to the shelves (as the
+  // web's room). The character is drawn into the picture, so it moves with the room. While decorating, the whole
+  // room shows above the low sheet, so the piece tried on is seen in place.
+  const Hs = decorating ? Math.round(W / 1.6) : Math.max(260, Math.round(innerHeight - safe().t - 56 - dockH - safe().b));
+  // The window and the character fit on the first screen (the scene's left 55 %); the wall carries on above it.
+  const sh = decorating ? Hs : Math.min(Hs, Math.round(W * 1.14)), sceneW = decorating ? W : Math.round(sh * 1.6);
   const sky = new Date().getHours();
   const best = Math.max(streak().best, streak().days);
-  const sig = JSON.stringify([roomLookShown(), sky, best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), set]);
+  const sig = JSON.stringify([roomLookShown(), sky, best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), set, probe.sit]);
   let parts: ReturnType<typeof roomPicture> = null;
-  // The scene itself is one picture, the part of it the web scrolls to; the wall above it (its stripes and the darker
-  // band at the top) is laid out here, as `.rm-room`'s backgrounds draw it.
-  const roomK = await drawn(`roomfull:${W}:${sh}:${sig}`, () => {
-    parts = roomPicture(sceneW);
-    const win = document.createElement('div');
-    win.style.cssText = `width:${W}px;height:${sh}px;overflow:hidden;position:relative`;
-    if (parts) { parts.scene.style.marginInlineStart = `${Math.round((roomW - sceneW) / 2) - off}px`; parts.scene.style.height = `${sh}px`; win.append(parts.scene); }
-    return win;
-  }, W, sh);
+  const roomK = await drawn(`roomfull4:${Hs}:${sceneW}:${sh}:${sig}`, () => {
+    parts = roomPicture(sceneW, undefined, true);
+    if (!parts) return document.createElement('div');
+    parts.scene.querySelector('.rm-vig')?.remove(); // no dark edges: the room runs on into the wall above it
+    Object.assign(parts.scene.style, { height: `${sh}px`, borderRadius: '0', boxShadow: 'none', aspectRatio: 'auto', position: 'absolute', left: '0', bottom: '0' });
+    // The wall above the scene, its stripes carried on up to the top bar (the plain wall only).
+    const box = document.createElement('div');
+    box.style.cssText = `position:relative;width:${sceneW}px;height:${Hs}px;background:${css(WALL)};overflow:hidden`;
+    if (!look.wall) for (let i = 0; i < 4; i++) {
+      const st = document.createElement('i');
+      st.style.cssText = `position:absolute;top:0;bottom:0;left:${Math.round(sceneW * (i * 0.25 + 0.1094))}px;width:${Math.round(sceneW * 0.0312)}px;background:${css(night ? '#732e2852' : '#73e6cfac')}`;
+      box.append(st);
+    }
+    box.append(parts.scene);
+    return box;
+  }, sceneW, Hs);
   parts ??= roomPicture(sceneW);
   const p = parts ?? probe;
-  const sitW = Math.round(sceneW * 0.23), sitH = Math.round(sitW * 1.31);
-  const x0 = Math.round((roomW - sceneW) / 2 + sceneW * 0.29 - off);
-  const WALL2 = night ? '#732e2852' : '#73e6cfac';
-  const stripes: N[] = [];
-  for (let i = 0; i < 4; i++) {
-    const x = Math.round((roomW - sceneW) / 2 + sceneW * (i * 0.25 + 0.1094) - off), w = Math.round(sceneW * 0.0312);
-    if (x + w > 0 && x < W) stripes.push(colN({ abs: [0, null, 0, x], w, bg: WALL2 }));
-  }
-  const room = colN({ w: W, h: Hs, self: 'c', rtl: false, clip: true, bg: WALL },
-    ...stripes,
-    colN({ abs: [0, 0, null, 0], h: 10, bg: night ? '#ff2e2852' : '#ffe6cfac' }),
-    colN({ abs: [null, null, 0, 0], w: W, h: sh }, img(roomK, W, sh)),
-    colN({ abs: [null, null, Math.round(sh * 0.15), x0], w: sitW, h: sitH, tap: tp.on(() => haptic(6)) }, tp.actor('rm-me', p.sit, sitW, sitH)),
-    // A bare room: an invitation on the empty wall above the scene, the shop one tap away.
-    !decorating && set <= 2 && Hs - sh > 90 ? row({ abs: [Math.max(16, Math.round((Hs - sh) / 2) - 34), 16, null, 16], gap: 12, al: 'c', p: [12, 12, 12, 14], r: 18, bg: '#f2fffff8', edge: [4, '#38000000'],
-      tap: tp.on(() => openPlace(undefined, repaint)), label: rt('rs.title') },
-      img(starK, 24), tx(rt('rs.title'), 16, '#ff3b2a16', { wt: 900, grow: 1 }),
-      colN({ p: [8, 14, 8, 14], r: 99, fit: true, bg: '#ff58cc02', edge: [3, '#ff3f9a00'] }, tx(rt('rs.shop'), 14, '#ffffffff', { wt: 900 }))) : null);
+  const room = sceneW > W
+    ? row({ id: 'hs:rm-room', hs: true, w: W, h: Hs, self: 'c', rtl: false, bg: WALL, al: 'e' } as Partial<N>, img(roomK, sceneW, Hs))
+    : colN({ w: W, h: Hs, self: 'c', rtl: false, bg: WALL }, img(roomK, sceneW, Hs));
   // The dock: a tile per place (`.rm-slot-b`: cream, its piece, a + while empty), then Shop and the chips.
   const plusK = await drawn('rm-plus', () => { const e = document.createElement('b'); e.textContent = '+'; e.style.cssText = 'font:900 24px/1 var(--ui-round,system-ui);color:#b5875a'; return e; }, 24, 24);
   const slotBtns = await Promise.all(SLOTS.map(async (s) => colN({ k: s, w: 64, al: 'c', gap: 2, p: [6, 2, 5, 2], r: 16, bg: '#fffff8ec', edge: [4, '#38000000'],
@@ -172,10 +165,13 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
         : away ? tx(n === 1 ? rt('rs.limNext') : rt('rs.limBack', { n }), 10.5, L.muted, { wt: 800, ta: 'c' })
           : tx(`✦ ${it.price}${it.limited ? ` · ${rt('rs.limNow')}` : ''}`, 12, L.text, { wt: 900, ta: 'c' });
       const rc = it ? RAR[it.r] ?? RAR.common : L.line;
-      return colN({ grow: 1, al: 'c', gap: 4, p: [8, 4, 8, 4], r: 16, bg: on || tryingThis ? alpha(L.accent, 0.12) : L.card,
-        bd: [on || tryingThis ? 2.5 : 1.5, on || tryingThis ? L.accent : it && it.r !== 'common' ? rc : L.line], edge: [3, L.line],
+      // Picked = gold, tried on = green, with a tick: never purple, the colour of Epic pieces (Marwan 2026-12-05).
+      const mark = on ? '#ffffc533' : tryingThis ? '#ff58cc02' : '';
+      return colN({ grow: 1, al: 'c', gap: 4, p: [8, 4, 8, 4], r: 16, bg: mark ? alpha(mark, 0.14) : L.card,
+        bd: [mark ? 3 : 1.5, mark || (it && it.r !== 'common' ? rc : L.line)], edge: [3, mark || L.line],
         tap: tp.on(() => (own ? put(id) : tryOn(it!))), label: it ? name(it.id) : rt('rs.none') },
         it ? row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc }, tx(rt(`rs.r.${it.r}` as RankKey).toUpperCase(), 9, '#ffffffff', { wt: 900 })) : null,
+        mark ? colN({ abs: [-6, -6, null, null], w: 24, h: 24, r: 12, bg: mark, al: 'c', jc: 'c', bd: [2, '#ffffffff'] }, tx('✓', 13, '#ffffffff', { wt: 900, ln: 1 })) : null,
         colN({ op: own ? 1 : 0.75 }, img(await tilePic(slot, id, 64), 64)),
         tx(it ? name(it.id) : slot === 'rug' || slot === 'wall' || slot === 'floor' || slot === 'view' ? rt('rs.default') : rt('rs.none'), 12, L.text, { wt: 900, ta: 'c', ln: 2 }),
         foot);
@@ -188,7 +184,7 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
       grid.push(row({ gap: 8, al: 'x' }, ...part));
     }
     const away = trying && !!trying.limited && limitedNow(thisWeek()) !== `rm:${trying.id}`;
-    const tryBar = trying ? colN({ gap: 8, p: [10, 12, 10, 12], r: 16, bg: alpha(L.accent, 0.1), bd: [1.5, L.accent] },
+    const tryBar = trying ? colN({ gap: 8, p: [10, 12, 10, 12], r: 16, bg: alpha('#ff58cc02', 0.1), bd: [1.5, '#ff58cc02'] },
       tx(nwt('nw.trying', { name: name(trying.id) }), 14, L.text, { wt: 900 }),
       row({ gap: 8, wrap: true },
         trying.win ? tx(rt(`rs.win${trying.win}` as RankKey), 13, L.muted, { wt: 800 })

@@ -4,7 +4,7 @@
 import { colN, row, safe, type N } from '../nativeUi';
 import '../../ui/friends.css';
 import { cssBox } from '../tokens';
-import { Taps, alpha, bar, card, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, signInHero, type Built, type Look } from './base';
+import { Taps, alpha, bar, card, drawn, drawnLater, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, signInHero, type Built, type Look } from './base';
 import { SHOW, answerFriend, askFriend, followPlayer, myFlag, myShow, peekProfile, rankProfile, removeFriend, sendProfile, tierOf, unfollowPlayer, type Profile, type Row, type ShowKey } from '../../together/ranks';
 import { account } from '../../cloud/auth';
 import { BADGES, badgeStates } from '../../data/badges';
@@ -53,7 +53,7 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
     // Drawn in a box with room round it: a laurel or a jewelled frame reaches past the disc (it was cut square, Marwan 2026-12-05).
     drawn(`pav3:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}:${fig ?? ''}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 112, p.frame ?? 0, fig), 176, 176),
     // The page's own banner (`.fr-banner` with its khatam pattern) as a picture.
-    drawn(`fban:${tier}:${W}`, () => {
+    drawnLater(`fban:${tier}:${W}`, () => {
       const d = document.createElement('div'); d.className = 'fr-page fr-dc fr-inline'; d.style.cssText = `--tc:${tcHex};width:${W}px;height:150px;margin:0;padding:0;background:none;display:block;border-radius:0`;
       const b = document.createElement('div'); b.className = 'fr-banner'; b.style.cssText = 'height:150px;border-radius:0';
       const k = document.createElement('span'); k.className = 'fr-khatam'; b.append(k); d.append(b); return d;
@@ -144,29 +144,24 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
     const room = await import('../../ui/room');
     const visit = o.mine ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak };
     const W = Math.round(Math.min(innerWidth, 720) - 32 - 28), H = Math.round(W * 0.625);
-    let parts: ReturnType<typeof room.roomPicture> = null;
-    const rk = await drawn(`proom:${W}:${o.mine ? 'me' : pid}:${JSON.stringify([p.figure, p.room ?? null, p.badges?.top ?? [], new Date().getHours()])}`,
-      () => { parts = room.roomPicture(W, visit); return parts?.scene ?? document.createElement('div'); }, W, H);
-    parts ??= room.roomPicture(W, visit);
-    const pr = parts as ReturnType<typeof room.roomPicture>;
-    const sitW = Math.round(W * 0.23), sitH = Math.round(sitW * 1.31);
+    const rk = await drawnLater(`proom2:${W}:${o.mine ? 'me' : pid}:${JSON.stringify([p.figure, p.room ?? null, p.badges?.top ?? [], new Date().getHours()])}`,
+      () => room.roomPicture(W, visit, true)?.scene ?? document.createElement('div'), W, H);
     const open = tp.on(() => { if (o.mine) location.hash = '#/me/room'; else room.openVisit({ name: p.name, figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top }); });
-    if (rk) out.push(box({ k: 'room', p: [14, 14, 14, 14] }, h3(ft('fr.visit')),
-      colN({ w: W, h: H, r: 16, clip: true, rtl: false, tap: open, label: ft('fr.visit') }, img(rk, W, H),
-        pr ? colN({ abs: [null, null, Math.round(H * 0.15), Math.round(W * 0.29)], w: sitW, h: sitH }, tp.actor(`pr-room-${pid}`, pr.sit, sitW, sitH)) : null)));
+    out.push(box({ k: 'room', p: [14, 14, 14, 14] }, h3(ft('fr.visit')),
+      colN({ w: W, h: H, r: 16, clip: true, rtl: false, tap: open, label: ft('fr.visit'), bg: '#14ffffff' }, img(rk, W, H))));
   }
   // —— badges and trophies ——
   const defs = (p.badges?.top ?? []).map((id) => BADGES.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x);
   if (defs.length) {
     const { badgeArt } = await import('../../ui/badge');
-    const arts = await Promise.all(defs.slice(0, 8).map((d) => drawn(`bd:${d.tier}:${d.icon}:48`, () => badgeArt(d.tier, d.icon, true, 48), 48, 48)));
+    const arts = await Promise.all(defs.slice(0, 8).map((d) => drawnLater(`bd:${d.tier}:${d.icon}:48`, () => badgeArt(d.tier, d.icon, true, 48), 48, 48)));
     out.push(box({ k: 'badges' }, h3(ft('fr.badges') + (p.badges && p.badges.n > defs.length ? ` · ${ft('fr.badgesN', { n: p.badges.n })}` : '')),
-      row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 48, 48, { k: `b${i}` })))));
+      row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 48, 48, { k: `b${i}` }) ?? colN({ w: 48, h: 48, k: `b${i}` })))));
   }
   if (p.cups?.length) {
     const { trophy } = await import('../../ui/rankAvatars');
-    const arts = await Promise.all(p.cups.slice(0, 10).map((pl) => drawn(`cup:${pl}`, () => trophy(pl, 34) as unknown as HTMLElement, 34, 34)));
-    out.push(box({ k: 'cups' }, h3(ft('fr.trophies')), row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 34, 34, { k: `c${i}` })))));
+    const arts = await Promise.all(p.cups.slice(0, 10).map((pl) => drawnLater(`cup:${pl}`, () => trophy(pl, 34) as unknown as HTMLElement, 34, 34)));
+    out.push(box({ k: 'cups' }, h3(ft('fr.trophies')), row({ gap: 8, wrap: true }, ...arts.map((k, i) => img(k, 34, 34, { k: `c${i}` }) ?? colN({ w: 34, h: 34, k: `c${i}` })))));
   }
   // —— yours: what others see ——
   if (o.mine && !o.guest) {

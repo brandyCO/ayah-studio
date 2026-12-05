@@ -74,6 +74,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     } else if (!run.asking && waitEl) { waitEl.remove(); waitEl = null; }
   }
   // Lesson complete (Duolingo's end screen): the user's own character cheering, the title, three tiles, Continue.
+  let page2: (() => void) | null = null;
   function showEnd() {
     endShown = true;
     top.hidden = true;
@@ -84,7 +85,8 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       h('h2', { class: 'cl-end-t' }, e.title), h('p', { class: 'cl-end-s' }, e.sub),
       h('div', { class: 'cl-tiles' }, tile('xp', ct('c.xp'), `+${e.xp}`), tile('time', t('morning.time'), e.time),
         tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`)),
-      e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : '',
+      e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : ''));
+    page2 = () => stage.replaceChildren(h('section', { class: 'cl-end cl-end2' },
       e.quest ? h('div', { class: 'cl-quest' }, h('b', {}, ct('c.quest')), h('p', {}, e.quest)) : '',
       e.league || e.wquest ? h('div', { class: 'cl-league' }, e.league ? h('b', {}, e.league) : '',
         e.wquest ? h('p', {}, `${ct('c.weekQuest')} · ${e.wquest.done}/${e.wquest.target}`) : '',
@@ -92,7 +94,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     if (e.legend) stage.firstElementChild?.classList.add('legend');
     // the numbers count up as each tile lands
     stage.querySelectorAll<HTMLElement>('.cl-tile span').forEach((el, k) => countUp(el, 300 + k * 120));
-    foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', onclick: () => run.endGo() }, ct('c.continue')));
+    foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', onclick: () => { run.endGo(); if (run.endPage === 1 && page2) { page2(); page2 = null; } } }, ct('c.continue')));
     void import('./actor').then(({ actor }) => { const a = actor('cl-end-a'); if (a) { me.append(a.el); if (e.pass) setTimeout(() => a.cheer(2400), 250); } });
   }
 

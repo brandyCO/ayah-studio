@@ -7,10 +7,10 @@ import { colN, row, safe, txt, type N } from '../nativeUi';
 import '../../ui/ranks.css';
 import { nativeSheet } from '../kit';
 import { cssBox, cssText, tok } from '../tokens';
-import { meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
+import { avDrawn, avImg, meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import {
   LEAGUE, METRICS, POINTS, createChallenge, boardGoal, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankHall, setBoardGoal, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
-  rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
+  peekKept, rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
 } from '../../together/ranks';
 import { account, onAccount } from '../../cloud/auth';
 import { unreadCount } from '../../data/notifs';
@@ -33,6 +33,12 @@ const RAYS = Array.from({ length: 20 }, (_, i) => { const a = (i * 18 - 90) * Ma
   return `M300 300L${(300 + 460 * Math.cos(a)).toFixed(1)} ${(300 + 460 * Math.sin(a)).toFixed(1)}L${(300 + 460 * Math.cos(b)).toFixed(1)} ${(300 + 460 * Math.sin(b)).toFixed(1)}Z`; }).join('');
 const darker = (c: string, k = 0.72) => `#ff${[3, 5, 7].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;
 const num = (n: number) => n.toLocaleString();
+/** A score as 950, 8.4k, 12k, 1.2M (Marwan 2026-12-05: "instead of thousand put k and instead of million put M"). */
+const short = (n: number) => {
+  const a = Math.abs(n);
+  const f = (v: number, u: string) => `${(v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString()}${u}`;
+  return a < 1000 ? n.toLocaleString() : a < 1e6 ? f(n / 1e3, 'k') : f(n / 1e6, 'M');
+};
 const tierName = (n: number) => rt(`rk.tier.${tierOf(n)}` as RankKey);
 
 /** Pictures the app draws once per key: avatars, flags, the league's emblem, the XP mark. */
@@ -40,7 +46,7 @@ async function avK(r: { private?: boolean; blocked?: boolean; avatar?: number | 
   const { avatar } = await import('../../ui/rankAvatars');
   const hide = r.private || r.blocked;
   const fig = withFig && !hide ? r.figure ?? '' : '';
-  return drawn(`rav:${hide ? 'x' : `${r.avatar ?? 0}:${r.frame ?? 0}:${fig}`}:${r.tier ?? 0}:${size}`, () => avatar(hide ? null : r.avatar ?? 0, r.tier ?? 0, size, r.frame ?? 0, fig || null), size, size);
+  return avDrawn(`rav:${hide ? 'x' : `${r.avatar ?? 0}:${r.frame ?? 0}:${fig}`}:${r.tier ?? 0}:${size}`, () => avatar(hide ? null : r.avatar ?? 0, r.tier ?? 0, size, r.frame ?? 0, fig || null), size);
 }
 const flagK = (code: string) => imageArt(`flags/${code.toLowerCase()}.svg`, 16, 12);
 const ptsK = () => import('../../ui/ranks').then((m) => drawn('rk:pts', () => m.ptsIcon() as unknown as HTMLElement, 20, 20));
@@ -120,7 +126,7 @@ export function mount(root: HTMLElement): () => void {
       // As `.rk-pod-who` (118 px, #1 136) with its figure 84 % / 94 % wide (≤ 104 / 116); in the hero 84 / 96, ≤ 70 / 80.
       const hh = inHero ? (place === 1 ? 96 : 84) : place === 1 ? 136 : 118, w = inHero ? (place === 1 ? 80 : 70) : place === 1 ? 116 : 100, s = inHero ? (place === 1 ? 52 : 44) : place === 1 ? 64 : 54;
       const who: N = code ? tp.actor(`pod${place}`, code, w, hh, { self: 'c' })
-        : colN({ h: hh, al: 'c', jc: 'e', self: 'c' }, img(await avK(r, s, false), s, s, { anim: 'bob' }));
+        : colN({ h: hh, al: 'c', jc: 'e', self: 'c' }, avImg(await avK(r, s, false), s, { anim: 'bob' }));
       const [c1, c2, hgt] = STEP[place - 1];
       return colN({ grow: place === 1 ? 1.15 : 1, al: 'x', gap: 4, self: 'e', tap: sample ? undefined : tp.on(() => openPlayer(r)), label: r.name ?? rt('rk.private') },
         who,
@@ -128,7 +134,7 @@ export function mount(root: HTMLElement): () => void {
           : tx(r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), inHero ? 12 : 13, '#ffffffff', { wt: 800, ln: 1, ta: 'c' }),
         colN({ h: inHero ? [56, 46, 42][place - 1] : hgt, al: 'c', p: [inHero ? 4 : 8, 0, 0, 0], r: inHero ? [10, 10, 0, 0] : [14, 14, 0, 0], g: { a: 180, s: [[0, c1], [1, c2]] }, bd: r.me ? [3, '#ffffffff'] : undefined },
           tx(String(place), inHero ? 20 : 30, '#ff2a1c00', { wt: 900 }),
-          row({ gap: 3, fit: true }, img(xK, inHero ? 12 : 14), tx(num(r.score), inHero ? 11 : 12, '#cc2a1c00', { wt: 800 }))));
+          row({ gap: 3, fit: true }, img(xK, inHero ? 12 : 14), tx(short(r.score), inHero ? 11 : 12, '#cc2a1c00', { wt: 800 }))));
     })));
   }
 
@@ -140,7 +146,7 @@ export function mount(root: HTMLElement): () => void {
     const prize = async (id: string | null | undefined) => !id ? null : img(await drawn(`rk:wp:${id}:${st.tier}:${st.avatar}:${st.figure ?? ''}`, () => (id.startsWith('av:')
       ? avatar(Number(id.slice(3)), st.tier, 30) : avatar(st.private ? 0 : st.avatar, st.tier, 30, Number(id.slice(3)), st.figure)) as unknown as HTMLElement, 30, 30), 30, 30);
     const rv = st.rival;
-    const rivalLine = rv ? row({ gap: 6, al: 'c' }, img(await avK(rv, 20, false), 20, 20),
+    const rivalLine = rv ? row({ gap: 6, al: 'c' }, avImg(await avK(rv, 20, false), 20),
       tx(rv.gap > 0 ? rt('rk.rivalShort', { name: rv.name ?? rt('rk.private'), n: num(rv.gap), pages: Math.max(1, Math.ceil((rv.gap + 1) / POINTS.page)) })
         : rt('rk.rivalTie', { name: rv.name ?? rt('rk.private') }), 13, L.muted, { wt: 500, ln: 1, grow: 1 })) : null;
     const [p1, p2] = await Promise.all([prize(weekPrize(st.weekStart, 1)), prize(weekPrize(st.weekStart, 2))]);
@@ -177,7 +183,7 @@ export function mount(root: HTMLElement): () => void {
     }
     const rv = d.rival;
     const disc = await avK({ ...rv, me: false } as unknown as Row, 26);
-    return row(box, img(disc, 26, 26),
+    return row(box, avImg(disc, 26),
       tx(c('du.vs').toUpperCase(), 13, '#ffffd36b', { wt: 800, ls: 0.06 }),
       tx(`${rv.private ? '…' : rv.name ?? '…'} · ${num(d.me)}–${num(d.them)}`, 13, '#ffffffff', { wt: 800, ln: 1 }));
   }
@@ -240,18 +246,19 @@ export function mount(root: HTMLElement): () => void {
     medal ? colN({ w: i === 0 ? 32 : 28, h: i === 0 ? 32 : 28, r: 16, al: 'c', jc: 'c', g: { a: 160, s: [[0, mix(mc, '#ffffffff', 0.55)], [0.6, mc], [1, mix(mc, '#ff000000', 0.7)]] } },
       tx(String(i + 1), i === 0 ? 16 : 15, '#ffffffff', { wt: 700 }))
       : tx(String(i + 1), 15, top10 ? L.accent : L.muted, { wt: 700, w: 26, ta: 'c' }),
-    img(await avK(r, 34), 34, 34),
+    avImg(await avK(r, 34), 34),
     colN({ grow: 1, gap: 2 },
       row({ gap: 5 }, fl ? img(fl, 16, 12) : null,
-        tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 600, ln: 1 }),
+        // The name gives way (…) so the pills and the score always keep their room (Marwan 2026-12-05).
+        tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 600, ln: 1, grow: 1 }),
         r.me ? colN({ p: [1, 6, 1, 6], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 900 })) : null,
         lv ? colN({ p: [1, 6, 1, 6], r: 8, bg: VIOLET, fit: true }, tx(`Lv ${lv}`, 11, '#ffffffff', { wt: 900 })) : null,
         r.lamp ? img(await import('../../ui/lampPill').then((m) => drawn(`rk:lamp${r.lamp}`, () => m.lampPill(r.lamp) as unknown as HTMLElement, 16, 16)), 16, 16) : null,
-        r.move ? tx(`${r.move > 0 ? '▲' : '▼'}${Math.abs(r.move)}`, 12, r.move > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null,
-        o.tier && r.tier !== undefined ? tx(` · ${tierName(r.tier)}`, tok('fs-xs', 'n') || 13, L.muted, { wt: 400, ln: 1, grow: 1 }) : null),
+        r.move ? tx(`${r.move > 0 ? '▲' : '▼'}${Math.abs(r.move)}`, 12, r.move > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null),
+      o.tier && r.tier !== undefined ? tx(tierName(r.tier), tok('fs-2xs', 'n') || 12, L.muted, { wt: 600, ln: 1 }) : null,
       note ? tx(note, tok('fs-2xs', 'n') || 12, L.accent, { wt: 500, ln: 1 }) : null),
     up || down ? tx(up ? '▲' : '▼', 13, up ? L.accent : '#ffc0563a', { wt: 900 }) : null,
-    row({ gap: 3, fit: true, al: 'c' }, (o.m ?? 'all') === 'all' ? img(xK, 16) : null, tx(num(r.score), i === 0 && medal ? 18 : 16, medal ? mix(medal, L.dark ? '#ffffffff' : L.text, L.dark ? 0.75 : 0.7) : up ? L.accent : L.text, { wt: 700 }),
+    row({ gap: 3, fit: true, al: 'c' }, (o.m ?? 'all') === 'all' ? img(xK, 16) : null, tx(short(r.score), i === 0 && medal ? 18 : 16, medal ? mix(medal, L.dark ? '#ffffffff' : L.text, L.dark ? 0.75 : 0.7) : up ? L.accent : L.text, { wt: 700 }),
       o.m === 'listen' ? tx(` ${rt('rk.min')}`, tok('fs-2xs', 'n') || 12, L.muted, { wt: 400 }) : null));
   }
 
@@ -289,9 +296,10 @@ export function mount(root: HTMLElement): () => void {
     const out: N[] = [];
     if (sub === 'list') out.push(metricsN(tp, L, () => { global = null; }));
     if (metric === 'all' || sub !== 'list') out.push(await switchesN(tp, L));
+    hallD ??= peekKept('hall'); boards ??= peekKept('boards');
     if (sub === 'hall') { out.push(...(hallD ? await hallKids(tp, L, hallD) : skel(L, 6))); return out; }
     if (sub === 'boards') { out.push(...(boards ? await boardsKids(tp, L, boards) : skel(L, 3))); return out; }
-    const rows = global;
+    const rows = global ?? gKept.get(gKey()) ?? peekKept<Row[]>(`global:${metric === 'all' && allTime}:${metric}`);
     if (!rows) { out.push(...skel(L, 8)); return out; }
     if (!rows.length) {
       const trK = await iconArt('trophy', 40, '#ffffffff');
@@ -317,7 +325,7 @@ export function mount(root: HTMLElement): () => void {
     const face = async (r: Row, sub2: string, i?: number) => row({ k: `h${i ?? 'w'}:${r.pid}:${sub2}`, gap: 10, p: [8, 10, 8, 10], r: tok('r-m', 'n') || 14,
       bg: r.me ? mix(L.accent, L.card, 0.1) : L.card, bd: [1, r.me ? L.accent : L.line], tap: tp.on(() => openPlayer(r)), label: r.name ?? rt('rk.private') },
       i !== undefined ? tx(String(i + 1), 15, i < 3 ? MEDAL[i] : L.muted, { wt: 700, w: 26, ta: 'c' }) : colN({ w: 26, al: 'c' }, img(cupK, 24, 24)),
-      img(await avK(r, 34), 34, 34),
+      avImg(await avK(r, 34), 34),
       colN({ grow: 1, gap: 1 },
         row({ gap: 5 }, tx(r.name ?? rt('rk.private'), 16, r.private ? L.muted : L.text, { wt: 600, ln: 1 }),
           r.me ? colN({ p: [1, 6, 1, 6], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 800 })) : null),
@@ -420,7 +428,7 @@ export function mount(root: HTMLElement): () => void {
         const fl = f.streak ? await drawn(`rk:fl:${f.meToday && f.themToday ? 2 : 1}`, () => flame(f.meToday && f.themToday ? 2 : 1, 12, true) as unknown as HTMLElement, 12, 14) : '';
         return colN({ k: `pk:${f.pid}`, w: 84, al: 'c', gap: 4, p: [10, 4, 8, 4], r: 18, bg: L.card, edge: [3, alpha(L.text, 0.1)],
           tap: tp.on(() => f.pid && m.openChallengePicker({ pid: f.pid, name }, () => void load(true))), label: `${clt!('cl.challenge')} ${name}` },
-          colN({ w: 52, h: 52 }, img(await avK(f, 52), 52, 52),
+          colN({ w: 52, h: 52 }, avImg(await avK(f, 52), 52),
             colN({ abs: [null, -6, -4, null], w: 24, h: 24, r: 12, bg: VIOLET, bd: [2, L.card], al: 'c', jc: 'c' }, img(swK, 14))),
           tx(name, 13, L.text, { wt: 800, ln: 1, ta: 'c' }),
           f.streak ? row({ gap: 2, al: 'c', fit: true }, fl ? img(fl, 12, 14) : null, tx(String(f.streak), 12, '#ffd98500', { wt: 900 })) : null);
@@ -445,7 +453,7 @@ export function mount(root: HTMLElement): () => void {
       const swK = await iconArt('swords', 22, '#ffffffff');
       out.push(colN({ k: 'ch0', gap: 12, al: 'c', p: [18, 16, 18, 16], r: 22, edge: [5, alpha(VIOLET, 0.35)],
         g: { a: 160, s: [[0, mix(L.card, VIOLET, 0.92)], [1, mix(L.card, VIOLET, 0.8)]] } },
-        row({ gap: 14, al: 'c', jc: 'c', w: innerWidth - 64 }, img(await avK(status ?? {}, 64), 64, 64),
+        row({ gap: 14, al: 'c', jc: 'c', w: innerWidth - 64 }, avImg(await avK(status ?? {}, 64), 64),
           colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', bg: VIOLET, edge: [3, '#40000000'], anim: 'pulse' }, img(swK, 22)),
           colN({ w: 64, h: 64, r: 32, al: 'c', jc: 'c', bg: alpha(L.text, 0.08), bd: [2, alpha(VIOLET, 0.4)] }, tx('?', 28, VIOLET, { wt: 900 }))),
         tx(rt('rk.chNone'), 15, L.text, { wt: 600, ta: 'c', lh: 22 }),
@@ -456,7 +464,7 @@ export function mount(root: HTMLElement): () => void {
       if (c.waiting) {
         const bb = cssBox('primary brand-btn'), bt = cssText('primary brand-btn');
         out.push(meCard(L, { k: `w:${c.id}`, gap: 10 },
-          row({ gap: 8, al: 'c' }, img(await avK(status ?? {}, 40), 40, 40), tx(rt('rk.chVs'), 14, L.muted, { wt: 900 }),
+          row({ gap: 8, al: 'c' }, avImg(await avK(status ?? {}, 40), 40), tx(rt('rk.chVs'), 14, L.muted, { wt: 900 }),
             colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: alpha(L.text, 0.08) }, tx('?', 18, L.muted, { wt: 900 }))),
           tx(rt('rk.chWaiting'), 14, L.text, { wt: 500 }),
           row({ gap: 8, al: 'c' },
@@ -521,11 +529,18 @@ export function mount(root: HTMLElement): () => void {
     }));
   }
 
-  let loading = false, played = false;
+  let loading = false, played = false, again = false, warmed = false;
   let offline = false;
+  // Each list kept as it was last seen (this week / all time per measure), shown at once when switching back
+  // (Marwan 2026-12-05: "1.5 to 2 seconds for a tab inside the main tab").
+  const gKept = new Map<string, Row[]>();
+  const gKey = () => `${metric === 'all' && allTime ? 'all' : 'wk'}:${metric}`;
   async function load(fresh: boolean) {
-    if (loading || !account()) { scr.paint(); return; }
+    // A switch while a load runs is loaded right after it (it used to wait for the next poll behind a skeleton).
+    if (loading) { again = true; if (view === 'global' && !global) global = gKept.get(gKey()) ?? null; scr.paint(); return; }
+    if (!account()) { scr.paint(); return; }
     loading = true;
+    if (view === 'global' && !global) global = gKept.get(gKey()) ?? null;
     offline = false;
     const miss = <T,>(v: T | null) => { if (v == null) offline = true; return v; };
     try {
@@ -542,13 +557,21 @@ export function mount(root: HTMLElement): () => void {
       } else if (view === 'global' && sub === 'boards') {
         boards = await myBoards(fresh).catch(() => boards ?? []);
       } else if (view === 'global') {
-        global = await rankGlobal(metric === 'all' && allTime, metric, fresh).then((g) => Array.isArray(g) ? g : miss(global)).catch(() => miss(global));
+        const key = gKey();
+        const g = await rankGlobal(metric === 'all' && allTime, metric, fresh).then((g) => Array.isArray(g) ? g : miss(global)).catch(() => miss(global));
+        if (g) gKept.set(key, g);
+        if (key === gKey()) global = g;
       } else {
         const [a, b, m, c] = await Promise.all([myChallenges(fresh).catch(() => miss(chs) ?? []), myFriends(fresh).catch(() => friends), import('../../ui/challenges'), import('../../i18n/challenges')]);
         chs = a; friends = b; cl = m; clt = c.clt;
       }
     } finally { loading = false; }
     scr.paint();
+    if (again) { again = false; void load(false); return; }
+    // The other tabs' lists fetched quietly once, so a first switch has something to show at once.
+    if (!warmed) { warmed = true; void Promise.all([rankHall(false).then((h) => { hallD ??= h; }), myBoards(false).then((b) => { boards ??= b; }),
+      rankGlobal(true, 'all', false).then((g) => { if (Array.isArray(g)) gKept.set('all:all', g); }),
+      rankGlobal(false, 'all', false).then((g) => { if (Array.isArray(g)) gKept.set('wk:all', g); })].map((p) => p.catch(() => {}))); }
     if (status && fresh) void import('../../ui/levelUp').then((m) => m.maybeLevelUp(status!.total));
     if (!played && status && league && fresh) { played = true; void moments(status, league); }
   }

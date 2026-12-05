@@ -404,6 +404,9 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
     row({ wrap: true, gap: 8 }, ...minePics.map((k, i) => colN({ w: 64, h: 64, r: 14, al: 'c', jc: 'c', bg: L.soft, k: mine[i] }, img(k, 56))))) : null;
   // The wardrobe itself: the character stands between its open cedar doors on a rail of hangers, one chunky button.
   const code = myFigureCode();
+  // The character standing in the wardrobe as a picture of its own (a moving one was cut by the wardrobe's box and
+  // came in late, Marwan 2026-12-05).
+  const fg = code ? await import('../../ui/figure').then((m) => { const g = m.parse(code); return g ? drawn(`wd-me:${code}`, () => { const e = document.createElement('span'); e.style.cssText = 'display:block;width:120px;height:156px'; e.innerHTML = m.figureSvg(g, { still: true }); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%;display:block'); return e; }, 120, 156) : ''; }) : '';
   const wood = (a: string, b: string): Partial<N> => ({ g: { a: 90, s: [[0, a], [0.5, b], [1, a]] } });
   const door = (left: boolean) => colN({ abs: [10, left ? null : 6, 10, left ? 6 : null], w: 44, r: 8, ...wood('#ff6b4423', '#ff8a5a30'), edge: [3, '#ff3f2612'], al: left ? 'e' : 's', jc: 'c', p: [0, 6, 0, 6] },
     colN({ w: 6, h: 6, r: 3, bg: '#ffffd76a' }));
@@ -414,7 +417,7 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
       colN({ abs: [10, 56, 10, 56], r: 10, g: { a: 180, s: [[0, '#fff3e2c7'], [1, '#ffe2c79c']] } }),
       colN({ abs: [16, 56, null, 56], h: 4, r: 2, bg: '#ffb8860b' }),
       ...hangers,
-      code ? row({ abs: [null, 0, 6, 0], jc: 'c' }, colN({ w: 120, h: 156 }, tp.actor('wd-me', code, 120, 156))) : null,
+      fg ? row({ abs: [null, 0, 6, 0], jc: 'c' }, img(fg, 120, 156)) : null,
       door(true), door(false)),
     tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22, ta: 'c' }),
     colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', tap: dress, label: mpt('mp.wardrobeGo') },

@@ -2,7 +2,7 @@
 // goal, and behind it today's photo paints in a stroke per count. Built from the journey's counts and drawn by the kit;
 // the strokes are the web picture's own (tasbihPicture.ts, painted on a small canvas off screen) sent as a picture.
 import { colN, row, safe, type N } from '../nativeUi';
-import { alpha, coverKit, drawn, iconArt, img, surface, svgArt, tx, ui, type Look, type Taps } from './base';
+import { alpha, coverKit, drawn, drawnLater, iconArt, mix, img, surface, svgArt, tx, ui, type Look, type Taps } from './base';
 import { cssBox, cssSize, cssText } from '../tokens';
 import { addDhikr, todayRec } from '../../data/journey';
 import { DHIKR, goals, type DhikrId } from '../../data/goals';
@@ -16,7 +16,9 @@ const WHITE = '#ffffffff';
 // The counter's look, read from the web's own rules (styles.css: .tasbih, .tb-*), never typed here (docs/native.md).
 const TB = ['tasbih'];
 /** A picture of a web box's own background (radial gradients the kit cannot draw), shadow left to the kit. */
-const face = (key: string, cls: string, w: number, h: number, round = false, within = '') => drawn(key, () => {
+// Never awaited (drawnLater): the counter opens at once on plain colours and the pictures come in a moment later
+// (Marwan 2026-12-05: Count "didn't open" while the full-screen sky was drawn).
+const face = (key: string, cls: string, w: number, h: number, round = false, within = '') => drawnLater(key, () => {
   const el = document.createElement('div');
   el.className = cls;
   el.style.cssText = `display:block;position:static;margin:0;padding:0;width:${w}px;height:${h}px;box-shadow:none;max-width:none;max-height:none${round ? ';border-radius:50%' : ''}`;
@@ -29,6 +31,12 @@ const face = (key: string, cls: string, w: number, h: number, round = false, wit
   return p;
 }, w, h);
 
+/** The counter's pictures drawn ahead (Goals calls it while idle), so Count opens on the finished look. */
+export function warmTasbih(L: Look) {
+  const W = innerWidth, H = innerHeight, size = Math.min(W * 0.78, 300);
+  void face(`tb-sky:${L.accent}:${L.bg}:${W}x${H}`, 'tasbih', W, H);
+  void face(`tb-face:${L.accent}:${L.card}:0:${size}`, 'tb-btn', size, size, true, '');
+}
 export function openTasbihNative(start: DhikrId = 'subhan') {
   let id: DhikrId = start;
   const target = () => goals().dhikr[id] || 33;
@@ -153,7 +161,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const BT = [...TB, `button:tb-btn${met ? ' met' : ''}`], bb = cssBox(`button:tb-btn${met ? ' met' : ''}`, TB);
     const numT = cssText('b:tb-num', [...BT, 'tb-center']), ofT = cssText('span:tb-of', [...BT, 'tb-center']);
     const btn = colN({ w: size, h: size, r: size / 2, sh: bb.sh, bd: met ? [1, L.accent] : [1, L.line], jc: 'c', al: 'c', gap: 6, tap: tp.on(tapCount), label: t('tb.count') },
-      colN({ abs: [0, 0, 0, 0] }, img(faceK, size)),
+      faceK ? colN({ abs: [0, 0, 0, 0] }, img(faceK, size)) : colN({ abs: [0, 0, 0, 0], r: size / 2, bg: L.card, bd: [6, mix(L.accent, L.card, 0.25)] }),
       colN({ abs: [0, 0, 0, 0] }, img(ringK, size)),
       colN({ k: n === goal ? 'n:met' : `n:${id}:${n}`, anim: n === goal ? 'pulse' : 'pop' }, tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, f: numT.f, ta: 'c', ...halo })),
       tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), ofT.z!, ofT.c ?? L.muted, { wt: ofT.wt, f: ofT.f, ta: 'c', ...halo }));

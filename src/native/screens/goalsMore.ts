@@ -4,7 +4,7 @@
 // (ui/hadith.ts `hadithDayCard`). Built from the app's own data; taps call the same functions the web cards call.
 import { colN, row, txt, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { alpha, chip, drawn, iconArt, imageArt, img, meCard, mix, svgArt, tx, type Look, type Taps } from './base';
+import { alpha, chip, drawn, drawnLater, iconArt, imageArt, img, meCard, mix, svgArt, tx, type Look, type Taps } from './base';
 import { cssBox, cssText } from '../tokens';
 import { needsPace, todayGoals, type GoalProgress } from '../../data/goals';
 import { streak } from '../../data/journey';
@@ -75,11 +75,11 @@ export async function nextUpCard(tp: Taps, L: Look): Promise<N | null> {
   if (code) {
     const { parse, bustMarkup } = await import('../../ui/figure');
     const f = parse(code);
-    const bust = f ? await drawn(`nx:bust:${code}`, () => { const d = document.createElement('div'); d.innerHTML = `<svg viewBox="1 1 38 38" width="60" height="60">${bustMarkup(f, 19)}</svg>`; return d; }, 60, 60) : '';
-    const badge = await drawn(`nx:ri:${s.ic}:28`, () => richIcon(s.ic, 28), 28, 28);
+    const bust = f ? await drawnLater(`nx:bust:${code}`, () => { const d = document.createElement('div'); d.innerHTML = `<svg viewBox="1 1 38 38" width="60" height="60">${bustMarkup(f, 19)}</svg>`; return d; }, 60, 60) : '';
+    const badge = await drawnLater(`nx:ri:${s.ic}:28`, () => richIcon(s.ic, 28), 28, 28);
     face = colN({ w: 60, h: 60, r: 30, edge: [4, mix(nc, '#ff000000', 0.62)] }, img(bust, 60, 60, { r: 30 }), img(badge, 28, 28, { abs: [null, -8, -6, null] }));
   } else {
-    const ic = await drawn(`nx:ri:${s.ic}:38`, () => richIcon(s.ic, 38), 38, 38);
+    const ic = await drawnLater(`nx:ri:${s.ic}:38`, () => richIcon(s.ic, 38), 38, 38);
     face = colN({ w: 52, h: 52, r: 16, al: 'c', jc: 'c', bg: mix(nc, L.card, 0.16), edge: [4, mix(nc, L.card, 0.3)] }, img(ic, 38));
   }
   return meCard(L, { k: `nx:${s.k}`, gap: 10 },
@@ -146,7 +146,7 @@ export async function weekGiftsCard(tp: Taps, L: Look): Promise<N | null> {
   const next = v.states.findIndex((st) => st === 'later');
   const show = v.ready ? v.at : next >= 0 ? next : 6;
   const p = v.prizes[show];
-  const art = await drawn(`gwme:${show}:${JSON.stringify(p)}:${themeId()}`, () => {
+  const art = await drawnLater(`gwme:${show}:${JSON.stringify(p)}:${themeId()}`, () => {
     const el = prizeArt(p); el.style.width = '50px'; el.style.height = '46px';
     el.querySelector<HTMLElement>('.gw-chest')?.style.setProperty('width', '46px');
     return el;
