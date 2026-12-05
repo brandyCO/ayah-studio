@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native onboarding</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- The onboarding laid out by the phone's stand-in (bench/nui-mock.ts): ?s=heard|hifz|hello -->
+<body><div id="app"></div><script type="module">
+await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito');
+const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
+await initI18n?.();
+const q = new URLSearchParams(location.search), s = q.get('s') ?? 'heard';
+const d = document.createElement('dialog'); d.className = 'ob'; document.body.append(d);
+const hz = s === 'hifz' ? await (await import('/src/ui/hifzToday.ts')).hifzGoalModel() : null;
+const opts = ['Instagram', 'TikTok', 'YouTube', 'A friend or family', 'Google Play or the App Store', 'My masjid or community', 'A web search', 'Somewhere else']
+  .map((t, i) => ({ id: 'o' + i, title: t, hue: '#ff' + ['e1306c', '25f4ee', 'ff0000', 'f59f00', '4caf2a', '6c5ce7', '12a594', '888888'][i], on: i === 1, num: String(i + 1) }));
+const view = () => s === 'hello' ? { s, i: 1, n: 9, back: true, skip: false, line: 'Assalamu alaikum! I will walk with you.', opts: [], go: 'Continue', goOff: false, ask: false }
+  : { s, i: 5, n: 9, back: true, skip: true, line: s === 'hifz' ? 'And you will see when you can hold it by heart.' : 'Where did you hear about us?', opts: s === 'hifz' ? [] : opts, hifz: hz, go: 'Continue', goOff: false, ask: true };
+const { mountOnboard } = await import('/src/native/screens/onboard.ts');
+mountOnboard(d, { code: '', view, pick() {}, next() {}, back() {}, skip() {}, gifts() {}, cue() {}, hifzChanged() {} });
+window.__ready = true;
+</script>
