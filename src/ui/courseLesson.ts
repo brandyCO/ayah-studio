@@ -61,7 +61,8 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       h('h2', { class: 'cl-end-t' }, e.title), h('p', { class: 'cl-end-s' }, e.sub),
       h('div', { class: 'cl-tiles' }, tile('xp', ct('c.xp'), `+${e.xp}`), tile('time', t('morning.time'), e.time),
         tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`)),
-      e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : ''));
+      e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : '',
+      e.quest ? h('div', { class: 'cl-quest' }, h('b', {}, ct('c.quest')), h('p', {}, e.quest)) : ''));
     if (e.legend) stage.firstElementChild?.classList.add('legend');
     // the numbers count up as each tile lands
     stage.querySelectorAll<HTMLElement>('.cl-tile span').forEach((el, k) => countUp(el, 300 + k * 120));
@@ -93,7 +94,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       if (card.k !== 'match' && card.body) el.append(vDom(card.body));
       if (card.k === 'choice') {
         el.append(h('div', { class: 'cl-opts' }, ...card.opts.map((o, k) => optBtn(o,
-          run.sheet ? (k === card.right ? 'ok' : k === run.pick ? 'bad' : '') : run.pick === k ? 'on' : '',
+          run.sheet ? (k === (card.use !== undefined ? run.pick : card.right) ? 'ok' : k === run.pick ? 'bad' : '') : run.pick === k ? 'on' : '',
           run.sheet ? undefined : () => run.choose(k)))));
       } else if (card.k === 'order') {
         const piece = (k: number) => h('button', { class: `cl-piece${card.ar ? ' ar' : ''}`, type: 'button', lang: card.ar ? 'ar' : undefined, onclick: () => run.tapPiece(k) }, pieceText(card, k));

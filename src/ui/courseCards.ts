@@ -23,7 +23,8 @@ export type V =
   | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
   | { t: 'words'; items: [string, string, string][] }; // Guidebook word cards: Arabic, meaning, small line
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
-export type Card = CardBase & { hook?: boolean; why?: string; auto?: () => void };
+export type Card = CardBase & { hook?: boolean; why?: string; auto?: () => void;
+  /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
   | { k: 'choice'; key: string; prompt: string; body?: V[]; opts: Opt[]; right: number; item: number }
@@ -239,6 +240,15 @@ export function hookCard(it: { kind: string; items: unknown[]; foreign?: string[
     return c ? { k: 'choice', key: `word:${x.ayah.s}:${x.ayah.a}:${x.at}`, item: i, hook: true, prompt: ct('c.hookWord'), body: [box('cc-quote', ar(x.w, 'big', true))], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
   }
   return null;
+}
+/** "When will you use this?" after a hadith or dhikr is met: morning / evening / before sleep sets a gentle reminder. */
+export function useCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
+  if (it.kind !== 'hadith') return null;
+  const x = (it.items as Hadith[])[i];
+  const line = x.d ? x.ti || x.t : x.h?.[0] || x.ti;
+  if (!line) return null;
+  return { k: 'choice', key: `use:${x.id}`, item: i, use: line, prompt: ct('c.useQ'), right: -1,
+    opts: [ct('c.useMorning'), ct('c.useEvening'), ct('c.useSleep'), ct('c.useLater')].map((label) => ({ label })) };
 }
 /** A line after a wrong answer (Duolingo's "Why?"): the item itself, as the source says it. */
 export function whyOf(it: { kind: string; items: unknown[] }, i: number): string {

@@ -1,6 +1,7 @@
 // A course's path, its Topics and the course list as plain data (no elements): the web draws them (coursePath.ts,
 // courseScreens.ts) and the phone builds them (native/screens/coursePath.ts, courseLists.ts). What a tap does lives
 // here too, so both call the same logic.
+import { dueUnits } from '../data/courseSpaced';
 import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
@@ -100,7 +101,7 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
       cap: legend ? ct('c.legend') : ct('c.review'), glyph: legend ? G.crown : G.trophy, legend,
       act: rState === 'locked' ? { t: 'locked' } : rState === 'done' ? { t: 'legend', u } : { t: 'go', u, n: UNIT_ROUNDS } });
     return { k: 'unit', u, lv, title, kicker: `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: k + 1 })}`,
-      sub: ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS }), pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps };
+      sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps };
   };
   const gate = (lv: number): Item => {
     const done = roundsDone(c, `cp${lv}`) > 0;
@@ -128,6 +129,13 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
 }
 
 /** Opens a lesson (or a test). */
+/** A unit's goal in one line: how many hadiths, adhkar, ayat, words or letters it teaches. */
+export function unitGoal(c: CourseId, u: Unit): string {
+  if (u.ids) return ct(c === 'adhkar' ? 'c.goalAdhkar' : 'c.goalHadith', { n: u.ids.length });
+  if (u.r) return ct('c.goalAyat', { n: u.r.reduce((n, [, a, b]) => n + b - a + 1, 0) });
+  if (u.l) return ct('c.goalLetters', { n: u.l.length });
+  return ct('c.goalWords', { n: u.w?.length ?? 0 });
+}
 export function goLesson(c: CourseId, u: Unit, n: number | string) { haptic(); location.hash = `#/learn/c/${c}/${u.id}/${n}`; }
 /** A chest on the path opened: its Light, once. `from` is the chest the moment starts from (the web's), or none. */
 export async function openPathChest(c: CourseId, u: Unit, title: string, from: HTMLElement | null) {
@@ -215,7 +223,8 @@ export function coursePractice(c: CourseId, map: CourseMap): { u: Unit; weak: nu
   const units = map.levels.flatMap((lv) => lv.units);
   let all: Record<string, number[]> = {};
   try { all = JSON.parse(localStorage.getItem('courseWeak') || '{}') as Record<string, number[]>; } catch { /* ignore */ }
-  const weak = units.map((u) => ({ u, n: (all[`${c}:${u.id}`] ?? []).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  const due = new Map(dueUnits(c).map((x) => [x.u, x.n]));
+  const weak = units.map((u) => ({ u, n: (all[`${c}:${u.id}`] ?? []).length + (due.get(u.id) ?? 0) })).filter((x) => x.n).sort((a, b) => b.n - a.n);
   if (weak.length) return { u: weak[0].u, weak: weak.reduce((n, x) => n + x.n, 0) };
   const done = units.filter((u) => roundsDone(c, u.id) > 0);
   return done.length ? { u: done[done.length - 1], weak: 0 } : null;

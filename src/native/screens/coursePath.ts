@@ -162,7 +162,7 @@ export function mount(root: HTMLElement): () => void {
       const bK = pr ? await svgArt('lp-bolt', G.bolt, 24, 24, WHITE) : '';
       dock = row({ p: [10, 16, 16, 16], gap: 10, al: 'c' },
         n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); act(n.act); }), label: ct('c.continue') },
-          colN({ grow: 1 }, tx(ct('c.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
+          colN({ grow: 1 }, tx(ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
           img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
         pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${pr.u.id}/practice`; }), label: ct('c.practice') },
           img(bK, 24), tx(ct('c.practice'), 10, WHITE, { wt: 900, ln: 1 })) : null);

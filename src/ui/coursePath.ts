@@ -167,7 +167,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
     dock.hidden = !n && !pr;
     cont.hidden = !n;
     if (n) {
-      cont.replaceChildren(h('span', { class: 'lp-cont-t' }, h('b', {}, ct('c.continue')), h('span', {}, n.what)), svg(G.star, 26));
+      cont.replaceChildren(h('span', { class: 'lp-cont-t' }, h('b', {}, ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue')), h('span', {}, n.what)), svg(G.star, 26));
       cont.onclick = () => { haptic(); act(n.act); };
       cont.setAttribute('style', '--hc:#17a273;--he:#0e7d58');
     }
@@ -184,12 +184,19 @@ export async function continueCard(): Promise<HTMLElement | ''> {
   const c = currentCourse();
   if (c === 'memorise' || !anyCourseStarted()) return '';
   if (isTopic(c)) await topics().catch(() => null);
-  return h('section', { class: 'me-card ht cp-goal' },
+  const { questToday, dayNo } = await import('../data/courseSpaced');
+  const { claimGoal, goalClaimed } = await import('../data/journey');
+  const q = questToday(), qid = `cq:${dayNo()}`;
+  const quest = q && !goalClaimed(qid) ? h('section', { class: 'me-card ht cp-quest' },
+    h('span', { class: 'ht-txt' }, h('b', {}, ct('c.quest')), h('span', {}, q.text)),
+    h('button', { class: 'cl-btn go', type: 'button', onclick: (e: Event) => { haptic(); claimGoal(qid, 10); toast(ct('c.questGot', { n: 10 })); (e.currentTarget as HTMLElement).closest('.cp-quest')?.remove(); } }, ct('c.questDone'))) : '';
+  const card = h('section', { class: 'me-card ht cp-goal' },
     h('a', { class: 'ht-row', href: '#/learn', onclick: () => haptic() },
       h('span', { class: `ht-pic cp-ic hue-${hueOf(c)}` }, svg(courseIcon(c), 26)),
       h('span', { class: 'ht-txt' }, h('b', {}, ct('c.continueCard', { course: courseName(c) })),
         h('span', {}, unitsDone(c) ? ct('c.unitsDone', { n: unitsDone(c) }) : courseSub(c))),
       h('span', { class: 'ht-go', 'aria-hidden': 'true' }, '›')));
+  return quest ? h('div', { class: 'cp-goals' }, card, quest) : card;
 }
 
 /** A level's Download pill: icon + word, "…" while it downloads, a tick once its lessons are kept. */

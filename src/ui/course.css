@@ -262,3 +262,8 @@
 .cc-lead { margin: 0; font: 800 1.2rem/1.4 var(--ui-round); color: var(--text); }
 .cl-why { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--text); }
 .cl-why strong { color: var(--cl-red-e, #ea2b2b); margin-inline-end: .25em; }
+.cl-quest { width: 100%; text-align: start; border: 2px solid var(--line, #e5e5e5); border-radius: 16px; padding: 12px 14px; background: var(--card); }
+.cl-quest b { display: block; font: 900 .8rem var(--ui-round); color: #1899d6; text-transform: uppercase; letter-spacing: .04em; }
+.cl-quest p { margin: 4px 0 0; }
+.cp-quest { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
+.cp-quest .ht-txt { flex: 1; }

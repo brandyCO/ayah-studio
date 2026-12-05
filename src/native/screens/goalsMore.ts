@@ -179,12 +179,20 @@ export async function courseCard(tp: Taps, L: Look): Promise<N | null> {
   const [hc, he] = HUE[cm.hueOf(c)] ?? HUE.green;
   const ic = await svgArt(`cpic:${c}`, cm.courseIcon(c), 26, 26, '#ffffffff');
   const n = unitsDone(c);
-  return row({ k: 'course', gap: 12, al: 'c', p: [10, 12, 10, 12], r: 18, bg: L.card, bd: [2, L.line], edge: [4, L.line],
+  const { questToday, dayNo } = await import('../../data/courseSpaced');
+  const { claimGoal, goalClaimed } = await import('../../data/journey');
+  const q = questToday(), qid = `cq:${dayNo()}`;
+  const quest = q && !goalClaimed(qid) ? row({ k: 'quest', gap: 12, al: 'c', p: [10, 12, 10, 12], r: 18, bg: L.card, bd: [2, '#ff1cb0f6'] },
+    colN({ grow: 1, gap: 2 }, tx(ct('c.quest').toUpperCase(), 12, '#ff1899d6', { wt: 900, ls: 0.5 }), tx(q.text, 14, L.text, { wt: 700 })),
+    row({ p: [6, 12, 6, 12], r: 99, bg: '#ff1cb0f6', edge: [3, '#ff1899d6'], fit: true, tap: tp.on(() => { haptic(); claimGoal(qid, 10); toast(ct('c.questGot', { n: 10 })); }), label: ct('c.questDone') },
+      tx(ct('c.questDone'), 13, '#ffffffff', { wt: 900 }))) : null;
+  const card = row({ k: 'course', gap: 12, al: 'c', p: [10, 12, 10, 12], r: 18, bg: L.card, bd: [2, L.line], edge: [4, L.line],
     tap: tp.on(() => { haptic(); location.hash = '#/learn'; }), label: ct('c.continueCard', { course: cm.courseName(c) }) },
     colN({ w: 50, h: 50, r: 16, al: 'c', jc: 'c', bg: hc, edge: [3, he] }, img(ic, 26)),
     colN({ grow: 1, gap: 2 }, tx(ct('c.continueCard', { course: cm.courseName(c) }), 16, L.text, { wt: 900, ln: 2 }),
       tx(n ? ct('c.unitsDone', { n }) : cm.courseSub(c), 13, L.muted, { wt: 700, ln: 1 })),
     tx('›', 22, L.muted, { wt: 800 }));
+  return quest ? colN({ k: 'courseQ', gap: 10 }, card, quest) : card;
 }
 
 // —— the ayah of the day: Today's (everyone) and My ayah (`.ayc`) ——
