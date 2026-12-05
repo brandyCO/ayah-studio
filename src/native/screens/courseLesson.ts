@@ -128,7 +128,8 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     // 3 right in a row: the bar turns gold and glows; a cheered combo makes it pulse
     row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.hot ? [14, 0, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },
       row({ h: 16, pw: r.progress, r: 8, g: { a: 180, s: r.hot ? [[0, '#ffffd84d'], [1, GOLD_E]] : [[0, '#ff7bdc5f'], [1, GREEN]] } })),
-    !r.lampless && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23, { id: `lamp${i}` }))) : null);
+    !r.lampless && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23, { id: `lamp${i}` }))) : null,
+    row({ w: 32, h: 32, jc: 'c', tap: taps.on(() => r.openOpts()), label: ct('c.settings') }, tx('⋯', 24, th.muted, { wt: 900 })));
   // every lantern out: the screen dims a little until one is lit again (as the web's .lamp-out)
   if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta), bg: dim }; }
   const card = r.card!;
@@ -158,6 +159,26 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   }
   const body = colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, k: `c${r.at}` }, ...kids);
   let dock: N;
+  if (r.setting) {
+    // the lesson's ⋯ settings
+    const o = r.opts;
+    const sw = (label: string, on: boolean, f: () => void, k: string) => row({ k, gap: 12, al: 'c', minH: 48, tap: taps.on(f), label },
+      tx(label, 16, th.text, { wt: 700, grow: 1 }),
+      row({ w: 46, h: 28, r: 14, bg: on ? GREEN : alpha(th.text, 0.18), al: 'c', jc: on ? 'e' : 's', p: [0, 3, 0, 3] }, row({ w: 22, h: 22, r: 11, bg: WHITE })));
+    const sz = o.size ?? 0;
+    dock = colN({ p: [20, 16, 16 + sf.b, 16], gap: 6, bg: th.card, r: [24, 24, 0, 0], bd: [1.5, th.line], k: 'opts' },
+      tx(ct('c.settings'), 20, th.text, { wt: 900 }),
+      sw(ct('c.slow'), !!o.slow, () => r.setOpt({ slow: !o.slow }), 'slow'),
+      sw(ct('c.translit'), !!o.translit, () => r.setOpt({ translit: !o.translit }), 'tl'),
+      sw(ct('c.easy'), !!o.easy, () => r.setOpt({ easy: !o.easy }), 'easy'),
+      row({ gap: 12, al: 'c', minH: 52 }, tx(ct('c.arSize'), 16, th.text, { wt: 700, grow: 1 }),
+        ...[0, 1, 2].map((k) => row({ k: `sz${k}`, w: 42, h: 42, r: 12, jc: 'c', al: 'c', bd: [2, k === sz ? BLUE : th.line], bg: k === sz ? alpha(BLUE, 0.15) : th.card, tap: taps.on(() => r.setOpt({ size: k as 0 | 1 | 2 })), label: `${ct('c.arSize')} ${k + 1}` },
+          arText('ع', false, [16, 20, 24][k], k === sz ? BLUE_E : th.text, { lh: 30 })))),
+      row({ k: 'quiet', jc: 'c', minH: 48, r: 14, bd: [2, th.line], tap: taps.on(() => r.quiet()), label: ct('c.quiet') }, tx(ct('c.quiet').toUpperCase(), 15, BLUE_E, { wt: 900 })),
+      tx(ct('c.quietSub'), 13, th.muted, { ta: 'c' }),
+      btn(ct('c.close'), taps.on(() => r.openOpts()), GREEN, GREEN_E));
+    return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids), dock, bg: th.bg };
+  }
   if (r.asking) {
     // Wait, don't go! (Duolingo's quit sheet)
     const sad = await coachArt(false);

@@ -16,6 +16,7 @@ import { uiRef } from '../i18n';
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
 import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, hookCard, useCard, whyOf } from './courseCards';
+import { courseOpts, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
 import { spentLabel } from './learnLamps';
@@ -53,6 +54,7 @@ function playAyah(s: number, a: number) {
   audioEl?.pause();
   const el = new Audio(everyayahUrl(reciterById(DEFAULT_RECITER), s, a));
   audioEl = el;
+  if (courseOpts().slow) { el.playbackRate = 0.75; el.preservesPitch = true; }
   // "Connect to the internet" only when the file really could not be fetched: a play cut short by the next one (an
   // AbortError) said it while the phone was online (Marwan 2026-12-04).
   el.addEventListener('error', () => { if (audioEl === el) toast(ct('c.offline')); }, { once: true });
@@ -133,6 +135,20 @@ function cardsFor(it: Items, i: number, round: number, rnd: () => number): Card[
   if (it.kind === 'word') return wordCards(it.items, i, round, rnd);
   return letterCards(it.items, i, round, rnd);
 }
+/** A question that needs listening (its sound plays by itself, or it is a listen card). */
+const needsEars = (c: Card) => c.k !== 'read' && (!!c.auto || ('body' in c && JSON.stringify(c.body ?? []).includes('cc-listen')));
+/** Easier: two choices (the right one and one other). */
+function easier(c: Card): Card {
+  if (c.k !== 'choice' || c.right < 0 || c.opts.length <= 2) return c;
+  const other = c.opts.findIndex((_, k) => k !== c.right);
+  const keep = [c.right, other].sort((a, b) => a - b);
+  return { ...c, opts: keep.map((k) => c.opts[k]), right: keep.indexOf(c.right) };
+}
+/** The lesson's settings applied to its cards: no listening for now, easier questions. */
+export function withOpts(cards: Card[]): Card[] {
+  const o = courseOpts();
+  return cards.filter((c) => !listenOff() || !needsEars(c)).map((c) => o.easy ? easier(c) : c);
+}
 const coinOf = (n: number, i: number) => Math.min(COINS - 1, Math.floor((i * COINS) / n));
 
 /** The cards of one lesson (Duolingo's shape): at most one new item (two Arabic words) met with a guess first, its
@@ -176,7 +192,8 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
 
 export interface Prep { c: Kind; unitId: string; which: string; test: boolean; step: number; map: CourseMap; units: Unit[]; u: Unit; cards: Card[];
   /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend'; unitOf?: Map<Card, string>;
-  /** a lesson of the hadith met here, in the source's words (Try it today) */ quest?: string }
+  /** a lesson of the hadith met here, in the source's words (Try it today) */ quest?: string;
+  /** the seed its cards were made from, and where a left lesson was */ seed?: number; resume?: import('../data/courseOpts').Resume }
 
 /** Loads a lesson's items and makes its cards: a `Prep`, 'back' (no such unit) or 'empty' (offline, nothing to ask). */
 export async function prepareLesson(c: Kind, unitId: string, which: string): Promise<Prep | 'back' | 'empty'> {
@@ -201,14 +218,16 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     } else it = await itemsOf(c, map, u);
   } catch { it = null; }
   if (!it || !it.items.length) return 'empty';
-  const seed = Date.now() & 0xffffff;
-  const cards = test
+  const res = test ? null : resumeOf(`${c}/${unitId}/${which}`);
+  const seed = res?.seed ?? (Date.now() & 0xffffff);
+  const cards0 = test
     ? shuffle(testItems.flatMap((x, k) => lessonCards(x, c, `t${k}`, UNIT_ROUNDS, seed + k).slice(0, testItems.length === 1 ? 12 : 5))).slice(0, 12)
     : lessonCards(it, c, unitId, step, seed + step);
+  const cards = withOpts(cards0);
   if (!cards.length) return 'back';
   const usedOn = cards.find((x) => x.use !== undefined);
   const qx = usedOn && it.kind === 'hadith' ? it.items[usedOn.item] : null;
-  return { c, unitId, which, test, step, map, units, u, cards, quest: qx && !qx.d ? qx.h?.[0] : undefined };
+  return { c, unitId, which, test, step, map, units, u, cards, seed, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined };
 }
 
 /** Practice: the weak items of up to three units (then others of theirs); Legendary: every item of a finished unit at
@@ -229,7 +248,7 @@ async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, whi
       for (const card of cardsFor(it!, i, which === 'legend' ? 3 : 2, rnd).filter((y) => y.k !== 'read').slice(0, which === 'legend' ? 1 : 2)) { unitOf.set(card, x.id); cards.push(card); }
     }
   }
-  const out = which === 'legend' ? cards.slice(0, 15) : shuffle(cards, rnd).slice(0, 12);
+  const out = withOpts(which === 'legend' ? cards.slice(0, 15) : shuffle(cards, rnd).slice(0, 12));
   if (!out.length) return 'back';
   return { c, unitId: u.id, which, test: false, step: UNIT_ROUNDS, map, units, u, cards: out, mode: which, unitOf };
 }
@@ -277,7 +296,36 @@ export class LessonRun {
         { t: 'small', s: `${ct('c.aboutMin', { n: mins })} · +15 ${ct('c.xp')}` },
         { t: 'coach', s: ct('c.startLine', { n: qs }) }] });
     }
+    const rs = p.resume;
+    if (rs && rs.at > 0 && rs.at < this.cards.length) { this.at = rs.at; this.right = rs.right; this.asked = rs.asked; this.mistakes = rs.mistakes; this.resumed = true; }
     this.enter();
+  }
+  /** picked up where it was left (a screen says so once) */
+  resumed = false;
+  private keep() {
+    const { p } = this;
+    if (p.test || p.mode || p.seed === undefined) return;
+    keepResume({ key: `${p.c}/${p.unitId}/${p.which}`, seed: p.seed, at: this.at, right: this.right, asked: this.asked, mistakes: this.mistakes });
+  }
+  // ---------- the lesson's ⋯ settings ----------
+  /** the settings panel is up */
+  setting = false;
+  get opts(): CourseOpts { return courseOpts(); }
+  openOpts() { haptic(); this.setting = !this.setting; this.emit(); }
+  setOpt(o: Partial<CourseOpts>) {
+    haptic(); setCourseOpts(o);
+    // what is still to come follows at once (the card on screen stays as it is)
+    const rest = withOpts(this.cards.slice(this.at + 1));
+    this.cards.splice(this.at + 1, this.cards.length, ...rest);
+    this.emit();
+  }
+  /** Can't listen now: listening questions left out for 15 minutes (the one on screen too). */
+  quiet() {
+    setCourseOpts({ quiet: Date.now() + 15 * 60000 });
+    this.setting = false;
+    const c = this.card;
+    if (c && needsEars(c) && !this.sheet) { this.cards.splice(this.at, 1); this.cards.splice(this.at, this.cards.length, ...withOpts(this.cards.slice(this.at))); this.nextCard(); return; }
+    this.setOpt({});
   }
   get card(): Card | undefined { return this.cards[this.at]; }
   get progress() { return Math.min(1, this.at / Math.max(1, this.cards.length)); }
@@ -302,7 +350,7 @@ export class LessonRun {
     if (this.at >= this.cards.length) { void this.finish(); return; }
     this.enter(); this.emit();
   }
-  continueRead() { haptic(); this.at++; this.nextCard(); }
+  continueRead() { haptic(); this.at++; this.keep(); this.nextCard(); }
   choose(k: number) { if (this.sheet) return; haptic(); sfx.tick(); this.pick = k; this.emit(); }
   /** a piece of an order card: from the bank to the line, or back */
   tapPiece(k: number) {
@@ -375,7 +423,7 @@ export class LessonRun {
   /** The answer sheet's Next. */
   next() {
     if (!this.sheet) return;
-    haptic(); this.at++;
+    haptic(); this.at++; this.keep();
     if (!this.lampless && lamps().n === 0 && this.at < this.cards.length) { this.out = true; this.sheet = null; this.emit(); return; }
     if ((this.p.test && this.mistakes > 3) || (this.p.mode === 'legend' && this.mistakes > 2)) { void this.finish(); return; }
     this.nextCard();
@@ -393,6 +441,7 @@ export class LessonRun {
 
   private async finish() {
     if (this.done || this.end) return;
+    keepResume(null);
     const { c, unitId, test, which, map, units, u, step } = this.p;
     const ms = Date.now() - this.started;
     const acc = this.asked ? Math.round((this.right / this.asked) * 100) : 100;

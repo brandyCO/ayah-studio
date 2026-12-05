@@ -4,6 +4,7 @@
 import { lanternFilled } from '../../ui/lanternArt';
 import { isNewWord, type V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
+import { arScale, courseOpts, translit } from '../../data/courseOpts';
 import { artN, colN, row, txt, type N } from '../nativeUi';
 import { cssBox, cssSize, cssText } from '../tokens';
 
@@ -42,8 +43,9 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'coach': return coachN(v.s, o.coach ?? '', th);
       case 'ar': {
         const k = cssText(`span:cc-ar${v.size ? ` cc-ar-${v.size}` : ' cc-ar-block'}`, CL), q = !!v.quran || (!hadith && v.size !== 'huge');
-        const z = k.z || 24, lh = k.lh && q ? k.lh : Math.round(z * (q ? 2 : 1.7));
-        if (!v.gl || !o.word) return arText(v.s, q, z, th.text, { lh });
+        const sc = arScale(), z = Math.round((k.z || 24) * sc), lh = k.lh && q ? Math.round(k.lh * sc) : Math.round(z * (q ? 2 : 1.7));
+        const tl = courseOpts().translit ? tx(translit(v.s), 15, th.muted, { ta: 'c' }) : null;
+        if (!v.gl || !o.word) return tl ? colN({ gap: 4, al: 'x' }, arText(v.s, q, z, th.text, { lh }), tl) : arText(v.s, q, z, th.text, { lh });
         // Tap a word for its meaning (Duolingo's hints): words with a meaning are tappable, new ones lined underneath.
         const ws = v.s.split(' ');
         const open = ws.findIndex((_, w) => o.tip === `${key}:${w}`);
@@ -56,7 +58,7 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
               word, isNewWord(w) ? row({ h: 2, r: 1, bg: a(BLUE, 0.55), p: [0, 4, 0, 4] }) : null);
           })),
           open >= 0 ? colN({ self: 'c', r: 12, bg: th.text, p: [6, 12, 6, 12], anim: 'pop', k: `tip${open}` },
-            txt(v.gl![open]!, { z: 14, c: th.card, wt: 700, f: /[\u0600-\u06FF]/.test(v.gl![open]!) ? 's' : 'ui', lh: 21, ta: 'c', rtl: /[\u0600-\u06FF]/.test(v.gl![open]!) || undefined })) : null);
+            txt(v.gl![open]!, { z: 14, c: th.card, wt: 700, f: /[\u0600-\u06FF]/.test(v.gl![open]!) ? 's' : 'ui', lh: 21, ta: 'c', rtl: /[\u0600-\u06FF]/.test(v.gl![open]!) || undefined })) : null, tl);
       }
       case 'tr': return cx(v.s, v.sm ? 'p:cc-tr cc-tr-sm' : 'p:cc-tr', CL, v.sm ? th.muted : th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
       case 'gloss': return cx(v.s, 'p:cc-gloss', CL, th.muted, { ta: 'c' });

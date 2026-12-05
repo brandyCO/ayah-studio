@@ -32,7 +32,8 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   const bar = h('i', { class: 'cl-fill' });
   const quit = h('button', { class: 'cl-x', type: 'button', 'aria-label': ct('c.quit'), onclick: () => run.askQuit() }, '✕');
   const barEl = h('div', { class: 'cl-bar' }, bar);
-  const top = h('header', { class: 'cl-top' }, quit, barEl, prep.test || prep.mode ? h('span') : lampRow('cl-lamps'));
+  const more = h('button', { class: 'cl-more', type: 'button', 'aria-label': ct('c.settings'), onclick: () => run.openOpts() }, '⋯');
+  const top = h('header', { class: 'cl-top' }, quit, barEl, prep.test || prep.mode ? h('span') : lampRow('cl-lamps'), more);
   const stage = h('main', { class: 'cl-stage' });
   const foot = h('footer', { class: 'cl-foot' });
   const comboEl = h('div', { class: 'cl-combo', 'aria-live': 'polite' });
@@ -40,6 +41,26 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   let cheersSeen = 0, cardEl: HTMLElement | null = null, sheetShown = false, outShown = false, endShown = false;
   // "Wait, don't go!" (Duolingo's quit sheet): the character asks to stay; Keep learning / End lesson.
   let waitEl: HTMLElement | null = null;
+  // The lesson's ⋯: slow audio, can't listen now, how to read the Arabic, its size, easier questions.
+  let optsEl: HTMLElement | null = null;
+  function showOpts() {
+    optsEl?.remove(); optsEl = null;
+    root.dataset.ar = String(run.opts.size ?? 0);
+    if (!run.setting) return;
+    const o = run.opts;
+    const sw = (label: string, on: boolean, f: () => void) => h('button', { class: `cl-opt${on ? ' on' : ''}`, type: 'button', role: 'switch', 'aria-checked': String(on), onclick: f }, h('span', {}, label), h('i', { 'aria-hidden': 'true' }));
+    optsEl = h('div', { class: 'cl-wait', role: 'dialog', 'aria-modal': 'true', onclick: (e: Event) => { if (e.target === optsEl) run.openOpts(); } },
+      h('div', { class: 'cl-wait-card cl-opts-card' }, h('h3', {}, ct('c.settings')),
+        sw(ct('c.slow'), !!o.slow, () => run.setOpt({ slow: !o.slow })),
+        sw(ct('c.translit'), !!o.translit, () => run.setOpt({ translit: !o.translit })),
+        sw(ct('c.easy'), !!o.easy, () => run.setOpt({ easy: !o.easy })),
+        h('div', { class: 'cl-opt' }, h('span', {}, ct('c.arSize')), h('span', { class: 'cl-sizes' }, ...[0, 1, 2].map((k) =>
+          h('button', { class: (o.size ?? 0) === k ? 'on' : '', type: 'button', onclick: () => run.setOpt({ size: k as 0 | 1 | 2 }) }, 'ع')))),
+        h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => run.quiet() }, ct('c.quiet')),
+        h('p', { class: 'cl-wait-s' }, ct('c.quietSub')),
+        h('button', { class: 'cl-btn go', type: 'button', onclick: () => run.openOpts() }, ct('c.close'))));
+    root.append(optsEl);
+  }
   function showWait() {
     if (run.asking && !waitEl) {
       waitEl = h('div', { class: 'cl-wait', role: 'dialog', 'aria-modal': 'true' },
@@ -78,7 +99,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     bar.style.transform = `scaleX(${run.progress})`;
     barEl.classList.toggle('hot', run.hot);
     if (run.sheet?.ok && run.cheer && run.cheers !== cheersSeen) { barEl.classList.remove('boom'); void barEl.offsetWidth; barEl.classList.add('boom'); }
-    showWait();
+    showWait(); showOpts();
     if (run.done) { stage.replaceChildren(); foot.replaceChildren(); return; }
     if (run.end) { if (!endShown) showEnd(); return; }
     if (run.out) {

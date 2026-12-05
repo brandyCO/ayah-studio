@@ -1,6 +1,7 @@
 // The questions of a course lesson, made from sourced items only (courseLesson.ts plays them). A question never alters
 // a text: Quran and hadith words are split only at their spaces; wrong choices are real words, meanings, titles or
 // lessons of other items, never invented ones. Each item has its own makers; a lesson's round decides which.
+import { courseOpts, translit } from '../data/courseOpts';
 import type { Hadith } from '../data/courses';
 import { ct } from '../i18n/course';
 import { h } from './dom';
@@ -93,7 +94,8 @@ export function vDom(vs: V[]): HTMLElement {
       case 'coach': return coachEl(v.s, false);
       case 'ar': {
         const el = h('span', { class: `cc-ar${v.size ? ` cc-ar-${v.size}` : ''}${v.quran ? ' q' : ''}`, lang: 'ar', dir: 'rtl' });
-        if (!v.gl) { el.textContent = v.s; return el; }
+        const tl = (n: Node) => courseOpts().translit ? h('span', { class: 'cc-arw' }, n, h('small', { class: 'cc-tl', dir: 'ltr' }, translit(v.s))) : n;
+        if (!v.gl) { el.textContent = v.s; return tl(el); }
         const ws = v.s.split(' ');
         ws.forEach((w, k) => {
           const g = v.gl![k];
@@ -103,7 +105,7 @@ export function vDom(vs: V[]): HTMLElement {
           b.onclick = () => wordTip(b, w, g);
           el.append(b);
         });
-        return el;
+        return tl(el);
       }
       case 'tr': return h('p', { class: v.sm ? 'cc-tr cc-tr-sm' : 'cc-tr', dir: v.dir }, v.s);
       case 'gloss': return h('p', { class: 'cc-gloss', lang: 'en', dir: 'ltr' }, v.s);
