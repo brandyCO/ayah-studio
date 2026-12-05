@@ -118,12 +118,13 @@ export const meCard = (L: Look, o: Partial<N>, ...kids: (N | null | false | unde
   return colN({ bg: L.card, r: b.r ?? 22, p: b.p ?? [14, 16, 14, 16], gap: 10, edge: b.edge ?? [4, L.line], ...o }, ...kids);
 };
 /** A small chunky button (a chip): `on` filled in the accent. */
-export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}) => {
+export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}, pre: string | null = null) => {
   // As the web's `.chip` / `.chip.on` (box, 3D edge and text from the stylesheet), centred like its inline-flex.
   const b = cssBox(on ? 'button.chip on' : 'button.chip'), tt = cssText(on ? 'button.chip on' : 'button.chip');
   return colN({ p: [8, 13, 8, 13], r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: tok('tap-s', 'n') || undefined, ...b, bg: b.bg ?? (on ? L.accent : L.soft),
     bd: b.bd ?? [1.5, on ? L.accent : L.line], ...o },
-    tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }));
+    pre ? row({ gap: 6, al: 'c', fit: true }, img(pre, 18), tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }))
+      : tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }));
 };
 /** A progress bar (0–1) in `c`. */
 export const bar = (L: Look, p: number, c: string, h = 10) =>

@@ -185,7 +185,8 @@ export function mount(root: HTMLElement): () => void {
     const c = clt!, m = cl!;
     const out: N[] = [];
     const list = (chs ?? []).filter((x) => !(x.expired && !x.incoming) && !(x.over && x.claimed) && !x.waiting);
-    for (const x of list) out.push(await challengeN(tp, L, x, c, m));
+    const { challengeCard } = await import('./challengeCards');
+    for (const x of list) { const n = await challengeCard(tp, L, x, () => void load(true)); if (n) out.push(n); }
     const fr = friends?.friends ?? [];
     if (fr.length) {
       const picks = await Promise.all(fr.map(async (f) => {
@@ -202,51 +203,6 @@ export function mount(root: HTMLElement): () => void {
     }
     out.push(chip(L, `${nwt('nw.seeNews')} ›`, tp.on(() => { location.hash = '#/news'; })));
     return out;
-  }
-
-  async function challengeN(tp: Taps, L: Look, x: Challenge, c: typeof import('../../i18n/challenges').clt, m: typeof import('../../ui/challenges')): Promise<N> {
-    type CK = Parameters<typeof c>[0];
-    const k = m.kindOf(x);
-    const who = x.friend?.private ? '…' : x.friend?.name ?? '…';
-    const icK = await iconArt(m.ICON[k], 22, L.accent);
-    const head = row({ gap: 8 }, img(icK, 22), tx(x.goal ? `${c('tq.title')} · ${c(`cl.k.${k}` as CK)}` : c(`cl.k.${k}` as CK), 15, L.text, { wt: 900, grow: 1 }),
-      tx(x.over ? c('cl.over') : x.start ? c('cl.day', { d: x.day ?? 1 }) : '', 12, L.muted, { wt: 700 }));
-    const them = x.friend ? img(await avK(x.friend, 36), 36, 36) : null;
-    const redo = () => void load(true);
-    if (x.incoming) {
-      const act = (yes: boolean) => tp.on(() => { haptic(10); void answerChallenge(x.id, yes).catch((e) => toast((e as Error).message)).then(redo); });
-      return card(L, { k: `ch:${x.id}` }, head,
-        row({ gap: 10 }, them, colN({ grow: 1 }, tx(c(x.goal ? 'tq.incoming' : 'cl.incoming', { name: who }), 14, L.text, { wt: 800 }),
-          tx(x.goal ? c('tq.goal', { n: num(x.goal), u: m.unit(k) }) : c(`cl.d.${k}` as CK), 12, L.muted, { wt: 600 }))),
-        row({ gap: 8 }, chip(L, c('cl.yes'), act(true), true), chip(L, c('cl.no'), act(false))));
-    }
-    if (x.asked) return card(L, { k: `ch:${x.id}` }, head, row({ gap: 10 }, them, tx(c('cl.asked', { name: who }), 13, L.muted, { wt: 700, grow: 1 })),
-      chip(L, c('cl.takeBack'), tp.on(() => void cancelChallenge(x.id).catch((e) => toast((e as Error).message)).then(redo))));
-    const me = x.me ?? 0, th = x.them ?? 0;
-    const claim = x.over && !x.claimed ? chip(L, c('cl.open'), tp.on(() => {
-      const el = document.createElement('div');
-      const title = x.goal ? c('tq.title') : c(`cl.k.${k}` as CK);
-      void m.openChest(title, () => claimChallenge(x), who, el, x.goal ?? 0).then(redo);
-    }), true) : null;
-    if (x.goal) {
-      const goal = x.goal, sum = me + th;
-      const line = sum >= goal ? c('tq.reached') : x.over ? c('tq.short', { n: num(sum), goal: num(goal) }) : c('tq.left', { n: num(goal - sum), u: m.unit(k) });
-      return card(L, { k: `ch:${x.id}` }, head,
-        row({ h: 14, r: 7, bg: alpha(L.text, 0.08), clip: true },
-          me > 0 ? colN({ h: 14, bg: L.accent, pw: Math.min(1, me / goal) }) : null,
-          th > 0 ? colN({ h: 14, bg: VIOLET, pw: Math.min(1, th / goal) }) : null),
-        row({ gap: 8 }, tx(c('tq.you', { n: num(me) }), 12, L.accent, { wt: 800, grow: 1 }), tx(c('tq.them', { name: who, n: num(th) }), 12, VIOLET, { wt: 800 })),
-        tx(`${num(sum)} / ${num(goal)} ${m.unit(k)}`, 13, L.text, { wt: 900 }),
-        tx(line, 13, L.muted, { wt: 700 }), claim);
-    }
-    const topN = Math.max(1, me, th);
-    const meK = await iconArt('user', 18, L.accent);
-    const bar = (n: number, mine: boolean, face: N | null) => row({ gap: 8 }, face ?? colN({ w: 30, h: 30 }),
-      row({ grow: 1, h: 12, r: 6, bg: alpha(L.text, 0.08), clip: true }, colN({ h: 12, r: 6, bg: mine ? L.accent : VIOLET, pw: Math.max(0.03, n / topN) })),
-      tx(`${num(n)} ${m.unit(k)}`, 13, L.text, { wt: 900 }));
-    const line = x.over ? (me > th ? c('cl.won', { name: who }) : me === th ? c('cl.tie') : c('cl.lost', { name: who }))
-      : me > th ? c('cl.ahead', { n: num(me - th) }) : me === th ? c('cl.even') : c('cl.behind', { name: who, n: num(th - me) });
-    return card(L, { k: `ch:${x.id}` }, head, bar(me, true, img(meK, 18)), bar(th, false, them), tx(line, 13, L.muted, { wt: 700 }), claim);
   }
 
   /** How Ranks work: its own page (sid `rkhow`). */

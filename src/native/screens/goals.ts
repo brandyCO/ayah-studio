@@ -11,7 +11,13 @@ import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, res
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
 import { badgeStates, badgeDone } from '../../data/badges';
 import { BADGE_LIGHT } from '../../data/goals';
-import { claimBadgeMoment, claimDayChest, claimGoalChest, claimKahfChest, claimWeekChest, goFor, openDuaSession } from '../../data/goalActions';
+import { claimBadgeMoment, claimDayChest, claimGoalChest, claimKahfChest, claimWeekChest, goFor, harvestChests, openAdhkarSession, openDuaSession, waitingChests } from '../../data/goalActions';
+import { account } from '../../cloud/auth';
+import { rewardPalette } from '../../ui/theme';
+import { toast } from '../../ui/dom';
+import { mt } from '../../i18n/moments';
+import { CUSTOM_MAX, DHIKR, acceptTip, dayLightMax, dismissTip, goalTip, type GoalTip } from '../../data/goals';
+import { css } from './base';
 import { prayerDay } from '../../data/prayer';
 import { wallet } from '../../data/garden';
 import { unreadCount } from '../../data/notifs';
@@ -62,7 +68,7 @@ async function skyNow(): Promise<Sky> {
 const STAR = '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>';
 const LANTERN = '<path d="M9 3h6M12 3v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="6" y="5" width="12" height="15" rx="5" fill="currentColor"/><path d="M9 21h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
 
-let goalTab: 'day' | 'week' = (() => { try { return localStorage.getItem('meGoalTab') === 'week' ? 'week' : 'day'; } catch { return 'day'; } })();
+let goalTab: 'day' | 'week' | 'ch' = (() => { try { const v = localStorage.getItem('meGoalTab'); return v === 'week' || v === 'ch' ? v : 'day'; } catch { return 'day'; } })();
 
 /** Mounts the Goals tab on the phone for the route's (empty) screen element. */
 export function mount(root: HTMLElement): () => void {
@@ -86,9 +92,7 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   kids.push(await seasonCard(tp, L));
   kids.push(...await waitingBadges(tp, L));
   kids.push(needsPace() ? paceCard(tp, L) : await goalsCard(tp, L));
-  if (isFriday() && !needsPace()) kids.push(await kahfCard(tp, L));
   kids.push(await lanternsCard(tp, L));
-  kids.push(lightCard(tp, L));
   return { top, body: colN({ gap: 14, p: [6, 16, 140, 16] }, ...kids) };
 }
 
@@ -192,6 +196,8 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
     svgArt('hg:target', '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/>', 28, 28, '#ffffffff'),
     svgArt('hg:arrow', '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>', 20, 20, '#ff17a273')]);
   const { hifzAsked } = await import('../../data/hifzGoal');
+  const sub = hifzAsked() ? await import('../../ui/hifzToday').then((m) => m.hifzGoalSub(meta, juzOf, target)).catch(() => null) : null;
+  const goalSub = sub && (sub.held || hifzAsked()) ? sub.text : lt('learn.hg.firstSub');
   return meCard(L, { k: 'hifz' },
     row({ gap: 12 },
       colN({ w: 40, h: 40, al: 'c', jc: 'c' }, img(ring, 40, 40, { abs: [0, 0, 0, 0] }), met ? img(await svgArt('ht:check16', CHECK, 16, 16, '#ffffffff'), 16) : tx(target ? `${done}/${target}` : String(done), 11, '#ff3b8f1f', { wt: 900 })),
@@ -199,13 +205,13 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
         tx(rows.length ? lt('learn.ht.reviewFirst') : lt('learn.ht.done'), 13, L.muted, { wt: 600 })),
       chip(L, lt('learn.ht.path'), tp.on(() => { haptic(); location.hash = '#/learn'; }))),
     ...rows,
-    doneRow,
     // The goal as one catchy button (as on the page: green gradient, its icon tile, a white arrow disc).
     row({ k: 'goal', gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 135, s: [[0, '#ff4caf2a'], [0.55, '#ff17a273'], [1, '#ff12a594']] }, edge: [5, '#ff2f7d1a'], clip: true,
       tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') },
       colN({ w: 50, h: 50, r: 16, al: 'c', jc: 'c', bg: '#2effffff', edge: [3, '#1f000000'], anim: hifzAsked() ? undefined : 'pulse' }, img(tgt, 28)),
-      colN({ grow: 1, gap: 2 }, tx(lt('learn.hg.title'), 17, '#ffffffff', { wt: 900 }), tx(lt('learn.hg.firstSub'), 13, '#ebffffff', { wt: 700, lh: 18 })),
-      colN({ w: 34, h: 34, r: 17, al: 'c', jc: 'c', bg: '#ffffffff' }, img(arrow, 20))));
+      colN({ grow: 1, gap: 2 }, tx(lt('learn.hg.title'), 17, '#ffffffff', { wt: 900 }), tx(goalSub, 13, '#ebffffff', { wt: 700, lh: 18 })),
+      colN({ w: 34, h: 34, r: 17, al: 'c', jc: 'c', bg: '#ffffffff' }, img(arrow, 20))),
+    doneRow);
 }
 
 // —— badges earned, waiting for their Claim ——
@@ -232,67 +238,189 @@ async function chestArt(light: number, state: 'locked' | 'ready' | 'open'): Prom
   const { chest, chestTier } = await import('../../ui/chest');
   return drawn(`chest:${chestTier(light)}:${state}:${light}`, () => chest(light, state, ''), 56, 56);
 }
+// Each goal kind's colour (me.css `.goal.k-*`): its row, bar and button are tinted from it.
+const GC: Record<string, string> = { pages: '#ff12a594', surahs: '#ff12a594', listen: '#ff2f7fd6', memorise: '#ff4caf2a', lessons: '#ff4caf2a',
+  dhikr: '#ffff6b4a', adhkar: '#ff6c5ce7', reels: '#ffe8590c', custom: '#fff59f00', duas: '#ffd98a00', nights: '#ff4c5fd5' };
+const AMBER = '#fff59f00';
+const goalsOpen = new Set<string>();
+/** `.goal-bar`: 8 px, the fill in `c` with its soft white streak. */
+const gBar = (p: number, c: string, track: string): N =>
+  row({ h: 8, r: 4, bg: track, clip: true, al: 's' }, p > 0 ? colN({ h: 8, r: 4, bg: c, pw: Math.max(0.04, Math.min(1, p)) },
+    colN({ abs: [1.5, 4, null, 4], h: 2, r: 1, bg: '#59ffffff' })) : null);
+/** A goal's button (`.goal[class*='k-'] .chip`): filled in its colour, white words, a darker edge. */
+const gChip = (L: Look, label: string, tap: string, gc: string, on = false): N => {
+  const tt = cssText('button.chip');
+  return colN({ p: [8, 13, 8, 13], r: 99, fit: true, al: 'c', jc: 'c', minH: 36, tap, label, bg: on ? L.accent : gc, edge: [3, mix(gc, '#ff000000', 0.65)] },
+    tx(label, tt.z ?? 14, '#ffffffff', { wt: Math.max(tt.wt ?? 700, 800), f: tt.f, ln: 1 }));
+};
+async function chestN(tp: Taps, light: number, state: 'locked' | 'ready' | 'open', claim: () => void, size = 50): Promise<N> {
+  const ch = await chestArt(light, state);
+  return colN({ w: size, h: size, tap: state === 'ready' ? tp.on(() => { haptic(10); claim(); }) : undefined,
+    label: t(state === 'open' ? 'chest.opened' : state === 'ready' ? 'chest.open' : 'chest.locked', { n: light }), anim: state === 'ready' ? 'pulse' : undefined },
+  img(ch, size));
+}
+const subT = (L: Look, s: string) => tx(s, 13, L.muted, { wt: 500 });
+const titleT = (L: Look, s: string, c = L.text) => tx(s, 16, c, { wt: 800, ln: 2 });
 async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, claim: () => void): Promise<N> {
   const met = g.done >= g.target;
-  const state = claimed ? 'open' : met ? 'ready' : 'locked';
-  const ch = await chestArt(lightFor(g), state);
-  const goTo = met ? null : goFor(g);
+  const gc = GC[g.kind] ?? AMBER;
+  const goTo = goFor(g);
+  const plus = (f: (n: number) => void) => row({ gap: 6, fit: true },
+    gChip(L, '−', tp.on(() => { f(-1); haptic(); }), gc), gChip(L, '+', tp.on(() => { f(1); haptic(); }), gc));
   let act: N | null = null;
-  if (!met && g.kind === 'memorise') act = row({ gap: 6, fit: true },
-    chip(L, '−', tp.on(() => void import('../../data/journey').then((m) => { m.addMemorised(-1); haptic(); }))),
-    chip(L, '+', tp.on(() => void import('../../data/journey').then((m) => { m.addMemorised(1); haptic(); }))));
-  else if (!met && g.kind === 'custom' && g.custom) {
+  if (g.kind === 'memorise') act = plus((n) => void import('../../data/journey').then((m) => m.addMemorised(n)));
+  else if (g.kind === 'custom' && g.custom) {
     const c = g.custom;
-    act = c.target === 1 ? chip(L, t('goal.markDone'), tp.on(() => void import('../../data/journey').then((m) => { m.addCustom(c.id, 1, 1); haptic(); })))
-      : row({ gap: 6, fit: true },
-        chip(L, '−', tp.on(() => void import('../../data/journey').then((m) => { m.addCustom(c.id, -1, c.target); haptic(); }))),
-        chip(L, '+', tp.on(() => void import('../../data/journey').then((m) => { m.addCustom(c.id, 1, c.target); haptic(); }))));
-  } else if (goTo) act = chip(L, g.done ? fe('nx.continue') : t('goal.adhkarBegin'), tp.on(() => { haptic(); goTo(); }));
+    act = c.target === 1 ? gChip(L, met ? t('goal.doneMark') : t('goal.markDone'), tp.on(() => void import('../../data/journey').then((m) => { m.addCustom(c.id, met ? -1 : 1, 1); haptic(); })), gc, met)
+      : plus((n) => void import('../../data/journey').then((m) => m.addCustom(c.id, n, c.target)));
+  } else if (goTo) {
+    const label = g.kind === 'dhikr' ? t('goal.count') : g.kind === 'adhkar' ? (met ? t('goal.adhkarAgain') : g.done ? t('goal.adhkarGo') : t('goal.adhkarBegin'))
+      : g.kind === 'pages' || g.kind === 'surahs' ? t('goal.read') : g.kind === 'reels' ? t('goal.make') : g.kind === 'listen' ? t('goal.listen1') : t('goal.adhkarBegin');
+    act = gChip(L, label, tp.on(() => { haptic(); goTo(); }), gc, g.kind === 'adhkar' && met);
+  }
+  // Once met, only the adhkar keep their button (to read them again); the chest is the claim.
+  if (met && g.kind !== 'adhkar') act = null;
   const sub = g.kind === 'adhkar' ? (met ? t('goal.adhkarDone') : t('goal.adhkarOf', { n: g.done, of: g.target }))
     : g.kind === 'custom' && g.target === 1 ? (met ? t('goal.doneToday') : t('cg.mine')) : `${Math.min(g.done, g.target)} / ${g.target}`;
-  return row({ k: g.id, gap: 10, p: [6, 0, 6, 0] },
-    colN({ grow: 1, gap: 5 }, tx(goalLabel(g), 15, L.text, { wt: 800, ln: 2 }), bar(L, g.done / g.target, met ? '#ffffc83d' : L.accent), tx(sub, 12, L.muted, { wt: 700 })),
+  return row({ k: g.id, gap: 12, al: 'c', p: [10, 12, 10, 12], r: 18, bg: mix(gc, L.card, 0.11), edge: [4, mix(gc, L.card, 0.26)] },
+    colN({ grow: 1, gap: 0 }, titleT(L, goalLabel(g)), colN({ p: [5, 0, 3, 0] }, gBar(g.done / g.target, gc, mix(gc, L.card, 0.2))), subT(L, sub)),
     act,
-    colN({ w: 56, h: 56, tap: state === 'ready' ? tp.on(() => { haptic(10); claim(); }) : undefined, label: t(claimed ? 'chest.opened' : met ? 'chest.open' : 'chest.locked', { n: lightFor(g) }), anim: state === 'ready' ? 'pulse' : undefined },
-      img(ch, 56)));
+    await chestN(tp, lightFor(g), claimed ? 'open' : met ? 'ready' : 'locked', claim));
 }
-async function allRow(tp: Taps, L: Look, k: string, label: string, n: number, of: number, light: number, claimed: boolean, claim: () => void): Promise<N> {
-  const met = n >= of, state = claimed ? 'open' : met ? 'ready' : 'locked';
-  const ch = await chestArt(light, state);
-  return row({ k, gap: 10, p: [10, 12, 10, 12], r: 16, bg: met ? alpha('#ffffc83d', 0.16) : L.soft },
-    colN({ grow: 1, gap: 5 }, tx(label, 15, L.text, { wt: 900 }), bar(L, n / of, '#ffffc83d'), tx(met && claimed ? t('goal.allMet') : `${n} / ${of}`, 12, L.muted, { wt: 700 })),
-    colN({ w: 56, h: 56, tap: state === 'ready' ? tp.on(() => { haptic(10); claim(); }) : undefined, anim: state === 'ready' ? 'pulse' : undefined }, img(ch, 56)));
+/** `.goal-day`: the chest for meeting every goal, in amber. */
+async function allRow(tp: Taps, L: Look, k: string, label: string, n: number, of: number, light: number, claimed: boolean, claim: () => void, doneLine = ''): Promise<N> {
+  const met = n >= of;
+  return row({ k, gap: 12, al: 'c', p: [8, 4, 8, 4], r: 18, bg: mix(AMBER, L.card, 0.13), edge: [4, mix(AMBER, L.card, 0.3)] },
+    colN({ grow: 1, gap: 0, p: [0, 8, 0, 8] }, titleT(L, label), colN({ p: [5, 0, 3, 0] }, gBar(n / of, AMBER, alpha(L.text, 0.1))), subT(L, met && claimed && doneLine ? doneLine : `${n} / ${of}`)),
+    await chestN(tp, light, claimed ? 'open' : met ? 'ready' : 'locked', claim, 62));
+}
+/** Three goals at a time (me.ts `goalsList`): chests waiting, then the goals to do (closest first), then the done ones. */
+async function goalsList(tp: Taps, L: Look, list: GoalProgress[], key: string, week: boolean): Promise<N[]> {
+  const SHOWN = 3;
+  const sorted = order(list, week);
+  const open = goalsOpen.has(key) || sorted.length <= SHOWN + 1;
+  const out: N[] = [];
+  for (const g of open ? sorted : sorted.slice(0, SHOWN)) out.push(await goalRow(tp, L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => void claimGoalChest(g)));
+  if (sorted.length > SHOWN + 1) out.push(row({ jc: 'c', k: `more:${key}` }, chip(L, open ? t('goal.fewer') : t('goal.moreN', { n: sorted.length - SHOWN }), tp.on(() => {
+    haptic(6);
+    if (open) goalsOpen.delete(key); else goalsOpen.add(key);
+    window.dispatchEvent(new Event('goals-changed'));
+  }))));
+  return out;
 }
 const leftText = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60);
   const clock = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
   return d ? `${daysText(d)} ${clock}` : clock;
 };
+const EDIT = '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></g>';
+const CLOCK = '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g>';
+type GoalTab = 'day' | 'week' | 'ch';
+function chWaiting(): boolean {
+  try {
+    const c = JSON.parse(localStorage.getItem('rankCache') ?? 'null');
+    const v = (c?.who === account()?.id ? c?.v?.challenges : undefined) as { incoming?: boolean; over?: boolean; claimed?: boolean; start?: string | null }[] | undefined;
+    return !!v?.some((x) => x.incoming || (x.over && !x.claimed && x.start));
+  } catch { return false; }
+}
 async function goalsCard(tp: Taps, L: Look): Promise<N> {
   const list = todayGoals(), wk = weekGoals();
-  const tab = wk.length ? goalTab : 'day';
-  const ready = (l: GoalProgress[], week: boolean) => l.some((g) => g.done >= g.target && !(week ? weekClaimed(g.id) : goalClaimed(g.id)));
-  const seg = (v: 'day' | 'week', label: string, dot: boolean) => colN({ k: v, grow: 1, h: 38, al: 'c', jc: 'c', r: 12, tap: tp.on(() => { if (goalTab === v) return; goalTab = v; try { localStorage.setItem('meGoalTab', v); } catch { /* ignore */ } haptic(6); window.dispatchEvent(new Event('goals-changed')); }),
-    ...(tab === v ? { bg: L.card, edge: [3, L.line] as [number, string] } : {}) },
-    tx(label, 15, tab === v ? L.accent : L.muted, { wt: tab === v ? 900 : 700 }),
-    dot && tab !== v ? colN({ abs: [6, 10, null, null], w: 8, h: 8, r: 4, bg: '#ffe5484d' }) : null);
-  const clock = await iconArt('clock', 16, L.muted);
+  const withCh = !!account();
+  const tab: GoalTab = goalTab === 'ch' ? (withCh ? 'ch' : 'day') : wk.length ? goalTab : 'day';
+  const all = list.length > 0 && list.every((g) => g.done >= g.target);
+  const dayReady = list.some((g) => g.done >= g.target && !goalClaimed(g.id)) || (all && list.length > 1 && !goalClaimed('all'));
+  const wkAll = wk.length > 0 && wk.every((g) => g.done >= g.target);
+  const weekReady = wk.some((g) => g.done >= g.target && !weekClaimed(g.id)) || (wkAll && wk.length > 1 && !weekClaimed(weekAllId()));
+  // `.goal-seg`: an amber switch, the tab picked filled with its edge; a red dot on a side with a chest waiting.
+  const seg = (v: GoalTab, label: string, dot: boolean) => colN({ k: v, grow: 1, al: 'c', jc: 'c', p: [8, 6, 8, 6], r: 12,
+    tap: tp.on(() => { if (goalTab === v) return; goalTab = v; try { localStorage.setItem('meGoalTab', v); } catch { /* ignore */ } haptic(6); window.dispatchEvent(new Event('goals-changed')); }),
+    ...(tab === v ? { bg: AMBER, edge: [3, '#ffb87400'] as [number, string] } : {}) },
+  tx(label, 14, tab === v ? '#ffffffff' : L.muted, { wt: 900, ln: 1 }),
+  dot && tab !== v ? colN({ abs: [3, 3, null, null], w: 8, h: 8, r: 4, bg: '#ffff4d4f', bd: [2, L.card], anim: 'pulse' }) : null);
+  const [editK, clockK] = await Promise.all([svgArt('goal-edit', EDIT, 18, 18, L.text), svgArt('goal-clock', CLOCK, 14, 14, L.dark ? '#ffffc154' : '#ffb06a00')]);
+  const editTap = tp.on(() => void import('./goalEdit').then((m) => m.openGoalEditorNative()));
+  const editBtn = colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: L.card, bd: [1, L.line], edge: [3, L.line], tap: editTap, label: t('goal.edit') }, img(editK, 18));
+  const head = row({ gap: 10, al: 'c' },
+    wk.length || withCh
+      ? row({ grow: 1, gap: 0, p: [4, 4, 4, 4], r: 16, bg: mix(AMBER, L.card, 0.12) },
+        seg('day', mpt('mp.today'), dayReady), wk.length ? seg('week', mpt('mp.week'), weekReady) : null, withCh ? seg('ch', mpt('mp.challenges'), chWaiting()) : null)
+      : tx(t('goal.title'), 22, L.text, { wt: 900, grow: 1 }),
+    editBtn);
   const rs = resetsAt();
-  const head = colN({ gap: 8 },
-    wk.length ? row({ gap: 4, p: [4, 4, 4, 4], r: 14, bg: alpha(L.text, 0.06) }, seg('day', mpt('mp.today'), ready(list, false)), seg('week', mpt('mp.week'), ready(wk, true))) : null,
-    row({ gap: 6 }, tx(tab === 'day' ? t('goal.title') : t('wkg.title'), 19, L.text, { wt: 900, grow: 1 }),
-      row({ gap: 4, p: [4, 10, 4, 8], r: 99, bg: alpha(L.text, 0.06), fit: true }, img(clock, 16), tx(leftText(rs[tab === 'day' ? 'day' : 'week'].getTime() - Date.now()), 13, L.muted, { wt: 800 })),
-      chip(L, '✎', tp.on(() => { location.hash = '#/me/settings/goals'; }))));
-  const rows: N[] = [];
-  if (tab === 'day') {
-    if (!list.length) rows.push(tx(t('goal.none'), 14, L.muted, { wt: 600 }));
-    for (const g of order(list, false)) rows.push(await goalRow(tp, L, g, goalClaimed(g.id), () => void claimGoalChest(g)));
-    if (list.length > 1) rows.push(await allRow(tp, L, 'all', t('chest.day'), list.filter((g) => g.done >= g.target).length, list.length, ALL_LIGHT, goalClaimed('all'), () => void claimDayChest()));
-  } else {
-    for (const g of order(wk, true)) rows.push(await goalRow(tp, L, g, weekClaimed(g.id), () => void claimGoalChest(g)));
-    if (wk.length > 1) rows.push(await allRow(tp, L, 'wall', t('wkg.chest'), wk.filter((g) => g.done >= g.target).length, wk.length, WEEK_ALL_LIGHT, weekClaimed(weekAllId()), () => void claimWeekChest()));
+  const reset = tab === 'week' || (tab === 'day' && list.length)
+    ? row({ p: [8, 0, 2, 0] }, row({ gap: 4, p: [5, 9, 5, 9], r: 99, bg: mix(AMBER, L.card, 0.16), fit: true, al: 'c' }, img(clockK, 14),
+      tx(t('wkg.resetsLbl'), 12, L.dark ? '#ccffc154' : '#ccb06a00', { wt: 700 }),
+      tx(leftText(rs[tab === 'week' ? 'week' : 'day'].getTime() - Date.now()), 12, L.dark ? '#ffffc154' : '#ffb06a00', { wt: 900 })))
+    : null;
+  const kids: (N | null)[] = [head, reset];
+  // "Open all n chests" (`.goal-harvest`) when two or more wait.
+  const waiting = await waitingChests();
+  if (waiting.length >= 2) {
+    const P = rewardPalette();
+    const starW = await svgArt('star16w', STAR, 18, 18, '#ffffffff');
+    kids.push(row({ k: 'harvest', p: [12, 16, 12, 16], r: 16, jc: 'b', al: 'c', g: { a: 100, s: [[0, argb(P.deep)], [1, argb(P.deep2)]] }, edge: [4, mix(argb(P.n1), '#ff000000', 0.7)],
+      tap: tp.on(() => { haptic(); void harvestChests(); }), label: mt('hv.open', { n: waiting.length }) },
+    tx(mt('hv.open', { n: waiting.length }), 15, '#ffffffff', { wt: 800, grow: 1 }),
+    row({ gap: 4, fit: true, al: 'c' }, img(starW, 18), tx(String(waiting.reduce((a, c) => a + c.light, 0)), 15, '#ffffffff', { wt: 800 }))));
   }
-  return meCard(L, { k: 'goals' }, head, ...rows);
+  if (tab === 'ch') kids.push(...await challengesN(tp, L));
+  else if (tab === 'week') {
+    if (wk.length > 1) kids.push(await allRow(tp, L, 'wall', t('wkg.chest'), wk.filter((g) => g.done >= g.target).length, wk.length, WEEK_ALL_LIGHT, weekClaimed(weekAllId()), () => void claimWeekChest()));
+    kids.push(...await goalsList(tp, L, wk, 'week', true));
+  } else {
+    if (isFriday()) kids.push(await kahfBox(tp, L));
+    const tip = goalTip();
+    if (tip) kids.push(tipCard(tp, L, tip));
+    if (list.length) kids.push(...await goalsList(tp, L, list, 'day', false)); else kids.push(subT(L, t('goal.none')));
+    if (list.length > 1) kids.push(await allRow(tp, L, 'all', t('chest.day'), list.filter((g) => g.done >= g.target).length, list.length, ALL_LIGHT, goalClaimed('all'), () => void claimDayChest(), t('goal.allMet')));
+    else if (all) kids.push(row({ p: [8, 12, 8, 12], r: 12, bg: alpha(L.accent, 0.14) }, tx(t('goal.allMet'), 13, L.accent, { wt: 600 })));
+    if (list.length && stats('all').light > 0) kids.push(await lightStrip(tp, L));
+  }
+  // `.goal-links`: the tasbih, the adhkar when not a goal row, and "＋ Add your own goal".
+  const [beadsK, sunK, moonK] = await Promise.all([iconArt('beads', 18, L.text), iconArt('sun', 18, L.text), iconArt('crescent', 18, L.text)]);
+  const link = (k: string, ic: string | null, label: string, tap: string) => chip(L, label, tap, false, { k, ...(ic ? {} : {}) }, ic);
+  kids.push(row({ gap: 6, wrap: true, p: [12, 0, 0, 0], k: 'links' },
+    link('tb', beadsK, t('tb.title'), tp.on(() => void import('../../data/goalActions').then((m) => m.openTasbihFor()))),
+    list.some((g) => g.kind === 'adhkar' && (g.period ?? 's') === 's') ? null : link('am', sunK, t('goal.adhkar'), tp.on(() => openAdhkarSession('s'))),
+    list.some((g) => g.kind === 'adhkar' && g.period === 'm') ? null : link('pm', moonK, t('goal.adhkarM'), tp.on(() => openAdhkarSession('m'))),
+    goalSettings().custom.length < CUSTOM_MAX ? link('own', null, `＋ ${t('cg.add')}`, tp.on(() => void import('./goalEdit').then((m) => m.openCustomGoalNative()))) : null));
+  return meCard(L, { k: 'goals', gap: 10 }, ...kids);
+}
+/** Goals → Challenges: the weekly rival's pill, the friend challenges, "＋ Challenge a friend" (ui/challenges.ts `challengesPanel`). */
+async function challengesN(tp: Taps, L: Look): Promise<N[]> {
+  const [{ clt }, rk, { challengeCard }] = await Promise.all([import('../../i18n/challenges'), import('../../together/ranks'), import('./challengeCards')]);
+  const redo = () => window.dispatchEvent(new Event('goals-changed'));
+  if (!chLoaded) {
+    chLoaded = true;
+    void Promise.all([rk.myChallenges(true).catch(() => null), rk.myDuel(true).catch(() => null)]).then(([c, d]) => { chList = c; chDuel = d; redo(); });
+    void rk.staleFirst(() => Promise.all([rk.myChallenges(false), rk.myDuel(false)])).then(([c, d]) => { if (!chList) { chList = c; chDuel = d; redo(); } }).catch(() => {});
+  }
+  const out: N[] = [];
+  const d = chDuel?.duel;
+  const toRanks = (v: string) => tp.on(() => { try { sessionStorage.setItem('rankView', v); } catch { /* ignore */ } location.hash = '#/ranks'; });
+  if (d) {
+    const sw = await iconArt('swords', 16, L.text);
+    out.push(row({}, chip(L, clt('cl.duelPill', { name: d.rival.private ? '…' : d.rival.name ?? '…', me: d.me.toLocaleString(), them: d.them.toLocaleString() }), toRanks('league'), false, {}, sw)));
+  }
+  const cards: N[] = [];
+  for (const c of (chList ?? []).filter((c) => !(c.expired && !c.incoming) && !(c.over && c.claimed))) {
+    const n = await challengeCard(tp, L, c, () => { chLoaded = false; redo(); });
+    if (n) cards.push(n);
+  }
+  if (cards.length) out.push(colN({ gap: 10 }, ...cards));
+  else if (chList) out.push(subT(L, clt('cl.none')));
+  out.push(row({}, chip(L, `＋ ${clt('cl.find')}`, toRanks('friends'))));
+  return out;
+}
+let chLoaded = false, chList: import('../../together/ranks').Challenge[] | null = null, chDuel: import('../../together/ranks').DuelState | null = null;
+/** `.goal-tip`: at most one gentle suggestion a week. */
+function tipCard(tp: Taps, L: Look, tip: GoalTip): N {
+  const name = (n: number) => tip.kind === 'dhikr' ? `${t(DHIKR.find((x) => x.id === tip.dhikr)!.key as Key)} ×${n}` : goalText(tip.kind, n);
+  return colN({ k: 'tip', gap: 8, p: [10, 12, 10, 12], r: 12, bg: alpha(L.accent, 0.1), bd: [1, alpha(L.accent, 0.35)] },
+    tx(t(tip.up ? 'tip.up' : 'tip.down', { goal: name(tip.from), to: name(tip.to) }), 13, L.text, { wt: 500 }),
+    row({ gap: 8 },
+      chip(L, t('tip.yes'), tp.on(() => { acceptTip(tip); haptic(); toast(t('tip.done')); }), false, { bg: alpha(L.accent, 0.2), bd: [1, alpha(L.accent, 0.4)] }),
+      chip(L, t('tip.no'), tp.on(() => dismissTip(tip)))));
 }
 /** Chests waiting first, then the goals to do (closest to done first), then the done ones. */
 function order(list: GoalProgress[], week: boolean) {
@@ -314,19 +442,21 @@ function paceCard(tp: Taps, L: Look): N {
     }));
 }
 
-// —— Friday: Al-Kahf ——
-async function kahfCard(tp: Taps, L: Look): Promise<N> {
+// —— Friday: Al-Kahf, inside the goals (me.css `.fri-box`) ——
+async function kahfBox(tp: Taps, L: Look): Promise<N> {
   const since = new Date(); since.setHours(0, 0, 0, 0);
   const read = KAHF_PAGES.filter((p) => pageReadSince(p, since.getTime()));
   const met = read.length >= KAHF_PAGES.length, claimed = goalClaimed('kahf');
   const next = KAHF_PAGES.find((p) => !read.includes(p));
-  const ch = await chestArt(KAHF_LIGHT, claimed ? 'open' : met ? 'ready' : 'locked');
-  return meCard(L, { k: 'kahf', g: { a: 160, s: [[0, mix('#ff12a594', L.card, 0.16)], [1, L.card]] } },
-    row({ gap: 6 }, tx(mpt('mp.fri.title'), 17, L.text, { wt: 900, grow: 1 }), tx(mpt('mp.fri.xp'), 13, '#ff6c5ce7', { wt: 900 })),
-    row({ gap: 10 },
-      colN({ grow: 1, gap: 5 }, tx(mpt('mp.fri.kahf'), 15, L.text, { wt: 800 }), bar(L, read.length / KAHF_PAGES.length, L.accent), tx(mpt('mp.fri.pages', { n: read.length, of: KAHF_PAGES.length }), 12, L.muted, { wt: 700 })),
+  const moon = await iconArt('crescent', 18, '#ffeaf6ef');
+  return colN({ k: 'kahf', gap: 8, p: [12, 12, 12, 12], r: 18, g: { a: 160, s: [[0, '#ff0f2a3a'], [1, '#ff173a2c']] } },
+    row({ gap: 8, al: 'c', jc: 'b' }, row({ gap: 6, al: 'c', fit: true }, img(moon, 18), tx(mpt('mp.fri.title'), 17, '#ffeaf6ef', { wt: 800 })),
+      colN({ p: [4, 10, 4, 10], r: 99, fit: true, g: { a: 90, s: [[0, '#ffffd36b'], [1, '#ffffb347']] }, sh: [0, 14, '#66ffc85a'] }, tx(mpt('mp.fri.xp'), 13, '#ff2b1a00', { wt: 800 }))),
+    row({ gap: 12, al: 'c', p: [10, 12, 10, 12], r: 18, bg: '#12ffffff' },
+      colN({ grow: 1 }, titleT(L, mpt('mp.fri.kahf'), '#ffeaf6ef'), colN({ p: [5, 0, 3, 0] }, gBar(read.length / KAHF_PAGES.length, L.accent, '#1fffffff')),
+        tx(mpt('mp.fri.pages', { n: read.length, of: KAHF_PAGES.length }), 13, '#ffcfe3d8', { wt: 500 })),
       met ? null : chip(L, t('goal.read'), tp.on(() => void import('../../ui/tabs').then((m) => m.goMushaf(`page:${next ?? KAHF_PAGES[0]}`)))),
-      colN({ w: 56, h: 56, tap: met && !claimed ? tp.on(() => void claimKahfChest()) : undefined, anim: met && !claimed ? 'pulse' : undefined }, img(ch, 56))));
+      await chestN(tp, KAHF_LIGHT, claimed ? 'open' : met ? 'ready' : 'locked', () => void claimKahfChest())));
 }
 
 // —— the day's du'a lanterns ——
@@ -344,9 +474,35 @@ async function lanternsCard(tp: Taps, L: Look): Promise<N> {
     })));
 }
 
-// —— Light: today / week / month ——
-function lightCard(tp: Taps, L: Look): N {
-  return row({ k: 'light', gap: 10, p: [12, 14, 12, 14], r: 18, bg: L.card, bd: [1.5, L.line], tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())) },
-    colN({ grow: 1, gap: 2 }, tx(t('lt.today', { n: lightOn(dayKey()) }), 15, L.text, { wt: 900 }), tx(t('lt.line', { week: stats('week').light, month: stats('month').light }), 13, L.muted, { wt: 600 })),
-    tx('›', 22, L.muted, { wt: 900 }));
+// —— Light (`.lt-strip`): the lantern filling with this week's Light, today / week / month; tap → Your Light ——
+async function lightStrip(tp: Taps, L: Look): Promise<N> {
+  const P = rewardPalette(), n1 = argb(P.n1), n2 = argb(P.n2), n3 = argb(P.n3);
+  const week = stats('week').light, month = stats('month').light, today = lightOn(dayKey());
+  const fill = Math.min(1, week / Math.max(1, 7 * dayLightMax()));
+  const stroke = mix(n2, '#ff888888', 0.7);
+  const lan = await svgArt(`lt-lan:${Math.round(fill * 40)}:${n2}`,
+    `<path d="M12 3h8M16 3v4" stroke="${css(stroke)}" stroke-width="2" stroke-linecap="round"/><defs><clipPath id="c"><rect x="5" y="${7 + 31 * (1 - fill)}" width="22" height="${31 * fill}"/></clipPath></defs>` +
+    `<rect x="5" y="7" width="22" height="31" rx="9" fill="${css(alpha(n1, 0.1))}" stroke="${css(stroke)}" stroke-width="1.6"/>` +
+    `<rect x="5" y="7" width="22" height="31" rx="9" clip-path="url(#c)" fill="${css(n2)}"/><path d="M11 41h10" stroke="${css(stroke)}" stroke-width="2" stroke-linecap="round"/>`,
+    26, 36, L.text, '0 0 32 44');
+  return row({ k: 'light', gap: 12, al: 'c', p: [10, 12, 10, 12], r: 12, bg: alpha(n1, 0.08), bd: [1, alpha(n2, 0.3)], tap: tp.on(() => openLightSheet()) },
+    img(lan, 26, 36),
+    colN({ grow: 1, gap: 2 }, tx(t('lt.today', { n: today }), 15, mix(n3, L.text, 0.7), { wt: 800 }), subT(L, t('lt.line', { week, month }))));
+}
+function openLightSheet() {
+  haptic(6);
+  void import('../kit').then(({ nativeSheet }) => nativeSheet(async (tp, L, close) => {
+    const starK = await svgArt('star16', STAR, 18, 18, '#ffffc83d');
+    const tile = (k: string, n: number, label: string, star = false) => colN({ k, grow: 1, gap: 2, p: [12, 12, 12, 12], r: 16, bg: L.card, bd: [1, L.line], edge: [3, L.line] },
+      row({ gap: 4, al: 'c' }, star ? img(starK, 18) : null, tx(String(n), 22, L.text, { wt: 900 })), tx(label, 13, L.muted, { wt: 600 }));
+    const lampK = await iconArt('lamp', 18, L.text);
+    return colN({ gap: 12 },
+      row({ gap: 8, al: 'c' }, tx(t('lt.title'), 20, L.text, { wt: 900, grow: 1 }),
+        row({ w: 36, h: 36, r: 18, jc: 'c', al: 'c', tap: tp.on(close), label: t('common.close') }, tx('✕', 16, L.muted, { wt: 900 }))),
+      row({ gap: 10 }, tile('left', wallet(), mpt('mp.toSpend'), true), tile('today', lightOn(dayKey()), t('lt.tToday'))),
+      row({ gap: 10 }, tile('week', stats('week').light, t('lt.tWeek')), tile('month', stats('month').light, t('lt.tMonth'))),
+      row({ gap: 10 }, tile('all', stats('all').light, mpt('mp.earnedAll')), colN({ grow: 1 })),
+      row({}, chip(L, mpt('mp.lampWall'), tp.on(() => { close(); void import('../../ui/lampWall').then((m) => m.openLampWall()); }), false, {}, lampK)),
+      subT(L, t('lt.help')));
+  }));
 }
