@@ -127,6 +127,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   hadith: () => import('./native/screens/hadith'),
   season: () => import('./native/screens/season'),
   kids: () => import('./native/screens/kids'),
+  relight: () => import('./native/screens/relight'),
   surahs: () => import('./native/screens/surahList'),
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
@@ -281,8 +282,9 @@ async function route() {
         c = await showKids(screen);
       }
     } else if (view === 'relight' && a) {
-      const { showRelight } = await import('./ui/relight');
-      c = await showRelight(screen, a);
+      const br = builder('relight');
+      if (br) c = (await br()).mount(screen, a);
+      else c = await (await import('./ui/relight')).showRelight(screen, a);
     } else if (view === 'me' && (a === 'goals' || a === 'challenges')) {
       // Goals have their own tab now (2026-11-30): old links and notifications land there.
       if (a === 'challenges') try { sessionStorage.setItem('meGoalTab', 'ch'); } catch { /* ignore */ }
