@@ -1,6 +1,7 @@
 // A course card's or a Guidebook's data views (ui/courseCards.ts `V`) as kit nodes: the phone's side of `vDom`.
 // Text goes over as it is (never cut: no `ln`); Quran words in KFGQPC (`f: 'q'`), a hadith's Arabic in the interface's
 // Arabic face. Nothing here reads the page.
+import { lanternFilled } from '../../ui/lanternArt';
 import type { V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
 import { colN, row, txt, type N } from '../nativeUi';
@@ -63,12 +64,31 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
 }
 
 /** The Learn lamp (ui/learnLamps.ts lampArt) with its colours written in (learn.css): lit, or cold glass. 24 × 30 box. */
-export function lampInner(lit: boolean): string {
-  const [lb, lc, lw] = lit ? ['#e3a03b', '#b9772a', '#fff0c2'] : ['#c9cfcb', '#a9b0ac', '#e7ebe8'];
-  return (lit ? '<circle cx="12" cy="15" r="11" fill="#ffbf3c" opacity=".28"/>' : '')
-    + `<path fill="${lc}" d="M8 6.5h8l-1.2 3H9.2z"/><path fill="${lc}" d="M10.6 3.2h2.8v3.3h-2.8z"/>`
-    + `<path fill="${lb}" d="M7.6 9.5h8.8c.9 0 1.4.5 1.4 1.4v9.6c0 1.3-1 2.3-2.3 2.3H8.5c-1.3 0-2.3-1-2.3-2.3v-9.6c0-.9.5-1.4 1.4-1.4z"/>`
-    + `<path fill="${lw}" d="M8.8 11.4h6.4v8.8c0 .6-.4 1-1 1h-4.4c-.6 0-1-.4-1-1z"/>`
-    + (lit ? '<path fill="#ff8f1f" d="M12 12.6c1.6 1.8 2.3 3.2 2.3 4.6a2.3 2.3 0 0 1-4.6 0c0-1.4.7-2.8 2.3-4.6z"/><path fill="#fff6cf" d="M12 15.6c.7.8 1 1.4 1 2a1 1 0 0 1-2 0c0-.6.3-1.2 1-2z"/>' : '')
-    + `<path fill="${lc}" d="M6.6 22.8h10.8l1 2.4H5.6z"/><path fill="#fff" opacity=".55" d="M8.6 10.6h1.6v1.2H8.6z"/>`;
+/** Whether the night look shows (a blown-out lantern is drawn darker then). */
+export const dk = (): boolean => { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); };
+export function lampInner(lit: boolean): string { return lanternFilled(lit, !lit && dk()); }
+
+// ---------- the lantern blown out on a mistake (owner 2026-12-05) ----------
+// The lesson's lamp row gives each lamp an id (`lamp0`…); where the kit laid them is kept here, and when the count drops
+// the phone plays the blow-out over the lamp that went out (moments/lampScene.ts), with its soft "fff".
+const lampAt: Record<number, [number, number, number, number]> = {};
+let lampWas = -1;
+/** Keeps where the lamps were laid (the kit's `laid`). */
+export function noteLamps(laid: Record<string, [number, number, number, number]> | null | undefined) {
+  if (!laid) return;
+  for (let k = 0; k < 5; k++) if (laid[`lamp${k}`]) lampAt[k] = laid[`lamp${k}`];
+}
+/** Watches the count while a lesson is open; returns the way to stop. */
+export function watchBlowOut(count: () => number): () => void {
+  lampWas = count();
+  const on = () => {
+    const n = count();
+    if (n < lampWas) {
+      void import('../../ui/sfx').then((m) => m.sfx.puff());
+      for (let k = n; k < lampWas; k++) { const r = lampAt[k]; if (r) void import('../moments/lampScene').then((m) => m.playBlowOut(r, dk())); }
+    }
+    lampWas = n;
+  };
+  window.addEventListener('lamps-changed', on);
+  return () => window.removeEventListener('lamps-changed', on);
 }

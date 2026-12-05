@@ -15,7 +15,7 @@ import { stats, streak } from '../../data/journey';
 import { wallet } from '../../data/garden';
 import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
-import { G, courseGroups, courseIcon, courseName, goLesson, openPathChest, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
+import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseGroups, courseIcon, courseName, goLesson, openPathChest, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
 import { lampArt } from '../../ui/learnLamps';
@@ -48,10 +48,11 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
   const bar = cssBox('lp-top', ['screen lp']), pb = cssBox('lp-pill', W), pt = cssText('lp-pill', W), ph = cssSize('lp-pill', W).minH;
   const icC = cssIcon([...W, 'lp-pill']);
   const lampB = cssBox('lp-pill lp-lamps', W), lampT = cssText(lamps().n ? 'lp-pill lp-lamps' : 'lp-pill lp-lamps none', W);
-  const caret = cssText('cp-caret', [...W, 'lp-pill cp-chip']);
-  const [icK, lampK] = await Promise.all([
-    svgArt(`course:${c}:${icC}`, courseIcon(c), 20, 20, icC),
-    drawn(`lamp-chip:${lamps().n > 0}`, () => { const e = lampArt(18); e.classList.add('lamp-art'); const b = document.createElement('span'); b.className = `screen lp lp-lamps${lamps().n ? '' : ' none'}`; b.style.display = 'contents'; b.append(e); return b; }, 16, 20)]);
+  const hue = hueOf(c), dB = cssBox(`cp-chip-ic hue-${hue}`, [...W, 'lp-pill cp-chip']);
+  const [icK, lampK, caretK] = await Promise.all([
+    svgArt(`course:${c}:w`, courseIcon(c), 16, 16, WHITE),
+    drawn(`lamp-chip:${lamps().n > 0}`, () => { const e = lampArt(18); e.classList.add('lamp-art'); const b = document.createElement('span'); b.className = `screen lp lp-lamps${lamps().n ? '' : ' none'}`; b.style.display = 'contents'; b.append(e); return b; }, 16, 20),
+    svgArt(`caret:${pt.c ?? L.text}`, CARET, 14, 14, alpha(pt.c ?? L.text, 0.55))]);
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, ...o }, ...k);
   // .lt-chip.lt-empty: hidden only while no Light was ever earned (lightChip.ts)
   const lt0 = wallet(), ltC = lt0 > 0 || stats('all').light > 0 ? cssBox('lt-chip') : null, ltT = cssText('lt-chip');
@@ -64,7 +65,8 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
   const starK = ltC ? await drawn('lt-star:17', () => { const e = star(); e.style.width = e.style.height = '17px'; return e; }, 17, 17) : '';
   return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', g: bar.g, bg: bar.g ? undefined : alpha(L.bg, 0.92) },
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
-      img(icK, 20), tx(courseName(c), pt.z!, pt.c ?? L.text, { wt: pt.wt, ln: 1, ...capW(courseName(c), pt.z!, pt.wt ?? 800, cap) }), tx('▾', caret.z!, alpha(pt.c ?? L.text, 0.6))),
+      row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)),
+      tx(courseName(c), pt.z!, pt.c ?? L.text, { wt: pt.wt, ln: 1, ...capW(courseName(c), pt.z!, pt.wt ?? 800, cap) }), img(caretK, 14)),
     ...extra.map((e) => pill({ tap: e.tap, label: e.label }, ...(e.kids ?? []))),
     row({ grow: 1 }),
     pill({ ...lampB, tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
@@ -289,10 +291,13 @@ export function mountPicker(root: HTMLElement): () => void {
         const rB = cssBox(rc, P), rZ = cssSize(rc, P), iB = cssBox(`cp-ic hue-${r.hue}`, [...P, rc]), iZ = cssSize(`cp-ic hue-${r.hue}`, [...P, rc]);
         const nT = cssText('b:', [...P, rc, 'cp-t']), sT = cssText('small:', [...P, rc, 'cp-t']), dT = cssText('small:cp-done', [...P, rc, 'cp-t']);
         const icK = await svgArt(`course:${r.id}:w`, r.icon, 26, 26, WHITE);
+        const mC = cssText(`cp-mark`, [...P, rc]).c ?? (on ? L.accent : alpha(L.muted, 0.7));
+        const mK = await svgArt(`cpm:${on}:${dir()}:${mC}`, on ? TICK : dir() === 'rtl' ? NEXT_RTL : NEXT, 22, 22, mC);
         kids.push(row({ gap: rZ.gap || 12, al: 'c', ...rB, k: r.id,
           tap: tp.on(() => { haptic(); if (r.id !== now) setCourse(r.id); location.hash = '#/learn'; }), label: r.name },
         row({ w: iZ.w || 46, h: iZ.h || 46, jc: 'c', al: 'c', ...iB }, img(icK, 26)),
-        colN({ grow: 1, gap: 2 }, tx(r.name, nT.z!, nT.c ?? L.text, { wt: nT.wt }), r.sub ? tx(r.sub, sT.z!, sT.c ?? L.muted, { wt: sT.wt }) : null, r.done ? tx(r.done, dT.z!, dT.c ?? L.accent, { wt: dT.wt }) : null)));
+        colN({ grow: 1, gap: 2 }, tx(r.name, nT.z!, nT.c ?? L.text, { wt: nT.wt }), r.sub ? tx(r.sub, sT.z!, sT.c ?? L.muted, { wt: sT.wt }) : null, r.done ? tx(r.done, dT.z!, dT.c ?? L.accent, { wt: dT.wt }) : null),
+        img(mK, 22)));
       }
     }
     return { top, body: colN({ p: [8, 16, 150, 16], gap: cssSize('cp-list').gap || 8 }, ...kids) } satisfies Built;

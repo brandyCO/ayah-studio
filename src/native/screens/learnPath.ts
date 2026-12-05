@@ -20,7 +20,7 @@ import { loadMeta, type SurahMeta } from '../../data/quran';
 import { surahName, t } from '../../i18n';
 import { lt, type LearnKey } from '../../i18n/learn';
 import { fe } from '../../i18n/front';
-import { SWAY } from '../../ui/courseModel';
+import { CARET, SWAY, TICK } from '../../ui/courseModel';
 import { chest } from '../../ui/chest';
 import { hifzBadge, juzGateArt } from '../../ui/hifzBadge';
 import { surahTheme, scenePictures } from '../../ui/surahTheme';
@@ -414,9 +414,9 @@ export async function mount(root: HTMLElement): Promise<() => void> {
 
     // —— the top bar: the course row plus where to start (page memory, the Hifz shelf) ——
     const top = colN({ id: 'gdLearn' },
-      await topRow(tp, L, 'memorise', [await topPill(tp, 'lp-book', G.book, lt('learn.choose'), () => openMenu(), lt('learn.chooseStartAria')),
+      await topRow(tp, L, 'memorise', [await topPill(tp, 'lp-book', G.book, '', () => openMenu(), lt('learn.chooseStartAria')),
         // journey mode: the path is the first tab, so the mushaf is one tap away here (as the web's .lp-mushaf)
-        ...(pathMode() ? [await topPill(tp, 'lp-mushaf', G.page, '', () => goMushaf(), t('tab.read'))] : [])], 'bell'));
+        ...(pathMode() ? [await topPill(tp, 'lp-mushaf', G.page, '', () => goMushaf(), t('tab.read'))] : [])], 'streak'));
 
     // —— the dock: a card for the step tapped, or the day's ring, Continue and Practice ——
     let dock: N | undefined;
@@ -547,15 +547,24 @@ export async function mount(root: HTMLElement): Promise<() => void> {
   function openStart() {
     let start: Start = pathStart(), chunk: ChunkSize = pathChunk(), shown = 12, picking: 'surah' | 'juz' | null = null;
     const known = new Set<number>();
-    const sh = nativeSheet((tp, L, close) => {
+    const sh = nativeSheet(async (tp, L, close) => {
       const again = () => void sh.update();
+      const caretK = await svgArt(`caret:${L.accent}`, CARET, 14, 14, L.accent), tickK = await svgArt(`tick:${L.accent}`, TICK, 22, 22, L.accent),
+        chipTickK = await svgArt('tick-w', '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>', 14, 14, WHITE);
       if (picking) {
         const what = picking;
         const items = what === 'surah' ? meta.map((m) => ({ v: m.n, label: `${m.n}. ${surahName(m)}` })) : Array.from({ length: 30 }, (_, i) => ({ v: i + 1, label: lt('learn.juzN', { n: i + 1 }) }));
         return colN({ gap: 2 },
           tx(lt(what === 'surah' ? 'learn.pickSurah' : 'learn.pickJuz'), 18, L.text, { wt: 900 }),
-          ...items.map((it) => row({ p: [12, 10, 12, 10], r: 12, tap: tp.on(() => { start = what === 'surah' ? { kind: 'surah', s: it.v } : { kind: 'juz', j: it.v }; picking = null; again(); }), label: it.label },
-            tx(it.label, 15, L.text, { wt: 700 }))));
+          ...items.map((it) => {
+            const on = what === 'surah' ? start.kind === 'surah' && start.s === it.v : start.kind === 'juz' && start.j === it.v;
+            return row({ p: [10, 10, 10, 10], r: 14, gap: 12, al: 'c', bg: on ? mix(L.accent, L.card, 0.1) : undefined, k: `${what}${it.v}`,
+              tap: tp.on(() => { haptic(); start = what === 'surah' ? { kind: 'surah', s: it.v } : { kind: 'juz', j: it.v }; picking = null; again(); }), label: it.label },
+            row({ w: 34, h: 34, r: 11, jc: 'c', al: 'c', bg: on ? L.accent : L.soft, edge: [2, on ? mix('#000000', L.accent, 0.25) : L.line] },
+              tx(String(it.v), 13, on ? WHITE : L.muted, { wt: 900 })),
+            tx(it.label.replace(/^\d+\. /, ''), 16, L.text, { wt: 800, grow: 1 }),
+            on ? img(tickK, 22) : null);
+          }));
       }
       const opt = (kind: Start['kind'], title: LearnKey, sub: LearnKey) => {
         const on = start.kind === kind;
@@ -567,7 +576,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
             again();
           }), label: lt(title) },
         colN({ grow: 1, gap: 2 }, tx(lt(title), 16, L.text, { wt: 900 }), tx(lt(sub), 13, L.muted)),
-        extra ? tx(`${extra} ▾`, 14, L.accent, { wt: 900 }) : null);
+        extra ? row({ gap: 4, al: 'c', fit: true }, tx(extra, 14, L.accent, { wt: 900 }), img(caretK, 14)) : null);
       };
       const ordK = pathOrder(start, juzOf).filter((s) => !tree(s)?.full);
       return colN({ gap: 10 },
@@ -581,7 +590,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         row({ gap: 8, wrap: true } as Partial<N>,
           ...ordK.slice(0, shown).map((s) => row({ p: [8, 12, 8, 12], r: 99, fit: true, bg: known.has(s) ? L.accent : L.soft, bd: [1.5, known.has(s) ? L.accent : L.line],
             tap: tp.on(() => { if (known.has(s)) known.delete(s); else known.add(s); again(); }), label: surahName(meta[s - 1]) },
-          tx(`${known.has(s) ? '✓ ' : ''}${surahName(meta[s - 1])}`, 13, known.has(s) ? WHITE : L.text, { wt: 800 }))),
+          row({ gap: 4, al: 'c', fit: true }, known.has(s) ? img(chipTickK, 14) : null, tx(surahName(meta[s - 1]), 13, known.has(s) ? WHITE : L.text, { wt: 800 })))),
           ordK.length > shown ? row({ p: [8, 12, 8, 12], r: 99, fit: true, bd: [1.5, L.line], tap: tp.on(() => { shown += 24; again(); }), label: lt('learn.more') }, tx(lt('learn.more'), 13, L.muted, { wt: 800 })) : null),
         sheetBtn(tp, known.size ? lt('learn.quickN', { n: known.size }) : lt('learn.startPath'), () => {
           setPath(start, chunk); close(); earlier = 1;

@@ -128,6 +128,9 @@ const LEVEL_KEY = { none: 'learn.pmNone', weak: 'learn.pmWeak', fair: 'learn.pmF
 
 // --- #/learn/pages ---
 
+/** The star a strong page wears (drawn, as the phone's). */
+export const PM_STAR = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/></svg>';
+
 export async function showPageMap(root: HTMLElement, juzArg?: string): Promise<() => void> {
   const mod = await import('../data/mushaf');
   const [mushaf, meta] = await Promise.all([mod.loadMushaf(), loadMeta()]);
@@ -135,7 +138,7 @@ export async function showPageMap(root: HTMLElement, juzArg?: string): Promise<(
   let juz = Math.min(30, Math.max(1, Number(juzArg) || Number(sessionStorage.getItem('pmJuz')) || 30));
   const chips = h('div', { class: 'pm-juz', role: 'tablist' });
   const grid = h('div', { class: 'pm-grid' });
-  const head = h('p', { class: 'pm-sub' });
+  const head = h('p', { class: 'pm-sub' }), stack = h('div', { class: 'pm-stack', 'aria-hidden': 'true' });
   const firstSurah = (p: number) => { for (const l of mushaf.pages[p - 1].lines) { if (l[0] === 'h') return Number(l[1]); if (l[0] !== 'b') return (l as Seg[])[0][0]; } return 1; };
   function paint() {
     try { sessionStorage.setItem('pmJuz', String(juz)); } catch { /* ignore */ }
@@ -146,12 +149,18 @@ export async function showPageMap(root: HTMLElement, juzArg?: string): Promise<(
     const pages = mushaf.pages.map((pg, i) => [pg.juz, i + 1] as const).filter(([j]) => j === juz).map(([, p]) => p);
     const held = pages.filter((p) => level(p) !== 'none').length;
     head.textContent = lt('learn.pmHeld', { n: held, of: pages.length });
+    // how the juz is held, as one bar: strong, then fair, then weak, the rest empty
+    stack.replaceChildren(...(['strong', 'fair', 'weak'] as const).map((k) => {
+      const n = pages.filter((p) => level(p) === k).length;
+      return n ? h('i', { class: k, style: `flex:${n}` }) : '';
+    }), h('i', { style: `flex:${pages.length - held}` }));
     grid.replaceChildren(...pages.map((p) => {
       const lv = level(p), st = strength(p);
       const m: SurahMeta = meta[firstSurah(p) - 1];
       return h('a', { class: `pm-tile ${lv}${due(p) ? ' due' : ''}`, href: `#/learn/page/${p}`, style: `--st:${st}`,
         'aria-label': `${lt('learn.pageN', { n: p })} · ${surahName(m)} · ${lt(LEVEL_KEY[lv])}` },
-      h('b', {}, String(p)), h('span', {}, surahName(m)), h('i', { class: 'pm-bar' }, h('i')));
+      h('b', {}, String(p)), h('span', {}, surahName(m)), h('i', { class: 'pm-bar' }, h('i')),
+      lv === 'strong' ? h('i', { class: 'pm-star', innerHTML: PM_STAR }) : '');
     }));
   }
   root.append(
@@ -160,7 +169,7 @@ export async function showPageMap(root: HTMLElement, juzArg?: string): Promise<(
       h('h1', { class: 'lp-title' }, lt('learn.pmTitle')),
       h('span', { class: 'lp-gap' }), lightChip()),
     h('p', { class: 'pm-lead' }, lt('learn.pmLead')),
-    chips, head, grid,
+    chips, h('div', { class: 'pm-sum' }, head, stack), grid,
     h('p', { class: 'pm-legend' }, ...(['none', 'weak', 'fair', 'strong'] as const).map((k) => h('span', { class: `pm-key ${k}` }, h('i'), lt(LEVEL_KEY[k])))),
     tabBar('learn'));
   paint();

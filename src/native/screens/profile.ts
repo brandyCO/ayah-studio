@@ -34,8 +34,11 @@ const box = (o: Partial<N>, ...kids: (N | null | false | undefined)[]) => colN({
 /** `.fr-box > h3`: a small spaced capital heading. */
 const h3 = (s: string) => tx(s.toUpperCase(), 12, '#99ffffff', { wt: 900, ls: 1 });
 /** `.fr-dc .chip` (on: the league's colour). */
-const dchip = (label: string, tap: string, on = false, tc = '#ff6c5ce7') =>
-  row({ p: [8, 14, 8, 14], r: 99, fit: true, al: 'c', jc: 'c', tap, label, bg: on ? tc : '#1affffff', edge: [3, '#59000000'] }, tx(label, 14, '#ffffffff', { wt: 800 }));
+// `.fr-dc .chip`: a glassy chip on the dark page (rgba(255,255,255,.1), a dark 3 px edge); `.on` in the league's colour.
+// Laid out as the kit's own chip (a column centring one row), so the label always sits inside its pill.
+const dchip = (label: string, tap: string, on = false, tc = '#ff6c5ce7', pre: N | null = null, o: Partial<N> = {}) =>
+  colN({ p: [8, 14, 8, 14], r: 99, fit: true, al: 'c', jc: 'c', tap, label, bg: on ? tc : '#1affffff', edge: [3, on ? mix(tc, '#ff000000', 0.55) : '#59000000'], ...o },
+    pre ? row({ gap: 6, al: 'c', fit: true }, pre, tx(label, 14, '#ffffffff', { wt: 800 })) : tx(label, 14, '#ffffffff', { wt: 800 }));
 
 /** The profile's own pieces: [hero, …cards]: banner + avatar, name, counts, level, actions, stats, room, badges, trophies, (yours) what others see. */
 async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; guest?: boolean; change: (next: Profile) => void; refresh: () => void; buttons?: N | null }): Promise<N[]> {
@@ -172,12 +175,20 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
     const keys: [ShowKey, string][] = [['week', ft('fr.weekXp')], ['streak', ft('fr.flame')], ['trophies', ft('fr.trophies')], ['pages', ft('fr.pages')], ['listen', ft('fr.listen')], ['badges', ft('fr.badges')]];
     const code = p.flag ?? myFlag();
     out.push(box({ k: 'mine' }, h3(ft('fr.edit')),
-      row({ gap: 8 }, dchip(code ? code.toUpperCase() : ft('fr.flagAdd'), tp.on(() => void import('../../ui/flag').then((m) => m.pickFlag(code ?? '', { title: ft('fr.flagPick'), sub: ft('fr.flagSub'), none: ft('fr.flagNone'), search: ft('fr.flagSearch') },
-        async (c) => { const r = await import('../../together/ranks'); await r.setFlag(c); o.change({ ...p, flag: c || null }); }))))),
+      row({ gap: 8 }, dchip(code ? (await import('../../ui/flag')).countryName(code.toUpperCase()) : ft('fr.flagAdd'), tp.on(() => void import('../../ui/flag').then((m) => m.pickFlag(code ?? '', { title: ft('fr.flagPick'), sub: ft('fr.flagSub'), none: ft('fr.flagNone'), search: ft('fr.flagSearch') },
+        async (c) => { const r = await import('../../together/ranks'); await r.setFlag(c); o.change({ ...p, flag: c || null }); }))), false, tc,
+        code ? img(await imageArt(`flags/${code.toLowerCase()}.svg`, 16, 12), 16, 12) : img(await iconArt('flag', 16, '#ffffffff'), 16))),
       tx(ft('fr.mineSub'), 13, L.muted, { wt: 600 }),
+      // `.fr-show`: on = filled in the league's colour with a white tick disc; off = an outline, dimmed, struck through.
       row({ gap: 8, wrap: true }, ...keys.map(([k, label]) => {
         const on = !!(bits & SHOW[k]);
-        return dchip(`${on ? '✓ ' : ''}${label}`, tp.on(() => { haptic(6); const b = bits ^ SHOW[k]; void sendProfile(b, true); o.change({ ...p }); }), on, tc);
+        const tick = colN({ w: 16, h: 16, r: 8, al: 'c', jc: 'c', ...(on ? { bg: '#ffffffff' } : { bd: [2, '#ffffffff'] as [number, string] }) },
+          on ? tx('✓', 11, tc, { wt: 900 }) : null);
+        const word = on ? tx(label, 14, '#ffffffff', { wt: 800 })
+          : colN({ fit: true }, tx(label, 14, '#ffffffff', { wt: 800 }), colN({ abs: [9, 0, null, 0], h: 1.5, bg: '#ffffffff' }));
+        return colN({ k: `sh:${k}`, p: [8, 14, 8, 14], r: 99, fit: true, al: 'c', jc: 'c', label, tap: tp.on(() => { haptic(6); const b = bits ^ SHOW[k]; void sendProfile(b, true); o.change({ ...p }); }),
+          ...(on ? { bg: tc, edge: [3, mix(tc, '#ff000000', 0.55)] as [number, string] } : { op: 0.62, bd: [1.5, '#59ffffff'] as [number, string] }) },
+        row({ gap: 6, al: 'c', fit: true }, tick, word));
       }))));
   }
   return out;

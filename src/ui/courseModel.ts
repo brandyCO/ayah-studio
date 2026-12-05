@@ -163,3 +163,10 @@ export async function courseGroups(): Promise<CourseGroup[]> {
     { title: ct('c.deen'), rows: list.filter((x) => x.fam === 'deen').map((x) => row(x.id)) },
   ].filter((g) => g.rows.length);
 }
+
+/** Drawn marks (no text glyphs): the chip's caret, the picked course's tick, the others' arrow. */
+export const CARET = '<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+export const TICK = '<circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
+export const NEXT = '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+export const NEXT_RTL = '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+export const FLAG = '<path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';

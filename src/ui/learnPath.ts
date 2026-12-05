@@ -34,7 +34,6 @@ import { icon } from './icons';
 import { lightChip } from './lightChip';
 import { isFlawless } from '../data/learnLamps';
 import { lampChip } from './learnLamps';
-import { inboxBell } from './inbox';
 import { noorLine } from './noor';
 import { goMushaf, tabBar } from './tabs';
 import { pathMode } from './prefs';
@@ -176,13 +175,14 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   function paintTop() {
     top.replaceChildren(
       courseChip(),
-      h('button', { class: 'lp-pill', type: 'button', onclick: () => openMenu(), 'aria-label': lt('learn.chooseStartAria') }, svg(G.book, 18), h('span', { class: 'lp-pill-t' }, lt('learn.choose'))),
+      h('button', { class: 'lp-pill', type: 'button', onclick: () => openMenu(), 'aria-label': lt('learn.chooseStartAria') }, svg(G.book, 18)), // icon only: room for the streak, Light and lamps (its name is its label)
       // Journey mode: the path is the first tab, so the mushaf is one tap away here.
       pathMode() ? h('button', { class: 'lp-pill lp-mushaf', type: 'button', onclick: () => { haptic(); goMushaf(); }, 'aria-label': t('tab.read') }, svg(G.page, 18)) : '',
       h('span', { class: 'lp-gap' }),
       lampChip(),
       lightChip(),
-      inboxBell());
+      // the day's streak, as on a course's path (Marwan 2026-12-05: streak, Light and lamps at the top)
+      (() => { const sk = streak(); return sk.days ? h('a', { class: 'lp-streak', href: '#/me/streak' }, flame(flameTier(sk.days, sk.litToday), 20, true), String(sk.days)) : ''; })());
   }
 
   let pop: HTMLElement | null = null;
@@ -857,13 +857,16 @@ export async function showHifzShelf(root: HTMLElement): Promise<() => void> {
       lightChip()),
     h('section', { class: 'lp-hz-sum' },
       h('b', {}, lt(held.length === 1 ? 'learn.heart1' : 'learn.heartN', { n: held.length })),
-      h('span', {}, ...[4, 3, 2, 1, 0].filter((k) => tiers[k]).map((k) => h('i', { class: `t${k}` }, `${tiers[k]} ${lt(`learn.hz${k}` as LearnKey)}`))),
+      // the five tiers as a ladder: each badge holding how many surahs sit at it, grey while none do
+      h('div', { class: 'lp-hz-ladder' }, ...[0, 1, 2, 3, 4].map((k) => h('div', { class: `lp-hz-rung${tiers[k] ? '' : ' none'}` },
+        hifzBadge(tiers[k], k, 46, tiers[k] ? '' : 'locked'), h('i', { class: `t${k}` }, lt(`learn.hz${k}` as LearnKey))))),
       h('p', { class: 'muted small' }, lt('learn.hzRule'))),
     held.length
       ? h('div', { class: 'lp-gsections' }, ...[...byJuz.entries()].sort((a, b) => b[0] - a[0]).map(([j, list]) =>
         h('section', {}, h('h2', { class: 'lp-gh' }, lt('learn.juzN', { n: j }), h('span', {}, lt('learn.heldOf', { n: list.length, of: meta.filter((m) => juzOf[m.n - 1] === j).length }))),
           h('div', { class: 'lp-ggrid' }, ...list.map((x) => card(x.s, x.tier, x.due ? 'due' : '', x.due ? lt('learn.hzDueShort') : lt(`learn.hz${x.tier}` as LearnKey)))))))
-      : h('p', { class: 'lp-end' }, lt('learn.hifzEmpty')),
+      : h('div', { class: 'lp-hz-empty' }, hifzBadge(1, 0, 96, 'locked'), h('p', { class: 'lp-end' }, lt('learn.hifzEmpty')),
+        h('a', { class: 'lp-btn lp-go hue-green', href: '#/learn' }, lt('learn.continue').toUpperCase())),
     growing.length ? h('section', { class: 'lp-gsections' }, h('h2', { class: 'lp-gh' }, lt('learn.hzLearning')),
       h('div', { class: 'lp-ggrid' }, ...growing.map((t) => card(t.s, 0, 'locked', lt('learn.ayatOf', { n: t.learned, of: meta[t.s - 1].ayahs }))))) : '',
     gates.length ? h('section', { class: 'lp-gsections' }, h('h2', { class: 'lp-gh' }, lt('learn.gatesTitle')),

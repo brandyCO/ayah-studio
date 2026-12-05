@@ -1,6 +1,7 @@
 // Notifications built by the phone (docs/native.md): the kept log (src/data/notifs.ts) in tabs (All · Wins · Friends ·
 // League · News) and by time, Claim all / Read all, select (Mark read, Delete, Undo), a letter for each one (its own page,
 // sid `ntmail`) and the settings (sid `ntset`). Every button calls the same data functions as the web page.
+import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import { Taps, alpha, card, chip, drawn, iconArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import { collectNotifs, deleteNotifs, GROUPS, markRead, notifPrefs, setNotifPrefs, undoDelete, visibleNotifs, type NEntry, type NGroup } from '../../data/notifs';
@@ -68,7 +69,7 @@ export function mount(root: HTMLElement): () => void {
     if (!words || !claims) return { body: colN({ p: [40, 16, 40, 16] }) };
     const W = words;
     const [backK, closeK, checkK, gearK, starK] = await Promise.all([iconArt('back', 24, L.text), iconArt('close', 24, L.text), iconArt('check', 24, L.text),
-      iconArt('gear', 24, L.text), svgArt('star', STAR, 16, 16, '#ffffc83d')]);
+      iconArt('gear', 24, L.text), svgArt('lstar16', LIGHT_STAR, 16, 16, '#ffffc83d')]);
     for (const e of visibleNotifs()) if (fresh.has(e.k) && viewOf(e, W, waiting).claimed) fresh.delete(e.k);
     const items = shown();
     const allOn = items.length > 0 && items.every((e) => picked.has(e.k));
@@ -85,11 +86,15 @@ export function mount(root: HTMLElement): () => void {
     const kids: (N | null)[] = [];
     // —— tabs ——
     const p = notifPrefs();
-    kids.push(row({ gap: 8, wrap: true, k: 'tabs' }, ...(['all', ...GROUPS.filter((g) => p.app[g])] as Tab[]).map((g) => {
+    // As the web's `.nt-tabs`: one row scrolling sideways, the unread count a red pill beside the name.
+    kids.push(row({ id: 'hs:nt-tabs', hs: true, gap: 8, k: 'tabs', p: [4, 2, 8, 2] } as Partial<N>, ...(['all', ...GROUPS.filter((g) => p.app[g])] as Tab[]).map((g) => {
       const n = visibleNotifs().filter((e) => fresh.has(e.k) && (g === 'all' || e.g === g)).length;
-      return chip(L, n ? `${nt(TAB_KEY[g])} · ${n}` : nt(TAB_KEY[g]), tp.on(() => {
+      const c = chip(L, nt(TAB_KEY[g]), tp.on(() => {
         if (g === tab) return; haptic(6); tab = g; try { sessionStorage.setItem('notifTab', g); } catch { /* ignore */ } picked.clear(); scr.paint();
       }), g === tab);
+      if (n && c.kids?.[0]) c.kids = [row({ gap: 6, al: 'c', fit: true }, c.kids[0],
+        colN({ minH: 18, h: 18, p: [0, 5, 0, 5], r: 9, bg: '#ffe5484d', al: 'c', jc: 'c', fit: true } as Partial<N>, tx(String(n), 11, '#ffffffff', { wt: 900 })))];
+      return c;
     })));
     // —— Claim all / Read all ——
     const w = claims.waitingSummary();
@@ -111,9 +116,10 @@ export function mount(root: HTMLElement): () => void {
     // —— the list ——
     if (!items.length) {
       const code = myFigureCode();
-      kids.push(colN({ k: 'empty', al: 'c', gap: 12, p: [40, 0, 0, 0] },
-        code ? tp.actor('empty', code, 110, 132) : img(await iconArt('bell', 40, L.muted), 40),
-        tx(tab === 'all' ? nt('nt.empty') : nt('nt.emptyGroup'), 15, L.muted, { wt: 700, ta: 'c' })));
+      // As the web's `.nt-empty`: the character (or the bell in an accent disc) over one muted line, 56 px down.
+      kids.push(colN({ k: 'empty', al: 'c', gap: 10, p: [56, 24, 56, 24] },
+        code ? tp.actor('empty', code, 96, 116) : colN({ w: 72, h: 72, r: 36, bg: mix(L.accent, L.card, 0.12), al: 'c', jc: 'c' }, img(await iconArt('bell', 34, L.accent), 34)),
+        tx(tab === 'all' ? nt('nt.empty') : nt('nt.emptyGroup'), 16, L.muted, { wt: 400, ta: 'c' })));
     } else {
       let last = '';
       for (const e of items) {

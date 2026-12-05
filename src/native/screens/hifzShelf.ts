@@ -41,10 +41,13 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     const SU = [...LP, 'lp-hz-sum'], suB = cssBox('lp-hz-sum', LP), suT = cssText('b:', SU), ruT = cssText('p:muted small', SU);
     kids.push(colN({ ...suB, al: 'c', gap: 6 },
       tx(lt(held.length === 1 ? 'learn.heart1' : 'learn.heartN', { n: held.length }), suT.z!, suT.c ?? L.text, { wt: suT.wt, ta: 'c' }),
-      row({ gap: 6, wrap: true, jc: 'c' }, ...[4, 3, 2, 1, 0].filter((k) => tiers[k]).map((k) => {
-        const b = cssBox(`i:t${k}`, [...SU, 'span']), t = cssText(`i:t${k}`, [...SU, 'span']);
-        return row({ ...b, fit: true }, tx(`${tiers[k]} ${lt(`learn.hz${k}` as LearnKey)}`, t.z!, t.c ?? L.text, { wt: t.wt }));
-      })),
+      // the five tiers as a ladder (.lp-hz-ladder): each badge holding how many surahs sit at it, grey while none do
+      row({ gap: 4, jc: 'c', w: innerWidth - 32 - (suB.p?.[1] ?? 14) * 2 }, ...await Promise.all([0, 1, 2, 3, 4].map(async (k) => {
+        const none = !tiers[k], R = [...SU, 'lp-hz-ladder', `lp-hz-rung${none ? ' none' : ''}`];
+        const bk = await drawn(`hzl:${tiers[k]}:${k}:${none}`, () => hifzBadge(tiers[k], k, 46, none ? 'locked' : ''), 46, 48);
+        const b = cssBox(`i:t${k}`, R), t = cssText(`i:t${k}`, R);
+        return colN({ grow: 1, al: 'c', gap: 3 }, img(bk, 46, 48), row({ ...b, fit: true }, tx(lt(`learn.hz${k}` as LearnKey), t.z!, t.c ?? L.text, { wt: t.wt, ln: 1 })));
+      }))),
       // a <p> on the web: its 1em margins
       colN({ p: [ruT.z!, 0, ruT.z!, 0] }, tx(lt('learn.hzRule'), ruT.z!, ruT.c ?? L.muted, { lh: ruT.lh, ta: 'c', wt: ruT.wt, f: ruT.f }))));
     if (held.length) {
@@ -54,7 +57,15 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         const cards = await Promise.all(list.map((x) => cardN(meta[x.s - 1], x.tier, x.due ? 'due' : '', x.due ? lt('learn.hzDueShort') : lt(`learn.hz${x.tier}` as LearnKey))));
         kids.push(head(lt('learn.juzN', { n: j }), lt('learn.heldOf', { n: list.length, of: meta.filter((m) => juzOf[m.n - 1] === j).length })), grid(cards));
       }
-    } else { const e = cssText('p:lp-end', LP); kids.push(colN({ p: [e.z!, 0, e.z!, 0] }, tx(lt('learn.hifzEmpty'), e.z!, e.c ?? L.muted, { ta: 'c', wt: e.wt, f: e.f, lh: e.lh }))); }
+    } else {
+      // .lp-hz-empty: a grey first badge, the line, and the way back to the path
+      const E = [...LP, 'lp-hz-empty'], e = cssText('p:lp-end', E), gB = cssBox('a:lp-btn lp-go hue-green', E), gT = cssText('a:lp-btn lp-go hue-green', E);
+      const bk = await drawn('hzl:empty', () => hifzBadge(1, 0, 96, 'locked'), 96, 100);
+      kids.push(colN({ al: 'c', gap: 4, p: [18, 16, 8, 16] }, img(bk, 96, 100),
+        colN({ p: [6, 10, 10, 10] }, tx(lt('learn.hifzEmpty'), e.z!, e.c ?? L.muted, { ta: 'c', wt: e.wt, f: e.f, lh: e.lh })),
+        row({ ...gB, w: Math.min(320, innerWidth - 64), minH: 48, jc: 'c', al: 'c', tap: tp.on(() => go('#/learn')), label: lt('learn.continue') },
+          tx(lt('learn.continue').toUpperCase(), gT.z ?? 16, gT.c ?? '#ffffffff', { wt: gT.wt ?? 900, ls: gT.ls }))));
+    }
     if (growing.length) {
       const cards = await Promise.all(growing.map((t) => cardN(meta[t.s - 1], 0, 'locked', lt('learn.ayatOf', { n: t.learned, of: meta[t.s - 1].ayahs }))));
       kids.push(head(lt('learn.hzLearning')), grid(cards));
