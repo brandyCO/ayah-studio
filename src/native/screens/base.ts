@@ -96,6 +96,22 @@ export function drawn(key: string, make: () => HTMLElement | SVGElement, w: numb
     } catch { return ''; } finally { host.remove(); }
   })());
 }
+/** `drawn`, but never holding the screen back: '' at once while it is drawn, then every screen paints again with it
+ *  (Marwan 2026-12-05: screens blank for a second or two while their pictures were drawn). */
+const ready = new Map<string, string>();
+let artSoon = 0;
+export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+  const k0 = ready.get(key);
+  if (k0) return Promise.resolve(k0);
+  void drawn(key, make, w, h).then((k) => {
+    if (!k || ready.has(key)) return;
+    ready.set(key, k);
+    if (ready.size > 400) ready.delete(ready.keys().next().value as string);
+    clearTimeout(artSoon);
+    artSoon = window.setTimeout(() => window.dispatchEvent(new Event('kit-art')), 60);
+  });
+  return Promise.resolve('');
+}
 // A picture that never comes (a decode or the phone's answer lost) must never hold a whole screen back: after 5 s the
 // screen is laid out without it, and the next paint asks again.
 function remember(key: string, p0: Promise<string>) {
@@ -349,6 +365,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   window.addEventListener('kit-moment', onMoment);
   let timer = 0;
   const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void paint(), 60); };
+  events = [...events, 'kit-art'];
   for (const e of events) window.addEventListener(e, soon);
   const uncovered = () => { if (held) { held = false; soon(); } };
   window.addEventListener('kit-uncovered', uncovered);

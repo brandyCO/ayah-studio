@@ -66,6 +66,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
   }
   /** The big character: the look exactly as it will be worn (pet, mount and the personality's own move included), drawn
    *  at once. A live Stage actor had to be rebuilt for every pick (seconds on a slow phone, the old one left behind). */
+  let lastPrev = '';
   const preview = (g: Fig, pose: NonNullable<Parameters<typeof figureSvg>[1]>['pose'], w: number, h: number) => {
     const k = `fb:prev:${encode(g)}:${pose ?? ''}:${w}x${h}`;
     return art(k, svgEl(figureSvg(g, { still: true, ride: true, ...(pose !== undefined ? { pose } : {}) })), w, h, '#ff000000').catch(() => '');
@@ -199,7 +200,11 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
       // `.fb-stage`: the character on its background, a radial light from the top left, a dark edge under it.
       colN({ p: [0, 16, 6, 16] }, colN({ h: stH, r: 26, al: 'c', jc: 'e', g: { a: 160, s: [[0, argb(bg[0])], [1, argb(bg[1])]] }, bg: argb(bg[0]), edge: [6, EDGE], clip: true } as Partial<N>,
         colN({ abs: [null, 0, 0, 0], h: 6, bg: '#2e000000' }),
-        img(prevK, pw, stH - 10, { anim: 'bob' }) ?? colN({ w: pw, h: stH - 10 }))));
+        // Each new look lands with a hop (squash, jump, wobble from the feet) and a pop (Marwan 2026-12-05: try-ons
+        // like Duolingo, not a colour swap).
+        prevK ? colN({ k: `try:${prevK}`, anim: 'tryon', w: pw, h: stH - 10 }, img(prevK, pw, stH - 10, { anim: 'bob' })) : colN({ w: pw, h: stH - 10 }))));
+    if (prevK && lastPrev && prevK !== lastPrev) void import('../../ui/sfx').then((m) => m.sfx.pop());
+    if (prevK) lastPrev = prevK;
     const kids: N[] = [
       row({ gap: 8, jc: 'c', p: [12, 0, 0, 0] }, ...[0, 2].map((v) => fbChip(tp, rt(v === 0 ? 'fb.faceOn' : 'fb.faceOff'), () => {
         if (f.face === v) return; f = { ...f, face: v }; if (v === 0) tab = 'eyes'; haptic(6); scr.paint();
