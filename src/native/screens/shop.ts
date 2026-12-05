@@ -12,12 +12,12 @@ import { t as tt, timeLeft } from '../../i18n';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { colN, row, safe, sendArt, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { coverBelow, surface, drawn, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look } from './base';
+import { coverBelow, surface, drawn, drawnLater, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look } from './base';
 import { wallet } from '../../data/garden';
 import { lightOn, stats } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
 import { lampNext, lampOf, limitedNow, weekPrize } from '../../data/shop';
-import { weekPiece, WARDROBE } from '../../ui/figure';
+import { weekPiece, WARDROBE, parse, figureSvg } from '../../ui/figure';
 import { seasonNow } from '../../data/wardrobe';
 import { weekEndAt } from '../../data/rankDay';
 import { roomLook } from '../../data/roomItems';
@@ -62,8 +62,9 @@ async function fastPic(k: string, el: Node, w: number, h: number): Promise<strin
   }
   if (!src) return null;
   const im = new Image();
-  im.src = src;
-  await im.decode();
+  // Never waited on for good: an Android web view's decode() of some drawings never settles, which held every slot and
+  // left every tile empty (Marwan 2026-12-05).
+  await new Promise<void>((ok, no) => { const t = setTimeout(() => no(new Error('slow')), 4000); im.onload = () => { clearTimeout(t); ok(); }; im.onerror = () => { clearTimeout(t); no(new Error('bad')); }; im.src = src; });
   const sc = Math.min(3, devicePixelRatio || 1), c = document.createElement('canvas');
   c.width = Math.round(w * sc); c.height = Math.round(h * sc);
   const g = c.getContext('2d')!;
@@ -82,17 +83,18 @@ export function openShopNative(c: ShopCtx) {
   let tab: Sec | 'featured' = o.focus ?? 'featured';
   let all = c.wares();
   // The pieces' pictures: made from their drawings, a few at a time, keyed by what changes how they look.
-  const pics = new Map<string, string>();
-  const queue: [string, () => Node, number, number][] = [];
+  const pics = new Map<string, string>(), last = new Map<string, string>();
+  const queue: [string, () => Node, number, number, string][] = [];
   let making = false;
   const sig = () => { const s = c.status(); return `${themeId()}|${s?.avatar ?? 0}|${s?.frame ?? 0}|${s?.figure ?? myFigureCode() ?? ''}|${s?.tier ?? 0}|${JSON.stringify(roomLook())}`; };
   const pic = (key: string, make: () => Node, w: number, h = w): string => {
     const k = `sh:${key}:${w}x${h}:${sig()}`;
     const have = pics.get(k);
-    if (have !== undefined) return have;
-    if (!queue.some((q) => q[0] === k)) queue.push([k, make, w, h]);
-    queueMicrotask(drain);
-    return '';
+    if (have) return have;
+    if (have === undefined && !queue.some((q) => q[0] === k)) { queue.push([k, make, w, h, `${key}:${w}x${h}`]); queueMicrotask(drain); }
+    // Until the new one is made (the look or the account's status changed the key), the piece keeps its last picture:
+    // tiles showed, then went empty (Marwan 2026-12-05).
+    return last.get(`${key}:${w}x${h}`) ?? '';
   };
   // A few at a time (a phone draws each in a few hundred ms); one that failed or timed out is asked again later (twice),
   // never kept empty for good (Marwan 2026-12-05: every tile stayed empty on his phone).
@@ -100,15 +102,16 @@ export function openShopNative(c: ShopCtx) {
   let running = 0, dirty = 0;
   function drain() {
     while (running < 3 && queue.length) {
-      const [k, make, w, h] = queue.shift()!;
+      const [k, make, w, h, base] = queue.shift()!;
       running++;
       void (async () => {
         let got = '';
-        try { got = (await fastPic(k, make(), w, h)) ?? await drawn(k, () => make() as HTMLElement, w, h); } catch { got = ''; }
-        if (got) pics.set(k, got);
-        else { const n = (tries.get(k) ?? 0) + 1; tries.set(k, n); if (n >= 3) pics.set(k, ''); }
+        const job = (async () => (await fastPic(k, make(), w, h).catch(() => null)) ?? await drawn(k, () => make() as HTMLElement, w, h))();
+        try { got = await Promise.race([job, new Promise<string>((r) => setTimeout(() => r(''), 7000))]); } catch { got = ''; }
+        if (got) { pics.set(k, got); last.set(base, got); }
+        else { const n = (tries.get(k) ?? 0) + 1; tries.set(k, n); if (n >= 3) pics.set(k, ''); else queue.push([k, make, w, h, base]); }
         running--;
-        if (++dirty % 4 === 0 || (!queue.length && !running)) { scr.paint(); sheet?.update(); }
+        if (got && !dirty) dirty = requestAnimationFrame(() => { dirty = 0; scr.paint(); sheet?.update(); });
         drain();
       })();
     }
@@ -249,6 +252,10 @@ export function openShopNative(c: ShopCtx) {
         st.append(ln, aw); d.append(st); return d;
       }, W, 248)]);
     const code = myFigureCode();
+    // A still picture, not a live character: a live one stayed where it was while the shop scrolled, over the chips
+    // and tiles (Marwan 2026-12-05).
+    const g = code ? parse(code) : null;
+    const meK = g ? await drawnLater(`sh-me:${code}`, () => { const e = document.createElement('span'); e.style.cssText = 'display:block;width:104px;height:150px'; e.innerHTML = figureSvg(g, { still: true }); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%;display:block'); return e; }, 104, 150) : '';
     const lamp = lampOf(), nextLamp = lampNext();
     const purse = row({ gap: 8, fit: true, p: [8, 18, 8, 12], r: 99, bg: '#ffffffff', edge: [4, '#ffc98a00'], al: 'c', tap: tp.on(() => { earnOpen = !earnOpen; scr.paint(); }), label: sht('sh.purse') }, img(star30, 30), tx(num(wallet()), 30, '#ff3b2a00', { wt: 900 }));
     const stall = colN({ minH: 248, clip: true, bg: '#ff3a2a78' },
@@ -259,7 +266,7 @@ export function openShopNative(c: ShopCtx) {
           tx(sht('sh.title'), 22, '#ffffffff', { wt: 900, grow: 1, ta: 'c', ls: 0.4 }),
           colN({ w: 40, h: 40 })),
         row({ gap: 12, al: 'e' },
-          colN({ w: 112, h: 150, al: 'c', jc: 'e' }, code ? tp.actor('sh-me', code, 104, 150) : colN({ w: 70, h: 70, r: 35, bg: '#88ffe39a' })),
+          colN({ w: 112, h: 150, al: 'c', jc: 'e' }, (meK ? img(meK, 104, 150) : null) ?? colN({ w: 70, h: 70, r: 35, bg: '#88ffe39a' })),
           colN({ grow: 1, gap: 6, p: [0, 0, 8, 0], al: 's' },
             tx(sht('sh.purse').toUpperCase(), 13, '#ffffe7b8', { wt: 800, ls: 0.5 }),
             purse,
