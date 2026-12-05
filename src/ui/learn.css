@@ -570,31 +570,44 @@ html.lite .ls-noor i { animation: none; }
 /* Lamps (src/ui/learnLamps.ts): five a day; a wrong answer in a new lesson's exercises dims one. */
 .lamps { display: inline-flex; align-items: flex-end; gap: 2px; }
 .lamp { position: relative; display: inline-grid; line-height: 0; }
-.lamp-art .lg { fill: #ffbf3c; opacity: .28; transition: opacity .6s; }
-.lamp-art .lc { fill: #b9772a; transition: fill .6s; }
-.lamp-art .lb { fill: #e3a03b; transition: fill .6s; }
-.lamp-art .lw { fill: #fff0c2; transition: fill .6s; }
-.lamp-art .lf { fill: #ff8f1f; transform-origin: 12px 19px; transition: transform .5s, opacity .5s; }
-.lamp-art .lfi { fill: #fff6cf; transform-origin: 12px 19px; transition: transform .5s, opacity .5s; }
-.lamp-art .lh { fill: #fff; opacity: .55; }
-.lamp:not(.out) .lf { animation: lamp-flick 2.6s ease-in-out infinite; }
-.lamp:nth-child(2) .lf { animation-delay: -.7s; } .lamp:nth-child(3) .lf { animation-delay: -1.3s; }
-.lamp:nth-child(4) .lf { animation-delay: -.4s; } .lamp:nth-child(5) .lf { animation-delay: -1.9s; }
-@keyframes lamp-flick { 50% { transform: scale(.92, 1.06); } }
+.lamp-art { overflow: visible; }
+.lamp-art .lg { fill: #ffc23d; opacity: .28; transition: opacity .5s; }
+.lamp-art .lc { fill: #e08a12; transition: fill .5s; } .lamp-art .lce { fill: #a95f05; transition: fill .5s; }
+.lamp-art .lb { fill: #f5a524; transition: fill .5s; } .lamp-art .lbe { fill: #c4760a; transition: fill .5s; }
+.lamp-art .lw { fill: #ffe7a0; transition: fill .5s; }
+.lamp-art .lf { fill: #ff7a1a; transform-origin: 12px 21px; transition: transform .35s, opacity .35s; }
+.lamp-art .lfi { fill: #ffd84a; transform-origin: 12px 21px; transition: transform .35s, opacity .35s; }
+.lamp-art .lfc { fill: #fffbe6; transform-origin: 12px 21px; transition: transform .35s, opacity .35s; }
+.lamp-art .lh { fill: #fff; opacity: .8; }
+.lamp-art .ls { fill: #a7afab; opacity: 0; }
+.lamp-art .ls circle { transform-box: fill-box; transform-origin: center; }
+.lamp:not(.out) .lf, .lamp:not(.out) .lfi { animation: lamp-flick 2.6s ease-in-out infinite; }
+.lamp:nth-child(2) .lf, .lamp:nth-child(2) .lfi { animation-delay: -.7s; } .lamp:nth-child(3) .lf, .lamp:nth-child(3) .lfi { animation-delay: -1.3s; }
+.lamp:nth-child(4) .lf, .lamp:nth-child(4) .lfi { animation-delay: -.4s; } .lamp:nth-child(5) .lf, .lamp:nth-child(5) .lfi { animation-delay: -1.9s; }
+@keyframes lamp-flick { 50% { transform: scale(.92, 1.07); } }
+/* blown out: cold and grey */
 .lamp.out .lg { opacity: 0; }
-.lamp.out .lc { fill: #a9b0ac; } .lamp.out .lb { fill: #c9cfcb; } .lamp.out .lw { fill: #e7ebe8; }
-.lamp.out .lf, .lamp.out .lfi { transform: scale(.1); opacity: 0; }
-.lamp.out .lh { opacity: .3; }
-.lamp.dimming::after { content: ''; position: absolute; left: 50%; top: 2px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%;
-  background: #9aa39e; opacity: 0; animation: lamp-smoke 1.2s ease-out both; }
-.lamp.dimming .lamp-art { animation: lamp-dim .5s ease-out; }
-@keyframes lamp-smoke { 15% { opacity: .55; } to { opacity: 0; transform: translate(4px, -18px) scale(2.2); } }
-@keyframes lamp-dim { 40% { transform: translateY(1px) scale(.94); } }
+.lamp.out .lc { fill: #b1b8b4; } .lamp.out .lce { fill: #8d9691; } .lamp.out .lb { fill: #c9cfcb; } .lamp.out .lbe { fill: #9fa8a3; } .lamp.out .lw { fill: #e4e8e5; }
+.lamp.out .lf, .lamp.out .lfi, .lamp.out .lfc { transform: scale(.1); opacity: 0; }
+.lamp.out .lh { opacity: .45; }
+/* The blow-out (owner 2026-12-05): the flame flickers hard, is blown sideways and goes out, three puffs of smoke rise,
+   the lantern shakes and turns grey. 1.2 s, transform / opacity only. */
+.lamp.dimming .lamp-art { animation: lamp-shake .75s .32s cubic-bezier(.3, .6, .3, 1) both; transform-origin: 50% 20%; }
+.lamp.dimming .lf, .lamp.dimming .lfi, .lamp.dimming .lfc { animation: lamp-blow .5s ease-in both !important; transition: none; }
+.lamp.dimming .lg { animation: lamp-glow-out .5s ease-in both; }
+.lamp.dimming .ls { opacity: 1; }
+.lamp.dimming .ls circle { animation: lamp-puff 1s .36s ease-out both; }
+.lamp.dimming .ls circle:nth-child(2) { animation-delay: .44s; } .lamp.dimming .ls circle:nth-child(3) { animation-delay: .52s; }
+@keyframes lamp-blow {
+  0% { transform: none; opacity: 1; } 18% { transform: scale(1.12, .86); } 34% { transform: scale(.86, 1.16) skewX(-8deg); }
+  50% { transform: scale(1.05, .9) skewX(10deg); opacity: 1; } 100% { transform: translateX(3px) scale(.1) skewX(30deg); opacity: 0; } }
+@keyframes lamp-glow-out { 0% { opacity: .28; } 30% { opacity: .5; } 100% { opacity: 0; } }
+@keyframes lamp-shake { 0% { rotate: 0deg; } 15% { rotate: -11deg; } 35% { rotate: 9deg; } 55% { rotate: -6deg; } 75% { rotate: 3deg; } 100% { rotate: 0deg; } }
+@keyframes lamp-puff { 0% { opacity: 0; transform: scale(.3); } 20% { opacity: .85; } 100% { opacity: 0; transform: translate(5px, -14px) scale(2); } }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .lamp.out .lc { fill: #4d5551; } :root:not([data-theme="light"]) .lamp.out .lb { fill: #5d6762; }
-  :root:not([data-theme="light"]) .lamp.out .lw { fill: #3a423e; }
+  :root:not([data-theme="light"]) .lamp.out .lw { fill: #3a423e; } :root:not([data-theme="light"]) .lamp.out .lbe, :root:not([data-theme="light"]) .lamp.out .lce { fill: #353c38; }
 }
-:root[data-theme="dark"] .lamp.out .lc { fill: #4d5551; } :root[data-theme="dark"] .lamp.out .lb { fill: #5d6762; } :root[data-theme="dark"] .lamp.out .lw { fill: #3a423e; }
 .lamps.big { justify-content: center; gap: 6px; margin: 4px 0 8px; }
 .lamps.big .lamp-art { width: 40px; height: 50px; }
 .lk-top { display: flex; align-items: center; gap: 10px; }
@@ -604,13 +617,18 @@ html.lite .ls-noor i { animation: none; }
 
 .lamp-out { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 8px 4px 16px; width: min(100%, 420px); margin: 0 auto; }
 .lamp-out h2 { margin: 0; }
+/* every lantern out: the screen around the panel dims a little until one is lit again */
+.lamp-out:not(.lit) { box-shadow: 0 0 0 200vmax rgba(12, 16, 24, .16); border-radius: 20px; animation: lamp-darken .6s ease-out both; }
+@keyframes lamp-darken { from { box-shadow: 0 0 0 200vmax rgba(12, 16, 24, 0); } }
 .lamp-out > p { max-width: 34ch; margin: 0; }
 .lamp-out-art { display: grid; place-items: center; width: 104px; height: 104px; border-radius: 50%; background: color-mix(in srgb, var(--line) 60%, transparent); }
 .lamp-out-art .lamp-art .lg { opacity: 0; } .lamp-out-art .lamp-art .lf, .lamp-out-art .lamp-art .lfi { opacity: 0; transform: scale(.1); }
-.lamp-out-art .lamp-art .lb { fill: #c9cfcb; } .lamp-out-art .lamp-art .lc { fill: #a9b0ac; } .lamp-out-art .lamp-art .lw { fill: #e7ebe8; }
+.lamp-out-art .lamp-art .lb { fill: #c9cfcb; } .lamp-out-art .lamp-art .lc { fill: #b1b8b4; } .lamp-out-art .lamp-art .lw { fill: #e4e8e5; }
+.lamp-out-art .lamp-art .lbe { fill: #9fa8a3; } .lamp-out-art .lamp-art .lce { fill: #8d9691; } .lamp-out-art .lamp-art .lfc { opacity: 0; }
 .lamp-out.lit .lamp-out-art { background: #ffe9b8; }
 .lamp-out.lit .lamp-out-art .lamp-art .lg { opacity: .3; } .lamp-out.lit .lamp-out-art .lamp-art .lf, .lamp-out.lit .lamp-out-art .lamp-art .lfi { opacity: 1; transform: none; }
-.lamp-out.lit .lamp-out-art .lamp-art .lb { fill: #e3a03b; } .lamp-out.lit .lamp-out-art .lamp-art .lc { fill: #b9772a; } .lamp-out.lit .lamp-out-art .lamp-art .lw { fill: #fff0c2; }
+.lamp-out.lit .lamp-out-art .lamp-art .lb { fill: #f5a524; } .lamp-out.lit .lamp-out-art .lamp-art .lc { fill: #e08a12; } .lamp-out.lit .lamp-out-art .lamp-art .lw { fill: #ffe7a0; }
+.lamp-out.lit .lamp-out-art .lamp-art .lbe { fill: #c4760a; } .lamp-out.lit .lamp-out-art .lamp-art .lce { fill: #a95f05; } .lamp-out.lit .lamp-out-art .lamp-art .lfc { opacity: 1; }
 .lamp-ways, .lamp-earn { display: grid; gap: 10px; width: 100%; }
 .lamp-wait { margin: 4px 0 0; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lamp-btn {
@@ -637,7 +655,7 @@ html.lite .ls-noor i { animation: none; }
 .lk-fixref { font-size: var(--fs-xs); color: var(--muted); }
 .lk-fixw:active { transform: translateY(2px); border-bottom-width: 2px; }
 .lk-fix .lk-continue { width: min(100%, 320px); margin-top: 6px; }
-@media (prefers-reduced-motion: reduce) { .lamp .lf, .lamp.dimming::after, .lamp.dimming .lamp-art, .lk-fixw { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .lamp .lf, .lamp .lfi, .lamp.dimming .lamp-art, .lamp.dimming .ls circle, .lk-fixw { animation: none !important; } }
 .lesson:has(.lk-drill .lamp-out) .ls-actions { display: none; }
 /* One slim bar for a new lesson's five parts (Meaning · Listen · Practise · Exercises · From memory). */
 .ls-phases { width: min(100%, 300px); gap: 5px; }

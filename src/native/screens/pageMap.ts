@@ -1,5 +1,6 @@
 // Page memory's map on the phone (ui/pageMemory.ts showPageMap is the web's): a juz's pages as tiles coloured by how
 // firmly each is held, a dot when one is due. Built from the page strengths (data/pageMemory.ts), drawn by the kit.
+import { LIGHT_STAR } from '../../ui/lanternArt';
 import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import { colN, row, safe, type N } from '../nativeUi';
@@ -78,7 +79,7 @@ export async function mount(root: HTMLElement, juzArg?: string): Promise<() => v
       colN({ h: 12 }),
       colN({ gap: 10 }, ...rows), legend);
     const tB = cssBox('lp-top', S), tT = cssText('lp-title', [...S, 'lp-top']);
-    const starK = await svgArt('star16', STAR, 16, 16, '#ffffc83d');
+    const starK = await svgArt('lstar16', LIGHT_STAR, 16, 16, '#ffffc83d');
     const top = row({ p: [safe().t + 10, 16, 10, 16], gap: 8, al: 'c', g: tB.g },
       iconBtn(await iconArt('back', 22, L.text), tp.on(() => { haptic(6); location.hash = '#/learn'; }), lt('learn.backToPath')),
       tx(lt('learn.pmTitle'), tT.z || 22, tT.c ?? L.text, { wt: tT.wt || 900, f: tT.f, grow: 1, ln: 1 }),
