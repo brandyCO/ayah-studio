@@ -100,7 +100,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     };
 
     const below: N[] = [];
-    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.gifts || v.safe ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
+    function TALK_H() { return v.hint || v.opts.length || v.hifz ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24 - (v.gifts ? 14 + 60 : 0) - (v.safe ? 14 + 44 : 0)); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
     const hT = cssText('p:ob-hint', PG);
     if (v.hint) below.push(tx(v.hint, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh }));
     if (v.opts.length) below.push(colN({ gap: 10 }, ...v.opts.map((o, k) => opt(o, icK[k] || undefined))));
@@ -111,7 +111,9 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
 
     // The character and its words stay put; only what is under them scrolls (Marwan 2026-12-05). On the web the whole
     // page scrolled, which on the phone left the character (on the Stage) behind its moving bubble.
-    const pinned = below.length > 0;
+    // Only lists pin the talk to the top; a step with one button under it (the week's gifts, the sign-in line) keeps
+    // the character big in the middle with the button under it, like the reply steps (Marwan 5 Dec: an empty screen).
+    const pinned = !!(v.hint || v.opts.length || v.hifz);
     const body = colN({ p: [pinned ? 4 : 8, 16, 16, 16], gap: 14, k: `ob:${v.s}` }, ...(pinned ? [] : [talk]), ...below);
     // .ob-foot (a line on top) and .ob-go (the brand fill, its darker edge; greyed and faded while disabled)
     const ft = cssBox('ob-foot', OB), goB = cssBox('button:ob-go', [...OB, 'ob-foot']), goT = cssText('button:ob-go', [...OB, 'ob-foot']);

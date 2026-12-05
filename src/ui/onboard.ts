@@ -145,7 +145,7 @@ export function openOnboarding(preview = false) {
     return make(big, hold);
   };
   const castOf = (s: Screen): [boolean, number | undefined] => {
-    const ask = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard' || s === 'coming';
+    const ask = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard';
     return [!ask, s === 'pagesSay' ? 2 : s === 'tasbihSay' && tasbihN ? 1 : undefined];
   };
   let warmT = 0;
