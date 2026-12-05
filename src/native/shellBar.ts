@@ -40,7 +40,7 @@ function clear(n: HTMLElement) {
   // A modal dialog (the onboarding, the hifz goal, any sheet) lies over everything, its footer button included,
   // even while the hit test below would still find the bar (Marwan 2026-12-02: Continue hidden under the bar). Looked
   // at first: a bar put away under it would otherwise stay the phone's, and could come up over the dialog.
-  if (document.querySelector('dialog:modal')) return false;
+  if (document.querySelector('dialog:modal') || document.documentElement.classList.contains('kit-full')) return false;
   if (hiddenNow(n)) return true;
   // Tested where the bar is now; a point still below the screen (the bar sliding in) is nothing to cover.
   for (const b of n.querySelectorAll<HTMLElement>('.tab-btn')) {
@@ -192,6 +192,7 @@ export function tabRect(id: string): { x: number; y: number; w: number; h: numbe
 export function repaintShellBar() { made.clear(); sig = ''; queue(); }
 
 export function startShellBar() {
+  window.addEventListener('kit-full', () => queue());
   if (mo || !stageOn()) return;
   listen('barTap', (e) => {
     const n = visibleBar();

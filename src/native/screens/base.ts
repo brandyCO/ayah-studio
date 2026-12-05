@@ -203,6 +203,9 @@ function report(sid: string, kind: 'slow' | 'failed', e?: unknown) {
 let coverBy: string | null = null;
 export function coverKit(sid: string | null) {
   coverBy = sid;
+  // The tab bar steps away under a full-screen kit page (tasbih, adhkar), as under the web's dialog (Marwan 5 Dec).
+  document.documentElement.classList.toggle('kit-full', !!sid);
+  window.dispatchEvent(new Event('kit-full'));
   if (!sid) window.dispatchEvent(new Event('kit-uncovered'));
 }
 // A full-page screen opened over others (the builder, the shop, the room): the characters of the screens under it step

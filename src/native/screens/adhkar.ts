@@ -21,7 +21,7 @@ export interface NativeSession {
   key: SessionKey; list: Dua[]; title: string; doneTitle: string; variant: string;
   goalId?: string; moment?: Moment; prayer?: Prayer;
   /** another moment's session (the salah after the adhan, another prayer) */
-  open(m: Moment, p?: Prayer): void;
+  open(m: Moment, p?: Prayer): unknown;
 }
 
 const SIZES = [0.85, 1, 1.18, 1.38];
@@ -144,7 +144,7 @@ export async function runNativeSession(cfg: NativeSession) {
         row({ gap: 6, fit: true, al: 'c' },
           chipB(akt('ak.translation'), meaning, () => { meaning = !meaning; setPref('adhkarMeaning', meaning ? 1 : 0); scr.paint(); }),
           chipB('Aa', false, () => { size = (size + 1) % SIZES.length; setPref('adhkarSize', size); scr.paint(); }, { label: akt('ak.size') }))),
-      cfg.prayer ? row({ gap: 6, wrap: true, jc: 'c' }, ...PRAYER_LIST.map((x) => chipB(prayerName(x), x === cfg.prayer, () => { if (x !== cfg.prayer) { close(); cfg.open(cfg.moment!, x); } }))) : null,
+      cfg.prayer ? row({ gap: 6, wrap: true, jc: 'c' }, ...PRAYER_LIST.map((x) => chipB(prayerName(x), x === cfg.prayer, () => { if (x !== cfg.prayer) swap(cfg.moment!, x); }))) : null,
       bar ? row({ gap: 2, p: [4, 6, 6, 6], al: 'c' }, ...list.map(dot))
         : row({ gap: 5, wrap: true, jc: 'c', al: 'c', p: [2, 0, 4, 0], w: dW }, ...list.map(dot)));
 
@@ -173,7 +173,7 @@ export async function runNativeSession(cfg: NativeSession) {
         tx(cfg.moment ? akt(`du.doneSub.${cfg.moment}` as AdhkarKey) : akt('ak.doneSub'), 15, L.muted, { ta: 'c', lh: 21 }),
         cfg.moment === 'sleep' ? tx(akt('du.dawnNext'), 13, L.muted, { ta: 'c' }) : null,
         colN({ gap: 10, self: 's' },
-          cfg.moment === 'adhan' ? btn(`${akt('du.title.salah')} ›`, () => { close(); cfg.open('salah', cfg.prayer); }) : null,
+          cfg.moment === 'adhan' ? btn(`${akt('du.title.salah')} ›`, () => swap('salah', cfg.prayer)) : null,
           canClaim ? btn(akt('ak.claim'), () => void claim(), true) : btn(akt('ak.close'), close, true),
           btn(akt('ak.again'), () => { finished = false; i = 0; slide = -1; scr.paint(); })),
         tx(akt('ak.credit'), 12, L.muted, { ta: 'c', lh: 17 }));
@@ -238,11 +238,18 @@ export async function runNativeSession(cfg: NativeSession) {
     return { top, body, dock, bg: L.bg, sky, slide: s, at: 0 };
   }, ['theme-changed']);
 
-  function close() {
+  // The next set opens over this one first, then this one goes: no drop to Goals between them.
+  let swapping = false;
+  function swap(m: Moment, p?: Prayer) {
+    if (swapping) return;
+    swapping = true;
+    void Promise.resolve(cfg.open(m, p)).finally(() => close(true));
+  }
+  function close(keep: unknown = false) {
     clearTimeout(advancing); clearTimeout(gainT);
     scr.gone();
     root.remove();
-    coverKit(null);
+    if (keep !== true) coverKit(null);
     removeEventListener('hashchange', close);
     window.dispatchEvent(new Event('journey-changed'));
   }
