@@ -262,14 +262,16 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         if (!MOCK()) await uiFont().catch(() => {});
         const wt = new Taps(), wl = look();
         const wb = await build(wt, wl).catch(() => null);
-        // Kept for its first show (within 2 min, same look): the tap shows it at once; a fresh build follows.
+        // Kept for its first show (same look): the tap shows it at once; a fresh build follows.
         if (wb) warm = { t: wt, b: wb, at: Date.now(), dark: wl.dark };
         return;
       }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
-      const w0 = !shown && warm && Date.now() - warm.at < 120000 && warm.dark === L.dark ? warm : null;
+      // Shown at once from what was built ahead however long ago (a fresh build follows): a tab first opened after a few
+      // minutes was built from nothing again (Marwan 2026-12-05: "I don't want to wait 1 to 2 seconds even the first time").
+      const w0 = !shown && warm && warm.dark === L.dark ? warm : null;
       warm = null;
       const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
