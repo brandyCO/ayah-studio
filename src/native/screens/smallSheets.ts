@@ -25,7 +25,7 @@ export function morningSheetN() {
   const save = async (on: boolean, close: () => void) => {
     if (!quietOk(time)) { toast(t('morning.quiet')); return; }
     setMorning({ on, time });
-    const ok = await scheduleMorning();
+    const ok = await scheduleMorning(true);
     if (!ok) { setMorning({ on: false, time }); toast(t('morning.denied')); }
     else toast(on ? t('morning.onToast', { time }) : t('morning.offToast'));
     close();
