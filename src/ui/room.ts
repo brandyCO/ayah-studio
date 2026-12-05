@@ -197,7 +197,7 @@ type Built = { scene: HTMLElement; draw: () => void; sit: string; code: string; 
 /** A friend's room seen on a visit (round 5): their character, their room code (roomItems.ts). */
 /** Someone else's room: their character, room code and (from their profile) best badges. */
 export interface Visit { figure: string | null; room: string | null; badges?: string[]; best?: number }
-function buildScene(visit?: Visit): Built | null {
+function buildScene(visit?: Visit, picture = false): Built | null {
   const code = visit ? visit.figure : myFigureCode();
   const f = parse(code);
   if (!f) return null;
@@ -249,14 +249,16 @@ function buildScene(visit?: Visit): Built | null {
   const unmounted = (c: string) => { const g = parse(c); return g && mountKind(g.pet) ? encode({ ...g, pet: 0 }) : c; };
   const sit = unmounted(rm?.code ?? encode(normalize({ ...f, pose: 1, hold: visit ? 0 : night ? 5 : f.hold === 0 || f.hold === 1 ? 2 : f.hold })));
   const cushion = h('span', { class: 'rm-cushion', 'aria-hidden': 'true' });
-  const a: Actor | null = actor('rm-actor', sit);
+  // A picture of the room (the profile's card) never makes a live character: on the phone it was handed to the
+  // phone's layer and stood floating over the profile, never scrolling (Marwan 2026-12-05).
+  const a: Actor | null = picture ? null : actor('rm-actor', sit);
   if (a) {
     // A tap: your own character is happy to see you; a friend's waves back.
     // (Your own keeps its mushaf or lantern in hand: held in both hands, only its body, head and face act.)
     if (rm) a.face(rm.mode === 'suhoor' ? 'sleepy' : rm.mode === 'iftar' ? 'peace' : 'dua', 0);
     a.el.addEventListener('click', () => { haptic(6); sfx.tick(); if (visit) a.wave(1800); else if (rm) a.nod(); else glad(a); beats.later(4000); });
     scene.append(cushion, a.el);
-  }
+  } else if (picture) scene.append(cushion);
   scene.append(top, low);
   // Speed (round 3): the room's small animations (lantern glow, smoke, swaying plant, twinkling lights, the
   // character's idle loop) play for a while when it comes into view or is tapped, then rest, so a phone sitting
@@ -405,9 +407,8 @@ export function roomScreen(edit: () => void, top: HTMLElement): HTMLElement | nu
 /** The room for a picture on the phone (native/screens/room.ts): the scene without its character (the phone stands the
  *  seated character `sit` in its place: left 29 %, bottom 15 %, 23 % wide), `w` CSS px wide. */
 export function roomPicture(w: number, v?: Visit, withFig = false): { scene: HTMLElement; sit: string; code: string; cups: number; night: boolean } | null {
-  const b = buildScene(v);
+  const b = buildScene(v, true);
   if (!b) return null;
-  b.scene.querySelector('.rm-actor')?.remove();
   // The seated character drawn into the picture itself (the profile's room card, the room panned sideways): it moves
   // with the room and is never missing (Marwan 2026-12-05, "I didn't see my character in the room card").
   const g = withFig ? parse(b.sit) : null;

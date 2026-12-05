@@ -7,7 +7,7 @@ import { colN, row, txt, type N } from '../nativeUi';
 import { argb, cssBox, tok } from '../tokens';
 import { rewardPalette } from '../../ui/theme';
 import '../../ui/news.css';
-import { avDrawn, avImg, backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, imageArt, img, look, surface, svgArt, topBar, tx, signInHero, type Built, type Look } from './base';
+import { avDrawn, avImg, backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, imageArt, img, look, surface, drawnLater, svgArt, topBar, tx, signInHero, type Built, type Look } from './base';
 import {
   answerFriend, cheerFeat, claimInvite, featsFeed, featsNear, followPlayer, friendInvite, friendInviteLink, markFollowersSeen,
   myFlag, myFollows, myFriends, myInvites, newFollowers, setFlag, type Feats, type Follows, type Friends, type Invites,
@@ -49,8 +49,12 @@ export function mount(root: HTMLElement): () => void {
   const av = async (w: Who, size = 44) => {
     const { avatar } = await import('../../ui/rankAvatars');
     const key = `nav:${w.private ? 'x' : `${w.avatar ?? 0}:${w.frame ?? 0}:${w.figure ?? ''}`}:${w.tier ?? 0}:${size}`;
-    return avDrawn(key, () => avatar(w.private ? null : w.avatar ?? 0, w.tier ?? 0, size, w.frame ?? 0, w.private ? null : w.figure), size);
+    // Never awaited (Marwan 2026-12-05: a tap waited for every picture of the screen): a picture still being drawn
+    // keeps its place as a soft disc and comes in by itself.
+    return drawnLater(`${key}:dk`, () => avatar(w.private ? null : w.avatar ?? 0, w.tier ?? 0, size, w.frame ?? 0, w.private ? null : w.figure), Math.round(size * 1.5), Math.round(size * 1.5));
   };
+  const avP = (L: Look, k: string, size: number) => avImg(k, size) ?? colN({ w: size, h: size, r: size / 2, bg: alpha(L.text, 0.08) });
+  const fixed = (k: string, w: number, h: number, o: Partial<N> = {}) => colN({ w, h, fit: true }, k ? img(k, w, h, o) : null);
   const h3 = (L: Look, s: string) => tx(s, 17, L.text, { wt: 900 });
 
   const build = async (tp: Taps, L: Look): Promise<Built> => {
@@ -94,7 +98,7 @@ export function mount(root: HTMLElement): () => void {
     const asks = d.friends.asks.filter((a) => a.pid && !gone.has(a.pid));
     if (asks.length) {
       const rows = await Promise.all(asks.map(async (a) => row({ gap: 10, k: `ask:${a.pid}` },
-        avImg(await av(a, 40), 40), tx(ft('fr.asked', { name: a.name ?? rt('rk.private') }), 14, L.text, { wt: 700, grow: 1 }),
+        avP(L, await av(a, 40), 40), tx(ft('fr.asked', { name: a.name ?? rt('rk.private') }), 14, L.text, { wt: 700, grow: 1 }),
         chip(L, ft('fr.accept'), tp.on(() => answer(a.pid!, true)), true),
         chip(L, '✕', tp.on(() => answer(a.pid!, false))))));
       kids.push(card(L, { k: 'asks' }, h3(L, ft('fr.asks')), ...rows));
@@ -105,7 +109,7 @@ export function mount(root: HTMLElement): () => void {
       const rows = await Promise.all(nf.map(async (f) => {
         const on = followed.has(f.pid!);
         return row({ gap: 10, k: `nf:${f.pid}` },
-          row({ gap: 10, grow: 1, tap: tp.on(prof(f)) }, avImg(await av(f, 40), 40), tx(ft('fr.followedYou', { name: f.name ?? rt('rk.private') }), 14, L.text, { wt: 700, grow: 1 })),
+          row({ gap: 10, grow: 1, tap: tp.on(prof(f)) }, avP(L, await av(f, 40), 40), tx(ft('fr.followedYou', { name: f.name ?? rt('rk.private') }), 14, L.text, { wt: 700, grow: 1 })),
           chip(L, on ? ft('fr.followingBtn') : ft('fr.followBack'), on ? '' : tp.on(() => follow(f.pid!)), !on));
       }));
       kids.push(card(L, { k: 'nf' }, h3(L, ft('fr.newFollowers')), ...rows));
@@ -116,11 +120,13 @@ export function mount(root: HTMLElement): () => void {
       const { flame } = await import('../../ui/flame');
       const { myFigureCode } = await import('../../ui/actor');
       const P = rewardPalette(), n1 = argb(P.n1), n2 = argb(P.n2), n3 = argb(P.n3);
-      const fl = await Promise.all(([0, 1, 2] as const).map((tier) => drawn(`nflame:${tier}`, () => flame(tier, 16, true) as HTMLElement, 18, 18)));
-      const big = await Promise.all(([1, 2] as const).map((tier) => drawn(`nflame96:${tier}`, () => flame(tier, 80, true) as HTMLElement, 84, 92)));
+      const fl = await Promise.all(([0, 1, 2] as const).map((tier) => drawnLater(`nflame:${tier}`, () => flame(tier, 16, true) as HTMLElement, 18, 18)));
+      const big = await Promise.all(([0, 1, 2] as const).map((tier) => drawnLater(`nflame96:${tier}`, () => flame(tier, 80, true) as HTMLElement, 84, 92)));
       const chL = fx ? (await import('../../i18n/challenges')).clt('cl.challenge') : '⚔';
       const swK = await iconArt('swords', 18, L.text);
       const me = myFigureCode();
+      const { figureSvg, parse } = await import('../../ui/figure');
+      const still = (code: string) => drawnLater(`nwfig:${code}`, () => { const e = document.createElement('span'); e.style.cssText = 'display:block;width:58px;height:76px'; const g = parse(code); e.innerHTML = g ? figureSvg(g, { still: true }) : ''; (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%;display:block'); return e; }, 58, 76);
       // `.fr-card-wrap`: the card (the pair of characters in the friend streak's flame, the name, the streak in the theme's
       // neon, today's state) with the Challenge chip at its lower end corner.
       const cards = await Promise.all(fr.map(async (f) => {
@@ -128,11 +134,13 @@ export function mount(root: HTMLElement): () => void {
         const name = f.name ?? rt('rk.private');
         const state = on ? ft('fr.both') : f.themToday ? ft('fr.you') : f.meToday ? ft('fr.them', { name }) : ft('fr.neither');
         const them = f.private ? null : f.figure ?? null;
+        // The pair as still pictures in the card (they scroll and press with it, and come at once from the kept picture);
+        // the flame lit in full while the friend streak lives (a dimmed one read as an empty flame, Marwan 2026-12-05).
         const pair = me && them
           ? colN({ w: 128, h: 96, r: 14, clip: true, ...(on ? { bg: mix(n3, L.card, 0.16) } : {}) },
-            colN({ abs: [4, 0, null, 0], al: 'c' }, img(big[on ? 1 : 0], 84, 92, { op: on ? 0.9 : 0.3 })),
-            row({ abs: [null, 0, 0, 0], jc: 'c', al: 'e', gap: 0 }, tp.actor(`nw:${f.pid}:a`, me, 58, 76), tp.actor(`nw:${f.pid}:b`, them, 58, 76)))
-          : row({ w: 128, h: 96, jc: 'c', al: 'c', gap: 4 }, avImg(await av({ avatar: null, figure: me }, 44), 44), avImg(await av(f, 44), 44));
+            colN({ abs: [4, 0, null, 0], al: 'c' }, fixed(big[on ? 2 : f.streak ? 1 : 0], 84, 92)),
+            row({ abs: [null, 0, 0, 0], jc: 'c', al: 'e', gap: 0 }, fixed(await still(me), 58, 76), fixed(await still(them), 58, 76)))
+          : row({ w: 128, h: 96, jc: 'c', al: 'c', gap: 4 }, avP(L, await av({ avatar: null, figure: me }, 44), 44), avP(L, await av(f, 44), 44));
         const flag = !f.private && f.flag ? await imageArt(`flags/${f.flag.toLowerCase()}.svg`, 17, 13) : '';
         return colN({ k: `fr:${f.pid}` },
           row({ gap: 12, al: 'c', p: [8, 12, 52, 8], r: 18, bg: on ? mix(n2, L.card, 0.14) : L.card, edge: [3, on ? alpha(n1, 0.45) : alpha(L.text, 0.1)], tap: tp.on(prof(f)), label: name },
@@ -140,7 +148,7 @@ export function mount(root: HTMLElement): () => void {
             colN({ grow: 1, gap: 2 },
               row({ gap: 4, al: 'c' }, flag ? img(flag, 17, 13) : null, tx(name, 17, L.text, { wt: 900, ln: 1 })),
               f.live ? row({ gap: 5, al: 'c' }, colN({ w: 8, h: 8, r: 4, bg: '#ff2fb344' }), tx(ft(f.live === 'listen' ? 'fn.listening' : 'fn.reading'), 12, '#ff2fb344', { wt: 800 })) : null,
-              row({ gap: 3, al: 'c' }, img(fl[on ? 2 : f.streak ? 1 : 0], 18), tx(f.streak ? ft('fr.streak', { n: f.streak }) : ft('fr.streak0'), 15, n1, { wt: 800 })),
+              row({ gap: 3, al: 'c' }, fixed(fl[on ? 2 : f.streak ? 1 : 0], 18, 18), tx(f.streak ? ft('fr.streak', { n: f.streak }) : ft('fr.streak0'), 15, n1, { wt: 800 })),
               tx(state, 13, L.muted, { wt: 400 }))),
           row({ abs: [null, 12, 12, null], fit: true }, chip(L, chL, tp.on(() => fx?.challenge(f.pid, name, () => void refresh())), false, { p: [4, 14, 4, 14], minH: 34 }, swK)));
       }));
@@ -152,7 +160,7 @@ export function mount(root: HTMLElement): () => void {
     const fol = (d.follows?.following ?? []).filter((x) => !x.friend).slice(0, 30);
     if (fol.length) {
       const rows = await Promise.all(fol.map(async (x) => row({ gap: 10, k: `fo:${x.pid}`, tap: tp.on(prof(x)) },
-        avImg(await av(x, 40), 40),
+        avP(L, await av(x, 40), 40),
         colN({ grow: 1 }, tx(x.name ?? rt('rk.private'), 14, L.text, { wt: 800, ln: 1 }),
           x.live ? tx(ft(x.live === 'listen' ? 'fn.listening' : 'fn.reading'), 12, '#ff2fb344', { wt: 800 }) : null),
         tx(`${x.week} ${rt('rk.ptsShort')}`, 13, L.muted, { wt: 800 }))));
@@ -195,25 +203,26 @@ export function mount(root: HTMLElement): () => void {
       k === 'all' ? nwt('nw.fAll') : k === 'friend' ? nwt('nw.fFriends') : k === 'follow' ? nwt('nw.fFollowing') : nwt('nw.fNear'),
       tp.on(() => { if (filter === k) return; haptic(6); filter = k; m.setFeedFilter(k); scr.paint(); }), filter === k)));
     const flag = myFlag();
-    const rows = await Promise.all(shown.map(async (f) => {
+    const taps = shown.map((f) => ({ p: tp.on(prof(f)), c: tp.on(() => cheer(f.id, f.cheers ?? 0)) }));
+    const rows = await Promise.all(shown.map(async (f, i) => {
       const done = cheered.get(f.id) ?? (f.cheered ? f.cheers ?? 1 : 0);
       const tag = f.scope === 'friend' ? nwt('nw.tagFriend') : f.scope === 'follow' ? nwt('nw.tagFollow') : nwt('nw.tagNear');
-      const art = await drawn(`nfeat:${f.kind}:${f.n ?? ''}`, () => m.featArt(f, 22), 24, 24).catch(() => '');
+      const art = await drawnLater(`nfeat:${f.kind}:${f.n ?? ''}`, () => m.featArt(f, 22), 24, 24);
       return row({ k: `fe:${f.id}`, gap: 10, p: [12, 12, 12, 12], r: 18, bg: L.card, bd: [1.5, L.line], edge: [3, L.line] },
-        colN({ tap: tp.on(prof(f)), fit: true }, avImg(await av(f, 44), 44)),
+        colN({ tap: taps[i].p, fit: true }, avP(L, await av(f, 44), 44)),
         colN({ grow: 1, gap: 3 },
           row({ gap: 6 }, tx(f.name ?? rt('rk.private'), 14, L.text, { wt: 900, ln: 1 }),
             row({ p: [2, 8, 2, 8], r: 99, bg: alpha(L.accent, 0.14), fit: true }, tx(tag, 11, L.accent, { wt: 900 }))),
-          row({ gap: 6 }, img(art, 24), tx(`${m.featLabel(f, d.meta)} · ${m.ago(f.at)}`, 13, L.muted, { wt: 700, grow: 1 }))),
-        done ? chip(L, ft('fn.cheered', { n: done }), '', true) : chip(L, ft('fn.cheer'), tp.on(() => cheer(f.id, f.cheers ?? 0))));
+          row({ gap: 6 }, fixed(art, 24, 24), tx(`${m.featLabel(f, d.meta)} · ${m.ago(f.at)}`, 13, L.muted, { wt: 700, grow: 1 }))),
+        done ? chip(L, ft('fn.cheered', { n: done }), '', true) : chip(L, ft('fn.cheer'), taps[i].c));
     }));
     const empty = !rows.length ? [tx(filter === 'near' ? (flag ? nwt('nw.noneNear', { place: (await import('../../ui/flag')).countryName(flag) }) : nwt('nw.noneNearNoFlag')) : nwt('nw.none'), 14, L.muted, { wt: 400 }),
       filter === 'near' && !flag ? chip(L, nwt('nw.setFlag'), tp.on(() => void import('../../ui/flag').then((fl) => fl.pickFlag('', { title: ft('fr.flagPick'), sub: ft('fr.flagSub'), none: ft('fr.flagNone'), search: ft('fr.flagSearch') },
         async (c) => { await setFlag(c); toast(nwt('nw.flagSet')); void refresh(); })))) : null] : [];
     const mine = await Promise.all((d.feats?.mine ?? []).slice(0, 3).map(async (f) => {
       const by = (f.by ?? []).map((x) => x || ft('fn.someone'));
-      const art = await drawn(`nfeat:${f.kind}:${f.n ?? ''}:40`, () => m.featArt(f, 40), 42, 42).catch(() => '');
-      return row({ k: `mine:${f.id}`, gap: 12 }, img(art, 42), colN({ grow: 1 }, tx(m.featLabel(f, d.meta), 14, L.text, { wt: 900 }),
+      const art = await drawnLater(`nfeat:${f.kind}:${f.n ?? ''}:40`, () => m.featArt(f, 40), 42, 42);
+      return row({ k: `mine:${f.id}`, gap: 12 }, fixed(art, 42, 42), colN({ grow: 1 }, tx(m.featLabel(f, d.meta), 14, L.text, { wt: 900 }),
         tx(by.length > 1 ? ft('fn.by2', { name: by[by.length - 1], n: by.length - 1 }) : ft('fn.by1', { name: by[0] ?? ft('fn.someone') }), 13, L.muted, { wt: 600 })));
     }));
     return [colN({ k: 'feed', gap: 10 }, tx(ft('fn.title'), 20, L.text, { wt: 900 }), chips, ...rows, ...empty.filter(Boolean) as N[],
