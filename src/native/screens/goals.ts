@@ -6,7 +6,7 @@ import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
-import { avDrawn, avImg, meCard, Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
+import { avDrawn, avImg, meCard, Taps, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
 import { streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
 import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
@@ -139,8 +139,8 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
   // picture, so the phone shows exactly the web's sky; the flame, week and lanterns are laid over it.
   const SW = Math.max(280, Math.round(innerWidth - 32)), SH = 168;
   const skyBox = cssBox(`me-hero compact sky-${sky}`);
-  const [flK, skyK, glowK] = await Promise.all([drawn(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66),
-    drawn(`skyc:${sky}:${theme}:${SW}`, () => { const e = document.createElement('section'); e.className = `me-hero compact sky-${sky}`; e.style.cssText = `margin:0;padding:0;width:${SW}px;height:${SH}px;box-shadow:none;border-radius:0`; return e; }, SW, SH),
+  const [flK, skyK, glowK] = await Promise.all([drawnLater(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66),
+    drawnLater(`skyc:${sky}:${theme}:${SW}`, () => { const e = document.createElement('section'); e.className = `me-hero compact sky-${sky}`; e.style.cssText = `margin:0;padding:0;width:${SW}px;height:${SH}px;box-shadow:none;border-radius:0`; return e; }, SW, SH),
     svgArt('flame-glow', '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(255,214,140,.55)"/><stop offset="1" stop-color="rgba(255,214,140,0)"/></radialGradient></defs><circle cx="60" cy="60" r="60" fill="url(#g)"/>', 120, 120, '#ffffffff', '0 0 120 120')]);
   const list = needsPace() ? [] : todayGoals();
   const lit = list.filter((g) => g.done >= g.target).length;
@@ -186,8 +186,8 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
   const { hifzBadge } = await import('../../ui/hifzBadge');
   for (const tr of reviewSteps().slice(0, 3)) {
     const m = meta[tr.s - 1], tt = tree(tr.s) ?? tr, hz = hifzAt(tt), tier = hz?.tier ?? 0, st = hz ? 'due' : 'locked';
-    const k = await drawn(`hz:${tr.s}:${tier}:${st}:46`, () => hifzBadge(tr.s, tier, 46, st), 46, 46);
-    rows.push(line(`r${tr.s}`, img(k, 46), lt('learn.reviewOf', { name: surahName(m) }), lt(hz ? 'learn.ht.reviewSub' : 'learn.ht.keepSub'), `#/learn/${tr.s}`, '#ff2f9be8', '#ff1d76b8', mix('#ff2f9be8', L.card, 0.14)));
+    const k = await drawnLater(`hz:${tr.s}:${tier}:${st}:46`, () => hifzBadge(tr.s, tier, 46, st), 46, 46);
+    rows.push(line(`r${tr.s}`, img(k, 46) ?? colN({ w: 46, h: 46 }), lt('learn.reviewOf', { name: surahName(m) }), lt(hz ? 'learn.ht.reviewSub' : 'learn.ht.keepSub'), `#/learn/${tr.s}`, '#ff2f9be8', '#ff1d76b8', mix('#ff2f9be8', L.card, 0.14)));
   }
   const ord = pathOrder(pathStart(), juzOf), pos = pathPosition(ord);
   const W24 = (key: string, d: string) => svgArt(`ht:${key}`, d, 24, 24, '#ffffffff');
@@ -239,10 +239,10 @@ async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
   const { badgeArt } = await import('../../ui/badge');
   const out: N[] = [];
   for (const b of waiting.slice(0, 3)) {
-    const k = await drawn(`bd:${b.def.tier}:${b.def.icon}`, () => badgeArt(b.def.tier, b.def.icon, true, 60), 60, 60);
+    const k = await drawnLater(`bd:${b.def.tier}:${b.def.icon}`, () => badgeArt(b.def.tier, b.def.icon, true, 60), 60, 60);
     out.push(row({ k: `b:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 120, s: [[0, mix('#ffffc83d', L.card, 0.25)], [1, L.card]] }, bd: [2, '#ffe9b949'], edge: [4, '#ffd9a520'],
       tap: tp.on(() => { haptic(10); void claimBadgeMoment(b.def); }), label: t('cel.claim') },
-      img(k, 60),
+      img(k, 60) ?? colN({ w: 60, h: 60 }),
       colN({ grow: 1, gap: 2 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(badgeName(b.def), 16, L.text, { wt: 900, ln: 2 }),
         tx(`${tierName(b.def.step)} · ✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffc08a12', { wt: 800 })),
       row({ p: [8, 14, 8, 14], r: 14, bg: '#ff58cc02', edge: [3, '#ff58a700'], fit: true }, tx(t('cel.claim').toUpperCase(), 14, '#ffffffff', { wt: 900 }))));
@@ -256,7 +256,7 @@ async function chestArt(light: number, state: 'locked' | 'ready' | 'open'): Prom
   const { chest, chestTier } = await import('../../ui/chest');
   // Without its aura: as a picture the aura came out as a square box of light (Marwan 2026-12-05); a round glow is laid
   // behind the chest instead (chestN).
-  return drawn(`chest2:${chestTier(light)}:${state}:${light}`, () => { const e = chest(light, state, ''); e.querySelectorAll('.ck-aura').forEach((a) => a.remove()); return e; }, 56, 56);
+  return drawnLater(`chest2:${chestTier(light)}:${state}:${light}`, () => { const e = chest(light, state, ''); e.querySelectorAll('.ck-aura').forEach((a) => a.remove()); return e; }, 56, 56);
 }
 // Each goal kind's colour (me.css `.goal.k-*`): its row, bar and button are tinted from it.
 const GC: Record<string, string> = { pages: '#ff12a594', surahs: '#ff12a594', listen: '#ff2f7fd6', memorise: '#ff4caf2a', lessons: '#ff4caf2a',
