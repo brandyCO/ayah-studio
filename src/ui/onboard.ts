@@ -201,19 +201,7 @@ export function openOnboarding(preview = false) {
     else if (s === 'few') line = fe('ob.few');
     else if (s === 'react') {
       line = picked.size > 1 ? fe('ob.many') : picked.size ? fe(`ob.${[...picked][0]}` as FrontKey) : fe('ob.none');
-      // Memorisers may take the path as their first tab (Journey mode; off unless they choose it here or in settings).
-      if ((picked.size ? [...picked] : whyNow()).includes('memorise')) {
-        const b = opt('w-path', pathMode(), [
-          h('span', { class: 'ob-ic', 'aria-hidden': 'true' }, icon('sprout', 24)),
-          h('span', { class: 'ob-txt' }, h('b', {}, t('tab.path')), h('small', {}, t('set.pathHelp'))),
-          h('span', { class: 'ob-tick', 'aria-hidden': 'true' }, icon('check', 16))], () => {
-          setPathMode(!pathMode());
-          b.classList.toggle('on', pathMode());
-          b.setAttribute('aria-pressed', String(pathMode()));
-          haptic(8);
-        });
-        body.push(h('div', { class: 'ob-list' }, b));
-      }
+
     }
     else if (s === 'why') {
       line = fe('why.title');
@@ -329,7 +317,6 @@ export function openOnboarding(preview = false) {
       else if (s === 'few') v.line = fe('ob.few');
       else if (s === 'react') {
         v.line = picked.size > 1 ? fe('ob.many') : picked.size ? fe(`ob.${[...picked][0]}` as FrontKey) : fe('ob.none');
-        if (why().includes('memorise')) v.opts = [o('path', t('tab.path'), pathMode(), WHY_HUE.memorise, { ic: 'sprout', sub: t('set.pathHelp') })];
       } else if (s === 'why') {
         v.line = fe('why.title'); v.hint = fe('ob.whyHint'); v.goOff = !picked.size;
         v.opts = WHYS.map((w) => o(`w:${w}`, fe(`why.${w}` as FrontKey), picked.has(w), WHY_HUE[w], { ic: WHY_IC[w], sub: fe(`why.${w}Sub` as FrontKey) }));

@@ -175,9 +175,6 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   function paintTop() {
     top.replaceChildren(
       courseChip(),
-      h('button', { class: 'lp-pill', type: 'button', onclick: () => openMenu(), 'aria-label': lt('learn.chooseStartAria') }, svg(G.book, 18)), // icon only: room for the streak, Light and lamps (its name is its label)
-      // Journey mode: the path is the first tab, so the mushaf is one tap away here.
-      pathMode() ? h('button', { class: 'lp-pill lp-mushaf', type: 'button', onclick: () => { haptic(); goMushaf(); }, 'aria-label': t('tab.read') }, svg(G.page, 18)) : '',
       h('span', { class: 'lp-gap' }),
       lampChip(),
       lightChip(),

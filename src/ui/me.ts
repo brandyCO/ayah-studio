@@ -1799,11 +1799,7 @@ export function showMeSettings(root: HTMLElement, at?: string): () => void {
           h('button', { class: 'menu-item', onclick: () => goMushaf('reflections') }, icon('pen', 18), t('menu.reflections')),
           h('button', { class: 'menu-item', onclick: openTranslations }, icon('globe', 18), t('menu.translation', { name: translationInfo(currentTranslation()).translator })),
           h('button', { class: 'menu-item', 'aria-pressed': String(timeTintOn()), onclick: () => { setTimeTint(!timeTintOn()); paint(); } },
-            icon('clock', 18), t('menu.timeTint', { state: t(timeTintOn() ? 'menu.on' : 'menu.off') })),
-          // Journey mode (owner decision 2026-11-30): the first tab becomes My path.
-          h('button', { class: 'menu-item', 'aria-pressed': String(pathMode()), onclick: () => { setPathMode(!pathMode()); haptic(); paint(); toast(t(pathMode() ? 'set.pathOn' : 'set.pathOff')); } },
-            icon('sprout', 18), t('set.pathMode', { state: t(pathMode() ? 'menu.on' : 'menu.off') }))),
-        h('p', { class: 'muted small' }, t('set.pathHelp')),
+            icon('clock', 18), t('menu.timeTint', { state: t(timeTintOn() ? 'menu.on' : 'menu.off') }))),
         h('b', { class: 'set-label' }, t('me.pageTime')),
         h('p', { class: 'muted small' }, t('me.pageTimeHelp')),
         chips(PAGE_TIMES, (x) => x === pageSeconds(), timeLabel, (x) => setPageSeconds(x)),

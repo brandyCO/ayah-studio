@@ -128,8 +128,6 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
         await item('rf', 'pen', t('menu.reflections'), later(() => mushaf('reflections'))),
         await item('tr', 'globe', t('menu.translation', { name: translationInfo(currentTranslation()).translator }), set(() => { view = 'tr'; })),
         await item('tint', 'clock', t('menu.timeTint', { state: on(timeTintOn()) }), set(() => setTimeTint(!timeTintOn())), timeTintOn()),
-        await item('path', 'sprout', t('set.pathMode', { state: on(pathMode()) }), set(() => { setPathMode(!pathMode()); toast(t(pathMode() ? 'set.pathOn' : 'set.pathOff')); }), pathMode()),
-        note(t('set.pathHelp')),
         label(t('me.pageTime')), note(t('me.pageTimeHelp')),
         chips(...PAGE_TIMES.map((x) => chip(L, timeLabel(x), set(() => setPageSeconds(x)), x === pageSeconds()))),
         offline),

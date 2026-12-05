@@ -414,9 +414,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
 
     // —— the top bar: the course row plus where to start (page memory, the Hifz shelf) ——
     const top = colN({ id: 'gdLearn' },
-      await topRow(tp, L, 'memorise', [await topPill(tp, 'lp-book', G.book, '', () => openMenu(), lt('learn.chooseStartAria')),
-        // journey mode: the path is the first tab, so the mushaf is one tap away here (as the web's .lp-mushaf)
-        ...(pathMode() ? [await topPill(tp, 'lp-mushaf', G.page, '', () => goMushaf(), t('tab.read'))] : [])], 'streak'));
+      await topRow(tp, L, 'memorise', [], 'streak'));
 
     // —— the dock: a card for the step tapped, or the day's ring, Continue and Practice ——
     let dock: N | undefined;
