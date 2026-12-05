@@ -7,7 +7,7 @@ import { colN, row, safe, type N } from '../nativeUi';
 import { alpha, drawn, iconArt, img, mix, surface, svgArt, tx, type Look, type Taps } from './base';
 import { overlay, type Overlay } from './overlay';
 import { WHITE, arText } from '../courseUi';
-import { lampInner } from './courseViews';
+import { dk, lampInner, noteLamps, watchBlowOut } from './courseViews';
 import { openPageView, pageViewAvailable, type PageView } from '../mushafPageView';
 import type { DrillRun, KindCtx } from '../../ui/lessonKinds';
 import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
@@ -203,8 +203,8 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
   // ---------- pieces ----------
   const actN = lessonAct;
   const lampRowN = async (n: number, size = 18) => {
-    const [on, off] = await Promise.all([svgArt('lamp-on', lampInner(true), size, size * 1.25, '#ff000000', '0 0 24 30'), svgArt('lamp-off', lampInner(false), size, size * 1.25, '#ff000000', '0 0 24 30')]);
-    return row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => img(i < n ? on : off, size, size * 1.25)));
+    const [on, off] = await Promise.all([svgArt('lantern-on', lampInner(true), size, size * 1.25, '#ff000000', '0 0 24 30'), svgArt(`lantern-off:${dk()}`, lampInner(false), size, size * 1.25, '#ff000000', '0 0 24 30')]);
+    return row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => img(i < n ? on : off, size, size * 1.25, { id: `lamp${i}` })));
   };
 
   function meaningNodes(c: KindCtx, tp: Taps, L: Look): N[] {
@@ -396,7 +396,9 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
       const skip = m.acts().map((a) => actN(a, tp, L)).filter(Boolean) as N[];
       const tl = !kind.answered && !kind.resting && !kind.looking ? await toolsRow() : null;
       const dock = tl ? colN({ p: [0, 16, 10 + sf.b, 16], gap: 8, bg: L.bg }, ...(kind.card?.k === 'order' && d.dock ? [colN({ p: [10, 0, 0, 0] }, ...(d.dock.kids ?? []))] : []), tl) : d.dock ?? undefined;
-      return { top, body: colN({ p: [12, 16, 40, 16], gap: 14 }, ...d.body, ...(kind.answered ? [] : skip)), bg: L.bg, dock };
+      // every lantern out: the screen dims a little until one is lit again (the web's .lamp-out)
+      const dim = kind.resting && lamps().n === 0 ? mix('#ff0c1018', L.bg, 0.16) : L.bg;
+      return { top: dim === L.bg ? top : { ...top, bg: dim }, body: colN({ p: [12, 16, 40, 16], gap: 14 }, ...d.body, ...(kind.answered ? [] : skip)), bg: dim, dock };
     }
 
     const ph = m.phase(), [a0, a1] = m.range();
@@ -426,7 +428,9 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
     return { top, body: colN({ p: [12, 16, 40, 16], gap: 12, w: W }, ...blocks), dock, bg: L.bg };
   }, ['lamps-changed', 'theme-changed']);
 
+  const stopBlow = watchBlowOut(() => lamps().n);
   scr.onLaid((l) => {
+    noteLamps(l);
     const tp = l.lsTop, dk = l.lsDock;
     if (!tp) return;
     const y = tp[1] + tp[3], b = dk ? dk[1] : innerHeight - safe().b;
@@ -451,6 +455,7 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
     gone() {
       gone = true;
       clearInterval(timer);
+      stopBlow();
       scr.gone();
       if (pv) void pv.close().catch(() => {});
       pv = null;

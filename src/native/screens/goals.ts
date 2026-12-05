@@ -2,6 +2,7 @@
 // prizes waiting, the next step, today's and this week's goals with their chests, Friday's Al-Kahf and the day's du'a
 // lanterns. Everything from the app's own data (journey, goals, garden, path); taps call the same functions the web
 // Goals tab calls (src/data/goalActions.ts). No web screen is built under it.
+import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
@@ -80,7 +81,7 @@ export function mount(root: HTMLElement): () => void {
 async function build(tp: Taps, L: Look): Promise<Built> {
   const go = (hash: string) => tp.on(() => { haptic(6); location.hash = hash; });
   // —— top bar: the title, Light to spend, the bell ——
-  const [starK, bellK] = await Promise.all([svgArt('star16', STAR, 16, 16, '#ffffc83d'), iconArt('bell', 26, L.text)]);
+  const [starK, bellK] = await Promise.all([svgArt('lstar16', LIGHT_STAR, 16, 16, '#ffffc83d'), iconArt('bell', 26, L.text)]);
   const n = unreadCount();
   const top = topBar(L, t('tab.goals'),
     lightChipN(starK, wallet(), wallet() > 0 || stats('all').light > 0, tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), mpt('mp.toSpend')),
@@ -367,7 +368,7 @@ async function goalsCard(tp: Taps, L: Look): Promise<N> {
   const waiting = await waitingChests();
   if (waiting.length >= 2) {
     const P = rewardPalette();
-    const starW = await svgArt('star16w', STAR, 18, 18, '#ffffffff');
+    const starW = await svgArt('lstar18', LIGHT_STAR, 18, 18, '#ffffc83d');
     kids.push(row({ k: 'harvest', p: [12, 16, 12, 16], r: 16, jc: 'b', al: 'c', g: { a: 100, s: [[0, argb(P.deep)], [1, argb(P.deep2)]] }, edge: [4, mix(argb(P.n1), '#ff000000', 0.7)],
       tap: tp.on(() => { haptic(); void harvestChests(); }), label: mt('hv.open', { n: waiting.length }) },
     tx(mt('hv.open', { n: waiting.length }), 15, '#ffffffff', { wt: 800, grow: 1 }),
@@ -502,7 +503,7 @@ async function lightStrip(tp: Taps, L: Look): Promise<N> {
 function openLightSheet() {
   haptic(6);
   void import('../kit').then(({ nativeSheet }) => nativeSheet(async (tp, L, close) => {
-    const starK = await svgArt('star16', STAR, 18, 18, '#ffffc83d');
+    const starK = await svgArt('lstar18', LIGHT_STAR, 18, 18, '#ffffc83d');
     const tile = (k: string, n: number, label: string, star = false) => colN({ k, grow: 1, gap: 2, p: [12, 12, 12, 12], r: 16, bg: L.card, bd: [1, L.line], edge: [3, L.line] },
       row({ gap: 4, al: 'c' }, star ? img(starK, 18) : null, tx(String(n), 22, L.text, { wt: 900 })), tx(label, 13, L.muted, { wt: 600 }));
     const lampK = await iconArt('lamp', 18, L.text);

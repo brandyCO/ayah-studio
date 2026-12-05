@@ -340,8 +340,9 @@ body:has(dialog[open]) .lp-dock { visibility: hidden; }
 .lp-flaw svg { width: 16px; height: 16px; }
 .lp-lamps { padding: 0 10px; gap: 4px; }
 .lp-lamps .lamp-art { width: 16px; height: 20px; }
-.lp-lamps.none .lamp-art .lf, .lp-lamps.none .lamp-art .lfi, .lp-lamps.none .lamp-art .lg { opacity: 0; }
-.lp-lamps.none .lamp-art .lb { fill: #c9cfcb; } .lp-lamps.none .lamp-art .lc { fill: #a9b0ac; } .lp-lamps.none .lamp-art .lw { fill: #e7ebe8; }
+.lp-lamps.none .lamp-art .lf, .lp-lamps.none .lamp-art .lfi, .lp-lamps.none .lamp-art .lfc, .lp-lamps.none .lamp-art .lg { opacity: 0; }
+.lp-lamps.none .lamp-art .lb { fill: #c9cfcb; } .lp-lamps.none .lamp-art .lc { fill: #b1b8b4; } .lp-lamps.none .lamp-art .lw { fill: #e4e8e5; }
+.lp-lamps.none .lamp-art .lbe { fill: #9fa8a3; } .lp-lamps.none .lamp-art .lce { fill: #8d9691; }
 /* With the lamps chip the top bar is one pill wider: the Choose pill keeps only its icon below 360 px (G6: the label stays on most phones). */
 @media (max-width: 359px) {
   .lp-top { gap: 6px; }
