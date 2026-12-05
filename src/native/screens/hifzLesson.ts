@@ -18,15 +18,19 @@ import { lt } from '../../i18n/learn';
 import { hifzBadge } from '../../ui/hifzBadge';
 import { haptic, toast } from '../../ui/dom';
 import { sfx } from '../../ui/sfx';
+import { figureSvg, parse as parseFig } from '../../ui/figure';
+import { ct } from '../../i18n/course';
 import { cssBox, cssSize, cssText, cssVal } from '../tokens';
 import '../../ui/learn.css';
 
 export type Act = { t: 'b'; label: string; on: () => void; main?: boolean; live?: boolean; beta?: boolean; dot?: 'rec' | 'mic' }
   | { t: 'p'; text: string; muted?: boolean } | { t: 'r'; acts: Act[] };
 export interface PageMap { pages: number[]; /** page key "s:a:p" → state */ states: Record<string, string>; lines: Record<string, string>; /** page key → [a, i] */ at: Map<string, [number, number]>; /** "a:i" → page keys */ keysOf: Map<string, string[]> }
+/** The step just passed, for the end screen's tiles: XP earned, the time it took, perfect or the slips. */
+export interface EndStats { xp: number; time: string; perfect: boolean; slips: number }
 export type End =
-  | { k: 'done'; tier: number; state: '' | 'locked'; title: string; sub: string; acts: Act[] }
-  | { k: 'plain'; title: string; sub: string; acts: Act[] }
+  | { k: 'done'; tier: number; state: '' | 'locked'; title: string; sub: string; acts: Act[]; stats?: EndStats }
+  | { k: 'plain'; title: string; sub: string; acts: Act[]; stats?: EndStats }
   | { k: 'rest'; recite?: () => void; resume: () => void; review: (s: number) => void };
 export interface LessonModel {
   s: number; title: string; back: string; backLabel: string; figure: string;
@@ -380,8 +384,26 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
       else {
         const badge = end.k === 'done' ? await drawn(`hzd:${m.s}:${end.tier}:${end.state}`, () => hifzBadge(m.s, end.tier, 132, end.state), 136, 136) : '';
         const dH = cssText('h2:', [...LS, 'ls-done']), dP = cssText('p:', [...LS, 'ls-done']);
-        kids = [badge ? colN({ al: 'c' }, img(badge, 136)) : null, tx(end.title, dH.z!, dH.c ?? L.text, { wt: dH.wt, ta: 'c' }), tx(end.sub, dP.z!, dP.c ?? L.muted, { ta: 'c', lh: dP.lh }),
-          ...end.acts.map((a) => actN(a, tp, L))].filter(Boolean) as N[];
+        // Duolingo's end screen (as the courses' Lesson complete): the user's own character cheering beside the Hifz badge,
+        // the title, then tiles: XP (gold), time (blue), perfect (gold) or slips (green).
+        const st = end.stats;
+        const meK = st && m.figure ? await drawn(`hzl-end:${m.figure}`, () => {
+          const f = parseFig(m.figure); const d = document.createElement('div'); d.style.cssText = 'width:110px;height:124px';
+          if (f) d.innerHTML = figureSvg(f, { still: true, cheer: true });
+          const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', '110'); g?.setAttribute('height', '124');
+          return d;
+        }, 110, 124) : '';
+        const tile = (head: string, value: string, c: string, e2: string) => colN({ grow: 1, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0 },
+          colN({ p: [6, 4, 6, 4] }, tx(head.toUpperCase(), 12, '#ffffffff', { wt: 900, ta: 'c', ls: 0.6, ln: 1 })),
+          colN({ bg: L.card, r: 14, minH: 52, jc: 'c', al: 'c', p: [8, 4, 8, 4] }, tx(value, 19, c === '#ffffc800' ? '#ffff9600' : c, { wt: 900, ta: 'c', ln: 1 })));
+        const tiles = st ? row({ gap: 10, al: 's', p: [4, 0, 4, 0] },
+          st.xp ? tile(ct('c.xp'), `+${st.xp}`, '#ffffc800', '#ffff9600') : null,
+          tile(t('morning.time'), st.time, '#ff1cb0f6', '#ff1899d6'),
+          st.perfect ? tile(ct('c.accuracy'), ct('c.perfect'), '#ffffc800', '#ffff9600') : tile(ct('c.accuracy'), lt('learn.slipsN', { n: st.slips }).replace(/[.。]$/, ''), '#ff58cc02', '#ff58a700')) : null;
+        const hero = row({ jc: 'c', al: 'e', gap: 4 }, meK ? img(meK, 110, 124, { anim: 'bob' }) : null, badge ? img(badge, meK ? 112 : 136) : null);
+        if (st) { sfx.shimmer(); }
+        kids = [badge || meK ? hero : null, tx(end.title, dH.z!, dH.c ?? L.text, { wt: dH.wt, ta: 'c' }), tx(end.sub, dP.z!, dP.c ?? L.muted, { ta: 'c', lh: dP.lh }),
+          tiles, ...end.acts.map((a) => actN(a, tp, L))].filter(Boolean) as N[];
       }
       return { top, body: colN({ p: [24, 20, 40 + sf.b, 20], gap: 14, al: 'x' }, ...kids), bg: L.bg };
     }

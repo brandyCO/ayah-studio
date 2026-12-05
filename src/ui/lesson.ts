@@ -52,7 +52,7 @@ import { icon } from './icons';
 import { reduced } from './juice';
 import { lastRead, reelReciter } from './prefs';
 import { kitOn } from '../native';
-import type { Act, End, LessonKit, PageMap } from '../native/screens/hifzLesson';
+import type { Act, End, EndStats, LessonKit, PageMap } from '../native/screens/hifzLesson';
 import { DrillRun } from './lessonKinds';
 
 type Step = 'new' | 'link' | 'whole' | 'water';
@@ -128,6 +128,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   const K = kitOn() ? await import('../native/screens/hifzLesson').catch(() => null) : null;
   let nat: LessonKit | null = null;
   let natEnd: End | null = null, natKind: 'meaning' | DrillRun | null = null, natPop: { ar: string; mean: string; ref: string } | null = null, litKey = '';
+  let natStats: EndStats | null = null; // the last step's numbers, for the phone's end screen (Duolingo's tiles)
   let statusText = '';
 
   // --- screen ---
@@ -991,6 +992,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     const stats: MomentStat[] = [{ text: lt(step === 'new' ? 'learn.timeLearn' : 'learn.timeMemo', { t: spentLabel(spent()) }), icon: 'time' }];
     if (flawless) { if (!free) markFlawless(s, range[1]); addFlawless(); stats.push({ text: lt('learn.flawless', { n: 10 }), icon: 'flawless' }); }
     if (earned) stats.push({ text: lt('learn.lampEarned'), icon: 'lamp' });
+    natStats = { xp: 15 + (flawless ? 10 : 0), time: spentLabel(spent()), perfect: flawless, slips: new Set([...helped, ...missed]).size };
     if (pick && (free || step === 'link')) {
       // Picked on the page: memorised (or recited again) on their own; the surah's run from ayah 1 stays as it was.
       const n = range[1] - range[0] + 1;
@@ -1072,7 +1074,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     doneEl.hidden = false;
     paintHead();
     const nx = practiceTarget(s);
-    natEnd = { k: 'plain', title: fe('pr.doneTitle'), sub: fe('pr.doneMore'), acts: [
+    natEnd = { k: 'plain', stats: { xp: 0, time: spentLabel(spent()), perfect: !wrong, slips: wrong }, title: fe('pr.doneTitle'), sub: fe('pr.doneMore'), acts: [
       { t: 'b', label: lt('learn.backToPath'), on: () => { location.hash = '#/learn'; }, main: !nx },
       ...(nx ? [{ t: 'b' as const, main: true, label: fe(nx.kind === 'page' ? 'pr.nextPage' : 'pr.nextWords', nx.kind === 'page' ? { p: nx.p } : { name: surahName(meta[nx.s - 1]) }), on: () => { location.hash = nx.href; } }] : [])] };
     nat?.paint();
@@ -1091,7 +1093,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
     paintHead();
     const next = tr.full ? null : nextChunk(tr.learned, m.ayahs, tr.chunk, typeof tr.chunk === 'number' ? [] : await places());
     const label = tr.full ? null : next ? lt(next[0] === next[1] ? 'learn.goAyah' : 'learn.goAyat', { a: next[0], b: next[1] }) : lt('learn.goWhole');
-    natEnd = { k: 'done', tier: hifzAt(tr)?.tier ?? 0, state: tr.full ? '' : 'locked', title: lt(tr.full ? (was === 'whole' ? 'learn.doneHeld' : 'learn.doneReviewed') : 'learn.doneToday'),
+    natEnd = { k: 'done', stats: natStats ?? undefined, tier: hifzAt(tr)?.tier ?? 0, state: tr.full ? '' : 'locked', title: lt(tr.full ? (was === 'whole' ? 'learn.doneHeld' : 'learn.doneReviewed') : 'learn.doneToday'),
       sub: tr.full ? lt('learn.doneHeldSub') : lt('learn.doneSub', { n: tr.learned, of: m.ayahs }), acts: [
         ...(label ? [{ t: 'b' as const, main: true, label: lt('learn.moreToday', { what: label }), on: () => void plan().then(startStep) }] : []),
         { t: 'b', label: lt('learn.backToPath'), on: () => { location.hash = '#/learn'; }, main: !label }] };
