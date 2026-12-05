@@ -217,3 +217,15 @@
 .cp-tip-b .cl-btn { min-height: 44px; font-size: 15px; }
 @keyframes cp-tip-in { from { opacity: 0; translate: 0 16px; } }
 @media (prefers-reduced-motion: reduce) { .cp-tip { animation: none; } }
+
+/* The character asks (Duolingo's speech bubble): the user's own figure beside the question. */
+.cl-coach { display: flex; align-items: flex-end; gap: 10px; }
+.cl-coach-me { flex: none; width: 64px; height: 72px; }
+.cl-coach-me svg { width: 64px; height: 72px; }
+.cl-bubble { flex: 1; margin: 0; padding: 12px 14px; border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); border-radius: 16px; background: var(--card); font-size: 19px; font-weight: 900; line-height: 1.35; }
+.cl-coach.cheer .cl-coach-me { animation: cl-hop .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes cl-hop { 40% { transform: translateY(-10px); } }
+.cl-tiles .cl-tile { animation: cl-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.cl-tiles .cl-tile:nth-child(2) { animation-delay: .12s; } .cl-tiles .cl-tile:nth-child(3) { animation-delay: .24s; }
+@keyframes cl-pop { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cl-coach.cheer .cl-coach-me, .cl-tiles .cl-tile { animation: none; } }

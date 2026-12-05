@@ -10,6 +10,7 @@ export interface Opt { label: string; ar?: boolean }
 export type V =
   | { t: 'box'; cls: string; kids: V[] }         // cc-hadith, cc-ayah, cc-word, cc-quote, cc-listen, '' (a plain group)
   | { t: 'kicker'; s: string }
+  | { t: 'coach'; s: string }                       // the user's own character saying a line (a speech bubble)
   | { t: 'ar'; s: string; size?: 'block' | 'mid' | 'big' | 'huge'; quran?: boolean } // Arabic as written (never cut)
   | { t: 'tr'; s: string; dir?: string; sm?: boolean } // sm: a meaning under the Arabic (smaller, muted)
   | { t: 'gloss'; s: string }
@@ -38,6 +39,7 @@ export function vDom(vs: V[]): HTMLElement {
     switch (v.t) {
       case 'box': return h('div', { class: v.cls || undefined }, ...v.kids.map(one));
       case 'kicker': return h('p', { class: 'cc-kicker' }, v.s);
+      case 'coach': return coachEl(v.s, false);
       case 'ar': return h('span', { class: `cc-ar${v.size ? ` cc-ar-${v.size}` : ''}${v.quran ? ' q' : ''}`, lang: 'ar', dir: 'rtl' }, v.s);
       case 'tr': return h('p', { class: v.sm ? 'cc-tr cc-tr-sm' : 'cc-tr', dir: v.dir }, v.s);
       case 'gloss': return h('p', { class: 'cc-gloss', lang: 'en', dir: 'ltr' }, v.s);
@@ -53,6 +55,15 @@ export function vDom(vs: V[]): HTMLElement {
     }
   };
   return vs.length === 1 && vs[0].t === 'box' ? one(vs[0]) as HTMLElement : h('div', {}, ...vs.map(one));
+}
+/** The user's character (or the default one) beside a speech bubble: Duolingo's way of asking. `cheer` after a right answer. */
+export function coachEl(text: string, cheer: boolean): HTMLElement {
+  const me = h('span', { class: 'cl-coach-me', 'aria-hidden': 'true' });
+  void import('./figure').then(({ DEFAULT, figureSvg, parse }) => {
+    let f = null; try { f = parse(localStorage.getItem('rankFigure')); } catch { /* ignore */ }
+    me.innerHTML = figureSvg(f ?? DEFAULT, { still: true, cheer });
+  });
+  return h('div', { class: `cl-coach${cheer ? ' cheer' : ''}` }, me, h('p', { class: 'cl-bubble' }, text));
 }
 /** Each view as its own element (a list screen's rows). */
 export const vNodes = (vs: V[]): HTMLElement[] => vs.map((v) => vDom([v]));

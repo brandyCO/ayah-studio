@@ -7,7 +7,7 @@ import { isTopic } from '../data/courses';
 import { ct } from '../i18n/course';
 import { t } from '../i18n';
 import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
-import { vDom, type Opt } from './courseCards';
+import { coachEl, vDom, type Opt } from './courseCards';
 import { h } from './dom';
 import { lampRow, lampsOut } from './learnLamps';
 
@@ -69,7 +69,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     const el = h('section', { class: 'cl-card' });
     if (card.k === 'read') el.append(vDom(card.view));
     else {
-      el.append(h('h2', { class: 'cl-q' }, card.prompt));
+      el.append(h('div', { class: 'cl-q', role: 'heading', 'aria-level': '2' }, coachEl(card.prompt, !!run.sheet?.ok)));
       if (card.k !== 'match' && card.body) el.append(vDom(card.body));
       if (card.k === 'choice') {
         el.append(h('div', { class: 'cl-opts' }, ...card.opts.map((o, k) => optBtn(o,

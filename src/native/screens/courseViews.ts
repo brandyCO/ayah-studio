@@ -4,7 +4,7 @@
 import { lanternFilled } from '../../ui/lanternArt';
 import type { V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
-import { colN, row, txt, type N } from '../nativeUi';
+import { artN, colN, row, txt, type N } from '../nativeUi';
 import { cssBox, cssSize, cssText } from '../tokens';
 
 export interface Ink { text: string; muted: string; card: string; line: string }
@@ -22,7 +22,7 @@ export const arText = (s: string, quran: boolean, z: number, c: string, o: Parti
 
 /** `hadith`: Arabic not marked as Quran is a hadith's (the interface's Arabic face). `fold`: which folds are open
  *  (keyed by their place) and how one is opened / closed. */
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
@@ -38,6 +38,7 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         return v.cls === 'gb-item' ? colN({ p: [0, 0, 12, 0] }, boxN) : boxN; // the card's margin-bottom
       }
       case 'kicker': return cx(v.s.toUpperCase(), 'p:cc-kicker', CL, KICK);
+      case 'coach': return coachN(v.s, o.coach ?? '', th);
       case 'ar': {
         const k = cssText(`span:cc-ar${v.size ? ` cc-ar-${v.size}` : ' cc-ar-block'}`, CL), q = !!v.quran || (!hadith && v.size !== 'huge');
         return arText(v.s, q, k.z || 24, th.text, k.lh && q ? { lh: k.lh } : {});
@@ -69,6 +70,13 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
   });
 }
 
+/** The character beside its speech bubble (course.css .cl-coach): `art` from `coachArt()`. */
+export function coachN(text: string, art: string, th: Ink, z = 19): N {
+  const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
+  return row({ gap: 10, al: 'e' },
+    art ? artN(art, 64, 72, { k: 'coach' }) : null,
+    colN({ grow: 1, p: [12, 14, 12, 14], r: 16, bd: [2, th.line], bg: th.card, ...b }, txt(text, { z, wt: 900, f: 'ui', lh: Math.round(z * 1.35), ...k, c: k.c ?? th.text })));
+}
 /** The Learn lamp (ui/learnLamps.ts lampArt) with its colours written in (learn.css): lit, or cold glass. 24 × 30 box. */
 /** Whether the night look shows (a blown-out lantern is drawn darker then). */
 export const dk = (): boolean => { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); };

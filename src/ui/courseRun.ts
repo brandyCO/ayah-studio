@@ -202,6 +202,8 @@ export class LessonRun {
   fresh = true;
   constructor(readonly p: Prep, private readonly changed: () => void, readonly back: () => void = () => { location.hash = '#/learn'; }) {
     this.cards = p.cards.slice();
+    // Duolingo's start: the character greets and says how long it is (a test starts straight away).
+    if (!p.test) this.cards.unshift({ k: 'read', key: 'start', item: -1, view: [{ t: 'kicker', s: unitTitle(p.u, p.units.indexOf(p.u)) }, { t: 'coach', s: ct('c.startLine', { n: p.cards.filter((c) => c.k !== 'read').length }) }] });
     this.enter();
   }
   get card(): Card | undefined { return this.cards[this.at]; }
@@ -269,7 +271,11 @@ export class LessonRun {
     } else {
       this.combo = 0; this.mistakes++; haptic(30);
       setWeak(c, unitId, card.item, true);
-      if (!this.missed.has(card)) { this.missed.add(card); this.cards.push(card); } // it comes back once at the end
+      if (!this.missed.has(card)) {
+        // it comes back once at the end, after the character says so (the first time)
+        if (!this.missed.size && !this.p.test) this.cards.push({ k: 'read', key: 'review', item: -1, view: [{ t: 'coach', s: ct('c.reviewLine') }] });
+        this.missed.add(card); this.cards.push(card);
+      }
       if (!this.p.test) dimLamp();
     }
     this.sheet = { ok, answer: ok ? null : answer, title: ok ? ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3]) : ct('c.answer') };
@@ -326,8 +332,21 @@ export class LessonRun {
     const light = step >= UNIT_ROUNDS ? 20 : 5;
     claimGoal(`co:${c}:${unitId}:${step}`, light);
     await celebrate({ kind: flawless ? 'star' : 'lantern', kicker: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: Math.min(step + 1, UNIT_ROUNDS), b: UNIT_ROUNDS }), stats }, null, light);
+    await streakAfter();
     this.back();
   }
+}
+/** Duolingo's streak screen after the lesson: when this lesson lit today's flame (once a day, the same flag Me uses). */
+async function streakAfter() {
+  try {
+    const [{ streak }, { dayKey }] = await Promise.all([import('../data/journey'), import('../data/readLog')]);
+    const s = streak();
+    if (!s.litToday || s.days < 1 || localStorage.getItem('flameSeen') === dayKey()) return;
+    localStorage.setItem('flameSeen', dayKey());
+    const fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { weekday: 'narrow' });
+    const week = s.week.map((w) => ({ ...w, label: fmt.format(new Date(`${w.day}T12:00:00`)) }));
+    await (await import('./streakMoment')).streakMoment(s.days, week, dayKey());
+  } catch { /* the lesson still ends */ }
 }
 export interface LessonEnd { title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean }
 export const stopLessonAudio = () => audioEl?.pause();

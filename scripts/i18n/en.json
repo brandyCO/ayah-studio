@@ -4062,6 +4062,8 @@
   "c.downloaded": "Kept for offline use",
   "c.offline": "Connect to the internet once to download this unit.",
   "c.newHadith": "New hadith",
+  "c.startLine": "Let's go! {n} questions in this lesson.",
+  "c.reviewLine": "Let's go over the ones you missed.",
   "c.newDhikr": "New dhikr",
   "c.aboutIt": "The hadith about it",
   "c.sayIt": "Say it ×{n}",

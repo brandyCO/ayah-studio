@@ -10,12 +10,12 @@ import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
 import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
 import type { Card, Opt } from '../../ui/courseCards';
-import { dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
+import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt } from './base';
-import { figureSvg, parse } from '../../ui/figure';
+import { DEFAULT, figureSvg, parse } from '../../ui/figure';
 import {
   BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, row, safe, showTree,
   look, tx, type Look, type Tree, type N,
@@ -80,7 +80,7 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(H));
     return d;
   }, W, H) : '';
-  const tile = (head: string, value: string, c: string, e2: string) => colN({ grow: 1, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0 },
+  const tile = (head: string, value: string, c: string, e2: string) => colN({ grow: 1, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0, anim: 'pop' },
     colN({ p: [6, 4, 6, 4] }, tx(head.toUpperCase(), 13, WHITE, { wt: 900, ta: 'c', ls: 0.6 })),
     colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] }, tx(value, 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' })));
   const acc = e.flawless ? ct('c.perfect') : `${e.acc}%`;
@@ -119,11 +119,12 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   // every lantern out: the screen dims a little until one is lit again (as the web's .lamp-out)
   if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta), bg: dim }; }
   const card = r.card!;
+  const coach = await coachArt(!!r.sheet?.ok);
   const kids: N[] = [];
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
-  if (card.k === 'read') kids.push(...viewNodes(card.view, taps, th, hadith));
+  if (card.k === 'read') kids.push(...viewNodes(card.view, taps, th, hadith, { coach }));
   else {
-    kids.push(colN({ p: [6, 0, 0, 0] }, tx(card.prompt, 22, th.text, { wt: 900 })));
+    kids.push(colN({ p: [6, 0, 0, 0] }, coachN(card.prompt, coach, th)));
     if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith));
     if (card.k === 'choice') kids.push(colN({ gap: 10 }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith))));
     else if (card.k === 'order') {
@@ -158,6 +159,19 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: th.bg, k: 'foot' }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b);
   }
   return { top, body, dock, bg: th.bg };
+}
+
+/** The user's character for the speech bubble (still; arms up after a right answer). */
+function coachArt(cheer: boolean): Promise<string> {
+  let code: string | null = null;
+  try { code = localStorage.getItem('rankFigure'); } catch { /* ignore */ }
+  const fig = parse(code) ?? DEFAULT;
+  return drawn(`cl-coach:${cheer ? 1 : 0}:${code ?? 'd'}`, () => {
+    const d = document.createElement('div'); d.style.cssText = 'width:64px;height:72px';
+    d.innerHTML = figureSvg(fig, { still: true, cheer });
+    const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', '64'); g?.setAttribute('height', '72');
+    return d;
+  }, 64, 72);
 }
 
 const state = (r: LessonRun, card: Extract<Card, { k: 'choice' }>, k: number) =>
