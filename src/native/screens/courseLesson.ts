@@ -101,7 +101,11 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
       tile(ct('c.xp'), `+${e.xp}`, GOLD, GOLD_E, 'xp'), tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null,
-    e.quest ? colN({ pw: 1, gap: 4, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 12, 14], k: 'quest' }, tx(ct('c.quest').toUpperCase(), 13, BLUE_E, { wt: 900 }), tx(e.quest, 15, th.text)) : null);
+    e.quest ? colN({ pw: 1, gap: 4, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 12, 14], k: 'quest' }, tx(ct('c.quest').toUpperCase(), 13, BLUE_E, { wt: 900 }), tx(e.quest, 15, th.text)) : null,
+    e.league || e.wquest ? colN({ pw: 1, gap: 8, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 12, 14], k: 'league' },
+      e.league ? tx(e.league, 15, VIOLET_E, { wt: 800 }) : null,
+      e.wquest ? colN({ gap: 6 }, tx(`${ct('c.weekQuest')} · ${e.wquest.done}/${e.wquest.target}`, 14, th.muted, { wt: 800 }),
+        row({ h: 10, r: 5, bg: th.line }, row({ h: 10, r: 5, pw: e.wquest.done / e.wquest.target, bg: GOLD }))) : null) : null);
   const dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: th.bg, k: 'end' }, btn(ct('c.continue'), taps.on(() => r.endGo()), GREEN, GREEN_E));
   return { body, dock, bg: th.bg };
 }

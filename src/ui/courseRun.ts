@@ -17,7 +17,7 @@ import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
 import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, hookCard, useCard, whyOf } from './courseCards';
 import { courseOpts, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
-import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, setQuest } from '../data/courseSpaced';
+import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
@@ -200,7 +200,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   const map = await courseMap(c);
   const units = map.levels.flatMap((lv) => lv.units);
   const u = units.find((x) => x.id === unitId);
-  const test = which === 'jump' || which === 'cp' || which === 'unlock';
+  const test = which === 'jump' || which === 'cp' || which === 'unlock' || which === 'place';
   const step = test ? UNIT_ROUNDS : Number(which) || 0;
   if (!u) return 'back';
   if (which === 'practice' || which === 'legend') return prepareExtra(c, map, units, u, which);
@@ -448,7 +448,10 @@ export class LessonRun {
     if (this.p.mode) { await this.finishExtra(ms, acc); return; }
     if (test) {
       const pass = this.mistakes <= 3;
-      await this.showEnd({ title: ct(pass ? 'c.testPass' : 'c.testFail'), sub: u.t ?? ct('c.checkpoint'), xp: pass ? 15 : 0, acc, time: spentLabel(ms), flawless: this.mistakes === 0, pass });
+      const lvNow = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
+      // Placement (Duolingo's): level after level until one is new to the learner; that one is where they start.
+      const place = which === 'place';
+      await this.showEnd({ title: ct(pass ? 'c.testPass' : place ? 'c.placeHere' : 'c.testFail'), sub: place ? levelName(pass ? lvNow : Math.max(0, lvNow - 1)) : u.t ?? ct('c.checkpoint'), xp: pass ? 15 : 0, acc, time: spentLabel(ms), flawless: this.mistakes === 0, pass });
       this.done = true; this.emit();
       if (!pass) { this.back(); return; }
       if (pass) {
@@ -462,7 +465,9 @@ export class LessonRun {
         }
         addLesson();
       }
-      await celebrate({ kind: 'star', kicker: ct('c.testPass'), title: u.t ?? ct('c.checkpoint'), sub: '', stats: [] }, null, 20);
+      await celebrate({ kind: 'star', kicker: ct('c.testPass'), title: place ? levelName(lvNow) : u.t ?? ct('c.checkpoint'), sub: '', stats: [] }, null, 20);
+      const nextLv = map.levels[lvNow + 1];
+      if (place && nextLv?.units[0]) { location.hash = `#/learn/c/${c}/${nextLv.units[0].id}/place`; return; }
       this.back();
       return;
     }
@@ -472,11 +477,15 @@ export class LessonRun {
     for (const i of metNow) noteMet(c, unitId, i);
     if (this.p.quest && !questToday()) setQuest({ text: this.p.quest, c, u: unitId });
     const stats: MomentStat[] = [{ text: `+${15 + (flawless ? 10 : 0)} ${ct('c.xp')}` }]; // the rest is on the Lesson complete screen
-    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp: 15 + (flawless ? 10 : 0), acc, time: spentLabel(ms), flawless, pass: true, bonus: flawless ? PERFECT_LIGHT : 0, quest: questToday()?.text });
+    const xp = 15 + (flawless ? 10 : 0);
+    const rk = await import('../together/ranks').then((m) => ({ l: m.leagueAfter(xp), q: m.lessonQuestAfter() })).catch(() => ({ l: null, q: null }));
+    const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
+    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: spentLabel(ms), flawless, pass: true, bonus: flawless ? PERFECT_LIGHT : 0, quest: questToday()?.text, league, wquest: rk.q ?? undefined });
     this.done = true; this.emit();
     addRound(c, unitId, step + 1);
     addLesson();
     if (flawless) addFlawless();
+    void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
     // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
     const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0);
     claimGoal(`co:${c}:${unitId}:${step}`, light);
@@ -523,7 +532,8 @@ async function streakAfter() {
     await (await import('./streakMoment')).streakMoment(s.days, week, dayKey());
   } catch { /* the lesson still ends */ }
 }
-export interface LessonEnd { title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string }
+const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct((['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'] as CourseKey[])[lv] ?? 'c.lv5')}`;
+export interface LessonEnd { title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; wquest?: { done: number; target: number } }
 export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {

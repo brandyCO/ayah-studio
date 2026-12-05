@@ -380,6 +380,22 @@ export const rankGlobal = (allTime: boolean, metric: Metric = 'all', fresh = fal
   cached(`global:${allTime}:${metric}`, () => rpc<Row[]>('rank_global', { d: rankDay(), all_time: allTime, metric }), fresh);
 /** The user's own row from a board this phone kept (league first), else the league asked once: opens their own profile
  *  from anywhere (Me's character, owner 2026-11-26). Null when signed out or not in the ranks yet. */
+/** Where a lesson's XP leaves you in this week's league, from the league this phone holds (no call): the place before
+ *  and after, and who is next above with the XP it takes to pass them. Null without a kept league. */
+export function leagueAfter(xp: number): { from: number; to: number; next: { name: string; n: number } | null } | null {
+  const l = (cache.get('league')?.v ?? keptAll().league) as League | null | undefined;
+  const ps = l?.players, me = ps?.find((r) => r?.me);
+  if (!ps || !me || l?.waiting) return null;
+  const after = me.score + xp, others = ps.filter((r) => r !== me);
+  const from = others.filter((r) => r.score > me.score).length + 1, to = others.filter((r) => r.score > after).length + 1;
+  const above = others.filter((r) => r.score >= after).sort((a, b) => a.score - b.score)[0];
+  return { from, to, next: above ? { name: above.name || '…', n: above.score - after + 1 } : null };
+}
+/** This week's quest when it is about Learn lessons and not complete, with this lesson counted (kept status, no call). */
+export function lessonQuestAfter(): { done: number; target: number } | null {
+  const q = ((cache.get('status')?.v ?? keptAll().status) as Status | null | undefined)?.quest;
+  return q && q.kind === 'lessons' && !q.complete ? { done: Math.min(q.target, q.done + 1), target: q.target } : null;
+}
 export async function myRankRow(): Promise<Row | null> {
   const find = (v: unknown): Row | null => {
     const rows = Array.isArray(v) ? v as Row[] : (v as League | null)?.players;

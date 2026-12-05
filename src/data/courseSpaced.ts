@@ -64,3 +64,35 @@ export async function remindUse(when: number, title: string, body: string, hash:
     await LocalNotifications.schedule({ notifications: [{ id: USE_ID + when, title, body: body.slice(0, 240), schedule: { at, allowWhileIdle: true }, extra: { hash }, smallIcon: 'ic_stat_crescent' }] });
   } catch (e) { console.warn('Course reminder could not be scheduled', e); }
 }
+
+// --- the lesson at your usual time (Duolingo's reminder): the time of day lessons are finished, kept 30 days
+// (localStorage `courseTimes`, day → minutes after midnight); from 4 days on, tomorrow's note comes at the median
+// of the last 3 weeks (07:00–22:00), until then none.
+const TIMES = 'courseTimes';
+const TIME_ID = 7703;
+export function usualLessonAt(now = new Date()): { h: number; m: number } | null {
+  let t: Record<string, number> = {};
+  try { t = JSON.parse(localStorage.getItem(TIMES) ?? '{}') ?? {}; } catch { /* none */ }
+  const today = now.toISOString().slice(0, 10);
+  t[today] = now.getHours() * 60 + now.getMinutes();
+  const keys = Object.keys(t).sort().slice(-30), out: Record<string, number> = {};
+  for (const k of keys) if (typeof t[k] === 'number') out[k] = t[k];
+  try { localStorage.setItem(TIMES, JSON.stringify(out)); } catch { /* full or private */ }
+  const from = new Date(now.getTime() - 21 * 864e5).toISOString().slice(0, 10);
+  const v = Object.entries(out).filter(([k]) => k >= from).map(([, m]) => m).sort((a, b) => a - b);
+  if (v.length < 4) return null;
+  const mid = v.length >> 1, m = Math.round(v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2);
+  const at = Math.min(22 * 60, Math.max(7 * 60, Math.round(m / 15) * 15));
+  return { h: Math.floor(at / 60), m: at % 60 };
+}
+/** After a lesson: tomorrow's note at the usual lesson time (replaces the one before; a lesson tomorrow moves it on). */
+export async function remindUsual(title: string, body: string, hash: string) {
+  const u = usualLessonAt();
+  if (!u || !isNative()) return;
+  const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(u.h, u.m, 0, 0);
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    await LocalNotifications.cancel({ notifications: [{ id: TIME_ID }] });
+    await LocalNotifications.schedule({ notifications: [{ id: TIME_ID, title, body, schedule: { at, allowWhileIdle: true }, extra: { hash }, smallIcon: 'ic_stat_crescent' }] });
+  } catch (e) { console.warn('Course reminder could not be scheduled', e); }
+}

@@ -83,7 +83,10 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       h('div', { class: 'cl-tiles' }, tile('xp', ct('c.xp'), `+${e.xp}`), tile('time', t('morning.time'), e.time),
         tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`)),
       e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : '',
-      e.quest ? h('div', { class: 'cl-quest' }, h('b', {}, ct('c.quest')), h('p', {}, e.quest)) : ''));
+      e.quest ? h('div', { class: 'cl-quest' }, h('b', {}, ct('c.quest')), h('p', {}, e.quest)) : '',
+      e.league || e.wquest ? h('div', { class: 'cl-league' }, e.league ? h('b', {}, e.league) : '',
+        e.wquest ? h('p', {}, `${ct('c.weekQuest')} · ${e.wquest.done}/${e.wquest.target}`) : '',
+        e.wquest ? h('span', { class: 'cl-wq' }, h('i', { style: `transform:scaleX(${e.wquest.done / e.wquest.target})` })) : '') : ''));
     if (e.legend) stage.firstElementChild?.classList.add('legend');
     // the numbers count up as each tile lands
     stage.querySelectorAll<HTMLElement>('.cl-tile span').forEach((el, k) => countUp(el, 300 + k * 120));

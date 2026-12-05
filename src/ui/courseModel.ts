@@ -136,6 +136,17 @@ export function unitGoal(c: CourseId, u: Unit): string {
   if (u.l) return ct('c.goalLetters', { n: u.l.length });
   return ct('c.goalWords', { n: u.w?.length ?? 0 });
 }
+/** Placement (Duolingo's): the first time a course with more than one level opens, before any lesson, ask once whether
+ *  to start at the beginning or find one's level (a test per level, from level 2, until one is new). */
+export function placeAsk(c: CourseId, map: CourseMap): { sub: string; go: Act; title: string; label: string; alt: { label: string; go: Act } } | null {
+  const u0 = map.levels[0]?.units[0], u1 = map.levels[1]?.units[0];
+  if (!u0 || !u1 || roundsDone(c, u0.id) > 0) return null;
+  let asked: string[] = [];
+  try { asked = JSON.parse(localStorage.getItem('coursePlaceAsked') ?? '[]'); } catch { /* none */ }
+  if (asked.includes(c)) return null;
+  try { localStorage.setItem('coursePlaceAsked', JSON.stringify([...asked, c])); } catch { /* private mode */ }
+  return { title: ct('c.placeTitle'), sub: ct('c.placeSub'), label: ct('c.placeGo'), go: { t: 'go', u: u1, n: 'place' }, alt: { label: ct('c.placeStart'), go: { t: 'go', u: u0, n: 0 } } };
+}
 export function goLesson(c: CourseId, u: Unit, n: number | string) { haptic(); location.hash = `#/learn/c/${c}/${u.id}/${n}`; }
 /** A chest on the path opened: its Light, once. `from` is the chest the moment starts from (the web's), or none. */
 export async function openPathChest(c: CourseId, u: Unit, title: string, from: HTMLElement | null) {

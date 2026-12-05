@@ -265,6 +265,11 @@
 .cl-quest { width: 100%; text-align: start; border: 2px solid var(--line, #e5e5e5); border-radius: 16px; padding: 12px 14px; background: var(--card); }
 .cl-quest b { display: block; font: 900 .8rem var(--ui-round); color: #1899d6; text-transform: uppercase; letter-spacing: .04em; }
 .cl-quest p { margin: 4px 0 0; }
+.cl-league { width: 100%; text-align: start; border: 2px solid var(--line, #e5e5e5); border-radius: 16px; padding: 12px 14px; background: var(--card); display: grid; gap: 6px; }
+.cl-league b { font: 800 .95rem var(--ui-round); color: #a568cc; }
+.cl-league p { margin: 0; font: 800 .85rem var(--ui-round); color: var(--muted, #777); }
+.cl-wq { display: block; height: 10px; border-radius: 5px; background: var(--line, #e5e5e5); overflow: hidden; }
+.cl-wq i { display: block; height: 100%; background: #ffc800; transform-origin: left; border-radius: 5px; }
 .cp-quest { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
 .cp-quest .ht-txt { flex: 1; }
 .cl-more { border: 0; background: none; font: 900 1.6rem/1 var(--ui-round); color: var(--muted); padding: 0 4px; cursor: pointer; }
@@ -282,3 +287,4 @@
 .cl-screen[data-ar="1"] .cc-ar { zoom: 1.2; } .cl-screen[data-ar="2"] .cc-ar { zoom: 1.4; }
 .cc-arw { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .cc-tl { font: 600 .95rem/1.4 var(--ui-round); color: var(--muted); text-align: center; }
+[dir=rtl] .cl-wq i { transform-origin: right; }

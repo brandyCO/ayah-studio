@@ -11,7 +11,7 @@ import { streak } from '../data/journey';
 import { ct } from '../i18n/course';
 import { chest } from './chest';
 import { csheet } from './courseCards';
-import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
+import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, placeAsk, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
 import { t } from '../i18n';
 import { lampChip } from './learnLamps';
@@ -96,6 +96,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
     goLesson(c, a.u, a.n);
   };
 
+  { const pa = courseTip() ? null : placeAsk(c, map); if (pa) setTimeout(() => ask(pa.sub, pa.go, pa.title, pa.label, pa.alt), 400); }
   function step(s: Step, i: number, inner: HTMLElement): HTMLElement {
     const w = h('div', { class: `lp-step${s.k !== 'chest' && s.lead ? ' is-current' : ''}`, style: `--x:${s.x}px;--px:${s.px}px` });
     if (i > 0) w.append(h('span', { class: 'lp-trail', 'aria-hidden': 'true' }, h('i'), h('i')));
