@@ -76,7 +76,7 @@ public class NativeUiPlugin extends Plugin {
         return -1;
     }
 
-    private boolean isScrollRoot(View v) { for (Surf o : surfs.values()) if (o.root == v && o.scroll) return true; return false; }
+    private boolean isScrollRoot(View v) { for (Surf o : surfs.values()) if (o.root == v && o.scroll && o.doc) return true; return false; }
 
     private WebView web() { return getBridge() == null ? null : getBridge().getWebView(); }
     private static int px(double v, float d) { return (int) Math.round(v * d); }
@@ -246,7 +246,8 @@ public class NativeUiPlugin extends Plugin {
                     if (s.root.getParent() instanceof ViewGroup) ((ViewGroup) s.root.getParent()).removeView(s.root);
                     // A whole screen lies right over the page, under the stage (its characters stand on it) and the
                     // mushaf; a bar or a card on top of everything.
-                    if (scrolls) { /* over the page and over the screens shown before it (a dialog over its screen), under the stage */
+                    // A sheet that scrolls a box of its own (doc false) stays a layer on top, over its dimmed backdrop.
+                    if (scrolls && s.doc) { /* over the page and over the screens shown before it (a dialog over its screen), under the stage */
                         int at = parent.indexOfChild(wv) + 1;
                         while (at < parent.getChildCount() && isScrollRoot(parent.getChildAt(at))) at++;
                         parent.addView(s.root, at);
@@ -254,7 +255,7 @@ public class NativeUiPlugin extends Plugin {
                 }
                 double x = o.optDouble("x", 0), y = o.optDouble("y", 0), w = o.optDouble("w", wv.getWidth() / dpr), h0 = o.optDouble("h", 0), h = h0 > 0 ? h0 : wv.getHeight() / dpr; // 0 = the whole page (a screen)
                 s.scroll = scrolls; s.h = (float) h; s.dockB = (float) o.optDouble("dockB", 0);
-                s.root.setZ(scrolls ? 0 : (float) o.optDouble("z", 2)); s.root.setAlpha(1f); s.root.setVisibility(View.VISIBLE);
+                s.root.setZ(scrolls && s.doc ? 0 : (float) o.optDouble("z", 2)); s.root.setAlpha(1f); s.root.setVisibility(View.VISIBLE);
                 s.root.setTranslationX(0); s.root.setTranslationY(0);
                 place(s, x, y, w, h, wv);
                 build(s, o, w, h);

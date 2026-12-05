@@ -734,10 +734,12 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             s.root.transform = .identity; s.root.alpha = 1; s.root.isHidden = false
             s.root.frame = CGRect(x: w.frame.minX + x, y: w.frame.minY + inset + y, width: ww, height: hh)
             // A whole screen lies right over the page, under the stage (its characters stand on it); a bar or a card on top.
-            s.root.layer.zPosition = s.scroll ? 0 : num(o["z"], 2)
-            if s.scroll { if s.root.superview !== host {
+            // A sheet that scrolls a box of its own (doc false) stays a layer on top, over its dimmed backdrop.
+            let page = s.scroll && s.doc
+            s.root.layer.zPosition = page ? 0 : num(o["z"], 2)
+            if page { if s.root.superview !== host {
                 // over the page and over the screens shown before it (a dialog over its screen), under the stage
-                let roots = Set(self.surfs.values.filter { $0.scroll && $0 !== s }.map { ObjectIdentifier($0.root) })
+                let roots = Set(self.surfs.values.filter { $0.scroll && $0.doc && $0 !== s }.map { ObjectIdentifier($0.root) })
                 let below = host.subviews.last { roots.contains(ObjectIdentifier($0)) } ?? w
                 s.root.removeFromSuperview(); host.insertSubview(s.root, aboveSubview: below)
             } }

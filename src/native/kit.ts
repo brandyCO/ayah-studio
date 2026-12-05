@@ -44,7 +44,8 @@ export interface Sheet { update(): Promise<void>; close(): void }
 // meantime (⋯ → Play a juz) took it for Android's back and closed at once, leaving its dim behind (Marwan 2026-12-04).
 let stepsBack = 0;
 addEventListener('popstate', (e) => { if (stepsBack > 0) { stepsBack--; (e as { kitStep?: boolean }).kitStep = true; } });
-export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void): Sheet {
+/** `tall`: a long list (every surah): straight into the scrolling panel, laid out once instead of twice. */
+export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void, tall = false): Sheet {
   const n = ++sheetSeq, scrimId = `kit-scrim-${n}`, panelId = `kit-sheet-${n}`;
   let taps = new Taps(), closed = false, shown = false, ph = 0;
   const H = innerHeight, maxH = Math.round(H * 0.88);
@@ -54,6 +55,8 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     if (e.sid === scrimId) scrimTaps.fns.get(String(e.tap ?? e.a))?.();
     else if (e.sid === panelId) taps.fns.get(String(e.tap ?? e.a))?.();
   });
+  sheetsOpen++;
+  window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
   history.pushState({ ...(history.state ?? {}), kitSheet: n }, '');
   const onPop = (e: Event) => { if (!(e as { kitStep?: boolean }).kitStep) close(true); };
   addEventListener('popstate', onPop);
@@ -77,8 +80,8 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     if (closed) return;
     void ui().move({ sid: scrimId, op: 1, ms: 120 }).catch(() => {});
     const body = await tree();
-    let res = await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: H, z: 41, bg: '#00000000', body });
-    ph = res?.h ?? 0;
+    let res = tall ? null : await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: H, z: 41, bg: '#00000000', body });
+    ph = tall ? maxH + 1 : res?.h ?? 0;
     if (ph > maxH) { // too tall: a scrolling panel of the most the screen allows
       res = await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: maxH, z: 41, scroll: true, doc: false, bg: look().card, body });
       ph = maxH;
@@ -100,6 +103,8 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
   function close(fromHistory = false) {
     if (closed) return;
     closed = true;
+    sheetsOpen = Math.max(0, sheetsOpen - 1);
+    window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', onPop);
     if (!fromHistory && history.state?.kitSheet === n) { stepsBack++; history.back(); }
@@ -116,6 +121,9 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
   return { update, close };
 }
 let sheetSeq = 0;
+/** How many kit sheets are open: the characters stand on the Stage, above every screen, so a screen's own step off
+ *  while a sheet covers it (`kit-sheets` event) and come back when the last one closes. */
+export let sheetsOpen = 0;
 
 /** Every `toast()` of the app is drawn by the phone (the page's own when the kit refuses, e.g. with a screen reader). */
 export function installToast() {
