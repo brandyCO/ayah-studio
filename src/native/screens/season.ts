@@ -28,11 +28,27 @@ const svgText = <T extends Element>(el: T, z: number, wt: number, fill: string):
   el.querySelectorAll('text').forEach((t) => { t.setAttribute('font-size', String(z)); t.setAttribute('font-weight', String(wt)); t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-family', 'Nunito, sans-serif'); if (!t.getAttribute('fill')) t.setAttribute('fill', fill); });
   return el;
 };
+// Pictures drawn from the app's own elements (garland, characters, lanterns, chests, room) take a while each: the screen
+// is laid out at once without the ones not ready yet and painted again as they come (Marwan 2026-12-05, "took a long time").
+const ready = new Map<string, string>();
+const painters = new Set<() => void>();
+let paintSoon = 0;
+function later(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+  if (ready.has(key)) return Promise.resolve(ready.get(key)!);
+  void drawn(key, make, w, h).then((k) => {
+    if (!k || ready.has(key)) return;
+    ready.set(key, k);
+    clearTimeout(paintSoon);
+    paintSoon = window.setTimeout(() => painters.forEach((f) => f()), 60);
+  });
+  return Promise.resolve('');
+}
 const html = (s: string, cls: string) => { const e = document.createElement('span'); e.className = cls; e.innerHTML = s; return e; };
 
 // The hero's sky: the web's eight radial dots (.sn-stars), at their places in a box of the hero's width.
 const STARS: [number, number, number, number][] = [[12, 30, 1.6, 1], [22, 52, 1.2, 0.8], [84, 40, 1.8, 1], [70, 60, 1.1, 0.6], [40, 22, 1.3, 0.73], [92, 70, 1.2, 0.6], [6, 74, 1.4, 0.67], [58, 46, 1, 0.53]];
-const starSvg = (w: number, h: number) => STARS.map(([x, y, r, o]) => `<circle cx="${(x * w) / 100}" cy="${(y * h) / 100}" r="${r}" fill="#fff" opacity="${o}"/>`).join('');
+// Kept in the sky above the countdown (y × 0.6): the bottom ones fell on the date line (Marwan 2026-12-05).
+const starSvg = (w: number, h: number) => STARS.map(([x, y, r, o]) => `<circle cx="${(x * w) / 100}" cy="${(y * 0.6 * h) / 100}" r="${r}" fill="#fff" opacity="${o}"/>`).join('');
 
 async function lockPill(text: string, inHead: boolean): Promise<N> {
   const k = await svgArt('sn-lock', LOCK.replace(/^<svg[^>]*>|<\/svg>$/g, ''), 15, 15, '#ffffd25e');
@@ -47,9 +63,9 @@ const btn = (label: string, tap: string | undefined, kind = '', o: Partial<N> = 
 async function hero(tp: Taps, st: SeasonState, W: number, compact = false): Promise<N> {
   const box = cssB(`sn-hero${compact ? ' compact' : ''}`, S);
   const [gar, moon, stars] = await Promise.all([
-    drawn(`sn-gar:${compact ? 5 : 7}:${W}`, () => inSn(garland(compact ? 5 : 7)), W, 112),
+    later(`sn-gar:${compact ? 5 : 7}:${W}`, () => inSn(garland(compact ? 5 : 7)), W, 112),
     svgArt('sn-moon', CRESCENT.replace(/^<svg[^>]*>|<\/svg>$/g, ''), 74, 74, '#ffffffff', '0 0 100 100'),
-    svgArt(`sn-stars:${W}`, starSvg(W, 320), W, 320, '#ffffffff', `0 0 ${W} 320`)]);
+    svgArt(`sn-stars2:${W}`, starSvg(W, 320), W, 320, '#ffffffff', `0 0 ${W} 320`)]);
   const mz = compact ? 58 : 74, rtl = document.documentElement.dir === 'rtl';
   const kids: (N | null)[] = [
     img(stars, W, 320, { abs: [0, null, null, 0] }),
@@ -101,7 +117,7 @@ async function castCard(tp: Taps, c: (typeof CAST)[number], open: boolean, colW:
   colN({ w: fw, h: fh },
     img(disc, dw, dw, { abs: [Math.round(fh * 0.1), null, null, Math.round(fw * 0.02)], op: 0.9 }),
     // On a sheet the characters stand still (the Stage plays over screens, not over sheets).
-    small ? img(await drawn(`sn-fig:${c.id}:${fw}`, () => html(figureSvg(c.fig, { still: true }), 'sn-fig'), fw, fh), fw, fh, { abs: [0, null, null, 0] })
+    small ? img(await later(`sn-fig:${c.id}:${fw}`, () => html(figureSvg(c.fig, { still: true }), 'sn-fig'), fw, fh), fw, fh, { abs: [0, null, null, 0] })
       : tp.actor(id, encode(c.fig), fw, fh, { abs: [0, null, null, 0] })),
   cssT(name, '<b>', [...within, `sn-char${small ? ' small' : ''}`], { ta: 'c' }),
   small ? null : cssT(snt(`sn.c.${c.id}Role` as SeasonKey), 'sn-role', [...within, 'sn-char'], { ta: 'c' }),
@@ -125,13 +141,13 @@ async function castSection(tp: Taps, open: boolean, SW: number, hopIt: (id: stri
 // —— the last ten nights ——
 async function lantern(n: number, odd: boolean, state: string, w: number): Promise<string> {
   const h = Math.round((w * 64) / 40);
-  return drawn(`sn-ln:${n}:${odd ? 1 : 0}:${state}:${w}`, () => inSn(svgText(html(LANTERN(n, odd), `sn-ln ${state}${odd ? ' odd' : ''}`), 9, 900, state === 'kept' || state === 'now' ? '#fff' : odd ? '#ffd25e' : '#c9bfe8')), w, h);
+  return later(`sn-ln:${n}:${odd ? 1 : 0}:${state}:${w}`, () => inSn(svgText(html(LANTERN(n, odd), `sn-ln ${state}${odd ? ' odd' : ''}`), 9, 900, state === 'kept' || state === 'now' ? '#fff' : odd ? '#ffd25e' : '#c9bfe8')), w, h);
 }
 async function questCard(tp: Taps, night: NightState, year: number, repaint: () => void): Promise<N> {
   const ready = night.done && !night.claimed;
   const state = night.claimed ? 'open' : ready ? 'ready' : 'locked';
   const { chest, chestTier } = await import('../../ui/chest');
-  const chK = await drawn(`chest:${chestTier(night.light)}:${state}:${night.light}`, () => chest(night.light, state, ''), 56, 56);
+  const chK = await later(`chest:${chestTier(night.light)}:${state}:${night.light}`, () => chest(night.light, state, ''), 56, 56);
   const W2 = [...SEC, 'sn-ten', `sn-quest${night.odd ? ' odd' : ''}`];
   const claim = async () => {
     haptic();
@@ -196,7 +212,7 @@ async function khatmSection(tp: Taps, st: SeasonState, SW: number, repaint: () =
   const nextJuz = fill.findIndex((f) => f < 1) + 1;
   const planned = !!d.plan && d.plan !== 'company';
   const RZ = Math.min(260, Math.round(innerWidth * 0.76));
-  const ring = await drawn(`sn-ring2:${fill.map((f) => Math.round(f * 20)).join('.')}:${RZ}`, () => {
+  const ring = await later(`sn-ring2:${fill.map((f) => Math.round(f * 20)).join('.')}:${RZ}`, () => {
     const r = khatmRing(fill, !open, '', '');
     r.querySelector('.sn-k-mid')?.remove();
     r.querySelectorAll<SVGElement>('.sn-k-fill').forEach((p) => { p.style.animation = 'none'; });
@@ -241,8 +257,8 @@ async function rewardsSection(st: SeasonState, SW: number): Promise<N> {
   const colW = Math.floor((SW - 10) / 2), ch = Math.round((colW * 11) / 16);
   const [{ backSvg }, { flame }, { badgeArt }] = await Promise.all([import('../../ui/room'), import('../../ui/flame'), import('../../ui/badge')]);
   const [room, card] = await Promise.all([
-    drawn(`sn-room:${colW}:${open}`, () => { const e = html(backSvg('night', 7, false, {}, 'ramadan', true), 'sn-room'); e.style.cssText = `width:${colW}px;display:block`; if (!open) e.style.filter = 'saturate(.75) brightness(.85)'; return inSn(e); }, colW, ch),
-    drawn(`sn-streak:${colW}:${open}`, () => {
+    later(`sn-room:${colW}:${open}`, () => { const e = html(backSvg('night', 7, false, {}, 'ramadan', true), 'sn-room'); e.style.cssText = `width:${colW}px;display:block`; if (!open) e.style.filter = 'saturate(.75) brightness(.85)'; return inSn(e); }, colW, ch),
+    later(`sn-streak:${colW}:${open}`, () => {
       const c = document.createElement('div'); c.className = 'sn-streak'; c.style.width = `${colW}px`; if (!open) c.style.filter = 'saturate(.75) brightness(.85)';
       const b = document.createElement('b'); b.textContent = '7';
       c.append(garland(4), html(CRESCENT, 'sn-streak-moon'), flame(2, 58, true), b);
@@ -250,7 +266,7 @@ async function rewardsSection(st: SeasonState, SW: number): Promise<N> {
     }, colW, ch)]);
   const badges = seasonBadges(ramadanData(st.now));
   const bw = Math.floor((SW - 18) / 4);
-  const bPics = await Promise.all(badges.map((b) => drawn(`sn-bd:${b.id}:${b.earned}`, () => badgeArt('gold', BADGE_ICON[b.id], b.earned, 64), 64, 64)));
+  const bPics = await Promise.all(badges.map((b) => later(`sn-bd:${b.id}:${b.earned}`, () => badgeArt('gold', BADGE_ICON[b.id], b.earned, 64), 64, 64)));
   const RW = [...SEC, 'sn-rw', 'sn-rw-c'];
   const tile = (pic: string, title: string, sub: string) => colN({ w: colW, gap: 3 },
     colN({ w: colW, h: ch, r: 16, clip: true, edge: [4, '#ff0a0722'] }, img(pic, colW, ch)),
@@ -305,7 +321,9 @@ export function mount(root: HTMLElement): () => void {
     } satisfies Built;
   }, ['ramadan-changed', 'journey-changed', 'readlog-changed', 'theme-changed']);
   function back() { if (history.length > 1) history.back(); else location.hash = '#/me'; }
-  return () => { clearInterval(tick); scr.gone(); };
+  const rp = () => scr.paint();
+  painters.add(rp);
+  return () => { clearInterval(tick); painters.delete(rp); scr.gone(); };
 }
 
 /** The first-day teaser as the kit's sheet: the sky with the countdown, the four new characters, and a way in. */
@@ -328,6 +346,8 @@ export function openTeaser(): void {
         row({ gap: 4, al: 's' }, ...cards),
         btn(snt('sn.see'), tp.on(() => { close(); location.hash = '#/season'; })),
         colN({ p: [8, 16, 8, 16], self: 'c', tap: tp.on(close), label: snt('sn.later') }, cssT(snt('sn.later'), '<button> sn-later', ['sn-tease']))));
-  }, () => clearInterval(tick), false, true);
+  }, () => { clearInterval(tick); painters.delete(up2); }, false, true);
+  const up2 = () => void sh.update();
+  painters.add(up2);
   if (st.phase === 'soon' && st.start) tick = window.setInterval(() => void sh.update(), 1000);
 }
