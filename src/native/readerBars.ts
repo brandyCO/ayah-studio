@@ -78,7 +78,7 @@ async function topTree(m: TopModel, tap: Tap): Promise<N> {
     const cls = i ? 'mb-big mb-memo' : 'mb-big mb-listen', b = cssBox(cls, MB), tt = cssText(cls, MB), st = cssText('mb-big-t small', [...MB, cls]), [, mh] = cssWH(cls, MB);
     const words = a.sub ? colN({ gap: 0, al: 'c' }, txt(a.text ?? a.label, { ...tt, ta: 'c', ln: 2 }), txt(a.sub, { ...st, c: st.c ?? tt.c, ta: 'c', ln: 2 }))
       : txt(a.text ?? a.label, { ...tt, ta: 'c', ln: 1 });
-    return row({ ...b, minH: mh || b.minH, grow: 1, w: 0, jc: 'c', al: 'c', gap: b.gap ?? 8, tap: tap(a.on), label: a.label },
+    return row({ ...b, minH: mh || b.minH, grow: 1, jc: 'c', al: 'c', gap: b.gap ?? 8, tap: tap(a.on), label: a.label },
       a.icon ? await ic(a.icon, 22, tt.c ?? '#ff0b6f63') : null, words);
   }))) : null;
   for (const it of m.today) {

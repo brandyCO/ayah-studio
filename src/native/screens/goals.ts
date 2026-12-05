@@ -73,7 +73,7 @@ let goalTab: 'day' | 'week' | 'ch' = (() => { try { const v = localStorage.getIt
 
 /** Mounts the Goals tab on the phone for the route's (empty) screen element. */
 export function mount(root: HTMLElement): () => void {
-  const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look']);
+  const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed']);
   const tick = window.setInterval(() => scr.paint(), 30_000);
   return () => { clearInterval(tick); scr.gone(); };
 }
@@ -504,7 +504,72 @@ async function lanternsCard(tp: Taps, L: Look): Promise<N> {
       const [m, p] = k.split(':') as [string, string | undefined];
       return colN({ k, grow: 1, al: 'c', gap: 4, tap: tp.on(() => { haptic(); openDuaSession(m as 'wake', p as never); }), label: k },
         img(dm.includes(k) ? on : off, 26, 30), tx(p ? t(`pr.${p}` as Key) : akt(`du.short.${m}` as never), 11, L.muted, { wt: 700, ln: 1 }));
-    })));
+    })),
+    // `.dl-acts`: the adhan du'a, then the bedtime pacts (or the button that starts one).
+    row({ gap: 8, al: 'c', p: [4, 0, 0, 0] }, chip(L, akt('du.title.adhan'), tp.on(() => { haptic(); openDuaSession('adhan' as 'wake'); }), false, {}, await iconArt('mosque', 18, L.text))),
+    ...await pactsN(tp, L, akt));
+}
+
+// —— bedtime pacts (ui/pact.ts `paintPacts`): each running pact as a card with seven crescents per member ——
+let pacts: import('../../together/pacts').Pact[] | null = null, pactsAt = 0, pactsBusy = false;
+function loadPacts() {
+  if (pactsBusy || !account() || Date.now() - pactsAt < 60_000) return;
+  pactsBusy = true; pactsAt = Date.now();
+  void import('../../together/pacts').then(async (m) => {
+    void m.flushPactMark();
+    void import('../../ui/pact').then((x) => x.resumePendingPact());
+    try { pacts = (await m.myPacts()) ?? []; } catch { /* kept */ }
+  }).finally(() => { pactsBusy = false; dispatchEvent(new Event('pacts-changed')); });
+}
+const refreshPacts = () => { pactsAt = 0; loadPacts(); };
+async function pactsN(tp: Taps, L: Look, akt: typeof import('../../i18n/adhkar').akt): Promise<N[]> {
+  loadPacts();
+  const NIGHT = '#ff2a2466', GOLD = '#ffffd25e';
+  const moonK = await iconArt('moon', 18, '#ffffffff');
+  const start = row({ k: 'bp0', fit: true, gap: 6, al: 'c', p: [10, 16, 10, 16], r: 99, g: { a: 90, s: [[0, NIGHT], [1, '#ff4a3a8a']] }, edge: [3, '#40000000'], label: akt('bp.start'),
+    tap: tp.on(async () => {
+      haptic();
+      if (!account()) { void import('../../ui/account').then((m) => m.openAccount()); return; }
+      try { const m = await import('../../together/pacts'); const r = await m.createPact(); await (await import('../../ui/pact')).share(r.code); } catch (e) { toast((e as Error).message); }
+      refreshPacts();
+    }) }, img(moonK, 18), tx(akt('bp.start'), 14, '#ffffffff', { wt: 900 }));
+  if (!account() || !pacts) return account() && !pacts ? [] : [start];
+  const running = pacts.filter((p) => !p.over || !p.claimed);
+  const { rt } = await import('../../i18n/ranks');
+  const { avatar } = await import('../../ui/rankAvatars');
+  const cres = await Promise.all([svgArt('bp:on', '<path d="M15.5 3.2a9 9 0 1 0 5.3 15.1A7.6 7.6 0 0 1 15.5 3.2z" fill="currentColor"/>', 16, 16, GOLD), svgArt('bp:off', '<path d="M15.5 3.2a9 9 0 1 0 5.3 15.1A7.6 7.6 0 0 1 15.5 3.2z" fill="currentColor"/>', 16, 16, '#40ffffff')]);
+  const cards: N[] = [];
+  for (const p of running) {
+    const mine = p.members.find((m) => m.face.me)?.nights.length ?? 0;
+    const everyone = p.members.length >= 2 && p.members.every((m) => m.nights.length >= 7);
+    const light = mine * 5 + (everyone ? 50 : 0);
+    const rows = await Promise.all(p.members.map(async (m, i) => {
+      const f = m.face;
+      const av = await drawn(`bp:av:${f.private ? 'x' : `${f.avatar ?? 0}:${f.frame ?? 0}:${f.figure ?? ''}`}:${f.tier ?? 0}`, () => avatar(f.private ? null : f.avatar ?? 0, f.tier ?? 0, 30, f.frame ?? 0, f.figure), 30, 30);
+      return row({ k: `m${i}`, gap: 8, al: 'c' }, img(av, 30, 30),
+        colN({ grow: 1 }, tx(f.me ? akt('bp.you') : f.name ?? rt('rk.private'), 14, '#ffffffff', { wt: 800, ln: 1 })),
+        row({ gap: 3, fit: true }, ...Array.from({ length: 7 }, (_, k) => {
+          const on = m.nights.includes(k + 1), now = !p.over && k + 1 === p.night;
+          return colN({ k: `n${k}`, w: 20, h: 20, r: 10, al: 'c', jc: 'c', bg: on ? '#26ffd25e' : '#12ffffff', bd: now ? [1.5, GOLD] : undefined, anim: now ? 'pulse' : undefined }, img(cres[on ? 0 : 1], 14, 14));
+        })));
+    }));
+    cards.push(colN({ k: `bp:${p.id}`, gap: 10, p: [14, 14, 14, 14], r: 20, g: { a: 160, s: [[0, '#ff1b1740'], [1, '#ff342a66']] }, edge: [4, '#40000000'] },
+      row({ gap: 8, al: 'c' }, img(moonK, 18), tx(akt('bp.title'), 16, '#ffffffff', { wt: 900, grow: 1 }),
+        tx(p.over ? akt('bp.over') : akt('bp.night', { n: Math.min(7, p.night) }), 13, '#ccffffff', { wt: 700 })),
+      ...rows,
+      row({ gap: 8, al: 'c' },
+        p.code ? chip(L, `＋ ${akt('bp.invite')}`, tp.on(() => { haptic(); void import('../../ui/pact').then((x) => x.share(p.code!)); })) : null,
+        p.members.length === 1 && !p.code ? chip(L, akt('bp.leave'), tp.on(async () => { const m = await import('../../together/pacts'); await m.leavePact(p.id).catch(() => {}); refreshPacts(); })) : null,
+        colN({ grow: 1 }),
+        p.over && !p.claimed ? await chestN(tp, light, 'ready', () => void (async () => {
+          const m = await import('../../together/pacts');
+          const r = await m.claimPact(p).catch((e: Error) => { toast(e.message); return null; });
+          if (r) await (await import('../../ui/celebrate')).celebrate({ kind: 'chest', title: akt('bp.title'), sub: r.everyone ? akt('bp.everyone') : akt('bp.kept', { n: r.kept }) }, document.createElement('button'), r.light);
+          refreshPacts();
+        })()) : null)));
+  }
+  if (!running.some((p) => !p.over)) cards.push(start);
+  return cards;
 }
 
 // —— Light (`.lt-strip`): the lantern filling with this week's Light, today / week / month; tap → Your Light ——

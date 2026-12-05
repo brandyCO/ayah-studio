@@ -6,6 +6,7 @@ import { account, onAccount } from '../cloud/auth';
 import { icon } from './icons';
 import { errorText, joinCircle, loadCircles, previewCircle, type CircleState } from '../together/circles';
 import { openAccount } from './account';
+import { kitOn } from '../native';
 import { h, toast } from './dom';
 import { lastRead } from './prefs';
 import { t } from '../i18n';
@@ -37,6 +38,7 @@ function needAccount(body: HTMLElement, why: string): boolean {
 
 /** ☰ → Family circles. */
 export function openCircles() {
+  if (kitOn()) { void import('../native/screens/circlesNative').then((m) => m.openCirclesNative()); return; }
   const body = h('div', { class: 'circles' });
   const d = sheet('circles-sheet', head(t('menu.circles'), () => d.close()), body);
   const off = onAccount(() => void draw());

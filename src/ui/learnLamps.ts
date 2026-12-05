@@ -11,6 +11,7 @@ import { lt } from '../i18n/learn';
 import { h, haptic, toast } from './dom';
 import { popIn, reduced, squash } from './juice';
 import { sfx } from './sfx';
+import { kitOn } from '../native';
 
 const NS = 'http://www.w3.org/2000/svg';
 /** A small brass lamp: lit = a warm flame and a glow in its glass, dim = cold glass, no flame. */
@@ -133,6 +134,7 @@ export function lampWays(opts: { surah?: number; review?: (s: number) => void; r
 
 /** What lamps are, how many are lit and how they come back. */
 export function lampSheet() {
+  if (kitOn()) { void import('../native/screens/learnSheets').then((m) => m.lampSheetNative()); return; }
   const d = h('dialog', { class: 'sheet bottom learn-sheet lamp-sheet' },
     h('div', { class: 'sheet-head' }, h('h2', {}, lt('learn.lampsTitle')), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')),
     lampRow('big'),

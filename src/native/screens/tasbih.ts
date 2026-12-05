@@ -8,6 +8,7 @@ import { addDhikr, todayRec } from '../../data/journey';
 import { DHIKR, goals, type DhikrId } from '../../data/goals';
 import { t, type Key } from '../../i18n';
 import { haptic } from '../../ui/dom';
+import { cheerArt } from './cheer';
 import { picOn, setPicOn, tasbihPicture, type TasbihPicture } from '../../ui/tasbihPicture';
 
 const MW = 270, MH = 480, STROKE_MS = 550;
@@ -122,6 +123,8 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
       face(`tb-sky:${L.accent}:${L.bg}:${W}x${H}`, 'tasbih', W, H),
       face(`tb-face:${L.accent}:${L.card}:${pic ? 1 : 0}:${size}`, 'tb-btn', size, size, true, pic ? 'tasbih pic' : '')]);
 
+    // Round complete: the user's own character cheers under the counter (Duolingo's celebrating character).
+    const meK = met ? await cheerArt(56, 64) : '';
     const kids: N[] = [colN({ abs: [0, 0, 0, 0] }, img(skyK, W, H))];
     if (pic) {
       const s = Math.max(W / MW, H / MH), pw = MW * s, ph = MH * s;
@@ -142,7 +145,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const btn = colN({ w: size, h: size, r: size / 2, sh: bb.sh, bd: met ? [1, L.accent] : [1, L.line], jc: 'c', al: 'c', gap: 6, tap: tp.on(tapCount), label: t('tb.count') },
       colN({ abs: [0, 0, 0, 0] }, img(faceK, size)),
       colN({ abs: [0, 0, 0, 0] }, img(ringK, size)),
-      tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, f: numT.f, ta: 'c', ...halo }),
+      colN({ k: `n:${n === goal ? 'met' : 'c'}`, anim: n === goal ? 'pulse' : undefined }, tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, f: numT.f, ta: 'c', ...halo })),
       tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), ofT.z!, ofT.c ?? L.muted, { wt: ofT.wt, f: ofT.f, ta: 'c', ...halo }));
     const TP = [...TB, 'tb-top'], ib = cssSize('button:icon-btn', TP), ibB = cssBox('button:icon-btn', TP), h2 = cssText('h2:', TP);
     const und = cssBox('button:chip', [...TP, 'tb-acts']), undT = cssText('button:chip', [...TP, 'tb-acts']);
@@ -163,6 +166,8 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
           tx(t(d.key as Key), enT.z!, pic ? L.text : enT.c ?? L.muted, { ta: 'c', wt: enT.wt, f: enT.f, ...halo }))),
       btn,
       // The web's <p> keeps its 1em bottom margin above the dialog's padding.
+      met && meK ? row({ p: [0, 0, hiT.z ?? 13, 0], al: 'c', jc: 'c', gap: 8 }, img(meK, 56, 64, { anim: 'bob' }),
+        tx(t('tb.done', { n: goal }), (hiT.z || 13) + 2, pic ? L.text : L.accent, { wt: 900, ...halo })) :
       colN({ p: [0, 0, hiT.z ?? 13, 0], al: 'c' }, tx(t('tb.hint'), hiT.z!, pic ? L.text : hiT.c ?? L.muted, { ta: 'c', wt: hiT.wt, f: hiT.f, ...halo })));
     return { body: colN({ w: W, h: H, clip: true }, ...kids, main), bg: L.bg };
   }, ['theme-changed', 'journey-changed']);

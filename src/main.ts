@@ -57,14 +57,19 @@ let shownTab = '';
 
 /** Builds a tab ahead, hidden, while the app is idle (Me, then Learn), so even its first tap shows a ready screen. */
 async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
-  if (alive.has(key) || shownTab === key || kidsOn() || document.hidden || builder(key)) return;
+  if (alive.has(key) || shownTab === key || kidsOn() || document.hidden) return;
   try { if (key === 'me' && sessionStorage.getItem('meFocus')) return; } catch { /* private window */ }
   const screen = h('div', { class: `screen screen-${key} screen-kept` });
   screen.dataset.tab = key;
+  // A screen the phone lays out (the kit) builds its tree once while kept, unseen (native/screens/base.ts `warm`):
+  // its pictures and code are ready, so the tap (the tour's too) shows it at once, not after 1 to 3 s of blank.
+  screen.dataset.warm = '1';
   screen.inert = true;
   app.prepend(screen);
   try {
-    const c = key === 'me' ? await (await import('./ui/me')).showMe(screen)
+    const nb = key === 'learn' ? undefined : builder(key);
+    const c = nb ? (await nb()).mount(screen)
+      : key === 'me' ? await (await import('./ui/me')).showMe(screen)
       : key === 'goals' ? await (await import('./ui/me')).showMe(screen, '@goals')
       : key === 'ranks' ? await (await import('./ui/ranks')).showRanks(screen)
       : await (await import('./ui/learnRoutes')).learnRoute(screen, undefined, undefined);
@@ -112,7 +117,7 @@ function replaceScreens(...els: HTMLElement[]) {
 const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'season', 'hadith', 'kids']);
 // Read from the page's own layout as native trees (src/native/treeScreen.ts): Goals, Me and its pages, News, Notifications,
 // the season, a hadith, the Kids home (owner 2026-12-02: "any screen"); characters stay the stage's.
-const TREE = (k: string) => k.startsWith('me:') || k === 'season' || k === 'hadith' || k === 'kids';
+const TREE = (k: string) => k.startsWith('me:');
 const OWN = { own: '.fg-actor', quiet: '.fg-actor, .fg-lay, .flame, .chest, .sparks, canvas' };
 let nativeOff: (() => void) | null = null;
 // Screens laid out by the phone from the app's own data (docs/native.md): the router builds no web screen for them.
@@ -125,14 +130,18 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   ranks: () => import('./native/screens/ranks'),
   drafts: () => import('./native/screens/drafts'),
   hadith: () => import('./native/screens/hadith'),
+  season: () => import('./native/screens/season'),
+  kids: () => import('./native/screens/kids'),
+  relight: () => import('./native/screens/relight'),
   surahs: () => import('./native/screens/surahList'),
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
+  'me:widgets': () => import('./native/screens/widgetsPage'),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
   ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room', 'wardrobe'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
 // The tab each native screen belongs to. The page keeps a (see-through) tab bar on it: the phone draws its own bar from
 // that one (src/native/shellBar.ts), so a screen without it had no bar at all (Marwan 2026-12-02: "the main nav disappeared").
-const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { hadith: 'me', goals: 'goals', me: 'me', news: 'ranks', notifications: 'me', ranks: 'ranks' };
+const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { hadith: 'me', season: 'me', goals: 'goals', me: 'me', news: 'ranks', notifications: 'me', ranks: 'ranks' };
 const builder = (k: string) => {
   const b = KIT() ? BUILDERS[k] : undefined;
   const tab = FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined);
@@ -256,6 +265,8 @@ async function route() {
       try { sessionStorage.setItem('reelTemplate', JSON.stringify({ reciter: Number(c4) || 0, look: d5 ?? '' })); } catch { /* private window */ }
       history.replaceState(null, '', `#/reel/${Number(a)}/${b.replace(/[^0-9-]/g, '')}`);
       return void route();
+    } else if (view === 'join' && a && KIT()) {
+      c = (await import('./native/screens/invites')).mount(screen, 'join', a);
     } else if (view === 'join' && a) {
       const { showJoin } = await import('./ui/circles');
       c = await showJoin(screen, a);
@@ -265,9 +276,11 @@ async function route() {
       history.replaceState(null, '', await ramadanTarget());
       return void route();
     } else if (view === 'season') {
-      c = await (await import('./ui/season')).showSeason(screen);
+      { const b = builder('season'); c = b ? (await b()).mount(screen) : await (await import('./ui/season')).showSeason(screen); }
     } else if (view === 'kids') {
-      if (Number(a)) {
+      const bk = builder('kids');
+      if (bk) c = (await bk()).mount(screen, String(Number(a) || ''));
+      else if (Number(a)) {
         const { showKidsSurah } = await import('./ui/kidsListen');
         c = await showKidsSurah(screen, Number(a));
       } else {
@@ -275,8 +288,9 @@ async function route() {
         c = await showKids(screen);
       }
     } else if (view === 'relight' && a) {
-      const { showRelight } = await import('./ui/relight');
-      c = await showRelight(screen, a);
+      const br = builder('relight');
+      if (br) c = (await br()).mount(screen, a);
+      else c = await (await import('./ui/relight')).showRelight(screen, a);
     } else if (view === 'me' && (a === 'goals' || a === 'challenges')) {
       // Goals have their own tab now (2026-11-30): old links and notifications land there.
       if (a === 'challenges') try { sessionStorage.setItem('meGoalTab', 'ch'); } catch { /* ignore */ }
@@ -285,7 +299,16 @@ async function route() {
       c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
-      const bm = !a ? builder('me') : !b ? builder(`me:${a}`) : undefined;
+      // A widget lantern (#/me/du:wake…) or a dhikr reminder (#/me/tasbih): the phone's own Me, its session over it.
+      const act = a === 'tasbih' || a?.startsWith('du:') ? a : '';
+      if (act && builder('me')) {
+        history.replaceState(null, '', '#/me');
+        setTimeout(() => {
+          if (act === 'tasbih') void import('./ui/tasbih').then((x) => x.openTasbih());
+          else { const [m, p] = act.slice(3).split(':'); if (m === 'wake' || m === 'sleep' || m === 'salah') void import('./ui/adhkar').then((x) => x.openDuas(m, p as never)); }
+        }, 350);
+      }
+      const bm = !a || act ? builder('me') : !b ? builder(`me:${a}`) : undefined;
       const bs = a === 'settings' ? builder('me:settings') : undefined;
       if (bs) c = (await bs()).mount(screen, b);
       else if (bm) c = (await bm()).mount(screen);
@@ -296,6 +319,9 @@ async function route() {
       c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'learn') {
       c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b, c4, d5);
+    } else if ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a && KIT()) {
+      c = (await import('./native/screens/invites')).mount(screen, view, a);
+      if (!screen.querySelector(':scope > nav.tabbar')) screen.append((await import('./ui/tabs')).tabBar(view === 'bp' ? 'goals' : 'ranks'));
     } else if (view === 'ranks' || ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a)) {
       { const b = !a && view === 'ranks' ? builder('ranks') : undefined; c = b ? (await b()).mount(screen) : await (await import('./ui/ranks')).ranksRoute(screen, view, a); }
     } else if (view === 'news') {
@@ -318,7 +344,7 @@ async function route() {
     if (!screen.classList.contains('screen-mushaf')) document.getElementById('prepaint')?.remove();
     if (id === routeId) {
       cleanup = c;
-      const nk = !a ? view : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
+      const nk = !a ? view : view === 'me' && (a === 'tasbih' || a.startsWith('du:')) ? 'me' : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
       if (nk) nativeScreenFor(screen, nk, id);
     }
     else { c(); if (shownTab === tabKey) shownTab = ''; }

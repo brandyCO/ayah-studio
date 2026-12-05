@@ -100,7 +100,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     };
 
     const below: N[] = [];
-    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.gifts || v.safe ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 4 - 18); }
+    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.gifts || v.safe ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
     const hT = cssText('p:ob-hint', PG);
     if (v.hint) below.push(tx(v.hint, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh }));
     if (v.opts.length) below.push(colN({ gap: 10 }, ...v.opts.map((o, k) => opt(o, icK[k] || undefined))));
@@ -186,7 +186,7 @@ function hifzForm(tp: Taps, L: { text: string; muted: string; card: string; line
 }
 
 /** Which surah / juz: a kit list sheet. */
-function openWhich(m: HifzGoalModel, id: 'surah' | 'juz', changed: () => void) {
+export function openWhich(m: HifzGoalModel, id: 'surah' | 'juz', changed: () => void) {
   // The web's own <select> options: "n. surah name" (the interface language's names) and "Juz n".
   const items: [number, string][] = id === 'surah' ? m.meta.map((x, i) => [i + 1, `${i + 1}. ${surahName(x)}`]) : Array.from({ length: 30 }, (_, i) => [i + 1, lt('learn.juzN', { n: i + 1 })]);
   nativeSheet((t, L, close) => colN({ gap: 2 },

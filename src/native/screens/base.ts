@@ -167,11 +167,11 @@ export interface Built {
   /** The body slides in from the end (1) / start (-1) side while the old one leaves (a next step). */ slide?: 1 | -1;
   /** A character already standing glides to its new place and size over this many ms (it does not jump). */ glide?: number;
   /** How it comes in on its first show (default by its sid, `ENTER`). */ enter?: Enter }
-type Enter = 'push' | 'up' | 'none';
+type Enter = 'push' | 'up' | 'fade' | 'none';
 // As the web: tab screens switch at once (kept screens shown again), a page is pushed in from the side and back out
 // (dialog.fr-page's fr-push, .3s), a sheet-like page rises (sheet-up). Compositor only, on the phone's own clock.
 const ENTER: Record<string, Enter> = { me: 'none', ranks: 'none', goals: 'none', 'learn-path': 'none', 'course-path': 'none', 'course-pick': 'none',
-  'first-screen': 'none', onboard: 'none', 'welcome-back': 'none', tasbih: 'up', ntmail: 'up', ntset: 'up', rkhow: 'up' };
+  'first-screen': 'none', onboard: 'fade', 'welcome-back': 'none', tasbih: 'up', ntmail: 'up', ntset: 'up', rkhow: 'up' };
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Taps of one tree: each id the phone sends back runs its function. */
 export class Taps {
@@ -207,7 +207,7 @@ export function coverKit(sid: string | null) {
 }
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
-  let hadFields = false, held = false;
+  let hadFields = false, held = false, warmed = false;
   const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;
   const actors = new Map<string, StageActor & { code?: string }>();
@@ -218,6 +218,14 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     if (coverBy && coverBy !== sid && shown) { held = true; return; }
     building = true;
     try {
+      if (away() && !shown && !warmed && root.closest('[data-warm]')) {
+        // Built ahead, unseen (main.ts prebuild): the tree is made once so its pictures are drawn and cached and its code
+        // loaded; nothing reaches the phone until the screen is shown.
+        warmed = true;
+        if (!MOCK()) await uiFont().catch(() => {});
+        await build(new Taps(), look()).catch(() => {});
+        return;
+      }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
@@ -233,10 +241,12 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const enter: Enter = entered === null && !reduce() ? (b.enter ?? ENTER[sid] ?? 'push') : 'none';
       const side = dir() === 'rtl' ? -1 : 1;
       if (!shown && enter === 'push') s.x = side * innerWidth;
+      if (!shown && enter === 'fade') s.op = 0;
       const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       if (!shown && entered === null) {
         entered = enter;
         if (enter === 'push') void ui().move({ sid, x: 0, ms: 300 }).catch(() => {});
+        else if (enter === 'fade') { void ui().move({ sid, op: 1, ms: 320, ease: 'css' }).catch(() => {}); }
         else if (enter === 'up') { await ui().move({ sid, y: 24, op: 0, ms: 0 }).catch(() => {}); void ui().move({ sid, y: 0, op: 1, ms: 260 }).catch(() => {}); }
       }
       shown = true;

@@ -237,6 +237,8 @@ export async function hifzGoalModel() {
       start = k === 'all' || k === 'amma' ? { kind: 'amma' } : k === 'surah' ? { kind: 'surah', s: n ?? s0 } : { kind: 'juz', j: n ?? j0 };
     },
     mins: () => mins, setMins: (n: number) => { mins = n; },
+    /** The date the chosen part would be held at `n` minutes a day. */
+    dateFor: (n: number) => dateIn(daysLeft(leftOf(scopeOf(juzOf, start, whole).surahs, meta), n)),
     chunk: () => chunk, setChunk: (c: ChunkSize) => { chunk = c; },
     promise() {
       const sc = scopeOf(juzOf, start, whole);

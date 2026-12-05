@@ -20,7 +20,7 @@ import { DEFAULT_RECITER, reciterById, reciterFor } from '../data/reciters';
 import { MOODS, applyMood } from '../engine/moods';
 import { applyLook, giveEnding, newProject } from '../engine/project';
 import { PRAYERS, prayerDay, prayerSettings } from '../data/prayer';
-import { isNative } from '../native';
+import { isNative, kitOn } from '../native';
 import { h, toast } from './dom';
 import { lastRead, reelLook, reelReciter } from './prefs';
 import { locale, t as tr, uiRef } from '../i18n';
@@ -35,7 +35,7 @@ const crescentBig = () => {
   el.innerHTML = CRESCENT;
   return el;
 };
-const plans = (): { value: Plan; label: string; note: string }[] => [
+export const plans = (): { value: Plan; label: string; note: string }[] => [
   { value: 'one', label: tr('ram.one'), note: tr('ram.oneNote') },
   { value: 'two', label: tr('ram.two'), note: tr('ram.twoNote') },
   { value: 'company', label: tr('ram.company'), note: tr('ram.companyNote') },
@@ -113,7 +113,7 @@ const inTime = (ms: number) => {
   return m >= 60 ? tr('ram.inHM', { h: Math.floor(m / 60), m: m % 60 }) : tr('ram.inM', { m });
 };
 /** "Iftar at 17:42 · in 2 h 10 min" before Maghrib, "Suhoor ends at 04:51" after it (null without a location). */
-async function fastTimes(): Promise<string | null> {
+export async function fastTimes(): Promise<string | null> {
   const now = new Date();
   const fajr = await prayerTime('fajr');
   const maghrib = await prayerTime('maghrib');
@@ -136,7 +136,7 @@ async function tonightsAyah(): Promise<{ s: number; a: number }> {
   return firstAyahOn(m, page);
 }
 
-async function newReel(s: number, a: number, setup: (p: ReturnType<typeof newProject>) => void) {
+export async function newReel(s: number, a: number, setup: (p: ReturnType<typeof newProject>) => void) {
   const p = newProject(s, a, a, reciterFor(reelReciter(DEFAULT_RECITER), s).id);
   applyLook(p, reelLook(), () => true);
   setup(p);
@@ -162,6 +162,7 @@ function moment(cls: string, ...content: (Node | string | false)[]) {
 
 /** The first night: Ramadan Mubarak and a plan. */
 export function ramadanWelcome(ctx: RamadanContext) {
+  if (kitOn()) { void import('../native/screens/ramadanNative').then((m) => m.welcomeNative()); return; }
   const pick = (plan: Plan) => {
     setPlan(plan);
     d.close();
@@ -178,6 +179,7 @@ export function ramadanWelcome(ctx: RamadanContext) {
 
 /** Eid: Your Ramadan. */
 export async function openRecap() {
+  if (kitOn()) { void import('../native/screens/ramadanNative').then((m) => m.recapNative()); return; }
   const now = ramadanNow();
   const d = ramadanData(now);
   setRecapSeen();
@@ -236,6 +238,7 @@ export async function openRecap() {
 
 // --- ☰ → Ramadan ---
 export function openRamadan(ctx: RamadanContext) {
+  if (kitOn()) { void import('../native/screens/ramadanNative').then((m) => m.ramadanSheetNative(ctx)); return; }
   const body = h('div', { class: 'ramadan' });
   const d = h('dialog', { class: 'sheet bottom ramadan-sheet' },
     h('div', { class: 'sheet-head' }, h('h2', {}, icon('crescent', 18), tr('ram.ramadan')), h('button', { class: 'icon-btn', 'aria-label': tr('common.close'), onclick: () => d.close() }, '✕')), body);
@@ -327,7 +330,7 @@ export function openRamadan(ctx: RamadanContext) {
   void draw().then(() => d.showModal());
 }
 
-function locate(save: (p: { lat: number; lng: number }) => void) {
+export function locate(save: (p: { lat: number; lng: number }) => void) {
   toast(tr('ram.finding'));
   // Rounded: the reminder needs the town, not the street.
   void import('../data/location').then((m) => m.getLocation(true)).then((r) => {
@@ -338,7 +341,7 @@ function locate(save: (p: { lat: number; lng: number }) => void) {
 
 // --- local reminders (Android app) ---
 const IDS = Array.from({ length: 31 }, (_, i) => 7100 + i);
-async function notificationsAllowed(): Promise<boolean> {
+export async function notificationsAllowed(): Promise<boolean> {
   const { LocalNotifications } = await import('@capacitor/local-notifications');
   let p = await LocalNotifications.checkPermissions();
   if (p.display !== 'granted') p = await LocalNotifications.requestPermissions();

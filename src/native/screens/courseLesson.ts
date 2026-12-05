@@ -5,7 +5,7 @@
 import { FLAG } from '../../ui/courseModel';
 import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
 import { loadMeta } from '../../data/quran';
-import { surahName } from '../../i18n';
+import { surahName, t as tc } from '../../i18n';
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
 import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
@@ -14,7 +14,8 @@ import { dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews
 import { toast } from '../../ui/dom';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
-import { img, svgArt } from './base';
+import { drawn, img, svgArt } from './base';
+import { figureSvg, parse } from '../../ui/figure';
 import {
   BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, row, safe, showTree,
   look, tx, type Look, type Tree, type N,
@@ -31,7 +32,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (stopped) return;
     const taps = new Taps();
     const t = th();
-    const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t) : run.done ? null : await lessonTree(run, taps, t, hadith, meta);
+    const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
     if (!tree) { goneTree(me); return; }
     noteLamps(await showTree(tree, taps, { slide, by: me }));
@@ -62,6 +63,35 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     stopLessonAudio();
     goneTree(me);
   };
+}
+
+// ---------- Lesson complete (Duolingo's end screen, the web's .cl-end) ----------
+
+const GOLD = '#ffffc800', GOLD_E = '#ffff9600';
+/** The user's own character cheering, the title, then three tiles: XP (gold), time (blue), accuracy (green, gold when
+ *  perfect), and a big Continue. The reward moment (Light) plays after it. */
+async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
+  const e = r.end!, sf = safe();
+  const fig = parse((() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })());
+  const W = 170, H = 190;
+  const me = fig ? await drawn(`cl-end:${e.pass ? 1 : 0}:${localStorage.getItem('rankFigure')}`, () => {
+    const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${H}px`;
+    d.innerHTML = figureSvg(fig, { still: true, cheer: e.pass });
+    const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(H));
+    return d;
+  }, W, H) : '';
+  const tile = (head: string, value: string, c: string, e2: string) => colN({ grow: 1, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0 },
+    colN({ p: [6, 4, 6, 4] }, tx(head.toUpperCase(), 13, WHITE, { wt: 900, ta: 'c', ls: 0.6 })),
+    colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] }, tx(value, 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' })));
+  const acc = e.flawless ? ct('c.perfect') : `${e.acc}%`;
+  const body = colN({ p: [sf.t + 60, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
+    me ? artN(me, W, H, { anim: 'bob' }) : null,
+    tx(e.title, 30, e.pass ? GOLD_E : RED_E, { wt: 900, ta: 'c' }),
+    tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
+    row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
+      tile(ct('c.xp'), `+${e.xp}`, GOLD, GOLD_E), tile(tc('morning.time'), e.time, BLUE, BLUE_E), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E)));
+  const dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: th.bg, k: 'end' }, btn(ct('c.continue'), taps.on(() => r.endGo()), GREEN, GREEN_E));
+  return { body, dock, bg: th.bg };
 }
 
 // ---------- the tree ----------
@@ -116,8 +146,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
     dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), k: s.ok ? 'good' : 'bad' },
-      row({ gap: 8 }, { ...tx(s.title, 20, ink, { wt: 900 }), grow: 1 },
-        row({ p: [6, 6, 6, 6], tap: taps.on(() => r.report()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8 }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
+      row({ gap: 12, al: 'c' }, row({ w: 36, h: 36, r: 18, bg: WHITE, jc: 'c', al: 'c' }, tx(s.ok ? '✓' : '✕', 20, s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
+        { ...tx(s.title, 22, ink, { wt: 900 }), grow: 1 },
+        row({ p: [6, 6, 6, 6], tap: taps.on(() => r.report()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
       s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 22, th.text, { ta: 's', lh: 32 }) : tx(s.answer.label, 16, th.text)) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
   } else {

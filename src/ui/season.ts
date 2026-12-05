@@ -22,7 +22,7 @@ import { goMushaf } from './tabs';
 import { PAGES, planPages, ramadanData, setPlan, type Plan } from '../data/ramadan';
 import { WARDROBE } from './figure';
 import { t as tr } from '../i18n';
-import { isNative } from '../native';
+import { isNative, kitOn } from '../native';
 import type { BadgeIcon } from '../data/badges';
 import './figure.css';
 import './season.css';
@@ -35,10 +35,10 @@ export const CAST: { id: 'musaharati' | 'noura' | 'huda' | 'yusuf'; piece: strin
   { id: 'huda', piece: 'hold:11', fig: normalize({ ...DEFAULT, body: WOMAN, skin: 2, hair: 0, beard: 0, head: 4, headC: 3, age: 1, outfit: 3, outC: 1, hold: 11, bg: 4 }) },
   { id: 'yusuf', piece: 'bg:12', fig: normalize({ ...DEFAULT, body: BOY, skin: 4, hair: 6, hairC: 0, beard: 0, head: 7, headC: 1, outfit: 14, outC: 0, hold: 4, bg: 12 }) },
 ];
-const BADGE_ICON: Record<string, BadgeIcon> = { first: 'moon', ten: 'calendar', khatm: 'mushaf', nights: 'lantern' };
+export const BADGE_ICON: Record<string, BadgeIcon> = { first: 'moon', ten: 'calendar', khatm: 'mushaf', nights: 'lantern' };
 
-const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="3.5" fill="currentColor"/><circle cx="12" cy="15.2" r="1.8" fill="#1b1440"/></svg>';
-const CRESCENT = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="snMoonG" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#ffe7a3" stop-opacity=".5"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient></defs>'
+export const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><rect x="4.5" y="10" width="15" height="11" rx="3.5" fill="currentColor"/><circle cx="12" cy="15.2" r="1.8" fill="#1b1440"/></svg>';
+export const CRESCENT = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="snMoonG" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#ffe7a3" stop-opacity=".5"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></radialGradient></defs>'
   + '<circle cx="50" cy="50" r="50" fill="url(#snMoonG)"/><path d="M58 18a32 32 0 1 0 22 52a26 26 0 1 1 -22 -52z" fill="#ffe08a"/><path d="M58 18a32 32 0 1 0 22 52a26 26 0 1 1 -22 -52z" fill="none" stroke="#fff6d0" stroke-width="2" opacity=".6"/>'
   + '<path d="M46 34q-10 8 -10 20" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".55"/></svg>';
 
@@ -133,7 +133,7 @@ export function castCard(c: (typeof CAST)[number], open: boolean, small = false)
 }
 
 /** The Khatm ring: 30 arcs, each filled as far as its juz is read. */
-function khatmRing(fill: number[], locked: boolean, center: string, sub: string): HTMLElement {
+export function khatmRing(fill: number[], locked: boolean, center: string, sub: string): HTMLElement {
   const R = 84, C = 100, gap = 2.2;
   const arc = (i: number, frac: number) => {
     const a0 = ((i * 12 + gap / 2 - 90) * Math.PI) / 180, a1 = ((i * 12 + gap / 2 + (12 - gap) * frac - 90) * Math.PI) / 180;
@@ -209,11 +209,11 @@ function rewardsSection(st: SeasonState): HTMLElement {
 }
 
 // --- the last ten nights ---
-const LANTERN = (n: number, odd: boolean) => `<svg viewBox="0 0 40 64" aria-hidden="true"><path d="M20 0v9" class="ln-cord"/><path d="M11 9h18l5 7H6z" class="ln-cap"/>`
+export const LANTERN = (n: number, odd: boolean) => `<svg viewBox="0 0 40 64" aria-hidden="true"><path d="M20 0v9" class="ln-cord"/><path d="M11 9h18l5 7H6z" class="ln-cap"/>`
   + `<path d="M7 16Q20 12 33 16L30 46H10Z" class="ln-body"/><rect x="14" y="20" width="12" height="20" rx="5" class="ln-glass"/><path d="M8 46h24l-5 6H13z" class="ln-cap"/>`
   + (odd ? '<path d="M20 25l1.6 3.4 3.7.4-2.8 2.5.8 3.7-3.3-1.9-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z" class="ln-star"/>' : `<circle cx="20" cy="30" r="3.2" class="ln-flame"/>`)
   + `<text x="20" y="62" class="ln-n">${n}</text></svg>`;
-const TASK_GO: Record<QuestTask, () => void> = {
+export const TASK_GO: Record<QuestTask, () => void> = {
   pages: () => goMushaf(),
   listen: () => goMushaf('listen'),
   dhikr: () => void import('./tasbih').then((m) => m.openTasbih()),
@@ -339,6 +339,7 @@ export async function showSeason(screen: HTMLElement): Promise<() => void> {
 
 /** The first-day teaser (once): the sky, the countdown, the four new characters, and a way in. */
 export function openSeasonTeaser() {
+  if (kitOn()) { void import('../native/screens/season').then((m) => m.openTeaser()); return; }
   const st = seasonState();
   const hero = seasonHero(st, true);
   const d = h('dialog', { class: 'sn-tease', 'aria-label': snt('sn.teaseTitle') },

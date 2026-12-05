@@ -121,7 +121,10 @@
 .cl-sheet.good { background: color-mix(in srgb, #58cc02 18%, var(--bg)); color: #58a700; }
 .cl-sheet.bad { background: color-mix(in srgb, #ff4b4b 15%, var(--bg)); color: #ea2b2b; }
 .cl-sheet > * { width: 100%; max-width: 608px; margin-inline: auto; }
-.cl-sheet-t { display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
+.cl-sheet-t { display: flex; align-items: center; gap: 12px; font-size: 22px; }
+.cl-sheet-t strong { flex: 1; }
+.cl-sheet-i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fff; font: 900 20px var(--ui-round); }
+.cl-sheet.good .cl-sheet-i { color: #58cc02; } .cl-sheet.bad .cl-sheet-i { color: #ff4b4b; }
 .cl-flag { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: inherit; font: 800 13px var(--ui-round); opacity: .8; padding: 6px; }
 .cl-ans { margin: 0; font-weight: 700; color: var(--text); }
 .cl-ans.ar { font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 22px; }
@@ -167,3 +170,22 @@
 .cc-ar-huge { display: block; font-size: 72px; line-height: 1.4; text-align: center; }
 .cc-gloss { margin: 0; font-size: 18px; font-weight: 800; color: var(--muted); text-align: center; }
 .cp-guide-screen .cp-guidebook { max-height: none; overflow: visible; }
+/* Lesson complete (Duolingo's end screen); the phone builds the same (native/screens/courseLesson.ts endTree). */
+.cl-end { display: grid; justify-items: center; gap: 14px; padding-top: 40px; text-align: center; }
+.cl-end-me { width: 170px; height: 190px; display: grid; place-items: end center; }
+.cl-end-me .actor, .cl-end-me > * { max-width: 100%; max-height: 100%; }
+.cl-end-me .cl-end-a { width: 170px; height: 190px; }
+.cl-top[hidden] { display: none; }
+.cl-end-t { margin: 0; font: 900 30px var(--ui-round); color: #ff9600; }
+.cl-end.fail .cl-end-t { color: #ea2b2b; }
+.cl-end-s { margin: 0; font: 700 16px var(--ui-round); color: var(--muted); }
+.cl-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin-top: 8px; }
+.cl-tile { display: grid; padding: 2px; border-radius: 16px; background: var(--tc); box-shadow: 0 4px 0 var(--te); animation: cl-tile-in .45s cubic-bezier(.2,1.4,.4,1) both; }
+.cl-tile:nth-child(2) { animation-delay: .12s; } .cl-tile:nth-child(3) { animation-delay: .24s; }
+.cl-tile b { padding: 6px 4px; font: 900 13px var(--ui-round); letter-spacing: .05em; text-transform: uppercase; color: #fff; }
+.cl-tile span { display: grid; place-items: center; min-height: 56px; padding: 10px 4px; border-radius: 14px; background: var(--card); color: var(--tc); font: 900 20px var(--ui-round); }
+.cl-tile.xp { --tc: #ffc800; --te: #ff9600; } .cl-tile.xp span { color: #ff9600; }
+.cl-tile.time { --tc: #1cb0f6; --te: #1899d6; }
+.cl-tile.acc { --tc: #58cc02; --te: #58a700; }
+@keyframes cl-tile-in { from { opacity: 0; scale: .6; } }
+@media (prefers-reduced-motion: reduce) { .cl-tile { animation: none; } }
