@@ -213,7 +213,7 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
     mixer.setAttribute('k3', (1 - k).toFixed(3));
     bodies.forEach((b) => { b.style.filter = `url(#${fid})`; });
   };
-  const INSIDE = 0.8;
+  const INSIDE = 0.18; // a warm tint; the character stays crisp (owner: washed out at 0.8)
   const glowIn = () => {
     const t1 = performance.now();
     const step = () => { const u = Math.min(1, (performance.now() - t1) / 420); inFire(INSIDE * (1 - (1 - u) ** 3)); if (u < 1) requestAnimationFrame(step); };
