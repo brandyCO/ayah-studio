@@ -302,7 +302,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       // Drawn only below the screen's top bar: a character scrolled up under it is cut there, never over the back button
       // (Marwan 2026-12-05, the streak page).
       const tb = laid[topId];
-      a.pin(true, tb ? { x: 0, y: tb[1] + tb[3], w: innerWidth, h: Math.max(0, innerHeight - tb[1] - tb[3]) } : null);
+      // A character that is part of the top itself (the onboarding's question steps) is never cut by it (Marwan 5 Dec).
+      const inTop = !!tb && at[1] < tb[1] + tb[3] && at[1] + at[3] > tb[1];
+      a.pin(true, tb && !inTop ? { x: 0, y: tb[1] + tb[3], w: innerWidth, h: Math.max(0, innerHeight - tb[1] - tb[3]) } : null);
       a.place({ x: at[0], y: at[1], w: at[2], h: at[3] }, had ? glide : 0);
     }
   }
