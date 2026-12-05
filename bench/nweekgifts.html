@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native gift calendar</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- The Seven days of gifts calendar as the phone draws it (bench/nui-mock.ts stands in for NativeUi). -->
+<body style="background:#e8f6ff"><script type="module">
+await import('./nui-mock.ts');
+(await import('/src/ui/theme.ts')).applyTheme();
+(await import('/src/native/screens/weekGifts.ts')).openWeekGiftsNative();
+</script></body></html>
