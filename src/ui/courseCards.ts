@@ -11,7 +11,7 @@ export type V =
   | { t: 'box'; cls: string; kids: V[] }         // cc-hadith, cc-ayah, cc-word, cc-quote, cc-listen, '' (a plain group)
   | { t: 'kicker'; s: string }
   | { t: 'coach'; s: string }                       // the user's own character saying a line (a speech bubble)
-  | { t: 'ar'; s: string; size?: 'block' | 'mid' | 'big' | 'huge'; quran?: boolean } // Arabic as written (never cut)
+  | { t: 'ar'; s: string; size?: 'block' | 'mid' | 'big' | 'huge'; quran?: boolean; gl?: (string | null)[] } // Arabic as written (never cut); gl: a meaning per word (split at spaces), tapped to show
   | { t: 'tr'; s: string; dir?: string; sm?: boolean } // sm: a meaning under the Arabic (smaller, muted)
   | { t: 'gloss'; s: string }
   | { t: 'small'; s: string }                       // a reference or a source line
@@ -24,12 +24,58 @@ export type V =
 export type Card =
   | { k: 'read'; key: string; view: V[]; item: number }
   | { k: 'choice'; key: string; prompt: string; body?: V[]; opts: Opt[]; right: number; item: number }
-  | { k: 'order'; key: string; prompt: string; body?: V[]; pieces: string[]; ar: boolean; item: number }
+  | { k: 'order'; key: string; prompt: string; body?: V[]; pieces: string[]; ar: boolean; item: number; extra?: string[]; dir?: string } // extra: tiles that belong to no answer (a word bank)
   | { k: 'match'; key: string; prompt: string; pairs: [Opt, Opt][]; item: number };
 
 const box = (cls: string, ...kids: (V | null | false | '')[]): V => ({ t: 'box', cls, kids: kids.filter(Boolean) as V[] });
 const ar = (s: string, size: 'block' | 'mid' | 'big' | 'huge' | undefined, quran = false): V => ({ t: 'ar', s, size, quran });
 const small = (s: string): V => ({ t: 'small', s });
+/** Arabic with a meaning for its words (tap one); only words that have one are marked. */
+const arG = (s: string, size: 'block' | 'mid' | 'big' | 'huge' | undefined, quran: boolean, gl: (string | null | undefined)[]): V =>
+  ({ t: 'ar', s, size, quran, gl: gl.some(Boolean) ? s.split(' ').map((_, k) => gl[k] || null) : undefined });
+
+// ---------- words met (Duolingo's dotted underline on a new word) ----------
+const MET = 'courseWordsMet';
+const bare = (w: string) => w.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[^\u0621-\u064A\u0671-\u06D3]/g, '');
+let met: Set<string> | null = null;
+const metSet = () => { if (!met) { try { met = new Set(JSON.parse(localStorage.getItem(MET) || '[]') as string[]); } catch { met = new Set(); } } return met; };
+/** A word with a meaning not tapped or met before: drawn with a dotted line under it. */
+export const isNewWord = (w: string) => !metSet().has(bare(w));
+export function meetWord(w: string) {
+  const m = metSet(), b = bare(w);
+  if (!b || m.has(b)) return;
+  m.add(b);
+  try { localStorage.setItem(MET, JSON.stringify([...m].slice(-3000))); } catch { /* ignore */ }
+}
+/** The source's own word notes (HadeethEnc's gharib words) laid on the words of an Arabic text. */
+function awGloss(text: string, aw: [string, string][] | undefined): (string | null)[] {
+  const ws = text.split(' ').map(bare), out: (string | null)[] = ws.map(() => null);
+  for (const [w, g] of aw ?? []) {
+    const key = w.split(/\s+/).map(bare).filter(Boolean);
+    if (!key.length) continue;
+    for (let i = 0; i + key.length <= ws.length; i++) if (key.every((k, j) => ws[i + j] === k)) { for (let j = 0; j < key.length; j++) out[i + j] = g; break; }
+  }
+  return out;
+}
+/** A translation cut into word-bank tiles of one or two words (joined by spaces they give it back unchanged). */
+function tilesOf(t: string): string[] | null {
+  const ws = words(t);
+  if (ws.length < 3 || ws.length > 16) return null;
+  const per = ws.length <= 7 ? 1 : 2;
+  const out: string[] = [];
+  for (let k = 0; k < ws.length; k += per) out.push(ws.slice(k, k + per).join(' '));
+  return out;
+}
+/** A word-bank card: the meaning built from tiles, with two tiles from another item's meaning that belong to none. */
+function bankCard(key: string, item: number, t: string, others: string[], body: V[], rnd: () => number, dir?: string): Card | null {
+  const pieces = tilesOf(t);
+  if (!pieces || new Set(pieces).size !== pieces.length) return null;
+  const pool = shuffle(others.flatMap((o) => tilesOf(o) ?? []).filter((p) => !pieces.includes(p)), rnd);
+  const extra = [...new Set(pool)].slice(0, 2);
+  return { k: 'order', key, item, prompt: ct('c.qBank'), body, pieces, ar: false, extra, dir };
+}
+/** The text of a tile of an order card (its own pieces first, then the extras). */
+export const pieceText = (c: Extract<Card, { k: 'order' }>, k: number) => (k < c.pieces.length ? c.pieces[k] : c.extra?.[k - c.pieces.length] ?? '');
 const play = (f: () => void): V => ({ t: 'play', play: f });
 
 /** A card's view as page elements (the classes course.css styles). */
@@ -40,7 +86,20 @@ export function vDom(vs: V[]): HTMLElement {
       case 'box': return h('div', { class: v.cls || undefined }, ...v.kids.map(one));
       case 'kicker': return h('p', { class: 'cc-kicker' }, v.s);
       case 'coach': return coachEl(v.s, false);
-      case 'ar': return h('span', { class: `cc-ar${v.size ? ` cc-ar-${v.size}` : ''}${v.quran ? ' q' : ''}`, lang: 'ar', dir: 'rtl' }, v.s);
+      case 'ar': {
+        const el = h('span', { class: `cc-ar${v.size ? ` cc-ar-${v.size}` : ''}${v.quran ? ' q' : ''}`, lang: 'ar', dir: 'rtl' });
+        if (!v.gl) { el.textContent = v.s; return el; }
+        const ws = v.s.split(' ');
+        ws.forEach((w, k) => {
+          const g = v.gl![k];
+          if (k) el.append(' ');
+          if (!g) { el.append(w); return; }
+          const b = h('button', { class: `cc-w${isNewWord(w) ? ' new' : ''}`, type: 'button', lang: 'ar' }, w);
+          b.onclick = () => wordTip(b, w, g);
+          el.append(b);
+        });
+        return el;
+      }
       case 'tr': return h('p', { class: v.sm ? 'cc-tr cc-tr-sm' : 'cc-tr', dir: v.dir }, v.s);
       case 'gloss': return h('p', { class: 'cc-gloss', lang: 'en', dir: 'ltr' }, v.s);
       case 'small': return h('p', { class: 'cc-ref muted small' }, v.s);
@@ -64,6 +123,17 @@ export function coachEl(text: string, cheer: boolean): HTMLElement {
     me.innerHTML = figureSvg(f ?? DEFAULT, { still: true, cheer });
   });
   return h('div', { class: `cl-coach${cheer ? ' cheer' : ''}` }, me, h('p', { class: 'cl-bubble' }, text));
+}
+/** A word's meaning in a small bubble under it (one at a time); the word is met from then on. */
+function wordTip(b: HTMLElement, w: string, g: string) {
+  const was = document.querySelector('.cc-wtip');
+  const same = was?.parentElement === b;
+  was?.remove();
+  document.querySelectorAll('.cc-w.on').forEach((e) => e.classList.remove('on'));
+  if (same) return;
+  meetWord(w); b.classList.remove('new'); b.classList.add('on');
+  const tip = h('span', { class: 'cc-wtip', role: 'status', dir: /[\u0600-\u06FF]/.test(g) ? 'rtl' : 'auto' }, g);
+  b.append(tip); // under the word, over the text (the line never moves)
 }
 /** Each view as its own element (a list screen's rows). */
 export const vNodes = (vs: V[]): HTMLElement[] => vs.map((v) => vDom([v]));
@@ -100,7 +170,7 @@ function body(x: Hadith): string[] {
 export function hadithCard(x: Hadith): V {
   return box('cc-hadith',
     x.ti ? { t: 'kicker', s: x.ti } : null,
-    ar(x.a, 'block'),
+    arG(x.a, 'block', false, awGloss(x.a, x.aw)),
     x.t !== x.a ? { t: 'tr', s: x.t, dir: x.f ? 'ltr' : undefined } : null, // in Arabic the text is the hadith itself
     small(`${ct('c.source', { s: x.s })}${x.g ? ` · ${x.g}` : ''}${x.f ? ` · ${ct('c.english')}` : ''}`));
 }
@@ -121,7 +191,7 @@ export function dhikrCard(x: Hadith): V[] {
     { t: 'kicker', s: ct('c.newDhikr') },
     x.v ? box('cc-virtue', { t: 'kicker', s: ct('c.aboutIt') }, { t: 'tr', s: x.v.t.length <= 420 || !x.v.ti ? x.v.t : x.v.ti, dir: x.f ? 'ltr' : undefined },
       small(`${ct('c.source', { s: x.v.s })}${x.v.g ? ` · ${x.v.g}` : ''}`)) : null,
-    box('cc-say', { t: 'kicker', s: `${ct('c.sayIt', { n: d.c })} · ${whenOf(d.w)}` }, ar(x.a, 'mid', q), x.play ? play(x.play) : null,
+    box('cc-say', { t: 'kicker', s: `${ct('c.sayIt', { n: d.c })} · ${whenOf(d.w)}` }, arG(x.a, 'mid', q, awGloss(x.a, x.aw)), x.play ? play(x.play) : null,
       x.t !== x.a ? { t: 'tr', s: x.t, dir: x.f ? 'ltr' : undefined, sm: true } : null, small(`${ct('c.source', { s: x.s })}${x.f ? ` · ${ct('c.english')}` : ''}`)),
   ].filter(Boolean) as V[];
 }
@@ -166,8 +236,9 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
       const pieces = Array.from({ length: n }, (_, k) => bw.slice(Math.floor((k * bw.length) / n), Math.floor(((k + 1) * bw.length) / n)).join(' '));
       return new Set(pieces).size === n ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: x.play ? [box('cc-listen', play(x.play))] : undefined, pieces, ar: true } : null;
     },
+    () => (x.t !== x.a ? bankCard(key, i, x.t, others.map((o) => o.t), [box('cc-quote', ar(x.a, 'mid', !!d.q))], rnd, x.f ? 'ltr' : undefined) : null),
   ];
-  const order = round === 0 ? [1, 3] : round === 1 ? [0, 2, 4, 3] : round === 2 ? [5, 2, 4, 6] : [7, 6, 0, 3];
+  const order = round === 0 ? [1, 3] : round === 1 ? [0, 8, 2, 4, 3] : round === 2 ? [5, 8, 2, 4, 6] : [7, 6, 8, 0, 3];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.length >= (round === 0 ? 3 : 2)) break; }
@@ -224,9 +295,10 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       if (document.documentElement.lang !== 'ar' || w.length < 3) return null;
       return { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: shuffle(w, rnd).slice(0, 4).map(([a, b]) => [{ label: a, ar: true }, { label: b, ar: true }]) };
     },
+    () => (x.t !== x.a && bw.length <= 40 ? bankCard(key, i, x.t, others.map((o) => o.t), arText, rnd, x.f ? 'ltr' : undefined) : null),
   ];
   // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
-  const order = round <= 1 ? [0, 1, 2, 4, 3, 5] : round === 2 ? [5, 6, 1, 7, 4, 8, 0] : [7, 6, 5, 8, 1, 4, 2];
+  const order = round <= 1 ? [0, 1, 9, 2, 4, 3, 5] : round === 2 ? [5, 9, 6, 1, 7, 4, 8, 0] : [7, 6, 9, 5, 8, 1, 4, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.length >= (round === 0 ? 3 : 2)) break; }
@@ -255,7 +327,7 @@ export function ayahCards(items: Ayah[], i: number, round: number, rnd: () => nu
   const key = `ayah:${x.s}:${x.a}`;
   const ws = ayahWords(x.words);
   const out: Card[] = [];
-  const quote = (): V => box('cc-quote', ar(ws.join(' '), 'block', true), small(x.ref));
+  const quote = (): V => box('cc-quote', arG(ws.join(' '), 'block', true, x.glosses), small(x.ref));
   if (round === 0) out.push({ k: 'read', key, item: i, view: [ayahCard(x)] });
   const others = items.filter((_, k) => k !== i);
   const wordAt = () => { const k = Math.floor(rnd() * ws.length); return { k, w: ws[k], g: x.glosses[k] }; };
@@ -295,8 +367,9 @@ export function ayahCards(items: Ayah[], i: number, round: number, rnd: () => nu
       const uniq = pairs.filter(([w, g]) => !seenW.has(w) && !seenG.has(g) && seenW.add(w) && seenG.add(g)).slice(0, 4);
       return uniq.length >= 3 ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: uniq.map(([w, g]) => [{ label: w, ar: true }, { label: g }]) } : null;
     },
+    () => bankCard(key, i, x.tr, others.map((o) => o.tr), [quote()], rnd, x.trDir),
   ];
-  const order = round <= 1 ? [0, 2, 1, 5, 8] : round === 2 ? [3, 4, 8, 7, 5, 0] : [6, 4, 3, 7, 1, 2];
+  const order = round <= 1 ? [0, 2, 1, 9, 5, 8] : round === 2 ? [3, 9, 4, 8, 7, 5, 0] : [6, 9, 4, 3, 7, 1, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.length >= (round === 0 ? 3 : 2)) break; }
@@ -316,7 +389,7 @@ export function wordCards(items: Word[], i: number, round: number, rnd: () => nu
   const out: Card[] = [];
   if (round === 0) out.push({ k: 'read', key, item: i, view: [box('cc-word',
     { t: 'kicker', s: ct('c.newWord') }, ar(x.w, 'big', true), { t: 'gloss', s: x.gloss },
-    box('cc-quote', ar(ayahWords(x.ayah.words).join(' '), 'block', true), small(x.ayah.ref)), play(x.ayah.play))] });
+    box('cc-quote', arG(ayahWords(x.ayah.words).join(' '), 'block', true, x.ayah.glosses), small(x.ayah.ref)), play(x.ayah.play))] });
   const ws = ayahWords(x.ayah.words);
   const makers: (() => Card | null)[] = [
     () => { const c = choice(x.gloss, others.map((o) => o.gloss), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWordMeans'), body: [box('cc-quote', ar(x.w, 'big', true))], opts: c.opts.map((label) => ({ label })), right: c.right } : null; },

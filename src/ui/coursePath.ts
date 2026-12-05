@@ -6,12 +6,12 @@
 import './learn.css';
 import './learnPath.css';
 import './course.css';
-import { ROUNDS, anyCourseStarted, currentCourse, isTopic, topicNow, keepLevel, setCourse, topics, unitsDone, courseMap, type CourseMap } from '../data/courses';
+import { ROUNDS, UNIT_ROUNDS, anyCourseStarted, currentCourse, isTopic, topicNow, keepLevel, setCourse, topics, unitsDone, courseMap, type CourseMap } from '../data/courses';
 import { streak } from '../data/journey';
 import { ct } from '../i18n/course';
 import { chest } from './chest';
 import { csheet } from './courseCards';
-import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, goLesson, hueOf, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
+import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
 import { t } from '../i18n';
 import { lampChip } from './learnLamps';
@@ -62,7 +62,8 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   const top = h('header', { class: 'lp-top' });
   const list = h('div', { class: 'lp-list' });
   const cont = h('button', { class: 'lp-cont', type: 'button' });
-  const dock = h('div', { class: 'lp-dock' }, cont);
+  const prac = h('a', { class: 'lp-prac', hidden: true });
+  const dock = h('div', { class: 'lp-dock' }, cont, prac);
   root.append(scenery(false), top, list, dock, tabBar('learn'));
   const sk = streak();
   const topicsBtn = h('button', { class: 'lp-pill cp-topics', type: 'button', 'aria-label': ct('c.topics'), hidden: true }, svg(G.list, 18), h('span', { class: 'lp-pill-t' }, ct('c.topics')));
@@ -82,14 +83,16 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   topicsBtn.hidden = false;
   topicsBtn.onclick = () => { haptic(); location.hash = `#/learn/c/${c}/topics`; };
   let earlier = 2;
-  const ask = (sub: string, go: Act) => {
+  const ask = (sub: string, go: Act, title = ct('c.jump'), label = ct('c.jumpGo'), alt?: { label: string; go: Act }) => {
     haptic();
-    const d = csheet('cp-jump-sheet', ct('c.jump'), h('p', {}, sub),
-      h('button', { class: 'cl-btn', type: 'button', onclick: () => { d.close(); act(go); } }, ct('c.jumpGo')));
+    const d = csheet(`cp-jump-sheet${go.t === 'go' && go.n === 'legend' ? ' legend' : ''}`, title, h('p', {}, sub),
+      h('button', { class: 'cl-btn', type: 'button', onclick: () => { d.close(); act(go); } }, label),
+      alt ? h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => { d.close(); act(alt.go); } }, alt.label) : '');
   };
   const act = (a: Act) => {
     if (a.t === 'locked') { toast(ct('c.locked')); return; }
     if (a.t === 'unlock') { ask(ct('c.unlockSub'), { t: 'go', u: a.u, n: 'unlock' }); return; }
+    if (a.t === 'legend') { ask(ct('c.legendSub', { n: 30 }), { t: 'go', u: a.u, n: 'legend' }, ct('c.legend'), ct('c.legendGo'), { label: ct('c.again'), go: { t: 'go', u: a.u, n: UNIT_ROUNDS } }); return; }
     goLesson(c, a.u, a.n);
   };
 
@@ -106,7 +109,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       const el = chest(10, s.state, s.label, (b) => void openPathChest(c, s.u, s.title, b));
       return step(s, i, h('div', { class: 'lp-chest' }, el));
     }
-    const btn = h('button', { class: `lp-node ${s.state} new hue-theme ${s.k === 'coin' ? '' : 'whole'}`, type: 'button', 'aria-label': s.label, onclick: () => act(s.act) },
+    const btn = h('button', { class: `lp-node ${s.state} new hue-theme ${s.k === 'coin' ? '' : 'whole'}${s.legend ? ' legend' : ''}`, type: 'button', 'aria-label': s.label, onclick: () => act(s.act) },
       svg(s.glyph, 34), h('span', { class: 'lp-shine', 'aria-hidden': 'true' }));
     // The ring fills a quarter a round (Duolingo's levels inside a node).
     const ring = s.state === 'current' && s.k === 'coin' ? h('span', { class: 'lp-ring hue-theme cp-ring', style: `--p:${s.rounds / ROUNDS}`, 'aria-hidden': 'true' }) : '';
@@ -151,8 +154,18 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
           h('button', { class: 'cl-btn', type: 'button', onclick: () => { tipNext(tip); paint(); } }, ct('c.continue')))));
       return;
     }
-    if (!dock.contains(cont)) dock.replaceChildren(cont);
-    dock.hidden = !n;
+    if (!dock.contains(cont)) dock.replaceChildren(cont, prac);
+    // Practice: what slipped in this course comes back (no lamps)
+    const pr = coursePractice(c, map);
+    prac.hidden = !pr;
+    if (pr) {
+      prac.setAttribute('href', `#/learn/c/${c}/${pr.u.id}/practice`);
+      prac.setAttribute('aria-label', ct('c.practice'));
+      prac.replaceChildren(svg(G.bolt, 24), h('span', {}, ct('c.practice')));
+      prac.onclick = () => haptic();
+    }
+    dock.hidden = !n && !pr;
+    cont.hidden = !n;
     if (n) {
       cont.replaceChildren(h('span', { class: 'lp-cont-t' }, h('b', {}, ct('c.continue')), h('span', {}, n.what)), svg(G.star, 26));
       cont.onclick = () => { haptic(); act(n.act); };

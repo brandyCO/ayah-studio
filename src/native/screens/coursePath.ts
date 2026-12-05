@@ -11,13 +11,13 @@ import { whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
 import { nt } from '../../i18n/notifs';
 import { flame, flameTier } from '../../ui/flame';
-import { COINS, ROUNDS, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap } from '../../data/courses';
+import { COINS, ROUNDS, UNIT_ROUNDS, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap } from '../../data/courses';
 import { LAMPS, lamps } from '../../data/learnLamps';
 import { stats, streak } from '../../data/journey';
 import { wallet } from '../../data/garden';
 import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
-import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, goLesson, openPathChest, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
+import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
 import { lampArt } from '../../ui/learnLamps';
@@ -98,7 +98,7 @@ export async function topPill(tp: Taps, key: string, glyph: string, label: strin
 export function mount(root: HTMLElement): () => void {
   root.append(tabBar('learn')); // the app's frame (the phone draws its own bar from it)
   const c = currentCourse();
-  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act } | null = null, first = true;
+  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act } } | null = null, first = true;
   const scr = surface(SID, root, async (tp, L) => {
     if (isTopic(c)) {
       const known = await topics().catch(() => null);
@@ -114,6 +114,11 @@ export function mount(root: HTMLElement): () => void {
     const act = (a: Act) => {
       if (a.t === 'locked') { haptic(); toast(ct('c.locked')); return; }
       if (a.t === 'unlock') { haptic(); ask = { sub: ct('c.unlockSub'), go: { t: 'go', u: a.u, n: 'unlock' } }; scr.paint(); return; }
+      if (a.t === 'legend') {
+        haptic();
+        ask = { sub: ct('c.legendSub', { n: 30 }), go: { t: 'go', u: a.u, n: 'legend' }, title: ct('c.legend'), label: ct('c.legendGo'), alt: { label: ct('c.again'), go: { t: 'go', u: a.u, n: UNIT_ROUNDS } } };
+        scr.paint(); return;
+      }
       goLesson(c, a.u, a.n);
     };
     const kids: N[] = [];
@@ -145,17 +150,22 @@ export function mount(root: HTMLElement): () => void {
     } else if (ask) {
       const q = ask;
       dock = colN({ p: [18, 16, 16, 16], gap: 12, bg: L.card, r: [24, 24, 0, 0], edge: [0, L.line], bd: [1.5, L.line] },
-        tx(ct('c.jump'), 20, L.text, { wt: 900 }), tx(q.sub, 15, L.muted, { lh: 21 }),
-        chunky(ct('c.jumpGo'), tp.on(() => { ask = null; act(q.go); }), GREEN[0], GREEN[1]),
+        tx(q.title ?? ct('c.jump'), 20, q.alt ? VIOLET[1] : L.text, { wt: 900 }), tx(q.sub, 15, L.muted, { lh: 21 }),
+        chunky(q.label ?? ct('c.jumpGo'), tp.on(() => { ask = null; act(q.go); }), q.alt ? VIOLET[0] : GREEN[0], q.alt ? VIOLET[1] : GREEN[1]),
+        q.alt ? chunky(q.alt.label, tp.on(() => { const g = q.alt!.go; ask = null; act(g); }), L.soft, L.line, L.text, { bd: [2, L.line] }) : null,
         chunky(t('common.cancel'), tp.on(() => { ask = null; scr.paint(); }), L.soft, L.line, L.text, { bd: [2, L.line] }));
-    } else if (m.next) {
-      const n = m.next, D = [...LW, 'lp-dock'];
+    } else if (m.next || coursePractice(c, map)) {
+      const n = m.next, D = [...LW, 'lp-dock'], pr = coursePractice(c, map);
       const cB = cssBox('button:lp-cont hue-green', D), cZ = cssSize('button:lp-cont hue-green', D);
       const bT = cssText('b:', [...D, 'button:lp-cont hue-green', 'lp-cont-t']), sT = cssText('span:', [...D, 'button:lp-cont hue-green', 'lp-cont-t']);
-      dock = row({ p: [10, 16, 16, 16] },
-        row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); act(n.act); }), label: ct('c.continue') },
+      // Continue to the step to do now, and Practice beside it (what slipped comes back; no lamps)
+      const bK = pr ? await svgArt('lp-bolt', G.bolt, 24, 24, WHITE) : '';
+      dock = row({ p: [10, 16, 16, 16], gap: 10, al: 'c' },
+        n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); act(n.act); }), label: ct('c.continue') },
           colN({ grow: 1 }, tx(ct('c.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
-          img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)));
+          img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
+        pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${pr.u.id}/practice`; }), label: ct('c.practice') },
+          img(bK, 24), tx(ct('c.practice'), 10, WHITE, { wt: 900, ln: 1 })) : null);
     }
     // The first show starts with the step to do now in the middle of the screen (laid out here, nothing read from the page).
     let at: number | undefined;
@@ -196,6 +206,7 @@ const LW = ['screen learn lp cp'];
 /** The first-visit tip shown now, and whether its part was outlined yet (the first unit card / level card only). */
 let hi: { tip: string | null; unit: boolean; level: boolean } = { tip: null, unit: false, level: false };
 const GOLD_HI = '#ffffc800';
+const VIOLET: [string, string] = ['#ffce82ff', '#ffa568cc'];
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 
 async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (lv: number) => void): Promise<N> {
@@ -259,7 +270,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     const ic = cssText(`button:${cls}`, wrapC).c ?? WHITE;
     const glyph = await svgArt(`g:${s.k}:${s.state}:${ic}`, s.glyph, 34, 34, ic);
     const shB = cssBox('lp-shine', [...wrapC, `button:${cls}`]), shZ = cssSize('lp-shine', [...wrapC, `button:${cls}`]);
-    const coin = colN({ w, h, r: h / 2, bg: nb.bg, edge: nb.edge, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label },
+    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [nb.edge?.[0] ?? 6, VIOLET[1]] : nb.edge, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label },
       img(await svgArt(`lp-shine:${shB.bg}`, `<ellipse cx="17" cy="10" rx="${(shZ.w || 28) / 2}" ry="${(shZ.h || 11) / 2}" transform="rotate(-20 17 10)" fill="currentColor"/>`, 34, 20, shB.bg ?? '#59ffffff', '0 0 34 20'), 34, 20, { abs: [8 - 4.5, null, null, 14 - 3] }),
       img(glyph, 34));
     // The ring round the coin to do now fills a quarter a round (web .cp-ring: a track in the hue at 22 %, the rounds done).

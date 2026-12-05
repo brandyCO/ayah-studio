@@ -7,7 +7,7 @@ import { isTopic } from '../data/courses';
 import { ct } from '../i18n/course';
 import { t } from '../i18n';
 import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
-import { coachEl, vDom, type Opt } from './courseCards';
+import { coachEl, pieceText, vDom, type Opt } from './courseCards';
 import { h } from './dom';
 import { lampRow, lampsOut } from './learnLamps';
 
@@ -30,13 +30,26 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   }
 
   const bar = h('i', { class: 'cl-fill' });
-  const quit = h('button', { class: 'cl-x', type: 'button', 'aria-label': ct('c.quit'), onclick: () => { if (run.at === 0 || confirm(ct('c.quit'))) run.quit(); } }, '✕');
-  const top = h('header', { class: 'cl-top' }, quit, h('div', { class: 'cl-bar' }, bar), prep.test ? h('span') : lampRow('cl-lamps'));
+  const quit = h('button', { class: 'cl-x', type: 'button', 'aria-label': ct('c.quit'), onclick: () => run.askQuit() }, '✕');
+  const barEl = h('div', { class: 'cl-bar' }, bar);
+  const top = h('header', { class: 'cl-top' }, quit, barEl, prep.test || prep.mode ? h('span') : lampRow('cl-lamps'));
   const stage = h('main', { class: 'cl-stage' });
   const foot = h('footer', { class: 'cl-foot' });
   const comboEl = h('div', { class: 'cl-combo', 'aria-live': 'polite' });
   root.append(top, stage, comboEl, foot);
   let cheersSeen = 0, cardEl: HTMLElement | null = null, sheetShown = false, outShown = false, endShown = false;
+  // "Wait, don't go!" (Duolingo's quit sheet): the character asks to stay; Keep learning / End lesson.
+  let waitEl: HTMLElement | null = null;
+  function showWait() {
+    if (run.asking && !waitEl) {
+      waitEl = h('div', { class: 'cl-wait', role: 'dialog', 'aria-modal': 'true' },
+        h('div', { class: 'cl-wait-card' }, coachEl(ct('c.waitTitle'), false), h('p', { class: 'cl-wait-s' }, ct('c.waitSub')),
+          h('button', { class: 'cl-btn go', type: 'button', onclick: () => run.stay() }, ct('c.keepGoing')),
+          h('button', { class: 'cl-wait-end', type: 'button', onclick: () => run.quit() }, ct('c.endLesson'))));
+      root.append(waitEl);
+      waitEl.firstElementChild!.animate?.([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    } else if (!run.asking && waitEl) { waitEl.remove(); waitEl = null; }
+  }
   // Lesson complete (Duolingo's end screen): the user's own character cheering, the title, three tiles, Continue.
   function showEnd() {
     endShown = true;
@@ -47,7 +60,11 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     stage.replaceChildren(h('section', { class: `cl-end${e.pass ? '' : ' fail'}` }, me,
       h('h2', { class: 'cl-end-t' }, e.title), h('p', { class: 'cl-end-s' }, e.sub),
       h('div', { class: 'cl-tiles' }, tile('xp', ct('c.xp'), `+${e.xp}`), tile('time', t('morning.time'), e.time),
-        tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`))));
+        tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`)),
+      e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : ''));
+    if (e.legend) stage.firstElementChild?.classList.add('legend');
+    // the numbers count up as each tile lands
+    stage.querySelectorAll<HTMLElement>('.cl-tile span').forEach((el, k) => countUp(el, 300 + k * 120));
     foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', onclick: () => run.endGo() }, ct('c.continue')));
     void import('./actor').then(({ actor }) => { const a = actor('cl-end-a'); if (a) { me.append(a.el); if (e.pass) setTimeout(() => a.cheer(2400), 250); } });
   }
@@ -58,6 +75,9 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
 
   function draw() {
     bar.style.transform = `scaleX(${run.progress})`;
+    barEl.classList.toggle('hot', run.hot);
+    if (run.sheet?.ok && run.cheer && run.cheers !== cheersSeen) { barEl.classList.remove('boom'); void barEl.offsetWidth; barEl.classList.add('boom'); }
+    showWait();
     if (run.done) { stage.replaceChildren(); foot.replaceChildren(); return; }
     if (run.end) { if (!endShown) showEnd(); return; }
     if (run.out) {
@@ -76,10 +96,11 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
           run.sheet ? (k === card.right ? 'ok' : k === run.pick ? 'bad' : '') : run.pick === k ? 'on' : '',
           run.sheet ? undefined : () => run.choose(k)))));
       } else if (card.k === 'order') {
-        const piece = (k: number) => h('button', { class: `cl-piece${card.ar ? ' ar' : ''}`, type: 'button', lang: card.ar ? 'ar' : undefined, onclick: () => run.tapPiece(k) }, card.pieces[k]);
+        const piece = (k: number) => h('button', { class: `cl-piece${card.ar ? ' ar' : ''}`, type: 'button', lang: card.ar ? 'ar' : undefined, onclick: () => run.tapPiece(k) }, pieceText(card, k));
+        const d = card.ar ? 'rtl' : card.dir;
         el.append(
-          h('div', { class: `cl-line${card.ar ? ' ar' : ''}`, dir: card.ar ? 'rtl' : undefined }, ...run.chosen.map(piece)),
-          h('div', { class: `cl-bank${card.ar ? ' ar' : ''}`, dir: card.ar ? 'rtl' : undefined }, ...run.bank.filter((k) => !run.chosen.includes(k)).map(piece)));
+          h('div', { class: `cl-line${card.ar ? ' ar' : ''}`, dir: d }, ...run.chosen.map(piece)),
+          h('div', { class: `cl-bank${card.ar ? ' ar' : ''}`, dir: d }, ...run.bank.filter((k) => !run.chosen.includes(k)).map(piece)));
       } else {
         const col = (s: 'l' | 'r') => h('div', { class: 'cl-col' }, ...(s === 'l' ? run.L : run.R).map((k) => {
           const st = run.matched.has(k) ? 'ok' : run.bad?.side === s && run.bad.k === k ? 'bad' : s === 'l' && run.left === k ? 'on' : '';
@@ -119,8 +140,23 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   }
 
   const run: LessonRun = new LessonRun(prep, draw, back);
+  (globalThis as { __courseRun?: LessonRun }).__courseRun = run; // (benches read the state to pick answers)
   draw();
   return stopLessonAudio;
+}
+
+/** A tile's number counting up from 0 (its sign, unit and % kept). */
+function countUp(el: HTMLElement, delay: number) {
+  const m = /^(\D*)(\d+)(.*)$/.exec(el.textContent ?? '');
+  if (!m || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const to = Number(m[2]), t0 = performance.now() + delay;
+  el.textContent = `${m[1]}0${m[3]}`;
+  const step = (now: number) => {
+    const f = Math.min(1, Math.max(0, (now - t0) / 700));
+    el.textContent = `${m[1]}${Math.round(to * (1 - (1 - f) ** 3))}${m[3]}`;
+    if (f < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 /** The report flag, drawn (never a text glyph). */

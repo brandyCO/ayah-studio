@@ -9,7 +9,7 @@ import { surahName, t as tc } from '../../i18n';
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
 import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
-import type { Card, Opt } from '../../ui/courseCards';
+import { pieceText, type Card, type Opt } from '../../ui/courseCards';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
@@ -43,9 +43,16 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   if (prep === 'back') { back(); return () => {}; }
   if (prep === 'empty') { empty = true; void paint(); return () => { stopped = true; goneTree(me); }; }
   void loadMeta().then((m) => { meta = m; });
-  let cheersSeen = 0;
+  let cheersSeen = 0, counting = false;
   run = new LessonRun(prep, () => {
     if (run!.cheers !== cheersSeen) cheersSeen = run!.cheers;
+    // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
+    if (run!.end && !counting) {
+      counting = true; endF = 0;
+      const t0 = performance.now() + 350;
+      const tick = () => { if (stopped || !run?.end) return; endF = Math.min(1, Math.max(0, (performance.now() - t0) / 700)); void paint(); if (endF < 1) setTimeout(tick, 70); };
+      setTimeout(tick, 350);
+    }
     void paint(run!.fresh && run!.at > 0 ? 1 : undefined);
   });
   (globalThis as { __courseRun?: LessonRun }).__courseRun = run; // (benches read the state to pick answers)
@@ -67,7 +74,10 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
 
 // ---------- Lesson complete (Duolingo's end screen, the web's .cl-end) ----------
 
-const GOLD = '#ffffc800', GOLD_E = '#ffff9600';
+const GOLD = '#ffffc800', GOLD_E = '#ffff9600', VIOLET = '#ffce82ff', VIOLET_E = '#ffa568cc';
+/** how far the end tiles have counted (0 … 1) */
+let endF = 1;
+const counted = (v: string) => { const m = /^(\D*)(\d+)(.*)$/.exec(v); return m ? `${m[1]}${Math.round(Number(m[2]) * (1 - (1 - endF) ** 3))}${m[3]}` : v; };
 /** The user's own character cheering, the title, then three tiles: XP (gold), time (blue), accuracy (green, gold when
  *  perfect), and a big Continue. The reward moment (Light) plays after it. */
 async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
@@ -80,16 +90,17 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(H));
     return d;
   }, W, H) : '';
-  const tile = (head: string, value: string, c: string, e2: string) => colN({ grow: 1, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0, anim: 'pop' },
+  const tile = (head: string, value: string, c: string, e2: string, k: string) => colN({ grow: 1, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0, anim: 'pop', k },
     colN({ p: [6, 4, 6, 4] }, tx(head.toUpperCase(), 13, WHITE, { wt: 900, ta: 'c', ls: 0.6 })),
-    colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] }, tx(value, 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' })));
+    colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] }, tx(counted(value), 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' })));
   const acc = e.flawless ? ct('c.perfect') : `${e.acc}%`;
   const body = colN({ p: [sf.t + 60, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
     me ? artN(me, W, H, { anim: 'bob' }) : null,
-    tx(e.title, 30, e.pass ? GOLD_E : RED_E, { wt: 900, ta: 'c' }),
+    tx(e.title, 30, !e.pass ? RED_E : e.legend ? VIOLET_E : GOLD_E, { wt: 900, ta: 'c' }),
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
-      tile(ct('c.xp'), `+${e.xp}`, GOLD, GOLD_E), tile(tc('morning.time'), e.time, BLUE, BLUE_E), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E)));
+      tile(ct('c.xp'), `+${e.xp}`, GOLD, GOLD_E, 'xp'), tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
+    e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null);
   const dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: th.bg, k: 'end' }, btn(ct('c.continue'), taps.on(() => r.endGo()), GREEN, GREEN_E));
   return { body, dock, bg: th.bg };
 }
@@ -111,27 +122,30 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const sf = safe();
   const [onK, offK, bigOn, bigOff] = await lampPics();
   const n = lamps().n;
-  const quit = () => { if (r.at === 0 || confirm(ct('c.quit'))) r.quit(); };
   const top = row({ p: [sf.t + 12, 16, 8, 16], gap: 12, bg: th.bg },
-    row({ w: 32, h: 32, jc: 'c', tap: taps.on(quit), label: ct('c.quit') }, tx('✕', 22, th.muted)),
-    row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's' }, row({ h: 16, pw: r.progress, r: 8, g: { a: 180, s: [[0, '#ff7bdc5f'], [1, GREEN]] } })),
-    !r.p.test && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23, { id: `lamp${i}` }))) : null);
+    row({ w: 32, h: 32, jc: 'c', tap: taps.on(() => r.askQuit()), label: ct('c.quit') }, tx('✕', 22, th.muted)),
+    // 3 right in a row: the bar turns gold and glows; a cheered combo makes it pulse
+    row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.hot ? [14, 0, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },
+      row({ h: 16, pw: r.progress, r: 8, g: { a: 180, s: r.hot ? [[0, '#ffffd84d'], [1, GOLD_E]] : [[0, '#ff7bdc5f'], [1, GREEN]] } })),
+    !r.lampless && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23, { id: `lamp${i}` }))) : null);
   // every lantern out: the screen dims a little until one is lit again (as the web's .lamp-out)
   if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta), bg: dim }; }
   const card = r.card!;
   const coach = await coachArt(!!r.sheet?.ok);
   const kids: N[] = [];
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
-  if (card.k === 'read') kids.push(...viewNodes(card.view, taps, th, hadith, { coach }));
+  const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip };
+  if (card.k === 'read') kids.push(...viewNodes(card.view, taps, th, hadith, { coach, ...wordO }));
   else {
     kids.push(colN({ p: [6, 0, 0, 0] }, coachN(card.prompt, coach, th)));
-    if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith));
+    if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
     if (card.k === 'choice') kids.push(colN({ gap: 10 }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith))));
     else if (card.k === 'order') {
-      const piece = (k: number) => pieceNode(card.pieces[k], card.ar, taps.on(() => r.tapPiece(k)), th, hadith);
-      kids.push(row({ wrap: true, gap: 8, jc: 's', minH: 60, p: [8, 0, 8, 0], rtl: card.ar || undefined, k: 'line' }, ...r.chosen.map(piece)),
+      const piece = (k: number) => pieceNode(pieceText(card, k), card.ar, taps.on(() => r.tapPiece(k)), th, hadith);
+      const rtl = card.ar || card.dir === 'rtl' || undefined;
+      kids.push(row({ wrap: true, gap: 8, jc: 's', minH: 60, p: [8, 0, 8, 0], rtl, k: 'line' }, ...r.chosen.map(piece)),
         colN({ h: 2, bg: alpha(th.text, 0.15) }),
-        row({ wrap: true, gap: 8, jc: 'c', minH: 60, p: [8, 0, 8, 0], rtl: card.ar || undefined, k: 'bank' }, ...r.bank.filter((k) => !r.chosen.includes(k)).map(piece)));
+        row({ wrap: true, gap: 8, jc: 'c', minH: 60, p: [8, 0, 8, 0], rtl, k: 'bank' }, ...r.bank.filter((k) => !r.chosen.includes(k)).map(piece)));
     } else {
       const side = (s: 'l' | 'r') => colN({ grow: 1, gap: 10 }, ...(s === 'l' ? r.L : r.R).map((k) => {
         const o = card.pairs[k][s === 'l' ? 0 : 1];
@@ -143,6 +157,16 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   }
   const body = colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, k: `c${r.at}` }, ...kids);
   let dock: N;
+  if (r.asking) {
+    // Wait, don't go! (Duolingo's quit sheet)
+    const sad = await coachArt(false);
+    dock = colN({ p: [22, 16, 16 + sf.b, 16], gap: 12, bg: th.card, r: [24, 24, 0, 0], bd: [1.5, th.line], k: 'wait' },
+      coachN(ct('c.waitTitle'), sad, th),
+      tx(ct('c.waitSub'), 15, th.muted, { ta: 'c', wt: 700, lh: 22 }),
+      btn(ct('c.keepGoing'), taps.on(() => r.stay()), GREEN, GREEN_E),
+      row({ jc: 'c', p: [10, 0, 6, 0], tap: taps.on(() => r.quit()), label: ct('c.endLesson') }, tx(ct('c.endLesson').toUpperCase(), 15, RED_E, { wt: 900, ls: 0.6 })));
+    return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids), dock, bg: th.bg };
+  }
   if (r.sheet) {
     const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);

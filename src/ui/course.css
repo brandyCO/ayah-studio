@@ -229,3 +229,32 @@
 .cl-tiles .cl-tile:nth-child(2) { animation-delay: .12s; } .cl-tiles .cl-tile:nth-child(3) { animation-delay: .24s; }
 @keyframes cl-pop { from { transform: scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cl-coach.cheer .cl-coach-me, .cl-tiles .cl-tile { animation: none; } }
+
+/* Combo: the bar turns gold and glows from 3 in a row, and pulses when a combo is cheered */
+.cl-bar { transition: box-shadow .3s; }
+.cl-bar.hot { box-shadow: 0 0 0 2px #ffc80066, 0 0 14px #ffb300aa; }
+.cl-bar.hot .cl-fill { background: linear-gradient(#ffd84d, #ff9600); }
+.cl-bar.boom { animation: cl-boom .6s cubic-bezier(.3,1.6,.5,1); }
+@keyframes cl-boom { 40% { transform: scaleY(1.45); box-shadow: 0 0 0 3px #ffc800aa, 0 0 24px #ffb300; } }
+
+/* Tap a word for its meaning: new words dotted underneath */
+.cc-w { all: unset; position: relative; cursor: pointer; border-radius: 6px; padding: 0 1px; text-decoration: none; }
+.cc-w.new { text-decoration: underline dotted color-mix(in srgb, var(--accent) 80%, transparent); text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.cc-w.on { background: color-mix(in srgb, #1cb0f6 18%, transparent); }
+.cc-wtip { position: absolute; z-index: 5; top: calc(100% + 2px); left: 50%; translate: -50% 0; width: max-content; max-width: 240px; white-space: normal; padding: 6px 12px; border-radius: 12px;
+  background: var(--text); color: var(--bg); font: 700 14px/1.5 var(--ui-round); text-align: center; animation: cl-pop .2s ease-out both; }
+
+/* Wait, don't go! */
+.cl-wait { position: fixed; inset: 0; z-index: 40; display: grid; align-items: end; background: #0007; }
+.cl-wait-card { display: grid; gap: 12px; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: var(--bg);
+  max-width: 640px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.cl-wait-s { margin: 0; color: var(--muted); font: 700 15px/1.5 var(--ui-round); text-align: center; }
+.cl-wait-end { border: 0; background: none; color: #ea2b2b; font: 900 15px var(--ui-round); letter-spacing: .04em; text-transform: uppercase; padding: 10px; }
+
+/* Perfect lesson bonus, Legendary */
+.cl-bonus { margin: 4px 0 0; padding: 8px 16px; border-radius: 14px; background: #ffc800; color: #6b4300; font: 900 15px var(--ui-round); animation: cl-pop .3s .6s ease-out both; }
+.cl-end.legend .cl-end-t { color: #a568cc; }
+@media (prefers-reduced-motion: reduce) { .cl-bar.boom, .cc-wtip, .cl-bonus { animation: none; } }
+.cl-btn.ghost { margin-top: 10px; background: var(--card, #fff); color: var(--text); border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); box-shadow: 0 4px 0 color-mix(in srgb, var(--text) 15%, transparent); }
+.cp-jump-sheet.legend .sheet-head h2 { color: #a568cc; }
+.lp .lp-unit .lp-node.done.legend { background: #ce82ff; box-shadow: 0 6px 0 #a568cc; color: #fff; }

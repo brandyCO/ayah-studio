@@ -2,7 +2,7 @@
 // Text goes over as it is (never cut: no `ln`); Quran words in KFGQPC (`f: 'q'`), a hadith's Arabic in the interface's
 // Arabic face. Nothing here reads the page.
 import { lanternFilled } from '../../ui/lanternArt';
-import type { V } from '../../ui/courseCards';
+import { isNewWord, type V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
 import { artN, colN, row, txt, type N } from '../nativeUi';
 import { cssBox, cssSize, cssText } from '../tokens';
@@ -22,7 +22,7 @@ export const arText = (s: string, quran: boolean, z: number, c: string, o: Parti
 
 /** `hadith`: Arabic not marked as Quran is a hadith's (the interface's Arabic face). `fold`: which folds are open
  *  (keyed by their place) and how one is opened / closed. */
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
@@ -41,7 +41,21 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'coach': return coachN(v.s, o.coach ?? '', th);
       case 'ar': {
         const k = cssText(`span:cc-ar${v.size ? ` cc-ar-${v.size}` : ' cc-ar-block'}`, CL), q = !!v.quran || (!hadith && v.size !== 'huge');
-        return arText(v.s, q, k.z || 24, th.text, k.lh && q ? { lh: k.lh } : {});
+        const z = k.z || 24, lh = k.lh && q ? k.lh : Math.round(z * (q ? 2 : 1.7));
+        if (!v.gl || !o.word) return arText(v.s, q, z, th.text, { lh });
+        // Tap a word for its meaning (Duolingo's hints): words with a meaning are tappable, new ones lined underneath.
+        const ws = v.s.split(' ');
+        const open = ws.findIndex((_, w) => o.tip === `${key}:${w}`);
+        return colN({ gap: 6, al: 'c' },
+          row({ wrap: true, rtl: true, jc: 'c', gap: Math.round(z * 0.28), al: 's' }, ...ws.map((w, wi) => {
+            const g = v.gl![wi];
+            const word = arText(w, q, z, wi === open ? BLUE_E : th.text, { lh, ta: 'c' });
+            if (!g) return colN({ fit: true }, word);
+            return colN({ fit: true, gap: 0, r: 6, bg: wi === open ? a(BLUE, 0.16) : undefined, tap: taps.on(() => o.word!(`${key}:${wi}`, w)), label: g, k: `w${wi}` },
+              word, isNewWord(w) ? row({ h: 2, r: 1, bg: a(BLUE, 0.55), p: [0, 4, 0, 4] }) : null);
+          })),
+          open >= 0 ? colN({ self: 'c', r: 12, bg: th.text, p: [6, 12, 6, 12], anim: 'pop', k: `tip${open}` },
+            txt(v.gl![open]!, { z: 14, c: th.card, wt: 700, f: /[\u0600-\u06FF]/.test(v.gl![open]!) ? 's' : 'ui', lh: 21, ta: 'c', rtl: /[\u0600-\u06FF]/.test(v.gl![open]!) || undefined })) : null);
       }
       case 'tr': return cx(v.s, v.sm ? 'p:cc-tr cc-tr-sm' : 'p:cc-tr', CL, v.sm ? th.muted : th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
       case 'gloss': return cx(v.s, 'p:cc-gloss', CL, th.muted, { ta: 'c' });

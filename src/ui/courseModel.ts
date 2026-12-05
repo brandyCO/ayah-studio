@@ -19,6 +19,8 @@ export const G = {
   gate: '<path d="M5 21V10a7 7 0 0 1 14 0v11h-4v-7a3 3 0 0 0-6 0v7z" fill="currentColor"/>',
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+  crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/>',
   down: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 const ICON: Record<string, string> = {
@@ -53,10 +55,10 @@ export const isOpen = (c: CourseId, u: Unit, flat: number, posFlat: number) => f
 // ---------- the path ----------
 
 /** What a tap on a step does: play a lesson, say it is locked, or offer a test that opens it early. */
-export type Act = { t: 'go'; u: Unit; n: number | string } | { t: 'locked' } | { t: 'unlock'; u: Unit };
+export type Act = { t: 'go'; u: Unit; n: number | string } | { t: 'locked' } | { t: 'unlock'; u: Unit } | { t: 'legend'; u: Unit };
 export type State = 'locked' | 'done' | 'current';
 export type Step =
-  | { k: 'coin' | 'review' | 'gate'; state: State; rounds: number; lead: boolean; x: number; px: number; label: string; cap?: string; glyph: string; act: Act }
+  | { k: 'coin' | 'review' | 'gate'; state: State; rounds: number; lead: boolean; x: number; px: number; label: string; cap?: string; glyph: string; act: Act; legend?: boolean }
   | { k: 'chest'; state: 'locked' | 'ready' | 'open'; x: number; px: number; label: string; u: Unit; title: string };
 export type Item =
   | { k: 'earlier' }
@@ -92,8 +94,11 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
     // The unit review: a trophy, gold once passed.
     const rState: State = locked || done < UNIT_ROUNDS ? 'locked' : done > UNIT_ROUNDS ? 'done' : 'current';
     if (isCur && rState === 'current') next = { what: `${title} · ${ct('c.review')}`, act: { t: 'go', u, n: UNIT_ROUNDS } };
-    steps.push({ k: 'review', state: rState, rounds: 0, lead: isCur && rState === 'current', ...at(i++), label: ct('c.review'), cap: ct('c.review'), glyph: G.trophy,
-      act: rState === 'locked' ? { t: 'locked' } : { t: 'go', u, n: UNIT_ROUNDS } });
+    // A passed unit can be played Legendary (Duolingo's): its trophy becomes a crown once won.
+    const legend = roundsDone(c, `lg-${u.id}`) > 0;
+    steps.push({ k: 'review', state: rState, rounds: 0, lead: isCur && rState === 'current', ...at(i++), label: rState === 'done' ? ct('c.legend') : ct('c.review'),
+      cap: legend ? ct('c.legend') : ct('c.review'), glyph: legend ? G.crown : G.trophy, legend,
+      act: rState === 'locked' ? { t: 'locked' } : rState === 'done' ? { t: 'legend', u } : { t: 'go', u, n: UNIT_ROUNDS } });
     return { k: 'unit', u, lv, title, kicker: `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: k + 1 })}`,
       sub: ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS }), pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps };
   };
@@ -203,4 +208,15 @@ export function tipNext(from: Tip) {
   haptic();
   try { if (courseTip() === from) localStorage.setItem('courseTips', String(TIPS.indexOf(from) + 1)); } catch { /* ignore */ }
   dispatchEvent(new Event('course-tip'));
+}
+
+/** Practice (beside Continue): weak items of this course come back; without any, the units done last. Null before any lesson. */
+export function coursePractice(c: CourseId, map: CourseMap): { u: Unit; weak: number } | null {
+  const units = map.levels.flatMap((lv) => lv.units);
+  let all: Record<string, number[]> = {};
+  try { all = JSON.parse(localStorage.getItem('courseWeak') || '{}') as Record<string, number[]>; } catch { /* ignore */ }
+  const weak = units.map((u) => ({ u, n: (all[`${c}:${u.id}`] ?? []).length })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  if (weak.length) return { u: weak[0].u, weak: weak.reduce((n, x) => n + x.n, 0) };
+  const done = units.filter((u) => roundsDone(c, u.id) > 0);
+  return done.length ? { u: done[done.length - 1], weak: 0 } : null;
 }
