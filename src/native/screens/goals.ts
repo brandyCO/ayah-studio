@@ -276,6 +276,7 @@ const qBar = (L: Look, p: number, c: string, track: string, label: string, key =
     p > 0 ? colN({ h: 18, r: 9, bg: c, pw: Math.max(0.06, Math.min(1, p)), ...(key ? { k: `fill:${key}`, anim: 'fill' as const } : {}) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
     row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(label, 12, p >= 0.5 ? '#ffffffff' : L.muted, { wt: 900 })));
 const goalsOpen = new Set<string>();
+const requestIdleCallbackSafe = (f: () => void) => { if ('requestIdleCallback' in window) requestIdleCallback(f, { timeout: 1500 }); else setTimeout(f, 300); };
 /** `.goal-bar`: 8 px, the fill in `c` with its soft white streak. */
 const gBar = (p: number, c: string, track: string): N =>
   row({ h: 8, r: 4, bg: track, clip: true, al: 's' }, p > 0 ? colN({ h: 8, r: 4, bg: c, pw: Math.max(0.04, Math.min(1, p)) },
@@ -338,6 +339,9 @@ async function goalsList(tp: Taps, L: Look, list: GoalProgress[], key: string, w
   const open = goalsOpen.has(key) || sorted.length <= SHOWN + 1;
   const out: N[] = [];
   for (const g of open ? sorted : sorted.slice(0, SHOWN)) out.push(await goalRow(tp, L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => void claimGoalChest(g)));
+  // The folded goals' pictures (icons, chests) are drawn ahead while idle, so More goals opens at once (Marwan 2026-12-05:
+  // "it takes too long to drop down").
+  if (!open) requestIdleCallbackSafe(() => { for (const g of sorted.slice(SHOWN)) void goalRow(new Taps(), L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => {}).catch(() => {}); });
   if (sorted.length > SHOWN + 1) out.push(row({ jc: 'c', k: `more:${key}` }, chip(L, open ? t('goal.fewer') : t('goal.moreN', { n: sorted.length - SHOWN }), tp.on(() => {
     haptic(6);
     if (open) goalsOpen.delete(key); else goalsOpen.add(key);
