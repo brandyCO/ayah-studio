@@ -24,7 +24,7 @@ import { sfx } from './sfx';
 import { saveWhy, tailor, WHY_IC, WHYS, type Why } from './firstSteps';
 import { stageOn } from '../native/stage';
 import { stageActor, warmFeelings, type StageActor } from '../native/stageActor';
-import { kitOn } from '../native';
+import { isNative, kitOn } from '../native';
 import type { ObOpt, ObView } from '../native/screens/onboard';
 import type { HifzGoalModel } from './hifzToday';
 
@@ -405,10 +405,20 @@ export function openOnboarding(preview = false) {
     tailor(asked ? whyNow() : [...picked]);
   };
   const whyNow = (): Why[] => { try { return JSON.parse(localStorage.getItem('whyHere') ?? '[]'); } catch { return []; } };
+  // The phone's notification ask belongs to the onboarding, like Duolingo (Marwan 5 Dec): asked once as it ends,
+  // never on a later plain launch; the in-app goal-note ask is then not shown again.
+  const askNotes = () => {
+    try { localStorage.setItem('nudgeAsked', 'true'); } catch { /* private */ }
+    if (!isNative()) return;
+    void import('@capacitor/local-notifications').then(async ({ LocalNotifications }) => {
+      const p = await LocalNotifications.checkPermissions();
+      if (p.display === 'prompt' || p.display === 'prompt-with-rationale') await LocalNotifications.requestPermissions();
+    }).catch(() => {});
+  };
   const finish = () => {
     if (ending) return;
     ending = true;
-    if (!preview) { markOnboarded(); keepProgress(null); }
+    if (!preview) { markOnboarded(); keepProgress(null); askNotes(); }
     window.clearTimeout(typing);
     // Opened by the phone's move (`nt-still`): the phone fades it away from a picture, so it closes at once, the
     // character with it a moment later (it is in the picture); otherwise the page's own fade.
