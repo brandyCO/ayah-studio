@@ -363,6 +363,12 @@
 .pm-chip { flex: none; min-width: 40px; height: 40px; border-radius: 12px; border: 2px solid var(--lp-line, var(--line)); border-bottom-width: 4px; background: var(--lp-card, var(--card)); color: inherit; font: 800 15px var(--ui-round, inherit); cursor: pointer; }
 .pm-chip.on { background: #6c5ce7; border-color: #5446c4; color: #fff; }
 .pm-sub { margin: 4px 0 8px; font-weight: 800; }
+.pm-sum { margin: 4px 0 12px; padding: 12px 14px 14px; border-radius: 16px; background: var(--lp-card, var(--card)); border: 2px solid var(--lp-line, var(--line)); border-bottom-width: 4px; }
+.pm-sum .pm-sub { margin: 0 0 8px; }
+.pm-stack { display: flex; gap: 3px; height: 14px; }
+.pm-stack i { border-radius: 99px; background: var(--pm-none); min-width: 6px; }
+.pm-stack i.strong { background: var(--pm-strong); } .pm-stack i.fair { background: var(--pm-fair); } .pm-stack i.weak { background: var(--pm-weak); }
+.pm-star { position: absolute; top: 8px; inset-inline-end: 8px; color: #ffc83d; display: grid; }
 .pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
 .pm-tile {
   position: relative; display: grid; gap: 2px; padding: 10px 10px 14px; border-radius: 16px; text-decoration: none; color: var(--lp-ink, var(--text));
@@ -372,9 +378,9 @@
 .pm-tile span { font-size: var(--fs-xs); color: var(--lp-sub, var(--muted)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pm-tile .pm-bar { position: absolute; inset: auto 10px 6px; height: 5px; border-radius: 9px; background: var(--pm-none); }
 .pm-tile .pm-bar i { display: block; height: 100%; width: calc(var(--st) * 100%); border-radius: inherit; background: var(--pm-c, var(--pm-none)); }
-.pm-tile.weak { --pm-c: var(--pm-weak); border-color: color-mix(in srgb, var(--pm-weak) 45%, var(--lp-line, #ddd)); }
-.pm-tile.fair { --pm-c: var(--pm-fair); border-color: color-mix(in srgb, var(--pm-fair) 45%, var(--lp-line, #ddd)); }
-.pm-tile.strong { --pm-c: var(--pm-strong); border-color: color-mix(in srgb, var(--pm-strong) 50%, var(--lp-line, #ddd)); background: color-mix(in srgb, var(--pm-strong) 9%, var(--lp-card, #fff)); }
+.pm-tile.weak { --pm-c: var(--pm-weak); border-color: color-mix(in srgb, var(--pm-weak) 45%, var(--lp-line, #ddd)); background: color-mix(in srgb, var(--pm-weak) 8%, var(--lp-card, #fff)); }
+.pm-tile.fair { --pm-c: var(--pm-fair); border-color: color-mix(in srgb, var(--pm-fair) 45%, var(--lp-line, #ddd)); background: color-mix(in srgb, var(--pm-fair) 10%, var(--lp-card, #fff)); }
+.pm-tile.strong { --pm-c: var(--pm-strong); border-color: color-mix(in srgb, var(--pm-strong) 50%, var(--lp-line, #ddd)); background: color-mix(in srgb, var(--pm-strong) 13%, var(--lp-card, #fff)); }
 .pm-tile.due::after { content: ''; position: absolute; top: 8px; inset-inline-end: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--pm-weak); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pm-weak) 25%, transparent); }
 .pm-tile:active { translate: 0 3px; border-bottom-width: 2px; }
 .pm-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; font-size: var(--fs-xs); color: var(--lp-sub, var(--muted)); }
@@ -645,3 +651,4 @@ html.lite .ls-noor i { animation: none; }
 .ls-more .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .ls-rec-row small { margin-inline-start: auto; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-meaning .ls-tools { display: none; }
+.pm-tile.due .pm-star { display: none; }
