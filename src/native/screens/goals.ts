@@ -92,7 +92,17 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   kids.push(await seasonCard(tp, L));
   kids.push(...await waitingBadges(tp, L));
   kids.push(needsPace() ? paceCard(tp, L) : await goalsCard(tp, L));
-  kids.push(await lanternsCard(tp, L));
+  const { allDays } = await import('../../data/journey');
+  const dayOne = Object.values(allDays()).filter((r) => r.o).length <= 1;
+  const more = await import('./goalsMore');
+  const repaint = () => window.dispatchEvent(new Event('goals-changed'));
+  const [course, next, pray, gifts, ayah, hadith] = await Promise.all([more.courseCard(tp, L), more.nextUpCard(tp, L), more.prayerStrip(tp, L, dayOne),
+    more.weekGiftsCard(tp, L), more.ayahDayCard(tp, L, repaint).catch(() => null), more.hadithCard(tp, L).catch(() => null)]);
+  // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
+  kids.splice(2, 0, course);
+  kids.push(next);
+  if (!dayOne) kids.push(await lanternsCard(tp, L));
+  kids.push(pray, gifts, ayah, hadith);
   return { top, body: colN({ gap: 14, p: [6, 16, 140, 16] }, ...kids) };
 }
 
