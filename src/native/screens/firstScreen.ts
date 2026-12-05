@@ -61,7 +61,7 @@ export function mountFirst(d: HTMLDialogElement, acts: FirstActs): () => void {
         haptic(12);
         // One character at a time: the onboarding's own stands up as it slides in, so this one steps off now (the web
         // crossfades two pages; on the phone the Stage is above both screens, so both would show).
-        leaving = true; scr.actor('fs1')?.hide(); acts.start();
+        leaving = true; scr.actor('fs1')?.hide(0, 260); acts.start();
       }), true)];
       if (signInAvailable()) foot.push(btn(fe('fw.have'), tp.on(() => { haptic(10); step = 'sign'; scr.paint(); }), false));
     } else {

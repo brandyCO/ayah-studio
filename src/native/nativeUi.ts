@@ -301,6 +301,8 @@ export interface Surface {
   sid: string; x: number; y: number; w: number; h: number; z?: number;
   scroll?: boolean; bg?: string; grad?: SkyGrad;
   top?: N; body: N; dock?: N; dockB?: number;
+  /** opacity on a first show (0: it fades in with a move) */
+  op?: number;
   /** where the body starts scrolled (CSS px) on a first show */
   at?: number;
   /** a scrolling surface over the document (the stage's characters follow its scroll); false for one inside a dialog */

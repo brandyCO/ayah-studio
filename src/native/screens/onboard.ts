@@ -100,7 +100,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     };
 
     const below: N[] = [];
-    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.gifts || v.safe ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 4 - 18); }
+    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.gifts || v.safe ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
     const hT = cssText('p:ob-hint', PG);
     if (v.hint) below.push(tx(v.hint, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh }));
     if (v.opts.length) below.push(colN({ gap: 10 }, ...v.opts.map((o, k) => opt(o, icK[k] || undefined))));

@@ -735,7 +735,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             s.scroll = (o["scroll"] as? Bool) ?? false; s.doc = (o["doc"] as? Bool) ?? true; s.h = hh; s.w = ww; s.dockB = num(o["dockB"])
             s.y0 = inset + y
             s.root.layer.removeAllAnimations()
-            s.root.transform = .identity; s.root.alpha = 1; s.root.isHidden = false
+            s.root.transform = .identity; s.root.alpha = CGFloat(num(o["op"], 1)); s.root.isHidden = false
             s.root.frame = CGRect(x: w.frame.minX + x, y: w.frame.minY + inset + y, width: ww, height: hh)
             // A whole screen lies right over the page, under the stage (its characters stand on it); a bar or a card on top.
             // A sheet that scrolls a box of its own (doc false) stays a layer on top, over its dimmed backdrop.
@@ -771,8 +771,12 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                 if let t = top { s.top?.root_set(t) }
                 if let d = dock { s.dock?.root_set(d) }
                 let out = self.laid(s)
-                next.frame = CGRect(x: 0, y: old.frame.minY, width: s.w, height: CGFloat((out["h"] as? Double) ?? 0))
+                // Under the new top (a step's top can grow or shrink): never the old card's place.
+                let bodyH = CGFloat((out["h"] as? Double) ?? 0)
+                next.frame = CGRect(x: 0, y: s.scroll ? s.topH : old.frame.minY, width: s.w, height: bodyH)
                 holder.addSubview(next)
+                if let t = s.top { t.frame = CGRect(x: 0, y: 0, width: s.w, height: s.topH) }
+                if let sv = s.sv { sv.contentSize = CGSize(width: s.w, height: s.topH + bodyH + s.dockB); sv.contentOffset = .zero }
                 let dist = s.w * (self.rtl ? -1 : 1) * CGFloat(slide)
                 next.transform = CGAffineTransform(translationX: dist, y: 0)
                 UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0, options: [.allowUserInteraction], animations: {

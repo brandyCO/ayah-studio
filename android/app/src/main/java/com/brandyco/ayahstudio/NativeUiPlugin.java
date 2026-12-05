@@ -255,7 +255,7 @@ public class NativeUiPlugin extends Plugin {
                 }
                 double x = o.optDouble("x", 0), y = o.optDouble("y", 0), w = o.optDouble("w", wv.getWidth() / dpr), h0 = o.optDouble("h", 0), h = h0 > 0 ? h0 : wv.getHeight() / dpr; // 0 = the whole page (a screen)
                 s.scroll = scrolls; s.h = (float) h; s.dockB = (float) o.optDouble("dockB", 0);
-                s.root.setZ(scrolls && s.doc ? 0 : (float) o.optDouble("z", 2)); s.root.setAlpha(1f); s.root.setVisibility(View.VISIBLE);
+                s.root.setZ(scrolls && s.doc ? 0 : (float) o.optDouble("z", 2)); s.root.setAlpha((float) o.optDouble("op", 1)); s.root.setVisibility(View.VISIBLE);
                 s.root.setTranslationX(0); s.root.setTranslationY(0);
                 place(s, x, y, w, h, wv);
                 build(s, o, w, h);
@@ -291,7 +291,18 @@ public class NativeUiPlugin extends Plugin {
                 if (top != null && s.top != null) s.top.set(top);
                 if (dock != null && s.dock != null) s.dock.set(dock);
                 JSObject laid = laid(s, (float) w);
-                holder.addView(next, old.getLayoutParams());
+                // The new card sits under the new top: a step whose top grew or shrank (the onboarding's question screens
+                // pin the character and its bubble in the top) must not keep the old card's margin, or it is drawn under
+                // the top while its places (the character's) are told for where it should be.
+                ViewGroup.LayoutParams olp = old.getLayoutParams();
+                ViewGroup.LayoutParams nlp = olp;
+                if (olp instanceof FrameLayout.LayoutParams) {
+                    FrameLayout.LayoutParams f0 = (FrameLayout.LayoutParams) olp, f1 = new FrameLayout.LayoutParams(f0);
+                    if (s.scroll) f1.topMargin = px(s.topH, dpr);
+                    nlp = f1;
+                }
+                holder.addView(next, nlp);
+                if (s.sv != null) s.sv.scrollTo(0, 0);
                 float dist = (float) w * dpr * (rtl ? -1 : 1) * slide;
                 next.setTranslationX(dist);
                 next.animate().translationX(0).setDuration(320).setInterpolator(EASE).start();
