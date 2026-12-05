@@ -408,7 +408,7 @@ public final class NativeUi {
                     if (b.w > 0) c.scale(Math.max(0.001f, w / b.w), 1, rtl ? x + b.w : x, y);
                 }
             }
-            boolean down = n == pressed;
+            boolean down = n == pressed && !holdsActor(n);
             if (n == boing) {
                 float bt = (AnimationUtils.currentAnimationTimeMillis() - boingT0) / 1000f;
                 if (bt < 0.7f) { float s = boingAt(bt); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); } else boing = null;
@@ -547,7 +547,7 @@ public final class NativeUi {
                         final String t = pressed.tap;
                         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
                         Box pb = find(root, box, pressed);
-                        if (pb != null && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) && (pb.w < 0.92f * box.w || pb.h < 72)) { boing = pressed; boingT0 = AnimationUtils.currentAnimationTimeMillis(); }
+                        if (pb != null && !holdsActor(pressed) && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) && (pb.w < 0.92f * box.w || pb.h < 72)) { boing = pressed; boingT0 = AnimationUtils.currentAnimationTimeMillis(); }
                         postDelayed(() -> on.tap(t, false), 70); // the piece is seen rising again first
                     }
                     pressed = null; invalidate();
@@ -559,6 +559,9 @@ public final class NativeUi {
         }
     }
 
+    /** A box holding a character (its slot) never sinks or springs when pressed: the character, drawn by the stage over
+     *  it, would stay put while the box moved (Marwan 2026-12-05, the streak card). */
+    static boolean holdsActor(N n) { if (n == null) return false; if (n.t == 'a') return true; if (n.kids != null) for (N k : n.kids) if (holdsActor(k)) return true; return false; }
     static Bitmap decode(String b64) {
         try { byte[] b = Base64.decode(b64, Base64.DEFAULT); return BitmapFactory.decodeByteArray(b, 0, b.length); } catch (Exception e) { return null; }
     }

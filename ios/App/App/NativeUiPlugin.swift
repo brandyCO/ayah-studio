@@ -578,6 +578,9 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         guard let L = L else { return }
         CATransaction.begin(); CATransaction.setAnimationDuration(on ? 0.06 : 0.12)
         let n = L.node
+        // A box holding a character (its slot) never sinks: the stage's character over it would stay put (the streak card).
+        func holds(_ m: UiN) -> Bool { m.t == "a" || m.kids.contains(where: holds) }
+        if holds(n) { CATransaction.commit(); return }
         if n.edgeC != nil { L.face.transform = on ? CATransform3DMakeTranslation(0, max(0, n.edgeH - 2), 0) : CATransform3DIdentity }
         else if let s = L.shade { s.isHidden = !on }
         else { L.face.transform = on ? CATransform3DMakeScale(0.96, 0.96, 1) : CATransform3DIdentity }
