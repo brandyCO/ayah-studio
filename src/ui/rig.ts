@@ -15,7 +15,7 @@ export type { Gesture } from './feelings';
 /** How big each personality moves (the springs' targets). */
 export const ENERGY: Record<Persona, number> = { calm: 0.75, cheerful: 1.2, thoughtful: 0.85, playful: 1.05 };
 /** How each personality is happy: its own way first, then the open arms every other time. */
-const SIGNATURE: Record<Persona, Gesture> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
+export const SIGNATURE: Record<Persona, Gesture> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
 let happyTurn = 0;
 /** The gesture a personality plays for a feeling. */
 export function acted(g: Gesture, p: Persona): Gesture {

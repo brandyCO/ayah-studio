@@ -218,7 +218,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
       kids.push(tx(rt('fb.personaNote'), 14, MUTED, { wt: 400 }), grid(PERSONAS.map((p) => {
         const k = pic(`fb:p:${p}:${code}`, () => figureSvg(f, { still: true, pose: SIGN[p] }), 72, 76);
         return colN({ grow: 1, al: 'c', gap: 4, p: [8, 6, 8, 6], r: 18, bg: CARD, g: { a: 180, s: [[0, CARD2], [1, CARD]] }, edge: [4, EDGE], bd: p === mine ? [3, GOLD] : undefined,
-          tap: tp.on(() => { setPersona(p); haptic(); scr.paint(); }), label: rt(`fb.persona.${p}` as RankKey) },
+          tap: tp.on(() => { setPersona(p); try { sessionStorage.setItem('personaShow', p); } catch { /* ignore */ } haptic(); scr.paint(); }), label: rt(`fb.persona.${p}` as RankKey) },
           img(k, 72, 76) ?? colN({ w: 72, h: 76 }),
           tx(rt(`fb.persona.${p}` as RankKey), 13, p === mine ? FG : MUTED, { wt: 800, ta: 'c' }),
           tx(rt(`fb.personaHow.${p}` as RankKey), 12, MUTED, { wt: 700, ta: 'c', ln: 3 }));

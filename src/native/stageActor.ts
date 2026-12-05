@@ -4,7 +4,7 @@
 // its own copy of the bendy springs (StageBendy.java / StageBendy.swift). What each move asks of the body is worked out
 // here by bendyStage.ts itself and handed over once as numbers, so the phone never needs its own copy of the gestures.
 import { bendyData, parse, type Xp } from '../ui/figure';
-import { ENERGY, acted } from '../ui/rig';
+import { ENERGY, SIGNATURE, acted } from '../ui/rig';
 import type { Gesture } from '../ui/feelings';
 import { BendyStage, FEELS, type BendyInfo, type Cmd } from '../ui/bendyStage';
 import type { Want } from '../ui/bendy';
@@ -216,6 +216,10 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       const r = at();
       call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms, clip: clipNow, doc: docNow, vclip: viewNow });
       shown = true;
+      // A personality just picked in the builder: the first of your characters shown after it plays that
+      // personality's own move once, so the choice is seen to stick (Marwan 2026-12-05, "it doesn't stay").
+      if (mine) { let p: string | null = null; try { p = sessionStorage.getItem('personaShow'); } catch { /* ignore */ }
+        if (p && !cls.includes('fb-')) { try { sessionStorage.removeItem('personaShow'); } catch { /* ignore */ } window.setTimeout(() => { if (!gone) cmd({ g: SIGNATURE[who] }); }, delay + ms + 700); } }
       // Measured again once everything round it has settled (a dialog's own opening, the page's slide).
       window.clearTimeout(follow);
       follow = window.setTimeout(() => api.follow(), delay + ms + 80);
