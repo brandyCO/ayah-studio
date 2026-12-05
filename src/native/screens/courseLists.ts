@@ -7,7 +7,7 @@ import { UNIT_ROUNDS, courseMap, isTopic, topics, type CourseId } from '../../da
 import type { V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
-import { goLesson, topicRows } from '../../ui/courseModel';
+import { HUES, goLesson, topicRows } from '../../ui/courseModel';
 import { unitTitle } from '../../ui/courseRun';
 import { guideView } from '../../ui/courseGuide';
 import { haptic } from '../../ui/dom';
@@ -46,21 +46,28 @@ export function mountTopics(root: HTMLElement, c: CourseId): () => void {
     const kids: N[] = [txt(ct('c.topicsSub'), { ...sub, c: sub.c ?? L.muted }), row({ id: 'f:q', minH: 44, ...qB, p: [0, 0, 0, 0] })];
     const list: N[] = [];
     const v = q.trim().toLowerCase();
-    let head: N | null = null;
+    let head: N | null = null, n = 0;
     for (const r of got.rows) {
-      if (r.head) head = colN({ p: [hZ.mt || 14, 0, parseFloat(cssVal('h3:gb-h', LST, 'margin-bottom')) || 6, 0] }, txt(r.head, { ...hT, c: hT.c ?? L.muted }));
+      const hue = `hue-${HUES[r.lv % HUES.length]}`;
+      n++;
+      if (r.head) {
+        const hB = cssBox(`h3:cp-lv ${hue}`, LST), hT = cssText(`h3:cp-lv ${hue}`, LST);
+        head = colN({ p: [hZ.mt || 16, 0, 4, 0] }, colN({ ...hB }, txt(r.head, { ...hT, c: hT.c ?? WHITE })));
+      }
       if (v && !r.title.toLowerCase().includes(v)) continue;
       if (head) { list.push(head); head = null; }
-      const cls = `button:cp-topic${r.done > UNIT_ROUNDS ? ' done' : r.done ? ' on' : ''}${r.open ? '' : ' locked'}`;
-      const tB = cssBox(cls, LST), tT = cssText(cls, LST), nT = cssText('span:cp-topic-n', [...LST, cls]);
-      list.push(row({ gap: cssSize(cls, LST).gap || 10, al: 'c', k: r.u.id, ...tB,
+      const cls = `button:cp-topic ${hue}${r.done > UNIT_ROUNDS ? ' done' : r.done ? ' on' : ''}${r.open ? '' : ' locked'}`;
+      const tB = cssBox(cls, LST), tT = cssText(cls, LST), nT = cssText('span:cp-topic-n', [...LST, cls]), nB = cssBox('span:cp-topic-n', [...LST, cls]);
+      const bB = cssBox('span:cp-topic-b', [...LST, cls]), bT = cssText('span:cp-topic-b', [...LST, cls]), bZ = cssSize('span:cp-topic-b', [...LST, cls]);
+      list.push(row({ gap: cssSize(cls, LST).gap || 12, al: 'c', k: r.u.id, ...tB,
         tap: tp.on(() => {
           haptic();
           if (r.open) goLesson(c, r.u, Math.min(r.done, UNIT_ROUNDS));
           else { ask = { u: r.u }; scr.paint(); }
         }), label: r.title },
+      row({ w: bZ.w || 40, h: bZ.h || 40, jc: 'c', al: 'c', ...bB, r: (bZ.w || 40) / 2 }, txt(r.done > UNIT_ROUNDS ? '✓' : String(n), { ...bT, c: bT.c ?? WHITE, ta: 'c' })),
       txt(r.title, { ...tT, c: tT.c ?? L.text, grow: 1 }),
-      txt(r.mark, { ...nT, c: nT.c ?? L.muted })));
+      row({ fit: true, ...nB }, txt(r.mark, { ...nT, c: nT.c ?? L.muted }))));
     }
     let dock: N | undefined;
     if (ask) {
@@ -73,7 +80,7 @@ export function mountTopics(root: HTMLElement, c: CourseId): () => void {
           tx(t('common.cancel').toUpperCase(), 16, L.text, { wt: 900, ls: 0.8 })));
     }
     const pd = cssBox('main:cp-screen-body', SCR(K)).p;
-    return { top, body: colN({ p: [pd?.[0] ?? 0, 16 + (pd?.[1] ?? 0), 150, 16 + (pd?.[3] ?? 0)], gap: 6 }, ...kids, colN({ gap: cssSize('cp-topic-list', B).gap || 6 }, ...list)),
+    return { top, body: colN({ p: [pd?.[0] ?? 0, 16 + (pd?.[1] ?? 0), 150, 16 + (pd?.[3] ?? 0)], gap: 6 }, ...kids, colN({ gap: cssSize('cp-topic-list', B).gap || 10 }, ...list)),
       dock, sky: sky(L), bg: L.bg,
       fields: [{ id: 'f:q', hint: '🔍', value: q, enter: 'search', z: qT.z, c: qT.c ?? L.text, hc: L.muted, rtl: dir() === 'rtl' }] } satisfies Built;
   }, ['journey-changed', 'sync-arrived', 'theme-changed'], (fid, value) => { if (fid === 'f:q' && value !== q) { q = value; scr.paint(); } });
@@ -85,19 +92,24 @@ export function mountGuide(root: HTMLElement, c: Exclude<CourseId, 'memorise'>, 
   root.append(tabBar('learn'));
   const open = new Set<string>();
   const hadith = isTopic(c);
-  let made: Promise<{ title: string; vs: V[] }> | null = null;
+  let made: Promise<{ title: string; kick: string; hue: string; vs: V[] }> | null = null;
   const load = async () => {
     if (isTopic(c)) await topics().catch(() => null);
     const map = await courseMap(c).catch(() => null);
-    let i = 0, at: { u: NonNullable<typeof map>['levels'][number]['units'][number]; i: number } | null = null;
-    for (const l of map?.levels ?? []) for (const u of l.units) { if (u.id === unit) at = { u, i }; i++; }
-    return { title: at ? unitTitle(at.u, at.i) : '', vs: map && at ? await guideView(c, map, at.u) : [{ t: 'small', s: ct('c.offline') } as V] };
+    let i = 0, at: { u: NonNullable<typeof map>['levels'][number]['units'][number]; i: number; lv: number } | null = null;
+    (map?.levels ?? []).forEach((l, lv) => { for (const u of l.units) { if (u.id === unit) at = { u, i, lv }; i++; } });
+    const a = at as { u: NonNullable<typeof map>['levels'][number]['units'][number]; i: number; lv: number } | null;
+    return { title: a ? unitTitle(a.u, a.i) : '', kick: a ? `${ct('c.level', { n: a.lv + 1 })} · ${ct('c.unit', { n: a.i + 1 })}` : '', hue: a ? `hue-${HUES[a.i % HUES.length]}` : '',
+      vs: map && a ? await guideView(c, map, a.u) : [{ t: 'small', s: ct('c.offline') } as V] };
   };
   const scr = surface('course-guide', root, async (tp, L) => {
-    const { title, vs } = await (made ??= load());
-    const top = await bar(tp, L, `${ct('c.guidebook')}${title ? ` · ${title}` : ''}`, 'cp-guide-screen');
+    const { title, kick, hue, vs } = await (made ??= load());
+    const top = await bar(tp, L, ct('c.guidebook'), 'cp-guide-screen');
     const toggle = (k: string) => { haptic(); if (open.has(k)) open.delete(k); else open.add(k); scr.paint(); };
-    return { top, body: colN({ p: [4, 16, 150, 16], gap: 0 }, ...viewNodes(vs, tp, L, hadith, { open, toggle, guide: true })), sky: sky(L), bg: L.bg } satisfies Built;
+    const G = [`screen learn lp cp cp-guide-screen ${hue}`, 'main:cp-screen-body'];
+    const hB = cssBox('gb-hero', G), kT = cssText('span:gb-hero-k', [...G, 'gb-hero']), tT = cssText('h2:gb-hero-t', [...G, 'gb-hero']);
+    const hero = title ? colN({ gap: 4, ...hB }, txt(kick.toUpperCase(), { ...kT, c: kT.c ?? WHITE }), txt(title, { ...tT, c: tT.c ?? WHITE })) : null;
+    return { top, body: colN({ p: [4, 16, 150, 16], gap: 0 }, hero, ...viewNodes(vs, tp, L, hadith, { open, toggle, guide: hue || ' ' })), sky: sky(L), bg: L.bg } satisfies Built;
   }, ['theme-changed']);
   return () => scr.gone();
 }

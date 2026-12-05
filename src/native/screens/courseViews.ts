@@ -4,7 +4,7 @@
 import type { V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
 import { colN, row, txt, type N } from '../nativeUi';
-import { cssBox, cssText } from '../tokens';
+import { cssBox, cssSize, cssText } from '../tokens';
 
 export interface Ink { text: string; muted: string; card: string; line: string }
 export interface TapMaker { on(fn: () => void): string }
@@ -13,7 +13,7 @@ const a = (c: string, k: number) => `#${Math.round(k * 255).toString(16).padStar
 const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 400, f: 'ui', lh: Math.round(z * 1.5), ...o }); // course screens are in Nunito (--ui-round), as the web
 /** A web class's text (course.css), its colour falling back to `c`. */
 const cx = (s: string, cls: string, within: string[], c: string, o: Partial<N> = {}) => { const k = cssText(cls, within); return txt(s, { ...k, c: k.c ?? c, ...o }); };
-const CL = ['screen learn lp cp', 'cl-screen'], GB = ['screen learn lp cp cp-guide-screen', 'cp-guidebook'];
+const CL = ['screen learn lp cp', 'cl-screen'];
 /** Arabic as one block: never cut or split here, the Quran in its own font; a hadith's Arabic in the phone's own Arabic
  *  face (the web's 'Noto Naskh Arabic', the system's Arabic on Android). */
 export const arText = (s: string, quran: boolean, z: number, c: string, o: Partial<N> = {}) =>
@@ -21,42 +21,48 @@ export const arText = (s: string, quran: boolean, z: number, c: string, o: Parti
 
 /** `hadith`: Arabic not marked as Quran is a hadith's (the interface's Arabic face). `fold`: which folds are open
  *  (keyed by their place) and how one is opened / closed. */
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: boolean } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string } = {}): N[] {
+  const folds = o.folds ?? { n: 0 };
+  const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
     const key = `${o.at ?? ''}${i}`;
     switch (v.t) {
       case 'box': {
         const quote = v.cls === 'cc-quote', listen = v.cls === 'cc-listen';
-        const kids = viewNodes(v.kids, taps, th, hadith, { ...o, inQuote: quote, at: `${key}.` });
+        const kids = viewNodes(v.kids, taps, th, hadith, { ...o, folds, inQuote: quote, at: `${key}.` });
         if (!v.cls || listen) return colN({ gap: 12, al: listen ? 'c' : 'x', p: listen ? [16, 0, 16, 0] : [0, 0, 0, 0] }, ...kids);
-        const b = cssBox(v.cls, CL);
+        const b = cssBox(v.cls, v.cls === 'gb-item' ? GB : CL);
         // a class course.css gives no card (the Guidebook's ayah groups) stays a plain column, as on the web
-        return colN({ gap: quote ? 6 : 12, al: quote ? 'c' : 'x', ...b }, ...kids);
+        const boxN = colN({ gap: quote ? 6 : 12, al: quote ? 'c' : 'x', ...b }, ...kids);
+        return v.cls === 'gb-item' ? colN({ p: [0, 0, 12, 0] }, boxN) : boxN; // the card's margin-bottom
       }
       case 'kicker': return cx(v.s.toUpperCase(), 'p:cc-kicker', CL, KICK);
       case 'ar': {
         const k = cssText(`span:cc-ar${v.size ? ` cc-ar-${v.size}` : ' cc-ar-block'}`, CL), q = !!v.quran || (!hadith && v.size !== 'huge');
         return arText(v.s, q, k.z || 24, th.text, k.lh && q ? { lh: k.lh } : {});
       }
-      case 'tr': return cx(v.s, 'p:cc-tr', CL, th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir === 'rtl' || undefined });
+      case 'tr': return cx(v.s, 'p:cc-tr', CL, th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
       case 'gloss': return cx(v.s, 'p:cc-gloss', CL, th.muted, { ta: 'c' });
       case 'small': return cx(v.s, 'p:cc-ref muted small', CL, th.muted, { ta: o.inQuote ? 'c' : 's' });
       case 'tiles': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
         ...v.items.map(([w, g]) => colN({ al: 'c', gap: 2, fit: true, p: [0, 4, 0, 4] }, arText(w, true, 26, th.text, { lh: Math.round(26 * 1.7) }), g == null ? null : cx(g || '·', 'small', [...CL, 'cc-tile'], th.muted, { ta: 'c', w: 110 }))));
       case 'play': return row({ self: 'c', w: 56, h: 56, r: 16, bg: BLUE, edge: [4, BLUE_E], jc: 'c', tap: taps.on(v.play), label: ct('c.play') }, tx('▶', 22, WHITE, { ta: 'c' }));
-      case 'h3': return colN({ p: [14, 0, 6, 0] }, cx(v.s, 'h3:gb-h', GB, th.muted));
+      case 'h3': return colN({ p: [20, 0, 8, 0] }, cx(v.s.toUpperCase(), 'h3:gb-h', GB, th.muted));
       case 'list': return colN({ gap: 8, p: [6, 0, 6, 0] }, ...v.items.map((w) => row({ al: 's', gap: 0 }, colN({ w: 20, al: 'c' }, tx('•', 16, th.text)), tx(w, 16, th.text, { grow: 1 }))));
       case 'words': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
-        ...v.items.map(([w, m, sm]) => colN({ al: 'c', gap: 2, w: 150, bg: a(th.text, 0.05), r: 12, p: [10, 8, 10, 8] },
+        ...v.items.map(([w, m, sm]) => colN({ al: 'c', gap: 2, w: 150, ...cssBox('gb-word', [...GB, 'gb-words']) },
           arText(w, !hadith, 40, th.text, { lh: 64 }), m ? tx(m, 16, th.text, { ta: 'c' }) : null, sm ? cx(sm, 'small:muted', GB, th.muted, { ta: 'c' }) : null)));
       case 'fold': {
-        const isOpen = !!o.open?.has(key);
-        // The web's <details class="gb-item">: a plain row over a thin line, its summary with the ▶ / ▼ marker.
-        const fb = cssBox('details:gb-item', GB);
-        return colN({ k: `f${key}` }, colN({ p: fb.p ?? [10, 0, 10, 0], gap: 8 },
-          row({ gap: 6, al: 's', tap: o.toggle ? taps.on(() => o.toggle!(key)) : undefined, label: v.title },
-            colN({ p: [4, 0, 0, 0], fit: true }, tx(isOpen ? '▼' : document.documentElement.dir === 'rtl' ? '◀' : '▶', 11, th.text)), tx(v.title, 16, th.text, { wt: 800, grow: 1 })),
-          ...(isOpen ? viewNodes(v.kids, taps, th, hadith, { ...o, at: `${key}.` }) : [])), row({ h: 1, bg: th.line }));
+        // A Duolingo-style card (course.css .gb-item): its number in the unit's colour, the title, a chevron.
+        const isOpen = !!o.open?.has(key), no = ++folds.n;
+        const fb = cssBox('details:gb-item', GB), sT = cssText('summary:', [...GB, 'details:gb-item']);
+        const nB = cssBox('span:gb-num', [...GB, 'details:gb-item', 'summary:']), nT = cssText('span:gb-num', [...GB, 'details:gb-item', 'summary:']), nZ = cssSize('span:gb-num', [...GB, 'details:gb-item', 'summary:']);
+        const cT = cssText('span:gb-chev', [...GB, 'details:gb-item', 'summary:']);
+        return colN({ p: [0, 0, 12, 0], k: `f${key}` }, colN({ gap: 10, ...fb },
+          row({ gap: 12, al: 'c', tap: o.toggle ? taps.on(() => o.toggle!(key)) : undefined, label: v.title },
+            row({ w: nZ.w || 34, h: nZ.h || 34, jc: 'c', al: 'c', ...nB, r: (nZ.w || 34) / 2 }, txt(String(no), { ...nT, c: nT.c ?? WHITE, ta: 'c' })),
+            txt(v.title, { ...sT, c: sT.c ?? th.text, grow: 1 }), txt(isOpen ? '▲' : '▼', { ...cT, c: cT.c ?? th.muted })),
+          ...(isOpen ? viewNodes(v.kids, taps, th, hadith, { ...o, folds, at: `${key}.` }) : [])));
       }
     }
   });
