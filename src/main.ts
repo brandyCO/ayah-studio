@@ -42,13 +42,15 @@ let cleanup: (() => void) | null = null;
 let routeId = 0;
 /** Tab screens kept as a picture for their next open (route()); a few minutes at most, dropped on an account change. */
 const TAB_ROOTS = new Set(['me', 'goals', 'ranks', 'learn']);
-const GHOST_MS = 10 * 60_000;
+const GHOST_MS = 6 * 3600_000;
 const ghosts = new Map<string, { el: HTMLElement; at: number }>();
 // Instant tabs (thread "Make the whole app fast", 2026-11-19): a tab screen left is kept alive, hidden in #app (still
 // connected, so its listeners stay; `content-visibility: hidden` keeps its layout worked out, so showing it is cheap), with its cleanup held back. Tapping the tab again shows it as it was (scroll place
 // too) and tells it with the event `screen-shown`, so it can refresh what may have changed; nothing is rebuilt. Kept up
 // to KEEP_MS, then rebuilt as before. A screen keeps polling only while shown (`offScreen()` in dom.ts).
-const KEEP_MS = 10 * 60_000;
+// Hours, not minutes (Marwan 2026-12-05: a tab opened after a few idle minutes loaded again): a kept screen costs little
+// hidden, and refreshes itself on `screen-shown`.
+const KEEP_MS = 6 * 3600_000;
 const alive = new Map<string, { el: HTMLElement; c: () => void; at: number; y: number }>();
 const dropAlive = (key?: string) => {
   for (const [k, v] of alive) if (!key || k === key) { alive.delete(k); try { v.c(); } catch (e) { console.error(e); } v.el.remove(); }
