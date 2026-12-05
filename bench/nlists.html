@@ -3,7 +3,7 @@
 <style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; } @font-face { font-family: 'UthmanicHafs'; src: url('/fonts/UthmanicHafs.woff2') format('woff2'); } @font-face { font-family: 'ArabicUI'; src: url('/fonts/NotoSansArabic-Regular.woff2') format('woff2'); }</style>
 <!-- The reader's list screens laid out by the phone's stand-in (bench/nui-mock.ts): ?s=surahs|search|drafts|… &rtl=1 &dark=1 -->
 <body><div id="app"></div><script type="module">
-await import('./nui-mock.ts');
+if (!location.search.includes('web=1')) await import('./nui-mock.ts');
 await document.fonts.load('900 16px Nunito'); await document.fonts.load('20px UthmanicHafs', 'بسم');
 const q = new URLSearchParams(location.search);
 const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
@@ -42,6 +42,22 @@ if (s === 'reflect' || s === 'reflections') {
   const { loadMeta } = await import('/src/data/quran.ts');
   const meta = await loadMeta();
   (await import('/src/native/screens/bookmarkSheets.ts')).bookmarksSheet(meta, (s) => s * 3, () => {});
+  window.__ready = true;
+} else if (s === 'fav' || s === 'favm' || s === 'favj' || s === 'favs') {
+  const { RECITERS } = await import('/src/data/reciters.ts');
+  const r = RECITERS[0], web = q.get('web');
+  const m = web ? await import('/src/ui/favourite.ts') : await import('/src/native/screens/favSheets.ts');
+  if (s === 'favm') (web ? m.manageFavourite : m.manageFavouriteN)(r, 18, () => {});
+  else (web ? m.askDownload : m.askDownloadN)(r, 18, () => {});
+  window.__ready = true;
+} else if (s === 'morning') {
+  if (q.get('on')) localStorage.setItem('morningAyah', JSON.stringify({ on: true, time: '07:30' }));
+  if (q.get('web')) (await import('/src/ui/morning.ts')).openMorning();
+  else (await import('/src/native/screens/smallSheets.ts')).morningSheetN();
+  window.__ready = true;
+} else if (s === 'picker') {
+  if (q.get('web')) await (await import('/src/ui/ayahPicker.ts')).openAyahPicker(18, false, 9, 12);
+  else await (await import('/src/native/screens/smallSheets.ts')).ayahPickerN(18, false, 9, 12);
   window.__ready = true;
 } else if (s === 'reciters') {
   const { reciterSheet } = await import('/src/native/screens/reciterSheet.ts');

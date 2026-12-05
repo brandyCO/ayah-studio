@@ -997,6 +997,8 @@
   "nav.startsAt": "{ref} · Page {page}",
   "nav.here": "You are reading here",
   "search.goAyah": "Go to {ref}",
+  "search.helloT": "Find any ayah",
+  "search.helloP": "Type a surah, a reference, a juz, a page or any word.",
   "search.goJuz": "Open Juz {n}",
   "search.goHizb": "Open Hizb {n}",
   "search.goPage": "Open page {n}",

@@ -1476,6 +1476,8 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'nav.startsAt': '{ref} · صفحة {page}',
   'nav.here': 'تقرأ هنا',
   'search.goAyah': 'انتقل إلى {ref}',
+  'search.helloT': "ابحث عن أي آية",
+  'search.helloP': "اكتب اسم سورة أو رقم آية أو جزءًا أو صفحة أو أي كلمة.",
   'search.goJuz': 'افتح الجزء {n}',
   'search.goHizb': 'افتح الحزب {n}',
   'search.goPage': 'افتح الصفحة {n}',

@@ -564,7 +564,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     }
   }
 
-  let recentTimer = 0;
+  let recentTimer = 0, prepOn = false;
   function header() {
     const pg = mushaf.pages[page - 1];
     const segs = pg.lines.filter((l) => l[0] !== 'h' && l[0] !== 'b').flat() as Seg[];
@@ -578,6 +578,13 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     rememberPage(`#/s/${s}/${a}`, page);
     startReadTimer();
     if (tourSeen()) void import('./mushafOffline').then((m) => m.offerMushafDownload()); // F25: after a few pages
+    // The phone's kit: "Preparing your mushaf" over this page while its font is in the Play pack still on its way.
+    if (kit) {
+      const here = page, waiting = () => page === here && !!placeholders.get(here)?.classList.contains('loading') && packWaiting(here);
+      if (waiting()) void import('../native/mushafPrep').then((m) => m.prepFor(waiting));
+      else if (prepOn) void import('../native/mushafPrep').then((m) => m.prepGone());
+      prepOn = waiting();
+    }
     // "Recently read" on the search screen: pages stayed on for a few seconds, not ones swiped past.
     clearTimeout(recentTimer);
     const p = page;
@@ -593,7 +600,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       const el = h('div', { class: 'mushaf-page loading', 'data-page': String(p), 'aria-busy': 'true', 'aria-label': t('common.page', { n: p }) },
         ...lines);
       // Play build: the page's font still on its way in the asset pack → "Preparing your mushaf".
-      if (packWaiting(p)) void import('./mushafPrep').then((m) => { if (el.classList.contains('loading')) el.append(m.prepCard()); });
+      if (packWaiting(p) && !kit) void import('./mushafPrep').then((m) => { if (el.classList.contains('loading')) el.append(m.prepCard()); });
       placeholders.set(p, el);
     }
     return placeholders.get(p)!;

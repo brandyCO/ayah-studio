@@ -5,6 +5,7 @@ import { loadMeta } from '../data/quran';
 import { reciterCredit, type Reciter } from '../data/reciters';
 import { surahName, t } from '../i18n';
 import { h, haptic, toast } from './dom';
+import { hasPlugin } from '../native';
 
 /** "about 2 h 10 min left" */
 function timeLeft(sec: number): string {
@@ -14,7 +15,7 @@ function timeLeft(sec: number): string {
 }
 
 /** The status line of a favourite: kept, downloading now (with what is left and the time), or waiting. */
-function statusText(r: Reciter, meta: { en: string }[] | null): string {
+export function statusText(r: Reciter, meta: { en: string }[] | null): string {
   const k = keptInfo(r.id);
   if (!k.wanted) return t('fav.none');
   if (k.kept === k.wanted) return t('fav.done', { n: k.kept, size: mb(k.bytes) });
@@ -29,7 +30,7 @@ function statusText(r: Reciter, meta: { en: string }[] | null): string {
   return `${head} · ${t(k.running ? 'fav.running' : k.waiting ? 'fav.wifi' : 'fav.queued')}`;
 }
 
-const mb = (bytes: number) => (!bytes ? "0 MB" : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
+export const mb = (bytes: number) => (!bytes ? "0 MB" : bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`);
 
 function sheet(title: string, ...body: Node[]) {
   const d = h('dialog', { class: 'sheet bottom fav-sheet' },
@@ -44,6 +45,7 @@ function sheet(title: string, ...body: Node[]) {
 
 /** "Download {name}?": how much to keep, each with its size. */
 export function askDownload(r: Reciter, surah: number | null, onChange: () => void) {
+  if (hasPlugin('NativeUi')) { void import('../native/screens/favSheets').then((m) => m.askDownloadN(r, surah, onChange)); return; }
   const all = allSurahs(r);
   const amma = all.filter((s) => s >= 78);
   const pick = async (surahs: number[]) => {
@@ -132,6 +134,7 @@ export function askDownload(r: Reciter, surah: number | null, onChange: () => vo
 
 /** A favourite's sheet: what is kept, download more, remove. */
 export function manageFavourite(r: Reciter, surah: number | null, onChange: () => void) {
+  if (hasPlugin('NativeUi')) { void import('../native/screens/favSheets').then((m) => m.manageFavouriteN(r, surah, onChange)); return; }
   const status = h('p', { 'aria-live': 'polite' });
   const fill = h('div', { class: 'fav-fill' });
   const bar = h('div', { class: 'fav-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, fill);

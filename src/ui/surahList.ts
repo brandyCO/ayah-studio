@@ -14,6 +14,8 @@ import { lastRead } from './prefs';
 import { listenReciterId, offlineSurahs } from '../data/offlineMarks';
 import { addSearch, clearRecentPages, clearSearches, recentPages, recentSearches } from '../data/history';
 import { errMsg, locale, surahMeaning, surahName, t } from '../i18n';
+import { themeVars } from './surahTheme';
+import { searchExamples } from './searchHello';
 
 function ago(at: number) {
   const s = (Date.now() - at) / 1000;
@@ -76,6 +78,7 @@ export async function showSurahList(root: HTMLElement, focus = false): Promise<(
     const qs = recentSearches();
     const ps = recentPages();
     recent.replaceChildren(...[
+      focus && hello(),
       qs.length > 0 && h('section', {},
         h('div', { class: 'nav-recent-head' },
           h('h2', { class: 'nav-group-title' }, t('hist.searches')),
@@ -93,6 +96,19 @@ export async function showSurahList(root: HTMLElement, focus = false): Promise<(
           h('span', {}, ref(p.s, p.a)),
           h('span', { class: 'muted' }, ago(p.at)))))),
     ].filter((x): x is HTMLElement => !!x));
+  }
+  // #/search with nothing typed: the character, what can be searched, four examples to tap
+  let who: HTMLElement | null | undefined;
+  function hello() {
+    const pic = h('div', { class: 'nav-hello-who' });
+    if (who) pic.append(who);
+    else if (who === undefined) void import('./actor').then((m) => { who = m.actor('nav-hello-fig')?.el ?? null; if (who) pic.append(who); else pic.append(icon('search', 34)); });
+    else pic.append(icon('search', 34));
+    return h('section', { class: 'nav-hello' }, pic,
+      h('h2', {}, t('search.helloT')), h('p', { class: 'muted' }, t('search.helloP')),
+      h('div', { class: 'nav-chips' }, ...searchExamples(meta).map((q) => h('button', {
+        class: 'chip', type: 'button', dir: 'auto', onclick: () => { search.value = lastQuery = q; fill(); },
+      }, q))));
   }
   const search = h('input', {
     type: 'search', class: 'search', placeholder: t('list.search'), value: lastQuery,
@@ -146,7 +162,7 @@ export async function showSurahList(root: HTMLElement, focus = false): Promise<(
   const surahRow = (s: SurahMeta) =>
     h('li', {},
       h('a', { href: `#/s/${s.n}`, class: 'surah-row' },
-        h('span', { class: 'surah-num' }, String(s.n)),
+        h('span', { class: 'surah-num hued', style: themeVars(s.n) }, String(s.n)),
         h('span', { class: 'surah-names' },
           h('strong', {}, s.en, offline.has(s.n) ? offMark() : ''),
           h('span', { class: 'muted' }, t('list.surahInfo', { tr: surahMeaning(s), n: s.ayahs }))),

@@ -11,6 +11,7 @@ import { todaysAyah } from '../../data/daily';
 import { tabBar } from '../../ui/tabs';
 import { haptic, toast } from '../../ui/dom';
 import { dir, locale, t, uiRef } from '../../i18n';
+import { myFigureCode } from '../../ui/actor';
 
 function ago(at: number) {
   const s = (Date.now() - at) / 1000;
@@ -51,6 +52,13 @@ export function mount(root: HTMLElement): () => void {
       const mt = cssSize('empty empty-glow dr-empty', ['screen']).mt;
       return { top, body: colN({ ...cssB('screen'), p: [mt, cssB('screen').p?.[1] ?? 16, 0, cssB('screen').p?.[3] ?? 16] }, colN({ ...cssB('empty empty-glow dr-empty', ['screen']), al: 'c', g: undefined },
         glowK ? { t: 'i', img: glowK, abs: [0, 0, 0, 0] } as N : null,
+        // .dr-empty-who: the coral clapperboard tile, the user's character standing in front of it
+        await (async () => {
+          const code = myFigureCode(), filmK = await iconArt('film', code ? 30 : 34, '#ffffffff');
+          const tile = (z: number, o: Partial<N>) => colN({ w: z, h: z, r: z * 2 / 7, bg: '#ffff6b4a', edge: [5, '#ffc94a2d'], al: 'c', jc: 'c', ...o }, img(filmK, code ? 30 : 34));
+          return code ? colN({ w: 120, h: 124, al: 'c', jc: 'e' }, tile(60, { abs: [4, dir() === 'rtl' ? null : -10, null, dir() === 'rtl' ? -10 : null] }), tp.actor('empty', code, 100, 118))
+            : colN({ w: 120, h: 124, al: 'c', jc: 'c' }, tile(84, {}));
+        })(),
         colN({ p: [cssSize('<p> muted', E).mt, 0, cssSize('<p> muted', E).mt, 0], al: 'c' }, cssT(t('dr.empty'), '<p> muted', E, { ta: 'c' })),
         row({ ...cssB('primary brand-btn', E), fit: true, label: t('dr.make'),
           tap: tp.on(() => { haptic(); void todaysAyah().then((d) => { location.hash = d ? `#/reel/${d.s}/${d.from}-${d.to}` : '#/'; }); }) },
