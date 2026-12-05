@@ -45,7 +45,14 @@ export async function showDrafts(root: HTMLElement): Promise<() => void> {
     return el;
   };
   // F16: an empty list offers the next tap, not only a sentence about it.
+  // the user's character with a clapperboard picture behind it (Marwan 2026-12-05: no empty screen without one)
+  const who = () => {
+    const pic = h('div', { class: 'dr-empty-who' }, h('span', { class: 'dr-empty-ic' }, icon('film', 34)));
+    void import('./actor').then((m) => { const a = m.actor('dr-empty-fig'); if (a) { pic.replaceChildren(h('span', { class: 'dr-empty-ic back' }, icon('film', 30)), a.el); } });
+    return pic;
+  };
   const empty = () => h('div', { class: 'empty empty-glow dr-empty' },
+    who(),
     h('p', { class: 'muted' }, t('dr.empty')),
     h('button', { class: 'primary brand-btn', onclick: () => void todaysAyah().then((d) => { location.hash = d ? `#/reel/${d.s}/${d.from}-${d.to}` : '#/'; }) },
       icon('sparkle', 18), t('dr.make')),

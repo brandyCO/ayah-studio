@@ -90,7 +90,12 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
     ...stripes,
     colN({ abs: [0, 0, null, 0], h: 10, bg: night ? '#ff2e2852' : '#ffe6cfac' }),
     colN({ abs: [null, null, 0, 0], w: W, h: sh }, img(roomK, W, sh)),
-    colN({ abs: [null, null, Math.round(sh * 0.15), x0], w: sitW, h: sitH, tap: tp.on(() => haptic(6)) }, tp.actor('rm-me', p.sit, sitW, sitH)));
+    colN({ abs: [null, null, Math.round(sh * 0.15), x0], w: sitW, h: sitH, tap: tp.on(() => haptic(6)) }, tp.actor('rm-me', p.sit, sitW, sitH)),
+    // A bare room: an invitation on the empty wall above the scene, the shop one tap away.
+    set <= 2 && Hs - sh > 90 ? row({ abs: [Math.max(16, Math.round((Hs - sh) / 2) - 34), 16, null, 16], gap: 12, al: 'c', p: [12, 12, 12, 14], r: 18, bg: '#f2fffff8', edge: [4, '#38000000'],
+      tap: tp.on(() => openPlace(undefined, repaint)), label: rt('rs.title') },
+      img(starK, 24), tx(rt('rs.title'), 16, '#ff3b2a16', { wt: 900, grow: 1 }),
+      colN({ p: [8, 14, 8, 14], r: 99, fit: true, bg: '#ff58cc02', edge: [3, '#ff3f9a00'] }, tx(rt('rs.shop'), 14, '#ffffffff', { wt: 900 }))) : null);
   // The dock: a tile per place (`.rm-slot-b`: cream, its piece, a + while empty), then Shop and the chips.
   const plusK = await drawn('rm-plus', () => { const e = document.createElement('b'); e.textContent = '+'; e.style.cssText = 'font:900 24px/1 var(--ui-round,system-ui);color:#b5875a'; return e; }, 24, 24);
   const slotBtns = await Promise.all(SLOTS.map(async (s) => colN({ k: s, w: 64, al: 'c', gap: 2, p: [6, 2, 5, 2], r: 16, bg: '#fffff8ec', edge: [4, '#38000000'],

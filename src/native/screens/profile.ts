@@ -4,7 +4,7 @@
 import { colN, row, safe, type N } from '../nativeUi';
 import '../../ui/friends.css';
 import { cssBox } from '../tokens';
-import { Taps, alpha, bar, card, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, type Built, type Look } from './base';
+import { Taps, alpha, bar, card, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, signInHero, type Built, type Look } from './base';
 import { SHOW, answerFriend, askFriend, followPlayer, myFlag, myShow, peekProfile, rankProfile, removeFriend, sendProfile, tierOf, unfollowPlayer, type Profile, type Row, type ShowKey } from '../../together/ranks';
 import { account } from '../../cloud/auth';
 import { BADGES, badgeStates } from '../../data/badges';
@@ -109,11 +109,7 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
   out.push(box({ k: 'main' }, ...main));
   // —— a guest: what an account adds (`.fr-connect`) ——
   if (o.guest && !account()) {
-    const [usK] = await Promise.all([iconArt('users', 22, '#adffffff')]);
-    const bb = cssBox('primary brand-btn');
-    out.push(box({ k: 'signin', al: 'c', gap: 8, p: [18, 16, 18, 16] }, img(usK, 22),
-      tx(t('me.profTitle'), 18, L.text, { wt: 900, ta: 'c' }), tx(t('me.profSub'), 14, L.muted, { wt: 500, ta: 'c' }),
-      colN({ ...bb, p: [12, 18, 12, 18], r: bb.r ?? 14, fit: true, al: 'c', tap: tp.on(signIn), label: t('acc.signInToSync') }, tx(t('acc.signInToSync'), 16, '#ffffffff', { wt: 900 }))));
+    out.push(await signInHero(tp, L, { k: 'signin', title: t('me.profTitle'), sub: t('me.profSub'), label: t('acc.signInToSync'), tap: tp.on(signIn), code: myFigureCode() }));
   }
   // —— the friend streak ——
   if (p.friend) {

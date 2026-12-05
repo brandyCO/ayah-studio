@@ -19,6 +19,10 @@ import { lastRead } from '../../ui/prefs';
 import { tabBar } from '../../ui/tabs';
 import { haptic } from '../../ui/dom';
 import { dir, errMsg, locale, surahMeaning, surahName, t } from '../../i18n';
+import { surahTheme } from '../../ui/surahTheme';
+import { searchExamples } from '../../ui/searchHello';
+import { myFigureCode } from '../../ui/actor';
+import { argb } from '../tokens';
 
 type Tab = 'surahs' | 'juz' | 'quarters';
 const TABS: Tab[] = ['surahs', 'juz', 'quarters'];
@@ -118,6 +122,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
         row({ ...srch, h: cssWH('search', ['screen', 'search-wrap'])[1] || undefined, ...(query || location.hash.startsWith('#/search') ? { bd: [srch.bd?.[0] ?? 1, '#ff12a594'] as [number, string] } : {}), gap: 8, p: [0, 6, 0, srch.p?.[3] ?? 14], minH: (srch.p?.[0] ?? 12) * 2 + Math.round(fieldZ * 1.4) + 2 * (srch.bd?.[0] ?? 2) },
           colN({ id: 'f:search', grow: 1, h: Math.round(fieldZ * 1.4) + 8 }),
           query ? row({ w: 36, h: 36, r: 18, jc: 'c', tap: tp.on(() => { haptic(6); setQuery(''); wantFocus = true; }), label: t('hist.clear') }, tx('✕', 15, L.muted, { wt: 900 })) : null)),
+      query.trim() || !location.hash.startsWith('#/search') ? null : colN({ p: [0, 16, 0, 16] }, await hello(tp, L, meta)),
       query.trim() ? null : colN({ p: [0, 16, 0, 16] }, recentBox(tp, L, ref)),
       query.trim() ? null : row({ ...cssB('tabs nav-tabs', ['screen']), p: [6, 16, 4, 16] }, ...TABS.map((k) => tabChip(L, t(`nav.${k}`), k === tab, tp.on(() => { haptic(6); tab = k; saveTab(k); firstAt = undefined; scr.paint(); })))));
 
@@ -160,15 +165,30 @@ export function mount(root: HTMLElement, at?: string): () => void {
     const cls = on ? 'tab on' : 'tab', W = ['screen', 'tabs nav-tabs'];
     return row({ ...cssB(cls, W), fit: true, tap, label }, cssT(label, cls, W, { ln: 1 }));
   }
-  function badge(_L: Look, s: string): N {
+  function badge(_L: Look, s: string, hue?: number): N {
     const W = ['screen', 'surah-list', 'surah-row'];
     const [w, h] = cssWH('surah-num', W);
-    return row({ ...cssB('surah-num', W), w, minH: h, al: 'c', jc: 'c' }, cssT(s, 'surah-num', W, { ln: 1 }));
+    // .surah-num.hued: the surah's own colour (surahTheme), white number, a 3 px edge in its deeper shade
+    const th = hue ? surahTheme(hue) : null, hb = th ? cssB('surah-num hued', W) : null;
+    return row({ ...cssB('surah-num', W), ...(th ? { bg: argb(th.c), edge: [hb?.edge?.[0] ?? 3, argb(th.e)] as [number, string] } : {}), w, minH: h, al: 'c', jc: 'c' },
+      cssT(s, th ? 'surah-num hued' : 'surah-num', W, { ln: 1, ...(th ? { c: '#ffffffff' } : {}) }));
+  }
+  /** .nav-hello: #/search before anything is typed: the character, what can be searched, four examples to tap */
+  async function hello(tp: Taps, L: Look, meta: SurahMeta[]): Promise<N> {
+    const W = ['screen', 'nav-recent', 'section: nav-hello'], C = [...W, 'nav-chips'], code = myFigureCode();
+    const pic = code ? tp.actor('hello', code, 96, 112)
+      : colN({ w: 96, h: 112, al: 'c', jc: 'c' }, colN({ w: 72, h: 72, r: 36, bg: mix('#ff12a594', L.card, 0.14), al: 'c', jc: 'c' }, img(await iconArt('search', 34, '#ff12a594'), 34)));
+    return colN({ ...cssB('nav-hello', ['screen', 'nav-recent']), al: 'c', gap: 6 },
+      pic,
+      cssT(t('search.helloT'), '<h2>', W, { ta: 'c', ln: 2 }),
+      cssT(t('search.helloP'), '<p> muted', W, { ta: 'c' }),
+      row({ ...cssB('nav-chips', W), wrap: true, jc: 'c', p: [8, 0, 0, 0] }, ...searchExamples(meta).map((x) => row({ ...cssB('chip', C), minH: cssWH('chip', C)[1] || undefined, fit: true, k: `ex:${x}`,
+        tap: tp.on(() => { haptic(6); setQuery(x); }), label: x }, cssT(x, 'chip', C, { ln: 1 })))));
   }
   function surahRow(tp: Taps, L: Look, s: SurahMeta): N {
     const W = ['screen', 'surah-list'], N2 = [...W, 'surah-row', 'surah-names'];
     return row({ ...cssB('surah-row', W), k: `s${s.n}`, minH: ROW_H, tap: tp.on(() => open(`#/s/${s.n}`)), label: s.en },
-      badge(L, String(s.n)),
+      badge(L, String(s.n), s.n),
       colN({ grow: 1, gap: 0 },
         row({ gap: 6 }, cssT(s.en, '<strong>', N2, { ln: 1 }), offline.has(s.n) ? offMark() : null),
         cssT(t('list.surahInfo', { tr: surahMeaning(s), n: s.ayahs }), '~ muted', N2, { ln: 2 })),
