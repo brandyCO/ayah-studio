@@ -296,7 +296,7 @@ export function mount(root: HTMLElement): () => void {
     if (!rows.length) {
       const trK = await iconArt('trophy', 40, '#ffffffff');
       out.push(colN({ k: 'g0', gap: 12, al: 'c', p: [24, 16, 24, 16], r: 22, edge: [5, alpha('#ffe0a020', 0.5)],
-        g: { a: 160, s: [[0, mix(L.card, '#ffffc533', 0.1)], [1, mix(L.card, '#ffffc533', 0.25)]] } },
+        g: { a: 160, s: [[0, mix(L.card, '#ffffc533', 0.9)], [1, mix(L.card, '#ffffc533', 0.75)]] } },
         colN({ w: 80, h: 80, r: 40, al: 'c', jc: 'c', g: { a: 160, s: [[0, '#ffffd36b'], [1, '#ffe8a020']] }, edge: [4, '#33000000'], anim: 'bob' }, img(trK, 40)),
         tx(rt('rk.empty'), 16, L.text, { wt: 700, ta: 'c', lh: 22 })));
     }
@@ -438,14 +438,14 @@ export function mount(root: HTMLElement): () => void {
     const live = box.filter((c) => !c.expired && !(c.over && c.claimed));
     const done = box.filter((c) => c.over && c.claimed).slice(0, 3);
     out.push(row({ gap: 8, al: 'c', k: 'chh' }, h2(rt('rk.chs')),
-      live.filter((c) => c.waiting).length < 3 ? chip(L, `＋ ${rt('rk.chNew')}`, tp.on(() => void newChallenge())) : null));
+      live.length && live.filter((c) => c.waiting).length < 3 ? chip(L, `＋ ${rt('rk.chNew')}`, tp.on(() => void newChallenge())) : null));
     if (!live.length) {
       // An empty challenge box is a showcase, not a grey line: you against a friend to come, crossed swords between.
       const bb = cssBox('primary brand-btn'), bt = cssText('primary brand-btn');
       const swK = await iconArt('swords', 22, '#ffffffff');
       out.push(colN({ k: 'ch0', gap: 12, al: 'c', p: [18, 16, 18, 16], r: 22, edge: [5, alpha(VIOLET, 0.35)],
-        g: { a: 160, s: [[0, mix(L.card, VIOLET, 0.08)], [1, mix(L.card, VIOLET, 0.2)]] } },
-        row({ gap: 14, al: 'c', jc: 'c' }, img(await avK(status ?? {}, 64), 64, 64),
+        g: { a: 160, s: [[0, mix(L.card, VIOLET, 0.92)], [1, mix(L.card, VIOLET, 0.8)]] } },
+        row({ gap: 14, al: 'c', jc: 'c', w: innerWidth - 64 }, img(await avK(status ?? {}, 64), 64, 64),
           colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', bg: VIOLET, edge: [3, '#40000000'], anim: 'pulse' }, img(swK, 22)),
           colN({ w: 64, h: 64, r: 32, al: 'c', jc: 'c', bg: alpha(L.text, 0.08), bd: [2, alpha(VIOLET, 0.4)] }, tx('?', 28, VIOLET, { wt: 900 }))),
         tx(rt('rk.chNone'), 15, L.text, { wt: 600, ta: 'c', lh: 22 }),
