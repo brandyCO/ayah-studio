@@ -148,8 +148,15 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
     ['reels', String(st.reels), t('me.reels'), false, String],
   ];
   const shown = all.filter(([k, , , core]) => core || !zero(k));
-  const tiles = shown.map(([k, n, label, , show, sub]) => colN({ k: `st:${k}`, grow: 1, gap: 2, p: [12, 10, 12, 10], r: 16, bg: L.soft, bd: [1.5, L.line] },
-    row({ gap: 6 }, tx(n, 22, L.text, { wt: 900 }), vs(k, show)), tx(label, 12, L.muted, { wt: 700 }), sub ? tx(sub, 11, L.muted, { wt: 600, ln: 1 }) : null));
+  // Each number its own colour and picture (Duolingo's stat tiles): an icon, the number large, what it counts.
+  const SC: Partial<Record<keyof Stats, [string, string]>> = { light: ['star', '#ffe9a514'], pages: ['book', '#ff12a594'], ayat: ['sparkle', '#ff6c5ce7'], listen: ['listen', '#ff2f7fd6'],
+    surahs: ['library', '#ff12a594'], juz: ['bookmark', '#ffd98a00'], memorised: ['sprout', '#ff4caf2a'], dhikr: ['beads', '#ffff6b4a'], reels: ['film', '#ffe8590c'] };
+  const tiles = await Promise.all(shown.map(async ([k, n, label, , show, sub]) => {
+    const [ic, c] = SC[k] ?? ['star', L.accent];
+    return row({ k: `st:${k}`, grow: 1, gap: 10, p: [12, 10, 12, 10], r: 16, bg: L.card, bd: [2, mix(c, L.card, 0.25)], edge: [4, mix(c, L.card, 0.3)] },
+      colN({ w: 32, h: 32, r: 10, al: 'c', jc: 'c', bg: mix(c, L.card, 0.16) }, img(await iconArt(ic, 20, c), 20)),
+      colN({ grow: 1, gap: 0 }, row({ gap: 6 }, tx(n, 20, L.text, { wt: 900, ln: 1 }), vs(k, show)), tx(label, 12, L.muted, { wt: 700, ln: 1 }), sub ? tx(sub, 11, L.muted, { wt: 600, ln: 1 }) : null));
+  }));
   const grid: N[] = [];
   for (let i = 0; i < tiles.length; i += 2) grid.push(row({ gap: 8, k: `tr${i}` }, tiles[i], tiles[i + 1] ?? colN({ grow: 1 })));
   const tab = (p: Period, label: string) => colN({ grow: 1, h: 38, al: 'c', jc: 'c', r: 12, tap: tp.on(() => { if (period === p) return; haptic(); period = p; scr?.paint(); }),
@@ -172,13 +179,22 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
     chip(L, t('cel.claim'), tapB(b), true))));
   const famRows = await Promise.all([...fams.values()].filter((l) => l.some((b) => b.earned || b.have > 0)).map(async (list) => {
     const next = list.find((b) => !b.earned);
-    const pics = await Promise.all(list.filter((b) => b.earned || b === next).map(async (b) => colN({ tap: tapB(b), fit: true, op: b.earned ? 1 : 0.85 }, img(await badgePic(b, 48), 48, 48))));
+    const got = list.filter((b) => b.earned);
+    const hero = next ?? got[got.length - 1];
+    const pics = await Promise.all(got.map(async (b) => colN({ tap: tapB(b), fit: true }, img(await badgePic(b, 36), 36, 36))));
+    const p = next ? Math.min(1, next.have / next.def.need) : 1;
+    // Duolingo's achievement row: the badge to win next large, its name and tier, a chunky bar with the count inside,
+    // the ones already won small beside it.
     return card(L, { k: `fam:${list[0].def.fam}`, gap: 8 },
-      row({ gap: 8 }, tx(badgeName(list[list.length - 1].def).replace(/\s*·.*$/, ''), 15, L.text, { wt: 900, grow: 1 }),
-        tx(next ? tierName(next.def.step) : '✓', 12, L.muted, { wt: 800 })),
-      row({ gap: 6, wrap: true }, ...pics),
-      next ? row({ gap: 8 }, colN({ grow: 1 }, bar(L, next.have / next.def.need, L.accent, 8)),
-        tx(`${next.have.toLocaleString()} / ${next.def.need.toLocaleString()}`, 12, L.muted, { wt: 800 })) : null);
+      row({ gap: 14, al: 'c' },
+        colN({ tap: tapB(hero), w: 72, h: 72, al: 'c', jc: 'c', op: hero.earned ? 1 : 0.9 }, img(await badgePic(hero, 72), 72, 72)),
+        colN({ grow: 1, gap: 6 },
+          row({ gap: 8 }, tx(badgeName(list[list.length - 1].def).replace(/\s*·.*$/, ''), 16, L.text, { wt: 900, grow: 1, ln: 2 }),
+            row({ p: [2, 8, 2, 8], r: 99, fit: true, bg: next ? alpha(L.text, 0.07) : '#ff2f9e44' }, tx(next ? tierName(next.def.step) : '✓', 11, next ? L.muted : '#ffffffff', { wt: 900 }))),
+          row({ h: 18, r: 9, bg: mix('#fff59f00', L.card, 0.2), clip: true, al: 's' },
+            p > 0 ? colN({ h: 18, r: 9, g: { a: 180, s: [[0, '#ffffc53d'], [1, '#fff59f00']] }, pw: Math.max(0.06, p) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
+            row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(next ? `${next.have.toLocaleString()} / ${next.def.need.toLocaleString()}` : '✓', 12, p >= 0.5 ? '#ffffffff' : L.muted, { wt: 900 }))),
+          pics.length ? row({ gap: 4, wrap: true }, ...pics) : null)));
   }));
   return { top: await back(tp, L, mpt('mp.stats')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
     ...claimRows,
@@ -207,19 +223,25 @@ function goldenShelf(tp: Taps, L: Look): N {
     total += read;
     const n = b - a + 1, hgt = 84 * (0.84 + ((j * 37) % 5) * 0.04);
     const [c0, c1] = SPINE[j % 3];
+    // A leather spine in its colour with gold bands and a medallion; read pages rise up it in gold. Unread ones stay
+    // in their leather, dimmer, so the case is always full.
+    const band = read ? '#ffffd76a' : '#80d9a520';
     return colN({ k: `bk${j}`, grow: 1, h: Math.round(hgt), r: [4, 4, 2, 2], clip: true, jc: 'e', al: 'c', label: fe('gs.book', { j, n: read, of: n }),
-      ...(read ? { g: { a: 90, s: [[0, c0], [1, c1]] } } : { bg: '#26000000', bd: [1.5, '#2bffffff'] }),
+      g: { a: 90, s: [[0, c0], [0.5, c1], [1, c0]] }, op: read ? 1 : 0.72, edge: [2, '#59000000'],
       tap: tp.on(() => { haptic(6); void import('../../ui/tabs').then((m) => m.goMushaf(`page:${first || a}`)); }) },
       read ? colN({ abs: [null, 0, 0, 0], h: Math.round(hgt * read / n), g: { a: 90, s: [[0, '#ffb8860b'], [0.4, '#ffffd76a'], [0.6, '#fff2b632'], [1, '#ffa87a0a']] } }) : null,
-      colN({ abs: [null, 0, 5, 0], al: 'c' }, tx(String(j), 10, read ? '#ffffffff' : '#73ffffff', { wt: 900 })));
+      colN({ abs: [7, 2, null, 2], h: 2, bg: band }), colN({ abs: [11, 2, null, 2], h: 1.5, bg: band }),
+      row({ abs: [Math.round(hgt * 0.36), 0, null, 0], jc: 'c' }, colN({ w: 7, h: 7, r: 3.5, bg: band })),
+      colN({ abs: [null, 2, 20, 2], h: 1.5, bg: band }),
+      colN({ abs: [null, 0, 5, 0], al: 'c' }, tx(String(j), 10, read ? '#ffffffff' : '#d9ffe7b8', { wt: 900 })));
   };
   const shelfRow = (from: number) => colN({ gap: 0 },
     row({ gap: 3, al: 'e', h: 88, p: [0, 6, 0, 6] }, ...Array.from({ length: 15 }, (_, i) => book(from + i))),
-    colN({ h: 8, bg: '#ff7a5233', r: 2 }));
+    colN({ h: 10, r: 3, g: { a: 180, s: [[0, '#ffa0703f'], [1, '#ff7a5233']] }, edge: [4, '#ff4a2f1b'] }));
   const rows = [shelfRow(1), shelfRow(16)];
   return card(L, { k: 'shelf', gap: 10 },
     row({ gap: 8 }, tx(fe('gs.title'), 17, L.text, { wt: 900, grow: 1 }), tx(`${total} / 604`, 15, '#ffb8860b', { wt: 900 })),
-    colN({ gap: 10, p: [10, 8, 10, 8], r: 14, g: { a: 180, s: [[0, '#ff5b3a22'], [1, '#ff4a2f1b']] } }, ...rows),
+    colN({ gap: 14, p: [14, 10, 12, 10], r: 16, g: { a: 180, s: [[0, '#ff3a2414'], [0.5, '#ff5b3a22'], [1, '#ff3a2414']] }, bd: [5, '#ff7a5233'], edge: [5, '#ff2a190d'] }, ...rows),
     tx(total >= 604 ? fe('gs.done') : fe('gs.sub'), 12, L.muted, { wt: 600 }));
 }
 
