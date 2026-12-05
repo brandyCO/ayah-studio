@@ -24,6 +24,8 @@ import { recentPages } from '../../data/history';
 import { loadMeta, type SurahMeta } from '../../data/quran';
 import { PRAYERS, locatePrayer, prayerDay, prayerSettings } from '../../data/prayer';
 import { surahName, t, uiRef, type Key } from '../../i18n';
+import { myFigureCode } from '../../ui/actor';
+import { svgArt } from './base';
 
 const parse = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 let shownMonth = 0;
@@ -105,20 +107,37 @@ async function levelPage(tp: Taps, L: Look): Promise<Built> {
   steps.sort((a, b) => a.level - b.level);
   const next = steps.filter((x) => x.level > pr.level).slice(0, 4);
   const got = steps.filter((x) => x.level <= pr.level).slice(-2).reverse();
-  const one = async (x: Step, done: boolean) => row({ k: `s:${x.level}:${x.label}`, gap: 12, p: [12, 12, 12, 12], r: 16, bg: done ? alpha(L.accent, 0.1) : L.card, bd: [1.5, done ? L.accent : L.line] },
-    img(await x.pic(), 40, 40),
-    colN({ grow: 1 }, tx(x.label, 14, L.text, { wt: 900 }), tx(levelLabel(x.level), 12, L.muted, { wt: 700 })),
-    tx(done ? mpt('mp.lvGot') : `${nf.format(Math.max(0, levelStart(x.level) - xp))} XP`, 13, done ? L.accent : L.muted, { wt: 900 }));
+  // The road ahead: a disc per level on a line down the side, the prize on a card beside it (won ones ticked in green).
+  const VI = '#ff6c5ce7';
+  const one = async (x: Step, done: boolean, i: number, n: number) => row({ k: `s:${x.level}:${x.label}`, gap: 12, al: 'x' },
+    colN({ w: 48, al: 'c', jc: 'c' },
+      i > 0 ? colN({ abs: [-14, 22, null, 22], h: 40, bg: done ? '#ff58cc02' : mix(VI, L.card, 0.3) }) : null,
+      i < n - 1 ? colN({ abs: [null, 22, -14, 22], h: 40, bg: done ? '#ff58cc02' : mix(VI, L.card, 0.3) }) : null,
+      colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', p: [0, 0, 0, 0], bg: done ? '#ff58cc02' : VI, edge: [4, done ? '#ff3f9a00' : '#ff4a3cb8'], self: 'c' } as Partial<N>,
+        tx(done ? '✓' : String(x.level), done ? 20 : 17, '#ffffffff', { wt: 900 }))),
+    row({ grow: 1, gap: 12, p: [12, 12, 12, 12], r: 18, bg: done ? mix('#ff58cc02', L.card, 0.1) : L.card, bd: [2, done ? mix('#ff58cc02', L.card, 0.45) : L.line], edge: [4, done ? mix('#ff58cc02', L.card, 0.5) : L.line] },
+      img(await x.pic(), 40, 40),
+      colN({ grow: 1 }, tx(x.label, 15, L.text, { wt: 900, ln: 2 }), tx(levelLabel(x.level), 12, L.muted, { wt: 700 })),
+      row({ p: [4, 10, 4, 10], r: 99, fit: true, bg: done ? '#ff58cc02' : mix(VI, L.card, 0.12) },
+        tx(done ? mpt('mp.lvGot') : `${nf.format(Math.max(0, levelStart(x.level) - xp))} XP`, 12, done ? '#ffffffff' : VI, { wt: 900 }))));
+  const code = myFigureCode();
+  const rays = await svgArt('lv-rays', Array.from({ length: 16 }, (_, i) => `<path d="M150 150 L${150 + 220 * Math.cos((i * 22.5 - 4) * Math.PI / 180)} ${150 + 220 * Math.sin((i * 22.5 - 4) * Math.PI / 180)} L${150 + 220 * Math.cos((i * 22.5 + 4) * Math.PI / 180)} ${150 + 220 * Math.sin((i * 22.5 + 4) * Math.PI / 180)}Z" fill="currentColor"/>`).join(''), 300, 300, '#24ffffff', '0 0 300 300');
+  const W = Math.max(200, Math.min(innerWidth, 720) - 64);
+  const road = [...next.map((x) => [x, false] as const), ...got.map((x) => [x, true] as const)];
   return { top: await back(tp, L, mpt('mp.level')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
-    colN({ k: 'hero', al: 'c', gap: 6, p: [20, 16, 20, 16], r: 24, g: { a: 160, s: [[0, '#ff8e7cf5'], [1, '#ff5a46d6']] }, edge: [5, '#ff3f2fa8'] },
-      tx(String(pr.level), 56, '#ffffffff', { wt: 900 }),
-      tx(levelLabel(pr.level), 18, '#ffffffff', { wt: 900 }),
-      tx(mpt('mp.lvXp', { n: nf.format(xp) }), 13, '#e6ffffff', { wt: 700 }),
-      row({ w: Math.max(200, innerWidth - 64), h: 12, r: 6, bg: '#40ffffff', clip: true, al: 's' }, pr.p > 0 ? colN({ h: 12, r: 6, bg: '#ffffc83d', pw: Math.max(0.04, pr.p) }) : null),
-      tx(pr.level >= MAX_LEVEL ? mpt('mp.lvMax') : mpt('mp.lvNext', { n: nf.format(pr.need), level: levelLabel(pr.level + 1) }), 13, '#ffffffff', { wt: 800, ta: 'c' })),
-    next.length ? tx(mpt('mp.lvUnlocks'), 17, L.text, { wt: 900 }) : null,
-    ...await Promise.all(next.map((x) => one(x, false))),
-    ...await Promise.all(got.map((x) => one(x, true))),
+    colN({ k: 'hero', gap: 10, p: [18, 16, 18, 16], r: 24, g: { a: 160, s: [[0, '#ff8e7cf5'], [1, '#ff5a46d6']] }, edge: [5, '#ff3f2fa8'], clip: true },
+      row({ abs: [-120, 0, null, 0], jc: 'c' }, img(rays, 300, 300)),
+      row({ gap: 14, al: 'e' },
+        code ? colN({ w: 96, h: 120 }, tp.actor('lv-me', code, 96, 120)) : null,
+        colN({ grow: 1, gap: 2, al: code ? 's' : 'c' },
+          tx(String(pr.level), 64, '#ffffffff', { wt: 900, lh: 66 }),
+          tx(levelLabel(pr.level), 18, '#ffffffff', { wt: 900 }),
+          tx(mpt('mp.lvXp', { n: nf.format(xp) }), 13, '#e6ffffff', { wt: 800 }))),
+      row({ w: W, h: 20, r: 10, bg: '#40ffffff', clip: true, al: 's' },
+        pr.p > 0 ? colN({ h: 20, r: 10, g: { a: 180, s: [[0, '#ffffe08a'], [1, '#ffffc83d']] }, pw: Math.max(0.05, pr.p) }, colN({ abs: [3, 8, null, 8], h: 4, r: 2, bg: '#73ffffff' })) : null,
+        row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(pr.level >= MAX_LEVEL ? mpt('mp.lvMax') : mpt('mp.lvNext', { n: nf.format(pr.need), level: levelLabel(pr.level + 1) }), 12, '#ff3a2a78', { wt: 900, ln: 1 })))),
+    next.length ? tx(mpt('mp.lvUnlocks'), 18, L.text, { wt: 900 }) : null,
+    colN({ gap: 14 }, ...await Promise.all(road.map(([x, d], i) => one(x, d, i, road.length)))),
     tx(mpt('mp.lvHow'), 12, L.muted, { wt: 600 }),
     chip(L, mpt('mp.lvRanks'), tp.on(() => { location.hash = '#/ranks'; }))) };
 }
