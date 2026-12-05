@@ -15,7 +15,6 @@ import {
 import { h, toast } from './dom';
 import { kitOn } from '../native';
 import { surahName, t } from '../i18n';
-import { kitOn } from '../native';
 
 function sheet(cls: string, ...content: (Node | string | false)[]) {
   const d = h('dialog', { class: `sheet bottom ${cls}` }, ...content);
