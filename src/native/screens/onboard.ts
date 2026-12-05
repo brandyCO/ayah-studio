@@ -138,13 +138,15 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     // dark: a radial glow of the accent from the top (radial-gradient(120% 70% at 50% 0%, accent 22%, bg 62%))
     const sky = obg.g?.s ?? (L.dark ? [[0, mix(accent, L.bg, 0.22)], [(0.7 * 0.62 * H) / Math.max(H, 1200), L.bg], [1, L.bg]] as [number, string][] : undefined);
     // The pinned part is solid so the list passes under it; in dark it carries the sky's glow down to where it ends.
-    let topLook: Partial<N> = { bg: pageBg };
-    if (sky && !obg.g) {
-      const estH = sf.t + 60 + ch + 20, ys = sky[1][0] * Math.max(H, 1200), k = Math.min(1, estH / Math.max(1, ys));
-      topLook = { g: { a: 180, s: [[0, sky[0][1]], [1, mix(sky[1][1], sky[0][1], k)]] } };
+    // Pinned, the list scrolls under the top: the sky's start is drawn in the top, fading to the colour the rest of the
+    // page holds (the sky behind a scrolling list would slide away from it).
+    let topLook: Partial<N> = { bg: pageBg }, rest = pageBg;
+    if (sky) {
+      rest = sky.length > 2 ? sky[Math.floor(sky.length / 2)][1] : sky[sky.length - 1][1];
+      topLook = { g: { a: 180, s: [[0, sky[0][1]], [1, rest]] } };
     }
     const topAll = pinned ? colN(topLook, top, colN({ p: [0, 16, 6, 16] }, talk)) : top;
-    return { top: topAll, body, dock, bg: obg.bg ?? L.bg, sky, slide: moved ? s ?? 1 : undefined, glide: moved ? 460 : 0 };
+    return { top: topAll, body, dock: pinned ? { ...dock, bg: rest } : dock, bg: pinned ? rest : obg.bg ?? L.bg, sky: pinned ? undefined : sky, slide: moved ? s ?? 1 : undefined, glide: moved ? 460 : 0 };
   }, ['theme-changed', 'language-changed']);
   return { paint: () => scr.paint(), gone: () => scr.gone(), actor: (id: string) => scr.actor(id) };
 }
@@ -159,7 +161,7 @@ function hifzForm(tp: Taps, L: { text: string; muted: string; card: string; line
   const CH = [...F, 'hg-chips'];
   const chip = (on: boolean, label: string, f: () => void): N => {
     const C = `button:chip${on ? ' on' : ''}`, cb = cssBox(C, CH), ct0 = cssText(C, CH), cz = cssSize(C, CH);
-    return row({ ...cb, minH: cz.minH || undefined, fit: true, al: 'c', jc: 'c', tap: tp.on(() => { haptic(8); f(); changed(); }), label },
+    return row({ p: cb.p, r: cb.r, bg: cb.bg, bd: cb.bd, edge: cb.edge, minH: cz.minH || undefined, fit: true, al: 'c', tap: tp.on(() => { haptic(8); f(); changed(); }), label },
       tx(label, ct0.z ?? 14, ct0.c ?? L.text, { wt: ct0.wt }));
   };
   const k = m.kind();

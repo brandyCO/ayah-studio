@@ -510,8 +510,8 @@ function frame(ctx: CanvasRenderingContext2D, W: number, H: number, P: Palette, 
 // ── Theme colours (owner request 2026-11-30): the card takes the user's Theme colours. Emerald keeps its night green
 // and gold light; every other theme its own night, with light, the Prophet's words and the frame in its brightest
 // colour lifted towards white. Triples (r, g, b) so each use picks its own alpha. ──
-type RGB = [number, number, number];
-type Palette = { bg: string; bg2: string; lit: RGB; cream: RGB; matn: RGB; glow: RGB; soft: RGB; ink: RGB };
+export type RGB = [number, number, number];
+export type Palette = { bg: string; bg2: string; lit: RGB; cream: RGB; matn: RGB; glow: RGB; soft: RGB; ink: RGB };
 const hex = (x: string): RGB => { const n = parseInt(x.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const toward = (c: RGB, t: number): RGB => c.map((v) => Math.round(v + (255 - v) * t)) as RGB;
 function hsl(h: number, s: number, l: number): string {
@@ -520,7 +520,7 @@ function hsl(h: number, s: number, l: number): string {
   return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 const rgbA = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-function palette(): Palette {
+export function palette(): Palette {
   const x = themeById(themeId());
   if (x.id === DEFAULT_THEME) {
     return { bg: '#0b1712', bg2: '#0e2219', lit: [255, 224, 160], cream: [255, 236, 190], matn: [255, 231, 176],
