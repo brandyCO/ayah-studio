@@ -5,6 +5,7 @@ import { FLAG } from './courseModel';
 import './course.css';
 import { isTopic } from '../data/courses';
 import { ct } from '../i18n/course';
+import { t } from '../i18n';
 import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
 import { vDom, type Opt } from './courseCards';
 import { h } from './dom';
@@ -35,7 +36,21 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   const foot = h('footer', { class: 'cl-foot' });
   const comboEl = h('div', { class: 'cl-combo', 'aria-live': 'polite' });
   root.append(top, stage, comboEl, foot);
-  let cheersSeen = 0, cardEl: HTMLElement | null = null, sheetShown = false, outShown = false;
+  let cheersSeen = 0, cardEl: HTMLElement | null = null, sheetShown = false, outShown = false, endShown = false;
+  // Lesson complete (Duolingo's end screen): the user's own character cheering, the title, three tiles, Continue.
+  function showEnd() {
+    endShown = true;
+    top.hidden = true;
+    const e = run.end!;
+    const me = h('div', { class: 'cl-end-me' });
+    const tile = (cls: string, head: string, v: string) => h('div', { class: `cl-tile ${cls}` }, h('b', {}, head), h('span', {}, v));
+    stage.replaceChildren(h('section', { class: `cl-end${e.pass ? '' : ' fail'}` }, me,
+      h('h2', { class: 'cl-end-t' }, e.title), h('p', { class: 'cl-end-s' }, e.sub),
+      h('div', { class: 'cl-tiles' }, tile('xp', ct('c.xp'), `+${e.xp}`), tile('time', t('morning.time'), e.time),
+        tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`))));
+    foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', onclick: () => run.endGo() }, ct('c.continue')));
+    void import('./actor').then(({ actor }) => { const a = actor('cl-end-a'); if (a) { me.append(a.el); if (e.pass) setTimeout(() => a.cheer(2400), 250); } });
+  }
 
   const optBtn = (o: Opt, cls: string, onclick?: () => void) => h('button', {
     class: `cl-opt${o.ar ? ' ar' : ''}${cls ? ` ${cls}` : ''}`, type: 'button', lang: o.ar ? 'ar' : undefined, dir: o.ar ? 'rtl' : undefined,
@@ -44,6 +59,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   function draw() {
     bar.style.transform = `scaleX(${run.progress})`;
     if (run.done) { stage.replaceChildren(); foot.replaceChildren(); return; }
+    if (run.end) { if (!endShown) showEnd(); return; }
     if (run.out) {
       if (!outShown) { stage.replaceChildren(lampsOut({ resume: () => run.resume(), back: true })); foot.replaceChildren(); outShown = true; }
       return;
@@ -87,7 +103,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     if (run.sheet) {
       const s = run.sheet;
       const sheet = h('div', { class: `cl-sheet ${s.ok ? 'good' : 'bad'}`, role: 'status' },
-        h('div', { class: 'cl-sheet-t' }, h('strong', {}, s.title),
+        h('div', { class: 'cl-sheet-t' }, h('span', { class: 'cl-sheet-i', 'aria-hidden': 'true' }, s.ok ? '✓' : '✕'), h('strong', {}, s.title),
           h('button', { class: 'cl-flag', type: 'button', onclick: () => run.report() }, flagIcon(), ct('c.report'))),
         s.answer ? h('p', { class: `cl-ans${s.answer.ar ? ' ar' : ''}`, lang: s.answer.ar ? 'ar' : undefined, dir: s.answer.ar ? 'rtl' : undefined }, s.answer.label) : '',
         h('button', { class: `cl-btn ${s.ok ? 'go' : 'bad'}`, type: 'button', onclick: () => run.next() }, ct('c.next')));

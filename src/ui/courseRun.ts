@@ -181,6 +181,11 @@ export class LessonRun {
   /** a combo to cheer (3, 5, 10, 15), with a count that changes each time so a screen can play it once */
   cheer = 0; cheers = 0;
   out = false; done = false;
+  /** The Lesson complete screen (Duolingo's): shown before the reward moment, left with `endGo()`. */
+  end: LessonEnd | null = null;
+  private endDone: (() => void) | null = null;
+  endGo() { const f = this.endDone; this.endDone = null; f?.(); }
+  private showEnd(e: LessonEnd) { this.end = e; this.emit(); return new Promise<void>((r) => { this.endDone = r; }); }
   /** 1 when the card just changed (a screen slides it in) */
   fresh = true;
   constructor(readonly p: Prep, private readonly changed: () => void, readonly back: () => void = () => { location.hash = '#/learn'; }) {
@@ -275,13 +280,15 @@ export class LessonRun {
   quit() { this.back(); }
 
   private async finish() {
-    if (this.done) return;
-    this.done = true; this.emit();
+    if (this.done || this.end) return;
     const { c, unitId, test, which, map, units, u, step } = this.p;
     const ms = Date.now() - this.started;
     const acc = this.asked ? Math.round((this.right / this.asked) * 100) : 100;
     if (test) {
       const pass = this.mistakes <= 3;
+      await this.showEnd({ title: ct(pass ? 'c.testPass' : 'c.testFail'), sub: u.t ?? ct('c.checkpoint'), xp: pass ? 15 : 0, acc, time: spentLabel(ms), flawless: this.mistakes === 0, pass });
+      this.done = true; this.emit();
+      if (!pass) { this.back(); return; }
       if (pass) {
         if (which === 'unlock') addRound(c, `open-${unitId}`, 1);
         else if (which === 'cp') addRound(c, `cp${map.levels.findIndex((l) => l.units.some((x) => x.id === unitId))}`, 1);
@@ -293,16 +300,14 @@ export class LessonRun {
         }
         addLesson();
       }
-      await celebrate({ kind: pass ? 'star' : 'lantern', kicker: ct(pass ? 'c.testPass' : 'c.testFail'), title: u.t ?? ct('c.checkpoint'), sub: '', stats: [{ text: `${ct('c.accuracy')} ${acc}%` }] }, null, pass ? 20 : 0);
+      await celebrate({ kind: 'star', kicker: ct('c.testPass'), title: u.t ?? ct('c.checkpoint'), sub: '', stats: [] }, null, 20);
       this.back();
       return;
     }
     const flawless = this.mistakes === 0;
-    const stats: MomentStat[] = [
-      { text: `+${15 + (flawless ? 10 : 0)} ${ct('c.xp')}` },
-      { text: flawless ? ct('c.perfect') : `${ct('c.accuracy')} ${acc}%`, icon: flawless ? 'flawless' : undefined },
-      { text: spentLabel(ms), icon: 'time' },
-    ];
+    const stats: MomentStat[] = [{ text: `+${15 + (flawless ? 10 : 0)} ${ct('c.xp')}` }]; // the rest is on the Lesson complete screen
+    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp: 15 + (flawless ? 10 : 0), acc, time: spentLabel(ms), flawless, pass: true });
+    this.done = true; this.emit();
     addRound(c, unitId, step + 1);
     addLesson();
     if (flawless) addFlawless();
@@ -312,6 +317,7 @@ export class LessonRun {
     this.back();
   }
 }
+export interface LessonEnd { title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean }
 export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {

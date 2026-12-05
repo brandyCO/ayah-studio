@@ -92,7 +92,7 @@ export function mount(root: HTMLElement): () => void {
       const bb = cssBox('primary brand-btn');
       return { top, body: pad([meCard(L, { k: 'out', al: 'c', gap: 10 },
         await podiumN(tp, sr.slice(0, 3), xK, true),
-        colN({ gap: 6, self: 's' }, ...await Promise.all(sr.slice(3).map(async (r, i) => ({ ...await rowN(tp, L, r, i + 3, xK, '', false, false, true), tap: undefined, bg: L.card, bd: [1, L.line] as [number, string], op: i ? 0.25 : 0.75 })))),
+        colN({ gap: 6, self: 's' }, ...await Promise.all(sr.slice(3).map(async (r, i) => ({ ...await rowN(tp, L, r, i + 3, xK, '', false, false, true), tap: undefined, bg: L.card, bd: [1, L.line] as [number, string] })))),
         tx(rt('rk.outTitle'), cssText('h2').z ?? 22, L.text, { wt: 900, ta: 'c' }),
         tx(rt('rk.outLine'), 15, L.muted, { wt: 500, ta: 'c' }),
         colN({ ...bb, p: [12, 18, 12, 18], r: bb.r ?? 14, fit: true, al: 'c', tap: tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), label: rt('rk.signIn') },
@@ -293,7 +293,13 @@ export function mount(root: HTMLElement): () => void {
     if (sub === 'boards') { out.push(...(boards ? await boardsKids(tp, L, boards) : skel(L, 3))); return out; }
     const rows = global;
     if (!rows) { out.push(...skel(L, 8)); return out; }
-    if (!rows.length) out.push(tx(rt('rk.empty'), 15, L.muted, { wt: 400 }));
+    if (!rows.length) {
+      const trK = await iconArt('trophy', 40, '#ffffffff');
+      out.push(colN({ k: 'g0', gap: 12, al: 'c', p: [24, 16, 24, 16], r: 22, edge: [5, alpha('#ffe0a020', 0.5)],
+        g: { a: 160, s: [[0, mix(L.card, '#ffffc533', 0.9)], [1, mix(L.card, '#ffffc533', 0.75)]] } },
+        colN({ w: 80, h: 80, r: 40, al: 'c', jc: 'c', g: { a: 160, s: [[0, '#ffffd36b'], [1, '#ffe8a020']] }, edge: [4, '#33000000'], anim: 'bob' }, img(trK, 40)),
+        tx(rt('rk.empty'), 16, L.text, { wt: 700, ta: 'c', lh: 22 })));
+    }
     else out.push(await listN(tp, L, rows, xK, metric));
     const s = status;
     if (s && metric === 'all' && !rows.some((r) => r.me)) {
@@ -432,8 +438,20 @@ export function mount(root: HTMLElement): () => void {
     const live = box.filter((c) => !c.expired && !(c.over && c.claimed));
     const done = box.filter((c) => c.over && c.claimed).slice(0, 3);
     out.push(row({ gap: 8, al: 'c', k: 'chh' }, h2(rt('rk.chs')),
-      live.filter((c) => c.waiting).length < 3 ? chip(L, `＋ ${rt('rk.chNew')}`, tp.on(() => void newChallenge())) : null));
-    if (!live.length) out.push(tx(rt('rk.chNone'), tok('fs-xs', 'n') || 14, L.muted, { wt: 400, lh: 22 }));
+      live.length && live.filter((c) => c.waiting).length < 3 ? chip(L, `＋ ${rt('rk.chNew')}`, tp.on(() => void newChallenge())) : null));
+    if (!live.length) {
+      // An empty challenge box is a showcase, not a grey line: you against a friend to come, crossed swords between.
+      const bb = cssBox('primary brand-btn'), bt = cssText('primary brand-btn');
+      const swK = await iconArt('swords', 22, '#ffffffff');
+      out.push(colN({ k: 'ch0', gap: 12, al: 'c', p: [18, 16, 18, 16], r: 22, edge: [5, alpha(VIOLET, 0.35)],
+        g: { a: 160, s: [[0, mix(L.card, VIOLET, 0.92)], [1, mix(L.card, VIOLET, 0.8)]] } },
+        row({ gap: 14, al: 'c', jc: 'c', w: innerWidth - 64 }, img(await avK(status ?? {}, 64), 64, 64),
+          colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', bg: VIOLET, edge: [3, '#40000000'], anim: 'pulse' }, img(swK, 22)),
+          colN({ w: 64, h: 64, r: 32, al: 'c', jc: 'c', bg: alpha(L.text, 0.08), bd: [2, alpha(VIOLET, 0.4)] }, tx('?', 28, VIOLET, { wt: 900 }))),
+        tx(rt('rk.chNone'), 15, L.text, { wt: 600, ta: 'c', lh: 22 }),
+        row({ ...bb, fit: true, gap: 6, al: 'c', p: [12, 20, 12, 20], r: bb.r ?? 14, tap: tp.on(() => void newChallenge()) },
+          tx(`＋ ${rt('rk.chNew')}`, bt.z ?? 15, bt.c ?? '#ffffffff', { wt: 900 }))));
+    }
     for (const c of live) {
       if (c.waiting) {
         const bb = cssBox('primary brand-btn'), bt = cssText('primary brand-btn');

@@ -15,7 +15,7 @@ import { tabBar } from './tabs';
 
 const PENDING = 'pendingPact';
 
-async function share(code: string) {
+export async function share(code: string) {
   const url = pactLink(code);
   const text = akt('bp.shareText');
   try {
