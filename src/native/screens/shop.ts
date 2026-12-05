@@ -115,11 +115,11 @@ export function openShopNative(c: ShopCtx) {
     const short = st === 'buy' && (w.price ?? 0) > wallet();
     const line = st === 'own' ? alpha('#ff2f9e44', 0.55) : alpha(rc, 0.45);
     const rib = row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc }, tx(sht(`sh.r.${w.rar}` as ShopKey).toUpperCase(), 10, '#ffffffff', { wt: 900, ls: 0.5 }));
-    const art = img(pic(w.id, w.art, wide ? 80 : 84), wide ? 80 : 84) ?? colN({ w: 84, h: 84 });
+    const art = img(pic(w.id, w.art, 84), 84) ?? colN({ w: 84, h: 84 });
     const foot = colN({ op: short ? 0.65 : 1, al: 'c' }, footOf(L, w, starK, lockK));
     const base = { r: 18, bd: [2, line] as [number, string], edge: [5, line] as [number, string], tap: tp.on(() => openWare(w)), label: w.name, k: w.id };
     if (wide) return row({ ...base, grow: 1, p: [10, 14, 10, 8], gap: 12, al: 'c', g: { a: 90, s: [[0, r2], [0.34, r2], [0.34, L.card], [1, L.card]] }, bg: L.card },
-      colN({ w: 96, al: 'c' }, art), colN({ grow: 1, gap: 4, al: 's' }, rib, tx(w.name, 17, L.text, { wt: 800, ln: 2 })), { ...foot, grow: 0, fit: true });
+      colN({ w: 96, al: 'c', p: [14, 0, 0, 0] }, art), colN({ grow: 1, gap: 4, al: 's' }, rib, tx(w.name, 17, L.text, { wt: 800, ln: 2 })), { ...foot, grow: 0, fit: true });
     return colN({ ...base, grow: 1, p: [8, 6, 8, 6], gap: 4, al: 'c', g: { a: 180, s: [[0, r2], [0.62, r2], [0.62, L.card], [1, L.card]] }, bg: L.card },
       { ...rib, abs: [6, null, null, 6] },
       colN({ p: [14, 0, 0, 0] }, art),
@@ -164,7 +164,7 @@ export function openShopNative(c: ShopCtx) {
       head(`✦ ${sht('sh.limTitle')}`, '', pill(sht('sh.weekEnds', { t: timeLeft(left) }), true)),
       row({ gap: 14 }, img(pic(lim.id, lim.art, 104), 104) ?? colN({ w: 104, h: 104 }),
         colN({ grow: 1, gap: 4 }, tx(lim.name, 18.4, '#ffffffff', { wt: 900 }), tx(lim.state() === 'own' ? `✓ ${sht('sh.owned')}` : sht('sh.limSub'), 13, '#e6ffffff'),
-          lim.state() === 'own' ? null : row({ gap: 4, fit: true, p: [3, 10, 3, 6], r: 99, bg: '#fffff3cf' }, img(starK, 16), tx(num(lim.price ?? 0), 13, '#ff6a4600', { wt: 900 }))))));
+          lim.state() === 'own' ? null : row({ gap: 4, p: [3, 10, 3, 6], r: 99, bg: '#fffff3cf' }, img(starK, 16), tx(num(lim.price ?? 0), 13, '#ff6a4600', { wt: 900 }))))));
     const deals = all.filter((w) => w.was);
     if (deals.length) {
       const mid = new Date(); mid.setHours(24, 0, 0, 0);
@@ -219,11 +219,11 @@ export function openShopNative(c: ShopCtx) {
           colN({ w: 40, h: 40 })),
         row({ gap: 12, al: 'e' },
           colN({ w: 112, h: 150, al: 'c', jc: 'e' }, code ? tp.actor('sh-me', code, 104, 150) : colN({ w: 70, h: 70, r: 35, bg: '#88ffe39a' })),
-          colN({ grow: 1, gap: 6, p: [0, 0, 8, 0] },
+          colN({ grow: 1, gap: 6, p: [0, 0, 8, 0], al: 's' },
             tx(sht('sh.purse').toUpperCase(), 13, '#ffffe7b8', { wt: 800, ls: 0.5 }),
             purse,
             earnOpen ? tx(sht('sh.earned', { d: num(lightOn(dayKey())), w: num(stats('week').light), a: num(stats('all').light) }), 13, '#ffffe7b8') : null))));
-    const cats = row({ wrap: true, gap: 8, p: [10, 16, 10, 16], bg: L.bg }, ...CATS.map((k) => {
+    const cats = row({ id: 'hs:sh-cats', hs: true, gap: 8, p: [10, 16, 10, 16], bg: L.bg } as Partial<N>, ...CATS.map((k) => {
       const on = k === tab;
       return row({ p: [7, 14, 7, 14], r: 99, fit: true, bg: on ? '#fffff3cf' : L.card, bd: [2, on ? '#ffc98a00' : L.line], edge: [4, on ? '#ffc98a00' : L.line],
         tap: tp.on(() => { if (tab === k) return; haptic(6); tab = k; scr.paint(); }), label: sht(`sh.c.${k}` as ShopKey) },
@@ -233,8 +233,14 @@ export function openShopNative(c: ShopCtx) {
       lamp ? tx(`${rt(`rk.lamp${lamp}` as RankKey)} · ${nextLamp === null ? sht('sh.lampTop') : sht('sh.lampNext', { n: num(nextLamp) })}`, 13, L.muted, { ta: 'c', wt: 800 }) : null,
       o.giftTo ? row({ gap: 6, p: [6, 10, 6, 10], r: 12, bg: L.card, bd: [1.5, L.line] }, img(giftK, 18), tx(sht('sh.giftMode', { name: o.giftTo.name }), 13, L.text, { wt: 900 })) : null,
     ];
-    const kids: N[] = tab === 'featured' ? [colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))]
-      : [colN({ gap: 2 }, tx(sht(`sh.c.${tab}` as ShopKey), 20, L.text, { wt: 900 }), tx(sht(SUB[tab]), 13.5, L.muted)), grid(tp, L, by(tab), starK, lockK, tab === 'power' ? 1 : 3)];
+    // As the web's one long shop: Featured, then every section in turn; a category starts the list at its section
+    // (the web scrolls there).
+    const secs = (CATS.filter((k) => k !== 'featured') as Sec[]);
+    const from = tab === 'featured' ? 0 : Math.max(0, secs.indexOf(tab as Sec));
+    const kids: N[] = [
+      ...(tab === 'featured' ? [colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))] : []),
+      ...secs.slice(from).flatMap((sec) => { const l = by(sec); return l.length ? [colN({ gap: 2, p: [10, 0, 0, 0], k: `sec-${sec}` }, tx(sht(`sh.c.${sec}` as ShopKey), 20, L.text, { wt: 900 }), tx(sht(SUB[sec]), 13.5, L.muted)), grid(tp, L, l, starK, lockK, sec === 'power' ? 1 : 3)] : []; }),
+    ];
     const body = colN({ gap: 0 }, stall, cats,
       colN({ p: [4, 16, 40, 16], gap: 14 }, ...lines.filter(Boolean) as N[], ...kids, tx(sht('sh.note'), 12, L.muted, { ta: 'c' })));
     return { body, bg: L.bg };
