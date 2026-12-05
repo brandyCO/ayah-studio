@@ -310,3 +310,26 @@ export function openStickersNative(code: string) {
     })();
   });
 }
+
+// ---------- one line of text (the web's small input sheets: a board's name, its goal) ----------
+
+/** A page with a line of explanation, one field and its button (plus an optional second action), as the web's
+ *  `sheet(title, sub, input, chips)`. `go` / `alt` return true when the page can close. */
+export function askTextNative(o: { title: string; sub: string; hint?: string; value?: string; max: number; num?: boolean;
+  go: string; onGo: (v: string) => Promise<boolean>; alt?: { label: string; run: () => Promise<boolean> } }) {
+  haptic(6);
+  let v = o.value ?? '', first = true;
+  const pg = overlay('ask', async (tp, L, close) => {
+    const run = (f: () => Promise<boolean>) => tp.on(async () => { try { if (await f()) close(); } catch (e) { toast(errMsg(e)); } });
+    const body = colN({ p: [4, 16, 120, 16], gap: 14 },
+      tx(o.sub, 14, L.muted, { wt: 500 }),
+      box(L, 'f:ask', 50),
+      row({ gap: 8, al: 'c' }, colN({ grow: 1 }, bigBtn(L, o.go, run(() => o.onGo(v.trim())))),
+        o.alt ? chip(L, o.alt.label, run(o.alt.run)) : null));
+    const focus = first;
+    first = false;
+    return { top: await head(tp, L, o.title, close), body,
+      fields: [{ id: 'f:ask', ...fieldStyle(L), hint: o.hint, num: o.num, enter: 'done', focus, value: focus ? v : undefined }] };
+  }, { onField: (_f, s) => { v = s.slice(0, o.max); } });
+  return pg;
+}
