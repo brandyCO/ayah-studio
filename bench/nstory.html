@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native story check</title>
+<link rel="stylesheet" href="/src/styles.css">
+<body><div id="app"></div>
+<script type="module">
+// The comeback welcome and the waking dawn as the phone plays them (moment.ts → momentSim.ts): /bench/nstory.html?k=cb|dw
+const q = new URLSearchParams(location.search);
+const { installMomentSim } = await import('/src/native/momentSim.ts'); installMomentSim();
+(await import('/src/ui/theme.ts')).applyTheme();
+await import('./nmirror.ts'); await new Promise((r) => setTimeout(r, 1200));
+const S = await import('/src/native/moments/storyScene.ts');
+if (q.get('k') === 'dw') S.playDawnScene({ kicker: 'Good morning', ar: 'الحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ', en: 'All praise is for Allah who gave us life after having taken it from us and unto Him is the resurrection.', ref: 'Source: Al-Bukhari', say: "Say the waking du'a", later: 'Later', onSay() { window.__said = 1; } });
+else S.playComebackScene({ name: 'Marwan', kicker: 'Welcome back', title: "It's so good to see you, Marwan", body: 'Everything you built is still here.', kept: [{ label: '✦ 1,240 Light', kind: 'light' }, { label: '12 badges', kind: 'badge' }, { label: 'Level 7', kind: 'level' }], go: 'Read one page', goSub: "It lights today's flame", later: 'Later', figure: null, onGo() { window.__go = 1; } });
+</script></body>
