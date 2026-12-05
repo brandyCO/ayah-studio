@@ -155,7 +155,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     const btn = colN({ w: size, h: size, r: size / 2, sh: bb.sh, bd: met ? [1, L.accent] : [1, L.line], jc: 'c', al: 'c', gap: 6, tap: tp.on(tapCount), label: t('tb.count') },
       colN({ abs: [0, 0, 0, 0] }, img(faceK, size)),
       colN({ abs: [0, 0, 0, 0] }, img(ringK, size)),
-      colN({ k: `n:${n === goal ? 'met' : 'c'}`, anim: n === goal ? 'pulse' : undefined }, tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, f: numT.f, ta: 'c', ...halo })),
+      colN({ k: n === goal ? 'n:met' : `n:${id}:${n}`, anim: n === goal ? 'pulse' : 'pop' }, tx(String(n), Math.min(numT.z || 84, W * 0.18), numT.c ?? L.text, { wt: numT.wt, f: numT.f, ta: 'c', ...halo })),
       tx(met ? t('tb.done', { n: goal }) : t('tb.of', { n: goal }), ofT.z!, ofT.c ?? L.muted, { wt: ofT.wt, f: ofT.f, ta: 'c', ...halo }));
     const TP = [...TB, 'tb-top'], ib = cssSize('button:icon-btn', TP), ibB = cssBox('button:icon-btn', TP), h2 = cssText('h2:', TP);
     const und = cssBox('button:chip', [...TP, 'tb-acts']), undT = cssText('button:chip', [...TP, 'tb-acts']);

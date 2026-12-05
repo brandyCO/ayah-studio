@@ -436,6 +436,16 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     an.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
                     rl.add(an, forKey: "anim")
                 }
+            } else if a == "pop", let k = n.k {
+                // A one-off pop when this key first shows (a count going up): 1 → 1.08 → 1 over .25 s.
+                if !NativeUiPlugin.pops.contains(k) {
+                    if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
+                    NativeUiPlugin.pops.insert(k)
+                    let an = CAKeyframeAnimation(keyPath: "transform.scale")
+                    an.values = [1, 1.08, 1]; an.keyTimes = [0, 0.5, 1]; an.duration = 0.25
+                    an.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    rl.add(an, forKey: "anim")
+                }
             } else if a == "pulse" {
                 let an = CAKeyframeAnimation(keyPath: "transform.scale")
                 an.values = [1, 1.04, 1, 0.96, 1]; an.keyTimes = [0, 0.25, 0.5, 0.75, 1]; an.duration = 2.2; an.repeatCount = .infinity
@@ -614,6 +624,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     static weak var current: NativeUiPlugin?
     static var arts: [String: CGImage] = [:]
     static var fills: [String: CGFloat] = [:]
+    static var pops: Set<String> = []
 
     final class Surf {
         let sid: String; let root = UIView(); var sv: UIScrollView?
