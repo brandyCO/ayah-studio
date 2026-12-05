@@ -19,6 +19,7 @@ import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, se
 import { courseOpts, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
+import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
 
@@ -270,6 +271,8 @@ export class LessonRun {
   out = false; done = false;
   /** The Lesson complete screen (Duolingo's): shown before the reward moment, left with `endGo()`. */
   end: LessonEnd | null = null;
+  /** the cast member keeping the learner company this lesson */
+  cast: CastId = 'huda';
   private endDone: (() => void) | null = null;
   endGo() { const f = this.endDone; this.endDone = null; f?.(); }
   private showEnd(e: LessonEnd) { this.end = e; this.emit(); return new Promise<void>((r) => { this.endDone = r; }); }
@@ -286,6 +289,8 @@ export class LessonRun {
   constructor(readonly p: Prep, private readonly changed: () => void, readonly back: () => void = () => { location.hash = '#/learn'; }) {
     this.cards = p.cards.slice();
     // Duolingo's start: the character greets and says how long it is (a test starts straight away).
+    const cast = castFor(p.unitId);
+    this.cast = cast;
     if (!p.test && !p.mode) {
       // The lesson card (Duolingo's): its goal, its length and its XP, then the character's line.
       const qs = p.cards.filter((c) => c.k !== 'read' && !c.hook && c.use === undefined).length;
@@ -294,6 +299,7 @@ export class LessonRun {
       this.cards.unshift({ k: 'read', key: 'start', item: -1, view: [{ t: 'kicker', s: unitTitle(p.u, p.units.indexOf(p.u)) },
         { t: 'lead', s: fresh ? ct('c.goalNew', { n: fresh, m: qs }) : ct('c.goalReview', { m: qs }) },
         { t: 'small', s: `${ct('c.aboutMin', { n: mins })} · +15 ${ct('c.xp')}` },
+        { t: 'cast', id: cast, name: castName(cast), s: castHi(cast) },
         { t: 'coach', s: ct('c.startLine', { n: qs }) }] });
     }
     const rs = p.resume;
@@ -412,7 +418,7 @@ export class LessonRun {
       setWeak(c, unitId, card.item, true);
       if (!this.missed.has(card)) {
         // it comes back once at the end, after the character says so (the first time)
-        if (!this.missed.size && !this.p.test && this.p.mode !== 'legend') this.cards.push({ k: 'read', key: 'review', item: -1, view: [{ t: 'coach', s: ct('c.reviewLine') }] });
+        if (!this.missed.size && !this.p.test && this.p.mode !== 'legend') this.cards.push({ k: 'read', key: 'review', item: -1, view: [{ t: 'cast', id: this.cast, name: castName(this.cast), s: ct('c.reviewLine') }] });
         this.missed.add(card); this.cards.push(card);
       }
       if (!this.lampless) dimLamp();

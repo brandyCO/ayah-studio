@@ -23,7 +23,7 @@ export const arText = (s: string, quran: boolean, z: number, c: string, o: Parti
 
 /** `hadith`: Arabic not marked as Quran is a hadith's (the interface's Arabic face). `fold`: which folds are open
  *  (keyed by their place) and how one is opened / closed. */
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
@@ -41,6 +41,13 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'lead': return cx(v.s, 'p:cc-lead', CL, th.text, { ta: 's' });
       case 'kicker': return cx(v.s.toUpperCase(), 'p:cc-kicker', CL, KICK);
       case 'coach': return coachN(v.s, o.coach ?? '', th);
+      case 'cast': {
+        const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
+        return row({ gap: 10, al: 'e', k: `cast${v.id}` },
+          colN({ grow: 1, gap: 4 }, tx(v.name.toUpperCase(), 13, '#ffce82ff', { wt: 900, ls: 1 }),
+            colN({ p: [12, 14, 12, 14], r: 16, bd: [2, th.line], bg: th.card, ...b }, txt(v.s, { z: 17, wt: 800, f: 'ui', lh: 23, ...k, c: k.c ?? th.text }))),
+          o.cast ? artN(o.cast, 64, 72, { k: 'castart' }) : null);
+      }
       case 'ar': {
         const k = cssText(`span:cc-ar${v.size ? ` cc-ar-${v.size}` : ' cc-ar-block'}`, CL), q = !!v.quran || (!hadith && v.size !== 'huge');
         const sc = arScale(), z = Math.round((k.z || 24) * sc), lh = k.lh && q ? Math.round(k.lh * sc) : Math.round(z * (q ? 2 : 1.7));

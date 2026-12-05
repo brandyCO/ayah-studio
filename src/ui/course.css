@@ -224,6 +224,9 @@
 .cl-coach-me svg { width: 64px; height: 72px; }
 .cl-bubble { flex: 1; margin: 0; padding: 12px 14px; border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); border-radius: 16px; background: var(--card); font-size: 19px; font-weight: 900; line-height: 1.35; }
 .cl-coach.cheer .cl-coach-me { animation: cl-hop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.cl-cast { justify-content: flex-end; margin-top: 10px; }
+.cl-cast-say { flex: 1; display: grid; gap: 4px; }
+.cl-cast-name { font: 900 .8rem var(--ui-round); color: #ce82ff; letter-spacing: .06em; text-transform: uppercase; }
 @keyframes cl-hop { 40% { transform: translateY(-10px); } }
 .cl-tiles .cl-tile { animation: cl-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 .cl-tiles .cl-tile:nth-child(2) { animation-delay: .12s; } .cl-tiles .cl-tile:nth-child(3) { animation-delay: .24s; }

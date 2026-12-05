@@ -13,6 +13,7 @@ export type V =
   | { t: 'kicker'; s: string }
   | { t: 'lead'; s: string }                        // a card's headline (a hadith's promise, in the source's words)
   | { t: 'coach'; s: string }                       // the user's own character saying a line (a speech bubble)
+  | { t: 'cast'; id: string; name: string; s: string } // one of the lesson cast (courseCast.ts) saying a line, name above
   | { t: 'ar'; s: string; size?: 'block' | 'mid' | 'big' | 'huge'; quran?: boolean; gl?: (string | null)[] } // Arabic as written (never cut); gl: a meaning per word (split at spaces), tapped to show
   | { t: 'tr'; s: string; dir?: string; sm?: boolean } // sm: a meaning under the Arabic (smaller, muted)
   | { t: 'gloss'; s: string }
@@ -92,6 +93,7 @@ export function vDom(vs: V[]): HTMLElement {
       case 'kicker': return h('p', { class: 'cc-kicker' }, v.s);
       case 'lead': return h('p', { class: 'cc-lead' }, v.s);
       case 'coach': return coachEl(v.s, false);
+      case 'cast': return castEl(v.id, v.name, v.s);
       case 'ar': {
         const el = h('span', { class: `cc-ar${v.size ? ` cc-ar-${v.size}` : ''}${v.quran ? ' q' : ''}`, lang: 'ar', dir: 'rtl' });
         const tl = (n: Node) => courseOpts().translit ? h('span', { class: 'cc-arw' }, n, h('small', { class: 'cc-tl', dir: 'ltr' }, translit(v.s))) : n;
@@ -130,6 +132,15 @@ export function coachEl(text: string, cheer: boolean): HTMLElement {
     me.innerHTML = figureSvg(f ?? DEFAULT, { still: true, cheer });
   });
   return h('div', { class: `cl-coach${cheer ? ' cheer' : ''}` }, me, h('p', { class: 'cl-bubble' }, text));
+}
+/** One of the lesson cast saying a line: the character on the other side from the learner's, its name over the bubble. */
+export function castEl(id: string, name: string, text: string): HTMLElement {
+  const me = h('span', { class: 'cl-coach-me', 'aria-hidden': 'true' });
+  void Promise.all([import('./figure'), import('./courseCast')]).then(([{ figureSvg }, { CAST_FIG }]) => {
+    const f = CAST_FIG[id as keyof typeof CAST_FIG];
+    if (f) me.innerHTML = figureSvg(f, { still: true });
+  });
+  return h('div', { class: 'cl-coach cl-cast' }, h('div', { class: 'cl-cast-say' }, h('b', { class: 'cl-cast-name' }, name), h('p', { class: 'cl-bubble' }, text)), me);
 }
 /** A word's meaning in a small bubble under it (one at a time); the word is met from then on. */
 function wordTip(b: HTMLElement, w: string, g: string) {

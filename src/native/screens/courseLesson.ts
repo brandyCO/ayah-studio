@@ -10,6 +10,7 @@ import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
 import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
 import { pieceText, type Card, type Opt } from '../../ui/courseCards';
+import { CAST_FIG, type CastId } from '../../ui/courseCast';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
@@ -141,7 +142,8 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const kids: N[] = [];
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
   const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k) };
-  if (card.k === 'read') kids.push(...viewNodes(card.view, taps, th, hadith, { coach, ...wordO }));
+  const cast = card.k === 'read' && card.view.some((v) => v.t === 'cast') ? await castArt(r.cast) : undefined;
+  if (card.k === 'read') kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, ...wordO }));
   else {
     kids.push(colN({ p: [6, 0, 0, 0] }, coachN(card.prompt, coach, th)));
     if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
@@ -212,6 +214,15 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   return { top, body, dock, bg: th.bg };
 }
 
+/** A lesson cast member for its speech bubble (still). */
+function castArt(id: CastId): Promise<string> {
+  return drawn(`cl-cast:${id}`, () => {
+    const d = document.createElement('div'); d.style.cssText = 'width:64px;height:72px';
+    d.innerHTML = figureSvg(CAST_FIG[id], { still: true });
+    const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', '64'); g?.setAttribute('height', '72');
+    return d;
+  }, 64, 72);
+}
 /** The user's character for the speech bubble (still; arms up after a right answer). */
 function coachArt(cheer: boolean): Promise<string> {
   let code: string | null = null;
