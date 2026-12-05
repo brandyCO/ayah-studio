@@ -6,6 +6,8 @@ import '../../ui/learnPath.css';
 import '../../ui/course.css';
 import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
 import { Taps, alpha, drawn, iconArt, iconBtn, mix, surface, svgArt, tx, img, type Built, type Look } from './base';
+import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
+import { whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
 import { nt } from '../../i18n/notifs';
 import { flame, flameTier } from '../../ui/flame';
@@ -15,7 +17,7 @@ import { stats, streak } from '../../data/journey';
 import { wallet } from '../../data/garden';
 import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
-import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseGroups, courseIcon, courseName, goLesson, openPathChest, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
+import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, goLesson, openPathChest, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
 import { lampArt } from '../../ui/learnLamps';
@@ -62,17 +64,17 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
     tail === 'streak' && sk.days ? drawn(`lp-fl:${flameTier(sk.days, sk.litToday)}`, () => flame(flameTier(sk.days, sk.litToday), 20, true), 20, 20) : Promise.resolve(''),
     tail === 'bell' ? iconArt('bell', 22, n ? L.text : alpha(L.text, 0.7)) : Promise.resolve('')]);
   const cap = innerWidth * 0.28; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
-  const starK = ltC ? await drawn('lt-star:17', () => { const e = star(); e.style.width = e.style.height = '17px'; return e; }, 17, 17) : '';
+  const starK = ltC ? await drawn('lt-star:20', () => { const e = star(); e.style.width = e.style.height = '20px'; return e; }, 20, 20) : '';
   return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', g: bar.g, bg: bar.g ? undefined : alpha(L.bg, 0.92) },
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
       row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)),
       tx(courseName(c), pt.z!, pt.c ?? L.text, { wt: pt.wt, ln: 1, ...capW(courseName(c), pt.z!, pt.wt ?? 800, cap) }), img(caretK, 14)),
-    ...extra.map((e) => pill({ tap: e.tap, label: e.label }, ...(e.kids ?? []))),
+    ...extra.map((e) => pill({ tap: e.tap, label: e.label, ...(e.bd ? { bd: e.bd } : {}) }, ...(e.kids ?? []))),
     row({ grow: 1 }),
     pill({ ...lampB, tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
       img(lampK, 16, 20), tx(`${lamps().n}/${LAMPS}`, lampT.z!, lampT.c ?? L.text, { wt: lampT.wt })),
     ltC ? row({ gap: 5, al: 'c', fit: true, ...ltC, tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(lt0) },
-      img(starK, 17), tx(lt0.toLocaleString(), ltT.z!, ltT.c ?? L.text, { wt: ltT.wt })) : null,
+      img(starK, 20), tx(lt0.toLocaleString(), ltT.z!, ltT.c ?? L.text, { wt: ltT.wt })) : null,
     flK ? row({ gap: 2, al: 'c', fit: true, tap: tp.on(() => { haptic(); location.hash = '#/me/streak'; }), label: String(sk.days) },
       img(flK, 20), tx(String(sk.days), skT.z ?? 16, skT.c ?? '#fff07c1e', { wt: skT.wt ?? 900 })) : null,
     bellK ? iconBtn(bellK, tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n) : null);
@@ -103,7 +105,10 @@ export function mount(root: HTMLElement): () => void {
       if (known && !known.some((x) => x.id === c)) { setCourse('memorise'); location.hash = '#/learn'; }
     }
     if (!map && !failed) map = await courseMap(c).catch(() => { failed = true; return null; });
-    const top = await topRow(tp, L, c, isTopic(c) || c !== 'memorise' ? [await topPill(tp, 'list', G.list, ct('c.topics'), () => { location.hash = `#/learn/c/${c}/topics`; }, ct('c.topics'))] : []);
+    const tip = courseTip();
+    hi = { tip, unit: false, level: false };
+    const tPill = await topPill(tp, 'list', G.list, ct('c.topics'), () => { location.hash = `#/learn/c/${c}/topics`; }, ct('c.topics'));
+    const top = await topRow(tp, L, c, isTopic(c) || c !== 'memorise' ? [tip === 'topics' ? { ...tPill, bd: [3, GOLD_HI] } as N : tPill] : []);
     if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
     const act = (a: Act) => {
@@ -115,14 +120,29 @@ export function mount(root: HTMLElement): () => void {
     for (const it of m.items) kids.push(await itemNode(it, tp, L, c, map, act, () => { earlier += 6; scr.paint(); }, (lv) => {
       haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint();
     }));
-    const sceneK = await drawn(`lpscene:${L.dark}:${innerWidth}`, () => { const e = scenery(); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px`; return e; }, innerWidth, innerHeight);
+    const sceneK = await drawn(`lpscene:hills:${L.dark}:${innerWidth}`, () => { const e = scenery(false); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px`; return e; }, innerWidth, innerHeight);
     const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 },
-      sceneK ? colN({ abs: [-6 - 70, null, null, -16], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight),
+      sceneK ? colN({ abs: [-6 - 70, null, null, 0], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight),
         // the web's mask (#000 72% → transparent): the hills fade into the sky behind instead of ending in an edge
         colN({ abs: [innerHeight * 0.72, null, null, 0], w: innerWidth, h: innerHeight * 0.28 + 1, g: { a: 180, s: [[0, alpha(skyAt(L, 0.86), 0)], [1, skyAt(L, 1)]] } })) : null, ...kids);
     // The dock: a question (jump here / open early), or Continue to the step to do now.
     let dock: N | undefined;
-    if (ask) {
+    if (tip && !ask) {
+      // First visit: the character explains each part once (courseModel.ts TIPS); the part spoken of is outlined.
+      const own = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
+      const fig = parse(own) ?? DEFAULT, code = parse(own) ? own! : encode(DEFAULT);
+      const me = fig ? await drawn(`cp-tip:${code}`, () => {
+        const d = document.createElement('div'); d.style.cssText = 'width:74px;height:86px';
+        d.innerHTML = figureSvg(fig, { still: true });
+        const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', '74'); g?.setAttribute('height', '86');
+        return d;
+      }, 74, 86) : '';
+      dock = row({ p: [10, 16, 16, 16], gap: 10, al: 'e', k: `tip${tip}` },
+        me ? colN({ w: 74, h: 86, anim: 'bob' }, img(me, 74, 86)) : null,
+        colN({ grow: 1, bg: L.card, r: 18, bd: [2, L.line], edge: [4, L.line], p: [12, 14, 12, 14], gap: 10 },
+          tx(tipText(tip), 15, L.text, { wt: 700, lh: 21, f: 'ui' }),
+          chunky(ct('c.continue'), tp.on(() => { tipNext(tip); }), GREEN[0], GREEN[1], WHITE, { minH: 44 })));
+    } else if (ask) {
       const q = ask;
       dock = colN({ p: [18, 16, 16, 16], gap: 12, bg: L.card, r: [24, 24, 0, 0], edge: [0, L.line], bd: [1.5, L.line] },
         tx(ct('c.jump'), 20, L.text, { wt: 900 }), tx(q.sub, 15, L.muted, { lh: 21 }),
@@ -142,9 +162,15 @@ export function mount(root: HTMLElement): () => void {
     if (first) {
       first = false;
       at = startAt(body, top);
+      // The picker and Topics open at once (Marwan 2026-12-05, "as fast as Duolingo"): their code, list and icons
+      // made ready while the path rests.
+      whenQuiet(() => {
+        void import('./courseLists').catch(() => {});
+        void courseGroups().then((gs) => gs.flatMap((g) => g.rows).forEach((r) => void svgArt(`course:${r.id}:w`, r.icon, 26, 26, WHITE))).catch(() => {});
+      }, 600);
     }
     return { top, body, dock, dockB: tabRoom(), sky: sky(L), bg: L.bg, at };
-  }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look']);
+  }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look', 'course-kept', 'course-tip']);
   return () => scr.gone();
 }
 
@@ -167,6 +193,9 @@ export function startAt(body: N, top: N): number | undefined {
 }
 
 const LW = ['screen learn lp cp'];
+/** The first-visit tip shown now, and whether its part was outlined yet (the first unit card / level card only). */
+let hi: { tip: string | null; unit: boolean; level: boolean } = { tip: null, unit: false, level: false };
+const GOLD_HI = '#ffffc800';
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 
 async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (lv: number) => void): Promise<N> {
@@ -178,12 +207,11 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
     const cls = `cp-level${it.locked ? ' locked' : ''}`, P = [...LW, 'lp-list'];
     const lB = cssBox(cls, P), lT = cssText('b:', [...P, cls]), lZ = cssSize(cls, P);
     const jB = cssBox('button:cp-jump', [...P, cls]), jT = cssText('button:cp-jump', [...P, cls]);
-    const dB = cssBox('button:cp-down', [...P, cls]), dC = cssIcon([...P, cls, 'button:cp-down']);
-    return colN({ p: [lZ.mt, 0, parseFloat(cssVal(cls, P, 'margin-bottom')) || 0, 0], k: `lv${it.lv}` }, row({ gap: lZ.gap || 8, al: 'c', ...lB },
+    const hiL = hi.tip === 'level' && !hi.level; if (hiL) hi.level = true;
+    return colN({ p: [lZ.mt, 0, parseFloat(cssVal(cls, P, 'margin-bottom')) || 0, 0], k: `lv${it.lv}` }, row({ gap: lZ.gap || 8, al: 'c', ...lB, ...(hiL ? { bd: [3, GOLD_HI] } : {}) },
       tx(it.title, lT.z!, lT.c ?? L.text, { wt: lT.wt, grow: 1 }),
       it.locked ? row({ fit: true, ...jB, tap: tp.on(() => jump(it.lv)), label: ct('c.jump') }, tx(ct('c.jump'), jT.z!, jT.c!, { wt: jT.wt })) : null,
-      it.download ? row({ fit: true, jc: 'c', al: 'c', ...dB, tap: tp.on(() => void keepLevel(c, map, it.lv).then((n) => toast(n ? ct('c.downloaded') : ct('c.offline')))), label: ct('c.download') },
-        img(await svgArt(`cdown:${dC}`, G.down, 18, 18, dC || L.text), 18)) : null));
+      it.download ? await downPill(tp, c, map, it.lv) : null));
   }
   const hue = it.k === 'gate' ? 'amber' : it.hue, U = unitOf(hue), S = [...U, 'lp-steps'];
   const steps: N[] = [];
@@ -196,7 +224,8 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT), sT = cssText('lp-banner-sub', BT), barB = cssBox('lp-banner-bar', BT);
   const gB = cssBox('button:cp-guide', B), gT = cssText('button:cp-guide', B);
   const bookK = await svgArt(`book:${gT.c}`, G.book, 18, 18, gT.c ?? WHITE);
-  const banner = row({ ...bb, minH: bz.minH || 112, gap: bz.gap || 10, al: 'c', clip: true, k: `b${it.u.id}` },
+  const hiU = hi.tip === 'unit' && !hi.unit; if (hiU) hi.unit = true;
+  const banner = row({ ...bb, ...(hiU ? { bd: [3, GOLD_HI] } : {}), minH: bz.minH || 112, gap: bz.gap || 10, al: 'c', clip: true, k: `b${it.u.id}` },
     colN({ grow: 1, gap: 2 },
       tx(it.kicker, kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }),
       tx(it.title, hT.z!, hT.c ?? WHITE, { wt: hT.wt, lh: hT.lh }),
@@ -284,6 +313,8 @@ export function mountPicker(root: HTMLElement): () => void {
       tx(ct('c.pick'), 22, L.text, { wt: 900, grow: 1 }));
     const kids: N[] = [];
     const gT = cssText('h3:gb-h', ['cp-list']);
+    // Every course's icon drawn at once (one after another, the first open waited ~0.3 s for them)
+    await Promise.all(groups.flatMap((g) => g.rows).map((r) => svgArt(`course:${r.id}:w`, r.icon, 26, 26, WHITE)));
     for (const g of groups) {
       if (g.title) kids.push(colN({ p: [8, 4, 0, 4] }, tx(g.title, gT.z!, gT.c ?? L.muted, { wt: gT.wt, ls: gT.ls })));
       for (const r of g.rows) {
@@ -303,4 +334,15 @@ export function mountPicker(root: HTMLElement): () => void {
     return { top, body: colN({ p: [8, 16, 150, 16], gap: cssSize('cp-list').gap || 8 }, ...kids) } satisfies Built;
   }, ['journey-changed', 'sync-arrived', 'theme-changed']);
   return () => scr.gone();
+}
+
+/** A level's Download pill (the web's .cp-down): white icon + word on blue, "…" while it downloads, a green tick once kept. */
+async function downPill(tp: Taps, c: CourseId, map: CourseMap, lv: number): Promise<N> {
+  const P = [...LW, 'lp-list', 'cp-level'], st = levelKept(c, lv);
+  const B = cssBox(`button:cp-down${st ? ` ${st}` : ''}`, P), T = cssText(`button:cp-down${st ? ` ${st}` : ''}`, P);
+  const ink = T.c ?? WHITE;
+  const ic = await svgArt(`cdl:${st ?? ''}:${ink}`, st === 'done' ? TICK : G.down, 18, 18, ink);
+  return row({ fit: true, gap: 6, al: 'c', minH: 36, ...B, op: st === 'busy' ? 0.7 : undefined,
+    tap: st ? undefined : tp.on(() => downloadLevel(c, map, lv)), label: st === 'done' ? ct('c.downloaded') : ct('c.download') },
+    img(ic, 18), st === 'done' ? null : tx(st === 'busy' ? '…' : t('fav.download').toUpperCase(), T.z ?? 14, ink, { wt: 900, ls: 0.4 }));
 }

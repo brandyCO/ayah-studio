@@ -409,6 +409,9 @@ export interface Played {
 }
 
 let nextScene = 1;
+/** Scenes on screen now. */
+let playing = 0;
+export const momentsPlaying = () => playing;
 /** Plays a scene; `on` gets its events. Resolves once the phone has it (rejects when it cannot: play the web one). */
 export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Played> {
   // Left the screen while its pictures were being made (a tab switch, back): it is not played over the new screen.
@@ -423,6 +426,10 @@ export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Play
     on(e);
   });
   try { await call('play', { id, scene: JSON.stringify(s.data) }); } catch (e) { handlers.delete(id); throw e; }
+  // While it plays, the screens' own characters (on the Stage, above every screen) step off (base.ts `kit-moment`):
+  // one stood at the bottom of the chest moment, the Goals screen's, under the moment's own (Marwan 2026-12-05).
+  playing++; window.dispatchEvent(new CustomEvent('kit-moment', { detail: playing }));
+  void isGone.then(() => { playing = Math.max(0, playing - 1); window.dispatchEvent(new CustomEvent('kit-moment', { detail: playing })); });
   let ended = false;
   return {
     cue(n, def) { if (!ended) void call('cue', { id, n, ...(def ? { def: JSON.stringify(def) } : {}) }).catch(() => {}); },

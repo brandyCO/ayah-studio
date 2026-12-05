@@ -60,8 +60,9 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
   const look = roomLook();
   const set = SLOTS.filter((s) => look[s]).length;
   const dockH = 10 + 78 + 4 + 10 + 48 + 12 + (probe.cups ? 26 : 0);
-  const Hs = Math.max(260, Math.round(innerHeight - safe().t - 56 - dockH - safe().b));
-  const sh = Math.round(Math.min(Hs, W * 0.8)), sceneW = Math.round(sh * 1.6);
+  // While decorating, the room fits above the low sheet, so the piece tried on is seen in place.
+  const Hs = decorating ? Math.max(200, Math.round(innerHeight * 0.5 - safe().t - 56)) : Math.max(260, Math.round(innerHeight - safe().t - 56 - dockH - safe().b));
+  const sh = Math.round(Math.min(Hs, decorating ? W / 1.6 : W * 0.8)), sceneW = Math.round(sh * 1.6);
   const roomW = Math.max(W, sceneW), off = Math.round((roomW - W) * 0.8);
   const sky = new Date().getHours();
   const best = Math.max(streak().best, streak().days);
@@ -92,7 +93,7 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
     colN({ abs: [null, null, 0, 0], w: W, h: sh }, img(roomK, W, sh)),
     colN({ abs: [null, null, Math.round(sh * 0.15), x0], w: sitW, h: sitH, tap: tp.on(() => haptic(6)) }, tp.actor('rm-me', p.sit, sitW, sitH)),
     // A bare room: an invitation on the empty wall above the scene, the shop one tap away.
-    set <= 2 && Hs - sh > 90 ? row({ abs: [Math.max(16, Math.round((Hs - sh) / 2) - 34), 16, null, 16], gap: 12, al: 'c', p: [12, 12, 12, 14], r: 18, bg: '#f2fffff8', edge: [4, '#38000000'],
+    !decorating && set <= 2 && Hs - sh > 90 ? row({ abs: [Math.max(16, Math.round((Hs - sh) / 2) - 34), 16, null, 16], gap: 12, al: 'c', p: [12, 12, 12, 14], r: 18, bg: '#f2fffff8', edge: [4, '#38000000'],
       tap: tp.on(() => openPlace(undefined, repaint)), label: rt('rs.title') },
       img(starK, 24), tx(rt('rs.title'), 16, '#ff3b2a16', { wt: 900, grow: 1 }),
       colN({ p: [8, 14, 8, 14], r: 99, fit: true, bg: '#ff58cc02', edge: [3, '#ff3f9a00'] }, tx(rt('rs.shop'), 14, '#ffffffff', { wt: 900 }))) : null);
@@ -133,8 +134,11 @@ function dressUp(repaint: () => void) {
 }
 
 /** A place's pieces in a sheet (no `slot`: the first place). */
+let decorating = false;
 function openPlace(first: Slot | undefined, repaint: () => void) {
   haptic(6);
+  decorating = true;
+  repaint();
   let slot: Slot = first ?? 'plant';
   const sh = nativeSheet(async (tp, L) => {
     const cur = roomLook()[slot] ?? null;
@@ -193,11 +197,12 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
         chip(L, nwt('nw.tryOff'), tp.on(() => { setRoomTry(null); haptic(6); repaint(); void sh.update(); })))) : null;
     return colN({ gap: 12 },
       row({ gap: 8 }, tx(rt('rs.title'), 20, L.text, { wt: 900, grow: 1 }), tx(`✦ ${wallet()}`, 15, L.text, { wt: 900 })),
-      row({ wrap: true, gap: 6 }, ...SLOTS.map((s) => chip(L, rt(`rs.${s}` as RankKey), tp.on(() => { if (s === slot) return; slot = s; haptic(4); void sh.update(); }), s === slot))),
+      row({ id: 'hs:rs-slots', hs: true, gap: 6 } as Partial<N>, ...SLOTS.map((s) => chip(L, rt(`rs.${s}` as RankKey), tp.on(() => { if (s === slot) return; slot = s; haptic(4); void sh.update(); }), s === slot))),
       tryBar,
       ...grid,
       tx(`${nwt('nw.tryHint')} ${rt('rs.sub')}`, 12, L.muted));
-  }, () => { if (roomTrying()) { setRoomTry(null); repaint(); } });
+  // A low sheet over a barely dimmed room: what is picked is seen in the room above it (Marwan 2026-12-05).
+  }, () => { decorating = false; setRoomTry(null); repaint(); }, false, false, { frac: 0.5, light: true });
 }
 
 /** A friend's room, view only: their room as one picture, their character seated in it (a tap: a small hop). */

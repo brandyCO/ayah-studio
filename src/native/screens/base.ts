@@ -205,9 +205,20 @@ export function coverKit(sid: string | null) {
   coverBy = sid;
   if (!sid) window.dispatchEvent(new Event('kit-uncovered'));
 }
+// A full-page screen opened over others (the builder, the shop, the room): the characters of the screens under it step
+// off until it closes (Marwan 2026-12-05: the Me page's character stayed on top of the builder's).
+let serial = 0;
+const covers = new Set<number>();
+export function coverBelow(): () => void {
+  const at = ++serial;
+  covers.add(at);
+  window.dispatchEvent(new Event('kit-cover'));
+  return () => { if (covers.delete(at)) window.dispatchEvent(new Event('kit-cover')); };
+}
+
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
-  let hadFields = false, held = false, warmed = false;
+  let hadFields = false, held = false, warmed = false, warm: { t: Taps; b: Built; at: number; dark: boolean } | null = null;
   const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;
   const actors = new Map<string, StageActor & { code?: string }>();
@@ -223,20 +234,27 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         // loaded; nothing reaches the phone until the screen is shown.
         warmed = true;
         if (!MOCK()) await uiFont().catch(() => {});
-        await build(new Taps(), look()).catch(() => {});
+        const wt = new Taps(), wl = look();
+        const wb = await build(wt, wl).catch(() => null);
+        // Kept for its first show (within 2 min, same look): the tap shows it at once; a fresh build follows.
+        if (wb) warm = { t: wt, b: wb, at: Date.now(), dark: wl.dark };
         return;
       }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
-      const t = new Taps();
+      const w0 = !shown && warm && Date.now() - warm.at < 120000 && warm.dark === L.dark ? warm : null;
+      warm = null;
+      const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
       const slow = window.setTimeout(() => report(sid, 'slow'), 8000);
-      const b = await build(t, L).finally(() => clearTimeout(slow));
+      const b = w0 ? w0.b : await build(t, L).finally(() => clearTimeout(slow));
+      if (w0) { clearTimeout(slow); again = true; } // shown from what was built ahead; built fresh right after
       if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
       if (gone || away()) return;
       taps = t;
-      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
+      topId = b.top?.id ?? '__top';
+      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
         grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined };
       const enter: Enter = entered === null && !reduce() ? (b.enter ?? ENTER[sid] ?? 'push') : 'none';
       const side = dir() === 'rtl' ? -1 : 1;
@@ -262,8 +280,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (again) { again = false; void paint(); }
     }
   }
+  let topId = '__top';
   function place(laid: Record<string, [number, number, number, number]>, glide = 0) {
-    if (underSheet) { hideActors(); return; }
+    if (underSheet || underMoment || covered()) { hideActors(); return; }
     const sig = JSON.stringify([laid, [...taps.actors]]);
     if (sig === laidSig) return;
     laidSig = sig;
@@ -280,11 +299,25 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         a.code = code;
         actors.set(id, a);
       }
+      // Drawn only below the screen's top bar: a character scrolled up under it is cut there, never over the back button
+      // (Marwan 2026-12-05, the streak page).
+      const tb = laid[topId];
+      a.pin(true, tb ? { x: 0, y: tb[1] + tb[3], w: innerWidth, h: Math.max(0, innerHeight - tb[1] - tb[3]) } : null);
       a.place({ x: at[0], y: at[1], w: at[2], h: at[3] }, had ? glide : 0);
     }
   }
   const hideActors = () => { actors.forEach((a) => a.hide()); actors.clear(); laidSig = ''; };
   // A kit sheet over this screen: its characters (on the Stage, above all screens) step off until the sheets are gone.
+  const mine = ++serial;
+  const covered = () => [...covers].some((c) => c > mine);
+  let wasCovered = false;
+  const onCover = () => {
+    const now = covered();
+    if (now === wasCovered) return;
+    wasCovered = now;
+    if (now) hideActors(); else if (shown && !gone) { laidSig = ''; place(lastLaid); }
+  };
+  window.addEventListener('kit-cover', onCover);
   let underSheet = sheetsOpen > 0, lastLaid: Record<string, [number, number, number, number]> = {};
   const onSheets = (e: Event) => {
     const now = (e as CustomEvent<number>).detail > 0;
@@ -293,12 +326,22 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     if (now) hideActors(); else if (shown && !gone) place(lastLaid);
   };
   window.addEventListener('kit-sheets', onSheets);
+  // A native moment (a chest, a streak…) over this screen: the same, its characters step off until it has gone.
+  let underMoment = false;
+  const onMoment = (e: Event) => {
+    const now = (e as CustomEvent<number>).detail > 0;
+    if (now === underMoment) return;
+    underMoment = now;
+    if (now) hideActors(); else if (shown && !gone) { laidSig = ''; place(lastLaid); }
+  };
+  window.addEventListener('kit-moment', onMoment);
   let timer = 0;
   const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void paint(), 60); };
   for (const e of events) window.addEventListener(e, soon);
   const uncovered = () => { if (held) { held = false; soon(); } };
   window.addEventListener('kit-uncovered', uncovered);
-  root.addEventListener('screen-shown', soon);
+  // Shown: painted now (a screen built ahead goes straight to the phone), not after the 60 ms of `soon`.
+  root.addEventListener('screen-shown', () => { clearTimeout(timer); void paint(); });
   root.addEventListener('screen-hidden', soon);
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);
@@ -321,7 +364,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       clearTimeout(timer);
       for (const e of events) window.removeEventListener(e, soon);
       window.removeEventListener('kit-uncovered', uncovered);
-      window.removeEventListener('kit-sheets', onSheets);
+      window.removeEventListener('kit-sheets', onSheets); window.removeEventListener('kit-moment', onMoment); window.removeEventListener('kit-cover', onCover);
       mq.removeEventListener('change', soon);
       off?.remove();
       offF?.remove();

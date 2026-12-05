@@ -222,9 +222,9 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     },
     place(r, ms = 0) {
       fixed = { ...r }; docNow = true;
-      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: true, ms }); else api.show();
+      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: true, ms, vclip: viewNow }); else api.show();
     },
-    follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: true }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
+    follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: true, vclip: viewNow }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
     hide(dx = 0, ms = 0) {
       if (gone) return;
       gone = true;

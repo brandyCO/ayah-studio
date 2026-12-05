@@ -225,6 +225,10 @@ span.cel-lantern { transform-origin: 50% 52%; }
 /* A tier-up: the badge it had before (celebrate.ts oldBadge()) cracks with light and breaks into shards of its
    metal before the new tier comes in. Moved by WAAPI on transform / opacity only. */
 .bm-old { z-index: 3; }
-.bm-crack { z-index: 1; opacity: 0; }
-.bm-shards { z-index: 4; }
-.bm-shard { position: absolute; aspect-ratio: 1; margin: -6% 0 0 -6%; opacity: 0; will-change: transform, opacity; }
+.bm-old-white { z-index: 1; opacity: 0; display: grid; place-items: center; filter: brightness(0) invert(1) sepia(.12); }
+.bm-charge { z-index: 2; pointer-events: none; }
+.bm-charge > span { position: absolute; inset: 0; border-radius: 50%; opacity: 0; will-change: transform, opacity; }
+.bm-ch-halo { inset: -15% !important; background: radial-gradient(circle, color-mix(in srgb, var(--c) 75%, transparent), color-mix(in srgb, var(--c) 30%, transparent) 45%, transparent 70%); }
+.bm-ch-ring { inset: 10% !important; border: 2.5px solid var(--c); }
+.bm-ch-flash { inset: -70% !important; z-index: 4; background: radial-gradient(circle, #fff 0 22%, color-mix(in srgb, var(--c) 55%, transparent) 50%, transparent 72%); }
+.bm-ch-wave { inset: 20% !important; border: 5px solid #fff; }

@@ -7,14 +7,14 @@
 // characters' feelings.
 import { sfx } from '../../ui/sfx';
 import { holdPage, momentLight } from '../../ui/juice';
-import { rewardPalette, rgba } from '../../ui/theme';
+import { rewardPalette, rgba, themeById, themeId } from '../../ui/theme';
 import { drawFire, themeFire } from '../../ui/flatFire';
 import { APEX, heat as heatAt, pose } from '../../ui/powerUp';
 import { dir } from '../../i18n';
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
-import { cText, celOk, cssBox, cssCol, cssText, mixHex, tCol, tEm, tFont, text, type Txt } from './draw';
+import { FONT, cText, cssBox, cssCol, cssText, measure, mixHex, round, tCol, text, type Txt } from './draw';
 
 export interface PowerMoment {
   days: number;
@@ -59,7 +59,7 @@ async function run(c: PowerMoment): Promise<boolean> {
   // level, the line, Continue)
   let y = Math.max(H * 0.05, 24);
   const lampW = c.friend?.lamp ? 22 : 0;
-  const kickT = cText(c.words.kick.toUpperCase(), tKi, accent, W - 32 - lampW - 4, rtl);
+  const kickT = cText(c.words.kick.toUpperCase(), tKi, dark ? mixHex(P.n3, '#ffffff', 0.2) : P.deep2, W - 32 - lampW - 4, rtl);
   const kickY = y; y += kickT.h + 4;
   const sw = Math.min(W - 32, 520), sh = Math.min(H * 0.5, 440);
   const stageX = (W - sw) / 2, stageY = y; y += sh;
@@ -67,16 +67,55 @@ async function run(c: PowerMoment): Promise<boolean> {
   const duo = !!c.friend;
   const spotsX = duo ? [stageX + sw * 0.3, stageX + sw * 0.7] : [W / 2];
   const fs = tNum.z || Math.max(92, Math.min(156, W * 0.3));
-  const oldT = text(String(Math.max(0, days - 1)), tFont(tNum, fs), accent, W, tEm(tNum), false);
-  const newT = text(String(days), tFont(tNum, fs), accent, W, tEm(tNum), false);
-  const numH = fs * 0.95, numY = y; y += numH;
-  const labelT = cText(c.words.label.toLowerCase(), tLa, '#777777', W - 32, rtl);
+  // The count, Duolingo-bold: the fire's own gradient (gold into the flame's colour), a deep 3D edge under it and a
+  // thin outline of the same, drawn from the palette (no CSS needed on the phone).
+  const numFont = `900 ${fs}px ${FONT}`, edgeC = mixHex(P.deep2, '#000000', 0.35);
+  const bigNum = (n: string): Txt => {
+    measure.font = numFont;
+    const tw = measure.measureText(n).width, ed = Math.round(fs * 0.07), pad = Math.ceil(fs * 0.08);
+    const w = Math.ceil(tw + pad * 2), h = Math.ceil(fs * 1.12 + ed + pad);
+    return { key: `pw-num|${n}|${fs}|${P.n3}${P.n2}${edgeC}`, w, h, draw: (sc) => drawCanvas(w, h, sc, (g) => {
+      g.font = numFont; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+      const bx = w / 2, by = pad + fs * 0.92;
+      g.fillStyle = edgeC; g.strokeStyle = edgeC; g.lineWidth = fs * 0.09;
+      g.strokeText(n, bx, by + ed); g.fillText(n, bx, by + ed);
+      g.strokeText(n, bx, by);
+      const gr = g.createLinearGradient(0, by - fs * 0.75, 0, by);
+      gr.addColorStop(0, mixHex(P.n3, '#ffffff', 0.35)); gr.addColorStop(0.55, P.n3); gr.addColorStop(1, P.n2);
+      g.fillStyle = gr; g.fillText(n, bx, by);
+      // a soft shine across the top
+      g.save(); g.globalCompositeOperation = 'source-atop';
+      const sh2 = g.createLinearGradient(0, by - fs * 0.78, 0, by - fs * 0.45);
+      sh2.addColorStop(0, 'rgba(255,255,255,.55)'); sh2.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sh2; g.fillRect(0, 0, w, by - fs * 0.45); g.restore();
+    }) };
+  };
+  const oldT = bigNum(String(Math.max(0, days - 1)));
+  const newT = bigNum(String(days));
+  const numH = newT.h, numY = y; y += numH;
+  const ink = dark ? '#ffffff' : '#3c3c3c';
+  const labelT = text(c.words.label.toLowerCase(), `900 ${Math.round(Math.max(22, (tLa.z || 24) * 1.08))}px ${FONT}`, ink, W - 32, 0, rtl);
   const labelY = y; y += labelT.h;
-  const levelT = c.words.level ? cText(c.words.level, tLv, accent, W - 32, rtl) : null;
+  const levelT = c.words.level ? text(c.words.level, `800 ${Math.round(tLv.z || 18)}px ${FONT}`, dark ? mixHex(P.n3, '#ffffff', 0.2) : P.deep2, W - 32, 0, rtl) : null;
   const levelY = y + 4 + 8; if (levelT) y = levelY + levelT.h;
-  const subT = cText(c.words.sub, tSu, '#777777', Math.min(320, W - 32), rtl);
+  const subT = text(c.words.sub, `700 ${Math.round(tSu.z || 15)}px ${FONT}`, dark ? 'rgba(255,255,255,.72)' : '#6b6b6b', Math.min(320, W - 32), 0, rtl);
   const subY = y + 4; y = subY + subT.h;
-  const ok = celOk(c.words.ok.toUpperCase(), IN, W - 36, rtl, undefined, 'cel-ok sf-ok'), okT = ok.T, okW = ok.w, okH = ok.h;
+  // Continue: a chunky Duolingo button drawn from the palette (the theme's fill, a darker edge it sits on, a top
+  // shine), so it never depends on a stylesheet the phone may not have.
+  const okT = text(c.words.ok.toUpperCase(), `900 17px ${FONT}`, '#ffffff', W - 80, 0.06, rtl);
+  const okW = Math.min(W - 36, 420), okH = 54, okEdge = 5;
+  const okFill = themeById(themeId()).fill;
+  const ok = { key: `pw-ok|${okW}|${okFill.join('')}|${P.deep2}`, draw: (sc: number) => drawCanvas(okW + 40, okH + 40, sc, (g) => {
+    const x = 20, y0 = 20, r = 16;
+    g.save(); g.shadowColor = rgba(okFill[okFill.length - 1], 0.45); g.shadowBlur = 18; g.shadowOffsetY = 6;
+    g.fillStyle = mixHex(P.deep2, '#000000', 0.3); round(g, x, y0 + okEdge, okW, okH - okEdge, r); g.fill(); g.restore();
+    const gr = g.createLinearGradient(x, 0, x + okW, 0);
+    okFill.forEach((cc, i) => gr.addColorStop(okFill.length > 1 ? i / (okFill.length - 1) : 0, cc));
+    g.fillStyle = gr; round(g, x, y0, okW, okH - okEdge, r); g.fill();
+    const sh3 = g.createLinearGradient(0, y0, 0, y0 + (okH - okEdge) * 0.5);
+    sh3.addColorStop(0, 'rgba(255,255,255,.28)'); sh3.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sh3; round(g, x + 6, y0 + 4, okW - 12, (okH - okEdge) * 0.45, r - 6); g.fill();
+  }) };
   const okR = { x: (W - okW) / 2, y: Math.min(y + 4 + 14, H - 24 - okH), w: okW, h: okH };
   const numCx = W / 2, numCy = numY + numH / 2;
 
@@ -93,7 +132,12 @@ async function run(c: PowerMoment): Promise<boolean> {
     g.lineJoin = 'round';
     drawFire(g, fax, fay, FS, FIRE, 0);
   }));
-  const dropP = pic(`pw-drop|${FIRE.rim}|${SC}`, () => drawCanvas(24, 24, SC, (g) => { g.fillStyle = FIRE.rim; g.beginPath(); g.arc(12, 12, 12, 0, Math.PI * 2); g.fill(); }));
+  // Embers: a white-hot core in the flame's own colours with a soft glow (never a flat dot).
+  const dropP = pic(`pw-ember|${FIRE.top}${FIRE.rim}|${SC}`, () => drawCanvas(24, 24, SC, (g) => {
+    const gr = g.createRadialGradient(12, 12, 0, 12, 12, 12);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.28, mixHex(FIRE.rim, '#ffffff', 0.4)); gr.addColorStop(0.55, rgba(FIRE.top, 0.55)); gr.addColorStop(1, rgba(FIRE.top, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, 24, 24);
+  }));
   const ringW = figW * 0.6;
   const ringP = pic(`pw-ring|${P.n3}|${Math.round(ringW)}|${SC}`, () => drawCanvas(ringW, ringW, SC, (g) => {
     g.strokeStyle = P.n3; g.lineWidth = 6;
@@ -102,15 +146,17 @@ async function run(c: PowerMoment): Promise<boolean> {
   const spots = spotsX.map((cx) => {
     const shadow = s.layer({ k: 3, st: [[0, argb('#5a2800', 0.3)], [1, argb('#5a2800', 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: cx - figW * 0.38, y: foot - figH * 0.06, w: figW * 0.76, h: figH * 0.09, p: shake });
     const baseY = foot + baseDy;
+    const glow = s.layer({ k: 3, st: [[0, argb(FIRE.top, 0.55)], [0.45, argb(FIRE.inTop, 0.22)], [1, argb(FIRE.inTop, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
+      x: cx - fw * 0.75, y: baseY - fay - fhh * 0.15, w: fw * 1.5, h: fhh * 1.3, p: shake, op: 0 });
     const flame = s.layer({ i: flameP, x: cx - fax, y: baseY - fay, w: fw, h: fhh, ox: fax / fw, oy: fay / fhh, p: shake, op: 0 });
     const drops = Array.from({ length: 9 }, (_, i) => {
-      const u = (i / 8 - 0.5) * 1.5, r = figW * (0.08 + ((i * 7) % 5) * 0.012);
+      const u = (i / 8 - 0.5) * 1.5, r = figW * (0.14 + ((i * 7) % 5) * 0.02);
       const dx = fax + u * figW * 0.45, dy = baseY - figH * (0.78 + 0.42 * (1 - Math.abs(u))) - (baseY - fay);
       return { l: s.layer({ i: dropP, x: dx - r / 2, y: dy - r / 2, w: r, h: r, p: flame }), dx: ((i * 37) % 11) - 5, rise: -90 - ((i * 53) % 60),
         d: (0.5 + ((i * 29) % 7) * 0.05) * 1000 };
     });
     const rings = [0, 1].map(() => s.layer({ i: ringP, x: cx - ringW / 2, y: foot + figH * 0.02 - ringW / 2, w: ringW, h: ringW, p: shake, op: 0 }));
-    return { cx, shadow, flame, rings, drops };
+    return { cx, shadow, glow, flame, rings, drops };
   });
   // The words.
   const kickX = (W - kickT.w - (lampW ? lampW + 4 : 0)) / 2;
@@ -126,7 +172,7 @@ async function run(c: PowerMoment): Promise<boolean> {
   const subL = s.layer({ i: tpic(subT), x: (W - subT.w) / 2, y: subY, w: subT.w, h: subT.h, p: shake, op: 0 });
   // Continue (cel.css .cel-ok: the theme's deep gradient, its glow).
   const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, p: shake, op: 0 });
-  s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
+  s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okEdge - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
   const flash = s.layer({ k: 1, c: '#ffffffff', x: 0, y: 0, w: W, h: H, op: 0 });
 
   const okBtn = s.region([okR.x - 4, okR.y - 4, okW + 8, okH + 8], [], 'ok', false, true);
@@ -165,6 +211,8 @@ async function run(c: PowerMoment): Promise<boolean> {
       // burning on with the bounce. Transforms about its base only.
       s.anim(p.flame, run(B.ignite - 40, B.done + d, d), { d: B.done + d - B.ignite + 40, dl: B.ignite - 40, easing: 'linear', fill: 'forwards' });
       s.at(B.done + d, () => burnLoop(p.flame, d));
+      s.anim(p.glow, [{ opacity: 0, scale: '.6' }, { opacity: 1, scale: '1.12', offset: 0.3 }, { opacity: 0.9, scale: '1' }], { d: 700, dl: B.ignite + d, easing: 'ease-out', fill: 'both' });
+      s.at(B.done + d, () => s.anim(p.glow, [{ opacity: 0.9, scale: '1' }, { opacity: 0.7, scale: '1.05' }, { opacity: 0.9, scale: '1' }], { d: 1300, it: 0, easing: 'ease-in-out' }));
       // Drops pinch off the tip and rise away (streakFire.css ff-drop).
       p.drops.forEach((dr, k) => s.anim(dr.l, [{ transform: 'translate(0px, 0px) scale(1)', opacity: 1 }, { transform: `translate(${dr.dx}px, ${dr.rise}px) scale(.25)`, opacity: 0 }], { d: dr.d, dl: B.ignite + d + ((k * 137) % 600), it: 0, easing: 'linear', fill: 'backwards' }));
       s.anim(p.shadow, [{ scale: '1' }, { scale: '.45' }, { scale: '.45', offset: 0.7 }, { scale: '1' }], { d: B.land - B.leap, dl: B.leap + d, easing: 'ease-in-out' });
@@ -197,7 +245,7 @@ async function run(c: PowerMoment): Promise<boolean> {
     s.set(oldL, { op: 0 }); s.set(newL, { op: 1 }); s.set(labelL, { op: 1 }); s.set(subL, { op: 1 }); s.set(okL, { op: 1 });
     if (levelL >= 0) s.set(levelL, { op: 1 });
     s.set(heat, { op: peak * 0.7 });
-    spots.forEach((p, i) => { s.set(p.flame, { op: 1 }); burnLoop(p.flame, i * 70); });
+    spots.forEach((p, i) => { s.set(p.flame, { op: 1 }); s.set(p.glow, { op: 0.9 }); burnLoop(p.flame, i * 70); });
     s.tap(0, okBtn, true);
     s.tap(300, closeR, true);
   }, { fin: true });
@@ -229,19 +277,17 @@ async function run(c: PowerMoment): Promise<boolean> {
   const front = drawCanvas(fW, fH, SC, (g) => {
     g.lineJoin = 'round';
     g.translate(-fL, -fT); // origin at the feet's centre
-    const y1 = -figH * 0.2, n = 6;
-    for (let i = 0; i < n; i++) {
-      const y0 = y1 + ((0 - y1) * i) / n;
-      g.save();
-      g.beginPath(); g.rect(-figW * 2, y0, figW * 4, i === n - 1 ? figH : -y1 / n + 0.5); g.clip();
-      g.globalAlpha = ((i + 1) / n) ** 1.4;
-      drawFire(g, 0, baseDy, FS, FIRE, 0);
-      g.restore();
-    }
+    // The flame's base in one piece, faded in smoothly from the knees (bands showed as stripes on the phone).
+    const y1 = -figH * 0.2;
+    drawFire(g, 0, baseDy, FS, FIRE, 0);
+    g.globalCompositeOperation = 'destination-in';
+    const fade = g.createLinearGradient(0, y1, 0, figH * 0.02);
+    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.55, 'rgba(0,0,0,.55)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = fade; g.fillRect(-figW * 2, y1 - 2, figW * 4, figH);
   }).toDataURL('image/png').split(',')[1];
   // Box units: the feet's centre is (100, figH/u) in the figure's box.
   for (const a of me) a.fire({ m: gm, k: 0, ms: 0, front, fx: 100 + fL / u, fy: figH / u + fT / u, fw: fW / u, fh: fH / u, fop: 0, fms: 0 });
-  const litUp = (ms: number) => { for (const a of me) a.fire({ k: 0.8, ms, fop: 1, fms: ms ? 260 : 0 }); };
+  const litUp = (ms: number) => { for (const a of me) a.fire({ k: 0.18, ms, fop: 1, fms: ms ? 260 : 0 }); };
   const mid = foot - figH * 0.5;
   const burns: number[] = [];
   let played: Played | null = null, closed = false, skipped = false;

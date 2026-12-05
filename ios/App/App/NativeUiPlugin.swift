@@ -424,6 +424,18 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                 an.fromValue = 0; an.toValue = -5; an.duration = 0.9; an.autoreverses = true; an.repeatCount = .infinity
                 an.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 rl.add(an, forKey: "anim")
+            } else if a == "fill", let k = n.k, fr.width > 0 {
+                // A progress fill grows to its width from where it last stood (0 the first time), with a little overshoot.
+                let from = NativeUiPlugin.fills[k] ?? 0
+                NativeUiPlugin.fills[k] = fr.width
+                if abs(from - fr.width) > 0.5 {
+                    let sx = max(0.001, from / fr.width), w = fr.width
+                    func tf(_ s: CGFloat) -> CATransform3D { CATransform3DConcat(CATransform3DMakeScale(s, 1, 1), CATransform3DMakeTranslation(-w * (1 - s) / 2, 0, 0)) }
+                    let an = CAKeyframeAnimation(keyPath: "transform")
+                    an.values = [tf(sx), tf(1.04), tf(1)].map { NSValue(caTransform3D: $0) }; an.keyTimes = [0, 0.75, 1]; an.duration = 0.9
+                    an.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+                    rl.add(an, forKey: "anim")
+                }
             } else if a == "pulse" {
                 let an = CAKeyframeAnimation(keyPath: "transform.scale")
                 an.values = [1, 1.04, 1, 0.96, 1]; an.keyTimes = [0, 0.25, 0.5, 0.75, 1]; an.duration = 2.2; an.repeatCount = .infinity
@@ -601,6 +613,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     ]
     static weak var current: NativeUiPlugin?
     static var arts: [String: CGImage] = [:]
+    static var fills: [String: CGFloat] = [:]
 
     final class Surf {
         let sid: String; let root = UIView(); var sv: UIScrollView?

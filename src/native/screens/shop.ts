@@ -10,9 +10,9 @@ import { nwt } from '../../i18n/news';
 import { lwt } from '../../i18n/lampWall';
 import { t as tt, timeLeft } from '../../i18n';
 import { rt, type RankKey } from '../../i18n/ranks';
-import { colN, row, safe, type N } from '../nativeUi';
+import { colN, row, safe, sendArt, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { surface, drawn, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look } from './base';
+import { coverBelow, surface, drawn, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look } from './base';
 import { wallet } from '../../data/garden';
 import { lightOn, stats } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
@@ -44,6 +44,39 @@ const num = (n: number) => new Intl.NumberFormat(document.documentElement.lang |
 
 export interface ShopCtx { o: ShopOpts; wares: () => Ware[]; load: () => Promise<void>; status: () => Status | null; week: () => string }
 
+/** A piece whose art is one drawing (an <svg>, or an <img> such as an app icon): drawn straight onto a canvas, with the
+ *  box's round corners, instead of the whole-box picture (domPicture: every style inlined, ~10× slower on a phone). */
+async function fastPic(k: string, el: Node, w: number, h: number): Promise<string | null> {
+  const box = el instanceof Element ? el : null;
+  if (!box) return null;
+  const one = box instanceof SVGSVGElement || box instanceof HTMLImageElement ? box : box.children.length === 1 ? box.children[0] : null;
+  if (!one || (one !== box && one.children.length && !(one instanceof SVGSVGElement))) return null;
+  let src = '';
+  if (one instanceof HTMLImageElement) src = one.src;
+  else if (one instanceof SVGSVGElement) {
+    const svg = one.cloneNode(true) as SVGSVGElement;
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    svg.setAttribute('width', String(w)); svg.setAttribute('height', String(h));
+    for (const im of svg.querySelectorAll<SVGImageElement>('image[data-src]')) im.setAttribute('href', im.dataset.src!);
+    src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+  }
+  if (!src) return null;
+  const im = new Image();
+  im.src = src;
+  await im.decode();
+  const sc = Math.min(3, devicePixelRatio || 1), c = document.createElement('canvas');
+  c.width = Math.round(w * sc); c.height = Math.round(h * sc);
+  const g = c.getContext('2d')!;
+  g.scale(sc, sc);
+  const cl = box.classList, rad = cl.contains('disc') ? Math.min(w, h) / 2 : cl.contains('room') ? 14 : 0;
+  if (rad) { g.beginPath(); g.roundRect(0, 0, w, h, rad); g.clip(); }
+  // An <img> is fitted whole and centred (`contain`), as the page shows it.
+  const iw = im.naturalWidth || w, ih = im.naturalHeight || h, f = one instanceof HTMLImageElement ? Math.min(w / iw, h / ih) : 1;
+  const dw = one instanceof HTMLImageElement ? iw * f : w, dh = one instanceof HTMLImageElement ? ih * f : h;
+  g.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  return sendArt(k, c.toDataURL('image/png').split(',')[1], w, h);
+}
+
 export function openShopNative(c: ShopCtx) {
   const { o } = c;
   let tab: Sec | 'featured' = o.focus ?? 'featured';
@@ -58,25 +91,33 @@ export function openShopNative(c: ShopCtx) {
     const have = pics.get(k);
     if (have !== undefined) return have;
     if (!queue.some((q) => q[0] === k)) queue.push([k, make, w, h]);
-    void drain();
+    queueMicrotask(drain);
     return '';
   };
-  async function drain() {
-    if (making) return;
-    making = true;
-    let n = 0;
-    while (queue.length) {
+  // A few at a time (a phone draws each in a few hundred ms); one that failed or timed out is asked again later (twice),
+  // never kept empty for good (Marwan 2026-12-05: every tile stayed empty on his phone).
+  const tries = new Map<string, number>();
+  let running = 0, dirty = 0;
+  function drain() {
+    while (running < 3 && queue.length) {
       const [k, make, w, h] = queue.shift()!;
-      pics.set(k, await drawn(k, () => make() as HTMLElement, w, h).catch(() => ''));
-      if (++n % 6 === 0) { scr.paint(); sheet?.update(); }
+      running++;
+      void (async () => {
+        let got = '';
+        try { got = (await fastPic(k, make(), w, h)) ?? await drawn(k, () => make() as HTMLElement, w, h); } catch { got = ''; }
+        if (got) pics.set(k, got);
+        else { const n = (tries.get(k) ?? 0) + 1; tries.set(k, n); if (n >= 3) pics.set(k, ''); }
+        running--;
+        if (++dirty % 4 === 0 || (!queue.length && !running)) { scr.paint(); sheet?.update(); }
+        drain();
+      })();
     }
-    making = false;
-    scr.paint(); sheet?.update();
   }
 
   const host = document.createElement('div');
   host.className = 'screen nui-host';
   document.body.append(host);
+  const uncover = coverBelow();
   let open = true;
   const shut = () => {
     if (!open) return;
@@ -84,7 +125,7 @@ export function openShopNative(c: ShopCtx) {
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', onHash);
     sheet?.close();
-    scr.gone(); host.remove();
+    scr.gone(); host.remove(); uncover();
     o.onChange?.();
   };
   history.pushState({ ...(history.state ?? {}), shop: 1 }, '');

@@ -4,11 +4,12 @@
 
 /** The Light star (viewBox 24 × 24): a rounded four-pointed star of light in gold, its bottom edge deeper, a glint. */
 export const LIGHT_STAR =
-  '<path d="M12 4.2Q13.7 10.6 20 12.6Q13.7 14.6 12 21.4Q10.3 14.6 4 12.6Q10.3 10.6 12 4.2Z" fill="#e08a00" stroke="#e08a00" stroke-width="3.4" stroke-linejoin="round"/>'
-  + '<path d="M12 2.8Q13.7 9.2 20 11.2Q13.7 13.2 12 19.8Q10.3 13.2 4 11.2Q10.3 9.2 12 2.8Z" fill="#ffc21a" stroke="#ffc21a" stroke-width="3.4" stroke-linejoin="round"/>'
-  + '<path d="M12 5.6Q13 9.9 16.6 11.2Q13 12.5 12 16.6Q11 12.5 7.4 11.2Q11 9.9 12 5.6Z" fill="#ffe36b"/>'
-  + '<ellipse cx="9.6" cy="8.4" rx="1.5" ry=".85" transform="rotate(-38 9.6 8.4)" fill="#fff" opacity=".95"/>'
-  + '<circle cx="14.6" cy="13.4" r=".7" fill="#fff" opacity=".7"/>';
+  // square and chunky (5 Dec, Marwan: the thin sparkle read tiny and stretched beside the flame and lamp)
+  '<path d="M12 3.4Q15.4 9.4 21.4 12.6Q15.4 15.8 12 21.8Q8.6 15.8 2.6 12.6Q8.6 9.4 12 3.4Z" fill="#e08a00" stroke="#e08a00" stroke-width="3" stroke-linejoin="round"/>'
+  + '<path d="M12 2Q15.4 8 21.4 11.2Q15.4 14.4 12 20.4Q8.6 14.4 2.6 11.2Q8.6 8 12 2Z" fill="#ffc21a" stroke="#ffc21a" stroke-width="3" stroke-linejoin="round"/>'
+  + '<path d="M12 5.8Q14 9.6 17.6 11.2Q14 12.8 12 16.6Q10 12.8 6.4 11.2Q10 9.6 12 5.8Z" fill="#ffe36b"/>'
+  + '<ellipse cx="9.2" cy="8.6" rx="1.7" ry=".95" transform="rotate(-38 9.2 8.6)" fill="#fff" opacity=".95"/>'
+  + '<circle cx="15" cy="13.6" r=".8" fill="#fff" opacity=".7"/>';
 
 type LampColours = { lb: string; lbe: string; lc: string; lce: string; lw: string };
 const LIT: LampColours = { lb: '#f5a524', lbe: '#c4760a', lc: '#e08a12', lce: '#a95f05', lw: '#ffe7a0' };

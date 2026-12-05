@@ -216,20 +216,20 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
   const { hifzAsked } = await import('../../data/hifzGoal');
   const sub = hifzAsked() ? await import('../../ui/hifzToday').then((m) => m.hifzGoalSub(meta, juzOf, target)).catch(() => null) : null;
   const goalSub = sub && (sub.held || hifzAsked()) ? sub.text : lt('learn.hg.firstSub');
-  return meCard(L, { k: 'hifz' },
-    row({ gap: 12 },
+  // Compact, the Duolingo way (Marwan 5 Dec: "too many things"): the ring, the one next thing with its Go, and a pill
+  // for the rest (the path holds them); the hifz goal is the small target beside the title.
+  const first = rows[0] ?? doneRow;
+  const more = Math.max(0, rows.length - 1);
+  const tgtK = await svgArt('hg:target-g', '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/>', 22, 22, '#ff17a273');
+  void tgt; void arrow;
+  return meCard(L, { k: 'hifz', gap: 10 },
+    row({ gap: 10, al: 'c' },
       colN({ w: 40, h: 40, al: 'c', jc: 'c' }, img(ring, 40, 40, { abs: [0, 0, 0, 0] }), met ? img(await svgArt('ht:check16', CHECK, 16, 16, '#ffffffff'), 16) : tx(target ? `${done}/${target}` : String(done), 11, '#ff3b8f1f', { wt: 900 })),
-      colN({ grow: 1, gap: 2 }, tx(lt('learn.ht.title'), 19, L.text, { wt: 900 }),
-        tx(rows.length ? lt('learn.ht.reviewFirst') : lt('learn.ht.done'), 13, L.muted, { wt: 600 })),
-      chip(L, lt('learn.ht.path'), tp.on(() => { haptic(); location.hash = '#/learn'; }))),
-    ...rows,
-    // The goal as one catchy button (as on the page: green gradient, its icon tile, a white arrow disc).
-    row({ k: 'goal', gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 135, s: [[0, '#ff4caf2a'], [0.55, '#ff17a273'], [1, '#ff12a594']] }, edge: [5, '#ff2f7d1a'], clip: true,
-      tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') },
-      colN({ w: 50, h: 50, r: 16, al: 'c', jc: 'c', bg: '#2effffff', edge: [3, '#1f000000'], anim: hifzAsked() ? undefined : 'pulse' }, img(tgt, 28)),
-      colN({ grow: 1, gap: 2 }, tx(lt('learn.hg.title'), 17, '#ffffffff', { wt: 900 }), tx(goalSub, 13, '#ebffffff', { wt: 700, lh: 18 })),
-      colN({ w: 34, h: 34, r: 17, al: 'c', jc: 'c', bg: '#ffffffff' }, img(arrow, 20))),
-    doneRow);
+      colN({ grow: 1, gap: 1 }, tx(lt('learn.ht.title'), 18, L.text, { wt: 900, ln: 1 }), tx(goalSub, 12, L.muted, { wt: 600, ln: 1 })),
+      colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: alpha('#ff17a273', 0.12), bd: [1.5, alpha('#ff17a273', 0.4)], anim: hifzAsked() ? undefined : 'pulse',
+        tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') }, img(tgtK, 22))),
+    first,
+    more ? row({ jc: 'c' }, chip(L, `+${more} · ${lt('learn.ht.path')} ›`, tp.on(() => { haptic(); location.hash = '#/learn'; }))) : null);
 }
 
 // —— badges earned, waiting for their Claim ——
@@ -254,7 +254,9 @@ async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
 // —— the goals: Today | This week ——
 async function chestArt(light: number, state: 'locked' | 'ready' | 'open'): Promise<string> {
   const { chest, chestTier } = await import('../../ui/chest');
-  return drawn(`chest:${chestTier(light)}:${state}:${light}`, () => chest(light, state, ''), 56, 56);
+  // Without its aura: as a picture the aura came out as a square box of light (Marwan 2026-12-05); a round glow is laid
+  // behind the chest instead (chestN).
+  return drawn(`chest2:${chestTier(light)}:${state}:${light}`, () => { const e = chest(light, state, ''); e.querySelectorAll('.ck-aura').forEach((a) => a.remove()); return e; }, 56, 56);
 }
 // Each goal kind's colour (me.css `.goal.k-*`): its row, bar and button are tinted from it.
 const GC: Record<string, string> = { pages: '#ff12a594', surahs: '#ff12a594', listen: '#ff2f7fd6', memorise: '#ff4caf2a', lessons: '#ff4caf2a',
@@ -269,9 +271,9 @@ async function questIcon(kind: string, gc: string, done: boolean): Promise<N> {
   return colN({ w: 46, h: 46, r: 14, al: 'c', jc: 'c', bg: gc, g: { a: 180, s: [[0, mix(gc, '#ffffffff', 0.18)], [1, gc]] }, edge: [4, mix(gc, '#ff000000', 0.7)] }, img(k, 24));
 }
 /** A chunky quest bar (`.goal-bar`, Duolingo-thick): the count written inside it. */
-const qBar = (L: Look, p: number, c: string, track: string, label: string): N =>
+const qBar = (L: Look, p: number, c: string, track: string, label: string, key = ''): N =>
   row({ h: 18, r: 9, bg: track, clip: true, al: 's' },
-    p > 0 ? colN({ h: 18, r: 9, bg: c, pw: Math.max(0.06, Math.min(1, p)) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
+    p > 0 ? colN({ h: 18, r: 9, bg: c, pw: Math.max(0.06, Math.min(1, p)), ...(key ? { k: `fill:${key}`, anim: 'fill' as const } : {}) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
     row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(label, 12, p >= 0.5 ? '#ffffffff' : L.muted, { wt: 900 })));
 const goalsOpen = new Set<string>();
 /** `.goal-bar`: 8 px, the fill in `c` with its soft white streak. */
@@ -285,9 +287,11 @@ const gChip = (L: Look, label: string, tap: string, gc: string, on = false): N =
     tx(label, tt.z ?? 14, '#ffffffff', { wt: Math.max(tt.wt ?? 700, 800), f: tt.f, ln: 1 }));
 };
 async function chestN(tp: Taps, light: number, state: 'locked' | 'ready' | 'open', claim: () => void, size = 50): Promise<N> {
-  const ch = await chestArt(light, state);
+  const [ch, glow] = await Promise.all([chestArt(light, state), state === 'ready' ? svgArt('chest-glow', '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(255,206,92,.75)"/><stop offset=".55" stop-color="rgba(255,206,92,.28)"/><stop offset="1" stop-color="rgba(255,206,92,0)"/></radialGradient></defs><circle cx="60" cy="60" r="60" fill="url(#g)"/>', 120, 120, '#ffffffff', '0 0 120 120') : Promise.resolve('')]);
+  const gs = Math.round(size * 1.7);
   return colN({ w: size, h: size, tap: state === 'ready' ? tp.on(() => { haptic(10); claim(); }) : undefined,
     label: t(state === 'open' ? 'chest.opened' : state === 'ready' ? 'chest.open' : 'chest.locked', { n: light }), anim: state === 'ready' ? 'pulse' : undefined },
+  glow ? img(glow, gs, gs, { abs: [(size - gs) / 2, null, null, (size - gs) / 2], anim: 'pulse' }) : null,
   img(ch, size));
 }
 const subT = (L: Look, s: string) => tx(s, 13, L.muted, { wt: 500 });
@@ -316,7 +320,7 @@ async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, cla
   const count = g.kind === 'adhkar' || (g.kind === 'custom' && g.target === 1) ? '' : `${Math.min(g.done, g.target)} / ${g.target}`;
   return row({ k: g.id, gap: 12, al: 'c', p: [12, 12, 12, 12], r: 20, bg: mix(gc, L.card, met ? 0.16 : 0.09), bd: [2, mix(gc, L.card, 0.3)], edge: [5, mix(gc, L.card, 0.42)] },
     await questIcon(g.kind, gc, met),
-    colN({ grow: 1, gap: 6 }, titleT(L, goalLabel(g)), qBar(L, g.done / g.target, gc, mix(gc, L.card, 0.2), count || sub)),
+    colN({ grow: 1, gap: 6 }, titleT(L, goalLabel(g)), qBar(L, g.done / g.target, gc, mix(gc, L.card, 0.2), count || sub, `g:${goalLabel(g)}`)),
     act,
     await chestN(tp, lightFor(g), claimed ? 'open' : met ? 'ready' : 'locked', claim));
 }
@@ -324,7 +328,7 @@ async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, cla
 async function allRow(tp: Taps, L: Look, k: string, label: string, n: number, of: number, light: number, claimed: boolean, claim: () => void, doneLine = ''): Promise<N> {
   const met = n >= of;
   return row({ k, gap: 12, al: 'c', p: [8, 4, 8, 4], r: 18, bg: mix(AMBER, L.card, 0.13), edge: [4, mix(AMBER, L.card, 0.3)] },
-    colN({ grow: 1, gap: 6, p: [0, 8, 0, 8] }, titleT(L, label), qBar(L, n / of, AMBER, mix(AMBER, L.card, 0.22), met && claimed && doneLine ? doneLine : `${n} / ${of}`)),
+    colN({ grow: 1, gap: 6, p: [0, 8, 0, 8] }, titleT(L, label), qBar(L, n / of, AMBER, mix(AMBER, L.card, 0.22), met && claimed && doneLine ? doneLine : `${n} / ${of}`, `w:${label}`)),
     await chestN(tp, light, claimed ? 'open' : met ? 'ready' : 'locked', claim, 62));
 }
 /** Three goals at a time (me.ts `goalsList`): chests waiting, then the goals to do (closest first), then the done ones. */
@@ -498,16 +502,28 @@ async function lanternsCard(tp: Taps, L: Look): Promise<N> {
   const { akt } = await import('../../i18n/adhkar');
   const [on, off] = await Promise.all([svgArt('ln', LANTERN, 26, 30, '#ffffc83d'), svgArt('ln', LANTERN, 26, 30, alpha(L.text, 0.25))]);
   const lit = LANTERNS.filter((k) => dm.includes(k)).length;
-  return meCard(L, { k: 'duas' },
-    row({ gap: 6 }, tx(akt('du.moments'), 17, L.text, { wt: 900, grow: 1 }), tx(akt('du.lit', { n: lit, of: LANTERNS.length }), 14, L.muted, { wt: 800 })),
+  // Simpler (Marwan 5 Dec, "busy"): the title with n of 7, the seven lanterns; the adhan du'a and starting a bedtime pact
+  // are two small round buttons by the title, and a pact shows as a card only while it runs.
+  const pk = await pactsN(tp, L, akt);
+  const running = !!pacts?.some((p) => !p.over);
+  const small = async (icon: string, label: string, f: () => void) => colN({ w: 36, h: 36, r: 18, al: 'c', jc: 'c', bg: alpha(L.text, 0.06), tap: tp.on(() => { haptic(); f(); }), label },
+    img(await iconArt(icon, 18, L.text), 18));
+  return meCard(L, { k: 'duas', gap: 10 },
+    row({ gap: 8, al: 'c' }, tx(akt('du.moments'), 17, L.text, { wt: 900, grow: 1, ln: 1 }),
+      row({ fit: true, p: [4, 10, 4, 10], r: 99, bg: alpha('#ffffc83d', lit ? 0.22 : 0.1) }, tx(`${lit}/${LANTERNS.length}`, 13, lit ? '#ffa86a00' : L.muted, { wt: 900 })),
+      await small('mosque', akt('du.title.adhan'), () => openDuaSession('adhan' as 'wake')),
+      running ? null : await small('moon', akt('bp.start'), () => void startPact())),
     row({ jc: 'b' }, ...LANTERNS.map((k) => {
       const [m, p] = k.split(':') as [string, string | undefined];
       return colN({ k, grow: 1, al: 'c', gap: 4, tap: tp.on(() => { haptic(); openDuaSession(m as 'wake', p as never); }), label: k },
         img(dm.includes(k) ? on : off, 26, 30), tx(p ? t(`pr.${p}` as Key) : akt(`du.short.${m}` as never), 11, L.muted, { wt: 700, ln: 1 }));
     })),
-    // `.dl-acts`: the adhan du'a, then the bedtime pacts (or the button that starts one).
-    row({ gap: 8, al: 'c', p: [4, 0, 0, 0] }, chip(L, akt('du.title.adhan'), tp.on(() => { haptic(); openDuaSession('adhan' as 'wake'); }), false, {}, await iconArt('mosque', 18, L.text))),
-    ...await pactsN(tp, L, akt));
+    ...pk);
+}
+async function startPact() {
+  if (!account()) { void import('../../ui/account').then((m) => m.openAccount()); return; }
+  try { const m = await import('../../together/pacts'); const r = await m.createPact(); await (await import('../../ui/pact')).share(r.code); } catch (e) { toast((e as Error).message); }
+  refreshPacts();
 }
 
 // —— bedtime pacts (ui/pact.ts `paintPacts`): each running pact as a card with seven crescents per member ——
@@ -533,7 +549,7 @@ async function pactsN(tp: Taps, L: Look, akt: typeof import('../../i18n/adhkar')
       try { const m = await import('../../together/pacts'); const r = await m.createPact(); await (await import('../../ui/pact')).share(r.code); } catch (e) { toast((e as Error).message); }
       refreshPacts();
     }) }, img(moonK, 18), tx(akt('bp.start'), 14, '#ffffffff', { wt: 900 }));
-  if (!account() || !pacts) return account() && !pacts ? [] : [start];
+  if (!account() || !pacts) return [];
   const running = pacts.filter((p) => !p.over || !p.claimed);
   const { rt } = await import('../../i18n/ranks');
   const { avatar } = await import('../../ui/rankAvatars');
@@ -568,7 +584,7 @@ async function pactsN(tp: Taps, L: Look, akt: typeof import('../../i18n/adhkar')
           refreshPacts();
         })()) : null)));
   }
-  if (!running.some((p) => !p.over)) cards.push(start);
+  void start;
   return cards;
 }
 

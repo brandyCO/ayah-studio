@@ -2,8 +2,8 @@
 // from the figure's parts. The user's character large on top (stood by the Stage, so it lives and breathes), Face on /
 // off, the part tabs, tiles drawn with each part on (made from the figure's own drawing, a few at a time), colour
 // swatches, the wardrobe of earned pieces, personalities, Surprise me and Wear it. Light parts are bought on Wear it.
-import { colN, row, type N } from '../nativeUi';
-import { surface, drawn, img, tx, iconArt, mix, type Taps, type Look } from './base';
+import { art, colN, row, type N } from '../nativeUi';
+import { coverBelow, surface, img, tx, iconArt, mix, type Taps, type Look } from './base';
 import { cssBox, cssText } from '../tokens';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { t as tt } from '../../i18n';
@@ -44,28 +44,32 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     const have = pics.get(k);
     if (have !== undefined) return have;
     if (!queue.some((q) => q[0] === k)) queue.push([k, markup(), w, h]);
-    void drain();
+    queueMicrotask(drain);
     return '';
   };
-  async function drain() {
-    if (making) return;
-    making = true;
-    let n = 0;
-    while (queue.length) {
+  // Each tile's drawing goes straight onto a canvas (no whole-box picture), three at a time; one that failed is asked again.
+  const svgEl = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as SVGSVGElement; };
+  const tries = new Map<string, number>();
+  let running = 0, dirty = 0;
+  function drain() {
+    while (running < 3 && queue.length) {
       const [k, html, w, h] = queue.shift()!;
-      pics.set(k, await drawn(k, () => {
-        const e = document.createElement('span');
-        e.style.cssText = `display:flex;align-items:flex-end;justify-content:center;width:${w}px;height:${h}px;overflow:hidden`;
-        e.innerHTML = html;
-        const sv = e.firstElementChild as SVGElement | null;
-        sv?.setAttribute('width', String(w)); sv?.setAttribute('height', String(h));
-        return e;
-      }, w, h).catch(() => ''));
-      if (++n % 8 === 0) scr.paint();
+      running++;
+      void art(k, svgEl(html), w, h, '#ff000000').catch(() => '').then((got) => {
+        if (got) pics.set(k, got);
+        else { const n = (tries.get(k) ?? 0) + 1; tries.set(k, n); if (n >= 3) pics.set(k, ''); }
+        running--;
+        if (++dirty % 6 === 0 || (!queue.length && !running)) scr.paint();
+        drain();
+      });
     }
-    making = false;
-    scr.paint();
   }
+  /** The big character: the look exactly as it will be worn (pet, mount and the personality's own move included), drawn
+   *  at once. A live Stage actor had to be rebuilt for every pick (seconds on a slow phone, the old one left behind). */
+  const preview = (g: Fig, pose: NonNullable<Parameters<typeof figureSvg>[1]>['pose'], w: number, h: number) => {
+    const k = `fb:prev:${encode(g)}:${pose ?? ''}:${w}x${h}`;
+    return art(k, svgEl(figureSvg(g, { still: true, ride: true, ...(pose !== undefined ? { pose } : {}) })), w, h, '#ff000000').catch(() => '');
+  };
 
   const cost = () => Object.entries(PRICE).filter(([k]) => { const [sl, v] = k.split(':'); return f[sl as Slot] === Number(v) && !owned(sl as Slot, Number(v)); }).reduce((a, [, p]) => a + p, 0);
   const prizeOn = () => key('outfit', f.outfit) === PRIZE;
@@ -82,13 +86,14 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
   const host = document.createElement('div');
   host.className = 'screen nui-host';
   document.body.append(host);
+  const uncover = coverBelow();
   let open = true;
   const shut = () => {
     if (!open) return;
     open = false;
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', shut);
-    scr.gone(); host.remove();
+    scr.gone(); host.remove(); uncover();
   };
   history.pushState({ ...(history.state ?? {}), builder: 1 }, '');
   const onPop = () => { if (!history.state?.builder) shut(); };
@@ -184,6 +189,8 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     const wearLabel = prizeOn() && !champion ? rt('fb.prize') : un ? rt('fb.earn') : c ? rt('fb.buy', { n: c }) : rt('fb.wear');
     const can = !(prizeOn() && !champion) && !un;
     const stH = Math.min(Math.round(innerHeight * 0.36), 300);
+    const pw = Math.min(innerWidth - 40, Math.round((stH - 10) * 0.77 * (f.pose === 1 ? 1.35 : 1)));
+    const prevK = await preview(f, tab === 'persona' ? SIGN[persona()] : undefined, pw, stH - 10);
     const top = colN({ bg: BG, gap: 0, p: [0, 0, 0, 0] },
       row({ gap: 8, p: [8, 12, 8, 12] },
         colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', tap: tp.on(close), label: tt('common.close') }, tx('✕', 20, FG, { wt: 400 })),
@@ -192,7 +199,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
       // `.fb-stage`: the character on its background, a radial light from the top left, a dark edge under it.
       colN({ p: [0, 16, 6, 16] }, colN({ h: stH, r: 26, al: 'c', jc: 'e', g: { a: 160, s: [[0, argb(bg[0])], [1, argb(bg[1])]] }, bg: argb(bg[0]), edge: [6, EDGE], clip: true } as Partial<N>,
         colN({ abs: [null, 0, 0, 0], h: 6, bg: '#2e000000' }),
-        tp.actor('fb-me', code, Math.round((stH - 10) * 0.77), stH - 10))));
+        img(prevK, pw, stH - 10, { anim: 'bob' }) ?? colN({ w: pw, h: stH - 10 }))));
     const kids: N[] = [
       row({ gap: 8, jc: 'c', p: [12, 0, 0, 0] }, ...[0, 2].map((v) => fbChip(tp, rt(v === 0 ? 'fb.faceOn' : 'fb.faceOff'), () => {
         if (f.face === v) return; f = { ...f, face: v }; if (v === 0) tab = 'eyes'; haptic(6); scr.paint();
