@@ -57,14 +57,19 @@ let shownTab = '';
 
 /** Builds a tab ahead, hidden, while the app is idle (Me, then Learn), so even its first tap shows a ready screen. */
 async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
-  if (alive.has(key) || shownTab === key || kidsOn() || document.hidden || builder(key)) return;
+  if (alive.has(key) || shownTab === key || kidsOn() || document.hidden) return;
   try { if (key === 'me' && sessionStorage.getItem('meFocus')) return; } catch { /* private window */ }
   const screen = h('div', { class: `screen screen-${key} screen-kept` });
   screen.dataset.tab = key;
+  // A screen the phone lays out (the kit) builds its tree once while kept, unseen (native/screens/base.ts `warm`):
+  // its pictures and code are ready, so the tap (the tour's too) shows it at once, not after 1 to 3 s of blank.
+  screen.dataset.warm = '1';
   screen.inert = true;
   app.prepend(screen);
   try {
-    const c = key === 'me' ? await (await import('./ui/me')).showMe(screen)
+    const nb = key === 'learn' ? undefined : builder(key);
+    const c = nb ? (await nb()).mount(screen)
+      : key === 'me' ? await (await import('./ui/me')).showMe(screen)
       : key === 'goals' ? await (await import('./ui/me')).showMe(screen, '@goals')
       : key === 'ranks' ? await (await import('./ui/ranks')).showRanks(screen)
       : await (await import('./ui/learnRoutes')).learnRoute(screen, undefined, undefined);

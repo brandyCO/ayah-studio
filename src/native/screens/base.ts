@@ -207,7 +207,7 @@ export function coverKit(sid: string | null) {
 }
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
-  let hadFields = false, held = false;
+  let hadFields = false, held = false, warmed = false;
   const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;
   const actors = new Map<string, StageActor & { code?: string }>();
@@ -218,6 +218,14 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     if (coverBy && coverBy !== sid && shown) { held = true; return; }
     building = true;
     try {
+      if (away() && !shown && !warmed && root.closest('[data-warm]')) {
+        // Built ahead, unseen (main.ts prebuild): the tree is made once so its pictures are drawn and cached and its code
+        // loaded; nothing reaches the phone until the screen is shown.
+        warmed = true;
+        if (!MOCK()) await uiFont().catch(() => {});
+        await build(new Taps(), look()).catch(() => {});
+        return;
+      }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
