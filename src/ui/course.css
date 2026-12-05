@@ -39,23 +39,43 @@
 .cp-t small { color: var(--muted); }
 .cp-t .cp-done { color: var(--accent); font-weight: 800; }
 .cp-topic-q { width: 100%; margin: 6px 0 10px; padding: 10px 12px; border: 2px solid var(--line, #e2e8e4); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; }
-.cp-topic-list { display: grid; gap: 6px; max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; }
-.cp-topic { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent);
-  color: var(--text); text-align: start; font: 700 15px var(--ui-round); }
+.cp-topic-list { display: grid; gap: 10px; }
+/* Topics as Duolingo-style cards (Marwan 2026-12-05: "all" gaps to Duolingo level): a coloured banner per level,
+   each unit a chunky card with its number in the level's colour, gold once passed. The phone reads these (courseLists.ts). */
+.cp-lv { margin: 16px 0 4px; padding: 12px 16px; border-radius: 16px; background: var(--hc, #17a273); color: #fff;
+  box-shadow: 0 4px 0 var(--he, #0e7d58); font: 900 16px var(--ui-round); }
+.cp-topic { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 2px solid var(--lp-line); border-radius: 16px;
+  background: var(--lp-card); box-shadow: 0 4px 0 var(--lp-line); color: var(--lp-ink); text-align: start; font: 800 15px var(--ui-round); }
+.cp-topic:active { translate: 0 2px; box-shadow: 0 2px 0 var(--lp-line); }
 .cp-topic[hidden] { display: none; }
+.cp-topic-b { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--hc, #17a273);
+  box-shadow: 0 3px 0 var(--he, #0e7d58); color: #fff; font: 900 16px var(--ui-round); }
+.cp-topic.locked .cp-topic-b { background: var(--lp-locked); box-shadow: 0 3px 0 var(--lp-locked-edge); color: var(--lp-locked-ic); }
+.cp-topic.done .cp-topic-b { background: var(--lp-gold); box-shadow: 0 3px 0 var(--lp-gold-edge); }
 .cp-topic-t { flex: 1; min-width: 0; }
-.cp-topic-n { flex: none; font-size: 13px; color: var(--muted); }
-.cp-topic.on .cp-topic-n { color: var(--accent); font-weight: 900; }
-.cp-topic.done .cp-topic-n { color: #d99a12; font-weight: 900; }
-.gb-h { margin: 14px 0 6px; font-size: 14px; letter-spacing: .03em; color: var(--muted); }
+.cp-topic-n { flex: none; padding: 3px 9px; border-radius: 10px; background: color-mix(in srgb, var(--hc, #17a273) 15%, transparent); color: var(--hc, #17a273); font: 900 13px var(--ui-round); }
+.cp-topic.locked .cp-topic-n { background: none; padding: 3px 0; }
+.cp-topic.done .cp-topic-n { background: color-mix(in srgb, var(--lp-gold) 22%, transparent); color: var(--lp-gold-edge); }
+.gb-h { margin: 20px 0 8px; font: 900 13px var(--ui-round); letter-spacing: .08em; text-transform: uppercase; color: var(--hc, var(--muted)); }
+/* The Guidebook as Duolingo's: the unit on a banner in its colour, then each item a chunky card with its number. */
+.gb-hero { display: grid; gap: 4px; margin: 4px 0 6px; padding: 18px; border-radius: 20px; background: var(--hc, #17a273); color: #fff; box-shadow: 0 5px 0 var(--he, #0e7d58); }
+.gb-hero-k { font: 900 12px var(--ui-round); letter-spacing: .08em; text-transform: uppercase; opacity: .88; }
+.gb-hero-t { margin: 0; font: 900 22px/1.2 var(--ui-round); color: #fff; }
 .cp-guidebook { max-height: 70dvh; overflow-y: auto; overscroll-behavior: contain; }
 .cp-guidebook[aria-busy="true"] { min-height: 120px; background: radial-gradient(circle, var(--accent) 0 5px, transparent 6px) center / 24px 24px no-repeat; opacity: .5; }
-.gb-item { padding: 10px 0; border-bottom: 1px solid var(--line, #e2e8e4); }
-.gb-item summary { cursor: pointer; font-weight: 800; }
+.gb-item { display: grid; gap: 10px; margin: 0 0 12px; padding: 14px 16px; border: 2px solid var(--lp-line); border-radius: 18px;
+  background: var(--lp-card); box-shadow: 0 4px 0 var(--lp-line); color: var(--lp-ink); }
+.gb-item summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; font: 800 16px/1.4 var(--ui-round); }
+.gb-item summary::-webkit-details-marker { display: none; }
+.gb-num { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--hc, #17a273);
+  box-shadow: 0 3px 0 var(--he, #0e7d58); color: #fff; font: 900 15px var(--ui-round); }
+.gb-sum-t { flex: 1; min-width: 0; }
+.gb-chev { flex: none; color: var(--hc, #17a273); font-size: 14px; transition: rotate .2s; }
+.gb-item[open] .gb-chev { rotate: 180deg; }
 .gb-wis { margin: 6px 0; padding-inline-start: 20px; }
 .gb-wis li { margin: 4px 0; }
 .gb-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.gb-word { display: grid; gap: 2px; justify-items: center; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); text-align: center; }
+.gb-word { display: grid; gap: 2px; justify-items: center; padding: 12px 10px; border: 2px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); box-shadow: 0 4px 0 var(--lp-line); text-align: center; }
 .gb-ex { font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 18px; }
 
 /* Lesson screen */
@@ -146,3 +166,4 @@
 /* A new letter shown alone, and a word's meaning under it: sizes the phone's course screens read too. */
 .cc-ar-huge { display: block; font-size: 72px; line-height: 1.4; text-align: center; }
 .cc-gloss { margin: 0; font-size: 18px; font-weight: 800; color: var(--muted); text-align: center; }
+.cp-guide-screen .cp-guidebook { max-height: none; overflow: visible; }
