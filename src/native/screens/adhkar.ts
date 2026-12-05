@@ -15,6 +15,7 @@ import { dir, lang, locale, surahName, t } from '../../i18n';
 import { haptic } from '../../ui/dom';
 import { chest } from '../../ui/chest';
 import { sfx } from '../../ui/sfx';
+import { cheerArt } from './cheer';
 
 export interface NativeSession {
   key: SessionKey; list: Dua[]; title: string; doneTitle: string; variant: string;
@@ -160,10 +161,14 @@ export async function runNativeSession(cfg: NativeSession) {
       };
       const markK = canClaim ? await drawn(`akchest:${light}`, () => chest(light, 'ready', '', () => {}), 140, 140)
         : await svgArt(cfg.moment === 'sleep' ? 'ak-moon' : 'ak-tick', cfg.moment === 'sleep' ? '<path d="M15 3a9 9 0 1 0 6 15.5A8 8 0 0 1 15 3z" fill="currentColor"/>' : '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', 72, 72, L.accent);
+      const meK = cfg.moment === 'sleep' ? '' : await cheerArt(96, 108);
       const btn = (label: string, fn: () => void, primary = false) => row({ p: [14, 18, 14, 18], r: 16, jc: 'c', bg: primary ? L.accent : L.soft, edge: primary ? [4, mix('#ff000000', L.accent, 0.25)] : undefined, bd: primary ? undefined : [1.5, L.line], tap: tp.on(fn), label },
         tx(label, 16, primary ? onAccent : L.text, { wt: 900, ta: 'c' }));
       body = colN({ p: [40, 24, 40, 24], gap: 14, al: 'c', k: 'done' },
-        colN({ tap: canClaim ? tp.on(() => void claim()) : undefined, label: canClaim ? t('chest.open', { n: light }) : undefined }, img(markK, canClaim ? 140 : 72)),
+        row({ jc: 'c', al: 'e', gap: 6 },
+          // Duolingo's end screens: the user's own character celebrates beside the chest (never at bedtime: calm there).
+          meK ? img(meK, 96, 108, { anim: 'bob' }) : null,
+          colN({ tap: canClaim ? tp.on(() => void claim()) : undefined, label: canClaim ? t('chest.open', { n: light }) : undefined }, img(markK, canClaim ? 140 : 72))),
         tx(cfg.doneTitle, 22, L.text, { wt: 900, ta: 'c' }),
         tx(cfg.moment ? akt(`du.doneSub.${cfg.moment}` as AdhkarKey) : akt('ak.doneSub'), 15, L.muted, { ta: 'c', lh: 21 }),
         cfg.moment === 'sleep' ? tx(akt('du.dawnNext'), 13, L.muted, { ta: 'c' }) : null,
