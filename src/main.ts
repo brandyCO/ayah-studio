@@ -294,7 +294,16 @@ async function route() {
       c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'me') {
       const { showMe, showMeSettings } = await import('./ui/me');
-      const bm = !a ? builder('me') : !b ? builder(`me:${a}`) : undefined;
+      // A widget lantern (#/me/du:wake…) or a dhikr reminder (#/me/tasbih): the phone's own Me, its session over it.
+      const act = a === 'tasbih' || a?.startsWith('du:') ? a : '';
+      if (act && builder('me')) {
+        history.replaceState(null, '', '#/me');
+        setTimeout(() => {
+          if (act === 'tasbih') void import('./ui/tasbih').then((x) => x.openTasbih());
+          else { const [m, p] = act.slice(3).split(':'); if (m === 'wake' || m === 'sleep' || m === 'salah') void import('./ui/adhkar').then((x) => x.openDuas(m, p as never)); }
+        }, 350);
+      }
+      const bm = !a || act ? builder('me') : !b ? builder(`me:${a}`) : undefined;
       const bs = a === 'settings' ? builder('me:settings') : undefined;
       if (bs) c = (await bs()).mount(screen, b);
       else if (bm) c = (await bm()).mount(screen);
@@ -330,7 +339,7 @@ async function route() {
     if (!screen.classList.contains('screen-mushaf')) document.getElementById('prepaint')?.remove();
     if (id === routeId) {
       cleanup = c;
-      const nk = !a ? view : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
+      const nk = !a ? view : view === 'me' && (a === 'tasbih' || a.startsWith('du:')) ? 'me' : view === 'me' && !b ? `me:${a}` : view === 'hadith' ? 'hadith' : view === 'learn' && (a === 'hifz' || a === 'garden' || a === 'tree') ? 'learn:hifz' : view === 'learn' && a === 'pages' ? 'learn:pages' : view === 'learn' && a === 'c' && (c4 === 'topics' || d5 === 'guide') ? 'learn:course' : '';
       if (nk) nativeScreenFor(screen, nk, id);
     }
     else { c(); if (shownTab === tabKey) shownTab = ''; }
