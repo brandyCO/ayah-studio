@@ -46,10 +46,10 @@ let stepsBack = 0;
 addEventListener('popstate', (e) => { if (stepsBack > 0) { stepsBack--; (e as { kitStep?: boolean }).kitStep = true; } });
 /** `tall`: a long list (every surah): straight into the scrolling panel, laid out once instead of twice. */
 /** `bare`: the content brings its own panel (its colour and corners: the season's teaser), only the safe area added. */
-export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void, tall = false, bare = false): Sheet {
+export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void, tall = false, bare = false, o: { frac?: number; light?: boolean } = {}): Sheet {
   const n = ++sheetSeq, scrimId = `kit-scrim-${n}`, panelId = `kit-sheet-${n}`;
   let taps = new Taps(), closed = false, shown = false, ph = 0;
-  const H = innerHeight, maxH = Math.round(H * 0.88);
+  const H = innerHeight, maxH = Math.round(H * (o.frac ?? 0.88));
   const scrimTaps = new Taps();
   const shut = scrimTaps.on(() => close());
   const tapOff = ui().addListener('tap', (e) => {
@@ -76,7 +76,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     const L = look();
     // backdrop: shown off screen, made clear, put in place, then faded in (a show is always opaque at once)
     await show({ sid: scrimId, x: innerWidth * 2, y: 0, w: innerWidth, h: H, z: 40, bg: '#00000000',
-      body: colN({ h: H, bg: L.dark ? '#99000000' : '#66000000', tap: shut, label: 'Close' }) });
+      body: colN({ h: H, bg: o.light ? '#26000000' : L.dark ? '#99000000' : '#66000000', tap: shut, label: 'Close' }) });
     await ui().move({ sid: scrimId, op: 0, ms: 0 }).catch(() => {});
     await ui().move({ sid: scrimId, x: 0, ms: 0 }).catch(() => {});
     if (closed) return;

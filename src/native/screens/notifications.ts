@@ -2,7 +2,7 @@
 // League · News) and by time, Claim all / Read all, select (Mark read, Delete, Undo), a letter for each one (its own page,
 // sid `ntmail`) and the settings (sid `ntset`). Every button calls the same data functions as the web page.
 import { LIGHT_STAR } from '../../ui/lanternArt';
-import { colN, row, type N } from '../nativeUi';
+import { art, colN, row, type N } from '../nativeUi';
 import { Taps, alpha, card, chip, drawn, iconArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import { collectNotifs, deleteNotifs, GROUPS, markRead, notifPrefs, setNotifPrefs, undoDelete, visibleNotifs, type NEntry, type NGroup } from '../../data/notifs';
 import { nt, type NotifKey } from '../../i18n/notifs';
@@ -55,15 +55,33 @@ export function mount(root: HTMLElement): () => void {
     return drawn(`ntchest:${tier}`, () => chestArt(tier as 0), 44, 40).catch(() => '');
   };
 
-  // The web's envelope (`.nt-ic.nt-env`): sealed with its kind's icon, opened once read; pictured from the same CSS.
-  const envK = (L: Look, g: string, open: boolean, ic: string) => drawn(`ntenv:${g}:${open ? 1 : 0}:${ic}:${L.dark ? 1 : 0}`, () => {
-    const css = `#${g.slice(3)}`;
-    const el = document.createElement('span');
-    el.className = `nt-ic nt-env${open ? ' open' : ''}`; el.style.setProperty('--g', css);
-    const flap = document.createElement('i'); flap.className = 'nt-flap';
-    const seal = document.createElement('b'); seal.className = 'nt-seal'; seal.append(icon(ic, 14));
-    el.append(flap, seal); return el;
-  }, 48, 42).catch(() => '');
+  // A chunky envelope drawn in its group's colour (Duolingo-like: a lighter top, a darker edge under it, a wax seal with
+  // the kind's icon). Read: the flap stands open and a letter peeks out, still in colour (Marwan 2026-12-05: the old
+  // picture was flat and dim, and read ones turned into grey boxes).
+  const envK = (_L: Look, g: string, open: boolean, ic: string) => {
+    const c = `#${g.slice(3)}`, hx = (k: number) => `#${mix(g, k > 0 ? '#ffffffff' : '#ff000000', Math.abs(k)).slice(3)}`;
+    const lt = hx(0.32), dk = hx(-0.3), dk2 = hx(-0.45);
+    const glyph = icon(ic, 14) as Element;
+    const inner = (glyph.querySelector('svg')?.innerHTML ?? glyph.innerHTML).replace(/currentColor/g, '#fff');
+    const vb = (glyph.querySelector('svg') ?? glyph).getAttribute('viewBox') ?? '0 0 24 24';
+    const letter = open ? `<rect x="13" y="4" width="30" height="26" rx="3" fill="#fffdf8"/><rect x="13" y="4" width="30" height="26" rx="3" fill="none" stroke="${dk}" stroke-opacity=".25"/>`
+      + `<path d="M18 11h20M18 16h20M18 21h13" stroke="${c}" stroke-opacity=".45" stroke-width="2.4" stroke-linecap="round"/>` : '';
+    const flap = open ? `<path d="M5 19 L28 3 L51 19 Z" fill="${dk}"/>` : '';
+    const front = `<path d="M5 19 h46 v20 a5 5 0 0 1 -5 5 h-36 a5 5 0 0 1 -5 -5 z" fill="${dk2}" transform="translate(0 3)"/>`
+      + `<path d="M5 19 h46 v20 a5 5 0 0 1 -5 5 h-36 a5 5 0 0 1 -5 -5 z" fill="url(#eb)"/>`
+      + `<path d="M5 21 L28 35 L51 21" fill="none" stroke="${dk}" stroke-opacity=".35" stroke-width="2"/>`
+      + (open ? '' : `<path d="M5 19 L28 34 L51 19 Z" fill="url(#ef)"/><path d="M8 19.5 L28 32 L48 19.5" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.6" stroke-linecap="round"/>`);
+    const seal = `<circle cx="28" cy="${open ? 33 : 31}" r="9.5" fill="${dk2}" transform="translate(0 1.6)"/><circle cx="28" cy="${open ? 33 : 31}" r="9.5" fill="url(#es)"/>`
+      + `<svg x="21" y="${open ? 26 : 24}" width="14" height="14" viewBox="${vb}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`
+      + `<path d="M22.5 ${open ? 29 : 27} a7 7 0 0 1 6 -3.6" stroke="#fff" stroke-opacity=".5" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 50"><defs>`
+      + `<linearGradient id="eb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lt}"/><stop offset="1" stop-color="${c}"/></linearGradient>`
+      + `<linearGradient id="ef" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hx(0.45)}"/><stop offset="1" stop-color="${lt}"/></linearGradient>`
+      + `<radialGradient id="es" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#ff8a7a"/><stop offset=".6" stop-color="#e0483a"/><stop offset="1" stop-color="#b8322a"/></radialGradient></defs>`
+      + `<ellipse cx="28" cy="48" rx="22" ry="2" fill="#000" fill-opacity=".22"/>${flap}${letter}${front}${seal}</svg>`;
+    const t = document.createElement('template'); t.innerHTML = svg;
+    return art(`ntenv2:${g}:${open ? 1 : 0}:${ic}`, t.content.firstElementChild!, 56, 50, '#ffffffff').catch(() => '');
+  };
 
   const build = async (tp: Taps, L: Look): Promise<Built> => {
     if (!words || !claims) return { body: colN({ p: [40, 16, 40, 16] }) };
@@ -105,7 +123,7 @@ export function mount(root: HTMLElement): () => void {
       kids.push(row({ k: 'box', gap: 12, p: [12, 12, 12, 10], r: 20, bd: [2, claim ? mix('#fff59f00', L.line, 0.55) : L.line],
         bg: L.card, g: claim ? { a: 135, s: [[0, mix('#ffffc53d', L.card, 0.26)], [1, mix('#fff59f00', L.card, 0.1)]] } : undefined } as Partial<N>,
         colN({ w: 54, h: 48, al: 'c', jc: 'c' },
-          claim ? img(await chestK(Math.max(2, w.light >= 100 ? 4 : w.light >= 50 ? 3 : 2)), 54, 48) : img(env, 48, 42),
+          claim ? img(await chestK(Math.max(2, w.light >= 100 ? 4 : w.light >= 50 ? 3 : 2)), 54, 48) : img(env, 56, 50),
           colN({ abs: [-8, null, null, -6], minH: 22, p: [0, 6, 0, 6], r: 11, bg: '#ffe5484d', bd: [2, L.card], al: 'c', jc: 'c' },
             tx(String(claim ? w.n : unread), 12, '#ffffffff', { wt: 900 }))),
         colN({ grow: 1, gap: 2 }, tx(claim ? nt('nt.waiting') : nt('nt.unread'), 15, L.text, { wt: 900 }),
@@ -150,7 +168,7 @@ export function mount(root: HTMLElement): () => void {
     const gc = GC[e.g];
     const tile = v.reward
       ? img(await chestK(v.claimed ? 0 : 2), 48, 42)
-      : img(await envK(L, gc, !unread, v.icon), 48, 42);
+      : img(await envK(L, gc, !unread, v.icon), 56, 50);
     const tap = tp.on(() => {
       if (selecting) { haptic(6); if (picked.has(e.k)) picked.delete(e.k); else picked.add(e.k); if (!picked.size) selecting = false; scr.paint(); return; }
       haptic(6); seen(e.k); openMail(e, v);

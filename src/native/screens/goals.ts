@@ -254,7 +254,9 @@ async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
 // —— the goals: Today | This week ——
 async function chestArt(light: number, state: 'locked' | 'ready' | 'open'): Promise<string> {
   const { chest, chestTier } = await import('../../ui/chest');
-  return drawn(`chest:${chestTier(light)}:${state}:${light}`, () => chest(light, state, ''), 56, 56);
+  // Without its aura: as a picture the aura came out as a square box of light (Marwan 2026-12-05); a round glow is laid
+  // behind the chest instead (chestN).
+  return drawn(`chest2:${chestTier(light)}:${state}:${light}`, () => { const e = chest(light, state, ''); e.querySelectorAll('.ck-aura').forEach((a) => a.remove()); return e; }, 56, 56);
 }
 // Each goal kind's colour (me.css `.goal.k-*`): its row, bar and button are tinted from it.
 const GC: Record<string, string> = { pages: '#ff12a594', surahs: '#ff12a594', listen: '#ff2f7fd6', memorise: '#ff4caf2a', lessons: '#ff4caf2a',
@@ -269,9 +271,9 @@ async function questIcon(kind: string, gc: string, done: boolean): Promise<N> {
   return colN({ w: 46, h: 46, r: 14, al: 'c', jc: 'c', bg: gc, g: { a: 180, s: [[0, mix(gc, '#ffffffff', 0.18)], [1, gc]] }, edge: [4, mix(gc, '#ff000000', 0.7)] }, img(k, 24));
 }
 /** A chunky quest bar (`.goal-bar`, Duolingo-thick): the count written inside it. */
-const qBar = (L: Look, p: number, c: string, track: string, label: string): N =>
+const qBar = (L: Look, p: number, c: string, track: string, label: string, key = ''): N =>
   row({ h: 18, r: 9, bg: track, clip: true, al: 's' },
-    p > 0 ? colN({ h: 18, r: 9, bg: c, pw: Math.max(0.06, Math.min(1, p)) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
+    p > 0 ? colN({ h: 18, r: 9, bg: c, pw: Math.max(0.06, Math.min(1, p)), ...(key ? { k: `fill:${key}`, anim: 'fill' as const } : {}) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
     row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(label, 12, p >= 0.5 ? '#ffffffff' : L.muted, { wt: 900 })));
 const goalsOpen = new Set<string>();
 /** `.goal-bar`: 8 px, the fill in `c` with its soft white streak. */
@@ -285,9 +287,11 @@ const gChip = (L: Look, label: string, tap: string, gc: string, on = false): N =
     tx(label, tt.z ?? 14, '#ffffffff', { wt: Math.max(tt.wt ?? 700, 800), f: tt.f, ln: 1 }));
 };
 async function chestN(tp: Taps, light: number, state: 'locked' | 'ready' | 'open', claim: () => void, size = 50): Promise<N> {
-  const ch = await chestArt(light, state);
+  const [ch, glow] = await Promise.all([chestArt(light, state), state === 'ready' ? svgArt('chest-glow', '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(255,206,92,.75)"/><stop offset=".55" stop-color="rgba(255,206,92,.28)"/><stop offset="1" stop-color="rgba(255,206,92,0)"/></radialGradient></defs><circle cx="60" cy="60" r="60" fill="url(#g)"/>', 120, 120, '#ffffffff', '0 0 120 120') : Promise.resolve('')]);
+  const gs = Math.round(size * 1.7);
   return colN({ w: size, h: size, tap: state === 'ready' ? tp.on(() => { haptic(10); claim(); }) : undefined,
     label: t(state === 'open' ? 'chest.opened' : state === 'ready' ? 'chest.open' : 'chest.locked', { n: light }), anim: state === 'ready' ? 'pulse' : undefined },
+  glow ? img(glow, gs, gs, { abs: [(size - gs) / 2, null, null, (size - gs) / 2], anim: 'pulse' }) : null,
   img(ch, size));
 }
 const subT = (L: Look, s: string) => tx(s, 13, L.muted, { wt: 500 });
@@ -316,7 +320,7 @@ async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, cla
   const count = g.kind === 'adhkar' || (g.kind === 'custom' && g.target === 1) ? '' : `${Math.min(g.done, g.target)} / ${g.target}`;
   return row({ k: g.id, gap: 12, al: 'c', p: [12, 12, 12, 12], r: 20, bg: mix(gc, L.card, met ? 0.16 : 0.09), bd: [2, mix(gc, L.card, 0.3)], edge: [5, mix(gc, L.card, 0.42)] },
     await questIcon(g.kind, gc, met),
-    colN({ grow: 1, gap: 6 }, titleT(L, goalLabel(g)), qBar(L, g.done / g.target, gc, mix(gc, L.card, 0.2), count || sub)),
+    colN({ grow: 1, gap: 6 }, titleT(L, goalLabel(g)), qBar(L, g.done / g.target, gc, mix(gc, L.card, 0.2), count || sub, `g:${goalLabel(g)}`)),
     act,
     await chestN(tp, lightFor(g), claimed ? 'open' : met ? 'ready' : 'locked', claim));
 }
@@ -324,7 +328,7 @@ async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, cla
 async function allRow(tp: Taps, L: Look, k: string, label: string, n: number, of: number, light: number, claimed: boolean, claim: () => void, doneLine = ''): Promise<N> {
   const met = n >= of;
   return row({ k, gap: 12, al: 'c', p: [8, 4, 8, 4], r: 18, bg: mix(AMBER, L.card, 0.13), edge: [4, mix(AMBER, L.card, 0.3)] },
-    colN({ grow: 1, gap: 6, p: [0, 8, 0, 8] }, titleT(L, label), qBar(L, n / of, AMBER, mix(AMBER, L.card, 0.22), met && claimed && doneLine ? doneLine : `${n} / ${of}`)),
+    colN({ grow: 1, gap: 6, p: [0, 8, 0, 8] }, titleT(L, label), qBar(L, n / of, AMBER, mix(AMBER, L.card, 0.22), met && claimed && doneLine ? doneLine : `${n} / ${of}`, `w:${label}`)),
     await chestN(tp, light, claimed ? 'open' : met ? 'ready' : 'locked', claim, 62));
 }
 /** Three goals at a time (me.ts `goalsList`): chests waiting, then the goals to do (closest first), then the done ones. */

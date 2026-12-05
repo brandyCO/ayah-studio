@@ -331,7 +331,7 @@ public final class NativeUi {
         }
         private void texts(N n, Box b, boolean dir) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null) animated = true;
+            if (n.anim != null && !n.anim.equals("fill")) animated = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
             for (int i = 0; i < n.kids.size(); i++) texts(n.kids.get(i), b.kids.get(i), dir);
@@ -360,6 +360,12 @@ public final class NativeUi {
             float a = Math.min(r[0], m), b = Math.min(r[1], m), cc = Math.min(r[2], m), dd = Math.min(r[3], m);
             path.addRoundRect(rf, new float[] { a, a, b, b, cc, cc, dd, dd }, Path.Direction.CW);
         }
+        static final java.util.HashMap<String, float[]> FILLS = new java.util.HashMap<>();
+        private static float fillAt(float[] f, float t) {
+            float p = Math.min(1, Math.max(0, (t - f[2]) / 0.9f)), q = p - 1;
+            float e = 1 + 2.2f * q * q * q + 1.2f * q * q; // ease out with a small overshoot
+            return f[0] + (f[1] - f[0]) * e;
+        }
         private static int alpha(int c, float a) { return Color.argb(Math.round(Color.alpha(c) * a), Color.red(c), Color.green(c), Color.blue(c)); }
         private void draw(Canvas c, N n, Box b, float x, float y, float a) {
             x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
@@ -370,6 +376,14 @@ public final class NativeUi {
                 float t = AnimationUtils.currentAnimationTimeMillis() / 1000f;
                 if (n.anim.equals("bob")) c.translate(0, (float) (-2.5 + 2.5 * Math.cos(t * Math.PI * 2 / 1.8)));
                 else if (n.anim.equals("pulse")) { float s = 1 + 0.04f * (float) Math.sin(t * Math.PI * 2 / 2.2); c.scale(s, s, x + b.w / 2, y + b.h / 2); }
+                else if (n.anim.equals("fill") && n.k != null) {
+                    // A progress fill grows to its width from where it last stood (0 the first time), with a little overshoot.
+                    float[] f = FILLS.get(n.k);
+                    if (f == null || f[1] != b.w) { float from = f == null ? 0 : fillAt(f, t); f = new float[] { from, b.w, t }; FILLS.put(n.k, f); }
+                    float w = fillAt(f, t);
+                    if (t - f[2] < 0.9f) postInvalidateOnAnimation();
+                    if (b.w > 0) c.scale(Math.max(0.001f, w / b.w), 1, rtl ? x + b.w : x, y);
+                }
             }
             boolean down = n == pressed;
             if (n == boing) {
