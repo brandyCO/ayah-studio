@@ -53,30 +53,9 @@ registerMarks(() => reflections().map((r) => ({ s: r.s, a: r.a, kind: 'reflectio
 // A note's mark pulses once per app session when its page is visited again (not for today's notes).
 const pulsed = new Set<string>();
 const DAY = 86_400_000;
-// The ayah of the day (G2): its reference and translation; Listen plays it here, or a reel of it.
+// Today's ayah, My ayah and Popular this week left this menu (Marwan 2026-12-05: "unnecessary" here; they have their
+// own cards on Goals, News and the widgets). The menu opens on the streak, Light and lamps instead (readStats.ts).
 let listenHere: ((s: number, a: number) => void) | null = null;
-registerToday(async () => {
-  const [meta, d] = await Promise.all([loadMeta(), todaysAyah()]);
-  return [{
-    icon: 'sparkle', text: t('today.ayah', { ref: uiRef(meta[d.s - 1], d.from, d.to) }), href: `#/s/${d.s}/${d.from}`, inline: true,
-    actions: [
-      { label: t('today.listen'), icon: 'play', onClick: () => listenHere?.(d.s, d.from) },
-      { label: t('today.reel'), icon: 'film', href: `#/reel/${d.s}/${d.from}-${d.to}` },
-    ],
-  }];
-});
-// My ayah (owner request 2026-11-24): the personal one, picked from what this user memorises and reads.
-registerToday(() => import('./ayahCards').then((m) => m.myAyahToday((s, a) => listenHere?.(s, a))));
-// Popular this week: the ayat people made reels of most (or the owner's weekly pick), one tap to a reel.
-registerToday(async () => {
-  const [meta, p] = await Promise.all([loadMeta(), import('../data/popular').then((m) => m.loadPopular())]); // with the reciter list, after the page
-  const a = p.ayat[0];
-  if (!a) return [];
-  return [{
-    icon: '✦', text: t(a.trending ? 'today.trending' : 'today.popular', { ref: uiRef(meta[a.surah - 1], a.from, a.to) }), href: `#/s/${a.surah}/${a.from}`, inline: true,
-    actions: [{ label: t('today.popularReel'), icon: 'film', href: `#/reel/${a.surah}/${a.from}-${a.to}` }],
-  }];
-});
 registerToday(async () => {
   const meta = await loadMeta();
   const b = bookmarks()[0];
@@ -187,11 +166,11 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const kit = hasPlugin('NativeUi');
   const topMark = h('span', { class: 'mushaf-bar-native', hidden: true });
   let topNb: import('../native/readerBars').NativeBar<import('../native/readerBars').TopModel> | null = null;
-  let topTitle = '', topSub = '', todayLines: import('./living').TodayItem[] = [];
+  let topTitle = '', topSub = '', todayLines: import('./living').TodayItem[] = [], topStats: import('./readStats').ReadStats | undefined;
   const pick = (f: () => void) => () => { toggleBar(false); f(); };
   const go2 = (href: string) => () => { location.hash = href; };
   const topModel = (): import('../native/readerBars').TopModel => ({
-    title: topTitle, sub: topSub,
+    title: topTitle, sub: topSub, stats: topStats, close: () => toggleBar(false),
     back: { label: t('mushaf.allSurahs'), icon: 'back', on: go2('#/') },
     acts: [
       { label: t('mushaf.listen'), icon: 'listen', on: () => listenNow() },
@@ -214,8 +193,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       todayLines = show ? todayLines : [];
       tellTop();
       void import('../native/readerBars').then((m) => m.barsMoved());
-      if (show) void todayItems().then((items) => { todayLines = items; if (bar.classList.contains('show')) tellTop(); });
-    } else if (show) { void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
+      if (show) void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => { todayLines = items; topStats = rs.readStats(); if (bar.classList.contains('show')) tellTop(); });
+    } else if (show) { void import('./readStats').then((m) => { bar.querySelector('.mb-stats')?.remove(); today.before(m.statsEl(() => toggleBar(false))); }); void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
   };
   let markTapped = false; // the current tap started on a margin mark
 

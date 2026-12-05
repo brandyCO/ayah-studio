@@ -1,0 +1,15 @@
+/* The Read drop-down's strip: streak, Light, lamps (readStats.ts), white chunky pills on the teal bar. */
+.mb-stats { flex-basis: 100%; display: flex; gap: 8px; justify-content: flex-end; margin-top: 2px; }
+.mb-stat { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 4px 12px 4px 9px; border: 0; border-radius: 999px;
+  background: #fff; color: #0b6f63; box-shadow: 0 3px 0 #0b6f6355; font: 900 15px var(--ui-round); cursor: pointer; }
+.mb-stat:active { translate: 0 2px; box-shadow: 0 1px 0 #0b6f6355; }
+.mb-stat.mb-streak { color: #f07c1e; }
+.mb-stat .flame { --fl-h: 18px; }
+.mb-stat .lt-chip-ic { width: 17px; height: 17px; }
+.mb-lamp { display: inline-grid; line-height: 0; }
+.mb-lamp .lg { fill: #ffbf3c; opacity: .28; } .mb-lamp .lc { fill: #b9772a; } .mb-lamp .lb { fill: #e3a03b; }
+.mb-lamp .lw { fill: #fff0c2; } .mb-lamp .lf { fill: #ff8f1f; } .mb-lamp .lfi { fill: #fff6cf; } .mb-lamp .lh { fill: #fff; opacity: .55; }
+.mb-lamp.none .lg, .mb-lamp.none .lf, .mb-lamp.none .lfi { opacity: 0; }
+.mb-lamp.none .lc { fill: #a9b0ac; } .mb-lamp.none .lb { fill: #c9cfcb; } .mb-lamp.none .lw { fill: #e7ebe8; }
+.mb-stat.mb-lamps.none { color: #6f7a75; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mb-stat { box-shadow: 0 3px 0 #06463e; } }

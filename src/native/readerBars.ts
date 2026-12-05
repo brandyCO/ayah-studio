@@ -13,7 +13,7 @@ import { dir } from '../i18n';
 export interface Act { label: string; icon?: string; text?: string; on(): void }
 /** A Today line: its icon and words, where a tap goes, and its own buttons (inline: round ones on the same row). */
 export interface TodayLine { icon: string; text: string; sub?: string; on(): void; acts?: Act[]; inline?: boolean }
-export interface TopModel { title: string; sub: string; back: Act; acts: Act[]; today: TodayLine[] }
+export interface TopModel { title: string; sub: string; back: Act; acts: Act[]; today: TodayLine[]; stats?: import('../ui/readStats').ReadStats; close?: () => void }
 export interface SelModel { label: string; est: string; clear: Act; acts: Act[]; chips: Act[]; reel: Act }
 export interface PlayerModel { ref: string; who: Act; loading: boolean; playing: boolean; prev: Act; play: Act; next: Act; follow: Act | null; more: Act; close: Act }
 
@@ -71,6 +71,7 @@ async function topTree(m: TopModel, tap: Tap): Promise<N> {
       m.sub ? txt(m.sub, { ...cssText('<p> muted', ['mushaf-bar', 'brand']), lh: undefined, c: sub.c, ln: 2 }) : null),
     ...await Promise.all(m.acts.map((a) => iconBtn(a, tap, 'icon-btn', B, 20))));
   const lines: N[] = [];
+  const stats = m.stats ? await statsRow(m.stats, tap, m.close) : null;
   for (const it of m.today) {
     const main = row({ tap: tap(it.on), label: it.text, grow: 1, ...item, gap: item.gap ?? 10 },
       await ic(it.icon, 18, itemT.c ?? '#ffffffff'),
@@ -84,7 +85,23 @@ async function topTree(m: TopModel, tap: Tap): Promise<N> {
     }
   }
   return colN({ ...bar, p: [Math.max(pad[0], safe().t), pad[1], pad[2], pad[3]], gap: 6, minH: undefined },
-    head, lines.length ? colN({ gap: cssBox('today', B).gap ?? 2 }, ...lines) : null);
+    head, stats, lines.length ? colN({ gap: cssBox('today', B).gap ?? 2 }, ...lines) : null);
+}
+/** The streak, Light and lamps strip (.mb-stats, readStats.ts): the same pills the page's bar draws, from the same numbers. */
+async function statsRow(st: import('../ui/readStats').ReadStats, tap: Tap, close?: () => void): Promise<N> {
+  const rs = await import('../ui/readStats'), { drawn } = await import('./screens/base');
+  const { t } = await import('../i18n');
+  const W = ['mushaf-bar', 'mb-stats'], sb = cssBox('mb-stats', ['mushaf-bar']);
+  const pill = async (cls: string, label: string, on: () => void, key: string, make: () => HTMLElement | SVGElement, w: number, h: number, n: string): Promise<N> => {
+    const b = cssBox(`mb-stat ${cls}`, W), tt = cssText(`mb-stat ${cls}`, W), [, mh] = cssWH(`mb-stat ${cls}`, W);
+    const k = mock ? key : await drawn(key, make, w, h);
+    return row({ ...b, minH: mh || b.minH, fit: true, al: 'c', gap: b.gap ?? 5, tap: tap(() => { close?.(); on(); }), label },
+      k ? artN(k, w, h) : null, txt(n, { ...tt, ln: 1 }));
+  };
+  return row({ gap: sb.gap ?? 8, jc: 'e', p: [2, 0, 0, 0] },
+    await pill('mb-streak', t('read.streak', { n: st.days }), rs.openStreak, `mb-fl:${st.tier}`, () => rs.flameArt(st.tier, 18), 18, 18, String(st.days)),
+    await pill('mb-light', t('read.light', { n: st.light }), rs.openLight, 'mb-star:17', () => rs.starArt(17), 17, 17, st.light.toLocaleString()),
+    await pill(st.lamps ? 'mb-lamps' : 'mb-lamps none', t('read.lamps', { n: st.lamps, max: st.max }), rs.openLamps, `mb-lamp:${st.lamps > 0}`, () => rs.lampPic(15, st.lamps > 0), 15, 19, `${st.lamps}/${st.max}`));
 }
 async function selTree(m: SelModel, tap: Tap): Promise<N> {
   // As .selbar lays it out: without chips one row (✕, the label, the buttons, Make a reel); with chips it wraps, the
