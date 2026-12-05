@@ -34,7 +34,6 @@ import { icon } from './icons';
 import { lightChip } from './lightChip';
 import { isFlawless } from '../data/learnLamps';
 import { lampChip } from './learnLamps';
-import { inboxBell } from './inbox';
 import { noorLine } from './noor';
 import { goMushaf, tabBar } from './tabs';
 import { pathMode } from './prefs';
@@ -176,13 +175,14 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   function paintTop() {
     top.replaceChildren(
       courseChip(),
-      h('button', { class: 'lp-pill', type: 'button', onclick: () => openMenu(), 'aria-label': lt('learn.chooseStartAria') }, svg(G.book, 18), h('span', { class: 'lp-pill-t' }, lt('learn.choose'))),
+      h('button', { class: 'lp-pill', type: 'button', onclick: () => openMenu(), 'aria-label': lt('learn.chooseStartAria') }, svg(G.book, 18)), // icon only: room for the streak, Light and lamps (its name is its label)
       // Journey mode: the path is the first tab, so the mushaf is one tap away here.
       pathMode() ? h('button', { class: 'lp-pill lp-mushaf', type: 'button', onclick: () => { haptic(); goMushaf(); }, 'aria-label': t('tab.read') }, svg(G.page, 18)) : '',
       h('span', { class: 'lp-gap' }),
       lampChip(),
       lightChip(),
-      inboxBell());
+      // the day's streak, as on a course's path (Marwan 2026-12-05: streak, Light and lamps at the top)
+      (() => { const sk = streak(); return sk.days ? h('a', { class: 'lp-streak', href: '#/me/streak' }, flame(flameTier(sk.days, sk.litToday), 20, true), String(sk.days)) : ''; })());
   }
 
   let pop: HTMLElement | null = null;
