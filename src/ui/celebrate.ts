@@ -16,8 +16,8 @@
 //           was won comes out one by one (`loot`: Light, a trophy, a freeze, an avatar…). Never random:
 //           the chest holds exactly what was earned, and it says so before it is opened.
 // A tier-up (owner request 2026-11-23, "the new badge replacing the old one"): the badge it had before comes
-// out of the seed first, shudders as cracks of light run through it and shatters into shards of its old metal;
-// the new tier is born out of that light with its own entrance. Transform / opacity only.
+// out of the seed first and charges up (redone 2026-12-05, "the break looked cheap": trembles, glows white, a halo
+// and rings of light pull in), turns into a flash, and the new tier lands out of it with a squash and stretch. Transform / opacity only.
 // Reduced motion: the still final picture, faded in.
 import type { BadgeDef } from '../data/badges';
 import { locale, t, type Key } from '../i18n';
@@ -36,7 +36,7 @@ import './celebrate.css';
 import { actor as fullActor, lightActor } from './actor';
 import { freezeArt, svgOf } from './flat';
 import { edge, two } from './roomHQ';
-import { BM, BM_GLINTS, CRACK_PATHS, TIER_C, shardPlan } from './badgeMomentArt';
+import { BM, BM_GLINTS, TIER_C } from './badgeMomentArt';
 import { flare, warmFlare, type Rarity } from './flare';
 import { bump, combo, drop, holdPage, momentLight, mountMoment, watchMoment, uncover, noor as makeNoor, own, popIn, squash, takeOver, tick as tickNum } from './juice';
 import { sfx, warmSounds } from './sfx';
@@ -277,43 +277,52 @@ function throwCoins(box: HTMLElement, b: DOMRect) {
 
 /** Sizes of the badge on its stage, by tier. */
 const BADGE_PX = [250, 176, 150, 146, 146];
-/** The badge it had before a tier-up, with the cracks that run through it and the shards it breaks into. */
-function oldBadge(art: Node, step: number) {
-  const c = TIER_C[step];
-  // Each crack its own layer, so lighting one fades a layer instead of repainting the drawing.
-  const ks = CRACK_PATHS.map((d) =>
-    h('span', { class: 'bm-l bm-crack' }, svgOf('0 0 200 200', `<path d="${d}" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`)));
-  const wrap = h('span', { class: 'cel-badge bm-old', 'aria-hidden': 'true' }, art, ...ks);
-  // Twelve shards scattered over the badge's face, each flying out from where it sat.
-  const shards = shardPlan(step).map((p) => ({
-    el: h('i', { class: 'bm-shard', style: `left:${p.x.toFixed(1)}%;top:${p.y.toFixed(1)}%;width:${p.w.toFixed(1)}%;clip-path:polygon(${p.pts.map(([x, y]) => `${x}% ${y}%`).join(',')});background:linear-gradient(${p.ang}deg,${c[0]},${c[1]} 45%,${c[2]})` }),
-    dx: p.dx, dy: p.dy, rot: p.rot,
-  }));
-  const shardLayer = h('span', { class: 'bm-l bm-shards', 'aria-hidden': 'true' }, ...shards.map((x) => x.el));
+/** The badge it had before a tier-up (owner 2026-12-05, "simple but not cheap"): it charges up — trembles harder and
+ *  swells, glows white, a halo of the new tier's colour grows and rings of light pull in — then turns into a flash of
+ *  light with a shockwave, out of which the new tier lands (the stage's squash and stretch). Transform / opacity only. */
+function oldBadge(art: Node, step: number, next: number) {
+  const c = TIER_C[next] ?? TIER_C[step];
+  const white = art.cloneNode(true) as Element;
+  const glow = h('span', { class: 'bm-l bm-old-white' }, white);
+  const wrap = h('span', { class: 'cel-badge bm-old', 'aria-hidden': 'true' }, art, glow);
+  const halo = h('span', { class: 'bm-l bm-ch-halo', style: `--c:${c[1]}` });
+  const rings = [0, 1].map(() => h('span', { class: 'bm-l bm-ch-ring', style: `--c:${c[0]}` }));
+  const flash = h('span', { class: 'bm-l bm-ch-flash', style: `--c:${c[0]}` });
+  const wave = h('span', { class: 'bm-l bm-ch-wave' });
+  const shardLayer = h('span', { class: 'bm-l bm-charge', 'aria-hidden': 'true' }, halo, ...rings, flash, wave);
   return {
-    wrap, shardLayer, ks, shards, step,
-    /** Comes out of the burst, shudders while the cracks run through it, then breaks. Returns when it broke (ms). */
+    wrap, shardLayer, step,
+    /** Comes out of the burst, charges up, then turns into light. Returns when the new tier lands (ms). */
     play(later: (ms: number, f: () => void) => void, onBreak: () => void): number {
       wrap.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.1)', offset: .6 }, { opacity: 1, transform: 'scale(1)' }],
         { duration: 380, easing: 'cubic-bezier(.2,1,.4,1)', fill: 'both' });
-      [430, 560, 680, 780].forEach((ms, i) => later(ms, () => {
-        ks[i]?.animate([{ opacity: 0 }, { opacity: .95 }], { duration: 90, fill: 'forwards' });
-        wrap.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${i % 2 ? 7 : -7}deg) scale(${1 - i * 0.015})` }, { transform: 'rotate(0deg)' }], { duration: 110, easing: 'ease-out', composite: 'add' });
-        sfx.tap(0.35 + i * 0.15, Math.min(4, step + 1));
-        vibrate([6 + i * 3]);
-      }));
-      later(880, () => {
-        wrap.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.18)' }], { duration: 160, easing: 'ease-in', fill: 'forwards' });
-        shards.forEach((x) => x.el.animate([
-          { opacity: 1, transform: 'translate(0,0) rotate(0deg) scale(1)' },
-          { opacity: 1, transform: `translate(${x.dx * .7}px,${x.dy * .7 - 30}px) rotate(${x.rot * .7}deg) scale(.9)`, offset: .55 },
-          { opacity: 0, transform: `translate(${x.dx}px,${x.dy + 40}px) rotate(${x.rot}deg) scale(.5)` },
-        ], { duration: 720, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' }));
-        sfx.pop(2);
-        vibrate([18, 30, 10]);
-        onBreak();
+      const C0 = 420, CH = 700;
+      later(C0, () => {
+        sfx.rare(CH);
+        wrap.animate([
+          { transform: 'rotate(0deg) scale(1)' }, { transform: 'rotate(-1.5deg) scale(1.015)', offset: .18 }, { transform: 'rotate(2deg) scale(1.03)', offset: .34 },
+          { transform: 'rotate(-3deg) scale(1.05)', offset: .5 }, { transform: 'rotate(3.5deg) scale(1.07)', offset: .64 }, { transform: 'rotate(-4deg) scale(1.09)', offset: .76 },
+          { transform: 'rotate(4deg) scale(1.11)', offset: .87 }, { transform: 'rotate(0deg) scale(1.14)' },
+        ], { duration: CH, easing: 'linear', fill: 'forwards' });
+        glow.animate([{ opacity: 0 }, { opacity: .25, offset: .4 }, { opacity: 1 }], { duration: CH, easing: 'ease-in', fill: 'forwards' });
+        halo.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: .6, transform: 'scale(.85)', offset: .5 }, { opacity: 1, transform: 'scale(1.05)' }], { duration: CH, easing: 'ease-in', fill: 'forwards' });
+        rings.forEach((r, k) => r.animate([{ opacity: 0, transform: 'scale(2)' }, { opacity: .8, transform: 'scale(1.4)', offset: .4 }, { opacity: 0, transform: 'scale(.55)' }],
+          { duration: 520, delay: 60 + k * 240, easing: 'cubic-bezier(.5, 0, .9, .6)', fill: 'both' }));
+        [0, 220, 400, 540, 640].forEach((ms, k) => later(ms, () => vibrate([4 + k * 3])));
       });
-      return 920;
+      later(C0 + CH, () => {
+        wrap.animate([{ opacity: 1, transform: 'scale(1.14)' }, { opacity: 0, transform: 'scale(1.45)' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+        halo.animate([{ opacity: 1, transform: 'scale(1.05)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 700, easing: 'ease-out', fill: 'forwards' });
+        flash.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(.8)', offset: .18 }, { opacity: 0, transform: 'scale(1.15)' }], { duration: 650, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'both' });
+        wave.animate([{ opacity: .9, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(2.6)' }], { duration: 620, easing: 'cubic-bezier(.15, .7, .3, 1)', fill: 'both' });
+        sfx.open(1, Math.min(4, step + 1));
+        vibrate([26, 40, 14]);
+      });
+      later(C0 + CH + 80, () => {
+        onBreak();
+        sfx.land();
+      });
+      return C0 + CH + 80;
     },
   };
 }
@@ -471,7 +480,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     stage.append(...badgeStage(m.step, false, m.kind === 'icon'
       ? h('img', { class: 'cel-appicon', src: m.src, alt: '', width: 168, height: 168, decoding: 'sync' })
       : hifzBadge(m.s, m.step, 168)));
-    if (m.kind === 'hifz' && m.from != null && m.from >= 0 && m.from < m.step && !still) old = oldBadge(hifzBadge(m.s, m.from, 168), m.from);
+    if (m.kind === 'hifz' && m.from != null && m.from >= 0 && m.from < m.step && !still) old = oldBadge(hifzBadge(m.s, m.from, 168), m.from, m.step);
   } else {
     const b = (m as Exclude<Moment, { kind: 'lantern' | 'star' | 'chest' | 'hifz' | 'icon' }>).badge;
     title = badgeName(b);
@@ -492,7 +501,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       stage.style.cssText = TIER_C[b.step].map((x, i) => `--b${i}:${x}`).join(';');
       stage.append(...badgeStage(b.step, m.kind === 'khatm', badgeArt(b.tier, b.icon, true, BADGE_PX[b.step] - (m.kind === 'khatm' ? 10 : 0))));
       // A tier above Bronze replaces the one before it (the Khatm is a badge of its own).
-      if (b.step > 0 && m.kind !== 'khatm' && !still) old = oldBadge(badgeArt(TIERS[b.step - 1], b.icon, true, BADGE_PX[b.step - 1]), b.step - 1);
+      if (b.step > 0 && m.kind !== 'khatm' && !still) old = oldBadge(badgeArt(TIERS[b.step - 1], b.icon, true, BADGE_PX[b.step - 1]), b.step - 1, b.step);
     }
   }
   // Sparks in the theme's colours: its neon stops, its brightest stop lifted, a near-white core.
@@ -942,8 +951,14 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       // A tier-up: the old badge first; when it breaks, the new tier's stage comes in and its own beats start then.
       const up = old ? old.play(later, () => {
         stage.prepend(...newParts);
+        // The new tier lands out of the flash: it pops up stretched, squashes, settles.
+        stage.style.transformOrigin = '50% 62%';
+        stage.animate([
+          { opacity: 0, scale: '.45 .5' }, { opacity: 1, scale: '1.12 1.2', offset: .3 }, { opacity: 1, scale: '1.16 .84', offset: .52 },
+          { opacity: 1, scale: '.95 1.06', offset: .72 }, { opacity: 1, scale: '1.02 .98', offset: .87 }, { opacity: 1, scale: '1 1' },
+        ], { duration: 760, easing: 'cubic-bezier(.25, .8, .35, 1)' });
         const k = canvasBox();
-        fx?.burst(sb0.left + sb0.width / 2 - k.left, sb0.top + sb0.height / 2 - k.top, 70, 1.05);
+        fx?.burst(sb0.left + sb0.width / 2 - k.left, sb0.top + sb0.height / 2 - k.top, 90 + bstep * 15, 1.2);
         // The flash and the sweep again, in the new metal: the moment of the upgrade.
         for (const c of el.querySelectorAll<HTMLElement>('.cel-flash, .cel-sweep')) for (const a of c.getAnimations()) { a.cancel(); a.play(); }
       }) : 0;

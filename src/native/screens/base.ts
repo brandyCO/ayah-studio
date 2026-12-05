@@ -207,7 +207,7 @@ export function coverKit(sid: string | null) {
 }
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
-  let hadFields = false, held = false, warmed = false;
+  let hadFields = false, held = false, warmed = false, warm: { t: Taps; b: Built; at: number; dark: boolean } | null = null;
   const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;
   const actors = new Map<string, StageActor & { code?: string }>();
@@ -223,16 +223,22 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         // loaded; nothing reaches the phone until the screen is shown.
         warmed = true;
         if (!MOCK()) await uiFont().catch(() => {});
-        await build(new Taps(), look()).catch(() => {});
+        const wt = new Taps(), wl = look();
+        const wb = await build(wt, wl).catch(() => null);
+        // Kept for its first show (within 2 min, same look): the tap shows it at once; a fresh build follows.
+        if (wb) warm = { t: wt, b: wb, at: Date.now(), dark: wl.dark };
         return;
       }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
-      const t = new Taps();
+      const w0 = !shown && warm && Date.now() - warm.at < 120000 && warm.dark === L.dark ? warm : null;
+      warm = null;
+      const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
       const slow = window.setTimeout(() => report(sid, 'slow'), 8000);
-      const b = await build(t, L).finally(() => clearTimeout(slow));
+      const b = w0 ? w0.b : await build(t, L).finally(() => clearTimeout(slow));
+      if (w0) { clearTimeout(slow); again = true; } // shown from what was built ahead; built fresh right after
       if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
       if (gone || away()) return;
       taps = t;
@@ -307,7 +313,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   for (const e of events) window.addEventListener(e, soon);
   const uncovered = () => { if (held) { held = false; soon(); } };
   window.addEventListener('kit-uncovered', uncovered);
-  root.addEventListener('screen-shown', soon);
+  // Shown: painted now (a screen built ahead goes straight to the phone), not after the 60 ms of `soon`.
+  root.addEventListener('screen-shown', () => { clearTimeout(timer); void paint(); });
   root.addEventListener('screen-hidden', soon);
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);

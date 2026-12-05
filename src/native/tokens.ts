@@ -155,6 +155,13 @@ export function cssBox(cls: string, within: string[] = []): Box {
       if (!blur && y > 0 && !o.edge) o.edge = [y, c];
       else if (blur && !o.sh) { o.sh = [y, blur, c]; if (n[3]) o.shs = n[3]; }
     }
+    // A brand button's soft coloured glow smears into a blurry halo on the phone (Read a page, 5 Dec): the
+    // kit draws it as a chunky button instead, a solid darker edge under it like every other button.
+    if (/\bbrand-btn\b/.test(cls) && o.sh) {
+      delete o.sh; delete o.shs;
+      const base = o.g?.s[o.g.s.length - 1][1] ?? o.bg;
+      if (!o.edge && base) o.edge = [4, '#ff' + base.slice(3).match(/../g)!.map((h) => Math.round(parseInt(h, 16) * 0.62).toString(16).padStart(2, '0')).join('')];
+    }
     // A bottom border thicker than the others (border-bottom-width: 5px) is the same chunky 3D edge.
     const bb = px(cs.borderBottomWidth);
     if (!o.edge && bb > bw && cs.borderBottomStyle !== 'none') { const c = argb(cs.borderBottomColor); if (c) o.edge = [bb - bw, c]; }
