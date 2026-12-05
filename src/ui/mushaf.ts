@@ -918,7 +918,16 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     else if (e.key === ' ' && playerActive()) { e.preventDefault(); void player().then((p) => p.toggle()); }
   };
   let resizeTimer = 0;
-  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = window.setTimeout(() => { refitAll(); place(); fitTitle(); }, 120); };
+  // A keyboard (ours, or another app's floating window on top) only shortens the window: the page keeps its full height
+  // instead of being squashed, and comes back as it was when the keyboard goes.
+  let fullW = innerWidth, fullH = innerHeight;
+  const keyboardUp = () => innerWidth === fullW && innerHeight < fullH - 100;
+  const onResize = () => {
+    if (keyboardUp()) { area.style.bottom = 'auto'; area.style.height = `${fullH}px`; return; }
+    area.style.bottom = ''; area.style.height = '';
+    fullW = innerWidth; fullH = innerHeight;
+    clearTimeout(resizeTimer); resizeTimer = window.setTimeout(() => { setWide(); refitAll(); place(); fitTitle(); }, 120);
+  };
   window.addEventListener('keydown', onKey);
   window.addEventListener('resize', onResize);
 
