@@ -59,6 +59,18 @@ function tile(t: Taps, p: Prize, i: number, state: TileState, first: boolean, pi
 }
 
 /** The calendar as a sheet. `stamp`: the tile just taken (shown taken); `after` runs when it closes. */
+// Draws the calendar's pictures ahead (they are cached), so the button that opens it answers at once: drawn on the
+// tap they took ~2 s on a phone (Marwan 2026-12-05, onboarding's gifts step).
+export async function warmWeekGifts() {
+  const v = giftView();
+  for (let i = 0; i < v.prizes.length; i++) await artOf(v.prizes[i], i, i === 6);
+  const fr = v.prizes[6]?.frame;
+  if (fr) await drawn(`gw-frame:${fr}:${myFigureCode() ?? ''}`, () => frameArtEl(fr, 34), 34, 34);
+  const code = myFigureCode();
+  if (code) await cheerArt(64, 76, code);
+  await iconArt('close', 22, '#ffffffff');
+}
+
 export async function openWeekGiftsNative(_stamp?: number, after?: () => void) {
   // Only over the screen it was opened on: a tab switch while its pictures are made, or during the claim's chest
   // moment, leaves it closed (it used to open again over Read / Ranks after the user had left).

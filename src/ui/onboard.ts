@@ -350,7 +350,7 @@ export function openOnboarding(preview = false) {
         v.line = fe('ob.heard'); v.goOff = heard === null;
         v.opts = HEARD.map((x) => o(`h:${x}`, fe(`ob.h.${x}` as FrontKey), heard === x, HEARD_HUE[x], { ic: HEARD_IC[x] }));
       } else if (s === 'heardSay') v.line = fe(`ob.hs.${heard ?? 'other'}` as FrontKey);
-      else if (s === 'coming') { v.line = fe('wg.say'); v.gifts = true; giftsOn(daysOpened()); }
+      else if (s === 'coming') { v.line = fe('wg.say'); v.gifts = true; giftsOn(daysOpened()); if (kitOn()) void import('../native/screens/weekGifts').then((w) => w.warmWeekGifts()); }
       else if (s === 'done') {
         v.line = pagesN === null ? fe('ob.doneLater') : t('fs.paceSet', { goal: goalText('pages', goals().pages) });
         v.go = fe('ob.start'); v.flame = true;
