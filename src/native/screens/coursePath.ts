@@ -240,7 +240,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
       const open = st.k !== 'chest' && st.state === 'done';
       const k = await drawn(`cppic:${pics[pb]}:${open}:${dw}`, () => { const e = livingEl(pics[pb]); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
       const side = st.x > 0 ? -1 : 1;
-      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach }, img(k, dw)), ...(n.kids ?? [])] };
+      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, anim: 'bob' }, img(k, dw)), ...(n.kids ?? [])] };
     }
     steps.push(n);
   }
@@ -297,7 +297,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       const ringK = await svgArt(`cpring:${q}:${hc}:${rw}`, ringSvg(q / ROUNDS, rw, rh), rw, rh, nb.bg!, `0 0 ${rw} ${rh}`);
       ringN = colN({ abs: [-11, null, null, 15 - 11] }, img(ringK, rw, rh));
     }
-    node = colN({ w: w + 30, h, al: 'c', jc: 's' }, ringN, colN({ abs: [0, null, null, 15] }, coin));
+    node = colN({ w: w + 30, h, al: 'c', jc: 's' }, ringN, colN({ abs: [0, null, null, 15], anim: s.state === 'current' ? 'pulse' : undefined }, coin));
   }
   const capT = cssText('lp-cap', [...S, stepC]);
   const trail: N[] = []; // no dotted trail (Duolingo's)

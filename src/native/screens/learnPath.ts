@@ -192,7 +192,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         const ringW = cssBox('lp-ring', [...wrapC]).bd?.[0] ?? 6;
         node = colN({ w: w + 30, h: h + 10, al: 'c', jc: 's' },
           cur ? colN({ abs: [-11 + 6, null, null, 15 - 11], w: w + 22, h: h + 27, r: (h + 27) / 2, bd: [ringW, L.dark ? alpha(mix(hue[0], '#ffffffff', 0.55), 0.82) : alpha(hue[0], 0.3)] }) : null,
-          colN({ abs: [6, null, null, 15] }, coin),
+          colN({ abs: [6, null, null, 15], anim: cur ? 'pulse' : undefined }, coin),
           // Dark: the step to do now has a light ring round its colour (the web's 0 0 0 3px box-shadow).
           cur && L.dark ? colN({ abs: [6 - 3, null, null, 15 - 3], w: w + 6, h: h + 6, r: (h + 6) / 2, bd: [3, mix(hue[0], '#ffffffff', 0.4)] }) : null,
           flaw ? colN({ abs: [0, 6, null, null] }, img(starK, 18)) : null,
@@ -314,7 +314,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
         if (pb >= 0 && pics[pb]) {
           const side = SWAY[i % SWAY.length] > 0 ? -1 : 1;
           steps.push(Promise.all([n, picture(pics[pb], st.state === 'done')]).then(([sn, pic]) =>
-            ({ ...sn, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach }, pic), ...(sn.kids ?? [])] })));
+            ({ ...sn, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, anim: 'bob' }, pic), ...(sn.kids ?? [])] })));
         } else steps.push(n);
         i++;
       }
