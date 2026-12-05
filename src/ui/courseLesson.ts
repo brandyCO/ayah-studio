@@ -6,7 +6,7 @@ import './course.css';
 import { isTopic } from '../data/courses';
 import { ct } from '../i18n/course';
 import { t } from '../i18n';
-import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
+import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
 import { coachEl, pieceText, vDom, type Opt } from './courseCards';
 import { h } from './dom';
 import { svgOf } from './flat';
@@ -127,6 +127,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
           sp?.fail ? h('p', { class: 'cl-speak-fail' }, sp.fail) : ''));
       }
     } else {
+      if (card.hard) el.append(h('span', { class: 'cl-hard' }, `${ct('c.hard')} · +${HARD_LIGHT} ✦`));
       el.append(h('div', { class: 'cl-q', role: 'heading', 'aria-level': '2' }, coachEl(card.prompt, !!run.sheet?.ok)));
       if (card.k !== 'match' && card.body) el.append(vDom(card.body));
       if (card.k === 'choice') {

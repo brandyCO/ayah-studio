@@ -11,6 +11,9 @@ import { haptic, toast } from './dom';
 export const SWAY = [0, 46, 70, 46, 0, -46, -70, -46];
 export const HUES = ['green', 'blue', 'violet', 'amber', 'teal', 'rose'];
 const LV: CourseKey[] = ['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'];
+const JOB: CourseKey[] = ['c.lvJob1', 'c.lvJob2', 'c.lvJob3', 'c.lvJob4', 'c.lvJob5'];
+/** What a level asks of the learner, in one line (Duolingo's section goals). */
+export const levelJob = (lv: number) => ct(JOB[Math.min(JOB.length - 1, lv)]);
 export const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct(LV[lv] ?? 'c.lv5')}`;
 
 export const G = {
@@ -63,7 +66,7 @@ export type Step =
   | { k: 'chest'; state: 'locked' | 'ready' | 'open'; x: number; px: number; label: string; u: Unit; title: string };
 export type Item =
   | { k: 'earlier' }
-  | { k: 'level'; lv: number; title: string; locked: boolean; download: boolean }
+  | { k: 'level'; lv: number; title: string; job: string; locked: boolean; download: boolean }
   | { k: 'unit'; u: Unit; lv: number; title: string; kicker: string; sub: string; pct: number; hue: string; steps: Step[] }
   | { k: 'gate'; lv: number; steps: Step[] };
 export interface PathModel { items: Item[]; next: { what: string; act: Act } | null }
@@ -117,7 +120,7 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
   if (from > 0) items.push({ k: 'earlier' });
   map.levels.forEach((level, lv) => {
     const first = flat, last = flat + level.units.length - 1;
-    if (last >= from && first <= to + 1) items.push({ k: 'level', lv, title: levelName(lv), locked: lv > pos.lv, download: isTopic(c) && lv <= pos.lv });
+    if (last >= from && first <= to + 1) items.push({ k: 'level', lv, title: levelName(lv), job: levelJob(lv), locked: lv > pos.lv, download: isTopic(c) && lv <= pos.lv });
     level.units.forEach((u, k) => {
       if (flat >= from && flat <= to) items.push(unit(u, flat, lv, k));
       else hue++;
@@ -146,6 +149,18 @@ export function placeAsk(c: CourseId, map: CourseMap): { sub: string; go: Act; t
   if (asked.includes(c)) return null;
   try { localStorage.setItem('coursePlaceAsked', JSON.stringify([...asked, c])); } catch { /* private mode */ }
   return { title: ct('c.placeTitle'), sub: ct('c.placeSub'), label: ct('c.placeGo'), go: { t: 'go', u: u1, n: 'place' }, alt: { label: ct('c.placeStart'), go: { t: 'go', u: u0, n: 0 } } };
+}
+/** A new level reached: once per level, a short screen saying what this level asks (it starts harder). */
+export function levelAsk(c: CourseId, map: CourseMap): { sub: string; go: Act; title: string; label: string } | null {
+  const pos = position(c, map);
+  const u = map.levels[pos.lv]?.units.find((x) => x.id === pos.unit);
+  if (!u || map.levels.length < 2) return null;
+  let seen: Record<string, number> = {};
+  try { seen = JSON.parse(localStorage.getItem('courseLvSeen') ?? '{}'); } catch { /* none */ }
+  if ((seen[c] ?? -1) >= pos.lv) return null;
+  try { localStorage.setItem('courseLvSeen', JSON.stringify({ ...seen, [c]: pos.lv })); } catch { /* private mode */ }
+  if (pos.lv === 0 && roundsDone(c, u.id) > 0) return null; // already learning level 1 before levels had a screen
+  return { title: levelName(pos.lv), sub: levelJob(pos.lv), label: ct('c.lvGo'), go: { t: 'go', u, n: Math.min(roundsDone(c, u.id), UNIT_ROUNDS) } };
 }
 export function goLesson(c: CourseId, u: Unit, n: number | string) { haptic(); location.hash = `#/learn/c/${c}/${u.id}/${n}`; }
 /** A chest on the path opened: its Light, once. `from` is the chest the moment starts from (the web's), or none. */

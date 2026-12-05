@@ -152,13 +152,31 @@ export function withOpts(cards: Card[]): Card[] {
   const o = courseOpts();
   return cards.filter((c) => !listenOff() || !needsEars(c)).map((c) => o.easy ? easier(c) : c);
 }
+const asksOf = (base: Card[], harder: Card[]) => { const h = harder.filter((x) => x.k !== 'read'); return h.length >= 2 ? h : base.filter((x) => x.k !== 'read'); };
+/** How well the learner has done lately in a course (accuracy, averaged over the last lessons): +1 harder, −1 easier. */
+type Skill = Record<string, { a: number; n: number }>;
+function skills(): Skill { try { return JSON.parse(localStorage.getItem('courseSkill') ?? '{}'); } catch { return {}; } }
+export function adaptOf(c: string): number { const s = skills()[c]; return !s || s.n < 2 ? 0 : s.a >= 0.92 ? 1 : s.a < 0.6 ? -1 : 0; }
+function noteSkill(c: string, acc: number) {
+  const all = skills(), s = all[c] ?? { a: acc, n: 0 };
+  all[c] = { a: s.n ? s.a * 0.6 + acc * 0.4 : acc, n: Math.min(99, s.n + 1) };
+  try { localStorage.setItem('courseSkill', JSON.stringify(all)); } catch { /* private mode */ }
+}
+export const HARD_LIGHT = 2;
+/** How many rounds further a level's questions start (levels 1–5). */
+const LEVEL_UP = [0, 1, 1, 2, 3];
 const coinOf = (n: number, i: number) => Math.min(COINS - 1, Math.floor((i * COINS) / n));
 
 /** The cards of one lesson (Duolingo's shape): at most one new item (two Arabic words) met with a guess first, its
  *  teaching, its meaning and its questions; the rest is review: this coin's items met before (a long hadith's next part,
  *  then the whole of it), the weak ones, then earlier ones; about 10 questions. A wrong answer carries its "Why?". */
-export function lessonCards(it: Items, c: string, u: string, step: number, seed: number): Card[] {
+export function lessonCards(it: Items, c: string, u: string, step: number, seed: number, lv = 0, adapt = 0): Card[] {
   const rnd = seeded(seed);
+  // Each level asks harder (Duolingo's sections): its questions start further along the rounds and there are more of them.
+  // Adaptive (Duolingo's Birdbrain, simply): a learner getting nearly everything right is asked one round harder, one
+  // struggling one round easier.
+  const up = Math.max(0, LEVEL_UP[Math.min(LEVEL_UP.length - 1, Math.max(0, lv))] + adapt), hard = (r: number) => Math.max(0, Math.min(3, r + up + Math.min(0, adapt)));
+  const mark = (r: number, cs: Card[]) => (r >= 3 && adapt > 0 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
   const n = it.items.length;
   const idx = Array.from({ length: n }, (_, i) => i);
   const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) x.why ??= whyOf(it, x.item) || undefined; return cs; };
@@ -179,15 +197,15 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
     const cs = cardsFor(it, i, 0, rnd);
     const hook = k === 0 ? hookCard(it, i, rnd) : null;
     const use = k === 0 ? useCard(it, i) : null;
-    out.push(...(hook ? [hook] : []), ...cs.filter((x) => x.k === 'read'), ...why(shuffle(cs.filter((x) => x.k !== 'read'), rnd).slice(0, 3)), ...(use ? [use] : []));
+    out.push(...(hook ? [hook] : []), ...cs.filter((x) => x.k === 'read'), ...why(shuffle(asksOf(cs, up ? cardsFor(it, i, up, rnd) : []), rnd).slice(0, 3)), ...(use ? [use] : []));
   });
   // A long hadith's next part (and then the whole of it) comes back as a read card in the lessons after it was met.
   const reads = met.flatMap((x) => cardsFor(it, x.i, x.age, rnd).filter((y) => y.k === 'read'));
-  const metAsks = met.flatMap((x) => why(shuffle(cardsFor(it, x.i, Math.min(3, x.age), rnd).filter((y) => y.k !== 'read'), rnd).slice(0, 2)));
+  const metAsks = met.flatMap((x) => why(shuffle(mark(hard(x.age), cardsFor(it, x.i, hard(x.age), rnd)).filter((y) => y.k !== 'read'), rnd).slice(0, 2)));
   const back = [...weak, ...shuffle(before, rnd)].filter((v, k, a) => a.indexOf(v) === k && !met.some((x) => x.i === v)).slice(0, 6);
-  const backAsks = back.flatMap((i) => why(cardsFor(it, i, Math.max(1, round), rnd).filter((x) => x.k !== 'read').slice(0, 1)));
+  const backAsks = back.flatMap((i) => why(mark(hard(Math.max(1, round)), cardsFor(it, i, hard(Math.max(1, round)), rnd)).filter((x) => x.k !== 'read').slice(0, 1)));
   const asked = out.filter((x) => x.k !== 'read' && !x.hook).length;
-  const review = shuffle([...metAsks, ...backAsks], rnd).slice(0, Math.max(4, 10 - asked));
+  const review = shuffle([...metAsks, ...backAsks], rnd).slice(0, Math.max(4, 10 + up - asked));
   return [...out, ...reads, ...review];
 }
 
@@ -225,8 +243,8 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   const seed = res?.seed ?? (Date.now() & 0xffffff);
   const cards0 = test
     ? shuffle(testItems.flatMap((x, k) => lessonCards(x, c, `t${k}`, UNIT_ROUNDS, seed + k).slice(0, testItems.length === 1 ? 12 : 5))).slice(0, 12)
-    : lessonCards(it, c, unitId, step, seed + step);
-  const cards = withOpts(cards0);
+    : lessonCards(it, c, unitId, step, seed + step, map.levels.findIndex((l) => l.units.some((x) => x.id === unitId)), adaptOf(c));
+  const cards = withOpts(!test && adaptOf(c) < 0 ? cards0.map(easier) : cards0);
   if (!cards.length) return 'back';
   // Speaking (Duolingo's): one card a lesson asks the learner to say the new Arabic aloud, where the phone hears Arabic.
   if (!test && !speakOff() && await followSupported().catch(() => false)) {
@@ -270,7 +288,7 @@ export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: s
 /** A lesson in play. Every action changes the state and calls `changed`; the screens draw `this` again. */
 export class LessonRun {
   readonly cards: Card[];
-  at = 0; right = 0; asked = 0; mistakes = 0; combo = 0;
+  at = 0; right = 0; asked = 0; mistakes = 0; combo = 0; hardRight = 0;
   readonly started = Date.now();
   private readonly missed = new Set<Card>();
   /** the card's own answer state */
@@ -463,7 +481,7 @@ export class LessonRun {
     }
     this.asked++;
     if (ok) {
-      this.right++; this.combo++;
+      this.right++; this.combo++; if (card.hard) this.hardRight++;
       sfx.pop(Math.min(this.combo, 4)); haptic(10);
       if (!this.missed.has(card)) setWeak(c, unitId, card.item, false);
       if (this.p.mode === 'practice' && !this.missed.has(card)) cameBack(c, unitId, card.item);
@@ -533,6 +551,7 @@ export class LessonRun {
       return;
     }
     const flawless = this.mistakes === 0;
+    if (this.asked >= 4) noteSkill(c, acc / 100);
     // the items met in this lesson come back 1, 3 and 7 days on; a hadith's lesson becomes today's "Try it today"
     const metNow = [...new Set(this.p.cards.filter((x) => x.hook || x.use !== undefined || (x.k === 'read' && x.item >= 0)).map((x) => x.item))];
     for (const i of metNow) noteMet(c, unitId, i);
@@ -541,14 +560,14 @@ export class LessonRun {
     const xp = 15 + (flawless ? 10 : 0);
     const rk = await import('../together/ranks').then((m) => ({ l: m.leagueAfter(xp), q: m.lessonQuestAfter() })).catch(() => ({ l: null, q: null }));
     const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
-    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: spentLabel(ms), flawless, pass: true, bonus: flawless ? PERFECT_LIGHT : 0, quest: questToday()?.text, league, wquest: rk.q ?? undefined });
+    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: spentLabel(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, quest: questToday()?.text, league, wquest: rk.q ?? undefined });
     this.done = true; this.emit();
     addRound(c, unitId, step + 1);
     addLesson();
     if (flawless) addFlawless();
     void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
     // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
-    const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0);
+    const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
     claimGoal(`co:${c}:${unitId}:${step}`, light);
     await celebrate({ kind: flawless ? 'star' : 'lantern', kicker: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: Math.min(step + 1, UNIT_ROUNDS), b: UNIT_ROUNDS }), stats }, null, light);
     await streakAfter();

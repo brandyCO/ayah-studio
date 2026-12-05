@@ -8,7 +8,7 @@ import { loadMeta } from '../../data/quran';
 import { surahName, t as tc } from '../../i18n';
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
-import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
+import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
 import { pieceText, type Card, type Opt } from '../../ui/courseCards';
 import { CAST_FIG, type CastId } from '../../ui/courseCast';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
@@ -147,6 +147,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, ...wordO }));
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
+    if (card.hard) kids.push(row({ fit: true, self: 's', r: 99, bg: '#ffce82ff', p: [4, 10, 4, 10], k: 'hard' }, tx(`${ct('c.hard')} · +${HARD_LIGHT} ✦`, 13, '#ffffffff', { wt: 900 })));
     kids.push(colN({ p: [6, 0, 0, 0] }, coachN(card.prompt, coach, th)));
     if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
     if (card.k === 'choice') kids.push(colN({ gap: 10 }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith))));

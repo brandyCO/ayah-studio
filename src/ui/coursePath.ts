@@ -11,7 +11,7 @@ import { streak } from '../data/journey';
 import { ct } from '../i18n/course';
 import { chest } from './chest';
 import { csheet } from './courseCards';
-import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, placeAsk, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
+import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, placeAsk, levelAsk, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
 import { t } from '../i18n';
 import { lampChip } from './learnLamps';
@@ -96,7 +96,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
     goLesson(c, a.u, a.n);
   };
 
-  { const pa = courseTip() ? null : placeAsk(c, map); if (pa) setTimeout(() => ask(pa.sub, pa.go, pa.title, pa.label, pa.alt), 400); }
+  { const pa = courseTip() ? null : placeAsk(c, map) ?? levelAsk(c, map); if (pa) setTimeout(() => ask(pa.sub, pa.go, pa.title, pa.label, 'alt' in pa ? pa.alt as { label: string; go: Act } : undefined), 400); }
   function step(s: Step, i: number, inner: HTMLElement): HTMLElement {
     const w = h('div', { class: `lp-step${s.k !== 'chest' && s.lead ? ' is-current' : ''}`, style: `--x:${s.x}px;--px:${s.px}px` });
     if (i > 0) w.append(h('span', { class: 'lp-trail', 'aria-hidden': 'true' }, h('i'), h('i')));
@@ -119,7 +119,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   function itemEl(it: Item): HTMLElement {
     if (it.k === 'earlier') return h('button', { class: 'lp-earlier', type: 'button', onclick: () => { earlier += 6; paint(); } }, '⌃');
     if (it.k === 'level') {
-      return h('div', { class: `cp-level${it.locked ? ' locked' : ''}` }, h('b', {}, it.title),
+      return h('div', { class: `cp-level${it.locked ? ' locked' : ''}` }, h('span', { class: 'cp-level-t' }, h('b', {}, it.title), h('small', {}, it.job)),
         it.locked ? h('button', { class: 'cp-jump', type: 'button', onclick: () => ask(ct('c.jumpSub'), { t: 'go', u: map.levels[it.lv].units[0], n: 'jump' }) }, ct('c.jump')) : '',
         it.download ? downBtn(c, map, it.lv) : '');
     }
