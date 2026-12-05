@@ -4,7 +4,7 @@
 // invite is kept (the same sessionStorage keys as the web) and the account sheet opens; it is taken once signed in.
 import { colN, row, type N } from '../nativeUi';
 import { cssBox, cssText } from '../tokens';
-import { alpha, backBar, drawn, iconArt, img, mix, surface, tx, type Built, type Look, type Taps } from './base';
+import { avDrawn, avImg, alpha, backBar, iconArt, img, mix, surface, tx, type Built, type Look, type Taps } from './base';
 import { account, onAccount } from '../../cloud/auth';
 import { haptic, toast } from '../../ui/dom';
 import { t, errMsg } from '../../i18n';
@@ -101,7 +101,7 @@ export function mount(root: HTMLElement, kind: Kind, code: string): () => void {
   const av = async (w: Who, size: number) => {
     const { avatar } = await import('../../ui/rankAvatars');
     const key = `inv:${w.private ? 'x' : `${w.avatar ?? 0}:${w.frame ?? 0}:${w.figure ?? ''}`}:${w.tier ?? 0}:${size}`;
-    return drawn(key, () => avatar(w.private ? null : w.avatar ?? 0, w.tier ?? 0, size, w.frame ?? 0, w.private ? null : w.figure), size, size);
+    return avDrawn(key, () => avatar(w.private ? null : w.avatar ?? 0, w.tier ?? 0, size, w.frame ?? 0, w.private ? null : w.figure), size);
   };
 
   async function art(tp: Taps, L: Look, m: Model): Promise<N> {
@@ -109,19 +109,19 @@ export function mount(root: HTMLElement, kind: Kind, code: string): () => void {
     if (m.art === 'friend' && m.from) {
       // As the web's `.fr-inv-fig`: the inviter's whole character (it gives the salam), else their framed avatar.
       return m.from.figure && !m.from.private ? colN({ w: 150, h: 170, al: 'c', jc: 'e', r: 75, bg: alpha('#ffffffff', 0.16) }, tp.actor('inv-fig', m.from.figure, 140, 166))
-        : img(await av(m.from, 96), 96, 96) ?? disc('a', 96, alpha('#ffffffff', 0.2), []);
+        : avImg(await av(m.from, 96), 96) ?? disc('a', 96, alpha('#ffffffff', 0.2), []);
     }
     if (m.art === 'swords') {
       const sw = await iconArt('swords', 24, '#ffffffff');
       return row({ gap: 12, al: 'c', jc: 'c' },
-        m.mine ? img(await av(m.mine, 72), 72, 72) : disc('me', 72, alpha('#ffffffff', 0.2), [tx('?', 30, '#ffffffff', { wt: 900 })]),
+        m.mine ? avImg(await av(m.mine, 72), 72) : disc('me', 72, alpha('#ffffffff', 0.2), [tx('?', 30, '#ffffffff', { wt: 900 })]),
         colN({ w: 48, h: 48, r: 24, al: 'c', jc: 'c', bg: GOLD, edge: [4, '#ffc98f12'], anim: 'pulse' }, img(sw, 24)),
-        m.from ? img(await av(m.from, 72), 72, 72) : disc('them', 72, alpha('#ffffffff', 0.2), []));
+        m.from ? avImg(await av(m.from, 72), 72) : disc('them', 72, alpha('#ffffffff', 0.2), []));
     }
     if (m.art === 'moons') {
       // `.bp-invite-art`: seven crescents, one for each night of the pact, under the inviter's avatar.
       const mk = await iconArt('crescent', 22, GOLD);
-      return colN({ gap: 12, al: 'c' }, m.from ? img(await av(m.from, 72), 72, 72) : null,
+      return colN({ gap: 12, al: 'c' }, m.from ? avImg(await av(m.from, 72), 72) : null,
         row({ gap: 6, jc: 'c' }, ...Array.from({ length: 7 }, (_, i) => colN({ k: `m${i}`, w: 34, h: 34, r: 17, al: 'c', jc: 'c', bg: '#1affffff', bd: [1.5, alpha(GOLD, 0.5)] }, img(mk, 22)))));
     }
     const ic = await iconArt(m.art === 'circle' ? 'users' : 'users', 44, '#ffffffff');

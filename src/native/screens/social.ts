@@ -4,7 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { overlay } from './overlay';
-import { alpha, chip, drawn, iconArt, imageArt, img, mix, tx, type Look, type Taps } from './base';
+import { alpha, avDrawn, avImg, chip, drawn, iconArt, imageArt, img, mix, tx, type Look, type Taps } from './base';
 import { dir, t, locale } from '../../i18n';
 import { ft, type FriendKey } from '../../i18n/friends';
 import { rt } from '../../i18n/ranks';
@@ -47,7 +47,7 @@ export function followListNative(pid: string, kind: 'followers' | 'following', n
       const head = title(tp, L, kind === 'followers' ? ft('fr.followers') : ft('fr.followingN'), close);
       if (!rows) return colN({ gap: 12 }, head, tx(failed || '…', 14, L.muted));
       if (!rows.length) return colN({ gap: 12 }, head, tx(kind === 'followers' ? ft('fr.noFollowers', { name }) : ft('fr.noFollowing', { name }), 14, L.muted));
-      const avs = await Promise.all(rows.map((r) => drawn(`fav:${r.avatar ?? 0}:${r.tier ?? 0}:${r.frame ?? 0}:${r.figure ?? ''}`, () => ra.avatar(r.avatar ?? 0, r.tier ?? 0, 40, r.frame ?? 0, r.figure), 40, 40)));
+      const avs = await Promise.all(rows.map((r) => avDrawn(`fav:${r.avatar ?? 0}:${r.tier ?? 0}:${r.frame ?? 0}:${r.figure ?? ''}`, () => ra.avatar(r.avatar ?? 0, r.tier ?? 0, 40, r.frame ?? 0, r.figure), 40)));
       const flags = await Promise.all(rows.map((r) => (r.flag ? imageArt(`flags/${r.flag.toLowerCase()}.svg`, 16, 12) : Promise.resolve(''))));
       const act = (fn: () => Promise<unknown>, id: string, after: () => void) => tp.on(() => {
         if (busy.has(id)) return;
@@ -56,7 +56,7 @@ export function followListNative(pid: string, kind: 'followers' | 'following', n
       });
       return colN({ gap: 4 }, head, ...rows.map((r, i) => row({ gap: 10, p: [8, 0, 8, 0], k: r.pid ?? String(i) },
         row({ gap: 10, grow: 1, tap: r.pid ? tp.on(() => { close(); void import('../../ui/friends').then((m) => m.openProfile({ ...r, score: 0 } as Row, onChange)); }) : undefined, label: r.name ?? rt('rk.private') },
-          img(avs[i], 40, 40), img(flags[i], 16, 12), tx(r.name ?? rt('rk.private'), 15, L.text, { wt: 800, grow: 1, ln: 1 })),
+          avImg(avs[i], 40), img(flags[i], 16, 12), tx(r.name ?? rt('rk.private'), 15, L.text, { wt: 800, grow: 1, ln: 1 })),
         r.me || !r.pid ? null : r.on
           ? chip(L, `✓ ${ft('fr.followingBtn')}`, act(() => rk.unfollowPlayer(r.pid!), r.pid, () => { r.on = false; }))
           : chip(L, kind === 'followers' && mineList ? ft('fr.followBack') : ft('fr.follow'), act(() => rk.followPlayer(r.pid!), r.pid, () => { r.on = true; }), true),

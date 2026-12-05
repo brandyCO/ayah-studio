@@ -6,7 +6,7 @@ import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
-import { meCard, Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
+import { avDrawn, avImg, meCard, Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
 import { streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
 import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
@@ -561,8 +561,8 @@ async function pactsN(tp: Taps, L: Look, akt: typeof import('../../i18n/adhkar')
     const light = mine * 5 + (everyone ? 50 : 0);
     const rows = await Promise.all(p.members.map(async (m, i) => {
       const f = m.face;
-      const av = await drawn(`bp:av:${f.private ? 'x' : `${f.avatar ?? 0}:${f.frame ?? 0}:${f.figure ?? ''}`}:${f.tier ?? 0}`, () => avatar(f.private ? null : f.avatar ?? 0, f.tier ?? 0, 30, f.frame ?? 0, f.figure), 30, 30);
-      return row({ k: `m${i}`, gap: 8, al: 'c' }, img(av, 30, 30),
+      const av = await avDrawn(`bp:av:${f.private ? 'x' : `${f.avatar ?? 0}:${f.frame ?? 0}:${f.figure ?? ''}`}:${f.tier ?? 0}`, () => avatar(f.private ? null : f.avatar ?? 0, f.tier ?? 0, 30, f.frame ?? 0, f.figure), 30);
+      return row({ k: `m${i}`, gap: 8, al: 'c' }, avImg(av, 30),
         colN({ grow: 1 }, tx(f.me ? akt('bp.you') : f.name ?? rt('rk.private'), 14, '#ffffffff', { wt: 800, ln: 1 })),
         row({ gap: 3, fit: true }, ...Array.from({ length: 7 }, (_, k) => {
           const on = m.nights.includes(k + 1), now = !p.over && k + 1 === p.night;

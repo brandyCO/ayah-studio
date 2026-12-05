@@ -110,6 +110,13 @@ export const css = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseIn
 
 export const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 700, lh: Math.round(z * 1.3), ...o });
 export const img = (key: string, w: number, h = w, o: Partial<N> = {}): N | null => (key ? { t: 'i', img: key, w, h, ...o } : null);
+/** An avatar in its frame: the frame reaches past the disc (1.5× its size, as the web's `.dk` box), so the picture is
+ *  drawn that big and laid over the disc's box, never cut by it (Marwan 2026-12-05: "cut off by an invisible border"). */
+export const avDrawn = (key: string, make: () => HTMLElement | SVGElement, size: number) => drawn(`${key}:dk`, make, Math.round(size * 1.5), Math.round(size * 1.5));
+export const avImg = (key: string, size: number, o: Partial<N> = {}): N | null => {
+  const S = Math.round(size * 1.5), m = Math.round((S - size) / 2);
+  return key ? colN({ w: size, h: size, ...o }, { t: 'i', img: key, w: S, h: S, abs: [-m, null, null, -m] } as N) : null;
+};
 /** A card on the page's background. */
 export const card = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) =>
   colN({ bg: L.card, r: 20, p: [14, 14, 14, 14], gap: 10, bd: [1.5, L.line], edge: [3, L.line], ...o }, ...kids);

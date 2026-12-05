@@ -7,7 +7,7 @@ import { colN, row, safe, txt, type N } from '../nativeUi';
 import '../../ui/ranks.css';
 import { nativeSheet } from '../kit';
 import { cssBox, cssText, tok } from '../tokens';
-import { meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
+import { avDrawn, avImg, meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import {
   LEAGUE, METRICS, POINTS, createChallenge, boardGoal, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankHall, setBoardGoal, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
   peekKept, rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
@@ -40,7 +40,7 @@ async function avK(r: { private?: boolean; blocked?: boolean; avatar?: number | 
   const { avatar } = await import('../../ui/rankAvatars');
   const hide = r.private || r.blocked;
   const fig = withFig && !hide ? r.figure ?? '' : '';
-  return drawn(`rav:${hide ? 'x' : `${r.avatar ?? 0}:${r.frame ?? 0}:${fig}`}:${r.tier ?? 0}:${size}`, () => avatar(hide ? null : r.avatar ?? 0, r.tier ?? 0, size, r.frame ?? 0, fig || null), size, size);
+  return avDrawn(`rav:${hide ? 'x' : `${r.avatar ?? 0}:${r.frame ?? 0}:${fig}`}:${r.tier ?? 0}:${size}`, () => avatar(hide ? null : r.avatar ?? 0, r.tier ?? 0, size, r.frame ?? 0, fig || null), size);
 }
 const flagK = (code: string) => imageArt(`flags/${code.toLowerCase()}.svg`, 16, 12);
 const ptsK = () => import('../../ui/ranks').then((m) => drawn('rk:pts', () => m.ptsIcon() as unknown as HTMLElement, 20, 20));
@@ -120,7 +120,7 @@ export function mount(root: HTMLElement): () => void {
       // As `.rk-pod-who` (118 px, #1 136) with its figure 84 % / 94 % wide (≤ 104 / 116); in the hero 84 / 96, ≤ 70 / 80.
       const hh = inHero ? (place === 1 ? 96 : 84) : place === 1 ? 136 : 118, w = inHero ? (place === 1 ? 80 : 70) : place === 1 ? 116 : 100, s = inHero ? (place === 1 ? 52 : 44) : place === 1 ? 64 : 54;
       const who: N = code ? tp.actor(`pod${place}`, code, w, hh, { self: 'c' })
-        : colN({ h: hh, al: 'c', jc: 'e', self: 'c' }, img(await avK(r, s, false), s, s, { anim: 'bob' }));
+        : colN({ h: hh, al: 'c', jc: 'e', self: 'c' }, avImg(await avK(r, s, false), s, { anim: 'bob' }));
       const [c1, c2, hgt] = STEP[place - 1];
       return colN({ grow: place === 1 ? 1.15 : 1, al: 'x', gap: 4, self: 'e', tap: sample ? undefined : tp.on(() => openPlayer(r)), label: r.name ?? rt('rk.private') },
         who,
@@ -140,7 +140,7 @@ export function mount(root: HTMLElement): () => void {
     const prize = async (id: string | null | undefined) => !id ? null : img(await drawn(`rk:wp:${id}:${st.tier}:${st.avatar}:${st.figure ?? ''}`, () => (id.startsWith('av:')
       ? avatar(Number(id.slice(3)), st.tier, 30) : avatar(st.private ? 0 : st.avatar, st.tier, 30, Number(id.slice(3)), st.figure)) as unknown as HTMLElement, 30, 30), 30, 30);
     const rv = st.rival;
-    const rivalLine = rv ? row({ gap: 6, al: 'c' }, img(await avK(rv, 20, false), 20, 20),
+    const rivalLine = rv ? row({ gap: 6, al: 'c' }, avImg(await avK(rv, 20, false), 20),
       tx(rv.gap > 0 ? rt('rk.rivalShort', { name: rv.name ?? rt('rk.private'), n: num(rv.gap), pages: Math.max(1, Math.ceil((rv.gap + 1) / POINTS.page)) })
         : rt('rk.rivalTie', { name: rv.name ?? rt('rk.private') }), 13, L.muted, { wt: 500, ln: 1, grow: 1 })) : null;
     const [p1, p2] = await Promise.all([prize(weekPrize(st.weekStart, 1)), prize(weekPrize(st.weekStart, 2))]);
@@ -177,7 +177,7 @@ export function mount(root: HTMLElement): () => void {
     }
     const rv = d.rival;
     const disc = await avK({ ...rv, me: false } as unknown as Row, 26);
-    return row(box, img(disc, 26, 26),
+    return row(box, avImg(disc, 26),
       tx(c('du.vs').toUpperCase(), 13, '#ffffd36b', { wt: 800, ls: 0.06 }),
       tx(`${rv.private ? '…' : rv.name ?? '…'} · ${num(d.me)}–${num(d.them)}`, 13, '#ffffffff', { wt: 800, ln: 1 }));
   }
@@ -240,7 +240,7 @@ export function mount(root: HTMLElement): () => void {
     medal ? colN({ w: i === 0 ? 32 : 28, h: i === 0 ? 32 : 28, r: 16, al: 'c', jc: 'c', g: { a: 160, s: [[0, mix(mc, '#ffffffff', 0.55)], [0.6, mc], [1, mix(mc, '#ff000000', 0.7)]] } },
       tx(String(i + 1), i === 0 ? 16 : 15, '#ffffffff', { wt: 700 }))
       : tx(String(i + 1), 15, top10 ? L.accent : L.muted, { wt: 700, w: 26, ta: 'c' }),
-    img(await avK(r, 34), 34, 34),
+    avImg(await avK(r, 34), 34),
     colN({ grow: 1, gap: 2 },
       row({ gap: 5 }, fl ? img(fl, 16, 12) : null,
         // The name gives way (…) so the pills and the score always keep their room (Marwan 2026-12-05).
@@ -319,7 +319,7 @@ export function mount(root: HTMLElement): () => void {
     const face = async (r: Row, sub2: string, i?: number) => row({ k: `h${i ?? 'w'}:${r.pid}:${sub2}`, gap: 10, p: [8, 10, 8, 10], r: tok('r-m', 'n') || 14,
       bg: r.me ? mix(L.accent, L.card, 0.1) : L.card, bd: [1, r.me ? L.accent : L.line], tap: tp.on(() => openPlayer(r)), label: r.name ?? rt('rk.private') },
       i !== undefined ? tx(String(i + 1), 15, i < 3 ? MEDAL[i] : L.muted, { wt: 700, w: 26, ta: 'c' }) : colN({ w: 26, al: 'c' }, img(cupK, 24, 24)),
-      img(await avK(r, 34), 34, 34),
+      avImg(await avK(r, 34), 34),
       colN({ grow: 1, gap: 1 },
         row({ gap: 5 }, tx(r.name ?? rt('rk.private'), 16, r.private ? L.muted : L.text, { wt: 600, ln: 1 }),
           r.me ? colN({ p: [1, 6, 1, 6], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 800 })) : null),
@@ -422,7 +422,7 @@ export function mount(root: HTMLElement): () => void {
         const fl = f.streak ? await drawn(`rk:fl:${f.meToday && f.themToday ? 2 : 1}`, () => flame(f.meToday && f.themToday ? 2 : 1, 12, true) as unknown as HTMLElement, 12, 14) : '';
         return colN({ k: `pk:${f.pid}`, w: 84, al: 'c', gap: 4, p: [10, 4, 8, 4], r: 18, bg: L.card, edge: [3, alpha(L.text, 0.1)],
           tap: tp.on(() => f.pid && m.openChallengePicker({ pid: f.pid, name }, () => void load(true))), label: `${clt!('cl.challenge')} ${name}` },
-          colN({ w: 52, h: 52 }, img(await avK(f, 52), 52, 52),
+          colN({ w: 52, h: 52 }, avImg(await avK(f, 52), 52),
             colN({ abs: [null, -6, -4, null], w: 24, h: 24, r: 12, bg: VIOLET, bd: [2, L.card], al: 'c', jc: 'c' }, img(swK, 14))),
           tx(name, 13, L.text, { wt: 800, ln: 1, ta: 'c' }),
           f.streak ? row({ gap: 2, al: 'c', fit: true }, fl ? img(fl, 12, 14) : null, tx(String(f.streak), 12, '#ffd98500', { wt: 900 })) : null);
@@ -447,7 +447,7 @@ export function mount(root: HTMLElement): () => void {
       const swK = await iconArt('swords', 22, '#ffffffff');
       out.push(colN({ k: 'ch0', gap: 12, al: 'c', p: [18, 16, 18, 16], r: 22, edge: [5, alpha(VIOLET, 0.35)],
         g: { a: 160, s: [[0, mix(L.card, VIOLET, 0.92)], [1, mix(L.card, VIOLET, 0.8)]] } },
-        row({ gap: 14, al: 'c', jc: 'c', w: innerWidth - 64 }, img(await avK(status ?? {}, 64), 64, 64),
+        row({ gap: 14, al: 'c', jc: 'c', w: innerWidth - 64 }, avImg(await avK(status ?? {}, 64), 64),
           colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', bg: VIOLET, edge: [3, '#40000000'], anim: 'pulse' }, img(swK, 22)),
           colN({ w: 64, h: 64, r: 32, al: 'c', jc: 'c', bg: alpha(L.text, 0.08), bd: [2, alpha(VIOLET, 0.4)] }, tx('?', 28, VIOLET, { wt: 900 }))),
         tx(rt('rk.chNone'), 15, L.text, { wt: 600, ta: 'c', lh: 22 }),
@@ -458,7 +458,7 @@ export function mount(root: HTMLElement): () => void {
       if (c.waiting) {
         const bb = cssBox('primary brand-btn'), bt = cssText('primary brand-btn');
         out.push(meCard(L, { k: `w:${c.id}`, gap: 10 },
-          row({ gap: 8, al: 'c' }, img(await avK(status ?? {}, 40), 40, 40), tx(rt('rk.chVs'), 14, L.muted, { wt: 900 }),
+          row({ gap: 8, al: 'c' }, avImg(await avK(status ?? {}, 40), 40), tx(rt('rk.chVs'), 14, L.muted, { wt: 900 }),
             colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: alpha(L.text, 0.08) }, tx('?', 18, L.muted, { wt: 900 }))),
           tx(rt('rk.chWaiting'), 14, L.text, { wt: 500 }),
           row({ gap: 8, al: 'c' },

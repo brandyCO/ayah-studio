@@ -2,7 +2,7 @@
 // an answer to give, a wait, the race (two violet bars), a team quest (one teal bar) and the chest. Shared by Goals →
 // Challenges and Ranks → Friends. Built from the challenge rows the app already has, never from the web page.
 import { colN, row, type N } from '../nativeUi';
-import { alpha, chip, drawn, iconArt, img, mix, tx, type Look, type Taps } from './base';
+import { alpha, avDrawn, avImg, chip, drawn, iconArt, img, mix, tx, type Look, type Taps } from './base';
 import { cssBox, cssText } from '../tokens';
 import { cancelChallenge, answerChallenge, claimChallenge, type Challenge, type Row } from '../../together/ranks';
 import { haptic, toast } from '../../ui/dom';
@@ -15,11 +15,11 @@ const myFig = () => { try { return localStorage.getItem('rankFigure') || null; }
 /** A player's disc (avatar or character in its frame), or mine. */
 export async function discK(r: Partial<Row> | null, size: number, mine = false): Promise<string> {
   const { avatar } = await import('../../ui/rankAvatars');
-  if (mine) { const f = myFig(); return drawn(`cl:me:${f ?? ''}:${size}`, () => avatar(0, 0, size, 0, f), size, size); }
+  if (mine) { const f = myFig(); return avDrawn(`cl:me:${f ?? ''}:${size}`, () => avatar(0, 0, size, 0, f), size); }
   const hide = !!r?.private;
   const fig = hide ? '' : r?.figure ?? '';
-  return drawn(`rav:${hide ? 'x' : `${r?.avatar ?? 0}:${r?.frame ?? 0}:${fig}`}:${r?.tier ?? 0}:${size}`,
-    () => avatar(hide ? null : r?.avatar ?? 0, r?.tier ?? 0, size, r?.frame ?? 0, fig || null), size, size);
+  return avDrawn(`rav:${hide ? 'x' : `${r?.avatar ?? 0}:${r?.frame ?? 0}:${fig}`}:${r?.tier ?? 0}:${size}`,
+    () => avatar(hide ? null : r?.avatar ?? 0, r?.tier ?? 0, size, r?.frame ?? 0, fig || null), size);
 }
 
 /** The brand button (`.primary.brand-btn`), its picture before the words when given. */
@@ -46,14 +46,14 @@ export async function challengeCard(tp: Taps, L: Look, x: Challenge, redo: () =>
   if (x.incoming) {
     const act = (yes: boolean) => tp.on(() => { haptic(10); void answerChallenge(x.id, yes).catch((e) => toast((e as Error).message)).then(redo); });
     return colN(base(true), head,
-      row({ gap: 10, al: 'c' }, img(await discK(x.friend, 40), 40),
+      row({ gap: 10, al: 'c' }, avImg(await discK(x.friend, 40), 40),
         colN({ grow: 1, gap: 2 }, tx(c(x.goal ? 'tq.incoming' : 'cl.incoming', { name: who }), 15, L.text, { wt: 800 }),
           tx(x.goal ? c('tq.goal', { n: num(x.goal), u: m.unit(k) }) : c(`cl.d.${k}` as CK), 13, L.muted, { wt: 500 }))),
       row({ gap: 8, al: 'c' }, brandBtn(L, c('cl.yes'), act(true)), chip(L, c('cl.no'), act(false))));
   }
   if (x.waiting) return null;
   if (x.asked) return colN(base(), head,
-    row({ gap: 10, al: 'c' }, img(await discK(x.friend, 40), 40), tx(c('cl.asked', { name: who }), 14, L.text, { wt: 500, grow: 1 })),
+    row({ gap: 10, al: 'c' }, avImg(await discK(x.friend, 40), 40), tx(c('cl.asked', { name: who }), 14, L.text, { wt: 500, grow: 1 })),
     row({}, chip(L, c('cl.takeBack'), tp.on(() => void cancelChallenge(x.id).catch((e) => toast((e as Error).message)).then(redo)))));
   const me = x.me ?? 0, th = x.them ?? 0;
   const claimBtn = async (light: number) => {
@@ -67,7 +67,7 @@ export async function challengeCard(tp: Taps, L: Look, x: Challenge, redo: () =>
   if (team) {
     const goal = x.goal ?? 1, sum = me + th, reached = sum >= goal;
     const line = reached ? c('tq.reached') : x.over ? c('tq.short', { n: num(sum), goal: num(goal) }) : c('tq.left', { n: num(goal - sum), u: m.unit(k) });
-    const face = async (mine: boolean, label: string) => row({ gap: 6, al: 'c', fit: true }, img(await discK(x.friend, 26, mine), 26), tx(label, 14, L.text, { wt: 700 }));
+    const face = async (mine: boolean, label: string) => row({ gap: 6, al: 'c', fit: true }, avImg(await discK(x.friend, 26, mine), 26), tx(label, 14, L.text, { wt: 700 }));
     return colN(base(), head,
       row({ h: 16, r: 8, bg: alpha(L.text, 0.1), clip: true, al: 's', ...(reached ? { bd: [2, '#ffffd166'] as [number, string] } : {}) },
         me > 0 ? colN({ h: 16, bg: TEAL, pw: Math.min(1, me / goal) }) : null,
@@ -78,7 +78,7 @@ export async function challengeCard(tp: Taps, L: Look, x: Challenge, redo: () =>
       x.over && !x.claimed ? await claimBtn(reached ? 100 : 30) : null);
   }
   const top = Math.max(1, me, th);
-  const bar = async (n: number, mine: boolean) => row({ gap: 8, al: 'c' }, img(await discK(x.friend, 30, mine), 30),
+  const bar = async (n: number, mine: boolean) => row({ gap: 8, al: 'c' }, avImg(await discK(x.friend, 30, mine), 30),
     row({ grow: 1, h: 12, r: 6, bg: alpha(L.text, 0.1), clip: true, al: 's' }, colN({ h: 12, r: 6, bg: mine ? V : V2, pw: Math.max(0.03, n / top) })),
     row({ gap: 3, fit: true, al: 'c' }, tx(num(n), 15, L.text, { wt: 800 }), tx(m.unit(k), 12, alpha(L.text, 0.7), { wt: 600 })));
   const line = x.over ? (me > th ? c('cl.won', { name: who }) : me === th ? c('cl.tie') : c('cl.lost', { name: who }))

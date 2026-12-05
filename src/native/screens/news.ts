@@ -7,7 +7,7 @@ import { colN, row, txt, type N } from '../nativeUi';
 import { argb, cssBox, tok } from '../tokens';
 import { rewardPalette } from '../../ui/theme';
 import '../../ui/news.css';
-import { backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, imageArt, img, look, surface, svgArt, topBar, tx, signInHero, type Built, type Look } from './base';
+import { avDrawn, avImg, backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, imageArt, img, look, surface, svgArt, topBar, tx, signInHero, type Built, type Look } from './base';
 import {
   answerFriend, cheerFeat, claimInvite, featsFeed, featsNear, followPlayer, friendInvite, friendInviteLink, markFollowersSeen,
   myFlag, myFollows, myFriends, myInvites, newFollowers, setFlag, type Feats, type Follows, type Friends, type Invites,
@@ -49,7 +49,7 @@ export function mount(root: HTMLElement): () => void {
   const av = async (w: Who, size = 44) => {
     const { avatar } = await import('../../ui/rankAvatars');
     const key = `nav:${w.private ? 'x' : `${w.avatar ?? 0}:${w.frame ?? 0}:${w.figure ?? ''}`}:${w.tier ?? 0}:${size}`;
-    return drawn(key, () => avatar(w.private ? null : w.avatar ?? 0, w.tier ?? 0, size, w.frame ?? 0, w.private ? null : w.figure), size, size);
+    return avDrawn(key, () => avatar(w.private ? null : w.avatar ?? 0, w.tier ?? 0, size, w.frame ?? 0, w.private ? null : w.figure), size);
   };
   const h3 = (L: Look, s: string) => tx(s, 17, L.text, { wt: 900 });
 
@@ -94,7 +94,7 @@ export function mount(root: HTMLElement): () => void {
     const asks = d.friends.asks.filter((a) => a.pid && !gone.has(a.pid));
     if (asks.length) {
       const rows = await Promise.all(asks.map(async (a) => row({ gap: 10, k: `ask:${a.pid}` },
-        img(await av(a, 40), 40), tx(ft('fr.asked', { name: a.name ?? rt('rk.private') }), 14, L.text, { wt: 700, grow: 1 }),
+        avImg(await av(a, 40), 40), tx(ft('fr.asked', { name: a.name ?? rt('rk.private') }), 14, L.text, { wt: 700, grow: 1 }),
         chip(L, ft('fr.accept'), tp.on(() => answer(a.pid!, true)), true),
         chip(L, '✕', tp.on(() => answer(a.pid!, false))))));
       kids.push(card(L, { k: 'asks' }, h3(L, ft('fr.asks')), ...rows));
@@ -105,7 +105,7 @@ export function mount(root: HTMLElement): () => void {
       const rows = await Promise.all(nf.map(async (f) => {
         const on = followed.has(f.pid!);
         return row({ gap: 10, k: `nf:${f.pid}` },
-          row({ gap: 10, grow: 1, tap: tp.on(prof(f)) }, img(await av(f, 40), 40), tx(ft('fr.followedYou', { name: f.name ?? rt('rk.private') }), 14, L.text, { wt: 700, grow: 1 })),
+          row({ gap: 10, grow: 1, tap: tp.on(prof(f)) }, avImg(await av(f, 40), 40), tx(ft('fr.followedYou', { name: f.name ?? rt('rk.private') }), 14, L.text, { wt: 700, grow: 1 })),
           chip(L, on ? ft('fr.followingBtn') : ft('fr.followBack'), on ? '' : tp.on(() => follow(f.pid!)), !on));
       }));
       kids.push(card(L, { k: 'nf' }, h3(L, ft('fr.newFollowers')), ...rows));
@@ -132,7 +132,7 @@ export function mount(root: HTMLElement): () => void {
           ? colN({ w: 128, h: 96, r: 14, clip: true, ...(on ? { bg: mix(n3, L.card, 0.16) } : {}) },
             colN({ abs: [4, 0, null, 0], al: 'c' }, img(big[on ? 1 : 0], 84, 92, { op: on ? 0.9 : 0.3 })),
             row({ abs: [null, 0, 0, 0], jc: 'c', al: 'e', gap: 0 }, tp.actor(`nw:${f.pid}:a`, me, 58, 76), tp.actor(`nw:${f.pid}:b`, them, 58, 76)))
-          : row({ w: 128, h: 96, jc: 'c', al: 'c', gap: 4 }, img(await av({ avatar: null, figure: me }, 44), 44), img(await av(f, 44), 44));
+          : row({ w: 128, h: 96, jc: 'c', al: 'c', gap: 4 }, avImg(await av({ avatar: null, figure: me }, 44), 44), avImg(await av(f, 44), 44));
         const flag = !f.private && f.flag ? await imageArt(`flags/${f.flag.toLowerCase()}.svg`, 17, 13) : '';
         return colN({ k: `fr:${f.pid}` },
           row({ gap: 12, al: 'c', p: [8, 12, 52, 8], r: 18, bg: on ? mix(n2, L.card, 0.14) : L.card, edge: [3, on ? alpha(n1, 0.45) : alpha(L.text, 0.1)], tap: tp.on(prof(f)), label: name },
@@ -152,7 +152,7 @@ export function mount(root: HTMLElement): () => void {
     const fol = (d.follows?.following ?? []).filter((x) => !x.friend).slice(0, 30);
     if (fol.length) {
       const rows = await Promise.all(fol.map(async (x) => row({ gap: 10, k: `fo:${x.pid}`, tap: tp.on(prof(x)) },
-        img(await av(x, 40), 40),
+        avImg(await av(x, 40), 40),
         colN({ grow: 1 }, tx(x.name ?? rt('rk.private'), 14, L.text, { wt: 800, ln: 1 }),
           x.live ? tx(ft(x.live === 'listen' ? 'fn.listening' : 'fn.reading'), 12, '#ff2fb344', { wt: 800 }) : null),
         tx(`${x.week} ${rt('rk.ptsShort')}`, 13, L.muted, { wt: 800 }))));
@@ -200,7 +200,7 @@ export function mount(root: HTMLElement): () => void {
       const tag = f.scope === 'friend' ? nwt('nw.tagFriend') : f.scope === 'follow' ? nwt('nw.tagFollow') : nwt('nw.tagNear');
       const art = await drawn(`nfeat:${f.kind}:${f.n ?? ''}`, () => m.featArt(f, 22), 24, 24).catch(() => '');
       return row({ k: `fe:${f.id}`, gap: 10, p: [12, 12, 12, 12], r: 18, bg: L.card, bd: [1.5, L.line], edge: [3, L.line] },
-        colN({ tap: tp.on(prof(f)), fit: true }, img(await av(f, 44), 44)),
+        colN({ tap: tp.on(prof(f)), fit: true }, avImg(await av(f, 44), 44)),
         colN({ grow: 1, gap: 3 },
           row({ gap: 6 }, tx(f.name ?? rt('rk.private'), 14, L.text, { wt: 900, ln: 1 }),
             row({ p: [2, 8, 2, 8], r: 99, bg: alpha(L.accent, 0.14), fit: true }, tx(tag, 11, L.accent, { wt: 900 }))),
