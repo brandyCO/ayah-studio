@@ -46,6 +46,13 @@ function playAyah(s: number, a: number) {
   void el.play().catch((e: Error) => { if (audioEl === el && e?.name !== 'AbortError' && !navigator.onLine) toast(ct('c.offline')); });
 }
 
+/** A Quran range played ayah after ayah (a dhikr of several ayat). */
+function playAyat(s: number, a: number, b: number) {
+  playAyah(s, a);
+  const el = audioEl;
+  if (el && a < b) el.addEventListener('ended', () => { if (audioEl === el) playAyat(s, a + 1, b); }, { once: true });
+}
+
 async function ayatOf(ranges: [number, number, number][]): Promise<Ayah[]> {
   const [meta, map] = await Promise.all([loadMeta(), loadWordMap().catch(() => ({} as Record<string, string>))]);
   const tInfo = translationInfo(currentTranslation());
@@ -95,6 +102,11 @@ export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items |
     const far = all[(all.findIndex((x) => x.id === u.id) + Math.floor(all.length / 2)) % all.length];
     const other = far && far.id !== u.id ? await hadithUnit(c, far).catch(() => null) : null;
     prefetchAfter(c, map, u.id);
+    // A dhikr from the Quran: its reference and its recitation (listen buttons, "tap what you hear").
+    if (items.some((x) => x.d?.q)) {
+      const meta = await loadMeta();
+      for (const x of items) if (x.d?.q) { const [s, a, b] = x.d.q; x.ref = uiRef(meta[s - 1], a, b); x.play = () => playAyat(s, a, b); }
+    }
     return { kind: 'hadith', items, foreign: (other ?? []).flatMap((x) => x.h ?? []) };
   }
   if (c === 'understand') return { kind: 'ayah', items: await ayatOf(u.r ?? []) };

@@ -42,7 +42,7 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         const k = cssText(`span:cc-ar${v.size ? ` cc-ar-${v.size}` : ' cc-ar-block'}`, CL), q = !!v.quran || (!hadith && v.size !== 'huge');
         return arText(v.s, q, k.z || 24, th.text, k.lh && q ? { lh: k.lh } : {});
       }
-      case 'tr': return cx(v.s, 'p:cc-tr', CL, th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
+      case 'tr': return cx(v.s, v.sm ? 'p:cc-tr cc-tr-sm' : 'p:cc-tr', CL, v.sm ? th.muted : th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
       case 'gloss': return cx(v.s, 'p:cc-gloss', CL, th.muted, { ta: 'c' });
       case 'small': return cx(v.s, 'p:cc-ref muted small', CL, th.muted, { ta: o.inQuote ? 'c' : 's' });
       case 'tiles': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },

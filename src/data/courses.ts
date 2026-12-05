@@ -37,9 +37,15 @@ export interface Unit {
 export interface CourseMap { levels: { units: Unit[] }[] }
 
 /** A hadith as one language holds it (scripts/make-courses.mjs). */
-export interface CHadith { t: string; s: string; ti: string; n: string; e?: string; h?: string[]; w?: [string, string][]; g?: string }
+export interface CHadith {
+  t: string; s: string; ti: string; n: string; e?: string; h?: string[]; w?: [string, string][]; g?: string;
+  /** a dhikr (the adhkar's own units): times said, when (s morning, m evening, sm both), the Quran range it is */
+  d?: { c: number; w: string; q?: [number, number, number] };
+  /** the encyclopedia's hadith about this dhikr, where it has one */
+  v?: { t: string; s: string; ti: string; g?: string };
+}
 /** A hadith ready for a lesson: the reader's language (else English, marked `f`), and its Arabic. */
-export interface Hadith extends CHadith { id: number; a: string; an: string; aw?: [string, string][]; f?: boolean }
+export interface Hadith extends CHadith { id: number; a: string; an: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void }
 
 const KEY = 'courseDone';
 const PICK = 'courseNow';

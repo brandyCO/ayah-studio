@@ -141,10 +141,15 @@
 /* Cards */
 .cc-kicker { margin: 0; font-size: 13px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: #ce82ff; }
 .cc-ar { font-family: 'UthmanicHafs', 'AmiriQuran', serif; }
-.cc-ar-block { display: block; margin: 0; font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 24px; line-height: 2; text-align: center; }
+.cc-ar-block { display: block; margin: 0; font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 21px; line-height: 1.9; text-align: center; }
 .cc-ar-big { font-size: 40px; line-height: 1.6; }
+.cc-ar-mid { display: block; margin: 0; font-size: 20px; line-height: 1.9; text-align: center; }
+.cc-virtue { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #ce82ff 12%, var(--card)); }
+.cc-virtue .cc-tr { font-size: 15px; line-height: 1.5; }
+.cc-say { display: grid; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--card); box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 10%, transparent); }
+.cc-tr-sm { font-size: 14px; line-height: 1.5; color: var(--muted); }
 .cc-quote { display: grid; gap: 6px; padding: 14px; border-radius: 16px; background: var(--card); box-shadow: 0 2px 0 color-mix(in srgb, var(--text) 10%, transparent); text-align: center; }
-.cc-tr { margin: 0; font-size: 16px; line-height: 1.55; }
+.cc-tr { margin: 0; font-size: 15px; line-height: 1.5; }
 .cc-src, .cc-ref { margin: 0; }
 .cc-hadith, .cc-ayah { display: grid; gap: 12px; padding: 16px; border-radius: 18px; background: var(--card); box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 10%, transparent); }
 .cc-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; }
@@ -171,6 +176,7 @@
 /* Hadith and adhkar Arabic is not Quran text: the same face as the hadith screen (KFGQPC lacks the Arabic comma). */
 .cc-hadith .cc-ar-block, .cl-screen.hadithy .cc-ar, .cl-screen.hadithy .cc-ar-block, .cl-screen.hadithy .cl-opt.ar, .cl-screen.hadithy .cl-piece.ar,
 .cl-screen.hadithy .cl-ans.ar, .gb-item .cc-ar-block.hd { font-family: 'Noto Naskh Arabic', 'AmiriQuran', 'ArabicUI', serif; }
+.cl-screen.hadithy .cc-ar.q { font-family: 'UthmanicHafs', 'AmiriQuran', serif; }
 /* A new letter shown alone, and a word's meaning under it: sizes the phone's course screens read too. */
 .cc-ar-huge { display: block; font-size: 72px; line-height: 1.4; text-align: center; }
 .cc-gloss { margin: 0; font-size: 18px; font-weight: 800; color: var(--muted); text-align: center; }
