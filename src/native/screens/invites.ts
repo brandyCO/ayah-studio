@@ -4,7 +4,7 @@
 // invite is kept (the same sessionStorage keys as the web) and the account sheet opens; it is taken once signed in.
 import { colN, row, type N } from '../nativeUi';
 import { cssBox, cssText } from '../tokens';
-import { avDrawn, avImg, alpha, backBar, iconArt, img, mix, surface, tx, type Built, type Look, type Taps } from './base';
+import { drawnLater, avImg, alpha, backBar, iconArt, img, mix, surface, tx, type Built, type Look, type Taps } from './base';
 import { account, onAccount } from '../../cloud/auth';
 import { haptic, toast } from '../../ui/dom';
 import { t, errMsg } from '../../i18n';
@@ -23,13 +23,17 @@ const PEND: Record<Kind, string> = { rb: 'pendingBoard', rc: 'pendingChallenge',
 const keep = (k: Kind, code: string) => { try { sessionStorage.setItem(PEND[k], code); } catch { /* ignore */ } };
 const signIn = (k: Kind, code: string) => () => { keep(k, code); void import('../../ui/account').then((m) => m.openAccount()); };
 
+const seen = new Map<string, Model>();
 export function mount(root: HTMLElement, kind: Kind, code: string): () => void {
   let model: Model | null = null, err = '', busy = false, name = (account()?.name ?? '').split(' ')[0].slice(0, 40);
   const nav = (h: string) => { location.hash = h; };
 
+  // An invitation opened before shows at once from what it said last time, then quietly checks again.
+  const ck = `${kind}:${code}`;
   async function load() {
-    err = ''; model = null;
-    try { model = await build0(); } catch (e) { err = errMsg(e); }
+    err = ''; model = seen.get(ck) ?? null;
+    if (model) scr.paint();
+    try { model = await build0(); seen.set(ck, model); } catch (e) { if (!model) err = errMsg(e); }
     scr.paint();
   }
   const fail = (s: string): Model => ({ title: s, sub: '', label: rt('rk.open'), go: () => nav('#/ranks'), art: 'users', colour: VIOLET });
@@ -101,7 +105,8 @@ export function mount(root: HTMLElement, kind: Kind, code: string): () => void {
   const av = async (w: Who, size: number) => {
     const { avatar } = await import('../../ui/rankAvatars');
     const key = `inv:${w.private ? 'x' : `${w.avatar ?? 0}:${w.frame ?? 0}:${w.figure ?? ''}`}:${w.tier ?? 0}:${size}`;
-    return avDrawn(key, () => avatar(w.private ? null : w.avatar ?? 0, w.tier ?? 0, size, w.frame ?? 0, w.private ? null : w.figure), size);
+    // Never awaited: the card shows at once and the picture comes in by itself (Marwan 2026-12-05).
+    return drawnLater(`${key}:dk`, () => avatar(w.private ? null : w.avatar ?? 0, w.tier ?? 0, size, w.frame ?? 0, w.private ? null : w.figure), Math.round(size * 1.5), Math.round(size * 1.5));
   };
 
   async function art(tp: Taps, L: Look, m: Model): Promise<N> {
