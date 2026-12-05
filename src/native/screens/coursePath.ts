@@ -64,7 +64,7 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
     tail === 'streak' && sk.days ? drawn(`lp-fl:${flameTier(sk.days, sk.litToday)}`, () => flame(flameTier(sk.days, sk.litToday), 20, true), 20, 20) : Promise.resolve(''),
     tail === 'bell' ? iconArt('bell', 22, n ? L.text : alpha(L.text, 0.7)) : Promise.resolve('')]);
   const cap = innerWidth * 0.28; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
-  const starK = ltC ? await drawn('lt-star:17', () => { const e = star(); e.style.width = e.style.height = '17px'; return e; }, 17, 17) : '';
+  const starK = ltC ? await drawn('lt-star:20', () => { const e = star(); e.style.width = e.style.height = '20px'; return e; }, 20, 20) : '';
   return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', g: bar.g, bg: bar.g ? undefined : alpha(L.bg, 0.92) },
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
       row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)),
@@ -74,7 +74,7 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
     pill({ ...lampB, tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
       img(lampK, 16, 20), tx(`${lamps().n}/${LAMPS}`, lampT.z!, lampT.c ?? L.text, { wt: lampT.wt })),
     ltC ? row({ gap: 5, al: 'c', fit: true, ...ltC, tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(lt0) },
-      img(starK, 17), tx(lt0.toLocaleString(), ltT.z!, ltT.c ?? L.text, { wt: ltT.wt })) : null,
+      img(starK, 20), tx(lt0.toLocaleString(), ltT.z!, ltT.c ?? L.text, { wt: ltT.wt })) : null,
     flK ? row({ gap: 2, al: 'c', fit: true, tap: tp.on(() => { haptic(); location.hash = '#/me/streak'; }), label: String(sk.days) },
       img(flK, 20), tx(String(sk.days), skT.z ?? 16, skT.c ?? '#fff07c1e', { wt: skT.wt ?? 900 })) : null,
     bellK ? iconBtn(bellK, tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n) : null);
