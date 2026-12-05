@@ -373,10 +373,10 @@ async function goalsCard(tp: Taps, L: Look): Promise<N> {
   const wkAll = wk.length > 0 && wk.every((g) => g.done >= g.target);
   const weekReady = wk.some((g) => g.done >= g.target && !weekClaimed(g.id)) || (wkAll && wk.length > 1 && !weekClaimed(weekAllId()));
   // `.goal-seg`: an amber switch, the tab picked filled with its edge; a red dot on a side with a chest waiting.
-  const seg = (v: GoalTab, label: string, dot: boolean) => colN({ k: v, grow: 1, al: 'c', jc: 'c', p: [8, 6, 8, 6], r: 12,
+  const seg = (v: GoalTab, label: string, dot: boolean) => colN({ k: v, label, grow: 1, al: 'c', jc: 'c', p: [8, 2, 8, 2], r: 12,
     tap: tp.on(() => { if (goalTab === v) return; goalTab = v; try { localStorage.setItem('meGoalTab', v); } catch { /* ignore */ } haptic(6); window.dispatchEvent(new Event('goals-changed')); }),
     ...(tab === v ? { bg: AMBER, edge: [3, '#ffb87400'] as [number, string] } : {}) },
-  tx(label, 14, tab === v ? '#ffffffff' : L.muted, { wt: 900, ln: 1 }),
+  tx(label, label.length > 9 ? 12.5 : 13.5, tab === v ? '#ffffffff' : L.muted, { wt: 900, ln: 1 }),
   dot && tab !== v ? colN({ abs: [3, 3, null, null], w: 8, h: 8, r: 4, bg: '#ffff4d4f', bd: [2, L.card], anim: 'pulse' }) : null);
   const [editK, clockK] = await Promise.all([svgArt('goal-edit', EDIT, 18, 18, L.text), svgArt('goal-clock', CLOCK, 14, 14, L.dark ? '#ffffc154' : '#ffb06a00')]);
   const editTap = tp.on(() => void import('./goalEdit').then((m) => m.openGoalEditorNative()));
@@ -394,6 +394,8 @@ async function goalsCard(tp: Taps, L: Look): Promise<N> {
       tx(leftText(rs[tab === 'week' ? 'week' : 'day'].getTime() - Date.now()), 12, L.dark ? '#ffffc154' : '#ffb06a00', { wt: 900 })))
     : null;
   const kids: (N | null)[] = [head, reset];
+  // The other side's goals drawn ahead while idle, so switching Today / This week is at once (Marwan 2026-12-05).
+  requestIdleCallbackSafe(() => { for (const g of (tab === 'week' ? list : wk).slice(0, 3)) void goalRow(new Taps(), L, g, g.week ? weekClaimed(g.id) : goalClaimed(g.id), () => {}).catch(() => {}); if (withCh && tab !== 'ch') void challengesN(new Taps(), L).catch(() => {}); });
   // "Open all n chests" (`.goal-harvest`) when two or more wait.
   const waiting = await waitingChests();
   if (waiting.length >= 2) {
