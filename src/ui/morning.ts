@@ -33,11 +33,11 @@ export function morningSettings(): MorningSettings {
     return DEFAULT;
   }
 }
-const quietOk = (time: string) => {
+export const quietOk = (time: string) => {
   const m = /^(\d\d):(\d\d)$/.exec(time);
   return !!m && Number(m[1]) >= 6 && Number(m[1]) <= 21 && Number(m[2]) < 60;
 };
-function setMorning(s: MorningSettings) {
+export function setMorning(s: MorningSettings) {
   try {
     localStorage.setItem('morningAyah', JSON.stringify(s));
   } catch {
@@ -197,6 +197,7 @@ export async function initDailyNative() {
 
 /** Settings → Morning ayah (Android app): on/off and the time. */
 export function openMorning() {
+  if (hasPlugin('NativeUi')) { void import('../native/screens/smallSheets').then((m) => m.morningSheetN()); return; }
   const st = morningSettings();
   const time = h('input', { type: 'time', class: 'search', value: st.time, min: '06:00', max: '21:59' });
   const save = async (on: boolean) => {
