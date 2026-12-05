@@ -9,6 +9,7 @@ import { h, toast } from './dom';
 import { t } from '../i18n';
 import { account } from '../cloud/auth';
 import { lt } from '../i18n/learn';
+import { kitOn } from '../native';
 import { CLIP_BUCKET, removeMyClipFiles, uploadClip } from '../cloud/clipFiles';
 
 const KEY = 'harakatHelp';
@@ -102,6 +103,7 @@ export function helpCard(done: () => void): HTMLElement {
 
 /** Me → ⚙ → App → Help improve the harakat check. */
 export function openHelpSheet() {
+  if (kitOn()) { void import('../native/screens/learnSheets').then((m) => m.harakatHelpNative()); return; }
   const body = h('div', { class: 'ls-help-sheet' });
   const paint = () => body.replaceChildren(
     h('p', {}, lt('learn.helpSheetBody')),
