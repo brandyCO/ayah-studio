@@ -50,7 +50,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     const [backK, ...icK] = await Promise.all([
       drawn(`ob-back:${backC}`, () => { const e = icon('back', 24); e.style.color = '#' + backC.slice(3); return e; }, 24, 24),
       ...v.opts.map((o) => (o.ic ? drawn(`ob-ic:${o.ic}`, () => white(icon(o.ic!, 24)), 24, 24) : Promise.resolve('')))]);
-    const flameK = v.flame ? await drawn('ob-flame', () => flame(1, 76, true), 76, 76) : '';
+    const flameK = v.flame ? await drawn('ob-flame:110', () => flame(1, 76, true), 110, 110) : '';
 
     const top = row({ p: [sf.t + 12, 16, 8, 16], gap: 12, al: 'c' },
       colN({ w: 40, h: 40, jc: 'c', al: 'c', op: v.back ? 1 : 0, tap: v.back ? tp.on(() => { haptic(8); slide = -1; ctx.back(); }) : undefined, label: fe('ob.back') }, img(backK, 24)),
@@ -86,7 +86,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     const talk = v.ask
       ? row({ gap: 6, al: 'e', p: [8, 0, 4, 0] }, me, bubble) // .ob-talk.ask: gap 6px, padding 8px 0 4px
       // .ob-talk: the bubble and the character centred in the room the page has (flex 1, gap 22, 4vh under it)
-      : colN({ al: 'c', jc: 'c', gap: 22, p: [0, 0, Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 76) : null);
+      : colN({ al: 'c', jc: 'c', gap: 22, p: [0, 0, Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 110) : null);
 
     const LI = [...PG, 'ob-list'];
     const opt = (o: ObOpt, k: string | undefined): N => {
