@@ -306,3 +306,16 @@
 .cl-mic.done svg { color: #fff; background: #58cc02; box-shadow: 0 4px 0 #58a700; }
 @keyframes cl-mic { 50% { scale: 1.08; } }
 .cl-speak-fail { margin: 0; color: #ea2b2b; text-align: center; font-weight: 700; }
+
+/* Course path, Duolingo's look: one flat background (no sky, hills or bands), flat coins a little wider than tall with
+   no gloss, no dotted trail between them; locked coins flat grey with a darker edge. */
+.screen.lp.cp { background: #ffffff; --lp-locked: #e5e5e5; --lp-locked-edge: #cecece; --lp-locked-ic: #afafaf; }
+.screen.lp.cp > .lp-scenery { display: none; }
+.screen.lp.cp .lp-top { background: #ffffff; }
+.screen.lp.cp .lp-shine, .screen.lp.cp .lp-trail { display: none; }
+.screen.lp.cp .lp-node { width: 76px; height: 66px; }
+.screen.lp.cp .lp-node.whole { width: 88px; height: 76px; }
+@media (prefers-color-scheme: dark) {
+  .screen.lp.cp { background: #131f24; --lp-card: #1c2b33; --lp-line: #37464f; --lp-locked: #37464f; --lp-locked-edge: #263238; --lp-locked-ic: #52656d; }
+  .screen.lp.cp .lp-top { background: #131f24; }
+}

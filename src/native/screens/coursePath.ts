@@ -23,20 +23,19 @@ import { lampInner } from './courseViews';
 import { lampArt } from '../../ui/learnLamps';
 import { star } from '../../ui/lightChip';
 import { cssBox, cssIcon, cssSize, cssText, cssVal } from '../tokens';
-import { scenery } from '../../ui/lpScenery';
 import { haptic, toast } from '../../ui/dom';
 import { tabBar } from '../../ui/tabs';
+import { livingEl } from '../../ui/livingPics';
+import { scenePictures } from '../../ui/surahTheme';
+import { myFigureCode } from '../../ui/actor';
+import { normalize } from '../../ui/figure';
 
 export const SID = 'course-path';
 const GREEN = ['#ff58cc02', '#ff58a700'], WHITE = '#ffffffff';
 const STAR = G.star;
-const sky = (L: Look): [number, string][] => cssBox('screen lp').g?.s ?? [[0, L.bg], [1, L.bg]];
-/** The sky's colour at fraction `f` of its height (its stops mixed). */
-function skyAt(L: Look, f: number): string {
-  const s = sky(L);
-  for (let i = 1; i < s.length; i++) if (f <= s[i][0]) { const [a, b] = [s[i - 1], s[i]]; return mix(b[1], a[1], (f - a[0]) / Math.max(1e-6, b[0] - a[0])); }
-  return s[s.length - 1][1];
-}
+// Duolingo's look: one flat colour behind the path (course.css .screen.lp.cp), no sky, hills or bands
+const flat = (L: Look) => cssBox('screen learn lp cp').bg ?? L.bg;
+const sky = (L: Look): [number, string][] => [[0, flat(L)], [1, flat(L)]];
 const tabRoom = () => 64 + safe().b;
 const chunky = (label: string, tap: string | undefined, bg: string, edge: string, c = WHITE, o: Partial<N> = {}) =>
   row({ bg, edge: [4, edge], r: 16, minH: 50, jc: 'c', p: [12, 16, 12, 16], tap, label, ...o }, tx(label.toUpperCase(), 16, c, { wt: 900, ls: 0.8, ta: 'c' }));
@@ -65,7 +64,7 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
     tail === 'bell' ? iconArt('bell', 22, n ? L.text : alpha(L.text, 0.7)) : Promise.resolve('')]);
   const cap = innerWidth * 0.28; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
   const starK = ltC ? await drawn('lt-star:20', () => { const e = star(); e.style.width = e.style.height = '20px'; return e; }, 20, 20) : '';
-  return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', g: bar.g, bg: bar.g ? undefined : alpha(L.bg, 0.92) },
+  return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', bg: flat(L) },
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
       row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)),
       tx(courseName(c), pt.z!, pt.c ?? L.text, { wt: pt.wt, ln: 1, ...capW(courseName(c), pt.z!, pt.wt ?? 800, cap) }), img(caretK, 14)),
@@ -126,11 +125,7 @@ export function mount(root: HTMLElement): () => void {
     for (const it of m.items) kids.push(await itemNode(it, tp, L, c, map, act, () => { earlier += 6; scr.paint(); }, (lv) => {
       haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint();
     }));
-    const sceneK = await drawn(`lpscene:hills:${L.dark}:${innerWidth}`, () => { const e = scenery(false); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px`; return e; }, innerWidth, innerHeight);
-    const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 },
-      sceneK ? colN({ abs: [-6 - 70, null, null, 0], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight),
-        // the web's mask (#000 72% → transparent): the hills fade into the sky behind instead of ending in an edge
-        colN({ abs: [innerHeight * 0.72, null, null, 0], w: innerWidth, h: innerHeight * 0.28 + 1, g: { a: 180, s: [[0, alpha(skyAt(L, 0.86), 0)], [1, skyAt(L, 1)]] } })) : null, ...kids);
+    const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 }, ...kids);
     // The dock: a question (jump here / open early), or Continue to the step to do now.
     let dock: N | undefined;
     if (tip && !ask) {
@@ -227,7 +222,28 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   }
   const hue = it.k === 'gate' ? 'amber' : it.hue, U = unitOf(hue), S = [...U, 'lp-steps'];
   const steps: N[] = [];
-  for (let i = 0; i < it.steps.length; i++) steps.push(await stepNode(it.steps[i], i, tp, L, act, S));
+  // Duolingo's path: the user's own character stands beside the step to do now; living pictures (nature and places,
+  // never figures) fill the wide bays the path leaves, every other bay, clear of the current step.
+  const own = parse(myFigureCode()), buddy = encode(normalize(own ?? DEFAULT)); // the user's character (the default one until they make theirs)
+  const curI = it.steps.findIndex((x) => x.k !== 'chest' && x.lead);
+  const bays: number[] = [];
+  for (let q = 1; q < it.steps.length; q++) if (Math.abs(it.steps[q].x) === 70 && it.steps[q].k !== 'chest' && !(curI >= 0 && Math.abs(q - curI) < 2)) bays.push(q);
+  let seed = 0; for (const ch of it.k === 'unit' ? it.u.id : 'g') seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const picBays = bays;
+  const pics = scenePictures((seed % 114) + 1, 2, picBays.length);
+  const cw = innerWidth - 32, dw = Math.max(80, Math.min(116, 0.3 * cw)), reach = Math.min(0.25 * cw + 53, 200);
+  for (let i = 0; i < it.steps.length; i++) {
+    const st = it.steps[i];
+    let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '');
+    const pb = picBays.indexOf(i);
+    if (pb >= 0 && pics[pb]) {
+      const open = st.k !== 'chest' && st.state === 'done';
+      const k = await drawn(`cppic:${pics[pb]}:${open}:${dw}`, () => { const e = livingEl(pics[pb]); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
+      const side = st.x > 0 ? -1 : 1;
+      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach }, img(k, dw)), ...(n.kids ?? [])] };
+    }
+    steps.push(n);
+  }
   const sB = cssBox('lp-steps', U);
   const stepsN = colN({ gap: cssSize('lp-steps', U).gap || 24, al: 'c', p: sB.p ?? [14, 0, 4, 0] }, ...steps);
   if (it.k === 'gate') return colN({ al: 'c', k: `gate${it.lv}` }, stepsN);
@@ -248,7 +264,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   return colN({ gap: cssSize(`lp-unit hue-${hue}`, [...LW, 'lp-list']).gap || 10, k: `u${it.u.id}` }, banner, stepsN);
 }
 
-async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[]): Promise<N> {
+async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = ''): Promise<N> {
   const lead = s.k !== 'chest' && s.lead;
   const stepC = `lp-step${lead ? ' is-current' : ''}`;
   let node: N;
@@ -270,9 +286,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     const nb = cssBox(`button:${cls}`, wrapC), nz = cssSize(`button:${cls}`, wrapC), w = nz.w || 72, h = nz.h || 66;
     const ic = cssText(`button:${cls}`, wrapC).c ?? WHITE;
     const glyph = await svgArt(`g:${s.k}:${s.state}:${ic}`, s.glyph, 34, 34, ic);
-    const shB = cssBox('lp-shine', [...wrapC, `button:${cls}`]), shZ = cssSize('lp-shine', [...wrapC, `button:${cls}`]);
     const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [nb.edge?.[0] ?? 6, VIOLET[1]] : nb.edge, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label },
-      img(await svgArt(`lp-shine:${shB.bg}`, `<ellipse cx="17" cy="10" rx="${(shZ.w || 28) / 2}" ry="${(shZ.h || 11) / 2}" transform="rotate(-20 17 10)" fill="currentColor"/>`, 34, 20, shB.bg ?? '#59ffffff', '0 0 34 20'), 34, 20, { abs: [8 - 4.5, null, null, 14 - 3] }),
       img(glyph, 34));
     // The ring round the coin to do now fills a quarter a round (web .cp-ring: a track in the hue at 22 %, the rounds done).
     const ring = s.state === 'current' && s.k === 'coin';
@@ -286,9 +300,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     node = colN({ w: w + 30, h, al: 'c', jc: 's' }, ringN, colN({ abs: [0, null, null, 15] }, coin));
   }
   const capT = cssText('lp-cap', [...S, stepC]);
-  const dotC = cssVal('i:', [...S, `lp-step${s.k !== 'chest' && s.state === 'done' ? ' walked' : ''}`, 'lp-trail'], 'background-color');
-  const trail = i > 0 && !lead ? [colN({ abs: [-21 + 1, null, null, null], w: 6, h: 6, r: 3, bg: dotC, dx: (s.px - s.x) * 0.62 }),
-    colN({ abs: [-21 + 11, null, null, null], w: 6, h: 6, r: 3, bg: dotC, dx: (s.px - s.x) * 0.3 })] : [];
+  const trail: N[] = []; // no dotted trail (Duolingo's)
   let start: N | null = null;
   if (lead) {
     const sB = cssBox('lp-start', [...S, stepC]), sT = cssText('lp-start', [...S, stepC]);
@@ -297,7 +309,9 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: 'start' }, row({ ...sB, fit: true }, tx(ct('c.start').toUpperCase(), sT.z!, sT.c!, { wt: sT.wt, ls: sT.ls })), img(tipK, 16, 9)));
   }
   return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: s.x, k: `s${s.label}` },
-    ...trail, start, node,
+    ...trail, start,
+    // the user's character beside the step to do now, on the side away from the path's swing (Duolingo's)
+    buddy ? row({ al: 'c', gap: 8, fit: true }, s.x > 0 ? tp.actor('buddy', buddy, 56, 74) : null, node, s.x > 0 ? null : tp.actor('buddy', buddy, 56, 74)) : node,
     s.k !== 'chest' && s.cap ? tx(s.cap, capT.z!, capT.c!, { wt: capT.wt, ta: 'c' }) : null);
 }
 
