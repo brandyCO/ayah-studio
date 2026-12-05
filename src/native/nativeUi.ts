@@ -241,7 +241,7 @@ function wrap(cx: CanvasRenderingContext2D, s: string, maxW: number, ln: number)
 const rr = (n: N) => (typeof n.r === 'number' ? [n.r, n.r, n.r, n.r] : n.r ?? [0, 0, 0, 0]);
 const cssCol = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
 function path(cx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number[]) {
-  cx.beginPath(); cx.roundRect(x, y, w, h, r.map((v) => Math.min(v, w / 2, h / 2)));
+  cx.beginPath(); cx.roundRect(x, y, w, h, r.map((v) => Math.max(0, Math.min(v, w / 2, h / 2))));
 }
 export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number, imgs: Map<string, CanvasImageSource>, rtl: boolean) {
   if (n.rtl != null) rtl = n.rtl;

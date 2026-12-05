@@ -112,7 +112,7 @@ function replaceScreens(...els: HTMLElement[]) {
 const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'season', 'hadith', 'kids']);
 // Read from the page's own layout as native trees (src/native/treeScreen.ts): Goals, Me and its pages, News, Notifications,
 // the season, a hadith, the Kids home (owner 2026-12-02: "any screen"); characters stay the stage's.
-const TREE = (k: string) => k.startsWith('me:') || k === 'season' || k === 'hadith' || k === 'kids';
+const TREE = (k: string) => k.startsWith('me:') || k === 'kids';
 const OWN = { own: '.fg-actor', quiet: '.fg-actor, .fg-lay, .flame, .chest, .sparks, canvas' };
 let nativeOff: (() => void) | null = null;
 // Screens laid out by the phone from the app's own data (docs/native.md): the router builds no web screen for them.
@@ -124,6 +124,8 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   notifications: () => import('./native/screens/notifications'),
   ranks: () => import('./native/screens/ranks'),
   drafts: () => import('./native/screens/drafts'),
+  hadith: () => import('./native/screens/hadith'),
+  season: () => import('./native/screens/season'),
   surahs: () => import('./native/screens/surahList'),
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
@@ -131,7 +133,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
 };
 // The tab each native screen belongs to. The page keeps a (see-through) tab bar on it: the phone draws its own bar from
 // that one (src/native/shellBar.ts), so a screen without it had no bar at all (Marwan 2026-12-02: "the main nav disappeared").
-const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { goals: 'goals', me: 'me', news: 'ranks', notifications: 'me', ranks: 'ranks' };
+const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { hadith: 'me', season: 'me', goals: 'goals', me: 'me', news: 'ranks', notifications: 'me', ranks: 'ranks' };
 const builder = (k: string) => {
   const b = KIT() ? BUILDERS[k] : undefined;
   const tab = FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined);
@@ -266,7 +268,7 @@ async function route() {
       history.replaceState(null, '', await ramadanTarget());
       return void route();
     } else if (view === 'season') {
-      c = await (await import('./ui/season')).showSeason(screen);
+      { const b = builder('season'); c = b ? (await b()).mount(screen) : await (await import('./ui/season')).showSeason(screen); }
     } else if (view === 'kids') {
       if (Number(a)) {
         const { showKidsSurah } = await import('./ui/kidsListen');
@@ -306,7 +308,7 @@ async function route() {
       { const b = builder('news'); c = b ? (await b()).mount(screen) : await (await import('./ui/news')).showNews(screen); }
     } else if (view === 'hadith') {
       // A prayer notification's hadith (#/hadith/{id}) or My hadiths (#/hadith).
-      c = await (await import('./ui/hadith')).showHadith(screen, Number(a) || 0);
+      { const b = builder('hadith'); c = b ? (await b()).mount(screen, String(Number(a) || 0)) : await (await import('./ui/hadith')).showHadith(screen, Number(a) || 0); }
     } else if (view === 'notifications') {
       { const b = builder('notifications'); c = b ? (await b()).mount(screen) : await (await import('./ui/notifications')).showNotifications(screen); }
     } else if (view === 'drafts') {

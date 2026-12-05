@@ -45,7 +45,8 @@ export interface Sheet { update(): Promise<void>; close(): void }
 let stepsBack = 0;
 addEventListener('popstate', (e) => { if (stepsBack > 0) { stepsBack--; (e as { kitStep?: boolean }).kitStep = true; } });
 /** `tall`: a long list (every surah): straight into the scrolling panel, laid out once instead of twice. */
-export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void, tall = false): Sheet {
+/** `bare`: the content brings its own panel (its colour and corners: the season's teaser), only the safe area added. */
+export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void, tall = false, bare = false): Sheet {
   const n = ++sheetSeq, scrimId = `kit-scrim-${n}`, panelId = `kit-sheet-${n}`;
   let taps = new Taps(), closed = false, shown = false, ph = 0;
   const H = innerHeight, maxH = Math.round(H * 0.88);
@@ -66,6 +67,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     const L = look();
     taps = new Taps();
     const content = await build(taps, L, () => close());
+    if (bare) return colN({ bg: content.bg, r: content.r, clip: true, p: [0, 0, safe().b, 0] }, { ...content, r: undefined });
     // As the web's `.sheet.bottom` (styles.css): its corners, 1 px line and padding; no grip, as on the web.
     const b = cssBox('dialog:sheet bottom'), p = b.p ?? [16, 18, 16, 18];
     return colN({ bg: b.bg ?? L.card, r: b.r ?? [18, 18, 0, 0], bd: b.bd ?? [1, L.line], p: [p[0], p[1], Math.max(p[2], safe().b), p[3]], gap: 12 }, content);
@@ -117,7 +119,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     onClose?.();
   }
   const opening: Promise<void> = open();
-  void opening.catch(() => close());
+  void opening.catch((e) => { console.warn('Sheet not shown', e); close(); });
   return { update, close };
 }
 let sheetSeq = 0;

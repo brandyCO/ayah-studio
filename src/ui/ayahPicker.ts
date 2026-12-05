@@ -6,9 +6,11 @@ import './picker.css';
 import { surahName, t } from '../i18n';
 import { h, haptic } from './dom';
 import { goMushaf } from './tabs';
+import { hasPlugin } from '../native';
 
 /** `keepLook`: opened from the studio, the new reel keeps the current look and footage. */
 export async function openAyahPicker(start = 1, keepLook = false, a0 = 1, b0 = a0) {
+  if (hasPlugin('NativeUi')) { (await import('../native/screens/smallSheets')).ayahPickerN(start, keepLook, a0, b0); return; }
   const meta = await loadMeta();
   let s = start;
   const surah = h('select', { class: 'search', 'aria-label': t('ap.surah') },
