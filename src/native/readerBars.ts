@@ -141,11 +141,17 @@ async function selTree(m: SelModel, tap: Tap): Promise<N> {
   }
   return colN({ ...bar, gap, minH: undefined }, row({ gap }, clear, label), ...lines);
 }
+/** The gold loading star (styles.css .spinner), turned and breathing by the phone (`anim: 'star'`). */
+async function loadStar(size: number, fallback: string): Promise<N> {
+  const el = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset=".55" stop-color="#ffc22e"/><stop offset="1" stop-color="#ff9f1a"/></linearGradient></defs><path fill="url(#g)" d="M12 1.5c.9 5 2.6 7.6 9.5 10.5-6.9 2.9-8.6 5.5-9.5 10.5-.9-5-2.6-7.6-9.5-10.5C9.4 9.1 11.1 6.5 12 1.5z"/></svg>`, 'image/svg+xml').documentElement;
+  const k = mock ? 'load-star' : await art(`load-star:${size}`, el, size, size);
+  return k ? row({ w: size, h: size, anim: 'star' }, artN(k, size, size)) : txt('…', { z: 20, wt: 800, c: fallback });
+}
 async function playerTree(m: PlayerModel, tap: Tap): Promise<N> {
   const bar = cssBox('player'), P = ['player'];
   const btn = (a: Act) => iconBtn(a, tap, 'icon-btn', P);
   const playB = cssBox('icon-btn pl-play', P), playC = cssText('icon-btn pl-play', P).c ?? '#ffffffff', size = tap0();
-  const play = m.loading ? row({ tap: tap(m.play.on), label: m.play.label, w: size, h: size, jc: 'c', ...playB, r: size / 2, p: undefined }, txt('…', { z: 20, wt: 800, c: playC }))
+  const play = m.loading ? row({ tap: tap(m.play.on), label: m.play.label, w: size, h: size, jc: 'c', ...playB, r: size / 2, p: undefined }, await loadStar(22, playC))
     : await iconBtn({ ...m.play, icon: m.playing ? 'pause' : 'play' }, tap, 'icon-btn pl-play', P, 22);
   const info = cssBox('pl-info', P);
   return row({ ...bar, minH: undefined },

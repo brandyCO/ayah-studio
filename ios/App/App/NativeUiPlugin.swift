@@ -464,6 +464,15 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     an.values = ts.map { NSValue(caTransform3D: at($0)) }; an.keyTimes = ts.map { NSNumber(value: $0) }; an.duration = 0.75
                     rl.add(an, forKey: "anim")
                 }
+            } else if a == "star" {
+                // The loading star (styles.css .spinner): turns a quarter, swelling .78 → 1.08 → .78, every 1.1 s.
+                let g = CAAnimationGroup(); g.duration = 1.1; g.repeatCount = .infinity
+                let r = CABasicAnimation(keyPath: "transform.rotation.z"); r.fromValue = 0; r.toValue = Double.pi / 2; r.duration = 1.1
+                r.timingFunction = CAMediaTimingFunction(controlPoints: 0.45, 0, 0.55, 1)
+                let sc = CAKeyframeAnimation(keyPath: "transform.scale"); sc.values = [0.78, 1.08, 0.78]; sc.keyTimes = [0, 0.5, 1]; sc.duration = 1.1
+                let op = CAKeyframeAnimation(keyPath: "opacity"); op.values = [0.75, 1, 0.75]; op.keyTimes = [0, 0.5, 1]; op.duration = 1.1
+                g.animations = [r, sc, op]
+                rl.add(g, forKey: "anim")
             } else if a == "pulse" {
                 let an = CAKeyframeAnimation(keyPath: "transform.scale")
                 an.values = [1, 1.04, 1, 0.96, 1]; an.keyTimes = [0, 0.25, 0.5, 0.75, 1]; an.duration = 2.2; an.repeatCount = .infinity

@@ -384,6 +384,14 @@ public final class NativeUi {
             if (n.anim != null) {
                 float t = AnimationUtils.currentAnimationTimeMillis() / 1000f;
                 if (n.anim.equals("bob")) c.translate(0, (float) (-2.5 + 2.5 * Math.cos(t * Math.PI * 2 / 1.8)));
+                else if (n.anim.equals("star")) {
+                    // The loading star (styles.css .spinner): turns a quarter, swelling .78 → 1.08 → .78, every 1.1 s.
+                    float q = (t % 1.1f) / 1.1f, e = (float) (0.5 - 0.5 * Math.cos(q * Math.PI * 2)), s = 0.78f + 0.30f * e; // e: 0 → 1 at the middle → 0
+                    float cx = x + b.w / 2, cy = y + b.h / 2;
+                    float hq = q < 0.5f ? q * 2 : (q - 0.5f) * 2, he = (float) (0.5 - 0.5 * Math.cos(hq * Math.PI));
+                    c.rotate(45 * (q < 0.5f ? he : 1 + he), cx, cy);
+                    c.scale(s, s, cx, cy); a *= 0.75f + 0.25f * e;
+                }
                 else if (n.anim.equals("pulse")) { float s = 1 + 0.04f * (float) Math.sin(t * Math.PI * 2 / 2.2); c.scale(s, s, x + b.w / 2, y + b.h / 2); }
                 else if (n.anim.equals("pop") && n.k != null) {
                     // A one-off pop when this key first shows (a count going up): 1 → 1.08 → 1 over .25 s.

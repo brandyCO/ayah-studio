@@ -42,7 +42,9 @@ export function keepListened(url: string, tag?: string) {
   if (tag) TAGS.set(url, tag);
   if (typeof caches === 'undefined' || !url.startsWith('http') || read()[url] || queue.includes(url)) return;
   queue.push(url);
-  if (!running) void run();
+  // Kept only after the recitation is under way: a second whole-file download at the start would share the connection
+  // with the stream and hold the first ayah back on a slow network.
+  if (!running) { running = true; window.setTimeout(() => void run(), 15000); }
 }
 
 async function run() {
