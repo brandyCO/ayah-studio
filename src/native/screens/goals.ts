@@ -216,20 +216,20 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
   const { hifzAsked } = await import('../../data/hifzGoal');
   const sub = hifzAsked() ? await import('../../ui/hifzToday').then((m) => m.hifzGoalSub(meta, juzOf, target)).catch(() => null) : null;
   const goalSub = sub && (sub.held || hifzAsked()) ? sub.text : lt('learn.hg.firstSub');
-  return meCard(L, { k: 'hifz' },
-    row({ gap: 12 },
+  // Compact, the Duolingo way (Marwan 5 Dec: "too many things"): the ring, the one next thing with its Go, and a pill
+  // for the rest (the path holds them); the hifz goal is the small target beside the title.
+  const first = rows[0] ?? doneRow;
+  const more = Math.max(0, rows.length - 1);
+  const tgtK = await svgArt('hg:target-g', '<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2" fill="currentColor"/>', 22, 22, '#ff17a273');
+  void tgt; void arrow;
+  return meCard(L, { k: 'hifz', gap: 10 },
+    row({ gap: 10, al: 'c' },
       colN({ w: 40, h: 40, al: 'c', jc: 'c' }, img(ring, 40, 40, { abs: [0, 0, 0, 0] }), met ? img(await svgArt('ht:check16', CHECK, 16, 16, '#ffffffff'), 16) : tx(target ? `${done}/${target}` : String(done), 11, '#ff3b8f1f', { wt: 900 })),
-      colN({ grow: 1, gap: 2 }, tx(lt('learn.ht.title'), 19, L.text, { wt: 900 }),
-        tx(rows.length ? lt('learn.ht.reviewFirst') : lt('learn.ht.done'), 13, L.muted, { wt: 600 })),
-      chip(L, lt('learn.ht.path'), tp.on(() => { haptic(); location.hash = '#/learn'; }))),
-    ...rows,
-    // The goal as one catchy button (as on the page: green gradient, its icon tile, a white arrow disc).
-    row({ k: 'goal', gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 135, s: [[0, '#ff4caf2a'], [0.55, '#ff17a273'], [1, '#ff12a594']] }, edge: [5, '#ff2f7d1a'], clip: true,
-      tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') },
-      colN({ w: 50, h: 50, r: 16, al: 'c', jc: 'c', bg: '#2effffff', edge: [3, '#1f000000'], anim: hifzAsked() ? undefined : 'pulse' }, img(tgt, 28)),
-      colN({ grow: 1, gap: 2 }, tx(lt('learn.hg.title'), 17, '#ffffffff', { wt: 900 }), tx(goalSub, 13, '#ebffffff', { wt: 700, lh: 18 })),
-      colN({ w: 34, h: 34, r: 17, al: 'c', jc: 'c', bg: '#ffffffff' }, img(arrow, 20))),
-    doneRow);
+      colN({ grow: 1, gap: 1 }, tx(lt('learn.ht.title'), 18, L.text, { wt: 900, ln: 1 }), tx(goalSub, 12, L.muted, { wt: 600, ln: 1 })),
+      colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: alpha('#ff17a273', 0.12), bd: [1.5, alpha('#ff17a273', 0.4)], anim: hifzAsked() ? undefined : 'pulse',
+        tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') }, img(tgtK, 22))),
+    first,
+    more ? row({ jc: 'c' }, chip(L, `+${more} · ${lt('learn.ht.path')} ›`, tp.on(() => { haptic(); location.hash = '#/learn'; }))) : null);
 }
 
 // —— badges earned, waiting for their Claim ——
@@ -498,16 +498,28 @@ async function lanternsCard(tp: Taps, L: Look): Promise<N> {
   const { akt } = await import('../../i18n/adhkar');
   const [on, off] = await Promise.all([svgArt('ln', LANTERN, 26, 30, '#ffffc83d'), svgArt('ln', LANTERN, 26, 30, alpha(L.text, 0.25))]);
   const lit = LANTERNS.filter((k) => dm.includes(k)).length;
-  return meCard(L, { k: 'duas' },
-    row({ gap: 6 }, tx(akt('du.moments'), 17, L.text, { wt: 900, grow: 1 }), tx(akt('du.lit', { n: lit, of: LANTERNS.length }), 14, L.muted, { wt: 800 })),
+  // Simpler (Marwan 5 Dec, "busy"): the title with n of 7, the seven lanterns; the adhan du'a and starting a bedtime pact
+  // are two small round buttons by the title, and a pact shows as a card only while it runs.
+  const pk = await pactsN(tp, L, akt);
+  const running = !!pacts?.some((p) => !p.over);
+  const small = async (icon: string, label: string, f: () => void) => colN({ w: 36, h: 36, r: 18, al: 'c', jc: 'c', bg: alpha(L.text, 0.06), tap: tp.on(() => { haptic(); f(); }), label },
+    img(await iconArt(icon, 18, L.text), 18));
+  return meCard(L, { k: 'duas', gap: 10 },
+    row({ gap: 8, al: 'c' }, tx(akt('du.moments'), 17, L.text, { wt: 900, grow: 1, ln: 1 }),
+      row({ fit: true, p: [4, 10, 4, 10], r: 99, bg: alpha('#ffffc83d', lit ? 0.22 : 0.1) }, tx(`${lit}/${LANTERNS.length}`, 13, lit ? '#ffa86a00' : L.muted, { wt: 900 })),
+      await small('mosque', akt('du.title.adhan'), () => openDuaSession('adhan' as 'wake')),
+      running ? null : await small('moon', akt('bp.start'), () => void startPact())),
     row({ jc: 'b' }, ...LANTERNS.map((k) => {
       const [m, p] = k.split(':') as [string, string | undefined];
       return colN({ k, grow: 1, al: 'c', gap: 4, tap: tp.on(() => { haptic(); openDuaSession(m as 'wake', p as never); }), label: k },
         img(dm.includes(k) ? on : off, 26, 30), tx(p ? t(`pr.${p}` as Key) : akt(`du.short.${m}` as never), 11, L.muted, { wt: 700, ln: 1 }));
     })),
-    // `.dl-acts`: the adhan du'a, then the bedtime pacts (or the button that starts one).
-    row({ gap: 8, al: 'c', p: [4, 0, 0, 0] }, chip(L, akt('du.title.adhan'), tp.on(() => { haptic(); openDuaSession('adhan' as 'wake'); }), false, {}, await iconArt('mosque', 18, L.text))),
-    ...await pactsN(tp, L, akt));
+    ...pk);
+}
+async function startPact() {
+  if (!account()) { void import('../../ui/account').then((m) => m.openAccount()); return; }
+  try { const m = await import('../../together/pacts'); const r = await m.createPact(); await (await import('../../ui/pact')).share(r.code); } catch (e) { toast((e as Error).message); }
+  refreshPacts();
 }
 
 // —— bedtime pacts (ui/pact.ts `paintPacts`): each running pact as a card with seven crescents per member ——
@@ -533,7 +545,7 @@ async function pactsN(tp: Taps, L: Look, akt: typeof import('../../i18n/adhkar')
       try { const m = await import('../../together/pacts'); const r = await m.createPact(); await (await import('../../ui/pact')).share(r.code); } catch (e) { toast((e as Error).message); }
       refreshPacts();
     }) }, img(moonK, 18), tx(akt('bp.start'), 14, '#ffffffff', { wt: 900 }));
-  if (!account() || !pacts) return account() && !pacts ? [] : [start];
+  if (!account() || !pacts) return [];
   const running = pacts.filter((p) => !p.over || !p.claimed);
   const { rt } = await import('../../i18n/ranks');
   const { avatar } = await import('../../ui/rankAvatars');
@@ -568,7 +580,7 @@ async function pactsN(tp: Taps, L: Look, akt: typeof import('../../i18n/adhkar')
           refreshPacts();
         })()) : null)));
   }
-  if (!running.some((p) => !p.over)) cards.push(start);
+  void start;
   return cards;
 }
 
