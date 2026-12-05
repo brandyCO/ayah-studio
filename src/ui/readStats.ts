@@ -34,7 +34,7 @@ export function statsEl(close: () => void): HTMLElement {
   const pill = (label: string, go: () => void, pic: Element, n: string, cls: string) =>
     h('button', { class: `mb-stat ${cls}`, type: 'button', 'aria-label': label, onclick: () => { close(); go(); } }, pic, h('span', {}, n));
   return h('div', { class: 'mb-stats' },
-    pill(t('read.streak', { n: st.days }), openStreak, flameArt(st.tier, 18), String(st.days), 'mb-streak'),
-    pill(t('read.light', { n: st.light }), openLight, starArt(17), st.light.toLocaleString(), 'mb-light'),
-    pill(t('read.lamps', { n: st.lamps, max: st.max }), openLamps, lampPic(15, st.lamps > 0), `${st.lamps}/${st.max}`, st.lamps ? 'mb-lamps' : 'mb-lamps none'));
+    pill(t('read.streak', { n: st.days }), openStreak, flameArt(st.tier, 24), String(st.days), 'mb-streak'),
+    pill(t('read.light', { n: st.light }), openLight, starArt(22), st.light.toLocaleString(), 'mb-light'),
+    pill(t('read.lamps', { n: st.lamps, max: st.max }), openLamps, lampPic(20, st.lamps > 0), `${st.lamps}/${st.max}`, st.lamps ? 'mb-lamps' : 'mb-lamps none'));
 }

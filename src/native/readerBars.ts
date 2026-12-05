@@ -77,7 +77,7 @@ async function topTree(m: TopModel, tap: Tap): Promise<N> {
   const main = m.main?.length ? row({ gap: mainB.gap ?? 10, p: [4, 0, 0, 0] }, ...await Promise.all(m.main.map(async (a, i) => {
     const cls = i ? 'mb-big mb-memo' : 'mb-big mb-listen', b = cssBox(cls, MB), tt = cssText(cls, MB), st = cssText('mb-big-t small', [...MB, cls]), [, mh] = cssWH(cls, MB);
     const words = a.sub ? colN({ gap: 0, al: 'c' }, txt(a.text ?? a.label, { ...tt, ta: 'c', ln: 2 }), txt(a.sub, { ...st, c: st.c ?? tt.c, ta: 'c', ln: 2 }))
-      : txt(a.text ?? a.label, { ...tt, ta: 'c', ln: 2 });
+      : txt(a.text ?? a.label, { ...tt, ta: 'c', ln: 1 });
     return row({ ...b, minH: mh || b.minH, grow: 1, w: 0, jc: 'c', al: 'c', gap: b.gap ?? 8, tap: tap(a.on), label: a.label },
       a.icon ? await ic(a.icon, 22, tt.c ?? '#ff0b6f63') : null, words);
   }))) : null;
@@ -104,13 +104,13 @@ async function statsRow(st: import('../ui/readStats').ReadStats, tap: Tap, close
   const pill = async (cls: string, label: string, on: () => void, key: string, make: () => HTMLElement | SVGElement, w: number, h: number, n: string): Promise<N> => {
     const b = cssBox(`mb-stat ${cls}`, W), tt = cssText(`mb-stat ${cls}`, W), [, mh] = cssWH(`mb-stat ${cls}`, W);
     const k = mock ? key : await drawn(key, make, w, h);
-    return row({ ...b, minH: mh || b.minH, fit: true, al: 'c', gap: b.gap ?? 5, tap: tap(() => { close?.(); on(); }), label },
+    return row({ ...b, minH: mh || b.minH, grow: 1, jc: 'c', al: 'c', gap: b.gap ?? 7, tap: tap(() => { close?.(); on(); }), label },
       k ? artN(k, w, h) : null, txt(n, { ...tt, ln: 1 }));
   };
-  return row({ gap: sb.gap ?? 8, jc: 'e', p: [2, 0, 0, 0] },
-    await pill('mb-streak', t('read.streak', { n: st.days }), rs.openStreak, `mb-fl:${st.tier}`, () => rs.flameArt(st.tier, 18), 18, 18, String(st.days)),
-    await pill('mb-light', t('read.light', { n: st.light }), rs.openLight, 'mb-star:17', () => rs.starArt(17), 17, 17, st.light.toLocaleString()),
-    await pill(st.lamps ? 'mb-lamps' : 'mb-lamps none', t('read.lamps', { n: st.lamps, max: st.max }), rs.openLamps, `mb-lamp:${st.lamps > 0}`, () => rs.lampPic(15, st.lamps > 0), 15, 19, `${st.lamps}/${st.max}`));
+  return row({ gap: sb.gap ?? 4, p: [2, 0, 0, 0] },
+    await pill('mb-streak', t('read.streak', { n: st.days }), rs.openStreak, `mb-fl:${st.tier}`, () => rs.flameArt(st.tier, 24), 24, 24, String(st.days)),
+    await pill('mb-light', t('read.light', { n: st.light }), rs.openLight, 'mb-star:22', () => rs.starArt(22), 22, 22, st.light.toLocaleString()),
+    await pill(st.lamps ? 'mb-lamps' : 'mb-lamps none', t('read.lamps', { n: st.lamps, max: st.max }), rs.openLamps, `mb-lamp20:${st.lamps > 0}`, () => rs.lampPic(20, st.lamps > 0), 20, 25, `${st.lamps}/${st.max}`));
 }
 async function selTree(m: SelModel, tap: Tap): Promise<N> {
   // As .selbar lays it out: without chips one row (✕, the label, the buttons, Make a reel); with chips it wraps, the

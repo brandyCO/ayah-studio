@@ -1964,8 +1964,8 @@ html[data-script="malayalam"] body { line-height: 1.6; }
 .mushaf-bar .today-actions .chip { background: #fff; color: #0b6f63; --edge: #0b6f6355; } /* white text on white chips made them blank */
 @media (prefers-color-scheme: dark) { .mushaf-bar { --tb: #0b6f63; } }
 .mb-main { flex-basis: 100%; display: flex; gap: 10px; margin-top: 4px; }
-.mb-big { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; padding: 8px 12px;
-  border: 0; border-radius: 16px; background: #fff; color: #0b6f63; box-shadow: 0 4px 0 #0b6f6355; font: 900 15px/1.2 var(--ui-round); text-align: center; cursor: pointer; }
+.mb-big { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 6px 12px;
+  border: 0; border-radius: 16px; background: #fff; color: #0b6f63; box-shadow: 0 4px 0 #0b6f6355; font: 900 16px/1.2 var(--ui-round); text-align: center; white-space: nowrap; cursor: pointer; }
 .mb-big:active { translate: 0 3px; box-shadow: 0 1px 0 #0b6f6355; }
 .mb-big svg { flex: none; }
 .mb-big.mb-memo { background: #4caf2a; color: #fff; box-shadow: 0 4px 0 #2f7d16; }

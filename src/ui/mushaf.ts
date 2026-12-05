@@ -149,9 +149,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('tab.create'), title: t('tab.create'), onclick: () => void openCreate() }, icon('plus', 20)),
     // Listen and Memorise are the two big buttons (Marwan 2026-12-05: "as obvious and easy as Tarteel")
     h('div', { class: 'mb-main' },
-      h('button', { class: 'mb-big mb-listen', type: 'button', onclick: () => listenNow() }, icon('listen', 22), h('span', {}, t('mushaf.listen'))),
-      h('button', { class: 'mb-big mb-memo', type: 'button', onclick: () => memorisePage() }, icon('mic', 22),
-        h('span', { class: 'mb-big-t' }, h('span', {}, t('mushaf.memorise')), h('small', {}, t('mushaf.memoriseSub'))))),
+      h('button', { class: 'mb-big mb-listen', type: 'button', onclick: () => listenNow() }, icon('listen', 22), h('span', {}, t('sel.listen'))),
+      h('button', { class: 'mb-big mb-memo', type: 'button', onclick: () => memorisePage() }, icon('mic', 22), h('span', {}, t('sel.memo')))),
     today);
   // The surah name always shows whole: it shrinks to fit (down to 14 px), then takes two lines. Measured only while the bar shows.
   const fitTitle = () => {
@@ -175,8 +174,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const topModel = (): import('../native/readerBars').TopModel => ({
     title: topTitle, sub: topSub, stats: topStats, close: () => toggleBar(false),
     main: [
-      { label: t('mushaf.listen'), icon: 'listen', text: t('mushaf.listen'), on: () => listenNow() },
-      { label: t('mushaf.memorise'), icon: 'mic', text: t('mushaf.memorise'), sub: t('mushaf.memoriseSub'), on: () => memorisePage() },
+      { label: t('mushaf.listen'), icon: 'listen', text: t('sel.listen'), on: () => listenNow() },
+      { label: t('mushaf.memorise'), icon: 'mic', text: t('sel.memo'), on: () => memorisePage() },
     ],
     back: { label: t('mushaf.allSurahs'), icon: 'back', on: go2('#/') },
     acts: [
