@@ -99,6 +99,12 @@ function layers(img: string): string[] {
   out.push(img.slice(at).trim());
   return out;
 }
+/** A colour with alpha 0 as #00rrggbb (argb() gives '' for it). */
+function clear(c: string): string {
+  const m = c.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/), h = c.match(/^#([0-9a-f]{6})[0-9a-f]{2}$/i);
+  const x = (n: string) => Math.round(Math.min(255, parseFloat(n))).toString(16).padStart(2, '0');
+  return m ? `#00${x(m[1])}${x(m[2])}${x(m[3])}` : h ? `#00${h[1]}` : '';
+}
 function grad(img0: string): Grad | undefined {
   // A background of several layers (pictures, glows over a gradient): its lowest linear gradient is the card's colour.
   const img = layers(img0).filter((l) => l.startsWith('linear-gradient(')).pop() ?? '';
@@ -114,8 +120,12 @@ function grad(img0: string): Grad | undefined {
   const s: [number, string][] = parts.map((p, i): [number, string] => {
     const c = p.match(/color\(srgb[^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '';
     const at = p.match(/([\d.]+)%\s*$/);
-    return [at ? parseFloat(at[1]) / 100 : parts.length > 1 ? i / (parts.length - 1) : 0, argb(c)];
+    // a see-through stop (#14213a00, rgba(…, 0)) stays a stop with alpha 0: dropping it left a one-stop gradient,
+    // which Android's LinearGradient refuses, and the whole bar it sat on was not drawn (Guidebook header, 5 Dec)
+    const t = argb(c) || clear(c);
+    return [at ? parseFloat(at[1]) / 100 : parts.length > 1 ? i / (parts.length - 1) : 0, t];
   }).filter((x) => x[1]);
+  if (s.length === 1) s.push([1, s[0][1]]);
   return s.length ? { a, s } : undefined;
 }
 
