@@ -51,7 +51,7 @@ const SKY: Record<Sky, { g: [string, string, string]; hill: [string, string] }> 
   isha: { g: ['#ff120f33', '#ff2a2260', '#ff7a4a8e'], hill: ['#3a3473', '#1e1a46'] },
   sleep: { g: ['#ff05071c', '#ff0d1135', '#ff1b1f4a'], hill: ['#1e2450', '#0f122e'] },
 };
-async function skyNow(): Promise<Sky> {
+export async function skyNow(): Promise<Sky> {
   const now = new Date(), hr = now.getHours() + now.getMinutes() / 60;
   let sky: Sky = hr >= 3 && hr < 5 ? 'wake' : hr >= 5 && hr < 7 ? 'fajr' : hr >= 7 && hr < 15 ? 'dhuhr'
     : hr >= 15 && hr < 17.5 ? 'asr' : hr >= 17.5 && hr < 19 ? 'maghrib' : hr >= 19 && hr < 22 ? 'isha' : 'sleep';

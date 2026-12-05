@@ -2,8 +2,8 @@
 // month of lit days) and #/me/level (the level, XP to the next, what the next levels unlock). From the journey and XP.
 import { colN, row, type N } from '../nativeUi';
 import { Taps, meCard, alpha, bar, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, tx, type Built, type Look } from './base';
-import { tok } from '../tokens';
-import { streakCard } from './goals';
+import { tok, cssBox } from '../tokens';
+import { streakCard, skyNow } from './goals';
 import { addDays, dayStates, streak } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
 import { isFireDay } from '../../data/fireDays';
@@ -313,9 +313,24 @@ async function prayerPage(tp: Taps, L: Look): Promise<Built> {
     toast(t('pr.finding'));
     const r = await locatePrayer(); if (!r.ok) toast(t(`pr.fail.${r.why}` as Key)); scr?.paint();
   }), ps.lat === null);
-  if (ps.lat === null) return { top, body: colN({ gap: 12, p: [6, 16, 120, 16] }, card(L, { k: 'set' }, tx(t('pr.title'), 18, L.text, { wt: 900 }),
-    tx(t('pr.locHelp'), 14, L.muted, { wt: 600 }), locate,
-    chip(L, t('me.settings'), tp.on(() => { location.hash = '#/me/settings/prayer'; })))) };
+  // The sky of the hour (Me's own sky picture: clouds, hills, the masjid at night) behind the prayer that comes next.
+  const sky = await skyNow();
+  const SW = Math.max(280, Math.min(innerWidth, 720) - 32), SH = 200;
+  const skyK = await drawn(`prsky:${sky}:${SW}`, () => { const e = document.createElement('section'); e.className = `me-hero compact sky-${sky}`; e.style.cssText = `margin:0;padding:0;width:${SW}px;height:${SH}px;box-shadow:none;border-radius:0`; return e; }, SW, SH);
+  const bb = cssBox('primary brand-btn');
+  if (ps.lat === null) {
+    const pinK = await iconArt('mosque', 40, '#ffffffff');
+    return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] },
+      colN({ k: 'sky', h: SH, r: 24, clip: true, al: 'c', jc: 'c', edge: [5, '#33000000'] }, img(skyK, SW, SH, { abs: [0, 0, 0, 0] }),
+        colN({ w: 76, h: 76, r: 38, al: 'c', jc: 'c', bg: '#33ffffff', bd: [2, '#59ffffff'] }, img(pinK, 40))),
+      card(L, { k: 'set', gap: 12, p: [18, 18, 18, 18] }, tx(t('pr.title'), 20, L.text, { wt: 900 }),
+        tx(t('pr.locHelp'), 14, L.muted, { wt: 500 }),
+        colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', label: t('pr.setLocation'), tap: tp.on(async () => {
+          toast(t('pr.finding'));
+          const r = await locatePrayer(); if (!r.ok) toast(t(`pr.fail.${r.why}` as Key)); scr?.paint();
+        }) }, tx(t('pr.setLocation'), 17, '#ffffffff', { wt: 900 })),
+        row({ jc: 'c' }, chip(L, t('me.settings'), tp.on(() => { location.hash = '#/me/settings/prayer'; }))))) };
+  }
   const times = (await prayerDay(new Date(), ps))!;
   const now = Date.now();
   let next = times.findIndex((x, i) => i !== 1 && x.getTime() > now);
@@ -323,15 +338,25 @@ async function prayerPage(tp: Taps, L: Look): Promise<Built> {
   const nextAt = tomorrow ?? times[next];
   if (next < 0) next = 0;
   const mins = Math.max(0, Math.round((nextAt.getTime() - now) / 60_000));
-  const mosK = await iconArt('mosque', 34, '#ffffffff');
   const { anyAlert } = await import('../../ui/prayerAlerts');
+  // Each prayer its own picture and colour: the dawn, the sun's way across the sky, then the night.
+  const PI: [string, string][] = [['crescent', '#ff6c5ce7'], ['sun', '#ffff9a3c'], ['sun', '#ffe9a514'], ['sun', '#fff59f00'], ['sun', '#ffff6b4a'], ['moon', '#ff4c5fd5']];
+  const icons = await Promise.all(PI.map(([n, c]) => iconArt(n, 22, c)));
+  const nextName = t(`pr.${PRAYERS[next]}` as Key);
   return { top, body: colN({ gap: 12, p: [6, 16, 120, 16] },
-    colN({ k: 'next', al: 'c', gap: 6, p: [20, 16, 20, 16], r: 24, g: { a: 160, s: [[0, '#ff1b8a74'], [1, '#ff0a5b4c']] }, edge: [5, '#ff073f35'] },
-      img(mosK, 34), tx(t('pr.next', { name: t(`pr.${PRAYERS[next]}` as Key), time: timeFmt.format(nextAt), left: minutes(mins * 60) }), 17, '#ffffffff', { wt: 900, ta: 'c' })),
-    card(L, { k: 'list', gap: 0 }, ...times.map((x, i) => {
-      const on = i === next && !tomorrow;
-      return row({ k: `p${i}`, p: [12, 6, 12, 6], r: 12, bg: on ? alpha(L.accent, 0.12) : undefined, op: i === 1 ? 0.7 : 1 },
-        tx(t(`pr.${PRAYERS[i]}` as Key), 16, on ? L.accent : L.text, { wt: on ? 900 : 700, grow: 1 }), tx(timeFmt.format(x), 16, on ? L.accent : L.text, { wt: 900 }));
+    colN({ k: 'next', h: SH, r: 24, clip: true, p: [18, 18, 18, 18], jc: 'e', gap: 2, edge: [5, '#33000000'] },
+      img(skyK, SW, SH, { abs: [0, 0, 0, 0] }),
+      colN({ abs: [null, 0, 0, 0], h: 120, g: { a: 180, s: [[0, '#00000000'], [1, '#99000000']] } }),
+      tx(nextName, 34, '#ffffffff', { wt: 900, ln: 1 }),
+      row({ gap: 10, al: 'c' }, tx(timeFmt.format(nextAt), 20, '#ffffffff', { wt: 800 }),
+        row({ p: [4, 10, 4, 10], r: 99, fit: true, bg: '#40ffffff' }, tx(minutes(mins * 60), 13, '#ffffffff', { wt: 900 })))),
+    card(L, { k: 'list', gap: 6, p: [10, 10, 10, 10] }, ...times.map((x, i) => {
+      const on = i === next && !tomorrow, past = !on && x.getTime() < now;
+      const [, c] = PI[i];
+      return row({ k: `p${i}`, gap: 12, p: [10, 10, 10, 10], r: 14, bg: on ? mix(c, L.card, 0.14) : undefined, bd: on ? [2, mix(c, L.card, 0.5)] : undefined, edge: on ? [4, mix(c, L.card, 0.55)] : undefined, op: past ? 0.55 : i === 1 ? 0.8 : 1 },
+        colN({ w: 38, h: 38, r: 12, al: 'c', jc: 'c', bg: mix(c, L.card, 0.15) }, img(icons[i], 22)),
+        tx(t(`pr.${PRAYERS[i]}` as Key), 17, on ? mix(c, L.text, 0.45) : L.text, { wt: on ? 900 : 800, grow: 1 }),
+        tx(timeFmt.format(x), 17, on ? mix(c, L.text, 0.45) : L.text, { wt: 900 }));
     })),
     row({ gap: 8, wrap: true }, chip(L, t(anyAlert() ? 'pa.on' : 'pa.short'), tp.on(() => { location.hash = '#/me/settings/pa'; }), anyAlert()), locate),
     tx(t('pr.privacy'), 12, L.muted, { wt: 600 })) };
