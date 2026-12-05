@@ -119,7 +119,7 @@ export function manageFavouriteN(r: Reciter, surah: number | null, onChange: () 
     return colN({ gap: 0 },
       sheetHead(tp, reciterCredit(r), close),
       colN({ p: [14, 0, 14, 0] }, cssT(statusText(r, meta), '<p>', F, {})),
-      !k.wanted || k.kept === k.wanted ? null : colN({ ...barB, h: 8, r: 4, bg: barB.bg ?? L.line, p: [0, 0, 0, 0], clip: true, al: 's' },
+      !k.wanted || k.kept === k.wanted ? null : row({ ...barB, h: 8, r: 4, bg: barB.bg ?? L.line, p: [0, 0, 0, 0], clip: true, al: 's' },
         colN({ h: 8, r: 4, pw: Math.max(0.001, f), bg: fillB.bg ?? L.accent, g: fillB.g })),
       acts.length ? row({ ...cssB('fav-actions', F), wrap: true, gap: 8 }, ...acts) : null,
       colN(cssB('menu', F),
