@@ -1115,6 +1115,7 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'tab.ranks': "الترتيب",
   'mushaf.listen': 'استمع من هذه الصفحة',
   'mushaf.memorise': 'احفظ هذه الصفحة',
+  'mushaf.memoriseSub': "سمِّع من حفظك وسجّل تلاوتك",
   'read.streak': "السلسلة: {n}",
   'read.light': "النور: {n}",
   'read.lamps': "المصابيح: {n} من {max}",

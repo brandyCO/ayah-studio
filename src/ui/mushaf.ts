@@ -144,11 +144,14 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const bar = h('header', { class: 'mushaf-bar' },
     h('a', { class: 'icon-btn back-btn', href: '#/', 'aria-label': t('mushaf.allSurahs') }, icon('back', 22)),
     h('div', { class: 'brand' }, title, sub),
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.listen'), title: t('mushaf.listen'), onclick: () => listenNow() }, icon('listen', 20)),
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.memorise'), title: t('mushaf.memorise'), onclick: () => memorisePage() }, icon('sprout', 20)),
     h('a', { class: 'icon-btn', href: '#/search', 'aria-label': t('mushaf.search'), title: t('mushaf.search') }, icon('search', 20)),
     // Create left the tab bar for Learn (2026-12-02): the studio opens from here, with today's ayah.
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('tab.create'), title: t('tab.create'), onclick: () => void openCreate() }, icon('plus', 20)),
+    // Listen and Memorise are the two big buttons (Marwan 2026-12-05: "as obvious and easy as Tarteel")
+    h('div', { class: 'mb-main' },
+      h('button', { class: 'mb-big mb-listen', type: 'button', onclick: () => listenNow() }, icon('listen', 22), h('span', {}, t('mushaf.listen'))),
+      h('button', { class: 'mb-big mb-memo', type: 'button', onclick: () => memorisePage() }, icon('mic', 22),
+        h('span', { class: 'mb-big-t' }, h('span', {}, t('mushaf.memorise')), h('small', {}, t('mushaf.memoriseSub'))))),
     today);
   // The surah name always shows whole: it shrinks to fit (down to 14 px), then takes two lines. Measured only while the bar shows.
   const fitTitle = () => {
@@ -171,10 +174,12 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const go2 = (href: string) => () => { location.hash = href; };
   const topModel = (): import('../native/readerBars').TopModel => ({
     title: topTitle, sub: topSub, stats: topStats, close: () => toggleBar(false),
+    main: [
+      { label: t('mushaf.listen'), icon: 'listen', text: t('mushaf.listen'), on: () => listenNow() },
+      { label: t('mushaf.memorise'), icon: 'mic', text: t('mushaf.memorise'), sub: t('mushaf.memoriseSub'), on: () => memorisePage() },
+    ],
     back: { label: t('mushaf.allSurahs'), icon: 'back', on: go2('#/') },
     acts: [
-      { label: t('mushaf.listen'), icon: 'listen', on: () => listenNow() },
-      { label: t('mushaf.memorise'), icon: 'sprout', on: () => memorisePage() },
       { label: t('mushaf.search'), icon: 'search', on: go2('#/search') },
       { label: t('tab.create'), icon: 'plus', on: () => void openCreate() },
     ],
@@ -194,7 +199,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       tellTop();
       void import('../native/readerBars').then((m) => m.barsMoved());
       if (show) void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => { todayLines = items; topStats = rs.readStats(); if (bar.classList.contains('show')) tellTop(); });
-    } else if (show) { void import('./readStats').then((m) => { bar.querySelector('.mb-stats')?.remove(); today.before(m.statsEl(() => toggleBar(false))); }); void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
+    } else if (show) { void import('./readStats').then((m) => { bar.querySelector('.mb-stats')?.remove(); bar.querySelector('.mb-main')!.before(m.statsEl(() => toggleBar(false))); }); void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
   };
   let markTapped = false; // the current tap started on a margin mark
 

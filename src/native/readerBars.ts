@@ -10,10 +10,10 @@ import { cssBox, cssWH, cssText, tok } from './tokens';
 import { dir } from '../i18n';
 
 /** An action on a bar: a round icon button, a chip, the brand button (Make a reel). */
-export interface Act { label: string; icon?: string; text?: string; on(): void }
+export interface Act { label: string; icon?: string; text?: string; sub?: string; on(): void }
 /** A Today line: its icon and words, where a tap goes, and its own buttons (inline: round ones on the same row). */
 export interface TodayLine { icon: string; text: string; sub?: string; on(): void; acts?: Act[]; inline?: boolean }
-export interface TopModel { title: string; sub: string; back: Act; acts: Act[]; today: TodayLine[]; stats?: import('../ui/readStats').ReadStats; close?: () => void }
+export interface TopModel { title: string; sub: string; back: Act; acts: Act[]; today: TodayLine[]; stats?: import('../ui/readStats').ReadStats; close?: () => void; main?: Act[] }
 export interface SelModel { label: string; est: string; clear: Act; acts: Act[]; chips: Act[]; reel: Act }
 export interface PlayerModel { ref: string; who: Act; loading: boolean; playing: boolean; prev: Act; play: Act; next: Act; follow: Act | null; more: Act; close: Act }
 
@@ -72,6 +72,15 @@ async function topTree(m: TopModel, tap: Tap): Promise<N> {
     ...await Promise.all(m.acts.map((a) => iconBtn(a, tap, 'icon-btn', B, 20))));
   const lines: N[] = [];
   const stats = m.stats ? await statsRow(m.stats, tap, m.close) : null;
+  // Listen and Memorise, the two big buttons (.mb-main .mb-big): half the width each, icon and words centred
+  const MB = ['mushaf-bar', 'mb-main'], mainB = cssBox('mb-main', ['mushaf-bar']);
+  const main = m.main?.length ? row({ gap: mainB.gap ?? 10, p: [4, 0, 0, 0] }, ...await Promise.all(m.main.map(async (a, i) => {
+    const cls = i ? 'mb-big mb-memo' : 'mb-big mb-listen', b = cssBox(cls, MB), tt = cssText(cls, MB), st = cssText('mb-big-t small', [...MB, cls]), [, mh] = cssWH(cls, MB);
+    const words = a.sub ? colN({ gap: 0, al: 'c' }, txt(a.text ?? a.label, { ...tt, ta: 'c', ln: 2 }), txt(a.sub, { ...st, c: st.c ?? tt.c, ta: 'c', ln: 2 }))
+      : txt(a.text ?? a.label, { ...tt, ta: 'c', ln: 2 });
+    return row({ ...b, minH: mh || b.minH, grow: 1, w: 0, jc: 'c', al: 'c', gap: b.gap ?? 8, tap: tap(a.on), label: a.label },
+      a.icon ? await ic(a.icon, 22, tt.c ?? '#ff0b6f63') : null, words);
+  }))) : null;
   for (const it of m.today) {
     const main = row({ tap: tap(it.on), label: it.text, grow: 1, ...item, gap: item.gap ?? 10 },
       await ic(it.icon, 18, itemT.c ?? '#ffffffff'),
@@ -85,7 +94,7 @@ async function topTree(m: TopModel, tap: Tap): Promise<N> {
     }
   }
   return colN({ ...bar, p: [Math.max(pad[0], safe().t), pad[1], pad[2], pad[3]], gap: 6, minH: undefined },
-    head, stats, lines.length ? colN({ gap: cssBox('today', B).gap ?? 2 }, ...lines) : null);
+    head, stats, main, lines.length ? colN({ gap: cssBox('today', B).gap ?? 2 }, ...lines) : null);
 }
 /** The streak, Light and lamps strip (.mb-stats, readStats.ts): the same pills the page's bar draws, from the same numbers. */
 async function statsRow(st: import('../ui/readStats').ReadStats, tap: Tap, close?: () => void): Promise<N> {
