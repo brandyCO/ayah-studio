@@ -96,7 +96,7 @@ enum UiFonts {
         guard let s = s else { return false }
         for u in s.unicodeScalars {
             let v = u.value
-            if (0x0600...0x06ff).contains(v) || (0x0750...0x077f).contains(v) || (0x08a0...0x08ff).contains(v) || (0xfb50...0xfdff).contains(v) || (0xfe70...0xfeff).contains(v) { return true }
+            if (0x0600...0x06ff).contains(v) || (0x0750...0x077f).contains(v) || (0x08a0...0x08ff).contains(v) || (0xfb50...0xfdef).contains(v) || (0xfe70...0xfeff).contains(v) { return true }
         }
         return false
     }

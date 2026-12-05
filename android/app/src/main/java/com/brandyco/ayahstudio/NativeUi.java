@@ -114,7 +114,7 @@ public final class NativeUi {
             faces.clear();
         } catch (Exception ignored) { }
     }
-    private static final java.util.regex.Pattern AR = java.util.regex.Pattern.compile("[\\u0600-\\u06ff\\u0750-\\u077f\\u08a0-\\u08ff\\ufb50-\\ufdff\\ufe70-\\ufeff]");
+    private static final java.util.regex.Pattern AR = java.util.regex.Pattern.compile("[\\u0600-\\u06ff\\u0750-\\u077f\\u08a0-\\u08ff\\ufb50-\\ufdef\\ufe70-\\ufeff]");
     static boolean arabic(String s) { return s != null && AR.matcher(s).find(); }
     static Typeface face(N n) {
         boolean ar = arabic(n.s);
