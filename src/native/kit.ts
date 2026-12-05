@@ -117,7 +117,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     onClose?.();
   }
   const opening: Promise<void> = open();
-  void opening.catch(() => close());
+  void opening.catch((e) => { console.warn('Sheet not shown', e); close(); });
   return { update, close };
 }
 let sheetSeq = 0;

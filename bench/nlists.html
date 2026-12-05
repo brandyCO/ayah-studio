@@ -50,6 +50,15 @@ if (s === 'reflect' || s === 'reflections') {
   if (s === 'favm') (web ? m.manageFavourite : m.manageFavouriteN)(r, 18, () => {});
   else (web ? m.askDownload : m.askDownloadN)(r, 18, () => {});
   window.__ready = true;
+} else if (s === 'morning') {
+  if (q.get('on')) localStorage.setItem('morningAyah', JSON.stringify({ on: true, time: '07:30' }));
+  if (q.get('web')) (await import('/src/ui/morning.ts')).openMorning();
+  else (await import('/src/native/screens/smallSheets.ts')).morningSheetN();
+  window.__ready = true;
+} else if (s === 'picker') {
+  if (q.get('web')) await (await import('/src/ui/ayahPicker.ts')).openAyahPicker(18, false, 9, 12);
+  else await (await import('/src/native/screens/smallSheets.ts')).ayahPickerN(18, false, 9, 12);
+  window.__ready = true;
 } else if (s === 'reciters') {
   const { reciterSheet } = await import('/src/native/screens/reciterSheet.ts');
   const { RECITERS, groupRecordings, covers } = await import('/src/data/reciters.ts');
