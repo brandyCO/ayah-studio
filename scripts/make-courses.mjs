@@ -139,13 +139,15 @@ const arbainUnits = [0, 1, 2, 3].map((k) => ({
 // Morning and evening adhkar: Hisn al-Muslim's chapter as the app holds it (public/data/adhkar.json), Arabic + English
 // only (other languages show the English, marked). Ids 900001… so they never meet a HadeethEnc id.
 const adhkar = JSON.parse(readFileSync('public/data/adhkar.json', 'utf8')).items;
-// The encyclopedia's hadith about a dhikr, where it has one (checked by hand: the hadith names this very dhikr; Ayat
-// al-Kursi's morning hadith (Al-Hakim) and a few others are not in it, so they show the dhikr and its reference only).
-const VIRTUE = { baqarah: 6274, ikhlas: 6082, falaq: 6082, nas: 6082, h3: 3008, h5: 5503, h10: 5485, h11: 3006, h12: 6093, h13: 65906, h17: 5516, h18: 5517, h19: 65905, h20: 5508, h22: 4809 };
+// The encyclopedia's hadith about a dhikr, where it has one (checked by hand: the hadith names this very dhikr; for Ayat
+// al-Kursi its hadith after the prayers, as Al-Hakim's morning one is not in it), then scripts/courses/adhkar-virtues.json
+// (sunnah.com's, sahih / hasan only). Al-Hakim's, Ahmad's and At-Tabarani's are in neither: those show their reference only.
+const VIRTUE_MORE = JSON.parse(readFileSync('scripts/courses/adhkar-virtues.json', 'utf8'));
+const VIRTUE = { kursi: 10950, baqarah: 6274, ikhlas: 6082, falaq: 6082, nas: 6082, h3: 3008, h5: 5503, h10: 5485, h11: 3006, h12: 6093, h13: 65906, h17: 5516, h18: 5517, h19: 65905, h20: 5508, h22: 4809 };
 const adhkarItem = (id, l) => {
   const x = adhkar[id - 900001];
   const d = { c: x.count, w: x.when, ...(x.quran ? { q: [x.quran.s, x.quran.a, x.quran.b] } : {}) };
-  const h = VIRTUE[x.id] && itemOf(VIRTUE[x.id], l);
+  const h = VIRTUE[x.id] ? itemOf(VIRTUE[x.id], l) : VIRTUE_MORE[x.id]?.[l] && { ti: '', ...VIRTUE_MORE[x.id][l] };
   const v = h ? { t: h.t, s: h.s, ti: h.ti, ...(h.g ? { g: h.g } : {}) } : undefined;
   if (l === 'ar') return { t: x.ar, s: x.refAr || x.ref, ti: '', n: '', d, ...(v ? { v } : {}) };
   return l === 'en' ? { t: x.en, s: x.ref, ti: '', n: '', d, ...(v ? { v } : {}) } : null;

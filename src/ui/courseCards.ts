@@ -108,7 +108,7 @@ export function dhikrCard(x: Hadith): V[] {
   const d = x.d!, q = !!d.q;
   return [
     { t: 'kicker', s: ct('c.newDhikr') },
-    x.v ? box('cc-virtue', { t: 'kicker', s: ct('c.aboutIt') }, { t: 'tr', s: x.v.t.length <= 420 ? x.v.t : x.v.ti, dir: x.f ? 'ltr' : undefined },
+    x.v ? box('cc-virtue', { t: 'kicker', s: ct('c.aboutIt') }, { t: 'tr', s: x.v.t.length <= 420 || !x.v.ti ? x.v.t : x.v.ti, dir: x.f ? 'ltr' : undefined },
       small(`${ct('c.source', { s: x.v.s })}${x.v.g ? ` · ${x.v.g}` : ''}`)) : null,
     box('cc-say', { t: 'kicker', s: `${ct('c.sayIt', { n: d.c })} · ${whenOf(d.w)}` }, ar(x.a, 'mid', q), x.play ? play(x.play) : null,
       x.t !== x.a ? { t: 'tr', s: x.t, dir: x.f ? 'ltr' : undefined, sm: true } : null, small(`${ct('c.source', { s: x.s })}${x.f ? ` · ${ct('c.english')}` : ''}`)),
@@ -131,7 +131,7 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
       const real = rnd() < 0.5, wrong = shuffle(COUNTS.filter((n) => n !== d.c), rnd)[0];
       return { k: 'choice', key, item: i, prompt: ct('c.qTF'), body: [...id, box('cc-quote', { t: 'tr', s: ct('c.tfCount', { n: real ? d.c : wrong }) })], opts: [{ label: ct('c.true') }, { label: ct('c.false') }], right: real ? 0 : 1 };
     },
-    () => { const c = x.v ? choice(x.v.ti, others.map((o) => o.v?.ti ?? ''), rnd) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qVirtue'), body: id, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
+    () => { const c = x.v?.ti ? choice(x.v.ti, others.map((o) => o.v?.ti ?? ''), rnd) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qVirtue'), body: id, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
     () => {
       if (!x.play || !x.ref || quran.length < 2) return null;
       const c = choice(x.ref, quran.filter((y) => y !== x).map((y) => y.ref!), rnd);

@@ -1,0 +1,51 @@
+{
+ "_source": "Hadiths about adhkar the app shows beside them (scripts/make-courses.mjs). English: sunnah.com translations via github.com/fawazahmed0/hadith-api (Unlicense), grades as sunnah.com lists them. Arabic: HadeethEnc.com where it has the hadith, else the same sunnah.com Arabic. Only hadiths graded sahih or hasan; Abu Dawud 5069, 5073, 5081 and 5084 (graded weak there) are left out.",
+ "h4": {
+  "en": {
+   "t": "Abu Hurairah (ra) said:The Messenger of Allah (ﷺ) used to teach his Companions, saying: “When one of you reached the morning, then let him say: ‘O Allah, by You we enter the morning, and by You we enter the evening, and be You we live, and by You we died, and to You is the Return (Allāhumma bika aṣbaḥnā wa bika amsainā wa bika naḥyā wa bika namūtu wa ilaikal-maṣīr). And when he reaches the evening let him say: ‘O Allah, by You we enter the evening, and by You we enter the morning, and by You we live, and by You we die, and to You is the Resurrection (Allāhumma bika amsainā wa bika aṣbaḥnā wa bika naḥyā wa bika namūtu wa ilaikan-nushūr).’”",
+   "s": "Jami' at-Tirmidhi 3391 (sunnah.com)",
+   "g": "Sahih (Al-Albani)"
+  },
+  "ar": {
+   "t": "عَنْ أَبِي هُرَيْرَةَ رضي الله عنه عَنِ النَّبِيِّ صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ: أَنَّهُ كَانَ يَقُولُ إِذَا أَصْبَحَ: «اللهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ» وَإِذَا أَمْسَى قَالَ: «بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ» قَالَ: وَمَرَّةً أُخْرَى: «وَإِلَيْكَ الْمَصِيرُ».",
+   "s": "رواه أبو داود والترمذي والنسائي في الكبرى وابن ماجه",
+   "g": "حسن"
+  }
+ },
+ "h8": {
+  "en": {
+   "t": "Narrated AbuBakrah: AbdurRahman ibn AbuBakrah said that he told his father: O my father! I hear you supplicating every morning: \"O Allah! Grant me health in my body. O Allah! Grant me good hearing. O Allah! Grant me good eyesight. There is no god but Thou.\" You repeat them three times in the morning and three times in the evening. He said: I heard the Messenger of Allah (ﷺ) using these words as a supplication and I like to follow his practice. The transmitter, Abbas, said in this version: And you say: \"O Allah! I seek refuge in Thee from infidelity and poverty. O Allah! I seek refuge in Thee from punishment in the grave. There is no god but Thee\". You repeat them three times in the morning and three times in the evening, and use them as a supplication. I like to follow his practice. He said: The Messenger of Allah (ﷺ) said: The supplications to be used by one who is distressed are: \"O Allah! Thy mercy is what I hope for. Do not abandon me to myself for an instant, but put all my affairs in good order for me. There is no god but Thou.\" Some transmitters added more than others",
+   "s": "Sunan Abi Dawud 5090 (sunnah.com)",
+   "g": "Hasan isnad (Al-Albani)"
+  },
+  "ar": {
+   "t": "حَدَّثَنَا الْعَبَّاسُ بْنُ عَبْدِ الْعَظِيمِ، وَمُحَمَّدُ بْنُ الْمُثَنَّى، قَالاَ حَدَّثَنَا عَبْدُ الْمَلِكِ بْنُ عَمْرٍو، عَنْ عَبْدِ الْجَلِيلِ بْنِ عَطِيَّةَ، عَنْ جَعْفَرِ بْنِ مَيْمُونٍ، قَالَ حَدَّثَنِي عَبْدُ الرَّحْمَنِ بْنُ أَبِي بَكْرَةَ، أَنَّهُ قَالَ لأَبِيهِ يَا أَبَةِ إِنِّي أَسْمَعُكَ تَدْعُو كُلَّ غَدَاةٍ اللَّهُمَّ عَافِنِي فِي بَدَنِي اللَّهُمَّ عَافِنِي فِي سَمْعِي اللَّهُمَّ عَافِنِي فِي بَصَرِي لاَ إِلَهَ إِلاَّ أَنْتَ تُعِيدُهَا ثَلاَثًا حِينَ تُصْبِحُ وَثَلاَثًا حِينَ تُمْسِي . فَقَالَ إِنِّي سَمِعْتُ رَسُولَ اللَّهِ صلى الله عليه وسلم يَدْعُو بِهِنَّ فَأَنَا أُحِبُّ أَنْ أَسْتَنَّ بِسُنَّتِهِ . قَالَ عَبَّاسٌ فِيهِ وَتَقُولُ اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْكُفْرِ وَالْفَقْرِ اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ عَذَابِ الْقَبْرِ لاَ إِلَهَ إِلاَّ أَنْتَ تُعِيدُهَا ثَلاَثًا حِينَ تُصْبِحُ وَثَلاَثًا حِينَ تُمْسِي فَتَدْعُو بِهِنَّ فَأُحِبُّ أَنْ أَسْتَنَّ بِسُنَّتِهِ قَالَ وَقَالَ رَسُولُ اللَّهِ صلى الله عليه وسلم \" دَعَوَاتُ الْمَكْرُوبِ اللَّهُمَّ رَحْمَتَكَ أَرْجُو فَلاَ تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ وَأَصْلِحْ لِي شَأْنِي كُلَّهُ لاَ إِلَهَ إِلاَّ أَنْتَ \" . وَبَعْضُهُمْ يَزِيدُ عَلَى صَاحِبِهِ .",
+   "s": "رواه أبو داود 5090",
+   "g": "حسن الإسناد (الألباني)"
+  }
+ },
+ "h21": {
+  "en": {
+   "t": "It was narrated from Umm Salamah that when the Prophet (ﷺ) performed the Subh (morning prayer), while he said the Salam, he would say:‘Allahumma inni as’aluka ‘ilman nafi’an, wa rizqan tayyiban, wa ‘amalan mutaqabbalan (O Allah, I ask You for beneficial knowledge, goodly provision and acceptable deeds).’”",
+   "s": "Sunan Ibn Majah 925 (sunnah.com)",
+   "g": "Sahih (Al-Albani)"
+  },
+  "ar": {
+   "t": "حَدَّثَنَا أَبُو بَكْرِ بْنُ أَبِي شَيْبَةَ، حَدَّثَنَا شَبَابَةُ، حَدَّثَنَا شُعْبَةُ، عَنْ مُوسَى بْنِ أَبِي عَائِشَةَ، عَنْ مَوْلًى، لأُمِّ سَلَمَةَ عَنْ أُمِّ سَلَمَةَ، أَنَّ النَّبِيَّ ـ صلى الله عليه وسلم ـ كَانَ يَقُولُ إِذَا صَلَّى الصُّبْحَ حِينَ يُسَلِّمُ \" اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلاً مُتَقَبَّلاً \" .",
+   "s": "رواه ابن ماجه 925",
+   "g": "صحيح (الألباني)"
+  }
+ },
+ "h23": {
+  "en": {
+   "t": "Abu Hurairah narrated that the Prophet (ﷺ) said:“Whoever says three times when he reaches the evening: ‘I seek refuge in Allah’s Perfect Words from the evil of what he created, (A`ūdhu bikalimātillāhit-tāmmāti min sharri mā khalaq)’ no poisonous sting shall harm him that night.” (One of the narrators) Suhail said: “So our family used to learn it and they used to say it every night. A girl among them was stung, and she did not feel any pain.”",
+   "s": "Jami' at-Tirmidhi 3604 (sunnah.com)",
+   "g": "Hasan (HadeethEnc)"
+  },
+  "ar": {
+   "t": "«مَنْ قَالَ حِينَ يُمْسِي ثَلاَثَ مَرَّاتٍ: أَعُوذُ بِكَلِمَاتِ اللهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ، لَمْ يَضُرَّهُ حُمَةٌ تِلْكَ اللَّيْلَةَ».",
+   "s": "رواه الترمذي",
+   "g": "حسن"
+  }
+ }
+}
