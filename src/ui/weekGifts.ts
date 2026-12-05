@@ -43,7 +43,7 @@ function lantern(lit: boolean, size = 18): SVGSVGElement {
   return s;
 }
 const frameNo = (id: string) => +id.split(':')[1];
-const frameArtEl = (id: string, size: number) => avatar(0, 0, size, frameNo(id), myFigureCode());
+export const frameArtEl = (id: string, size: number) => avatar(0, 0, size, frameNo(id), myFigureCode());
 export const frameLabel = (id: string) => lookName('frame', frameNo(id), document.documentElement.lang === 'ar') ?? fe('wg.frame');
 
 /** A chest at rest as one picture (Marwan 2026-11-24: the calendar lagged opening on a slow phone): its still layers
@@ -200,6 +200,7 @@ export async function claimToday(tile: HTMLElement, before?: () => void): Promis
 
 export function openWeekGifts(stamp?: number, after?: () => void) {
   if (document.querySelector('dialog.gw')) return;
+  markPopped();
   if (!giftsOn(daysOpened(), firstSyncPending())) { void syncNow(); return; }
   // On the phone the calendar is a sheet of the kit, built from the same data (docs/native.md: no page behind).
   if (hasPlugin('NativeUi')) { void import('../native/screens/weekGifts').then((m) => m.openWeekGiftsNative(stamp, after)); return; }
@@ -290,29 +291,36 @@ function afterSync(): Promise<boolean> {
  *  Never in the app's first seconds (Marwan 2026-11-30): signed in it waits until this launch's sync has finished
  *  and the account's calendar has been read (another phone may have taken today's tile), then for a quiet moment. */
 const guideOwed = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
+// The day the calendar was last on screen, kept on the phone (and the account): it pops up by itself at most once a
+// day, across launches too (Marwan 2026-12-05: seen once after the sync, then it came again).
+const dayKey = () => new Date().toDateString();
+const popped = () => { try { return localStorage.getItem('weekGiftPopped') === dayKey(); } catch { return false; } };
+function markPopped() { try { localStorage.setItem('weekGiftPopped', dayKey()); } catch { /* private mode */ } }
 let shownDay = '';
 let waiting = false;
+const nativeOpen = () => import('../native/screens/weekGifts').then((m) => m.weekGiftsShowing()).catch(() => false);
 export function maybeWeekGifts(tries = 4) {
   // Only once signed in (owner 2026-12-01): a guest finishes onboarding and the tour first, then signs in. Never while
   // the guided tour after onboarding is still owed (owner 2026-12-02: onboarding first, then the guide, then popups,
   // which gives the phone that time to download; guide.ts asks again when it ends).
   if (waiting || !account() || guideOwed()) return;
   const day = new Date().toDateString();
-  if (shownDay === day) return;
+  if (shownDay === day || popped()) return;
   waiting = true;
   void afterSync().then(async (synced) => {
     if (!synced) { waiting = false; return; }
     if (account() && !(await import('../together/weekGiftAccount').then((m) => m.pullAccountGifts()))) { waiting = false; return; }
     waiting = false;
-    if (guideOwed() || !giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day) return;
+    if (guideOwed() || !giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day || popped()) return;
     const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul, .gd');
     if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
     shownDay = day;
     // Never while the app is still starting (Marwan 2026-12-02: "immediately after I opened the app … laggy popup"):
     // not before 9 s after the page loaded, so the first page, its neighbours and the start-up work are done; then at a
     // quiet moment (no sheet, moment or touch in the last 1.5 s; src/quiet.ts), at most 8 s later.
-    setTimeout(() => whenQuiet(() => {
-      if (!document.querySelector('dialog[open], .cel, .ul, .gd') && !document.hidden && giftView().ready) openWeekGifts(); else shownDay = '';
+    setTimeout(() => whenQuiet(async () => {
+      const free = !document.querySelector('dialog[open], .cel, .ul, .gd') && !document.hidden && !(hasPlugin('NativeUi') && await nativeOpen());
+      if (free && giftView().ready && !popped()) openWeekGifts(); else if (!popped()) shownDay = '';
     }, 1500, 8000), Math.max(0, 9000 - performance.now()));
   });
 }

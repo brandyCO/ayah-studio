@@ -71,3 +71,29 @@ export function goFor(g: GoalProgress, page?: number): (() => void) | null {
     default: return null;
   }
 }
+
+/** Every goal chest waiting today and this week (+ the day's, the week's and Friday's Al-Kahf), as the web's harvest. */
+export async function waitingChests(): Promise<{ id: string; label: string; light: number; m: { title: string; sub: string; kicker?: string } }[]> {
+  const [{ todayGoals, weekGoals, weekClaimed }, { goalClaimed, pageReadSince }, { isFriday, KAHF_PAGES }] =
+    await Promise.all([import('./goals'), import('./journey'), import('./friday')]);
+  const out: { id: string; label: string; light: number; m: { title: string; sub: string; kicker?: string } }[] = [];
+  const list = todayGoals(), wk = weekGoals();
+  for (const g of list) if (g.done >= g.target && !goalClaimed(g.id)) out.push({ id: g.id, label: goalLabel(g), light: lightFor(g), m: { title: goalLabel(g), sub: t('cel.goalSub') } });
+  if (list.length > 1 && list.every((g) => g.done >= g.target) && !goalClaimed('all')) out.push({ id: 'all', label: t('chest.day'), light: ALL_LIGHT, m: { title: t('cel.allTitle'), sub: t('cel.allSub'), kicker: t('cel.all') } });
+  if (isFriday() && !goalClaimed('kahf')) {
+    const since = new Date(); since.setHours(0, 0, 0, 0);
+    if (KAHF_PAGES.every((p) => pageReadSince(p, since.getTime()))) out.push({ id: 'kahf', label: mpt('mp.fri.kahf'), light: KAHF_LIGHT, m: { title: mpt('mp.fri.kahf'), sub: mpt('mp.fri.kahfDone'), kicker: mpt('mp.fri.title') } });
+  }
+  for (const g of wk) if (g.done >= g.target && !weekClaimed(g.id)) out.push({ id: g.id, label: goalLabel(g), light: lightFor(g), m: { title: goalLabel(g), sub: t('cel.goalSub') } });
+  if (wk.length > 1 && wk.every((g) => g.done >= g.target) && !weekClaimed(weekAllId())) out.push({ id: weekAllId(), label: t('wkg.chest'), light: WEEK_ALL_LIGHT, m: { title: t('wkg.allTitle'), sub: t('wkg.allSub'), kicker: t('wkg.title') } });
+  return out;
+}
+/** "Open all n chests": the harvest moment; on the phone (no harvest scene yet) each chest's own scene in turn. */
+export async function harvestChests() {
+  const list = await waitingChests();
+  if (list.length < 2) return;
+  const { momentsNative } = await import('../native/moment');
+  if (momentsNative()) { for (const c of list) await openChest(c.id, c.light, c.m); return; }
+  for (const c of list) c.light *= surprise(c.id) * useBoost();
+  await play(() => import('../ui/harvest').then((m) => m.harvest(list)), () => { for (const c of list) claimGoal(c.id, c.light); });
+}

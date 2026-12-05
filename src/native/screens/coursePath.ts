@@ -5,10 +5,13 @@ import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import '../../ui/course.css';
 import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
-import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, type Built, type Look } from './base';
+import { Taps, alpha, drawn, iconArt, iconBtn, mix, surface, svgArt, tx, img, type Built, type Look } from './base';
+import { unreadCount } from '../../data/notifs';
+import { nt } from '../../i18n/notifs';
+import { flame, flameTier } from '../../ui/flame';
 import { COINS, ROUNDS, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap } from '../../data/courses';
 import { LAMPS, lamps } from '../../data/learnLamps';
-import { streak } from '../../data/journey';
+import { stats, streak } from '../../data/journey';
 import { wallet } from '../../data/garden';
 import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
@@ -38,7 +41,9 @@ const chunky = (label: string, tap: string | undefined, bg: string, edge: string
 
 /** The top bar every course screen shares, as the web's (.lp-top): the course and its picker, then `extra` (Topics,
  *  or the Memorise path's Choose), then the lamps and, once any was earned, the Light. Style from the web's CSS. */
-export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = []): Promise<N> {
+/** The path's top bar as the web's `.lp-top`: the course chip, extra pills, then lamps, Light and (`tail`) the memorise
+ *  path's inbox bell or a course's streak flame. */
+export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], tail: 'bell' | 'streak' = 'streak'): Promise<N> {
   const W = ['screen lp', 'lp-top'];
   const bar = cssBox('lp-top', ['screen lp']), pb = cssBox('lp-pill', W), pt = cssText('lp-pill', W), ph = cssSize('lp-pill', W).minH;
   const icC = cssIcon([...W, 'lp-pill']);
@@ -48,7 +53,13 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = []): P
     svgArt(`course:${c}:${icC}`, courseIcon(c), 20, 20, icC),
     drawn(`lamp-chip:${lamps().n > 0}`, () => { const e = lampArt(18); e.classList.add('lamp-art'); const b = document.createElement('span'); b.className = `screen lp lp-lamps${lamps().n ? '' : ' none'}`; b.style.display = 'contents'; b.append(e); return b; }, 16, 20)]);
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, ...o }, ...k);
-  const lt0 = wallet(), ltC = lt0 > 0 ? cssBox('lt-chip') : null, ltT = cssText('lt-chip');
+  // .lt-chip.lt-empty: hidden only while no Light was ever earned (lightChip.ts)
+  const lt0 = wallet(), ltC = lt0 > 0 || stats('all').light > 0 ? cssBox('lt-chip') : null, ltT = cssText('lt-chip');
+  const sk = streak(), skT = cssText('lp-streak', W);
+  const n = unreadCount();
+  const [flK, bellK] = await Promise.all([
+    tail === 'streak' && sk.days ? drawn(`lp-fl:${flameTier(sk.days, sk.litToday)}`, () => flame(flameTier(sk.days, sk.litToday), 20, true), 20, 20) : Promise.resolve(''),
+    tail === 'bell' ? iconArt('bell', 22, n ? L.text : alpha(L.text, 0.7)) : Promise.resolve('')]);
   const cap = innerWidth * 0.28; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
   const starK = ltC ? await drawn('lt-star:17', () => { const e = star(); e.style.width = e.style.height = '17px'; return e; }, 17, 17) : '';
   return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', g: bar.g, bg: bar.g ? undefined : alpha(L.bg, 0.92) },
@@ -59,7 +70,10 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = []): P
     pill({ ...lampB, tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
       img(lampK, 16, 20), tx(`${lamps().n}/${LAMPS}`, lampT.z!, lampT.c ?? L.text, { wt: lampT.wt })),
     ltC ? row({ gap: 5, al: 'c', fit: true, ...ltC, tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(lt0) },
-      img(starK, 17), tx(lt0.toLocaleString(), ltT.z!, ltT.c ?? L.text, { wt: ltT.wt })) : null);
+      img(starK, 17), tx(lt0.toLocaleString(), ltT.z!, ltT.c ?? L.text, { wt: ltT.wt })) : null,
+    flK ? row({ gap: 2, al: 'c', fit: true, tap: tp.on(() => { haptic(); location.hash = '#/me/streak'; }), label: String(sk.days) },
+      img(flK, 20), tx(String(sk.days), skT.z ?? 16, skT.c ?? '#fff07c1e', { wt: skT.wt ?? 900 })) : null,
+    bellK ? iconBtn(bellK, tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n) : null);
 }
 /** A width cap for a one-line label (CSS max-width): `w` only when the text would be wider. */
 function capW(text: string, z: number, wt: number, max: number): Partial<N> {

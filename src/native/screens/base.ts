@@ -1,6 +1,7 @@
 // What every screen builder of this folder shares (docs/native.md): the app's colours from its own theme data (never
 // read from the page), a surface that is shown / updated / hidden with the screen, taps that call functions, art made
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
+import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
 import { Ui as NUi, art, artOf, colN, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
@@ -118,12 +119,13 @@ export const meCard = (L: Look, o: Partial<N>, ...kids: (N | null | false | unde
   return colN({ bg: L.card, r: b.r ?? 22, p: b.p ?? [14, 16, 14, 16], gap: 10, edge: b.edge ?? [4, L.line], ...o }, ...kids);
 };
 /** A small chunky button (a chip): `on` filled in the accent. */
-export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}) => {
+export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}, pre: string | null = null) => {
   // As the web's `.chip` / `.chip.on` (box, 3D edge and text from the stylesheet), centred like its inline-flex.
   const b = cssBox(on ? 'button.chip on' : 'button.chip'), tt = cssText(on ? 'button.chip on' : 'button.chip');
   return colN({ p: [8, 13, 8, 13], r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: tok('tap-s', 'n') || undefined, ...b, bg: b.bg ?? (on ? L.accent : L.soft),
     bd: b.bd ?? [1.5, on ? L.accent : L.line], ...o },
-    tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }));
+    pre ? row({ gap: 6, al: 'c', fit: true }, img(pre, 18), tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }))
+      : tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }));
 };
 /** A progress bar (0–1) in `c`. */
 export const bar = (L: Look, p: number, c: string, h = 10) =>
@@ -240,7 +242,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       shown = true;
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
-      place(res?.laid ?? {}, b.glide ?? 0);
+      lastLaid = res?.laid ?? {};
+      place(lastLaid, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});
       window.dispatchEvent(new CustomEvent('kit-laid', { detail: { sid, laid: res?.laid ?? {} } })); // the guide's holes
       if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
@@ -250,6 +253,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     }
   }
   function place(laid: Record<string, [number, number, number, number]>, glide = 0) {
+    if (underSheet) { hideActors(); return; }
     const sig = JSON.stringify([laid, [...taps.actors]]);
     if (sig === laidSig) return;
     laidSig = sig;
@@ -270,6 +274,15 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     }
   }
   const hideActors = () => { actors.forEach((a) => a.hide()); actors.clear(); laidSig = ''; };
+  // A kit sheet over this screen: its characters (on the Stage, above all screens) step off until the sheets are gone.
+  let underSheet = sheetsOpen > 0, lastLaid: Record<string, [number, number, number, number]> = {};
+  const onSheets = (e: Event) => {
+    const now = (e as CustomEvent<number>).detail > 0;
+    if (now === underSheet) return;
+    underSheet = now;
+    if (now) hideActors(); else if (shown && !gone) place(lastLaid);
+  };
+  window.addEventListener('kit-sheets', onSheets);
   let timer = 0;
   const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void paint(), 60); };
   for (const e of events) window.addEventListener(e, soon);
@@ -298,6 +311,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       clearTimeout(timer);
       for (const e of events) window.removeEventListener(e, soon);
       window.removeEventListener('kit-uncovered', uncovered);
+      window.removeEventListener('kit-sheets', onSheets);
       mq.removeEventListener('change', soon);
       off?.remove();
       offF?.remove();
