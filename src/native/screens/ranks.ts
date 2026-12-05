@@ -33,6 +33,12 @@ const RAYS = Array.from({ length: 20 }, (_, i) => { const a = (i * 18 - 90) * Ma
   return `M300 300L${(300 + 460 * Math.cos(a)).toFixed(1)} ${(300 + 460 * Math.sin(a)).toFixed(1)}L${(300 + 460 * Math.cos(b)).toFixed(1)} ${(300 + 460 * Math.sin(b)).toFixed(1)}Z`; }).join('');
 const darker = (c: string, k = 0.72) => `#ff${[3, 5, 7].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;
 const num = (n: number) => n.toLocaleString();
+/** A score as 950, 8.4k, 12k, 1.2M (Marwan 2026-12-05: "instead of thousand put k and instead of million put M"). */
+const short = (n: number) => {
+  const a = Math.abs(n);
+  const f = (v: number, u: string) => `${(v >= 100 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString()}${u}`;
+  return a < 1000 ? n.toLocaleString() : a < 1e6 ? f(n / 1e3, 'k') : f(n / 1e6, 'M');
+};
 const tierName = (n: number) => rt(`rk.tier.${tierOf(n)}` as RankKey);
 
 /** Pictures the app draws once per key: avatars, flags, the league's emblem, the XP mark. */
@@ -128,7 +134,7 @@ export function mount(root: HTMLElement): () => void {
           : tx(r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), inHero ? 12 : 13, '#ffffffff', { wt: 800, ln: 1, ta: 'c' }),
         colN({ h: inHero ? [56, 46, 42][place - 1] : hgt, al: 'c', p: [inHero ? 4 : 8, 0, 0, 0], r: inHero ? [10, 10, 0, 0] : [14, 14, 0, 0], g: { a: 180, s: [[0, c1], [1, c2]] }, bd: r.me ? [3, '#ffffffff'] : undefined },
           tx(String(place), inHero ? 20 : 30, '#ff2a1c00', { wt: 900 }),
-          row({ gap: 3, fit: true }, img(xK, inHero ? 12 : 14), tx(num(r.score), inHero ? 11 : 12, '#cc2a1c00', { wt: 800 }))));
+          row({ gap: 3, fit: true }, img(xK, inHero ? 12 : 14), tx(short(r.score), inHero ? 11 : 12, '#cc2a1c00', { wt: 800 }))));
     })));
   }
 
@@ -252,7 +258,7 @@ export function mount(root: HTMLElement): () => void {
       o.tier && r.tier !== undefined ? tx(tierName(r.tier), tok('fs-2xs', 'n') || 12, L.muted, { wt: 600, ln: 1 }) : null,
       note ? tx(note, tok('fs-2xs', 'n') || 12, L.accent, { wt: 500, ln: 1 }) : null),
     up || down ? tx(up ? '▲' : '▼', 13, up ? L.accent : '#ffc0563a', { wt: 900 }) : null,
-    row({ gap: 3, fit: true, al: 'c' }, (o.m ?? 'all') === 'all' ? img(xK, 16) : null, tx(num(r.score), i === 0 && medal ? 18 : 16, medal ? mix(medal, L.dark ? '#ffffffff' : L.text, L.dark ? 0.75 : 0.7) : up ? L.accent : L.text, { wt: 700 }),
+    row({ gap: 3, fit: true, al: 'c' }, (o.m ?? 'all') === 'all' ? img(xK, 16) : null, tx(short(r.score), i === 0 && medal ? 18 : 16, medal ? mix(medal, L.dark ? '#ffffffff' : L.text, L.dark ? 0.75 : 0.7) : up ? L.accent : L.text, { wt: 700 }),
       o.m === 'listen' ? tx(` ${rt('rk.min')}`, tok('fs-2xs', 'n') || 12, L.muted, { wt: 400 }) : null));
   }
 
