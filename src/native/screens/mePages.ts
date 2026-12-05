@@ -402,9 +402,38 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
   const minePics = await Promise.all(mine.slice(0, 12).map((id) => drawn(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56)));
   const owned = mine.length ? card(L, { k: 'mine' }, tx(`${rt('fb.tab.wardrobe')} · ${mine.length}`, 16, L.text, { wt: 900 }),
     row({ wrap: true, gap: 8 }, ...minePics.map((k, i) => colN({ w: 64, h: 64, r: 14, al: 'c', jc: 'c', bg: L.soft, k: mine[i] }, img(k, 56))))) : null;
-  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, owned,
-    card(L, { k: 'go' }, tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22 }),
-      row({ p: [14, 12, 14, 12], r: 16, jc: 'c', al: 'c', gap: 8, bg: L.accent, edge: [4, alpha('#ff000000', 0.25)], tap: dress, label: mpt('mp.wardrobeGo') }, img(shirtK, 20), tx(mpt('mp.wardrobeGo'), 16, L.ink, { wt: 900 })))) };
+  // The wardrobe itself: the character stands between its open cedar doors on a rail of hangers, one chunky button.
+  const code = myFigureCode();
+  const wood = (a: string, b: string): Partial<N> => ({ g: { a: 90, s: [[0, a], [0.5, b], [1, a]] } });
+  const door = (left: boolean) => colN({ abs: [10, left ? null : 6, 10, left ? 6 : null], w: 44, r: 8, ...wood('#ff6b4423', '#ff8a5a30'), edge: [3, '#ff3f2612'], al: left ? 'e' : 's', jc: 'c', p: [0, 6, 0, 6] },
+    colN({ w: 6, h: 6, r: 3, bg: '#ffffd76a' }));
+  const hangers = Array.from({ length: 5 }, (_, i) => colN({ abs: [20, null, null, 70 + i * 34], w: 22, h: 30, r: [4, 4, 10, 10], bg: ['#ff12a594', '#ffff6b4a', '#ff6c5ce7', '#fff59f00', '#ff4caf2a'][i], op: 0.85 }));
+  const bb = cssBox('primary brand-btn');
+  const hero = colN({ k: 'robe', gap: 12, p: [16, 16, 16, 16], r: 24, bg: L.card, bd: [2, L.line], edge: [5, L.line] },
+    colN({ h: 210, r: 18, clip: true, ...wood('#ff3a2414', '#ff5b3a22'), edge: [4, '#ff2a190d'] },
+      colN({ abs: [10, 56, 10, 56], r: 10, g: { a: 180, s: [[0, '#fff3e2c7'], [1, '#ffe2c79c']] } }),
+      colN({ abs: [16, 56, null, 56], h: 4, r: 2, bg: '#ffb8860b' }),
+      ...hangers,
+      code ? row({ abs: [null, 0, 6, 0], jc: 'c' }, colN({ w: 120, h: 156 }, tp.actor('wd-me', code, 120, 156))) : null,
+      door(true), door(false)),
+    tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22, ta: 'c' }),
+    colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', tap: dress, label: mpt('mp.wardrobeGo') },
+      row({ gap: 8, fit: true }, img(shirtK, 20), tx(mpt('mp.wardrobeGo'), 17, '#ffffffff', { wt: 900 }))));
+  // What can still be won: the next few pieces, each with how it comes.
+  const { howText } = await import('../../ui/howText');
+  const RC: Record<string, string> = { cute: '#ffff7eb6', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', mythic: '#ffe0458f' };
+  const toWin = Object.keys(WARDROBE).filter((id) => !ownsPiece(id) && !ids.includes(id)).sort((a, b) => ORDER.indexOf(WARDROBE[b].r) - ORDER.indexOf(WARDROBE[a].r)).slice(0, 6);
+  const winTiles = await Promise.all(toWin.map(async (id) => {
+    const c = RC[WARDROBE[id].r] ?? L.accent;
+    return colN({ k: `tw:${id}`, grow: 1, al: 'c', gap: 4, p: [8, 6, 10, 6], r: 16, bg: L.card, g: { a: 180, s: [[0, mix(c, L.card, 0.18)], [0.6, mix(c, L.card, 0.18)], [0.6, L.card], [1, L.card]] }, bd: [2, mix(c, L.card, 0.45)], edge: [4, mix(c, L.card, 0.5)] },
+      row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: c, self: 's' } as Partial<N>, tx(rt(`fb.r.${WARDROBE[id].r}` as never).toUpperCase(), 9, '#ffffffff', { wt: 900 })),
+      img(await drawn(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56), 56),
+      tx(howText(WARDROBE[id].how), 11, L.muted, { wt: 800, ta: 'c', ln: 3 }));
+  }));
+  const winRows: N[] = [];
+  for (let i = 0; i < winTiles.length; i += 3) { const r = winTiles.slice(i, i + 3); while (r.length < 3) r.push(colN({ grow: 1 })); winRows.push(row({ gap: 8, al: 'x', k: `wr${i}` }, ...r)); }
+  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, hero, owned,
+    winRows.length ? tx(rt('fb.wardrobeSub'), 14, L.muted, { wt: 700 }) : null, ...winRows) };
 }
 
 let scr: { paint(): void } | null = null;
