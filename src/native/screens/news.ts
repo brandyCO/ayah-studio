@@ -3,9 +3,10 @@
 // follow, invite rewards and the invite. From the Ranks answers kept on the phone first, then the server's; every button
 // calls the same functions as the web page.
 import { colN, row, txt, type N } from '../nativeUi';
-import { cssBox } from '../tokens';
+import { argb, cssBox, tok } from '../tokens';
+import { rewardPalette } from '../../ui/theme';
 import '../../ui/news.css';
-import { backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, img, look, surface, svgArt, topBar, tx, type Built, type Look } from './base';
+import { backBar, meCard, mix, Taps, alpha, card, chip, drawn, iconArt, iconBtn, imageArt, img, look, surface, svgArt, topBar, tx, type Built, type Look } from './base';
 import {
   answerFriend, cheerFeat, claimInvite, featsFeed, featsNear, followPlayer, friendInvite, friendInviteLink, markFollowersSeen,
   myFlag, myFollows, myFriends, myInvites, newFollowers, setFlag, type Feats, type Follows, type Friends, type Invites,
@@ -67,25 +68,28 @@ export function mount(root: HTMLElement): () => void {
     // —— today's ayah, the same for everyone ——
     if (ayah) {
       const a = ayah;
-      kids.push(card(L, { k: 'ayah' },
-        row({ gap: 6 }, img(starK, 18), tx(dyt('dy.newsHead'), 13, L.accent, { wt: 900 })),
-        txt(a.ar, { z: 24, c: L.text, f: 'q', ta: 'c', lh: 46, rtl: true }),
-        tx(a.tr, 15, L.text, { wt: 600, lh: 22 }),
-        row({ gap: 8 }, tx(a.ref, 13, L.muted, { wt: 900, grow: 1 }),
-          // `.ayc-share`: a filled pill in the card's colour with the share icon.
-          row({ gap: 6, al: 'c', fit: true, p: [9, 16, 9, 14], r: 99, bg: L.accent, edge: [3, mix('#ff000000', L.accent, 0.4)], tap: tp.on(() => { haptic(); void import('../../ui/ayahCards').then((m) => m.shareAyah(a)); }), label: dyt('dy.share') },
-            img(shK, 18), tx(dyt('dy.share'), 16, '#ffffffff', { wt: 900 })))));
+      // `.me-card.ayc.ayc-news`: a soft wash of the theme's colour from the top, an edge in it; the sparkle kicker, the
+      // ayah in the Hafs font (22–28 px), the translation at .86, the reference bold and the Share pill.
+      const ac = L.accent, spK = await iconArt('sparkle', 16, ac);
+      kids.push(colN({ k: 'ayah', gap: 0, p: [16, 16, 12, 16], r: cssBox('me-card').r ?? 22, edge: [4, mix(ac, L.line, 0.24)],
+        g: { a: 170, s: [[0, mix(ac, L.card, 0.12)], [0.62, L.card], [1, L.card]] } },
+        row({ gap: 6, al: 'c' }, img(spK, 16), tx(dyt('dy.newsHead'), tok('fs-s', 'n') || 14, ac, { wt: 800 })),
+        colN({ p: [6, 0, 8, 0] }, txt(a.ar, { z: Math.round(Math.min(28, Math.max(22, innerWidth * 0.06))), c: L.text, f: 'q', ta: 'c', lh: Math.round(Math.min(28, Math.max(22, innerWidth * 0.06)) * 2), rtl: true })),
+        colN({ p: [0, 0, 8, 0] }, tx(a.tr, tok('fs-m', 'n') || 16, alpha(L.text, 0.86), { wt: 400, lh: 25 })),
+        row({ gap: 10, al: 'c' }, tx(a.ref, tok('fs-s', 'n') || 14, L.text, { wt: 800, grow: 1 }),
+          row({ gap: 6, al: 'c', fit: true, p: [8, 14, 8, 14], minH: 40, r: 99, bg: ac, edge: [3, mix(ac, '#ff000000', 0.6)], tap: tp.on(() => { haptic(); void import('../../ui/ayahCards').then((m) => m.shareAyah(a)); }), label: dyt('dy.share') },
+            img(shK, 18), tx(dyt('dy.share'), 16, L.ink, { wt: 800 })))));
     }
     if (!account()) {
       const bb = cssBox('primary brand-btn');
       kids.push(meCard(L, { k: 'out', al: 'c', gap: 12, p: [20, 20, 20, 20] }, tx(nwt('nw.signIn'), 17, L.text, { wt: 700, ta: 'c' }),
         colN({ ...bb, p: [12, 18, 12, 18], r: bb.r ?? 14, fit: true, al: 'c', tap: tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), label: rt('rk.signIn') },
           tx(rt('rk.signIn'), 16, '#ffffffff', { wt: 900 }))));
-      return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, ...kids) };
+      return { top, body: colN({ gap: 14, p: [8, 32, 120, 32] }, ...kids) };
     }
     if (!data) {
       for (let i = 0; i < 4; i++) kids.push(row({ k: `sk${i}`, h: 64, r: 18, bg: alpha(L.text, L.dark ? 0.06 : 0.04) }));
-      return { top, body: colN({ gap: 12, p: [6, 16, 120, 16] }, ...kids) };
+      return { top, body: colN({ gap: 12, p: [8, 32, 120, 32] }, ...kids) };
     }
     const d = data;
     // —— friend asks ——
@@ -112,22 +116,37 @@ export function mount(root: HTMLElement): () => void {
     const fr = d.friends.friends;
     if (fr.length) {
       const { flame } = await import('../../ui/flame');
-      const fl = await Promise.all(([0, 1, 2] as const).map((tier) => drawn(`nflame:${tier}`, () => flame(tier, 18, true) as HTMLElement, 20, 20)));
+      const { myFigureCode } = await import('../../ui/actor');
+      const P = rewardPalette(), n1 = argb(P.n1), n2 = argb(P.n2), n3 = argb(P.n3);
+      const fl = await Promise.all(([0, 1, 2] as const).map((tier) => drawn(`nflame:${tier}`, () => flame(tier, 16, true) as HTMLElement, 18, 18)));
+      const big = await Promise.all(([1, 2] as const).map((tier) => drawn(`nflame96:${tier}`, () => flame(tier, 80, true) as HTMLElement, 84, 92)));
       const chL = fx ? (await import('../../i18n/challenges')).clt('cl.challenge') : '⚔';
+      const swK = await iconArt('swords', 18, L.text);
+      const me = myFigureCode();
+      // `.fr-card-wrap`: the card (the pair of characters in the friend streak's flame, the name, the streak in the theme's
+      // neon, today's state) with the Challenge chip at its lower end corner.
       const cards = await Promise.all(fr.map(async (f) => {
         const on = f.meToday && f.themToday;
         const name = f.name ?? rt('rk.private');
         const state = on ? ft('fr.both') : f.themToday ? ft('fr.you') : f.meToday ? ft('fr.them', { name }) : ft('fr.neither');
-        return row({ k: `fr:${f.pid}`, gap: 12, p: [12, 12, 12, 12], r: 18, bg: on ? alpha(L.accent, 0.12) : L.soft, bd: [1.5, on ? L.accent : L.line], tap: tp.on(prof(f)), label: name },
-          img(await av(f, 48), 48),
-          colN({ grow: 1, gap: 2 },
-            tx(name, 15, L.text, { wt: 900, ln: 1 }),
-            f.live ? tx(ft(f.live === 'listen' ? 'fn.listening' : 'fn.reading'), 12, '#ff2fb344', { wt: 800 }) : null,
-            row({ gap: 4 }, img(fl[on ? 2 : f.streak ? 1 : 0], 20), tx(f.streak ? ft('fr.streak', { n: f.streak }) : ft('fr.streak0'), 13, L.text, { wt: 800 })),
-            tx(state, 12, L.muted, { wt: 600 })),
-          chip(L, chL, tp.on(() => fx?.challenge(f.pid, name, () => void refresh()))));
+        const them = f.private ? null : f.figure ?? null;
+        const pair = me && them
+          ? colN({ w: 128, h: 96, r: 14, clip: true, ...(on ? { bg: mix(n3, L.card, 0.16) } : {}) },
+            colN({ abs: [4, 0, null, 0], al: 'c' }, img(big[on ? 1 : 0], 84, 92, { op: on ? 0.9 : 0.3 })),
+            row({ abs: [null, 0, 0, 0], jc: 'c', al: 'e', gap: 0 }, tp.actor(`nw:${f.pid}:a`, me, 58, 76), tp.actor(`nw:${f.pid}:b`, them, 58, 76)))
+          : row({ w: 128, h: 96, jc: 'c', al: 'c', gap: 4 }, img(await av({ avatar: null, figure: me }, 44), 44), img(await av(f, 44), 44));
+        const flag = !f.private && f.flag ? await imageArt(`flags/${f.flag.toLowerCase()}.svg`, 17, 13) : '';
+        return colN({ k: `fr:${f.pid}` },
+          row({ gap: 12, al: 'c', p: [8, 12, 52, 8], r: 18, bg: on ? mix(n2, L.card, 0.14) : L.card, edge: [3, on ? alpha(n1, 0.45) : alpha(L.text, 0.1)], tap: tp.on(prof(f)), label: name },
+            pair,
+            colN({ grow: 1, gap: 2 },
+              row({ gap: 4, al: 'c' }, flag ? img(flag, 17, 13) : null, tx(name, 17, L.text, { wt: 900, ln: 1 })),
+              f.live ? row({ gap: 5, al: 'c' }, colN({ w: 8, h: 8, r: 4, bg: '#ff2fb344' }), tx(ft(f.live === 'listen' ? 'fn.listening' : 'fn.reading'), 12, '#ff2fb344', { wt: 800 })) : null,
+              row({ gap: 3, al: 'c' }, img(fl[on ? 2 : f.streak ? 1 : 0], 18), tx(f.streak ? ft('fr.streak', { n: f.streak }) : ft('fr.streak0'), 15, n1, { wt: 800 })),
+              tx(state, 13, L.muted, { wt: 400 }))),
+          row({ abs: [null, 12, 12, null], fit: true }, chip(L, chL, tp.on(() => fx?.challenge(f.pid, name, () => void refresh())), false, { p: [4, 14, 4, 14], minH: 34 }, swK)));
       }));
-      kids.push(colN({ gap: 10, k: 'friends' }, h3(L, nwt('nw.friends')), ...cards));
+      kids.push(colN({ gap: 10, k: 'friends' }, tx(nwt('nw.friends'), tok('fs-h2', 'n') || 20, L.text, { wt: 900 }), ...cards));
     } else kids.push(tx(ft('fr.empty'), 14, L.muted, { wt: 600 }));
     // —— the feed ——
     kids.push(...await feed(tp, L, d));
@@ -153,7 +172,7 @@ export function mount(root: HTMLElement): () => void {
       if (rows.length) kids.push(card(L, { k: 'iv' }, h3(L, ft('fr.ivTitle')), ...rows));
     }
     // —— invite ——
-    kids.push(row({ k: 'invite', gap: 12, p: [14, 14, 14, 14], r: 20, bg: L.accent, edge: [4, alpha('#ff000000', 0.25)], label: ft('fr.invite'),
+    kids.push(row({ k: 'invite', gap: 12, al: 'c', p: [12, 12, 12, 12], r: 18, bd: [2, alpha(L.accent, 0.45)], label: ft('fr.invite'),
       tap: tp.on(async () => {
         try {
           const code = await friendInvite();
@@ -161,10 +180,11 @@ export function mount(root: HTMLElement): () => void {
           await share(ft('fr.invite'), ft('fr.inviteText'), friendInviteLink(code));
         } catch (e) { toast((e as Error).message); }
       }) },
-      tx('＋', 24, L.ink, { wt: 900 }),
-      colN({ grow: 1 }, tx(ft('fr.invite'), 16, L.ink, { wt: 900 }), tx(ft('fr.inviteSub'), 13, L.ink, { wt: 600 }))));
-    kids.push(tx(ft('fr.help'), 12, L.muted, { wt: 600 }));
-    return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, ...kids) };
+      // `.fr-invite`: a dashed accent outline (drawn solid here), the ＋ on an accent disc, the title and the line under it.
+      colN({ w: 40, h: 40, r: 20, bg: L.accent, al: 'c', jc: 'c' }, tx('＋', 22, '#ffffffff', { wt: 900 })),
+      colN({ grow: 1, gap: 2 }, tx(ft('fr.invite'), 17, L.text, { wt: 900 }), tx(ft('fr.inviteSub'), 15, L.muted, { wt: 400, lh: 22 }))));
+    kids.push(tx(ft('fr.help'), 14, L.muted, { wt: 400, lh: 20 }));
+    return { top, body: colN({ gap: 18, p: [8, 32, 120, 32] }, ...kids) };
   };
 
   async function feed(tp: Taps, L: Look, d: Data): Promise<N[]> {
@@ -189,7 +209,7 @@ export function mount(root: HTMLElement): () => void {
           row({ gap: 6 }, img(art, 24), tx(`${m.featLabel(f, d.meta)} · ${m.ago(f.at)}`, 13, L.muted, { wt: 700, grow: 1 }))),
         done ? chip(L, ft('fn.cheered', { n: done }), '', true) : chip(L, ft('fn.cheer'), tp.on(() => cheer(f.id, f.cheers ?? 0))));
     }));
-    const empty = !rows.length ? [tx(filter === 'near' ? (flag ? nwt('nw.noneNear', { place: (await import('../../ui/flag')).countryName(flag) }) : nwt('nw.noneNearNoFlag')) : nwt('nw.none'), 14, L.muted, { wt: 600 }),
+    const empty = !rows.length ? [tx(filter === 'near' ? (flag ? nwt('nw.noneNear', { place: (await import('../../ui/flag')).countryName(flag) }) : nwt('nw.noneNearNoFlag')) : nwt('nw.none'), 14, L.muted, { wt: 400 }),
       filter === 'near' && !flag ? chip(L, nwt('nw.setFlag'), tp.on(() => void import('../../ui/flag').then((fl) => fl.pickFlag('', { title: ft('fr.flagPick'), sub: ft('fr.flagSub'), none: ft('fr.flagNone'), search: ft('fr.flagSearch') },
         async (c) => { await setFlag(c); toast(nwt('nw.flagSet')); void refresh(); })))) : null] : [];
     const mine = await Promise.all((d.feats?.mine ?? []).slice(0, 3).map(async (f) => {
