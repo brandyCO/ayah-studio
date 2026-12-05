@@ -122,7 +122,7 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
       row({ ...bar, p: [bp[0] + safe().t, bp[1], bp[2], bp[3]] },
         row({ ...cssB('icon-btn back-btn', TB), w: bw, h: bh, r: bw / 2, jc: 'c', al: 'c', tap: tp.on(() => { haptic(6); location.hash = '#/'; }), label: t('mushaf.allSurahs') }, img(backK, 22)),
         colN({ grow: 1, gap: 0 },
-          cssT(t('common.surahTitle', { n: s.n, name: surahName(s) }), '<h1>', [...TB, 'brand'], { ln: 1, lh: undefined }),
+          cssT(t('common.surahTitle', { n: s.n, name: surahName(s) }), '<h1>', [...TB, 'brand'], { ln: 1 }),
           cssT(t('list.surahInfo', { tr: surahMeaning(s), n: s.ayahs }), '<p> muted', [...TB, 'brand'], { ln: 1 })),
         pill(t('reader.textSize'), tp.on(() => {
           haptic(6);
@@ -138,29 +138,38 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
     const selBg = mix(L.accent, L.card, L.dark ? 0.18 : 0.1);
     // .ayat > .ayah: .ayah-ar, then .ayah-en with its .ayah-num, as the web's reading view (sizes follow --reader-scale)
     const W = ['ayat'];
+    // .ayah-en: the .ayah-num chip inline before the text (inline-block, margin-inline-end 8 px), so the text's first line
+    // starts after it and the next lines run the full width: the chip laid over the start, the first line pushed by en spaces
+    const NW = [...W, 'ayah', 'ayah-en'];
+    const enBlock = (i: number, a: number, op?: number): N => {
+      const r = info.dir === 'rtl', et = cssText('ayah-en', [...W, 'ayah']), z = et.z ?? 16, lh = et.lh ?? Math.round(z * 1.55);
+      const chip = colN({ ...cssB('ayah-num', NW), fit: true, rtl: false }, cssT(`${n}:${a}`, 'ayah-num', NW, { ln: 1 }));
+      const cb = lay(chip, cw, measure(), false), pad = '\u2002'.repeat(Math.ceil((cb.w + 8) / (z * 0.5)));
+      return colN({ p: [8, 0, 0, 0], rtl: r, op },
+        cssT(pad + (tr[i] ?? ''), 'ayah-en', [...W, 'ayah'], { rtl: r, ta: 's' }),
+        { ...chip, abs: [8 + Math.max(0, (lh - cb.h) / 2), null, null, 0] } as N);
+    };
     const card = (i: number): N => {
       const a = i + 1, on = !!sel && a >= sel.lo && a <= sel.hi;
       const hold = tp.on(() => { haptic(12); ctl?.select(n, a); });
       const tap = tp.on(() => { if (sel) { haptic(6); ctl?.extend(a); } });
       const box = cssB(on ? 'ayah sel' : 'ayah', W), en = cssB('ayah-en', [...W, 'ayah']);
       return colN({ ...box, k: `a${a}`, id: `a${a}`, gap: 0, tap, hold, label: `${n}:${a}` },
-        cssT(arabic[i], 'ayah-ar', [...W, 'ayah'], { f: 'q', wt: 400, rtl: true, ta: 'e' }),
-        row({ gap: 0, al: 's', p: [8, 0, 0, 0], rtl: info.dir === 'rtl', op: en.op },
-          colN({ ...cssB('ayah-num', [...W, 'ayah', 'ayah-en']), fit: true, rtl: false, self: 's' }, cssT(`${n}:${a}`, 'ayah-num', [...W, 'ayah', 'ayah-en'], { ln: 1, lh: undefined })),
-          colN({ w: 8 }),
-          cssT(tr[i] ?? '', 'ayah-en', [...W, 'ayah'], { grow: 1, rtl: info.dir === 'rtl' })),
+        // the end-of-ayah number never wraps away from the last word (the web's line breaker keeps them together)
+        cssT(arabic[i].replace(/ (?=\S+$)/, '\u00a0'), 'ayah-ar', [...W, 'ayah'], { f: 'q', wt: 400, rtl: true, ta: 's' }),
+        enBlock(i, a, en.op),
         feature('tafsir') ? tafsirPart(tp, L, a) : null);
     };
     // Only the ayat near the screen are in the tree (a long surah stays a short tree, so an update stays cheap); the
     // rest are spacers of their measured height, so the scroll place never moves. Heights come from the kit's own
     // layout and are kept until the card's content changes.
-    const cw = innerWidth - 28, rtl = dir() === 'rtl';
+    const cw = innerWidth - 32, rtl = dir() === 'rtl';
     const tsig = (a: number) => { const st = taf.get(a); return st?.open ? `${st.loading ? 'l' : st.failed ? 'f' : `${st.src?.id}:${st.blocks?.length}:${st.x?.verses.length}`}${st.picking ? 'p' : ''}` : ''; };
     const keyOf = (i: number) => `${info.id}:${k}:${cw}:${tsig(i + 1)}`;
     const known = (i: number) => { const c = heights[i]; return c && c.key === keyOf(i) ? c.h : undefined; };
     const measureCard = (i: number) => { const h = lay(card(i), cw, measure(), rtl).h; heights[i] = { key: keyOf(i), h }; return h; };
     const hint = cssT(t('reader.hint'), 'hint muted', ['screen'], { ta: 'c' });
-    const GAP = 12, hintH = lay(hint, cw, measure(), rtl).h, top0 = 12 + hintH + GAP;
+    const GAP = 10, hintH = lay(hint, cw, measure(), rtl).h, top0 = 15 + hintH + GAP;
     // Every card down to the end of the window is measured (the spacer above is then exact, so nothing ever moves);
     // the ones below stand in at the average until the idle pass measures them. Long work yields every ~8 ms.
     const view = innerHeight;
@@ -193,7 +202,7 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
     while (last + 1 < measured && tops[last + 1] <= to) last++;
     win = [tops[first] ?? 0, (tops[last] ?? 0) + (hs[last] ?? 0)];
     const span = (a: number, b: number) => { let sum = 0; for (let i = a; i < b; i++) sum += hs[i] + GAP; return sum - GAP; };
-    const body = colN({ p: [12, 14, 170, 14], gap: GAP },
+    const body = colN({ p: [15, 16, 170, 16], gap: GAP },
       hint,
       first > 0 ? colN({ k: 'above', h: span(0, first) }) : null,
       ...Array.from({ length: last - first + 1 }, (_, j) => card(first + j)),
@@ -204,7 +213,7 @@ export function mount(root: HTMLElement, n: number, focusAyah?: number): () => v
 
   function tafsirPart(tp: Taps, L: Look, a: number): N {
     const st = taf.get(a);
-    const link = row({ p: [6, 0, 2, 0], gap: 6, fit: true, label: t('tafsir.link'), tap: tp.on(() => {
+    const link = row({ p: [6, 0, 12, 0], gap: 6, /* .tafsir-wrap margin 2 0 8 + the button's padding 4 0 */ fit: true, label: t('tafsir.link'), tap: tp.on(() => {
       haptic(6);
       if (st?.open) { st.open = false; scr.paint(); } else void openTafsir(a);
     }) }, cssT(`${t('tafsir.link')} ${st?.open ? '▴' : '▾'}`, '<button> tafsir-link', ['ayah', 'tafsir-wrap'], { ln: 1 }));

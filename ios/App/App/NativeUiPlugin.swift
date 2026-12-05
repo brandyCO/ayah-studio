@@ -369,6 +369,10 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
             }
             if let ec = n.edgeC {
                 let e = CAShapeLayer(); e.frame = local; e.path = uiPath(local.offsetBy(dx: 0, dy: n.edgeH), n.r); e.fillColor = ec
+                // only outside the box, like a CSS box-shadow: a see-through fill must not show the edge through it
+                let m = CAShapeLayer(); m.frame = local; m.fillRule = .evenOdd
+                let mp = CGMutablePath(); mp.addRect(local.insetBy(dx: -99, dy: -99)); mp.addPath(uiPath(local, n.r)); m.path = mp
+                e.mask = m
                 rl.addSublayer(e)
             }
             rl.addSublayer(L.face)
@@ -734,10 +738,12 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             s.root.transform = .identity; s.root.alpha = 1; s.root.isHidden = false
             s.root.frame = CGRect(x: w.frame.minX + x, y: w.frame.minY + inset + y, width: ww, height: hh)
             // A whole screen lies right over the page, under the stage (its characters stand on it); a bar or a card on top.
-            s.root.layer.zPosition = s.scroll ? 0 : num(o["z"], 2)
-            if s.scroll { if s.root.superview !== host {
+            // A sheet that scrolls a box of its own (doc false) stays a layer on top, over its dimmed backdrop.
+            let page = s.scroll && s.doc
+            s.root.layer.zPosition = page ? 0 : num(o["z"], 2)
+            if page { if s.root.superview !== host {
                 // over the page and over the screens shown before it (a dialog over its screen), under the stage
-                let roots = Set(self.surfs.values.filter { $0.scroll && $0 !== s }.map { ObjectIdentifier($0.root) })
+                let roots = Set(self.surfs.values.filter { $0.scroll && $0.doc && $0 !== s }.map { ObjectIdentifier($0.root) })
                 let below = host.subviews.last { roots.contains(ObjectIdentifier($0)) } ?? w
                 s.root.removeFromSuperview(); host.insertSubview(s.root, aboveSubview: below)
             } }

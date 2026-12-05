@@ -54,9 +54,9 @@ export function mount(root: HTMLElement): () => void {
         colN({ p: [cssSize('<p> muted', E).mt, 0, cssSize('<p> muted', E).mt, 0], al: 'c' }, cssT(t('dr.empty'), '<p> muted', E, { ta: 'c' })),
         row({ ...cssB('primary brand-btn', E), fit: true, label: t('dr.make'),
           tap: tp.on(() => { haptic(); void todaysAyah().then((d) => { location.hash = d ? `#/reel/${d.s}/${d.from}-${d.to}` : '#/'; }); }) },
-        img(sparkK, 18), cssT(t('dr.make'), 'primary brand-btn', E, { ln: 1, lh: undefined })),
+        img(sparkK, 18), cssT(t('dr.make'), 'primary brand-btn', E, { ln: 1 })),
         row({ ...cssB('chip', E), fit: true, label: t('dr.choose'),
-          tap: tp.on(() => { haptic(6); void import('../../ui/ayahPicker').then((m) => m.openAyahPicker()); }) }, cssT(t('dr.choose'), 'chip', E, { ln: 1, lh: undefined })))) } satisfies Built;
+          tap: tp.on(() => { haptic(6); void import('../../ui/ayahPicker').then((m) => m.openAyahPicker()); }) }, cssT(t('dr.choose'), 'chip', E, { ln: 1 })))) } satisfies Built;
     }
     const grid = cssB('draft-grid', ['screen']), gg = grid.gap ?? 14;
     const W = Math.floor((innerWidth - 16 * 2 - gg) / 2), H = Math.round(W * 16 / 9);
@@ -69,7 +69,7 @@ export function mount(root: HTMLElement): () => void {
         colN({ ...cssB('draft-thumb', DO), w: W, h: H, clip: true },
           thumbs[i] ? img(thumbs[i], W, H) : null,
           row({ ...cssB('bg-del draft-del', ['draft']), abs: [6, null, null, 6], w: delW, h: delW, r: delW / 2, jc: 'c', label: t('dr.delete'), tap: tp.on(() => { haptic(6); ask = d; scr.paint(); }) },
-            cssT('✕', 'bg-del draft-del', ['draft'], { ln: 1, lh: undefined }))),
+            cssT('✕', 'bg-del draft-del', ['draft'], { ln: 1 }))),
         cssT(title, '<strong>', DO, { ln: 2, p: [4, 0, 0, 0] }),
         d.project.series ? cssT(t('ed.series-part', { k: d.project.series.part, n: d.project.series.of }), '~ muted small', DO) : null,
         cssT(`${reciterById(d.project.reciterId).short} · ${ago(d.updated)}`, '~ muted small', DO, { ln: 1 }));

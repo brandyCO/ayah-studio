@@ -1,6 +1,7 @@
 // What every screen builder of this folder shares (docs/native.md): the app's colours from its own theme data (never
 // read from the page), a surface that is shown / updated / hidden with the screen, taps that call functions, art made
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
+import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
 import { Ui as NUi, art, artOf, colN, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
@@ -241,7 +242,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       shown = true;
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
-      place(res?.laid ?? {}, b.glide ?? 0);
+      lastLaid = res?.laid ?? {};
+      place(lastLaid, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});
       window.dispatchEvent(new CustomEvent('kit-laid', { detail: { sid, laid: res?.laid ?? {} } })); // the guide's holes
       if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
@@ -251,6 +253,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     }
   }
   function place(laid: Record<string, [number, number, number, number]>, glide = 0) {
+    if (underSheet) { hideActors(); return; }
     const sig = JSON.stringify([laid, [...taps.actors]]);
     if (sig === laidSig) return;
     laidSig = sig;
@@ -271,6 +274,15 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     }
   }
   const hideActors = () => { actors.forEach((a) => a.hide()); actors.clear(); laidSig = ''; };
+  // A kit sheet over this screen: its characters (on the Stage, above all screens) step off until the sheets are gone.
+  let underSheet = sheetsOpen > 0, lastLaid: Record<string, [number, number, number, number]> = {};
+  const onSheets = (e: Event) => {
+    const now = (e as CustomEvent<number>).detail > 0;
+    if (now === underSheet) return;
+    underSheet = now;
+    if (now) hideActors(); else if (shown && !gone) place(lastLaid);
+  };
+  window.addEventListener('kit-sheets', onSheets);
   let timer = 0;
   const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void paint(), 60); };
   for (const e of events) window.addEventListener(e, soon);
@@ -299,6 +311,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       clearTimeout(timer);
       for (const e of events) window.removeEventListener(e, soon);
       window.removeEventListener('kit-uncovered', uncovered);
+      window.removeEventListener('kit-sheets', onSheets);
       mq.removeEventListener('change', soon);
       off?.remove();
       offF?.remove();
@@ -330,7 +343,7 @@ export function cssTopbar(L: Look, back: { key: string; tap: string; label: stri
     row({ ...bar, p: [bp[0] + safeTop(), bp[1], bp[2], bp[3]] },
       back ? row({ ...cssBox('icon-btn back-btn', TB), w: bw, h: bh, r: bw / 2, jc: 'c', al: 'c', tap: back.tap, label: back.label }, { t: 'i', img: back.key, w: 22, h: 22 }) : null,
       colN({ grow: 1, gap: 0 },
-        cssT(title, '<h1>', [...TB, 'brand'], { ln: 1, lh: undefined }),
+        cssT(title, '<h1>', [...TB, 'brand'], { ln: 1 }),
         sub ? cssT(sub, '<p> muted', [...TB, 'brand'], { ln: 2 }) : null),
       ...acts),
     colN({ h: 1, bg: L.line }));

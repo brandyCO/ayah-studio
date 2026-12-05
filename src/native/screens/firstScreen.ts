@@ -33,7 +33,9 @@ const white = <E extends Element>(e: E) => { (e as unknown as HTMLElement).style
 export interface FirstActs { start(): void; signIn(how: SignInWith): Promise<void>; hero(): HTMLElement; googleG(): HTMLElement }
 
 export function mountFirst(d: HTMLDialogElement, acts: FirstActs): () => void {
-  let step: 'home' | 'sign' = 'home', busy = false;
+  let step: 'home' | 'sign' = 'home', busy = false, leaving = false, launched = false;
+  // The launch's character fades out over the first screen: this one stands up only once it has gone.
+  void import('../../ui/opening').then((m) => m.openingGone).then(() => { launched = true; scr.paint(); });
   const code = encode(normalize({ ...DEFAULT, face: 0 }));
   const cur = LANGS.find((l) => l.id === lang());
   const scr = surface('first-screen', d, async (tp: Taps) => {
@@ -55,7 +57,12 @@ export function mountFirst(d: HTMLDialogElement, acts: FirstActs): () => void {
           lead, tx(label, k.t.z!, k.t.c ?? WHITE, { wt: k.t.wt, ls: k.t.ls, ta: 'c', ln: 2 })); };
     let foot: N[];
     if (step === 'home') {
-      foot = [btn(fe('fw.start'), tp.on(() => { haptic(12); acts.start(); }), true)];
+      foot = [btn(fe('fw.start'), tp.on(() => {
+        haptic(12);
+        // One character at a time: the onboarding's own stands up as it slides in, so this one steps off now (the web
+        // crossfades two pages; on the phone the Stage is above both screens, so both would show).
+        leaving = true; scr.actor('fs1')?.hide(); acts.start();
+      }), true)];
       if (signInAvailable()) foot.push(btn(fe('fw.have'), tp.on(() => { haptic(10); step = 'sign'; scr.paint(); }), false));
     } else {
       const sign = (how: SignInWith) => tp.on(() => {
@@ -84,7 +91,7 @@ export function mountFirst(d: HTMLDialogElement, acts: FirstActs): () => void {
       colN({ grow: 1, al: 'c', jc: 'c' },
         colN({ w: box, h: box },
           img(heroK, box, box),
-          tp.actor('fs1', code, hs * 0.72, hs * 0.72 * 262 / 200, { abs: [null, null, pad - hs * 0.16, pad + hs * 0.14] }))),
+          leaving || !launched ? null : tp.actor('fs1', code, hs * 0.72, hs * 0.72 * 262 / 200, { abs: [null, null, pad - hs * 0.16, pad + hs * 0.14] }))),
       colN({ p: [34, 24, 0, 24], al: 'c', gap: 10 },
         img(wordK, ww, wh),
         tx(step === 'home' ? fe('fw.tagline') : fe('fw.signText'), tagT.z!, tagT.c ?? WHITE, { wt: tagT.wt, ta: 'c', lh: tagT.lh })),

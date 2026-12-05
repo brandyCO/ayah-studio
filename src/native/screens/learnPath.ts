@@ -17,7 +17,7 @@ import { strength } from '../../data/pageMemory';
 import { isFlawless } from '../../data/learnLamps';
 import { practiceTarget } from '../../data/practice';
 import { loadMeta, type SurahMeta } from '../../data/quran';
-import { surahName } from '../../i18n';
+import { surahName, t } from '../../i18n';
 import { lt, type LearnKey } from '../../i18n/learn';
 import { fe } from '../../i18n/front';
 import { SWAY } from '../../ui/courseModel';
@@ -30,7 +30,8 @@ import { flame, flameTier } from '../../ui/flame';
 import { myFigureCode } from '../../ui/actor';
 import { encode, normalize, parse } from '../../ui/figure';
 import { haptic } from '../../ui/dom';
-import { tabBar } from '../../ui/tabs';
+import { goMushaf, tabBar } from '../../ui/tabs';
+import { pathMode } from '../../ui/prefs';
 import { scenery } from '../../ui/lpScenery';
 import { motifEl } from '../../ui/surahTheme';
 import { cssBox, cssIcon, cssSize, cssText, cssVal } from '../tokens';
@@ -413,7 +414,9 @@ export async function mount(root: HTMLElement): Promise<() => void> {
 
     // —— the top bar: the course row plus where to start (page memory, the Hifz shelf) ——
     const top = colN({ id: 'gdLearn' },
-      await topRow(tp, L, 'memorise', [await topPill(tp, 'lp-book', G.book, lt('learn.choose'), () => openMenu(), lt('learn.chooseStartAria'))]));
+      await topRow(tp, L, 'memorise', [await topPill(tp, 'lp-book', G.book, lt('learn.choose'), () => openMenu(), lt('learn.chooseStartAria')),
+        // journey mode: the path is the first tab, so the mushaf is one tap away here (as the web's .lp-mushaf)
+        ...(pathMode() ? [await topPill(tp, 'lp-mushaf', G.page, '', () => goMushaf(), t('tab.read'))] : [])], 'bell'));
 
     // —— the dock: a card for the step tapped, or the day's ring, Continue and Practice ——
     let dock: N | undefined;

@@ -164,7 +164,7 @@ export async function openNightNative(src: NightSource) {
     const chip = (mn: number) => {
       const cls = mn === sleepMin ? 'chip on' : 'chip';
       return row({ ...cssBox(cls, NB), k: `s${mn}`, fit: true, tap: ctlTaps.on(() => { haptic(6); setSleep(mn); showControls(); }), label: mn ? t('night.min', { n: mn }) : t('night.off') },
-        txt(mn ? t('night.min', { n: mn }) : t('night.off'), { ...cssText(cls, NB), ln: 1, lh: undefined }));
+        txt(mn ? t('night.min', { n: mn }) : t('night.off'), { ...cssText(cls, NB), ln: 1 }));
     };
     await show({ sid: 'night-bot', x: 0, y: ctlShown ? H - BOTH : H, w: W, h: BOTH, z: Z + 4, bg: '#00000000',
       body: row({ g: botB.g, w: W, h: BOTH, p: [18, 12, sa.b + 14, 12], gap: cssBox('night-sleep', ['night', 'night-controls night-bottom']).gap ?? 6, wrap: true, jc: 'c', al: 'c' },

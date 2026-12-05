@@ -11,8 +11,11 @@ import { haptic } from '../../ui/dom';
 import { dir } from '../../i18n';
 import { fe } from '../../i18n/front';
 import type { HifzGoalModel } from '../../ui/hifzToday';
-import { cssBox, cssText, cssVal } from '../tokens';
+import { cssBox, cssSize, cssText, cssVal } from '../tokens';
 import '../../ui/onboard.css';
+import '../../ui/hifzToday.css';
+import { surahName } from '../../i18n';
+import { lt } from '../../i18n/learn';
 
 export interface ObOpt { id: string; title: string; sub?: string; ic?: string; num?: string; hue: string; on: boolean }
 /** What one step shows: from ui/onboard.ts. */
@@ -81,7 +84,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     const bubble = v.ask ? colN({ grow: 1, p: [0, 0, 44, 0] }, bub) : bub;
     const me = tp.actor('ob', ctx.code, cw, ch);
     const talk = v.ask
-      ? row({ gap: 12, al: 'e', p: [6, 0, 8, 0] }, me, bubble)
+      ? row({ gap: 6, al: 'e', p: [8, 0, 4, 0] }, me, bubble) // .ob-talk.ask: gap 6px, padding 8px 0 4px
       // .ob-talk: the bubble and the character centred in the room the page has (flex 1, gap 22, 4vh under it)
       : colN({ al: 'c', jc: 'c', gap: 22, p: [0, 0, Math.round(H * 0.04), 0], minH: TALK_H() }, bubble, me, flameK ? img(flameK, 76) : null);
 
@@ -106,12 +109,17 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
       tx(fe('wg.title'), 16, WHITE, { wt: 900 })));
     if (v.safe) below.push(tx(v.safe, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh, ta: 'c' }));
 
-    const body = colN({ p: [8, 16, 16, 16], gap: 14, k: `ob:${v.s}` }, talk, ...below);
+    // The character and its words stay put; only what is under them scrolls (Marwan 2026-12-05). On the web the whole
+    // page scrolled, which on the phone left the character (on the Stage) behind its moving bubble.
+    const pinned = below.length > 0;
+    const body = colN({ p: [pinned ? 4 : 8, 16, 16, 16], gap: 14, k: `ob:${v.s}` }, ...(pinned ? [] : [talk]), ...below);
     // .ob-foot (a line on top) and .ob-go (the brand fill, its darker edge; greyed and faded while disabled)
     const ft = cssBox('ob-foot', OB), goB = cssBox('button:ob-go', [...OB, 'ob-foot']), goT = cssText('button:ob-go', [...OB, 'ob-foot']);
     const ftLine = cssVal('ob-foot', OB, 'border-top-color');
     const goBg = goB.bg ?? accent, goEdge = goB.edge ?? [5, accD];
-    const dock = colN({ p: [ft.p?.[0] ?? 12, 16, 16 + sf.b, 16] },
+    const pageBg = cssBox('dialog:ob').bg ?? L.bg;
+    // .ob-foot sits under the page on the web, never over it: here the list scrolls under it, so it is solid.
+    const dock = colN({ p: [ft.p?.[0] ?? 12, 16, 16 + sf.b, 16], bg: pageBg },
       ftLine ? colN({ h: 2, bg: ftLine, abs: [0, 0, null, 0] }) : null,
       row({ ...goB, g: v.goOff ? undefined : goB.g, bg: v.goOff ? gray(goBg) : goBg, edge: v.goOff ? [goEdge[0], gray(goEdge[1])] : goEdge, op: v.goOff ? 0.45 : undefined, minH: 56, jc: 'c', al: 'c',
         tap: v.goOff ? undefined : tp.on(() => { haptic(12); slide = 1; ctx.next(); }), label: v.go },
@@ -129,39 +137,61 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     const obg = cssBox('dialog:ob');
     // dark: a radial glow of the accent from the top (radial-gradient(120% 70% at 50% 0%, accent 22%, bg 62%))
     const sky = obg.g?.s ?? (L.dark ? [[0, mix(accent, L.bg, 0.22)], [(0.7 * 0.62 * H) / Math.max(H, 1200), L.bg], [1, L.bg]] as [number, string][] : undefined);
-    return { top, body, dock, bg: obg.bg ?? L.bg, sky, slide: moved ? s ?? 1 : undefined, glide: moved ? 460 : 0 };
+    // The pinned part is solid so the list passes under it; in dark it carries the sky's glow down to where it ends.
+    // Pinned, the list scrolls under the top: the sky's start is drawn in the top, fading to the colour the rest of the
+    // page holds (the sky behind a scrolling list would slide away from it).
+    let topLook: Partial<N> = { bg: pageBg }, rest = pageBg;
+    if (sky) {
+      rest = sky.length > 2 ? sky[Math.floor(sky.length / 2)][1] : sky[sky.length - 1][1];
+      topLook = { g: { a: 180, s: [[0, sky[0][1]], [1, rest]] } };
+    }
+    const topAll = pinned ? colN(topLook, top, colN({ p: [0, 16, 6, 16] }, talk)) : top;
+    return { top: topAll, body, dock: pinned ? { ...dock, bg: rest } : dock, bg: pinned ? rest : obg.bg ?? L.bg, sky: pinned ? undefined : sky, slide: moved ? s ?? 1 : undefined, glide: moved ? 460 : 0 };
   }, ['theme-changed', 'language-changed']);
   return { paint: () => scr.paint(), gone: () => scr.gone(), actor: (id: string) => scr.actor(id) };
 }
 
-/** The hifz goal's three questions (ui/hifzToday.ts hifzGoalForm, as kit rows). */
-function hifzForm(tp: Taps, L: { text: string; muted: string; card: string; line: string; soft: string }, m: HifzGoalModel, accent: string, changed: () => void): N {
-  const chip = (on: boolean, label: string, f: () => void): N => row({ p: [9, 14, 9, 14], r: 99, fit: true, bg: on ? accent : L.soft, bd: [1.5, on ? accent : L.line],
-    tap: tp.on(() => { haptic(8); f(); changed(); }), label }, tx(label, 14, on ? WHITE : L.text, { wt: 800 }));
+/** The hifz goal's three questions (ui/hifzToday.ts hifzGoalForm), its look read from hifzToday.css (.hg-*) inside the
+ *  onboarding's .ob-hifz, so it is the web's form: option cards with their 3D edge (green when picked), the picked surah /
+ *  juz as the web's select box, chips, and the promise on its green card. */
+function hifzForm(tp: Taps, L: { text: string; muted: string; card: string; line: string; soft: string }, m: HifzGoalModel, _accent: string, changed: () => void): N {
+  const F = [...PG, 'ob-hifz', 'hg-form'];
+  const h3 = cssText('h3:', F);
+  const head = (s: string, first = false) => colN({ p: [first ? 0 : 16, 0, 8, 0] }, tx(s, h3.z!, h3.c ?? L.muted, { wt: h3.wt }));
+  const CH = [...F, 'hg-chips'];
+  const chip = (on: boolean, label: string, f: () => void): N => {
+    const C = `button:chip${on ? ' on' : ''}`, cb = cssBox(C, CH), ct0 = cssText(C, CH), cz = cssSize(C, CH);
+    return row({ p: cb.p, r: cb.r, bg: cb.bg, bd: cb.bd, edge: cb.edge, minH: cz.minH || undefined, fit: true, al: 'c', tap: tp.on(() => { haptic(8); f(); changed(); }), label },
+      tx(label, ct0.z ?? 14, ct0.c ?? L.text, { wt: ct0.wt }));
+  };
   const k = m.kind();
-  const head = (s: string) => tx(s, 16, L.text, { wt: 900 });
+  const O = [...F, 'hg-opts', 'hg-opt-wrap'];
+  const selB = cssBox('select:hg-select', O), selT = cssText('select:hg-select', O);
   const kinds = m.kinds.map(([id, title, sub]) => {
-    const on = k === id;
-    const pickWhich = id === 'surah' || id === 'juz';
-    return colN({ p: [12, 14, 12, 14], r: 16, gap: 6, bg: on ? mix(accent, L.card, 0.12) : L.card, bd: [2, on ? accent : L.line],
-      tap: tp.on(() => { haptic(8); m.pick(id); changed(); if (pickWhich && !on) openWhich(m, id, changed); }), label: title },
-    tx(title, 15.5, L.text, { wt: 900 }), tx(sub, 13, L.muted, { wt: 700 }),
-    on && pickWhich ? row({ p: [7, 12, 7, 12], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => openWhich(m, id, changed)), label: m.titles[id] },
-      tx(`${m.whichLabel()}  ▾`, 14, L.text, { wt: 800 })) : null);
+    const on = k === id, pickWhich = id === 'surah' || id === 'juz';
+    const C = `button:hg-opt${on ? ' on' : ''}`, ob = cssBox(C, O), IN = [...O, C, 'hg-opt-t'];
+    const bT = cssText('b:', IN), sT = cssText('span:', IN);
+    return colN({ gap: 8 },
+      colN({ ...ob, gap: 2, tap: tp.on(() => { haptic(8); m.pick(id); changed(); if (pickWhich && !on) openWhich(m, id, changed); }), label: title },
+        tx(title, bT.z!, bT.c ?? L.text, { wt: bT.wt }), tx(sub, sT.z!, sT.c ?? L.muted, { wt: sT.wt })),
+      on && pickWhich ? row({ ...selB, minH: 44, al: 'c', tap: tp.on(() => openWhich(m, id, changed)), label: m.titles[id] },
+        colN({ grow: 1 }, tx(m.whichLabel(), selT.z ?? 15, selT.c ?? L.text, { wt: selT.wt, ln: 1 })), tx('▾', 14, L.muted, { wt: 900 })) : null);
   });
-  return colN({ gap: 10 },
-    head(m.titles.what), ...kinds,
+  const pB = cssBox('p:hg-promise', [...PG, 'ob-hifz']), pT = cssText('p:hg-promise', [...PG, 'ob-hifz']);
+  return colN({ gap: 0, p: [0, 0, 8, 0] },
+    head(m.titles.what, true), colN({ gap: 8 }, ...kinds),
     head(m.titles.time), row({ gap: 8, wrap: true }, ...m.minutes.map(([n, label]) => chip(n === m.mins(), label, () => m.setMins(n)))),
     head(m.titles.chunk), row({ gap: 8, wrap: true }, ...m.chunks.map(([c, label]) => chip(c === m.chunk(), label, () => m.setChunk(c)))),
-    tx(m.promise(), 15, L.text, { wt: 800, lh: 21 }));
+    colN({ p: [14, 0, 0, 0] }, colN({ ...pB, p: pB.p ?? [12, 14, 12, 14] }, tx(m.promise(), pT.z ?? 15, pT.c ?? L.text, { wt: pT.wt ?? 800, lh: pT.lh }))));
 }
 
 /** Which surah / juz: a kit list sheet. */
 function openWhich(m: HifzGoalModel, id: 'surah' | 'juz', changed: () => void) {
-  const items: [number, string][] = id === 'surah' ? m.meta.map((x, i) => [i + 1, `${i + 1}. ${x.en ?? x.ar}`]) : Array.from({ length: 30 }, (_, i) => [i + 1, `${i + 1}`]);
+  // The web's own <select> options: "n. surah name" (the interface language's names) and "Juz n".
+  const items: [number, string][] = id === 'surah' ? m.meta.map((x, i) => [i + 1, `${i + 1}. ${surahName(x)}`]) : Array.from({ length: 30 }, (_, i) => [i + 1, lt('learn.juzN', { n: i + 1 })]);
   nativeSheet((t, L, close) => colN({ gap: 2 },
     colN({ p: [0, 4, 8, 4] }, tx(m.titles[id], 20, L.text, { wt: 900 })),
     ...items.map(([n, label]) => row({ p: [12, 14, 12, 14], r: 12, bg: n === m.which() ? L.soft : '#00000000',
       tap: t.on(() => { haptic(8); m.pick(id, n); close(); changed(); }), label },
-    tx(id === 'juz' ? `${m.titles.juz} ${label}` : label, 16, L.text, { wt: 800, rtl: dir() === 'rtl' })))));
+    tx(label, 16, L.text, { wt: 800, rtl: dir() === 'rtl' })))), undefined, true);
 }

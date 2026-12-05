@@ -12,9 +12,13 @@ const frames = () => new Promise<void>((r) => requestAnimationFrame(() => reques
 
 /** Tells the app the first screen is up (at most 3.5 s after start), so the native splash leaves. Resolves once
  *  the opening has left the screen, so main.ts can hold the start-up extras until then. */
+let goneR: () => void = () => {};
+/** Resolves once the launch's own character has left the screen (at once on the web), so a screen's character never
+ *  stands beside it (the first screen: Marwan 2026-12-05, "two characters"). */
+export const openingGone: Promise<void> = new Promise((r) => { goneR = r; });
 export function playOpening(firstScreen: Promise<unknown> = Promise.resolve()): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return Promise.resolve();
-  return Promise.race([firstScreen.catch(() => {}), wait(3500)])
+  if (!Capacitor.isNativePlatform()) { goneR(); return Promise.resolve(); }
+  const p = Promise.race([firstScreen.catch(() => {}), wait(3500)])
     .then(frames)
     // The app answers once its opening has left the screen (AppActivity / AyahBridgeViewController), so the start-up
     // work main.ts holds until then never competes with the character playing (owner 2026-11-30: "laggy opening");
@@ -32,4 +36,6 @@ export function playOpening(firstScreen: Promise<unknown> = Promise.resolve()): 
         if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 8000 }); else go();
       }, 12000);
     });
+  void p.then(goneR, goneR);
+  return p;
 }

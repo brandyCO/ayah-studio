@@ -422,7 +422,9 @@ async function run(c: ChestMoment): Promise<boolean> {
       } else if (!x.done) hint(p >= 0.62 ? 2 : 1);
       if (!x.done) { s.go(strainOf(p), `strain${n}`, 900, 'strain'); return; }
       s.tap(0, tapRegion, false);
-      s.anim(tapL[shown], [{ opacity: 0 }], { d: 150 });
+      // Every hint goes (the last one's slow pulse may only begin after this tap: a second, later move keeps them out,
+      // so "Almost!" never stays under the prizes).
+      for (const l of tapL) { s.anim(l, [{ opacity: 0 }], { d: 150 }); s.anim(l, [{ opacity: 0 }, { opacity: 0 }], { d: 1, dl: 320 }); }
       const crouch = c.epic ? 560 + c.epic * 220 : 170;
       if (c.epic) {
         s.ev(0, 'charge');

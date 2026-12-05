@@ -379,7 +379,11 @@ public final class NativeUi {
             if (n.t == 'b') {
                 float sink = down && n.hasEdge ? Math.max(0, n.edgeH - 2) : 0;
                 if (n.hasSh) { round(x, y, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(0xff000000, 0.004f)); paint.setShadowLayer(Math.max(0.1f, n.shB / 2), 0, n.shY, alpha(Color.alpha(n.shC) == 255 ? (n.shC & 0x00ffffff) | 0xfe000000 : n.shC, a)); /* a see-through shadow colour keeps its own alpha, not the paint's */ c.drawPath(path, paint); paint.clearShadowLayer(); }
-                if (n.hasEdge) { round(x, y + n.edgeH, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(n.edgeC, a)); c.drawPath(path, paint); }
+                if (n.hasEdge) { // only outside the box, like a CSS box-shadow: a see-through fill must not show the edge through it
+                    c.save(); round(x, y, b.w, b.h, n.r);
+                    if (android.os.Build.VERSION.SDK_INT >= 26) c.clipOutPath(path); else c.clipPath(path, android.graphics.Region.Op.DIFFERENCE);
+                    round(x, y + n.edgeH, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(n.edgeC, a)); c.drawPath(path, paint); c.restore();
+                }
                 y += sink;
                 if (n.hasBg || n.hasG) {
                     round(x, y, b.w, b.h, n.r);
