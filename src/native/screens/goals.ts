@@ -395,7 +395,7 @@ async function goalsCard(tp: Taps, L: Look): Promise<N> {
     : null;
   const kids: (N | null)[] = [head, reset];
   // The other side's goals drawn ahead while idle, so switching Today / This week is at once (Marwan 2026-12-05).
-  requestIdleCallbackSafe(() => { for (const g of (tab === 'week' ? list : wk).slice(0, 3)) void goalRow(new Taps(), L, g, g.week ? weekClaimed(g.id) : goalClaimed(g.id), () => {}).catch(() => {}); if (withCh && tab !== 'ch') void challengesN(new Taps(), L).catch(() => {}); });
+  requestIdleCallbackSafe(() => { for (const g of (tab === 'week' ? list : wk).slice(0, 3)) void goalRow(new Taps(), L, g, g.week ? weekClaimed(g.id) : goalClaimed(g.id), () => {}).catch(() => {}); if (withCh && tab !== 'ch') void challengesN(new Taps(), L).catch(() => {}); if (list.some((g) => g.kind === 'dhikr')) { void import('../../ui/tasbih'); void import('./tasbih').then((m) => m.warmTasbih(L)); } });
   // "Open all n chests" (`.goal-harvest`) when two or more wait.
   const waiting = await waitingChests();
   if (waiting.length >= 2) {
