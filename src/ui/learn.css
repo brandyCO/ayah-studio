@@ -284,6 +284,7 @@
 .lk-bar span { display: block; height: 100%; width: 4%; border-radius: inherit; background: linear-gradient(#7bd650, #4caf2a); box-shadow: inset 0 3px 0 rgba(255,255,255,.35); transition: width .5s var(--ease-spring, ease-out); }
 .lk-card { display: grid; gap: 10px; justify-items: center; }
 .lk-q { margin: 6px 0 0; font-size: var(--fs-h3, 20px); font-weight: 800; }
+.lk-back { margin: 0; font: 900 .8rem var(--ui-round); color: #1899d6; letter-spacing: .06em; }
 .lk-meant { margin: 0; font-size: var(--fs-h3, 20px); font-weight: 700; color: var(--accent); }
 .lk-line { margin: 0; font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: clamp(26px, 7vw, 36px); line-height: 2; direction: rtl; }
 .lk-blank { display: inline-block; min-width: 2.4em; color: transparent; border-bottom: 3px solid var(--accent); border-radius: 4px; }

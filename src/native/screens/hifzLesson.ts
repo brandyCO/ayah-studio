@@ -264,6 +264,7 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
           colN({ h: 3, r: 2, bg: filled ? (d.ok ? S.good : S.bad) : L.accent }))]
         : card.k === 'next' && i > card.i ? [] : [tx(w, S.line.z!, L.text, { f: 'q', wt: 400, lh: S.line.lh, rtl: true })]);
       if (card.k === 'next') line.push(tx('…', S.line.z!, L.muted));
+      if (card.back) body.push(tx(lt('learn.reviewKicker'), 13, '#ff1899d6', { wt: 900, ta: 'c', ls: 1 }));
       body.push(tx(lt(card.k === 'next' ? 'learn.qNext' : 'learn.qFill'), S.q.z!, S.q.c ?? L.text, { wt: S.q.wt, ta: 'c' }), tx(c.refOf(card.a), S.ref.z!, S.ref.c ?? L.muted, { wt: S.ref.wt, ls: S.ref.ls, ta: 'c' }),
         row({ wrap: true, rtl: true, gap: 6, al: 'e', jc: 'c' }, ...line),
         colN({ gap: 10 }, ...card.opts.map((w, k) => opt(w, k))));

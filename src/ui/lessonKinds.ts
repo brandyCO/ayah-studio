@@ -75,8 +75,8 @@ export function meaningCards(c: KindCtx): HTMLElement {
 
 export type Card =
   | { k: 'mean'; a: number; i: number; opts: [number, number][] }
-  | { k: 'next'; a: number; i: number; opts: string[] }
-  | { k: 'fill'; a: number; i: number; opts: string[] }
+  | { k: 'next'; a: number; i: number; opts: string[]; back?: boolean }
+  | { k: 'fill'; a: number; i: number; opts: string[]; back?: boolean }
   | { k: 'order'; ayat: boolean; pieces: { label: string; text: string }[] };
 
 const NUM = /\u00a0[\u0660-\u0669]+$/; // the printed ayah number at the end of an ayah's last word
@@ -138,6 +138,20 @@ export function buildCards(c: KindCtx): Card[] {
     if (wi >= 0) weak.splice(wi, 1);
   }
   if (order) cards.push(order);
+  // Spaced comebacks (Duolingo's review): the ayat learned just before this chunk come back first as a warm-up, and an
+  // older weak word at the end. Marked "Review"; a wrong one never dims a lamp.
+  if (f > 1) {
+    const pa = Math.max(1, f - 1 - Math.floor(Math.random() * Math.min(3, f - 1))), ws = c.words[pa - 1] ?? [];
+    if (ws.length >= 3) {
+      const i = 1 + Math.floor(Math.random() * (ws.length - 2)), wrong = others(c, ws[i], ws);
+      if (wrong.length === 2) cards.unshift({ k: 'next', a: pa, i, opts: shuffle([ws[i], ...wrong]), back: true });
+    }
+    const old = weakWords(c.s, 1, f - 1).filter(([a, i]) => a < f && i > 0 && i < (c.words[a - 1]?.length ?? 0) - 1);
+    if (old.length) {
+      const [a, i] = pick(old), answer = c.words[a - 1][i], wrong = others(c, answer, c.words[a - 1]);
+      if (wrong.length === 2) cards.push({ k: 'fill', a, i, opts: shuffle([answer, ...wrong]), back: true });
+    }
+  }
   return cards;
 }
 
@@ -215,7 +229,7 @@ export function drills(c: KindCtx, done: (missed: number) => void, lamps?: Drill
       missed++;
       if (!retried.has(card)) { retried.add(card); queue.push(card); }
       if (card.k !== 'order' && !slips.some(([a, i]) => a === card.a && i === card.i)) slips.push([card.a, card.i]);
-      if (lamps) lit = lamps.wrong();
+      if (lamps && !('back' in card && card.back)) lit = lamps.wrong();
     }
   }
 
@@ -270,6 +284,7 @@ export function drills(c: KindCtx, done: (missed: number) => void, lamps?: Drill
         card.k === 'next' ? h('span', { class: 'lk-more' }, '…') : '');
       const fillIn = () => { blank.classList.add('filled'); if (!reduced()) popIn(blank); };
       body = [
+        ...(card.back ? [h('p', { class: 'lk-back' }, lt('learn.reviewKicker'))] : []),
         h('p', { class: 'lk-q' }, lt(card.k === 'next' ? 'learn.qNext' : 'learn.qFill')),
         h('p', { class: 'lk-ayahref' }, c.refOf(card.a)),
         line,
@@ -392,7 +407,7 @@ export class DrillRun {
       this.missed++;
       if (!this.retried.has(card)) { this.retried.add(card); this.queue.push(card); }
       if (card.k !== 'order' && !this.slips.some(([a, i]) => a === card.a && i === card.i)) this.slips.push([card.a, card.i]);
-      if (this.lamps) this.lit = this.lamps.wrong();
+      if (this.lamps && !('back' in card && card.back)) this.lit = this.lamps.wrong();
     }
     this.changed();
   }
