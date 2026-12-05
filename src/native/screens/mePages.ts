@@ -31,8 +31,10 @@ let shownMonth = 0;
 const back = async (tp: Taps, L: Look, title: string) => row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
   iconBtn(await iconArt('back', 24, L.text), tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/goals'; }), mpt('mp.back')),
   tx(title, 19, L.text, { wt: 800, grow: 1, ln: 1 }));
-const tile = (L: Look, n: string, label: string, k: string, bg?: string) => colN({ k, grow: 1, al: 'c', gap: 2, p: [12, 6, 12, 6], r: 16, bg: bg ?? L.soft, bd: [1.5, L.line] },
-  tx(n, 22, L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 700, ta: 'c' }));
+const tile = (L: Look, n: string, label: string, k: string, bg?: string, ic?: string, c?: string) => colN({ k, grow: 1, al: 'c', gap: 2, p: [12, 6, 12, 6], r: 16,
+  bg: c ? mix(c, L.card, 0.12) : bg ?? L.soft, bd: [1.5, c ? mix(c, L.card, 0.35) : L.line], edge: c ? [4, mix(c, L.card, 0.45)] : undefined },
+  ic ? img(ic, 24) : null, tx(n, 22, c ? mix(c, L.text, 0.55) : L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 700, ta: 'c' }));
+const FIRE = '#ffff8a1c', FIRE2 = '#ffffb636', ICE = '#ff4cb4f0';
 
 async function streakPage(tp: Taps, L: Look): Promise<Built> {
   const s = streak();
@@ -47,33 +49,46 @@ async function streakPage(tp: Taps, L: Look): Promise<Built> {
   let to = s.days + 1;
   while (!isFireDay(to)) to++;
   const left = to - s.days;
-  const [flameK, prevK, nextK] = await Promise.all([iconArt('flame', 18, '#ffff8a1c'), iconArt('back', 20, shownMonth < 12 ? L.text : L.line), iconArt('right', 20, shownMonth ? L.text : L.line)]);
+  const [flameK, prevK, nextK, wFlame, wSnow, trophyK, calK, snowK] = await Promise.all([iconArt('flame', 18, FIRE), iconArt('back', 20, shownMonth < 12 ? L.text : L.line),
+    iconArt('right', 20, shownMonth ? L.text : L.line), iconArt('flame', 20, '#ffffffff'), iconArt('snow', 18, '#ffffffff'),
+    iconArt('trophy', 24, '#ffe9a514'), iconArt('calendar', 24, L.accent), iconArt('snow', 24, ICE)]);
+  const flameK24 = await iconArt('flame', 24, FIRE);
+  // Duolingo's streak calendar in our colours: lit days a flame in an orange disc, runs of them joined by a band,
+  // frozen days ice with a snowflake, today ringed.
+  const cw = Math.floor((Math.min(innerWidth, 720) - 32 - 28 - 24) / 7);
+  const D = Math.max(30, Math.min(38, cw - 4));
+  const isOn = (d?: { state: string }) => !!d && (d.state === 'lit' || d.state === 'revived' || d.state === 'frozen');
   const cells: N[] = [
     ...Array.from({ length: 7 }, (_, i) => tx(wk.format(parse(addDays('2026-01-03', i))), 12, L.muted, { wt: 800, ta: 'c', k: `w${i}` })),
     ...Array.from({ length: lead }, (_, i) => colN({ k: `g${i}`, h: 40 })),
-    ...days.map((d) => {
+    ...days.map((d, i) => {
       const on = d.state === 'lit' || d.state === 'revived', ice = d.state === 'frozen';
-      return colN({ k: d.day, h: 40, r: 20, al: 'c', jc: 'c', bg: on ? '#ffff8a1c' : ice ? '#ff8fd3ff' : alpha(L.text, 0.05), bd: d.day === today ? [2, L.accent] : undefined },
-        tx(on ? '✓' : ice ? '❄' : String(parse(d.day).getDate()), on || ice ? 16 : 13, on ? '#ffffffff' : ice ? '#ff1f4e8c' : L.muted, { wt: 900 }));
+      const col = (lead + i) % 7, prev = col > 0 && isOn(days[i - 1]), next = col < 6 && isOn(days[i + 1]);
+      const band = (on || ice) && (prev || next) ? colN({ abs: [5, next ? -4 : Math.round(cw / 2), 5, prev ? -4 : Math.round(cw / 2)], bg: mix(ice ? ICE : FIRE, L.card, 0.28) }) : null;
+      const disc = on ? colN({ w: D, h: D, r: D / 2, al: 'c', jc: 'c', g: { a: 180, s: [[0, FIRE2], [1, FIRE]] }, edge: [3, '#ffd2650a'] }, img(wFlame, 20))
+        : ice ? colN({ w: D, h: D, r: D / 2, al: 'c', jc: 'c', g: { a: 180, s: [[0, '#ff8fd3ff'], [1, ICE]] }, edge: [3, '#ff2b86c4'] }, img(wSnow, 18))
+          : colN({ w: D, h: D, r: D / 2, al: 'c', jc: 'c', bg: d.day === today ? alpha(L.accent, 0.08) : '#00000000', bd: d.day === today ? [2.5, L.accent] : undefined },
+            tx(String(parse(d.day).getDate()), 14, d.day === today ? L.accent : d.day > today ? alpha(L.text, 0.35) : L.muted, { wt: 900 }));
+      return colN({ k: d.day, h: 44, al: 'c', jc: 'c' }, band, disc);
     }),
   ];
   const grid: N[] = [];
   for (let i = 0; i < cells.length; i += 7) {
     const r = cells.slice(i, i + 7);
     while (r.length < 7) r.push(colN({ h: 40 }));
-    grid.push(row({ gap: 4, k: `row${i}` }, ...r.map((c) => colN({ grow: 1 }, c))));
+    grid.push(row({ gap: 4, k: `row${i}` }, ...r.map((c) => colN({ grow: 1, al: 'c' }, c))));
   }
   const title = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(month);
   const step = (by: number) => tp.on(() => { const n = Math.max(0, Math.min(12, shownMonth + by)); if (n === shownMonth) return; haptic(6); shownMonth = n; scr?.paint(); });
   return { top: await back(tp, L, mpt('mp.streak')), body: colN({ gap: 14, p: [6, 16, 120, 16] },
     await streakCard(tp, L),
-    row({ gap: 8, k: 'tiles' }, tile(L, String(s.days), mpt('mp.stCur'), 't1'), tile(L, String(s.best), mpt('mp.stBest'), 't2'),
-      tile(L, String(s.weeks), mpt('mp.stWeeks'), 't3'), tile(L, `${freezes} ❄`, mpt('mp.stFreezes'), 't4', alpha('#ff8fd3ff', 0.25))),
+    row({ gap: 8, k: 'tiles', al: 'x' }, tile(L, String(s.days), mpt('mp.stCur'), 't1', undefined, flameK24, FIRE), tile(L, String(s.best), mpt('mp.stBest'), 't2', undefined, trophyK, '#ffe9a514'),
+      tile(L, String(s.weeks), mpt('mp.stWeeks'), 't3', undefined, calK, L.accent), tile(L, String(freezes), mpt('mp.stFreezes'), 't4', undefined, snowK, ICE)),
     s.days > 0 ? row({ gap: 8, k: 'fire' }, img(flameK, 18), tx(left === 1 ? fe(s.litToday ? 'st.fire1' : 'st.fire0', { m: to }) : fe('st.fireN', { n: left, m: to }), 14, L.text, { wt: 800, grow: 1 })) : null,
     card(L, { k: 'cal' },
       row({ gap: 8 }, iconBtn(prevK, step(1), mpt('mp.stPrev')), tx(title, 16, L.text, { wt: 900, grow: 1, ta: 'c' }), iconBtn(nextK, step(-1), mpt('mp.stNext'))),
       ...grid,
-      tx(mpt('mp.stMonthLit', { n: lit }), 12, L.muted, { wt: 700 })),
+      row({ jc: 'c' }, row({ gap: 6, p: [6, 12, 6, 10], r: 99, fit: true, bg: mix(FIRE, L.card, 0.14) }, img(flameK, 18), tx(mpt('mp.stMonthLit', { n: lit }), 13, mix(FIRE, L.text, 0.55), { wt: 900 })))),
     tx(mpt('mp.stHow'), 12, L.muted, { wt: 600 })) };
 }
 

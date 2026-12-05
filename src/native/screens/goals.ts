@@ -110,13 +110,20 @@ async function build(tp: Taps, L: Look): Promise<Built> {
 async function seasonCard(tp: Taps, L: Look): Promise<N | null> {
   const o = await (await import('../../ui/appIcons')).seasonOfferModel();
   if (!o) return null;
-  const c = o.glow.slice(1), k = await imageArt(o.src, 48, 48), b = cssText('b', ['aic-txt']);
-  return row({ k: 'season', gap: 12, al: 's', p: [10, 14, 10, 10], r: 16, g: { a: 120, s: [[0, `#38${c}`], [1, `#00${c}`]] }, bd: [1.5, `#8c${c}`] },
-    img(k, 48, 48, { r: 12 }),
-    colN({ grow: 1, gap: 2 }, tx(o.title, 16, L.text, { wt: b.wt ?? 800 }), tx(o.sub, 14, L.muted, { wt: 500 }),
-      row({ gap: 6, p: [6, 0, 0, 0] },
-        chip(L, o.yes, tp.on(() => void o.wear().then(() => window.dispatchEvent(new Event('goals-changed')))), true),
-        chip(L, o.no, tp.on(() => { o.skip(); window.dispatchEvent(new Event('goals-changed')); })))));
+  const c = o.glow.slice(1), k = await imageArt(o.src, 84, 84), b = cssText('b', ['aic-txt']);
+  // A showcase: the icon large in a halo of its own colour, a sparkle kicker, one chunky button in that colour.
+  const gc = `#ff${c}`, sp = await iconArt('sparkle', 14, mix(gc, L.text, 0.35));
+  const halo = await svgArt(`aic-halo:${c}`, `<defs><radialGradient id="h"><stop offset="0" stop-color="#${c}" stop-opacity=".55"/><stop offset="1" stop-color="#${c}" stop-opacity="0"/></radialGradient></defs><circle cx="70" cy="70" r="70" fill="url(#h)"/>`, 140, 140, '#ffffffff', '0 0 140 140');
+  return row({ k: 'season', gap: 14, al: 'c', p: [16, 16, 16, 12], r: 22, bg: L.card, g: { a: 135, s: [[0, mix(gc, L.card, 0.3)], [1, mix(gc, L.card, 0.08)]] },
+    bd: [2, mix(gc, L.card, 0.55)], edge: [5, mix(gc, L.card, 0.7)] },
+    colN({ w: 100, h: 100, al: 'c', jc: 'c' }, img(halo, 140, 140, { abs: [-20, -20, -20, -20] }), img(k, 84, 84, { r: 20, anim: 'pulse' } as Partial<N>)),
+    colN({ grow: 1, gap: 4 },
+      row({ gap: 6, al: 'c' }, img(sp, 14), tx(o.title, 18, L.text, { wt: Math.max(b.wt ?? 800, 900), ln: 2, grow: 1 })), tx(o.sub, 14, L.muted, { wt: 500 }),
+      row({ gap: 8, p: [8, 0, 0, 0] },
+        colN({ p: [9, 16, 9, 16], r: 14, fit: true, al: 'c', jc: 'c', bg: gc, edge: [4, mix(gc, '#ff000000', 0.65)], label: o.yes,
+          tap: tp.on(() => void o.wear().then(() => window.dispatchEvent(new Event('goals-changed')))) }, tx(o.yes, 15, '#ffffffff', { wt: 900, ln: 1 })),
+        colN({ p: [9, 6, 9, 6], fit: true, al: 'c', jc: 'c', label: o.no, tap: tp.on(() => { o.skip(); window.dispatchEvent(new Event('goals-changed')); }) },
+          tx(o.no, 14, L.muted, { wt: 800, ln: 1 })))));
 }
 
 // —— the streak, as a short sky ——
@@ -252,6 +259,19 @@ async function chestArt(light: number, state: 'locked' | 'ready' | 'open'): Prom
 const GC: Record<string, string> = { pages: '#ff12a594', surahs: '#ff12a594', listen: '#ff2f7fd6', memorise: '#ff4caf2a', lessons: '#ff4caf2a',
   dhikr: '#ffff6b4a', adhkar: '#ff6c5ce7', reels: '#ffe8590c', custom: '#fff59f00', duas: '#ffd98a00', nights: '#ff4c5fd5' };
 const AMBER = '#fff59f00';
+/** Each goal's own picture on its quest card. */
+const GI: Record<string, string> = { pages: 'book', surahs: 'book', listen: 'listen', memorise: 'sprout', lessons: 'sprout', dhikr: 'beads', adhkar: 'sun',
+  reels: 'film', custom: 'star', duas: 'lamp', nights: 'crescent' };
+/** A quest's badge: its picture in white on a chunky tile of its colour (a darker edge under it). */
+async function questIcon(kind: string, gc: string, done: boolean): Promise<N> {
+  const k = await iconArt(done ? 'check' : GI[kind] ?? 'target', 24, '#ffffffff');
+  return colN({ w: 46, h: 46, r: 14, al: 'c', jc: 'c', bg: gc, g: { a: 180, s: [[0, mix(gc, '#ffffffff', 0.18)], [1, gc]] }, edge: [4, mix(gc, '#ff000000', 0.7)] }, img(k, 24));
+}
+/** A chunky quest bar (`.goal-bar`, Duolingo-thick): the count written inside it. */
+const qBar = (L: Look, p: number, c: string, track: string, label: string): N =>
+  row({ h: 18, r: 9, bg: track, clip: true, al: 's' },
+    p > 0 ? colN({ h: 18, r: 9, bg: c, pw: Math.max(0.06, Math.min(1, p)) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
+    row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(label, 12, p >= 0.5 ? '#ffffffff' : L.muted, { wt: 900 })));
 const goalsOpen = new Set<string>();
 /** `.goal-bar`: 8 px, the fill in `c` with its soft white streak. */
 const gBar = (p: number, c: string, track: string): N =>
@@ -292,8 +312,10 @@ async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, cla
   if (met && g.kind !== 'adhkar') act = null;
   const sub = g.kind === 'adhkar' ? (met ? t('goal.adhkarDone') : t('goal.adhkarOf', { n: g.done, of: g.target }))
     : g.kind === 'custom' && g.target === 1 ? (met ? t('goal.doneToday') : t('cg.mine')) : `${Math.min(g.done, g.target)} / ${g.target}`;
-  return row({ k: g.id, gap: 12, al: 'c', p: [10, 12, 10, 12], r: 18, bg: mix(gc, L.card, 0.11), edge: [4, mix(gc, L.card, 0.26)] },
-    colN({ grow: 1, gap: 0 }, titleT(L, goalLabel(g)), colN({ p: [5, 0, 3, 0] }, gBar(g.done / g.target, gc, mix(gc, L.card, 0.2))), subT(L, sub)),
+  const count = g.kind === 'adhkar' || (g.kind === 'custom' && g.target === 1) ? '' : `${Math.min(g.done, g.target)} / ${g.target}`;
+  return row({ k: g.id, gap: 12, al: 'c', p: [12, 12, 12, 12], r: 20, bg: mix(gc, L.card, met ? 0.16 : 0.09), bd: [2, mix(gc, L.card, 0.3)], edge: [5, mix(gc, L.card, 0.42)] },
+    await questIcon(g.kind, gc, met),
+    colN({ grow: 1, gap: 6 }, titleT(L, goalLabel(g)), qBar(L, g.done / g.target, gc, mix(gc, L.card, 0.2), count || sub)),
     act,
     await chestN(tp, lightFor(g), claimed ? 'open' : met ? 'ready' : 'locked', claim));
 }
@@ -301,7 +323,7 @@ async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, cla
 async function allRow(tp: Taps, L: Look, k: string, label: string, n: number, of: number, light: number, claimed: boolean, claim: () => void, doneLine = ''): Promise<N> {
   const met = n >= of;
   return row({ k, gap: 12, al: 'c', p: [8, 4, 8, 4], r: 18, bg: mix(AMBER, L.card, 0.13), edge: [4, mix(AMBER, L.card, 0.3)] },
-    colN({ grow: 1, gap: 0, p: [0, 8, 0, 8] }, titleT(L, label), colN({ p: [5, 0, 3, 0] }, gBar(n / of, AMBER, alpha(L.text, 0.1))), subT(L, met && claimed && doneLine ? doneLine : `${n} / ${of}`)),
+    colN({ grow: 1, gap: 6, p: [0, 8, 0, 8] }, titleT(L, label), qBar(L, n / of, AMBER, mix(AMBER, L.card, 0.22), met && claimed && doneLine ? doneLine : `${n} / ${of}`)),
     await chestN(tp, light, claimed ? 'open' : met ? 'ready' : 'locked', claim, 62));
 }
 /** Three goals at a time (me.ts `goalsList`): chests waiting, then the goals to do (closest first), then the done ones. */
