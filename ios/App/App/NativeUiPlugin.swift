@@ -369,6 +369,10 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
             }
             if let ec = n.edgeC {
                 let e = CAShapeLayer(); e.frame = local; e.path = uiPath(local.offsetBy(dx: 0, dy: n.edgeH), n.r); e.fillColor = ec
+                // only outside the box, like a CSS box-shadow: a see-through fill must not show the edge through it
+                let m = CAShapeLayer(); m.frame = local; m.fillRule = .evenOdd
+                let mp = CGMutablePath(); mp.addRect(local.insetBy(dx: -99, dy: -99)); mp.addPath(uiPath(local, n.r)); m.path = mp
+                e.mask = m
                 rl.addSublayer(e)
             }
             rl.addSublayer(L.face)

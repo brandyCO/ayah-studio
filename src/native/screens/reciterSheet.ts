@@ -54,9 +54,9 @@ export function reciterSheet(m: ReciterModel): { close(): void } {
     const [fw, fh] = cssWH(fcls, MI), [vw, vh] = cssWH(vcls, MI);
     return [
       row({ ...cssB(fcls, MI), w: fw, minH: fh, r: fw / 2, jc: 'c', al: 'c', tap: tp.on(() => star(r)), label: t(fav ? 'fav.manage' : 'fav.add', { name: r.short }) },
-        cssT(fav ? '★' : '☆', fcls, MI, { ln: 1, lh: undefined })),
+        cssT(fav ? '★' : '☆', fcls, MI, { ln: 1 })),
       ...(r.everyayah || r.mp3quran ? [row({ ...cssB(vcls, MI), w: vw, h: vh, r: vw / 2, jc: 'c', al: 'c', tap: tp.on(() => sample(r)), label: t('voice.sample', { name: r.short }) },
-        cssT(playing === r.id ? '❚❚' : '▶', vcls, MI, { z: 13, wt: 900, ln: 1, lh: undefined }))] : []),
+        cssT(playing === r.id ? '❚❚' : '▶', vcls, MI, { z: 13, wt: 900, ln: 1 }))] : []),
     ];
   };
   const sh = nativeSheet((tp, L) => {
@@ -67,18 +67,18 @@ export function reciterSheet(m: ReciterModel): { close(): void } {
       return colN({ k: `g${g[0].id}`, gap: 0 },
         row({ ...cssB(cls, RS), tap: tp.on(() => { haptic(6); m.choose(r); }), label: r.name },
           cssT(g.length > 1 ? r.name : reciterPickerLabel(r), cls, RS, { grow: 1, ln: 2 }),
-          kept ? row({ ...cssB('off-pill', MI), fit: true }, cssT(`✓ ${t('list.offlineShort')}`, 'off-pill', MI, { ln: 1, lh: undefined })) : null,
+          kept ? row({ ...cssB('off-pill', MI), fit: true }, cssT(`✓ ${t('list.offlineShort')}`, 'off-pill', MI, { ln: 1 })) : null,
           ...side(L, tp, r)),
         g.length > 1 ? row({ ...cssB('rec-chips', RS), gap: 6, wrap: true, jc: 's' }, ...g.map((x) => {
           const c = x.id === m.now ? 'chip on' : 'chip', CW = [...RS, 'rec-chips'];
           return row({ ...cssB(c, CW), k: `c${x.id}`, fit: true, tap: tp.on(() => { haptic(6); m.choose(x); }), label: recordingLabel(x) },
-            cssT(recordingLabel(x), c, CW, { ln: 1, lh: undefined }));
+            cssT(recordingLabel(x), c, CW, { ln: 1 }));
         })) : null);
     });
     const others: N[] = m.others.map((r) => row({ k: `o${r.id}`, gap: 0 },
       row({ ...cssB('menu-item off', RS), grow: 1, tap: tp.on(() => { haptic(6); m.goTo(r); }), label: r.name },
         cssT(reciterPickerLabel(r), 'menu-item off', RS, { grow: 1, ln: 2 }),
-        cssT(t('pl.has', { n: m.covered(r) }), '<small> rec-has', MI, { ln: 1, lh: undefined })),
+        cssT(t('pl.has', { n: m.covered(r) }), '<small> rec-has', MI, { ln: 1 })),
       ...side(L, tp, r)));
     return colN({ ...cssB('menu', ['sheet bottom reciter-sheet']), p: undefined },
       cssT(t('kids.reciter'), '<h2>', ['sheet bottom reciter-sheet', 'sheet-head'], { ln: 1 }),

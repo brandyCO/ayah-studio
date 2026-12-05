@@ -329,7 +329,7 @@ export function cssTopbar(L: Look, back: { key: string; tap: string; label: stri
     row({ ...bar, p: [bp[0] + safeTop(), bp[1], bp[2], bp[3]] },
       back ? row({ ...cssBox('icon-btn back-btn', TB), w: bw, h: bh, r: bw / 2, jc: 'c', al: 'c', tap: back.tap, label: back.label }, { t: 'i', img: back.key, w: 22, h: 22 }) : null,
       colN({ grow: 1, gap: 0 },
-        cssT(title, '<h1>', [...TB, 'brand'], { ln: 1, lh: undefined }),
+        cssT(title, '<h1>', [...TB, 'brand'], { ln: 1 }),
         sub ? cssT(sub, '<p> muted', [...TB, 'brand'], { ln: 2 }) : null),
       ...acts),
     colN({ h: 1, bg: L.line }));

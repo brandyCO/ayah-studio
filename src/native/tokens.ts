@@ -114,7 +114,11 @@ function grad(img0: string): Grad | undefined {
   const s: [number, string][] = parts.map((p, i): [number, string] => {
     const c = p.match(/color\(srgb[^)]*\)|rgba?\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? '';
     const at = p.match(/([\d.]+)%\s*$/);
-    return [at ? parseFloat(at[1]) / 100 : parts.length > 1 ? i / (parts.length - 1) : 0, argb(c)];
+    // a see-through stop (rgba(…, 0), transparent) stays a stop: the fade starts from nothing, not from the next colour
+    let col = argb(c);
+    if (!col && c) { const o = argb(c.replace(/([,/]\s*)0(\.0*)?%?\s*\)$/, '$11)')); col = o ? '#00' + o.slice(3) : ''; }
+    if (!col && /transparent/.test(p)) col = '#00000000';
+    return [at ? parseFloat(at[1]) / 100 : parts.length > 1 ? i / (parts.length - 1) : 0, col];
   }).filter((x) => x[1]);
   return s.length ? { a, s } : undefined;
 }
