@@ -42,9 +42,20 @@ export function keepListened(url: string, tag?: string) {
   if (tag) TAGS.set(url, tag);
   if (typeof caches === 'undefined' || !url.startsWith('http') || read()[url] || queue.includes(url)) return;
   queue.push(url);
-  // Kept only after the recitation is under way: a second whole-file download at the start would share the connection
-  // with the stream and hold the first ayah back on a slow network.
-  if (!running) { running = true; window.setTimeout(() => void run(), 15000); }
+  if (!running) void run();
+}
+
+/** A whole file downloaded while it played (streamKeep.ts): kept as it is, no second download. */
+export async function keepDownloaded(url: string, blob: Blob, tag?: string) {
+  if (typeof caches === 'undefined' || blob.size < 1000) return;
+  try {
+    const cache = await caches.open(LISTEN_CACHE);
+    await cache.put(url, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(blob.size) } }));
+    const ix = read();
+    ix[url] = tag ? [blob.size, Date.now(), tag] : [blob.size, Date.now()];
+    write(ix);
+    await trim(cache);
+  } catch { /* storage full or refused: tried again the next time it plays */ }
 }
 
 async function run() {
