@@ -1,6 +1,6 @@
 // Unlock moment preview: bench/unlock.html?k=shop|room|wardrobe&fig=CODE (fig=none: without a character);
 // ?fs=1 the first screen, ?fs=wb the welcome back; ?co=1 shows the first week's timeline instead;
-// ?chest=N a goal chest upgraded to ×N while tapping (1–4);
+// ?hv=N the harvest of N chests; ?chest=N a goal chest upgraded to ×N while tapping (1–4);
 // ?wg=JSON the seven days of gifts with that `weekGift` state (?wg=1: a fresh first week).
 import { playUnlock } from '../src/ui/unlock';
 import { DEFAULT, encode } from '../src/ui/figure';
@@ -31,6 +31,13 @@ if (q.get('prof')) {
 } else if (q.get('shop')) {
   // ?shop=1 the shop (bench: scripts in the speed pass).
   void import('../src/ui/shop').then((m) => m.openShop());
+} else if (q.get('hv')) {
+  // ?hv=N the harvest: N goal chests opened at once (?piece=1 the last holds a character piece).
+  const k = +q.get('hv')!;
+  const lights = [10, 15, 25, 50, 20, 100, 30, 60];
+  void Promise.all([import('../src/ui/harvest'), import('../src/ui/wardrobeCard')]).then(([hv, wc]) => hv.harvest(Array.from({ length: k }, (_, i) => ({
+    label: ['Read 5 pages', 'Listen 15 minutes', 'Morning adhkar', 'Tasbih 100', 'Make a reel', 'Every goal met', 'Learn lesson', 'Weekly pages'][i % 8],
+    light: lights[i % 8], art: q.get('piece') && i === k - 1 ? wc.pieceArt('hold:9', 40) : undefined }))));
 } else if (q.get('chest')) {
   const up = +q.get('chest')!;
   const lt = +(q.get('light') ?? 30);

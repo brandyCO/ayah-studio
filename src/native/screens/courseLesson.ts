@@ -2,6 +2,7 @@
 // LessonRun) and its cards' data views (courseCards.ts `V`), never from the page. No web lesson is built under it.
 // Text goes over as it is: Quran and hadith text unchanged and never cut (no `ln`), the Quran in KFGQPC (`f: 'q'`).
 // Rule 7: nothing on the Arabic shakes (a wrong pair only turns red).
+import { FLAG } from '../../ui/courseModel';
 import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
 import { loadMeta } from '../../data/quran';
 import { surahName } from '../../i18n';
@@ -9,11 +10,11 @@ import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
 import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
 import type { Card, Opt } from '../../ui/courseCards';
-import { lampInner, viewNodes } from './courseViews';
+import { dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
-import { svgArt } from './base';
+import { img, svgArt } from './base';
 import {
   BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, row, safe, showTree,
   look, tx, type Look, type Tree, type N,
@@ -33,7 +34,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t) : run.done ? null : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
     if (!tree) { goneTree(me); return; }
-    await showTree(tree, taps, { slide, by: me });
+    noteLamps(await showTree(tree, taps, { slide, by: me }));
   };
   void paint();
   const prep = await prepareLesson(c, unitId, which);
@@ -51,11 +52,13 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   // While the lamps are out the countdown moves; a lamp coming back (or bought) shows "Go on".
   const onLamps = () => { if (run?.out) void paint(); };
   window.addEventListener('lamps-changed', onLamps);
+  const stopBlow = watchBlowOut(() => lamps().n);
   timer = window.setInterval(() => { if (run?.out && !document.hidden) void paint(); }, 5000);
   return () => {
     stopped = true;
     clearInterval(timer);
     window.removeEventListener('lamps-changed', onLamps);
+    stopBlow();
     stopLessonAudio();
     goneTree(me);
   };
@@ -71,8 +74,8 @@ function emptyTree(taps: Taps, th: Look, back: () => void): Tree {
 }
 
 /** The lamps as art: lit and cold, small (the top bar) and big (the resting panel). */
-const lampPics = () => Promise.all([svgArt('lamp-on', lampInner(true), 18, 23, '#ff000000', '0 0 24 30'), svgArt('lamp-off', lampInner(false), 18, 23, '#ff000000', '0 0 24 30'),
-  svgArt('lamp-on', lampInner(true), 56, 70, '#ff000000', '0 0 24 30'), svgArt('lamp-off', lampInner(false), 56, 70, '#ff000000', '0 0 24 30')]);
+const lampPics = () => Promise.all([svgArt('lantern-on', lampInner(true), 18, 23, '#ff000000', '0 0 24 30'), svgArt(`lantern-off:${dk()}`, lampInner(false), 18, 23, '#ff000000', '0 0 24 30'),
+  svgArt('lantern-on', lampInner(true), 56, 70, '#ff000000', '0 0 24 30'), svgArt(`lantern-off:${dk()}`, lampInner(false), 56, 70, '#ff000000', '0 0 24 30')]);
 
 async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, meta: Awaited<ReturnType<typeof loadMeta>> | null): Promise<Tree> {
   const sf = safe();
@@ -82,8 +85,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const top = row({ p: [sf.t + 12, 16, 8, 16], gap: 12, bg: th.bg },
     row({ w: 32, h: 32, jc: 'c', tap: taps.on(quit), label: ct('c.quit') }, tx('✕', 22, th.muted)),
     row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's' }, row({ h: 16, pw: r.progress, r: 8, g: { a: 180, s: [[0, '#ff7bdc5f'], [1, GREEN]] } })),
-    !r.p.test && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23))) : null);
-  if (r.out) return { top, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta), bg: th.bg };
+    !r.p.test && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23, { id: `lamp${i}` }))) : null);
+  // every lantern out: the screen dims a little until one is lit again (as the web's .lamp-out)
+  if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta), bg: dim }; }
   const card = r.card!;
   const kids: N[] = [];
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
@@ -110,9 +114,10 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   let dock: N;
   if (r.sheet) {
     const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
+    const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
     dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), k: s.ok ? 'good' : 'bad' },
       row({ gap: 8 }, { ...tx(s.title, 20, ink, { wt: 900 }), grow: 1 },
-        row({ p: [6, 6, 6, 6], tap: taps.on(() => r.report()), fit: true, label: ct('c.report') }, tx(`⚑ ${ct('c.report')}`, 13, ink, { wt: 800, op: 0.8 }))),
+        row({ p: [6, 6, 6, 6], tap: taps.on(() => r.report()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8 }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
       s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 22, th.text, { ta: 's', lh: 32 }) : tx(s.answer.label, 16, th.text)) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
   } else {

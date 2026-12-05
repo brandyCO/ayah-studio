@@ -14,6 +14,7 @@ import { sfx } from './sfx';
 import { mt } from '../i18n/moments';
 import { fpsStart } from '../fps';
 import { flyLight } from './celebrate';
+import { momentsNative } from '../native/moment';
 import './chest.css';
 import './cel.css';
 import './harvest.css';
@@ -25,6 +26,15 @@ export function harvest(items: HarvestItem[]): Promise<void> {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const P = rewardPalette();
   const total = items.reduce((a, b) => a + b.light, 0);
+  // On the phone the harvest is its own scene built from these items (native/moments/harvestScene.ts, docs/native.md):
+  // no web moment is made for it. The web moment is only the web / PWA one.
+  if (!still && momentsNative()) {
+    return import('../native/moments/harvestScene').then(({ playHarvestMoment }) => playHarvestMoment({
+      items,
+      words: { kicker: mt('hv.kicker'), title: mt('hv.title', { n: items.length }), ok: t('cel.ok'), light: t('me.light') },
+      onClose: (r) => { flyLight({ getBoundingClientRect: () => new DOMRect(r.x, r.y, r.w, r.h) } as Element, chestTier(total)); sfx.whoosh(); },
+    })).then(() => undefined, () => undefined);
+  }
   return new Promise((resolve) => {
     const frames = still ? null : fpsStart('Harvest');
     const ok = h('button', { class: 'cel-ok' }, t('cel.ok'));

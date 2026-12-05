@@ -159,6 +159,15 @@
 .lp-hz-sheet .lp-hz-tier { font-weight: 900; }
 
 .lp-earlier { justify-self: center; min-height: 40px; padding: 0 16px; border-radius: 99px; border: 2px solid var(--lp-line); background: var(--lp-card); color: var(--lp-sub); font: 800 14px var(--ui-round); cursor: pointer; }
+.lp-hz-ladder { display: flex; justify-content: center; gap: 4px; width: 100%; }
+.lp-hz-rung { display: grid; justify-items: center; gap: 3px; flex: 1; min-width: 0; }
+.lp-hz-rung i { font: 800 11px var(--ui-round); font-style: normal; padding: 2px 8px; border-radius: 99px; color: #3a2a00; white-space: nowrap; }
+.lp-hz-rung.none i { background: color-mix(in srgb, var(--lp-sub) 18%, transparent) !important; color: var(--lp-sub); }
+.lp-hz-rung i.t0 { background: #f6d3b0; } .lp-hz-rung i.t1 { background: #e5ebf1; } .lp-hz-rung i.t2 { background: #ffe58a; }
+.lp-hz-rung i.t3 { background: #ddd1ff; } .lp-hz-rung i.t4 { background: #c9ecff; }
+.lp-hz-empty { display: grid; justify-items: center; gap: 4px; padding: 18px 16px 8px; }
+.lp-hz-empty .lp-end { padding: 6px 10px 10px; }
+.lp-hz-empty .lp-go { display: grid; place-items: center; width: 100%; max-width: 320px; text-decoration: none; }
 .lp-end { text-align: center; color: var(--lp-sub); font: 700 15px/1.5 var(--ui-round); padding: 20px; }
 .lp .noor-line { justify-self: stretch; }
 
@@ -331,8 +340,9 @@ body:has(dialog[open]) .lp-dock { visibility: hidden; }
 .lp-flaw svg { width: 16px; height: 16px; }
 .lp-lamps { padding: 0 10px; gap: 4px; }
 .lp-lamps .lamp-art { width: 16px; height: 20px; }
-.lp-lamps.none .lamp-art .lf, .lp-lamps.none .lamp-art .lfi, .lp-lamps.none .lamp-art .lg { opacity: 0; }
-.lp-lamps.none .lamp-art .lb { fill: #c9cfcb; } .lp-lamps.none .lamp-art .lc { fill: #a9b0ac; } .lp-lamps.none .lamp-art .lw { fill: #e7ebe8; }
+.lp-lamps.none .lamp-art .lf, .lp-lamps.none .lamp-art .lfi, .lp-lamps.none .lamp-art .lfc, .lp-lamps.none .lamp-art .lg { opacity: 0; }
+.lp-lamps.none .lamp-art .lb { fill: #c9cfcb; } .lp-lamps.none .lamp-art .lc { fill: #b1b8b4; } .lp-lamps.none .lamp-art .lw { fill: #e4e8e5; }
+.lp-lamps.none .lamp-art .lbe { fill: #9fa8a3; } .lp-lamps.none .lamp-art .lce { fill: #8d9691; }
 /* With the lamps chip the top bar is one pill wider: the Choose pill keeps only its icon below 360 px (G6: the label stays on most phones). */
 @media (max-width: 359px) {
   .lp-top { gap: 6px; }

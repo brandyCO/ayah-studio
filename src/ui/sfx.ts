@@ -113,6 +113,15 @@ function knock(c: AudioContext, t: number, tier: number, p: number, v: number) {
 }
 
 export const sfx = {
+  /** A lantern blown out: a soft "fff" of breath, then a small low settle as it goes dark. */
+  puff() {
+    buzz([10, 40, 6]);
+    const c = ready(); if (!c) return;
+    const t = c.currentTime, v = vary();
+    breath(c, t, 0.32, 2600 * v, 900 * v, 0.7, 0.26, 0.03);
+    breath(c, t + 0.05, 0.4, 1400 * v, 500 * v, 1.1, 0.12, 0.05);
+    thud(c, t + 0.3, 0.12, 120 * v, 60, 0.12);
+  },
   /** A tap on the chest, `p` = how far it has given way (0–1). Each kind of chest sounds and feels like
    *  what it is made of: wood knocks, brass rings, cedar booms, emerald chimes like glass, pearl hums. */
   tap(p: number, tier = 0) {

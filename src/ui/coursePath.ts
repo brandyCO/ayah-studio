@@ -11,7 +11,7 @@ import { streak } from '../data/journey';
 import { ct } from '../i18n/course';
 import { chest } from './chest';
 import { csheet } from './courseCards';
-import { G, courseGroups, courseIcon, courseName, courseSub, goLesson, hueOf, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
+import { CARET, NEXT, TICK, G, courseGroups, courseIcon, courseName, courseSub, goLesson, hueOf, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
 import { lampChip } from './learnLamps';
 import { scenery } from './lpScenery';
@@ -31,10 +31,10 @@ const svg = (inner: string, size = 34) => {
 export function courseChip(): HTMLElement {
   const c = currentCourse();
   const name = h('span', { class: 'lp-pill-t' }, courseName(c));
-  const ic = h('span', { class: 'cp-chip-ic' }, svg(courseIcon(c), 20));
-  if (isTopic(c) && !topicNow(c)) void topics().then(() => { name.textContent = courseName(c); ic.replaceChildren(svg(courseIcon(c), 20)); }).catch(() => {});
+  const ic = h('span', { class: `cp-chip-ic hue-${hueOf(c)}` }, svg(courseIcon(c), 16));
+  if (isTopic(c) && !topicNow(c)) void topics().then(() => { name.textContent = courseName(c); ic.replaceChildren(svg(courseIcon(c), 16)); }).catch(() => {});
   return h('button', { class: 'lp-pill cp-chip', type: 'button', 'aria-label': ct('c.pick'), onclick: () => void openCourses() },
-    ic, name, h('span', { class: 'cp-caret', 'aria-hidden': 'true' }, '▾'));
+    ic, name, h('span', { class: 'cp-caret', 'aria-hidden': 'true' }, svg(CARET, 14)));
 }
 
 /** The course picker: the Quran courses, then a course per topic under Hadith and Deen (on the phone its own screen). */
@@ -48,7 +48,8 @@ export async function openCourses() {
     g.title ? h('h3', { class: 'gb-h' }, g.title) : '',
     ...g.rows.map((r) => h('button', { class: `cp-course${r.id === now ? ' on' : ''}`, type: 'button', onclick: () => { haptic(); d.close(); if (r.id !== now) setCourse(r.id); } },
       h('span', { class: `cp-ic hue-${r.hue}` }, svg(r.icon, 26)),
-      h('span', { class: 'cp-t' }, h('b', {}, r.name), r.sub ? h('small', {}, r.sub) : '', r.done ? h('small', { class: 'cp-done' }, r.done) : ''))),
+      h('span', { class: 'cp-t' }, h('b', {}, r.name), r.sub ? h('small', {}, r.sub) : '', r.done ? h('small', { class: 'cp-done' }, r.done) : ''),
+      h('span', { class: 'cp-mark', 'aria-hidden': 'true' }, svg(r.id === now ? TICK : NEXT, 22)))),
   ])));
 }
 

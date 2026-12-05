@@ -33,6 +33,7 @@ const play = (f: () => void): V => ({ t: 'play', play: f });
 
 /** A card's view as page elements (the classes course.css styles). */
 export function vDom(vs: V[]): HTMLElement {
+  let folds = 0;
   const one = (v: V): Node => {
     switch (v.t) {
       case 'box': return h('div', { class: v.cls || undefined }, ...v.kids.map(one));
@@ -45,7 +46,7 @@ export function vDom(vs: V[]): HTMLElement {
         h('span', { class: 'cc-tile' }, h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
       case 'play': return h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶'));
       case 'h3': return h('h3', { class: 'gb-h' }, v.s);
-      case 'fold': return h('details', { class: 'gb-item' }, h('summary', {}, v.title), ...v.kids.map(one));
+      case 'fold': return h('details', { class: 'gb-item' }, h('summary', {}, h('span', { class: 'gb-num' }, String(++folds)), h('span', { class: 'gb-sum-t' }, v.title), h('span', { class: 'gb-chev', 'aria-hidden': 'true' }, '▼')), ...v.kids.map(one));
       case 'list': return h('ul', { class: 'gb-wis' }, ...v.items.map((w) => h('li', {}, w)));
       case 'words': return h('div', { class: 'gb-words' }, ...v.items.map(([a, m, sm]) => h('div', { class: 'gb-word' },
         h('span', { class: 'cc-ar cc-ar-big', lang: 'ar', dir: 'rtl' }, a), m ? h('span', {}, m) : '', sm ? h('small', { class: 'muted' }, sm) : '')));

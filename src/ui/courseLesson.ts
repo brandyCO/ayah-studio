@@ -1,6 +1,7 @@
 // A course lesson on the web (#/learn/c/{course}/{unit}/{n}). The lesson itself (cards, answers, lamps, the end) is the
 // shared engine in courseRun.ts; this screen only draws its state. On the phone the lesson is built by
 // native/screens/courseLesson.ts instead, and no web lesson is made at all.
+import { FLAG } from './courseModel';
 import './course.css';
 import { isTopic } from '../data/courses';
 import { ct } from '../i18n/course';
@@ -87,7 +88,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       const s = run.sheet;
       const sheet = h('div', { class: `cl-sheet ${s.ok ? 'good' : 'bad'}`, role: 'status' },
         h('div', { class: 'cl-sheet-t' }, h('strong', {}, s.title),
-          h('button', { class: 'cl-flag', type: 'button', onclick: () => run.report() }, '⚑ ', ct('c.report'))),
+          h('button', { class: 'cl-flag', type: 'button', onclick: () => run.report() }, flagIcon(), ct('c.report'))),
         s.answer ? h('p', { class: `cl-ans${s.answer.ar ? ' ar' : ''}`, lang: s.answer.ar ? 'ar' : undefined, dir: s.answer.ar ? 'rtl' : undefined }, s.answer.label) : '',
         h('button', { class: `cl-btn ${s.ok ? 'go' : 'bad'}`, type: 'button', onclick: () => run.next() }, ct('c.next')));
       foot.replaceChildren(sheet);
@@ -104,4 +105,12 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   const run: LessonRun = new LessonRun(prep, draw, back);
   draw();
   return stopLessonAudio;
+}
+
+/** The report flag, drawn (never a text glyph). */
+function flagIcon(): SVGSVGElement {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '15'); s.setAttribute('height', '15'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = FLAG;
+  return s;
 }

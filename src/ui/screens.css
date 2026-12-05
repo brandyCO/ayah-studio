@@ -18,7 +18,22 @@
 .draft-thumb { border: 0; border-radius: 18px; box-shadow: 0 5px 0 color-mix(in srgb, #ff6b4a 35%, var(--card)); }
 .draft-open strong { font: 900 var(--fs-base) var(--ui-round); }
 .empty-glow { background: radial-gradient(closest-side, rgba(255, 107, 74, .16), transparent); font-weight: 600; }
+/* Each surah's number in its own colour (surahTheme.ts), a chunky badge (Marwan 2026-12-05) */
+.surah-num.hued { background: var(--hc); color: #fff; box-shadow: 0 3px 0 var(--he); }
+/* #/search before anything is typed */
+.nav-hello { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 18px 12px 8px; }
+.nav-hello h2 { margin: 4px 0 0; font: 900 20px var(--ui-round); }
+.nav-hello p { margin: 0; max-width: 32ch; }
+.nav-hello .nav-chips { justify-content: center; margin-top: 8px; }
+.nav-hello-who { position: relative; width: 96px; height: 112px; display: grid; place-items: end center; color: #12a594; }
+.nav-hello-who > svg { width: 72px; height: 72px; padding: 18px; border-radius: 50%; background: color-mix(in srgb, #12a594 14%, var(--card)); box-sizing: border-box; align-self: center; }
+.dr-empty-who { position: relative; width: 120px; height: 124px; display: grid; place-items: end center; }
+.dr-empty-ic { width: 84px; height: 84px; border-radius: 24px; display: grid; place-items: center; align-self: center; background: #ff6b4a; color: #fff; box-shadow: 0 5px 0 #c94a2d; rotate: -6deg; }
+.dr-empty-ic.back { position: absolute; width: 60px; height: 60px; border-radius: 18px; top: 4px; inset-inline-end: -10px; align-self: auto; rotate: 10deg; }
+.dr-empty-who .fg-actor { position: relative; width: 100px; }
+.nav-hello-who .fg-actor { position: relative; width: 90px; }
 @media (prefers-color-scheme: dark) {
+  .surah-num.hued { color: #fff; }
   .surah-num, .nav-group-title, .hit-ref { color: #3dd1ad; }
   .nav-tabs .tab.on { background: #0e8c7d; }
 }

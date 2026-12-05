@@ -2,6 +2,7 @@
 // the milestone feed (friends, people you follow, readers near you) with one MashaAllah each, your own news, people you
 // follow, invite rewards and the invite. From the Ranks answers kept on the phone first, then the server's; every button
 // calls the same functions as the web page.
+import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, txt, type N } from '../nativeUi';
 import { argb, cssBox, tok } from '../tokens';
 import { rewardPalette } from '../../ui/theme';
@@ -53,7 +54,7 @@ export function mount(root: HTMLElement): () => void {
   const h3 = (L: Look, s: string) => tx(s, 17, L.text, { wt: 900 });
 
   const build = async (tp: Taps, L: Look): Promise<Built> => {
-    const [backK, bellK, starK, newsK] = await Promise.all([iconArt('back', 22, L.text), iconArt('bell', 22, L.text), svgArt('star', STAR, 18, 18, '#ffffc83d'), iconArt('news', 30, '#ffffffff')]);
+    const [backK, bellK, starK, newsK] = await Promise.all([iconArt('back', 22, L.text), iconArt('bell', 22, L.text), svgArt('lstar18', LIGHT_STAR, 18, 18, '#ffffc83d'), iconArt('news', 30, '#ffffffff')]);
     const shK = await iconArt('share', 18, '#ffffffff');
     const n = unreadCount();
     const top = backBar(L, backK, tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/ranks'; }), t('common.close'), nwt('nw.title'),

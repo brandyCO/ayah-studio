@@ -1,6 +1,7 @@
 // Notifications built by the phone (docs/native.md): the kept log (src/data/notifs.ts) in tabs (All · Wins · Friends ·
 // League · News) and by time, Claim all / Read all, select (Mark read, Delete, Undo), a letter for each one (its own page,
 // sid `ntmail`) and the settings (sid `ntset`). Every button calls the same data functions as the web page.
+import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import { Taps, alpha, card, chip, drawn, iconArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import { collectNotifs, deleteNotifs, GROUPS, markRead, notifPrefs, setNotifPrefs, undoDelete, visibleNotifs, type NEntry, type NGroup } from '../../data/notifs';
@@ -68,7 +69,7 @@ export function mount(root: HTMLElement): () => void {
     if (!words || !claims) return { body: colN({ p: [40, 16, 40, 16] }) };
     const W = words;
     const [backK, closeK, checkK, gearK, starK] = await Promise.all([iconArt('back', 24, L.text), iconArt('close', 24, L.text), iconArt('check', 24, L.text),
-      iconArt('gear', 24, L.text), svgArt('star', STAR, 16, 16, '#ffffc83d')]);
+      iconArt('gear', 24, L.text), svgArt('lstar16', LIGHT_STAR, 16, 16, '#ffffc83d')]);
     for (const e of visibleNotifs()) if (fresh.has(e.k) && viewOf(e, W, waiting).claimed) fresh.delete(e.k);
     const items = shown();
     const allOn = items.length > 0 && items.every((e) => picked.has(e.k));
