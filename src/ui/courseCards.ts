@@ -25,7 +25,7 @@ export type V =
   | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
   | { t: 'words'; items: [string, string, string][] }; // Guidebook word cards: Arabic, meaning, small line
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
-export type Card = CardBase & { hook?: boolean; why?: string; auto?: () => void;
+export type Card = CardBase & { hook?: boolean; why?: string; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }

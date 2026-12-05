@@ -143,8 +143,10 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
   const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k) };
   const cast = card.k === 'read' && card.view.some((v) => v.t === 'cast') ? await castArt(r.cast) : undefined;
-  if (card.k === 'read') kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, ...wordO }));
-  else {
+  if (card.k === 'read') {
+    kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, ...wordO }));
+    if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
+  } else {
     kids.push(colN({ p: [6, 0, 0, 0] }, coachN(card.prompt, coach, th)));
     if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
     if (card.k === 'choice') kids.push(colN({ gap: 10 }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith))));
@@ -209,11 +211,25 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
       : card.k === 'match' ? null
       : r.canCheck ? btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E) : offBtn(ct('c.check'), th);
-    dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: th.bg, k: 'foot' }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b);
+    const cant = card.k === 'read' && card.speak && !r.speech?.done ? btn(ct('c.speakCant'), taps.on(() => r.noSpeak()), th.card, alpha(th.text, 0.15), th.text, { bd: [2, alpha(th.text, 0.15)] }) : null;
+    dock = colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot' }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
   }
   return { top, body, dock, bg: th.bg };
 }
 
+const MIC = '<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
+/** Speaking: the words light green as the phone hears them; the microphone fills blue while listening. */
+async function speakNode(r: LessonRun, say: string, quran: boolean, taps: Taps, th: Look): Promise<N> {
+  const sp = r.speech, col = sp?.done ? GREEN : sp?.on ? BLUE : alpha(BLUE, 0.14), ink = sp?.done || sp?.on ? '#ffffffff' : BLUE_E;
+  const mic = await svgArt(`cl-mic:${ink}`, MIC, 30, 30, ink);
+  const z = 30;
+  return colN({ gap: 14, al: 'c', p: [18, 0, 0, 0], k: 'speak' },
+    row({ wrap: true, rtl: true, jc: 'c', gap: 9 }, ...say.split(' ').map((w, k) => arText(w, quran, z, sp?.said.has(k) ? GREEN_E : th.text, { lh: Math.round(z * 1.9) }))),
+    colN({ al: 'c', gap: 8, tap: taps.on(() => void r.speakToggle()), label: ct('c.speakTap') },
+      row({ w: 66, h: 66, r: 33, bg: col, edge: [4, sp?.done ? GREEN_E : alpha(BLUE, 0.3)], jc: 'c', al: 'c', anim: sp?.on ? 'pulse' : undefined }, img(mic, 30, 30)),
+      tx(sp?.done ? ct('c.speakDone') : sp?.on ? ct('c.speakListening') : ct('c.speakTap'), 15, sp?.done ? GREEN_E : BLUE_E, { wt: 800, ta: 'c' })),
+    sp?.fail ? tx(sp.fail, 14, RED_E, { wt: 700, ta: 'c' }) : null);
+}
 /** A lesson cast member for its speech bubble (still). */
 function castArt(id: CastId): Promise<string> {
   return drawn(`cl-cast:${id}`, () => {

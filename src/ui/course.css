@@ -291,3 +291,16 @@
 .cc-arw { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .cc-tl { font: 600 .95rem/1.4 var(--ui-round); color: var(--muted); text-align: center; }
 [dir=rtl] .cl-wq i { transform-origin: right; }
+/* Speaking: the words light green as the phone hears them; the microphone pulses while listening */
+.cl-speak { display: grid; justify-items: center; gap: 16px; margin-top: 18px; }
+.cl-speak-ar { margin: 0; font: 400 1.9rem/1.9 var(--ar-ui, 'Noto Naskh Arabic', serif); text-align: center; }
+.cl-speak-ar.q { font-family: UthmanicHafs, serif; }
+.cl-speak-ar span { transition: color .2s; }
+.cl-speak-ar span.said { color: #58a700; }
+.cl-mic { display: grid; justify-items: center; gap: 8px; border: 0; background: none; color: #1cb0f6; font: 800 .95rem var(--ui-round); }
+.cl-mic svg { box-sizing: content-box; padding: 18px; border-radius: 50%; background: color-mix(in srgb, #1cb0f6 14%, transparent); box-shadow: 0 4px 0 color-mix(in srgb, #1cb0f6 30%, transparent); }
+.cl-mic.on svg { color: #fff; background: #1cb0f6; animation: cl-mic 1.2s ease-in-out infinite; }
+.cl-mic.done { color: #58a700; }
+.cl-mic.done svg { color: #fff; background: #58cc02; box-shadow: 0 4px 0 #58a700; }
+@keyframes cl-mic { 50% { scale: 1.08; } }
+.cl-speak-fail { margin: 0; color: #ea2b2b; text-align: center; font-weight: 700; }

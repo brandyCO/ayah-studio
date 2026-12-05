@@ -19,6 +19,8 @@ import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, se
 import { courseOpts, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
+import { askMic, followSupported, startFollow, type Follower } from './follow';
+import { follow, followWords } from '../engine/follow';
 import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
@@ -226,6 +228,16 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     : lessonCards(it, c, unitId, step, seed + step);
   const cards = withOpts(cards0);
   if (!cards.length) return 'back';
+  // Speaking (Duolingo's): one card a lesson asks the learner to say the new Arabic aloud, where the phone hears Arabic.
+  if (!test && !speakOff() && await followSupported().catch(() => false)) {
+    const first = cards.find((x) => x.item >= 0 && x.k !== 'read')?.item ?? -1;
+    const sp = first >= 0 ? speakText(it, first) : null;
+    if (sp) {
+      const at = cards.findIndex((x) => x.use !== undefined);
+      cards.splice(at >= 0 ? at : Math.min(cards.length, 5), 0, { k: 'read', key: 'speak', item: first, speak: sp.s, speakQ: sp.q,
+        view: [{ t: 'kicker', s: ct('c.speakKicker') }, { t: 'coach', s: ct('c.speakQ') }] });
+    }
+  }
   const usedOn = cards.find((x) => x.use !== undefined);
   const qx = usedOn && it.kind === 'hadith' ? it.items[usedOn.item] : null;
   return { c, unitId, which, test, step, map, units, u, cards, seed, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined };
@@ -345,7 +357,7 @@ export class LessonRun {
   toggle(k: string) { haptic(); if (!this.open.delete(k)) this.open.add(k); this.emit(); }
   private enter() {
     const c = this.card;
-    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set();
+    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null;
     if (c?.auto) { const f = c.auto; setTimeout(() => { if (this.card === c) f(); }, 350); }
     if (c?.k === 'order') this.bank = shuffle([...c.pieces, ...(c.extra ?? [])].map((_, k) => k));
     if (c?.k === 'match') { this.L = shuffle(c.pairs.map((_, k) => k)); this.R = shuffle(c.pairs.map((_, k) => k)); }
@@ -356,7 +368,50 @@ export class LessonRun {
     if (this.at >= this.cards.length) { void this.finish(); return; }
     this.enter(); this.emit();
   }
-  continueRead() { haptic(); this.at++; this.keep(); this.nextCard(); }
+  continueRead() { this.speakStop(); haptic(); this.at++; this.keep(); this.nextCard(); }
+  /** A speaking card: the words said so far (indices), listening or not, all said, or why it could not listen. */
+  speech: { said: Set<number>; on: boolean; done: boolean; fail?: string } | null = null;
+  private follower: Follower | null = null;
+  async speakToggle() {
+    const c = this.card;
+    if (!c?.speak) return;
+    if (this.speech?.on) { this.speakStop(); return; }
+    haptic();
+    const words = followWords(c.speak.split(' ').map((text, k) => ({ key: String(k), text })));
+    const sp: NonNullable<LessonRun['speech']> = this.speech = { said: this.speech?.said ?? new Set<number>(), on: true, done: false };
+    let cursor = sp.said.size ? Math.max(...sp.said) + 1 : 0;
+    this.emit();
+    if (!(await askMic())) { sp.on = false; sp.fail = ct('c.speakMic'); this.emit(); return; }
+    this.follower = await startFollow({
+      heard: (text, final) => {
+        if (this.speech !== sp) return;
+        const st = follow(words, cursor, text);
+        for (const k of [...st.said, ...st.again, ...st.unclear]) sp.said.add(k);
+        if (final) cursor = st.cursor;
+        if (st.cursor >= words.length || sp.said.size >= words.length) {
+          sp.done = true; this.speakStop(); sfx.pop(3); haptic(12);
+        }
+        this.emit();
+      },
+      ended: (why) => {
+        if (this.speech !== sp) return;
+        sp.on = false;
+        if (why === 'denied') sp.fail = ct('c.speakMic');
+        else if (why === 'failed') sp.fail = ct('c.speakFail');
+        this.emit();
+      },
+      hints: () => [c.speak!],
+    });
+    if (!this.follower && this.speech === sp) { sp.on = false; sp.fail = ct('c.speakFail'); this.emit(); }
+  }
+  speakStop() { const f = this.follower; this.follower = null; f?.stop(); if (this.speech) this.speech.on = false; }
+  /** "Can't speak now": no speaking cards for 15 minutes. */
+  noSpeak() {
+    try { localStorage.setItem(SPEAK_OFF, String(Date.now() + 15 * 60000)); } catch { /* private mode */ }
+    this.speakStop();
+    for (let k = this.cards.length - 1; k > this.at; k--) if (this.cards[k].speak) this.cards.splice(k, 1);
+    this.continueRead();
+  }
   choose(k: number) { if (this.sheet) return; haptic(); sfx.tick(); this.pick = k; this.emit(); }
   /** a piece of an order card: from the bank to the line, or back */
   tapPiece(k: number) {
@@ -440,7 +495,7 @@ export class LessonRun {
     const c = this.card ?? this.cards[this.at - 1];
     if (c) void import('./courseReport').then((m) => m.reportCard(this.p.c, this.p.unitId, c, this.sheet?.answer?.label ?? ''));
   }
-  quit() { this.back(); }
+  quit() { this.speakStop(); this.back(); }
   /** ✕ (or back): "Wait, don't go!" once anything was done; straight out at the start. */
   askQuit() { haptic(); if (this.at === 0 || this.done || this.end) { this.quit(); return; } this.asking = true; this.emit(); }
   stay() { haptic(); this.asking = false; this.emit(); }
@@ -538,6 +593,16 @@ async function streakAfter() {
     await (await import('./streakMoment')).streakMoment(s.days, week, dayKey());
   } catch { /* the lesson still ends */ }
 }
+/** The Arabic a speaking card asks for: a short dhikr, hadith, ayah or word (≤ 10 words, never cut). */
+function speakText(it: Items, i: number): { s: string; q: boolean } | null {
+  const fit = (s: string) => (s && s.split(' ').length <= 10 ? s : '');
+  if (it.kind === 'hadith') { const x = it.items[i]; const s = fit(x?.a ?? ''); return s ? { s, q: false } : null; }
+  if (it.kind === 'ayah') { const x = it.items[i]; const s = x ? fit(ayahWords(x.words).join(' ')) : ''; return s ? { s, q: true } : null; }
+  if (it.kind === 'word') { const x = it.items[i]; return x?.w ? { s: x.w, q: true } : null; }
+  return null;
+}
+const SPEAK_OFF = 'courseNoSpeak';
+const speakOff = () => { try { return Number(localStorage.getItem(SPEAK_OFF) || 0) > Date.now(); } catch { return false; } };
 const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct((['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'] as CourseKey[])[lv] ?? 'c.lv5')}`;
 export interface LessonEnd { title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; wquest?: { done: number; target: number } }
 export const stopLessonAudio = () => audioEl?.pause();

@@ -9,6 +9,8 @@ import { t } from '../i18n';
 import { LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
 import { coachEl, pieceText, vDom, type Opt } from './courseCards';
 import { h } from './dom';
+import { svgOf } from './flat';
+const MIC = '<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
 import { lampRow, lampsOut } from './learnLamps';
 
 export { unitTitle } from './courseRun';
@@ -112,8 +114,19 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     outShown = false;
     const card = run.card!;
     const el = h('section', { class: 'cl-card' });
-    if (card.k === 'read') el.append(vDom(card.view));
-    else {
+    if (card.k === 'read') {
+      el.append(vDom(card.view));
+      if (card.speak) {
+        // Speaking: the words light as the phone hears them; nothing counts against the learner.
+        const sp = run.speech;
+        const label = sp?.done ? ct('c.speakDone') : sp?.on ? ct('c.speakListening') : ct('c.speakTap');
+        el.append(h('div', { class: 'cl-speak' },
+          h('p', { class: `cl-speak-ar${card.speakQ ? ' q' : ''}`, lang: 'ar', dir: 'rtl' }, ...card.speak.split(' ').flatMap((w, k) => [h('span', { class: sp?.said.has(k) ? 'said' : '' }, w), ' '])),
+          h('button', { class: `cl-mic${sp?.on ? ' on' : ''}${sp?.done ? ' done' : ''}`, type: 'button', onclick: () => void run.speakToggle() },
+            svgOf('0 0 24 24', MIC, 30), h('span', {}, label)),
+          sp?.fail ? h('p', { class: 'cl-speak-fail' }, sp.fail) : ''));
+      }
+    } else {
       el.append(h('div', { class: 'cl-q', role: 'heading', 'aria-level': '2' }, coachEl(card.prompt, !!run.sheet?.ok)));
       if (card.k !== 'match' && card.body) el.append(vDom(card.body));
       if (card.k === 'choice') {
@@ -160,7 +173,9 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       return;
     }
     sheetShown = false;
-    if (card.k === 'read') foot.replaceChildren(h('button', { class: 'cl-btn go', type: 'button', onclick: () => run.continueRead() }, ct('c.continue')));
+    if (card.k === 'read') foot.replaceChildren(
+      h('button', { class: 'cl-btn go', type: 'button', onclick: () => run.continueRead() }, ct('c.continue')),
+      card.speak && !run.speech?.done ? h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => run.noSpeak() }, ct('c.speakCant')) : '');
     else if (card.k === 'match') foot.replaceChildren();
     else foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', disabled: !run.canCheck, onclick: () => run.check() }, ct('c.check')));
   }
