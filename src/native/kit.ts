@@ -109,7 +109,13 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', onPop);
-    if (!fromHistory && history.state?.kitSheet === n) { stepsBack++; history.back(); }
+    // A button that closes the sheet and opens a screen (`close(); location.hash = …`) pushed that screen over the
+    // sheet's entry in the same tick; stepping back then landed on the old screen again (season's "See what's coming",
+    // Marwan 2026-12-05). So the step back waits a tick and is left out when a screen was opened meanwhile.
+    if (!fromHistory && history.state?.kitSheet === n) {
+      const at = location.hash;
+      window.setTimeout(() => { if (location.hash === at && history.state?.kitSheet === n) { stepsBack++; history.back(); } }, 0);
+    }
     void tapOff.then((h) => h.remove()).catch(() => {});
     void ui().move({ sid: panelId, y: H - ph + 24, op: 0, ms: 160, ease: 'css' }).catch(() => {});
     void ui().move({ sid: scrimId, op: 0, ms: 160 }).catch(() => {});
