@@ -144,16 +144,11 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
     const room = await import('../../ui/room');
     const visit = o.mine ? undefined : { figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top, best: p.streak };
     const W = Math.round(Math.min(innerWidth, 720) - 32 - 28), H = Math.round(W * 0.625);
-    let parts: ReturnType<typeof room.roomPicture> = null;
-    const rk = await drawn(`proom:${W}:${o.mine ? 'me' : pid}:${JSON.stringify([p.figure, p.room ?? null, p.badges?.top ?? [], new Date().getHours()])}`,
-      () => { parts = room.roomPicture(W, visit); return parts?.scene ?? document.createElement('div'); }, W, H);
-    parts ??= room.roomPicture(W, visit);
-    const pr = parts as ReturnType<typeof room.roomPicture>;
-    const sitW = Math.round(W * 0.23), sitH = Math.round(sitW * 1.31);
+    const rk = await drawn(`proom2:${W}:${o.mine ? 'me' : pid}:${JSON.stringify([p.figure, p.room ?? null, p.badges?.top ?? [], new Date().getHours()])}`,
+      () => room.roomPicture(W, visit, true)?.scene ?? document.createElement('div'), W, H);
     const open = tp.on(() => { if (o.mine) location.hash = '#/me/room'; else room.openVisit({ name: p.name, figure: p.figure ?? null, room: p.room ?? null, badges: p.badges?.top }); });
     if (rk) out.push(box({ k: 'room', p: [14, 14, 14, 14] }, h3(ft('fr.visit')),
-      colN({ w: W, h: H, r: 16, clip: true, rtl: false, tap: open, label: ft('fr.visit') }, img(rk, W, H),
-        pr ? colN({ abs: [null, null, Math.round(H * 0.15), Math.round(W * 0.29)], w: sitW, h: sitH }, tp.actor(`pr-room-${pid}`, pr.sit, sitW, sitH)) : null)));
+      colN({ w: W, h: H, r: 16, clip: true, rtl: false, tap: open, label: ft('fr.visit') }, img(rk, W, H))));
   }
   // —— badges and trophies ——
   const defs = (p.badges?.top ?? []).map((id) => BADGES.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x);

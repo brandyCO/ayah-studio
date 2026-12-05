@@ -6,7 +6,7 @@
 import { kitOn } from '../native';
 import { coverWhileOpen } from './coverPage';
 import { actor, dayLook, glance, myFigureCode, nod, type Actor } from './actor';
-import { encode, mountArt, normalize, parse, WARDROBE } from './figure';
+import { encode, figureSvg, mountArt, normalize, parse, WARDROBE } from './figure';
 import { mountKind } from './animals';
 import { circlePath, mix, shine, starPath } from './flat';
 import { edge, two } from './roomHQ';
@@ -404,10 +404,20 @@ export function roomScreen(edit: () => void, top: HTMLElement): HTMLElement | nu
  *  a tap makes them hop. Nothing can be changed. */
 /** The room for a picture on the phone (native/screens/room.ts): the scene without its character (the phone stands the
  *  seated character `sit` in its place: left 29 %, bottom 15 %, 23 % wide), `w` CSS px wide. */
-export function roomPicture(w: number, v?: Visit): { scene: HTMLElement; sit: string; code: string; cups: number; night: boolean } | null {
+export function roomPicture(w: number, v?: Visit, withFig = false): { scene: HTMLElement; sit: string; code: string; cups: number; night: boolean } | null {
   const b = buildScene(v);
   if (!b) return null;
   b.scene.querySelector('.rm-actor')?.remove();
+  // The seated character drawn into the picture itself (the profile's room card, the room panned sideways): it moves
+  // with the room and is never missing (Marwan 2026-12-05, "I didn't see my character in the room card").
+  const g = withFig ? parse(b.sit) : null;
+  if (g) {
+    const e = h('span', { class: 'rm-fig', 'aria-hidden': 'true' });
+    e.style.cssText = 'position:absolute;left:29%;bottom:15%;width:23%;aspect-ratio:1/1.31;display:block;z-index:1';
+    e.innerHTML = figureSvg(g, { still: true });
+    (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%;display:block');
+    b.scene.append(e);
+  }
   b.scene.style.width = `${w}px`;
   b.scene.classList.add('rest', 'still');
   return { scene: b.scene, sit: b.sit, code: b.code, cups: b.cups, night: b.night };
