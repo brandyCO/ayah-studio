@@ -5,6 +5,7 @@ import { courseOpts, translit } from '../data/courseOpts';
 import type { Hadith } from '../data/courses';
 import { ct } from '../i18n/course';
 import { h } from './dom';
+import { castFor, castName, type CastId } from './courseCast';
 
 export interface Opt { label: string; ar?: boolean }
 /** What a card shows, as data: the web draws it as elements (`vDom`), the phone as its own views (native/courseLessonNative). */
@@ -300,7 +301,11 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
   const id = dhikrId(x);
   const bw = body(x);
   const quran = items.filter((y) => y.d?.q && y.ref);
-  if (round === 0) out.push({ k: 'read', key, item: i, view: dhikrCard(x) });
+  if (round === 0) {
+    // An everyday scene (the time the book says it is said), told by one of the cast; the dhikr itself as written.
+    const who = castFor(`d${x.id}`), scene = d.w === 's' ? 'c.sceneMorning' : d.w === 'm' ? 'c.sceneEvening' : d.w === 'sm' ? 'c.sceneBoth' : null;
+    out.push({ k: 'read', key, item: i, view: scene ? [castV(who, ct(scene)), ...dhikrCard(x)] : dhikrCard(x) });
+  }
   const makers: (() => Card | null)[] = [
     () => { const c = choice(`×${d.c}`, [...others.map((o) => o.d?.c ?? 0).filter(Boolean), ...COUNTS].map((n) => `×${n}`), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qCount'), body: id, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
     () => { const opts = ['s', 'm', 'sm'].map(whenOf); return { k: 'choice', key, item: i, prompt: ct('c.qWhen'), body: id, opts: opts.map((label) => ({ label })), right: ['s', 'm', 'sm'].indexOf(d.w) }; },
@@ -342,6 +347,37 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
   return out;
 }
 
+const castV = (id: CastId, s: string): V => ({ t: 'cast', id, name: castName(id), s });
+/** The hadith's own sentences (cut only between sentences, never inside one). */
+const sentences = (t: string) => t.split(/(?<=[.!?؟。»”"])\s+/).map((x) => x.trim()).filter(Boolean);
+/** A story (Duolingo's Stories, from the source only): one of the cast opens it with the hadith's title, then the
+ *  hadith's own sentences in up to four panels, "What comes next?" once on the way, and its Arabic as written.
+ *  Nothing is added to the hadith: the cast's lines are the app's own framing, never a retelling. */
+// the hadith's own title when it is short and does not just repeat the text's start
+function storyOpen(x: Hadith): string {
+  const ti = (x.ti || '').trim(), head = ti.split(/\s+/).slice(0, 4).join(' ');
+  return ti && ti.split(/\s+/).length <= 12 && !x.t.startsWith(head) ? ct('c.storyOpen', { title: ti }) : ct('c.storyOpenPlain');
+}
+function storyCards(x: Hadith, i: number, others: Hadith[], rnd: () => number): Card[] {
+  const ss = sentences(x.t);
+  if (ss.length < 2 || x.t.split(/\s+/).length > 120) return [];
+  const key = `hadith:${x.id}`, who = castFor(`h${x.id}`);
+  const n = Math.min(4, ss.length), per = Math.ceil(ss.length / n);
+  const panels: string[][] = [];
+  for (let k = 0; k < ss.length; k += per) panels.push(ss.slice(k, k + per));
+  const out: Card[] = [{ k: 'read', key, item: i, view: [{ t: 'kicker', s: ct('c.story') }, castV(who, storyOpen(x)), ...(x.n ? [{ t: 'small', s: ct('c.narrated', { n: x.n }) } as V] : [])] }];
+  const ask = panels.length >= 2 ? Math.max(1, Math.floor(panels.length / 2)) : -1;
+  panels.forEach((p, k) => {
+    if (k === ask) {
+      const wrong = others.map((o) => sentences(o.t)[0]).filter((t) => t && t !== p[0] && t.length < p[0].length * 2.5);
+      const c = choice(p[0], wrong, rnd);
+      if (c) out.push({ k: 'choice', key, item: i, prompt: ct('c.storyNext'), body: [box('cc-quote', { t: 'tr', s: panels[k - 1].join(' ') })], opts: c.opts.map((label) => ({ label })), right: c.right });
+    }
+    out.push({ k: 'read', key, item: i, view: [{ t: 'kicker', s: `${ct('c.story')} · ${k + 1}/${panels.length}` }, box('cc-quote', { t: 'tr', s: p.join(' ') })] });
+  });
+  if (x.a && x.a !== x.t) out.push({ k: 'read', key, item: i, view: [{ t: 'kicker', s: ct('c.storyArabic') }, box('cc-quote', ar(x.a, 'block')), small(x.s)] });
+  return out;
+}
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
   if (items[i].d) return dhikrCards(items, i, round, rnd);
   const x = items[i];
@@ -354,7 +390,9 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   const bw = body(x);
   // Round 0 meets the hadith; later rounds ask about it, harder each time.
   if (round === 0) {
-    out.push({ k: 'read', key, item: i, view: hadithTeach(x, 1) });
+    const st = storyCards(x, i, others, rnd);
+    if (st.length) out.push(...st);
+    else out.push({ k: 'read', key, item: i, view: hadithTeach(x, 1) });
     const m = hadithMeaning(x);
     if (m) out.push({ k: 'read', key, item: i, view: m });
   } else {
