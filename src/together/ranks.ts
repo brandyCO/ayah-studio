@@ -412,6 +412,8 @@ export async function myRankRow(): Promise<Row | null> {
 }
 /** Weekly #1s, newest first, and the most weeks won (server: rank_hall). */
 export interface Hall { recent: (Row & { week: string; tier: number })[]; most: (Row & { wins: number })[] }
+/** What this phone already holds for a list (no call): shown at once while the fresh answer comes. */
+export function peekKept<T>(key: string): T | null { const c = cache.get(key); if (c) return c.v as T; const k = keptAll(); return key in k ? k[key] as T : null; }
 export const rankHall = (fresh = false) => cached('hall', () => rpc<Hall>('rank_hall'), fresh);
 export const myBoards = (fresh = false) => cached('boards', () => rpc<Board[]>('rank_my_boards'), fresh);
 export const boardRanks = (id: string, metric: Metric = 'all', fresh = false) =>

@@ -10,7 +10,7 @@ import { cssBox, cssText, tok } from '../tokens';
 import { meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
 import {
   LEAGUE, METRICS, POINTS, createChallenge, boardGoal, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankHall, setBoardGoal, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
-  rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
+  peekKept, rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
 } from '../../together/ranks';
 import { account, onAccount } from '../../cloud/auth';
 import { unreadCount } from '../../data/notifs';
@@ -243,12 +243,13 @@ export function mount(root: HTMLElement): () => void {
     img(await avK(r, 34), 34, 34),
     colN({ grow: 1, gap: 2 },
       row({ gap: 5 }, fl ? img(fl, 16, 12) : null,
-        tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 600, ln: 1 }),
+        // The name gives way (…) so the pills and the score always keep their room (Marwan 2026-12-05).
+        tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 600, ln: 1, grow: 1 }),
         r.me ? colN({ p: [1, 6, 1, 6], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 900 })) : null,
         lv ? colN({ p: [1, 6, 1, 6], r: 8, bg: VIOLET, fit: true }, tx(`Lv ${lv}`, 11, '#ffffffff', { wt: 900 })) : null,
         r.lamp ? img(await import('../../ui/lampPill').then((m) => drawn(`rk:lamp${r.lamp}`, () => m.lampPill(r.lamp) as unknown as HTMLElement, 16, 16)), 16, 16) : null,
-        r.move ? tx(`${r.move > 0 ? '▲' : '▼'}${Math.abs(r.move)}`, 12, r.move > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null,
-        o.tier && r.tier !== undefined ? tx(` · ${tierName(r.tier)}`, tok('fs-xs', 'n') || 13, L.muted, { wt: 400, ln: 1, grow: 1 }) : null),
+        r.move ? tx(`${r.move > 0 ? '▲' : '▼'}${Math.abs(r.move)}`, 12, r.move > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null),
+      o.tier && r.tier !== undefined ? tx(tierName(r.tier), tok('fs-2xs', 'n') || 12, L.muted, { wt: 600, ln: 1 }) : null,
       note ? tx(note, tok('fs-2xs', 'n') || 12, L.accent, { wt: 500, ln: 1 }) : null),
     up || down ? tx(up ? '▲' : '▼', 13, up ? L.accent : '#ffc0563a', { wt: 900 }) : null,
     row({ gap: 3, fit: true, al: 'c' }, (o.m ?? 'all') === 'all' ? img(xK, 16) : null, tx(num(r.score), i === 0 && medal ? 18 : 16, medal ? mix(medal, L.dark ? '#ffffffff' : L.text, L.dark ? 0.75 : 0.7) : up ? L.accent : L.text, { wt: 700 }),
@@ -289,9 +290,10 @@ export function mount(root: HTMLElement): () => void {
     const out: N[] = [];
     if (sub === 'list') out.push(metricsN(tp, L, () => { global = null; }));
     if (metric === 'all' || sub !== 'list') out.push(await switchesN(tp, L));
+    hallD ??= peekKept('hall'); boards ??= peekKept('boards');
     if (sub === 'hall') { out.push(...(hallD ? await hallKids(tp, L, hallD) : skel(L, 6))); return out; }
     if (sub === 'boards') { out.push(...(boards ? await boardsKids(tp, L, boards) : skel(L, 3))); return out; }
-    const rows = global;
+    const rows = global ?? gKept.get(gKey()) ?? peekKept<Row[]>(`global:${metric === 'all' && allTime}:${metric}`);
     if (!rows) { out.push(...skel(L, 8)); return out; }
     if (!rows.length) {
       const trK = await iconArt('trophy', 40, '#ffffffff');
@@ -521,11 +523,18 @@ export function mount(root: HTMLElement): () => void {
     }));
   }
 
-  let loading = false, played = false;
+  let loading = false, played = false, again = false, warmed = false;
   let offline = false;
+  // Each list kept as it was last seen (this week / all time per measure), shown at once when switching back
+  // (Marwan 2026-12-05: "1.5 to 2 seconds for a tab inside the main tab").
+  const gKept = new Map<string, Row[]>();
+  const gKey = () => `${metric === 'all' && allTime ? 'all' : 'wk'}:${metric}`;
   async function load(fresh: boolean) {
-    if (loading || !account()) { scr.paint(); return; }
+    // A switch while a load runs is loaded right after it (it used to wait for the next poll behind a skeleton).
+    if (loading) { again = true; if (view === 'global' && !global) global = gKept.get(gKey()) ?? null; scr.paint(); return; }
+    if (!account()) { scr.paint(); return; }
     loading = true;
+    if (view === 'global' && !global) global = gKept.get(gKey()) ?? null;
     offline = false;
     const miss = <T,>(v: T | null) => { if (v == null) offline = true; return v; };
     try {
@@ -542,13 +551,21 @@ export function mount(root: HTMLElement): () => void {
       } else if (view === 'global' && sub === 'boards') {
         boards = await myBoards(fresh).catch(() => boards ?? []);
       } else if (view === 'global') {
-        global = await rankGlobal(metric === 'all' && allTime, metric, fresh).then((g) => Array.isArray(g) ? g : miss(global)).catch(() => miss(global));
+        const key = gKey();
+        const g = await rankGlobal(metric === 'all' && allTime, metric, fresh).then((g) => Array.isArray(g) ? g : miss(global)).catch(() => miss(global));
+        if (g) gKept.set(key, g);
+        if (key === gKey()) global = g;
       } else {
         const [a, b, m, c] = await Promise.all([myChallenges(fresh).catch(() => miss(chs) ?? []), myFriends(fresh).catch(() => friends), import('../../ui/challenges'), import('../../i18n/challenges')]);
         chs = a; friends = b; cl = m; clt = c.clt;
       }
     } finally { loading = false; }
     scr.paint();
+    if (again) { again = false; void load(false); return; }
+    // The other tabs' lists fetched quietly once, so a first switch has something to show at once.
+    if (!warmed) { warmed = true; void Promise.all([rankHall(false).then((h) => { hallD ??= h; }), myBoards(false).then((b) => { boards ??= b; }),
+      rankGlobal(true, 'all', false).then((g) => { if (Array.isArray(g)) gKept.set('all:all', g); }),
+      rankGlobal(false, 'all', false).then((g) => { if (Array.isArray(g)) gKept.set('wk:all', g); })].map((p) => p.catch(() => {}))); }
     if (status && fresh) void import('../../ui/levelUp').then((m) => m.maybeLevelUp(status!.total));
     if (!played && status && league && fresh) { played = true; void moments(status, league); }
   }
