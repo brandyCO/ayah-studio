@@ -55,13 +55,11 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
   const top = row({ p: [10 + safe().t, 12, 6, 12], gap: 8, bg: WALL },
     colN({ w: 40, h: 40, r: 20, bg: '#d9ffffff', edge: [3, '#2e000000'], al: 'c', jc: 'c', label: mpt('mp.back'),
       tap: tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/me'; }) }, img(backK, 26)),
-    tx(mpt('mp.room'), tok('fs-l', 'n') || 20, INK, { wt: 900, grow: 1, ln: 1 }),
-    row({ gap: 4, p: [6, 12, 6, 10], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop({ focus: 'room', onChange: repaint }))) },
-      img(starK, 20), tx(wallet().toLocaleString(), 15, L.text, { wt: 900 })));
+    tx(mpt('mp.room'), tok('fs-l', 'n') || 20, INK, { wt: 900, grow: 1, ln: 1 }));
   const W = Math.min(innerWidth, 720);
   const look = roomLook();
   const set = SLOTS.filter((s) => look[s]).length;
-  const dockH = 10 + 78 * 2 + 8 + 10 + 48 + 12 + (probe.cups ? 26 : 0);
+  const dockH = 10 + 78 + 4 + 10 + 48 + 12 + (probe.cups ? 26 : 0);
   const Hs = Math.max(260, Math.round(innerHeight - safe().t - 56 - dockH - safe().b));
   const sh = Math.round(Math.min(Hs, W * 0.8)), sceneW = Math.round(sh * 1.6);
   const roomW = Math.max(W, sceneW), off = Math.round((roomW - W) * 0.8);
@@ -101,10 +99,12 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
       colN({ op: look[s] ? 1 : 0.5 }, img(await tilePic(s, look[s] ?? null, 58), 58, 48)),
       look[s] ? null : colN({ abs: [12, null, null, 17] }, img(plusK, 24))),
     tx(rt(`rs.${s}` as RankKey), 11, '#ff3b2a16', { wt: 900, ta: 'c', ln: 2, lh: 13 }))));
-  const rows: N[] = [];
-  for (let i = 0; i < slotBtns.length; i += 5) rows.push(row({ gap: 8, jc: 'c' }, ...slotBtns.slice(i, i + 5)));
-  const cream = (label: string, tap: string) => colN({ p: [10, 14, 10, 14], r: 99, fit: true, bg: '#fffff8ec', edge: [3, '#38000000'], al: 'c', jc: 'c', tap, label },
-    tx(label, 14, '#ff3b2a16', { wt: 800, ln: 1 }));
+  // As the web's `.rm-slots`: one row of places scrolling sideways.
+  const rows: N[] = [row({ id: 'hs:rm-slots', hs: true, gap: 8, p: [0, 0, 4, 0] } as Partial<N>, ...slotBtns)];
+  // `.rm-dock-main .chip`: the app's chip in cream.
+  const cb = cssBox('button.chip'), ct = cssText('button.chip');
+  const cream = (label: string, tap: string) => colN({ p: [8, 13, 8, 13], r: 99, fit: true, ...cb, bg: '#fffff8ec', al: 'c', jc: 'c', tap, label },
+    tx(label, ct.z ?? 14, '#ff3b2a16', { wt: Math.max(ct.wt ?? 700, 700), ln: 1 }));
   const bB = cssBox('button:primary brand-btn'), bT = cssText('button:primary brand-btn');
   const dock = colN({ p: [8, 12, 12 + safe().b, 12], gap: 10, bg: FLOOR },
     colN({ h: 3, bg: FLOOR2, abs: [0, 0, null, 0] }),
