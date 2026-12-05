@@ -354,6 +354,14 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
         } else { s.play.isHidden = true }
         s.ink.contents = p.ink
         s.ink.frame = CGRect(x: 0, y: 0, width: p.w, height: p.h)
+        // A picture made for another page size (its new one is on its way): scaled to the page as it is now, never left
+        // smaller than its paper, which read as a squashed page.
+        if pw > 0, ph > 0, abs(p.w - pw) > 1 || abs(p.h - ph) > 1 {
+            let k = min(pw / p.w, ph / p.h)
+            s.ink.frame = CGRect(x: (pw - p.w * k) / 2, y: 0, width: p.w * k, height: p.h * k)
+            s.ink.mask = nil; s.word.isHidden = true; s.sel.isHidden = true; s.play.isHidden = true
+            return
+        }
         if let wr = wordRect {
             // The ink without the word, then the word's own ink in the accent colour.
             let m = CGMutablePath()

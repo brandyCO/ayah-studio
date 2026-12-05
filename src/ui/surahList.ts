@@ -299,10 +299,13 @@ export async function showSurahList(root: HTMLElement, focus = false): Promise<(
   }
   fill();
 
+  // As Duolingo's top bar: the screen's name, then the streak, Light and lamps (as on the Read bar).
+  const stats = h('div', { class: 'ls-stats' });
+  void import('./readStats').then((m) => stats.replaceChildren(m.statsEl(() => {})));
   root.append(
     h('header', { class: 'topbar' },
-      h('div', { class: 'brand' }, h('h1', { class: 'brand-name' }, 'Ayah Studio'), h('p', { class: 'muted' }, t('list.tagline'))),
-      h('a', { class: 'icon-btn', href: '#/me/settings', 'aria-label': t('me.settings'), title: t('me.settings') }, icon('gear', 22))),
+      h('div', { class: 'brand' }, h('h1', {}, t(focus ? 'mushaf.search' : 'nav.surahs'))),
+      stats),
     form,
     recent,
     tabs,

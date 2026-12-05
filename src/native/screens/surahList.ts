@@ -67,6 +67,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
   let divs: { d: Divisions; m: Mushaf } | null = null;
   let firstAt: number | undefined;
   let wantFocus = at === 'search';
+  let pushValue = true; // send the field its text (first paint, a chip, ✕), never while typing
   const here = (() => { const m = /^#\/s\/(\d+)(?:\/(\d+))?/.exec(lastRead()); return m ? { s: Number(m[1]), a: Number(m[2] ?? 1) } : null; })();
 
   const open = (hash: string) => { haptic(6); if (query.trim()) addSearch(query); location.hash = hash; };
@@ -104,16 +105,16 @@ export function mount(root: HTMLElement, at?: string): () => void {
     await document.fonts.load('24px AmiriQuran').catch(() => []); // .surah-ar's face, measured as the phone draws it
     const meta = await loadMeta();
     const ref = (s: number, a: number) => `${surahName(meta[s - 1])} · ${s}:${a}`;
-    const gearK = await iconArt('gear', 22, L.text);
     tickK = await iconArt('check', 12, cssText('off-mark', ['screen']).c ?? '#ffffffff');
     // .topbar (brand + ⚙), then .search-wrap with the .search box and the .nav-tabs, as the web lays them
     const bar = cssB('topbar', ['screen']), bp = bar.p ?? [10, 16, 10, 16], srch = cssB('search', ['screen', 'search-wrap']), sw = cssB('search-wrap', ['screen']);
     const B = ['screen', 'topbar', 'brand'], fieldZ = cssText('search', ['screen', 'search-wrap']).z ?? 16;
-    const [gw, gh] = cssWH('icon-btn', ['screen', 'topbar']);
+    // As Duolingo's top bar: the screen's name, then the streak, Light and lamps (as on the Read bar)
+    const { statsRow } = await import('../readerBars'), { readStats } = await import('../../ui/readStats');
     const top = colN({ bg: L.bg, gap: 0 },
-      row({ ...bar, p: [bp[0] + safe().t, bp[1], bp[2], bp[3]] },
-        colN({ grow: 1, gap: 0 }, cssT('Ayah Studio', '<h1> brand-name', B, { c: L.accent, ln: 1 }), cssT(t('list.tagline'), '<p> muted', B, { ln: 1 })),
-        row({ ...cssB('icon-btn', ['screen', 'topbar']), w: gw, h: gh, r: gw / 2, jc: 'c', al: 'c', tap: tp.on(() => { haptic(6); location.hash = '#/me/settings'; }), label: t('me.settings') }, img(gearK, 22))),
+      row({ ...bar, p: [bp[0] + safe().t, bp[1], bp[2], bp[3]], al: 'c' },
+        colN({ grow: 1, gap: 0 }, cssT(t(location.hash.startsWith('#/search') ? 'mushaf.search' : 'nav.surahs'), '<h1>', B, { ln: 1 })),
+        await statsRow(readStats(), (f) => tp.on(() => { haptic(6); f(); }), undefined, ['screen', 'topbar', 'ls-stats'])),
       colN({ h: 1, bg: L.line }));
     // Only the .topbar stays (sticky on the web); the search box, recents and tabs scroll with the list, as there.
     const head = colN({ gap: 0 },
@@ -140,8 +141,11 @@ export function mount(root: HTMLElement, at?: string): () => void {
     }
     const focus = wantFocus;
     wantFocus = false;
+    // The field's text is the phone's while typing: a paint built from an older query would set old letters back.
+    const sendValue = pushValue;
+    pushValue = false;
     body = colN({ gap: 0 }, head, body);
-    return { top, body, at: firstAt, fields: [{ id: 'f:search', pad: 2, value: query, hint: t('list.search'), enter: 'search', focus, z: cssText('search', ['screen', 'search-wrap']).z ?? 16, c: L.text, hc: L.muted, rtl: dir() === 'rtl' }] } satisfies Built;
+    return { top, body, at: firstAt, fields: [{ id: 'f:search', pad: 2, ...(sendValue ? { value: query } : {}), hint: t('list.search'), enter: 'search', focus, z: cssText('search', ['screen', 'search-wrap']).z ?? 16, c: L.text, hc: L.muted, rtl: dir() === 'rtl' }] } satisfies Built;
   }, ['theme-changed', 'translation-changed', 'favourites-changed'], (fid, value, submit) => {
     if (fid !== 'f:search') return;
     if (submit) {
@@ -154,7 +158,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
     firstAt = undefined;
     clearTimeout(typing);
     // References and names show at once; a word search waits for a pause in typing.
-    typing = window.setTimeout(() => scr.paint(), value.trim().length > 2 ? 220 : 0);
+    typing = window.setTimeout(() => scr.paint(), value.trim().length > 2 ? 220 : 90);
   });
   let typing = 0;
 
@@ -182,7 +186,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
       pic,
       cssT(t('search.helloT'), '<h2>', W, { ta: 'c', ln: 2 }),
       cssT(t('search.helloP'), '<p> muted', W, { ta: 'c' }),
-      row({ ...cssB('nav-chips', W), wrap: true, jc: 'c', p: [8, 0, 0, 0] }, ...searchExamples(meta).map((x) => row({ ...cssB('chip', C), minH: cssWH('chip', C)[1] || undefined, fit: true, k: `ex:${x}`,
+      row({ ...cssB('nav-chips', W), w: undefined, fit: false, self: 's', wrap: true, jc: 'c', p: [8, 0, 0, 0] }, ...searchExamples(meta).map((x) => row({ ...cssB('chip', C), minH: cssWH('chip', C)[1] || undefined, fit: true, k: `ex:${x}`,
         tap: tp.on(() => { haptic(6); setQuery(x); }), label: x }, cssT(x, 'chip', C, { ln: 1 })))));
   }
   function surahRow(tp: Taps, L: Look, s: SurahMeta): N {
@@ -347,6 +351,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
 
   function setQuery(v: string) {
     query = lastQuery = v;
+    pushValue = true;
     firstAt = undefined;
     scr.paint();
   }
