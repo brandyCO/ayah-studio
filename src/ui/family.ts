@@ -14,6 +14,7 @@ import {
 } from '../together/family';
 import { h, toast } from './dom';
 import { surahName, t } from '../i18n';
+import { kitOn } from '../native';
 
 function sheet(cls: string, ...content: (Node | string | false)[]) {
   const d = h('dialog', { class: `sheet bottom ${cls}` }, ...content);
@@ -247,6 +248,7 @@ export function familyLinkSection(): HTMLElement {
 export function showNotes(notes: FamilyNote[], childName: string) {
   const n = notes[0];
   if (!n) return;
+  if (kitOn()) return void import('../native/screens/kids').then((m) => m.showNotesNative(notes, childName, markNoteSeen));
   const d = h('dialog', { class: 'kids-note' },
     h('div', { class: 'kids-note-glow', 'aria-hidden': 'true' }),
     h('p', { class: 'kids-note-to' }, t('fam.duaFor', { name: childName })),

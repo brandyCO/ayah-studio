@@ -30,9 +30,20 @@ interface AyahAudio {
 }
 
 type State = 'idle' | 'loading' | 'playing' | 'turn' | 'word' | 'done';
+/** What the phone's own screen draws (src/native/screens/kids.ts): the same state the web page shows. */
+export interface KidsSurahModel {
+  surah: number; title: string; state: State; ayah: number; ayahs: number; words: string[]; heard: boolean[]; lit: number | null;
+  ref: string; en: string; enOn: boolean; enDir: 'ltr' | 'rtl'; meaning: { ar: string; m: string } | null; status: string;
+  speed: number; repeats: number; learned: boolean; done: { title: string; text: string; isLit: boolean } | null; noor: 'rest' | 'listen' | 'turn';
+}
+export interface KidsSurahApi {
+  model(): KidsSurahModel;
+  play(): void; prev(): void; next(): void; tapWord(i: number): void; speed(): void; repeats(): void;
+  again(): void; learnedIt(): void; keepsake(): void;
+}
 const TURN_EXTRA = 1.5; // seconds added to the ayah's length for the child's turn
 
-export async function showKidsSurah(root: HTMLElement, n: number): Promise<() => void> {
+export async function showKidsSurah(root: HTMLElement, n: number, hook?: (api: KidsSurahApi) => { changed: () => void; dispose: () => void }): Promise<() => void> {
   if (!isKidsSurah(n)) {
     location.replace('#/kids');
     return () => {};
@@ -42,7 +53,9 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
   ]);
   const s = meta[n - 1];
   const reciter = reciterById(kidsReciter());
-  root.classList.add('kids', 'kids-surah');
+  if (!hook) root.classList.add('kids', 'kids-surah');
+  let changed = () => {};
+  let litWord: number | null = null, doneM: KidsSurahModel['done'] = null;
 
   const words = arabic.map((t) => displayWords(t));
   let ayah = 1;
@@ -85,6 +98,7 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
   // the child's turn, brighter when a lantern is lit.
   const noor = kidsNoor('kids-noor-corner');
   let lastWord: number | null = null;
+  let meaningM: KidsSurahModel['meaning'] = null;
 
   function paintChips() {
     const k = kidsSettings();
@@ -105,6 +119,7 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
     status.textContent = state === 'turn' ? t('kids.yourTurn') : state === 'playing' && reps > 1 ? t('kids.listenRound', { round, reps }) : state === 'playing' ? t('kids.listen') : loadErr;
     prev.disabled = ayah === 1;
     next.disabled = ayah === s.ayahs;
+    changed();
   }
 
   function showAyah(a: number) {
@@ -124,6 +139,7 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
     en.textContent = english[ayah - 1];
     en.hidden = !kidsSettings().translation;
     meaning.textContent = '';
+    meaningM = null;
     paint();
   }
 
@@ -137,6 +153,7 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
 
   function lightWord(i: number | null) {
     wordEls.forEach((el, k) => el.classList.toggle('on', k === i));
+    if (litWord !== i) { litWord = i; changed(); }
   }
 
   // --- recitation ---
@@ -214,6 +231,7 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
   }
 
   async function start() {
+    doneM = null;
     done.hidden = true;
     stage.hidden = false;
     if (!(await ensureAudio())) return;
@@ -233,6 +251,7 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
     cancel();
     state = 'playing';
     meaning.textContent = '';
+    meaningM = null;
     paint();
     try {
       await playSpan(x, x.from, x.to, kidsSettings().speed);
@@ -323,6 +342,7 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
     const m = meaningOf(ayah, i);
     cancel();
     meaning.replaceChildren(...(m ? [h('span', { class: 'kids-meaning-ar', lang: 'ar', dir: 'rtl' }, words[ayah - 1][i]), ' ', h('span', {}, m)] : []));
+    meaningM = m ? { ar: words[ayah - 1][i], m } : null;
     if (!x.words || !x.heard[i]) {
       state = 'idle';
       paint();
@@ -346,6 +366,7 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
     state = 'done';
     paint();
     const isLit = !!learned()[n];
+    doneM = { title: t('kids.wellDone'), text: isLit ? t('kids.listenedAgain', { surah: surahName(s) }) : t('kids.listenedAll', { surah: surahName(s) }), isLit };
     done.replaceChildren(
       h('div', { class: 'kids-done-glow', 'aria-hidden': 'true' }),
       h('h2', {}, t('kids.wellDone')),
@@ -353,21 +374,47 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
       h('div', { class: 'kids-done-actions' },
         h('button', { class: 'kids-btn', onclick: () => start() }, t('kids.listenAgain')),
         !isLit && h('button', { class: 'kids-btn lamp', onclick: (e: Event) => {
-          // The lantern is lit: Noor brightens for a moment, then the path blooms it.
           (e.currentTarget as HTMLButtonElement).disabled = true;
-          setLearned(n, true);
-          bloomNext(n);
-          noor.brighten();
-          litT = window.setTimeout(() => { if (alive) location.hash = '#/kids'; }, 1400);
+          learnedIt();
         } }, t('kids.weLearned'))));
     done.hidden = false;
     stage.hidden = true;
     noor.brighten();
+    changed();
+  }
+
+  /** The lantern is lit: Noor brightens for a moment, then the path blooms it. */
+  function learnedIt() {
+    if (learned()[n]) return;
+    setLearned(n, true);
+    bloomNext(n);
+    noor.brighten();
+    litT = window.setTimeout(() => { if (alive) location.hash = '#/kids'; }, 1400);
   }
 
   paintChips();
   showAyah(1);
-  root.append(
+  let unhook = () => {};
+  if (hook) {
+    const k = () => kidsSettings();
+    const api: KidsSurahApi = {
+      model: () => ({
+        surah: n, title: surahName(s), state, ayah, ayahs: s.ayahs, words: words[ayah - 1], heard: audios?.[ayah - 1]?.heard ?? words[ayah - 1].map(() => false), lit: litWord,
+        ref: uiRef(s, ayah), en: english[ayah - 1], enOn: k().translation, enDir: tInfo.dir === 'rtl' ? 'rtl' : 'ltr', meaning: meaningM, status: status.textContent ?? '',
+        speed: k().speed, repeats: k().repeats, learned: !!learned()[n], done: state === 'done' ? doneM : null,
+        noor: state === 'playing' || state === 'word' ? 'listen' : state === 'turn' ? 'turn' : 'rest',
+      }),
+      play: () => void (state === 'idle' || state === 'done' || state === 'word' ? start() : stop()),
+      prev: () => goAyah(ayah - 1), next: () => goAyah(ayah + 1), tapWord: (i) => void tapWord(i),
+      speed: () => { setKidsSettings({ speed: kidsSettings().speed === 1 ? 0.75 : 1 }); paintChips(); changed(); },
+      repeats: () => { setKidsSettings({ repeats: kidsSettings().repeats === 1 ? 3 : 1 }); paintChips(); changed(); },
+      again: () => void start(), learnedIt, keepsake: () => void makeKeepsake(n),
+    };
+    const v = hook(api);
+    unhook = v.dispose;
+    changed = v.changed;
+  }
+  if (!hook) root.append(
     h('header', { class: 'kids-top' },
       h('a', { class: 'kids-back', href: '#/kids', 'aria-label': t('mushaf.allSurahs') }, icon(back, 26)),
       h('h1', { class: 'kids-title' }, surahName(s)),
@@ -380,6 +427,7 @@ export async function showKidsSurah(root: HTMLElement, n: number): Promise<() =>
 
   return () => {
     alive = false;
+    unhook();
     cancel();
     clearTimeout(litT);
     noor.dispose();

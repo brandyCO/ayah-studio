@@ -112,7 +112,7 @@ function replaceScreens(...els: HTMLElement[]) {
 const NATIVE_SCREENS = new Set(['goals', 'me', 'news', 'ranks', 'notifications', 'learn', 'learn:hifz', 'learn:pages', 'season', 'hadith', 'kids']);
 // Read from the page's own layout as native trees (src/native/treeScreen.ts): Goals, Me and its pages, News, Notifications,
 // the season, a hadith, the Kids home (owner 2026-12-02: "any screen"); characters stay the stage's.
-const TREE = (k: string) => k.startsWith('me:') || k === 'kids';
+const TREE = (k: string) => k.startsWith('me:');
 const OWN = { own: '.fg-actor', quiet: '.fg-actor, .fg-lay, .flame, .chest, .sparks, canvas' };
 let nativeOff: (() => void) | null = null;
 // Screens laid out by the phone from the app's own data (docs/native.md): the router builds no web screen for them.
@@ -126,6 +126,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   drafts: () => import('./native/screens/drafts'),
   hadith: () => import('./native/screens/hadith'),
   season: () => import('./native/screens/season'),
+  kids: () => import('./native/screens/kids'),
   surahs: () => import('./native/screens/surahList'),
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
@@ -268,7 +269,9 @@ async function route() {
     } else if (view === 'season') {
       { const b = builder('season'); c = b ? (await b()).mount(screen) : await (await import('./ui/season')).showSeason(screen); }
     } else if (view === 'kids') {
-      if (Number(a)) {
+      const bk = builder('kids');
+      if (bk) c = (await bk()).mount(screen, String(Number(a) || ''));
+      else if (Number(a)) {
         const { showKidsSurah } = await import('./ui/kidsListen');
         c = await showKidsSurah(screen, Number(a));
       } else {

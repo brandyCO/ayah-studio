@@ -18,22 +18,22 @@ import { appleLogo } from '../../ui/appleLogo';
 const A = (c: string) => (c.length === 7 ? `#ff${c.slice(1)}` : c);
 const later = (fn: () => unknown) => () => { haptic(6); void fn(); };
 /** A big button the width of the page: filled in the accent, or quiet. */
-const bigBtn = (L: Look, label: string, tap: string | undefined, o: { on?: boolean; off?: boolean; bg?: string; c?: string; pre?: N | null } = {}): N => {
+export const bigBtn = (L: Look, label: string, tap: string | undefined, o: { on?: boolean; off?: boolean; bg?: string; c?: string; pre?: N | null } = {}): N => {
   const bg = o.bg ?? (o.on === false ? L.soft : L.accent);
   return row({ p: [14, 16, 14, 16], r: 16, jc: 'c', al: 'c', gap: 8, bg, op: o.off ? 0.45 : 1, tap: o.off ? undefined : tap, label,
     bd: [1.5, o.on === false ? L.line : bg], edge: [4, o.on === false ? L.line : mix('#ff000000', bg, 0.25)] },
   o.pre ?? null, tx(label, 16, o.c ?? (o.on === false ? L.text : L.ink), { wt: 900 }));
 };
 /** A page's top bar: back, then the title. */
-async function head(tp: Taps, L: Look, title: string, close: () => void): Promise<N> {
+export async function head(tp: Taps, L: Look, title: string, close: () => void): Promise<N> {
   const backK = await iconArt('back', 24, L.text);
   return row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
     colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap: tp.on(() => { haptic(6); close(); }), label: t('common.close') }, img(backK, 24)),
     tx(title, 22, L.text, { wt: 900, grow: 1, ln: 1 }));
 }
 /** The box a text field is placed over. */
-const box = (L: Look, id: string, h: number): N => colN({ id, h, r: 14, bg: L.card, bd: [1.5, L.line] });
-const fieldStyle = (L: Look) => ({ c: L.text, hc: L.muted, z: 16, rtl: dir() === 'rtl' });
+export const box = (L: Look, id: string, h: number): N => colN({ id, h, r: 14, bg: L.card, bd: [1.5, L.line] });
+export const fieldStyle = (L: Look) => ({ c: L.text, hc: L.muted, z: 16, rtl: dir() === 'rtl' });
 
 // ---------- theme colours ----------
 
