@@ -13,6 +13,7 @@ import {
   renameChild, setChildSurah, setKidsLink, type Child, type FamilyNote, type FamilyState,
 } from '../together/family';
 import { h, toast } from './dom';
+import { kitOn } from '../native';
 import { surahName, t } from '../i18n';
 
 function sheet(cls: string, ...content: (Node | string | false)[]) {
@@ -66,6 +67,7 @@ function surahDots(st: FamilyState, ch: Child, meta: SurahMeta[]) {
 }
 
 export async function openFamily(id: string) {
+  if (kitOn()) { void import('../native/screens/circlesNative').then((m) => m.openCirclesNative({ k: 'fam', id })); return; }
   const meta = await loadMeta();
   const body = h('div', { class: 'circles fam' }, h('p', { class: 'muted' }, h('span', { class: 'spinner' }), ' Loading…'));
   const title = h('h2', {}, t('kids.family'));
