@@ -21,7 +21,7 @@ export function bookmarksSheet(meta: SurahMeta[], pageOf: (s: number, a: number)
         cssT(uiRef(meta[b.s - 1], b.a, b.a), '<span>', GO, { ln: 2 }),
         cssT(t('bm.pageDate', { page: pageOf(b.s, b.a), date: date(b.at) }), '~ muted small', GO, { ln: 1 })),
       row({ ...cssB('icon-btn', BR), w: xw, h: xh, r: xw / 2, jc: 'c', al: 'c', tap: tp.on(() => { haptic(6); removeBookmark(b.s, b.a); void sh.update(); }), label: t('bm.remove') },
-        cssT('✕', 'icon-btn', BR, { ln: 1, lh: undefined }))));
+        cssT('✕', 'icon-btn', BR, { ln: 1 }))));
     return colN({ gap: 0 }, cssSheetTitle(t('bm.title')),
       ...(rows.length ? rows : [cssT(t('bm.empty'), '<p> muted', SHEET)]));
   });

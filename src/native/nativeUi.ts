@@ -227,7 +227,7 @@ export function canvasMeasure(cx: CanvasRenderingContext2D): Measure {
   };
 }
 function wrap(cx: CanvasRenderingContext2D, s: string, maxW: number, ln: number): string[] {
-  const words = s.split(/(\s+)/);
+  const words = s.split(/([ \t\n\u2002]+)/); // a no-break space joins, as the phones' line breakers keep it
   const out: string[] = [];
   let cur = '';
   for (const w of words) {
@@ -244,13 +244,14 @@ function path(cx: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   cx.beginPath(); cx.roundRect(x, y, w, h, r.map((v) => Math.min(v, w / 2, h / 2)));
 }
 export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number, imgs: Map<string, CanvasImageSource>, rtl: boolean) {
+  if (n.rtl != null) rtl = n.rtl;
   x += b.x + (rtl ? -(n.dx ?? 0) : (n.dx ?? 0)); y += b.y;
   cx.save();
   if (n.op != null) cx.globalAlpha *= n.op;
   if (n.t === 'b') {
     const r = rr(n);
     if (n.sh) { cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0]; cx.shadowOffsetX = 10000; path(cx, x - 10000, y, b.w, b.h, r); cx.fillStyle = '#000'; cx.fill(); cx.restore(); } // (only the shadow)
-    if (n.edge) { path(cx, x, y + n.edge[0], b.w, b.h, r); cx.fillStyle = cssCol(n.edge[1]); cx.fill(); }
+    if (n.edge) { cx.save(); path(cx, x, y, b.w, b.h, r); cx.rect(x - 99, y - 99, b.w + 198, b.h + 198); cx.clip('evenodd'); path(cx, x, y + n.edge[0], b.w, b.h, r); cx.fillStyle = cssCol(n.edge[1]); cx.fill(); cx.restore(); } // only below the box, like a CSS shadow (a see-through fill never shows it)
     if (n.bg || n.g) {
       path(cx, x, y, b.w, b.h, r);
       if (n.g) {
