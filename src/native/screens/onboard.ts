@@ -186,7 +186,7 @@ function hifzForm(tp: Taps, L: { text: string; muted: string; card: string; line
 }
 
 /** Which surah / juz: a kit list sheet. */
-function openWhich(m: HifzGoalModel, id: 'surah' | 'juz', changed: () => void) {
+export function openWhich(m: HifzGoalModel, id: 'surah' | 'juz', changed: () => void) {
   // The web's own <select> options: "n. surah name" (the interface language's names) and "Juz n".
   const items: [number, string][] = id === 'surah' ? m.meta.map((x, i) => [i + 1, `${i + 1}. ${surahName(x)}`]) : Array.from({ length: 30 }, (_, i) => [i + 1, lt('learn.juzN', { n: i + 1 })]);
   nativeSheet((t, L, close) => colN({ gap: 2 },
