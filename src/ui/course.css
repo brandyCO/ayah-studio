@@ -258,3 +258,7 @@
 .cl-btn.ghost { margin-top: 10px; background: var(--card, #fff); color: var(--text); border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); box-shadow: 0 4px 0 color-mix(in srgb, var(--text) 15%, transparent); }
 .cp-jump-sheet.legend .sheet-head h2 { color: #a568cc; }
 .lp .lp-unit .lp-node.done.legend { background: #ce82ff; box-shadow: 0 6px 0 #a568cc; color: #fff; }
+
+.cc-lead { margin: 0; font: 800 1.2rem/1.4 var(--ui-round); color: var(--text); }
+.cl-why { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--text); }
+.cl-why strong { color: var(--cl-red-e, #ea2b2b); margin-inline-end: .25em; }

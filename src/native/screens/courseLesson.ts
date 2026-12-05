@@ -134,7 +134,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const coach = await coachArt(!!r.sheet?.ok);
   const kids: N[] = [];
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
-  const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip };
+  const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k) };
   if (card.k === 'read') kids.push(...viewNodes(card.view, taps, th, hadith, { coach, ...wordO }));
   else {
     kids.push(colN({ p: [6, 0, 0, 0] }, coachN(card.prompt, coach, th)));
@@ -175,6 +175,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
         { ...tx(s.title, 22, ink, { wt: 900 }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.report()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
       s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 22, th.text, { ta: 's', lh: 32 }) : tx(s.answer.label, 16, th.text)) : null,
+      s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
   } else {
     const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)

@@ -15,7 +15,7 @@ import { displayWords, parseSpans } from '../engine/words';
 import { uiRef } from '../i18n';
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word } from './courseCards';
+import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, hookCard, whyOf } from './courseCards';
 import { haptic, toast } from './dom';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
@@ -132,27 +132,41 @@ function cardsFor(it: Items, i: number, round: number, rnd: () => number): Card[
 }
 const coinOf = (n: number, i: number) => Math.min(COINS - 1, Math.floor((i * COINS) / n));
 
-/** The cards of one lesson. */
+/** The cards of one lesson (Duolingo's shape): at most one new item (two Arabic words) met with a guess first, its
+ *  teaching, its meaning and its questions; the rest is review: this coin's items met before (a long hadith's next part,
+ *  then the whole of it), the weak ones, then earlier ones; about 10 questions. A wrong answer carries its "Why?". */
 export function lessonCards(it: Items, c: string, u: string, step: number, seed: number): Card[] {
   const rnd = seeded(seed);
   const n = it.items.length;
   const idx = Array.from({ length: n }, (_, i) => i);
+  const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) x.why ??= whyOf(it, x.item) || undefined; return cs; };
   if (step >= UNIT_ROUNDS) { // unit review / tests: one hard question per item
-    return shuffle(idx, rnd).slice(0, 15).flatMap((i) => cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read').slice(0, 1));
+    return why(shuffle(idx, rnd).slice(0, 15).flatMap((i) => cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read').slice(0, 1)));
   }
   const coin = Math.floor(step / ROUNDS), round = step % ROUNDS;
   const mine = idx.filter((i) => coinOf(n, i) === coin);
+  // Each of the coin's items has the round it is met in: one a lesson (words two), a bigger coin doubling up early.
+  const per = Math.max(it.kind === 'word' || it.kind === 'letter' ? 2 : 1, Math.ceil(mine.length / ROUNDS));
+  const metAt = (k: number) => Math.floor(k / per);
+  const fresh = mine.filter((_, k) => metAt(k) === round).slice(0, 3);
+  const met = mine.map((i, k) => ({ i, age: round - metAt(k) })).filter((x) => x.age > 0);
   const before = idx.filter((i) => coinOf(n, i) < coin);
-  const weak = weakOf(c, u).filter((i) => i < n && !mine.includes(i));
-  const back = [...weak, ...shuffle(before, rnd)].filter((v, k, a) => a.indexOf(v) === k).slice(0, round === 0 ? 2 : 4);
-  const fresh = mine.map((i) => cardsFor(it, i, round, rnd));
-  const reads = fresh.flatMap((cs) => cs.filter((x) => x.k === 'read'));
-  const asks = shuffle([...fresh.flatMap((cs) => cs.filter((x) => x.k !== 'read')),
-    ...back.flatMap((i) => cardsFor(it, i, Math.max(1, round), rnd).filter((x) => x.k !== 'read').slice(0, 1))], rnd);
-  // New items are met first, then the questions, about 12 in all.
-  return [...reads, ...asks].slice(0, Math.max(12, reads.length + 6));
+  const weak = weakOf(c, u).filter((i) => i < n && !fresh.includes(i));
+  const out: Card[] = [];
+  fresh.forEach((i, k) => {
+    const cs = cardsFor(it, i, 0, rnd);
+    const hook = k === 0 ? hookCard(it, i, rnd) : null;
+    out.push(...(hook ? [hook] : []), ...cs.filter((x) => x.k === 'read'), ...why(shuffle(cs.filter((x) => x.k !== 'read'), rnd).slice(0, 3)));
+  });
+  // A long hadith's next part (and then the whole of it) comes back as a read card in the lessons after it was met.
+  const reads = met.flatMap((x) => cardsFor(it, x.i, x.age, rnd).filter((y) => y.k === 'read'));
+  const metAsks = met.flatMap((x) => why(shuffle(cardsFor(it, x.i, Math.min(3, x.age), rnd).filter((y) => y.k !== 'read'), rnd).slice(0, 2)));
+  const back = [...weak, ...shuffle(before, rnd)].filter((v, k, a) => a.indexOf(v) === k && !met.some((x) => x.i === v)).slice(0, 6);
+  const backAsks = back.flatMap((i) => why(cardsFor(it, i, Math.max(1, round), rnd).filter((x) => x.k !== 'read').slice(0, 1)));
+  const asked = out.filter((x) => x.k !== 'read' && !x.hook).length;
+  const review = shuffle([...metAsks, ...backAsks], rnd).slice(0, Math.max(4, 10 - asked));
+  return [...out, ...reads, ...review];
 }
-
 
 // ---------- the run ----------
 
@@ -213,7 +227,7 @@ async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, whi
   return { c, unitId: u.id, which, test: false, step: UNIT_ROUNDS, map, units, u, cards: out, mode: which, unitOf };
 }
 
-export interface Sheet { ok: boolean; title: string; answer: Opt | null }
+export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string }
 /** A lesson in play. Every action changes the state and calls `changed`; the screens draw `this` again. */
 export class LessonRun {
   readonly cards: Card[];
@@ -256,9 +270,13 @@ export class LessonRun {
     if (!c || this.sheet) return false;
     return c.k === 'choice' ? this.pick >= 0 : c.k === 'order' ? (c.extra?.length ? this.chosen.length > 0 : this.chosen.length === c.pieces.length) : false;
   }
+  /** the folds open on this card (a hadith's "Read the full hadith"), by their place */
+  open = new Set<string>();
+  toggle(k: string) { haptic(); if (!this.open.delete(k)) this.open.add(k); this.emit(); }
   private enter() {
     const c = this.card;
-    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null;
+    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set();
+    if (c?.auto) { const f = c.auto; setTimeout(() => { if (this.card === c) f(); }, 350); }
     if (c?.k === 'order') this.bank = shuffle([...c.pieces, ...(c.extra ?? [])].map((_, k) => k));
     if (c?.k === 'match') { this.L = shuffle(c.pairs.map((_, k) => k)); this.R = shuffle(c.pairs.map((_, k) => k)); }
   }
@@ -307,6 +325,11 @@ export class LessonRun {
   tapWord(k: string, w: string) { haptic(); meetWord(w); this.tip = this.tip === k ? null : k; this.emit(); }
   private judge(card: Card, ok: boolean, answer: Opt | null) {
     const { c } = this.p, unitId = this.p.unitOf?.get(card) ?? this.p.unitId;
+    if (card.hook) { // a guess before the teaching: never a mistake, never weak, no lamp
+      if (ok) { sfx.pop(1); haptic(10); } else haptic();
+      this.sheet = { ok: true, answer: ok ? null : answer, title: ct(ok ? 'c.hookGood' : 'c.hookFind') };
+      this.emit(); return;
+    }
     this.asked++;
     if (ok) {
       this.right++; this.combo++;
@@ -323,7 +346,7 @@ export class LessonRun {
       }
       if (!this.lampless) dimLamp();
     }
-    this.sheet = { ok, answer: ok ? null : answer, title: ok ? ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3]) : ct('c.answer') };
+    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : card.why || undefined, title: ok ? ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3]) : ct('c.answer') };
     this.emit();
   }
   /** The answer sheet's Next. */

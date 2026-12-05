@@ -37,6 +37,7 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         const boxN = colN({ gap: quote ? 6 : 12, al: quote ? 'c' : 'x', ...b }, ...kids);
         return v.cls === 'gb-item' ? colN({ p: [0, 0, 12, 0] }, boxN) : boxN; // the card's margin-bottom
       }
+      case 'lead': return cx(v.s, 'p:cc-lead', CL, th.text, { ta: 's' });
       case 'kicker': return cx(v.s.toUpperCase(), 'p:cc-kicker', CL, KICK);
       case 'coach': return coachN(v.s, o.coach ?? '', th);
       case 'ar': {

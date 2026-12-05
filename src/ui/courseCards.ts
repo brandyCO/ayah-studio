@@ -10,6 +10,7 @@ export interface Opt { label: string; ar?: boolean }
 export type V =
   | { t: 'box'; cls: string; kids: V[] }         // cc-hadith, cc-ayah, cc-word, cc-quote, cc-listen, '' (a plain group)
   | { t: 'kicker'; s: string }
+  | { t: 'lead'; s: string }                        // a card's headline (a hadith's promise, in the source's words)
   | { t: 'coach'; s: string }                       // the user's own character saying a line (a speech bubble)
   | { t: 'ar'; s: string; size?: 'block' | 'mid' | 'big' | 'huge'; quran?: boolean; gl?: (string | null)[] } // Arabic as written (never cut); gl: a meaning per word (split at spaces), tapped to show
   | { t: 'tr'; s: string; dir?: string; sm?: boolean } // sm: a meaning under the Arabic (smaller, muted)
@@ -21,7 +22,9 @@ export type V =
   | { t: 'fold'; title: string; kids: V[] }          // a section opened by a tap (Guidebook's hadiths)
   | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
   | { t: 'words'; items: [string, string, string][] }; // Guidebook word cards: Arabic, meaning, small line
-export type Card =
+/** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
+export type Card = CardBase & { hook?: boolean; why?: string; auto?: () => void };
+type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
   | { k: 'choice'; key: string; prompt: string; body?: V[]; opts: Opt[]; right: number; item: number }
   | { k: 'order'; key: string; prompt: string; body?: V[]; pieces: string[]; ar: boolean; item: number; extra?: string[]; dir?: string } // extra: tiles that belong to no answer (a word bank)
@@ -85,6 +88,7 @@ export function vDom(vs: V[]): HTMLElement {
     switch (v.t) {
       case 'box': return h('div', { class: v.cls || undefined }, ...v.kids.map(one));
       case 'kicker': return h('p', { class: 'cc-kicker' }, v.s);
+      case 'lead': return h('p', { class: 'cc-lead' }, v.s);
       case 'coach': return coachEl(v.s, false);
       case 'ar': {
         const el = h('span', { class: `cc-ar${v.size ? ` cc-ar-${v.size}` : ''}${v.quran ? ' q' : ''}`, lang: 'ar', dir: 'rtl' });
@@ -175,6 +179,75 @@ export function hadithCard(x: Hadith): V {
     small(`${ct('c.source', { s: x.s })}${x.g ? ` · ${x.g}` : ''}${x.f ? ` · ${ct('c.english')}` : ''}`));
 }
 
+/** A long hadith's Arabic in 2 or 3 parts (at spaces, after a comma or stop where one is near), met over 2–3 lessons;
+ *  the whole hadith is shown after them, and is always one tap away ("Read the full hadith"). */
+export function hadithParts(x: Hadith): string[] {
+  const ws = words(x.a), n = ws.length, P = n > 120 ? 3 : n > 60 ? 2 : 1;
+  if (P === 1) return [x.a];
+  const cuts: number[] = [];
+  for (let k = 1; k < P; k++) {
+    const aim = Math.round((k * n) / P);
+    let best = aim;
+    for (let d = 0; d <= 10; d++) { if (/[،.؛:!؟]$/.test(ws[aim + d] ?? '')) { best = aim + d + 1; break; } if (/[،.؛:!؟]$/.test(ws[aim - d] ?? '')) { best = aim - d + 1; break; } }
+    cuts.push(best);
+  }
+  return [0, ...cuts, n].slice(0, -1).map((f, k, a) => ws.slice(f, k + 1 < a.length ? a[k + 1] : n).join(' '));
+}
+/** The teaching card: the promise (the source's own title), who narrated it and where it is recorded, the Arabic (one
+ *  part of a long hadith, `part` 1…; 0 = whole), and the full hadith one tap away. */
+export function hadithTeach(x: Hadith, part = 1): V[] {
+  const parts = hadithParts(x), P = parts.length;
+  const arNow = part === 0 || P === 1 ? x.a : parts[Math.min(part, P) - 1];
+  const kick = part === 0 && P > 1 ? ct('c.wholeHadith') : P > 1 ? `${ct('c.newHadith')} · ${ct('c.partOf', { a: Math.min(part, P), b: P })}` : ct('c.newHadith');
+  const by = [x.n ? ct('c.narrated', { n: x.n }) : '', `${ct('c.source', { s: x.s })}${x.g ? ` · ${x.g}` : ''}${x.f ? ` · ${ct('c.english')}` : ''}`].filter(Boolean).join(' · ');
+  const full: V[] = [x.t !== x.a ? { t: 'tr', s: x.t, dir: x.f ? 'ltr' : undefined } : null, P > 1 && part !== 0 ? ar(x.a, 'block') : null].filter(Boolean) as V[];
+  return [box('cc-hadith',
+    { t: 'kicker', s: kick },
+    x.ti && x.ti !== x.t ? { t: 'lead', s: x.ti } : null,
+    arG(arNow, 'block', false, awGloss(arNow, x.aw)),
+    small(by),
+    full.length ? { t: 'fold', title: ct('c.readFull'), kids: full } : null)];
+}
+/** What it means: the first sentence of the source's own explanation, and its first lesson. */
+function hadithMeaning(x: Hadith): V[] | null {
+  const e = (x.e ?? '').split('\n')[0];
+  const first = e ? (/^(.{40,260}?[.!?؟])(\s|$)/.exec(e)?.[1] ?? (e.length <= 260 ? e : '')) : '';
+  const lesson = x.h?.[0] ?? '';
+  if (!first && !lesson) return null;
+  return [{ t: 'kicker', s: ct('c.whatMeans') }, { t: 'coach', s: first || lesson }, first && lesson ? box('cc-virtue', { t: 'kicker', s: ct('c.lessonOf') }, { t: 'tr', s: lesson }) : null].filter(Boolean) as V[];
+}
+/** The guess before the teaching (Duolingo's hook): never a mistake, the teaching gives the answer. */
+export function hookCard(it: { kind: string; items: unknown[]; foreign?: string[] }, i: number, rnd: () => number): Card | null {
+  if (it.kind === 'hadith') {
+    const items = it.items as Hadith[], x = items[i], key = `hadith:${x.id}`;
+    if (x.d) {
+      const c = choice(`×${x.d.c}`, COUNTS.map((n) => `×${n}`), rnd);
+      return c ? { k: 'choice', key, item: i, hook: true, prompt: ct('c.hookCount'), body: dhikrId(x), opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+    }
+    const mine = x.h?.[0];
+    const c = mine ? choice(mine, it.foreign ?? [], rnd) : x.ti ? choice(x.ti, items.filter((y) => y !== x).map((y) => y.ti), rnd) : null;
+    return c ? { k: 'choice', key, item: i, hook: true, prompt: ct('c.hookHadith'), opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+  }
+  if (it.kind === 'ayah') {
+    const items = it.items as Ayah[], x = items[i];
+    const c = choice(x.tr, items.filter((y) => y !== x).map((y) => y.tr), rnd);
+    return c ? { k: 'choice', key: `ayah:${x.s}:${x.a}`, item: i, hook: true, auto: x.play, prompt: ct('c.hookAyah'), body: [box('cc-listen', play(x.play))], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+  }
+  if (it.kind === 'word') {
+    const items = it.items as Word[], x = items[i];
+    const c = choice(x.gloss, items.filter((y) => y.gloss !== x.gloss).map((y) => y.gloss), rnd);
+    return c ? { k: 'choice', key: `word:${x.ayah.s}:${x.ayah.a}:${x.at}`, item: i, hook: true, prompt: ct('c.hookWord'), body: [box('cc-quote', ar(x.w, 'big', true))], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+  }
+  return null;
+}
+/** A line after a wrong answer (Duolingo's "Why?"): the item itself, as the source says it. */
+export function whyOf(it: { kind: string; items: unknown[] }, i: number): string {
+  if (it.kind === 'hadith') { const x = (it.items as Hadith[])[i]; return x.d ? `${ct('c.sayIt', { n: x.d.c })} · ${whenOf(x.d.w)}` : x.ti || x.h?.[0] || ''; }
+  if (it.kind === 'ayah') { const x = (it.items as Ayah[])[i]; return `${x.ref}: ${x.tr}`; }
+  if (it.kind === 'word') { const x = (it.items as Word[])[i]; return `${x.w} = ${x.gloss} · ${x.ayah.ref}`; }
+  return '';
+}
+
 // ---------- Dhikr (the morning and evening adhkar) ----------
 
 const COUNTS = [1, 3, 4, 7, 10, 100];
@@ -257,7 +330,15 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   const short = [box('cc-quote', { t: 'tr', s: x.ti || x.t })]; // who / where: the hadith's title, not a wall of text
   const bw = body(x);
   // Round 0 meets the hadith; later rounds ask about it, harder each time.
-  if (round === 0) out.push({ k: 'read', key, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, hadithCard(x)] });
+  if (round === 0) {
+    out.push({ k: 'read', key, item: i, view: hadithTeach(x, 1) });
+    const m = hadithMeaning(x);
+    if (m) out.push({ k: 'read', key, item: i, view: m });
+  } else {
+    // a long hadith: its next part in the lessons after, then the whole of it once
+    const P = hadithParts(x).length;
+    if (P > 1 && round <= P) out.push({ k: 'read', key, item: i, view: hadithTeach(x, round < P ? round + 1 : 0) });
+  }
   const makers: (() => Card | null)[] = [
     () => { const c = choice(x.ti, others.map((o) => o.ti), rnd); return c && x.ti ? { k: 'choice', key, item: i, prompt: ct('c.qTitle'), body: text, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
     () => {
@@ -301,7 +382,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   const order = round <= 1 ? [0, 1, 9, 2, 4, 3, 5] : round === 2 ? [5, 9, 6, 1, 7, 4, 8, 0] : [7, 6, 9, 5, 8, 1, 4, 2];
   for (const m of order) {
     const c = makers[m]();
-    if (c) { out.push(c); if (out.length >= (round === 0 ? 3 : 2)) break; }
+    if (c) { out.push(c); if (out.filter((y) => y.k !== 'read').length >= 2) break; }
   }
   return out;
 }
