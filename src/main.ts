@@ -255,6 +255,8 @@ async function route() {
       try { sessionStorage.setItem('reelTemplate', JSON.stringify({ reciter: Number(c4) || 0, look: d5 ?? '' })); } catch { /* private window */ }
       history.replaceState(null, '', `#/reel/${Number(a)}/${b.replace(/[^0-9-]/g, '')}`);
       return void route();
+    } else if (view === 'join' && a && KIT()) {
+      c = (await import('./native/screens/invites')).mount(screen, 'join', a);
     } else if (view === 'join' && a) {
       const { showJoin } = await import('./ui/circles');
       c = await showJoin(screen, a);
@@ -295,6 +297,9 @@ async function route() {
       c = b ? (await b()).mount(screen) : await (await import('./ui/me')).showMe(screen, '@goals');
     } else if (view === 'learn') {
       c = await (await import('./ui/learnRoutes')).learnRoute(screen, a, b, c4, d5);
+    } else if ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a && KIT()) {
+      c = (await import('./native/screens/invites')).mount(screen, view, a);
+      if (!screen.querySelector(':scope > nav.tabbar')) screen.append((await import('./ui/tabs')).tabBar(view === 'bp' ? 'goals' : 'ranks'));
     } else if (view === 'ranks' || ((view === 'rb' || view === 'rc' || view === 'bp' || view === 'rf') && a)) {
       { const b = !a && view === 'ranks' ? builder('ranks') : undefined; c = b ? (await b()).mount(screen) : await (await import('./ui/ranks')).ranksRoute(screen, view, a); }
     } else if (view === 'news') {
