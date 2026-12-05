@@ -9,7 +9,8 @@ import { dpr } from '../stage';
 import { dir } from '../../i18n';
 import { claimToday, dayName, frameArtEl, frameLabel, openUnlock, prizeArt, prizeLabel } from '../../ui/weekGifts';
 import { cssBox } from '../tokens';
-import { myFigureCode, actor } from '../../ui/actor';
+import { myFigureCode } from '../../ui/actor';
+import { cheerArt } from './cheer';
 import { themeId } from '../../ui/theme';
 
 const VIOLET = '#ff5b3fc4', VIOLET_D = '#ff3a2392', GOLD = '#ffffd25e', GOLD_E = '#ffc98f12', INK = '#ff2c2250', GREEN = '#ff4caf2a';
@@ -22,7 +23,9 @@ const artOf = (p: Prize, i: number, big: boolean) => {
     if (big) { el.style.width = '96px'; el.style.height = '86px'; el.querySelector<HTMLElement>('.gw-chest')?.style.setProperty('width', '92px'); }
     return el;
   };
-  return drawn(`gw2:${i}:${JSON.stringify(p)}:${big}:${themeId()}:${p.jumuah ? jumuahPiece() : ''}`, make, big ? 96 : s, big ? 86 : s).then((k) => [k, big ? 96 : s, big ? 86 : s] as const);
+  // The lamp refill's three lanterns (22 + 30 + 22 and their gaps) need a wider box than a chest: in 56 the last was cut.
+  const w = big ? 96 : p.lamps ? 88 : s, hh = big ? 86 : s;
+  return drawn(`gw3:${i}:${JSON.stringify(p)}:${big}:${themeId()}:${p.jumuah ? jumuahPiece() : ''}`, make, w, hh).then((k) => [k, w, hh] as const);
 };
 
 function tile(t: Taps, p: Prize, i: number, state: TileState, first: boolean, pic: readonly [string, number, number], claim: () => void, frame = ''): N {
@@ -67,7 +70,9 @@ export async function openWeekGiftsNative(_stamp?: number, after?: () => void) {
   const fr = v.prizes[6]?.frame;
   const frame = fr ? await drawn(`gw-frame:${fr}:${myFigureCode() ?? ''}`, () => frameArtEl(fr, 34), 34, 34) : '';
   const code = myFigureCode();
-  const me = code ? await drawn(`gw-me:${code}`, () => (actor('gw-me-n', code)?.el ?? document.createElement('span')) as HTMLElement, 84, 100) : '';
+  // The user's character as a still drawing (an actor's element is live layers, which drew as an empty box and left
+  // the Claim button pushed aside).
+  const me = code ? await cheerArt(64, 76, code) : '';
   let busy = false;
   const claim = async (close: () => void) => {
     if (busy) return;
@@ -115,10 +120,11 @@ export async function openWeekGiftsNative(_stamp?: number, after?: () => void) {
         tx(fe('wg.title'), 26, '#ffffffff', { wt: 900, ta: 'c', w: cw - 28 }),
         tx(fe(w.first ? 'wg.sub' : 'wg.subWeek'), 14, alpha('#ffffffff', 0.84), { ta: 'c', w: cw - 28 - 60, self: 'c' }),
         colN({ gap: 9, p: [8, 0, 6, 0] }, ...rows, tiles[6]),
-        row({ gap: 10 },
+        row({ gap: 10, al: 'c' },
           me ? img(me, 64, 76) : null,
-          // .gw-go: the app's primary brand button (the theme's gradient), 18 px, 15 px padding, 16 px corners
-          row({ ...cssBox('button:primary brand-btn gw-go', ['dialog:gw', 'gw-card', 'gw-foot']), grow: 1, p: [15, 12, 15, 12], r: 16, jc: 'c', al: 'c',
+          // .gw-go: the app's primary brand button (the theme's gradient), 18 px, 15 px padding, 16 px corners. A solid
+          // Duolingo button: its darker edge under it, no soft glow (drawn by the phone it smeared round the button).
+          row({ ...cssBox('button:primary brand-btn gw-go', ['dialog:gw', 'gw-card', 'gw-foot']), sh: undefined, edge: [5, '#ff2a1870'], grow: 1, p: [15, 12, 15, 12], r: 16, jc: 'c', al: 'c',
             tap: t.on(w.ready ? doClaim : () => close()), label: w.ready ? fe('wg.claimToday') : fe('wg.tomorrow') },
             tx(w.ready ? fe('wg.claimToday') : fe('wg.tomorrow'), 18, '#ffffffff', { wt: 900 })))), t] as const;
   };

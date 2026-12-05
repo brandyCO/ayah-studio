@@ -263,7 +263,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     }
   }
   function place(laid: Record<string, [number, number, number, number]>, glide = 0) {
-    if (underSheet) { hideActors(); return; }
+    if (underSheet || underMoment) { hideActors(); return; }
     const sig = JSON.stringify([laid, [...taps.actors]]);
     if (sig === laidSig) return;
     laidSig = sig;
@@ -293,6 +293,15 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     if (now) hideActors(); else if (shown && !gone) place(lastLaid);
   };
   window.addEventListener('kit-sheets', onSheets);
+  // A native moment (a chest, a streak…) over this screen: the same, its characters step off until it has gone.
+  let underMoment = false;
+  const onMoment = (e: Event) => {
+    const now = (e as CustomEvent<number>).detail > 0;
+    if (now === underMoment) return;
+    underMoment = now;
+    if (now) hideActors(); else if (shown && !gone) { laidSig = ''; place(lastLaid); }
+  };
+  window.addEventListener('kit-moment', onMoment);
   let timer = 0;
   const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void paint(), 60); };
   for (const e of events) window.addEventListener(e, soon);
@@ -321,7 +330,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       clearTimeout(timer);
       for (const e of events) window.removeEventListener(e, soon);
       window.removeEventListener('kit-uncovered', uncovered);
-      window.removeEventListener('kit-sheets', onSheets);
+      window.removeEventListener('kit-sheets', onSheets); window.removeEventListener('kit-moment', onMoment);
       mq.removeEventListener('change', soon);
       off?.remove();
       offF?.remove();
