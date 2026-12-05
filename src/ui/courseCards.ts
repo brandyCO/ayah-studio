@@ -26,7 +26,7 @@ export type V =
   | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
   | { t: 'words'; items: [string, string, string][] }; // Guidebook word cards: Arabic, meaning, small line
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
-export type Card = CardBase & { hook?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
+export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
@@ -358,24 +358,60 @@ function storyOpen(x: Hadith): string {
   const ti = (x.ti || '').trim(), head = ti.split(/\s+/).slice(0, 4).join(' ');
   return ti && ti.split(/\s+/).length <= 12 && !x.t.startsWith(head) ? ct('c.storyOpen', { title: ti }) : ct('c.storyOpenPlain');
 }
+/** A word of a translation to ask about in a gap: a word of 4+ letters, once in the piece, not a common one. */
+const COMMON = new Set('that this with what will from have been were they them their there which when your into upon also each said says unto then than shall should would could about only according'.split(' '));
+const plain = (w: string) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '');
+function gapOf(piece: string, pool: string[], rnd: () => number, not = ''): { body: string; c: { opts: string[]; right: number } } | null {
+  if (!/\s/.test(piece.trim())) return null; // no spaces (Chinese, Japanese): no gap
+  const ws = piece.split(/(\s+)/), lower = piece.toLowerCase();
+  const cand = ws.map((w, k) => ({ w: plain(w), k })).filter(({ w }) => w.length >= 4 && /^\p{L}+$/u.test(w) && !COMMON.has(w.toLowerCase())
+    && lower.split(w.toLowerCase()).length === 2 && w !== not);
+  if (!cand.length) return null;
+  const pick = cand[Math.floor(rnd() * cand.length)];
+  // wrong ones: words of the rest of the text (or other hadiths) that are not in this piece, so only one fits
+  const others = [...new Set(pool.flatMap((t) => t.split(/\s+/).map(plain)).filter((w) => w.length >= 4 && /^\p{L}+$/u.test(w) && !COMMON.has(w.toLowerCase()) && !lower.includes(w.toLowerCase())))];
+  const c = choice(pick.w, others, rnd);
+  if (!c) return null;
+  const body = ws.map((w, k) => (k === pick.k ? w.replace(pick.w, '＿＿＿') : w)).join('');
+  return { body, c };
+}
+/** The story (Duolingo's rhythm): a short piece of the hadith in its own words, then straight away a question on that
+ *  piece (which word goes here); nothing is asked before it was shown. */
 function storyCards(x: Hadith, i: number, others: Hadith[], rnd: () => number): Card[] {
   const ss = sentences(x.t);
   if (ss.length < 2 || x.t.split(/\s+/).length > 120) return [];
   const key = `hadith:${x.id}`, who = castFor(`h${x.id}`);
-  const n = Math.min(4, ss.length), per = Math.ceil(ss.length / n);
+  const n = Math.min(3, ss.length), per = Math.ceil(ss.length / n);
   const panels: string[][] = [];
   for (let k = 0; k < ss.length; k += per) panels.push(ss.slice(k, k + per));
-  const out: Card[] = [{ k: 'read', key, item: i, view: [{ t: 'kicker', s: ct('c.story') }, castV(who, storyOpen(x)), ...(x.n ? [{ t: 'small', s: ct('c.narrated', { n: x.n }) } as V] : [])] }];
-  const ask = panels.length >= 2 ? Math.max(1, Math.floor(panels.length / 2)) : -1;
+  const out: Card[] = [];
   panels.forEach((p, k) => {
-    if (k === ask) {
-      const wrong = others.map((o) => sentences(o.t)[0]).filter((t) => t && t !== p[0] && t.length < p[0].length * 2.5);
-      const c = choice(p[0], wrong, rnd);
-      if (c) out.push({ k: 'choice', key, item: i, prompt: ct('c.storyNext'), body: [box('cc-quote', { t: 'tr', s: panels[k - 1].join(' ') })], opts: c.opts.map((label) => ({ label })), right: c.right });
+    const piece = p.join(' ');
+    out.push({ k: 'read', key, item: i, view: [
+      { t: 'kicker', s: `${ct('c.story')} · ${k + 1}/${panels.length}` },
+      ...(k === 0 ? [castV(who, storyOpen(x))] : []),
+      box('cc-quote', { t: 'tr', s: piece }),
+    ] });
+    const g = gapOf(piece, [...panels.filter((_, j) => j !== k).map((q) => q.join(' ')), ...others.map((o) => o.t)], rnd);
+    if (g) out.push({ k: 'choice', key, item: i, inl: true, prompt: ct('c.qFill'), body: [box('cc-quote', { t: 'tr', s: g.body })], opts: g.c.opts.map((label) => ({ label })), right: g.c.right });
+    // and a second on the same piece: one of its sentences back together from its tiles
+    const sen = p.find((q) => { const n = q.split(/\s+/).length; return n >= 4 && n <= 16; });
+    const tiles = sen ? tilesOf(sen) : null;
+    if (tiles && new Set(tiles).size === tiles.length) out.push({ k: 'order', key, item: i, inl: true, prompt: ct('c.qOrder'), pieces: tiles, ar: false, dir: x.f ? 'ltr' : undefined });
+    else if (g) { // no sentence short enough for tiles: another word of the same piece
+      const g2 = gapOf(piece, [...panels.filter((_, j) => j !== k).map((q) => q.join(' ')), ...others.map((o) => o.t)], rnd, g.c.opts[g.c.right]);
+      if (g2) out.push({ k: 'choice', key, item: i, inl: true, prompt: ct('c.qFill'), body: [box('cc-quote', { t: 'tr', s: g2.body })], opts: g2.c.opts.map((label) => ({ label })), right: g2.c.right });
     }
-    out.push({ k: 'read', key, item: i, view: [{ t: 'kicker', s: `${ct('c.story')} · ${k + 1}/${panels.length}` }, box('cc-quote', { t: 'tr', s: p.join(' ') })] });
   });
-  if (x.a && x.a !== x.t) out.push({ k: 'read', key, item: i, view: [{ t: 'kicker', s: ct('c.storyArabic') }, box('cc-quote', ar(x.a, 'block')), small(x.s)] });
+  if (x.a && x.a !== x.t) {
+    out.push({ k: 'read', key, item: i, view: [{ t: 'kicker', s: ct('c.storyArabic') }, box('cc-quote', ar(x.a, 'block')), small(x.s)] });
+    const bw = body(x);
+    if (bw.length >= 4) {
+      const at = Math.floor(rnd() * Math.min(bw.length, 12));
+      const c = choice(bw[at], bw.filter((w) => w !== bw[at]), rnd);
+      if (c) out.push({ k: 'choice', key, item: i, inl: true, prompt: ct('c.qFill'), body: [box('cc-quote', ar([...bw.slice(0, at), '＿＿', ...bw.slice(at + 1)].join(' '), 'block'))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right });
+    }
+  }
   return out;
 }
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
@@ -395,6 +431,10 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
     else out.push({ k: 'read', key, item: i, view: hadithTeach(x, 1) });
     const m = hadithMeaning(x);
     if (m) out.push({ k: 'read', key, item: i, view: m });
+    // then straight away: which of these is the lesson just shown (the others are other hadiths' lessons)
+    const les = x.h?.[0];
+    const lc = m && les ? choice(les, foreign.filter((f) => !(x.h ?? []).includes(f)), rnd) : null;
+    if (lc) out.push({ k: 'choice', key, item: i, inl: true, prompt: ct('c.qLesson'), opts: lc.opts.map((label) => ({ label })), right: lc.right });
   } else {
     // a long hadith: its next part in the lessons after, then the whole of it once
     const P = hadithParts(x).length;
@@ -443,7 +483,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   const order = round <= 1 ? [0, 1, 9, 2, 4, 3, 5] : round === 2 ? [5, 9, 6, 1, 7, 4, 8, 0] : [7, 6, 9, 5, 8, 1, 4, 2];
   for (const m of order) {
     const c = makers[m]();
-    if (c) { out.push(c); if (out.filter((y) => y.k !== 'read').length >= 2) break; }
+    if (c) { out.push(c); if (out.filter((y) => y.k !== 'read' && !y.inl).length >= 4) break; }
   }
   return out;
 }
