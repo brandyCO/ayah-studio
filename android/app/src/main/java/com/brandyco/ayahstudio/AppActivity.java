@@ -338,6 +338,7 @@ public class AppActivity extends BridgeActivity {
     public void onStop() {
         super.onStop();
         AppIcons.apply(this); // the icon of the chosen theme colours (AppIcons)
+        FontDownloadWorker.start(this); // the rest of the mushaf carries on downloading with the app left or closed
     }
 
     @Override

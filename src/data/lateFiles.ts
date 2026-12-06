@@ -38,8 +38,10 @@ function base(): Promise<string> {
 }
 const localUrl = async (path: string) => `${await base()}/${keptPath(path).slice(ROOT.length + 1)}`;
 
-/** Per folder: the names of the whole files kept there (read once, then kept up to date). */
+/** Per folder: the names of the whole files kept there (read once, then kept up to date). Read again when the app comes
+ *  back: the phone's own download (FontDownloadWorker.java) adds fonts while the app is away. */
 const lists = new Map<string, Promise<Set<string>>>();
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lists.clear(); });
 function listOf(dir: string): Promise<Set<string>> {
   if (!lists.has(dir)) {
     const p = fs().then(async ({ Filesystem, Directory }) => {
