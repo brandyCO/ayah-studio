@@ -48,20 +48,11 @@ const validSegs = (segs: unknown): [number, number, number][] => (Array.isArray(
 
 /** What an <audio> element should play: the copy on this device, else the stream, which is then kept
  *  in the background for next time (listenCache.ts). */
-async function local(url: string, tag?: string, into?: HTMLAudioElement): Promise<string> {
+async function local(url: string, tag?: string): Promise<string> {
   const src = await playableUrl(url);
-  if (src !== url) return src;
-  // A whole surah not on the phone yet: played from one download that is also kept (streamKeep.ts).
-  if (into) {
-    const { streamAndKeep } = await import('../data/streamKeep');
-    streamed?.stop();
-    streamed = streamAndKeep(url, into, tag);
-    if (streamed) { streamedUrl = url; return streamed.src; }
-  }
-  void import('../data/listenCache').then((m) => m.keepListened(url, tag)).catch(() => {});
+  if (src === url) void import('../data/listenCache').then((m) => m.keepListened(url, tag)).catch(() => {});
   return src;
 }
-let streamed: import('../data/streamKeep').Streamed | null = null, streamedUrl = '';
 
 /** What follows an ayah: repeat it / the surah / the juz, or stop at the end of a juz being played. */
 export type Repeat = 'off' | 'ayah' | 'surah' | 'juz';
@@ -275,8 +266,7 @@ export function createPlayer(o: PlayerHooks) {
         a: i + 1, from: 0, to: 0, words: SHIFTED.has(`${s}:${i + 1}`) ? [] : validSegs(words[i + 1]),
       }));
     }
-    if (streamed) { streamed.stop(); streamed = null; }
-    const src = url ? await local(url, `${r.id}:${s}`, audio) : ''; // a kept copy (favourite or listened before), else streamed and kept
+    const src = url ? await local(url, `${r.id}:${s}`) : ''; // a kept copy (favourite or listened before)
     if (id !== req) return false;
     perAyah = !url;
     using = r;
@@ -414,8 +404,6 @@ export function createPlayer(o: PlayerHooks) {
   }
 
   function seekTo(sec: number): Promise<void> {
-    // Streamed and kept: a moment not arrived yet (or let go behind the playhead) plays from the address for this play.
-    if (streamed && audio.src === streamed.src && !streamed.has(sec) && sec > 1) audio.src = streamedUrl;
     if (audio.readyState >= 1) {
       audio.currentTime = sec;
       return Promise.resolve();
