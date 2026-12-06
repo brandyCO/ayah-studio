@@ -27,6 +27,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     /// iOS is told we are done.
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
         if identifier == MushafFontDownload.id { MushafFontDownload.shared.finished = completionHandler; MushafFontDownload.shared.wake() }
+        else if let any = BgDownloads.kind(identifier) { BgDownloads.shared.finished[identifier] = completionHandler; BgDownloads.shared.wake(any) }
         else { completionHandler() }
     }
 
@@ -125,4 +126,84 @@ final class MushafFontDownload: NSObject, URLSessionDownloadDelegate {
     func urlSessionDidFinishEvents(forBackgroundURLSession s: URLSession) {
         DispatchQueue.main.async { self.finished?(); self.finished = nil }
     }
+}
+
+/// Favourite reciters' downloads that carry on with the app in the background (owner 2026-12-06, "same for audio"): the
+/// page hands over files (url → path under Documents, Capacitor's Directory.Data; src/data/reciterDownload.ts) and a
+/// background URLSession fetches them, on Wi-Fi, or on any connection once the user allowed mobile data. iOS carries on
+/// while the app is in the background and relaunches it to finish what it closed itself; a swipe-away cancels them until
+/// the app is opened again, when the page hands them over once more.
+final class BgDownloads: NSObject, URLSessionDownloadDelegate {
+    static let shared = BgDownloads()
+    static let ids = ["com.brandyco.ayahstudio.audio-wifi", "com.brandyco.ayahstudio.audio-any"]
+    static func kind(_ id: String) -> Bool? { id == ids[1] ? true : id == ids[0] ? false : nil }
+    var finished: [String: () -> Void] = [:]
+    private var sessions: [Bool: URLSession] = [:]
+    private let lock = NSLock()
+    func session(_ any: Bool) -> URLSession {
+        lock.lock(); defer { lock.unlock() }
+        if let s = sessions[any] { return s }
+        let c = URLSessionConfiguration.background(withIdentifier: BgDownloads.ids[any ? 1 : 0])
+        c.isDiscretionary = false; c.sessionSendsLaunchEvents = true; c.allowsCellularAccess = any; c.httpMaximumConnectionsPerHost = 2
+        let s = URLSession(configuration: c, delegate: self, delegateQueue: nil)
+        sessions[any] = s
+        return s
+    }
+    func wake(_ any: Bool) { _ = session(any) }
+    static var docs: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+
+    func add(_ items: [(String, String)], any: Bool, done: @escaping () -> Void) {
+        let s = session(any)
+        s.getAllTasks { tasks in
+            let going = Set(tasks.compactMap { $0.taskDescription })
+            for (url, path) in items where !going.contains(path) {
+                if FileManager.default.fileExists(atPath: BgDownloads.docs.appendingPathComponent(path).path) { continue }
+                guard let u = URL(string: url) else { continue }
+                let t = s.downloadTask(with: u); t.taskDescription = path; t.resume()
+            }
+            done()
+        }
+    }
+    func cancel(_ prefix: String) {
+        for any in [false, true] { session(any).getAllTasks { ts in for t in ts where (t.taskDescription ?? "").hasPrefix(prefix) { t.cancel() } } }
+    }
+    func left(_ done: @escaping (Int) -> Void) {
+        session(false).getAllTasks { a in self.session(true).getAllTasks { b in done(a.count + b.count) } }
+    }
+
+    func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo loc: URL) {
+        guard let path = t.taskDescription, let http = t.response as? HTTPURLResponse, http.statusCode == 200,
+              let asked = t.originalRequest?.url?.absoluteString else { return }
+        // mp3quran sends a surah a reciter lacks from another reciter's folder: never kept.
+        let fin = http.url?.absoluteString ?? asked
+        if !asked.contains("archive.org/"), fin.components(separatedBy: "/").dropLast() != asked.components(separatedBy: "/").dropLast() { return }
+        if ((try? FileManager.default.attributesOfItem(atPath: loc.path)[.size] as? Int) ?? 0) < 1000 { return }
+        let to = BgDownloads.docs.appendingPathComponent(path)
+        try? FileManager.default.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: to.path) { try? FileManager.default.moveItem(at: loc, to: to) }
+    }
+    func urlSessionDidFinishEvents(forBackgroundURLSession s: URLSession) {
+        guard let id = s.configuration.identifier else { return }
+        DispatchQueue.main.async { self.finished.removeValue(forKey: id)?() }
+    }
+}
+
+@objc(BgDownloadPlugin)
+public class BgDownloadPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "BgDownloadPlugin"
+    public let jsName = "BgDownload"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "add", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "left", returnType: CAPPluginReturnPromise),
+    ]
+    @objc func add(_ call: CAPPluginCall) {
+        let items = (call.getArray("items") as? [[String: Any]] ?? []).compactMap { o -> (String, String)? in
+            guard let u = o["url"] as? String, let p = o["path"] as? String else { return nil }
+            return (u, p)
+        }
+        BgDownloads.shared.add(items, any: call.getBool("anyNet") ?? false) { call.resolve() }
+    }
+    @objc func cancel(_ call: CAPPluginCall) { BgDownloads.shared.cancel(call.getString("prefix") ?? "\u{0}"); call.resolve() }
+    @objc func left(_ call: CAPPluginCall) { BgDownloads.shared.left { call.resolve(["n": $0]) } }
 }

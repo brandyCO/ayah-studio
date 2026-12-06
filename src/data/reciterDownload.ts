@@ -7,8 +7,9 @@
 // mobile data", `favAnyNet`); one surah at a time; it carries on later where it stopped. Progress, speed and the
 // time left are reported (`downloadProgress()`); in the Android app a progress notification keeps it going
 // when the user leaves the app (the export's foreground service). This device only.
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { alignedWords } from './alignedWords';
-import { forgetKept, keptCache } from './keptAudio';
+import { forgetKept, keptCache, keptName } from './keptAudio';
 import { mp3quranSizes, mp3quranSurah } from './mp3quran';
 import { idle, unmetered } from './mushafDownload';
 import { pinQdc } from './qdc';
@@ -105,6 +106,12 @@ export async function setFavourite(id: number, surahs: number[] | null, replace 
     write(KEPT, kept);
     stopFor = id;
     await caches.delete(keptCache(id)).catch(() => {});
+    if (phone()) {
+      const handed = read<Handed>(HANDED); delete handed[id]; write(HANDED, handed);
+      await BgDownload().cancel({ prefix: `kept/${id}/` }).catch(() => {});
+      const { Filesystem, Directory } = await import('@capacitor/filesystem');
+      await Filesystem.rmdir({ directory: Directory.Data, path: `kept/${id}`, recursive: true }).catch(() => {});
+    }
     forgetKept();
   } else {
     want[id] = [...new Set([...(replace ? [] : want[id] ?? []), ...surahs])].sort((a, b) => a - b);
@@ -146,8 +153,83 @@ export function keepFavourites() {
     window.addEventListener('online', go);
     document.addEventListener('visibilitychange', go);
   }
+  if (phone()) { void handOver(); return; }
   if (busy || !ready()) return;
   void run();
+}
+
+// —— The apps: the phone downloads (BgDownload, Android WorkManager / iPhone background URLSession), on with the app
+// closed too. The page works out each surah's files (and keeps their timings), hands them over once, and marks a surah
+// kept when all its files are in the folder.
+const HANDED = 'favHanded'; // reciter id → surah → its one file's address, or the number of everyayah ayah files
+type Handed = Record<string, Record<string, string | number>>;
+type BgPlugin = { add(o: { items: { url: string; path: string }[]; anyNet: boolean }): Promise<void>; cancel(o: { prefix: string }): Promise<void> };
+let bgP: BgPlugin | null = null;
+const BgDownload = (): BgPlugin => (bgP ??= registerPlugin<BgPlugin>('BgDownload'));
+const phone = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('BgDownload');
+const filesOf = (r: Reciter, s: number, h: string | number) =>
+  typeof h === 'number' ? Array.from({ length: h }, (_, i) => everyayahUrl(r, s, i + 1)) : [h];
+
+let handing = false, checking: number | undefined;
+async function handOver() {
+  if (handing || held) return;
+  handing = true;
+  try {
+    const kept = read<Kept>(KEPT);
+    for (const id of favouriteIds()) {
+      const r = reciterById(id);
+      const have = new Set(kept[id]?.s ?? []);
+      const items: { url: string; path: string }[] = [];
+      for (const s of wantedSurahs(id)) {
+        if (have.has(s) || !isFavourite(id)) continue;
+        const handed = read<Handed>(HANDED);
+        let h = handed[id]?.[s];
+        if (h === undefined) {
+          if (!navigator.onLine) break;
+          try {
+            if (r.qdc !== false) h = await pinQdc(r.id, s);
+            else if (r.mp3quran) h = (await mp3quranSurah(r, s)).audioUrl;
+            else { await alignedWords(r, s); h = (await loadMeta())[s - 1].ayahs; }
+          } catch { continue; }
+          const now = read<Handed>(HANDED);
+          (now[id] ??= {})[s] = h;
+          write(HANDED, now);
+        }
+        for (const url of filesOf(r, s, h)) items.push({ url, path: `kept/${id}/${keptName(url)}` });
+        if (items.length > 400) { await BgDownload().add({ items: items.splice(0), anyNet: anyNet() }).catch(() => {}); }
+      }
+      if (items.length) await BgDownload().add({ items, anyNet: anyNet() }).catch(() => {});
+    }
+  } finally { handing = false; }
+  void checkKept();
+  clearInterval(checking);
+  checking = window.setInterval(() => { if (document.visibilityState === 'visible') void checkKept(); }, 5000);
+}
+
+/** Surahs whose files are all in the folder are kept. */
+async function checkKept() {
+  const handed = read<Handed>(HANDED);
+  const kept = read<Kept>(KEPT);
+  const { Filesystem, Directory } = await import('@capacitor/filesystem');
+  let more = false, waiting = false;
+  for (const [id, surahs] of Object.entries(handed)) {
+    const r = reciterById(Number(id));
+    const dir = await Filesystem.readdir({ directory: Directory.Data, path: `kept/${id}` }).catch(() => ({ files: [] }));
+    const sizes = new Map(dir.files.map((f) => typeof f === 'string' ? [f, 0] as const : [f.name, Number(f.size) || 0] as const));
+    const k = kept[id] ?? { s: [], bytes: 0 };
+    for (const [ss, h] of Object.entries(surahs)) {
+      const s = Number(ss);
+      if (k.s.includes(s)) continue;
+      const names = filesOf(r, s, h).map(keptName);
+      if (!names.every((n) => sizes.has(n))) { waiting = true; continue; }
+      k.s.push(s);
+      k.bytes += names.reduce((n, x) => n + (sizes.get(x) ?? 0), 0);
+      more = true;
+    }
+    kept[id] = k;
+  }
+  if (more) { write(KEPT, kept); forgetKept(); changed(); }
+  if (!waiting) clearInterval(checking);
 }
 
 const ready = () => !held && navigator.onLine && (unmetered() || anyNet());
