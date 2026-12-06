@@ -19,7 +19,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                   AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
             try? AVAudioSession.sharedInstance().setActive(true)
         }
+        MushafFontDownload.shared.start() // the rest of the mushaf, also with the app in the background or closed
         return true
+    }
+
+    /// iOS woke the app (or kept it in the background) to finish the mushaf's downloads: the session's events land, then
+    /// iOS is told we are done.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        if identifier == MushafFontDownload.id { MushafFontDownload.shared.finished = completionHandler; MushafFontDownload.shared.wake() }
+        else { completionHandler() }
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
@@ -28,6 +36,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidEnterBackground(_ application: UIApplication) {
+        MushafFontDownload.shared.start()
         // Use this method to release shared resources, save user data, invalidate timers, and store enough application state information to restore your application to its current state in case it is terminated later.
         // If your application supports background execution, this method is called instead of applicationWillTerminate: when the user quits.
     }
@@ -51,5 +60,69 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                                           sessionRole: connectingSceneSession.role)
         config.delegateClass = SceneDelegate.self
         return config
+    }
+}
+
+/// The whole mushaf onto the phone without the app open (owner 2026-12-06). The lighter app leaves out the page fonts
+/// 4–604 (scripts/late-files.sh); the app downloads them while open (src/data/mushafDownload.ts). A background
+/// URLSession carries on with the app in the background, and iOS relaunches the app to finish them after it closed the
+/// app itself (not after a swipe-away: iOS then cancels them until the app is opened again). Each font lands where the
+/// app keeps it (Documents/late/fonts/qcf-v2/p{N}.woff2, src/data/lateFiles.ts: Capacitor's Directory.Data).
+final class MushafFontDownload: NSObject, URLSessionDownloadDelegate {
+    static let id = "com.brandyco.ayahstudio.mushaf-fonts"
+    static let shared = MushafFontDownload()
+    var finished: (() -> Void)?
+    private let hosts = ["https://ayah-studio-files.brandlift-888.workers.dev/", "https://ayah-studio.brandlift-888.workers.dev/"]
+    private lazy var session: URLSession = {
+        let c = URLSessionConfiguration.background(withIdentifier: MushafFontDownload.id)
+        c.isDiscretionary = false; c.sessionSendsLaunchEvents = true; c.httpMaximumConnectionsPerHost = 4
+        return URLSession(configuration: c, delegate: self, delegateQueue: nil)
+    }()
+    private var dir: URL? {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("late/fonts/qcf-v2", isDirectory: true)
+    }
+    /// Built without the page fonts (the lighter app).
+    private var late: Bool { Bundle.main.url(forResource: "p4", withExtension: "woff2", subdirectory: "public/fonts/qcf-v2") == nil }
+
+    func wake() { _ = session }
+
+    /// Every missing page asked for once (pages already on their way are left alone).
+    func start() {
+        guard late, let dir = dir else { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        session.getAllTasks { tasks in
+            let going = Set(tasks.compactMap { $0.taskDescription })
+            for p in 4...604 {
+                let name = "p\(p).woff2"
+                if going.contains(name) || FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) { continue }
+                guard let u = URL(string: "\(self.hosts[0])fonts/qcf-v2/\(name)") else { continue }
+                let t = self.session.downloadTask(with: u)
+                t.taskDescription = name
+                t.resume()
+            }
+        }
+    }
+
+    func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo loc: URL) {
+        guard let name = t.taskDescription, let dir = dir, (t.response as? HTTPURLResponse)?.statusCode == 200 else { return }
+        let to = dir.appendingPathComponent(name)
+        if (try? FileManager.default.attributesOfItem(atPath: loc.path)[.size] as? Int) ?? 0 < 1000 { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: to.path) { try? FileManager.default.moveItem(at: loc, to: to) }
+    }
+
+    func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        // The files worker failed this page: once more from the site.
+        let ok = (task.response as? HTTPURLResponse)?.statusCode == 200
+        guard (error != nil || !ok), let name = task.taskDescription, let url = task.originalRequest?.url?.absoluteString,
+              url.hasPrefix(hosts[0]), let u = URL(string: "\(hosts[1])fonts/qcf-v2/\(name)") else { return }
+        if (error as? URLError)?.code == .cancelled { return }
+        let t = s.downloadTask(with: u)
+        t.taskDescription = name
+        t.resume()
+    }
+
+    func urlSessionDidFinishEvents(forBackgroundURLSession s: URLSession) {
+        DispatchQueue.main.async { self.finished?(); self.finished = nil }
     }
 }
