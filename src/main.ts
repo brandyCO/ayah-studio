@@ -96,7 +96,7 @@ async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
 // The heaviest tab to build (Ranks) goes second; in Journey mode My path is a tab too (built at once when the app opens
 // on it, else ahead like the others).
 function prebuildTabs() {
-  const keys: ('me' | 'goals' | 'learn' | 'ranks')[] = ['goals', 'ranks', 'me', 'learn']; // Learn is the middle tab (2026-12-02)
+  const keys: ('me' | 'goals' | 'learn' | 'ranks')[] = ['learn', 'goals', 'ranks', 'me']; // Learn (the middle tab) first: it was built last and opened slowly (Marwan 2026-12-06)
   if (pathMode()) keys.unshift(keys.pop()!);
   const next = (k: number) => { if (k < keys.length) whenQuiet(() => void prebuild(keys[k]).then(() => next(k + 1)), k ? 1500 : 2500); };
   next(0);

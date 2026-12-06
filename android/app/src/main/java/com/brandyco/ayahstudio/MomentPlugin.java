@@ -64,7 +64,17 @@ public class MomentPlugin extends Plugin {
             if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
             // Over everything of the page (a native screen too), under the stage (order() keeps it there).
             parent.addView(view, place(w));
-        } else view.setLayoutParams(place(w));
+        } else {
+            // Already there: its params are the parent's own kind (a CoordinatorLayout's once added); plain margin params set
+            // on it directly crashed the next measure (ClassCastException, Marwan 2026-12-06 on sign-in and Listen).
+            ViewGroup.LayoutParams cur = view.getLayoutParams();
+            ViewGroup.MarginLayoutParams want = place(w);
+            if (cur instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) cur;
+                m.width = want.width; m.height = want.height; m.leftMargin = want.leftMargin; m.topMargin = want.topMargin;
+                view.setLayoutParams(m);
+            } else { parent.removeView(view); parent.addView(view, want); }
+        }
         order(parent);
         return view;
     }
