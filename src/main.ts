@@ -98,7 +98,9 @@ async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
 function prebuildTabs() {
   const keys: ('me' | 'goals' | 'learn' | 'ranks')[] = ['learn', 'goals', 'ranks', 'me']; // Learn (the middle tab) first: it was built last and opened slowly (Marwan 2026-12-06)
   if (pathMode()) keys.unshift(keys.pop()!);
-  const next = (k: number) => { if (k < keys.length) whenQuiet(() => void prebuild(keys[k]).then(() => next(k + 1)), k ? 1500 : 2500); };
+  // Never waits for ever: someone reading turns pages all the time, so a quiet moment may never come and Goals / Ranks
+  // were built only on their tap (Marwan 2026-12-06: "took a long time to load after opening the app to the mushaf").
+  const next = (k: number) => { if (k < keys.length) whenQuiet(() => void prebuild(keys[k]).then(() => next(k + 1)), k ? 400 : 800, 2500); };
   next(0);
 }
 // The guided tour (src/ui/guide.ts) asks for the tab it shows next, so its tap opens a ready screen.
@@ -454,8 +456,8 @@ later(() => setTimeout(() => {
     whenQuiet(() => void import('./ui/ranks').catch(() => {}), 900); // Ranks too, a moment later
     prebuildTabs(); // then Me and Learn built ahead, hidden, so their first tap is instant too
   };
-  whenQuiet(go, 0);
-}, 2500));
+  whenQuiet(go, 0, 2500);
+}, 1200));
 watchVitals(); // real-use speed (this device only, Device check)
 if (isNative()) void import('./appLinks'); // a shared link opened the app: go to its route
 if (isIOS()) void import('./iosHaptics').then((m) => m.installIosHaptics()); // taps felt on the iPhone too
