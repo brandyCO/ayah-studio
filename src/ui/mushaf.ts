@@ -934,7 +934,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   // Open on the real page, not its placeholder. In the Play build a page whose font is still in the asset pack opens
   // on the preparing card at once instead of waiting.
   const first = buildPage(page).catch(() => {});
-  await (FONT_PACK || lateFont(page) ? Promise.race([first, new Promise((r) => setTimeout(r, 500))]) : first);
+  await (FONT_PACK || lateFont(page) ? Promise.race([first, new Promise((r) => setTimeout(r, 800))]) : first);
   layout();
   replayPosition(); // listening from another screen: back on the page being recited
   void loadPageFont(page).then(() => requestAnimationFrame(() => perfLaunch('mushaf page')), () => {});
