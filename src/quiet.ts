@@ -45,6 +45,7 @@ export function afterMoment(maxWait = 20000): Promise<void> {
 // gate 2026-12-07: a power-up burst over the reader while the person was turning pages): they wait until the person has
 // left the screen alone for a few seconds and nothing is open, never landing on a tap, a swipe or a fling.
 const OPEN = 'dialog[open], .cel, .ul, .rw, .gd, .fd-moment';
+let granted = -Infinity;
 /** Resolves true once there was no touch for `still` ms and nothing is open, false if that never came within `maxWait`
  *  ms or the app went to the background (the moment is offered again on the next return). */
 export function whenStill(still = 3500, maxWait = 180_000): Promise<boolean> {
@@ -56,12 +57,14 @@ export function whenStill(still = 3500, maxWait = 180_000): Promise<boolean> {
       // Touches on the phone's own screens, tab bar, sheets and mushaf never reach the page: the phone counts them
       // (QA gate 2026-12-07: a friend streak came up on a tab tap, a league moment over a sheet opening).
       const nat = await phoneTouches();
-      const quiet = Math.min(now - lastInput, nat ? nat.ms : Infinity);
+      // One at a time: a moment let through counts as a touch for the others, so two waiting never open together
+      // (QA gate 2026-12-07: the gift calendar and the Ramadan teaser stacked).
+      const quiet = Math.min(now - lastInput, now - granted, nat ? nat.ms : Infinity);
       // Someone reading steadily (3 touches in the last 30 s) or an app just opened gets a longer pause first: taps a
       // few seconds apart are still one person busy with the page (QA gate 2026-12-07: taps 3.2-3.8 s apart).
       const busy = Math.max(taps.filter((t) => now - t < 30_000).length, nat?.n ?? 0) >= 3 || now < 60_000 || (nat?.up ?? 1e9) < 60_000;
       const need = busy ? Math.max(still, 9000) : still;
-      if (quiet >= need && !kitSheets && !moments && !document.querySelector(OPEN)) { r(true); return; }
+      if (quiet >= need && !kitSheets && !moments && !document.querySelector(OPEN)) { granted = performance.now(); r(true); return; }
       if (now - start > maxWait) { r(false); return; }
       setTimeout(() => void tick(), Math.max(400, need - quiet));
     };

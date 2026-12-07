@@ -327,10 +327,23 @@ export function mount(root: HTMLElement): () => void {
 }
 
 /** The first-day teaser as the kit's sheet: the sky with the countdown, the four new characters, and a way in. */
-export function openTeaser(): void {
+export async function openTeaser(): Promise<void> {
   let tick = 0;
   const hopIt = (_id: string) => {};
   const st = seasonState();
+  document.body.dataset.popup = 'season'; // held from now: the week's gifts wait (weekGifts.ts)
+  // The four characters are drawn before the sheet opens (QA 2026-12-07: empty circles for ~6 s): the same keys and
+  // sizes castCard asks for, so the sheet's first frame already has them.
+  {
+    const W = Math.min(innerWidth - 32, 420), colW = (W - 36 - 12) / 4;
+    const fw = Math.min(70, colW - 4), fh = Math.round((fw * 262) / 200);
+    await Promise.all(CAST.map(async (c) => {
+      const key = `sn-fig:${c.id}:${fw}`;
+      if (ready.has(key)) return;
+      const k = await drawn(key, () => html(figureSvg(c.fig, { still: true }), 'sn-fig'), fw, fh).catch(() => '');
+      if (k) ready.set(key, k);
+    }));
+  }
   const sh = nativeSheet(async (tp, _L, close) => {
     const W = Math.min(innerWidth - 32, 420);
     const colW = (W - 36 - 12) / 4;
@@ -346,7 +359,7 @@ export function openTeaser(): void {
         row({ gap: 4, al: 's' }, ...cards),
         btn(snt('sn.see'), tp.on(() => { close(); location.hash = '#/season'; })),
         colN({ p: [8, 16, 8, 16], self: 'c', tap: tp.on(close), label: snt('sn.later') }, cssT(snt('sn.later'), '<button> sn-later', ['sn-tease']))));
-  }, () => { clearInterval(tick); painters.delete(up2); }, false, true);
+  }, () => { clearInterval(tick); painters.delete(up2); delete document.body.dataset.popup; }, false, true);
   const up2 = () => void sh.update();
   painters.add(up2);
   if (st.phase === 'soon' && st.start) tick = window.setInterval(() => void sh.update(), 1000);
