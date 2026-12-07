@@ -64,13 +64,11 @@ export const fmtTime = (s: number) => {
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 };
 
-/** A light tap felt in the hand (Android; ignored where vibration is not available or reduced motion is on). */
-export function haptic(ms = 8) {
-  try {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    navigator.vibrate?.(ms);
-  } catch { /* ignore */ }
-}
+/** Was: a light tap felt in the hand on every press. Gone (Marwan 2026-12-07: "for every press it vibrates … the phone
+ *  system has this already … remove the one in the app"): the phone's own touch feedback is the only press vibration
+ *  (the kit's buttons ask for it through the system, which follows the user's Touch feedback setting). Celebrations keep
+ *  their own felt beats (celebrate.ts, sfx.ts moment sounds, the native moments). Kept as a function so its callers stay. */
+export function haptic(_ms = 8) { /* the system's touch feedback only */ }
 
 /** A skeleton of a screen while it loads: a mushaf page (15 soft lines) or a list (a header and rows). */
 export function skeleton(kind: 'page' | 'list'): HTMLElement {
