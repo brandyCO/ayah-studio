@@ -19,15 +19,15 @@ const AR_DIGITS = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[
 const KINDS = {
   rf: { fn: 'rank_friend_invite_preview', arg: 'code', name: (r) => r?.name,
     en: (w) => (w ? `${w} wants to be your Quran friend` : 'Be my Quran friend on Ayamo'),
-    ar: (w) => (w ? `${w} يدعوك لتكون صديقه في رحلة القرآن` : 'كن صديقي في رحلة القرآن على آيامو'),
-    den: 'Read, listen and keep your streaks together on آيامو.', dar: 'نقرأ ونستمع ونحافظ على سلاسلنا معًا.' },
+    ar: (w) => (w ? `${w} يدعوك لتكون صديقه في رحلة القرآن` : 'كن صديقي في رحلة القرآن على Ayamo'),
+    den: 'Read, listen and keep your streaks together on Ayamo.', dar: 'نقرأ ونستمع ونحافظ على سلاسلنا معًا.' },
   rc: { fn: 'rank_challenge_preview', arg: 'ch_code', name: (r) => r?.from?.name,
     en: (w) => (w ? `${w} challenged you to 7 days with the Quran` : 'A Quran challenge for you'),
     ar: (w) => (w ? `${w} يتحداك سبعة أيام مع القرآن` : 'تحدٍّ قرآني لك'),
-    den: 'Accept the challenge on آيامو.', dar: 'اقبل التحدي على آيامو.' },
+    den: 'Accept the challenge on Ayamo.', dar: 'اقبل التحدي على Ayamo.' },
   rb: { fn: 'rank_board_preview', arg: 'board_code', name: (r) => r?.name,
     en: (w) => (w ? `Join “${w}” on Ayamo` : 'Join our Quran league'),
-    ar: (w) => (w ? `انضم إلى «${w}» على آيامو` : 'انضم إلى دوري القرآن معنا'),
+    ar: (w) => (w ? `انضم إلى «${w}» على Ayamo` : 'انضم إلى دوري القرآن معنا'),
     den: 'A private board of friends reading and listening to the Quran.', dar: 'لوحة خاصة لأصدقاء يقرؤون القرآن ويستمعون إليه.' },
   bp: { fn: 'pact_preview', arg: 'p_code', name: (r) => r?.from?.name,
     en: (w) => (w ? `${w} invites you to a bedtime pact` : "Seven nights of the bedtime du'a"),
@@ -36,10 +36,10 @@ const KINDS = {
   relight: { fn: 'relight_preview', arg: 'code', name: (r) => r?.name,
     en: (w, r) => (w ? `Help ${w} relight a ${r?.streak ? `${r.streak}-day ` : ''}streak` : 'Help relight my streak'),
     ar: (w) => (w ? `ساعد ${w} على إعادة إشعال سلسلته` : 'ساعدني لأعيد إشعال سلسلتي'),
-    den: 'One tap on آيامو brings the flame back.', dar: 'ضغطة واحدة تعيد الشعلة.' },
+    den: 'One tap on Ayamo brings the flame back.', dar: 'ضغطة واحدة تعيد الشعلة.' },
   join: { fn: 'circle_preview', arg: 'code', name: (r) => (Array.isArray(r) ? r[0]?.name : r?.name),
     en: (w) => (w ? `Join “${w}” on Ayamo` : 'Join our family circle'),
-    ar: (w) => (w ? `انضم إلى «${w}» على آيامو` : 'انضم إلى دائرة عائلتنا'),
+    ar: (w) => (w ? `انضم إلى «${w}» على Ayamo` : 'انضم إلى دائرة عائلتنا'),
     den: "Children's surahs, du'a notes and encouragement, together.", dar: 'سور الأطفال ودعوات وتشجيع، معًا.' },
 };
 
@@ -117,7 +117,7 @@ export async function share(req, env) {
       : ref;
     const description = ayah
       ? clip(lang === 'ar' ? m.q[ayah - 1] : m.t[ayah - 1], 300)
-      : (lang === 'ar' ? `${AR_DIGITS(m.ayahs)} آية · اقرأ واستمع على آيامو` : `${m.tr} · ${m.ayahs} ayat · read and listen on آيامو`);
+      : (lang === 'ar' ? `${AR_DIGITS(m.ayahs)} آية · اقرأ واستمع على Ayamo` : `${m.tr} · ${m.ayahs} ayat · read and listen on Ayamo`);
     const image = ayah ? `${origin}/og/a/${s}/${ayah}.jpg` : `${origin}/og/s/${s}.jpg`;
     return page({ origin, url: u.href, app: `${origin}/i/${hash}`, title, description, image, lang });
   }

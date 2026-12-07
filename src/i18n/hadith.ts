@@ -83,7 +83,7 @@ const ar: Partial<Record<HadithKey, string>> = {
   'hd.notesHelp': 'يحمل كل تذكير بالصلاة حديثًا صحيحًا عن النبي ﷺ، مختلفًا في كل مرة. اضغطه لتقرأ شرحه.',
   'hd.notesOn': 'مفعّل',
   'hd.notesOff': 'متوقف',
-  'hd.shareText': 'حديث عن النبي ﷺ، من تطبيق آيامو:',
+  'hd.shareText': 'حديث عن النبي ﷺ، من تطبيق Ayamo:',
   'hd.shareFoot': 'نص الحديث وترجمته: موسوعة الأحاديث النبوية HadeethEnc.com',
   'hd.shareAs': 'شارك هذا الحديث',
   'hd.withLink': 'مع رابط التطبيق',

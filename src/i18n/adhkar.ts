@@ -179,7 +179,7 @@ const ar: Partial<Record<AdhkarKey, string>> = {
   'bp.open': 'افتح',
   'bp.leave': 'غادر',
   'bp.copied': 'نُسخ رابط الدعوة',
-  'bp.shareText': 'انضم إلى عهد النوم: سبع ليالٍ من أذكار النوم معًا، في آيامو.',
+  'bp.shareText': 'انضم إلى عهد النوم: سبع ليالٍ من أذكار النوم معًا، في Ayamo.',
   'bp.loading': 'جارٍ التحميل…',
   'bp.bad': 'رابط العهد غير صالح.',
   'bp.inviteTitle': '{name} يدعوك إلى عهد النوم',

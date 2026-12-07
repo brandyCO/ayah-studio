@@ -323,7 +323,7 @@ const ar: Partial<Record<CourseKey, string>> = {
   'c.speakListening': 'أستمع…',
   'c.speakDone': 'ما شاء الله، قلتها!',
   'c.speakCant': 'لا أستطيع التحدّث الآن',
-  'c.speakMic': 'الميكروفون مغلق لتطبيق آيامو. يمكنك تشغيله من إعدادات الهاتف.',
+  'c.speakMic': 'الميكروفون مغلق لتطبيق Ayamo. يمكنك تشغيله من إعدادات الهاتف.',
   'c.speakFail': 'تعذّر على هذا الهاتف الاستماع بالعربية الآن.',
   'c.cast.musaharati': "أبو سالم",
   'c.cast.noura': "نورة",
