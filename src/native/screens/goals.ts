@@ -19,6 +19,7 @@ import { toast } from '../../ui/dom';
 import { mt } from '../../i18n/moments';
 import { CUSTOM_MAX, DHIKR, acceptTip, dayLightMax, dismissTip, goalTip, type GoalTip } from '../../data/goals';
 import { css } from './base';
+import { GC, qBar, questIcon } from './questParts';
 import { prayerDay } from '../../data/prayer';
 import { wallet } from '../../data/garden';
 import { unreadCount } from '../../data/notifs';
@@ -114,6 +115,7 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   kids.push(...await part(tp, L, 'badges', (t) => waitingBadges(t, L)));
   const paced = needsPace();
   kids.push(paced ? paceCard(tp, L) : await part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab)));
+  kids.push(await part(tp, L, 'rival', (t) => rivalPart(t, L)));
   const { allDays } = await import('../../data/journey');
   const dayOne = Object.values(allDays()).filter((r) => r.o).length <= 1;
   const more = await import('./goalsMore');
@@ -294,23 +296,7 @@ async function chestArt(light: number, state: 'locked' | 'ready' | 'open'): Prom
   // behind the chest instead (chestN).
   return drawnLater(`chest2:${chestTier(light)}:${state}:${light}`, () => { const e = chest(light, state, ''); e.querySelectorAll('.ck-aura').forEach((a) => a.remove()); return e; }, 56, 56);
 }
-// Each goal kind's colour (me.css `.goal.k-*`): its row, bar and button are tinted from it.
-const GC: Record<string, string> = { pages: '#ff12a594', surahs: '#ff12a594', listen: '#ff2f7fd6', memorise: '#ff4caf2a', lessons: '#ff4caf2a',
-  dhikr: '#ffff6b4a', adhkar: '#ff6c5ce7', reels: '#ffe8590c', custom: '#fff59f00', duas: '#ffd98a00', nights: '#ff4c5fd5' };
 const AMBER = '#fff59f00';
-/** Each goal's own picture on its quest card. */
-const GI: Record<string, string> = { pages: 'book', surahs: 'book', listen: 'listen', memorise: 'sprout', lessons: 'sprout', dhikr: 'beads', adhkar: 'sun',
-  reels: 'film', custom: 'star', duas: 'lamp', nights: 'crescent' };
-/** A quest's badge: its picture in white on a chunky tile of its colour (a darker edge under it). */
-async function questIcon(kind: string, gc: string, done: boolean): Promise<N> {
-  const k = await iconArt(done ? 'check' : GI[kind] ?? 'target', 24, '#ffffffff');
-  return colN({ w: 46, h: 46, r: 14, al: 'c', jc: 'c', bg: gc, g: { a: 180, s: [[0, mix(gc, '#ffffffff', 0.18)], [1, gc]] }, edge: [4, mix(gc, '#ff000000', 0.7)] }, img(k, 24));
-}
-/** A chunky quest bar (`.goal-bar`, Duolingo-thick): the count written inside it. */
-const qBar = (L: Look, p: number, c: string, track: string, label: string, key = ''): N =>
-  row({ h: 18, r: 9, bg: track, clip: true, al: 's' },
-    p > 0 ? colN({ h: 18, r: 9, bg: c, pw: Math.max(0.06, Math.min(1, p)), ...(key ? { k: `fill:${key}`, anim: 'fill' as const } : {}) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
-    row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(label, 12, p >= 0.5 ? '#ffffffff' : L.muted, { wt: 900 })));
 const goalsOpen = new Set<string>();
 const requestIdleCallbackSafe = (f: () => void) => { if ('requestIdleCallback' in window) requestIdleCallback(f, { timeout: 1500 }); else setTimeout(f, 300); };
 /** `.goal-bar`: 8 px, the fill in `c` with its soft white streak. */
@@ -400,6 +386,19 @@ function chWaiting(): boolean {
     return !!v?.some((x) => x.incoming || (x.over && !x.claimed && x.start));
   } catch { return false; }
 }
+/** This week's rival, under the goals (Marwan 2026-12-07): both characters squared up, a score bar each; a tap opens the duel. */
+async function rivalPart(tp: Taps, L: Look): Promise<N | null> {
+  if (!account()) return null;
+  const [rk, rp, { clt }, { timeLeft }] = await Promise.all([import('../../together/ranks'), import('./rivalParts'), import('../../i18n/challenges'), import('../../i18n')]);
+  void rk.myDuel().catch(() => {}); // a fresh answer is kept and repaints this card (`rank-cache`)
+  const st = rk.peekKept<import('../../together/ranks').DuelState>('duel');
+  if (!st?.on) return null;
+  const d = st.duel, who = d ? (d.rival.private ? '…' : d.rival.name ?? '…') : '';
+  return rp.rivalCard(tp, L, st, { me: myFigureCode(), you: clt('tq.you', { n: '' }).trim(), title: clt('du.title'), vs: clt('du.vs'), finding: clt('du.finding'),
+    ahead: d ? clt('cl.ahead', { n: (d.me - d.them).toLocaleString() }) : '', behind: d ? clt('cl.behind', { name: who, n: (d.them - d.me).toLocaleString() }) : '',
+    even: clt('cl.even'), ends: d ? `${clt('du.week')} ${timeLeft(resetsAt().week.getTime() - Date.now())}` : '',
+    open: () => { haptic(8); void import('./duel').then((m) => m.openDuelNative(() => window.dispatchEvent(new Event('goals-changed')))); } });
+}
 async function goalsCard(tp: Taps, L: Look, want: GoalTab = goalTab): Promise<N> {
   const list = todayGoals(), wk = weekGoals();
   const withCh = !!account();
@@ -482,13 +481,14 @@ async function challengesN(tp: Taps, L: Look): Promise<N[]> {
     out.push(row({}, chip(L, clt('cl.duelPill', { name: d.rival.private ? '…' : d.rival.name ?? '…', me: d.me.toLocaleString(), them: d.them.toLocaleString() }), toRanks('league'), false, {}, sw)));
   }
   const cards: N[] = [];
-  for (const c of (chList ?? []).filter((c) => !(c.expired && !c.incoming) && !(c.over && c.claimed))) {
+  for (const c of (chList ?? []).filter((c) => !(c.expired && !c.asked) && !(c.over && c.claimed))) {
     const n = await challengeCard(tp, L, c, () => { chLoaded = false; redo(); });
     if (n) cards.push(n);
   }
   if (cards.length) out.push(colN({ gap: 10 }, ...cards));
   else if (chList) out.push(subT(L, clt('cl.none')));
-  out.push(row({}, chip(L, `＋ ${clt('cl.find')}`, toRanks('friends'))));
+  // One challenge waits for an answer at a time: no ＋ while one does.
+  if (!rk.waitingChallenge(chList)) out.push(row({}, chip(L, `＋ ${clt('cl.find')}`, toRanks('friends'))));
   return out;
 }
 let chLoaded = false, chList: import('../../together/ranks').Challenge[] | null = null, chDuel: import('../../together/ranks').DuelState | null = null;

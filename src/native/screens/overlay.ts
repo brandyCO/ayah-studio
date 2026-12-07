@@ -3,11 +3,18 @@
 // browser's back close it; a new address closes it too. Text fields come through `fields` and `onField` as on any
 // kit screen.
 import { surface, type Built, type Look, type Taps } from './base';
+import { stepBack } from '../kit';
 
-export interface Overlay { paint(): void; close(): void }
+/** `close(then)`: the page goes at the tap; `then` (opening where something is done: the mushaf, the tasbih, a lesson)
+ *  runs once the step back over the page's history entry has landed. Run in the same tick, the late step back used to
+ *  undo it: a duel quest tapped opened the mushaf, then the back landed on Goals again (Marwan 2026-12-07). */
+export interface Overlay { paint(): void; close(then?: () => void): void }
 
 let seq = 0;
-export function overlay(sid: string, build: (tp: Taps, L: Look, close: () => void) => Promise<Built>,
+/** A page closed by a button whose entry is still to be stepped over: a page opened in that same tick takes the entry
+ *  over (replaceState) instead of stacking on it, so the step back is left out and Android's back closes the new page. */
+let leaving = 0;
+export function overlay(sid: string, build: (tp: Taps, L: Look, close: (then?: () => void) => void) => Promise<Built>,
   o: { events?: string[]; onField?: (fid: string, value: string, submit: boolean) => void; onClose?: () => void } = {}): Overlay {
   const n = ++seq;
   const host = document.createElement('div');
@@ -22,11 +29,31 @@ export function overlay(sid: string, build: (tp: Taps, L: Look, close: () => voi
     scr.gone(); host.remove();
     o.onClose?.();
   };
-  history.pushState({ ...(history.state ?? {}), kitPage: n }, '');
+  if (leaving && history.state?.kitPage === leaving) history.replaceState({ ...history.state, kitPage: n }, '');
+  else history.pushState({ ...(history.state ?? {}), kitPage: n }, '');
+  leaving = 0;
   const onPop = () => { if (history.state?.kitPage !== n) shut(); };
   addEventListener('popstate', onPop);
   addEventListener('hashchange', shut);
-  const close = () => { if (history.state?.kitPage === n) history.back(); else shut(); };
+  const close = (then?: unknown) => {
+    const go = typeof then === 'function' ? then as () => void : null;
+    const mine = history.state?.kitPage === n;
+    shut();
+    if (!mine) { go?.(); return; }
+    leaving = n;
+    const at = location.hash;
+    // A button that closes the page and opens a screen at once (`close(); location.hash = …`) moved on already: no step back.
+    window.setTimeout(() => {
+      if (leaving === n) leaving = 0;
+      if (location.hash !== at || history.state?.kitPage !== n) { go?.(); return; }
+      if (go) {
+        const land = () => { removeEventListener('popstate', land); clearTimeout(late); go(); };
+        const late = window.setTimeout(land, 600);
+        addEventListener('popstate', land);
+      }
+      stepBack();
+    }, 0);
+  };
   const scr = surface(`${sid}-${n}`, host, (tp, L) => build(tp, L, close), o.events ?? [], o.onField);
   return { paint: () => scr.paint(), close };
 }

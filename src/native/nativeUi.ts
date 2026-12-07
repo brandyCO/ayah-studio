@@ -36,13 +36,18 @@ export interface N {
   /** width as a share (0–1) of the room it is given (a progress bar's fill) */
   pw?: number;
   /** a gentle loop of its own: `bob` up and down, `pulse` breathing in size */
-  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop';
+  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake';
+  /** A living picture (livingKit.ts): its parts and loops as StageLiving reads them; part `i` is drawn from art `lvi[i]`. */
+  lv?: string; lvi?: string[];
   /** right to left for this box's children / this text, whatever the interface language (Arabic words in a row) */
   rtl?: boolean;
   /** a row whose children flow onto more lines (word tiles), each line placed by `jc` */
   wrap?: boolean;
   /** a row that scrolls sideways (the web's overflow-x: auto): children at their own width, the rest dragged into view (needs an `id` to keep its place) */
   hs?: boolean;
+  /** a column at most this tall (CSS px; or its own `h`), whose children scroll up and down inside it (the web's
+   *  max-height + overflow-y: auto); give it an `id` (its place is kept by id: a new id starts at the top) */
+  vs?: number;
   /** its place is told back (`laid`): a character or a living picture is put there */
   id?: string;
 }
@@ -61,7 +66,7 @@ export const grow = (): N => ({ t: 'b', grow: 1, kids: [] });
 
 // —— Layout (ported to Java / Swift) ——
 export type Measure = (n: N, maxW: number) => { w: number; h: number };
-export interface Box { x: number; y: number; w: number; h: number; kids?: Box[]; /** how far an `hs` row can scroll */ hsMax?: number }
+export interface Box { x: number; y: number; w: number; h: number; kids?: Box[]; /** how far an `hs` row can scroll */ hsMax?: number; /** how far a `vs` column can scroll */ vsMax?: number }
 const P = (n: N) => n.p ?? [0, 0, 0, 0];
 
 /** Lays `n` out in `maxW` (its width when it fills); returns its frame and its children's, each from its parent's top left. */
@@ -185,7 +190,9 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
     else { const ref = n.w != null || n.pw != null ? inner : cw; flow.forEach((k, i) => { const al = k.self ?? n.al ?? 'x'; boxes[i].x = al === 'c' ? (ref - boxes[i].w) / 2 : al === 'e' ? ref - boxes[i].w : 0; }); }
   }
   const w = n.w ?? (n.fit ? cw + p[1] + p[3] : W);
-  const h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
+  let h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
+  let vsMax = 0;
+  if (n.vs && n.d !== 'r') { const full = ch + p[0] + p[2]; if (n.h == null) h = Math.max(Math.min(full, n.vs), n.minH ?? 0); vsMax = Math.max(0, full - h); }
   // Room a minimum height adds: a column places its children by `jc`, a row by its children's `al` (centred by default).
   const extra = h - (ch + p[0] + p[2]); // (a fixed height too: an icon in a round button sits in its middle)
   if (extra > 0.5) boxes.forEach((b, i) => {
@@ -212,7 +219,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
   const out: Box[] = [];
   let fi = 0, oi = 0;
   for (const k of n.kids ?? []) out.push(k.abs ? over[oi++] : boxes[fi++]);
-  return { x: 0, y: 0, w, h, kids: out, ...(hsMax ? { hsMax } : {}) };
+  return { x: 0, y: 0, w, h, kids: out, ...(hsMax ? { hsMax } : {}), ...(vsMax ? { vsMax } : {}) };
 }
 // Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
 
@@ -243,6 +250,23 @@ const cssCol = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.
 function path(cx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number[]) {
   cx.beginPath(); cx.roundRect(x, y, w, h, r.map((v) => Math.max(0, Math.min(v, w / 2, h / 2))));
 }
+/** Benches: a living picture at rest (its parts where they stand before any loop moves them). */
+function mockLiving(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number, imgs: Map<string, CanvasImageSource>) {
+  try {
+    const parts = (JSON.parse(n.lv!) as { parts: { i: number; b: number[]; op?: number; p?: number; rd?: number[] }[] }).parts, s = b.w / 200;
+    const depth: number[] = [], al: number[] = [];
+    let open = 0;
+    parts.forEach((q, k) => {
+      const d = q.p != null && q.p >= 0 ? depth[q.p] + 1 : 0;
+      while (open > d) { cx.restore(); open--; }
+      depth[k] = d; al[k] = (q.op ?? 1) * (q.p != null && q.p >= 0 ? al[q.p] : 1);
+      const im = q.i >= 0 ? imgs.get(n.lvi![q.i]) : undefined;
+      if (im) { cx.save(); cx.globalAlpha *= al[k]; cx.drawImage(im, x + q.b[0] * s, y + q.b[1] * s, q.b[2] * s, q.b[3] * s); cx.restore(); }
+      if (parts.some((c) => c.p === k)) { cx.save(); open++; if (q.rd) { cx.beginPath(); cx.arc(x + q.rd[0] * s, y + q.rd[1] * s, q.rd[2] * s, 0, 7); cx.clip(); } }
+    });
+    while (open > 0) { cx.restore(); open--; }
+  } catch { /* a bad picture: skipped */ }
+}
 export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number, imgs: Map<string, CanvasImageSource>, rtl: boolean) {
   if (n.rtl != null) rtl = n.rtl;
   x += b.x + (rtl ? -(n.dx ?? 0) : (n.dx ?? 0)); y += b.y;
@@ -265,6 +289,8 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
     if (n.bd) { path(cx, x + n.bd[0] / 2, y + n.bd[0] / 2, b.w - n.bd[0], b.h - n.bd[0], r); cx.strokeStyle = cssCol(n.bd[1]); cx.lineWidth = n.bd[0]; cx.stroke(); }
     if (n.clip) { path(cx, x, y, b.w, b.h, r); cx.clip(); }
     if (n.hs) { cx.beginPath(); cx.rect(x, y - 8, b.w, b.h + 16); cx.clip(); }
+    if (n.vs) { cx.beginPath(); cx.rect(x, y, b.w, b.h); cx.clip(); } // (the mock shows its top)
+    if (n.lv) mockLiving(cx, n, b, x, y, imgs);
     (n.kids ?? []).forEach((k, i) => mockDraw(cx, k, b.kids![i], x, y, imgs, rtl));
   } else if (n.t === 'x') {
     cx.font = FONT(n);
@@ -346,11 +372,30 @@ const centred = <T extends { top?: N; body?: N; dock?: N; bg?: string; grad?: { 
   if (o.grad) o.grad = { ...o.grad, stops: o.grad.stops.map(([f, c]) => [f, okColour(c)] as [number, string]) };
   return o;
 };
+/** The emulator sweep (src/appCheck.ts, debug builds with localStorage appCheck = 1 only): the tree each surface last
+ *  sent, whether it is on screen, and every tap listener, so a check can find a button by its words and tap it the way
+ *  the phone's own tap event does. Nothing is kept otherwise. */
+export const kitSeen = { on: (() => { try { return localStorage.getItem('appCheck') === '1'; } catch { return false; } })(),
+  trees: new Map<string, { o: Record<string, unknown>; at: number; off: boolean }>(), taps: new Set<(e: { sid: string; a: string; tap: string; y: number }) => void>() };
+function seen(o: { sid: string; x?: number; y?: number }, how: 'show' | 'update' | 'move' | 'hide') {
+  const was = kitSeen.trees.get(o.sid);
+  if (how === 'hide') { if (was) was.off = true; return; }
+  const far = (o.x != null && Math.abs(o.x) >= innerWidth * 1.5) || (o.y != null && o.y >= innerHeight);
+  if (how === 'move') { if (was && (o.x != null || o.y != null)) { was.off = far; was.at = performance.now(); } return; }
+  kitSeen.trees.set(o.sid, { o: how === 'update' && was ? { ...was.o, ...o } : { ...o }, at: performance.now(), off: far });
+}
 /** The phone's kit; every tree it is sent goes through `centreIcons` first. */
 export const Ui: Plugin = new Proxy(rawUi, {
   get(t, k) {
-    if (k === 'show') return (o: Parameters<Plugin['show']>[0]) => t.show(centred(o));
-    if (k === 'update') return (o: Parameters<Plugin['update']>[0]) => t.update(centred(o));
+    if (k === 'show') return (o: Parameters<Plugin['show']>[0]) => { if (kitSeen.on) seen(o, 'show'); return t.show(centred(o)); };
+    if (k === 'update') return (o: Parameters<Plugin['update']>[0]) => { if (kitSeen.on) seen(o, 'update'); return t.update(centred(o)); };
+    if (kitSeen.on && (k === 'move' || k === 'hide')) return (o: { sid: string }) => { seen(o, k); return (t as unknown as Record<string, (o: unknown) => unknown>)[k](o); };
+    if (kitSeen.on && k === 'addListener') return (ev: string, f: (e: never) => void) => {
+      const p = (t.addListener as (ev: string, f: unknown) => Promise<{ remove: () => void }>)(ev, f);
+      if (ev !== 'tap') return p;
+      kitSeen.taps.add(f as never);
+      return p.then((h) => ({ remove: () => { kitSeen.taps.delete(f as never); return h.remove(); } }));
+    };
     return (t as unknown as Record<string | symbol, unknown>)[k];
   },
 });
@@ -471,6 +516,14 @@ export async function sendArt(key: string, png: string, w: number, h: number): P
 export const forgetArt = () => sent.clear();
 /** Art already on the phone under this key. */
 export const hasArt = (key: string) => sent.has(key);
+/** A picture already made as PNG (base64) sent as art under `key` (the living pictures' parts). */
+export async function pngArt(key: string, png: string, w: number, h: number): Promise<string> {
+  await loadKept();
+  if (sent.has(key)) return key;
+  await ui().art({ key, png, w, h });
+  sent.add(key);
+  return key;
+}
 
 /** The phone's safe-area insets (status bar, home indicator) in CSS px: shared by every native screen. */
 let safeAt: { t: number; b: number } | null = null;

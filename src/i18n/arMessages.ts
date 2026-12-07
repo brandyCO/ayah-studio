@@ -42,6 +42,7 @@ const exact: Record<string, string> = {
   'This challenge is not yours': 'هذا التحدي ليس لك',
   'This challenge is not valid': 'رابط التحدي غير صالح',
   'This challenge has ended': 'انتهى هذا التحدي',
+  'You have a challenge waiting for an answer': 'لديك تحدٍّ ينتظر الرد',
   'Someone took this challenge already': 'قبل شخص آخر هذا التحدي',
   'Send this link to a friend': 'أرسل هذا الرابط إلى صديق',
   'Not a goal': 'هذا ليس هدفًا',

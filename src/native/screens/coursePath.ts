@@ -12,7 +12,7 @@ import { whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
 import { nt } from '../../i18n/notifs';
 import { flame, flameTier } from '../../ui/flame';
-import { COINS, ROUNDS, UNIT_ROUNDS, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap } from '../../data/courses';
+import { COINS, ROUNDS, UNIT_ROUNDS, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap, type Unit } from '../../data/courses';
 import { LAMPS, lamps } from '../../data/learnLamps';
 import { stats, streak } from '../../data/journey';
 import { wallet } from '../../data/garden';
@@ -27,6 +27,7 @@ import { cssBox, cssIcon, cssSize, cssText, cssVal } from '../tokens';
 import { haptic, toast } from '../../ui/dom';
 import { tabBar } from '../../ui/tabs';
 import { livingEl } from '../../ui/livingPics';
+import { livingMake, livingNow } from '../livingKit';
 import { scenePictures } from '../../ui/surahTheme';
 import { myFigureCode } from '../../ui/actor';
 import { normalize } from '../../ui/figure';
@@ -35,7 +36,7 @@ export const SID = 'course-path';
 const GREEN = ['#ff58cc02', '#ff58a700'], WHITE = '#ffffffff';
 const STAR = G.star;
 // Duolingo's look: one flat colour behind the path (course.css .screen.lp.cp), no sky, hills or bands
-const flat = (L: Look) => cssBox('screen learn lp cp').bg ?? L.bg;
+export const flat = (L: Look) => cssBox('screen learn lp cp').bg ?? L.bg;
 const sky = (L: Look): [number, string][] => [[0, flat(L)], [1, flat(L)]];
 const tabRoom = () => 64 + safe().b;
 const chunky = (label: string, tap: string | undefined, bg: string, edge: string, c = WHITE, o: Partial<N> = {}) =>
@@ -45,8 +46,9 @@ const chunky = (label: string, tap: string | undefined, bg: string, edge: string
  *  or the Memorise path's Choose), then the lamps and, once any was earned, the Light. Style from the web's CSS. */
 /** The path's top bar as the web's `.lp-top`: the course chip, extra pills, then lamps, Light and (`tail`) the memorise
  *  path's inbox bell or a course's streak flame. */
-export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], _tail: 'bell' | 'streak' = 'streak'): Promise<N> {
-  void _tail; // the shared bar always has both (Marwan 2026-12-07: streak, Light, lanterns, News and the bell on every main tab)
+export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], _tail: 'bell' | 'streak' = 'streak', hiPick = false): Promise<N> {
+  void _tail; // Learn's bar is Duolingo's: the course flag, streak, Light, lanterns (Marwan 2026-12-07 11:01: too crowded; News and
+  // the bell stay on Goals and Ranks, Topics moved into the course picker)
   const W = ['screen lp', 'lp-top'];
   const pb = cssBox('lp-pill', W), pt = cssText('lp-pill', W), ph = cssSize('lp-pill', W).minH;
   const hue = hueOf(c), dB = cssBox(`cp-chip-ic hue-${hue}`, [...W, 'lp-pill cp-chip']);
@@ -57,11 +59,11 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], _t
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, edge: undefined, bd: [2, alpha(L.text, 0.12)], ...o }, ...k);
   void capW;
   const lead = [
-    pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
+    pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick'), ...(hiPick ? { bd: [3, GOLD_HI] as [number, string] } : {}) },
       // Duolingo's flag: the course's icon alone (its name is on the unit card and in the picker)
       row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)), img(caretK, 14)),
     ...extra.map((e) => pill({ tap: e.tap, label: e.label, ...(e.bd ? { bd: e.bd } : {}) }, ...(e.kids ?? [])))];
-  return mainTopBar(tp, L, lead, { bg: flat(L) });
+  return mainTopBar(tp, L, lead, { bg: flat(L), news: false, bell: false });
 }
 /** A width cap for a one-line label (CSS max-width): `w` only when the text would be wider. */
 function capW(text: string, z: number, wt: number, max: number): Partial<N> {
@@ -92,8 +94,8 @@ export function mount(root: HTMLElement): () => void {
     if (!map && !failed) map = await courseMap(c).catch(() => { failed = true; return null; });
     const tip = courseTip();
     hi = { tip, unit: false, level: false };
-    const tPill = await topPill(tp, 'list', G.list, '', () => { location.hash = `#/learn/c/${c}/topics`; }, ct('c.topics'));
-    const top = await topRow(tp, L, c, isTopic(c) || c !== 'memorise' ? [tip === 'topics' ? { ...tPill, bd: [3, GOLD_HI] } as N : tPill] : []);
+    // Topics lives in the course picker now (one flag in the bar, like Duolingo's); its tip points at the flag
+    const top = await topRow(tp, L, c, [], 'streak', tip === 'topics');
     if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
     const act = (a: Act) => {
@@ -118,7 +120,7 @@ export function mount(root: HTMLElement): () => void {
       plan.push({ it, o: { first: it.k === 'unit' && firstUnit, jumpLv: it.k === 'unit' ? jumpLv : null } });
       if (it.k === 'unit') { units.push(it); firstUnit = false; jumpLv = null; }
     }
-    const jumpTo = (lv: number) => { haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint(); };
+    const jumpTo = (u: Unit) => { haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u, n: 'here' } }; scr.paint(); };
     for (const k of await Promise.all(plan.map((x) => itemNode(x.it, tp, L, c, map!, act, () => { earlier += 6; scr.paint(); }, jumpTo, x.o)))) if (k) kids.push(k);
     // The unit card pinned under the top bar: the unit whose divider last passed under it as the path scrolls (Duolingo's).
     if (!units.some((u) => u.u.id === pinId)) {
@@ -189,13 +191,14 @@ export function mount(root: HTMLElement): () => void {
     for (const [u, y] of divs) if (y - sy <= 12) id = u;
     if (id !== pinId) { pinId = id; haptic(4); scr.paint(); }
   };
-  let off: { remove: () => void } | null = null, dead = false;
+  let off: { remove: () => void } | null = null, dead = false, soonT = 0;
+  cpSoon = () => { if (!soonT && !dead) soonT = window.setTimeout(() => { soonT = 0; if (!dead) scr.paint(); }, 400); };
   void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
   return () => { dead = true; off?.remove(); scr.gone(); };
 }
 
 /** The places (CSS px from the body's top) of the boxes whose id starts with `pre`, in order, by our own layout. */
-function idsAt(body: N, pre: string): [string, number][] {
+export function idsAt(body: N, pre: string): [string, number][] {
   try {
     const m = canvasMeasure(document.createElement('canvas').getContext('2d')!);
     const b = lay(body, innerWidth, m, dir() === 'rtl'), out: [string, number][] = [];
@@ -227,13 +230,15 @@ export function startAt(body: N, top: N): number | undefined {
 }
 
 const LW = ['screen learn lp cp'];
+/** The path painted again once a living picture is made (set by mount, a few at a time). */
+let cpSoon: () => void = () => {};
 /** The first-visit tip shown now, and whether its part was outlined yet (the first unit card / level card only). */
 let hi: { tip: string | null; unit: boolean; level: boolean } = { tip: null, unit: false, level: false };
 const GOLD_HI = '#ffffc800';
 const VIOLET: [string, string] = ['#ffce82ff', '#ffa568cc'];
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 
-async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (lv: number) => void, o: { first: boolean; jumpLv: number | null }): Promise<N | null> {
+async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null }): Promise<N | null> {
   if (it.k === 'earlier') {
     const eB = cssBox('button:lp-earlier', [...LW, 'lp-list']), eT = cssText('button:lp-earlier', [...LW, 'lp-list']), eZ = cssSize('button:lp-earlier', [...LW, 'lp-list']);
     return row({ self: 'c', fit: true, minH: eZ.minH || 40, jc: 'c', al: 'c', ...eB, tap: tp.on(() => { haptic(); more(); }), label: '⌃' }, tx('⌃', eT.z!, eT.c!, { wt: eT.wt }));
@@ -255,15 +260,19 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   const cw = innerWidth - 32, dw = Math.max(80, Math.min(116, 0.3 * cw)), reach = Math.min(0.25 * cw + 53, 200);
   // every step at once (each picture waits a frame or two to be drawn; one after another the path took seconds)
   steps.push(...await Promise.all(it.steps.map(async (st, i) => {
-    const jl = o.jumpLv, jumpHere = jl !== null && i === 0 && st.k !== 'chest' && st.state === 'locked' ? () => jump(jl) : undefined;
+    // Duolingo's "Jump here?" on the first coin of every locked unit ahead: a test on it (and the units just before), passing opens everything up to it
+    const locked = it.k === 'unit' && it.steps.every((x) => x.k === 'chest' || x.state === 'locked');
+    const jumpHere = locked && i === 0 && st.k !== 'chest' && it.k === 'unit' ? () => jump(it.u) : undefined;
     let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere);
     const pb = picBays.indexOf(i);
     if (pb >= 0 && pics[pb]) {
-      const open = st.k !== 'chest' && st.state === 'done';
-      // the bay pictures come in once drawn: the path never waits for them
-      const k = await drawnLater(`cppic:${pics[pb]}:${open}:${dw}`, () => { const e = livingEl(pics[pb]); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
+      // living and in colour, like Duolingo's characters beside the path (Marwan 2026-12-07): the phone plays its loops
+      // (livingKit.ts); its still, drawn in the background, until its parts are made
+      const id = pics[pb], lk = livingNow(id, dw);
+      if (!lk) livingMake(id, dw, () => cpSoon());
+      const k = lk ? '' : await drawnLater(`cppic:${id}:true:${dw}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
       const side = st.x > 0 ? -1 : 1;
-      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, anim: 'bob' }, img(k, dw)), ...(n.kids ?? [])] };
+      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}) }, k ? img(k, dw) : null), ...(n.kids ?? [])] };
     }
     return n;
   })));
@@ -299,15 +308,16 @@ export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: Co
   const bb = cssBox('lp-banner cp-banner', U);
   const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT), barB = cssBox('lp-banner-bar', BT);
   const gT = cssText('button:cp-guide', B);
-  const bookK = await svgArt(`book:${gT.c}`, G.book, 22, 22, gT.c ?? WHITE);
+  const bookK = await svgArt(`book2:${gT.c}`, G.book, 26, 26, gT.c ?? WHITE);
   return colN({ p: [0, 16, 8, 16] }, row({ ...bb, minH: 76, gap: 10, al: 'c', clip: true, k: 'pin', anim: 'pop' },
     colN({ grow: 1, gap: 3 },
       tx(it.kicker, kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }),
       // two lines at a fixed height, so the card (and the path under it) never changes size between units
       colN({ h: 44, jc: 'c' }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
       colN({ p: [4, 0, 0, 0] }, row({ h: 6, r: 3, bg: barB.bg, clip: true }, it.pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, it.pct) }) : null))),
-    colN({ w: 52, h: 52, r: 14, jc: 'c', al: 'c', bd: [2, alpha(WHITE, 0.35)], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') },
-      img(bookK, 22))));
+    // a chunky button in the unit's colour with a darker lip that sinks when pressed (Duolingo's guidebook)
+    colN({ w: 54, h: 50, r: 14, jc: 'c', al: 'c', bg: bb.bg, bd: [2, bb.edge?.[1] ?? alpha(WHITE, 0.35)], edge: [4, bb.edge?.[1] ?? alpha(WHITE, 0.35)], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') },
+      img(bookK, 26))));
 }
 
 async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void): Promise<N> {
@@ -390,6 +400,18 @@ export function mountPicker(root: HTMLElement): () => void {
     const gT = cssText('h3:gb-h', ['cp-list']);
     // Every course's icon drawn at once (one after another, the first open waited ~0.3 s for them)
     await Promise.all(groups.flatMap((g) => g.rows).map((r) => svgArt(`course:${r.id}:w`, r.icon, 26, 26, WHITE)));
+    // The course's Topics first (Marwan 2026-12-07 11:01: one flag in Learn's bar, Topics folded into it)
+    const cur = groups.flatMap((g) => g.rows).find((r) => r.id === now);
+    if (cur && now !== 'memorise') {
+      const rc = 'button:cp-course', P = ['cp-list'];
+      const rB = cssBox(rc, P), rZ = cssSize(rc, P), iB = cssBox(`cp-ic hue-${cur.hue}`, [...P, rc]), iZ = cssSize(`cp-ic hue-${cur.hue}`, [...P, rc]);
+      const nT = cssText('b:', [...P, rc, 'cp-t']), sT = cssText('small:', [...P, rc, 'cp-t']);
+      const [lK, nK] = await Promise.all([svgArt('cp-topics:w', G.list, 26, 26, WHITE), svgArt(`cpm:false:${dir()}:${alpha(L.muted, 0.7)}`, dir() === 'rtl' ? NEXT_RTL : NEXT, 22, 22, alpha(L.muted, 0.7))]);
+      kids.push(row({ gap: rZ.gap || 12, al: 'c', ...rB, k: 'topics', tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${now}/topics`; }), label: ct('c.topics') },
+        row({ w: iZ.w || 46, h: iZ.h || 46, jc: 'c', al: 'c', ...iB }, img(lK, 26)),
+        colN({ grow: 1, gap: 2 }, tx(ct('c.topics'), nT.z!, nT.c ?? L.text, { wt: nT.wt }), tx(cur.name, sT.z!, sT.c ?? L.muted, { wt: sT.wt })),
+        img(nK, 22)));
+    }
     for (const g of groups) {
       if (g.title) kids.push(colN({ p: [8, 4, 0, 4] }, tx(g.title, gT.z!, gT.c ?? L.muted, { wt: gT.wt, ls: gT.ls })));
       for (const r of g.rows) {

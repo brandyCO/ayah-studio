@@ -6,6 +6,7 @@
 // The page plays only the sounds, the sparks and the character (Stage) on the scene's events.
 import { bump, holdPage, momentLight, popIn, squash } from '../../ui/juice';
 import { chestArt, chestTier } from '../../ui/chest';
+import { LIGHT_STAR } from '../../ui/lanternArt';
 import { sfx } from '../../ui/sfx';
 import { rewardPalette, rgba } from '../../ui/theme';
 import { dir } from '../../i18n';
@@ -161,8 +162,11 @@ async function run(c: HarvestMoment): Promise<boolean> {
       const art = it.art;
       lab = s.layer({ i: pic(`hv-piece|${i}|${Math.random()}!`, () => pieceCanvas(art, PIECE, SC)), x: (CW - PIECE) / 2, y: AH + 2, w: PIECE, h: PIECE, p: box });
     } else {
-      const t = labels[i]!;
-      lab = s.layer({ i: tpic(t), x: (CW - t.w) / 2, y: AH + 2 + (labH - t.h) / 2, w: t.w, h: t.h, p: box, op: 0.55 });
+      // "+n" and the Light star after it (harvest.css .hv-n svg), the pair centred under the chest.
+      const t = labels[i]!, sz = Math.round(t.h * 0.78), rw = t.w + sz;
+      const x0 = (CW - rw) / 2;
+      lab = s.layer({ i: tpic(t), x: rtl ? x0 + sz : x0, y: AH + 2 + (labH - t.h) / 2, w: t.w, h: t.h, p: box, op: 0.55 });
+      s.layer({ i: pic(`hv-star|${sz}`, () => svgPicture(`<svg viewBox="0 0 24 24">${LIGHT_STAR}</svg>`, sz, sz, SC)), x: rtl ? -sz : t.w - 2, y: (t.h - sz) / 2, w: sz, h: sz, p: lab });
     }
     return { box, sq, lid, mouth, aura, heap, inn, lock, lab, piece: !!it.art };
   });

@@ -21,7 +21,8 @@ export const G = {
   star: '<path d="M12 2.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 8.8l6.1-.7z" fill="currentColor"/>',
   trophy: '<path d="M7 3h10v4a5 5 0 0 1-10 0zM4 4h3v3a3 3 0 0 1-3-3zM20 4h-3v3a3 3 0 0 0 3-3zM10 13h4v3h3v3H7v-3h3z" fill="currentColor"/>',
   gate: '<path d="M5 21V10a7 7 0 0 1 14 0v11h-4v-7a3 3 0 0 0-6 0v7z" fill="currentColor"/>',
-  book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>',
+  // Duolingo's guidebook (Marwan 2026-12-07: "just lines"): a solid notebook, its binding and label cut out of it
+  book: '<path fill-rule="evenodd" d="M7.5 2.5h10A2.5 2.5 0 0 1 20 5v14a2.5 2.5 0 0 1-2.5 2.5h-10A2.5 2.5 0 0 1 5 19V5a2.5 2.5 0 0 1 2.5-2.5zM8.7 2.5v19h1.4v-19zM12.4 6.4h4.4a1.1 1.1 0 0 1 0 2.2h-4.4a1.1 1.1 0 0 1 0-2.2zM12.4 10.4h2.6a1.1 1.1 0 0 1 0 2.2h-2.6a1.1 1.1 0 0 1 0-2.2z" fill="currentColor"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/>',

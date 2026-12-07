@@ -11,6 +11,7 @@ import { rewardPalette, rgba } from './theme';
 import { bump, holdPage, momentLight, mountMoment, popIn, squash, tick } from './juice';
 import { actor as fullActor, lightActor } from './actor';
 import { sfx } from './sfx';
+import { star } from './lightChip';
 import { mt } from '../i18n/moments';
 import { fpsStart } from '../fps';
 import { flyLight } from './celebrate';
@@ -40,7 +41,7 @@ export function harvest(items: HarvestItem[]): Promise<void> {
     const ok = h('button', { class: 'cel-ok' }, t('cel.ok'));
     const canvas = h('canvas', { class: 'cel-sparks', 'aria-hidden': 'true' });
     const chests = items.map((it) => {
-      const c = h('div', { class: `hv-ch t${chestTier(it.light)}` }, chestArt(it.art ? 2 : chestTier(it.light)), it.art ? h('span', { class: 'hv-n hv-piece' }, it.art) : h('span', { class: 'hv-n' }, `+${it.light}`));
+      const c = h('div', { class: `hv-ch t${chestTier(it.light)}` }, chestArt(it.art ? 2 : chestTier(it.light)), it.art ? h('span', { class: 'hv-n hv-piece' }, it.art) : h('span', { class: 'hv-n' }, `+${it.light}`, star()));
       c.setAttribute('aria-label', it.art ? it.label : `${it.label} · +${it.light}`);
       return c;
     });

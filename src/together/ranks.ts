@@ -509,6 +509,16 @@ export async function teamWithFriend(pid: string, kind: ChallengeKind, goal: num
   dropCache();
   return id;
 }
+/** The one challenge of mine still waiting for an answer (a link nobody took, or one sent to a friend), if any:
+ *  only one waits at a time, for 3 days (the server holds to it too, 20261207110000_one_challenge_waiting.sql). */
+export const waitingChallenge = (list: Challenge[] | null | undefined) =>
+  (list ?? []).find((c) => !c.start && !c.incoming && !c.expired && (c.asked || c.waiting)) ?? null;
+/** Sends an unanswered challenge again: a new one, same kind (and team goal); the server clears the old one. */
+export async function sendAgain(x: Challenge): Promise<string> {
+  const pid = x.friend?.pid;
+  if (!pid) throw new Error('This challenge has ended');
+  return x.goal ? teamWithFriend(pid, x.kind ?? 'read', x.goal) : challengeFriend(pid, x.kind ?? 'read');
+}
 /** The friend's answer: yes starts the 7 days today, no removes it. */
 export async function answerChallenge(id: string, yes: boolean) {
   if (yes) await report();
@@ -548,7 +558,8 @@ export async function claimChallenge(c: Challenge): Promise<ChallengeResult | nu
 }
 
 // --- weekly duel (everyone, no way out: owner 2026-11-12): this week's closest rival (league, then pace), the week's XP + dhikr / adhkar points + quests ---
-export interface DuelQuest { kind: 'pages' | 'listen' | 'lessons' | 'adhkar' | 'dhikr'; target: number; done: boolean }
+/** `n` / `t`: today's count for me and for my rival (`t` null while the rival is private; both missing from an older server). */
+export interface DuelQuest { kind: 'pages' | 'listen' | 'lessons' | 'adhkar' | 'dhikr'; target: number; done: boolean; n?: number; t?: number | null }
 export interface Duel { id: string; week: string; end: string; day: number; me: number; them: number; rival: Row }
 export interface DuelState { on: boolean; duel: Duel | null; quests: DuelQuest[] | null; last: { id: string; week: string; me: number; them: number; rival: Row } | null }
 export const myDuel = (fresh = false) => cached('duel', () => rpc<DuelState>('rank_my_duel', { d: rankDay() }), fresh);

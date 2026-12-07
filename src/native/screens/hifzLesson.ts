@@ -394,11 +394,13 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
           const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', '110'); g?.setAttribute('height', '124');
           return d;
         }, 110, 124) : '';
-        const tile = (head: string, value: string, c: string, e2: string) => colN({ grow: 1, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0 },
+        const xpK = st?.xp ? await import('./rivalParts').then((x) => x.ptsK()).catch(() => '') : '';
+        const tile = (head: string, value: string, c: string, e2: string, ic = '') => colN({ grow: 1, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0 },
           colN({ p: [6, 4, 6, 4] }, tx(head.toUpperCase(), 12, '#ffffffff', { wt: 900, ta: 'c', ls: 0.6, ln: 1 })),
-          colN({ bg: L.card, r: 14, minH: 52, jc: 'c', al: 'c', p: [8, 4, 8, 4] }, tx(value, 19, c === '#ffffc800' ? '#ffff9600' : c, { wt: 900, ta: 'c', ln: 1 })));
+          colN({ bg: L.card, r: 14, minH: 52, jc: 'c', al: 'c', p: [8, 4, 8, 4] },
+            row({ gap: 4, al: 'c', fit: true }, ic ? img(ic, 18, 18) : null, tx(value, 19, c === '#ffffc800' ? '#ffff9600' : c, { wt: 900, ta: 'c', ln: 1 }))));
         const tiles = st ? row({ gap: 10, al: 's', p: [4, 0, 4, 0] },
-          st.xp ? tile(ct('c.xp'), `+${st.xp}`, '#ffffc800', '#ffff9600') : null,
+          st.xp ? tile(ct('c.xp'), String(st.xp), '#ffffc800', '#ffff9600', xpK) : null,
           tile(t('morning.time'), st.time, '#ff1cb0f6', '#ff1899d6'),
           st.perfect ? tile(ct('c.accuracy'), ct('c.perfect'), '#ffffc800', '#ffff9600') : tile(ct('c.accuracy'), lt('learn.slipsN', { n: st.slips }).replace(/[.。]$/, ''), '#ff58cc02', '#ff58a700')) : null;
         const hero = row({ jc: 'c', al: 'e', gap: 4 }, meK ? img(meK, 110, 124, { anim: 'bob' }) : null, badge ? img(badge, meK ? 112 : 136) : null);

@@ -15,7 +15,7 @@ import { nwt } from '../../i18n/news';
 
 /** mainTopBar(tp, L, lead = [], o = {}) → the bar node. `o.bg` its background (default the screen's), `o.news` false
  *  leaves News out, `o.newsLabel` its spoken label. */
-export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: string; news?: boolean; newsLabel?: string } = {}): Promise<N> {
+export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: string; news?: boolean; newsLabel?: string; bell?: boolean } = {}): Promise<N> {
   const sk = streak(), lt = wallet(), ln = lamps().n, n = unreadCount();
   let newsDot = false;
   try {
@@ -38,5 +38,5 @@ export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: st
     cnt('mt-lt', img(starK, 22), lt.toLocaleString(), lt ? '#ffffb100' : dim, tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), String(lt)),
     cnt('mt-lm', img(lampK, 18, 22), `${ln}/${LAMPS}`, ln ? '#ffff4b4b' : dim, tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), `${ln}/${LAMPS}`),
     newsK ? iconBtn(newsK, tp.on(() => { haptic(6); location.hash = '#/news'; }), o.newsLabel ?? nwt('nw.title'), newsDot ? 1 : 0) : null,
-    iconBtn(bellK, tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n));
+    o.bell === false ? null : iconBtn(bellK, tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n));
 }

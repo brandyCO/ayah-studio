@@ -182,7 +182,7 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
   const mark = (r: number, cs: Card[]) => (r >= 3 && adapt > 0 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
   const n = it.items.length;
   const idx = Array.from({ length: n }, (_, i) => i);
-  const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) x.why ??= whyOf(it, x.item) || undefined; return cs; };
+  const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) { x.why ??= whyOf(it, x.item) || undefined; if (x.why && x.k === 'choice' && (x.opts[x.right]?.label === x.why || JSON.stringify(x.body ?? '').includes(JSON.stringify(x.why).slice(1, -1)))) x.why = undefined; } return cs; };
   if (step >= UNIT_ROUNDS) { // unit review / tests: one hard question per item
     return why(shuffle(idx, rnd).slice(0, 15).flatMap((i) => cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read').slice(0, 1)));
   }
@@ -230,7 +230,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   const map = await courseMap(c);
   const units = map.levels.flatMap((lv) => lv.units);
   const u = units.find((x) => x.id === unitId);
-  const test = which === 'jump' || which === 'cp' || which === 'unlock' || which === 'place';
+  const test = which === 'jump' || which === 'cp' || which === 'unlock' || which === 'place' || which === 'here';
   const step = test ? UNIT_ROUNDS : Number(which) || 0;
   if (!u) return 'back';
   if (which === 'practice' || which === 'legend') return prepareExtra(c, map, units, u, which);
@@ -241,7 +241,9 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     if (test) {
       const lv = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
       // unlock: a test on this unit alone opens it early (from Topics), as Duolingo's jump does.
-      const pool = which === 'unlock' ? [u] : which === 'cp' ? map.levels[lv].units : map.levels.slice(0, lv).flatMap((l) => l.units);
+      // here: Duolingo's "Jump here?" on a locked unit of the path: a test on the units just before it and this one.
+      const at = units.indexOf(u);
+      const pool = which === 'unlock' ? [u] : which === 'here' ? units.slice(Math.max(0, at - 3), at + 1) : which === 'cp' ? map.levels[lv].units : map.levels.slice(0, lv).flatMap((l) => l.units);
       const pick = shuffle(pool).slice(0, 3);
       testItems = (await Promise.all(pick.map((x) => itemsOf(c, map, x).catch(() => null)))).filter((x): x is Items => !!x && x.items.length > 0);
       it = testItems[0] ?? null;
@@ -528,6 +530,18 @@ export class LessonRun {
     const c = this.card ?? this.cards[this.at - 1];
     if (c) void import('./courseReport').then((m) => m.reportCard(this.p.c, this.p.unitId, c, this.sheet?.answer?.label ?? ''));
   }
+  /** The phone's report panel (a web dialog would open behind the native screen and look like nothing happened). */
+  reporting: Set<string> | null = null;
+  reportOpen() { haptic(); this.reporting = new Set(); this.emit(); }
+  reportPick(id: string) { haptic(); const p = this.reporting; if (!p) return; if (!p.delete(id)) p.add(id); this.emit(); }
+  reportClose() { this.reporting = null; this.emit(); }
+  reportSend() {
+    const p = this.reporting, c = this.card ?? this.cards[this.at - 1];
+    if (!p?.size || !c) return;
+    const answer = this.sheet?.answer?.label ?? '';
+    void import('./courseReport').then((m) => m.sendCardReport(this.p.c, this.p.unitId, c, [...p], '', answer));
+    this.reporting = null; this.emit();
+  }
   quit() { this.speakStop(); this.back(); }
   /** ✕ (or back): "Wait, don't go!" once anything was done; straight out at the start. */
   askQuit() { haptic(); if (this.at === 0 || this.done || this.end) { this.quit(); return; } this.asking = true; this.emit(); }
@@ -553,7 +567,7 @@ export class LessonRun {
         else if (which === 'cp') addRound(c, `cp${map.levels.findIndex((l) => l.units.some((x) => x.id === unitId))}`, 1);
         else {
           // Every unit and checkpoint before this level counts as passed.
-          for (const x of units.slice(0, units.findIndex((y) => y.id === unitId))) addRound(c, x.id, UNIT_ROUNDS + 1);
+          for (const x of units.slice(0, units.findIndex((y) => y.id === unitId))) addRound(c, x.id, UNIT_ROUNDS + 1); // 'here' too: everything before this unit
           const lv = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
           for (let k = 0; k < lv; k++) addRound(c, `cp${k}`, 1);
         }
