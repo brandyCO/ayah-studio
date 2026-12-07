@@ -75,10 +75,19 @@ public class NativeUiPlugin extends Plugin {
     /** Settings → Appearance: "dark" (new installs), "light" or "system"; read back with no mode. */
     @PluginMethod public void appearance(PluginCall call) {
         android.content.SharedPreferences p = getContext().getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE);
-        String m = call.getString("mode");
+        String m = call.getString("mode"), hash = call.getString("hash");
         if (m != null && (m.equals("dark") || m.equals("light") || m.equals("system")) && !m.equals(p.getString("mode", null))) {
-            p.edit().putString("mode", m).apply();
-            main.post(() -> AppActivity.applyAppearance(getContext()));
+            p.edit().putString("mode", m).commit();
+            main.post(() -> {
+                android.app.Activity a = getActivity();
+                boolean before = a != null && AppActivity.isNight(a.getResources());
+                AppActivity.applyAppearance(getContext());
+                boolean after = m.equals("dark") || (m.equals("system") && AppActivity.isNight(android.content.res.Resources.getSystem()));
+                // The activity handles uiMode itself (no restart when the phone's own mode changes), so the web view
+                // never hears of the new night mode and keeps its prefers-color-scheme (QA gate 2026-12-07): the app is
+                // started again in place, on the screen it was on, without the opening.
+                if (a instanceof AppActivity && before != after) ((AppActivity) a).restartForAppearance(hash, after);
+            });
         }
         JSObject r = new JSObject(); r.put("mode", p.getString("mode", "system")); call.resolve(r);
     }
@@ -368,6 +377,20 @@ public class NativeUiPlugin extends Plugin {
                 if (o.has("h") && o.optDouble("h", 0) > 0) s.h = (float) o.optDouble("h", s.h); // 0 = a screen keeps the page's height
                 ViewGroup.LayoutParams rp = s.root.getLayoutParams();
                 if (rp != null && (rp.width != px(w, dpr) || rp.height != px(s.h, dpr))) { rp.width = px(w, dpr); rp.height = px(s.h, dpr); s.root.setLayoutParams(rp); }
+            }
+            // The dock's room can change while shown (the player bar came up or went, QA gate 2026-12-07: the course
+            // path's tour card stayed under it): read on every update, not only on show.
+            if (o.has("dockB")) {
+                float nb = (float) o.optDouble("dockB", s.dockB);
+                if (nb != s.dockB) {
+                    s.dockB = nb;
+                    if (s.dock != null && s.dock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) s.dock.getLayoutParams(); lp.bottomMargin = px(nb, dpr); s.dock.setLayoutParams(lp);
+                    }
+                    if (s.scroll && s.body != null && s.body.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) s.body.getLayoutParams(); lp.bottomMargin = px(nb, dpr); s.body.setLayoutParams(lp);
+                    }
+                }
             }
             NativeUi.KitView old = s.body;
             ViewGroup holder = old != null && old.getParent() instanceof ViewGroup ? (ViewGroup) old.getParent() : null;

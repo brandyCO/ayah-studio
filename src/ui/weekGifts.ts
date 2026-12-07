@@ -11,7 +11,7 @@ import { claimGift, giftId, giftsOn, giftView, jumuahPiece, lanternsLit, lantern
 import { daysOpened, markRevealed, type Reveal } from '../data/reveal';
 import { firstSyncPending, onSyncStatus, syncNow } from '../cloud/sync';
 import { account } from '../cloud/auth';
-import { whenQuiet } from '../quiet';
+import { whenQuiet, whenStill } from '../quiet';
 import { fe } from '../i18n/front';
 import { locale } from '../i18n';
 import { rt } from '../i18n/ranks';
@@ -321,10 +321,12 @@ export function maybeWeekGifts(tries = 4) {
     // Never while the app is still starting (Marwan 2026-12-02: "immediately after I opened the app … laggy popup"):
     // not before 9 s after the page loaded, so the first page, its neighbours and the start-up work are done; then at a
     // quiet moment (no sheet, moment or touch in the last 1.5 s; src/quiet.ts), at most 8 s later.
-    setTimeout(() => whenQuiet(async () => {
-      const free = !document.querySelector('dialog[open], .cel, .ul, .gd') && !document.hidden && !(hasPlugin('NativeUi') && await nativeOpen());
+    // QA gate 2026-12-07: never on top of a page being turned either: it waits until the screen was left alone 3.5 s
+    // (src/quiet.ts whenStill), and if that never comes it is offered again on the next return or sync.
+    setTimeout(() => void whenStill().then(async (still) => {
+      const free = still && !document.querySelector('dialog[open], .cel, .ul, .gd') && !document.hidden && !(hasPlugin('NativeUi') && await nativeOpen());
       if (free && giftView().ready && !popped()) openWeekGifts(); else if (!popped()) shownDay = '';
-    }, 1500, 8000), Math.max(0, 9000 - performance.now()));
+    }), Math.max(0, 9000 - performance.now()));
   });
 }
 

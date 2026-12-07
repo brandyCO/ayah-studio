@@ -990,6 +990,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             if let ww = o["w"] { s.w = num(ww) }
             if let hh = o["h"], num(hh) > 0 { s.h = num(hh) } // 0 = a screen keeps the page's height
             if o["w"] != nil || num(o["h"], 0) > 0, s.root.frame.size != CGSize(width: s.w, height: s.h) { s.root.frame.size = CGSize(width: s.w, height: s.h) } // a bar whose content grew takes its new size
+            if let db = o["dockB"] { s.dockB = num(db) } // the dock's room can change while shown (the player bar came up or went)
             let body = NativeUiPlugin.tree(o, "body"), top = NativeUiPlugin.tree(o, "top"), dock = NativeUiPlugin.tree(o, "dock")
             if slide != 0, let old = s.body, let holder = old.superview, let b = body {
                 // The next card comes in from the end side (start side for -1) while the old one leaves.

@@ -11,6 +11,7 @@ import { actor } from './actor';
 import { h, haptic } from './dom';
 import { noor, popIn, reduced, squash } from './juice';
 import { sfx } from './sfx';
+import { whenStill } from '../quiet';
 
 export const AWAY_DAYS = 3;
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -33,9 +34,14 @@ export function comebackDue(now = new Date()): boolean {
   return away != null && away >= AWAY_DAYS && get('comebackSeen') !== dayKey(now);
 }
 
+let waitingStill = false;
 export async function showComeback() {
   const now = new Date();
-  if (!comebackDue(now)) return;
+  if (!comebackDue(now) || waitingStill) return;
+  // Not on top of a tap or a page being turned (QA gate 2026-12-07): it waits until the screen was left alone.
+  waitingStill = true;
+  const still = await whenStill().finally(() => { waitingStill = false; });
+  if (!still || !comebackDue(now)) return;
   if (/^#\/(reel|kids|rc|rb|rf|bp|t)(\/|$)/.test(location.hash) || document.querySelector('dialog[open], .cel')) return;
   set('comebackSeen', dayKey(now));
   const [{ wallet }, { levelOf, myXp }] = await Promise.all([import('../data/garden'), import('../data/xp')]);
