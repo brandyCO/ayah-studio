@@ -44,7 +44,7 @@ export function loopOut(a: Loop) {
 }
 
 /** The picture's parts, parents before their children (the order the page stacks them). */
-function flat(parts: Part[]): { p: Part; up: number }[] {
+export function flat(parts: Part[]): { p: Part; up: number }[] {
   const out: { p: Part; up: number }[] = [];
   const add = (p: Part, up: number) => { const i = out.length; out.push({ p, up }); for (const c of p.kids ?? []) add(c, i); };
   for (const p of parts) add(p, -1);

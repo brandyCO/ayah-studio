@@ -27,6 +27,7 @@ import { cssBox, cssIcon, cssSize, cssText, cssVal } from '../tokens';
 import { haptic, toast } from '../../ui/dom';
 import { tabBar } from '../../ui/tabs';
 import { livingEl } from '../../ui/livingPics';
+import { livingMake, livingNow } from '../livingKit';
 import { scenePictures } from '../../ui/surahTheme';
 import { myFigureCode } from '../../ui/actor';
 import { normalize } from '../../ui/figure';
@@ -35,7 +36,7 @@ export const SID = 'course-path';
 const GREEN = ['#ff58cc02', '#ff58a700'], WHITE = '#ffffffff';
 const STAR = G.star;
 // Duolingo's look: one flat colour behind the path (course.css .screen.lp.cp), no sky, hills or bands
-const flat = (L: Look) => cssBox('screen learn lp cp').bg ?? L.bg;
+export const flat = (L: Look) => cssBox('screen learn lp cp').bg ?? L.bg;
 const sky = (L: Look): [number, string][] => [[0, flat(L)], [1, flat(L)]];
 const tabRoom = () => 64 + safe().b;
 const chunky = (label: string, tap: string | undefined, bg: string, edge: string, c = WHITE, o: Partial<N> = {}) =>
@@ -189,13 +190,14 @@ export function mount(root: HTMLElement): () => void {
     for (const [u, y] of divs) if (y - sy <= 12) id = u;
     if (id !== pinId) { pinId = id; haptic(4); scr.paint(); }
   };
-  let off: { remove: () => void } | null = null, dead = false;
+  let off: { remove: () => void } | null = null, dead = false, soonT = 0;
+  cpSoon = () => { if (!soonT && !dead) soonT = window.setTimeout(() => { soonT = 0; if (!dead) scr.paint(); }, 400); };
   void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
   return () => { dead = true; off?.remove(); scr.gone(); };
 }
 
 /** The places (CSS px from the body's top) of the boxes whose id starts with `pre`, in order, by our own layout. */
-function idsAt(body: N, pre: string): [string, number][] {
+export function idsAt(body: N, pre: string): [string, number][] {
   try {
     const m = canvasMeasure(document.createElement('canvas').getContext('2d')!);
     const b = lay(body, innerWidth, m, dir() === 'rtl'), out: [string, number][] = [];
@@ -227,6 +229,8 @@ export function startAt(body: N, top: N): number | undefined {
 }
 
 const LW = ['screen learn lp cp'];
+/** The path painted again once a living picture is made (set by mount, a few at a time). */
+let cpSoon: () => void = () => {};
 /** The first-visit tip shown now, and whether its part was outlined yet (the first unit card / level card only). */
 let hi: { tip: string | null; unit: boolean; level: boolean } = { tip: null, unit: false, level: false };
 const GOLD_HI = '#ffffc800';
@@ -259,11 +263,13 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
     let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere);
     const pb = picBays.indexOf(i);
     if (pb >= 0 && pics[pb]) {
-      const open = st.k !== 'chest' && st.state === 'done';
-      // the bay pictures come in once drawn: the path never waits for them
-      const k = await drawnLater(`cppic:${pics[pb]}:${open}:${dw}`, () => { const e = livingEl(pics[pb]); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
+      // living and in colour, like Duolingo's characters beside the path (Marwan 2026-12-07): the phone plays its loops
+      // (livingKit.ts); its still, drawn in the background, until its parts are made
+      const id = pics[pb], lk = livingNow(id, dw);
+      if (!lk) livingMake(id, dw, () => cpSoon());
+      const k = lk ? '' : await drawnLater(`cppic:${id}:true:${dw}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
       const side = st.x > 0 ? -1 : 1;
-      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, anim: 'bob' }, img(k, dw)), ...(n.kids ?? [])] };
+      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}) }, k ? img(k, dw) : null), ...(n.kids ?? [])] };
     }
     return n;
   })));
@@ -299,15 +305,16 @@ export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: Co
   const bb = cssBox('lp-banner cp-banner', U);
   const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT), barB = cssBox('lp-banner-bar', BT);
   const gT = cssText('button:cp-guide', B);
-  const bookK = await svgArt(`book:${gT.c}`, G.book, 22, 22, gT.c ?? WHITE);
+  const bookK = await svgArt(`book2:${gT.c}`, G.book, 26, 26, gT.c ?? WHITE);
   return colN({ p: [0, 16, 8, 16] }, row({ ...bb, minH: 76, gap: 10, al: 'c', clip: true, k: 'pin', anim: 'pop' },
     colN({ grow: 1, gap: 3 },
       tx(it.kicker, kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }),
       // two lines at a fixed height, so the card (and the path under it) never changes size between units
       colN({ h: 44, jc: 'c' }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
       colN({ p: [4, 0, 0, 0] }, row({ h: 6, r: 3, bg: barB.bg, clip: true }, it.pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, it.pct) }) : null))),
-    colN({ w: 52, h: 52, r: 14, jc: 'c', al: 'c', bd: [2, alpha(WHITE, 0.35)], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') },
-      img(bookK, 22))));
+    // a chunky button in the unit's colour with a darker lip that sinks when pressed (Duolingo's guidebook)
+    colN({ w: 54, h: 50, r: 14, jc: 'c', al: 'c', bg: bb.bg, bd: [2, bb.edge?.[1] ?? alpha(WHITE, 0.35)], edge: [4, bb.edge?.[1] ?? alpha(WHITE, 0.35)], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') },
+      img(bookK, 26))));
 }
 
 async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void): Promise<N> {

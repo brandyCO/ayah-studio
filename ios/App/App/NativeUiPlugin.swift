@@ -24,6 +24,8 @@ final class UiN {
     var op: CGFloat = 1, clip = false, kids: [UiN] = [], tap: String?, hold: String?, label: String?, id: String?, anim: String?
     var s: String?, z: CGFloat = 15, lh: CGFloat = 0, wt = 700, c: CGColor = stageColor("#ff1f2a37", .black), f: Character = "u", ta: Character = "s"
     var ln = 0, ls: CGFloat = 0, img: String?, code: String?
+    /// A living picture (src/native/livingKit.ts): its parts as StageLiving reads them, part `i` drawn from art `lvi[i]`.
+    var lv: String?, lvi: [String] = []
     // set by layout
     var lines: [CTLine] = [], textRtl = false
 
@@ -34,7 +36,7 @@ final class UiN {
         n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC
         n.shY = shY; n.shB = shB; n.shC = shC; n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold
         n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta
-        n.ln = ln; n.ls = ls; n.img = img; n.code = code
+        n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi
         return n
     }
 
@@ -76,6 +78,7 @@ final class UiN {
         n.f = ch(o, "f") ?? "u"; n.ta = ch(o, "ta") ?? "s"
         if let l = o["ln"] as? NSNumber { n.ln = l.intValue }
         n.ls = fl(o, "ls") ?? 0; n.img = o["img"] as? String; n.code = o["code"] as? String
+        n.lv = o["lv"] as? String; n.lvi = (o["lvi"] as? [Any])?.compactMap { $0 as? String } ?? []
         if let ks = o["kids"] as? [Any] { for k in ks { if let ko = k as? [String: Any] { n.kids.append(parse(ko)) } } }
         return n
     }
@@ -401,6 +404,7 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
             var holder = CALayer(); holder.frame = local
             if n.clip { let m = CAShapeLayer(); m.path = uiPath(local, n.r); holder.mask = m }
             L.face.addSublayer(holder)
+            if let lv = n.lv, let ll = livingLayer(lv, n.lvi, local.size) { holder.addSublayer(ll) }
             if n.hs { // the children ride a strip moved sideways inside a clipped window
                 let win = CALayer(); win.frame = local.insetBy(dx: 0, dy: -8); win.masksToBounds = true; holder.addSublayer(win)
                 let strip = CALayer(); strip.frame = CGRect(x: 0, y: 8, width: b.w, height: b.h); win.addSublayer(strip)
@@ -1069,4 +1073,89 @@ final class ImagePick: NSObject, PHPickerViewControllerDelegate {
         guard let p = results.first?.itemProvider, p.canLoadObject(ofClass: UIImage.self) else { done(nil); return }
         p.loadObject(ofClass: UIImage.self) { o, _ in DispatchQueue.main.async { self.done(o as? UIImage) } }
     }
+}
+
+/// Living pictures in kit trees (src/native/livingKit.ts): the same parts and loops StageLiving plays, here as layers
+/// whose loops are Core Animation, so they run off the main thread. Every picture runs on one clock (from the first one
+/// shown), so the same picture in a new tree carries on where it was.
+enum LivingKit {
+    static var epoch: CFTimeInterval = 0
+    static var parsed: [String: StageLiving] = [:]
+}
+/// The picture's parts in a 200 box scaled to `size`: each part three nested layers about its pivot (translate, rotate,
+/// scale: StageLiving's matrix), its children inside the last one (in its round window when it has one).
+func livingLayer(_ json: String, _ keys: [String], _ size: CGSize) -> CALayer? {
+    var got = LivingKit.parsed[json]
+    if got == nil {
+        got = StageLiving(json)
+        if LivingKit.parsed.count > 48 { LivingKit.parsed.removeAll() }
+        LivingKit.parsed[json] = got
+    }
+    guard let pic = got else { return nil }
+    if LivingKit.epoch == 0 { LivingKit.epoch = CACurrentMediaTime() }
+    let s = size.width / 200
+    let root = CALayer(); root.frame = CGRect(origin: .zero, size: size)
+    var inner: [CALayer] = []
+    for q in pic.parts {
+        let up: CALayer = q.parent >= 0 && q.parent < inner.count ? inner[q.parent] : root
+        var three: [CALayer] = []
+        for _ in 0..<3 {
+            let l = CALayer()
+            l.bounds = CGRect(x: 0, y: 0, width: 200 * s, height: 200 * s)
+            l.anchorPoint = CGPoint(x: q.ox / 200, y: q.oy / 200)
+            l.position = CGPoint(x: q.ox * s, y: q.oy * s)
+            three.append(l)
+        }
+        let lt = three[0], lr = three[1], lsc = three[2]
+        lt.opacity = Float(max(0, min(1, q.op)))
+        up.addSublayer(lt); lt.addSublayer(lr); lr.addSublayer(lsc)
+        if q.img >= 0 && q.img < keys.count, let im = NativeUiPlugin.arts[keys[q.img]] {
+            let il = CALayer(); il.contents = im; il.contentsGravity = .resize
+            il.frame = CGRect(x: q.b.minX * s, y: q.b.minY * s, width: q.b.width * s, height: q.b.height * s)
+            lsc.addSublayer(il)
+        }
+        var kidsL: CALayer = lsc
+        if q.kids, let rd = q.round, rd.count == 3 {
+            let w = CALayer(); w.frame = lsc.bounds
+            let m = CAShapeLayer()
+            m.path = CGPath(ellipseIn: CGRect(x: (rd[0] - rd[2]) * s, y: (rd[1] - rd[2]) * s, width: 2 * rd[2] * s, height: 2 * rd[2] * s), transform: nil)
+            w.mask = m
+            lsc.addSublayer(w); kidsL = w
+        }
+        inner.append(kidsL)
+        let now = CACurrentMediaTime()
+        for (j, l) in q.loops.enumerated() {
+            for t in l.tr {
+                var layer: CALayer = lt, path = "opacity", k: CGFloat = 1, rest: CGFloat = q.op
+                switch t.prop {
+                case StageLiving.X: layer = lt; path = "transform.translation.x"; k = s; rest = 0
+                case StageLiving.Y: layer = lt; path = "transform.translation.y"; k = s; rest = 0
+                case StageLiving.R: layer = lr; path = "transform.rotation.z"; k = .pi / 180; rest = 0
+                case StageLiving.SX: layer = lsc; path = "transform.scale.x"; rest = 1
+                case StageLiving.SY: layer = lsc; path = "transform.scale.y"; rest = 1
+                default: break
+                }
+                // missing ends are the rest value (as StageLiving's `at`); each segment eases by its first key
+                var ts: [CGFloat] = [], vs: [CGFloat] = [], es: [[CGFloat]?] = []
+                if (t.t.first ?? 1) > 0 { ts.append(0); vs.append(rest); es.append(nil) }
+                for i in 0..<t.t.count { ts.append(max(0, min(1, t.t[i]))); vs.append(t.v[i]); es.append(i < t.e.count ? t.e[i] : nil) }
+                if (ts.last ?? 0) < 1 { ts.append(1); vs.append(rest); es.append(nil) }
+                if ts.count < 2 { continue }
+                let a = CAKeyframeAnimation(keyPath: path)
+                a.keyTimes = ts.map { NSNumber(value: Double($0)) }
+                a.values = vs.map { NSNumber(value: Double($0 * k)) }
+                var fns: [CAMediaTimingFunction] = []
+                for i in 0..<(ts.count - 1) {
+                    if let e = es[i], e.count == 4 { fns.append(CAMediaTimingFunction(controlPoints: Float(e[0]), Float(e[1]), Float(e[2]), Float(e[3]))) }
+                    else { fns.append(CAMediaTimingFunction(name: .linear)) }
+                }
+                a.timingFunctions = fns
+                a.duration = Double(l.d) / 1000; a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+                let el = (now - LivingKit.epoch) * 1000 - Double(l.delay)
+                if el >= 0 { a.timeOffset = el.truncatingRemainder(dividingBy: Double(l.d)) / 1000 } else { a.beginTime = now - el / 1000 }
+                layer.add(a, forKey: "lv\(j):\(t.prop)")
+            }
+        }
+    }
+    return root
 }

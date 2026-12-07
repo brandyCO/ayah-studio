@@ -51,11 +51,13 @@ public final class NativeUi {
         Float[] abs; int bg; float[] gp; int[] gc; float ga; float[] r = new float[4]; float bdw; int bdc; float edgeH; int edgeC; float shY, shB; int shC; boolean hasSh, hasBg, hasG, hasBd, hasEdge;
         float op = 1; boolean clip; List<N> kids = new ArrayList<>(); String tap, hold, label, id, anim;
         String s; float z = 15, lh; int wt = 700, c = 0xff1f2a37; char f = 'u', ta = 's'; int ln; float ls; String img, code;
+        /** A living picture (src/native/livingKit.ts): its parts as StageLiving reads them, part `i` drawn from art `lvi[i]`. */
+        String lv; String[] lvi; StageLiving living; Map<Integer, Bitmap> lvImgs;
         StaticLayout text; boolean textRtl;
         N copy() {
             N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.rtl = rtl;
             n.abs = abs; n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC; n.shY = shY; n.shB = shB; n.shC = shC; n.hasSh = hasSh; n.hasBg = hasBg; n.hasG = hasG; n.hasBd = hasBd; n.hasEdge = hasEdge;
-            n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code;
+            n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.living = living; n.lvImgs = lvImgs;
             return n;
         }
     }
@@ -69,6 +71,10 @@ public final class NativeUi {
     private static char ch(JSONObject o, String k, char def) { String v = o.optString(k, ""); return v.isEmpty() ? def : v.charAt(0); }
     private static Float opt(JSONObject o, String k) { return o.has(k) && !o.isNull(k) ? (float) o.optDouble(k) : null; }
     private static String str(JSONObject o, String k) { return o.has(k) && !o.isNull(k) ? o.optString(k) : null; }
+
+    /** Living pictures by their parts (the same picture in a new tree keeps its clock: born at 0, the loops run on the frame clock). */
+    private static final Map<String, StageLiving> LIVINGS = new HashMap<>();
+    private static final Paint LV_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
     static N parse(JSONObject o) {
         N n = new N();
@@ -98,6 +104,18 @@ public final class NativeUi {
         if (o.has("c")) n.c = col(o.optString("c"));
         n.f = ch(o, "f", 'u'); n.ta = ch(o, "ta", 's'); n.ln = o.optInt("ln", 0); n.ls = (float) o.optDouble("ls", 0);
         n.img = str(o, "img"); n.code = str(o, "code");
+        n.lv = str(o, "lv");
+        if (n.lv != null) {
+            JSONArray li = o.optJSONArray("lvi");
+            n.lvi = new String[li != null ? li.length() : 0];
+            for (int i = 0; i < n.lvi.length; i++) n.lvi[i] = li.optString(i);
+            n.living = LIVINGS.get(n.lv);
+            if (n.living == null) {
+                try { n.living = new StageLiving(n.lv, 0); if (LIVINGS.size() > 48) LIVINGS.clear(); LIVINGS.put(n.lv, n.living); }
+                catch (Exception e) { n.lv = null; }
+            }
+            n.lvImgs = new HashMap<>();
+        }
         JSONArray k = o.optJSONArray("kids");
         if (k != null) for (int i = 0; i < k.length(); i++) { JSONObject c = k.optJSONObject(i); if (c != null) n.kids.add(parse(c)); }
         return n;
@@ -332,6 +350,7 @@ public final class NativeUi {
         private void texts(N n, Box b, boolean dir) {
             if (n.rtl != null) dir = n.rtl;
             if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop")) animated = true;
+            if (n.living != null) animated = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
             for (int i = 0; i < n.kids.size(); i++) texts(n.kids.get(i), b.kids.get(i), dir);
@@ -454,6 +473,7 @@ public final class NativeUi {
                 if (down && !n.hasEdge && !n.hasBg && !n.hasG) c.scale(0.96f, 0.96f, x + b.w / 2, y + b.h / 2); // art pressed: a small squeeze
                 float kx = x;
                 if (n.hs) { c.clipRect(x, y - 8, x + b.w, y + b.h + 8); kx += hsShift(n, b); }
+                if (n.living != null) livingAt(c, n, b, x, y);
                 if (b.kids != null) for (int i = 0; i < n.kids.size(); i++) draw(c, n.kids.get(i), b.kids.get(i), kx, y, a);
                 c.restoreToCount(sc);
             } else if (n.t == 'x' && n.text != null) {
@@ -500,6 +520,19 @@ public final class NativeUi {
                 if (bm != null) { paint.setShader(null); paint.setAlpha(Math.round(255 * a)); rf.set(x, y, x + b.w, y + b.h); paint.setFilterBitmap(true); c.drawBitmap(bm, null, rf, paint); paint.setAlpha(255); }
             }
             c.restoreToCount(sc0);
+        }
+
+        /** A living picture in its box (a 200 box, its parts' loops on the frame clock), drawn from the kit's own art. */
+        private void livingAt(Canvas c, N n, Box b, float x, float y) {
+            for (int i = 0; i < n.lvi.length; i++) {
+                if (n.lvImgs.containsKey(i)) continue;
+                Bitmap bm = NativeUiPlugin.arts.get(n.lvi[i]);
+                if (bm != null) n.lvImgs.put(i, bm); else NativeUiPlugin.loadArt(n.lvi[i]);
+            }
+            int s = c.save();
+            c.translate(x, y); c.scale(b.w / 200f, b.h / 200f);
+            try { n.living.draw(c, AnimationUtils.currentAnimationTimeMillis(), n.lvImgs, LV_PAINT); } catch (RuntimeException e) { /* a bad picture: skipped */ }
+            c.restoreToCount(s);
         }
 
         /** The deepest node with a tap under (x, y) CSS px. */
