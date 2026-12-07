@@ -642,6 +642,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "font", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "art", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "kept", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "move", returnType: CAPPluginReturnPromise),
@@ -684,8 +685,46 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         guard let name = call.getString("name"), let b64 = call.getString("data"), let data = Data(base64Encoded: b64) else { call.reject("no font"); return }
         UiFonts.add(name, data); call.resolve()
     }
+    // Pictures kept across app starts (Marwan 2026-12-07, "everything from the phone's memory"): Caches/ui-art, index.txt
+    // holding each key; `kept` loads them back for the same build, language and pixel ratio (`tag`).
+    static let keepQ = DispatchQueue(label: "ui-art")
+    static var artDir: URL { let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("ui-art"); try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); return d }
+    static func name(_ k: String) -> String { var h: UInt64 = 1469598103934665603; for b in k.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }; return String(h, radix: 16) + "-\(k.utf8.count)" }
+    static func keep(_ key: String, _ data: Data) {
+        if key.contains("\n") || key.contains("\t") { return }
+        keepQ.async {
+            let d = artDir, f = d.appendingPathComponent(name(key) + ".png")
+            if FileManager.default.fileExists(atPath: f.path) { return }
+            let size = ((try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: [.fileSizeKey])) ?? []).reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+            if size > 60 << 20 { return }
+            guard (try? data.write(to: f)) != nil else { return }
+            let ix = d.appendingPathComponent("index.txt"), line = Data("\(name(key))\t\(key)\n".utf8)
+            if let h = try? FileHandle(forWritingTo: ix) { h.seekToEndOfFile(); h.write(line); h.closeFile() } else { try? line.write(to: ix) }
+        }
+    }
+    @objc func kept(_ call: CAPPluginCall) {
+        let tag = call.getString("tag") ?? ""
+        NativeUiPlugin.keepQ.async {
+            let d = NativeUiPlugin.artDir, t = d.appendingPathComponent("tag.txt")
+            var got: [(String, CGImage)] = []
+            if ((try? String(contentsOf: t, encoding: .utf8)) ?? "") != tag {
+                for f in (try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
+                try? tag.write(to: t, atomically: true, encoding: .utf8)
+            } else if let ix = try? String(contentsOf: d.appendingPathComponent("index.txt"), encoding: .utf8) {
+                for line in ix.split(separator: "\n") {
+                    let p = line.split(separator: "\t", maxSplits: 1); if p.count < 2 { continue }
+                    if let im = UIImage(contentsOfFile: d.appendingPathComponent(String(p[0]) + ".png").path)?.cgImage { got.append((String(p[1]), im)) }
+                }
+            }
+            DispatchQueue.main.async {
+                for (k, im) in got where NativeUiPlugin.arts[k] == nil { NativeUiPlugin.arts[k] = im }
+                call.resolve(["keys": got.map { $0.0 }])
+            }
+        }
+    }
     @objc func art(_ call: CAPPluginCall) {
         guard let key = call.getString("key"), let b64 = call.getString("png"), let data = Data(base64Encoded: b64), let im = UIImage(data: data)?.cgImage else { call.reject("no art"); return }
+        NativeUiPlugin.keep(key, data)
         DispatchQueue.main.async {
             NativeUiPlugin.arts[key] = im
             for s in self.surfs.values { for v in [s.body, s.top, s.dock] { if let v = v, v.root != nil { v.layNow(v.bounds.width > 0 ? v.bounds.width : s.w) } } }

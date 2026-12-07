@@ -58,7 +58,17 @@ const dropAlive = (key?: string) => {
 let shownTab = '';
 
 /** Builds a tab ahead, hidden, while the app is idle (Me, then Learn), so even its first tap shows a ready screen. */
-async function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks') {
+// A tab being built ahead: its tap waits for that build instead of starting a second one from nothing (Marwan 2026-12-07:
+// the path took 2-4 s when tapped soon after the app opened, while its prebuild was still running).
+const inflight = new Map<string, Promise<void>>();
+function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks'): Promise<void> {
+  const was = inflight.get(key);
+  if (was) return was;
+  const p = prebuildNow(key).finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+async function prebuildNow(key: 'me' | 'goals' | 'learn' | 'ranks') {
   if (alive.has(key) || shownTab === key || kidsOn() || document.hidden) return;
   try { if (key === 'me' && sessionStorage.getItem('meFocus')) return; } catch { /* private window */ }
   const screen = h('div', { class: `screen screen-${key} screen-kept` });
@@ -208,6 +218,12 @@ async function route() {
   if (view === 'reel' || view === 'kids') quietPlayer(view === 'kids');
   for (const [k, v] of alive) if (Date.now() - v.at > KEEP_MS || view === 'kids') dropAlive(k);
   const keepKey = TAB_ROOTS.has(view) && !a ? view : '';
+  const going = keepKey && !alive.has(keepKey) ? inflight.get(keepKey) : undefined;
+  if (going) {
+    await Promise.race([going, new Promise((r) => setTimeout(r, 4000))]);
+    if (id !== routeId) return;
+    if (alive.has(keepKey)) return void route();
+  }
   const back = keepKey ? alive.get(keepKey) : undefined;
   if (back) {
     alive.delete(keepKey);
@@ -459,6 +475,7 @@ later(() => setTimeout(() => {
   whenQuiet(go, 0, 2500);
 }, 1200));
 watchVitals(); // real-use speed (this device only, Device check)
+if (isNative()) void import('./native/nativeUi').then((m) => m.loadKept()); // pictures the phone kept from the last run
 if (isNative()) void import('./appLinks'); // a shared link opened the app: go to its route
 if (isIOS()) void import('./iosHaptics').then((m) => m.installIosHaptics()); // taps felt on the iPhone too
 // Notification taps: one handler, listening before anything else (a tap that started the app goes to the first one).
