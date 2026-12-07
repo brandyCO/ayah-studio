@@ -1,8 +1,8 @@
 // See nbarrace.html.
 export {};
 
-const COST = Number(new URLSearchParams(location.search).get('cost') ?? 300);
-const sim = { busyTill: 0, v: { shown: false, gone: true, y: -999, anim: null as any }, calls: [] as string[] };
+const COST = Number(new URLSearchParams(location.search).get('cost') ?? 300), FONT = Number(new URLSearchParams(location.search).get('font') ?? 0);
+const sim = { inAt: 0, busyTill: 0, v: { shown: false, gone: true, y: -999, anim: null as any }, calls: [] as string[] };
 const now = () => performance.now();
 const yAt = (t: number) => { const a = sim.v.anim; if (!a) return sim.v.y; const k = Math.min(1, Math.max(0, (t - a.t0) / Math.max(1, a.ms))); return a.from + (a.to - a.from) * k; };
 let q = Promise.resolve();
@@ -10,7 +10,8 @@ const ui = (f: () => any, cost = 0) => (q = q.then(async () => { const w = sim.b
 const impl: Record<string, (o: any) => Promise<any>> = {
   show: (o) => ui(() => { sim.calls.push('show'); sim.v.anim = null; sim.v.y = o.y; sim.v.gone = false; return { h: o.h }; }, COST),
   update: (o) => ui(() => { sim.calls.push('update'); return { h: o.h }; }, COST),
-  move: (o) => ui(() => { sim.calls.push('move'); const t = now(); const from = yAt(t); if (!o.ms) { sim.v.anim = null; sim.v.y = o.y; } else sim.v.anim = { t0: t, ms: o.ms, from, to: o.y }; sim.v.y = o.y; }),
+  move: (o) => ui(() => { sim.calls.push('move'); const t = now(); const from = yAt(t); if (!o.ms) { sim.v.anim = null; sim.v.y = o.y; } else sim.v.anim = { t0: t, ms: o.ms, from, to: o.y }; if (o.ms && o.y >= 0) sim.inAt = t; sim.v.y = o.y; }),
+  font: () => new Promise((r) => setTimeout(() => r({}), FONT / 5)),
   hide: (o) => ui(() => { sim.calls.push('hide'); sim.v.gone = true; return { y: 0 }; }),
   gone: (o) => ui(() => { sim.calls.push('gone'); sim.v.gone = true; }),
   addListener: async () => ({ remove() {} }),
