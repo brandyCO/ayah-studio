@@ -18,5 +18,8 @@ export async function maybeLevelUp(xp: number) {
   const sub = band > was ? mt(`lv.b${band}` as MomentKey) : mt('lv.sub');
   if (!myFigureCode() || document.querySelector('.cel')) { toast(`${mt('lv.up')} · ${level}`); return; }
   busy = true;
+  // Never over a tap, a tab switch or a sheet opening (QA gate 2026-12-07): a short wait for a still screen, else a toast.
+  const { whenStill } = await import('../quiet');
+  if (!(await whenStill(1800, 30_000))) { busy = false; toast(`${mt('lv.up')} · ${level}`); return; }
   try { await (await import('./powerUp')).powerUp(level, { custom: { kicker: mt('lv.up'), label: mt('lv.word'), sub, aura: 1 + Math.min(4, band) } }); } finally { busy = false; }
 }

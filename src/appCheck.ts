@@ -4,24 +4,32 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Run = () => unknown;
 
+// The app's week runs Saturday to Friday (weekOf() in data/journey.ts), lettered like Me does (Intl, narrow).
 const week = () => {
   const d = new Date(), out: { day: string; state: string; label: string }[] = [];
-  for (let i = -6; i <= 0; i++) { const x = new Date(d); x.setDate(d.getDate() + i); out.push({ day: x.toISOString().slice(0, 10), state: i === 0 ? 'today' : 'lit', label: 'SSMTWTF'[x.getDay()] }); }
+  const fmt = new Intl.DateTimeFormat(document.documentElement.lang || undefined, { weekday: 'narrow' });
+  const sat = new Date(d); sat.setDate(d.getDate() - ((d.getDay() + 1) % 7));
+  for (let i = 0; i < 7; i++) {
+    const x = new Date(sat); x.setDate(sat.getDate() + i);
+    const k = Math.round((x.getTime() - d.getTime()) / 864e5);
+    out.push({ day: `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`, state: k === 0 ? 'today' : k < 0 ? 'lit' : 'future', label: fmt.format(x) });
+  }
   return out;
 };
+const todayOf = (w: { state: string; day: string }[]) => w.find((x) => x.state === 'today')!.day;
 const cel = (m: any) => import('./ui/celebrate').then((c) => void c.celebrate(m));
 const badge = (i: number) => import('./data/badges').then((b) => b.BADGES[i % b.BADGES.length]);
 
 export const CHECKS: Record<string, Run> = {
   'moment:lantern': () => cel({ kind: 'lantern', title: 'Pages read', sub: '5 of 5 pages', kicker: 'Goal met' }),
   'moment:star': () => cel({ kind: 'star', title: 'Every goal met', sub: 'Alhamdulillah' }),
-  'moment:chest': () => cel({ kind: 'chest', title: 'Your chest', sub: 'Tap to open', loot: [{ kind: 'light', n: 60 }, { kind: 'freeze' }] }),
+  'moment:chest': () => cel({ kind: 'chest', title: 'Your chest', sub: 'Every goal met today', loot: [{ kind: 'light', n: 60 }, { kind: 'freeze' }] }),
   'moment:medal': () => badge(3).then((b) => cel({ kind: 'medal', badge: b })),
   'moment:rosette': () => badge(40).then((b) => cel({ kind: 'rosette', badge: b })),
   'moment:khatm': () => badge(60).then((b) => cel({ kind: 'khatm', badge: b })),
   'moment:flame': () => badge(0).then((b) => cel({ kind: 'flame', badge: b, days: 7 })),
   'moment:hifz': () => cel({ kind: 'hifz', s: 112, step: 2, from: 1, title: 'Al-Ikhlas', sub: 'Gold' }),
-  'moment:streak': () => import('./ui/streakMoment').then((m) => void m.streakMoment(8, week() as any, week()[6].day)),
+  'moment:streak': () => import('./ui/streakMoment').then((m) => void m.streakMoment(8, week() as any, todayOf(week()))),
   'moment:powerup': () => import('./ui/powerUp').then((m) => void m.powerUp(30)),
   'moment:unlock-shop': () => import('./ui/unlock').then((m) => m.playUnlock('shop' as any, () => {}, () => {})),
   'moment:unlock-room': () => import('./ui/unlock').then((m) => m.playUnlock('room' as any, () => {}, () => {})),

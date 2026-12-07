@@ -4,8 +4,10 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
+import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebView;
@@ -209,6 +211,31 @@ public class MomentPlugin extends Plugin {
         JSArray ids = call.getArray("ids");
         try { if (ids != null) for (int i = 0; i < ids.length(); i++) pics.remove(ids.getInt(i)); } catch (Exception ignored) { }
         call.resolve();
+    }
+
+    // Every touch in the app, the phone's own screens, sheets and mushaf too (AppActivity.dispatchTouchEvent): automatic
+    // moments wait until the person has left the screen alone (src/quiet.ts whenStill; their touches never reach the page).
+    private static final long START = SystemClock.uptimeMillis();
+    private static volatile long lastDown = START;
+    private static final long[] downs = new long[8];
+    private static int di;
+    public static void touched(MotionEvent ev) {
+        if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return;
+        long t = SystemClock.uptimeMillis();
+        lastDown = t;
+        synchronized (downs) { downs[di] = t; di = (di + 1) % downs.length; }
+    }
+
+    @PluginMethod
+    public void still(PluginCall call) {
+        long now = SystemClock.uptimeMillis();
+        int n = 0;
+        synchronized (downs) { for (long d : downs) if (d > 0 && now - d < 30000) n++; }
+        JSObject o = new JSObject();
+        o.put("ms", now - lastDown);
+        o.put("n", n);
+        o.put("up", now - START);
+        call.resolve(o);
     }
 
     @PluginMethod

@@ -1,5 +1,6 @@
 import Capacitor
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 import WebKit
 
 /// Reward moments played by the phone (src/native/moment.ts, MomentPlugin.java): the page describes a moment once
@@ -528,6 +529,21 @@ final class MomentView: UIView {
     }
 }
 
+/// Notes every touch in the app (the phone's own screens, sheets and mushaf too) and takes none: automatic moments wait
+/// until the person has left the screen alone (src/quiet.ts whenStill; those touches never reach the page).
+final class TouchNote: UIGestureRecognizer {
+    static let start = CACurrentMediaTime()
+    static var last = start
+    static var downs: [CFTimeInterval] = []
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        let t = CACurrentMediaTime()
+        TouchNote.last = t
+        TouchNote.downs.append(t)
+        if TouchNote.downs.count > 8 { TouchNote.downs.removeFirst() }
+        state = .failed
+    }
+}
+
 @objc(MomentPlugin)
 public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "MomentPlugin"
@@ -539,7 +555,23 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "forget", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stat", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "still", returnType: CAPPluginReturnPromise),
     ]
+    override public func load() {
+        _ = TouchNote.start
+        DispatchQueue.main.async { [weak self] in
+            guard let root = self?.bridge?.viewController?.view else { return }
+            let g = TouchNote(target: nil, action: nil)
+            g.cancelsTouchesInView = false; g.delaysTouchesBegan = false; g.delaysTouchesEnded = false
+            root.addGestureRecognizer(g)
+        }
+    }
+    @objc func still(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let now = CACurrentMediaTime()
+            call.resolve(["ms": Int((now - TouchNote.last) * 1000), "n": TouchNote.downs.filter { now - $0 < 30 }.count, "up": Int((now - TouchNote.start) * 1000)])
+        }
+    }
     private var view: MomentView?
     private var hiddenBar: UIView?
     private var stageZ: CGFloat?

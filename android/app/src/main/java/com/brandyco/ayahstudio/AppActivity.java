@@ -109,6 +109,7 @@ public class AppActivity extends BridgeActivity {
      *  sideways swipe over, the page gets a cancel and nothing more of that finger. */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        MomentPlugin.touched(ev); // automatic moments wait for a still screen (src/quiet.ts)
         if (MushafPlugin.touch(ev, () -> {
             MotionEvent c = MotionEvent.obtain(ev);
             c.setAction(MotionEvent.ACTION_CANCEL);

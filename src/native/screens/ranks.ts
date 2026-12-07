@@ -579,8 +579,11 @@ export function mount(root: HTMLElement): () => void {
   async function moments(s: Status, lg: League) {
     const m = rankMoments(s, lg);
     if (!m.week && !m.passed.length) return;
-    await new Promise((r) => setTimeout(r, 300));
-    if (!root.isConnected || document.querySelector('dialog[open], .cel')) return;
+    // Only while Ranks is on screen and left alone a moment (QA gate 2026-12-07: a league moment over a sheet opening,
+    // or from a Ranks built ahead, swallowing a Learn tap); otherwise it waits for the next open.
+    const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm') || !location.hash.startsWith('#/ranks');
+    const { whenStill } = await import('../../quiet');
+    if (away() || !(await whenStill(1800, 60_000)) || away()) { played = false; return; }
     const { playRankMoments } = await import('../../ui/rankMoment');
     takeRankMoments(s, lg);
     await playRankMoments(m, { s, players: lg.players });
