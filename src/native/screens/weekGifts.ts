@@ -146,12 +146,12 @@ export async function openWeekGiftsNative(_stamp?: number, after?: () => void) {
     return colN({ minH: H, w: W, jc: 'c', al: 'c', p: [sf.t + 12, 12, sf.b + 12, 12], bg: '#d1100a28', tap: card[1].on(() => close()), label: fe('co.close') }, card[0]);
   };
   try {
-    await ui().show({ sid: SID, x: 0, y: 0, w: W, h: H, z: 41, scroll: true, doc: false, bg: '#00000000', body: body(), dpr: dpr(), rtl });
+    // Shown see-through and faded in by the phone: it used to show fully, vanish a frame later and only then fade in
+    // (a visible hitch on opening, Marwan 2026-12-07: "a little bit of lag from the 7 days gifts pop-up").
+    const fade = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    await ui().show({ sid: SID, x: 0, y: 0, w: W, h: H, z: 41, scroll: true, doc: false, bg: '#00000000', body: body(), dpr: dpr(), rtl, op: fade ? 0 : 1 });
     if (closed) return void ui().gone({ sid: SID }).catch(() => {});
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      await ui().move({ sid: SID, op: 0, ms: 0 }).catch(() => {});
-      await ui().move({ sid: SID, op: 1, ms: 200, ease: 'css' }).catch(() => {});
-    }
+    if (fade) await ui().move({ sid: SID, op: 1, ms: 220, ease: 'css' }).catch(() => {});
   } catch { close(); }
 }
 const SID = 'gw-dlg';

@@ -5,5 +5,9 @@
 <body style="background:#e8f6ff"><script type="module">
 await import('./nui-mock.ts');
 (await import('/src/ui/theme.ts')).applyTheme();
-(await import('/src/native/screens/weekGifts.ts')).openWeekGiftsNative();
+const wg = await import('/src/native/screens/weekGifts.ts');
+// ?warm: as the app does while it waits for a quiet moment (ui/weekGifts.ts maybeWeekGifts): pictures drawn ahead.
+if (location.search.includes('warm')) await wg.warmWeekGifts();
+window.__nuiLog = []; window.__t0 = performance.now();
+wg.openWeekGiftsNative();
 </script></body></html>

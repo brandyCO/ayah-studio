@@ -315,6 +315,9 @@ export function maybeWeekGifts(tries = 4) {
     const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul, .gd');
     if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
     shownDay = day;
+    // Its pictures are drawn ahead, one at a time in the wait below, so the pop-up opens with nothing left to draw
+    // (Marwan 2026-12-07: it still lagged a little; drawn on opening they took the page while it faded in).
+    if (hasPlugin('NativeUi')) setTimeout(() => whenQuiet(() => { void import('../native/screens/weekGifts').then((m) => m.warmWeekGifts()); }, 800, 4000), Math.max(0, 5000 - performance.now()));
     // Never while the app is still starting (Marwan 2026-12-02: "immediately after I opened the app … laggy popup"):
     // not before 9 s after the page loaded, so the first page, its neighbours and the start-up work are done; then at a
     // quiet moment (no sheet, moment or touch in the last 1.5 s; src/quiet.ts), at most 8 s later.
