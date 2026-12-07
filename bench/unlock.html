@@ -1,3 +1,7 @@
 <!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>unlock preview</title>
 <link rel="stylesheet" href="/src/styles.css">
-<body><script type="module" src="./unlock.ts"></script></body>
+<body><script type="module">
+// The theme the app applies at start (bench/nmoment.html does the same), so the moments show their real colours.
+(await import('/src/ui/theme.ts')).applyTheme();
+await import('./unlock.ts');
+</script></body>

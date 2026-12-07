@@ -11,6 +11,8 @@ import { registerPlugin } from '@capacitor/core';
 import { hasPlugin } from '../native';
 import { dpr } from './stage';
 import { woff2ToTtf } from './qcfTtf';
+import { resetTokens } from './tokens';
+import { dir } from '../i18n';
 
 export interface Grad { a: number; s: [number, string][] }
 export interface N {
@@ -24,7 +26,9 @@ export interface N {
   kids?: N[];
   tap?: string; hold?: string; label?: string;
   // Text
-  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
+  /** the line height for Arabic text where the CSS says 'normal' (the Arabic face is taller; tokens.ts) */
+  lhA?: number;
+  s?: string; z?: number; wt?: number; c?: string; f?: 'ui' | 'q' | 'a' | 's' | 'r'; lh?: number; ta?: 's' | 'c' | 'e'; ln?: number; ls?: number;
   // Art (`img`: key of a picture sent in `imgs`) / character slot (`code`)
   img?: string; code?: string;
   /** moved sideways after layout (the path's sway; mirrored right to left) */
@@ -32,11 +36,13 @@ export interface N {
   /** width as a share (0–1) of the room it is given (a progress bar's fill) */
   pw?: number;
   /** a gentle loop of its own: `bob` up and down, `pulse` breathing in size */
-  anim?: 'bob' | 'pulse';
+  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star';
   /** right to left for this box's children / this text, whatever the interface language (Arabic words in a row) */
   rtl?: boolean;
   /** a row whose children flow onto more lines (word tiles), each line placed by `jc` */
   wrap?: boolean;
+  /** a row that scrolls sideways (the web's overflow-x: auto): children at their own width, the rest dragged into view (needs an `id` to keep its place) */
+  hs?: boolean;
   /** its place is told back (`laid`): a character or a living picture is put there */
   id?: string;
 }
@@ -44,7 +50,10 @@ export interface N {
 // —— Builders (the screens read like layout code) ——
 export const colN = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'c', ...o, kids: kids.filter(Boolean) as N[] });
 export const row = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'r', al: 'c', ...o, kids: kids.filter(Boolean) as N[] });
-export const txt = (s: string, o: Partial<N> = {}): N => ({ t: 'x', s, z: 15, wt: 700, c: '#ff1f2a37', ...o });
+// The web's body text is the phone's own font (system-ui); headings, buttons, chips and tabs are Nunito, bold. Text
+// whose font is not named takes the system font below weight 700 and Nunito from 700 (cssText names it when it knows).
+export const txt = (s: string, o: Partial<N> = {}): N => ({ t: 'x', s, z: 15, wt: 700, c: '#ff1f2a37', ...o, f: o.f ?? ((o.wt ?? 700) < 700 ? 's' : undefined),
+  ...(o.lhA && /[\u0600-\u06ff]/.test(s) ? { lh: o.lhA } : {}) });
 export const artN = (img: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'i', img, w, h, ...o });
 export const slot = (code: string, w: number, h: number, o: Partial<N> = {}): N => ({ t: 'a', code, w, h, ...o });
 export const gap = (h: number): N => ({ t: 'b', h, kids: [] });
@@ -52,18 +61,66 @@ export const grow = (): N => ({ t: 'b', grow: 1, kids: [] });
 
 // —— Layout (ported to Java / Swift) ——
 export type Measure = (n: N, maxW: number) => { w: number; h: number };
-export interface Box { x: number; y: number; w: number; h: number; kids?: Box[] }
+export interface Box { x: number; y: number; w: number; h: number; kids?: Box[]; /** how far an `hs` row can scroll */ hsMax?: number }
 const P = (n: N) => n.p ?? [0, 0, 0, 0];
 
 /** Lays `n` out in `maxW` (its width when it fills); returns its frame and its children's, each from its parent's top left. */
+/** Kit rule (Marwan 2026-12-02): an icon or a word alone in a sized button, pill or circle sits in its middle, both ways,
+ *  on both phones. Applied to every tree before it is laid out or sent; a box that says where its kid goes keeps that. */
+// The phone reads colours only as #aarrggbb. Anything else (an hsl() or a name from the stylesheet) made a whole screen
+// see-through and its text invisible (Marwan 2026-12-04): every colour of every tree is checked here, once per node.
+const AARRGGBB = /^#[0-9a-f]{8}$/i;
+const fixed = new Map<string, string>();
+export function okColour(c: string): string {
+  if (AARRGGBB.test(c)) return c;
+  let v = fixed.get(c);
+  if (v == null) {
+    v = /^#[0-9a-f]{6}$/i.test(c) ? `#ff${c.slice(1)}` : '';
+    if (!v && typeof document !== 'undefined') {
+      const p = document.createElement('i');
+      p.style.color = c;
+      document.documentElement.append(p);
+      v = hex(getComputedStyle(p).color);
+      p.remove();
+    }
+    if (import.meta.env.DEV && c) console.warn('kit colour not #aarrggbb:', c, '→', v);
+    fixed.set(c, v ||= '#00000000');
+  }
+  return v;
+}
+function okColours(n: N) {
+  if (n.bg != null) n.bg = okColour(n.bg);
+  if (n.c != null) n.c = okColour(n.c);
+  if (n.bd) n.bd = [n.bd[0], okColour(n.bd[1])];
+  if (n.edge) n.edge = [n.edge[0], okColour(n.edge[1])];
+  if (n.sh) n.sh = [n.sh[0], n.sh[1], okColour(n.sh[2])];
+  if (n.g) n.g = { a: n.g.a, s: n.g.s.map(([f, c]) => [f, okColour(c)] as [number, string]) };
+}
+export function centreIcons(n: N | undefined): N | undefined {
+  if (!n || (n as { _c?: 1 })._c) return n;
+  (n as { _c?: 1 })._c = 1;
+  okColours(n);
+  const kids = n.kids ?? [];
+  if (n.t === 'b' && n.w != null && n.h != null && n.jc == null && n.al == null) {
+    const flow = kids.filter((k) => !k.abs);
+    if (flow.length === 1 && (flow[0].t === 'i' || flow[0].t === 'x')) {
+      n.jc = 'c'; n.al = 'c';
+      if (flow[0].t === 'x' && flow[0].ta == null) flow[0].ta = 'c';
+    }
+  }
+  for (const k of kids) centreIcons(k);
+  return n;
+}
+
 export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
+  centreIcons(n);
   if (n.t === 'x') { const s = m(n, n.w ?? maxW); return { x: 0, y: 0, w: n.w ?? s.w, h: n.h ?? s.h }; }
   if (n.t !== 'b') { const w = n.w ?? maxW; return { x: 0, y: 0, w, h: n.h ?? w }; }
   const p = P(n), g = n.gap ?? 0;
   const W = n.w ?? (n.pw != null ? maxW * n.pw : maxW), inner = Math.max(0, W - p[1] - p[3]);
   const flow = (n.kids ?? []).filter((k) => !k.abs);
   const boxes: Box[] = [];
-  let cw = 0, ch = 0;
+  let cw = 0, ch = 0, hsMax = 0;
   if (n.rtl != null) rtl = n.rtl;
   if (n.d === 'r' && n.wrap) {
     // Lines of children at their own size, each line placed by `jc`, items in a line by `al`.
@@ -106,6 +163,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
       x += all[i].w + step;
     });
     cw = n.fit ? total : inner;
+    if (n.hs) hsMax = Math.max(0, total - inner);
     boxes.push(...all);
   } else {
     let y = 0;
@@ -129,10 +187,10 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
   const w = n.w ?? (n.fit ? cw + p[1] + p[3] : W);
   const h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
   // Room a minimum height adds: a column places its children by `jc`, a row by its children's `al` (centred by default).
-  const extra = n.h == null ? h - (ch + p[0] + p[2]) : 0;
+  const extra = h - (ch + p[0] + p[2]); // (a fixed height too: an icon in a round button sits in its middle)
   if (extra > 0.5) boxes.forEach((b, i) => {
     const c = n.d === 'r' ? (flow[i].self ?? n.al ?? 'c') : n.jc;
-    b.y += c === 'c' ? extra / 2 : c === 'e' ? extra : 0;
+    b.y += c === 'c' ? extra / 2 : c === 'e' ? extra : c === 'b' && boxes.length > 1 ? (extra * i) / (boxes.length - 1) : 0;
   });
   // Column children: grown ones take what is left of a fixed height.
   for (const b of boxes) { b.x += p[3]; b.y += p[0]; }
@@ -154,12 +212,12 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
   const out: Box[] = [];
   let fi = 0, oi = 0;
   for (const k of n.kids ?? []) out.push(k.abs ? over[oi++] : boxes[fi++]);
-  return { x: 0, y: 0, w, h, kids: out };
+  return { x: 0, y: 0, w, h, kids: out, ...(hsMax ? { hsMax } : {}) };
 }
 // Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
 
 // —— Mock (benches): the same tree drawn on a canvas, text measured by the canvas ——
-const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : 'Nunito, ArabicUI, sans-serif'}`;
+const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : n.f === 'a' ? 'AmiriQuran' : n.f === 's' ? 'system-ui, ArabicUI, sans-serif' : n.f === 'r' ? "'Noto Serif', Georgia, serif" : 'Nunito, ArabicUI, sans-serif'}`;
 export function canvasMeasure(cx: CanvasRenderingContext2D): Measure {
   return (n, maxW) => {
     cx.font = FONT(n);
@@ -169,7 +227,7 @@ export function canvasMeasure(cx: CanvasRenderingContext2D): Measure {
   };
 }
 function wrap(cx: CanvasRenderingContext2D, s: string, maxW: number, ln: number): string[] {
-  const words = s.split(/(\s+)/);
+  const words = s.split(/([ \t\n\u2002]+)/); // a no-break space joins, as the phones' line breakers keep it
   const out: string[] = [];
   let cur = '';
   for (const w of words) {
@@ -183,16 +241,17 @@ function wrap(cx: CanvasRenderingContext2D, s: string, maxW: number, ln: number)
 const rr = (n: N) => (typeof n.r === 'number' ? [n.r, n.r, n.r, n.r] : n.r ?? [0, 0, 0, 0]);
 const cssCol = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
 function path(cx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number[]) {
-  cx.beginPath(); cx.roundRect(x, y, w, h, r.map((v) => Math.min(v, w / 2, h / 2)));
+  cx.beginPath(); cx.roundRect(x, y, w, h, r.map((v) => Math.max(0, Math.min(v, w / 2, h / 2))));
 }
 export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, y: number, imgs: Map<string, CanvasImageSource>, rtl: boolean) {
+  if (n.rtl != null) rtl = n.rtl;
   x += b.x + (rtl ? -(n.dx ?? 0) : (n.dx ?? 0)); y += b.y;
   cx.save();
   if (n.op != null) cx.globalAlpha *= n.op;
   if (n.t === 'b') {
     const r = rr(n);
     if (n.sh) { cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0]; cx.shadowOffsetX = 10000; path(cx, x - 10000, y, b.w, b.h, r); cx.fillStyle = '#000'; cx.fill(); cx.restore(); } // (only the shadow)
-    if (n.edge) { path(cx, x, y + n.edge[0], b.w, b.h, r); cx.fillStyle = cssCol(n.edge[1]); cx.fill(); }
+    if (n.edge) { cx.save(); path(cx, x, y, b.w, b.h, r); cx.rect(x - 99, y - 99, b.w + 198, b.h + 198); cx.clip('evenodd'); path(cx, x, y + n.edge[0], b.w, b.h, r); cx.fillStyle = cssCol(n.edge[1]); cx.fill(); cx.restore(); } // only below the box, like a CSS shadow (a see-through fill never shows it)
     if (n.bg || n.g) {
       path(cx, x, y, b.w, b.h, r);
       if (n.g) {
@@ -205,6 +264,7 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
     }
     if (n.bd) { path(cx, x + n.bd[0] / 2, y + n.bd[0] / 2, b.w - n.bd[0], b.h - n.bd[0], r); cx.strokeStyle = cssCol(n.bd[1]); cx.lineWidth = n.bd[0]; cx.stroke(); }
     if (n.clip) { path(cx, x, y, b.w, b.h, r); cx.clip(); }
+    if (n.hs) { cx.beginPath(); cx.rect(x, y - 8, b.w, b.h + 16); cx.clip(); }
     (n.kids ?? []).forEach((k, i) => mockDraw(cx, k, b.kids![i], x, y, imgs, rtl));
   } else if (n.t === 'x') {
     cx.font = FONT(n);
@@ -221,6 +281,10 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
       cx.textAlign = 'left';
       cx.direction = 'ltr';
       cx.textBaseline = 'middle';
+      if (n.sh) { // a text halo, as the phones draw it: twice with a soft shadow, then the text
+        cx.save(); cx.shadowColor = cssCol(n.sh[2]); cx.shadowBlur = n.sh[1]; cx.shadowOffsetY = n.sh[0];
+        cx.fillText(l, x + lx, y + i * lh + lh / 2); cx.fillText(l, x + lx, y + i * lh + lh / 2); cx.restore();
+      }
       cx.fillText(l, x + lx, y + i * lh + lh / 2);
     });
   } else if (n.t === 'i') {
@@ -237,6 +301,8 @@ export interface Surface {
   sid: string; x: number; y: number; w: number; h: number; z?: number;
   scroll?: boolean; bg?: string; grad?: SkyGrad;
   top?: N; body: N; dock?: N; dockB?: number;
+  /** opacity on a first show (0: it fades in with a move) */
+  op?: number;
   /** where the body starts scrolled (CSS px) on a first show */
   at?: number;
   /** a scrolling surface over the document (the stage's characters follow its scroll); false for one inside a dialog */
@@ -255,7 +321,7 @@ interface Plugin {
    *  in from the end / start side while the old one leaves (a lesson's next card). */
   update(o: Surface & { slide?: 1 | -1 }): Promise<Laid>;
   /** Slides / fades it (CSS px, ms; spring-like ease). */
-  move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number }): Promise<void>;
+  move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number; ease?: 'css' }): Promise<void>;
   /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */
   hide(o: { sid: string }): Promise<{ y: number }>;
   gone(o: { sid: string }): Promise<void>;
@@ -270,7 +336,21 @@ interface Plugin {
 }
 /** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
 export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
-export const Ui = registerPlugin<Plugin>('NativeUi');
+const rawUi = registerPlugin<Plugin>('NativeUi');
+const centred = <T extends { top?: N; body?: N; dock?: N; bg?: string; grad?: { stops: [number, string][] } }>(o: T): T => {
+  centreIcons(o.top); centreIcons(o.body); centreIcons(o.dock);
+  if (o.bg != null) o.bg = okColour(o.bg);
+  if (o.grad) o.grad = { ...o.grad, stops: o.grad.stops.map(([f, c]) => [f, okColour(c)] as [number, string]) };
+  return o;
+};
+/** The phone's kit; every tree it is sent goes through `centreIcons` first. */
+export const Ui: Plugin = new Proxy(rawUi, {
+  get(t, k) {
+    if (k === 'show') return (o: Parameters<Plugin['show']>[0]) => t.show(centred(o));
+    if (k === 'update') return (o: Parameters<Plugin['update']>[0]) => t.update(centred(o));
+    return (t as unknown as Record<string | symbol, unknown>)[k];
+  },
+});
 export const uiOn = () => hasPlugin('NativeUi') && !(globalThis as { __noNativeUi?: boolean }).__noNativeUi;
 
 /** #rrggbb / rgb() / rgba() → #aarrggbb (transparent for none). */
@@ -305,11 +385,14 @@ export function lookOf(el: Element) {
 const sent = new Set<string>();
 let fontP: Promise<void> | null = null;
 /** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Noto Sans Arabic for Arabic
- *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`). Other scripts fall back to the phone's own. */
+ *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), Amiri Quran for dhikr (`f: 'a'`, the web's .tb-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
   return fontP ??= (async () => {
+    // The page's own Arabic interface face too: line heights the screens read from CSS ('normal' = the font's) are
+    // only right once it is in, so what was measured before is measured again (tokens.ts)
+    if (dir() === 'rtl') await Promise.all(['400 16px ArabicUI', '700 16px ArabicUI'].map((f) => document.fonts.load(f, 'ب'))).then(() => resetTokens()).catch(() => {});
     for (const [name, url] of [['Nunito', 'fonts/Nunito-latin.woff2'], ['ArabicUI', 'fonts/NotoSansArabic-Regular.woff2'],
-      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2']]) {
+      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2'], ['AmiriQuran', 'fonts/AmiriQuran.woff2']]) {
       const ttf = await woff2ToTtf(await (await fetch(url)).arrayBuffer());
       await Ui.font({ name, data: b64(new Uint8Array(ttf)) });
     }
@@ -371,15 +454,19 @@ export const hasArt = (key: string) => sent.has(key);
 
 /** The phone's safe-area insets (status bar, home indicator) in CSS px: shared by every native screen. */
 let safeAt: { t: number; b: number } | null = null;
+if (typeof window !== 'undefined') addEventListener('resize', () => { safeAt = null; });
 export function safe(): { t: number; b: number } {
   if (safeAt) return safeAt;
   const p = document.createElement('div');
   p.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
   document.body.append(p);
   const cs = getComputedStyle(p);
-  safeAt = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+  const got = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0 };
   p.remove();
-  return safeAt;
+  // The iPhone's web view reports its insets only once it is laid out: a 0 read at start stayed for good and every
+  // native top bar sat under the status bar / Dynamic Island (Marwan 2026-12-04). Only a real inset is kept.
+  if (got.t || got.b) safeAt = got;
+  return got;
 }
 
 /**

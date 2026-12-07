@@ -1480,7 +1480,8 @@ function mouth5(mx: number, my: number, m: MouthP, F: string, onDark: string | n
 function look5(f: Fig, xp: Xp | null): { e: EyeP; m: MouthP; nod: number; brow: number } {
   const e: EyeP = {};
   if (f.eyes === 1) { e.pupil = 1.12; e.sparkle = 1; }
-  if (f.eyes === 2) e.lash = true;
+  // Lashes on women and girls only: on a man they read as frowning brows (Marwan 2026-12-05, "why the man has eyelashes").
+  if (f.eyes === 2 && (f.body === WOMAN || f.body === GIRL)) e.lash = true;
   if (f.eyes === 3) e.lid = .18;
   if (f.eyes === 4) e.pupil = .82;
   if (f.age === 1) e.lid = (e.lid || 0) + .12;

@@ -18,6 +18,7 @@ import { h, haptic } from './dom';
 import { DEFAULT, encode, normalize, parse } from './figure';
 import { icon } from './icons';
 import { sfx } from './sfx';
+import { kitOn } from '../native';
 
 type Screen = 'what' | 'time' | 'size' | 'done';
 type K = 'amma' | 'surah' | 'juz' | 'all';
@@ -29,6 +30,7 @@ const KIND_BG: Record<K, string> = { amma: '#12a594', surah: '#4caf2a', juz: '#6
 
 export async function openHifzFlow(first = false) {
   if (document.querySelector('dialog.ob')) return;
+  if (kitOn()) { await openHifzFlowNative(first); return; }
   const [meta, juzOf] = await Promise.all([loadMeta(), surahJuz()]);
   let start: Start = pathStart(), whole = hifzWhole(), chunk: ChunkSize = pathChunk();
   let mins = hifzMinutes() || 10;
@@ -182,4 +184,70 @@ export async function openHifzFlow(first = false) {
   d.showModal();
   coverWhileOpen(d);
   draw(1);
+}
+
+/** The same three questions on the phone (Marwan 2026-12-05): the onboarding's own native screen (one character that
+ *  glides, answers sliding), driven by the hifz goal's state, never by this page. */
+async function openHifzFlowNative(first: boolean) {
+  const [{ hifzGoalModel }, ob] = await Promise.all([import('./hifzToday'), import('../native/screens/onboard')]);
+  const m = await hifzGoalModel();
+  const code = myFigureCode() ?? encode(normalize({ ...DEFAULT, face: 0 }));
+  const argb = (c: string) => `#ff${c.slice(1)}`;
+  let i = 0;
+  const d = h('dialog', { class: 'ob hgf nui-own', 'aria-label': lt('learn.hg.title') }) as HTMLDialogElement;
+  let done = false;
+  const finish = (saved: boolean) => {
+    if (done) return;
+    done = true;
+    if (saved) m.save(); else markHifzAsked();
+    scr.gone();
+    if (d.open) d.close();
+  };
+  const view = (): import('../native/screens/onboard').ObView => {
+    const s = SCREENS[i];
+    const v = { s, i, n: SCREENS.length, back: i > 0, skip: s !== 'done', line: '', opts: [] as import('../native/screens/onboard').ObOpt[],
+      go: s === 'done' ? lt('learn.hg.save') : fe('why.go'), goOff: false, ask: s !== 'done', hint: undefined as string | undefined };
+    if (s === 'what') {
+      v.line = first ? `${lt('learn.hg.what')} ${lt('learn.hg.firstSub')}` : lt('learn.hg.what');
+      v.opts = m.kinds.map(([k, title, sub]) => {
+        const on = m.kind() === k;
+        return { id: `k:${k}`, title, sub: on && (k === 'surah' || k === 'juz') ? `${m.whichLabel()} ▾` : sub, ic: KIND_IC[k], hue: argb(KIND_BG[k]), on };
+      });
+    } else if (s === 'time') {
+      v.line = lt('learn.hg.time'); v.hint = m.promise();
+      v.opts = m.minutes.map(([n, label]) => ({ id: `m:${n}`, title: label, sub: m.dateFor(n), num: String(n), hue: '#ff4caf2a', on: n === m.mins() }));
+    } else if (s === 'size') {
+      v.line = lt('learn.chunkTitle');
+      v.opts = m.chunks.map(([c, label]) => ({ id: `c:${c}`, title: label, num: c === 'half' ? '½' : c === 'page' ? undefined : String(c), ic: c === 'page' ? 'book' : undefined, hue: '#ff6c5ce7', on: c === m.chunk() }));
+    } else v.line = m.promise();
+    return v;
+  };
+  const repaint = () => scr.paint();
+  const pick = (id: string) => {
+    const [k, val] = id.split(':');
+    if (k === 'k') {
+      const kk = val as K;
+      m.pick(kk);
+      if (kk === 'surah' || kk === 'juz') ob.openWhich(m, kk, repaint);
+    } else if (k === 'm') m.setMins(Number(val));
+    else if (k === 'c') m.setChunk((val === 'half' || val === 'page' ? val : Number(val)) as ChunkSize);
+    sfx.pop(1);
+    scr.actor('ob')?.hop(0.3);
+    repaint();
+  };
+  d.addEventListener('cancel', (e) => { e.preventDefault(); if (i) { i--; repaint(); } else finish(false); });
+  d.addEventListener('close', () => { if (!done) finish(false); d.remove(); });
+  window.addEventListener('hashchange', () => finish(false), { once: true });
+  document.body.append(d);
+  d.showModal();
+  coverWhileOpen(d);
+  const scr = ob.mountOnboard(d, {
+    code, view, pick,
+    next: () => { sfx.tick(); if (SCREENS[i] === 'done') { haptic(20); finish(true); return; } i++; repaint(); },
+    back: () => { if (i) { i--; repaint(); } },
+    skip: () => finish(false),
+    gifts: () => {},
+    cue: (s, a) => { if (s === 'done') { a.cheer(2200); sfx.shimmer(); } else if (s === 'what') a.wave(1800); else a.think(); },
+    hifzChanged: repaint,
+  });
 }

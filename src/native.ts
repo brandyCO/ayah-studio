@@ -185,12 +185,17 @@ export function exportGuard(title: string, cancel: string, onCancel: () => void)
 
 /** Our native media service (android/…/PlaybackService.java): keeps the Listen player alive in the background. */
 interface PlaybackServicePlugin {
-  show(o: { title: string; text: string; playing: boolean; labels: string[]; channel: string }): Promise<void>;
+  show(o: { title: string; text: string; playing: boolean; labels: string[]; channel: string; album?: string;
+    art?: string; pos?: number; dur?: number; rate?: number }): Promise<void>;
   hide(): Promise<void>;
-  addListener(event: 'button', fn: (e: { b: 'prev' | 'toggle' | 'next' | 'stop' }) => void): Promise<{ remove(): Promise<void> }>;
+  addListener(event: 'button', fn: (e: { b: MediaButton; ms?: number }) => void): Promise<{ remove(): Promise<void> }>;
 }
 const PlaybackService = registerPlugin<PlaybackServicePlugin>('PlaybackService');
 let playbackListener: Promise<unknown> | null = null;
+export type MediaButton = 'prev' | 'toggle' | 'play' | 'pause' | 'next' | 'stop' | 'seek';
+/** The media card's extras: the cover (a PNG data URL, sent only when it changed), where it is and how long (ms). */
+export interface MediaCard { album?: string; art?: string; pos?: number; dur?: number; rate?: number }
+let artSent = '';
 
 /**
  * Android app: while the Listen player is open, a media notification (previous / play-pause / next / stop)
@@ -198,18 +203,23 @@ let playbackListener: Promise<unknown> | null = null;
  * `show` again updates it; `hide` ends it. Elsewhere (web) it does nothing.
  */
 export const listenGuard = {
-  show(title: string, text: string, playing: boolean, labels: string[], onButton: (b: 'prev' | 'toggle' | 'next' | 'stop') => void) {
+  show(title: string, text: string, playing: boolean, labels: string[], onButton: (b: MediaButton, ms?: number) => void, card: MediaCard = {}) {
     // iPhone: the recitation keeps playing by itself (background audio, AppDelegate.swift) with the page's
     // Media Session on the lock screen, so there is no service to start.
     if (!hasPlugin('PlaybackService')) return;
-    playbackListener ??= PlaybackService.addListener('button', (e) => listenGuard.onButton?.(e.b)).catch(() => null);
+    playbackListener ??= PlaybackService.addListener('button', (e) => listenGuard.onButton?.(e.b, e.ms)).catch(() => null);
     listenGuard.onButton = onButton;
-    void PlaybackService.show({ title, text, playing, labels, channel: t('notif.listenChannel') }).catch(() => {});
+    const { art, ...rest } = card;
+    const newArt = art && art !== artSent ? art.replace(/^data:image\/\w+;base64,/, '') : undefined;
+    if (art) artSent = art;
+    void PlaybackService.show({ title, text, playing, labels, channel: t('notif.listenChannel'), ...rest, ...(newArt ? { art: newArt } : {}) })
+      .catch(() => { if (newArt) artSent = ''; });
   },
   hide() {
     if (!hasPlugin('PlaybackService')) return;
     listenGuard.onButton = null;
+    artSent = ''; // a new service starts without a cover
     void PlaybackService.hide().catch(() => {});
   },
-  onButton: null as ((b: 'prev' | 'toggle' | 'next' | 'stop') => void) | null,
+  onButton: null as ((b: MediaButton, ms?: number) => void) | null,
 };

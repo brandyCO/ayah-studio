@@ -2,8 +2,9 @@
 // from the figure's parts. The user's character large on top (stood by the Stage, so it lives and breathes), Face on /
 // off, the part tabs, tiles drawn with each part on (made from the figure's own drawing, a few at a time), colour
 // swatches, the wardrobe of earned pieces, personalities, Surprise me and Wear it. Light parts are bought on Wear it.
-import { colN, row, type N } from '../nativeUi';
-import { surface, drawn, img, tx, chip, alpha, type Taps, type Look } from './base';
+import { art, colN, row, type N } from '../nativeUi';
+import { coverBelow, surface, img, tx, iconArt, mix, type Taps, type Look } from './base';
+import { cssBox, cssText } from '../tokens';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { t as tt } from '../../i18n';
 import { bt, type BadgeKey } from '../../i18n/badges';
@@ -17,6 +18,15 @@ import { PERSONAS, persona, setPersona } from '../../data/persona';
 import { haptic, toast } from '../../ui/dom';
 
 const RAR: Record<string, string> = { cute: '#ffff7eb6', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', mythic: '#ffe0458f' };
+// The web's `dialog.fb` colours: a dark room of its own whatever the theme.
+const BG = '#ff0e1420', CARD = '#ff172033', CARD2 = '#ff1d2940', EDGE = '#ff0a0f19', FG = '#ffeef2fa', MUTED = '#ff9aa6bd', GOLD = '#ffffc533', GOLDE = '#ffb8860b';
+const RAR2: Record<string, string> = { cute: '#ffc25a86', rare: '#ff2a6cc4', epic: '#ff6d3fd0', legendary: '#ffc4860f', mythic: '#ff8a3fd6' };
+/** `.fb .chip` / `.chip.on`: dark chips, the one picked gold with its edge. */
+const fbChip = (tp: Taps, label: string, tap: () => void, on: boolean, pre: string | null = null): N => {
+  return colN({ p: [8, 13, 8, 13], r: 99, fit: true, minH: 36, al: 'c', jc: 'c', bg: on ? GOLD : CARD2, edge: [3, on ? GOLDE : EDGE], tap: tp.on(tap), label },
+    row({ gap: 6, al: 'c', fit: true }, pre ? img(pre, 18) : null, tx(label, cssText('button.chip').z ?? 14, on ? '#ff2a1c00' : FG, { wt: 800 })));
+};
+const alpha8 = (c: string, a: number) => `#${Math.round(a * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
 const argb = (c: string) => (c.startsWith('#') && c.length === 7 ? `#ff${c.slice(1)}` : c);
 
 export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () => void, first: Tab = 'body') {
@@ -34,28 +44,33 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     const have = pics.get(k);
     if (have !== undefined) return have;
     if (!queue.some((q) => q[0] === k)) queue.push([k, markup(), w, h]);
-    void drain();
+    queueMicrotask(drain);
     return '';
   };
-  async function drain() {
-    if (making) return;
-    making = true;
-    let n = 0;
-    while (queue.length) {
+  // Each tile's drawing goes straight onto a canvas (no whole-box picture), three at a time; one that failed is asked again.
+  const svgEl = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as SVGSVGElement; };
+  const tries = new Map<string, number>();
+  let running = 0, dirty = 0;
+  function drain() {
+    while (running < 3 && queue.length) {
       const [k, html, w, h] = queue.shift()!;
-      pics.set(k, await drawn(k, () => {
-        const e = document.createElement('span');
-        e.style.cssText = `display:flex;align-items:flex-end;justify-content:center;width:${w}px;height:${h}px;overflow:hidden`;
-        e.innerHTML = html;
-        const sv = e.firstElementChild as SVGElement | null;
-        sv?.setAttribute('width', String(w)); sv?.setAttribute('height', String(h));
-        return e;
-      }, w, h).catch(() => ''));
-      if (++n % 8 === 0) scr.paint();
+      running++;
+      void art(k, svgEl(html), w, h, '#ff000000').catch(() => '').then((got) => {
+        if (got) pics.set(k, got);
+        else { const n = (tries.get(k) ?? 0) + 1; tries.set(k, n); if (n >= 3) pics.set(k, ''); }
+        running--;
+        if (++dirty % 6 === 0 || (!queue.length && !running)) scr.paint();
+        drain();
+      });
     }
-    making = false;
-    scr.paint();
   }
+  /** The big character: the look exactly as it will be worn (pet, mount and the personality's own move included), drawn
+   *  at once. A live Stage actor had to be rebuilt for every pick (seconds on a slow phone, the old one left behind). */
+  let lastPrev = '';
+  const preview = (g: Fig, pose: NonNullable<Parameters<typeof figureSvg>[1]>['pose'], w: number, h: number) => {
+    const k = `fb:prev:${encode(g)}:${pose ?? ''}:${w}x${h}`;
+    return art(k, svgEl(figureSvg(g, { still: true, ride: true, ...(pose !== undefined ? { pose } : {}) })), w, h, '#ff000000').catch(() => '');
+  };
 
   const cost = () => Object.entries(PRICE).filter(([k]) => { const [sl, v] = k.split(':'); return f[sl as Slot] === Number(v) && !owned(sl as Slot, Number(v)); }).reduce((a, [, p]) => a + p, 0);
   const prizeOn = () => key('outfit', f.outfit) === PRIZE;
@@ -72,13 +87,14 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
   const host = document.createElement('div');
   host.className = 'screen nui-host';
   document.body.append(host);
+  const uncover = coverBelow();
   let open = true;
   const shut = () => {
     if (!open) return;
     open = false;
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', shut);
-    scr.gone(); host.remove();
+    scr.gone(); host.remove(); uncover();
   };
   history.pushState({ ...(history.state ?? {}), builder: 1 }, '');
   const onPop = () => { if (!history.state?.builder) shut(); };
@@ -100,33 +116,37 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     const name = slot === 'bg' ? (v >= 8 ? label(slot, v) : rt('fb.tab.bg')) : slot === 'pose' ? poseLabel(f, v) : label(slot, v);
     const rc = pc ? RAR[pc.r] ?? L.line : L.line;
     const yr = !locked && pc && years[key(slot, v)] && SEASON_NAME[pc.how] ? `${bt(`ic.${SEASON_NAME[pc.how]}` as BadgeKey)} ${years[key(slot, v)]}` : '';
-    return colN({ grow: 1, al: 'c', gap: 3, p: [6, 4, 8, 4], r: 16, bg: on ? alpha(L.accent, 0.12) : L.card, bd: [on ? 2.5 : 1.5, on ? L.accent : pc ? rc : L.line], edge: [3, L.line],
+    // `.fb-tile`: a dark card with its edge, rarity-tinted when it is a piece; the one worn ringed in gold.
+    const top0 = pc ? mix(rc, CARD2, 0.22) : CARD2;
+    return colN({ grow: 1, al: 'c', gap: 4, p: [8, 6, 8, 6], r: 18, bg: CARD, g: { a: 180, s: [[0, top0], [1, CARD]] }, edge: [4, pc ? mix(RAR2[pc.r] ?? EDGE, EDGE, 0.55) : EDGE],
+      bd: on ? [3, GOLD] : pc ? [2, alpha8(rc, 0.45)] : undefined, op: 1,
       tap: tp.on(() => { set(slot, v); if (locked && piece(slot, v)) toast(rt('fb.tryOn', { how })); }), label: name },
-      pc ? row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc }, tx(rt(`fb.r.${pc.r}` as RankKey).toUpperCase(), 9, '#ffffffff', { wt: 900 })) : null,
-      colN({ w: 72, h: 76, op: locked ? 0.6 : 1 }, img(k, 72, 76)),
-      tx(name, 11.5, L.text, { wt: 800, ta: 'c', ln: 2 }),
-      locked && piece(slot, v) ? tx(how, 10, L.muted, { wt: 700, ta: 'c', ln: 2 }) : null,
-      yr ? tx(yr, 10, '#ffb8860b', { wt: 800, ta: 'c' }) : null,
-      price && !owned(slot, v) ? tx(`✦ ${price}`, 11.5, L.text, { wt: 900 }) : null,
-      key(slot, v) === PRIZE ? tx('🏆 #1', 11.5, '#ffb8860b', { wt: 900 }) : null);
+      pc ? row({ abs: [5, null, null, 5], p: [1, 7, 1, 7], r: 99, fit: true, bg: rc, edge: [2, RAR2[pc.r] ?? EDGE] }, tx(rt(`fb.r.${pc.r}` as RankKey), 10, '#ff1d1230', { wt: 900 })) : null,
+      price && !owned(slot, v) ? row({ abs: [4, 4, null, null], p: [1, 6, 1, 6], r: 99, fit: true, bg: GOLD }, tx(String(price), 11, '#ff2a1c00', { wt: 900 })) : null,
+      key(slot, v) === PRIZE ? row({ abs: [4, 4, null, null], p: [1, 6, 1, 6], r: 99, fit: true, bg: '#fff2c14e' }, tx('🏆', 11, '#ff2a1c00', { wt: 900 })) : null,
+      colN({ w: 72, h: 76, op: locked ? (pc ? 0.88 : 0.55) : 1 }, img(k, 72, 76)),
+      tx(name, 13, on ? FG : MUTED, { wt: 800, ta: 'c', ln: 2, lh: 15.6 }),
+      locked && piece(slot, v) ? tx(how, 10.5, pc ? rc : MUTED, { wt: 800, ta: 'c', ln: 2 }) : null,
+      yr ? row({ p: [1, 6, 1, 6], r: 6, fit: true, bg: '#fffff3cf', bd: [1.5, '#ffe0b44a'] }, tx(yr, 10.5, '#ff8a6414', { wt: 900 })) : null);
   };
-  const grid = (cells: N[]) => {
+  const grid = (cells: N[], cols = 3) => {
     const rows: N[] = [];
-    for (let i = 0; i < cells.length; i += 4) {
-      const part = cells.slice(i, i + 4);
-      while (part.length < 4) part.push(colN({ grow: 1 }));
-      rows.push(row({ gap: 8, al: 'x', k: `g${i}` }, ...part));
+    for (let i = 0; i < cells.length; i += cols) {
+      const part = cells.slice(i, i + cols);
+      while (part.length < cols) part.push(colN({ grow: 1 }));
+      rows.push(row({ gap: 10, al: 'x', k: `g${i}` }, ...part));
     }
-    return colN({ gap: 8 }, ...rows);
+    return colN({ gap: 10 }, ...rows);
   };
-  const swatches = (tp: Taps, L: Look, slot: 'skin' | 'hairC' | 'headC' | 'outC' | 'bg') => row({ wrap: true, gap: 8, jc: 'c' },
+  const swatches = (tp: Taps, _L: Look, slot: 'skin' | 'hairC' | 'headC' | 'outC' | 'bg') => row({ wrap: true, gap: 10 },
     ...options(slot, f).filter((v) => !piece(slot, v) || owned(slot, v)).map((v) => {
       const [a, b] = SWATCH[slot][v];
       const price = PRICE[key(slot, v)];
       const on = f[slot] === v;
-      return colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', g: { a: 160, s: [[0, argb(a)], [1, argb(b)]] }, bg: argb(a), bd: [on ? 3 : 1.5, on ? L.accent : L.line],
-        tap: tp.on(() => set(slot, v)), label: `${rt('fb.colour')} ${v + 1}` },
-        price && !owned(slot, v) ? tx(`✦${price}`, 9.5, '#ffffffff', { wt: 900 }) : null);
+      // `.fb-sw`: two colours split on the diagonal, gold ring when picked, the price as a gold pill.
+      return colN({ w: on ? 54 : 44, h: on ? 54 : 44, r: 27, p: on ? [2, 2, 2, 2] : [0, 0, 0, 0], bd: on ? [3, GOLD] : undefined, al: 'c', jc: 'c', tap: tp.on(() => set(slot, v)), label: `${rt('fb.colour')} ${v + 1}` },
+        colN({ w: 44, h: 44, r: 22, edge: [3, EDGE], bd: [2, '#1fffffff'], g: { a: 135, s: [[0, argb(a)], [0.55, argb(a)], [0.56, argb(b)], [1, argb(b)]] }, bg: argb(a) }),
+        price && !owned(slot, v) ? row({ abs: [-6, -10, null, null], p: [1, 6, 1, 6], r: 99, fit: true, bg: GOLD }, tx(String(price), 11, '#ff2a1c00', { wt: 900 })) : null);
     }));
 
   let rolling = false;
@@ -163,53 +183,65 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
 
   const scr = surface('builder', host, async (tp, L) => {
     if (!visible(tab)) tab = 'body';
+    const diceK = await iconArt('dice', 18, FG);
     const code = encode(f);
     const bg = SWATCH.bg[f.bg];
     const c = cost(), un = unearned();
     const wearLabel = prizeOn() && !champion ? rt('fb.prize') : un ? rt('fb.earn') : c ? rt('fb.buy', { n: c }) : rt('fb.wear');
     const can = !(prizeOn() && !champion) && !un;
-    const top = colN({ bg: L.bg, gap: 8, p: [8, 12, 8, 12] },
-      row({ gap: 8 },
-        colN({ w: 42, h: 42, r: 21, al: 'c', jc: 'c', tap: tp.on(close), label: tt('common.close') }, tx('✕', 20, L.text, { wt: 900 })),
-        tx(rt('fb.title'), 20, L.text, { wt: 900, grow: 1, ta: 'c' }),
-        row({ p: [6, 12, 6, 12], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line] }, tx(`✦ ${wallet().toLocaleString()}`, 14, L.text, { wt: 900 }))),
-      colN({ h: 180, r: 24, al: 'c', jc: 'e', g: { a: 180, s: [[0, argb(bg[0])], [1, argb(bg[1])]] }, bg: argb(bg[0]), clip: true },
-        tp.actor('fb-me', code, 138, 180)));
+    const stH = Math.min(Math.round(innerHeight * 0.36), 300);
+    const pw = Math.min(innerWidth - 40, Math.round((stH - 10) * 0.77 * (f.pose === 1 ? 1.35 : 1)));
+    const prevK = await preview(f, tab === 'persona' ? SIGN[persona()] : undefined, pw, stH - 10);
+    const top = colN({ bg: BG, gap: 0, p: [0, 0, 0, 0] },
+      row({ gap: 8, p: [8, 12, 8, 12] },
+        colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', tap: tp.on(close), label: tt('common.close') }, tx('✕', 20, FG, { wt: 400 })),
+        tx(rt('fb.title'), 19, FG, { wt: 900, grow: 1 }),
+        row({ p: [6, 12, 6, 12], r: 99, fit: true, bg: '#1fffc533' }, tx(`✦ ${wallet().toLocaleString()}`, 15, GOLD, { wt: 900 }))),
+      // `.fb-stage`: the character on its background, a radial light from the top left, a dark edge under it.
+      colN({ p: [0, 16, 6, 16] }, colN({ h: stH, r: 26, al: 'c', jc: 'e', g: { a: 160, s: [[0, argb(bg[0])], [1, argb(bg[1])]] }, bg: argb(bg[0]), edge: [6, EDGE], clip: true } as Partial<N>,
+        colN({ abs: [null, 0, 0, 0], h: 6, bg: '#2e000000' }),
+        // Each new look lands with a hop (squash, jump, wobble from the feet) and a pop (Marwan 2026-12-05: try-ons
+        // like Duolingo, not a colour swap).
+        prevK ? colN({ k: `try:${prevK}`, anim: 'tryon', w: pw, h: stH - 10 }, img(prevK, pw, stH - 10, { anim: 'bob' })) : colN({ w: pw, h: stH - 10 }))));
+    if (prevK && lastPrev && prevK !== lastPrev) void import('../../ui/sfx').then((m) => m.sfx.pop());
+    if (prevK) lastPrev = prevK;
     const kids: N[] = [
-      row({ gap: 6, jc: 'c' }, ...[0, 2].map((v) => chip(L, rt(v === 0 ? 'fb.faceOn' : 'fb.faceOff'), tp.on(() => {
+      row({ gap: 8, jc: 'c', p: [12, 0, 0, 0] }, ...[0, 2].map((v) => fbChip(tp, rt(v === 0 ? 'fb.faceOn' : 'fb.faceOff'), () => {
         if (f.face === v) return; f = { ...f, face: v }; if (v === 0) tab = 'eyes'; haptic(6); scr.paint();
-      }), f.face === v))),
-      row({ wrap: true, gap: 6 }, ...TABS.filter(visible).map((x) => row({ p: [5, 11, 5, 11], r: 99, fit: true, bg: x === tab ? L.accent : L.soft, bd: [1.5, x === tab ? L.accent : L.line],
-        tap: tp.on(() => { if (tab === x) return; tab = x; haptic(4); scr.paint(); }), label: rt(`fb.tab.${x}` as RankKey) },
-        tx(rt(`fb.tab.${x}` as RankKey), 12.5, x === tab ? L.ink : L.text, { wt: 900 }))))];
+      }, f.face === v))),
+      // `.fb-tabs`: one row scrolling sideways.
+      row({ id: 'hs:fb-tabs', hs: true, gap: 6, p: [12, 0, 6, 0] } as Partial<N>, ...TABS.filter(visible).map((x) => fbChip(tp, rt(`fb.tab.${x}` as RankKey), () => {
+        if (tab === x) return; tab = x; haptic(4); scr.paint();
+      }, x === tab)))];
     if (tab === 'wardrobe') {
       const all = Object.entries(WARDROBE).map(([k, p]) => { const [sl, v] = k.split(':'); return { slot: sl as Slot, v: Number(v), p }; })
         .filter((x) => options(x.slot, f).includes(x.v))
         .sort((a, b) => RARITY.indexOf(a.p.r) - RARITY.indexOf(b.p.r) || Number(owned(b.slot, b.v)) - Number(owned(a.slot, a.v)));
-      kids.push(tx(rt('fb.wardrobeSub'), 13, L.muted), grid(all.map((x) => tile(tp, L, x.slot, x.v))));
+      kids.push(tx(rt('fb.wardrobeSub'), 14, MUTED, { wt: 400 }), grid(all.map((x) => tile(tp, L, x.slot, x.v))));
     } else if (tab === 'persona') {
       const mine = persona();
-      kids.push(tx(rt('fb.personaNote'), 13, L.muted), grid(PERSONAS.map((p) => {
+      kids.push(tx(rt('fb.personaNote'), 14, MUTED, { wt: 400 }), grid(PERSONAS.map((p) => {
         const k = pic(`fb:p:${p}:${code}`, () => figureSvg(f, { still: true, pose: SIGN[p] }), 72, 76);
-        return colN({ grow: 1, al: 'c', gap: 3, p: [6, 4, 8, 4], r: 16, bg: p === mine ? alpha(L.accent, 0.12) : L.card, bd: [p === mine ? 2.5 : 1.5, p === mine ? L.accent : L.line], edge: [3, L.line],
-          tap: tp.on(() => { setPersona(p); haptic(); scr.paint(); }), label: rt(`fb.persona.${p}` as RankKey) },
+        return colN({ grow: 1, al: 'c', gap: 4, p: [8, 6, 8, 6], r: 18, bg: CARD, g: { a: 180, s: [[0, CARD2], [1, CARD]] }, edge: [4, EDGE], bd: p === mine ? [3, GOLD] : undefined,
+          tap: tp.on(() => { setPersona(p); try { sessionStorage.setItem('personaShow', p); } catch { /* ignore */ } haptic(); scr.paint(); }), label: rt(`fb.persona.${p}` as RankKey) },
           img(k, 72, 76) ?? colN({ w: 72, h: 76 }),
-          tx(rt(`fb.persona.${p}` as RankKey), 12, L.text, { wt: 900, ta: 'c' }),
-          tx(rt(`fb.personaHow.${p}` as RankKey), 10.5, L.muted, { ta: 'c', ln: 3 }));
-      })));
+          tx(rt(`fb.persona.${p}` as RankKey), 13, p === mine ? FG : MUTED, { wt: 800, ta: 'c' }),
+          tx(rt(`fb.personaHow.${p}` as RankKey), 12, MUTED, { wt: 700, ta: 'c', ln: 3 }));
+      }), 2));
     } else if (tab === 'skin' || tab === 'bg') kids.push(swatches(tp, L, tab));
     else {
       const col = COLOUR[tab];
       if (col && (tab !== 'head' || (f.head !== 0 && f.head < 8)) && (tab !== 'beard' || f.beard !== 0)) kids.push(swatches(tp, L, col));
       kids.push(grid(options(tab, f).filter((v) => !piece(tab as Slot, v) || owned(tab as Slot, v)).map((v) => tile(tp, L, tab as Slot, v))));
-      if (tab === 'hold' && f.hold === 3) kids.push(tx(rt('fb.standNote'), 13, L.muted));
+      if (tab === 'hold' && f.hold === 3) kids.push(tx(rt('fb.standNote'), 14, MUTED, { wt: 400 }));
     }
     if (s.figure) kids.push(colN({ self: 'c', p: [10, 0, 0, 0], tap: tp.on(async () => { try { await setFigure(null); close(); done(); } catch (e) { toast((e as Error).message); } }) },
-      tx(rt('fb.classic'), 13, L.muted, { wt: 800 })));
-    const dock = row({ gap: 10, p: [10, 14, 14, 14], bg: L.bg },
-      chip(L, `🎲 ${rt('fb.random')}`, tp.on(surprise)),
-      row({ grow: 1, h: 50, r: 16, jc: 'c', al: 'c', bg: can ? '#ff4caf2a' : L.soft, edge: [4, can ? '#ff3a8a20' : L.line], op: can ? 1 : 0.6, tap: tp.on(() => void wear()), label: wearLabel },
-        tx(wearLabel, 16, can ? '#ffffffff' : L.text, { wt: 900 })));
-    return { top, body: colN({ p: [6, 12, 20, 12], gap: 12 }, ...kids), dock };
+      tx(rt('fb.classic'), 13, MUTED, { wt: 400 })));
+    const bB = cssBox('button:primary brand-btn'), bT = cssText('button:primary brand-btn');
+    const dock = row({ gap: 10, p: [8, 16, 12, 16], bg: BG },
+      fbChip(tp, rt('fb.random'), surprise, false, diceK),
+      colN({ grow: 1, minH: 48, p: [10, 14, 10, 14], r: 16, jc: 'c', al: 'c', ...bB, op: can ? 1 : 0.6, tap: tp.on(() => void wear()), label: wearLabel },
+        tx(wearLabel, bT.z ?? 16, bT.c ?? '#ffffffff', { wt: 900, f: bT.f })));
+    return { top, body: colN({ p: [0, 16, 12, 16], gap: 12 }, ...kids), dock, bg: BG };
   }, ['theme-changed']);
 }

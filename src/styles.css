@@ -1963,6 +1963,15 @@ html[data-script="malayalam"] body { line-height: 1.6; }
 .mushaf-bar .today-item { background: #ffffff26; color: #fff; }
 .mushaf-bar .today-actions .chip { background: #fff; color: #0b6f63; --edge: #0b6f6355; } /* white text on white chips made them blank */
 @media (prefers-color-scheme: dark) { .mushaf-bar { --tb: #0b6f63; } }
+.mb-main { flex-basis: 100%; display: flex; gap: 10px; margin-top: 4px; }
+.mb-big { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 6px 12px;
+  border: 0; border-radius: 16px; background: #fff; color: #0b6f63; box-shadow: 0 4px 0 #0b6f6355; font: 900 16px/1.2 var(--ui-round); text-align: center; white-space: nowrap; cursor: pointer; }
+.mb-big:active { translate: 0 3px; box-shadow: 0 1px 0 #0b6f6355; }
+.mb-big svg { flex: none; }
+.mb-big.mb-memo { background: #4caf2a; color: #fff; box-shadow: 0 4px 0 #2f7d16; }
+.mb-big.mb-memo:active { box-shadow: 0 1px 0 #2f7d16; }
+.mb-big-t { display: flex; flex-direction: column; min-width: 0; }
+.mb-big-t small { font: 700 11.5px/1.25 var(--ui-round); opacity: .9; }
 
 /* Listen player ⋯: repeat chips and the juz picker */
 .pl-sec { margin: 4px 0 6px; font-weight: 700; }
@@ -2072,3 +2081,24 @@ dialog.nt-still, dialog.nt-still::backdrop { animation: none !important; }
    left out of its block's picture (drawn on its own). */
 html.nscr .nscr-cap *, html.nscr .nscr-cap *::before, html.nscr .nscr-cap *::after { animation-play-state: paused !important; }
 .nscr-live { visibility: hidden !important; }
+
+/* Duolingo-style tab bar (owner 2026-12-02): full-colour drawings (tabArt.ts), no words under them (each button keeps its
+   name for screen readers), the tab shown in a rounded outlined box in its colour, a bouncy press. Sizes = tabArt BAR,
+   which the phone's own bar (native/shellBar.ts) draws with. */
+.tabbar { padding: 0 8px env(safe-area-inset-bottom); background: var(--card); border-top: 2px solid var(--line); }
+.tab-btn { min-height: 64px; max-width: 120px; gap: 0; color: inherit; }
+.tab-btn > .tab-box { display: grid; place-items: center; width: 50px; height: 42px; box-sizing: border-box; border-radius: 12px;
+  border: 2px solid transparent; transition: background-color var(--dur-2), border-color var(--dur-2); }
+.tab-btn > .tab-box > svg { width: 32px; height: 32px; display: block; padding: 0; background: none; }
+.tab-btn.on > .tab-box { border-color: var(--pc); background: color-mix(in srgb, var(--pc) 13%, transparent); }
+.tab-btn.on > .tab-box > svg { background: none; }
+.tab-btn .tab-box .tab-av { padding: 0; width: 32px; height: 32px; }
+.tab-btn .tab-box .tab-av img { width: 37px; height: 37px; margin: -2.5px; }
+.tab-btn.me.on .tab-box .tab-av { background: none; }
+.tab-btn:active > .tab-box { transform: scale(.86); transition: transform 80ms ease-out; }
+.tab-btn > .tab-box { transition: transform .38s var(--ease-spring), background-color var(--dur-2), border-color var(--dur-2); }
+.tab-btn.hop > .tab-box { animation: tab-hop .5s var(--ease-spring); transform-origin: 50% 100%; }
+.tab-btn.hop > svg, .tab-btn.hop > .tab-av { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tab-btn.hop > .tab-box { animation: none; } }
+html.easy .tab-btn > .tab-box > svg { width: 36px; height: 36px; }
+.tab-btn.goals.has-dot::after { top: 8px; inset-inline-start: calc(50% + 11px); }

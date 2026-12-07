@@ -4,7 +4,11 @@
 
 /* Path */
 .cp-chip { gap: 6px; }
-.cp-caret { font-size: 12px; opacity: .6; }
+.cp-caret { display: grid; place-items: center; opacity: .55; }
+.cp-chip-ic { flex: none; width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; background: var(--hc); color: #fff; box-shadow: 0 2px 0 var(--he); }
+.cp-mark { flex: none; display: grid; place-items: center; color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.cp-course.on .cp-mark { color: var(--accent); }
+[dir=rtl] .cp-mark svg { scale: -1 1; }
 .cp-topics { padding-inline: 10px; }
 .cp-ring { border-color: color-mix(in srgb, var(--hc) 22%, transparent);
   background: conic-gradient(var(--hc) calc(var(--p, 0) * 360deg), transparent 0) border-box;
@@ -19,39 +23,65 @@
 .cp-guide:active { translate: 0 2px; }
 .cp-level { display: flex; align-items: center; gap: 8px; margin: 26px 0 6px; padding: 10px 14px; border-radius: 16px;
   background: var(--lp-card); box-shadow: 0 3px 0 var(--lp-line); font-size: 15px; }
-.cp-level b { flex: 1; }
+.cp-level-t { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cp-level small { font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--lp-sub); }
 .cp-level.locked b { color: var(--lp-sub); }
 .cp-jump { border: 0; border-radius: 12px; padding: 8px 12px; background: #2f9be8; color: #fff; font: 900 13px var(--ui-round); box-shadow: 0 3px 0 #1d76b8; }
-.cp-down { border: 0; border-radius: 12px; padding: 6px 8px; background: var(--lp-locked); color: var(--lp-ink); display: grid; place-items: center; }
+.cp-down { border: 0; border-bottom: 3px solid #1899d6; border-radius: 12px; padding: 7px 12px; background: #1cb0f6; color: #fff;
+  display: inline-flex; align-items: center; gap: 6px; font: 900 14px var(--ui-round); text-transform: uppercase; letter-spacing: .4px; }
+.cp-down:active { border-bottom-width: 0; transform: translateY(3px); }
+.cp-down.busy { opacity: .7; }
+.cp-down.done { background: transparent; border-bottom-color: transparent; color: #58cc02; padding-inline: 4px; }
+.cp-down.done span:empty { display: none; }
 .cp-gate { margin-block: 8px 20px; }
 
 /* Sheets: course picker, topics, jump, guidebook */
 .cp-list { display: grid; gap: 8px; padding: 4px 0 8px; }
 .cp-course { display: flex; align-items: center; gap: 12px; padding: 12px; border: 2px solid var(--line, #e2e8e4); border-radius: 16px;
-  background: var(--card); color: var(--text); text-align: start; font: inherit; }
-.cp-course.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+  background: var(--card); color: var(--text); text-align: start; font: inherit; box-shadow: 0 3px 0 var(--line, #e2e8e4); }
+.cp-course.on { box-shadow: 0 3px 0 var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
 .cp-ic { flex: none; width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--hc); color: #fff; box-shadow: 0 3px 0 var(--he); }
-.cp-t { display: grid; gap: 2px; min-width: 0; }
+.cp-t { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .cp-t small { color: var(--muted); }
 .cp-t .cp-done { color: var(--accent); font-weight: 800; }
 .cp-topic-q { width: 100%; margin: 6px 0 10px; padding: 10px 12px; border: 2px solid var(--line, #e2e8e4); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; }
-.cp-topic-list { display: grid; gap: 6px; max-height: 60dvh; overflow-y: auto; overscroll-behavior: contain; }
-.cp-topic { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent);
-  color: var(--text); text-align: start; font: 700 15px var(--ui-round); }
+.cp-topic-list { display: grid; gap: 10px; }
+/* Topics as Duolingo-style cards (Marwan 2026-12-05: "all" gaps to Duolingo level): a coloured banner per level,
+   each unit a chunky card with its number in the level's colour, gold once passed. The phone reads these (courseLists.ts). */
+.cp-lv { margin: 16px 0 4px; padding: 12px 16px; border-radius: 16px; background: var(--hc, #17a273); color: #fff;
+  box-shadow: 0 4px 0 var(--he, #0e7d58); font: 900 16px var(--ui-round); }
+.cp-topic { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 2px solid var(--lp-line); border-radius: 16px;
+  background: var(--lp-card); box-shadow: 0 4px 0 var(--lp-line); color: var(--lp-ink); text-align: start; font: 800 15px var(--ui-round); }
+.cp-topic:active { translate: 0 2px; box-shadow: 0 2px 0 var(--lp-line); }
 .cp-topic[hidden] { display: none; }
+.cp-topic-b { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--hc, #17a273);
+  box-shadow: 0 3px 0 var(--he, #0e7d58); color: #fff; font: 900 16px var(--ui-round); }
+.cp-topic.locked .cp-topic-b { background: var(--lp-locked); box-shadow: 0 3px 0 var(--lp-locked-edge); color: var(--lp-locked-ic); }
+.cp-topic.done .cp-topic-b { background: var(--lp-gold); box-shadow: 0 3px 0 var(--lp-gold-edge); }
 .cp-topic-t { flex: 1; min-width: 0; }
-.cp-topic-n { flex: none; font-size: 13px; color: var(--muted); }
-.cp-topic.on .cp-topic-n { color: var(--accent); font-weight: 900; }
-.cp-topic.done .cp-topic-n { color: #d99a12; font-weight: 900; }
-.gb-h { margin: 14px 0 6px; font-size: 14px; letter-spacing: .03em; color: var(--muted); }
+.cp-topic-n { flex: none; padding: 3px 9px; border-radius: 10px; background: color-mix(in srgb, var(--hc, #17a273) 15%, transparent); color: var(--hc, #17a273); font: 900 13px var(--ui-round); }
+.cp-topic.locked .cp-topic-n { background: none; padding: 3px 0; }
+.cp-topic.done .cp-topic-n { background: color-mix(in srgb, var(--lp-gold) 22%, transparent); color: var(--lp-gold-edge); }
+.gb-h { margin: 20px 0 8px; font: 900 13px var(--ui-round); letter-spacing: .08em; text-transform: uppercase; color: var(--hc, var(--muted)); }
+/* The Guidebook as Duolingo's: the unit on a banner in its colour, then each item a chunky card with its number. */
+.gb-hero { display: grid; gap: 4px; margin: 4px 0 6px; padding: 18px; border-radius: 20px; background: var(--hc, #17a273); color: #fff; box-shadow: 0 5px 0 var(--he, #0e7d58); }
+.gb-hero-k { font: 900 12px var(--ui-round); letter-spacing: .08em; text-transform: uppercase; opacity: .88; }
+.gb-hero-t { margin: 0; font: 900 22px/1.2 var(--ui-round); color: #fff; }
 .cp-guidebook { max-height: 70dvh; overflow-y: auto; overscroll-behavior: contain; }
 .cp-guidebook[aria-busy="true"] { min-height: 120px; background: radial-gradient(circle, var(--accent) 0 5px, transparent 6px) center / 24px 24px no-repeat; opacity: .5; }
-.gb-item { padding: 10px 0; border-bottom: 1px solid var(--line, #e2e8e4); }
-.gb-item summary { cursor: pointer; font-weight: 800; }
+.gb-item { display: grid; gap: 10px; margin: 0 0 12px; padding: 14px 16px; border: 2px solid var(--lp-line); border-radius: 18px;
+  background: var(--lp-card); box-shadow: 0 4px 0 var(--lp-line); color: var(--lp-ink); }
+.gb-item summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; font: 800 16px/1.4 var(--ui-round); }
+.gb-item summary::-webkit-details-marker { display: none; }
+.gb-num { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--hc, #17a273);
+  box-shadow: 0 3px 0 var(--he, #0e7d58); color: #fff; font: 900 15px var(--ui-round); }
+.gb-sum-t { flex: 1; min-width: 0; }
+.gb-chev { flex: none; color: var(--hc, #17a273); font-size: 14px; transition: rotate .2s; }
+.gb-item[open] .gb-chev { rotate: 180deg; }
 .gb-wis { margin: 6px 0; padding-inline-start: 20px; }
 .gb-wis li { margin: 4px 0; }
 .gb-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.gb-word { display: grid; gap: 2px; justify-items: center; padding: 10px; border-radius: 12px; background: color-mix(in srgb, var(--text) 5%, transparent); text-align: center; }
+.gb-word { display: grid; gap: 2px; justify-items: center; padding: 12px 10px; border: 2px solid var(--lp-line); border-radius: 16px; background: var(--lp-card); box-shadow: 0 4px 0 var(--lp-line); text-align: center; }
 .gb-ex { font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 18px; }
 
 /* Lesson screen */
@@ -65,6 +95,7 @@
 [dir="rtl"] .cl-fill { transform-origin: right; }
 .cl-stage { flex: 1; padding: 12px 0 160px; }
 .cl-card { display: grid; gap: 14px; }
+.cl-hard { align-self: flex-start; width: fit-content; display: inline-block; margin: 4px 0 -2px; padding: 4px 10px; border-radius: 99px; background: #ce82ff; color: #fff; font-size: 13px; font-weight: 900; letter-spacing: .02em; }
 .cl-q { margin: 6px 0 0; font-size: 22px; font-weight: 900; }
 .cl-loading { flex: 1; min-height: 60dvh; background: radial-gradient(circle, var(--accent) 0 6px, transparent 7px) center / 30px 30px no-repeat; opacity: .5; }
 .cl-empty { display: grid; gap: 16px; place-items: center; min-height: 60dvh; text-align: center; }
@@ -97,8 +128,11 @@
 .cl-sheet.good { background: color-mix(in srgb, #58cc02 18%, var(--bg)); color: #58a700; }
 .cl-sheet.bad { background: color-mix(in srgb, #ff4b4b 15%, var(--bg)); color: #ea2b2b; }
 .cl-sheet > * { width: 100%; max-width: 608px; margin-inline: auto; }
-.cl-sheet-t { display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
-.cl-flag { border: 0; background: none; color: inherit; font: 800 13px var(--ui-round); opacity: .8; padding: 6px; }
+.cl-sheet-t { display: flex; align-items: center; gap: 12px; font-size: 22px; }
+.cl-sheet-t strong { flex: 1; }
+.cl-sheet-i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #fff; font: 900 20px var(--ui-round); }
+.cl-sheet.good .cl-sheet-i { color: #58cc02; } .cl-sheet.bad .cl-sheet-i { color: #ff4b4b; }
+.cl-flag { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: inherit; font: 800 13px var(--ui-round); opacity: .8; padding: 6px; }
 .cl-ans { margin: 0; font-weight: 700; color: var(--text); }
 .cl-ans.ar { font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 22px; }
 .cl-combo { position: fixed; inset-inline: 0; top: 30%; z-index: 6; text-align: center; font: 900 30px var(--ui-round); color: #ff9600;
@@ -109,10 +143,15 @@
 /* Cards */
 .cc-kicker { margin: 0; font-size: 13px; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; color: #ce82ff; }
 .cc-ar { font-family: 'UthmanicHafs', 'AmiriQuran', serif; }
-.cc-ar-block { display: block; margin: 0; font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 24px; line-height: 2; text-align: center; }
+.cc-ar-block { display: block; margin: 0; font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 21px; line-height: 1.9; text-align: center; }
 .cc-ar-big { font-size: 40px; line-height: 1.6; }
+.cc-ar-mid { display: block; margin: 0; font-size: 20px; line-height: 1.9; text-align: center; }
+.cc-virtue { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, #ce82ff 12%, var(--card)); }
+.cc-virtue .cc-tr { font-size: 15px; line-height: 1.5; }
+.cc-say { display: grid; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--card); box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 10%, transparent); }
+.cc-tr-sm { font-size: 14px; line-height: 1.5; color: var(--muted); }
 .cc-quote { display: grid; gap: 6px; padding: 14px; border-radius: 16px; background: var(--card); box-shadow: 0 2px 0 color-mix(in srgb, var(--text) 10%, transparent); text-align: center; }
-.cc-tr { margin: 0; font-size: 16px; line-height: 1.55; }
+.cc-tr { margin: 0; font-size: 15px; line-height: 1.5; }
 .cc-src, .cc-ref { margin: 0; }
 .cc-hadith, .cc-ayah { display: grid; gap: 12px; padding: 16px; border-radius: 18px; background: var(--card); box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 10%, transparent); }
 .cc-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; }
@@ -139,3 +178,144 @@
 /* Hadith and adhkar Arabic is not Quran text: the same face as the hadith screen (KFGQPC lacks the Arabic comma). */
 .cc-hadith .cc-ar-block, .cl-screen.hadithy .cc-ar, .cl-screen.hadithy .cc-ar-block, .cl-screen.hadithy .cl-opt.ar, .cl-screen.hadithy .cl-piece.ar,
 .cl-screen.hadithy .cl-ans.ar, .gb-item .cc-ar-block.hd { font-family: 'Noto Naskh Arabic', 'AmiriQuran', 'ArabicUI', serif; }
+.cl-screen.hadithy .cc-ar.q { font-family: 'UthmanicHafs', 'AmiriQuran', serif; }
+/* A new letter shown alone, and a word's meaning under it: sizes the phone's course screens read too. */
+.cc-ar-huge { display: block; font-size: 72px; line-height: 1.4; text-align: center; }
+.cc-gloss { margin: 0; font-size: 18px; font-weight: 800; color: var(--muted); text-align: center; }
+.cp-guide-screen .cp-guidebook { max-height: none; overflow: visible; }
+/* Lesson complete (Duolingo's end screen); the phone builds the same (native/screens/courseLesson.ts endTree). */
+.cl-end { display: grid; justify-items: center; gap: 14px; padding-top: 40px; text-align: center; }
+.cl-end-me { width: 170px; height: 190px; display: grid; place-items: end center; }
+.cl-end-me .actor, .cl-end-me > * { max-width: 100%; max-height: 100%; }
+.cl-end-me .cl-end-a { width: 170px; height: 190px; }
+.cl-top[hidden] { display: none; }
+.cl-end-t { margin: 0; font: 900 30px var(--ui-round); color: #ff9600; }
+.cl-end.fail .cl-end-t { color: #ea2b2b; }
+.cl-end-s { margin: 0; font: 700 16px var(--ui-round); color: var(--muted); }
+.cl-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; margin-top: 8px; }
+.cl-tile { display: grid; padding: 2px; border-radius: 16px; background: var(--tc); box-shadow: 0 4px 0 var(--te); animation: cl-tile-in .45s cubic-bezier(.2,1.4,.4,1) both; }
+.cl-tile:nth-child(2) { animation-delay: .12s; } .cl-tile:nth-child(3) { animation-delay: .24s; }
+.cl-tile b { padding: 6px 4px; font: 900 13px var(--ui-round); letter-spacing: .05em; text-transform: uppercase; color: #fff; }
+.cl-tile span { display: grid; place-items: center; min-height: 56px; padding: 10px 4px; border-radius: 14px; background: var(--card); color: var(--tc); font: 900 20px var(--ui-round); }
+.cl-tile.xp { --tc: #ffc800; --te: #ff9600; } .cl-tile.xp span { color: #ff9600; }
+.cl-tile.time { --tc: #1cb0f6; --te: #1899d6; }
+.cl-tile.acc { --tc: #58cc02; --te: #58a700; }
+@keyframes cl-tile-in { from { opacity: 0; scale: .6; } }
+@media (prefers-reduced-motion: reduce) { .cl-tile { animation: none; } }
+
+/* First-visit tips on a course path (courseModel.ts TIPS): the character beside a speech bubble in the dock, the part
+   spoken of outlined in gold. */
+.cp-hi { outline: 3px solid #ffc800; outline-offset: 4px; box-shadow: 0 0 0 8px #ffc80033; border-radius: 18px; position: relative; z-index: 1; }
+.lp-nodewrap.cp-hi { border-radius: 50%; }
+.cp-tip { display: flex; align-items: flex-end; gap: 10px; animation: cp-tip-in .35s cubic-bezier(.3,1.4,.5,1) both; }
+.cp-tip-me { flex: none; width: 74px; height: 86px; display: grid; place-items: end center; }
+.cp-tip-me .cp-tip-a { width: 74px; height: 86px; }
+.cp-tip-b { flex: 1; position: relative; background: var(--lp-card); color: var(--lp-ink); border: 2px solid var(--lp-line); border-bottom-width: 4px;
+  border-radius: 18px; padding: 12px 14px; display: grid; gap: 10px; }
+.cp-tip-b::before { content: ''; position: absolute; inset-inline-start: -9px; bottom: 22px; width: 14px; height: 14px; background: inherit;
+  border: inherit; border-width: 0 0 2px 2px; rotate: 45deg; }
+[dir="rtl"] .cp-tip-b::before { rotate: -135deg; }
+.cp-tip-b p { margin: 0; font: 700 15px/1.4 var(--ui-round); }
+.cp-tip-b .cl-btn { min-height: 44px; font-size: 15px; }
+@keyframes cp-tip-in { from { opacity: 0; translate: 0 16px; } }
+@media (prefers-reduced-motion: reduce) { .cp-tip { animation: none; } }
+
+/* The character asks (Duolingo's speech bubble): the user's own figure beside the question. */
+.cl-coach { display: flex; align-items: flex-end; gap: 10px; }
+.cl-coach-me { flex: none; width: 64px; height: 72px; }
+.cl-coach-me svg { width: 64px; height: 72px; }
+.cl-bubble { flex: 1; margin: 0; padding: 12px 14px; border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); border-radius: 16px; background: var(--card); font-size: 19px; font-weight: 900; line-height: 1.35; }
+.cl-coach.cheer .cl-coach-me { animation: cl-hop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.cl-cast { justify-content: flex-end; margin-top: 10px; }
+.cl-cast-say { flex: 1; display: grid; gap: 4px; }
+.cl-cast-name { font: 900 .8rem var(--ui-round); color: #ce82ff; letter-spacing: .06em; text-transform: uppercase; }
+@keyframes cl-hop { 40% { transform: translateY(-10px); } }
+.cl-tiles .cl-tile { animation: cl-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.cl-tiles .cl-tile:nth-child(2) { animation-delay: .12s; } .cl-tiles .cl-tile:nth-child(3) { animation-delay: .24s; }
+@keyframes cl-pop { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cl-coach.cheer .cl-coach-me, .cl-tiles .cl-tile { animation: none; } }
+
+/* Combo: the bar turns gold and glows from 3 in a row, and pulses when a combo is cheered */
+.cl-bar { transition: box-shadow .3s; }
+.cl-bar.hot { box-shadow: 0 0 0 2px #ffc80066, 0 0 14px #ffb300aa; }
+.cl-bar.hot .cl-fill { background: linear-gradient(#ffd84d, #ff9600); }
+.cl-bar.boom { animation: cl-boom .6s cubic-bezier(.3,1.6,.5,1); }
+@keyframes cl-boom { 40% { transform: scaleY(1.45); box-shadow: 0 0 0 3px #ffc800aa, 0 0 24px #ffb300; } }
+
+/* Tap a word for its meaning: new words dotted underneath */
+.cc-w { all: unset; position: relative; cursor: pointer; border-radius: 6px; padding: 0 1px; text-decoration: none; }
+.cc-w.new { text-decoration: underline dotted color-mix(in srgb, var(--accent) 80%, transparent); text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.cc-w.on { background: color-mix(in srgb, #1cb0f6 18%, transparent); }
+.cc-wtip { position: absolute; z-index: 5; top: calc(100% + 2px); left: 50%; translate: -50% 0; width: max-content; max-width: 240px; white-space: normal; padding: 6px 12px; border-radius: 12px;
+  background: var(--text); color: var(--bg); font: 700 14px/1.5 var(--ui-round); text-align: center; animation: cl-pop .2s ease-out both; }
+
+/* Wait, don't go! */
+.cl-wait { position: fixed; inset: 0; z-index: 40; display: grid; align-items: end; background: #0007; }
+.cl-wait-card { display: grid; gap: 12px; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 24px 24px 0 0; background: var(--bg);
+  max-width: 640px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.cl-wait-s { margin: 0; color: var(--muted); font: 700 15px/1.5 var(--ui-round); text-align: center; }
+.cl-wait-end { border: 0; background: none; color: #ea2b2b; font: 900 15px var(--ui-round); letter-spacing: .04em; text-transform: uppercase; padding: 10px; }
+
+/* Perfect lesson bonus, Legendary */
+.cl-bonus { margin: 4px 0 0; padding: 8px 16px; border-radius: 14px; background: #ffc800; color: #6b4300; font: 900 15px var(--ui-round); animation: cl-pop .3s .6s ease-out both; }
+.cl-end.legend .cl-end-t { color: #a568cc; }
+@media (prefers-reduced-motion: reduce) { .cl-bar.boom, .cc-wtip, .cl-bonus { animation: none; } }
+.cl-btn.ghost { margin-top: 10px; background: var(--card, #fff); color: var(--text); border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); box-shadow: 0 4px 0 color-mix(in srgb, var(--text) 15%, transparent); }
+.cp-jump-sheet.legend .sheet-head h2 { color: #a568cc; }
+.lp .lp-unit .lp-node.done.legend { background: #ce82ff; box-shadow: 0 6px 0 #a568cc; color: #fff; }
+
+.cc-lead { margin: 0; font: 800 1.2rem/1.4 var(--ui-round); color: var(--text); }
+.cl-why { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--text); }
+.cl-why strong { color: var(--cl-red-e, #ea2b2b); margin-inline-end: .25em; }
+.cl-quest { width: 100%; text-align: start; border: 2px solid var(--line, #e5e5e5); border-radius: 16px; padding: 12px 14px; background: var(--card); }
+.cl-quest b { display: block; font: 900 .8rem var(--ui-round); color: #1899d6; text-transform: uppercase; letter-spacing: .04em; }
+.cl-quest p { margin: 4px 0 0; }
+.cl-league { width: 100%; text-align: start; border: 2px solid var(--line, #e5e5e5); border-radius: 16px; padding: 12px 14px; background: var(--card); display: grid; gap: 6px; }
+.cl-league b { font: 800 .95rem var(--ui-round); color: #a568cc; }
+.cl-league p { margin: 0; font: 800 .85rem var(--ui-round); color: var(--muted, #777); }
+.cl-wq { display: block; height: 10px; border-radius: 5px; background: var(--line, #e5e5e5); overflow: hidden; }
+.cl-wq i { display: block; height: 100%; background: #ffc800; transform-origin: left; border-radius: 5px; }
+.cp-quest { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
+.cp-quest .ht-txt { flex: 1; }
+.cl-more { border: 0; background: none; font: 900 1.6rem/1 var(--ui-round); color: var(--muted); padding: 0 4px; cursor: pointer; }
+.cl-opts-card h3 { margin: 0 0 4px; font: 900 1.2rem var(--ui-round); }
+.cl-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; border: 0; border-bottom: 1px solid var(--line, #e5e5e5); background: none; font: 700 1rem var(--ui-round); color: var(--text); text-align: start; padding: 4px 0; }
+.cl-opt i { width: 46px; height: 28px; border-radius: 14px; background: #d8d8d8; position: relative; flex: none; transition: background .2s; }
+.cl-opt i::after { content: ''; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: translate .2s; }
+.cl-opt.on i { background: #58cc02; }
+.cl-opt.on i::after { translate: 18px; }
+[dir="rtl"] .cl-opt.on i::after { translate: -18px; }
+.cl-sizes { display: flex; gap: 6px; }
+.cl-sizes button { width: 40px; height: 40px; border-radius: 12px; border: 2px solid var(--line, #e5e5e5); background: var(--card); font: 700 1rem 'ArabicUI', sans-serif; color: var(--text); }
+.cl-sizes button:nth-child(2) { font-size: 1.2rem; } .cl-sizes button:nth-child(3) { font-size: 1.45rem; }
+.cl-sizes button.on { border-color: #1cb0f6; background: #ddf4ff; color: #1899d6; }
+.cl-screen[data-ar="1"] .cc-ar { zoom: 1.2; } .cl-screen[data-ar="2"] .cc-ar { zoom: 1.4; }
+.cc-arw { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.cc-tl { font: 600 .95rem/1.4 var(--ui-round); color: var(--muted); text-align: center; }
+[dir=rtl] .cl-wq i { transform-origin: right; }
+/* Speaking: the words light green as the phone hears them; the microphone pulses while listening */
+.cl-speak { display: grid; justify-items: center; gap: 16px; margin-top: 18px; }
+.cl-speak-ar { margin: 0; font: 400 1.9rem/1.9 var(--ar-ui, 'Noto Naskh Arabic', serif); text-align: center; }
+.cl-speak-ar.q { font-family: UthmanicHafs, serif; }
+.cl-speak-ar span { transition: color .2s; }
+.cl-speak-ar span.said { color: #58a700; }
+.cl-mic { display: grid; justify-items: center; gap: 8px; border: 0; background: none; color: #1cb0f6; font: 800 .95rem var(--ui-round); }
+.cl-mic svg { box-sizing: content-box; padding: 18px; border-radius: 50%; background: color-mix(in srgb, #1cb0f6 14%, transparent); box-shadow: 0 4px 0 color-mix(in srgb, #1cb0f6 30%, transparent); }
+.cl-mic.on svg { color: #fff; background: #1cb0f6; animation: cl-mic 1.2s ease-in-out infinite; }
+.cl-mic.done { color: #58a700; }
+.cl-mic.done svg { color: #fff; background: #58cc02; box-shadow: 0 4px 0 #58a700; }
+@keyframes cl-mic { 50% { scale: 1.08; } }
+.cl-speak-fail { margin: 0; color: #ea2b2b; text-align: center; font-weight: 700; }
+
+/* Course path, Duolingo's look: one flat background (no sky, hills or bands), flat coins a little wider than tall with
+   no gloss, no dotted trail between them; locked coins flat grey with a darker edge. */
+.screen.lp.cp { background: #ffffff; --lp-locked: #e5e5e5; --lp-locked-edge: #cecece; --lp-locked-ic: #afafaf; }
+.screen.lp.cp > .lp-scenery { display: none; }
+.screen.lp.cp .lp-top { background: #ffffff; }
+.screen.lp.cp .lp-shine, .screen.lp.cp .lp-trail { display: none; }
+.screen.lp.cp .lp-node { width: 76px; height: 66px; }
+.screen.lp.cp .lp-node.whole { width: 88px; height: 76px; }
+@media (prefers-color-scheme: dark) {
+  .screen.lp.cp { background: #131f24; --lp-card: #1c2b33; --lp-line: #37464f; --lp-locked: #37464f; --lp-locked-edge: #263238; --lp-locked-ic: #52656d; }
+  .screen.lp.cp .lp-top { background: #131f24; }
+}

@@ -5,6 +5,7 @@
 import { colN, row, safe, type N, type Surface } from './nativeUi';
 import { ui, look, tx, Taps, type Look } from './screens/base';
 import { dpr } from './stage';
+import { cssBox } from './tokens';
 import { dir } from '../i18n';
 import { errMsg } from '../i18n';
 
@@ -39,18 +40,26 @@ export interface Sheet { update(): Promise<void>; close(): void }
  * A bottom sheet: `build` writes its content (taps through `t.on(fn)`), painted again by `update()`. Closed by a tap on
  * the backdrop, Android's back / the browser's back, a new screen, or `close()`; `onClose` then runs once.
  */
-export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void): Sheet {
+// A sheet closed by a button steps back over its history entry. That back lands a moment later: a sheet opened in the
+// meantime (⋯ → Play a juz) took it for Android's back and closed at once, leaving its dim behind (Marwan 2026-12-04).
+let stepsBack = 0;
+addEventListener('popstate', (e) => { if (stepsBack > 0) { stepsBack--; (e as { kitStep?: boolean }).kitStep = true; } });
+/** `tall`: a long list (every surah): straight into the scrolling panel, laid out once instead of twice. */
+/** `bare`: the content brings its own panel (its colour and corners: the season's teaser), only the safe area added. */
+export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | Promise<N>, onClose?: () => void, tall = false, bare = false, o: { frac?: number; light?: boolean } = {}): Sheet {
   const n = ++sheetSeq, scrimId = `kit-scrim-${n}`, panelId = `kit-sheet-${n}`;
   let taps = new Taps(), closed = false, shown = false, ph = 0;
-  const H = innerHeight, maxH = Math.round(H * 0.88);
+  const H = innerHeight, maxH = Math.round(H * (o.frac ?? 0.88));
   const scrimTaps = new Taps();
   const shut = scrimTaps.on(() => close());
   const tapOff = ui().addListener('tap', (e) => {
     if (e.sid === scrimId) scrimTaps.fns.get(String(e.tap ?? e.a))?.();
     else if (e.sid === panelId) taps.fns.get(String(e.tap ?? e.a))?.();
   });
+  sheetsOpen++;
+  window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
   history.pushState({ ...(history.state ?? {}), kitSheet: n }, '');
-  const onPop = () => close(true);
+  const onPop = (e: Event) => { if (!(e as { kitStep?: boolean }).kitStep) close(true); };
   addEventListener('popstate', onPop);
   addEventListener('hashchange', onPop);
 
@@ -58,29 +67,33 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     const L = look();
     taps = new Taps();
     const content = await build(taps, L, () => close());
-    return colN({ bg: L.card, r: [24, 24, 0, 0], p: [10, 16, 16 + safe().b, 16], gap: 12 },
-      colN({ self: 'c', w: 40, h: 5, r: 3, bg: L.line }),
-      content);
+    if (bare) return colN({ bg: content.bg, r: content.r, clip: true, p: [0, 0, safe().b, 0] }, { ...content, r: undefined });
+    // As the web's `.sheet.bottom` (styles.css): its corners, 1 px line and padding; no grip, as on the web.
+    const b = cssBox('dialog:sheet bottom'), p = b.p ?? [16, 18, 16, 18];
+    return colN({ bg: b.bg ?? L.card, r: b.r ?? [18, 18, 0, 0], bd: b.bd ?? [1, L.line], p: [p[0], p[1], Math.max(p[2], safe().b), p[3]], gap: 12 }, content);
   }
   async function open() {
     const L = look();
     // backdrop: shown off screen, made clear, put in place, then faded in (a show is always opaque at once)
     await show({ sid: scrimId, x: innerWidth * 2, y: 0, w: innerWidth, h: H, z: 40, bg: '#00000000',
-      body: colN({ h: H, bg: L.dark ? '#99000000' : '#66000000', tap: shut, label: 'Close' }) });
+      body: colN({ h: H, bg: o.light ? '#26000000' : L.dark ? '#99000000' : '#66000000', tap: shut, label: 'Close' }) });
     await ui().move({ sid: scrimId, op: 0, ms: 0 }).catch(() => {});
     await ui().move({ sid: scrimId, x: 0, ms: 0 }).catch(() => {});
     if (closed) return;
-    void ui().move({ sid: scrimId, op: 1, ms: 220 }).catch(() => {});
+    void ui().move({ sid: scrimId, op: 1, ms: 120 }).catch(() => {});
     const body = await tree();
-    let res = await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: H, z: 41, bg: '#00000000', body });
-    ph = res?.h ?? 0;
+    let res = tall ? null : await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: H, z: 41, bg: '#00000000', body });
+    ph = tall ? maxH + 1 : res?.h ?? 0;
     if (ph > maxH) { // too tall: a scrolling panel of the most the screen allows
       res = await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: maxH, z: 41, scroll: true, doc: false, bg: look().card, body });
       ph = maxH;
     }
     shown = true;
     if (closed) return void ui().gone({ sid: panelId }).catch(() => {});
-    await ui().move({ sid: panelId, y: H - ph, ms: 300 }).catch(() => {});
+    // The web's sheet-up: from 24 px lower at .4 opacity to its place, .32 s on the CSS ease (reduced motion: at once).
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { await ui().move({ sid: panelId, y: H - ph, ms: 0 }).catch(() => {}); return; }
+    await ui().move({ sid: panelId, y: H - ph + 24, op: 0.4, ms: 0 }).catch(() => {});
+    await ui().move({ sid: panelId, y: H - ph, op: 1, ms: 320, ease: 'css' }).catch(() => {});
   }
   async function update() {
     if (!shown || closed) return;
@@ -92,19 +105,33 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
   function close(fromHistory = false) {
     if (closed) return;
     closed = true;
+    sheetsOpen = Math.max(0, sheetsOpen - 1);
+    window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', onPop);
-    if (!fromHistory && history.state?.kitSheet === n) history.back();
+    // A button that closes the sheet and opens a screen (`close(); location.hash = …`) pushed that screen over the
+    // sheet's entry in the same tick; stepping back then landed on the old screen again (season's "See what's coming",
+    // Marwan 2026-12-05). So the step back waits a tick and is left out when a screen was opened meanwhile.
+    if (!fromHistory && history.state?.kitSheet === n) {
+      const at = location.hash;
+      window.setTimeout(() => { if (location.hash === at && history.state?.kitSheet === n) { stepsBack++; history.back(); } }, 0);
+    }
     void tapOff.then((h) => h.remove()).catch(() => {});
-    void ui().move({ sid: panelId, y: H, ms: 220 }).catch(() => {});
-    void ui().move({ sid: scrimId, op: 0, ms: 220 }).catch(() => {});
-    window.setTimeout(() => { void ui().gone({ sid: panelId }).catch(() => {}); void ui().gone({ sid: scrimId }).catch(() => {}); }, 240);
+    void ui().move({ sid: panelId, y: H - ph + 24, op: 0, ms: 160, ease: 'css' }).catch(() => {});
+    void ui().move({ sid: scrimId, op: 0, ms: 160 }).catch(() => {});
+    // Gone only after the show itself has landed: a close before that (a tab tapped at once) left the dim behind for good.
+    const goneBoth = () => { void ui().gone({ sid: panelId }).catch(() => {}); void ui().gone({ sid: scrimId }).catch(() => {}); };
+    void opening.then(() => window.setTimeout(goneBoth, 180), () => goneBoth());
     onClose?.();
   }
-  void open().catch(() => close());
+  const opening: Promise<void> = open();
+  void opening.catch((e) => { console.warn('Sheet not shown', e); close(); });
   return { update, close };
 }
 let sheetSeq = 0;
+/** How many kit sheets are open: the characters stand on the Stage, above every screen, so a screen's own step off
+ *  while a sheet covers it (`kit-sheets` event) and come back when the last one closes. */
+export let sheetsOpen = 0;
 
 /** Every `toast()` of the app is drawn by the phone (the page's own when the kit refuses, e.g. with a screen reader). */
 export function installToast() {

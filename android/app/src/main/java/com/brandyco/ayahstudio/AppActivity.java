@@ -95,6 +95,7 @@ public class AppActivity extends BridgeActivity {
         registerPlugin(MediaScanPlugin.class);
         registerPlugin(DailyPlugin.class);
         registerPlugin(ExportServicePlugin.class);
+        registerPlugin(BgDownloadPlugin.class);
         registerPlugin(PlaybackServicePlugin.class);
         registerPlugin(WidgetsPlugin.class);
         registerPlugin(AppIconPlugin.class);
@@ -338,6 +339,7 @@ public class AppActivity extends BridgeActivity {
     public void onStop() {
         super.onStop();
         AppIcons.apply(this); // the icon of the chosen theme colours (AppIcons)
+        FontDownloadWorker.start(this); // the rest of the mushaf carries on downloading with the app left or closed
     }
 
     @Override

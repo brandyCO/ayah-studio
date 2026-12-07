@@ -1,6 +1,7 @@
 // A small Light (Noor) count for a top bar (Me, Learn, the studio): a star and the Light there is to
 // spend (all earned minus what the garden and the Ranks shop took), the same number and star as the
 // shop (owner decision 2026-11-10: one currency, drawn one way). Private, never compared.
+import { LIGHT_STAR } from './lanternArt';
 import './lightChip.css';
 import { stats } from '../data/journey';
 
@@ -61,7 +62,6 @@ export function star(): SVGSVGElement {
   s.setAttribute('viewBox', '0 0 24 24');
   s.setAttribute('class', 'lt-chip-ic');
   s.setAttribute('aria-hidden', 'true');
-  s.innerHTML = '<path class="lt-star" d="M12 1.5c.9 5 2.6 7.6 9.5 10.5-6.9 2.9-8.6 5.5-9.5 10.5-.9-5-2.6-7.6-9.5-10.5C9.4 9.1 11.1 6.5 12 1.5z"/>'
-    + '<circle class="lt-star-core" cx="12" cy="12" r="2.6"/>';
+  s.innerHTML = LIGHT_STAR;
   return s;
 }

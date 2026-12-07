@@ -16,7 +16,9 @@ import { picture } from '../domPicture';
 import { Scene, alpha, argb, drawCanvas, play, ready, svgCanvas as svgPicture, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
-import { FONT, glyphs, load, round, text, type Txt } from './draw';
+import { nFlare } from './flare';
+import type { Rarity } from '../../ui/flare';
+import { FONT, cText, celOk, cssCol, cssText, glyphs, tEm, tFont, load, round, text, type Txt } from './draw';
 
 type R = { x: number; y: number; w: number; h: number };
 export interface ChestMoment {
@@ -79,15 +81,16 @@ async function run(c: ChestMoment): Promise<boolean> {
   // min(62vw, 240px), the slot of hint and prizes ≥ 112 px, prize cards 76 px wide, gap 10 / 8)
   const SW = Math.min(W * 0.62, 240);
   const TW = Math.min(340, W - 32);
-  const hints = wd.hints.map((h) => text(h, `700 15px ${FONT}`, core, TW, 0, rtl));
+  const tTap = cssText('cel-tap', ['cel go cel-chest']), tLb = cssText('cel-loot-lb', ['cel go cel-chest']), lbF = tFont(tLb), lbC = cssCol(tLb.c, core);
+  const hints = wd.hints.map((h) => cText(h, tTap, core, TW, rtl));
   const tapH = Math.max(...hints.map((x) => x.h));
-  const lb = (s: string) => text(s, `700 12px ${FONT}`, core, 76, 0, rtl);
-  const gl = glyphs(`700 12px ${FONT}`, core, 16, SC);
+  const lb = (s: string) => text(s, lbF, lbC, 76, tEm(tLb), rtl);
+  const gl = glyphs(lbF, lbC, 16, SC);
   pics.push(gl.i);
   type Card = { l: Loot; label: Txt | null; word: Txt | null; nw: number; h: number; x: number; y: number };
   const cards: Card[] = c.loot.map((l) => {
     if (l.kind === 'light') {
-      const word = lb(wd.lightWord), nw = Math.ceil(gl.gw * (String(l.n).length + 1.2));
+      const word = lb(wd.lightWord), nw = Math.ceil(gl.gw * String(l.n).length + gl.pw);
       return { l, label: null, word, nw, h: 64 + 6 + 16, x: 0, y: 0 };
     }
     const label = lb(l.kind === 'freeze' ? wd.freeze : l.label);
@@ -98,12 +101,17 @@ async function run(c: ChestMoment): Promise<boolean> {
   cards.forEach((cd, i) => { if (i % perRow === 0) rows.push([]); rows[rows.length - 1].push(cd); });
   const lootH = rows.reduce((a, r) => a + Math.max(...r.map((x) => x.h)), 0) + Math.max(0, rows.length - 1) * 10;
   const slotH = Math.max(112, tapH, lootH);
-  const kick = text(wd.kicker.toUpperCase(), `700 12px ${FONT}`, n3, TW, 0.12, rtl);
-  const ttl = text(wd.title, `800 26px ${FONT}`, '#f5f3f7', TW, 0, rtl);
-  const sub = text(wd.sub, `400 13px ${FONT}`, mix(hi, '#bbbbbb', 0.4), TW, 0, rtl);
-  const okT = text(wd.ok, `700 15px ${FONT}`, '#ffffff', 400, 0, rtl);
-  const okW = Math.max(180, okT.w + 44), okH = okT.h + 24;
-  const combo = wd.combo ? text(wd.combo, `800 13px ${FONT}`, core, 300, 0, rtl) : null;
+  // cel.css itself (tokens.ts): the kicker, title, line, combo pill and Continue
+  const IN = [`cel go cel-${'chest'}`];
+  const tKi = cssText('cel-kicker', [...IN, 'cel-text']), tTi = cssText('cel-title', [...IN, 'cel-text']), tSu = cssText('cel-sub', [...IN, 'cel-text']);
+  const tCo = cssText('cel-combo', IN);
+  const ok = celOk(wd.ok, IN, W - 36, rtl);
+  const kick = cText(wd.kicker.toUpperCase(), tKi, n3, TW, rtl);
+  const ttl = cText(wd.title, tTi, '#f5f3f7', TW, rtl);
+  const sub = cText(wd.sub, tSu, mix(hi, '#bbbbbb', 0.4), TW, rtl);
+  const okT = ok.T;
+  const okW = ok.w, okH = ok.h;
+  const combo = wd.combo ? cText(wd.combo, tCo, core, 300, rtl) : null;
   const comboH = combo ? combo.h + 10 + 6 : 0;
   const colH = SW + 10 + slotH + 10 + (kick.h + 4 + ttl.h + 2 + sub.h) + (combo ? 10 + comboH : 0) + 10 + 14 + okH;
   let y = Math.max(24, (H - colH) / 2);
@@ -190,6 +198,29 @@ async function run(c: ChestMoment): Promise<boolean> {
   const SWP = W * 2.2, SHP = H * 1.4;
   const sweep = s.layer({ k: 4, an: 105, st: [[0.42, argb(hi, 0)], [0.48, argb(hi, 0.14)], [0.5, argb(core, 0.26)], [0.52, argb(hi, 0.14)], [0.58, argb(hi, 0)]], x: -0.6 * W, y: -0.2 * H, w: SWP, h: SHP, op: 0 });
   const stg = s.layer({ k: 1, c: '#00000000', ...stageR });
+  // The opening flare under the chest as it bursts (celebrate.ts → flare.ts): its rarity, kept behind the prizes.
+  const fl = nFlare(s, pics, Math.min(4, tier + (c.epic ? 1 : 0)) as Rarity, BW / 2, AH * 0.42, SW * 1.5, SC, 0, stg);
+  // Noor (juice.ts noor(), .cel-stage .cel-noor: 44 px at -6 % / 2 % of the stage): it bobs, hops and glows with each
+  // tap and loops round its spot when the chest opens. Its halo (inset -60 %) and core (inset 22 %) as pictures.
+  const NR = 44, NH = NR * 2.2, NC = NR * 0.56;
+  const nrHalo = pic(`cel-nr-halo|${hi}|${n3}|${SC}`, () => drawCanvas(NH, NH, SC, (g) => {
+    const gr = g.createRadialGradient(NH / 2, NH / 2, 0, NH / 2, NH / 2, NH / 2);
+    gr.addColorStop(0, rgba(hi, 0.7)); gr.addColorStop(0.38, rgba(n3, 0.3)); gr.addColorStop(0.68, rgba(n3, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, NH, NH);
+  }));
+  const nrCore = pic(`cel-nr-core|${hi}|${core}|${SC}`, () => drawCanvas(NC + 24, NC + 24, SC, (g) => {
+    const m = 12, r = NC / 2, c0 = m + r;
+    g.shadowColor = rgba(hi, 0.7); g.shadowBlur = 14;
+    const gr = g.createRadialGradient(m + NC * 0.45, m + NC * 0.4, 0, c0, c0, r);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, '#ffffff'); gr.addColorStop(0.52, core); gr.addColorStop(0.72, rgba(hi, 0.8)); gr.addColorStop(0.76, rgba(hi, 0));
+    g.fillStyle = gr; g.beginPath(); g.arc(c0, c0, r, 0, Math.PI * 2); g.fill();
+  }));
+  const nrBody = s.layer({ k: 1, c: '#00000000', x: -0.06 * SW, y: 0.02 * SW, w: NR, h: NR, p: stg, op: 0 });
+  const nrHop = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: NR, h: NR, p: nrBody });
+  const nrFlare = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: NR, h: NR, p: nrHop });
+  const nrHaloL = s.layer({ i: nrHalo, x: (NR - NH) / 2, y: (NR - NH) / 2, w: NH, h: NH, p: nrFlare, op: 0.75 });
+  s.layer({ i: nrCore, x: (NR - NC) / 2 - 12, y: (NR - NC) / 2 - 12, w: NC + 24, h: NC + 24, p: nrHop });
+  const nrFlareBy = (k: number) => s.anim(nrFlare, [{ transform: `scale(${1 + k})` }, { transform: 'scale(1)' }], { d: 520, easing: 'ease-out' });
   const RS = SW * 1.6;
   const rays = s.layer({ k: 5, c: argb(hi, 0.55), sp: 22, wd: 7, st: [[0, '#ff000000'], [0.18, '#ff000000'], [0.66, '#00000000']], x: -0.3 * SW, y: -0.3 * SW, w: RS, h: RS, p: stg, op: 0 });
   const beam = s.layer({ i: pBeam, x: (SW - BMW) / 2, y: SW * 0.54 - BMH, w: BMW, h: BMH, oy: 1, p: stg, op: 0 });
@@ -269,7 +300,7 @@ async function run(c: ChestMoment): Promise<boolean> {
       lightCard = { x: cd.x, y: cd.y, w: 76, h: cd.h };
       const word = cd.word!, sp = 4, lw = cd.nw + sp + word.w, lx = (76 - lw) / 2;
       const nx = rtl ? lx + word.w + sp : lx, wx = rtl ? lx : lx + cd.nw + sp;
-      num = s.layer({ k: 2, i: gl.i, gw: gl.gw, al: rtl ? 0 : 2, pre: 1, v: 0, x: nx, y: 70, w: cd.nw, h: 16, p: card });
+      num = s.layer({ k: 2, i: gl.i, gw: gl.gw, pw: gl.pw, al: rtl ? 0 : 2, pre: 1, v: 0, x: nx, y: 70, w: cd.nw, h: 16, p: card });
       s.layer({ i: tpic(word), x: wx, y: 70 + (16 - word.h) / 2, w: word.w, h: word.h, p: card });
     } else s.layer({ i: tpic(cd.label!), x: (76 - cd.label!.w) / 2, y: 70, w: cd.label!.w, h: cd.label!.h, p: card });
     const rb = rare ? s.layer({ i: ribPic, x: 38 - (ribW + 8) / 2, y: -12 - 4, w: ribW + 8, h: ribH + 8, p: card, op: 0 }) : -1;
@@ -277,12 +308,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   });
   const word = (t: Txt, yy: number) => s.layer({ i: tpic(t), x: (W - t.w) / 2, y: yy, w: t.w, h: t.h, op: 0 });
   const wordsL = [word(kick, kickY), word(ttl, ttlY), word(sub, subY)];
-  const okL = s.layer({ i: pic(`chest|ok|${Math.round(okW)}|${P.deep}|${SC}`, () => drawCanvas(okW + 40, okH + 40, SC, (gx) => {
-    gx.shadowColor = rgba(n3, 0.6); gx.shadowBlur = 22 * SC; gx.shadowOffsetY = 8 * SC;
-    round(gx, 20, 20, okW, okH, okH / 2);
-    const gr = gx.createLinearGradient(20, 0, 20 + okW, okH);
-    gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); gx.fillStyle = gr; gx.fill();
-  })), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
+  const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
   s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
   let comboL = -1;
   if (combo) {
@@ -318,6 +344,10 @@ async function run(c: ChestMoment): Promise<boolean> {
       { transform: 'translate(0px, 0px) scale(2.6)', opacity: 0, offset: 1 },
     ], { d: T, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'both' });
     s.hap(0, [8]);
+    // Noor pops in (popIn, delay 520), then bobs and breathes (nr-bob / nr-breathe, 2.6 s).
+    s.anim(nrBody, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.12)', offset: 0.55 }, { opacity: 1, transform: 'scale(.96)', offset: 0.8 }, { opacity: 1, transform: 'scale(1)' }], { d: 520, dl: 520, easing: 'ease-out', fill: 'both' });
+    s.anim(nrHop, [{ translate: '0px 0px' }, { translate: '0px -7px' }, { translate: '0px 0px' }], { d: 2600, dl: 1040, it: 0, easing: 'ease-in-out' });
+    s.anim(nrHaloL, [{ scale: '1' }, { scale: '1.12' }, { scale: '1' }], { d: 2600, it: 0, easing: 'ease-in-out' });
     s.at(BURST, () => {
       s.ev(0, 'burst');
       s.hap(0, [22]);
@@ -349,6 +379,10 @@ async function run(c: ChestMoment): Promise<boolean> {
     const n = i + 1;
     s.cue(`tap${n}`, () => {
       s.ev(0, `t:${n}`);
+      // Noor: a little jump of joy and a flare, brighter as the chest gives way (noor().hop(p), glow(p)).
+      s.anim(nrHop, [{ transform: 'translateY(0px) scale(1, 1)' }, { transform: `translateY(${-(14 + 8 * x.p).toFixed(1)}px) scale(.88, 1.16)`, offset: 0.35 }, { transform: 'translateY(2px) scale(1.06, .94)', offset: 0.72 }, { transform: 'translateY(0px) scale(1, 1)' }], { d: 460, easing: 'ease-out' });
+      nrFlareBy(0.5 + 0.25 * x.p);
+      s.set(nrHaloL, { op: 0.75 + 0.25 * x.p });
       if (n === 1) s.anim(nudge, [{ translate: '0px 0px', rotate: '0deg' }], { d: 120 });
       const p = x.p, a = x.a, side = x.side;
       s.anim(jolt, [
@@ -388,7 +422,9 @@ async function run(c: ChestMoment): Promise<boolean> {
       } else if (!x.done) hint(p >= 0.62 ? 2 : 1);
       if (!x.done) { s.go(strainOf(p), `strain${n}`, 900, 'strain'); return; }
       s.tap(0, tapRegion, false);
-      s.anim(tapL[shown], [{ opacity: 0 }], { d: 150 });
+      // Every hint goes (the last one's slow pulse may only begin after this tap: a second, later move keeps them out,
+      // so "Almost!" never stays under the prizes).
+      for (const l of tapL) { s.anim(l, [{ opacity: 0 }], { d: 150 }); s.anim(l, [{ opacity: 0 }, { opacity: 0 }], { d: 1, dl: 320 }); }
       const crouch = c.epic ? 560 + c.epic * 220 : 170;
       if (c.epic) {
         s.ev(0, 'charge');
@@ -416,6 +452,9 @@ async function run(c: ChestMoment): Promise<boolean> {
   const pourAt = (roll ? 400 : 650 + c.epic * 250) + extra;
   s.cue('open', () => {
     s.ev(0, 'open');
+    // Noor loops round its spot (noor().cheer()), then flares bright.
+    s.anim(nrHop, Array.from({ length: 13 }, (_, i) => { const q = (i / 12) * Math.PI * 2; return { transform: `translate(${(Math.sin(q) * 18).toFixed(1)}px, ${(-Math.abs(Math.sin(q / 2)) * 26 + (1 - Math.cos(q)) * 4).toFixed(1)}px) scale(${(1 + 0.25 * Math.sin(q / 2)).toFixed(3)})` }; }), { d: 900, easing: 'cubic-bezier(.4, 0, .3, 1)' });
+    s.at(700, () => nrFlareBy(1.4));
     s.hap(0, c.epic ? [30, 60, 40] : [26]);
     squash(Rc(jolt), -0.3, { stiffness: 300, damping: 10 });
     s.anim(box, [{ transform: 'scale(.92, 1.08)' }, { transform: 'scale(1.12, .9)', offset: 0.4 }, { transform: 'none' }], { d: 500, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
@@ -429,6 +468,7 @@ async function run(c: ChestMoment): Promise<boolean> {
     if (aura >= 0) { s.anim(aura, [{ opacity: 0 }, { opacity: 1 }], { d: 300 }); s.anim(aura, [{ rotate: '0deg' }, { rotate: '360deg' }], { d: 22000, it: 0 }); }
     glints.forEach((g, i) => s.anim(g, [{ scale: '0', opacity: 0 }, { scale: '1', opacity: 1, offset: 0.4 }, { scale: '.4', opacity: 0.5, offset: 0.7 }, { scale: '0', opacity: 0 }], { d: 1600, dl: i * 300, it: 0, easing: 'ease-in-out' }));
     s.anim(rays, [{ opacity: 0, scale: '.4' }, { opacity: c.epic ? 1 : 0.9, scale: '1' }], { d: 1000, easing: 'ease-out' });
+    fl.burst(16);
     s.at(1000, () => s.anim(rays, [{ rotate: '0deg' }, { rotate: '360deg' }], { d: 26000, it: 0 }));
     s.anim(beam, [{ opacity: 0, scale: '1 .1' }, { opacity: 1, scale: '1 1', offset: 0.25 }, { opacity: 0.35, scale: '1 .85' }], { d: 1800, easing: 'ease-out' });
     if (dim >= 0) s.anim(dim, [{ opacity: 0 }], { d: 500 });

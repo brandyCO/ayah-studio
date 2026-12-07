@@ -37,9 +37,15 @@ export interface Unit {
 export interface CourseMap { levels: { units: Unit[] }[] }
 
 /** A hadith as one language holds it (scripts/make-courses.mjs). */
-export interface CHadith { t: string; s: string; ti: string; n: string; e?: string; h?: string[]; w?: [string, string][]; g?: string }
+export interface CHadith {
+  t: string; s: string; ti: string; n: string; e?: string; h?: string[]; w?: [string, string][]; g?: string;
+  /** a dhikr (the adhkar's own units): times said, when (s morning, m evening, sm both), the Quran range it is */
+  d?: { c: number; w: string; q?: [number, number, number] };
+  /** the encyclopedia's hadith about this dhikr, where it has one */
+  v?: { t: string; s: string; ti: string; g?: string };
+}
 /** A hadith ready for a lesson: the reader's language (else English, marked `f`), and its Arabic. */
-export interface Hadith extends CHadith { id: number; a: string; an: string; aw?: [string, string][]; f?: boolean }
+export interface Hadith extends CHadith { id: number; a: string; an: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void }
 
 const KEY = 'courseDone';
 const PICK = 'courseNow';
@@ -123,7 +129,10 @@ function unitFile(c: string, l: string, u: string): Promise<Record<string, CHadi
   const path = `data/courses/${c}/${l}/${u}.json`;
   if (!units.has(path)) {
     // A language with none of this unit's hadiths translated has no file: nothing to show from it.
-    const p = file<{ items: Record<string, CHadith> }>(path).then((d) => d.items, () => ({}));
+    const p = file<{ items: Record<string, CHadith> }>(path).then((d) => d.items, () => {
+      units.delete(path); // a failed download is asked again next time, never kept as empty
+      return {};
+    });
     units.set(path, p);
   }
   return units.get(path)!;

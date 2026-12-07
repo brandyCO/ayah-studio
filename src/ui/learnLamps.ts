@@ -2,6 +2,7 @@
 // a chip on the path's top bar, a row over a lesson's exercises (the last lit one dims with a wisp of
 // smoke on a wrong answer) and the resting panel shown when none is lit. Everything here stays live:
 // a lamp that comes back by itself lights up where it is shown.
+import { lanternClassed } from './lanternArt';
 import { LAMPS, LAMP_MINUTES, REFILL_PRICE, canRefill, lamps, refillLamps } from '../data/learnLamps';
 import { thirsty, trees, wallet } from '../data/garden';
 import { loadMeta } from '../data/quran';
@@ -10,6 +11,7 @@ import { lt } from '../i18n/learn';
 import { h, haptic, toast } from './dom';
 import { popIn, reduced, squash } from './juice';
 import { sfx } from './sfx';
+import { kitOn } from '../native';
 
 const NS = 'http://www.w3.org/2000/svg';
 /** A small brass lamp: lit = a warm flame and a glow in its glass, dim = cold glass, no flame. */
@@ -20,13 +22,7 @@ export function lampArt(size = 26): SVGSVGElement {
   s.setAttribute('height', String(Math.round(size * 1.25)));
   s.setAttribute('aria-hidden', 'true');
   s.classList.add('lamp-art');
-  s.innerHTML = '<circle class="lg" cx="12" cy="15" r="11"/>'
-    + '<path class="lc" d="M8 6.5h8l-1.2 3H9.2z"/><path class="lc" d="M10.6 3.2h2.8v3.3h-2.8z"/>'
-    + '<path class="lb" d="M7.6 9.5h8.8c.9 0 1.4.5 1.4 1.4v9.6c0 1.3-1 2.3-2.3 2.3H8.5c-1.3 0-2.3-1-2.3-2.3v-9.6c0-.9.5-1.4 1.4-1.4z"/>'
-    + '<path class="lw" d="M8.8 11.4h6.4v8.8c0 .6-.4 1-1 1h-4.4c-.6 0-1-.4-1-1z"/>'
-    + '<path class="lf" d="M12 12.6c1.6 1.8 2.3 3.2 2.3 4.6a2.3 2.3 0 0 1-4.6 0c0-1.4.7-2.8 2.3-4.6z"/>'
-    + '<path class="lfi" d="M12 15.6c.7.8 1 1.4 1 2a1 1 0 0 1-2 0c0-.6.3-1.2 1-2z"/>'
-    + '<path class="lc" d="M6.6 22.8h10.8l1 2.4H5.6z"/><path class="lh" d="M8.6 10.6h1.6v1.2H8.6z"/>';
+  s.innerHTML = lanternClassed();
   return s;
 }
 
@@ -67,6 +63,7 @@ export function lampRow(cls = ''): HTMLElement {
     const { n } = lamps();
     if (n === shown) return;
     items.forEach((el, k) => el.classList.toggle('out', k >= n));
+    if (shown >= 0 && shown > n) sfx.puff();
     if (shown > n && !reduced()) {
       for (let k = n; k < shown && k < LAMPS; k++) {
         const el = items[k];
@@ -137,6 +134,7 @@ export function lampWays(opts: { surah?: number; review?: (s: number) => void; r
 
 /** What lamps are, how many are lit and how they come back. */
 export function lampSheet() {
+  if (kitOn()) { void import('../native/screens/learnSheets').then((m) => m.lampSheetNative()); return; }
   const d = h('dialog', { class: 'sheet bottom learn-sheet lamp-sheet' },
     h('div', { class: 'sheet-head' }, h('h2', {}, lt('learn.lampsTitle')), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')),
     lampRow('big'),

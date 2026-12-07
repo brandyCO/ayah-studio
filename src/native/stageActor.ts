@@ -4,7 +4,7 @@
 // its own copy of the bendy springs (StageBendy.java / StageBendy.swift). What each move asks of the body is worked out
 // here by bendyStage.ts itself and handed over once as numbers, so the phone never needs its own copy of the gestures.
 import { bendyData, parse, type Xp } from '../ui/figure';
-import { ENERGY, acted } from '../ui/rig';
+import { ENERGY, SIGNATURE, acted } from '../ui/rig';
 import type { Gesture } from '../ui/feelings';
 import { BendyStage, FEELS, type BendyInfo, type Cmd } from '../ui/bendyStage';
 import type { Want } from '../ui/bendy';
@@ -81,7 +81,13 @@ function send(scope: string, list: { key: string; part: unknown }[]) { if (list.
 
 // ---------- the actor
 /** The Actor of actor.ts, drawn natively, with its place on the page to follow. */
+/** Inside the flame (the power-up): `m` the gradient map as a 4×5 colour matrix (as Android's ColorMatrix, offsets
+ *  0–255), blended by `k` over `ms`; `front` a PNG (base64) of the flame's base laid over the feet at `fx, fy, fw, fh`
+ *  (box units: the figure is 200 wide), shown at opacity `fop` over `fms`. */
+export interface FireLook { m?: number[]; k?: number; ms?: number; front?: string; fx?: number; fy?: number; fw?: number; fh?: number; fop?: number; fms?: number }
 export interface StageActor extends Actor {
+  /** Lights it from inside a flame (the power-up). */
+  fire(o: FireLook): void;
   /** Puts it on screen where its place is now: `dx` = how far the page is still to slide (CSS px), after `delay` ms over `ms`. */
   show(dx?: number, delay?: number, ms?: number): void;
   /** Its place moved (scrolled, resized). */
@@ -98,7 +104,7 @@ export interface StageActor extends Actor {
   see(on: boolean): void;
   /** Stands at a place the phone gave (a native screen's slot, CSS px of its scrolling body; `doc`: moved with that
    *  scroll), not where its element is. Shown there at once, moved there after. */
-  place(r: Rect): void;
+  place(r: Rect, ms?: number): void;
   /** Resolved once its first pictures are with the phone. */
   readonly ready: Promise<void>;
   readonly native: true;
@@ -203,21 +209,26 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     clip(r) { clipNow = r ?? undefined; },
     pin(doc, view) { docNow = doc; viewNow = view ?? undefined; },
     see(on) { if (!gone) call('see', { id, on }); },
+    fire(o) { if (!gone) void hasSize.then(() => { if (!gone) call('act', { id, a: 'fire', ...o }); }); },
     show(dx = 0, delay = 0, ms = 0) {
       if (gone) return;
       void start();
       const r = at();
       call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms, clip: clipNow, doc: docNow, vclip: viewNow });
       shown = true;
+      // A personality just picked in the builder: the first of your characters shown after it plays that
+      // personality's own move once, so the choice is seen to stick (Marwan 2026-12-05, "it doesn't stay").
+      if (mine) { let p: string | null = null; try { p = sessionStorage.getItem('personaShow'); } catch { /* ignore */ }
+        if (p && !cls.includes('fb-')) { try { sessionStorage.removeItem('personaShow'); } catch { /* ignore */ } window.setTimeout(() => { if (!gone) cmd({ g: SIGNATURE[who] }); }, delay + ms + 700); } }
       // Measured again once everything round it has settled (a dialog's own opening, the page's slide).
       window.clearTimeout(follow);
       follow = window.setTimeout(() => api.follow(), delay + ms + 80);
     },
-    place(r) {
+    place(r, ms = 0) {
       fixed = { ...r }; docNow = true;
-      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: true }); else api.show();
+      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: true, ms, vclip: viewNow }); else api.show();
     },
-    follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: true }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
+    follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: true, vclip: viewNow }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
     hide(dx = 0, ms = 0) {
       if (gone) return;
       gone = true;
@@ -225,7 +236,8 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       call('hide', { id, dx, ms });
     },
     hop(k = 0.5) { cmd(bold && k >= 0.8 ? { g: 'boldhop', ms: 1250 } : { g: 'hop', k: bold ? Math.min(1, k * 1.25) : k, ms: 480 + 160 * k }); },
-    cheer(ms = 1900) { cmd(bold ? { g: 'boldcheer', ms: Math.max(1600, ms) } : { g: 'cheer' }); sparkle(el, 10, 0.3); },
+    // a long cheer (the power-up holds one for its whole moment) keeps its length; a plain one plays its script's own
+    cheer(ms?: number) { cmd(bold ? { g: 'boldcheer', ms: Math.max(1600, ms ?? 1900) } : ms && ms > 2500 ? { g: 'boldcheer', ms } : { g: 'cheer' }); sparkle(el, 10, 0.3); },
     wave(ms = 2200) { cmd({ g: 'wave', ms }); },
     happy: () => feel('happy'),
     encourage: () => feel('encourage'),

@@ -33,8 +33,8 @@ export async function showHadith(root: HTMLElement, id: number): Promise<() => v
 }
 
 /** The record for `id`: the full one when it can be had, else the notification's own text (offline, first time). */
-type Rec = HadithDetail & { as?: string; ag?: string };
-async function record(id: number, code: string): Promise<{ d: Rec; full: boolean } | null> {
+export type Rec = HadithDetail & { as?: string; ag?: string };
+export async function record(id: number, code: string): Promise<{ d: Rec; full: boolean } | null> {
   const [d, a] = await Promise.all([hadithDetail(id, code), code === 'ar' ? null : hadithDetail(id, 'ar')]);
   if (d) return { d: { ...d, a: d.a || a?.t || '', as: a?.s, ag: a?.g }, full: true };
   const n = (await noteHadiths(code)).find((x) => x[0] === id);
@@ -99,8 +99,8 @@ async function hadithView(id: number, code: string): Promise<HTMLElement> {
 }
 
 // ── Which language shows: Arabic + the translation (default), Arabic only, or the translation only (remembered) ──
-type Show = 'both' | 'ar' | 'tr';
-function showMode(code: string, d: HadithDetail): Show {
+export type Show = 'both' | 'ar' | 'tr';
+export function showMode(code: string, d: HadithDetail): Show {
   if (code === 'ar') return 'ar';
   if (!d.a) return 'tr';
   try { const v = localStorage.getItem('hadithShow'); if (v === 'ar' || v === 'tr') return v; } catch { /* ignore */ }
@@ -122,7 +122,7 @@ function showChips(cur: Show, pick: (m: Show) => void): HTMLElement {
 
 // ── The Prophet's words ﷺ (inside «…», “…” or "…" as the source marks them) stand out; the narrator's line around them
 // is quieter. A text without such marks is shown as it is. The text itself is never changed, only coloured. ──
-type Seg = { s: string; m: boolean | null };
+export type Seg = { s: string; m: boolean | null };
 const PAIRS: Record<string, string> = { '«': '»', '“': '”', '"': '"' };
 export function matnSegs(text: string): Seg[] {
   const out: Seg[] = [];
@@ -149,7 +149,7 @@ const matnSpans = (text: string) => matnSegs(text).map((x) => x.m === null ? x.s
 
 const paras = (s: string, code: string) => s.split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x) => h('p', { lang: code }, x));
 
-function plain(d: Rec, code: string, show: Show, id: number) {
+export function plain(d: Rec, code: string, show: Show, id: number) {
   const lines = code === 'ar' ? [d.a || d.t] : show === 'ar' ? [d.a] : show === 'tr' ? [d.t] : [d.a, d.t].filter(Boolean);
   const l = sourceLine(id, d, code, show);
   return `${lines.join('\n\n')}\n— ${l.s}${l.g ? ` (${l.g})` : ''} · ${l.no}\n\n${hdt('hd.shareFoot')}`;
@@ -246,7 +246,7 @@ function shareSheet(id: number, d: Rec, code: string) {
   void draw();
 }
 
-async function shareCard(id: number, d: Rec, code: string, link: boolean, show: Show) {
+export async function shareCard(id: number, d: Rec, code: string, link: boolean, show: Show) {
   try {
     const c = await cardCanvas(id, d, code, link, show);
     const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'));
@@ -268,15 +268,15 @@ async function shareCard(id: number, d: Rec, code: string, link: boolean, show: 
   } catch (e) { if ((e as Error).name !== 'AbortError') toast((e as Error).message); }
 }
 
-const AR_FONT = `'Noto Naskh Arabic', 'AmiriQuran', 'ArabicUI', serif`;
-const UI_FONT = `'Nunito', system-ui, sans-serif`;
+export const AR_FONT = `'Noto Naskh Arabic', 'AmiriQuran', 'ArabicUI', serif`;
+export const UI_FONT = `'Nunito', system-ui, sans-serif`;
 const AR_UI = `'ArabicUI', 'Noto Naskh Arabic', system-ui, sans-serif`;
 
 /** A run of words of one kind (the Prophet's words, the narrator's, or unmarked) on one line. */
-type Run = { t: string; m: boolean | null; g?: boolean };
+export type Run = { t: string; m: boolean | null; g?: boolean };
 /** Wraps coloured segments to `width`, keeping each word whole and in its segment. A mark that touches a word with no
  *  space (`أمه».`) stays joined to it (`g`): it is drawn against it and never wrapped away from it. */
-function wrapRich(ctx: CanvasRenderingContext2D, segs: Seg[], width: number): Run[][] {
+export function wrapRich(ctx: CanvasRenderingContext2D, segs: Seg[], width: number): Run[][] {
   const words: Run[] = [];
   let spaced = true;
   for (const sg of segs) {
@@ -307,7 +307,7 @@ function wrapRich(ctx: CanvasRenderingContext2D, segs: Seg[], width: number): Ru
   return lines;
 }
 /** Draws one line centred on `cx`, run by run, right to left for Arabic (and Urdu, Persian…), each in its colour. */
-function drawRich(ctx: CanvasRenderingContext2D, line: Run[], cx: number, y: number, rtl: boolean, paint: (m: boolean | null) => void) {
+export function drawRich(ctx: CanvasRenderingContext2D, line: Run[], cx: number, y: number, rtl: boolean, paint: (m: boolean | null) => void) {
   ctx.direction = rtl ? 'rtl' : 'ltr';
   ctx.textAlign = 'left';
   const sp = ctx.measureText(' ').width;
@@ -322,7 +322,7 @@ function drawRich(ctx: CanvasRenderingContext2D, line: Run[], cx: number, y: num
   ctx.shadowBlur = 0;
 }
 
-async function cardCanvas(id: number, d: Rec, code: string, brand: boolean, show: Show): Promise<HTMLCanvasElement> {
+export async function cardCanvas(id: number, d: Rec, code: string, brand: boolean, show: Show): Promise<HTMLCanvasElement> {
   const [photo] = await Promise.all([loadPhoto(id),
     document.fonts.load(`48px ${AR_FONT}`, 'قال'), document.fonts.load(`40px ${UI_FONT}`)].map((p) => p.catch(() => null)));
   const W = 1080, PAD = 104, TW = W - PAD * 2;
@@ -510,8 +510,8 @@ function frame(ctx: CanvasRenderingContext2D, W: number, H: number, P: Palette, 
 // ── Theme colours (owner request 2026-11-30): the card takes the user's Theme colours. Emerald keeps its night green
 // and gold light; every other theme its own night, with light, the Prophet's words and the frame in its brightest
 // colour lifted towards white. Triples (r, g, b) so each use picks its own alpha. ──
-type RGB = [number, number, number];
-type Palette = { bg: string; bg2: string; lit: RGB; cream: RGB; matn: RGB; glow: RGB; soft: RGB; ink: RGB };
+export type RGB = [number, number, number];
+export type Palette = { bg: string; bg2: string; lit: RGB; cream: RGB; matn: RGB; glow: RGB; soft: RGB; ink: RGB };
 const hex = (x: string): RGB => { const n = parseInt(x.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const toward = (c: RGB, t: number): RGB => c.map((v) => Math.round(v + (255 - v) * t)) as RGB;
 function hsl(h: number, s: number, l: number): string {
@@ -520,7 +520,7 @@ function hsl(h: number, s: number, l: number): string {
   return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 const rgbA = (c: RGB, a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-function palette(): Palette {
+export function palette(): Palette {
   const x = themeById(themeId());
   if (x.id === DEFAULT_THEME) {
     return { bg: '#0b1712', bg2: '#0e2219', lit: [255, 224, 160], cream: [255, 236, 190], matn: [255, 231, 176],
@@ -572,7 +572,7 @@ function saidHere(arS: string): string | null {
   return hdt('hd.by', { who });
 }
 const ARABIC = /[؀-ۿ]/;
-function sourceLine(id: number, d: Rec, code: string, show: Show): { s: string; g: string; no: string; ar: boolean } {
+export function sourceLine(id: number, d: Rec, code: string, show: Show): { s: string; g: string; no: string; ar: boolean } {
   const ui = lang() as string;
   if (code === 'ar' || (show === 'ar' && d.as)) {
     return { s: code === 'ar' ? d.s : d.as!, g: code === 'ar' ? d.g : d.ag || '', no: hdtAr('hd.no', { n: id }), ar: true };

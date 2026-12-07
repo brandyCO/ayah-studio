@@ -1,0 +1,55 @@
+// A course lesson's own settings (the lesson's ⋯): slow audio, "Can't listen now" (listening cards left out for 15 min),
+// the Arabic written in Latin letters (an approximate reading aid, never the text itself), the Arabic's size and easier
+// questions (two choices). This device only (localStorage `courseOpts`), plus the lesson to resume (`courseResume`).
+export interface CourseOpts { slow?: boolean; quiet?: number; translit?: boolean; size?: 0 | 1 | 2; easy?: boolean }
+const KEY = 'courseOpts', RES = 'courseResume';
+export function courseOpts(): CourseOpts { try { return JSON.parse(localStorage.getItem(KEY) || '{}') as CourseOpts; } catch { return {}; } }
+export function setCourseOpts(o: Partial<CourseOpts>) {
+  try { localStorage.setItem(KEY, JSON.stringify({ ...courseOpts(), ...o })); } catch { /* ignore */ }
+  window.dispatchEvent(new Event('course-opts'));
+}
+export const listenOff = () => (courseOpts().quiet ?? 0) > Date.now();
+export const arScale = () => [1, 1.2, 1.4][courseOpts().size ?? 0] ?? 1;
+
+// ---------- resume mid-lesson ----------
+export interface Resume { key: string; seed: number; at: number; right: number; asked: number; mistakes: number; t: number }
+export function resumeOf(key: string): Resume | null {
+  try { const r = JSON.parse(localStorage.getItem(RES) || 'null') as Resume | null; return r && r.key === key && Date.now() - r.t < 6 * 3600e3 ? r : null; } catch { return null; }
+}
+export function keepResume(r: Omit<Resume, 't'> | null) { try { if (r) localStorage.setItem(RES, JSON.stringify({ ...r, t: Date.now() })); else localStorage.removeItem(RES); } catch { /* ignore */ } }
+
+// ---------- the Arabic in Latin letters ----------
+const C: Record<string, string> = { 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'j', 'ح': 'ḥ', 'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh',
+  'ص': 'ṣ', 'ض': 'ḍ', 'ط': 'ṭ', 'ظ': 'ẓ', 'ع': 'ʿ', 'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ه': 'h', 'ة': 'h',
+  'ء': 'ʾ', 'أ': 'ʾ', 'إ': 'ʾ', 'ؤ': 'ʾ', 'ئ': 'ʾ', 'و': 'w', 'ي': 'y', 'ى': 'ā', 'ی': 'y', 'ک': 'k' };
+const V: Record<string, string> = { 'َ': 'a', 'ِ': 'i', 'ُ': 'u', 'ً': 'an', 'ٍ': 'in', 'ٌ': 'un', 'ٰ': 'ā', 'ٖ': 'ī', 'ٗ': 'ū' };
+const MARK = /[َ-ْٰٖٕٗٓٔ]/;
+/** An approximate reading of Arabic with harakat in Latin letters (as a learner's aid). */
+export function translit(s: string): string {
+  return s.split(/\s+/).filter(Boolean).map((w) => {
+    const ch = [...w.replace(/[ۖ-ۭـ۝٠-٩٠-٩()«»"“”،؛.!؟:]/g, '')];
+    let out = '';
+    for (let i = 0; i < ch.length; i++) {
+      const c = ch[i], next = ch[i + 1] ?? '';
+      if (c === '\u0651') { const m = /(th|kh|dh|sh|gh|[bdfhjklmnqrstwyzḥṣḍṭẓʿʾ])(a|i|u)?$/.exec(out); if (m) { let pre = out.slice(0, m.index); if (/(^|wa|fa|bi|li|ka)a?l$/.test(pre)) pre = pre.slice(0, -1); out = pre + m[1] + m[1] + (m[2] ?? ''); } continue; }
+      if (c === '\u0670' && out.endsWith('a')) { out = `${out.slice(0, -1)}ā`; continue; }
+      if (V[c]) { out += V[c]; continue; }
+      if (MARK.test(c)) continue;
+      if (c === 'ا' || c === 'ٱ' || c === 'آ') {
+        if (c === 'آ') { out += 'ʾā'; continue; }
+        if (!out) { out += c === 'ٱ' || !MARK.test(next) ? 'a' : ''; continue; }
+        if (out.endsWith('a')) { out = `${out.slice(0, -1)}ā`; continue; }
+        if (/[iu]$/.test(out) && !MARK.test(next)) continue; // a joining alif after bi-, li-…
+        if (/[iu]$/.test(out) && !MARK.test(next)) continue; // a joining alif after bi-, li-, wa-…
+        if (/(an|ā)$/.test(out)) continue; // the alif after tanwin or a long a is silent
+        if (!MARK.test(next)) { out += 'ā'; continue; }
+        continue;
+      }
+      if (c === 'و' && !MARK.test(next) && out.endsWith('u')) { out = `${out.slice(0, -1)}ū`; continue; }
+      if ((c === 'ي' || c === 'ى' || c === 'ی') && !MARK.test(next) && out.endsWith('i')) { out = `${out.slice(0, -1)}ī`; continue; }
+      if (c === 'ى' && out.endsWith('a')) { out = `${out.slice(0, -1)}ā`; continue; }
+      if (C[c]) { out += c === 'ة' && MARK.test(next) ? 't' : C[c]; continue; }
+    }
+    return out.replace(/^ʾ/, '');
+  }).filter(Boolean).join(' ');
+}

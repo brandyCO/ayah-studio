@@ -36,7 +36,7 @@ export function welcomeReveal(done: Promise<unknown>, tier: () => number | null)
   if (!still && momentsNative() && stageOn()) return nativeFlow(sel, first, done, tier);
   const em = h('span', { class: 'rw-em' }, tierEmblem(sel));
   const me = still || !myFigureCode() ? null : actor('rw-actor');
-  const title = h('h2', {}, rt('rk.leagueTitle', { tier: rt(`rk.tier.${tierKey[sel]}` as RankKey) }));
+  const title = h('h2', { class: 'rw-title' }, rt('rk.leagueTitle', { tier: rt(`rk.tier.${tierKey[sel]}` as RankKey) }));
   const label = h('span', { class: 'rw-label' }, rt('rk.continue'));
   const fill = h('i', { class: 'rw-fill' });
   const btn = h('button', { class: 'rw-btn', disabled: true, 'aria-label': rt('rk.continue') }, fill, label);
@@ -155,8 +155,19 @@ async function nativeFlow(sel: number, first: number | null, done: Promise<unkno
       }, 55, 120);
       void nat.leave(to).then(resolve);
     };
-    nat.onOk(go);
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') { document.removeEventListener('keydown', onKey); go(); } };
+    // Leaving the screen (tab switch, back) takes the welcome away with it, never left over another screen.
+    const away = () => {
+      if (gone) return;
+      gone = true;
+      ready = true;
+      off();
+      void nat.leave(null).then(resolve);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter') { off(); go(); } };
+    const off = () => { document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', away); window.removeEventListener('popstate', away); };
+    nat.onOk(() => { off(); go(); });
     document.addEventListener('keydown', onKey);
+    window.addEventListener('hashchange', away);
+    window.addEventListener('popstate', away);
   });
 }

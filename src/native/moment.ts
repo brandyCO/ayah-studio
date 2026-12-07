@@ -212,7 +212,7 @@ export function drawCanvas(w: number, h: number, scale: number, f: (g: CanvasRen
 
 // ---------- the scene
 /** A layer: 0 a picture, 1 a solid colour (`c`, #aarrggbb), 2 a number drawn from a strip of glyphs (picture `i`:
- *  '0'…'9' then '+' side by side, each `gw` CSS px wide, as tall as the layer; `al` 0 start, 1 centre, 2 end; `pre` 1 shows a '+'). Light drawn by the
+ *  '0'…'9' then '+' side by side, each `gw` CSS px wide, as tall as the layer; `al` 0 start, 1 centre, 2 end; `pre` 1 shows a '+', which advances by `pw` CSS px when given, its own width as in text). Light drawn by the
  *  phone itself (no picture to make or hand over, sharp at any size): 3 a radial gradient filling the box (centre
  *  `cx, cy` and radii `rx, ry` as fractions of the box: an ellipse; `st` stops [offset, #aarrggbb]), 4 a linear one
  *  (`an` its CSS angle in degrees, 0 upwards, 90 to the right, over the CSS gradient line; `st`), 5 rays from the
@@ -221,7 +221,7 @@ export function drawCanvas(w: number, h: number, scale: number, f: (g: CanvasRen
  *  Box `x, y, w, h` in CSS px of its parent (the screen for none), pivot `ox, oy` as fractions of the box, `op` its
  *  opacity at rest. */
 export interface NLayer {
-  k: 0 | 1 | 2 | 3 | 4 | 5; i?: number; c?: string; gw?: number; al?: number; pre?: number; v?: number;
+  k: 0 | 1 | 2 | 3 | 4 | 5; i?: number; c?: string; gw?: number; pw?: number; al?: number; pre?: number; v?: number;
   st?: [number, string][]; cx?: number; cy?: number; rx?: number; ry?: number; an?: number; sp?: number; wd?: number;
   x: number; y: number; w: number; h: number; ox: number; oy: number; p: number; op: number;
   /** Masked: kept only where an earlier picture layer `mk` is (drawn at that layer's own place). */
@@ -331,6 +331,8 @@ export class Scene {
   readonly own: number[] = [];
   private cur: NCue | null = null;
   private t = 0;
+  /** The screen it was made for: a moment never starts over another one (see `play`). */
+  readonly route = location.hash;
   constructor(w: number, h: number) { this.data = { w, h, layers: [], cues: [], regions: [], start: 'in', back: '' }; }
 
   layer(o: Partial<NLayer> & { x: number; y: number; w: number; h: number }): number {
@@ -407,8 +409,14 @@ export interface Played {
 }
 
 let nextScene = 1;
+/** Scenes on screen now. */
+let playing = 0;
+export const momentsPlaying = () => playing;
 /** Plays a scene; `on` gets its events. Resolves once the phone has it (rejects when it cannot: play the web one). */
 export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Played> {
+  // Left the screen while its pictures were being made (a tab switch, back): it is not played over the new screen.
+  // Every scene's caller treats a refused play as nothing shown and puts its characters and sparks away.
+  if (location.hash !== s.route) { forget(s.own); throw new Error('moment: screen left'); }
   listen();
   const id = nextScene++;
   let gone!: () => void;
@@ -418,6 +426,10 @@ export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Play
     on(e);
   });
   try { await call('play', { id, scene: JSON.stringify(s.data) }); } catch (e) { handlers.delete(id); throw e; }
+  // While it plays, the screens' own characters (on the Stage, above every screen) step off (base.ts `kit-moment`):
+  // one stood at the bottom of the chest moment, the Goals screen's, under the moment's own (Marwan 2026-12-05).
+  playing++; window.dispatchEvent(new CustomEvent('kit-moment', { detail: playing }));
+  void isGone.then(() => { playing = Math.max(0, playing - 1); window.dispatchEvent(new CustomEvent('kit-moment', { detail: playing })); });
   let ended = false;
   return {
     cue(n, def) { if (!ended) void call('cue', { id, n, ...(def ? { def: JSON.stringify(def) } : {}) }).catch(() => {}); },

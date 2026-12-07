@@ -516,6 +516,11 @@ export function startNativePages(r: Reader) {
     on('moving', (e: { on: boolean }) => r.moving(e.on)),
     on('fail', (e: { error: string }) => stop(`phone: ${e.error}`)),
   ];
+  // Back from another app: the phone may have let its pictures go and the web view may not have repainted yet, which
+  // left a blank page until a tap. Everything is sent again and the page armed afresh.
+  const back = () => { if (document.visibilityState !== 'visible' || dead) return; paperSig = ''; have.clear(); last = ''; queue(); };
+  document.addEventListener('visibilitychange', back);
+  offs.push(() => document.removeEventListener('visibilitychange', back));
   // A sheet sliding over the pages moves without changing the reader: look twice a second as well.
   const tick = window.setInterval(queue, 500);
   // Something laid over the pages (a pill, a hint, a toast) is left to the page at once, not half a second later.

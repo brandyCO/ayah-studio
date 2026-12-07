@@ -8,7 +8,7 @@
 import { todaysAyah } from '../data/daily';
 import { t } from '../i18n';
 import { h, haptic, toast } from './dom';
-import { icon } from './icons';
+import { tabSvg, TAB_COLOR, type TabId } from './tabArt';
 import { lastRead } from './prefs';
 import { followAlong, playerActive } from './playerHub';
 import { onAccount } from '../cloud/auth';
@@ -103,6 +103,14 @@ window.addEventListener('path-mode', () => {
   }
 });
 
+// Duolingo-style pictures (owner 2026-12-02): drawn once per tab, cloned for each bar.
+const arts = new Map<TabId, Element>();
+const art = (id: TabId) => {
+  let a = arts.get(id);
+  if (!a) { const t = document.createElement('template'); t.innerHTML = tabSvg(id); a = t.content.firstElementChild!; arts.set(id, a); }
+  return a.cloneNode(true) as Element;
+};
+
 export function tabBar(active: Tab, on: TabHandlers = {}, auto = false): HTMLElement {
   watchMeTab();
   // Learn is its own tab again, in the middle (owner request 2026-12-02); Create is reached from the mushaf's top bar.
@@ -111,7 +119,8 @@ export function tabBar(active: Tab, on: TabHandlers = {}, auto = false): HTMLEle
     h('button', {
       class: `tab-btn ${id}${id === active ? ' on' : ''}${id === active && hopped(id) ? ' hop' : ''}${id === 'goals' && rewardWaiting() ? ' has-dot' : ''}`, 'aria-current': id === active ? 'page' : false,
       onclick: () => { haptic(); if (id !== active) hopNext(id); act(); },
-    }, (id === 'me' && meAv()) || icon(ic, 24), h('span', {}, label));
+      'aria-label': label, title: label, style: `--pc:${TAB_COLOR[id as TabId]}`,
+    }, h('i', { class: 'tab-box', 'aria-hidden': 'true' }, (id === 'me' && meAv()) || art(id as TabId)));
   return h('nav', { class: `tabbar${auto ? ' auto' : ''}`, 'aria-label': t('tab.nav') },
     // Listening from another screen: Read goes back to the page being recited.
     btn('read', 'book', t('tab.read'), on.read ?? (() => (playerActive() ? followAlong() : goMushaf()))),

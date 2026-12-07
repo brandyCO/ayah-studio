@@ -58,6 +58,7 @@ function skyOf(s: HTMLElement, h: number) {
 const mock = () => (globalThis as { __nui?: typeof NUi }).__nui;
 const Ui = new Proxy({} as typeof NUi, { get: (_t, k) => (mock() ?? NUi)[k as keyof typeof NUi] });
 let seq = 0;
+import { kitHidden, kitShown } from './kitTop';
 export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void {
   if (!uiOn() && !mock()) return () => {};
   const id = `ts${++seq}`, sidBody = `${id}:body`, sidTop = `${id}:top`, sidDock = `${id}:dock`;
@@ -125,6 +126,7 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
       await surface(topEl, sidTop, 4);
       await surface(dockEl, sidDock, 5);
       shown = true;
+      kitShown(sidBody, screen);
       document.documentElement.classList.add('nui-screen');
     } catch { await stepAside(); } finally {
       building = false;
@@ -133,7 +135,7 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
   }
   async function stepAside() {
     if (!shown) return;
-    shown = false; lastSig = ''; for (const k in sigs) sigs[k] = '';
+    shown = false; kitHidden(sidBody); lastSig = ''; for (const k in sigs) sigs[k] = '';
     document.documentElement.classList.remove('nui-screen');
     await Promise.all([sidBody, sidTop, sidDock].map((sid) => Ui.hide({ sid }).catch(() => {})));
   }
@@ -191,6 +193,7 @@ export function treeScreen(screen: HTMLElement, plan: TreePlan = {}): () => void
     screen.removeEventListener('animationend', onSettled); screen.removeEventListener('transitionend', onSettled);
     offs.forEach((h) => h.remove());
     document.documentElement.classList.remove('nui-screen');
+    kitHidden(sidBody);
     for (const sid of [sidBody, sidTop, sidDock]) void Ui.gone({ sid }).catch(() => {});
   };
 }

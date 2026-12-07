@@ -14,7 +14,9 @@ import type { UnlockPart } from '../../ui/unlock';
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
-import { FONT, round, svgCanvas, text, type Txt } from './draw';
+import { cText, cssBox, cssText, paintBox, cssCol, svgCanvas, tok, type Txt } from './draw';
+import { sp } from '../tokens';
+import { nFlare } from './flare';
 
 export interface UnlockMoment {
   k: Reveal;
@@ -29,7 +31,6 @@ const SKY: Record<Reveal, [number, string][]> = {
   room: [[0, '#3a3f74'], [0.45, '#a0617a'], [0.85, '#ffbf8a'], [1, '#ffdfae']],
   wardrobe: [[0, '#2f6c8f'], [0.4, '#6fb5c9'], [0.85, '#ffd6b0'], [1, '#ffe9c9']],
 };
-const FLOOR_LIT: Record<Reveal, string> = { shop: '#e9b77c', room: '#c9906a', wardrobe: '#e6c49a' };
 const GLOW_W: Record<Reveal, number> = { shop: 0.26, room: 0.9, wardrobe: 0.86 };
 const PIVOT: Record<string, number> = { 'ul-door': 1 / 3, 'ul-dl': 0.26, 'ul-dr': 0.74 };
 const SPRING = 'cubic-bezier(.2, 1.25, .4, 1)';
@@ -58,50 +59,52 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
   const ax = rtl ? W - aStart - A : aStart, ay = stTop + 0.96 * stH - A;
   const RW = 2.2 * SW;
 
-  // ---- the card (.ul-card): white, 28 round, padding 22 18 14, gap 8, centred
-  const CW = Math.min(W - 32, 520), inner = CW - 36;
-  const cardBg = dark ? `hsl(${P.hue} 30% 10%)` : '#ffffff', ink = dark ? '#e6ebe8' : '#1f2328', muted = dark ? '#8e9f98' : '#6b6f76';
-  const kick = text(c.words.kicker.toLocaleUpperCase(), `900 13px ${FONT}`, '#6c5ce7', inner, 0.06, rtl);
-  const fsT = Math.max(24, Math.min(30, W * 0.07));
-  const title = text(c.words.title, `900 ${fsT}px ${FONT}`, ink, inner, 0, rtl);
-  const body = text(c.words.text, `500 15px ${FONT}`, muted, inner, 0, rtl);
-  const nextT = c.words.next ? text(c.words.next, `900 13px ${FONT}`, '#5b3fbf', inner - 24, 0, rtl) : null;
-  const goT = text(c.words.go, `800 18px ${FONT}`, '#ffffff', inner - 36, 0, rtl);
-  const laterT = text(c.words.later, `700 15px ${FONT}`, ink, inner - 32, 0, rtl);
-  const nextW = nextT ? nextT.w + 24 : 0, nextH = nextT ? nextT.h + 12 : 0;
-  const goW = Math.min(inner, 360), goH = goT.h + 30;
-  const laterW = laterT.w + 32, laterH = Math.max(44, laterT.h + 18);
+  // ---- the card, from unlock.css itself (tokens.ts): .ul-card, .ul-kicker, .ul-title, .ul-text, .ul-next, the brand button
+  const CW = Math.min(W - 32, 520);
+  const bCard = cssBox('ul-card'), [pT, pR, pB, pL] = bCard.p ?? [22, 18, 14, 18], CR = typeof bCard.r === 'number' ? bCard.r : 28;
+  const inner = CW - pL - pR, gap = sp(2);
+  const ink = cssCol(tok('text'), dark ? '#e6ebe8' : '#1f2328');
+  const tK = cssText('ul-kicker', ['ul-card']), tT = cssText('ul-title', ['ul-card']), tB = cssText('ul-text', ['ul-card']);
+  const tN = cssText('ul-next'), bN = cssBox('ul-next');
+  const bGo = cssBox('primary brand-btn ul-go'), tGo = cssText('primary brand-btn ul-go');
+  const bLa = cssBox('chip ul-later'), tLa = cssText('chip ul-later');
+  const kick = cText(c.words.kicker.toLocaleUpperCase(), tK, '#6c5ce7', inner, rtl);
+  const title = cText(c.words.title, tT, ink, inner, rtl);
+  const body = cText(c.words.text, tB, ink, inner, rtl);
+  const nP = bN.p ?? [6, 12, 6, 12], goP = bGo.p ?? [15, 18, 15, 18], laP = bLa.p ?? [9, 16, 9, 16];
+  const nextT = c.words.next ? cText(c.words.next, tN, '#5b3fbf', inner - nP[1] - nP[3], rtl) : null;
+  const goT = cText(c.words.go, tGo, '#ffffff', inner - goP[1] - goP[3], rtl);
+  const laterT = cText(c.words.later, tLa, ink, inner - laP[1] - laP[3], rtl);
+  const nextW = nextT ? nextT.w + nP[1] + nP[3] : 0, nextH = nextT ? nextT.h + nP[0] + nP[2] : 0;
+  const goW = Math.min(inner, 360), goH = goT.h + goP[0] + goP[2];
+  const laterW = laterT.w + laP[1] + laP[3], laterH = Math.max(tok('tap', 'n') || 44, laterT.h + laP[0] + laP[2]);
   const rows: [Txt | null, number, number][] = [[kick, kick.w, kick.h], [title, title.w, title.h], [body, body.w, body.h]];
   if (nextT) rows.push([null, nextW, nextH]);
-  let y = 22;
+  let y = pT;
   const at: number[] = [];
-  for (const [, , h] of rows) { at.push(y); y += h + 8; }
-  const goY = y + 6; y = goY + goH + 8;
+  for (const [, , h] of rows) { at.push(y); y += h + gap; }
+  const goY = y + 6; y = goY + goH + gap;
   const laterY = y; y += laterH;
-  const CH = y + 14;
+  const CH = y + pB;
   const cx0 = (W - CW) / 2, cy0 = H - 20 - CH;
   const cardP = pic(`ul-card|${k}|${c.words.title}|${c.words.next ?? ''}|${Math.round(CW)}|${dark ? 1 : 0}|${P.deep}|${SC}|${rtl ? 1 : 0}`, async () => {
     const ims = await Promise.all([kick, title, body, nextT, goT, laterT].map((x) => x?.draw(SC) ?? null));
     return drawCanvas(CW + 2 * G, CH + 2 * G, SC, (g) => {
       g.save();
-      g.shadowColor = 'rgba(40, 20, 80, .45)'; g.shadowBlur = 30 * SC; g.shadowOffsetY = 10 * SC;
-      round(g, G, G + 6, CW, CH, 28); g.fillStyle = 'rgba(0,0,0,.08)'; g.fill();
+      if (bCard.sh) { g.shadowColor = cssCol(bCard.sh[2]); g.shadowBlur = bCard.sh[1] * SC; g.shadowOffsetY = bCard.sh[0] * SC; }
+      paintBox(g, { r: CR, bg: bCard.bg, edge: bCard.edge }, G, G, CW, CH, dark ? `hsl(${P.hue} 30% 10%)` : '#ffffff');
       g.restore();
-      round(g, G, G, CW, CH, 28); g.fillStyle = cardBg; g.fill();
       const put = (im: HTMLCanvasElement | null, t: Txt | null, x: number, yy: number) => { if (im && t) g.drawImage(im, x, yy, t.w, t.h); };
       put(ims[0], kick, G + (CW - kick.w) / 2, G + at[0]);
       put(ims[1], title, G + (CW - title.w) / 2, G + at[1]);
       put(ims[2], body, G + (CW - body.w) / 2, G + at[2]);
       if (nextT) {
         const nx = G + (CW - nextW) / 2, ny = G + at[3];
-        round(g, nx, ny, nextW, nextH, nextH / 2); g.fillStyle = dark ? '#2b2550' : '#efeaff'; g.fill();
-        put(ims[3], nextT, nx + 12, ny + 6);
+        paintBox(g, { ...bN, r: nextH / 2 }, nx, ny, nextW, nextH, '#efeaff');
+        put(ims[3], nextT, nx + nP[3], ny + nP[0]);
       }
       const gx = G + (CW - goW) / 2, gy = G + goY;
-      round(g, gx, gy + 4, goW, goH, 12); g.fillStyle = P.deep2; g.globalAlpha = 0.55; g.fill(); g.globalAlpha = 1;
-      round(g, gx, gy, goW, goH, 12);
-      const gr = g.createLinearGradient(gx, gy, gx + goW, gy + goH);
-      gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); g.fillStyle = gr; g.fill();
+      paintBox(g, bGo, gx, gy, goW, goH, P.deep);
       put(ims[4], goT, gx + (goW - goT.w) / 2, gy + (goH - goT.h) / 2);
       put(ims[5], laterT, G + (CW - laterT.w) / 2, G + laterY + (laterH - laterT.h) / 2);
     });
@@ -116,7 +119,7 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
     g.ellipse(fw / 2, fh, fw / 2, fh, 0, Math.PI, 2 * Math.PI);
     g.closePath(); g.fill();
   }));
-  const pFd = floor('#2b2350'), pFl = floor(FLOOR_LIT[k]);
+  const pFd = floor(cssCol(cssBox('ul-floor', ['ul']).bg, '#2b2350')), pFl = floor(cssCol(cssBox('ul-floor', [`ul k-${k} lit`]).bg, '#e9b77c'));
 
   // ---- the scene
   const s = new Scene(W, H);
@@ -131,14 +134,14 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
   s.layer({ i: pFd, x: fx, y: fy, w: fw, h: fh });
   const fl = s.layer({ i: pFl, x: fx, y: fy, w: fw, h: fh, op: 0 });
   const scene = s.layer({ k: 1, c: '#00000000', x: sx, y: sy, w: SW, h: SW, op: 0 });
+  // flare(scene, 3, { size: 1.4 × the scene, under: true, hold: 0 }): under everything in the scene.
+  const flr = nFlare(s, pics, 3, SW / 2, SW / 2, SW * 1.4, SC, 0, scene);
   const rays = s.layer({ k: 5, c: '#47ffffff', sp: 22.5, wd: 6, st: [[0, '#ff000000'], [0.08, '#ff000000'], [0.46, '#00000000']],
     x: SW / 2 - RW / 2, y: 0.46 * SW - RW / 2, w: RW, h: RW, p: scene, op: 0 });
   const gw = GLOW_W[k] * SW;
   const glowAt = c.art.glows.map(([px, py]) => [px / 100 * SW, py / 100 * SW] as const);
   const glow = glowAt.map(([gx, gy]) => s.layer({ k: 3, st: [[0, '#f2ffecaa'], [0.18, '#f2ffecaa'], [0.42, '#73ffd678'], [0.7, '#00ffd678']],
     cx: 0.5, cy: 0.5, rx: 0.707, ry: 0.707, x: gx - gw / 2, y: gy - gw / 2, w: gw, h: gw, p: scene, op: 0 }));
-  const BL = SW * 1.4;
-  const bloom = s.layer({ k: 3, st: [[0, '#fffff4d6'], [0.25, '#b3ffd36b'], [0.6, '#00ffb53d']], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: (SW - BL) / 2, y: (SW - BL) / 2, w: BL, h: BL, p: scene, op: 0 });
   const L = c.art.parts.map((p, i) => ({ cls: p.cls, l: s.layer({ i: partP[i], x: 0, y: 0, w: SW, h: SW, p: scene, ox: PIVOT[p.cls] ?? 0.5, op: p.cls === 'ul-lamps' ? 0.25 : 1 }) }));
   const part = (cls: string) => L.find((x) => x.cls === cls)?.l ?? -1;
   const card = s.layer({ i: cardP, x: cx0 - G, y: cy0 - G, w: CW + 2 * G, h: CH + 2 * G, op: 0 });
@@ -166,7 +169,7 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
     door('ul-door', 0.21, 0); door('ul-dl', 0.17, 0); door('ul-dr', 0.17, 80);
     s.anim(rays, [{ opacity: 0 }, { opacity: 1 }], { d: 1000, dl: 200, easing: 'ease', fill: 'backwards' });
     s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { d: 50000, it: 0, easing: 'linear' });
-    s.anim(bloom, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1)', offset: 0.35 }, { opacity: 0, transform: 'scale(1.15)' }], { d: 1100, easing: 'ease-out' });
+    flr.burst();
     glow.forEach((g, i) => {
       const dl = k === 'shop' ? i * 140 : 0;
       s.anim(g, [{ opacity: 0 }, { opacity: 1 }], { d: 600, dl, easing: 'ease', fill: 'backwards' });
@@ -202,6 +205,7 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
     s.set(rays, { op: 1 });
     s.anim(rays, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { d: 50000, it: 0, easing: 'linear' });
     for (const g of glow) s.set(g, { op: 1, sx: 1, sy: 1 });
+    flr.still();
     buttonsOn();
     s.ev(0, 'skipped');
   }, { cancel: ['tl'], fin: true });
@@ -241,7 +245,7 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
     else if (n === 'go' || n === 'later' || n === 'next') close(n);
   };
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite: momentLight(),
-    colors: ['rgba(255,236,170,1)', 'rgba(255,214,120,1)', 'rgba(255,255,255,1)'].map((x) => stage.argb(x)) });
+    colors: ['cssCol(255,236,170,1)', 'cssCol(255,214,120,1)', 'cssCol(255,255,255,1)'].map((x) => stage.argb(x)) });
   me?.place({ x: ax + scrollX, y: ay + scrollY, w: A, h: A });
   await ready(pics, 2500);
   try { played = await play(s, on); } catch {

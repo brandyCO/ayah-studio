@@ -3,10 +3,12 @@
 // gives a new sum. Resolves true only for the right answer.
 import { h } from './dom';
 import { t } from '../i18n';
+import { kitOn } from '../native';
 
 const rnd = () => 11 + Math.floor(Math.random() * 9);
 
 export function parentGate(purpose = t('kids.grownUps')): Promise<boolean> {
+  if (kitOn()) return import('../native/screens/kids').then((m) => m.gateNative(purpose));
   return new Promise((resolve) => {
     let a = rnd();
     let b = rnd();

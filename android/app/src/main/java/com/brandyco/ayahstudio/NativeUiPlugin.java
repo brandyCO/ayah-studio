@@ -59,6 +59,7 @@ public class NativeUiPlugin extends Plugin {
     private final Map<String, Surf> surfs = new LinkedHashMap<>();
     private float dpr = 1f; private boolean rtl;
     private static final PathInterpolator EASE = new PathInterpolator(0.2f, 0.9f, 0.25f, 1.06f);
+    private static final PathInterpolator CSS_EASE = new PathInterpolator(0.25f, 0.1f, 0.25f, 1f);
 
     private final class Surf {
         final String sid; FrameLayout root; ScrollView sv; FrameLayout content;
@@ -75,7 +76,7 @@ public class NativeUiPlugin extends Plugin {
         return -1;
     }
 
-    private boolean isScrollRoot(View v) { for (Surf o : surfs.values()) if (o.root == v && o.scroll) return true; return false; }
+    private boolean isScrollRoot(View v) { for (Surf o : surfs.values()) if (o.root == v && o.scroll && o.doc) return true; return false; }
 
     private WebView web() { return getBridge() == null ? null : getBridge().getWebView(); }
     private static int px(double v, float d) { return (int) Math.round(v * d); }
@@ -83,13 +84,17 @@ public class NativeUiPlugin extends Plugin {
     @PluginMethod public void font(PluginCall call) {
         final String name = call.getString("name"), data = call.getString("data");
         if (name == null || data == null) { call.reject("no font"); return; }
-        new Thread(() -> { NativeUi.font(getContext(), name, data); call.resolve(); }).start();
+        new Thread(() -> { try { NativeUi.font(getContext(), name, data); call.resolve(); } catch (Throwable e) { call.reject("font " + e); } }).start();
     }
 
     @PluginMethod public void art(PluginCall call) {
         final String key = call.getString("key"), png = call.getString("png");
         if (key == null || png == null) { call.reject("no art"); return; }
-        new Thread(() -> { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); }).start();
+        new Thread(() -> {
+            // Never left unanswered (an OutOfMemoryError is not an Exception): a screen waits for this answer.
+            try { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); }
+            catch (Throwable e) { call.reject("art " + e); }
+        }).start();
     }
     /** Art that arrived after a tree was drawn: drawn again. */
     private void refresh() { main.post(() -> { for (Surf s : surfs.values()) for (View v : new View[] { s.body, s.top, s.dock }) if (v != null) v.invalidate(); }); }
@@ -180,7 +185,9 @@ public class NativeUiPlugin extends Plugin {
                 FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 lp.topMargin = px(s.topH, dpr);
                 lp.bottomMargin = px(s.dockB, dpr);
-                try { JSONObject g = o.getJSONObject("grad"); ShapeDrawable sd = g == null ? null : gradient(g, dpr); if (sd != null) s.body.setBackground(sd); } catch (Exception ignored) { }
+                // The sky is the screen's own background, as on the web: from the screen's top (behind the top bar), at least
+                // the screen's height (fillViewport), scrolling with the body.
+                try { JSONObject g = o.getJSONObject("grad"); ShapeDrawable sd = g == null ? null : gradient(g, dpr); if (sd != null) { s.content.setBackground(sd); s.sv.setFillViewport(true); } } catch (Exception ignored) { }
                 s.content.addView(s.body, lp);
             }
             s.sv.addView(s.content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -239,16 +246,16 @@ public class NativeUiPlugin extends Plugin {
                     if (s.root.getParent() instanceof ViewGroup) ((ViewGroup) s.root.getParent()).removeView(s.root);
                     // A whole screen lies right over the page, under the stage (its characters stand on it) and the
                     // mushaf; a bar or a card on top of everything.
-                    if (scrolls) { /* over the page and over the screens shown before it (a dialog over its screen), under the stage */
+                    // A sheet that scrolls a box of its own (doc false) stays a layer on top, over its dimmed backdrop.
+                    if (scrolls && s.doc) { /* over the page and over the screens shown before it (a dialog over its screen), under the stage */
                         int at = parent.indexOfChild(wv) + 1;
                         while (at < parent.getChildCount() && isScrollRoot(parent.getChildAt(at))) at++;
                         parent.addView(s.root, at);
                     } else parent.addView(s.root);
                 }
-                double x = o.optDouble("x", 0), y = o.optDouble("y", 0), w = o.optDouble("w", wv.getWidth() / dpr), h = o.optDouble("h", wv.getHeight() / dpr);
-                if (h <= 0) h = Math.max(1, wv.getHeight() / dpr - y); // `h` 0: down to the bottom (nativeUi.ts Surface)
+                double x = o.optDouble("x", 0), y = o.optDouble("y", 0), w = o.optDouble("w", wv.getWidth() / dpr), h0 = o.optDouble("h", 0), h = h0 > 0 ? h0 : wv.getHeight() / dpr; // 0 = the whole page (a screen)
                 s.scroll = scrolls; s.h = (float) h; s.dockB = (float) o.optDouble("dockB", 0);
-                s.root.setZ(scrolls ? 0 : (float) o.optDouble("z", 2)); s.root.setAlpha(1f); s.root.setVisibility(View.VISIBLE);
+                s.root.setZ(scrolls && s.doc ? 0 : (float) o.optDouble("z", 2)); s.root.setAlpha((float) o.optDouble("op", 1)); s.root.setVisibility(View.VISIBLE);
                 s.root.setTranslationX(0); s.root.setTranslationY(0);
                 place(s, x, y, w, h, wv);
                 build(s, o, w, h);
@@ -269,6 +276,11 @@ public class NativeUiPlugin extends Plugin {
             WebView wv = web();
             if (s == null || wv == null) { call.reject("not shown"); return; }
             double w = o.optDouble("w", s.root.getWidth() / dpr);
+            if (o.has("h") || o.has("w")) { // a bar whose content grew (or shrank) takes its new size
+                if (o.has("h") && o.optDouble("h", 0) > 0) s.h = (float) o.optDouble("h", s.h); // 0 = a screen keeps the page's height
+                ViewGroup.LayoutParams rp = s.root.getLayoutParams();
+                if (rp != null && (rp.width != px(w, dpr) || rp.height != px(s.h, dpr))) { rp.width = px(w, dpr); rp.height = px(s.h, dpr); s.root.setLayoutParams(rp); }
+            }
             NativeUi.KitView old = s.body;
             ViewGroup holder = old != null && old.getParent() instanceof ViewGroup ? (ViewGroup) old.getParent() : null;
             NativeUi.N body = tree(o, "body"), top = tree(o, "top"), dock = tree(o, "dock");
@@ -279,7 +291,18 @@ public class NativeUiPlugin extends Plugin {
                 if (top != null && s.top != null) s.top.set(top);
                 if (dock != null && s.dock != null) s.dock.set(dock);
                 JSObject laid = laid(s, (float) w);
-                holder.addView(next, old.getLayoutParams());
+                // The new card sits under the new top: a step whose top grew or shrank (the onboarding's question screens
+                // pin the character and its bubble in the top) must not keep the old card's margin, or it is drawn under
+                // the top while its places (the character's) are told for where it should be.
+                ViewGroup.LayoutParams olp = old.getLayoutParams();
+                ViewGroup.LayoutParams nlp = olp;
+                if (olp instanceof FrameLayout.LayoutParams) {
+                    FrameLayout.LayoutParams f0 = (FrameLayout.LayoutParams) olp, f1 = new FrameLayout.LayoutParams(f0);
+                    if (s.scroll) f1.topMargin = px(s.topH, dpr);
+                    nlp = f1;
+                }
+                holder.addView(next, nlp);
+                if (s.sv != null) s.sv.scrollTo(0, 0);
                 float dist = (float) w * dpr * (rtl ? -1 : 1) * slide;
                 next.setTranslationX(dist);
                 next.animate().translationX(0).setDuration(320).setInterpolator(EASE).start();
@@ -310,7 +333,8 @@ public class NativeUiPlugin extends Plugin {
             Surf s = surfs.get(sid); WebView wv = web();
             if (s == null || wv == null) { call.reject("not shown"); return; }
             int ms = o.optInt("ms", 0);
-            android.view.ViewPropertyAnimator a = s.root.animate().setDuration(Math.max(0, ms)).setInterpolator(EASE);
+            // ease: "css" = the web's own `ease` curve (bars that slide as the page's did), else the kit's soft overshoot
+            android.view.ViewPropertyAnimator a = s.root.animate().setDuration(Math.max(0, ms)).setInterpolator("css".equals(o.optString("ease")) ? CSS_EASE : EASE);
             if (o.has("x")) a.x(wv.getLeft() + px(o.optDouble("x", 0), dpr));
             if (o.has("y")) a.y(wv.getTop() + px(o.optDouble("y", 0), dpr));
             if (o.has("op")) a.alpha((float) o.optDouble("op", 1));

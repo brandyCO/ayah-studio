@@ -21,6 +21,12 @@ export async function showDawn() {
   let first;
   try { first = (await loadDuas()).wake[0]; } catch { return; }
   set('dawnSeen', dayKey(now));
+  if (!reduced() && (await import('../native/moment')).momentsNative()) {
+    const { playDawnScene } = await import('../native/moments/storyScene');
+    if (await playDawnScene({ kicker: akt('dw.morning'), ar: first.ar, en: lang() === 'ar' ? null : first.en,
+      ref: akt('ak.source', { ref: lang() === 'ar' ? first.refAr : first.ref }), say: akt('dw.say'), later: akt('dw.later'),
+      onSay: () => { haptic(); void import('./adhkar').then((m) => m.openDuas('wake')); } })) return;
+  }
   const sun = h('div', { class: 'dw-sun', 'aria-hidden': 'true' });
   const text = h('div', { class: 'dw-text' },
     h('p', { class: 'dw-kicker' }, akt('dw.morning')),

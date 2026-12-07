@@ -1,15 +1,19 @@
 // A course's path, its Topics and the course list as plain data (no elements): the web draws them (coursePath.ts,
 // courseScreens.ts) and the phone builds them (native/screens/coursePath.ts, courseLists.ts). What a tap does lives
 // here too, so both call the same logic.
-import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, isTopic, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
+import { dueUnits } from '../data/courseSpaced';
+import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
 import { unitTitle } from './courseRun';
-import { haptic } from './dom';
+import { haptic, toast } from './dom';
 
 export const SWAY = [0, 46, 70, 46, 0, -46, -70, -46];
 export const HUES = ['green', 'blue', 'violet', 'amber', 'teal', 'rose'];
 const LV: CourseKey[] = ['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'];
+const JOB: CourseKey[] = ['c.lvJob1', 'c.lvJob2', 'c.lvJob3', 'c.lvJob4', 'c.lvJob5'];
+/** What a level asks of the learner, in one line (Duolingo's section goals). */
+export const levelJob = (lv: number) => ct(JOB[Math.min(JOB.length - 1, lv)]);
 export const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct(LV[lv] ?? 'c.lv5')}`;
 
 export const G = {
@@ -19,6 +23,8 @@ export const G = {
   gate: '<path d="M5 21V10a7 7 0 0 1 14 0v11h-4v-7a3 3 0 0 0-6 0v7z" fill="currentColor"/>',
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
+  crown: '<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/>',
   down: '<path d="M12 4v11m-5-5 5 5 5-5M5 20h14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
 };
 const ICON: Record<string, string> = {
@@ -53,14 +59,14 @@ export const isOpen = (c: CourseId, u: Unit, flat: number, posFlat: number) => f
 // ---------- the path ----------
 
 /** What a tap on a step does: play a lesson, say it is locked, or offer a test that opens it early. */
-export type Act = { t: 'go'; u: Unit; n: number | string } | { t: 'locked' } | { t: 'unlock'; u: Unit };
+export type Act = { t: 'go'; u: Unit; n: number | string } | { t: 'locked' } | { t: 'unlock'; u: Unit } | { t: 'legend'; u: Unit };
 export type State = 'locked' | 'done' | 'current';
 export type Step =
-  | { k: 'coin' | 'review' | 'gate'; state: State; rounds: number; lead: boolean; x: number; px: number; label: string; cap?: string; glyph: string; act: Act }
+  | { k: 'coin' | 'review' | 'gate'; state: State; rounds: number; lead: boolean; x: number; px: number; label: string; cap?: string; glyph: string; act: Act; legend?: boolean }
   | { k: 'chest'; state: 'locked' | 'ready' | 'open'; x: number; px: number; label: string; u: Unit; title: string };
 export type Item =
   | { k: 'earlier' }
-  | { k: 'level'; lv: number; title: string; locked: boolean; download: boolean }
+  | { k: 'level'; lv: number; title: string; job: string; locked: boolean; download: boolean }
   | { k: 'unit'; u: Unit; lv: number; title: string; kicker: string; sub: string; pct: number; hue: string; steps: Step[] }
   | { k: 'gate'; lv: number; steps: Step[] };
 export interface PathModel { items: Item[]; next: { what: string; act: Act } | null }
@@ -92,10 +98,13 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
     // The unit review: a trophy, gold once passed.
     const rState: State = locked || done < UNIT_ROUNDS ? 'locked' : done > UNIT_ROUNDS ? 'done' : 'current';
     if (isCur && rState === 'current') next = { what: `${title} · ${ct('c.review')}`, act: { t: 'go', u, n: UNIT_ROUNDS } };
-    steps.push({ k: 'review', state: rState, rounds: 0, lead: isCur && rState === 'current', ...at(i++), label: ct('c.review'), cap: ct('c.review'), glyph: G.trophy,
-      act: rState === 'locked' ? { t: 'locked' } : { t: 'go', u, n: UNIT_ROUNDS } });
+    // A passed unit can be played Legendary (Duolingo's): its trophy becomes a crown once won.
+    const legend = roundsDone(c, `lg-${u.id}`) > 0;
+    steps.push({ k: 'review', state: rState, rounds: 0, lead: isCur && rState === 'current', ...at(i++), label: rState === 'done' ? ct('c.legend') : ct('c.review'),
+      cap: legend ? ct('c.legend') : ct('c.review'), glyph: legend ? G.crown : G.trophy, legend,
+      act: rState === 'locked' ? { t: 'locked' } : rState === 'done' ? { t: 'legend', u } : { t: 'go', u, n: UNIT_ROUNDS } });
     return { k: 'unit', u, lv, title, kicker: `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: k + 1 })}`,
-      sub: ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS }), pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps };
+      sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps };
   };
   const gate = (lv: number): Item => {
     const done = roundsDone(c, `cp${lv}`) > 0;
@@ -111,7 +120,7 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
   if (from > 0) items.push({ k: 'earlier' });
   map.levels.forEach((level, lv) => {
     const first = flat, last = flat + level.units.length - 1;
-    if (last >= from && first <= to + 1) items.push({ k: 'level', lv, title: levelName(lv), locked: lv > pos.lv, download: isTopic(c) && lv <= pos.lv });
+    if (last >= from && first <= to + 1) items.push({ k: 'level', lv, title: levelName(lv), job: levelJob(lv), locked: lv > pos.lv, download: isTopic(c) && lv <= pos.lv });
     level.units.forEach((u, k) => {
       if (flat >= from && flat <= to) items.push(unit(u, flat, lv, k));
       else hue++;
@@ -123,6 +132,36 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
 }
 
 /** Opens a lesson (or a test). */
+/** A unit's goal in one line: how many hadiths, adhkar, ayat, words or letters it teaches. */
+export function unitGoal(c: CourseId, u: Unit): string {
+  if (u.ids) return ct(c === 'adhkar' ? 'c.goalAdhkar' : 'c.goalHadith', { n: u.ids.length });
+  if (u.r) return ct('c.goalAyat', { n: u.r.reduce((n, [, a, b]) => n + b - a + 1, 0) });
+  if (u.l) return ct('c.goalLetters', { n: u.l.length });
+  return ct('c.goalWords', { n: u.w?.length ?? 0 });
+}
+/** Placement (Duolingo's): the first time a course with more than one level opens, before any lesson, ask once whether
+ *  to start at the beginning or find one's level (a test per level, from level 2, until one is new). */
+export function placeAsk(c: CourseId, map: CourseMap): { sub: string; go: Act; title: string; label: string; alt: { label: string; go: Act } } | null {
+  const u0 = map.levels[0]?.units[0], u1 = map.levels[1]?.units[0];
+  if (!u0 || !u1 || roundsDone(c, u0.id) > 0) return null;
+  let asked: string[] = [];
+  try { asked = JSON.parse(localStorage.getItem('coursePlaceAsked') ?? '[]'); } catch { /* none */ }
+  if (asked.includes(c)) return null;
+  try { localStorage.setItem('coursePlaceAsked', JSON.stringify([...asked, c])); } catch { /* private mode */ }
+  return { title: ct('c.placeTitle'), sub: ct('c.placeSub'), label: ct('c.placeGo'), go: { t: 'go', u: u1, n: 'place' }, alt: { label: ct('c.placeStart'), go: { t: 'go', u: u0, n: 0 } } };
+}
+/** A new level reached: once per level, a short screen saying what this level asks (it starts harder). */
+export function levelAsk(c: CourseId, map: CourseMap): { sub: string; go: Act; title: string; label: string } | null {
+  const pos = position(c, map);
+  const u = map.levels[pos.lv]?.units.find((x) => x.id === pos.unit);
+  if (!u || map.levels.length < 2) return null;
+  let seen: Record<string, number> = {};
+  try { seen = JSON.parse(localStorage.getItem('courseLvSeen') ?? '{}'); } catch { /* none */ }
+  if ((seen[c] ?? -1) >= pos.lv) return null;
+  try { localStorage.setItem('courseLvSeen', JSON.stringify({ ...seen, [c]: pos.lv })); } catch { /* private mode */ }
+  if (pos.lv === 0 && roundsDone(c, u.id) > 0) return null; // already learning level 1 before levels had a screen
+  return { title: levelName(pos.lv), sub: levelJob(pos.lv), label: ct('c.lvGo'), go: { t: 'go', u, n: Math.min(roundsDone(c, u.id), UNIT_ROUNDS) } };
+}
 export function goLesson(c: CourseId, u: Unit, n: number | string) { haptic(); location.hash = `#/learn/c/${c}/${u.id}/${n}`; }
 /** A chest on the path opened: its Light, once. `from` is the chest the moment starts from (the web's), or none. */
 export async function openPathChest(c: CourseId, u: Unit, title: string, from: HTMLElement | null) {
@@ -162,4 +201,57 @@ export async function courseGroups(): Promise<CourseGroup[]> {
     { title: ct('c.hadith'), rows: list.filter((x) => x.fam === 'hadith').map((x) => row(x.id)) },
     { title: ct('c.deen'), rows: list.filter((x) => x.fam === 'deen').map((x) => row(x.id)) },
   ].filter((g) => g.rows.length);
+}
+
+/** Drawn marks (no text glyphs): the chip's caret, the picked course's tick, the others' arrow. */
+export const CARET = '<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>';
+export const TICK = '<circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
+export const NEXT = '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+export const NEXT_RTL = '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>';
+export const FLAG = '<path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>';
+
+/** A level's lessons kept for offline use (the Download pill on its card): busy while it downloads, done once kept.
+ *  Marwan 2026-12-05: a bare icon gave no sign it was a button, or that the tap did anything. */
+const kept = new Map<string, 'busy' | 'done'>();
+export const levelKept = (c: CourseId, lv: number) => kept.get(`${c}:${lv}`);
+export function downloadLevel(c: CourseId, map: CourseMap, lv: number) {
+  const k = `${c}:${lv}`;
+  if (kept.get(k)) return;
+  haptic();
+  kept.set(k, 'busy');
+  dispatchEvent(new Event('course-kept'));
+  void keepLevel(c, map, lv).catch(() => 0).then((n) => {
+    if (n) kept.set(k, 'done'); else kept.delete(k);
+    toast(n ? ct('c.downloaded') : ct('c.offline'));
+    dispatchEvent(new Event('course-kept'));
+  });
+}
+
+/** First visit to a course path: the user's character explains each part once, Duolingo style (Marwan 2026-12-05,
+ *  "do the users know what each one does?"). The path, then the unit card + Guidebook, the level card + Download,
+ *  then Topics; the part spoken of is outlined in gold. Kept as a count (synced like any setting). */
+export const TIPS = ['path', 'unit', 'level', 'topics'] as const;
+export type Tip = (typeof TIPS)[number];
+const TIP_KEY = { path: 'c.tipPath', unit: 'c.tipUnit', level: 'c.tipLevel', topics: 'c.tipTopics' } as const;
+export function courseTip(): Tip | null {
+  try { return TIPS[Number(localStorage.getItem('courseTips') ?? 0)] ?? null; } catch { return null; }
+}
+export const tipText = (k: Tip) => ct(TIP_KEY[k]);
+/** Past the tip `from` (named, so a second tap or a second copy of the screen never skips the next one). */
+export function tipNext(from: Tip) {
+  haptic();
+  try { if (courseTip() === from) localStorage.setItem('courseTips', String(TIPS.indexOf(from) + 1)); } catch { /* ignore */ }
+  dispatchEvent(new Event('course-tip'));
+}
+
+/** Practice (beside Continue): weak items of this course come back; without any, the units done last. Null before any lesson. */
+export function coursePractice(c: CourseId, map: CourseMap): { u: Unit; weak: number } | null {
+  const units = map.levels.flatMap((lv) => lv.units);
+  let all: Record<string, number[]> = {};
+  try { all = JSON.parse(localStorage.getItem('courseWeak') || '{}') as Record<string, number[]>; } catch { /* ignore */ }
+  const due = new Map(dueUnits(c).map((x) => [x.u, x.n]));
+  const weak = units.map((u) => ({ u, n: (all[`${c}:${u.id}`] ?? []).length + (due.get(u.id) ?? 0) })).filter((x) => x.n).sort((a, b) => b.n - a.n);
+  if (weak.length) return { u: weak[0].u, weak: weak.reduce((n, x) => n + x.n, 0) };
+  const done = units.filter((u) => roundsDone(c, u.id) > 0);
+  return done.length ? { u: done[done.length - 1], weak: 0 } : null;
 }

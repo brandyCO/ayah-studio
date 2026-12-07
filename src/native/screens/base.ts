@@ -1,12 +1,17 @@
 // What every screen builder of this folder shares (docs/native.md): the app's colours from its own theme data (never
 // read from the page), a surface that is shown / updated / hidden with the screen, taps that call functions, art made
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
-import { Ui as NUi, art, artOf, colN, placeFields, row, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { sheetsOpen } from '../kit';
+import '../../ui/me.css';
+import { Ui as NUi, art, artOf, colN, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
+import { kitHidden, kitShown } from '../kitTop';
 import { dir } from '../../i18n';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';
+import { tok, cssBox, cssText, cssWH as sizeOf } from '../tokens';
 
 /** The phone, or a bench's stand-in for it (bench/nui-mock.ts). */
 export const ui = () => ((globalThis as { __nui?: typeof NUi }).__nui ?? NUi) as typeof NUi;
@@ -32,10 +37,17 @@ export const alpha = (c: string, a: number) => `#${Math.round(a * 255).toString(
 export function look(): Look {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const x = themeById(themeId());
-  if (!dark) return { dark, bg: '#fff6f4ef', card: '#ffffffff', text: '#ff1f2328', muted: '#ff6b6f76', line: '#ffe7e3da', accent: A(x.accentLight), ink: '#ffffffff', soft: '#fffbfaf7' };
+  // Read from the stylesheet (tokens.ts), so the phone's colours are exactly the web's; the old numbers stay as a
+  // fallback for a page without styles.
+  const t = (k: string, f: string) => tok(k) || f;
+  if (!dark) {
+    const bg = t('bg', '#fff6f4ef'), card = t('card', '#ffffffff');
+    return { dark, bg, card, text: t('text', '#ff1f2328'), muted: t('muted', '#ff6b6f76'), line: t('line', '#ffe7e3da'), accent: t('accent', A(x.accentLight)), ink: t('accent-ink', '#ffffffff'), soft: mix(card, bg, 0.6) };
+  }
   const em = x.id === 'emerald';
-  return { dark, bg: em ? '#ff07130f' : hsl(x.hue, 10, 6), card: em ? '#ff0f1c18' : hsl(x.hue, 9, 10.5), text: '#ffe6ebe8', muted: em ? '#ff8e9f98' : hsl(x.hue, 6, 62),
-    line: em ? '#ff1e2d28' : hsl(x.hue, 8, 17), accent: A(x.accentDark), ink: A(x.accentInkDark), soft: em ? '#ff13231e' : hsl(x.hue, 9, 13) };
+  const bg = t('bg', em ? '#ff07130f' : hsl(x.hue, 10, 6)), card = t('card', em ? '#ff0f1c18' : hsl(x.hue, 9, 10.5));
+  return { dark, bg, card, text: t('text', '#ffe6ebe8'), muted: t('muted', em ? '#ff8e9f98' : hsl(x.hue, 6, 62)),
+    line: t('line', em ? '#ff1e2d28' : hsl(x.hue, 8, 17)), accent: t('accent', A(x.accentDark)), ink: t('accent-ink', A(x.accentInkDark)), soft: em ? '#ff13231e' : hsl(x.hue, 9, 13) };
 }
 
 // ---------- art ----------
@@ -79,12 +91,31 @@ export function drawn(key: string, make: () => HTMLElement | SVGElement, w: numb
     try {
       // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
       await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await new Promise((r) => { const tm = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(tm); r(0); })); });
       return await artOf(key, box);
     } catch { return ''; } finally { host.remove(); }
   })());
 }
-function remember(key: string, p: Promise<string>) {
+/** `drawn`, but never holding the screen back: '' at once while it is drawn, then every screen paints again with it
+ *  (Marwan 2026-12-05: screens blank for a second or two while their pictures were drawn). */
+const ready = new Map<string, string>();
+let artSoon = 0;
+export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+  const k0 = ready.get(key);
+  if (k0) return Promise.resolve(k0);
+  void drawn(key, make, w, h).then((k) => {
+    if (!k || ready.has(key)) return;
+    ready.set(key, k);
+    if (ready.size > 400) ready.delete(ready.keys().next().value as string);
+    clearTimeout(artSoon);
+    artSoon = window.setTimeout(() => window.dispatchEvent(new Event('kit-art')), 60);
+  });
+  return Promise.resolve('');
+}
+// A picture that never comes (a decode or the phone's answer lost) must never hold a whole screen back: after 5 s the
+// screen is laid out without it, and the next paint asks again.
+function remember(key: string, p0: Promise<string>) {
+  const p = Promise.race([p0, new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
   made.set(key, p);
   void p.then((k) => { if (!k) made.delete(key); });
   return p;
@@ -95,30 +126,76 @@ export const css = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseIn
 
 export const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 700, lh: Math.round(z * 1.3), ...o });
 export const img = (key: string, w: number, h = w, o: Partial<N> = {}): N | null => (key ? { t: 'i', img: key, w, h, ...o } : null);
+/** An avatar in its frame: the frame reaches past the disc (1.5× its size, as the web's `.dk` box), so the picture is
+ *  drawn that big and laid over the disc's box, never cut by it (Marwan 2026-12-05: "cut off by an invisible border"). */
+export const avDrawn = (key: string, make: () => HTMLElement | SVGElement, size: number) => drawn(`${key}:dk`, make, Math.round(size * 1.5), Math.round(size * 1.5));
+export const avImg = (key: string, size: number, o: Partial<N> = {}): N | null => {
+  const S = Math.round(size * 1.5), m = Math.round((S - size) / 2);
+  return key ? colN({ w: size, h: size, ...o }, { t: 'i', img: key, w: S, h: S, abs: [-m, null, null, -m] } as N) : null;
+};
 /** A card on the page's background. */
 export const card = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) =>
   colN({ bg: L.card, r: 20, p: [14, 14, 14, 14], gap: 10, bd: [1.5, L.line], edge: [3, L.line], ...o }, ...kids);
+/** A card as the web's `.me-card` (me.css on the tab screens): no border, a chunky line under it. */
+export const meCard = (L: Look, o: Partial<N>, ...kids: (N | null | false | undefined)[]) => {
+  const b = cssBox('me-card');
+  return colN({ bg: L.card, r: b.r ?? 22, p: b.p ?? [14, 16, 14, 16], gap: 10, edge: b.edge ?? [4, L.line], ...o }, ...kids);
+};
 /** A small chunky button (a chip): `on` filled in the accent. */
-export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}) =>
-  row({ p: [7, 14, 7, 14], r: 99, fit: true, tap, label, bg: on ? L.accent : L.soft, bd: [1.5, on ? L.accent : L.line], edge: [3, on ? mix('#ff000000', L.accent, 0.25) : L.line], ...o },
-    tx(label, 14, on ? L.ink : L.text, { wt: 800 }));
+export const chip = (L: Look, label: string, tap: string, on = false, o: Partial<N> = {}, pre: string | null = null) => {
+  // As the web's `.chip` / `.chip.on` (box, 3D edge and text from the stylesheet), centred like its inline-flex.
+  const b = cssBox(on ? 'button.chip on' : 'button.chip'), tt = cssText(on ? 'button.chip on' : 'button.chip');
+  return colN({ p: [8, 13, 8, 13], r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: tok('tap-s', 'n') || undefined, ...b, bg: b.bg ?? (on ? L.accent : L.soft),
+    bd: b.bd ?? [1.5, on ? L.accent : L.line], ...o },
+    pre ? row({ gap: 6, al: 'c', fit: true }, img(pre, 18), tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }))
+      : tx(label, tt.z ?? 14, tt.c ?? (on ? L.ink : L.text), { wt: Math.max(tt.wt ?? 700, 700) }));
+};
 /** A progress bar (0–1) in `c`. */
 export const bar = (L: Look, p: number, c: string, h = 10) =>
   row({ h, r: h / 2, bg: alpha(L.text, L.dark ? 0.14 : 0.08), clip: true, al: 's' }, p > 0 ? colN({ h, r: h / 2, bg: c, pw: Math.max(0.04, Math.min(1, p)) }) : null);
-/** A top bar: its title, then buttons from the end. */
-export const topBar = (L: Look, title: string, ...acts: (N | null)[]) =>
-  row({ p: [10, 16, 8, 16], gap: 6, bg: L.bg }, tx(title, 26, L.text, { wt: 900, grow: 1, ln: 1 }), ...acts);
-/** A round icon button with an optional count. */
-export const iconBtn = (key: string, tap: string, label: string, n = 0): N => colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap, label },
-  img(key, 26),
-  n ? colN({ abs: [2, 2, null, null], bg: '#ffe5484d', r: 9, p: [1, 5, 1, 5], fit: true }, tx(n > 9 ? '9+' : String(n), 11, '#ffffffff', { wt: 900 })) : null);
+/** A top bar as the web's `.topbar`: its title (`.brand h1`), then buttons from the end; a hairline under it. */
+export const topBar = (L: Look, title: string, ...acts: (N | null)[]) => {
+  const b = cssBox('topbar'), h1 = cssText('h1', ['topbar', 'brand']);
+  return colN({ bg: L.bg },
+    row({ p: [10 + safeTop(), 16, 10, 16], gap: 12, al: 'c' }, tx(title, h1.z ?? 19, L.text, { wt: h1.wt ?? 650, grow: 1, ln: 1 }), ...acts.filter(Boolean).map((a) => ({ ...a!, fit: true }))),
+    colN({ h: b.bd?.[0] ?? 1, bg: L.line }));
+};
+/** A top bar with a back button first (`.topbar` with `.icon-btn.back-btn`), then the title and buttons. */
+export const backBar = (L: Look, backK: string, tap: string, label: string, title: string, ...acts: (N | null)[]) => {
+  const b = cssBox('topbar'), h1 = cssText('h1', ['topbar', 'brand']);
+  return colN({ bg: L.bg },
+    row({ p: [10 + safeTop(), 16, 10, 16], gap: 12, al: 'c' }, iconBtn(backK, tap, label), tx(title, h1.z ?? 19, L.text, { wt: h1.wt ?? 650, grow: 1, ln: 1 }), ...acts.filter(Boolean).map((a) => ({ ...a!, fit: true }))),
+    colN({ h: b.bd?.[0] ?? 1, bg: L.line }));
+};
+/** A round icon button as the web's `.icon-btn` (a card disc with a hairline), with an optional count. */
+export const iconBtn = (key: string, tap: string, label: string, n = 0): N => {
+  const d = tok('tap', 'n') || 44, bx = cssBox('icon-btn');
+  return colN({ w: d, h: d, al: 'c', jc: 'c', r: d / 2, tap, label, bg: bx.bg, bd: bx.bd },
+    img(key, 22),
+    n ? colN({ abs: [-2, -2, null, null], bg: '#ffe5484d', r: 9, p: [1, 5, 1, 5], fit: true }, tx(n > 9 ? '9+' : String(n), 11, '#ffffffff', { wt: 900 })) : null);
+};
+/** The Light count as the web's `.lt-chip` (hidden before any Light is earned, like the web). */
+export const lightChipN = (starK: string, n: number, earned: boolean, tap: string, label: string): N | null => {
+  if (!earned) return null;
+  const b = cssBox('lt-chip'), t = cssText('lt-chip'), bt = cssText('b', ['lt-chip']);
+  return row({ ...b, h: 30, p: [0, 11, 0, 8], gap: 6, al: 'c', fit: true, tap, label }, img(starK, 16), tx(n.toLocaleString(), t.z ?? 13, t.c ?? '#ff000000', { wt: bt.wt ?? 700 }));
+};
 
 // ---------- the surface ----------
 
 export interface Built {
   /** Text fields placed over boxes of the tree with these ids (the kit's own field); edits come to `onField`. */
   fields?: (FieldSpec & { id: string; pad?: number })[];
-  top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number }
+  top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number;
+  /** The body slides in from the end (1) / start (-1) side while the old one leaves (a next step). */ slide?: 1 | -1;
+  /** A character already standing glides to its new place and size over this many ms (it does not jump). */ glide?: number;
+  /** How it comes in on its first show (default by its sid, `ENTER`). */ enter?: Enter }
+type Enter = 'push' | 'up' | 'fade' | 'none';
+// As the web: tab screens switch at once (kept screens shown again), a page is pushed in from the side and back out
+// (dialog.fr-page's fr-push, .3s), a sheet-like page rises (sheet-up). Compositor only, on the phone's own clock.
+const ENTER: Record<string, Enter> = { me: 'none', ranks: 'none', goals: 'none', 'learn-path': 'none', 'course-path': 'none', 'course-pick': 'none',
+  'first-screen': 'none', onboard: 'fade', 'welcome-back': 'none', tasbih: 'up', ntmail: 'up', ntset: 'up', rkhow: 'up' };
+const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Taps of one tree: each id the phone sends back runs its function. */
 export class Taps {
   private n = 0;
@@ -129,43 +206,111 @@ export class Taps {
   actor(id: string, code: string, w: number, h: number, o: Partial<N> = {}): N { this.actors.set(id, code); return { t: 'a', code, w, h, id, k: `${id}:${code}`, ...o }; }
 }
 
-export interface Screen { paint(): void; gone(): void }
+export interface Screen { paint(): void; gone(): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
+/** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
+const reported = new Set<string>();
+function report(sid: string, kind: 'slow' | 'failed', e?: unknown) {
+  if (MOCK() || reported.has(`${sid}:${kind}`)) return;
+  reported.add(`${sid}:${kind}`);
+  void import('../../errors').then((m) => m.sentry()).then((S) => {
+    if (!S) return;
+    if (e instanceof Error) S.captureException(e, { tags: { exit: 'native-screen', sid, kind } });
+    else S.captureMessage(`native screen ${kind}: ${sid}${e ? ` ${String(e)}` : ''}`, { level: 'error', tags: { exit: 'native-screen', sid, kind } });
+  }).catch(() => {});
+}
 /**
  * A screen of the phone's own: `build` writes its tree from the app's state; it is shown while `root` (the route's empty
  * screen element) is the screen shown, and painted again on the app's `events`.
  */
+/** A full-screen kit surface over the others (the tasbih counter): screens under it hold their repaints until it goes. */
+let coverBy: string | null = null;
+export function coverKit(sid: string | null) {
+  coverBy = sid;
+  // The tab bar steps away under a full-screen kit page (tasbih, adhkar), as under the web's dialog (Marwan 5 Dec).
+  document.documentElement.classList.toggle('kit-full', !!sid);
+  window.dispatchEvent(new Event('kit-full'));
+  if (!sid) window.dispatchEvent(new Event('kit-uncovered'));
+}
+// A full-page screen opened over others (the builder, the shop, the room): the characters of the screens under it step
+// off until it closes (Marwan 2026-12-05: the Me page's character stayed on top of the builder's).
+let serial = 0;
+const covers = new Set<number>();
+export function coverBelow(): () => void {
+  const at = ++serial;
+  covers.add(at);
+  window.dispatchEvent(new Event('kit-cover'));
+  return () => { if (covers.delete(at)) window.dispatchEvent(new Event('kit-cover')); };
+}
+
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
-  let hadFields = false;
-  let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '';
+  let hadFields = false, held = false, warmed = false, warm: { t: Taps; b: Built; at: number; dark: boolean } | null = null;
+  const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
+  let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;
   const actors = new Map<string, StageActor & { code?: string }>();
   const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
   async function paint() {
     if (gone) return;
     if (building) { again = true; return; }
+    if (coverBy && coverBy !== sid && shown) { held = true; return; }
     building = true;
     try {
-      if (away()) { if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
+      if (away() && !shown && !warmed && root.closest('[data-warm]')) {
+        // Built ahead, unseen (main.ts prebuild): the tree is made once so its pictures are drawn and cached and its code
+        // loaded; nothing reaches the phone until the screen is shown.
+        warmed = true;
+        if (!MOCK()) await uiFont().catch(() => {});
+        const wt = new Taps(), wl = look();
+        const wb = await build(wt, wl).catch(() => null);
+        // Kept for its first show (same look): the tap shows it at once; a fresh build follows.
+        if (wb) warm = { t: wt, b: wb, at: Date.now(), dark: wl.dark };
+        return;
+      }
+      if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!MOCK()) await uiFont().catch(() => {});
       const L = look();
-      const t = new Taps();
+      // Shown at once from what was built ahead however long ago (a fresh build follows): a tab first opened after a few
+      // minutes was built from nothing again (Marwan 2026-12-05: "I don't want to wait 1 to 2 seconds even the first time").
+      const w0 = !shown && warm && warm.dark === L.dark ? warm : null;
+      warm = null;
+      const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
-      const b = await build(t, L);
+      const slow = window.setTimeout(() => report(sid, 'slow'), 8000);
+      const b = w0 ? w0.b : await build(t, L).finally(() => clearTimeout(slow));
+      if (w0) { clearTimeout(slow); again = true; } // shown from what was built ahead; built fresh right after
       if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
       if (gone || away()) return;
       taps = t;
-      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
+      topId = b.top?.id ?? '__top';
+      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
         grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined };
-      const res = shown ? await ui().update(s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+      const enter: Enter = entered === null && !reduce() ? (b.enter ?? ENTER[sid] ?? 'push') : 'none';
+      const side = dir() === 'rtl' ? -1 : 1;
+      if (!shown && enter === 'push') s.x = side * innerWidth;
+      if (!shown && enter === 'fade') s.op = 0;
+      const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+      if (!shown && entered === null) {
+        entered = enter;
+        if (enter === 'push') void ui().move({ sid, x: 0, ms: 300 }).catch(() => {});
+        else if (enter === 'fade') { void ui().move({ sid, op: 1, ms: 320, ease: 'css' }).catch(() => {}); }
+        else if (enter === 'up') { await ui().move({ sid, y: 24, op: 0, ms: 0 }).catch(() => {}); void ui().move({ sid, y: 0, op: 1, ms: 260 }).catch(() => {}); }
+      }
       shown = true;
-      place(res?.laid ?? {});
+      kitShown(sid, root);
+      (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
+      lastLaid = res?.laid ?? {};
+      place(lastLaid, b.glide ?? 0);
+      for (const f of laidFns) f(res?.laid ?? {});
+      window.dispatchEvent(new CustomEvent('kit-laid', { detail: { sid, laid: res?.laid ?? {} } })); // the guide's holes
       if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
-    } catch (e) { console.warn('native screen', sid, e); } finally {
+    } catch (e) { console.warn('native screen', sid, e); report(sid, 'failed', e); } finally {
       building = false;
       if (again) { again = false; void paint(); }
     }
   }
-  function place(laid: Record<string, [number, number, number, number]>) {
+  let topId = '__top';
+  function place(laid: Record<string, [number, number, number, number]>, glide = 0) {
+    if (underSheet || underMoment || covered()) { hideActors(); return; }
     const sig = JSON.stringify([laid, [...taps.actors]]);
     if (sig === laidSig) return;
     laidSig = sig;
@@ -174,6 +319,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const at = laid[id];
       if (!at) continue;
       let a = actors.get(id);
+      const had = !!a && a.code === code;
       if (!a || a.code !== code) {
         a?.hide();
         a = stageActor(`nui-${sid}`, code, at[2]) ?? undefined;
@@ -181,14 +327,52 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         a.code = code;
         actors.set(id, a);
       }
-      a.place({ x: at[0], y: at[1], w: at[2], h: at[3] });
+      // Drawn only below the screen's top bar: a character scrolled up under it is cut there, never over the back button
+      // (Marwan 2026-12-05, the streak page).
+      const tb = laid[topId];
+      // A character that is part of the top itself (the onboarding's question steps) is never cut by it (Marwan 5 Dec).
+      const inTop = !!tb && at[1] < tb[1] + tb[3] && at[1] + at[3] > tb[1];
+      a.pin(true, tb && !inTop ? { x: 0, y: tb[1] + tb[3], w: innerWidth, h: Math.max(0, innerHeight - tb[1] - tb[3]) } : null);
+      a.place({ x: at[0], y: at[1], w: at[2], h: at[3] }, had ? glide : 0);
     }
   }
   const hideActors = () => { actors.forEach((a) => a.hide()); actors.clear(); laidSig = ''; };
+  // A kit sheet over this screen: its characters (on the Stage, above all screens) step off until the sheets are gone.
+  const mine = ++serial;
+  const covered = () => [...covers].some((c) => c > mine);
+  let wasCovered = false;
+  const onCover = () => {
+    const now = covered();
+    if (now === wasCovered) return;
+    wasCovered = now;
+    if (now) hideActors(); else if (shown && !gone) { laidSig = ''; place(lastLaid); }
+  };
+  window.addEventListener('kit-cover', onCover);
+  let underSheet = sheetsOpen > 0, lastLaid: Record<string, [number, number, number, number]> = {};
+  const onSheets = (e: Event) => {
+    const now = (e as CustomEvent<number>).detail > 0;
+    if (now === underSheet) return;
+    underSheet = now;
+    if (now) hideActors(); else if (shown && !gone) place(lastLaid);
+  };
+  window.addEventListener('kit-sheets', onSheets);
+  // A native moment (a chest, a streak…) over this screen: the same, its characters step off until it has gone.
+  let underMoment = false;
+  const onMoment = (e: Event) => {
+    const now = (e as CustomEvent<number>).detail > 0;
+    if (now === underMoment) return;
+    underMoment = now;
+    if (now) hideActors(); else if (shown && !gone) { laidSig = ''; place(lastLaid); }
+  };
+  window.addEventListener('kit-moment', onMoment);
   let timer = 0;
   const soon = () => { clearTimeout(timer); timer = window.setTimeout(() => void paint(), 60); };
+  events = [...events, 'kit-art'];
   for (const e of events) window.addEventListener(e, soon);
-  root.addEventListener('screen-shown', soon);
+  const uncovered = () => { if (held) { held = false; soon(); } };
+  window.addEventListener('kit-uncovered', uncovered);
+  // Shown: painted now (a screen built ahead goes straight to the phone), not after the 60 ms of `soon`.
+  root.addEventListener('screen-shown', () => { clearTimeout(timer); void paint(); });
   root.addEventListener('screen-hidden', soon);
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);
@@ -204,17 +388,83 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   void paint();
   return {
     paint: soon,
+    onLaid: (f) => { laidFns.push(f); },
+    actor: (id) => actors.get(id),
     gone() {
       gone = true;
       clearTimeout(timer);
       for (const e of events) window.removeEventListener(e, soon);
+      window.removeEventListener('kit-uncovered', uncovered);
+      window.removeEventListener('kit-sheets', onSheets); window.removeEventListener('kit-moment', onMoment); window.removeEventListener('kit-cover', onCover);
       mq.removeEventListener('change', soon);
       off?.remove();
       offF?.remove();
       offH?.remove();
       if (hadFields) placeFields(sid, {}, []);
       hideActors();
-      void ui().gone({ sid }).catch(() => {});
+      kitHidden(sid);
+      // Pushed back out the way it came (or sunk away), then gone.
+      if (shown && (entered === 'push' || entered === 'up') && !reduce()) {
+        const side = dir() === 'rtl' ? -1 : 1;
+        void ui().move(entered === 'push' ? { sid, x: side * innerWidth, ms: 240 } : { sid, y: 24, op: 0, ms: 180 }).catch(() => {});
+        setTimeout(() => void ui().gone({ sid }).catch(() => {}), entered === 'push' ? 250 : 190);
+      } else void ui().gone({ sid }).catch(() => {});
     },
   };
+}
+
+// ---------- the web's own CSS (tokens.ts): a piece named by its web classes, never hand-typed numbers ----------
+/** Text as the stylesheet sets it for `cls` inside `within` (font size, weight, colour, line height, spacing). */
+export const cssT = (s: string, cls: string, within: string[] = [], o: Partial<N> = {}) => txt(s, { ...cssText(cls, within), ...o });
+/** A box as the stylesheet draws it for `cls` inside `within` (background, radius, padding, border, edge, gap). */
+export const cssB = (cls: string, within: string[] = [], o: Partial<N> = {}): Partial<N> => ({ ...cssBox(cls, within), ...o });
+/** The web's `.topbar` (round .icon-btn back, .brand with its h1 and p.muted, then `acts`), from the stylesheet, under the
+ *  phone's status bar, with its bottom line. */
+export function cssTopbar(L: Look, back: { key: string; tap: string; label: string } | null, title: string, sub: string, ...acts: (N | null)[]): N {
+  const TB = ['screen', 'topbar'], bar = cssBox('topbar', ['screen']), bp = bar.p ?? [10, 16, 10, 16];
+  const [bw, bh] = back ? sizeOf('icon-btn back-btn', TB) : [0, 0];
+  return colN({ bg: L.bg, gap: 0 },
+    row({ ...bar, p: [bp[0] + safeTop(), bp[1], bp[2], bp[3]] },
+      back ? row({ ...cssBox('icon-btn back-btn', TB), w: bw, h: bh, r: bw / 2, jc: 'c', al: 'c', tap: back.tap, label: back.label }, { t: 'i', img: back.key, w: 22, h: 22 }) : null,
+      colN({ grow: 1, gap: 0 },
+        cssT(title, '<h1>', [...TB, 'brand'], { ln: 1 }),
+        sub ? cssT(sub, '<p> muted', [...TB, 'brand'], { ln: 2 }) : null),
+      ...acts),
+    colN({ h: 1, bg: L.line }));
+}
+/** Pieces of the web's sheets (`dialog.sheet.bottom`), from the stylesheet: the head's h2, a `.menu-item` row (an
+ *  optional icon in `.mi-ic`, or kids of its own), a `.chip`, and a `p.muted.small` line. */
+export const SHEET = ['sheet bottom'];
+export const cssSheetTitle = (s: string) => cssT(s, '<h2>', [...SHEET, 'sheet-head'], { ln: 2 });
+export const cssNote = (s: string) => cssT(s, '<p> muted small', SHEET);
+export function cssMenuItem(label: string, tap: string, o: { icon?: string; k?: string; cls?: string; kids?: (N | null)[] } = {}): N {
+  const cls = o.cls ?? 'menu-item', M = [...SHEET, 'menu'];
+  return row({ ...cssBox(cls, M), k: o.k, tap, label },
+    o.icon ? row({ ...cssBox('mi-ic', [...M, cls]), fit: true }, { t: 'i', img: o.icon, w: 20, h: 20 }) : null,
+    ...(o.kids ?? [cssT(label, cls, M, { grow: 1, ln: 2 })]));
+}
+export function cssChip(label: string, tap: string, on: boolean, within: string[] = SHEET, o: Partial<N> & { cls?: string } = {}): N {
+  const { cls: extra, ...rest } = o;
+  const cls = `chip${extra ? ` ${extra}` : ''}${on ? ' on' : ''}`;
+  o = rest;
+  return row({ ...cssBox(cls, within), fit: true, tap, label, ...o, ...(o.fit === false ? { jc: 'c' as const } : {}) }, cssT(label, cls, within, { ln: 1, lh: undefined }));
+}
+
+/** A sign-in invitation as Duolingo makes it: three friends' discs round the user's character, a bold line, what it
+ *  adds, and one chunky full-width button. */
+export async function signInHero(tp: Taps, L: Look, o: { k: string; title: string; sub?: string; label: string; tap: string; code?: string | null; dark?: boolean }): Promise<N> {
+  const DISC = ['#ff12a594', '#ffff6b4a', '#ff6c5ce7'];
+  const [usK, flK, stK] = await Promise.all([iconArt('user', 26, '#ffffffff'), iconArt('flame', 16, '#ffffffff'), iconArt('star', 16, '#ffffffff')]);
+  const disc = (c: string, x: number, y: number, s: number, badge?: [string, string]) => colN({ abs: [y, null, null, x], w: s, h: s, r: s / 2, al: 'c', jc: 'c', bg: c, edge: [4, mix(c, '#ff000000', 0.7)], bd: [3, L.card] },
+    img(usK, Math.round(s * 0.5)),
+    badge ? colN({ abs: [-6, -6, null, null], w: 24, h: 24, r: 12, al: 'c', jc: 'c', bg: badge[1], bd: [2, L.card] }, img(badge[0], 14)) : null);
+  const bb = cssBox('primary brand-btn'), bt = cssText('primary brand-btn');
+  const W = 220;
+  return colN({ k: o.k, gap: 10, p: [22, 18, 20, 18], r: 24, bg: L.card, g: { a: 180, s: [[0, mix(L.accent, L.card, 0.14)], [1, L.card]] }, bd: [2, L.line], edge: [5, L.line] },
+    row({ jc: 'c' }, colN({ w: W, h: 116 },
+      disc(DISC[1], 8, 30, 58, [flK, '#ffff8a1c']), disc(DISC[2], W - 66, 30, 58, [stK, '#ffe9a514']),
+      o.code ? colN({ abs: [0, null, null, W / 2 - 46], w: 92, h: 116 }, tp.actor(`${o.k}-me`, o.code, 92, 116)) : disc(DISC[0], W / 2 - 40, 10, 80))),
+    tx(o.title, 20, L.text, { wt: 900, ta: 'c' }),
+    o.sub ? tx(o.sub, 14, L.muted, { wt: 500, ta: 'c' }) : null,
+    colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', tap: o.tap, label: o.label }, tx(o.label, 17, bt.c ?? '#ffffffff', { wt: 900, f: bt.f })));
 }

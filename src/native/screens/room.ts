@@ -5,7 +5,10 @@
 // it in the room behind, then Get it for Light.
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { Taps, alpha, chip, drawn, iconArt, iconBtn, img, tx, type Built, type Look } from './base';
+import { Taps, alpha, chip, css, drawn, iconArt, iconBtn, img, tx, type Built, type Look } from './base';
+import { safe } from '../nativeUi';
+import { cssBox, cssText, tok } from '../tokens';
+import '../../ui/room.css';
 import { ROOM_ITEMS, SLOTS, buyRoom, ownsRoom, roomLook, roomLookShown, roomTrying, setRoomLook, setRoomTry, type RoomItem, type Slot } from '../../data/roomItems';
 import { limitedIn, limitedNow, thisWeek } from '../../data/limited';
 import { prizeWins, wallet } from '../../data/garden';
@@ -15,7 +18,6 @@ import { rt, type RankKey } from '../../i18n/ranks';
 import { nwt } from '../../i18n/news';
 import { mpt } from '../../i18n/mePages';
 import { haptic, toast } from '../../ui/dom';
-import { star } from '../../ui/lightChip';
 import { themeId } from '../../ui/theme';
 
 const RAR: Record<string, string> = { common: '#ff8c9bb0', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', prize: '#ffe6a100' };
@@ -31,47 +33,89 @@ let sendT = 0;
 const share = () => { clearTimeout(sendT); sendT = window.setTimeout(() => void import('../../together/ranks').then((m) => m.sendRoom()), 3000); };
 
 export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<Built> {
-  const backK = await iconArt('back', 24, L.text);
-  const starK = await drawn('sh-star', () => star(), 24, 24);
-  const top = row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
-    iconBtn(backK, tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/me'; }), mpt('mp.back')),
-    tx(mpt('mp.room'), 24, L.text, { wt: 900, grow: 1, ln: 1 }),
-    row({ gap: 4, p: [6, 12, 6, 10], r: 99, fit: true, bg: L.soft, bd: [1.5, L.line], tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop({ focus: 'room', onChange: repaint }))) },
-      img(starK, 20), tx(wallet().toLocaleString(), 15, L.text, { wt: 900 })));
   const { roomPicture, shareChar } = await import('../../ui/room');
-  const W = Math.min(innerWidth, 720), H = Math.round(W * 0.625);
-  const sky = new Date().getHours();
-  const best = Math.max(streak().best, streak().days);
-  const sig = JSON.stringify([roomLookShown(), sky, best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId()]);
-  let parts: ReturnType<typeof roomPicture> = null;
-  const roomK = await drawn(`room:${W}:${sig}`, () => { parts = roomPicture(W); return parts?.scene ?? document.createElement('div'); }, W, H);
-  parts ??= roomPicture(W);
-  if (!parts) {
+  const probe = roomPicture(100);
+  if (!probe) {
+    const backK = await iconArt('back', 24, L.text);
+    const top = row({ p: [10 + safe().t, 12, 8, 12], gap: 6, bg: L.bg },
+      iconBtn(backK, tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/me'; }), mpt('mp.back')),
+      tx(mpt('mp.room'), 19, L.text, { wt: 800, grow: 1, ln: 1 }));
     return { top, body: colN({ p: [40, 24, 40, 24], al: 'c', gap: 14 }, tx(mpt('mp.roomMake'), 17, L.text, { ta: 'c' }),
       chip(L, rt('room.edit'), tp.on(() => dressUp(repaint)), true)) };
   }
-  const p = parts;
-  const sitW = Math.round(W * 0.23), sitH = Math.round(sitW * 1.31);
-  const room = colN({ w: W, h: H, self: 'c', rtl: false },
-    img(roomK, W, H),
-    colN({ abs: [null, null, Math.round(H * 0.15), Math.round(W * 0.29)], w: sitW, h: sitH, tap: tp.on(() => haptic(6)) }, tp.actor('rm-me', p.sit, sitW, sitH)));
+  // As the web's `.rm-full` (ui/room.ts roomScreen): the room fills the screen on its wall colour, its bar floating on
+  // it, the dock on the floor colour below. The web's room is wider than the phone and glides to 80 % of its width;
+  // the phone shows that same part of it.
+  const night = probe.night;
+  const WALL = night ? '#ff3b3466' : '#fff3e2c7', FLOOR = night ? '#ff5b4a7a' : '#ffc99a6a', FLOOR2 = night ? '#ff463a62' : '#ffb5875a';
+  const INK = night ? '#fff3eeff' : '#ff3b2a16';
+  const backK = await iconArt('back', 26, '#ff3b2a16');
+  const top = row({ p: [10 + safe().t, 12, 6, 12], gap: 8, bg: WALL },
+    colN({ w: 40, h: 40, r: 20, bg: '#d9ffffff', edge: [3, '#2e000000'], al: 'c', jc: 'c', label: mpt('mp.back'),
+      tap: tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/me'; }) }, img(backK, 26)),
+    tx(mpt('mp.room'), tok('fs-l', 'n') || 20, INK, { wt: 900, grow: 1, ln: 1 }));
+  const W = Math.min(innerWidth, 720);
   const look = roomLook();
-  const slotBtns = await Promise.all(SLOTS.map(async (s) => colN({ k: s, w: 74, al: 'c', gap: 4, p: [6, 4, 8, 4], r: 16, bg: look[s] ? L.card : L.soft, bd: [1.5, look[s] ? L.accent : L.line], edge: [3, L.line],
+  const set = SLOTS.filter((s) => look[s]).length;
+  const dockH = 10 + 78 + 4 + 10 + 48 + 12 + (probe.cups ? 26 : 0);
+  // The room fills the screen above the dock (Marwan 2026-12-05: "inside a box", the window cut off): drawn at that
+  // height, wider than the phone, starting at the window and the character, swiped sideways to the shelves (as the
+  // web's room). The character is drawn into the picture, so it moves with the room. While decorating, the whole
+  // room shows above the low sheet, so the piece tried on is seen in place.
+  const Hs = decorating ? Math.round(W / 1.6) : Math.max(260, Math.round(innerHeight - safe().t - 56 - dockH - safe().b));
+  // The window and the character fit on the first screen (the scene's left 55 %); the wall carries on above it.
+  const sh = decorating ? Hs : Math.min(Hs, Math.round(W * 1.14)), sceneW = decorating ? W : Math.round(sh * 1.6);
+  const sky = new Date().getHours();
+  const best = Math.max(streak().best, streak().days);
+  const sig = JSON.stringify([roomLookShown(), sky, best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), set, probe.sit]);
+  let parts: ReturnType<typeof roomPicture> = null;
+  const roomK = await drawn(`roomfull4:${Hs}:${sceneW}:${sh}:${sig}`, () => {
+    parts = roomPicture(sceneW, undefined, true);
+    if (!parts) return document.createElement('div');
+    parts.scene.querySelector('.rm-vig')?.remove(); // no dark edges: the room runs on into the wall above it
+    Object.assign(parts.scene.style, { height: `${sh}px`, borderRadius: '0', boxShadow: 'none', aspectRatio: 'auto', position: 'absolute', left: '0', bottom: '0' });
+    // The wall above the scene, its stripes carried on up to the top bar (the plain wall only).
+    const box = document.createElement('div');
+    box.style.cssText = `position:relative;width:${sceneW}px;height:${Hs}px;background:${css(WALL)};overflow:hidden`;
+    if (!look.wall) for (let i = 0; i < 4; i++) {
+      const st = document.createElement('i');
+      st.style.cssText = `position:absolute;top:0;bottom:0;left:${Math.round(sceneW * (i * 0.25 + 0.1094))}px;width:${Math.round(sceneW * 0.0312)}px;background:${css(night ? '#732e2852' : '#73e6cfac')}`;
+      box.append(st);
+    }
+    box.append(parts.scene);
+    return box;
+  }, sceneW, Hs);
+  parts ??= roomPicture(sceneW);
+  const p = parts ?? probe;
+  const room = sceneW > W
+    ? row({ id: 'hs:rm-room', hs: true, w: W, h: Hs, self: 'c', rtl: false, bg: WALL, al: 'e' } as Partial<N>, img(roomK, sceneW, Hs))
+    : colN({ w: W, h: Hs, self: 'c', rtl: false, bg: WALL }, img(roomK, sceneW, Hs));
+  // The dock: a tile per place (`.rm-slot-b`: cream, its piece, a + while empty), then Shop and the chips.
+  const plusK = await drawn('rm-plus', () => { const e = document.createElement('b'); e.textContent = '+'; e.style.cssText = 'font:900 24px/1 var(--ui-round,system-ui);color:#b5875a'; return e; }, 24, 24);
+  const slotBtns = await Promise.all(SLOTS.map(async (s) => colN({ k: s, w: 64, al: 'c', gap: 2, p: [6, 2, 5, 2], r: 16, bg: '#fffff8ec', edge: [4, '#38000000'],
     tap: tp.on(() => openPlace(s, repaint)), label: rt(`rs.${s}` as RankKey) },
-    img(await tilePic(s, look[s] ?? null, 52), 52), tx(rt(`rs.${s}` as RankKey), 11.5, L.text, { wt: 800, ta: 'c', ln: 1 }))));
-  const rows: N[] = [];
-  for (let i = 0; i < slotBtns.length; i += 4) rows.push(row({ gap: 8, jc: 'c' }, ...slotBtns.slice(i, i + 4)));
-  const body = colN({ p: [0, 0, 120, 0], gap: 14 },
-    room,
-    colN({ p: [0, 16, 0, 16], gap: 12 },
-      p.cups ? tx(rt('room.sub', { n: p.cups }), 13, L.muted, { ta: 'c' }) : null,
-      ...rows,
-      row({ gap: 8, wrap: true, jc: 'c' },
-        chip(L, `✦ ${rt('rs.shop')}`, tp.on(() => openPlace(undefined, repaint)), true),
-        chip(L, rt('room.edit'), tp.on(() => dressUp(repaint))),
-        chip(L, rt('room.share'), tp.on(() => void shareChar(p.code))),
-        chip(L, rt('st.stickers'), tp.on(() => { haptic(6); void import('../../ui/stickers').then((m) => m.openStickers(p.code)); })))));
-  return { top, body };
+    colN({ w: 58, h: 48, r: 10, clip: true, al: 'c', jc: 'c' },
+      colN({ op: look[s] ? 1 : 0.5 }, img(await tilePic(s, look[s] ?? null, 58), 58, 48)),
+      look[s] ? null : colN({ abs: [12, null, null, 17] }, img(plusK, 24))),
+    tx(rt(`rs.${s}` as RankKey), 11, '#ff3b2a16', { wt: 900, ta: 'c', ln: 2, lh: 13 }))));
+  // As the web's `.rm-slots`: one row of places scrolling sideways.
+  const rows: N[] = [row({ id: 'hs:rm-slots', hs: true, gap: 8, p: [0, 0, 4, 0] } as Partial<N>, ...slotBtns)];
+  // `.rm-dock-main .chip`: the app's chip in cream.
+  const cb = cssBox('button.chip'), ct = cssText('button.chip');
+  const cream = (label: string, tap: string) => colN({ p: [8, 13, 8, 13], r: 99, fit: true, ...cb, bg: '#fffff8ec', al: 'c', jc: 'c', tap, label },
+    tx(label, ct.z ?? 14, '#ff3b2a16', { wt: Math.max(ct.wt ?? 700, 700), ln: 1 }));
+  const bB = cssBox('button:primary brand-btn'), bT = cssText('button:primary brand-btn');
+  const dock = colN({ p: [8, 12, 12 + safe().b, 12], gap: 10, bg: FLOOR },
+    colN({ h: 3, bg: FLOOR2, abs: [0, 0, null, 0] }),
+    probe.cups ? tx(rt('room.sub', { n: probe.cups }), 13, night ? '#d9f3eeff' : '#ffffffff', { wt: 800, ta: 'c' }) : null,
+    ...rows,
+    row({ gap: 8, al: 'c' },
+      colN({ grow: 1, minH: 46, p: [10, 14, 10, 14], al: 'c', jc: 'c', r: 16, ...bB, label: rt('rs.shop'), tap: tp.on(() => openPlace(undefined, repaint)) },
+        tx(`✦ ${rt('rs.shop')}`, bT.z ?? 16, bT.c ?? '#ffffffff', { wt: Math.max(bT.wt ?? 800, 800), ln: 1, f: bT.f })),
+      cream(rt('room.edit'), tp.on(() => dressUp(repaint))),
+      cream(rt('room.share'), tp.on(() => void shareChar(p.code))),
+      cream(rt('st.stickers'), tp.on(() => { haptic(6); void import('../../ui/stickers').then((m) => m.openStickers(p.code)); }))));
+  return { top, body: colN({ bg: WALL }, room), dock, bg: WALL };
 }
 
 function dressUp(repaint: () => void) {
@@ -83,8 +127,11 @@ function dressUp(repaint: () => void) {
 }
 
 /** A place's pieces in a sheet (no `slot`: the first place). */
+let decorating = false;
 function openPlace(first: Slot | undefined, repaint: () => void) {
   haptic(6);
+  decorating = true;
+  repaint();
   let slot: Slot = first ?? 'plant';
   const sh = nativeSheet(async (tp, L) => {
     const cur = roomLook()[slot] ?? null;
@@ -118,10 +165,13 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
         : away ? tx(n === 1 ? rt('rs.limNext') : rt('rs.limBack', { n }), 10.5, L.muted, { wt: 800, ta: 'c' })
           : tx(`✦ ${it.price}${it.limited ? ` · ${rt('rs.limNow')}` : ''}`, 12, L.text, { wt: 900, ta: 'c' });
       const rc = it ? RAR[it.r] ?? RAR.common : L.line;
-      return colN({ grow: 1, al: 'c', gap: 4, p: [8, 4, 8, 4], r: 16, bg: on || tryingThis ? alpha(L.accent, 0.12) : L.card,
-        bd: [on || tryingThis ? 2.5 : 1.5, on || tryingThis ? L.accent : it && it.r !== 'common' ? rc : L.line], edge: [3, L.line],
+      // Picked = gold, tried on = green, with a tick: never purple, the colour of Epic pieces (Marwan 2026-12-05).
+      const mark = on ? '#ffffc533' : tryingThis ? '#ff58cc02' : '';
+      return colN({ grow: 1, al: 'c', gap: 4, p: [8, 4, 8, 4], r: 16, bg: mark ? alpha(mark, 0.14) : L.card,
+        bd: [mark ? 3 : 1.5, mark || (it && it.r !== 'common' ? rc : L.line)], edge: [3, mark || L.line],
         tap: tp.on(() => (own ? put(id) : tryOn(it!))), label: it ? name(it.id) : rt('rs.none') },
         it ? row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc }, tx(rt(`rs.r.${it.r}` as RankKey).toUpperCase(), 9, '#ffffffff', { wt: 900 })) : null,
+        mark ? colN({ abs: [-6, -6, null, null], w: 24, h: 24, r: 12, bg: mark, al: 'c', jc: 'c', bd: [2, '#ffffffff'] }, tx('✓', 13, '#ffffffff', { wt: 900, ln: 1 })) : null,
         colN({ op: own ? 1 : 0.75 }, img(await tilePic(slot, id, 64), 64)),
         tx(it ? name(it.id) : slot === 'rug' || slot === 'wall' || slot === 'floor' || slot === 'view' ? rt('rs.default') : rt('rs.none'), 12, L.text, { wt: 900, ta: 'c', ln: 2 }),
         foot);
@@ -134,7 +184,7 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
       grid.push(row({ gap: 8, al: 'x' }, ...part));
     }
     const away = trying && !!trying.limited && limitedNow(thisWeek()) !== `rm:${trying.id}`;
-    const tryBar = trying ? colN({ gap: 8, p: [10, 12, 10, 12], r: 16, bg: alpha(L.accent, 0.1), bd: [1.5, L.accent] },
+    const tryBar = trying ? colN({ gap: 8, p: [10, 12, 10, 12], r: 16, bg: alpha('#ff58cc02', 0.1), bd: [1.5, '#ff58cc02'] },
       tx(nwt('nw.trying', { name: name(trying.id) }), 14, L.text, { wt: 900 }),
       row({ gap: 8, wrap: true },
         trying.win ? tx(rt(`rs.win${trying.win}` as RankKey), 13, L.muted, { wt: 800 })
@@ -143,11 +193,12 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
         chip(L, nwt('nw.tryOff'), tp.on(() => { setRoomTry(null); haptic(6); repaint(); void sh.update(); })))) : null;
     return colN({ gap: 12 },
       row({ gap: 8 }, tx(rt('rs.title'), 20, L.text, { wt: 900, grow: 1 }), tx(`✦ ${wallet()}`, 15, L.text, { wt: 900 })),
-      row({ wrap: true, gap: 6 }, ...SLOTS.map((s) => chip(L, rt(`rs.${s}` as RankKey), tp.on(() => { if (s === slot) return; slot = s; haptic(4); void sh.update(); }), s === slot))),
+      row({ id: 'hs:rs-slots', hs: true, gap: 6 } as Partial<N>, ...SLOTS.map((s) => chip(L, rt(`rs.${s}` as RankKey), tp.on(() => { if (s === slot) return; slot = s; haptic(4); void sh.update(); }), s === slot))),
       tryBar,
       ...grid,
       tx(`${nwt('nw.tryHint')} ${rt('rs.sub')}`, 12, L.muted));
-  }, () => { if (roomTrying()) { setRoomTry(null); repaint(); } });
+  // A low sheet over a barely dimmed room: what is picked is seen in the room above it (Marwan 2026-12-05).
+  }, () => { decorating = false; setRoomTry(null); repaint(); }, false, false, { frac: 0.5, light: true });
 }
 
 /** A friend's room, view only: their room as one picture, their character seated in it (a tap: a small hop). */

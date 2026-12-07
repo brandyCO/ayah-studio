@@ -14,6 +14,7 @@ import { parentGate } from './kidsGate';
 import { DEFAULT_RECITER, TIMED_RECITERS, reciterById, reciterPickerLabel, timedReciterById } from '../data/reciters';
 import { lastRead, reelLook, reelReciter } from './prefs';
 import { lang, locale, surahName, t } from '../i18n';
+import { kitOn } from '../native';
 
 const lockIcon = () => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -29,7 +30,7 @@ export const parentButton = () =>
 
 // A calm friend on the path (2026-12-01, the plan's Kids cast): a boy or a girl character standing by the next lantern,
 // cheering once when a lantern is lit, then walking on to the next. No points, no sounds; the parent picks Boy / Girl / None.
-const BUDDY = { boy: { body: 2, skin: 3, hair: 1, head: 1, outfit: 0, outC: 0 }, girl: { body: 3, skin: 2, head: 4, headC: 5, outfit: 3, outC: 4 } } as const;
+export const BUDDY = { boy: { body: 2, skin: 3, hair: 1, head: 1, outfit: 0, outC: 0 }, girl: { body: 3, skin: 2, head: 4, headC: 5, outfit: 3, outC: 4 } } as const;
 async function buddyActor(kind: 'boy' | 'girl') {
   const [{ actor }, f] = await Promise.all([import('./actor'), import('./figure')]);
   return actor('kids-buddy-fig', f.encode(f.normalize({ ...f.DEFAULT, beard: 0, glasses: 0, hold: 0, pose: 0, pet: 0, ...BUDDY[kind] } as never)));
@@ -50,6 +51,7 @@ function buddyChips(): HTMLElement {
 export function openKidsSpace() {
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((x) => x.close());
   if (kidsSetUp()) return enter();
+  if (kitOn()) return void import('../native/screens/kids').then((m) => m.openSetupNative(enter));
   const name = h('input', { class: 'kids-name-input', type: 'text', maxLength: NAME_MAX, placeholder: t('kids.nameOptional'), autocomplete: 'off', 'aria-label': t('kids.childName') });
   const d = h('dialog', { class: 'sheet bottom kids-setup' },
     h('div', { class: 'sheet-head' }, h('h2', {}, t('menu.kids')), h('button', { class: 'icon-btn', 'aria-label': t('common.close'), onclick: () => d.close() }, '✕')),
@@ -70,6 +72,7 @@ function enter() {
 
 /** The parent sheet (after the gate): name, reading options, leaving the space. */
 export async function openParent() {
+  if (kitOn()) return void import('../native/screens/kids').then((m) => m.openParentPage());
   if (!(await parentGate())) return;
   const k = kidsSettings();
   const name = h('input', { class: 'kids-name-input', type: 'text', maxLength: NAME_MAX, value: k.name, autocomplete: 'off', 'aria-label': "Child's name" });
@@ -167,7 +170,7 @@ const KEEPSAKE_MOOD = 'pastel';
 const KEEPSAKE_BACKGROUND = 'kid-moon';
 
 /** A lantern put out by the parent: also put out for the linked child in the family circle. */
-function unshare(n: number) {
+export function unshare(n: number) {
   if (!hasFamilyLink()) return;
   void import('../together/family').then(async (f) => {
     const l = f.kidsLink();
@@ -175,7 +178,7 @@ function unshare(n: number) {
     if (l) await f.setChildSurah(l.child, n, 'none').catch((e) => console.warn('Family not updated', e));
   });
 }
-const hasFamilyLink = () => {
+export const hasFamilyLink = () => {
   try {
     return !!localStorage.getItem('kidsFamily');
   } catch {
@@ -184,7 +187,7 @@ const hasFamilyLink = () => {
 };
 
 /** Linked to a family circle (K6) and signed in: share lit lanterns, then show unseen du'a notes. */
-function familyNotes() {
+export function familyNotes() {
   if (!hasFamilyLink()) return;
   void Promise.all([import('../cloud/auth'), import('../together/family'), import('./family')]).then(([auth, f, ui]) => {
     const off = auth.onAccount((a) => {
@@ -199,13 +202,13 @@ function familyNotes() {
 /** The reciter of the space: the parent's pick, else the reel reciter. */
 export const kidsReciter = () => timedReciterById(kidsSettings().reciter ?? reelReciter(DEFAULT_RECITER)).id;
 
-function leave() {
+export function leave() {
   setKidsOn(false);
   toast(t('kids.closed'));
   location.hash = lastRead();
 }
 
-const greeting = () => {
+export const greeting = () => {
   const n = kidsSettings().name;
   return n ? t('kids.helloName', { name: n }) : t('kids.hello');
 };

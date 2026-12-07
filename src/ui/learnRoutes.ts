@@ -16,8 +16,14 @@ export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?
   if (a === 'c' && b && c && d === 'guide') return (await import('./courseScreens')).showCourseGuide(screen, b as never, c);
   if (a === 'c' && b && c) return (await import('./courseLesson')).showCourseLesson(screen, b, c, d ?? '0');
   if (Number(a)) return (await import('./lesson')).showLesson(screen, Number(a), b);
-  if (a === 'hifz' || a === 'garden' || a === 'tree') return (await import('./learnPath')).showHifzShelf(screen);
-  if (a === 'pages') return (await import('./pageMemory')).showPageMap(screen, b);
+  if (a === 'hifz' || a === 'garden' || a === 'tree') {
+    if ((await import('../native/courseUi')).coursesNative()) return (await import('../native/screens/hifzShelf')).mount(screen);
+    return (await import('./learnPath')).showHifzShelf(screen);
+  }
+  if (a === 'pages') {
+    if ((await import('../native/courseUi')).coursesNative()) return (await import('../native/screens/pageMap')).mount(screen, b);
+    return (await import('./pageMemory')).showPageMap(screen, b);
+  }
   if (a === 'page') return (await import('./pageMemory')).showPageDrill(screen, b ?? '1');
   if (a === 'review') return (await import('./harakatReview')).showHarakatReview(screen);
   if (!a) return pathOf(screen);
@@ -27,7 +33,12 @@ export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?
 /** The path of the course picked (Memorise = the hifz path), built again in place when another course is picked. */
 async function pathOf(screen: HTMLElement): Promise<() => void> {
   const { currentCourse } = await import('../data/courses');
-  const build = async () => (currentCourse() === 'memorise' ? (await import('./learnPath')).showPath(screen) : (await import('./coursePath')).showCoursePath(screen));
+  const build = async () => {
+    if (currentCourse() !== 'memorise') return (await import('./coursePath')).showCoursePath(screen);
+    // On the phone the kit lays the hifz path out from the path's own data (native/screens/learnPath.ts).
+    if ((await import('../native/courseUi')).coursesNative()) return (await import('../native/screens/learnPath')).mount(screen);
+    return (await import('./learnPath')).showPath(screen);
+  };
   let stop = await build();
   let busy = false;
   const onPick = async () => {

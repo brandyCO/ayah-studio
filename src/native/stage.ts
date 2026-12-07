@@ -24,7 +24,7 @@ export interface StagePlugin {
   /** Puts the character in its place and fades it in, sliding `dx` CSS pixels to it after `delay` ms over `ms`. */
   show(o: { id: number; rect: Rect; dpr: number; dx: number; delay: number; ms: number; clip?: Rect; doc?: boolean; vclip?: Rect }): Promise<void>;
   /** Its place moved; `clip`: where it may draw (its scrolling box, above the bars), none for anywhere. */
-  move(o: { id: number; rect: Rect; dpr: number; clip?: Rect; doc?: boolean; vclip?: Rect }): Promise<void>;
+  move(o: { id: number; rect: Rect; dpr: number; clip?: Rect; doc?: boolean; vclip?: Rect; /** glide there over ms */ ms?: number }): Promise<void>;
   /** Drawn or not, kept either way (stageAuto.ts: while its page scrolls, under a sheet, off screen). */
   see(o: { id: number; on: boolean }): Promise<void>;
   /** Slides `dx` and fades out over `ms`, then forgets the character. */

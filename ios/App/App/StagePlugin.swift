@@ -211,7 +211,13 @@ final class StageBendy {
         self.x = x; self.y = y; self.wd = w; placed = true
         slide = dx; slideDelay = delay; slideMs = ms; slideAt = now
     }
-    func move(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) { self.x = x; self.y = y; self.wd = w }
+    func move(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat) { if gMs > 0 { gtx = x; gty = y; gtw = w; return }; self.x = x; self.y = y; self.wd = w }
+    /// Glides to a new place and size over `ms` (a screen whose character changes place, onboarding).
+    func glide(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ ms: CGFloat, _ now: Double) {
+        if !placed || ms <= 0 { gMs = 0; move(x, y, w); return }
+        gx = self.x; gy = self.y; gw = self.wd; gtx = x; gty = y; gtw = w; gAt = now; gMs = ms
+    }
+    private var gx: CGFloat = 0, gy: CGFloat = 0, gw: CGFloat = 0, gtx: CGFloat = 0, gty: CGFloat = 0, gtw: CGFloat = 0, gMs: CGFloat = 0, gAt: Double = 0
     /// Where it may draw (its place's scrolling box, above the tab bar), nil for anywhere.
     var clip: CGRect?
     /// Pinned to the page (stageAuto.ts): x, y and `clip` are in the page's own points, StageView moves it with the
@@ -225,6 +231,70 @@ final class StageBendy {
     func hide(_ dx: CGFloat, _ ms: CGFloat, _ now: Double) { leaving = true; leaveDx = dx; leaveMs = max(1, ms); leaveAt = now }
     func gone(_ now: Double) -> Bool { leaving && CGFloat(now - leaveAt) >= leaveMs }
     func changed() { eyeCache.removeAll() }
+
+    // —— inside the flame (powerUp.ts): lit in the flame's colours (its gradient map as a colour matrix, blended by k
+    // over `ms`), and the flame's low base drawn again over the feet (`front`, box units), so it stands in the fire.
+    private var fireM: [CGFloat]?, fireK0: CGFloat = 0, fireK1: CGFloat = 0, fireMs: CGFloat = 0, fireAt: Double = 0
+    private var frontIm: CGImage?, frontR = CGRect.zero, frontOp0: CGFloat = 0, frontOp1: CGFloat = 0, frontMs: CGFloat = 0, frontAt: Double = 0
+    private var fireCtx: CGContext?
+    func fire(_ o: [String: Any], _ front: CGImage?, _ now: Double) {
+        if let m = o["m"] as? [Any], m.count == 20 { fireM = m.map { num($0, 0) } }
+        fireK0 = fireK(now); fireK1 = num(o["k"], 0); fireMs = num(o["ms"], 0); fireAt = now
+        if let f = front {
+            frontIm = f
+            frontR = CGRect(x: num(o["fx"], 0), y: num(o["fy"], 0), width: num(o["fw"], 0), height: num(o["fh"], 0))
+        }
+        if o["fop"] != nil { frontOp0 = frontOp(now); frontOp1 = num(o["fop"], 0); frontMs = num(o["fms"], 0); frontAt = now }
+    }
+    private func fireK(_ now: Double) -> CGFloat {
+        let p = fireMs > 0 ? StageEase.clamp(CGFloat(now - fireAt) / fireMs) : 1, q = 1 - p
+        return fireK0 + (fireK1 - fireK0) * (1 - q * q * q)
+    }
+    private func frontOp(_ now: Double) -> CGFloat {
+        let p = frontMs > 0 ? StageEase.clamp(CGFloat(now - frontAt) / frontMs) : 1
+        return frontOp0 + (frontOp1 - frontOp0) * p
+    }
+    /** The character drawn into its own picture, then recoloured pixel by pixel (premultiplied: the offsets scale with
+     *  alpha), then laid on the stage. Box units: B is the area it may cover. */
+    private func paintLit(_ c: CGContext, _ k: CGFloat, _ m: [CGFloat]) {
+        let B = CGRect(x: -60, y: -140, width: 320, height: 420)
+        let sc = min(4, max(0.5, abs(c.ctm.a)))
+        let pw = Int(ceil(B.width * sc)), ph = Int(ceil(B.height * sc))
+        if fireCtx == nil || fireCtx!.width != pw || fireCtx!.height != ph {
+            fireCtx = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: pw * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        }
+        guard let g = fireCtx, let data = g.data else { paint(c); return }
+        g.saveGState()
+        g.clear(CGRect(x: 0, y: 0, width: pw, height: ph))
+        g.translateBy(x: 0, y: CGFloat(ph)); g.scaleBy(x: sc, y: -sc) // top-left origin, as the view's own context
+        g.translateBy(x: -B.minX, y: -B.minY)
+        paint(g)
+        g.restoreGState()
+        // M = k·A + (1 − k)·I, rows R G B (A untouched), in 1/256ths; the offset (0–255) scaled by alpha.
+        var q = [Int32](repeating: 0, count: 15)
+        for r in 0..<3 { for j in 0..<5 {
+            let id: CGFloat = j == r ? 1 : 0
+            let v = (k * m[r * 5 + j] + (1 - k) * (j < 4 ? id : 0)) / (j == 4 ? 255 : 1) // the offset as a share of alpha
+            q[r * 5 + j] = Int32((v * 256).rounded())
+        } }
+        let px = data.bindMemory(to: UInt8.self, capacity: g.bytesPerRow * ph), row = g.bytesPerRow
+        for y in 0..<ph {
+            var o = y * row
+            for _ in 0..<pw {
+                let a = Int32(px[o + 3])
+                if a != 0 {
+                    let b = Int32(px[o]), gg = Int32(px[o + 1]), r = Int32(px[o + 2])
+                    let nr = (q[0] * r + q[1] * gg + q[2] * b + q[4] * a) >> 8
+                    let ng = (q[5] * r + q[6] * gg + q[7] * b + q[9] * a) >> 8
+                    let nb = (q[10] * r + q[11] * gg + q[12] * b + q[14] * a) >> 8
+                    px[o + 2] = UInt8(max(0, min(a, nr))); px[o + 1] = UInt8(max(0, min(a, ng))); px[o] = UInt8(max(0, min(a, nb)))
+                }
+                o += 4
+            }
+        }
+        if let im = g.makeImage() { stageImage(c, im, B) }
+    }
 
     func act(_ a: String, _ o: [String: Any], _ now: Double) {
         switch a {
@@ -347,6 +417,11 @@ final class StageBendy {
     /// Draws this moment; true while it should keep being drawn.
     func draw(_ c: CGContext, _ now: Double) -> Bool {
         if !placed { return false }
+        if gMs > 0 {
+            let p = min(1, max(0, CGFloat(now - gAt) / gMs)), q = 1 - p, e = 1 - q * q * q * (1 - 1.6 * p)
+            x = gx + (gtx - gx) * e; y = gy + (gty - gy) * e; wd = gw + (gtw - gw) * e
+            if p >= 1 { gMs = 0; x = gtx; y = gty; wd = gtw }
+        }
         if !seen { return leaving }
         if !ready() { return leaving }
         if readyAt == 0 { readyAt = now }
@@ -381,12 +456,19 @@ final class StageBendy {
         let u = wd / 200
         c.translateBy(x: x + dx, y: y)
         c.scaleBy(x: u, y: u)
-        paint(c)
+        shadow(c)
+        let k = fireM != nil ? fireK(now) : 0
+        if k > 0.002, let m = fireM { paintLit(c, k, m) } else { paint(c) }
+        let fo = frontIm != nil ? frontOp(now) : 0
+        if fo > 0.002, let fi = frontIm {
+            c.saveGState(); c.setAlpha(fo * alpha); stageImage(c, fi, frontR); c.restoreGState()
+        }
         c.restoreGState()
         return true
     }
 
-    private func paint(_ c: CGContext) {
+    /** The shadow on the ground, smaller while up (outside the flame's light, as the web's .sf-shadow). */
+    private func shadow(_ c: CGContext) {
         let up = max(0, lift.x)
         c.saveGState()
         c.translateBy(x: 100, y: 247.8); c.scaleBy(x: (1 - up / 130) * wx(0), y: 1 - up / 130)
@@ -394,6 +476,9 @@ final class StageBendy {
         c.setFillColor(UIColor(white: 0, alpha: 0.16 * (1 - up / 100) * alpha).cgColor)
         c.fillEllipse(in: CGRect(x: -rx, y: -5.2, width: 2 * rx, height: 10.4))
         c.restoreGState()
+    }
+
+    private func paint(_ c: CGContext) {
         let cape = R.cape, live = ao > 0 || rest() == nil
         // Handing back (the hands home and still): the resting picture whole, the rubber arms fading out over it
         // (bendy.ts): the resting picture is never drawn over a rubber arm.
@@ -1124,10 +1209,10 @@ final class ShellBar: UIView {
         guard i >= 0 && i < items.count else { return }
         let l = items[i].layer
         let from = l.presentation()?.value(forKeyPath: "transform.scale") ?? 1
-        let to: CGFloat = down ? 0.95 : 1
+        let to: CGFloat = down ? 0.88 : 1 // a chunky press (Duolingo-style bar, 2026-12-02)
         let a: CABasicAnimation
         if down { a = CABasicAnimation(keyPath: "transform.scale"); a.duration = 0.1; a.timingFunction = CAMediaTimingFunction(name: .easeOut) }
-        else { let s = CASpringAnimation(keyPath: "transform.scale"); s.damping = 12; s.stiffness = 300; s.duration = s.settlingDuration; a = s }
+        else { let s = CASpringAnimation(keyPath: "transform.scale"); s.damping = 9; s.stiffness = 320; s.duration = s.settlingDuration; a = s }
         a.fromValue = from; a.toValue = to
         CATransaction.begin(); CATransaction.setDisableActions(true)
         l.transform = CATransform3DMakeScale(to, to, 1)
@@ -1142,7 +1227,7 @@ final class ShellBar: UIView {
     override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) {
         guard pressed >= 0, let p = t.first?.location(in: self) else { return }
         let inside = hit(p) == pressed
-        if inside != (items[pressed].layer.transform.m11 < 1) { press(pressed, inside) }
+        if inside != (items[pressed].layer.transform.m11 < 0.99) { press(pressed, inside) }
     }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) {
         let i = pressed; pressed = -1
@@ -1698,10 +1783,11 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         let id = call.getInt("id") ?? 0
         guard let r = call.getObject("rect") else { call.resolve(); return }
         let clip = call.getObject("clip")
-        ui(call) { s, _ in
+        ui(call) { s, now in
             guard let f = s.figures[id] else { return }
             let p = self.at(s, f, call, r, clip)
-            f.move(p.minX, p.minY, p.width)
+            let ms = CGFloat(call.getDouble("ms") ?? 0)
+            if ms > 0 { f.glide(p.minX, p.minY, p.width, ms, now) } else { f.move(p.minX, p.minY, p.width) }
         }
     }
 
@@ -1722,6 +1808,11 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func act(_ call: CAPPluginCall) {
         let id = call.getInt("id") ?? 0, a = call.getString("a") ?? ""
         let o = call.options as? [String: Any] ?? [:]
+        if a == "fire" { // decoded here, off the main thread
+            let front = StagePlugin.png(call.getString("front"))
+            ui(call) { s, now in s.figures[id]?.fire(o, front, now) }
+            return
+        }
         ui(call) { s, now in s.figures[id]?.act(a, o, now) }
     }
 

@@ -2,7 +2,8 @@
 // group (Reading, Prayer, Notes, Your Quran, App) and the language and translation lists as their own views. Every
 // tap calls the same setters the web screen did; nothing is read from a web page.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, alpha, card, chip, iconArt, iconBtn, img, surface, tx, type Built, type Look } from './base';
+import { cssBox, cssText } from '../tokens';
+import { backBar, meCard, Taps, alpha, card, chip, iconArt, iconBtn, img, surface, tx, type Built, type Look } from './base';
 import { t, lang, locale, setLang, type Key } from '../../i18n';
 import { LANGS } from '../../i18n/langs';
 import { fe } from '../../i18n/front';
@@ -60,9 +61,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
       tx(text, 15, L.text, { wt: 800, grow: 1 }),
       on === undefined ? img(await ico('right', L.muted, 16), 16, 16) : colN({ w: 40, h: 24, r: 12, bg: on ? L.accent : alpha(L.text, 0.15), al: on ? 'e' : 's', jc: 'c', p: [3, 3, 3, 3] },
         colN({ w: 18, h: 18, r: 9, bg: '#ffffffff' })));
-  const backBtn = async (title: string, to: () => void) => row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
-    iconBtn(await ico('back', L.text, 24), tp.on(() => { haptic(6); to(); }), t('me.settings')),
-    tx(title, 24, L.text, { wt: 900, grow: 1, ln: 1 }));
+  const backBtn = async (title: string, to: () => void) => backBar(L, await ico('back', L.text, 22), tp.on(() => { haptic(6); to(); }), t('me.settings'), title);
   const body = (...kids: (N | null | false | undefined)[]) => colN({ gap: 12, p: [6, 16, 120, 16] }, ...kids);
 
   // —— the language and translation lists, each a view of its own ——
@@ -87,12 +86,18 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
   }
 
   if (!sub) {
-    const door = async (k: string, icon: string, tint: string, title: string, line: string, tap: string) => row({ k, gap: 12, p: [12, 4, 12, 4], tap, label: title },
-      colN({ w: 40, h: 40, r: 12, al: 'c', jc: 'c', bg: alpha(tint, 0.16) }, img(await ico(icon, tint, 22), 22, 22)),
-      colN({ grow: 1, gap: 1 }, tx(title, 15, L.text, { wt: 900 }), tx(line, 12, L.muted, { wt: 600 })),
-      img(await ico('right', L.muted, 16), 16, 16));
+    // As the page's `.set-row`: a solid coloured tile (`.set-row-ic.s-*`) with a white icon, the title and its line.
+    const IC: Record<string, string> = { gifts: 'coming', fb: 'feedback' };
+    const bt = cssText('b', ['set-row-txt']), sm = cssText('span.muted small');
+    const door = async (k: string, icon: string, tint: string, title: string, line: string, tap: string) => {
+      const ib = cssBox(`set-row-ic s-${IC[k] ?? k}`);
+      return row({ k, gap: 14, p: [12, 10, 12, 10], r: 14, al: 'c', tap, label: title },
+        colN({ w: 42, h: 42, r: ib.r ?? 13, al: 'c', jc: 'c', bg: ib.bg ?? tint }, img(await ico(icon, '#ffffffff', 22), 22, 22)),
+        colN({ grow: 1, gap: 2 }, tx(title, bt.z ?? 16, L.text, { wt: bt.wt ?? 800, lh: bt.lh, f: bt.f }), tx(line, sm.z ?? 13, L.muted, { wt: sm.wt ?? 400, lh: sm.lh, f: sm.f })),
+        img(await ico('right', L.muted, 18), 18, 18, { op: 0.45 }));
+    };
     const page = (p: Page) => tp.on(() => { haptic(6); go(`#/me/settings/${p}`); });
-    return { top: await backBtn(t('me.settings'), () => go('#/me')), body: body(card(L, { k: 'doors', gap: 0 },
+    return { top: await backBtn(t('me.settings'), () => go('#/me')), body: body(meCard(L, { k: 'doors', gap: 2, p: [8, 8, 8, 8] },
       await door('reading', 'book', '#ff12a594', t('set.reading'), t('set.rowReading'), page('reading')),
       await door('prayer', 'mosque', '#fff59f00', t('set.rowPrayer'), t('set.rowPrayerSub'), page('prayer')),
       await door('notes', 'bell', '#ffff6b4a', t('set.rowNotes'), t('set.rowNotesSub'), page('notes')),
@@ -123,8 +128,6 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
         await item('rf', 'pen', t('menu.reflections'), later(() => mushaf('reflections'))),
         await item('tr', 'globe', t('menu.translation', { name: translationInfo(currentTranslation()).translator }), set(() => { view = 'tr'; })),
         await item('tint', 'clock', t('menu.timeTint', { state: on(timeTintOn()) }), set(() => setTimeTint(!timeTintOn())), timeTintOn()),
-        await item('path', 'sprout', t('set.pathMode', { state: on(pathMode()) }), set(() => { setPathMode(!pathMode()); toast(t(pathMode() ? 'set.pathOn' : 'set.pathOff')); }), pathMode()),
-        note(t('set.pathHelp')),
         label(t('me.pageTime')), note(t('me.pageTimeHelp')),
         chips(...PAGE_TIMES.map((x) => chip(L, timeLabel(x), set(() => setPageSeconds(x)), x === pageSeconds()))),
         offline),

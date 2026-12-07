@@ -1,0 +1,25 @@
+/* The Read drop-down's strip: streak, Light, lamps (readStats.ts), as Duolingo's top stat bar: each a big icon and its
+   number, no pill, the three spread evenly across the width of the teal bar. */
+.mb-stats { flex-basis: 100%; display: flex; gap: 4px; justify-content: space-around; margin-top: 2px; }
+.mb-stat { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 4px 6px; border: 0; border-radius: 12px;
+  background: transparent; color: #fff; font: 900 18px var(--ui-round); cursor: pointer; }
+.mb-stat:active { translate: 0 2px; }
+.mb-stat.mb-streak { color: #ffb347; }
+.mb-stat.mb-light { color: #ffd84a; }
+.mb-stat .flame { --fl-h: 24px; }
+.mb-stat .lt-chip-ic { width: 22px; height: 22px; }
+.mb-lamp { display: inline-grid; line-height: 0; }
+.mb-lamp .lg { fill: #ffbf3c; opacity: .28; } .mb-lamp .lc { fill: #b9772a; } .mb-lamp .lb { fill: #e3a03b; }
+.mb-lamp .lw { fill: #fff0c2; } .mb-lamp .lf { fill: #ff8f1f; } .mb-lamp .lfi { fill: #fff6cf; } .mb-lamp .lh { fill: #fff; opacity: .55; }
+.mb-lamp.none .lg, .mb-lamp.none .lf, .mb-lamp.none .lfi { opacity: 0; }
+.mb-lamp.none .lc { fill: #a9b0ac; } .mb-lamp.none .lb { fill: #c9cfcb; } .mb-lamp.none .lw { fill: #e7ebe8; }
+.mb-stat.mb-lamps.none { color: #ffffffa8; }
+/* the same strip at the end of the surah list's top bar: each at its own width, on the screen's background */
+.ls-stats { flex: none; display: flex; }
+.ls-stats .mb-stats { flex-basis: auto; margin: 0; gap: 2px; }
+.ls-stats .mb-stat { flex: none; padding: 4px 7px; gap: 5px; font-size: 16px; color: var(--text); }
+.ls-stats .mb-stat.mb-streak { color: #ff9600; }
+.ls-stats .mb-stat.mb-light { color: #e8a200; }
+.ls-stats .mb-stat.mb-lamps.none { color: var(--muted); }
+.ls-stats .mb-stat .flame { --fl-h: 22px; }
+.ls-stats .mb-stat .lt-chip-ic { width: 20px; height: 20px; }

@@ -1,11 +1,12 @@
 // Drawing helpers shared by the moments built from their data: words, number strips and pictures made here, from
 // strings (docs/native.md: never from the page).
 import { drawCanvas, want } from '../moment';
+import { cssBox, cssText, tok } from '../tokens';
 
 export const FONT = "Nunito, 'ArabicUI', system-ui, sans-serif";
 export interface Txt { key: string; w: number; h: number; draw(sc: number): HTMLCanvasElement }
 export const measure = document.createElement('canvas').getContext('2d')!;
-/** A centred block of words, wrapped at spaces to `max` px. */
+/** A centred block of words, wrapped at spaces and hyphens to `max` px. */
 export function text(s: string, font: string, color: string, max: number, spacing: number, rtl: boolean): Txt {
   measure.font = font;
   const px = parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '14');
@@ -14,11 +15,13 @@ export function text(s: string, font: string, color: string, max: number, spacin
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${ls}px`;
   const lines: string[] = [];
   let cur = '';
-  for (const w of s.split(/\s+/).filter(Boolean)) {
-    const tryL = cur ? `${cur} ${w}` : w;
-    if (cur && measure.measureText(tryL).width > max) { lines.push(cur); cur = w; } else cur = tryL;
+  // Break where the browser does: at spaces and after a hyphen inside a word ("Al-|Khandaq").
+  const segs = s.trim().replace(/\s+/g, ' ').match(/[^ -]*-(?=[^ -])|[^ ]+ ?/g) ?? [];
+  for (const seg of segs) {
+    const tryL = cur + seg;
+    if (cur.trim() && measure.measureText(tryL.trimEnd()).width > max) { lines.push(cur.trimEnd()); cur = seg; } else cur = tryL;
   }
-  if (cur) lines.push(cur);
+  if (cur.trim()) lines.push(cur.trimEnd());
   const lh = Math.round(px * 1.3);
   const w = Math.min(max, Math.ceil(Math.max(1, ...lines.map((l) => measure.measureText(l).width))) + 4);
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
@@ -42,7 +45,7 @@ export function glyphs(font: string, color: string, h: number, sc: number) {
     g.font = font; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
     '0123456789+'.split('').forEach((ch, j) => g.fillText(ch, gw * j + gw / 2, h / 2 + 1));
   }));
-  return { i, gw };
+  return { i, gw, pw: measure.measureText('+').width };
 }
 export function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();
@@ -88,4 +91,67 @@ export async function framedAvatar(i: number | null, figure: string | null, fram
     g.drawImage(av, size / 6, size / 6, size * 2 / 3, size * 2 / 3);
     put('front');
   });
+}
+
+// ---- style from the stylesheet (src/native/tokens.ts): moments take colours, sizes, radii and edges from the web CSS,
+// never typed by hand. These turn tokens.ts's #aarrggbb and boxes into what a canvas draws.
+export type CBox = ReturnType<typeof cssBox>;
+export type CTxt = ReturnType<typeof cssText>;
+export { cssBox, cssText, tok };
+/** #aarrggbb (moment / tokens format) → a canvas colour */
+export function cssCol(c: string | undefined, fb = 'rgba(0,0,0,0)'): string {
+  if (!c || !/^#[0-9a-f]{8}$/i.test(c)) return c && c.startsWith('#') && c.length === 7 ? c : fb;
+  const n = (i: number) => parseInt(c.slice(i, i + 2), 16);
+  return `rgba(${n(3)},${n(5)},${n(7)},${+(n(1) / 255).toFixed(3)})`;
+}
+/** A css text as a canvas font, its letter spacing in em and its colour. */
+export const tFont = (t: CTxt, size = t.z) => `${t.wt} ${size}px ${FONT}`;
+export const tEm = (t: CTxt) => (t.ls && t.z ? t.ls / t.z : 0);
+export const tCol = (t: CTxt, fb: string) => cssCol(t.c, fb);
+/** css text → the words drawn (wrapped at spaces to max). */
+export const cText = (s: string, t: CTxt, fb: string, max: number, rtl: boolean, size?: number) => text(s, tFont(t, size), tCol(t, fb), max, tEm(t), rtl);
+/** A box as its CSS paints it: 3D bottom edge, then gradient or colour, then border. */
+export function paintBox(g: CanvasRenderingContext2D, b: CBox, x: number, y: number, w: number, h: number, fb?: string) {
+  const r = b.r ?? 0;
+  const path = (yy: number) => { g.beginPath(); g.roundRect(x, yy, w, h, r as number | number[]); };
+  if (b.edge) { path(y + b.edge[0]); g.fillStyle = cssCol(b.edge[1]); g.fill(); }
+  path(y);
+  if (b.g) {
+    const a = (b.g.a * Math.PI) / 180, vx = Math.sin(a), vy = -Math.cos(a);
+    const len = Math.abs(w * vx) + Math.abs(h * vy), cx = x + w / 2, cy = y + h / 2;
+    const gr = g.createLinearGradient(cx - (vx * len) / 2, cy - (vy * len) / 2, cx + (vx * len) / 2, cy + (vy * len) / 2);
+    for (const [o, c] of b.g.s) gr.addColorStop(Math.max(0, Math.min(1, o)), cssCol(c));
+    g.fillStyle = gr; g.fill();
+  } else if (b.bg || fb) { g.fillStyle = b.bg ? cssCol(b.bg) : fb!; g.fill(); }
+  if (b.bd) { g.lineWidth = b.bd[0]; g.strokeStyle = cssCol(b.bd[1]); path(y); g.stroke(); }
+}
+/** A box with its CSS shadow (drawn `pad` px inside a canvas so the glow fits). */
+export function shadowBox(g: CanvasRenderingContext2D, b: CBox, x: number, y: number, w: number, h: number, sc: number, fb?: string) {
+  if (b.sh && b.shs) {
+    // A spread (box-shadow: 0 8px 22px -10px): the shadow of the box grown / shrunk by it, cast from off the canvas.
+    const sp = b.shs, far = 10000;
+    g.save();
+    g.shadowColor = cssCol(b.sh[2]); g.shadowBlur = b.sh[1] * sc; g.shadowOffsetY = b.sh[0] * sc; g.shadowOffsetX = far * sc;
+    const r = typeof b.r === 'number' ? Math.max(0, b.r + sp) : 0;
+    g.fillStyle = '#000';
+    g.beginPath(); g.roundRect(x - sp - far, y - sp, w + 2 * sp, h + 2 * sp, r); g.fill();
+    g.restore();
+    paintBox(g, { ...b, sh: undefined }, x, y, w, h, fb);
+    return;
+  }
+  g.save();
+  if (b.sh) { g.shadowColor = cssCol(b.sh[2]); g.shadowBlur = b.sh[1] * sc; g.shadowOffsetY = b.sh[0] * sc; }
+  paintBox(g, b, x, y, w, h, fb);
+  g.restore();
+}
+/** cel.css .cel-ok inside its moment (`within`, outermost first): its words, size and a picture of it with its glow
+ *  (the picture is `w + 40` × `h + 40`, the button 20 px in). */
+export function celOk(label: string, within: string[], max: number, rtl: boolean, width?: number, cls = 'cel-ok') {
+  const b = cssBox(cls, within), t = cssText(cls, within);
+  const p = b.p ?? [12, 22, 12, 22];
+  const T = text(label, tFont(t), cssCol(t.c, '#ffffff'), max - p[1] - p[3], tEm(t), rtl);
+  const h = T.h + p[0] + p[2], w = width ?? Math.max(180, T.w + p[1] + p[3]);
+  const r = typeof b.r === 'number' ? Math.min(b.r, h / 2) : b.r;
+  return { T, w, h, key: `cel-ok|${Math.round(w)}|${Math.round(h)}|${JSON.stringify(b)}`,
+    draw: (sc: number) => drawCanvas(w + 40, h + 40, sc, (g) => shadowBox(g, { ...b, r }, 20, 20, w, h, sc, '#333333')) };
 }

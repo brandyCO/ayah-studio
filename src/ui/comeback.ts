@@ -47,6 +47,15 @@ export async function showComeback() {
     badges > 0 ? h('span', { class: 'cb-kept k-badge' }, fe('cb.badges', { n: badges })) : '',
     xp > 0 ? h('span', { class: 'cb-kept k-level' }, fe('cb.level', { n: levelOf(xp) })) : '',
   ].filter(Boolean);
+  if (!reduced() && (await import('../native/moment')).momentsNative()) {
+    const [{ playComebackScene }, { myFigureCode }] = await Promise.all([import('../native/moments/storyScene'), import('./actor')]);
+    const kinds = [light > 0 ? { label: '✦ ' + fe('cb.light', { n: light.toLocaleString() }), kind: 'light' as const } : null,
+      badges > 0 ? { label: fe('cb.badges', { n: badges }), kind: 'badge' as const } : null,
+      xp > 0 ? { label: fe('cb.level', { n: levelOf(xp) }), kind: 'level' as const } : null].filter((k) => !!k);
+    if (await playComebackScene({ name, kicker: fe('cb.kicker'), title: name ? fe('cb.titleName', { name }) : fe('cb.title'), body: fe('cb.body'),
+      kept: kinds, go: fe('cb.go'), goSub: fe('cb.goSub'), later: fe('cb.later'), figure: myFigureCode(),
+      onGo: () => { haptic(12); void import('./tabs').then((m) => m.goMushaf()); } })) return;
+  }
   const who = actor('cb-actor');
   if (who && xp > 0) { const { withLevel } = await import('./levelLook'); withLevel(who.el, levelOf(xp)); }
   const light2 = who ? null : noor('cb-noor');

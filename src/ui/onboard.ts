@@ -24,6 +24,9 @@ import { sfx } from './sfx';
 import { saveWhy, tailor, WHY_IC, WHYS, type Why } from './firstSteps';
 import { stageOn } from '../native/stage';
 import { stageActor, warmFeelings, type StageActor } from '../native/stageActor';
+import { isNative, kitOn } from '../native';
+import type { ObOpt, ObView } from '../native/screens/onboard';
+import type { HifzGoalModel } from './hifzToday';
 
 type Screen = 'hi' | 'few' | 'why' | 'react' | 'pages' | 'pagesSay' | 'tasbih' | 'tasbihSay' | 'hifz' | 'heard' | 'heardSay' | 'coming' | 'done';
 const PAGES = [1, 2, 5, 10, 20] as const;
@@ -82,6 +85,7 @@ export function openOnboarding(preview = false) {
   /** The next screen this person sees from `k` in direction `dir`. */
   const step = (k: number, dir: number) => { let j = k + dir; while (j >= 0 && j < screens.length && !shown(screens[j])) j += dir; return j; };
   let hifzForm: { el: HTMLElement; promise: HTMLElement; save: () => void } | null = null;
+  let nativeHifzSave: (() => void) | null = null;
   const persist = () => preview || keepProgress({ at: Date.now(), asked, screens, i, picked: [...picked], pagesN, tasbihN, heard });
   let typing = 0;
 
@@ -141,7 +145,7 @@ export function openOnboarding(preview = false) {
     return make(big, hold);
   };
   const castOf = (s: Screen): [boolean, number | undefined] => {
-    const ask = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard' || s === 'coming';
+    const ask = s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard';
     return [!ask, s === 'pagesSay' ? 2 : s === 'tasbihSay' && tasbihN ? 1 : undefined];
   };
   let warmT = 0;
@@ -177,7 +181,8 @@ export function openOnboarding(preview = false) {
   const opt = (cls: string, on: boolean, kids: (Node | string)[], onclick: () => void) =>
     h('button', { class: `ob-opt ${cls}${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick: () => { onclick(); persist(); warmNext(); } }, ...kids);
 
-  function draw(dir = 1) {
+  let draw = domDraw;
+  function domDraw(dir = 1) {
     if (!ending) persist();
     const s = screens[i];
     bar.style.width = `${Math.round(((i + 1) / screens.length) * 100)}%`;
@@ -196,19 +201,7 @@ export function openOnboarding(preview = false) {
     else if (s === 'few') line = fe('ob.few');
     else if (s === 'react') {
       line = picked.size > 1 ? fe('ob.many') : picked.size ? fe(`ob.${[...picked][0]}` as FrontKey) : fe('ob.none');
-      // Memorisers may take the path as their first tab (Journey mode; off unless they choose it here or in settings).
-      if ((picked.size ? [...picked] : whyNow()).includes('memorise')) {
-        const b = opt('w-path', pathMode(), [
-          h('span', { class: 'ob-ic', 'aria-hidden': 'true' }, icon('sprout', 24)),
-          h('span', { class: 'ob-txt' }, h('b', {}, t('tab.path')), h('small', {}, t('set.pathHelp'))),
-          h('span', { class: 'ob-tick', 'aria-hidden': 'true' }, icon('check', 16))], () => {
-          setPathMode(!pathMode());
-          b.classList.toggle('on', pathMode());
-          b.setAttribute('aria-pressed', String(pathMode()));
-          haptic(8);
-        });
-        body.push(h('div', { class: 'ob-list' }, b));
-      }
+
     }
     else if (s === 'why') {
       line = fe('why.title');
@@ -305,6 +298,89 @@ export function openOnboarding(preview = false) {
     else if (s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard') setTimeout(() => a?.think(), 900);
   }
 
+
+  // On the phone (Marwan 2026-12-02): one native screen, one character that glides between places, words and choices
+  // sliding (native/screens/onboard.ts). The same answers, steps and saving as the page's version above.
+  let nat: { paint(): void; gone(): void } | null = null;
+  if (kitOn()) {
+    let hm: HifzGoalModel | null = null, hmLoading = false;
+    const why = () => ([...picked].length ? [...picked] : whyNow());
+    const WHY_HUE: Record<Why, string> = { read: '#ff12a594', memorise: '#ff4caf2a', understand: '#ff6c5ce7', reels: '#ffff6b4a', dhikr: '#fff59f00' };
+    const HEARD_HUE: Record<Heard, string> = { instagram: '#ffd6249f', tiktok: '#ff111111', youtube: '#ffe62117', friend: '#ffff6b4a', store: '#ff12a594', masjid: '#ff6c5ce7', search: '#ff3b82f6', other: '#ff9aa3a0' };
+    const view = (): ObView => {
+      const s = screens[i];
+      const [big] = castOf(s);
+      const v: ObView = { s, i, n: screens.length, back: canBack(), skip: s === 'why' || s === 'pages' || s === 'tasbih' || s === 'hifz' || s === 'heard',
+        line: '', opts: [], go: fe('why.go'), goOff: false, ask: !big };
+      const o = (id: string, title: string, on: boolean, hue: string, x: Partial<ObOpt> = {}): ObOpt => ({ id, title, on, hue, ...x });
+      if (s === 'hi') v.line = fe('ob.hi');
+      else if (s === 'few') v.line = fe('ob.few');
+      else if (s === 'react') {
+        v.line = picked.size > 1 ? fe('ob.many') : picked.size ? fe(`ob.${[...picked][0]}` as FrontKey) : fe('ob.none');
+      } else if (s === 'why') {
+        v.line = fe('why.title'); v.hint = fe('ob.whyHint'); v.goOff = !picked.size;
+        v.opts = WHYS.map((w) => o(`w:${w}`, fe(`why.${w}` as FrontKey), picked.has(w), WHY_HUE[w], { ic: WHY_IC[w], sub: fe(`why.${w}Sub` as FrontKey) }));
+      } else if (s === 'pages') {
+        v.line = fe('ob.pages'); v.hint = fe('ob.pagesHint');
+        pagesN ??= why().includes('memorise') ? 2 : 1;
+        v.opts = PAGES.map((n) => o(`p:${n}`, goalText('pages', n), pagesN === n, '#ff12a594', { num: String(n), sub: fe('ob.min', { n: PAGE_MIN[n] }) }));
+      } else if (s === 'pagesSay') v.line = fe(`ob.p${pagesN ?? 1}` as FrontKey);
+      else if (s === 'tasbih') {
+        v.line = fe('ob.tasbih'); v.hint = fe('ob.tasbihHint'); v.goOff = tasbihN === null;
+        v.opts = TASBIH.map((n) => o(`t:${n}`, n ? fe('ob.times', { n }) : fe('ob.tasbihNone'), tasbihN === n, n ? '#fff59f00' : '#ff9aa3a0',
+          { num: n ? String(n) : '–', sub: n ? (TASBIH_MIN[n] > 1 ? fe('ob.min', { n: TASBIH_MIN[n] }) : fe('ob.underMin')) : undefined }));
+      } else if (s === 'tasbihSay') v.line = fe(`ob.t${tasbihN ?? 0}` as FrontKey);
+      else if (s === 'hifz') {
+        if (!hm && !hmLoading) { hmLoading = true; void import('./hifzToday').then(async (m) => { hm = await m.hifzGoalModel(); const h0 = hm; nativeHifzSave = () => h0.save(); hifzLine = m.hifzAskLine(); nat?.paint(); }); }
+        v.line = hifzLine || fe('ob.pages'); v.hifz = hm; v.goOff = !hm;
+      } else if (s === 'heard') {
+        v.line = fe('ob.heard'); v.goOff = heard === null;
+        v.opts = HEARD.map((x) => o(`h:${x}`, fe(`ob.h.${x}` as FrontKey), heard === x, HEARD_HUE[x], { ic: HEARD_IC[x] }));
+      } else if (s === 'heardSay') v.line = fe(`ob.hs.${heard ?? 'other'}` as FrontKey);
+      else if (s === 'coming') { v.line = fe('wg.say'); v.gifts = true; giftsOn(daysOpened()); if (kitOn()) void import('../native/screens/weekGifts').then((w) => w.warmWeekGifts()); }
+      else if (s === 'done') {
+        v.line = pagesN === null ? fe('ob.doneLater') : t('fs.paceSet', { goal: goalText('pages', goals().pages) });
+        v.go = fe('ob.start'); v.flame = true;
+        if (!account() && signInAvailable()) v.safe = fe('g1.ob');
+      }
+      return v;
+    };
+    let hifzLine = '';
+    const pick = (id: string) => {
+      const [k, val] = id.split(':');
+      if (id === 'path') setPathMode(!pathMode());
+      else if (k === 'w') { const w = val as Why; if (picked.has(w)) picked.delete(w); else { picked.add(w); sfx.pop(picked.size); nat && (onStageNat()?.hop(0.25)); } }
+      else { if (k === 'p') pagesN = Number(val); if (k === 't') tasbihN = Number(val); if (k === 'h') heard = val as Heard; sfx.pop(1); onStageNat()?.hop(0.3); }
+      persist();
+      nat?.paint();
+    };
+    let natMod: typeof import('../native/screens/onboard') | null = null;
+    const onStageNat = () => natScreen?.actor('ob');
+    let natScreen: { actor(id: string): StageActor | undefined } | null = null;
+    draw = () => { if (!ending) persist(); nat?.paint(); };
+    d.classList.add('nui-own');
+    d.replaceChildren();
+    void import('../native/screens/onboard').then((m) => {
+      natMod = m;
+      const scr = m.mountOnboard(d, {
+        code, view, pick, next: () => next(), back: () => { if (canBack()) { i = step(i, -1); draw(-1); } }, skip: () => skip.click(),
+        gifts: () => { void import('../native/screens/weekGifts').then((w) => w.openWeekGiftsNative()); },
+        hifzChanged: () => {},
+        cue: (s, a) => {
+          if (s === 'hi' || s === 'coming') a.wave(2400);
+          else if (s === 'react' || s === 'heardSay' || s === 'done') a.cheer(2000);
+          else if (s === 'pagesSay') { if ((pagesN ?? 1) >= 5) a.cheer(2000); else { a.nod(); a.hop(0.6); } }
+          else if (s === 'tasbihSay') { if ((tasbihN ?? 0) >= 300) a.cheer(2000); else if (tasbihN) a.hop(0.6); else a.nod(); }
+          else if (s === 'few') a.nod();
+          else a.think();
+        },
+      });
+      nat = scr; natScreen = scr as never;
+    });
+    void natMod;
+    d.addEventListener('close', () => { nat?.gone(); nat = null; });
+  }
+
   /** The daily goals from the answers: the nearest pace as a base, then the pages and the tasbih as said. */
   const apply = () => {
     if (pagesN === null || preview) return;
@@ -316,10 +392,20 @@ export function openOnboarding(preview = false) {
     tailor(asked ? whyNow() : [...picked]);
   };
   const whyNow = (): Why[] => { try { return JSON.parse(localStorage.getItem('whyHere') ?? '[]'); } catch { return []; } };
+  // The phone's notification ask belongs to the onboarding, like Duolingo (Marwan 5 Dec): asked once as it ends,
+  // never on a later plain launch; the in-app goal-note ask is then not shown again.
+  const askNotes = () => {
+    try { localStorage.setItem('nudgeAsked', 'true'); } catch { /* private */ }
+    if (!isNative()) return;
+    void import('@capacitor/local-notifications').then(async ({ LocalNotifications }) => {
+      const p = await LocalNotifications.checkPermissions();
+      if (p.display === 'prompt' || p.display === 'prompt-with-rationale') await LocalNotifications.requestPermissions();
+    }).catch(() => {});
+  };
   const finish = () => {
     if (ending) return;
     ending = true;
-    if (!preview) { markOnboarded(); keepProgress(null); }
+    if (!preview) { markOnboarded(); keepProgress(null); askNotes(); }
     window.clearTimeout(typing);
     // Opened by the phone's move (`nt-still`): the phone fades it away from a picture, so it closes at once, the
     // character with it a moment later (it is in the picture); otherwise the page's own fade.
@@ -342,7 +428,7 @@ export function openOnboarding(preview = false) {
     const s = screens[i];
     if (s === 'why' && !preview) saveWhy([...picked]);
     if (s === 'tasbihSay' || s === 'tasbih') apply();
-    if (s === 'hifz') { if (!preview) hifzForm?.save(); sfx.shimmer(); }
+    if (s === 'hifz') { if (!preview) { hifzForm?.save(); (nativeHifzSave as (() => void) | null)?.(); } sfx.shimmer(); }
     if (s === 'heard' && heard && !preview) { try { localStorage.setItem('heardFrom', heard); } catch { /* private */ } mark(`ev:heard-${heard}`); }
     haptic(12);
     sfx.tick();

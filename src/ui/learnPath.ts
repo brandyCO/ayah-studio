@@ -6,6 +6,7 @@
 // path stands. The start sheet picks where the path begins (Juz 'Amma, a surah or a juz), the chunk size
 // and, for those who already know some surahs, a quick tasmi' of each that earns their badges straight away.
 // #/learn/hifz is the Hifz shelf: every surah held, by juz.
+import { scenery } from './lpScenery';
 import { courseChip } from './coursePath';
 import './learn.css';
 import './learnPath.css';
@@ -33,7 +34,6 @@ import { icon } from './icons';
 import { lightChip } from './lightChip';
 import { isFlawless } from '../data/learnLamps';
 import { lampChip } from './learnLamps';
-import { inboxBell } from './inbox';
 import { noorLine } from './noor';
 import { goMushaf, tabBar } from './tabs';
 import { pathMode } from './prefs';
@@ -70,16 +70,6 @@ const G = {
 };
 
 /** Light-coloured hills and the sun behind the path (decoration only). */
-export function scenery(): SVGSVGElement {
-  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  s.setAttribute('class', 'lp-scenery'); s.setAttribute('aria-hidden', 'true');
-  s.setAttribute('viewBox', '0 0 390 844'); s.setAttribute('preserveAspectRatio', 'xMidYMin slice');
-  s.innerHTML = `<circle cx="358" cy="112" r="36" class="lp-sun-halo"/><circle cx="358" cy="112" r="23" class="lp-sun"/><circle cx="368" cy="105" r="20" class="lp-moon-cut"/>`
-    + `<path d="M0 220 C70 185 120 198 180 216 C250 236 300 192 390 206 L390 844 L0 844 Z" class="lp-hill1"/>`
-    + `<path d="M0 270 C90 242 160 260 230 276 C300 292 340 266 390 272 L390 844 L0 844 Z" class="lp-hill2"/>`;
-  return s;
-}
-
 export async function showPath(root: HTMLElement): Promise<() => void> {
   // A tour left half way resumes here too when the app opens on the path (path mode), as it does on the mushaf.
   try { if (localStorage.getItem('guidePending') === '1') void import('./guide').then((m) => setTimeout(() => m.startGuide(), 900)); } catch { /* private */ }
@@ -185,13 +175,11 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   function paintTop() {
     top.replaceChildren(
       courseChip(),
-      h('button', { class: 'lp-pill', type: 'button', onclick: () => openMenu(), 'aria-label': lt('learn.chooseStartAria') }, svg(G.book, 18), h('span', { class: 'lp-pill-t' }, lt('learn.choose'))),
-      // Journey mode: the path is the first tab, so the mushaf is one tap away here.
-      pathMode() ? h('button', { class: 'lp-pill lp-mushaf', type: 'button', onclick: () => { haptic(); goMushaf(); }, 'aria-label': t('tab.read') }, svg(G.page, 18)) : '',
       h('span', { class: 'lp-gap' }),
       lampChip(),
       lightChip(),
-      inboxBell());
+      // the day's streak, as on a course's path (Marwan 2026-12-05: streak, Light and lamps at the top)
+      (() => { const sk = streak(); return sk.days ? h('a', { class: 'lp-streak', href: '#/me/streak' }, flame(flameTier(sk.days, sk.litToday), 20, true), String(sk.days)) : ''; })());
   }
 
   let pop: HTMLElement | null = null;
@@ -866,13 +854,16 @@ export async function showHifzShelf(root: HTMLElement): Promise<() => void> {
       lightChip()),
     h('section', { class: 'lp-hz-sum' },
       h('b', {}, lt(held.length === 1 ? 'learn.heart1' : 'learn.heartN', { n: held.length })),
-      h('span', {}, ...[4, 3, 2, 1, 0].filter((k) => tiers[k]).map((k) => h('i', { class: `t${k}` }, `${tiers[k]} ${lt(`learn.hz${k}` as LearnKey)}`))),
+      // the five tiers as a ladder: each badge holding how many surahs sit at it, grey while none do
+      h('div', { class: 'lp-hz-ladder' }, ...[0, 1, 2, 3, 4].map((k) => h('div', { class: `lp-hz-rung${tiers[k] ? '' : ' none'}` },
+        hifzBadge(tiers[k], k, 46, tiers[k] ? '' : 'locked'), h('i', { class: `t${k}` }, lt(`learn.hz${k}` as LearnKey))))),
       h('p', { class: 'muted small' }, lt('learn.hzRule'))),
     held.length
       ? h('div', { class: 'lp-gsections' }, ...[...byJuz.entries()].sort((a, b) => b[0] - a[0]).map(([j, list]) =>
         h('section', {}, h('h2', { class: 'lp-gh' }, lt('learn.juzN', { n: j }), h('span', {}, lt('learn.heldOf', { n: list.length, of: meta.filter((m) => juzOf[m.n - 1] === j).length }))),
           h('div', { class: 'lp-ggrid' }, ...list.map((x) => card(x.s, x.tier, x.due ? 'due' : '', x.due ? lt('learn.hzDueShort') : lt(`learn.hz${x.tier}` as LearnKey)))))))
-      : h('p', { class: 'lp-end' }, lt('learn.hifzEmpty')),
+      : h('div', { class: 'lp-hz-empty' }, hifzBadge(1, 0, 96, 'locked'), h('p', { class: 'lp-end' }, lt('learn.hifzEmpty')),
+        h('a', { class: 'lp-btn lp-go hue-green', href: '#/learn' }, lt('learn.continue').toUpperCase())),
     growing.length ? h('section', { class: 'lp-gsections' }, h('h2', { class: 'lp-gh' }, lt('learn.hzLearning')),
       h('div', { class: 'lp-ggrid' }, ...growing.map((t) => card(t.s, 0, 'locked', lt('learn.ayatOf', { n: t.learned, of: meta[t.s - 1].ayahs }))))) : '',
     gates.length ? h('section', { class: 'lp-gsections' }, h('h2', { class: 'lp-gh' }, lt('learn.gatesTitle')),

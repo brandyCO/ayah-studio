@@ -59,8 +59,9 @@ final class OpeningSurface extends SurfaceView implements SurfaceHolder.Callback
         gone = done;
         handler.post(() -> {
             long now = SystemClock.uptimeMillis();
+            // He fades as one picture (drawn into a layer below): fading each part on its own let the body go before
+            // the eyes and mouth, which floated for a moment (Marwan 5 Dec).
             leaveAt = now;
-            fig.hide(0, ms, now);
         });
     }
 
@@ -118,9 +119,11 @@ final class OpeningSurface extends SurfaceView implements SurfaceHolder.Callback
             }
             // The pop: up out of his place with a little overshoot, from his feet.
             float k = t < 20 ? 0.01f : Math.max(0.01f, pop.getInterpolation(Math.min(1f, (t - 20) / 240f)));
-            int sc = c.save();
+            long lv = leaveAt;
+            float fa = lv == 0 ? 1f : Math.max(0f, 1f - (now - lv) / 250f);
+            int sc = fa < 1f ? c.saveLayerAlpha(null, Math.round(255 * fa)) : c.save();
             c.scale(k, k, ox + 100 * s, oy + 250 * s);
-            fig.draw(c, now);
+            if (fa > 0f) fig.draw(c, now);
             c.restoreToCount(sc);
             // "ayah studio" rises in under him (and leaves with him).
             StageBendy.Part w = pack.word;

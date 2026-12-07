@@ -1,0 +1,603 @@
+// The Learn path (Memorise) on the phone (ui/learnPath.ts is the web's): built from the path's own data — the path order,
+// each surah's units and steps (data/learnPath.ts), the Hifz badges, chests, juz gates and due reviews — and drawn by the
+// kit; nothing here reads the page. A tap on a step shows its card in the dock (start / practise again / locked), the
+// sheets (chunk size, where to start, the day's lessons, a surah's Hifz badge) are kit sheets, and the user's character
+// stands beside the step to do now (Stage).
+import '../../ui/learn.css';
+import '../../ui/learnPath.css';
+import { colN, row, safe, type N } from '../nativeUi';
+import { nativeSheet } from '../kit';
+import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, type Look } from './base';
+import { startAt, topPill, topRow } from './coursePath';
+import { CHUNK_SIZES, hifzAt, hifzNext, juzGate, setChunk, started, surahJuz, tree, trees, type ChunkSize } from '../../data/garden';
+import { CHEST_EVERY, GATE_LIGHT, chestId, chestLight, loadSimilarKeys, markSimilarSeen, pathChunk, pathOrder, pathPosition, pathSet, pathStart, reviewSteps, setPath, startQuick, unitsOf, type PathCtx, type PathStep, type PathUnit, type Start } from '../../data/learnPath';
+import { claimGoal, streak, todayRec } from '../../data/journey';
+import { LESSON_GOALS, goals, setGoals } from '../../data/goals';
+import { strength } from '../../data/pageMemory';
+import { isFlawless } from '../../data/learnLamps';
+import { practiceTarget } from '../../data/practice';
+import { loadMeta, type SurahMeta } from '../../data/quran';
+import { surahName, t } from '../../i18n';
+import { lt, type LearnKey } from '../../i18n/learn';
+import { fe } from '../../i18n/front';
+import { CARET, SWAY, TICK } from '../../ui/courseModel';
+import { chest } from '../../ui/chest';
+import { hifzBadge, juzGateArt } from '../../ui/hifzBadge';
+import { surahTheme, scenePictures } from '../../ui/surahTheme';
+import { livingEl } from '../../ui/livingPics';
+import { loadSuraFont, suraName } from '../../ui/suraName';
+import { flame, flameTier } from '../../ui/flame';
+import { myFigureCode } from '../../ui/actor';
+import { encode, normalize, parse } from '../../ui/figure';
+import { haptic } from '../../ui/dom';
+import { goMushaf, tabBar } from '../../ui/tabs';
+import { pathMode } from '../../ui/prefs';
+import { scenery } from '../../ui/lpScenery';
+import { motifEl } from '../../ui/surahTheme';
+import { cssBox, cssIcon, cssSize, cssText, cssVal } from '../tokens';
+
+// Every look here comes from the web path's own CSS (learnPath.css), read through tokens.ts: the classes the web gives
+// each part, inside the web's `.screen.lp`. Only the surah's own colour (surahTheme.ts) is set per unit, as on the web.
+const W = ['screen lp'];
+const S = [...W, 'lp-list', 'lp-unit', 'lp-steps'];
+
+export const SID = 'learn-path';
+const WHITE = '#ffffffff', GOLD = ['#ffffc83d', '#ffd99a12'], GREEN = ['#ff58cc02', '#ff58a700'];
+const HUE: Record<string, [string, string]> = {
+  teal: ['#ff12a594', '#ff0a7568'], violet: ['#ff7b5ce0', '#ff5a3fb4'], amber: ['#ffe8901a', '#ffb46a08'], blue: ['#ff2f9be8', '#ff1d76b8'],
+};
+const argb = (c: string) => (c.length === 7 ? `#ff${c.slice(1)}` : c);
+const themeHue = (s: number): [string, string] => { const t = surahTheme(s); return [argb(t.c), argb(t.e)]; };
+const sky = (L: Look): [number, string][] => cssBox('screen lp').g?.s ?? [[0, L.bg], [1, L.bg]];
+const G = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  star: '<path d="M12 2.5l2.1 4.6 5-.6-1.6 4.8 3.9 3.1-4.8 1.6.6 5-4.6-2.1-3.3 3.9-1.2-4.9-4.9-1.2 3.9-3.3L5 8.8l5 .6z" fill="currentColor"/>',
+  drop: '<path d="M12 3c3 4 6 7.2 6 10.5a6 6 0 0 1-12 0C6 10.2 9 7 12 3z" fill="currentColor"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  page: '<rect x="5" y="3" width="14" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
+  twin: '<rect x="3" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2.3"/><rect x="13" y="5" width="8" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2.3"/><path d="M5.5 9.5h3M5.5 13h3M15.5 9.5h3M15.5 13h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  lesson: '<path d="M2.5 6.2c3.3-1.6 6.4-1.3 8.7.7V20c-2.3-1.7-5.4-2-8.7-.6z" fill="currentColor"/><path d="M21.5 6.2c-3.3-1.6-6.4-1.3-8.7.7V20c2.3-1.7 5.4-2 8.7-.6z" fill="currentColor" opacity=".8"/>',
+  book: '<path d="M4 5h7a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H4z M20 5h-4a2 2 0 0 0-2 2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  dots: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>',
+  heart: '<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" fill="currentColor"/>',
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="currentColor"/>',
+  down: '<path d="M7 10l5 5 5-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+const chunkLabel = (c: ChunkSize) => (c === 'half' ? lt('learn.chunkHalf') : c === 'page' ? lt('learn.chunkPage') : lt(c === 1 ? 'learn.chunk1' : 'learn.chunkN', { n: c }));
+const stepLabel = (st: PathStep) => st.kind === 'whole' ? lt('learn.stepTasmi')
+  : st.kind === 'page' ? lt('learn.stepPage', { p: st.p! })
+    : st.kind === 'similar' ? lt('learn.stepSimilar')
+      : st.kind === 'chest' ? lt('learn.stepChest')
+        : st.range[0] === st.range[1] ? lt('learn.stepAyah', { a: st.range[0] }) : lt('learn.stepAyat', { a: st.range[0], b: st.range[1] });
+const glyphOf = (st: PathStep) => st.kind === 'whole' ? G.mic : st.kind === 'page' ? G.page : st.kind === 'similar' ? G.twin : G.lesson;
+const tabRoom = () => 64 + safe().b;
+
+/** A card in the dock: a step, a gate or a Hifz badge, with its one action. */
+interface Card { title: string; sub: string; body: string; act?: { label: string; run: () => void; hue: [string, string]; ghost?: boolean } }
+
+export async function mount(root: HTMLElement): Promise<() => void> {
+  root.append(tabBar('learn'));
+  const [meta, juzOf, mushaf, similar] = await Promise.all([loadMeta(), surahJuz(), import('../../data/mushaf').then((x) => x.loadMushaf()), loadSimilarKeys()]);
+  if (!pathSet()) setPath({ kind: 'amma' }, 1); // F8: Juz 'Amma, one ayah at a time, and the path at once
+  let earlier = 1, first = true, card: Card | null = null;
+  const AHEAD = 3;
+  const openRuns = new Set<string>();
+
+  const runStep = (st: PathStep) => {
+    card = null;
+    if (st.kind === 'page') {
+      try { sessionStorage.setItem('pmFromPath', String(st.p)); sessionStorage.removeItem('pmGate'); sessionStorage.setItem('pmMode', 'starts'); } catch { /* ignore */ }
+      location.hash = `#/learn/page/${st.p}`;
+    } else if (st.kind === 'similar') {
+      const [a, b] = st.range;
+      void import('../../ui/tasmi').then((x) => x.similarSheet(st.s, a, b, { done: lt('learn.simGotIt'), onDone: () => markSimilarSeen(st.s, a, b) }));
+    } else if (st.kind === 'chest') void openChest(st);
+    else location.hash = st.state === 'done' && (st.kind === 'new' || st.kind === 'whole') ? `#/learn/${st.s}/review` : `#/learn/${st.s}`;
+  };
+  let opening = false;
+  async function openChest(st: PathStep) {
+    if (opening) return;
+    opening = true; haptic();
+    const m = meta[st.s - 1], light = chestLight(st.s, st.k ?? 0);
+    try {
+      const c = await import('../../ui/celebrate');
+      await c.celebrate({ kind: 'chest', kicker: surahName(m), title: lt('learn.chestTitle'), sub: lt('learn.chestSub', { n: CHEST_EVERY }) }, null as never, light);
+    } finally { opening = false; claimGoal(chestId(st.s, st.range[1]), light); }
+  }
+  const gateState = (j: number): PathStep['state'] => juzGate(j) ? 'done' : meta.every((m) => juzOf[m.n - 1] !== j || tree(m.n)?.full) ? 'current' : 'locked';
+  function gatePage(j: number): number {
+    const pages = new Set<number>();
+    for (const m of meta) if (juzOf[m.n - 1] === j) for (let a = 1; a <= m.ayahs; a++) pages.add(mushaf.pageOf(m.n, a));
+    let best = 0, low = 2;
+    for (const p of [...pages].sort((a, b) => a - b)) { const v = strength(p); if (v < low) { low = v; best = p; } }
+    return best || [...pages][0];
+  }
+  const startGate = (j: number, p: number) => {
+    card = null;
+    try { sessionStorage.setItem('pmGate', `${j}:${p}`); sessionStorage.removeItem('pmFromPath'); sessionStorage.setItem('pmMode', 'recite'); } catch { /* ignore */ }
+    location.hash = `#/learn/page/${p}`;
+  };
+
+  const scr = surface(SID, root, async (tp, L) => {
+    const nodeB = (state: string) => cssBox(`lp-node ${state}`, [...S, 'lp-step', 'lp-nodewrap']);
+    const lockB = nodeB('locked'), goldB = nodeB('done');
+    const lk = lockB.bg!, le = lockB.edge![1], lic = cssText('lp-node locked', [...S, 'lp-step', 'lp-nodewrap']).c!;
+    const GOLDC = [goldB.bg!, goldB.edge![1]];
+    const ord = pathOrder(pathStart(), juzOf);
+    const pos = pathPosition(ord);
+    const ctx: PathCtx = { rank: new Map(ord.map((s, k) => [s, k])), similar };
+    const gates = new Map<number, number>();
+    { const byJuz = new Map<number, number>(); ord.forEach((s, k) => byJuz.set(juzOf[s - 1], k)); for (const [j, k] of byJuz) gates.set(k, j); }
+    const dueList = reviewSteps();
+    let due = pos < ord.length ? [...dueList] : [];
+    let leadDone = false;
+    type Next = { what: string; hue: [string, string]; glyph: string; run: () => void };
+    let next = null as Next | null;
+    const code = myFigureCode();
+    const buddy = code ? (() => { const b = parse(code); return b ? encode(normalize(b)) : ''; })() : '';
+    const st0 = streak();
+    const flameK = st0.days > 0 ? await drawn(`lpfl:${flameTier(st0.days, st0.litToday)}:${document.documentElement.dataset.theme ?? ''}`, () => flame(flameTier(st0.days, st0.litToday), 16, true), 16, 16) : '';
+    const tipK = await svgArt('start-tip', '<path d="M0 0h16L8 9z" fill="currentColor"/>', 16, 9, cssBox('lp-start', [...S, 'lp-step is-current']).bd?.[1] ?? L.line, '0 0 16 9');
+
+    const sB = cssBox('lp-start', [...S, 'lp-step is-current']), sT = cssText('lp-start', [...S, 'lp-step is-current']);
+    const flT = cssText(`lp-start-fl${st0.litToday ? '' : ' dim'}`, [...S, 'lp-step is-current', 'lp-start']);
+    const startBubble = (word: string, hue: string): N => colN({ al: 'c', fit: true, anim: 'bob', id: 'start' },
+      row({ ...sB, fit: true, gap: 8, al: 'c' },
+        tx(word.toUpperCase(), sT.z!, L.dark ? (hue === HUE.violet[0] ? '#ffb3a2ff' : WHITE) : hue, { wt: sT.wt, ls: sT.ls }),
+        flameK ? row({ gap: 2, al: 'c', fit: true, p: [0, 0, 0, 8] }, colN({ w: 2, h: 16, bg: sB.bd?.[1] ?? L.line, abs: [null, null, null, 0] }), img(flameK, 16), tx(String(st0.days), sT.z!, flT.c!, { wt: sT.wt })) : null),
+      img(tipK, 16, 9));
+
+    async function stepNode(st: PathStep, i: number, m: SurahMeta, lead: boolean): Promise<N> {
+      const label = stepLabel(st);
+      const x = SWAY[i % SWAY.length];
+      const hue: [string, string] = st.kind === 'page' ? HUE.teal : st.kind === 'similar' ? HUE.violet : st.kind === 'chest' ? HUE.amber : themeHue(m.n);
+      if (lead) next = { what: `${surahName(m)} · ${label}`, hue, glyph: glyphOf(st), run: () => runStep(st) };
+      const tapCard = tp.on(() => {
+        haptic();
+        const sub = st.kind === 'page' ? surahName(m) : `${surahName(m)} · ${m.n}:${st.range[0]}${st.range[1] > st.range[0] ? `–${st.range[1]}` : ''}`;
+        const subKey: LearnKey = st.kind === 'whole' ? 'learn.tasmiSub' : st.kind === 'page' ? 'learn.pageSub' : st.kind === 'similar' ? 'learn.similarSub' : 'learn.newSub';
+        const actKey: LearnKey = st.kind === 'whole' ? 'learn.startTasmi' : st.kind === 'page' ? 'learn.startPage' : st.kind === 'similar' ? 'learn.startSimilar' : 'learn.startLesson';
+        card = st.state === 'locked' ? { title: label, sub, body: lt(st.kind === 'chest' ? 'learn.chestLocked' : 'learn.lockedSub') }
+          : st.state === 'done' ? { title: label, sub, body: lt('learn.doneStepSub'), act: { label: lt('learn.practise'), run: () => runStep(st), hue, ghost: true } }
+            : { title: label, sub, body: lt(subKey), act: { label: lt(actKey), run: () => runStep(st), hue } };
+        if (st.kind === 'chest' && st.state === 'current') { card = null; void openChest(st); return; }
+        scr.paint();
+      });
+      let node: N;
+      if (st.kind === 'chest') {
+        const state = st.state === 'current' ? 'ready' : st.state === 'done' ? 'open' : 'locked';
+        const key = await drawn(`lpchest:${chestLight(st.s, st.k ?? 0)}:${state}`, () => {
+          const e = chest(chestLight(st.s, st.k ?? 0), state, '');
+          e.style.width = e.style.height = '80px';
+          if (state === 'locked') e.style.filter = 'grayscale(.85) opacity(.7)';
+          return e;
+        }, 88, 88);
+        node = colN({ al: 'c', tap: tapCard, label, anim: state === 'ready' ? 'pulse' : undefined }, img(key, 88));
+      } else {
+        const cls = `lp-node ${st.state} ${st.kind}`, wrapC = [...S, `lp-step${st.state === 'done' ? ' walked' : ''}`, 'lp-nodewrap'];
+        const nb = cssBox(cls, wrapC), nz = cssSize(cls, wrapC), w = nz.w || 72, h = nz.h || 66;
+        const [fill, edge] = st.state === 'current' ? [hue[0], hue[1]] : [nb.bg!, nb.edge?.[1] ?? le];
+        const ic = st.state === 'current' ? WHITE : cssText(cls, wrapC).c ?? lic;
+        const gz = st.kind === 'whole' ? 40 : st.kind === 'new' ? 34 : 30;
+        const g = await svgArt(`lpg:${st.state === 'done' ? 'check' : st.kind}:${ic}:${gz}`, st.state === 'done' ? G.check : glyphOf(st), gz, gz, ic);
+        const shB = cssBox('lp-shine', [...wrapC, cls]), shZ = cssSize('lp-shine', [...wrapC, cls]);
+        const coin = colN({ w, h, r: h / 2, bg: fill, edge: [nb.edge?.[0] ?? 7, edge], jc: 'c', al: 'c', tap: tapCard, label },
+          img(await svgArt(`lp-shine:${shB.bg}`, `<ellipse cx="17" cy="10" rx="${(shZ.w || 28) / 2}" ry="${(shZ.h || 11) / 2}" transform="rotate(-20 17 10)" fill="currentColor"/>`, 34, 20, shB.bg ?? '#59ffffff', '0 0 34 20'), 34, 20, { abs: [8 - 4.5, null, null, 14 - 3] }),
+          img(g, gz));
+        const flaw = st.kind === 'new' && st.state === 'done' && isFlawless(st.s, st.range[1]);
+        const starK = flaw ? await svgArt('lp-flaw', G.star, 18, 18, '#ffffb800') : '';
+        const rgB = cssBox(`${cls} ~ lp-range`, [...S, 'lp-step']), rgT = cssText(`${cls} ~ lp-range`, [...S, 'lp-step']);
+        const cur = st.state === 'current';
+        // The ring round the step to do now: 11 px out at the sides and the top, 16 below (the coin's edge), in the hue.
+        const ringW = cssBox('lp-ring', [...wrapC]).bd?.[0] ?? 6;
+        node = colN({ w: w + 30, h: h + 10, al: 'c', jc: 's' },
+          cur ? colN({ abs: [-11 + 6, null, null, 15 - 11], w: w + 22, h: h + 27, r: (h + 27) / 2, bd: [ringW, L.dark ? alpha(mix(hue[0], '#ffffffff', 0.55), 0.82) : alpha(hue[0], 0.3)] }) : null,
+          colN({ abs: [6, null, null, 15], anim: cur ? 'pulse' : undefined }, coin),
+          // Dark: the step to do now has a light ring round its colour (the web's 0 0 0 3px box-shadow).
+          cur && L.dark ? colN({ abs: [6 - 3, null, null, 15 - 3], w: w + 6, h: h + 6, r: (h + 6) / 2, bd: [3, mix(hue[0], '#ffffffff', 0.4)] }) : null,
+          flaw ? colN({ abs: [0, 6, null, null] }, img(starK, 18)) : null,
+          st.kind === 'new' ? row({ abs: [null, null, -9, null], ...rgB, bg: cur ? hue[0] : rgB.bg, fit: true },
+            tx(st.range[0] === st.range[1] ? String(st.range[0]) : `${st.range[0]}–${st.range[1]}`, rgT.z!, cur ? WHITE : rgT.c!, { wt: rgT.wt })) : null);
+      }
+      const side = x > 0 ? 'l' : 'r';
+      const capT = cssText('lp-cap', [...S, 'lp-step']);
+      // Two dots from where the last step stood, gold once walked (web .lp-trail).
+      const px0 = SWAY[(i + SWAY.length - 1) % SWAY.length];
+      const dotC = cssVal('i:', [...S, `lp-step${st.state === 'done' ? ' walked' : ''}`, 'lp-trail'], 'background-color');
+      const trail = i > 0 && !lead ? [colN({ abs: [-21 + 1, null, null, null], w: 6, h: 6, r: 3, bg: dotC, dx: (px0 - x) * 0.62 }),
+        colN({ abs: [-21 + 11, null, null, null], w: 6, h: 6, r: 3, bg: dotC, dx: (px0 - x) * 0.3 })] : [];
+      return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: x, k: `st:${st.s}:${st.kind}:${st.range[0]}:${st.k ?? st.p ?? ''}`, p: [lead ? 0 : 0, 0, 0, 0] },
+        ...trail,
+        lead ? startBubble(lt('learn.start'), hue[0]) : null,
+        row({ al: 'c', gap: 8, fit: true },
+          lead && buddy && side === 'r' ? tp.actor('buddy', buddy, 56, 74) : null,
+          node,
+          lead && buddy && side === 'l' ? tp.actor('buddy', buddy, 56, 74) : null),
+        st.kind !== 'new' && st.kind !== 'chest' ? tx(label, capT.z!, st.state === 'locked' ? L.muted : capT.c!, { wt: capT.wt, ta: 'c' }) : null);
+    }
+
+    async function reviewNode(s: number, i: number, lead: boolean): Promise<N> {
+      const m = meta[s - 1], label = lt('learn.reviewOf', { name: surahName(m) });
+      if (lead) next = { what: label, hue: HUE.blue, glyph: G.drop, run: () => { location.hash = `#/learn/${s}`; } };
+      const tr = tree(s), hz = tr ? hifzAt(tr) : null;
+      const [dropK, bK] = await Promise.all([svgArt('lp-drop', G.drop, 32, 32, WHITE),
+        drawn(`lprv:${s}:${hz?.tier ?? 0}:${hz ? 'due' : 'locked'}`, () => hifzBadge(s, hz?.tier ?? 0, 30, hz ? 'due' : 'locked'), 32, 32)]);
+      return colN({ al: 'c', gap: 4, dx: SWAY[i % SWAY.length], k: `rv${s}` },
+        lead ? startBubble(lt('learn.reviewHere'), HUE.blue[0]) : null,
+        colN({ w: 90, h: 76, al: 'c' },
+          colN({ w: 74, h: 68, r: 34, bg: HUE.blue[0], edge: [7, HUE.blue[1]], jc: 'c', al: 'c', label, tap: tp.on(() => { haptic(); location.hash = `#/learn/${s}`; }) }, img(dropK, 32)),
+          colN({ abs: [null, 0, 0, null] }, img(bK, 32))),
+        tx(label, 13, L.text, { wt: 900, ta: 'c' }));
+    }
+
+    async function hifzEnd(m: SurahMeta): Promise<N> {
+      const tr = tree(m.n), hz = tr ? hifzAt(tr) : null;
+      const cap = hz ? lt(hz.due ? 'learn.hzDue' : 'learn.hzTier', { tier: lt(`learn.hz${hz.tier}` as LearnKey) }) : lt('learn.hzWaiting');
+      const k = await drawn(`lphz:${m.n}:${hz?.tier ?? 0}:${hz ? (hz.due ? 'due' : '') : 'locked'}`, () => hifzBadge(m.n, hz?.tier ?? 0, 96, hz ? (hz.due ? 'due' : '') : 'locked'), 100, 100);
+      return colN({ al: 'c', gap: 4, p: [6, 0, 6, 0], tap: tp.on(() => openHifz(m)), label: `${lt('learn.hzOf', { name: surahName(m) })} · ${cap}`, k: `hz${m.n}` },
+        img(k, 100), tx(cap, 13, hz ? L.text : L.muted, { wt: 900, ta: 'c' }));
+    }
+
+    async function banner(u: PathUnit, m: SurahMeta): Promise<N> {
+      const done = u.steps.filter((x) => x.state === 'done').length;
+      const firstSt = u.steps[0], lastNew = [...u.steps].reverse().find((x) => x.kind === 'new');
+      const ayat = lastNew ? `${firstSt.range[0]}–${lastNew.range[1]}` : `1–${m.ayahs}`;
+      const kicker = u.of > 1 ? lt('learn.unitPart', { n: m.n, k: u.part, of: u.of }) : lt('learn.unitSurah', { n: m.n });
+      const [hc, he] = themeHue(m.n);
+      const arTitle = surahName(m) === m.ar || document.documentElement.lang === 'ar';
+      const U = [...W, 'lp-list', 'lp-unit'], B = [...U, 'lp-banner'];
+      const bb = cssBox('lp-banner', U), bz = cssSize('lp-banner', U);
+      const kT = cssText('lp-kicker', [...B, 'lp-banner-t']), hT = cssText('h2:', B), sT = cssText('lp-banner-sub', [...B, 'lp-banner-t']);
+      const barB = cssBox('lp-banner-bar', [...B, 'lp-banner-t']), btnB = cssBox('lp-banner-btn', B), btnZ = cssSize('lp-banner-btn', B);
+      const archB = cssBox('lp-arch', B), archW = cssSize('lp-arch', B).w || 108;
+      const archH = (bz.minH || 112) + 12; // the arch runs from 12 px under the top through the banner's bottom edge
+      // The arch: the surah's motif faint behind its name in the mushaf's header calligraphy, the name shrunk until it
+      // sits whole (the web's fitName), drawn by the web's own pieces as one picture.
+      const archK = await loadSuraFont(m.n).then(() => drawn(`lparch3:${m.n}`, () => {
+        const box = document.createElement('span');
+        box.className = 'lp-arch ready';
+        box.style.cssText = `width:${archW}px;height:${archH}px;margin:0;background:none;box-shadow:none;border-radius:0`;
+        const cal = suraName(m.n); cal.classList.add('lp-arch-cal');
+        box.append(motifEl(m.n), cal);
+        document.body.append(box);
+        const cw = cal.getBoundingClientRect().width, room = archW - 12;
+        if (cw > room) cal.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(cal).fontSize) * room / cw)}px`;
+        box.remove();
+        return box;
+      }, archW, archH)).catch(() => '');
+      const dotsK = await svgArt('lp-dots-w', G.dots, 20, 20, WHITE);
+      const pct = u.steps.length ? done / u.steps.length : 0;
+      const p = bb.p ?? [14, 10, 14, 16];
+      return row({ bg: hc, edge: [bb.edge?.[0] ?? 5, he], r: bb.r, p: [p[0], p[1] + archW + 10, p[2], p[3]], minH: bz.minH || 112, gap: 8, al: 'c', clip: true, k: `b${m.n}:${u.part}` },
+        colN({ grow: 1, gap: 2, p: [0, 30, 0, 0] },
+          tx(kicker.toUpperCase(), kT.z!, alpha(WHITE, 0.88), { wt: kT.wt, ls: kT.ls }),
+          arTitle ? null : tx(surahName(m), hT.z!, WHITE, { wt: hT.wt, lh: hT.lh }),
+          tx(lt('learn.unitSub', { ayat, done, of: u.steps.length }), sT.z!, alpha(WHITE, 0.92), { wt: sT.wt }),
+          row({ h: 6, r: 3, bg: barB.bg, clip: true, w: 150 }, pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, pct) }) : null)),
+        colN({ abs: [12, p[1], 0, null], w: archW, r: archB.r, bg: archB.bg, bd: archB.bd, clip: true, jc: 'c', al: 'c' },
+          archK ? img(archK, archW, archH) : tx(m.ar, 22, WHITE, { f: 'q' })),
+        colN({ abs: [8, archW + p[1] + 6, null, null], w: btnZ.w || 34, h: btnZ.h || 34, r: btnB.r, bg: btnB.bg, jc: 'c', al: 'c', tap: tp.on(() => openUnit(m)), label: lt('learn.unitOptions', { name: surahName(m) }) }, img(dotsK, 20)));
+    }
+
+    /** A still picture in a bay beside the path: its first frame, grey until the step in its row is done. */
+    async function picture(id: string, open: boolean): Promise<N> {
+      const dw = Math.max(80, Math.min(116, 0.3 * (innerWidth - 32)));
+      const k = await drawn(`lppic:${id}:${open}:${dw}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
+      return img(k, dw) as N;
+    }
+
+    // Every picture of the path is asked for at once (each `drawn` waits two frames): the side effects (`leadDone`,
+    // `next`, `due`) keep the walk's order, as each builder sets them before it waits.
+    function unitNodes(u: PathUnit): Promise<N[]> {
+      const m = meta[u.s - 1];
+      const out: Promise<N>[] = [];
+      const steps: Promise<N>[] = [];
+      let i = 0;
+      // Bays as the web's sceneBeside: where the path swings out to ±70, clear of the step to do now; pictures take
+      // every other bay (which first turns with the unit), centred in the bay the path leaves.
+      const curI = u.steps.findIndex((x) => x.state === 'current');
+      const bays: number[] = [];
+      for (let q = 1; q < u.steps.length; q++) if (Math.abs(SWAY[q % SWAY.length]) === 70 && !(curI >= 0 && !leadDone && Math.abs(q - curI) < 2)) bays.push(q);
+      const flip = (m.n + u.part) % 2, picBays = bays.filter((_, n) => (n + flip) % 2 === 0);
+      const pics = scenePictures(m.n, u.part, picBays.length);
+      const cw = innerWidth - 32, dw = Math.max(80, Math.min(116, 0.3 * cw)), reach = Math.min(0.25 * cw + 53, 200);
+      for (const st of u.steps) {
+        if (st.state === 'current' && due.length) {
+          const rv = due.map((d, q) => reviewNode(d.s, q + 1, q === 0));
+          due = []; leadDone = true;
+          out.push(Promise.all(rv).then((r) => colN({ gap: 14, al: 'c', k: 'reviews' }, ...r)));
+        }
+        const lead = st.state === 'current' && !leadDone;
+        if (lead) leadDone = true;
+        const n = stepNode(st, i, m, lead);
+        const pb = picBays.indexOf(i);
+        if (pb >= 0 && pics[pb]) {
+          const side = SWAY[i % SWAY.length] > 0 ? -1 : 1;
+          steps.push(Promise.all([n, picture(pics[pb], st.state === 'done')]).then(([sn, pic]) =>
+            ({ ...sn, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, anim: 'bob' }, pic), ...(sn.kids ?? [])] })));
+        } else steps.push(n);
+        i++;
+      }
+      out.push(Promise.all([banner(u, m), Promise.all(steps), u.last ? hifzEnd(m) : null]).then(([bn, sts, he]) =>
+        colN({ gap: cssSize('lp-unit', [...W, 'lp-list']).gap || 10, k: `u${m.n}:${u.part}` }, bn, colN({ gap: cssSize('lp-steps', [...W, 'lp-list', 'lp-unit']).gap || 24, al: 'c', p: cssBox('lp-steps', [...W, 'lp-list', 'lp-unit']).p ?? [14, 0, 4, 0] }, ...sts), he)));
+      return Promise.all(out);
+    }
+
+    async function gateNode(j: number): Promise<N[]> {
+      const state = gateState(j);
+      const out: N[] = [];
+      const cur = state === 'current' && !leadDone;
+      let rvP: Promise<N[]> | null = null;
+      if (cur && due.length) {
+        rvP = Promise.all(due.map((d, q) => reviewNode(d.s, q + 1, q === 0)));
+        due = []; leadDone = true;
+      }
+      const lead = cur && !leadDone;
+      if (cur) leadDone = true;
+      const title = lt('learn.gateTitle', { n: j });
+      if (lead) next = { what: lt('learn.gateKicker', { n: j }), hue: HUE.violet, glyph: G.mic, run: () => startGate(j, gatePage(j)) };
+      const kP = drawn(`lpgate:${j}:${state}`, () => juzGateArt(j, state, 112), 116, 116);
+      if (rvP) out.push(colN({ gap: 14, al: 'c' }, ...await rvP));
+      const k = await kP;
+      out.push(colN({ al: 'c', gap: 6, k: `gate${j}`, p: [10, 0, 10, 0] },
+        lead ? startBubble(lt('learn.start'), HUE.violet[0]) : null,
+        tx(lt('learn.gateKicker', { n: j }).toUpperCase(), 12, L.muted, { wt: 900, ls: 0.5 }),
+        colN({ tap: tp.on(() => {
+          haptic();
+          const p = state === 'current' ? gatePage(j) : 0;
+          card = state === 'done' ? { title, sub: lt('learn.gateKicker', { n: j }), body: lt('learn.gatePassed2', { n: j }), act: { label: lt('learn.hifzShelf'), run: () => { location.hash = '#/learn/hifz'; }, hue: HUE.violet, ghost: true } }
+            : state === 'locked' ? { title, sub: lt('learn.gateKicker', { n: j }), body: lt('learn.gateLocked') }
+              : { title, sub: `${lt('learn.gatePage', { p })} · +${GATE_LIGHT} ✦`, body: lt('learn.gateSub'), act: { label: lt('learn.gateStart'), run: () => startGate(j, p), hue: HUE.violet } };
+          scr.paint();
+        }), label: title }, img(k, 116)),
+        tx(title, 13, state === 'locked' ? L.muted : L.text, { wt: 900, ta: 'c' })));
+      return out;
+    }
+
+    async function foldNode(run: number[], j: number, key: string, open: boolean): Promise<N> {
+      const grown = run.filter((s) => tree(s)?.full).length;
+      const juz = lt('learn.juzN', { n: j });
+      const a = surahName(meta[run[0] - 1]), b = surahName(meta[run[run.length - 1] - 1]);
+      const downK = await svgArt(`lp-down:${open}`, open ? '<path d="M7 14l5-5 5 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' : G.down, 22, 22, L.muted);
+      const all = grown === run.length;
+      return row({ gap: 12, p: [12, 14, 12, 14], r: 18, bg: L.card, bd: [2, L.line], edge: [4, L.line], al: 'c', k: `fold${key}`,
+        tap: tp.on(() => { haptic(); if (openRuns.has(key)) openRuns.delete(key); else openRuns.add(key); scr.paint(); }), label: lt(open ? 'learn.foldClose' : 'learn.foldOpen', { juz }) },
+      colN({ w: 40, h: 40, r: 20, jc: 'c', al: 'c', bg: all ? GOLD[0] : grown ? mix(L.accent, L.card, 0.2) : L.soft }, tx(String(j), 16, all ? WHITE : L.text, { wt: 900 })),
+      colN({ grow: 1, gap: 3 },
+        tx(`${juz} · ${run.length === 1 ? lt('learn.foldSurah1') : lt('learn.foldSurahs', { n: run.length })}`, 15, L.text, { wt: 900 }),
+        tx(run.length === 1 ? a : `${a} – ${b}`, 13, L.muted, { ln: 1 }),
+        row({ h: 6, r: 3, bg: L.soft, clip: true }, grown ? colN({ h: 6, r: 3, bg: GOLD[0], pw: Math.max(0.04, grown / run.length) }) : null)),
+      img(downK, 22));
+    }
+
+    // —— the path, near where it stands open, further away one folded line per juz ——
+    const kids: N[] = [];
+    const lo = Math.max(0, pos - earlier), hi = Math.min(ord.length, pos + AHEAD);
+    const units = (k: number) => unitsOf(meta[ord[k] - 1], mushaf, k <= pos, ctx);
+    if (!trees().some(started)) {
+      const st = pathStart();
+      const where = st.kind === 'amma' ? lt('learn.startAmma') : st.kind === 'surah' ? surahName(meta[st.s - 1]) : lt('learn.juzN', { n: st.j });
+      const iB = cssBox('lp-intro', [...W, 'lp-list']), iT = cssText('lp-intro', [...W, 'lp-list']), lT = cssText('button:', [...W, 'lp-list', 'lp-intro', 'lp-intro-links']);
+      const iw = Math.min(280, innerWidth - 32 - 96);
+      kids.push(row({ jc: 'c' }, colN({ ...iB, w: iw, gap: cssSize('lp-intro', [...W, 'lp-list']).gap || 6, al: 'c' },
+        tx(lt('learn.introAt', { where }), iT.z!, iT.c!, { wt: iT.wt, ta: 'c' }),
+        row({ gap: 14, jc: 'c' }, ...[lt('learn.introChange'), lt('learn.knowTitle')].map((w) => colN({ gap: 2, fit: true, al: 'x', tap: tp.on(() => openStart()), label: w }, tx(w, lT.z!, lT.c!, { wt: lT.wt }), colN({ h: 1.5, bg: lT.c })))))));
+    }
+    const parts: Promise<N[]>[] = [];
+    let k = 0;
+    while (k < ord.length) {
+      if (k >= lo && k < hi) {
+        for (const u of units(k)) parts.push(unitNodes(u));
+        const j = gates.get(k);
+        if (j) parts.push(gateNode(j));
+        k++;
+        continue;
+      }
+      const j = juzOf[ord[k] - 1];
+      let e = k;
+      while (e < ord.length && !(e >= lo && e < hi) && juzOf[ord[e] - 1] === j) e++;
+      const run = ord.slice(k, e), key = `${j}:${run[0]}`, open = openRuns.has(key);
+      parts.push(foldNode(run, j, key, open).then((n) => [n]));
+      for (let q = k; q < e; q++) {
+        if (open) for (const u of units(q)) parts.push(unitNodes(u));
+        const gj = gates.get(q);
+        if (gj && (open || gateState(gj) === 'current')) parts.push(gateNode(gj));
+      }
+      k = e;
+    }
+    for (const p of await Promise.all(parts)) kids.push(...p);
+    if (pos >= ord.length) {
+      const rv = await Promise.all(dueList.map((d, q) => reviewNode(d.s, q + 1, q === 0)));
+      if (rv.length) kids.push(colN({ gap: 14, al: 'c' }, tx(lt('learn.reviewKicker').toUpperCase(), 12, L.muted, { wt: 900 }), ...rv));
+      kids.push(colN({ p: [20, 10, 20, 10] }, tx(lt('learn.allDone'), 16, L.muted, { wt: 800, ta: 'c' })));
+    }
+
+    // —— the top bar: the course row plus where to start (page memory, the Hifz shelf) ——
+    const top = colN({ id: 'gdLearn' },
+      await topRow(tp, L, 'memorise', [], 'streak'));
+
+    // —— the dock: a card for the step tapped, or the day's ring, Continue and Practice ——
+    let dock: N | undefined;
+    if (card) {
+      const c = card;
+      const a = c.act;
+      dock = colN({ p: [16, 16, 14, 16], gap: 8, bg: L.card, r: [24, 24, 0, 0], bd: [1.5, L.line] },
+        row({ al: 'c' }, colN({ grow: 1, gap: 2 }, tx(c.title, 19, L.text, { wt: 900 }), tx(c.sub, 13, L.muted, { wt: 700 })),
+          colN({ w: 36, h: 36, r: 18, jc: 'c', al: 'c', bg: L.soft, tap: tp.on(() => { card = null; scr.paint(); }), label: '✕' }, tx('✕', 15, L.muted, { wt: 900 }))),
+        tx(c.body, 15, L.text, { lh: 21 }),
+        a ? row({ bg: a.ghost ? L.card : a.hue[0], edge: [4, a.ghost ? L.line : a.hue[1]], bd: a.ghost ? [2, L.line] : undefined, r: 16, minH: 50, jc: 'c', al: 'c', p: [12, 16, 12, 16],
+          tap: tp.on(() => { haptic(); a.run(); }), label: a.label }, tx(a.label.toUpperCase(), 16, a.ghost ? a.hue[0] : WHITE, { wt: 900, ls: 0.8, ta: 'c' })) : null);
+    } else {
+      const target = goals().lessons, doneN = todayRec().ls ?? 0, met = target > 0 && doneN >= target;
+      const C = 2 * Math.PI * 21, f = target ? Math.min(1, doneN / target) : 0;
+      const dayCls = `lp-day${met ? ' met' : target ? '' : ' none'}`, D = [...W, 'lp-dock'];
+      const dB = cssBox(dayCls, D), dZ = cssSize(dayCls, D), dN = cssText('lp-day-n', [...D, dayCls]), dS = cssText('small:', [...D, dayCls, 'lp-day-n']);
+      // The ring as the web draws it: its own circles in the web's classes (track dashed when no goal is set).
+      const ringK = await drawn(`lpday2:${Math.round(f * 20)}:${dayCls}`, () => {
+        const b = document.createElement('span'); b.className = `screen lp`; b.style.cssText = 'display:block;min-height:0;padding:0;background:none';
+        const d = document.createElement('span'); d.className = dayCls; d.style.cssText = 'display:block;width:52px;height:52px;box-shadow:none;background:none';
+        d.innerHTML = `<svg viewBox="0 0 48 48" width="52" height="52" style="position:static"><circle cx="24" cy="24" r="21" class="lp-day-bg"/><circle cx="24" cy="24" r="21" class="lp-day-fg" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - f)}" transform="rotate(-90 24 24)"/></svg>`;
+        b.append(d); return b;
+      }, 52, 52);
+      const checkK = met ? await svgArt(`lpday-ok:${dN.c}`, G.check, 22, 22, dN.c!) : '';
+      const day = colN({ w: dZ.w || 60, h: dZ.h || 60, r: (dZ.h || 60) / 2, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge, sh: dB.sh, tap: tp.on(() => openDay()),
+        label: target ? lt('learn.dayAria', { n: doneN, of: target }) : lt('learn.dayNoneAria', { n: doneN }) },
+      colN({ abs: [4, 4, 4, 4] }, img(ringK, 52)),
+      met ? img(checkK, 22) : tx(target ? `${doneN}/${target}` : '+', target ? dN.z! : 20, dN.c!, { wt: dN.wt }),
+      met ? null : tx(lt(target ? 'learn.dayToday' : 'learn.dayGoal').toUpperCase(), dS.z!, alpha(dN.c!, 0.65), { wt: dS.wt, ls: dS.ls }));
+      const pr = practiceTarget();
+      const parts: N[] = [day];
+      const nx = next as Next | null;
+      if (nx) {
+        const n = nx;
+        const gK = await svgArt(`lpcont:${n.glyph.length}`, n.glyph, 26, 26, WHITE);
+        const cB = cssBox('lp-cont', [...W, 'lp-dock']), cZ = cssSize('lp-cont', [...W, 'lp-dock']);
+        const bT = cssText('b:', [...W, 'lp-dock', 'lp-cont', 'lp-cont-t']), sT = cssText('span:', [...W, 'lp-dock', 'lp-cont', 'lp-cont-t']);
+        parts.push(row({ grow: 1, bg: n.hue[0], edge: [cB.edge?.[0] ?? 5, n.hue[1]], sh: cB.sh, r: cB.r, p: cB.p, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); n.run(); }), label: lt('learn.contAria', { what: n.what }) },
+          colN({ grow: 1 }, tx(lt('learn.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
+          img(gK, 26)));
+      }
+      if (pr) {
+        const bK = await svgArt('lp-bolt', G.bolt, 24, 24, WHITE);
+        parts.push(colN({ w: 56, h: 56, r: 18, jc: 'c', al: 'c', bg: HUE.amber[0], edge: [4, HUE.amber[1]], tap: tp.on(() => { haptic(); location.hash = pr.href; }), label: fe('pr.btn') },
+          img(bK, 24), tx(fe('pr.btn'), 10, WHITE, { wt: 900, ln: 1 })));
+      }
+      dock = row({ p: [10, 16, 16, 16], gap: cssSize('lp-dock', W).gap || 10, al: 'c' }, ...parts);
+    }
+
+    const sceneK = await drawn(`lpscene:${L.dark}:${innerWidth}`, () => { const e = scenery(); e.style.cssText = `position:static;width:${innerWidth}px;height:${innerHeight}px`; return e; }, innerWidth, innerHeight);
+    const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', W).gap || 28 },
+      sceneK ? colN({ abs: [-6 - 70, null, null, 0], w: innerWidth, h: innerHeight }, img(sceneK, innerWidth, innerHeight)) : null, ...kids);
+    let at: number | undefined;
+    if (first) { first = false; at = startAt(body, top); }
+    return { top, body, dock, dockB: tabRoom(), sky: sky(L), bg: L.bg, at };
+  }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look', 'goals-changed']);
+
+  // —— sheets ——
+  const chunkRow = (tp: Taps, L: Look, cur: ChunkSize, pick: (c: ChunkSize) => void): N =>
+    row({ gap: 8, wrap: true } as Partial<N>, ...CHUNK_SIZES.map((c) => row({ p: [9, 14, 9, 14], r: 99, fit: true, bg: c === cur ? L.accent : L.soft, bd: [1.5, c === cur ? L.accent : L.line],
+      tap: tp.on(() => pick(c)), label: chunkLabel(c) }, tx(chunkLabel(c), 14, c === cur ? WHITE : L.text, { wt: 800 }))));
+  const sheetBtn = (tp: Taps, label: string, run: () => void, hue: [string, string] = GREEN as [string, string]) =>
+    row({ bg: hue[0], edge: [4, hue[1]], r: 16, minH: 50, jc: 'c', al: 'c', p: [12, 16, 12, 16], tap: tp.on(run), label }, tx(label.toUpperCase(), 16, WHITE, { wt: 900, ls: 0.8, ta: 'c' }));
+
+  function openUnit(m: SurahMeta) {
+    haptic();
+    const tr = tree(m.n);
+    let cur: ChunkSize = tr?.chunk ?? pathChunk();
+    const sh = nativeSheet((tp, L, close) => colN({ gap: 12 },
+      tx(surahName(m), 20, L.text, { wt: 900 }),
+      tx(lt('learn.chunkTitle'), 15, L.text, { wt: 900 }),
+      chunkRow(tp, L, cur, (c) => { cur = c; if (tr) setChunk(m.n, c); else setPath(pathStart(), c); void sh.update(); scr.paint(); }),
+      tx(lt('learn.chunkNote'), 13, L.muted),
+      sheetBtn(tp, lt('learn.startHere'), () => { close(); setPath({ kind: 'surah', s: m.n }, pathChunk()); earlier = 1; scr.paint(); })));
+  }
+
+  function openHifz(m: SurahMeta) {
+    haptic();
+    const tr = tree(m.n), hz = tr ? hifzAt(tr) : null, nx = tr ? hifzNext(tr) : null, learned = tr?.learned ?? 0;
+    const days = hz ? Math.ceil((hz.dueAt - Date.now()) / 86_400_000) : 0;
+    nativeSheet(async (tp, L, close) => {
+      const k = await drawn(`lphz:${m.n}:${hz?.tier ?? 0}:${hz ? (hz.due ? 'due' : '') : 'locked'}:112`, () => hifzBadge(m.n, hz?.tier ?? 0, 112, hz ? (hz.due ? 'due' : '') : 'locked'), 116, 116);
+      const lines: N[] = hz
+        ? [tx(lt('learn.hzTier', { tier: lt(`learn.hz${hz.tier}` as LearnKey) }), 16, L.text, { wt: 900 }),
+          tx(hz.due ? lt('learn.hzDueSub') : days <= 1 ? lt('learn.hzNext1') : lt('learn.hzNextN', { n: days }), 14, L.text),
+          tx(nx ? lt('learn.hzClimb', { tier: lt(`learn.hz${nx.tier}` as LearnKey), n: Math.max(1, nx.inDays) }) : lt('learn.hzTop'), 13, L.muted)]
+        : [tx(lt('learn.hzEarn'), 14, L.text), row({ h: 8, r: 4, bg: L.soft, clip: true }, learned ? colN({ h: 8, r: 4, bg: L.accent, pw: Math.max(0.04, learned / m.ayahs) }) : null),
+          tx(lt('learn.doneSub2', { n: learned, of: m.ayahs }), 13, L.muted)];
+      return colN({ gap: 12 },
+        tx(surahName(m), 20, L.text, { wt: 900 }),
+        row({ gap: 14, al: 'c' }, img(k, 116), colN({ grow: 1, gap: 6 }, tx(m.ar, 22, L.text, { f: 'q', rtl: true }), ...lines)),
+        tx(lt('learn.hzRule'), 13, L.muted),
+        row({ gap: 10 },
+          row({ grow: 1, p: [12, 12, 12, 12], r: 16, jc: 'c', bg: L.soft, bd: [2, L.line], edge: [4, L.line], tap: tp.on(() => { close(); location.hash = '#/learn/hifz'; }), label: lt('learn.hifzShelf') },
+            tx(lt('learn.hifzShelf'), 14, L.text, { wt: 900, ta: 'c' })),
+          row({ grow: 1, p: [12, 12, 12, 12], r: 16, jc: 'c', bg: GREEN[0], edge: [4, GREEN[1]], tap: tp.on(() => { close(); location.hash = `#/learn/${m.n}`; }), label: 'go' },
+            tx(lt(tr?.full ? (hz?.due ? 'learn.goReviewNow' : 'learn.goRecite') : 'learn.continue'), 14, WHITE, { wt: 900, ta: 'c' }))));
+    });
+  }
+
+  function openMenu() {
+    haptic();
+    nativeSheet(async (tp, L, close) => {
+      const item = async (ic: string, key: string, label: string, go: () => void) => row({ gap: 12, p: [14, 12, 14, 12], r: 14, al: 'c', tap: tp.on(() => { close(); go(); }), label },
+        img(await svgArt(`lpm:${key}`, ic, 22, 22, L.text), 22), tx(label, 16, L.text, { wt: 800 }));
+      return colN({ gap: 4 },
+        tx(lt('learn.choose'), 20, L.text, { wt: 900 }),
+        await item(G.book, 'start', lt('learn.startTitle'), () => openStart()),
+        await item(G.page, 'pages', lt('learn.pmOpen'), () => { location.hash = '#/learn/pages'; }),
+        await item(G.heart, 'hifz', lt('learn.hifzShelf'), () => { location.hash = '#/learn/hifz'; }));
+    });
+  }
+
+  function openDay() {
+    haptic();
+    nativeSheet((tp, L, close) => {
+      const cur = goals().lessons;
+      return colN({ gap: 12 },
+        tx(lt('learn.daySet'), 20, L.text, { wt: 900 }),
+        tx(lt('learn.daySetSub'), 14, L.muted),
+        row({ gap: 8 }, ...LESSON_GOALS.map((n) => row({ p: [9, 14, 9, 14], r: 99, fit: true, bg: n === cur ? L.accent : L.soft, bd: [1.5, n === cur ? L.accent : L.line],
+          tap: tp.on(() => { setGoals({ ...goals(), lessons: n }); close(); scr.paint(); }), label: n ? lt('learn.dayN', { n }) : lt('learn.dayOff') },
+        tx(n ? lt('learn.dayN', { n }) : lt('learn.dayOff'), 14, n === cur ? WHITE : L.text, { wt: 800 })))));
+    });
+  }
+
+  function openStart() {
+    let start: Start = pathStart(), chunk: ChunkSize = pathChunk(), shown = 12, picking: 'surah' | 'juz' | null = null;
+    const known = new Set<number>();
+    const sh = nativeSheet(async (tp, L, close) => {
+      const again = () => void sh.update();
+      const caretK = await svgArt(`caret:${L.accent}`, CARET, 14, 14, L.accent), tickK = await svgArt(`tick:${L.accent}`, TICK, 22, 22, L.accent),
+        chipTickK = await svgArt('tick-w', '<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>', 14, 14, WHITE);
+      if (picking) {
+        const what = picking;
+        const items = what === 'surah' ? meta.map((m) => ({ v: m.n, label: `${m.n}. ${surahName(m)}` })) : Array.from({ length: 30 }, (_, i) => ({ v: i + 1, label: lt('learn.juzN', { n: i + 1 }) }));
+        return colN({ gap: 2 },
+          tx(lt(what === 'surah' ? 'learn.pickSurah' : 'learn.pickJuz'), 18, L.text, { wt: 900 }),
+          ...items.map((it) => {
+            const on = what === 'surah' ? start.kind === 'surah' && start.s === it.v : start.kind === 'juz' && start.j === it.v;
+            return row({ p: [10, 10, 10, 10], r: 14, gap: 12, al: 'c', bg: on ? mix(L.accent, L.card, 0.1) : undefined, k: `${what}${it.v}`,
+              tap: tp.on(() => { haptic(); start = what === 'surah' ? { kind: 'surah', s: it.v } : { kind: 'juz', j: it.v }; picking = null; again(); }), label: it.label },
+            row({ w: 34, h: 34, r: 11, jc: 'c', al: 'c', bg: on ? L.accent : L.soft, edge: [2, on ? mix('#000000', L.accent, 0.25) : L.line] },
+              tx(String(it.v), 13, on ? WHITE : L.muted, { wt: 900 })),
+            tx(it.label.replace(/^\d+\. /, ''), 16, L.text, { wt: 800, grow: 1 }),
+            on ? img(tickK, 22) : null);
+          }));
+      }
+      const opt = (kind: Start['kind'], title: LearnKey, sub: LearnKey) => {
+        const on = start.kind === kind;
+        const extra = on && kind === 'surah' && start.kind === 'surah' ? surahName(meta[start.s - 1]) : on && kind === 'juz' && start.kind === 'juz' ? lt('learn.juzN', { n: start.j }) : '';
+        return row({ gap: 10, p: [12, 12, 12, 12], r: 16, al: 'c', bg: on ? mix(L.accent, L.card, 0.1) : L.card, bd: [2, on ? L.accent : L.line], edge: [3, on ? L.accent : L.line],
+          tap: tp.on(() => {
+            if (kind === 'amma') start = { kind };
+            else { if (start.kind !== kind) start = kind === 'surah' ? { kind, s: 1 } : { kind, j: 1 }; picking = kind; }
+            again();
+          }), label: lt(title) },
+        colN({ grow: 1, gap: 2 }, tx(lt(title), 16, L.text, { wt: 900 }), tx(lt(sub), 13, L.muted)),
+        extra ? row({ gap: 4, al: 'c', fit: true }, tx(extra, 14, L.accent, { wt: 900 }), img(caretK, 14)) : null);
+      };
+      const ordK = pathOrder(start, juzOf).filter((s) => !tree(s)?.full);
+      return colN({ gap: 10 },
+        tx(lt('learn.startTitle'), 20, L.text, { wt: 900 }),
+        tx(lt('learn.startSub'), 14, L.muted),
+        opt('amma', 'learn.startAmma', 'learn.startAmmaSub'), opt('surah', 'learn.startSurah', 'learn.startSurahSub'), opt('juz', 'learn.startJuz', 'learn.startJuzSub'),
+        tx(lt('learn.chunkTitle'), 15, L.text, { wt: 900 }),
+        chunkRow(tp, L, chunk, (c) => { chunk = c; again(); }),
+        tx(lt('learn.knowTitle'), 15, L.text, { wt: 900 }),
+        tx(lt('learn.knowSub'), 13, L.muted),
+        row({ gap: 8, wrap: true } as Partial<N>,
+          ...ordK.slice(0, shown).map((s) => row({ p: [8, 12, 8, 12], r: 99, fit: true, bg: known.has(s) ? L.accent : L.soft, bd: [1.5, known.has(s) ? L.accent : L.line],
+            tap: tp.on(() => { if (known.has(s)) known.delete(s); else known.add(s); again(); }), label: surahName(meta[s - 1]) },
+          row({ gap: 4, al: 'c', fit: true }, known.has(s) ? img(chipTickK, 14) : null, tx(surahName(meta[s - 1]), 13, known.has(s) ? WHITE : L.text, { wt: 800 })))),
+          ordK.length > shown ? row({ p: [8, 12, 8, 12], r: 99, fit: true, bd: [1.5, L.line], tap: tp.on(() => { shown += 24; again(); }), label: lt('learn.more') }, tx(lt('learn.more'), 13, L.muted, { wt: 800 })) : null),
+        sheetBtn(tp, known.size ? lt('learn.quickN', { n: known.size }) : lt('learn.startPath'), () => {
+          setPath(start, chunk); close(); earlier = 1;
+          if (known.size) { const ord = pathOrder(start, juzOf).filter((s) => known.has(s)); startQuick(ord); location.hash = `#/learn/${ord[0]}/tasmi`; }
+          else scr.paint();
+        }));
+    });
+  }
+
+  void scr.paint();
+  return () => scr.gone();
+}

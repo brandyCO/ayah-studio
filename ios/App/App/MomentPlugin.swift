@@ -13,7 +13,7 @@ final class MomentLayer {
     var k = 0, i = -1, al = 1, p = -1, mk = -1
     var c: UIColor = .clear
     var pre = false
-    var gw: CGFloat = 10, v: Double = 0, x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0
+    var gw: CGFloat = 10, pw: CGFloat = 0, v: Double = 0, x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0
     var ox: CGFloat = 0.5, oy: CGFloat = 0.5, op: Double = 1
     var cx: CGFloat = 0.5, cy: CGFloat = 0.5, rx: CGFloat = 0.5, ry: CGFloat = 0.5, an: CGFloat = 180, sp: CGFloat = 22, wd: CGFloat = 7
     var stOff: [CGFloat] = [0, 1]
@@ -93,6 +93,7 @@ func momentParse(_ json: String) -> MomentScene? {
         l.k = Int(dbl(j["k"])); l.i = j["i"] == nil ? -1 : Int(dbl(j["i"]))
         l.c = momentColor(j["c"] as? String)
         if j["gw"] != nil { l.gw = CGFloat(dbl(j["gw"])) }
+        if j["pw"] != nil { l.pw = CGFloat(dbl(j["pw"])) }
         if j["al"] != nil { l.al = Int(dbl(j["al"])) }
         l.pre = dbl(j["pre"]) == 1; l.v = dbl(j["v"])
         if j["cx"] != nil { l.cx = CGFloat(dbl(j["cx"])) }
@@ -463,15 +464,16 @@ final class MomentView: UIView {
             c.addSublayer(d); subs.append(d)
         }
         digitLayers[id]?[i] = subs
-        let W = CGFloat(s.count) * l.gw
+        let pw = l.pw > 0 ? l.pw : l.gw // the '+' advances by its own width, as text does
+        let W = CGFloat(s.count) * l.gw - (l.pre ? l.gw - pw : 0)
         var x0: CGFloat = l.al == 0 ? 0 : l.al == 2 ? l.w - W : (l.w - W) / 2
         for (n, ch) in s.enumerated() {
             let d = subs[n]
             let j: Int = ch == "+" ? 10 : Int(String(ch)) ?? -1
             d.isHidden = j < 0
-            d.frame = CGRect(x: x0, y: 0, width: l.gw, height: l.h)
+            d.frame = CGRect(x: j == 10 ? x0 - (l.gw - pw) / 2 : x0, y: 0, width: l.gw, height: l.h)
             if j >= 0 { d.contentsRect = CGRect(x: CGFloat(j) / 11, y: 0, width: 1.0 / 11, height: 1) }
-            x0 += l.gw
+            x0 += j == 10 ? pw : l.gw
         }
         for n in s.count..<subs.count { subs[n].isHidden = true }
     }
@@ -540,6 +542,7 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
     private var view: MomentView?
     private var hiddenBar: UIView?
+    private var stageZ: CGFloat?
     private let work = DispatchQueue(label: "moment.decode", qos: .userInitiated, attributes: .concurrent)
     private let haptic = UIImpactFeedbackGenerator(style: .medium)
 
@@ -585,12 +588,17 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
         for c in parent.subviews where c is ShellBar && hiddenBar == nil && !c.isHidden { hiddenBar = c; c.isHidden = true }
+        // Kit sheets and cards sit at zPosition 2: the moment (and the stage, its characters) above them while it plays.
+        v.layer.zPosition = 60
+        if let st = parent.subviews.first(where: { $0 is StageView }) { if stageZ == nil { stageZ = st.layer.zPosition }; st.layer.zPosition = 61 }
     }
     private func tidy() {
         guard let v = view, v.scenes.isEmpty else { return }
         v.removeFromSuperview()
         hiddenBar?.isHidden = false
         hiddenBar = nil
+        if let z = stageZ, let st = v.superview?.subviews.first(where: { $0 is StageView }) ?? bridge?.webView?.superview?.subviews.first(where: { $0 is StageView }) { st.layer.zPosition = z }
+        stageZ = nil
     }
     private func buzz(_ p: [Double]) {
         // navigator.vibrate's pattern: buzz, pause, buzz… → one tap per buzz, stronger for longer ones.

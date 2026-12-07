@@ -33,11 +33,11 @@ export function morningSettings(): MorningSettings {
     return DEFAULT;
   }
 }
-const quietOk = (time: string) => {
+export const quietOk = (time: string) => {
   const m = /^(\d\d):(\d\d)$/.exec(time);
   return !!m && Number(m[1]) >= 6 && Number(m[1]) <= 21 && Number(m[2]) < 60;
 };
-function setMorning(s: MorningSettings) {
+export function setMorning(s: MorningSettings) {
   try {
     localStorage.setItem('morningAyah', JSON.stringify(s));
   } catch {
@@ -53,14 +53,15 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSt
 const key = (x: { s: number; from: number; to: number }) => `${x.s}:${x.from}${x.to > x.from ? `-${x.to}` : ''}`;
 
 /** (Re)schedules the next 14 mornings; returns false if notifications are not allowed. */
-export async function scheduleMorning(): Promise<boolean> {
+export async function scheduleMorning(ask = false): Promise<boolean> {
   if (!isNative()) return true;
   const { LocalNotifications } = await import('@capacitor/local-notifications');
   await LocalNotifications.cancel({ notifications: IDS.map((id) => ({ id })) });
   const st = morningSettings();
   if (!st.on) return true;
+  // Asked only when the user turns it on, never on a plain launch (Marwan 5 Dec: the onboarding asks, like Duolingo).
   let p = await LocalNotifications.checkPermissions();
-  if (p.display !== 'granted') p = await LocalNotifications.requestPermissions();
+  if (p.display !== 'granted' && ask) p = await LocalNotifications.requestPermissions();
   if (p.display !== 'granted') return false;
   const [d, meta] = await Promise.all([loadDaily(), loadMeta()]);
   const info = translationInfo(currentTranslation());
@@ -197,12 +198,13 @@ export async function initDailyNative() {
 
 /** Settings → Morning ayah (Android app): on/off and the time. */
 export function openMorning() {
+  if (hasPlugin('NativeUi')) { void import('../native/screens/smallSheets').then((m) => m.morningSheetN()); return; }
   const st = morningSettings();
   const time = h('input', { type: 'time', class: 'search', value: st.time, min: '06:00', max: '21:59' });
   const save = async (on: boolean) => {
     if (!quietOk(time.value)) { toast(t('morning.quiet')); return; }
     setMorning({ on, time: time.value });
-    const ok = await scheduleMorning();
+    const ok = await scheduleMorning(true);
     if (!ok) { setMorning({ on: false, time: time.value }); toast(t('morning.denied')); }
     else toast(on ? t('morning.onToast', { time: time.value }) : t('morning.offToast'));
     d.close();

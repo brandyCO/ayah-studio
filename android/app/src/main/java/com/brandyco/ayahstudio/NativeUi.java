@@ -20,6 +20,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
 import android.view.animation.AnimationUtils;
 
@@ -45,20 +46,26 @@ public final class NativeUi {
 
     /** A node of the tree (nativeUi.ts `N`). */
     static final class N {
-        char t; String k; char d = 'c'; float gap; float[] p = new float[4]; char al, jc, self; Float w, h, pw; float minH, grow, dx; boolean fit, wrap;
+        char t; String k; char d = 'c'; float gap; float[] p = new float[4]; char al, jc, self; Float w, h, pw; float minH, grow, dx; boolean fit, wrap, hs;
         Boolean rtl;
         Float[] abs; int bg; float[] gp; int[] gc; float ga; float[] r = new float[4]; float bdw; int bdc; float edgeH; int edgeC; float shY, shB; int shC; boolean hasSh, hasBg, hasG, hasBd, hasEdge;
         float op = 1; boolean clip; List<N> kids = new ArrayList<>(); String tap, hold, label, id, anim;
         String s; float z = 15, lh; int wt = 700, c = 0xff1f2a37; char f = 'u', ta = 's'; int ln; float ls; String img, code;
         StaticLayout text; boolean textRtl;
         N copy() {
-            N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.rtl = rtl;
+            N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.rtl = rtl;
             n.abs = abs; n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC; n.shY = shY; n.shB = shB; n.shC = shC; n.hasSh = hasSh; n.hasBg = hasBg; n.hasG = hasG; n.hasBd = hasBd; n.hasEdge = hasEdge;
             n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code;
             return n;
         }
     }
-    static int col(String s) { try { return (int) Long.parseLong(s.substring(1), 16); } catch (Exception e) { return 0; } }
+    static int col(String s) {
+        // #aarrggbb as the page sends it; #rrggbb (opaque) and any other form Android reads as a fallback
+        try {
+            if (s.length() == 7) return 0xff000000 | (int) Long.parseLong(s.substring(1), 16);
+            return (int) Long.parseLong(s.substring(1), 16);
+        } catch (Exception e) { try { return android.graphics.Color.parseColor(s); } catch (Exception e2) { return 0; } }
+    }
     private static char ch(JSONObject o, String k, char def) { String v = o.optString(k, ""); return v.isEmpty() ? def : v.charAt(0); }
     private static Float opt(JSONObject o, String k) { return o.has(k) && !o.isNull(k) ? (float) o.optDouble(k) : null; }
     private static String str(JSONObject o, String k) { return o.has(k) && !o.isNull(k) ? o.optString(k) : null; }
@@ -69,7 +76,7 @@ public final class NativeUi {
         JSONArray p = o.optJSONArray("p"); if (p != null) for (int i = 0; i < 4; i++) n.p[i] = (float) p.optDouble(i, 0);
         n.al = ch(o, "al", '\0'); n.jc = ch(o, "jc", 's'); n.self = ch(o, "self", '\0');
         n.w = opt(o, "w"); n.h = opt(o, "h"); n.pw = opt(o, "pw"); n.minH = (float) o.optDouble("minH", 0); n.grow = (float) o.optDouble("grow", 0);
-        n.fit = o.optBoolean("fit"); n.wrap = o.optBoolean("wrap"); n.dx = (float) o.optDouble("dx", 0);
+        n.fit = o.optBoolean("fit"); n.wrap = o.optBoolean("wrap"); n.hs = o.optBoolean("hs"); n.dx = (float) o.optDouble("dx", 0);
         if (o.has("rtl")) n.rtl = o.optBoolean("rtl");
         JSONArray a = o.optJSONArray("abs");
         if (a != null) { n.abs = new Float[4]; for (int i = 0; i < 4; i++) n.abs[i] = a.isNull(i) ? null : (float) a.optDouble(i); }
@@ -107,14 +114,21 @@ public final class NativeUi {
             faces.clear();
         } catch (Exception ignored) { }
     }
-    private static final java.util.regex.Pattern AR = java.util.regex.Pattern.compile("[\\u0600-\\u06ff\\u0750-\\u077f\\u08a0-\\u08ff\\ufb50-\\ufdff\\ufe70-\\ufeff]");
+    private static final java.util.regex.Pattern AR = java.util.regex.Pattern.compile("[\\u0600-\\u06ff\\u0750-\\u077f\\u08a0-\\u08ff\\ufb50-\\ufdef\\ufe70-\\ufeff]");
     static boolean arabic(String s) { return s != null && AR.matcher(s).find(); }
     static Typeface face(N n) {
         boolean ar = arabic(n.s);
-        String name = n.f == 'q' ? "UthmanicHafs" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : "Nunito";
+        String name = n.f == 'q' ? "UthmanicHafs" : n.f == 'a' ? "AmiriQuran" : ar ? (n.wt >= 600 ? "ArabicUI-b" : "ArabicUI") : n.f == 's' ? "system" : n.f == 'r' ? "serif" : "Nunito";
         String key = name + n.wt;
         Typeface t = faces.get(key);
         if (t != null) return t;
+        if (name.equals("system") || name.equals("serif")) { // the web's system-ui body text / its serif translations: the phone's own
+            Typeface base = name.equals("serif") ? Typeface.SERIF : Typeface.SANS_SERIF;
+            t = Build.VERSION.SDK_INT >= 28 ? Typeface.create(base, Math.max(100, Math.min(900, n.wt)), false)
+                : Typeface.create(base, n.wt >= 600 ? Typeface.BOLD : Typeface.NORMAL);
+            faces.put(key, t);
+            return t;
+        }
         File file = fontFiles.get(name);
         try {
             if (file != null) {
@@ -134,7 +148,7 @@ public final class NativeUi {
     }
 
     // —— Layout (nativeUi.ts lay()) ——
-    static final class Box { float x, y, w, h; List<Box> kids; }
+    static final class Box { float x, y, w, h, hsMax; List<Box> kids; }
     private static final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
     static StaticLayout textLayout(N n, float maxW, float d, boolean rtl) {
@@ -152,8 +166,13 @@ public final class NativeUi {
         float lh = (n.lh > 0 ? n.lh : Math.round(n.z * 1.3f)) * d;
         b.setLineSpacing(lh - natural, 1f);
         if (n.ln > 0) b.setMaxLines(n.ln).setEllipsize(TextUtils.TruncateAt.END);
-        return b.build();
+        StaticLayout l = b.build();
+        // Tells the emulator check (scripts/screen-check.mjs) about text cut with "…", once per text.
+        if (n.ln > 0 && l.getLineCount() > 0 && l.getEllipsisCount(l.getLineCount() - 1) > 0 && cutSeen.add(s))
+            android.util.Log.w("NativeUiCheck", "cut " + Math.round(maxW) + "px: " + s);
+        return l;
     }
+    private static final java.util.Set<String> cutSeen = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     static float[] measure(N n, float maxW, float d, boolean rtl) {
         StaticLayout l = textLayout(n, maxW, d, rtl);
         float w = 0;
@@ -172,7 +191,7 @@ public final class NativeUi {
         List<N> flow = new ArrayList<>();
         for (N k : n.kids) if (k.abs == null) flow.add(k);
         List<Box> boxes = new ArrayList<>();
-        float cw = 0, chh;
+        float cw = 0, chh, hsMax = 0;
         if (n.d == 'r' && n.wrap) {
             Box[] all = new Box[flow.size()];
             for (int i = 0; i < all.length; i++) all[i] = lay(flow.get(i), inner, d, rtl);
@@ -217,6 +236,7 @@ public final class NativeUi {
                 x += sizes[i].w + step;
             }
             cw = n.fit ? total : inner;
+            if (n.hs) hsMax = Math.max(0, total - inner); // a row that scrolls sideways (the web's overflow-x: auto)
             for (Box s : sizes) boxes.add(s);
         } else {
             float y = 0;
@@ -245,11 +265,11 @@ public final class NativeUi {
         }
         float w = n.w != null ? n.w : n.fit ? cw + p[1] + p[3] : W;
         float h = Math.max(n.h != null ? n.h : chh + p[0] + p[2], n.minH);
-        float extra = n.h == null ? h - (chh + p[0] + p[2]) : 0;
+        float extra = h - (chh + p[0] + p[2]); // a fixed height too (an icon centred in its round button)
         if (extra > 0.5f) for (int i = 0; i < boxes.size(); i++) { /* room a minimum height adds */
             N k = flow.get(i);
             char c = n.d == 'r' ? (k.self != '\0' ? k.self : n.al != '\0' ? n.al : 'c') : n.jc;
-            boxes.get(i).y += c == 'c' ? extra / 2 : c == 'e' ? extra : 0;
+            boxes.get(i).y += c == 'c' ? extra / 2 : c == 'e' ? extra : c == 'b' && boxes.size() > 1 ? extra * i / (boxes.size() - 1) : 0;
         }
         for (Box b : boxes) { b.x += p[3]; b.y += p[0]; }
         if (rtl) for (Box b : boxes) b.x = w - b.x - b.w;
@@ -268,7 +288,7 @@ public final class NativeUi {
             s.y = a[0] != null ? a[0] : a[2] != null ? h - a[2] - kh : (h - kh) / 2;
             over.add(s);
         }
-        out.w = w; out.h = h; out.kids = new ArrayList<>();
+        out.w = w; out.h = h; out.hsMax = hsMax; out.kids = new ArrayList<>();
         int fi = 0, oi = 0;
         for (N k : n.kids) out.kids.add(k.abs != null ? over.get(oi++) : boxes.get(fi++));
         return out;
@@ -281,6 +301,12 @@ public final class NativeUi {
         N root; Box box; private final float d; private final boolean rtl; private final On on;
         private float laidW = -1;
         private N pressed; private float px0, py0; private boolean held, animated;
+        // The web's press boing (press.ts): released, a button springs back from 0.94 past its size and settles.
+        private N boing; private long boingT0;
+        private static float boingAt(float t) { // spring 0.94 → 1, stiffness 420, damping 13, mass 1
+            final double w = Math.sqrt(420), z = 13 / (2 * w), wd = w * Math.sqrt(1 - z * z);
+            return (float) (1 - 0.06 * Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)));
+        }
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path(); private final RectF rf = new RectF();
         private final Runnable hold;
@@ -305,7 +331,7 @@ public final class NativeUi {
         }
         private void texts(N n, Box b, boolean dir) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null) animated = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon")) animated = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
             for (int i = 0; i < n.kids.size(); i++) texts(n.kids.get(i), b.kids.get(i), dir);
@@ -334,6 +360,21 @@ public final class NativeUi {
             float a = Math.min(r[0], m), b = Math.min(r[1], m), cc = Math.min(r[2], m), dd = Math.min(r[3], m);
             path.addRoundRect(rf, new float[] { a, a, b, b, cc, cc, dd, dd }, Path.Direction.CW);
         }
+        static final java.util.HashMap<String, float[]> FILLS = new java.util.HashMap<>();
+        static final java.util.HashMap<String, Float> POPS = new java.util.HashMap<>();
+    /** scale x, scale y, lift (share of the height) of a try-on hop at p in 0..1. */
+    static float[] tryAt(float p) {
+        double sx, sy, ty = 0;
+        if (p < 0.14) { double q = p / 0.14; sx = 1 + 0.10 * q; sy = 1 - 0.12 * q; }
+        else if (p < 0.46) { double q = (p - 0.14) / 0.32, s = Math.sin(Math.PI * q), r = Math.pow(1 - q, 3); sx = 1 + 0.10 * r - 0.06 * s; sy = 1 - 0.12 * r + 0.10 * s; ty = -0.09 * s; }
+        else { double u = (p - 0.46) / 0.54, d = Math.exp(-4 * u) * Math.cos(2.5 * Math.PI * u); sx = 1 + 0.08 * d; sy = 1 - 0.10 * d; }
+        return new float[] { (float) sx, (float) sy, (float) ty };
+    }
+        private static float fillAt(float[] f, float t) {
+            float p = Math.min(1, Math.max(0, (t - f[2]) / 0.9f)), q = p - 1;
+            float e = 1 + 2.2f * q * q * q + 1.2f * q * q; // ease out with a small overshoot
+            return f[0] + (f[1] - f[0]) * e;
+        }
         private static int alpha(int c, float a) { return Color.argb(Math.round(Color.alpha(c) * a), Color.red(c), Color.green(c), Color.blue(c)); }
         private void draw(Canvas c, N n, Box b, float x, float y, float a) {
             x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
@@ -343,13 +384,51 @@ public final class NativeUi {
             if (n.anim != null) {
                 float t = AnimationUtils.currentAnimationTimeMillis() / 1000f;
                 if (n.anim.equals("bob")) c.translate(0, (float) (-2.5 + 2.5 * Math.cos(t * Math.PI * 2 / 1.8)));
+                else if (n.anim.equals("star")) {
+                    // The loading star (styles.css .spinner): turns a quarter, swelling .78 → 1.08 → .78, every 1.1 s.
+                    float q = (t % 1.1f) / 1.1f, e = (float) (0.5 - 0.5 * Math.cos(q * Math.PI * 2)), s = 0.78f + 0.30f * e; // e: 0 → 1 at the middle → 0
+                    float cx = x + b.w / 2, cy = y + b.h / 2;
+                    float hq = q < 0.5f ? q * 2 : (q - 0.5f) * 2, he = (float) (0.5 - 0.5 * Math.cos(hq * Math.PI));
+                    c.rotate(45 * (q < 0.5f ? he : 1 + he), cx, cy);
+                    c.scale(s, s, cx, cy); a *= 0.75f + 0.25f * e;
+                }
                 else if (n.anim.equals("pulse")) { float s = 1 + 0.04f * (float) Math.sin(t * Math.PI * 2 / 2.2); c.scale(s, s, x + b.w / 2, y + b.h / 2); }
+                else if (n.anim.equals("pop") && n.k != null) {
+                    // A one-off pop when this key first shows (a count going up): 1 → 1.08 → 1 over .25 s.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    float pp = (t - p0) / 0.25f;
+                    if (pp < 1) { float s = 1 + 0.08f * (float) Math.sin(Math.PI * pp); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); }
+                }
+                else if (n.anim.equals("tryon") && n.k != null) {
+                    // A piece tried on (the builder's character): squash, hop, land and wobble about the feet, once per look, .75 s.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    float pp = (t - p0) / 0.75f;
+                    if (pp < 1) { float[] v = tryAt(pp); c.translate(0, v[2] * b.h); c.scale(v[0], v[1], x + b.w / 2, y + b.h); postInvalidateOnAnimation(); }
+                }
+                else if (n.anim.equals("fill") && n.k != null) {
+                    // A progress fill grows to its width from where it last stood (0 the first time), with a little overshoot.
+                    float[] f = FILLS.get(n.k);
+                    if (f == null || f[1] != b.w) { float from = f == null ? 0 : fillAt(f, t); f = new float[] { from, b.w, t }; FILLS.put(n.k, f); }
+                    float w = fillAt(f, t);
+                    if (t - f[2] < 0.9f) postInvalidateOnAnimation();
+                    if (b.w > 0) c.scale(Math.max(0.001f, w / b.w), 1, rtl ? x + b.w : x, y);
+                }
             }
-            boolean down = n == pressed;
+            boolean down = n == pressed && !holdsActor(n);
+            if (n == boing) {
+                float bt = (AnimationUtils.currentAnimationTimeMillis() - boingT0) / 1000f;
+                if (bt < 0.7f) { float s = boingAt(bt); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); } else boing = null;
+            }
             if (n.t == 'b') {
                 float sink = down && n.hasEdge ? Math.max(0, n.edgeH - 2) : 0;
                 if (n.hasSh) { round(x, y, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(0xff000000, 0.004f)); paint.setShadowLayer(Math.max(0.1f, n.shB / 2), 0, n.shY, alpha(Color.alpha(n.shC) == 255 ? (n.shC & 0x00ffffff) | 0xfe000000 : n.shC, a)); /* a see-through shadow colour keeps its own alpha, not the paint's */ c.drawPath(path, paint); paint.clearShadowLayer(); }
-                if (n.hasEdge) { round(x, y + n.edgeH, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(n.edgeC, a)); c.drawPath(path, paint); }
+                if (n.hasEdge) { // only outside the box, like a CSS box-shadow: a see-through fill must not show the edge through it
+                    c.save(); round(x, y, b.w, b.h, n.r);
+                    if (android.os.Build.VERSION.SDK_INT >= 26) c.clipOutPath(path); else c.clipPath(path, android.graphics.Region.Op.DIFFERENCE);
+                    round(x, y + n.edgeH, b.w, b.h, n.r); paint.setShader(null); paint.setColor(alpha(n.edgeC, a)); c.drawPath(path, paint); c.restore();
+                }
                 y += sink;
                 if (n.hasBg || n.hasG) {
                     round(x, y, b.w, b.h, n.r);
@@ -366,7 +445,9 @@ public final class NativeUi {
                 int sc = c.save();
                 if (n.clip) { round(x, y, b.w, b.h, n.r); c.clipPath(path); }
                 if (down && !n.hasEdge && !n.hasBg && !n.hasG) c.scale(0.96f, 0.96f, x + b.w / 2, y + b.h / 2); // art pressed: a small squeeze
-                if (b.kids != null) for (int i = 0; i < n.kids.size(); i++) draw(c, n.kids.get(i), b.kids.get(i), x, y, a);
+                float kx = x;
+                if (n.hs) { c.clipRect(x, y - 8, x + b.w, y + b.h + 8); kx += hsShift(n, b); }
+                if (b.kids != null) for (int i = 0; i < n.kids.size(); i++) draw(c, n.kids.get(i), b.kids.get(i), kx, y, a);
                 c.restoreToCount(sc);
             } else if (n.t == 'x' && n.text != null) {
                 StaticLayout l = n.text;
@@ -378,11 +459,17 @@ public final class NativeUi {
                     float lx = n.ta == 'c' ? (b.w - lw) / 2 : n.ta == 'e' ? end : start;
                     float shift = lx - l.getLineLeft(i) / d;
                     int s2 = c.save();
-                    c.clipRect(-2, l.getLineTop(i) / d - 2, b.w + 2, l.getLineBottom(i) / d + 4);
+                    float pad = n.hasSh ? n.shB : 0; // a text halo (`sh` on a text: the web's text-shadow glow) reaches out
+                    c.clipRect(-2 - pad, l.getLineTop(i) / d - 2 - pad, b.w + 2 + pad, l.getLineBottom(i) / d + 4 + pad);
                     c.translate(shift, 0);
                     c.scale(1 / d, 1 / d);
                     l.getPaint().setColor(n.c);
                     l.getPaint().setAlpha(Math.round(Color.alpha(n.c) * a));
+                    if (n.hasSh) { // drawn twice under the text with a soft shadow in the halo colour, then the text itself
+                        l.getPaint().setShadowLayer(Math.max(0.1f, n.shB / 2) * d, 0, n.shY * d, alpha(n.shC, a));
+                        l.draw(c); l.draw(c);
+                        l.getPaint().clearShadowLayer();
+                    }
                     l.draw(c);
                     c.restoreToCount(s2);
                 }
@@ -398,41 +485,91 @@ public final class NativeUi {
             x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
             boolean in = px >= x && py >= y && px <= x + b.w && py <= y + b.h;
             if (!in && (n.t != 'b' || !hasAbs(n))) return null;
-            if (b.kids != null) for (int i = n.kids.size() - 1; i >= 0; i--) { N r = hit(n.kids.get(i), b.kids.get(i), x, y, px, py); if (r != null) return r; }
+            float kx = n.hs ? x + hsShift(n, b) : x;
+            if (b.kids != null) for (int i = n.kids.size() - 1; i >= 0; i--) { N r = hit(n.kids.get(i), b.kids.get(i), kx, y, px, py); if (r != null) return r; }
             return in && (n.tap != null || n.hold != null) ? n : null;
         }
+        // —— rows that scroll sideways (`hs`): their place kept by id across new trees, dragged and flung like a list
+        private final java.util.Map<String, Float> hsOff = new HashMap<>();
+        private N hsN; private Box hsB; private float hsStart; private boolean hsDrag;
+        private VelocityTracker vt; private final android.widget.OverScroller fling = new android.widget.OverScroller(getContext());
+        private static String hsKey(N n) { return n.id != null ? n.id : "hs"; }
+        private float hsOffOf(N n, Box b) { Float o = hsOff.get(hsKey(n)); return o == null ? 0 : Math.max(0, Math.min(b.hsMax, o)); }
+        /** How far the children move: left as it scrolls on (right in a right-to-left row). */
+        private float hsShift(N n, Box b) { float o = hsOffOf(n, b); return rtl ? o : -o; }
+        private boolean hsFind(N n, Box b, float x, float y, float px, float py) {
+            x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
+            if (px < x || py < y || px > x + b.w || py > y + b.h || b.kids == null) return false;
+            float kx = n.hs ? x + hsShift(n, b) : x;
+            for (int i = n.kids.size() - 1; i >= 0; i--) if (hsFind(n.kids.get(i), b.kids.get(i), kx, y, px, py)) return true;
+            if (n.hs && b.hsMax > 0) { hsN = n; hsB = b; return true; }
+            return false;
+        }
+        @Override public void computeScroll() {
+            if (hsN != null && !hsDrag && fling.computeScrollOffset()) { hsOff.put(hsKey(hsN), fling.getCurrX() / d); postInvalidateOnAnimation(); }
+        }
         private static boolean hasAbs(N n) { for (N k : n.kids) if (k.abs != null) return true; return false; }
+        private static Box find(N n, Box b, N want) {
+            if (n == want) return b;
+            if (b == null || b.kids == null) return null;
+            for (int i = 0; i < n.kids.size() && i < b.kids.size(); i++) { Box r = find(n.kids.get(i), b.kids.get(i), want); if (r != null) return r; }
+            return null;
+        }
 
         @SuppressLint("ClickableViewAccessibility")
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (root == null || box == null) return false;
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    px0 = e.getX(); py0 = e.getY(); held = false;
+                    px0 = e.getX(); py0 = e.getY(); held = false; hsDrag = false;
                     pressed = hit(root, box, 0, 0, e.getX() / d, e.getY() / d);
-                    if (pressed == null) return false;
-                    removeCallbacks(hold); postDelayed(hold, 450);
+                    hsN = null; hsB = null;
+                    boolean side = hsFind(root, box, 0, 0, e.getX() / d, e.getY() / d);
+                    if (pressed == null && !side) return false;
+                    if (side) { fling.forceFinished(true); if (vt != null) vt.recycle(); vt = VelocityTracker.obtain(); vt.addMovement(e); }
+                    if (pressed != null) { removeCallbacks(hold); postDelayed(hold, 450); }
                     invalidate();
                     return true;
-                case MotionEvent.ACTION_MOVE:
-                    if (pressed != null && (Math.abs(e.getX() - px0) > 10 * d || Math.abs(e.getY() - py0) > 10 * d)) { pressed = null; removeCallbacks(hold); invalidate(); }
+                case MotionEvent.ACTION_MOVE: {
+                    float mx = e.getX() - px0, my = e.getY() - py0;
+                    if (vt != null) vt.addMovement(e);
+                    if (hsN != null && !hsDrag && Math.abs(mx) > 10 * d && Math.abs(mx) > Math.abs(my)) {
+                        hsDrag = true; hsStart = hsOffOf(hsN, hsB);
+                        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    }
+                    if (hsDrag) { hsOff.put(hsKey(hsN), Math.max(0, Math.min(hsB.hsMax, hsStart + (rtl ? mx : -mx) / d))); postInvalidateOnAnimation(); }
+                    if (pressed != null && (Math.abs(mx) > 10 * d || Math.abs(my) > 10 * d)) { pressed = null; removeCallbacks(hold); invalidate(); }
                     return true;
+                }
                 case MotionEvent.ACTION_UP:
                     removeCallbacks(hold);
+                    if (hsDrag && vt != null) {
+                        vt.addMovement(e); vt.computeCurrentVelocity(1000);
+                        float v = vt.getXVelocity();
+                        hsDrag = false;
+                        fling.fling(Math.round(hsOffOf(hsN, hsB) * d), 0, Math.round(rtl ? v : -v), 0, 0, Math.round(hsB.hsMax * d), 0, 0);
+                        postInvalidateOnAnimation();
+                    }
+                    if (vt != null) { vt.recycle(); vt = null; }
                     if (pressed != null && !held && pressed.tap != null) {
                         final String t = pressed.tap;
                         performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                        Box pb = find(root, box, pressed);
+                        if (pb != null && !holdsActor(pressed) && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) && (pb.w < 0.92f * box.w || pb.h < 72)) { boing = pressed; boingT0 = AnimationUtils.currentAnimationTimeMillis(); }
                         postDelayed(() -> on.tap(t, false), 70); // the piece is seen rising again first
                     }
                     pressed = null; invalidate();
                     return true;
                 default:
-                    removeCallbacks(hold); pressed = null; invalidate();
+                    removeCallbacks(hold); pressed = null; hsDrag = false; if (vt != null) { vt.recycle(); vt = null; } invalidate();
                     return true;
             }
         }
     }
 
+    /** A box holding a character (its slot) never sinks or springs when pressed: the character, drawn by the stage over
+     *  it, would stay put while the box moved (Marwan 2026-12-05, the streak card). */
+    static boolean holdsActor(N n) { if (n == null) return false; if (n.t == 'a') return true; if (n.kids != null) for (N k : n.kids) if (holdsActor(k)) return true; return false; }
     static Bitmap decode(String b64) {
         try { byte[] b = Base64.decode(b64, Base64.DEFAULT); return BitmapFactory.decodeByteArray(b, 0, b.length); } catch (Exception e) { return null; }
     }

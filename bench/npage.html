@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>native page drill</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- Page memory drill laid out by the phone stand-in; ?p=page &pageview=mock -->
+<body><div id="app" class="screen"></div><script type="module">
+globalThis.__nuiLog = []; await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito'); document.fonts.add(new FontFace('UthmanicHafs', 'url(/fonts/UthmanicHafs.woff2)')); await document.fonts.load('400 20px UthmanicHafs').catch(()=>{});
+const q = new URLSearchParams(location.search);
+sessionStorage.setItem('pmMode', q.get('m') || 'starts');
+const { initI18n } = await import('/src/i18n/index.ts').catch(() => import('/src/i18n'));
+await initI18n?.();
+history.replaceState(null,'','/' + location.search);
+const root = document.getElementById('app');
+window.__stop = await (await import('/src/ui/pageMemory.ts')).showPageDrill(root, q.get('p') || '582');
+window.__ready = true;
+</script>

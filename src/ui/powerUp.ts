@@ -86,10 +86,10 @@ const wobble = (s: number, f = 3, k = 7) => (s < 0 ? 0 : Math.exp(-k * s) * Math
 
 // The moment's beats (ms): stand, crouch, leap, catch fire at the top, fall and land, the number slams in.
 const B = { crouch: 320, leap: 900, ignite: 1180, fall: 1520, land: 1760, slam: 1960, flip: 2480, done: 2900 };
-const APEX = -0.24;
+export const APEX = -0.24;
 
 /** The character's jump at time `t` ms: height (share of the stage, negative is up), squash/stretch and tremble. */
-function pose(t: number, delay: number) {
+export function pose(t: number, delay: number) {
   t -= delay;
   let y = 0, sx = 1, sy = 1, tr = 0;
   if (t < B.crouch) {
@@ -130,7 +130,7 @@ function pose(t: number, delay: number) {
 }
 
 /** How hot the fire round a character burns at time `t` ms (0 none … 1 burning … 2 a flare). */
-function heat(t: number, level: number) {
+export function heat(t: number, level: number) {
   const k = 0.85 + level * 0.06;
   if (t < B.crouch) return 0.12;
   if (t < B.leap) return 0.12 + 0.4 * clamp((t - B.crouch) / (B.leap - B.crouch));
@@ -213,7 +213,7 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
     mixer.setAttribute('k3', (1 - k).toFixed(3));
     bodies.forEach((b) => { b.style.filter = `url(#${fid})`; });
   };
-  const INSIDE = 0.8;
+  const INSIDE = 0.18; // a warm tint; the character stays crisp (owner: washed out at 0.8)
   const glowIn = () => {
     const t1 = performance.now();
     const step = () => { const u = Math.min(1, (performance.now() - t1) / 420); inFire(INSIDE * (1 - (1 - u) ** 3)); if (u < 1) requestAnimationFrame(step); };

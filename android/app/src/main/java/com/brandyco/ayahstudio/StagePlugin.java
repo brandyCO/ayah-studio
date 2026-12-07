@@ -77,7 +77,7 @@ public class StagePlugin extends Plugin {
     private void at(StageView s, StageBendy f, PluginCall call, JSONObject r, float dpr, boolean show, float dx, float delay, float ms, long now) {
         boolean doc = Boolean.TRUE.equals(call.getBoolean("doc", false));
         float[] p = doc ? inPage(r, dpr) : place(s, r, dpr);
-        if (show) f.show(p[0], p[1], p[2], dx * dpr, delay, ms, now); else f.move(p[0], p[1], p[2]);
+        if (show) f.show(p[0], p[1], p[2], dx * dpr, delay, ms, now); else if (ms > 0) f.glide(p[0], p[1], p[2], ms, now); else f.move(p[0], p[1], p[2]);
         JSONObject c = call.getObject("clip");
         if (doc) {
             f.clip = c == null ? null : rectOf(inPage(c, dpr));
@@ -163,7 +163,7 @@ public class StagePlugin extends Plugin {
         ui(call, (s, now) -> {
             StageBendy f = s.figures.get(id);
             if (f == null || r == null) return;
-            at(s, f, call, r, dpr, false, 0, 0, 0, now);
+            at(s, f, call, r, dpr, false, 0, 0, call.getFloat("ms", 0f), now);
         });
     }
 
@@ -184,6 +184,11 @@ public class StagePlugin extends Plugin {
         int id = call.getInt("id", 0);
         String a = call.getString("a", "");
         JSObject o = call.getData();
+        if ("fire".equals(a)) { // decoded here, off the main thread
+            final android.graphics.Bitmap front = png(call.getString("front"));
+            ui(call, (s, now) -> { StageBendy f = s.figures.get(id); if (f != null) f.fire(o, front, now); });
+            return;
+        }
         ui(call, (s, now) -> { StageBendy f = s.figures.get(id); if (f != null) f.act(a, o, now); });
     }
 

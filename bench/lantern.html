@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>lanterns and Light</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }
+body { margin: 0; background: #fff7e8; font-family: Nunito, sans-serif; }
+#st { position: fixed; inset: 0; display: grid; place-items: center; align-content: center; gap: 46px; }
+.cap { font: 900 15px Nunito; letter-spacing: .08em; color: #8a7a5c; text-align: center; margin-bottom: -30px; }
+.chip { display: inline-flex; align-items: center; gap: 10px; padding: 10px 22px 10px 14px; border-radius: 99px; background: #fff; box-shadow: 0 4px 0 #ecdcc0; font: 900 34px Nunito; color: #e08a00; }
+.chip svg { width: 52px; height: 52px; overflow: visible; }
+.lamps.prev { gap: 10px; } .lamps.prev .lamp-art { width: 58px; height: 72px; }
+#dim { position: fixed; inset: 0; background: rgb(12 16 24); opacity: 0; transition: opacity .6s ease-out; pointer-events: none; }
+.sizes { display: flex; gap: 28px; align-items: center; }
+</style>
+<body><div id="st"><div class="cap">LIGHT</div><div class="chip" id="chip"></div>
+<div class="cap">LANTERNS</div><div id="row"></div></div><div id="dim"></div><script type="module">
+await import('/src/ui/learn.css'); const { LIGHT_STAR } = await import('/src/ui/lanternArt.ts');
+const { lampArt } = await import('/src/ui/learnLamps.ts');
+await document.fonts.load('900 16px Nunito');
+const chip = document.getElementById('chip');
+chip.innerHTML = `<svg viewBox="0 0 24 24">${LIGHT_STAR}</svg><span>1,250</span>`;
+const row = document.createElement('span'); row.className = 'lamps prev';
+const items = Array.from({ length: 5 }, () => { const i = document.createElement('i'); i.className = 'lamp'; i.append(lampArt(58)); row.append(i); return i; });
+document.getElementById('row').append(row);
+window.__blow = (k) => { const el = items[k]; el.classList.add('out', 'dimming'); };
+window.__dim = (on) => { document.getElementById('dim').style.opacity = on ? '.16' : '0'; };
+window.__ready = true;
+</script>

@@ -1,65 +1,132 @@
 // A course card's or a Guidebook's data views (ui/courseCards.ts `V`) as kit nodes: the phone's side of `vDom`.
 // Text goes over as it is (never cut: no `ln`); Quran words in KFGQPC (`f: 'q'`), a hadith's Arabic in the interface's
 // Arabic face. Nothing here reads the page.
-import type { V } from '../../ui/courseCards';
+import { lanternFilled } from '../../ui/lanternArt';
+import { isNewWord, type V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
-import { colN, row, txt, type N } from '../nativeUi';
+import { arScale, courseOpts, translit } from '../../data/courseOpts';
+import { artN, colN, row, txt, type N } from '../nativeUi';
+import { cssBox, cssSize, cssText } from '../tokens';
 
 export interface Ink { text: string; muted: string; card: string; line: string }
 export interface TapMaker { on(fn: () => void): string }
 const BLUE = '#ff1cb0f6', BLUE_E = '#ff1899d6', WHITE = '#ffffffff', KICK = '#ffce82ff';
 const a = (c: string, k: number) => `#${Math.round(k * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
-const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 700, lh: Math.round(z * 1.35), ...o });
-/** Arabic as one block: never cut or split here, the Quran in its own font. */
+const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 400, f: 'ui', lh: Math.round(z * 1.5), ...o }); // course screens are in Nunito (--ui-round), as the web
+/** A web class's text (course.css), its colour falling back to `c`. */
+const cx = (s: string, cls: string, within: string[], c: string, o: Partial<N> = {}) => { const k = cssText(cls, within); return txt(s, { ...k, c: k.c ?? c, ...o }); };
+const CL = ['screen learn lp cp', 'cl-screen'];
+/** Arabic as one block: never cut or split here, the Quran in its own font; a hadith's Arabic in the phone's own Arabic
+ *  face (the web's 'Noto Naskh Arabic', the system's Arabic on Android). */
 export const arText = (s: string, quran: boolean, z: number, c: string, o: Partial<N> = {}) =>
-  txt(s, { z, c, wt: quran ? 400 : 500, f: quran ? 'q' : 'ui', lh: Math.round(z * (quran ? 2 : 1.7)), ta: 'c', rtl: true, ...o });
+  txt(s, { z, c, wt: 400, f: quran ? 'q' : 's', lh: Math.round(z * (quran ? 2 : 1.7)), ta: 'c', rtl: true, ...o });
 
 /** `hadith`: Arabic not marked as Quran is a hadith's (the interface's Arabic face). `fold`: which folds are open
  *  (keyed by their place) and how one is opened / closed. */
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null } = {}): N[] {
+  const folds = o.folds ?? { n: 0 };
+  const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
     const key = `${o.at ?? ''}${i}`;
     switch (v.t) {
       case 'box': {
         const quote = v.cls === 'cc-quote', listen = v.cls === 'cc-listen';
-        const kids = viewNodes(v.kids, taps, th, hadith, { ...o, inQuote: quote, at: `${key}.` });
+        const kids = viewNodes(v.kids, taps, th, hadith, { ...o, folds, inQuote: quote, at: `${key}.` });
         if (!v.cls || listen) return colN({ gap: 12, al: listen ? 'c' : 'x', p: listen ? [16, 0, 16, 0] : [0, 0, 0, 0] }, ...kids);
-        return colN({ bg: th.card, r: 18, edge: [3, a(th.text, 0.1)], p: [16, 16, 16, 16], gap: quote ? 6 : 12, al: quote ? 'c' : 'x' }, ...kids);
+        const b = cssBox(v.cls, v.cls === 'gb-item' ? GB : CL);
+        // a class course.css gives no card (the Guidebook's ayah groups) stays a plain column, as on the web
+        const boxN = colN({ gap: quote ? 6 : 12, al: quote ? 'c' : 'x', ...b }, ...kids);
+        return v.cls === 'gb-item' ? colN({ p: [0, 0, 12, 0] }, boxN) : boxN; // the card's margin-bottom
       }
-      case 'kicker': return tx(v.s.toUpperCase(), 13, KICK, { wt: 900, ls: 0.6 });
+      case 'lead': return cx(v.s, 'p:cc-lead', CL, th.text, { ta: 's' });
+      case 'kicker': return cx(v.s.toUpperCase(), 'p:cc-kicker', CL, KICK);
+      case 'coach': return coachN(v.s, o.coach ?? '', th);
+      case 'cast': {
+        const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
+        return row({ gap: 10, al: 'e', k: `cast${v.id}` },
+          colN({ grow: 1, gap: 4 }, tx(v.name.toUpperCase(), 13, '#ffce82ff', { wt: 900, ls: 1 }),
+            colN({ p: [12, 14, 12, 14], r: 16, bd: [2, th.line], bg: th.card, ...b }, txt(v.s, { z: 17, wt: 800, f: 'ui', lh: 23, ...k, c: k.c ?? th.text }))),
+          o.cast ? artN(o.cast, 64, 72, { k: 'castart' }) : null);
+      }
       case 'ar': {
-        const z = v.size === 'huge' ? 72 : v.size === 'big' ? 40 : 24;
-        return arText(v.s, !!v.quran || (!hadith && v.size !== 'huge'), z, th.text);
+        const k = cssText(`span:cc-ar${v.size ? ` cc-ar-${v.size}` : ' cc-ar-block'}`, CL), q = !!v.quran || (!hadith && v.size !== 'huge');
+        const sc = arScale(), z = Math.round((k.z || 24) * sc), lh = k.lh && q ? Math.round(k.lh * sc) : Math.round(z * (q ? 2 : 1.7));
+        const tl = courseOpts().translit ? tx(translit(v.s), 15, th.muted, { ta: 'c' }) : null;
+        if (!v.gl || !o.word) return tl ? colN({ gap: 4, al: 'x' }, arText(v.s, q, z, th.text, { lh }), tl) : arText(v.s, q, z, th.text, { lh });
+        // Tap a word for its meaning (Duolingo's hints): words with a meaning are tappable, new ones lined underneath.
+        const ws = v.s.split(' ');
+        const open = ws.findIndex((_, w) => o.tip === `${key}:${w}`);
+        return colN({ gap: 6, al: 'c' },
+          row({ wrap: true, rtl: true, jc: 'c', gap: Math.round(z * 0.28), al: 's' }, ...ws.map((w, wi) => {
+            const g = v.gl![wi];
+            const word = arText(w, q, z, wi === open ? BLUE_E : th.text, { lh, ta: 'c' });
+            if (!g) return colN({ fit: true }, word);
+            return colN({ fit: true, gap: 0, r: 6, bg: wi === open ? a(BLUE, 0.16) : undefined, tap: taps.on(() => o.word!(`${key}:${wi}`, w)), label: g, k: `w${wi}` },
+              word, isNewWord(w) ? row({ h: 2, r: 1, bg: a(BLUE, 0.55), p: [0, 4, 0, 4] }) : null);
+          })),
+          open >= 0 ? colN({ self: 'c', r: 12, bg: th.text, p: [6, 12, 6, 12], anim: 'pop', k: `tip${open}` },
+            txt(v.gl![open]!, { z: 14, c: th.card, wt: 700, f: /[\u0600-\u06FF]/.test(v.gl![open]!) ? 's' : 'ui', lh: 21, ta: 'c', rtl: /[\u0600-\u06FF]/.test(v.gl![open]!) || undefined })) : null, tl);
       }
-      case 'tr': return tx(v.s, 16, th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir === 'rtl' || undefined, lh: 24 });
-      case 'gloss': return tx(v.s, 18, th.muted, { ta: 'c', wt: 800 });
-      case 'small': return tx(v.s, 13, th.muted, { ta: o.inQuote ? 'c' : 's' });
+      case 'tr': return cx(v.s, v.sm ? 'p:cc-tr cc-tr-sm' : 'p:cc-tr', CL, v.sm ? th.muted : th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
+      case 'gloss': return cx(v.s, 'p:cc-gloss', CL, th.muted, { ta: 'c' });
+      case 'small': return cx(v.s, 'p:cc-ref muted small', CL, th.muted, { ta: o.inQuote ? 'c' : 's' });
       case 'tiles': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
-        ...v.items.map(([w, g]) => colN({ al: 'c', gap: 2, fit: true, p: [0, 4, 0, 4] }, arText(w, true, 26, th.text), g == null ? null : tx(g || '·', 13, th.muted, { ta: 'c' }))));
+        ...v.items.map(([w, g]) => colN({ al: 'c', gap: 2, fit: true, p: [0, 4, 0, 4] }, arText(w, true, 26, th.text, { lh: Math.round(26 * 1.7) }), g == null ? null : cx(g || '·', 'small', [...CL, 'cc-tile'], th.muted, { ta: 'c', w: 110 }))));
       case 'play': return row({ self: 'c', w: 56, h: 56, r: 16, bg: BLUE, edge: [4, BLUE_E], jc: 'c', tap: taps.on(v.play), label: ct('c.play') }, tx('▶', 22, WHITE, { ta: 'c' }));
-      case 'h3': return tx(v.s.toUpperCase(), 14, th.muted, { wt: 800, ls: 0.4 });
-      case 'list': return colN({ gap: 6 }, ...v.items.map((w) => row({ al: 's', gap: 8 }, tx('•', 15, th.muted), tx(w, 15, th.text, { grow: 1, lh: 22 }))));
+      case 'h3': return colN({ p: [20, 0, 8, 0] }, cx(v.s.toUpperCase(), 'h3:gb-h', GB, th.muted));
+      case 'list': return colN({ gap: 8, p: [6, 0, 6, 0] }, ...v.items.map((w) => row({ al: 's', gap: 0 }, colN({ w: 20, al: 'c' }, tx('•', 16, th.text)), tx(w, 16, th.text, { grow: 1 }))));
       case 'words': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
-        ...v.items.map(([w, m, sm]) => colN({ al: 'c', gap: 2, w: 150, bg: a(th.text, 0.05), r: 12, p: [10, 8, 10, 8] },
-          arText(w, !hadith, 26, th.text), m ? tx(m, 13, th.muted, { ta: 'c' }) : null, sm ? tx(sm, 12, th.muted, { ta: 'c', wt: 600 }) : null)));
+        ...v.items.map(([w, m, sm]) => colN({ al: 'c', gap: 2, w: 150, ...cssBox('gb-word', [...GB, 'gb-words']) },
+          arText(w, !hadith, 40, th.text, { lh: 64 }), m ? tx(m, 16, th.text, { ta: 'c' }) : null, sm ? cx(sm, 'small:muted', GB, th.muted, { ta: 'c' }) : null)));
       case 'fold': {
-        const isOpen = !!o.open?.has(key);
-        return colN({ bg: th.card, r: 18, bd: [2, th.line], edge: [3, th.line], p: [14, 16, 14, 16], gap: 12, k: `f${key}` },
-          row({ gap: 8, tap: o.toggle ? taps.on(() => o.toggle!(key)) : undefined, label: v.title },
-            tx(v.title, 17, th.text, { wt: 800, grow: 1 }), tx(isOpen ? '⌃' : '⌄', 18, th.muted)),
-          ...(isOpen ? viewNodes(v.kids, taps, th, hadith, { ...o, at: `${key}.` }) : []));
+        // A Duolingo-style card (course.css .gb-item): its number in the unit's colour, the title, a chevron.
+        const isOpen = !!o.open?.has(key), no = ++folds.n;
+        const fb = cssBox('details:gb-item', GB), sT = cssText('summary:', [...GB, 'details:gb-item']);
+        const nB = cssBox('span:gb-num', [...GB, 'details:gb-item', 'summary:']), nT = cssText('span:gb-num', [...GB, 'details:gb-item', 'summary:']), nZ = cssSize('span:gb-num', [...GB, 'details:gb-item', 'summary:']);
+        const cT = cssText('span:gb-chev', [...GB, 'details:gb-item', 'summary:']);
+        return colN({ p: [0, 0, 12, 0], k: `f${key}` }, colN({ gap: 10, ...fb },
+          row({ gap: 12, al: 'c', tap: o.toggle ? taps.on(() => o.toggle!(key)) : undefined, label: v.title },
+            row({ w: nZ.w || 34, h: nZ.h || 34, jc: 'c', al: 'c', ...nB, r: (nZ.w || 34) / 2 }, txt(String(no), { ...nT, c: nT.c ?? WHITE, ta: 'c' })),
+            txt(v.title, { ...sT, c: sT.c ?? th.text, grow: 1 }), txt(isOpen ? '▲' : '▼', { ...cT, c: cT.c ?? th.muted })),
+          ...(isOpen ? viewNodes(v.kids, taps, th, hadith, { ...o, folds, at: `${key}.` }) : [])));
       }
     }
   });
 }
 
+/** The character beside its speech bubble (course.css .cl-coach): `art` from `coachArt()`. */
+export function coachN(text: string, art: string, th: Ink, z = 19): N {
+  const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
+  return row({ gap: 10, al: 'e' },
+    art ? artN(art, 64, 72, { k: 'coach' }) : null,
+    colN({ grow: 1, p: [12, 14, 12, 14], r: 16, bd: [2, th.line], bg: th.card, ...b }, txt(text, { z, wt: 900, f: 'ui', lh: Math.round(z * 1.35), ...k, c: k.c ?? th.text })));
+}
 /** The Learn lamp (ui/learnLamps.ts lampArt) with its colours written in (learn.css): lit, or cold glass. 24 × 30 box. */
-export function lampInner(lit: boolean): string {
-  const [lb, lc, lw] = lit ? ['#e3a03b', '#b9772a', '#fff0c2'] : ['#c9cfcb', '#a9b0ac', '#e7ebe8'];
-  return (lit ? '<circle cx="12" cy="15" r="11" fill="#ffbf3c" opacity=".28"/>' : '')
-    + `<path fill="${lc}" d="M8 6.5h8l-1.2 3H9.2z"/><path fill="${lc}" d="M10.6 3.2h2.8v3.3h-2.8z"/>`
-    + `<path fill="${lb}" d="M7.6 9.5h8.8c.9 0 1.4.5 1.4 1.4v9.6c0 1.3-1 2.3-2.3 2.3H8.5c-1.3 0-2.3-1-2.3-2.3v-9.6c0-.9.5-1.4 1.4-1.4z"/>`
-    + `<path fill="${lw}" d="M8.8 11.4h6.4v8.8c0 .6-.4 1-1 1h-4.4c-.6 0-1-.4-1-1z"/>`
-    + (lit ? '<path fill="#ff8f1f" d="M12 12.6c1.6 1.8 2.3 3.2 2.3 4.6a2.3 2.3 0 0 1-4.6 0c0-1.4.7-2.8 2.3-4.6z"/><path fill="#fff6cf" d="M12 15.6c.7.8 1 1.4 1 2a1 1 0 0 1-2 0c0-.6.3-1.2 1-2z"/>' : '')
-    + `<path fill="${lc}" d="M6.6 22.8h10.8l1 2.4H5.6z"/><path fill="#fff" opacity=".55" d="M8.6 10.6h1.6v1.2H8.6z"/>`;
+/** Whether the night look shows (a blown-out lantern is drawn darker then). */
+export const dk = (): boolean => { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); };
+export function lampInner(lit: boolean): string { return lanternFilled(lit, !lit && dk()); }
+
+// ---------- the lantern blown out on a mistake (owner 2026-12-05) ----------
+// The lesson's lamp row gives each lamp an id (`lamp0`…); where the kit laid them is kept here, and when the count drops
+// the phone plays the blow-out over the lamp that went out (moments/lampScene.ts), with its soft "fff".
+const lampAt: Record<number, [number, number, number, number]> = {};
+let lampWas = -1;
+/** Keeps where the lamps were laid (the kit's `laid`). */
+export function noteLamps(laid: Record<string, [number, number, number, number]> | null | undefined) {
+  if (!laid) return;
+  for (let k = 0; k < 5; k++) if (laid[`lamp${k}`]) lampAt[k] = laid[`lamp${k}`];
+}
+/** Watches the count while a lesson is open; returns the way to stop. */
+export function watchBlowOut(count: () => number): () => void {
+  lampWas = count();
+  const on = () => {
+    const n = count();
+    if (n < lampWas) {
+      void import('../../ui/sfx').then((m) => m.sfx.puff());
+      for (let k = n; k < lampWas; k++) { const r = lampAt[k]; if (r) void import('../moments/lampScene').then((m) => m.playBlowOut(r, dk())); }
+    }
+    lampWas = n;
+  };
+  window.addEventListener('lamps-changed', on);
+  return () => window.removeEventListener('lamps-changed', on);
 }

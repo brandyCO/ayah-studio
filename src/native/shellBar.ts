@@ -6,13 +6,15 @@
 // what the phone shows, and a tap on the phone's bar clicks the page's button. Whenever anything lies over the bar
 // (a sheet, a dialog, the guide, the player) or the phone cannot draw it, the page's own bar shows again.
 import { ask, call, dpr, listen, stageOn } from './stage';
-import { cutOut, sheet } from './domPicture';
+import { safe } from './nativeUi';
+import { look as theme, css } from './screens/base';
+import { BAR, TAB_COLOR, tabSvg, type TabId } from '../ui/tabArt';
 
 const TOP = 40; // CSS px above the bar for what reaches out of it (Create's raised disc and its glow)
 const HIDE = 'nb-hide';
 
 interface Btn { x: number; y: number; w: number; h: number; hy: number; label: string }
-let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1, freeSince = 0;
+let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1, freeSince = 0, goneSince = 0;
 // Pictures already made, by look (a theme or language switched back, a dot coming and going): the last few kept.
 const made = new Map<string, Awaited<ReturnType<typeof paint>>>();
 let cur: HTMLElement | null = null;
@@ -38,7 +40,7 @@ function clear(n: HTMLElement) {
   // A modal dialog (the onboarding, the hifz goal, any sheet) lies over everything, its footer button included,
   // even while the hit test below would still find the bar (Marwan 2026-12-02: Continue hidden under the bar). Looked
   // at first: a bar put away under it would otherwise stay the phone's, and could come up over the dialog.
-  if (document.querySelector('dialog:modal')) return false;
+  if (document.querySelector('dialog:modal') || document.documentElement.classList.contains('kit-full')) return false;
   if (hiddenNow(n)) return true;
   // Tested where the bar is now; a point still below the screen (the bar sliding in) is nothing to cover.
   for (const b of n.querySelectorAll<HTMLElement>('.tab-btn')) {
@@ -51,48 +53,53 @@ function clear(n: HTMLElement) {
 }
 
 const buttons = (n: HTMLElement) => [...n.querySelectorAll<HTMLElement>('.tab-btn')];
-const SHOWN = ['easy', 'calm', 'lite'];
+const IDS: TabId[] = ['read', 'goals', 'learn', 'ranks', 'me'];
+const meSrc = () => { try { return (JSON.parse(localStorage.getItem('meTabAv') ?? 'null') as { src?: string } | null)?.src ?? ''; } catch { return ''; } };
+const dotOn = (n: HTMLElement) => !!n.querySelector('.tab-btn.goals.has-dot');
+/** What the bar's pictures depend on: theme, light / dark, size, the Goals dot, the Me avatar. */
 const look = (n: HTMLElement) => {
   const d = document.documentElement;
-  return [d.lang, d.dir, d.dataset.theme, SHOWN.filter((c) => d.classList.contains(c)).join(' '), matchMedia('(prefers-color-scheme: dark)').matches,
-    innerWidth, dpr(), n.getBoundingClientRect().height,
-    ...buttons(n).map((b) => [...b.classList].filter((c) => c !== 'hop' && c !== 'on').sort().join(' ') + (b.querySelector('img')?.getAttribute('src')?.length ?? 0) + b.textContent)].join('|');
+  return [d.lang, d.dir, d.dataset.theme, d.classList.contains('easy'), matchMedia('(prefers-color-scheme: dark)').matches,
+    innerWidth, dpr(), safe().b, dotOn(n), meSrc().length].join('|');
 };
 
-/** Three pictures, as the page draws them now: the bar without its buttons, and the buttons all off and all on (with
- *  room above for Create's disc, on a clear background); the phone cuts each button out of them. Each picture waits
- *  for a quiet moment, so the page never stops for long. */
+const pic = (src: string) => new Promise<HTMLImageElement | null>((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+const tabPic = (id: TabId) => pic(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(tabSvg(id, 96))}`);
+
+/** The bar drawn here from its data (owner 2026-12-02, Duolingo-style icons; never a picture of the page): the bar
+ *  itself, and the five drawings all off and all in their outlined box, on a clear background with room above. The
+ *  phone cuts each button out of them and presses / hops them on its own clock. */
 async function paint(n: HTMLElement) {
-  const s = dpr(), nr = n.getBoundingClientRect();
-  const root = { position: 'static', transform: 'none', opacity: '1', visibility: 'visible' } as Partial<CSSStyleDeclaration>;
-  const bare = { ...root, background: 'transparent', borderTopColor: 'transparent', backdropFilter: 'none', boxShadow: 'none' } as Partial<CSSStyleDeclaration>;
-  const list = buttons(n);
-  const was = list.map((b) => b.className);
-  const items: Btn[] = list.map((b) => {
-    const r = b.getBoundingClientRect();
-    // Where taps start, from the picture's top: the button, or Create's raised disc.
-    const disc = b.querySelector('.fab-disc')?.getBoundingClientRect();
-    return { x: r.left - nr.left, y: r.top - nr.top - TOP, w: r.width, h: r.height + TOP, hy: disc ? Math.max(0, disc.top - r.top + TOP) : TOP, label: b.textContent ?? '' };
-  });
-  n.classList.add('nb-paint'); // no transitions: each state is read at its end, not on its way there
-  const all = (v: boolean) => { list.forEach((b) => { b.classList.remove('hop'); b.classList.toggle('on', v); }); };
-  let off = '', on = '', bg = '';
-  try {
-    const hb = nr.height + TOP;
-    const sh = await sheet([
-      { el: n, w: nr.width, h: hb, top: TOP, root: bare, before: () => all(false) },
-      { el: n, w: nr.width, h: hb, top: TOP, root: bare, before: () => all(true) },
-      { el: n, w: nr.width, h: nr.height, root, before: () => { list.forEach((b, j) => { b.className = was[j]; b.style.visibility = 'hidden'; }); } },
-    ], s);
-    off = cutOut(sh, sh.at[0], nr.width, hb, s).split(',')[1];
-    on = cutOut(sh, sh.at[1], nr.width, hb, s).split(',')[1];
-    bg = cutOut(sh, sh.at[2], nr.width, nr.height, s).split(',')[1];
-  } finally {
-    list.forEach((b, j) => { b.className = was[j]; b.style.visibility = ''; });
-    n.classList.remove('nb-paint');
-  }
-  // Where it rests (the mushaf's bar may be slid away right now).
-  return { items, bg, off, on, top: TOP, w: nr.width, h: nr.height, y: innerHeight - nr.height };
+  const s = dpr(), W = innerWidth, H = BAR.row + 2 + safe().b, L = theme();
+  const easy = document.documentElement.classList.contains('easy');
+  const bw = Math.min(BAR.max, (W - 2 * BAR.pad) / IDS.length), x0 = (W - bw * IDS.length) / 2;
+  const items: Btn[] = IDS.map((id, i) => ({ x: x0 + i * bw, y: -TOP, w: bw, h: BAR.row + 2 + TOP, hy: TOP, label: id }));
+  const [arts, av] = await Promise.all([Promise.all(IDS.map(tabPic)), meSrc() ? pic(meSrc()) : Promise.resolve(null)]);
+  const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d')!; g.scale(s, s); return [c, g] as const; };
+  const icon = easy ? BAR.icon + 4 : BAR.icon;
+  const buttons = (on: boolean) => {
+    const [c, g] = canvas(W, H + TOP);
+    IDS.forEach((id, i) => {
+      const cx = x0 + i * bw + bw / 2, cy = TOP + 2 + BAR.row / 2;
+      if (on) {
+        const col = css(`#ff${TAB_COLOR[id].slice(1)}`), w = BAR.boxW, h = BAR.boxH, l = cx - w / 2, t = cy - h / 2;
+        g.beginPath(); g.roundRect(l + BAR.line / 2, t + BAR.line / 2, w - BAR.line, h - BAR.line, BAR.boxR);
+        g.fillStyle = css(`#21${TAB_COLOR[id].slice(1)}`); g.fill();
+        g.lineWidth = BAR.line; g.strokeStyle = col; g.stroke();
+      }
+      if (id === 'me' && av) {
+        const r = icon / 2 + 3;
+        g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip();
+        g.drawImage(av, cx - r, cy - r, r * 2, r * 2); g.restore();
+      } else if (arts[i]) g.drawImage(arts[i]!, cx - icon / 2, cy - icon / 2, icon, icon);
+      if (id === 'goals' && dotOn(n)) { g.beginPath(); g.arc(cx + 15, cy - 14, 4.5, 0, Math.PI * 2); g.fillStyle = '#ff4b4b'; g.fill(); g.lineWidth = 2; g.strokeStyle = css(L.card); g.stroke(); }
+    });
+    return c.toDataURL('image/png').split(',')[1];
+  };
+  const [bc, bg] = canvas(W, H);
+  bg.fillStyle = css(L.card); bg.fillRect(0, 0, W, H);
+  bg.fillStyle = css(L.line); bg.fillRect(0, 0, W, 2);
+  return { items, bg: bc.toDataURL('image/png').split(',')[1], off: buttons(false), on: buttons(true), top: TOP, w: W, h: H, y: innerHeight - H };
 }
 
 function show(on: boolean) {
@@ -103,6 +110,15 @@ function show(on: boolean) {
 async function sync() {
   if (busy) return;
   const n = visibleBar();
+  // No bar at all for a moment while a route builds its screen (the course picker, Topics: Marwan 2026-12-05, "the
+  // nav disappears and then reappears"): the next screen's bar is usually a few ticks away, so the phone's stays up
+  // ~0.2 s first. A dialog or the mushaf putting its bar away still takes it down at once.
+  if (!n && live && !document.querySelector('dialog:modal')) {
+    const now = performance.now();
+    if (!goneSince) { goneSince = now; setTimeout(queue, 220); return; }
+    if (now - goneSince < 200) return;
+  }
+  goneSince = 0;
   if (!n || !clear(n)) {
     freeSince = 0;
     if (live) { live = false; call('barOff', {}); }
@@ -159,11 +175,24 @@ function stop() {
   live = false; call('barOff', {}); show(false);
 }
 
+/** Where the phone draws a tab's button (its outlined box), in window CSS px, while the phone's bar is up; the guide
+ *  lights it there (the page's own bar is see-through then). */
+export function tabRect(id: string): { x: number; y: number; w: number; h: number } | null {
+  const i = IDS.indexOf(id as TabId);
+  if (!live || i < 0) return null;
+  const W = innerWidth, H = BAR.row + 2 + safe().b;
+  const bw = Math.min(BAR.max, (W - 2 * BAR.pad) / IDS.length), x0 = (W - bw * IDS.length) / 2;
+  const k = document.documentElement.dir === 'rtl' ? IDS.length - 1 - i : i;
+  const cx = x0 + k * bw + bw / 2, cy = innerHeight - H + 2 + BAR.row / 2;
+  return { x: cx - BAR.boxW / 2, y: cy - BAR.boxH / 2, w: BAR.boxW, h: BAR.boxH };
+}
+
 /** Starts the native bar where the phone can draw it (stage.ts `stageOn()`). */
 /** Paints again (the bench's check of the cost). */
 export function repaintShellBar() { made.clear(); sig = ''; queue(); }
 
 export function startShellBar() {
+  window.addEventListener('kit-full', () => queue());
   if (mo || !stageOn()) return;
   listen('barTap', (e) => {
     const n = visibleBar();
@@ -186,3 +215,5 @@ export function startShellBar() {
   tick = window.setInterval(queue, 500);
   queue();
 }
+/** The bench's look at the pictures (bench only). */
+export const paintForBench = (n: HTMLElement) => paint(n);

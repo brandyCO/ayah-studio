@@ -42,7 +42,9 @@ export function keepListened(url: string, tag?: string) {
   if (tag) TAGS.set(url, tag);
   if (typeof caches === 'undefined' || !url.startsWith('http') || read()[url] || queue.includes(url)) return;
   queue.push(url);
-  if (!running) void run();
+  // Kept only after the recitation is under way: a second download at the start would share the connection with the
+  // stream and hold the first ayah back on a slow network.
+  if (!running) { running = true; window.setTimeout(() => void run(), 15000); }
 }
 
 async function run() {
@@ -57,13 +59,16 @@ async function run() {
         if (!res.ok) continue;
         // mp3quran sends a surah a reciter lacks from another reciter's folder: never keep that.
         if (!url.includes('archive.org/') && res.url && res.url.slice(0, res.url.lastIndexOf('/')) !== url.slice(0, url.lastIndexOf('/'))) continue;
-        const blob = await res.blob();
-        if (blob.size < 1000) continue;
+        // Written straight to storage as it arrives: a long surah held whole in memory (~100 MB) got the app closed
+        // by Android once it was left.
+        const len = Number(res.headers.get('Content-Length')) || 0;
+        if (!res.body || (len && len < 1000)) continue;
         const cache = await caches.open(LISTEN_CACHE);
-        await cache.put(url, new Response(blob, { headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(blob.size) } }));
+        await cache.put(url, new Response(res.body, { headers: { 'Content-Type': 'audio/mpeg', ...(len ? { 'Content-Length': String(len) } : {}) } }));
+        const size = len || (await (await cache.match(url))?.blob())?.size || 0;
         const ix = read();
         const tag = TAGS.get(url);
-        ix[url] = tag ? [blob.size, Date.now(), tag] : [blob.size, Date.now()];
+        ix[url] = tag ? [size, Date.now(), tag] : [size, Date.now()];
         write(ix);
         await trim(cache);
       } catch { /* offline, storage full or refused: tried again the next time it plays */ }

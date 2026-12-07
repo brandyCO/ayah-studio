@@ -6,6 +6,7 @@ import { addDhikr, todayRec } from '../data/journey';
 import { DHIKR, goals, type DhikrId } from '../data/goals';
 import { t, type Key } from '../i18n';
 import { h } from './dom';
+import { kitOn } from '../native';
 import { icon } from './icons';
 import { picOn, setPicOn, tasbihPicture } from './tasbihPicture';
 
@@ -13,6 +14,7 @@ const R = 104;
 const C = 2 * Math.PI * R;
 
 export function openTasbih(start: DhikrId = 'subhan') {
+  if (kitOn()) { void import('../native/screens/tasbih').then((m) => m.openTasbihNative(start)); return; }
   let id: DhikrId = start;
   const target = () => goals().dhikr[id] || 33;
   const count = () => todayRec().dk?.[id] ?? 0;

@@ -99,6 +99,22 @@ function shared(a: string[], b: string[]): boolean[] {
 const marked = (ws: string[], same: boolean[]) => h('p', { class: 'ts-ayah', lang: 'ar', dir: 'rtl' },
   ...ws.flatMap((w, i) => [same[i] ? w : h('mark', { class: 'ts-diff' }, w), ' ']));
 
+/** The same pairs as data (the phone's own sheet): each ayah of the range beside each of its similar ayat, the words
+ *  they share marked `true`. */
+export async function similarPairs(s: number, a: number, b: number): Promise<{ here: { ref: string; ws: string[]; same: boolean[] }; there: { ref: string; ws: string[]; same: boolean[] } }[]> {
+  const [list, meta, mine] = await Promise.all([similarIn(s, a, b), loadMeta(), surahText(s)]);
+  const out = [];
+  for (const [x, others] of list) {
+    const ws = displayWords(mine[x - 1]);
+    for (const o of others) {
+      const [s2, a2] = o.split(':').map(Number);
+      const ws2 = displayWords((await surahText(s2))[a2 - 1]);
+      out.push({ here: { ref: uiRef(meta[s - 1], x), ws, same: shared(ws, ws2) }, there: { ref: `${surahName(meta[s2 - 1])} · ${o}`, ws: ws2, same: shared(ws2, ws) } });
+    }
+  }
+  return out;
+}
+
 /** A sheet: each ayah of the range with its similar ayat, the differing words marked. */
 export async function similarSheet(s: number, a: number, b: number, opts?: { done: string; onDone: () => void }) {
   const list = await similarIn(s, a, b);

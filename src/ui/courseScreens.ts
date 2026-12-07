@@ -8,7 +8,7 @@ import { ct } from '../i18n/course';
 import { lt } from '../i18n/learn';
 import { csheet, vDom } from './courseCards';
 import { guideView } from './courseGuide';
-import { goLesson, topicRows } from './courseModel';
+import { HUES, goLesson, topicRows } from './courseModel';
 import { unitTitle } from './courseRun';
 import { h, haptic } from './dom';
 import { icon } from './icons';
@@ -30,8 +30,11 @@ export async function showCourseGuide(root: HTMLElement, c: Kind, unit: string):
   let i = 0, at: { u: (typeof map)['levels'][number]['units'][number]; i: number } | null = null;
   for (const l of map.levels) for (const u of l.units) { if (u.id === unit) at = { u, i }; i++; }
   const title = at ? unitTitle(at.u, at.i) : '';
+  if (at) root.classList.add(`hue-${HUES[at.i % HUES.length]}`); // the unit's colour, as its banner on the path
   const body = h('div', { class: 'cp-guidebook', 'aria-busy': 'true' });
-  root.append(top(`${ct('c.guidebook')}${title ? ` · ${title}` : ''}`), h('main', { class: 'cp-screen-body' }, body));
+  const lv = at ? map.levels.findIndex((l) => l.units.includes(at!.u)) : -1;
+  const hero = at ? h('div', { class: 'gb-hero' }, h('span', { class: 'gb-hero-k' }, `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: at.i + 1 })}`), h('h2', { class: 'gb-hero-t' }, title)) : '';
+  root.append(top(ct('c.guidebook')), h('main', { class: 'cp-screen-body' }, hero, body));
   body.replaceChildren(at ? vDom(await guideView(c, map, at.u)) : h('p', { class: 'muted' }, ct('c.offline')));
   body.removeAttribute('aria-busy');
   return () => {};
@@ -43,16 +46,19 @@ export async function showCourseTopics(root: HTMLElement, c: Kind): Promise<() =
   root.classList.add('learn', 'lp', 'cp', 'cp-topics-screen');
   const { rows } = await topicRows(c);
   const out: HTMLElement[] = [];
+  let n = 0;
   for (const r of rows) {
-    if (r.head) out.push(h('h3', { class: 'gb-h' }, r.head));
-    out.push(h('button', { class: `cp-topic${r.done > UNIT_ROUNDS ? ' done' : r.done ? ' on' : ''}${r.open ? '' : ' locked'}`, type: 'button', 'data-q': r.title.toLowerCase(),
+    const hue = `hue-${HUES[r.lv % HUES.length]}`;
+    if (r.head) out.push(h('h3', { class: `cp-lv ${hue}` }, r.head));
+    n++;
+    out.push(h('button', { class: `cp-topic ${hue}${r.done > UNIT_ROUNDS ? ' done' : r.done ? ' on' : ''}${r.open ? '' : ' locked'}`, type: 'button', 'data-q': r.title.toLowerCase(),
       onclick: () => {
         if (r.open) return goLesson(c, r.u, Math.min(r.done, UNIT_ROUNDS));
         haptic();
         const d = csheet('cp-jump-sheet', ct('c.jump'), h('p', {}, ct('c.unlockSub')),
           h('button', { class: 'cl-btn', type: 'button', onclick: () => { d.close(); goLesson(c, r.u, 'unlock'); } }, ct('c.jumpGo')));
       } },
-    h('span', { class: 'cp-topic-t' }, r.title), h('span', { class: 'cp-topic-n' }, r.mark)));
+    h('span', { class: 'cp-topic-b', 'aria-hidden': 'true' }, r.done > UNIT_ROUNDS ? '✓' : String(n)), h('span', { class: 'cp-topic-t' }, r.title), h('span', { class: 'cp-topic-n' }, r.mark)));
   }
   const box = h('div', { class: 'cp-topic-list' }, ...out);
   const q = h('input', { class: 'cp-topic-q', type: 'search', placeholder: '🔍', 'aria-label': ct('c.topics') }) as HTMLInputElement;

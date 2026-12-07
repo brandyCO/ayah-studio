@@ -35,6 +35,7 @@ public class MomentPlugin extends Plugin {
     private final ExecutorService read = Executors.newSingleThreadExecutor();
     private MomentView view;
     private View hiddenBar; private int barWas;
+    private View stage; private float stageZ;
 
     private final MomentView.Events events = new MomentView.Events() {
         @Override public void ev(int id, String n, int c, float x, float y) {
@@ -64,18 +65,15 @@ public class MomentPlugin extends Plugin {
             // Over everything of the page (a native screen too), under the stage (order() keeps it there).
             parent.addView(view, place(w));
         } else {
-            // Update the params the parent made (a CoordinatorLayout's own kind): plain margin params set here crash its measure.
-            ViewGroup.LayoutParams lp = view.getLayoutParams();
-            ViewGroup.MarginLayoutParams p = place(w);
-            if (lp == null) { view.setLayoutParams(p); }
-            else {
-                lp.width = p.width; lp.height = p.height;
-                if (lp instanceof ViewGroup.MarginLayoutParams) {
-                    ((ViewGroup.MarginLayoutParams) lp).leftMargin = p.leftMargin;
-                    ((ViewGroup.MarginLayoutParams) lp).topMargin = p.topMargin;
-                }
-                view.setLayoutParams(lp);
-            }
+            // Already there: its params are the parent's own kind (a CoordinatorLayout's once added); plain margin params set
+            // on it directly crashed the next measure (ClassCastException, Marwan 2026-12-06 on sign-in and Listen).
+            ViewGroup.LayoutParams cur = view.getLayoutParams();
+            ViewGroup.MarginLayoutParams want = place(w);
+            if (cur instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams m = (ViewGroup.MarginLayoutParams) cur;
+                m.width = want.width; m.height = want.height; m.leftMargin = want.leftMargin; m.topMargin = want.topMargin;
+                view.setLayoutParams(m);
+            } else { parent.removeView(view); parent.addView(view, want); }
         }
         order(parent);
         return view;
@@ -94,6 +92,9 @@ public class MomentPlugin extends Plugin {
             if (c instanceof StageView && stage < 0) stage = i;
             if (c instanceof ShellBar && hiddenBar == null && c.getVisibility() == View.VISIBLE) { hiddenBar = c; barWas = c.getVisibility(); c.setVisibility(View.INVISIBLE); }
         }
+        // Kit sheets and cards are raised (Z 2): the moment, and the stage with its characters, above them while it plays.
+        view.setZ(60);
+        if (stage >= 0 && this.stage == null) { this.stage = parent.getChildAt(stage); stageZ = this.stage.getZ(); this.stage.setZ(61); }
         // Right under the stage: anything else between us (a native screen added later) goes under the moment.
         if (stage >= 0 && me != stage - 1) {
             parent.removeView(view);
@@ -111,6 +112,7 @@ public class MomentPlugin extends Plugin {
         if (view != null && view.scenes.isEmpty()) {
             if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
             if (hiddenBar != null) { hiddenBar.setVisibility(barWas); hiddenBar = null; }
+            if (stage != null) { stage.setZ(stageZ); stage = null; }
         }
     }
 

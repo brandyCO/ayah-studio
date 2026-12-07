@@ -7,13 +7,14 @@
 // characters' feelings.
 import { sfx } from '../../ui/sfx';
 import { holdPage, momentLight } from '../../ui/juice';
-import { rewardPalette, rgba } from '../../ui/theme';
+import { rewardPalette, rgba, themeById, themeId } from '../../ui/theme';
 import { drawFire, themeFire } from '../../ui/flatFire';
+import { APEX, heat as heatAt, pose } from '../../ui/powerUp';
 import { dir } from '../../i18n';
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
-import { FONT, mixHex, round, text, type Txt } from './draw';
+import { FONT, cText, cssBox, cssCol, cssText, measure, mixHex, round, tCol, text, type Txt } from './draw';
 
 export interface PowerMoment {
   days: number;
@@ -43,9 +44,12 @@ async function run(c: PowerMoment): Promise<boolean> {
   const W = innerWidth, H = innerHeight, rtl = dir() === 'rtl';
   const P = rewardPalette();
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-  const bgCol = dark ? `hsl(${P.hue} 35% 4%)` : '#ffffff';
-  const softCol = dark ? '#aab3b0' : '#777777';
-  const accent = mixHex(P.n1, P.deep2, 0.45);
+  // streakFire.css itself (tokens.ts): the page, the kicker, the count, the label, the level, the line and Continue
+  const IN = [`cel go sf sf-l${lvl}`];
+  const bgCol = cssCol(cssBox('cel go sf').bg, dark ? `hsl(${P.hue} 35% 4%)` : '#ffffff');
+  const tKi = cssText('sf-kick', IN), tNum = cssText('sf-num', IN), tN = cssText('sf-n', [...IN, 'sf-num']), tLa = cssText('sf-label', IN);
+  const tLv = cssText('sf-level', IN), tSu = cssText('sf-sub', IN);
+  const accent = tCol(tN, mixHex(P.n1, P.deep2, 0.45));
   const FIRE = themeFire();
   const pics: number[] = [];
   const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null) => { const i = want(key, make); pics.push(i); return i; };
@@ -55,25 +59,63 @@ async function run(c: PowerMoment): Promise<boolean> {
   // level, the line, Continue)
   let y = Math.max(H * 0.05, 24);
   const lampW = c.friend?.lamp ? 22 : 0;
-  const kickT = text(c.words.kick.toUpperCase(), `900 12px ${FONT}`, accent, W - 32 - lampW - 4, 0.18, rtl);
+  const kickT = cText(c.words.kick.toUpperCase(), tKi, dark ? mixHex(P.n3, '#ffffff', 0.2) : P.deep2, W - 32 - lampW - 4, rtl);
   const kickY = y; y += kickT.h + 4;
   const sw = Math.min(W - 32, 520), sh = Math.min(H * 0.5, 440);
   const stageX = (W - sw) / 2, stageY = y; y += sh;
   const figH = sh * 0.54, figW = figH * 200 / 262, foot = stageY + sh * 0.92;
   const duo = !!c.friend;
   const spotsX = duo ? [stageX + sw * 0.3, stageX + sw * 0.7] : [W / 2];
-  const fs = Math.max(92, Math.min(156, W * 0.3));
-  const oldT = text(String(Math.max(0, days - 1)), `900 ${fs}px ${FONT}`, accent, W, -0.02, false);
-  const newT = text(String(days), `900 ${fs}px ${FONT}`, accent, W, -0.02, false);
-  const numH = fs * 0.95, numY = y; y += numH;
-  const labelT = text(c.words.label.toLowerCase(), `900 22px ${FONT}`, softCol, W - 32, 0.04, rtl);
+  const fs = tNum.z || Math.max(92, Math.min(156, W * 0.3));
+  // The count, Duolingo-bold: the fire's own gradient (gold into the flame's colour), a deep 3D edge under it and a
+  // thin outline of the same, drawn from the palette (no CSS needed on the phone).
+  const numFont = `900 ${fs}px ${FONT}`, edgeC = mixHex(P.deep2, '#000000', 0.35);
+  const bigNum = (n: string): Txt => {
+    measure.font = numFont;
+    const tw = measure.measureText(n).width, ed = Math.round(fs * 0.07), pad = Math.ceil(fs * 0.08);
+    const w = Math.ceil(tw + pad * 2), h = Math.ceil(fs * 1.12 + ed + pad);
+    return { key: `pw-num|${n}|${fs}|${P.n3}${P.n2}${edgeC}`, w, h, draw: (sc) => drawCanvas(w, h, sc, (g) => {
+      g.font = numFont; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
+      const bx = w / 2, by = pad + fs * 0.92;
+      g.fillStyle = edgeC; g.strokeStyle = edgeC; g.lineWidth = fs * 0.09;
+      g.strokeText(n, bx, by + ed); g.fillText(n, bx, by + ed);
+      g.strokeText(n, bx, by);
+      const gr = g.createLinearGradient(0, by - fs * 0.75, 0, by);
+      gr.addColorStop(0, mixHex(P.n3, '#ffffff', 0.35)); gr.addColorStop(0.55, P.n3); gr.addColorStop(1, P.n2);
+      g.fillStyle = gr; g.fillText(n, bx, by);
+      // a soft shine across the top
+      g.save(); g.globalCompositeOperation = 'source-atop';
+      const sh2 = g.createLinearGradient(0, by - fs * 0.78, 0, by - fs * 0.45);
+      sh2.addColorStop(0, 'rgba(255,255,255,.55)'); sh2.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = sh2; g.fillRect(0, 0, w, by - fs * 0.45); g.restore();
+    }) };
+  };
+  const oldT = bigNum(String(Math.max(0, days - 1)));
+  const newT = bigNum(String(days));
+  const numH = newT.h, numY = y; y += numH;
+  const ink = dark ? '#ffffff' : '#3c3c3c';
+  const labelT = text(c.words.label.toLowerCase(), `900 ${Math.round(Math.max(22, (tLa.z || 24) * 1.08))}px ${FONT}`, ink, W - 32, 0, rtl);
   const labelY = y; y += labelT.h;
-  const levelT = c.words.level ? text(c.words.level, `900 15px ${FONT}`, accent, W - 32, 0, rtl) : null;
+  const levelT = c.words.level ? text(c.words.level, `800 ${Math.round(tLv.z || 18)}px ${FONT}`, dark ? mixHex(P.n3, '#ffffff', 0.2) : P.deep2, W - 32, 0, rtl) : null;
   const levelY = y + 4 + 8; if (levelT) y = levelY + levelT.h;
-  const subT = text(c.words.sub, `400 13px ${FONT}`, softCol, Math.min(320, W - 32), 0, rtl);
+  const subT = text(c.words.sub, `700 ${Math.round(tSu.z || 15)}px ${FONT}`, dark ? 'rgba(255,255,255,.72)' : '#6b6b6b', Math.min(320, W - 32), 0, rtl);
   const subY = y + 4; y = subY + subT.h;
-  const okT = text(c.words.ok.toUpperCase(), `900 15px ${FONT}`, '#ffffff', W - 80, 0.06, rtl);
-  const okW = Math.max(180, okT.w + 44), okH = okT.h + 24;
+  // Continue: a chunky Duolingo button drawn from the palette (the theme's fill, a darker edge it sits on, a top
+  // shine), so it never depends on a stylesheet the phone may not have.
+  const okT = text(c.words.ok.toUpperCase(), `900 17px ${FONT}`, '#ffffff', W - 80, 0.06, rtl);
+  const okW = Math.min(W - 36, 420), okH = 54, okEdge = 5;
+  const okFill = themeById(themeId()).fill;
+  const ok = { key: `pw-ok|${okW}|${okFill.join('')}|${P.deep2}`, draw: (sc: number) => drawCanvas(okW + 40, okH + 40, sc, (g) => {
+    const x = 20, y0 = 20, r = 16;
+    g.save(); g.shadowColor = rgba(okFill[okFill.length - 1], 0.45); g.shadowBlur = 18; g.shadowOffsetY = 6;
+    g.fillStyle = mixHex(P.deep2, '#000000', 0.3); round(g, x, y0 + okEdge, okW, okH - okEdge, r); g.fill(); g.restore();
+    const gr = g.createLinearGradient(x, 0, x + okW, 0);
+    okFill.forEach((cc, i) => gr.addColorStop(okFill.length > 1 ? i / (okFill.length - 1) : 0, cc));
+    g.fillStyle = gr; round(g, x, y0, okW, okH - okEdge, r); g.fill();
+    const sh3 = g.createLinearGradient(0, y0, 0, y0 + (okH - okEdge) * 0.5);
+    sh3.addColorStop(0, 'rgba(255,255,255,.28)'); sh3.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = sh3; round(g, x + 6, y0 + 4, okW - 12, (okH - okEdge) * 0.45, r - 6); g.fill();
+  }) };
   const okR = { x: (W - okW) / 2, y: Math.min(y + 4 + 14, H - 24 - okH), w: okW, h: okH };
   const numCx = W / 2, numCy = numY + numH / 2;
 
@@ -82,11 +124,19 @@ async function run(c: PowerMoment): Promise<boolean> {
   s.layer({ k: 1, c: argb(bgCol), x: 0, y: 0, w: W, h: H });
   const shake = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: W, h: H });
   const heat = s.layer({ k: 3, st: [[0, argb('#ffaa28', 0.28)], [0.72, argb('#ffaa28', 0)]], cx: 0.5, cy: 0.4, rx: 0.5, ry: 0.36, x: 0, y: 0, w: W, h: H, p: shake, op: 0.09 });
-  // The flame each character stands in: the streak flame's resting shape, about 1.45 × the character's height.
-  const k = (figH * 1.45) / 170;
-  const fw = 66 * k * 3.2, fhh = 170 * k * 1.25;
-  const flameP = pic(`pw-fire|${Object.values(FIRE).join('')}|${Math.round(fw)}|${SC}`, () => drawCanvas(fw, fhh, SC, (g) => {
-    drawFire(g, fw / 2, fhh - 4, { w: 66 * k, h: 170 * k, lean: 9 * k, bump: 52 * k, sq: 1 }, FIRE, 0);
+  // The flame each character stands in, as flatFire.ts's staticFlame draws it: R = 0.6 × the figure's width, as
+  // tall as 1.18 × its height, its base just under the feet; drops pinch off the tip (ff-drops in streakFire.css).
+  const R = figW * 0.6, FS = { w: R, h: figH * 1.18, lean: figW * 0.06, bump: figH * 0.42, sq: 1 };
+  const fw = figW * 1.6, fhh = FS.h + 30 + R * 0.5, baseDy = figW * 0.06, fax = figW * 0.8, fay = FS.h + 30;
+  const flameP = pic(`pw-fire|${Object.values(FIRE).join('')}|${Math.round(fw)}|${Math.round(fhh)}|${SC}`, () => drawCanvas(fw, fhh, SC, (g) => {
+    g.lineJoin = 'round';
+    drawFire(g, fax, fay, FS, FIRE, 0);
+  }));
+  // Embers: a white-hot core in the flame's own colours with a soft glow (never a flat dot).
+  const dropP = pic(`pw-ember|${FIRE.top}${FIRE.rim}|${SC}`, () => drawCanvas(24, 24, SC, (g) => {
+    const gr = g.createRadialGradient(12, 12, 0, 12, 12, 12);
+    gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.28, mixHex(FIRE.rim, '#ffffff', 0.4)); gr.addColorStop(0.55, rgba(FIRE.top, 0.55)); gr.addColorStop(1, rgba(FIRE.top, 0));
+    g.fillStyle = gr; g.fillRect(0, 0, 24, 24);
   }));
   const ringW = figW * 0.6;
   const ringP = pic(`pw-ring|${P.n3}|${Math.round(ringW)}|${SC}`, () => drawCanvas(ringW, ringW, SC, (g) => {
@@ -95,9 +145,18 @@ async function run(c: PowerMoment): Promise<boolean> {
   }));
   const spots = spotsX.map((cx) => {
     const shadow = s.layer({ k: 3, st: [[0, argb('#5a2800', 0.3)], [1, argb('#5a2800', 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: cx - figW * 0.38, y: foot - figH * 0.06, w: figW * 0.76, h: figH * 0.09, p: shake });
-    const flame = s.layer({ i: flameP, x: cx - fw / 2, y: foot + figH * 0.04 - fhh, w: fw, h: fhh, ox: 0.5, oy: 1, p: shake, op: 0 });
+    const baseY = foot + baseDy;
+    const glow = s.layer({ k: 3, st: [[0, argb(FIRE.top, 0.55)], [0.45, argb(FIRE.inTop, 0.22)], [1, argb(FIRE.inTop, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5,
+      x: cx - fw * 0.75, y: baseY - fay - fhh * 0.15, w: fw * 1.5, h: fhh * 1.3, p: shake, op: 0 });
+    const flame = s.layer({ i: flameP, x: cx - fax, y: baseY - fay, w: fw, h: fhh, ox: fax / fw, oy: fay / fhh, p: shake, op: 0 });
+    const drops = Array.from({ length: 9 }, (_, i) => {
+      const u = (i / 8 - 0.5) * 1.5, r = figW * (0.14 + ((i * 7) % 5) * 0.02);
+      const dx = fax + u * figW * 0.45, dy = baseY - figH * (0.78 + 0.42 * (1 - Math.abs(u))) - (baseY - fay);
+      return { l: s.layer({ i: dropP, x: dx - r / 2, y: dy - r / 2, w: r, h: r, p: flame }), dx: ((i * 37) % 11) - 5, rise: -90 - ((i * 53) % 60),
+        d: (0.5 + ((i * 29) % 7) * 0.05) * 1000 };
+    });
     const rings = [0, 1].map(() => s.layer({ i: ringP, x: cx - ringW / 2, y: foot + figH * 0.02 - ringW / 2, w: ringW, h: ringW, p: shake, op: 0 }));
-    return { cx, shadow, flame, rings };
+    return { cx, shadow, glow, flame, rings, drops };
   });
   // The words.
   const kickX = (W - kickT.w - (lampW ? lampW + 4 : 0)) / 2;
@@ -112,13 +171,8 @@ async function run(c: PowerMoment): Promise<boolean> {
   const levelL = levelT ? s.layer({ i: tpic(levelT), x: (W - levelT.w) / 2, y: levelY, w: levelT.w, h: levelT.h, p: shake, op: 0 }) : -1;
   const subL = s.layer({ i: tpic(subT), x: (W - subT.w) / 2, y: subY, w: subT.w, h: subT.h, p: shake, op: 0 });
   // Continue (cel.css .cel-ok: the theme's deep gradient, its glow).
-  const okL = s.layer({ i: pic(`pw-ok|${Math.round(okW)}|${P.deep}|${SC}`, () => drawCanvas(okW + 40, okH + 40, SC, (gx) => {
-    gx.shadowColor = rgba(P.n3, 0.6); gx.shadowBlur = 22 * SC; gx.shadowOffsetY = 8 * SC;
-    round(gx, 20, 20, okW, okH, okH / 2);
-    const gr = gx.createLinearGradient(20, 0, 20 + okW, okH);
-    gr.addColorStop(0, P.deep); gr.addColorStop(1, P.deep2); gx.fillStyle = gr; gx.fill();
-  })), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, p: shake, op: 0 });
-  s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
+  const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, p: shake, op: 0 });
+  s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okEdge - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
   const flash = s.layer({ k: 1, c: '#ffffffff', x: 0, y: 0, w: W, h: H, op: 0 });
 
   const okBtn = s.region([okR.x - 4, okR.y - 4, okW + 8, okH + 8], [], 'ok', false, true);
@@ -132,27 +186,35 @@ async function run(c: PowerMoment): Promise<boolean> {
     s.anim(shake, kf, { d: ms, easing: 'linear' });
   };
   const rise = (l: number, dl: number, dy = 10, d = 400) => { if (l >= 0) s.anim(l, [{ opacity: 0, transform: `translateY(${dy}px)` }, { opacity: 1, transform: 'none' }], { d, dl, easing: 'cubic-bezier(.2, 1.4, .4, 1)', fill: 'backwards' }); };
-  const burnOn = (fl: number) => {
-    s.anim(fl, [{ scale: '1 1' }, { scale: '.97 1.05' }, { scale: '1.02 .97' }, { scale: '.98 1.03' }, { scale: '1 1' }], { d: 1300, it: 0, easing: 'ease-in-out' });
-    s.anim(fl, [{ rotate: '0deg' }, { rotate: '2deg' }, { rotate: '-1.5deg' }, { rotate: '0deg' }], { d: 2300, it: 0, easing: 'ease-in-out' });
-  };
   const peak = 0.85 + lvl * 0.06;
+  const fk = (t: number, d: number) => {
+    const hg = Math.min(1.25, heatAt(t - d, lvl)), lift = pose(t, d).y * sh;
+    const fl = 1 + 0.04 * Math.sin(t / 1000 * 5.2) + 0.02 * Math.sin(t / 1000 * 13);
+    const sk = Math.atan((Math.sin(t / 1000 * 2.1) * figW * 0.05) / FS.h);
+    return { opacity: hg < 0.3 ? 0 : 1, transform: `translate(0px, ${lift.toFixed(1)}px) skewX(${sk.toFixed(4)}rad) scale(${Math.min(1, 0.55 + hg * 0.45).toFixed(3)}, ${(Math.min(1.15, hg) * fl).toFixed(3)})` };
+  };
+  const run = (a: number, b: number, d: number) => { const kf: Keyframe[] = []; for (let t = a; t <= b + 0.5; t += 1000 / 30) kf.push(fk(t, d)); return kf; };
+  const lp = 1300 * 4;
+  const burnLoop = (fl: number, d: number) => { const kf = run(B.done + d, B.done + d + lp, d); kf[kf.length - 1] = kf[0]; s.anim(fl, kf, { d: lp, it: 0, easing: 'linear' }); };
 
   s.cue('in', () => {
     s.tap(250, skipR, true);
-    for (const [n, at] of [['crouch', B.crouch], ['leap', B.leap], ['ignite', B.ignite], ['land', B.land], ['slam', B.slam], ['slam2', B.slam + 200], ['flip', B.flip], ['flip2', B.flip + 160]] as const) s.ev(at, n);
+    for (const [n, at] of [['crouch', B.crouch], ['leap', B.leap], ['ignite', B.ignite], ['fall', B.fall], ['land', B.land], ['slam', B.slam], ['slam2', B.slam + 200], ['flip', B.flip], ['flip2', B.flip + 160]] as const) s.ev(at, n);
     // The glow builds while it gathers, flares as the fire catches, then breathes.
     s.anim(heat, [{ opacity: 0.09 }, { opacity: 0.4 }], { d: B.leap - B.crouch, dl: B.crouch, easing: 'ease-in' });
     s.at(B.ignite, () => s.anim(heat, [{ opacity: 0.45 }, { opacity: 1, offset: 0.15 }, { opacity: peak * 0.7 }], { d: B.done - B.ignite, easing: 'ease-out' }));
     s.at(B.done, () => s.anim(heat, [{ opacity: peak * 0.7 }, { opacity: peak * 0.6 }, { opacity: peak * 0.7 }], { d: 1700, it: 0, easing: 'ease-in-out' }));
     spots.forEach((p, i) => {
       const d = i * 70;
-      // A flicker at the feet while it gathers, then the flame bursts up round it, and burns on.
-      s.at(B.crouch + d, () => s.anim(p.flame, [{ opacity: 0, scale: '.18 .1' }, { opacity: 0.85, scale: '.4 .3' }], { d: B.leap - B.crouch, easing: 'ease-in', fill: 'forwards' }));
-      s.at(B.leap + d, () => s.anim(p.flame, [{ opacity: 0.85, scale: '.4 .3' }, { opacity: 1, scale: '.55 .7', offset: 0.6 }, { opacity: 0.9, scale: '.5 .55' }], { d: B.ignite - B.leap, easing: 'ease-out', fill: 'forwards' }));
-      s.at(B.ignite + d, () => s.anim(p.flame, [{ opacity: 1, scale: '.5 .55' }, { opacity: 1, scale: '1.15 1.3', offset: 0.3 }, { opacity: 1, scale: '.94 .92', offset: 0.65 }, { opacity: 1, scale: '1 1' }], { d: 700, easing: 'cubic-bezier(.2, .9, .3, 1)', fill: 'forwards' }));
-      s.at(B.land + d, () => s.anim(p.flame, [{ scale: '1 1' }, { scale: '1.12 .86', offset: 0.25 }, { scale: '.96 1.08', offset: 0.6 }, { scale: '1 1' }], { d: 520, easing: 'ease-out' }));
-      s.at(B.done + d, () => burnOn(p.flame));
+      // flatFire.ts's staticFlame, sampled 30 times a second from powerUp.ts's own heat() and pose(): hidden while
+      // the heat is under 0.3 (it catches at the top of the leap), riding the jump, swelling with the blast, then
+      // burning on with the bounce. Transforms about its base only.
+      s.anim(p.flame, run(B.ignite - 40, B.done + d, d), { d: B.done + d - B.ignite + 40, dl: B.ignite - 40, easing: 'linear', fill: 'forwards' });
+      s.at(B.done + d, () => burnLoop(p.flame, d));
+      s.anim(p.glow, [{ opacity: 0, scale: '.6' }, { opacity: 1, scale: '1.12', offset: 0.3 }, { opacity: 0.9, scale: '1' }], { d: 700, dl: B.ignite + d, easing: 'ease-out', fill: 'both' });
+      s.at(B.done + d, () => s.anim(p.glow, [{ opacity: 0.9, scale: '1' }, { opacity: 0.7, scale: '1.05' }, { opacity: 0.9, scale: '1' }], { d: 1300, it: 0, easing: 'ease-in-out' }));
+      // Drops pinch off the tip and rise away (streakFire.css ff-drop).
+      p.drops.forEach((dr, k) => s.anim(dr.l, [{ transform: 'translate(0px, 0px) scale(1)', opacity: 1 }, { transform: `translate(${dr.dx}px, ${dr.rise}px) scale(.25)`, opacity: 0 }], { d: dr.d, dl: B.ignite + d + ((k * 137) % 600), it: 0, easing: 'linear', fill: 'backwards' }));
       s.anim(p.shadow, [{ scale: '1' }, { scale: '.45' }, { scale: '.45', offset: 0.7 }, { scale: '1' }], { d: B.land - B.leap, dl: B.leap + d, easing: 'ease-in-out' });
       // Shock rings at the feet on landing.
       s.at(B.land + d, () => p.rings.forEach((rl, j) => s.anim(rl, [{ opacity: 0.95, scale: '.15 .05' }, { opacity: 0, scale: `${3.2 + j * 0.8} ${(3.2 + j * 0.8) * 0.3}` }], { d: 620 + j * 160, dl: j * 70, easing: 'cubic-bezier(.1, .7, .3, 1)' })));
@@ -183,7 +245,7 @@ async function run(c: PowerMoment): Promise<boolean> {
     s.set(oldL, { op: 0 }); s.set(newL, { op: 1 }); s.set(labelL, { op: 1 }); s.set(subL, { op: 1 }); s.set(okL, { op: 1 });
     if (levelL >= 0) s.set(levelL, { op: 1 });
     s.set(heat, { op: peak * 0.7 });
-    spots.forEach((p) => { s.set(p.flame, { op: 1 }); burnOn(p.flame); });
+    spots.forEach((p, i) => { s.set(p.flame, { op: 1 }); s.set(p.glow, { op: 0.9 }); burnLoop(p.flame, i * 70); });
     s.tap(0, okBtn, true);
     s.tap(300, closeR, true);
   }, { fin: true });
@@ -195,7 +257,37 @@ async function run(c: PowerMoment): Promise<boolean> {
   const spark = (x: number, yy: number, n: number, power: number) => { if (sid) stage.call('sparksDo', { id: sid, a: 'burst', x, y: yy, n, power }); };
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite: momentLight(), colors: [P.n1, P.n2, P.n3, P.core].map((x) => stage.argb(x)) });
   const me = [stageActor('sf-actor', undefined, figW), ...(duo && c.friend?.code ? [stageActor('sf-actor', c.friend.code, figW)] : [])].filter((a) => !!a);
-  me.forEach((a, i) => a.place({ x: spotsX[i] - figW / 2 + scrollX, y: foot - figH + scrollY, w: figW, h: figH }));
+  // Where each character stands, and (pose(): APEX × the stage's height) the top of its leap.
+  const spotR = (i: number, up = 0) => ({ x: spotsX[i] - figW / 2 + scrollX, y: foot - figH + scrollY + up * sh, w: figW, h: figH });
+  me.forEach((a, i) => a.place(spotR(i)));
+  // Inside the flame, as powerUp.ts: the character lit by the fire's gradient map (dark → deep2 … light → core, the
+  // web's feComponentTransfer table fitted as one colour matrix per channel, 80 % at rest), and the flame's base
+  // closing over the feet in front of it (flatFire.ts staticFlame's ff-front: six bands fading in from the knees).
+  const stops = [P.deep2, P.n3, P.n2, P.hi, P.core].map((hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16)));
+  const gm: number[] = [];
+  for (let ch = 0; ch < 3; ch++) {
+    const ys = stops.map((c) => c[ch]), mx = 0.5, my = ys.reduce((a, b) => a + b, 0) / 5;
+    let cov = 0, vr = 0;
+    ys.forEach((y2, i) => { const x = i / 4 - mx; cov += x * (y2 - my); vr += x * x; });
+    const b = cov / vr / 255, a = my - b * 255 * mx; // out = a + b·L, L = .3R + .59G + .11B (0–255)
+    gm.push(b * 0.3, b * 0.59, b * 0.11, 0, a);
+  }
+  gm.push(0, 0, 0, 1, 0);
+  const u = figW / 200, fL = -0.8 * figW, fT = -figH * 0.2 - 4, fW = figW * 1.6, fH = figH * 0.2 + 4 + figW * 0.06 + R * 0.5;
+  const front = drawCanvas(fW, fH, SC, (g) => {
+    g.lineJoin = 'round';
+    g.translate(-fL, -fT); // origin at the feet's centre
+    // The flame's base in one piece, faded in smoothly from the knees (bands showed as stripes on the phone).
+    const y1 = -figH * 0.2;
+    drawFire(g, 0, baseDy, FS, FIRE, 0);
+    g.globalCompositeOperation = 'destination-in';
+    const fade = g.createLinearGradient(0, y1, 0, figH * 0.02);
+    fade.addColorStop(0, 'rgba(0,0,0,0)'); fade.addColorStop(0.55, 'rgba(0,0,0,.55)'); fade.addColorStop(1, 'rgba(0,0,0,1)');
+    g.fillStyle = fade; g.fillRect(-figW * 2, y1 - 2, figW * 4, figH);
+  }).toDataURL('image/png').split(',')[1];
+  // Box units: the feet's centre is (100, figH/u) in the figure's box.
+  for (const a of me) a.fire({ m: gm, k: 0, ms: 0, front, fx: 100 + fL / u, fy: figH / u + fT / u, fw: fW / u, fh: fH / u, fop: 0, fms: 0 });
+  const litUp = (ms: number) => { for (const a of me) a.fire({ k: 0.18, ms, fop: 1, fms: ms ? 260 : 0 }); };
   const mid = foot - figH * 0.5;
   const burns: number[] = [];
   let played: Played | null = null, closed = false, skipped = false;
@@ -219,21 +311,31 @@ async function run(c: PowerMoment): Promise<boolean> {
       if (skipped) return;
       skipped = true;
       for (const a of me) { a.face('star', 0); a.cheer(1200); }
+      litUp(0);
       return;
     }
     if (skipped || closed) return;
     switch (e.n) {
       case 'crouch': sfx.gather(B.leap - B.crouch); for (const a of me) a.face('calm', 0); break;
-      case 'leap': sfx.leap(); for (const a of me) a.hop(1); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
+      case 'leap': sfx.leap(); me.forEach((a, i) => a.place(spotR(i, APEX), B.ignite - B.leap)); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
       case 'ignite': {
         sfx.ignite(lvl);
-        for (const a of me) { a.face('star', 0); a.cheer(1800); }
+        litUp(420);
+        // It holds the cheer, burning, until the moment closes (powerUp.ts keeps poseClass 'cheer').
+        for (const a of me) { a.face('star', 0); a.cheer(60000); }
         spotsX.forEach((x) => spark(x, mid, 22 + lvl * 4, 0.9 + lvl * 0.05));
         const burn = () => { if (closed) return; sfx.burn(2400, lvl); burns.push(window.setTimeout(burn, 2300)); };
         burns.push(window.setTimeout(burn, 500));
         break;
       }
-      case 'land': sfx.slam(); spotsX.forEach((x) => spark(x, foot, 16 + lvl * 2, 0.75)); break;
+      case 'fall': me.forEach((a, i) => a.place(spotR(i), B.land - B.fall)); break;
+      case 'land': {
+        // Then it bounces on the spot in its flames every 1.3 s.
+        const bounce = () => { if (closed) return; for (const a of me) a.hop(0.35); burns.push(window.setTimeout(bounce, 1300)); };
+        burns.push(window.setTimeout(bounce, B.done - B.land));
+        sfx.slam(); spotsX.forEach((x) => spark(x, foot, 16 + lvl * 2, 0.75));
+        break;
+      }
       case 'slam2': spark(numCx, numY + numH * 0.4, 14, 0.6); sfx.pop(4, true); break;
       case 'flip2': spark(numCx, numY + numH * 0.4, 12 + lvl * 2, 0.7); sfx.ignite(Math.max(1, lvl - 1)); break;
     }

@@ -217,7 +217,11 @@ export async function keepPageFont(page: number, ms?: number): Promise<void> {
 async function loadLateFont(page: number): Promise<void> {
   let url = await keptUrl(fontPath(page));
   if (!url) {
-    await keepPageFont(page, 4000); // a page being opened: a short wait, then the bundled font stands in
+    // A page being opened waits a moment only: then the bundled font stands in and the page swaps to its own font when
+    // the download (carrying on) lands (`page-font-kept`). Waiting for it on a slow network kept the page blank for seconds.
+    const keep = keepPageFont(page);
+    keep.catch(() => {});
+    await Promise.race([keep, new Promise((r) => setTimeout(r, 700))]);
     url = await keptUrl(fontPath(page));
   }
   if (!url) throw new Error(`page font ${page} not kept`);

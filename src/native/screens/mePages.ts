@@ -1,8 +1,9 @@
 // Me's own pages built by the phone (docs/native.md): #/me/streak (the streak card, the numbers, the next fire day, a
 // month of lit days) and #/me/level (the level, XP to the next, what the next levels unlock). From the journey and XP.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, alpha, bar, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, surface, tx, type Built, type Look } from './base';
-import { streakCard } from './goals';
+import { Taps, meCard, alpha, bar, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, tx, type Built, type Look } from './base';
+import { tok, cssBox } from '../tokens';
+import { streakCard, skyNow } from './goals';
 import { addDays, dayStates, streak } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
 import { isFireDay } from '../../data/fireDays';
@@ -23,15 +24,19 @@ import { recentPages } from '../../data/history';
 import { loadMeta, type SurahMeta } from '../../data/quran';
 import { PRAYERS, locatePrayer, prayerDay, prayerSettings } from '../../data/prayer';
 import { surahName, t, uiRef, type Key } from '../../i18n';
+import { myFigureCode } from '../../ui/actor';
+import { svgArt } from './base';
 
 const parse = (k: string) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 let shownMonth = 0;
 
 const back = async (tp: Taps, L: Look, title: string) => row({ p: [10, 12, 8, 12], gap: 6, bg: L.bg },
   iconBtn(await iconArt('back', 24, L.text), tp.on(() => { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/goals'; }), mpt('mp.back')),
-  tx(title, 24, L.text, { wt: 900, grow: 1, ln: 1 }));
-const tile = (L: Look, n: string, label: string, k: string, bg?: string) => colN({ k, grow: 1, al: 'c', gap: 2, p: [12, 6, 12, 6], r: 16, bg: bg ?? L.soft, bd: [1.5, L.line] },
-  tx(n, 22, L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 700, ta: 'c' }));
+  tx(title, 19, L.text, { wt: 800, grow: 1, ln: 1 }));
+const tile = (L: Look, n: string, label: string, k: string, bg?: string, ic?: string, c?: string) => colN({ k, grow: 1, al: 'c', gap: 2, p: [12, 6, 12, 6], r: 16,
+  bg: c ? mix(c, L.card, 0.12) : bg ?? L.soft, bd: [1.5, c ? mix(c, L.card, 0.35) : L.line], edge: c ? [4, mix(c, L.card, 0.45)] : undefined },
+  ic ? img(ic, 24) : null, tx(n, 22, c ? mix(c, L.text, 0.55) : L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 700, ta: 'c' }));
+const FIRE = '#ffff8a1c', FIRE2 = '#ffffb636', ICE = '#ff4cb4f0';
 
 async function streakPage(tp: Taps, L: Look): Promise<Built> {
   const s = streak();
@@ -46,33 +51,46 @@ async function streakPage(tp: Taps, L: Look): Promise<Built> {
   let to = s.days + 1;
   while (!isFireDay(to)) to++;
   const left = to - s.days;
-  const [flameK, prevK, nextK] = await Promise.all([iconArt('flame', 18, '#ffff8a1c'), iconArt('back', 20, shownMonth < 12 ? L.text : L.line), iconArt('right', 20, shownMonth ? L.text : L.line)]);
+  const [flameK, prevK, nextK, wFlame, wSnow, trophyK, calK, snowK] = await Promise.all([iconArt('flame', 18, FIRE), iconArt('back', 20, shownMonth < 12 ? L.text : L.line),
+    iconArt('right', 20, shownMonth ? L.text : L.line), iconArt('flame', 20, '#ffffffff'), iconArt('snow', 18, '#ffffffff'),
+    iconArt('trophy', 24, '#ffe9a514'), iconArt('calendar', 24, L.accent), iconArt('snow', 24, ICE)]);
+  const flameK24 = await iconArt('flame', 24, FIRE);
+  // Duolingo's streak calendar in our colours: lit days a flame in an orange disc, runs of them joined by a band,
+  // frozen days ice with a snowflake, today ringed.
+  const cw = Math.floor((Math.min(innerWidth, 720) - 32 - 28 - 24) / 7);
+  const D = Math.max(30, Math.min(38, cw - 4));
+  const isOn = (d?: { state: string }) => !!d && (d.state === 'lit' || d.state === 'revived' || d.state === 'frozen');
   const cells: N[] = [
     ...Array.from({ length: 7 }, (_, i) => tx(wk.format(parse(addDays('2026-01-03', i))), 12, L.muted, { wt: 800, ta: 'c', k: `w${i}` })),
     ...Array.from({ length: lead }, (_, i) => colN({ k: `g${i}`, h: 40 })),
-    ...days.map((d) => {
+    ...days.map((d, i) => {
       const on = d.state === 'lit' || d.state === 'revived', ice = d.state === 'frozen';
-      return colN({ k: d.day, h: 40, r: 20, al: 'c', jc: 'c', bg: on ? '#ffff8a1c' : ice ? '#ff8fd3ff' : alpha(L.text, 0.05), bd: d.day === today ? [2, L.accent] : undefined },
-        tx(on ? '✓' : ice ? '❄' : String(parse(d.day).getDate()), on || ice ? 16 : 13, on ? '#ffffffff' : ice ? '#ff1f4e8c' : L.muted, { wt: 900 }));
+      const col = (lead + i) % 7, prev = col > 0 && isOn(days[i - 1]), next = col < 6 && isOn(days[i + 1]);
+      const band = (on || ice) && (prev || next) ? colN({ abs: [5, next ? -4 : Math.round(cw / 2), 5, prev ? -4 : Math.round(cw / 2)], bg: mix(ice ? ICE : FIRE, L.card, 0.28) }) : null;
+      const disc = on ? colN({ w: D, h: D, r: D / 2, al: 'c', jc: 'c', g: { a: 180, s: [[0, FIRE2], [1, FIRE]] }, edge: [3, '#ffd2650a'] }, img(wFlame, 20))
+        : ice ? colN({ w: D, h: D, r: D / 2, al: 'c', jc: 'c', g: { a: 180, s: [[0, '#ff8fd3ff'], [1, ICE]] }, edge: [3, '#ff2b86c4'] }, img(wSnow, 18))
+          : colN({ w: D, h: D, r: D / 2, al: 'c', jc: 'c', bg: d.day === today ? alpha(L.accent, 0.08) : '#00000000', bd: d.day === today ? [2.5, L.accent] : undefined },
+            tx(String(parse(d.day).getDate()), 14, d.day === today ? L.accent : d.day > today ? alpha(L.text, 0.35) : L.muted, { wt: 900 }));
+      return colN({ k: d.day, h: 44, al: 'c', jc: 'c' }, band, disc);
     }),
   ];
   const grid: N[] = [];
   for (let i = 0; i < cells.length; i += 7) {
     const r = cells.slice(i, i + 7);
     while (r.length < 7) r.push(colN({ h: 40 }));
-    grid.push(row({ gap: 4, k: `row${i}` }, ...r.map((c) => colN({ grow: 1 }, c))));
+    grid.push(row({ gap: 4, k: `row${i}` }, ...r.map((c) => colN({ grow: 1, al: 'c' }, c))));
   }
   const title = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(month);
   const step = (by: number) => tp.on(() => { const n = Math.max(0, Math.min(12, shownMonth + by)); if (n === shownMonth) return; haptic(6); shownMonth = n; scr?.paint(); });
   return { top: await back(tp, L, mpt('mp.streak')), body: colN({ gap: 14, p: [6, 16, 120, 16] },
     await streakCard(tp, L),
-    row({ gap: 8, k: 'tiles' }, tile(L, String(s.days), mpt('mp.stCur'), 't1'), tile(L, String(s.best), mpt('mp.stBest'), 't2'),
-      tile(L, String(s.weeks), mpt('mp.stWeeks'), 't3'), tile(L, `${freezes} ❄`, mpt('mp.stFreezes'), 't4', alpha('#ff8fd3ff', 0.25))),
+    row({ gap: 8, k: 'tiles', al: 'x' }, tile(L, String(s.days), mpt('mp.stCur'), 't1', undefined, flameK24, FIRE), tile(L, String(s.best), mpt('mp.stBest'), 't2', undefined, trophyK, '#ffe9a514'),
+      tile(L, String(s.weeks), mpt('mp.stWeeks'), 't3', undefined, calK, L.accent), tile(L, String(freezes), mpt('mp.stFreezes'), 't4', undefined, snowK, ICE)),
     s.days > 0 ? row({ gap: 8, k: 'fire' }, img(flameK, 18), tx(left === 1 ? fe(s.litToday ? 'st.fire1' : 'st.fire0', { m: to }) : fe('st.fireN', { n: left, m: to }), 14, L.text, { wt: 800, grow: 1 })) : null,
     card(L, { k: 'cal' },
       row({ gap: 8 }, iconBtn(prevK, step(1), mpt('mp.stPrev')), tx(title, 16, L.text, { wt: 900, grow: 1, ta: 'c' }), iconBtn(nextK, step(-1), mpt('mp.stNext'))),
       ...grid,
-      tx(mpt('mp.stMonthLit', { n: lit }), 12, L.muted, { wt: 700 })),
+      row({ jc: 'c' }, row({ gap: 6, p: [6, 12, 6, 10], r: 99, fit: true, bg: mix(FIRE, L.card, 0.14) }, img(flameK, 18), tx(mpt('mp.stMonthLit', { n: lit }), 13, mix(FIRE, L.text, 0.55), { wt: 900 })))),
     tx(mpt('mp.stHow'), 12, L.muted, { wt: 600 })) };
 }
 
@@ -89,20 +107,37 @@ async function levelPage(tp: Taps, L: Look): Promise<Built> {
   steps.sort((a, b) => a.level - b.level);
   const next = steps.filter((x) => x.level > pr.level).slice(0, 4);
   const got = steps.filter((x) => x.level <= pr.level).slice(-2).reverse();
-  const one = async (x: Step, done: boolean) => row({ k: `s:${x.level}:${x.label}`, gap: 12, p: [12, 12, 12, 12], r: 16, bg: done ? alpha(L.accent, 0.1) : L.card, bd: [1.5, done ? L.accent : L.line] },
-    img(await x.pic(), 40, 40),
-    colN({ grow: 1 }, tx(x.label, 14, L.text, { wt: 900 }), tx(levelLabel(x.level), 12, L.muted, { wt: 700 })),
-    tx(done ? mpt('mp.lvGot') : `${nf.format(Math.max(0, levelStart(x.level) - xp))} XP`, 13, done ? L.accent : L.muted, { wt: 900 }));
+  // The road ahead: a disc per level on a line down the side, the prize on a card beside it (won ones ticked in green).
+  const VI = '#ff6c5ce7';
+  const one = async (x: Step, done: boolean, i: number, n: number) => row({ k: `s:${x.level}:${x.label}`, gap: 12, al: 'x' },
+    colN({ w: 48, al: 'c', jc: 'c' },
+      i > 0 ? colN({ abs: [-14, 22, null, 22], h: 40, bg: done ? '#ff58cc02' : mix(VI, L.card, 0.3) }) : null,
+      i < n - 1 ? colN({ abs: [null, 22, -14, 22], h: 40, bg: done ? '#ff58cc02' : mix(VI, L.card, 0.3) }) : null,
+      colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', p: [0, 0, 0, 0], bg: done ? '#ff58cc02' : VI, edge: [4, done ? '#ff3f9a00' : '#ff4a3cb8'], self: 'c' } as Partial<N>,
+        tx(done ? '✓' : String(x.level), done ? 20 : 17, '#ffffffff', { wt: 900 }))),
+    row({ grow: 1, gap: 12, p: [12, 12, 12, 12], r: 18, bg: done ? mix('#ff58cc02', L.card, 0.1) : L.card, bd: [2, done ? mix('#ff58cc02', L.card, 0.45) : L.line], edge: [4, done ? mix('#ff58cc02', L.card, 0.5) : L.line] },
+      img(await x.pic(), 40, 40),
+      colN({ grow: 1 }, tx(x.label, 15, L.text, { wt: 900, ln: 2 }), tx(levelLabel(x.level), 12, L.muted, { wt: 700 })),
+      row({ p: [4, 10, 4, 10], r: 99, fit: true, bg: done ? '#ff58cc02' : mix(VI, L.card, 0.12) },
+        tx(done ? mpt('mp.lvGot') : `${nf.format(Math.max(0, levelStart(x.level) - xp))} XP`, 12, done ? '#ffffffff' : VI, { wt: 900 }))));
+  const code = myFigureCode();
+  const rays = await svgArt('lv-rays', Array.from({ length: 16 }, (_, i) => `<path d="M150 150 L${150 + 220 * Math.cos((i * 22.5 - 4) * Math.PI / 180)} ${150 + 220 * Math.sin((i * 22.5 - 4) * Math.PI / 180)} L${150 + 220 * Math.cos((i * 22.5 + 4) * Math.PI / 180)} ${150 + 220 * Math.sin((i * 22.5 + 4) * Math.PI / 180)}Z" fill="currentColor"/>`).join(''), 300, 300, '#24ffffff', '0 0 300 300');
+  const W = Math.max(200, Math.min(innerWidth, 720) - 64);
+  const road = [...next.map((x) => [x, false] as const), ...got.map((x) => [x, true] as const)];
   return { top: await back(tp, L, mpt('mp.level')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
-    colN({ k: 'hero', al: 'c', gap: 6, p: [20, 16, 20, 16], r: 24, g: { a: 160, s: [[0, '#ff8e7cf5'], [1, '#ff5a46d6']] }, edge: [5, '#ff3f2fa8'] },
-      tx(String(pr.level), 56, '#ffffffff', { wt: 900 }),
-      tx(levelLabel(pr.level), 18, '#ffffffff', { wt: 900 }),
-      tx(mpt('mp.lvXp', { n: nf.format(xp) }), 13, '#e6ffffff', { wt: 700 }),
-      row({ w: Math.max(200, innerWidth - 64), h: 12, r: 6, bg: '#40ffffff', clip: true, al: 's' }, pr.p > 0 ? colN({ h: 12, r: 6, bg: '#ffffc83d', pw: Math.max(0.04, pr.p) }) : null),
-      tx(pr.level >= MAX_LEVEL ? mpt('mp.lvMax') : mpt('mp.lvNext', { n: nf.format(pr.need), level: levelLabel(pr.level + 1) }), 13, '#ffffffff', { wt: 800, ta: 'c' })),
-    next.length ? tx(mpt('mp.lvUnlocks'), 17, L.text, { wt: 900 }) : null,
-    ...await Promise.all(next.map((x) => one(x, false))),
-    ...await Promise.all(got.map((x) => one(x, true))),
+    colN({ k: 'hero', gap: 10, p: [18, 16, 18, 16], r: 24, g: { a: 160, s: [[0, '#ff8e7cf5'], [1, '#ff5a46d6']] }, edge: [5, '#ff3f2fa8'], clip: true },
+      row({ abs: [-120, 0, null, 0], jc: 'c' }, img(rays, 300, 300)),
+      row({ gap: 14, al: 'e' },
+        code ? colN({ w: 96, h: 120 }, tp.actor('lv-me', code, 96, 120)) : null,
+        colN({ grow: 1, gap: 2, al: code ? 's' : 'c' },
+          tx(String(pr.level), 64, '#ffffffff', { wt: 900, lh: 66 }),
+          tx(levelLabel(pr.level), 18, '#ffffffff', { wt: 900 }),
+          tx(mpt('mp.lvXp', { n: nf.format(xp) }), 13, '#e6ffffff', { wt: 800 }))),
+      row({ w: W, h: 20, r: 10, bg: '#40ffffff', clip: true, al: 's' },
+        pr.p > 0 ? colN({ h: 20, r: 10, g: { a: 180, s: [[0, '#ffffe08a'], [1, '#ffffc83d']] }, pw: Math.max(0.05, pr.p) }, colN({ abs: [3, 8, null, 8], h: 4, r: 2, bg: '#73ffffff' })) : null,
+        row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(pr.level >= MAX_LEVEL ? mpt('mp.lvMax') : mpt('mp.lvNext', { n: nf.format(pr.need), level: levelLabel(pr.level + 1) }), 12, '#ff3a2a78', { wt: 900, ln: 1 })))),
+    next.length ? tx(mpt('mp.lvUnlocks'), 18, L.text, { wt: 900 }) : null,
+    colN({ gap: 14 }, ...await Promise.all(road.map(([x, d], i) => one(x, d, i, road.length)))),
     tx(mpt('mp.lvHow'), 12, L.muted, { wt: 600 }),
     chip(L, mpt('mp.lvRanks'), tp.on(() => { location.hash = '#/ranks'; }))) };
 }
@@ -132,8 +167,15 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
     ['reels', String(st.reels), t('me.reels'), false, String],
   ];
   const shown = all.filter(([k, , , core]) => core || !zero(k));
-  const tiles = shown.map(([k, n, label, , show, sub]) => colN({ k: `st:${k}`, grow: 1, gap: 2, p: [12, 10, 12, 10], r: 16, bg: L.soft, bd: [1.5, L.line] },
-    row({ gap: 6 }, tx(n, 22, L.text, { wt: 900 }), vs(k, show)), tx(label, 12, L.muted, { wt: 700 }), sub ? tx(sub, 11, L.muted, { wt: 600, ln: 1 }) : null));
+  // Each number its own colour and picture (Duolingo's stat tiles): an icon, the number large, what it counts.
+  const SC: Partial<Record<keyof Stats, [string, string]>> = { light: ['star', '#ffe9a514'], pages: ['book', '#ff12a594'], ayat: ['sparkle', '#ff6c5ce7'], listen: ['listen', '#ff2f7fd6'],
+    surahs: ['library', '#ff12a594'], juz: ['bookmark', '#ffd98a00'], memorised: ['sprout', '#ff4caf2a'], dhikr: ['beads', '#ffff6b4a'], reels: ['film', '#ffe8590c'] };
+  const tiles = await Promise.all(shown.map(async ([k, n, label, , show, sub]) => {
+    const [ic, c] = SC[k] ?? ['star', L.accent];
+    return row({ k: `st:${k}`, grow: 1, gap: 10, p: [12, 10, 12, 10], r: 16, bg: L.card, bd: [2, mix(c, L.card, 0.25)], edge: [4, mix(c, L.card, 0.3)] },
+      colN({ w: 32, h: 32, r: 10, al: 'c', jc: 'c', bg: mix(c, L.card, 0.16) }, img(await iconArt(ic, 20, c), 20)),
+      colN({ grow: 1, gap: 0 }, row({ gap: 6 }, tx(n, 20, L.text, { wt: 900, ln: 1 }), vs(k, show)), tx(label, 12, L.muted, { wt: 700, ln: 1 }), sub ? tx(sub, 11, L.muted, { wt: 600, ln: 1 }) : null));
+  }));
   const grid: N[] = [];
   for (let i = 0; i < tiles.length; i += 2) grid.push(row({ gap: 8, k: `tr${i}` }, tiles[i], tiles[i + 1] ?? colN({ grow: 1 })));
   const tab = (p: Period, label: string) => colN({ grow: 1, h: 38, al: 'c', jc: 'c', r: 12, tap: tp.on(() => { if (period === p) return; haptic(); period = p; scr?.paint(); }),
@@ -156,13 +198,22 @@ async function statsPage(tp: Taps, L: Look): Promise<Built> {
     chip(L, t('cel.claim'), tapB(b), true))));
   const famRows = await Promise.all([...fams.values()].filter((l) => l.some((b) => b.earned || b.have > 0)).map(async (list) => {
     const next = list.find((b) => !b.earned);
-    const pics = await Promise.all(list.filter((b) => b.earned || b === next).map(async (b) => colN({ tap: tapB(b), fit: true, op: b.earned ? 1 : 0.85 }, img(await badgePic(b, 48), 48, 48))));
+    const got = list.filter((b) => b.earned);
+    const hero = next ?? got[got.length - 1];
+    const pics = await Promise.all(got.map(async (b) => colN({ tap: tapB(b), fit: true }, img(await badgePic(b, 36), 36, 36))));
+    const p = next ? Math.min(1, next.have / next.def.need) : 1;
+    // Duolingo's achievement row: the badge to win next large, its name and tier, a chunky bar with the count inside,
+    // the ones already won small beside it.
     return card(L, { k: `fam:${list[0].def.fam}`, gap: 8 },
-      row({ gap: 8 }, tx(badgeName(list[list.length - 1].def).replace(/\s*·.*$/, ''), 15, L.text, { wt: 900, grow: 1 }),
-        tx(next ? tierName(next.def.step) : '✓', 12, L.muted, { wt: 800 })),
-      row({ gap: 6, wrap: true }, ...pics),
-      next ? row({ gap: 8 }, colN({ grow: 1 }, bar(L, next.have / next.def.need, L.accent, 8)),
-        tx(`${next.have.toLocaleString()} / ${next.def.need.toLocaleString()}`, 12, L.muted, { wt: 800 })) : null);
+      row({ gap: 14, al: 'c' },
+        colN({ tap: tapB(hero), w: 72, h: 72, al: 'c', jc: 'c', op: hero.earned ? 1 : 0.9 }, img(await badgePic(hero, 72), 72, 72)),
+        colN({ grow: 1, gap: 6 },
+          row({ gap: 8 }, tx(badgeName(list[list.length - 1].def).replace(/\s*·.*$/, ''), 16, L.text, { wt: 900, grow: 1, ln: 2 }),
+            row({ p: [2, 8, 2, 8], r: 99, fit: true, bg: next ? alpha(L.text, 0.07) : '#ff2f9e44' }, tx(next ? tierName(next.def.step) : '✓', 11, next ? L.muted : '#ffffffff', { wt: 900 }))),
+          row({ h: 18, r: 9, bg: mix('#fff59f00', L.card, 0.2), clip: true, al: 's' },
+            p > 0 ? colN({ h: 18, r: 9, g: { a: 180, s: [[0, '#ffffc53d'], [1, '#fff59f00']] }, pw: Math.max(0.06, p) }, colN({ abs: [3, 7, null, 7], h: 4, r: 2, bg: '#59ffffff' })) : null,
+            row({ abs: [0, 0, 0, 0], jc: 'c', al: 'c' }, tx(next ? `${next.have.toLocaleString()} / ${next.def.need.toLocaleString()}` : '✓', 12, p >= 0.5 ? '#ffffffff' : L.muted, { wt: 900 }))),
+          pics.length ? row({ gap: 4, wrap: true }, ...pics) : null)));
   }));
   return { top: await back(tp, L, mpt('mp.stats')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
     ...claimRows,
@@ -191,19 +242,25 @@ function goldenShelf(tp: Taps, L: Look): N {
     total += read;
     const n = b - a + 1, hgt = 84 * (0.84 + ((j * 37) % 5) * 0.04);
     const [c0, c1] = SPINE[j % 3];
+    // A leather spine in its colour with gold bands and a medallion; read pages rise up it in gold. Unread ones stay
+    // in their leather, dimmer, so the case is always full.
+    const band = read ? '#ffffd76a' : '#80d9a520';
     return colN({ k: `bk${j}`, grow: 1, h: Math.round(hgt), r: [4, 4, 2, 2], clip: true, jc: 'e', al: 'c', label: fe('gs.book', { j, n: read, of: n }),
-      ...(read ? { g: { a: 90, s: [[0, c0], [1, c1]] } } : { bg: '#26000000', bd: [1.5, '#2bffffff'] }),
+      g: { a: 90, s: [[0, c0], [0.5, c1], [1, c0]] }, op: read ? 1 : 0.72, edge: [2, '#59000000'],
       tap: tp.on(() => { haptic(6); void import('../../ui/tabs').then((m) => m.goMushaf(`page:${first || a}`)); }) },
       read ? colN({ abs: [null, 0, 0, 0], h: Math.round(hgt * read / n), g: { a: 90, s: [[0, '#ffb8860b'], [0.4, '#ffffd76a'], [0.6, '#fff2b632'], [1, '#ffa87a0a']] } }) : null,
-      colN({ abs: [null, 0, 5, 0], al: 'c' }, tx(String(j), 10, read ? '#ffffffff' : '#73ffffff', { wt: 900 })));
+      colN({ abs: [7, 2, null, 2], h: 2, bg: band }), colN({ abs: [11, 2, null, 2], h: 1.5, bg: band }),
+      row({ abs: [Math.round(hgt * 0.36), 0, null, 0], jc: 'c' }, colN({ w: 7, h: 7, r: 3.5, bg: band })),
+      colN({ abs: [null, 2, 20, 2], h: 1.5, bg: band }),
+      colN({ abs: [null, 0, 5, 0], al: 'c' }, tx(String(j), 10, read ? '#ffffffff' : '#d9ffe7b8', { wt: 900 })));
   };
   const shelfRow = (from: number) => colN({ gap: 0 },
     row({ gap: 3, al: 'e', h: 88, p: [0, 6, 0, 6] }, ...Array.from({ length: 15 }, (_, i) => book(from + i))),
-    colN({ h: 8, bg: '#ff7a5233', r: 2 }));
+    colN({ h: 10, r: 3, g: { a: 180, s: [[0, '#ffa0703f'], [1, '#ff7a5233']] }, edge: [4, '#ff4a2f1b'] }));
   const rows = [shelfRow(1), shelfRow(16)];
   return card(L, { k: 'shelf', gap: 10 },
     row({ gap: 8 }, tx(fe('gs.title'), 17, L.text, { wt: 900, grow: 1 }), tx(`${total} / 604`, 15, '#ffb8860b', { wt: 900 })),
-    colN({ gap: 10, p: [10, 8, 10, 8], r: 14, g: { a: 180, s: [[0, '#ff5b3a22'], [1, '#ff4a2f1b']] } }, ...rows),
+    colN({ gap: 14, p: [14, 10, 12, 10], r: 16, g: { a: 180, s: [[0, '#ff3a2414'], [0.5, '#ff5b3a22'], [1, '#ff3a2414']] }, bd: [5, '#ff7a5233'], edge: [5, '#ff2a190d'] }, ...rows),
     tx(total >= 604 ? fe('gs.done') : fe('gs.sub'), 12, L.muted, { wt: 600 }));
 }
 
@@ -214,25 +271,38 @@ async function libraryPage(tp: Taps, L: Look): Promise<Built> {
   const dr = await import('../../data/drafts');
   const list = (await dr.listDrafts().catch(() => [])).slice(0, 8);
   const go = (hash: string) => tp.on(() => { location.hash = hash; });
+  // `.lib-reel`: a 9:16 picture (#1d2a26 until it has one) with a soft edge, its reference under it; none yet: the coral
+  // dashed "＋ Choose ayat" tile (`.lib-new`).
   const reels = await Promise.all(list.map(async (d) => {
     let k = '';
-    if (d.thumb) { const u = URL.createObjectURL(d.thumb); k = await imageArt(u, 96, 170).finally(() => URL.revokeObjectURL(u)); }
-    return colN({ k: `rl:${d.id}`, w: 96, gap: 4, tap: go(dr.draftHash(d.project, d.id)) },
-      k ? img(k, 96, 170, { r: 12 }) : colN({ w: 96, h: 170, r: 12, bg: L.soft }),
-      tx(uiRef(meta[d.project.surah - 1] as SurahMeta, d.project.from, d.project.to), 12, L.text, { wt: 800, ln: 2 }));
+    if (d.thumb) { const u = URL.createObjectURL(d.thumb); k = await imageArt(u, 96, 171).finally(() => URL.revokeObjectURL(u)); }
+    return colN({ k: `rl:${d.id}`, w: 96, gap: 6, tap: go(dr.draftHash(d.project, d.id)) },
+      colN({ w: 96, h: 171, r: 14, clip: true, bg: '#ff1d2a26', edge: [3, '#22000000'] }, k ? img(k, 96, 171) : null),
+      tx(uiRef(meta[d.project.surah - 1] as SurahMeta, d.project.from, d.project.to), 12.5, L.text, { wt: 700, ln: 2, lh: 16 }));
   }));
+  if (!reels.length) {
+    const plusK = await iconArt('plus', 28, '#ffff6b4a');
+    reels.push(colN({ k: 'rl:new', w: 96, gap: 6, tap: tp.on(() => void import('../../ui/ayahPicker').then((m) => m.openAyahPicker())) },
+      colN({ w: 96, h: 171, r: 14, al: 'c', jc: 'c', bg: mix('#ffff6b4a', L.card, 0.16), bd: [2, '#77ff6b4a'], edge: [3, '#22000000'] }, img(plusK, 28)),
+      tx(t('dr.choose'), 12.5, L.text, { wt: 700, ln: 2, lh: 16 })));
+  }
   const bySurah = new Map<number, typeof bms>();
   for (const b of bms) bySurah.set(b.s, [...(bySurah.get(b.s) ?? []), b]);
-  return { top: await back(tp, L, mpt('mp.lib')), body: colN({ gap: 12, p: [6, 16, 120, 16] },
-    row({ gap: 8 }, tx(t('lib.reels'), 17, L.text, { wt: 900, grow: 1 }), chip(L, t('lib.all'), go('#/drafts'))),
-    reels.length ? row({ gap: 10, wrap: true }, ...reels) : chip(L, t('dr.choose'), tp.on(() => void import('../../ui/ayahPicker').then((m) => m.openAyahPicker())), true),
-    recent.length ? tx(t('lib.lastRead'), 17, L.text, { wt: 900 }) : null,
-    recent.length ? row({ gap: 8, wrap: true }, ...recent.map((r, i) => colN({ k: `rp${i}`, w: 104, gap: 2, p: [10, 10, 10, 10], r: 14, bg: L.card, bd: [1.5, L.line], tap: go(`#/s/${r.s}/${r.a}`) },
-      tx(String(r.page), 20, L.accent, { wt: 900 }), tx((meta[r.s - 1] as SurahMeta).ar, 15, L.text, { wt: 700, rtl: true }),
-      tx(uiRef(meta[r.s - 1] as SurahMeta, r.a, r.a), 11, L.muted, { wt: 700, ln: 1 })))) : null,
-    bms.length ? tx(t('menu.bookmarks'), 17, L.text, { wt: 900 }) : null,
-    ...[...bySurah].map(([s2, l]) => card(L, { k: `bm:${s2}` }, tx(surahName(meta[s2 - 1] as SurahMeta), 15, L.text, { wt: 900 }),
-      row({ gap: 6, wrap: true }, ...l.map((b) => chip(L, `${b.s}:${b.a}`, go(`#/s/${b.s}/${b.a}`))))))) };
+  const [filmK, bookK, bmK] = await Promise.all([iconArt('film', 20, L.text), iconArt('book', 20, L.text), iconArt('bookmark', 20, L.text)]);
+  const h2 = (k: string, s2: string) => row({ gap: 8, al: 'c', grow: 1 }, img(k, 20), tx(s2, tok('fs-h2', 'n') || 20, L.text, { wt: 900, ln: 1 }));
+  const hs = (id: string, kids: N[]) => row({ id, hs: true, w: innerWidth - 32, dx: -16, p: [4, 18, 12, 18], gap: 10, jc: 's', al: 's' }, ...kids);
+  // `.lib-page`: a paper card (the page's paper colour, dark ink), centred: the page number, the surah in Arabic, the reference.
+  const paper = '#fffbf6ea', ink = '#ff2b2418';
+  return { top: await back(tp, L, mpt('mp.lib')), body: colN({ p: [6, 16, 120, 16] }, meCard(L, { gap: 10 },
+    row({ gap: 8, al: 'c' }, h2(filmK, t('lib.reels')), chip(L, t('lib.all'), go('#/drafts'))),
+    hs('hs:libr', reels),
+    recent.length ? h2(bookK, t('lib.lastRead')) : null,
+    recent.length ? hs('hs:libp', recent.map((r, i) => colN({ k: `rp${i}`, w: 104, gap: 6, p: [10, 10, 10, 10], r: 12, al: 'c', bg: paper, bd: [1, '#0f000000'], edge: [3, '#14000000'], tap: go(`#/s/${r.s}/${r.a}`) },
+      tx(String(r.page), 26, ink, { wt: 900, ta: 'c', lh: 26 }), tx((meta[r.s - 1] as SurahMeta).ar, 17, ink, { f: 'q', rtl: true, ta: 'c', ln: 1 }),
+      tx(uiRef(meta[r.s - 1] as SurahMeta, r.a, r.a), 12.5, ink, { wt: 700, ln: 2, ta: 'c', lh: 16 })))) : null,
+    bms.length ? h2(bmK, t('menu.bookmarks')) : null,
+    ...[...bySurah].map(([s2, l]) => colN({ k: `bm:${s2}`, gap: 6, p: [6, 0, 10, 0] }, tx(surahName(meta[s2 - 1] as SurahMeta), 16, L.text, { wt: 800 }),
+      row({ gap: 6, wrap: true }, ...l.map((b) => chip(L, `${b.s}:${b.a}`, go(`#/s/${b.s}/${b.a}`)))))))) };
 }
 
 async function prayerPage(tp: Taps, L: Look): Promise<Built> {
@@ -243,9 +313,24 @@ async function prayerPage(tp: Taps, L: Look): Promise<Built> {
     toast(t('pr.finding'));
     const r = await locatePrayer(); if (!r.ok) toast(t(`pr.fail.${r.why}` as Key)); scr?.paint();
   }), ps.lat === null);
-  if (ps.lat === null) return { top, body: colN({ gap: 12, p: [6, 16, 120, 16] }, card(L, { k: 'set' }, tx(t('pr.title'), 18, L.text, { wt: 900 }),
-    tx(t('pr.locHelp'), 14, L.muted, { wt: 600 }), locate,
-    chip(L, t('me.settings'), tp.on(() => { location.hash = '#/me/settings/prayer'; })))) };
+  // The sky of the hour (Me's own sky picture: clouds, hills, the masjid at night) behind the prayer that comes next.
+  const sky = await skyNow();
+  const SW = Math.max(280, Math.min(innerWidth, 720) - 32), SH = 200;
+  const skyK = await drawn(`prsky:${sky}:${SW}`, () => { const e = document.createElement('section'); e.className = `me-hero compact sky-${sky}`; e.style.cssText = `margin:0;padding:0;width:${SW}px;height:${SH}px;box-shadow:none;border-radius:0`; return e; }, SW, SH);
+  const bb = cssBox('primary brand-btn');
+  if (ps.lat === null) {
+    const pinK = await iconArt('mosque', 40, '#ffffffff');
+    return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] },
+      colN({ k: 'sky', h: SH, r: 24, clip: true, al: 'c', jc: 'c', edge: [5, '#33000000'] }, img(skyK, SW, SH, { abs: [0, 0, 0, 0] }),
+        colN({ w: 76, h: 76, r: 38, al: 'c', jc: 'c', bg: '#33ffffff', bd: [2, '#59ffffff'] }, img(pinK, 40))),
+      card(L, { k: 'set', gap: 12, p: [18, 18, 18, 18] }, tx(t('pr.title'), 20, L.text, { wt: 900 }),
+        tx(t('pr.locHelp'), 14, L.muted, { wt: 500 }),
+        colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', label: t('pr.setLocation'), tap: tp.on(async () => {
+          toast(t('pr.finding'));
+          const r = await locatePrayer(); if (!r.ok) toast(t(`pr.fail.${r.why}` as Key)); scr?.paint();
+        }) }, tx(t('pr.setLocation'), 17, '#ffffffff', { wt: 900 })),
+        row({ jc: 'c' }, chip(L, t('me.settings'), tp.on(() => { location.hash = '#/me/settings/prayer'; }))))) };
+  }
   const times = (await prayerDay(new Date(), ps))!;
   const now = Date.now();
   let next = times.findIndex((x, i) => i !== 1 && x.getTime() > now);
@@ -253,15 +338,25 @@ async function prayerPage(tp: Taps, L: Look): Promise<Built> {
   const nextAt = tomorrow ?? times[next];
   if (next < 0) next = 0;
   const mins = Math.max(0, Math.round((nextAt.getTime() - now) / 60_000));
-  const mosK = await iconArt('mosque', 34, '#ffffffff');
   const { anyAlert } = await import('../../ui/prayerAlerts');
+  // Each prayer its own picture and colour: the dawn, the sun's way across the sky, then the night.
+  const PI: [string, string][] = [['crescent', '#ff6c5ce7'], ['sun', '#ffff9a3c'], ['sun', '#ffe9a514'], ['sun', '#fff59f00'], ['sun', '#ffff6b4a'], ['moon', '#ff4c5fd5']];
+  const icons = await Promise.all(PI.map(([n, c]) => iconArt(n, 22, c)));
+  const nextName = t(`pr.${PRAYERS[next]}` as Key);
   return { top, body: colN({ gap: 12, p: [6, 16, 120, 16] },
-    colN({ k: 'next', al: 'c', gap: 6, p: [20, 16, 20, 16], r: 24, g: { a: 160, s: [[0, '#ff1b8a74'], [1, '#ff0a5b4c']] }, edge: [5, '#ff073f35'] },
-      img(mosK, 34), tx(t('pr.next', { name: t(`pr.${PRAYERS[next]}` as Key), time: timeFmt.format(nextAt), left: minutes(mins * 60) }), 17, '#ffffffff', { wt: 900, ta: 'c' })),
-    card(L, { k: 'list', gap: 0 }, ...times.map((x, i) => {
-      const on = i === next && !tomorrow;
-      return row({ k: `p${i}`, p: [12, 6, 12, 6], r: 12, bg: on ? alpha(L.accent, 0.12) : undefined, op: i === 1 ? 0.7 : 1 },
-        tx(t(`pr.${PRAYERS[i]}` as Key), 16, on ? L.accent : L.text, { wt: on ? 900 : 700, grow: 1 }), tx(timeFmt.format(x), 16, on ? L.accent : L.text, { wt: 900 }));
+    colN({ k: 'next', h: SH, r: 24, clip: true, p: [18, 18, 18, 18], jc: 'e', gap: 2, edge: [5, '#33000000'] },
+      img(skyK, SW, SH, { abs: [0, 0, 0, 0] }),
+      colN({ abs: [null, 0, 0, 0], h: 120, g: { a: 180, s: [[0, '#00000000'], [1, '#99000000']] } }),
+      tx(nextName, 34, '#ffffffff', { wt: 900, ln: 1 }),
+      row({ gap: 10, al: 'c' }, tx(timeFmt.format(nextAt), 20, '#ffffffff', { wt: 800 }),
+        row({ p: [4, 10, 4, 10], r: 99, fit: true, bg: '#40ffffff' }, tx(minutes(mins * 60), 13, '#ffffffff', { wt: 900 })))),
+    card(L, { k: 'list', gap: 6, p: [10, 10, 10, 10] }, ...times.map((x, i) => {
+      const on = i === next && !tomorrow, past = !on && x.getTime() < now;
+      const [, c] = PI[i];
+      return row({ k: `p${i}`, gap: 12, p: [10, 10, 10, 10], r: 14, bg: on ? mix(c, L.card, 0.14) : undefined, bd: on ? [2, mix(c, L.card, 0.5)] : undefined, edge: on ? [4, mix(c, L.card, 0.55)] : undefined, op: past ? 0.55 : i === 1 ? 0.8 : 1 },
+        colN({ w: 38, h: 38, r: 12, al: 'c', jc: 'c', bg: mix(c, L.card, 0.15) }, img(icons[i], 22)),
+        tx(t(`pr.${PRAYERS[i]}` as Key), 17, on ? mix(c, L.text, 0.45) : L.text, { wt: on ? 900 : 800, grow: 1 }),
+        tx(timeFmt.format(x), 17, on ? mix(c, L.text, 0.45) : L.text, { wt: 900 }));
     })),
     row({ gap: 8, wrap: true }, chip(L, t(anyAlert() ? 'pa.on' : 'pa.short'), tp.on(() => { location.hash = '#/me/settings/pa'; }), anyAlert()), locate),
     tx(t('pr.privacy'), 12, L.muted, { wt: 600 })) };
@@ -307,9 +402,41 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
   const minePics = await Promise.all(mine.slice(0, 12).map((id) => drawn(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56)));
   const owned = mine.length ? card(L, { k: 'mine' }, tx(`${rt('fb.tab.wardrobe')} · ${mine.length}`, 16, L.text, { wt: 900 }),
     row({ wrap: true, gap: 8 }, ...minePics.map((k, i) => colN({ w: 64, h: 64, r: 14, al: 'c', jc: 'c', bg: L.soft, k: mine[i] }, img(k, 56))))) : null;
-  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, owned,
-    card(L, { k: 'go' }, tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22 }),
-      row({ p: [14, 12, 14, 12], r: 16, jc: 'c', al: 'c', gap: 8, bg: L.accent, edge: [4, alpha('#ff000000', 0.25)], tap: dress, label: mpt('mp.wardrobeGo') }, img(shirtK, 20), tx(mpt('mp.wardrobeGo'), 16, L.ink, { wt: 900 })))) };
+  // The wardrobe itself: the character stands between its open cedar doors on a rail of hangers, one chunky button.
+  const code = myFigureCode();
+  // The character standing in the wardrobe as a picture of its own (a moving one was cut by the wardrobe's box and
+  // came in late, Marwan 2026-12-05).
+  const fg = code ? await import('../../ui/figure').then((m) => { const g = m.parse(code); return g ? drawn(`wd-me:${code}`, () => { const e = document.createElement('span'); e.style.cssText = 'display:block;width:120px;height:156px'; e.innerHTML = m.figureSvg(g, { still: true }); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%;display:block'); return e; }, 120, 156) : ''; }) : '';
+  const wood = (a: string, b: string): Partial<N> => ({ g: { a: 90, s: [[0, a], [0.5, b], [1, a]] } });
+  const door = (left: boolean) => colN({ abs: [10, left ? null : 6, 10, left ? 6 : null], w: 44, r: 8, ...wood('#ff6b4423', '#ff8a5a30'), edge: [3, '#ff3f2612'], al: left ? 'e' : 's', jc: 'c', p: [0, 6, 0, 6] },
+    colN({ w: 6, h: 6, r: 3, bg: '#ffffd76a' }));
+  const hangers = Array.from({ length: 5 }, (_, i) => colN({ abs: [20, null, null, 70 + i * 34], w: 22, h: 30, r: [4, 4, 10, 10], bg: ['#ff12a594', '#ffff6b4a', '#ff6c5ce7', '#fff59f00', '#ff4caf2a'][i], op: 0.85 }));
+  const bb = cssBox('primary brand-btn');
+  const hero = colN({ k: 'robe', gap: 12, p: [16, 16, 16, 16], r: 24, bg: L.card, bd: [2, L.line], edge: [5, L.line] },
+    colN({ h: 210, r: 18, clip: true, ...wood('#ff3a2414', '#ff5b3a22'), edge: [4, '#ff2a190d'] },
+      colN({ abs: [10, 56, 10, 56], r: 10, g: { a: 180, s: [[0, '#fff3e2c7'], [1, '#ffe2c79c']] } }),
+      colN({ abs: [16, 56, null, 56], h: 4, r: 2, bg: '#ffb8860b' }),
+      ...hangers,
+      fg ? row({ abs: [null, 0, 6, 0], jc: 'c' }, img(fg, 120, 156)) : null,
+      door(true), door(false)),
+    tx(mpt('mp.wardrobeText'), 15, L.muted, { lh: 22, ta: 'c' }),
+    colN({ ...bb, minH: 50, p: [13, 18, 13, 18], r: bb.r ?? 16, al: 'c', jc: 'c', tap: dress, label: mpt('mp.wardrobeGo') },
+      row({ gap: 8, fit: true }, img(shirtK, 20), tx(mpt('mp.wardrobeGo'), 17, '#ffffffff', { wt: 900 }))));
+  // What can still be won: the next few pieces, each with how it comes.
+  const { howText } = await import('../../ui/howText');
+  const RC: Record<string, string> = { cute: '#ffff7eb6', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', mythic: '#ffe0458f' };
+  const toWin = Object.keys(WARDROBE).filter((id) => !ownsPiece(id) && !ids.includes(id)).sort((a, b) => ORDER.indexOf(WARDROBE[b].r) - ORDER.indexOf(WARDROBE[a].r)).slice(0, 6);
+  const winTiles = await Promise.all(toWin.map(async (id) => {
+    const c = RC[WARDROBE[id].r] ?? L.accent;
+    return colN({ k: `tw:${id}`, grow: 1, al: 'c', gap: 4, p: [8, 6, 10, 6], r: 16, bg: L.card, g: { a: 180, s: [[0, mix(c, L.card, 0.18)], [0.6, mix(c, L.card, 0.18)], [0.6, L.card], [1, L.card]] }, bd: [2, mix(c, L.card, 0.45)], edge: [4, mix(c, L.card, 0.5)] },
+      row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: c, self: 's' } as Partial<N>, tx(rt(`fb.r.${WARDROBE[id].r}` as never).toUpperCase(), 9, '#ffffffff', { wt: 900 })),
+      img(await drawn(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56), 56),
+      tx(howText(WARDROBE[id].how), 11, L.muted, { wt: 800, ta: 'c', ln: 3 }));
+  }));
+  const winRows: N[] = [];
+  for (let i = 0; i < winTiles.length; i += 3) { const r = winTiles.slice(i, i + 3); while (r.length < 3) r.push(colN({ grow: 1 })); winRows.push(row({ gap: 8, al: 'x', k: `wr${i}` }, ...r)); }
+  return { top, body: colN({ gap: 14, p: [6, 16, 120, 16] }, waiting, hero, owned,
+    winRows.length ? tx(rt('fb.wardrobeSub'), 14, L.muted, { wt: 700 }) : null, ...winRows) };
 }
 
 let scr: { paint(): void } | null = null;

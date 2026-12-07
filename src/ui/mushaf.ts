@@ -21,7 +21,7 @@ import { markTourSeen, onboarded, tourSeen } from './prefs';
 const guidePending = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
 import { tafsirToggle } from './tafsir';
 import { applyTimeTint, crescent, fillToday, paintMarks, ramadanDay, registerMarks, registerToday, todayItems } from './living';
-import { attachPlayer, loadPlayer, playerActive, replayPosition } from './playerHub';
+import { attachPlayer, loadPlayer, markListeningAway, playerActive, replayPosition } from './playerHub';
 import { setLastRead, setReaderMode } from './prefs';
 import { perfLaunch } from '../perf';
 import { wroteHere } from './wroteHere';
@@ -53,30 +53,9 @@ registerMarks(() => reflections().map((r) => ({ s: r.s, a: r.a, kind: 'reflectio
 // A note's mark pulses once per app session when its page is visited again (not for today's notes).
 const pulsed = new Set<string>();
 const DAY = 86_400_000;
-// The ayah of the day (G2): its reference and translation; Listen plays it here, or a reel of it.
+// Today's ayah, My ayah and Popular this week left this menu (Marwan 2026-12-05: "unnecessary" here; they have their
+// own cards on Goals, News and the widgets). The menu opens on the streak, Light and lamps instead (readStats.ts).
 let listenHere: ((s: number, a: number) => void) | null = null;
-registerToday(async () => {
-  const [meta, d] = await Promise.all([loadMeta(), todaysAyah()]);
-  return [{
-    icon: 'sparkle', text: t('today.ayah', { ref: uiRef(meta[d.s - 1], d.from, d.to) }), href: `#/s/${d.s}/${d.from}`, inline: true,
-    actions: [
-      { label: t('today.listen'), icon: 'play', onClick: () => listenHere?.(d.s, d.from) },
-      { label: t('today.reel'), icon: 'film', href: `#/reel/${d.s}/${d.from}-${d.to}` },
-    ],
-  }];
-});
-// My ayah (owner request 2026-11-24): the personal one, picked from what this user memorises and reads.
-registerToday(() => import('./ayahCards').then((m) => m.myAyahToday((s, a) => listenHere?.(s, a))));
-// Popular this week: the ayat people made reels of most (or the owner's weekly pick), one tap to a reel.
-registerToday(async () => {
-  const [meta, p] = await Promise.all([loadMeta(), import('../data/popular').then((m) => m.loadPopular())]); // with the reciter list, after the page
-  const a = p.ayat[0];
-  if (!a) return [];
-  return [{
-    icon: '✦', text: t(a.trending ? 'today.trending' : 'today.popular', { ref: uiRef(meta[a.surah - 1], a.from, a.to) }), href: `#/s/${a.surah}/${a.from}`, inline: true,
-    actions: [{ label: t('today.popularReel'), icon: 'film', href: `#/reel/${a.surah}/${a.from}-${a.to}` }],
-  }];
-});
 registerToday(async () => {
   const meta = await loadMeta();
   const b = bookmarks()[0];
@@ -165,11 +144,13 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const bar = h('header', { class: 'mushaf-bar' },
     h('a', { class: 'icon-btn back-btn', href: '#/', 'aria-label': t('mushaf.allSurahs') }, icon('back', 22)),
     h('div', { class: 'brand' }, title, sub),
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.listen'), title: t('mushaf.listen'), onclick: () => listenNow() }, icon('listen', 20)),
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('mushaf.memorise'), title: t('mushaf.memorise'), onclick: () => memorisePage() }, icon('sprout', 20)),
     h('a', { class: 'icon-btn', href: '#/search', 'aria-label': t('mushaf.search'), title: t('mushaf.search') }, icon('search', 20)),
     // Create left the tab bar for Learn (2026-12-02): the studio opens from here, with today's ayah.
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('tab.create'), title: t('tab.create'), onclick: () => void openCreate() }, icon('plus', 20)),
+    // Listen and Memorise are the two big buttons (Marwan 2026-12-05: "as obvious and easy as Tarteel")
+    h('div', { class: 'mb-main' },
+      h('button', { class: 'mb-big mb-listen', type: 'button', onclick: () => listenNow() }, icon('listen', 22), h('span', {}, t('sel.listen'))),
+      h('button', { class: 'mb-big mb-memo', type: 'button', onclick: () => memorisePage() }, icon('mic', 22), h('span', {}, t('sel.memo')))),
     today);
   // The surah name always shows whole: it shrinks to fit (down to 14 px), then takes two lines. Measured only while the bar shows.
   const fitTitle = () => {
@@ -187,15 +168,17 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const kit = hasPlugin('NativeUi');
   const topMark = h('span', { class: 'mushaf-bar-native', hidden: true });
   let topNb: import('../native/readerBars').NativeBar<import('../native/readerBars').TopModel> | null = null;
-  let topTitle = '', topSub = '', todayLines: import('./living').TodayItem[] = [];
+  let topTitle = '', topSub = '', todayLines: import('./living').TodayItem[] = [], topStats: import('./readStats').ReadStats | undefined;
   const pick = (f: () => void) => () => { toggleBar(false); f(); };
   const go2 = (href: string) => () => { location.hash = href; };
   const topModel = (): import('../native/readerBars').TopModel => ({
-    title: topTitle, sub: topSub,
+    title: topTitle, sub: topSub, stats: topStats, close: () => toggleBar(false),
+    main: [
+      { label: t('mushaf.listen'), icon: 'listen', text: t('sel.listen'), on: () => listenNow() },
+      { label: t('mushaf.memorise'), icon: 'mic', text: t('sel.memo'), on: () => memorisePage() },
+    ],
     back: { label: t('mushaf.allSurahs'), icon: 'back', on: go2('#/') },
     acts: [
-      { label: t('mushaf.listen'), icon: 'listen', on: () => listenNow() },
-      { label: t('mushaf.memorise'), icon: 'sprout', on: () => memorisePage() },
       { label: t('mushaf.search'), icon: 'search', on: go2('#/search') },
       { label: t('tab.create'), icon: 'plus', on: () => void openCreate() },
     ],
@@ -214,8 +197,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       todayLines = show ? todayLines : [];
       tellTop();
       void import('../native/readerBars').then((m) => m.barsMoved());
-      if (show) void todayItems().then((items) => { todayLines = items; if (bar.classList.contains('show')) tellTop(); });
-    } else if (show) { void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
+      if (show) void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => { todayLines = items; topStats = rs.readStats(); if (bar.classList.contains('show')) tellTop(); });
+    } else if (show) { void import('./readStats').then((m) => { bar.querySelector('.mb-stats')?.remove(); bar.querySelector('.mb-main')!.before(m.statsEl(() => toggleBar(false))); }); void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
   };
   let markTapped = false; // the current tap started on a margin mark
 
@@ -251,6 +234,17 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
         firstPosition = false;
       } else if (!pos) following = false;
       paintPlaying();
+      markListeningAway(); // the "back to the recitation" button: shown whenever this page is not the one recited
+    },
+    away: () => {
+      if (!playing || !ready) return false;
+      return mushaf.wordPage(playing.s, Math.max(1, playing.a), playing.w ?? 1) !== page;
+    },
+    follow: () => {
+      if (!playing) return;
+      following = true;
+      firstPosition = false;
+      go(mushaf.wordPage(playing.s, Math.max(1, playing.a), playing.w ?? 1));
     },
     onShow: (on) => {
       document.body.classList.toggle('listening', on);
@@ -571,6 +565,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
 
   const W = () => view.clientWidth + 16; // a page width plus a small gap between the sheets
   function place() {
+    markListeningAway(); // a page turn may leave (or come back to) the page being recited
     const wide = document.body.classList.contains('mushaf-wide'); // only then do pages scroll
     for (const el of strip.children as HTMLCollectionOf<HTMLElement>) {
       const p = Number(el.dataset.page);
@@ -580,7 +575,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     }
   }
 
-  let recentTimer = 0;
+  let recentTimer = 0, prepOn = false;
   function header() {
     const pg = mushaf.pages[page - 1];
     const segs = pg.lines.filter((l) => l[0] !== 'h' && l[0] !== 'b').flat() as Seg[];
@@ -594,6 +589,13 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     rememberPage(`#/s/${s}/${a}`, page);
     startReadTimer();
     if (tourSeen()) void import('./mushafOffline').then((m) => m.offerMushafDownload()); // F25: after a few pages
+    // The phone's kit: "Preparing your mushaf" over this page while its font is in the Play pack still on its way.
+    if (kit) {
+      const here = page, waiting = () => page === here && !!placeholders.get(here)?.classList.contains('loading') && packWaiting(here);
+      if (waiting()) void import('../native/mushafPrep').then((m) => m.prepFor(waiting));
+      else if (prepOn) void import('../native/mushafPrep').then((m) => m.prepGone());
+      prepOn = waiting();
+    }
     // "Recently read" on the search screen: pages stayed on for a few seconds, not ones swiped past.
     clearTimeout(recentTimer);
     const p = page;
@@ -609,7 +611,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       const el = h('div', { class: 'mushaf-page loading', 'data-page': String(p), 'aria-busy': 'true', 'aria-label': t('common.page', { n: p }) },
         ...lines);
       // Play build: the page's font still on its way in the asset pack → "Preparing your mushaf".
-      if (packWaiting(p)) void import('./mushafPrep').then((m) => { if (el.classList.contains('loading')) el.append(m.prepCard()); });
+      if (packWaiting(p) && !kit) void import('./mushafPrep').then((m) => { if (el.classList.contains('loading')) el.append(m.prepCard()); });
       placeholders.set(p, el);
     }
     return placeholders.get(p)!;
@@ -635,6 +637,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   // frame is painted, so opening Read draws one page, not three (speed pass 3: each fit measures its page).
   let neighboursLater = true;
   function layout() {
+    markListeningAway();
     const id = ++renderId;
     const want = [page - 1, page, page + 1].filter(valid);
     let show = neighboursLater && built.has(page) ? [page] : want;
@@ -928,14 +931,23 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     else if (e.key === ' ' && playerActive()) { e.preventDefault(); void player().then((p) => p.toggle()); }
   };
   let resizeTimer = 0;
-  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = window.setTimeout(() => { refitAll(); place(); fitTitle(); }, 120); };
+  // A keyboard (ours, or another app's floating window on top) only shortens the window: the page keeps its full height
+  // instead of being squashed, and comes back as it was when the keyboard goes.
+  let fullW = innerWidth, fullH = innerHeight;
+  const keyboardUp = () => innerWidth === fullW && innerHeight < fullH - 100;
+  const onResize = () => {
+    if (keyboardUp()) { area.style.bottom = 'auto'; area.style.height = `${fullH}px`; return; }
+    area.style.bottom = ''; area.style.height = '';
+    fullW = innerWidth; fullH = innerHeight;
+    clearTimeout(resizeTimer); resizeTimer = window.setTimeout(() => { setWide(); refitAll(); place(); fitTitle(); }, 120);
+  };
   window.addEventListener('keydown', onKey);
   window.addEventListener('resize', onResize);
 
   // Open on the real page, not its placeholder. In the Play build a page whose font is still in the asset pack opens
   // on the preparing card at once instead of waiting.
   const first = buildPage(page).catch(() => {});
-  await (FONT_PACK || lateFont(page) ? Promise.race([first, new Promise((r) => setTimeout(r, 500))]) : first);
+  await (FONT_PACK || lateFont(page) ? Promise.race([first, new Promise((r) => setTimeout(r, 800))]) : first);
   layout();
   replayPosition(); // listening from another screen: back on the page being recited
   void loadPageFont(page).then(() => requestAnimationFrame(() => perfLaunch('mushaf page')), () => {});

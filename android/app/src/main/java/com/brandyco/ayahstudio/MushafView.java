@@ -90,6 +90,12 @@ public class MushafView extends View {
         Pic p = pics.get(page);
         return on && rest && ready && paper != null && p != null && p.bm != null && !p.bm.isRecycled() && cur == page && jsTurn >= turn;
     }
+    /** Back on screen after the app was left: draw again (or step aside) at once. */
+    @Override protected void onWindowVisibilityChanged(int v) {
+        super.onWindowVisibilityChanged(v);
+        if (v == VISIBLE) { atRest(); if (getVisibility() == VISIBLE) invalidate(); }
+    }
+
     /** At rest: up, drawing the page, or out of the way. */
     private void atRest() {
         if (mode != IDLE && mode != WATCH) return;
@@ -302,6 +308,13 @@ public class MushafView extends View {
         if (paper != null) { r.set(x - pm * dpr, y - pm * dpr, x + (pw + pm) * dpr, y + (ph + pm) * dpr); c.drawBitmap(paper, null, r, bmp); }
         Pic p = pics.get(q);
         if (p == null || p.bm == null || p.bm.isRecycled()) { skeleton(c, x, y); return; }
+        // A picture made for another page size (the reader's window changed; its new picture is on its way): shown
+        // scaled to the page as it is now, never left smaller than its paper, which read as a squashed page.
+        if (pw > 0 && ph > 0 && (Math.abs(p.w - pw) > 1 || Math.abs(p.h - ph) > 1)) {
+            float s = Math.min(pw / p.w, ph / p.h), ox = (pw - p.w * s) / 2;
+            r.set(x + ox * dpr, y, x + (ox + p.w * s) * dpr, y + p.h * s * dpr);
+            c.drawBitmap(p.bm, null, r, bmp); return; // no selection or recited tint until it fits
+        }
         float[] wd = p.words;
         if (sel != null) {
             fill.setColor(cSel);
