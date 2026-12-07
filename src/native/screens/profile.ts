@@ -11,7 +11,6 @@ import { BADGES, badgeStates } from '../../data/badges';
 import { streak, stats } from '../../data/journey';
 import { levelLabel, levelProgress, myXp } from '../../data/xp';
 import { wallet } from '../../data/garden';
-import { unreadCount } from '../../data/notifs';
 import { ft } from '../../i18n/friends';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { mpt } from '../../i18n/mePages';
@@ -72,7 +71,8 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
   const fw = p.follow;
   const tierText = mix('#ffffffff', tc, 0.55);
   const main: (N | null)[] = [
-    row({ gap: 8, al: 'c' }, tx(o.guest ? name : o.mine ? `${name} · ${ft('fr.you2')}` : name, 26, L.text, { wt: 900, ln: 2, lh: 30 }), img(flagK, 24, 18)),
+    // the flag first and the name taking the rest, so a long name wraps instead of running off the edge
+    row({ gap: 8, al: 'c' }, flagK ? img(flagK, 24, 18) : null, tx(o.guest ? name : o.mine ? `${name} · ${ft('fr.you2')}` : name, 26, L.text, { wt: 900, ln: 2, lh: 30, grow: 1 })),
     row({ gap: 6, wrap: true },
       p.tier !== undefined && !o.guest ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha(tc, 0.22), fit: true }, tx(rt(`rk.tier.${tierOf(p.tier)}` as RankKey), 12, tierText, { wt: 900 })) : null,
       p.lamp && !p.private ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha('#ffffc83d', 0.22), fit: true }, tx(rt(`rk.lamp${p.lamp}` as RankKey), 12, L.text, { wt: 800 })) : null),
@@ -214,17 +214,16 @@ export function mount(root: HTMLElement): () => void {
     } else scr.paint();
   };
   const build = async (tp: Taps, L: Look): Promise<Built> => {
-    const [bellK, gearK] = await Promise.all([iconArt('bell', 22, '#ffffffff'), iconArt('gear', 22, '#ffffffff')]);
-    const n = unreadCount();
-    void bellK; void n;
-    const buttons = row({ gap: 8, fit: true },
-      darkBtn(gearK, tp.on(() => { location.hash = '#/me/settings'; }), t('me.settings')));
+    // Settings as a plain icon on the sky like Duolingo's profile, the same size as the top bar's (no circle behind it).
+    const gearK = await iconArt('gear', 26, '#ffffffff');
+    const buttons = row({ fit: true },
+      colN({ w: 44, h: 44, al: 'c', jc: 'c', tap: tp.on(() => { location.hash = '#/me/settings'; }), label: t('me.settings') }, img(gearK, 26)));
     // Signed in = the full page, even before Ranks knows the player (a new account just synced): the same page as
     // your own profile from Ranks, never the cut-down guest one (Marwan 2026-12-07).
     const guest = !account();
     const p: Profile = !guest && prof ? prof : guestProfile(row0, guest ? null : account()?.name ?? null);
-    // the shared main top bar on the profile's own night (its first sky colour), white icons
-    const top = await (await import('./mainTop')).mainTopBar(tp, { ...L, text: '#ffffffff' }, [], { bg: profileSky(p.tier ?? 0)[0][1] });
+    // the same main top bar as every other tab: its colour, sizes and spacing (Marwan 2026-12-07: no gold band)
+    const top = await (await import('./mainTop')).mainTopBar(tp, L);
     const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load() });
     // Doors: the wardrobe, stats & badges, the library.
     const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: '#6b0a0618', bd: [1, '#14ffffff'], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },
