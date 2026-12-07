@@ -34,6 +34,10 @@ function overStale() {
 let moments = 0;
 addEventListener('kit-moment', (e) => { moments = Number((e as CustomEvent).detail) || 0; });
 
+/** The screen a button opened the reader from (src/ui/tabs.ts goMushaf), kept while the reader stays open. */
+const readFrom = () => { try { return sessionStorage.getItem('readFrom'); } catch { return null; } };
+addEventListener('hashchange', () => { if (!READ.test(location.hash)) try { sessionStorage.removeItem('readFrom'); } catch { /* ignore */ } });
+
 async function init() {
   if (!isNative()) return;
   const { App } = await import('@capacitor/app');
@@ -41,6 +45,7 @@ async function init() {
     if (moments > 0) return;
     const h = location.hash;
     if (modal(history.state)) { history.back(); return; }
+    if (READ.test(h) && readFrom() && canGoBack) { overStale(); history.back(); return; }
     if (isHome(h)) { void App.minimizeApp(); return; }
     const root = ROOTS.includes(h) || h === '#/kids' || READ.test(h) ? null : ROOTS.find((r) => h.startsWith(`${r}/`));
     if (root === null) { location.replace(home()); return; }

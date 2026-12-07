@@ -36,7 +36,9 @@ export type Tab = 'read' | 'goals' | 'learn' | 'create' | 'ranks' | 'me';
 export type Intent = 'listen' | 'pick' | 'bookmarks' | 'reflections' | 'ramadan' | 'tour' | `page:${number}` | `play:${number}:${number}`;
 export interface TabHandlers { read?: () => void }
 
-export const goMushaf = (intent?: Intent) => {
+/** Opens the reader. From a button on another screen (a goal's Read, a quest's Go…) Android's back returns to that
+ *  screen (`readFrom`, src/backButton.ts); from the Read tab it does not (tab switches never count). */
+export const goMushaf = (intent?: Intent, fromTab = false) => {
   if (intent === 'pick' && document.body.classList.contains('mushaf-mode')) {
     // Already on the page: just put the bars away and say how to select.
     document.querySelector('.mushaf-bar')?.classList.remove('show');
@@ -44,7 +46,12 @@ export const goMushaf = (intent?: Intent) => {
     pickHint();
     return;
   }
-  try { if (intent) sessionStorage.setItem('tabIntent', intent); } catch { /* ignore */ }
+  try {
+    if (intent) sessionStorage.setItem('tabIntent', intent);
+    const at = location.hash;
+    if (fromTab || !at || at === '#' || /^#\/s\//.test(at)) sessionStorage.removeItem('readFrom');
+    else sessionStorage.setItem('readFrom', at);
+  } catch { /* ignore */ }
   const to = lastRead();
   if (location.hash === to) window.dispatchEvent(new HashChangeEvent('hashchange'));
   else location.hash = to;
@@ -123,7 +130,7 @@ export function tabBar(active: Tab, on: TabHandlers = {}, auto = false): HTMLEle
     }, h('i', { class: 'tab-box', 'aria-hidden': 'true' }, (id === 'me' && meAv()) || art(id as TabId)));
   return h('nav', { class: `tabbar${auto ? ' auto' : ''}`, 'aria-label': t('tab.nav') },
     // Listening from another screen: Read goes back to the page being recited.
-    btn('read', 'book', t('tab.read'), on.read ?? (() => (playerActive() ? followAlong() : goMushaf()))),
+    btn('read', 'book', t('tab.read'), on.read ?? (() => (playerActive() ? followAlong() : goMushaf(undefined, true)))),
     btn('goals', 'target', t('tab.goals'), () => { if (location.hash !== '#/goals') location.hash = '#/goals'; }),
     // Learn sits in the middle (owner request 2026-12-02: the courses; Create moved to the mushaf's top bar).
     btn('learn', 'sprout', t('tab.learn'), () => { if (location.hash !== '#/learn') location.hash = '#/learn'; }),

@@ -18,15 +18,21 @@ const { SKY, INK, SOFT, GOLD, CORAL } = rp;
 
 export function openDuelNative(onChange?: () => void) {
   haptic(6);
-  void Promise.all([import('../../ui/challenges'), import('../../i18n/challenges'), import('../../together/ranks'), import('../../ui/chest'), import('../../data/goals')])
-    .then(([cm, ci, rk, ch, gl]) => {
-      let st: DuelState | null = null, err = '', seen: string | null = null, fullAt = Date.now();
+  // The page opens at once (the tab bar goes with the tap); its code comes in while the first frame is built.
+  const mods = Promise.all([import('../../ui/challenges'), import('../../i18n/challenges'), import('../../together/ranks'), import('../../ui/chest'), import('../../data/goals')]);
+  void import('../../ui/rankAvatars'); void import('../../ui/figure');
+  {
+      let st: DuelState | null = null, err = '', seen: string | null = null, fullAt = Date.now(), busy = false;
       const load = async (fresh: boolean) => {
+        const rk = (await mods)[2];
         try { st = await rk.myDuel(fresh); err = ''; } catch (e) { if (!st) err = errMsg(e); }
         pg.paint();
       };
-      const clk = (ms: number, days = false) => cm.clock(ms, days);
       const pg = overlay('duel', async (tp: Taps, _L: Look, close) => {
+        busy = true;
+        try {
+        const [cm, ci, rk, ch, gl] = await mods;
+        const clk = (ms: number, days = false) => cm.clock(ms, days);
         const x = await iconArt('close', 22, INK);
         const top = row({ p: [10, 12, 4, 12], bg: SKY }, colN({ w: 42, h: 42, r: 21, al: 'c', jc: 'c', tap: tp.on(close), label: t('common.close') }, img(x, 22)),
           tx(ci.clt('du.title').toUpperCase(), 13, GOLD, { wt: 900, grow: 1, ta: 'c' }), colN({ w: 42, h: 42 }));
@@ -36,7 +42,8 @@ export function openDuelNative(onChange?: () => void) {
         const me = myFigureCode() ?? await import('../../ui/figure').then((m) => m.encode(m.DEFAULT)), them = d && !d.rival.private ? d.rival.figure ?? null : null;
         const themDisc = d && !them ? await rp.avK({ ...d.rival }, 84, false) : '';
         // each side gets half the row less the VS ring: a long name goes smaller and wraps between its words, never cut
-        const nameW = Math.max(60, Math.floor((innerWidth - 24 - 12 - 56) / 2));
+        // (the page's sides 32, the row's 24, its gaps 12, the VS ring 56)
+        const nameW = Math.max(60, Math.floor((innerWidth - 32 - 24 - 12 - 56) / 2));
         const hero = (code: string | null, id: string, name: string, lead: boolean, disc = '') => colN({ grow: 1, al: 'c', gap: 6 },
           colN({ w: 120, h: 150, al: 'c', jc: disc ? 'c' : 'e', r: 60, bg: lead ? alpha(GOLD, 0.16) : '#14ffffff' },
             code ? tp.actor(id, code, 116, 146) : disc ? avImg(disc, 84) : null),
@@ -101,11 +108,13 @@ export function openDuelNative(onChange?: () => void) {
         }
         return { top, bg: SKY, sky: [[0, SKY], [0.6, '#ff3a2392'], [1, '#ff1b123d']],
           body: colN({ p: [0, 16, 60, 16], gap: 14 }, stage, ...kids) };
+        } finally { busy = false; }
       }, { onClose: () => { clearInterval(tick); clearInterval(watch); onChange?.(); } });
-      // the clocks (once a second), and the score following the rival
-      const tick = window.setInterval(() => { if (!document.hidden && st?.duel) pg.paint(); }, 1000);
+      // the clocks (once a second, never piling up on a slow phone), and the score following the rival
+      const tick = window.setInterval(() => { if (!document.hidden && !busy && st?.duel) pg.paint(); }, 1000);
       const watch = window.setInterval(async () => {
         if (document.hidden) return;
+        const rk = (await mods)[2];
         if (!st?.duel) { if (Date.now() - fullAt > 30_000) { fullAt = Date.now(); await load(true); } return; }
         const p = await rk.socialPulse('rival').catch(() => null);
         if (p !== null && p === seen && Date.now() - fullAt < 60_000) return;
@@ -113,5 +122,5 @@ export function openDuelNative(onChange?: () => void) {
         await load(true);
       }, 10_000);
       void load(false).then(() => load(true));
-    });
+  }
 }

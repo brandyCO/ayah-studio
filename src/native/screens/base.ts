@@ -285,12 +285,28 @@ function barAway() {
   document.documentElement.classList.toggle('kit-full', !!coverBy || pagesOver > 0);
   window.dispatchEvent(new Event('kit-full'));
 }
+/** The kit pages open over the screens (overlays, the builder): a screen made before the newest of them holds its
+ *  repaints until it is uncovered (QA 2026-12-07: Goals kept rebuilding under the duel page right after a start, and the
+ *  page took a minute to show). What opens after a page (its own surface, a profile over it) paints as usual. */
+let surfSeq = 0;
+const pagesAt: number[] = [];
 /** A full page over the screens (it keeps its own back button and dock): the tab bar goes until it closes. */
 export function pageOver(): () => void {
   pagesOver++; barAway();
+  const at = surfSeq;
+  pagesAt.push(at);
   let done = false;
-  return () => { if (done) return; done = true; pagesOver = Math.max(0, pagesOver - 1); barAway(); };
+  return () => {
+    if (done) return;
+    done = true; pagesOver = Math.max(0, pagesOver - 1);
+    const i = pagesAt.lastIndexOf(at);
+    if (i >= 0) pagesAt.splice(i, 1);
+    barAway();
+    window.dispatchEvent(new Event('kit-uncovered'));
+  };
 }
+const quranText = (n: N | null | undefined): boolean => !!n && (n.f === 'q' || n.f === 'a' || !!n.kids?.some(quranText));
+const underPage = (born: number) => pagesAt.length > 0 && born <= pagesAt[pagesAt.length - 1];
 // A full-page screen opened over others (the builder, the shop, the room): the characters of the screens under it step
 // off until it closes (Marwan 2026-12-05: the Me page's character stayed on top of the builder's).
 let serial = 0;
@@ -336,6 +352,7 @@ function saveSnap(sid: string, dark: boolean, s: Surface) {
 }
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
+  const born = ++surfSeq;
   let hadFields = false, held = false, warmed = false, warm: { t: Taps; b: Built; at: number; dark: boolean } | null = null;
   const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;
@@ -344,7 +361,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   async function paint() {
     if (gone) return;
     if (building) { again = true; return; }
-    if (coverBy && coverBy !== sid && shown) { held = true; return; }
+    if (shown && ((coverBy && coverBy !== sid) || underPage(born))) { held = true; return; }
     building = true;
     try {
       if (away() && !shown && !warmed && root.closest('[data-warm]')) {
@@ -359,9 +376,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         return;
       }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
-      // The screen kept from last time needs only the interface face (Nunito, or the Arabic one) to show; the Quran faces
-      // follow before the fresh build (all five took seconds after a restart on a slow phone: QA 2026-12-07).
-      if (!MOCK()) await (shown ? uiFont() : uiFontFor(dir() === 'rtl' ? ['Nunito', 'ArabicUI', 'ArabicUI-b'] : ['Nunito'])).catch(() => {});
+      // Only the interface face (Nunito, or the Arabic one) is waited for here; the Quran faces only by a tree that writes
+      // in them, below (all five took seconds after a restart on a slow phone: QA 2026-12-07).
+      if (!MOCK()) await uiFontFor(dir() === 'rtl' ? ['Nunito', 'ArabicUI', 'ArabicUI-b'] : ['Nunito']).catch(() => {});
       const L = look();
       // Shown at once from what was built ahead however long ago (a fresh build follows): a tab first opened after a few
       // minutes was built from nothing again (Marwan 2026-12-05: "I don't want to wait 1 to 2 seconds even the first time").
@@ -378,7 +395,6 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
           (globalThis as { __uiAt?: number }).__uiAt = performance.now();
         }
       }
-      if (!MOCK()) await uiFont().catch(() => {});
       if (gone) return;
       const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
@@ -386,6 +402,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const b = w0 ? w0.b : await build(t, L).finally(() => clearTimeout(slow));
       if (w0) { clearTimeout(slow); again = true; } // shown from what was built ahead; built fresh right after
       if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
+      // The Quran faces (sent after the interface ones, seconds on a slow phone after a start) are waited for only by a
+      // tree that writes in them: a page of plain words opened then showed after a minute (QA 2026-12-07, the duel page).
+      if (!MOCK() && (quranText(b.body) || quranText(b.top) || quranText(b.dock))) await uiFont().catch(() => {});
       if (gone || away()) return;
       taps = t;
       topId = b.top?.id ?? '__top';
