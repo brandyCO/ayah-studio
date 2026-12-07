@@ -9,7 +9,7 @@ import { kitOn } from '../native';
 import { icon } from './icons';
 import { clt, type ChallengeKey } from '../i18n/challenges';
 import {
-  CHALLENGE_KINDS, answerChallenge, cancelChallenge, challengeFriend, claimChallenge, teamWithFriend, claimDuel, myChallenges, myDuel, socialPulse, staleFirst, StaleMiss,
+  CHALLENGE_KINDS, answerChallenge, cancelChallenge, challengeFriend, sendAgain, claimChallenge, teamWithFriend, claimDuel, myChallenges, myDuel, socialPulse, staleFirst, StaleMiss,
   type Challenge, type ChallengeKind, type ChallengeResult, type DuelQuest, type DuelState, type Row,
 } from '../together/ranks';
 import { chestArt, chestTier } from './chest';
@@ -115,6 +115,17 @@ export function card(c: Challenge, repaint: () => void): HTMLElement | null {
       h('div', { class: 'chips' }, h('button', { class: 'primary brand-btn', onclick: act(true) }, clt('cl.yes')), h('button', { class: 'chip', onclick: act(false) }, clt('cl.no'))));
   }
   if (c.waiting) return null; // a link nobody took yet: kept on Ranks → My boards
+  if (c.asked && c.expired) { // unanswered for 3 days: a gentle note, and the same challenge again in one tap
+    return h('div', { class: 'cl-card wait' }, head,
+      h('div', { class: 'cl-who' }, theirDisc(c.friend, 40), h('p', { class: 'small' }, clt('cl.noAnswer', { name: who }))),
+      h('div', { class: 'chips' },
+        h('button', { class: 'primary brand-btn', onclick: async () => {
+          haptic(10);
+          try { await sendAgain(c); toast(clt('cl.sent', { name: who })); } catch (e) { toast((e as Error).message); }
+          repaint();
+        } }, clt('cl.again')),
+        h('button', { class: 'chip', onclick: async () => { try { await cancelChallenge(c.id); } catch (e) { toast((e as Error).message); } repaint(); } }, clt('cl.no'))));
+  }
   if (c.asked) {
     return h('div', { class: 'cl-card wait' }, head,
       h('div', { class: 'cl-who' }, theirDisc(c.friend, 40), h('p', { class: 'small' }, clt('cl.asked', { name: who }))),
@@ -155,7 +166,7 @@ export async function challengesPanel(repaint: () => void, fresh = false, kept =
   let got: Awaited<ReturnType<typeof get>>;
   try { got = kept ? await staleFirst(get) : await get(); } catch (e) { if (e instanceof StaleMiss) return null; throw e; }
   const [list, duel] = got;
-  const cards = list.filter((c) => !(c.expired && !c.incoming) && !(c.over && c.claimed)).map((c) => card(c, repaint)).filter((x): x is HTMLElement => !!x);
+  const cards = list.filter((c) => !(c.expired && !c.asked) && !(c.over && c.claimed)).map((c) => card(c, repaint)).filter((x): x is HTMLElement => !!x);
   const find = h('button', { class: 'chip cl-find', onclick: () => { try { sessionStorage.setItem('rankView', 'friends'); } catch { /* ignore */ } location.hash = '#/ranks'; } }, `＋ ${clt('cl.find')}`);
   const d = duel?.duel;
   const pill = d ? h('button', { class: 'chip cl-duel-pill', onclick: () => { try { sessionStorage.setItem('rankView', 'league'); } catch { /* ignore */ } location.hash = '#/ranks'; } },
@@ -173,7 +184,16 @@ export const QUEST_IC: Record<DuelQuest['kind'], string> = { pages: 'book', list
 export function goDo(kind: DuelQuest['kind']) {
   if (kind === 'lessons') { location.hash = '#/learn'; return; }
   if (kind === 'dhikr') { void import('./tasbih').then((m) => m.openTasbih()); return; }
-  if (kind === 'adhkar') { void import('./dayLanterns').then((m) => m.openNextMoment()); return; }
+  if (kind === 'adhkar') {
+    // The morning adhkar until Asr, the evening ones from Asr, while not yet said today; else the du'a moment whose time it is.
+    void Promise.all([import('../data/adhkar'), import('../data/journey'), import('../data/goalActions')]).then(([a, j, g]) => {
+      const r = j.todayRec(), h = new Date().getHours();
+      if (h >= 3 && !a.eveningOpen() && !r.ad) return g.openAdhkarSession('s');
+      if (a.eveningOpen() && h < 21 && !r.am) return g.openAdhkarSession('m');
+      void import('./dayLanterns').then((m) => m.openNextMoment());
+    });
+    return;
+  }
   void import('./tabs').then((m) => m.goMushaf(kind === 'listen' ? 'listen' : undefined));
 }
 

@@ -7,6 +7,7 @@
 // when one is set, so a code is 14 digits as before or 22.
 
 import { ANIMALS, ANIMAL_ORDER } from './animals';
+import { restFaceFor } from '../data/persona';
 
 export const SLOTS = ['face', 'skin', 'body', 'hair', 'hairC', 'beard', 'head', 'headC', 'outfit', 'outC', 'glasses', 'hold', 'pose', 'bg',
   'eyes', 'brows', 'mouth', 'cheeks', 'age', 'wrap', 'pattern', 'acc', 'pet'] as const;
@@ -2064,6 +2065,8 @@ function rideParts(f: Fig, r: ReturnType<typeof ridePlan>): { back: string; fron
 const kid = (f: Fig) => f.body === BOY || f.body === GIRL;
 /** The whole character, standing on the ground. An actor also carries every feeling's face and raised arms. */
 export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean } = {}): string {
+  // The user's own character at rest wears its personality's face (data/persona.ts REST_FACE).
+  if (!o.xp && !o.pose && !o.cheer && !o.actor) { const rf = restFaceFor(encode(f)); if (rf) o = { ...o, xp: rf as Xp }; }
   const P = plan(f), T = U(P);
   const cape = capeHead(f);
   // A still in one of the feelings' poses (the builder's personality tiles, the light actor): its arms in place of

@@ -40,7 +40,7 @@ const ar: Partial<Record<DailyKey, string>> = {
   'dy.share': 'شارك',
   'dy.read': 'اقرأ',
   'dy.shareTitle': 'آية اليوم',
-  'dy.shareInvite': 'اقرأها معي في آيامو:',
+  'dy.shareInvite': 'اقرأها معي في Ayamo:',
   'dy.wgMine': 'آيتي',
   'dy.wgMineDesc': 'آية مختارة مما تحفظ وتقرأ. وفي الحجم الكبير تظهر مع آية اليوم.',
   'dy.wgTodayDesc': 'الآية نفسها للجميع، جديدة كل يوم. وفي الحجم الكبير تظهر مع آيتك.',

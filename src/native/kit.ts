@@ -133,10 +133,20 @@ let sheetSeq = 0;
  *  while a sheet covers it (`kit-sheets` event) and come back when the last one closes. */
 export let sheetsOpen = 0;
 
-/** Every `toast()` of the app is drawn by the phone (the page's own when the kit refuses, e.g. with a screen reader). */
+/** Every `toast()` of the app is the phone's note pop-up (notePopup.ts; the page's own when the kit refuses, e.g. with a
+ *  screen reader), made ready at the start so the first note shows at once. */
 export function installToast() {
-  void import('../ui/dom').then(({ setToastHook, toast }) => setToastHook((m) => {
-    void nativeToast(m).catch(() => toast(m, true));
+  void import('../ui/dom').then(({ setToastHook, toast }) => setToastHook((m, o) => {
+    void import('./notePopup').then((n) => n.notePopup(m, o)).catch(() => toast(m, true));
     return true;
   }));
+  const ready = () => void import('./notePopup').then((n) => n.prepareNote()).catch(() => {});
+  if ('requestIdleCallback' in window) requestIdleCallback(ready, { timeout: 4000 }); else setTimeout(ready, 1500);
 }
+/** A layer over the screens that is not a sheet (the note pop-up) also sends the characters off while it shows, and steps
+ *  back over its own history entry the way a sheet does (marked, so an open sheet under it stays). */
+export function coverOn(on: boolean) {
+  sheetsOpen = Math.max(0, sheetsOpen + (on ? 1 : -1));
+  window.dispatchEvent(new CustomEvent('kit-sheets', { detail: sheetsOpen }));
+}
+export function stepBack() { stepsBack++; history.back(); }

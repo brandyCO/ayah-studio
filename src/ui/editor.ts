@@ -2320,7 +2320,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     ].filter((x) => x.length > 2);
     lines.push('', tags.join(' '), '');
     const link = templateLink();
-    if (ar) lines.push(`اصنع هذا المقطع بنفسك في آيامو: ${link}`);
+    if (ar) lines.push(`اصنع هذا المقطع بنفسك في Ayamo: ${link}`);
     else lines.push(`Make this reel yourself in Ayamo: ${link}`);
     return lines.join('\n');
   }

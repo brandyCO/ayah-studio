@@ -147,5 +147,6 @@
 "@session": "Your sign-in has expired. Please sign in again",
 "@rate": "Too many requests, try again in a moment",
 "@offline": "No internet connection, try again",
-"@generic": "Could not do that right now, try again"
+"@generic": "Could not do that right now, try again",
+"You have a challenge waiting for an answer": "You have a challenge waiting for an answer"
 }

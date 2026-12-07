@@ -4,7 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { overlay } from './overlay';
-import { alpha, avDrawn, avImg, chip, drawn, iconArt, imageArt, img, mix, tx, type Look, type Taps } from './base';
+import { alpha, avDrawn, avImg, chip, drawn, iconArt, imageArt, img, mix, tx, type Look, type Taps, lightStarK } from './base';
 import { dir, t, locale } from '../../i18n';
 import { ft, type FriendKey } from '../../i18n/friends';
 import { rt } from '../../i18n/ranks';
@@ -72,7 +72,14 @@ export function followListNative(pid: string, kind: 'followers' | 'following', n
 
 export function challengePickerNative(friend: { pid: string; name: string }, after?: () => void) {
   haptic(6);
-  void Promise.all([import('../../ui/challenges'), import('../../i18n/challenges'), import('../../together/ranks')]).then(([cm, ci, rk]) => {
+  void Promise.all([import('../../ui/challenges'), import('../../i18n/challenges'), import('../../together/ranks'), import('../../i18n')]).then(async ([cm, ci, rk, i18]) => {
+    // One challenge waits for an answer at a time (the server holds to it too): say so before picking a kind
+    // (asked afresh first when the kept list says one waits, as it may have been answered since).
+    const kept = rk.peekKept<import('../../together/ranks').Challenge[]>('challenges');
+    if (rk.waitingChallenge(kept) && rk.waitingChallenge(await rk.myChallenges(true).catch(() => kept))) {
+      toast(i18.localMsg('You have a challenge waiting for an answer'));
+      return;
+    }
     let team = false;
     // eslint-disable-next-line prefer-const
     let sh: { update(): Promise<void> } | null = null;
@@ -160,7 +167,7 @@ export function giftSheetNative(pid: string, name: string) {
       let busy = 0;
       const s = nativeSheet(async (tp, L, close) => {
         const left = gd.wallet();
-        const [starK, giftK, bagK] = await Promise.all([drawn('sh-star', () => lc.star(), 24, 24), iconArt('gift', 24, L.accent), iconArt('bag', 18, L.text)]);
+        const [starK, giftK, bagK] = await Promise.all([lightStarK(24), iconArt('gift', 24, L.accent), iconArt('bag', 18, L.text)]);
         const amt = (n: number) => {
           const short = left < n;
           return colN({ grow: 1, al: 'c', gap: 6, p: [12, 4, 12, 4], r: 18, bg: L.card, bd: [1.5, L.line], edge: [3, L.line], op: short || busy === n ? 0.45 : 1, k: `g${n}`,
@@ -173,7 +180,11 @@ export function giftSheetNative(pid: string, name: string) {
                 void import('../../ui/sfx').then((m) => { m.sfx.pop(0, true); m.sfx.shimmer(); });
                 toast(sh.sht(now ? 'sh.giftSent' : 'sh.giftQueued', { name }));
                 close();
-              } catch (e) { toast((e as Error).message === 'need' ? sh.sht('sh.need', { n: n - gd.wallet() }) : (e as Error).message); busy = 0; void s.update(); }
+              } catch (e) {
+                if ((e as Error).message === 'need') toast(sh.sht('sh.need', { n: n - gd.wallet() }), { action: { label: sh.sht('sh.earn'), on: () => { close(); location.hash = '#/goals'; } } });
+                else toast((e as Error).message);
+                busy = 0; void s.update();
+              }
             }), label: `${n}` },
           img(giftK, 24), row({ gap: 3, fit: true }, img(starK, 16), tx(num(n), 15, L.text, { wt: 900 })));
         };
@@ -221,7 +232,7 @@ export function flagPickerNative(current: string, labels: { title: string; sub: 
       for (const x of list) if (x.c && !flags.has(x.c) && !want.includes(x.c)) want.push(x.c);
       void load();
       const rowOf = (x: { c: string; n: string }) => row({ gap: 12, p: [12, 14, 12, 14], k: x.c || 'none', bg: x.c === current ? alpha(L.accent, 0.12) : undefined,
-        tap: tp.on(() => { haptic(10); current = x.c; void save(x.c).then(close, (e) => toast((e as Error).message)); }), label: x.n },
+        tap: tp.on(() => { haptic(10); current = x.c; void save(x.c).then(() => close(), (e) => toast((e as Error).message)); }), label: x.n },
       x.c ? (img(flags.get(x.c) ?? '', 24, 18) ?? colN({ w: 24, h: 18, r: 3, bg: L.soft })) : colN({ w: 24, h: 18, r: 3, bd: [1.5, L.line] }),
       tx(x.n, 15, L.text, { wt: 800, grow: 1, ln: 1 }), x.c === current ? tx('✓', 16, L.accent, { wt: 900 }) : null);
       const focus = first;

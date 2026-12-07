@@ -6,7 +6,7 @@
 // ×2 ×3 ×4 and their extra chests, the burst, the coins, the prizes pouring out, the words, Continue) is the phone's cue.
 // The page plays only the sounds, the character's feelings and the sparks (Stage) on the scene's events.
 import { drop, holdPage, momentLight, popIn, spring, squash, uncover } from '../../ui/juice';
-import { chestArt } from '../../ui/chest';
+import { chestArt, chestTier } from '../../ui/chest';
 import { freezeArt } from '../../ui/flat';
 import type { Loot } from '../../ui/celebrate';
 import { sfx } from '../../ui/sfx';
@@ -59,6 +59,41 @@ function plan(c: ChestMoment): Tap[] {
     if (done) break;
   }
   return out;
+}
+
+
+/** The chest's own pictures (one per layer), made once per tier, size and look and kept by the phone, so the next
+ * chest opens without making them again. */
+function artPics(tier: number, AW: number, AH: number, SC: number, core: string) {
+  const art = chestArt(tier as 0 | 1 | 2 | 3 | 4);
+  const defs = [...art.innerHTML.matchAll(/<defs>[\s\S]*?<\/defs>/g)].map((x) => x[0]).join('');
+  const layerSvg = (sel: string) => {
+    const x = art.querySelector(sel);
+    const sv = x?.querySelector(':scope > svg') ?? null;
+    return sv ? sv.outerHTML.replace(/<svg([^>]*)>/, `<svg$1>${defs}`) : '';
+  };
+  const shadowSvg = [...art.children].find((x) => x.tagName.toLowerCase() === 'svg' && x.querySelector('.ck-shadow'))?.outerHTML ?? '';
+  const boxSvg = [...art.children].filter((x) => x.tagName.toLowerCase() === 'svg' && !x.querySelector('.ck-shadow'))[0]?.outerHTML ?? '';
+  const key = `chest|${tier}|${Math.round(AW * SC)}|${core}|${(art.innerHTML.match(/fill="#[0-9a-f]{6}"/g) ?? []).slice(0, 3).join()}`;
+  const ap = (name: string, svg: string) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, SC)) : 0);
+  const [pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura] = [
+    ap('shadow', shadowSvg), ap('box', boxSvg), ap('lid', layerSvg('.ck-lid')), ap('lock', layerSvg('.ck-lock')),
+    ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura')),
+  ];
+  const crackSvg = (d: string, w: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76"><path d="${d}" fill="none" stroke="${core}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const pCracks = CRACKS.map((d, i) => want(`${key}|crack${i}`, () => svgPicture(crackSvg(d, 1.3), AW, AH, SC)));
+  const pSeam = want(`${key}|seam`, () => svgPicture(crackSvg('M10 38.2H70', 2), AW, AH, SC));
+  return { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam };
+}
+
+/** Makes a chest's pictures ahead (Me shows a ready chest): its tap then starts the moment at once (owner 2026-12-07:
+ * "it waits half a second before it opens"). */
+export function warmChest(light: number): void {
+  try {
+    const tier = chestTier(light);
+    const SW = Math.min(innerWidth * 0.62, 240);
+    artPics(tier, SW, SW * 76 / 80, Math.min(3, window.devicePixelRatio || 1), rewardPalette().core);
+  } catch { /* warmed on the tap instead */ }
 }
 
 /** Plays it; false when the phone could not (nothing is shown then). Resolves when closed. */
@@ -139,24 +174,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   const artY = (SW - AH) / 2;
 
   // ---- the chest's pictures, one per layer (chest.ts's own SVG strings; cached per tier, size and look)
-  const art = chestArt(tier as 0 | 1 | 2 | 3 | 4);
-  const defs = [...art.innerHTML.matchAll(/<defs>[\s\S]*?<\/defs>/g)].map((x) => x[0]).join('');
-  const layerSvg = (sel: string) => {
-    const x = art.querySelector(sel);
-    const sv = x?.querySelector(':scope > svg') ?? null;
-    return sv ? sv.outerHTML.replace(/<svg([^>]*)>/, `<svg$1>${defs}`) : '';
-  };
-  const shadowSvg = [...art.children].find((x) => x.tagName.toLowerCase() === 'svg' && x.querySelector('.ck-shadow'))?.outerHTML ?? '';
-  const boxSvg = [...art.children].filter((x) => x.tagName.toLowerCase() === 'svg' && !x.querySelector('.ck-shadow'))[0]?.outerHTML ?? '';
-  const key = `chest|${tier}|${Math.round(AW * SC)}|${P.core}|${(art.innerHTML.match(/fill="#[0-9a-f]{6}"/g) ?? []).slice(0, 3).join()}`;
-  const ap = (name: string, svg: string) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, SC)) : 0);
-  const [pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura] = [
-    ap('shadow', shadowSvg), ap('box', boxSvg), ap('lid', layerSvg('.ck-lid')), ap('lock', layerSvg('.ck-lock')),
-    ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura')),
-  ];
-  const crackSvg = (d: string, w: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76"><path d="${d}" fill="none" stroke="${core}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const pCracks = CRACKS.map((d, i) => want(`${key}|crack${i}`, () => svgPicture(crackSvg(d, 1.3), AW, AH, SC)));
-  const pSeam = want(`${key}|seam`, () => svgPicture(crackSvg('M10 38.2H70', 2), AW, AH, SC));
+  const { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam } = artPics(tier, AW, AH, SC, core);
   const GL = 0.075 * AW;
   const pGlint = want(`glint|${Math.round(GL * SC)}`, () => svgPicture('<svg viewBox="-3 -3 6 6"><path fill="#fff" d="M0 -3L.8 -.8L3 0L.8 .8L0 3L-.8 .8L-3 0L-.8 -.8Z"/></svg>', GL, GL, SC));
   const coinW = BW * 0.1, coinH = coinW * 1.1;
@@ -322,8 +340,8 @@ async function run(c: ChestMoment): Promise<boolean> {
 
   // ---- the cues (the same beats as the web moment, celebrate.ts tapChest)
   const roll = c.roll, has = !!(c.from && c.from.w);
-  const FLY = (has ? 560 : 360) * (roll ? 0.65 : 1), GATHER = roll ? 200 : 300, T = FLY + (roll ? 300 : 420), BURST = FLY + GATHER;
   const fall = Math.round(10 + Math.sqrt(260) * 0.5) * (1000 / 60);
+  const FLY = Math.max(fall + 120, (has ? 560 : 360) * (roll ? 0.65 : 1)), T = FLY + 140, BURST = FLY + 60;
   const taps = plan(c);
   const Rc = s.rec.bind(s);
   const boxAbs = { x: stageR.x, y: stageR.y, w: BW, h: BW };
@@ -339,10 +357,14 @@ async function run(c: ChestMoment): Promise<boolean> {
     s.anim(seed, [
       { transform: `translate(${dx}px, ${dy}px) scale(${k0}, ${k1})`, opacity: 0.9, offset: 0 },
       { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - (has ? 70 : 0)}px) scale(.8)`, opacity: 1, offset: (FLY * 0.55) / T },
-      { transform: 'translate(0px, 0px) scale(1)', offset: FLY / T },
-      { transform: 'translate(0px, 0px) scale(.62)', offset: (FLY + GATHER) / T },
-      { transform: 'translate(0px, 0px) scale(2.6)', opacity: 0, offset: 1 },
+      { transform: 'translate(0px, 0px) scale(.7)', opacity: 1, offset: FLY / T },
+      { transform: 'translate(0px, 0px) scale(.2)', opacity: 0, offset: 1 },
     ], { d: T, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'both' });
+    // The chest comes first (owner 2026-12-07: the light showed before the chest): it drops in at once and stands
+    // there; the seed of light flies into it, and only then the flash, the sweep and the sparks.
+    drop(Rc(box), { height: 260, squash: 0.26, fill: 'both' });
+    s.ev(fall, 'land');
+    s.hap(fall, [16]);
     s.hap(0, [8]);
     // Noor pops in (popIn, delay 520), then bobs and breathes (nr-bob / nr-breathe, 2.6 s).
     s.anim(nrBody, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.12)', offset: 0.55 }, { opacity: 1, transform: 'scale(.96)', offset: 0.8 }, { opacity: 1, transform: 'scale(1)' }], { d: 520, dl: 520, easing: 'ease-out', fill: 'both' });
@@ -353,9 +375,6 @@ async function run(c: ChestMoment): Promise<boolean> {
       s.hap(0, [22]);
       s.anim(flash, [{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { d: 700, easing: 'ease-out' });
       s.anim(sweep, [{ opacity: 1, transform: `translateX(${-0.45 * SWP}px)` }, { opacity: 1, transform: `translateX(${0.45 * SWP}px)` }, { opacity: 0, offset: 1 }], { d: 1400, dl: 100, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'backwards' });
-      drop(Rc(box), { height: 260, squash: 0.26, fill: 'both' });
-      s.ev(fall, 'land');
-      s.hap(fall, [16]);
       s.anim(tapL[0], [{ opacity: 0 }, { opacity: 1 }], { d: 300, dl: 200 });
       s.at(500, () => s.anim(tapL[0], [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], { d: 1800, it: 0, easing: 'ease-in-out' }));
       s.at(1200, () => s.anim(nudge, [
@@ -402,7 +421,6 @@ async function run(c: ChestMoment): Promise<boolean> {
         if (j > 0) s.anim(upL[j - 1], [{ opacity: 0 }], { d: 120 });
         if (j >= 0) s.anim(upL[j], [{ transform: 'scale(0) rotate(-30deg)', opacity: 1 }, { transform: 'scale(1.6) rotate(8deg)', offset: 0.45 }, { transform: 'scale(.9) rotate(-3deg)', offset: 0.7 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { d: 520, easing: 'ease-out' });
         if (upAura >= 0) s.anim(upAura, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.35)', opacity: 1, offset: 0.3 }, { transform: 'scale(1)', opacity: 0.85 }], { d: 700, easing: 'ease-out' });
-        s.hap(0, level >= 4 ? [30, 60, 30, 60, 40] : [24, 50, 24]);
       }
       if (x.almost) {
         s.ev(0, 'almost');
@@ -417,7 +435,6 @@ async function run(c: ChestMoment): Promise<boolean> {
           squash(Rc(jolt), 0.32, { stiffness: 420, damping: 12 });
           s.anim(stg, [{ translate: '0px 0px' }, { translate: '-4px 2px' }, { translate: '3px -1px' }, { translate: '-1px 0px' }, { translate: '0px 0px' }], { d: 240 });
           s.ev(0, 'slam');
-          s.hap(0, [20]);
         });
       } else if (!x.done) hint(p >= 0.62 ? 2 : 1);
       if (!x.done) { s.go(strainOf(p), `strain${n}`, 900, 'strain'); return; }
@@ -455,7 +472,6 @@ async function run(c: ChestMoment): Promise<boolean> {
     // Noor loops round its spot (noor().cheer()), then flares bright.
     s.anim(nrHop, Array.from({ length: 13 }, (_, i) => { const q = (i / 12) * Math.PI * 2; return { transform: `translate(${(Math.sin(q) * 18).toFixed(1)}px, ${(-Math.abs(Math.sin(q / 2)) * 26 + (1 - Math.cos(q)) * 4).toFixed(1)}px) scale(${(1 + 0.25 * Math.sin(q / 2)).toFixed(3)})` }; }), { d: 900, easing: 'cubic-bezier(.4, 0, .3, 1)' });
     s.at(700, () => nrFlareBy(1.4));
-    s.hap(0, c.epic ? [30, 60, 40] : [26]);
     squash(Rc(jolt), -0.3, { stiffness: 300, damping: 10 });
     s.anim(box, [{ transform: 'scale(.92, 1.08)' }, { transform: 'scale(1.12, .9)', offset: 0.4 }, { transform: 'none' }], { d: 500, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
     if (lid >= 0) s.anim(lid, [{ translate: '0px 0px', rotate: '0deg' }, { translate: `0px ${-0.24 * AH}px`, rotate: '-10deg' }], { d: 450, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
@@ -496,7 +512,6 @@ async function run(c: ChestMoment): Promise<boolean> {
         if (tw.heap >= 0) s.anim(tw.heap, [{ opacity: 1 }], { d: 200 });
         if (tw.lock >= 0) s.anim(tw.lock, [{ opacity: 0 }], { d: 150 });
         s.ev(0, `wo:${i}`);
-        s.hap(0, [18, 40, 18]);
       });
     }));
     s.go(pourAt, 'pour', 0, 'pour');

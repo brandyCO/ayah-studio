@@ -10,6 +10,8 @@ import android.graphics.Shader;
 import android.graphics.drawable.ShapeDrawable;
 import android.graphics.drawable.shapes.RectShape;
 import android.os.Handler;
+import android.util.Base64;
+import android.graphics.BitmapFactory;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -70,6 +72,18 @@ public class NativeUiPlugin extends Plugin {
 
     @Override public void load() { self = this; }
 
+    /** Settings → Appearance: "dark" (new installs), "light" or "system"; read back with no mode. */
+    @PluginMethod public void appearance(PluginCall call) {
+        android.content.SharedPreferences p = getContext().getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE);
+        String m = call.getString("mode");
+        if (m != null && (m.equals("dark") || m.equals("light") || m.equals("system")) && !m.equals(p.getString("mode", null))) {
+            p.edit().putString("mode", m).apply();
+            main.post(() -> AppActivity.applyAppearance(getContext()));
+        }
+        JSObject r = new JSObject(); r.put("mode", p.getString("mode", "system")); call.resolve(r);
+    }
+
+
     /** How far the shown scrolling surface is scrolled (px), or -1 when none is. */
     int scrolled() {
         for (Surf s : surfs.values()) if (s.scroll && s.doc && s.sv != null && s.root.getParent() != null && s.root.getVisibility() == View.VISIBLE) return s.sv.getScrollY();
@@ -94,6 +108,73 @@ public class NativeUiPlugin extends Plugin {
             // Never left unanswered (an OutOfMemoryError is not an Exception): a screen waits for this answer.
             try { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); }
             catch (Throwable e) { call.reject("art " + e); }
+        }).start();
+    }
+
+    // Pictures kept across app starts (Marwan 2026-12-07: "everything from the phone's memory, like Duolingo"): each art is
+    // also written to files/ui-art (its key in index.txt), and `kept` loads them back for the same build, language and
+    // pixel ratio (`tag`), so a screen after a fresh start needs no picture drawn again.
+    private static final Object keepLock = new Object();
+    static final Map<String, String> disk = new ConcurrentHashMap<>();
+    private static final java.util.Set<String> loading = java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
+    /** A kept picture asked for by a drawing: decoded off the main thread, then the screens draw again. */
+    static void loadArt(String key) {
+        final String path = disk.get(key);
+        if (path == null || !loading.add(key)) return;
+        new Thread(() -> {
+            try { Bitmap b = android.graphics.BitmapFactory.decodeFile(path); if (b != null) { arts.put(key, b); NativeUiPlugin me = self; if (me != null) me.refresh(); } else disk.remove(key); }
+            catch (Throwable e) { disk.remove(key); } finally { loading.remove(key); }
+        }).start();
+    }
+    private java.io.File artDir() { java.io.File d = new java.io.File(getContext().getFilesDir(), "ui-art"); d.mkdirs(); return d; }
+    private static String hash(String k) {
+        try { byte[] h = java.security.MessageDigest.getInstance("SHA-1").digest(k.getBytes("UTF-8")); StringBuilder b = new StringBuilder(); for (byte x : h) b.append(String.format("%02x", x)); return b.toString(); }
+        catch (Exception e) { return Integer.toHexString(k.hashCode()); }
+    }
+    private void keep(String key, String png) {
+        if (key.indexOf('\n') >= 0 || key.indexOf('\t') >= 0) return;
+        synchronized (keepLock) {
+            try {
+                java.io.File d = artDir(), f = new java.io.File(d, hash(key) + ".png");
+                if (f.exists()) return;
+                long size = 0; java.io.File[] all = d.listFiles(); if (all != null) for (java.io.File x : all) size += x.length();
+                if (size > 60L << 20) return; // ~120 MB at most; a new build starts it again
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(android.util.Base64.decode(png, android.util.Base64.DEFAULT)); }
+                try (java.io.FileWriter w = new java.io.FileWriter(new java.io.File(d, "index.txt"), true)) { w.write(hash(key) + "\t" + key + "\n"); }
+            } catch (Throwable e) { /* kept next time */ }
+        }
+    }
+    private static String readText(java.io.File f) throws java.io.IOException {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream(); byte[] b = new byte[8192]; int n;
+            while ((n = in.read(b)) > 0) o.write(b, 0, n);
+            return o.toString("UTF-8");
+        }
+    }
+    @PluginMethod public void kept(PluginCall call) {
+        final String tag = call.getString("tag", "");
+        new Thread(() -> {
+            JSONArray keys = new JSONArray();
+            try {
+                synchronized (keepLock) {
+                    java.io.File d = artDir(), t = new java.io.File(d, "tag.txt"), ix = new java.io.File(d, "index.txt");
+                    String was = t.exists() ? readText(t).trim() : "";
+                    if (!tag.equals(was)) {
+                        java.io.File[] all = d.listFiles(); if (all != null) for (java.io.File x : all) x.delete();
+                        try (java.io.FileOutputStream o = new java.io.FileOutputStream(t)) { o.write(tag.getBytes("UTF-8")); }
+                    } else if (ix.exists()) {
+                        for (String line : readText(ix).split("\n")) {
+                            int i = line.indexOf('\t'); if (i <= 0) continue;
+                            String h = line.substring(0, i), key = line.substring(i + 1);
+                            if (arts.containsKey(key)) { keys.put(key); continue; }
+                            java.io.File f = new java.io.File(d, h + ".png");
+                            if (!f.exists()) continue;
+                            disk.put(key, f.getPath()); keys.put(key); // decoded when first drawn (loadArt())
+                        }
+                    }
+                }
+            } catch (Throwable e) { /* nothing kept */ }
+            JSObject r = new JSObject(); r.put("keys", keys); call.resolve(r);
         }).start();
     }
     /** Art that arrived after a tree was drawn: drawn again. */

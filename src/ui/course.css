@@ -327,3 +327,10 @@
   .screen.lp.cp { background: #131f24; --lp-card: #1c2b33; --lp-line: #37464f; --lp-locked: #37464f; --lp-locked-edge: #263238; --lp-locked-ic: #52656d; }
   .screen.lp.cp .lp-top { background: #131f24; }
 }
+/* the full hadith's two tiny language switches (Marwan 2026-12-07: "simply AR EN", little space) */
+.gb-langs { display: flex; gap: 6px; justify-content: flex-end; }
+.gb-lang { min-width: 34px; padding: 3px 8px; border: 1.5px solid var(--lp-line, #e5e5e5); border-radius: 99px; background: none; color: var(--muted); font: 900 11px/1.2 var(--ui-round); letter-spacing: .04em; cursor: pointer; }
+.gb-lang.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+/* a question with text above its answers: each part keeps its place and scrolls on its own (Marwan 2026-12-07) */
+.cl-card.split .cl-ask { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; }
+.cl-card.split .cl-ans { max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; padding-block-end: 4px; }

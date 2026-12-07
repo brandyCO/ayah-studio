@@ -27,6 +27,21 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
 public class AppActivity extends BridgeActivity {
+    /** Dark by default for new installs (Marwan 2026-12-07); a phone updated from an earlier version keeps following the
+     *  phone, as before. Settings → Appearance changes it (NativeUiPlugin.appearance). The app's night mode is what the
+     *  web view reports as prefers-color-scheme, so the page, the native screens and the splash all follow it. */
+    static void applyAppearance(android.content.Context c) {
+        android.content.SharedPreferences p = c.getSharedPreferences("appearance", MODE_PRIVATE);
+        String m = p.getString("mode", null);
+        if (m == null) {
+            boolean updated = false;
+            try { android.content.pm.PackageInfo i = c.getPackageManager().getPackageInfo(c.getPackageName(), 0); updated = i.firstInstallTime != i.lastUpdateTime; } catch (Exception ignored) { }
+            m = updated ? "system" : "dark";
+            p.edit().putString("mode", m).apply();
+        }
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode("dark".equals(m) ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+            : "light".equals(m) ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO : androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+    }
     static final String EXTRA_HASH = "ayahstudio.hash";
     private static String pendingHash = null;
     /** The opening (owner 2026-11-14: "make a motion animation that's premium"; every web-drawn opening lagged,
@@ -92,6 +107,7 @@ public class AppActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         ExitsPlugin.catchCrashes(this);
+        applyAppearance(this);
         registerPlugin(MediaScanPlugin.class);
         registerPlugin(DailyPlugin.class);
         registerPlugin(ExportServicePlugin.class);

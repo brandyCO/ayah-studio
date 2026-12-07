@@ -13,7 +13,7 @@ import {
   type AyahHit, type Divisions, type Jump,
 } from '../../data/search';
 import { currentTranslation, translationInfo } from '../../data/translations';
-import { listenReciterId, offlineSurahs } from '../../data/offlineMarks';
+import { listenReciterId, offlineSurahs, unrecordedSurahs } from '../../data/offlineMarks';
 import { addSearch, clearRecentPages, clearSearches, recentPages, recentSearches } from '../../data/history';
 import { lastRead } from '../../ui/prefs';
 import { tabBar } from '../../ui/tabs';
@@ -106,6 +106,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
     const meta = await loadMeta();
     const ref = (s: number, a: number) => `${surahName(meta[s - 1])} · ${s}:${a}`;
     tickK = await iconArt('check', 12, cssText('off-mark', ['screen']).c ?? '#ffffffff');
+    if (unrec.size) micOffK = await iconArt('micOff', 12, cssText('no-rec', ['screen']).c ?? '#ffffffff');
     // .topbar (brand + ⚙), then .search-wrap with the .search box and the .nav-tabs, as the web lays them
     const bar = cssB('topbar', ['screen']), bp = bar.p ?? [10, 16, 10, 16], srch = cssB('search', ['screen', 'search-wrap']), sw = cssB('search-wrap', ['screen']);
     const B = ['screen', 'topbar', 'brand'], fieldZ = cssText('search', ['screen', 'search-wrap']).z ?? 16;
@@ -165,6 +166,8 @@ export function mount(root: HTMLElement, at?: string): () => void {
   // —— pieces ——
   let tickK = '';
   const offline = (() => { const rid = listenReciterId(); return rid ? offlineSurahs(rid) : new Set<number>(); })();
+  const unrec = unrecordedSurahs();
+  let micOffK = '';
   function tabChip(_L: Look, label: string, on: boolean, tap: string): N {
     const cls = on ? 'tab on' : 'tab', W = ['screen', 'tabs nav-tabs'];
     return row({ ...cssB(cls, W), fit: true, tap, label }, cssT(label, cls, W, { ln: 1 }));
@@ -194,7 +197,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
     return row({ ...cssB('surah-row', W), k: `s${s.n}`, minH: ROW_H, tap: tp.on(() => open(`#/s/${s.n}`)), label: s.en },
       badge(L, String(s.n), s.n),
       colN({ grow: 1, gap: 0 },
-        row({ gap: 6 }, cssT(s.en, '<strong>', N2, { ln: 1 }), offline.has(s.n) ? offMark() : null),
+        row({ gap: 6 }, cssT(s.en, '<strong>', N2, { ln: 1 }), offline.has(s.n) ? offMark() : unrec.has(s.n) ? noRecMark() : null),
         cssT(t('list.surahInfo', { tr: surahMeaning(s), n: s.ayahs }), '~ muted', N2, { ln: 2 })),
       cssT(s.ar, 'surah-ar', [...W, 'surah-row'], { f: 'a', rtl: true, ln: 1 }) /* .surah-ar is AmiriQuran */);
   }
@@ -202,6 +205,11 @@ export function mount(root: HTMLElement, at?: string): () => void {
   function offMark(): N {
     const W = ['screen', 'surah-list', 'surah-row', 'surah-names', 'strong:'], [w, h] = cssWH('off-mark', W);
     return colN({ ...cssB('off-mark', W), w, h, r: w / 2, al: 'c', jc: 'c', label: t('list.offline') }, tickK ? img(tickK, 12) : null);
+  }
+  /** .no-rec: a crossed mic in a grey disc after the name (the Listen voice never recorded this surah) */
+  function noRecMark(): N {
+    const W = ['screen', 'surah-list', 'surah-row', 'surah-names', 'strong:'], [w, h] = cssWH('no-rec', W);
+    return colN({ ...cssB('no-rec', W), w, h, r: w / 2, al: 'c', jc: 'c', label: t('list.noRec') }, micOffK ? img(micOffK, 12) : null);
   }
   function divRow(tp: Taps, _L: Look, key: string, b: string, title: string, [s, a]: [number, number], m: Mushaf, ref: (s: number, a: number) => string, isHere: boolean): N {
     // the web's divRow: an a.surah-row (.here for the reader's place) with the badge, the names and .nav-here

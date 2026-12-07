@@ -193,8 +193,8 @@ public class PlaybackService extends Service {
             .setActions(actions)
             .setState(c.playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
                 c.pos >= 0 ? c.pos : PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, c.playing ? c.rate : 0f, SystemClock.elapsedRealtime())
-            // Android 13+ draws only the session's actions: stop as a custom one beside them.
-            .addCustomAction(new PlaybackStateCompat.CustomAction.Builder("stop", c.labels[4], R.drawable.ic_media_close).build())
+            // No custom actions (owner 2026-12-07): a stop button took the row's first slot on his phone and pushed
+            // previous / play / next off centre. Stop stays for headphones and watches (ACTION_STOP) and in the app's bar.
             .build());
     }
 
@@ -250,7 +250,10 @@ public class PlaybackService extends Service {
             .addAction(R.drawable.ic_media_prev, c.labels[0], button("prev", 1))
             .addAction(c.playing ? R.drawable.ic_media_pause : R.drawable.ic_media_play, c.playing ? c.labels[2] : c.labels[1], button("toggle", 2))
             .addAction(R.drawable.ic_media_next, c.labels[3], button("next", 3))
-            .addAction(R.drawable.ic_media_close, c.labels[4], button("stop", 4));
+            // The brand's violet: phones that colour media cards from the notification use it (Android 8–12, some
+            // makers' own skins); Android 13+ takes the cover's colours (src/ui/nowArt.ts, the same violet).
+            .setColor(0xFF5B3FBF)
+            .setColorized(true);
         if (c.art != null) n.setLargeIcon(c.art);
         if (media != null) {
             n.setStyle(new androidx.media.app.NotificationCompat.MediaStyle()

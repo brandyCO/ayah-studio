@@ -11,6 +11,7 @@ import { lt } from '../../i18n/learn';
 import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
 import { pieceText, type Card, type Opt } from '../../ui/courseCards';
 import { CAST_FIG, type CastId } from '../../ui/courseCast';
+import { WHY } from '../../ui/courseReport';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
@@ -92,16 +93,19 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     return d;
   }, W, H) : '';
   const TW = Math.floor((Math.min(innerWidth, 640) - 40 - 20) / 3);
-  const tile = (head: string, value: string, c: string, e2: string, k: string) => colN({ w: TW, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0, anim: 'pop', k },
+  // XP's own mark beside the number (Marwan 2026-12-07: no bare "+15").
+  const xpK = await import('./rivalParts').then((m) => m.ptsK()).catch(() => '');
+  const tile = (head: string, value: string, c: string, e2: string, k: string, ic = '') => colN({ w: TW, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0, anim: 'pop', k },
     colN({ p: [6, 4, 6, 4] }, tx(head.toUpperCase(), 13, WHITE, { wt: 900, ta: 'c', ls: 0.6 })),
-    colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] }, tx(counted(value), 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' })));
+    colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] },
+      row({ gap: 4, al: 'c', fit: true }, ic ? img(ic, 20, 20) : null, tx(counted(value), 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' }))));
   const acc = e.flawless ? ct('c.perfect') : `${e.acc}%`;
   const body = colN({ p: [sf.t + 60, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
     me ? artN(me, W, H, { anim: 'bob' }) : null,
     tx(e.title, 30, !e.pass ? RED_E : e.legend ? VIOLET_E : GOLD_E, { wt: 900, ta: 'c' }),
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
-      tile(ct('c.xp'), `+${e.xp}`, GOLD, GOLD_E, 'xp'), tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
+      tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
   const page2 = colN({ p: [sf.t + 80, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
@@ -151,6 +155,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta), bg: dim }; }
   const card = r.card!;
   const kids: N[] = [];
+  let answer: N | null = null;
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
   const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k) };
   const cast = card.k === 'read' && card.view.some((v) => v.t === 'cast') ? await castArt(r.cast) : undefined;
@@ -159,11 +164,13 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
     if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
-    if (card.k === 'choice') kids.push(colN({ gap: 10 }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
+    // Marwan 2026-12-07: the text asked about and the answers each keep their own part of the screen. The answers sit
+    // fixed above CHECK; only the text above them scrolls, so nothing pushes anything off screen.
+    if (card.k === 'choice') answer = (colN({ gap: 10, k: 'ans' }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
     else if (card.k === 'order') {
       const piece = (k: number) => pieceNode(pieceText(card, k), card.ar, taps.on(() => r.tapPiece(k)), th, hadith);
       const rtl = card.ar || card.dir === 'rtl' || undefined;
-      kids.push(row({ wrap: true, gap: 8, jc: 's', minH: 60, p: [8, 0, 8, 0], rtl, k: 'line' }, ...r.chosen.map(piece)),
+      answer = colN({ k: 'ans' }, row({ wrap: true, gap: 8, jc: 's', minH: 60, p: [8, 0, 8, 0], rtl, k: 'line' }, ...r.chosen.map(piece)),
         colN({ h: 2, bg: alpha(th.text, 0.15) }),
         row({ wrap: true, gap: 8, jc: 'c', minH: 60, p: [8, 0, 8, 0], rtl, k: 'bank' }, ...r.bank.filter((k) => !r.chosen.includes(k)).map(piece)));
     } else {
@@ -175,7 +182,12 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       kids.push(row({ gap: 10, al: 's' }, side('l'), side('r')));
     }
   }
-  const body = colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, k: `c${r.at}` }, ...kids);
+  const split = !!answer && kids.length > 0;
+  if (answer && !split) { kids.push(answer); answer = null; }
+  const body = colN({ p: [12, 16, (split ? 24 : 200) + sf.b, 16], gap: 14, k: `c${r.at}` }, ...kids);
+  const ansArea = answer ? colN({ p: [12, 16, 4, 16], bg: th.bg, k: 'ansA' }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }),
+    // long answers scroll inside their own part (at most ~42 % of the screen), never pushing the text or CHECK away
+    colN({ vs: Math.round(innerHeight * 0.42), id: `ans:${r.at}` }, answer)) : null;
   let dock: N;
   if (r.setting) {
     // the lesson's ⋯ settings
@@ -195,7 +207,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       row({ k: 'quiet', jc: 'c', minH: 48, r: 14, bd: [2, th.line], tap: taps.on(() => r.quiet()), label: ct('c.quiet') }, tx(ct('c.quiet').toUpperCase(), 15, BLUE_E, { wt: 900 })),
       tx(ct('c.quietSub'), 13, th.muted, { ta: 'c' }),
       btn(ct('c.close'), taps.on(() => r.openOpts()), GREEN, GREEN_E));
-    return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids), dock, bg: th.bg };
+    return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids, answer), dock, bg: th.bg };
   }
   if (r.asking) {
     // Wait, don't go! (Duolingo's quit sheet)
@@ -205,15 +217,27 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       tx(ct('c.waitSub'), 15, th.muted, { ta: 'c', wt: 700, lh: 22 }),
       btn(ct('c.keepGoing'), taps.on(() => r.stay()), GREEN, GREEN_E),
       row({ jc: 'c', p: [10, 0, 6, 0], tap: taps.on(() => r.quit()), label: ct('c.endLesson') }, tx(ct('c.endLesson').toUpperCase(), 15, RED_E, { wt: 900, ls: 0.6 })));
-    return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids), dock, bg: th.bg };
+    return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids, answer), dock, bg: th.bg };
+  }
+  if (r.reporting) {
+    // Report a problem with this card (Duolingo's flag sheet): tick one or more, Send.
+    const picked = r.reporting;
+    const tick = (on: boolean) => row({ w: 26, h: 26, r: 8, bd: [2, on ? BLUE : alpha(th.text, 0.3)], bg: on ? BLUE : undefined, jc: 'c', al: 'c' }, on ? tx('✓', 16, WHITE, { wt: 900, ta: 'c' }) : null);
+    dock = colN({ p: [20, 16, 16 + sf.b, 16], gap: 4, bg: th.card, r: [24, 24, 0, 0], bd: [1.5, th.line], k: 'report' },
+      tx(ct('c.rTitle'), 20, th.text, { wt: 900 }),
+      ...WHY.map(([id, key]) => row({ k: `r${id}`, gap: 12, al: 'c', minH: 48, tap: taps.on(() => r.reportPick(id)), label: ct(key) }, tick(picked.has(id)), tx(ct(key), 16, th.text, { wt: 700, grow: 1 }))),
+      colN({ h: 8 }),
+      picked.size ? btn(ct('c.rSend'), taps.on(() => r.reportSend()), BLUE, BLUE_E) : offBtn(ct('c.rSend'), th),
+      row({ jc: 'c', p: [10, 0, 4, 0], tap: taps.on(() => r.reportClose()), label: ct('c.close') }, tx(ct('c.close').toUpperCase(), 15, th.muted, { wt: 900, ls: 0.6 })));
+    return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids, answer), dock, bg: th.bg };
   }
   if (r.sheet) {
     const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
-    dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), k: s.ok ? 'good' : 'bad' },
+    dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
       row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: WHITE, jc: 'c', al: 'c', anim: 'pop', k: `mk${r.asked}` }, tx(s.ok ? '✓' : '✕', 24, s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
-        row({ p: [6, 6, 6, 6], tap: taps.on(() => r.report()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
+        row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
       s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
@@ -224,6 +248,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const cant = card.k === 'read' && card.speak && !r.speech?.done ? btn(ct('c.speakCant'), taps.on(() => r.noSpeak()), th.card, alpha(th.text, 0.15), th.text, { bd: [2, alpha(th.text, 0.15)] }) : null;
     dock = colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot' }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
   }
+  if (ansArea) dock = colN({ k: 'split' }, ansArea, dock);
   return { top, body, dock, bg: th.bg };
 }
 
@@ -269,7 +294,7 @@ const state = (r: LessonRun, card: Extract<Card, { k: 'choice' }>, k: number) =>
 function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: boolean, n = 0): N {
   const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, th.card, 0.12), RED_E] : st === 'ok' ? [GREEN, mix(GREEN, th.card, 0.14), GREEN_E]
     : st === 'on' ? [BLUE, mix(BLUE, th.card, 0.12), BLUE_E] : [alpha(th.text, 0.15), th.card, th.text];
-  return colN({ p: o.ar ? [10, 16, 10, 16] : [14, 16, 14, 16], r: 16, bd: [2, line], edge: [2, line], bg: fill, minH: 52, jc: 'c', al: 'c', tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : { k: `o${o.label}` }) },
+  return colN({ p: o.ar ? [10, 16, 10, 16] : [14, 16, 14, 16], r: 16, bd: [2, line], edge: [2, line], bg: fill, minH: 52, jc: 'c', al: 'c', tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : st === 'bad' && !o.ar ? { anim: 'shake' as const, k: `bad${n}:${o.label}` } : { k: `o${o.label}` }) },
     o.ar ? arText(o.label, !hadith, 19, ink, { lh: 40 }) : tx(o.label, 16, ink, { lh: 23, ta: 'c' }));
 }
 function pieceNode(s: string, ar: boolean, tap: string, th: Look, hadith: boolean): N {
@@ -291,7 +316,7 @@ function lampsOutNode(r: LessonRun, taps: Taps, th: Look, bigK: string, meta: Aw
     s && meta ? ghost(lt('learn.lampsEarn', { name: surahName(meta[s - 1]) }), taps.on(() => { location.hash = `#/learn/${s}/review`; })) : null,
     ghost(lt('learn.lampsEarnPages'), taps.on(() => { location.hash = '#/learn/pages'; })),
     n >= LAMPS ? null : ghost(lt('learn.lampsRefill', { n: REFILL_PRICE }), taps.on(() => {
-      if (!refillLamps()) { toast(lt('learn.lampsNoLight', { n: REFILL_PRICE })); return; }
+      if (!refillLamps()) { toast(lt('learn.lampsNoLight', { n: REFILL_PRICE }), { action: { label: ct('c.shop'), on: () => { void import('../../ui/shop').then((m) => m.openShop()); } } }); return; }
       sfx.pop(4); toast(lt('learn.lampsRefilled')); r.resume();
     })),
     gap(4),

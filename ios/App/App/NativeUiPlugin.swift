@@ -17,6 +17,8 @@ final class UiN {
     var al: Character? = nil, jc: Character = "s", selfAl: Character? = nil
     var w: CGFloat?, h: CGFloat?, pw: CGFloat?, minH: CGFloat = 0, grow: CGFloat = 0, dx: CGFloat = 0
     var fit = false, wrap = false, hs = false, rtl: Bool?
+    /// a column at most this tall whose children scroll inside it (0: none)
+    var vs: CGFloat = 0
     var abs: [CGFloat?]?
     var bg: CGColor?, gp: [CGFloat] = [], gc: [CGColor] = [], ga: CGFloat = 180
     var r: [CGFloat] = [0, 0, 0, 0], bdw: CGFloat = 0, bdc: CGColor?, edgeH: CGFloat = 0, edgeC: CGColor?
@@ -24,17 +26,19 @@ final class UiN {
     var op: CGFloat = 1, clip = false, kids: [UiN] = [], tap: String?, hold: String?, label: String?, id: String?, anim: String?
     var s: String?, z: CGFloat = 15, lh: CGFloat = 0, wt = 700, c: CGColor = stageColor("#ff1f2a37", .black), f: Character = "u", ta: Character = "s"
     var ln = 0, ls: CGFloat = 0, img: String?, code: String?
+    /// A living picture (src/native/livingKit.ts): its parts as StageLiving reads them, part `i` drawn from art `lvi[i]`.
+    var lv: String?, lvi: [String] = []
     // set by layout
     var lines: [CTLine] = [], textRtl = false
 
     func copy() -> UiN {
         let n = UiN()
         n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.selfAl = selfAl; n.w = w; n.h = h; n.pw = pw
-        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.rtl = rtl; n.abs = abs
+        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.vs = vs; n.rtl = rtl; n.abs = abs
         n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC
         n.shY = shY; n.shB = shB; n.shC = shC; n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold
         n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta
-        n.ln = ln; n.ls = ls; n.img = img; n.code = code
+        n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi
         return n
     }
 
@@ -55,7 +59,7 @@ final class UiN {
         if let p = o["p"] as? [Any] { for i in 0..<min(4, p.count) { n.p[i] = num(p[i]) } }
         n.al = ch(o, "al"); n.jc = ch(o, "jc") ?? "s"; n.selfAl = ch(o, "self")
         n.w = fl(o, "w"); n.h = fl(o, "h"); n.pw = fl(o, "pw"); n.minH = fl(o, "minH") ?? 0; n.grow = fl(o, "grow") ?? 0
-        n.fit = (o["fit"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.hs = (o["hs"] as? Bool) ?? false; n.dx = fl(o, "dx") ?? 0
+        n.fit = (o["fit"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.hs = (o["hs"] as? Bool) ?? false; n.vs = fl(o, "vs") ?? 0; n.dx = fl(o, "dx") ?? 0
         n.rtl = o["rtl"] as? Bool
         if let a = o["abs"] as? [Any] { n.abs = (0..<4).map { i -> CGFloat? in i < a.count && !(a[i] is NSNull) ? num(a[i]) : nil } }
         n.bg = col(o["bg"])
@@ -76,12 +80,13 @@ final class UiN {
         n.f = ch(o, "f") ?? "u"; n.ta = ch(o, "ta") ?? "s"
         if let l = o["ln"] as? NSNumber { n.ln = l.intValue }
         n.ls = fl(o, "ls") ?? 0; n.img = o["img"] as? String; n.code = o["code"] as? String
+        n.lv = o["lv"] as? String; n.lvi = (o["lvi"] as? [Any])?.compactMap { $0 as? String } ?? []
         if let ks = o["kids"] as? [Any] { for k in ks { if let ko = k as? [String: Any] { n.kids.append(parse(ko)) } } }
         return n
     }
 }
 
-final class UiBox { var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, hsMax: CGFloat = 0; var kids: [UiBox]? }
+final class UiBox { var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, hsMax: CGFloat = 0, vsMax: CGFloat = 0; var kids: [UiBox]? }
 
 // ---------- fonts: the app's own, sent once as TTF (`font`)
 enum UiFonts {
@@ -144,7 +149,8 @@ private func uiText(_ n: UiN, _ maxW: CGFloat, _ rtl: Bool) -> [CTLine] {
     var attrs: [NSAttributedString.Key: Any] = [.font: font, NSAttributedString.Key(kCTParagraphStyleAttributeName as String): para,
                                                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): n.c]
     if n.ls != 0 { attrs[.kern] = n.ls }
-    let a = NSAttributedString(string: s, attributes: attrs)
+    let a = NSMutableAttributedString(string: s, attributes: attrs)
+    sawsFit(a, font)
     let fs = CTFramesetterCreateWithAttributedString(a)
     let path = CGPath(rect: CGRect(x: 0, y: 0, width: max(1, maxW), height: 100_000), transform: nil)
     let frame = CTFramesetterCreateFrame(fs, CFRange(location: 0, length: 0), path, nil)
@@ -160,6 +166,26 @@ private func uiText(_ n: UiN, _ maxW: CGFloat, _ rtl: Bool) -> [CTLine] {
     }
     n.textRtl = dir == .rightToLeft
     return lines
+}
+/// ﷺ (U+FDFA) drawn at the text's own size: the phone's Arabic face draws it as one long ligature taller than the line
+/// (Marwan's screenshot, 2026-12-07), so its run gets that face scaled until the glyph's ink fits the line's height.
+private func sawsFit(_ a: NSMutableAttributedString, _ font: CTFont) {
+    let str = a.string as NSString
+    var at = str.range(of: "\u{FDFA}")
+    guard at.location != NSNotFound else { return }
+    let fb = CTFontCreateForString(font, "\u{FDFA}" as CFString, CFRange(location: 0, length: 1))
+    var ch: [UniChar] = [0xFDFA], g: [CGGlyph] = [0]
+    guard CTFontGetGlyphsForCharacters(fb, &ch, &g, 1) else { return }
+    var ink = CGRect.zero
+    CTFontGetBoundingRectsForGlyphs(fb, .horizontal, &g, &ink, 1)
+    let room = (CTFontGetAscent(font) + CTFontGetDescent(font)) * 0.9
+    guard ink.height > room, ink.height > 0 else { return }
+    let small = CTFontCreateCopyWithAttributes(fb, CTFontGetSize(fb) * room / ink.height, nil, nil)
+    while at.location != NSNotFound {
+        a.addAttribute(.font, value: small, range: at)
+        let from = at.location + at.length
+        at = str.range(of: "\u{FDFA}", options: [], range: NSRange(location: from, length: str.length - from))
+    }
 }
 private func uiLineW(_ l: CTLine) -> CGFloat {
     CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(l))
@@ -252,7 +278,8 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
         }
     }
     let w = n.w ?? (n.fit ? cw + p[1] + p[3] : W)
-    let h = max(n.h ?? (chh + p[0] + p[2]), n.minH)
+    var h = max(n.h ?? (chh + p[0] + p[2]), n.minH)
+    if n.vs > 0 && n.d != "r" { let full = chh + p[0] + p[2]; if n.h == nil { h = max(min(full, n.vs), n.minH) }; out.vsMax = max(0, full - h) } // a column that scrolls inside itself
     // room a minimum height adds: a column by `jc`, a row by its children's `al` (centred by default)
     let extra = h - (chh + p[0] + p[2]) // a fixed height too (an icon centred in its round button)
     if extra > 0.5 { for (i, b) in boxes.enumerated() { let k = flow[i]; let c = n.d == "r" ? (k.selfAl ?? n.al ?? "c") : n.jc; b.y += c == "c" ? extra / 2 : c == "e" ? extra : c == "b" && boxes.count > 1 ? extra * CGFloat(i) / CGFloat(boxes.count - 1) : 0 } }
@@ -401,11 +428,17 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
             var holder = CALayer(); holder.frame = local
             if n.clip { let m = CAShapeLayer(); m.path = uiPath(local, n.r); holder.mask = m }
             L.face.addSublayer(holder)
+            if let lv = n.lv, let ll = livingLayer(lv, n.lvi, local.size) { holder.addSublayer(ll) }
             if n.hs { // the children ride a strip moved sideways inside a clipped window
                 let win = CALayer(); win.frame = local.insetBy(dx: 0, dy: -8); win.masksToBounds = true; holder.addSublayer(win)
                 let strip = CALayer(); strip.frame = CGRect(x: 0, y: 8, width: b.w, height: b.h); win.addSublayer(strip)
                 L.strip = strip; holder = strip
                 strip.setAffineTransform(CGAffineTransform(translationX: hsShift(n, b), y: 0))
+            } else if n.vs > 0 { // the children ride a strip moved up and down inside the column's window
+                let win = CALayer(); win.frame = local; win.masksToBounds = true; holder.addSublayer(win)
+                let strip = CALayer(); strip.frame = CGRect(x: 0, y: 0, width: b.w, height: b.h); win.addSublayer(strip)
+                L.strip = strip; holder = strip
+                strip.setAffineTransform(CGAffineTransform(translationX: 0, y: -vsOffOf(n, b)))
             }
             if let ks = b.kids { for (i, k) in n.kids.enumerated() { let c = build(k, ks[i], 0, 0); L.kids.append(c); holder.addSublayer(c.root) } }
         } else if n.t == "x" {
@@ -445,6 +478,32 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     an.values = [1, 1.08, 1]; an.keyTimes = [0, 0.5, 1]; an.duration = 0.25
                     an.timingFunction = CAMediaTimingFunction(name: .easeOut)
                     rl.add(an, forKey: "anim")
+                }
+            } else if a == "drop", let k = n.k {
+                // A row dropping into place when it first shows (a card opened in place): slides down 12 pt and fades in, .26 s.
+                if !NativeUiPlugin.pops.contains(k) {
+                    if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
+                    NativeUiPlugin.pops.insert(k)
+                    let g = CAAnimationGroup(); g.duration = 0.26; g.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+                    let t = CABasicAnimation(keyPath: "transform.translation.y"); t.fromValue = -12; t.toValue = 0
+                    let o = CABasicAnimation(keyPath: "opacity"); o.fromValue = 0; o.toValue = 1
+                    g.animations = [t, o]
+                    rl.add(g, forKey: "anim")
+                }
+            } else if a == "up" || a == "shake", let k = n.k {
+                // "up": a panel sliding up from the bottom with a quick spring (Duolingo's answer panel); "shake": a wrong choice shaken sideways.
+                if !NativeUiPlugin.pops.contains(k) {
+                    if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
+                    NativeUiPlugin.pops.insert(k)
+                    if a == "up" {
+                        let an = CASpringAnimation(keyPath: "transform.translation.y")
+                        an.fromValue = fr.height; an.toValue = 0; an.damping = 18; an.stiffness = 260; an.mass = 1; an.duration = an.settlingDuration
+                        rl.add(an, forKey: "anim")
+                    } else {
+                        let an = CAKeyframeAnimation(keyPath: "transform.translation.x")
+                        an.values = [0, -8, 8, -6, 6, -2, 0]; an.duration = 0.35
+                        rl.add(an, forKey: "anim")
+                    }
                 }
             } else if a == "tryon", let k = n.k {
                 // A piece tried on (the builder's character): squash, hop, land and wobble about the feet, once per look, .75 s.
@@ -524,13 +583,14 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY
         let inside = p.x >= x && p.y >= y && p.x <= x + L.frameIn.width && p.y <= y + L.frameIn.height
         if !inside && !(L.node.t == "b" && L.node.kids.contains(where: { $0.abs != nil })) { return nil }
-        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x
-        for k in L.kids.reversed() { if let r = hit(k, kx, y, p) { return r } }
+        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x, ky = L.node.vs > 0 ? y - vsOffOf(L.node, L.box) : y
+        if L.node.vs > 0 && !inside { return nil } // (what scrolled out of the column is not there)
+        for k in L.kids.reversed() { if let r = hit(k, kx, ky, p) { return r } }
         return inside && (L.node.tap != nil || L.node.hold != nil) ? L : nil
     }
     override func point(inside p: CGPoint, with event: UIEvent?) -> Bool {
         guard let t = top else { return false }
-        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil
+        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil || vsFind(t, 0, 0, p) != nil
     }
 
     // —— rows that scroll sideways (`hs`): their place kept by id across new trees, dragged and flung like a list
@@ -544,9 +604,35 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     private func hsFind(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ p: CGPoint) -> UiLayers? {
         let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY
         guard p.x >= x, p.y >= y, p.x <= x + L.frameIn.width, p.y <= y + L.frameIn.height else { return nil }
-        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x
-        for k in L.kids.reversed() { if let r = hsFind(k, kx, y, p) { return r } }
+        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x, ky = L.node.vs > 0 ? y - vsOffOf(L.node, L.box) : y
+        for k in L.kids.reversed() { if let r = hsFind(k, kx, ky, p) { return r } }
         return L.node.hs && L.box.hsMax > 0 ? L : nil
+    }
+    // —— columns that scroll inside themselves (`vs`): kept by id like `hs`; an up-and-down drag that starts in one is theirs
+    private var vsOff: [String: CGFloat] = [:]
+    private var vsL: UiLayers?, vsStart: CGFloat = 0, vsV: CGFloat = 0, vsT: CFTimeInterval = 0, vsLink: CADisplayLink?
+    private func vsKey(_ n: UiN) -> String { n.id ?? "vs" }
+    func vsOffOf(_ n: UiN, _ b: UiBox) -> CGFloat { max(0, min(b.vsMax, vsOff[vsKey(n)] ?? 0)) }
+    private func vsFind(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ p: CGPoint) -> UiLayers? {
+        let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY
+        guard p.x >= x, p.y >= y, p.x <= x + L.frameIn.width, p.y <= y + L.frameIn.height else { return nil }
+        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x, ky = L.node.vs > 0 ? y - vsOffOf(L.node, L.box) : y
+        for k in L.kids.reversed() { if let r = vsFind(k, kx, ky, p) { return r } }
+        return L.node.vs > 0 && L.box.vsMax > 0 ? L : nil
+    }
+    private func vsSet(_ L: UiLayers, _ o: CGFloat) {
+        vsOff[vsKey(L.node)] = max(0, min(L.box.vsMax, o))
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        L.strip?.setAffineTransform(CGAffineTransform(translationX: 0, y: -vsOffOf(L.node, L.box)))
+        CATransaction.commit()
+    }
+    @objc private func glideV() {
+        guard let L = vsL else { vsLink?.invalidate(); return }
+        let now = CACurrentMediaTime(), dt = max(0, now - vsT); vsT = now
+        let o = vsOffOf(L.node, L.box) + vsV * CGFloat(dt)
+        vsV *= CGFloat(pow(0.998, dt * 1000))
+        vsSet(L, o)
+        if abs(vsV) < 5 || o <= 0 || o >= L.box.vsMax { vsLink?.invalidate(); vsLink = nil }
     }
     private func hsSet(_ L: UiLayers, _ o: CGFloat) {
         hsOff[hsKey(L.node)] = max(0, min(L.box.hsMax, o))
@@ -555,6 +641,19 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         CATransaction.commit()
     }
     @objc private func panned(_ g: UIPanGestureRecognizer) {
+        if let V = vsL { // up and down inside a `vs` column
+            let dy = g.translation(in: self).y
+            switch g.state {
+            case .began: vsLink?.invalidate(); vsStart = vsOffOf(V.node, V.box); holdTimer?.invalidate(); press(pressed, false); pressed = nil
+            case .changed: vsSet(V, vsStart - dy)
+            case .ended, .cancelled:
+                vsV = -g.velocity(in: self).y; vsT = CACurrentMediaTime()
+                vsLink?.invalidate()
+                let link = CADisplayLink(target: self, selector: #selector(glideV)); link.add(to: .main, forMode: .common); vsLink = link
+            default: break
+            }
+            return
+        }
         guard let L = hsL else { return }
         let dx = g.translation(in: self).x
         switch g.state {
@@ -579,7 +678,8 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         guard g === pan, let t = top else { return super.gestureRecognizerShouldBegin(g) }
         let v = pan.velocity(in: self)
-        guard abs(v.x) > abs(v.y) else { return false }
+        hsL = nil; vsL = nil
+        guard abs(v.x) > abs(v.y) else { vsL = vsFind(t, 0, 0, pan.location(in: self)); return vsL != nil }
         hsL = hsFind(t, 0, 0, pan.location(in: self))
         return hsL != nil
     }
@@ -642,6 +742,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "font", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "art", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "kept", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "move", returnType: CAPPluginReturnPromise),
@@ -684,8 +785,46 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         guard let name = call.getString("name"), let b64 = call.getString("data"), let data = Data(base64Encoded: b64) else { call.reject("no font"); return }
         UiFonts.add(name, data); call.resolve()
     }
+    // Pictures kept across app starts (Marwan 2026-12-07, "everything from the phone's memory"): Caches/ui-art, index.txt
+    // holding each key; `kept` loads them back for the same build, language and pixel ratio (`tag`).
+    static let keepQ = DispatchQueue(label: "ui-art")
+    static var artDir: URL { let d = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("ui-art"); try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); return d }
+    static func name(_ k: String) -> String { var h: UInt64 = 1469598103934665603; for b in k.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }; return String(h, radix: 16) + "-\(k.utf8.count)" }
+    static func keep(_ key: String, _ data: Data) {
+        if key.contains("\n") || key.contains("\t") { return }
+        keepQ.async {
+            let d = artDir, f = d.appendingPathComponent(name(key) + ".png")
+            if FileManager.default.fileExists(atPath: f.path) { return }
+            let size = ((try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: [.fileSizeKey])) ?? []).reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+            if size > 60 << 20 { return }
+            guard (try? data.write(to: f)) != nil else { return }
+            let ix = d.appendingPathComponent("index.txt"), line = Data("\(name(key))\t\(key)\n".utf8)
+            if let h = try? FileHandle(forWritingTo: ix) { h.seekToEndOfFile(); h.write(line); h.closeFile() } else { try? line.write(to: ix) }
+        }
+    }
+    @objc func kept(_ call: CAPPluginCall) {
+        let tag = call.getString("tag") ?? ""
+        NativeUiPlugin.keepQ.async {
+            let d = NativeUiPlugin.artDir, t = d.appendingPathComponent("tag.txt")
+            var got: [(String, CGImage)] = []
+            if ((try? String(contentsOf: t, encoding: .utf8)) ?? "") != tag {
+                for f in (try? FileManager.default.contentsOfDirectory(at: d, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
+                try? tag.write(to: t, atomically: true, encoding: .utf8)
+            } else if let ix = try? String(contentsOf: d.appendingPathComponent("index.txt"), encoding: .utf8) {
+                for line in ix.split(separator: "\n") {
+                    let p = line.split(separator: "\t", maxSplits: 1); if p.count < 2 { continue }
+                    if let im = UIImage(contentsOfFile: d.appendingPathComponent(String(p[0]) + ".png").path)?.cgImage { got.append((String(p[1]), im)) }
+                }
+            }
+            DispatchQueue.main.async {
+                for (k, im) in got where NativeUiPlugin.arts[k] == nil { NativeUiPlugin.arts[k] = im }
+                call.resolve(["keys": got.map { $0.0 }])
+            }
+        }
+    }
     @objc func art(_ call: CAPPluginCall) {
         guard let key = call.getString("key"), let b64 = call.getString("png"), let data = Data(base64Encoded: b64), let im = UIImage(data: data)?.cgImage else { call.reject("no art"); return }
+        NativeUiPlugin.keep(key, data)
         DispatchQueue.main.async {
             NativeUiPlugin.arts[key] = im
             for s in self.surfs.values { for v in [s.body, s.top, s.dock] { if let v = v, v.root != nil { v.layNow(v.bounds.width > 0 ? v.bounds.width : s.w) } } }
@@ -1019,4 +1158,89 @@ final class ImagePick: NSObject, PHPickerViewControllerDelegate {
         guard let p = results.first?.itemProvider, p.canLoadObject(ofClass: UIImage.self) else { done(nil); return }
         p.loadObject(ofClass: UIImage.self) { o, _ in DispatchQueue.main.async { self.done(o as? UIImage) } }
     }
+}
+
+/// Living pictures in kit trees (src/native/livingKit.ts): the same parts and loops StageLiving plays, here as layers
+/// whose loops are Core Animation, so they run off the main thread. Every picture runs on one clock (from the first one
+/// shown), so the same picture in a new tree carries on where it was.
+enum LivingKit {
+    static var epoch: CFTimeInterval = 0
+    static var parsed: [String: StageLiving] = [:]
+}
+/// The picture's parts in a 200 box scaled to `size`: each part three nested layers about its pivot (translate, rotate,
+/// scale: StageLiving's matrix), its children inside the last one (in its round window when it has one).
+func livingLayer(_ json: String, _ keys: [String], _ size: CGSize) -> CALayer? {
+    var got = LivingKit.parsed[json]
+    if got == nil {
+        got = StageLiving(json)
+        if LivingKit.parsed.count > 48 { LivingKit.parsed.removeAll() }
+        LivingKit.parsed[json] = got
+    }
+    guard let pic = got else { return nil }
+    if LivingKit.epoch == 0 { LivingKit.epoch = CACurrentMediaTime() }
+    let s = size.width / 200
+    let root = CALayer(); root.frame = CGRect(origin: .zero, size: size)
+    var inner: [CALayer] = []
+    for q in pic.parts {
+        let up: CALayer = q.parent >= 0 && q.parent < inner.count ? inner[q.parent] : root
+        var three: [CALayer] = []
+        for _ in 0..<3 {
+            let l = CALayer()
+            l.bounds = CGRect(x: 0, y: 0, width: 200 * s, height: 200 * s)
+            l.anchorPoint = CGPoint(x: q.ox / 200, y: q.oy / 200)
+            l.position = CGPoint(x: q.ox * s, y: q.oy * s)
+            three.append(l)
+        }
+        let lt = three[0], lr = three[1], lsc = three[2]
+        lt.opacity = Float(max(0, min(1, q.op)))
+        up.addSublayer(lt); lt.addSublayer(lr); lr.addSublayer(lsc)
+        if q.img >= 0 && q.img < keys.count, let im = NativeUiPlugin.arts[keys[q.img]] {
+            let il = CALayer(); il.contents = im; il.contentsGravity = .resize
+            il.frame = CGRect(x: q.b.minX * s, y: q.b.minY * s, width: q.b.width * s, height: q.b.height * s)
+            lsc.addSublayer(il)
+        }
+        var kidsL: CALayer = lsc
+        if q.kids, let rd = q.round, rd.count == 3 {
+            let w = CALayer(); w.frame = lsc.bounds
+            let m = CAShapeLayer()
+            m.path = CGPath(ellipseIn: CGRect(x: (rd[0] - rd[2]) * s, y: (rd[1] - rd[2]) * s, width: 2 * rd[2] * s, height: 2 * rd[2] * s), transform: nil)
+            w.mask = m
+            lsc.addSublayer(w); kidsL = w
+        }
+        inner.append(kidsL)
+        let now = CACurrentMediaTime()
+        for (j, l) in q.loops.enumerated() {
+            for t in l.tr {
+                var layer: CALayer = lt, path = "opacity", k: CGFloat = 1, rest: CGFloat = q.op
+                switch t.prop {
+                case StageLiving.X: layer = lt; path = "transform.translation.x"; k = s; rest = 0
+                case StageLiving.Y: layer = lt; path = "transform.translation.y"; k = s; rest = 0
+                case StageLiving.R: layer = lr; path = "transform.rotation.z"; k = .pi / 180; rest = 0
+                case StageLiving.SX: layer = lsc; path = "transform.scale.x"; rest = 1
+                case StageLiving.SY: layer = lsc; path = "transform.scale.y"; rest = 1
+                default: break
+                }
+                // missing ends are the rest value (as StageLiving's `at`); each segment eases by its first key
+                var ts: [CGFloat] = [], vs: [CGFloat] = [], es: [[CGFloat]?] = []
+                if (t.t.first ?? 1) > 0 { ts.append(0); vs.append(rest); es.append(nil) }
+                for i in 0..<t.t.count { ts.append(max(0, min(1, t.t[i]))); vs.append(t.v[i]); es.append(i < t.e.count ? t.e[i] : nil) }
+                if (ts.last ?? 0) < 1 { ts.append(1); vs.append(rest); es.append(nil) }
+                if ts.count < 2 { continue }
+                let a = CAKeyframeAnimation(keyPath: path)
+                a.keyTimes = ts.map { NSNumber(value: Double($0)) }
+                a.values = vs.map { NSNumber(value: Double($0 * k)) }
+                var fns: [CAMediaTimingFunction] = []
+                for i in 0..<(ts.count - 1) {
+                    if let e = es[i], e.count == 4 { fns.append(CAMediaTimingFunction(controlPoints: Float(e[0]), Float(e[1]), Float(e[2]), Float(e[3]))) }
+                    else { fns.append(CAMediaTimingFunction(name: .linear)) }
+                }
+                a.timingFunctions = fns
+                a.duration = Double(l.d) / 1000; a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+                let el = (now - LivingKit.epoch) * 1000 - Double(l.delay)
+                if el >= 0 { a.timeOffset = el.truncatingRemainder(dividingBy: Double(l.d)) / 1000 } else { a.beginTime = now - el / 1000 }
+                layer.add(a, forKey: "lv\(j):\(t.prop)")
+            }
+        }
+    }
+    return root
 }

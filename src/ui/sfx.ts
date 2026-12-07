@@ -115,7 +115,6 @@ function knock(c: AudioContext, t: number, tier: number, p: number, v: number) {
 export const sfx = {
   /** A lantern blown out: a soft "fff" of breath, then a small low settle as it goes dark. */
   puff() {
-    buzz([10, 40, 6]);
     const c = ready(); if (!c) return;
     const t = c.currentTime, v = vary();
     breath(c, t, 0.32, 2600 * v, 900 * v, 0.7, 0.26, 0.03);
@@ -166,7 +165,6 @@ export const sfx = {
   },
   /** A prize lands on its card (i-th prize sits a little higher). */
   pop(i = 0, rare = false) {
-    buzz(rare ? [22, 40, 14] : 14);
     const c = ready(); if (!c) return;
     const t = c.currentTime, k = SCALE[i % SCALE.length] * vary() ** 0.3;
     breath(c, t, 0.09, 900 * k, 2600 * k, 3, 0.4, 0.004);
@@ -175,7 +173,6 @@ export const sfx = {
   },
   /** A right answer (Duolingo's "ding"): two quick bright rising taps of light and a soft knock, felt twice. Climbs with the run. */
   right(run = 1) {
-    buzz([10, 50, 14]);
     const c = ready(); if (!c) return;
     const t = c.currentTime, k = SCALE[Math.min(run, 4)] * vary() ** 0.3;
     thud(c, t, 0.28, 320 * k, 200 * k, 0.07);
@@ -185,7 +182,6 @@ export const sfx = {
   },
   /** A wrong answer: a soft low dip, never harsh. */
   wrong() {
-    buzz([24, 60, 24]);
     const c = ready(); if (!c) return;
     const t = c.currentTime;
     thud(c, t, 0.32, 210, 120, 0.16);
@@ -200,14 +196,12 @@ export const sfx = {
   },
   /** A whoosh as light flies to the counter. */
   whoosh() {
-    buzz(12);
     const c = ready(); if (!c) return;
     const v = vary();
     breath(c, c.currentTime, 0.5, 600 * v, 2800 * v, 1.4, 0.3, 0.12);
   },
   /** A page turned in the mushaf: a soft paper swish, felt as one light tap (owner request 2026-11-12). */
   page() {
-    buzz(5);
     const c = ready(); if (!c) return;
     const t = c.currentTime, v = vary();
     breath(c, t, 0.24, 3200 * v, 1100 * v, 0.9, 0.07, 0.07);
@@ -215,7 +209,7 @@ export const sfx = {
   },
   /** A tasbih bead: a small wooden click; `full` = the round is complete (a deeper click and a soft shimmer). */
   bead(full = false) {
-    buzz(full ? [16, 60, 26] : 7);
+    if (full) buzz([16, 60, 26]); // a round complete is a moment; each count is a press (the system's touch feedback)
     const c = ready(); if (!c) return;
     const t = c.currentTime, v = vary();
     breath(c, t, 0.035, 2300 * v, 1500 * v, 5, 0.16, 0.002);
@@ -224,7 +218,6 @@ export const sfx = {
   },
   /** A tiny tick (counters, at most every 70 ms by the caller). */
   tick() {
-    buzz(3);
     const c = ready(); if (!c) return;
     const v = vary();
     breath(c, c.currentTime, 0.03, 4200 * v, 3800 * v, 4, 0.12, 0.002);
@@ -250,7 +243,6 @@ export const sfx = {
   },
   /** A leap: a short rushing whoosh upwards. */
   leap() {
-    buzz(16);
     const c = ready(); if (!c) return;
     const v = vary();
     breath(c, c.currentTime, 0.34, 500 * v, 3200 * v, 1.1, 0.4, 0.03);
@@ -283,7 +275,6 @@ export const sfx = {
   },
   /** A soft landing (a character landing after a hop). */
   land() {
-    buzz(9);
     const c = ready(); if (!c) return;
     thud(c, c.currentTime, 0.4, 180 * vary(), 70, 0.1);
   },

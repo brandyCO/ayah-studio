@@ -3,12 +3,13 @@
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
 import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
-import { Ui as NUi, art, artOf, colN, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, colN, hasArt, loadKept, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { kitHidden, kitShown } from '../kitTop';
 import { dir } from '../../i18n';
+import { persona } from '../../data/persona';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';
 import { tok, cssBox, cssText, cssWH as sizeOf } from '../tokens';
@@ -67,6 +68,8 @@ export function svgArt(key: string, inner: string, w: number, h: number, color: 
   s.innerHTML = inner;
   return remember(k, art(k, s, w, h, css(color)).catch(() => ''));
 }
+/** The Light star, one drawing everywhere (Ranks, Goals, the path, the shop, chips): never a clipped copy. */
+export const lightStarK = (size: number) => import('../../ui/lanternArt').then((m) => svgArt(`lstar${size}`, m.LIGHT_STAR, size, size, '#ffffc83d'));
 /** A picture file of the app (flags, app icons) as art, sent once. */
 export function imageArt(url: string, w: number, h: number): Promise<string> {
   const key = `im:${url}:${w}x${h}`;
@@ -77,48 +80,60 @@ export function imageArt(url: string, w: number, h: number): Promise<string> {
 }
 /** A drawing the app makes as an element of its own (a chest, a flame, a badge) as art: laid out out of sight, pictured
  *  once by its key. Never the screen's page: the element is made here for the picture. */
-export function drawn(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+  // The personality changes how the user's own character looks at rest, so every picture is keyed by it too.
+  const key = `${key0}~${persona()}`;
   if (made.has(key)) return made.get(key)!;
-  return remember(key, (async () => {
+  // Never holding a screen (Marwan 2026-12-07: "every screen instant, like Duolingo"): the key is the answer at once
+  // (its box keeps its size, the phone draws the picture the moment it arrives, or from what it kept since the last
+  // start), and the picture is taken in the background, two at a time.
+  const now = Promise.resolve(key);
+  made.set(key, now);
+  if (hasArt(key)) return now;
+  const el = make() as HTMLElement;
+  drawQ.push(async () => {
+    await loadKept();
+    if (hasArt(key)) return;
     const host = document.createElement('div');
     host.style.cssText = `position:fixed;left:-${w + 4000}px;top:0;width:${w}px;height:${h}px;pointer-events:none;contain:strict`;
-    const el = make() as HTMLElement;
     const box = document.createElement('div');
     box.style.cssText = `width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center`;
     box.append(el);
     host.append(box);
     document.body.append(host);
+    let got = '';
     try {
       // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
       await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
       await new Promise((r) => { const tm = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(tm); r(0); })); });
-      return await artOf(key, box);
-    } catch { return ''; } finally { host.remove(); }
-  })());
-}
-/** `drawn`, but never holding the screen back: '' at once while it is drawn, then every screen paints again with it
- *  (Marwan 2026-12-05: screens blank for a second or two while their pictures were drawn). */
-const ready = new Map<string, string>();
-let artSoon = 0;
-export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
-  const k0 = ready.get(key);
-  if (k0) return Promise.resolve(k0);
-  void drawn(key, make, w, h).then((k) => {
-    if (!k || ready.has(key)) return;
-    ready.set(key, k);
-    if (ready.size > 400) ready.delete(ready.keys().next().value as string);
-    clearTimeout(artSoon);
-    artSoon = window.setTimeout(() => window.dispatchEvent(new Event('kit-art')), 60);
+      got = await Promise.race([artOf(key, box), new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
+    } catch { got = ''; } finally { host.remove(); }
+    if (!got) made.delete(key); // asked again on the next paint
   });
-  return Promise.resolve('');
+  pumpDraws();
+  return now;
 }
-// A picture that never comes (a decode or the phone's answer lost) must never hold a whole screen back: after 5 s the
-// screen is laid out without it, and the next paint asks again.
+const drawQ: (() => Promise<void>)[] = [];
+let drawing = 0;
+function pumpDraws() {
+  while (drawing < 2 && drawQ.length) {
+    drawing++;
+    const job = drawQ.shift()!;
+    void job().finally(() => { drawing--; pumpDraws(); });
+  }
+}
+/** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
+export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+  return drawn(key, make, w, h);
+}
+// A picture made in the background: its key is the answer at once (the phone draws it the moment it arrives), and one
+// that never came is asked again on the next paint.
 function remember(key: string, p0: Promise<string>) {
-  const p = Promise.race([p0, new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
-  made.set(key, p);
-  void p.then((k) => { if (!k) made.delete(key); });
-  return p;
+  const now = Promise.resolve(key);
+  made.set(key, now);
+  if (hasArt(key)) return now;
+  void Promise.race([p0, new Promise<string>((r) => setTimeout(() => r(''), 5000))]).then((k) => { if (!k) made.delete(key); });
+  return now;
 }
 export const css = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
 
@@ -206,6 +221,16 @@ export class Taps {
   actor(id: string, code: string, w: number, h: number, o: Partial<N> = {}): N { this.actors.set(id, code); return { t: 'a', code, w, h, id, k: `${id}:${code}`, ...o }; }
 }
 
+/** Taps whose ids carry a prefix of their own: a piece of a screen built once is kept with them and put in a later build
+ *  as it is (`keepTaps`), so switching a tab never rebuilds what did not change. */
+export class PartTaps extends Taps {
+  private m = 0;
+  constructor(private pre: string) { super(); }
+  override on(fn: () => void): string { const id = `${this.pre}${this.m++}`; this.fns.set(id, fn); return id; }
+}
+/** A kept piece's taps (and character places) carried into this build's. */
+export function keepTaps(tp: Taps, from: Taps) { for (const [k, f] of from.fns) tp.fns.set(k, f); for (const [k, c] of from.actors) tp.actors.set(k, c); }
+
 export interface Screen { paint(): void; gone(): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
 const reported = new Set<string>();
@@ -242,6 +267,36 @@ export function coverBelow(): () => void {
   return () => { if (covers.delete(at)) window.dispatchEvent(new Event('kit-cover')); };
 }
 
+// The main screens as they were last drawn, kept on the phone (localStorage `kitSnap:{sid}`, this device only): shown in the
+// first frame after a fresh start while the screen is built again. Only when every picture in it is still on the phone.
+const SNAP = new Set(['learn-path', 'course-path', 'goals', 'me', 'ranks', 'news', 'notifications', 'shop', 'hifz-shelf', 'page-map']);
+const snapTag = (dark: boolean) => `${typeof __BUILD__ === 'string' ? __BUILD__ : ''}|${document.documentElement.lang}|${dark ? 1 : 0}|${innerWidth}`;
+function imgsIn(n: N | undefined, out: string[]) { if (!n) return; if (n.img) out.push(n.img); for (const k of n.kids ?? []) imgsIn(k, out); }
+async function readSnap(sid: string, dark: boolean): Promise<Omit<Surface, 'sid'> | null> {
+  if (!SNAP.has(sid)) return null;
+  try {
+    const raw = localStorage.getItem(`kitSnap:${sid}`);
+    if (!raw) return null;
+    const o = JSON.parse(raw) as { tag: string; s: Omit<Surface, 'sid'> };
+    if (o.tag !== snapTag(dark)) return null;
+    await loadKept();
+    const imgs: string[] = [];
+    imgsIn(o.s.top, imgs); imgsIn(o.s.body, imgs); imgsIn(o.s.dock, imgs);
+    return imgs.every(hasArt) ? o.s : null;
+  } catch { return null; }
+}
+const snapT = new Map<string, number>();
+function saveSnap(sid: string, dark: boolean, s: Surface) {
+  if (!SNAP.has(sid) || MOCK()) return;
+  clearTimeout(snapT.get(sid));
+  snapT.set(sid, window.setTimeout(() => {
+    try {
+      const { sid: _s, x: _x, y: _y, op: _o, ...rest } = s;
+      const raw = JSON.stringify({ tag: snapTag(dark), s: rest });
+      if (raw.length < 600_000) localStorage.setItem(`kitSnap:${sid}`, raw); else localStorage.removeItem(`kitSnap:${sid}`);
+    } catch { /* full: shown fresh next time */ }
+  }, 2500));
+}
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
   let hadFields = false, held = false, warmed = false, warm: { t: Taps; b: Built; at: number; dark: boolean } | null = null;
@@ -273,6 +328,17 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       // minutes was built from nothing again (Marwan 2026-12-05: "I don't want to wait 1 to 2 seconds even the first time").
       const w0 = !shown && warm && warm.dark === L.dark ? warm : null;
       warm = null;
+      // Nothing built ahead: the screen as it was last time (kept on the phone, its pictures too) shows in the first frame,
+      // and the fresh one replaces it as soon as it is built (Marwan 2026-12-07: "like Duolingo, from the phone's memory").
+      if (!shown && !w0 && !MOCK()) {
+        const snap = await readSnap(sid, L.dark);
+        if (snap && !gone && !away() && !shown) {
+          await ui().show({ ...snap, sid, x: 0, y: 0, dpr: dpr(), rtl: dir() === 'rtl' }).catch(() => null);
+          shown = true; entered = 'none';
+          kitShown(sid, root);
+          (globalThis as { __uiAt?: number }).__uiAt = performance.now();
+        }
+      }
       const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
       const slow = window.setTimeout(() => report(sid, 'slow'), 8000);
@@ -298,6 +364,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       shown = true;
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
+      if (!w0) saveSnap(sid, L.dark, s);
       lastLaid = res?.laid ?? {};
       place(lastLaid, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});
@@ -310,7 +377,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   }
   let topId = '__top';
   function place(laid: Record<string, [number, number, number, number]>, glide = 0) {
-    if (underSheet || underMoment || covered()) { hideActors(); return; }
+    // never on a screen just left: its characters stepped off with it (Marwan 2026-12-07: Goals' character flashed over
+    // the mushaf after Read)
+    if (underSheet || underMoment || covered() || away() || gone) { hideActors(); return; }
     const sig = JSON.stringify([laid, [...taps.actors]]);
     if (sig === laidSig) return;
     laidSig = sig;
@@ -373,7 +442,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   window.addEventListener('kit-uncovered', uncovered);
   // Shown: painted now (a screen built ahead goes straight to the phone), not after the 60 ms of `soon`.
   root.addEventListener('screen-shown', () => { clearTimeout(timer); void paint(); });
-  root.addEventListener('screen-hidden', soon);
+  // Left (another tab or page): its characters step off in this very task, and the surface hides now, not 60 ms later.
+  root.addEventListener('screen-hidden', () => { clearTimeout(timer); hideActors(); void paint(); });
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);
   let off: { remove: () => void } | null = null;

@@ -315,12 +315,13 @@ button { font: inherit; color: inherit; }
 @media (prefers-color-scheme: dark) { .caps .ok { color: #4ccf7a; } .caps .no { color: #ff6b6b; } }
 
 .toast {
-  position: fixed; left: 50%; top: 16px; z-index: 20; transform: translate(-50%, -150%);
+  position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top, 0px)); z-index: 20; transform: translate(-50%, -150%);
   padding: 10px 16px; border-radius: var(--r-m); background: #222; color: #fff; font-size: var(--fs-m);
   box-shadow: var(--shadow); transition: transform .2s; max-width: calc(100% - 32px);
 }
 .toast.show { transform: translate(-50%, 0); }
-.toast[popover] { inset: auto; top: 16px; left: 50%; margin: 0; border: 0; height: auto; overflow: visible; }
+.toast[popover] { inset: auto; top: calc(16px + env(safe-area-inset-top, 0px)); left: 50%; margin: 0; border: 0; height: auto; overflow: visible; }
+.toast .toast-act { margin-inline-start: 10px; padding: 6px 12px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 800; }
 .error { padding: 40px 0; text-align: center; }
 
 /* topbar chip (view toggle) */
@@ -471,7 +472,7 @@ body.mushaf-wide .mushaf-page > * { flex-shrink: 0; }
 body.listening .mushaf { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 .player {
   position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 9;
-  transform: translate(-50%, 160%); transition: transform .22s ease;
+  transform: translate(-50%, 160%); transition: transform .22s ease, bottom .2s ease; /* moves with the tab bar */
   display: flex; align-items: center; gap: 2px; width: min(560px, calc(100% - 16px)); padding: 6px 6px;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: var(--shadow);
 }
@@ -1313,7 +1314,7 @@ body.tabs-up .player.show { bottom: calc(72px + env(safe-area-inset-bottom)); }
 /* Listening from another screen (Me, surah list…): the bar sits above the tab bar, with a way back to the page. */
 .pl-follow { display: none !important; }
 body.listening-away .pl-follow { display: inline-flex !important; color: var(--accent); }
-body.listening-away .player.show { bottom: calc(72px + env(safe-area-inset-bottom)); }
+body.listening-away:not(.mushaf-mode) .player.show { bottom: calc(72px + env(safe-area-inset-bottom)); }
 body.listening-away .screen:has(> .tabbar:not(.auto)) { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
 body.listening-away:not(:has(.tabbar)) .player.show { bottom: max(10px, env(safe-area-inset-bottom)); }
 /* Learn lessons and page memory have their own recitation and their buttons at the bottom: the bar waits, paused, until they close. */
@@ -2056,6 +2057,8 @@ html.easy .tab-btn svg { width: 28px; height: 28px; }
 /* Ready offline marks (surah list, reciter pickers) */
 .off-mark { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-inline-start: 6px; vertical-align: -2px;
   border-radius: 50%; color: #fff; background: #12a594; }
+.no-rec { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-inline-start: 6px; vertical-align: -2px;
+  border-radius: 50%; color: #fff; background: #9aa1ad; }
 .off-pill { display: inline-flex; align-items: center; gap: 3px; margin-inline-start: auto; padding: 1px 7px; border-radius: var(--r-pill);
   font-size: var(--fs-xs); font-weight: 700; color: var(--accent); background: color-mix(in srgb, #12a594 14%, transparent); }
 
@@ -2102,3 +2105,16 @@ html.nscr .nscr-cap *, html.nscr .nscr-cap *::before, html.nscr .nscr-cap *::aft
 @media (prefers-reduced-motion: reduce) { .tab-btn.hop > .tab-box { animation: none; } }
 html.easy .tab-btn > .tab-box > svg { width: 36px; height: 36px; }
 .tab-btn.goals.has-dot::after { top: 8px; inset-inline-start: calc(50% + 11px); }
+
+/* "{reciter} hasn't recorded {surah}" (src/ui/notRecorded.ts): a small note with the two ways on. */
+.nr-sheet:not(.tall) { display: flex; flex-direction: column; align-items: stretch; gap: 12px; text-align: center; }
+.nr-sheet h2 { margin: 0; font-size: var(--fs-lg, 20px); font-weight: 900; text-wrap: balance; hyphens: none; }
+.nr-sheet p { margin: 0; }
+.nr-badge { align-self: center; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%;
+  color: #5b3fbf; background: color-mix(in srgb, #5b3fbf 14%, var(--card, #fff)); border: 2px solid color-mix(in srgb, #5b3fbf 30%, transparent); }
+.nr-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 13px 14px; border-radius: 16px; font-weight: 900; }
+.nr-btn small { font-weight: 700; opacity: .85; }
+.nr-btn.main { background: #5b3fbf; color: #fff; border: 0; box-shadow: 0 4px 0 #3d2a8a; }
+.nr-btn:active { translate: 0 3px; box-shadow: 0 1px 0 #3d2a8a; }
+.nr-btn.quiet { background: var(--soft, rgba(0,0,0,.05)); color: var(--text); border: 1.5px solid var(--line, rgba(0,0,0,.1)); }
+.nr-surah { gap: 12px; }
