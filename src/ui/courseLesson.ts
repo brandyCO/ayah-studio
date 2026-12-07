@@ -131,15 +131,18 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     } else {
       if (card.hard) el.append(h('span', { class: 'cl-hard' }, `${ct('c.hard')} · +${HARD_LIGHT} ✦`));
       el.append(h('div', { class: 'cl-q', role: 'heading', 'aria-level': '2' }, coachEl(card.prompt, !!run.sheet?.ok)));
-      if (card.k !== 'match' && card.body) el.append(vDom(card.body));
+      // The text asked about and the answers each keep their own part of the screen and scroll on their own (Marwan 2026-12-07).
+      const split = card.k !== 'match' && !!card.body?.length;
+      if (split) { el.classList.add('split'); el.append(h('div', { class: 'cl-ask' }, vDom(card.body!))); }
+      const ans = split ? h('div', { class: 'cl-ans' }) : el;
       if (card.k === 'choice') {
-        el.append(h('div', { class: 'cl-opts' }, ...card.opts.map((o, k) => optBtn(o,
+        ans.append(h('div', { class: 'cl-opts' }, ...card.opts.map((o, k) => optBtn(o,
           run.sheet ? (k === (card.use !== undefined ? run.pick : card.right) ? 'ok' : k === run.pick ? 'bad' : '') : run.pick === k ? 'on' : '',
           run.sheet ? undefined : () => run.choose(k)))));
       } else if (card.k === 'order') {
         const piece = (k: number) => h('button', { class: `cl-piece${card.ar ? ' ar' : ''}`, type: 'button', lang: card.ar ? 'ar' : undefined, onclick: () => run.tapPiece(k) }, pieceText(card, k));
         const d = card.ar ? 'rtl' : card.dir;
-        el.append(
+        ans.append(
           h('div', { class: `cl-line${card.ar ? ' ar' : ''}`, dir: d }, ...run.chosen.map(piece)),
           h('div', { class: `cl-bank${card.ar ? ' ar' : ''}`, dir: d }, ...run.bank.filter((k) => !run.chosen.includes(k)).map(piece)));
       } else {
@@ -151,6 +154,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
         }));
         el.append(h('div', { class: 'cl-match' }, col('l'), col('r')));
       }
+      if (ans !== el) el.append(ans);
     }
     // The card slides in when it is new; otherwise it is redrawn in place.
     const isNew = run.fresh || !cardEl;

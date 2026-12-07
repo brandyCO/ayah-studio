@@ -528,6 +528,18 @@ export class LessonRun {
     const c = this.card ?? this.cards[this.at - 1];
     if (c) void import('./courseReport').then((m) => m.reportCard(this.p.c, this.p.unitId, c, this.sheet?.answer?.label ?? ''));
   }
+  /** The phone's report panel (a web dialog would open behind the native screen and look like nothing happened). */
+  reporting: Set<string> | null = null;
+  reportOpen() { haptic(); this.reporting = new Set(); this.emit(); }
+  reportPick(id: string) { haptic(); const p = this.reporting; if (!p) return; if (!p.delete(id)) p.add(id); this.emit(); }
+  reportClose() { this.reporting = null; this.emit(); }
+  reportSend() {
+    const p = this.reporting, c = this.card ?? this.cards[this.at - 1];
+    if (!p?.size || !c) return;
+    const answer = this.sheet?.answer?.label ?? '';
+    void import('./courseReport').then((m) => m.sendCardReport(this.p.c, this.p.unitId, c, [...p], '', answer));
+    this.reporting = null; this.emit();
+  }
   quit() { this.speakStop(); this.back(); }
   /** ✕ (or back): "Wait, don't go!" once anything was done; straight out at the start. */
   askQuit() { haptic(); if (this.at === 0 || this.done || this.end) { this.quit(); return; } this.asking = true; this.emit(); }
