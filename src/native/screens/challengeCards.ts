@@ -4,7 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { alpha, avDrawn, avImg, chip, drawn, iconArt, img, mix, tx, type Look, type Taps } from './base';
 import { cssBox, cssText } from '../tokens';
-import { cancelChallenge, answerChallenge, claimChallenge, type Challenge, type Row } from '../../together/ranks';
+import { cancelChallenge, answerChallenge, claimChallenge, sendAgain, type Challenge, type Row } from '../../together/ranks';
 import { haptic, toast } from '../../ui/dom';
 import '../../ui/challenges.css';
 
@@ -43,6 +43,7 @@ export async function challengeCard(tp: Taps, L: Look, x: Challenge, redo: () =>
     tx(x.over ? c('cl.over') : x.start ? c('cl.day', { d: x.day ?? 1 }) : '', 13, L.muted, { wt: 600 }));
   const base = (inc = false): Partial<N> => ({ k: `ch:${x.id}`, gap: 8, p: [12, 12, 12, 12], r: 16, bg: mix(V, L.card, inc ? 0.16 : 0.08),
     ...(inc ? { bd: [2, mix(V, L.card, 0.45)] as [number, string] } : {}) });
+  if (x.incoming && x.expired) return null; // unanswered for 3 days: over for the friend
   if (x.incoming) {
     const act = (yes: boolean) => tp.on(() => { haptic(10); void answerChallenge(x.id, yes).catch((e) => toast((e as Error).message)).then(redo); });
     return colN(base(true), head,
@@ -52,6 +53,15 @@ export async function challengeCard(tp: Taps, L: Look, x: Challenge, redo: () =>
       row({ gap: 8, al: 'c' }, brandBtn(L, c('cl.yes'), act(true)), chip(L, c('cl.no'), act(false))));
   }
   if (x.waiting) return null;
+  // Unanswered for 3 days (the server ended it): a gentle note, and the same challenge again in one tap.
+  if (x.asked && x.expired) return colN(base(), head,
+    row({ gap: 10, al: 'c' }, avImg(await discK(x.friend, 40), 40), tx(c('cl.noAnswer', { name: who }), 14, L.text, { wt: 500, grow: 1 })),
+    row({ gap: 8, al: 'c', wrap: true },
+      brandBtn(L, c('cl.again'), tp.on(() => {
+        haptic(10);
+        void sendAgain(x).then(() => toast(c('cl.sent', { name: who })), (e) => toast((e as Error).message)).then(redo);
+      })),
+      chip(L, c('cl.no'), tp.on(() => void cancelChallenge(x.id).catch((e) => toast((e as Error).message)).then(redo)))));
   if (x.asked) return colN(base(), head,
     row({ gap: 10, al: 'c' }, avImg(await discK(x.friend, 40), 40), tx(c('cl.asked', { name: who }), 14, L.text, { wt: 500, grow: 1 })),
     row({}, chip(L, c('cl.takeBack'), tp.on(() => void cancelChallenge(x.id).catch((e) => toast((e as Error).message)).then(redo)))));

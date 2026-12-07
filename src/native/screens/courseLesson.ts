@@ -92,16 +92,19 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     return d;
   }, W, H) : '';
   const TW = Math.floor((Math.min(innerWidth, 640) - 40 - 20) / 3);
-  const tile = (head: string, value: string, c: string, e2: string, k: string) => colN({ w: TW, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0, anim: 'pop', k },
+  // XP's own mark beside the number (Marwan 2026-12-07: no bare "+15").
+  const xpK = await import('./rivalParts').then((m) => m.ptsK()).catch(() => '');
+  const tile = (head: string, value: string, c: string, e2: string, k: string, ic = '') => colN({ w: TW, r: 16, bg: c, edge: [4, e2], p: [2, 2, 2, 2], gap: 0, anim: 'pop', k },
     colN({ p: [6, 4, 6, 4] }, tx(head.toUpperCase(), 13, WHITE, { wt: 900, ta: 'c', ls: 0.6 })),
-    colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] }, tx(counted(value), 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' })));
+    colN({ bg: th.card, r: 14, minH: 56, jc: 'c', al: 'c', p: [10, 4, 10, 4] },
+      row({ gap: 4, al: 'c', fit: true }, ic ? img(ic, 20, 20) : null, tx(counted(value), 20, c === GOLD ? GOLD_E : c, { wt: 900, ta: 'c' }))));
   const acc = e.flawless ? ct('c.perfect') : `${e.acc}%`;
   const body = colN({ p: [sf.t + 60, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
     me ? artN(me, W, H, { anim: 'bob' }) : null,
     tx(e.title, 30, !e.pass ? RED_E : e.legend ? VIOLET_E : GOLD_E, { wt: 900, ta: 'c' }),
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
-      tile(ct('c.xp'), `+${e.xp}`, GOLD, GOLD_E, 'xp'), tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
+      tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
   const page2 = colN({ p: [sf.t + 80, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
