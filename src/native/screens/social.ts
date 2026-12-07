@@ -173,7 +173,11 @@ export function giftSheetNative(pid: string, name: string) {
                 void import('../../ui/sfx').then((m) => { m.sfx.pop(0, true); m.sfx.shimmer(); });
                 toast(sh.sht(now ? 'sh.giftSent' : 'sh.giftQueued', { name }));
                 close();
-              } catch (e) { toast((e as Error).message === 'need' ? sh.sht('sh.need', { n: n - gd.wallet() }) : (e as Error).message); busy = 0; void s.update(); }
+              } catch (e) {
+                if ((e as Error).message === 'need') toast(sh.sht('sh.need', { n: n - gd.wallet() }), { action: { label: sh.sht('sh.earn'), on: () => { close(); location.hash = '#/goals'; } } });
+                else toast((e as Error).message);
+                busy = 0; void s.update();
+              }
             }), label: `${n}` },
           img(giftK, 24), row({ gap: 3, fit: true }, img(starK, 16), tx(num(n), 15, L.text, { wt: 900 })));
         };
