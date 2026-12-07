@@ -20,3 +20,20 @@ export function offlineSurahs(id: number): Set<number> {
 export function listenReciterId(): number | null {
   try { const v = Number(localStorage.getItem('reelReciter')); return v > 0 ? v : null; } catch { return null; }
 }
+
+/** The surahs the Listen voice never recorded (empty when it recorded them all, or before the player noted it): from
+ *  `reelCover`, which the player keeps ("id:ranges"), so the surah list needs no reciter list. */
+export function unrecordedSurahs(): Set<number> {
+  const out = new Set<number>();
+  try {
+    const [id, ranges] = (localStorage.getItem('reelCover') ?? '').split(':');
+    if (!ranges || Number(id) !== listenReciterId()) return out;
+    const have = new Set<number>();
+    for (const part of ranges.split(',')) {
+      const [a, b = a] = part.split('-').map(Number);
+      for (let k = a; k <= b; k++) have.add(k);
+    }
+    for (let k = 1; k <= 114; k++) if (!have.has(k)) out.add(k);
+  } catch { /* ignore */ }
+  return out;
+}

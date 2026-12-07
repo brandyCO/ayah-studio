@@ -15,7 +15,7 @@ function shade(hex: string, k: number): string {
 
 /** A PNG data URL (512 × 512), or '' when the phone cannot draw it. */
 export async function nowArt(s: number, ar: string, en: string, reciter: string): Promise<string> {
-  const key = `${s}|${reciter}`;
+  const key = `${s}`; // the reciter is the card's second line, not on the cover
   const had = cache.get(key);
   if (had) return had;
   try {
@@ -23,54 +23,55 @@ export async function nowArt(s: number, ar: string, en: string, reciter: string)
     const S = 512, c = document.createElement('canvas');
     c.width = c.height = S;
     const g = c.getContext('2d')!;
-    const col = surahTheme(s).c;
+    // The brand's violet (owner 2026-12-07: "colorful… the brand colors… so it pops out in the notifications"): Android
+    // colours its media card from the cover, so a vivid violet cover gives a violet card. The surah's own colour stays
+    // as a thin ring round the star.
     const bg = g.createLinearGradient(0, 0, S, S);
-    bg.addColorStop(0, shade(col, 0.12));
-    bg.addColorStop(0.55, shade(col, -0.35));
-    bg.addColorStop(1, shade(col, -0.72));
+    bg.addColorStop(0, '#7b5cf0');
+    bg.addColorStop(0.5, '#5b3fbf');
+    bg.addColorStop(1, '#2e1b78');
     g.fillStyle = bg;
     g.fillRect(0, 0, S, S);
-    const glow = g.createRadialGradient(S * 0.5, S * 0.36, 10, S * 0.5, S * 0.36, S * 0.62);
-    glow.addColorStop(0, 'rgba(255,236,190,.38)');
-    glow.addColorStop(1, 'rgba(255,236,190,0)');
+    const glow = g.createRadialGradient(S * 0.5, S * 0.4, 8, S * 0.5, S * 0.4, S * 0.6);
+    glow.addColorStop(0, 'rgba(255,214,110,.42)');
+    glow.addColorStop(0.55, 'rgba(255,200,0,.10)');
+    glow.addColorStop(1, 'rgba(255,200,0,0)');
     g.fillStyle = glow;
     g.fillRect(0, 0, S, S);
-    // The eight-pointed star (two squares), a fine gold line round the name.
+    // The eight-pointed star (two squares) in gold, the surah's colour as a ring inside it.
     g.save();
-    g.translate(S / 2, S * 0.38);
-    g.strokeStyle = 'rgba(255,214,120,.55)';
-    g.lineWidth = 3;
-    for (const r of [0, Math.PI / 4]) { g.save(); g.rotate(r); g.strokeRect(-128, -128, 256, 256); g.restore(); }
-    g.strokeStyle = 'rgba(255,214,120,.25)';
-    g.lineWidth = 2;
-    g.beginPath(); g.arc(0, 0, 112, 0, Math.PI * 2); g.stroke();
+    g.translate(S / 2, S * 0.4);
+    g.strokeStyle = '#ffc800';
+    g.lineWidth = 6;
+    g.lineJoin = 'round';
+    for (const r of [0, Math.PI / 4]) { g.save(); g.rotate(r); g.strokeRect(-150, -150, 300, 300); g.restore(); }
+    g.strokeStyle = shade(surahTheme(s).c, 0.35);
+    g.lineWidth = 4;
+    g.beginPath(); g.arc(0, 0, 134, 0, Math.PI * 2); g.stroke();
     g.restore();
-    // The surah's name: Arabic large, fitted inside the star.
+    // The surah's name: Arabic as large as fits inside the star.
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#fff';
-    g.shadowColor = 'rgba(0,0,0,.35)';
-    g.shadowBlur = 18;
-    let z = 92;
+    g.shadowColor = 'rgba(20,8,60,.55)';
+    g.shadowBlur = 16;
+    let z = 128;
     g.font = `${z}px UthmanicHafs, AmiriQuran, serif`;
-    while (g.measureText(ar).width > 300 && z > 40) { z -= 4; g.font = `${z}px UthmanicHafs, AmiriQuran, serif`; }
+    while (g.measureText(ar).width > 250 && z > 48) { z -= 4; g.font = `${z}px UthmanicHafs, AmiriQuran, serif`; }
     g.direction = 'rtl';
-    g.fillText(ar, S / 2, S * 0.38 + z * 0.12);
+    g.fillText(ar, S / 2, S * 0.4 + z * 0.12);
     g.direction = 'ltr';
-    g.shadowBlur = 0;
     const fit = (text: string, w: number, size: number, weight: number) => {
       let k = size;
       g.font = `${weight} ${k}px Nunito, system-ui, sans-serif`;
-      while (g.measureText(text).width > w && k > 16) { k -= 2; g.font = `${weight} ${k}px Nunito, system-ui, sans-serif`; }
+      while (g.measureText(text).width > w && k > 18) { k -= 2; g.font = `${weight} ${k}px Nunito, system-ui, sans-serif`; }
     };
-    fit(en, 440, 44, 900);
-    g.fillText(en, S / 2, S * 0.72);
-    g.fillStyle = 'rgba(255,255,255,.78)';
-    fit(reciter, 440, 28, 700);
-    g.fillText(reciter, S / 2, S * 0.81);
-    g.fillStyle = 'rgba(255,214,120,.9)';
-    g.font = '800 20px Nunito, system-ui, sans-serif';
-    g.fillText('AYAMO', S / 2, S * 0.93);
+    fit(en, 460, 52, 900);
+    g.fillText(en, S / 2, S * 0.8);
+    g.shadowBlur = 0;
+    g.fillStyle = '#ffc800';
+    g.font = '900 24px Nunito, system-ui, sans-serif';
+    g.fillText('AYAMO', S / 2, S * 0.92);
     const url = c.toDataURL('image/png');
     if (cache.size > 6) cache.delete(cache.keys().next().value!);
     cache.set(key, url);

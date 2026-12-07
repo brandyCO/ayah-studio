@@ -185,7 +185,7 @@ let cx: CanvasRenderingContext2D | null = null;
 /** A bar drawn by the phone from a model, or null where the phone has no kit (the page shows its own). */
 export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   if (!uiOn()) return null;
-  let model: M | null = null, on = false, dead = false, busy = false, again = false, h = 0;
+  let model: M | null = null, on = false, dead = false, busy = false, again = false, h = 0, at = 0;
   const ready = Promise.all([uiFont(), fontsIn()]).then(listen);
   const rtl = () => dir() === 'rtl';
   const width = () => (o.side === 'top' ? innerWidth : Math.min(560, innerWidth - 24));
@@ -220,12 +220,19 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
           if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: from.x, y: from.y, w, h, body: tree }); }
           on = true;
           // slides in as the page's bars did: .mushaf-bar / .selbar / .player `transition: transform .2s ease`
-          await Ui.move({ sid: o.sid, y: where(true).y, ms: 200, ease: 'css' });
+          at = where(true).y;
+          await Ui.move({ sid: o.sid, y: at, ms: 200, ease: 'css' });
         } else {
           const to = where(true);
-          const laid = await Ui.update({ sid: o.sid, x: to.x, y: to.y, w, h, body: tree });
+          // A bottom bar whose place changed (the tab bar came up or went, Marwan 2026-12-07: "it jumps, then disappears
+          // behind the player") glides there with the tab bar's own slide (.2 s ease) instead of jumping: drawn where it
+          // stands, then moved.
+          const glide = o.side === 'bottom' && Math.abs(to.y - at) > 1;
+          const laid = await Ui.update({ sid: o.sid, x: to.x, y: glide ? at : to.y, w, h, body: tree });
           // The phone's own measure wins: the bar takes the height it laid out (never clipped), then sits where it belongs.
-          if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: to.x, y: where(true).y, w, h, body: tree }); await Ui.move({ sid: o.sid, y: where(true).y, ms: 0 }); }
+          if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: to.x, y: glide ? at : where(true).y, w, h, body: tree }); if (!glide) await Ui.move({ sid: o.sid, y: where(true).y, ms: 0 }); }
+          at = where(true).y;
+          if (glide) await Ui.move({ sid: o.sid, y: at, ms: 200, ease: 'css' });
         }
       } else if (on) {
         on = false;
@@ -273,5 +280,6 @@ export const playerBar = (fail: (why: unknown) => void) => nativeBar<PlayerModel
   up: () => !document.body.classList.contains('has-selbar') && !lessonRoute(),
   bottom: () => {
     const b = document.body.classList, s = safe().b;
-    return b.contains('tabs-up') || b.contains('listening-away') ? 72 + s : Math.max(10, s);
+    // On the mushaf the tab bar comes and goes (tabs-up); elsewhere it is always there.
+    return b.contains('tabs-up') || (b.contains('listening-away') && !b.contains('mushaf-mode')) ? 72 + s : Math.max(10, s);
   } });
