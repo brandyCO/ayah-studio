@@ -232,6 +232,11 @@ export function mount(root: HTMLElement): () => void {
   };
   const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed']);
   void load();
+  // The room and the wardrobe drawn while the phone is idle, so their doors open at once (Marwan 2026-12-07).
+  void import('../../quiet').then((q) => q.whenQuiet(() => {
+    void import('./room').then((m) => m.warmRoom(look()));
+    void import('./mePages').then((m) => m.warmWardrobe(look()));
+  }, 1500, 8000));
   // Ranks learned who this player is (its league came in): ask again, so the page fills with the real profile.
   const onRank = () => { if (account() && !row0?.pid) void load(); };
   window.addEventListener('rank-cache', onRank);

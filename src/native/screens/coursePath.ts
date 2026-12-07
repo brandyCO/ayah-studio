@@ -5,7 +5,7 @@ import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import '../../ui/course.css';
 import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
-import { Taps, alpha, drawn, iconArt, iconBtn, mix, surface, svgArt, tx, img, type Built, type Look } from './base';
+import { Taps, alpha, drawn, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look } from './base';
 import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
 import { whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
@@ -59,26 +59,26 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, edge: undefined, bd: [2, alpha(L.text, 0.12)], ...o }, ...k);
   const flatN = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 5, al: 'c', fit: true, minH: ph, p: [0, 4, 0, 4], ...o }, ...k);
   // .lt-chip.lt-empty: hidden only while no Light was ever earned (lightChip.ts)
-  const lt0 = wallet(), ltC = lt0 > 0 || stats('all').light > 0 ? cssBox('lt-chip') : null, ltT = cssText('lt-chip');
+  const lt0 = wallet(), ltC = true; // Light always shows (Marwan 2026-12-07: what people strive for, always on screen)
   const sk = streak(), skT = cssText('lp-streak', W);
   const n = unreadCount();
   const [flK, bellK] = await Promise.all([
-    tail === 'streak' && sk.days ? drawn(`lp-fl:${flameTier(sk.days, sk.litToday)}`, () => flame(flameTier(sk.days, sk.litToday), 20, true), 20, 20) : Promise.resolve(''),
+    tail === 'streak' ? drawn(`lp-fl:${flameTier(sk.days, sk.litToday)}`, () => flame(flameTier(sk.days, sk.litToday), 20, true), 20, 20) : Promise.resolve(''),
     tail === 'bell' ? iconArt('bell', 22, n ? L.text : alpha(L.text, 0.7)) : Promise.resolve('')]);
-  const cap = innerWidth * 0.28; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
+  void capW; void pt; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
   const starK = ltC ? await drawn('lt-star:20', () => { const e = star(); e.style.width = e.style.height = '20px'; return e; }, 20, 20) : '';
   return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', bg: flat(L) },
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
-      row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)),
-      tx(courseName(c), pt.z!, pt.c ?? L.text, { wt: pt.wt, ln: 1, ...capW(courseName(c), pt.z!, pt.wt ?? 800, cap) }), img(caretK, 14)),
+      // Duolingo's flag: the course's icon alone (its name is on the unit card and in the picker), so the counters fit
+      row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)), img(caretK, 14)),
     ...extra.map((e) => pill({ tap: e.tap, label: e.label, ...(e.bd ? { bd: e.bd } : {}) }, ...(e.kids ?? []))),
     row({ grow: 1 }),
     flatN({ tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
       img(lampK, 16, 20), tx(`${lamps().n}/${LAMPS}`, lampT.z!, lamps().n ? '#ffff9600' : alpha(L.text, 0.45), { wt: 900 })),
     ltC ? flatN({ tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(lt0) },
-      img(starK, 20), tx(lt0.toLocaleString(), lampT.z!, '#ffffb100', { wt: 900 })) : null,
+      img(starK, 20), tx(lt0.toLocaleString(), lampT.z!, lt0 ? '#ffffb100' : alpha(L.text, 0.45), { wt: 900 })) : null,
     flK ? row({ gap: 2, al: 'c', fit: true, tap: tp.on(() => { haptic(); location.hash = '#/me/streak'; }), label: String(sk.days) },
-      img(flK, 20), tx(String(sk.days), skT.z ?? 16, skT.c ?? '#fff07c1e', { wt: skT.wt ?? 900 })) : null,
+      img(flK, 20), tx(String(sk.days), skT.z ?? 16, sk.days ? skT.c ?? '#fff07c1e' : alpha(L.text, 0.45), { wt: skT.wt ?? 900 })) : null,
     bellK ? iconBtn(bellK, tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n) : null);
 }
 /** A width cap for a one-line label (CSS max-width): `w` only when the text would be wider. */
@@ -100,6 +100,7 @@ export async function topPill(tp: Taps, key: string, glyph: string, label: strin
 export function mount(root: HTMLElement): () => void {
   root.append(tabBar('learn')); // the app's frame (the phone draws its own bar from it)
   const c = currentCourse();
+  let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, sy = 0, laidSy = 0, divs: [string, number][] = [], topB = 0;
   let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act } } | null = null, first = true;
   const scr = surface(SID, root, async (tp, L) => {
     if (isTopic(c)) {
@@ -109,7 +110,7 @@ export function mount(root: HTMLElement): () => void {
     if (!map && !failed) map = await courseMap(c).catch(() => { failed = true; return null; });
     const tip = courseTip();
     hi = { tip, unit: false, level: false };
-    const tPill = await topPill(tp, 'list', G.list, ct('c.topics'), () => { location.hash = `#/learn/c/${c}/topics`; }, ct('c.topics'));
+    const tPill = await topPill(tp, 'list', G.list, '', () => { location.hash = `#/learn/c/${c}/topics`; }, ct('c.topics'));
     const top = await topRow(tp, L, c, isTopic(c) || c !== 'memorise' ? [tip === 'topics' ? { ...tPill, bd: [3, GOLD_HI] } as N : tPill] : []);
     if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
@@ -125,9 +126,23 @@ export function mount(root: HTMLElement): () => void {
     };
     if (!ask && !tip) { const pa = placeAsk(c, map) ?? levelAsk(c, map); if (pa) ask = pa; }
     const kids: N[] = [];
-    for (const it of m.items) kids.push(await itemNode(it, tp, L, c, map, act, () => { earlier += 6; scr.paint(); }, (lv) => {
-      haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint();
-    }));
+    let jumpLv: number | null = null, firstUnit = true;
+    units = [];
+    for (const it of m.items) {
+      if (it.k === 'level') { jumpLv = it.locked ? it.lv : null; continue; }
+      const k = await itemNode(it, tp, L, c, map, act, () => { earlier += 6; scr.paint(); }, (lv) => {
+        haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint();
+      }, { first: it.k === 'unit' && firstUnit, jumpLv: it.k === 'unit' ? jumpLv : null });
+      if (it.k === 'unit') { units.push(it); firstUnit = false; jumpLv = null; }
+      if (k) kids.push(k);
+    }
+    // The unit card pinned under the top bar: the unit whose divider last passed under it as the path scrolls (Duolingo's).
+    if (!units.some((u) => u.u.id === pinId)) {
+      const lead = units.find((u) => u.steps.some((x) => x.k !== 'chest' && x.lead));
+      pinId = (lead ?? units[0])?.u.id ?? null;
+    }
+    const pinIt = units.find((u) => u.u.id === pinId);
+    const topAll = pinIt ? colN({}, top, await unitCard(pinIt, tp, c)) : top;
     const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 }, ...kids);
     // The dock: a question (jump here / open early), or Continue to the step to do now.
     let dock: N | undefined;
@@ -170,7 +185,7 @@ export function mount(root: HTMLElement): () => void {
     let at: number | undefined;
     if (first) {
       first = false;
-      at = startAt(body, top);
+      at = startAt(body, topAll);
       // The picker and Topics open at once (Marwan 2026-12-05, "as fast as Duolingo"): their code, list and icons
       // made ready while the path rests.
       whenQuiet(() => {
@@ -178,9 +193,22 @@ export function mount(root: HTMLElement): () => void {
         void courseGroups().then((gs) => gs.flatMap((g) => g.rows).forEach((r) => void svgArt(`course:${r.id}:w`, r.icon, 26, 26, WHITE))).catch(() => {});
       }, 600);
     }
-    return { top, body, dock, dockB: tabRoom(), sky: sky(L), bg: L.bg, at };
+    return { top: topAll, body, dock, dockB: tabRoom(), sky: sky(L), bg: L.bg, at };
   }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look', 'course-kept', 'course-tip']);
-  return () => scr.gone();
+  scr.onLaid((l) => {
+    laidSy = sy;
+    topB = l.__top ? l.__top[1] + l.__top[3] : 0;
+    divs = Object.entries(l).filter(([k]) => k.startsWith('div:')).map(([k, b]) => [k.slice(4), b[1]] as [string, number]).sort((a, b) => a[1] - b[1]);
+  });
+  const repin = () => {
+    if (!units.length || !topB) return;
+    let id = units[0].u.id;
+    for (const [u, y] of divs) if (y - (sy - laidSy) <= topB + 4) id = u;
+    if (id !== pinId) { pinId = id; scr.paint(); }
+  };
+  let off: { remove: () => void } | null = null, dead = false;
+  void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
+  return () => { dead = true; off?.remove(); scr.gone(); };
 }
 
 /** Where to start scrolled: the step marked START in the middle of the screen. */
@@ -208,21 +236,14 @@ const GOLD_HI = '#ffffc800';
 const VIOLET: [string, string] = ['#ffce82ff', '#ffa568cc'];
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 
-async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (lv: number) => void): Promise<N> {
+async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (lv: number) => void, o: { first: boolean; jumpLv: number | null }): Promise<N | null> {
   if (it.k === 'earlier') {
     const eB = cssBox('button:lp-earlier', [...LW, 'lp-list']), eT = cssText('button:lp-earlier', [...LW, 'lp-list']), eZ = cssSize('button:lp-earlier', [...LW, 'lp-list']);
     return row({ self: 'c', fit: true, minH: eZ.minH || 40, jc: 'c', al: 'c', ...eB, tap: tp.on(() => { haptic(); more(); }), label: '⌃' }, tx('⌃', eT.z!, eT.c!, { wt: eT.wt }));
   }
-  if (it.k === 'level') {
-    const cls = `cp-level${it.locked ? ' locked' : ''}`, P = [...LW, 'lp-list'];
-    const lB = cssBox(cls, P), lT = cssText('b:', [...P, cls, 'cp-level-t']), sT0 = cssText('small:', [...P, cls, 'cp-level-t']), lZ = cssSize(cls, P);
-    const jB = cssBox('button:cp-jump', [...P, cls]), jT = cssText('button:cp-jump', [...P, cls]);
-    const hiL = hi.tip === 'level' && !hi.level; if (hiL) hi.level = true;
-    return colN({ p: [lZ.mt, 0, parseFloat(cssVal(cls, P, 'margin-bottom')) || 0, 0], k: `lv${it.lv}` }, row({ gap: lZ.gap || 8, al: 'c', ...lB, ...(hiL ? { bd: [3, GOLD_HI] } : {}) },
-      colN({ grow: 1, gap: 2 }, tx(it.title, lT.z!, lT.c ?? L.text, { wt: lT.wt }), tx(it.job, sT0.z || 13, sT0.c ?? L.muted, { wt: sT0.wt })),
-      it.locked ? row({ fit: true, ...jB, tap: tp.on(() => jump(it.lv)), label: ct('c.jump') }, tx(ct('c.jump'), jT.z!, jT.c!, { wt: jT.wt })) : null,
-      it.download ? await downPill(tp, c, map, it.lv) : null));
-  }
+  // Duolingo opens straight on the path under the unit card: no level rows (their Jump here sits on the level's first
+  // lesson, and a level's lessons download as they are reached). Marwan 2026-12-07.
+  if (it.k === 'level') return null;
   const hue = it.k === 'gate' ? 'amber' : it.hue, U = unitOf(hue), S = [...U, 'lp-steps'];
   const steps: N[] = [];
   // Duolingo's path: the user's own character stands beside the step to do now; living pictures (nature and places,
@@ -237,7 +258,8 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   const cw = innerWidth - 32, dw = Math.max(80, Math.min(116, 0.3 * cw)), reach = Math.min(0.25 * cw + 53, 200);
   for (let i = 0; i < it.steps.length; i++) {
     const st = it.steps[i];
-    let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '');
+    const jl = o.jumpLv, jumpHere = jl !== null && i === 0 && st.k !== 'chest' && st.state === 'locked' ? () => jump(jl) : undefined;
+    let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere);
     const pb = picBays.indexOf(i);
     if (pb >= 0 && pics[pb]) {
       const open = st.k !== 'chest' && st.state === 'done';
@@ -264,10 +286,33 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
       colN({ p: [6, 0, 0, 0] }, row({ h: 6, r: 3, bg: barB.bg, clip: true }, it.pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, it.pct) }) : null))),
     colN({ al: 'c', gap: 2, fit: true, ...gB, tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') },
       img(bookK, 18), tx(ct('c.guidebook'), gT.z!, gT.c ?? WHITE, { wt: gT.wt })));
-  return colN({ gap: cssSize(`lp-unit hue-${hue}`, [...LW, 'lp-list']).gap || 10, k: `u${it.u.id}` }, banner, stepsN);
+  void banner;
+  // The unit card itself is pinned at the top (`unitCard`, Duolingo's); in the list a unit begins with a quiet divider.
+  if (o.first) return colN({ k: `u${it.u.id}` }, stepsN);
+  const line = () => colN({ grow: 1, h: 2, r: 1, bg: alpha(L.text, 0.12) });
+  return colN({ gap: 6, k: `u${it.u.id}` },
+    row({ id: `div:${it.u.id}`, gap: 12, al: 'c', p: [10, 8, 4, 8] }, line(), tx(it.title, 15, alpha(L.text, 0.55), { wt: 800, ta: 'c', ln: 1 }), line()),
+    stepsN);
 }
 
-async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = ''): Promise<N> {
+/** The unit card pinned under the top bar (Duolingo's): kicker, title, progress and the Guidebook, in the unit's colour. */
+export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId): Promise<N> {
+  const U = unitOf(it.hue), B = [...U, 'lp-banner cp-banner'], BT = [...B, 'lp-banner-t'];
+  const bb = cssBox('lp-banner cp-banner', U);
+  const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT), barB = cssBox('lp-banner-bar', BT);
+  const gT = cssText('button:cp-guide', B);
+  const bookK = await svgArt(`book:${gT.c}`, G.book, 22, 22, gT.c ?? WHITE);
+  return colN({ p: [0, 16, 8, 16] }, row({ ...bb, minH: 76, gap: 10, al: 'c', clip: true, k: 'pin', anim: 'pop' },
+    colN({ grow: 1, gap: 3 },
+      tx(it.kicker, kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }),
+      // two lines at a fixed height, so the card (and the path under it) never changes size between units
+      colN({ h: 44, jc: 'c' }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
+      colN({ p: [4, 0, 0, 0] }, row({ h: 6, r: 3, bg: barB.bg, clip: true }, it.pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, it.pct) }) : null))),
+    colN({ w: 52, h: 52, r: 14, jc: 'c', al: 'c', bd: [2, alpha(WHITE, 0.35)], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') },
+      img(bookK, 22))));
+}
+
+async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void): Promise<N> {
   const lead = s.k !== 'chest' && s.lead;
   const stepC = `lp-step${lead ? ' is-current' : ''}`;
   let node: N;
@@ -286,10 +331,11 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     }), label: s.label }, img(key, cz + 8));
   } else {
     const cls = `lp-node ${s.state} new hue-theme${s.k === 'coin' ? '' : ' whole'}`, wrapC = [...S, `lp-step${s.state === 'done' ? ' walked' : ''}`, 'lp-nodewrap'];
-    const nb = cssBox(`button:${cls}`, wrapC), nz = cssSize(`button:${cls}`, wrapC), w = nz.w || 72, h = nz.h || 66;
+    // Duolingo's lesson button: round, with a deep darker edge under it (Marwan 2026-12-07: the wide capsule looked awkward)
+    const nb = cssBox(`button:${cls}`, wrapC), w = 68, h = 68;
     const ic = cssText(`button:${cls}`, wrapC).c ?? WHITE;
     const glyph = await svgArt(`g:${s.k}:${s.state}:${ic}`, s.glyph, 34, 34, ic);
-    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [nb.edge?.[0] ?? 6, VIOLET[1]] : nb.edge, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label },
+    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [8, VIOLET[1]] : nb.edge ? [8, nb.edge[1]] : undefined, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label },
       img(glyph, 34));
     // The ring round the coin to do now fills a quarter a round (web .cp-ring: a track in the hue at 22 %, the rounds done).
     const ring = s.state === 'current' && s.k === 'coin';
@@ -300,21 +346,23 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       const ringK = await svgArt(`cpring:${q}:${hc}:${rw}`, ringSvg(q / ROUNDS, rw, rh), rw, rh, nb.bg!, `0 0 ${rw} ${rh}`);
       ringN = colN({ abs: [-11, null, null, 15 - 11] }, img(ringK, rw, rh));
     }
-    node = colN({ w: w + 30, h, al: 'c', jc: 's' }, ringN, colN({ abs: [0, null, null, 15], anim: s.state === 'current' ? 'pulse' : undefined }, coin));
+    node = colN({ w: w + 30, h: h + 8, al: 'c', jc: 's' }, ringN, colN({ abs: [0, null, null, 15] }, coin),
+      // the user's character beside the step to do now, on the side away from the path's swing; the button stays centred under START
+      buddy ? colN({ abs: [h + 8 - 74, null, null, s.x > 0 ? -64 : w + 38] }, tp.actor('buddy', buddy, 56, 74)) : null);
   }
   const capT = cssText('lp-cap', [...S, stepC]);
   const trail: N[] = []; // no dotted trail (Duolingo's)
   let start: N | null = null;
-  if (lead) {
+  if (lead || jumpHere) {
     const sB = cssBox('lp-start', [...S, stepC]), sT = cssText('lp-start', [...S, stepC]);
     const tipK = await svgArt(`start-tip:${sB.bd?.[1]}`, '<path d="M0 0h16L8 9z" fill="currentColor"/>', 16, 9, sB.bd?.[1] ?? L.line, '0 0 16 9');
     // the web's .lp-start sits 42 px above the coin (position: absolute), over the ring: a 36 px slot it overflows downward
-    start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: 'start' }, row({ ...sB, fit: true }, tx(ct('c.start').toUpperCase(), sT.z!, sT.c!, { wt: sT.wt, ls: sT.ls })), img(tipK, 16, 9)));
+    start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: lead ? 'start' : undefined, tap: jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : undefined, label: jumpHere ? ct('c.jump') : undefined },
+      row({ ...sB, fit: true }, tx((lead ? ct('c.start') : ct('c.jump')).toUpperCase(), sT.z!, sT.c!, { wt: sT.wt, ls: sT.ls })), img(tipK, 16, 9)));
   }
   return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: s.x, k: `s${s.label}` },
     ...trail, start,
-    // the user's character beside the step to do now, on the side away from the path's swing (Duolingo's)
-    buddy ? row({ al: 'c', gap: 8, fit: true }, s.x > 0 ? tp.actor('buddy', buddy, 56, 74) : null, node, s.x > 0 ? null : tp.actor('buddy', buddy, 56, 74)) : node,
+    node,
     s.k !== 'chest' && s.cap ? tx(s.cap, capT.z!, capT.c!, { wt: capT.wt, ta: 'c' }) : null);
 }
 
