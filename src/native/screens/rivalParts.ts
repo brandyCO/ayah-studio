@@ -20,21 +20,37 @@ export const ptsK = () => import('../../ui/ranks').then((m) => drawn('rk:pts', (
 /** My own face, as Ranks last knew it (null before Ranks ever answered on this phone). */
 export const myFace = () => peekKept<Status>('status');
 
-/** "[me] You 749  VS  793 Mona [her]": the league card's rival pill. */
-export async function vsPill(me: Status | null, st: DuelState, you: string, vs: string): Promise<N | null> {
+let meas: CanvasRenderingContext2D | null = null;
+/** The size (from `z` down to `min`) at which every word of `s` fits `maxW` CSS px on one line, so a long name wraps
+ *  only between its words and is never cut ("Abdullah-Rah…" on the league card, QA 2026-12-07). Measured in the
+ *  kit's own font, with a little room for the phone's text engine. */
+export function fitWords(s: string, z: number, wt: number, maxW: number, min = 9): number {
+  meas ??= document.createElement('canvas').getContext('2d');
+  if (!meas || maxW <= 0) return z;
+  meas.font = `${wt} ${z}px Nunito, ArabicUI, sans-serif`;
+  const widest = Math.max(0, ...s.split(/\s+/).map((w) => meas!.measureText(w).width)) * 1.08;
+  return widest <= maxW ? z : Math.max(min, Math.floor((z * maxW / widest) * 2) / 2);
+}
+
+/** "[me] You 749  VS  793 Mona [her]": the league card's rival pill. `w`: how wide it is laid out (CSS px). */
+export async function vsPill(me: Status | null, st: DuelState, you: string, vs: string, w = innerWidth - 56): Promise<N | null> {
   const d = st.duel;
   if (!d) return null;
-  const [a, b, pK] = await Promise.all([me ? avK(me, 28) : Promise.resolve(''), avK({ ...d.rival }, 28), ptsK()]);
+  const D = 26;
+  const [a, b, pK] = await Promise.all([me ? avK(me, D) : Promise.resolve(''), avK({ ...d.rival }, D), ptsK()]);
   const name = d.rival.private ? '…' : d.rival.name ?? '…';
+  // Each side's words share what is left of the pill: its padding, the gaps, the VS disc and the two avatars.
+  const room = Math.floor((w - 10 - 2 * 6 - 28 - 2 * (D + 5)) / 2);
+  const z = Math.min(fitWords(you, 12, 800, room), fitWords(name, 12, 800, room));
   const side = (av: string, who: string, score: number, win: boolean, end: boolean) => {
-    const words = colN({ gap: 0, al: end ? 'e' : 's', grow: 1 }, tx(who, 12, SOFT, { wt: 800, ln: 2, lh: 14, ta: end ? 'e' : 's' }),
+    const words = colN({ gap: 0, al: end ? 'e' : 's', grow: 1 }, tx(who, z, SOFT, { wt: 800, ln: 2, lh: Math.round(z * 1.18), ta: end ? 'e' : 's' }),
       row({ gap: 3, al: 'c', fit: true }, img(pK, 13, 13), tx(num(score), 15, win ? GOLD : INK, { wt: 900 })));
-    const disc = av ? avImg(av, 28) : colN({ w: 28, h: 28, r: 14, bg: '#33ffffff' });
-    return row({ gap: 6, al: 'c', grow: 1 }, ...(end ? [words, disc] : [disc, words]));
+    const disc = av ? avImg(av, D) : colN({ w: D, h: D, r: D / 2, bg: '#33ffffff' });
+    return row({ gap: 5, al: 'c', grow: 1 }, ...(end ? [words, disc] : [disc, words]));
   };
-  return row({ gap: 8, al: 'c', p: [5, 6, 5, 6], r: 99, bg: '#59000000', label: `${you} ${num(d.me)} ${vs} ${name} ${num(d.them)}` },
+  return row({ gap: 6, al: 'c', p: [5, 5, 5, 5], r: 99, bg: '#59000000', label: `${you} ${num(d.me)} ${vs} ${name} ${num(d.them)}` },
     side(a, you, d.me, d.me > d.them, false),
-    colN({ w: 30, h: 30, r: 15, al: 'c', jc: 'c', bg: GOLD }, tx(vs.toUpperCase(), 11, '#ff4a2a00', { wt: 900 })),
+    colN({ w: 28, h: 28, r: 14, al: 'c', jc: 'c', bg: GOLD }, tx(vs.toUpperCase(), 11, '#ff4a2a00', { wt: 900 })),
     side(b, name, d.them, d.them > d.me, true));
 }
 
