@@ -55,9 +55,11 @@ public class PlaybackServicePlugin extends Plugin {
         if (art != null && !art.isEmpty()) {
             try {
                 byte[] bytes = Base64.decode(art, Base64.DEFAULT);
-                Bitmap bm = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                if (bm != null) c.art = bm;
-            } catch (RuntimeException ignored) { /* keep the last cover */ }
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inPreferredConfig = Bitmap.Config.RGB_565; // an opaque JPEG: half the memory
+                Bitmap bm = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
+                if (bm != null) c.art = PlaybackService.fit(bm);
+            } catch (RuntimeException | OutOfMemoryError ignored) { /* keep the last cover (or the app's own) */ }
         }
         if (running) {
             // Already showing: update it in place (no new service start for every ayah).
