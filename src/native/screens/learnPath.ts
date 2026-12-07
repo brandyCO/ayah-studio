@@ -3,6 +3,7 @@
 // kit; nothing here reads the page. A tap on a step shows its card in the dock (start / practise again / locked), the
 // sheets (chunk size, where to start, the day's lessons, a surah's Hifz badge) are kit sheets, and the user's character
 // stands beside the step to do now (Stage).
+import { playerRoom } from '../readerBars';
 import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import { colN, row, safe, type N } from '../nativeUi';
@@ -75,7 +76,8 @@ const stepLabel = (st: PathStep) => st.kind === 'whole' ? lt('learn.stepTasmi')
       : st.kind === 'chest' ? lt('learn.stepChest')
         : st.range[0] === st.range[1] ? lt('learn.stepAyah', { a: st.range[0] }) : lt('learn.stepAyat', { a: st.range[0], b: st.range[1] });
 const glyphOf = (st: PathStep) => st.kind === 'whole' ? G.mic : st.kind === 'page' ? G.page : st.kind === 'similar' ? G.twin : G.lesson;
-const tabRoom = () => 64 + safe().b;
+/** The dock's place: above the tab bar, and above the player bar while a recitation plays here. */
+const tabRoom = () => { const p = playerRoom(); return p ? 72 + safe().b + p : 64 + safe().b; };
 
 /** A card in the dock: a step, a gate or a Hifz badge, with its one action. */
 interface Card { title: string; sub: string; body: string; act?: { label: string; run: () => void; hue: [string, string]; ghost?: boolean } }
@@ -462,7 +464,7 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     let at: number | undefined;
     if (first) { first = false; at = startAt(body, topAll); sy = at ?? 0; }
     return { top: topAll, body, dock, dockB: tabRoom(), sky: sky(L), bg: flat(L), at };
-  }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look', 'goals-changed']);
+  }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look', 'bar-room', 'goals-changed']);
 
   // —— sheets ——
   const chunkRow = (tp: Taps, L: Look, cur: ChunkSize, pick: (c: ChunkSize) => void): N =>

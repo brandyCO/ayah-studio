@@ -184,6 +184,20 @@ const listen = () => listening ??= Ui.addListener('tap', (e) => {
 });
 let cx: CanvasRenderingContext2D | null = null;
 
+/** The height each bottom bar takes on screen now (0 when away), so screens with a dock keep it above them. */
+const shownH = new Map<string, number>();
+function room(sid: string, h: number) {
+  if ((shownH.get(sid) ?? 0) === h) return;
+  shownH.set(sid, h);
+  dispatchEvent(new Event('bar-room'));
+}
+/** Room the player bar takes over a tab screen's bottom (QA 2026-12-07: the path's tour card sat under it), 0 when it is
+ *  not showing there; a dock sits this much higher (`bar-room` fires when it changes). */
+export const playerRoom = () => {
+  const b = document.body.classList, h = shownH.get('player') ?? 0;
+  return h && b.contains('listening-away') && !b.contains('mushaf-mode') ? h + 8 : 0;
+};
+
 /** A bar drawn by the phone from a model, or null where the phone has no kit (the page shows its own).
  *
  *  Put away, a bar stays laid out on the phone just out of sight (above the top or under the bottom) and is never
@@ -268,9 +282,11 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
           at = where(true).y;
           if (glide) await slide(at);
         }
+        room(o.sid, h);
       } else if (on) {
         // Out of sight, still laid out: the next tap only slides it back.
         on = false;
+        room(o.sid, 0);
         await slide((outY = where(false).y));
       } else if (shown && where(false).y !== outY) {
         await Ui.move({ sid: o.sid, y: (outY = where(false).y), ms: 0 }); // the window changed size: still out of sight
@@ -293,6 +309,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     removeEventListener('bars-moved', resync);
     removeEventListener('hashchange', resync);
     taps.delete(o.sid);
+    room(o.sid, 0);
     if (shown) void Ui.gone({ sid: o.sid }).catch(() => {});
   }
   return { set(m) { model = m; void sync(); }, warm(m) { if (!on && !dead) { primed = m; void sync(); } }, place: resync, stop };
