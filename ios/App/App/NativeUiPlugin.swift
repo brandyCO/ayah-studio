@@ -446,6 +446,17 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     an.timingFunction = CAMediaTimingFunction(name: .easeOut)
                     rl.add(an, forKey: "anim")
                 }
+            } else if a == "drop", let k = n.k {
+                // A row dropping into place when it first shows (a card opened in place): slides down 12 pt and fades in, .26 s.
+                if !NativeUiPlugin.pops.contains(k) {
+                    if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
+                    NativeUiPlugin.pops.insert(k)
+                    let g = CAAnimationGroup(); g.duration = 0.26; g.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.3, 1)
+                    let t = CABasicAnimation(keyPath: "transform.translation.y"); t.fromValue = -12; t.toValue = 0
+                    let o = CABasicAnimation(keyPath: "opacity"); o.fromValue = 0; o.toValue = 1
+                    g.animations = [t, o]
+                    rl.add(g, forKey: "anim")
+                }
             } else if a == "tryon", let k = n.k {
                 // A piece tried on (the builder's character): squash, hop, land and wobble about the feet, once per look, .75 s.
                 if !NativeUiPlugin.pops.contains(k) {

@@ -221,6 +221,16 @@ export class Taps {
   actor(id: string, code: string, w: number, h: number, o: Partial<N> = {}): N { this.actors.set(id, code); return { t: 'a', code, w, h, id, k: `${id}:${code}`, ...o }; }
 }
 
+/** Taps whose ids carry a prefix of their own: a piece of a screen built once is kept with them and put in a later build
+ *  as it is (`keepTaps`), so switching a tab never rebuilds what did not change. */
+export class PartTaps extends Taps {
+  private m = 0;
+  constructor(private pre: string) { super(); }
+  override on(fn: () => void): string { const id = `${this.pre}${this.m++}`; this.fns.set(id, fn); return id; }
+}
+/** A kept piece's taps (and character places) carried into this build's. */
+export function keepTaps(tp: Taps, from: Taps) { for (const [k, f] of from.fns) tp.fns.set(k, f); for (const [k, c] of from.actors) tp.actors.set(k, c); }
+
 export interface Screen { paint(): void; gone(): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
 const reported = new Set<string>();

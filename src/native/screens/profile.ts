@@ -216,19 +216,21 @@ export function mount(root: HTMLElement): () => void {
   const build = async (tp: Taps, L: Look): Promise<Built> => {
     const [bellK, gearK] = await Promise.all([iconArt('bell', 22, '#ffffffff'), iconArt('gear', 22, '#ffffffff')]);
     const n = unreadCount();
+    void bellK; void n;
     const buttons = row({ gap: 8, fit: true },
-      darkBtn(bellK, tp.on(() => { location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n),
       darkBtn(gearK, tp.on(() => { location.hash = '#/me/settings'; }), t('me.settings')));
     // Signed in = the full page, even before Ranks knows the player (a new account just synced): the same page as
     // your own profile from Ranks, never the cut-down guest one (Marwan 2026-12-07).
     const guest = !account();
     const p: Profile = !guest && prof ? prof : guestProfile(row0, guest ? null : account()?.name ?? null);
+    // the shared main top bar on the profile's own night (its first sky colour), white icons
+    const top = await (await import('./mainTop')).mainTopBar(tp, { ...L, text: '#ffffffff' }, [], { bg: profileSky(p.tier ?? 0)[0][1] });
     const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load() });
     // Doors: the wardrobe, stats & badges, the library.
     const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: '#6b0a0618', bd: [1, '#14ffffff'], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },
       tx(label, 16, '#ffffffff', { wt: 900, grow: 1 }), tx('›', 22, '#adffffff', { wt: 900 }));
     if (!guest) kids.push(door('wd', mpt('mp.wardrobe'), '#/me/wardrobe'), door('stats', mpt('mp.stats'), '#/me/stats'), door('lib', mpt('mp.lib'), '#/me/library'));
-    return { bg: '#ff0e0a1c', sky: profileSky(p.tier ?? 0), body: colN({ gap: 0, p: [0, 0, 140, 0] }, hero, colN({ gap: 10, p: [0, 16, 0, 16] }, ...kids)) };
+    return { top, bg: '#ff0e0a1c', sky: profileSky(p.tier ?? 0), body: colN({ gap: 0, p: [0, 0, 140, 0] }, hero, colN({ gap: 10, p: [0, 16, 0, 16] }, ...kids)) };
   };
   const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed']);
   void load();

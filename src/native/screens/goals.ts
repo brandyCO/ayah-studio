@@ -6,7 +6,7 @@ import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
-import { avDrawn, avImg, meCard, Taps, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
+import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
 import { streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
 import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
@@ -73,37 +73,67 @@ let goalTab: 'day' | 'week' | 'ch' = (() => { try { const v = localStorage.getIt
 
 /** Mounts the Goals tab on the phone for the route's (empty) screen element. */
 export function mount(root: HTMLElement): () => void {
+  // Any change of data clears the cards kept; a tab switch (or the hifz card opening) repaints from them at once.
+  const fresh = () => { parts.clear(); };
+  const EV = ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed'];
+  for (const e of EV) addEventListener(e, fresh);
+  switchOnly = () => scr.paint();
   const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed']);
-  const tick = window.setInterval(() => scr.paint(), 30_000);
-  return () => { clearInterval(tick); scr.gone(); };
+  const tick = window.setInterval(() => { fresh(); scr.paint(); }, 30_000);
+  // Today's hifz folds back when Goals is left (another tab or page)
+  const fold = () => { if (hifzOpen) { hifzOpen = false; parts.delete('hifz'); scr.paint(); } };
+  addEventListener('hashchange', fold); addEventListener('screen-hidden', fold);
+  return () => { for (const e of EV) removeEventListener(e, fresh); parts.clear(); clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
 }
 
+// Each card of the screen is kept, with its taps, until the data changes (Marwan 2026-12-07: "Today / This week /
+// Challenges takes 0.3-0.5 s"): a tab switch only puts the kept cards together again, and the goal card's other tabs are
+// built while the phone is idle, so every switch is a lookup.
+const parts = new Map<string, { n: N | N[] | null; t: PartTaps; dark: boolean }>();
+let switchOnly: () => void = () => {};
+async function part<T extends N | N[] | null>(tp: Taps, L: Look, name: string, make: (t: Taps) => Promise<T>): Promise<T> {
+  let p = parts.get(name);
+  if (!p || p.dark !== L.dark) {
+    const t = new PartTaps(`${name}:`);
+    p = { n: await make(t), t, dark: L.dark };
+    parts.set(name, p);
+  }
+  keepTaps(tp, p.t);
+  return p.n as T;
+}
+let warmTabs = 0;
+
 async function build(tp: Taps, L: Look): Promise<Built> {
-  const go = (hash: string) => tp.on(() => { haptic(6); location.hash = hash; });
-  // —— top bar: the title, Light to spend, the bell ——
-  const [starK, bellK] = await Promise.all([svgArt('lstar16', LIGHT_STAR, 16, 16, '#ffffc83d'), iconArt('bell', 26, L.text)]);
-  const n = unreadCount();
-  const top = topBar(L, t('tab.goals'),
-    lightChipN(starK, wallet(), wallet() > 0 || stats('all').light > 0, tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), mpt('mp.toSpend')),
-    iconBtn(bellK, go('#/notifications'), n ? nt('nt.bell', { n }) : nt('nt.title'), n));
+  // —— the shared main top bar (no title; streak, Light, lanterns, News, bell) ——
+  const top = await part(tp, L, 'top', async (t) => (await import('./mainTop')).mainTopBar(t, L));
 
   const kids: (N | null)[] = [];
-  kids.push({ ...await streakCard(tp, L), id: 'gdHero' });
-  kids.push({ ...await hifzCard(tp, L), id: 'gdHifz' });
-  kids.push(await seasonCard(tp, L));
-  kids.push(...await waitingBadges(tp, L));
-  kids.push(needsPace() ? paceCard(tp, L) : await goalsCard(tp, L));
+  kids.push({ ...await part(tp, L, 'hero', (t) => streakCard(t, L)), id: 'gdHero' });
+  kids.push({ ...await part(tp, L, 'hifz', (t) => hifzCard(t, L)), id: 'gdHifz' });
+  kids.push(await part(tp, L, 'season', (t) => seasonCard(t, L)));
+  kids.push(...await part(tp, L, 'badges', (t) => waitingBadges(t, L)));
+  const paced = needsPace();
+  kids.push(paced ? paceCard(tp, L) : await part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab)));
   const { allDays } = await import('../../data/journey');
   const dayOne = Object.values(allDays()).filter((r) => r.o).length <= 1;
   const more = await import('./goalsMore');
   const repaint = () => window.dispatchEvent(new Event('goals-changed'));
-  const [course, next, pray, gifts, ayah, hadith] = await Promise.all([more.courseCard(tp, L), more.nextUpCard(tp, L), more.prayerStrip(tp, L, dayOne),
-    more.weekGiftsCard(tp, L), more.ayahDayCard(tp, L, repaint).catch(() => null), more.hadithCard(tp, L).catch(() => null)]);
+  const [course, next, pray, gifts, ayah, hadith] = await Promise.all([part(tp, L, 'course', (t) => more.courseCard(t, L)), part(tp, L, 'next', (t) => more.nextUpCard(t, L)),
+    part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne)), part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L)),
+    part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null)), part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null))]);
   // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
   kids.splice(2, 0, course);
   kids.push(next);
-  if (!dayOne) kids.push(await lanternsCard(tp, L));
+  if (!dayOne) kids.push(await part(tp, L, 'lanterns', (t) => lanternsCard(t, L)));
   kids.push(pray, gifts, ayah, hadith);
+  // the goal card's other tabs, built while idle so a switch never waits
+  if (!paced) {
+    const gen = ++warmTabs;
+    void import('../../quiet').then((q) => q.whenQuiet(() => {
+      if (gen !== warmTabs) return;
+      for (const v of ['day', 'week', 'ch'] as const) if (!parts.has(`goals:${v}`)) void part(new Taps(), L, `goals:${v}`, (t) => goalsCard(t, L, v));
+    }, 300, 2500));
+  }
   return { top, body: colN({ gap: 14, p: [6, 16, 140, 16] }, ...kids) };
 }
 
@@ -229,9 +259,15 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
       colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: alpha('#ff17a273', 0.12), bd: [1.5, alpha('#ff17a273', 0.4)], anim: hifzAsked() ? undefined : 'pulse',
         tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') }, img(tgtK, 22))),
     first,
-    more ? row({ jc: 'c' }, chip(L, `+${more} · ${lt('learn.ht.path')} ›`, tp.on(() => { haptic(); location.hash = '#/learn'; }))) : null);
+    // The rest drop down in place under the first (Marwan 2026-12-07: "+3" opened the path); folded again on leaving.
+    ...(more && hifzOpen ? rows.slice(1).map((r) => ({ ...r, k: `${r.k ?? 'h'}:o${hifzGen}`, anim: 'drop' as const })) : []),
+    more ? row({ jc: 'c' }, chip(L, hifzOpen ? '' : `+${more}`, tp.on(() => {
+      haptic(); hifzOpen = !hifzOpen; if (hifzOpen) hifzGen++; parts.delete('hifz'); switchOnly();
+    }), false, { label: lt('learn.ht.title') }, await svgArt(`ht:chev:${hifzOpen}`, hifzOpen ? '<path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+      : '<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>', 18, 18, L.text))) : null);
 }
 
+let hifzOpen = false, hifzGen = 0;
 // —— badges earned, waiting for their Claim ——
 async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
   const waiting = badgeStates().filter((b) => b.earned && !badgeDone(b.def.id)).sort((a, b) => b.def.step - a.def.step);
@@ -364,17 +400,17 @@ function chWaiting(): boolean {
     return !!v?.some((x) => x.incoming || (x.over && !x.claimed && x.start));
   } catch { return false; }
 }
-async function goalsCard(tp: Taps, L: Look): Promise<N> {
+async function goalsCard(tp: Taps, L: Look, want: GoalTab = goalTab): Promise<N> {
   const list = todayGoals(), wk = weekGoals();
   const withCh = !!account();
-  const tab: GoalTab = goalTab === 'ch' ? (withCh ? 'ch' : 'day') : wk.length ? goalTab : 'day';
+  const tab: GoalTab = want === 'ch' ? (withCh ? 'ch' : 'day') : wk.length ? want : 'day';
   const all = list.length > 0 && list.every((g) => g.done >= g.target);
   const dayReady = list.some((g) => g.done >= g.target && !goalClaimed(g.id)) || (all && list.length > 1 && !goalClaimed('all'));
   const wkAll = wk.length > 0 && wk.every((g) => g.done >= g.target);
   const weekReady = wk.some((g) => g.done >= g.target && !weekClaimed(g.id)) || (wkAll && wk.length > 1 && !weekClaimed(weekAllId()));
   // `.goal-seg`: an amber switch, the tab picked filled with its edge; a red dot on a side with a chest waiting.
   const seg = (v: GoalTab, label: string, dot: boolean) => colN({ k: v, label, grow: 1, al: 'c', jc: 'c', p: [8, 2, 8, 2], r: 12,
-    tap: tp.on(() => { if (goalTab === v) return; goalTab = v; try { localStorage.setItem('meGoalTab', v); } catch { /* ignore */ } haptic(6); window.dispatchEvent(new Event('goals-changed')); }),
+    tap: tp.on(() => { if (goalTab === v) return; goalTab = v; try { localStorage.setItem('meGoalTab', v); } catch { /* ignore */ } haptic(6); switchOnly(); }),
     ...(tab === v ? { bg: AMBER, edge: [3, '#ffb87400'] as [number, string] } : {}) },
   tx(label, label.length > 9 ? 12.5 : 13.5, tab === v ? '#ffffffff' : L.muted, { wt: 900, ln: 1 }),
   dot && tab !== v ? colN({ abs: [3, 3, null, null], w: 8, h: 8, r: 4, bg: '#ffff4d4f', bd: [2, L.card], anim: 'pulse' }) : null);

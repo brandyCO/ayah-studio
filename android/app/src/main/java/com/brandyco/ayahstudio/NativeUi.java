@@ -331,7 +331,7 @@ public final class NativeUi {
         }
         private void texts(N n, Box b, boolean dir) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon")) animated = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop")) animated = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
             for (int i = 0; i < n.kids.size(); i++) texts(n.kids.get(i), b.kids.get(i), dir);
@@ -399,6 +399,13 @@ public final class NativeUi {
                     if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
                     float pp = (t - p0) / 0.25f;
                     if (pp < 1) { float s = 1 + 0.08f * (float) Math.sin(Math.PI * pp); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); }
+                }
+                else if (n.anim.equals("drop") && n.k != null) {
+                    // A row dropping into place when it first shows (a card opened in place): slides down 12 px and fades in, .26 s.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    float pp = (t - p0) / 0.26f;
+                    if (pp < 1) { float q = 1 - pp, e = 1 - q * q * q; c.translate(0, -12 * (1 - e)); a *= e; postInvalidateOnAnimation(); }
                 }
                 else if (n.anim.equals("tryon") && n.k != null) {
                     // A piece tried on (the builder's character): squash, hop, land and wobble about the feet, once per look, .75 s.

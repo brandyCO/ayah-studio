@@ -10,9 +10,9 @@ import { nwt } from '../../i18n/news';
 import { lwt } from '../../i18n/lampWall';
 import { t as tt, timeLeft } from '../../i18n';
 import { rt, type RankKey } from '../../i18n/ranks';
-import { colN, row, safe, sendArt, type N } from '../nativeUi';
+import { colN, row, safe, sendArt, hasArt, loadKept, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { coverBelow, surface, drawn, drawnLater, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look, lightStarK } from './base';
+import { coverBelow, surface, drawn, drawnLater, avImg, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look, lightStarK } from './base';
 import { wallet } from '../../data/garden';
 import { lightOn, stats } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
@@ -78,44 +78,65 @@ async function fastPic(k: string, el: Node, w: number, h: number): Promise<strin
   return sendArt(k, c.toDataURL('image/png').split(',')[1], w, h);
 }
 
+// The pieces' pictures live for the whole session (and on the phone's disk across starts, `hasArt`): a shop opened again
+// paints every tile at once and draws nothing (Marwan 2026-12-07: "takes a long time to open, then it lags as I scroll").
+const pics = new Map<string, string>(), last = new Map<string, string>(), tries = new Map<string, number>();
+/** A board look (avatar or frame) reaches past its disc: drawn 1.5× its box and laid over it, never cut (`avImg`). */
+const isLook = (id: string) => /^(av|fr):\d+$/.test(id);
+
 export function openShopNative(c: ShopCtx) {
   const { o } = c;
   let tab: Sec | 'featured' = o.focus ?? 'featured';
   let all = c.wares();
-  // The pieces' pictures: made from their drawings, a few at a time, keyed by what changes how they look.
-  const pics = new Map<string, string>(), last = new Map<string, string>();
   const queue: [string, () => Node, number, number, string][] = [];
-  let making = false;
   const sig = () => { const s = c.status(); return `${themeId()}|${s?.avatar ?? 0}|${s?.frame ?? 0}|${s?.figure ?? myFigureCode() ?? ''}|${s?.tier ?? 0}|${JSON.stringify(roomLook())}`; };
   const pic = (key: string, make: () => Node, w: number, h = w): string => {
-    const k = `sh:${key}:${w}x${h}:${sig()}`;
+    const look = isLook(key), W0 = look ? Math.round(w * 1.5) : w, H0 = look ? Math.round(h * 1.5) : h;
+    const k = `sh:${key}:${W0}x${H0}:${sig()}`, base = `${key}:${W0}x${H0}`;
     const have = pics.get(k);
     if (have) return have;
-    if (have === undefined && !queue.some((q) => q[0] === k)) { queue.push([k, make, w, h, `${key}:${w}x${h}`]); queueMicrotask(drain); }
+    if (have === undefined && hasArt(k)) { pics.set(k, k); last.set(base, k); return k; } // kept on the phone since last time
+    if (have === undefined && open && !queue.some((q) => q[0] === k)) { queue.push([k, make, W0, H0, base]); if (!idle) idle = window.setTimeout(drain, 0); }
     // Until the new one is made (the look or the account's status changed the key), the piece keeps its last picture:
     // tiles showed, then went empty (Marwan 2026-12-05).
-    return last.get(`${key}:${w}x${h}`) ?? '';
+    return last.get(base) ?? '';
   };
-  // A few at a time (a phone draws each in a few hundred ms); one that failed or timed out is asked again later (twice),
-  // never kept empty for good (Marwan 2026-12-05: every tile stayed empty on his phone).
-  const tries = new Map<string, number>();
-  let running = 0, dirty = 0;
+  // One at a time, each in its own task, so a tap (back, a tab) or a scroll is never waiting behind a run of pictures;
+  // nothing is drawn once the shop is shut. One that failed is asked again later (twice), never kept empty for good.
+  let running = 0, dirty = 0, idle = 0;
   function drain() {
-    while (running < 3 && queue.length) {
-      const [k, make, w, h, base] = queue.shift()!;
-      running++;
-      void (async () => {
-        let got = '';
-        const job = (async () => (await fastPic(k, make(), w, h).catch(() => null)) ?? await drawn(k, () => make() as HTMLElement, w, h))();
+    idle = 0;
+    if (!open || running || !queue.length) return;
+    const [k, make, w, h, base] = queue.shift()!;
+    running++;
+    void (async () => {
+      let got = '';
+      const el = make();
+      if (isLook(base.slice(0, base.lastIndexOf(':')))) {
+        // the piece centred in a box 1.5× its size, so a crown, laurels or clouds round the frame show whole
+        const box = document.createElement('span');
+        box.style.cssText = `display:flex;width:${w}px;height:${h}px;align-items:center;justify-content:center`;
+        box.append(el);
+        got = await drawn(k, () => box, w, h).catch(() => '');
+      } else {
+        const job = (async () => (await fastPic(k, el, w, h).catch(() => null)) ?? await drawn(k, () => el as HTMLElement, w, h))();
         try { got = await Promise.race([job, new Promise<string>((r) => setTimeout(() => r(''), 7000))]); } catch { got = ''; }
-        if (got) { pics.set(k, got); last.set(base, got); }
-        else { const n = (tries.get(k) ?? 0) + 1; tries.set(k, n); if (n >= 3) pics.set(k, ''); else queue.push([k, make, w, h, base]); }
-        running--;
-        if (got && !dirty) dirty = requestAnimationFrame(() => { dirty = 0; scr.paint(); sheet?.update(); });
-        drain();
-      })();
-    }
+      }
+      if (got) { pics.set(k, got); last.set(base, got); }
+      else { const n = (tries.get(k) ?? 0) + 1; tries.set(k, n); if (n >= 3) pics.set(k, ''); else queue.push([k, make, w, h, base]); }
+      running--;
+      if (got && open && !dirty) dirty = requestAnimationFrame(() => { dirty = 0; scr.paint(); sheet?.update(); });
+      if (open && queue.length) idle = window.setTimeout(drain, 16);
+    })();
   }
+  /** A piece's picture node at `w` (a look drawn bigger and laid over its box, so nothing round the frame is cut). */
+  const artN = (w: Ware, size: number): N => {
+    const k = pic(w.id, w.art, size);
+    // the disc at 2/3 of the box, its frame's crown, laurels or clouds reaching to the box's edges (drawn 1.5× the disc)
+    const d = Math.round(size * 2 / 3);
+    if (isLook(w.id)) return avImg(k, d, {}) ?? colN({ w: d, h: d });
+    return img(k, size) ?? colN({ w: size, h: size });
+  };
 
   const host = document.createElement('div');
   host.className = 'screen nui-host';
@@ -124,7 +145,7 @@ export function openShopNative(c: ShopCtx) {
   let open = true;
   const shut = () => {
     if (!open) return;
-    open = false;
+    open = false; queue.length = 0; clearTimeout(idle);
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', onHash);
     sheet?.close();
@@ -136,7 +157,8 @@ export function openShopNative(c: ShopCtx) {
   const onHash = () => shut();
   addEventListener('popstate', onPop);
   addEventListener('hashchange', onHash);
-  const close = () => { if (history.state?.shop) history.back(); else shut(); };
+  // Back leaves on the tap itself (Marwan 2026-12-07: "2 to 3 seconds"): the shop is gone first, the history step after.
+  const close = () => { const had = !!history.state?.shop; shut(); if (had) history.back(); };
 
   // `.sh-foot.price`: a gold pill (the old price first on today's stall).
   const priceRow = (L: Look, w: Ware, starK: string, z = 13) => row({ gap: 4, fit: true, al: 'c', p: [3, 10, 3, 6], r: 99, bg: '#fffff3cf' },
@@ -159,7 +181,7 @@ export function openShopNative(c: ShopCtx) {
     const short = st === 'buy' && (w.price ?? 0) > wallet();
     const line = st === 'own' ? alpha('#ff2f9e44', 0.55) : alpha(rc, 0.45);
     const rib = row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc }, tx(sht(`sh.r.${w.rar}` as ShopKey).toUpperCase(), 10, '#ffffffff', { wt: 900, ls: 0.5 }));
-    const art = img(pic(w.id, w.art, 84), 84) ?? colN({ w: 84, h: 84 });
+    const art = artN(w, isLook(w.id) ? 96 : 84);
     const foot = colN({ op: short ? 0.65 : 1, al: 'c' }, footOf(L, w, starK, lockK));
     const base = { r: 18, bd: [2, line] as [number, string], edge: [5, line] as [number, string], tap: tp.on(() => openWare(w)), label: w.name, k: w.id };
     if (wide) return row({ ...base, grow: 1, p: [10, 14, 10, 8], gap: 12, al: 'c', g: { a: 90, s: [[0, r2], [0.34, r2], [0.34, L.card], [1, L.card]] }, bg: L.card },
@@ -167,8 +189,8 @@ export function openShopNative(c: ShopCtx) {
     return colN({ ...base, grow: 1, p: [8, 6, 8, 6], gap: 4, al: 'c', g: { a: 180, s: [[0, r2], [0.62, r2], [0.62, L.card], [1, L.card]] }, bg: L.card },
       // Ribbon on its own line above the piece, never over it; names on two fixed lines so every card lines up.
       row({ h: 18, pw: 1, al: 'c' }, rib),
-      colN({ w: 84, h: 84 }, art),
-      colN({ h: 34, pw: 1, jc: 'c' }, tx(w.name, 13, L.text, { wt: 800, ta: 'c', ln: 2 })),
+      colN({ w: 96, h: 96, al: 'c', jc: 'c' }, art),
+      colN({ h: 38, pw: 1, jc: 'c', p: [0, 2, 0, 2] }, tx(w.name, 13, L.text, { wt: 800, ta: 'c', ln: 2, lh: 17 })),
       colN({ grow: 1 }),
       foot);
   };
@@ -198,7 +220,7 @@ export function openShopNative(c: ShopCtx) {
   const prize = (tp: Taps, w: Ware, tag: N | null, sm = false) => colN({ grow: 1, al: 'c', gap: 4, p: [6, 4, 8, 4], r: 16,
     bg: sm ? '#0fffffff' : alpha(RAR[w.rar][0], 0.3), bd: [2, sm ? '#1fffffff' : alpha(RAR[w.rar][0], 0.7)], op: w.state() === 'own' && !sm ? 0.7 : 1,
     tap: sm ? undefined : tp.on(() => openWare(w)), label: w.name },
-    colN({ op: sm ? 0.8 : 1 }, img(pic(w.id, w.art, sm ? 60 : 76), sm ? 60 : 76) ?? colN({ w: sm ? 60 : 76, h: sm ? 60 : 76 })), tag);
+    colN({ op: sm ? 0.8 : 1, w: sm ? 60 : 76, h: sm ? 60 : 76, al: 'c', jc: 'c' }, artN(w, sm ? 60 : 76)), tag);
   const tag = (s: string, deal = false) => deal ? row({ p: [2, 8, 2, 8], r: 99, fit: true, bg: '#33ffffff' }, tx(s, 12, '#ffffffff', { wt: 900 })) : tx(s, 12, '#ffffe08a', { wt: 900 });
   const three = (kids: N[], n = 3) => { while (kids.length < n) kids.push(colN({ grow: 1 })); return row({ gap: 10, al: 'x' }, ...kids); };
 
@@ -208,7 +230,7 @@ export function openShopNative(c: ShopCtx) {
     const lim = all.find((w) => w.id === limitedNow(wk));
     if (lim) out.push(feat('limited', { tap: tp.on(() => openWare(lim)), label: lim.name },
       head(`✦ ${sht('sh.limTitle')}`, '', pill(sht('sh.weekEnds', { t: timeLeft(left) }), true)),
-      row({ gap: 14 }, img(pic(lim.id, lim.art, 104), 104) ?? colN({ w: 104, h: 104 }),
+      row({ gap: 14 }, colN({ w: 104, h: 104, al: 'c', jc: 'c' }, artN(lim, 104)),
         colN({ grow: 1, gap: 4 }, tx(lim.name, 18.4, '#ffffffff', { wt: 900 }), tx(lim.state() === 'own' ? `✓ ${sht('sh.owned')}` : sht('sh.limSub'), 13, '#e6ffffff'),
           lim.state() === 'own' ? null : row({ gap: 4, p: [3, 10, 3, 6], r: 99, bg: '#fffff3cf' }, img(starK, 16), tx(num(lim.price ?? 0), 13, '#ff6a4600', { wt: 900 }))))));
     const deals = all.filter((w) => w.was);

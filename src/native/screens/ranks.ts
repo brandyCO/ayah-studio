@@ -7,7 +7,7 @@ import { colN, row, safe, txt, type N } from '../nativeUi';
 import '../../ui/ranks.css';
 import { nativeSheet } from '../kit';
 import { cssBox, cssText, tok } from '../tokens';
-import { avDrawn, avImg, meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look, lightStarK } from './base';
+import { avDrawn, avImg, meCard, topBar, PartTaps, keepTaps, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look, lightStarK } from './base';
 import {
   LEAGUE, METRICS, POINTS, createChallenge, boardGoal, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankHall, setBoardGoal, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
   peekKept, rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
@@ -63,6 +63,10 @@ export function mount(root: HTMLElement): () => void {
   let cl: typeof import('../../ui/challenges') | null = null;
   let clt: typeof import('../../i18n/challenges').clt | null = null;
 
+  const bodies = new Map<View, { deps: unknown[]; n: N; t: Taps; dark: boolean }>();
+  let bodyGen = 0, duelV = 0;
+  const clearBodies = () => bodies.clear();
+  for (const e of ['theme-changed', 'my-look', 'journey-changed']) addEventListener(e, clearBodies);
   const openPlayer = (r: Row) => { if (r.pid && !r.blocked) void import('../../ui/friends').then((m) => m.openProfile(r, () => void load(true))); };
 
   const build = async (tp: Taps, L: Look): Promise<Built> => {
@@ -79,17 +83,9 @@ export function mount(root: HTMLElement): () => void {
     // The page's `.topbar` (title, the ⓘ as `.rk-info-btn`, News, the bell) and, signed in, the tabs under it.
     const ib = cssBox('button.rk-info-btn'), it = cssText('button.rk-info-btn');
     const info = colN({ ...ib, w: 32, h: 32, r: 16, al: 'c', jc: 'c', tap: tp.on(openHow), label: rt('rk.info') }, tx('i', it.z ?? 15, it.c ?? VIOLET, { wt: 900 }));
-    const starK = await lightStarK(16);
-    const { lightLeft } = await import('../../data/shop');
-    // `.chip.rk-shop-btn`: the chip's own look (card, line, edge) with the star and the Light left in the accent.
-    const cb = cssBox('chip');
-    const shopChip = row({ ...cb, h: 36, p: [0, 12, 0, 10], gap: 5, al: 'c', fit: true, tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: rt('rk.shop') },
-      img(starK, 16), tx(num(lightLeft()), 15, L.accent, { wt: 700 }));
     const top = colN({ bg: L.bg },
-      topBar(L, rt('rk.title'), info, shopChip,
-        iconBtn(newsK, tp.on(() => { haptic(6); location.hash = '#/news'; }), nwt('nw.title'), newsDot ? 1 : 0),
-        iconBtn(bellK, tp.on(() => { location.hash = '#/notifications'; }), nwt('nw.title'), unreadCount())),
-      account() ? colN({ p: [4, 16, 8, 16] }, row({ gap: 4 }, ...tabs)) : null);
+      await (await import('./mainTop')).mainTopBar(tp, L),
+      account() ? colN({ p: [4, 16, 8, 16] }, row({ gap: 4, al: 'c' }, ...tabs, colN({ grow: 1 }), info)) : null);
     const pad = (kids: (N | null)[]) => colN({ gap: 8, p: [12, 16, 120, 16] }, ...kids);
     if (!account()) {
       // What you would be joining (as the page, F19): an example league with your own character at #3, two rows fading out.
@@ -109,8 +105,18 @@ export function mount(root: HTMLElement): () => void {
     // `rk.offline` + Reload, as the page, when nothing could be fetched and nothing was kept.
     const off = (n: number) => !offline || loading ? sk(n) : [tx(rt('rk.offline'), tok('fs-m', 'n') || 16, L.muted, { wt: 400, lh: 24 }),
       row({ ...cssBox('chip'), fit: true, p: [8, 14, 8, 14], tap: tp.on(() => void load(true)) }, tx(tc('common.reload'), 15, L.text, { wt: 800 }))];
-    if (view === 'league') return { top, body: { ...pad(status && league ? await leagueKids(tp, L, status, league, xK) : off(7)), id: 'gdRanks' } };
-    if (view === 'friends') return { top, body: pad(chs && clt ? await friendsKids(tp, L) : off(4)) };
+    // Each tab's body is kept with its taps while its data is the same object (Marwan 2026-12-07: tabs must switch at
+    // once): a switch back to a tab already shown puts its kept body in place.
+    const kept = async (v: View, deps: unknown[], make: (t: Taps) => Promise<N>): Promise<N> => {
+      const k = bodies.get(v);
+      if (k && k.dark === L.dark && k.deps.length === deps.length && k.deps.every((d, i) => d === deps[i])) { keepTaps(tp, k.t); return k.n; }
+      const t = new PartTaps(`${v}${++bodyGen}:`), n = await make(t);
+      bodies.set(v, { deps, n, t, dark: L.dark });
+      keepTaps(tp, t);
+      return n;
+    };
+    if (view === 'league') return { top, body: await kept('league', [status, league, offline, loading, duelV], async (t) => ({ ...pad(status && league ? await leagueKids(t, L, status, league, xK) : off(7)), id: 'gdRanks' })) };
+    if (view === 'friends') return { top, body: await kept('friends', [chs, clt, friends, offline, loading], async (t) => pad(chs && clt ? await friendsKids(t, L) : off(4))) };
     const fresh0 = sub === 'list' && !openB && !global;
     return { top, body: pad(fresh0 && offline && !loading ? off(8) : await globalKids(tp, L, xK)),
       ...(sub === 'boards' && !openB && boards ? { fields: [{ id: 'f:code', c: L.text, hc: L.muted, z: 16, hint: rt('rk.codePh') }] } : {}) };
@@ -175,7 +181,7 @@ export function mount(root: HTMLElement): () => void {
     // What the phone kept, at once; the server's answer repaints behind (this used to hold the league up to 1.5 s).
     const kept = peekKept<Awaited<ReturnType<typeof myDuel>>>('duel');
     const st = kept ?? null;
-    if (!duelAsked) { duelAsked = true; void myDuel().then((v) => { if (JSON.stringify(v) !== JSON.stringify(kept)) scr.paint(); }).catch(() => {}); }
+    if (!duelAsked) { duelAsked = true; void myDuel().then((v) => { if (JSON.stringify(v) !== JSON.stringify(kept)) { duelV++; scr.paint(); } }).catch(() => {}); }
     const d = st?.duel;
     const ready = !!st?.last;
     const box = { fit: true, gap: 6, al: 'c' as const, p: [3, 12, 3, 3] as [number, number, number, number], r: 99, bg: '#47000000',
@@ -609,6 +615,6 @@ export function mount(root: HTMLElement): () => void {
   let who = account()?.id ?? null;
   const off = onAccount((a) => { if ((a?.id ?? null) === who) return; who = a?.id ?? null; status = league = null; global = chs = null; friends = null; seed(); scr.paint(); void load(true); });
   setTimeout(() => void import('../../together/ranks').then((m) => m.friendMoments()), 2200);
-  return () => { clearInterval(poll); removeEventListener('rank-cache', onCache); off(); scr.gone(); };
+  return () => { for (const e of ['theme-changed', 'my-look', 'journey-changed']) removeEventListener(e, clearBodies); clearInterval(poll); removeEventListener('rank-cache', onCache); off(); scr.gone(); };
 }
 export { look };
