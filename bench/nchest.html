@@ -5,5 +5,8 @@
 // /bench/nchest.html?chest=N&light=L (same parameters as unlock.html).
 const { installMomentSim } = await import('/src/native/momentSim.ts'); installMomentSim();
 (await import('/src/ui/theme.ts')).applyTheme();
-await import('./nmirror.ts'); await new Promise((r) => setTimeout(r, 1500)); await import('./unlock.ts');
+await import('./nmirror.ts');
+// &warm=1: as Me does while a ready chest waits on screen (chest.ts warm()): the code and the chest's pictures ahead.
+if (new URLSearchParams(location.search).has('warm')) { await import('/src/ui/celebrate.ts'); (await import('/src/native/moments/chestScene.ts')).warmChest(+(new URLSearchParams(location.search).get('light') ?? 30)); await (await import('/src/native/moment.ts')).pictures(); }
+await new Promise((r) => setTimeout(r, 1500)); window.__t0 = performance.now(); await import('./unlock.ts');
 </script></body>

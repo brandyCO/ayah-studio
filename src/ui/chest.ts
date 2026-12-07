@@ -148,14 +148,31 @@ function watch(el: HTMLElement) {
   seen.observe(el);
 }
 
+let warmedTiers = '';
+function warm(light: number) {
+  const t = String(chestTier(light));
+  if (warmedTiers.includes(t)) return;
+  warmedTiers += t;
+  const go = () => {
+    void import('./celebrate');
+    void import('../native/moment').then((m) => { if (m.momentsNative()) void import('../native/moments/chestScene').then((c) => c.warmChest(light)); });
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 600);
+}
 /** A goal's chest: the picture, its state and the Light it holds. `onOpen` runs when a ready chest is tapped. */
 export function chest(light: number, state: ChestState, label: string, onOpen?: (el: HTMLElement) => void): HTMLElement {
   const tier = chestTier(light);
   const art = chestArt(tier);
   const amount = h('span', { class: 'ck-amt' }, `✦ ${light}`);
   if (state === 'ready' && onOpen) {
-    const b: HTMLButtonElement = h('button', { class: `chest t${tier} ready`, type: 'button', 'aria-label': label, onclick: () => onOpen(b) }, art, amount);
+    // Instant like Duolingo (owner 2026-12-07): it reacts on touch-down, and the moment's code and pictures are made
+    // ahead while the chest waits on screen, so the tap never waits for them.
+    const b: HTMLButtonElement = h('button', { class: `chest t${tier} ready`, type: 'button', 'aria-label': label, onclick: () => onOpen(b),
+      onpointerdown: () => b.animate([{ scale: '1' }, { scale: '.9 .86' }], { duration: 70, easing: 'ease-out', fill: 'forwards' }),
+      onpointerup: () => b.animate([{ scale: '.9 .86' }, { scale: '1.08 1.1' }, { scale: '1' }], { duration: 260, easing: 'ease-out' }),
+      onpointercancel: () => b.getAnimations().forEach((x) => x.cancel()) }, art, amount);
     watch(b);
+    warm(light);
     return b;
   }
   return h('span', { class: `chest t${tier} ${state}`, role: 'img', 'aria-label': label }, art, amount);
