@@ -297,7 +297,7 @@ const dayKey = () => new Date().toDateString();
 const popped = () => { try { return localStorage.getItem('weekGiftPopped') === dayKey(); } catch { return false; } };
 function markPopped() { try { localStorage.setItem('weekGiftPopped', dayKey()); } catch { /* private mode */ } }
 let shownDay = '';
-let waiting = false;
+let waiting = false, waitingAt = 0;
 const nativeOpen = () => import('../native/screens/weekGifts').then((m) => m.weekGiftsShowing()).catch(() => false);
 export function maybeWeekGifts() {
   // Only once signed in (owner 2026-12-01): a guest finishes onboarding and the tour first, then signs in. Never while
@@ -306,7 +306,7 @@ export function maybeWeekGifts() {
   if (waiting || !account() || guideOwed()) return;
   const day = new Date().toDateString();
   if (shownDay === day || popped()) return;
-  waiting = true;
+  waiting = true; waitingAt = performance.now();
   void afterSync().then(async (synced) => {
     if (!synced) { waiting = false; return; }
     if (account() && !(await import('../together/weekGiftAccount').then((m) => m.pullAccountGifts()))) { waiting = false; return; }
@@ -341,6 +341,7 @@ function offer() {
  *  the Ramadan teaser first, wait behind it (Marwan 2026-12-02: onboarding, then the guide, then the gift pop-ups). */
 export function weekGiftsPending(): boolean {
   if (!account() || popped()) return false;
-  return waiting || shownDay === new Date().toDateString();
+  // A sync or account read that never answers holds nothing behind it for long.
+  return (waiting && performance.now() - waitingAt < 90_000) || shownDay === new Date().toDateString();
 }
 
