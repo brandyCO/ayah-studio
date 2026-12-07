@@ -751,6 +751,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         CAPPluginMethod(name: "field", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fieldGone", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickImage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appearance", returnType: CAPPluginReturnPromise),
     ]
     static weak var current: NativeUiPlugin?
     static var arts: [String: CGImage] = [:]
@@ -769,7 +770,30 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     private var order: [String] = []
     private var rtl = false
 
-    public override func load() { NativeUiPlugin.current = self }
+    public override func load() {
+        NativeUiPlugin.current = self
+        DispatchQueue.main.async { [weak self] in NativeUiPlugin.applyAppearance(self?.bridge?.viewController) }
+    }
+
+    /// Dark by default (Marwan 2026-12-07), Settings → Appearance changes it: "dark", "light" or "system". The web view
+    /// takes its prefers-color-scheme from the view controller's style, so the page and the kit screens follow it.
+    static func applyAppearance(_ vc: UIViewController?) {
+        let d = UserDefaults.standard
+        let m = d.string(forKey: "appearanceMode") ?? "dark"
+        if d.string(forKey: "appearanceMode") == nil { d.set(m, forKey: "appearanceMode") }
+        let s: UIUserInterfaceStyle = m == "dark" ? .dark : m == "light" ? .light : .unspecified
+        vc?.overrideUserInterfaceStyle = s
+        vc?.view.window?.overrideUserInterfaceStyle = s
+    }
+
+    @objc func appearance(_ call: CAPPluginCall) {
+        let d = UserDefaults.standard
+        if let m = call.getString("mode"), ["dark", "light", "system"].contains(m) {
+            d.set(m, forKey: "appearanceMode")
+            DispatchQueue.main.async { [weak self] in NativeUiPlugin.applyAppearance(self?.bridge?.viewController) }
+        }
+        call.resolve(["mode": d.string(forKey: "appearanceMode") ?? "dark"])
+    }
 
     /// Where the page's top sits in the web view's points while a scrolling kit screen shows (StageView pins characters
     /// to `laid` places through it), or nil.

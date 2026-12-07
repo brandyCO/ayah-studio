@@ -104,10 +104,18 @@ public class AppActivity extends BridgeActivity {
         return super.dispatchTouchEvent(ev);
     }
 
+    /** The app's night mode is set before AppCompat wraps the base context, so the activity, its theme and the web view
+     *  start in it. Set in onCreate it came after that wrapping: the web view still reported prefers-color-scheme light
+     *  and a new install drew every screen light on a phone in light mode (QA gate 2026-12-07, Android 13). */
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        applyAppearance(base);
+        super.attachBaseContext(base);
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         ExitsPlugin.catchCrashes(this);
-        applyAppearance(this);
         registerPlugin(MediaScanPlugin.class);
         registerPlugin(DailyPlugin.class);
         registerPlugin(ExportServicePlugin.class);
