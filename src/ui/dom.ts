@@ -27,8 +27,13 @@ let toastHook: ((msg: string, o?: NoteOpts) => boolean) | null = null;
 export const setToastHook = (f: typeof toastHook) => { toastHook = f; };
 /** A note to the user: on the phone the Duolingo-style pop-up with Continue (and `o.action`, a way out), on the web a
  *  toast (with the way out as a button in it). `true` as the second argument: the page's own toast. */
+let toastUntil = 0;
+/** True while a toast is on screen (the phone's own too): app-open pop-ups wait until it has gone (QA gate 2026-12-07:
+ *  the player's "Still loading" note showed over the week's gifts). */
+export const toastShowing = () => performance.now() < toastUntil;
 export function toast(msg: string, o: boolean | NoteOpts = false) {
   const web = o === true, opts = typeof o === 'object' ? o : undefined;
+  toastUntil = performance.now() + (opts?.action ? 5000 : 2200);
   if (!web && toastHook?.(msg, opts)) return;
   let el = document.querySelector<HTMLDivElement>('.toast');
   if (!el) {

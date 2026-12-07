@@ -2,7 +2,7 @@
 // crescent on the streak card all through Ramadan (class `season-ramadan` on <html>), the reminders before it
 // starts (Android), and the first-day teaser for new users (owner request 2026-11-11: "send that to all new users
 // … in the first day of using, after syncing their account").
-import { h } from './dom';
+import { h, toastShowing } from './dom';
 import { snt } from '../i18n/season';
 import { daysLeft, lastTen, seasonState, setTeaserSeen, teaserSeen } from '../data/season';
 import { PAGES, planPages, ramadanData } from '../data/ramadan';
@@ -72,6 +72,12 @@ export async function scheduleSeasonReminders(): Promise<void> {
 /** A new user: today is the only day the app was opened (after the account's days were merged in). */
 const busy = () => !!document.querySelector('dialog[open], .rw, .cel, .ul, .gd') || document.body.classList.contains('guiding') || !!localStorage.getItem('obProgress') || /^#\/(reel|kids)/.test(location.hash) || document.hidden;
 
+/** The week's gifts are on screen, or today's calendar is still to pop up (it goes first). */
+const giftsAhead = () => Promise.all([
+  import('./weekGifts').then((m) => m.weekGiftsPending()).catch(() => false),
+  import('../native/screens/weekGifts').then((m) => m.weekGiftsShowing()).catch(() => false),
+]).then(([due, open]) => due || open || toastShowing());
+
 /** App start: the season's reminders and notification taps, and the teaser once the account has synced. */
 export function initSeason() {
   if (isNative()) {
@@ -84,8 +90,10 @@ export function initSeason() {
     if (done || teaserSeen()) return;
     if (seasonState().phase !== 'soon') { done = true; off?.(); return; }
     if (busy()) { setTimeout(tryShow, 8000); return; }
-    // One pop-up at a time (QA 2026-12-07: this teaser opened over the week's gifts, drawn natively, not a dialog).
-    void import('../native/screens/weekGifts').then((m) => m.weekGiftsShowing()).catch(() => false).then((gifts) => {
+    // One pop-up at a time (QA 2026-12-07: this teaser opened over the week's gifts, drawn natively, not a dialog),
+    // and the week's gifts first: while today's calendar is still on its way the teaser waits behind it (QA gate
+    // 2026-12-07: the teaser came first and the calendar never showed).
+    void giftsAhead().then((gifts) => {
       if (gifts || busy()) { setTimeout(tryShow, 8000); return; }
       show();
     });
@@ -98,8 +106,12 @@ export function initSeason() {
     void whenStill().then((still) => {
       if (teaserSeen()) return;
       if (!still || busy()) { done = false; setTimeout(tryShow, 8000); return; }
-      setTeaserSeen();
-      void import('./season').then((m) => m.openSeasonTeaser());
+      void giftsAhead().then((gifts) => {
+        if (teaserSeen()) return;
+        if (gifts || busy()) { done = false; setTimeout(tryShow, 8000); return; }
+        setTeaserSeen();
+        void import('./season').then((m) => m.openSeasonTeaser());
+      });
     });
   };
   // Signed in: after the account's sync (its own year may already be marked). A guest: once the app has settled.
