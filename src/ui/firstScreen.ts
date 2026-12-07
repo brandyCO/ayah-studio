@@ -211,7 +211,8 @@ export async function welcomeBack() {
   const title = h('h2', { class: 'fs1-wb-title' }, name ? fe('fw.wb', { name }) : fe('fw.wbNo'));
   const stage = h('div', { class: 'fs1-stage', 'aria-hidden': 'true' });
   const info = h('div', { class: 'fs1-wb-info' }, h('p', { class: 'fs1-wb-wait' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), fe('fw.bringing')));
-  const go = h('button', { class: 'fs1-btn fs1-start', onclick: () => { haptic(12); sfx.tick(); close(); } }, fe('why.go'));
+  // Continue opens once their progress is here (or after ~10 s / offline), never onto a half-filled app.
+  const go = h('button', { class: 'fs1-btn fs1-start', disabled: true, onclick: () => { haptic(12); sfx.tick(); close(); } }, fe('why.go')) as HTMLButtonElement;
   const d = h('dialog', { class: 'fs1 fs1-wb up', 'aria-label': fe('fw.wbNo') },
     h('div', { class: 'fs1-sky', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i')),
     stage, h('div', { class: 'fs1-mid', tabindex: '-1', autofocus: true }, title, info), h('div', { class: 'fs1-foot' }, go)) as HTMLDialogElement;
@@ -238,6 +239,7 @@ export async function welcomeBack() {
     if (filled || !d.isConnected) return;
     filled = true;
     off();
+    go.disabled = false;
     if (kitOn()) {
       const co = await import('./coming');
       const next = co.steps().find((x) => !x.reached);

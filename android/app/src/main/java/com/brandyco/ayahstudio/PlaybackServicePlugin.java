@@ -51,6 +51,9 @@ public class PlaybackServicePlugin extends Plugin {
         c.rate = rate == null || rate <= 0 ? 1f : rate.floatValue();
         // The cover comes only when it changed (a PNG, base64): decoded here, off the main thread; else the last one.
         c.art = was.art;
+        c.color = was.color;
+        String col = call.getString("color");
+        if (col != null && col.matches("#[0-9a-fA-F]{6}")) c.color = 0xFF000000 | Integer.parseInt(col.substring(1), 16);
         String art = call.getString("art");
         if (art != null && !art.isEmpty()) {
             try {
