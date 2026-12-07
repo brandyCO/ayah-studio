@@ -498,9 +498,10 @@ export async function showRanks(root: HTMLElement): Promise<() => void> {
     if (!m.week && !m.passed.length) { setTimeout(() => { if (momentBox.isConnected) offerPrize(s); }, 700); return; }
     momentsPlaying = true;
     try {
-      // Let the screen settle first; skip it if the user has already left Ranks or a sheet is open.
-      await new Promise((r) => setTimeout(r, 200));
-      if (!momentBox.isConnected || document.querySelector('dialog[open], .cel')) return;
+      // Let the screen settle and the person leave it alone a moment (src/quiet.ts); skip it if they left Ranks.
+      const away = () => !momentBox.isConnected || !!momentBox.closest('.screen-kept, .screen-warm') || !location.hash.startsWith('#/ranks');
+      const { whenStill } = await import('../quiet');
+      if (away() || !(await whenStill(1800, 60_000)) || away()) return;
       const { playRankMoments } = await import('./rankMoment');
       takeRankMoments(s, lg);
       await playRankMoments(m, { s, players: lg?.players ?? [] });

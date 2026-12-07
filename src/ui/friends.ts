@@ -602,8 +602,11 @@ export async function friendMilestone(list: Friend[]) {
   if (!myFigureCode()) return;
   const f = friendMilestoneDue(list);
   if (!f) return;
-  try { localStorage.setItem(`frMs:${f.pid}:${f.streak}`, '1'); } catch { return; }
+  // Never on the tap that opened the tab or a sheet (QA gate 2026-12-07): it waits for a still screen, else next time.
   playing = true;
+  const { whenStill } = await import('../quiet');
+  if (!(await whenStill(1800, 60_000)) || document.querySelector('dialog[open], .cel') || /^#\/(reel|kids|t\/)/.test(location.hash)) { playing = false; return; }
+  try { localStorage.setItem(`frMs:${f.pid}:${f.streak}`, '1'); } catch { playing = false; return; }
   try { await powerUp(f.streak, { friend: { code: f.private ? null : f.figure ?? null, name: f.name ?? '', lamp: f.private ? '' : lampPill(f.lamp, true), lampN: f.private ? undefined : f.lamp } }); } finally { playing = false; }
 }
 

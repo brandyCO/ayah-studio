@@ -61,9 +61,8 @@ async function run(c: PowerMoment): Promise<boolean> {
   const lampW = c.friend?.lamp ? 22 : 0;
   const kickT = cText(c.words.kick.toUpperCase(), tKi, dark ? mixHex(P.n3, '#ffffff', 0.2) : P.deep2, W - 32 - lampW - 4, rtl);
   const kickY = y; y += kickT.h + 4;
-  const sw = Math.min(W - 32, 520), sh = Math.min(H * 0.5, 440);
-  const stageX = (W - sw) / 2, stageY = y; y += sh;
-  const figH = sh * 0.54, figW = figH * 200 / 262, foot = stageY + sh * 0.92;
+  const sw = Math.min(W - 32, 520);
+  const stageX = (W - sw) / 2;
   const duo = !!c.friend;
   const spotsX = duo ? [stageX + sw * 0.3, stageX + sw * 0.7] : [W / 2];
   const fs = tNum.z || Math.max(92, Math.min(156, W * 0.3));
@@ -92,13 +91,20 @@ async function run(c: PowerMoment): Promise<boolean> {
   };
   const oldT = bigNum(String(Math.max(0, days - 1)));
   const newT = bigNum(String(days));
-  const numH = newT.h, numY = y; y += numH;
+  const numH = newT.h;
   const ink = dark ? '#ffffff' : '#3c3c3c';
   const labelT = text(c.words.label.toLowerCase(), `900 ${Math.round(Math.max(22, (tLa.z || 24) * 1.08))}px ${FONT}`, ink, W - 32, 0, rtl);
-  const labelY = y; y += labelT.h;
   const levelT = c.words.level ? text(c.words.level, `800 ${Math.round(tLv.z || 18)}px ${FONT}`, dark ? mixHex(P.n3, '#ffffff', 0.2) : P.deep2, W - 32, 0, rtl) : null;
-  const levelY = y + 4 + 8; if (levelT) y = levelY + levelT.h;
   const subT = text(c.words.sub, `700 ${Math.round(tSu.z || 15)}px ${FONT}`, dark ? 'rgba(255,255,255,.72)' : '#6b6b6b', Math.min(320, W - 32), 0, rtl);
+  // The stage gives up height so the count, the label, the level, the line and Continue always fit under it (a short
+  // phone, a two-line kicker or line): Continue never lands on the line.
+  const below = numH + labelT.h + (levelT ? 12 + levelT.h : 0) + 4 + subT.h + 18 + 54 + 24;
+  const sh = Math.max(150, Math.min(H * 0.5, 440, H - y - below));
+  const stageY = y; y += sh;
+  const figH = sh * 0.54, figW = figH * 200 / 262, foot = stageY + sh * 0.92;
+  const numY = y; y += numH;
+  const labelY = y; y += labelT.h;
+  const levelY = y + 4 + 8; if (levelT) y = levelY + levelT.h;
   const subY = y + 4; y = subY + subT.h;
   // Continue: a chunky Duolingo button drawn from the palette (the theme's fill, a darker edge it sits on, a top
   // shine), so it never depends on a stylesheet the phone may not have.
