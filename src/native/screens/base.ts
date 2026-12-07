@@ -3,7 +3,7 @@
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
 import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
-import { Ui as NUi, art, artOf, hasArt, colN, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, colN, hasArt, loadKept, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
@@ -92,6 +92,8 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
   if (hasArt(key)) return now;
   const el = make() as HTMLElement;
   drawQ.push(async () => {
+    await loadKept();
+    if (hasArt(key)) return;
     const host = document.createElement('div');
     host.style.cssText = `position:fixed;left:-${w + 4000}px;top:0;width:${w}px;height:${h}px;pointer-events:none;contain:strict`;
     const box = document.createElement('div');
@@ -255,6 +257,36 @@ export function coverBelow(): () => void {
   return () => { if (covers.delete(at)) window.dispatchEvent(new Event('kit-cover')); };
 }
 
+// The main screens as they were last drawn, kept on the phone (localStorage `kitSnap:{sid}`, this device only): shown in the
+// first frame after a fresh start while the screen is built again. Only when every picture in it is still on the phone.
+const SNAP = new Set(['learn-path', 'course-path', 'goals', 'me', 'ranks', 'news', 'notifications', 'shop', 'hifz-shelf', 'page-map']);
+const snapTag = (dark: boolean) => `${typeof __BUILD__ === 'string' ? __BUILD__ : ''}|${document.documentElement.lang}|${dark ? 1 : 0}|${innerWidth}`;
+function imgsIn(n: N | undefined, out: string[]) { if (!n) return; if (n.img) out.push(n.img); for (const k of n.kids ?? []) imgsIn(k, out); }
+async function readSnap(sid: string, dark: boolean): Promise<Omit<Surface, 'sid'> | null> {
+  if (!SNAP.has(sid)) return null;
+  try {
+    const raw = localStorage.getItem(`kitSnap:${sid}`);
+    if (!raw) return null;
+    const o = JSON.parse(raw) as { tag: string; s: Omit<Surface, 'sid'> };
+    if (o.tag !== snapTag(dark)) return null;
+    await loadKept();
+    const imgs: string[] = [];
+    imgsIn(o.s.top, imgs); imgsIn(o.s.body, imgs); imgsIn(o.s.dock, imgs);
+    return imgs.every(hasArt) ? o.s : null;
+  } catch { return null; }
+}
+const snapT = new Map<string, number>();
+function saveSnap(sid: string, dark: boolean, s: Surface) {
+  if (!SNAP.has(sid) || MOCK()) return;
+  clearTimeout(snapT.get(sid));
+  snapT.set(sid, window.setTimeout(() => {
+    try {
+      const { sid: _s, x: _x, y: _y, op: _o, ...rest } = s;
+      const raw = JSON.stringify({ tag: snapTag(dark), s: rest });
+      if (raw.length < 600_000) localStorage.setItem(`kitSnap:${sid}`, raw); else localStorage.removeItem(`kitSnap:${sid}`);
+    } catch { /* full: shown fresh next time */ }
+  }, 2500));
+}
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
   let hadFields = false, held = false, warmed = false, warm: { t: Taps; b: Built; at: number; dark: boolean } | null = null;
@@ -286,6 +318,17 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       // minutes was built from nothing again (Marwan 2026-12-05: "I don't want to wait 1 to 2 seconds even the first time").
       const w0 = !shown && warm && warm.dark === L.dark ? warm : null;
       warm = null;
+      // Nothing built ahead: the screen as it was last time (kept on the phone, its pictures too) shows in the first frame,
+      // and the fresh one replaces it as soon as it is built (Marwan 2026-12-07: "like Duolingo, from the phone's memory").
+      if (!shown && !w0 && !MOCK()) {
+        const snap = await readSnap(sid, L.dark);
+        if (snap && !gone && !away() && !shown) {
+          await ui().show({ ...snap, sid, x: 0, y: 0, dpr: dpr(), rtl: dir() === 'rtl' }).catch(() => null);
+          shown = true; entered = 'none';
+          kitShown(sid, root);
+          (globalThis as { __uiAt?: number }).__uiAt = performance.now();
+        }
+      }
       const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
       const slow = window.setTimeout(() => report(sid, 'slow'), 8000);
@@ -311,6 +354,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       shown = true;
       kitShown(sid, root);
       (globalThis as { __uiAt?: number }).__uiAt = performance.now(); // when a screen last reached the phone (the emulator check)
+      if (!w0) saveSnap(sid, L.dark, s);
       lastLaid = res?.laid ?? {};
       place(lastLaid, b.glide ?? 0);
       for (const f of laidFns) f(res?.laid ?? {});

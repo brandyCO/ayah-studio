@@ -315,8 +315,9 @@ type Laid = { laid: Record<string, [number, number, number, number]>; h: number 
 interface Plugin {
   font(o: { name: string; data: string }): Promise<void>;
   art(o: { key: string; png: string; w: number; h: number }): Promise<void>;
-  artKept?(o: { salt: string }): Promise<{ keys: string[] }>;
   appearance?(o: { mode?: string }): Promise<{ mode: string }>;
+  /** The pictures the phone kept from earlier runs (same build, language and pixel ratio: `tag`), loaded back; their keys. */
+  kept?(o: { tag: string }): Promise<{ keys: string[] }>;
   show(o: Surface & { dpr: number; rtl: boolean }): Promise<Laid>;
   /** The same surface with a new tree: its scroll place and what is pressed are kept. */
   /** The same surface with a new tree: its scroll place and what is pressed are kept; `slide` 1 / -1: the new body comes
@@ -385,12 +386,25 @@ export function lookOf(el: Element) {
 
 // --- art: pictures sent once, by key ---
 const sent = new Set<string>();
+// Pictures are kept by the phone across app starts (Marwan 2026-12-07: "like Duolingo, everything from the phone's
+// memory"): the keys it still holds count as sent, so a screen after a fresh start is laid out at once, not drawn again.
+let keptP: Promise<void> | null = null;
+export function loadKept(): Promise<void> {
+  if (keptP) return keptP;
+  const k = (ui() as Plugin).kept;
+  if (!k) return (keptP = Promise.resolve());
+  const tag = `${typeof __BUILD__ === 'string' ? __BUILD__ : ''}|${document.documentElement.lang}|${dpr()}|${document.documentElement.dataset.theme ?? ''}|${matchMedia('(prefers-color-scheme: dark)').matches ? 'd' : 'l'}`;
+  keptP = Promise.race([
+    k.call(ui(), { tag }).then((r) => { for (const key of r?.keys ?? []) sent.add(key); }).catch(() => {}),
+    new Promise<void>((r) => setTimeout(r, 1500)),
+  ]);
+  return keptP;
+}
 let fontP: Promise<void> | null = null;
 /** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Noto Sans Arabic for Arabic
  *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), Amiri Quran for dhikr (`f: 'a'`, the web's .tb-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
   return fontP ??= (async () => {
-    await keptArt();
     // The page's own Arabic interface face too: line heights the screens read from CSS ('normal' = the font's) are
     // only right once it is in, so what was measured before is measured again (tokens.ts)
     if (dir() === 'rtl') await Promise.all(['400 16px ArabicUI', '700 16px ArabicUI'].map((f) => document.fonts.load(f, 'ب'))).then(() => resetTokens()).catch(() => {});
@@ -406,22 +420,9 @@ function b64(u: Uint8Array): string {
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
   return btoa(s);
 }
-/** The pictures the phone kept from earlier starts (Android: files/kitart), so no screen draws them again. The salt
- *  names what the pictures depend on beyond their keys; when it differs the phone forgets them all. */
-let keptP: Promise<void> | null = null;
-export function keptArt(): Promise<void> {
-  return keptP ??= (async () => {
-    const u = ui() as Plugin;
-    if (!u.artKept) return;
-    const de = document.documentElement;
-    const salt = [typeof __BUILD__ === 'string' ? __BUILD__ : '', de.lang, de.dir, de.getAttribute('data-theme') ?? '', de.className.includes('dark') ? 'd' : '',
-      matchMedia('(prefers-color-scheme: dark)').matches ? 'D' : 'L', dpr()].join('|');
-    const r = await Promise.race([u.artKept({ salt }).catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 1500))]);
-    for (const k of r?.keys ?? []) sent.add(k);
-  })();
-}
 /** A drawing as art: its picture at the phone's pixels (an <svg> as it stands, colours from the page; an <img>). */
 export async function art(key: string, el: Element, w: number, h: number, color?: string): Promise<string> {
+  await loadKept();
   if (sent.has(key)) return key;
   const sc = dpr(), cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
   const c = document.createElement('canvas');
@@ -449,6 +450,7 @@ export async function art(key: string, el: Element, w: number, h: number, color?
 const ui = () => (globalThis as { __nui?: Plugin }).__nui ?? Ui;
 /** Art for a piece that is itself a picture of laid-out art (the calligraphed name in its arch): its own picture. */
 export async function artOf(key: string, el: HTMLElement): Promise<string> {
+  await loadKept();
   if (sent.has(key)) return key;
   const { picture } = await import('./domPicture');
   const w = el.offsetWidth, h = el.offsetHeight;
@@ -460,6 +462,7 @@ export async function artOf(key: string, el: HTMLElement): Promise<string> {
 }
 /** Art from a picture already made (a canvas's pixels): sent once under its key. */
 export async function sendArt(key: string, png: string, w: number, h: number): Promise<string> {
+  await loadKept();
   if (sent.has(key)) return key;
   await ui().art({ key, png, w, h });
   sent.add(key);
