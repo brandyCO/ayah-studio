@@ -261,6 +261,10 @@ public class StagePlugin extends Plugin {
         // Above the page and the stage (characters never draw over the bar).
         int at = stage != null && stage.getParent() == parent ? parent.indexOfChild(stage) + 1 : parent.indexOfChild(web) + 1;
         parent.addView(bar, at, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // Raised over the mushaf's own page (MushafView, Z 0) and the Learn page view (Z 1), under kit sheets (Z 2): the
+        // order of adding alone left the page over the bar when the reader opened first (Marwan 2026-12-07: the title bar
+        // came down, the tab bar did not).
+        bar.setZ(1.5f);
         return bar;
     }
     private static android.graphics.Bitmap png(String b64) {

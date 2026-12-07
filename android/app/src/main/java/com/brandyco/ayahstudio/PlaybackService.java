@@ -50,6 +50,7 @@ public class PlaybackService extends Service {
         boolean playing = false;
         String[] labels = { "Previous", "Play", "Pause", "Next", "Stop" };
         Bitmap art = null;
+        int color = 0xFF5B3FBF; // the card's colour: the theme's (src/ui/nowArt.ts cardColor)
         long pos = -1, dur = -1;
         float rate = 1f;
     }
@@ -113,11 +114,12 @@ public class PlaybackService extends Service {
         }
         return builtIn;
     }
-    /** At most 320 px square: what the card shows; a larger picture only weighs on the session and the notification. */
+    /** At most 512 px square: big enough for a card that lays the cover edge to edge (skins that ignore small covers
+     *  for that), under the session's own limit (320 dp); RGB_565, ~0.5 MB at most. */
     static Bitmap fit(Bitmap b) {
         int m = Math.max(b.getWidth(), b.getHeight());
-        if (m <= 320) return b;
-        Bitmap s = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * 320f / m), Math.round(b.getHeight() * 320f / m), true);
+        if (m <= 512) return b;
+        Bitmap s = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * 512f / m), Math.round(b.getHeight() * 512f / m), true);
         if (s != b) b.recycle();
         return s;
     }
@@ -287,9 +289,9 @@ public class PlaybackService extends Service {
             .addAction(R.drawable.ic_media_prev, c.labels[0], button("prev", 1))
             .addAction(c.playing ? R.drawable.ic_media_pause : R.drawable.ic_media_play, c.playing ? c.labels[2] : c.labels[1], button("toggle", 2))
             .addAction(R.drawable.ic_media_next, c.labels[3], button("next", 3))
-            // The brand's violet: phones that colour media cards from the notification use it (Android 8–12, some
-            // makers' own skins); Android 13+ takes the cover's colours (src/ui/nowArt.ts, the same violet).
-            .setColor(0xFF5B3FBF)
+            // The chosen theme's colour: phones that colour media cards from the notification use it (Android 8–12,
+            // some makers' own skins); Android 13+ takes the cover's colours (src/ui/nowArt.ts, the same theme).
+            .setColor(c.color)
             .setColorized(true);
         Bitmap art = cover();
         if (art != null) n.setLargeIcon(art);
