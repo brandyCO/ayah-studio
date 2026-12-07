@@ -352,6 +352,22 @@ export class LessonRun {
     const rs = p.resume;
     if (rs && rs.at > 0 && rs.at < this.cards.length) { this.at = rs.at; this.right = rs.right; this.asked = rs.asked; this.mistakes = rs.mistakes; this.resumed = true; }
     this.enter();
+    this.guardBack();
+  }
+  /** Android back mid-lesson asks "Quit lesson?" like Duolingo: the lesson holds a history entry of its own (backButton.ts
+   *  steps back over it), and leaving it re-opens the question instead of the path. Gone once the address changes. */
+  private guardBack() {
+    const hash = location.hash;
+    const push = () => { try { history.pushState({ ...(history.state ?? {}), __lesson: 1 }, ''); } catch { /* ignore */ } };
+    const on = () => {
+      if (location.hash !== hash) { removeEventListener('popstate', on); return; }
+      if ((history.state as { __lesson?: number } | null)?.__lesson) return; // back on ours from a sheet above it
+      if (this.done || this.end) { removeEventListener('popstate', on); this.back(); return; }
+      push();
+      if (this.asking) this.stay(); else this.askQuit();
+    };
+    push();
+    addEventListener('popstate', on);
   }
   /** picked up where it was left (a screen says so once) */
   resumed = false;
