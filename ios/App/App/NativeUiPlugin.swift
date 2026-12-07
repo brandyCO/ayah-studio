@@ -457,6 +457,21 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     g.animations = [t, o]
                     rl.add(g, forKey: "anim")
                 }
+            } else if a == "up" || a == "shake", let k = n.k {
+                // "up": a panel sliding up from the bottom with a quick spring (Duolingo's answer panel); "shake": a wrong choice shaken sideways.
+                if !NativeUiPlugin.pops.contains(k) {
+                    if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
+                    NativeUiPlugin.pops.insert(k)
+                    if a == "up" {
+                        let an = CASpringAnimation(keyPath: "transform.translation.y")
+                        an.fromValue = fr.height; an.toValue = 0; an.damping = 18; an.stiffness = 260; an.mass = 1; an.duration = an.settlingDuration
+                        rl.add(an, forKey: "anim")
+                    } else {
+                        let an = CAKeyframeAnimation(keyPath: "transform.translation.x")
+                        an.values = [0, -8, 8, -6, 6, -2, 0]; an.duration = 0.35
+                        rl.add(an, forKey: "anim")
+                    }
+                }
             } else if a == "tryon", let k = n.k {
                 // A piece tried on (the builder's character): squash, hop, land and wobble about the feet, once per look, .75 s.
                 if !NativeUiPlugin.pops.contains(k) {

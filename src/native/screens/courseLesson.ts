@@ -229,7 +229,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   if (r.sheet) {
     const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
-    dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), k: s.ok ? 'good' : 'bad' },
+    dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
       row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: WHITE, jc: 'c', al: 'c', anim: 'pop', k: `mk${r.asked}` }, tx(s.ok ? '✓' : '✕', 24, s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
@@ -289,7 +289,7 @@ const state = (r: LessonRun, card: Extract<Card, { k: 'choice' }>, k: number) =>
 function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: boolean, n = 0): N {
   const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, th.card, 0.12), RED_E] : st === 'ok' ? [GREEN, mix(GREEN, th.card, 0.14), GREEN_E]
     : st === 'on' ? [BLUE, mix(BLUE, th.card, 0.12), BLUE_E] : [alpha(th.text, 0.15), th.card, th.text];
-  return colN({ p: o.ar ? [10, 16, 10, 16] : [14, 16, 14, 16], r: 16, bd: [2, line], edge: [2, line], bg: fill, minH: 52, jc: 'c', al: 'c', tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : { k: `o${o.label}` }) },
+  return colN({ p: o.ar ? [10, 16, 10, 16] : [14, 16, 14, 16], r: 16, bd: [2, line], edge: [2, line], bg: fill, minH: 52, jc: 'c', al: 'c', tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : st === 'bad' && !o.ar ? { anim: 'shake' as const, k: `bad${n}:${o.label}` } : { k: `o${o.label}` }) },
     o.ar ? arText(o.label, !hadith, 19, ink, { lh: 40 }) : tx(o.label, 16, ink, { lh: 23, ta: 'c' }));
 }
 function pieceNode(s: string, ar: boolean, tap: string, th: Look, hadith: boolean): N {

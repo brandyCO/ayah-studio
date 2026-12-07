@@ -285,6 +285,16 @@ export function useCard(it: { kind: string; items: unknown[] }, i: number): Card
   return { k: 'choice', key: `use:${x.id}`, item: i, use: line, prompt: ct('c.useQ'), right: -1,
     opts: [ct('c.useMorning'), ct('c.useEvening'), ct('c.useSleep'), ct('c.useLater')].map((label) => ({ label })) };
 }
+/** A narrator line as the source gives it ("‘Umar ibn al-Khattāb (may Allah be pleased with him) reported that the
+ *  Prophet (ﷺ) said:") cut to the name alone: the lead-in and the du'a in brackets left out, nothing reworded. */
+export function narratorName(n: string): string {
+  if (!n) return '';
+  let s = n.trim().replace(/[:：،,]\s*$/, '');
+  s = s.replace(/\s+(reported|narrated|said|relates|related)\b[\s\S]*$/i, '');
+  s = s.replace(/\s*\((may Allah|Allah)[^)]*\)/gi, '').replace(/\s*رضي الله عن(ه|ها|هما|هم)\s*/g, ' ');
+  s = s.replace(/^عن\s+/, '').replace(/\s+(قال|أن|أنه|أنها)(\s[\s\S]*)?$/, '');
+  return s.trim().replace(/[:：،,]\s*$/, '') || n;
+}
 /** A line after a wrong answer (Duolingo's "Why?"): the item itself, as the source says it. */
 export function whyOf(it: { kind: string; items: unknown[] }, i: number): string {
   if (it.kind === 'hadith') { const x = (it.items as Hadith[])[i]; return x.d ? `${ct('c.sayIt', { n: x.d.c })} · ${whenOf(x.d.w)}` : x.ti || x.h?.[0] || ''; }
@@ -474,7 +484,11 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       const c = mine ? choice(mine, foreign, rnd) : null;
       return c ? { k: 'choice', key, item: i, prompt: ct('c.qLesson'), body: text, opts: c.opts.map((label) => ({ label })), right: c.right } : null;
     },
-    () => { const c = x.n ? choice(x.n, others.map((o) => o.n), rnd) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qWho'), body: short, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
+    () => {
+      // the narrator's name alone (Marwan 2026-12-07), and Why? names who reported it and where
+      const me = narratorName(x.n), c = me ? choice(me, others.map((o) => narratorName(o.n)), rnd) : null;
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qWho'), body: short, opts: c.opts.map((label) => ({ label })), right: c.right, why: ct('c.whoWhy', { n: me, s: x.s }) } : null;
+    },
     () => { const c = choice(x.s, others.map((o) => o.s), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWhere'), body: short, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
     () => {
       if (x.f === undefined && document.documentElement.lang === 'ar') return null; // the meaning is the text itself
