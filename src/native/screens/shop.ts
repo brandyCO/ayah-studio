@@ -12,7 +12,7 @@ import { t as tt, timeLeft } from '../../i18n';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { colN, row, safe, sendArt, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { coverBelow, surface, drawn, drawnLater, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look } from './base';
+import { coverBelow, surface, drawn, drawnLater, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look, lightStarK } from './base';
 import { wallet } from '../../data/garden';
 import { lightOn, stats } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
@@ -241,8 +241,8 @@ export function openShopNative(c: ShopCtx) {
     const W = Math.round(innerWidth);
     const cssC = (h: string) => `#${h.slice(3)}${h.slice(1, 3)}`;
     const MOON = '<defs><mask id="m"><rect x="-14" width="106" height="102" fill="#fff"/><circle cx="46" cy="46" r="46" fill="#000"/></mask></defs><circle cx="32" cy="56" r="46" mask="url(#m)"/>';
-    const [backK, starK, star30, lockK, giftK, trophyK, lampS, lamp30, moonK, stallK] = await Promise.all([iconArt('back', 24, '#ffffffff'), drawn('sh-star', () => star(), 24, 24),
-      drawn('sh-star30', () => star(), 30, 30), iconArt('lock', 14, L.muted), o.giftTo ? iconArt('gift', 18, L.text) : Promise.resolve(''),
+    const [backK, starK, star30, lockK, giftK, trophyK, lampS, lamp30, moonK, stallK] = await Promise.all([iconArt('back', 24, '#ffffffff'), lightStarK(24),
+      lightStarK(30), iconArt('lock', 14, L.muted), o.giftTo ? iconArt('gift', 18, L.text) : Promise.resolve(''),
       iconArt('trophy', 18, '#ffffffff'), iconArt('lamp', 18, '#ffffffff'), iconArt('lamp', 30, '#ffffb648'), svgArt('sh-moon', MOON, 106, 102, '#ffffe7a6', '-14 0 106 102'),
       // The stall's own night sky, warm glow, lanterns and the awning's scalloped edge (`.sh-stall`), as a picture.
       drawn(`sh-stall:${W}:${L.bg}`, () => {
@@ -306,7 +306,7 @@ export function openShopNative(c: ShopCtx) {
       const st = w.state();
       if (st === 'own') without = false;
       const [rc, r2] = RAR[w.rar];
-      const starK = await drawn('sh-star', () => star(), 24, 24);
+      const starK = await lightStarK(24);
       const lockK = await iconArt('lock', 18, L.muted);
       const wide = !!w.big;
       // A character part: the user's whole character wearing it (still); other pieces where they live (room, row).

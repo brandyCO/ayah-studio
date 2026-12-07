@@ -5,7 +5,7 @@ import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import '../../ui/course.css';
 import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
-import { Taps, alpha, drawn, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look } from './base';
+import { Taps, alpha, drawn, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
 import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
 import { whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
@@ -66,7 +66,7 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
     tail === 'streak' ? drawn(`lp-fl:${flameTier(sk.days, sk.litToday)}`, () => flame(flameTier(sk.days, sk.litToday), 20, true), 20, 20) : Promise.resolve(''),
     tail === 'bell' ? iconArt('bell', 22, n ? L.text : alpha(L.text, 0.7)) : Promise.resolve('')]);
   void capW; void pt; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
-  const starK = ltC ? await drawn('lt-star:20', () => { const e = star(); e.style.width = e.style.height = '20px'; return e; }, 20, 20) : '';
+  const starK = ltC ? await lightStarK(20) : '';
   return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', bg: flat(L) },
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
       // Duolingo's flag: the course's icon alone (its name is on the unit card and in the picker), so the counters fit

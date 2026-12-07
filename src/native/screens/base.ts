@@ -3,12 +3,13 @@
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
 import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
-import { Ui as NUi, art, artOf, colN, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, hasArt, colN, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { kitHidden, kitShown } from '../kitTop';
 import { dir } from '../../i18n';
+import { persona } from '../../data/persona';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';
 import { tok, cssBox, cssText, cssWH as sizeOf } from '../tokens';
@@ -67,6 +68,8 @@ export function svgArt(key: string, inner: string, w: number, h: number, color: 
   s.innerHTML = inner;
   return remember(k, art(k, s, w, h, css(color)).catch(() => ''));
 }
+/** The Light star, one drawing everywhere (Ranks, Goals, the path, the shop, chips): never a clipped copy. */
+export const lightStarK = (size: number) => import('../../ui/lanternArt').then((m) => svgArt(`lstar${size}`, m.LIGHT_STAR, size, size, '#ffffc83d'));
 /** A picture file of the app (flags, app icons) as art, sent once. */
 export function imageArt(url: string, w: number, h: number): Promise<string> {
   const key = `im:${url}:${w}x${h}`;
@@ -77,48 +80,58 @@ export function imageArt(url: string, w: number, h: number): Promise<string> {
 }
 /** A drawing the app makes as an element of its own (a chest, a flame, a badge) as art: laid out out of sight, pictured
  *  once by its key. Never the screen's page: the element is made here for the picture. */
-export function drawn(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+  // The personality changes how the user's own character looks at rest, so every picture is keyed by it too.
+  const key = `${key0}~${persona()}`;
   if (made.has(key)) return made.get(key)!;
-  return remember(key, (async () => {
+  // Never holding a screen (Marwan 2026-12-07: "every screen instant, like Duolingo"): the key is the answer at once
+  // (its box keeps its size, the phone draws the picture the moment it arrives, or from what it kept since the last
+  // start), and the picture is taken in the background, two at a time.
+  const now = Promise.resolve(key);
+  made.set(key, now);
+  if (hasArt(key)) return now;
+  const el = make() as HTMLElement;
+  drawQ.push(async () => {
     const host = document.createElement('div');
     host.style.cssText = `position:fixed;left:-${w + 4000}px;top:0;width:${w}px;height:${h}px;pointer-events:none;contain:strict`;
-    const el = make() as HTMLElement;
     const box = document.createElement('div');
     box.style.cssText = `width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center`;
     box.append(el);
     host.append(box);
     document.body.append(host);
+    let got = '';
     try {
       // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
       await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
       await new Promise((r) => { const tm = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(tm); r(0); })); });
-      return await artOf(key, box);
-    } catch { return ''; } finally { host.remove(); }
-  })());
-}
-/** `drawn`, but never holding the screen back: '' at once while it is drawn, then every screen paints again with it
- *  (Marwan 2026-12-05: screens blank for a second or two while their pictures were drawn). */
-const ready = new Map<string, string>();
-let artSoon = 0;
-export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
-  const k0 = ready.get(key);
-  if (k0) return Promise.resolve(k0);
-  void drawn(key, make, w, h).then((k) => {
-    if (!k || ready.has(key)) return;
-    ready.set(key, k);
-    if (ready.size > 400) ready.delete(ready.keys().next().value as string);
-    clearTimeout(artSoon);
-    artSoon = window.setTimeout(() => window.dispatchEvent(new Event('kit-art')), 60);
+      got = await Promise.race([artOf(key, box), new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
+    } catch { got = ''; } finally { host.remove(); }
+    if (!got) made.delete(key); // asked again on the next paint
   });
-  return Promise.resolve('');
+  pumpDraws();
+  return now;
 }
-// A picture that never comes (a decode or the phone's answer lost) must never hold a whole screen back: after 5 s the
-// screen is laid out without it, and the next paint asks again.
+const drawQ: (() => Promise<void>)[] = [];
+let drawing = 0;
+function pumpDraws() {
+  while (drawing < 2 && drawQ.length) {
+    drawing++;
+    const job = drawQ.shift()!;
+    void job().finally(() => { drawing--; pumpDraws(); });
+  }
+}
+/** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
+export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
+  return drawn(key, make, w, h);
+}
+// A picture made in the background: its key is the answer at once (the phone draws it the moment it arrives), and one
+// that never came is asked again on the next paint.
 function remember(key: string, p0: Promise<string>) {
-  const p = Promise.race([p0, new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
-  made.set(key, p);
-  void p.then((k) => { if (!k) made.delete(key); });
-  return p;
+  const now = Promise.resolve(key);
+  made.set(key, now);
+  if (hasArt(key)) return now;
+  void Promise.race([p0, new Promise<string>((r) => setTimeout(() => r(''), 5000))]).then((k) => { if (!k) made.delete(key); });
+  return now;
 }
 export const css = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
 

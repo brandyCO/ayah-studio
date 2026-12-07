@@ -10,6 +10,8 @@ import android.graphics.Shader;
 import android.graphics.drawable.ShapeDrawable;
 import android.graphics.drawable.shapes.RectShape;
 import android.os.Handler;
+import android.util.Base64;
+import android.graphics.BitmapFactory;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -70,6 +72,96 @@ public class NativeUiPlugin extends Plugin {
 
     @Override public void load() { self = this; }
 
+    /** Settings → Appearance: "dark" (new installs), "light" or "system"; read back with no mode. */
+    @PluginMethod public void appearance(PluginCall call) {
+        android.content.SharedPreferences p = getContext().getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE);
+        String m = call.getString("mode");
+        if (m != null && (m.equals("dark") || m.equals("light") || m.equals("system")) && !m.equals(p.getString("mode", null))) {
+            p.edit().putString("mode", m).apply();
+            main.post(() -> AppActivity.applyAppearance(getContext()));
+        }
+        JSObject r = new JSObject(); r.put("mode", p.getString("mode", "system")); call.resolve(r);
+    }
+
+    // ---- Art kept on the phone across starts (Marwan 2026-12-07: "how does Duolingo make everything fast?"): every
+    // picture a screen drew is written once to files/kitart under a hash of its key; on the next start the page is
+    // told which keys are kept (never drawing them again) and each is decoded the first time a screen shows it. The
+    // page's salt (build, language, theme, screen density) changing empties it, so no stale picture is ever shown.
+    static final Map<String, java.io.File> kept = new ConcurrentHashMap<>();
+    private static final java.util.Set<String> loading = java.util.Collections.newSetFromMap(new ConcurrentHashMap<>());
+    private static final java.util.concurrent.ExecutorService artIo = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static volatile java.io.File artDir; private static volatile boolean artOn;
+    private static String hash(String k) {
+        try { byte[] d = java.security.MessageDigest.getInstance("SHA-1").digest(k.getBytes("UTF-8")); StringBuilder b = new StringBuilder(); for (byte x : d) b.append(String.format("%02x", x)); return b.toString(); }
+        catch (Exception e) { return Integer.toHexString(k.hashCode()); }
+    }
+    @PluginMethod public void artKept(PluginCall call) {
+        final String salt = call.getString("salt", "");
+        final java.io.File dir = new java.io.File(getContext().getFilesDir(), "kitart");
+        artIo.execute(() -> {
+            JSArrayCompat out = new JSArrayCompat();
+            try {
+                dir.mkdirs();
+                java.io.File idx = new java.io.File(dir, "index.txt");
+                java.util.List<String[]> rows = new java.util.ArrayList<>();
+                boolean same = false;
+                if (idx.exists()) {
+                    try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(idx), "UTF-8"))) {
+                        String first = r.readLine(); same = salt.equals(first);
+                        String ln; while (same && (ln = r.readLine()) != null) { int t = ln.indexOf('\t'); if (t > 0) rows.add(new String[] { ln.substring(0, t), ln.substring(t + 1) }); }
+                    }
+                }
+                java.util.Map<String, String> byHash = new java.util.LinkedHashMap<>();
+                for (String[] row : rows) { java.io.File f = new java.io.File(dir, row[0] + ".png"); if (f.exists()) byHash.put(row[0], row[1]); }
+                java.io.File[] files = dir.listFiles();
+                if (!same && files != null) for (java.io.File f : files) f.delete();
+                else if (files != null) {
+                    // Kept to ~1200 pictures: the ones not used for longest go first.
+                    java.util.List<java.io.File> pngs = new java.util.ArrayList<>();
+                    for (java.io.File f : files) if (f.getName().endsWith(".png")) { if (!byHash.containsKey(f.getName().replace(".png", ""))) f.delete(); else pngs.add(f); }
+                    if (pngs.size() > 1200) {
+                        java.util.Collections.sort(pngs, (a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+                        for (int i = 0; i < pngs.size() - 900; i++) { byHash.remove(pngs.get(i).getName().replace(".png", "")); pngs.get(i).delete(); }
+                    }
+                }
+                try (java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(idx), "UTF-8")) {
+                    w.write(salt); w.write('\n');
+                    for (Map.Entry<String, String> e : byHash.entrySet()) { w.write(e.getKey()); w.write('\t'); w.write(e.getValue()); w.write('\n'); }
+                }
+                kept.clear();
+                for (Map.Entry<String, String> e : byHash.entrySet()) { kept.put(e.getValue(), new java.io.File(dir, e.getKey() + ".png")); out.put(e.getValue()); }
+                artDir = dir; artOn = true;
+            } catch (Throwable e) { artOn = false; }
+            JSObject res = new JSObject(); res.put("keys", out.arr); call.resolve(res);
+        });
+    }
+    /** A tiny JSONArray holder (JSArray's constructor can throw). */
+    private static final class JSArrayCompat { final JSONArray arr = new JSONArray(); void put(String s) { arr.put(s); } }
+    private static void keep(String key, String png) {
+        if (!artOn || artDir == null || kept.containsKey(key)) return;
+        artIo.execute(() -> {
+            try {
+                String hx = hash(key);
+                java.io.File f = new java.io.File(artDir, hx + ".png");
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(Base64.decode(png, Base64.DEFAULT)); }
+                try (java.io.Writer w = new java.io.OutputStreamWriter(new java.io.FileOutputStream(new java.io.File(artDir, "index.txt"), true), "UTF-8")) {
+                    w.write(hx); w.write('\t'); w.write(key.replace('\n', ' ')); w.write('\n');
+                }
+                kept.put(key, f);
+            } catch (Throwable ignored) { /* the picture is still in memory */ }
+        });
+    }
+    /** A kept picture a screen wants that is not in memory yet: decoded off the main thread, then drawn. */
+    static void wantKept(String key) {
+        java.io.File f = kept.get(key);
+        if (f == null || !loading.add(key)) return;
+        artIo.execute(() -> {
+            try { Bitmap b = BitmapFactory.decodeFile(f.getPath()); if (b != null) { arts.put(key, b); f.setLastModified(System.currentTimeMillis()); NativeUiPlugin s = self; if (s != null) s.refresh(); } else kept.remove(key); }
+            catch (Throwable ignored) { kept.remove(key); }
+            finally { loading.remove(key); }
+        });
+    }
+
     /** How far the shown scrolling surface is scrolled (px), or -1 when none is. */
     int scrolled() {
         for (Surf s : surfs.values()) if (s.scroll && s.doc && s.sv != null && s.root.getParent() != null && s.root.getVisibility() == View.VISIBLE) return s.sv.getScrollY();
@@ -92,7 +184,7 @@ public class NativeUiPlugin extends Plugin {
         if (key == null || png == null) { call.reject("no art"); return; }
         new Thread(() -> {
             // Never left unanswered (an OutOfMemoryError is not an Exception): a screen waits for this answer.
-            try { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); }
+            try { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); keep(key, png); }
             catch (Throwable e) { call.reject("art " + e); }
         }).start();
     }

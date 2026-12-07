@@ -3,6 +3,7 @@
 // tap calls the same setters the web screen did; nothing is read from a web page.
 import { colN, row, type N } from '../nativeUi';
 import { cssBox, cssText } from '../tokens';
+import { Ui as NUi } from '../nativeUi';
 import { backBar, meCard, Taps, alpha, card, chip, iconArt, iconBtn, img, surface, tx, type Built, type Look } from './base';
 import { t, lang, locale, setLang, type Key } from '../../i18n';
 import { LANGS } from '../../i18n/langs';
@@ -29,6 +30,8 @@ import { favouriteIds } from '../../data/reciterDownload';
 import { reciterById, reciterCredit } from '../../data/reciters';
 import { MUSHAF_MB, allowMushafDownload, mushafProgress } from '../../data/mushafDownload';
 import { PAGE_COUNT, lateFont } from '../../data/mushaf';
+let appMode: 'dark' | 'light' | 'system' = 'system';
+void Promise.resolve().then(() => NUi.appearance?.({}).then((r) => { if (r.mode === 'dark' || r.mode === 'light' || r.mode === 'system') appMode = r.mode; }).catch(() => {}));
 
 type Page = 'reading' | 'prayer' | 'notes' | 'quran' | 'app';
 const PAGES: readonly Page[] = ['reading', 'prayer', 'notes', 'quran', 'app'];
@@ -220,6 +223,11 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     await item('acc', 'user', acc ? t('acc.synced', { name: acc.name }) : t('acc.signInToSync'), later(() => import('../../ui/account').then((m) => m.openAccount()))),
     await item('theme', 'colours', t('theme.menu'), later(() => import('../../ui/themePicker').then((m) => m.openThemePicker()))),
     await item('lang', 'voice', t('menu.language', { name: langName }), set(() => { view = 'lang'; })),
+    label(t('ap.title')),
+    chips(...(['dark', 'light', 'system'] as const).map((m) => chip(L, t(`ap.${m}` as Key), later(async () => {
+      // The whole app changes with it (the phone's night mode is what the page sees as its colour scheme).
+      haptic(6); appMode = m; await NUi.appearance?.({ mode: m }).catch(() => null);
+    }), appMode === m))),
     await item('snd', soundsOn() ? 'bell' : 'bellOff', t(soundsOn() ? 'set.soundsOn' : 'set.soundsOff'), set(() => setSoundsOn(!soundsOn())), soundsOn()),
     await item('easy', 'book', t(easyOn() ? 'set.easyOn' : 'set.easyOff'), set(() => setEasy(!easyOn())), easyOn()),
     await item('usage', 'target', t(usageOn() ? 'set.usageOn' : 'set.usageOff'), set(() => setUsageOn(!usageOn())), usageOn()),

@@ -23,14 +23,21 @@ const act = (label: string, tap: string, bg: string, fg: string, z = 14, p: [num
   colN({ p, r: 99, fit: true, tap, label, al: 'c', jc: 'c', minH: 36, bg, edge: [3, mix('#ff000000', bg, 0.35)], ...o }, tx(label, z, fg, { wt: 900, ln: 1 }));
 const STAR = '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>';
 
+// What the screen needs before its first paint, kept for every later open and loaded ahead while the app rests
+// (Marwan 2026-12-07: a black screen showed before Notifications opened).
+let wordsK: Awaited<ReturnType<typeof loadWords>> | null = null;
+let claimsK: typeof import('../../ui/claimAll') | null = null;
+let readyP: Promise<void> | null = null;
+export const warmNotifs = () => (readyP ??= Promise.all([loadWords(), import('../../ui/claimAll')]).then(([w, c]) => { wordsK = w; claimsK = c; }).catch(() => { readyP = null; }));
+
 export function mount(root: HTMLElement): () => void {
   collectNotifs(true);
   let tab: Tab = (() => { try { return (sessionStorage.getItem('notifTab') as Tab) || 'all'; } catch { return 'all'; } })();
   if (tab !== 'all' && !GROUPS.includes(tab)) tab = 'all';
   const fresh = new Set(visibleNotifs().filter((e) => !e.r).map((e) => e.k));
   let waiting = new Set<string>();
-  let words: Awaited<ReturnType<typeof loadWords>> | null = null;
-  let claims: typeof import('../../ui/claimAll') | null = null;
+  let words = wordsK;
+  let claims = claimsK;
   let selecting = false, busy = false;
   const picked = new Set<string>();
   let undo: { gone: NEntry[]; until: number } | null = null;
@@ -84,7 +91,7 @@ export function mount(root: HTMLElement): () => void {
   };
 
   const build = async (tp: Taps, L: Look): Promise<Built> => {
-    if (!words || !claims) return { body: colN({ p: [40, 16, 40, 16] }) };
+    if (!words || !claims) return { body: colN({ p: [40, 16, 40, 16] }), bg: L.bg };
     const W = words;
     const [backK, closeK, checkK, gearK, starK] = await Promise.all([iconArt('back', 24, L.text), iconArt('close', 24, L.text), iconArt('check', 24, L.text),
       iconArt('gear', 24, L.text), svgArt('lstar16', LIGHT_STAR, 16, 16, '#ffffc83d')]);
@@ -285,7 +292,8 @@ export function mount(root: HTMLElement): () => void {
 
   const scr = surface('notifications', root, build, ['theme-changed', 'my-look']);
   void (async () => {
-    [words, claims] = await Promise.all([loadWords(), import('../../ui/claimAll')]);
+    if (!words || !claims) { await warmNotifs(); words = wordsK; claims = claimsK; scr.paint(); }
+    // Which rows hold a chest still to open: the rows show at once, their chests a moment later.
     waiting = await waitingKeys(visibleNotifs());
     scr.paint();
   })();

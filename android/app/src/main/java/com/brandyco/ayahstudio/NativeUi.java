@@ -475,6 +475,7 @@ public final class NativeUi {
                 }
             } else if (n.t == 'i' && n.img != null) {
                 Bitmap bm = NativeUiPlugin.arts.get(n.img);
+                if (bm == null) NativeUiPlugin.wantKept(n.img);
                 if (bm != null) { paint.setShader(null); paint.setAlpha(Math.round(255 * a)); rf.set(x, y, x + b.w, y + b.h); paint.setFilterBitmap(true); c.drawBitmap(bm, null, rf, paint); paint.setAlpha(255); }
             }
             c.restoreToCount(sc0);

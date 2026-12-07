@@ -9,7 +9,7 @@ import type { Gesture } from '../ui/feelings';
 import { BendyStage, FEELS, type BendyInfo, type Cmd } from '../ui/bendyStage';
 import type { Want } from '../ui/bendy';
 import { myFigureCode, sparkle, type Actor } from '../ui/actor';
-import { persona, type Persona } from '../data/persona';
+import { persona, REST_FACE, type Persona } from '../data/persona';
 import { reduced } from '../ui/juice';
 import { h } from '../ui/dom';
 import type { Pose } from '../ui/folkDraw';
@@ -122,6 +122,8 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   const el = h('span', { class: `fg-actor fg-native ${cls}`, 'aria-hidden': 'true' }, ph);
   const mine = code === myFigureCode();
   const who: Persona = mine ? persona() : 'calm';
+  // At rest the user's own character wears its personality's face (the rest pieces are drawn with it).
+  const rest = mine ? REST_FACE[who] : '';
   const bold = BOLD.test(cls);
   const info = bendyData(f) as BendyInfo;
   const R = info.rig;
@@ -129,8 +131,8 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   /** Resolved once the place has a size, so every picture is drawn at the right pixel size. */
   let sized!: () => void;
   const hasSize = new Promise<void>((r) => { sized = r; });
-  const want = (pose: Pose, face: string, which: string) => once(`${scope}|${pose}|${face}|${which}`, () =>
-    build({ t: 'pieces', code, pose, face, want: which, px }).then((r) => {
+  const want = (pose: Pose, face: string, which: string) => once(`${scope}|${rest}|${pose}|${face}|${which}`, () =>
+    build({ t: 'pieces', code, pose, face: face || rest, want: which, px }).then((r) => {
       const list: { key: string; part: unknown }[] = [];
       for (const [w, v] of Object.entries(r.pieces ?? {}) as [string, NPiece][])
         list.push({ key: w === 'h' || w === 'e' || w === 'o' ? `${w}|${face}` : `${w}|${pose}`, part: v.p });

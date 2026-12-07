@@ -236,6 +236,7 @@ export function mount(root: HTMLElement): () => void {
   void import('../../quiet').then((q) => q.whenQuiet(() => {
     void import('./room').then((m) => m.warmRoom(look()));
     void import('./mePages').then((m) => m.warmWardrobe(look()));
+    void import('./notifications').then((m) => m.warmNotifs());
   }, 1500, 8000));
   // Ranks learned who this player is (its league came in): ask again, so the page fills with the real profile.
   const onRank = () => { if (account() && !row0?.pid) void load(); };

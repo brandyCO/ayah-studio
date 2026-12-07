@@ -315,6 +315,8 @@ type Laid = { laid: Record<string, [number, number, number, number]>; h: number 
 interface Plugin {
   font(o: { name: string; data: string }): Promise<void>;
   art(o: { key: string; png: string; w: number; h: number }): Promise<void>;
+  artKept?(o: { salt: string }): Promise<{ keys: string[] }>;
+  appearance?(o: { mode?: string }): Promise<{ mode: string }>;
   show(o: Surface & { dpr: number; rtl: boolean }): Promise<Laid>;
   /** The same surface with a new tree: its scroll place and what is pressed are kept. */
   /** The same surface with a new tree: its scroll place and what is pressed are kept; `slide` 1 / -1: the new body comes
@@ -388,6 +390,7 @@ let fontP: Promise<void> | null = null;
  *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), Amiri Quran for dhikr (`f: 'a'`, the web's .tb-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
   return fontP ??= (async () => {
+    await keptArt();
     // The page's own Arabic interface face too: line heights the screens read from CSS ('normal' = the font's) are
     // only right once it is in, so what was measured before is measured again (tokens.ts)
     if (dir() === 'rtl') await Promise.all(['400 16px ArabicUI', '700 16px ArabicUI'].map((f) => document.fonts.load(f, 'ب'))).then(() => resetTokens()).catch(() => {});
@@ -402,6 +405,20 @@ function b64(u: Uint8Array): string {
   let s = '';
   for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
   return btoa(s);
+}
+/** The pictures the phone kept from earlier starts (Android: files/kitart), so no screen draws them again. The salt
+ *  names what the pictures depend on beyond their keys; when it differs the phone forgets them all. */
+let keptP: Promise<void> | null = null;
+export function keptArt(): Promise<void> {
+  return keptP ??= (async () => {
+    const u = ui() as Plugin;
+    if (!u.artKept) return;
+    const de = document.documentElement;
+    const salt = [typeof __BUILD__ === 'string' ? __BUILD__ : '', de.lang, de.dir, de.getAttribute('data-theme') ?? '', de.className.includes('dark') ? 'd' : '',
+      matchMedia('(prefers-color-scheme: dark)').matches ? 'D' : 'L', dpr()].join('|');
+    const r = await Promise.race([u.artKept({ salt }).catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), 1500))]);
+    for (const k of r?.keys ?? []) sent.add(k);
+  })();
 }
 /** A drawing as art: its picture at the phone's pixels (an <svg> as it stands, colours from the page; an <img>). */
 export async function art(key: string, el: Element, w: number, h: number, color?: string): Promise<string> {

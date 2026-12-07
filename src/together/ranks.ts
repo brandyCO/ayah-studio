@@ -190,6 +190,9 @@ let kept: Record<string, unknown> | null = null;
 let keptTimes: Record<string, number> = {};
 const keptAll = () => {
   if (kept) return kept;
+  // Not memoised before the account is known (a cold start reads it a moment later): an empty copy remembered then
+  // made Ranks wait for the network on every start (Marwan 2026-12-07, "3 seconds of skeleton every build").
+  if (!account()?.id) { keptTimes = {}; return {}; }
   try {
     const v = JSON.parse(localStorage.getItem(STORE) ?? 'null');
     // A cleared copy (`v: null`, written after an account change) counts as empty: `typeof null` is 'object'.

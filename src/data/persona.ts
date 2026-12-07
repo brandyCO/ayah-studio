@@ -17,3 +17,12 @@ export function persona(): Persona {
 export function setPersona(p: Persona) {
   try { localStorage.setItem(KEY, p); } catch { /* private mode: this session only */ }
 }
+
+/** The face each personality wears at rest, so the choice shows on the character everywhere, still or moving
+ *  (Marwan 2026-12-07: "it didn't show on the character in the room, the path…"). Calm keeps the default smile. */
+export const REST_FACE: Record<Persona, string> = { calm: '', cheerful: 'happy', thoughtful: 'think', playful: 'wink' };
+/** The rest face for the user's own figure code ('' for anyone else). */
+export function restFaceFor(code: string | null | undefined): string {
+  if (!code) return '';
+  try { return localStorage.getItem('rankFigure') === code ? REST_FACE[persona()] : ''; } catch { return ''; }
+}

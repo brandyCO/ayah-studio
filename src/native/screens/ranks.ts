@@ -7,7 +7,7 @@ import { colN, row, safe, txt, type N } from '../nativeUi';
 import '../../ui/ranks.css';
 import { nativeSheet } from '../kit';
 import { cssBox, cssText, tok } from '../tokens';
-import { avDrawn, avImg, meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look } from './base';
+import { avDrawn, avImg, meCard, topBar, Taps, alpha, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, tx, type Built, type Look, lightStarK } from './base';
 import {
   LEAGUE, METRICS, POINTS, createChallenge, boardGoal, boardRanks, createBoard, joinBoard, leaveBoard, myBoards, rankHall, setBoardGoal, cancelChallenge, answerChallenge, claimChallenge, myChallenges, myFriends, newestNews, rankGlobal, rankLeague, rankMoments,
   peekKept, rankStatus, refreshCached, scheduleLeagueNote, takeRankMoments, weekEnds, tierOf, type Challenge, type League, type Metric, type Row, type Status,
@@ -79,7 +79,7 @@ export function mount(root: HTMLElement): () => void {
     // The page's `.topbar` (title, the ⓘ as `.rk-info-btn`, News, the bell) and, signed in, the tabs under it.
     const ib = cssBox('button.rk-info-btn'), it = cssText('button.rk-info-btn');
     const info = colN({ ...ib, w: 32, h: 32, r: 16, al: 'c', jc: 'c', tap: tp.on(openHow), label: rt('rk.info') }, tx('i', it.z ?? 15, it.c ?? VIOLET, { wt: 900 }));
-    const starK = await import('../../ui/lightChip').then((m) => drawn('lt:star16', () => m.star() as unknown as HTMLElement, 16, 16));
+    const starK = await lightStarK(16);
     const { lightLeft } = await import('../../data/shop');
     // `.chip.rk-shop-btn`: the chip's own look (card, line, edge) with the star and the Light left in the accent.
     const cb = cssBox('chip');
@@ -172,7 +172,10 @@ export function mount(root: HTMLElement): () => void {
   /** `.du-badge` (challenges.ts `duelBadge`): the swords and "Weekly rival", or the rival's disc and "VS name · me–them". */
   async function duelBadgeN(tp: Taps): Promise<N | null> {
     const [{ myDuel }, { clt: c }] = await Promise.all([import('../../together/ranks'), import('../../i18n/challenges')]);
-    const st = await Promise.race([myDuel().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 1500))]);
+    // What the phone kept, at once; the server's answer repaints behind (this used to hold the league up to 1.5 s).
+    const kept = peekKept<Awaited<ReturnType<typeof myDuel>>>('duel');
+    const st = kept ?? null;
+    if (!duelAsked) { duelAsked = true; void myDuel().then((v) => { if (JSON.stringify(v) !== JSON.stringify(kept)) scr.paint(); }).catch(() => {}); }
     const d = st?.duel;
     const ready = !!st?.last;
     const box = { fit: true, gap: 6, al: 'c' as const, p: [3, 12, 3, 3] as [number, number, number, number], r: 99, bg: '#47000000',
@@ -529,7 +532,7 @@ export function mount(root: HTMLElement): () => void {
     }));
   }
 
-  let loading = false, played = false, again = false, warmed = false;
+  let loading = false, played = false, again = false, warmed = false, duelAsked = false;
   let offline = false;
   // Each list kept as it was last seen (this week / all time per measure), shown at once when switching back
   // (Marwan 2026-12-05: "1.5 to 2 seconds for a tab inside the main tab").
@@ -585,6 +588,15 @@ export function mount(root: HTMLElement): () => void {
     await playRankMoments(m, { s, players: lg.players });
   }
 
+  // The last league, status and lists this phone kept, on screen in the first frame (cold start too); the server's
+  // answers replace them behind (Marwan 2026-12-07: Ranks showed a skeleton for ~3 s on every open).
+  const seed = () => {
+    status ??= peekKept<Status>('status'); league ??= peekKept<League>('league');
+    chs ??= peekKept<Challenge[]>('challenges'); friends ??= peekKept<NonNullable<typeof friends>>('friends');
+    const g = peekKept<Row[]>(`global:${metric === 'all' && allTime}:${metric}`); if (Array.isArray(g)) { gKept.set(gKey(), g); global ??= g; }
+  };
+  seed();
+  void Promise.all([import('../../ui/challenges'), import('../../i18n/challenges')]).then(([m, c]) => { cl ??= m; clt ??= c.clt; if (view === 'friends') scr.paint(); });
   const scr = surface('ranks', root, build, ['theme-changed', 'notifs-changed', 'my-look'], (fid, v) => { if (fid === 'f:code') joinCode = v.trim().toLowerCase().slice(0, 8); });
   void (async () => { await load(false); void load(true); })();
   // While on screen: a quiet look every 12 s; only a change repaints.
@@ -595,7 +607,7 @@ export function mount(root: HTMLElement): () => void {
   const onCache = () => void load(false);
   addEventListener('rank-cache', onCache);
   let who = account()?.id ?? null;
-  const off = onAccount((a) => { if ((a?.id ?? null) === who) return; who = a?.id ?? null; status = league = null; global = chs = null; friends = null; void load(true); });
+  const off = onAccount((a) => { if ((a?.id ?? null) === who) return; who = a?.id ?? null; status = league = null; global = chs = null; friends = null; seed(); scr.paint(); void load(true); });
   setTimeout(() => void import('../../together/ranks').then((m) => m.friendMoments()), 2200);
   return () => { clearInterval(poll); removeEventListener('rank-cache', onCache); off(); scr.gone(); };
 }

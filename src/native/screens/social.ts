@@ -4,7 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { overlay } from './overlay';
-import { alpha, avDrawn, avImg, chip, drawn, iconArt, imageArt, img, mix, tx, type Look, type Taps } from './base';
+import { alpha, avDrawn, avImg, chip, drawn, iconArt, imageArt, img, mix, tx, type Look, type Taps, lightStarK } from './base';
 import { dir, t, locale } from '../../i18n';
 import { ft, type FriendKey } from '../../i18n/friends';
 import { rt } from '../../i18n/ranks';
@@ -160,7 +160,7 @@ export function giftSheetNative(pid: string, name: string) {
       let busy = 0;
       const s = nativeSheet(async (tp, L, close) => {
         const left = gd.wallet();
-        const [starK, giftK, bagK] = await Promise.all([drawn('sh-star', () => lc.star(), 24, 24), iconArt('gift', 24, L.accent), iconArt('bag', 18, L.text)]);
+        const [starK, giftK, bagK] = await Promise.all([lightStarK(24), iconArt('gift', 24, L.accent), iconArt('bag', 18, L.text)]);
         const amt = (n: number) => {
           const short = left < n;
           return colN({ grow: 1, al: 'c', gap: 6, p: [12, 4, 12, 4], r: 18, bg: L.card, bd: [1.5, L.line], edge: [3, L.line], op: short || busy === n ? 0.45 : 1, k: `g${n}`,

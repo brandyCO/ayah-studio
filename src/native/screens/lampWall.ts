@@ -5,7 +5,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { overlay } from './overlay';
-import { alpha, drawn, iconArt, img, mix, svgArt, tx, type Taps } from './base';
+import { alpha, drawn, iconArt, img, mix, svgArt, tx, type Taps, lightStarK } from './base';
 import { account } from '../../cloud/auth';
 import { wallet } from '../../data/garden';
 import { keptWall, lampWall, lightLamp, LAMP_SIZES, removeLamp, reportLamp, sayAmeen, type Lamp, type Wall } from '../../together/lampWall';
@@ -139,7 +139,7 @@ export function openLampWallNative(o: { onChange?: () => void } = {}) {
     let he = true, dua = 0, size: number = LAMP_SIZES[1], showMe = false, name = '', first = true, busy = false;
     const form = overlay('lampform', async (tp, L, close) => {
       const g = he ? 0 : 1, left = wallet(), nm = name.trim();
-      const [starK, lampsK] = await Promise.all([drawn('sh-star', () => star(), 24, 24), Promise.all(LAMP_SIZES.map((n) => lampArt(sizeOf(n), 0)))]);
+      const [starK, lampsK] = await Promise.all([lightStarK(24), Promise.all(LAMP_SIZES.map((n) => lampArt(sizeOf(n), 0)))]);
       const pick = (on: boolean, label: string, fn: () => void, k?: string) => row({ p: [8, 16, 8, 16], r: 99, fit: true, k, bg: on ? L.accent : L.soft, bd: [1.5, on ? L.accent : L.line],
         tap: tp.on(() => { fn(); haptic(4); form.paint(); }), label }, tx(label, 14, on ? L.ink : L.text, { wt: 800 }));
       const lab = (s: string) => tx(s, 13, L.muted, { wt: 900 });
