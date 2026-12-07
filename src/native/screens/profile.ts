@@ -139,6 +139,13 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
     for (let i = 0; i < st.length; i += 3) rows.push(row({ k: `sr${i}`, gap: 8 }, ...st.slice(i, i + 3), ...Array.from({ length: Math.max(0, 3 - st.slice(i, i + 3).length) }, (_, j) => colN({ k: `sp${j}`, grow: 1 }))));
     out.push(box({ k: 'stats', gap: 8 }, ...rows));
   }
+  // —— yours without a character yet: the way to make one (its room comes with it) ——
+  if (o.mine && !fig && !p.private) {
+    out.push(box({ k: 'make', p: [14, 14, 14, 14] }, h3(mpt('mp.roomMake')),
+      colN({ ...cssBox('primary brand-btn'), fit: false, minH: 48, p: [12, 16, 12, 16], r: 16, al: 'c', jc: 'c', label: mpt('mp.roomMake'),
+        tap: tp.on(() => { haptic(8); void import('../../ui/figureBuilder').then((m) => m.openBuilder({ figure: null, wins: 0 }, () => o.change({ ...p }))); }) },
+      tx(mpt('mp.roomMake'), 16, '#ffffffff', { wt: 900, ta: 'c' }))));
+  }
   // —— the room: their room as a picture, their character in front of it ——
   if (!p.private && fig && !o.guest) {
     const room = await import('../../ui/room');
@@ -212,8 +219,10 @@ export function mount(root: HTMLElement): () => void {
     const buttons = row({ gap: 8, fit: true },
       darkBtn(bellK, tp.on(() => { location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n),
       darkBtn(gearK, tp.on(() => { location.hash = '#/me/settings'; }), t('me.settings')));
-    const guest = !account() || !row0?.pid;
-    const p: Profile = !guest && prof ? prof : guestProfile(row0);
+    // Signed in = the full page, even before Ranks knows the player (a new account just synced): the same page as
+    // your own profile from Ranks, never the cut-down guest one (Marwan 2026-12-07).
+    const guest = !account();
+    const p: Profile = !guest && prof ? prof : guestProfile(row0, guest ? null : account()?.name ?? null);
     const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load() });
     // Doors: the wardrobe, stats & badges, the library.
     const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: '#6b0a0618', bd: [1, '#14ffffff'], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },
@@ -223,16 +232,19 @@ export function mount(root: HTMLElement): () => void {
   };
   const scr = surface('me', root, build, ['journey-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'my-look', 'room-look', 'garden-changed']);
   void load();
+  // Ranks learned who this player is (its league came in): ask again, so the page fills with the real profile.
+  const onRank = () => { if (account() && !row0?.pid) void load(); };
+  window.addEventListener('rank-cache', onRank);
   const onAcc = () => void load();
   window.addEventListener('account-changed', onAcc);
   import('../../cloud/auth').then((m) => { off = m.onAccount(onAcc); }).catch(() => {});
   let off: (() => void) | null = null;
-  return () => { off?.(); window.removeEventListener('account-changed', onAcc); scr.gone(); };
+  return () => { off?.(); window.removeEventListener('account-changed', onAcc); window.removeEventListener('rank-cache', onRank); scr.gone(); };
 }
-function guestProfile(r: Row | null): Profile {
+function guestProfile(r: Row | null, acct: string | null = null): Profile {
   const all = stats('all');
   const got = badgeStates().filter((b) => b.earned).sort((a, b) => b.def.step - a.def.step);
-  return { name: r?.name ?? ft('fr.you2'), me: true, pid: r?.pid ?? 'guest', xp: myXp(), avatar: r?.avatar ?? 0, frame: r?.frame ?? 0, figure: myFigureCode(), flag: myFlag() || null,
+  return { name: r?.name ?? (acct ? acct.split(' ')[0] : null) ?? ft('fr.you2'), me: true, pid: r?.pid ?? 'guest', xp: myXp(), avatar: r?.avatar ?? 0, frame: r?.frame ?? 0, figure: myFigureCode(), flag: myFlag() || null,
     relation: 'me', show: 63, bestTier: 0, streak: streak().days, pages: stats('week').pages, listen: Math.floor(all.listen / 60),
     follow: { on: false, back: false, followers: 0, following: 0 }, badges: { top: got.slice(0, 8).map((b) => b.def.id), n: got.length } } as Profile;
 }
@@ -241,6 +253,8 @@ function guestProfile(r: Row | null): Profile {
 let openPage: (() => void) | null = null;
 /** A player's profile as its own surface over the screen; back (‹ or the phone's) closes it. */
 export function openNativeProfile(r: Row, onChange: () => void = () => {}) {
+  // Your own row opens your own page, the Me tab: one profile, never a second, shorter copy (Marwan 2026-12-07).
+  if (r.me) { location.hash = '#/me'; return; }
   if (!r.pid) return;
   openPage?.();
   const pid = r.pid;
