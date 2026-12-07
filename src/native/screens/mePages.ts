@@ -1,7 +1,7 @@
 // Me's own pages built by the phone (docs/native.md): #/me/streak (the streak card, the numbers, the next fire day, a
 // month of lit days) and #/me/level (the level, XP to the next, what the next levels unlock). From the journey and XP.
 import { colN, row, type N } from '../nativeUi';
-import { Taps, meCard, alpha, bar, card, chip, drawn, iconArt, imageArt, iconBtn, img, look, mix, surface, tx, type Built, type Look } from './base';
+import { Taps, meCard, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, iconBtn, img, look, mix, surface, tx, type Built, type Look } from './base';
 import { tok, cssBox } from '../tokens';
 import { streakCard, skyNow } from './goals';
 import { addDays, dayStates, streak } from '../../data/journey';
@@ -380,8 +380,8 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
   if (ids.length) {
     const best = ids.reduce((m, id) => Math.max(m, WEIGHT[WARDROBE[id].r]), 0);
     const { chestArt, chestTier } = await import('../../ui/chest');
-    const chestK = await drawn(`wd-chest:${best}`, () => chestArt(chestTier(best)), 96, 92);
-    const peeks = await Promise.all(ids.slice(0, 3).map((id) => drawn(`wd-p:${id}`, () => pieceArt(id, 40), 40, 40)));
+    const chestK = await drawnLater(`wd-chest:${best}`, () => chestArt(chestTier(best)), 96, 92);
+    const peeks = await Promise.all(ids.slice(0, 3).map((id) => drawnLater(`wd-p:${id}`, () => pieceArt(id, 40), 40, 40)));
     const open = tp.on(async () => {
       const { howText } = await import('../../ui/howText');
       const loot = ids.map((id) => { const [slot, v] = id.split(':'); return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as never)} · ${rt(`fb.r.${WARDROBE[id].r}` as never)}`, rare: ['epic', 'legendary', 'mythic'].includes(WARDROBE[id].r) }; });
@@ -391,29 +391,29 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
       scr?.paint();
     });
     waiting = card(L, { k: 'new', tap: open, label: rt('fb.newTitle') },
-      row({ gap: 12 }, img(chestK, 96, 92), colN({ grow: 1, gap: 4 }, tx(rt('fb.newTitle'), 17, L.text, { wt: 900 }),
-        tx(ids.length > 1 ? rt('fb.newSub', { n: ids.length }) : rt('fb.newSub1'), 13, L.muted), row({ gap: 6 }, ...peeks.map((k) => img(k, 40))))));
+      row({ gap: 12 }, colN({ w: 96, h: 92 }, img(chestK, 96, 92)), colN({ grow: 1, gap: 4 }, tx(rt('fb.newTitle'), 17, L.text, { wt: 900 }),
+        tx(ids.length > 1 ? rt('fb.newSub', { n: ids.length }) : rt('fb.newSub1'), 13, L.muted), row({ gap: 6 }, ...peeks.map((k) => colN({ w: 40, h: 40 }, img(k, 40)))))));
   }
   const shirtK = await iconArt('shirt', 20, L.ink);
   // What is already theirs, rarest first.
   const { ownsPiece } = await import('../../data/wardrobe');
   const ORDER = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
   const mine = Object.keys(WARDROBE).filter((id) => ownsPiece(id)).sort((a, b) => ORDER.indexOf(WARDROBE[a].r) - ORDER.indexOf(WARDROBE[b].r));
-  const minePics = await Promise.all(mine.slice(0, 12).map((id) => drawn(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56)));
-  const owned = mine.length ? card(L, { k: 'mine' }, tx(`${rt('fb.tab.wardrobe')} · ${mine.length}`, 16, L.text, { wt: 900 }),
-    row({ wrap: true, gap: 8 }, ...minePics.map((k, i) => colN({ w: 64, h: 64, r: 14, al: 'c', jc: 'c', bg: L.soft, k: mine[i] }, img(k, 56))))) : null;
+  const minePics = await Promise.all(mine.slice(0, 12).map((id) => drawnLater(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56)));
+  const owned = mine.length ? card(L, { k: 'mine', tap: dress, label: mpt('mp.wardrobeGo') }, tx(`${rt('fb.tab.wardrobe')} · ${mine.length}`, 16, L.text, { wt: 900 }),
+    row({ wrap: true, gap: 8 }, ...minePics.map((k, i) => colN({ w: 64, h: 64, r: 14, al: 'c', jc: 'c', bg: L.soft, k: mine[i], tap: dress, label: mpt('mp.wardrobeGo') }, img(k, 56))))) : null;
   // The wardrobe itself: the character stands between its open cedar doors on a rail of hangers, one chunky button.
   const code = myFigureCode();
   // The character standing in the wardrobe as a picture of its own (a moving one was cut by the wardrobe's box and
   // came in late, Marwan 2026-12-05).
-  const fg = code ? await import('../../ui/figure').then((m) => { const g = m.parse(code); return g ? drawn(`wd-me:${code}`, () => { const e = document.createElement('span'); e.style.cssText = 'display:block;width:120px;height:156px'; e.innerHTML = m.figureSvg(g, { still: true }); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%;display:block'); return e; }, 120, 156) : ''; }) : '';
+  const fg = code ? await import('../../ui/figure').then((m) => { const g = m.parse(code); return g ? drawnLater(`wd-me:${code}`, () => { const e = document.createElement('span'); e.style.cssText = 'display:block;width:120px;height:156px'; e.innerHTML = m.figureSvg(g, { still: true }); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%;display:block'); return e; }, 120, 156) : ''; }) : '';
   const wood = (a: string, b: string): Partial<N> => ({ g: { a: 90, s: [[0, a], [0.5, b], [1, a]] } });
   const door = (left: boolean) => colN({ abs: [10, left ? null : 6, 10, left ? 6 : null], w: 44, r: 8, ...wood('#ff6b4423', '#ff8a5a30'), edge: [3, '#ff3f2612'], al: left ? 'e' : 's', jc: 'c', p: [0, 6, 0, 6] },
     colN({ w: 6, h: 6, r: 3, bg: '#ffffd76a' }));
   const hangers = Array.from({ length: 5 }, (_, i) => colN({ abs: [20, null, null, 70 + i * 34], w: 22, h: 30, r: [4, 4, 10, 10], bg: ['#ff12a594', '#ffff6b4a', '#ff6c5ce7', '#fff59f00', '#ff4caf2a'][i], op: 0.85 }));
   const bb = cssBox('primary brand-btn');
   const hero = colN({ k: 'robe', gap: 12, p: [16, 16, 16, 16], r: 24, bg: L.card, bd: [2, L.line], edge: [5, L.line] },
-    colN({ h: 210, r: 18, clip: true, ...wood('#ff3a2414', '#ff5b3a22'), edge: [4, '#ff2a190d'] },
+    colN({ h: 210, r: 18, clip: true, tap: dress, label: mpt('mp.wardrobeGo'), ...wood('#ff3a2414', '#ff5b3a22'), edge: [4, '#ff2a190d'] },
       colN({ abs: [10, 56, 10, 56], r: 10, g: { a: 180, s: [[0, '#fff3e2c7'], [1, '#ffe2c79c']] } }),
       colN({ abs: [16, 56, null, 56], h: 4, r: 2, bg: '#ffb8860b' }),
       ...hangers,
@@ -428,9 +428,9 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
   const toWin = Object.keys(WARDROBE).filter((id) => !ownsPiece(id) && !ids.includes(id)).sort((a, b) => ORDER.indexOf(WARDROBE[b].r) - ORDER.indexOf(WARDROBE[a].r)).slice(0, 6);
   const winTiles = await Promise.all(toWin.map(async (id) => {
     const c = RC[WARDROBE[id].r] ?? L.accent;
-    return colN({ k: `tw:${id}`, grow: 1, al: 'c', gap: 4, p: [8, 6, 10, 6], r: 16, bg: L.card, g: { a: 180, s: [[0, mix(c, L.card, 0.18)], [0.6, mix(c, L.card, 0.18)], [0.6, L.card], [1, L.card]] }, bd: [2, mix(c, L.card, 0.45)], edge: [4, mix(c, L.card, 0.5)] },
+    return colN({ k: `tw:${id}`, tap: dress, label: howText(WARDROBE[id].how), grow: 1, al: 'c', gap: 4, p: [8, 6, 10, 6], r: 16, bg: L.card, g: { a: 180, s: [[0, mix(c, L.card, 0.18)], [0.6, mix(c, L.card, 0.18)], [0.6, L.card], [1, L.card]] }, bd: [2, mix(c, L.card, 0.45)], edge: [4, mix(c, L.card, 0.5)] },
       row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: c, self: 's' } as Partial<N>, tx(rt(`fb.r.${WARDROBE[id].r}` as never).toUpperCase(), 9, '#ffffffff', { wt: 900 })),
-      img(await drawn(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56), 56),
+      colN({ w: 56, h: 56 }, img(await drawnLater(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56), 56)),
       tx(howText(WARDROBE[id].how), 11, L.muted, { wt: 800, ta: 'c', ln: 3 }));
   }));
   const winRows: N[] = [];
@@ -440,6 +440,8 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
 }
 
 let scr: { paint(): void } | null = null;
+/** The wardrobe's pictures drawn ahead while idle (opened from Me at once). */
+export function warmWardrobe(L: Look) { void wardrobePage(new Taps(), L).catch(() => {}); }
 const PAGES: Record<string, (tp: Taps, L: Look) => Promise<Built>> = { streak: streakPage, level: levelPage, stats: statsPage, badges: statsPage, library: libraryPage, prayer: prayerPage,
   wardrobe: wardrobePage,
   room: (tp, L) => import('./room').then((m) => m.roomPage(tp, L, () => scr?.paint())) };

@@ -165,9 +165,11 @@ export function openShopNative(c: ShopCtx) {
     if (wide) return row({ ...base, grow: 1, p: [10, 14, 10, 8], gap: 12, al: 'c', g: { a: 90, s: [[0, r2], [0.34, r2], [0.34, L.card], [1, L.card]] }, bg: L.card },
       colN({ w: 96, al: 'c', p: [14, 0, 0, 0] }, art), colN({ grow: 1, gap: 4, al: 's' }, rib, tx(w.name, 17, L.text, { wt: 800, ln: 2 })), { ...foot, grow: 0, fit: true });
     return colN({ ...base, grow: 1, p: [8, 6, 8, 6], gap: 4, al: 'c', g: { a: 180, s: [[0, r2], [0.62, r2], [0.62, L.card], [1, L.card]] }, bg: L.card },
-      { ...rib, abs: [6, null, null, 6] },
-      colN({ p: [14, 0, 0, 0] }, art),
-      colN({ grow: 1, jc: 'c' }, tx(w.name, 13, L.text, { wt: 800, ta: 'c', ln: 2 })),
+      // Ribbon on its own line above the piece, never over it; names on two fixed lines so every card lines up.
+      row({ h: 18, pw: 1, al: 'c' }, rib),
+      colN({ w: 84, h: 84 }, art),
+      colN({ h: 34, pw: 1, jc: 'c' }, tx(w.name, 13, L.text, { wt: 800, ta: 'c', ln: 2 })),
+      colN({ grow: 1 }),
       foot);
   };
   const grid = (tp: Taps, L: Look, list: Ware[], starK: string, lockK: string, cols = 3): N => {
