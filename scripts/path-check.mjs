@@ -38,14 +38,14 @@ async function start() {
   await open();
 }
 // The time from the tab's address to the path's screen being handed to the phone (NativeUi show / __uiAt).
-async function openPath(label) {
-  await run("location.hash = '#/goals'"); await sleep(6000);
+async function openPath(label, to = '#/learn', from = '#/goals') {
+  await run(`location.hash = '${from}'`); await sleep(6000);
   await run('globalThis.__uiAt = 0');
   const t0 = Date.now();
-  await run("location.hash = '#/learn'");
+  await run(`location.hash = '${to}'`);
   let ms = 0;
   for (let i = 0; i < 80; i++) { await sleep(100); if (await run('globalThis.__uiAt || 0')) { ms = Date.now() - t0; break; } }
-  log(`${label}: path on screen in ${ms || '> 8000'} ms (6x CPU)`);
+  log(`${label}: ${to} on screen in ${ms || '> 8000'} ms (6x CPU)`);
   await sleep(1500); shot(label.replace(/\W+/g, '-'));
 }
 await start();
@@ -64,5 +64,11 @@ await start(); await sleep(12000);
 await openPath('after app restart');
 await start(); await sleep(4000);
 await openPath('right after app start');
+// Every main tab, cold (just after a fresh start) and warm (opened again).
+for (const tab of ['#/goals', '#/ranks', '#/me', '#/news']) {
+  await start(); await sleep(4000);
+  await openPath(`cold ${tab}`, tab, '#/learn');
+  await openPath(`warm ${tab}`, tab, '#/learn');
+}
 fs.writeFileSync(`${OUT}/logcat.txt`, sh('adb logcat -d | grep -iE "AndroidRuntime|FATAL|NativeUi" | tail -300'));
 process.exit(0);
