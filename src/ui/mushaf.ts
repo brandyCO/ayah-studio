@@ -203,15 +203,30 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   // The phone's player bar moves with the phone's tab bar: told on the same beat the tab bar looks (shellBar.ts
   // queue(): after the frame), so both start their .2 s slide together (Marwan 2026-12-07: "it flickers or jumps").
   const movedBars = () => { if (kit) requestAnimationFrame(() => setTimeout(() => void import('../native/readerBars').then((m) => m.barsMoved()), 0)); };
+  let tabsT = 0;
   const toggleBar = (show = !bar.classList.contains('show')) => {
     bar.classList.toggle('show', show);
     if (show && !topNb) fitTitle();
-    document.body.classList.toggle('tabs-up', show); // the tab bar comes up with the title bar
-    movedBars();
+    // The tab bar comes up with the title bar. The phone's title bar says when it starts sliding in (on a cold start it
+    // can be a moment late), and the tab bar comes up on that beat: the two always move together, never one without
+    // the other (Marwan 2026-12-07; QA at 6x: the first tap brought the tab bar alone).
+    clearTimeout(tabsT);
+    const tabs = () => {
+      clearTimeout(tabsT);
+      if (bar.classList.contains('show') !== show) return;
+      document.body.classList.toggle('tabs-up', show);
+      movedBars();
+    };
     if (topNb) {
-      tellTop(); // (the Today lines are kept while it is away: it comes back as it went, then they are looked at again)
+      if (show) tabsT = window.setTimeout(tabs, 3000); // never left without a tab bar if the phone does not answer
+      topNb.set(show ? topModel() : null, show ? tabs : undefined);
+      if (!show) tabs();
+      // (the Today lines are kept while it is away: it comes back as it went, then they are looked at again)
       if (show) void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => { todayLines = items; topStats = rs.readStats(); if (bar.classList.contains('show')) tellTop(); else warmTop(); });
-    } else if (show) { void import('./readStats').then((m) => { bar.querySelector('.mb-stats')?.remove(); bar.querySelector('.mb-main')!.before(m.statsEl(() => toggleBar(false))); }); void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
+    } else {
+      tabs();
+      if (show) { void import('./readStats').then((m) => { bar.querySelector('.mb-stats')?.remove(); bar.querySelector('.mb-main')!.before(m.statsEl(() => toggleBar(false))); }); void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
+    }
   };
   let markTapped = false; // the current tap started on a margin mark
 
@@ -341,6 +356,9 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     topNb = m.topBar(() => { topNb = null; topMark.replaceWith(bar); });
     if (!topNb) { topMark.replaceWith(bar); return; }
     tellTop();
+    // Laid out on the phone soon after the start (its fonts go over first), so even the first tap only slides it in;
+    // again once the Today lines are known.
+    warmTop(0);
     void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => {
       if (barsGone || !topNb) return;
       todayLines = items; topStats = rs.readStats();
@@ -1063,7 +1081,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     clearTimeout(hintTimer);
     clearTimeout(resizeTimer);
     sel.destroy();
-    barsGone = true; clearTimeout(warmT); topNb?.stop();
+    barsGone = true; clearTimeout(warmT); clearTimeout(tabsT); topNb?.stop();
     detachPlayer(); // the recitation carries on (the bar moves above the tab bar)
     if (mount === mounts) document.body.classList.remove('mushaf-mode', 'listening', 'tabs-up', 'mushaf-wide');
     window.removeEventListener('keydown', onKey);

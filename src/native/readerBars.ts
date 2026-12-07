@@ -173,7 +173,9 @@ export async function barTrees(t: TopModel, s: SelModel, p: PlayerModel): Promis
 // —— A bar on the phone ——
 /** `warm`: lays a bar out on the phone, out of sight, before it is wanted (the reader's title bar: a tap only slides
  *  it in). */
-export interface NativeBar<M> { set(m: M | null): void; warm(m: M): void; place(): void; stop(): void }
+/** `set(m, f)`: `f` is called the moment the bar starts sliding in (at once when it is up already; also when it is put
+ *  away instead, or fails). */
+export interface NativeBar<M> { set(m: M | null, f?: () => void): void; warm(m: M): void; place(): void; stop(): void }
 interface Spec<M> { sid: string; side: 'top' | 'bottom'; z?: number; draw(m: M, tap: Tap): Promise<N>; bottom?(): number; up?(): boolean; fail(why: unknown): void }
 
 const taps = new Map<string, (() => void)[]>();
@@ -224,76 +226,90 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     o.fail(why);
   };
   const slide = (y: number) => { slideEnd = performance.now() + 220; return Ui.move({ sid: o.sid, y, ms: 200, ease: 'css' }); };
+  // A run that waited on the phone for longer than ever expected (a call that never came back) is left behind: the next
+  // state goes ahead, and whatever the late run would still do is dropped (`step` throws STALE once it is not current).
+  let gen = 0, since = 0;
+  const STALE = new Error('stale');
+  const step = async <T>(my: number, p: Promise<T> | T): Promise<T> => { const r = await p; if (my !== gen || dead) throw STALE; return r; };
+  // Told the moment the bar starts sliding in (the reader brings the tab bar up on that beat: the two always move together).
+  let onIn: (() => void)[] = [];
+  const goIn = () => { const f = onIn; onIn = []; for (const g of f) g(); };
   /** Lays the tree out (only when it changed: the first time with show), standing at `y` meanwhile ('out': out of
    *  sight, measured with the new height). */
-  async function put(tree: N, y: number | 'out'): Promise<void> {
+  async function put(my: number, tree: N, y: number | 'out'): Promise<void> {
     const w = width(), json = JSON.stringify(tree);
     if (shown && json === sent && w === sentW) return;
     const was = shown ? h : -1;
     cx ??= document.createElement('canvas').getContext('2d');
     h = Math.ceil(lay(tree, w, canvasMeasure(cx!), rtl()).h);
     const x = (innerWidth - w) / 2, at = () => (y === 'out' ? where(false).y : y);
-    const laid = shown
-      ? await Ui.update({ sid: o.sid, x, y: at(), w, h, body: tree })
-      : await Ui.show({ sid: o.sid, x, y: at(), w, h, z: o.z ?? 20, body: tree, dpr: devicePixelRatio || 1, rtl: rtl() });
     const first = !shown;
+    const laid = await step(my, shown
+      ? Ui.update({ sid: o.sid, x, y: at(), w, h, body: tree })
+      : Ui.show({ sid: o.sid, x, y: at(), w, h, z: o.z ?? 20, body: tree, dpr: devicePixelRatio || 1, rtl: rtl() }));
     shown = true; sent = json; sentW = w;
     // The phone's own measure wins: the bar takes the height it laid out (never clipped).
     let grew = false;
-    if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); grew = true; await Ui.update({ sid: o.sid, x, y: at(), w, h, body: tree }); }
+    if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); grew = true; await step(my, Ui.update({ sid: o.sid, x, y: at(), w, h, body: tree })); }
     // update keeps the bar where it stood: out of sight with another height, it would peek in (or start its slide from
     // further away).
-    if (y === 'out' && (grew || (!first && h !== was))) await Ui.move({ sid: o.sid, y: at(), ms: 0 });
+    if (y === 'out' && (grew || (!first && h !== was))) await step(my, Ui.move({ sid: o.sid, y: at(), ms: 0 }));
     if (y === 'out') outY = at();
   }
   async function sync() {
     if (dead) return;
-    if (busy) { again = true; return; }
-    busy = true;
+    if (busy && performance.now() - since < 4000) { again = true; return; }
+    const my = ++gen;
+    busy = true; since = performance.now(); again = false;
     try {
-      await ready;
+      await step(my, ready);
       const want = model !== null && (o.up?.() ?? true);
       if (want || (!on && primed !== null)) {
         const list: (() => void)[] = [];
-        const tree = await o.draw((want ? model : primed)!, (f) => `nb:${o.sid}:${list.push(f) - 1}`);
-        if (dead) return;
+        const tree = await step(my, o.draw((want ? model : primed)!, (f) => `nb:${o.sid}:${list.push(f) - 1}`));
         taps.set(o.sid, list);
-        if (!want) { await put(tree, 'out'); primed = null; return; }
+        if (!want) { goIn(); await put(my, tree, 'out'); primed = null; return; }
         primed = null;
         if (!on) {
-          await put(tree, 'out');
+          await put(my, tree, 'out');
           on = true;
           // slides in as the page's bars did: .mushaf-bar / .selbar / .player `transition: transform .2s ease`
           at = where(true).y;
-          await slide(at);
+          goIn();
+          await step(my, slide(at));
         } else {
+          goIn();
           // Never re-laid while it slides: the phone would stop the slide to lay the new tree out. A newer state
           // waiting by then wins (`again`).
           const wait = slideEnd - performance.now();
-          if (wait > 0) { await new Promise((r) => setTimeout(r, wait)); if (again || dead) return; }
+          if (wait > 0) { await step(my, new Promise((r) => setTimeout(r, wait))); if (again) return; }
           const to = where(true);
           // A bottom bar whose place changed (the tab bar came up or went, Marwan 2026-12-07: "it jumps, then disappears
           // behind the player") glides there with the tab bar's own slide (.2 s ease) instead of jumping: drawn where it
           // stands, then moved.
           const glide = o.side === 'bottom' && Math.abs(to.y - at) > 1;
           const was = h;
-          await put(tree, glide ? at : to.y);
-          if (h !== was && !glide && o.side === 'bottom') await Ui.move({ sid: o.sid, y: where(true).y, ms: 0 });
+          await put(my, tree, glide ? at : to.y);
+          if (h !== was && !glide && o.side === 'bottom') await step(my, Ui.move({ sid: o.sid, y: where(true).y, ms: 0 }));
           at = where(true).y;
-          if (glide) await slide(at);
+          if (glide) await step(my, slide(at));
         }
         room(o.sid, h);
       } else if (on) {
+        goIn();
         // Out of sight, still laid out: the next tap only slides it back.
         on = false;
         room(o.sid, 0);
-        await slide((outY = where(false).y));
-      } else if (shown && where(false).y !== outY) {
-        await Ui.move({ sid: o.sid, y: (outY = where(false).y), ms: 0 }); // the window changed size: still out of sight
+        await step(my, slide((outY = where(false).y)));
+      } else {
+        goIn();
+        if (shown && where(false).y !== outY) await step(my, Ui.move({ sid: o.sid, y: (outY = where(false).y), ms: 0 })); // the window changed size: still out of sight
       }
-    } catch (e) { fail(e); } finally {
-      busy = false;
-      if (again && !dead) { again = false; void sync(); }
+    } catch (e) { if (e !== STALE) fail(e); } finally {
+      if (my === gen) {
+        busy = false;
+        if (again && !dead) { again = false; void sync(); }
+      }
     }
   }
   const resync = () => void sync();
@@ -310,9 +326,10 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     removeEventListener('hashchange', resync);
     taps.delete(o.sid);
     room(o.sid, 0);
+    goIn();
     if (shown) void Ui.gone({ sid: o.sid }).catch(() => {});
   }
-  return { set(m) { model = m; void sync(); }, warm(m) { if (!on && !dead) { primed = m; void sync(); } }, place: resync, stop };
+  return { set(m, f) { model = m; if (f) { if (on && m !== null) f(); else onIn.push(f); } void sync(); }, warm(m) { if (!on && !dead) { primed = m; void sync(); } }, place: resync, stop };
 }
 
 /** Tells the phone's bars that what sits at the bottom changed (the selection bar, the tab bar, listening away). */
