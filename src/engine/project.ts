@@ -77,9 +77,9 @@ export interface Project {
   dedication?: string;
   /** The cover frame (reel seconds): embedded in the MP4 as its cover art and offered as an image. */
   cover?: number;
-  /** The small Ayah Studio mark dragged along its line: centre across the safe width (0–1); missing = centred. */
+  /** The small Ayamo mark dragged along its line: centre across the safe width (0–1); missing = centred. */
   wmX?: number;
-  /** The small "Ayah Studio" mark (off by default). */
+  /** The small "Ayamo" mark (off by default). */
   watermark: boolean;
   /** The user's own watermark: their text or logo (src/engine/mark.ts). Per device like cinema (not in
    *  the look, so gifts never carry it). */
@@ -233,7 +233,7 @@ export function newProject(surah: number, from: number, to: number, reciterId: n
     intro: false,
     outro: false,
     credit: false,
-    watermark: true, // owner decision 2026-10-31: the small Ayah Studio mark is on by default
+    watermark: true, // owner decision 2026-10-31: the small Ayamo mark is on by default
     highlight: false,
     grain: false,
     vignette: false,

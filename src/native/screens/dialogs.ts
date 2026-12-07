@@ -62,7 +62,7 @@ export function openThemeNative() {
       tx(t('theme.note'), 13, L.muted),
       // the live preview: the name, a button and a progress bar in the theme's colours
       colN({ gap: 10, p: [14, 14, 14, 14], r: 18, bg: L.soft, al: 'c' },
-        tx('ayah studio', 24, A(cur.neon[0]), { wt: 900 }),
+        tx('ayamo', 24, A(cur.neon[0]), { wt: 900 }),
         row({ p: [10, 22, 10, 22], r: 14, fit: true, g: grad(cur.fill, 90), bg: A(cur.fill[0]), edge: [3, mix('#ff000000', A(cur.fill[0]), 0.3)] },
           tx(t('theme.sample'), 15, '#ffffffff', { wt: 900 })),
         row({ h: 10, r: 5, bg: alpha(L.text, 0.1), clip: true, al: 's' }, colN({ h: 10, r: 5, pw: 0.62, g: grad(cur.neon, 90), bg: A(cur.neon[0]) }))),

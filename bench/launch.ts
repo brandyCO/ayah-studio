@@ -3,7 +3,7 @@
 // window.__frame(t) and scripts/opening_anim.py --frames packs the frames into res/raw/opening.webp.
 // On the splash's plain violet the character pops up out of its place and settles, gives the salam (hand on the heart,
 // a small bow, eyes closed in a smile), looks up happy with the hand still on the heart and holds that until the app is
-// ready, while "ayah studio" rises in under him. ~1.5 s, no jumps (owner: "too much jumping").
+// ready, while "ayamo" rises in under him. ~1.5 s, no jumps (owner: "too much jumping").
 import { actor } from '../src/ui/actor';
 import { DEFAULT, encode, normalize, type Fig, type Xp } from '../src/ui/figure';
 import { gesture } from '../src/ui/rig';
@@ -27,7 +27,7 @@ const word = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 word.setAttribute('viewBox', `${VB.join(' ')}`);
 word.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;overflow:visible';
 word.innerHTML = '<g id="wm" style="transform-box:fill-box;transform-origin:50% 60%"><text x="100" y="330" text-anchor="middle" '
-  + 'font-family="Nunito" font-weight="900" font-size="62" fill="#fff" letter-spacing="-0.5">ayah studio</text></g>';
+  + 'font-family="Nunito" font-weight="900" font-size="62" fill="#fff" letter-spacing="-0.5">ayamo</text></g>';
 stage.append(word);
 
 const backOut = (s: number) => (x: number) => { const y = x - 1; return 1 + y * y * ((s + 1) * y + s); };
@@ -40,7 +40,7 @@ let ready: Promise<void> | null = null;
 async function frame(t: number) {
   if (!ready) {
     ready = (async () => {
-      await document.fonts.load('900 62px Nunito', 'ayah studio');
+      await document.fonts.load('900 62px Nunito', 'ayamo');
       await document.fonts.ready;
       const st = window.setTimeout;
       (window as unknown as { setTimeout: unknown }).setTimeout = () => 0;

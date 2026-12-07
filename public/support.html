@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ayah Studio · Support</title>
-<meta name="description" content="Get help with Ayah Studio: answers to common questions and a form that reaches us directly.">
+<title>Ayamo · Support</title>
+<meta name="description" content="Get help with Ayamo: answers to common questions and a form that reaches us directly.">
 <link rel="icon" href="./support-icon.webp">
 <style>
   @font-face { font-family: 'Nunito'; src: url('./fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; font-display: swap; }
@@ -67,7 +67,7 @@
   <div class="top"><button class="lang" id="lang" type="button">العربية</button></div>
   <header>
     <img src="./support-icon.webp" alt="" width="84" height="84">
-    <h1 data-t="title">Ayah Studio <em>Support</em></h1>
+    <h1 data-t="title">Ayamo <em>Support</em></h1>
     <p class="lead" data-t="lead">We read every message. Write to us and we'll get back to you, in shaa Allah.</p>
   </header>
 
@@ -110,7 +110,7 @@
     </div>
   </div>
 
-  <footer><a href="./privacy.html" data-t="privacy">Privacy</a> · Ayah Studio</footer>
+  <footer><a href="./privacy.html" data-t="privacy">Privacy</a> · Ayamo</footer>
 </main>
 <script>
 (() => {
@@ -118,7 +118,7 @@
   // which emails the owner. The DSN only allows sending; it is the same public key the app ships with.
   const DSN = 'https://0c7a568f8a96fd268c7029a23457701f@o4512439928553472.ingest.de.sentry.io/4512439952932944';
   const AR = {
-    title: 'دعم <em>Ayah Studio</em>', lead: 'نقرأ كل رسالة. اكتب لنا وسنرد عليك إن شاء الله.',
+    title: 'دعم <em>Ayamo</em>', lead: 'نقرأ كل رسالة. اكتب لنا وسنرد عليك إن شاء الله.',
     faqTitle: 'إجابات سريعة',
     q1: 'هل أحتاج إلى حساب؟', a1: 'لا. كل شيء يعمل بدون حساب. تسجيل الدخول بـ Apple أو Google يحفظ تقدّمك على كل أجهزتك ويتيح لك الدخول في الدوريات الأسبوعية.',
     q2: 'تقدّمي لا يظهر على هاتفي الآخر', a2: 'سجّل الدخول بالحساب نفسه على الجهازين، ثم افتح «أنا» واسحب للأسفل للمزامنة. لا يُحذف أي تقدّم، بل يُجمع من كل أجهزتك.',
@@ -149,7 +149,7 @@
     document.querySelectorAll('[data-t]').forEach((el) => { el.innerHTML = l === 'ar' ? AR[el.dataset.t] : orig[el.dataset.t]; });
     $('text').placeholder = t('messagePh');
     $('lang').textContent = l === 'ar' ? 'English' : 'العربية';
-    document.title = l === 'ar' ? 'الدعم · Ayah Studio' : 'Ayah Studio · Support';
+    document.title = l === 'ar' ? 'الدعم · Ayamo' : 'Ayamo · Support';
     try { localStorage.setItem('supportLang', l); } catch {}
   }
   let saved = null; try { saved = localStorage.getItem('supportLang'); } catch {}

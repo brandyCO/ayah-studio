@@ -1,4 +1,4 @@
-// Layout → Watermark: the small Ayah Studio mark on/off, the user's own mark (text or logo) with its
+// Layout → Watermark: the small Ayamo mark on/off, the user's own mark (text or logo) with its
 // place, size and opacity, and one button that removes every watermark. The user's mark is kept on
 // this device for their next reels.
 import { cleanMarkText, defaultMark, markAddKey, markKeyAt, markPlaced, markPose, markRemoveKey, MARK_FX, MARK_FX_LEN, MARK_KEY_S, MARK_POS, MARK_SIZE, MARK_TEXT_MAX, validMark, type Mark, type MarkFx, type MarkKind, type MarkPos } from '../engine/mark';

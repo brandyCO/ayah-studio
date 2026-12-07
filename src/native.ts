@@ -33,12 +33,12 @@ function base64(blob: Blob): Promise<string> {
 
 export interface SavedFile {
   uri: string;
-  /** Where it went, for the user ("Movies/Ayah Studio"). */
+  /** Where it went, for the user ("Movies/Ayamo"). */
   where: string;
 }
 
-/** Writes the video to Movies/Ayah Studio (else Documents/Ayah Studio, else the app's own folder). iPhone: to the
- *  app's Documents/Ayah Studio (the Files app shows it), then copied into Photos (ios/App/App/MediaScanPlugin.swift). */
+/** Writes the video to Movies/Ayamo (else Documents/Ayamo, else the app's own folder). iPhone: to the
+ *  app's Documents/Ayamo (the Files app shows it), then copied into Photos (ios/App/App/MediaScanPlugin.swift). */
 export async function saveVideo(blob: Blob, name: string, onProgress?: (f: number) => void): Promise<SavedFile> {
   const { Filesystem, Directory } = await import('@capacitor/filesystem');
   if (isIOS()) return saveVideoIOS(blob, name, onProgress);
@@ -50,8 +50,8 @@ export async function saveVideo(blob: Blob, name: string, onProgress?: (f: numbe
     /* the fallback below still works */
   }
   const targets = [
-    { directory: Directory.ExternalStorage, path: `Movies/Ayah Studio/${name}`, where: 'Movies/Ayah Studio' },
-    { directory: Directory.Documents, path: `Ayah Studio/${name}`, where: 'Documents/Ayah Studio' },
+    { directory: Directory.ExternalStorage, path: `Movies/Ayamo/${name}`, where: 'Movies/Ayamo' },
+    { directory: Directory.Documents, path: `Ayamo/${name}`, where: 'Documents/Ayamo' },
     { directory: Directory.External, path: name, where: "the app's own folder" },
   ];
   let lastErr: unknown;
@@ -91,13 +91,13 @@ async function writeChunks(blob: Blob, directory: import('@capacitor/filesystem'
 
 async function saveVideoIOS(blob: Blob, name: string, onProgress?: (f: number) => void): Promise<SavedFile> {
   const { Directory } = await import('@capacitor/filesystem');
-  const uri = await writeChunks(blob, Directory.Documents, `Ayah Studio/${name}`, onProgress);
+  const uri = await writeChunks(blob, Directory.Documents, `Ayamo/${name}`, onProgress);
   const mime = blob.type.split(';')[0] || 'video/mp4';
   try {
     await MediaScan.scan({ path: uri, mime });
     return { uri, where: t('ios.photos') };
   } catch (e) {
-    // Photos access refused: the file is still in Files → On My iPhone → Ayah Studio, and Share works.
+    // Photos access refused: the file is still in Files → On My iPhone → Ayamo, and Share works.
     console.warn('Not added to Photos', e);
     return { uri, where: t('ios.files') };
   }

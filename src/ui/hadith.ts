@@ -399,7 +399,7 @@ export async function cardCanvas(id: number, d: Rec, code: string, brand: boolea
   if (brand) {
     ctx.font = `800 30px ${UI_FONT}`;
     ctx.fillStyle = 'rgba(255,255,255,.88)';
-    ctx.fillText('ayah studio', W / 2, H - 76);
+    ctx.fillText('ayamo', W / 2, H - 76);
   }
   return c;
 }

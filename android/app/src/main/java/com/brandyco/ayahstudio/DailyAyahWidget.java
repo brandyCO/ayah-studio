@@ -117,7 +117,7 @@ public class DailyAyahWidget extends AppWidgetProvider {
             it.arabic = "ar".equals(p.getString("lang", "tr"));
             it.label = new JSONObject(p.getString("labels", "{}")).optString("today", "");
         } catch (Exception ex) {
-            it.ref = "Ayah Studio";
+            it.ref = "Ayamo";
         }
         return it;
     }
