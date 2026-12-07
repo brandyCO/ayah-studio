@@ -84,6 +84,14 @@ export function initSeason() {
     if (done || teaserSeen()) return;
     if (seasonState().phase !== 'soon') { done = true; off?.(); return; }
     if (busy()) { setTimeout(tryShow, 8000); return; }
+    // One pop-up at a time (QA 2026-12-07: this teaser opened over the week's gifts, drawn natively, not a dialog).
+    void import('../native/screens/weekGifts').then((m) => m.weekGiftsShowing()).catch(() => false).then((gifts) => {
+      if (gifts || busy()) { setTimeout(tryShow, 8000); return; }
+      show();
+    });
+  };
+  const show = () => {
+    if (done || teaserSeen()) return;
     done = true;
     off?.();
     // Not on top of a tap or a page being turned (QA gate 2026-12-07): it waits until the screen was left alone.
