@@ -171,7 +171,9 @@ export async function barTrees(t: TopModel, s: SelModel, p: PlayerModel): Promis
 }
 
 // —— A bar on the phone ——
-export interface NativeBar<M> { set(m: M | null): void; place(): void; stop(): void }
+/** `warm`: lays a bar out on the phone, out of sight, before it is wanted (the reader's title bar: a tap only slides
+ *  it in). */
+export interface NativeBar<M> { set(m: M | null): void; warm(m: M): void; place(): void; stop(): void }
 interface Spec<M> { sid: string; side: 'top' | 'bottom'; z?: number; draw(m: M, tap: Tap): Promise<N>; bottom?(): number; up?(): boolean; fail(why: unknown): void }
 
 const taps = new Map<string, (() => void)[]>();
@@ -182,10 +184,17 @@ const listen = () => listening ??= Ui.addListener('tap', (e) => {
 });
 let cx: CanvasRenderingContext2D | null = null;
 
-/** A bar drawn by the phone from a model, or null where the phone has no kit (the page shows its own). */
+/** A bar drawn by the phone from a model, or null where the phone has no kit (the page shows its own).
+ *
+ *  Put away, a bar stays laid out on the phone just out of sight (above the top or under the bottom) and is never
+ *  rebuilt to come back: bringing it up is one slide, and a tree that did not change is never sent again. (Marwan
+ *  2026-12-07, emulator at 6x: the tab bar came up at once while the title bar was rebuilt on every tap, so a fast
+ *  double tap left the tab bar up and the title bar away for a while, and its first slide stalled half way while
+ *  the Today lines were laid out under it.) */
 export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   if (!uiOn()) return null;
-  let model: M | null = null, on = false, dead = false, busy = false, again = false, h = 0, at = 0;
+  let model: M | null = null, primed: M | null = null, on = false, shown = false, dead = false, busy = false, again = false;
+  let h = 0, at = 0, outY = NaN, sent = '', sentW = 0, slideEnd = 0;
   const ready = Promise.all([uiFont(), fontsIn()]).then(listen);
   const rtl = () => dir() === 'rtl';
   const width = () => (o.side === 'top' ? innerWidth : Math.min(560, innerWidth - 24));
@@ -200,44 +209,71 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     void import('../errors').then((m) => m.sentry()).then((S) => S?.captureMessage(`native bar ${o.sid}: ${String(why)}`)).catch(() => {});
     o.fail(why);
   };
+  const slide = (y: number) => { slideEnd = performance.now() + 220; return Ui.move({ sid: o.sid, y, ms: 200, ease: 'css' }); };
+  /** Lays the tree out (only when it changed: the first time with show), standing at `y` meanwhile ('out': out of
+   *  sight, measured with the new height). */
+  async function put(tree: N, y: number | 'out'): Promise<void> {
+    const w = width(), json = JSON.stringify(tree);
+    if (shown && json === sent && w === sentW) return;
+    const was = shown ? h : -1;
+    cx ??= document.createElement('canvas').getContext('2d');
+    h = Math.ceil(lay(tree, w, canvasMeasure(cx!), rtl()).h);
+    const x = (innerWidth - w) / 2, at = () => (y === 'out' ? where(false).y : y);
+    const laid = shown
+      ? await Ui.update({ sid: o.sid, x, y: at(), w, h, body: tree })
+      : await Ui.show({ sid: o.sid, x, y: at(), w, h, z: o.z ?? 20, body: tree, dpr: devicePixelRatio || 1, rtl: rtl() });
+    const first = !shown;
+    shown = true; sent = json; sentW = w;
+    // The phone's own measure wins: the bar takes the height it laid out (never clipped).
+    let grew = false;
+    if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); grew = true; await Ui.update({ sid: o.sid, x, y: at(), w, h, body: tree }); }
+    // update keeps the bar where it stood: out of sight with another height, it would peek in (or start its slide from
+    // further away).
+    if (y === 'out' && (grew || (!first && h !== was))) await Ui.move({ sid: o.sid, y: at(), ms: 0 });
+    if (y === 'out') outY = at();
+  }
   async function sync() {
     if (dead) return;
     if (busy) { again = true; return; }
     busy = true;
     try {
       await ready;
-      if (model !== null && (o.up?.() ?? true)) {
+      const want = model !== null && (o.up?.() ?? true);
+      if (want || (!on && primed !== null)) {
         const list: (() => void)[] = [];
-        const tree = await o.draw(model, (f) => `nb:${o.sid}:${list.push(f) - 1}`);
+        const tree = await o.draw((want ? model : primed)!, (f) => `nb:${o.sid}:${list.push(f) - 1}`);
         if (dead) return;
         taps.set(o.sid, list);
-        cx ??= document.createElement('canvas').getContext('2d');
-        const w = width();
-        h = Math.ceil(lay(tree, w, canvasMeasure(cx!), rtl()).h);
+        if (!want) { await put(tree, 'out'); primed = null; return; }
+        primed = null;
         if (!on) {
-          const from = where(false);
-          const laid = await Ui.show({ sid: o.sid, x: from.x, y: from.y, w, h, z: o.z ?? 20, body: tree, dpr: devicePixelRatio || 1, rtl: rtl() });
-          if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: from.x, y: from.y, w, h, body: tree }); }
+          await put(tree, 'out');
           on = true;
           // slides in as the page's bars did: .mushaf-bar / .selbar / .player `transition: transform .2s ease`
           at = where(true).y;
-          await Ui.move({ sid: o.sid, y: at, ms: 200, ease: 'css' });
+          await slide(at);
         } else {
+          // Never re-laid while it slides: the phone would stop the slide to lay the new tree out. A newer state
+          // waiting by then wins (`again`).
+          const wait = slideEnd - performance.now();
+          if (wait > 0) { await new Promise((r) => setTimeout(r, wait)); if (again || dead) return; }
           const to = where(true);
           // A bottom bar whose place changed (the tab bar came up or went, Marwan 2026-12-07: "it jumps, then disappears
           // behind the player") glides there with the tab bar's own slide (.2 s ease) instead of jumping: drawn where it
           // stands, then moved.
           const glide = o.side === 'bottom' && Math.abs(to.y - at) > 1;
-          const laid = await Ui.update({ sid: o.sid, x: to.x, y: glide ? at : to.y, w, h, body: tree });
-          // The phone's own measure wins: the bar takes the height it laid out (never clipped), then sits where it belongs.
-          if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: to.x, y: glide ? at : where(true).y, w, h, body: tree }); if (!glide) await Ui.move({ sid: o.sid, y: where(true).y, ms: 0 }); }
+          const was = h;
+          await put(tree, glide ? at : to.y);
+          if (h !== was && !glide && o.side === 'bottom') await Ui.move({ sid: o.sid, y: where(true).y, ms: 0 });
           at = where(true).y;
-          if (glide) await Ui.move({ sid: o.sid, y: at, ms: 200, ease: 'css' });
+          if (glide) await slide(at);
         }
       } else if (on) {
+        // Out of sight, still laid out: the next tap only slides it back.
         on = false;
-        await Ui.move({ sid: o.sid, y: where(false).y, ms: 200, ease: 'css' });
-        if (!on && !dead) await Ui.hide({ sid: o.sid });
+        await slide((outY = where(false).y));
+      } else if (shown && where(false).y !== outY) {
+        await Ui.move({ sid: o.sid, y: (outY = where(false).y), ms: 0 }); // the window changed size: still out of sight
       }
     } catch (e) { fail(e); } finally {
       busy = false;
@@ -247,7 +283,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   const resync = () => void sync();
   addEventListener('resize', resync);
   addEventListener('theme-changed', resync);
-  addEventListener('bars-moved', resync); // the selection bar or the tab bar came up / went (see placeBars())
+  if (o.side === 'bottom') addEventListener('bars-moved', resync); // the selection bar or the tab bar came up / went (see placeBars())
   addEventListener('hashchange', resync); // a lesson opened or closed (the player steps aside there)
   function stop() {
     if (dead) return;
@@ -257,9 +293,9 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     removeEventListener('bars-moved', resync);
     removeEventListener('hashchange', resync);
     taps.delete(o.sid);
-    if (on) void Ui.gone({ sid: o.sid }).catch(() => {});
+    if (shown) void Ui.gone({ sid: o.sid }).catch(() => {});
   }
-  return { set(m) { model = m; void sync(); }, place: resync, stop };
+  return { set(m) { model = m; void sync(); }, warm(m) { if (!on && !dead) { primed = m; void sync(); } }, place: resync, stop };
 }
 
 /** Tells the phone's bars that what sits at the bottom changed (the selection bar, the tab bar, listening away). */

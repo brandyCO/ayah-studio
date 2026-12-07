@@ -189,6 +189,17 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     })),
   });
   const tellTop = () => topNb?.set(bar.classList.contains('show') ? topModel() : null);
+  // Put away, the phone's title bar is kept laid out as it will next come (this page's title, the Today lines), in a
+  // quiet moment, so a tap only slides it in: the tab bar never waits for it (QA at 6x, 2026-12-07). After a page turn
+  // it waits until the turning has stopped a while (laying it out takes the phone's main thread a moment).
+  let warmT = 0;
+  const warmTop = (ms = 1500) => {
+    clearTimeout(warmT);
+    warmT = window.setTimeout(() => {
+      const go = () => { if (topNb && !bar.classList.contains('show')) topNb.warm(topModel()); };
+      if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 }); else go();
+    }, ms);
+  };
   // The phone's player bar moves with the phone's tab bar: told on the same beat the tab bar looks (shellBar.ts
   // queue(): after the frame), so both start their .2 s slide together (Marwan 2026-12-07: "it flickers or jumps").
   const movedBars = () => { if (kit) requestAnimationFrame(() => setTimeout(() => void import('../native/readerBars').then((m) => m.barsMoved()), 0)); };
@@ -198,9 +209,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     document.body.classList.toggle('tabs-up', show); // the tab bar comes up with the title bar
     movedBars();
     if (topNb) {
-      todayLines = show ? todayLines : [];
-      tellTop();
-      if (show) void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => { todayLines = items; topStats = rs.readStats(); if (bar.classList.contains('show')) tellTop(); });
+      tellTop(); // (the Today lines are kept while it is away: it comes back as it went, then they are looked at again)
+      if (show) void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => { todayLines = items; topStats = rs.readStats(); if (bar.classList.contains('show')) tellTop(); else warmTop(); });
     } else if (show) { void import('./readStats').then((m) => { bar.querySelector('.mb-stats')?.remove(); bar.querySelector('.mb-main')!.before(m.statsEl(() => toggleBar(false))); }); void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
   };
   let markTapped = false; // the current tap started on a margin mark
@@ -329,8 +339,13 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   if (kit) void import('../native/readerBars').then((m) => {
     if (barsGone) return;
     topNb = m.topBar(() => { topNb = null; topMark.replaceWith(bar); });
-    if (!topNb) topMark.replaceWith(bar);
-    else tellTop();
+    if (!topNb) { topMark.replaceWith(bar); return; }
+    tellTop();
+    void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => {
+      if (barsGone || !topNb) return;
+      todayLines = items; topStats = rs.readStats();
+      if (bar.classList.contains('show')) tellTop(); else warmTop(0);
+    });
   }).catch(() => topMark.replaceWith(bar));
 
   ramadanCtx = { goToPage: (p) => { toggleBar(false); go(p); } };
@@ -593,7 +608,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     const [s, a] = segs[0];
     title.textContent = topTitle = t('common.surahTitle', { n: s, name: surahName(meta[s - 1]) });
     sub.textContent = topSub = t('common.juzPage', { juz: pg.juz, page });
-    if (topNb) tellTop(); else fitTitle();
+    if (topNb) { tellTop(); warmTop(); } else fitTitle();
     pageNum.replaceChildren(...(ramadanDay() ? [crescent()] : []), String(page));
     history.replaceState(null, '', `#/s/${s}/${a}`);
     setLastRead(`#/s/${s}/${a}`); // reopen on this page next time
@@ -1048,7 +1063,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     clearTimeout(hintTimer);
     clearTimeout(resizeTimer);
     sel.destroy();
-    barsGone = true; topNb?.stop();
+    barsGone = true; clearTimeout(warmT); topNb?.stop();
     detachPlayer(); // the recitation carries on (the bar moves above the tab bar)
     if (mount === mounts) document.body.classList.remove('mushaf-mode', 'listening', 'tabs-up', 'mushaf-wide');
     window.removeEventListener('keydown', onKey);

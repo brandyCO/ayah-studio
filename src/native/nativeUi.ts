@@ -382,7 +382,9 @@ export const kitSeen = { on: (() => { try { return localStorage.getItem('appChec
 function seen(o: { sid: string; x?: number; y?: number }, how: 'show' | 'update' | 'move' | 'hide') {
   const was = kitSeen.trees.get(o.sid);
   if (how === 'hide') { if (was) was.off = true; return; }
-  const far = (o.x != null && Math.abs(o.x) >= innerWidth * 1.5) || (o.y != null && o.y >= innerHeight);
+  // out of sight: past the bottom, or (a bar put away above the top) wholly above it
+  const hh = Number((o as { h?: number }).h ?? was?.o.h ?? 0);
+  const far = (o.x != null && Math.abs(o.x) >= innerWidth * 1.5) || (o.y != null && (o.y >= innerHeight || (o.y < 0 && o.y + hh <= 0)));
   if (how === 'move') { if (was && (o.x != null || o.y != null)) { was.off = far; was.at = performance.now(); } return; }
   kitSeen.trees.set(o.sid, { o: how === 'update' && was ? { ...was.o, ...o } : { ...o }, at: performance.now(), off: far });
 }
