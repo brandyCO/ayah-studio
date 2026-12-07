@@ -78,7 +78,10 @@ public class ShellBar extends View {
         slide = slideFrom + (target - slideFrom) * easeOut(st);
         if (st < 1) more = true;
         float top = by * dpr + slide * (bh + 48) * dpr;
-        if (slide >= 1) return;
+        // Still fully away on the first frame of coming back up (the frame's clock can be at or before the moment
+        // state() was called): ask for the next frame anyway, or the bar stayed away until something else drew it
+        // (Marwan 2026-12-07: "the top bar drops down and the main nav doesn't come up").
+        if (slide >= 1) { if (more) postInvalidateOnAnimation(); return; }
         dst.set(0, top, bw * dpr, top + bh * dpr);
         c.drawBitmap(bg, null, dst, paint);
         for (int i = 0; i < items.length && i < 8; i++) {

@@ -3,13 +3,13 @@
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
 import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
-import { Ui as NUi, art, artOf, colN, hasArt, loadKept, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, colN, dropArt, hasArt, loadKept, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { kitHidden, kitShown } from '../kitTop';
 import { dir } from '../../i18n';
-import { persona } from '../../data/persona';
+import { restFace } from '../../data/persona';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';
 import { tok, cssBox, cssText, cssWH as sizeOf } from '../tokens';
@@ -80,10 +80,17 @@ export function imageArt(url: string, w: number, h: number): Promise<string> {
 }
 /** A drawing the app makes as an element of its own (a chest, a flame, a badge) as art: laid out out of sight, pictured
  *  once by its key. Never the screen's page: the element is made here for the picture. */
-export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
-  // The personality changes how the user's own character looks at rest, so every picture is keyed by it too.
-  const key = `${key0}~${persona()}`;
-  if (made.has(key)) return made.get(key)!;
+// The personality changes how the user's own character looks at rest, so every picture is keyed by it too.
+/** The full key `drawn` gives a picture. */
+export const drawnKey = (key0: string) => `${key0}~${restFace()}`;
+export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false): Promise<string> {
+  const key = drawnKey(key0);
+  if (made.has(key)) {
+    // Wanted now (`first`: a piece tapped to try on) while it still waits its turn: it goes to the front of the queue.
+    const job = first ? waiting.get(key) : undefined;
+    if (job) { const i = drawQ.indexOf(job); if (i > 0) { drawQ.splice(i, 1); drawQ.unshift(job); } }
+    return made.get(key)!;
+  }
   // Never holding a screen (Marwan 2026-12-07: "every screen instant, like Duolingo"): the key is the answer at once
   // (its box keeps its size, the phone draws the picture the moment it arrives, or from what it kept since the last
   // start), and the picture is taken in the background, two at a time.
@@ -91,7 +98,8 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
   made.set(key, now);
   if (hasArt(key)) return now;
   const el = make() as HTMLElement;
-  drawQ.push(async () => {
+  const job = async () => {
+    waiting.delete(key);
     await loadKept();
     if (hasArt(key)) return;
     const host = document.createElement('div');
@@ -109,11 +117,27 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
       got = await Promise.race([artOf(key, box), new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
     } catch { got = ''; } finally { host.remove(); }
     if (!got) made.delete(key); // asked again on the next paint
-  });
+  };
+  waiting.set(key, job);
+  if (first) drawQ.unshift(job); else drawQ.push(job);
   pumpDraws();
   return now;
 }
 const drawQ: (() => Promise<void>)[] = [];
+const waiting = new Map<string, () => Promise<void>>();
+/** Whether a picture made by `drawn` (its full key, as it returned) is on the phone yet. */
+export const drawnReady = (key: string) => hasArt(key);
+/** Pictures made by `drawn` let go of (full keys): taken off the queue if still waiting, freed on the phone if made. */
+export function forgetDrawn(keys: string[]) {
+  const gone: string[] = [];
+  for (const k of keys) {
+    const job = waiting.get(k);
+    if (job) { const i = drawQ.indexOf(job); if (i >= 0) drawQ.splice(i, 1); waiting.delete(k); }
+    made.delete(k);
+    if (hasArt(k)) gone.push(k);
+  }
+  dropArt(gone);
+}
 let drawing = 0;
 function pumpDraws() {
   while (drawing < 2 && drawQ.length) {
@@ -123,8 +147,8 @@ function pumpDraws() {
   }
 }
 /** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
-export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
-  return drawn(key, make, w, h);
+export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false): Promise<string> {
+  return drawn(key, make, w, h, first);
 }
 // A picture made in the background: its key is the answer at once (the phone draws it the moment it arrives), and one
 // that never came is asked again on the next paint.
@@ -251,10 +275,21 @@ function report(sid: string, kind: 'slow' | 'failed', e?: unknown) {
 let coverBy: string | null = null;
 export function coverKit(sid: string | null) {
   coverBy = sid;
-  // The tab bar steps away under a full-screen kit page (tasbih, adhkar), as under the web's dialog (Marwan 5 Dec).
-  document.documentElement.classList.toggle('kit-full', !!sid);
-  window.dispatchEvent(new Event('kit-full'));
+  barAway();
   if (!sid) window.dispatchEvent(new Event('kit-uncovered'));
+}
+// The tab bar steps away under a full-screen kit page (tasbih, adhkar, the builder, the shop's pages), as under the web's
+// dialog (Marwan 5 Dec; 7 Dec: the builder's Wear it / Buy button was hidden under the bar).
+let pagesOver = 0;
+function barAway() {
+  document.documentElement.classList.toggle('kit-full', !!coverBy || pagesOver > 0);
+  window.dispatchEvent(new Event('kit-full'));
+}
+/** A full page over the screens (it keeps its own back button and dock): the tab bar goes until it closes. */
+export function pageOver(): () => void {
+  pagesOver++; barAway();
+  let done = false;
+  return () => { if (done) return; done = true; pagesOver = Math.max(0, pagesOver - 1); barAway(); };
 }
 // A full-page screen opened over others (the builder, the shop, the room): the characters of the screens under it step
 // off until it closes (Marwan 2026-12-05: the Me page's character stayed on top of the builder's).

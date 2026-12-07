@@ -742,6 +742,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "font", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "art", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "drop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "kept", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
@@ -844,6 +845,14 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                 for (k, im) in got where NativeUiPlugin.arts[k] == nil { NativeUiPlugin.arts[k] = im }
                 call.resolve(["keys": got.map { $0.0 }])
             }
+        }
+    }
+    /// Pictures no longer wanted let go of (the room's try-on pictures once the decorate sheet closes): memory only.
+    @objc func drop(_ call: CAPPluginCall) {
+        let keys = (call.getArray("keys") ?? []).compactMap { $0 as? String }
+        DispatchQueue.main.async {
+            for k in keys { NativeUiPlugin.arts.removeValue(forKey: k) }
+            call.resolve()
         }
     }
     @objc func art(_ call: CAPPluginCall) {

@@ -96,8 +96,11 @@ export async function notePopup(msg: string, o: NoteOpts = {}): Promise<void> {
     addEventListener('popstate', onPop);
     addEventListener('hashchange', onPop);
     void ui().move({ sid: SCRIM, x: 0, ms: 0 }).then(() => ui().move({ sid: SCRIM, op: 1, ms: 140 })).catch(() => {});
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ph = h; await ui().move({ sid: CARD, y: H - h, ms: 0 }).catch(() => {}); return; }
-    await ui().move({ sid: CARD, y: H - h + 28, op: 0.3, ms: 0 }).catch(() => {});
+    // The card is brought on screen by a move: the phone's `update` keeps a surface where it is (Android ignores its x),
+    // so it stayed off to the side where it waits, and only the dim showed, holding the screen until a tap (Marwan
+    // 2026-12-07: "the screen becomes darker and I cannot scroll").
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ph = h; await ui().move({ sid: CARD, x: 0, y: H - h, op: 1, ms: 0 }).catch(() => {}); return; }
+    await ui().move({ sid: CARD, x: 0, y: H - h + 28, op: 0.3, ms: 0 }).catch(() => {});
     ph = h;
     void ui().move({ sid: CARD, y: H - h, op: 1, ms: 260, ease: 'css' }).catch(() => {});
   } else if (Math.abs(h - ph) > 1) { ph = h; void ui().move({ sid: CARD, y: H - h, ms: 180 }).catch(() => {}); }

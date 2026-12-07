@@ -111,6 +111,13 @@ public class NativeUiPlugin extends Plugin {
         }).start();
     }
 
+    /** Pictures no longer wanted let go of (the room's try-on pictures once the decorate sheet closes): memory only. */
+    @PluginMethod public void drop(PluginCall call) {
+        JSONArray ks = call.getArray("keys");
+        if (ks != null) for (int i = 0; i < ks.length(); i++) { String k = ks.optString(i, null); if (k != null) arts.remove(k); }
+        call.resolve();
+    }
+
     // Pictures kept across app starts (Marwan 2026-12-07: "everything from the phone's memory, like Duolingo"): each art is
     // also written to files/ui-art (its key in index.txt), and `kept` loads them back for the same build, language and
     // pixel ratio (`tag`), so a screen after a fresh start needs no picture drawn again.

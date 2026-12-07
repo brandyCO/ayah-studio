@@ -849,7 +849,7 @@ export type Msg =
   | { t: 'load'; n: number }
   // The bendy characters (bendyStage.ts, actor.ts `bendyActor()`): each on its own canvas, on screen or not by itself
   // (`see`), running under a moment too (only `vis`, the page hidden, stops them).
-  | { t: 'addb'; id: number; canvas: OffscreenCanvas | HTMLCanvasElement; px: number; code: string; info: BendyInfo; bold: boolean; feel: string; e: number; box: Region; still: boolean; phase: number }
+  | { t: 'addb'; id: number; canvas: OffscreenCanvas | HTMLCanvasElement; px: number; code: string; info: BendyInfo; bold: boolean; feel: string; e: number; box: Region; still: boolean; phase: number; rest?: string }
   | { t: 'see'; id: number; on: boolean }
   | { t: 'g'; id: number; c: Cmd }
   | { t: 'face'; id: number; xp: string | null; ms: number }
@@ -970,6 +970,7 @@ export function player(later: (f: (t: number) => void) => unknown, report: (o: O
     } else if (d.t === 'addb') {
       const s = new BendyStage(d.canvas, d.px, d.code, d.info, d.bold, FEELS[d.feel as keyof typeof FEELS] ?? FEELS.calm, d.e, d.box, (k) => pieces.get(k), askB, d.phase);
       s.quiet = quiet;
+      s.restF = d.rest ?? '';
       stages.set(d.id, { s, still: d.still, drawn: false, in: false, on: false });
     } else if (d.t === 'pieces') {
       for (const x of d.list) pieces.set(x.key, x.p);

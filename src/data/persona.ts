@@ -18,11 +18,23 @@ export function setPersona(p: Persona) {
   try { localStorage.setItem(KEY, p); } catch { /* private mode: this session only */ }
 }
 
+/** Whether a personality was picked in the builder (someone who never picked keeps the plain character). */
+export function chosen(): boolean {
+  try { const v = localStorage.getItem(KEY); return !!v && PERSONAS.includes(v as Persona); } catch { return false; }
+}
+
 /** The face each personality wears at rest, so the choice shows on the character everywhere, still or moving
- *  (Marwan 2026-12-07: "it didn't show on the character in the room, the path…"). Calm keeps the default smile. */
-export const REST_FACE: Record<Persona, string> = { calm: '', cheerful: 'happy', thoughtful: 'think', playful: 'wink' };
-/** The rest face for the user's own figure code ('' for anyone else). */
-export function restFaceFor(code: string | null | undefined): string {
-  if (!code) return '';
-  try { return localStorage.getItem('rankFigure') === code ? REST_FACE[persona()] : ''; } catch { return ''; }
+ *  (Marwan 2026-12-07: "it didn't show on the character in the room, the path…"). Calm: soft lids and a quiet smile. */
+export const REST_FACE: Record<Persona, string> = { calm: 'calm', cheerful: 'happy', thoughtful: 'think', playful: 'wink' };
+/** The rest face of the user's own character ('' until a personality was picked). */
+export function restFace(): string { return chosen() ? REST_FACE[persona()] : ''; }
+
+/** The user's own character doing its personality's own move again now and then, so the choice stays with it (Marwan
+ *  2026-12-07: "I wanted it to stay the same forever until the user changes it to another personality"): every 14–22 s
+ *  while `can()` (on screen, not reciting, nothing else just played). `play` is called with nothing; returns a stop. */
+export function keepHabit(play: () => void, can: () => boolean, alive: () => boolean): () => void {
+  let t = 0, off = false;
+  const next = (ms: number) => { t = window.setTimeout(() => { if (off || !alive()) return; if (!document.hidden && can()) play(); next(14000 + Math.random() * 8000); }, ms); };
+  if (chosen()) next(5000 + Math.random() * 4000);
+  return () => { off = true; window.clearTimeout(t); };
 }

@@ -341,6 +341,8 @@ type Laid = { laid: Record<string, [number, number, number, number]>; h: number 
 interface Plugin {
   font(o: { name: string; data: string }): Promise<void>;
   art(o: { key: string; png: string; w: number; h: number }): Promise<void>;
+  /** Pictures let go of (memory only; an app from before it has none). */
+  drop?(o: { keys: string[] }): Promise<void>;
   appearance?(o: { mode?: string }): Promise<{ mode: string }>;
   /** The pictures the phone kept from earlier runs (same build, language and pixel ratio: `tag`), loaded back; their keys. */
   kept?(o: { tag: string }): Promise<{ keys: string[] }>;
@@ -514,6 +516,13 @@ export async function sendArt(key: string, png: string, w: number, h: number): P
   return key;
 }
 export const forgetArt = () => sent.clear();
+/** Pictures no longer wanted let go of on the phone (they are drawn again if asked for later). */
+export function dropArt(keys: string[]) {
+  const p = ui() as Plugin;
+  if (!keys.length || !p.drop) return;
+  for (const k of keys) sent.delete(k);
+  void p.drop({ keys }).catch(() => {});
+}
 /** Art already on the phone under this key. */
 export const hasArt = (key: string) => sent.has(key);
 /** A picture already made as PNG (base64) sent as art under `key` (the living pictures' parts). */

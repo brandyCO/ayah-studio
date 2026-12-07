@@ -152,7 +152,7 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     const pc = WARDROBE[key(slot, v)];
     const locked = (key(slot, v) === PRIZE && !champion) || (!!piece(slot, v) && !owned(slot, v));
     const art = h('span', { class: 'fb-art', 'aria-hidden': 'true' });
-    art.innerHTML = WHOLE.has(slot as Tab) ? figureSvg(g, { still: true, ride: true }) : `<svg viewBox="2 2 36 36">${bustMarkup(g, 18, FACE.has(slot as Tab))}</svg>`;
+    art.innerHTML = WHOLE.has(slot as Tab) ? figureSvg(g, { still: true, ride: true, plain: true }) : `<svg viewBox="2 2 36 36">${bustMarkup(g, 18, FACE.has(slot as Tab))}</svg>`;
     const how = pc ? howText(key(slot, v) === PRIZE ? 'week' : pc.how) : '';
     const name = slot === 'bg' ? (v >= 8 ? label(slot, v) : rt('fb.tab.bg')) : slot === 'pose' ? poseLabel(f, v) : label(slot, v);
     return h('button', {
