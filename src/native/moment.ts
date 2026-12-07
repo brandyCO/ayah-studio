@@ -76,6 +76,7 @@ export function pic(key: string, make: () => Promise<HTMLCanvasElement | null> |
       const d = await pngOf(c);
       const i = nextImg++;
       await call('img', { i, d });
+      keyOf.set(i, key);
       return { i, w: c.width, h: c.height };
     })().catch(() => null);
     pics.set(key, p);
@@ -90,7 +91,7 @@ export function want(key: string, make: () => Promise<HTMLCanvasElement | null> 
   const k = wanted.get(key);
   if (k) return k;
   const i = nextImg++;
-  if (!key.endsWith('!')) wanted.set(key, i);
+  if (!key.endsWith('!')) { wanted.set(key, i); keyOf.set(i, key); }
   queue.push(async () => {
     try {
       const c = await make();
@@ -105,6 +106,10 @@ export function want(key: string, make: () => Promise<HTMLCanvasElement | null> 
   return i;
 }
 const wanted = new Map<string, number>();
+/** The key each kept picture was made for, so a forgotten one is made again the next time it is asked for. */
+const keyOf = new Map<number, string>();
+/** Pictures a playing scene owns (counted per scene), never dropped while one still shows them. */
+const inUse = new Map<number, number>();
 const queue: (() => Promise<void>)[] = [];
 let running = 0;
 /** Up to three pictures at once (drawing on the page, encoding in the worker and handing over overlap); started in the
@@ -140,8 +145,25 @@ export function ready(ids: number[], ms: number): Promise<void> {
   });
 }
 
-/** Pictures used once (text in this language): forgotten when the scene ends. */
-export function forget(ids: number[]) { if (ids.length) void call('forget', { ids }).catch(() => {}); }
+/** Pictures used once (text in this language): forgotten when the scene ends. The page forgets them too: it used to
+ *  keep handing out their ids, so the next moment asking for the same picture (the "Tap the chest" line, the Light
+ *  card, Continue…) got one the phone no longer had and showed nothing there (Marwan 2026-12-07: a second chest in a
+ *  session, the rival's, opened on an empty screen with only the character). A picture another playing scene still
+ *  shows is kept until it ends. */
+export function forget(ids: number[]) {
+  const drop = ids.filter((i) => i && !inUse.get(i));
+  for (const i of drop) {
+    const k = keyOf.get(i);
+    if (k !== undefined) {
+      if (wanted.get(k) === i) wanted.delete(k);
+      void pics.get(k)?.then((r) => { if (r?.i === i) pics.delete(k); });
+      keyOf.delete(i);
+    }
+    have.delete(i);
+  }
+  if (drop.length) void call('forget', { ids: drop }).catch(() => {});
+}
+const hold = (ids: number[], d: number) => { for (const i of ids) { const n = (inUse.get(i) ?? 0) + d; if (n > 0) inUse.set(i, n); else inUse.delete(i); } };
 
 // PNG encoding off the page's thread (a worker with an OffscreenCanvas): on a slow phone encoding was most of the cost
 // of a moment's pictures. Without OffscreenCanvas the page encodes.
@@ -422,10 +444,11 @@ export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Play
   let gone!: () => void;
   const isGone = new Promise<void>((r) => { gone = r; });
   handlers.set(id, (e) => {
-    if (e.n === 'gone') { handlers.delete(id); forget(s.own); gone(); return; }
+    if (e.n === 'gone') { handlers.delete(id); hold(s.own, -1); forget(s.own); gone(); return; }
     on(e);
   });
-  try { await call('play', { id, scene: JSON.stringify(s.data) }); } catch (e) { handlers.delete(id); throw e; }
+  hold(s.own, 1);
+  try { await call('play', { id, scene: JSON.stringify(s.data) }); } catch (e) { handlers.delete(id); hold(s.own, -1); forget(s.own); throw e; }
   // While it plays, the screens' own characters (on the Stage, above every screen) step off (base.ts `kit-moment`):
   // one stood at the bottom of the chest moment, the Goals screen's, under the moment's own (Marwan 2026-12-05).
   playing++; window.dispatchEvent(new CustomEvent('kit-moment', { detail: playing }));
