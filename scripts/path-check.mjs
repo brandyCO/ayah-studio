@@ -38,18 +38,18 @@ async function start() {
   await open();
 }
 // The time from the tab's address to the path's screen being handed to the phone (NativeUi show / __uiAt).
-async function openPath(label) {
-  await run("location.hash = '#/goals'"); await sleep(6000);
+async function openPath(label, to = '#/learn', from = '#/goals') {
+  await run(`location.hash = '${from}'`); await sleep(6000);
   await run('globalThis.__uiAt = 0');
   const t0 = Date.now();
-  await run("location.hash = '#/learn'");
+  await run(`location.hash = '${to}'`);
   let ms = 0;
   for (let i = 0; i < 80; i++) { await sleep(100); if (await run('globalThis.__uiAt || 0')) { ms = Date.now() - t0; break; } }
-  log(`${label}: path on screen in ${ms || '> 8000'} ms (6x CPU)`);
+  log(`${label}: ${to} on screen in ${ms || '> 8000'} ms (6x CPU)`);
   await sleep(1500); shot(label.replace(/\W+/g, '-'));
 }
 await start();
-await run(`(() => { for (const [k, v] of Object.entries({ onboarded: '1', guideSeen: '1', tourSeen: '1', seasonTeaser: '1', mushafAsked: '1', mushafHint: '1', welcomed: '1', whyHere: '[]', comebackSeen: '9999-12-31', courseNow: '${COURSE}' })) localStorage.setItem(k, v); localStorage.removeItem('obProgress'); })()`);
+await run(`(() => { for (const [k, v] of Object.entries({ onboarded: '1', guideSeen: '1', tourSeen: '1', seasonTeaser: '1', mushafAsked: '1', mushafHint: '1', welcomed: '1', whyHere: '[]', comebackSeen: '9999-12-31', appCheck: '1', courseNow: '${COURSE}' })) localStorage.setItem(k, v); localStorage.removeItem('obProgress'); })()`);
 await start(); await sleep(20000);
 await openPath('first open');
 // The pinned unit card across unit boundaries, recorded.
@@ -64,5 +64,33 @@ await start(); await sleep(12000);
 await openPath('after app restart');
 await start(); await sleep(4000);
 await openPath('right after app start');
+// Every main tab, cold (just after a fresh start) and warm (opened again).
+for (const tab of ['#/goals', '#/ranks', '#/me', '#/news']) {
+  await start(); await sleep(4000);
+  await openPath(`cold ${tab}`, tab, '#/learn');
+  await openPath(`warm ${tab}`, tab, '#/learn');
+}
+// Sheets and moments (src/appCheck.ts): from the call to the first thing handed to the phone (a kit screen shown or a
+// moment's scene played), the gift calendar and the chest among them.
+const HOOK = `(() => { const C = window.Capacitor; if (!C || C.__hooked) return; C.__hooked = 1; window.__calls = []; const np = C.nativePromise.bind(C);
+  C.nativePromise = (p, m, o) => { window.__calls.push([p, m, performance.now()]); return np(p, m, o); }; })()`;
+await start(); await sleep(12000);
+await run(HOOK);
+for (const name of ['sheet:week-gifts', 'moment:chest', 'moment:streak', 'moment:unlock-shop', 'sheet:shop', 'sheet:tasbih']) {
+  for (let i = 0; i < 20 && !(await run('!!globalThis.__check')); i++) await sleep(500);
+  await run('window.__calls = []');
+  const t = await run(`(() => { const t = performance.now(); __check.run(${JSON.stringify(name)}); return t; })()`);
+  let ms = 0;
+  for (let i = 0; i < 100 && !ms; i++) {
+    await sleep(100);
+    const hit = await run(`(window.__calls || []).find((c) => (c[0] === 'NativeUi' && c[1] === 'show') || (c[0] === 'Moment' && c[1] === 'play'))`);
+    if (hit) ms = Math.round(hit[2] - t);
+  }
+  log(`${name}: first frame handed to the phone in ${ms || '> 10000'} ms (6x CPU)`);
+  await sleep(900); shot(`${name.replace(/\W+/g, '-')}-1s`);
+  await sleep(2500); shot(`${name.replace(/\W+/g, '-')}-3s`);
+  if (!sh(`adb shell pidof ${PKG}`)) log(`  ${name}: the app closed`);
+  await start(); await sleep(12000); await run(HOOK); // each one from a freshly started app
+}
 fs.writeFileSync(`${OUT}/logcat.txt`, sh('adb logcat -d | grep -iE "AndroidRuntime|FATAL|NativeUi" | tail -300'));
 process.exit(0);

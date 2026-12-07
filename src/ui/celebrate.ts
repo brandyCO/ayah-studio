@@ -420,7 +420,6 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   const least = Math.max(2, lo - (roll ? 1 : 0), up), most = Math.max(least + 1, hi - (roll ? 1 : 0));
   const need = least + Math.random() * (most - least);
   const almostAt = most >= 4 && Math.random() < (tier >= 2 ? 0.85 : 0.55) ? 0.5 + Math.random() * 0.3 : 2;
-  const jolt = isChest ? h('div', { class: 'cel-chest-jolt' }, chestArt(tier), crackArt()) : null;
   // Upgrades: on some of the taps before it can open (picked at random), the chest flares and its badge climbs
   // ×2 → ×3 → ×4; when it opens, the extra chests drop in beside it.
   const upAt = new Set<number>();
@@ -442,6 +441,8 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       },
     })).then(() => undefined, () => undefined);
   }
+  // The web chest (made only for the web moment: on the phone the scene draws its own, without this work first).
+  const jolt = isChest ? h('div', { class: 'cel-chest-jolt' }, chestArt(tier), crackArt()) : null;
   const upAura = up > 1 ? h('span', { class: 'cel-up-aura', 'aria-hidden': 'true' }) : null;
   const upBadge = up > 1 ? h('span', { class: `cel-up${still ? ` u${up} on` : ''}`, 'aria-hidden': 'true' }, still ? `×${up}` : '') : null;
   // The idle nudge (CSS) on its own layer around the jolt (taps, squashes): one motion per layer, so the graphics

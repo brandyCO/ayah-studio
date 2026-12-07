@@ -41,8 +41,8 @@ if (q.get('prof')) {
 } else if (q.get('chest')) {
   const up = +q.get('chest')!;
   const lt = +(q.get('light') ?? 30);
-  void Promise.all([import('../src/ui/celebrate'), import('../src/ui/dom'), import('../src/i18n/front')]).then(([c, d, f]) => c.celebrate({ kind: 'chest', title: 'Read 5 pages', sub: 'Goal met', up,
-    loot: [{ kind: 'light', n: lt * up }, ...(up > 1 ? [{ kind: 'item' as const, art: d.h('span', { class: 'cel-x2' }, `×${up}`), label: f.fe('ch.up', { n: up }), rare: true }] : [])] }, null, lt * up));
+  void Promise.all([import('../src/ui/celebrate'), import('../src/ui/dom'), import('../src/i18n/front')]).then(([c, d, f]) => ((window as unknown as { __t0: number }).__t0 = performance.now(), c.celebrate({ kind: 'chest', title: 'Read 5 pages', sub: 'Goal met', up,
+    loot: [{ kind: 'light', n: lt * up }, ...(up > 1 ? [{ kind: 'item' as const, art: d.h('span', { class: 'cel-x2' }, `×${up}`), label: f.fe('ch.up', { n: up }), rare: true }] : [])] }, null, lt * up)));
 } else if (q.get('cel')) {
   // ?cel=lantern | star | medal:STEP | rosette:STEP | khatm | flame:STEP | hifz:STEP[:FROM] | icon:STEP
   const [k, a, b2] = q.get('cel')!.split(':');
