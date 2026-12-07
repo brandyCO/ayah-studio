@@ -325,6 +325,8 @@ export function openShopNative(c: ShopCtx) {
     let without = false, justGot = false;
     sheet?.close();
     const me = nativeSheet(async (tp, L, closeSheet) => {
+      // "Not enough Light" leads on to where Light is earned (the Goals tab).
+      const earn = { label: sht('sh.earn'), on: () => { closeSheet(); close(); setTimeout(() => { location.hash = '#/goals'; }, 80); } };
       const st = w.state();
       if (st === 'own') without = false;
       const [rc, r2] = RAR[w.rar];
@@ -341,10 +343,12 @@ export function openShopNative(c: ShopCtx) {
       if (st === 'buy') {
         const price = w.price ?? 0, left = wallet();
         if (left >= price) acts.push(row({ h: 52, r: 16, jc: 'c', al: 'c', gap: 6, bg: '#ff4caf2a', edge: [4, '#ff3a8a20'], label: sht('sh.get'), tap: tp.on(() => {
-          if (!w.doBuy?.()) { toast(sht('sh.need', { n: Math.max(0, price - wallet()) })); return; }
+          if (!w.doBuy?.()) { toast(sht('sh.need', { n: Math.max(0, price - wallet()) }), { action: earn }); return; }
           void import('../../ui/sfx').then((m) => { m.sfx.pop(0, w.rar === 'legendary' || w.rar === 'mythic'); m.sfx.shimmer(); });
           haptic(20);
-          toast(sht('sh.got', { name: w.name }));
+          // got it: the note's way on is to wear it / put it in the room at once
+          const u = w.use;
+          toast(sht('sh.got', { name: w.name }), u && !u.active() ? { action: { label: sht(u.label), on: () => void Promise.resolve(u.run()).then(() => { haptic(12); void me.update(); scr.paint(); o.onChange?.(); }, (e) => toast((e as Error).message)) } } : undefined);
           justGot = true;
           void me.update(); scr.paint(); o.onChange?.();
         }) }, tx(sht('sh.get'), 17, '#ffffffff', { wt: 900 }), img(starK, 20), tx(num(price), 17, '#ffffffff', { wt: 900 })));
@@ -371,7 +375,7 @@ export function openShopNative(c: ShopCtx) {
               haptic(20);
               toast(sht(now ? 'sh.giftSent' : 'sh.giftQueued', { name: gift.name }));
               closeSheet(); close();
-            } catch (err) { toast((err as Error).message === 'need' ? sht('sh.need', { n: price - wallet() }) : (err as Error).message); }
+            } catch (err) { if ((err as Error).message === 'need') toast(sht('sh.need', { n: price - wallet() }), { action: earn }); else toast((err as Error).message); }
           }) }, tx(`${sht('sh.giftThis', { name: gift.name })} ·`, 15, L.text, { wt: 900 }), img(starK, 18), tx(num(price), 15, L.text, { wt: 900 })));
       }
       if (st === 'locked') {

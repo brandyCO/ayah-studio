@@ -77,12 +77,15 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
   if (view === 'tr') {
     const cur = currentTranslation();
     const groups = translationGroups().map((g) => card(L, { k: `tg:${g.name}`, gap: 0 }, tx(g.name, 14, L.muted, { wt: 900, p: [0, 0, 4, 0] }),
-      ...g.items.map((x) => row({ k: `t:${x.id}`, gap: 10, p: [11, 4, 11, 4], op: busyTr && busyTr !== x.id ? 0.6 : 1, label: x.translator, tap: tp.on(async () => {
-        if (x.id === currentTranslation() || busyTr) return;
-        haptic(6); busyTr = x.id; repaint();
-        try { await surahTranslation(1, x.id); setTranslation(x.id); view = null; }
-        catch { toast(t('tr.failed')); }
-        busyTr = ''; repaint();
+      ...g.items.map((x) => row({ k: `t:${x.id}`, gap: 10, p: [11, 4, 11, 4], op: busyTr && busyTr !== x.id ? 0.6 : 1, label: x.translator, tap: tp.on(function pick() {
+        void (async () => {
+          if (x.id === currentTranslation() || busyTr) return;
+          haptic(6); busyTr = x.id; repaint();
+          // failed (offline, a slow connection): the note offers to try once more
+          try { await surahTranslation(1, x.id); setTranslation(x.id); view = null; }
+          catch { toast(t('tr.failed'), { action: { label: t('common.reload'), on: pick } }); }
+          busyTr = ''; repaint();
+        })();
       }) }, tx(x.translator, 15, L.text, { wt: 800, grow: 1 }),
       tx(x.id === cur ? '✓' : busyTr === x.id ? '…' : '', 16, L.accent, { wt: 900 })))));
     return { top: await backBtn(t('tr.title'), () => { view = null; repaint(); }), body: body(note(t('tr.note')), ...groups) };
