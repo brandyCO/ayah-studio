@@ -178,7 +178,6 @@ async function run(c: WelcomeMoment): Promise<WelcomeHandle | null> {
         R(btn).animate(bp, { duration: (bp.length - 1) * F, easing: 'linear', fill: 'both' });
         const ep = pop(0.92, 360, 10);
         R(ems.get(now)!).animate(ep.map((k) => ({ ...k, opacity: 1 })), { duration: (ep.length - 1) * F, easing: 'linear', fill: 'both' });
-        s.hap(0, [8]);
         s.tap(0, tapAt, true);
       });
       p.cue('ready', s.cueData('ready'));
