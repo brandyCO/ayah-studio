@@ -54,7 +54,7 @@ if (!only || only === "art") {
   const page = await ctx.newPage();
   await page.setContent(`<style>body{margin:0}svg{display:block;width:512px;height:512px}</style>${svg}`);
   await page.screenshot({ path: join(out, 'icon-512.png') });
-  for (const [lang, title, line] of [['en', 'Ayah Studio', 'Read, learn and share the Quran'], ['ar', 'آية ستوديو', 'اقرأ القرآن وتعلّمه وشاركه']]) {
+  for (const [lang, title, line] of [['en', 'Ayamo', 'Quran & Dhikr, every day'], ['ar', 'آيامو', 'قرآن وذكر كل يوم']]) {
     await page.setViewportSize({ width: 1024, height: 500 });
     const html = `<!doctype html><html dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><meta charset="utf-8"><style>
       @font-face { font-family: N; src: url(${base}fonts/Nunito-latin.woff2); font-weight: 200 1000; }
