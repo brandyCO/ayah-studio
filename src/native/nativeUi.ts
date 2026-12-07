@@ -45,6 +45,9 @@ export interface N {
   wrap?: boolean;
   /** a row that scrolls sideways (the web's overflow-x: auto): children at their own width, the rest dragged into view (needs an `id` to keep its place) */
   hs?: boolean;
+  /** a column at most this tall (CSS px; or its own `h`), whose children scroll up and down inside it (the web's
+   *  max-height + overflow-y: auto); give it an `id` (its place is kept by id: a new id starts at the top) */
+  vs?: number;
   /** its place is told back (`laid`): a character or a living picture is put there */
   id?: string;
 }
@@ -63,7 +66,7 @@ export const grow = (): N => ({ t: 'b', grow: 1, kids: [] });
 
 // —— Layout (ported to Java / Swift) ——
 export type Measure = (n: N, maxW: number) => { w: number; h: number };
-export interface Box { x: number; y: number; w: number; h: number; kids?: Box[]; /** how far an `hs` row can scroll */ hsMax?: number }
+export interface Box { x: number; y: number; w: number; h: number; kids?: Box[]; /** how far an `hs` row can scroll */ hsMax?: number; /** how far a `vs` column can scroll */ vsMax?: number }
 const P = (n: N) => n.p ?? [0, 0, 0, 0];
 
 /** Lays `n` out in `maxW` (its width when it fills); returns its frame and its children's, each from its parent's top left. */
@@ -187,7 +190,9 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
     else { const ref = n.w != null || n.pw != null ? inner : cw; flow.forEach((k, i) => { const al = k.self ?? n.al ?? 'x'; boxes[i].x = al === 'c' ? (ref - boxes[i].w) / 2 : al === 'e' ? ref - boxes[i].w : 0; }); }
   }
   const w = n.w ?? (n.fit ? cw + p[1] + p[3] : W);
-  const h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
+  let h = Math.max(n.h ?? ch + p[0] + p[2], n.minH ?? 0);
+  let vsMax = 0;
+  if (n.vs && n.d !== 'r') { const full = ch + p[0] + p[2]; if (n.h == null) h = Math.max(Math.min(full, n.vs), n.minH ?? 0); vsMax = Math.max(0, full - h); }
   // Room a minimum height adds: a column places its children by `jc`, a row by its children's `al` (centred by default).
   const extra = h - (ch + p[0] + p[2]); // (a fixed height too: an icon in a round button sits in its middle)
   if (extra > 0.5) boxes.forEach((b, i) => {
@@ -214,7 +219,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
   const out: Box[] = [];
   let fi = 0, oi = 0;
   for (const k of n.kids ?? []) out.push(k.abs ? over[oi++] : boxes[fi++]);
-  return { x: 0, y: 0, w, h, kids: out, ...(hsMax ? { hsMax } : {}) };
+  return { x: 0, y: 0, w, h, kids: out, ...(hsMax ? { hsMax } : {}), ...(vsMax ? { vsMax } : {}) };
 }
 // Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
 
@@ -284,6 +289,7 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
     if (n.bd) { path(cx, x + n.bd[0] / 2, y + n.bd[0] / 2, b.w - n.bd[0], b.h - n.bd[0], r); cx.strokeStyle = cssCol(n.bd[1]); cx.lineWidth = n.bd[0]; cx.stroke(); }
     if (n.clip) { path(cx, x, y, b.w, b.h, r); cx.clip(); }
     if (n.hs) { cx.beginPath(); cx.rect(x, y - 8, b.w, b.h + 16); cx.clip(); }
+    if (n.vs) { cx.beginPath(); cx.rect(x, y, b.w, b.h); cx.clip(); } // (the mock shows its top)
     if (n.lv) mockLiving(cx, n, b, x, y, imgs);
     (n.kids ?? []).forEach((k, i) => mockDraw(cx, k, b.kids![i], x, y, imgs, rtl));
   } else if (n.t === 'x') {

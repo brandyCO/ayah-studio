@@ -17,6 +17,8 @@ final class UiN {
     var al: Character? = nil, jc: Character = "s", selfAl: Character? = nil
     var w: CGFloat?, h: CGFloat?, pw: CGFloat?, minH: CGFloat = 0, grow: CGFloat = 0, dx: CGFloat = 0
     var fit = false, wrap = false, hs = false, rtl: Bool?
+    /// a column at most this tall whose children scroll inside it (0: none)
+    var vs: CGFloat = 0
     var abs: [CGFloat?]?
     var bg: CGColor?, gp: [CGFloat] = [], gc: [CGColor] = [], ga: CGFloat = 180
     var r: [CGFloat] = [0, 0, 0, 0], bdw: CGFloat = 0, bdc: CGColor?, edgeH: CGFloat = 0, edgeC: CGColor?
@@ -32,7 +34,7 @@ final class UiN {
     func copy() -> UiN {
         let n = UiN()
         n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.selfAl = selfAl; n.w = w; n.h = h; n.pw = pw
-        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.rtl = rtl; n.abs = abs
+        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.vs = vs; n.rtl = rtl; n.abs = abs
         n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC
         n.shY = shY; n.shB = shB; n.shC = shC; n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold
         n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta
@@ -57,7 +59,7 @@ final class UiN {
         if let p = o["p"] as? [Any] { for i in 0..<min(4, p.count) { n.p[i] = num(p[i]) } }
         n.al = ch(o, "al"); n.jc = ch(o, "jc") ?? "s"; n.selfAl = ch(o, "self")
         n.w = fl(o, "w"); n.h = fl(o, "h"); n.pw = fl(o, "pw"); n.minH = fl(o, "minH") ?? 0; n.grow = fl(o, "grow") ?? 0
-        n.fit = (o["fit"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.hs = (o["hs"] as? Bool) ?? false; n.dx = fl(o, "dx") ?? 0
+        n.fit = (o["fit"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.hs = (o["hs"] as? Bool) ?? false; n.vs = fl(o, "vs") ?? 0; n.dx = fl(o, "dx") ?? 0
         n.rtl = o["rtl"] as? Bool
         if let a = o["abs"] as? [Any] { n.abs = (0..<4).map { i -> CGFloat? in i < a.count && !(a[i] is NSNull) ? num(a[i]) : nil } }
         n.bg = col(o["bg"])
@@ -84,7 +86,7 @@ final class UiN {
     }
 }
 
-final class UiBox { var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, hsMax: CGFloat = 0; var kids: [UiBox]? }
+final class UiBox { var x: CGFloat = 0, y: CGFloat = 0, w: CGFloat = 0, h: CGFloat = 0, hsMax: CGFloat = 0, vsMax: CGFloat = 0; var kids: [UiBox]? }
 
 // ---------- fonts: the app's own, sent once as TTF (`font`)
 enum UiFonts {
@@ -147,7 +149,8 @@ private func uiText(_ n: UiN, _ maxW: CGFloat, _ rtl: Bool) -> [CTLine] {
     var attrs: [NSAttributedString.Key: Any] = [.font: font, NSAttributedString.Key(kCTParagraphStyleAttributeName as String): para,
                                                 NSAttributedString.Key(kCTForegroundColorAttributeName as String): n.c]
     if n.ls != 0 { attrs[.kern] = n.ls }
-    let a = NSAttributedString(string: s, attributes: attrs)
+    let a = NSMutableAttributedString(string: s, attributes: attrs)
+    sawsFit(a, font)
     let fs = CTFramesetterCreateWithAttributedString(a)
     let path = CGPath(rect: CGRect(x: 0, y: 0, width: max(1, maxW), height: 100_000), transform: nil)
     let frame = CTFramesetterCreateFrame(fs, CFRange(location: 0, length: 0), path, nil)
@@ -163,6 +166,26 @@ private func uiText(_ n: UiN, _ maxW: CGFloat, _ rtl: Bool) -> [CTLine] {
     }
     n.textRtl = dir == .rightToLeft
     return lines
+}
+/// ﷺ (U+FDFA) drawn at the text's own size: the phone's Arabic face draws it as one long ligature taller than the line
+/// (Marwan's screenshot, 2026-12-07), so its run gets that face scaled until the glyph's ink fits the line's height.
+private func sawsFit(_ a: NSMutableAttributedString, _ font: CTFont) {
+    let str = a.string as NSString
+    var at = str.range(of: "\u{FDFA}")
+    guard at.location != NSNotFound else { return }
+    let fb = CTFontCreateForString(font, "\u{FDFA}" as CFString, CFRange(location: 0, length: 1))
+    var ch: [UniChar] = [0xFDFA], g: [CGGlyph] = [0]
+    guard CTFontGetGlyphsForCharacters(fb, &ch, &g, 1) else { return }
+    var ink = CGRect.zero
+    CTFontGetBoundingRectsForGlyphs(fb, .horizontal, &g, &ink, 1)
+    let room = (CTFontGetAscent(font) + CTFontGetDescent(font)) * 0.9
+    guard ink.height > room, ink.height > 0 else { return }
+    let small = CTFontCreateCopyWithAttributes(fb, CTFontGetSize(fb) * room / ink.height, nil, nil)
+    while at.location != NSNotFound {
+        a.addAttribute(.font, value: small, range: at)
+        let from = at.location + at.length
+        at = str.range(of: "\u{FDFA}", options: [], range: NSRange(location: from, length: str.length - from))
+    }
 }
 private func uiLineW(_ l: CTLine) -> CGFloat {
     CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(l))
@@ -255,7 +278,8 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
         }
     }
     let w = n.w ?? (n.fit ? cw + p[1] + p[3] : W)
-    let h = max(n.h ?? (chh + p[0] + p[2]), n.minH)
+    var h = max(n.h ?? (chh + p[0] + p[2]), n.minH)
+    if n.vs > 0 && n.d != "r" { let full = chh + p[0] + p[2]; if n.h == nil { h = max(min(full, n.vs), n.minH) }; out.vsMax = max(0, full - h) } // a column that scrolls inside itself
     // room a minimum height adds: a column by `jc`, a row by its children's `al` (centred by default)
     let extra = h - (chh + p[0] + p[2]) // a fixed height too (an icon centred in its round button)
     if extra > 0.5 { for (i, b) in boxes.enumerated() { let k = flow[i]; let c = n.d == "r" ? (k.selfAl ?? n.al ?? "c") : n.jc; b.y += c == "c" ? extra / 2 : c == "e" ? extra : c == "b" && boxes.count > 1 ? extra * CGFloat(i) / CGFloat(boxes.count - 1) : 0 } }
@@ -410,6 +434,11 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                 let strip = CALayer(); strip.frame = CGRect(x: 0, y: 8, width: b.w, height: b.h); win.addSublayer(strip)
                 L.strip = strip; holder = strip
                 strip.setAffineTransform(CGAffineTransform(translationX: hsShift(n, b), y: 0))
+            } else if n.vs > 0 { // the children ride a strip moved up and down inside the column's window
+                let win = CALayer(); win.frame = local; win.masksToBounds = true; holder.addSublayer(win)
+                let strip = CALayer(); strip.frame = CGRect(x: 0, y: 0, width: b.w, height: b.h); win.addSublayer(strip)
+                L.strip = strip; holder = strip
+                strip.setAffineTransform(CGAffineTransform(translationX: 0, y: -vsOffOf(n, b)))
             }
             if let ks = b.kids { for (i, k) in n.kids.enumerated() { let c = build(k, ks[i], 0, 0); L.kids.append(c); holder.addSublayer(c.root) } }
         } else if n.t == "x" {
@@ -554,13 +583,14 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY
         let inside = p.x >= x && p.y >= y && p.x <= x + L.frameIn.width && p.y <= y + L.frameIn.height
         if !inside && !(L.node.t == "b" && L.node.kids.contains(where: { $0.abs != nil })) { return nil }
-        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x
-        for k in L.kids.reversed() { if let r = hit(k, kx, y, p) { return r } }
+        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x, ky = L.node.vs > 0 ? y - vsOffOf(L.node, L.box) : y
+        if L.node.vs > 0 && !inside { return nil } // (what scrolled out of the column is not there)
+        for k in L.kids.reversed() { if let r = hit(k, kx, ky, p) { return r } }
         return inside && (L.node.tap != nil || L.node.hold != nil) ? L : nil
     }
     override func point(inside p: CGPoint, with event: UIEvent?) -> Bool {
         guard let t = top else { return false }
-        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil
+        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil || vsFind(t, 0, 0, p) != nil
     }
 
     // —— rows that scroll sideways (`hs`): their place kept by id across new trees, dragged and flung like a list
@@ -574,9 +604,35 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     private func hsFind(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ p: CGPoint) -> UiLayers? {
         let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY
         guard p.x >= x, p.y >= y, p.x <= x + L.frameIn.width, p.y <= y + L.frameIn.height else { return nil }
-        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x
-        for k in L.kids.reversed() { if let r = hsFind(k, kx, y, p) { return r } }
+        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x, ky = L.node.vs > 0 ? y - vsOffOf(L.node, L.box) : y
+        for k in L.kids.reversed() { if let r = hsFind(k, kx, ky, p) { return r } }
         return L.node.hs && L.box.hsMax > 0 ? L : nil
+    }
+    // —— columns that scroll inside themselves (`vs`): kept by id like `hs`; an up-and-down drag that starts in one is theirs
+    private var vsOff: [String: CGFloat] = [:]
+    private var vsL: UiLayers?, vsStart: CGFloat = 0, vsV: CGFloat = 0, vsT: CFTimeInterval = 0, vsLink: CADisplayLink?
+    private func vsKey(_ n: UiN) -> String { n.id ?? "vs" }
+    func vsOffOf(_ n: UiN, _ b: UiBox) -> CGFloat { max(0, min(b.vsMax, vsOff[vsKey(n)] ?? 0)) }
+    private func vsFind(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ p: CGPoint) -> UiLayers? {
+        let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY
+        guard p.x >= x, p.y >= y, p.x <= x + L.frameIn.width, p.y <= y + L.frameIn.height else { return nil }
+        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x, ky = L.node.vs > 0 ? y - vsOffOf(L.node, L.box) : y
+        for k in L.kids.reversed() { if let r = vsFind(k, kx, ky, p) { return r } }
+        return L.node.vs > 0 && L.box.vsMax > 0 ? L : nil
+    }
+    private func vsSet(_ L: UiLayers, _ o: CGFloat) {
+        vsOff[vsKey(L.node)] = max(0, min(L.box.vsMax, o))
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        L.strip?.setAffineTransform(CGAffineTransform(translationX: 0, y: -vsOffOf(L.node, L.box)))
+        CATransaction.commit()
+    }
+    @objc private func glideV() {
+        guard let L = vsL else { vsLink?.invalidate(); return }
+        let now = CACurrentMediaTime(), dt = max(0, now - vsT); vsT = now
+        let o = vsOffOf(L.node, L.box) + vsV * CGFloat(dt)
+        vsV *= CGFloat(pow(0.998, dt * 1000))
+        vsSet(L, o)
+        if abs(vsV) < 5 || o <= 0 || o >= L.box.vsMax { vsLink?.invalidate(); vsLink = nil }
     }
     private func hsSet(_ L: UiLayers, _ o: CGFloat) {
         hsOff[hsKey(L.node)] = max(0, min(L.box.hsMax, o))
@@ -585,6 +641,19 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         CATransaction.commit()
     }
     @objc private func panned(_ g: UIPanGestureRecognizer) {
+        if let V = vsL { // up and down inside a `vs` column
+            let dy = g.translation(in: self).y
+            switch g.state {
+            case .began: vsLink?.invalidate(); vsStart = vsOffOf(V.node, V.box); holdTimer?.invalidate(); press(pressed, false); pressed = nil
+            case .changed: vsSet(V, vsStart - dy)
+            case .ended, .cancelled:
+                vsV = -g.velocity(in: self).y; vsT = CACurrentMediaTime()
+                vsLink?.invalidate()
+                let link = CADisplayLink(target: self, selector: #selector(glideV)); link.add(to: .main, forMode: .common); vsLink = link
+            default: break
+            }
+            return
+        }
         guard let L = hsL else { return }
         let dx = g.translation(in: self).x
         switch g.state {
@@ -609,7 +678,8 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         guard g === pan, let t = top else { return super.gestureRecognizerShouldBegin(g) }
         let v = pan.velocity(in: self)
-        guard abs(v.x) > abs(v.y) else { return false }
+        hsL = nil; vsL = nil
+        guard abs(v.x) > abs(v.y) else { vsL = vsFind(t, 0, 0, pan.location(in: self)); return vsL != nil }
         hsL = hsFind(t, 0, 0, pan.location(in: self))
         return hsL != nil
     }
