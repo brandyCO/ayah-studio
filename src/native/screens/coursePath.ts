@@ -1,6 +1,7 @@
 // A course's path (#/learn when the course picked is not Memorise) and the course picker (#/learn/courses), laid out
 // by the phone from the course's own data (ui/courseModel.ts), never from the page (docs/native.md). No web path is
 // built under it. Taps call the same functions the web path calls (courseModel.ts goLesson / openPathChest).
+import { playerRoom } from '../readerBars';
 import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import '../../ui/course.css';
@@ -38,7 +39,8 @@ const STAR = G.star;
 // Duolingo's look: one flat colour behind the path (course.css .screen.lp.cp), no sky, hills or bands
 export const flat = (L: Look) => cssBox('screen learn lp cp').bg ?? L.bg;
 const sky = (L: Look): [number, string][] => [[0, flat(L)], [1, flat(L)]];
-const tabRoom = () => 64 + safe().b;
+/** The dock's place: above the tab bar, and above the player bar while a recitation plays here. */
+const tabRoom = () => { const p = playerRoom(); return p ? 72 + safe().b + p : 64 + safe().b; };
 const chunky = (label: string, tap: string | undefined, bg: string, edge: string, c = WHITE, o: Partial<N> = {}) =>
   row({ bg, edge: [4, edge], r: 16, minH: 50, jc: 'c', p: [12, 16, 12, 16], tap, label, ...o }, tx(label.toUpperCase(), 16, c, { wt: 900, ls: 0.8, ta: 'c' }));
 
@@ -182,7 +184,7 @@ export function mount(root: HTMLElement): () => void {
       }, 600);
     }
     return { top: topAll, body, dock, dockB: tabRoom(), sky: sky(L), bg: L.bg, at };
-  }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look', 'course-kept', 'course-tip']);
+  }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look', 'bar-room', 'course-kept', 'course-tip']);
   // The pinned card follows the unit whose divider has reached the top of the path (its place in the body, from our
   // own layout, against the body's scroll); the unit before the first divider until then.
   const repin = () => {

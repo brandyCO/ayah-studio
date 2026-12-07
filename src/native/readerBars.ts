@@ -183,6 +183,20 @@ const listen = () => listening ??= Ui.addListener('tap', (e) => {
 let cx: CanvasRenderingContext2D | null = null;
 
 /** A bar drawn by the phone from a model, or null where the phone has no kit (the page shows its own). */
+/** The height each bottom bar takes on screen now (0 when away), so screens with a dock keep it above them. */
+const shownH = new Map<string, number>();
+function room(sid: string, h: number) {
+  if ((shownH.get(sid) ?? 0) === h) return;
+  shownH.set(sid, h);
+  dispatchEvent(new Event('bar-room'));
+}
+/** Room the player bar takes over a tab screen's bottom (QA 2026-12-07: the path's tour card sat under it), 0 when it is
+ *  not showing there; a dock sits this much higher (`bar-room` fires when it changes). */
+export const playerRoom = () => {
+  const b = document.body.classList, h = shownH.get('player') ?? 0;
+  return h && b.contains('listening-away') && !b.contains('mushaf-mode') ? h + 8 : 0;
+};
+
 export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   if (!uiOn()) return null;
   let model: M | null = null, on = false, dead = false, busy = false, again = false, h = 0, at = 0;
@@ -234,8 +248,10 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
           at = where(true).y;
           if (glide) await Ui.move({ sid: o.sid, y: at, ms: 200, ease: 'css' });
         }
+        room(o.sid, h);
       } else if (on) {
         on = false;
+        room(o.sid, 0);
         await Ui.move({ sid: o.sid, y: where(false).y, ms: 200, ease: 'css' });
         if (!on && !dead) await Ui.hide({ sid: o.sid });
       }
@@ -257,6 +273,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     removeEventListener('bars-moved', resync);
     removeEventListener('hashchange', resync);
     taps.delete(o.sid);
+    room(o.sid, 0);
     if (on) void Ui.gone({ sid: o.sid }).catch(() => {});
   }
   return { set(m) { model = m; void sync(); }, place: resync, stop };
