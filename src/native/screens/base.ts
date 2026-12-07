@@ -3,7 +3,7 @@
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
 import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
-import { Ui as NUi, art, artOf, colN, dropArt, hasArt, loadKept, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, colN, dropArt, hasArt, loadKept, placeFields, row, safe, txt, uiFont, uiFontFor, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
@@ -317,7 +317,9 @@ async function readSnap(sid: string, dark: boolean): Promise<Omit<Surface, 'sid'
     await loadKept();
     const imgs: string[] = [];
     imgsIn(o.s.top, imgs); imgsIn(o.s.body, imgs); imgsIn(o.s.dock, imgs);
-    return imgs.every(hasArt) ? o.s : null;
+    // Shown even when a few pictures are not on the phone yet (they come in with the fresh build): a screen with a gap
+    // where a picture goes beats a blank one (QA 2026-12-07: Goals blank for 15 s after a restart).
+    return !imgs.length || imgs.filter(hasArt).length >= imgs.length / 2 ? o.s : null;
   } catch { return null; }
 }
 const snapT = new Map<string, number>();
@@ -357,7 +359,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         return;
       }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
-      if (!MOCK()) await uiFont().catch(() => {});
+      // The screen kept from last time needs only the interface face (Nunito, or the Arabic one) to show; the Quran faces
+      // follow before the fresh build (all five took seconds after a restart on a slow phone: QA 2026-12-07).
+      if (!MOCK()) await (shown ? uiFont() : uiFontFor(dir() === 'rtl' ? ['Nunito', 'ArabicUI', 'ArabicUI-b'] : ['Nunito'])).catch(() => {});
       const L = look();
       // Shown at once from what was built ahead however long ago (a fresh build follows): a tab first opened after a few
       // minutes was built from nothing again (Marwan 2026-12-05: "I don't want to wait 1 to 2 seconds even the first time").
@@ -374,6 +378,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
           (globalThis as { __uiAt?: number }).__uiAt = performance.now();
         }
       }
+      if (!MOCK()) await uiFont().catch(() => {});
+      if (gone) return;
       const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
       const slow = window.setTimeout(() => report(sid, 'slow'), 8000);
@@ -478,7 +484,13 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   // Shown: painted now (a screen built ahead goes straight to the phone), not after the 60 ms of `soon`.
   root.addEventListener('screen-shown', () => { clearTimeout(timer); void paint(); });
   // Left (another tab or page): its characters step off in this very task, and the surface hides now, not 60 ms later.
-  root.addEventListener('screen-hidden', () => { clearTimeout(timer); hideActors(); void paint(); });
+  // Hidden at once even while a build is running (it waited for that build: on an old phone Goals stayed over Ranks for a
+  // minute, QA 2026-12-07); a build that ends meanwhile sees the screen away and shows nothing.
+  root.addEventListener('screen-hidden', () => {
+    clearTimeout(timer); hideActors();
+    if (building && away() && !gone) { kitHidden(sid); if (shown) { shown = false; void ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } }
+    void paint();
+  });
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);
   let off: { remove: () => void } | null = null;

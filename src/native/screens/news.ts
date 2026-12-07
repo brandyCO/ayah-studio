@@ -29,7 +29,9 @@ type Who = { pid?: string | null; private?: boolean; avatar?: number | null; tie
 
 interface Data { friends: Friends; inv: Invites | null; feats: Feats | null; near: NearFeat[] | null; follows: Follows | null; meta: SurahMeta[] | null }
 async function load(fresh: boolean): Promise<Data> {
-  const [friends, inv, feats, meta, follows, near] = await Promise.all([myFriends(fresh), myInvites(fresh).catch(() => null), featsFeed(fresh).catch(() => null),
+  // Nothing kept and no connection: an empty page (the invite, the feed's own empty line), never placeholder cards that
+  // wait for ever (QA 2026-12-07, offline News).
+  const [friends, inv, feats, meta, follows, near] = await Promise.all([myFriends(fresh).catch((e): Friends => { if (fresh) throw e; return { friends: [], asks: [], sent: [] }; }), myInvites(fresh).catch(() => null), featsFeed(fresh).catch(() => null),
     loadMeta().catch(() => null), myFollows(fresh).catch(() => null), featsNear(fresh).catch(() => null)]);
   return { friends, inv, feats, meta, follows, near };
 }
@@ -89,10 +91,8 @@ export function mount(root: HTMLElement): () => void {
       kids.push(await signInHero(tp, L, { k: 'out', title: nwt('nw.signIn'), label: rt('rk.signIn'), tap: tp.on(() => void import('../../ui/account').then((m) => m.openAccount())), code: (await import('../../ui/actor')).myFigureCode() }));
       return { top, body: colN({ gap: 14, p: [8, 32, 120, 32] }, ...kids) };
     }
-    if (!data) {
-      for (let i = 0; i < 4; i++) kids.push(row({ k: `sk${i}`, h: 64, r: 18, bg: alpha(L.text, L.dark ? 0.06 : 0.04) }));
-      return { top, body: colN({ gap: 12, p: [8, 32, 120, 32] }, ...kids) };
-    }
+    // Until what the phone kept is read (a moment): the banner and today's ayah only, no placeholder cards.
+    if (!data) return { top, body: colN({ gap: 12, p: [8, 32, 120, 32] }, ...kids) };
     const d = data;
     // —— friend asks ——
     const asks = d.friends.asks.filter((a) => a.pid && !gone.has(a.pid));

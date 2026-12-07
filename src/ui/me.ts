@@ -433,15 +433,18 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   // The streak moment: once a day, the first time Me is open with today's flame lit — and only
   // while nothing else is open (the tasbih counter, a sheet, a reward moment), so it never cuts in.
   let streakPlaying = false;
-  const maybeStreak = () => {
+  const maybeStreak = async () => {
     const s = streak();
     if (page || !gh || streakPlaying || !s.litToday || s.days < 1 || document.hidden || root.classList.contains('screen-kept')) return;
     let seen = '';
     try { seen = localStorage.getItem('flameSeen') ?? ''; } catch { /* ignore */ }
     if (seen === dayKey()) return;
     if (document.querySelector('dialog[open], .cel') || document.body.classList.contains('guiding')) return; // never over the tour
-    try { localStorage.setItem('flameSeen', dayKey()); } catch { /* ignore */ }
+    // Not on the tap that opened Goals (QA gate 2026-12-07): once the screen was left alone a moment, else next time.
     streakPlaying = true;
+    const { whenStill } = await import('../quiet');
+    if (!(await whenStill(1800, 60_000)) || !root.isConnected || root.classList.contains('screen-kept') || document.body.classList.contains('guiding')) { streakPlaying = false; return; }
+    try { localStorage.setItem('flameSeen', dayKey()); } catch { /* ignore */ }
     const week = s.week.map((w) => ({ ...w, label: dayFmt.format(parse(w.day)) }));
     void import('./streakMoment').then((m) => m.streakMoment(s.days, week, dayKey())).then(async () => {
       // Every week of the streak (and the other fire days, data/fireDays.ts) the character then goes up in flames.
@@ -1466,7 +1469,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   // Repaint at most once a frame, however many changes arrive (a burst of tasbih taps, a sync).
   let queued = 0;
   let missed = false, paintedDay = '';
-  const paintAll = () => { queued = 0; missed = false; paintedDay = new Date().toDateString(); paintHero(); paintSafe(); paintGoals(); paintDuas(); paintStats(); paintBadges(); paintDoors(); paintPages(); maybeStreak(); };
+  const paintAll = () => { queued = 0; missed = false; paintedDay = new Date().toDateString(); paintHero(); paintSafe(); paintGoals(); paintDuas(); paintStats(); paintBadges(); paintDoors(); paintPages(); void maybeStreak(); };
   // Kept alive while another tab shows (main.ts): nothing is painted then; it catches up when shown again.
   // While the tasbih counter covers Me, each count would repaint Me unseen behind it (badges, goals: most of a tap's
   // cost on a slow phone); Me is painted once when the counter closes instead.
@@ -1487,7 +1490,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
   // after it (speed pass 3: repainting everything on each return cost a slow phone ~30 ms before the screen showed).
   const onShown = () => requestAnimationFrame(() => setTimeout(() => {
     if (!root.isConnected || root.classList.contains('screen-kept')) return;
-    if (missed || paintedDay !== new Date().toDateString() || Date.now() - hiddenAt > 60_000) paintAll(); else maybeStreak();
+    if (missed || paintedDay !== new Date().toDateString() || Date.now() - hiddenAt > 60_000) paintAll(); else void maybeStreak();
     paintResets(); void paintPrayer(); void paintSky(); paintSync();
   }, 0));
   root.addEventListener('screen-shown', onShown);

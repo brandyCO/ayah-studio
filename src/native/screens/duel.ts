@@ -31,15 +31,20 @@ export function openDuelNative(onChange?: () => void) {
         const top = row({ p: [10, 12, 4, 12], bg: SKY }, colN({ w: 42, h: 42, r: 21, al: 'c', jc: 'c', tap: tp.on(close), label: t('common.close') }, img(x, 22)),
           tx(ci.clt('du.title').toUpperCase(), 13, GOLD, { wt: 900, grow: 1, ta: 'c' }), colN({ w: 42, h: 42 }));
         const d = st?.duel ?? null;
-        const me = myFigureCode(), them = d && !d.rival.private ? d.rival.figure ?? null : null;
-        const hero = (code: string | null, id: string, name: string, lead: boolean) => colN({ grow: 1, al: 'c', gap: 6 },
-          colN({ w: 120, h: 150, al: 'c', jc: 'e', r: 60, bg: lead ? alpha(GOLD, 0.16) : '#14ffffff' },
-            code ? tp.actor(id, code, 116, 146) : tx('?', 54, SOFT, { wt: 900 })),
-          tx(name, 14, INK, { wt: 900, ta: 'c', ln: 1 }));
+        // Never a "?" (QA 2026-12-07): you as your character (the app's own until you make one); a rival without a
+        // character shows the disc Ranks shows for them.
+        const me = myFigureCode() ?? await import('../../ui/figure').then((m) => m.encode(m.DEFAULT)), them = d && !d.rival.private ? d.rival.figure ?? null : null;
+        const themDisc = d && !them ? await rp.avK({ ...d.rival }, 84, false) : '';
+        // each side gets half the row less the VS ring: a long name goes smaller and wraps between its words, never cut
+        const nameW = Math.max(60, Math.floor((innerWidth - 24 - 12 - 56) / 2));
+        const hero = (code: string | null, id: string, name: string, lead: boolean, disc = '') => colN({ grow: 1, al: 'c', gap: 6 },
+          colN({ w: 120, h: 150, al: 'c', jc: disc ? 'c' : 'e', r: 60, bg: lead ? alpha(GOLD, 0.16) : '#14ffffff' },
+            code ? tp.actor(id, code, 116, 146) : disc ? avImg(disc, 84) : null),
+          tx(name, rp.fitWords(name, 14, 900, nameW), INK, { wt: 900, ta: 'c', ln: 2 }));
         const stage = row({ gap: 6, al: 'c', p: [8, 12, 8, 12] },
           hero(me, 'du-me', ci.clt('tq.you', { n: '' }).trim(), !!d && d.me >= d.them),
           colN({ w: 56, h: 56, r: 28, al: 'c', jc: 'c', bg: GOLD, edge: [4, '#ffc98f12'] }, tx(ci.clt('du.vs').toUpperCase(), 18, '#ff4a2a00', { wt: 900 })),
-          d ? hero(them, 'du-them', d.rival.private ? '…' : d.rival.name ?? '…', d.them > d.me) : hero(null, 'du-none', '…', false));
+          d ? hero(them, 'du-them', d.rival.private ? '…' : d.rival.name ?? '…', d.them > d.me, themDisc) : hero(null, 'du-none', '…', false));
         const kids: (N | null)[] = [];
         const last = st?.last;
         if (last) {

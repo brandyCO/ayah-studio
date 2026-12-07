@@ -30,12 +30,16 @@ export interface MomentPlugin {
   forget(o: { ids: number[] }): Promise<void>;
   /** The native frames since the last call (the smoothness meter). */
   stat(): Promise<{ frames: number; slow: number; worst: number; ms: number }>;
+  /** Touches anywhere in the app (the phone's screens too): ms since the last, how many in the last 30 s, ms since the
+   *  app started (src/quiet.ts whenStill). */
+  still(): Promise<{ ms: number; n: number; up: number }>;
   addListener(e: 'ev', f: (e: MomentEvent) => void): Promise<PluginListenerHandle>;
 }
 /** An event from a playing scene: a cue's named beat, a tap (its region's event, the tap count, where, CSS px). */
 export interface MomentEvent { id: number; n: string; c?: number; x?: number; y?: number }
 
 const Moment = registerPlugin<MomentPlugin>('Moment');
+export const momentPlugin = Moment;
 
 type Sim = { call(k: string, o: unknown): Promise<unknown>; on(f: (e: MomentEvent) => void): void };
 const sim = () => (globalThis as { __moment?: Sim }).__moment;
