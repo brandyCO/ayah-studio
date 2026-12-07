@@ -312,7 +312,7 @@ export function maybeWeekGifts(tries = 4) {
     if (account() && !(await import('../together/weekGiftAccount').then((m) => m.pullAccountGifts()))) { waiting = false; return; }
     waiting = false;
     if (guideOwed() || !giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day || popped()) return;
-    const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul, .gd');
+    const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul, .gd, body[data-popup]');
     if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
     shownDay = day;
     // Its pictures are drawn ahead, one at a time in the wait below, so the pop-up opens with nothing left to draw
@@ -322,7 +322,7 @@ export function maybeWeekGifts(tries = 4) {
     // not before 9 s after the page loaded, so the first page, its neighbours and the start-up work are done; then at a
     // quiet moment (no sheet, moment or touch in the last 1.5 s; src/quiet.ts), at most 8 s later.
     setTimeout(() => whenQuiet(async () => {
-      const free = !document.querySelector('dialog[open], .cel, .ul, .gd') && !document.hidden && !(hasPlugin('NativeUi') && await nativeOpen());
+      const free = !document.querySelector('dialog[open], .cel, .ul, .gd, body[data-popup]') && !document.hidden && !(hasPlugin('NativeUi') && await nativeOpen());
       if (free && giftView().ready && !popped()) openWeekGifts(); else if (!popped()) shownDay = '';
     }, 1500, 8000), Math.max(0, 9000 - performance.now()));
   });
