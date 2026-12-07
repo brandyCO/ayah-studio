@@ -60,8 +60,9 @@ function playAyah(s: number, a: number) {
   if (courseOpts().slow) { el.playbackRate = 0.75; el.preservesPitch = true; }
   // "Connect to the internet" only when the file really could not be fetched: a play cut short by the next one (an
   // AbortError) said it while the phone was online (Marwan 2026-12-04).
-  el.addEventListener('error', () => { if (audioEl === el) toast(ct('c.offline')); }, { once: true });
-  void el.play().catch((e: Error) => { if (audioEl === el && e?.name !== 'AbortError' && !navigator.onLine) toast(ct('c.offline')); });
+  const again = { action: { label: ct('c.tryAgain'), on: () => playAyah(s, a) } };
+  el.addEventListener('error', () => { if (audioEl === el) toast(ct('c.offline'), again); }, { once: true });
+  void el.play().catch((e: Error) => { if (audioEl === el && e?.name !== 'AbortError' && !navigator.onLine) toast(ct('c.offline'), again); });
 }
 
 /** A Quran range played ayah after ayah (a dhikr of several ayat). */
@@ -526,6 +527,18 @@ export class LessonRun {
   report() {
     const c = this.card ?? this.cards[this.at - 1];
     if (c) void import('./courseReport').then((m) => m.reportCard(this.p.c, this.p.unitId, c, this.sheet?.answer?.label ?? ''));
+  }
+  /** The phone's report panel (a web dialog would open behind the native screen and look like nothing happened). */
+  reporting: Set<string> | null = null;
+  reportOpen() { haptic(); this.reporting = new Set(); this.emit(); }
+  reportPick(id: string) { haptic(); const p = this.reporting; if (!p) return; if (!p.delete(id)) p.add(id); this.emit(); }
+  reportClose() { this.reporting = null; this.emit(); }
+  reportSend() {
+    const p = this.reporting, c = this.card ?? this.cards[this.at - 1];
+    if (!p?.size || !c) return;
+    const answer = this.sheet?.answer?.label ?? '';
+    void import('./courseReport').then((m) => m.sendCardReport(this.p.c, this.p.unitId, c, [...p], '', answer));
+    this.reporting = null; this.emit();
   }
   quit() { this.speakStop(); this.back(); }
   /** ✕ (or back): "Wait, don't go!" once anything was done; straight out at the start. */

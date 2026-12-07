@@ -189,14 +189,17 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     })),
   });
   const tellTop = () => topNb?.set(bar.classList.contains('show') ? topModel() : null);
+  // The phone's player bar moves with the phone's tab bar: told on the same beat the tab bar looks (shellBar.ts
+  // queue(): after the frame), so both start their .2 s slide together (Marwan 2026-12-07: "it flickers or jumps").
+  const movedBars = () => { if (kit) requestAnimationFrame(() => setTimeout(() => void import('../native/readerBars').then((m) => m.barsMoved()), 0)); };
   const toggleBar = (show = !bar.classList.contains('show')) => {
     bar.classList.toggle('show', show);
     if (show && !topNb) fitTitle();
     document.body.classList.toggle('tabs-up', show); // the tab bar comes up with the title bar
+    movedBars();
     if (topNb) {
       todayLines = show ? todayLines : [];
       tellTop();
-      void import('../native/readerBars').then((m) => m.barsMoved());
       if (show) void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => { todayLines = items; topStats = rs.readStats(); if (bar.classList.contains('show')) tellTop(); });
     } else if (show) { void import('./readStats').then((m) => { bar.querySelector('.mb-stats')?.remove(); bar.querySelector('.mb-main')!.before(m.statsEl(() => toggleBar(false))); }); void fillToday(today, () => toggleBar(false)); void import('./noor').then((m) => m.noorInto(bar, 'read')).catch(() => {}); }
   };
@@ -246,8 +249,14 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       firstPosition = false;
       go(mushaf.wordPage(playing.s, Math.max(1, playing.a), playing.w ?? 1));
     },
+    // Listening keeps the tab bar up (Marwan 2026-12-07: "keep the menu fixed even in playing mode"), the player just
+    // above it; a tap on the page puts both bars away and brings them back, like the title bar.
     onShow: (on) => {
-      document.body.classList.toggle('listening', on);
+      const b = document.body.classList;
+      b.toggle('listening', on);
+      if (on) b.add('tabs-up');
+      else if (!bar.classList.contains('show')) b.remove('tabs-up');
+      movedBars();
       requestAnimationFrame(refitAll); // the page makes room for the player bar
     },
   });
@@ -288,10 +297,12 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
         el.classList.toggle('sel', !!s && Number(el.dataset.s) === s.surah && a >= s.lo && a <= s.hi);
       }
     },
-    // While listening, tapping an ayah plays from it.
-    onTap: (hit) => {
+    // A tap puts the bars away or brings them back; while listening the tab bar goes with the title bar (Marwan
+    // 2026-12-07: "press on something normally, and it will disappear like the top read bar"). Playing from an ayah:
+    // hold it, then ▶ in the selection bar.
+    onTap: () => {
       if (markTapped) return; // a margin mark opens its own sheet (click handler below)
-      if (playerActive() && hit && following) void player().then((p) => p.playFrom(hit.s, hit.a));
+      if (playerActive()) toggleBar(!(bar.classList.contains('show') || document.body.classList.contains('tabs-up')));
       else toggleBar();
     },
     onTranslate: (s) => void showTranslation(s),
@@ -663,8 +674,9 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       for (const el of els) if (el.parentNode !== strip) strip.append(el);
       for (const el of els) if (!el.dataset.fit && !el.classList.contains('loading')) fit(el);
       place();
-      // The page index.html drew before the code was in: this page now stands in its place, same frame.
-      if (built.get(page)?.dataset.fit) document.getElementById('prepaint')?.remove();
+      // The page index.html drew before the code was in (or the page left a moment ago, main.ts): this page now
+      // stands in its place, same frame.
+      if (built.get(page)?.dataset.fit) { document.getElementById('prepaint')?.remove(); dispatchEvent(new Event('mushaf-fitted')); }
       sel.repaint();
       paintPlaying();
       pulseNotes();

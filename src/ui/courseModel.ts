@@ -222,7 +222,7 @@ export function downloadLevel(c: CourseId, map: CourseMap, lv: number) {
   dispatchEvent(new Event('course-kept'));
   void keepLevel(c, map, lv).catch(() => 0).then((n) => {
     if (n) kept.set(k, 'done'); else kept.delete(k);
-    toast(n ? ct('c.downloaded') : ct('c.offline'));
+    if (n) toast(ct('c.downloaded')); else toast(ct('c.offline'), { action: { label: ct('c.tryAgain'), on: () => downloadLevel(c, map, lv) } });
     dispatchEvent(new Event('course-kept'));
   });
 }

@@ -4,7 +4,7 @@
 import { courseOpts, translit } from '../data/courseOpts';
 import type { Hadith } from '../data/courses';
 import { ct } from '../i18n/course';
-import { h } from './dom';
+import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
 
 export interface Opt { label: string; ar?: boolean }
@@ -22,7 +22,7 @@ export type V =
   | { t: 'tiles'; items: [string, string | null][] } // Arabic word + its meaning (null: no meaning line)
   | { t: 'play'; play: () => void }
   | { t: 'h3'; s: string }                          // a section heading (Guidebook)
-  | { t: 'fold'; title: string; kids: V[] }          // a section opened by a tap (Guidebook's hadiths)
+  | { t: 'fold'; title: string; kids: V[]; ar?: V[] }  // `ar`: the same in Arabic, behind two tiny AR / EN switches          // a section opened by a tap (Guidebook's hadiths)
   | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
   | { t: 'words'; items: [string, string, string][] }; // Guidebook word cards: Arabic, meaning, small line
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
@@ -117,7 +117,20 @@ export function vDom(vs: V[]): HTMLElement {
         h('span', { class: 'cc-tile' }, h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
       case 'play': return h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶'));
       case 'h3': return h('h3', { class: 'gb-h' }, v.s);
-      case 'fold': return h('details', { class: 'gb-item' }, h('summary', {}, h('span', { class: 'gb-num' }, String(++folds)), h('span', { class: 'gb-sum-t' }, v.title), h('span', { class: 'gb-chev', 'aria-hidden': 'true' }, '▼')), ...v.kids.map(one));
+      case 'fold': {
+        const body = h('div', { class: 'gb-fold-b' }, ...v.kids.map(one));
+        let sw: HTMLElement | string = '';
+        if (v.ar) {
+          const mine = v.kids, ara = v.ar;
+          const b = (lab: string, on: boolean, kids: V[]) => {
+            const e = h('button', { class: `gb-lang${on ? ' on' : ''}`, type: 'button', lang: lab === 'AR' ? 'ar' : undefined }, lab);
+            e.onclick = () => { haptic(); body.replaceChildren(...kids.map(one)); sw && (sw as HTMLElement).querySelectorAll('.gb-lang').forEach((x) => x.classList.toggle('on', x === e)); };
+            return e;
+          };
+          sw = h('div', { class: 'gb-langs' }, b('AR', false, ara), b(uiCode(), true, mine));
+        }
+        return h('details', { class: 'gb-item' }, h('summary', {}, h('span', { class: 'gb-num' }, String(++folds)), h('span', { class: 'gb-sum-t' }, v.title), h('span', { class: 'gb-chev', 'aria-hidden': 'true' }, '▼')), sw, body);
+      }
       case 'list': return h('ul', { class: 'gb-wis' }, ...v.items.map((w) => h('li', {}, w)));
       case 'words': return h('div', { class: 'gb-words' }, ...v.items.map(([a, m, sm]) => h('div', { class: 'gb-word' },
         h('span', { class: 'cc-ar cc-ar-big', lang: 'ar', dir: 'rtl' }, a), m ? h('span', {}, m) : '', sm ? h('small', { class: 'muted' }, sm) : '')));
@@ -182,6 +195,8 @@ function choice(right: string, others: string[], rnd: () => number, n = 3): { op
 /** The lesson's language is the app's: an English learner reads, hears about and answers in English; Arabic words are
  *  asked about only in an Arabic interface (and in the Arabic course). */
 const arUi = () => document.documentElement.lang === 'ar';
+/** The app language's short code for a switch (EN, FR, UR…). */
+export const uiCode = () => (document.documentElement.lang || 'en').slice(0, 2).toUpperCase();
 function body(x: Hadith): string[] {
   const all = words(x.a).filter((w) => !/^[٠-٩]+$/.test(w)); // ayah numbers in the adhkar's Quran are not words
   const intro = words(x.an ?? '');
@@ -218,13 +233,16 @@ export function hadithTeach(x: Hadith, part = 1): V[] {
   const arNow = part === 0 || P === 1 ? x.a : parts[Math.min(part, P) - 1];
   const kick = part === 0 && P > 1 ? ct('c.wholeHadith') : P > 1 ? `${ct('c.newHadith')} · ${ct('c.partOf', { a: Math.min(part, P), b: P })}` : ct('c.newHadith');
   const by = [x.n ? ct('c.narrated', { n: x.n }) : '', `${ct('c.source', { s: x.s })}${x.g ? ` · ${x.g}` : ''}${x.f ? ` · ${ct('c.english')}` : ''}`].filter(Boolean).join(' · ');
-  const full: V[] = [x.t !== x.a ? { t: 'tr', s: x.t, dir: x.f ? 'ltr' : undefined } : null, P > 1 && part !== 0 ? ar(x.a, 'block') : null].filter(Boolean) as V[];
+  // The full hadith in the app's language, with the Arabic one tap away (Marwan 2026-12-07: two small AR / EN buttons).
+  const trFull = x.t !== x.a ? { t: 'tr', s: x.t, dir: x.f ? 'ltr' : undefined } as V : null;
+  const arFull = ar(x.a, 'block');
+  const full: V[] = trFull ? [trFull] : P > 1 && part !== 0 ? [arFull] : [];
   return [box('cc-hadith',
     { t: 'kicker', s: kick },
     x.ti && x.ti !== x.t ? { t: 'lead', s: x.ti } : null,
     arG(arNow, 'block', false, awGloss(arNow, x.aw)),
     small(by),
-    full.length ? { t: 'fold', title: ct('c.readFull'), kids: full } : null)];
+    full.length ? { t: 'fold', title: ct('c.readFull'), kids: full, ar: trFull ? [arFull] : undefined } : null)];
 }
 /** What it means: the first sentence of the source's own explanation, and its first lesson. */
 function hadithMeaning(x: Hadith): V[] | null {

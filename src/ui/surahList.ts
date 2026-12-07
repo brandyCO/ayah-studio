@@ -11,7 +11,7 @@ import { currentTranslation, translationInfo } from '../data/translations';
 import { tabBar } from './tabs';
 import { h, skeletonRows } from './dom';
 import { lastRead } from './prefs';
-import { listenReciterId, offlineSurahs } from '../data/offlineMarks';
+import { listenReciterId, offlineSurahs, unrecordedSurahs } from '../data/offlineMarks';
 import { addSearch, clearRecentPages, clearSearches, recentPages, recentSearches } from '../data/history';
 import { errMsg, locale, surahMeaning, surahName, t } from '../i18n';
 import { themeVars } from './surahTheme';
@@ -159,12 +159,15 @@ export async function showSurahList(root: HTMLElement, focus = false): Promise<(
   const rid = listenReciterId();
   const offline = rid ? offlineSurahs(rid) : new Set<number>();
   const offMark = () => h('span', { class: 'off-mark', title: t('list.offline'), 'aria-label': t('list.offline') }, icon('check', 12));
+  // Not recorded by the Listen voice: a quiet crossed mic after the name.
+  const unrec = unrecordedSurahs();
+  const noRec = () => h('span', { class: 'no-rec', title: t('list.noRec'), 'aria-label': t('list.noRec') }, icon('micOff', 12));
   const surahRow = (s: SurahMeta) =>
     h('li', {},
       h('a', { href: `#/s/${s.n}`, class: 'surah-row' },
         h('span', { class: 'surah-num hued', style: themeVars(s.n) }, String(s.n)),
         h('span', { class: 'surah-names' },
-          h('strong', {}, s.en, offline.has(s.n) ? offMark() : ''),
+          h('strong', {}, s.en, offline.has(s.n) ? offMark() : unrec.has(s.n) ? noRec() : ''),
           h('span', { class: 'muted' }, t('list.surahInfo', { tr: surahMeaning(s), n: s.ayahs }))),
         h('span', { class: 'surah-ar', lang: 'ar', dir: 'rtl' }, s.ar)));
 

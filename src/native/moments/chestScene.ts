@@ -421,7 +421,6 @@ async function run(c: ChestMoment): Promise<boolean> {
         if (j > 0) s.anim(upL[j - 1], [{ opacity: 0 }], { d: 120 });
         if (j >= 0) s.anim(upL[j], [{ transform: 'scale(0) rotate(-30deg)', opacity: 1 }, { transform: 'scale(1.6) rotate(8deg)', offset: 0.45 }, { transform: 'scale(.9) rotate(-3deg)', offset: 0.7 }, { transform: 'scale(1) rotate(0deg)', opacity: 1 }], { d: 520, easing: 'ease-out' });
         if (upAura >= 0) s.anim(upAura, [{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.35)', opacity: 1, offset: 0.3 }, { transform: 'scale(1)', opacity: 0.85 }], { d: 700, easing: 'ease-out' });
-        s.hap(0, level >= 4 ? [30, 60, 30, 60, 40] : [24, 50, 24]);
       }
       if (x.almost) {
         s.ev(0, 'almost');
@@ -436,7 +435,6 @@ async function run(c: ChestMoment): Promise<boolean> {
           squash(Rc(jolt), 0.32, { stiffness: 420, damping: 12 });
           s.anim(stg, [{ translate: '0px 0px' }, { translate: '-4px 2px' }, { translate: '3px -1px' }, { translate: '-1px 0px' }, { translate: '0px 0px' }], { d: 240 });
           s.ev(0, 'slam');
-          s.hap(0, [20]);
         });
       } else if (!x.done) hint(p >= 0.62 ? 2 : 1);
       if (!x.done) { s.go(strainOf(p), `strain${n}`, 900, 'strain'); return; }
@@ -474,7 +472,6 @@ async function run(c: ChestMoment): Promise<boolean> {
     // Noor loops round its spot (noor().cheer()), then flares bright.
     s.anim(nrHop, Array.from({ length: 13 }, (_, i) => { const q = (i / 12) * Math.PI * 2; return { transform: `translate(${(Math.sin(q) * 18).toFixed(1)}px, ${(-Math.abs(Math.sin(q / 2)) * 26 + (1 - Math.cos(q)) * 4).toFixed(1)}px) scale(${(1 + 0.25 * Math.sin(q / 2)).toFixed(3)})` }; }), { d: 900, easing: 'cubic-bezier(.4, 0, .3, 1)' });
     s.at(700, () => nrFlareBy(1.4));
-    s.hap(0, c.epic ? [30, 60, 40] : [26]);
     squash(Rc(jolt), -0.3, { stiffness: 300, damping: 10 });
     s.anim(box, [{ transform: 'scale(.92, 1.08)' }, { transform: 'scale(1.12, .9)', offset: 0.4 }, { transform: 'none' }], { d: 500, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
     if (lid >= 0) s.anim(lid, [{ translate: '0px 0px', rotate: '0deg' }, { translate: `0px ${-0.24 * AH}px`, rotate: '-10deg' }], { d: 450, easing: 'cubic-bezier(.2, 1.4, .4, 1)' });
@@ -515,7 +512,6 @@ async function run(c: ChestMoment): Promise<boolean> {
         if (tw.heap >= 0) s.anim(tw.heap, [{ opacity: 1 }], { d: 200 });
         if (tw.lock >= 0) s.anim(tw.lock, [{ opacity: 0 }], { d: 150 });
         s.ev(0, `wo:${i}`);
-        s.hap(0, [18, 40, 18]);
       });
     }));
     s.go(pourAt, 'pour', 0, 'pour');

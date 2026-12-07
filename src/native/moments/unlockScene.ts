@@ -177,7 +177,6 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
       if (k === 'shop') s.ev(dl, `g:${i}`);
     });
     s.ev(0, 'lit');
-    s.hap(0, [18]);
   };
   s.cue('in', () => {
     s.anim(sky, [{ opacity: 0 }, { opacity: 1 }], { d: 500, easing: 'ease' });
@@ -186,7 +185,6 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
     s.ev(340, 'w1');
     s.ev(720, 'h2');
     s.ev(1340, 'lean');
-    s.hap(1340, [6]);
     s.go(1680, 'lit', 0, 'tl');
     s.ev(2000, 'cheer');
     s.go(2350, 'card', 0, 'tl');

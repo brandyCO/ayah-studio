@@ -19,7 +19,7 @@ import { offlineSurahs } from '../data/offlineMarks';
 import { h, toast } from './dom';
 import { icon } from './icons';
 import { reelReciter, setReelReciter } from './prefs';
-import { t } from '../i18n';
+import { surahName, t } from '../i18n';
 import type { NightSource } from './night';
 import { sampleButton, stopSample } from './voiceSample';
 import { addListen } from '../data/journey';
@@ -325,6 +325,24 @@ export function createPlayer(o: PlayerHooks) {
   let calls = 0;
   async function playFrom(s: number, a: number) {
     const call = ++calls;
+    // A surah the chosen reciter never recorded (owner 2026-12-07: "they wait… is it internet?"): say so at once, with
+    // the way on (another surah of his, or a reciter who recorded this one), instead of loading. In the background
+    // (the recitation running on into the next surah with the screen off) the default voice carries on as before.
+    const want = reciter();
+    noteCover(want);
+    if (!covers(want, s) && !document.hidden) {
+      req++;
+      introDone?.(false);
+      audio.pause();
+      ahead.pause();
+      aheadFor = 0;
+      aheadWant = '';
+      loading = false;
+      pending = null;
+      paint();
+      notRecorded(want, s, a);
+      return;
+    }
     expect = { s, a };
     if (juz.length) {
       if (bound && juzOf(s, Math.max(1, a)) !== bound) bound = 0; // went elsewhere: the juz is no longer the limit
@@ -335,6 +353,12 @@ export function createPlayer(o: PlayerHooks) {
     loading = true;
     pending = { s, a };
     paint();
+    // A load that takes long says why (a slow or no connection), so nobody is left wondering.
+    const slow = window.setTimeout(() => {
+      if (!loading || call !== calls) return;
+      if (navigator.onLine) toast(t('pl.slow'), { action: { label: t('pl.nr.reciter'), on: () => pickReciter({ s, a }) } });
+      else toast(t('pl.needsNet'), { action: { label: t('pl.retry'), on: () => void playFrom(s, a) } });
+    }, 9000);
     try {
       if (!(await load(s))) return;
       const mine = req;
@@ -369,11 +393,31 @@ export function createPlayer(o: PlayerHooks) {
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       if (call !== calls) return; // a newer request owns the bar now
-      toast(navigator.onLine ? t('pl.playFailed') : t('pl.needsNet'));
+      toast(navigator.onLine ? t('pl.playFailed') : t('pl.needsNet'), { action: { label: t('pl.retry'), on: () => void playFrom(s, a) } });
       console.warn('Recitation not played', e);
+    } finally {
+      clearTimeout(slow);
     }
     loading = false;
     paint();
+  }
+
+  /** What the chosen voice recorded, kept for the surah list's marks (data/offlineMarks.ts), which loads no reciter list. */
+  function noteCover(r: Reciter) {
+    try { localStorage.setItem('reelCover', `${r.id}:${r.mp3quran ? r.mp3quran.surahs : ''}`); } catch { /* ignore */ }
+  }
+
+  /** "{reciter} hasn't recorded {surah}": a small note with Choose another surah (his) / Choose another reciter (theirs). */
+  function notRecorded(r: Reciter, s: number, a: number) {
+    const have = Array.from({ length: 114 }, (_, i) => i + 1).filter((x) => covers(r, x));
+    const voices = new Set(RECITERS.filter((x) => covers(x, s)).map((x) => x.name)).size;
+    const m: import('./notRecorded').NotRecorded = {
+      reciter: r.short, surah: s, have, voices, name: (n) => surahName(o.meta[n - 1]),
+      playSurah: (n) => void playFrom(n, 1),
+      pickReciter: () => pickReciter({ s, a }),
+    };
+    if (hasPlugin('NativeUi')) void import('../native/screens/notRecorded').then((x) => x.notRecordedNative(m)).catch(() => toast(t('pl.nr.title', { name: r.short, surah: surahName(o.meta[s - 1]) })));
+    else void import('./notRecorded').then((x) => x.notRecordedWeb(m));
   }
 
   // The Bismillah played before a surah whose recording has none (data/basmala.ts).
@@ -630,15 +674,17 @@ export function createPlayer(o: PlayerHooks) {
 
   const countCovered = (r: Reciter) => Array.from({ length: 114 }, (_, i) => i + 1).filter((x) => covers(r, x)).length;
 
-  function pickReciter() {
+  /** The reciter sheet; `target`: the surah and ayah to play once a reciter is picked (else where it is now). */
+  function pickReciter(target?: { s: number; a: number }) {
+    const forS = target?.s ?? surah;
     const now = (using ?? reciter()).id;
     let close = () => {};
     const choose = (r: Reciter) => {
       close();
       // Compared with the voice actually loaded: picking it again after a failed switch tries again.
-      if (r.id === using?.id && loadedFor) return;
+      if (r.id === using?.id && loadedFor && !target) return;
       setReelReciter(r.id); // also the default for the next reel
-      const at = cur;
+      const at = target ?? cur;
       // The old voice stops at once and any load still running for it is dropped, so it can never go on
       // playing (or start again) while the new one loads.
       req++;
@@ -652,21 +698,21 @@ export function createPlayer(o: PlayerHooks) {
       else paint();
     };
     // One row per reciter; a reciter with several recordings lists them as chips under the name.
-    const groups = groupRecordings(favouritesFirst(RECITERS.filter((r) => !surah || covers(r, surah))));
+    const groups = groupRecordings(favouritesFirst(RECITERS.filter((r) => !forS || covers(r, forS))));
     const row = (g: Reciter[]) => {
       const r = g.find((x) => x.id === now) ?? g[0];
       return h('div', { class: 'rec-group' },
         h('button', { class: `menu-item${g.some((x) => x.id === now) ? ' on' : ''}`, onclick: () => choose(r) },
           h('span', {}, g.length > 1 ? r.name : reciterPickerLabel(r)),
-          surah && g.some((x) => offlineSurahs(x.id).has(surah)) ? h('small', { class: 'off-pill', title: t('list.offline') }, icon('check', 12), t('list.offlineShort')) : '',
-          starButton(r, surah || null, () => { d.close(); pickReciter(); }), sampleButton(r)),
+          forS && g.some((x) => offlineSurahs(x.id).has(forS)) ? h('small', { class: 'off-pill', title: t('list.offline') }, icon('check', 12), t('list.offlineShort')) : '',
+          starButton(r, forS || null, () => { d.close(); pickReciter(target); }), sampleButton(r)),
         recordingChips(g, now, choose));
     };
     // Reciters with no recording of this surah are still listed (below), so nobody seems missing:
     // a tap plays the next surah they have.
-    const others = surah ? RECITERS.filter((r) => !covers(r, surah) && !groups.some((g) => g[0].name === r.name)) : [];
+    const others = forS ? RECITERS.filter((r) => !covers(r, forS) && !groups.some((g) => g[0].name === r.name)) : [];
     const goTo = (r: Reciter) => {
-      const n = Array.from({ length: 114 }, (_, i) => ((surah + i) % 114) + 1).find((x) => covers(r, x));
+      const n = Array.from({ length: 114 }, (_, i) => ((forS + i) % 114) + 1).find((x) => covers(r, x));
       if (!n) return;
       close();
       setReelReciter(r.id);
@@ -677,7 +723,7 @@ export function createPlayer(o: PlayerHooks) {
     if (hasPlugin('NativeUi')) {
       // The phone's own sheet, from the same list (docs/native.md).
       void import('../native/screens/reciterSheet').then((m) => {
-        close = m.reciterSheet({ now, surah, groups, others, covered: countCovered, choose, goTo, reopen: () => pickReciter() }).close;
+        close = m.reciterSheet({ now, surah: forS, groups, others, covered: countCovered, choose, goTo, reopen: () => pickReciter(target) }).close;
       });
       return;
     }

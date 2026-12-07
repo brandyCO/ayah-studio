@@ -43,7 +43,7 @@ let routeId = 0;
 /** Tab screens kept as a picture for their next open (route()); a few minutes at most, dropped on an account change. */
 const TAB_ROOTS = new Set(['me', 'goals', 'ranks', 'learn']);
 const GHOST_MS = 6 * 3600_000;
-const ghosts = new Map<string, { el: HTMLElement; at: number }>();
+const ghosts = new Map<string, { el: HTMLElement; at: number; hash?: string }>();
 // Instant tabs (thread "Make the whole app fast", 2026-11-19): a tab screen left is kept alive, hidden in #app (still
 // connected, so its listeners stay; `content-visibility: hidden` keeps its layout worked out, so showing it is cheap), with its cleanup held back. Tapping the tab again shows it as it was (scroll place
 // too) and tells it with the event `screen-shown`, so it can refresh what may have changed; nothing is rebuilt. Kept up
@@ -244,18 +244,35 @@ async function route() {
   // still picture (inert) while its fresh copy is built underneath, then the two swap — no blank or skeleton between.
   const prev = app.querySelector<HTMLElement>(':scope > .screen:not(.screen-ghost):not(.screen-kept):not(.screen-warm)');
   if (prev?.dataset.tab) ghosts.set(prev.dataset.tab, { el: prev, at: Date.now() });
+  // The mushaf page left (Marwan 2026-12-07, "like Duolingo shows everything from the phone's memory"): Read opened
+  // again on the same page shows it at once, still, while the reader is built under it, never a skeleton. The reader
+  // takes it away in the frame its own page is fitted (event `mushaf-fitted`), as it does index.html's first page.
+  if (prev?.classList.contains('screen-mushaf') && prev.querySelector('.mushaf-page[data-fit]')) ghosts.set('read', { el: prev, at: Date.now(), hash: lastRead() });
   const tabKey = TAB_ROOTS.has(view) && !a ? view : '';
   if (tabKey) screen.dataset.tab = tabKey;
-  const ghost = tabKey ? ghosts.get(tabKey) : undefined;
+  const readKey = view === 's' && readerMode() === 'mushaf' && ghosts.get('read')?.hash === location.hash ? 'read' : '';
+  const ghost = tabKey || readKey ? ghosts.get(tabKey || readKey) : undefined;
   if (ghost && Date.now() - ghost.at < GHOST_MS) {
-    ghosts.delete(tabKey);
+    ghosts.delete(tabKey || readKey);
     ghost.el.classList.add('screen-ghost');
     ghost.el.inert = true;
     screen.classList.add('screen-building');
     replaceScreens(ghost.el, screen);
   } else replaceScreens(screen);
   if (tabKey) shownTab = tabKey;
-  const unGhost = () => { if (id !== routeId) return; app.querySelector(':scope > .screen-ghost')?.remove(); screen.classList.remove('screen-building'); };
+  const unGhost = () => {
+    if (id !== routeId) return;
+    // The reader's page is fitted a frame or two after it is built: the page left stays until then (≤ 1.5 s).
+    if (readKey && screen.classList.contains('screen-building') && !screen.querySelector('.mushaf-page[data-fit]') && !unGhostWait) {
+      unGhostWait = true; // once: the second call (fitted, or 1.5 s) takes it away
+      const go = () => { removeEventListener('mushaf-fitted', go); clearTimeout(tm); unGhost(); };
+      const tm = setTimeout(go, 1500);
+      addEventListener('mushaf-fitted', go);
+      return;
+    }
+    app.querySelector(':scope > .screen-ghost')?.remove(); screen.classList.remove('screen-building');
+  };
+  let unGhostWait = false;
   sweepListeners(); // listeners of the screen just left
   document.body.dataset.view = view || 'home';
   window.scrollTo(0, 0);

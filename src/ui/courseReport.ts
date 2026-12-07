@@ -8,7 +8,7 @@ import { ct, type CourseKey } from '../i18n/course';
 import { h, toast } from './dom';
 import { sendReport } from './report';
 
-const WHY: [string, CourseKey][] = [['accept', 'c.rAccept'], ['audio', 'c.rAudio'], ['meaning', 'c.rMeaning'], ['arabic', 'c.rArabic'], ['other', 'c.rOther']];
+export const WHY: [string, CourseKey][] = [['accept', 'c.rAccept'], ['audio', 'c.rAudio'], ['meaning', 'c.rMeaning'], ['arabic', 'c.rArabic'], ['other', 'c.rOther']];
 
 export function reportCard(course: string, unit: string, card: Card, answer: string) {
   const picked = new Set<string>();
@@ -18,9 +18,9 @@ export function reportCard(course: string, unit: string, card: Card, answer: str
     h('input', { type: 'checkbox', onchange: (e: Event) => { if ((e.target as HTMLInputElement).checked) picked.add(id); else picked.delete(id); send.disabled = !picked.size; } }),
     h('span', {}, ct(key)))));
   const d = csheet('cr-sheet', ct('c.rTitle'), list, note, send);
-  send.onclick = () => {
-    void sendReport('course', note.value.trim(), { course, unit, card: card.key, kind: card.k, why: [...picked].join(','), answer: answer.slice(0, 200) });
-    d.close();
-    toast(ct('c.rThanks'));
-  };
+  send.onclick = () => { d.close(); sendCardReport(course, unit, card, [...picked], note.value.trim(), answer); };
+}
+export function sendCardReport(course: string, unit: string, card: Card, why: string[], note: string, answer: string) {
+  void sendReport('course', note, { course, unit, card: card.key, kind: card.k, why: why.join(','), answer: answer.slice(0, 200) });
+  toast(ct('c.rThanks'));
 }

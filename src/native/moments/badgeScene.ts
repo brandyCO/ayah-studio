@@ -467,11 +467,9 @@ async function run(m: BadgeMoment): Promise<boolean> {
           s.anim(chHalo, [{ opacity: 0, transform: 'scale(.5)' }, { opacity: 0.6, transform: 'scale(.85)', offset: 0.5 }, { opacity: 1, transform: 'scale(1.05)' }], { d: CH, easing: 'ease-in', fill: 'both' });
           chRings.forEach((l, k) => s.anim(l, [{ opacity: 0, transform: 'scale(2)' }, { opacity: 0.8, transform: 'scale(1.4)', offset: 0.4 }, { opacity: 0, transform: 'scale(.55)' }],
             { d: 520, dl: 60 + k * 240, easing: 'cubic-bezier(.5, 0, .9, .6)', fill: 'both' }));
-          [0, 220, 400, 540, 640].forEach((ms, k) => s.hap(ms, [4 + k * 3]));
         });
         s.at(C0 + CH, () => {
           s.ev(0, 'break');
-          s.hap(0, [26, 40, 14]);
           s.anim(oldL, [{ opacity: 1, transform: 'scale(1.14)' }, { opacity: 0, transform: 'scale(1.45)' }], { d: 220, easing: 'ease-out' });
           s.anim(chHalo, [{ opacity: 1, transform: 'scale(1.05)' }, { opacity: 0, transform: 'scale(1.6)' }], { d: 700, easing: 'ease-out' });
           s.anim(chFlash, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(.8)', offset: 0.18 }, { opacity: 0, transform: 'scale(1.15)' }], { d: 650, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'both' });
