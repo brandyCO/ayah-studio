@@ -188,7 +188,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
       // The web's <p> keeps its 1em bottom margin above the dialog's padding.
       met && meK ? row({ p: [0, 0, hiT.z ?? 13, 0], al: 'c', jc: 'c', gap: 8 }, img(meK, 56, 64, { anim: 'bob' }),
         tx(t('tb.done', { n: goal }), (hiT.z || 13) + 2, pic ? L.text : L.accent, { wt: 900, ...halo })) :
-      colN({ p: [0, 0, hiT.z ?? 13, 0], al: 'c' }, tx(t('tb.hint'), hiT.z!, pic ? L.text : hiT.c ?? L.muted, { ta: 'c', wt: hiT.wt, f: hiT.f, ...halo })));
+      colN({ p: [0, 0, hiT.z ?? 13, 0], al: 'c' }, tx(t('tb.hint'), hiT.z!, pic ? L.text : hiT.c ?? L.muted, { ta: 'c', wt: hiT.wt, f: hiT.f, lh: Math.round(1.45 * (hiT.z || 13)), ...halo })));
     return { body: colN({ w: W, h: H, clip: true }, ...kids, main), bg: L.bg };
   }, ['theme-changed', 'journey-changed']);
 

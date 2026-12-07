@@ -54,7 +54,10 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
     svgArt(`course:${c}:w`, courseIcon(c), 16, 16, WHITE),
     drawn(`lamp-chip:${lamps().n > 0}`, () => { const e = lampArt(18); e.classList.add('lamp-art'); const b = document.createElement('span'); b.className = `screen lp lp-lamps${lamps().n ? '' : ' none'}`; b.style.display = 'contents'; b.append(e); return b; }, 16, 20),
     svgArt(`caret:${pt.c ?? L.text}`, CARET, 14, 14, alpha(pt.c ?? L.text, 0.55))]);
-  const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, ...o }, ...k);
+  // Duolingo's top bar (Marwan 2026-12-07, "squashed"): the course pill keeps a plain border (its drawn bottom edge came
+  // out as a wider arc under it), and the counters (lamps, Light, streak) are flat icon + number, all alike.
+  const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, edge: undefined, bd: [2, alpha(L.text, 0.12)], ...o }, ...k);
+  const flatN = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 5, al: 'c', fit: true, minH: ph, p: [0, 4, 0, 4], ...o }, ...k);
   // .lt-chip.lt-empty: hidden only while no Light was ever earned (lightChip.ts)
   const lt0 = wallet(), ltC = lt0 > 0 || stats('all').light > 0 ? cssBox('lt-chip') : null, ltT = cssText('lt-chip');
   const sk = streak(), skT = cssText('lp-streak', W);
@@ -70,10 +73,10 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
       tx(courseName(c), pt.z!, pt.c ?? L.text, { wt: pt.wt, ln: 1, ...capW(courseName(c), pt.z!, pt.wt ?? 800, cap) }), img(caretK, 14)),
     ...extra.map((e) => pill({ tap: e.tap, label: e.label, ...(e.bd ? { bd: e.bd } : {}) }, ...(e.kids ?? []))),
     row({ grow: 1 }),
-    pill({ ...lampB, tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
-      img(lampK, 16, 20), tx(`${lamps().n}/${LAMPS}`, lampT.z!, lampT.c ?? L.text, { wt: lampT.wt })),
-    ltC ? row({ gap: 5, al: 'c', fit: true, ...ltC, tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(lt0) },
-      img(starK, 20), tx(lt0.toLocaleString(), ltT.z!, ltT.c ?? L.text, { wt: ltT.wt })) : null,
+    flatN({ tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
+      img(lampK, 16, 20), tx(`${lamps().n}/${LAMPS}`, lampT.z!, lamps().n ? '#ffff9600' : alpha(L.text, 0.45), { wt: 900 })),
+    ltC ? flatN({ tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(lt0) },
+      img(starK, 20), tx(lt0.toLocaleString(), lampT.z!, '#ffffb100', { wt: 900 })) : null,
     flK ? row({ gap: 2, al: 'c', fit: true, tap: tp.on(() => { haptic(); location.hash = '#/me/streak'; }), label: String(sk.days) },
       img(flK, 20), tx(String(sk.days), skT.z ?? 16, skT.c ?? '#fff07c1e', { wt: skT.wt ?? 900 })) : null,
     bellK ? iconBtn(bellK, tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n) : null);
