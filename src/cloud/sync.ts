@@ -176,6 +176,9 @@ async function round() {
     }
 
     if (kvChanged) announceKv();
+    // The account's progress is on this phone now: say so before sending anything back, so the welcome back (and
+    // "Bringing your progress…") does not wait for the push of everything a new phone holds (Marwan 2026-12-07).
+    if (first) setStatus({ state: 'syncing', first: false });
 
     // Push what changed here since it was last pushed (merged state included).
     // Fingerprints, not whole documents, are kept in the meta (a journey was ~100 KB rewritten each round).
