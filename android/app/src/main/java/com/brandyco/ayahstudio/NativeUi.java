@@ -349,7 +349,7 @@ public final class NativeUi {
         }
         private void texts(N n, Box b, boolean dir) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop")) animated = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake")) animated = true;
             if (n.living != null) animated = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
@@ -425,6 +425,19 @@ public final class NativeUi {
                     if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
                     float pp = (t - p0) / 0.26f;
                     if (pp < 1) { float q = 1 - pp, e = 1 - q * q * q; c.translate(0, -12 * (1 - e)); a *= e; postInvalidateOnAnimation(); }
+                }
+                else if ((n.anim.equals("up") || n.anim.equals("shake")) && n.k != null) {
+                    // "up": a panel sliding up from the bottom with a quick spring (Duolingo's answer panel), .3 s.
+                    // "shake": a wrong choice shaken sideways, .35 s.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    boolean up = n.anim.equals("up");
+                    float pp = (t - p0) / (up ? 0.3f : 0.35f);
+                    if (pp < 1) {
+                        if (up) { float q = 1 - pp; float e = 1 - q * q * q + 0.06f * (float) Math.sin(Math.PI * pp); c.translate(0, b.h * (1 - e)); }
+                        else c.translate(8 * (1 - pp) * (float) Math.sin(pp * Math.PI * 4), 0);
+                        postInvalidateOnAnimation();
+                    }
                 }
                 else if (n.anim.equals("tryon") && n.k != null) {
                     // A piece tried on (the builder's character): squash, hop, land and wobble about the feet, once per look, .75 s.

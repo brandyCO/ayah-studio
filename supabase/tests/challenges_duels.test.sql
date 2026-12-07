@@ -6,7 +6,7 @@ set search_path = public, extensions;
 -- Scores here are for an ordinary day (Friday counts twice: light_value.test.sql).
 create or replace function public.rank_xp_mult(d date) returns numeric language sql stable as 'select 1::numeric';
 
-select plan(23);
+select plan(25);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-000000000061', 'amal@example.com'),
@@ -67,6 +67,11 @@ select is(rank_my_duel(current_date) -> 'duel' -> 'rival' ->> 'name', 'Bilal', '
 select rank_set_duels(false);
 select is(rank_my_duel(current_date) ->> 'on', 'true', 'weekly rivals cannot be stopped mid-week');
 select is(jsonb_array_length(rank_my_duel(current_date) -> 'quests'), 2, 'two duel quests today');
+select ok((select bool_and(q ? 'n' and (q ->> 't') is not null) from jsonb_array_elements(rank_my_duel(current_date) -> 'quests') q),
+  'each quest shows my count and my rival''s');
+select is((select sum((q ->> 't')::int)::int from jsonb_array_elements(rank_my_duel(current_date) -> 'quests') q),
+  (select sum(case q ->> 'kind' when 'pages' then 1 when 'adhkar' then 12 when 'dhikr' then 3000 else 0 end)::int
+    from jsonb_array_elements(rank_my_duel(current_date) -> 'quests') q), 'the rival''s counts are their own day''s');
 select pg_temp.act_as('cccccccc-0000-0000-0000-000000000063');
 select is(rank_my_duel(current_date) -> 'duel', 'null'::jsonb, 'the odd one out waits for the next free player');
 select is(rank_my_duel(current_date) -> 'quests', 'null'::jsonb, 'no quests before there is a rival');

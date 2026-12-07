@@ -50,7 +50,7 @@
   "du.paired": "Your rival this week: {name}",
   "du.waiting": "Looking for a rival as close to you as possible…",
   "du.waitSub": "Everyone in Ranks has a weekly rival. You are paired as soon as another reader is free, and your duel quests start then.",
-  "du.quests": "Today's duel quests · +30 each",
+  "du.quests": "Today's duel quests",
   "du.q.pages": "Read {n} pages",
   "du.q.listen": "Listen {n} minutes",
   "du.q.lessons": "Pass {n} Learn lesson",
@@ -74,6 +74,8 @@
   "tq.short": "You got {n} of {goal} together",
   "tq.you": "You {n}",
   "tq.them": "{name} {n}",
-  "tq.title": "Team quest"
+  "tq.title": "Team quest",
+  "cl.noAnswer": "{name} didn't answer in 3 days",
+  "cl.again": "Send again"
  }
 }

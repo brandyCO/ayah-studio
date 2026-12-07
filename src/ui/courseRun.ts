@@ -182,7 +182,7 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
   const mark = (r: number, cs: Card[]) => (r >= 3 && adapt > 0 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
   const n = it.items.length;
   const idx = Array.from({ length: n }, (_, i) => i);
-  const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) x.why ??= whyOf(it, x.item) || undefined; return cs; };
+  const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) { x.why ??= whyOf(it, x.item) || undefined; if (x.why && x.k === 'choice' && (x.opts[x.right]?.label === x.why || JSON.stringify(x.body ?? '').includes(JSON.stringify(x.why).slice(1, -1)))) x.why = undefined; } return cs; };
   if (step >= UNIT_ROUNDS) { // unit review / tests: one hard question per item
     return why(shuffle(idx, rnd).slice(0, 15).flatMap((i) => cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read').slice(0, 1)));
   }
@@ -527,6 +527,18 @@ export class LessonRun {
   report() {
     const c = this.card ?? this.cards[this.at - 1];
     if (c) void import('./courseReport').then((m) => m.reportCard(this.p.c, this.p.unitId, c, this.sheet?.answer?.label ?? ''));
+  }
+  /** The phone's report panel (a web dialog would open behind the native screen and look like nothing happened). */
+  reporting: Set<string> | null = null;
+  reportOpen() { haptic(); this.reporting = new Set(); this.emit(); }
+  reportPick(id: string) { haptic(); const p = this.reporting; if (!p) return; if (!p.delete(id)) p.add(id); this.emit(); }
+  reportClose() { this.reporting = null; this.emit(); }
+  reportSend() {
+    const p = this.reporting, c = this.card ?? this.cards[this.at - 1];
+    if (!p?.size || !c) return;
+    const answer = this.sheet?.answer?.label ?? '';
+    void import('./courseReport').then((m) => m.sendCardReport(this.p.c, this.p.unitId, c, [...p], '', answer));
+    this.reporting = null; this.emit();
   }
   quit() { this.speakStop(); this.back(); }
   /** ✕ (or back): "Wait, don't go!" once anything was done; straight out at the start. */

@@ -36,7 +36,7 @@ export interface N {
   /** width as a share (0–1) of the room it is given (a progress bar's fill) */
   pw?: number;
   /** a gentle loop of its own: `bob` up and down, `pulse` breathing in size */
-  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop';
+  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake';
   /** A living picture (livingKit.ts): its parts and loops as StageLiving reads them; part `i` is drawn from art `lvi[i]`. */
   lv?: string; lvi?: string[];
   /** right to left for this box's children / this text, whatever the interface language (Arabic words in a row) */
