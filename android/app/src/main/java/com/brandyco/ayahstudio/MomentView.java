@@ -193,7 +193,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
             case 3: case 4: case 5:
                 paint.setColor(Color.BLACK);
                 paint.setAlpha(a);
-                light(c, l);
+                light(c, l, k);
                 break;
             default: {
                 Bitmap b = pics.get(l.i);
@@ -207,7 +207,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
     }
 
     /** The light layers (kinds 3–5), as momentSim.ts `light()`; shaders made once per layer. */
-    private void light(Canvas c, Layer l) {
+    private void light(Canvas c, Layer l, float k) {
         if (l.k == 3) {
             float rx = l.rx * l.w, ry = l.ry * l.h;
             if (rx <= 0 || ry <= 0) return;
@@ -231,27 +231,38 @@ public class MomentView extends View implements Choreographer.FrameCallback {
             rf.set(0, 0, l.w, l.h);
             c.drawRect(rf, paint);
         } else {
-            float cx = l.w / 2, cy = l.h / 2, R = (float) Math.hypot(cx, cy);
-            if (R <= 0) return;
-            if (l.shader == null) {
+            // The ray wheel: its wedges are painted once into a picture (on the CPU) and that picture is what turns.
+            // Drawing the gradient path itself every frame made the GPU rasterise an anti-aliased concave path while
+            // it rotated, and a software GPU (the emulator's) died on it as a chest opened.
+            if (l.baked == null) {
+                float cx = l.w / 2, cy = l.h / 2, R = (float) Math.hypot(cx, cy);
+                if (R <= 0) return;
+                float bk = Math.max(0.25f, Math.min(k, 2048f / Math.max(l.w, l.h)));
+                Bitmap bm = Bitmap.createBitmap(Math.max(1, Math.round(l.w * bk)), Math.max(1, Math.round(l.h * bk)), Bitmap.Config.ARGB_8888);
+                Canvas g = new Canvas(bm);
+                g.scale(bk, bk);
                 int base = l.c;
                 int[] cols = new int[l.stCol.length];
                 for (int i = 0; i < cols.length; i++) {
                     float ka = Color.alpha(l.stCol[i]) / 255f;
                     cols[i] = Color.argb(Math.round(Color.alpha(base) * ka), Color.red(base), Color.green(base), Color.blue(base));
                 }
-                l.shader = new RadialGradient(cx, cy, R, cols, l.stOff, Shader.TileMode.CLAMP);
+                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                p.setShader(new RadialGradient(cx, cy, R, cols, l.stOff, Shader.TileMode.CLAMP));
                 Path path = new Path();
                 RectF ov = new RectF(cx - R, cy - R, cx + R, cy + R);
-                for (float d = 0; d < 360; d += l.sp) {
+                for (float d = 0; l.sp > 0 && d < 360; d += l.sp) {
                     path.moveTo(cx, cy);
                     path.arcTo(ov, d - 90, l.wd);
                     path.close();
                 }
-                l.path = path;
+                g.drawPath(path, p);
+                bm.prepareToDraw();
+                l.baked = bm;
             }
-            paint.setShader(l.shader);
-            c.drawPath(l.path, paint);
+            rf.set(0, 0, l.w, l.h);
+            c.drawBitmap(l.baked, null, rf, paint);
+            return;
         }
         paint.setShader(null);
     }
@@ -264,7 +275,7 @@ public class MomentView extends View implements Choreographer.FrameCallback {
         float gw = 10, pw, v, x, y, w, h, ox = .5f, oy = .5f, op = 1;
         float cx = .5f, cy = .5f, rx = .5f, ry = .5f, an = 180, sp = 22, wd = 7;
         int[] stCol; float[] stOff;
-        Shader shader; Path path;
+        Shader shader; Bitmap baked;
     }
     static final class Track { int p; double[] t, v; double[][] e; boolean c0, c1; }
     static final class Anim { int l, it; double d, dl; double[] ae; boolean fb; Track[] tr; int props; }
