@@ -5,7 +5,7 @@ import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import '../../ui/course.css';
 import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
-import { Taps, alpha, drawn, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look } from './base';
+import { Taps, alpha, drawn, drawnLater, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look } from './base';
 import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
 import { whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
@@ -57,7 +57,8 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
   // Duolingo's top bar (Marwan 2026-12-07, "squashed"): the course pill keeps a plain border (its drawn bottom edge came
   // out as a wider arc under it), and the counters (lamps, Light, streak) are flat icon + number, all alike.
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, edge: undefined, bd: [2, alpha(L.text, 0.12)], ...o }, ...k);
-  const flatN = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 5, al: 'c', fit: true, minH: ph, p: [0, 4, 0, 4], ...o }, ...k);
+  // each counter centred in an equal share of the space beside the pickers (Marwan 2026-12-07: "not centred")
+  const flatN = (o: Partial<N>, ...k: (N | null)[]) => row({ grow: 1, jc: 'c', al: 'c', minH: ph }, row({ gap: 5, al: 'c', fit: true, minH: ph, p: [0, 4, 0, 4], ...o }, ...k));
   // .lt-chip.lt-empty: hidden only while no Light was ever earned (lightChip.ts)
   const lt0 = wallet(), ltC = true; // Light always shows (Marwan 2026-12-07: what people strive for, always on screen)
   const sk = streak(), skT = cssText('lp-streak', W);
@@ -72,12 +73,11 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], ta
       // Duolingo's flag: the course's icon alone (its name is on the unit card and in the picker), so the counters fit
       row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)), img(caretK, 14)),
     ...extra.map((e) => pill({ tap: e.tap, label: e.label, ...(e.bd ? { bd: e.bd } : {}) }, ...(e.kids ?? []))),
-    row({ grow: 1 }),
     flatN({ tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
       img(lampK, 16, 20), tx(`${lamps().n}/${LAMPS}`, lampT.z!, lamps().n ? '#ffff9600' : alpha(L.text, 0.45), { wt: 900 })),
     ltC ? flatN({ tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(lt0) },
       img(starK, 20), tx(lt0.toLocaleString(), lampT.z!, lt0 ? '#ffffb100' : alpha(L.text, 0.45), { wt: 900 })) : null,
-    flK ? row({ gap: 2, al: 'c', fit: true, tap: tp.on(() => { haptic(); location.hash = '#/me/streak'; }), label: String(sk.days) },
+    flK ? flatN({ gap: 2, tap: tp.on(() => { haptic(); location.hash = '#/me/streak'; }), label: String(sk.days) },
       img(flK, 20), tx(String(sk.days), skT.z ?? 16, sk.days ? skT.c ?? '#fff07c1e' : alpha(L.text, 0.45), { wt: skT.wt ?? 900 })) : null,
     bellK ? iconBtn(bellK, tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n) : null);
 }
@@ -100,7 +100,7 @@ export async function topPill(tp: Taps, key: string, glyph: string, label: strin
 export function mount(root: HTMLElement): () => void {
   root.append(tabBar('learn')); // the app's frame (the phone draws its own bar from it)
   const c = currentCourse();
-  let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, sy = 0, laidSy = 0, divs: [string, number][] = [], topB = 0;
+  let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, sy = 0, divs: [string, number][] = [];
   let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act } } | null = null, first = true;
   const scr = surface(SID, root, async (tp, L) => {
     if (isTopic(c)) {
@@ -126,16 +126,18 @@ export function mount(root: HTMLElement): () => void {
     };
     if (!ask && !tip) { const pa = placeAsk(c, map) ?? levelAsk(c, map); if (pa) ask = pa; }
     const kids: N[] = [];
+    // which unit opens a locked level (its first lesson says Jump here) and which is first on screen, then every item
+    // built at once (one after another, each waiting for its pictures, the path took seconds to open)
     let jumpLv: number | null = null, firstUnit = true;
     units = [];
+    const plan: { it: Item; o: { first: boolean; jumpLv: number | null } }[] = [];
     for (const it of m.items) {
       if (it.k === 'level') { jumpLv = it.locked ? it.lv : null; continue; }
-      const k = await itemNode(it, tp, L, c, map, act, () => { earlier += 6; scr.paint(); }, (lv) => {
-        haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint();
-      }, { first: it.k === 'unit' && firstUnit, jumpLv: it.k === 'unit' ? jumpLv : null });
+      plan.push({ it, o: { first: it.k === 'unit' && firstUnit, jumpLv: it.k === 'unit' ? jumpLv : null } });
       if (it.k === 'unit') { units.push(it); firstUnit = false; jumpLv = null; }
-      if (k) kids.push(k);
     }
+    const jumpTo = (lv: number) => { haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint(); };
+    for (const k of await Promise.all(plan.map((x) => itemNode(x.it, tp, L, c, map!, act, () => { earlier += 6; scr.paint(); }, jumpTo, x.o)))) if (k) kids.push(k);
     // The unit card pinned under the top bar: the unit whose divider last passed under it as the path scrolls (Duolingo's).
     if (!units.some((u) => u.u.id === pinId)) {
       const lead = units.find((u) => u.steps.some((x) => x.k !== 'chest' && x.lead));
@@ -144,6 +146,7 @@ export function mount(root: HTMLElement): () => void {
     const pinIt = units.find((u) => u.u.id === pinId);
     const topAll = pinIt ? colN({}, top, await unitCard(pinIt, tp, c)) : top;
     const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 }, ...kids);
+    divs = idsAt(body, 'div:');
     // The dock: a question (jump here / open early), or Continue to the step to do now.
     let dock: N | undefined;
     if (tip && !ask) {
@@ -186,6 +189,7 @@ export function mount(root: HTMLElement): () => void {
     if (first) {
       first = false;
       at = startAt(body, topAll);
+      sy = at ?? 0;
       // The picker and Topics open at once (Marwan 2026-12-05, "as fast as Duolingo"): their code, list and icons
       // made ready while the path rests.
       whenQuiet(() => {
@@ -195,22 +199,33 @@ export function mount(root: HTMLElement): () => void {
     }
     return { top: topAll, body, dock, dockB: tabRoom(), sky: sky(L), bg: L.bg, at };
   }, ['journey-changed', 'sync-arrived', 'theme-changed', 'lamps-changed', 'garden-changed', 'my-look', 'course-kept', 'course-tip']);
-  scr.onLaid((l) => {
-    laidSy = sy;
-    topB = l.__top ? l.__top[1] + l.__top[3] : 0;
-    divs = Object.entries(l).filter(([k]) => k.startsWith('div:')).map(([k, b]) => [k.slice(4), b[1]] as [string, number]).sort((a, b) => a[1] - b[1]);
-  });
+  // The pinned card follows the unit whose divider has reached the top of the path (its place in the body, from our
+  // own layout, against the body's scroll); the unit before the first divider until then.
   const repin = () => {
-    if (!units.length || !topB) return;
+    if (!units.length) return;
     let id = units[0].u.id;
-    for (const [u, y] of divs) if (y - (sy - laidSy) <= topB + 4) id = u;
-    if (id !== pinId) { pinId = id; scr.paint(); }
+    for (const [u, y] of divs) if (y - sy <= 12) id = u;
+    if (id !== pinId) { pinId = id; haptic(4); scr.paint(); }
   };
   let off: { remove: () => void } | null = null, dead = false;
   void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
   return () => { dead = true; off?.remove(); scr.gone(); };
 }
 
+/** The places (CSS px from the body's top) of the boxes whose id starts with `pre`, in order, by our own layout. */
+function idsAt(body: N, pre: string): [string, number][] {
+  try {
+    const m = canvasMeasure(document.createElement('canvas').getContext('2d')!);
+    const b = lay(body, innerWidth, m, dir() === 'rtl'), out: [string, number][] = [];
+    const walk = (n: N, bx: { y: number; kids?: { y: number }[] }, oy: number) => {
+      oy += bx.y;
+      if (n.id?.startsWith(pre)) out.push([n.id.slice(pre.length), oy]);
+      (n.kids ?? []).forEach((k, i) => k && bx.kids && walk(k, bx.kids[i] as never, oy));
+    };
+    walk(body, b, 0);
+    return out.sort((a, b2) => a[1] - b2[1]);
+  } catch { return []; }
+}
 /** Where to start scrolled: the step marked START in the middle of the screen. */
 export function startAt(body: N, top: N): number | undefined {
   try {
@@ -248,7 +263,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   const steps: N[] = [];
   // Duolingo's path: the user's own character stands beside the step to do now; living pictures (nature and places,
   // never figures) fill the wide bays the path leaves, every other bay, clear of the current step.
-  const own = parse(myFigureCode()), buddy = encode(normalize(own ?? DEFAULT)); // the user's character (the default one until they make theirs)
+  const mine = myFigureCode(), own = parse(mine), buddy = own && mine ? mine : encode(normalize(own ?? DEFAULT)); // the user's character (the default one until they make theirs)
   const curI = it.steps.findIndex((x) => x.k !== 'chest' && x.lead);
   const bays: number[] = [];
   for (let q = 1; q < it.steps.length; q++) if (Math.abs(it.steps[q].x) === 70 && it.steps[q].k !== 'chest' && !(curI >= 0 && Math.abs(q - curI) < 2)) bays.push(q);
@@ -256,19 +271,20 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   const picBays = bays;
   const pics = scenePictures((seed % 114) + 1, 2, picBays.length);
   const cw = innerWidth - 32, dw = Math.max(80, Math.min(116, 0.3 * cw)), reach = Math.min(0.25 * cw + 53, 200);
-  for (let i = 0; i < it.steps.length; i++) {
-    const st = it.steps[i];
+  // every step at once (each picture waits a frame or two to be drawn; one after another the path took seconds)
+  steps.push(...await Promise.all(it.steps.map(async (st, i) => {
     const jl = o.jumpLv, jumpHere = jl !== null && i === 0 && st.k !== 'chest' && st.state === 'locked' ? () => jump(jl) : undefined;
     let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere);
     const pb = picBays.indexOf(i);
     if (pb >= 0 && pics[pb]) {
       const open = st.k !== 'chest' && st.state === 'done';
-      const k = await drawn(`cppic:${pics[pb]}:${open}:${dw}`, () => { const e = livingEl(pics[pb]); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
+      // the bay pictures come in once drawn: the path never waits for them
+      const k = await drawnLater(`cppic:${pics[pb]}:${open}:${dw}`, () => { const e = livingEl(pics[pb]); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
       const side = st.x > 0 ? -1 : 1;
       n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, anim: 'bob' }, img(k, dw)), ...(n.kids ?? [])] };
     }
-    steps.push(n);
-  }
+    return n;
+  })));
   const sB = cssBox('lp-steps', U);
   const stepsN = colN({ gap: cssSize('lp-steps', U).gap || 24, al: 'c', p: sB.p ?? [14, 0, 4, 0] }, ...steps);
   if (it.k === 'gate') return colN({ al: 'c', k: `gate${it.lv}` }, stepsN);
