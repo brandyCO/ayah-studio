@@ -14,12 +14,14 @@
 //   #/ramadan          today's Ramadan portion (from a reminder)
 //   #/season           the Ramadan season: countdown and what unlocks (before), its home (during), the recap (Eid)
 //   #/kids[/N]         the Kids space (docs/kids.md): while it is on, every other address leads here
+import './polyfills'; // first: before any other module runs
 import { busyNow, whenQuiet } from './quiet';
 import './styles.css';
 import { closeSheetsOnRoute } from './ui/backCloses';
 import { h, skeleton, studioShell, sweepListeners } from './ui/dom';
 import { playOpening } from './ui/opening';
 import { showMushaf } from './ui/mushaf';
+import { tabBar } from './ui/tabs';
 import { lastRead, pathMode, readerMode, setLastRead } from './ui/prefs';
 import { showReader } from './ui/reader';
 import { initAuth } from './cloud/auth';
@@ -259,6 +261,12 @@ async function route() {
     screen.classList.add('screen-building');
     replaceScreens(ghost.el, screen);
   } else replaceScreens(screen);
+  // A phone-drawn tab screen has its frame (the bar the phone draws its own from) in the first frame, before its code
+  // has loaded: after a restart that took seconds and the phone's bar went away meanwhile (QA 2026-12-07).
+  const fk = !KIT() ? '' : view === 'me' && (a === 'goals' || a === 'challenges') ? 'goals' : view === 'me' ? (!a ? 'me' : !b ? `me:${a}` : '')
+    : view === 'ranks' ? (a ? '' : 'ranks') : ['goals', 'news', 'notifications', 'hadith', 'season'].includes(view) ? view : '';
+  const ft = fk && BUILDERS[fk] ? FRAME_TAB[fk] ?? (fk.startsWith('me:') ? 'me' : undefined) : undefined;
+  if (ft && !screen.querySelector(':scope > nav.tabbar')) screen.append(tabBar(ft));
   if (tabKey) shownTab = tabKey;
   const unGhost = () => {
     if (id !== routeId) return;

@@ -1769,6 +1769,7 @@
   "du.q.pages": "Read {n} pages",
   "du.q.listen": "Listen {n} minutes",
   "du.q.lessons": "Pass {n} Learn lesson",
+  "du.q.lessons2": "Pass {n} Learn lessons",
   "du.q.adhkar": "Say {n} adhkar session",
   "du.q.adhkar2": "Say {n} adhkar sessions",
   "du.q.dhikr": "{n} dhikr on the tasbih",

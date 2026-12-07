@@ -75,7 +75,7 @@ let goalTab: 'day' | 'week' | 'ch' = (() => { try { const v = localStorage.getIt
 /** Mounts the Goals tab on the phone for the route's (empty) screen element. */
 export function mount(root: HTMLElement): () => void {
   // Any change of data clears the cards kept; a tab switch (or the hifz card opening) repaints from them at once.
-  const fresh = () => { parts.clear(); };
+  const fresh = () => { parts.clear(); making.clear(); partGen++; };
   const EV = ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed'];
   for (const e of EV) addEventListener(e, fresh);
   switchOnly = () => scr.paint();
@@ -84,7 +84,7 @@ export function mount(root: HTMLElement): () => void {
   // Today's hifz folds back when Goals is left (another tab or page)
   const fold = () => { if (hifzOpen) { hifzOpen = false; parts.delete('hifz'); scr.paint(); } };
   addEventListener('hashchange', fold); addEventListener('screen-hidden', fold);
-  return () => { for (const e of EV) removeEventListener(e, fresh); parts.clear(); clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
+  return () => { for (const e of EV) removeEventListener(e, fresh); parts.clear(); making.clear(); partGen++; clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
 }
 
 // Each card of the screen is kept, with its taps, until the data changes (Marwan 2026-12-07: "Today / This week /
@@ -92,15 +92,28 @@ export function mount(root: HTMLElement): () => void {
 // built while the phone is idle, so every switch is a lookup.
 const parts = new Map<string, { n: N | N[] | null; t: PartTaps; dark: boolean }>();
 let switchOnly: () => void = () => {};
-async function part<T extends N | N[] | null>(tp: Taps, L: Look, name: string, make: (t: Taps) => Promise<T>): Promise<T> {
+// A card lower down that takes long (a cold start on a slow phone, offline) never holds the screen: after `wait` ms the
+// screen shows without it and it joins when ready (QA 2026-12-07: Goals blank for 15 s after a restart offline).
+const making = new Map<string, Promise<unknown>>();
+let partGen = 0;
+async function part<T extends N | N[] | null>(tp: Taps, L: Look, name: string, make: (t: Taps) => Promise<T>, wait = 0): Promise<T> {
   let p = parts.get(name);
   if (!p || p.dark !== L.dark) {
-    const t = new PartTaps(`${name}:`);
-    p = { n: await make(t), t, dark: L.dark };
-    parts.set(name, p);
+    let run = making.get(name) as Promise<typeof p> | undefined;
+    if (!run) {
+      const t = new PartTaps(`${name}:`), dark = L.dark, gen = partGen;
+      run = make(t).then((n) => { const q = { n, t, dark }; if (gen === partGen) parts.set(name, q); return q; })
+        .finally(() => { if (making.get(name) === run) making.delete(name); });
+      making.set(name, run);
+    }
+    if (wait) {
+      const got = await Promise.race([run, new Promise<null>((r) => setTimeout(() => r(null), wait))]);
+      if (!got) { void run.then(() => switchOnly(), () => {}); return null as T; }
+      p = got;
+    } else p = await run;
   }
-  keepTaps(tp, p.t);
-  return p.n as T;
+  keepTaps(tp, p!.t);
+  return p!.n as T;
 }
 let warmTabs = 0;
 
@@ -115,18 +128,18 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   kids.push(...await part(tp, L, 'badges', (t) => waitingBadges(t, L)));
   const paced = needsPace();
   kids.push(paced ? paceCard(tp, L) : await part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab)));
-  kids.push(await part(tp, L, 'rival', (t) => rivalPart(t, L)));
+  kids.push(await part(tp, L, 'rival', (t) => rivalPart(t, L), 1200));
   const { allDays } = await import('../../data/journey');
   const dayOne = Object.values(allDays()).filter((r) => r.o).length <= 1;
   const more = await import('./goalsMore');
   const repaint = () => window.dispatchEvent(new Event('goals-changed'));
   const [course, next, pray, gifts, ayah, hadith] = await Promise.all([part(tp, L, 'course', (t) => more.courseCard(t, L)), part(tp, L, 'next', (t) => more.nextUpCard(t, L)),
-    part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne)), part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L)),
-    part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null)), part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null))]);
+    part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne), 1200), part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L), 1200),
+    part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null), 1200), part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null), 1200)]);
   // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
   kids.splice(2, 0, course);
   kids.push(next);
-  if (!dayOne) kids.push(await part(tp, L, 'lanterns', (t) => lanternsCard(t, L)));
+  if (!dayOne) kids.push(await part(tp, L, 'lanterns', (t) => lanternsCard(t, L), 1200));
   kids.push(pray, gifts, ayah, hadith);
   // the goal card's other tabs, built while idle so a switch never waits
   if (!paced) {
@@ -171,8 +184,8 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
   // picture, so the phone shows exactly the web's sky; the flame, week and lanterns are laid over it.
   const SW = Math.max(280, Math.round(innerWidth - 32)), SH = 168;
   const skyBox = cssBox(`me-hero compact sky-${sky}`);
-  const [flK, skyK, glowK] = await Promise.all([drawnLater(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66),
-    drawnLater(`skyc:${sky}:${theme}:${SW}`, () => { const e = document.createElement('section'); e.className = `me-hero compact sky-${sky}`; e.style.cssText = `margin:0;padding:0;width:${SW}px;height:${SH}px;box-shadow:none;border-radius:0`; return e; }, SW, SH),
+  const [flK, skyK, glowK] = await Promise.all([drawnLater(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66, true),
+    drawnLater(`skyc:${sky}:${theme}:${SW}`, () => { const e = document.createElement('section'); e.className = `me-hero compact sky-${sky}`; e.style.cssText = `margin:0;padding:0;width:${SW}px;height:${SH}px;box-shadow:none;border-radius:0`; return e; }, SW, SH, true),
     svgArt('flame-glow', '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(255,214,140,.55)"/><stop offset="1" stop-color="rgba(255,214,140,0)"/></radialGradient></defs><circle cx="60" cy="60" r="60" fill="url(#g)"/>', 120, 120, '#ffffffff', '0 0 120 120')]);
   const list = needsPace() ? [] : todayGoals();
   const lit = list.filter((g) => g.done >= g.target).length;

@@ -115,7 +115,7 @@ public class NativeUiPlugin extends Plugin {
         if (key == null || png == null) { call.reject("no art"); return; }
         new Thread(() -> {
             // Never left unanswered (an OutOfMemoryError is not an Exception): a screen waits for this answer.
-            try { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); }
+            try { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); keep(key, png); }
             catch (Throwable e) { call.reject("art " + e); }
         }).start();
     }
