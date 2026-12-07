@@ -240,14 +240,14 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const done = u.steps.filter((x) => x.state === 'done').length;
       const kicker = u.of > 1 ? lt('learn.unitPart', { n: m.n, k: u.part, of: u.of }) : lt('learn.unitSurah', { n: m.n });
       const [hc, he] = themeHue(m.n);
-      const dotsK = await svgArt('lp-dots-w', G.dots, 24, 24, WHITE);
+      const bookK = await svgArt('book2:w', CG.book, 26, 26, WHITE); // Duolingo's guidebook: a solid notebook (Marwan 10:41)
       const pct = u.steps.length ? done / u.steps.length : 0;
       return colN({ p: [0, 16, 8, 16] }, row({ bg: hc, edge: [5, he], r: 16, p: [12, 12, 12, 16], minH: 76, gap: 10, al: 'c', clip: true, k: 'pin', anim: 'pop' },
         colN({ grow: 1, gap: 3 },
           tx(kicker.toUpperCase(), 13, alpha(WHITE, 0.88), { wt: 900, ls: 0.6 }),
           colN({ h: 44, jc: 'c' }, tx(surahName(m), 18, WHITE, { wt: 900, ln: 2, lh: 22 })),
           colN({ p: [4, 0, 0, 0] }, row({ h: 6, r: 3, bg: alpha('#ff000000', 0.18), clip: true }, pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, pct) }) : null))),
-        colN({ w: 54, h: 50, r: 14, jc: 'c', al: 'c', bg: hc, bd: [2, he], edge: [4, he], tap: tp.on(() => openUnit(m)), label: lt('learn.unitOptions', { name: surahName(m) }) }, img(dotsK, 24))));
+        colN({ w: 54, h: 50, r: 14, jc: 'c', al: 'c', bg: hc, bd: [2, he], edge: [4, he], tap: tp.on(() => openUnit(m)), label: ct('c.guidebook') }, img(bookK, 26))));
     }
     /** Between units in the path: a quiet dashed line with the next surah's name (Duolingo's). */
     const dash = (c: string, end: boolean) => colN({ grow: 1, h: 2, clip: true },
@@ -476,7 +476,8 @@ export async function mount(root: HTMLElement): Promise<() => void> {
     const tr = tree(m.n);
     let cur: ChunkSize = tr?.chunk ?? pathChunk();
     const sh = nativeSheet((tp, L, close) => colN({ gap: 12 },
-      tx(surahName(m), 20, L.text, { wt: 900 }),
+      row({ gap: 12, al: 'c' }, colN({ grow: 1, gap: 2 }, tx(ct('c.guidebook').toUpperCase(), 12, L.muted, { wt: 900, ls: 0.6 }), tx(surahName(m), 20, L.text, { wt: 900 })),
+        tx(m.ar, 26, L.text, { f: 'q', rtl: true })),
       tx(lt('learn.chunkTitle'), 15, L.text, { wt: 900 }),
       chunkRow(tp, L, cur, (c) => { cur = c; if (tr) setChunk(m.n, c); else setPath(pathStart(), c); void sh.update(); scr.paint(); }),
       tx(lt('learn.chunkNote'), 13, L.muted),
