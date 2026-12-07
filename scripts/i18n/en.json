@@ -4076,6 +4076,8 @@
   "c.review": "Unit review",
   "c.checkpoint": "Checkpoint",
   "c.locked": "Finish what comes before this first.",
+  "c.tryAgain": "Try again",
+  "c.shop": "Shop",
   "c.continue": "Continue",
   "c.lesson": "Lesson {a} of {b}",
   "c.download": "Download this level",

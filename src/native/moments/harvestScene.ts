@@ -240,7 +240,6 @@ async function run(c: HarvestMoment): Promise<boolean> {
     const to = running;
     s.cue(`o${i}`, () => {
       s.ev(0, `o:${i}`);
-      s.hap(0, [14 + tiers[i] * 4]);
       squash(Rc(chests[i].sq), 0.25, { stiffness: 380, damping: 12 });
       opened(i, 1);
       if (i > 0) s.set(nowL[i - 1], { op: 0 });
@@ -277,7 +276,6 @@ async function run(c: HarvestMoment): Promise<boolean> {
     s.count(num, total, total, 1);
     bump(Rc(tot), 0.35);
     s.anim(okL, [{ opacity: 0.35 }, { opacity: 1 }], { d: 400 });
-    s.hap(0, [20, 40, 20]);
     s.tap(150, okAny, true);
   }, { cancel: ['run'], fin: true });
   s.data.start = 'in';

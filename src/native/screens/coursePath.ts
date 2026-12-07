@@ -97,7 +97,7 @@ export function mount(root: HTMLElement): () => void {
     if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
     const act = (a: Act) => {
-      if (a.t === 'locked') { haptic(); toast(ct('c.locked')); return; }
+      if (a.t === 'locked') { haptic(); toast(ct('c.locked'), { action: { label: ct('c.topics'), on: () => { location.hash = `#/learn/c/${c}/topics`; } } }); return; }
       if (a.t === 'unlock') { haptic(); ask = { sub: ct('c.unlockSub'), go: { t: 'go', u: a.u, n: 'unlock' } }; scr.paint(); return; }
       if (a.t === 'legend') {
         haptic();

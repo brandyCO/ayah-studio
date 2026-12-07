@@ -60,8 +60,9 @@ function playAyah(s: number, a: number) {
   if (courseOpts().slow) { el.playbackRate = 0.75; el.preservesPitch = true; }
   // "Connect to the internet" only when the file really could not be fetched: a play cut short by the next one (an
   // AbortError) said it while the phone was online (Marwan 2026-12-04).
-  el.addEventListener('error', () => { if (audioEl === el) toast(ct('c.offline')); }, { once: true });
-  void el.play().catch((e: Error) => { if (audioEl === el && e?.name !== 'AbortError' && !navigator.onLine) toast(ct('c.offline')); });
+  const again = { action: { label: ct('c.tryAgain'), on: () => playAyah(s, a) } };
+  el.addEventListener('error', () => { if (audioEl === el) toast(ct('c.offline'), again); }, { once: true });
+  void el.play().catch((e: Error) => { if (audioEl === el && e?.name !== 'AbortError' && !navigator.onLine) toast(ct('c.offline'), again); });
 }
 
 /** A Quran range played ayah after ayah (a dhikr of several ayat). */

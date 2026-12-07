@@ -291,7 +291,7 @@ function lampsOutNode(r: LessonRun, taps: Taps, th: Look, bigK: string, meta: Aw
     s && meta ? ghost(lt('learn.lampsEarn', { name: surahName(meta[s - 1]) }), taps.on(() => { location.hash = `#/learn/${s}/review`; })) : null,
     ghost(lt('learn.lampsEarnPages'), taps.on(() => { location.hash = '#/learn/pages'; })),
     n >= LAMPS ? null : ghost(lt('learn.lampsRefill', { n: REFILL_PRICE }), taps.on(() => {
-      if (!refillLamps()) { toast(lt('learn.lampsNoLight', { n: REFILL_PRICE })); return; }
+      if (!refillLamps()) { toast(lt('learn.lampsNoLight', { n: REFILL_PRICE }), { action: { label: ct('c.shop'), on: () => { void import('../../ui/shop').then((m) => m.openShop()); } } }); return; }
       sfx.pop(4); toast(lt('learn.lampsRefilled')); r.resume();
     })),
     gap(4),

@@ -90,7 +90,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       alt ? h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => { d.close(); act(alt.go); } }, alt.label) : '');
   };
   const act = (a: Act) => {
-    if (a.t === 'locked') { toast(ct('c.locked')); return; }
+    if (a.t === 'locked') { toast(ct('c.locked'), { action: { label: ct('c.topics'), on: () => { location.hash = `#/learn/c/${c}/topics`; } } }); return; }
     if (a.t === 'unlock') { ask(ct('c.unlockSub'), { t: 'go', u: a.u, n: 'unlock' }); return; }
     if (a.t === 'legend') { ask(ct('c.legendSub', { n: 30 }), { t: 'go', u: a.u, n: 'legend' }, ct('c.legend'), ct('c.legendGo'), { label: ct('c.again'), go: { t: 'go', u: a.u, n: UNIT_ROUNDS } }); return; }
     goLesson(c, a.u, a.n);
