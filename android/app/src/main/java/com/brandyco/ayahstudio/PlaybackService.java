@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
@@ -97,6 +98,30 @@ public class PlaybackService extends Service {
     private WifiManager.WifiLock wifi;
     private MediaSessionCompat media;
     private Bitmap shownArt = null;
+    /** The app's own cover (res/drawable-nodpi/media_cover.png: the app icon's character on the brand's violet and gold),
+     *  shown from the card's first frame and whenever the page's cover (the user's own character) has not come: Android
+     *  13+ colours the whole card from the cover, so without one the card was plain grey (Marwan 2026-12-07). */
+    private static Bitmap builtIn;
+    static Bitmap builtInCover(Context ctx) {
+        if (builtIn == null) {
+            try {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inPreferredConfig = Bitmap.Config.RGB_565;
+                Bitmap b = BitmapFactory.decodeResource(ctx.getResources(), R.drawable.media_cover, o);
+                builtIn = b == null ? null : fit(b);
+            } catch (RuntimeException | OutOfMemoryError ignored) { /* no cover: the card still plays */ }
+        }
+        return builtIn;
+    }
+    /** At most 320 px square: what the card shows; a larger picture only weighs on the session and the notification. */
+    static Bitmap fit(Bitmap b) {
+        int m = Math.max(b.getWidth(), b.getHeight());
+        if (m <= 320) return b;
+        Bitmap s = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * 320f / m), Math.round(b.getHeight() * 320f / m), true);
+        if (s != b) b.recycle();
+        return s;
+    }
+    private Bitmap cover() { return card.art != null ? card.art : builtInCover(this); }
     private String shownMeta = "";
 
     static Intent intent(Context c, String action) {
@@ -145,6 +170,7 @@ public class PlaybackService extends Service {
         try { session(); } catch (RuntimeException e) {
             try { if (media != null) media.release(); } catch (RuntimeException ignored) { /* gone */ }
             media = null;
+            shownMeta = null; shownArt = null; // a new session gets the card again
         }
     }
 
@@ -168,23 +194,18 @@ public class PlaybackService extends Service {
             media.setActive(true);
         }
         Card c = card;
+        Bitmap art = cover();
         String meta = c.title + "|" + c.text + "|" + c.album + "|" + c.dur;
-        if (!meta.equals(shownMeta) || c.art != shownArt) {
-            shownMeta = meta;
-            shownArt = c.art;
-            MediaMetadataCompat.Builder m = new MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, c.title)
-                .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, c.title)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, c.text)
-                .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, c.text)
-                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, c.album.isEmpty() ? "Ayamo" : c.album);
-            if (c.dur > 0) m.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, c.dur);
-            if (c.art != null) {
-                m.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, c.art);
-                m.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, c.art);
-                m.putBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON, c.art);
+        if (!meta.equals(shownMeta) || art != shownArt) {
+            try {
+                media.setMetadata(metadata(c, art));
+            } catch (RuntimeException e) {
+                // A cover the system will not take never costs the card its words, length and buttons.
+                if (art == null) throw e;
+                media.setMetadata(metadata(c, null));
             }
-            media.setMetadata(m.build());
+            shownMeta = meta;
+            shownArt = art;
         }
         long actions = PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
             | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_STOP;
@@ -196,6 +217,22 @@ public class PlaybackService extends Service {
             // No custom actions (owner 2026-12-07): a stop button took the row's first slot on his phone and pushed
             // previous / play / next off centre. Stop stays for headphones and watches (ACTION_STOP) and in the app's bar.
             .build());
+    }
+
+    private static MediaMetadataCompat metadata(Card c, Bitmap art) {
+        MediaMetadataCompat.Builder m = new MediaMetadataCompat.Builder()
+            .putString(MediaMetadataCompat.METADATA_KEY_TITLE, c.title)
+            .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, c.title)
+            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, c.text)
+            .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, c.text)
+            .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, c.album.isEmpty() ? "Ayamo" : c.album);
+        if (c.dur > 0) m.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, c.dur);
+        // The card's picture (ALBUM_ART is what the shade's player reads first, ART the older lock screens).
+        if (art != null) {
+            m.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art);
+            m.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, art);
+        }
+        return m.build();
     }
 
     private void locks(boolean on) {
@@ -254,7 +291,8 @@ public class PlaybackService extends Service {
             // makers' own skins); Android 13+ takes the cover's colours (src/ui/nowArt.ts, the same violet).
             .setColor(0xFF5B3FBF)
             .setColorized(true);
-        if (c.art != null) n.setLargeIcon(c.art);
+        Bitmap art = cover();
+        if (art != null) n.setLargeIcon(art);
         if (media != null) {
             n.setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
                 .setMediaSession(media.getSessionToken())

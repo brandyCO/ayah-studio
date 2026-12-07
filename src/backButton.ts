@@ -1,0 +1,51 @@
+// Android's back button like Duolingo (Marwan 2026-12-07: "it goes back to pages he opened before … what if the user
+// wants to get out"): an open sheet, pop-up or page over the screen closes first (each has its own history entry with
+// a key in history.state); a screen opened from a tab goes back to where it was opened from, or to its tab; any other
+// main tab goes to the home tab; the home tab puts the app in the background. Tab switches never count, so back never
+// walks through the tabs visited before. Runs when imported (main.ts, apps only).
+import { isNative } from './native';
+import { kidsOn } from './data/kids';
+import { lastRead, pathMode } from './ui/prefs';
+
+const READ = /^#\/s\/\d{1,3}(\/\d{1,3})?$/;
+const ROOTS = ['#/goals', '#/learn', '#/ranks', '#/me'];
+
+/** An entry pushed by a sheet, pop-up or page (kit sheets, overlays, shop, profile, builder…). */
+const modal = (st: unknown) => !!st && typeof st === 'object' && Object.keys(st as object).length > 0;
+
+const home = () => (kidsOn() ? '#/kids' : pathMode() ? '#/learn' : lastRead());
+const isHome = (h: string) => (kidsOn() ? h === '#/kids' : pathMode() ? h === '#/learn' : h === '' || h === '#' || READ.test(h));
+
+/** Back from a screen landed on an entry a sheet left behind (it closed when the address changed): step over it, so
+ *  the next press does something the user can see. */
+function overStale() {
+  let n = 0;
+  const land = () => {
+    if (!modal(history.state) || ++n > 6) { off(); return; }
+    history.back();
+  };
+  const off = () => { removeEventListener('popstate', land); clearTimeout(t); };
+  const t = window.setTimeout(off, 700);
+  addEventListener('popstate', land);
+}
+
+/** Reward moments the phone is playing (chests, streak, level up, gifts: src/native/moment.ts), which push no history
+ *  entry: back waits until they are over instead of leaving the screen under them. */
+let moments = 0;
+addEventListener('kit-moment', (e) => { moments = Number((e as CustomEvent).detail) || 0; });
+
+async function init() {
+  if (!isNative()) return;
+  const { App } = await import('@capacitor/app');
+  void App.addListener('backButton', ({ canGoBack }) => {
+    if (moments > 0) return;
+    const h = location.hash;
+    if (modal(history.state)) { history.back(); return; }
+    if (isHome(h)) { void App.minimizeApp(); return; }
+    const root = ROOTS.includes(h) || h === '#/kids' || READ.test(h) ? null : ROOTS.find((r) => h.startsWith(`${r}/`));
+    if (root === null) { location.replace(home()); return; }
+    if (canGoBack) { overStale(); history.back(); return; }
+    location.replace(root ?? home());
+  });
+}
+void init();
