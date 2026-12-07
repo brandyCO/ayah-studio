@@ -46,8 +46,9 @@ const chunky = (label: string, tap: string | undefined, bg: string, edge: string
  *  or the Memorise path's Choose), then the lamps and, once any was earned, the Light. Style from the web's CSS. */
 /** The path's top bar as the web's `.lp-top`: the course chip, extra pills, then lamps, Light and (`tail`) the memorise
  *  path's inbox bell or a course's streak flame. */
-export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], _tail: 'bell' | 'streak' = 'streak'): Promise<N> {
-  void _tail; // the shared bar always has both (Marwan 2026-12-07: streak, Light, lanterns, News and the bell on every main tab)
+export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], _tail: 'bell' | 'streak' = 'streak', hiPick = false): Promise<N> {
+  void _tail; // Learn's bar is Duolingo's: the course flag, streak, Light, lanterns (Marwan 2026-12-07 11:01: too crowded; News and
+  // the bell stay on Goals and Ranks, Topics moved into the course picker)
   const W = ['screen lp', 'lp-top'];
   const pb = cssBox('lp-pill', W), pt = cssText('lp-pill', W), ph = cssSize('lp-pill', W).minH;
   const hue = hueOf(c), dB = cssBox(`cp-chip-ic hue-${hue}`, [...W, 'lp-pill cp-chip']);
@@ -58,11 +59,11 @@ export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], _t
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, edge: undefined, bd: [2, alpha(L.text, 0.12)], ...o }, ...k);
   void capW;
   const lead = [
-    pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
+    pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick'), ...(hiPick ? { bd: [3, GOLD_HI] as [number, string] } : {}) },
       // Duolingo's flag: the course's icon alone (its name is on the unit card and in the picker)
       row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)), img(caretK, 14)),
     ...extra.map((e) => pill({ tap: e.tap, label: e.label, ...(e.bd ? { bd: e.bd } : {}) }, ...(e.kids ?? [])))];
-  return mainTopBar(tp, L, lead, { bg: flat(L) });
+  return mainTopBar(tp, L, lead, { bg: flat(L), news: false, bell: false });
 }
 /** A width cap for a one-line label (CSS max-width): `w` only when the text would be wider. */
 function capW(text: string, z: number, wt: number, max: number): Partial<N> {
@@ -93,8 +94,8 @@ export function mount(root: HTMLElement): () => void {
     if (!map && !failed) map = await courseMap(c).catch(() => { failed = true; return null; });
     const tip = courseTip();
     hi = { tip, unit: false, level: false };
-    const tPill = await topPill(tp, 'list', G.list, '', () => { location.hash = `#/learn/c/${c}/topics`; }, ct('c.topics'));
-    const top = await topRow(tp, L, c, isTopic(c) || c !== 'memorise' ? [tip === 'topics' ? { ...tPill, bd: [3, GOLD_HI] } as N : tPill] : []);
+    // Topics lives in the course picker now (one flag in the bar, like Duolingo's); its tip points at the flag
+    const top = await topRow(tp, L, c, [], 'streak', tip === 'topics');
     if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
     const act = (a: Act) => {
@@ -399,6 +400,18 @@ export function mountPicker(root: HTMLElement): () => void {
     const gT = cssText('h3:gb-h', ['cp-list']);
     // Every course's icon drawn at once (one after another, the first open waited ~0.3 s for them)
     await Promise.all(groups.flatMap((g) => g.rows).map((r) => svgArt(`course:${r.id}:w`, r.icon, 26, 26, WHITE)));
+    // The course's Topics first (Marwan 2026-12-07 11:01: one flag in Learn's bar, Topics folded into it)
+    const cur = groups.flatMap((g) => g.rows).find((r) => r.id === now);
+    if (cur && now !== 'memorise') {
+      const rc = 'button:cp-course', P = ['cp-list'];
+      const rB = cssBox(rc, P), rZ = cssSize(rc, P), iB = cssBox(`cp-ic hue-${cur.hue}`, [...P, rc]), iZ = cssSize(`cp-ic hue-${cur.hue}`, [...P, rc]);
+      const nT = cssText('b:', [...P, rc, 'cp-t']), sT = cssText('small:', [...P, rc, 'cp-t']);
+      const [lK, nK] = await Promise.all([svgArt('cp-topics:w', G.list, 26, 26, WHITE), svgArt(`cpm:false:${dir()}:${alpha(L.muted, 0.7)}`, dir() === 'rtl' ? NEXT_RTL : NEXT, 22, 22, alpha(L.muted, 0.7))]);
+      kids.push(row({ gap: rZ.gap || 12, al: 'c', ...rB, k: 'topics', tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${now}/topics`; }), label: ct('c.topics') },
+        row({ w: iZ.w || 46, h: iZ.h || 46, jc: 'c', al: 'c', ...iB }, img(lK, 26)),
+        colN({ grow: 1, gap: 2 }, tx(ct('c.topics'), nT.z!, nT.c ?? L.text, { wt: nT.wt }), tx(cur.name, sT.z!, sT.c ?? L.muted, { wt: sT.wt })),
+        img(nK, 22)));
+    }
     for (const g of groups) {
       if (g.title) kids.push(colN({ p: [8, 4, 0, 4] }, tx(g.title, gT.z!, gT.c ?? L.muted, { wt: gT.wt, ls: gT.ls })));
       for (const r of g.rows) {

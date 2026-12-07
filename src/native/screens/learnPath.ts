@@ -8,7 +8,7 @@ import '../../ui/learnPath.css';
 import { colN, row, safe, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { Taps, alpha, drawn, mix, surface, svgArt, tx, img, ui, type Look } from './base';
-import { flat, idsAt, startAt, topPill, topRow } from './coursePath';
+import { flat, idsAt, startAt, topRow } from './coursePath';
 import { livingMake, livingNow } from '../livingKit';
 import { CHUNK_SIZES, hifzAt, hifzNext, juzGate, setChunk, started, surahJuz, tree, trees, type ChunkSize } from '../../data/garden';
 import { CHEST_EVERY, GATE_LIGHT, chestId, chestLight, loadSimilarKeys, markSimilarSeen, pathChunk, pathOrder, pathPosition, pathSet, pathStart, reviewSteps, setPath, startQuick, unitsOf, type PathCtx, type PathStep, type PathUnit, type Start } from '../../data/learnPath';
