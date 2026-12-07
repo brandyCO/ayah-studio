@@ -378,6 +378,20 @@ public class NativeUiPlugin extends Plugin {
                 ViewGroup.LayoutParams rp = s.root.getLayoutParams();
                 if (rp != null && (rp.width != px(w, dpr) || rp.height != px(s.h, dpr))) { rp.width = px(w, dpr); rp.height = px(s.h, dpr); s.root.setLayoutParams(rp); }
             }
+            // The dock's room can change while shown (the player bar came up or went, QA gate 2026-12-07: the course
+            // path's tour card stayed under it): read on every update, not only on show.
+            if (o.has("dockB")) {
+                float nb = (float) o.optDouble("dockB", s.dockB);
+                if (nb != s.dockB) {
+                    s.dockB = nb;
+                    if (s.dock != null && s.dock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) s.dock.getLayoutParams(); lp.bottomMargin = px(nb, dpr); s.dock.setLayoutParams(lp);
+                    }
+                    if (s.scroll && s.body != null && s.body.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) s.body.getLayoutParams(); lp.bottomMargin = px(nb, dpr); s.body.setLayoutParams(lp);
+                    }
+                }
+            }
             NativeUi.KitView old = s.body;
             ViewGroup holder = old != null && old.getParent() instanceof ViewGroup ? (ViewGroup) old.getParent() : null;
             NativeUi.N body = tree(o, "body"), top = tree(o, "top"), dock = tree(o, "dock");
