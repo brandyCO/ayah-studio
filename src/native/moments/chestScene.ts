@@ -322,8 +322,8 @@ async function run(c: ChestMoment): Promise<boolean> {
 
   // ---- the cues (the same beats as the web moment, celebrate.ts tapChest)
   const roll = c.roll, has = !!(c.from && c.from.w);
-  const FLY = (has ? 560 : 360) * (roll ? 0.65 : 1), GATHER = roll ? 200 : 300, T = FLY + (roll ? 300 : 420), BURST = FLY + GATHER;
   const fall = Math.round(10 + Math.sqrt(260) * 0.5) * (1000 / 60);
+  const FLY = Math.max(fall + 120, (has ? 560 : 360) * (roll ? 0.65 : 1)), T = FLY + 140, BURST = FLY + 60;
   const taps = plan(c);
   const Rc = s.rec.bind(s);
   const boxAbs = { x: stageR.x, y: stageR.y, w: BW, h: BW };
@@ -339,10 +339,14 @@ async function run(c: ChestMoment): Promise<boolean> {
     s.anim(seed, [
       { transform: `translate(${dx}px, ${dy}px) scale(${k0}, ${k1})`, opacity: 0.9, offset: 0 },
       { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - (has ? 70 : 0)}px) scale(.8)`, opacity: 1, offset: (FLY * 0.55) / T },
-      { transform: 'translate(0px, 0px) scale(1)', offset: FLY / T },
-      { transform: 'translate(0px, 0px) scale(.62)', offset: (FLY + GATHER) / T },
-      { transform: 'translate(0px, 0px) scale(2.6)', opacity: 0, offset: 1 },
+      { transform: 'translate(0px, 0px) scale(.7)', opacity: 1, offset: FLY / T },
+      { transform: 'translate(0px, 0px) scale(.2)', opacity: 0, offset: 1 },
     ], { d: T, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'both' });
+    // The chest comes first (owner 2026-12-07: the light showed before the chest): it drops in at once and stands
+    // there; the seed of light flies into it, and only then the flash, the sweep and the sparks.
+    drop(Rc(box), { height: 260, squash: 0.26, fill: 'both' });
+    s.ev(fall, 'land');
+    s.hap(fall, [16]);
     s.hap(0, [8]);
     // Noor pops in (popIn, delay 520), then bobs and breathes (nr-bob / nr-breathe, 2.6 s).
     s.anim(nrBody, [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.12)', offset: 0.55 }, { opacity: 1, transform: 'scale(.96)', offset: 0.8 }, { opacity: 1, transform: 'scale(1)' }], { d: 520, dl: 520, easing: 'ease-out', fill: 'both' });
@@ -353,9 +357,6 @@ async function run(c: ChestMoment): Promise<boolean> {
       s.hap(0, [22]);
       s.anim(flash, [{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { d: 700, easing: 'ease-out' });
       s.anim(sweep, [{ opacity: 1, transform: `translateX(${-0.45 * SWP}px)` }, { opacity: 1, transform: `translateX(${0.45 * SWP}px)` }, { opacity: 0, offset: 1 }], { d: 1400, dl: 100, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'backwards' });
-      drop(Rc(box), { height: 260, squash: 0.26, fill: 'both' });
-      s.ev(fall, 'land');
-      s.hap(fall, [16]);
       s.anim(tapL[0], [{ opacity: 0 }, { opacity: 1 }], { d: 300, dl: 200 });
       s.at(500, () => s.anim(tapL[0], [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], { d: 1800, it: 0, easing: 'ease-in-out' }));
       s.at(1200, () => s.anim(nudge, [
