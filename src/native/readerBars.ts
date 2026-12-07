@@ -4,7 +4,7 @@
 // it says, which actions it offers) and the theme's colours; the phone lays it out, draws it, slides it and presses it.
 // A tap runs the action's own function. The web page builds no bar of its own then; only if the phone refuses does the
 // caller put the page's bars back (reported to Sentry).
-import { Ui, uiOn, uiFont, art, colN, row, txt, artN, lay, canvasMeasure, safe, type N } from './nativeUi';
+import { Ui, uiOn, uiFontFor, art, colN, row, txt, artN, lay, canvasMeasure, safe, type N } from './nativeUi';
 import { icon as svgIcon, hasIcon } from '../ui/icons';
 import { cssBox, cssWH, cssText, tok } from './tokens';
 import { dir } from '../i18n';
@@ -175,7 +175,7 @@ export async function barTrees(t: TopModel, s: SelModel, p: PlayerModel): Promis
  *  it in). */
 /** `set(m, f)`: `f` is called the moment the bar starts sliding in (at once when it is up already; also when it is put
  *  away instead, or fails). */
-export interface NativeBar<M> { set(m: M | null, f?: () => void): void; warm(m: M): void; place(): void; stop(): void }
+export interface NativeBar<M> { set(m: M | null, f?: () => void): void; warm(m: M): void; laid(): boolean; place(): void; stop(): void }
 interface Spec<M> { sid: string; side: 'top' | 'bottom'; z?: number; draw(m: M, tap: Tap): Promise<N>; bottom?(): number; up?(): boolean; fail(why: unknown): void }
 
 const taps = new Map<string, (() => void)[]>();
@@ -211,7 +211,8 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   if (!uiOn()) return null;
   let model: M | null = null, primed: M | null = null, on = false, shown = false, dead = false, busy = false, again = false;
   let h = 0, at = 0, outY = NaN, sent = '', sentW = 0, slideEnd = 0;
-  const ready = Promise.all([uiFont(), fontsIn()]).then(listen);
+  // Only the fonts a bar uses (the Quran faces go over after them): on a slow cold start the title bar is ready sooner.
+  const ready = Promise.all([uiFontFor(dir() === 'rtl' ? ['Nunito', 'ArabicUI', 'ArabicUI-b'] : ['Nunito']), fontsIn()]).then(listen);
   const rtl = () => dir() === 'rtl';
   const width = () => (o.side === 'top' ? innerWidth : Math.min(560, innerWidth - 24));
   const where = (shown: boolean) => {
@@ -329,7 +330,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     goIn();
     if (shown) void Ui.gone({ sid: o.sid }).catch(() => {});
   }
-  return { set(m, f) { model = m; if (f) { if (on && m !== null) f(); else onIn.push(f); } void sync(); }, warm(m) { if (!on && !dead) { primed = m; void sync(); } }, place: resync, stop };
+  return { set(m, f) { model = m; if (f) { if (on && m !== null) f(); else onIn.push(f); } void sync(); }, warm(m) { if (!on && !dead) { primed = m; void sync(); } }, laid: () => shown, place: resync, stop };
 }
 
 /** Tells the phone's bars that what sits at the bottom changed (the selection bar, the tab bar, listening away). */

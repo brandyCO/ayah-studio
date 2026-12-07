@@ -218,7 +218,9 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       movedBars();
     };
     if (topNb) {
-      if (show) tabsT = window.setTimeout(tabs, 3000); // never left without a tab bar if the phone does not answer
+      // Never a tap without an answer: if the phone has not laid the title bar out yet (a slow cold start, QA at 6x), the
+      // tab bar comes after 0.7 s and the title bar joins it; once laid out it only slides, so they move as one.
+      if (show) tabsT = window.setTimeout(tabs, topNb.laid() ? 3000 : 700);
       topNb.set(show ? topModel() : null, show ? tabs : undefined);
       if (!show) tabs();
       // (the Today lines are kept while it is away: it comes back as it went, then they are looked at again)
@@ -356,9 +358,9 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     topNb = m.topBar(() => { topNb = null; topMark.replaceWith(bar); });
     if (!topNb) { topMark.replaceWith(bar); return; }
     tellTop();
-    // Laid out on the phone soon after the start (its fonts go over first), so even the first tap only slides it in;
+    // Laid out on the phone right after the start (its fonts go over first), so even the first tap only slides it in;
     // again once the Today lines are known.
-    warmTop(0);
+    if (!bar.classList.contains('show')) topNb.warm(topModel());
     void Promise.all([todayItems(), import('./readStats')]).then(([items, rs]) => {
       if (barsGone || !topNb) return;
       todayLines = items; topStats = rs.readStats();

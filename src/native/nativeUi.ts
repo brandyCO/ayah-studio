@@ -450,6 +450,17 @@ export function loadKept(): Promise<void> {
   return keptP;
 }
 let fontP: Promise<void> | null = null;
+const fontWait = new Map<string, { p: Promise<void>; ok: () => void }>();
+const fontOf = (name: string) => {
+  let w = fontWait.get(name);
+  if (!w) { let ok = () => {}; const p = new Promise<void>((r) => { ok = r; }); w = { p, ok }; fontWait.set(name, w); }
+  return w;
+};
+/** Only the named fonts of uiFont() (they go over first: a bar needs Nunito, not the Quran faces), or uiFont()'s failure. */
+export function uiFontFor(names: string[]): Promise<void> {
+  const all = uiFont();
+  return Promise.race([Promise.all(names.map((n) => fontOf(n).p)).then(() => {}), all]);
+}
 /** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Noto Sans Arabic for Arabic
  *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), Amiri Quran for dhikr (`f: 'a'`, the web's .tb-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
@@ -461,6 +472,7 @@ export function uiFont(): Promise<void> {
       ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2'], ['AmiriQuran', 'fonts/AmiriQuran.woff2']]) {
       const ttf = await woff2ToTtf(await (await fetch(url)).arrayBuffer());
       await Ui.font({ name, data: b64(new Uint8Array(ttf)) });
+      fontOf(name).ok();
     }
   })().catch((e) => { fontP = null; throw e; });
 }
