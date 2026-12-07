@@ -241,12 +241,14 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   addEventListener('resize', resync);
   addEventListener('theme-changed', resync);
   addEventListener('bars-moved', resync); // the selection bar or the tab bar came up / went (see placeBars())
+  addEventListener('hashchange', resync); // a lesson opened or closed (the player steps aside there)
   function stop() {
     if (dead) return;
     dead = true;
     removeEventListener('resize', resync);
     removeEventListener('theme-changed', resync);
     removeEventListener('bars-moved', resync);
+    removeEventListener('hashchange', resync);
     taps.delete(o.sid);
     if (on) void Ui.gone({ sid: o.sid }).catch(() => {});
   }
@@ -261,8 +263,14 @@ export const topBar = (fail: (why: unknown) => void) => nativeBar<TopModel>({ si
 let nSel = 0;
 export const selBar = (fail: (why: unknown) => void) => nativeBar<SelModel>({ sid: `sel-${++nSel}`, side: 'bottom', draw: selTree, fail });
 /** The player: above the tab bar when it is up, and out of the way while the selection bar is up. */
+// A lesson (hifz, course, page memory) fills the screen with its own sound and its own button at the bottom: the player
+// bar steps aside there, paused, and comes back after (Marwan 2026-12-07: Continue was hidden behind it).
+const lessonRoute = () => {
+  const [, v, a, , c, d] = location.hash.split('/');
+  return v === 'learn' && (/^\d/.test(a ?? '') || a === 'page' || (a === 'c' && !!c && c !== 'topics' && d !== 'guide'));
+};
 export const playerBar = (fail: (why: unknown) => void) => nativeBar<PlayerModel>({ sid: 'player', side: 'bottom', z: 19, draw: playerTree, fail,
-  up: () => !document.body.classList.contains('has-selbar'),
+  up: () => !document.body.classList.contains('has-selbar') && !lessonRoute(),
   bottom: () => {
     const b = document.body.classList, s = safe().b;
     return b.contains('tabs-up') || b.contains('listening-away') ? 72 + s : Math.max(10, s);

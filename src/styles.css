@@ -315,12 +315,13 @@ button { font: inherit; color: inherit; }
 @media (prefers-color-scheme: dark) { .caps .ok { color: #4ccf7a; } .caps .no { color: #ff6b6b; } }
 
 .toast {
-  position: fixed; left: 50%; top: 16px; z-index: 20; transform: translate(-50%, -150%);
+  position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top, 0px)); z-index: 20; transform: translate(-50%, -150%);
   padding: 10px 16px; border-radius: var(--r-m); background: #222; color: #fff; font-size: var(--fs-m);
   box-shadow: var(--shadow); transition: transform .2s; max-width: calc(100% - 32px);
 }
 .toast.show { transform: translate(-50%, 0); }
-.toast[popover] { inset: auto; top: 16px; left: 50%; margin: 0; border: 0; height: auto; overflow: visible; }
+.toast[popover] { inset: auto; top: calc(16px + env(safe-area-inset-top, 0px)); left: 50%; margin: 0; border: 0; height: auto; overflow: visible; }
+.toast .toast-act { margin-inline-start: 10px; padding: 6px 12px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 800; }
 .error { padding: 40px 0; text-align: center; }
 
 /* topbar chip (view toggle) */

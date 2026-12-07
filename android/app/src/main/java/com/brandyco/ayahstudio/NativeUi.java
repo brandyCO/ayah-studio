@@ -459,15 +459,29 @@ public final class NativeUi {
             } else if (n.t == 'x' && n.text != null) {
                 StaticLayout l = n.text;
                 c.translate(x, y);
-                for (int i = 0; i < l.getLineCount(); i++) {
+                // Each line is placed on its own (centred / end-aligned lines move by different amounts), so the whole
+                // layout is drawn once per line, clipped to that line's band. The bands meet exactly: a band reaching into
+                // its neighbour showed the tops of the next line's letters there at the wrong place (Marwan 2026-12-07:
+                // dots over the translation's letters). Lines that all move alike are drawn in one go.
+                int lines = l.getLineCount(), last = lines - 1;
+                float[] shifts = new float[lines];
+                boolean alike = true;
+                for (int i = 0; i < lines; i++) {
                     float lw = l.getLineWidth(i) / d;
                     boolean right = n.textRtl;
                     float start = right ? b.w - lw : 0, end = right ? 0 : b.w - lw;
                     float lx = n.ta == 'c' ? (b.w - lw) / 2 : n.ta == 'e' ? end : start;
-                    float shift = lx - l.getLineLeft(i) / d;
+                    shifts[i] = lx - l.getLineLeft(i) / d;
+                    if (Math.abs(shifts[i] - shifts[0]) > 0.01f) alike = false;
+                }
+                for (int i = 0; i < lines; i++) {
+                    if (alike && i > 0) break;
+                    float shift = shifts[i];
                     int s2 = c.save();
                     float pad = n.hasSh ? n.shB : 0; // a text halo (`sh` on a text: the web's text-shadow glow) reaches out
-                    c.clipRect(-2 - pad, l.getLineTop(i) / d - 2 - pad, b.w + 2 + pad, l.getLineBottom(i) / d + 4 + pad);
+                    float top = alike || i == 0 ? l.getLineTop(0) / d - 2 - pad : l.getLineTop(i) / d;
+                    float bottom = alike || i == last ? l.getLineBottom(last) / d + 4 + pad : l.getLineBottom(i) / d;
+                    c.clipRect(-2 - pad, top, b.w + 2 + pad, bottom);
                     c.translate(shift, 0);
                     c.scale(1 / d, 1 / d);
                     l.getPaint().setColor(n.c);

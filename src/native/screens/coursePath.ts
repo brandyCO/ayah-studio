@@ -4,6 +4,7 @@
 import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import '../../ui/course.css';
+import { mainTopBar } from './mainTop';
 import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
 import { Taps, alpha, drawn, drawnLater, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
 import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
@@ -44,42 +45,23 @@ const chunky = (label: string, tap: string | undefined, bg: string, edge: string
  *  or the Memorise path's Choose), then the lamps and, once any was earned, the Light. Style from the web's CSS. */
 /** The path's top bar as the web's `.lp-top`: the course chip, extra pills, then lamps, Light and (`tail`) the memorise
  *  path's inbox bell or a course's streak flame. */
-export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], tail: 'bell' | 'streak' = 'streak'): Promise<N> {
+export async function topRow(tp: Taps, L: Look, c: CourseId, extra: N[] = [], _tail: 'bell' | 'streak' = 'streak'): Promise<N> {
+  void _tail; // the shared bar always has both (Marwan 2026-12-07: streak, Light, lanterns, News and the bell on every main tab)
   const W = ['screen lp', 'lp-top'];
-  const bar = cssBox('lp-top', ['screen lp']), pb = cssBox('lp-pill', W), pt = cssText('lp-pill', W), ph = cssSize('lp-pill', W).minH;
-  const icC = cssIcon([...W, 'lp-pill']);
-  const lampB = cssBox('lp-pill lp-lamps', W), lampT = cssText(lamps().n ? 'lp-pill lp-lamps' : 'lp-pill lp-lamps none', W);
+  const pb = cssBox('lp-pill', W), pt = cssText('lp-pill', W), ph = cssSize('lp-pill', W).minH;
   const hue = hueOf(c), dB = cssBox(`cp-chip-ic hue-${hue}`, [...W, 'lp-pill cp-chip']);
-  const [icK, lampK, caretK] = await Promise.all([
+  const [icK, caretK] = await Promise.all([
     svgArt(`course:${c}:w`, courseIcon(c), 16, 16, WHITE),
-    drawn(`lamp-chip:${lamps().n > 0}`, () => { const e = lampArt(18); e.classList.add('lamp-art'); const b = document.createElement('span'); b.className = `screen lp lp-lamps${lamps().n ? '' : ' none'}`; b.style.display = 'contents'; b.append(e); return b; }, 16, 20),
     svgArt(`caret:${pt.c ?? L.text}`, CARET, 14, 14, alpha(pt.c ?? L.text, 0.55))]);
-  // Duolingo's top bar (Marwan 2026-12-07, "squashed"): the course pill keeps a plain border (its drawn bottom edge came
-  // out as a wider arc under it), and the counters (lamps, Light, streak) are flat icon + number, all alike.
+  // The course and Topics pickers lead the app's one top bar (mainTop.ts); the counters share the rest equally.
   const pill = (o: Partial<N>, ...k: (N | null)[]) => row({ gap: 6, minH: ph, al: 'c', fit: true, ...pb, edge: undefined, bd: [2, alpha(L.text, 0.12)], ...o }, ...k);
-  // each counter centred in an equal share of the space beside the pickers (Marwan 2026-12-07: "not centred")
-  const flatN = (o: Partial<N>, ...k: (N | null)[]) => row({ grow: 1, jc: 'c', al: 'c', minH: ph }, row({ gap: 5, al: 'c', fit: true, minH: ph, p: [0, 4, 0, 4], ...o }, ...k));
-  // .lt-chip.lt-empty: hidden only while no Light was ever earned (lightChip.ts)
-  const lt0 = wallet(), ltC = true; // Light always shows (Marwan 2026-12-07: what people strive for, always on screen)
-  const sk = streak(), skT = cssText('lp-streak', W);
-  const n = unreadCount();
-  const [flK, bellK] = await Promise.all([
-    tail === 'streak' ? drawn(`lp-fl:${flameTier(sk.days, sk.litToday)}`, () => flame(flameTier(sk.days, sk.litToday), 20, true), 20, 20) : Promise.resolve(''),
-    tail === 'bell' ? iconArt('bell', 22, n ? L.text : alpha(L.text, 0.7)) : Promise.resolve('')]);
-  void capW; void pt; // the web's .lp-pill-t max-width: 28vw, cut with an ellipsis; Topics keeps its label
-  const starK = ltC ? await lightStarK(20) : '';
-  return row({ p: [safe().t + (bar.p?.[0] ?? 10), bar.p?.[1] ?? 16, bar.p?.[2] ?? 10, bar.p?.[3] ?? 16], gap: cssSize('lp-top', ['screen lp']).gap || 8, al: 'c', bg: flat(L) },
+  void capW;
+  const lead = [
     pill({ tap: tp.on(() => { haptic(); location.hash = '#/learn/courses'; }), label: ct('c.pick') },
-      // Duolingo's flag: the course's icon alone (its name is on the unit card and in the picker), so the counters fit
+      // Duolingo's flag: the course's icon alone (its name is on the unit card and in the picker)
       row({ w: 26, h: 26, r: 9, jc: 'c', al: 'c', bg: dB.bg, edge: dB.edge }, img(icK, 16)), img(caretK, 14)),
-    ...extra.map((e) => pill({ tap: e.tap, label: e.label, ...(e.bd ? { bd: e.bd } : {}) }, ...(e.kids ?? []))),
-    flatN({ tap: tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), label: `${lamps().n}/${LAMPS}` },
-      img(lampK, 16, 20), tx(`${lamps().n}/${LAMPS}`, lampT.z!, lamps().n ? '#ffff9600' : alpha(L.text, 0.45), { wt: 900 })),
-    ltC ? flatN({ tap: tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), label: String(lt0) },
-      img(starK, 20), tx(lt0.toLocaleString(), lampT.z!, lt0 ? '#ffffb100' : alpha(L.text, 0.45), { wt: 900 })) : null,
-    flK ? flatN({ gap: 2, tap: tp.on(() => { haptic(); location.hash = '#/me/streak'; }), label: String(sk.days) },
-      img(flK, 20), tx(String(sk.days), skT.z ?? 16, sk.days ? skT.c ?? '#fff07c1e' : alpha(L.text, 0.45), { wt: skT.wt ?? 900 })) : null,
-    bellK ? iconBtn(bellK, tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), n) : null);
+    ...extra.map((e) => pill({ tap: e.tap, label: e.label, ...(e.bd ? { bd: e.bd } : {}) }, ...(e.kids ?? [])))];
+  return mainTopBar(tp, L, lead, { bg: flat(L) });
 }
 /** A width cap for a one-line label (CSS max-width): `w` only when the text would be wider. */
 function capW(text: string, z: number, wt: number, max: number): Partial<N> {
