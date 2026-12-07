@@ -3,7 +3,7 @@
 // the four new characters standing on their discs (the Stage's own characters), the last ten nights with tonight's
 // quest and its chest, the Khatm ring with the plans, and the seasonal rewards. Plus the first-day teaser as a kit sheet.
 import { colN, row, type N } from '../nativeUi';
-import { cssB, cssT, drawn, iconArt, img, surface, svgArt, tx, type Built, type Taps } from './base';
+import { cssB, cssT, drawn, drawnReady, iconArt, img, surface, svgArt, tx, type Built, type Taps } from './base';
 import { nativeSheet } from '../kit';
 import {
   BADGE_ICON, CAST, CRESCENT, LANTERN, LOCK, TASK_GO, garland, khatmRing, remindOn,
@@ -337,12 +337,17 @@ export async function openTeaser(): Promise<void> {
   {
     const W = Math.min(innerWidth - 32, 420), colW = (W - 36 - 12) / 4;
     const fw = Math.min(70, colW - 4), fh = Math.round((fw * 262) / 200);
-    await Promise.all(CAST.map(async (c) => {
+    // `drawn` answers with the key at once and pictures in the background, two at a time: the four go to the front of
+    // the queue and the sheet waits (≤ 3 s) until the phone holds all of them (QA 2026-12-07: Teta Huda, the fourth,
+    // was still an empty circle on the first frame).
+    const keys = await Promise.all(CAST.map(async (c) => {
       const key = `sn-fig:${c.id}:${fw}`;
-      if (ready.has(key)) return;
-      const k = await drawn(key, () => html(figureSvg(c.fig, { still: true }), 'sn-fig'), fw, fh).catch(() => '');
+      const k = ready.get(key) || await drawn(key, () => html(figureSvg(c.fig, { still: true }), 'sn-fig'), fw, fh, true).catch(() => '');
       if (k) ready.set(key, k);
+      return k;
     }));
+    const until = performance.now() + 3000;
+    while (keys.some((k) => k && !drawnReady(k)) && performance.now() < until) await new Promise((r) => setTimeout(r, 50));
   }
   const sh = nativeSheet(async (tp, _L, close) => {
     const W = Math.min(innerWidth - 32, 420);
