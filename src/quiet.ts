@@ -2,11 +2,13 @@
 // (building screens ahead, a sync round's merging, a Ranks refresh) waits while a sheet, a moment or the onboarding
 // is on screen, and for 1.5 s after a touch, so pop-ins, closes, swipes and taps keep the phone to themselves.
 let lastInput = 0;
+const taps: number[] = []; // the last few touches (whenStill: someone reading steadily)
 if (typeof window !== 'undefined') {
   // 'scroll' too: a fling keeps the page moving after the finger lifts, and a screen built then would stall it.
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchmove', 'scroll'] as const) {
     addEventListener(ev, () => { lastInput = performance.now(); }, { capture: true, passive: true });
   }
+  addEventListener('pointerdown', () => { taps.push(performance.now()); if (taps.length > 6) taps.shift(); }, { capture: true, passive: true });
 }
 /** True while something is animating in front of the person or they touched the screen in the last 1.5 s. */
 export const busyNow = () => performance.now() - lastInput < 1500 || !!document.querySelector('dialog[open], .cel, .ul, .rw');
@@ -47,9 +49,13 @@ export function whenStill(still = 3500, maxWait = 180_000): Promise<boolean> {
     const tick = () => {
       if (document.hidden) { r(false); return; }
       const now = performance.now(), quiet = now - lastInput;
-      if (quiet >= still && !document.querySelector(OPEN)) { r(true); return; }
+      // Someone reading steadily (3 touches in the last 30 s) or an app just opened gets a longer pause first: taps a
+      // few seconds apart are still one person busy with the page (QA gate 2026-12-07: taps 3.2-3.8 s apart).
+      const busy = taps.filter((t) => now - t < 30_000).length >= 3 || now < 60_000;
+      const need = busy ? Math.max(still, 9000) : still;
+      if (quiet >= need && !document.querySelector(OPEN)) { r(true); return; }
       if (now - start > maxWait) { r(false); return; }
-      setTimeout(tick, Math.max(400, still - quiet));
+      setTimeout(tick, Math.max(400, need - quiet));
     };
     tick();
   });

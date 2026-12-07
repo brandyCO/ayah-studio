@@ -378,7 +378,10 @@ public class AppActivity extends BridgeActivity {
     @Override
     public void onStop() {
         super.onStop();
-        AppIcons.apply(this); // the icon of the chosen theme colours (AppIcons)
+        // The icon of the chosen theme colours (AppIcons), only when the app is really left: switched while the activity
+        // is made again (appearance, a renderer gone), turning off the launcher entry the task came from took the app
+        // off the screen (QA gate 2026-12-07: the day / night switch sent it to the home screen after a theme change).
+        if (!isChangingConfigurations()) AppIcons.apply(this);
         FontDownloadWorker.start(this); // the rest of the mushaf carries on downloading with the app left or closed
     }
 
