@@ -2,7 +2,7 @@
 // Text goes over as it is (never cut: no `ln`); Quran words in KFGQPC (`f: 'q'`), a hadith's Arabic in the interface's
 // Arabic face. Nothing here reads the page.
 import { lanternFilled } from '../../ui/lanternArt';
-import { isNewWord, type V } from '../../ui/courseCards';
+import { isNewWord, uiCode, type V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
 import { arScale, courseOpts, translit } from '../../data/courseOpts';
 import { artN, colN, row, txt, type N } from '../nativeUi';
@@ -10,7 +10,7 @@ import { cssBox, cssSize, cssText } from '../tokens';
 
 export interface Ink { text: string; muted: string; card: string; line: string }
 export interface TapMaker { on(fn: () => void): string }
-const BLUE = '#ff1cb0f6', BLUE_E = '#ff1899d6', WHITE = '#ffffffff', KICK = '#ffce82ff';
+const BLUE = '#ff1cb0f6', BLUE_E = '#ff1899d6', GREEN = '#ff58cc02', GREEN_E = '#ff58a700', WHITE = '#ffffffff', KICK = '#ffce82ff';
 const a = (c: string, k: number) => `#${Math.round(k * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
 const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 400, f: 'ui', lh: Math.round(z * 1.5), ...o }); // course screens are in Nunito (--ui-round), as the web
 /** A web class's text (course.css), its colour falling back to `c`. */
@@ -23,6 +23,12 @@ export const arText = (s: string, quran: boolean, z: number, c: string, o: Parti
 
 /** `hadith`: Arabic not marked as Quran is a hadith's (the interface's Arabic face). `fold`: which folds are open
  *  (keyed by their place) and how one is opened / closed. */
+/** Two tiny pills, AR and the app's language (Marwan 2026-12-07: "simply AR EN", hardly any space). */
+function langSwitch(ar: boolean, set: (ar: boolean) => void, taps: TapMaker, th: Ink): N {
+  const pill = (lab: string, on: boolean, go: boolean) => row({ w: 40, p: [3, 0, 3, 0], r: 99, jc: 'c', bd: [1.5, on ? GREEN : th.line], bg: on ? a(GREEN, 0.14) : undefined, tap: taps.on(() => set(go)), label: lab, fit: true },
+    txt(lab, { z: 11, wt: 900, f: 'ui', c: on ? GREEN_E : th.muted, ta: 'c' }));
+  return row({ jc: 'e', gap: 6 }, pill('AR', ar, true), pill(uiCode(), !ar, false));
+}
 export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
@@ -88,7 +94,8 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
           row({ gap: 12, al: 'c', tap: o.toggle ? taps.on(() => o.toggle!(key)) : undefined, label: v.title },
             row({ w: nZ.w || 34, h: nZ.h || 34, jc: 'c', al: 'c', ...nB, r: (nZ.w || 34) / 2 }, txt(String(no), { ...nT, c: nT.c ?? WHITE, ta: 'c' })),
             txt(v.title, { ...sT, c: sT.c ?? th.text, grow: 1 }), txt(isOpen ? '▲' : '▼', { ...cT, c: cT.c ?? th.muted })),
-          ...(isOpen ? viewNodes(v.kids, taps, th, hadith, { ...o, folds, at: `${key}.` }) : [])));
+          isOpen && v.ar && o.toggle ? langSwitch(!!o.open?.has(`${key}:ar`), (ar) => { if (ar !== !!o.open?.has(`${key}:ar`)) o.toggle!(`${key}:ar`); }, taps, th) : null,
+          ...(isOpen ? viewNodes(v.ar && o.open?.has(`${key}:ar`) ? v.ar : v.kids, taps, th, hadith, { ...o, folds, at: `${key}.` }) : [])));
       }
     }
   });
