@@ -1,6 +1,9 @@
 package com.brandyco.ayahstudio;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Build;
+import android.util.Base64;
 import android.webkit.WebView;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -21,42 +24,58 @@ public class PlaybackServicePlugin extends Plugin {
 
     @PluginMethod
     public void show(PluginCall call) {
-        PlaybackService.onButton = (b) -> {
+        PlaybackService.onButton = (b, ms) -> {
             JSObject o = new JSObject();
             o.put("b", b);
+            if ("seek".equals(b)) o.put("ms", ms);
             notifyListeners("button", o);
         };
-        String[] labels = null;
+        PlaybackService.Card c = new PlaybackService.Card();
+        PlaybackService.Card was = PlaybackService.card;
         try {
             JSArray a = call.getArray("labels");
             if (a != null && a.length() == 5) {
-                labels = new String[5];
-                for (int i = 0; i < 5; i++) labels[i] = a.getString(i);
+                c.labels = new String[5];
+                for (int i = 0; i < 5; i++) c.labels[i] = a.getString(i);
             }
         } catch (Exception ignored) { /* default labels */ }
-        final String[] l = labels;
-        final String title = call.getString("title", ""), text = call.getString("text", ""), channel = call.getString("channel", "");
-        final boolean playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
+        c.title = call.getString("title", "");
+        c.text = call.getString("text", "");
+        c.album = call.getString("album", "");
+        c.channel = call.getString("channel", "");
+        c.playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
+        Integer pos = call.getInt("pos"), dur = call.getInt("dur");
+        c.pos = pos == null ? -1 : pos;
+        c.dur = dur == null ? -1 : dur;
+        Double rate = call.getDouble("rate");
+        c.rate = rate == null || rate <= 0 ? 1f : rate.floatValue();
+        // The cover comes only when it changed (a PNG, base64): decoded here, off the main thread; else the last one.
+        c.art = was.art;
+        String art = call.getString("art");
+        if (art != null && !art.isEmpty()) {
+            try {
+                byte[] bytes = Base64.decode(art, Base64.DEFAULT);
+                Bitmap bm = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (bm != null) c.art = bm;
+            } catch (RuntimeException ignored) { /* keep the last cover */ }
+        }
         if (running) {
             // Already showing: update it in place (no new service start for every ayah).
             getActivity().runOnUiThread(() -> {
-                if (PlaybackService.update(title, text, channel, playing, l)) call.resolve();
-                else start(call, title, text, channel, playing, l);
+                PlaybackService.card = c;
+                if (PlaybackService.update()) call.resolve();
+                else start(call);
             });
             return;
         }
-        start(call, title, text, channel, playing, l);
+        PlaybackService.card = c;
+        start(call);
     }
 
-    private void start(PluginCall call, String title, String text, String channel, boolean playing, String[] labels) {
+    private void start(PluginCall call) {
         PlaybackService.starting();
         try {
-            ContextCompat.startForegroundService(getContext(), PlaybackService.intent(getContext(), PlaybackService.ACTION_SHOW)
-                .putExtra("title", title)
-                .putExtra("text", text)
-                .putExtra("channel", channel)
-                .putExtra("playing", playing)
-                .putExtra("labels", labels));
+            ContextCompat.startForegroundService(getContext(), PlaybackService.intent(getContext(), PlaybackService.ACTION_SHOW));
         } catch (RuntimeException e) {
             // Android 12+ refuses to start a foreground service from the background; it starts on the next play.
             call.reject("not started", e);

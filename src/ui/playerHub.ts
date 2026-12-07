@@ -7,6 +7,10 @@ export interface PlayerPos { s: number; a: number; w: number | null }
 export interface PlayerView {
   onPosition(pos: PlayerPos | null): void;
   onShow(shown: boolean): void;
+  /** True while the view shows another place than the one being recited (the reader on another page). */
+  away?(): boolean;
+  /** Go back to the place being recited and follow it again. */
+  follow?(): void;
 }
 /** What the hub needs from the real player (set by player.ts when it is made). */
 export interface HubPlayer {
@@ -20,7 +24,7 @@ let shared: HubPlayer | null = null;
 let view: PlayerView | null = null;
 const markAway = () => {
   const b = document.body.classList, was = b.contains('listening-away');
-  if (b.toggle('listening-away', !!shared?.active() && !view) !== was) dispatchEvent(new Event('bars-moved')); // the phone's player bar moves up / down
+  if (b.toggle('listening-away', !!shared?.active() && (!view || !!view.away?.())) !== was) dispatchEvent(new Event('bars-moved')); // the phone's player bar moves up / down
 };
 
 /** player.ts: the shared player was made. */
@@ -54,6 +58,7 @@ export const playerActive = () => !!shared?.active();
 export function followAlong() {
   const pos = shared?.position();
   if (!pos) return;
+  if (view?.follow) { view.follow(); markAway(); return; } // the reader is open: turn to the page and follow it again
   try { sessionStorage.removeItem('tabIntent'); } catch { /* ignore */ }
   location.hash = `#/s/${pos.s}/${Math.max(1, pos.a)}`;
 }

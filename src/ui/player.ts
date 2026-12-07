@@ -190,8 +190,18 @@ export function createPlayer(o: PlayerHooks) {
     who.textContent = `${(loading ? reciter() : using ?? reciter()).short} ▾`; // the new voice's name while it loads
     if ('mediaSession' in navigator) {
       navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
-      if (cur) navigator.mediaSession.metadata = new MediaMetadata({ title: label.textContent, artist: (using ?? reciter()).name, album: 'Ayah Studio' });
+      if (cur) {
+        const title = `${o.meta[cur.s - 1].en} · ${cur.s}:${cur.a}`, artist = (using ?? reciter()).name;
+        const m = navigator.mediaSession.metadata;
+        // A new MediaMetadata only when something changed (each one makes the lock screen redraw the card).
+        if (!m || m.title !== title || m.artist !== artist || (art && !m.artwork.length)) {
+          navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: `${o.meta[cur.s - 1].ar} · Ayah Studio`,
+            artwork: art ? [{ src: art, sizes: '512x512', type: 'image/png' }] : [] });
+        }
+      }
+      positionState();
     }
+    wantArt();
     guard(playing);
     tellBar();
   }
@@ -200,22 +210,57 @@ export function createPlayer(o: PlayerHooks) {
   // in the background (Android used to close the app after a while). Paused for 10 min, it is let go.
   let guardKey = '';
   let idleTimer = 0;
+  // The media card's cover (src/ui/nowArt.ts): one per surah and reciter, drawn once and kept.
+  let art = '';
+  let artFor = '';
+  function wantArt() {
+    const at = cur ?? pending;
+    if (!at) return;
+    const r = (using ?? reciter()).name, key = `${at.s}|${r}`;
+    if (key === artFor) return;
+    artFor = key;
+    art = '';
+    void import('./nowArt').then((m) => m.nowArt(at.s, o.meta[at.s - 1].ar, o.meta[at.s - 1].en, r)).then((url) => {
+      if (artFor !== key || !url) return;
+      art = url;
+      guardKey = '';
+      paint();
+    }).catch(() => {});
+  }
+  // The seek bar: the whole surah's file, or the ayah's own file for reciters with one file an ayah.
+  const timing = () => {
+    const d = audio.duration;
+    if (introOn || !Number.isFinite(d) || d <= 0) return null;
+    return { dur: d, pos: Math.min(Math.max(0, audio.currentTime), d), rate: audio.playbackRate || 1 };
+  };
+  function positionState() {
+    if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
+    const tm = timing();
+    try {
+      navigator.mediaSession.setPositionState(tm ? { duration: tm.dur, position: tm.pos, playbackRate: tm.rate } : undefined);
+    } catch { /* an old WebView */ }
+  }
+  let seekGen = 0; // a seek or a new file: the phone's card takes the new place
   function guard(playing: boolean) {
     clearTimeout(idleTimer);
     if (!shown) return;
     const at = cur ?? pending;
     const title = at ? `${o.meta[at.s - 1].en} · ${at.s}:${at.a}` : surah ? o.meta[surah - 1].en : t('pl.listening');
     const text = (using ?? reciter()).name;
-    const key = `${title}|${text}|${playing}`;
+    const tm = timing();
+    const key = `${title}|${text}|${playing}|${loading}|${seekGen}|${tm ? Math.round(tm.dur) : 0}|${art ? 1 : 0}`;
     if (key !== guardKey) {
       guardKey = key;
-      const show = (g: typeof listenGuard) => g.show(title, text, playing, [t('pl.prev'), t('pl.play'), t('pl.pause'), t('pl.next'), t('pl.stop')], (b) => {
+      listenGuard.show(title, text, playing, [t('pl.prev'), t('pl.play'), t('pl.pause'), t('pl.next'), t('pl.stop')], (b, ms) => {
         if (b === 'prev') step(-1);
         else if (b === 'next') step(1);
         else if (b === 'stop') stop();
+        else if (b === 'seek') seekCard((ms ?? 0) / 1000);
+        else if (b === 'play') { if (!isPlaying()) toggle(); }
+        else if (b === 'pause') { if (isPlaying()) toggle(); }
         else toggle();
-      });
-      show(listenGuard);
+      }, { album: at ? o.meta[at.s - 1].ar : undefined, art: art || undefined, pos: tm ? Math.round(tm.pos * 1000) : undefined,
+        dur: tm ? Math.round(tm.dur * 1000) : undefined, rate: tm?.rate });
     }
     if (!playing && !loading) idleTimer = window.setTimeout(() => { guardKey = ''; listenGuard.hide(); }, 10 * 60_000);
   }
@@ -397,6 +442,7 @@ export function createPlayer(o: PlayerHooks) {
     ahead = prev;
     playing = aheadFor;
     aheadFor = 0;
+    seekGen++; // the card's bar starts again with this ayah's file
     void audio.play().catch(() => toast(t('pl.playFailed')));
     // The previous file plays out its last moment; then it takes the ayah after this one.
     prev.addEventListener('ended', () => preload(playing + 1), { once: true });
@@ -415,6 +461,13 @@ export function createPlayer(o: PlayerHooks) {
       audio.addEventListener('loadedmetadata', ok);
       audio.addEventListener('error', fail);
     });
+  }
+
+  function isPlaying() { return !audio.paused || (introOn && !intro.paused); }
+  /** The card's seek bar (Android notification, lock screen): a place in the file now playing, in seconds. */
+  function seekCard(sec: number) {
+    if (introOn || loading || !Number.isFinite(audio.duration)) return;
+    audio.currentTime = Math.min(Math.max(0, sec), Math.max(0, audio.duration - 0.05));
   }
 
   function toggle() {
@@ -508,6 +561,11 @@ export function createPlayer(o: PlayerHooks) {
     if (heard >= 15) flush();
   });
   on('seeking', () => { lastT = -1; });
+  // The phone's card and the lock screen follow a seek, a new file and a change of speed.
+  const cardMoved = () => { seekGen++; if (shown) { positionState(); guard(isPlaying()); } };
+  on('seeked', cardMoved);
+  on('durationchange', cardMoved);
+  on('ratechange', cardMoved);
   on('pause', () => { lastT = -1; flush(); });
   on('emptied', () => { lastT = -1; flush(); });
   on('play', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); paint(); });
@@ -560,10 +618,14 @@ export function createPlayer(o: PlayerHooks) {
   const as = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
   if (as) try { as.type = 'playback'; } catch { /* older WebKit */ }
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.setActionHandler('play', () => toggle());
-    navigator.mediaSession.setActionHandler('pause', () => toggle());
+    navigator.mediaSession.setActionHandler('play', () => { if (!isPlaying()) toggle(); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (isPlaying()) toggle(); });
+    navigator.mediaSession.setActionHandler('stop', () => stop());
     navigator.mediaSession.setActionHandler('previoustrack', () => step(-1));
     navigator.mediaSession.setActionHandler('nexttrack', () => step(1));
+    try { navigator.mediaSession.setActionHandler('seekto', (d) => { if (d.seekTime != null) seekCard(d.seekTime); }); } catch { /* not offered */ }
+    // No ±10 s buttons: the card shows previous / next ayah instead.
+    for (const a of ['seekbackward', 'seekforward'] as const) try { navigator.mediaSession.setActionHandler(a, null); } catch { /* ignore */ }
   }
 
   const countCovered = (r: Reciter) => Array.from({ length: 114 }, (_, i) => i + 1).filter((x) => covers(r, x)).length;
@@ -729,7 +791,7 @@ export function createPlayer(o: PlayerHooks) {
     destroy() {
       stop();
       for (const el of [audio, ahead]) { el.removeAttribute('src'); el.load(); }
-      if ('mediaSession' in navigator) for (const a of ['play', 'pause', 'previoustrack', 'nexttrack'] as const) navigator.mediaSession.setActionHandler(a, null);
+      if ('mediaSession' in navigator) for (const a of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekto'] as const) try { navigator.mediaSession.setActionHandler(a, null); } catch { /* ignore */ }
     },
   };
 }

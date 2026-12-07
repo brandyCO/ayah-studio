@@ -21,7 +21,7 @@ import { markTourSeen, onboarded, tourSeen } from './prefs';
 const guidePending = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
 import { tafsirToggle } from './tafsir';
 import { applyTimeTint, crescent, fillToday, paintMarks, ramadanDay, registerMarks, registerToday, todayItems } from './living';
-import { attachPlayer, loadPlayer, playerActive, replayPosition } from './playerHub';
+import { attachPlayer, loadPlayer, markListeningAway, playerActive, replayPosition } from './playerHub';
 import { setLastRead, setReaderMode } from './prefs';
 import { perfLaunch } from '../perf';
 import { wroteHere } from './wroteHere';
@@ -234,6 +234,17 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
         firstPosition = false;
       } else if (!pos) following = false;
       paintPlaying();
+      markListeningAway(); // the "back to the recitation" button: shown whenever this page is not the one recited
+    },
+    away: () => {
+      if (!playing || !ready) return false;
+      return mushaf.wordPage(playing.s, Math.max(1, playing.a), playing.w ?? 1) !== page;
+    },
+    follow: () => {
+      if (!playing) return;
+      following = true;
+      firstPosition = false;
+      go(mushaf.wordPage(playing.s, Math.max(1, playing.a), playing.w ?? 1));
     },
     onShow: (on) => {
       document.body.classList.toggle('listening', on);
@@ -554,6 +565,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
 
   const W = () => view.clientWidth + 16; // a page width plus a small gap between the sheets
   function place() {
+    markListeningAway(); // a page turn may leave (or come back to) the page being recited
     const wide = document.body.classList.contains('mushaf-wide'); // only then do pages scroll
     for (const el of strip.children as HTMLCollectionOf<HTMLElement>) {
       const p = Number(el.dataset.page);
@@ -625,6 +637,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   // frame is painted, so opening Read draws one page, not three (speed pass 3: each fit measures its page).
   let neighboursLater = true;
   function layout() {
+    markListeningAway();
     const id = ++renderId;
     const want = [page - 1, page, page + 1].filter(valid);
     let show = neighboursLater && built.has(page) ? [page] : want;

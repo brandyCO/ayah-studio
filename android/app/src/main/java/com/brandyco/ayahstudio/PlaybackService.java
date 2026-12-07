@@ -8,10 +8,15 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.os.SystemClock;
+import android.support.v4.media.MediaMetadataCompat;
+import android.support.v4.media.session.MediaSessionCompat;
+import android.support.v4.media.session.PlaybackStateCompat;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 
@@ -21,6 +26,11 @@ import androidx.core.app.ServiceCompat;
  * played by the WebView (src/ui/player.ts); this foreground service of type mediaPlayback tells Android
  * the app is playing media, holds a partial wake lock and a Wi-Fi lock while it plays (the recording
  * streams), and shows the notification with previous / play-pause / next / stop.
+ *
+ * The media card (owner request 2026-12-07, "premium, like Spotify and Anghami, that always works"): a media session
+ * of its own (the WebView gives none to Android) with the surah, the reciter, the cover drawn by the page
+ * (src/ui/nowArt.ts), the length and the place, so Android draws its full media card in the notification shade and on
+ * the lock screen, with a seek bar, previous / play-pause / next and stop, and headphone / Bluetooth / watch buttons.
  */
 public class PlaybackService extends Service {
     static final String CHANNEL = "listening";
@@ -30,8 +40,19 @@ public class PlaybackService extends Service {
     /** Longest the locks are held in one go (renewed on every update while playing). */
     private static final long MAX_WAKE_MS = 3L * 60 * 60 * 1000;
 
-    /** Set by PlaybackServicePlugin: a notification button was tapped ("prev", "toggle", "next", "stop"). */
-    static java.util.function.Consumer<String> onButton = null;
+    /** Set by PlaybackServicePlugin: a button was used ("prev", "toggle", "play", "pause", "next", "stop", "seek" + ms). */
+    static java.util.function.BiConsumer<String, Long> onButton = null;
+
+    /** What the card shows, set by the plugin before every show / update; kept so a restarted service shows it too. */
+    static final class Card {
+        String title = "", text = "", album = "", channel = "";
+        boolean playing = false;
+        String[] labels = { "Previous", "Play", "Pause", "Next", "Stop" };
+        Bitmap art = null;
+        long pos = -1, dur = -1;
+        float rate = 1f;
+    }
+    static volatile Card card = new Card();
 
     /** The running service (main thread only). Updates go to it directly: asking Android to start the foreground
      *  service again for every ayah (as before) can be refused while the app is in the background, and a stop that
@@ -42,17 +63,21 @@ public class PlaybackService extends Service {
 
     static boolean isRunning() { return current != null; }
 
-    /** Main thread. True when the running service took the new title / state (no service start needed). */
-    static boolean update(String title, String text, String channel, boolean playing, String[] labels) {
+    /** Main thread. True when the running service took the new card (no service start needed). */
+    static boolean update() {
         PlaybackService s = current;
         if (s == null) return false;
         stopWhenStarted = false;
-        s.set(title, text, channel, playing, labels);
-        s.channel();
-        NotificationManager nm = (NotificationManager) s.getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.notify(ID, s.build());
-        s.locks(playing);
+        s.refresh();
         return true;
+    }
+
+    private void refresh() {
+        channel();
+        safeSession();
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        nm.notify(ID, build());
+        locks(card.playing);
     }
 
     /** Main thread. Ends the service safely, also one that is still starting. */
@@ -68,21 +93,11 @@ public class PlaybackService extends Service {
 
     static void starting() { stopWhenStarted = false; }
 
-    private void set(String title, String text, String channel, boolean playing, String[] labels) {
-        this.title = orEmpty(title);
-        this.text = orEmpty(text);
-        this.channelName = orEmpty(channel);
-        this.playing = playing;
-        if (labels != null && labels.length == 5) this.labels = labels;
-    }
-
     private PowerManager.WakeLock wake;
     private WifiManager.WifiLock wifi;
-    private String title = "";
-    private String text = "";
-    private String channelName = "";
-    private boolean playing = false;
-    private String[] labels = { "Previous", "Play", "Pause", "Next", "Stop" };
+    private MediaSessionCompat media;
+    private Bitmap shownArt = null;
+    private String shownMeta = "";
 
     static Intent intent(Context c, String action) {
         return new Intent(c, PlaybackService.class).setAction(action);
@@ -94,16 +109,13 @@ public class PlaybackService extends Service {
         String action = intent == null ? null : intent.getAction();
         if (ACTION_BUTTON.equals(action)) {
             String b = intent.getStringExtra("b");
-            java.util.function.Consumer<String> f = onButton;
-            if (f != null && b != null) f.accept(b);
+            press(b, 0);
+            java.util.function.BiConsumer<String, Long> f = onButton;
             if ("stop".equals(b) && f == null) stopSelf();
             return START_NOT_STICKY;
         }
-        if (intent != null) {
-            set(intent.getStringExtra("title"), intent.getStringExtra("text"), intent.getStringExtra("channel"),
-                intent.getBooleanExtra("playing", false), intent.getStringArrayExtra("labels"));
-        }
         channel();
+        safeSession();
         int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK : 0;
         try {
             // Always first: Android requires it within seconds of the start, even when the service is about to stop.
@@ -119,8 +131,71 @@ public class PlaybackService extends Service {
             end(this);
             return START_NOT_STICKY;
         }
-        locks(playing);
+        locks(card.playing);
         return START_NOT_STICKY;
+    }
+
+    private static void press(String b, long ms) {
+        java.util.function.BiConsumer<String, Long> f = onButton;
+        if (f != null && b != null) f.accept(b, ms);
+    }
+
+    /** Never lets the media card take the service down: without a session the plain notification still plays on. */
+    private void safeSession() {
+        try { session(); } catch (RuntimeException e) {
+            try { if (media != null) media.release(); } catch (RuntimeException ignored) { /* gone */ }
+            media = null;
+        }
+    }
+
+    /** The media session: made once, then given the card's words, cover, length and place. */
+    private void session() {
+        if (media == null) {
+            media = new MediaSessionCompat(this, "AyahStudioListen");
+            media.setCallback(new MediaSessionCompat.Callback() {
+                @Override public void onPlay() { press("play", 0); }
+                @Override public void onPause() { press("pause", 0); }
+                @Override public void onSkipToNext() { press("next", 0); }
+                @Override public void onSkipToPrevious() { press("prev", 0); }
+                @Override public void onStop() { press("stop", 0); if (onButton == null) stopSelf(); }
+                @Override public void onSeekTo(long ms) { press("seek", ms); }
+                @Override public void onCustomAction(String action, android.os.Bundle extras) { if ("stop".equals(action)) onStop(); }
+            });
+            PendingIntent open = PendingIntent.getActivity(this, 6,
+                new Intent(this, AppActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            media.setSessionActivity(open);
+            media.setActive(true);
+        }
+        Card c = card;
+        String meta = c.title + "|" + c.text + "|" + c.album + "|" + c.dur;
+        if (!meta.equals(shownMeta) || c.art != shownArt) {
+            shownMeta = meta;
+            shownArt = c.art;
+            MediaMetadataCompat.Builder m = new MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, c.title)
+                .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, c.title)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, c.text)
+                .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, c.text)
+                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, c.album.isEmpty() ? "Ayah Studio" : c.album);
+            if (c.dur > 0) m.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, c.dur);
+            if (c.art != null) {
+                m.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, c.art);
+                m.putBitmap(MediaMetadataCompat.METADATA_KEY_ART, c.art);
+                m.putBitmap(MediaMetadataCompat.METADATA_KEY_DISPLAY_ICON, c.art);
+            }
+            media.setMetadata(m.build());
+        }
+        long actions = PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
+            | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS | PlaybackStateCompat.ACTION_STOP;
+        if (c.dur > 0) actions |= PlaybackStateCompat.ACTION_SEEK_TO;
+        media.setPlaybackState(new PlaybackStateCompat.Builder()
+            .setActions(actions)
+            .setState(c.playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED,
+                c.pos >= 0 ? c.pos : PlaybackStateCompat.PLAYBACK_POSITION_UNKNOWN, c.playing ? c.rate : 0f, SystemClock.elapsedRealtime())
+            // Android 13+ draws only the session's actions: stop as a custom one beside them.
+            .addCustomAction(new PlaybackStateCompat.CustomAction.Builder("stop", c.labels[4], R.drawable.ic_media_close).build())
+            .build());
     }
 
     private void locks(boolean on) {
@@ -153,14 +228,16 @@ public class PlaybackService extends Service {
     }
 
     private Notification build() {
+        Card c = card;
         PendingIntent open = PendingIntent.getActivity(this, 0,
             new Intent(this, AppActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        return new NotificationCompat.Builder(this, CHANNEL)
+        NotificationCompat.Builder n = new NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_crescent)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setOngoing(playing)
+            .setContentTitle(c.title)
+            .setContentText(c.text)
+            .setSubText(c.album)
+            .setOngoing(c.playing)
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setShowWhen(false)
@@ -170,11 +247,19 @@ public class PlaybackService extends Service {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(open)
             .setDeleteIntent(button("stop", 5))
-            .addAction(0, labels[0], button("prev", 1))
-            .addAction(0, playing ? labels[2] : labels[1], button("toggle", 2))
-            .addAction(0, labels[3], button("next", 3))
-            .addAction(0, labels[4], button("stop", 4))
-            .build();
+            .addAction(R.drawable.ic_media_prev, c.labels[0], button("prev", 1))
+            .addAction(c.playing ? R.drawable.ic_media_pause : R.drawable.ic_media_play, c.playing ? c.labels[2] : c.labels[1], button("toggle", 2))
+            .addAction(R.drawable.ic_media_next, c.labels[3], button("next", 3))
+            .addAction(R.drawable.ic_media_close, c.labels[4], button("stop", 4));
+        if (c.art != null) n.setLargeIcon(c.art);
+        if (media != null) {
+            n.setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
+                .setMediaSession(media.getSessionToken())
+                .setShowActionsInCompactView(0, 1, 2)
+                .setShowCancelButton(true)
+                .setCancelButtonIntent(button("stop", 5)));
+        }
+        return n.build();
     }
 
     private void channel() {
@@ -183,12 +268,14 @@ public class PlaybackService extends Service {
         NotificationChannel had = nm.getNotificationChannel(CHANNEL);
         if (had != null) {
             // The name follows the app's language (shown in the phone's notification settings).
+            String channelName = card.channel;
             if (!channelName.isEmpty() && !channelName.contentEquals(had.getName())) {
                 had.setName(channelName);
                 nm.createNotificationChannel(had);
             }
             return;
         }
+        String channelName = card.channel;
         NotificationChannel ch = new NotificationChannel(CHANNEL, channelName.isEmpty() ? "Listening" : channelName, NotificationManager.IMPORTANCE_LOW);
         ch.setSound(null, null);
         ch.enableVibration(false);
@@ -200,6 +287,11 @@ public class PlaybackService extends Service {
     public void onDestroy() {
         if (current == this) current = null;
         locks(false);
+        if (media != null) {
+            media.setActive(false);
+            media.release();
+            media = null;
+        }
         super.onDestroy();
     }
 
