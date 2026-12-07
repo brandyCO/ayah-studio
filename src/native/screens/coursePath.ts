@@ -12,7 +12,7 @@ import { whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
 import { nt } from '../../i18n/notifs';
 import { flame, flameTier } from '../../ui/flame';
-import { COINS, ROUNDS, UNIT_ROUNDS, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap } from '../../data/courses';
+import { COINS, ROUNDS, UNIT_ROUNDS, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap, type Unit } from '../../data/courses';
 import { LAMPS, lamps } from '../../data/learnLamps';
 import { stats, streak } from '../../data/journey';
 import { wallet } from '../../data/garden';
@@ -119,7 +119,7 @@ export function mount(root: HTMLElement): () => void {
       plan.push({ it, o: { first: it.k === 'unit' && firstUnit, jumpLv: it.k === 'unit' ? jumpLv : null } });
       if (it.k === 'unit') { units.push(it); firstUnit = false; jumpLv = null; }
     }
-    const jumpTo = (lv: number) => { haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u: map!.levels[lv].units[0], n: 'jump' } }; scr.paint(); };
+    const jumpTo = (u: Unit) => { haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u, n: 'here' } }; scr.paint(); };
     for (const k of await Promise.all(plan.map((x) => itemNode(x.it, tp, L, c, map!, act, () => { earlier += 6; scr.paint(); }, jumpTo, x.o)))) if (k) kids.push(k);
     // The unit card pinned under the top bar: the unit whose divider last passed under it as the path scrolls (Duolingo's).
     if (!units.some((u) => u.u.id === pinId)) {
@@ -237,7 +237,7 @@ const GOLD_HI = '#ffffc800';
 const VIOLET: [string, string] = ['#ffce82ff', '#ffa568cc'];
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 
-async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (lv: number) => void, o: { first: boolean; jumpLv: number | null }): Promise<N | null> {
+async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null }): Promise<N | null> {
   if (it.k === 'earlier') {
     const eB = cssBox('button:lp-earlier', [...LW, 'lp-list']), eT = cssText('button:lp-earlier', [...LW, 'lp-list']), eZ = cssSize('button:lp-earlier', [...LW, 'lp-list']);
     return row({ self: 'c', fit: true, minH: eZ.minH || 40, jc: 'c', al: 'c', ...eB, tap: tp.on(() => { haptic(); more(); }), label: '⌃' }, tx('⌃', eT.z!, eT.c!, { wt: eT.wt }));
@@ -259,7 +259,9 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   const cw = innerWidth - 32, dw = Math.max(80, Math.min(116, 0.3 * cw)), reach = Math.min(0.25 * cw + 53, 200);
   // every step at once (each picture waits a frame or two to be drawn; one after another the path took seconds)
   steps.push(...await Promise.all(it.steps.map(async (st, i) => {
-    const jl = o.jumpLv, jumpHere = jl !== null && i === 0 && st.k !== 'chest' && st.state === 'locked' ? () => jump(jl) : undefined;
+    // Duolingo's "Jump here?" on the first coin of every locked unit ahead: a test on it (and the units just before), passing opens everything up to it
+    const locked = it.k === 'unit' && it.steps.every((x) => x.k === 'chest' || x.state === 'locked');
+    const jumpHere = locked && i === 0 && st.k !== 'chest' && it.k === 'unit' ? () => jump(it.u) : undefined;
     let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere);
     const pb = picBays.indexOf(i);
     if (pb >= 0 && pics[pb]) {

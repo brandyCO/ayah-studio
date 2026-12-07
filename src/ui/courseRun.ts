@@ -230,7 +230,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   const map = await courseMap(c);
   const units = map.levels.flatMap((lv) => lv.units);
   const u = units.find((x) => x.id === unitId);
-  const test = which === 'jump' || which === 'cp' || which === 'unlock' || which === 'place';
+  const test = which === 'jump' || which === 'cp' || which === 'unlock' || which === 'place' || which === 'here';
   const step = test ? UNIT_ROUNDS : Number(which) || 0;
   if (!u) return 'back';
   if (which === 'practice' || which === 'legend') return prepareExtra(c, map, units, u, which);
@@ -241,7 +241,9 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     if (test) {
       const lv = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
       // unlock: a test on this unit alone opens it early (from Topics), as Duolingo's jump does.
-      const pool = which === 'unlock' ? [u] : which === 'cp' ? map.levels[lv].units : map.levels.slice(0, lv).flatMap((l) => l.units);
+      // here: Duolingo's "Jump here?" on a locked unit of the path: a test on the units just before it and this one.
+      const at = units.indexOf(u);
+      const pool = which === 'unlock' ? [u] : which === 'here' ? units.slice(Math.max(0, at - 3), at + 1) : which === 'cp' ? map.levels[lv].units : map.levels.slice(0, lv).flatMap((l) => l.units);
       const pick = shuffle(pool).slice(0, 3);
       testItems = (await Promise.all(pick.map((x) => itemsOf(c, map, x).catch(() => null)))).filter((x): x is Items => !!x && x.items.length > 0);
       it = testItems[0] ?? null;
@@ -565,7 +567,7 @@ export class LessonRun {
         else if (which === 'cp') addRound(c, `cp${map.levels.findIndex((l) => l.units.some((x) => x.id === unitId))}`, 1);
         else {
           // Every unit and checkpoint before this level counts as passed.
-          for (const x of units.slice(0, units.findIndex((y) => y.id === unitId))) addRound(c, x.id, UNIT_ROUNDS + 1);
+          for (const x of units.slice(0, units.findIndex((y) => y.id === unitId))) addRound(c, x.id, UNIT_ROUNDS + 1); // 'here' too: everything before this unit
           const lv = map.levels.findIndex((l) => l.units.some((x) => x.id === unitId));
           for (let k = 0; k < lv; k++) addRound(c, `cp${k}`, 1);
         }
