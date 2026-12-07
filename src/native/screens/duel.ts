@@ -4,14 +4,17 @@
 // (a fingerprint every 10 s, the whole duel only when it changed or once a minute); with none, it looks again every 30 s.
 import { colN, row, type N } from '../nativeUi';
 import { overlay } from './overlay';
-import { alpha, drawn, iconArt, img, tx, type Look, type Taps } from './base';
+import { alpha, avImg, drawn, iconArt, img, tx, type Look, type Taps } from './base';
+import * as qp from './questParts';
+import * as rp from './rivalParts';
+import * as rd from '../../data/rankDay';
 import { myFigureCode } from '../../ui/actor';
 import { haptic } from '../../ui/dom';
 import { t, errMsg } from '../../i18n';
 import type { DuelState } from '../../together/ranks';
 
 const num = (n: number) => n.toLocaleString();
-const SKY = '#ff241a5c', INK = '#ffffffff', SOFT = '#c8ffffff', GOLD = '#ffffd25e';
+const { SKY, INK, SOFT, GOLD, CORAL } = rp;
 
 export function openDuelNative(onChange?: () => void) {
   haptic(6);
@@ -56,18 +59,39 @@ export function openDuelNative(onChange?: () => void) {
         } else {
           const who = d.rival.private ? '…' : d.rival.name ?? '…';
           const r = gl.resetsAt();
-          const qIcons = await Promise.all((st.quests ?? []).map((q) => iconArt(q.done ? 'check' : cm.QUEST_IC[q.kind], 20, q.done ? '#ff4caf2a' : INK)));
+          const me0 = rp.myFace();
+          const [pK, myAv, thAv] = await Promise.all([rp.ptsK(), me0 ? rp.avK(me0, 26) : Promise.resolve(''), rp.avK({ ...d.rival }, 26)]);
+          // Today's counts: the server's for both sides; this phone's own until a server that sends them is live.
+          const loc = rd.islamicTotals(rd.rankDay(), rd.dayTotals) as Record<string, number>;
+          const DL = { ..._L, muted: SOFT };
+          const qRows = await Promise.all((st.quests ?? []).map(async (q, i) => {
+            const mine0 = q.n ?? Math.floor(loc[q.kind] ?? 0), mine = q.done ? Math.max(mine0, q.target) : mine0;
+            const theirs = d.rival.private ? null : q.t ?? null;
+            const gc = qp.GC[q.kind] ?? GOLD;
+            const side = (av: string, v: number, c: string) => row({ gap: 8, al: 'c' },
+              av ? avImg(av, 26) : colN({ w: 26, h: 26, r: 13, bg: '#33ffffff' }),
+              colN({ grow: 1 }, qp.qBar(DL, v / q.target, c, '#26ffffff', `${num(Math.min(v, q.target))} / ${num(q.target)}`)));
+            const say = theirs == null ? null : mine > theirs ? tx(ci.clt('cl.ahead', { n: num(mine - theirs) }), 13, GOLD, { wt: 900 })
+              : mine < theirs ? tx(ci.clt('cl.behind', { name: who, n: num(theirs - mine) }), 13, CORAL, { wt: 900 })
+              : tx(ci.clt('cl.even'), 13, INK, { wt: 900 });
+            return row({ gap: 12, p: [12, 12, 12, 12], r: 18, al: 'c', bg: q.done ? alpha('#ff4caf2a', 0.22) : '#1fffffff', edge: [3, '#33000000'], k: `q${i}`,
+              tap: tp.on(() => { haptic(8); close(() => cm.goDo(q.kind)); }), label: cm.questText(q) },
+            await qp.questIcon(q.kind, gc, q.done),
+            colN({ grow: 1, gap: 7 },
+              row({ gap: 8, al: 'c' }, tx(cm.questText(q), 15, INK, { wt: 800, grow: 1 }),
+                row({ gap: 3, al: 'c', fit: true, p: [3, 9, 3, 6], r: 99, bg: '#40000000' }, img(pK, 15, 15), tx('30', 14, GOLD, { wt: 900 }))),
+              side(myAv, mine, GOLD), theirs != null ? side(thAv, theirs, CORAL) : null, say),
+            tx('›', 20, SOFT, { wt: 900 }));
+          }));
           kids.unshift(
-            row({ gap: 14, jc: 'c' }, tx(num(d.me), 40, GOLD, { wt: 900 }), tx('–', 32, SOFT, { wt: 900 }), tx(num(d.them), 40, INK, { wt: 900 })),
+            row({ gap: 10, jc: 'c', al: 'c' }, img(pK, 30, 30), tx(num(d.me), 40, GOLD, { wt: 900 }), tx('–', 32, SOFT, { wt: 900 }), tx(num(d.them), 40, CORAL, { wt: 900 })),
             tx(d.me > d.them ? ci.clt('cl.ahead', { n: num(d.me - d.them) }) : d.me === d.them ? ci.clt('cl.even') : ci.clt('cl.behind', { name: who, n: num(d.them - d.me) }), 15, INK, { wt: 800, ta: 'c' }));
           kids.push(
             row({ gap: 10 },
               colN({ grow: 1, al: 'c', p: [10, 8, 10, 8], r: 16, bg: '#1affffff' }, tx(ci.clt('du.today'), 12, SOFT, { wt: 800 }), tx(clk(r.day.getTime() - Date.now()), 20, INK, { wt: 900 })),
               colN({ grow: 1, al: 'c', p: [10, 8, 10, 8], r: 16, bg: '#1affffff' }, tx(ci.clt('du.week'), 12, SOFT, { wt: 800 }), tx(clk(r.week.getTime() - Date.now(), true), 20, INK, { wt: 900 }))),
-            tx(ci.clt('du.quests'), 16, INK, { wt: 900 }),
-            ...(st.quests ?? []).map((q, i) => row({ gap: 12, p: [12, 14, 12, 14], r: 16, bg: q.done ? alpha('#ff4caf2a', 0.22) : '#1fffffff', k: `q${i}`,
-              tap: tp.on(() => { haptic(8); close(); cm.goDo(q.kind); }), label: cm.questText(q) },
-            img(qIcons[i], 20), tx(cm.questText(q), 14, INK, { wt: 800, grow: 1 }), tx('+30', 13, GOLD, { wt: 900 }), tx('›', 18, SOFT, { wt: 900 }))),
+            tx(ci.clt('du.quests'), 18, INK, { wt: 900 }),
+            ...qRows,
             tx(ci.clt('du.how'), 12, SOFT));
         }
         return { top, bg: SKY, sky: [[0, SKY], [0.6, '#ff3a2392'], [1, '#ff1b123d']],

@@ -22,7 +22,7 @@ export type NGroup = 'win' | 'friend' | 'league' | 'news';
 export const GROUPS: NGroup[] = ['win', 'friend', 'league', 'news'];
 export type NType =
   | 'goal' | 'weekGoal' | 'all' | 'weekAll' | 'badge' | 'pieces' | 'level' | 'fire' | 'chestCh' | 'pact' | 'gift'
-  | 'follow' | 'ask' | 'challenge' | 'gesture' | 'cheer' | 'feat'
+  | 'follow' | 'ask' | 'challenge' | 'chNoAnswer' | 'gesture' | 'cheer' | 'feat'
   | 'passed' | 'passedBy' | 'lastHours' | 'result' | 'prize'
   | 'kahf' | 'season';
 export interface NEntry {
@@ -166,9 +166,11 @@ export function collectNotifs(force = false): NEntry[] {
       for (const f of fol) if (f.at) put({ k: `fo:${f.pid ?? f.name}:${f.at.slice(0, 10)}`, g: 'friend', ty: 'follow', at: f.at, d: { name: f.name ?? '' } });
       const asks = (rk.friends as { asks?: Row[] } | undefined)?.asks ?? [];
       for (const a of asks) put({ k: `fa:${a.pid ?? a.name}`, g: 'friend', ty: 'ask', d: { name: a.name ?? '' } });
-      const chs = (rk.challenges as { id: string; incoming?: boolean; over?: boolean; claimed?: boolean; start?: string | null; kind?: string; friend?: Row | null }[] | undefined) ?? [];
+      const chs = (rk.challenges as { id: string; incoming?: boolean; asked?: boolean; expired?: boolean; over?: boolean; claimed?: boolean; start?: string | null; kind?: string; friend?: Row | null }[] | undefined) ?? [];
       for (const c of chs) {
-        if (c.incoming) put({ k: `ci:${c.id}`, g: 'friend', ty: 'challenge', d: { name: c.friend?.name ?? '', kind: c.kind } });
+        if (c.incoming && !c.expired) put({ k: `ci:${c.id}`, g: 'friend', ty: 'challenge', d: { name: c.friend?.name ?? '', kind: c.kind } });
+        // Unanswered in 3 days: a gentle note to the sender, which leads to Send again.
+        if (c.asked && c.expired) put({ k: `cx:${c.id}`, g: 'friend', ty: 'chNoAnswer', d: { name: c.friend?.name ?? '', kind: c.kind } });
         if (c.over && !c.claimed && c.start) put({ k: `cc:${c.id}`, g: 'win', ty: 'chestCh', d: { name: c.friend?.name ?? '' } });
       }
       const cheers = (rk.cheers as { ch: string; kind: number; at: string; mine: boolean }[] | undefined) ?? [];

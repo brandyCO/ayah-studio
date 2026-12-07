@@ -1,0 +1,75 @@
+// The weekly rival's pieces, shared by Ranks (the league card's "You vs Mona"), Goals (this week's rival under the goals)
+// and the duel page: both sides always shown the same way, you first with your score, then your rival with theirs
+// (Marwan 2026-12-07: "it's not you versus Mona, it's her avatar versus her name").
+import { colN, row, type N } from '../nativeUi';
+import { avDrawn, avImg, drawn, iconArt, img, mix, tx, type Look, type Taps } from './base';
+import { peekKept, type DuelState, type Status } from '../../together/ranks';
+
+export const GOLD = '#ffffd25e', CORAL = '#ffff6b6b', INK = '#ffffffff', SOFT = '#c8ffffff', SKY = '#ff241a5c';
+const num = (n: number) => n.toLocaleString();
+
+/** A player's disc (avatar in its frame, the character's head when they made one). */
+export async function avK(r: { private?: boolean; blocked?: boolean; avatar?: number | null; frame?: number | null; figure?: string | null; tier?: number | null }, size: number, withFig = true) {
+  const { avatar } = await import('../../ui/rankAvatars');
+  const hide = r.private || r.blocked;
+  const fig = withFig && !hide ? r.figure ?? '' : '';
+  return avDrawn(`rav:${hide ? 'x' : `${r.avatar ?? 0}:${r.frame ?? 0}:${fig}`}:${r.tier ?? 0}:${size}`, () => avatar(hide ? null : r.avatar ?? 0, r.tier ?? 0, size, r.frame ?? 0, fig || null), size);
+}
+/** XP's own mark (a violet badge with a rising chevron): every score and points reward carries it, never a bare number. */
+export const ptsK = () => import('../../ui/ranks').then((m) => drawn('rk:pts', () => m.ptsIcon() as unknown as HTMLElement, 20, 20));
+/** My own face, as Ranks last knew it (null before Ranks ever answered on this phone). */
+export const myFace = () => peekKept<Status>('status');
+
+/** "[me] You 749  VS  793 Mona [her]": the league card's rival pill. */
+export async function vsPill(me: Status | null, st: DuelState, you: string, vs: string): Promise<N | null> {
+  const d = st.duel;
+  if (!d) return null;
+  const [a, b, pK] = await Promise.all([me ? avK(me, 28) : Promise.resolve(''), avK({ ...d.rival }, 28), ptsK()]);
+  const name = d.rival.private ? '…' : d.rival.name ?? '…';
+  const side = (av: string, who: string, score: number, win: boolean, end: boolean) => {
+    const words = colN({ gap: 0, al: end ? 'e' : 's', grow: 1 }, tx(who, 12, SOFT, { wt: 800, ln: 1, ta: end ? 'e' : 's' }),
+      row({ gap: 3, al: 'c', fit: true }, img(pK, 13, 13), tx(num(score), 15, win ? GOLD : INK, { wt: 900 })));
+    const disc = av ? avImg(av, 28) : colN({ w: 28, h: 28, r: 14, bg: '#33ffffff' });
+    return row({ gap: 6, al: 'c', grow: 1 }, ...(end ? [words, disc] : [disc, words]));
+  };
+  return row({ gap: 8, al: 'c', p: [5, 6, 5, 6], r: 99, bg: '#59000000', label: `${you} ${num(d.me)} ${vs} ${name} ${num(d.them)}` },
+    side(a, you, d.me, d.me > d.them, false),
+    colN({ w: 30, h: 30, r: 15, al: 'c', jc: 'c', bg: GOLD }, tx(vs.toUpperCase(), 11, '#ff4a2a00', { wt: 900 })),
+    side(b, name, d.them, d.them > d.me, true));
+}
+
+/** A score bar: the side's colour filled against the larger of the two scores, the number with XP's mark beside it. */
+const scoreBar = (p: number, c: string, n: number, pK: string, end: boolean) => colN({ gap: 4, al: end ? 'e' : 's', pw: 1 },
+  row({ gap: 4, al: 'c', fit: true }, img(pK, 16, 16), tx(num(n), 18, c === GOLD ? GOLD : INK, { wt: 900 })),
+  row({ h: 12, r: 6, bg: '#26ffffff', clip: true, al: 's', jc: end ? 'e' : 's' },
+    p > 0 ? colN({ h: 12, r: 6, bg: c, pw: Math.max(0.06, Math.min(1, p)) }, colN({ abs: [2, 5, null, 5], h: 3, r: 2, bg: '#59ffffff' })) : null));
+
+/** Goals' "This week's rival": both characters squared up over a VS, a score bar under each, who leads; a tap opens the duel. */
+export async function rivalCard(tp: Taps, L: Look, st: DuelState, o: { me: string | null; you: string; title: string; vs: string; finding: string;
+  ahead: string; behind: string; even: string; ends: string; open: () => void }): Promise<N> {
+  const d = st.duel;
+  const sw = await iconArt('swords', 20, GOLD);
+  const head = row({ gap: 8, al: 'c' }, img(sw, 20), tx(o.title, 17, INK, { wt: 900, grow: 1 }), d ? tx(o.ends, 12, SOFT, { wt: 800 }) : null, tx('›', 20, SOFT, { wt: 900 }));
+  const box = { k: 'rival', gap: 12, p: [14, 14, 16, 14] as [number, number, number, number], r: 22, bg: SKY, clip: true,
+    g: { a: 160, s: [[0, '#ff3a2392'], [1, '#ff1b123d']] as [number, string][] }, edge: [4, '#ff120c2c'] as [number, string],
+    tap: tp.on(o.open), label: o.title };
+  if (!d) return colN(box, head, tx(o.finding, 14, SOFT, { wt: 700 }));
+  const pK = await ptsK();
+  const name = d.rival.private ? '…' : d.rival.name ?? '…';
+  const them = !d.rival.private ? d.rival.figure ?? null : null;
+  const top = Math.max(d.me, d.them, 1);
+  const fighter = (code: string | null, id: string, who: string, lead: boolean) => colN({ grow: 1, al: 'c', gap: 4 },
+    colN({ w: 104, h: 124, al: 'c', jc: 'e', r: 52, bg: lead ? mix(GOLD, SKY, 0.16) : '#14ffffff' },
+      code ? tp.actor(id, code, 100, 120) : tx('?', 46, SOFT, { wt: 900 })),
+    tx(who, 14, INK, { wt: 900, ta: 'c', ln: 2 }));
+  const line = d.me > d.them ? o.ahead : d.me === d.them ? o.even : o.behind;
+  return colN(box, head,
+    row({ gap: 4, al: 'c' },
+      fighter(o.me, 'gr-me', o.you, d.me >= d.them),
+      colN({ w: 48, h: 48, r: 24, al: 'c', jc: 'c', bg: GOLD, edge: [4, '#ffc98f12'] }, tx(o.vs.toUpperCase(), 16, '#ff4a2a00', { wt: 900 })),
+      fighter(them, 'gr-them', name, d.them > d.me)),
+    row({ gap: 14, al: 's' },
+      colN({ grow: 1 }, scoreBar(d.me / top, GOLD, d.me, pK, false)),
+      colN({ grow: 1 }, scoreBar(d.them / top, CORAL, d.them, pK, true))),
+    tx(line, 14, d.me > d.them ? GOLD : d.me === d.them ? INK : CORAL, { wt: 900, ta: 'c' }));
+}
