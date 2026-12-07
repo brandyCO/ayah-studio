@@ -27,7 +27,7 @@ export async function vsPill(me: Status | null, st: DuelState, you: string, vs: 
   const [a, b, pK] = await Promise.all([me ? avK(me, 28) : Promise.resolve(''), avK({ ...d.rival }, 28), ptsK()]);
   const name = d.rival.private ? '…' : d.rival.name ?? '…';
   const side = (av: string, who: string, score: number, win: boolean, end: boolean) => {
-    const words = colN({ gap: 0, al: end ? 'e' : 's', grow: 1 }, tx(who, 12, SOFT, { wt: 800, ln: 1, ta: end ? 'e' : 's' }),
+    const words = colN({ gap: 0, al: end ? 'e' : 's', grow: 1 }, tx(who, 12, SOFT, { wt: 800, ln: 2, lh: 14, ta: end ? 'e' : 's' }),
       row({ gap: 3, al: 'c', fit: true }, img(pK, 13, 13), tx(num(score), 15, win ? GOLD : INK, { wt: 900 })));
     const disc = av ? avImg(av, 28) : colN({ w: 28, h: 28, r: 14, bg: '#33ffffff' });
     return row({ gap: 6, al: 'c', grow: 1 }, ...(end ? [words, disc] : [disc, words]));
