@@ -343,7 +343,7 @@ interface Plugin {
   art(o: { key: string; png: string; w: number; h: number }): Promise<void>;
   /** Pictures let go of (memory only; an app from before it has none). */
   drop?(o: { keys: string[] }): Promise<void>;
-  appearance?(o: { mode?: string }): Promise<{ mode: string }>;
+  appearance?(o: { mode?: string; hash?: string }): Promise<{ mode: string }>;
   /** The pictures the phone kept from earlier runs (same build, language and pixel ratio: `tag`), loaded back; their keys. */
   kept?(o: { tag: string }): Promise<{ keys: string[] }>;
   show(o: Surface & { dpr: number; rtl: boolean }): Promise<Laid>;

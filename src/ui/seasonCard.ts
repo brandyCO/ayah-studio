@@ -10,6 +10,7 @@ import { kidsOn } from '../data/kids';
 import { account } from '../cloud/auth';
 import { onSyncStatus } from '../cloud/sync';
 import { isNative } from '../native';
+import { whenStill } from '../quiet';
 import './seasonCard.css';
 
 const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3.2a9 9 0 1 0 5.3 15.1A7.6 7.6 0 0 1 15.5 3.2z" fill="currentColor"/></svg>';
@@ -85,8 +86,13 @@ export function initSeason() {
     if (busy()) { setTimeout(tryShow, 8000); return; }
     done = true;
     off?.();
-    setTeaserSeen();
-    void import('./season').then((m) => m.openSeasonTeaser());
+    // Not on top of a tap or a page being turned (QA gate 2026-12-07): it waits until the screen was left alone.
+    void whenStill().then((still) => {
+      if (teaserSeen()) return;
+      if (!still || busy()) { done = false; setTimeout(tryShow, 8000); return; }
+      setTeaserSeen();
+      void import('./season').then((m) => m.openSeasonTeaser());
+    });
   };
   // Signed in: after the account's sync (its own year may already be marked). A guest: once the app has settled.
   off = onSyncStatus((s) => { if (s.state === 'ok') setTimeout(tryShow, 1500); });

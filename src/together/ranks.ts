@@ -715,18 +715,22 @@ export async function friendMoments(): Promise<void> {
   if (pulse.same) return;
   let data: Friends;
   try { data = await myFriends(true); } catch { return; }
-  if (friendMilestoneDue(data.friends)) {
+  const due = friendMilestoneDue(data.friends);
+  const today = dayKey();
+  const kept = due ? [] : data.friends.filter((f) => {
+    if (!f.pid || !f.meToday || !f.themToday || f.streak < 1) return false;
+    try { return !localStorage.getItem(`frUp:${today}:${f.pid}`); } catch { return false; }
+  });
+  if (!due && !kept.length) { markSocialSeen('moments', pulse.p); return; }
+  // Never on top of a tap or a page being turned (QA gate 2026-12-07): it waits until the screen was left alone.
+  const { whenStill } = await import('../quiet');
+  if (!(await whenStill()) || !account()) { momentAt = 0; return; }
+  if (due) {
     const m = await import('../ui/friends');
     await m.friendMilestone(data.friends);
     return;
   }
   // Every other day the streak goes on: one small card for all the friends kept today (owner 2026-11-12).
-  const today = dayKey();
-  const kept = data.friends.filter((f) => {
-    if (!f.pid || !f.meToday || !f.themToday || f.streak < 1) return false;
-    try { return !localStorage.getItem(`frUp:${today}:${f.pid}`); } catch { return false; }
-  });
-  if (!kept.length) { markSocialSeen('moments', pulse.p); return; }
   const m = await import('../ui/friends');
   await m.friendDayMoment(kept);
 }

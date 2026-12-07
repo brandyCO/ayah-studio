@@ -229,7 +229,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     label(t('ap.title')),
     chips(...(['dark', 'light', 'system'] as const).map((m) => chip(L, t(`ap.${m}` as Key), later(async () => {
       // The whole app changes with it (the phone's night mode is what the page sees as its colour scheme).
-      haptic(6); appMode = m; await NUi.appearance?.({ mode: m }).catch(() => null);
+      haptic(6); appMode = m; await NUi.appearance?.({ mode: m, hash: location.hash }).catch(() => null);
     }), appMode === m))),
     await item('snd', soundsOn() ? 'bell' : 'bellOff', t(soundsOn() ? 'set.soundsOn' : 'set.soundsOff'), set(() => setSoundsOn(!soundsOn())), soundsOn()),
     await item('easy', 'book', t(easyOn() ? 'set.easyOn' : 'set.easyOff'), set(() => setEasy(!easyOn())), easyOn()),

@@ -34,3 +34,23 @@ export function afterMoment(maxWait = 20000): Promise<void> {
   if (!moments) return Promise.resolve();
   return new Promise((r) => { waiters.push(r); setTimeout(r, maxWait); });
 }
+
+// Moments nobody asked for (a friend streak's power-up, the comeback welcome, the dawn, the week's gift calendar; QA
+// gate 2026-12-07: a power-up burst over the reader while the person was turning pages): they wait until the person has
+// left the screen alone for a few seconds and nothing is open, never landing on a tap, a swipe or a fling.
+const OPEN = 'dialog[open], .cel, .ul, .rw, .gd, .fd-moment';
+/** Resolves true once there was no touch for `still` ms and nothing is open, false if that never came within `maxWait`
+ *  ms or the app went to the background (the moment is offered again on the next return). */
+export function whenStill(still = 3500, maxWait = 180_000): Promise<boolean> {
+  const start = performance.now();
+  return new Promise((r) => {
+    const tick = () => {
+      if (document.hidden) { r(false); return; }
+      const now = performance.now(), quiet = now - lastInput;
+      if (quiet >= still && !document.querySelector(OPEN)) { r(true); return; }
+      if (now - start > maxWait) { r(false); return; }
+      setTimeout(tick, Math.max(400, still - quiet));
+    };
+    tick();
+  });
+}
