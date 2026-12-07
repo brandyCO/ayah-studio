@@ -202,7 +202,11 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   };
   // The phone's player bar moves with the phone's tab bar: told on the same beat the tab bar looks (shellBar.ts
   // queue(): after the frame), so both start their .2 s slide together (Marwan 2026-12-07: "it flickers or jumps").
-  const movedBars = () => { if (kit) requestAnimationFrame(() => setTimeout(() => void import('../native/readerBars').then((m) => m.barsMoved()), 0)); };
+  // Once both are here, at once: the tab bar looks and the player bar moves in the same task as the tap that brought the
+  // title bar (on a busy cold start a frame and a task later was a long while after it, QA at 6x 2026-12-07).
+  let nowBars: (() => void) | null = null;
+  if (kit) void Promise.all([import('../native/shellBar'), import('../native/readerBars')]).then(([sb, rb]) => { nowBars = () => { sb.shellBarNow(); rb.barsMoved(); }; }).catch(() => {});
+  const movedBars = () => { if (!kit) return; if (nowBars) nowBars(); else requestAnimationFrame(() => setTimeout(() => void import('../native/readerBars').then((m) => m.barsMoved()), 0)); };
   let tabsT = 0;
   const toggleBar = (show = !bar.classList.contains('show')) => {
     bar.classList.toggle('show', show);
@@ -211,8 +215,9 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     // can be a moment late), and the tab bar comes up on that beat: the two always move together, never one without
     // the other (Marwan 2026-12-07; QA at 6x: the first tap brought the tab bar alone).
     clearTimeout(tabsT);
+    let mine = 0;
     const tabs = () => {
-      clearTimeout(tabsT);
+      clearTimeout(mine);
       if (bar.classList.contains('show') !== show) return;
       document.body.classList.toggle('tabs-up', show);
       movedBars();
@@ -220,7 +225,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     if (topNb) {
       // Never a tap without an answer: if the phone has not laid the title bar out yet (a slow cold start, QA at 6x), the
       // tab bar comes after 0.7 s and the title bar joins it; once laid out it only slides, so they move as one.
-      if (show) tabsT = window.setTimeout(tabs, topNb.laid() ? 3000 : 700);
+      if (show) mine = tabsT = window.setTimeout(tabs, topNb.laid() ? 1200 : 700);
       topNb.set(show ? topModel() : null, show ? tabs : undefined);
       if (!show) tabs();
       // (the Today lines are kept while it is away: it comes back as it went, then they are looked at again)

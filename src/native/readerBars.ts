@@ -257,6 +257,24 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     if (y === 'out' && (grew || (!first && h !== was))) await step(my, Ui.move({ sid: o.sid, y: at(), ms: 0 }));
     if (y === 'out') outY = at();
   }
+  /** The title bar's tree sent without waiting for the phone's answer: the phone lays it out before it runs the slide sent
+   *  right after (both go to its main thread in order), so a tap slides the bar in at once, page turned or not (QA at 6x,
+   *  2026-12-07: a tap waited behind the phone's answer, seconds on a busy cold start, and showed nothing). The height
+   *  the phone measured is taken when it answers (the top bar comes in at 0 whatever its height). */
+  function putNow(tree: N): void {
+    const w = width(), json = JSON.stringify(tree);
+    if (json === sent && w === sentW) return;
+    cx ??= document.createElement('canvas').getContext('2d');
+    h = Math.ceil(lay(tree, w, canvasMeasure(cx!), rtl()).h);
+    const x = (innerWidth - w) / 2;
+    sent = json; sentW = w;
+    void Ui.update({ sid: o.sid, x, y: where(false).y, w, h, body: tree }).then((laid) => {
+      if (dead || sent !== json || !laid?.h || Math.ceil(laid.h) === h) return;
+      h = Math.ceil(laid.h);
+      if (!on) { outY = NaN; void sync(); } // put away meanwhile: moved out of sight with this height
+      return Ui.update({ sid: o.sid, x, y: where(false).y, w, h, body: tree });
+    }).catch((e) => { if (!dead) fail(e); });
+  }
   async function sync() {
     if (dead) return;
     if (busy && performance.now() - since < 4000) { again = true; return; }
@@ -272,7 +290,8 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
         if (!want) { goIn(); await put(my, tree, 'out'); primed = null; return; }
         primed = null;
         if (!on) {
-          await put(my, tree, 'out');
+          if (o.side === 'top' && shown) putNow(tree); else await put(my, tree, 'out');
+          if (again) return; // put away again meanwhile (a double tap): it never comes in for a moment alone
           on = true;
           // slides in as the page's bars did: .mushaf-bar / .selbar / .player `transition: transform .2s ease`
           at = where(true).y;
@@ -330,7 +349,15 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     goIn();
     if (shown) void Ui.gone({ sid: o.sid }).catch(() => {});
   }
-  return { set(m, f) { model = m; if (f) { if (on && m !== null) f(); else onIn.push(f); } void sync(); }, warm(m) { if (!on && !dead) { primed = m; void sync(); } }, laid: () => shown, place: resync, stop };
+  return {
+    set(m, f) {
+      model = m;
+      if (f) { if (on && m !== null) f(); else onIn.push(f); }
+      // A new state goes ahead at once, never behind a run still waiting for the phone (a warm-up laying the next page's
+      // bar out, a Today line): what that run already sent the phone still does, in order; the rest of it is dropped.
+      if (busy && shown) busy = false;
+      void sync();
+    }, warm(m) { if (!on && !dead) { primed = m; void sync(); } }, laid: () => shown, place: resync, stop };
 }
 
 /** Tells the phone's bars that what sits at the bottom changed (the selection bar, the tab bar, listening away). */

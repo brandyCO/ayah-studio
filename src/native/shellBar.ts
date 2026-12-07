@@ -197,6 +197,9 @@ export function tabRect(id: string): { x: number; y: number; w: number; h: numbe
 
 /** Starts the native bar where the phone can draw it (stage.ts `stageOn()`). */
 /** Paints again (the bench's check of the cost). */
+/** Looks now, not a frame later: the reader brings the tab bar up on the very beat its title bar starts sliding in (on a
+ *  busy phone the frame and the task after it came long after the title bar, QA at 6x 2026-12-07). */
+export function shellBarNow() { if (mo) void sync(); }
 export function repaintShellBar() { made.clear(); sig = ''; queue(); }
 
 export function startShellBar() {
