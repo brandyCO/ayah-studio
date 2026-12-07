@@ -144,7 +144,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const head: N[] = [];
   if (card0 && card0.k !== 'read') {
     if (card0.hard) head.push(row({ fit: true, self: 's', r: 99, bg: '#ffce82ff', p: [4, 10, 4, 10], k: 'hard' }, tx(`${ct('c.hard')} · +${HARD_LIGHT} ✦`, 13, '#ffffffff', { wt: 900 })));
-    head.push(colN({ p: [2, 0, 0, 0] }, coachN(card0.prompt, coach, th)));
+    head.push(colN({ p: [2, 0, 0, 0] }, coachN(card0.prompt, coach, th, 19, r.sheet?.ok ? `hop${r.asked}` : undefined)));
   }
   const top = colN({ bg: th.bg }, bar, head.length ? colN({ p: [0, 16, 8, 16], gap: 10 }, ...head) : null);
   // every lantern out: the screen dims a little until one is lit again (as the web's .lamp-out)
@@ -159,7 +159,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
     if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
-    if (card.k === 'choice') kids.push(colN({ gap: 10 }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith))));
+    if (card.k === 'choice') kids.push(colN({ gap: 10 }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
     else if (card.k === 'order') {
       const piece = (k: number) => pieceNode(pieceText(card, k), card.ar, taps.on(() => r.tapPiece(k)), th, hadith);
       const rtl = card.ar || card.dir === 'rtl' || undefined;
@@ -170,7 +170,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       const side = (s: 'l' | 'r') => colN({ grow: 1, gap: 10 }, ...(s === 'l' ? r.L : r.R).map((k) => {
         const o = card.pairs[k][s === 'l' ? 0 : 1];
         const st = r.matched.has(k) ? 'ok' : r.bad?.side === s && r.bad.k === k ? 'bad' : s === 'l' && r.left === k ? 'on' : '';
-        return optNode(o, st, r.matched.has(k) || r.sheet ? undefined : taps.on(() => r.tapMatch(s, k)), th, hadith);
+        return optNode(o, st, r.matched.has(k) || r.sheet ? undefined : taps.on(() => r.tapMatch(s, k)), th, hadith, r.asked);
       }));
       kids.push(row({ gap: 10, al: 's' }, side('l'), side('r')));
     }
@@ -211,10 +211,10 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
     dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), k: s.ok ? 'good' : 'bad' },
-      row({ gap: 12, al: 'c' }, row({ w: 36, h: 36, r: 18, bg: WHITE, jc: 'c', al: 'c' }, tx(s.ok ? '✓' : '✕', 20, s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
-        { ...tx(s.title, 22, ink, { wt: 900 }), grow: 1 },
+      row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: WHITE, jc: 'c', al: 'c', anim: 'pop', k: `mk${r.asked}` }, tx(s.ok ? '✓' : '✕', 24, s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
+        { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.report()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
-      s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 22, th.text, { ta: 's', lh: 32 }) : tx(s.answer.label, 16, th.text)) : null,
+      s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
   } else {
@@ -266,15 +266,15 @@ const state = (r: LessonRun, card: Extract<Card, { k: 'choice' }>, k: number) =>
   r.sheet ? (k === (card.use !== undefined ? r.pick : card.right) ? 'ok' : k === r.pick ? 'bad' : '') : r.pick === k ? 'on' : '';
 
 /** A choice / a match button in its state's colours (on blue, right green, wrong red). */
-function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: boolean): N {
+function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: boolean, n = 0): N {
   const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, th.card, 0.12), RED_E] : st === 'ok' ? [GREEN, mix(GREEN, th.card, 0.14), GREEN_E]
     : st === 'on' ? [BLUE, mix(BLUE, th.card, 0.12), BLUE_E] : [alpha(th.text, 0.15), th.card, th.text];
-  return colN({ p: [14, 16, 14, 16], r: 16, bd: [2, line], edge: [2, line], bg: fill, minH: 52, jc: 'c', tap, label: o.label, k: `o${o.label}` },
-    o.ar ? arText(o.label, !hadith, 22, ink, { lh: 32 }) : tx(o.label, 16, ink, { lh: 23, ta: 's' }));
+  return colN({ p: o.ar ? [10, 16, 10, 16] : [14, 16, 14, 16], r: 16, bd: [2, line], edge: [2, line], bg: fill, minH: 52, jc: 'c', al: 'c', tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : { k: `o${o.label}` }) },
+    o.ar ? arText(o.label, !hadith, 19, ink, { lh: 40 }) : tx(o.label, 16, ink, { lh: 23, ta: 'c' }));
 }
 function pieceNode(s: string, ar: boolean, tap: string, th: Look, hadith: boolean): N {
   return row({ p: [10, 14, 10, 14], r: 14, bd: [2, alpha(th.text, 0.15)], edge: [2, alpha(th.text, 0.15)], bg: th.card, fit: true, tap, label: s, k: `p${s}` },
-    ar ? arText(s, !hadith, 22, th.text, { ta: 'c', lh: 32 }) : tx(s, 16, th.text));
+    ar ? arText(s, !hadith, 19, th.text, { ta: 'c', lh: 40 }) : tx(s, 16, th.text));
 }
 
 /** The lamps are out: wait, earn one, or light all five for Light (the page's lampsOut, from data). */

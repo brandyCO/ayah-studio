@@ -177,7 +177,7 @@ public class PlaybackService extends Service {
                 .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, c.title)
                 .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, c.text)
                 .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, c.text)
-                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, c.album.isEmpty() ? "Ayah Studio" : c.album);
+                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, c.album.isEmpty() ? "Ayamo" : c.album);
             if (c.dur > 0) m.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, c.dur);
             if (c.art != null) {
                 m.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, c.art);

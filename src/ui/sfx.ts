@@ -173,6 +173,24 @@ export const sfx = {
     thud(c, t, 0.35, 240 * k, 120, 0.08);
     if (rare) for (let j = 0; j < 4; j++) breath(c, t + 0.06 + j * 0.06, 0.45, 6200 * SCALE[j + 2], 10000, 8, 0.11, 0.03);
   },
+  /** A right answer (Duolingo's "ding"): two quick bright rising taps of light and a soft knock, felt twice. Climbs with the run. */
+  right(run = 1) {
+    buzz([10, 50, 14]);
+    const c = ready(); if (!c) return;
+    const t = c.currentTime, k = SCALE[Math.min(run, 4)] * vary() ** 0.3;
+    thud(c, t, 0.28, 320 * k, 200 * k, 0.07);
+    breath(c, t, 0.12, 2400 * k, 3200 * k, 14, 0.42, 0.003);
+    breath(c, t + 0.085, 0.22, 3600 * k, 4800 * k, 16, 0.38, 0.003);
+    breath(c, t + 0.14, 0.4, 7000, 9800, 7, 0.08, 0.03);
+  },
+  /** A wrong answer: a soft low dip, never harsh. */
+  wrong() {
+    buzz([24, 60, 24]);
+    const c = ready(); if (!c) return;
+    const t = c.currentTime;
+    thud(c, t, 0.32, 210, 120, 0.16);
+    breath(c, t + 0.02, 0.2, 900, 520, 4, 0.18, 0.01);
+  },
   /** A shimmer of light (the reveal, a combo, the flame catching). */
   shimmer() {
     buzz([6, 70, 6, 70, 6]);

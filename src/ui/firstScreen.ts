@@ -39,13 +39,13 @@ export function openFirstScreen(done: () => void) {
   const stage = h('div', { class: 'fs1-stage', 'aria-hidden': 'true' }, hero(who?.el ?? noor('fs1-noor').el));
   const cur = LANGS.find((l) => l.id === lang());
   const langBtn = h('button', { class: 'fs1-lang', 'aria-label': fe('fw.lang') }, icon('globe', 18), h('span', { lang: cur?.id }, cur?.name ?? 'English'), icon('down', 14));
-  const word = h('h1', { class: 'fs1-word', 'aria-label': 'ayah studio' });
+  const word = h('h1', { class: 'fs1-word', 'aria-label': 'ayamo' });
   word.innerHTML = `<svg viewBox="${WORD_VIEW}" aria-hidden="true"><path d="${WORD_PATH}" fill="currentColor"/></svg>`;
   const tag = h('p', { class: 'fs1-tag' }, fe('fw.tagline'));
   const startBtn = h('button', { class: 'fs1-btn fs1-start' }, fe('fw.start'));
   const haveBtn = signInAvailable() ? h('button', { class: 'fs1-btn fs1-have' }, fe('fw.have')) : '';
   const foot = h('div', { class: 'fs1-foot' }, startBtn, haveBtn);
-  const d = h('dialog', { class: 'fs1', 'aria-label': 'Ayah Studio' },
+  const d = h('dialog', { class: 'fs1', 'aria-label': 'Ayamo' },
     h('div', { class: 'fs1-sky', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i'), h('i')),
     h('header', { class: 'fs1-top' }, langBtn),
     stage, h('div', { class: 'fs1-mid', tabindex: '-1', autofocus: true }, word, tag), foot) as HTMLDialogElement;

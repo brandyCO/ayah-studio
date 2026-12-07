@@ -44,7 +44,7 @@ export async function charCanvas(code: string): Promise<HTMLCanvasElement> {
   g.textAlign = 'center';
   g.fillStyle = 'rgba(255,255,255,.85)';
   g.font = font(800, 40);
-  g.fillText('Ayah Studio', W / 2, 96);
+  g.fillText('Ayamo', W / 2, 96);
   g.fillStyle = '#fff';
   g.font = font(900, 70);
   g.fillText(rt('cc.kicker'), W / 2, 180);

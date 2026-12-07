@@ -24,7 +24,7 @@ import org.json.JSONObject;
  * used to play on a StageView, whose frames are drawn by the main thread, and the main thread is the busiest part of
  * the phone exactly while the app starts (the web view, the plugins, the first screen). Here a surface of its own is
  * drawn by a thread that does nothing else, at the display's own beat (a Choreographer on that thread): the pop, the
- * salam, the breathing and "ayah studio" rising in all run there, so the app starting can never make him stutter.
+ * salam, the breathing and "ayamo" rising in all run there, so the app starting can never make him stutter.
  * Leaving: he and the word fade out on that thread while the cover under them fades on the main one.
  */
 final class OpeningSurface extends SurfaceView implements SurfaceHolder.Callback, Choreographer.FrameCallback {
@@ -125,7 +125,7 @@ final class OpeningSurface extends SurfaceView implements SurfaceHolder.Callback
             c.scale(k, k, ox + 100 * s, oy + 250 * s);
             if (fa > 0f) fig.draw(c, now);
             c.restoreToCount(sc);
-            // "ayah studio" rises in under him (and leaves with him).
+            // "ayamo" rises in under him (and leaves with him).
             StageBendy.Part w = pack.word;
             if (w != null && w.bm != null && t > 200) {
                 float q = Math.min(1f, (t - 200) / 280f), e = rise.getInterpolation(q);

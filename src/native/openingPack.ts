@@ -1,7 +1,7 @@
 // The live opening (owner 2026-12-02, "OKAY MAKE IT LIVE NATIVE"): the launch screen played by the phone's own
 // character player (StageOpening.java / StagePlugin.swift `Opening`) instead of a pre-rendered video, with the user's
 // own character. The phone starts before the page exists, so the page hands over what it needs once, in a quiet
-// moment after start: the rig, the pictures at the opening's size, the greeting as numbers and the "ayah studio"
+// moment after start: the rig, the pictures at the opening's size, the greeting as numbers and the "ayamo"
 // wordmark. The phone keeps them in a file and plays them from the next start on; with nothing kept (the very first
 // start after installing) it plays opening.webp as before. Made again only when the character, personality or screen
 // size changed (localStorage `openingSig`, this device only).
@@ -25,13 +25,13 @@ function frameWidth(): number {
 }
 
 export async function wordmark(unit: number) {
-  await document.fonts.load('900 62px Nunito', 'ayah studio').catch(() => []);
+  await document.fonts.load('900 62px Nunito', 'ayamo').catch(() => []);
   const fs = 62 * unit;
   const m = new OffscreenCanvas(1, 1).getContext('2d') as OffscreenCanvasRenderingContext2D;
   const font = `900 ${fs}px Nunito, system-ui, sans-serif`;
   m.font = font;
   (m as unknown as { letterSpacing: string }).letterSpacing = `${-0.5 * unit}px`;
-  const tm = m.measureText('ayah studio');
+  const tm = m.measureText('ayamo');
   const pad = Math.ceil(4 * unit);
   const w = Math.ceil(tm.actualBoundingBoxLeft + tm.actualBoundingBoxRight) + 2 * pad;
   const asc = Math.ceil(tm.actualBoundingBoxAscent), desc = Math.ceil(tm.actualBoundingBoxDescent);
@@ -41,7 +41,7 @@ export async function wordmark(unit: number) {
   g.font = font;
   (g as unknown as { letterSpacing: string }).letterSpacing = `${-0.5 * unit}px`;
   g.fillStyle = '#fff';
-  g.fillText('ayah studio', pad + tm.actualBoundingBoxLeft, pad + asc);
+  g.fillText('ayamo', pad + tm.actualBoundingBoxLeft, pad + asc);
   const blob = await c.convertToBlob({ type: 'image/png' });
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let s = '';

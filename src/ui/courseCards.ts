@@ -179,6 +179,9 @@ function choice(right: string, others: string[], rnd: () => number, n = 3): { op
 // ---------- Hadith ----------
 
 /** The Arabic words of a hadith after its intro (the narrator's line), as written. */
+/** The lesson's language is the app's: an English learner reads, hears about and answers in English; Arabic words are
+ *  asked about only in an Arabic interface (and in the Arabic course). */
+const arUi = () => document.documentElement.lang === 'ar';
 function body(x: Hadith): string[] {
   const all = words(x.a).filter((w) => !/^[٠-٩]+$/.test(w)); // ayah numbers in the adhkar's Quran are not words
   const intro = words(x.an ?? '');
@@ -321,18 +324,21 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
     },
     () => {
       if (bw.length < 5) return null;
+      if (!arUi()) return null; // Arabic words to pick: only when learning in Arabic
       const at = 2 + Math.floor(rnd() * Math.min(bw.length - 3, 12));
       const c = choice(bw[at], bw.filter((_, k) => k !== at), rnd);
       return c ? { k: 'choice', key, item: i, prompt: ct('c.qNext'), body: [box('cc-quote', ar(`${bw.slice(0, at).join(' ')} …`, 'mid', !!d.q))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
     },
     () => {
       if (bw.length < 4 || bw.length > 40) return null;
+      if (!arUi()) return null; // Arabic words to pick: only when learning in Arabic
       const at = Math.floor(rnd() * bw.length);
       const c = choice(bw[at], bw.filter((_, k) => k !== at), rnd);
       return c ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', ar([...bw.slice(0, at), '＿＿', ...bw.slice(at + 1)].join(' '), 'mid', !!d.q))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
     },
     () => {
       if (bw.length < 6 || bw.length > 18) return null;
+      if (!arUi()) return null; // Arabic words to pick: only when learning in Arabic
       const n = bw.length <= 9 ? 3 : 4;
       const pieces = Array.from({ length: n }, (_, k) => bw.slice(Math.floor((k * bw.length) / n), Math.floor(((k + 1) * bw.length) / n)).join(' '));
       return new Set(pieces).size === n ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: x.play ? [box('cc-listen', play(x.play))] : undefined, pieces, ar: true } : null;
@@ -403,10 +409,13 @@ function storyCards(x: Hadith, i: number, others: Hadith[], rnd: () => number): 
       if (g2) out.push({ k: 'choice', key, item: i, inl: true, prompt: ct('c.qFill'), body: [box('cc-quote', { t: 'tr', s: g2.body })], opts: g2.c.opts.map((label) => ({ label })), right: g2.c.right });
     }
   });
-  if (x.a && x.a !== x.t) {
+  // the source under the last piece; the Arabic original (and questions on it) only for a learner in Arabic
+  const lastR = [...out].reverse().find((y) => y.k === 'read');
+  if (lastR && lastR.k === 'read' && x.s) lastR.view.push(small(x.s));
+  if (x.a && x.a !== x.t && arUi()) {
     out.push({ k: 'read', key, item: i, view: [{ t: 'kicker', s: ct('c.storyArabic') }, box('cc-quote', ar(x.a, 'block')), small(x.s)] });
     const bw = body(x);
-    if (bw.length >= 4) {
+    if (bw.length >= 4 && arUi()) {
       const at = Math.floor(rnd() * Math.min(bw.length, 12));
       const c = choice(bw[at], bw.filter((w) => w !== bw[at]), rnd);
       if (c) out.push({ k: 'choice', key, item: i, inl: true, prompt: ct('c.qFill'), body: [box('cc-quote', ar([...bw.slice(0, at), '＿＿', ...bw.slice(at + 1)].join(' '), 'block'))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right });
@@ -451,6 +460,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
     () => { const c = choice(x.s, others.map((o) => o.s), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWhere'), body: short, opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
     () => {
       if (x.f === undefined && document.documentElement.lang === 'ar') return null; // the meaning is the text itself
+      if (!arUi()) return null; // an Arabic text to read: only when learning in Arabic
       const c = choice(x.t, others.map((o) => o.t).filter((t) => t.length < x.t.length * 2.2), rnd);
       return c && bw.length <= 40 ? { k: 'choice', key, item: i, prompt: ct('c.qMeaning'), body: arText, opts: c.opts.map((label) => ({ label })), right: c.right } : null;
     },

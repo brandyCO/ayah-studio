@@ -5,7 +5,7 @@
 // it in the room behind, then Get it for Light.
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { Taps, alpha, chip, css, drawn, iconArt, iconBtn, img, tx, type Built, type Look } from './base';
+import { Taps, alpha, chip, css, drawn, drawnLater, iconArt, iconBtn, img, tx, type Built, type Look } from './base';
 import { safe } from '../nativeUi';
 import { cssBox, cssText, tok } from '../tokens';
 import '../../ui/room.css';
@@ -26,11 +26,14 @@ const name = (id: string) => rt(`rs.i.${id}` as RankKey);
 let tileArt: ((slot: Slot, id: string | null) => string) | null = null;
 const tilePic = async (slot: Slot, id: string | null, s: number) => {
   tileArt ??= (await import('../../ui/roomShop')).tileArt;
-  return drawn(`rs2:${slot}:${id ?? '-'}:${s}`, () => { const e = document.createElement('span'); e.style.cssText = `display:block;width:${s}px;height:${s}px`; e.innerHTML = tileArt!(slot, id); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%'); return e; }, s, s);
+  return drawnLater(`rs2:${slot}:${id ?? '-'}:${s}`, () => { const e = document.createElement('span'); e.style.cssText = `display:block;width:${s}px;height:${s}px`; e.innerHTML = tileArt!(slot, id); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%'); return e; }, s, s);
 };
 
 let sendT = 0;
 const share = () => { clearTimeout(sendT); sendT = window.setTimeout(() => void import('../../together/ranks').then((m) => m.sendRoom()), 3000); };
+
+/** Draws the room's pictures while the phone is idle, so opening the room shows it at once (Marwan 2026-12-07). */
+export function warmRoom(L: Look) { void roomPage(new Taps(), L, () => {}).catch(() => {}); }
 
 export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<Built> {
   const { roomPicture, shareChar } = await import('../../ui/room');
@@ -69,7 +72,7 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
   const best = Math.max(streak().best, streak().days);
   const sig = JSON.stringify([roomLookShown(), sky, best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), set, probe.sit]);
   let parts: ReturnType<typeof roomPicture> = null;
-  const roomK = await drawn(`roomfull4:${Hs}:${sceneW}:${sh}:${sig}`, () => {
+  const roomK = await drawnLater(`roomfull4:${Hs}:${sceneW}:${sh}:${sig}`, () => {
     parts = roomPicture(sceneW, undefined, true);
     if (!parts) return document.createElement('div');
     parts.scene.querySelector('.rm-vig')?.remove(); // no dark edges: the room runs on into the wall above it
@@ -91,7 +94,7 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
     ? row({ id: 'hs:rm-room', hs: true, w: W, h: Hs, self: 'c', rtl: false, bg: WALL, al: 'e' } as Partial<N>, img(roomK, sceneW, Hs))
     : colN({ w: W, h: Hs, self: 'c', rtl: false, bg: WALL }, img(roomK, sceneW, Hs));
   // The dock: a tile per place (`.rm-slot-b`: cream, its piece, a + while empty), then Shop and the chips.
-  const plusK = await drawn('rm-plus', () => { const e = document.createElement('b'); e.textContent = '+'; e.style.cssText = 'font:900 24px/1 var(--ui-round,system-ui);color:#b5875a'; return e; }, 24, 24);
+  const plusK = await drawnLater('rm-plus', () => { const e = document.createElement('b'); e.textContent = '+'; e.style.cssText = 'font:900 24px/1 var(--ui-round,system-ui);color:#b5875a'; return e; }, 24, 24);
   const slotBtns = await Promise.all(SLOTS.map(async (s) => colN({ k: s, w: 64, al: 'c', gap: 2, p: [6, 2, 5, 2], r: 16, bg: '#fffff8ec', edge: [4, '#38000000'],
     tap: tp.on(() => openPlace(s, repaint)), label: rt(`rs.${s}` as RankKey) },
     colN({ w: 58, h: 48, r: 10, clip: true, al: 'c', jc: 'c' },

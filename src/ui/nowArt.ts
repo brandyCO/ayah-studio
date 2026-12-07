@@ -70,7 +70,7 @@ export async function nowArt(s: number, ar: string, en: string, reciter: string)
     g.fillText(reciter, S / 2, S * 0.81);
     g.fillStyle = 'rgba(255,214,120,.9)';
     g.font = '800 20px Nunito, system-ui, sans-serif';
-    g.fillText('AYAH STUDIO', S / 2, S * 0.93);
+    g.fillText('AYAMO', S / 2, S * 0.93);
     const url = c.toDataURL('image/png');
     if (cache.size > 6) cache.delete(cache.keys().next().value!);
     cache.set(key, url);
