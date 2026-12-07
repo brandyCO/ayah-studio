@@ -29,10 +29,16 @@ function overStale() {
   addEventListener('popstate', land);
 }
 
+/** Reward moments the phone is playing (chests, streak, level up, gifts: src/native/moment.ts), which push no history
+ *  entry: back waits until they are over instead of leaving the screen under them. */
+let moments = 0;
+addEventListener('kit-moment', (e) => { moments = Number((e as CustomEvent).detail) || 0; });
+
 async function init() {
   if (!isNative()) return;
   const { App } = await import('@capacitor/app');
   void App.addListener('backButton', ({ canGoBack }) => {
+    if (moments > 0) return;
     const h = location.hash;
     if (modal(history.state)) { history.back(); return; }
     if (isHome(h)) { void App.minimizeApp(); return; }
