@@ -377,7 +377,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   }
   let topId = '__top';
   function place(laid: Record<string, [number, number, number, number]>, glide = 0) {
-    if (underSheet || underMoment || covered()) { hideActors(); return; }
+    // never on a screen just left: its characters stepped off with it (Marwan 2026-12-07: Goals' character flashed over
+    // the mushaf after Read)
+    if (underSheet || underMoment || covered() || away() || gone) { hideActors(); return; }
     const sig = JSON.stringify([laid, [...taps.actors]]);
     if (sig === laidSig) return;
     laidSig = sig;
@@ -440,7 +442,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   window.addEventListener('kit-uncovered', uncovered);
   // Shown: painted now (a screen built ahead goes straight to the phone), not after the 60 ms of `soon`.
   root.addEventListener('screen-shown', () => { clearTimeout(timer); void paint(); });
-  root.addEventListener('screen-hidden', soon);
+  // Left (another tab or page): its characters step off in this very task, and the surface hides now, not 60 ms later.
+  root.addEventListener('screen-hidden', () => { clearTimeout(timer); hideActors(); void paint(); });
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);
   let off: { remove: () => void } | null = null;
