@@ -95,10 +95,10 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
 }
 
 /** The character beside its speech bubble (course.css .cl-coach): `art` from `coachArt()`. */
-export function coachN(text: string, art: string, th: Ink, z = 19): N {
+export function coachN(text: string, art: string, th: Ink, z = 19, hop?: string): N {
   const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
   return row({ gap: 10, al: 'e' },
-    art ? artN(art, 64, 72, { k: 'coach' }) : null,
+    art ? artN(art, 64, 72, hop ? { k: hop, anim: 'tryon' } : { k: 'coach' }) : null,
     colN({ grow: 1, p: [12, 14, 12, 14], r: 16, bd: [2, th.line], bg: th.card, ...b }, txt(text, { z, wt: 900, f: 'ui', lh: Math.round(z * 1.35), ...k, c: k.c ?? th.text })));
 }
 /** The Learn lamp (ui/learnLamps.ts lampArt) with its colours written in (learn.css): lit, or cold glass. 24 × 30 box. */

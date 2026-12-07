@@ -101,8 +101,9 @@
 .cl-empty { display: grid; gap: 16px; place-items: center; min-height: 60dvh; text-align: center; }
 .cl-opts { display: grid; gap: 10px; }
 .cl-opt { padding: 14px 16px; border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); border-bottom-width: 4px; border-radius: 16px;
-  background: var(--card); color: var(--text); font: 700 16px var(--ui-round); text-align: start; line-height: 1.45; transition: background .12s, border-color .12s; }
-.cl-opt.ar, .cl-piece.ar { font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 22px; font-weight: 400; text-align: center; }
+  background: var(--card); color: var(--text); font: 700 16px var(--ui-round); text-align: center; line-height: 1.45; overflow-wrap: anywhere; min-width: 0; transition: background .12s, border-color .12s; }
+.cl-opt.ar, .cl-piece.ar { font-family: 'UthmanicHafs', 'AmiriQuran', serif; font-size: 19px; line-height: 2.1; font-weight: 400; text-align: center; overflow-wrap: anywhere; }
+.cl-opt.ar { padding-block: 8px; }
 .cl-opt:active { translate: 0 2px; border-bottom-width: 2px; }
 .cl-opt.on { border-color: #1cb0f6; background: color-mix(in srgb, #1cb0f6 12%, var(--card)); color: #1899d6; }
 .cl-opt.ok { border-color: #58cc02; background: color-mix(in srgb, #58cc02 14%, var(--card)); color: #58a700; opacity: .7; }
@@ -125,6 +126,13 @@
 .cl-btn:active:not(:disabled) { translate: 0 3px; box-shadow: 0 1px 0 #58a700; }
 .cl-btn.bad { background: #ff4b4b; box-shadow: 0 4px 0 #ea2b2b; }
 .cl-sheet { display: grid; gap: 10px; margin: -14px -16px calc(-14px - env(safe-area-inset-bottom)); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); max-width: none; }
+.cl-sheet { animation: cl-up .22s cubic-bezier(.2, .9, .3, 1); }
+.cl-sheet-i, .cl-sheet-t strong { animation: cl-mark .32s cubic-bezier(.3, 1.6, .5, 1) .06s both; }
+.cl-sheet-t { font-size: 24px; }
+.cl-opt.ok { animation: cl-mark .3s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes cl-up { from { translate: 0 100%; } }
+@keyframes cl-mark { from { scale: .6; opacity: 0; } 60% { scale: 1.12; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cl-sheet, .cl-sheet-i, .cl-sheet-t strong, .cl-opt.ok { animation: none; } }
 .cl-sheet.good { background: color-mix(in srgb, #58cc02 18%, var(--bg)); color: #58a700; }
 .cl-sheet.bad { background: color-mix(in srgb, #ff4b4b 15%, var(--bg)); color: #ea2b2b; }
 .cl-sheet > * { width: 100%; max-width: 608px; margin-inline: auto; }

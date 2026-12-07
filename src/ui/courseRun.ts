@@ -496,12 +496,12 @@ export class LessonRun {
     this.asked++;
     if (ok) {
       this.right++; this.combo++; if (card.hard) this.hardRight++;
-      sfx.pop(Math.min(this.combo, 4)); haptic(10);
+      sfx.right(this.combo);
       if (!this.missed.has(card)) setWeak(c, unitId, card.item, false);
       if (this.p.mode === 'practice' && !this.missed.has(card)) cameBack(c, unitId, card.item);
       if ([3, 5, 10, 15].includes(this.combo)) { this.cheer = this.combo; this.cheers++; }
     } else {
-      this.combo = 0; this.mistakes++; haptic(30);
+      this.combo = 0; this.mistakes++; sfx.wrong();
       setWeak(c, unitId, card.item, true);
       if (!this.missed.has(card)) {
         // it comes back once at the end, after the character says so (the first time)
