@@ -6,7 +6,7 @@
 // ×2 ×3 ×4 and their extra chests, the burst, the coins, the prizes pouring out, the words, Continue) is the phone's cue.
 // The page plays only the sounds, the character's feelings and the sparks (Stage) on the scene's events.
 import { drop, holdPage, momentLight, popIn, spring, squash, uncover } from '../../ui/juice';
-import { chestArt } from '../../ui/chest';
+import { chestArt, chestTier } from '../../ui/chest';
 import { freezeArt } from '../../ui/flat';
 import type { Loot } from '../../ui/celebrate';
 import { sfx } from '../../ui/sfx';
@@ -59,6 +59,41 @@ function plan(c: ChestMoment): Tap[] {
     if (done) break;
   }
   return out;
+}
+
+
+/** The chest's own pictures (one per layer), made once per tier, size and look and kept by the phone, so the next
+ * chest opens without making them again. */
+function artPics(tier: number, AW: number, AH: number, SC: number, core: string) {
+  const art = chestArt(tier as 0 | 1 | 2 | 3 | 4);
+  const defs = [...art.innerHTML.matchAll(/<defs>[\s\S]*?<\/defs>/g)].map((x) => x[0]).join('');
+  const layerSvg = (sel: string) => {
+    const x = art.querySelector(sel);
+    const sv = x?.querySelector(':scope > svg') ?? null;
+    return sv ? sv.outerHTML.replace(/<svg([^>]*)>/, `<svg$1>${defs}`) : '';
+  };
+  const shadowSvg = [...art.children].find((x) => x.tagName.toLowerCase() === 'svg' && x.querySelector('.ck-shadow'))?.outerHTML ?? '';
+  const boxSvg = [...art.children].filter((x) => x.tagName.toLowerCase() === 'svg' && !x.querySelector('.ck-shadow'))[0]?.outerHTML ?? '';
+  const key = `chest|${tier}|${Math.round(AW * SC)}|${core}|${(art.innerHTML.match(/fill="#[0-9a-f]{6}"/g) ?? []).slice(0, 3).join()}`;
+  const ap = (name: string, svg: string) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, SC)) : 0);
+  const [pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura] = [
+    ap('shadow', shadowSvg), ap('box', boxSvg), ap('lid', layerSvg('.ck-lid')), ap('lock', layerSvg('.ck-lock')),
+    ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura')),
+  ];
+  const crackSvg = (d: string, w: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76"><path d="${d}" fill="none" stroke="${core}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const pCracks = CRACKS.map((d, i) => want(`${key}|crack${i}`, () => svgPicture(crackSvg(d, 1.3), AW, AH, SC)));
+  const pSeam = want(`${key}|seam`, () => svgPicture(crackSvg('M10 38.2H70', 2), AW, AH, SC));
+  return { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam };
+}
+
+/** Makes a chest's pictures ahead (Me shows a ready chest): its tap then starts the moment at once (owner 2026-12-07:
+ * "it waits half a second before it opens"). */
+export function warmChest(light: number): void {
+  try {
+    const tier = chestTier(light);
+    const SW = Math.min(innerWidth * 0.62, 240);
+    artPics(tier, SW, SW * 76 / 80, Math.min(3, window.devicePixelRatio || 1), rewardPalette().core);
+  } catch { /* warmed on the tap instead */ }
 }
 
 /** Plays it; false when the phone could not (nothing is shown then). Resolves when closed. */
@@ -139,24 +174,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   const artY = (SW - AH) / 2;
 
   // ---- the chest's pictures, one per layer (chest.ts's own SVG strings; cached per tier, size and look)
-  const art = chestArt(tier as 0 | 1 | 2 | 3 | 4);
-  const defs = [...art.innerHTML.matchAll(/<defs>[\s\S]*?<\/defs>/g)].map((x) => x[0]).join('');
-  const layerSvg = (sel: string) => {
-    const x = art.querySelector(sel);
-    const sv = x?.querySelector(':scope > svg') ?? null;
-    return sv ? sv.outerHTML.replace(/<svg([^>]*)>/, `<svg$1>${defs}`) : '';
-  };
-  const shadowSvg = [...art.children].find((x) => x.tagName.toLowerCase() === 'svg' && x.querySelector('.ck-shadow'))?.outerHTML ?? '';
-  const boxSvg = [...art.children].filter((x) => x.tagName.toLowerCase() === 'svg' && !x.querySelector('.ck-shadow'))[0]?.outerHTML ?? '';
-  const key = `chest|${tier}|${Math.round(AW * SC)}|${P.core}|${(art.innerHTML.match(/fill="#[0-9a-f]{6}"/g) ?? []).slice(0, 3).join()}`;
-  const ap = (name: string, svg: string) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, SC)) : 0);
-  const [pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura] = [
-    ap('shadow', shadowSvg), ap('box', boxSvg), ap('lid', layerSvg('.ck-lid')), ap('lock', layerSvg('.ck-lock')),
-    ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura')),
-  ];
-  const crackSvg = (d: string, w: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76"><path d="${d}" fill="none" stroke="${core}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const pCracks = CRACKS.map((d, i) => want(`${key}|crack${i}`, () => svgPicture(crackSvg(d, 1.3), AW, AH, SC)));
-  const pSeam = want(`${key}|seam`, () => svgPicture(crackSvg('M10 38.2H70', 2), AW, AH, SC));
+  const { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam } = artPics(tier, AW, AH, SC, core);
   const GL = 0.075 * AW;
   const pGlint = want(`glint|${Math.round(GL * SC)}`, () => svgPicture('<svg viewBox="-3 -3 6 6"><path fill="#fff" d="M0 -3L.8 -.8L3 0L.8 .8L0 3L-.8 .8L-3 0L-.8 -.8Z"/></svg>', GL, GL, SC));
   const coinW = BW * 0.1, coinH = coinW * 1.1;

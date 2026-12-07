@@ -713,6 +713,9 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
     playing = true;
     try {
       haptic(10);
+      // It opens on the tap itself (owner 2026-12-07: it waited before opening): lid up at once, the Light after.
+      if (from.classList.contains('ready')) from.classList.replace('ready', 'open');
+      from.animate([{ scale: '.9 .86' }, { scale: '1.25 .8', offset: 0.3 }, { scale: '.9 1.15', offset: 0.65 }, { scale: '1' }], { duration: 420, easing: 'ease-out' });
       void import('./sfx').then((m) => { m.sfx.open(0, 0); setTimeout(() => m.sfx.pop(0), 120); });
       const r = from.getBoundingClientRect();
       const tickEl = h('span', { class: 'goal-tick', 'aria-hidden': 'true', style: `left:${r.left + r.width / 2}px;top:${r.top}px` }, `+${n} ✦`);
@@ -720,7 +723,6 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
       setTimeout(() => tickEl.remove(), 1300);
       const c = await import('./celebrate');
       c.flyLight(from, 0);
-      from.animate([{ scale: '1' }, { scale: '1.25 .8' }, { scale: '.9 1.15' }, { scale: '1' }], { duration: 420, easing: 'ease-out' });
       // The list keeps its order until the Light has flown, so nothing moves under the tick.
       await new Promise((r) => setTimeout(r, 950));
       claimGoal(id, n);
