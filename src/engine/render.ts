@@ -1,7 +1,7 @@
 // The one pure render function: draws the frame at time t. Used by the live preview and the
 // exporter alike, so preview = export. All coordinates are in logical 1080×1920 units; the caller
 // sets the canvas transform for the output size.
-import { bloom, bokeh, caustics, leak, mist, motes, rain, ripple, snow } from './touches';
+import { bloom, bokeh, caustics, leak, mist, motes, rain, ripple, snow, touchLevel, type Touch } from './touches';
 import { gpuFinish, type Finish, type FinishLayer } from './gpu';
 import { put, roundK, sprite } from './textCache';
 import type { BackgroundMedia } from './backgrounds';
@@ -449,8 +449,8 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     if (a) soften(ctx, Math.min(smooth(clamp01((t - a.start) / 0.8)), smooth(clamp01((a.end - t) / 0.8))));
   } else drawScenes(ctx, t, spans, project.transition, media, project.clips);
   if (posed) ctx.restore();
-  const tch = project.touches ?? [];
-  const has = (x: string) => tch.includes(x as never);
+  const lvl = (x: Touch) => touchLevel(project.touches, project.touchSpans, x, t);
+  const has = (x: Touch) => lvl(x) > 0.002;
   const am = project.amounts;
   // The finishing layers in their order. Runs of them that the graphics chip can do are gathered and
   // drawn in one shader pass (gpuFinish); the rest, and every layer without WebGL2, in Canvas 2D.
@@ -465,7 +465,7 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   const between = (['leak', 'bokeh', 'mist', 'rain'] as const).filter(has);
   if (between.length) {
     fin.flush();
-    for (const x of between) ({ leak, bokeh, mist, rain })[x](ctx, t);
+    for (const x of between) ({ leak, bokeh, mist, rain })[x](ctx, t, lvl(x));
   }
   if (project.vignette) fin.vignette(am?.vignette);
   if (project.grain) fin.grain(am?.grain);
@@ -473,8 +473,8 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   // Small lights in front of the background, behind the text.
   if (has('motes') || has('snow')) {
     fin.flush();
-    if (has('motes')) motes(ctx, t);
-    if (has('snow')) snow(ctx, t);
+    if (has('motes')) motes(ctx, t, lvl('motes'));
+    if (has('snow')) snow(ctx, t, lvl('snow'));
   }
   // Open from black, settle back into it; the text and the reference are drawn after, unchanged.
   if (cine) fin.dark(shade(t, tl.duration));
@@ -651,7 +651,7 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   }
 
   // Water light passes over everything, adding light only (it never moves the text).
-  if (has('caustics')) caustics(ctx, t);
+  if (has('caustics')) caustics(ctx, t, lvl('caustics'));
 
   // The ending's lines (after the last word); the surah name + reference stay (rule 2), except under a
   // segmented reel's title, which names its surahs itself.

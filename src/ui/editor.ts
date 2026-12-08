@@ -31,7 +31,7 @@ import { IDENTITY, keyIndex, addKey, removeKey, placed, type Layer, type Pose } 
 import { loadOverlayMedia, MAX_OVERLAYS, MIN_OVERLAY, overlayId, prepareOverlays, TEXT_MAX, type Overlay } from '../engine/overlays';
 import { loadLogo } from '../data/logos';
 import { markPanel, saveMark, savedMark } from './markPanel';
-import { bloom, bokeh, caustics, leak, MAX_TOUCHES, mist, motes, rain, ripple, snow, TOUCHES, type Touch } from '../engine/touches';
+import { bloom, bokeh, caustics, leak, MAX_TOUCHES, MIN_SPAN, mist, motes, rain, ripple, snow, TOUCHES, type Touch } from '../engine/touches';
 import { markKeyAt, markPlaced } from '../engine/mark';
 import { attachTouch, drawGuides, drawSelection, type TouchLayer } from './studioTouch';
 import { breathOf, knownBreath, OPEN } from '../engine/cinema';
@@ -1065,7 +1065,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     const toggle = (x: Touch) => {
       if (exporting) return;
       const cur = list();
-      if (cur.includes(x)) project.touches = cur.filter((y) => y !== x);
+      if (cur.includes(x)) { project.touches = cur.filter((y) => y !== x); dropSpan(x); }
       else if (cur.length >= MAX_TOUCHES) return toast(ui('ed.touches-max', { n: MAX_TOUCHES }));
       else project.touches = [...cur, x];
       changed();
@@ -1375,7 +1375,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const appliedPanel = (): Node[] => {
     const items: { label: string; off: () => void }[] = [];
     if (project.cinema) items.push({ label: ui('ed.cinema'), off: () => setCinema(false) });
-    for (const x of project.touches) items.push({ label: ui(`touch.${x}` as 'touch.ripple'), off: () => { project.touches = project.touches.filter((y) => y !== x); } });
+    for (const x of project.touches) items.push({ label: ui(`touch.${x}` as 'touch.ripple'), off: () => { project.touches = project.touches.filter((y) => y !== x); dropSpan(x); } });
     if (project.grain) items.push({ label: ui('ed.grain'), off: () => { project.grain = false; } });
     if (project.vignette) items.push({ label: ui('ed.vignette'), off: () => { project.vignette = false; } });
     if (project.grade !== 'none') items.push({ label: `${ui('ed.grade')} · ${tOr(`grade.${project.grade}`, GRADES[project.grade].label)}`, off: () => { project.grade = 'none'; } });
@@ -1665,6 +1665,29 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   /** A label the interface font can draw: the letters of the words (the Quran's marks and the ayah number
    *  glyph left out; only a label on the timeline, the reel itself draws the text untouched, rule 1). */
   const plainLabel = (x: string) => x.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\uE000-\uF8FF\u06F0-\u06F9\u0660-\u0669]/g, '').replace(/\s+/g, ' ').trim();
+  function dropSpan(x: Touch) {
+    if (!project.touchSpans?.[x]) return;
+    delete project.touchSpans[x];
+    if (!Object.keys(project.touchSpans).length) project.touchSpans = undefined;
+  }
+  /** An effect's time; covering the whole reel = no span of its own. */
+  function setSpan(x: Touch, a: number, b: number) {
+    const d = tl?.duration ?? b;
+    a = Math.max(0, a); b = Math.min(d, Math.max(a + MIN_SPAN, b));
+    if (a < 0.05 && b > d - 0.05) return dropSpan(x);
+    project.touchSpans = { ...project.touchSpans, [x]: [Math.round(a * 1000) / 1000, Math.round(b * 1000) / 1000] };
+  }
+  function effectOptions(x: Touch): Opt[] {
+    const sp = () => project.touchSpans?.[x];
+    return [
+      { id: 'fx-here', icon: 'split', label: ui('efx.from-here'), disabled: () => !tl || t > (sp()?.[1] ?? tl.duration) - MIN_SPAN,
+        action: () => { setSpan(x, t, sp()?.[1] ?? tl!.duration); changed(); } },
+      { id: 'fx-until', icon: 'split', label: ui('efx.until-here'), disabled: () => !tl || t < (sp()?.[0] ?? 0) + MIN_SPAN,
+        action: () => { setSpan(x, sp()?.[0] ?? 0, t); changed(); } },
+      { id: 'fx-whole', icon: 'full', label: ui('efx.whole'), disabled: () => !sp(), action: () => { dropSpan(x); changed(); } },
+      { id: 'fx-delete', icon: 'trash', label: ui('ed.delete'), action: () => { project.touches = project.touches.filter((y) => y !== x); dropSpan(x); select(null); changed(); } },
+    ];
+  }
   const ovThumb = (id: string) => { const b = backgroundById(id); return 'thumb' in b ? b.thumb : undefined; };
   function lanes(): Lane[] {
     if (!tl) return [];
@@ -1680,6 +1703,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       if (r) r.push(it); else rows.push([it]);
     }
     for (const r of rows) out.push({ id: 'ov', items: r });
+    // Effects as blocks (CapCut's effect track): one row each, the whole reel unless trimmed.
+    for (const x of project.touches ?? []) {
+      const sp = project.touchSpans?.[x] ?? [0, tl.duration];
+      out.push({ id: 'fx', items: [{ id: x, from: sp[0], to: Math.min(sp[1], tl.duration), label: ui(`touch.${x}` as 'touch.ripple'), color: '#5b4a9e' }] });
+    }
     return out;
   }
   let moveHinted = false; // the how-to toast, once per visit
@@ -1748,7 +1776,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
 
   // --- block actions (when a block is selected in the timeline) ---
   function selectionOptions(sel: NonNullable<Selection>): Opt[] {
-    if (sel.kind === 'item') return sel.lane === 'ov' ? overlayOptions(sel.id) : TOOLS.find((x) => x.id === 'text')!.options;
+    if (sel.kind === 'item') return sel.lane === 'ov' ? overlayOptions(sel.id) : sel.lane === 'fx' ? effectOptions(sel.id as Touch) : TOOLS.find((x) => x.id === 'text')!.options;
     const i = sel.index;
     if (sel.kind === 'scene') {
       const count = tl?.scenes.length ?? 1;
@@ -1798,7 +1826,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       translation: () => { project.showTranslation = D.showTranslation; project.translationMode = D.translationMode; project.enFont = D.enFont; if (project.motion) delete project.motion.en; },
       layout: () => { project.sceneMode = D.sceneMode; project.sceneSnap = D.sceneSnap; setSlowmo(1); if (project.motion) delete project.motion.bg; },
       transition: () => { project.transition = D.transition; },
-      touches: () => { project.touches = []; project.grain = false; project.vignette = false; amt('grain'); amt('vignette'); setCinema(false); },
+      touches: () => { project.touches = []; project.touchSpans = undefined; project.grain = false; project.vignette = false; amt('grain'); amt('vignette'); setCinema(false); },
       grade: () => { project.grade = 'none'; amt('grade'); },
       darken: () => { project.scrim = D.scrim; amt('dark'); },
       format: () => setFormat('9:16'),
@@ -1879,7 +1907,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     } else if (selection) {
       const ov = selection.kind === 'item' && selection.lane === 'ov' ? overlayById(selection.id) : null;
       if (ov) shownOnKey = keyIndex(ov.track, t) >= 0;
-      const label = selection.kind === 'scene' ? ui('ed.scene') : selection.kind === 'audio' ? ui('ed.audio') : ov ? ui(ov.kind === 'text' ? 'ov.text' : 'ov.overlay') : ui('ed.text');
+      const label = selection.kind === 'scene' ? ui('ed.scene') : selection.kind === 'audio' ? ui('ed.audio') : ov ? ui(ov.kind === 'text' ? 'ov.text' : 'ov.overlay')
+        : selection.kind === 'item' && selection.lane === 'fx' ? ui(`touch.${selection.id}` as 'touch.ripple') : ui('ed.text');
       bar.replaceChildren(back(label, () => select(null)),
         ...selectionOptions(selection).map((o) => barButton(o, () => runOption(o))));
     } else if (tool) {
@@ -1946,6 +1975,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       : option?.id === 'watermark' ? project.mark?.anim?.keys.map((k) => k.t) ?? [] : []),
     lanes: () => lanes(),
     setItem: (lane, id, a, b) => {
+      if (lane === 'fx' && !exporting && tl) { setSpan(id as Touch, a, b); changed(); return; }
       const o = lane === 'ov' && !exporting ? overlayById(id) : null;
       if (!o) return;
       if (Math.abs((b - a) - (o.to - o.from)) < 1e-3) shiftKeys(o, a - o.from); // moved whole: its keyframes go with it

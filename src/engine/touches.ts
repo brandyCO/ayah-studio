@@ -10,6 +10,30 @@ import { gpuCaustics, gpuRipple } from './gpu';
 export type Touch = 'ripple' | 'caustics' | 'motes' | 'bokeh' | 'bloom' | 'leak' | 'mist' | 'rain' | 'snow';
 export const TOUCHES: Touch[] = ['ripple', 'caustics', 'motes', 'bokeh', 'bloom', 'leak', 'mist', 'rain', 'snow'];
 export const MAX_TOUCHES = 4;
+/** A touch's time on the reel (CapCut's effect blocks): absent = the whole reel. */
+export type TouchSpans = Partial<Record<Touch, [number, number]>>;
+export const MIN_SPAN = 0.5;
+const FADE = 0.6; // seconds: a touch with its own span comes and goes softly
+/** How much of a touch shows at t: 0 off, 1 full, softly in and out at the ends of its own span. */
+export function touchLevel(touches: Touch[] | undefined, spans: TouchSpans | undefined, x: Touch, t: number): number {
+  if (!touches?.includes(x)) return 0;
+  const s = spans?.[x];
+  if (!s) return 1;
+  if (t < s[0] || t > s[1]) return 0;
+  const f = Math.min(FADE, (s[1] - s[0]) / 2);
+  return Math.max(0, Math.min(1, (t - s[0]) / f, (s[1] - t) / f));
+}
+export function validSpans(v: unknown): TouchSpans | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const out: TouchSpans = {};
+  for (const [k, x] of Object.entries(v as object)) {
+    if (!TOUCHES.includes(k as Touch) || !Array.isArray(x) || x.length !== 2) continue;
+    const [a, b] = x as unknown[];
+    if (typeof a !== 'number' || typeof b !== 'number' || !Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b - a < MIN_SPAN - 1e-6) continue;
+    out[k as Touch] = [Math.min(a, 3600), Math.min(b, 3600)];
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 export const validTouches = (v: unknown): Touch[] | null =>
   Array.isArray(v) && v.every((x) => TOUCHES.includes(x as Touch)) ? [...new Set(v as Touch[])].slice(0, MAX_TOUCHES) : null;
 
@@ -185,7 +209,7 @@ export function bloom(ctx: CanvasRenderingContext2D) {
 }
 
 /** Large soft out-of-focus lights drifting slowly upwards. */
-export function bokeh(ctx: CanvasRenderingContext2D, t: number) {
+export function bokeh(ctx: CanvasRenderingContext2D, t: number, k = 1) {
   const img = disc();
   const tints = ['255,214,150', '255,240,215', '190,225,255'];
   ctx.save();
@@ -194,7 +218,7 @@ export function bokeh(ctx: CanvasRenderingContext2D, t: number) {
     const size = 60 + r * 150;
     const py = wrap(y * (H + 400) - t * (6 + sp * 10), H + 400) - 200;
     const px = x * W + Math.sin(t * 0.2 + ph * 6) * 30;
-    ctx.globalAlpha = 0.16 + 0.12 * Math.sin(t * 0.5 + ph * 6.3) ** 2;
+    ctx.globalAlpha = (0.16 + 0.12 * Math.sin(t * 0.5 + ph * 6.3) ** 2) * k;
     ctx.drawImage(tinted(img, tints[Math.floor(tint * tints.length) % tints.length]), px - size / 2, py - size / 2, size, size);
   }
   ctx.restore();
@@ -216,7 +240,7 @@ function tinted(src: HTMLCanvasElement, rgb: string) {
 }
 
 /** A warm light leak drifting slowly along one side. */
-export function leak(ctx: CanvasRenderingContext2D, t: number) {
+export function leak(ctx: CanvasRenderingContext2D, t: number, k = 1) {
   const x = W * (0.5 + 0.55 * Math.sin(t * 0.13));
   const y = H * (0.25 + 0.2 * Math.sin(t * 0.09 + 1));
   const r = W * 0.9;
@@ -225,6 +249,7 @@ export function leak(ctx: CanvasRenderingContext2D, t: number) {
   g.addColorStop(0.4, 'rgba(255,120,80,0.14)');
   g.addColorStop(1, 'rgba(255,120,80,0)');
   ctx.save();
+  ctx.globalAlpha = k;
   ctx.globalCompositeOperation = 'screen';
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
@@ -232,8 +257,9 @@ export function leak(ctx: CanvasRenderingContext2D, t: number) {
 }
 
 /** Soft mist rolling slowly across the lower part of the frame. */
-export function mist(ctx: CanvasRenderingContext2D, t: number) {
+export function mist(ctx: CanvasRenderingContext2D, t: number, k = 1) {
   ctx.save();
+  ctx.globalAlpha = k;
   ctx.globalCompositeOperation = 'screen';
   for (const [x, y, r, sp] of particles('mist', 7, 23, 4)) {
     const cx = wrap(x * (W + 1200) + t * (12 + sp * 14), W + 1200) - 600;
@@ -249,7 +275,7 @@ export function mist(ctx: CanvasRenderingContext2D, t: number) {
 }
 
 /** Fine, soft rain falling slightly slanted. */
-export function rain(ctx: CanvasRenderingContext2D, t: number) {
+export function rain(ctx: CanvasRenderingContext2D, t: number, k = 1) {
   ctx.save();
   ctx.strokeStyle = 'rgba(220,232,245,1)';
   ctx.lineCap = 'round';
@@ -258,7 +284,7 @@ export function rain(ctx: CanvasRenderingContext2D, t: number) {
     const L = 40 + len * 70;
     const py = wrap(y * (H + 200) + t * v, H + 200) - 100;
     const px = wrap(x * (W + 100) + py * 0.12, W + 100) - 50;
-    ctx.globalAlpha = 0.07 + a * 0.12;
+    ctx.globalAlpha = (0.07 + a * 0.12) * k;
     ctx.lineWidth = 1.5 + a * 1.5;
     ctx.beginPath();
     ctx.moveTo(px, py);
@@ -269,7 +295,7 @@ export function rain(ctx: CanvasRenderingContext2D, t: number) {
 }
 
 /** Small glowing specks drifting and twinkling (like dust in a sunbeam). */
-export function motes(ctx: CanvasRenderingContext2D, t: number) {
+export function motes(ctx: CanvasRenderingContext2D, t: number, k = 1) {
   const img = tinted(dot(), '255,236,200');
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -277,14 +303,14 @@ export function motes(ctx: CanvasRenderingContext2D, t: number) {
     const size = 10 + r * 26;
     const px = wrap(x * W + Math.sin(t * 0.3 + ph * 9) * 40 + t * (4 + sp * 6), W);
     const py = wrap(y * H - t * (8 + sp * 14), H);
-    ctx.globalAlpha = (0.25 + 0.45 * Math.sin(t * (0.6 + sp) + ph * 6.3) ** 2) * (0.5 + r * 0.5);
+    ctx.globalAlpha = (0.25 + 0.45 * Math.sin(t * (0.6 + sp) + ph * 6.3) ** 2) * (0.5 + r * 0.5) * k;
     ctx.drawImage(img, px - size / 2, py - size / 2, size, size);
   }
   ctx.restore();
 }
 
 /** Gentle snow, swaying as it falls. */
-export function snow(ctx: CanvasRenderingContext2D, t: number) {
+export function snow(ctx: CanvasRenderingContext2D, t: number, k = 1) {
   const img = dot();
   ctx.save();
   for (const [x, y, r, sp, ph] of particles('snow', 110, 71, 5)) {
@@ -292,7 +318,7 @@ export function snow(ctx: CanvasRenderingContext2D, t: number) {
     const v = 30 + sp * 50 + r * 30;
     const py = wrap(y * (H + 60) + t * v, H + 60) - 30;
     const px = wrap(x * W + Math.sin(t * (0.4 + sp * 0.5) + ph * 6.3) * 35, W);
-    ctx.globalAlpha = 0.45 + r * 0.45;
+    ctx.globalAlpha = (0.45 + r * 0.45) * k;
     ctx.drawImage(img, px - size / 2, py - size / 2, size, size);
   }
   ctx.restore();

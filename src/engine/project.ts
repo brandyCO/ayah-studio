@@ -1,7 +1,7 @@
 // Project state: plain, serializable JSON. Everything the renderer needs besides decoded media.
 import { validEcho, type Echo } from '../data/audio';
 import { validAmbience, type Ambience } from '../data/ambience';
-import { validTouches, type Touch } from './touches';
+import { validSpans, validTouches, type Touch, type TouchSpans } from './touches';
 import { TEXT_EFFECTS, type TextEffect } from './effects';
 import { clampArSize, isFormat, type EnFont, type Format, type FrameStyle, type TextSize, type TitlePos, type TitleSize } from './layout';
 import { validTranslation } from '../data/translations';
@@ -96,6 +96,8 @@ export interface Project {
   vignette: boolean;
   /** Calm finishing touches (water, light, weather; src/engine/touches.ts), at most MAX_TOUCHES. */
   touches: Touch[];
+  /** When each touch shows (Effects as blocks on the timeline); a touch without one covers the whole reel. */
+  touchSpans?: TouchSpans;
   /** Echo on the reciter's voice (src/data/audio.ts addEcho), or none. */
   echo?: Echo;
   /** A nature sound quietly under the recitation (src/data/ambience.ts; rule 3, never music), or none. */
@@ -376,6 +378,7 @@ export function restoreProject(p: Project, saved: unknown, validBackground: (id:
   if (mk) p.mark = mk;
   p.motion = validMotion(d.motion);
   p.overlays = validOverlays(d.overlays);
+  p.touchSpans = validSpans(d.touchSpans);
   if (typeof d.tail === 'number' && Number.isFinite(d.tail) && d.tail > 0) p.tail = Math.min(TAIL_MAX, Math.round(d.tail * 10) / 10);
   else delete p.tail;
   if (typeof d.lead === 'number' && Number.isFinite(d.lead) && d.lead > 0) p.lead = Math.min(TAIL_MAX, Math.round(d.lead * 1000) / 1000);
