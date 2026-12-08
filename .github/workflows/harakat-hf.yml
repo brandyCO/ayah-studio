@@ -46,8 +46,8 @@ jobs:
           for f in ['Dockerfile', 'vocab.json', 'thresholds.json', 'harakat.py', 'follow.py', 'server.py']:
               shutil.copy(os.path.join('server/harakat', f), d)
           with open(os.path.join(d, 'README.md'), 'w') as f:
-              f.write('---\ntitle: Ayah Studio harakat check\nsdk: docker\napp_port: 8080\npinned: false\n---\n\n'
-                      'The harakat check for Ayah Studio (source: github.com/brandyCO/ayah-studio, server/harakat). '
+              f.write('---\ntitle: Monaya harakat check\nsdk: docker\napp_port: 8080\npinned: false\n---\n\n'
+                      'The harakat check for Monaya (source: github.com/brandyCO/ayah-studio, server/harakat). '
                       'Signed-in app users only; audio is checked in memory and never stored.\n')
           api.upload_folder(folder_path=d, repo_id=repo, repo_type='space', commit_message='Deploy from GitHub')
           host = 'https://' + re.sub(r'[^a-z0-9]+', '-', repo.lower().replace('/', '-')) + '.hf.space'

@@ -229,7 +229,7 @@ jobs:
           want=$(cat files/site/version.json)
           for i in 1 2 3 4 5 6; do got=$(curl -sf "$site/version.json" || true); [ "$got" = "$want" ] && break; sleep 10; done
           test "$got" = "$want" || { echo "::error::$site serves $got, this build is $want"; exit 1; }
-          curl -sf "$site/" | grep -q '<title>Ayah Studio</title>' || { echo "::error::$site/ is not the app"; exit 1; }
+          curl -sf "$site/" | grep -q '<title>Monaya</title>' || { echo "::error::$site/ is not the app"; exit 1; }
           # Cloudflare answers /privacy.html with a redirect to /privacy (html_handling auto-trailing-slash), so follow it.
           curl -sfL "$site/privacy.html" | grep -q 'id="delete"' || { echo "::error::$site/privacy.html missing"; exit 1; }
           curl -sf "$site/sw.js" > /dev/null || { echo "::error::$site/sw.js missing"; exit 1; }

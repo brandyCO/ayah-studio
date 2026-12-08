@@ -255,7 +255,7 @@ SPLASH_BG = (0x5b, 0x3f, 0xbf)   # values/ic_launcher_background.xml splash_back
 
 def splash():
     """Android 8 and older show a still launch picture until the first screen (9+ play res/raw/opening.webp): the opening's
-    last frame — the character after his salam, "ayah studio" under him — with its violet made clear, fitted inside the
+    last frame — the character after his salam, "monaya" under him — with its violet made clear, fitted inside the
     2/3 circle of the 288 dp splash icon. Writes drawable-{density}/splash_icon.webp and the two splash_anim drawables."""
     src = Image.open(RES / 'raw' / 'opening.webp')
     src.seek(src.n_frames - 1)
