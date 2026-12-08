@@ -53,6 +53,8 @@ export interface N {
   /** A pad written on with a finger (its id; lessonParts.ts `tracePad`): each stroke is drawn in ink (`c`, `z` thick) and
    *  sent back as `trace` ({sid, tr, pts: x, y, … 0–1 of the pad}). The ink stays until a tree brings a pad with another id. */
   tr?: string;
+  /** the tap's action gives its own feel (an answer's confirm / reject): no tap tick, so one tap is felt once */
+  hx?: boolean;
 }
 /** The benches' stand-in keeps each pad's strokes here (the phones keep their own). */
 export const mockInk = new Map<string, number[][]>();

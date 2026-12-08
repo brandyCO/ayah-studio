@@ -299,7 +299,7 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
         const found = d.found.includes(p), sel = d.pickM?.side === side && d.pickM.k === p, bad = d.flash?.[side === 'l' ? 0 : 1] === p;
         const o = S.opt(sel ? ' sel' : bad ? ' wrong' : '');
         const label = side === 'l' ? c.words[a - 1][i] : c.meaningOf(a, i).trim();
-        return colN({ ...o.b, minH: 62, jc: 'c', al: 'c', op: found ? 0.35 : undefined, tap: found ? undefined : tp.on(() => d.pair(side, p)), label, k: `m${d.n}:${side}${p}` },
+        return colN({ ...o.b, minH: 62, jc: 'c', al: 'c', op: found ? 0.35 : undefined, tap: found ? undefined : tp.on(() => d.pair(side, p)), hx: !!d.pickM && d.pickM.side !== side, label, k: `m${d.n}:${side}${p}` }, // (the second of a pair is felt as right / wrong)
           side === 'l' ? arText(label, true, o.t.z!, o.t.c ?? L.text) : tx(label, 16, o.t.c ?? L.text, { ta: 'c', lh: 21 }));
       };
       body.push(q('learn.qMatch'), row({ gap: 10, al: 's' },
@@ -359,7 +359,7 @@ export function mountLessonKit(root: HTMLElement, m: LessonModel): LessonKit {
     else {
       // Duolingo's Check: grey until an answer is picked, then green
       const ok = d.ready;
-      dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: L.bg }, ok ? prim(S, lt('learn.check'), tp.on(() => d.check()), GREEN, GREEN_E) : prim(S, lt('learn.check'), undefined, alpha(L.text, 0.12), alpha(L.text, 0.12)));
+      dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: L.bg }, ok ? { ...prim(S, lt('learn.check'), tp.on(() => d.check()), GREEN, GREEN_E), hx: true } : prim(S, lt('learn.check'), undefined, alpha(L.text, 0.12), alpha(L.text, 0.12)));
     }
     return { body, dock };
   }

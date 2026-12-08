@@ -46,7 +46,7 @@ public final class NativeUi {
 
     /** A node of the tree (nativeUi.ts `N`). */
     static final class N {
-        char t; String k; char d = 'c'; float gap; float[] p = new float[4]; char al, jc, self; Float w, h, pw; float minH, grow, dx; boolean fit, wrap, hs;
+        char t; String k; char d = 'c'; float gap; float[] p = new float[4]; char al, jc, self; Float w, h, pw; float minH, grow, dx; boolean fit, wrap, hs, hx;
         /** a column at most this tall whose children scroll inside it (0: none) */
         float vs;
         Boolean rtl;
@@ -59,7 +59,7 @@ public final class NativeUi {
         String lv; String[] lvi; StageLiving living; Map<Integer, Bitmap> lvImgs;
         StaticLayout text; boolean textRtl;
         N copy() {
-            N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.vs = vs; n.rtl = rtl;
+            N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.hx = hx; n.vs = vs; n.rtl = rtl;
             n.abs = abs; n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC; n.shY = shY; n.shB = shB; n.shC = shC; n.hasSh = hasSh; n.hasBg = hasBg; n.hasG = hasG; n.hasBd = hasBd; n.hasEdge = hasEdge;
             n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.living = living; n.lvImgs = lvImgs; n.tr = tr;
             return n;
@@ -86,7 +86,7 @@ public final class NativeUi {
         JSONArray p = o.optJSONArray("p"); if (p != null) for (int i = 0; i < 4; i++) n.p[i] = (float) p.optDouble(i, 0);
         n.al = ch(o, "al", '\0'); n.jc = ch(o, "jc", 's'); n.self = ch(o, "self", '\0');
         n.w = opt(o, "w"); n.h = opt(o, "h"); n.pw = opt(o, "pw"); n.minH = (float) o.optDouble("minH", 0); n.grow = (float) o.optDouble("grow", 0);
-        n.fit = o.optBoolean("fit"); n.wrap = o.optBoolean("wrap"); n.hs = o.optBoolean("hs"); n.vs = (float) o.optDouble("vs", 0); n.dx = (float) o.optDouble("dx", 0);
+        n.fit = o.optBoolean("fit"); n.hx = o.optBoolean("hx"); n.wrap = o.optBoolean("wrap"); n.hs = o.optBoolean("hs"); n.vs = (float) o.optDouble("vs", 0); n.dx = (float) o.optDouble("dx", 0);
         if (o.has("rtl")) n.rtl = o.optBoolean("rtl");
         JSONArray a = o.optJSONArray("abs");
         if (a != null) { n.abs = new Float[4]; for (int i = 0; i < 4; i++) n.abs[i] = a.isNull(i) ? null : (float) a.optDouble(i); }
@@ -761,7 +761,7 @@ public final class NativeUi {
                     if (vt != null) { vt.recycle(); vt = null; }
                     if (pressed != null && !held && pressed.tap != null) {
                         final String t = pressed.tap;
-                        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                        if (!pressed.hx) Haptics.feel(this, "tap"); // (hx: the action gives its own feel, an answer's)
                         Box pb = find(root, box, pressed);
                         if (pb != null && !holdsActor(pressed) && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) && (pb.w < 0.92f * box.w || pb.h < 72)) { boing = pressed; boingT0 = AnimationUtils.currentAnimationTimeMillis(); }
                         postDelayed(() -> on.tap(t, false), 70); // the piece is seen rising again first

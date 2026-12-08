@@ -8,6 +8,8 @@
 // with sounds off (not with reduced motion). Each sound is a little different every time (pitch ±6 %), and
 // prizes landing in a row climb a scale. `rare()` is the long rising swell before a rare prize.
 
+import { feel } from '../haptics';
+
 const KEY = 'rewardSounds';
 export const soundsOn = (): boolean => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
 export const setSoundsOn = (on: boolean) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* storage blocked */ } };
@@ -43,7 +45,8 @@ const vary = () => 0.94 + Math.random() * 0.12;
 /** Steps of a pentatonic scale, as frequency ratios (prizes landing in a row climb it). */
 const SCALE = [1, 1.125, 1.25, 1.5, 1.6875, 2, 2.25, 2.5];
 
-/** Vibrates with a sound: waits for the audio to actually come out of the speaker first. */
+/** Vibrates with a sound: waits for the audio to actually come out of the speaker first. vibrate() is the phone's own
+ *  system haptics (src/haptics.ts), so each buzz is a short light feel the phone's settings decide on. */
 function buzz(p: number | number[]) {
   try {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches || !navigator.vibrate) return;
@@ -173,6 +176,7 @@ export const sfx = {
   },
   /** A right answer (Duolingo's "ding"): two quick bright rising taps of light and a soft knock, felt twice. Climbs with the run. */
   right(run = 1) {
+    feel('confirm'); // the phone's own "success" (felt with sounds off too)
     const c = ready(); if (!c) return;
     const t = c.currentTime, k = SCALE[Math.min(run, 4)] * vary() ** 0.3;
     thud(c, t, 0.28, 320 * k, 200 * k, 0.07);
@@ -182,6 +186,7 @@ export const sfx = {
   },
   /** A wrong answer: a soft low dip, never harsh. */
   wrong() {
+    feel('reject');
     const c = ready(); if (!c) return;
     const t = c.currentTime;
     thud(c, t, 0.32, 210, 120, 0.16);

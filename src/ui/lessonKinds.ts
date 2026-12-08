@@ -7,6 +7,7 @@
 //                   and the words missed are looked at once more before reciting.
 // Only the bundled text is used, split at its spaces (rule 1); wrong choices are other words of the
 // same surah, never altered words. The reference stays on screen (rule 2).
+import { feel } from '../haptics';
 import { markStrong, markWeak, weakWords } from '../data/weakWords';
 import { lt } from '../i18n/learn';
 import { h, haptic } from './dom';
@@ -582,11 +583,11 @@ export class DrillRun {
       const [a, i] = card.pairs[p];
       markStrong(this.c.s, a, i); void this.c.sayWord(a, i);
       if (this.found.length === card.pairs.length) { this.verdict(true); return; }
-      haptic(8);
+      feel('tap'); // a pair found (the tile itself gave no tick: hx)
     } else {
       const l = side === 'l' ? p : first.k, r = side === 'l' ? first.k : p;
       const [a, i] = card.pairs[l];
-      this.flash = [l, r]; haptic(30);
+      this.flash = [l, r]; feel('reject');
       markWeak(this.c.s, a, i); this.slip([a, i]);
       clearTimeout(this.flashT);
       this.flashT = window.setTimeout(() => { this.flash = null; this.changed(); }, 650);

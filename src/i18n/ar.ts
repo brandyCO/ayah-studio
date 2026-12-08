@@ -1201,6 +1201,8 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'set.easyOff': 'نص وأزرار كبيرة: متوقف',
   'set.harakatHelp': 'المساعدة في تحسين التحقق من الحركات',
   'set.soundsOff': 'الأصوات: متوقفة',
+  'set.hapticsOn': 'الاهتزاز: يعمل',
+  'set.hapticsOff': 'الاهتزاز: متوقف',
   'set.usageOn': 'إحصاءات استخدام مجهولة: تعمل',
   'set.usageOff': 'إحصاءات استخدام مجهولة: متوقفة',
   'set.usageHelp': 'عدد مرات فتح كل شاشة في اليوم، بلا أي معرّف أو حساب (انظر صفحة الخصوصية)',

@@ -16,7 +16,7 @@ final class UiN {
     var t: Character = "b", k: String?, d: Character = "c", gap: CGFloat = 0, p: [CGFloat] = [0, 0, 0, 0]
     var al: Character? = nil, jc: Character = "s", selfAl: Character? = nil
     var w: CGFloat?, h: CGFloat?, pw: CGFloat?, minH: CGFloat = 0, grow: CGFloat = 0, dx: CGFloat = 0
-    var fit = false, wrap = false, hs = false, rtl: Bool?
+    var fit = false, wrap = false, hs = false, hx = false, rtl: Bool?
     /// a column at most this tall whose children scroll inside it (0: none)
     var vs: CGFloat = 0
     var abs: [CGFloat?]?
@@ -36,7 +36,7 @@ final class UiN {
     func copy() -> UiN {
         let n = UiN()
         n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.selfAl = selfAl; n.w = w; n.h = h; n.pw = pw
-        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.vs = vs; n.rtl = rtl; n.abs = abs
+        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.hx = hx; n.vs = vs; n.rtl = rtl; n.abs = abs
         n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC
         n.shY = shY; n.shB = shB; n.shC = shC; n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold
         n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta
@@ -61,7 +61,7 @@ final class UiN {
         if let p = o["p"] as? [Any] { for i in 0..<min(4, p.count) { n.p[i] = num(p[i]) } }
         n.al = ch(o, "al"); n.jc = ch(o, "jc") ?? "s"; n.selfAl = ch(o, "self")
         n.w = fl(o, "w"); n.h = fl(o, "h"); n.pw = fl(o, "pw"); n.minH = fl(o, "minH") ?? 0; n.grow = fl(o, "grow") ?? 0
-        n.fit = (o["fit"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.hs = (o["hs"] as? Bool) ?? false; n.vs = fl(o, "vs") ?? 0; n.dx = fl(o, "dx") ?? 0
+        n.fit = (o["fit"] as? Bool) ?? false; n.hx = (o["hx"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.hs = (o["hs"] as? Bool) ?? false; n.vs = fl(o, "vs") ?? 0; n.dx = fl(o, "dx") ?? 0
         n.rtl = o["rtl"] as? Bool
         if let a = o["abs"] as? [Any] { n.abs = (0..<4).map { i -> CGFloat? in i < a.count && !(a[i] is NSNull) ? num(a[i]) : nil } }
         n.bg = col(o["bg"])
@@ -341,7 +341,6 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     private var laidW: CGFloat = -1, top: UiLayers?
     private var pressed: UiLayers?, start: CGPoint = .zero, held = false
     private var holdTimer: Timer?
-    private let tick = UIImpactFeedbackGenerator(style: .light)
 
     init(rtl: Bool, on: @escaping (String, Bool) -> Void) {
         self.rtl = rtl; self.on = on
@@ -787,7 +786,7 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         holdTimer?.invalidate()
         if let p = pressed, !held, let a = p.node.tap {
-            tick.impactOccurred()
+            if !p.node.hx { Haptics.feel("tap") } // (hx: the action gives its own feel, an answer's)
             // The web's press boing (press.ts): a button springs back from 0.94 past its size and settles.
             if !UIAccessibility.isReduceMotionEnabled, p.box.w < 0.92 * bounds.width || p.box.h < 72 {
                 let sp = CASpringAnimation(keyPath: "transform.scale")

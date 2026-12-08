@@ -723,6 +723,8 @@
   "set.easyOff": "Big text and buttons: off",
   "set.harakatHelp": "Help improve the harakat check",
   "set.soundsOff": "Sounds: off",
+  "set.hapticsOn": "Vibration: on",
+  "set.hapticsOff": "Vibration: off",
   "set.usageOn": "Anonymous usage counts: on",
   "set.usageOff": "Anonymous usage counts: off",
   "set.usageHelp": "Which screens are opened each day, counted without any id or account (see the privacy page)",
