@@ -27,12 +27,13 @@ import {
 } from '../engine/project';
 import { arrangeReel, audioSpans, breathJoins, trimLimits, voiceOnset, voiceStart, type ReelPlan } from '../engine/recitation';
 import { render, type RenderInfo } from '../engine/render';
-import { IDENTITY, keyIndex, addKey, removeKey, type Layer } from '../engine/motion';
+import { IDENTITY, keyIndex, addKey, removeKey, placed, poseAt, type Layer } from '../engine/motion';
+import { loadOverlayMedia, MAX_OVERLAYS, MIN_OVERLAY, overlayId, prepareOverlays, TEXT_MAX, type Overlay } from '../engine/overlays';
 import { loadLogo } from '../data/logos';
 import { markPanel, saveMark, savedMark } from './markPanel';
-import { bloom, bokeh, caustics, leak, MAX_TOUCHES, mist, motes, rain, ripple, snow, TOUCHES, type Touch } from '../engine/touches';
+import { bloom, bokeh, caustics, leak, MAX_TOUCHES, MIN_SPAN, mist, motes, rain, ripple, snow, TOUCHES, type Touch } from '../engine/touches';
 import { markKeyAt, markPlaced } from '../engine/mark';
-import { attachTouch, drawGuides, drawSelection } from './studioTouch';
+import { attachTouch, drawGuides, drawSelection, type TouchLayer } from './studioTouch';
 import { breathOf, knownBreath, OPEN } from '../engine/cinema';
 import { parseTajweed, TAJWEED_LEGEND, type AyahTajweed } from '../engine/tajweed';
 import { applyStyle, applyVibe, currentStyle, currentVibe, recommendVibe, STYLES, VIBES } from '../engine/styles';
@@ -59,7 +60,7 @@ import { createMediaPicker } from './mediaPicker';
 import { sampleButton } from './voiceSample';
 import { exportQuality, reelLook, reelReciter, setExportQuality, setReelLook, setReelReciter } from './prefs';
 import { loadReel, type Reel } from './reelSource';
-import { createSpine, type Selection } from './spine';
+import { createSpine, type Lane, type LaneItem, type Selection } from './spine';
 import { currentTranslation, setTranslation, translationInfo } from '../data/translations';
 import { errMsg, t as ui, tOr, uiRef } from '../i18n';
 import { translationList } from './translationPicker';
@@ -125,19 +126,23 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   } catch { /* private window */ }
   const tplReciter = template && RECITERS.find((r) => r.id === template!.reciter && covers(r, n));
   const project = newProject(n, from, to, tplReciter ? tplReciter.id : reciterFor(reelReciter(DEFAULT_RECITER), n).id);
-  applyLook(project, reelLook(), isBackground);
+  // Plain start (owner 2026-12-08): a new reel carries no effect the user did not pick. The last
+  // reel's look comes back only for "Make another like this" (reelKeepLook) or from a draft.
+  let keepLookPeek = false;
+  try { keepLookPeek = sessionStorage.getItem('reelKeepLook') === '1'; } catch { /* private window */ }
+  if (keepLookPeek) applyLook(project, reelLook(), isBackground);
   if (draft) restoreProject(project, draft.project, isBackground, (id) => RECITERS.some((r) => r.id === id && covers(r, n)));
   else try {
     project.mark = savedMark(); // the user's own watermark, as set up last time
     project.tightStart = localStorage.getItem('tightStart') !== '0';
-    project.cinema = localStorage.getItem('cinema') !== '0';
+    project.cinema = keepLookPeek && localStorage.getItem('cinema') === '1';
     project.tajweed = localStorage.getItem('tajweed') === '1';
     const fm = localStorage.getItem('format');
     if (isFormat(fm) && fm !== '9:16') project.format = fm;
     const az = Number(localStorage.getItem('arSize'));
     if (az) project.arSize = clampArSize(az);
     const sm = Number(localStorage.getItem('slowmo'));
-    project.slowmo = (SLOWMO as readonly number[]).includes(sm) ? sm : 1;
+    project.slowmo = keepLookPeek && (SLOWMO as readonly number[]).includes(sm) ? sm : 1;
   } catch { /* private window: on */ }
   // Autosave: a reel becomes a draft at its first edit and is saved after every edit.
   const draftKey = draft?.id ?? draftId ?? newDraftId();
@@ -188,6 +193,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   let picking: keyof TextColors | null = null; // eyedropper: the next tap on the preview takes a colour
   let colourKey: keyof TextColors = 'ar'; // Style → Colours: which text's colour the panel sets
   let layerSel: Layer | null = null; // moved / scaled by touch on the preview: its actions are in the bar
+  let ovVersion = 0; // bumped when an overlay's picture or video has been decoded
   const drawn: RenderInfo = { text: null, textPose: IDENTITY, bgPose: IDENTITY, fitText: (p) => p, fitBg: (p) => p }; // the preview's last frame
 
   // --- DOM: preview and control row ---
@@ -304,6 +310,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       void loadAudio();
     } else arrange();
     if (JSON.stringify(project.scenes) !== before.scenes) void loadScenes();
+    overlaysChanged();
     refreshUI();
     updateUndo();
     scheduleSave();
@@ -1058,7 +1065,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     const toggle = (x: Touch) => {
       if (exporting) return;
       const cur = list();
-      if (cur.includes(x)) project.touches = cur.filter((y) => y !== x);
+      if (cur.includes(x)) { project.touches = cur.filter((y) => y !== x); dropSpan(x); }
       else if (cur.length >= MAX_TOUCHES) return toast(ui('ed.touches-max', { n: MAX_TOUCHES }));
       else project.touches = [...cur, x];
       changed();
@@ -1272,8 +1279,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const onOff = (get: () => boolean, set: (v: boolean) => void, enabled?: (v: 'on' | 'off') => boolean) =>
     chips<'on' | 'off'>([{ value: 'off', label: ui('ed.off') }, { value: 'on', label: ui('qr.on') }], () => (get() ? 'on' : 'off'), (v) => set(v === 'on'), enabled);
   /** A 0–100 % slider for a fine amount; the preview follows while dragging. */
-  const amountSlider = (label: string, get: () => number, set: (v: number) => void): Node[] => {
-    const pct = (v: number) => `${Math.round(v * 100)} %`;
+  const amountSlider = (label: string, get: () => number, set: (v: number) => void, pct = (v: number) => `${Math.round(v * 100)} %`): Node[] => {
     const out = h('span', { class: 'clip-time' }, pct(get()));
     const el = h('input', { class: 'clip-slider', type: 'range', min: '0', max: '1', step: '0.01', value: String(get()), 'aria-label': label });
     const apply = (done: boolean) => { if (exporting) return; const v = Number(el.value); out.textContent = pct(v); set(v); dirty = true; if (done) changed(false); };
@@ -1339,6 +1345,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     ...sceneLayoutPanel(),
     row(ui('ed.snap'), onOff(() => project.sceneSnap, (v) => { project.sceneSnap = v; changed(); })),
     slowmoRow(),
+    row(ui('adj.motion'), onOff(() => project.kb !== false, (v) => { project.kb = v; const c = fitClips(); c.forEach((x) => { if (x) delete x.kb; }); })),
+    note(ui('adj.motion-note')),
     // Landscape footage: cropped to fill the frame, or shown whole over a soft copy of itself.
     row(ui('ed.frame'), chips<string>([{ value: 'fill', label: ui('ed.frame-fill') }, { value: 'whole', label: ui('ed.frame-whole') }],
       () => { const c = fitClips(); return project.scenes.length && project.scenes.every((_, k) => c[k]?.whole) ? 'whole' : 'fill'; },
@@ -1353,16 +1361,60 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   }
 
   /** Scenes → Adjust: how dark the background gets behind the text, and the colour grade with its strength. */
+  /** A −1 … +1 slider (0 in the middle); the preview follows while dragging. */
+  const signedSlider = (label: string, get: () => number, set: (v: number) => void): Node[] => {
+    const fmt = (v: number) => (Math.abs(v) < 0.005 ? '0' : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`);
+    const out = h('span', { class: 'clip-time' }, fmt(get()));
+    const el = h('input', { class: 'clip-slider', type: 'range', min: '-1', max: '1', step: '0.01', value: String(get()), 'aria-label': label });
+    const apply = (done: boolean) => { if (exporting) return; const v = Number(el.value); out.textContent = fmt(v); set(v); dirty = true; if (done) changed(false); };
+    el.addEventListener('input', () => apply(false));
+    el.addEventListener('change', () => apply(true));
+    el.addEventListener('dblclick', () => { el.value = '0'; apply(true); }); // double tap: back to 0
+    return [row(label, out), el];
+  };
+  const putAdjust = (k: 'c' | 's' | 'w', v: number) => {
+    const a = { ...project.adjust };
+    if (Math.abs(v) < 0.005) delete a[k]; else a[k] = Math.round(v * 100) / 100;
+    project.adjust = Object.keys(a).length ? a : undefined;
+  };
   const adjustPanel = (): Node[] => [
     ...amountSlider(ui('ed.darken'), () => project.amounts?.dark ?? darkOf(SCRIM_STRENGTH[project.scrim] ?? 1), (v) => setAmount('dark', v)),
     note(ui('ed.darken-note')),
-    section(ui('ed.grade')),
+    ...signedSlider(ui('adj.contrast'), () => project.adjust?.c ?? 0, (v) => putAdjust('c', v)),
+    ...signedSlider(ui('adj.saturation'), () => project.adjust?.s ?? 0, (v) => putAdjust('s', v)),
+    ...signedSlider(ui('adj.warmth'), () => project.adjust?.w ?? 0, (v) => putAdjust('w', v)),
+    note(ui('adj.note')),
+  ];
+  /** Filters: the colour grade with its strength, None first. */
+  const filterPanel = (): Node[] => [
     h('div', { class: 'tiles compact' }, ...(Object.keys(GRADES) as Grade[]).map((g) => tile({
       on: project.grade === g, label: tOr(`grade.${g}`, GRADES[g].label), art: h('span', { class: `mood-art grade-${g}` }),
       onclick: () => { project.grade = g; changed(); },
     }))),
     ...(project.grade !== 'none' ? amountSlider(ui('ed.grade-amount'), () => project.amounts?.grade ?? 1, (v) => setAmount('grade', v)) : []),
   ];
+  /** Effects → On this reel: everything applied beyond the plain reel, each with Off, and Remove all. */
+  const appliedPanel = (): Node[] => {
+    const items: { label: string; off: () => void }[] = [];
+    if (project.cinema) items.push({ label: ui('ed.cinema'), off: () => setCinema(false) });
+    for (const x of project.touches) items.push({ label: ui(`touch.${x}` as 'touch.ripple'), off: () => { project.touches = project.touches.filter((y) => y !== x); dropSpan(x); } });
+    if (project.grain) items.push({ label: ui('ed.grain'), off: () => { project.grain = false; } });
+    if (project.vignette) items.push({ label: ui('ed.vignette'), off: () => { project.vignette = false; } });
+    if (project.grade !== 'none') items.push({ label: `${ui('ed.grade')} · ${tOr(`grade.${project.grade}`, GRADES[project.grade].label)}`, off: () => { project.grade = 'none'; } });
+    if (project.textEffect !== 'still') items.push({ label: `${ui('ed.text-effect')} · ${tOr(`fx.${project.textEffect}`, TEXT_EFFECTS.find((e) => e.value === project.textEffect)!.label)}`, off: () => { project.textEffect = 'still'; } });
+    if (project.transition !== 'cut' && project.scenes.length > 1) items.push({ label: `${ui('ed.transition')} · ${tOr(`tr.${project.transition}`, project.transition)}`, off: () => { project.transition = 'cut'; } });
+    if (project.highlight) items.push({ label: ui('ed.highlight'), off: () => { project.highlight = false; } });
+    if (project.tajweed) items.push({ label: ui('ed.tajweed'), off: () => { project.tajweed = false; } });
+    if ((project.slowmo ?? 1) !== 1) items.push({ label: ui('ed.slowmo'), off: () => setSlowmo(1) });
+    if (project.echo) items.push({ label: ui('ed.echo'), off: () => { project.echo = undefined; arrange(); } });
+    if (project.ambience) items.push({ label: ui('ed.nature'), off: () => { project.ambience = undefined; arrange(); } });
+    const offAll = () => { if (exporting) return; for (const i of items) i.off(); rebuild(); changed(); refreshUI(); };
+    if (!items.length) return [note(ui('ed.applied-none'))];
+    return [
+      ...items.map((i) => row(i.label, h('button', { class: 'chip', onclick: () => { if (exporting) return; i.off(); rebuild(); changed(); refreshUI(); } }, ui('ed.off')))),
+      h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: offAll }, icon('reset', 16), ui('ed.applied-clear'))),
+    ];
+  };
 
   /** Audio → Echo: presets and four sliders; the reel's audio is remade when you let go. */
   let echoTimer = 0;
@@ -1427,10 +1479,21 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   };
 
   // --- tools (bottom bar) ---
-  // Five tools, CapCut-style, each with at most six options; what is touched most comes first.
+  // CapCut's main bar (owner 2026-12-08): Media, Text, Audio, Effects, Filters, Adjust, Format; one level of
+  // sub-tools each, the most used first. Looks are optional (Media → Looks) and never applied by themselves.
   const TOOLS: Tool[] = [
-    { id: 'styles', icon: 'sparkle', label: ui('ed.look'), options: [
+    { id: 'media', icon: 'scenes', label: ui('ed.media'), options: [
+      { id: 'add', icon: 'plus', label: ui('ed.add'), panel: () => bgPicker(null) },
+      { id: 'change', icon: 'replace', label: ui('ed.change'), panel: () => bgPicker(sceneAtPlayhead()) },
+      { id: 'overlay', icon: 'layers', label: ui('ov.overlay'), panel: () => ovPicker(null) },
+      { id: 'layout', icon: 'layout', label: ui('ed.arrange'), panel: arrangePanel },
+      { id: 'transition', icon: 'transition', label: ui('ed.transition'), panel: transitionPanel },
       { id: 'styles', icon: 'mood', label: ui('ed.looks'), panel: looksPanel },
+    ] },
+    { id: 'text', icon: 'text', label: ui('ed.text'), options: [
+      { id: 'add-text', icon: 'plus', label: ui('ov.add-text'), panel: () => ovTextPanel(null) },
+      { id: 'mode', icon: 'mode', label: ui('ed.text-mode'), panel: modePanel },
+      { id: 'text-effect', icon: 'effects', label: ui('ed.text-effect'), panel: effectPanel },
       { id: 'colours', icon: 'colours', label: ui('ed.colours'), panel: () => {
         const parts: [keyof TextColors, string, string][] = [['ar', ui('ed.ayah'), 'Ayah'], ['en', ui('ed.translation'), 'Translation'], ['title', ui('ed.surah-name'), 'Surah name']];
         const cur = parts.find((x) => x[0] === colourKey)!;
@@ -1440,10 +1503,6 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
           ...colourPanel(cur[0], cur[2])(),
         ];
       } },
-    ] },
-    { id: 'text', icon: 'text', label: ui('ed.text'), options: [
-      { id: 'mode', icon: 'mode', label: ui('ed.text-mode'), panel: modePanel },
-      { id: 'text-effect', icon: 'effects', label: ui('ed.text-effect'), panel: effectPanel },
       { id: 'highlight', icon: 'highlight', label: ui('ed.highlight'), panel: highlightPanel },
       { id: 'tajweed', icon: 'colours', label: ui('ed.tajweed'), panel: () => [tajweedRow(), tajweedLegend(), note(ui('ed.tajweed-note'))] },
       { id: 'size', icon: 'size', label: ui('ed.size-place'), panel: placePanel },
@@ -1463,15 +1522,17 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       { id: 'echo', icon: 'audio', label: ui('ed.sound'), panel: soundPanel },
       { id: 'reset', icon: 'reset', label: ui('ed.reset-audio'), disabled: () => !hasAudioEdits(), action: resetAudio },
     ] },
-    { id: 'scenes', icon: 'scenes', label: ui('ed.scenes'), options: [
-      { id: 'add', icon: 'plus', label: ui('ed.add'), panel: () => bgPicker(null) },
-      { id: 'change', icon: 'replace', label: ui('ed.change'), panel: () => bgPicker(sceneAtPlayhead()) },
-      { id: 'layout', icon: 'layout', label: ui('ed.arrange'), panel: arrangePanel },
-      { id: 'transition', icon: 'transition', label: ui('ed.transition'), panel: transitionPanel },
-      { id: 'adjust', icon: 'darken', label: ui('ed.adjust'), panel: adjustPanel },
-      { id: 'touches', icon: 'sparkle', label: ui('ed.touches'), panel: touchesPanel },
+    { id: 'effects', icon: 'sparkle', label: ui('ed.effects'), options: [
+      { id: 'applied', icon: 'effects', label: ui('ed.applied'), panel: appliedPanel },
+      { id: 'touches', icon: 'sparkle', label: ui('ed.add'), panel: touchesPanel },
     ] },
-    { id: 'layout', icon: 'layout', label: ui('ed.layout'), options: [
+    { id: 'filters', icon: 'colours', label: ui('ed.filters'), options: [
+      { id: 'grade', icon: 'colours', label: ui('ed.grade'), panel: filterPanel },
+    ] },
+    { id: 'adjust', icon: 'darken', label: ui('ed.adjust'), options: [
+      { id: 'darken', icon: 'darken', label: ui('ed.darken'), panel: adjustPanel },
+    ] },
+    { id: 'layout', icon: 'layout', label: ui('ed.format'), options: [
       { id: 'format', icon: 'full', label: ui('ed.format'), panel: formatRow },
       { id: 'title', icon: 'text', label: ui('ed.names'), panel: () => [
         row(ui('ed.place'), chips<TitlePos>([{ value: 'top', label: ui('ed.top') }, { value: 'below', label: ui('ed.below-the-ayah') }, { value: 'bottom', label: ui('ed.bottom') }],
@@ -1508,7 +1569,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     const setTrack = (next: typeof tr) => {
       const m = { ...project.motion, [l]: next };
       if (!next) delete m[l];
-      project.motion = m.text || m.bg ? m : undefined;
+      project.motion = Object.keys(m).length ? m : undefined;
       changed();
     };
     return [
@@ -1519,6 +1580,213 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     ];
   }
   let shownOnKey = false; // the keyframe button follows the playhead
+
+  // --- overlays (CapCut's Overlay / Text): the user's own pictures, videos and words on their own track ---
+  const overlayById = (id: string) => project.overlays?.find((o) => o.id === id) ?? null;
+  const selectedOverlay = () => (selection?.kind === 'item' && selection.lane === 'ov' ? overlayById(selection.id) : null);
+  function overlaysChanged() {
+    void loadOverlayMedia(project.overlays).then(() => { if (!alive) return; ovVersion++; dirty = true; spine.invalidate(); });
+  }
+  function shiftKeys(o: Overlay, d: number) {
+    if (o.track?.anim && d) o.track = { anim: true, keys: o.track.keys.map((k) => ({ ...k, t: Math.max(0, Math.round((k.t + d) * 1000) / 1000) })) };
+  }
+  /** A new overlay at the playhead (3 s, or to the reel's end), selected so it can be placed at once. */
+  function addOverlay(o: Omit<Overlay, 'id' | 'from' | 'to'>) {
+    if (!tl || exporting) return;
+    const list = project.overlays ?? [];
+    if (list.length >= MAX_OVERLAYS) { toast(ui('ov.full', { n: MAX_OVERLAYS })); return; }
+    const from = Math.min(t, Math.max(0, tl.duration - MIN_OVERLAY));
+    const ov: Overlay = { ...o, id: overlayId(), from, to: Math.min(tl.duration, from + 3) };
+    project.overlays = [...list, ov];
+    overlaysChanged();
+    select({ kind: 'item', lane: 'ov', id: ov.id });
+    changed();
+  }
+  function ovPicker(replace: Overlay | null): Node[] {
+    return picker.panel({
+      intro: ui(replace ? 'ov.replace-intro' : 'ov.pick-intro'),
+      current: replace?.media ?? null,
+      multiple: false,
+      pick: (id) => {
+        if (exporting || !alive) return;
+        if (!replace) return addOverlay({ kind: 'media', media: id });
+        replace.media = id; delete replace.in;
+        overlaysChanged(); changed();
+      },
+    });
+  }
+  /** The user's own words: one line, ≤ TEXT_MAX letters, drawn in the interface font (never the Quran's). */
+  function ovTextPanel(edit: Overlay | null): Node[] {
+    const input = h('input', { class: 'text-input', type: 'text', maxLength: TEXT_MAX, value: edit?.text ?? '', placeholder: ui('ov.text-ph'), 'aria-label': ui('ov.text') }) as HTMLInputElement;
+    const go = () => {
+      const v = input.value.replace(/\s+/g, ' ').trim().slice(0, TEXT_MAX);
+      if (!v || exporting) return;
+      if (edit) { edit.text = v; changed(); openOption(null); } else { option = null; addOverlay({ kind: 'text', text: v, box: true }); }
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    setTimeout(() => input.focus(), 60);
+    return [input, h('div', { class: 'chips' }, h('button', { class: 'chip on', onclick: go }, ui(edit ? 'common.done' : 'ov.add-text'))), note(ui('ov.text-note'))];
+  }
+  function overlayOptions(id: string): Opt[] {
+    const o = overlayById(id);
+    if (!o) return [];
+    const on = keyIndex(o.track, t) >= 0;
+    const ks = o.track?.anim ? o.track.keys.map((k) => k.t) : [];
+    const seek = (x: number | undefined) => { if (x === undefined) return; pause(); t = x; spine.reveal(x); dirty = true; refreshUI(); };
+    const list = () => project.overlays ?? [];
+    const remove = () => { project.overlays = list().filter((x) => x !== o); if (!project.overlays.length) project.overlays = undefined; overlaysChanged(); select(null); changed(); };
+    const opts: Opt[] = [];
+    if (o.kind === 'text') {
+      opts.push({ id: 'ov-edit', icon: 'text', label: ui('ov.edit'), panel: () => ovTextPanel(o) });
+      opts.push({ id: 'ov-style', icon: 'colours', label: ui('ed.colours'), panel: () => [
+        h('div', { class: 'swatches' }, ...COLOURS.map((c) => h('button', { class: `swatch${(o.color ?? '#ffffff').toLowerCase() === c.toLowerCase() ? ' on' : ''}`, style: `background:${c}`, 'aria-label': c,
+          onclick: () => { o.color = c; changed(); } }))),
+        row(ui('ov.plate'), onOff(() => !!o.box, (v) => { if (v) o.box = true; else delete o.box; })),
+      ] });
+    } else {
+      opts.push({ id: 'ov-replace', icon: 'replace', label: ui('ed.replace'), panel: () => ovPicker(o) });
+    }
+    opts.push(
+      { id: 'ov-look', icon: 'darken', label: ui('ov.look'), panel: () => [
+        ...amountSlider(ui('ov.opacity'), () => o.op ?? 1, (v) => { o.op = Math.max(0.1, Math.round(v * 100) / 100); }),
+        ...amountSlider(ui('ov.fade'), () => (o.fade ?? 0) / 2, (v) => { o.fade = Math.round(v * 200) / 100; }, (v) => `${(v * 2).toFixed(1)} s`),
+      ] },
+      { id: 'key', icon: 'keyframe', label: ui(on ? 'mv.key-remove' : 'mv.key-add'), disabled: () => t < o.from || t > o.to,
+        action: () => { o.track = on && o.track ? removeKey(o.track, t) : addKey(o.track, t); changed(); } },
+      { id: 'key-prev', icon: 'prev', label: ui('mv.key-prev'), disabled: () => !ks.some((x) => x < t - 0.05), action: () => seek([...ks].reverse().find((x) => x < t - 0.05)) },
+      { id: 'key-next', icon: 'next', label: ui('mv.key-next'), disabled: () => !ks.some((x) => x > t + 0.05), action: () => seek(ks.find((x) => x > t + 0.05)) },
+      { id: 'ov-split', icon: 'split', label: ui('ed.split'), disabled: () => t < o.from + MIN_OVERLAY || t > o.to - MIN_OVERLAY || list().length >= MAX_OVERLAYS, action: () => {
+        const b: Overlay = { ...o, id: overlayId(), from: t, track: o.track ? { anim: o.track.anim, keys: o.track.keys.map((k) => ({ ...k })) } : undefined };
+        if (o.kind === 'media') b.in = (o.in ?? 0) + (t - o.from); // the clip carries on from the frame at the playhead
+        o.to = t;
+        const l = list(); l.splice(l.indexOf(o) + 1, 0, b);
+        overlaysChanged(); changed();
+      } },
+      { id: 'ov-copy', icon: 'copy', label: ui('ov.duplicate'), disabled: () => list().length >= MAX_OVERLAYS, action: () => {
+        const len = o.to - o.from;
+        const from = Math.min(o.to, Math.max(0, (tl?.duration ?? o.to) - len));
+        const c: Overlay = { ...o, id: overlayId(), from, to: from + len, track: o.track ? { anim: o.track.anim, keys: o.track.keys.map((k) => ({ ...k })) } : undefined };
+        shiftKeys(c, from - o.from);
+        project.overlays = [...list(), c];
+        overlaysChanged(); select({ kind: 'item', lane: 'ov', id: c.id }); changed();
+      } },
+      { id: 'ov-order', icon: 'right', label: ui('ed.order'), disabled: () => list().length < 2, panel: () => {
+        const l = list(), i = l.indexOf(o);
+        const move = (j: number) => { l.splice(i, 1); l.splice(j, 0, o); changed(); };
+        return [h('div', { class: 'chips' },
+          h('button', { class: 'chip', disabled: i >= l.length - 1, onclick: () => move(l.length - 1) }, ui('ov.front')),
+          h('button', { class: 'chip', disabled: i === 0, onclick: () => move(0) }, ui('ov.back'))),
+          note(ui('ov.order-note'))];
+      } },
+      ...styleOpts(o.kind === 'text' ? 'ovText' : 'ovMedia', () => ({ ...pickKeys(o, OV_STYLE), s: o.track ? poseAt(o.track, Math.min(o.to, Math.max(o.from, t))).s : 1 }),
+        (v) => {
+          const { s: sc, ...rest } = v as Partial<Overlay> & { s?: number };
+          for (const k of OV_STYLE) delete o[k];
+          Object.assign(o, rest);
+          if (typeof sc === 'number') { const p = poseAt(o.track, t); o.track = placed(o.track, t, { ...p, s: sc }); }
+        }),
+      { id: 'ov-delete', icon: 'trash', label: ui('ed.delete'), action: remove },
+    );
+    return opts;
+  }
+  /** The timeline's extra tracks: the Quran text (timing from the words, never moved: rule 8) and the overlays,
+   *  in rows so two never overlap. */
+  /** A label the interface font can draw: the letters of the words (the Quran's marks and the ayah number
+   *  glyph left out; only a label on the timeline, the reel itself draws the text untouched, rule 1). */
+  const plainLabel = (x: string) => x.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\uE000-\uF8FF\u06F0-\u06F9\u0660-\u0669]/g, '').replace(/\s+/g, ' ').trim();
+  function dropSpan(x: Touch) {
+    if (!project.touchSpans?.[x]) return;
+    delete project.touchSpans[x];
+    if (!Object.keys(project.touchSpans).length) project.touchSpans = undefined;
+  }
+  /** An effect's time; covering the whole reel = no span of its own. */
+  function setSpan(x: Touch, a: number, b: number) {
+    const d = tl?.duration ?? b;
+    a = Math.max(0, a); b = Math.min(d, Math.max(a + MIN_SPAN, b));
+    if (a < 0.05 && b > d - 0.05) return dropSpan(x);
+    project.touchSpans = { ...project.touchSpans, [x]: [Math.round(a * 1000) / 1000, Math.round(b * 1000) / 1000] };
+  }
+  function effectOptions(x: Touch): Opt[] {
+    const sp = () => project.touchSpans?.[x];
+    return [
+      { id: 'fx-here', icon: 'split', label: ui('efx.from-here'), disabled: () => !tl || t > (sp()?.[1] ?? tl.duration) - MIN_SPAN,
+        action: () => { setSpan(x, t, sp()?.[1] ?? tl!.duration); changed(); } },
+      { id: 'fx-until', icon: 'split', label: ui('efx.until-here'), disabled: () => !tl || t < (sp()?.[0] ?? 0) + MIN_SPAN,
+        action: () => { setSpan(x, sp()?.[0] ?? 0, t); changed(); } },
+      { id: 'fx-whole', icon: 'full', label: ui('efx.whole'), disabled: () => !sp(), action: () => { dropSpan(x); changed(); } },
+      { id: 'fx-delete', icon: 'trash', label: ui('ed.delete'), action: () => { project.touches = project.touches.filter((y) => y !== x); dropSpan(x); select(null); changed(); } },
+    ];
+  }
+  // --- Copy style / Paste style (CapCut): a scene's look onto another scene, a text's look onto another
+  //     text; kept on this device, so it also pastes into another reel. Never timing or content. ---
+  const SCENE_STYLE = ['b', 'blur', 'c', 's', 'w', 'kb', 'grade', 'ga', 'whole'] as const;
+  const OV_STYLE = ['color', 'box', 'op', 'fade'] as const;
+  type StyleKind = 'scene' | 'ovText' | 'ovMedia';
+  function pickKeys<T extends object, K extends keyof T>(o: T, keys: readonly K[]): Partial<T> {
+    const out: Partial<T> = {};
+    for (const k of keys) if (o[k] !== undefined) out[k] = o[k];
+    return out;
+  }
+  const copied = (): { k: StyleKind; v: Record<string, unknown> } | null => {
+    try { const x = JSON.parse(localStorage.getItem('studioStyle') ?? 'null'); return x && typeof x.k === 'string' && x.v && typeof x.v === 'object' ? x : null; } catch { return null; }
+  };
+  function styleOpts(k: StyleKind, get: () => Record<string, unknown>, put: (v: Record<string, unknown>) => void): Opt[] {
+    return [
+      { id: 'style-copy', icon: 'copy', label: ui('cs.copy'), action: () => {
+        try { localStorage.setItem('studioStyle', JSON.stringify({ k, v: get() })); } catch { /* storage full: nothing kept */ }
+        toast(ui('cs.copied'));
+      } },
+      { id: 'style-paste', icon: 'colours', label: ui('cs.paste'), disabled: () => copied()?.k !== k, action: () => {
+        const c = copied();
+        if (!c || c.k !== k || exporting) return;
+        put(sanitizeStyle(k, c.v));
+        if (k === 'scene') scenesChanged();
+        changed();
+      } },
+    ];
+  }
+  /** What is pasted is checked again like a stored draft (it came from storage). */
+  function sanitizeStyle(k: StyleKind, v: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    const num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : undefined);
+    if (k === 'scene') {
+      for (const key of ['b', 'c', 's', 'w'] as const) { const x = num(v[key], -1, 1); if (x !== undefined) out[key] = x; }
+      for (const key of ['blur', 'ga'] as const) { const x = num(v[key], 0, 1); if (x !== undefined) out[key] = x; }
+      if (typeof v.kb === 'boolean') out.kb = v.kb;
+      if (v.whole === true) out.whole = true;
+      if (typeof v.grade === 'string' && v.grade in GRADES) out.grade = v.grade;
+    } else {
+      if (k === 'ovText' && typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color)) out.color = v.color;
+      if (k === 'ovText' && v.box === true) out.box = true;
+      const op = num(v.op, 0.1, 1), fade = num(v.fade, 0, 2), sc = num(v.s, k === 'ovText' ? 0.35 : 0.15, k === 'ovText' ? 3 : 2.2);
+      if (op !== undefined) out.op = op;
+      if (fade !== undefined) out.fade = fade;
+      if (sc !== undefined) out.s = sc;
+    }
+    return out;
+  }
+  const ovThumb = (id: string) => { const b = backgroundById(id); return 'thumb' in b ? b.thumb : undefined; };
+  function lanes(): Lane[] {
+    if (!tl) return [];
+    const out: Lane[] = [{ id: 'text', items: tl.ayat.flatMap((a, ai) => a.events.filter((e) => e.end > e.start).map((e, ei) => ({
+      id: `${ai}:${ei}`, from: e.start, to: e.end, label: plainLabel(a.words.slice(e.first, e.last + 1).join(' ')), color: '#3b4a63', readonly: true,
+    }))) }];
+    const rows: LaneItem[][] = [];
+    for (const o of project.overlays ?? []) {
+      const it: LaneItem = o.kind === 'media'
+        ? { id: o.id, from: o.from, to: o.to, label: backgroundById(o.media!).label || ui('ov.overlay'), color: '#a06a2c', thumb: ovThumb(o.media!) }
+        : { id: o.id, from: o.from, to: o.to, label: o.text ?? '', color: '#8a6d1f' };
+      const r = rows.find((x) => x.every((y) => y.to <= it.from + 1e-3 || y.from >= it.to - 1e-3));
+      if (r) r.push(it); else rows.push([it]);
+    }
+    for (const r of rows) out.push({ id: 'ov', items: r });
+    // Effects as blocks (CapCut's effect track): one row each, the whole reel unless trimmed.
+    for (const x of project.touches ?? []) {
+      const sp = project.touchSpans?.[x] ?? [0, tl.duration];
+      out.push({ id: 'fx', items: [{ id: x, from: sp[0], to: Math.min(sp[1], tl.duration), label: ui(`touch.${x}` as 'touch.ripple'), color: '#5b4a9e' }] });
+    }
+    return out;
+  }
   let moveHinted = false; // the how-to toast, once per visit
 
   /** A selected scene's brightness and blur, and for a video its start and fit (one panel). */
@@ -1541,14 +1809,54 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
         (v) => { if (exporting) return; setWhole(fitClips(), entry, v === 'whole'); dirty = true; changed(); })),
       ...slider(ui('ed.brightness'), -1, () => cur?.b ?? 0, (v) => { const c = clipOf(); if (Math.abs(v) < 0.005) delete c.b; else c.b = Math.round(v * 100) / 100; }, signed),
       ...slider(ui('ed.blur'), 0, () => cur?.blur ?? 0, (v) => { const c = clipOf(); if (v < 0.005) delete c.blur; else c.blur = Math.round(v * 100) / 100; }, (v) => `${Math.round(v * 100)} %`),
+      ...(['c', 's', 'w'] as const).flatMap((k) => slider(ui(({ c: 'adj.contrast', s: 'adj.saturation', w: 'adj.warmth' } as const)[k]), -1,
+        () => cur?.[k] ?? project.adjust?.[k] ?? 0, (v) => { const c = clipOf(); if (Math.abs(v) < 0.005) delete c[k]; else c[k] = Math.round(v * 100) / 100; }, signed)),
+      ...(backgroundById(project.scenes[entry] ?? '').kind === 'image' ? [row(ui('adj.motion'), onOff(() => (cur?.kb ?? project.kb) !== false, (v) => { clipOf().kb = v; dirty = true; }))] : []),
       note(ui('ed.scene-adjust-note')),
+      applyAll(() => { const c = project.clips?.[entry]; return { b: c?.b, blur: c?.blur, c: c?.c, s: c?.s, w: c?.w, kb: c?.kb }; }),
     ];
     if (media[entry]?.video) nodes.push(section(ui('ed.video')), ...videoPanel(i));
     return nodes;
   }
 
+  /** Apply to all (CapCut): copies these settings of the selected scene onto every scene. */
+  function applyAll(pick: () => Partial<Clip>): Node {
+    return h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: () => {
+      if (exporting) return;
+      const v = pick(), c = fitClips();
+      project.scenes.forEach((_, k) => {
+        const x = (c[k] ??= { in: 0, fit: 'loop' });
+        for (const [key, val] of Object.entries(v) as [keyof Clip, unknown][]) {
+          if (val === undefined) delete x[key]; else (x as unknown as Record<string, unknown>)[key] = val;
+        }
+      });
+      dirty = true; changed(); toast(ui('ed.applied-all'));
+    } }, icon('check', 16), ui('ed.apply-all')));
+  }
+  /** A selected scene's own filter: Same as the reel first, then the grades, its strength, Apply to all. */
+  function sceneFilter(i: number): Node[] {
+    const entry = tl?.scenes[i]?.entry ?? i;
+    const cur = () => project.clips?.[entry];
+    const setG = (g: string | undefined) => {
+      if (exporting) return;
+      const c = fitClips(), x = (c[entry] ??= { in: 0, fit: 'loop' });
+      if (g === undefined) { delete x.grade; delete x.ga; } else x.grade = g;
+      dirty = true; changed();
+    };
+    return [
+      h('div', { class: 'tiles compact' },
+        tile({ on: !cur()?.grade, label: ui('ed.reel-filter'), art: h('span', { class: `mood-art grade-${project.grade}` }), onclick: () => setG(undefined) }),
+        ...(Object.keys(GRADES) as Grade[]).map((g) => tile({
+          on: cur()?.grade === g, label: tOr(`grade.${g}`, GRADES[g].label), art: h('span', { class: `mood-art grade-${g}` }), onclick: () => setG(g),
+        }))),
+      ...(cur()?.grade && cur()!.grade !== 'none' ? amountSlider(ui('ed.grade-amount'), () => cur()?.ga ?? 1, (v) => { const x = fitClips()[entry]; if (x) x.ga = Math.round(v * 100) / 100; dirty = true; }) : []),
+      applyAll(() => ({ grade: cur()?.grade, ga: cur()?.ga })),
+    ];
+  }
+
   // --- block actions (when a block is selected in the timeline) ---
   function selectionOptions(sel: NonNullable<Selection>): Opt[] {
+    if (sel.kind === 'item') return sel.lane === 'ov' ? overlayOptions(sel.id) : sel.lane === 'fx' ? effectOptions(sel.id as Touch) : TOOLS.find((x) => x.id === 'text')!.options;
     const i = sel.index;
     if (sel.kind === 'scene') {
       const count = tl?.scenes.length ?? 1;
@@ -1557,6 +1865,9 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
         { id: 'length', icon: 'gap', label: ui('ed.length'), disabled: () => count < 2, panel: () => sceneTune(i) },
         { id: 'replace', icon: 'replace', label: ui('ed.replace'), panel: () => bgPicker(i) },
         { id: 'adjust', icon: 'darken', label: ui('ed.adjust'), panel: () => sceneAdjust(i) },
+        { id: 'scene-filter', icon: 'colours', label: ui('ed.filters'), panel: () => sceneFilter(i) },
+        ...styleOpts('scene', () => { const c = project.clips?.[tl?.scenes[i]?.entry ?? i]; return c ? pickKeys(c, SCENE_STYLE) : {}; },
+          (v) => { const e = tl?.scenes[i]?.entry ?? i, c = fitClips(), x = (c[e] ??= { in: 0, fit: 'loop' }); for (const k of SCENE_STYLE) delete x[k]; Object.assign(x, v); }),
         { id: 'order', icon: 'right', label: ui('ed.order'), disabled: () => count < 2, panel: () => [
           h('div', { class: 'chips' },
             h('button', { class: 'chip', disabled: i === 0, onclick: () => moveScene(i, i - 1) }, icon('left', 16), ui('ed.move-left')),
@@ -1583,6 +1894,32 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   let option: Opt | null = null; // its panel is open
   let selection: Selection = null;
   const panelTitle = h('h2', {});
+  // Reset (CapCut-style): every panel can put its own settings back to the plain reel's.
+  const RESETS: Record<string, () => void> = (() => {
+    const D = newProject(project.surah, project.from, project.to, project.reciterId);
+    const amt = (k: 'dark' | 'grade' | 'grain' | 'vignette') => { if (project.amounts) delete project.amounts[k]; };
+    return {
+      mode: () => { project.textMode = D.textMode; project.wordsPerStep = D.wordsPerStep; project.learn = false; },
+      'text-effect': () => { project.textEffect = D.textEffect; },
+      colours: () => { project.colors = { ...D.colors }; },
+      highlight: () => { project.highlight = false; project.colors.hl = D.colors.hl; },
+      tajweed: () => { project.tajweed = false; },
+      size: () => { project.arSize = undefined; project.textSize = D.textSize; project.textPos = D.textPos; if (project.motion) delete project.motion.text; },
+      translation: () => { project.showTranslation = D.showTranslation; project.translationMode = D.translationMode; project.enFont = D.enFont; if (project.motion) delete project.motion.en; },
+      layout: () => { project.sceneMode = D.sceneMode; project.sceneSnap = D.sceneSnap; setSlowmo(1); if (project.motion) delete project.motion.bg; },
+      transition: () => { project.transition = D.transition; },
+      touches: () => { project.touches = []; project.touchSpans = undefined; project.grain = false; project.vignette = false; amt('grain'); amt('vignette'); setCinema(false); },
+      grade: () => { project.grade = 'none'; amt('grade'); },
+      darken: () => { project.scrim = D.scrim; amt('dark'); project.adjust = undefined; },
+      format: () => setFormat('9:16'),
+      title: () => { project.titlePos = D.titlePos; project.titleSize = D.titleSize; project.surahName = true; project.credit = false; if (project.motion) delete project.motion.title; },
+    };
+  })();
+  const panelReset = h('button', { class: 'chip sheet-reset', hidden: true, onclick: () => {
+    if (exporting || !option || !RESETS[option.id]) return;
+    RESETS[option.id]();
+    rebuild(); changed(); refreshUI();
+  } }, ui('ed.reset'));
   const panelBody = h('div', { class: 'sheet-body panel' });
   // While a panel covers the timeline, a thin scrubber above it still moves the playhead, so a change
   // can be checked at any moment of the reel without closing the panel.
@@ -1596,7 +1933,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   });
   const panel = h('section', { class: 'sheet', hidden: true },
     panelScrub,
-    h('div', { class: 'sheet-head' }, panelTitle,
+    h('div', { class: 'sheet-head' }, panelTitle, panelReset,
       h('button', { class: 'icon-btn sheet-close', 'aria-label': ui('common.done'), onclick: () => { picking = null; openOption(null); } }, icon('check'))),
     panelBody);
   const bar = h('nav', { class: 'toolbar', 'aria-label': ui('ed.tools') });
@@ -1647,10 +1984,14 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     // Bottom bar: a moved layer's or a selected block's actions, a tool's options, or the tools.
     if (layerSel) {
       shownOnKey = keyIndex(project.motion?.[layerSel], t) >= 0;
-      bar.replaceChildren(back(ui(layerSel === 'text' ? 'mv.text' : 'mv.bg'), () => selectLayer(null)),
+      bar.replaceChildren(back(ui(({ text: 'mv.text', en: 'ed.translation', title: 'ed.surah-name', bg: 'mv.bg' } as const)[layerSel]), () => selectLayer(null)),
         ...layerOptions(layerSel).map((o) => barButton(o, () => runOption(o))));
     } else if (selection) {
-      bar.replaceChildren(back(ui(selection.kind === 'scene' ? 'ed.scene' : 'ed.audio'), () => select(null)),
+      const ov = selection.kind === 'item' && selection.lane === 'ov' ? overlayById(selection.id) : null;
+      if (ov) shownOnKey = keyIndex(ov.track, t) >= 0;
+      const label = selection.kind === 'scene' ? ui('ed.scene') : selection.kind === 'audio' ? ui('ed.audio') : ov ? ui(ov.kind === 'text' ? 'ov.text' : 'ov.overlay')
+        : selection.kind === 'item' && selection.lane === 'fx' ? ui(`touch.${selection.id}` as 'touch.ripple') : ui('ed.text');
+      bar.replaceChildren(back(label, () => select(null)),
         ...selectionOptions(selection).map((o) => barButton(o, () => runOption(o))));
     } else if (tool) {
       bar.replaceChildren(back(tool.label, () => openTool(null)), ...tool.options.map((o) => barButton(o, () => runOption(o))));
@@ -1663,6 +2004,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     panel.hidden = !content;
     if (content && tl) { panelScrub.max = String(tl.duration); panelScrub.value = String(t); }
     studio.classList.toggle('panel-open', !!content);
+    panelReset.hidden = !option || !RESETS[option.id];
     panelTitle.textContent = option ? (option.id.startsWith('c-') ? ui('ed.colourOf', { what: option.label }) : option.label) : '';
     // Keep the same nodes in place (a focused search box would lose the phone keyboard).
     const next = content ?? [];
@@ -1705,13 +2047,23 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     seek: (x) => { t = x; dirty = true; },
     resizeScenes,
     moveScene: (a, b) => { if (!exporting) moveScene(a, b); },
-    addScene: () => { if (!exporting) { tool = TOOLS.find((x) => x.id === 'scenes')!; selection = null; option = tool.options.find((o) => o.id === 'add')!; refreshUI(); } },
+    addScene: () => { if (!exporting) { tool = TOOLS.find((x) => x.id === 'media')!; selection = null; option = tool.options.find((o) => o.id === 'add')!; refreshUI(); } },
     audioTrim,
     trimAudio: (i, hd, tlv) => { if (!exporting) trimAudio(i, hd, tlv); },
     setGap: (i, g) => { if (!exporting) setGap(i, g); },
     tail: () => project.tail ?? 0,
     setTail: (v) => { if (!exporting) setTail(v); },
-    keys: () => (layerSel ? keyTimes(layerSel) : option?.id === 'watermark' ? project.mark?.anim?.keys.map((k) => k.t) ?? [] : []),
+    keys: () => (layerSel ? keyTimes(layerSel) : selectedOverlay()?.track?.anim ? selectedOverlay()!.track!.keys.map((k) => k.t)
+      : option?.id === 'watermark' ? project.mark?.anim?.keys.map((k) => k.t) ?? [] : []),
+    lanes: () => lanes(),
+    setItem: (lane, id, a, b) => {
+      if (lane === 'fx' && !exporting && tl) { setSpan(id as Touch, a, b); changed(); return; }
+      const o = lane === 'ov' && !exporting ? overlayById(id) : null;
+      if (!o) return;
+      if (Math.abs((b - a) - (o.to - o.from)) < 1e-3) shiftKeys(o, a - o.from); // moved whole: its keyframes go with it
+      o.from = Math.max(0, a); o.to = Math.max(o.from + MIN_OVERLAY, b);
+      changed();
+    },
   });
 
   // Move and scale by touch on the preview (text block or background), keyframed when the layer has keys.
@@ -1721,8 +2073,9 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     time: () => t,
     info: () => drawn,
     enabled: () => !!tl && !exporting && !picking && !studio.classList.contains('watching') && !studio.classList.contains('premiere'),
-    layer: () => layerSel,
-    select: (l) => selectLayer(l),
+    layer: (): TouchLayer | null => layerSel ?? (selectedOverlay() ? `ov:${selectedOverlay()!.id}` : null),
+    select: (l) => { if (l?.startsWith('ov:')) select({ kind: 'item', lane: 'ov', id: l.slice(3) }); else selectLayer(l as Layer | null); },
+    overlayPlaced: (id, p) => { const o = overlayById(id); if (o) o.track = placed(o.track, t, p); },
     onStart: () => { if (playing) pause(); },
     live: () => { dirty = true; spine.refresh(); },
     done: () => changed(),
@@ -1845,11 +2198,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       if (!readPref('studioSeen')) {
         savePref('studioSeen', '1');
         firstReel = true;
-        applyVibe(project, recommendVibe(null, new Date().getHours()).vibe);
-        fitClips();
       }
-      // The user's own uploads stay; everything else gets a new nature clip.
-      starterWanted = !project.scenes.some((id) => id.startsWith('u:'));
+      // Plain start (owner 2026-12-08): no vibe and no downloaded clip by itself; the user adds media.
     }
   }
   if (starterWanted) {
@@ -2001,8 +2351,12 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   }
 
   let audioReq = 0;
+  let retried = false, audioFailed = false;
+  const retryAudio = () => { if (audioFailed && alive) { audioFailed = false; retried = false; void loadAudio(); } };
+  window.addEventListener('online', retryAudio);
   async function loadAudio() {
     const req = ++audioReq;
+    audioFailed = false;
     pause();
     const r = reciterById(project.reciterId);
     // Drop the previous reel so its audio can never go out under this reciter's credit.
@@ -2045,10 +2399,14 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
         changed();
         return loadAudio();
       }
+      // A stalled connection often answers a fresh request at once (owner report 2026-12-08: leaving and reopening
+      // the Studio loaded it): try once more by itself, then again whenever the phone comes back online.
+      if (!retried) { retried = true; return loadAudio(); }
       setStatus(navigator.onLine
         ? ui('ed.audioFailed', { msg: errMsg(e) })
         // Reels opened before keep their recitation on the device; this one was not downloaded yet.
         : ui('ed.offlineAudio'));
+      audioFailed = true;
     }
   }
 
@@ -2078,14 +2436,15 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     dirty = true;
   }
 
-  // Fonts must be ready before text is measured for layout.
-  await Promise.all([
+  // Fonts must be ready before text is measured for layout (never waited on for long: the recitation must not wait).
+  await Promise.race([new Promise((ok) => setTimeout(ok, 4000)), Promise.all([
     document.fonts.load('80px "UthmanicHafs"', arabic[0]),
     document.fonts.load('54px "AmiriQuran"', s.ar),
     document.fonts.load('40px Nunito', 'Aa'),
-  ]).catch(() => {});
+  ])]).catch(() => {});
   void loadAudio();
   void loadScenes();
+  overlaysChanged();
 
   // --- playback (preview clock = audio clock) ---
 
@@ -2215,10 +2574,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     }
     // Fetch the video frames for t (two during a transition); they are drawn on the next tick.
     // Only when the picture can change: a paused preview stays idle (no redraw every frame).
-    const key = `${t}|${mediaVersion}|${JSON.stringify(tl.scenes.map((x) => [x.start, x.entry]))}|${JSON.stringify(project.clips)}|${project.slowmo}`;
+    const key = `${t}|${mediaVersion}|${JSON.stringify(tl.scenes.map((x) => [x.start, x.entry]))}|${JSON.stringify(project.clips)}|${project.slowmo}|${ovVersion}`;
     if (playing || (key !== preparedKey && !media.some((m) => m.video?.isBusy))) {
       preparedKey = key;
       void prepareScenes(sceneSpans(tl.scenes, project.transition), t, media, project.clips, true, project.slowmo ?? 1)?.then((ch) => { if (ch) dirty = true; });
+      void prepareOverlays(project.overlays, t, true)?.then((ch) => { if (ch) dirty = true; });
     }
     spine.frame();
     if (!dirty) return;
@@ -2234,6 +2594,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (guides) drawGuides(pctx, guides.centred);
     if (layerSel && !studio.classList.contains('watching')) drawSelection(pctx, layerSel, drawn);
     if (layerSel && (keyIndex(project.motion?.[layerSel], t) >= 0) !== shownOnKey) refreshUI();
+    const sov = selectedOverlay();
+    if (sov && !studio.classList.contains('watching')) {
+      if (t >= sov.from && t <= sov.to) drawSelection(pctx, `ov:${sov.id}`, drawn);
+      if ((keyIndex(sov.track, t) >= 0) !== shownOnKey) refreshUI();
+    }
     if (option?.id === 'watermark' && project.mark) { // the watermark's keyframe button follows the playhead
       const kb = studio.querySelector<HTMLElement>('.mk-key'), on = markKeyAt(project.mark, t) >= 0;
       if (kb && kb.classList.contains('on') !== on) { kb.classList.toggle('on', on); kb.textContent = ui(on ? 'mv.key-remove' : 'mv.key-add'); }
@@ -2567,6 +2932,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     for (const u of coverUrls) URL.revokeObjectURL(u);
     if (saveTimer) void saveNow(); // an edit not yet saved
     alive = false;
+    window.removeEventListener('online', retryAudio);
     document.removeEventListener('keydown', onKey);
     cancelAnimationFrame(raf);
     ro.disconnect();

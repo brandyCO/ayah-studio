@@ -18,12 +18,15 @@ export interface Track {
   anim: boolean;
   keys: Key[];
 }
-export type Layer = 'text' | 'bg';
+/** text: the whole text block (Arabic + translation, and the name when it sits below the ayah);
+ *  en: the translation alone, on top of the block's move; title: the surah name + reference. */
+export type Layer = 'text' | 'en' | 'title' | 'bg';
+export const LAYERS: Layer[] = ['text', 'en', 'title', 'bg'];
 export type Motion = Partial<Record<Layer, Track>>;
 
 export const IDENTITY: Pose = { x: 0, y: 0, s: 1 };
 /** Scale limits per layer (text is also kept legible and inside the frame by the renderer). */
-export const SCALE: Record<Layer, [number, number]> = { text: [0.5, 2], bg: [1, 3] };
+export const SCALE: Record<Layer, [number, number]> = { text: [0.5, 2], en: [0.5, 2], title: [0.6, 2], bg: [1, 3] };
 export const MAX_KEYS = 60;
 /** Two keyframes closer than this are the same one. */
 export const KEY_EPS = 0.05;
@@ -86,7 +89,7 @@ const finite = (x: unknown): x is number => typeof x === 'number' && Number.isFi
 export function validMotion(v: unknown): Motion | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const out: Motion = {};
-  for (const layer of ['text', 'bg'] as Layer[]) {
+  for (const layer of LAYERS) {
     const tr = (v as Record<string, unknown>)[layer] as Track | undefined;
     if (!tr || typeof tr !== 'object' || !Array.isArray(tr.keys)) continue;
     const [lo, hi] = SCALE[layer];
@@ -95,7 +98,7 @@ export function validMotion(v: unknown): Motion | undefined {
       .map((k) => ({ t: k.t, x: Math.max(-4000, Math.min(4000, k.x)), y: Math.max(-4000, Math.min(4000, k.y)), s: Math.max(lo, Math.min(hi, k.s)) }));
     if (keys.length) out[layer] = { anim: tr.anim === true, keys: sorted(keys) };
   }
-  return out.text || out.bg ? out : undefined;
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** A box after a pose about its own centre. */
@@ -110,10 +113,11 @@ export interface Rect {
  * The text pose actually drawn: scale kept between `minS` (legible minimum) and what fits the region,
  * then the offset limited so the scaled box stays inside the region (title-safe text area: rule 6).
  */
-export function fitTextPose(p: Pose, box: Rect, region: Rect, minS: number): Pose {
+export function fitTextPose(p: Pose, box: Rect, region: Rect, minS: number, layer: Layer = 'text'): Pose {
   const bw = Math.max(1, box.x1 - box.x0), bh = Math.max(1, box.y1 - box.y0);
-  const maxS = Math.max(minS, Math.min(SCALE.text[1], (region.x1 - region.x0) / bw, (region.y1 - region.y0) / bh));
-  const s = Math.min(maxS, Math.max(Math.max(SCALE.text[0], minS), p.s));
+  const [lo, hi] = SCALE[layer];
+  const maxS = Math.max(minS, Math.min(hi, (region.x1 - region.x0) / bw, (region.y1 - region.y0) / bh));
+  const s = Math.min(maxS, Math.max(Math.max(lo, minS), p.s));
   const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
   const hw = (bw * s) / 2, hh = (bh * s) / 2;
   const clamp = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
@@ -127,4 +131,29 @@ export function fitBgPose(p: Pose, w: number, h: number): Pose {
   const s = Math.min(SCALE.bg[1], Math.max(1, p.s));
   const mx = ((s - 1) * w) / 2, my = ((s - 1) * h) / 2;
   return { x: Math.min(mx, Math.max(-mx, p.x)), y: Math.min(my, Math.max(-my, p.y)), s };
+}
+
+/** A box after a pose about its own centre. */
+export function posedRect(b: Rect, p: Pose): Rect {
+  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  return { x0: cx + p.x + (b.x0 - cx) * p.s, x1: cx + p.x + (b.x1 - cx) * p.s, y0: cy + p.y + (b.y0 - cy) * p.s, y1: cy + p.y + (b.y1 - cy) * p.s };
+}
+const meets = (a: Rect, b: Rect, gap: number) => a.x0 < b.x1 + gap && a.x1 > b.x0 - gap && a.y0 < b.y1 + gap && a.y1 > b.y0 - gap;
+
+/**
+ * A layer of text moved on its own (the translation, the surah name + reference): kept inside its
+ * region and legible like the block (fitTextPose), then slid up or down off the other text it would
+ * touch, so nothing is ever drawn over another text (rule 6). The smallest slide that clears wins.
+ */
+export function fitFreePose(layer: Layer, p: Pose, box: Rect, region: Rect, minS: number, avoid: Rect[], gap = 16): Pose {
+  const f = fitTextPose(p, box, region, minS, layer);
+  const r = posedRect(box, f);
+  const hit = avoid.filter((a) => meets(r, a, gap));
+  if (!hit.length) return f;
+  const h = r.y1 - r.y0;
+  const tries = avoid.flatMap((a) => [a.y1 + gap - r.y0, a.y0 - gap - r.y1])
+    .filter((dy) => r.y0 + dy >= region.y0 - 0.5 && r.y0 + dy + h <= region.y1 + 0.5)
+    .filter((dy) => !avoid.some((a) => meets({ ...r, y0: r.y0 + dy, y1: r.y1 + dy }, a, gap - 1)))
+    .sort((a, b) => Math.abs(a) - Math.abs(b));
+  return tries.length ? { ...f, y: f.y + tries[0] } : f;
 }

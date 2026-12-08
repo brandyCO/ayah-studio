@@ -35,13 +35,62 @@ export function installId(): string {
  * is offline) the request fails like any network error, and callers fall back to what the phone keeps and try again
  * later. An abort signal passed in still works.
  */
-export function timedFetch(input: RequestInfo | URL, init: RequestInit = {}, ms = 15000): Promise<Response> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new TypeError('Failed to fetch (offline)'));
+export function timedFetch(input: RequestInfo | URL, init: RequestInit = {}, ms = 15000, local = false): Promise<Response> {
+  // `local`: the app's own files (served by the phone itself offline too), so being offline is no reason to fail.
+  if (!local && typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new TypeError('Failed to fetch (offline)'));
   const ctl = new AbortController();
   const outer = init.signal;
   if (outer) { if (outer.aborted) ctl.abort(outer.reason); else outer.addEventListener('abort', () => ctl.abort(outer.reason), { once: true }); }
   const t = setTimeout(() => ctl.abort(new DOMException('The connection is too slow', 'TimeoutError')), ms);
   return fetch(input, { ...init, signal: ctl.signal }).finally(() => clearTimeout(t));
+}
+
+/**
+ * A fetch for bigger downloads that never hangs: it gives up when the server has not answered within `wait` ms, or when
+ * the body stops arriving for `stall` ms (owner report 2026-12-08: on a weak phone connection a plain fetch waited for
+ * minutes and the Studio sat on "Loading recitation"). A slow download that keeps moving is let through.
+ */
+export async function patientFetch(input: RequestInfo | URL, init: RequestInit = {}, wait = 15000, stall = 15000) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('Failed to fetch (offline)');
+  const ctl = new AbortController();
+  const outer = init.signal;
+  if (outer) { if (outer.aborted) ctl.abort(outer.reason); else outer.addEventListener('abort', () => ctl.abort(outer.reason), { once: true }); }
+  const slow = () => ctl.abort(new DOMException('The connection is too slow', 'TimeoutError'));
+  let t = setTimeout(slow, wait);
+  const arm = () => { clearTimeout(t); t = setTimeout(slow, stall); };
+  let res: Response;
+  try {
+    res = await fetch(input, { ...init, signal: ctl.signal });
+  } catch (e) {
+    clearTimeout(t);
+    throw e;
+  }
+  arm();
+  const reader = res.body?.getReader();
+  const done = () => { clearTimeout(t); void reader?.cancel().catch(() => {}); };
+  /** The next chunk (aborted with the fetch when the body stalls). */
+  const read = async (): Promise<ReadableStreamReadResult<Uint8Array>> => {
+    if (!reader) { clearTimeout(t); return { done: true, value: undefined }; }
+    try {
+      const r = await reader.read();
+      if (r.done) clearTimeout(t); else arm();
+      return r;
+    } catch (e) {
+      clearTimeout(t);
+      throw e;
+    }
+  };
+  /** The whole body. */
+  const bytes = async (): Promise<Uint8Array<ArrayBuffer>> => {
+    const parts: Uint8Array[] = [];
+    let n = 0;
+    for (let r = await read(); !r.done; r = await read()) { parts.push(r.value); n += r.value.length; }
+    const out = new Uint8Array(n);
+    let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  };
+  return { res, read, bytes, done };
 }
 
 /** `ms` spread randomly between half and one and a half times, so phones don't act in step. */
