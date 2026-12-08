@@ -50,7 +50,7 @@ export function check(id, strict = true) {
       const a = [...holes(s)].sort().join(','), b = [...holes(v)].sort().join(',');
       if (a !== b) problems.push(`${mod}/${k}: placeholders {${a}} vs {${b}}`);
       for (const p of pluralIssues(v)) problems.push(`${mod}/${k}: ${p}`);
-      if (/Ayah Studio/.test(s) && !/Ayah Studio/.test(v)) problems.push(`${mod}/${k}: "Ayah Studio" must stay as it is`);
+      if (/Monaya/.test(s) && !/Monaya/.test(v)) problems.push(`${mod}/${k}: "Monaya" must stay as it is`);
     }
     if (strict) for (const k of Object.keys(t)) if (!(k in keys)) problems.push(`${mod}/${k}: not in the English source`);
   }

@@ -1,6 +1,6 @@
-# Translating the Ayah Studio interface
+# Translating the Monaya interface
 
-Ayah Studio is a Quran companion app (Android + web): a full-screen Madinah mushaf to read, recitation by
+Monaya is a Quran companion app (Android + web): a full-screen Madinah mushaf to read, recitation by
 ~90 reciters, a reel studio that turns ayat into 9:16 videos, a Learn tab (memorise surahs; trees grow in a
 garden), daily goals with a streak "flame", a tasbih counter, morning/evening adhkar, prayer times, Ranks
 (weekly leagues with friends), a shop where the in-app currency "Light" buys pieces for the user's own
@@ -22,7 +22,7 @@ prints `ok`. Valid JSON only (escape `"` inside values as `\"`).
    `{n, plural, one {{n} аят} few {{n} аята} many {{n} аятов} other {{n} аята}}` (categories as CLDR defines
    them for your language; `other` is required). Languages without plural change (Chinese, Japanese, Korean,
    Indonesian, Malay, Turkish after numbers, Persian after numbers…) just write one form.
-3. Keep unchanged: `Ayah Studio`, `XP`, `Google`, `WhatsApp`, `Instagram`, `TikTok`, `Pixabay`, `Pexels`,
+3. Keep unchanged: `Monaya`, `XP`, `Google`, `WhatsApp`, `Instagram`, `TikTok`, `Pixabay`, `Pexels`,
    `Quran.com`, `Saheeh International`, `Hisn al-Muslim`, `Darussalam`, `MP4`, `HD`, emoji, symbols (`·`, `→`,
    `✦`, `❄`, `★`), references like `2:255`, and Western digits.
 4. Allah stays "Allah" in every language (never a generic word for god such as Dios, Gott, Бог, 上帝; in

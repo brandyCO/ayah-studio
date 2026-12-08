@@ -5,7 +5,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // (WKWebView cannot serve https itself); the stock-library proxy allows both.
 const config: CapacitorConfig = {
   appId: 'com.brandyco.ayahstudio',
-  appName: 'Ayah Studio',
+  appName: 'Monaya',
   webDir: 'dist',
   server: { androidScheme: 'https' },
   ios: {

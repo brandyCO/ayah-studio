@@ -54,7 +54,7 @@ for (let i = items.length - 1; i > 0; i--) {
 }
 
 await writeFile(new URL('../public/data/daily.json', import.meta.url), JSON.stringify({
-  source: 'Curated by Ayah Studio (criteria in scripts/make-daily.mjs); English: Saheeh International, unaltered.',
+  source: 'Curated by Monaya (criteria in scripts/make-daily.mjs); English: Saheeh International, unaltered.',
   epoch: '2026-01-01', // day 0 of the cycle (local date)
   items,
 }) + '\n');

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Ayah Studio</string>
+	<string>Monaya</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -83,15 +83,15 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Ayah Studio uses your approximate location to work out prayer times and Ramadan iftar times.</string>
+	<string>Monaya uses your approximate location to work out prayer times and Ramadan iftar times.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Ayah Studio uses your approximate location to work out prayer times and Ramadan iftar times. It only asks while you use the app.</string>
+	<string>Monaya uses your approximate location to work out prayer times and Ramadan iftar times. It only asks while you use the app.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Ayah Studio listens while you recite, to follow your recitation and check it. Nothing is recorded or kept unless you choose to.</string>
+	<string>Monaya listens while you recite, to follow your recitation and check it. Nothing is recorded or kept unless you choose to.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Ayah Studio saves the reels you make to your photos, so you can post them.</string>
+	<string>Monaya saves the reels you make to your photos, so you can post them.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Ayah Studio turns your recitation into text on your iPhone to show the words as you say them.</string>
+	<string>Monaya turns your recitation into text on your iPhone to show the words as you say them.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

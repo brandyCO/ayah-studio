@@ -1,4 +1,4 @@
-// Ayah Studio · edge proxy (Cloudflare Worker): Pixabay and Pexels search, plus the few calls every
+// Monaya · edge proxy (Cloudflare Worker): Pixabay and Pexels search, plus the few calls every
 // phone makes to Supabase ("Popular this week", the anonymous reel counter) and remote switches.
 // Holds the API keys (secrets PIXABAY_KEY and, optionally, PEXELS_KEY) so they never ship in the
 // public app, caches every search for 24 h (Pixabay API terms; also saves Pexels' hourly quota),

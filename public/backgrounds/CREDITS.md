@@ -1,6 +1,6 @@
 # Background credits
 
-All four default backgrounds are original artwork generated procedurally for Ayah Studio by
+All four default backgrounds are original artwork generated procedurally for Monaya by
 `scripts/make-backgrounds.py` (numpy + Pillow + ffmpeg). No third-party footage or photos are used,
 so there is no external license or attribution to track. Calm, abstract scenes only — no people,
 faces, text or symbols.
