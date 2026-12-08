@@ -38,6 +38,19 @@ private func mushafPicture(_ b64: String?) -> CGImage? {
     return ui.cgImage
 }
 
+/// The paper with the grain tile repeated over the sheet inside its shadow margin (pixels; noise, so which way up the
+/// tiles start does not show).
+private func mushafGrained(_ paper: CGImage, _ tile: CGImage, m: CGFloat, w: CGFloat, h: CGFloat) -> CGImage? {
+    let pw = paper.width, ph = paper.height
+    guard pw > 0, ph > 0, let cx = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    let d = CGFloat(pw) / max(1, w + 2 * m), at = (m * d).rounded()
+    cx.draw(paper, in: CGRect(x: 0, y: 0, width: pw, height: ph))
+    let page = CGRect(x: at, y: CGFloat(ph) - at - (h * d).rounded(), width: (w * d).rounded(), height: (h * d).rounded())
+    cx.clip(to: page)
+    cx.draw(tile, in: CGRect(x: page.minX, y: page.minY, width: CGFloat(tile.width), height: CGFloat(tile.height)), byTiling: true)
+    return cx.makeImage()
+}
+
 private let mushafSlide: (CGFloat) -> CGFloat = { x in
     // cubic-bezier(.22,.8,.24,1)
     let x1: CGFloat = 0.22, y1: CGFloat = 0.8, x2: CGFloat = 0.24, y2: CGFloat = 1
@@ -451,16 +464,25 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    // Light mode's fine paper grain: a tile at the screen's scale (`gsig` names it, "" none), sent once and tiled here
+    // over each paper the page sends, so a sheet is one picture in light mode as in dark (baked in by the page it made
+    // 3.4 MB of noise, encoded again at every send). Touched only on `work`.
+    private var grainTile: CGImage?, grainSig = ""
+
     @objc func paper(_ call: CAPPluginCall) {
         let png = call.getString("png"), m = CGFloat(call.getDouble("m") ?? 0), w = CGFloat(call.getDouble("w") ?? 0), h = CGFloat(call.getDouble("h") ?? 0)
-        let back = call.getString("back")
+        let back = call.getString("back"), gsig = call.getString("gsig"), gdata = call.getString("grain")
         work.async {
-            guard let im = mushafPicture(png) else { call.reject("no picture"); return }
+            if let g = mushafPicture(gdata) { self.grainTile = g; self.grainSig = gsig ?? "" }
+            else if gsig == "" { self.grainTile = nil; self.grainSig = "" }
+            let wants = !(gsig ?? "").isEmpty, need = wants && (self.grainTile == nil || gsig != self.grainSig)
+            guard var im = mushafPicture(png) else { call.reject("no picture"); return }
+            if wants && !need, let tile = self.grainTile, let both = mushafGrained(im, tile, m: m, w: w, h: h) { im = both }
             DispatchQueue.main.async {
-                guard let v = self.mushafView() else { call.resolve(); return }
+                guard let v = self.mushafView() else { call.resolve(["need": need]); return }
                 v.paper = im; v.pm = m; v.pw = w; v.ph = h; v.cBack = mushafColor(back, .black)
                 v.changed()
-                call.resolve()
+                call.resolve(["need": need])
             }
         }
     }
