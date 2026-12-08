@@ -135,7 +135,9 @@ async function run(c: ChestMoment): Promise<boolean> {
   const night = `hsl(${P.hue} 55% 13%)`, night3 = `hsl(${P.hue} 35% 4%)`;
   const pics: number[] = [];
   type PO = { pri?: number; after?: Promise<unknown> };
-  const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null, o?: PO) => { const i = want(key, make, o); pics.push(i); return i; };
+  /** What the prizes and the words after them need: the cards pour only once these are with the phone. */
+  const after: number[] = [];
+  const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null, o?: PO) => { const i = want(key, make, o); pics.push(i); if (o?.after) after.push(i); return i; };
   const tpic = (t: Txt, o?: PO) => pic(t.key, () => t.draw(SC), o);
 
   // ---- layout (cel.css .cel: a centred column, gap 10 px, padding 24 / 16; celebrate.css: the chest's stage
@@ -147,7 +149,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   const tapH = Math.max(...hints.map((x) => x.h));
   const lb = (s: string) => text(s, lbF, lbC, 76, tEm(tLb), rtl);
   const gl = glyphs(lbF, lbC, 16, SC);
-  pics.push(gl.i);
+  pics.push(gl.i); after.push(gl.i);
   type Card = { l: Loot; label: Txt | null; word: Txt | null; nw: number; h: number; x: number; y: number };
   const cards: Card[] = c.loot.map((l) => {
     if (l.kind === 'light') {
@@ -557,12 +559,14 @@ async function run(c: ChestMoment): Promise<boolean> {
         s.ev(0, `wo:${i}`);
       });
     }));
-    s.go(pourAt, 'pour', 0, 'pour');
-    s.tap(pourAt, skipRegion, true);
+    // The page starts the pour once the prizes' pictures are with the phone (at once on most phones; a slow phone
+    // opened cold keeps the open chest glowing a moment longer rather than pouring empty cards).
+    s.ev(pourAt, 'pourAt');
   });
 
   const mx = scx, my = stageR.y + SW * 0.42;
   s.cue('pour', () => {
+    s.tap(0, skipRegion, true);
     cardLs.forEach((cd, i) => s.at(i * GAP, () => {
       const r = cards[i];
       const dx = mx - (r.x + 38), dy = my - (r.y + r.h / 2);
@@ -622,7 +626,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   const bx = stageR.x + BW / 2, by = stageR.y + BW * 0.45, bTop = stageR.y + BW * 0.42, bBot = stageR.y + BW;
   const timers: number[] = [];
   const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
-  let played: Played | null = null, closed = false;
+  let played: Played | null = null, closed = false, poured = false;
   let done!: () => void;
   const finished = new Promise<void>((r) => { done = r; });
   const close = () => {
@@ -681,7 +685,9 @@ async function run(c: ChestMoment): Promise<boolean> {
       if (i > 0 || rare) sa?.hop(rare ? 0.9 : 0.35);
     }
     else if (n === 'n') { for (let k = 0; k < 8; k++) later(70 + k * 105, () => sfx.tick()); }
+    else if (n === 'pourAt') void ready(after, 5000).then(() => { if (!closed && !poured) { poured = true; played?.cue('pour'); } });
     else if (n === 'reveal') {
+      poured = true;
       if (sid) stage.call('sparksDo', { id: sid, a: 'motes', on: true });
       sfx.shimmer();
       if (combo) later(260, () => { spark(W / 2, comboY + comboH / 2, 18, 0.5); sfx.shimmer(); });
