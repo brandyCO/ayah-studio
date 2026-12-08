@@ -8,6 +8,7 @@ import { validTranslation } from '../data/translations';
 import { markStrip, validMark, type Mark } from './mark';
 import { validMotion, type Motion } from './motion';
 import { MAX_SCENES, SLOWMO, TRANSITIONS, type Clip, type SceneMode, type Transition } from './scenes';
+import { GRADES } from './moods';
 
 export type { SceneMode, TextEffect, Transition };
 /** Ayah: whole ayah · Line: one screen line · Half: half a line · Words: 1–3 words per step. */
@@ -312,6 +313,9 @@ export function applyLook(p: Project, look: unknown, validBackground: (id: strin
           if (b !== undefined) out.b = b;
           if (bl !== undefined) out.blur = bl;
           if ((c as Clip).whole === true) out.whole = true;
+          if (typeof c.grade === 'string' && c.grade in GRADES) out.grade = c.grade;
+          const ga = adj(c.ga, 0);
+          if (out.grade && ga !== undefined) out.ga = ga;
           return out;
         });
       }

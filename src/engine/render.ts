@@ -444,7 +444,11 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   // drawn in one shader pass (gpuFinish); the rest, and every layer without WebGL2, in Canvas 2D.
   const fin = new Finisher(ctx, t);
   if (has('ripple')) fin.ripple();
-  fin.grade(project.grade, am?.grade ?? 1);
+  // The filter of the scene on screen (its own, else the reel's); it changes at the scene's middle of a transition.
+  const sc = spans.find((x) => t < x.to - x.tOut / 2) ?? spans[spans.length - 1];
+  const own = sc ? project.clips[sc.entry] : null;
+  if (own?.grade) fin.grade(own.grade as Project['grade'], own.ga ?? 1);
+  else fin.grade(project.grade, am?.grade ?? 1);
   if (has('bloom')) fin.bloom();
   const between = (['leak', 'bokeh', 'mist', 'rain'] as const).filter(has);
   if (between.length) {

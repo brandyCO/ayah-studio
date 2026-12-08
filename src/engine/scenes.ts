@@ -22,6 +22,9 @@ export interface Clip {
   /** Show the whole picture (for landscape footage): fitted inside the frame over a soft, blurred
    *  copy of itself that fills it, instead of cropped to fill the frame. */
   whole?: boolean;
+  /** This scene's own filter (colour grade) and its strength, over the reel's (Filters → this scene). */
+  grade?: string;
+  ga?: number;
 }
 export const BLUR_MAX = 24; // frame px at blur 1
 export const CLIP_FITS: { value: ClipFit; label: string }[] = [

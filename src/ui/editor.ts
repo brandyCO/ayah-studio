@@ -1577,9 +1577,45 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       ...slider(ui('ed.brightness'), -1, () => cur?.b ?? 0, (v) => { const c = clipOf(); if (Math.abs(v) < 0.005) delete c.b; else c.b = Math.round(v * 100) / 100; }, signed),
       ...slider(ui('ed.blur'), 0, () => cur?.blur ?? 0, (v) => { const c = clipOf(); if (v < 0.005) delete c.blur; else c.blur = Math.round(v * 100) / 100; }, (v) => `${Math.round(v * 100)} %`),
       note(ui('ed.scene-adjust-note')),
+      applyAll(() => { const c = project.clips?.[entry]; return { b: c?.b, blur: c?.blur }; }),
     ];
     if (media[entry]?.video) nodes.push(section(ui('ed.video')), ...videoPanel(i));
     return nodes;
+  }
+
+  /** Apply to all (CapCut): copies these settings of the selected scene onto every scene. */
+  function applyAll(pick: () => Partial<Clip>): Node {
+    return h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: () => {
+      if (exporting) return;
+      const v = pick(), c = fitClips();
+      project.scenes.forEach((_, k) => {
+        const x = (c[k] ??= { in: 0, fit: 'loop' });
+        for (const [key, val] of Object.entries(v) as [keyof Clip, unknown][]) {
+          if (val === undefined) delete x[key]; else (x as unknown as Record<string, unknown>)[key] = val;
+        }
+      });
+      dirty = true; changed(); toast(ui('ed.applied-all'));
+    } }, icon('check', 16), ui('ed.apply-all')));
+  }
+  /** A selected scene's own filter: Same as the reel first, then the grades, its strength, Apply to all. */
+  function sceneFilter(i: number): Node[] {
+    const entry = tl?.scenes[i]?.entry ?? i;
+    const cur = () => project.clips?.[entry];
+    const setG = (g: string | undefined) => {
+      if (exporting) return;
+      const c = fitClips(), x = (c[entry] ??= { in: 0, fit: 'loop' });
+      if (g === undefined) { delete x.grade; delete x.ga; } else x.grade = g;
+      dirty = true; changed();
+    };
+    return [
+      h('div', { class: 'tiles compact' },
+        tile({ on: !cur()?.grade, label: ui('ed.reel-filter'), art: h('span', { class: `mood-art grade-${project.grade}` }), onclick: () => setG(undefined) }),
+        ...(Object.keys(GRADES) as Grade[]).map((g) => tile({
+          on: cur()?.grade === g, label: tOr(`grade.${g}`, GRADES[g].label), art: h('span', { class: `mood-art grade-${g}` }), onclick: () => setG(g),
+        }))),
+      ...(cur()?.grade && cur()!.grade !== 'none' ? amountSlider(ui('ed.grade-amount'), () => cur()?.ga ?? 1, (v) => { const x = fitClips()[entry]; if (x) x.ga = Math.round(v * 100) / 100; dirty = true; }) : []),
+      applyAll(() => ({ grade: cur()?.grade, ga: cur()?.ga })),
+    ];
   }
 
   // --- block actions (when a block is selected in the timeline) ---
@@ -1592,6 +1628,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
         { id: 'length', icon: 'gap', label: ui('ed.length'), disabled: () => count < 2, panel: () => sceneTune(i) },
         { id: 'replace', icon: 'replace', label: ui('ed.replace'), panel: () => bgPicker(i) },
         { id: 'adjust', icon: 'darken', label: ui('ed.adjust'), panel: () => sceneAdjust(i) },
+        { id: 'scene-filter', icon: 'colours', label: ui('ed.filters'), panel: () => sceneFilter(i) },
         { id: 'order', icon: 'right', label: ui('ed.order'), disabled: () => count < 2, panel: () => [
           h('div', { class: 'chips' },
             h('button', { class: 'chip', disabled: i === 0, onclick: () => moveScene(i, i - 1) }, icon('left', 16), ui('ed.move-left')),
