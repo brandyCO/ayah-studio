@@ -471,7 +471,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
     // then straight away: which of these is the lesson just shown (the others are other hadiths' lessons)
     const les = x.h?.[0];
     const lc = m && les ? choice(les, foreign.filter((f) => !(x.h ?? []).includes(f)), rnd) : null;
-    if (lc) out.push({ k: 'choice', key, item: i, inl: true, prompt: ct('c.qLesson'), opts: lc.opts.map((label) => ({ label })), right: lc.right });
+    if (lc) out.push({ k: 'choice', key, item: i, inl: true, prompt: ct('c.qLesson'), why: '', opts: lc.opts.map((label) => ({ label })), right: lc.right });
   } else {
     // a long hadith: its next part in the lessons after, then the whole of it once
     const P = hadithParts(x).length;
@@ -482,7 +482,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
     () => {
       const mine = x.h?.length ? x.h[Math.floor(rnd() * x.h.length)] : '';
       const c = mine ? choice(mine, foreign, rnd) : null;
-      return c ? { k: 'choice', key, item: i, prompt: ct('c.qLesson'), body: text, opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qLesson'), why: '', body: text, opts: c.opts.map((label) => ({ label })), right: c.right } : null;
     },
     () => {
       // the narrator's name alone (Marwan 2026-12-07), and Why? names who reported it and where

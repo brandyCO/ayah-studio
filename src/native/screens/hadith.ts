@@ -250,7 +250,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
       row({ w: IW, p: [16, 0, 0, 0], gap: 8, al: 's' },
         act(saved ? hdt('hd.saved') : hdt('hd.save'), saved ? bmOnK : bmK, saved, () => { haptic(); if (toggleSaved(id)) toast(hdt('hd.savedToast')); scr.paint(); }),
         act(hdt('hd.share'), shK, false, () => shareSheet(id, d, code)),
-        act(hdt('hd.copy'), cpK, false, () => { void navigator.clipboard.writeText(plain(d, code, show!, id)).then(() => toast(hdt('hd.copied'))).catch(() => {}); })),
+        act(hdt('hd.copy'), cpK, false, () => { haptic(6); void import('../../ui/copyAyat').then((m) => m.copyText(plain(d, code, show!, id))).then((ok) => { if (ok) toast(hdt('hd.copied')); }).catch(() => {}); })),
     ], { w: W, sh: [10, 28, '#38000000'] });
     const sec = (...k: (N | null)[]) => colN({ w: W, p: [16, 18, 16, 18], r: 20, bg: L.card, bd: [1, L.line], gap: 8 }, ...k);
     const h3 = (s: string, o: Partial<N> = {}) => tx(s, 16, L.accent, { wt: 800, ...o });
@@ -337,7 +337,8 @@ function shareSheet(id: number, d: Rec, code: string) {
     return colN({ gap: 14 },
       tx(hdt('hd.shareAs'), 20, L.text, { wt: 800 }),
       colN({ gap: 14, al: 'c' },
-        shotK ? img(shotK, 240, shotH, { r: 14 }) : colN({ w: 240, h: 300, r: 14, bg: L.soft }),
+        // A tap on the preview does nothing (it fell through to the backdrop and closed the sheet, QA 8 Dec).
+        shotK ? img(shotK, 240, shotH, { r: 14, tap: tp.on(() => {}) }) : colN({ w: 240, h: 300, r: 14, bg: L.soft, tap: tp.on(() => {}) }),
         code !== 'ar' && d.a ? row({ gap: 8, wrap: true, jc: 'c' }, ...([['both', hdt('hd.both')], ['ar', hdt('hd.arOnly')], ['tr', hdt('hd.trOnly')]] as [Show, string][])
           .map(([m, lb]) => pill(lb, show === m, () => { show = m; void draw(); sh.update(); }))) : null,
         row({ gap: 8, jc: 'c' }, pill(hdt('hd.withLink'), link, () => { link = true; save(); }), pill(hdt('hd.cardOnly'), !link, () => { link = false; save(); }))),

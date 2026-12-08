@@ -236,6 +236,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const foot = (extra: Partial<N> = {}) => {
     const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
       : card.k === 'match' ? null
+      : r.sheet ? btn(ct('c.check'), undefined, GREEN, GREEN_E) // pressed: stays green while the sheet rises over it
       : r.canCheck ? btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E) : offBtn(ct('c.check'), th);
     const cant = card.k === 'read' && card.speak && !r.speech?.done ? btn(ct('c.speakCant'), taps.on(() => r.noSpeak()), th.card, alpha(th.text, 0.15), th.text, { bd: [2, alpha(th.text, 0.15)] }) : null;
     return colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot', ...extra }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
@@ -250,8 +251,8 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
-    // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays, unseen, under it)
-    if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot({ op: 0, tap: undefined })), { ...dock, abs: [null, 0, 0, 0] });
+    // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays under it, so the bottom is never empty while it rises)
+    if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot()), { ...dock, abs: [null, 0, 0, 0] });
   } else {
     dock = foot();
     if (ansArea) dock = colN({ k: 'split' }, ansArea, dock);
