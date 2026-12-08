@@ -351,7 +351,9 @@ export function startNativePages(r: Reader) {
     const p = r.page();
     const pg = r.pageEl(p);
     // A bar the phone draws (./readerBars.ts) lies over the pages as the page's own did.
-    const ok = !dead && !wide() && !!pg && r.atRest() && clear(v) && paperSig !== '';
+    // Under a full kit page (the rival page, the shop… opened from Read) the page is the web's again, out of sight under
+    // it: the phone's drawing lay over that page (QA 8 Dec: the Quran text showed through the rival page).
+    const ok = !dead && !wide() && !!pg && r.atRest() && clear(v) && paperSig !== '' && !document.documentElement.classList.contains('kit-full');
     const pl = r.playing(), sl = r.selection();
     const rest = ok && !!pg && have.get(p) === inkSig(pg, p) && paperSig === paperSigOf(pg) && !pg.querySelector('.pulse, .stop-here');
     const root = pg ?? r.view;
@@ -528,6 +530,8 @@ export function startNativePages(r: Reader) {
   for (let n: Element | null = r.view.parentElement; n && n !== document.documentElement; n = n.parentElement) watch.observe(n, { childList: true, attributes: true, subtree: false, attributeFilter: ['hidden', 'class', 'open'] });
   for (const c of r.area.parentElement?.children ?? []) if (!c.contains(r.view)) watch.observe(c, { attributes: true, attributeFilter: ['hidden', 'class', 'open'] });
   addEventListener('resize', queue);
+  addEventListener('kit-full', queue);
+  offs.push(() => removeEventListener('kit-full', queue));
   queue();
 
   return {
