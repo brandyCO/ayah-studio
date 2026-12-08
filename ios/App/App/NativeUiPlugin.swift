@@ -743,6 +743,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         CAPPluginMethod(name: "font", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "art", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "drop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clip", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "kept", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
@@ -850,6 +851,14 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                 for (k, im) in got where NativeUiPlugin.arts[k] == nil { NativeUiPlugin.arts[k] = im }
                 call.resolve(["keys": got.map { $0.0 }])
             }
+        }
+    }
+    /// Text onto the clipboard (a tap on a kit screen is not a tap on the page, so the page's clipboard refuses it).
+    @objc func clip(_ call: CAPPluginCall) {
+        let text = call.getString("text") ?? ""
+        DispatchQueue.main.async {
+            UIPasteboard.general.string = text
+            call.resolve()
         }
     }
     /// Pictures no longer wanted let go of (the room's try-on pictures once the decorate sheet closes): memory only.

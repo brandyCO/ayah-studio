@@ -43,6 +43,10 @@ export async function ayatText(meta: SurahMeta, lo: number, hi: number, kind: Co
 
 /** Clipboard with a fallback for WebViews without the async clipboard. */
 export async function copyText(text: string): Promise<boolean> {
+  // In the apps the phone's own clipboard first: a tap on a screen the phone draws is no tap on the page, which the
+  // page's clipboard refuses (QA 8 Dec: Copy on the hadith page did nothing). An app from before has no `clip`.
+  const nu = (window as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, { clip?: (o: { text: string }) => Promise<void> }> } }).Capacitor;
+  if (nu?.isNativePlatform?.() && nu.Plugins?.NativeUi?.clip) { try { await nu.Plugins.NativeUi.clip({ text }); return true; } catch { /* the page's own below */ } }
   try {
     await navigator.clipboard.writeText(text);
     return true;
