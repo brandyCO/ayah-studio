@@ -73,6 +73,9 @@ export async function moveScreens(kind: Kind, change: () => Promise<void>, wait 
   if (busy || !moveOn()) return change();
   busy = true;
   try {
+    // A note over the screen being left goes at once, before the picture (QA 8 Dec: the note closed on the change of
+    // address but was in the picture, so it came back for the fade).
+    window.dispatchEvent(new Event('kit-leave'));
     const ok = await freeze();
     const run = change();
     if (!ok) return await run;

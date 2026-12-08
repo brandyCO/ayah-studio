@@ -7,6 +7,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../cloud/config';
 import { installId } from '../net';
 import { isNative, kitOn, platform } from '../native';
 import { t } from '../i18n';
+import { recentLog } from '../logRing';
 import { h, toast } from './dom';
 
 export type ReportKind = 'start' | 'highlight' | 'voice' | 'skip' | 'cut' | 'text' | 'reel' | 'app' | 'other' | 'follow' | 'course';
@@ -42,6 +43,23 @@ async function post(kind: ReportKind, note: string, context: ReportContext): Pro
   } catch { return false; }
 }
 
+/** Every report also goes to Sentry (one inbox for crashes, feedback and reports, which the daily triage reads), with
+ *  the app's last messages; never sampled (tag `report`). Best effort: the Supabase copy is the one kept. */
+function mirror(kind: ReportKind, note: string, context: ReportContext) {
+  const log = recentLog();
+  void import('../errors').then((m) => m.sentry()).then((S) => {
+    if (!S) return;
+    S.withScope((scope) => {
+      scope.setLevel('warning');
+      scope.setTags({ report: kind, screen: String(context.screen ?? ''), app: String(context.app ?? '') });
+      scope.setContext('report', context);
+      scope.setFingerprint(['user-report', kind]);
+      if (log) scope.addAttachment({ filename: 'log.txt', data: log, contentType: 'text/plain' });
+      S.captureMessage(`Report (${kind})${note ? `: ${note.slice(0, 160)}` : ''}`);
+    });
+  }).catch(() => { /* offline or no Sentry: Supabase keeps it */ });
+}
+
 type Queued = { kind: ReportKind; note: string; context: ReportContext };
 const readQueue = (): Queued[] => { try { return JSON.parse(localStorage.getItem(QUEUE) || '[]') as Queued[]; } catch { return []; } };
 const writeQueue = (q: Queued[]) => { try { if (q.length) localStorage.setItem(QUEUE, JSON.stringify(q.slice(-20))); else localStorage.removeItem(QUEUE); } catch { /* ignore */ } };
@@ -59,6 +77,7 @@ addEventListener('online', () => void flushReports());
 /** A report sent without the sheet (a course answer's flag, courseReport.ts): offline it waits like the others. */
 export async function sendReport(kind: ReportKind, note: string, context: ReportContext) {
   const ctx = { ...base(), ...context };
+  mirror(kind, note, ctx);
   if (!(await post(kind, note, ctx))) writeQueue([...readQueue(), { kind, note, context: ctx }]);
 }
 
@@ -67,6 +86,7 @@ export async function sendReport(kind: ReportKind, note: string, context: Report
 export async function submitReport(kind: ReportKind, note: string, context: ReportContext): Promise<boolean> {
   const clean: ReportContext = {};
   for (const [k, v] of Object.entries({ ...base(), ...context })) if (v !== undefined) clean[k] = v;
+  mirror(kind, note.trim().slice(0, 500), clean);
   if (await post(kind, note.trim().slice(0, 500), clean)) return true;
   writeQueue([...readQueue(), { kind, note: note.trim().slice(0, 500), context: clean }]);
   return false;
@@ -103,6 +123,7 @@ export function openReport(context: ReportContext = {}, opts: { listening?: bool
     for (const [k, v] of Object.entries(all)) if (v !== undefined) clean[k] = v;
     send.disabled = true;
     d.close();
+    mirror(kind, note.value.trim().slice(0, 500), clean);
     if (await post(kind, note.value.trim().slice(0, 500), clean)) toast(t('rp.thanks'));
     else { writeQueue([...readQueue(), { kind, note: note.value.trim().slice(0, 500), context: clean }]); toast(t('rp.later')); }
   };

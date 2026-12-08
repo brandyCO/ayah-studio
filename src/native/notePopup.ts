@@ -75,6 +75,8 @@ async function tree(msg: string, o: NoteOpts, L: Look): Promise<N> {
 }
 
 const onPop = (e: Event) => { if (!(e as { kitStep?: boolean }).kitStep) close(true); };
+// The screen under it is being left (shellMove, before its picture): gone at once, no slide.
+addEventListener('kit-leave', () => close(true, true));
 
 /** Shows a note (or replaces the one showing). */
 export async function notePopup(msg: string, o: NoteOpts = {}): Promise<void> {
@@ -109,7 +111,7 @@ export async function notePopup(msg: string, o: NoteOpts = {}): Promise<void> {
 /** True while a note is on screen. */
 export const noteOpen = () => open;
 
-function close(fromHistory = false) {
+function close(fromHistory = false, now = false) {
   if (!open) return;
   open = false;
   seq++;
@@ -118,7 +120,12 @@ function close(fromHistory = false) {
   removeEventListener('popstate', onPop);
   removeEventListener('hashchange', onPop);
   void import('./kit').then((k) => { k.coverOn(false); if (!fromHistory && history.state?.kitNote) k.stepBack(); });
-  void ui().move({ sid: CARD, y: H - ph + 28, op: 0, ms: 150, ease: 'css' }).then(() => ui().move({ sid: CARD, x: W * 2, y: H, ms: 0 })).catch(() => {});
-  void ui().move({ sid: SCRIM, op: 0, ms: 150 }).then(() => { if (!open) return ui().move({ sid: SCRIM, x: W * 2, ms: 0 }); }).catch(() => {});
+  if (now) {
+    void ui().move({ sid: CARD, x: W * 2, y: H, op: 0, ms: 0 }).catch(() => {});
+    void ui().move({ sid: SCRIM, x: W * 2, op: 0, ms: 0 }).catch(() => {});
+  } else {
+    void ui().move({ sid: CARD, y: H - ph + 28, op: 0, ms: 150, ease: 'css' }).then(() => ui().move({ sid: CARD, x: W * 2, y: H, ms: 0 })).catch(() => {});
+    void ui().move({ sid: SCRIM, op: 0, ms: 150 }).then(() => { if (!open) return ui().move({ sid: SCRIM, x: W * 2, ms: 0 }); }).catch(() => {});
+  }
   o.onClose?.();
 }

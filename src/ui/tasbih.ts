@@ -96,6 +96,7 @@ export function openTasbih(start: DhikrId = 'subhan') {
   window.addEventListener('hashchange', close, { once: true });
   document.body.append(d);
   d.showModal();
+  window.dispatchEvent(new Event('tasbih-opened'));
   // The counter covers the whole screen: what lies behind it stops being drawn while counting (slow phones).
   let behind: Element[] = [];
   const hideBehind = window.setTimeout(() => {

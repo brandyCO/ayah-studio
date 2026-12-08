@@ -7,7 +7,8 @@
 // 10 mosaic, 11 aurora, 12 lanterns, 13 rosette for its #2 and #3.
 import { h } from './dom';
 import { tr } from '../i18n';
-import { bustMarkup, parse } from './figure';
+import { bustMarkup, isMyCode, parse } from './figure';
+import { restFace } from '../data/persona';
 import { decorated } from './deco/deco';
 import { circlePath, edge, mix, shine, starPath, two } from './flat';
 
@@ -311,12 +312,14 @@ export function avatar(i: number | null | undefined, tier = 0, size = 36, frame 
   let inner: HTMLElement;
   if (fig) {
     // A character from the builder: head and shoulders as one image (still vector), made once per look.
-    let src = busts.get(figure!);
+    // The user's own bust wears its personality's rest face, so its key follows the personality.
+    const key = isMyCode(figure) ? `${figure}~${restFace()}` : figure!;
+    let src = busts.get(key);
     if (!src) {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="3 3 34 34" width="34" height="34">${bustMarkup(fig)}</svg>`;
       src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
       if (busts.size > 300) busts.clear();
-      busts.set(figure!, src);
+      busts.set(key, src);
     }
     inner = h('img', { src, alt: '', 'aria-hidden': 'true', draggable: 'false' });
   } else {

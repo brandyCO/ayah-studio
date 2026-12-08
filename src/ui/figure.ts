@@ -2151,7 +2151,7 @@ export function bustMarkup(f: Fig, r = 17, zoom = false): string {
   const P = plan(f), T = U(P), cape = capeHead(f);
   const hp = holdParts(f, P, cape);
   const inner = `<g transform="${T}">${capeHead(f) ? '' : hair5(f, 'nape')}<g class="fg-arms">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g></g>`
-    + `<g class="fg-head"><g transform="${T}">${head5(f)}</g></g>${hp.fore ? `<g transform="${T}">${hp.fore}</g>` : ''}`;
+    + `<g class="fg-head"><g transform="${T}">${head5(f, { xp: !zoom && isMyFigure(f) ? ((restFace() || null) as Xp | null) : null })}</g></g>${hp.fore ? `<g transform="${T}">${hp.fore}</g>` : ''}`;
   const id = `fg${++uid}`;
   const [a, b] = BG[f.bg];
   // A window round the head, a little below its middle so the shoulders show (box units).
