@@ -6,6 +6,7 @@
 import { isNative } from './native';
 import { kidsOn } from './data/kids';
 import { lastRead, pathMode } from './ui/prefs';
+import { t } from './i18n';
 
 const READ = /^#\/s\/\d{1,3}(\/\d{1,3})?$/;
 const ROOTS = ['#/goals', '#/learn', '#/ranks', '#/me'];
@@ -31,7 +32,7 @@ function overStale() {
 
 /** Reward moments the phone is playing (chests, streak, level up, gifts: src/native/moment.ts), which push no history
  *  entry: back waits until they are over instead of leaving the screen under them. */
-let moments = 0;
+let moments = 0, lastBack = 0;
 addEventListener('kit-moment', (e) => { moments = Number((e as CustomEvent).detail) || 0; });
 
 /** Where each screen opened inside the app came from (a tab, the reader or another such screen), so back returns there
@@ -73,7 +74,15 @@ async function init() {
     // page, then back, left the app).
     const rf = READ.test(h) ? readFrom() : null;
     if (rf) { if (canGoBack) { overStale(); history.back(); } else location.replace(rf); return; }
-    if (isHome(h)) { void App.minimizeApp(); return; }
+    // Like TikTok (Marwan 8 Dec): one back never leaves the app. On the home tab the first back says "press back again",
+    // and only a second back right after it (or right after a back that brought you home) puts the app away.
+    if (isHome(h)) {
+      if (Date.now() - lastBack < 2500) { lastBack = 0; void App.minimizeApp(); return; }
+      lastBack = Date.now();
+      void import('./ui/dom').then((m) => m.toast(t('common.backExit'))).catch(() => {});
+      return;
+    }
+    lastBack = Date.now();
     const to = backTarget(h);
     if (to) { overStale(); location.replace(to); return; }
     const root = ROOTS.includes(h) || h === '#/kids' || READ.test(h) ? null : ROOTS.find((r) => h.startsWith(`${r}/`));
