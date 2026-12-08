@@ -254,6 +254,86 @@ const shoes = (right: boolean): Scene => (v) => {
   return svg(BG[bg] + c.g + closeUp(`<g transform="translate(146 44) scale(1.1)">${feet(right, k)}</g>`, 146, 104, 72, 188, 50, `sh${v}${right ? 1 : 0}`));
 };
 
+// Leaving and coming home: a house with its door open. Leaving = outside in daylight, stepping away from the open door
+// (inside dark behind it); coming in = inside the home, the open door showing the day outside, one at home greeting
+// them with a raised right hand (screen-left). The masjid: its arched door, stepping in.
+const house = (x: number, open: string) => `<rect x="${x}" y="40" width="92" height="114" fill="#E9C89A"/><path d="M${x - 8} 44L${x + 46} 12L${x + 100} 44Z" fill="#B5553C"/><rect x="${x + 26}" y="70" width="40" height="84" rx="3" fill="${open}"/><path d="M${x + 26} 70l-14 6v84l14 -6Z" fill="#B97A4B" stroke="#8A5A33" stroke-width="2"/>`;
+const SKY = '<rect width="200" height="200" fill="#A9DBF7"/><circle cx="168" cy="30" r="14" fill="#FFE07A"/><rect y="152" width="200" height="48" fill="#C9B48A"/><path d="M0 152h200" stroke="#A8936A" stroke-width="2"/>';
+const GREET: ArmS = { x: -84, y: 10, hand: 'raise', elbow: [-102, 128] };
+const leaveHome: Scene = (v) => {
+  const k = [0, 1, 2, 3, 4][v % 5];
+  const c = who(k, false, [null, null], 68, 26, .58, 'happy');
+  return svg(SKY + house(4, '#3A2A22') + `<path d="M34 154h40" stroke="#8A5A33" stroke-width="4"/>` + c.g);
+};
+const HOME_PAIRS: [number, number][] = [[0, 2], [1, 3], [4, 0], [3, 1], [2, 4]];
+const enterHome: Scene = (v) => {
+  const [a, b] = HOME_PAIRS[v % 5];
+  const door = '<rect x="104" y="28" width="70" height="124" rx="3" fill="#A9DBF7"/><rect x="104" y="118" width="70" height="34" fill="#A6DC7A"/><circle cx="160" cy="50" r="9" fill="#FFE07A"/><path d="M104 28l-16 8v122l16 -6Z" fill="#B97A4B" stroke="#8A5A33" stroke-width="2"/><rect x="100" y="24" width="78" height="6" fill="#8A5A33"/>';
+  const comer = who(a, false, [null, null], 86, 34, .54, 'happy');
+  const host = who(b, false, [GREET, null], -2, 34, .54, 'happy');
+  return svg('<rect width="200" height="200" fill="#F3D3A6"/><rect y="152" width="200" height="48" fill="#D9A86E"/>' + door + comer.g + host.g);
+};
+const masjidIn: Scene = (v) => {
+  const k = [0, 2, 4, 0, 2][v % 5];
+  const arch = '<rect width="200" height="200" fill="#B9CBEB"/><path d="M40 152V60h120v92Z" fill="#E8EEF8"/><path d="M70 152V86a30 30 0 0 1 60 0v66Z" fill="#2F5E9E"/><path d="M70 152V86a30 30 0 0 1 60 0v66" fill="none" stroke="#F2C14E" stroke-width="4"/><path d="M30 60h140l-8 -12H38Z" fill="#2F8F6A"/><rect x="92" y="18" width="16" height="30" fill="#E8EEF8"/><path d="M86 22a14 14 0 0 1 28 0Z" fill="#2F8F6A"/><rect y="152" width="200" height="48" fill="#8EA6D4"/>';
+  const c = who(k, false, [null, null], 34, 34, .54, 'happy');
+  return svg(arch + c.g);
+};
+// Sleeping on the right side: lying in bed, the RIGHT side down. Facing us, the right side is screen-left, so the
+// figure is turned a quarter to the left: head on the left, right side on the mattress. Near-miss: the other side.
+const CHEEK: ArmS = { x: -30, y: 48, elbow: [-88, 128], front: true, hand: 'palm' };
+const sleepSide = (right: boolean): Scene => (v) => {
+  const k = [0, 1, 2, 3, 4][v % 5];
+  const r = figureArms(fig(k, false), [CHEEK, null], 'sleepy' as never);
+  const g = r.svg.replace(/^<svg[^>]*>/, '<g>').replace(/<\/svg>$/, '</g>');
+  const body = right ? `<g transform="translate(10 160) rotate(-90) scale(.48)">${g}</g>` : `<g transform="translate(190 64) rotate(90) scale(.48)">${g}</g>`;
+  const pillow = right ? '<rect x="6" y="96" width="40" height="40" rx="12" fill="#fff"/>' : '<rect x="154" y="96" width="40" height="40" rx="12" fill="#fff"/>';
+  const blanket = `<path d="${right ? 'M82 112H198V156H82Z' : 'M2 112H118V156H2Z'}" fill="${['#6E8FD8', '#D86E8F', '#5DB38A', '#E0A04A', '#8A6ED8'][v % 5]}"/>`;
+  const frame = '<rect x="0" y="150" width="200" height="22" rx="6" fill="#A87442"/><rect x="6" y="170" width="10" height="20" fill="#8A5A33"/><rect x="184" y="170" width="10" height="20" fill="#8A5A33"/>';
+  return svg(BG.night + frame + pillow + body + blanket);
+};
+
+// Licking the fingers after eating: the bowl or plate empty, the right hand's three fingers at the lips (close-up).
+function lips(k: number) {
+  const [sk, skd] = SWATCH.skin[fig(k, true).skin];
+  return `<rect x="-60" y="-60" width="120" height="120" fill="${sk}"/><path d="M-22 -8q22 -10 44 0q-22 18 -44 0Z" fill="#C0504D"/><path d="M-22 -8q22 6 44 0" stroke="#8E2F2C" stroke-width="2" fill="none"/>` +
+    `<g transform="translate(8 -22)"><path d="M-14 60V18a5 5 0 0 1 10 0v-6a5 5 0 0 1 10 0v4a5 5 0 0 1 10 0v44Z" fill="${sk}" stroke="#1F2A44" stroke-width="2.6"/><path d="M-20 34q-8 -4 -6 -14q2 -6 10 0l2 10" fill="${sk}" stroke="#1F2A44" stroke-width="2.6"/><path d="M-4 18v30M6 16v32" stroke="#1F2A44" stroke-width="1.6" opacity=".5"/></g>`;
+}
+const lick: Scene = (v) => {
+  const k = [0, 1, 2, 3, 4][v % 5], bg = ['home', 'kitchen', 'home', 'garden', 'home'][v % 5];
+  const c = who(k, true, [R2MOUTH, ON_KNEE_L], 4, 10, .66);
+  const empty = v % 2 ? '<ellipse cx="80" cy="166" rx="26" ry="7" fill="#fff"/><ellipse cx="80" cy="165" rx="20" ry="4.6" fill="#EDEFF5"/>' : bowl(80, 166);
+  return svg(BG[bg] + c.g + sufra(170) + empty + closeUp(`<g transform="translate(150 96)">${lips(k)}</g>`, 150, 96, c.R[0], c.R[1] - 4, 44, `lk${v}`));
+};
+// Drinking: breathe OUTSIDE the cup (the cup lowered from the lips, the breath going away from it), never into it.
+// Near-miss: the cup at the lips with the breath going into it (bubbles).
+function sip(k: number, out: boolean) {
+  const [sk] = SWATCH.skin[fig(k, true).skin];
+  const face = `<rect x="-60" y="-60" width="120" height="120" fill="${sk}"/><path d="M-14 -20q14 -6 28 0q-14 12 -28 0Z" fill="#C0504D"/>`;
+  const glassAt = (y: number) => `<g transform="translate(0 ${y})"><path d="M-20 -24h40l-5 50h-30Z" fill="#E8F6FF" stroke="#9CCBEA" stroke-width="2.4"/><path d="M-18 -6h36l-3.4 30h-29.2Z" fill="#6EC1F2"/></g>`;
+  if (out) return face + glassAt(36) + `<path d="M-18 -16q-14 -6 -24 4M-18 -10q-16 0 -26 12" stroke="#2A6FB3" stroke-width="4" fill="none" stroke-linecap="round" stroke-dasharray="6 5"/>`;
+  return face + glassAt(8) + `<g fill="#fff">${[[-6, 10], [4, 4], [10, 14], [-2, 20], [6, 24]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3"/>`).join('')}</g><path d="M0 -14v10" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`;
+}
+const LOW: ArmS = { x: -22, y: 126, elbow: [-80, 134], front: true, hand: 'fist' };
+const breathe = (out: boolean): Scene => (v) => {
+  const k = [1, 0, 3, 2, 4][v % 5], bg = ['kitchen', 'home', 'garden', 'home', 'garden'][v % 5];
+  const c = who(k, true, [out ? LOW : R2MOUTH, ON_KNEE_L], 4, 10, .66);
+  return svg(BG[bg] + c.g + sufra(170, '#3C8DD9', '#2A6FB3') + glass(c.R[0] + 6, c.R[1] - 8, out ? 0 : -18) +
+    closeUp(`<g transform="translate(150 100)">${sip(k, out)}</g>`, 150, 100, c.R[0] + 6, c.R[1] - 8, 44, `br${v}${out ? 1 : 0}`));
+};
+// Both shoes on (or both off), never walking in one: a close-up of the feet.
+function pair(one: boolean, k: number) {
+  const [sk, skd] = SWATCH.skin[fig(k, false).skin], [o] = SWATCH.outC[fig(k, false).outC];
+  const foot = (x: number) => `<path d="M${x - 9} 40v18q0 8 9 8h2q9 0 9 -8v-18Z" fill="${sk}" stroke="${skd}" stroke-width="1.4"/>`;
+  const sandal = (x: number) => `<path d="M${x - 12} 66h24v6h-24Z" fill="#7A4A26"/><path d="M${x - 10} 56h20v7h-20Z" fill="#A86C35" stroke="#5A3418" stroke-width="1.4"/>`;
+  return `<g><rect x="-26" y="0" width="16" height="42" fill="${o}"/><rect x="12" y="0" width="16" height="42" fill="${o}"/>${foot(-18)}${foot(20)}${sandal(-18)}${one ? '' : sandal(20)}</g>`;
+}
+const shoesPair = (one: boolean): Scene => (v) => {
+  const k = [0, 2, 1, 3, 4][v % 5], bg = ['garden', 'masjid', 'home', 'garden', 'home'][v % 5];
+  const c = who(k, false, [null, null], -10, -8, .66, 'happy');
+  return svg(BG[bg] + path + c.g + closeUp(`<g transform="translate(146 44) scale(1.1)">${pair(one, k)}</g>`, 146, 104, 72, 188, 50, `sp${v}${one ? 1 : 0}`));
+};
+
 export const ACTS: { id: string; n: number; draw: Scene }[] = [
   { id: 'eat-right', n: 5, draw: eat(true) },
   { id: 'eat-left', n: 3, draw: eat(false) },
@@ -277,5 +357,15 @@ export const ACTS: { id: string; n: number; draw: Scene }[] = [
   { id: 'quran', n: 5, draw: quran },
   { id: 'shoes-right', n: 5, draw: shoes(true) },
   { id: 'shoes-left', n: 3, draw: shoes(false) },
+  { id: 'leave-home', n: 5, draw: leaveHome },
+  { id: 'enter-home', n: 5, draw: enterHome },
+  { id: 'masjid-in', n: 5, draw: masjidIn },
+  { id: 'sleep-right', n: 5, draw: sleepSide(true) },
+  { id: 'sleep-left', n: 3, draw: sleepSide(false) },
+  { id: 'lick', n: 5, draw: lick },
+  { id: 'drink-breath', n: 5, draw: breathe(true) },
+  { id: 'drink-blow', n: 3, draw: breathe(false) },
+  { id: 'shoes-both', n: 5, draw: shoesPair(false) },
+  { id: 'shoes-one', n: 3, draw: shoesPair(true) },
 ];
 export function scene(id: string, v: number): string { return ACTS.find((a) => a.id === id)?.draw(v) ?? ''; }

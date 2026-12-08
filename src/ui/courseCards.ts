@@ -636,6 +636,13 @@ const PIC_ASK: Record<number, { ask: Parameters<typeof ct>[0]; act: string; miss
   6276: { ask: 'c.pQuran', act: 'quran' },
   5357: { ask: 'c.pShoes', act: 'shoes-right', miss: 'shoes-left' },
   3018: { ask: 'c.pShoes', act: 'shoes-right', miss: 'shoes-left' },
+  3504: { ask: 'c.pLeave', act: 'leave-home' }, 3037: { ask: 'c.pHome', act: 'enter-home' },
+  65092: { ask: 'c.pMasjid', act: 'masjid-in' }, 65091: { ask: 'c.pMasjid', act: 'masjid-in' },
+  6335: { ask: 'c.pSleep', act: 'sleep-right', miss: 'sleep-left' }, 11258: { ask: 'c.pSleep', act: 'sleep-right', miss: 'sleep-left' },
+  2935: { ask: 'c.pLick', act: 'lick' }, 10103: { ask: 'c.pLick', act: 'lick' },
+  58123: { ask: 'c.pDrink', act: 'drink-breath', miss: 'drink-blow' }, 5453: { ask: 'c.pDrink', act: 'drink-breath', miss: 'drink-blow' },
+  4225: { ask: 'c.pDrink', act: 'drink-breath', miss: 'drink-blow' },
+  5369: { ask: 'c.pWalkShoes', act: 'shoes-both', miss: 'shoes-one' },
 };
 function picCard(x: { id: number }, key: string, item: number, rnd: () => number): Card | null {
   const p = PIC_ASK[x.id];
