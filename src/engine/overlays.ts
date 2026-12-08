@@ -139,7 +139,7 @@ const textFont = () => `800 ${TEXT_PX}px ${FONT_UI}`;
  *  (the user's words also slide clear of the Quran text). */
 export function fitOverlayPose(o: Overlay, p: Pose, box: Rect, avoid: Rect[], region: Rect = SAFE): Pose {
   const s = clampS(o.kind, p.s);
-  if (o.kind === 'text') return fitFreePose('text', { ...p, s }, box, region, OV_SCALE.text[0], avoid);
+  if (o.kind === 'text') return fitFreePose('text', { ...p, s }, box, region, OV_SCALE.text[0], avoid, 28); // a clear gap from the ayah
   // Pictures may reach past the safe area, but half of them always stays in the frame.
   const r = posedRect(box, { ...p, s });
   const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;

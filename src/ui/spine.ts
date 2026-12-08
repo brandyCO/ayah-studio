@@ -131,6 +131,7 @@ export function createSpine(o: SpineOptions) {
   let fling = 0;
   let height = TRACKS + 20;
   let vy = 0; // the tracks scrolled up by this much (the ruler and the playhead stay)
+  let shownSel = ''; // the selected block last scrolled into view
   const lanes = () => o.lanes?.() ?? [];
   const contentH = () => (lanes().length ? laneY(lanes().length) + 4 : TRACKS + 12);
   const maxVy = () => Math.max(0, contentH() - height);
@@ -603,6 +604,18 @@ export function createSpine(o: SpineOptions) {
     const inside = left >= layerLeft - 1e-9 && (left - layerLeft) * pps + w <= layerW * 3 + 0.5;
     const fullH = Math.max(height, contentH());
     vy = Math.min(vy, maxVy());
+    // A block just selected (a new overlay, a tap on the preview) scrolls into view once.
+    const sel = o.selection();
+    const sk = sel?.kind === 'item' ? `${sel.lane}:${sel.id}` : '';
+    if (sk !== shownSel) {
+      shownSel = sk;
+      const k = sel?.kind === 'item' ? lanes().findIndex((l) => l.id === sel.lane && l.items.some((it) => it.id === sel.id)) : -1;
+      if (k >= 0) {
+        const y = laneY(k);
+        if (y - vy < RULER + 4) vy = Math.max(0, y - RULER - 4);
+        else if (y + LANE - vy > height - 4) vy = Math.min(maxVy(), y + LANE - height + 4);
+      }
+    }
     if (tracksDirty || pps !== layerPps || w !== layerW || dpr !== layerDpr || fullH !== layerH || !inside) {
       tracksDirty = false;
       layerPps = pps;

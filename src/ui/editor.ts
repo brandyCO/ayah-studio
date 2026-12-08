@@ -27,7 +27,7 @@ import {
 } from '../engine/project';
 import { arrangeReel, audioSpans, breathJoins, trimLimits, voiceOnset, voiceStart, type ReelPlan } from '../engine/recitation';
 import { render, type RenderInfo } from '../engine/render';
-import { IDENTITY, keyIndex, addKey, removeKey, placed, type Layer, type Pose } from '../engine/motion';
+import { IDENTITY, keyIndex, addKey, removeKey, placed, poseAt, type Layer } from '../engine/motion';
 import { loadOverlayMedia, MAX_OVERLAYS, MIN_OVERLAY, overlayId, prepareOverlays, TEXT_MAX, type Overlay } from '../engine/overlays';
 import { loadLogo } from '../data/logos';
 import { markPanel, saveMark, savedMark } from './markPanel';
@@ -1678,6 +1678,13 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
           h('button', { class: 'chip', disabled: i === 0, onclick: () => move(0) }, ui('ov.back'))),
           note(ui('ov.order-note'))];
       } },
+      ...styleOpts(o.kind === 'text' ? 'ovText' : 'ovMedia', () => ({ ...pickKeys(o, OV_STYLE), s: o.track ? poseAt(o.track, Math.min(o.to, Math.max(o.from, t))).s : 1 }),
+        (v) => {
+          const { s: sc, ...rest } = v as Partial<Overlay> & { s?: number };
+          for (const k of OV_STYLE) delete o[k];
+          Object.assign(o, rest);
+          if (typeof sc === 'number') { const p = poseAt(o.track, t); o.track = placed(o.track, t, { ...p, s: sc }); }
+        }),
       { id: 'ov-delete', icon: 'trash', label: ui('ed.delete'), action: remove },
     );
     return opts;
@@ -1709,6 +1716,54 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       { id: 'fx-whole', icon: 'full', label: ui('efx.whole'), disabled: () => !sp(), action: () => { dropSpan(x); changed(); } },
       { id: 'fx-delete', icon: 'trash', label: ui('ed.delete'), action: () => { project.touches = project.touches.filter((y) => y !== x); dropSpan(x); select(null); changed(); } },
     ];
+  }
+  // --- Copy style / Paste style (CapCut): a scene's look onto another scene, a text's look onto another
+  //     text; kept on this device, so it also pastes into another reel. Never timing or content. ---
+  const SCENE_STYLE = ['b', 'blur', 'c', 's', 'w', 'kb', 'grade', 'ga', 'whole'] as const;
+  const OV_STYLE = ['color', 'box', 'op', 'fade'] as const;
+  type StyleKind = 'scene' | 'ovText' | 'ovMedia';
+  function pickKeys<T extends object, K extends keyof T>(o: T, keys: readonly K[]): Partial<T> {
+    const out: Partial<T> = {};
+    for (const k of keys) if (o[k] !== undefined) out[k] = o[k];
+    return out;
+  }
+  const copied = (): { k: StyleKind; v: Record<string, unknown> } | null => {
+    try { const x = JSON.parse(localStorage.getItem('studioStyle') ?? 'null'); return x && typeof x.k === 'string' && x.v && typeof x.v === 'object' ? x : null; } catch { return null; }
+  };
+  function styleOpts(k: StyleKind, get: () => Record<string, unknown>, put: (v: Record<string, unknown>) => void): Opt[] {
+    return [
+      { id: 'style-copy', icon: 'copy', label: ui('cs.copy'), action: () => {
+        try { localStorage.setItem('studioStyle', JSON.stringify({ k, v: get() })); } catch { /* storage full: nothing kept */ }
+        toast(ui('cs.copied'));
+      } },
+      { id: 'style-paste', icon: 'colours', label: ui('cs.paste'), disabled: () => copied()?.k !== k, action: () => {
+        const c = copied();
+        if (!c || c.k !== k || exporting) return;
+        put(sanitizeStyle(k, c.v));
+        if (k === 'scene') scenesChanged();
+        changed();
+      } },
+    ];
+  }
+  /** What is pasted is checked again like a stored draft (it came from storage). */
+  function sanitizeStyle(k: StyleKind, v: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    const num = (x: unknown, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : undefined);
+    if (k === 'scene') {
+      for (const key of ['b', 'c', 's', 'w'] as const) { const x = num(v[key], -1, 1); if (x !== undefined) out[key] = x; }
+      for (const key of ['blur', 'ga'] as const) { const x = num(v[key], 0, 1); if (x !== undefined) out[key] = x; }
+      if (typeof v.kb === 'boolean') out.kb = v.kb;
+      if (v.whole === true) out.whole = true;
+      if (typeof v.grade === 'string' && v.grade in GRADES) out.grade = v.grade;
+    } else {
+      if (k === 'ovText' && typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color)) out.color = v.color;
+      if (k === 'ovText' && v.box === true) out.box = true;
+      const op = num(v.op, 0.1, 1), fade = num(v.fade, 0, 2), sc = num(v.s, k === 'ovText' ? 0.35 : 0.15, k === 'ovText' ? 3 : 2.2);
+      if (op !== undefined) out.op = op;
+      if (fade !== undefined) out.fade = fade;
+      if (sc !== undefined) out.s = sc;
+    }
+    return out;
   }
   const ovThumb = (id: string) => { const b = backgroundById(id); return 'thumb' in b ? b.thumb : undefined; };
   function lanes(): Lane[] {
@@ -1811,6 +1866,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
         { id: 'replace', icon: 'replace', label: ui('ed.replace'), panel: () => bgPicker(i) },
         { id: 'adjust', icon: 'darken', label: ui('ed.adjust'), panel: () => sceneAdjust(i) },
         { id: 'scene-filter', icon: 'colours', label: ui('ed.filters'), panel: () => sceneFilter(i) },
+        ...styleOpts('scene', () => { const c = project.clips?.[tl?.scenes[i]?.entry ?? i]; return c ? pickKeys(c, SCENE_STYLE) : {}; },
+          (v) => { const e = tl?.scenes[i]?.entry ?? i, c = fitClips(), x = (c[e] ??= { in: 0, fit: 'loop' }); for (const k of SCENE_STYLE) delete x[k]; Object.assign(x, v); }),
         { id: 'order', icon: 'right', label: ui('ed.order'), disabled: () => count < 2, panel: () => [
           h('div', { class: 'chips' },
             h('button', { class: 'chip', disabled: i === 0, onclick: () => moveScene(i, i - 1) }, icon('left', 16), ui('ed.move-left')),
