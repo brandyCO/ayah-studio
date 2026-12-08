@@ -17,6 +17,7 @@ import { toast } from '../../ui/dom';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt } from './base';
+import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, figureSvg, parse } from '../../ui/figure';
 import {
   BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, row, safe, showTree,
@@ -40,7 +41,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     noteLamps(await showTree(tree, taps, { slide, by: me }));
   };
   void paint();
-  cardKit.draw = false; // the kit has no drawing surface yet: no tracing cards on the phone
+  cardKit.draw = true; // tracing on the kit's pad (lessonParts.ts)
   const prep = await prepareLesson(c, unitId, which);
   if (stopped) return () => {};
   if (prep === 'back') { back(); return () => {}; }
@@ -184,6 +185,21 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       taps.field = (_f, v, submit) => { r.typeText(v); if (submit && r.canCheck && !r.sheet) r.check(); };
       answer = colN({ k: 'ans' }, row({ id: fid, minH: 64, r: 16, bd: [2, alpha(th.text, 0.15)], bg: th.card }));
     }
+    else if (card.k === 'trace') {
+      // trace the letter on the kit's pad: the phone draws the ink, each stroke comes back to be measured
+      const S = Math.min(300, innerWidth - 64);
+      if (pad?.n !== r.traceN) {
+        pad?.stop();
+        const g = await traceGuide(card.letter, S);
+        const p: Pad = { n: r.traceN, id: newPad(), g, strokes: [], stop: () => {} };
+        p.stop = onTrace(p.id, (pts) => { if (pad !== p) return; p.strokes.push(pts); r.setTrace(traceScore(p.g, p.strokes).ok ? 1 : 0); });
+        pad = p;
+      }
+      const p = pad;
+      const clear = () => { p.stop(); p.id = newPad(); p.strokes = []; p.stop = onTrace(p.id, (pts) => { if (pad !== p) return; p.strokes.push(pts); r.setTrace(traceScore(p.g, p.strokes).ok ? 1 : 0); }); r.setTrace(-1); r.redraw(); };
+      answer = colN({ k: 'ans', al: 'c', gap: 10 }, row({ k: p.id, self: 'c' }, tracePad(p.id, p.g, th)),
+        r.sheet ? null : row({ self: 'c', p: [6, 14, 6, 14], tap: taps.on(clear), label: ct('c.traceClear') }, tx(ct('c.traceClear'), 15, BLUE, { wt: 800 })));
+    }
     else if (card.k === 'order') {
       const piece = (k: number) => pieceNode(pieceText(card, k), card.ar, taps.on(() => r.tapPiece(k)), th, hadith);
       const rtl = card.ar || card.dir === 'rtl' || undefined;
@@ -323,6 +339,9 @@ function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: 
     o.ar ? arText(o.label, !hadith, 19, ink, { lh: 40 }) : tx(o.label, 16, ink, { lh: 23, ta: 'c' }));
 }
 /** A choice's picture, drawn once as art (its SVG as it is). */
+interface Pad { n: number; id: string; g: TraceGuide; strokes: number[][]; stop: () => void }
+let pad: Pad | null = null;
+
 function picArt(svg: string): Promise<string> {
   let h = 0; for (let i = 0; i < svg.length; i++) h = (h * 31 + svg.charCodeAt(i)) | 0;
   return drawn(`cl-pic:${h}`, () => {

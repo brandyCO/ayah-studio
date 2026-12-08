@@ -534,7 +534,9 @@ export class LessonRun {
   typeText(v: string) { if (this.sheet) return; const was = this.typed.trim().length > 0; this.typed = v; if (was !== v.trim().length > 0) this.emit(); }
   /** how much of the letter's shape the finger covered (0 … 1), −1 before any stroke; traceN: a new canvas per card */
   traceScore = -1; traceN = 0;
-  setTrace(score: number) { if (this.sheet) return; const was = this.traceScore >= 0; this.traceScore = score; if (!was) this.emit(); }
+  /** paint again (a cleared tracing pad) */
+  redraw() { this.emit(); }
+  setTrace(score: number) { if (this.sheet) return; const was = this.traceScore >= 0; this.traceScore = score; if (was !== score >= 0) this.emit(); }
   choose(k: number) { if (this.sheet) return; haptic(); sfx.tick(); this.pick = k; this.emit(); }
   /** a piece of an order card: from the bank to the line, or back */
   tapPiece(k: number) {
