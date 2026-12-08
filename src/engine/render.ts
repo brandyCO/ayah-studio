@@ -11,7 +11,7 @@ import { tajweedLines } from './tajweed';
 import { breathAt, darken, drift, shade, soften } from './cinema';
 import { AR_LINE, AR_SIZE_MIN, EN_LINE, EN_MIN, FONT_AR, FONT_EN, FONT_NAME, FONT_UI, H, SAFE, setFrame, TITLE_SIZES, titleBlock, W, type Fit } from './layout';
 import { knockedLogo, logoImage, markFx, markPose, markShown, MARK_FONT, type Mark } from './mark';
-import { fitBgPose, fitTextPose, IDENTITY, poseAt, type Pose, type Rect } from './motion';
+import { fitBgPose, fitFreePose, fitTextPose, IDENTITY, poseAt, posedRect, type Pose, type Rect } from './motion';
 import { darkK, GRADES, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from './moods';
 import type { Project } from './project';
 import { reference } from '../data/quran';
@@ -344,6 +344,15 @@ export interface RenderInfo {
   /** The pose that would be drawn for a requested one (kept legible and inside the frame). */
   fitText: (p: Pose) => Pose;
   fitBg: (p: Pose) => Pose;
+  /** The Arabic and the translation as drawn (frame units), and the translation's own move. */
+  ar?: Rect | null;
+  en?: Rect | null;
+  enPose?: Pose;
+  fitEn?: (p: Pose) => Pose;
+  /** The surah name + reference as drawn, its own move and the pose that would be drawn for one. */
+  title?: Rect | null;
+  titlePose?: Pose;
+  fitTitle?: (p: Pose) => Pose;
   /** The user's own mark as drawn (frame units), or null. */
   mark?: Rect | null;
   /** The small Ayamo mark as drawn (frame units), or null. */
@@ -507,27 +516,32 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   const T0 = titleBlock(project.titleSize, project.surahName !== false);
   let textPose = IDENTITY;
   let box: Rect | null = null;
+  let arBox: Rect | null = null, enBox: Rect | null = null; // each as laid out, before any move
+  let region: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: lay.text.bottom };
   if (ev || en) {
     const below = project.titlePos === 'below';
     let y0 = ev ? arTop : enTop, y1 = en ? enTop + enH(en) : arTop + (ev ? arH(ev.ar) : 0);
     if (below) y1 = titleTop + T0;
-    let w = 0;
+    let wA = 0, wE = 0;
     if (ev) {
       ctx.font = `${ev.ar.size}px ${FONT_AR}`;
-      for (const l of ev.ar.lines) w = Math.max(w, ctx.measureText(l).width);
+      for (const l of ev.ar.lines) wA = Math.max(wA, ctx.measureText(l).width);
+      arBox = { x0: W / 2 - wA / 2 - 8, x1: W / 2 + wA / 2 + 8, y0: arTop, y1: arTop + arH(ev.ar) };
     }
     if (en) {
       ctx.font = `${en.size}px ${lay.enFont}`;
-      for (const l of en.lines) w = Math.max(w, ctx.measureText(l).width);
+      for (const l of en.lines) wE = Math.max(wE, ctx.measureText(l).width);
+      enBox = { x0: W / 2 - wE / 2 - 8, x1: W / 2 + wE / 2 + 8, y0: enTop, y1: enTop + enH(en) };
     }
+    const w = Math.max(wA, wE);
     if (!ev) y0 = enTop;
     box = { x0: W / 2 - w / 2 - 8, x1: W / 2 + w / 2 + 8, y0, y1 };
     const tr = project.motion?.text;
-    const region = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: below ? lay.title + T0 : lay.text.bottom };
+    region = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: below ? lay.title + T0 : lay.text.bottom };
     const minS = Math.max(ev ? Math.min(1, AR_SIZE_MIN / ev.ar.size) : 0, en ? Math.min(1, EN_MIN / en.size) : 0, 0.01);
-    const b = box;
-    if (tr) textPose = fitTextPose(poseAt(tr, t), b, region, minS);
-    if (info) info.fitText = (p) => fitTextPose(p, b, region, minS);
+    const b = box, rg = region;
+    if (tr) textPose = fitTextPose(poseAt(tr, t), b, rg, minS);
+    if (info) info.fitText = (p) => fitTextPose(p, b, rg, minS);
   }
   const tcx = W / 2, tcy = box ? (box.y0 + box.y1) / 2 : H / 2;
   const posedText = (draw: () => void) => {
@@ -539,7 +553,41 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     draw();
     ctx.restore();
   };
+  // A box after the block's move (about the block's centre).
+  const viaBlock = (r: Rect): Rect => ({
+    x0: tcx + textPose.x + (r.x0 - tcx) * textPose.s, x1: tcx + textPose.x + (r.x1 - tcx) * textPose.s,
+    y0: tcy + textPose.y + (r.y0 - tcy) * textPose.s, y1: tcy + textPose.y + (r.y1 - tcy) * textPose.s,
+  });
+  /** Draw what was laid out in `from` so that it lands on `to` (same shape, uniform scale). */
+  const mapped = (from: Rect, to: Rect, draw: () => void) => {
+    const k = (to.x1 - to.x0) / Math.max(1, from.x1 - from.x0);
+    ctx.save();
+    ctx.translate((to.x0 + to.x1) / 2, (to.y0 + to.y1) / 2);
+    ctx.scale(k, k);
+    ctx.translate(-(from.x0 + from.x1) / 2, -(from.y0 + from.y1) / 2);
+    draw();
+    ctx.restore();
+  };
+  // The translation moved on its own, on top of the block's move: inside the text area, legible, never
+  // over the Arabic (rule 6).
+  const arShown = arBox && viaBlock(arBox);
+  const enAt = enBox && viaBlock(enBox);
+  let enPose = IDENTITY;
+  let enShown = enAt;
+  if (enAt && en) {
+    const minE = Math.min(1, EN_MIN / Math.max(1, en.size * textPose.s));
+    const avoid = arShown ? [arShown] : [];
+    const rg = region;
+    const fitEn = (p: Pose) => fitFreePose('en', p, enAt, rg, minE, avoid);
+    const tr = project.motion?.en;
+    if (tr) { enPose = fitEn(poseAt(tr, t)); enShown = posedRect(enAt, enPose); }
+    if (info) info.fitEn = fitEn;
+  }
   if (info) {
+    info.ar = arShown;
+    info.en = enShown;
+    info.enPose = enPose;
+    if (!enAt) info.fitEn = (p) => p;
     info.textPose = textPose;
     info.bgPose = bgPose;
     const fw = W, fh = H;
@@ -559,14 +607,17 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     const tajweed = project.tajweed && ayah ? tajweedLines(ayah.words, ev.first, ev.ar.counts, ayah.tajweed) : null;
     drawText(ctx, fx, ev, t, { lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: FONT_AR, dir: 'rtl', color: colors.ar, opacity: 1, hl, tajweed, breath: cine ? breathAt(tl.breath, t) : 0 });
   }
+  });
   if (en) {
     // Synced meanings move with their words; a whole-ayah translation turns pages on its own timing.
     setTextShadow(ctx, colors.en);
     // Synced meanings are English; a whole-ayah translation runs in its own direction (e.g. Urdu).
     const dir = project.translationMode === 'words' ? 'ltr' : tl.translation.dir;
-    drawText(ctx, fx, en, t, { lines: en.lines, size: en.size, lh: EN_LINE, top: enTop, font: lay.enFont, dir, color: colors.en, opacity: 0.92 });
+    const drawEn = () => drawText(ctx, fx, en, t, { lines: en.lines, size: en.size, lh: EN_LINE, top: enTop, font: lay.enFont, dir, color: colors.en, opacity: 0.92 });
+    // Moved on its own: drawn straight onto its own place (the block's move is already in it).
+    if (enPose !== IDENTITY && enBox && enShown) mapped(enBox, enShown, drawEn);
+    else posedText(drawEn);
   }
-  });
 
   // Water light passes over everything, adding light only (it never moves the text).
   if (has('caustics')) caustics(ctx, t);
@@ -608,8 +659,29 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     put(ctx, sp, 0, titleTop);
     ctx.restore();
   };
-  // "Below": the name and reference belong to the text block and move with it.
-  if (project.titlePos === 'below' && box) posedText(drawTitle);
+  // The name + reference can be moved on their own: anywhere inside the title-safe area clear of the
+  // footer marks, the reference never smaller than legible and never over the ayah or the translation
+  // (rules 2 and 6). "Below": they belong to the text block and move with it first.
+  let tW = 0;
+  if (nameH) { ctx.font = `${z.name}px ${FONT_NAME}`; tW = ctx.measureText(head.surah.ar).width; }
+  ctx.font = `500 ${z.ref}px ${FONT_UI}`;
+  tW = Math.max(tW, ctx.measureText(head.ref).width);
+  const tBase: Rect = { x0: W / 2 - tW / 2 - 8, x1: W / 2 + tW / 2 + 8, y0: titleTop, y1: titleTop + nameH + z.ref * 1.4 };
+  const inBlock = project.titlePos === 'below' && !!box;
+  const tAt = inBlock ? viaBlock(tBase) : tBase;
+  const topMark = lay.mark && lay.mark.y <= SAFE.y0 + 1;
+  const foot = Math.min(SAFE.y1, lay.credit !== null ? lay.credit - 26 : Infinity, lay.watermark !== null ? lay.watermark - 22 : Infinity,
+    lay.mark && !topMark ? lay.mark.y - 8 : Infinity);
+  const tRegion: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: topMark && lay.mark ? lay.mark.y + lay.mark.h + 8 : SAFE.y0, y1: foot };
+  const tAvoid = [arShown, enShown].filter((r): r is Rect => !!r);
+  const minT = Math.min(1, 24 / Math.max(1, z.ref * ((tAt.x1 - tAt.x0) / Math.max(1, tBase.x1 - tBase.x0))));
+  const fitTitle = (p: Pose) => fitFreePose('title', p, tAt, tRegion, minT, tAvoid);
+  const tTrack = project.motion?.title;
+  const titlePose = tTrack ? fitTitle(poseAt(tTrack, t)) : IDENTITY;
+  const tShown = titlePose === IDENTITY ? tAt : posedRect(tAt, titlePose);
+  if (info) { info.title = tShown; info.titlePose = titlePose; info.fitTitle = fitTitle; }
+  if (titlePose !== IDENTITY) mapped(tBase, tShown, drawTitle);
+  else if (inBlock) posedText(drawTitle);
   else drawTitle();
 
   // Footer: optional reciter credit and watermark.

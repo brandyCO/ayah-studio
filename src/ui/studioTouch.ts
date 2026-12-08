@@ -1,5 +1,5 @@
-// Touch the preview to move and scale (CapCut-style): a finger on the text moves the text block, a
-// finger elsewhere moves the background; two fingers (or the mouse wheel) scale. When the layer has
+// Touch the preview to move and scale (CapCut-style): a finger on the Arabic moves the text block, on the
+// translation or the surah name + reference just that one, elsewhere the background; two fingers (or the mouse wheel) scale. When the layer has
 // keyframes, each move sets the keyframe at the playhead. The renderer keeps the text legible and
 // inside the frame's text area (rule 6), so a drag can never push it out or under the reference.
 import { H, SAFE, W } from '../engine/layout';
@@ -54,7 +54,7 @@ export function attachTouch(o: TouchOptions) {
   };
   /** Frame units per CSS pixel (handles and snaps are sized for a thumb, not for the frame). */
   const unit = () => W / Math.max(1, c.getBoundingClientRect().width);
-  const boxOf = (l: Layer) => (l === 'text' ? o.info().text : { x0: 0, y0: 0, x1: W, y1: H });
+  const boxOf = (l: Layer) => layerBox(l, o.info());
   /** A corner handle of the selected layer under the finger. */
   const cornerAt = (x: number, y: number) => {
     const l = o.layer();
@@ -74,11 +74,15 @@ export function attachTouch(o: TouchOptions) {
     const r = c.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
   };
+  // The finger's layer: the surah name + reference, the translation, the Arabic (the whole block),
+  // else the background. Exact hits first, then within a thumb's reach.
   const layerAt = (x: number, y: number): Layer => {
-    const b = o.info().text;
-    return b && x >= b.x0 - 24 && x <= b.x1 + 24 && y >= b.y0 - 24 && y <= b.y1 + 24 ? 'text' : 'bg';
+    const inf = o.info();
+    const order: [Layer, typeof inf.text | undefined][] = [['title', inf.title], ['en', inf.en], ['text', inf.ar ?? inf.text]];
+    for (const pad of [0, 24]) for (const [l, r] of order) if (hit(r, x, y, pad)) return l;
+    return hit(inf.text, x, y, 24) ? 'text' : 'bg';
   };
-  const shown = (l: Layer) => (l === 'text' ? o.info().textPose : o.info().bgPose);
+  const shown = (l: Layer) => { const inf = o.info(); return (l === 'text' ? inf.textPose : l === 'en' ? inf.enPose : l === 'title' ? inf.titlePose : inf.bgPose) ?? { x: 0, y: 0, s: 1 }; };
   const centre = () => {
     const [a, b] = [...pts.values()];
     return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) } : { ...a, d: 0 };
@@ -92,9 +96,12 @@ export function attachTouch(o: TouchOptions) {
   const apply = (layer: Layer, raw: Pose) => {
     // Keep what is drawn: the text legible and inside its area, the background covering the frame.
     // The text snaps to the frame's centre line (a light tick on phones that vibrate).
-    const near = layer === 'text' && Math.abs(raw.x) < 14 * unit();
+    const near = layer !== 'bg' && Math.abs(raw.x) < 14 * unit();
     if (near !== centred) { centred = near; if (near) navigator.vibrate?.(8); }
-    const p = layer === 'text' ? o.info().fitText(near ? { ...raw, x: 0 } : raw) : o.info().fitBg(raw);
+    const q = near ? { ...raw, x: 0 } : raw;
+    const inf = o.info();
+    const p = layer === 'text' ? inf.fitText(q) : layer === 'en' ? (inf.fitEn ?? ((v: Pose) => v))(q)
+      : layer === 'title' ? (inf.fitTitle ?? ((v: Pose) => v))(q) : inf.fitBg(raw);
     if (layer === 'bg' && p.s < 1.001 && Math.hypot(raw.x, raw.y) > 40 && !bgHint) {
       bgHint = true;
       o.hint('bg-zoom');
@@ -215,10 +222,15 @@ export function drawGuides(ctx: CanvasRenderingContext2D, centred: boolean) {
   ctx.restore();
 }
 
+/** A layer's box as drawn (frame units). */
+function layerBox(l: Layer, info: RenderInfo) {
+  return l === 'text' ? info.text : l === 'en' ? info.en ?? null : l === 'title' ? info.title ?? null : { x0: 0, y0: 0, x1: W, y1: H };
+}
+
 /** The selection frame drawn over the preview only (never exported). */
 export function drawSelection(ctx: CanvasRenderingContext2D, layer: Layer, info: RenderInfo) {
   const px = (devicePixelRatio || 1) / (Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1); // one CSS pixel
-  const r = layer === 'text' ? info.text : { x0: 0, y0: 0, x1: W, y1: H };
+  const r = layerBox(layer, info);
   if (!r) return;
   const inset = layer === 'bg' ? 3 * px : 0;
   ctx.save();

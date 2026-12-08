@@ -1543,7 +1543,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     const setTrack = (next: typeof tr) => {
       const m = { ...project.motion, [l]: next };
       if (!next) delete m[l];
-      project.motion = m.text || m.bg ? m : undefined;
+      project.motion = Object.keys(m).length ? m : undefined;
       changed();
     };
     return [
@@ -1666,14 +1666,14 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       highlight: () => { project.highlight = false; project.colors.hl = D.colors.hl; },
       tajweed: () => { project.tajweed = false; },
       size: () => { project.arSize = undefined; project.textSize = D.textSize; project.textPos = D.textPos; if (project.motion) delete project.motion.text; },
-      translation: () => { project.showTranslation = D.showTranslation; project.translationMode = D.translationMode; project.enFont = D.enFont; },
+      translation: () => { project.showTranslation = D.showTranslation; project.translationMode = D.translationMode; project.enFont = D.enFont; if (project.motion) delete project.motion.en; },
       layout: () => { project.sceneMode = D.sceneMode; project.sceneSnap = D.sceneSnap; setSlowmo(1); if (project.motion) delete project.motion.bg; },
       transition: () => { project.transition = D.transition; },
       touches: () => { project.touches = []; project.grain = false; project.vignette = false; amt('grain'); amt('vignette'); setCinema(false); },
       grade: () => { project.grade = 'none'; amt('grade'); },
       darken: () => { project.scrim = D.scrim; amt('dark'); },
       format: () => setFormat('9:16'),
-      title: () => { project.titlePos = D.titlePos; project.titleSize = D.titleSize; project.surahName = true; project.credit = false; },
+      title: () => { project.titlePos = D.titlePos; project.titleSize = D.titleSize; project.surahName = true; project.credit = false; if (project.motion) delete project.motion.title; },
     };
   })();
   const panelReset = h('button', { class: 'chip sheet-reset', hidden: true, onclick: () => {
@@ -1745,7 +1745,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     // Bottom bar: a moved layer's or a selected block's actions, a tool's options, or the tools.
     if (layerSel) {
       shownOnKey = keyIndex(project.motion?.[layerSel], t) >= 0;
-      bar.replaceChildren(back(ui(layerSel === 'text' ? 'mv.text' : 'mv.bg'), () => selectLayer(null)),
+      bar.replaceChildren(back(ui(({ text: 'mv.text', en: 'ed.translation', title: 'ed.surah-name', bg: 'mv.bg' } as const)[layerSel]), () => selectLayer(null)),
         ...layerOptions(layerSel).map((o) => barButton(o, () => runOption(o))));
     } else if (selection) {
       bar.replaceChildren(back(ui(selection.kind === 'scene' ? 'ed.scene' : 'ed.audio'), () => select(null)),
