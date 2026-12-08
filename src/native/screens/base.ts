@@ -55,7 +55,10 @@ export function look(): Look {
 
 const made = new Map<string, Promise<string>>();
 /** A line icon of the app (icons.ts) in a colour, sent once. */
-export function iconArt(name: string, size: number, color: string): Promise<string> {
+export function iconArt(name0: string, size: number, color: string): Promise<string> {
+  // Back points the way back: in a right-to-left language the row puts it on the right, pointing right (QA 8 Dec: the
+  // Arabic hadith page's chevron sat on the right still pointing left). 'left' / 'right' stay as named.
+  const name = name0 === 'back' && dir() === 'rtl' ? 'right' : name0;
   const key = `ic:${name}:${size}:${color}`;
   return made.get(key) ?? remember(key, art(key, icon(name, size), size, size, css(color)).catch(() => ''));
 }

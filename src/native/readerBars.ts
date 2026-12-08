@@ -282,7 +282,8 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     busy = true; since = performance.now(); again = false;
     try {
       await step(my, ready);
-      const want = model !== null && (o.up?.() ?? true);
+      // Every reader bar steps aside under a full kit page (the rival page, the shop… opened from Read: QA 8 Dec).
+      const want = model !== null && !document.documentElement.classList.contains('kit-full') && (o.up?.() ?? true);
       if (want || (!on && primed !== null)) {
         const list: (() => void)[] = [];
         const tree = await step(my, o.draw((want ? model : primed)!, (f) => `nb:${o.sid}:${list.push(f) - 1}`));
@@ -337,6 +338,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   addEventListener('theme-changed', resync);
   if (o.side === 'bottom') addEventListener('bars-moved', resync); // the selection bar or the tab bar came up / went (see placeBars())
   addEventListener('hashchange', resync); // a lesson opened or closed (the player steps aside there)
+  addEventListener('kit-full', resync); // a full page opened or closed over the reader
   function stop() {
     if (dead) return;
     dead = true;
@@ -344,6 +346,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     removeEventListener('theme-changed', resync);
     removeEventListener('bars-moved', resync);
     removeEventListener('hashchange', resync);
+    removeEventListener('kit-full', resync);
     taps.delete(o.sid);
     room(o.sid, 0);
     goIn();

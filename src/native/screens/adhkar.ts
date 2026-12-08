@@ -125,7 +125,7 @@ export async function runNativeSession(cfg: NativeSession) {
     const sf = safe(), W = innerWidth, onAccent = cfg.moment === 'sleep' ? '#ff07081a' : '#ffffffff';
     const s = slide; slide = undefined;
     const [closeK, prevK, nextK] = await Promise.all([iconArt('close', 22, L.text),
-      iconArt(dir() === 'rtl' ? 'right' : 'back', 24, i > 0 && !finished ? L.text : L.line), iconArt(dir() === 'rtl' ? 'back' : 'right', 24, i < list.length - 1 && !finished ? L.text : L.line)]);
+      iconArt('back', 24, i > 0 && !finished ? L.text : L.line), iconArt(dir() === 'rtl' ? 'left' : 'right', 24, i < list.length - 1 && !finished ? L.text : L.line)]);
 
     // Chips, close and titles as the web's own classes (.chip, .icon-btn, .ak-title, .ak-step: adhkar.css, styles.css).
     const chipB = (label: string, on: boolean, fn: () => void, o: Partial<N> = {}) => kitChip(L, label, tp.on(fn), on, { label, ...o });

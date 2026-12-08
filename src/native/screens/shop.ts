@@ -12,7 +12,7 @@ import { t as tt, timeLeft } from '../../i18n';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { colN, row, safe, sendArt, hasArt, loadKept, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { coverBelow, surface, drawn, drawnLater, avImg, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look, lightStarK } from './base';
+import { pageOver, surface, drawn, drawnLater, avImg, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look, lightStarK } from './base';
 import { wallet } from '../../data/garden';
 import { lightOn, stats } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
@@ -141,7 +141,7 @@ export function openShopNative(c: ShopCtx) {
   const host = document.createElement('div');
   host.className = 'screen nui-host';
   document.body.append(host);
-  const uncover = coverBelow();
+  const uncover = pageOver(); // a full page: the tab bar, the player and the reader's bars step aside (QA 8 Dec)
   let open = true;
   const shut = () => {
     if (!open) return;

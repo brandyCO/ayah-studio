@@ -6,7 +6,6 @@ import { colN, row, sendArt, type N } from '../nativeUi';
 import { alpha, cssTopbar, iconArt, img, surface, svgArt, tx, type Built, type Look, type Taps } from './base';
 import { nativeSheet } from '../kit';
 import { dpr } from '../stage';
-import { cssBox } from '../tokens';
 import {
   AR_FONT, UI_FONT, cardCanvas, drawRich, matnSegs, palette, plain, record, shareCard, showMode, sourceLine, wrapRich,
   type RGB, type Rec, type Seg, type Show,
@@ -82,7 +81,48 @@ async function photoCard(P: ReturnType<typeof palette>, photo: string, w: number
 const ornSvg = (P: RGB, w: number, line: number, dot: number) =>
   `<path d="M${w / 2 - 12 - line} 6H${w / 2 - 12}M${w / 2 + 12} 6H${w / 2 + 12 + line}" stroke="${rgbA(P, 0.55)}" stroke-width="1.5"/><circle cx="${w / 2}" cy="6" r="${dot}" fill="${rgbA(P, 0.95)}"/>`;
 
-function back() { haptic(6); if (history.length > 1) history.back(); else location.hash = '#/me'; }
+// The page's slow pieces (the record, the photo darkened into the night, the glowing text as pictures) are made once and
+// kept, and Goals' card makes the day's ahead while idle (`warm`), so the page opens at once (QA 8 Dec: 4.8 s at 6x).
+const kept = new Map<string, Promise<unknown>>();
+function once<T>(key: string, make: () => Promise<T>): Promise<T> {
+  let p = kept.get(key) as Promise<T> | undefined;
+  if (!p) { p = make(); kept.set(key, p); p.catch(() => kept.delete(key)); if (kept.size > 40) kept.delete(kept.keys().next().value!); }
+  return p;
+}
+const pageW = () => Math.min(innerWidth - 32, 640) - 32; // .screen and .hd-page both pad 16
+type Pieces = { rec: { d: Rec; full: boolean } | null; photo: string; ornK: string; ruleK: string; arA: [string, number] | null; trA: [string, number] | null };
+function pieces(id: number, code: string, P: ReturnType<typeof palette>, W: number, show0: Show | null): Promise<Pieces & { show: Show | null }> {
+  return (async () => {
+    const rec = await once(`rec:${id}:${code}`, () => record(id, code));
+    if (!rec) return { rec, photo: '', ornK: '', ruleK: '', arA: null, trA: null, show: show0 };
+    const { d } = rec;
+    const show = show0 ?? showMode(code, d);
+    const IW = W - 52;
+    const ar = show !== 'tr' ? (code === 'ar' ? d.a || d.t : d.a) : '';
+    const trl = show !== 'ar' && code !== 'ar' ? d.t : '';
+    const [photo, ornK, ruleK, arA, trA] = await Promise.all([
+      once(`ph:${id}:${W}:${P.bg}`, () => photoArt(id, W, P)),
+      svgArt(`hd-orn:${P.lit.join()}`, ornSvg(P.lit, 130, 54, 3.5), 130, 12, '#ffffffff', '0 0 130 12'),
+      svgArt(`hd-rule:${P.lit.join()}`, ornSvg(P.lit, 120, 44, 3.5), 120, 12, '#ffffffff', '0 0 120 12'),
+      ar ? once(`ar:${id}:${IW}:${P.matn.join()}`, () => richArt(`hd-ar:${id}:${IW}:${P.matn.join()}`, matnSegs(ar), { font: AR_FONT, z: 25, lh: 2, w: IW, rtl: true, P })) : null,
+      trl ? once(`tr:${id}:${code}:${IW}:${ar ? 17 : 19}:${P.matn.join()}`, () => richArt(`hd-tr:${id}:${code}:${IW}:${ar ? 17 : 19}:${P.matn.join()}`, matnSegs(trl),
+        { font: SYS_FONT, z: ar ? 17 : 19, lh: 1.65, w: IW, rtl: dir() === 'rtl', P, quiet: !!ar })) : null]);
+    return { rec, photo, ornK, ruleK, arA, trA, show };
+  })();
+}
+/** Makes a hadith's page ahead (Goals' card, while idle), so a tap shows it at once. */
+export async function warm(id: number): Promise<void> {
+  await pieces(id, await hadithLang(), palette(), pageW(), null).catch(() => {});
+}
+
+function back() {
+  haptic(6);
+  // Where it was opened from (Goals' card, My hadiths, a notification's tab), as Android's back does (src/backButton.ts).
+  void import('../../backButton').then(({ backTarget }) => {
+    const to = backTarget();
+    if (to) location.replace(to); else if (history.length > 1) history.back(); else location.hash = '#/goals';
+  });
+}
 
 export function mount(root: HTMLElement, at?: string): () => void {
   const id = Number(at) || 0;
@@ -93,34 +133,29 @@ export function mount(root: HTMLElement, at?: string): () => void {
     const P = palette();
     const backK = await iconArt('back', 22, L.text);
     const top = cssTopbar(L, { key: backK, tap: tp.on(back), label: hdt('hd.title') }, id ? hdt('hd.title') : hdt('hd.mine'), '');
-    const W = Math.min(innerWidth - 32, 640) - 32; // .screen and .hd-page both pad 16
+    const W = pageW();
     const body = id ? await view(tp, L, P, code, W) : await mine(tp, L, P, code, W);
     return { top, body: colN({ p: [8, 32, 130, 32], gap: 16, al: 'c' }, body) } satisfies Built;
   }, ['theme-changed', 'hadiths-changed']);
 
   async function view(tp: Taps, L: Look, P: ReturnType<typeof palette>, code: string, W: number): Promise<N> {
-    if (rec === undefined) rec = await record(id, code);
+    const pc = await pieces(id, code, P, W, show);
+    rec = pc.rec;
     if (!rec) return tx(hdt('hd.failed'), 15, L.muted, { wt: 400, ta: 'c', p: [24, 8, 24, 8] });
     const { d, full } = rec;
     const choice = code !== 'ar' && !!d.a;
-    if (!show) show = showMode(code, d);
+    show = pc.show ?? showMode(code, d);
     const pad = Math.round(Math.min(300, Math.max(170, W * 0.48))), IW = W - 52;
     const cream = (a: number) => hexA(P.cream, a);
-    const ar = show !== 'tr' ? (code === 'ar' ? d.a || d.t : d.a) : '';
-    const trl = show !== 'ar' && code !== 'ar' ? d.t : '';
-    const [photo, ornK, ruleK] = await Promise.all([photoArt(id, W, P),
-      svgArt(`hd-orn:${P.lit.join()}`, ornSvg(P.lit, 130, 54, 3.5), 130, 12, '#ffffffff', '0 0 130 12'),
-      svgArt(`hd-rule:${P.lit.join()}`, ornSvg(P.lit, 120, 44, 3.5), 120, 12, '#ffffffff', '0 0 120 12')]);
-    const arA = ar ? await richArt(`hd-ar:${id}:${IW}:${P.matn.join()}`, matnSegs(ar), { font: AR_FONT, z: 25, lh: 2, w: IW, rtl: true, P }) : null;
-    const trA = trl ? await richArt(`hd-tr:${id}:${code}:${IW}:${ar ? 17 : 19}:${P.matn.join()}`, matnSegs(trl),
-      { font: SYS_FONT, z: ar ? 17 : 19, lh: 1.65, w: IW, rtl: dir() === 'rtl', P, quiet: !!ar }) : null;
+    const { photo, ornK, ruleK, arA, trA } = pc;
     const saved = isSaved(id);
     const ink = hexA(P.ink);
-    const [bmK, bmOnK, shK, cpK, libK] = await Promise.all([iconArt('bookmark', 16, '#ffffffff'), iconArt('bookmark', 16, ink),
-      iconArt('share', 16, '#ffffffff'), iconArt('copy', 16, '#ffffffff'), iconArt('library', 16, L.text)]);
-    const cb = cssBox('button.chip');
-    const act = (label: string, icon: string, on: boolean, fn: () => void) => row({ p: cb.p ?? [8, 13, 8, 13], minH: cb.minH, r: 99, gap: 6, fit: true, label, tap: tp.on(fn),
-      bg: on ? cream(0.95) : WHITE(0.12), bd: [1, on ? cream(0.95) : WHITE(0.2)] }, img(icon, 16), tx(label, 14, on ? ink : '#ffffffff', { wt: 800 }));
+    const [bmK, bmOnK, shK, cpK, libK] = await Promise.all([iconArt('bookmark', 18, '#ffffffff'), iconArt('bookmark', 18, ink),
+      iconArt('share', 18, '#ffffffff'), iconArt('copy', 18, '#ffffffff'), iconArt('library', 16, L.text)]);
+    // Save / Share / Copy: three equal buttons in one row, the icon over the word, so they fit in every language and stay
+    // centred (QA 8 Dec: Copy wrapped alone onto a second row; in Arabic the row sat off-centre).
+    const act = (label: string, icon: string, on: boolean, fn: () => void) => colN({ grow: 1, p: [9, 4, 9, 4], minH: 56, r: 16, gap: 4, al: 'c', jc: 'c', label, tap: tp.on(fn),
+      bg: on ? cream(0.95) : WHITE(0.12), bd: [1, on ? cream(0.95) : WHITE(0.2)] }, img(icon, 18), tx(label, 13, on ? ink : '#ffffffff', { wt: 800, ln: 1, ta: 'c' }));
     const l = sourceLine(id, d, code, show);
     const langChips = choice ? row({ p: [3, 3, 3, 3], r: 99, gap: 4, fit: true, bg: '#40000000' },
       ...([['both', hdt('hd.both')], ['ar', hdt('hd.arOnly')], ['tr', hdt('hd.trOnly')]] as [Show, string][]).map(([m, lb]) =>
@@ -135,11 +170,12 @@ export function mount(root: HTMLElement, at?: string): () => void {
       arA ? img(arA[0], IW, arA[1]) : null,
       arA && trA ? colN({ p: [14, 0, 14, 0], al: 'c' }, img(ruleK, 120, 12)) : null,
       trA ? img(trA[0], IW, trA[1]) : null,
-      row({ p: [14, 0, 0, 0], gap: 8, wrap: true, jc: 'c', rtl: l.ar || undefined },
-        tx(l.s, 14, cream(0.92), { wt: 700, f: 's', ta: 'c', fit: true }),
+      // Source, then the grade pill under it, both centred (a wrapping row sat off-centre in both directions).
+      colN({ w: IW, p: [14, 0, 0, 0], gap: 6, al: 'c' },
+        tx(l.s, 14, cream(0.92), { wt: 700, f: 's', ta: 'c', w: IW, rtl: l.ar || undefined }),
         l.g ? colN({ p: [2, 9, 2, 9], r: 99, bg: WHITE(0.14), fit: true }, tx(l.g, 14, cream(0.92), { wt: 800 })) : null),
       tx(l.no, 12.5, cream(0.7), { wt: 700, f: 's', ta: 'c', p: [4, 0, 0, 0], tap: tp.on(() => window.open(sourceUrl(id, code), '_blank')) }),
-      row({ p: [16, 0, 0, 0], gap: 8, wrap: true, jc: 'c' },
+      row({ w: IW, p: [16, 0, 0, 0], gap: 8, al: 's' },
         act(saved ? hdt('hd.saved') : hdt('hd.save'), saved ? bmOnK : bmK, saved, () => { haptic(); if (toggleSaved(id)) toast(hdt('hd.savedToast')); scr.paint(); }),
         act(hdt('hd.share'), shK, false, () => shareSheet(id, d, code)),
         act(hdt('hd.copy'), cpK, false, () => { void navigator.clipboard.writeText(plain(d, code, show!, id)).then(() => toast(hdt('hd.copied'))).catch(() => {}); })),
