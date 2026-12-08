@@ -9,6 +9,7 @@ import { ask, call, dpr, listen, stageOn } from './stage';
 import { safe } from './nativeUi';
 import { look as theme, css } from './screens/base';
 import { BAR, TAB_COLOR, tabSvg, type TabId } from '../ui/tabArt';
+import { modalDialog } from '../modal';
 
 const TOP = 40; // CSS px above the bar for what reaches out of it (Create's raised disc and its glow)
 const HIDE = 'nb-hide';
@@ -46,7 +47,7 @@ function clear(n: HTMLElement) {
   // A modal dialog (the onboarding, the hifz goal, any sheet) lies over everything, its footer button included,
   // even while the hit test below would still find the bar (Marwan 2026-12-02: Continue hidden under the bar). Looked
   // at first: a bar put away under it would otherwise stay the phone's, and could come up over the dialog.
-  if (document.querySelector('dialog:modal') || document.documentElement.classList.contains('kit-full')) return false;
+  if (modalDialog() || document.documentElement.classList.contains('kit-full')) return false;
   if (hiddenNow(n)) return true;
   // A ghost takes no hits (pointer-events: none): what lies over it is looked for once the screen itself is there.
   if (n.closest('.screen-ghost')) return true;
@@ -121,7 +122,7 @@ async function sync() {
   // No bar at all for a moment while a route builds its screen (the course picker, Topics: Marwan 2026-12-05, "the
   // nav disappears and then reappears"): the next screen's bar is usually a few ticks away, so the phone's stays up
   // ~0.2 s first. A dialog or the mushaf putting its bar away still takes it down at once.
-  if (!n && live && !document.querySelector('dialog:modal')) {
+  if (!n && live && !modalDialog()) {
     const now = performance.now();
     if (!goneSince) { goneSince = now; setTimeout(queue, 220); return; }
     if (now - goneSince < 200) return;
