@@ -228,7 +228,7 @@ public class NativeUiPlugin extends Plugin {
         // a stroke written on a pad (`tr`): its points, 0–1 across and down the pad, x then y
         v.onTrace((id, pts) -> {
             JSObject e = new JSObject(); e.put("sid", sid); e.put("tr", id);
-            JSArray a = new JSArray(); for (float f : pts) a.put(Math.round(f * 1000) / 1000.0);
+            JSArray a = new JSArray(); for (float f : pts) a.put(Double.valueOf(Math.round(f * 1000) / 1000.0)); // put(Object): put(double) throws JSONException
             e.put("pts", a);
             notifyListeners("trace", e);
         });
