@@ -69,7 +69,10 @@ async function init() {
     if (moments > 0) return;
     const h = location.hash;
     if (modal(history.state)) { history.back(); return; }
-    if (READ.test(h) && readFrom() && canGoBack) { overStale(); history.back(); return; }
+    // A reader opened by a button on another screen goes back there, whatever the history holds (QA 8 Dec: Goals' Read a
+    // page, then back, left the app).
+    const rf = READ.test(h) ? readFrom() : null;
+    if (rf) { if (canGoBack) { overStale(); history.back(); } else location.replace(rf); return; }
     if (isHome(h)) { void App.minimizeApp(); return; }
     const to = backTarget(h);
     if (to) { overStale(); location.replace(to); return; }
