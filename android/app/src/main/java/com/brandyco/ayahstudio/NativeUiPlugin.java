@@ -353,8 +353,11 @@ public class NativeUiPlugin extends Plugin {
                     // mushaf; a bar or a card on top of everything.
                     // A sheet that scrolls a box of its own (doc false) stays a layer on top, over its dimmed backdrop.
                     if (scrolls && s.doc) { /* over the page and over the screens shown before it (a dialog over its screen), under the stage */
+                        // Right above the last screen shown (as the iPhone does), not after the first run of them: a view
+                        // between two screens put a page under the screen it opened over, and the stage followed that
+                        // screen's scroll (QA 8 Dec: the rival page's circles empty when opened from a scrolled Goals).
                         int at = parent.indexOfChild(wv) + 1;
-                        while (at < parent.getChildCount() && isScrollRoot(parent.getChildAt(at))) at++;
+                        for (int i = parent.getChildCount() - 1; i >= at; i--) if (isScrollRoot(parent.getChildAt(i))) { at = i + 1; break; }
                         parent.addView(s.root, at);
                     } else parent.addView(s.root);
                 }
