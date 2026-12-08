@@ -9,7 +9,7 @@ import { PAGES, planPages, ramadanData } from '../data/ramadan';
 import { kidsOn } from '../data/kids';
 import { account } from '../cloud/auth';
 import { onSyncStatus } from '../cloud/sync';
-import { isNative } from '../native';
+import { isNative, kitOn } from '../native';
 import { whenStill } from '../quiet';
 import './seasonCard.css';
 
@@ -102,6 +102,19 @@ export function initSeason() {
     if (done || teaserSeen()) return;
     done = true;
     off?.();
+    // On the phone's own screens its four characters are drawn first, so it never opens with empty circles (QA gate
+    // 2026-12-08); a minute without them and it tries again later.
+    if (kitOn()) {
+      void import('../native/screens/season').then((m) => m.warmTeaser()).then((ok) => {
+        if (teaserSeen()) return;
+        if (!ok) { done = false; setTimeout(tryShow, 8000); return; }
+        afterWarm();
+      });
+      return;
+    }
+    afterWarm();
+  };
+  const afterWarm = () => {
     // Not on top of a tap or a page being turned (QA gate 2026-12-07): it waits until the screen was left alone.
     void whenStill().then((still) => {
       if (teaserSeen()) return;
