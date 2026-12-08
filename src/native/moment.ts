@@ -91,12 +91,13 @@ export function pic(key: string, make: () => Promise<HTMLCanvasElement | null> |
 /** A picture whose id is known at once, so a scene can start before its pictures are drawn: `make` runs in turn, in
  *  the order asked (what a moment needs first is asked first), one at a time, and the phone draws a layer only once
  *  its picture is there. The same key gives the same id (kept for the next moment). A key ending in '!' is used once. */
-export function want(key: string, make: () => Promise<HTMLCanvasElement | null> | HTMLCanvasElement | null): number {
+export function want(key: string, make: () => Promise<HTMLCanvasElement | null> | HTMLCanvasElement | null,
+  o: { pri?: number; after?: Promise<unknown> } = {}): number {
   const k = wanted.get(key);
   if (k) return k;
   const i = nextImg++;
   if (!key.endsWith('!')) { wanted.set(key, i); keyOf.set(i, key); }
-  queue.push(async () => {
+  const job = async () => {
     try {
       const c = await make();
       if (!c || !c.width || !c.height) throw new Error('empty');
@@ -105,8 +106,9 @@ export function want(key: string, make: () => Promise<HTMLCanvasElement | null> 
       have.add(i);
     } catch { wanted.delete(key); have.add(i); }
     for (const w of waiters.splice(0)) w();
-  });
-  pump();
+  };
+  const add = () => { queue.push({ pri: o.pri ?? 0, job }); pump(); };
+  if (o.after) void o.after.then(add, add); else add();
   return i;
 }
 const wanted = new Map<string, number>();
@@ -114,14 +116,16 @@ const wanted = new Map<string, number>();
 const keyOf = new Map<number, string>();
 /** Pictures a playing scene owns (counted per scene), never dropped while one still shows them. */
 const inUse = new Map<number, number>();
-const queue: (() => Promise<void>)[] = [];
+const queue: { pri: number; job: () => Promise<void> }[] = [];
 let running = 0;
-/** Up to three pictures at once (drawing on the page, encoding in the worker and handing over overlap); started in the
- *  order asked. */
+/** Up to three pictures at once (drawing on the page, encoding in the worker and handing over overlap); the most
+ *  needed first (`pri`: what shows the moment a scene starts before what shows after a tap), else in the order asked. */
 function pump() {
   while (running < 3 && queue.length) {
     running++;
-    void queue.shift()!().finally(() => {
+    let b = 0;
+    for (let q = 1; q < queue.length; q++) if (queue[q].pri > queue[b].pri) b = q;
+    void queue.splice(b, 1)[0].job().finally(() => {
       running--;
       if (!running && !queue.length) (globalThis as { __picsAt?: number }).__picsAt = performance.now();
       // A breath between pictures: the page's answers to the playing moment (sounds, sparks) go first.

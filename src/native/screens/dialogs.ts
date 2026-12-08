@@ -140,12 +140,18 @@ export function openAccountNative() {
 
 // ---------- send feedback ----------
 
-export function openFeedbackNative(from = location.hash) {
+export function openFeedbackNative(from = location.hash, opts: import('../../ui/feedback').FeedbackOpts = {}) {
   haptic(6);
-  void import('../../ui/feedback').then((fb) => {
-    let kind: import('../../ui/feedback').Kind | null = null;
+  void import('../../ui/feedback').then(async (fb) => {
+    let kind: import('../../ui/feedback').Kind | null = opts.kind ?? null;
     let words = '', mail = '', first = true, sending = false;
-    let shot: import('../../ui/feedback').Shot | null = null, shotK = '', shotW = 0, shotH = 0;
+    let shot: import('../../ui/feedback').Shot | null = opts.shot ?? null, shotK = '', shotW = 0, shotH = 0;
+    if (shot) {
+      // A picture of the screen taken when the phone was shaken (src/ui/shakeReport.ts).
+      const k = 132 / Math.max(opts.shotW ?? 1, opts.shotH ?? 1);
+      shotW = Math.round((opts.shotW ?? 1) * k); shotH = Math.round((opts.shotH ?? 1) * k);
+      try { shotK = await sendArt(`fb-shot:${Date.now()}`, fb.toB64(shot.data), shotW, shotH); } catch { /* the picture still goes with the report */ }
+    }
     const pickShot = async () => {
       try {
         const { Ui } = await import('../nativeUi');
@@ -165,8 +171,7 @@ export function openFeedbackNative(from = location.hash) {
       sending = true; pg.paint();
       const r = await fb.sendFeedback(kind, words, m, from, shot);
       sending = false;
-      if (r === 'sent') { close(); haptic(14); toast(fe('fb.thanks')); return; }
-      if (r === 'later') { close(); toast(fe('fb.later')); return; }
+      if (r === 'sent' || r === 'later') { close(); haptic(14); openThanksNative(r === 'later'); return; }
       pg.paint(); toast(fe('fb.fail'));
     };
     const COL: Record<string, string> = { idea: '#fff59f00', problem: '#ffe5484d', love: '#ffe64980', other: '#ff6c5ce7' };
@@ -192,7 +197,7 @@ export function openFeedbackNative(from = location.hash) {
         colN({ gap: 4 }, box(L, 'f:fb', 150), tx(`${words.length} / ${fb.MAX}`, 11.5, L.muted, { ta: 'e' })),
         shotRow,
         box(L, 'f:mail', 48),
-        tx(fe('fb.with'), 12, L.muted),
+        tx(fe('fb.with2'), 12, L.muted),
         bigBtn(L, sending ? fe('fb.sending') : fe('fb.send'), tp.on(() => void send(close)), { off: !ready }));
       const focus = first;
       first = false;
@@ -208,6 +213,61 @@ export function openFeedbackNative(from = location.hash) {
     } });
     void import('../../errors').then((m) => void m.sentry()); // load it while the message is written
   });
+}
+
+/** After a shake (src/ui/shakeReport.ts): "Something not right?" with the picture of the screen it took, Report a
+ *  problem (opens Send feedback with that picture at once: it is already on the phone), Not now, and a quiet way to turn
+ *  shaking off. A shake nobody meant costs one tap. */
+export function openShakeAskNative(o: { b64?: string; w: number; h: number; go: () => void; off: () => void }) {
+  haptic(10);
+  let shotK = '';
+  const k = 150 / Math.max(o.w || 1, o.h || 1), W = Math.round((o.w || 1) * k), H = Math.round((o.h || 1) * k);
+  const sh = nativeSheet(async (tp, L, close) => {
+    const flagK = await iconArt('flag', 26, '#ffffffff');
+    // The picture's place is kept from the first frame, so nothing jumps when it arrives.
+    const pic = o.b64
+      ? colN({ w: W + 4, h: H + 4, r: 16, bg: L.soft, bd: [2, L.line], clip: true, al: 'c', jc: 'c' }, shotK ? colN({ anim: 'pop' }, img(shotK, W, H)) : null)
+      : colN({ w: 64, h: 64, r: 32, bg: '#ffe5484d', al: 'c', jc: 'c', anim: 'pop', edge: [4, mix('#ff000000', '#ffe5484d', 0.25)] }, img(flagK, 26));
+    return colN({ gap: 14, al: 'c', p: [6, 4, 4, 4] },
+      pic,
+      tx(fe('fb.shakeQ'), 22, L.text, { wt: 900, ta: 'c' }),
+      tx(fe('fb.shakeSub'), 14.5, L.muted, { ta: 'c', lh: 21 }),
+      colN({ gap: 10, w: Math.min(innerWidth, 640) - 44 },
+        bigBtn(L, fe('fb.shakeGo'), tp.on(() => { haptic(8); close(); o.go(); }), { bg: '#ffe5484d', c: '#ffffffff' }),
+        bigBtn(L, fe('fb.shakeNo'), tp.on(() => { haptic(6); close(); }), { on: false })),
+      row({ p: [6, 10, 2, 10], tap: tp.on(() => { haptic(6); close(); o.off(); }), label: fe('fb.shakeOff') },
+        tx(fe('fb.shakeOff'), 13.5, L.muted, { wt: 800, ta: 'c' })));
+  });
+  // The sheet is up at once; the picture joins it a moment later.
+  if (o.b64) {
+    const art = sendArt(`shake-ask:${Date.now()}`, o.b64, W, H).catch(() => '');
+    void Promise.all([art, new Promise((r) => setTimeout(r, 420))]).then(([key]) => { if (key) { shotK = key; void sh.update(); } });
+  }
+}
+
+/** The thank-you once a report or feedback has gone (or is kept until the phone is online): the person's own character
+ *  cheering, a clear line on what happens next, Done. */
+export function openThanksNative(later = false) {
+  void (async () => {
+    const f = await import('../../ui/figure');
+    const code = (() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })();
+    const fig = f.parse(code) ?? f.DEFAULT;
+    const W = 130, Hh = 146;
+    const me = await drawn(`fb-ty:${code ?? 'd'}`, () => {
+      const d = document.createElement('div'); d.style.cssText = `width:${W}px;height:${Hh}px`;
+      d.innerHTML = f.figureSvg(fig, { still: true, cheer: true });
+      const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', String(W)); g?.setAttribute('height', String(Hh));
+      return d;
+    }, W, Hh).catch(() => '');
+    const checkK = await iconArt('check', 20, '#ffffffff');
+    nativeSheet(async (tp, L, close) => colN({ gap: 12, al: 'c', p: [6, 4, 4, 4] },
+      me ? colN({ al: 'c', anim: 'pop' }, img(me, W, Hh)) : null,
+      row({ gap: 8, al: 'c' },
+        colN({ w: 30, h: 30, r: 15, bg: L.accent, al: 'c', jc: 'c', anim: 'pop' }, img(checkK, 20)),
+        tx(fe('fb.tyTitle'), 24, L.text, { wt: 900 })),
+      tx(fe(later ? 'fb.tyLater' : 'fb.tyBody'), 15, L.muted, { ta: 'c', lh: 22 }),
+      colN({ w: Math.min(innerWidth, 640) - 44, p: [6, 0, 0, 0] }, bigBtn(L, fe('fb.tyDone'), tp.on(() => { haptic(6); close(); })))));
+  })();
 }
 
 // ---------- report a problem ----------
