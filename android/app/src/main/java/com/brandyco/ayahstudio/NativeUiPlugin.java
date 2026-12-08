@@ -129,6 +129,20 @@ public class NativeUiPlugin extends Plugin {
     }
 
     /** Pictures no longer wanted let go of (the room's try-on pictures once the decorate sheet closes): memory only. */
+    /** Text onto the clipboard: a tap on a kit screen is not a tap on the page, so the page's clipboard refuses it (QA 8 Dec:
+     *  the hadith page's Copy did nothing). */
+    @PluginMethod public void clip(PluginCall call) {
+        final String text = call.getString("text", "");
+        getActivity().runOnUiThread(() -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm == null) { call.reject("no clipboard"); return; }
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Ayamo", text));
+                call.resolve();
+            } catch (Exception e) { call.reject(String.valueOf(e)); }
+        });
+    }
+
     @PluginMethod public void drop(PluginCall call) {
         JSONArray ks = call.getArray("keys");
         if (ks != null) for (int i = 0; i < ks.length(); i++) { String k = ks.optString(i, null); if (k != null) arts.remove(k); }
