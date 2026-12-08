@@ -1804,8 +1804,22 @@ const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
  *  own half of the pose, or the right arm's mirrored where that arm is the one that says it (a hand at the chin, a
  *  fist up, a fist pump, a point). The drawn right arm keeps holding the item. */
 const ONE_RIGHT: Partial<Record<PoseName, 1>> = { think: 1, determined: 1 };
+/** The courses' action pictures: a still with its arms placed by hand (`figureArms`). */
+let CUSTOM: [ArmS | null, ArmS | null] | null = null;
+export type { ArmS };
+/** A still character whose arms are placed by hand: [screen-left arm = the character's RIGHT arm, screen-right arm =
+ *  its left], u units like POSES. Also where each hand lands in the 200 × 262 box, to put what it holds there. */
+export function figureArms(f: Fig, arms: [ArmS | null, ArmS | null], xp?: Xp): { svg: string; hands: ([number, number] | null)[] } {
+  CUSTOM = arms;
+  try {
+    const P = plan(f), kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
+    const svg = figureSvg(f, { still: true, pose: '__c' as PoseName, xp: xp ?? ('happy' as Xp) });
+    const hands = arms.map((a) => (a ? [n2(100 + a.x * kx * K), n2(P.hy + (P.top + (a.y - 58) * ky) * K)] as [number, number] : null));
+    return { svg, hands };
+  } finally { CUSTOM = null; }
+}
 function poseTarget(name: PoseName, sd: number, one: boolean): ArmS | null {
-  const [l, r] = POSES[name];
+  const [l, r] = (name as string) === '__c' && CUSTOM ? CUSTOM : POSES[name];
   if (!one) return sd < 0 ? l : r;
   if (sd > 0) return null;
   const mirror = (a: ArmS): ArmS => ({ ...a, x: -a.x, elbow: a.elbow ? [-a.elbow[0], a.elbow[1]] : undefined });

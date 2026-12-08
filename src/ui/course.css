@@ -268,33 +268,33 @@
 .cl-bonus { margin: 4px 0 0; padding: 8px 16px; border-radius: 14px; background: #ffc800; color: #6b4300; font: 900 15px var(--ui-round); animation: cl-pop .3s .6s ease-out both; }
 .cl-end.legend .cl-end-t { color: #a568cc; }
 @media (prefers-reduced-motion: reduce) { .cl-bar.boom, .cc-wtip, .cl-bonus { animation: none; } }
-.cl-btn.ghost { margin-top: 10px; background: var(--card, #fff); color: var(--text); border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); box-shadow: 0 4px 0 color-mix(in srgb, var(--text) 15%, transparent); }
+.cl-btn.ghost { margin-top: 10px; background: var(--card); color: var(--text); border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); box-shadow: 0 4px 0 color-mix(in srgb, var(--text) 15%, transparent); }
 .cp-jump-sheet.legend .sheet-head h2 { color: #a568cc; }
 .lp .lp-unit .lp-node.done.legend { background: #ce82ff; box-shadow: 0 6px 0 #a568cc; color: #fff; }
 
 .cc-lead { margin: 0; font: 800 1.2rem/1.4 var(--ui-round); color: var(--text); }
 .cl-why { margin: 0; font-size: .9rem; line-height: 1.45; color: var(--text); }
 .cl-why strong { color: var(--cl-red-e, #ea2b2b); margin-inline-end: .25em; }
-.cl-quest { width: 100%; text-align: start; border: 2px solid var(--line, #e5e5e5); border-radius: 16px; padding: 12px 14px; background: var(--card); }
+.cl-quest { width: 100%; text-align: start; border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); border-radius: 16px; padding: 12px 14px; background: var(--card); }
 .cl-quest b { display: block; font: 900 .8rem var(--ui-round); color: #1899d6; text-transform: uppercase; letter-spacing: .04em; }
 .cl-quest p { margin: 4px 0 0; }
-.cl-league { width: 100%; text-align: start; border: 2px solid var(--line, #e5e5e5); border-radius: 16px; padding: 12px 14px; background: var(--card); display: grid; gap: 6px; }
+.cl-league { width: 100%; text-align: start; border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); border-radius: 16px; padding: 12px 14px; background: var(--card); display: grid; gap: 6px; }
 .cl-league b { font: 800 .95rem var(--ui-round); color: #a568cc; }
 .cl-league p { margin: 0; font: 800 .85rem var(--ui-round); color: var(--muted, #777); }
-.cl-wq { display: block; height: 10px; border-radius: 5px; background: var(--line, #e5e5e5); overflow: hidden; }
+.cl-wq { display: block; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--text) 15%, transparent); overflow: hidden; }
 .cl-wq i { display: block; height: 100%; background: #ffc800; transform-origin: left; border-radius: 5px; }
 .cp-quest { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
 .cp-quest .ht-txt { flex: 1; }
 .cl-more { border: 0; background: none; font: 900 1.6rem/1 var(--ui-round); color: var(--muted); padding: 0 4px; cursor: pointer; }
 .cl-opts-card h3 { margin: 0 0 4px; font: 900 1.2rem var(--ui-round); }
-.cl-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; border: 0; border-bottom: 1px solid var(--line, #e5e5e5); background: none; font: 700 1rem var(--ui-round); color: var(--text); text-align: start; padding: 4px 0; }
+.cl-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 15%, transparent); background: none; font: 700 1rem var(--ui-round); color: var(--text); text-align: start; padding: 4px 0; }
 .cl-opt i { width: 46px; height: 28px; border-radius: 14px; background: #d8d8d8; position: relative; flex: none; transition: background .2s; }
 .cl-opt i::after { content: ''; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: translate .2s; }
 .cl-opt.on i { background: #58cc02; }
 .cl-opt.on i::after { translate: 18px; }
 [dir="rtl"] .cl-opt.on i::after { translate: -18px; }
 .cl-sizes { display: flex; gap: 6px; }
-.cl-sizes button { width: 40px; height: 40px; border-radius: 12px; border: 2px solid var(--line, #e5e5e5); background: var(--card); font: 700 1rem 'ArabicUI', sans-serif; color: var(--text); }
+.cl-sizes button { width: 40px; height: 40px; border-radius: 12px; border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); background: var(--card); font: 700 1rem 'ArabicUI', sans-serif; color: var(--text); }
 .cl-sizes button:nth-child(2) { font-size: 1.2rem; } .cl-sizes button:nth-child(3) { font-size: 1.45rem; }
 .cl-sizes button.on { border-color: #1cb0f6; background: #ddf4ff; color: #1899d6; }
 .cl-screen[data-ar="1"] .cc-ar { zoom: 1.2; } .cl-screen[data-ar="2"] .cc-ar { zoom: 1.4; }
@@ -334,3 +334,24 @@
 /* a question with text above its answers: each part keeps its place and scrolls on its own (Marwan 2026-12-07) */
 .cl-card.split .cl-ask { max-height: 36dvh; overflow-y: auto; overscroll-behavior: contain; }
 .cl-card.split .cl-ans { max-height: 40dvh; overflow-y: auto; overscroll-behavior: contain; padding-block-end: 4px; }
+
+/* Choose the picture: a 2 × 2 grid, the picture over its words */
+.cl-opts.pics { grid-template-columns: 1fr 1fr; }
+.cl-opts.pics .cl-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 8px; }
+.cl-pic { display: block; width: min(132px, 100%); aspect-ratio: 1; }
+.cl-pic svg { width: 100%; height: 100%; display: block; }
+/* Complete the chat: the other person's bubble on the reading start, the learner's on the far side */
+.cc-chat { display: flex; flex-direction: column; gap: 10px; padding: 4px 0; }
+.cc-bub { margin: 0; max-width: 78%; padding: 10px 14px; border-radius: 18px; border: 2px solid color-mix(in srgb, var(--text) 15%, transparent); background: var(--card); align-self: flex-start; font: 600 1rem/1.45 var(--ui-round); }
+.cc-bub.me { align-self: flex-end; background: color-mix(in srgb, #1cb0f6 12%, transparent); border-color: color-mix(in srgb, #1cb0f6 50%, transparent); }
+.cc-bub.gap { border-color: #1cb0f6; color: #1899d6; font-weight: 900; min-width: 56px; text-align: center; }
+.cc-bub:lang(ar) { font: 400 1.3rem/1.8 'Noto Naskh Arabic', var(--ui-round); }
+/* Type the answer */
+.cl-typewrap { padding: 4px 0; }
+.cl-type { box-sizing: border-box; width: 100%; min-height: 64px; padding: 14px 16px; border: 2px solid color-mix(in srgb, currentColor 15%, transparent); border-radius: 16px; background: var(--card); color: inherit; font: 700 1.1rem var(--ui-round); }
+.cl-type.ar { font: 400 1.4rem/1.6 'Noto Naskh Arabic', var(--ui-round); }
+.cl-type:focus { outline: none; border-color: #1cb0f6; }
+/* Trace the letter */
+.cl-trace { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.cl-trace-c { width: 280px; height: 280px; border-radius: 20px; border: 2px solid color-mix(in srgb, currentColor 15%, transparent); background: var(--card); touch-action: none; }
+.cl-trace-x { border: 0; background: none; color: #1899d6; font: 900 .95rem var(--ui-round); text-transform: uppercase; letter-spacing: .04em; padding: 8px 14px; }

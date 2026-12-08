@@ -7,7 +7,7 @@ import { isTopic } from '../data/courses';
 import { ct } from '../i18n/course';
 import { t } from '../i18n';
 import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
-import { coachEl, pieceText, vDom, type Opt } from './courseCards';
+import { cardKit, coachEl, pieceText, vDom, type Opt } from './courseCards';
 import { h } from './dom';
 import { svgOf } from './flat';
 const MIC = '<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
@@ -23,6 +23,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   if (isTopic(c)) root.classList.add('hadithy');
   const back = () => { location.hash = '#/learn'; };
   root.append(h('div', { class: 'cl-loading', 'aria-busy': 'true' }));
+  cardKit.draw = true;
   const prep = await prepareLesson(c, unitId, which);
   root.replaceChildren();
   if (prep === 'back') { back(); return () => {}; }
@@ -100,7 +101,27 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
 
   const optBtn = (o: Opt, cls: string, onclick?: () => void) => h('button', {
     class: `cl-opt${o.ar ? ' ar' : ''}${cls ? ` ${cls}` : ''}`, type: 'button', lang: o.ar ? 'ar' : undefined, dir: o.ar ? 'rtl' : undefined,
-    disabled: !onclick, onclick }, o.label);
+    disabled: !onclick, onclick, 'aria-label': o.pic ? o.label : undefined }, o.pic ? picEl(o.pic) : o.label);
+
+  // A typed answer's field and a tracing canvas live as long as their card (a redraw keeps the text and the strokes).
+  let typeEl: { at: number; el: HTMLElement; input: HTMLInputElement } | null = null;
+  function typeBox(ar: boolean): HTMLElement {
+    if (typeEl?.at !== run.at) {
+      const input = h('input', { class: `cl-type${ar ? ' ar' : ''}`, type: 'text', lang: ar ? 'ar' : undefined, dir: ar ? 'rtl' : 'auto', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+        placeholder: ct(ar ? 'c.typeAr' : 'c.typeHere') }) as HTMLInputElement;
+      input.oninput = () => run.typeText(input.value);
+      input.onkeydown = (e) => { if (e.key === 'Enter') { if (run.sheet) run.next(); else run.check(); } };
+      typeEl = { at: run.at, el: h('div', { class: 'cl-typewrap' }, input), input };
+      setTimeout(() => typeEl?.input.focus(), 260);
+    }
+    typeEl.input.disabled = !!run.sheet;
+    return typeEl.el;
+  }
+  let traceEl: { n: number; el: HTMLElement } | null = null;
+  function traceBox(letter: string): HTMLElement {
+    if (traceEl?.n !== run.traceN) traceEl = { n: run.traceN, el: tracer(letter, (v) => run.setTrace(v)) };
+    return traceEl.el;
+  }
 
   function draw() {
     bar.style.transform = `scaleX(${run.progress})`;
@@ -132,11 +153,12 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       if (card.hard) el.append(h('span', { class: 'cl-hard' }, `${ct('c.hard')} · +${HARD_LIGHT} ✦`));
       el.append(h('div', { class: 'cl-q', role: 'heading', 'aria-level': '2' }, coachEl(card.prompt, !!run.sheet?.ok)));
       // The text asked about and the answers each keep their own part of the screen and scroll on their own (Marwan 2026-12-07).
-      const split = card.k !== 'match' && !!card.body?.length;
-      if (split) { el.classList.add('split'); el.append(h('div', { class: 'cl-ask' }, vDom(card.body!))); }
+      const body = 'body' in card ? card.body : undefined;
+      const split = !!body?.length;
+      if (split) { el.classList.add('split'); el.append(h('div', { class: 'cl-ask' }, vDom(body!))); }
       const ans = split ? h('div', { class: 'cl-ans' }) : el;
       if (card.k === 'choice') {
-        ans.append(h('div', { class: 'cl-opts' }, ...card.opts.map((o, k) => optBtn(o,
+        ans.append(h('div', { class: `cl-opts${card.opts.some((o) => o.pic) ? ' pics' : ''}` }, ...card.opts.map((o, k) => optBtn(o,
           run.sheet ? (k === (card.use !== undefined ? run.pick : card.right) ? 'ok' : k === run.pick ? 'bad' : '') : run.pick === k ? 'on' : '',
           run.sheet ? undefined : () => run.choose(k)))));
       } else if (card.k === 'order') {
@@ -145,6 +167,10 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
         ans.append(
           h('div', { class: `cl-line${card.ar ? ' ar' : ''}`, dir: d }, ...run.chosen.map(piece)),
           h('div', { class: `cl-bank${card.ar ? ' ar' : ''}`, dir: d }, ...run.bank.filter((k) => !run.chosen.includes(k)).map(piece)));
+      } else if (card.k === 'type') {
+        ans.append(typeBox(card.ar));
+      } else if (card.k === 'trace') {
+        ans.append(traceBox(card.letter));
       } else {
         const col = (s: 'l' | 'r') => h('div', { class: 'cl-col' }, ...(s === 'l' ? run.L : run.R).map((k) => {
           const st = run.matched.has(k) ? 'ok' : run.bad?.side === s && run.bad.k === k ? 'bad' : s === 'l' && run.left === k ? 'on' : '';
@@ -213,4 +239,81 @@ function flagIcon(): SVGSVGElement {
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '15'); s.setAttribute('height', '15'); s.setAttribute('aria-hidden', 'true');
   s.innerHTML = FLAG;
   return s;
+}
+
+/** A picture answer (a whole <svg>, drawn in code). */
+function picEl(svg: string): HTMLElement {
+  const el = h('span', { class: 'cl-pic', 'aria-hidden': 'true' });
+  el.innerHTML = svg;
+  return el;
+}
+
+/** Trace the letter: its shape faint on a square; the finger's strokes are measured against it (how much of the shape
+ *  they cover, how much falls outside), told back after each stroke. Clear starts again. */
+function tracer(letter: string, told: (score: number) => void): HTMLElement {
+  const S = 280, dpr = Math.min(2, devicePixelRatio || 1);
+  const cv = h('canvas', { class: 'cl-trace-c', width: String(S * dpr), height: String(S * dpr), 'aria-label': letter }) as HTMLCanvasElement;
+  const cx = cv.getContext('2d')!;
+  cx.scale(dpr, dpr);
+  const font = `${Math.round(S * 0.62)}px "Amiri Quran", AmiriQuran, "Noto Naskh Arabic", serif`;
+  // the letter's own pixels, once (the mask)
+  const mask = document.createElement('canvas'); mask.width = S; mask.height = S;
+  const mx = mask.getContext('2d', { willReadFrequently: true })!;
+  const ink = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#3c3c3c';
+  const guide = () => {
+    cx.clearRect(0, 0, S, S);
+    cx.save(); cx.font = font; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.direction = 'rtl';
+    cx.globalAlpha = 0.16; cx.fillStyle = ink; cx.fillText(letter, S / 2, S * 0.46);
+    cx.restore();
+  };
+  let lit: Uint8Array | null = null, litN = 0;
+  const shape = () => {
+    mx.clearRect(0, 0, S, S); mx.font = font; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.direction = 'rtl';
+    mx.fillStyle = '#000'; mx.fillText(letter, S / 2, S * 0.46);
+    const d = mx.getImageData(0, 0, S, S).data;
+    lit = new Uint8Array(S * S); litN = 0;
+    for (let i = 0; i < S * S; i++) if (d[i * 4 + 3] > 100) { lit[i] = 1; litN++; }
+  };
+  void document.fonts?.load(font, letter).then(() => { guide(); shape(); }).catch(() => { guide(); shape(); });
+  guide(); shape();
+  const strokes: [number, number][][] = [];
+  const paint = () => {
+    guide();
+    cx.save(); cx.strokeStyle = '#1cb0f6'; cx.lineWidth = 16; cx.lineCap = 'round'; cx.lineJoin = 'round';
+    for (const st of strokes) { cx.beginPath(); st.forEach(([x, y], k) => (k ? cx.lineTo(x, y) : cx.moveTo(x, y))); if (st.length === 1) cx.lineTo(st[0][0] + 0.1, st[0][1]); cx.stroke(); }
+    cx.restore();
+  };
+  const score = () => {
+    if (!lit || !litN) return;
+    // the strokes on their own, as wide as drawn
+    mx.clearRect(0, 0, S, S); mx.strokeStyle = '#000'; mx.lineWidth = 22; mx.lineCap = 'round'; mx.lineJoin = 'round';
+    for (const st of strokes) { mx.beginPath(); st.forEach(([x, y], k) => (k ? mx.lineTo(x, y) : mx.moveTo(x, y))); if (st.length === 1) mx.lineTo(st[0][0] + 0.1, st[0][1]); mx.stroke(); }
+    const d = mx.getImageData(0, 0, S, S).data;
+    let cov = 0, ink2 = 0, out = 0;
+    for (let i = 0; i < S * S; i++) {
+      const on = d[i * 4 + 3] > 100;
+      if (lit[i] && on) cov++;
+      if (on) { ink2++; if (!near(i)) out++; }
+    }
+    const v = cov / litN - 0.6 * (ink2 ? out / ink2 : 0);
+    shape(); // the mask canvas holds the letter again
+    told(Math.max(0, Math.min(1, v)));
+  };
+  // a stroke pixel near the letter (within 12 px) is not outside it
+  const near = (i: number) => {
+    if (!lit) return false;
+    const x = i % S, y = (i - x) / S;
+    for (let dy = -12; dy <= 12; dy += 4) for (let dx = -12; dx <= 12; dx += 4) {
+      const xx = x + dx, yy = y + dy;
+      if (xx >= 0 && yy >= 0 && xx < S && yy < S && lit[yy * S + xx]) return true;
+    }
+    return false;
+  };
+  let cur: [number, number][] | null = null;
+  const at = (e: PointerEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * S, ((e.clientY - r.top) / r.height) * S]; };
+  cv.onpointerdown = (e) => { cv.setPointerCapture(e.pointerId); cur = [at(e)]; strokes.push(cur); paint(); };
+  cv.onpointermove = (e) => { if (!cur) return; cur.push(at(e)); paint(); };
+  cv.onpointerup = cv.onpointercancel = () => { if (!cur) return; cur = null; score(); };
+  const clear = h('button', { class: 'cl-trace-x', type: 'button', onclick: () => { strokes.length = 0; paint(); } }, ct('c.traceClear'));
+  return h('div', { class: 'cl-trace' }, cv, clear);
 }
