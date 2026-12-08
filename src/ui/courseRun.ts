@@ -170,6 +170,37 @@ const clock = (ms: number) => { const t = Math.max(1, Math.round(ms / 1000)); re
 const LEVEL_UP = [0, 1, 1, 2, 3];
 const coinOf = (n: number, i: number) => Math.min(COINS - 1, Math.floor((i * COINS) / n));
 
+// ---------- the mix (plan "How our courses teach", Marwan 2026-12-08: "super varied, exactly like Duolingo") ----------
+/** An exercise's kind, for the mix rules: a choice by what it asks, tiles as a word bank or an order. */
+export const kindOf = (x: Card): string =>
+  x.k === 'choice' ? `c:${x.prompt}` : x.k === 'order' ? (x.extra?.length ? 'bank' : `o:${x.prompt}`) : x.k;
+/** Up to n cards, taking one of each kind in turn (so a lesson never fills up with one kind). */
+export function diverse(cs: Card[], n: number): Card[] {
+  const groups = new Map<string, Card[]>();
+  for (const x of cs) { const k = kindOf(x); const g = groups.get(k); if (g) g.push(x); else groups.set(k, [x]); }
+  const out: Card[] = [];
+  while (out.length < n && groups.size) {
+    for (const [k, g] of groups) { if (out.length >= n) break; out.push(g.shift()!); if (!g.length) groups.delete(k); }
+  }
+  return out;
+}
+/** Never two exercises of one kind in a row when another fits: a repeat is swapped with the nearest later card of
+ *  another kind. Teaching cards and the questions kept beside them (inl) stay where they are. */
+export function spread(cs: Card[]): Card[] {
+  const a = cs.slice();
+  const fixed = (x: Card) => x.k === 'read' || !!x.inl || !!x.hook;
+  let last = '';
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].k === 'read') continue;
+    if (!fixed(a[i]) && kindOf(a[i]) === last) {
+      const j = a.findIndex((y, k) => k > i && !fixed(y) && kindOf(y) !== last);
+      if (j > 0) [a[i], a[j]] = [a[j], a[i]];
+    }
+    last = kindOf(a[i]);
+  }
+  return a;
+}
+
 /** The cards of one lesson (Duolingo's shape): at most one new item (two Arabic words) met with a guess first, its
  *  teaching, its meaning and its questions; the rest is review: this coin's items met before (a long hadith's next part,
  *  then the whole of it), the weak ones, then earlier ones; about 10 questions. A wrong answer carries its "Why?". */
@@ -184,7 +215,13 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
   const idx = Array.from({ length: n }, (_, i) => i);
   const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) { x.why ??= whyOf(it, x.item) || undefined; if (x.why && x.k === 'choice' && (x.opts[x.right]?.label === x.why || JSON.stringify(x.body ?? '').includes(JSON.stringify(x.why).slice(1, -1)))) x.why = undefined; } return cs; };
   if (step >= UNIT_ROUNDS) { // unit review / tests: one hard question per item
-    return why(shuffle(idx, rnd).slice(0, 15).flatMap((i) => cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read').slice(0, 1)));
+    const used = new Map<string, number>(); // a different kind for each item where one fits
+    return spread(why(shuffle(idx, rnd).slice(0, 15).flatMap((i) => {
+      const cs = cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read');
+      const x = cs.slice().sort((p, q) => (used.get(kindOf(p)) ?? 0) - (used.get(kindOf(q)) ?? 0))[0];
+      if (x) used.set(kindOf(x), (used.get(kindOf(x)) ?? 0) + 1);
+      return x ? [x] : [];
+    })));
   }
   const coin = Math.floor(step / ROUNDS), round = step % ROUNDS;
   const mine = idx.filter((i) => coinOf(n, i) === coin);
@@ -201,21 +238,26 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
     const cs = cardsFor(it, i, 0, rnd);
     const taught = cs.filter((x) => x.k === 'read' || x.inl);
     const rest = cs.filter((x) => !x.inl);
-    out.push(...why(taught), ...why(shuffle(asksOf(rest, up ? cardsFor(it, i, up, rnd) : []), rnd).slice(0, 4)));
+    out.push(...why(taught), ...why(diverse(shuffle(asksOf(rest, up ? cardsFor(it, i, up, rnd) : []), rnd), 4)));
   });
   // A long hadith's next part (and then the whole of it) comes back as a read card in the lessons after it was met.
   const reads = met.flatMap((x) => cardsFor(it, x.i, x.age, rnd).filter((y) => y.k === 'read'));
-  const metAsks = met.flatMap((x) => why(shuffle(mark(hard(x.age), cardsFor(it, x.i, hard(x.age), rnd)).filter((y) => y.k !== 'read'), rnd).slice(0, Math.max(2, Math.ceil(8 / met.length)))));
+  const metAsks = met.flatMap((x) => why(diverse(shuffle(mark(hard(x.age), cardsFor(it, x.i, hard(x.age), rnd)).filter((y) => y.k !== 'read'), rnd), Math.max(2, Math.ceil(8 / met.length)))));
   const back = [...weak, ...shuffle(before, rnd)].filter((v, k, a) => a.indexOf(v) === k && !met.some((x) => x.i === v)).slice(0, 6);
   const backAsks = back.flatMap((i) => why(mark(hard(Math.max(1, round)), cardsFor(it, i, hard(Math.max(1, round)), rnd)).filter((x) => x.k !== 'read').slice(0, 1)));
   const asked = out.filter((x) => x.k !== 'read' && !x.hook).length;
-  const review = shuffle([...metAsks, ...backAsks], rnd).slice(0, Math.max(4, 12 + up - asked));
+  const review = diverse(shuffle([...metAsks, ...backAsks], rnd), Math.max(4, 12 + up - asked));
+  // A unit's first lessons have little to review: the new items are practised further, in the kinds the later rounds
+  // use (each lesson 10-14 exercises, plan "How our courses teach").
+  const want = 10 + up - asked - review.length;
+  const more = want > 0 ? diverse(shuffle(fresh.flatMap((i) => [1, 2, 3].flatMap((r) => cardsFor(it, i, Math.min(3, r + up), rnd))).filter((x) => x.k !== 'read' && !x.inl), rnd), want) : [];
+  review.push(...why(more));
   // one question of each kind per item (fill-ins and tiles may repeat: each asks a different word)
   const seen = new Set<string>();
-  return [...out, ...reads, ...review].filter((x) => {
+  return spread([...out, ...reads, ...review].filter((x) => {
     if (x.k === 'read' || x.k === 'order' || x.prompt === ct('c.qFill')) return true;
     const k = `${x.item}|${x.prompt}`; if (seen.has(k)) return false; seen.add(k); return true;
-  });
+  }));
 }
 
 // ---------- the run ----------
