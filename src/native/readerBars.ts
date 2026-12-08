@@ -375,7 +375,8 @@ const lessonRoute = () => {
   return v === 'learn' && (/^\d/.test(a ?? '') || a === 'page' || (a === 'c' && !!c && c !== 'topics' && d !== 'guide'));
 };
 export const playerBar = (fail: (why: unknown) => void) => nativeBar<PlayerModel>({ sid: 'player', side: 'bottom', z: 19, draw: playerTree, fail,
-  up: () => !document.body.classList.contains('has-selbar') && !lessonRoute(),
+  // nor over a full page (the rival page, the shop, the builder: Marwan 2026-12-08, the quests were cut by it)
+  up: () => !document.body.classList.contains('has-selbar') && !lessonRoute() && !document.documentElement.classList.contains('kit-full'),
   bottom: () => {
     const b = document.body.classList, s = safe().b;
     // On the mushaf the tab bar comes and goes (tabs-up); elsewhere it is always there.

@@ -264,8 +264,8 @@ async function run(c: PowerMoment): Promise<boolean> {
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite: momentLight(), colors: [P.n1, P.n2, P.n3, P.core].map((x) => stage.argb(x)) });
   const me = [stageActor('sf-actor', undefined, figW), ...(duo && c.friend?.code ? [stageActor('sf-actor', c.friend.code, figW)] : [])].filter((a) => !!a);
   // Where each character stands, and (pose(): APEX × the stage's height) the top of its leap.
-  const spotR = (i: number, up = 0) => ({ x: spotsX[i] - figW / 2 + scrollX, y: foot - figH + scrollY + up * sh, w: figW, h: figH });
-  me.forEach((a, i) => a.place(spotR(i)));
+  const spotR = (i: number, up = 0) => ({ x: spotsX[i] - figW / 2, y: foot - figH + up * sh, w: figW, h: figH });
+  me.forEach((a, i) => a.place(spotR(i), 0, true));
   // Inside the flame, as powerUp.ts: the character lit by the fire's gradient map (dark → deep2 … light → core, the
   // web's feComponentTransfer table fitted as one colour matrix per channel, 80 % at rest), and the flame's base
   // closing over the feet in front of it (flatFire.ts staticFlame's ff-front: six bands fading in from the knees).
@@ -323,7 +323,7 @@ async function run(c: PowerMoment): Promise<boolean> {
     if (skipped || closed) return;
     switch (e.n) {
       case 'crouch': sfx.gather(B.leap - B.crouch); for (const a of me) a.face('calm', 0); break;
-      case 'leap': sfx.leap(); me.forEach((a, i) => a.place(spotR(i, APEX), B.ignite - B.leap)); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
+      case 'leap': sfx.leap(); me.forEach((a, i) => a.place(spotR(i, APEX), B.ignite - B.leap, true)); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
       case 'ignite': {
         sfx.ignite(lvl);
         litUp(420);
@@ -334,7 +334,7 @@ async function run(c: PowerMoment): Promise<boolean> {
         burns.push(window.setTimeout(burn, 500));
         break;
       }
-      case 'fall': me.forEach((a, i) => a.place(spotR(i), B.land - B.fall)); break;
+      case 'fall': me.forEach((a, i) => a.place(spotR(i), B.land - B.fall, true)); break;
       case 'land': {
         // Then it bounces on the spot in its flames every 1.3 s.
         const bounce = () => { if (closed) return; for (const a of me) a.hop(0.35); burns.push(window.setTimeout(bounce, 1300)); };

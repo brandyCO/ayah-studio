@@ -582,7 +582,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   // celebrate.css `.cel-actor`: 46 % of the stage wide, 36 % past its start edge, 4 % below it; kept on screen.
   const sa = stageActor('cel-actor', undefined, SW * 0.46);
   const aw = SW * 0.46, ah = aw * 1.31, ax = rtl ? Math.min(W - 8 - aw, stageR.x + SW * 1.36 - aw) : Math.max(8, stageR.x - SW * 0.36);
-  if (sa) sa.place({ x: ax + scrollX, y: stageR.y + SW * 1.04 - ah + scrollY, w: aw, h: ah });
+  if (sa) sa.place({ x: ax, y: stageR.y + SW * 1.04 - ah, w: aw, h: ah }, 0, true);
   const bx = stageR.x + BW / 2, by = stageR.y + BW * 0.45, bTop = stageR.y + BW * 0.42, bBot = stageR.y + BW;
   const timers: number[] = [];
   const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));

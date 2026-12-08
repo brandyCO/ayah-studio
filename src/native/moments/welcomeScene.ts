@@ -148,7 +148,7 @@ async function run(c: WelcomeMoment): Promise<WelcomeHandle | null> {
     else if (e.n === 'think') { if (!isReady) me?.think(); }
     else if (e.n === 'ok') okGo?.();
   };
-  me?.place({ x: meX + scrollX, y: meY + scrollY, w: meW, h: meH });
+  me?.place({ x: meX, y: meY, w: meW, h: meH }, 0, true);
   await ready(pics, 1500);
   try { played = await play(s, on); } catch { me?.hide(0, 0); return null; }
   holdPage(true);

@@ -10,10 +10,16 @@ import * as rp from './rivalParts';
 import * as rd from '../../data/rankDay';
 import { myFigureCode } from '../../ui/actor';
 import { haptic } from '../../ui/dom';
-import { t, errMsg } from '../../i18n';
+import { t, errMsg, locale } from '../../i18n';
 import type { DuelState } from '../../together/ranks';
 
 const num = (n: number) => n.toLocaleString();
+/** "3 days", "4 hours", "12 minutes" in the interface language: one unit, rounded down (minutes up). */
+function rough(ms: number): string {
+  const m = Math.max(1, Math.ceil(ms / 60_000));
+  const [n, unit] = m >= 1440 ? [Math.floor(m / 1440), 'day'] : m >= 60 ? [Math.floor(m / 60), 'hour'] : [m, 'minute'];
+  try { return new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'long' }).format(n); } catch { return `${n} ${unit}`; }
+}
 const { SKY, INK, SOFT, GOLD, CORAL } = rp;
 
 export function openDuelNative(onChange?: () => void) {
@@ -32,7 +38,6 @@ export function openDuelNative(onChange?: () => void) {
         busy = true;
         try {
         const [cm, ci, rk, ch, gl] = await mods;
-        const clk = (ms: number, days = false) => cm.clock(ms, days);
         const x = await iconArt('close', 22, INK);
         const top = row({ p: [10, 12, 4, 12], bg: SKY }, colN({ w: 42, h: 42, r: 21, al: 'c', jc: 'c', tap: tp.on(close), label: t('common.close') }, img(x, 22)),
           tx(ci.clt('du.title').toUpperCase(), 13, GOLD, { wt: 900, grow: 1, ta: 'c' }), colN({ w: 42, h: 42 }));
@@ -72,7 +77,9 @@ export function openDuelNative(onChange?: () => void) {
           const who = d.rival.private ? '…' : d.rival.name ?? '…';
           const r = gl.resetsAt();
           const me0 = rp.myFace();
-          const [pK, myAv, thAv] = await Promise.all([rp.ptsK(), me0 ? rp.avK(me0, 26) : Promise.resolve(''), rp.avK({ ...d.rival }, 26)]);
+          const [pK, myAv, thAv, chK0, chK1] = await Promise.all([rp.ptsGoldK(), me0 ? rp.avK(me0, 26) : Promise.resolve(''), rp.avK({ ...d.rival }, 26),
+            drawn('du-qchest:0', () => ch.chestArt(ch.chestTier(30)), 34, 34),
+            drawn('du-qchest:1', () => { const e = ch.chestArt(ch.chestTier(30)); e.style.setProperty('--ck-open', '1'); return e; }, 34, 34)]);
           // Today's counts: the server's for both sides; this phone's own until a server that sends them is live.
           const loc = rd.islamicTotals(rd.rankDay(), rd.dayTotals) as Record<string, number>;
           const DL = { ..._L, muted: SOFT };
@@ -80,29 +87,34 @@ export function openDuelNative(onChange?: () => void) {
             const mine0 = q.n ?? Math.floor(loc[q.kind] ?? 0), mine = q.done ? Math.max(mine0, q.target) : mine0;
             const theirs = d.rival.private ? null : q.t ?? null;
             const gc = qp.GC[q.kind] ?? GOLD;
-            const side = (av: string, v: number, c: string) => row({ gap: 8, al: 'c' },
+            // Duolingo's way: the reward waits at the end of your bar as a chest (open once the quest is done); the rival's
+            // bar keeps the same length.
+            const side = (av: string, v: number, c: string, end: N | null) => row({ gap: 8, al: 'c' },
               av ? avImg(av, 26) : colN({ w: 26, h: 26, r: 13, bg: '#33ffffff' }),
-              colN({ grow: 1 }, qp.qBar(DL, v / q.target, c, '#26ffffff', `${num(Math.min(v, q.target))} / ${num(q.target)}`)));
+              colN({ grow: 1 }, qp.qBar(DL, v / q.target, c, '#26ffffff', `${num(Math.min(v, q.target))} / ${num(q.target)}`)),
+              colN({ w: 34, h: 34, al: 'c', jc: 'c' }, end));
             const say = theirs == null ? null : mine > theirs ? tx(ci.clt('cl.ahead', { n: num(mine - theirs) }), 13, GOLD, { wt: 900 })
               : mine < theirs ? tx(ci.clt('cl.behind', { name: who, n: num(theirs - mine) }), 13, CORAL, { wt: 900 })
               : tx(ci.clt('cl.even'), 13, INK, { wt: 900 });
             return row({ gap: 12, p: [12, 12, 12, 12], r: 18, al: 'c', bg: q.done ? alpha('#ff4caf2a', 0.22) : '#1fffffff', edge: [3, '#33000000'], k: `q${i}`,
-              tap: tp.on(() => { haptic(8); close(() => cm.goDo(q.kind)); }), label: cm.questText(q) },
+              tap: tp.on(() => { haptic(8); close(() => cm.goDo(q.kind)); }), label: `${cm.questText(q)} · +30` },
             await qp.questIcon(q.kind, gc, q.done),
             colN({ grow: 1, gap: 7 },
+              // the points it gives: the gold mark and a bold number straight on the card, no pill
               row({ gap: 8, al: 'c' }, tx(cm.questText(q), 15, INK, { wt: 800, grow: 1 }),
-                row({ gap: 3, al: 'c', fit: true, p: [3, 9, 3, 6], r: 99, bg: '#40000000' }, img(pK, 15, 15), tx('30', 14, GOLD, { wt: 900 }))),
-              side(myAv, mine, GOLD), theirs != null ? side(thAv, theirs, CORAL) : null, say),
-            tx('›', 20, SOFT, { wt: 900 }));
+                row({ gap: 4, al: 'c', fit: true }, img(pK, 20, 20), tx('+30', 16, GOLD, { wt: 900 }))),
+              side(myAv, mine, GOLD, img(q.done ? chK1 : chK0, 34, 34)), theirs != null ? side(thAv, theirs, CORAL, null) : null, say));
           }));
           kids.unshift(
             row({ gap: 10, jc: 'c', al: 'c' }, img(pK, 30, 30), tx(num(d.me), 40, GOLD, { wt: 900 }), tx('–', 32, SOFT, { wt: 900 }), tx(num(d.them), 40, CORAL, { wt: 900 })),
             tx(d.me > d.them ? ci.clt('cl.ahead', { n: num(d.me - d.them) }) : d.me === d.them ? ci.clt('cl.even') : ci.clt('cl.behind', { name: who, n: num(d.them - d.me) }), 15, INK, { wt: 800, ta: 'c' }));
+          // Time left as Duolingo shows it (Marwan 2026-12-08: "is it cool to have the timers this big?"): one quiet line
+          // with an hourglass for the duel, the day's next to its quests, rounded to one unit, never ticking seconds.
+          const [hgK, ckK] = await Promise.all([iconArt('hourglass', 16, SOFT), iconArt('clock', 16, GOLD)]);
           kids.push(
-            row({ gap: 10 },
-              colN({ grow: 1, al: 'c', p: [10, 8, 10, 8], r: 16, bg: '#1affffff' }, tx(ci.clt('du.today'), 12, SOFT, { wt: 800 }), tx(clk(r.day.getTime() - Date.now()), 20, INK, { wt: 900 })),
-              colN({ grow: 1, al: 'c', p: [10, 8, 10, 8], r: 16, bg: '#1affffff' }, tx(ci.clt('du.week'), 12, SOFT, { wt: 800 }), tx(clk(r.week.getTime() - Date.now(), true), 20, INK, { wt: 900 }))),
-            tx(ci.clt('du.quests'), 18, INK, { wt: 900 }),
+            row({ gap: 6, jc: 'c', al: 'c' }, img(hgK, 16), tx(`${ci.clt('du.week')} ${rough(r.week.getTime() - Date.now())}`, 13, SOFT, { wt: 800 })),
+            row({ gap: 8, al: 'c' }, tx(ci.clt('du.quests'), 18, INK, { wt: 900, grow: 1 }),
+              row({ gap: 4, al: 'c', fit: true }, img(ckK, 16), tx(rough(r.day.getTime() - Date.now()), 13, GOLD, { wt: 900 }))),
             ...qRows,
             tx(ci.clt('du.how'), 12, SOFT));
         }
@@ -110,8 +122,8 @@ export function openDuelNative(onChange?: () => void) {
           body: colN({ p: [0, 16, 60, 16], gap: 14 }, stage, ...kids) };
         } finally { busy = false; }
       }, { onClose: () => { clearInterval(tick); clearInterval(watch); onChange?.(); } });
-      // the clocks (once a second, never piling up on a slow phone), and the score following the rival
-      const tick = window.setInterval(() => { if (!document.hidden && !busy && st?.duel) pg.paint(); }, 1000);
+      // the rounded time left (once a minute), and the score following the rival
+      const tick = window.setInterval(() => { if (!document.hidden && !busy && st?.duel) pg.paint(); }, 60_000);
       const watch = window.setInterval(async () => {
         if (document.hidden) return;
         const rk = (await mods)[2];

@@ -104,7 +104,9 @@ export interface StageActor extends Actor {
   see(on: boolean): void;
   /** Stands at a place the phone gave (a native screen's slot, CSS px of its scrolling body; `doc`: moved with that
    *  scroll), not where its element is. Shown there at once, moved there after. */
-  place(r: Rect, ms?: number): void;
+  /** Stands at `r` (CSS px of the page, scroll included); `win`: of the window, whatever scrolls under it (a moment's
+   *  character: the page's scroll is not the kit screen's, Marwan 2026-12-08). */
+  place(r: Rect, ms?: number, win?: boolean): void;
   /** Resolved once its first pictures are with the phone. */
   readonly ready: Promise<void>;
   readonly native: true;
@@ -240,11 +242,11 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       window.clearTimeout(follow);
       follow = window.setTimeout(() => api.follow(), delay + ms + 80);
     },
-    place(r, ms = 0) {
-      fixed = { ...r }; docNow = true;
-      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: true, ms, vclip: viewNow }); else api.show();
+    place(r, ms = 0, win = false) {
+      fixed = { ...r }; docNow = !win;
+      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: docNow, ms, vclip: viewNow }); else api.show();
     },
-    follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: true, vclip: viewNow }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
+    follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: docNow, vclip: viewNow }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
     hide(dx = 0, ms = 0) {
       if (gone) return;
       gone = true;

@@ -94,9 +94,17 @@ public class NativeUiPlugin extends Plugin {
 
 
     /** How far the shown scrolling surface is scrolled (px), or -1 when none is. */
+    /** The scroll of the screen on top (a page over a screen: the page's), which the stage's characters move with. The
+     *  first one found was often the screen under a page (Marwan 2026-12-08: the rival page's characters sat under their
+     *  circles, by the scroll of Goals beneath). */
     int scrolled() {
-        for (Surf s : surfs.values()) if (s.scroll && s.doc && s.sv != null && s.root.getParent() != null && s.root.getVisibility() == View.VISIBLE) return s.sv.getScrollY();
-        return -1;
+        Surf top = null; int best = -1;
+        for (Surf s : surfs.values()) {
+            if (!(s.scroll && s.doc && s.sv != null && s.root.getVisibility() == View.VISIBLE && s.root.getParent() instanceof ViewGroup)) continue;
+            int i = ((ViewGroup) s.root.getParent()).indexOfChild(s.root);
+            if (i >= best) { best = i; top = s; }
+        }
+        return top == null ? -1 : top.sv.getScrollY();
     }
 
     private boolean isScrollRoot(View v) { for (Surf o : surfs.values()) if (o.root == v && o.scroll && o.doc) return true; return false; }

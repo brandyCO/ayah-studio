@@ -798,12 +798,17 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
 
     /// Where the page's top sits in the web view's points while a scrolling kit screen shows (StageView pins characters
     /// to `laid` places through it), or nil.
+    /// The screen on top (a page over a screen: the page's), which the stage's characters move with (Marwan 2026-12-08:
+    /// the first one found was often the screen under a page).
     func pageTop() -> CGFloat? {
+        var best = -1
+        var top: CGFloat? = nil
         for id in order {
-            guard let s = surfs[id], s.scroll, s.doc, let sv = s.sv, s.root.superview != nil, !s.root.isHidden else { continue }
-            return s.y0 - sv.contentOffset.y
+            guard let s = surfs[id], s.scroll, s.doc, let sv = s.sv, let p = s.root.superview, !s.root.isHidden else { continue }
+            let i = p.subviews.firstIndex(of: s.root) ?? 0
+            if i >= best { best = i; top = s.y0 - sv.contentOffset.y }
         }
-        return nil
+        return top
     }
 
     @objc func font(_ call: CAPPluginCall) {

@@ -533,7 +533,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   // cel.css `.cel-actor.big`: 40 % of the stage wide, 30 % past its end edge, 10 % below it (figure 200 × 262).
   // Kept on screen on a narrow phone (8 px from the edge).
   const aw = S * 0.4, ah = aw * 1.31, ax = rtl ? Math.max(8, sx - S * 0.3) : Math.min(W - 8 - aw, sx + S * 1.3 - aw);
-  if (sa) sa.place({ x: ax + scrollX, y: sy + S * 1.1 - ah + scrollY, w: aw, h: ah });
+  if (sa) sa.place({ x: ax, y: sy + S * 1.1 - ah, w: aw, h: ah }, 0, true);
   const timers: number[] = [];
   const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
   const tierBeats: [number, () => void][][] = [

@@ -212,7 +212,7 @@ async function run(d: RankData): Promise<boolean> {
     // Your character watches beside the emblem (.rkm-actor: start -24 %, bottom -8 %, 40 % wide).
     const aw = S * 0.4, ah = aw * 262 / 200;
     const me = stageActor('rkm-actor', d.me.figure, aw);
-    if (me) { me.place({ x: (rtl ? stX + S * 1.24 - aw : stX - S * 0.24) + scrollX, y: stY + S * 1.08 - ah + scrollY, w: aw, h: ah }); actors.push(me); }
+    if (me) { me.place({ x: rtl ? stX + S * 1.24 - aw : stX - S * 0.24, y: stY + S * 1.08 - ah, w: aw, h: ah }, 0, true); actors.push(me); }
     const cx = stX + S / 2, cy = stY + S / 2;
     evs.counted = () => sfx.tick();
     evs.go = () => {
@@ -308,7 +308,7 @@ async function run(d: RankData): Promise<boolean> {
       themA = stageActor('rkm-duo-a', d.duo.them, aw);
       meA = stageActor('rkm-duo-a', d.duo.me, aw);
       const xs = rtl ? [W / 2 + 3, W / 2 - 3 - aw] : [W / 2 - 3 - aw, W / 2 + 3];
-      [themA, meA].forEach((a, i) => { if (a) { a.place({ x: xs[i] + scrollX, y: duoY + scrollY, w: aw, h: ah }); actors.push(a); } });
+      [themA, meA].forEach((a, i) => { if (a) { a.place({ x: xs[i], y: duoY, w: aw, h: ah }, 0, true); actors.push(a); } });
     }
     evs.go = () => sfx.whoosh();
     evs.tick = () => sfx.tick();

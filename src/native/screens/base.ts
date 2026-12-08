@@ -282,8 +282,10 @@ export function coverKit(sid: string | null) {
 // dialog (Marwan 5 Dec; 7 Dec: the builder's Wear it / Buy button was hidden under the bar).
 let pagesOver = 0;
 function barAway() {
-  document.documentElement.classList.toggle('kit-full', !!coverBy || pagesOver > 0);
+  const was = document.documentElement.classList.contains('kit-full'), now = !!coverBy || pagesOver > 0;
+  document.documentElement.classList.toggle('kit-full', now);
   window.dispatchEvent(new Event('kit-full'));
+  if (was !== now) window.dispatchEvent(new Event('bars-moved')); // the player bar steps aside under a full page
 }
 /** The kit pages open over the screens (overlays, the builder): a screen made before the newest of them holds its
  *  repaints until it is uncovered (QA 2026-12-07: Goals kept rebuilding under the duel page right after a start, and the
@@ -295,10 +297,14 @@ export function pageOver(): () => void {
   pagesOver++; barAway();
   const at = surfSeq;
   pagesAt.push(at);
+  // The characters of the screens under it step off the stage, which lies over every screen (Marwan 2026-12-08: Goals'
+  // rival pair stood over the rival page and its score).
+  const uncover = coverBelow();
   let done = false;
   return () => {
     if (done) return;
     done = true; pagesOver = Math.max(0, pagesOver - 1);
+    uncover();
     const i = pagesAt.lastIndexOf(at);
     if (i >= 0) pagesAt.splice(i, 1);
     barAway();

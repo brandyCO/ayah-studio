@@ -25,6 +25,16 @@ export const ptsK = () => drawn('rk:pts', () => {
     + '<path d="m7.6 14.6 4.4-4.4 4.4 4.4" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
   return s;
 }, 20, 20);
+/** The same mark in gold with a white chevron: it stands out on the rival's purple (Marwan 2026-12-08: "the XP in purple
+ *  on purple, where is the contrast?"). */
+export const ptsGoldK = () => drawn('rk:pts-gold', () => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '20'); s.setAttribute('height', '20');
+  s.innerHTML = '<path fill="#e08a00" d="M12 3.4 21 8.6v10l-9 5.2-9-5.2v-10z"/><path fill="#ffc21a" d="M12 1.8 21 7v10l-9 5.2L3 17V7z"/>'
+    + '<path fill="#ffe27a" d="M12 1.8 21 7v3.2L12 5 3 10.2V7z"/>'
+    + '<path d="m7.6 14.6 4.4-4.4 4.4 4.4" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>';
+  return s;
+}, 20, 20);
 /** A character standing still, as a picture (kept on the phone, so it shows from memory after a restart). */
 export async function figK(code: string, w: number, h: number): Promise<string> {
   const m = await import('../../ui/figure');
@@ -95,7 +105,7 @@ export async function rivalCard(tp: Taps, L: Look, st: DuelState, o: { me: strin
   // Both sides as still pictures, never an empty disc (QA 2026-12-07: two blank blobs on Goals): you as your character
   // (the app's own until you make one), your rival as theirs, or the disc Ranks shows for them.
   const meCode: string = o.me ?? await import('../../ui/figure').then((m) => m.encode(m.DEFAULT));
-  const [pK, meK, themK, discK] = await Promise.all([ptsK(), figK(meCode, 100, 120), them ? figK(them, 100, 120) : Promise.resolve(''),
+  const [pK, meK, themK, discK] = await Promise.all([ptsGoldK(), figK(meCode, 100, 120), them ? figK(them, 100, 120) : Promise.resolve(''),
     them ? Promise.resolve('') : avK({ ...d.rival }, 80, false)]);
   const top = Math.max(d.me, d.them, 1);
   // each side gets half the row less the VS disc (screen 32, card 28, gaps 8, VS 48): a long name wraps between its words, never cut
