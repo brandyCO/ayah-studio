@@ -742,6 +742,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "font", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "art", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "drop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "kept", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
@@ -751,6 +752,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         CAPPluginMethod(name: "field", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "fieldGone", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickImage", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "appearance", returnType: CAPPluginReturnPromise),
     ]
     static weak var current: NativeUiPlugin?
     static var arts: [String: CGImage] = [:]
@@ -769,16 +771,44 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     private var order: [String] = []
     private var rtl = false
 
-    public override func load() { NativeUiPlugin.current = self }
+    public override func load() {
+        NativeUiPlugin.current = self
+        DispatchQueue.main.async { [weak self] in NativeUiPlugin.applyAppearance(self?.bridge?.viewController) }
+    }
+
+    /// Dark by default (Marwan 2026-12-07), Settings → Appearance changes it: "dark", "light" or "system". The web view
+    /// takes its prefers-color-scheme from the view controller's style, so the page and the kit screens follow it.
+    static func applyAppearance(_ vc: UIViewController?) {
+        let d = UserDefaults.standard
+        let m = d.string(forKey: "appearanceMode") ?? "dark"
+        if d.string(forKey: "appearanceMode") == nil { d.set(m, forKey: "appearanceMode") }
+        let s: UIUserInterfaceStyle = m == "dark" ? .dark : m == "light" ? .light : .unspecified
+        vc?.overrideUserInterfaceStyle = s
+        vc?.view.window?.overrideUserInterfaceStyle = s
+    }
+
+    @objc func appearance(_ call: CAPPluginCall) {
+        let d = UserDefaults.standard
+        if let m = call.getString("mode"), ["dark", "light", "system"].contains(m) {
+            d.set(m, forKey: "appearanceMode")
+            DispatchQueue.main.async { [weak self] in NativeUiPlugin.applyAppearance(self?.bridge?.viewController) }
+        }
+        call.resolve(["mode": d.string(forKey: "appearanceMode") ?? "dark"])
+    }
 
     /// Where the page's top sits in the web view's points while a scrolling kit screen shows (StageView pins characters
     /// to `laid` places through it), or nil.
+    /// The screen on top (a page over a screen: the page's), which the stage's characters move with (Marwan 2026-12-08:
+    /// the first one found was often the screen under a page).
     func pageTop() -> CGFloat? {
+        var best = -1
+        var top: CGFloat? = nil
         for id in order {
-            guard let s = surfs[id], s.scroll, s.doc, let sv = s.sv, s.root.superview != nil, !s.root.isHidden else { continue }
-            return s.y0 - sv.contentOffset.y
+            guard let s = surfs[id], s.scroll, s.doc, let sv = s.sv, let p = s.root.superview, !s.root.isHidden else { continue }
+            let i = p.subviews.firstIndex(of: s.root) ?? 0
+            if i >= best { best = i; top = s.y0 - sv.contentOffset.y }
         }
-        return nil
+        return top
     }
 
     @objc func font(_ call: CAPPluginCall) {
@@ -820,6 +850,14 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                 for (k, im) in got where NativeUiPlugin.arts[k] == nil { NativeUiPlugin.arts[k] = im }
                 call.resolve(["keys": got.map { $0.0 }])
             }
+        }
+    }
+    /// Pictures no longer wanted let go of (the room's try-on pictures once the decorate sheet closes): memory only.
+    @objc func drop(_ call: CAPPluginCall) {
+        let keys = (call.getArray("keys") ?? []).compactMap { $0 as? String }
+        DispatchQueue.main.async {
+            for k in keys { NativeUiPlugin.arts.removeValue(forKey: k) }
+            call.resolve()
         }
     }
     @objc func art(_ call: CAPPluginCall) {
@@ -957,6 +995,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             if let ww = o["w"] { s.w = num(ww) }
             if let hh = o["h"], num(hh) > 0 { s.h = num(hh) } // 0 = a screen keeps the page's height
             if o["w"] != nil || num(o["h"], 0) > 0, s.root.frame.size != CGSize(width: s.w, height: s.h) { s.root.frame.size = CGSize(width: s.w, height: s.h) } // a bar whose content grew takes its new size
+            if let db = o["dockB"] { s.dockB = num(db) } // the dock's room can change while shown (the player bar came up or went)
             let body = NativeUiPlugin.tree(o, "body"), top = NativeUiPlugin.tree(o, "top"), dock = NativeUiPlugin.tree(o, "dock")
             if slide != 0, let old = s.body, let holder = old.superview, let b = body {
                 // The next card comes in from the end side (start side for -1) while the old one leaves.

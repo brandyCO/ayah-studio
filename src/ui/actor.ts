@@ -5,16 +5,16 @@
 // Speed (owner 2026-11-10, "it lags a little when I press the characters"): the whole-body moves (hop, lean, sink,
 // stretch, the breathing bob) and the ground shadow run on HTML layers around the SVG (`layer()`), which the
 // compositor moves without repainting anything; only the head, eyes and arms still move inside the drawing.
-import { FIG_CODE, XPS2, bendyData, encode, faceGroup, figureSvg, normalize, parse, rides, type Fig, type Xp } from './figure';
+import { FIG_CODE, XPS2, bendyData, encode, faceGroup, figureSvg, isMyCode, normalize, parse, rides, type Fig, type Xp } from './figure';
 import { h } from './dom';
 import { own, reduced } from './juice';
 import { sfx } from './sfx';
-import { ENERGY, acted, gesture, type Gesture } from './rig';
+import { ENERGY, SIGNATURE, acted, gesture, type Gesture } from './rig';
 import { BOLD_BOX, CALM_BOX } from './bendyBox';
 import { forget, host, inWorker, nextId, onCover, onIn, pageDpr, skipped } from './stageHost';
 import type { Cmd } from './bendyStage';
 import type { Msg } from './folkPlay';
-import { persona } from '../data/persona';
+import { keepHabit, persona, restFace } from '../data/persona';
 import { hijriDate } from '../data/hijri';
 import { nightTimes } from '../data/nightCalm';
 import { maghribOf } from '../data/rankDay';
@@ -418,8 +418,8 @@ export function actor(cls = '', code: string | null = myFigureCode(), o: { ride?
     armsT = window.setTimeout(() => poseClass(el, c, false), ms);
   };
   // The feelings (rig.ts): drawn poses reached pose to pose on springs; calm, one beat (owner 2026-11-15, 2026-12-01).
-  // Only the user's own character has a personality; everyone else's acts Calm.
-  const mine = code === myFigureCode();
+  // Only the user's own character has a personality (in any pose, holding anything); everyone else's acts Calm.
+  const mine = isMyCode(code);
   const rig = (g: Gesture) => {
     const ok = gesture(el, mine ? acted(g, persona()) : g, { fig: f, persona: mine ? persona() : 'calm', ride: riding, face: (xp, ms) => face(xp as Xp | null, ms) }) > 0;
     // Its animal answers in its own way (a hop, a flap, a toss of the head, eyes closed in a du'a).
@@ -631,7 +631,7 @@ function bendyActor(cls: string, code: string, f: Fig): Actor {
   if (pet) lay.append(pet);
   el.append(lay);
   rest(el);
-  const mine = code === myFigureCode();
+  const mine = isMyCode(code);
   const per = mine ? persona() : 'calm';
   const id = nextId();
   const x: BLive = { el, id, added: false, was: false, io: false, on: false };
@@ -659,7 +659,7 @@ function bendyActor(cls: string, code: string, f: Fig): Actor {
       // In the worker the canvas is handed over; on the page the player draws on it where it is.
       let target: OffscreenCanvas | HTMLCanvasElement = cv;
       if (inWorker) try { target = cv.transferControlToOffscreen(); } catch { ro.disconnect(); return; }
-      go({ t: 'addb', id, canvas: target, px: z.px, code, info: bendyData(f), bold, feel: per, e: ENERGY[per], box, still: false, phase: Math.random() * 20 }, inWorker ? [target as OffscreenCanvas] : []);
+      go({ t: 'addb', id, canvas: target, px: z.px, code, info: bendyData(f), bold, feel: per, e: ENERGY[per], box, still: false, phase: Math.random() * 20, rest: mine ? restFace() : '' }, inWorker ? [target as OffscreenCanvas] : []);
       x.added = true;
       host()({ t: 'see', id, on: x.on });
       for (const m of pending.splice(0)) host()(m);
@@ -674,7 +674,11 @@ function bendyActor(cls: string, code: string, f: Fig): Actor {
   bWatch(x);
   holders.set(el, (c, on) => send({ t: 'hold', id, c, on }));
   const quiet = () => document.documentElement.classList.contains('reciting');
-  const cmd = (c: Cmd) => send({ t: 'g', id, c: { e: ENERGY[per], ...c } });
+  let lastAct = 0;
+  const cmd = (c: Cmd) => { lastAct = performance.now(); send({ t: 'g', id, c: { e: ENERGY[per], ...c } }); };
+  // The personality kept: now and then your character does its own move again (data/persona.ts keepHabit).
+  if (mine && !bold && !/\bfb-/.test(cls)) keepHabit(() => cmd({ g: SIGNATURE[per] }),
+    () => x.on && !quiet() && performance.now() - lastAct > 5000, () => !x.added || el.isConnected);
   const face = (xp: Xp | null, ms = 1600) => send({ t: 'face', id, xp, ms });
   /** A feeling (its animal answers too); during a recitation only a nod (the character is listening). */
   const feel = (g: Gesture) => {

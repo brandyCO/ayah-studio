@@ -12,7 +12,7 @@ import { t as tt, timeLeft } from '../../i18n';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { colN, row, safe, sendArt, hasArt, loadKept, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { coverBelow, surface, drawn, drawnLater, avImg, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look, lightStarK } from './base';
+import { pageOver, surface, ui, drawn, drawnLater, avImg, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look, lightStarK } from './base';
 import { wallet } from '../../data/garden';
 import { lightOn, stats } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
@@ -89,17 +89,35 @@ export function openShopNative(c: ShopCtx) {
   let tab: Sec | 'featured' = o.focus ?? 'featured';
   let all = c.wares();
   const queue: [string, () => Node, number, number, string][] = [];
-  const sig = () => { const s = c.status(); return `${themeId()}|${s?.avatar ?? 0}|${s?.frame ?? 0}|${s?.figure ?? myFigureCode() ?? ''}|${s?.tier ?? 0}|${JSON.stringify(roomLook())}`; };
+  // What a piece's picture depends on, and only that (Marwan 2026-12-08, "the shop still lags": one sign for every piece
+  // drew all ~150 again after any change of look or room): a character part shows the user's figure, a board look their
+  // tier (a frame also their avatar and figure), a room piece's large card their room; the rest only the theme.
+  const sig = (key: string) => {
+    const s = c.status(), fig = s?.figure ?? myFigureCode() ?? '';
+    const t = themeId(), id = key.split(':').slice(0, 2).join(':');
+    if (id.startsWith('fg:')) return `${t}|${fig}`;
+    if (id.startsWith('av:')) return `${t}|${s?.tier ?? 0}`;
+    if (id.startsWith('fr:')) return `${t}|${s?.tier ?? 0}|${s?.private ? 0 : s?.avatar ?? 0}|${fig}`;
+    if (id.startsWith('rm:') && /:(big|bare)$/.test(key)) return `${t}|${JSON.stringify(roomLook())}`;
+    return t;
+  };
+  let repaint = false;
   const pic = (key: string, make: () => Node, w: number, h = w): string => {
     const look = isLook(key), W0 = look ? Math.round(w * 1.5) : w, H0 = look ? Math.round(h * 1.5) : h;
-    const k = `sh:${key}:${W0}x${H0}:${sig()}`, base = `${key}:${W0}x${H0}`;
+    const k = `sh:${key}:${W0}x${H0}:${sig(key)}`, base = `${key}:${W0}x${H0}`;
     const have = pics.get(k);
     if (have) return have;
     if (have === undefined && hasArt(k)) { pics.set(k, k); last.set(base, k); return k; } // kept on the phone since last time
+    // A board look waits for the account's status (its tier): drawn first with none, it was drawn twice.
+    if (look && !c.status()) return last.get(base) ?? '';
     if (have === undefined && open && !queue.some((q) => q[0] === k)) { queue.push([k, make, W0, H0, base]); if (!idle) idle = window.setTimeout(drain, 0); }
     // Until the new one is made (the look or the account's status changed the key), the piece keeps its last picture:
-    // tiles showed, then went empty (Marwan 2026-12-05).
-    return last.get(base) ?? '';
+    // tiles showed, then went empty (Marwan 2026-12-05). With none before, its key goes at once and the phone shows the
+    // picture the moment it arrives: the shop is never laid out again for a picture (each time the whole shop went to
+    // the phone again, ~290 KB, and it stuttered while it scrolled).
+    const was = last.get(base);
+    if (was) { repaint = true; return was; }
+    return have === '' ? '' : k;
   };
   // One at a time, each in its own task, so a tap (back, a tab) or a scroll is never waiting behind a run of pictures;
   // nothing is drawn once the shop is shut. One that failed is asked again later (twice), never kept empty for good.
@@ -125,7 +143,8 @@ export function openShopNative(c: ShopCtx) {
       if (got) { pics.set(k, got); last.set(base, got); }
       else { const n = (tries.get(k) ?? 0) + 1; tries.set(k, n); if (n >= 3) pics.set(k, ''); else queue.push([k, make, w, h, base]); }
       running--;
-      if (got && open && !dirty) dirty = requestAnimationFrame(() => { dirty = 0; scr.paint(); sheet?.update(); });
+      // Laid out again only where a tile kept an older picture meanwhile, and once the pictures waiting are all made.
+      if (got && open && !dirty && repaint && !queue.length) dirty = requestAnimationFrame(() => { dirty = 0; repaint = false; scr.paint(); sheet?.update(); });
       if (open && queue.length) idle = window.setTimeout(drain, 16);
     })();
   }
@@ -141,7 +160,7 @@ export function openShopNative(c: ShopCtx) {
   const host = document.createElement('div');
   host.className = 'screen nui-host';
   document.body.append(host);
-  const uncover = coverBelow();
+  const uncover = pageOver(); // a full page: the tab bar, the player and the reader's bars step aside (QA 8 Dec)
   let open = true;
   const shut = () => {
     if (!open) return;
@@ -149,6 +168,7 @@ export function openShopNative(c: ShopCtx) {
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', onHash);
     sheet?.close();
+    offScroll?.remove();
     scr.gone(); host.remove(); uncover();
     o.onChange?.();
   };
@@ -250,7 +270,7 @@ export function openShopNative(c: ShopCtx) {
     const seasonal = by('season');
     const next = Math.min(...seasonal.map((w) => daysUntilSeason(WARDROBE[w.id.slice(3)].how)).filter((n) => n >= 0));
     const on = seasonNow();
-    out.push(feat('season', { clip: true, tap: tp.on(() => { tab = 'season'; scr.paint(); }), label: sht('sh.c.season') },
+    out.push(feat('season', { clip: true, tap: tp.on(() => { tab = 'season'; rowsMax = ROWS0; scr.paint(); }), label: sht('sh.c.season') },
       img(ic.moon, 106, 102, { abs: [-22, -14, null, null], op: 0.55 }),
       head(on ? sht('sh.seasonNow') : sht('sh.seasonTitle'), '', Number.isFinite(next) && !on ? pill(sht('sh.seasonIn', { n: next }), true) : null),
       three(seasonal.slice(0, 4).map((w) => prize(tp, w, null, true)), 4)));
@@ -258,6 +278,16 @@ export function openShopNative(c: ShopCtx) {
   };
 
   let earnOpen = false;
+  // Rows of pieces in the tree (`budget` above): about three screens to start with, more as the shop scrolls near its end.
+  const ROWS0 = 9, STEP = 9;
+  let rowsMax = ROWS0, more = false, est = 0, growing = false;
+  const grow = (y: number) => {
+    if (!open || !more || growing || y + innerHeight * 2.5 < est) return;
+    growing = true; rowsMax += STEP; scr.paint();
+  };
+  let offScroll: { remove: () => void } | null = null;
+  void ui().addListener('scroll', (e: { sid?: string; y?: number }) => { if (e.sid === 'shop') grow(e.y ?? 0); })
+    .then((h) => { if (open) offScroll = h; else h.remove(); }).catch(() => {});
   const scr = surface('shop', host, async (tp, L) => {
     all = c.wares();
     const W = Math.round(innerWidth);
@@ -298,7 +328,7 @@ export function openShopNative(c: ShopCtx) {
     const cats = row({ id: 'hs:sh-cats', hs: true, gap: 8, p: [10, 16, 10, 16], bg: L.bg } as Partial<N>, ...CATS.map((k) => {
       const on = k === tab;
       return row({ p: [7, 14, 7, 14], r: 99, fit: true, bg: on ? '#fffff3cf' : L.card, bd: [2, on ? '#ffc98a00' : L.line], edge: [4, on ? '#ffc98a00' : L.line],
-        tap: tp.on(() => { if (tab === k) return; haptic(6); tab = k; scr.paint(); }), label: sht(`sh.c.${k}` as ShopKey) },
+        tap: tp.on(() => { if (tab === k) return; haptic(6); tab = k; rowsMax = ROWS0; scr.paint(); }), label: sht(`sh.c.${k}` as ShopKey) },
         tx(sht(`sh.c.${k}` as ShopKey), 14, on ? '#ff6a4600' : L.text, { wt: 800 }));
     }));
     const lines = [
@@ -309,10 +339,25 @@ export function openShopNative(c: ShopCtx) {
     // (the web scrolls there).
     const secs = (CATS.filter((k) => k !== 'featured') as Sec[]);
     const from = tab === 'featured' ? 0 : Math.max(0, secs.indexOf(tab as Sec));
+    // Only the rows within a few screens are in the tree; more are added as it scrolls near them (`grow`, below). The
+    // whole shop was ~290 KB for the phone to lay out at every change (Marwan 2026-12-08: "the shop still lags").
+    let budget = rowsMax;
+    more = false;
+    est = 248 + 62 + (tab === 'featured' ? 1100 : 0);
     const kids: N[] = [
       ...(tab === 'featured' ? [colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))] : []),
-      ...secs.slice(from).flatMap((sec) => { const l = by(sec); return l.length ? [colN({ gap: 2, p: [10, 0, 0, 0], k: `sec-${sec}` }, tx(sht(`sh.c.${sec}` as ShopKey), 20, L.text, { wt: 900 }), tx(sht(SUB[sec]), 13.5, L.muted)), grid(tp, L, l, starK, lockK, sec === 'power' ? 1 : 3)] : []; }),
+      ...secs.slice(from).flatMap((sec) => {
+        const l = by(sec), cols = sec === 'power' ? 1 : 3;
+        if (!l.length) return [];
+        if (budget <= 0) { more = true; return []; }
+        const rows = Math.ceil(l.length / cols), take = Math.min(rows, budget);
+        budget -= take;
+        if (take < rows) more = true;
+        est += 60 + take * (cols === 1 ? 140 : 236);
+        return [colN({ gap: 2, p: [10, 0, 0, 0], k: `sec-${sec}` }, tx(sht(`sh.c.${sec}` as ShopKey), 20, L.text, { wt: 900 }), tx(sht(SUB[sec]), 13.5, L.muted)), grid(tp, L, l.slice(0, take * cols), starK, lockK, cols)];
+      }),
     ];
+    growing = false;
     const body = colN({ gap: 0 }, stall, cats,
       colN({ p: [4, 16, 40, 16], gap: 14 }, ...lines.filter(Boolean) as N[], ...kids, tx(sht('sh.note'), 12, L.muted, { ta: 'c' })));
     return { body, bg: L.bg };

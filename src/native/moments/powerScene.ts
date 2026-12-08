@@ -61,9 +61,8 @@ async function run(c: PowerMoment): Promise<boolean> {
   const lampW = c.friend?.lamp ? 22 : 0;
   const kickT = cText(c.words.kick.toUpperCase(), tKi, dark ? mixHex(P.n3, '#ffffff', 0.2) : P.deep2, W - 32 - lampW - 4, rtl);
   const kickY = y; y += kickT.h + 4;
-  const sw = Math.min(W - 32, 520), sh = Math.min(H * 0.5, 440);
-  const stageX = (W - sw) / 2, stageY = y; y += sh;
-  const figH = sh * 0.54, figW = figH * 200 / 262, foot = stageY + sh * 0.92;
+  const sw = Math.min(W - 32, 520);
+  const stageX = (W - sw) / 2;
   const duo = !!c.friend;
   const spotsX = duo ? [stageX + sw * 0.3, stageX + sw * 0.7] : [W / 2];
   const fs = tNum.z || Math.max(92, Math.min(156, W * 0.3));
@@ -92,13 +91,20 @@ async function run(c: PowerMoment): Promise<boolean> {
   };
   const oldT = bigNum(String(Math.max(0, days - 1)));
   const newT = bigNum(String(days));
-  const numH = newT.h, numY = y; y += numH;
+  const numH = newT.h;
   const ink = dark ? '#ffffff' : '#3c3c3c';
   const labelT = text(c.words.label.toLowerCase(), `900 ${Math.round(Math.max(22, (tLa.z || 24) * 1.08))}px ${FONT}`, ink, W - 32, 0, rtl);
-  const labelY = y; y += labelT.h;
   const levelT = c.words.level ? text(c.words.level, `800 ${Math.round(tLv.z || 18)}px ${FONT}`, dark ? mixHex(P.n3, '#ffffff', 0.2) : P.deep2, W - 32, 0, rtl) : null;
-  const levelY = y + 4 + 8; if (levelT) y = levelY + levelT.h;
   const subT = text(c.words.sub, `700 ${Math.round(tSu.z || 15)}px ${FONT}`, dark ? 'rgba(255,255,255,.72)' : '#6b6b6b', Math.min(320, W - 32), 0, rtl);
+  // The stage gives up height so the count, the label, the level, the line and Continue always fit under it (a short
+  // phone, a two-line kicker or line): Continue never lands on the line.
+  const below = numH + labelT.h + (levelT ? 12 + levelT.h : 0) + 4 + subT.h + 18 + 54 + 24;
+  const sh = Math.max(150, Math.min(H * 0.5, 440, H - y - below));
+  const stageY = y; y += sh;
+  const figH = sh * 0.54, figW = figH * 200 / 262, foot = stageY + sh * 0.92;
+  const numY = y; y += numH;
+  const labelY = y; y += labelT.h;
+  const levelY = y + 4 + 8; if (levelT) y = levelY + levelT.h;
   const subY = y + 4; y = subY + subT.h;
   // Continue: a chunky Duolingo button drawn from the palette (the theme's fill, a darker edge it sits on, a top
   // shine), so it never depends on a stylesheet the phone may not have.
@@ -258,8 +264,8 @@ async function run(c: PowerMoment): Promise<boolean> {
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite: momentLight(), colors: [P.n1, P.n2, P.n3, P.core].map((x) => stage.argb(x)) });
   const me = [stageActor('sf-actor', undefined, figW), ...(duo && c.friend?.code ? [stageActor('sf-actor', c.friend.code, figW)] : [])].filter((a) => !!a);
   // Where each character stands, and (pose(): APEX × the stage's height) the top of its leap.
-  const spotR = (i: number, up = 0) => ({ x: spotsX[i] - figW / 2 + scrollX, y: foot - figH + scrollY + up * sh, w: figW, h: figH });
-  me.forEach((a, i) => a.place(spotR(i)));
+  const spotR = (i: number, up = 0) => ({ x: spotsX[i] - figW / 2, y: foot - figH + up * sh, w: figW, h: figH });
+  me.forEach((a, i) => a.place(spotR(i), 0, true));
   // Inside the flame, as powerUp.ts: the character lit by the fire's gradient map (dark → deep2 … light → core, the
   // web's feComponentTransfer table fitted as one colour matrix per channel, 80 % at rest), and the flame's base
   // closing over the feet in front of it (flatFire.ts staticFlame's ff-front: six bands fading in from the knees).
@@ -317,7 +323,7 @@ async function run(c: PowerMoment): Promise<boolean> {
     if (skipped || closed) return;
     switch (e.n) {
       case 'crouch': sfx.gather(B.leap - B.crouch); for (const a of me) a.face('calm', 0); break;
-      case 'leap': sfx.leap(); me.forEach((a, i) => a.place(spotR(i, APEX), B.ignite - B.leap)); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
+      case 'leap': sfx.leap(); me.forEach((a, i) => a.place(spotR(i, APEX), B.ignite - B.leap, true)); spotsX.forEach((x) => spark(x, foot, 10, 0.6)); break;
       case 'ignite': {
         sfx.ignite(lvl);
         litUp(420);
@@ -328,7 +334,7 @@ async function run(c: PowerMoment): Promise<boolean> {
         burns.push(window.setTimeout(burn, 500));
         break;
       }
-      case 'fall': me.forEach((a, i) => a.place(spotR(i), B.land - B.fall)); break;
+      case 'fall': me.forEach((a, i) => a.place(spotR(i), B.land - B.fall, true)); break;
       case 'land': {
         // Then it bounces on the spot in its flames every 1.3 s.
         const bounce = () => { if (closed) return; for (const a of me) a.hop(0.35); burns.push(window.setTimeout(bounce, 1300)); };

@@ -75,6 +75,8 @@ async function tree(msg: string, o: NoteOpts, L: Look): Promise<N> {
 }
 
 const onPop = (e: Event) => { if (!(e as { kitStep?: boolean }).kitStep) close(true); };
+// The screen under it is being left (shellMove, before its picture): gone at once, no slide.
+addEventListener('kit-leave', () => close(true, true));
 
 /** Shows a note (or replaces the one showing). */
 export async function notePopup(msg: string, o: NoteOpts = {}): Promise<void> {
@@ -96,8 +98,11 @@ export async function notePopup(msg: string, o: NoteOpts = {}): Promise<void> {
     addEventListener('popstate', onPop);
     addEventListener('hashchange', onPop);
     void ui().move({ sid: SCRIM, x: 0, ms: 0 }).then(() => ui().move({ sid: SCRIM, op: 1, ms: 140 })).catch(() => {});
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ph = h; await ui().move({ sid: CARD, y: H - h, ms: 0 }).catch(() => {}); return; }
-    await ui().move({ sid: CARD, y: H - h + 28, op: 0.3, ms: 0 }).catch(() => {});
+    // The card is brought on screen by a move: the phone's `update` keeps a surface where it is (Android ignores its x),
+    // so it stayed off to the side where it waits, and only the dim showed, holding the screen until a tap (Marwan
+    // 2026-12-07: "the screen becomes darker and I cannot scroll").
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { ph = h; await ui().move({ sid: CARD, x: 0, y: H - h, op: 1, ms: 0 }).catch(() => {}); return; }
+    await ui().move({ sid: CARD, x: 0, y: H - h + 28, op: 0.3, ms: 0 }).catch(() => {});
     ph = h;
     void ui().move({ sid: CARD, y: H - h, op: 1, ms: 260, ease: 'css' }).catch(() => {});
   } else if (Math.abs(h - ph) > 1) { ph = h; void ui().move({ sid: CARD, y: H - h, ms: 180 }).catch(() => {}); }
@@ -106,7 +111,7 @@ export async function notePopup(msg: string, o: NoteOpts = {}): Promise<void> {
 /** True while a note is on screen. */
 export const noteOpen = () => open;
 
-function close(fromHistory = false) {
+function close(fromHistory = false, now = false) {
   if (!open) return;
   open = false;
   seq++;
@@ -115,7 +120,12 @@ function close(fromHistory = false) {
   removeEventListener('popstate', onPop);
   removeEventListener('hashchange', onPop);
   void import('./kit').then((k) => { k.coverOn(false); if (!fromHistory && history.state?.kitNote) k.stepBack(); });
-  void ui().move({ sid: CARD, y: H - ph + 28, op: 0, ms: 150, ease: 'css' }).then(() => ui().move({ sid: CARD, x: W * 2, y: H, ms: 0 })).catch(() => {});
-  void ui().move({ sid: SCRIM, op: 0, ms: 150 }).then(() => { if (!open) return ui().move({ sid: SCRIM, x: W * 2, ms: 0 }); }).catch(() => {});
+  if (now) {
+    void ui().move({ sid: CARD, x: W * 2, y: H, op: 0, ms: 0 }).catch(() => {});
+    void ui().move({ sid: SCRIM, x: W * 2, op: 0, ms: 0 }).catch(() => {});
+  } else {
+    void ui().move({ sid: CARD, y: H - ph + 28, op: 0, ms: 150, ease: 'css' }).then(() => ui().move({ sid: CARD, x: W * 2, y: H, ms: 0 })).catch(() => {});
+    void ui().move({ sid: SCRIM, op: 0, ms: 150 }).then(() => { if (!open) return ui().move({ sid: SCRIM, x: W * 2, ms: 0 }); }).catch(() => {});
+  }
   o.onClose?.();
 }

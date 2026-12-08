@@ -3,7 +3,7 @@
 // the four new characters standing on their discs (the Stage's own characters), the last ten nights with tonight's
 // quest and its chest, the Khatm ring with the plans, and the seasonal rewards. Plus the first-day teaser as a kit sheet.
 import { colN, row, type N } from '../nativeUi';
-import { cssB, cssT, drawn, iconArt, img, surface, svgArt, tx, type Built, type Taps } from './base';
+import { cssB, cssT, drawn, drawnReady, iconArt, img, surface, svgArt, tx, type Built, type Taps } from './base';
 import { nativeSheet } from '../kit';
 import {
   BADGE_ICON, CAST, CRESCENT, LANTERN, LOCK, TASK_GO, garland, khatmRing, remindOn,
@@ -327,23 +327,41 @@ export function mount(root: HTMLElement): () => void {
 }
 
 /** The first-day teaser as the kit's sheet: the sky with the countdown, the four new characters, and a way in. */
+/** The teaser's four characters drawn on the phone, ahead of the sheet: true once all four are there (`wait` ms at most).
+ *  seasonCard waits for it before offering the teaser at all (QA 2026-12-08: at 6× two were still empty circles after 3 s). */
+export async function warmTeaser(wait = 60_000): Promise<boolean> {
+  const W = Math.min(innerWidth - 32, 420), colW = (W - 36 - 12) / 4;
+  const fw = Math.min(70, colW - 4), fh = Math.round((fw * 262) / 200);
+  // `drawn` answers with the key at once and pictures in the background, two at a time: these go to the front.
+  const keys = await Promise.all(CAST.map(async (c) => {
+    const key = `sn-fig:${c.id}:${fw}`;
+    const k = ready.get(key) || await drawn(key, () => html(figureSvg(c.fig, { still: true }), 'sn-fig'), fw, fh, true).catch(() => '');
+    if (k) ready.set(key, k);
+    return k;
+  }));
+  const until = performance.now() + wait;
+  let again = performance.now() + 6000;
+  for (;;) {
+    if (keys.every((k) => k && drawnReady(k))) return true;
+    if (performance.now() > until) return false;
+    // A picture that failed is let go of by `drawn`: ask for it again now and then.
+    if (performance.now() > again) {
+      again = performance.now() + 6000;
+      for (let i = 0; i < CAST.length; i++) if (!keys[i] || !drawnReady(keys[i])) {
+        const c = CAST[i], key = `sn-fig:${c.id}:${fw}`;
+        keys[i] = await drawn(key, () => html(figureSvg(c.fig, { still: true }), 'sn-fig'), fw, fh, true).catch(() => '');
+        if (keys[i]) ready.set(key, keys[i]);
+      }
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
 export async function openTeaser(): Promise<void> {
   let tick = 0;
   const hopIt = (_id: string) => {};
   const st = seasonState();
   document.body.dataset.popup = 'season'; // held from now: the week's gifts wait (weekGifts.ts)
-  // The four characters are drawn before the sheet opens (QA 2026-12-07: empty circles for ~6 s): the same keys and
-  // sizes castCard asks for, so the sheet's first frame already has them.
-  {
-    const W = Math.min(innerWidth - 32, 420), colW = (W - 36 - 12) / 4;
-    const fw = Math.min(70, colW - 4), fh = Math.round((fw * 262) / 200);
-    await Promise.all(CAST.map(async (c) => {
-      const key = `sn-fig:${c.id}:${fw}`;
-      if (ready.has(key)) return;
-      const k = await drawn(key, () => html(figureSvg(c.fig, { still: true }), 'sn-fig'), fw, fh).catch(() => '');
-      if (k) ready.set(key, k);
-    }));
-  }
+  await warmTeaser(3000);
   const sh = nativeSheet(async (tp, _L, close) => {
     const W = Math.min(innerWidth - 32, 420);
     const colW = (W - 36 - 12) / 4;

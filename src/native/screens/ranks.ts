@@ -131,7 +131,8 @@ export function mount(root: HTMLElement): () => void {
       return colN({ grow: place === 1 ? 1.15 : 1, al: 'x', gap: 4, self: 'e', tap: sample ? undefined : tp.on(() => openPlayer(r)), label: r.name ?? rt('rk.private') },
         who,
         r.me && sample ? row({ self: 'c', fit: true, p: [1, 6, 1, 6], r: 99, bg: L.accent }, tx(rt('rk.you'), tok('fs-2xs', 'n') || 11, '#ffffffff', { wt: 800 }))
-          : tx(r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), inHero ? 12 : 13, '#ffffffff', { wt: 800, ln: 1, ta: 'c' }),
+          // a long name wraps under itself, never cut with dots (Marwan's rule; QA 7 Dec "Khadija Bint K…")
+          : tx(r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), inHero ? 12 : 13, '#ffffffff', { wt: 800, ln: 2, lh: inHero ? 14 : 16, ta: 'c' }),
         colN({ h: inHero ? [56, 46, 42][place - 1] : hgt, al: 'c', p: [inHero ? 4 : 8, 0, 0, 0], r: inHero ? [10, 10, 0, 0] : [14, 14, 0, 0], g: { a: 180, s: [[0, c1], [1, c2]] }, bd: r.me ? [3, '#ffffffff'] : undefined },
           tx(String(place), inHero ? 20 : 30, '#ff2a1c00', { wt: 900 }),
           row({ gap: 3, fit: true }, img(xK, inHero ? 12 : 14), tx(short(r.score), inHero ? 11 : 12, '#cc2a1c00', { wt: 800 }))));
@@ -148,7 +149,7 @@ export function mount(root: HTMLElement): () => void {
     const rv = st.rival;
     const rivalLine = rv ? row({ gap: 6, al: 'c' }, avImg(await avK(rv, 20, false), 20),
       tx(rv.gap > 0 ? rt('rk.rivalShort', { name: rv.name ?? rt('rk.private'), n: num(rv.gap), pages: Math.max(1, Math.ceil((rv.gap + 1) / POINTS.page)) })
-        : rt('rk.rivalTie', { name: rv.name ?? rt('rk.private') }), 13, L.muted, { wt: 500, ln: 2, grow: 1 })) : null;
+        : rt('rk.rivalTie', { name: rv.name ?? rt('rk.private') }), 13, L.muted, { wt: 500, grow: 1 })) : null;
     const [p1, p2] = await Promise.all([prize(weekPrize(st.weekStart, 1)), prize(weekPrize(st.weekStart, 2))]);
     const qLine = done ? `✓ ${rt('rk.questTitle')}` : rt(`rk.q.${q.kind}` as RankKey, { n: q.target });
     return row({ k: 'strip', gap: 10, al: 'c', p: [8, 12, 8, 12], r: tok('r-m', 'n') || 14, bg: L.card, bd: [1, L.line], tap: tp.on(() => openWeekN(st, qLine, f, done, rivalLine, p1, p2)), label: rt('rk.thisWeek') },
@@ -182,7 +183,7 @@ export function mount(root: HTMLElement): () => void {
       const box = { fit: true, gap: 6, al: 'c' as const, p: [3, 12, 3, 3] as [number, number, number, number], r: 99, bg: '#47000000',
         ...(ready ? { bd: [2, '#ffffd36b'] as [number, string] } : {}) };
       const sw = await iconArt('swords', 22, '#ffffffff');
-      return row(box, colN({ w: 26, h: 26, al: 'c', jc: 'c' }, img(sw, 22)), tx(st ? c('du.finding') : c('du.offTitle'), 13, '#ffffffff', { wt: 800, ln: 1 }));
+      return row(box, colN({ w: 26, h: 26, al: 'c', jc: 'c' }, img(sw, 22)), tx(st ? c('du.finding') : c('du.offTitle'), 13, '#ffffffff', { wt: 800, ln: 2 }));
     }
     // Both sides (Marwan 2026-12-07): your disc, "You" and your score, VS, then your rival's.
     const pill = await vsPill(status, st, c('tq.you', { n: '' }).trim(), c('du.vs'));
@@ -194,7 +195,8 @@ export function mount(root: HTMLElement): () => void {
     const rows = lg.players;
     const pod = rows.slice(0, 3);
     const podium = pod.length === 3 && pod[0].score > 0 ? await podiumN(tp, pod, xK, false, true) : null;
-    const ends = rt('rk.ends', { left: timeLeft(weekEnds().getTime() - Date.now()) });
+    // "4 d 4 h" kept on one line (no lone "h" wrapping under it)
+    const ends = rt('rk.ends', { left: timeLeft(weekEnds().getTime() - Date.now()).replace(/ /g, '\u00a0') });
     // `.rk-hero.compact` (F33): emblem, league and XP in one row, the podium standing in the hero; then `.rk-strip`.
     const [em, ptsW] = await Promise.all([import('../../ui/rankMoment').then((m) => drawn(`rk:em:${st.tier}:44`, () => m.tierEmblem(st.tier) as unknown as HTMLElement, 44, 44)), ptsK()]);
     const fri = new Date().getDay() === 5 || (new Date().getDay() === 4 && new Date().getHours() >= 18);
@@ -252,11 +254,11 @@ export function mount(root: HTMLElement): () => void {
     // level and the lamp in a column of their own, so they line up row under row (Marwan 2026-12-07).
     colN({ grow: 1, gap: 2 },
       row({ gap: 5, al: 'c' }, fl ? img(fl, 16, 12) : null,
-        tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 700, ln: 1, grow: 1 })),
+        tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 700, ln: 2, lh: 20, grow: 1 })),
       r.me || r.move || (o.tier && r.tier !== undefined) ? row({ gap: 6, al: 'c' },
         r.me ? colN({ p: [1, 7, 1, 7], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 900 })) : null,
         r.move ? tx(`${r.move > 0 ? '▲' : '▼'}${Math.abs(r.move)}`, 12, r.move > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null,
-        o.tier && r.tier !== undefined ? tx(tierName(r.tier), tok('fs-2xs', 'n') || 12, L.muted, { wt: 600, ln: 1, grow: 1 }) : null) : null,
+        o.tier && r.tier !== undefined ? tx(tierName(r.tier), tok('fs-2xs', 'n') || 12, L.muted, { wt: 600, ln: 2, grow: 1 }) : null) : null,
       note ? tx(note, tok('fs-2xs', 'n') || 12, L.accent, { wt: 600, ln: 2 }) : null),
     colN({ w: 50, al: 'c', gap: 4 },
       lv ? colN({ p: [1, 6, 1, 6], r: 8, bg: VIOLET, fit: true }, tx(`Lv ${lv}`, 11, '#ffffffff', { wt: 900 })) : null,
@@ -331,9 +333,9 @@ export function mount(root: HTMLElement): () => void {
       i !== undefined ? tx(String(i + 1), 15, i < 3 ? MEDAL[i] : L.muted, { wt: 700, w: 26, ta: 'c' }) : colN({ w: 26, al: 'c' }, img(cupK, 24, 24)),
       avImg(await avK(r, 34), 34),
       colN({ grow: 1, gap: 1 },
-        row({ gap: 5 }, tx(r.name ?? rt('rk.private'), 16, r.private ? L.muted : L.text, { wt: 600, ln: 1 }),
+        row({ gap: 5 }, tx(r.name ?? rt('rk.private'), 16, r.private ? L.muted : L.text, { wt: 600, ln: 2, lh: 20 }),
           r.me ? colN({ p: [1, 6, 1, 6], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 800 })) : null),
-        tx(sub2, tok('fs-2xs', 'n') || 12, L.muted, { wt: 500, ln: 1 })));
+        tx(sub2, tok('fs-2xs', 'n') || 12, L.muted, { wt: 500, ln: 2 })));
     const h3 = (s2: string) => tx(s2, 17, L.text, { wt: 800 });
     const most = await Promise.all(hf.most.slice(0, 10).map((r, i) => face(r, rt('rk.hallWins', { n: r.wins }), i)));
     const recent = await Promise.all(hf.recent.map((r) => face(r, rt('rk.hallWeek', { d: day(r.week), tier: tierName(r.tier) }))));
@@ -352,7 +354,7 @@ export function mount(root: HTMLElement): () => void {
       tx(rt('rk.boards'), 20, L.text, { wt: 800 }),
       list.length ? colN({ gap: 0, r: 16, bg: L.card, bd: [1, L.line], clip: true, k: 'bl' }, ...list.flatMap((b, i) => [i ? colN({ h: 1, bg: L.line }) : null, row({ k: `b:${b.id}`, gap: 8, p: [14, 14, 14, 14], al: 'c',
         tap: tp.on(() => { haptic(); openB = b; metric = 'all'; bRows = null; bGoal = null; scr.paint(); void load(false); }), label: b.name },
-      img(usersK, 18), tx(b.name, 16, L.text, { wt: 600, ln: 1 }), tx(` · ${rt('rk.members', { n: b.members })}`, 13, L.muted, { wt: 500, ln: 1, grow: 1 }))]))
+      img(usersK, 18), tx(b.name, 16, L.text, { wt: 600, ln: 2, lh: 20 }), tx(` · ${rt('rk.members', { n: b.members })}`, 13, L.muted, { wt: 500, ln: 2, grow: 1 }))]))
         : tx(rt('rk.noBoards'), 15, L.muted, { wt: 400 }),
       row({ ...bb, fit: true, p: [12, 18, 12, 18], r: bb.r ?? 14, tap: tp.on(newBoard) }, tx(`＋ ${rt('rk.create')}`, bt.z ?? 15, bt.c ?? '#ffffffff', { wt: bt.wt ?? 800 })),
       row({ gap: 8, al: 'c' }, colN({ id: 'f:code', grow: 1, h: 46, r: 14, bg: L.card, bd: [1.5, L.line] }), chip(L, rt('rk.join'), tp.on(() => void join()))),
@@ -376,7 +378,7 @@ export function mount(root: HTMLElement): () => void {
   /** An open board: back to the boards, its name, the shared goal, the measures, its podium and list, Invite / Leave. */
   async function boardKids(tp: Taps, L: Look, b: import('../../together/ranks').Board, xK: string): Promise<N[]> {
     const back = row({ gap: 8, al: 'c' }, chip(L, `‹ ${rt('rk.boards')}`, tp.on(() => { openB = null; scr.paint(); void load(false); })),
-      tx(rt('rk.ends', { left: timeLeft(weekEnds().getTime() - Date.now()) }), 13, L.muted, { wt: 500, grow: 1, ln: 1 }));
+      tx(rt('rk.ends', { left: timeLeft(weekEnds().getTime() - Date.now()) }), 13, L.muted, { wt: 500, grow: 1, ln: 2 }));
     const out: N[] = [back, tx(b.name, 20, L.text, { wt: 800 })];
     const g = bGoal;
     if (g && !g.goal && b.mine) out.push(chip(L, `＋ ${rt('rk.goalAdd')}`, tp.on(() => openGoal(b, null))));
@@ -452,7 +454,7 @@ export function mount(root: HTMLElement): () => void {
           tap: tp.on(() => f.pid && m.openChallengePicker({ pid: f.pid, name }, redo)), label: `${clt!('cl.challenge')} ${name}` },
           colN({ w: 52, h: 52 }, avImg(await avK(f, 52), 52),
             colN({ abs: [null, -6, -4, null], w: 24, h: 24, r: 12, bg: VIOLET, bd: [2, L.card], al: 'c', jc: 'c' }, img(swK, 14))),
-          tx(name, 13, L.text, { wt: 800, ln: 1, ta: 'c' }),
+          tx(name, 13, L.text, { wt: 800, ln: 2, lh: 16, ta: 'c' }),
           f.streak ? row({ gap: 2, al: 'c', fit: true }, fl ? img(fl, 12, 14) : null, tx(String(f.streak), 12, '#ffd98500', { wt: 900 })) : null);
       }));
       out.push(colN({ k: 'pick', gap: 8 }, h2(nwt('nw.chFriend')), row({ id: 'hs:rkpick', hs: true, w: innerWidth, dx: -16, p: [4, 16, 8, 16], gap: 10, jc: 's' }, ...picks)));
@@ -577,8 +579,11 @@ export function mount(root: HTMLElement): () => void {
   async function moments(s: Status, lg: League) {
     const m = rankMoments(s, lg);
     if (!m.week && !m.passed.length) return;
-    await new Promise((r) => setTimeout(r, 300));
-    if (!root.isConnected || document.querySelector('dialog[open], .cel')) return;
+    // Only while Ranks is on screen and left alone a moment (QA gate 2026-12-07: a league moment over a sheet opening,
+    // or from a Ranks built ahead, swallowing a Learn tap); otherwise it waits for the next open.
+    const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm') || !location.hash.startsWith('#/ranks');
+    const { whenStill } = await import('../../quiet');
+    if (away() || !(await whenStill(1800, 60_000)) || away()) { played = false; return; }
     const { playRankMoments } = await import('../../ui/rankMoment');
     takeRankMoments(s, lg);
     await playRankMoments(m, { s, players: lg.players });

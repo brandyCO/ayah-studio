@@ -43,7 +43,7 @@ jobs:
       - name: Record the launch
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 33  # Android 14 emulated graphics shut the emulator down mid-run (QA gate 2026-12-07); 13 = Marwan's Tecno
           target: google_apis
           arch: x86_64
           profile: pixel_6

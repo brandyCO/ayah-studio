@@ -10,13 +10,19 @@ import { lang } from '../i18n';
 import { h, haptic } from './dom';
 import { popIn, reduced } from './juice';
 import { sfx } from './sfx';
+import { whenStill } from '../quiet';
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } };
 
+let waitingStill = false;
 export async function showDawn() {
   const now = new Date();
-  if (!dawnDue(now)) return;
+  if (!dawnDue(now) || waitingStill) return;
+  // Not on top of a tap or a page being turned (QA gate 2026-12-07): it waits until the screen was left alone.
+  waitingStill = true;
+  const still = await whenStill().finally(() => { waitingStill = false; });
+  if (!still || !dawnDue(now)) return;
   if (/^#\/(reel|kids|rc|rb|t)(\/|$)/.test(location.hash) || document.querySelector('dialog[open], .cel')) return;
   let first;
   try { first = (await loadDuas()).wake[0]; } catch { return; }

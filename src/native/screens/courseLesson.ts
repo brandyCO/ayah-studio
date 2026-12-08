@@ -145,6 +145,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   // the bar, and on a question the character with it, stay put while the card scrolls (Duolingo's)
   const card0 = r.out ? null : r.card;
   const coach = await coachArt(!!r.sheet?.ok);
+  void coachArt(true); // the cheer pose drawn ahead, so CHECK swaps to it with no blank (QA run 79)
   const head: N[] = [];
   if (card0 && card0.k !== 'read') {
     if (card0.hard) head.push(row({ fit: true, self: 's', r: 99, bg: '#ffce82ff', p: [4, 10, 4, 10], k: 'hard' }, tx(`${ct('c.hard')} · +${HARD_LIGHT} ✦`, 13, '#ffffffff', { wt: 900 })));
@@ -185,7 +186,8 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const split = !!answer && kids.length > 0;
   if (answer && !split) { kids.push(answer); answer = null; }
   const body = colN({ p: [12, 16, (split ? 24 : 200) + sf.b, 16], gap: 14, k: `c${r.at}` }, ...kids);
-  const ansArea = answer ? colN({ p: [12, 16, 4, 16], bg: th.bg, k: 'ansA' }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }),
+  const ansArea = answer ? colN({ p: [12, 16, 76, 16], bg: th.bg, k: 'ansA' }, // 76: room the green / red sheet rises into, so the picked answer stays in sight (QA run 89)
+    colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }),
     // long answers scroll inside their own part (at most ~42 % of the screen), never pushing the text or CHECK away
     colN({ vs: Math.round(innerHeight * 0.42), id: `ans:${r.at}` }, answer)) : null;
   let dock: N;
@@ -231,6 +233,13 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       row({ jc: 'c', p: [10, 0, 4, 0], tap: taps.on(() => r.reportClose()), label: ct('c.close') }, tx(ct('c.close').toUpperCase(), 15, th.muted, { wt: 900, ls: 0.6 })));
     return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids, answer), dock, bg: th.bg };
   }
+  const foot = (extra: Partial<N> = {}) => {
+    const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
+      : card.k === 'match' ? null
+      : r.canCheck ? btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E) : offBtn(ct('c.check'), th);
+    const cant = card.k === 'read' && card.speak && !r.speech?.done ? btn(ct('c.speakCant'), taps.on(() => r.noSpeak()), th.card, alpha(th.text, 0.15), th.text, { bd: [2, alpha(th.text, 0.15)] }) : null;
+    return colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot', ...extra }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
+  };
   if (r.sheet) {
     const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
@@ -241,14 +250,12 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
+    // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays, unseen, under it)
+    if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot({ op: 0, tap: undefined })), { ...dock, abs: [null, 0, 0, 0] });
   } else {
-    const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
-      : card.k === 'match' ? null
-      : r.canCheck ? btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E) : offBtn(ct('c.check'), th);
-    const cant = card.k === 'read' && card.speak && !r.speech?.done ? btn(ct('c.speakCant'), taps.on(() => r.noSpeak()), th.card, alpha(th.text, 0.15), th.text, { bd: [2, alpha(th.text, 0.15)] }) : null;
-    dock = colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot' }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
+    dock = foot();
+    if (ansArea) dock = colN({ k: 'split' }, ansArea, dock);
   }
-  if (ansArea) dock = colN({ k: 'split' }, ansArea, dock);
   return { top, body, dock, bg: th.bg };
 }
 

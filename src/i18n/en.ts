@@ -4,6 +4,7 @@
 const en = {
   // common
   'common.close': 'Close',
+  'common.backExit': 'Press back again to exit',
   'common.done': 'Done',
   'common.cancel': 'Cancel',
   'common.back': 'Back',

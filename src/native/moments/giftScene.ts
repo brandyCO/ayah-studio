@@ -295,7 +295,7 @@ async function run(c: GiftMoment): Promise<boolean | null> {
   const sid = stage.stageOn() ? stage.stageId() : 0;
   const spark = (x: number, yy: number, n: number, power: number) => { if (sid) stage.call('sparksDo', { id: sid, a: 'burst', x, y: yy, n, power }); };
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite: momentLight(), colors: c.colors.map((x) => stage.argb(x)) });
-  me?.place({ x: senX + scrollX, y: stY + sh - senH + scrollY, w: senW, h: senH });
+  me?.place({ x: senX, y: stY + sh - senH, w: senW, h: senH }, 0, true);
   let ended = false, opened: boolean | null = null, asked = false, played: Played | null = null;
   let done!: (ok: boolean) => void;
   const finished = new Promise<boolean>((r) => { done = r; });

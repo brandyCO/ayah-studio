@@ -52,6 +52,7 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'clip.hold': 'تجميد آخر إطار',
 
   'common.close': 'إغلاق',
+  'common.backExit': 'اضغط رجوع مرة أخرى للخروج',
   'common.done': 'تم',
   'common.cancel': 'إلغاء',
   'common.back': 'رجوع',

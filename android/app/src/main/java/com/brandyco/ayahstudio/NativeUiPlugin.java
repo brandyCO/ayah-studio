@@ -75,19 +75,36 @@ public class NativeUiPlugin extends Plugin {
     /** Settings → Appearance: "dark" (new installs), "light" or "system"; read back with no mode. */
     @PluginMethod public void appearance(PluginCall call) {
         android.content.SharedPreferences p = getContext().getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE);
-        String m = call.getString("mode");
+        String m = call.getString("mode"), hash = call.getString("hash");
         if (m != null && (m.equals("dark") || m.equals("light") || m.equals("system")) && !m.equals(p.getString("mode", null))) {
-            p.edit().putString("mode", m).apply();
-            main.post(() -> AppActivity.applyAppearance(getContext()));
+            p.edit().putString("mode", m).commit();
+            main.post(() -> {
+                android.app.Activity a = getActivity();
+                boolean before = a != null && AppActivity.isNight(a.getResources());
+                AppActivity.applyAppearance(getContext());
+                boolean after = m.equals("dark") || (m.equals("system") && AppActivity.isNight(android.content.res.Resources.getSystem()));
+                // The activity handles uiMode itself (no restart when the phone's own mode changes), so the web view
+                // never hears of the new night mode and keeps its prefers-color-scheme (QA gate 2026-12-07): the app is
+                // started again in place, on the screen it was on, without the opening.
+                if (a instanceof AppActivity && before != after) ((AppActivity) a).restartForAppearance(hash, after);
+            });
         }
         JSObject r = new JSObject(); r.put("mode", p.getString("mode", "system")); call.resolve(r);
     }
 
 
     /** How far the shown scrolling surface is scrolled (px), or -1 when none is. */
+    /** The scroll of the screen on top (a page over a screen: the page's), which the stage's characters move with. The
+     *  first one found was often the screen under a page (Marwan 2026-12-08: the rival page's characters sat under their
+     *  circles, by the scroll of Goals beneath). */
     int scrolled() {
-        for (Surf s : surfs.values()) if (s.scroll && s.doc && s.sv != null && s.root.getParent() != null && s.root.getVisibility() == View.VISIBLE) return s.sv.getScrollY();
-        return -1;
+        Surf top = null; int best = -1;
+        for (Surf s : surfs.values()) {
+            if (!(s.scroll && s.doc && s.sv != null && s.root.getVisibility() == View.VISIBLE && s.root.getParent() instanceof ViewGroup)) continue;
+            int i = ((ViewGroup) s.root.getParent()).indexOfChild(s.root);
+            if (i >= best) { best = i; top = s; }
+        }
+        return top == null ? -1 : top.sv.getScrollY();
     }
 
     private boolean isScrollRoot(View v) { for (Surf o : surfs.values()) if (o.root == v && o.scroll && o.doc) return true; return false; }
@@ -106,9 +123,16 @@ public class NativeUiPlugin extends Plugin {
         if (key == null || png == null) { call.reject("no art"); return; }
         new Thread(() -> {
             // Never left unanswered (an OutOfMemoryError is not an Exception): a screen waits for this answer.
-            try { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); }
+            try { Bitmap b = NativeUi.decode(png); if (b == null) { call.reject("bad art"); return; } arts.put(key, b); call.resolve(); refresh(); keep(key, png); }
             catch (Throwable e) { call.reject("art " + e); }
         }).start();
+    }
+
+    /** Pictures no longer wanted let go of (the room's try-on pictures once the decorate sheet closes): memory only. */
+    @PluginMethod public void drop(PluginCall call) {
+        JSONArray ks = call.getArray("keys");
+        if (ks != null) for (int i = 0; i < ks.length(); i++) { String k = ks.optString(i, null); if (k != null) arts.remove(k); }
+        call.resolve();
     }
 
     // Pictures kept across app starts (Marwan 2026-12-07: "everything from the phone's memory, like Duolingo"): each art is
@@ -329,8 +353,11 @@ public class NativeUiPlugin extends Plugin {
                     // mushaf; a bar or a card on top of everything.
                     // A sheet that scrolls a box of its own (doc false) stays a layer on top, over its dimmed backdrop.
                     if (scrolls && s.doc) { /* over the page and over the screens shown before it (a dialog over its screen), under the stage */
+                        // Right above the last screen shown (as the iPhone does), not after the first run of them: a view
+                        // between two screens put a page under the screen it opened over, and the stage followed that
+                        // screen's scroll (QA 8 Dec: the rival page's circles empty when opened from a scrolled Goals).
                         int at = parent.indexOfChild(wv) + 1;
-                        while (at < parent.getChildCount() && isScrollRoot(parent.getChildAt(at))) at++;
+                        for (int i = parent.getChildCount() - 1; i >= at; i--) if (isScrollRoot(parent.getChildAt(i))) { at = i + 1; break; }
                         parent.addView(s.root, at);
                     } else parent.addView(s.root);
                 }
@@ -361,6 +388,20 @@ public class NativeUiPlugin extends Plugin {
                 if (o.has("h") && o.optDouble("h", 0) > 0) s.h = (float) o.optDouble("h", s.h); // 0 = a screen keeps the page's height
                 ViewGroup.LayoutParams rp = s.root.getLayoutParams();
                 if (rp != null && (rp.width != px(w, dpr) || rp.height != px(s.h, dpr))) { rp.width = px(w, dpr); rp.height = px(s.h, dpr); s.root.setLayoutParams(rp); }
+            }
+            // The dock's room can change while shown (the player bar came up or went, QA gate 2026-12-07: the course
+            // path's tour card stayed under it): read on every update, not only on show.
+            if (o.has("dockB")) {
+                float nb = (float) o.optDouble("dockB", s.dockB);
+                if (nb != s.dockB) {
+                    s.dockB = nb;
+                    if (s.dock != null && s.dock.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) s.dock.getLayoutParams(); lp.bottomMargin = px(nb, dpr); s.dock.setLayoutParams(lp);
+                    }
+                    if (s.scroll && s.body != null && s.body.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) s.body.getLayoutParams(); lp.bottomMargin = px(nb, dpr); s.body.setLayoutParams(lp);
+                    }
+                }
             }
             NativeUi.KitView old = s.body;
             ViewGroup holder = old != null && old.getParent() instanceof ViewGroup ? (ViewGroup) old.getParent() : null;

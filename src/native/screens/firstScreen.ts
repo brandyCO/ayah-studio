@@ -134,28 +134,36 @@ export function mountWelcomeBack(d: HTMLDialogElement, view: () => WbView, go: (
       }, box, box),
       v.ready && v.streak > 0 ? import('../../ui/flame').then(({ flame }) => drawn(`wb-flame:${v.streak >= 7 ? 2 : 1}`, () => flame(v.streak >= 7 ? 2 : 1, 44), 44, 44)) : Promise.resolve(''),
       v.ready && v.next ? drawn(`wb-next:${v.next.key}`, v.next.art, 44, 44) : Promise.resolve('')]);
+    // While their progress comes: the gold loading star turning (by the phone, so a busy page never stops it).
+    const starK = v.ready ? '' : await drawn('wb-star:30', loadStar, 30, 30);
     const WI = [...FS, 'fs1-mid', 'fs1-wb-info'], wr = cssBox('fs1-wb-row', WI), wb = cssText('b:', [...WI, 'fs1-wb-row']), ws = cssText('small:', [...WI, 'fs1-wb-row']);
     const wt = cssText('h1:fs1-wb-title', [...FS, 'fs1-mid']), wait = cssText('p:fs1-wb-wait', WI), go1 = fsBtn('fs1-start');
     const rowN = (k: string, lead: string, ...kids: (N | null)[]) => row({ ...wr, al: 'c', w: Math.min(W - 48, 360), self: 'c', k },
       lead ? img(lead, 44) : null, colN({ grow: 1, gap: 2 }, ...kids));
     const info: N[] = !v.ready
-      ? [tx(fe('fw.bringing'), wait.z!, wait.c ?? WHITE, { wt: wait.wt, ta: 'c' })]
+      ? [row({ gap: 10, al: 'c', jc: 'c' }, starK ? row({ w: 30, h: 30, anim: 'star' }, img(starK, 30)) : null,
+          tx(fe('fw.bringing'), wait.z!, wait.c ?? WHITE, { wt: wait.wt, ta: 'c' }))]
       : [v.streak > 0 ? rowN('st', flameK, tx(fe('fw.streak', { n: v.streak }), wb.z!, wb.c ?? WHITE, { wt: wb.wt })) : null,
         v.next ? rowN('nx', nextK, tx(fe('fw.next').toUpperCase(), ws.z!, ws.c ?? WHITE, { wt: ws.wt, ls: ws.ls }), tx(v.next.title, wb.z!, wb.c ?? WHITE, { wt: wb.wt })) : null].filter(Boolean) as N[];
     const body = colN({ h: H, jc: 'b' },
       colN({ al: 'c', jc: 'c', p: [sf.t + 40, 0, 0, 0] },
-        colN({ w: box, h: box },
+        // Their own character comes once their progress is here (a stranger's would only swap away); the marker breathes meanwhile.
+        colN({ w: box, h: box, ...(v.ready ? {} : { anim: 'pulse' as const }) },
           img(heroK, box, box),
-          tp.actor('wb', code, hs * 0.72, hs * 0.72 * 262 / 200, { abs: [null, null, pad - hs * 0.16, pad + hs * 0.14] }))),
+          v.ready ? tp.actor('wb', code, hs * 0.72, hs * 0.72 * 262 / 200, { abs: [null, null, pad - hs * 0.16, pad + hs * 0.14] }) : null)),
       colN({ p: [10, 24, 0, 24], gap: 12, al: 'c' }, tx(v.title, wt.z!, wt.c ?? WHITE, { wt: wt.wt, ta: 'c', lh: wt.lh }), ...info),
       colN({ p: [26, 20, 22 + sf.b, 20], al: 'c' },
-        row({ ...go1.b, w: Math.min(W - 40, 420), minH: 54, jc: 'c', al: 'c', tap: tp.on(() => { haptic(12); go(); }), label: fe('why.go') },
+        // Locked (dimmed) until their progress is here, then it pops ready.
+        row({ ...go1.b, w: Math.min(W - 40, 420), minH: 54, jc: 'c', al: 'c', label: fe('why.go'),
+          ...(v.ready ? { tap: tp.on(() => { haptic(12); go(); }), anim: 'pop' as const, k: 'wb-go' } : { op: 0.45 }) },
           tx(fe('why.go'), go1.t.z!, go1.t.c ?? WHITE, { wt: go1.t.wt, ls: go1.t.ls, ta: 'c' }))));
     if (v.ready && !greeted) { greeted = true; setTimeout(() => scr.actor('wb')?.salam?.(), 500); }
     return { body: colN({ h: H }, colN({ abs: [0, 0, 0, 0] }, img(await skyPic(W, H), W, H)), body), bg: violet(), glide: 300 };
   }, []);
   return { paint: () => scr.paint(), gone: () => scr.gone() };
 }
+/** The gold loading star (styles.css .spinner), drawn once and turned by the phone. */
+const loadStar = () => new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="30" height="30"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset=".55" stop-color="#ffc22e"/><stop offset="1" stop-color="#ff9f1a"/></linearGradient></defs><path fill="url(#g)" d="M12 1.5c.9 5 2.6 7.6 9.5 10.5-6.9 2.9-8.6 5.5-9.5 10.5-.9-5-2.6-7.6-9.5-10.5C9.4 9.1 11.1 6.5 12 1.5z"/></svg>', 'image/svg+xml').documentElement as unknown as SVGElement;
 let heroOf: () => HTMLElement = () => document.createElement('span');
 /** The marker behind the character (ui/firstScreen.ts hero()), handed over once. */
 export const setHero = (f: () => HTMLElement) => { heroOf = f; };

@@ -293,7 +293,7 @@ async function run(c: HarvestMoment): Promise<boolean> {
   // harvest.css .hv-actor: 86 px wide, right max(8px, 50% − 200px), bottom 96 px + the safe area.
   const aw = 86, ah = aw * 1.31;
   const sa = stageActor('hv-actor', undefined, aw);
-  if (sa) sa.place({ x: W - Math.max(8, W / 2 - 200) - aw + scrollX, y: H - 96 - sb - ah + scrollY, w: aw, h: ah });
+  if (sa) sa.place({ x: W - Math.max(8, W / 2 - 200) - aw, y: H - 96 - sb - ah, w: aw, h: ah }, 0, true);
   const timers: number[] = [];
   const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
   let played: Played | null = null, closed = false;

@@ -46,17 +46,20 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
   const tier = p.tier ?? 0;
   const tc = tcOf(tier), tcHex = '#' + tc.slice(3);
   const fig = p.private ? null : o.mine ? myFigureCode() : p.figure ?? null;
+  // Your own disc always holds a character: the app's own until you make yours (QA 2026-12-07: an empty teal circle).
+  const discFig = fig ?? (o.mine && !p.private ? await import('../../ui/figure').then((m) => m.encode(m.DEFAULT)) : null);
   const { avatar } = await import('../../ui/rankAvatars');
   const W = Math.round(innerWidth);
   const [avK, banK] = await Promise.all([
     // Drawn in a box with room round it: a laurel or a jewelled frame reaches past the disc (it was cut square, Marwan 2026-12-05).
-    drawn(`pav3:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}:${fig ?? ''}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 112, p.frame ?? 0, fig), 176, 176),
+    // first in the drawing queue: the screen's own face waited behind the room's and the wardrobe's pictures on a slow phone
+    drawn(`pav3:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}:${discFig ?? ''}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 112, p.frame ?? 0, discFig), 176, 176, true),
     // The page's own banner (`.fr-banner` with its khatam pattern) as a picture.
     drawnLater(`fban:${tier}:${W}`, () => {
       const d = document.createElement('div'); d.className = 'fr-page fr-dc fr-inline'; d.style.cssText = `--tc:${tcHex};width:${W}px;height:150px;margin:0;padding:0;background:none;display:block;border-radius:0`;
       const b = document.createElement('div'); b.className = 'fr-banner'; b.style.cssText = 'height:150px;border-radius:0';
       const k = document.createElement('span'); k.className = 'fr-khatam'; b.append(k); d.append(b); return d;
-    }, W, 150)]);
+    }, W, 150, true)]);
   const name = p.name ?? rt('rk.private');
   const out: N[] = [];
   // —— the hero: the banner, the avatar overlapping its foot in a ring of the page's colour ——

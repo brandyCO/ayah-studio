@@ -196,7 +196,7 @@ export function createPlayer(o: PlayerHooks) {
         // A new MediaMetadata only when something changed (each one makes the lock screen redraw the card).
         if (!m || m.title !== title || m.artist !== artist || (art && !m.artwork.length)) {
           navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: `${o.meta[cur.s - 1].ar} · Ayamo`,
-            artwork: art ? [{ src: art, sizes: '320x320', type: 'image/jpeg' }] : [] });
+            artwork: art ? [{ src: art, sizes: '512x512', type: 'image/jpeg' }] : [] });
         }
       }
       positionState();
@@ -210,17 +210,17 @@ export function createPlayer(o: PlayerHooks) {
   // in the background (Android used to close the app after a while). Paused for 10 min, it is let go.
   let guardKey = '';
   let idleTimer = 0;
-  // The media card's cover (src/ui/nowArt.ts): the user's own character on the brand's violet and gold, drawn once
-  // per look. Android has the app's own cover built in (shown until this one comes, or instead of it).
+  // The media card's cover (src/ui/nowArt.ts): the user's own character on the chosen theme's colours and the gold
+  // marker, drawn once per look (character, theme, light / dark). Android has the app's own cover built in (shown until this one comes, or instead of it).
   let art = '';
   let artFor = '';
+  let artColor = '';
   function wantArt() {
     let key = '';
-    try { key = localStorage.getItem('rankFigure') ?? ''; } catch { /* private window */ }
+    try { key = `${localStorage.getItem('rankFigure') ?? ''}|${localStorage.getItem('brandTheme') ?? ''}|${matchMedia('(prefers-color-scheme: dark)').matches ? 1 : 0}`; } catch { /* private window */ }
     if (key === artFor) return;
     artFor = key;
-    art = '';
-    void import('./nowArt').then((m) => m.nowArt(!hasPlugin('PlaybackService'))).then((url) => {
+    void import('./nowArt').then((m) => { artColor = m.cardColor(); return m.nowArt(); }).then((url) => {
       if (artFor !== key || !url) return;
       art = url;
       guardKey = '';
@@ -259,7 +259,7 @@ export function createPlayer(o: PlayerHooks) {
         else if (b === 'play') { if (!isPlaying()) toggle(); }
         else if (b === 'pause') { if (isPlaying()) toggle(); }
         else toggle();
-      }, { album: at ? o.meta[at.s - 1].ar : undefined, art: art || undefined, pos: tm ? Math.round(tm.pos * 1000) : undefined,
+      }, { album: at ? o.meta[at.s - 1].ar : undefined, art: art || undefined, color: artColor || undefined, pos: tm ? Math.round(tm.pos * 1000) : undefined,
         dur: tm ? Math.round(tm.dur * 1000) : undefined, rate: tm?.rate });
     }
     if (!playing && !loading) idleTimer = window.setTimeout(() => { guardKey = ''; listenGuard.hide(); }, 10 * 60_000);

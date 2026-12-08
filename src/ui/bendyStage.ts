@@ -45,6 +45,8 @@ export class BendyStage {
   private faceO: { xp: string; until: number } | null = null;
   private holds = new Set<string>();
   quiet = false;
+  /** The face it wears at rest (the user's own character: its personality's, data/persona.ts REST_FACE). */
+  restF = '';
   private wanted = new Set<string>();
   /** Drawn once while still (reduced motion), then left alone. */
   constructor(private canvas: OffscreenCanvas | HTMLCanvasElement, private px: number, private code: string, private info: BendyInfo,
@@ -220,7 +222,7 @@ export class BendyStage {
     // The face: the gesture's, else one asked for (held, or for a while), else the resting one; only once its pictures are in.
     if (this.faceO && now > this.faceO.until) this.faceO = null;
     const hf = this.holds.has('cheer') || this.holds.has('waving') ? 'happy' : this.holds.has('sleepy') ? 'sleepy' : this.quiet ? 'calm' : '';
-    w.face = this.faceOf(w.face || this.faceO?.xp || hf);
+    w.face = this.faceOf(w.face || this.faceO?.xp || hf || this.restF);
     // The pupils dart round at rest (not while listening, dozing or acting).
     let look = [0, 0];
     if (!still && !this.cur && !this.quiet && !this.holds.has('sleepy') && !this.faceO) {

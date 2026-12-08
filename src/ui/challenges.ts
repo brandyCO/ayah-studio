@@ -177,7 +177,7 @@ export async function challengesPanel(repaint: () => void, fresh = false, kept =
 /** Something waits on the Challenges tab (an answer to give or a chest), from the answers kept on this device. */
 export const challengesWaiting = (list: Challenge[]) => list.some((c) => c.incoming || (c.over && !c.claimed && c.start));
 
-export const questText = (q: DuelQuest) => clt(q.kind === 'adhkar' && q.target > 1 ? 'du.q.adhkar2' : `du.q.${q.kind}` as ChallengeKey, { n: q.target });
+export const questText = (q: DuelQuest) => clt((q.kind === 'adhkar' || q.kind === 'lessons') && q.target > 1 ? `du.q.${q.kind}2` as ChallengeKey : `du.q.${q.kind}` as ChallengeKey, { n: q.target });
 export const QUEST_IC: Record<DuelQuest['kind'], string> = { pages: 'book', listen: 'listen', lessons: 'sprout', adhkar: 'sun', dhikr: 'beads' };
 
 /** Where each duel quest is done: the mushaf, listening, Learn, the adhkar of this time of day, the tasbih. */

@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>bar race</title><base href="/">
+<!-- The reader's native title bar against a stand-in for Android's kit (scripts/bar-race-check.mjs): every call runs in
+     order on one "UI thread"; show / update block it for a while (a re-layout at 6x); move resolves at once and slides
+     over 200 ms, frozen while the thread is blocked; hide = GONE. Random taps must always end with the bar where the
+     last tap put it. -->
+<body><script type="module">
+import '/bench/nbarrace.ts';
+</script></body></html>

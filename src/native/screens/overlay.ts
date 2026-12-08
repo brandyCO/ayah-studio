@@ -2,7 +2,7 @@
 // from anywhere (feedback, report, city search, lamp wall). It has its own history entry, so Android's back and the
 // browser's back close it; a new address closes it too. Text fields come through `fields` and `onField` as on any
 // kit screen.
-import { surface, type Built, type Look, type Taps } from './base';
+import { pageOver, surface, type Built, type Look, type Taps } from './base';
 import { stepBack } from '../kit';
 
 /** `close(then)`: the page goes at the tap; `then` (opening where something is done: the mushaf, the tasbih, a lesson)
@@ -21,9 +21,11 @@ export function overlay(sid: string, build: (tp: Taps, L: Look, close: (then?: (
   host.className = 'screen nui-host';
   document.body.append(host);
   let open = true;
+  const barBack = pageOver();
   const shut = () => {
     if (!open) return;
     open = false;
+    barBack();
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', shut);
     scr.gone(); host.remove();

@@ -3,13 +3,13 @@
 // once per key, and characters stood where the phone put their slots. A builder only writes its tree.
 import { sheetsOpen } from '../kit';
 import '../../ui/me.css';
-import { Ui as NUi, art, artOf, colN, hasArt, loadKept, placeFields, row, safe, txt, uiFont, type FieldSpec, type N, type Surface } from '../nativeUi';
+import { Ui as NUi, art, artOf, colN, dropArt, hasArt, loadKept, placeFields, row, safe, txt, uiFont, uiFontFor, type FieldSpec, type N, type Surface } from '../nativeUi';
 const safeTop = () => safe().t;
 import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { kitHidden, kitShown } from '../kitTop';
 import { dir } from '../../i18n';
-import { persona } from '../../data/persona';
+import { restFace } from '../../data/persona';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';
 import { tok, cssBox, cssText, cssWH as sizeOf } from '../tokens';
@@ -55,7 +55,10 @@ export function look(): Look {
 
 const made = new Map<string, Promise<string>>();
 /** A line icon of the app (icons.ts) in a colour, sent once. */
-export function iconArt(name: string, size: number, color: string): Promise<string> {
+export function iconArt(name0: string, size: number, color: string): Promise<string> {
+  // Back points the way back: in a right-to-left language the row puts it on the right, pointing right (QA 8 Dec: the
+  // Arabic hadith page's chevron sat on the right still pointing left). 'left' / 'right' stay as named.
+  const name = name0 === 'back' && dir() === 'rtl' ? 'right' : name0;
   const key = `ic:${name}:${size}:${color}`;
   return made.get(key) ?? remember(key, art(key, icon(name, size), size, size, css(color)).catch(() => ''));
 }
@@ -80,10 +83,17 @@ export function imageArt(url: string, w: number, h: number): Promise<string> {
 }
 /** A drawing the app makes as an element of its own (a chest, a flame, a badge) as art: laid out out of sight, pictured
  *  once by its key. Never the screen's page: the element is made here for the picture. */
-export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
-  // The personality changes how the user's own character looks at rest, so every picture is keyed by it too.
-  const key = `${key0}~${persona()}`;
-  if (made.has(key)) return made.get(key)!;
+// The personality changes how the user's own character looks at rest, so every picture is keyed by it too.
+/** The full key `drawn` gives a picture. */
+export const drawnKey = (key0: string) => `${key0}~${restFace()}`;
+export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false): Promise<string> {
+  const key = drawnKey(key0);
+  if (made.has(key)) {
+    // Wanted now (`first`: a piece tapped to try on) while it still waits its turn: it goes to the front of the queue.
+    const job = first ? waiting.get(key) : undefined;
+    if (job) { const i = drawQ.indexOf(job); if (i > 0) { drawQ.splice(i, 1); drawQ.unshift(job); } }
+    return made.get(key)!;
+  }
   // Never holding a screen (Marwan 2026-12-07: "every screen instant, like Duolingo"): the key is the answer at once
   // (its box keeps its size, the phone draws the picture the moment it arrives, or from what it kept since the last
   // start), and the picture is taken in the background, two at a time.
@@ -91,7 +101,8 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
   made.set(key, now);
   if (hasArt(key)) return now;
   const el = make() as HTMLElement;
-  drawQ.push(async () => {
+  const job = async () => {
+    waiting.delete(key);
     await loadKept();
     if (hasArt(key)) return;
     const host = document.createElement('div');
@@ -109,11 +120,27 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
       got = await Promise.race([artOf(key, box), new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
     } catch { got = ''; } finally { host.remove(); }
     if (!got) made.delete(key); // asked again on the next paint
-  });
+  };
+  waiting.set(key, job);
+  if (first) drawQ.unshift(job); else drawQ.push(job);
   pumpDraws();
   return now;
 }
 const drawQ: (() => Promise<void>)[] = [];
+const waiting = new Map<string, () => Promise<void>>();
+/** Whether a picture made by `drawn` (its full key, as it returned) is on the phone yet. */
+export const drawnReady = (key: string) => hasArt(key);
+/** Pictures made by `drawn` let go of (full keys): taken off the queue if still waiting, freed on the phone if made. */
+export function forgetDrawn(keys: string[]) {
+  const gone: string[] = [];
+  for (const k of keys) {
+    const job = waiting.get(k);
+    if (job) { const i = drawQ.indexOf(job); if (i >= 0) drawQ.splice(i, 1); waiting.delete(k); }
+    made.delete(k);
+    if (hasArt(k)) gone.push(k);
+  }
+  dropArt(gone);
+}
 let drawing = 0;
 function pumpDraws() {
   while (drawing < 2 && drawQ.length) {
@@ -123,8 +150,8 @@ function pumpDraws() {
   }
 }
 /** `drawn` (which no longer holds a screen either): kept for the screens that call it by this name. */
-export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number): Promise<string> {
-  return drawn(key, make, w, h);
+export function drawnLater(key: string, make: () => HTMLElement | SVGElement, w: number, h: number, first = false): Promise<string> {
+  return drawn(key, make, w, h, first);
 }
 // A picture made in the background: its key is the answer at once (the phone draws it the moment it arrives), and one
 // that never came is asked again on the next paint.
@@ -251,11 +278,44 @@ function report(sid: string, kind: 'slow' | 'failed', e?: unknown) {
 let coverBy: string | null = null;
 export function coverKit(sid: string | null) {
   coverBy = sid;
-  // The tab bar steps away under a full-screen kit page (tasbih, adhkar), as under the web's dialog (Marwan 5 Dec).
-  document.documentElement.classList.toggle('kit-full', !!sid);
-  window.dispatchEvent(new Event('kit-full'));
+  barAway();
   if (!sid) window.dispatchEvent(new Event('kit-uncovered'));
 }
+// The tab bar steps away under a full-screen kit page (tasbih, adhkar, the builder, the shop's pages), as under the web's
+// dialog (Marwan 5 Dec; 7 Dec: the builder's Wear it / Buy button was hidden under the bar).
+let pagesOver = 0;
+function barAway() {
+  const was = document.documentElement.classList.contains('kit-full'), now = !!coverBy || pagesOver > 0;
+  document.documentElement.classList.toggle('kit-full', now);
+  window.dispatchEvent(new Event('kit-full'));
+  if (was !== now) window.dispatchEvent(new Event('bars-moved')); // the player bar steps aside under a full page
+}
+/** The kit pages open over the screens (overlays, the builder): a screen made before the newest of them holds its
+ *  repaints until it is uncovered (QA 2026-12-07: Goals kept rebuilding under the duel page right after a start, and the
+ *  page took a minute to show). What opens after a page (its own surface, a profile over it) paints as usual. */
+let surfSeq = 0;
+const pagesAt: number[] = [];
+/** A full page over the screens (it keeps its own back button and dock): the tab bar goes until it closes. */
+export function pageOver(): () => void {
+  pagesOver++; barAway();
+  const at = surfSeq;
+  pagesAt.push(at);
+  // The characters of the screens under it step off the stage, which lies over every screen (Marwan 2026-12-08: Goals'
+  // rival pair stood over the rival page and its score).
+  const uncover = coverBelow();
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true; pagesOver = Math.max(0, pagesOver - 1);
+    uncover();
+    const i = pagesAt.lastIndexOf(at);
+    if (i >= 0) pagesAt.splice(i, 1);
+    barAway();
+    window.dispatchEvent(new Event('kit-uncovered'));
+  };
+}
+const quranText = (n: N | null | undefined): boolean => !!n && (n.f === 'q' || n.f === 'a' || !!n.kids?.some(quranText));
+const underPage = (born: number) => pagesAt.length > 0 && born <= pagesAt[pagesAt.length - 1];
 // A full-page screen opened over others (the builder, the shop, the room): the characters of the screens under it step
 // off until it closes (Marwan 2026-12-05: the Me page's character stayed on top of the builder's).
 let serial = 0;
@@ -282,7 +342,9 @@ async function readSnap(sid: string, dark: boolean): Promise<Omit<Surface, 'sid'
     await loadKept();
     const imgs: string[] = [];
     imgsIn(o.s.top, imgs); imgsIn(o.s.body, imgs); imgsIn(o.s.dock, imgs);
-    return imgs.every(hasArt) ? o.s : null;
+    // Shown even when a few pictures are not on the phone yet (they come in with the fresh build): a screen with a gap
+    // where a picture goes beats a blank one (QA 2026-12-07: Goals blank for 15 s after a restart).
+    return !imgs.length || imgs.filter(hasArt).length >= imgs.length / 2 ? o.s : null;
   } catch { return null; }
 }
 const snapT = new Map<string, number>();
@@ -299,6 +361,7 @@ function saveSnap(sid: string, dark: boolean, s: Surface) {
 }
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
+  const born = ++surfSeq;
   let hadFields = false, held = false, warmed = false, warm: { t: Taps; b: Built; at: number; dark: boolean } | null = null;
   const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;
@@ -307,7 +370,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   async function paint() {
     if (gone) return;
     if (building) { again = true; return; }
-    if (coverBy && coverBy !== sid && shown) { held = true; return; }
+    if (shown && ((coverBy && coverBy !== sid) || underPage(born))) { held = true; return; }
     building = true;
     try {
       if (away() && !shown && !warmed && root.closest('[data-warm]')) {
@@ -322,7 +385,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         return;
       }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
-      if (!MOCK()) await uiFont().catch(() => {});
+      // Only the interface face (Nunito, or the Arabic one) is waited for here; the Quran faces only by a tree that writes
+      // in them, below (all five took seconds after a restart on a slow phone: QA 2026-12-07).
+      if (!MOCK()) await uiFontFor(dir() === 'rtl' ? ['Nunito', 'ArabicUI', 'ArabicUI-b'] : ['Nunito']).catch(() => {});
       const L = look();
       // Shown at once from what was built ahead however long ago (a fresh build follows): a tab first opened after a few
       // minutes was built from nothing again (Marwan 2026-12-05: "I don't want to wait 1 to 2 seconds even the first time").
@@ -339,12 +404,16 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
           (globalThis as { __uiAt?: number }).__uiAt = performance.now();
         }
       }
+      if (gone) return;
       const t = w0 ? w0.t : new Taps();
       const t0 = performance.now();
       const slow = window.setTimeout(() => report(sid, 'slow'), 8000);
       const b = w0 ? w0.b : await build(t, L).finally(() => clearTimeout(slow));
       if (w0) { clearTimeout(slow); again = true; } // shown from what was built ahead; built fresh right after
       if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
+      // The Quran faces (sent after the interface ones, seconds on a slow phone after a start) are waited for only by a
+      // tree that writes in them: a page of plain words opened then showed after a minute (QA 2026-12-07, the duel page).
+      if (!MOCK() && (quranText(b.body) || quranText(b.top) || quranText(b.dock))) await uiFont().catch(() => {});
       if (gone || away()) return;
       taps = t;
       topId = b.top?.id ?? '__top';
@@ -443,7 +512,13 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   // Shown: painted now (a screen built ahead goes straight to the phone), not after the 60 ms of `soon`.
   root.addEventListener('screen-shown', () => { clearTimeout(timer); void paint(); });
   // Left (another tab or page): its characters step off in this very task, and the surface hides now, not 60 ms later.
-  root.addEventListener('screen-hidden', () => { clearTimeout(timer); hideActors(); void paint(); });
+  // Hidden at once even while a build is running (it waited for that build: on an old phone Goals stayed over Ranks for a
+  // minute, QA 2026-12-07); a build that ends meanwhile sees the screen away and shows nothing.
+  root.addEventListener('screen-hidden', () => {
+    clearTimeout(timer); hideActors();
+    if (building && away() && !gone) { kitHidden(sid); if (shown) { shown = false; void ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } }
+    void paint();
+  });
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);
   let off: { remove: () => void } | null = null;

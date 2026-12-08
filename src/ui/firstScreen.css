@@ -45,6 +45,7 @@ dialog.fs1.up .fs1-sky { opacity: 1; }
   padding: 14px 18px; border-radius: 16px; font: 900 17px/1.1 var(--ui-round, system-ui); letter-spacing: .02em; cursor: pointer;
   transition: translate .08s ease, box-shadow .08s ease; }
 .fs1-btn:active { translate: 0 3px; }
+.fs1-btn:disabled { opacity: .45; translate: none; }
 .fs1-btn:focus:not(:focus-visible) { outline: none; }
 .fs1-start { border: 0; background: #fff; color: #4b30b0; box-shadow: 0 5px 0 #d6cdf7; }
 .fs1-start:active { box-shadow: 0 2px 0 #d6cdf7; }

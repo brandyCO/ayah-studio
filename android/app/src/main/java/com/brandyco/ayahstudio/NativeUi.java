@@ -542,15 +542,23 @@ public final class NativeUi {
                     shifts[i] = lx - l.getLineLeft(i) / d;
                     if (Math.abs(shifts[i] - shifts[0]) > 0.01f) alike = false;
                 }
+                // StaticLayout puts each line's font box at the line's top, so a face taller than the line (Noto Sans
+                // Arabic: 2.1 em against the kit's 1.3 em lines) drew its text ~0.4 em low: Arabic labels ran into the
+                // next line and were cut (QA gate 2026-12-07). The web (and the iPhone kit) centre the font box in the line
+                // (CSS half-leading): the text is moved by the same amount here; the lines' bands stay where they are.
+                Paint.FontMetrics tfm = l.getPaint().getFontMetrics();
+                float lineH = (n.lh > 0 ? n.lh : Math.round(n.z * 1.3f)) * d;
+                float lead = (lineH - (tfm.descent - tfm.ascent)) / 2 / d;
+                float outT = Math.max(2, n.z * 0.3f), outB = Math.max(4, n.z * 0.35f); // ink past the first / last line, as on the web
                 for (int i = 0; i < lines; i++) {
                     if (alike && i > 0) break;
                     float shift = shifts[i];
                     int s2 = c.save();
                     float pad = n.hasSh ? n.shB : 0; // a text halo (`sh` on a text: the web's text-shadow glow) reaches out
-                    float top = alike || i == 0 ? l.getLineTop(0) / d - 2 - pad : l.getLineTop(i) / d;
-                    float bottom = alike || i == last ? l.getLineBottom(last) / d + 4 + pad : l.getLineBottom(i) / d;
+                    float top = alike || i == 0 ? l.getLineTop(0) / d - outT - pad : l.getLineTop(i) / d;
+                    float bottom = alike || i == last ? l.getLineBottom(last) / d + outB + pad : l.getLineBottom(i) / d;
                     c.clipRect(-2 - pad, top, b.w + 2 + pad, bottom);
-                    c.translate(shift, 0);
+                    c.translate(shift, lead);
                     c.scale(1 / d, 1 / d);
                     l.getPaint().setColor(n.c);
                     l.getPaint().setAlpha(Math.round(Color.alpha(n.c) * a));

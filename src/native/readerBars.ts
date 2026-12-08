@@ -4,7 +4,7 @@
 // it says, which actions it offers) and the theme's colours; the phone lays it out, draws it, slides it and presses it.
 // A tap runs the action's own function. The web page builds no bar of its own then; only if the phone refuses does the
 // caller put the page's bars back (reported to Sentry).
-import { Ui, uiOn, uiFont, art, colN, row, txt, artN, lay, canvasMeasure, safe, type N } from './nativeUi';
+import { Ui, uiOn, uiFontFor, art, colN, row, txt, artN, lay, canvasMeasure, safe, type N } from './nativeUi';
 import { icon as svgIcon, hasIcon } from '../ui/icons';
 import { cssBox, cssWH, cssText, tok } from './tokens';
 import { dir } from '../i18n';
@@ -171,7 +171,11 @@ export async function barTrees(t: TopModel, s: SelModel, p: PlayerModel): Promis
 }
 
 // —— A bar on the phone ——
-export interface NativeBar<M> { set(m: M | null): void; place(): void; stop(): void }
+/** `warm`: lays a bar out on the phone, out of sight, before it is wanted (the reader's title bar: a tap only slides
+ *  it in). */
+/** `set(m, f)`: `f` is called the moment the bar starts sliding in (at once when it is up already; also when it is put
+ *  away instead, or fails). */
+export interface NativeBar<M> { set(m: M | null, f?: () => void): void; warm(m: M): void; laid(): boolean; place(): void; stop(): void }
 interface Spec<M> { sid: string; side: 'top' | 'bottom'; z?: number; draw(m: M, tap: Tap): Promise<N>; bottom?(): number; up?(): boolean; fail(why: unknown): void }
 
 const taps = new Map<string, (() => void)[]>();
@@ -182,11 +186,33 @@ const listen = () => listening ??= Ui.addListener('tap', (e) => {
 });
 let cx: CanvasRenderingContext2D | null = null;
 
-/** A bar drawn by the phone from a model, or null where the phone has no kit (the page shows its own). */
+/** The height each bottom bar takes on screen now (0 when away), so screens with a dock keep it above them. */
+const shownH = new Map<string, number>();
+function room(sid: string, h: number) {
+  if ((shownH.get(sid) ?? 0) === h) return;
+  shownH.set(sid, h);
+  dispatchEvent(new Event('bar-room'));
+}
+/** Room the player bar takes over a tab screen's bottom (QA 2026-12-07: the path's tour card sat under it), 0 when it is
+ *  not showing there; a dock sits this much higher (`bar-room` fires when it changes). */
+export const playerRoom = () => {
+  const b = document.body.classList, h = shownH.get('player') ?? 0;
+  return h && b.contains('listening-away') && !b.contains('mushaf-mode') ? h + 8 : 0;
+};
+
+/** A bar drawn by the phone from a model, or null where the phone has no kit (the page shows its own).
+ *
+ *  Put away, a bar stays laid out on the phone just out of sight (above the top or under the bottom) and is never
+ *  rebuilt to come back: bringing it up is one slide, and a tree that did not change is never sent again. (Marwan
+ *  2026-12-07, emulator at 6x: the tab bar came up at once while the title bar was rebuilt on every tap, so a fast
+ *  double tap left the tab bar up and the title bar away for a while, and its first slide stalled half way while
+ *  the Today lines were laid out under it.) */
 export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   if (!uiOn()) return null;
-  let model: M | null = null, on = false, dead = false, busy = false, again = false, h = 0, at = 0;
-  const ready = Promise.all([uiFont(), fontsIn()]).then(listen);
+  let model: M | null = null, primed: M | null = null, on = false, shown = false, dead = false, busy = false, again = false;
+  let h = 0, at = 0, outY = NaN, sent = '', sentW = 0, slideEnd = 0;
+  // Only the fonts a bar uses (the Quran faces go over after them): on a slow cold start the title bar is ready sooner.
+  const ready = Promise.all([uiFontFor(dir() === 'rtl' ? ['Nunito', 'ArabicUI', 'ArabicUI-b'] : ['Nunito']), fontsIn()]).then(listen);
   const rtl = () => dir() === 'rtl';
   const width = () => (o.side === 'top' ? innerWidth : Math.min(560, innerWidth - 24));
   const where = (shown: boolean) => {
@@ -200,55 +226,119 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     void import('../errors').then((m) => m.sentry()).then((S) => S?.captureMessage(`native bar ${o.sid}: ${String(why)}`)).catch(() => {});
     o.fail(why);
   };
+  const slide = (y: number) => { slideEnd = performance.now() + 220; return Ui.move({ sid: o.sid, y, ms: 200, ease: 'css' }); };
+  // A run that waited on the phone for longer than ever expected (a call that never came back) is left behind: the next
+  // state goes ahead, and whatever the late run would still do is dropped (`step` throws STALE once it is not current).
+  let gen = 0, since = 0;
+  const STALE = new Error('stale');
+  const step = async <T>(my: number, p: Promise<T> | T): Promise<T> => { const r = await p; if (my !== gen || dead) throw STALE; return r; };
+  // Told the moment the bar starts sliding in (the reader brings the tab bar up on that beat: the two always move together).
+  let onIn: (() => void)[] = [];
+  const goIn = () => { const f = onIn; onIn = []; for (const g of f) g(); };
+  /** Lays the tree out (only when it changed: the first time with show), standing at `y` meanwhile ('out': out of
+   *  sight, measured with the new height). */
+  async function put(my: number, tree: N, y: number | 'out'): Promise<void> {
+    const w = width(), json = JSON.stringify(tree);
+    if (shown && json === sent && w === sentW) return;
+    const was = shown ? h : -1;
+    cx ??= document.createElement('canvas').getContext('2d');
+    h = Math.ceil(lay(tree, w, canvasMeasure(cx!), rtl()).h);
+    const x = (innerWidth - w) / 2, at = () => (y === 'out' ? where(false).y : y);
+    const first = !shown;
+    const laid = await step(my, shown
+      ? Ui.update({ sid: o.sid, x, y: at(), w, h, body: tree })
+      : Ui.show({ sid: o.sid, x, y: at(), w, h, z: o.z ?? 20, body: tree, dpr: devicePixelRatio || 1, rtl: rtl() }));
+    shown = true; sent = json; sentW = w;
+    // The phone's own measure wins: the bar takes the height it laid out (never clipped).
+    let grew = false;
+    if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); grew = true; await step(my, Ui.update({ sid: o.sid, x, y: at(), w, h, body: tree })); }
+    // update keeps the bar where it stood: out of sight with another height, it would peek in (or start its slide from
+    // further away).
+    if (y === 'out' && (grew || (!first && h !== was))) await step(my, Ui.move({ sid: o.sid, y: at(), ms: 0 }));
+    if (y === 'out') outY = at();
+  }
+  /** The title bar's tree sent without waiting for the phone's answer: the phone lays it out before it runs the slide sent
+   *  right after (both go to its main thread in order), so a tap slides the bar in at once, page turned or not (QA at 6x,
+   *  2026-12-07: a tap waited behind the phone's answer, seconds on a busy cold start, and showed nothing). The height
+   *  the phone measured is taken when it answers (the top bar comes in at 0 whatever its height). */
+  function putNow(tree: N): void {
+    const w = width(), json = JSON.stringify(tree);
+    if (json === sent && w === sentW) return;
+    cx ??= document.createElement('canvas').getContext('2d');
+    h = Math.ceil(lay(tree, w, canvasMeasure(cx!), rtl()).h);
+    const x = (innerWidth - w) / 2;
+    sent = json; sentW = w;
+    void Ui.update({ sid: o.sid, x, y: where(false).y, w, h, body: tree }).then((laid) => {
+      if (dead || sent !== json || !laid?.h || Math.ceil(laid.h) === h) return;
+      h = Math.ceil(laid.h);
+      if (!on) { outY = NaN; void sync(); } // put away meanwhile: moved out of sight with this height
+      return Ui.update({ sid: o.sid, x, y: where(false).y, w, h, body: tree });
+    }).catch((e) => { if (!dead) fail(e); });
+  }
   async function sync() {
     if (dead) return;
-    if (busy) { again = true; return; }
-    busy = true;
+    if (busy && performance.now() - since < 4000) { again = true; return; }
+    const my = ++gen;
+    busy = true; since = performance.now(); again = false;
     try {
-      await ready;
-      if (model !== null && (o.up?.() ?? true)) {
+      await step(my, ready);
+      // Every reader bar steps aside under a full kit page (the rival page, the shop… opened from Read: QA 8 Dec).
+      const want = model !== null && !document.documentElement.classList.contains('kit-full') && (o.up?.() ?? true);
+      if (want || (!on && primed !== null)) {
         const list: (() => void)[] = [];
-        const tree = await o.draw(model, (f) => `nb:${o.sid}:${list.push(f) - 1}`);
-        if (dead) return;
+        const tree = await step(my, o.draw((want ? model : primed)!, (f) => `nb:${o.sid}:${list.push(f) - 1}`));
         taps.set(o.sid, list);
-        cx ??= document.createElement('canvas').getContext('2d');
-        const w = width();
-        h = Math.ceil(lay(tree, w, canvasMeasure(cx!), rtl()).h);
+        if (!want) { goIn(); await put(my, tree, 'out'); primed = null; return; }
+        primed = null;
         if (!on) {
-          const from = where(false);
-          const laid = await Ui.show({ sid: o.sid, x: from.x, y: from.y, w, h, z: o.z ?? 20, body: tree, dpr: devicePixelRatio || 1, rtl: rtl() });
-          if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: from.x, y: from.y, w, h, body: tree }); }
+          if (o.side === 'top' && shown) putNow(tree); else await put(my, tree, 'out');
+          if (again) return; // put away again meanwhile (a double tap): it never comes in for a moment alone
           on = true;
           // slides in as the page's bars did: .mushaf-bar / .selbar / .player `transition: transform .2s ease`
           at = where(true).y;
-          await Ui.move({ sid: o.sid, y: at, ms: 200, ease: 'css' });
+          goIn();
+          await step(my, slide(at));
         } else {
+          goIn();
+          // Never re-laid while it slides: the phone would stop the slide to lay the new tree out. A newer state
+          // waiting by then wins (`again`).
+          const wait = slideEnd - performance.now();
+          if (wait > 0) { await step(my, new Promise((r) => setTimeout(r, wait))); if (again) return; }
           const to = where(true);
           // A bottom bar whose place changed (the tab bar came up or went, Marwan 2026-12-07: "it jumps, then disappears
           // behind the player") glides there with the tab bar's own slide (.2 s ease) instead of jumping: drawn where it
           // stands, then moved.
           const glide = o.side === 'bottom' && Math.abs(to.y - at) > 1;
-          const laid = await Ui.update({ sid: o.sid, x: to.x, y: glide ? at : to.y, w, h, body: tree });
-          // The phone's own measure wins: the bar takes the height it laid out (never clipped), then sits where it belongs.
-          if (laid?.h && Math.ceil(laid.h) !== h) { h = Math.ceil(laid.h); await Ui.update({ sid: o.sid, x: to.x, y: glide ? at : where(true).y, w, h, body: tree }); if (!glide) await Ui.move({ sid: o.sid, y: where(true).y, ms: 0 }); }
+          const was = h;
+          await put(my, tree, glide ? at : to.y);
+          if (h !== was && !glide && o.side === 'bottom') await step(my, Ui.move({ sid: o.sid, y: where(true).y, ms: 0 }));
           at = where(true).y;
-          if (glide) await Ui.move({ sid: o.sid, y: at, ms: 200, ease: 'css' });
+          if (glide) await step(my, slide(at));
         }
+        room(o.sid, h);
       } else if (on) {
+        goIn();
+        // Out of sight, still laid out: the next tap only slides it back.
         on = false;
-        await Ui.move({ sid: o.sid, y: where(false).y, ms: 200, ease: 'css' });
-        if (!on && !dead) await Ui.hide({ sid: o.sid });
+        room(o.sid, 0);
+        await step(my, slide((outY = where(false).y)));
+      } else {
+        goIn();
+        if (shown && where(false).y !== outY) await step(my, Ui.move({ sid: o.sid, y: (outY = where(false).y), ms: 0 })); // the window changed size: still out of sight
       }
-    } catch (e) { fail(e); } finally {
-      busy = false;
-      if (again && !dead) { again = false; void sync(); }
+    } catch (e) { if (e !== STALE) fail(e); } finally {
+      if (my === gen) {
+        busy = false;
+        if (again && !dead) { again = false; void sync(); }
+      }
     }
   }
   const resync = () => void sync();
   addEventListener('resize', resync);
   addEventListener('theme-changed', resync);
-  addEventListener('bars-moved', resync); // the selection bar or the tab bar came up / went (see placeBars())
+  if (o.side === 'bottom') addEventListener('bars-moved', resync); // the selection bar or the tab bar came up / went (see placeBars())
   addEventListener('hashchange', resync); // a lesson opened or closed (the player steps aside there)
+  addEventListener('kit-full', resync); // a full page opened or closed over the reader
   function stop() {
     if (dead) return;
     dead = true;
@@ -256,10 +346,21 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     removeEventListener('theme-changed', resync);
     removeEventListener('bars-moved', resync);
     removeEventListener('hashchange', resync);
+    removeEventListener('kit-full', resync);
     taps.delete(o.sid);
-    if (on) void Ui.gone({ sid: o.sid }).catch(() => {});
+    room(o.sid, 0);
+    goIn();
+    if (shown) void Ui.gone({ sid: o.sid }).catch(() => {});
   }
-  return { set(m) { model = m; void sync(); }, place: resync, stop };
+  return {
+    set(m, f) {
+      model = m;
+      if (f) { if (on && m !== null) f(); else onIn.push(f); }
+      // A new state goes ahead at once, never behind a run still waiting for the phone (a warm-up laying the next page's
+      // bar out, a Today line): what that run already sent the phone still does, in order; the rest of it is dropped.
+      if (busy && shown) busy = false;
+      void sync();
+    }, warm(m) { if (!on && !dead) { primed = m; void sync(); } }, laid: () => shown, place: resync, stop };
 }
 
 /** Tells the phone's bars that what sits at the bottom changed (the selection bar, the tab bar, listening away). */
@@ -277,7 +378,8 @@ const lessonRoute = () => {
   return v === 'learn' && (/^\d/.test(a ?? '') || a === 'page' || (a === 'c' && !!c && c !== 'topics' && d !== 'guide'));
 };
 export const playerBar = (fail: (why: unknown) => void) => nativeBar<PlayerModel>({ sid: 'player', side: 'bottom', z: 19, draw: playerTree, fail,
-  up: () => !document.body.classList.contains('has-selbar') && !lessonRoute(),
+  // nor over a full page (the rival page, the shop, the builder: Marwan 2026-12-08, the quests were cut by it)
+  up: () => !document.body.classList.contains('has-selbar') && !lessonRoute() && !document.documentElement.classList.contains('kit-full'),
   bottom: () => {
     const b = document.body.classList, s = safe().b;
     // On the mushaf the tab bar comes and goes (tabs-up); elsewhere it is always there.

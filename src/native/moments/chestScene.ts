@@ -20,6 +20,10 @@ import { nFlare } from './flare';
 import type { Rarity } from '../../ui/flare';
 import { FONT, cText, celOk, cssCol, cssText, glyphs, tEm, tFont, load, round, text, type Txt } from './draw';
 
+// Testing only: localStorage momentOff = 'flare,actor,sparks' leaves those parts out of a chest's opening (to narrow down
+// a device problem without a new build).
+const OFF = (() => { try { return localStorage.getItem('momentOff') ?? ''; } catch { return ''; } })();
+
 type R = { x: number; y: number; w: number; h: number };
 export interface ChestMoment {
   tier: number; up: number; epic: number; least: number; most: number; need: number; almostAt: number; upAt: number[];
@@ -484,14 +488,14 @@ async function run(c: ChestMoment): Promise<boolean> {
     if (aura >= 0) { s.anim(aura, [{ opacity: 0 }, { opacity: 1 }], { d: 300 }); s.anim(aura, [{ rotate: '0deg' }, { rotate: '360deg' }], { d: 22000, it: 0 }); }
     glints.forEach((g, i) => s.anim(g, [{ scale: '0', opacity: 0 }, { scale: '1', opacity: 1, offset: 0.4 }, { scale: '.4', opacity: 0.5, offset: 0.7 }, { scale: '0', opacity: 0 }], { d: 1600, dl: i * 300, it: 0, easing: 'ease-in-out' }));
     s.anim(rays, [{ opacity: 0, scale: '.4' }, { opacity: c.epic ? 1 : 0.9, scale: '1' }], { d: 1000, easing: 'ease-out' });
-    fl.burst(16);
+    if (!OFF.includes('flare')) fl.burst(16);
     s.at(1000, () => s.anim(rays, [{ rotate: '0deg' }, { rotate: '360deg' }], { d: 26000, it: 0 }));
     s.anim(beam, [{ opacity: 0, scale: '1 .1' }, { opacity: 1, scale: '1 1', offset: 0.25 }, { opacity: 0.35, scale: '1 .85' }], { d: 1800, easing: 'ease-out' });
     if (dim >= 0) s.anim(dim, [{ opacity: 0 }], { d: 500 });
     if (glowL >= 0) s.anim(glowL, [{ opacity: 0 }], { d: 600 });
     if (c.epic) s.anim(flash, [{ opacity: 0 }, { opacity: 0.9, offset: 0.12 }, { opacity: 0 }], { d: 1400, easing: 'ease-out' });
     if (c.epic) s.ev(260, 'open2');
-    s.ev(50, 'cheer');
+    if (!OFF.includes('actor')) s.ev(50, 'cheer');
     coins.forEach((l, i) => {
       const [x, yy] = SPILL[i];
       const dx = (0.5 - x / 100) * BW, dy = (0.4 - yy / 100) * BW, top = -BW * (0.28 + (i % 3) * 0.08);
@@ -573,12 +577,12 @@ async function run(c: ChestMoment): Promise<boolean> {
   // ---- played; the page answers the beats with sounds, sparks (Stage) and the character
   const lite = momentLight();
   const sid = stage.stageOn() ? stage.stageId() : 0;
-  const spark = (x: number, yy: number, n: number, power: number) => { if (sid) stage.call('sparksDo', { id: sid, a: 'burst', x, y: yy, n, power }); };
+  const spark = (x: number, yy: number, n: number, power: number) => { if (sid && !OFF.includes('sparks')) stage.call('sparksDo', { id: sid, a: 'burst', x, y: yy, n, power }); };
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite, colors: [P.n1, n3, hi, core].map((x) => stage.argb(x)) });
   // celebrate.css `.cel-actor`: 46 % of the stage wide, 36 % past its start edge, 4 % below it; kept on screen.
   const sa = stageActor('cel-actor', undefined, SW * 0.46);
   const aw = SW * 0.46, ah = aw * 1.31, ax = rtl ? Math.min(W - 8 - aw, stageR.x + SW * 1.36 - aw) : Math.max(8, stageR.x - SW * 0.36);
-  if (sa) sa.place({ x: ax + scrollX, y: stageR.y + SW * 1.04 - ah + scrollY, w: aw, h: ah });
+  if (sa) sa.place({ x: ax, y: stageR.y + SW * 1.04 - ah, w: aw, h: ah }, 0, true);
   const bx = stageR.x + BW / 2, by = stageR.y + BW * 0.45, bTop = stageR.y + BW * 0.42, bBot = stageR.y + BW;
   const timers: number[] = [];
   const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));

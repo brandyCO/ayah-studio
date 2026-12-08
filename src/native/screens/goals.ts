@@ -19,7 +19,7 @@ import { toast } from '../../ui/dom';
 import { mt } from '../../i18n/moments';
 import { CUSTOM_MAX, DHIKR, acceptTip, dayLightMax, dismissTip, goalTip, type GoalTip } from '../../data/goals';
 import { css } from './base';
-import { GC, qBar, questIcon } from './questParts';
+import { GC, barEnd, qBar, questIcon, roughLeft, track } from './questParts';
 import { prayerDay } from '../../data/prayer';
 import { wallet } from '../../data/garden';
 import { unreadCount } from '../../data/notifs';
@@ -30,7 +30,7 @@ import { argb } from '../tokens';
 import { surahJuz, tree } from '../../data/garden';
 import { loadMeta, type SurahMeta } from '../../data/quran';
 import { goals as goalSettings } from '../../data/goals';
-import { daysText, surahName, t, type Key } from '../../i18n';
+import { surahName, t, type Key } from '../../i18n';
 import { fe } from '../../i18n/front';
 import { lt } from '../../i18n/learn';
 import { mpt } from '../../i18n/mePages';
@@ -75,7 +75,7 @@ let goalTab: 'day' | 'week' | 'ch' = (() => { try { const v = localStorage.getIt
 /** Mounts the Goals tab on the phone for the route's (empty) screen element. */
 export function mount(root: HTMLElement): () => void {
   // Any change of data clears the cards kept; a tab switch (or the hifz card opening) repaints from them at once.
-  const fresh = () => { parts.clear(); };
+  const fresh = () => { parts.clear(); making.clear(); partGen++; };
   const EV = ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed'];
   for (const e of EV) addEventListener(e, fresh);
   switchOnly = () => scr.paint();
@@ -84,7 +84,7 @@ export function mount(root: HTMLElement): () => void {
   // Today's hifz folds back when Goals is left (another tab or page)
   const fold = () => { if (hifzOpen) { hifzOpen = false; parts.delete('hifz'); scr.paint(); } };
   addEventListener('hashchange', fold); addEventListener('screen-hidden', fold);
-  return () => { for (const e of EV) removeEventListener(e, fresh); parts.clear(); clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
+  return () => { for (const e of EV) removeEventListener(e, fresh); parts.clear(); making.clear(); partGen++; clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
 }
 
 // Each card of the screen is kept, with its taps, until the data changes (Marwan 2026-12-07: "Today / This week /
@@ -92,15 +92,28 @@ export function mount(root: HTMLElement): () => void {
 // built while the phone is idle, so every switch is a lookup.
 const parts = new Map<string, { n: N | N[] | null; t: PartTaps; dark: boolean }>();
 let switchOnly: () => void = () => {};
-async function part<T extends N | N[] | null>(tp: Taps, L: Look, name: string, make: (t: Taps) => Promise<T>): Promise<T> {
+// A card lower down that takes long (a cold start on a slow phone, offline) never holds the screen: after `wait` ms the
+// screen shows without it and it joins when ready (QA 2026-12-07: Goals blank for 15 s after a restart offline).
+const making = new Map<string, Promise<unknown>>();
+let partGen = 0;
+async function part<T extends N | N[] | null>(tp: Taps, L: Look, name: string, make: (t: Taps) => Promise<T>, wait = 0): Promise<T> {
   let p = parts.get(name);
   if (!p || p.dark !== L.dark) {
-    const t = new PartTaps(`${name}:`);
-    p = { n: await make(t), t, dark: L.dark };
-    parts.set(name, p);
+    let run = making.get(name) as Promise<typeof p> | undefined;
+    if (!run) {
+      const t = new PartTaps(`${name}:`), dark = L.dark, gen = partGen;
+      run = make(t).then((n) => { const q = { n, t, dark }; if (gen === partGen) parts.set(name, q); return q; })
+        .finally(() => { if (making.get(name) === run) making.delete(name); });
+      making.set(name, run);
+    }
+    if (wait) {
+      const got = await Promise.race([run, new Promise<null>((r) => setTimeout(() => r(null), wait))]);
+      if (!got) { void run.then(() => switchOnly(), () => {}); return null as T; }
+      p = got;
+    } else p = await run;
   }
-  keepTaps(tp, p.t);
-  return p.n as T;
+  keepTaps(tp, p!.t);
+  return p!.n as T;
 }
 let warmTabs = 0;
 
@@ -115,18 +128,18 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   kids.push(...await part(tp, L, 'badges', (t) => waitingBadges(t, L)));
   const paced = needsPace();
   kids.push(paced ? paceCard(tp, L) : await part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab)));
-  kids.push(await part(tp, L, 'rival', (t) => rivalPart(t, L)));
+  kids.push(await part(tp, L, 'rival', (t) => rivalPart(t, L), 1200));
   const { allDays } = await import('../../data/journey');
   const dayOne = Object.values(allDays()).filter((r) => r.o).length <= 1;
   const more = await import('./goalsMore');
   const repaint = () => window.dispatchEvent(new Event('goals-changed'));
   const [course, next, pray, gifts, ayah, hadith] = await Promise.all([part(tp, L, 'course', (t) => more.courseCard(t, L)), part(tp, L, 'next', (t) => more.nextUpCard(t, L)),
-    part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne)), part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L)),
-    part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null)), part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null))]);
+    part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne), 1200), part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L), 1200),
+    part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null), 1200), part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null), 1200)]);
   // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
   kids.splice(2, 0, course);
   kids.push(next);
-  if (!dayOne) kids.push(await part(tp, L, 'lanterns', (t) => lanternsCard(t, L)));
+  if (!dayOne) kids.push(await part(tp, L, 'lanterns', (t) => lanternsCard(t, L), 1200));
   kids.push(pray, gifts, ayah, hadith);
   // the goal card's other tabs, built while idle so a switch never waits
   if (!paced) {
@@ -171,8 +184,8 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
   // picture, so the phone shows exactly the web's sky; the flame, week and lanterns are laid over it.
   const SW = Math.max(280, Math.round(innerWidth - 32)), SH = 168;
   const skyBox = cssBox(`me-hero compact sky-${sky}`);
-  const [flK, skyK, glowK] = await Promise.all([drawnLater(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66),
-    drawnLater(`skyc:${sky}:${theme}:${SW}`, () => { const e = document.createElement('section'); e.className = `me-hero compact sky-${sky}`; e.style.cssText = `margin:0;padding:0;width:${SW}px;height:${SH}px;box-shadow:none;border-radius:0`; return e; }, SW, SH),
+  const [flK, skyK, glowK] = await Promise.all([drawnLater(`flame:${tier}:${theme}`, () => flame(tier, 66, true), 66, 66, true),
+    drawnLater(`skyc:${sky}:${theme}:${SW}`, () => { const e = document.createElement('section'); e.className = `me-hero compact sky-${sky}`; e.style.cssText = `margin:0;padding:0;width:${SW}px;height:${SH}px;box-shadow:none;border-radius:0`; return e; }, SW, SH, true),
     svgArt('flame-glow', '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(255,214,140,.55)"/><stop offset="1" stop-color="rgba(255,214,140,0)"/></radialGradient></defs><circle cx="60" cy="60" r="60" fill="url(#g)"/>', 120, 120, '#ffffffff', '0 0 120 120')]);
   const list = needsPace() ? [] : todayGoals();
   const lit = list.filter((g) => g.done >= g.target).length;
@@ -306,8 +319,9 @@ const gBar = (p: number, c: string, track: string): N =>
 /** A goal's button (`.goal[class*='k-'] .chip`): filled in its colour, white words, a darker edge. */
 const gChip = (L: Look, label: string, tap: string, gc: string, on = false): N => {
   const tt = cssText('button.chip');
-  return colN({ p: [8, 13, 8, 13], r: 99, fit: true, al: 'c', jc: 'c', minH: 36, tap, label, bg: on ? L.accent : gc, edge: [3, mix(gc, '#ff000000', 0.65)] },
-    tx(label, tt.z ?? 14, '#ffffffff', { wt: Math.max(tt.wt ?? 700, 800), f: tt.f, ln: 1 }));
+  // compact, beside the quest's title (Duolingo's rows keep their height for the title and the bar)
+  return colN({ p: [6, 12, 6, 12], r: 99, fit: true, al: 'c', jc: 'c', minH: 32, tap, label, bg: on ? L.accent : gc, edge: [3, mix(gc, '#ff000000', 0.65)] },
+    tx(label, Math.min(tt.z ?? 14, 14), '#ffffffff', { wt: Math.max(tt.wt ?? 700, 800), f: tt.f, ln: 1 }));
 };
 async function chestN(tp: Taps, light: number, state: 'locked' | 'ready' | 'open', claim: () => void, size = 50): Promise<N> {
   const [ch, glow] = await Promise.all([chestArt(light, state), state === 'ready' ? svgArt('chest-glow', '<defs><radialGradient id="g"><stop offset="0" stop-color="rgba(255,206,92,.75)"/><stop offset=".55" stop-color="rgba(255,206,92,.28)"/><stop offset="1" stop-color="rgba(255,206,92,0)"/></radialGradient></defs><circle cx="60" cy="60" r="60" fill="url(#g)"/>', 120, 120, '#ffffffff', '0 0 120 120') : Promise.resolve('')]);
@@ -318,7 +332,9 @@ async function chestN(tp: Taps, light: number, state: 'locked' | 'ready' | 'open
   img(ch, size));
 }
 const subT = (L: Look, s: string) => tx(s, 13, L.muted, { wt: 500 });
-const titleT = (L: Look, s: string, c = L.text) => tx(s, 16, c, { wt: 800, ln: 2 });
+/** The thin line between two quests (Duolingo's). */
+const rule = (L: Look, k: string): N => colN({ k, h: 2, r: 1, bg: L.line });
+const titleT = (L: Look, s: string, c = L.text) => tx(s, 17, c, { wt: 800, ln: 2 });
 async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, claim: () => void): Promise<N> {
   const met = g.done >= g.target;
   const gc = GC[g.kind] ?? AMBER;
@@ -341,18 +357,21 @@ async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, cla
   const sub = g.kind === 'adhkar' ? (met ? t('goal.adhkarDone') : t('goal.adhkarOf', { n: g.done, of: g.target }))
     : g.kind === 'custom' && g.target === 1 ? (met ? t('goal.doneToday') : t('cg.mine')) : `${Math.min(g.done, g.target)} / ${g.target}`;
   const count = g.kind === 'adhkar' || (g.kind === 'custom' && g.target === 1) ? '' : `${Math.min(g.done, g.target)} / ${g.target}`;
-  return row({ k: g.id, gap: 12, al: 'c', p: [12, 12, 12, 12], r: 20, bg: mix(gc, L.card, met ? 0.16 : 0.09), bd: [2, mix(gc, L.card, 0.3)], edge: [5, mix(gc, L.card, 0.42)] },
+  // Duolingo's quest row (Marwan 2026-12-08): plain on the card, the picture, the title (its button beside it) and the
+  // bar with its chest sitting on the bar's end; the rows are parted by thin lines (goalsList).
+  return row({ k: g.id, gap: 14, al: 'c', p: [6, 0, 6, 0] },
     await questIcon(g.kind, gc, met),
-    colN({ grow: 1, gap: 6 }, titleT(L, goalLabel(g)), qBar(L, g.done / g.target, gc, mix(gc, L.card, 0.2), count || sub, `g:${goalLabel(g)}`)),
-    act,
-    await chestN(tp, lightFor(g), claimed ? 'open' : met ? 'ready' : 'locked', claim));
+    colN({ grow: 1, gap: 6 },
+      act ? row({ gap: 8, al: 'c' }, colN({ grow: 1 }, titleT(L, goalLabel(g))), act) : titleT(L, goalLabel(g)),
+      barEnd(qBar(L, g.done / g.target, gc, track(L), count || sub, `g:${goalLabel(g)}`), await chestN(tp, lightFor(g), claimed ? 'open' : met ? 'ready' : 'locked', claim, 42), 42)));
 }
 /** `.goal-day`: the chest for meeting every goal, in amber. */
 async function allRow(tp: Taps, L: Look, k: string, label: string, n: number, of: number, light: number, claimed: boolean, claim: () => void, doneLine = ''): Promise<N> {
   const met = n >= of;
-  return row({ k, gap: 12, al: 'c', p: [8, 4, 8, 4], r: 18, bg: mix(AMBER, L.card, 0.13), edge: [4, mix(AMBER, L.card, 0.3)] },
-    colN({ grow: 1, gap: 6, p: [0, 8, 0, 8] }, titleT(L, label), qBar(L, n / of, AMBER, mix(AMBER, L.card, 0.22), met && claimed && doneLine ? doneLine : `${n} / ${of}`, `w:${label}`)),
-    await chestN(tp, light, claimed ? 'open' : met ? 'ready' : 'locked', claim, 62));
+  return row({ k, gap: 14, al: 'c', p: [6, 0, 6, 0] },
+    await questIcon('custom', AMBER, met && claimed),
+    colN({ grow: 1, gap: 6 }, titleT(L, label),
+      barEnd(qBar(L, n / of, AMBER, track(L), met && claimed && doneLine ? doneLine : `${n} / ${of}`, `w:${label}`), await chestN(tp, light, claimed ? 'open' : met ? 'ready' : 'locked', claim, 50), 50)));
 }
 /** Three goals at a time (me.ts `goalsList`): chests waiting, then the goals to do (closest first), then the done ones. */
 async function goalsList(tp: Taps, L: Look, list: GoalProgress[], key: string, week: boolean): Promise<N[]> {
@@ -360,7 +379,10 @@ async function goalsList(tp: Taps, L: Look, list: GoalProgress[], key: string, w
   const sorted = order(list, week);
   const open = goalsOpen.has(key) || sorted.length <= SHOWN + 1;
   const out: N[] = [];
-  for (const g of open ? sorted : sorted.slice(0, SHOWN)) out.push(await goalRow(tp, L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => void claimGoalChest(g)));
+  for (const g of open ? sorted : sorted.slice(0, SHOWN)) {
+    if (out.length) out.push(rule(L, `dv:${g.id}`));
+    out.push(await goalRow(tp, L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => void claimGoalChest(g)));
+  }
   // The folded goals' pictures (icons, chests) are drawn ahead while idle, so More goals opens at once (Marwan 2026-12-05:
   // "it takes too long to drop down").
   if (!open) requestIdleCallbackSafe(() => { for (const g of sorted.slice(SHOWN)) void goalRow(new Taps(), L, g, week ? weekClaimed(g.id) : goalClaimed(g.id), () => {}).catch(() => {}); });
@@ -371,11 +393,6 @@ async function goalsList(tp: Taps, L: Look, list: GoalProgress[], key: string, w
   }))));
   return out;
 }
-const leftText = (ms: number) => {
-  const s = Math.max(0, Math.floor(ms / 1000)), d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), mm = Math.floor((s % 3600) / 60);
-  const clock = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-  return d ? `${daysText(d)} ${clock}` : clock;
-};
 const EDIT = '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></g>';
 const CLOCK = '<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></g>';
 type GoalTab = 'day' | 'week' | 'ch';
@@ -389,14 +406,14 @@ function chWaiting(): boolean {
 /** This week's rival, under the goals (Marwan 2026-12-07): both characters squared up, a score bar each; a tap opens the duel. */
 async function rivalPart(tp: Taps, L: Look): Promise<N | null> {
   if (!account()) return null;
-  const [rk, rp, { clt }, { timeLeft }] = await Promise.all([import('../../together/ranks'), import('./rivalParts'), import('../../i18n/challenges'), import('../../i18n')]);
+  const [rk, rp, { clt }] = await Promise.all([import('../../together/ranks'), import('./rivalParts'), import('../../i18n/challenges')]);
   void rk.myDuel().catch(() => {}); // a fresh answer is kept and repaints this card (`rank-cache`)
   const st = rk.peekKept<import('../../together/ranks').DuelState>('duel');
   if (!st?.on) return null;
   const d = st.duel, who = d ? (d.rival.private ? '…' : d.rival.name ?? '…') : '';
   return rp.rivalCard(tp, L, st, { me: myFigureCode(), you: clt('tq.you', { n: '' }).trim(), title: clt('du.title'), vs: clt('du.vs'), finding: clt('du.finding'),
     ahead: d ? clt('cl.ahead', { n: (d.me - d.them).toLocaleString() }) : '', behind: d ? clt('cl.behind', { name: who, n: (d.them - d.me).toLocaleString() }) : '',
-    even: clt('cl.even'), ends: d ? `${clt('du.week')} ${timeLeft(resetsAt().week.getTime() - Date.now())}` : '',
+    even: clt('cl.even'), ends: d ? `${clt('du.week')} ${roughLeft(resetsAt().week.getTime() - Date.now())}` : '',
     open: () => { haptic(8); void import('./duel').then((m) => m.openDuelNative(() => window.dispatchEvent(new Event('goals-changed')))); } });
 }
 async function goalsCard(tp: Taps, L: Look, want: GoalTab = goalTab): Promise<N> {
@@ -413,7 +430,7 @@ async function goalsCard(tp: Taps, L: Look, want: GoalTab = goalTab): Promise<N>
     ...(tab === v ? { bg: AMBER, edge: [3, '#ffb87400'] as [number, string] } : {}) },
   tx(label, label.length > 9 ? 12.5 : 13.5, tab === v ? '#ffffffff' : L.muted, { wt: 900, ln: 1 }),
   dot && tab !== v ? colN({ abs: [3, 3, null, null], w: 8, h: 8, r: 4, bg: '#ffff4d4f', bd: [2, L.card], anim: 'pulse' }) : null);
-  const [editK, clockK] = await Promise.all([svgArt('goal-edit', EDIT, 18, 18, L.text), svgArt('goal-clock', CLOCK, 14, 14, L.dark ? '#ffffc154' : '#ffb06a00')]);
+  const [editK, clockK] = await Promise.all([svgArt('goal-edit', EDIT, 18, 18, L.text), svgArt('goal-clock', CLOCK, 16, 16, L.dark ? '#ffffc154' : '#ffb06a00')]);
   const editTap = tp.on(() => void import('./goalEdit').then((m) => m.openGoalEditorNative()));
   const editBtn = colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: L.card, bd: [1, L.line], edge: [3, L.line], tap: editTap, label: t('goal.edit') }, img(editK, 18));
   const head = row({ gap: 10, al: 'c' },
@@ -422,11 +439,11 @@ async function goalsCard(tp: Taps, L: Look, want: GoalTab = goalTab): Promise<N>
         seg('day', mpt('mp.today'), dayReady), wk.length ? seg('week', mpt('mp.week'), weekReady) : null, withCh ? seg('ch', mpt('mp.challenges'), chWaiting()) : null)
       : tx(t('goal.title'), 22, L.text, { wt: 900, grow: 1 }),
     editBtn);
+  // The time left, Duolingo's way (Marwan 2026-12-08): no pill, a small clock and one rounded unit ("5 hours") in gold.
   const rs = resetsAt();
   const reset = tab === 'week' || (tab === 'day' && list.length)
-    ? row({ p: [8, 0, 2, 0] }, row({ gap: 4, p: [5, 9, 5, 9], r: 99, bg: mix(AMBER, L.card, 0.16), fit: true, al: 'c' }, img(clockK, 14),
-      tx(t('wkg.resetsLbl'), 12, L.dark ? '#ccffc154' : '#ccb06a00', { wt: 700 }),
-      tx(leftText(rs[tab === 'week' ? 'week' : 'day'].getTime() - Date.now()), 12, L.dark ? '#ffffc154' : '#ffb06a00', { wt: 900 })))
+    ? row({ gap: 5, al: 'c', p: [2, 0, 0, 0] }, img(clockK, 16),
+      tx(roughLeft(rs[tab === 'week' ? 'week' : 'day'].getTime() - Date.now()).toLocaleUpperCase(), 13, L.dark ? '#ffffc154' : '#ffb06a00', { wt: 900, grow: 1 }))
     : null;
   const kids: (N | null)[] = [head, reset];
   // The other side's goals drawn ahead while idle, so switching Today / This week is at once (Marwan 2026-12-05).

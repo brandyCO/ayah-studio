@@ -5,7 +5,8 @@
 // it in the room behind, then Get it for Light.
 import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
-import { Taps, alpha, chip, css, drawn, drawnLater, iconArt, iconBtn, img, tx, type Built, type Look } from './base';
+import { Taps, alpha, chip, css, drawn, drawnKey, drawnLater, forgetDrawn, iconArt, iconBtn, img, tx, type Built, type Look } from './base';
+import { hasArt } from '../nativeUi';
 import { safe } from '../nativeUi';
 import { cssBox, cssText, tok } from '../tokens';
 import '../../ui/room.css';
@@ -29,6 +30,78 @@ const tilePic = async (slot: Slot, id: string | null, s: number) => {
   return drawnLater(`rs2:${slot}:${id ?? '-'}:${s}`, () => { const e = document.createElement('span'); e.style.cssText = `display:block;width:${s}px;height:${s}px`; e.innerHTML = tileArt!(slot, id); (e.firstElementChild as HTMLElement | null)?.setAttribute('style', 'width:100%;height:100%'); return e; }, s, s);
 };
 
+type RoomPic = typeof import('../../ui/room').roomPicture;
+type Probe = NonNullable<ReturnType<RoomPic>>;
+const colours = (night: boolean) => ({ WALL: night ? '#ff3b3466' : '#fff3e2c7', FLOOR: night ? '#ff5b4a7a' : '#ffc99a6a', FLOOR2: night ? '#ff463a62' : '#ffb5875a' });
+let pics: { roomPicture: RoomPic; probe: Probe } | null = null;
+// The last picture of each size the phone holds (shown under a new one until it lands), and the last one asked for.
+const ready = new Map<string, string>(), asked = new Map<string, string>();
+// The pictures made while decorating (each piece tried on, and those drawn ahead): let go of when the sheet closes.
+const tries = new Set<string>();
+
+/** The room's picture as it shows now (a piece tried on included): the full room, or the smaller one over the
+ *  decorate sheet. Its key says everything it shows, so a piece tried on and the same piece put in share it. */
+function roomArt(roomPicture: RoomPic, probe: Probe, dec: boolean, first = false) {
+  const W = Math.min(innerWidth, 720);
+  const dockH = 10 + 78 + 4 + 10 + 48 + 12 + (probe.cups ? 26 : 0);
+  // The room fills the screen above the dock (Marwan 2026-12-05: "inside a box", the window cut off): drawn at that
+  // height, wider than the phone, starting at the window and the character, swiped sideways to the shelves (as the
+  // web's room). The character is drawn into the picture, so it moves with the room. While decorating, the whole
+  // room shows above the low sheet, so the piece tried on is seen in place.
+  const Hs = dec ? Math.round(W / 1.6) : Math.max(260, Math.round(innerHeight - safe().t - 56 - dockH - safe().b));
+  // The window and the character fit on the first screen (the scene's left 55 %); the wall carries on above it.
+  const sh = dec ? Hs : Math.min(Hs, Math.round(W * 1.14)), sceneW = dec ? W : Math.round(sh * 1.6);
+  const shown = roomLookShown();
+  const best = Math.max(streak().best, streak().days);
+  const { WALL } = colours(probe.night);
+  const sig = JSON.stringify([shown, new Date().getHours(), best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), probe.sit]);
+  const k0 = `roomfull5:${Hs}:${sceneW}:${sh}:${sig}`;
+  const k = drawnLater(k0, () => {
+    const parts = roomPicture(sceneW, undefined, true);
+    if (!parts) return document.createElement('div');
+    parts.scene.querySelector('.rm-vig')?.remove(); // no dark edges: the room runs on into the wall above it
+    Object.assign(parts.scene.style, { height: `${sh}px`, borderRadius: '0', boxShadow: 'none', aspectRatio: 'auto', position: 'absolute', left: '0', bottom: '0' });
+    // The wall above the scene, its stripes carried on up to the top bar (the plain wall only).
+    const box = document.createElement('div');
+    box.style.cssText = `position:relative;width:${sceneW}px;height:${Hs}px;background:${css(WALL)};overflow:hidden`;
+    if (!shown.wall) for (let i = 0; i < 4; i++) {
+      const st = document.createElement('i');
+      st.style.cssText = `position:absolute;top:0;bottom:0;left:${Math.round(sceneW * (i * 0.25 + 0.1094))}px;width:${Math.round(sceneW * 0.0312)}px;background:${css(probe.night ? '#732e2852' : '#73e6cfac')}`;
+      box.append(st);
+    }
+    box.append(parts.scene);
+    return box;
+  }, sceneW, Hs, first);
+  return { k, key: drawnKey(k0), w: sceneW, h: Hs };
+}
+
+/** Every piece of a place, tried on in the decorating room, drawn ahead one at a time (each a few ms of building, then
+ *  drawn in the background): the tap shows it at once (Marwan 2026-12-07: "why is it not instant?"). */
+let aheadSeq = 0;
+function drawPlaceAhead(slot: Slot, ids: (string | null)[]) {
+  const me = ++aheadSeq;
+  const list = [...ids];
+  const step = () => {
+    if (me !== aheadSeq || !decorating || !pics) return;
+    const id = list.shift();
+    if (id === undefined) return;
+    const was = roomTrying();
+    setRoomTry(slot, id);
+    try { const a = roomArt(pics.roomPicture, pics.probe, true); tries.add(a.key); }
+    finally { setRoomTry(was?.slot ?? null, was?.id ?? null); }
+    window.setTimeout(step, 40);
+  };
+  window.setTimeout(step, 150);
+}
+/** The pictures made while decorating let go of, but for what the room shows now (memory: each is a whole room). */
+function letGoTries() {
+  if (!pics) return;
+  const keep = new Set<string>([roomArt(pics.roomPicture, pics.probe, true).key]);
+  forgetDrawn([...tries].filter((k) => !keep.has(k)));
+  for (const k of [...tries]) if (!keep.has(k)) tries.delete(k);
+  for (const [d, k] of ready) if (!keep.has(k) && !hasArt(k)) ready.delete(d);
+}
+
 let sendT = 0;
 const share = () => { clearTimeout(sendT); sendT = window.setTimeout(() => void import('../../together/ranks').then((m) => m.sendRoom()), 3000); };
 
@@ -50,7 +123,7 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
   // it, the dock on the floor colour below. The web's room is wider than the phone and glides to 80 % of its width;
   // the phone shows that same part of it.
   const night = probe.night;
-  const WALL = night ? '#ff3b3466' : '#fff3e2c7', FLOOR = night ? '#ff5b4a7a' : '#ffc99a6a', FLOOR2 = night ? '#ff463a62' : '#ffb5875a';
+  const { WALL, FLOOR, FLOOR2 } = colours(night);
   const INK = night ? '#fff3eeff' : '#ff3b2a16';
   const backK = await iconArt('back', 26, '#ff3b2a16');
   const top = row({ p: [10 + safe().t, 12, 6, 12], gap: 8, bg: WALL },
@@ -59,40 +132,38 @@ export async function roomPage(tp: Taps, L: Look, repaint: () => void): Promise<
     tx(mpt('mp.room'), tok('fs-l', 'n') || 20, INK, { wt: 900, grow: 1, ln: 1 }));
   const W = Math.min(innerWidth, 720);
   const look = roomLook();
-  const set = SLOTS.filter((s) => look[s]).length;
-  const dockH = 10 + 78 + 4 + 10 + 48 + 12 + (probe.cups ? 26 : 0);
-  // The room fills the screen above the dock (Marwan 2026-12-05: "inside a box", the window cut off): drawn at that
-  // height, wider than the phone, starting at the window and the character, swiped sideways to the shelves (as the
-  // web's room). The character is drawn into the picture, so it moves with the room. While decorating, the whole
-  // room shows above the low sheet, so the piece tried on is seen in place.
-  const Hs = decorating ? Math.round(W / 1.6) : Math.max(260, Math.round(innerHeight - safe().t - 56 - dockH - safe().b));
-  // The window and the character fit on the first screen (the scene's left 55 %); the wall carries on above it.
-  const sh = decorating ? Hs : Math.min(Hs, Math.round(W * 1.14)), sceneW = decorating ? W : Math.round(sh * 1.6);
-  const sky = new Date().getHours();
-  const best = Math.max(streak().best, streak().days);
-  const sig = JSON.stringify([roomLookShown(), sky, best, prizeWins().length, badgeStates().filter((b) => b.earned).length, themeId(), set, probe.sit]);
-  let parts: ReturnType<typeof roomPicture> = null;
-  const roomK = await drawnLater(`roomfull4:${Hs}:${sceneW}:${sh}:${sig}`, () => {
-    parts = roomPicture(sceneW, undefined, true);
-    if (!parts) return document.createElement('div');
-    parts.scene.querySelector('.rm-vig')?.remove(); // no dark edges: the room runs on into the wall above it
-    Object.assign(parts.scene.style, { height: `${sh}px`, borderRadius: '0', boxShadow: 'none', aspectRatio: 'auto', position: 'absolute', left: '0', bottom: '0' });
-    // The wall above the scene, its stripes carried on up to the top bar (the plain wall only).
-    const box = document.createElement('div');
-    box.style.cssText = `position:relative;width:${sceneW}px;height:${Hs}px;background:${css(WALL)};overflow:hidden`;
-    if (!look.wall) for (let i = 0; i < 4; i++) {
-      const st = document.createElement('i');
-      st.style.cssText = `position:absolute;top:0;bottom:0;left:${Math.round(sceneW * (i * 0.25 + 0.1094))}px;width:${Math.round(sceneW * 0.0312)}px;background:${css(night ? '#732e2852' : '#73e6cfac')}`;
-      box.append(st);
+  pics = { roomPicture, probe };
+  // The room as it shows now, wanted first (a piece just tried on jumps the queue).
+  const a = roomArt(roomPicture, probe, decorating, true);
+  const roomK = await a.k, Hs = a.h, sceneW = a.w, dim = `${sceneW}x${Hs}`;
+  if (decorating) tries.add(roomK);
+  // Never a blank room (Marwan 2026-12-07: "the whole room disappears and reappears with the change"): until the new
+  // picture is on the phone, the last one of this size stays under it, and the new one lands over it.
+  const was = asked.get(dim);
+  if (was && hasArt(was)) ready.set(dim, was);
+  asked.set(dim, roomK);
+  if (hasArt(roomK)) ready.set(dim, roomK);
+  let under: N | null = null;
+  if (!hasArt(roomK)) {
+    const same = ready.get(dim);
+    if (same) under = img(same, sceneW, Hs);
+    else if (decorating) {
+      // Decorate just opened and its smaller picture is not in yet: the full room's picture, scaled so its scene fills
+      // the box exactly (the scene is the full picture's bottom part, 1.6 times as wide as it is tall).
+      const full = [...ready].find(([d]) => d !== dim);
+      if (full) {
+        const [fw, fh] = full[0].split('x').map(Number), f = sceneW / fw;
+        under = img(full[1], sceneW, Math.round(fh * f), { abs: [Hs - Math.round(fh * f), null, null, 0] });
+      }
     }
-    box.append(parts.scene);
-    return box;
-  }, sceneW, Hs);
-  parts ??= roomPicture(sceneW);
-  const p = parts ?? probe;
+  }
+  const pic = colN({ w: sceneW, h: Hs, clip: true }, under, img(roomK, sceneW, Hs, under ? { abs: [0, null, null, 0] } : {}));
+  // Opening Decorate shows the room at once too: its smaller picture is drawn while the room is looked at.
+  if (!decorating) window.setTimeout(() => { if (pics) void roomArt(pics.roomPicture, pics.probe, true); }, 400);
+  const p = probe;
   const room = sceneW > W
-    ? row({ id: 'hs:rm-room', hs: true, w: W, h: Hs, self: 'c', rtl: false, bg: WALL, al: 'e' } as Partial<N>, img(roomK, sceneW, Hs))
-    : colN({ w: W, h: Hs, self: 'c', rtl: false, bg: WALL }, img(roomK, sceneW, Hs));
+    ? row({ id: 'hs:rm-room', hs: true, w: W, h: Hs, self: 'c', rtl: false, bg: WALL, al: 'e' } as Partial<N>, pic)
+    : colN({ w: W, h: Hs, self: 'c', rtl: false, bg: WALL }, pic);
   // The dock: a tile per place (`.rm-slot-b`: cream, its piece, a + while empty), then Shop and the chips.
   const plusK = await drawnLater('rm-plus', () => { const e = document.createElement('b'); e.textContent = '+'; e.style.cssText = 'font:900 24px/1 var(--ui-round,system-ui);color:#b5875a'; return e; }, 24, 24);
   const slotBtns = await Promise.all(SLOTS.map(async (s) => colN({ k: s, w: 64, al: 'c', gap: 2, p: [6, 2, 5, 2], r: 16, bg: '#fffff8ec', edge: [4, '#38000000'],
@@ -135,12 +206,14 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
   haptic(6);
   decorating = true;
   repaint();
-  let slot: Slot = first ?? 'plant';
+  let slot: Slot = first ?? 'plant', aheadFor: Slot | null = null;
   const sh = nativeSheet(async (tp, L) => {
     const cur = roomLook()[slot] ?? null;
     const tr = roomTrying();
     const trying = tr?.id ? ROOM_ITEMS.find((r) => r.id === tr.id) ?? null : null;
     const items = ROOM_ITEMS.filter((i) => i.slot === slot);
+    // This place's pieces drawn ahead in the room (the last place's let go of first).
+    if (aheadFor !== slot) { if (aheadFor) letGoTries(); aheadFor = slot; drawPlaceAhead(slot, [null, ...items.map((i) => i.id)]); }
     const put = (id: string | null) => { setRoomTry(null); setRoomLook(slot, id); haptic(6); share(); repaint(); void sh.update(); };
     const tryOn = (it: RoomItem) => {
       const t = roomTrying();
@@ -201,7 +274,7 @@ function openPlace(first: Slot | undefined, repaint: () => void) {
       ...grid,
       tx(`${nwt('nw.tryHint')} ${rt('rs.sub')}`, 12, L.muted));
   // A low sheet over a barely dimmed room: what is picked is seen in the room above it (Marwan 2026-12-05).
-  }, () => { decorating = false; setRoomTry(null); repaint(); }, false, false, { frac: 0.5, light: true });
+  }, () => { decorating = false; aheadSeq++; setRoomTry(null); letGoTries(); repaint(); }, false, false, { frac: 0.5, light: true });
 }
 
 /** A friend's room, view only: their room as one picture, their character seated in it (a tap: a small hop). */

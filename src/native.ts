@@ -186,7 +186,7 @@ export function exportGuard(title: string, cancel: string, onCancel: () => void)
 /** Our native media service (android/…/PlaybackService.java): keeps the Listen player alive in the background. */
 interface PlaybackServicePlugin {
   show(o: { title: string; text: string; playing: boolean; labels: string[]; channel: string; album?: string;
-    art?: string; pos?: number; dur?: number; rate?: number }): Promise<void>;
+    art?: string; color?: string; pos?: number; dur?: number; rate?: number }): Promise<void>;
   hide(): Promise<void>;
   addListener(event: 'button', fn: (e: { b: MediaButton; ms?: number }) => void): Promise<{ remove(): Promise<void> }>;
 }
@@ -194,7 +194,7 @@ const PlaybackService = registerPlugin<PlaybackServicePlugin>('PlaybackService')
 let playbackListener: Promise<unknown> | null = null;
 export type MediaButton = 'prev' | 'toggle' | 'play' | 'pause' | 'next' | 'stop' | 'seek';
 /** The media card's extras: the cover (a PNG data URL, sent only when it changed), where it is and how long (ms). */
-export interface MediaCard { album?: string; art?: string; pos?: number; dur?: number; rate?: number }
+export interface MediaCard { album?: string; art?: string; /** the card's colour (#rrggbb), the theme's */ color?: string; pos?: number; dur?: number; rate?: number }
 let artSent = '';
 
 /**

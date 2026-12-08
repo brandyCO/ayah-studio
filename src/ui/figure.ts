@@ -7,7 +7,7 @@
 // when one is set, so a code is 14 digits as before or 22.
 
 import { ANIMALS, ANIMAL_ORDER } from './animals';
-import { restFaceFor } from '../data/persona';
+import { restFace } from '../data/persona';
 
 export const SLOTS = ['face', 'skin', 'body', 'hair', 'hairC', 'beard', 'head', 'headC', 'outfit', 'outC', 'glasses', 'hold', 'pose', 'bg',
   'eyes', 'brows', 'mouth', 'cheeks', 'age', 'wrap', 'pattern', 'acc', 'pet'] as const;
@@ -159,6 +159,21 @@ export function encode(f: Fig): string {
   const all = DIGITS.map((s) => (s === 'pose' ? (f.pose ?? 0) % 2 + 2 * (pet % 18) : s === 'age' ? (f.age ?? 0) % 2 + 2 * Math.floor(pet / 18) : f[s] ?? 0).toString(36)).join('');
   return /^0+$/.test(all.slice(EXTRA)) ? all.slice(0, EXTRA) : all;
 }
+/** Who a character is, apart from how it stands, what it holds, its companion and its background. */
+const idOf = (f: Fig) => encode({ ...f, pose: 0, hold: 0, pet: 0, bg: 0 });
+let myRaw: string | null | undefined, myId = '';
+/** Whether `f` is the user's own character (kept as `rankFigure`) in any pose, holding anything: the room seats it, the
+ *  day puts a mushaf or a lantern in its hands, and it is still theirs, with their personality (Marwan 2026-12-07: "it
+ *  did not even change in the room"). */
+export function isMyFigure(f: Fig | null | undefined): boolean {
+  if (!f) return false;
+  let raw: string | null = null;
+  try { raw = localStorage.getItem('rankFigure'); } catch { /* private mode */ }
+  if (raw !== myRaw) { myRaw = raw; const g = parse(raw); myId = g ? idOf(g) : ''; }
+  return !!myId && idOf(f) === myId;
+}
+/** isMyFigure for a character code. */
+export const isMyCode = (code: string | null | undefined) => !!code && isMyFigure(parse(code));
 /** A well-formed character code (14 or 22 base-36 digits). */
 export const FIG_CODE = /^[0-9a-z]{14}(?:[0-9a-z]{8})?$/;
 export function parse(code: string | null | undefined): Fig | null {
@@ -2064,9 +2079,10 @@ function rideParts(f: Fig, r: ReturnType<typeof ridePlan>): { back: string; fron
 
 const kid = (f: Fig) => f.body === BOY || f.body === GIRL;
 /** The whole character, standing on the ground. An actor also carries every feeling's face and raised arms. */
-export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean } = {}): string {
-  // The user's own character at rest wears its personality's face (data/persona.ts REST_FACE).
-  if (!o.xp && !o.pose && !o.cheer && !o.actor) { const rf = restFaceFor(encode(f)); if (rf) o = { ...o, xp: rf as Xp }; }
+export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: boolean; actor?: boolean; cheer?: boolean; xp?: Xp; pose?: PoseName; ride?: boolean; plain?: boolean } = {}): string {
+  // The user's own character at rest wears its personality's face (data/persona.ts REST_FACE), seated, holding the
+  // day's mushaf or lantern, with a companion or not; `plain` for the builder's tiles, which show the parts themselves.
+  if (!o.xp && !o.pose && !o.cheer && !o.actor && !o.plain && isMyFigure(f)) { const rf = restFace(); if (rf) o = { ...o, xp: rf as Xp }; }
   const P = plan(f), T = U(P);
   const cape = capeHead(f);
   // A still in one of the feelings' poses (the builder's personality tiles, the light actor): its arms in place of
@@ -2135,7 +2151,7 @@ export function bustMarkup(f: Fig, r = 17, zoom = false): string {
   const P = plan(f), T = U(P), cape = capeHead(f);
   const hp = holdParts(f, P, cape);
   const inner = `<g transform="${T}">${capeHead(f) ? '' : hair5(f, 'nape')}<g class="fg-arms">${hp.back}</g>${body5(f, P)}<g class="fg-arms">${hp.front}</g></g>`
-    + `<g class="fg-head"><g transform="${T}">${head5(f)}</g></g>${hp.fore ? `<g transform="${T}">${hp.fore}</g>` : ''}`;
+    + `<g class="fg-head"><g transform="${T}">${head5(f, { xp: !zoom && isMyFigure(f) ? ((restFace() || null) as Xp | null) : null })}</g></g>${hp.fore ? `<g transform="${T}">${hp.fore}</g>` : ''}`;
   const id = `fg${++uid}`;
   const [a, b] = BG[f.bg];
   // A window round the head, a little below its middle so the shoulders show (box units).

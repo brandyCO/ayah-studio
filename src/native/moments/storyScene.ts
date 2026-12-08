@@ -128,7 +128,7 @@ async function playStory(st: Story): Promise<boolean> {
 
   const A = st.actor;
   const me = A ? stageActor(`${st.sid}-actor`, A.code, A.size) : null;
-  if (me && A) me.place({ x: W / 2 - A.size / 2 + scrollX, y: A.feetY(H) - A.size * 1.24 + scrollY, w: A.size, h: A.size * 1.24 });
+  if (me && A) me.place({ x: W / 2 - A.size / 2, y: A.feetY(H) - A.size * 1.24, w: A.size, h: A.size * 1.24 }, 0, true);
   await ready(pics, 1500);
   let p: Played | undefined;
   let done = false;

@@ -244,7 +244,7 @@ async function run(c: UnlockMoment): Promise<UnlockAnswer | null> {
   };
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite: momentLight(),
     colors: ['cssCol(255,236,170,1)', 'cssCol(255,214,120,1)', 'cssCol(255,255,255,1)'].map((x) => stage.argb(x)) });
-  me?.place({ x: ax + scrollX, y: ay + scrollY, w: A, h: A });
+  me?.place({ x: ax, y: ay, w: A, h: A }, 0, true);
   await ready(pics, 2500);
   try { played = await play(s, on); } catch {
     if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 });

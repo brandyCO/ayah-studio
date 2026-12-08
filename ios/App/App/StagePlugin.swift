@@ -1866,6 +1866,8 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         b.onTap = { [weak self] i in self?.notifyListeners("barTap", data: ["i": i]) }
         // Above the page and the stage (characters never draw over the bar).
         if let s = stage, s.superview === parent { parent.insertSubview(b, aboveSubview: s) } else { parent.insertSubview(b, aboveSubview: web) }
+        // Over the mushaf's own page (MushafView, 0) and the Learn page view (1), under kit sheets (2), whichever came first.
+        b.layer.zPosition = 1.5
         bar = b
         return b
     }

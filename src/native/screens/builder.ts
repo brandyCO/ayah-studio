@@ -2,19 +2,19 @@
 // from the figure's parts. The user's character large on top (stood by the Stage, so it lives and breathes), Face on /
 // off, the part tabs, tiles drawn with each part on (made from the figure's own drawing, a few at a time), colour
 // swatches, the wardrobe of earned pieces, personalities, Surprise me and Wear it. Light parts are bought on Wear it.
-import { art, colN, row, type N } from '../nativeUi';
-import { coverBelow, surface, img, tx, iconArt, mix, type Taps, type Look } from './base';
+import { art, colN, row, type N, safe } from '../nativeUi';
+import { coverBelow, pageOver, surface, img, tx, iconArt, mix, type Taps, type Look } from './base';
 import { cssBox, cssText } from '../tokens';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { t as tt } from '../../i18n';
 import { bt, type BadgeKey } from '../../i18n/badges';
 import { shopAdd, wallet } from '../../data/garden';
 import { setFigure, type Status } from '../../together/ranks';
-import { DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, hairHidden, normalize, options, parse, random, type Fig, type Slot } from '../../ui/figure';
+import { DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, type Xp, hairHidden, normalize, options, parse, random, type Fig, type Slot } from '../../ui/figure';
 import { COLOUR, FACE, RARITY, SEASON_NAME, SIGN, TABS, WHOLE, key, label, owned, piece, poseLabel, shopId, type Tab } from '../../ui/figureBuilder';
 import { howText } from '../../ui/howText';
 import { ownsPiece, pieceYears } from '../../data/wardrobe';
-import { PERSONAS, persona, setPersona } from '../../data/persona';
+import { PERSONAS, persona, restFace, setPersona } from '../../data/persona';
 import { haptic, toast } from '../../ui/dom';
 
 const RAR: Record<string, string> = { cute: '#ffff7eb6', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', mythic: '#ffe0458f' };
@@ -71,12 +71,12 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
   // Previews kept by look: a pick shows its own at once when it was drawn before (or ahead, below); otherwise the tile's
   // picture of that look stands in for the moment it takes (Marwan 2026-12-07: outfits must snap like Duolingo).
   const prevs = new Map<string, string>(), making2 = new Set<string>();
-  const prevKey = (g: Fig, pose: Pose, w: number, h: number) => `fb:prev:${encode(g)}:${pose ?? ''}:${w}x${h}`;
+  const prevKey = (g: Fig, pose: Pose, w: number, h: number) => `fb:prev:${encode(g)}:${pose ?? restFace()}:${w}x${h}`;
   const drawPrev = (g: Fig, pose: Pose, w: number, h: number, after?: () => void) => {
     const k = prevKey(g, pose, w, h);
     if (prevs.has(k) || making2.has(k)) return;
     making2.add(k);
-    void art(k, svgEl(figureSvg(g, { still: true, ride: true, ...(pose !== undefined ? { pose } : {}) })), w, h, '#ff000000').catch(() => '').then((got) => {
+    void art(k, svgEl(figureSvg(g, { still: true, ride: true, plain: true, ...(pose !== undefined ? { pose } : restFace() ? { xp: restFace() as Xp } : {}) })), w, h, '#ff000000').catch(() => '').then((got) => {
       making2.delete(k);
       if (got) prevs.set(k, got);
       after?.();
@@ -90,14 +90,15 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     return '';
   };
   // While the builder rests, the looks one tap away on this tab are drawn ahead, one at a time.
-  let ahead: Fig[] = [], aheadOn = false;
+  let ahead: (Fig | [Fig, Pose])[] = [], aheadOn = false;
   const drawAhead = (w: number, h: number) => {
     if (aheadOn || !open) return;
     if (queue.length || running) { aheadOn = true; setTimeout(() => { aheadOn = false; drawAhead(w, h); }, 250); return; }
-    const g = ahead.shift();
-    if (!g) return;
+    const x = ahead.shift();
+    if (!x) return;
+    const [g, pose] = Array.isArray(x) ? x : [x, undefined];
     aheadOn = true;
-    setTimeout(() => drawPrev(g, undefined, w, h, () => { aheadOn = false; drawAhead(w, h); }), 120);
+    setTimeout(() => drawPrev(g, pose, w, h, () => { aheadOn = false; drawAhead(w, h); }), 120);
   };
 
   const cost = () => Object.entries(PRICE).filter(([k]) => { const [sl, v] = k.split(':'); return f[sl as Slot] === Number(v) && !owned(sl as Slot, Number(v)); }).reduce((a, [, p]) => a + p, 0);
@@ -115,14 +116,14 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
   const host = document.createElement('div');
   host.className = 'screen nui-host';
   document.body.append(host);
-  const uncover = coverBelow();
+  const uncover = coverBelow(), barBack = pageOver();
   let open = true;
   const shut = () => {
     if (!open) return;
     open = false;
     removeEventListener('popstate', onPop);
     removeEventListener('hashchange', shut);
-    scr.gone(); host.remove(); uncover();
+    scr.gone(); host.remove(); uncover(); barBack();
   };
   history.pushState({ ...(history.state ?? {}), builder: 1 }, '');
   const onPop = () => { if (!history.state?.builder) shut(); };
@@ -130,6 +131,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
   addEventListener('hashchange', shut);
   const close = () => { if (history.state?.builder) history.back(); else shut(); };
 
+  let lockK = '';
   const tile = (tp: Taps, L: Look, slot: Slot, v: number): N => {
     const g = normalize({ ...f, [slot]: v });
     const on = f[slot] === v;
@@ -138,7 +140,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     const locked = (key(slot, v) === PRIZE && !champion) || (!!piece(slot, v) && !owned(slot, v));
     const whole = WHOLE.has(slot as Tab);
     const code = encode(g);
-    const k = pic(`fb:${whole ? 'w' : 'b'}:${FACE.has(slot as Tab) ? 'f' : ''}:${code}`, () => (whole ? figureSvg(g, { still: true, ride: true })
+    const k = pic(`fb:${whole ? 'w' : 'b'}:${FACE.has(slot as Tab) ? 'f' : ''}:${code}`, () => (whole ? figureSvg(g, { still: true, ride: true, plain: true })
       : `<svg viewBox="2 2 36 36" xmlns="http://www.w3.org/2000/svg">${bustMarkup(g, 18, FACE.has(slot as Tab))}</svg>`), 72, 76);
     const how = pc ? howText(key(slot, v) === PRIZE ? 'week' : pc.how) : '';
     const name = slot === 'bg' ? (v >= 8 ? label(slot, v) : rt('fb.tab.bg')) : slot === 'pose' ? poseLabel(f, v) : label(slot, v);
@@ -148,14 +150,18 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     const top0 = pc ? mix(rc, CARD2, 0.22) : CARD2;
     return colN({ grow: 1, al: 'c', gap: 4, p: [8, 6, 8, 6], r: 18, bg: CARD, g: { a: 180, s: [[0, top0], [1, CARD]] }, edge: [4, pc ? mix(RAR2[pc.r] ?? EDGE, EDGE, 0.55) : EDGE],
       bd: on ? [3, GOLD] : pc ? [2, alpha8(rc, 0.45)] : undefined, op: 1,
-      tap: tp.on(() => { set(slot, v); if (locked && piece(slot, v)) toast(rt('fb.tryOn', { how })); }), label: name },
-      // The rarity and the price on their own line above the picture, never under the head (Marwan 2026-12-07).
-      row({ h: 18, pw: 1, jc: 'b', al: 'c' },
-        pc ? row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc, edge: [2, RAR2[pc.r] ?? EDGE] }, tx(rt(`fb.r.${pc.r}` as RankKey), 10, '#ff1d1230', { wt: 900, ln: 1 })) : colN({ w: 1 }),
-        price && !owned(slot, v) ? row({ p: [1, 6, 1, 6], r: 99, fit: true, bg: GOLD }, tx(String(price), 11, '#ff2a1c00', { wt: 900, ln: 1 }))
-          : key(slot, v) === PRIZE ? row({ p: [1, 6, 1, 6], r: 99, fit: true, bg: '#fff2c14e' }, tx('🏆', 11, '#ff2a1c00', { wt: 900, ln: 1 })) : null),
-      colN({ w: 72, h: 76, op: locked ? (pc ? 0.88 : 0.55) : 1 }, img(k, 72, 76)),
+      tap: tp.on(() => set(slot, v)), label: name }, // how to earn a locked piece is on its card
+      // The rarity on its own line above the picture; what it costs or needs under the name, inside the card (Marwan
+      // 2026-12-07: prices stuck out past the card's edge): ✦ price to buy, a lock and how to earn it, ✓ Yours once owned.
+      row({ h: 18, jc: 'c', al: 'c', gap: 4 },
+        pc ? row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc, edge: [2, RAR2[pc.r] ?? EDGE] }, tx(rt(`fb.r.${pc.r}` as RankKey), 10, '#ff1d1230', { wt: 900, ln: 1 })) : null,
+        key(slot, v) === PRIZE ? row({ p: [1, 6, 1, 6], r: 99, fit: true, bg: '#fff2c14e' }, tx('🏆', 11, '#ff2a1c00', { wt: 900, ln: 1 })) : null),
+      colN({ w: 72, h: 76, op: locked ? (pc ? 0.88 : 0.55) : 1 }, img(k, 72, 76),
+        locked ? colN({ abs: [null, -2, 0, null], w: 26, h: 26, r: 13, bg: '#ff1d2433', bd: [2, alpha8(pc ? rc : MUTED, 0.9)], al: 'c', jc: 'c' }, img(lockK, 14)) : null),
       colN({ h: 32, pw: 1, jc: 'c' }, tx(name, 13, on ? FG : MUTED, { wt: 800, ta: 'c', ln: 2, lh: 15.6 })),
+      price && !owned(slot, v) && !locked
+        ? row({ p: [3, 10, 3, 10], r: 99, fit: true, bg: '#33ffc83d', bd: [1.5, '#99ffc83d'] }, tx(`✦ ${price}`, 12.5, GOLD, { wt: 900, ln: 1 }))
+        : (price || pc) && !locked ? tx(`✓ ${rt('rk.owned')}`, 11.5, '#ff58cc02', { wt: 900, ta: 'c', ln: 1 }) : null,
       locked && piece(slot, v) ? tx(how, 10.5, pc ? rc : MUTED, { wt: 800, ta: 'c', ln: 2 }) : null,
       yr ? row({ p: [1, 6, 1, 6], r: 6, fit: true, bg: '#fffff3cf', bd: [1.5, '#ffe0b44a'] }, tx(yr, 10.5, '#ff8a6414', { wt: 900 })) : null);
   };
@@ -214,6 +220,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
   const scr = surface('builder', host, async (tp, L) => {
     if (!visible(tab)) tab = 'body';
     const diceK = await iconArt('dice', 18, FG);
+    lockK = await iconArt('lock', 14, '#ffffffff');
     const code = encode(f);
     const bg = SWATCH.bg[f.bg];
     const c = cost(), un = unearned();
@@ -226,10 +233,18 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     // Not drawn yet: the tile's own picture of this look (whole-figure tabs), else the look before, until it comes.
     const stand = own || pics.get(`fb:w::${code}`) || lastPrev;
     const prevK = stand;
-    if (tab !== 'wardrobe' && tab !== 'persona') {
+    if (tab === 'wardrobe') {
+      // Every wardrobe piece one tap away is drawn ahead too, so trying them on snaps (Marwan 2026-12-07).
+      ahead = Object.keys(WARDROBE).map((k) => k.split(':')).filter(([sl, v]) => options(sl as Slot, f).includes(Number(v)) && f[sl as Slot] !== Number(v))
+        .map(([sl, v]) => normalize({ ...f, [sl]: Number(v) }));
+      queueMicrotask(() => drawAhead(pw, stH - 10));
+    } else if (tab !== 'persona') {
       let opts: number[] = [];
       try { opts = options(tab as Slot, f); } catch { /* a tab without options */ }
-      ahead = opts.filter((v) => v !== f[tab as Slot]).slice(0, 12).map((v) => normalize({ ...f, [tab]: v }));
+      ahead = opts.filter((v) => v !== f[tab as Slot]).slice(0, 16).map((v) => normalize({ ...f, [tab]: v }));
+      queueMicrotask(() => drawAhead(pw, stH - 10));
+    } else {
+      ahead = PERSONAS.filter((p) => p !== persona()).map((p) => [f, SIGN[p]] as [Fig, Pose]);
       queueMicrotask(() => drawAhead(pw, stH - 10));
     }
     const top = colN({ bg: BG, gap: 0, p: [0, 0, 0, 0] },
@@ -266,8 +281,10 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
             if (p === persona()) return;
             // Set at once, everywhere the character acts; said with a chime, a tick and the preview acting it out.
             setPersona(p); try { sessionStorage.setItem('personaShow', p); } catch { /* ignore */ }
+            // No note pop-up (Marwan 2026-12-07: it dimmed the builder and held its scrolling until a tap): the gold
+            // tick, the chime and the preview acting it out say it.
             haptic(12); void import('../../ui/sfx').then((m) => m.sfx.shimmer());
-            toast(`✓ ${rt(`fb.persona.${p}` as RankKey)}`); scr.paint();
+            scr.paint();
           }), label: rt(`fb.persona.${p}` as RankKey) },
           p === mine ? row({ abs: [6, 6, null, null], w: 24, h: 24, r: 12, bg: GOLD, edge: [2, GOLDE], al: 'c', jc: 'c' }, tx('✓', 14, '#ff2a1c00', { wt: 900, ln: 1 })) : null,
           img(k, 72, 76) ?? colN({ w: 72, h: 76 }),
@@ -284,7 +301,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     if (s.figure) kids.push(colN({ self: 'c', p: [10, 0, 0, 0], tap: tp.on(async () => { try { await setFigure(null); close(); done(); } catch (e) { toast((e as Error).message); } }) },
       tx(rt('fb.classic'), 13, MUTED, { wt: 400 })));
     const bB = cssBox('button:primary brand-btn'), bT = cssText('button:primary brand-btn');
-    const dock = row({ gap: 10, p: [8, 16, 12, 16], bg: BG },
+    const dock = row({ gap: 10, p: [8, 16, 12 + safe().b, 16], bg: BG },
       fbChip(tp, rt('fb.random'), surprise, false, diceK),
       colN({ grow: 1, minH: 48, p: [10, 14, 10, 14], r: 16, jc: 'c', al: 'c', ...bB, op: can ? 1 : 0.6, tap: tp.on(() => void wear()), label: wearLabel },
         tx(wearLabel, bT.z ?? 16, bT.c ?? '#ffffffff', { wt: 900, f: bT.f })));

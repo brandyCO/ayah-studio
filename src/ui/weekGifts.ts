@@ -11,12 +11,12 @@ import { claimGift, giftId, giftsOn, giftView, jumuahPiece, lanternsLit, lantern
 import { daysOpened, markRevealed, type Reveal } from '../data/reveal';
 import { firstSyncPending, onSyncStatus, syncNow } from '../cloud/sync';
 import { account } from '../cloud/auth';
-import { whenQuiet } from '../quiet';
+import { whenQuiet, whenStill } from '../quiet';
 import { fe } from '../i18n/front';
 import { locale } from '../i18n';
 import { rt } from '../i18n/ranks';
 import { chestArt, chestTier } from './chest';
-import { h, haptic, toast } from './dom';
+import { h, haptic, toast, toastShowing } from './dom';
 import { freezeArt } from './flat';
 import { icon } from './icons';
 import { popIn, reduced, rise, squash, stagger } from './juice';
@@ -297,34 +297,51 @@ const dayKey = () => new Date().toDateString();
 const popped = () => { try { return localStorage.getItem('weekGiftPopped') === dayKey(); } catch { return false; } };
 function markPopped() { try { localStorage.setItem('weekGiftPopped', dayKey()); } catch { /* private mode */ } }
 let shownDay = '';
-let waiting = false;
+let waiting = false, waitingAt = 0;
 const nativeOpen = () => import('../native/screens/weekGifts').then((m) => m.weekGiftsShowing()).catch(() => false);
-export function maybeWeekGifts(tries = 4) {
+export function maybeWeekGifts() {
   // Only once signed in (owner 2026-12-01): a guest finishes onboarding and the tour first, then signs in. Never while
   // the guided tour after onboarding is still owed (owner 2026-12-02: onboarding first, then the guide, then popups,
   // which gives the phone that time to download; guide.ts asks again when it ends).
   if (waiting || !account() || guideOwed()) return;
   const day = new Date().toDateString();
   if (shownDay === day || popped()) return;
-  waiting = true;
+  waiting = true; waitingAt = performance.now();
   void afterSync().then(async (synced) => {
     if (!synced) { waiting = false; return; }
     if (account() && !(await import('../together/weekGiftAccount').then((m) => m.pullAccountGifts()))) { waiting = false; return; }
     waiting = false;
     if (guideOwed() || !giftsOn(daysOpened(), firstSyncPending()) || !giftView().ready || shownDay === day || popped()) return;
-    const busy = document.hidden || /^#\/(reel|kids|t\/)/.test(location.hash) || document.querySelector('dialog[open], .cel, .ul, .gd, body[data-popup]');
-    if (busy) { if (tries > 0) setTimeout(() => maybeWeekGifts(tries - 1), 4000); return; }
     shownDay = day;
     // Its pictures are drawn ahead, one at a time in the wait below, so the pop-up opens with nothing left to draw
     // (Marwan 2026-12-07: it still lagged a little; drawn on opening they took the page while it faded in).
     if (hasPlugin('NativeUi')) setTimeout(() => whenQuiet(() => { void import('../native/screens/weekGifts').then((m) => m.warmWeekGifts()); }, 800, 4000), Math.max(0, 5000 - performance.now()));
     // Never while the app is still starting (Marwan 2026-12-02: "immediately after I opened the app … laggy popup"):
-    // not before 9 s after the page loaded, so the first page, its neighbours and the start-up work are done; then at a
-    // quiet moment (no sheet, moment or touch in the last 1.5 s; src/quiet.ts), at most 8 s later.
-    setTimeout(() => whenQuiet(async () => {
-      const free = !document.querySelector('dialog[open], .cel, .ul, .gd, body[data-popup]') && !document.hidden && !(hasPlugin('NativeUi') && await nativeOpen());
-      if (free && giftView().ready && !popped()) openWeekGifts(); else if (!popped()) shownDay = '';
-    }, 1500, 8000), Math.max(0, 9000 - performance.now()));
+    // not before 9 s after the page loaded, so the first page, its neighbours and the start-up work are done.
+    setTimeout(offer, Math.max(0, 9000 - performance.now()));
   });
+}
+
+const BUSY = 'dialog[open], .cel, .ul, .gd, .rw, body[data-popup]';
+const busyRoute = () => /^#\/(reel|kids|t\/)/.test(location.hash);
+/** Opens today's calendar at the first still moment (src/quiet.ts whenStill: the screen left alone 3.5 s, never over a
+ *  page being turned, a sheet, a moment or a toast). Until then it keeps trying while the app is on screen (QA gate
+ *  2026-12-07: given up after one wait, it never came while the Ramadan teaser was open); hidden, the return offers it. */
+function offer() {
+  void whenStill().then(async (still) => {
+    const day = new Date().toDateString();
+    if (shownDay !== day || popped() || !giftView().ready || document.hidden) { if (!popped()) shownDay = ''; return; }
+    const free = still && !busyRoute() && !toastShowing() && !document.querySelector(BUSY) && !(hasPlugin('NativeUi') && await nativeOpen());
+    if (free && !popped()) { openWeekGifts(); return; }
+    setTimeout(offer, busyRoute() ? 15_000 : 4000);
+  });
+}
+
+/** True while today's calendar is on its way (being decided, or waiting for a still moment): other app-open pop-ups,
+ *  the Ramadan teaser first, wait behind it (Marwan 2026-12-02: onboarding, then the guide, then the gift pop-ups). */
+export function weekGiftsPending(): boolean {
+  if (!account() || popped()) return false;
+  // A sync or account read that never answers holds nothing behind it for long.
+  return (waiting && performance.now() - waitingAt < 90_000) || shownDay === new Date().toDateString();
 }
 

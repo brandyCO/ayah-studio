@@ -21,12 +21,18 @@ let cur: HTMLElement | null = null;
 
 /** The bar on the screen being shown (not a kept or warmed tab screen), when it is laid out. */
 function visibleBar(): HTMLElement | null {
+  let ghost: HTMLElement | null = null;
   for (const n of document.querySelectorAll<HTMLElement>('nav.tabbar')) {
-    if (n.closest('.screen-kept, .screen-warm')) continue;
-    if (!n.getClientRects().length || getComputedStyle(n).display === 'none') continue;
+    // A screen kept, warmed or still being built (hidden) is not the one in use; the last screen shown as a ghost while
+    // the next one builds is, until that one is there.
+    if (n.closest('.screen-kept, .screen-warm, .screen-building')) continue;
+    if (!n.getClientRects().length) continue;
+    const cs = getComputedStyle(n);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    if (n.closest('.screen-ghost')) { ghost ??= n; continue; }
     return n;
   }
-  return null;
+  return ghost;
 }
 
 /** Whether the mushaf's bar is put away (tabs.ts / styles.css `.tabbar.auto`). */
@@ -42,6 +48,8 @@ function clear(n: HTMLElement) {
   // at first: a bar put away under it would otherwise stay the phone's, and could come up over the dialog.
   if (document.querySelector('dialog:modal') || document.documentElement.classList.contains('kit-full')) return false;
   if (hiddenNow(n)) return true;
+  // A ghost takes no hits (pointer-events: none): what lies over it is looked for once the screen itself is there.
+  if (n.closest('.screen-ghost')) return true;
   // Tested where the bar is now; a point still below the screen (the bar sliding in) is nothing to cover.
   for (const b of n.querySelectorAll<HTMLElement>('.tab-btn')) {
     const r = b.getBoundingClientRect(), y = r.top + r.height * 0.7;
@@ -189,6 +197,9 @@ export function tabRect(id: string): { x: number; y: number; w: number; h: numbe
 
 /** Starts the native bar where the phone can draw it (stage.ts `stageOn()`). */
 /** Paints again (the bench's check of the cost). */
+/** Looks now, not a frame later: the reader brings the tab bar up on the very beat its title bar starts sliding in (on a
+ *  busy phone the frame and the task after it came long after the title bar, QA at 6x 2026-12-07). */
+export function shellBarNow() { if (mo) void sync(); }
 export function repaintShellBar() { made.clear(); sig = ''; queue(); }
 
 export function startShellBar() {

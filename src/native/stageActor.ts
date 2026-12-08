@@ -3,13 +3,13 @@
 // phone draws the character over it, from parts drawn once by the picture worker (stageBuild.ts), and moves it with
 // its own copy of the bendy springs (StageBendy.java / StageBendy.swift). What each move asks of the body is worked out
 // here by bendyStage.ts itself and handed over once as numbers, so the phone never needs its own copy of the gestures.
-import { bendyData, parse, type Xp } from '../ui/figure';
+import { bendyData, isMyCode, parse, type Xp } from '../ui/figure';
 import { ENERGY, SIGNATURE, acted } from '../ui/rig';
 import type { Gesture } from '../ui/feelings';
 import { BendyStage, FEELS, type BendyInfo, type Cmd } from '../ui/bendyStage';
 import type { Want } from '../ui/bendy';
 import { myFigureCode, sparkle, type Actor } from '../ui/actor';
-import { persona, REST_FACE, type Persona } from '../data/persona';
+import { keepHabit, persona, restFace, type Persona } from '../data/persona';
 import { reduced } from '../ui/juice';
 import { h } from '../ui/dom';
 import type { Pose } from '../ui/folkDraw';
@@ -104,7 +104,9 @@ export interface StageActor extends Actor {
   see(on: boolean): void;
   /** Stands at a place the phone gave (a native screen's slot, CSS px of its scrolling body; `doc`: moved with that
    *  scroll), not where its element is. Shown there at once, moved there after. */
-  place(r: Rect, ms?: number): void;
+  /** Stands at `r` (CSS px of the page, scroll included); `win`: of the window, whatever scrolls under it (a moment's
+   *  character: the page's scroll is not the kit screen's, Marwan 2026-12-08). */
+  place(r: Rect, ms?: number, win?: boolean): void;
   /** Resolved once its first pictures are with the phone. */
   readonly ready: Promise<void>;
   readonly native: true;
@@ -120,10 +122,11 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   const id = stageId();
   const ph = h('span', { class: 'fg-ph' });
   const el = h('span', { class: `fg-actor fg-native ${cls}`, 'aria-hidden': 'true' }, ph);
-  const mine = code === myFigureCode();
+  // Yours in any pose, holding anything (the path's day look, the room's seat): its personality is yours too.
+  const mine = isMyCode(code);
   const who: Persona = mine ? persona() : 'calm';
   // At rest the user's own character wears its personality's face (the rest pieces are drawn with it).
-  const rest = mine ? REST_FACE[who] : '';
+  const rest = mine ? restFace() : '';
   const bold = BOLD.test(cls);
   const info = bendyData(f) as BendyInfo;
   const R = info.rig;
@@ -195,9 +198,21 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     if (!xp) { call('act', { id, a: 'face', key: '' }); return; }
     void hasSize.then(() => faceReady(xp)).then(() => call('act', { id, a: 'face', key: xp, ms }));
   };
+  let lastAct = 0;
   const cmd = (c: Cmd) => {
     if (reduced() || gone) return;
+    lastAct = performance.now();
     void ready({ e: ENERGY[who], ...c }).then((key) => { if (key && !gone) call('act', { id, a: 'play', key }); });
+  };
+  // The personality kept: now and then your character does its own move again (not in the builder, a big moment, a
+  // recitation, or right after something else it did).
+  let stopHabit = () => {};
+  const habit = () => {
+    stopHabit();
+    if (!mine || bold || cls.includes('fb-')) return;
+    stopHabit = keepHabit(() => cmd({ g: SIGNATURE[who] }),
+      () => shown && performance.now() - lastAct > 5000 && !document.documentElement.classList.contains('reciting'),
+      () => !gone && (!!fixed || el.isConnected || !placedOnce));
   };
   const feel = (g: Gesture) => cmd({ g: mine ? acted(g, who) : g });
 
@@ -218,6 +233,7 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       const r = at();
       call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms, clip: clipNow, doc: docNow, vclip: viewNow });
       shown = true;
+      habit();
       // A personality just picked in the builder: the first of your characters shown after it plays that
       // personality's own move once, so the choice is seen to stick (Marwan 2026-12-05, "it doesn't stay").
       if (mine) { let p: string | null = null; try { p = sessionStorage.getItem('personaShow'); } catch { /* ignore */ }
@@ -226,14 +242,15 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       window.clearTimeout(follow);
       follow = window.setTimeout(() => api.follow(), delay + ms + 80);
     },
-    place(r, ms = 0) {
-      fixed = { ...r }; docNow = true;
-      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: true, ms, vclip: viewNow }); else api.show();
+    place(r, ms = 0, win = false) {
+      fixed = { ...r }; docNow = !win;
+      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: docNow, ms, vclip: viewNow }); else api.show();
     },
-    follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: true, vclip: viewNow }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
+    follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: docNow, vclip: viewNow }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
     hide(dx = 0, ms = 0) {
       if (gone) return;
       gone = true;
+      stopHabit();
       window.clearTimeout(follow);
       call('hide', { id, dx, ms });
     },

@@ -6,6 +6,7 @@
 import { isNative } from './native';
 import { kidsOn } from './data/kids';
 import { lastRead, pathMode } from './ui/prefs';
+import { t } from './i18n';
 
 const READ = /^#\/s\/\d{1,3}(\/\d{1,3})?$/;
 const ROOTS = ['#/goals', '#/learn', '#/ranks', '#/me'];
@@ -31,8 +32,36 @@ function overStale() {
 
 /** Reward moments the phone is playing (chests, streak, level up, gifts: src/native/moment.ts), which push no history
  *  entry: back waits until they are over instead of leaving the screen under them. */
-let moments = 0;
+let moments = 0, lastBack = 0;
 addEventListener('kit-moment', (e) => { moments = Number((e as CustomEvent).detail) || 0; });
+
+/** Where each screen opened inside the app came from (a tab, the reader or another such screen), so back returns there
+ *  whatever the history holds (QA 8 Dec: back from a hadith opened on Goals landed on Read; in Arabic the app left). */
+const FROM = 'backFrom';
+const fromMap = (): Record<string, string> => { try { return JSON.parse(sessionStorage.getItem(FROM) ?? '{}') ?? {}; } catch { return {}; } };
+const top = (h: string) => ROOTS.includes(h) || READ.test(h) || h === '' || h === '#' || h === '#/kids';
+addEventListener('hashchange', (e) => {
+  const to = location.hash;
+  if (top(to)) return;
+  let at = '';
+  try { at = new URL(e.oldURL).hash; } catch { return; }
+  if (!at || at === to) return;
+  const m = fromMap();
+  // Going back up to a screen this one came from keeps that screen's own way back (no loop between two pages).
+  for (let h: string | undefined = at, i = 0; h && i < 8; h = m[h], i++) if (h === to) return;
+  m[to] = at;
+  const keys = Object.keys(m);
+  if (keys.length > 40) delete m[keys[0]];
+  try { sessionStorage.setItem(FROM, JSON.stringify(m)); } catch { /* ignore */ }
+});
+/** The screen back leads to from `h` (a screen opened inside the app), if it is known. */
+export function backTarget(h = location.hash): string | null {
+  return top(h) ? null : fromMap()[h] ?? null;
+}
+
+/** The screen a button opened the reader from (src/ui/tabs.ts goMushaf), kept while the reader stays open. */
+const readFrom = () => { try { return sessionStorage.getItem('readFrom'); } catch { return null; } };
+addEventListener('hashchange', () => { if (!READ.test(location.hash)) try { sessionStorage.removeItem('readFrom'); } catch { /* ignore */ } });
 
 async function init() {
   if (!isNative()) return;
@@ -41,7 +70,21 @@ async function init() {
     if (moments > 0) return;
     const h = location.hash;
     if (modal(history.state)) { history.back(); return; }
-    if (isHome(h)) { void App.minimizeApp(); return; }
+    // A reader opened by a button on another screen goes back there, whatever the history holds (QA 8 Dec: Goals' Read a
+    // page, then back, left the app).
+    const rf = READ.test(h) ? readFrom() : null;
+    if (rf) { if (canGoBack) { overStale(); history.back(); } else location.replace(rf); return; }
+    // Like TikTok (Marwan 8 Dec): one back never leaves the app. On the home tab the first back says "press back again",
+    // and only a second back right after it (or right after a back that brought you home) puts the app away.
+    if (isHome(h)) {
+      if (Date.now() - lastBack < 2500) { lastBack = 0; void App.minimizeApp(); return; }
+      lastBack = Date.now();
+      void import('./ui/dom').then((m) => m.toast(t('common.backExit'))).catch(() => {});
+      return;
+    }
+    lastBack = Date.now();
+    const to = backTarget(h);
+    if (to) { overStale(); location.replace(to); return; }
     const root = ROOTS.includes(h) || h === '#/kids' || READ.test(h) ? null : ROOTS.find((r) => h.startsWith(`${r}/`));
     if (root === null) { location.replace(home()); return; }
     if (canGoBack) { overStale(); history.back(); return; }

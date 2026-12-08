@@ -341,7 +341,9 @@ type Laid = { laid: Record<string, [number, number, number, number]>; h: number 
 interface Plugin {
   font(o: { name: string; data: string }): Promise<void>;
   art(o: { key: string; png: string; w: number; h: number }): Promise<void>;
-  appearance?(o: { mode?: string }): Promise<{ mode: string }>;
+  /** Pictures let go of (memory only; an app from before it has none). */
+  drop?(o: { keys: string[] }): Promise<void>;
+  appearance?(o: { mode?: string; hash?: string }): Promise<{ mode: string }>;
   /** The pictures the phone kept from earlier runs (same build, language and pixel ratio: `tag`), loaded back; their keys. */
   kept?(o: { tag: string }): Promise<{ keys: string[] }>;
   show(o: Surface & { dpr: number; rtl: boolean }): Promise<Laid>;
@@ -380,7 +382,9 @@ export const kitSeen = { on: (() => { try { return localStorage.getItem('appChec
 function seen(o: { sid: string; x?: number; y?: number }, how: 'show' | 'update' | 'move' | 'hide') {
   const was = kitSeen.trees.get(o.sid);
   if (how === 'hide') { if (was) was.off = true; return; }
-  const far = (o.x != null && Math.abs(o.x) >= innerWidth * 1.5) || (o.y != null && o.y >= innerHeight);
+  // out of sight: past the bottom, or (a bar put away above the top) wholly above it
+  const hh = Number((o as { h?: number }).h ?? was?.o.h ?? 0);
+  const far = (o.x != null && Math.abs(o.x) >= innerWidth * 1.5) || (o.y != null && (o.y >= innerHeight || (o.y < 0 && o.y + hh <= 0)));
   if (how === 'move') { if (was && (o.x != null || o.y != null)) { was.off = far; was.at = performance.now(); } return; }
   kitSeen.trees.set(o.sid, { o: how === 'update' && was ? { ...was.o, ...o } : { ...o }, at: performance.now(), off: far });
 }
@@ -446,6 +450,17 @@ export function loadKept(): Promise<void> {
   return keptP;
 }
 let fontP: Promise<void> | null = null;
+const fontWait = new Map<string, { p: Promise<void>; ok: () => void }>();
+const fontOf = (name: string) => {
+  let w = fontWait.get(name);
+  if (!w) { let ok = () => {}; const p = new Promise<void>((r) => { ok = r; }); w = { p, ok }; fontWait.set(name, w); }
+  return w;
+};
+/** Only the named fonts of uiFont() (they go over first: a bar needs Nunito, not the Quran faces), or uiFont()'s failure. */
+export function uiFontFor(names: string[]): Promise<void> {
+  const all = uiFont();
+  return Promise.race([Promise.all(names.map((n) => fontOf(n).p)).then(() => {}), all]);
+}
 /** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Noto Sans Arabic for Arabic
  *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), Amiri Quran for dhikr (`f: 'a'`, the web's .tb-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
@@ -457,6 +472,7 @@ export function uiFont(): Promise<void> {
       ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2'], ['AmiriQuran', 'fonts/AmiriQuran.woff2']]) {
       const ttf = await woff2ToTtf(await (await fetch(url)).arrayBuffer());
       await Ui.font({ name, data: b64(new Uint8Array(ttf)) });
+      fontOf(name).ok();
     }
   })().catch((e) => { fontP = null; throw e; });
 }
@@ -514,6 +530,13 @@ export async function sendArt(key: string, png: string, w: number, h: number): P
   return key;
 }
 export const forgetArt = () => sent.clear();
+/** Pictures no longer wanted let go of on the phone (they are drawn again if asked for later). */
+export function dropArt(keys: string[]) {
+  const p = ui() as Plugin;
+  if (!keys.length || !p.drop) return;
+  for (const k of keys) sent.delete(k);
+  void p.drop({ keys }).catch(() => {});
+}
 /** Art already on the phone under this key. */
 export const hasArt = (key: string) => sent.has(key);
 /** A picture already made as PNG (base64) sent as art under `key` (the living pictures' parts). */

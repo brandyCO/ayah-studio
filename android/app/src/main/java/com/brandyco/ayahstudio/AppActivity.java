@@ -42,6 +42,18 @@ public class AppActivity extends BridgeActivity {
         androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode("dark".equals(m) ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
             : "light".equals(m) ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO : androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
     }
+    static boolean isNight(android.content.res.Resources r) {
+        return (r.getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+    /** Settings → Appearance turned the app day / night: the activity (and with it the web view, whose
+     *  prefers-color-scheme comes from the theme it was made with) is made again in place; the page comes back on `hash`
+     *  (DailyPlugin.takeLaunchHash), the window in the new colour meanwhile. A recreate skips the opening. */
+    void restartForAppearance(String hash, boolean night) {
+        if (isFinishing()) return;
+        if (hash != null && hash.startsWith("#/")) synchronized (AppActivity.class) { pendingHash = hash; }
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(night ? 0xff07130f : 0xffffffff));
+        recreate();
+    }
     static final String EXTRA_HASH = "ayahstudio.hash";
     private static String pendingHash = null;
     /** The opening (owner 2026-11-14: "make a motion animation that's premium"; every web-drawn opening lagged,
@@ -89,12 +101,15 @@ public class AppActivity extends BridgeActivity {
     private static synchronized void keepHash(Intent intent) {
         String h = intent == null ? null : intent.getStringExtra(EXTRA_HASH);
         if (h != null && h.startsWith("#/")) pendingHash = h;
+        // Taken once: a recreate (appearance, a renderer gone) hands the same intent back and must not go there again.
+        if (h != null) intent.removeExtra(EXTRA_HASH);
     }
 
     /** Native mushaf page turning (MushafPlugin / MushafView) sees each touch before the page does: once it takes a
      *  sideways swipe over, the page gets a cancel and nothing more of that finger. */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        MomentPlugin.touched(ev); // automatic moments wait for a still screen (src/quiet.ts)
         if (MushafPlugin.touch(ev, () -> {
             MotionEvent c = MotionEvent.obtain(ev);
             c.setAction(MotionEvent.ACTION_CANCEL);
@@ -104,10 +119,18 @@ public class AppActivity extends BridgeActivity {
         return super.dispatchTouchEvent(ev);
     }
 
+    /** The app's night mode is set before AppCompat wraps the base context, so the activity, its theme and the web view
+     *  start in it. Set in onCreate it came after that wrapping: the web view still reported prefers-color-scheme light
+     *  and a new install drew every screen light on a phone in light mode (QA gate 2026-12-07, Android 13). */
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        applyAppearance(base);
+        super.attachBaseContext(base);
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         ExitsPlugin.catchCrashes(this);
-        applyAppearance(this);
         registerPlugin(MediaScanPlugin.class);
         registerPlugin(DailyPlugin.class);
         registerPlugin(ExportServicePlugin.class);
@@ -188,6 +211,9 @@ public class AppActivity extends BridgeActivity {
             v.remove(); // the layer, same colour, is already on top: no flash
         });
         super.onCreate(savedInstanceState);
+        // Made again (appearance, a renderer gone): no opening, so the window takes its day / night colour at once
+        // instead of the splash violet until the first screen.
+        if (savedInstanceState != null) plainBackground();
         // No stretch past the end of a page: Android 12+ stretched the whole web view, the tab bar with it.
         try { getBridge().getWebView().setOverScrollMode(android.view.View.OVER_SCROLL_NEVER); } catch (Exception ignored) { }
         survivePageCrash();
@@ -251,8 +277,7 @@ public class AppActivity extends BridgeActivity {
 
     /** The theme keeps the window in the splash colour while starting; afterwards the usual day / night colour. */
     private void plainBackground() {
-        boolean night = (getResources().getConfiguration().uiMode
-            & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        boolean night = isNight(getResources());
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(night ? 0xff07130f : 0xffffffff));
     }
 
@@ -354,7 +379,10 @@ public class AppActivity extends BridgeActivity {
     @Override
     public void onStop() {
         super.onStop();
-        AppIcons.apply(this); // the icon of the chosen theme colours (AppIcons)
+        // The icon of the chosen theme colours (AppIcons), only when the app is really left: switched while the activity
+        // is made again (appearance, a renderer gone), turning off the launcher entry the task came from took the app
+        // off the screen (QA gate 2026-12-07: the day / night switch sent it to the home screen after a theme change).
+        if (!isChangingConfigurations()) AppIcons.apply(this);
         FontDownloadWorker.start(this); // the rest of the mushaf carries on downloading with the app left or closed
     }
 

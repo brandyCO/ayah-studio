@@ -14,12 +14,14 @@
 //   #/ramadan          today's Ramadan portion (from a reminder)
 //   #/season           the Ramadan season: countdown and what unlocks (before), its home (during), the recap (Eid)
 //   #/kids[/N]         the Kids space (docs/kids.md): while it is on, every other address leads here
+import './polyfills'; // first: before any other module runs
 import { busyNow, whenQuiet } from './quiet';
 import './styles.css';
 import { closeSheetsOnRoute } from './ui/backCloses';
 import { h, skeleton, studioShell, sweepListeners } from './ui/dom';
 import { playOpening } from './ui/opening';
 import { showMushaf } from './ui/mushaf';
+import { tabBar } from './ui/tabs';
 import { lastRead, pathMode, readerMode, setLastRead } from './ui/prefs';
 import { showReader } from './ui/reader';
 import { initAuth } from './cloud/auth';
@@ -155,15 +157,26 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
 };
 // The tab each native screen belongs to. The page keeps a (see-through) tab bar on it: the phone draws its own bar from
 // that one (src/native/shellBar.ts), so a screen without it had no bar at all (Marwan 2026-12-02: "the main nav disappeared").
-const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { hadith: 'me', season: 'me', goals: 'goals', me: 'me', news: 'ranks', notifications: 'me', ranks: 'ranks' };
+const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { season: 'me', goals: 'goals', me: 'me', ranks: 'ranks' };
+// Full pages opened over a tab (News, Mail, a hadith and My hadiths, the room, the wardrobe): no tab bar on them, and the
+// player and the reader's bars step aside while they show, as under the rival page and the shop (QA 8 Dec: the bars
+// showed over them with a recitation playing). Back returns to the screen they were opened from (backButton.ts).
+const FULL = new Set(['news', 'notifications', 'hadith', 'me:room', 'me:wardrobe']);
+const fullHash = (h: string) => { const [, v, a] = h.split('/'); return FULL.has(v) || (v === 'me' && FULL.has(`me:${a}`)); };
+const frameTab = (k: string) => (FULL.has(k) ? undefined : FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined));
 const builder = (k: string) => {
   const b = KIT() ? BUILDERS[k] : undefined;
-  const tab = FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined);
-  if (!b || !tab) return b;
-  return () => b().then((m) => ({ ...m, mount: (root: HTMLElement, at?: string) => {
+  const tab = frameTab(k), full = FULL.has(k);
+  if (!b || (!tab && !full)) return b;
+  return () => Promise.all([b(), full ? import('./native/screens/base') : null]).then(([m, base]) => ({ ...m, mount: (root: HTMLElement, at?: string) => {
+    const over = base?.pageOver(); // before the page's own surface, which then paints as usual
     const stop = m.mount(root, at);
-    if (!root.querySelector(':scope > nav.tabbar')) void import('./ui/tabs').then((t) => { if (!root.querySelector(':scope > nav.tabbar')) root.append(t.tabBar(tab)); });
-    return stop;
+    if (tab && !root.querySelector(':scope > nav.tabbar')) void import('./ui/tabs').then((t) => { if (!root.querySelector(':scope > nav.tabbar')) root.append(t.tabBar(tab)); });
+    return () => {
+      stop();
+      // On to another full page: the bars stay away until it is up (no slide in and out between the two).
+      if (over) { if (fullHash(location.hash)) setTimeout(over, 1500); else over(); }
+    };
   } }));
 };
 // Full-screen dialogs (tasbih, adhkar, onboarding, first screen) drawn by the phone's own kit.
@@ -259,6 +272,12 @@ async function route() {
     screen.classList.add('screen-building');
     replaceScreens(ghost.el, screen);
   } else replaceScreens(screen);
+  // A phone-drawn tab screen has its frame (the bar the phone draws its own from) in the first frame, before its code
+  // has loaded: after a restart that took seconds and the phone's bar went away meanwhile (QA 2026-12-07).
+  const fk = !KIT() ? '' : view === 'me' && (a === 'goals' || a === 'challenges') ? 'goals' : view === 'me' ? (!a ? 'me' : !b ? `me:${a}` : '')
+    : view === 'ranks' ? (a ? '' : 'ranks') : ['goals', 'news', 'notifications', 'hadith', 'season'].includes(view) ? view : '';
+  const ft = fk && BUILDERS[fk] ? frameTab(fk) : undefined;
+  if (ft && !screen.querySelector(':scope > nav.tabbar')) screen.append(tabBar(ft));
   if (tabKey) shownTab = tabKey;
   const unGhost = () => {
     if (id !== routeId) return;
