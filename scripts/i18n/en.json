@@ -2148,6 +2148,8 @@
   "fb.email": "Your email, if you would like a reply (optional)",
   "fb.badMail": "That email address does not look right.",
   "fb.with": "Sent with the app version, your phone or browser and the screen you were on. Nothing else.",
+  "fb.with2": "Sent with the app version, your phone or browser, the screen you were on and the app's last messages, so we can fix it. Nothing else.",
+  "fb.shake": "Shake the phone to report a problem",
   "fb.send": "Send",
   "fb.sending": "Sending…",
   "fb.thanks": "Thank you! Your feedback reached us.",

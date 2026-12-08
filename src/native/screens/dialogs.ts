@@ -140,12 +140,18 @@ export function openAccountNative() {
 
 // ---------- send feedback ----------
 
-export function openFeedbackNative(from = location.hash) {
+export function openFeedbackNative(from = location.hash, opts: import('../../ui/feedback').FeedbackOpts = {}) {
   haptic(6);
-  void import('../../ui/feedback').then((fb) => {
-    let kind: import('../../ui/feedback').Kind | null = null;
+  void import('../../ui/feedback').then(async (fb) => {
+    let kind: import('../../ui/feedback').Kind | null = opts.kind ?? null;
     let words = '', mail = '', first = true, sending = false;
-    let shot: import('../../ui/feedback').Shot | null = null, shotK = '', shotW = 0, shotH = 0;
+    let shot: import('../../ui/feedback').Shot | null = opts.shot ?? null, shotK = '', shotW = 0, shotH = 0;
+    if (shot) {
+      // A picture of the screen taken when the phone was shaken (src/ui/shakeReport.ts).
+      const k = 132 / Math.max(opts.shotW ?? 1, opts.shotH ?? 1);
+      shotW = Math.round((opts.shotW ?? 1) * k); shotH = Math.round((opts.shotH ?? 1) * k);
+      try { shotK = await sendArt(`fb-shot:${Date.now()}`, fb.toB64(shot.data), shotW, shotH); } catch { /* the picture still goes with the report */ }
+    }
     const pickShot = async () => {
       try {
         const { Ui } = await import('../nativeUi');
@@ -192,7 +198,7 @@ export function openFeedbackNative(from = location.hash) {
         colN({ gap: 4 }, box(L, 'f:fb', 150), tx(`${words.length} / ${fb.MAX}`, 11.5, L.muted, { ta: 'e' })),
         shotRow,
         box(L, 'f:mail', 48),
-        tx(fe('fb.with'), 12, L.muted),
+        tx(fe('fb.with2'), 12, L.muted),
         bigBtn(L, sending ? fe('fb.sending') : fe('fb.send'), tp.on(() => void send(close)), { off: !ready }));
       const focus = first;
       first = false;
