@@ -28,7 +28,7 @@ export function themeChooser(quiet = false): HTMLElement[] {
   grid.append(...tiles);
   return [
     h('div', { class: 'theme-preview' },
-      h('span', { class: 'brand-name theme-brand' }, 'ayamo'),
+      h('span', { class: 'brand-name theme-brand' }, 'monaya'),
       h('button', { class: 'primary brand-btn', tabindex: '-1', 'aria-hidden': 'true' }, t('theme.sample')),
       h('div', { class: 'export-bar theme-bar', 'aria-hidden': 'true' }, h('div', {}))),
     grid,

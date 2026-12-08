@@ -138,7 +138,7 @@ public class NativeUiPlugin extends Plugin {
             try {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm == null) { call.reject("no clipboard"); return; }
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("Ayamo", text));
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Monaya", text));
                 call.resolve();
             } catch (Exception e) { call.reject(String.valueOf(e)); }
         });
