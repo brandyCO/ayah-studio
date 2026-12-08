@@ -186,7 +186,8 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const split = !!answer && kids.length > 0;
   if (answer && !split) { kids.push(answer); answer = null; }
   const body = colN({ p: [12, 16, (split ? 24 : 200) + sf.b, 16], gap: 14, k: `c${r.at}` }, ...kids);
-  const ansArea = answer ? colN({ p: [12, 16, 4, 16], bg: th.bg, k: 'ansA' }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }),
+  const ansArea = answer ? colN({ p: [12, 16, 76, 16], bg: th.bg, k: 'ansA' }, // 76: room the green / red sheet rises into, so the picked answer stays in sight (QA run 89)
+    colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }),
     // long answers scroll inside their own part (at most ~42 % of the screen), never pushing the text or CHECK away
     colN({ vs: Math.round(innerHeight * 0.42), id: `ans:${r.at}` }, answer)) : null;
   let dock: N;
@@ -250,7 +251,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
     // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays, unseen, under it)
-    if (ansArea) dock = colN({ k: 'split' }, ansArea, foot({ op: 0, tap: undefined }), { ...dock, abs: [null, 0, 0, 0] });
+    if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot({ op: 0, tap: undefined })), { ...dock, abs: [null, 0, 0, 0] });
   } else {
     dock = foot();
     if (ansArea) dock = colN({ k: 'split' }, ansArea, dock);
