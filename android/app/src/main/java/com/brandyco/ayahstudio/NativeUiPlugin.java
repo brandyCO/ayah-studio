@@ -27,6 +27,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ScrollView;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -129,6 +130,20 @@ public class NativeUiPlugin extends Plugin {
     }
 
     /** Pictures no longer wanted let go of (the room's try-on pictures once the decorate sheet closes): memory only. */
+    /** Text onto the clipboard: a tap on a kit screen is not a tap on the page, so the page's clipboard refuses it (QA 8 Dec:
+     *  the hadith page's Copy did nothing). */
+    @PluginMethod public void clip(PluginCall call) {
+        final String text = call.getString("text", "");
+        getActivity().runOnUiThread(() -> {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm == null) { call.reject("no clipboard"); return; }
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Monaya", text));
+                call.resolve();
+            } catch (Exception e) { call.reject(String.valueOf(e)); }
+        });
+    }
+
     @PluginMethod public void drop(PluginCall call) {
         JSONArray ks = call.getArray("keys");
         if (ks != null) for (int i = 0; i < ks.length(); i++) { String k = ks.optString(i, null); if (k != null) arts.remove(k); }
@@ -205,11 +220,19 @@ public class NativeUiPlugin extends Plugin {
     private void refresh() { main.post(() -> { for (Surf s : surfs.values()) for (View v : new View[] { s.body, s.top, s.dock }) if (v != null) v.invalidate(); }); }
 
     private NativeUi.KitView kit(String sid) {
-        return new NativeUi.KitView(getContext(), dpr, rtl, (a, hold) -> {
+        NativeUi.KitView v = new NativeUi.KitView(getContext(), dpr, rtl, (a, hold) -> {
             JSObject e = new JSObject(); e.put("sid", sid); e.put("a", a); e.put("tap", a);
             Surf s = surfs.get(sid); e.put("y", s != null && s.sv != null ? s.sv.getScrollY() / dpr : 0);
             notifyListeners(hold ? "hold" : "tap", e);
         });
+        // a stroke written on a pad (`tr`): its points, 0–1 across and down the pad, x then y
+        v.onTrace((id, pts) -> {
+            JSObject e = new JSObject(); e.put("sid", sid); e.put("tr", id);
+            JSArray a = new JSArray(); for (float f : pts) a.put(Math.round(f * 1000) / 1000.0);
+            e.put("pts", a);
+            notifyListeners("trace", e);
+        });
+        return v;
     }
 
     private static NativeUi.N tree(JSObject o, String k) {
@@ -353,8 +376,11 @@ public class NativeUiPlugin extends Plugin {
                     // mushaf; a bar or a card on top of everything.
                     // A sheet that scrolls a box of its own (doc false) stays a layer on top, over its dimmed backdrop.
                     if (scrolls && s.doc) { /* over the page and over the screens shown before it (a dialog over its screen), under the stage */
+                        // Right above the last screen shown (as the iPhone does), not after the first run of them: a view
+                        // between two screens put a page under the screen it opened over, and the stage followed that
+                        // screen's scroll (QA 8 Dec: the rival page's circles empty when opened from a scrolled Goals).
                         int at = parent.indexOfChild(wv) + 1;
-                        while (at < parent.getChildCount() && isScrollRoot(parent.getChildAt(at))) at++;
+                        for (int i = parent.getChildCount() - 1; i >= at; i--) if (isScrollRoot(parent.getChildAt(i))) { at = i + 1; break; }
                         parent.addView(s.root, at);
                     } else parent.addView(s.root);
                 }

@@ -16,7 +16,7 @@ final class UiN {
     var t: Character = "b", k: String?, d: Character = "c", gap: CGFloat = 0, p: [CGFloat] = [0, 0, 0, 0]
     var al: Character? = nil, jc: Character = "s", selfAl: Character? = nil
     var w: CGFloat?, h: CGFloat?, pw: CGFloat?, minH: CGFloat = 0, grow: CGFloat = 0, dx: CGFloat = 0
-    var fit = false, wrap = false, hs = false, rtl: Bool?
+    var fit = false, wrap = false, hs = false, hx = false, rtl: Bool?
     /// a column at most this tall whose children scroll inside it (0: none)
     var vs: CGFloat = 0
     var abs: [CGFloat?]?
@@ -28,17 +28,19 @@ final class UiN {
     var ln = 0, ls: CGFloat = 0, img: String?, code: String?
     /// A living picture (src/native/livingKit.ts): its parts as StageLiving reads them, part `i` drawn from art `lvi[i]`.
     var lv: String?, lvi: [String] = []
+    /// a pad written on with a finger (its id): strokes drawn in ink (`c`, `z` thick) and sent back (`trace`)
+    var tr: String?
     // set by layout
     var lines: [CTLine] = [], textRtl = false
 
     func copy() -> UiN {
         let n = UiN()
         n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.selfAl = selfAl; n.w = w; n.h = h; n.pw = pw
-        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.vs = vs; n.rtl = rtl; n.abs = abs
+        n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.hx = hx; n.vs = vs; n.rtl = rtl; n.abs = abs
         n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC
         n.shY = shY; n.shB = shB; n.shC = shC; n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold
         n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta
-        n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi
+        n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.tr = tr
         return n
     }
 
@@ -59,7 +61,7 @@ final class UiN {
         if let p = o["p"] as? [Any] { for i in 0..<min(4, p.count) { n.p[i] = num(p[i]) } }
         n.al = ch(o, "al"); n.jc = ch(o, "jc") ?? "s"; n.selfAl = ch(o, "self")
         n.w = fl(o, "w"); n.h = fl(o, "h"); n.pw = fl(o, "pw"); n.minH = fl(o, "minH") ?? 0; n.grow = fl(o, "grow") ?? 0
-        n.fit = (o["fit"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.hs = (o["hs"] as? Bool) ?? false; n.vs = fl(o, "vs") ?? 0; n.dx = fl(o, "dx") ?? 0
+        n.fit = (o["fit"] as? Bool) ?? false; n.hx = (o["hx"] as? Bool) ?? false; n.wrap = (o["wrap"] as? Bool) ?? false; n.hs = (o["hs"] as? Bool) ?? false; n.vs = fl(o, "vs") ?? 0; n.dx = fl(o, "dx") ?? 0
         n.rtl = o["rtl"] as? Bool
         if let a = o["abs"] as? [Any] { n.abs = (0..<4).map { i -> CGFloat? in i < a.count && !(a[i] is NSNull) ? num(a[i]) : nil } }
         n.bg = col(o["bg"])
@@ -73,6 +75,7 @@ final class UiN {
         if let ed = o["edge"] as? [Any], ed.count >= 2 { n.edgeH = num(ed[0]); n.edgeC = col(ed[1]) }
         if let sh = o["sh"] as? [Any], sh.count >= 3 { n.shY = num(sh[0]); n.shB = num(sh[1]); n.shC = col(sh[2]) }
         n.op = fl(o, "op") ?? 1; n.clip = (o["clip"] as? Bool) ?? false
+        n.tr = o["tr"] as? String
         n.tap = o["tap"] as? String; n.hold = o["hold"] as? String; n.label = o["label"] as? String; n.id = o["id"] as? String; n.anim = o["anim"] as? String
         n.s = o["s"] as? String; n.z = fl(o, "z") ?? 15; n.lh = fl(o, "lh") ?? 0
         if let wt = o["wt"] as? NSNumber { n.wt = wt.intValue }
@@ -223,6 +226,8 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
             cw = max(cw, lw); y += lh + (j < all.count ? g : 0); i = j
         }
         chh = y
+        // A row that fits its content places its lines against its widest line, not the room it was given.
+        if n.fit && n.w == nil && n.pw == nil { let sh: CGFloat = n.jc == "c" ? (inner - cw) / 2 : n.jc == "e" ? inner - cw : 0; if sh != 0 { for b in all { b.x -= sh } } }
         if !n.fit { cw = inner }
         boxes = all
     } else if n.d == "r" {
@@ -241,7 +246,7 @@ func uiLay(_ n: UiN, _ maxW: CGFloat, _ rtlIn: Bool) -> UiBox {
         for s in all { chh = max(chh, s.h); total += s.w }
         total += g * CGFloat(max(0, all.count - 1))
         var x: CGFloat = 0, step = g
-        let free = gs > 0 ? 0 : max(0, inner - total)
+        let free = gs > 0 || (n.fit && n.w == nil && n.pw == nil) ? 0 : max(0, inner - total) // a row that fits its content has no room to spread
         if n.jc == "c" { x = free / 2 } else if n.jc == "e" { x = free } else if n.jc == "b" && all.count > 1 { step = g + free / CGFloat(all.count - 1) }
         for i in 0..<all.count {
             let k = flow[i]
@@ -325,7 +330,7 @@ private func uiPath(_ r: CGRect, _ rad: [CGFloat]) -> CGPath {
 
 /// The layers of one node: `face` holds what sinks when pressed (fill, border, kids).
 final class UiLayers {
-    let node: UiN; let box: UiBox; let root = CALayer(); let face = CALayer(); var shade: CAShapeLayer?; var strip: CALayer?
+    let node: UiN; let box: UiBox; let root = CALayer(); let face = CALayer(); var shade: CAShapeLayer?; var strip: CALayer?; var ink: CAShapeLayer?
     var kids: [UiLayers] = []; var frameIn: CGRect
     init(_ n: UiN, _ b: UiBox, _ fr: CGRect) { node = n; box = b; frameIn = fr }
 }
@@ -336,7 +341,6 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     private var laidW: CGFloat = -1, top: UiLayers?
     private var pressed: UiLayers?, start: CGPoint = .zero, held = false
     private var holdTimer: Timer?
-    private let tick = UIImpactFeedbackGenerator(style: .light)
 
     init(rtl: Bool, on: @escaping (String, Bool) -> Void) {
         self.rtl = rtl; self.on = on
@@ -441,6 +445,11 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                 strip.setAffineTransform(CGAffineTransform(translationX: 0, y: -vsOffOf(n, b)))
             }
             if let ks = b.kids { for (i, k) in n.kids.enumerated() { let c = build(k, ks[i], 0, 0); L.kids.append(c); holder.addSublayer(c.root) } }
+            if n.tr != nil { // the ink over the pad's own drawing
+                let ink = CAShapeLayer(); ink.frame = local; ink.fillColor = nil; ink.strokeColor = n.c; ink.lineWidth = n.z
+                ink.lineCap = .round; ink.lineJoin = .round; L.face.addSublayer(ink); L.ink = ink
+                inkDraw(L)
+            }
         } else if n.t == "x" {
             rl.addSublayer(L.face)
             let hp: CGFloat = n.shC != nil ? n.shB : 0
@@ -590,7 +599,51 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     }
     override func point(inside p: CGPoint, with event: UIEvent?) -> Bool {
         guard let t = top else { return false }
-        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil || vsFind(t, 0, 0, p) != nil
+        return hit(t, 0, 0, p) != nil || hsFind(t, 0, 0, p) != nil || vsFind(t, 0, 0, p) != nil || trFind(t, 0, 0, p) != nil
+    }
+
+    // —— pads written on with a finger (`tr`): the strokes of each pad (by its id, 0–1 of its box) stay drawn until a
+    // tree brings a pad with another id; each finished stroke goes back to the page (`trace`).
+    var onTrace: ((String, [Double]) -> Void)?
+    static var ink: [String: [[CGPoint]]] = [:]
+    private var trL: UiLayers?, trOrigin: CGPoint = .zero, trPts: [CGPoint] = []
+    private func trFind(_ L: UiLayers, _ ox: CGFloat, _ oy: CGFloat, _ p: CGPoint) -> (UiLayers, CGPoint)? {
+        let x = ox + L.frameIn.minX, y = oy + L.frameIn.minY
+        guard p.x >= x, p.y >= y, p.x <= x + L.frameIn.width, p.y <= y + L.frameIn.height else { return nil }
+        if L.node.tr != nil { return (L, CGPoint(x: x, y: y)) }
+        let kx = L.node.hs ? x + hsShift(L.node, L.box) : x, ky = L.node.vs > 0 ? y - vsOffOf(L.node, L.box) : y
+        for k in L.kids.reversed() { if let r = trFind(k, kx, ky, p) { return r } }
+        return nil
+    }
+    private func trAdd(_ p: CGPoint) {
+        guard let L = trL else { return }
+        let w = max(1, L.box.w), h = max(1, L.box.h)
+        let q = CGPoint(x: min(1, max(0, (p.x - trOrigin.x) / w)), y: min(1, max(0, (p.y - trOrigin.y) / h)))
+        if let l = trPts.last, abs(l.x - q.x) * w < 1.5, abs(l.y - q.y) * h < 1.5 { return }
+        trPts.append(q)
+        inkDraw(L, now: trPts)
+    }
+    private func inkDraw(_ L: UiLayers, now: [CGPoint] = []) {
+        guard let id = L.node.tr, let sl = L.ink else { return }
+        let w = L.box.w, h = L.box.h, path = CGMutablePath()
+        for st in (UiKitView.ink[id] ?? []) + [now] {
+            guard let f = st.first else { continue }
+            path.move(to: CGPoint(x: f.x * w, y: f.y * h))
+            if st.count == 1 { path.addLine(to: CGPoint(x: f.x * w + 0.01, y: f.y * h)) }
+            for q in st.dropFirst() { path.addLine(to: CGPoint(x: q.x * w, y: q.y * h)) }
+        }
+        CATransaction.begin(); CATransaction.setDisableActions(true); sl.path = path; CATransaction.commit()
+    }
+    private func trEnd(_ keep: Bool) {
+        guard let L = trL, let id = L.node.tr else { trL = nil; return }
+        let pts = trPts
+        trL = nil; trPts = []
+        if keep && !pts.isEmpty {
+            if UiKitView.ink[id] == nil && UiKitView.ink.count > 8 { UiKitView.ink.removeAll() }
+            UiKitView.ink[id, default: []].append(pts)
+            onTrace?(id, pts.flatMap { [Double(($0.x * 1000).rounded() / 1000), Double(($0.y * 1000).rounded() / 1000)] })
+        }
+        inkDraw(L)
     }
 
     // —— rows that scroll sideways (`hs`): their place kept by id across new trees, dragged and flung like a list
@@ -641,6 +694,15 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         CATransaction.commit()
     }
     @objc private func panned(_ g: UIPanGestureRecognizer) {
+        if trL != nil { // writing on a pad
+            switch g.state {
+            case .began, .changed: trAdd(g.location(in: self))
+            case .ended: trAdd(g.location(in: self)); trEnd(true)
+            case .cancelled, .failed: trEnd(false)
+            default: break
+            }
+            return
+        }
         if let V = vsL { // up and down inside a `vs` column
             let dy = g.translation(in: self).y
             switch g.state {
@@ -678,7 +740,12 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         guard g === pan, let t = top else { return super.gestureRecognizerShouldBegin(g) }
         let v = pan.velocity(in: self)
-        hsL = nil; vsL = nil
+        hsL = nil; vsL = nil; trL = nil; trPts = []
+        if let f = trFind(t, 0, 0, start) { // the pen writes from where the finger came down; the screen stays
+            trL = f.0; trOrigin = f.1; holdTimer?.invalidate(); press(pressed, false); pressed = nil
+            trAdd(start)
+            return true
+        }
         guard abs(v.x) > abs(v.y) else { vsL = vsFind(t, 0, 0, pan.location(in: self)); return vsL != nil }
         hsL = hsFind(t, 0, 0, pan.location(in: self))
         return hsL != nil
@@ -719,7 +786,7 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         holdTimer?.invalidate()
         if let p = pressed, !held, let a = p.node.tap {
-            tick.impactOccurred()
+            if !p.node.hx { Haptics.feel("tap") } // (hx: the action gives its own feel, an answer's)
             // The web's press boing (press.ts): a button springs back from 0.94 past its size and settles.
             if !UIAccessibility.isReduceMotionEnabled, p.box.w < 0.92 * bounds.width || p.box.h < 72 {
                 let sp = CASpringAnimation(keyPath: "transform.scale")
@@ -743,6 +810,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         CAPPluginMethod(name: "font", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "art", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "drop", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clip", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "kept", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "update", returnType: CAPPluginReturnPromise),
@@ -852,6 +920,14 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             }
         }
     }
+    /// Text onto the clipboard (a tap on a kit screen is not a tap on the page, so the page's clipboard refuses it).
+    @objc func clip(_ call: CAPPluginCall) {
+        let text = call.getString("text") ?? ""
+        DispatchQueue.main.async {
+            UIPasteboard.general.string = text
+            call.resolve()
+        }
+    }
     /// Pictures no longer wanted let go of (the room's try-on pictures once the decorate sheet closes): memory only.
     @objc func drop(_ call: CAPPluginCall) {
         let keys = (call.getArray("keys") ?? []).compactMap { $0 as? String }
@@ -871,11 +947,14 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     }
 
     private func kit(_ sid: String) -> UiKitView {
-        UiKitView(rtl: rtl) { [weak self] a, hold in
+        let v = UiKitView(rtl: rtl) { [weak self] a, hold in
             guard let self = self else { return }
             let y = self.surfs[sid]?.sv.map { Double($0.contentOffset.y) } ?? 0
             self.notifyListeners(hold ? "hold" : "tap", data: ["sid": sid, "a": a, "tap": a, "y": y])
         }
+        // a stroke written on a pad (`tr`): its points, 0–1 across and down the pad, x then y
+        v.onTrace = { [weak self] id, pts in self?.notifyListeners("trace", data: ["sid": sid, "tr": id, "pts": pts]) }
+        return v
     }
     private static func tree(_ o: [String: Any], _ k: String) -> UiN? { (o[k] as? [String: Any]).map { UiN.parse($0) } }
 

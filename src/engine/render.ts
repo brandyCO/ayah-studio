@@ -359,7 +359,7 @@ export interface RenderInfo {
   fitTitle?: (p: Pose) => Pose;
   /** The user's own mark as drawn (frame units), or null. */
   mark?: Rect | null;
-  /** The small Ayamo mark as drawn (frame units), or null. */
+  /** The small Monaya mark as drawn (frame units), or null. */
   wm?: Rect | null;
 }
 
@@ -714,8 +714,8 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
       g.font = `500 26px ${FONT_UI}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('Ayamo', W / 2, 0);
-      meta.push(g.measureText('Ayamo').width / 2);
+      g.fillText('Monaya', W / 2, 0);
+      meta.push(g.measureText('Monaya').width / 2);
     });
     // Centred, or where it was dragged along its line (always inside the title-safe width).
     const hw = sp.meta[0];

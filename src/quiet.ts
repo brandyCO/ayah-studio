@@ -35,6 +35,8 @@ export function holdMoment(on: boolean) {
   moments = Math.max(0, moments + (on ? 1 : -1));
   if (!moments && waiters.length) setTimeout(() => { if (moments) return; const w = waiters; waiters = []; w.forEach((f) => f()); }, 500);
 }
+/** A reward moment is on screen now. */
+export const momentNow = () => moments > 0;
 /** Resolves at once, or once the reward moment on screen has ended (at most `maxWait` ms later). */
 export function afterMoment(maxWait = 20000): Promise<void> {
   if (!moments) return Promise.resolve();

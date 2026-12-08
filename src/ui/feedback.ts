@@ -5,6 +5,7 @@
 // the message (and a small screenshot) waits on this device and goes out when the app is online again.
 import { kitOn, platform } from '../native';
 import { sentry } from '../errors';
+import { recentLog } from '../logRing';
 import { fe } from '../i18n/front';
 import { t } from '../i18n';
 import { h, haptic, toast } from './dom';
@@ -21,7 +22,7 @@ const QUEUE = 'feedbackQueue';
 export const MAX = 2000;
 
 export type Shot = { data: Uint8Array; type: string; name: string };
-type Item = { kind: Kind; text: string; email: string; screen: string; at: string; shot?: string };
+type Item = { kind: Kind; text: string; email: string; screen: string; at: string; shot?: string; log?: string };
 
 /** A screenshot shrunk to ≤ 1600 px on its long side, as JPEG (a phone screenshot is ~150–400 KB then). */
 async function shrink(file: File): Promise<Shot | null> {
@@ -55,7 +56,10 @@ async function post(x: Item, shot: Shot | null): Promise<boolean> {
       screen: x.screen, viewport: `${innerWidth}x${innerHeight}`, written: x.at,
       device: navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 190),
     },
-  }, shot ? { attachments: [{ filename: shot.name, data: shot.data, contentType: shot.type }] } : {});
+  }, { attachments: [
+    ...(shot ? [{ filename: shot.name, data: shot.data, contentType: shot.type }] : []),
+    ...(x.log ? [{ filename: 'log.txt', data: x.log, contentType: 'text/plain' }] : []),
+  ] });
   return S.flush(10_000);
 }
 
@@ -86,20 +90,21 @@ addEventListener('online', () => void flushFeedback());
 /** Sends it, or keeps it for later when offline: 'sent', 'later' or 'fail'. */
 export async function sendFeedback(kind: Kind, words: string, mail: string, from: string, shot: Shot | null): Promise<'sent' | 'later' | 'fail'> {
   const screen = from.replace(/#\/([a-z]+(?:\/[a-z]+)?).*/, '#/$1').slice(0, 40) || '#/';
-  const item: Item = { kind, text: words.trim().slice(0, MAX), email: mail, screen, at: new Date().toISOString() };
+  const item: Item = { kind, text: words.trim().slice(0, MAX), email: mail, screen, at: new Date().toISOString(), log: recentLog() };
   if (await post(item, shot)) return 'sent';
   if (!navigator.onLine) { writeQueue([...readQueue(), { ...item, ...(shot ? { shot: toB64(shot.data) } : {}) }]); return 'later'; }
   return 'fail';
 }
-export { fromB64 };
+export { fromB64, toB64 };
 
 /** The sheet (the phone's own page under the native kit). */
-export function openFeedback(from = location.hash) {
-  if (kitOn()) { void import('../native/screens/dialogs').then((m) => m.openFeedbackNative(from)); return; }
+export type FeedbackOpts = { kind?: Kind; shot?: Shot | null; shotW?: number; shotH?: number };
+export function openFeedback(from = location.hash, opts: FeedbackOpts = {}) {
+  if (kitOn()) { void import('../native/screens/dialogs').then((m) => m.openFeedbackNative(from, opts)); return; }
   const screen = from.replace(/#\/([a-z]+(?:\/[a-z]+)?).*/, '#/$1').slice(0, 40) || '#/';
-  let kind: Kind | null = null;
-  let shot: Shot | null = null;
-  let shotUrl = '';
+  let kind: Kind | null = opts.kind ?? null;
+  let shot: Shot | null = opts.shot ?? null;
+  let shotUrl = shot ? URL.createObjectURL(new Blob([shot.data as BlobPart], { type: shot.type })) : '';
 
   const send = h('button', { class: 'primary brand-btn fb-send', disabled: true }, fe('fb.send')) as HTMLButtonElement;
   const text = h('textarea', { class: 'search fb-text', maxlength: String(MAX), rows: '5', placeholder: fe('fb.ph'), 'aria-label': fe('fb.ph') }) as HTMLTextAreaElement;
@@ -110,7 +115,7 @@ export function openFeedback(from = location.hash) {
   const chips = h('div', { class: 'fb-kinds', role: 'radiogroup', 'aria-label': fe('fb.what') },
     ...KINDS.map((k) => {
       const c = h('button', {
-        class: `fb-kind k-${k.id}`, role: 'radio', 'aria-checked': 'false',
+        class: `fb-kind k-${k.id}${kind === k.id ? ' on' : ''}`, role: 'radio', 'aria-checked': String(kind === k.id),
         onclick: () => {
           kind = k.id; haptic();
           for (const x of chips.querySelectorAll('.fb-kind')) { x.classList.toggle('on', x === c); x.setAttribute('aria-checked', String(x === c)); }
@@ -156,14 +161,14 @@ export function openFeedback(from = location.hash) {
     h('div', { class: 'fb-write' }, text, count),
     shotBox, pick,
     email,
-    h('p', { class: 'muted small fb-with' }, fe('fb.with')),
+    h('p', { class: 'muted small fb-with' }, fe('fb.with2')),
     h('div', { class: 'row end' }, send));
 
   send.onclick = async () => {
     if (!kind || !text.value.trim()) return;
     const mail = email.value.trim();
     if (mail && !email.checkValidity()) { email.focus(); toast(fe('fb.badMail')); return; }
-    const item: Item = { kind, text: text.value.trim().slice(0, MAX), email: mail, screen, at: new Date().toISOString() };
+    const item: Item = { kind, text: text.value.trim().slice(0, MAX), email: mail, screen, at: new Date().toISOString(), log: recentLog() };
     send.disabled = true;
     send.textContent = fe('fb.sending');
     if (await post(item, shot)) { d.close(); haptic(14); toast(fe('fb.thanks')); return; }

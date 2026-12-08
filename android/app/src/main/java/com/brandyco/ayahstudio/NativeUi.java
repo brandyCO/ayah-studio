@@ -46,20 +46,22 @@ public final class NativeUi {
 
     /** A node of the tree (nativeUi.ts `N`). */
     static final class N {
-        char t; String k; char d = 'c'; float gap; float[] p = new float[4]; char al, jc, self; Float w, h, pw; float minH, grow, dx; boolean fit, wrap, hs;
+        char t; String k; char d = 'c'; float gap; float[] p = new float[4]; char al, jc, self; Float w, h, pw; float minH, grow, dx; boolean fit, wrap, hs, hx;
         /** a column at most this tall whose children scroll inside it (0: none) */
         float vs;
         Boolean rtl;
         Float[] abs; int bg; float[] gp; int[] gc; float ga; float[] r = new float[4]; float bdw; int bdc; float edgeH; int edgeC; float shY, shB; int shC; boolean hasSh, hasBg, hasG, hasBd, hasEdge;
         float op = 1; boolean clip; List<N> kids = new ArrayList<>(); String tap, hold, label, id, anim;
+        /** a pad to write on with a finger (`tr`: its id): each stroke is drawn in ink (`c`, `z` thick) and sent back (`trace`) */
+        String tr;
         String s; float z = 15, lh; int wt = 700, c = 0xff1f2a37; char f = 'u', ta = 's'; int ln; float ls; String img, code;
         /** A living picture (src/native/livingKit.ts): its parts as StageLiving reads them, part `i` drawn from art `lvi[i]`. */
         String lv; String[] lvi; StageLiving living; Map<Integer, Bitmap> lvImgs;
         StaticLayout text; boolean textRtl;
         N copy() {
-            N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.vs = vs; n.rtl = rtl;
+            N n = new N(); n.t = t; n.k = k; n.d = d; n.gap = gap; n.p = p; n.al = al; n.jc = jc; n.self = self; n.w = w; n.h = h; n.pw = pw; n.minH = minH; n.grow = grow; n.dx = dx; n.fit = fit; n.wrap = wrap; n.hs = hs; n.hx = hx; n.vs = vs; n.rtl = rtl;
             n.abs = abs; n.bg = bg; n.gp = gp; n.gc = gc; n.ga = ga; n.r = r; n.bdw = bdw; n.bdc = bdc; n.edgeH = edgeH; n.edgeC = edgeC; n.shY = shY; n.shB = shB; n.shC = shC; n.hasSh = hasSh; n.hasBg = hasBg; n.hasG = hasG; n.hasBd = hasBd; n.hasEdge = hasEdge;
-            n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.living = living; n.lvImgs = lvImgs;
+            n.op = op; n.clip = clip; n.kids = kids; n.tap = tap; n.hold = hold; n.label = label; n.id = id; n.anim = anim; n.s = s; n.z = z; n.lh = lh; n.wt = wt; n.c = c; n.f = f; n.ta = ta; n.ln = ln; n.ls = ls; n.img = img; n.code = code; n.lv = lv; n.lvi = lvi; n.living = living; n.lvImgs = lvImgs; n.tr = tr;
             return n;
         }
     }
@@ -84,7 +86,7 @@ public final class NativeUi {
         JSONArray p = o.optJSONArray("p"); if (p != null) for (int i = 0; i < 4; i++) n.p[i] = (float) p.optDouble(i, 0);
         n.al = ch(o, "al", '\0'); n.jc = ch(o, "jc", 's'); n.self = ch(o, "self", '\0');
         n.w = opt(o, "w"); n.h = opt(o, "h"); n.pw = opt(o, "pw"); n.minH = (float) o.optDouble("minH", 0); n.grow = (float) o.optDouble("grow", 0);
-        n.fit = o.optBoolean("fit"); n.wrap = o.optBoolean("wrap"); n.hs = o.optBoolean("hs"); n.vs = (float) o.optDouble("vs", 0); n.dx = (float) o.optDouble("dx", 0);
+        n.fit = o.optBoolean("fit"); n.hx = o.optBoolean("hx"); n.wrap = o.optBoolean("wrap"); n.hs = o.optBoolean("hs"); n.vs = (float) o.optDouble("vs", 0); n.dx = (float) o.optDouble("dx", 0);
         if (o.has("rtl")) n.rtl = o.optBoolean("rtl");
         JSONArray a = o.optJSONArray("abs");
         if (a != null) { n.abs = new Float[4]; for (int i = 0; i < 4; i++) n.abs[i] = a.isNull(i) ? null : (float) a.optDouble(i); }
@@ -105,7 +107,7 @@ public final class NativeUi {
         n.s = str(o, "s"); n.z = (float) o.optDouble("z", 15); n.lh = (float) o.optDouble("lh", 0); n.wt = o.optInt("wt", 700);
         if (o.has("c")) n.c = col(o.optString("c"));
         n.f = ch(o, "f", 'u'); n.ta = ch(o, "ta", 's'); n.ln = o.optInt("ln", 0); n.ls = (float) o.optDouble("ls", 0);
-        n.img = str(o, "img"); n.code = str(o, "code");
+        n.img = str(o, "img"); n.code = str(o, "code"); n.tr = str(o, "tr");
         n.lv = str(o, "lv");
         if (n.lv != null) {
             JSONArray li = o.optJSONArray("lvi");
@@ -258,6 +260,8 @@ public final class NativeUi {
                 cw = Math.max(cw, lw); y += lh + (j < all.length ? g : 0); i = j;
             }
             chh = y;
+            // A row that fits its content places its lines against its widest line, not the room it was given.
+            if (n.fit && n.w == null && n.pw == null) { float sh = n.jc == 'c' ? (inner - cw) / 2 : n.jc == 'e' ? inner - cw : 0; if (sh != 0) for (Box s : all) s.x -= sh; }
             if (!n.fit) cw = inner;
             for (Box s : all) boxes.add(s);
         } else if (n.d == 'r') {
@@ -274,7 +278,7 @@ public final class NativeUi {
             chh = 0; float total = 0;
             for (Box s : sizes) { chh = Math.max(chh, s.h); total += s.w; }
             total += g * Math.max(0, sizes.length - 1);
-            float x = 0, step = g, free = gs > 0 ? 0 : Math.max(0, inner - total);
+            float x = 0, step = g, free = gs > 0 || (n.fit && n.w == null && n.pw == null) ? 0 : Math.max(0, inner - total); // a row that fits its content has no room to spread
             if (n.jc == 'c') x = free / 2; else if (n.jc == 'e') x = free; else if (n.jc == 'b' && sizes.length > 1) step = g + free / (sizes.length - 1);
             for (int i = 0; i < sizes.length; i++) {
                 N k = flow.get(i);
@@ -523,6 +527,7 @@ public final class NativeUi {
                 if (n.vs > 0) { c.clipRect(x, y, x + b.w, y + b.h); ky -= vsOffOf(n, b); }
                 if (n.living != null) livingAt(c, n, b, x, y);
                 if (b.kids != null) for (int i = 0; i < n.kids.size(); i++) draw(c, n.kids.get(i), b.kids.get(i), kx, ky, a);
+                if (n.tr != null) ink(c, n, b, x, y, a);
                 c.restoreToCount(sc);
             } else if (n.t == 'x' && n.text != null) {
                 StaticLayout l = n.text;
@@ -643,12 +648,76 @@ public final class NativeUi {
             return null;
         }
 
+        // —— pads written on with a finger (`tr`): the strokes of each pad (by its id, 0–1 of its box) stay drawn until a
+        // tree brings a pad with another id; each finished stroke goes back to the page (`trace`).
+        public interface OnTrace { void trace(String id, float[] pts); }
+        private OnTrace onTrace;
+        public void onTrace(OnTrace f) { onTrace = f; }
+        static final java.util.Map<String, List<float[]>> INK = new HashMap<>();
+        private N trN; private float trX, trY, trW, trH; private float[] trPts = new float[64]; private int trLen;
+        private final Paint inkP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean trFind(N n, Box b, float x, float y, float px, float py) {
+            x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
+            if (px < x || py < y || px > x + b.w || py > y + b.h) return false;
+            if (n.tr != null) { trN = n; trX = x; trY = y; trW = Math.max(1, b.w); trH = Math.max(1, b.h); return true; }
+            if (b.kids == null) return false;
+            float kx = n.hs ? x + hsShift(n, b) : x, ky = n.vs > 0 ? y - vsOffOf(n, b) : y;
+            for (int i = n.kids.size() - 1; i >= 0; i--) if (trFind(n.kids.get(i), b.kids.get(i), kx, ky, px, py)) return true;
+            return false;
+        }
+        private void trAdd(float px, float py) {
+            float u = Math.max(0, Math.min(1, (px - trX) / trW)), v = Math.max(0, Math.min(1, (py - trY) / trH));
+            if (trLen >= 2 && Math.abs(u - trPts[trLen - 2]) * trW < 1.5f && Math.abs(v - trPts[trLen - 1]) * trH < 1.5f) return;
+            if (trLen + 2 > trPts.length) trPts = java.util.Arrays.copyOf(trPts, trPts.length * 2);
+            trPts[trLen++] = u; trPts[trLen++] = v;
+        }
+        private void stroke(Canvas c, float[] pts, int len, float x, float y, float w, float h) {
+            if (len < 2) return;
+            if (len == 2) { c.drawCircle(x + pts[0] * w, y + pts[1] * h, inkP.getStrokeWidth() / 2, inkFill()); return; }
+            Path ph = new Path(); ph.moveTo(x + pts[0] * w, y + pts[1] * h);
+            for (int i = 2; i + 1 < len; i += 2) ph.lineTo(x + pts[i] * w, y + pts[i + 1] * h);
+            c.drawPath(ph, inkP);
+        }
+        private Paint inkFill() { Paint f = new Paint(inkP); f.setStyle(Paint.Style.FILL); return f; }
+        private void ink(Canvas c, N n, Box b, float x, float y, float a) {
+            inkP.setStyle(Paint.Style.STROKE); inkP.setStrokeCap(Paint.Cap.ROUND); inkP.setStrokeJoin(Paint.Join.ROUND);
+            inkP.setStrokeWidth(n.z); inkP.setColor(alpha(n.c, a));
+            List<float[]> done = INK.get(n.tr);
+            if (done != null) for (float[] s : done) stroke(c, s, s.length, x, y, b.w, b.h);
+            if (trN != null && n.tr.equals(trN.tr)) stroke(c, trPts, trLen, x, y, b.w, b.h);
+        }
+
         @SuppressLint("ClickableViewAccessibility")
         @Override public boolean onTouchEvent(MotionEvent e) {
             if (root == null || box == null) return false;
+            if (trN != null && e.getActionMasked() != MotionEvent.ACTION_DOWN) {
+                int act = e.getActionMasked();
+                if (act == MotionEvent.ACTION_MOVE) { for (int i = 0; i < e.getHistorySize(); i++) trAdd(e.getHistoricalX(i) / d, e.getHistoricalY(i) / d); trAdd(e.getX() / d, e.getY() / d); postInvalidateOnAnimation(); return true; }
+                if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                    if (act == MotionEvent.ACTION_UP) trAdd(e.getX() / d, e.getY() / d);
+                    float[] s = java.util.Arrays.copyOf(trPts, trLen);
+                    String id = trN.tr; trN = null; trLen = 0;
+                    if (act == MotionEvent.ACTION_UP && s.length >= 2) {
+                        List<float[]> l = INK.get(id);
+                        if (l == null) { if (INK.size() > 8) INK.clear(); l = new ArrayList<>(); INK.put(id, l); }
+                        l.add(s);
+                        if (onTrace != null) onTrace.trace(id, s);
+                    }
+                    invalidate();
+                    return true;
+                }
+                return true;
+            }
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     px0 = e.getX(); py0 = e.getY(); held = false; hsDrag = false; vsDrag = false;
+                    trN = null; trLen = 0;
+                    if (trFind(root, box, 0, 0, e.getX() / d, e.getY() / d)) {
+                        pressed = null; trAdd(e.getX() / d, e.getY() / d);
+                        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true); // the pen writes, the screen stays
+                        invalidate();
+                        return true;
+                    }
                     pressed = hit(root, box, 0, 0, e.getX() / d, e.getY() / d);
                     hsN = null; hsB = null; vsN = null; vsB = null;
                     boolean side = hsFind(root, box, 0, 0, e.getX() / d, e.getY() / d);
@@ -692,7 +761,7 @@ public final class NativeUi {
                     if (vt != null) { vt.recycle(); vt = null; }
                     if (pressed != null && !held && pressed.tap != null) {
                         final String t = pressed.tap;
-                        performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                        if (!pressed.hx) Haptics.feel(this, "tap"); // (hx: the action gives its own feel, an answer's)
                         Box pb = find(root, box, pressed);
                         if (pb != null && !holdsActor(pressed) && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) && (pb.w < 0.92f * box.w || pb.h < 72)) { boing = pressed; boingT0 = AnimationUtils.currentAnimationTimeMillis(); }
                         postDelayed(() -> on.tap(t, false), 70); // the piece is seen rising again first

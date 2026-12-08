@@ -142,18 +142,21 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       send(scope, list);
     }));
   const faceReady = (xp: string) => (xp ? want('', xp, 'heo') : Promise.resolve());
-  /** The pictures every screen needs first: at rest, the body the arms act on, the faces most moments wear. */
-  const base = () => Promise.all([
-    want('', '', 'bfheo'),
-    info.hold === 'two' ? null : want(info.hold === 'one' ? 'one' : 'wave', '', 'b'),
-    ...(bold ? ['happy', 'laugh', 'wow'] : ['happy']).map(faceReady),
-  ]);
+  /** The body the arms act on (a move waits for it). */
+  const arms = () => (info.hold === 'two' ? Promise.resolve() : want(info.hold === 'one' ? 'one' : 'wave', '', 'b'));
+  /** The pictures every screen needs: the rest pieces first and alone, since the phone draws nothing without them (6x
+   *  CPU, built together with the rest they landed last, ~9 s after the actor was made), then the body the arms act on
+   *  and the faces most moments wear. */
+  const base = () => {
+    const rest = want('', '', 'bfheo');
+    return { rest, all: rest.then(() => Promise.all([arms(), ...(bold ? ['happy', 'laugh', 'wow'] : ['happy']).map(faceReady)])) };
+  };
   /** Gets a move ready (its numbers, its faces); true when it can play. */
   const ready = (c: Cmd): Promise<string | null> => hasSize.then(() => {
     const key = `${who}|${bold ? 1 : 0}|${JSON.stringify(c)}`;
     return once(`${scope}|${key}`, async () => {
       const t = trackOf(info, bold, who, c);
-      await Promise.all(t.faces.map(faceReady));
+      await Promise.all([arms(), ...t.faces.map(faceReady)]);
       call('track', { scope, key, n: t.n, faces: t.faces, data: t.data });
       return key;
     });
@@ -177,9 +180,10 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       },
     });
     sized();
-    started = base();
-    // A moment more for the phone to decode them.
-    started.then(() => setTimeout(isReady, 120), () => {});
+    const b = base();
+    started = b.all;
+    // Shown once the rest pieces are with the phone, a moment more for it to decode them.
+    b.rest.then(() => setTimeout(isReady, 120), () => {});
     return started;
   };
   // Built ahead (onboarding builds the next screen's character in a quiet moment): start once it is in the page.

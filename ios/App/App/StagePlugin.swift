@@ -2021,7 +2021,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
 /// The page hands over a pack once (src/native/openingPack.ts: rig, pictures at the opening's size, the greeting as
 /// numbers, the wordmark), kept in Application Support/opening/pack.json; from the next start it is read and decoded
 /// off the main thread and played here (bench/launch.ts's choreography): he pops up out of his place, gives the salam,
-/// looks up happy and holds, breathing and blinking, while "ayamo" rises in under him, until the app is ready.
+/// looks up happy and holds, breathing and blinking, while "monaya" rises in under him, until the app is ready.
 final class StageOpening {
     static let version = 1
     static let greetAt = 0.24
@@ -2109,7 +2109,7 @@ final class StageOpening {
             f?.act("face", ["key": "happy", "ms": 1e9], t)
             view?.kick()
         }
-        // "ayamo" rises in under him.
+        // "monaya" rises in under him.
         if let w = word {
             let iv = UIImageView(image: UIImage(cgImage: w.bm))
             iv.frame = CGRect(x: ox + w.x * s, y: oy + w.y * s, width: w.w * s, height: w.h * s)

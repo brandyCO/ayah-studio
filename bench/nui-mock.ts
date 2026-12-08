@@ -1,6 +1,6 @@
 // A stand-in for the phone's NativeUi (benches): the trees drawn with nativeUi's own lay() + mockDraw() on canvases over
 // the page, the body scrolling, taps found in the tree and sent back like the phone does.
-import { lay, mockDraw, canvasMeasure, type N, type Box } from '../src/native/nativeUi';
+import { lay, mockDraw, mockInk, canvasMeasure, type N, type Box } from '../src/native/nativeUi';
 type L = (e: { sid: string; i: number; tap?: string; y: number }) => void;
 const imgs = new Map<string, HTMLImageElement>();
 // The phone's surfaces are never part of the page, so covering the page (coverPage.ts) leaves them alone.
@@ -82,14 +82,35 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   }
   return false;
 };
+/** Benches: the labels of every tappable node (each surface's dock, top and body), in tree order. */
+(globalThis as any).__nuiLabels = () => {
+  const out: string[] = [];
+  for (const [, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) { const walk = (k: N) => { if (!k) return; if (k.tap && k.label) out.push(k.label); (k.kids ?? []).forEach(walk); }; if (n) walk(n); }
+  return out;
+};
 (globalThis as any).__nuiLive = () => [...surf.keys()];
+const tls: any[] = [];
+/** Benches: a stroke written on the pad `tr` (points x, y, … 0–1 of the pad), as the phone sends it; the ink is drawn. */
+(globalThis as any).__nuiTrace = (tr: string, pts: number[]) => {
+  for (const [sid, x] of surf) {
+    let has = false;
+    const walk = (k: N) => { if (has || !k) return; if (k.tr === tr) has = true; (k.kids ?? []).forEach(walk); };
+    for (const n of [x.o.dock, x.o.top, x.o.body]) if (n) walk(n);
+    if (!has) continue;
+    mockInk.set(tr, [...(mockInk.get(tr) ?? []), pts]);
+    render(sid, {});
+    tls.forEach((f) => f({ sid, tr, pts }));
+    return true;
+  }
+  return false;
+};
 (globalThis as any).__nui = {
   font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); },
   drop: async (o: any) => { for (const k of o.keys ?? []) imgs.delete(k); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
   move: async (o: any) => { const x = surf.get(o.sid); if (!x) return; if (o.x != null) { x.o.x = o.x; x.wrap.style.left = `${o.x}px`; } if (o.y != null) { x.o.y = o.y; x.wrap.style.top = `${o.y}px`; } if (o.op != null) x.wrap.style.opacity = String(o.op); }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },
   gone: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); },
-  addListener: async (e: string, f: any) => { (e === 'field' ? fls : e === 'tap' ? ls : e === 'scroll' ? sls : []).push(f); return { remove: () => {} }; },
+  addListener: async (e: string, f: any) => { (e === 'field' ? fls : e === 'tap' ? ls : e === 'scroll' ? sls : e === 'trace' ? tls : []).push(f); return { remove: () => {} }; },
   // A text field: an <input> over the box, like the phone's own field.
   field: async (o: any) => {
     const k = o.sid + ':' + o.fid;

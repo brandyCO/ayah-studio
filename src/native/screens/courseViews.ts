@@ -12,6 +12,7 @@ export interface Ink { text: string; muted: string; card: string; line: string }
 export interface TapMaker { on(fn: () => void): string }
 const BLUE = '#ff1cb0f6', BLUE_E = '#ff1899d6', GREEN = '#ff58cc02', GREEN_E = '#ff58a700', WHITE = '#ffffffff', KICK = '#ffce82ff';
 const a = (c: string, k: number) => `#${Math.round(k * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
+const alpha8 = (c: string, k: number) => a(c, k);
 const tx = (s: string, z: number, c: string, o: Partial<N> = {}) => txt(s, { z, c, wt: 400, f: 'ui', lh: Math.round(z * 1.5), ...o }); // course screens are in Nunito (--ui-round), as the web
 /** A web class's text (course.css), its colour falling back to `c`. */
 const cx = (s: string, cls: string, within: string[], c: string, o: Partial<N> = {}) => { const k = cssText(cls, within); return txt(s, { ...k, c: k.c ?? c, ...o }); };
@@ -79,6 +80,13 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'tiles': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
         ...v.items.map(([w, g]) => colN({ al: 'c', gap: 2, fit: true, p: [0, 4, 0, 4] }, arText(w, true, 26, th.text, { lh: Math.round(26 * 1.7) }), g == null ? null : cx(g || '·', 'small', [...CL, 'cc-tile'], th.muted, { ta: 'c', w: 110 }))));
       case 'play': return row({ self: 'c', w: 56, h: 56, r: 16, bg: BLUE, edge: [4, BLUE_E], jc: 'c', tap: taps.on(v.play), label: ct('c.play') }, tx('▶', 22, WHITE, { ta: 'c' }));
+      case 'chat': return colN({ gap: 10, p: [4, 0, 4, 0] }, ...v.lines.map(([who, t], li) => {
+        // the other person on the reading start, the learner on the far side (as course.css .cc-bub / .cc-bub.me)
+        const end = v.ar ? !who : !!who, gapB = !t;
+        return row({ jc: end ? 'e' : 's', p: end ? [0, 0, 0, 56] : [0, 56, 0, 0], k: `b${li}` }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
+          bd: [2, gapB ? BLUE : who ? alpha8(BLUE, 0.5) : th.line], bg: who ? alpha8(BLUE, 0.12) : th.card },
+          gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 21, th.text, { lh: 38 }) : tx(t, 16, th.text)));
+      }));
       case 'h3': return colN({ p: [20, 0, 8, 0] }, cx(v.s.toUpperCase(), 'h3:gb-h', GB, th.muted));
       case 'list': return colN({ gap: 8, p: [6, 0, 6, 0] }, ...v.items.map((w) => row({ al: 's', gap: 0 }, colN({ w: 20, al: 'c' }, tx('•', 16, th.text)), tx(w, 16, th.text, { grow: 1 }))));
       case 'words': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },

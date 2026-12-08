@@ -2,7 +2,7 @@
 // hadith page (src/ui/hadith.ts + hadith.css): the photo card in the theme's night with its fine gold frame and corner
 // stars, the Prophet's words ﷺ glowing and the narrator's line quieter (drawn from the text itself, never changed), the
 // source and grade, Save / Share / Copy, then the original Arabic, the explanation, the lessons and the credit.
-import { colN, row, sendArt, type N } from '../nativeUi';
+import { colN, hasArt, row, sendArt, type N } from '../nativeUi';
 import { alpha, cssTopbar, iconArt, img, surface, svgArt, tx, type Built, type Look, type Taps } from './base';
 import { nativeSheet } from '../kit';
 import { dpr } from '../stage';
@@ -22,14 +22,24 @@ const SYS_FONT = `system-ui, -apple-system, 'Segoe UI', Roboto, 'ArabicUI', sans
 const WHITE = (a: number) => alpha('#ffffffff', a);
 const STAR8 = 'M8 0L9.9 6.1 16 8 9.9 9.9 8 16 6.1 9.9 0 8 6.1 6.1Z';
 
-/** Text with the Prophet's words marked, drawn once as a picture (the phone's text has one colour per run). */
-async function richArt(key: string, segs: Seg[], o: { font: string; z: number; lh: number; w: number; rtl: boolean; P: ReturnType<typeof palette>; quiet?: boolean }): Promise<[string, number]> {
-  await document.fonts.load(`${o.z}px ${o.font}`, segs.map((s) => s.s).join('').slice(0, 40)).catch(() => {});
+type RichO = { font: string; z: number; lh: number; w: number; rtl: boolean; P: ReturnType<typeof palette>; quiet?: boolean };
+/** The lines the text breaks into, as the picture will draw them (needs its face loaded: `document.fonts.check`). */
+function layRich(segs: Seg[], o: RichO) {
   const probe = document.createElement('canvas').getContext('2d')!;
   probe.font = `${o.z}px ${o.font}`;
   probe.direction = o.rtl ? 'rtl' : 'ltr';
   const lines = wrapRich(probe, segs, o.w);
-  const lineH = o.z * o.lh, H = Math.ceil(lines.length * lineH + 6);
+  const lineH = o.z * o.lh;
+  return { lines, lineH, H: Math.ceil(lines.length * lineH + 6), sp: probe.measureText(' ').width };
+}
+const faceReady = (segs: Seg[], o: RichO) => { try { return document.fonts.check(`${o.z}px ${o.font}`, segs.map((s) => s.s).join('').slice(0, 40)); } catch { return false; } };
+const runC = (m: boolean | null, o: RichO) => (m ? hexA(o.P.matn, 1) : m === false ? hexA(o.P.soft, 0.74) : WHITE(o.quiet ? 0.9 : 1));
+
+/** Text with the Prophet's words marked, drawn once as a picture (the phone's text has one colour per run). */
+async function richArt(key: string, segs: Seg[], o: RichO): Promise<[string, number]> {
+  await document.fonts.load(`${o.z}px ${o.font}`, segs.map((s) => s.s).join('').slice(0, 40)).catch(() => {});
+  const { lines, lineH, H } = layRich(segs, o);
+  if (hasArt(key)) return [key, H]; // kept on the phone from an earlier open (a restart too): only its size is needed
   const sc = dpr(), c = document.createElement('canvas');
   c.width = Math.round(o.w * sc); c.height = Math.round(H * sc);
   const g = c.getContext('2d')!;
@@ -44,11 +54,25 @@ async function richArt(key: string, segs: Seg[], o: { font: string; z: number; l
   lines.forEach((l, i) => drawRich(g, l, o.w / 2, 3 + (i + 0.5) * lineH, o.rtl, paint));
   return [await sendArt(key, c.toDataURL('image/png').split(',')[1], o.w, H), H];
 }
+/** The same text in the phone's own words (its system face, Noto Naskh for Arabic on Android, the picture's first face;
+ *  never the Quran faces, which a fresh start waits seconds for), line for line as the picture breaks it and each word in its colour (no glow):
+ *  shown in the first frame while the picture is drawn, so the page opens at once (Marwan 8 Dec: "2 seconds is a lot"). */
+function richWords(segs: Seg[], o: RichO): N {
+  if (!faceReady(segs, o)) return tx(segs.map((x) => x.s).join(''), o.z, runC(true, o), { wt: 400, f: 's', lh: Math.round(o.z * o.lh), ta: 'c', w: o.w, rtl: o.rtl || undefined });
+  const { lines, lineH, H, sp } = layRich(segs, o);
+  const flip = o.rtl !== (dir() === 'rtl'); // a row runs the surface's way: Arabic in an English page goes right to left
+  return colN({ w: o.w, h: H, p: [3, 0, 3, 0] }, ...lines.map((l) => {
+    const items: N[] = [];
+    l.forEach((r, i) => { if (i > 0 && !r.g) items.push(colN({ w: sp })); items.push(tx(r.t, o.z, runC(r.m, o), { wt: 400, f: 's', rtl: o.rtl || undefined })); });
+    return row({ w: o.w, h: lineH, jc: 'c', al: 'c' }, ...(flip ? items.reverse() : items));
+  }));
+}
 
 /** The prayer's photo (4:5, from the top) darkening into the card's night, as the web's .hd-photo + .hd-shade. */
 async function photoArt(id: number, w: number, P: ReturnType<typeof palette>, band = false): Promise<string> {
   const url = await hadithPhoto(id);
   const key = `hd-photo:${url}:${w}:${P.bg}:${band ? 1 : 0}`;
+  if (hasArt(key)) return key; // kept on the phone: no decoding and drawing again (~0.4 s at 6x)
   const im = new Image();
   im.src = url;
   try { await im.decode(); } catch { return ''; }
@@ -82,37 +106,69 @@ const ornSvg = (P: RGB, w: number, line: number, dot: number) =>
   `<path d="M${w / 2 - 12 - line} 6H${w / 2 - 12}M${w / 2 + 12} 6H${w / 2 + 12 + line}" stroke="${rgbA(P, 0.55)}" stroke-width="1.5"/><circle cx="${w / 2}" cy="6" r="${dot}" fill="${rgbA(P, 0.95)}"/>`;
 
 // The page's slow pieces (the record, the photo darkened into the night, the glowing text as pictures) are made once and
-// kept, and Goals' card makes the day's ahead while idle (`warm`), so the page opens at once (QA 8 Dec: 4.8 s at 6x).
+// kept; Goals' card makes the day's ahead while idle (`warm`). The page never waits for them: its first frame shows what
+// is done and the text in the phone's own words, and each picture takes its place when drawn (QA 8 Dec: 2 s at 6x).
 const kept = new Map<string, Promise<unknown>>();
+const got = new Map<string, unknown>();
 function once<T>(key: string, make: () => Promise<T>): Promise<T> {
   let p = kept.get(key) as Promise<T> | undefined;
-  if (!p) { p = make(); kept.set(key, p); p.catch(() => kept.delete(key)); if (kept.size > 40) kept.delete(kept.keys().next().value!); }
+  if (!p) {
+    p = make(); kept.set(key, p);
+    p.then((v) => got.set(key, v), () => kept.delete(key));
+    if (kept.size > 40) { const k0 = kept.keys().next().value!; kept.delete(k0); got.delete(k0); }
+  }
   return p;
 }
+// The records opened, kept on the phone (`kitSnap:` keys stay off sync), so a page opened before (and the day's, made
+// ahead) shows its words in the first frame, after a restart too.
+type RecK = { d: Rec; full: boolean };
+const REC = 'kitSnap:hdrec';
+const stored = (): Record<string, RecK> => { try { return JSON.parse(localStorage.getItem(REC) || '{}') as Record<string, RecK>; } catch { return {}; } };
+function storeRec(id: number, code: string, r: RecK | null) {
+  if (!r?.full) return;
+  try {
+    const o = stored(), k = `${code}:${id}`;
+    delete o[k]; o[k] = r;
+    const ks = Object.keys(o);
+    for (const x of ks.slice(0, Math.max(0, ks.length - 16))) delete o[x];
+    localStorage.setItem(REC, JSON.stringify(o));
+  } catch { /* full: read from the file next time */ }
+}
+function getRec(id: number, code: string): Promise<RecK | null> {
+  const key = `rec:${id}:${code}`;
+  if (!kept.has(key)) { const r = stored()[`${code}:${id}`]; if (r) { kept.set(key, Promise.resolve(r)); got.set(key, r); } }
+  return once(key, () => record(id, code).then((r) => { storeRec(id, code, r); return r; }));
+}
+const recNow = (id: number, code: string): RecK | null | undefined => {
+  const key = `rec:${id}:${code}`;
+  if (got.has(key)) return got.get(key) as RecK | null;
+  const r = stored()[`${code}:${id}`];
+  if (r) { kept.set(key, Promise.resolve(r)); got.set(key, r); }
+  return r;
+};
 const pageW = () => Math.min(innerWidth - 32, 640) - 32; // .screen and .hd-page both pad 16
-type Pieces = { rec: { d: Rec; full: boolean } | null; photo: string; ornK: string; ruleK: string; arA: [string, number] | null; trA: [string, number] | null };
-function pieces(id: number, code: string, P: ReturnType<typeof palette>, W: number, show0: Show | null): Promise<Pieces & { show: Show | null }> {
-  return (async () => {
-    const rec = await once(`rec:${id}:${code}`, () => record(id, code));
-    if (!rec) return { rec, photo: '', ornK: '', ruleK: '', arA: null, trA: null, show: show0 };
-    const { d } = rec;
-    const show = show0 ?? showMode(code, d);
-    const IW = W - 52;
-    const ar = show !== 'tr' ? (code === 'ar' ? d.a || d.t : d.a) : '';
-    const trl = show !== 'ar' && code !== 'ar' ? d.t : '';
-    const [photo, ornK, ruleK, arA, trA] = await Promise.all([
-      once(`ph:${id}:${W}:${P.bg}`, () => photoArt(id, W, P)),
-      svgArt(`hd-orn:${P.lit.join()}`, ornSvg(P.lit, 130, 54, 3.5), 130, 12, '#ffffffff', '0 0 130 12'),
-      svgArt(`hd-rule:${P.lit.join()}`, ornSvg(P.lit, 120, 44, 3.5), 120, 12, '#ffffffff', '0 0 120 12'),
-      ar ? once(`ar:${id}:${IW}:${P.matn.join()}`, () => richArt(`hd-ar:${id}:${IW}:${P.matn.join()}`, matnSegs(ar), { font: AR_FONT, z: 25, lh: 2, w: IW, rtl: true, P })) : null,
-      trl ? once(`tr:${id}:${code}:${IW}:${ar ? 17 : 19}:${P.matn.join()}`, () => richArt(`hd-tr:${id}:${code}:${IW}:${ar ? 17 : 19}:${P.matn.join()}`, matnSegs(trl),
-        { font: SYS_FONT, z: ar ? 17 : 19, lh: 1.65, w: IW, rtl: dir() === 'rtl', P, quiet: !!ar })) : null]);
-    return { rec, photo, ornK, ruleK, arA, trA, show };
-  })();
+function parts(id: number, code: string, d: Rec, show: Show, P: ReturnType<typeof palette>, W: number) {
+  const IW = W - 52;
+  const ar = show !== 'tr' ? (code === 'ar' ? d.a || d.t : d.a) : '';
+  const trl = show !== 'ar' && code !== 'ar' ? d.t : '';
+  const arO: RichO = { font: AR_FONT, z: 25, lh: 2, w: IW, rtl: true, P };
+  const trO: RichO = { font: SYS_FONT, z: ar ? 17 : 19, lh: 1.65, w: IW, rtl: dir() === 'rtl', P, quiet: !!ar };
+  const phK = `ph:${id}:${W}:${P.bg}`, arK = `ar:${id}:${IW}:${P.matn.join()}`, trK = `tr:${id}:${code}:${trO.z}:${IW}:${P.matn.join()}`;
+  const start = () => Promise.all([
+    once(phK, () => photoArt(id, W, P)),
+    ar ? once(arK, () => richArt(`hd-${arK}`, matnSegs(ar), arO)) : null,
+    trl ? once(trK, () => richArt(`hd-${trK}`, matnSegs(trl), trO)) : null]);
+  return { ar, trl, arO, trO, start, sig: `${phK}|${arK}|${trK}`,
+    photo: (got.get(phK) as string | undefined) ?? '', done: got.has(phK) && (!ar || got.has(arK)) && (!trl || got.has(trK)),
+    arA: ar ? got.get(arK) as [string, number] | undefined : undefined, trA: trl ? got.get(trK) as [string, number] | undefined : undefined };
 }
 /** Makes a hadith's page ahead (Goals' card, while idle), so a tap shows it at once. */
 export async function warm(id: number): Promise<void> {
-  await pieces(id, await hadithLang(), palette(), pageW(), null).catch(() => {});
+  try {
+    const code = await hadithLang();
+    const r = await getRec(id, code);
+    if (r) await parts(id, code, r.d, showMode(code, r.d), palette(), pageW()).start();
+  } catch { /* made when opened */ }
 }
 
 function back() {
@@ -140,19 +196,30 @@ export function mount(root: HTMLElement, at?: string): () => void {
     return { top, body: colN({ p: [8, 32, 130, 32], gap: 16, al: 'c' }, body) } satisfies Built;
   }, ['theme-changed', 'hadiths-changed']);
 
+  let waiting = '', afterLaid: (() => void) | null = null;
+  scr.onLaid(() => { const f = afterLaid; afterLaid = null; if (f) setTimeout(f, 0); });
   async function view(tp: Taps, L: Look, P: ReturnType<typeof palette>, code: string, W: number): Promise<N> {
-    const pc = await pieces(id, code, P, W, show);
-    rec = pc.rec;
+    rec = recNow(id, code) ?? await getRec(id, code);
     if (!rec) return tx(hdt('hd.failed'), 15, L.muted, { wt: 400, ta: 'c', p: [24, 8, 24, 8] });
     const { d, full } = rec;
     const choice = code !== 'ar' && !!d.a;
-    show = pc.show ?? showMode(code, d);
-    // The share sheet's preview made while the page is idle (cardCanvas: a photo and the Arabic, slow on a weak phone).
-    const pre = () => void preview(id, d, code, shareLink(), showMode(code, d)).catch(() => {});
-    if ('requestIdleCallback' in window) requestIdleCallback(pre, { timeout: 5000 }); else setTimeout(pre, 2000);
+    show = show ?? showMode(code, d);
+    const pc = parts(id, code, d, show, P, W);
+    if (!pc.done) {
+      // Each picture takes its place as soon as it is drawn (one repaint for them all).
+      // Drawn once the page is on the phone, never before its first frame (the drawing is ~0.5 s of a 6x phone).
+      if (waiting !== pc.sig) { waiting = pc.sig; afterLaid = () => void pc.start().finally(() => { if (waiting === pc.sig) { waiting = ''; scr.paint(); } }); }
+    } else {
+      // The share sheet's preview made once the page is done and idle (cardCanvas: a photo and the Arabic, slow on a weak phone).
+      const pre = () => void preview(id, d, code, shareLink(), showMode(code, d)).catch(() => {});
+      if ('requestIdleCallback' in window) requestIdleCallback(pre, { timeout: 5000 }); else setTimeout(pre, 2000);
+    }
     const pad = Math.round(Math.min(300, Math.max(170, W * 0.48))), IW = W - 52;
     const cream = (a: number) => hexA(P.cream, a);
-    const { photo, ornK, ruleK, arA, trA } = pc;
+    const { photo, arA, trA } = pc;
+    const [ornK, ruleK] = await Promise.all([
+      svgArt(`hd-orn:${P.lit.join()}`, ornSvg(P.lit, 130, 54, 3.5), 130, 12, '#ffffffff', '0 0 130 12'),
+      svgArt(`hd-rule:${P.lit.join()}`, ornSvg(P.lit, 120, 44, 3.5), 120, 12, '#ffffffff', '0 0 120 12')]);
     const saved = isSaved(id);
     const ink = hexA(P.ink);
     const [bmK, bmOnK, shK, cpK, libK] = await Promise.all([iconArt('bookmark', 18, '#ffffffff'), iconArt('bookmark', 18, ink),
@@ -172,9 +239,9 @@ export function mount(root: HTMLElement, at?: string): () => void {
       img(ornK, 130, 12, { p: [0, 0, 16, 0] }),
       langChips ? colN({ p: [0, 0, 14, 0], al: 'c' }, langChips) : null,
       d.ti && show !== 'ar' && code !== 'ar' ? tx(d.ti, 16, cream(0.95), { wt: 800, lh: 24, ta: 'c', p: [0, 0, 10, 0] }) : null,
-      arA ? img(arA[0], IW, arA[1]) : null,
-      arA && trA ? colN({ p: [14, 0, 14, 0], al: 'c' }, img(ruleK, 120, 12)) : null,
-      trA ? img(trA[0], IW, trA[1]) : null,
+      pc.ar ? (arA ? img(arA[0], IW, arA[1]) : richWords(matnSegs(pc.ar), pc.arO)) : null,
+      pc.ar && pc.trl ? colN({ p: [14, 0, 14, 0], al: 'c' }, img(ruleK, 120, 12)) : null,
+      pc.trl ? (trA ? img(trA[0], IW, trA[1]) : richWords(matnSegs(pc.trl), pc.trO)) : null,
       // Source, then the grade pill under it, both centred (a wrapping row sat off-centre in both directions).
       colN({ w: IW, p: [14, 0, 0, 0], gap: 6, al: 'c' },
         tx(l.s, 14, cream(0.92), { wt: 700, f: 's', ta: 'c', w: IW, rtl: l.ar || undefined }),
@@ -183,7 +250,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
       row({ w: IW, p: [16, 0, 0, 0], gap: 8, al: 's' },
         act(saved ? hdt('hd.saved') : hdt('hd.save'), saved ? bmOnK : bmK, saved, () => { haptic(); if (toggleSaved(id)) toast(hdt('hd.savedToast')); scr.paint(); }),
         act(hdt('hd.share'), shK, false, () => shareSheet(id, d, code)),
-        act(hdt('hd.copy'), cpK, false, () => { void navigator.clipboard.writeText(plain(d, code, show!, id)).then(() => toast(hdt('hd.copied'))).catch(() => {}); })),
+        act(hdt('hd.copy'), cpK, false, () => { haptic(6); void import('../../ui/copyAyat').then((m) => m.copyText(plain(d, code, show!, id))).then((ok) => { if (ok) toast(hdt('hd.copied')); }).catch(() => {}); })),
     ], { w: W, sh: [10, 28, '#38000000'] });
     const sec = (...k: (N | null)[]) => colN({ w: W, p: [16, 18, 16, 18], r: 20, bg: L.card, bd: [1, L.line], gap: 8 }, ...k);
     const h3 = (s: string, o: Partial<N> = {}) => tx(s, 16, L.accent, { wt: 800, ...o });
@@ -206,7 +273,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
   async function mine(tp: Taps, L: Look, P: ReturnType<typeof palette>, code: string, W: number): Promise<N> {
     const day = await hadithOfDay();
     const saved = savedHadiths();
-    const rows = (await Promise.all(saved.map(async (s) => ({ s, r: await record(s.id, code) })))).filter((x) => x.r);
+    const rows = (await Promise.all(saved.map(async (s) => ({ s, r: recNow(s.id, code) ?? await getRec(s.id, code) })))).filter((x) => x.r);
     if (!day && !rows.length) return tx(hdt('hd.failed'), 15, L.muted, { wt: 400, ta: 'c', p: [24, 8, 24, 8] });
     const sunK = await iconArt('sun', 16, hexA(P.cream, 0.95));
     const g = { a: 180, s: [[0, mix3(L.accent, P.bg, 0.55)], [0.75, `#ff${P.bg.slice(1)}`]] as [number, string][] };
@@ -270,7 +337,8 @@ function shareSheet(id: number, d: Rec, code: string) {
     return colN({ gap: 14 },
       tx(hdt('hd.shareAs'), 20, L.text, { wt: 800 }),
       colN({ gap: 14, al: 'c' },
-        shotK ? img(shotK, 240, shotH, { r: 14 }) : colN({ w: 240, h: 300, r: 14, bg: L.soft }),
+        // A tap on the preview does nothing (it fell through to the backdrop and closed the sheet, QA 8 Dec).
+        shotK ? img(shotK, 240, shotH, { r: 14, tap: tp.on(() => {}) }) : colN({ w: 240, h: 300, r: 14, bg: L.soft, tap: tp.on(() => {}) }),
         code !== 'ar' && d.a ? row({ gap: 8, wrap: true, jc: 'c' }, ...([['both', hdt('hd.both')], ['ar', hdt('hd.arOnly')], ['tr', hdt('hd.trOnly')]] as [Show, string][])
           .map(([m, lb]) => pill(lb, show === m, () => { show = m; void draw(); sh.update(); }))) : null,
         row({ gap: 8, jc: 'c' }, pill(hdt('hd.withLink'), link, () => { link = true; save(); }), pill(hdt('hd.cardOnly'), !link, () => { link = false; save(); }))),

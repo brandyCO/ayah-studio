@@ -115,7 +115,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
     const top = colN({ bg: L.bg, gap: 0 },
       row({ ...bar, p: [bp[0] + safe().t, bp[1], bp[2], bp[3]], al: 'c' },
         colN({ grow: 1, gap: 0 }, cssT(t(location.hash.startsWith('#/search') ? 'mushaf.search' : 'nav.surahs'), '<h1>', B, { ln: 1 })),
-        await statsRow(readStats(), (f) => tp.on(() => { haptic(6); f(); }), undefined, ['screen', 'topbar', 'ls-stats'])),
+        await statsRow(readStats(), (f) => tp.on(f), undefined, ['screen', 'topbar', 'ls-stats'])),
       colN({ h: 1, bg: L.line }));
     // Only the .topbar stays (sticky on the web); the search box, recents and tabs scroll with the list, as there.
     const head = colN({ gap: 0 },

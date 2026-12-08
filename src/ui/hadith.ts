@@ -265,7 +265,10 @@ export async function shareCard(id: number, d: Rec, code: string, link: boolean,
     a.href = URL.createObjectURL(blob); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     if (text) { try { await navigator.clipboard.writeText(`${plain(d, code, show, id)}\n${text}`); } catch { /* ignore */ } }
-  } catch (e) { if ((e as Error).name !== 'AbortError') toast((e as Error).message); }
+  } catch (e) {
+    // Backing out of the share sheet is the user's choice: no note (Android's plugin says "Share canceled").
+    if ((e as Error).name !== 'AbortError' && !/cancel/i.test(String((e as Error).message))) toast((e as Error).message);
+  }
 }
 
 export const AR_FONT = `'Noto Naskh Arabic', 'AmiriQuran', 'ArabicUI', serif`;
@@ -399,7 +402,7 @@ export async function cardCanvas(id: number, d: Rec, code: string, brand: boolea
   if (brand) {
     ctx.font = `800 30px ${UI_FONT}`;
     ctx.fillStyle = 'rgba(255,255,255,.88)';
-    ctx.fillText('ayamo', W / 2, H - 76);
+    ctx.fillText('monaya', W / 2, H - 76);
   }
   return c;
 }

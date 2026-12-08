@@ -195,7 +195,7 @@ export function createPlayer(o: PlayerHooks) {
         const m = navigator.mediaSession.metadata;
         // A new MediaMetadata only when something changed (each one makes the lock screen redraw the card).
         if (!m || m.title !== title || m.artist !== artist || (art && !m.artwork.length)) {
-          navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: `${o.meta[cur.s - 1].ar} · Ayamo`,
+          navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: `${o.meta[cur.s - 1].ar} · Monaya`,
             artwork: art ? [{ src: art, sizes: '512x512', type: 'image/jpeg' }] : [] });
         }
       }

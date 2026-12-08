@@ -117,6 +117,8 @@ export function flareInner(r: Rarity): Art {
   };
 }
 export const FLARE_SPARKS = SPARKS;
+/** A rarity's colours [hi, colour, deep] (the phone draws the bloom's gradient itself from them). */
+export const flareColors = (r: Rarity): [string, string, string] => COL[r];
 const cache = new Map<Rarity, Art>();
 function art(r: Rarity): Art {
   let a = cache.get(r);

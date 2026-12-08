@@ -1,12 +1,13 @@
 // The opening flare (src/ui/flare.ts) as layers of a phone moment: the same pieces (god rays, bloom, khatam, shock
 // rings, sparkles) drawn from the same SVG, moved by the same keyframes, timings and easing, so a chest, badge, gift,
 // streak or rank moment bursts on the phone exactly as it did on the page. Built from data, nothing read from a page.
-import { svgCanvas, want, type Scene } from '../moment';
-import { FLARE_SPARKS, flareInner, type Art, type Rarity } from '../../ui/flare';
+import { argb, svgCanvas, want, type Scene } from '../moment';
+import { FLARE_SPARKS, flareColors, flareInner, type Art, type Rarity } from '../../ui/flare';
 import { momentLight } from '../../ui/juice';
 
 type Piece = keyof Art;
 const E = 'cubic-bezier(.15,.75,.3,1)';
+const SOFT = new Set<Piece>(['rays', 'rays2', 'spark', 'spark2']);
 
 export interface NFlare {
   /** Records the burst into the cue being built, starting `dl` ms after the cue's clock. */
@@ -22,8 +23,12 @@ export interface NFlare {
 export function nFlare(s: Scene, pics: number[], r: Rarity, x: number, y: number, S: number, sc: number, hold = 2600, parent = -1): NFlare {
   const inner = flareInner(r);
   const slow = momentLight();
+  // The soft pieces (rays, sparkles) at one pixel per CSS pixel, at most 640, as the page's flare draws them: at the
+  // phone's full scale the ray wheel was a 1238 px picture and the bloom 1.9 MB to hand over, which held a slow phone's
+  // chest prizes back by seconds (QA run 102). The bloom is a plain radial gradient, which the phone draws itself.
   const pic = (piece: Piece, d: number) => {
-    const i = want(`flare|${r}|${piece}|${Math.round(d)}|${sc}`, () => svgCanvas(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${inner[piece]}</svg>`, d, d, sc));
+    const k = SOFT.has(piece) ? Math.min(1, 640 / d) : sc;
+    const i = want(`flare|${r}|${piece}|${Math.round(d)}|${k.toFixed(2)}`, () => svgCanvas(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">${inner[piece]}</svg>`, d, d, k));
     pics.push(i);
     return i;
   };
@@ -40,7 +45,8 @@ export function nFlare(s: Scene, pics: number[], r: Rarity, x: number, y: number
       wheels.push({ outer, inner: inn, dir: i ? -1 : 1 });
     });
   }
-  const bloom = s.layer({ i: pic('bloom', S * 1.1), ...at(S * 1.1) });
+  const [hi, c] = flareColors(r);
+  const bloom = s.layer({ k: 3, st: [[0, argb('#ffffff', 0.95)], [0.25, argb(hi, 0.8)], [0.6, argb(c, 0.3)], [1, argb(c, 0)]], cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, ...at(S * 1.1) });
   const khatam = s.layer({ i: pic('khatam', S * 0.62), ...at(S * 0.62) });
   const rings = Array.from({ length: r >= 2 ? 2 : 1 }, () => s.layer({ i: pic('ring', S * 0.7), ...at(S * 0.7) }));
   const n = slow ? Math.ceil(FLARE_SPARKS[r] / 2) : FLARE_SPARKS[r];

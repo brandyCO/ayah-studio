@@ -49,7 +49,7 @@ export async function recapCanvas(s: Status): Promise<HTMLCanvasElement> {
   g.textAlign = 'center';
   g.fillStyle = '#e8e4ff';
   g.font = font(800, 40);
-  g.fillText('Ayamo', W / 2, 96);
+  g.fillText('Monaya', W / 2, 96);
   g.fillStyle = '#fff';
   g.font = font(900, 64);
   g.fillText(rt('rk.recapTitle'), W / 2, 180);

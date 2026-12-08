@@ -6,6 +6,7 @@
 // again in the next lessons. The state lives here; the web (courseLesson.ts) and the phone (native/courseLessonNative.ts)
 // only draw it and call its actions.
 import { COINS, ROUNDS, UNIT_ROUNDS, addRound, roundsDone, courseMap, isTopic, hadithUnit, prefetchAfter, type CourseId, type CourseMap, type Hadith, type Unit } from '../data/courses';
+import { feel } from '../haptics';
 import { addFlawless, addLesson, claimGoal, goalClaimed } from '../data/journey';
 import { dimLamp, earnLamp, lamps } from '../data/learnLamps';
 import { loadMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
@@ -15,7 +16,7 @@ import { displayWords, parseSpans } from '../engine/words';
 import { uiRef } from '../i18n';
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -170,6 +171,37 @@ const clock = (ms: number) => { const t = Math.max(1, Math.round(ms / 1000)); re
 const LEVEL_UP = [0, 1, 1, 2, 3];
 const coinOf = (n: number, i: number) => Math.min(COINS - 1, Math.floor((i * COINS) / n));
 
+// ---------- the mix (plan "How our courses teach", Marwan 2026-12-08: "super varied, exactly like Duolingo") ----------
+/** An exercise's kind, for the mix rules: a choice by what it asks, tiles as a word bank or an order. */
+export const kindOf = (x: Card): string =>
+  x.k === 'choice' ? `c:${x.prompt}` : x.k === 'order' ? (x.prompt === ct('c.qListen') ? 'hear' : x.extra?.length ? 'bank' : `o:${x.prompt}`) : x.k;
+/** Up to n cards, taking one of each kind in turn (so a lesson never fills up with one kind). */
+export function diverse(cs: Card[], n: number): Card[] {
+  const groups = new Map<string, Card[]>();
+  for (const x of cs) { const k = kindOf(x); const g = groups.get(k); if (g) g.push(x); else groups.set(k, [x]); }
+  const out: Card[] = [];
+  while (out.length < n && groups.size) {
+    for (const [k, g] of groups) { if (out.length >= n) break; out.push(g.shift()!); if (!g.length) groups.delete(k); }
+  }
+  return out;
+}
+/** Never two exercises of one kind in a row when another fits: a repeat is swapped with the nearest later card of
+ *  another kind. Teaching cards and the questions kept beside them (inl) stay where they are. */
+export function spread(cs: Card[]): Card[] {
+  const a = cs.slice();
+  const fixed = (x: Card) => x.k === 'read' || !!x.inl || !!x.hook;
+  let last = '';
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].k === 'read') continue;
+    if (!fixed(a[i]) && kindOf(a[i]) === last) {
+      const j = a.findIndex((y, k) => k > i && !fixed(y) && kindOf(y) !== last);
+      if (j > 0) [a[i], a[j]] = [a[j], a[i]];
+    }
+    last = kindOf(a[i]);
+  }
+  return a;
+}
+
 /** The cards of one lesson (Duolingo's shape): at most one new item (two Arabic words) met with a guess first, its
  *  teaching, its meaning and its questions; the rest is review: this coin's items met before (a long hadith's next part,
  *  then the whole of it), the weak ones, then earlier ones; about 10 questions. A wrong answer carries its "Why?". */
@@ -184,7 +216,13 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
   const idx = Array.from({ length: n }, (_, i) => i);
   const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) { x.why ??= whyOf(it, x.item) || undefined; if (x.why && x.k === 'choice' && (x.opts[x.right]?.label === x.why || JSON.stringify(x.body ?? '').includes(JSON.stringify(x.why).slice(1, -1)))) x.why = undefined; } return cs; };
   if (step >= UNIT_ROUNDS) { // unit review / tests: one hard question per item
-    return why(shuffle(idx, rnd).slice(0, 15).flatMap((i) => cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read').slice(0, 1)));
+    const used = new Map<string, number>(); // a different kind for each item where one fits
+    return spread(why(shuffle(idx, rnd).slice(0, 15).flatMap((i) => {
+      const cs = cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read');
+      const x = cs.slice().sort((p, q) => (used.get(kindOf(p)) ?? 0) - (used.get(kindOf(q)) ?? 0))[0];
+      if (x) used.set(kindOf(x), (used.get(kindOf(x)) ?? 0) + 1);
+      return x ? [x] : [];
+    })));
   }
   const coin = Math.floor(step / ROUNDS), round = step % ROUNDS;
   const mine = idx.filter((i) => coinOf(n, i) === coin);
@@ -201,21 +239,47 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
     const cs = cardsFor(it, i, 0, rnd);
     const taught = cs.filter((x) => x.k === 'read' || x.inl);
     const rest = cs.filter((x) => !x.inl);
-    out.push(...why(taught), ...why(shuffle(asksOf(rest, up ? cardsFor(it, i, up, rnd) : []), rnd).slice(0, 4)));
+    out.push(...why(taught), ...why(diverse(shuffle(asksOf(rest, up ? cardsFor(it, i, up, rnd) : []), rnd), 4)));
   });
   // A long hadith's next part (and then the whole of it) comes back as a read card in the lessons after it was met.
   const reads = met.flatMap((x) => cardsFor(it, x.i, x.age, rnd).filter((y) => y.k === 'read'));
-  const metAsks = met.flatMap((x) => why(shuffle(mark(hard(x.age), cardsFor(it, x.i, hard(x.age), rnd)).filter((y) => y.k !== 'read'), rnd).slice(0, Math.max(2, Math.ceil(8 / met.length)))));
+  const metAsks = met.flatMap((x) => why(diverse(shuffle(mark(hard(x.age), cardsFor(it, x.i, hard(x.age), rnd)).filter((y) => y.k !== 'read'), rnd), Math.max(2, Math.ceil(8 / met.length)))));
   const back = [...weak, ...shuffle(before, rnd)].filter((v, k, a) => a.indexOf(v) === k && !met.some((x) => x.i === v)).slice(0, 6);
   const backAsks = back.flatMap((i) => why(mark(hard(Math.max(1, round)), cardsFor(it, i, hard(Math.max(1, round)), rnd)).filter((x) => x.k !== 'read').slice(0, 1)));
   const asked = out.filter((x) => x.k !== 'read' && !x.hook).length;
-  const review = shuffle([...metAsks, ...backAsks], rnd).slice(0, Math.max(4, 12 + up - asked));
+  const review = diverse(shuffle([...metAsks, ...backAsks], rnd), Math.max(4, 12 + up - asked));
   // one question of each kind per item (fill-ins and tiles may repeat: each asks a different word)
   const seen = new Set<string>();
-  return [...out, ...reads, ...review].filter((x) => {
-    if (x.k === 'read' || x.k === 'order' || x.prompt === ct('c.qFill')) return true;
+  const fresh1 = (x: Card) => {
+    if (x.k === 'read' || x.k === 'order' || x.prompt === ct('c.qFill') || x.prompt === ct('c.qNext') || x.prompt === ct('c.qOdd') || x.key.startsWith('letter:')) return true;
     const k = `${x.item}|${x.prompt}`; if (seen.has(k)) return false; seen.add(k); return true;
-  });
+  };
+  // typing and tracing are slower: a few a lesson, never most of it
+  const slow = new Map<string, number>(), SLOW: Record<string, number> = { type: 3, trace: 2 };
+  const few = (x: Card) => { const m = SLOW[x.k]; if (!m) return true; const n = slow.get(x.k) ?? 0; if (n >= m) return false; slow.set(x.k, n + 1); return true; };
+  const kept = [...out, ...reads, ...review].filter(fresh1).filter(few);
+  // Every lesson 10-14 exercises over at least 6 kinds (plan "How our courses teach"): a short one is topped up from
+  // this lesson's items, then those met before, kinds not asked yet first.
+  const goal = Math.min(14, 10 + up);
+  let asks = kept.filter((x) => x.k !== 'read' && !x.hook).length;
+  if (asks < goal) {
+    const have = new Set(kept.filter((x) => x.k !== 'read').map(kindOf));
+    const from = [...fresh, ...met.map((x) => x.i), ...back].filter((v, k, a) => a.indexOf(v) === k);
+    const pool = shuffle(from.flatMap((i) => [1, 2, 3, 1, 2, 3].flatMap((r) => cardsFor(it, i, Math.min(3, r + up), rnd))).filter((x) => x.k !== 'read' && !x.inl && !x.hook), rnd);
+    const count = new Map<string, number>(); for (const x of kept) if (x.k !== 'read') count.set(kindOf(x), (count.get(kindOf(x)) ?? 0) + 1);
+    const sig = new Set(kept.map((x) => JSON.stringify([x.item, x.k, 'prompt' in x ? x.prompt : '', (x as { body?: unknown }).body ?? '', x.k === 'choice' ? x.opts[x.right]?.label : ''])));
+    const fill: Card[] = [];
+    for (const pass of [0, 1]) for (const x of pass ? pool : diverse(pool, pool.length)) {
+      if (asks >= goal) break;
+      if (!pass && have.has(kindOf(x))) continue;
+      if ((count.get(kindOf(x)) ?? 0) >= 2 + Math.floor(up / 2) + (x.key.startsWith('letter:') ? 1 : 0)) continue; // no kind fills the lesson
+      const g = JSON.stringify([x.item, x.k, 'prompt' in x ? x.prompt : '', (x as { body?: unknown }).body ?? '', x.k === 'choice' ? x.opts[x.right]?.label : '']);
+      if (sig.has(g) || !fresh1(x) || !few(x)) continue;
+      sig.add(g); have.add(kindOf(x)); count.set(kindOf(x), (count.get(kindOf(x)) ?? 0) + 1); fill.push(x); asks++;
+    }
+    kept.push(...why(fill));
+  }
+  return spread(kept);
 }
 
 // ---------- the run ----------
@@ -401,6 +465,8 @@ export class LessonRun {
   get canCheck(): boolean {
     const c = this.card;
     if (!c || this.sheet) return false;
+    if (c.k === 'type') return this.typed.trim().length > 0;
+    if (c.k === 'trace') return this.traceScore >= 0;
     return c.k === 'choice' ? this.pick >= 0 : c.k === 'order' ? (c.extra?.length ? this.chosen.length > 0 : this.chosen.length === c.pieces.length) : false;
   }
   /** the folds open on this card (a hadith's "Read the full hadith"), by their place */
@@ -408,6 +474,7 @@ export class LessonRun {
   toggle(k: string) { haptic(); if (!this.open.delete(k)) this.open.add(k); this.emit(); }
   private enter() {
     const c = this.card;
+    this.typed = ''; this.traceScore = -1; this.traceN++;
     this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null;
     if (c?.auto) { const f = c.auto; setTimeout(() => { if (this.card === c) f(); }, 350); }
     if (c?.k === 'order') this.bank = shuffle([...c.pieces, ...(c.extra ?? [])].map((_, k) => k));
@@ -463,6 +530,14 @@ export class LessonRun {
     for (let k = this.cards.length - 1; k > this.at; k--) if (this.cards[k].speak) this.cards.splice(k, 1);
     this.continueRead();
   }
+  /** a typed answer as it is typed (the field is the screen's) */
+  typed = '';
+  typeText(v: string) { if (this.sheet) return; const was = this.typed.trim().length > 0; this.typed = v; if (was !== v.trim().length > 0) this.emit(); }
+  /** how much of the letter's shape the finger covered (0 … 1), −1 before any stroke; traceN: a new canvas per card */
+  traceScore = -1; traceN = 0;
+  /** paint again (a cleared tracing pad) */
+  redraw() { this.emit(); }
+  setTrace(score: number) { if (this.sheet) return; const was = this.traceScore >= 0; this.traceScore = score; if (was !== score >= 0) this.emit(); }
   choose(k: number) { if (this.sheet) return; haptic(); sfx.tick(); this.pick = k; this.emit(); }
   /** a piece of an order card: from the bank to the line, or back */
   tapPiece(k: number) {
@@ -484,9 +559,10 @@ export class LessonRun {
       this.matched.add(k); sfx.pop(Math.min(this.matched.size, 4));
       this.left = null; this.bad = null;
       if (this.matched.size === c.pairs.length) { this.judge(c, this.wrongMatch === 0, null); return; }
+      feel('tap'); // (the kit leaves this tap's feel to us: hx)
       this.emit();
     } else {
-      this.wrongMatch++; haptic(30);
+      this.wrongMatch++; haptic(30); feel('reject');
       this.bad = { side, k }; this.emit();
       setTimeout(() => { if (this.bad?.k === k && this.bad.side === side) { this.bad = null; this.emit(); } }, 450);
     }
@@ -494,7 +570,9 @@ export class LessonRun {
   check() {
     const c = this.card;
     if (!c || !this.canCheck) return;
-    if (c.k === 'choice') this.judge(c, c.use !== undefined || this.pick === c.right, c.opts[c.right] ?? null);
+    if (c.k === 'choice') this.judge(c, c.use !== undefined || this.pick === c.right, c.opts[c.right]?.pic ? null : c.opts[c.right] ?? null);
+    else if (c.k === 'type') this.judge(c, typedOk(this.typed, c.answers, c.ar), { label: c.answers[0], ar: c.ar });
+    else if (c.k === 'trace') this.judge(c, this.traceScore >= TRACE_OK, null);
     else if (c.k === 'order') this.judge(c, this.chosen.length === c.pieces.length && this.chosen.every((v, k) => pieceText(c, v) === c.pieces[k]), { label: c.pieces.join(' '), ar: c.ar });
   }
   /** A word's meaning shown (tapped again: hidden). */
@@ -660,9 +738,14 @@ async function streakAfter() {
 /** The Arabic a speaking card asks for: a short dhikr, hadith, ayah or word (≤ 10 words, never cut). */
 function speakText(it: Items, i: number): { s: string; q: boolean } | null {
   const fit = (s: string) => (s && s.split(' ').length <= 10 ? s : '');
-  if (it.kind === 'hadith') { const x = it.items[i]; const s = fit(x?.a ?? ''); return s ? { s, q: false } : null; }
+  if (it.kind === 'hadith') {
+    // the whole hadith when short, else one of its own phrases (cut only at its punctuation), 3 to 10 words
+    const a = (it.items[i]?.a ?? '').trim(), part = a.split(/[،؛.:!؟?«»"]+/).map((q) => q.trim()).find((q) => { const n = q.split(' ').length; return n >= 3 && n <= 10; });
+    const s = fit(a) || part || ''; return s ? { s, q: false } : null;
+  }
   if (it.kind === 'ayah') { const x = it.items[i]; const s = x ? fit(ayahWords(x.words).join(' ')) : ''; return s ? { s, q: true } : null; }
   if (it.kind === 'word') { const x = it.items[i]; return x?.w ? { s: x.w, q: true } : null; }
+  if (it.kind === 'letter') { const x = it.items[i]; const w = x?.starts?.[0]; return w ? { s: w, q: true } : null; } // pronounce the letter: say a word that starts with it
   return null;
 }
 const SPEAK_OFF = 'courseNoSpeak';

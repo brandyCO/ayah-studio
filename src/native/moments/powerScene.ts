@@ -268,7 +268,7 @@ async function run(c: PowerMoment): Promise<boolean> {
   me.forEach((a, i) => a.place(spotR(i), 0, true));
   // Inside the flame, as powerUp.ts: the character lit by the fire's gradient map (dark → deep2 … light → core, the
   // web's feComponentTransfer table fitted as one colour matrix per channel, 80 % at rest), and the flame's base
-  // closing over the feet in front of it (flatFire.ts staticFlame's ff-front: six bands fading in from the knees).
+  // closing over the feet in front of it (flatFire.ts staticFlame's ff-front: fading in over the feet only).
   const stops = [P.deep2, P.n3, P.n2, P.hi, P.core].map((hx) => [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16)));
   const gm: number[] = [];
   for (let ch = 0; ch < 3; ch++) {
@@ -279,12 +279,13 @@ async function run(c: PowerMoment): Promise<boolean> {
     gm.push(b * 0.3, b * 0.59, b * 0.11, 0, a);
   }
   gm.push(0, 0, 0, 1, 0);
-  const u = figW / 200, fL = -0.8 * figW, fT = -figH * 0.2 - 4, fW = figW * 1.6, fH = figH * 0.2 + 4 + figW * 0.06 + R * 0.5;
+  const u = figW / 200, fL = -0.8 * figW, fT = -figH * 0.07 - 4, fW = figW * 1.6, fH = figH * 0.07 + 4 + figW * 0.06 + R * 0.5;
   const front = drawCanvas(fW, fH, SC, (g) => {
     g.lineJoin = 'round';
     g.translate(-fL, -fT); // origin at the feet's centre
-    // The flame's base in one piece, faded in smoothly from the knees (bands showed as stripes on the phone).
-    const y1 = -figH * 0.2;
+    // The flame's base in one piece, faded in over the feet only (from the knees it hid the robe's hem and legs, and
+    // the hands resting beside the hem looked loose on the phone, 2026-12-08).
+    const y1 = -figH * 0.07;
     drawFire(g, 0, baseDy, FS, FIRE, 0);
     g.globalCompositeOperation = 'destination-in';
     const fade = g.createLinearGradient(0, y1, 0, figH * 0.02);

@@ -22,7 +22,9 @@ import { ALERT_PRAYERS, BEFORE, SOUNDS, anyAlert, askExact, exactAllowed, prayer
 import { RISK_TIMES, nudgeSettings, setNudgeSettings } from '../../ui/nudges';
 import { smartReminder } from '../../data/usualTime';
 import { setSoundsOn, soundsOn } from '../../ui/sfx';
+import { hapticsOn, setHapticsOn } from '../../haptics';
 import { setUsageOn, usageOn } from '../../usage';
+import { setShakeOn, shakeAvailable, shakeOn } from '../../ui/shakeReport';
 import { account } from '../../cloud/auth';
 import { isNative, hasPlugin } from '../../native';
 import { PUBLIC_URL } from '../../cloud/config';
@@ -232,6 +234,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
       haptic(6); appMode = m; await NUi.appearance?.({ mode: m, hash: location.hash }).catch(() => null);
     }), appMode === m))),
     await item('snd', soundsOn() ? 'bell' : 'bellOff', t(soundsOn() ? 'set.soundsOn' : 'set.soundsOff'), set(() => setSoundsOn(!soundsOn())), soundsOn()),
+    await item('hap', hapticsOn() ? 'vibrate' : 'vibrateOff', t(hapticsOn() ? 'set.hapticsOn' : 'set.hapticsOff'), set(() => setHapticsOn(!hapticsOn())), hapticsOn()),
     await item('easy', 'book', t(easyOn() ? 'set.easyOn' : 'set.easyOff'), set(() => setEasy(!easyOn())), easyOn()),
     await item('usage', 'target', t(usageOn() ? 'set.usageOn' : 'set.usageOff'), set(() => setUsageOn(!usageOn())), usageOn()),
     note(t('set.usageHelp')),
@@ -240,7 +243,8 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     await item('fb', 'feedback', fe('fb.door'), later(() => import('../../ui/feedback').then((m) => m.openFeedback()))),
     acc ? await item('blk', 'lock', fe('fb.blocked'), later(() => import('../../ui/friends').then((m) => m.openBlocked()))) : null,
     await item('help', 'help', fe('fb.help'), later(() => window.open(supportUrl(), '_blank', 'noopener'))),
-    await item('rep', 'flag', t('set.report'), later(() => import('../../ui/report').then((m) => m.openReport()))))) };
+    await item('rep', 'flag', t('set.report'), later(() => import('../../ui/report').then((m) => m.openReport()))),
+    shakeAvailable() ? await item('shake', 'flag', fe('fb.shake'), set(() => setShakeOn(!shakeOn())), shakeOn()) : null)) };
 }
 
 /** Prayer times by city: the kit's own page with a text field. */

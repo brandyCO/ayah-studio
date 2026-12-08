@@ -27,7 +27,8 @@ import { showReader } from './ui/reader';
 import { initAuth } from './cloud/auth';
 import { startSync } from './cloud/sync';
 import { setupOffline } from './offline';
-import { hasPlugin, isIOS, isNative } from './native';
+import { hasPlugin, isNative } from './native';
+import { installHaptics } from './haptics';
 import { initI18n, t } from './i18n';
 import { applyTheme } from './ui/theme';
 import { applyLite } from './lite';
@@ -39,6 +40,7 @@ import { watchVitals } from './perf';
 import { quietPlayer } from './ui/playerHub';
 import { mover, setMover } from './native/moveHook';
 
+installHaptics(); // every vibration the phone's own system haptics (src/haptics.ts)
 const app = document.getElementById('app')!;
 let cleanup: (() => void) | null = null;
 let routeId = 0;
@@ -426,6 +428,7 @@ applyTheme(); // the user's brand gradient, before the first screen
 applyLite(); // old-phone mode: heavy decorations off (src/lite.ts)
 try { document.documentElement.classList.toggle('easy', localStorage.getItem('easyMode') === 'on'); } catch { /* storage blocked */ } // easy mode: bigger text and buttons
 initErrors(); // crash reports, only when a Sentry DSN is set (src/errors.ts)
+void import('./ui/shakeReport').then((m) => m.initShake()); // shake to report a problem (Android app)
 try { if (localStorage.getItem('appCheck') === '1') void import('./appCheck').then((m) => m.installAppCheck()); } catch { /* none */ } // the full-app emulator check (scripts/screen-check.mjs)
 window.addEventListener('prefs-synced', () => applyTheme()); // picked on another device
 if (kidsOn()) { if (!location.hash.startsWith('#/kids')) history.replaceState(null, '', '#/kids'); }
@@ -514,7 +517,6 @@ watchVitals(); // real-use speed (this device only, Device check)
 if (isNative()) void import('./native/nativeUi').then((m) => m.loadKept()); // pictures the phone kept from the last run
 if (isNative()) void import('./appLinks'); // a shared link opened the app: go to its route
 if (isNative()) void import('./backButton'); // Android back like Duolingo: sheet, then screen, then home tab, then out
-if (isIOS()) void import('./iosHaptics').then((m) => m.installIosHaptics()); // taps felt on the iPhone too
 // Notification taps: one handler, listening before anything else (a tap that started the app goes to the first one).
 if (isNative()) void import('./ui/notifTap').then((m) => m.watchNotifTaps());
 if (isNative()) later(() => void import('./ui/widgets').then((m) => m.initWidgets())); // streak, tasbih, prayer widgets

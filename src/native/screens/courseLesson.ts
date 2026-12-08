@@ -9,7 +9,7 @@ import { surahName, t as tc } from '../../i18n';
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
 import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
-import { pieceText, type Card, type Opt } from '../../ui/courseCards';
+import { cardKit, pieceText, type Card, type Opt } from '../../ui/courseCards';
 import { CAST_FIG, type CastId } from '../../ui/courseCast';
 import { WHY } from '../../ui/courseReport';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
@@ -17,6 +17,7 @@ import { toast } from '../../ui/dom';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt } from './base';
+import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, figureSvg, parse } from '../../ui/figure';
 import {
   BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, row, safe, showTree,
@@ -40,6 +41,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     noteLamps(await showTree(tree, taps, { slide, by: me }));
   };
   void paint();
+  cardKit.draw = true; // tracing on the kit's pad (lessonParts.ts)
   const prep = await prepareLesson(c, unitId, which);
   if (stopped) return () => {};
   if (prep === 'back') { back(); return () => {}; }
@@ -156,6 +158,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta), bg: dim }; }
   const card = r.card!;
   const kids: N[] = [];
+  let fields: Tree['fields'], fid = '';
   let answer: N | null = null;
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
   const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k) };
@@ -164,21 +167,51 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, ...wordO }));
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
-    if (card.k !== 'match' && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
+    if ('body' in card && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
     // Marwan 2026-12-07: the text asked about and the answers each keep their own part of the screen. The answers sit
     // fixed above CHECK; only the text above them scrolls, so nothing pushes anything off screen.
-    if (card.k === 'choice') answer = (colN({ gap: 10, k: 'ans' }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
+    if (card.k === 'choice' && card.opts.some((o) => o.pic)) {
+      // Choose the picture: a 2 × 2 grid of pictures, each with its words under it (Duolingo's)
+      const pics = await Promise.all(card.opts.map((o) => o.pic ? picArt(o.pic) : Promise.resolve('')));
+      const cell = (k: number) => picOpt(card.opts[k], pics[k], state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked);
+      const rows: N[] = [];
+      for (let k = 0; k < card.opts.length; k += 2) rows.push(row({ gap: 10, al: 's' }, cell(k), k + 1 < card.opts.length ? cell(k + 1) : colN({ grow: 1 })));
+      answer = colN({ gap: 10, k: 'ans' }, ...rows);
+    } else if (card.k === 'choice') answer = (colN({ gap: 10, k: 'ans' }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
+    else if (card.k === 'type') {
+      // a real text field (the phone's own keyboard; Arabic when the answer is Arabic) over this box
+      fid = `ft${r.at}`;
+      fields = [{ id: fid, pad: 14, ...(r.typed ? {} : { value: '' }), hint: ct(card.ar ? 'c.typeAr' : 'c.typeHere'), enter: 'done', focus: !r.sheet, z: card.ar ? 22 : 17, c: th.text, hc: th.muted, rtl: card.ar || undefined }];
+      taps.field = (_f, v, submit) => { r.typeText(v); if (submit && r.canCheck && !r.sheet) r.check(); };
+      answer = colN({ k: 'ans' }, row({ id: fid, minH: 64, r: 16, bd: [2, alpha(th.text, 0.15)], bg: th.card }));
+    }
+    else if (card.k === 'trace') {
+      // trace the letter on the kit's pad: the phone draws the ink, each stroke comes back to be measured
+      const S = Math.min(300, innerWidth - 64);
+      if (pad?.n !== r.traceN) {
+        pad?.stop();
+        const g = await traceGuide(card.letter, S);
+        const p: Pad = { n: r.traceN, id: newPad(), g, strokes: [], stop: () => {} };
+        p.stop = onTrace(p.id, (pts) => { if (pad !== p) return; p.strokes.push(pts); r.setTrace(traceScore(p.g, p.strokes).ok ? 1 : 0); });
+        pad = p;
+      }
+      const p = pad;
+      const clear = () => { p.stop(); p.id = newPad(); p.strokes = []; p.stop = onTrace(p.id, (pts) => { if (pad !== p) return; p.strokes.push(pts); r.setTrace(traceScore(p.g, p.strokes).ok ? 1 : 0); }); r.setTrace(-1); r.redraw(); };
+      answer = colN({ k: 'ans', al: 'c', gap: 10 }, row({ k: p.id, self: 'c' }, tracePad(p.id, p.g, th)),
+        r.sheet ? null : row({ self: 'c', p: [6, 14, 6, 14], tap: taps.on(clear), label: ct('c.traceClear') }, tx(ct('c.traceClear'), 15, BLUE, { wt: 800 })));
+    }
     else if (card.k === 'order') {
       const piece = (k: number) => pieceNode(pieceText(card, k), card.ar, taps.on(() => r.tapPiece(k)), th, hadith);
       const rtl = card.ar || card.dir === 'rtl' || undefined;
       answer = colN({ k: 'ans' }, row({ wrap: true, gap: 8, jc: 's', minH: 60, p: [8, 0, 8, 0], rtl, k: 'line' }, ...r.chosen.map(piece)),
         colN({ h: 2, bg: alpha(th.text, 0.15) }),
         row({ wrap: true, gap: 8, jc: 'c', minH: 60, p: [8, 0, 8, 0], rtl, k: 'bank' }, ...r.bank.filter((k) => !r.chosen.includes(k)).map(piece)));
-    } else {
+    } else if (card.k === 'match') {
       const side = (s: 'l' | 'r') => colN({ grow: 1, gap: 10 }, ...(s === 'l' ? r.L : r.R).map((k) => {
         const o = card.pairs[k][s === 'l' ? 0 : 1];
         const st = r.matched.has(k) ? 'ok' : r.bad?.side === s && r.bad.k === k ? 'bad' : s === 'l' && r.left === k ? 'on' : '';
-        return optNode(o, st, r.matched.has(k) || r.sheet ? undefined : taps.on(() => r.tapMatch(s, k)), th, hadith, r.asked);
+        const n = optNode(o, st, r.matched.has(k) || r.sheet ? undefined : taps.on(() => r.tapMatch(s, k)), th, hadith, r.asked);
+        return s === 'r' && r.left !== null ? { ...n, hx: true } : n; // its own feel (right / wrong)
       }));
       kids.push(row({ gap: 10, al: 's' }, side('l'), side('r')));
     }
@@ -236,7 +269,8 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const foot = (extra: Partial<N> = {}) => {
     const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
       : card.k === 'match' ? null
-      : r.canCheck ? btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E) : offBtn(ct('c.check'), th);
+      : r.sheet ? btn(ct('c.check'), undefined, GREEN, GREEN_E) // pressed: stays green while the sheet rises over it
+      : r.canCheck ? { ...btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E), hx: true } : offBtn(ct('c.check'), th);
     const cant = card.k === 'read' && card.speak && !r.speech?.done ? btn(ct('c.speakCant'), taps.on(() => r.noSpeak()), th.card, alpha(th.text, 0.15), th.text, { bd: [2, alpha(th.text, 0.15)] }) : null;
     return colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot', ...extra }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
   };
@@ -250,13 +284,14 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
-    // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays, unseen, under it)
-    if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot({ op: 0, tap: undefined })), { ...dock, abs: [null, 0, 0, 0] });
+    // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays under it, so the bottom is never empty while it rises)
+    if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot()), { ...dock, abs: [null, 0, 0, 0] });
   } else {
     dock = foot();
     if (ansArea) dock = colN({ k: 'split' }, ansArea, dock);
   }
-  return { top, body, dock, bg: th.bg };
+  void fid;
+  return { top, body, dock, bg: th.bg, fields };
 }
 
 const MIC = '<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
@@ -303,6 +338,27 @@ function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: 
     : st === 'on' ? [BLUE, mix(BLUE, th.card, 0.12), BLUE_E] : [alpha(th.text, 0.15), th.card, th.text];
   return colN({ p: o.ar ? [10, 16, 10, 16] : [14, 16, 14, 16], r: 16, bd: [2, line], edge: [2, line], bg: fill, minH: 52, jc: 'c', al: 'c', tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : st === 'bad' && !o.ar ? { anim: 'shake' as const, k: `bad${n}:${o.label}` } : { k: `o${o.label}` }) },
     o.ar ? arText(o.label, !hadith, 19, ink, { lh: 40 }) : tx(o.label, 16, ink, { lh: 23, ta: 'c' }));
+}
+/** A choice's picture, drawn once as art (its SVG as it is). */
+interface Pad { n: number; id: string; g: TraceGuide; strokes: number[][]; stop: () => void }
+let pad: Pad | null = null;
+
+function picArt(svg: string): Promise<string> {
+  let h = 0; for (let i = 0; i < svg.length; i++) h = (h * 31 + svg.charCodeAt(i)) | 0;
+  return drawn(`cl-pic:${h}`, () => {
+    const d = document.createElement('div'); d.style.cssText = 'width:132px;height:132px';
+    d.innerHTML = svg;
+    const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', '132'); g?.setAttribute('height', '132');
+    return d;
+  }, 132, 132);
+}
+/** A picture choice: the picture over its words, in the state's colours (as optNode). */
+function picOpt(o: Opt, art: string, st: string, tap: string | undefined, th: Look, hadith: boolean, n = 0): N {
+  const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, th.card, 0.12), RED_E] : st === 'ok' ? [GREEN, mix(GREEN, th.card, 0.14), GREEN_E]
+    : st === 'on' ? [BLUE, mix(BLUE, th.card, 0.12), BLUE_E] : [alpha(th.text, 0.15), th.card, th.text];
+  return colN({ grow: 1, p: [10, 8, 10, 8], r: 16, bd: [2, line], edge: [2, line], bg: fill, al: 'c', gap: 6, tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : { k: `o${o.label}` }) },
+    art ? artN(art, 132, 132) : null,
+    o.pic ? null : o.ar ? arText(o.label, !hadith, 17, ink, { lh: 34 }) : tx(o.label, 15, ink, { lh: 21, ta: 'c', wt: 800 }));
 }
 function pieceNode(s: string, ar: boolean, tap: string, th: Look, hadith: boolean): N {
   return row({ p: [10, 14, 10, 14], r: 14, bd: [2, alpha(th.text, 0.15)], edge: [2, alpha(th.text, 0.15)], bg: th.card, fit: true, tap, label: s, k: `p${s}` },

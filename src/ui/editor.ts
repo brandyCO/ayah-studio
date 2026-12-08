@@ -1011,7 +1011,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const readPref = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
   const savePref = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
 
-  /** Layout → Watermark: Ayamo mark, the user's own text or logo, or none at all. */
+  /** Layout → Watermark: Monaya mark, the user's own text or logo, or none at all. */
   let markRaf = 0;
   function watermarkPanel(): Node[] {
     return markPanel({
@@ -2685,12 +2685,12 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     ].filter((x) => x.length > 2);
     lines.push('', tags.join(' '), '');
     const link = templateLink();
-    if (ar) lines.push(`اصنع هذا المقطع بنفسك في Ayamo: ${link}`);
-    else lines.push(`Make this reel yourself in Ayamo: ${link}`);
+    if (ar) lines.push(`اصنع هذا المقطع بنفسك في Monaya: ${link}`);
+    else lines.push(`Make this reel yourself in Monaya: ${link}`);
     return lines.join('\n');
   }
   /** A link that opens this reel (ayat, reciter, and the look when it is one of our styles or vibes)
-   *  as a new reel in Ayamo: anyone who sees the post can make their own. */
+   *  as a new reel in Monaya: anyone who sees the post can make their own. */
   function templateLink(): string {
     const vibe = currentVibe(project);
     const style = vibe ? null : currentStyle(project);

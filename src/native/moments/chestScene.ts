@@ -16,6 +16,8 @@ import { picture } from '../domPicture';
 import { Scene, alpha, argb, drawCanvas, play, ready, svgCanvas as svgPicture, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';
+import { myFigureCode } from '../../ui/actor';
+import { figureSvg, parse } from '../../ui/figure';
 import { nFlare } from './flare';
 import type { Rarity } from '../../ui/flare';
 import { FONT, cText, celOk, cssCol, cssText, glyphs, tEm, tFont, load, round, text, type Txt } from './draw';
@@ -34,7 +36,22 @@ export interface ChestMoment {
 }
 
 const CRACKS = ['M27 40l3 5.5-2.2 4.5 3.6 5.5 -1.6 4', 'M53 38.5l-2.4 6.5 3 3.6-2.2 6.4', 'M15 29l5.5 2.6 3.6-2.2', 'M64 45l-4.8 3 2 4.6-3.8 4', 'M41 15.5l-1.4 4.6 2.8 2.8-1.8 3.6', 'M33 60l3.4-3.2 3.6 2.6 3.2-3.4'];
-const SPILL: [number, number][] = [[5, 86], [95, 85], [15, 90], [85, 90], [-2, 81], [102, 80], [27, 91], [73, 91], [50, 91]];
+
+/** The box [x0, y0, x1, y1] of a path of M / L / H / V moves (absolute or relative), grown by `pad`. */
+function pathBox(d: string, pad: number): number[] {
+  const t = d.match(/[MLHVmlhv]|-?[\d.]+/g) ?? [];
+  let x = 0, y = 0, cmd = 'M', i = 0;
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  const n = () => +t[i++];
+  while (i < t.length) {
+    if (/[A-Za-z]/.test(t[i])) cmd = t[i++];
+    if (cmd === 'M' || cmd === 'L') { x = n(); y = n(); } else if (cmd === 'm' || cmd === 'l') { x += n(); y += n(); }
+    else if (cmd === 'H') x = n(); else if (cmd === 'h') x += n(); else if (cmd === 'V') y = n(); else if (cmd === 'v') y += n();
+    else break;
+    b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y);
+  }
+  return [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+}const SPILL: [number, number][] = [[5, 86], [95, 85], [15, 90], [85, 90], [-2, 81], [102, 80], [27, 91], [73, 91], [50, 91]];
 const SPILLS = [3, 4, 6, 7, 9];
 const COIN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 20 22"><circle cy="2" r="9" fill="#e0a000"/><circle r="9" fill="#ffd23f"/><circle r="5" fill="none" stroke="#e0a000" stroke-width="2"/><circle cx="-3.2" cy="-3.2" r="2" fill="#fff8d0"/></svg>';
 const TWIN_AT = [[0.96, 0.7], [0.04, 0.7], [0.5, -0.06]];
@@ -79,14 +96,27 @@ function artPics(tier: number, AW: number, AH: number, SC: number, core: string)
   const shadowSvg = [...art.children].find((x) => x.tagName.toLowerCase() === 'svg' && x.querySelector('.ck-shadow'))?.outerHTML ?? '';
   const boxSvg = [...art.children].filter((x) => x.tagName.toLowerCase() === 'svg' && !x.querySelector('.ck-shadow'))[0]?.outerHTML ?? '';
   const key = `chest|${tier}|${Math.round(AW * SC)}|${core}|${(art.innerHTML.match(/fill="#[0-9a-f]{6}"/g) ?? []).slice(0, 3).join()}`;
-  const ap = (name: string, svg: string) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, SC)) : 0);
+  // the four the scene waits for first
+  const ap = (name: string, svg: string, pri = 0, sc = SC) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, sc), { pri }) : 0);
+  // the aura is a soft glow: half the phone's scale is plenty (it was the heaviest chest picture to hand over)
   const [pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura] = [
-    ap('shadow', shadowSvg), ap('box', boxSvg), ap('lid', layerSvg('.ck-lid')), ap('lock', layerSvg('.ck-lock')),
-    ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura')),
+    ap('shadow', shadowSvg, 2), ap('box', boxSvg, 2), ap('lid', layerSvg('.ck-lid'), 2), ap('lock', layerSvg('.ck-lock'), 2),
+    ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura'), 0, Math.min(SC, 1.5)),
   ];
-  const crackSvg = (d: string, w: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76"><path d="${d}" fill="none" stroke="${core}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const pCracks = CRACKS.map((d, i) => want(`${key}|crack${i}`, () => svgPicture(crackSvg(d, 1.3), AW, AH, SC)));
-  const pSeam = want(`${key}|seam`, () => svgPicture(crackSvg('M10 38.2H70', 2), AW, AH, SC));
+  // Each crack (and the seam) only as big as its own stroke, drawn straight on a canvas: they used to be six full-size
+  // chest pictures, mostly empty, made and handed over before the prizes on a slow phone (QA run 102).
+  const line = (d: string, w: number, name: string) => {
+    const b = pathBox(d, w / 2 + 0.6), k = AW / 80;
+    const r = { x: b[0] * k, y: b[1] * k, w: (b[2] - b[0]) * k, h: (b[3] - b[1]) * k };
+    const i = want(`${key}|${name}`, () => drawCanvas(r.w, r.h, SC, (g) => {
+      g.scale(k, k); g.translate(-b[0], -b[1]);
+      g.strokeStyle = core; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.stroke(new Path2D(d));
+    }));
+    return { i, r };
+  };
+  const pCracks = CRACKS.map((d, i) => line(d, 1.3, `crack${i}c`));
+  const pSeam = line('M10 38.2H70', 2, 'seamc');
   return { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam };
 }
 
@@ -97,7 +127,25 @@ export function warmChest(light: number): void {
     const tier = chestTier(light);
     const SW = Math.min(innerWidth * 0.62, 240);
     artPics(tier, SW, SW * 76 / 80, Math.min(3, window.devicePixelRatio || 1), rewardPalette().core);
+    // The character's pictures at the moment's size too (kept per look and size), so it stands there from the start.
+    const code = myFigureCode();
+    if (code && warmedActor !== `${code}|${SW}`) {
+      warmedActor = `${code}|${SW}`;
+      const a = stageActor('cel-actor', code, SW * 0.46);
+      if (a) void a.ready.then(() => a.hide(0, 0));
+    }
   } catch { /* warmed on the tap instead */ }
+}
+let warmedActor = '';
+
+/** The user's character as one still picture (what the Stage draws at rest: the figure and its shadow), standing in
+ *  until the moving one is ready. */
+function stillSvg(code: string): string {
+  const f = parse(code);
+  if (!f) return '';
+  const d = new DOMParser().parseFromString(figureSvg(f, { still: true }), 'image/svg+xml').documentElement;
+  for (const k of [...d.children]) if (!k.classList.contains('fg-act') && !k.classList.contains('fg-shadow') && k.tagName.toLowerCase() !== 'defs') k.remove();
+  return new XMLSerializer().serializeToString(d);
 }
 
 /** Plays it; false when the phone could not (nothing is shown then). Resolves when closed. */
@@ -113,8 +161,11 @@ async function run(c: ChestMoment): Promise<boolean> {
   const core = P.core, hi = P.hi, n2 = P.n2, n3 = P.n3;
   const night = `hsl(${P.hue} 55% 13%)`, night3 = `hsl(${P.hue} 35% 4%)`;
   const pics: number[] = [];
-  const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null) => { const i = want(key, make); pics.push(i); return i; };
-  const tpic = (t: Txt) => pic(t.key, () => t.draw(SC));
+  type PO = { pri?: number; after?: Promise<unknown> };
+  /** What the prizes and the words after them need: the cards pour only once these are with the phone. */
+  const after: number[] = [];
+  const pic = (key: string, make: () => HTMLCanvasElement | Promise<HTMLCanvasElement | null> | null, o?: PO) => { const i = want(key, make, o); pics.push(i); if (o?.after) after.push(i); return i; };
+  const tpic = (t: Txt, o?: PO) => pic(t.key, () => t.draw(SC), o);
 
   // ---- layout (cel.css .cel: a centred column, gap 10 px, padding 24 / 16; celebrate.css: the chest's stage
   // min(62vw, 240px), the slot of hint and prizes ≥ 112 px, prize cards 76 px wide, gap 10 / 8)
@@ -125,7 +176,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   const tapH = Math.max(...hints.map((x) => x.h));
   const lb = (s: string) => text(s, lbF, lbC, 76, tEm(tLb), rtl);
   const gl = glyphs(lbF, lbC, 16, SC);
-  pics.push(gl.i);
+  pics.push(gl.i); after.push(gl.i);
   type Card = { l: Loot; label: Txt | null; word: Txt | null; nw: number; h: number; x: number; y: number };
   const cards: Card[] = c.loot.map((l) => {
     if (l.kind === 'light') {
@@ -177,6 +228,20 @@ async function run(c: ChestMoment): Promise<boolean> {
   const BW = SW, AW = SW, AH = SW * 76 / 80;
   const artY = (SW - AH) / 2;
 
+  // ---- the user's character (on the Stage, over the moment; celebrate.css `.cel-actor`: 46 % of the stage wide, 36 %
+  // past its start edge, 4 % below it, kept on screen). Made before the moment's pictures, and what shows only after
+  // the taps waits for it (or the first tap, or 4 s), so its own pictures are drawn first; until they are with the
+  // phone a still of it stands in its place (QA 2026-12-08, run 95 at 6x: no character for 15 s, no hint).
+  const sa = stageActor('cel-actor', undefined, SW * 0.46);
+  const aw = SW * 0.46, ah = aw * 1.31, ax = rtl ? Math.min(W - 8 - aw, stageR.x + SW * 1.36 - aw) : Math.max(8, stageR.x - SW * 0.36);
+  const ay = stageR.y + SW * 1.04 - ah;
+  let live = false, gateOpen!: () => void;
+  const gate = new Promise<void>((r) => { gateOpen = r; });
+  if (sa) { void sa.ready.then(() => { live = true; gateOpen(); }); window.setTimeout(gateOpen, 4000); } else gateOpen();
+  const late: PO = { pri: -1, after: gate };
+  const code = myFigureCode();
+  const stillI = sa && code ? pic(`chest|still|${code}|${Math.round(aw * SC)}`, () => { const v = stillSvg(code); return v ? svgPicture(v, aw, ah, SC) : null; }, { pri: 1 }) : 0;
+
   // ---- the chest's pictures, one per layer (chest.ts's own SVG strings; cached per tier, size and look)
   const { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam } = artPics(tier, AW, AH, SC, core);
   const GL = 0.075 * AW;
@@ -193,7 +258,7 @@ async function run(c: ChestMoment): Promise<boolean> {
     mk.addColorStop(0, 'rgba(0,0,0,0)'); mk.addColorStop(0.34, '#000'); mk.addColorStop(0.66, '#000'); mk.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = mk; g.fillRect(0, 0, BMW, BMH);
   }));
-  pics.push(pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, ...pCracks, pSeam, pGlint, pCoin, pBeam);
+  pics.push(pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, ...pCracks.map((p) => p.i), pSeam.i, pGlint, pCoin, pBeam);
   // The upgrade badge ×2 ×3 ×4 (celebrate.css .cel-up: a disc 30 % of the chest, white rim, its own colours).
   const ups = c.up > 1 ? [2, 3, 4].filter((k) => k <= c.up) : [];
   const UB = SW * 0.3, UG = 26;
@@ -229,14 +294,14 @@ async function run(c: ChestMoment): Promise<boolean> {
     const gr = g.createRadialGradient(NH / 2, NH / 2, 0, NH / 2, NH / 2, NH / 2);
     gr.addColorStop(0, rgba(hi, 0.7)); gr.addColorStop(0.38, rgba(n3, 0.3)); gr.addColorStop(0.68, rgba(n3, 0));
     g.fillStyle = gr; g.fillRect(0, 0, NH, NH);
-  }));
+  }), { pri: 1 });
   const nrCore = pic(`cel-nr-core|${hi}|${core}|${SC}`, () => drawCanvas(NC + 24, NC + 24, SC, (g) => {
     const m = 12, r = NC / 2, c0 = m + r;
     g.shadowColor = rgba(hi, 0.7); g.shadowBlur = 14;
     const gr = g.createRadialGradient(m + NC * 0.45, m + NC * 0.4, 0, c0, c0, r);
     gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.3, '#ffffff'); gr.addColorStop(0.52, core); gr.addColorStop(0.72, rgba(hi, 0.8)); gr.addColorStop(0.76, rgba(hi, 0));
     g.fillStyle = gr; g.beginPath(); g.arc(c0, c0, r, 0, Math.PI * 2); g.fill();
-  }));
+  }), { pri: 1 });
   const nrBody = s.layer({ k: 1, c: '#00000000', x: -0.06 * SW, y: 0.02 * SW, w: NR, h: NR, p: stg, op: 0 });
   const nrHop = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: NR, h: NR, p: nrBody });
   const nrFlare = s.layer({ k: 1, c: '#00000000', x: 0, y: 0, w: NR, h: NR, p: nrHop });
@@ -263,8 +328,8 @@ async function run(c: ChestMoment): Promise<boolean> {
   const lid = L(pLid, { oy: 0.5025 });
   const inside = pIn ? s.layer({ i: pIn, x: 0, y: 0, w: AW, h: AH, p: lid, op: 0 }) : -1;
   const lock = L(pLock);
-  const cracks = pCracks.map((p) => L(p, { op: 0 }));
-  const seam = L(pSeam, { op: 0 });
+  const cracks = pCracks.map((p) => s.layer({ i: p.i, ...p.r, p: artL, op: 0 }));
+  const seam = s.layer({ i: pSeam.i, ...pSeam.r, p: artL, op: 0 });
   const glints = [[16, 12], [66, 16], [70, 44], [9, 50]].map(([x, yy]) => s.layer({ i: pGlint, x: ((x - 3) / 80) * AW, y: ((yy - 3) / 76) * AH, w: GL, h: GL * 1.05, p: artL, op: 0 }));
   const coins = SPILL.slice(0, SPILLS[tier]).map(([x, yy]) => s.layer({ i: pCoin, x: (x / 100) * BW - 0.05 * BW, y: (yy / 100) * BW - 0.066 * BW, w: coinW, h: coinH, p: box, op: 0 }));
   const upX = rtl ? 0 : BW - UB, upY = 0.04 * BW;
@@ -286,18 +351,18 @@ async function run(c: ChestMoment): Promise<boolean> {
   s.layer({ k: 3, st: [[0, '#ffffffff'], [0.18, '#ffffffff'], [0.4, argb(hi)], [0.7, argb(n2)], [1, argb(n2, 0)]], cx: 0.5, cy: 0.485, rx: 0.15, ry: 0.15, x: 0, y: 0, w: SEED, h: SEED, p: seed });
   const dim = c.epic ? s.layer({ k: 3, st: [[0.3, '#00000000'], [1, '#8c000000']], cx: 0.5, cy: 0.42, rx: 0.6, ry: 0.45, x: 0, y: 0, w: W, h: H, op: 0 }) : -1;
   // The hint under the chest, one picture per wording.
-  const tapL = hints.map((t) => s.layer({ i: tpic(t), x: (W - t.w) / 2, y: tapY + (tapH - t.h) / 2, w: t.w, h: t.h, op: 0 }));
+  const tapL = hints.map((t) => s.layer({ i: tpic(t, { pri: 1 }), x: (W - t.w) / 2, y: tapY + (tapH - t.h) / 2, w: t.w, h: t.h, op: 0 }));
   // The prizes: a card each (art in its tile, the name under it; the Light counted in its label).
   const G = 18;
   const tile = (rare: boolean) => pic(`chest|tile|${rare ? 1 : 0}|${n2}|${SC}`, () => drawCanvas(64 + 2 * G, 64 + 2 * G, SC, (g) => {
     if (rare) { g.shadowColor = 'rgba(255, 224, 138, .45)'; g.shadowBlur = 18 * SC; }
     round(g, G, G, 64, 64, 18); g.fillStyle = rgba(P.n1, 0.18); g.fill();
     g.shadowBlur = 0; g.lineWidth = 1; g.strokeStyle = rare ? '#ffe08a' : rgba(n2, 0.45); g.stroke();
-  }));
+  }), late);
   const halo = pic(`chest|halo|${hi}|${SC}`, () => drawCanvas(96, 96, SC, (g) => {
     const gr = g.createRadialGradient(48, 48, 0, 48, 48, 48);
     gr.addColorStop(0, rgba(hi, 0.5)); gr.addColorStop(0.7, rgba(hi, 0)); g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
-  }));
+  }), late);
   const rib = text(wd.rare.toUpperCase(), `900 10px ${FONT}`, '#2a1c00', 120, 0.08, rtl);
   const ribW = rib.w + 14, ribH = rib.h + 4;
   const ribPic = pic(`chest|rib|${Math.round(ribW)}|${SC}|${rib.key}`, async () => {
@@ -309,38 +374,41 @@ async function run(c: ChestMoment): Promise<boolean> {
       gr.addColorStop(0, '#ffe08a'); gr.addColorStop(0.5, '#fff4c4'); gr.addColorStop(1, '#ffe08a'); g.fillStyle = gr; g.fill();
       g.drawImage(t, 4 + (ribW - rib.w) / 2, 4 + (ribH - rib.h) / 2, rib.w, rib.h);
     });
-  });
+  }, late);
   let lightCard: R | null = null;
   const cardLs = cards.map((cd) => {
     const rare = cd.l.kind === 'item' && !!cd.l.rare;
     const card = s.layer({ k: 1, c: '#00000000', x: cd.x, y: cd.y, w: 76, h: cd.h, op: 0 });
     const tl = s.layer({ i: tile(rare), x: 6 - G, y: -G, w: 64 + 2 * G, h: 64 + 2 * G, p: card });
     const hl = s.layer({ i: halo, x: 6 + 32 - 48, y: 32 - 48, w: 96, h: 96, p: card, op: 0 });
-    const ai = s.layer({ i: pic(`chest|art|${Math.random()}!`, () => prizeArt(cd.l, P, SC)), x: 6, y: 0, w: 64, h: 64, p: tl === -1 ? card : card });
+    const ai = s.layer({ i: pic(`chest|art|${Math.random()}!`, () => prizeArt(cd.l, P, SC), late), x: 6, y: 0, w: 64, h: 64, p: tl === -1 ? card : card });
     let num = -1;
     if (cd.l.kind === 'light') {
       lightCard = { x: cd.x, y: cd.y, w: 76, h: cd.h };
       const word = cd.word!, sp = 4, lw = cd.nw + sp + word.w, lx = (76 - lw) / 2;
       const nx = rtl ? lx + word.w + sp : lx, wx = rtl ? lx : lx + cd.nw + sp;
       num = s.layer({ k: 2, i: gl.i, gw: gl.gw, pw: gl.pw, al: rtl ? 0 : 2, pre: 1, v: 0, x: nx, y: 70, w: cd.nw, h: 16, p: card });
-      s.layer({ i: tpic(word), x: wx, y: 70 + (16 - word.h) / 2, w: word.w, h: word.h, p: card });
-    } else s.layer({ i: tpic(cd.label!), x: (76 - cd.label!.w) / 2, y: 70, w: cd.label!.w, h: cd.label!.h, p: card });
+      s.layer({ i: tpic(word, late), x: wx, y: 70 + (16 - word.h) / 2, w: word.w, h: word.h, p: card });
+    } else s.layer({ i: tpic(cd.label!, late), x: (76 - cd.label!.w) / 2, y: 70, w: cd.label!.w, h: cd.label!.h, p: card });
     const rb = rare ? s.layer({ i: ribPic, x: 38 - (ribW + 8) / 2, y: -12 - 4, w: ribW + 8, h: ribH + 8, p: card, op: 0 }) : -1;
     return { card, art: ai, halo: hl, num, rib: rb };
   });
-  const word = (t: Txt, yy: number) => s.layer({ i: tpic(t), x: (W - t.w) / 2, y: yy, w: t.w, h: t.h, op: 0 });
+  const word = (t: Txt, yy: number) => s.layer({ i: tpic(t, late), x: (W - t.w) / 2, y: yy, w: t.w, h: t.h, op: 0 });
   const wordsL = [word(kick, kickY), word(ttl, ttlY), word(sub, subY)];
-  const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC)), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
-  s.layer({ i: tpic(okT), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
+  const okL = s.layer({ i: pic(`${ok.key}|${SC}`, () => ok.draw(SC), late), x: okR.x - 20, y: okR.y - 20, w: okW + 40, h: okH + 40, op: 0 });
+  s.layer({ i: tpic(okT, late), x: 20 + (okW - okT.w) / 2, y: 20 + (okH - okT.h) / 2, w: okT.w, h: okT.h, p: okL });
   let comboL = -1;
   if (combo) {
     const cw = combo.w + 28;
     comboL = s.layer({ i: pic(`chest|combo|${Math.round(cw)}|${n2}|${SC}`, () => drawCanvas(cw + 24, comboH + 24, SC, (g) => {
       g.shadowColor = rgba(n2, 0.35); g.shadowBlur = 14 * SC;
       round(g, 12, 12, cw, comboH, comboH / 2); g.fillStyle = rgba(n2, 0.2); g.fill();
-    })), x: (W - cw) / 2 - 12, y: comboY - 12, w: cw + 24, h: comboH + 24, op: 0 });
-    s.layer({ i: tpic(combo), x: 12 + 14, y: 12 + (comboH - combo.h) / 2, w: combo.w, h: combo.h, p: comboL });
+    }), late), x: (W - cw) / 2 - 12, y: comboY - 12, w: cw + 24, h: comboH + 24, op: 0 });
+    s.layer({ i: tpic(combo, late), x: 12 + 14, y: 12 + (comboH - combo.h) / 2, w: combo.w, h: combo.h, p: comboL });
   }
+
+  const stillL = stillI ? s.layer({ i: stillI, x: ax, y: ay, w: aw, h: ah }) : -1;
+  if (stillL >= 0) s.cue('stillOut', () => s.anim(stillL, [{ opacity: 1 }, { opacity: 0 }], { d: 220 }));
 
   // ---- the cues (the same beats as the web moment, celebrate.ts tapChest)
   const roll = c.roll, has = !!(c.from && c.from.w);
@@ -518,12 +586,14 @@ async function run(c: ChestMoment): Promise<boolean> {
         s.ev(0, `wo:${i}`);
       });
     }));
-    s.go(pourAt, 'pour', 0, 'pour');
-    s.tap(pourAt, skipRegion, true);
+    // The page starts the pour once the prizes' pictures are with the phone (at once on most phones; a slow phone
+    // opened cold keeps the open chest glowing a moment longer rather than pouring empty cards).
+    s.ev(pourAt, 'pourAt');
   });
 
   const mx = scx, my = stageR.y + SW * 0.42;
   s.cue('pour', () => {
+    s.tap(0, skipRegion, true);
     cardLs.forEach((cd, i) => s.at(i * GAP, () => {
       const r = cards[i];
       const dx = mx - (r.x + 38), dy = my - (r.y + r.h / 2);
@@ -579,14 +649,11 @@ async function run(c: ChestMoment): Promise<boolean> {
   const sid = stage.stageOn() ? stage.stageId() : 0;
   const spark = (x: number, yy: number, n: number, power: number) => { if (sid && !OFF.includes('sparks')) stage.call('sparksDo', { id: sid, a: 'burst', x, y: yy, n, power }); };
   if (sid) stage.call('sparks', { id: sid, rect: { x: 0, y: 0, w: W, h: H }, dpr: stage.dpr(), lite, colors: [P.n1, n3, hi, core].map((x) => stage.argb(x)) });
-  // celebrate.css `.cel-actor`: 46 % of the stage wide, 36 % past its start edge, 4 % below it; kept on screen.
-  const sa = stageActor('cel-actor', undefined, SW * 0.46);
-  const aw = SW * 0.46, ah = aw * 1.31, ax = rtl ? Math.min(W - 8 - aw, stageR.x + SW * 1.36 - aw) : Math.max(8, stageR.x - SW * 0.36);
-  if (sa) sa.place({ x: ax, y: stageR.y + SW * 1.04 - ah, w: aw, h: ah }, 0, true);
+  if (sa) sa.place({ x: ax, y: ay, w: aw, h: ah }, 0, true);
   const bx = stageR.x + BW / 2, by = stageR.y + BW * 0.45, bTop = stageR.y + BW * 0.42, bBot = stageR.y + BW;
   const timers: number[] = [];
   const later = (ms: number, f: () => void) => timers.push(window.setTimeout(f, ms));
-  let played: Played | null = null, closed = false;
+  let played: Played | null = null, closed = false, poured = false;
   let done!: () => void;
   const finished = new Promise<void>((r) => { done = r; });
   const close = () => {
@@ -608,6 +675,7 @@ async function run(c: ChestMoment): Promise<boolean> {
     if (n === 'burst') { spark(scx, scy, tier >= 2 ? 90 : 60, tier >= 2 ? 1.15 : 0.9); sa?.show(0, 0, 0); }
     else if (n === 'land') { sfx.land(); sa?.excited(); spark(bx, bBot - BW * 0.12, 16, 0.4); }
     else if (n === 't') {
+      gateOpen();
       const x = taps[i - 1];
       if (!x) return;
       sfx.tap(x.p, tier);
@@ -644,7 +712,9 @@ async function run(c: ChestMoment): Promise<boolean> {
       if (i > 0 || rare) sa?.hop(rare ? 0.9 : 0.35);
     }
     else if (n === 'n') { for (let k = 0; k < 8; k++) later(70 + k * 105, () => sfx.tick()); }
+    else if (n === 'pourAt') void ready(after, 5000).then(() => { if (!closed && !poured) { poured = true; played?.cue('pour'); } });
     else if (n === 'reveal') {
+      poured = true;
       if (sid) stage.call('sparksDo', { id: sid, a: 'motes', on: true });
       sfx.shimmer();
       if (combo) later(260, () => { spark(W / 2, comboY + comboH / 2, 18, 0.5); sfx.shimmer(); });
@@ -653,7 +723,11 @@ async function run(c: ChestMoment): Promise<boolean> {
     else if (n === 'ok') close();
   };
   await ready([pShadow, pBox, pLid, pLock], 1500);
+  // The moving character already there (its pictures made ahead): no still in its place.
+  if (live && stillL >= 0) s.box(stillL).op = 0;
   try { played = await play(s, on); } catch { if (sid) stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); sa?.hide(0, 0); return false; }
+  // The moving one takes over from the still once the phone has its pictures (a moment more to draw its first frame).
+  if (!live && stillL >= 0 && sa) void sa.ready.then(() => later(260, () => { if (!closed) played?.cue('stillOut'); }));
   window.addEventListener('hashchange', close);
   document.addEventListener('keydown', onKey);
   holdPage(true);

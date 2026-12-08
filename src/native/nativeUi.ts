@@ -50,7 +50,14 @@ export interface N {
   vs?: number;
   /** its place is told back (`laid`): a character or a living picture is put there */
   id?: string;
+  /** A pad written on with a finger (its id; lessonParts.ts `tracePad`): each stroke is drawn in ink (`c`, `z` thick) and
+   *  sent back as `trace` ({sid, tr, pts: x, y, … 0–1 of the pad}). The ink stays until a tree brings a pad with another id. */
+  tr?: string;
+  /** the tap's action gives its own feel (an answer's confirm / reject): no tap tick, so one tap is felt once */
+  hx?: boolean;
 }
+/** The benches' stand-in keeps each pad's strokes here (the phones keep their own). */
+export const mockInk = new Map<string, number[][]>();
 
 // —— Builders (the screens read like layout code) ——
 export const colN = (o: Partial<N>, ...kids: (N | null | false | undefined)[]): N => ({ t: 'b', d: 'c', ...o, kids: kids.filter(Boolean) as N[] });
@@ -143,6 +150,8 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
       cw = Math.max(cw, lw); y += lh + (j < all.length ? g : 0); i = j;
     }
     ch = y;
+    // A row that fits its content places its lines against its widest line, not the room it was given.
+    if (n.fit && n.w == null && n.pw == null) { const sh = n.jc === 'c' ? (inner - cw) / 2 : n.jc === 'e' ? inner - cw : 0; if (sh) for (const b of all) b.x -= sh; }
     if (!n.fit) cw = inner;
     boxes.push(...all);
   } else if (n.d === 'r') {
@@ -156,7 +165,7 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
     ch = all.reduce((a, s) => Math.max(a, s.h), 0);
     const total = all.reduce((a, s) => a + s.w, 0) + g * Math.max(0, all.length - 1);
     let x = 0, step = g;
-    const free = gs ? 0 : Math.max(0, inner - total);
+    const free = gs || (n.fit && n.w == null && n.pw == null) ? 0 : Math.max(0, inner - total); // (a row that fits its content has no room to spread)
     if (n.jc === 'c') x = free / 2; else if (n.jc === 'e') x = free; else if (n.jc === 'b' && all.length > 1) step = g + free / (all.length - 1);
     all.forEach((s, i) => {
       const k = flow[i];
@@ -292,6 +301,12 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
     if (n.vs) { cx.beginPath(); cx.rect(x, y, b.w, b.h); cx.clip(); } // (the mock shows its top)
     if (n.lv) mockLiving(cx, n, b, x, y, imgs);
     (n.kids ?? []).forEach((k, i) => mockDraw(cx, k, b.kids![i], x, y, imgs, rtl));
+    if (n.tr) for (const st of mockInk.get(n.tr) ?? []) {
+      cx.beginPath(); cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.lineWidth = n.z ?? 15; cx.strokeStyle = cssCol(n.c ?? '#ff000000');
+      for (let i = 0; i + 1 < st.length; i += 2) cx[i ? 'lineTo' : 'moveTo'](x + st[i] * b.w, y + st[i + 1] * b.h);
+      if (st.length === 2) cx.lineTo(x + st[0] * b.w + 0.01, y + st[1] * b.h);
+      cx.stroke();
+    }
   } else if (n.t === 'x') {
     cx.font = FONT(n);
     cx.fillStyle = cssCol(n.c ?? '#ff000000');
@@ -364,6 +379,8 @@ interface Plugin {
   addListener(ev: 'tap' | 'hold' | 'scroll', f: (e: { sid: string; a: string; tap: string; y: number }) => void): Promise<{ remove: () => void }>;
   /** Each edit of a field, and Enter (`submit`). */
   addListener(ev: 'field', f: (e: { sid: string; fid: string; value: string; submit: boolean }) => void): Promise<{ remove: () => void }>;
+  /** A stroke written on a pad (`tr`). */
+  addListener(ev: 'trace', f: (e: { sid: string; tr: string; pts: number[] }) => void): Promise<{ remove: () => void }>;
 }
 /** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
 export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }

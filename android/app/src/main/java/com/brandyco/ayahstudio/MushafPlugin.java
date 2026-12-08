@@ -152,15 +152,59 @@ public class MushafPlugin extends Plugin {
         });
     }
 
+    // Light mode's fine paper grain: a tile at the screen's scale (`gsig` names it, "" none), sent once and repeated
+    // here over each paper the page sends, so the view draws one picture a sheet in light mode as in dark. Baked into
+    // the page's picture it made 3.4 MB of noise, encoded again at every send (light mode lagged where dark did not).
+    private Bitmap grainBm; private String grainSig = "";
+
     @PluginMethod
     public void paper(PluginCall call) {
         try {
-            final Bitmap bm = decode(call.getString("png"));
             final float m = call.getFloat("m", 0f), w = call.getFloat("w", 0f), h = call.getFloat("h", 0f);
             final int back = color(call.getString("back"), 0xff000000);
+            final String gsig = call.getString("gsig"), gd = call.getString("grain");
+            if (gd != null && !gd.isEmpty()) {
+                Bitmap g = soft(gd);
+                if (g != null) { if (grainBm != null && grainBm != g) grainBm.recycle(); grainBm = g; grainSig = gsig == null ? "" : gsig; }
+            } else if (gsig != null && gsig.isEmpty() && grainBm != null) { grainBm.recycle(); grainBm = null; grainSig = ""; }
+            final boolean wants = gsig != null && !gsig.isEmpty();
+            final boolean need = wants && (grainBm == null || !gsig.equals(grainSig));
+            final Bitmap bm = wants && !need ? grained(call.getString("png"), grainBm, m, w, h) : decode(call.getString("png"));
             if (bm == null) { call.reject("no picture"); return; }
-            ui(call, (v) -> v.putPaper(bm, m, w, h, back));
+            if (broken) { call.reject("off"); return; }
+            getActivity().runOnUiThread(() -> {
+                try {
+                    MushafView v = view();
+                    if (v != null) v.putPaper(bm, m, w, h, back);
+                    JSObject r = new JSObject(); r.put("need", need); call.resolve(r);
+                } catch (Throwable e) { fail(e); call.reject(String.valueOf(e)); }
+            });
         } catch (Throwable e) { fail(e); call.reject(String.valueOf(e)); }
+    }
+
+    /** The paper with the grain tile repeated over the sheet inside its shadow margin, from the sheet's top left. */
+    private static Bitmap grained(String b64, Bitmap tile, float m, float w, float h) {
+        if (b64 == null || b64.isEmpty()) return null;
+        byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inMutable = true;
+        Bitmap b = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, o);
+        if (b == null) return null;
+        float d = b.getWidth() / Math.max(1f, w + 2 * m), at = Math.round(m * d);
+        android.graphics.BitmapShader sh = new android.graphics.BitmapShader(tile, android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT);
+        android.graphics.Matrix mx = new android.graphics.Matrix(); mx.setTranslate(at, at); sh.setLocalMatrix(mx);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG); p.setShader(sh);
+        new android.graphics.Canvas(b).drawRect(at, at, at + Math.round(w * d), at + Math.round(h * d), p);
+        if (Build.VERSION.SDK_INT >= 26) { Bitmap hw = b.copy(Bitmap.Config.HARDWARE, false); if (hw != null) { b.recycle(); return hw; } }
+        b.prepareToDraw();
+        return b;
+    }
+
+    /** A picture kept the plain way (not a hardware bitmap): a shader repeats it while the paper is composed. */
+    private static Bitmap soft(String b64) {
+        if (b64 == null || b64.isEmpty()) return null;
+        byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
     }
 
     @PluginMethod
