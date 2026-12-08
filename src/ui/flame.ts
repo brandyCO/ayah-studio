@@ -37,8 +37,10 @@ function layer(size: number, look: FireLook, part: 'outer' | 'inner', drop: numb
   return cv;
 }
 
-/** The flame; `size` is its height in CSS px. */
-export function flame(tier: FlameTier, size = 140, still = false): HTMLElement {
+/** The grey of a flame at rest in the main top bar, the same grey as its number (Duolingo's, docs/style.md rule 5). */
+export const BAR_GREY: FireLook = { rim: '#a3a3a3', top: '#afafaf', bottom: '#a6a6a6', inTop: '#d9d9d9', inBottom: '#cdcdcd', core: '#f2f2f2' };
+/** The flame; `size` is its height in CSS px. `out` draws a flame at rest (tier 0) in that grey instead of the theme's. */
+export function flame(tier: FlameTier, size = 140, still = false, out?: FireLook): HTMLElement {
   const id = `fl${++uid}`;
   const el = document.createElement('span');
   el.className = `flame flame-t${tier}${still ? ' still' : ''}`;
@@ -51,7 +53,7 @@ export function flame(tier: FlameTier, size = 140, still = false): HTMLElement {
   }).join('');
   if (tier === 0) {
     el.innerHTML = `<span class="fl-smoke">${sv('<path d="M51 30C45 22 57 15 50 7C46 2 53 -3 50 -8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>')}</span>`;
-    const look = grey();
+    const look = out ?? grey();
     const body = document.createElement('span'); body.className = 'fl-body';
     body.append(layer(size, look, 'outer', 0));
     const mid = document.createElement('span'); mid.className = 'fl-mid';
