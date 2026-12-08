@@ -21,6 +21,7 @@ class AyahBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(NativeUiPlugin())
         bridge?.registerPluginInstance(DailyPlugin())
         bridge?.registerPluginInstance(BgDownloadPlugin())
+        bridge?.registerPluginInstance(shake)
         let launch = LaunchPlugin()
         launch.host = self
         bridge?.registerPluginInstance(launch)
@@ -134,6 +135,20 @@ class AyahBridgeViewController: CAPBridgeViewController {
         }
     }
 
+    // Shake to report a problem (as ShakePlugin.java). Apple's own shake gesture: the system already tells a shake from
+    // walking, running or a bus, and it is the gesture iPhone people know (shake to undo). Not in the first 2.5 s after
+    // the app comes up, then at most one every 4 s; nothing reaches the page while it is switched off.
+    let shake = ShakePlugin()
+    override var canBecomeFirstResponder: Bool { true }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if presentedViewController == nil { becomeFirstResponder() }
+    }
+    override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
+        if motion == .motionShake { shake.shaken() }
+        super.motionEnded(motion, with: event)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         // The splash colour behind the page while it loads and when it bounces (no white flash).
@@ -146,5 +161,54 @@ class AyahBridgeViewController: CAPBridgeViewController {
         webView?.scrollView.bounces = false
         webView?.allowsLinkPreview = false
         playOpening()
+    }
+}
+
+/// Shake (src/ui/shakeReport.ts): `watch({on})`, the `shake` event, and `snap()` = the screen as it is now as base64 JPEG
+/// (`b64`, `w`, `h`, ≤ 1600 px), native screens over the web view included.
+@objc(ShakePlugin)
+public class ShakePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "ShakePlugin"
+    public let jsName = "Shake"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "watch", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "snap", returnType: CAPPluginReturnPromise),
+    ]
+    private var on = false
+    private var quietUntil = Date().addingTimeInterval(2.5)
+
+    override public func load() {
+        NotificationCenter.default.addObserver(self, selector: #selector(woke), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    @objc private func woke() { quietUntil = Date().addingTimeInterval(2.5) }
+
+    @objc func watch(_ call: CAPPluginCall) {
+        on = call.getBool("on") ?? false
+        call.resolve()
+    }
+
+    func shaken() {
+        let now = Date()
+        guard on, now >= quietUntil, UIApplication.shared.applicationState == .active else { return }
+        quietUntil = now.addingTimeInterval(4)
+        notifyListeners("shake", data: [:])
+    }
+
+    @objc func snap(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let win = self.bridge?.viewController?.view.window else { call.reject("no window"); return }
+            let b = win.bounds
+            let k = min(1, 1600 / (max(b.width, b.height) * win.screen.scale))
+            let f = UIGraphicsImageRendererFormat()
+            f.scale = win.screen.scale * k
+            f.opaque = true
+            let img = UIGraphicsImageRenderer(bounds: b, format: f).image { _ in
+                _ = win.drawHierarchy(in: b, afterScreenUpdates: false)
+            }
+            DispatchQueue.global(qos: .userInitiated).async {
+                guard let data = img.jpegData(compressionQuality: 0.8) else { call.reject("encode"); return }
+                call.resolve(["b64": data.base64EncodedString(), "w": Int(img.size.width * img.scale), "h": Int(img.size.height * img.scale)])
+            }
+        }
     }
 }

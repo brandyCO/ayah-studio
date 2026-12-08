@@ -24,20 +24,26 @@ import java.io.ByteArrayOutputStream;
 
 /**
  * Shake to report a problem (Marwan 2026-12-08: "automate reporting and fixing bugs coming from users"). While the
- * app is on screen and the user has it switched on (`watch`), a firm shake sends `shake` to the page, which opens the
- * Report a problem sheet with a picture of the screen as it was (`snap`: the whole window, native screens included,
+ * app is on screen and the user has it switched on (`watch`), a firm shake sends `shake` to the page, which asks
+ * "Report a problem?" and opens the report with a picture of the screen as it was (`snap`: the whole window, native screens included,
  * straight off the glass with PixelCopy, as JPEG ≤ 1600 px). The sensor is released whenever the app leaves the screen.
  */
 @CapacitorPlugin(name = "Shake")
 public class ShakePlugin extends Plugin implements SensorEventListener {
-    /** Acceleration beyond gravity (m/s²) that counts as a jolt; three jolts within SPAN ms are a shake. */
-    private static final float JOLT = 13f;
-    private static final long SPAN = 900, REST = 3000;
+    // A real shake, never a walk, a run, a bus or tasbih in the hand (Marwan 2026-12-08: "do it exceptionally"):
+    // the phone pushed hard BOTH ways along one of its own axes, again and again, quickly. Movement minus gravity
+    // (linear acceleration) of at least PEAK m/s² in each direction: falling or the down half of a step can never go
+    // past g (9.8) the other way, so walking, running, jumping and bumps never make the second half of a swing.
+    // SWINGS reversals in a row, each within GAP ms of the last, all within SPAN ms, is a shake.
+    private static final float PEAK = 15f;
+    private static final int SWINGS = 5;
+    private static final long GAP = 330, SPAN = 1500, REST = 4000, WAKE = 2500;
     private SensorManager sm;
-    private boolean on = false;
-    private final long[] jolts = new long[3];
-    private int n = 0;
-    private long last = 0, quietUntil = 0;
+    private boolean on = false, linear = false;
+    private final float[] grav = new float[3];
+    private boolean gravSet = false;
+    private int axis = -1, sign = 0, swings = 0;
+    private long first = 0, lastPeak = 0, quietUntil = 0;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     @Override public void load() { sm = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE); }
@@ -51,24 +57,46 @@ public class ShakePlugin extends Plugin implements SensorEventListener {
 
     private void listen() {
         if (sm == null || !on) return;
-        Sensor a = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-        if (a != null) sm.registerListener(this, a, SensorManager.SENSOR_DELAY_UI);
+        Sensor a = sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION);
+        linear = a != null;
+        if (a == null) a = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        gravSet = false; reset();
+        // A shake taken out of a pocket or bag the moment the app comes up is not meant.
+        quietUntil = System.currentTimeMillis() + WAKE;
+        if (a != null) sm.registerListener(this, a, SensorManager.SENSOR_DELAY_GAME);
     }
-    private void stop() { if (sm != null) sm.unregisterListener(this); n = 0; }
+    private void stop() { if (sm != null) sm.unregisterListener(this); reset(); }
+    private void reset() { axis = -1; sign = 0; swings = 0; }
 
     @Override protected void handleOnResume() { super.handleOnResume(); listen(); }
     @Override protected void handleOnPause() { stop(); super.handleOnPause(); }
     @Override protected void handleOnDestroy() { stop(); super.handleOnDestroy(); }
 
     @Override public void onSensorChanged(SensorEvent e) {
-        float x = e.values[0], y = e.values[1], z = e.values[2];
-        float g = (float) Math.sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH;
+        float[] v = new float[3];
+        if (linear) { v[0] = e.values[0]; v[1] = e.values[1]; v[2] = e.values[2]; }
+        else {
+            // No linear sensor: take gravity out with a slow low-pass.
+            for (int i = 0; i < 3; i++) {
+                grav[i] = gravSet ? 0.85f * grav[i] + 0.15f * e.values[i] : e.values[i];
+                v[i] = e.values[i] - grav[i];
+            }
+            if (!gravSet) { gravSet = true; return; }
+        }
         long t = System.currentTimeMillis();
-        if (Math.abs(g) < JOLT || t - last < 120 || t < quietUntil) return;
-        last = t;
-        jolts[n % 3] = t; n++;
-        if (n >= 3 && t - jolts[(n - 3) % 3] <= SPAN) {
-            n = 0; quietUntil = t + REST;
+        if (t < quietUntil) { reset(); return; }
+        if (swings > 0 && t - lastPeak > GAP) reset();
+        int ax = 0;
+        for (int i = 1; i < 3; i++) if (Math.abs(v[i]) > Math.abs(v[ax])) ax = i;
+        float a = v[ax];
+        if (Math.abs(a) < PEAK) return;
+        int s = a > 0 ? 1 : -1;
+        if (swings == 0 || ax != axis) { axis = ax; sign = s; swings = 1; first = t; lastPeak = t; return; }
+        if (s == sign) { lastPeak = t; return; } // still the same push
+        sign = s; swings++; lastPeak = t;
+        if (t - first > SPAN) { swings = 1; first = t; return; }
+        if (swings >= SWINGS) {
+            reset(); quietUntil = t + REST;
             notifyListeners("shake", new JSObject());
         }
     }

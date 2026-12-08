@@ -203,6 +203,7 @@ export function openTasbihNative(start: DhikrId = 'subhan') {
     window.dispatchEvent(new Event('tasbih-closed'));
   }
   addEventListener('hashchange', close, { once: true });
+  window.dispatchEvent(new Event('tasbih-opened'));
   if (picOn()) requestAnimationFrame(() => togglePic(true));
   return { close };
 }
