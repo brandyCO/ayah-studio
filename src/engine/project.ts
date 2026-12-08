@@ -2,6 +2,7 @@
 import { validEcho, type Echo } from '../data/audio';
 import { validAmbience, type Ambience } from '../data/ambience';
 import { validSpans, validTouches, type Touch, type TouchSpans } from './touches';
+import { validAdjust, type Adjust } from './adjust';
 import { TEXT_EFFECTS, type TextEffect } from './effects';
 import { clampArSize, isFormat, type EnFont, type Format, type FrameStyle, type TextSize, type TitlePos, type TitleSize } from './layout';
 import { validTranslation } from '../data/translations';
@@ -98,6 +99,11 @@ export interface Project {
   touches: Touch[];
   /** When each touch shows (Effects as blocks on the timeline); a touch without one covers the whole reel. */
   touchSpans?: TouchSpans;
+  /** Adjust: the background's contrast, saturation and warmth for the whole reel (src/engine/adjust.ts). */
+  adjust?: Adjust;
+  /** Pictures move (slow Ken Burns) unless a scene says otherwise; new reels start still (plain start),
+   *  drafts from before keep their motion (unset = on). */
+  kb?: boolean;
   /** Echo on the reciter's voice (src/data/audio.ts addEcho), or none. */
   echo?: Echo;
   /** A nature sound quietly under the recitation (src/data/ambience.ts; rule 3, never music), or none. */
@@ -243,6 +249,7 @@ export function newProject(surah: number, from: number, to: number, reciterId: n
     grain: false,
     vignette: false,
     touches: [],
+    kb: false, // plain start: pictures stay still until the user turns their motion on
     tightStart: true,
     cinema: false,
   };
@@ -320,6 +327,8 @@ export function applyLook(p: Project, look: unknown, validBackground: (id: strin
           if (typeof c.grade === 'string' && c.grade in GRADES) out.grade = c.grade;
           const ga = adj(c.ga, 0);
           if (out.grade && ga !== undefined) out.ga = ga;
+          for (const k of ['c', 's', 'w'] as const) { const x = adj(c[k], -1); if (x !== undefined) out[k] = x; }
+          if (typeof c.kb === 'boolean') out.kb = c.kb;
           return out;
         });
       }
@@ -379,6 +388,8 @@ export function restoreProject(p: Project, saved: unknown, validBackground: (id:
   p.motion = validMotion(d.motion);
   p.overlays = validOverlays(d.overlays);
   p.touchSpans = validSpans(d.touchSpans);
+  p.adjust = validAdjust(d.adjust);
+  if (typeof d.kb === 'boolean') p.kb = d.kb; else delete p.kb;
   if (typeof d.tail === 'number' && Number.isFinite(d.tail) && d.tail > 0) p.tail = Math.min(TAIL_MAX, Math.round(d.tail * 10) / 10);
   else delete p.tail;
   if (typeof d.lead === 'number' && Number.isFinite(d.lead) && d.lead > 0) p.lead = Math.min(TAIL_MAX, Math.round(d.lead * 1000) / 1000);

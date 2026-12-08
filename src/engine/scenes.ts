@@ -25,6 +25,12 @@ export interface Clip {
   /** This scene's own filter (colour grade) and its strength, over the reel's (Filters → this scene). */
   grade?: string;
   ga?: number;
+  /** This scene's own contrast, saturation and warmth (−1 … +1, over the reel's Adjust). */
+  c?: number;
+  s?: number;
+  w?: number;
+  /** Slow Ken Burns on a picture: false = still (the reel's default when unset, `Project.kb`). */
+  kb?: boolean;
 }
 export const BLUR_MAX = 24; // frame px at blur 1
 export const CLIP_FITS: { value: ClipFit; label: string }[] = [
@@ -229,8 +235,8 @@ interface Look {
   dy?: number;
 }
 
-/** One scene's background (images get a slow Ken Burns over the scene). */
-function drawScene(ctx: CanvasRenderingContext2D, s: SceneSpan, t: number, m: BackgroundMedia | undefined, o: Look = {}, adj?: Clip | null) {
+/** One scene's background (images get a slow Ken Burns over the scene unless its motion is off). */
+function drawScene(ctx: CanvasRenderingContext2D, s: SceneSpan, t: number, m: BackgroundMedia | undefined, o: Look = {}, adj?: Clip | null, kb = true) {
   const blur = adj?.blur ?? 0;
   const zoom = (o.zoom ?? 1) * (blur > 0 ? 1 + (blur * BLUR_MAX * 3) / W : 1); // blurred edges stay outside the frame
   const dx = o.dx ?? 0, dy = o.dy ?? 0;
@@ -239,12 +245,14 @@ function drawScene(ctx: CanvasRenderingContext2D, s: SceneSpan, t: number, m: Ba
   ctx.fillRect(0, 0, W, H);
   if (blur > 0 && b?.kind !== 'color') {
     // This scene's own blur (Adjust): drawn sharp into a layer, blurred on the GPU (blurred()).
-    return blurred(ctx, (c) => drawScene(c, s, t, m, o, { ...adj!, blur: 0 }), blur * BLUR_MAX);
+    return blurred(ctx, (c) => drawScene(c, s, t, m, o, { ...adj!, blur: 0 }, kb), blur * BLUR_MAX);
   }
   if (b?.kind === 'image' && m!.image) {
     const p = clamp01((t - s.from) / Math.max(s.to - s.from, 1));
     const fill = adj?.whole ? containSoft : cover;
-    fill(ctx, m!.image, m!.image.width, m!.image.height, (adj?.whole ? 1 + 0.04 * p : 1.04 + 0.08 * p) * zoom, (adj?.whole ? -10 : -30) * p + dy, dx);
+    const still = !(adj?.kb ?? kb); // a still picture when its motion is off
+    const q = still ? 0 : p;
+    fill(ctx, m!.image, m!.image.width, m!.image.height, (adj?.whole ? 1 + 0.04 * q : (still ? 1 : 1.04) + 0.08 * q) * zoom, (adj?.whole ? -10 : -30) * q + dy, dx);
   } else if (b?.kind === 'video' && m!.video) {
     const c = m!.video.canvas;
     (adj?.whole ? containSoft : cover)(ctx, c, c.width, c.height, zoom, dy, dx);
@@ -321,11 +329,11 @@ function masked(ctx: CanvasRenderingContext2D, paint: (c: CanvasRenderingContext
 }
 
 /** The background for time t: the current scene, or a calm transition between two scenes. */
-export function drawScenes(ctx: CanvasRenderingContext2D, t: number, spans: SceneSpan[], tr: Transition, media: (BackgroundMedia | undefined)[], clips?: (Clip | null)[]) {
+export function drawScenes(ctx: CanvasRenderingContext2D, t: number, spans: SceneSpan[], tr: Transition, media: (BackgroundMedia | undefined)[], clips?: (Clip | null)[], kb = true) {
   const { a, b, p: raw } = scenesAt(spans, t);
-  const A = (o?: Look) => drawScene(ctx, a, t, media[a.entry], o, clips?.[a.entry]);
+  const A = (o?: Look) => drawScene(ctx, a, t, media[a.entry], o, clips?.[a.entry], kb);
   if (!b) return A();
-  const B = (o?: Look) => drawScene(ctx, b, t, media[b.entry], o, clips?.[b.entry]);
+  const B = (o?: Look) => drawScene(ctx, b, t, media[b.entry], o, clips?.[b.entry], kb);
   const p = smooth(clamp01(raw));
   const px = pxScale(ctx);
   const over = (paint: () => void, alpha: number) => {
@@ -339,8 +347,8 @@ export function drawScenes(ctx: CanvasRenderingContext2D, t: number, spans: Scen
     case 'cut':
       return p < 0.5 ? A() : B();
     case 'blur':
-      blurred(ctx, (c) => drawScene(c, a, t, media[a.entry], {}, clips?.[a.entry]), p * 18);
-      return blurred(ctx, (c) => drawScene(c, b, t, media[b.entry], {}, clips?.[b.entry]), (1 - p) * 18, p);
+      blurred(ctx, (c) => drawScene(c, a, t, media[a.entry], {}, clips?.[a.entry], kb), p * 18);
+      return blurred(ctx, (c) => drawScene(c, b, t, media[b.entry], {}, clips?.[b.entry], kb), (1 - p) * 18, p);
     case 'black':
     case 'white': {
       // Through a calm colour: the first scene fades out into it, the next fades in from it.
@@ -361,7 +369,7 @@ export function drawScenes(ctx: CanvasRenderingContext2D, t: number, spans: Scen
       // A feathered edge travels right to left (the reading direction of the Arabic).
       const F = 260, x = W + F - p * (W + 2 * F);
       A();
-      return masked(ctx, (c) => drawScene(c, b, t, media[b.entry]), (c) => {
+      return masked(ctx, (c) => drawScene(c, b, t, media[b.entry], {}, clips?.[b.entry], kb), (c) => {
         const g = c.createLinearGradient(x - F, 0, x, 0);
         g.addColorStop(0, 'rgba(0,0,0,0)');
         g.addColorStop(1, 'rgba(0,0,0,1)');
@@ -372,7 +380,7 @@ export function drawScenes(ctx: CanvasRenderingContext2D, t: number, spans: Scen
       // A soft circle opens from the centre.
       const F = 260, R = p * (Math.hypot(W / 2, H / 2) + F);
       A();
-      return masked(ctx, (c) => drawScene(c, b, t, media[b.entry]), (c) => {
+      return masked(ctx, (c) => drawScene(c, b, t, media[b.entry], {}, clips?.[b.entry], kb), (c) => {
         const g = c.createRadialGradient(W / 2, H / 2, Math.max(0, R - F), W / 2, H / 2, Math.max(1, R));
         g.addColorStop(0, 'rgba(0,0,0,1)');
         g.addColorStop(1, 'rgba(0,0,0,0)');

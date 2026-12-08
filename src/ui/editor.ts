@@ -1345,6 +1345,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     ...sceneLayoutPanel(),
     row(ui('ed.snap'), onOff(() => project.sceneSnap, (v) => { project.sceneSnap = v; changed(); })),
     slowmoRow(),
+    row(ui('adj.motion'), onOff(() => project.kb !== false, (v) => { project.kb = v; const c = fitClips(); c.forEach((x) => { if (x) delete x.kb; }); })),
+    note(ui('adj.motion-note')),
     // Landscape footage: cropped to fill the frame, or shown whole over a soft copy of itself.
     row(ui('ed.frame'), chips<string>([{ value: 'fill', label: ui('ed.frame-fill') }, { value: 'whole', label: ui('ed.frame-whole') }],
       () => { const c = fitClips(); return project.scenes.length && project.scenes.every((_, k) => c[k]?.whole) ? 'whole' : 'fill'; },
@@ -1359,9 +1361,29 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   }
 
   /** Scenes → Adjust: how dark the background gets behind the text, and the colour grade with its strength. */
+  /** A −1 … +1 slider (0 in the middle); the preview follows while dragging. */
+  const signedSlider = (label: string, get: () => number, set: (v: number) => void): Node[] => {
+    const fmt = (v: number) => (Math.abs(v) < 0.005 ? '0' : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`);
+    const out = h('span', { class: 'clip-time' }, fmt(get()));
+    const el = h('input', { class: 'clip-slider', type: 'range', min: '-1', max: '1', step: '0.01', value: String(get()), 'aria-label': label });
+    const apply = (done: boolean) => { if (exporting) return; const v = Number(el.value); out.textContent = fmt(v); set(v); dirty = true; if (done) changed(false); };
+    el.addEventListener('input', () => apply(false));
+    el.addEventListener('change', () => apply(true));
+    el.addEventListener('dblclick', () => { el.value = '0'; apply(true); }); // double tap: back to 0
+    return [row(label, out), el];
+  };
+  const putAdjust = (k: 'c' | 's' | 'w', v: number) => {
+    const a = { ...project.adjust };
+    if (Math.abs(v) < 0.005) delete a[k]; else a[k] = Math.round(v * 100) / 100;
+    project.adjust = Object.keys(a).length ? a : undefined;
+  };
   const adjustPanel = (): Node[] => [
     ...amountSlider(ui('ed.darken'), () => project.amounts?.dark ?? darkOf(SCRIM_STRENGTH[project.scrim] ?? 1), (v) => setAmount('dark', v)),
     note(ui('ed.darken-note')),
+    ...signedSlider(ui('adj.contrast'), () => project.adjust?.c ?? 0, (v) => putAdjust('c', v)),
+    ...signedSlider(ui('adj.saturation'), () => project.adjust?.s ?? 0, (v) => putAdjust('s', v)),
+    ...signedSlider(ui('adj.warmth'), () => project.adjust?.w ?? 0, (v) => putAdjust('w', v)),
+    note(ui('adj.note')),
   ];
   /** Filters: the colour grade with its strength, None first. */
   const filterPanel = (): Node[] => [
@@ -1732,8 +1754,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
         (v) => { if (exporting) return; setWhole(fitClips(), entry, v === 'whole'); dirty = true; changed(); })),
       ...slider(ui('ed.brightness'), -1, () => cur?.b ?? 0, (v) => { const c = clipOf(); if (Math.abs(v) < 0.005) delete c.b; else c.b = Math.round(v * 100) / 100; }, signed),
       ...slider(ui('ed.blur'), 0, () => cur?.blur ?? 0, (v) => { const c = clipOf(); if (v < 0.005) delete c.blur; else c.blur = Math.round(v * 100) / 100; }, (v) => `${Math.round(v * 100)} %`),
+      ...(['c', 's', 'w'] as const).flatMap((k) => slider(ui(({ c: 'adj.contrast', s: 'adj.saturation', w: 'adj.warmth' } as const)[k]), -1,
+        () => cur?.[k] ?? project.adjust?.[k] ?? 0, (v) => { const c = clipOf(); if (Math.abs(v) < 0.005) delete c[k]; else c[k] = Math.round(v * 100) / 100; }, signed)),
+      ...(backgroundById(project.scenes[entry] ?? '').kind === 'image' ? [row(ui('adj.motion'), onOff(() => (cur?.kb ?? project.kb) !== false, (v) => { clipOf().kb = v; dirty = true; }))] : []),
       note(ui('ed.scene-adjust-note')),
-      applyAll(() => { const c = project.clips?.[entry]; return { b: c?.b, blur: c?.blur }; }),
+      applyAll(() => { const c = project.clips?.[entry]; return { b: c?.b, blur: c?.blur, c: c?.c, s: c?.s, w: c?.w, kb: c?.kb }; }),
     ];
     if (media[entry]?.video) nodes.push(section(ui('ed.video')), ...videoPanel(i));
     return nodes;
@@ -1828,7 +1853,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       transition: () => { project.transition = D.transition; },
       touches: () => { project.touches = []; project.touchSpans = undefined; project.grain = false; project.vignette = false; amt('grain'); amt('vignette'); setCinema(false); },
       grade: () => { project.grade = 'none'; amt('grade'); },
-      darken: () => { project.scrim = D.scrim; amt('dark'); },
+      darken: () => { project.scrim = D.scrim; amt('dark'); project.adjust = undefined; },
       format: () => setFormat('9:16'),
       title: () => { project.titlePos = D.titlePos; project.titleSize = D.titleSize; project.surahName = true; project.credit = false; if (project.motion) delete project.motion.title; },
     };

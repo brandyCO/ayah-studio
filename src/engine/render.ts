@@ -12,6 +12,7 @@ import { breathAt, darken, drift, shade, soften } from './cinema';
 import { AR_LINE, AR_SIZE_MIN, EN_LINE, EN_MIN, FONT_AR, FONT_EN, FONT_NAME, FONT_UI, H, SAFE, setFrame, TITLE_SIZES, titleBlock, W, type Fit } from './layout';
 import { knockedLogo, logoImage, markFx, markPose, markShown, MARK_FONT, type Mark } from './mark';
 import { drawOverlays, type OverlayInfo } from './overlays';
+import { drawAdjust, hasAdjust } from './adjust';
 import { fitBgPose, fitFreePose, fitTextPose, IDENTITY, poseAt, posedRect, type Pose, type Rect } from './motion';
 import { darkK, GRADES, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from './moods';
 import type { Project } from './project';
@@ -442,12 +443,12 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     ctx.translate(W / 2, H / 2);
     ctx.scale(z, z);
     ctx.translate(-W / 2, -H / 2);
-    drawScenes(ctx, t, spans, project.transition, media, project.clips);
+    drawScenes(ctx, t, spans, project.transition, media, project.clips, project.kb !== false);
     ctx.restore();
     // Depth: the background softens while an ayah is on screen.
     const a = ayahAt(tl, t);
     if (a) soften(ctx, Math.min(smooth(clamp01((t - a.start) / 0.8)), smooth(clamp01((a.end - t) / 0.8))));
-  } else drawScenes(ctx, t, spans, project.transition, media, project.clips);
+  } else drawScenes(ctx, t, spans, project.transition, media, project.clips, project.kb !== false);
   if (posed) ctx.restore();
   const lvl = (x: Touch) => touchLevel(project.touches, project.touchSpans, x, t);
   const has = (x: Touch) => lvl(x) > 0.002;
@@ -459,6 +460,9 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   // The filter of the scene on screen (its own, else the reel's); it changes at the scene's middle of a transition.
   const sc = spans.find((x) => t < x.to - x.tOut / 2) ?? spans[spans.length - 1];
   const own = sc ? project.clips[sc.entry] : null;
+  // Adjust: the scene's own contrast / saturation / warmth where set, else the reel's (background only).
+  const adj = own && (own.c !== undefined || own.s !== undefined || own.w !== undefined) ? own : project.adjust;
+  if (hasAdjust(adj)) { fin.flush(); drawAdjust(ctx, adj); }
   if (own?.grade) fin.grade(own.grade as Project['grade'], own.ga ?? 1);
   else fin.grade(project.grade, am?.grade ?? 1);
   if (has('bloom')) fin.bloom();
