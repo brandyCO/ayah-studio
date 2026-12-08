@@ -171,14 +171,36 @@ const sick: Scene = (v) => {
   return svg(BG[bg] + bed + pillow + ill.g + blanket + vis.g);
 };
 
-// Covering the mouth when sneezing or yawning: the right hand flat over the mouth, eyes closed, a small puff beside it.
-const COVER: ArmS = { x: -4, y: 52, elbow: [-70, 124], front: true, hand: 'palm' };
-const cover: Scene = (v) => {
-  const k = [0, 1, 2, 3, 4][v % 5], bg = ['home', 'garden', 'kitchen', 'masjid', 'home'][v % 5];
-  const c = who(k, v % 2 === 1, [COVER, v % 2 ? ON_KNEE_L : null], 30, v % 2 ? 6 : -6, .72, 'calm');
-  const [x, y] = c.R;
-  const puff = `<g fill="none" stroke="#7A8BA6" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M${x - 20} ${y - 10}q-8 -4 -14 0"/><path d="M${x - 22} ${y + 2}h-14"/><path d="M${x - 20} ${y + 14}q-8 4 -14 0"/></g>`;
-  return svg(BG[bg] + c.g + puff);
+// Yawning (or sneezing): the mouth opens wide, and the RIGHT hand (screen-left sleeve, the person faces us) covers it.
+// A close-up of the face shows the detail: the open mouth just showing above the back of the hand. The near-miss is
+// the same yawn with the mouth wide open and the hands down.
+function yawnFace(k: number, covered: boolean): string {
+  const f = fig(k, false), [sk, skd] = SWATCH.skin[f.skin], [hc, hcd] = SWATCH.headC[f.headC ?? 0], [oc, ocd] = SWATCH.outC[f.outC];
+  const ln = 'stroke="#2B1A10" stroke-width="3" stroke-linecap="round" fill="none"';
+  let g = '';
+  if (f.head === 4) g += `<circle r="50" fill="${hc}"/><circle r="50" fill="none" stroke="${hcd}" stroke-width="4"/>`; // hijab round the face
+  g += `<ellipse cy="4" rx="36" ry="40" fill="${sk}"/>`;
+  if (f.head === 1) g += `<path d="M-36 -18a36 30 0 0 1 72 0Z" fill="${hc}" stroke="${hcd}" stroke-width="2"/>`; // kufi
+  if (f.head === 2) g += `<path d="M-42 -14a42 34 0 0 1 84 0v60h-8v-50h-68v50h-8Z" fill="#fff"/><path d="M-36 -16a36 26 0 0 1 72 0" fill="none" stroke="#D84A4A" stroke-width="5" stroke-dasharray="6 5"/>`;
+  if (f.beard) g += `<path d="M-30 14q0 34 30 36q30 -2 30 -36q-10 14 -30 14q-20 0 -30 -14Z" fill="${f.age ? '#E8E8EE' : '#3B2A20'}"/>`;
+  // eyes squeezed shut, brows up: a yawn
+  g += `<path d="M-22 -2q8 -7 15 0M7 -2q8 -7 15 0" ${ln}/><path d="M-24 -14l14 -4M10 -18l14 4" ${ln} stroke-width="2.4"/>`;
+  // the mouth wide open, the tongue inside
+  g += `<ellipse cy="22" rx="12" ry="16" fill="#6E2430"/><ellipse cy="30" rx="8" ry="6" fill="#F08A9A"/>`;
+  if (covered) {
+    // the sleeve from the lower left, the hand's back over the mouth (only its top edge still shows)
+    g += `<path d="M-60 70L-26 30L-8 42L-34 80Z" fill="${oc}" stroke="${ocd}" stroke-width="2"/>`;
+    g += `<g transform="rotate(-12)"><rect x="-22" y="20" width="44" height="32" rx="15" fill="${sk}" stroke="${skd}" stroke-width="2.4"/><path d="M-12 22v14M-2 21v16M8 22v14" stroke="${skd}" stroke-width="2" stroke-linecap="round"/></g>`;
+  } else {
+    g += `<g fill="none" stroke="#7A8BA6" stroke-width="3" stroke-linecap="round" opacity=".8"><path d="M18 46q8 6 16 2"/><path d="M-18 46q-8 6 -16 2"/></g>`;
+  }
+  return g;
+}
+const COVER: ArmS = { x: -4, y: 50, elbow: [-70, 124], front: true, hand: 'palm' };
+const cover = (covered: boolean): Scene => (v) => {
+  const k = [0, 1, 2, 3, 4][v % 5], bg = ['home', 'garden', 'kitchen', 'masjid', 'night'][v % 5];
+  const c = who(k, false, covered ? [COVER, null] : [null, null], -14, -8, .66, 'yawn');
+  return svg(BG[bg] + c.g + closeUp(`<g transform="translate(146 100) scale(.82)">${yawnFace(k, covered)}</g>`, 146, 100, 66, 42, 46, `yw${v}${covered ? 1 : 0}`));
 };
 // Giving: the one on the left gives with the right hand into the other's right hand (two of the same kind).
 const GIVE_PAIRS: [number, number][] = [[0, 2], [1, 3], [4, 0], [3, 1], [2, 4]];
@@ -245,7 +267,8 @@ export const ACTS: { id: string; n: number; draw: Scene }[] = [
   { id: 'siwak', n: 5, draw: siwak },
   { id: 'road', n: 5, draw: road },
   { id: 'sick', n: 5, draw: sick },
-  { id: 'cover', n: 5, draw: cover },
+  { id: 'cover', n: 5, draw: cover(true) },
+  { id: 'cover-not', n: 3, draw: cover(false) },
   { id: 'charity', n: 5, draw: charity },
   { id: 'feed', n: 5, draw: feed },
   { id: 'neighbour', n: 5, draw: neighbour },
