@@ -627,6 +627,7 @@ section.sheet {
 }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
 section.sheet .sheet-head { padding: 6px 8px 0 16px; }
+section.sheet .sheet-head .sheet-reset { margin-inline-start: auto; margin-inline-end: 6px; }
 /* thin scrubber along the top of an open panel (the timeline is under the panel) */
 .panel-scrub { display: block; width: calc(100% - 24px); margin: 6px 12px 0; height: 18px; accent-color: #fff; }
 section.sheet .sheet-head h2 { font-size: var(--fs-base); }

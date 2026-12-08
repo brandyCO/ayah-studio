@@ -1618,6 +1618,32 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   let option: Opt | null = null; // its panel is open
   let selection: Selection = null;
   const panelTitle = h('h2', {});
+  // Reset (CapCut-style): every panel can put its own settings back to the plain reel's.
+  const RESETS: Record<string, () => void> = (() => {
+    const D = newProject(project.surah, project.from, project.to, project.reciterId);
+    const amt = (k: 'dark' | 'grade' | 'grain' | 'vignette') => { if (project.amounts) delete project.amounts[k]; };
+    return {
+      mode: () => { project.textMode = D.textMode; project.wordsPerStep = D.wordsPerStep; project.learn = false; },
+      'text-effect': () => { project.textEffect = D.textEffect; },
+      colours: () => { project.colors = { ...D.colors }; },
+      highlight: () => { project.highlight = false; project.colors.hl = D.colors.hl; },
+      tajweed: () => { project.tajweed = false; },
+      size: () => { project.arSize = undefined; project.textSize = D.textSize; project.textPos = D.textPos; if (project.motion) delete project.motion.text; },
+      translation: () => { project.showTranslation = D.showTranslation; project.translationMode = D.translationMode; project.enFont = D.enFont; },
+      layout: () => { project.sceneMode = D.sceneMode; project.sceneSnap = D.sceneSnap; setSlowmo(1); if (project.motion) delete project.motion.bg; },
+      transition: () => { project.transition = D.transition; },
+      touches: () => { project.touches = []; project.grain = false; project.vignette = false; amt('grain'); amt('vignette'); setCinema(false); },
+      grade: () => { project.grade = 'none'; amt('grade'); },
+      darken: () => { project.scrim = D.scrim; amt('dark'); },
+      format: () => setFormat('9:16'),
+      title: () => { project.titlePos = D.titlePos; project.titleSize = D.titleSize; project.surahName = true; project.credit = false; },
+    };
+  })();
+  const panelReset = h('button', { class: 'chip sheet-reset', hidden: true, onclick: () => {
+    if (exporting || !option || !RESETS[option.id]) return;
+    RESETS[option.id]();
+    rebuild(); changed(); refreshUI();
+  } }, ui('ed.reset'));
   const panelBody = h('div', { class: 'sheet-body panel' });
   // While a panel covers the timeline, a thin scrubber above it still moves the playhead, so a change
   // can be checked at any moment of the reel without closing the panel.
@@ -1631,7 +1657,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   });
   const panel = h('section', { class: 'sheet', hidden: true },
     panelScrub,
-    h('div', { class: 'sheet-head' }, panelTitle,
+    h('div', { class: 'sheet-head' }, panelTitle, panelReset,
       h('button', { class: 'icon-btn sheet-close', 'aria-label': ui('common.done'), onclick: () => { picking = null; openOption(null); } }, icon('check'))),
     panelBody);
   const bar = h('nav', { class: 'toolbar', 'aria-label': ui('ed.tools') });
@@ -1698,6 +1724,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     panel.hidden = !content;
     if (content && tl) { panelScrub.max = String(tl.duration); panelScrub.value = String(t); }
     studio.classList.toggle('panel-open', !!content);
+    panelReset.hidden = !option || !RESETS[option.id];
     panelTitle.textContent = option ? (option.id.startsWith('c-') ? ui('ed.colourOf', { what: option.label }) : option.label) : '';
     // Keep the same nodes in place (a focused search box would lose the phone keyboard).
     const next = content ?? [];
