@@ -9,6 +9,8 @@ const DSN: string = import.meta.env.VITE_SENTRY_DSN ||
 
 export const errorReportsOn = () => !!DSN;
 
+import { startLog } from './logRing';
+
 type SentryMod = typeof import('@sentry/browser');
 let loading: Promise<SentryMod | null> | null = null;
 
@@ -32,7 +34,7 @@ export function sentry(): Promise<SentryMod | null> {
       // from a dev server (feedback sent while testing still goes out).
       beforeSend(event) {
         if (!import.meta.env.PROD) return null;
-        if (!event.tags?.exit && Math.random() >= RATE) return null;
+        if (!event.tags?.exit && !event.tags?.report && Math.random() >= RATE) return null;
         if (event.request?.url) event.request.url = event.request.url.replace(/#\/([a-z]+).*/, '#/$1');
         return event;
       },
@@ -70,6 +72,7 @@ async function sendExits(S: NonNullable<Awaited<ReturnType<typeof sentry>>>) {
 }
 
 export function initErrors() {
+  startLog(); // the last messages, sent only inside a report the user sends (src/logRing.ts)
   if (!DSN || !import.meta.env.PROD) return;
   // Sentry is ~140 KB: it downloads once the app has settled (8 s in, at a quiet moment), never alongside the first
   // screen on a slow connection. Errors before that are kept here (up to 5) and sent once it is up.
