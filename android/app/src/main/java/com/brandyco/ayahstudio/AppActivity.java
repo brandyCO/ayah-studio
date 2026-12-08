@@ -133,7 +133,6 @@ public class AppActivity extends BridgeActivity {
         ExitsPlugin.catchCrashes(this);
         registerPlugin(MediaScanPlugin.class);
         registerPlugin(DailyPlugin.class);
-        registerPlugin(ExportServicePlugin.class);
         registerPlugin(BgDownloadPlugin.class);
         registerPlugin(PlaybackServicePlugin.class);
         registerPlugin(WidgetsPlugin.class);

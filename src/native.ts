@@ -137,7 +137,7 @@ export const shareableLink = (hash: string) => {
   return `${PUBLIC_URL}i/${hash}`;
 };
 
-/** Our native foreground service (android/…/ExportService.java): keeps an export running in the background. */
+/** iPhone ExportServicePlugin.swift (Android dropped its background export service 2026-12-08; there exportGuard() does nothing). */
 interface ExportServicePlugin {
   start(o: { title: string; cancel: string; channel: string }): Promise<void>;
   progress(o: { percent: number }): Promise<void>;
