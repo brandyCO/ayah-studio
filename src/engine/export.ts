@@ -16,6 +16,7 @@ import { H, setFrame, W } from './layout';
 import type { Project } from './project';
 import { render } from './render';
 import { prepareScenes, sceneSpans } from './scenes';
+import { loadOverlayMedia, prepareOverlays } from './overlays';
 import type { Timeline } from './timeline';
 import { sliceAudio } from './status';
 
@@ -129,10 +130,12 @@ export async function exportVideo(o: ExportOptions): Promise<Blob> {
   output.addAudioTrack(audio, reserve ? { maximumPacketCount: Math.ceil(audioPackets * 1.34) + 8 } : {});
 
   // The cover frame: drawn first, embedded as cover art, handed back as an image.
+  await loadOverlayMedia(o.project.overlays);
   const cover = o.range ? undefined : o.project.cover;
   if (cover !== undefined && cover <= o.timeline.duration) {
     const spans0 = sceneSpans(o.timeline.scenes, o.project.transition);
     await prepareScenes(spans0, cover, o.media, o.project.clips ?? [], false, o.project.slowmo ?? 1);
+    await prepareOverlays(o.project.overlays, cover);
     render(ctx, cover, o.project, o.timeline, o.media);
     const jpeg = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.92));
     if (jpeg) {
@@ -152,8 +155,11 @@ export async function exportVideo(o: ExportOptions): Promise<Blob> {
     const spans = sceneSpans(o.timeline.scenes, o.project.transition);
     // Pipelined: while frame i is being encoded, the background video is already decoding frame i + 1
     // (`video.add` copies the canvas at once, so the next frame can be prepared straight away).
-    const prep = (i: number) => prepareScenes(spans, (first + i) / FPS, o.media, o.project.clips ?? [], false, o.project.slowmo ?? 1);
-    let ready = prep(0);
+    const prep = (i: number) => {
+      const t = (first + i) / FPS;
+      return Promise.all([prepareScenes(spans, t, o.media, o.project.clips ?? [], false, o.project.slowmo ?? 1), prepareOverlays(o.project.overlays, t)]);
+    };
+    let ready: ReturnType<typeof prep> | null = prep(0);
     for (let i = 0; i < frames; i++) {
       if (o.signal.aborted) throw new DOMException('Export cancelled', 'AbortError');
       const t = (first + i) / FPS;

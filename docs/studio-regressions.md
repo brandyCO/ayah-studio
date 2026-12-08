@@ -31,3 +31,6 @@ not merge while any item fails. Add every new Studio fix here.
 26. A late starter clip never replaces a scene the user changed
 27. Preview equals export (blur / glow sizes; frame compare at 5 moments)
 28. Quran text never altered, cut or missing a word (check-quran, every word drawn once)
+29. The timeline's + opens Media → Add (it pointed at the removed Scenes tool and crashed after the CapCut remap)
+30. Overlays: always under the Quran text, the translation and the name + reference; the user's words in the interface font, never over the ayah, the reference or the footer marks; videos silent; the same in the preview and the export
+31. Overlays and the text track never change the Quran text's timing (rule 8): the text track is read-only

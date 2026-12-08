@@ -13,7 +13,23 @@ import { MIN_SCENE, sceneSpans, snapPoints, type Transition } from '../engine/sc
 import type { Timeline } from '../engine/timeline';
 import { h } from './dom';
 
-export type Selection = { kind: 'scene' | 'audio'; index: number } | null;
+/** A block on one of the extra lanes under the recitation: the text track (read-only: its timing
+ *  comes from the words, rule 8), overlays, effects. */
+export type LaneId = 'text' | 'ov' | 'fx';
+export interface LaneItem {
+  id: string;
+  from: number;
+  to: number;
+  label: string;
+  color: string;
+  thumb?: string;
+  readonly?: boolean; // selectable, never moved or trimmed
+}
+export interface Lane {
+  id: LaneId;
+  items: LaneItem[];
+}
+export type Selection = { kind: 'scene' | 'audio'; index: number } | { kind: 'item'; lane: LaneId; id: string } | null;
 
 /** Trim state of one ayah's audio (seconds): what is trimmed now, the most allowed, the pause before it. */
 export interface AudioTrim {
@@ -47,14 +63,20 @@ export interface SpineOptions {
   setTail: (v: number) => void;
   /** Keyframes of the layer being moved (reel seconds), shown as diamonds on the ruler. */
   keys?: () => number[];
+  /** Extra lanes under the recitation (text track, overlays, effects). */
+  lanes?: () => Lane[];
+  /** A lane block moved or trimmed (seconds, already kept inside the reel). */
+  setItem?: (lane: LaneId, id: string, from: number, to: number) => void;
 }
 
 const PAD = 16; // the reel starts this far from the left edge
-const RULER = 24, SCENES = 52, AUDIO = 52, GAP = 8;
+const RULER = 24, SCENES = 52, AUDIO = 52, GAP = 8, LANE = 30;
 const Y_SC = RULER + 4, Y_AU = Y_SC + SCENES + GAP;
 const TRACKS = Y_AU + AUDIO;
 const HANDLE = 20; // wide grips, easy to catch with a thumb
 const SNAP_PX = 8; // the playhead snaps to an ayah or word start this close
+const MIN_ITEM = 0.3; // seconds
+const laneY = (k: number) => TRACKS + GAP + k * (LANE + GAP);
 
 const thumbs = new Map<string, HTMLImageElement>();
 
@@ -62,6 +84,7 @@ type Hit =
   | { kind: 'ruler' }
   | { kind: 'scene' | 'audio'; index: number; part: 'body' | 'start' | 'end' }
   | { kind: 'add' }
+  | { kind: 'item'; lane: LaneId; id: string; part: 'body' | 'start' | 'end' }
   | { kind: 'empty' };
 
 type Drag =
@@ -71,7 +94,9 @@ type Drag =
   | { kind: 'audio-head'; index: number; trim: AudioTrim; head: number }
   | { kind: 'audio-tail'; index: number; trim: AudioTrim; tail: number }
   | { kind: 'audio-move'; index: number; trim: AudioTrim; gap: number }
-  | { kind: 'reel-end'; tail0: number; tail: number };
+  | { kind: 'reel-end'; tail0: number; tail: number }
+  | { kind: 'item'; lane: LaneId; id: string; part: 'body' | 'start' | 'end'; from0: number; to0: number; from: number; to: number }
+  | { kind: 'vscroll'; vy0: number };
 
 const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 /** Ruler label: "00:03", or "00:03.2" between whole seconds when zoomed in. */
@@ -105,6 +130,13 @@ export function createSpine(o: SpineOptions) {
   let pinch: { d0: number; pps0: number; mid: number } | null = null;
   let fling = 0;
   let height = TRACKS + 20;
+  let vy = 0; // the tracks scrolled up by this much (the ruler and the playhead stay)
+  const lanes = () => o.lanes?.() ?? [];
+  const contentH = () => (lanes().length ? laneY(lanes().length) + 4 : TRACKS + 12);
+  const maxVy = () => Math.max(0, contentH() - height);
+  /** A lane block's times with the drag in progress applied. */
+  const itemSpan = (lane: LaneId, it: LaneItem) =>
+    drag?.kind === 'item' && drag.lane === lane && drag.id === it.id ? { from: drag.from, to: drag.to } : { from: it.from, to: it.to };
 
   const Wc = () => el.clientWidth;
   const X = (s: number) => PAD + (s - left) * pps;
@@ -218,6 +250,7 @@ export function createSpine(o: SpineOptions) {
     const tl = o.timeline();
     if (!tl) return { kind: 'empty' };
     if (y < Y_SC - 2) return { kind: 'ruler' };
+    y += vy;
     const t = T(x);
     const sel = o.selection();
     const near = (s: number) => Math.abs(X(s) - x) <= HANDLE + 10;
@@ -240,6 +273,23 @@ export function createSpine(o: SpineOptions) {
       }
       const i = blocks.findIndex((bl) => t >= bl.a && t < bl.b);
       return i >= 0 ? { kind: 'audio', index: i, part: 'body' } : { kind: 'empty' };
+    }
+    const k = Math.floor((y - TRACKS - GAP / 2) / (LANE + GAP));
+    const lane = lanes()[k];
+    if (lane) {
+      if (sel?.kind === 'item' && sel.lane === lane.id) {
+        const it = lane.items.find((x) => x.id === sel.id);
+        if (it && !it.readonly) {
+          const sp = itemSpan(lane.id, it);
+          if (Math.abs(X(sp.from) + HANDLE / 2 - x) <= HANDLE / 2 + 8) return { kind: 'item', lane: lane.id, id: it.id, part: 'start' };
+          if (Math.abs(X(sp.to) - HANDLE / 2 - x) <= HANDLE / 2 + 8) return { kind: 'item', lane: lane.id, id: it.id, part: 'end' };
+        }
+      }
+      // The top-most (last) block under the finger.
+      for (let j = lane.items.length - 1; j >= 0; j--) {
+        const it = lane.items[j];
+        if (t >= it.from && t < it.to) return { kind: 'item', lane: lane.id, id: it.id, part: 'body' };
+      }
     }
     return { kind: 'empty' };
   }
@@ -387,6 +437,43 @@ export function createSpine(o: SpineOptions) {
       ctx.restore();
       if (sel?.kind === 'audio' && sel.index === i) handles(x0, x1, Y_AU, AUDIO, true, true);
     });
+
+    // Extra lanes: the text track, overlays, effects (CapCut-style blocks).
+    ctx.font = '600 11px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    lanes().forEach((lane, k) => {
+      const y = laneY(k);
+      for (const it of lane.items) {
+        const sp = itemSpan(lane.id, it);
+        const x0 = X(sp.from) + 1, x1 = X(sp.to) - 1;
+        if (x1 < 0 || x0 > w || x1 <= x0) continue;
+        ctx.save();
+        round(x0, y, x1 - x0, LANE, 4);
+        ctx.fillStyle = it.color;
+        ctx.fill();
+        ctx.clip();
+        let lx = x0 + 6;
+        const img = it.thumb ? thumb(it.thumb) : null;
+        if (img) {
+          const tw = (LANE * img.naturalWidth) / img.naturalHeight;
+          ctx.drawImage(img, x0, y, tw, LANE);
+          lx = x0 + tw + 5;
+        }
+        const chosen = sel?.kind === 'item' && sel.lane === lane.id && sel.id === it.id;
+        if (chosen && !it.readonly) lx += HANDLE - 4;
+        ctx.fillStyle = '#fff';
+        ctx.fillText(it.label, Math.max(lx, Math.min(lx + 2, 4)), y + LANE / 2);
+        ctx.restore();
+        if (chosen) {
+          if (it.readonly) {
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            round(x0, y - 1, x1 - x0, LANE + 2, 4);
+            ctx.stroke();
+          } else handles(x0, x1, y, LANE, true, true);
+        }
+      }
+    });
   }
 
   /** Scene blocks in px (with a drag in progress applied). */
@@ -402,6 +489,11 @@ export function createSpine(o: SpineOptions) {
   /** What moves with the view: sticky labels, the drag readout, keyframes and the playhead. */
   function drawOverlay(tl: Timeline, w: number) {
     const sel = o.selection();
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, RULER, w, height - RULER);
+    ctx.clip();
+    ctx.translate(0, -vy);
     ctx.textBaseline = 'middle';
     ctx.font = '600 10px system-ui, sans-serif';
     sceneRects(tl).forEach((s, i) => {
@@ -459,6 +551,22 @@ export function createSpine(o: SpineOptions) {
       ctx.fillStyle = '#fff';
       ctx.fillText(msg, mx + 6, Y_AU + AUDIO + 10);
     }
+    if (drag?.kind === 'item' && drag.moved) {
+      // The block's times while it is moved or trimmed.
+      const id = drag.id, k = lanes().findIndex((l) => l.items.some((x) => x.id === id));
+      const msg = `${drag.from.toFixed(2)} – ${drag.to.toFixed(2)} s`;
+      ctx.font = '600 11px system-ui, sans-serif';
+      const mw = ctx.measureText(msg).width + 12;
+      const mx = Math.min(Math.max(4, X(drag.part === 'end' ? drag.to : drag.from) - mw / 2), w - mw - 4);
+      const my = laneY(k) - 22;
+      ctx.fillStyle = 'rgba(0,0,0,.75)';
+      round(mx, my, mw, 20, 4);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(msg, mx + 6, my + 10);
+    }
+    ctx.restore();
     // Keyframes of the layer being moved: gold diamonds under the ruler.
     for (const k of o.keys?.() ?? []) {
       const x = X(k);
@@ -475,7 +583,7 @@ export function createSpine(o: SpineOptions) {
     // Playhead: fixed in the middle, the tracks slide under it.
     const px = Math.round(w / 2);
     ctx.fillStyle = '#fff';
-    ctx.fillRect(px - 1, 2, 2, TRACKS + 6);
+    ctx.fillRect(px - 1, 2, 2, Math.min(height, contentH() - vy) - 4);
     ctx.beginPath();
     ctx.arc(px, 4, 4, 0, Math.PI * 2);
     ctx.fill();
@@ -493,17 +601,19 @@ export function createSpine(o: SpineOptions) {
     // Redraw the cached tracks only when they changed or the view left them.
     const span = w / pps;
     const inside = left >= layerLeft - 1e-9 && (left - layerLeft) * pps + w <= layerW * 3 + 0.5;
-    if (tracksDirty || pps !== layerPps || w !== layerW || dpr !== layerDpr || height !== layerH || !inside) {
+    const fullH = Math.max(height, contentH());
+    vy = Math.min(vy, maxVy());
+    if (tracksDirty || pps !== layerPps || w !== layerW || dpr !== layerDpr || fullH !== layerH || !inside) {
       tracksDirty = false;
       layerPps = pps;
       layerW = w;
       layerDpr = dpr;
-      layerH = height;
+      layerH = fullH;
       layerLeft = left - span;
-      const lw = Math.round(w * 3 * dpr), lh = Math.round(height * dpr);
+      const lw = Math.round(w * 3 * dpr), lh = Math.round(fullH * dpr);
       if (layer.width !== lw || layer.height !== lh) { layer.width = lw; layer.height = lh; }
       lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      lctx.clearRect(0, 0, w * 3, height);
+      lctx.clearRect(0, 0, w * 3, fullH);
       const keep = left;
       left = layerLeft;
       ctx = lctx;
@@ -511,7 +621,11 @@ export function createSpine(o: SpineOptions) {
     }
     const sx = Math.round((left - layerLeft) * pps * dpr);
     screen.setTransform(1, 0, 0, 1, 0, 0);
-    screen.drawImage(layer, sx, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
+    // The ruler stays; the tracks under it scroll up by vy.
+    const rb = Math.round(RULER * dpr), oy = Math.round(vy * dpr);
+    screen.drawImage(layer, sx, 0, canvas.width, rb, 0, 0, canvas.width, rb);
+    const rest = Math.min(canvas.height - rb, layer.height - rb - oy);
+    if (rest > 0) screen.drawImage(layer, sx, rb + oy, canvas.width, rest, 0, rb, canvas.width, rest);
     screen.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawOverlay(tl, w);
   }
@@ -551,6 +665,10 @@ export function createSpine(o: SpineOptions) {
       return { kind: 'scene-edge', index: at.part === 'start' ? at.index - 1 : at.index, bounds: tl.scenes.slice(1).map((s) => s.start) };
     }
     const sel = o.selection();
+    if (at.kind === 'item' && sel?.kind === 'item' && sel.lane === at.lane && sel.id === at.id) {
+      const it = lanes().find((l) => l.id === at.lane)?.items.find((x) => x.id === at.id);
+      if (it && !it.readonly) return { kind: 'item', lane: at.lane, id: at.id, part: at.part, from0: it.from, to0: it.to, from: it.from, to: it.to };
+    }
     const selected = (at.kind === 'scene' || at.kind === 'audio') && sel?.kind === at.kind && sel.index === at.index;
     if (at.kind === 'scene' && selected && tl.scenes.length > 1) return { kind: 'scene-move', index: at.index, dt: 0 };
     if (at.kind === 'audio' && selected) {
@@ -589,6 +707,16 @@ export function createSpine(o: SpineOptions) {
     }
     if (!drag) return;
     const p = local(e);
+    if (drag.kind === 'vscroll') {
+      vy = Math.min(maxVy(), Math.max(0, drag.vy0 - (p.y - drag.y0)));
+      dirty = true;
+      return;
+    }
+    // A mostly vertical swipe scrolls the lanes (when there are more than fit).
+    if (!drag.moved && drag.kind === 'pan' && maxVy() > 0 && Math.abs(p.y - drag.y0) > 6 && Math.abs(p.y - drag.y0) > Math.abs(p.x - drag.x0)) {
+      drag = { kind: 'vscroll', vy0: vy, x0: drag.x0, y0: drag.y0, moved: true, lastX: p.x, lastT: performance.now(), v: 0 };
+      return;
+    }
     if (!drag.moved && Math.abs(p.x - drag.x0) < 6) return;
     if (!drag.moved) {
       o.onScrubStart();
@@ -638,6 +766,26 @@ export function createSpine(o: SpineOptions) {
         // Only the quiet after the last word can go (the recitation is never cut).
         drag.tail = Math.round(Math.min(Math.max(drag.tail0 + dx, 0), 10) * 10) / 10;
         break;
+      case 'item': {
+        const D = tl.duration, len = drag.to0 - drag.from0;
+        // Edges snap to the playhead, ayah starts and the reel's ends (a light tick).
+        const snap = (v: number) => {
+          let best = SNAP_PX / pps, to = NaN;
+          for (const c of [o.time(), 0, D, ...tl.ayat.map((a) => a.start)]) if (Math.abs(c - v) < best) [best, to] = [Math.abs(c - v), c];
+          buzz(to);
+          return Number.isNaN(to) ? v : to;
+        };
+        if (drag.part === 'body') {
+          let f = Math.min(Math.max(drag.from0 + dx, 0), D - len);
+          const sf = snap(f);
+          if (sf !== f) f = sf;
+          else { const st = snap(f + len) - len; if (st !== f) f = st; }
+          drag.from = ms(Math.min(Math.max(f, 0), D - len));
+          drag.to = ms(drag.from + len);
+        } else if (drag.part === 'start') drag.from = ms(Math.min(Math.max(snap(drag.from0 + dx), 0), drag.to0 - MIN_ITEM));
+        else drag.to = ms(Math.max(Math.min(snap(drag.to0 + dx), D), drag.from0 + MIN_ITEM));
+        break;
+      }
     }
     dirty = true;
     if (drag.kind !== 'pan') tracksDirty = true;
@@ -668,6 +816,9 @@ export function createSpine(o: SpineOptions) {
       if (at.kind === 'scene' || at.kind === 'audio') {
         const sel = o.selection();
         if (sel?.kind !== at.kind || sel.index !== at.index) o.select({ kind: at.kind, index: at.index });
+      } else if (at.kind === 'item') {
+        const sel = o.selection();
+        if (sel?.kind !== 'item' || sel.lane !== at.lane || sel.id !== at.id) o.select({ kind: 'item', lane: at.lane, id: at.id });
       } else if (at.kind === 'empty') o.select(null);
       return;
     }
@@ -689,6 +840,11 @@ export function createSpine(o: SpineOptions) {
         return o.setGap(d.index, d.gap);
       case 'reel-end':
         return o.setTail(d.tail);
+      case 'item':
+        if (d.from !== d.from0 || d.to !== d.to0) o.setItem?.(d.lane, d.id, d.from, d.to);
+        return;
+      case 'vscroll':
+        return;
       case 'pan': {
         // Fling: keep gliding, slowing down.
         let v = performance.now() - d.lastT < 80 ? d.v : 0;
@@ -712,6 +868,11 @@ export function createSpine(o: SpineOptions) {
   el.addEventListener('wheel', (e) => {
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) return zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+    if (e.shiftKey && maxVy() > 0) {
+      vy = Math.min(maxVy(), Math.max(0, vy + e.deltaY));
+      dirty = true;
+      return;
+    }
     o.onScrubStart();
     scrubTo(o.time() + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / pps, false);
   }, { passive: false });

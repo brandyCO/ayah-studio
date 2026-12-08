@@ -11,6 +11,7 @@ import { tajweedLines } from './tajweed';
 import { breathAt, darken, drift, shade, soften } from './cinema';
 import { AR_LINE, AR_SIZE_MIN, EN_LINE, EN_MIN, FONT_AR, FONT_EN, FONT_NAME, FONT_UI, H, SAFE, setFrame, TITLE_SIZES, titleBlock, W, type Fit } from './layout';
 import { knockedLogo, logoImage, markFx, markPose, markShown, MARK_FONT, type Mark } from './mark';
+import { drawOverlays, type OverlayInfo } from './overlays';
 import { fitBgPose, fitFreePose, fitTextPose, IDENTITY, poseAt, posedRect, type Pose, type Rect } from './motion';
 import { darkK, GRADES, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from './moods';
 import type { Project } from './project';
@@ -349,6 +350,8 @@ export interface RenderInfo {
   en?: Rect | null;
   enPose?: Pose;
   fitEn?: (p: Pose) => Pose;
+  /** Each overlay as drawn (for touch), by id. */
+  overlays?: Map<string, OverlayInfo>;
   /** The surah name + reference as drawn, its own move and the pose that would be drawn for one. */
   title?: Rect | null;
   titlePose?: Pose;
@@ -599,6 +602,34 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     };
   }
 
+  const head = headerAyah(tl, t);
+  const z = TITLE_SIZES[project.titleSize];
+  const nameH = project.surahName !== false ? z.name * 1.4 : 0;
+  let tW = 0;
+  if (nameH) { ctx.font = `${z.name}px ${FONT_NAME}`; tW = ctx.measureText(head.surah.ar).width; }
+  ctx.font = `500 ${z.ref}px ${FONT_UI}`;
+  tW = Math.max(tW, ctx.measureText(head.ref).width);
+  const tBase: Rect = { x0: W / 2 - tW / 2 - 8, x1: W / 2 + tW / 2 + 8, y0: titleTop, y1: titleTop + nameH + z.ref * 1.4 };
+  const inBlock = project.titlePos === 'below' && !!box;
+  const tAt = inBlock ? viaBlock(tBase) : tBase;
+  const topMark = lay.mark && lay.mark.y <= SAFE.y0 + 1;
+  const foot = Math.min(SAFE.y1, lay.credit !== null ? lay.credit - 26 : Infinity, lay.watermark !== null ? lay.watermark - 22 : Infinity,
+    lay.mark && !topMark ? lay.mark.y - 8 : Infinity);
+  const tRegion: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: topMark && lay.mark ? lay.mark.y + lay.mark.h + 8 : SAFE.y0, y1: foot };
+  const tAvoid = [arShown, enShown].filter((r): r is Rect => !!r);
+  const minT = Math.min(1, 24 / Math.max(1, z.ref * ((tAt.x1 - tAt.x0) / Math.max(1, tBase.x1 - tBase.x0))));
+  const fitTitle = (p: Pose) => fitFreePose('title', p, tAt, tRegion, minT, tAvoid);
+  const tTrack = project.motion?.title;
+  const titlePose = tTrack ? fitTitle(poseAt(tTrack, t)) : IDENTITY;
+  const tShown = titlePose === IDENTITY ? tAt : posedRect(tAt, titlePose);
+  if (info) { info.title = tShown; info.titlePose = titlePose; info.fitTitle = fitTitle; }
+
+  // The user's overlays: under every Quran text (rule 6).
+  if (info) info.overlays = project.overlays?.length ? new Map() : undefined;
+  if (project.overlays?.length) {
+    drawOverlays(ctx, t, project.overlays, [...tAvoid, tShown], tRegion, info?.overlays);
+  }
+
   posedText(() => {
   // Ayah text: each event shows from its first recited word until the next (word-timed).
   if (ev) {
@@ -629,11 +660,8 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   const note = noteAt(tl, t);
   if (note) drawNote(ctx, note.note, note.alpha, project);
   const under = 1 - Math.max(tl.segmented ? card?.alpha ?? 0 : 0, note?.alpha ?? 0);
-  const head = headerAyah(tl, t);
 
   // Surah name (optional) + reference (always visible, rule 2) at the chosen place and size.
-  const z = TITLE_SIZES[project.titleSize];
-  const nameH = project.surahName !== false ? z.name * 1.4 : 0;
   const drawTitle = () => {
     // One picture per name + reference (textCache.ts): no shaping or shadow blur per frame.
     const K = roundK(pxScale(ctx));
@@ -662,24 +690,6 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   // The name + reference can be moved on their own: anywhere inside the title-safe area clear of the
   // footer marks, the reference never smaller than legible and never over the ayah or the translation
   // (rules 2 and 6). "Below": they belong to the text block and move with it first.
-  let tW = 0;
-  if (nameH) { ctx.font = `${z.name}px ${FONT_NAME}`; tW = ctx.measureText(head.surah.ar).width; }
-  ctx.font = `500 ${z.ref}px ${FONT_UI}`;
-  tW = Math.max(tW, ctx.measureText(head.ref).width);
-  const tBase: Rect = { x0: W / 2 - tW / 2 - 8, x1: W / 2 + tW / 2 + 8, y0: titleTop, y1: titleTop + nameH + z.ref * 1.4 };
-  const inBlock = project.titlePos === 'below' && !!box;
-  const tAt = inBlock ? viaBlock(tBase) : tBase;
-  const topMark = lay.mark && lay.mark.y <= SAFE.y0 + 1;
-  const foot = Math.min(SAFE.y1, lay.credit !== null ? lay.credit - 26 : Infinity, lay.watermark !== null ? lay.watermark - 22 : Infinity,
-    lay.mark && !topMark ? lay.mark.y - 8 : Infinity);
-  const tRegion: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: topMark && lay.mark ? lay.mark.y + lay.mark.h + 8 : SAFE.y0, y1: foot };
-  const tAvoid = [arShown, enShown].filter((r): r is Rect => !!r);
-  const minT = Math.min(1, 24 / Math.max(1, z.ref * ((tAt.x1 - tAt.x0) / Math.max(1, tBase.x1 - tBase.x0))));
-  const fitTitle = (p: Pose) => fitFreePose('title', p, tAt, tRegion, minT, tAvoid);
-  const tTrack = project.motion?.title;
-  const titlePose = tTrack ? fitTitle(poseAt(tTrack, t)) : IDENTITY;
-  const tShown = titlePose === IDENTITY ? tAt : posedRect(tAt, titlePose);
-  if (info) { info.title = tShown; info.titlePose = titlePose; info.fitTitle = fitTitle; }
   if (titlePose !== IDENTITY) mapped(tBase, tShown, drawTitle);
   else if (inBlock) posedText(drawTitle);
   else drawTitle();

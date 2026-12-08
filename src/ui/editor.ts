@@ -27,12 +27,13 @@ import {
 } from '../engine/project';
 import { arrangeReel, audioSpans, breathJoins, trimLimits, voiceOnset, voiceStart, type ReelPlan } from '../engine/recitation';
 import { render, type RenderInfo } from '../engine/render';
-import { IDENTITY, keyIndex, addKey, removeKey, type Layer } from '../engine/motion';
+import { IDENTITY, keyIndex, addKey, removeKey, placed, type Layer, type Pose } from '../engine/motion';
+import { loadOverlayMedia, MAX_OVERLAYS, MIN_OVERLAY, overlayId, prepareOverlays, TEXT_MAX, type Overlay } from '../engine/overlays';
 import { loadLogo } from '../data/logos';
 import { markPanel, saveMark, savedMark } from './markPanel';
 import { bloom, bokeh, caustics, leak, MAX_TOUCHES, mist, motes, rain, ripple, snow, TOUCHES, type Touch } from '../engine/touches';
 import { markKeyAt, markPlaced } from '../engine/mark';
-import { attachTouch, drawGuides, drawSelection } from './studioTouch';
+import { attachTouch, drawGuides, drawSelection, type TouchLayer } from './studioTouch';
 import { breathOf, knownBreath, OPEN } from '../engine/cinema';
 import { parseTajweed, TAJWEED_LEGEND, type AyahTajweed } from '../engine/tajweed';
 import { applyStyle, applyVibe, currentStyle, currentVibe, recommendVibe, STYLES, VIBES } from '../engine/styles';
@@ -59,7 +60,7 @@ import { createMediaPicker } from './mediaPicker';
 import { sampleButton } from './voiceSample';
 import { exportQuality, reelLook, reelReciter, setExportQuality, setReelLook, setReelReciter } from './prefs';
 import { loadReel, type Reel } from './reelSource';
-import { createSpine, type Selection } from './spine';
+import { createSpine, type Lane, type LaneItem, type Selection } from './spine';
 import { currentTranslation, setTranslation, translationInfo } from '../data/translations';
 import { errMsg, t as ui, tOr, uiRef } from '../i18n';
 import { translationList } from './translationPicker';
@@ -192,6 +193,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   let picking: keyof TextColors | null = null; // eyedropper: the next tap on the preview takes a colour
   let colourKey: keyof TextColors = 'ar'; // Style → Colours: which text's colour the panel sets
   let layerSel: Layer | null = null; // moved / scaled by touch on the preview: its actions are in the bar
+  let ovVersion = 0; // bumped when an overlay's picture or video has been decoded
   const drawn: RenderInfo = { text: null, textPose: IDENTITY, bgPose: IDENTITY, fitText: (p) => p, fitBg: (p) => p }; // the preview's last frame
 
   // --- DOM: preview and control row ---
@@ -308,6 +310,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       void loadAudio();
     } else arrange();
     if (JSON.stringify(project.scenes) !== before.scenes) void loadScenes();
+    overlaysChanged();
     refreshUI();
     updateUndo();
     scheduleSave();
@@ -1276,8 +1279,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const onOff = (get: () => boolean, set: (v: boolean) => void, enabled?: (v: 'on' | 'off') => boolean) =>
     chips<'on' | 'off'>([{ value: 'off', label: ui('ed.off') }, { value: 'on', label: ui('qr.on') }], () => (get() ? 'on' : 'off'), (v) => set(v === 'on'), enabled);
   /** A 0–100 % slider for a fine amount; the preview follows while dragging. */
-  const amountSlider = (label: string, get: () => number, set: (v: number) => void): Node[] => {
-    const pct = (v: number) => `${Math.round(v * 100)} %`;
+  const amountSlider = (label: string, get: () => number, set: (v: number) => void, pct = (v: number) => `${Math.round(v * 100)} %`): Node[] => {
     const out = h('span', { class: 'clip-time' }, pct(get()));
     const el = h('input', { class: 'clip-slider', type: 'range', min: '0', max: '1', step: '0.01', value: String(get()), 'aria-label': label });
     const apply = (done: boolean) => { if (exporting) return; const v = Number(el.value); out.textContent = pct(v); set(v); dirty = true; if (done) changed(false); };
@@ -1461,11 +1463,13 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     { id: 'media', icon: 'scenes', label: ui('ed.media'), options: [
       { id: 'add', icon: 'plus', label: ui('ed.add'), panel: () => bgPicker(null) },
       { id: 'change', icon: 'replace', label: ui('ed.change'), panel: () => bgPicker(sceneAtPlayhead()) },
+      { id: 'overlay', icon: 'layers', label: ui('ov.overlay'), panel: () => ovPicker(null) },
       { id: 'layout', icon: 'layout', label: ui('ed.arrange'), panel: arrangePanel },
       { id: 'transition', icon: 'transition', label: ui('ed.transition'), panel: transitionPanel },
       { id: 'styles', icon: 'mood', label: ui('ed.looks'), panel: looksPanel },
     ] },
     { id: 'text', icon: 'text', label: ui('ed.text'), options: [
+      { id: 'add-text', icon: 'plus', label: ui('ov.add-text'), panel: () => ovTextPanel(null) },
       { id: 'mode', icon: 'mode', label: ui('ed.text-mode'), panel: modePanel },
       { id: 'text-effect', icon: 'effects', label: ui('ed.text-effect'), panel: effectPanel },
       { id: 'colours', icon: 'colours', label: ui('ed.colours'), panel: () => {
@@ -1554,6 +1558,130 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     ];
   }
   let shownOnKey = false; // the keyframe button follows the playhead
+
+  // --- overlays (CapCut's Overlay / Text): the user's own pictures, videos and words on their own track ---
+  const overlayById = (id: string) => project.overlays?.find((o) => o.id === id) ?? null;
+  const selectedOverlay = () => (selection?.kind === 'item' && selection.lane === 'ov' ? overlayById(selection.id) : null);
+  function overlaysChanged() {
+    void loadOverlayMedia(project.overlays).then(() => { if (!alive) return; ovVersion++; dirty = true; spine.invalidate(); });
+  }
+  function shiftKeys(o: Overlay, d: number) {
+    if (o.track?.anim && d) o.track = { anim: true, keys: o.track.keys.map((k) => ({ ...k, t: Math.max(0, Math.round((k.t + d) * 1000) / 1000) })) };
+  }
+  /** A new overlay at the playhead (3 s, or to the reel's end), selected so it can be placed at once. */
+  function addOverlay(o: Omit<Overlay, 'id' | 'from' | 'to'>) {
+    if (!tl || exporting) return;
+    const list = project.overlays ?? [];
+    if (list.length >= MAX_OVERLAYS) { toast(ui('ov.full', { n: MAX_OVERLAYS })); return; }
+    const from = Math.min(t, Math.max(0, tl.duration - MIN_OVERLAY));
+    const ov: Overlay = { ...o, id: overlayId(), from, to: Math.min(tl.duration, from + 3) };
+    project.overlays = [...list, ov];
+    overlaysChanged();
+    select({ kind: 'item', lane: 'ov', id: ov.id });
+    changed();
+  }
+  function ovPicker(replace: Overlay | null): Node[] {
+    return picker.panel({
+      intro: ui(replace ? 'ov.replace-intro' : 'ov.pick-intro'),
+      current: replace?.media ?? null,
+      multiple: false,
+      pick: (id) => {
+        if (exporting || !alive) return;
+        if (!replace) return addOverlay({ kind: 'media', media: id });
+        replace.media = id; delete replace.in;
+        overlaysChanged(); changed();
+      },
+    });
+  }
+  /** The user's own words: one line, ≤ TEXT_MAX letters, drawn in the interface font (never the Quran's). */
+  function ovTextPanel(edit: Overlay | null): Node[] {
+    const input = h('input', { class: 'text-input', type: 'text', maxLength: TEXT_MAX, value: edit?.text ?? '', placeholder: ui('ov.text-ph'), 'aria-label': ui('ov.text') }) as HTMLInputElement;
+    const go = () => {
+      const v = input.value.replace(/\s+/g, ' ').trim().slice(0, TEXT_MAX);
+      if (!v || exporting) return;
+      if (edit) { edit.text = v; changed(); openOption(null); } else { option = null; addOverlay({ kind: 'text', text: v, box: true }); }
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    setTimeout(() => input.focus(), 60);
+    return [input, h('div', { class: 'chips' }, h('button', { class: 'chip on', onclick: go }, ui(edit ? 'common.done' : 'ov.add-text'))), note(ui('ov.text-note'))];
+  }
+  function overlayOptions(id: string): Opt[] {
+    const o = overlayById(id);
+    if (!o) return [];
+    const on = keyIndex(o.track, t) >= 0;
+    const ks = o.track?.anim ? o.track.keys.map((k) => k.t) : [];
+    const seek = (x: number | undefined) => { if (x === undefined) return; pause(); t = x; spine.reveal(x); dirty = true; refreshUI(); };
+    const list = () => project.overlays ?? [];
+    const remove = () => { project.overlays = list().filter((x) => x !== o); if (!project.overlays.length) project.overlays = undefined; overlaysChanged(); select(null); changed(); };
+    const opts: Opt[] = [];
+    if (o.kind === 'text') {
+      opts.push({ id: 'ov-edit', icon: 'text', label: ui('ov.edit'), panel: () => ovTextPanel(o) });
+      opts.push({ id: 'ov-style', icon: 'colours', label: ui('ed.colours'), panel: () => [
+        h('div', { class: 'swatches' }, ...COLOURS.map((c) => h('button', { class: `swatch${(o.color ?? '#ffffff').toLowerCase() === c.toLowerCase() ? ' on' : ''}`, style: `background:${c}`, 'aria-label': c,
+          onclick: () => { o.color = c; changed(); } }))),
+        row(ui('ov.plate'), onOff(() => !!o.box, (v) => { if (v) o.box = true; else delete o.box; })),
+      ] });
+    } else {
+      opts.push({ id: 'ov-replace', icon: 'replace', label: ui('ed.replace'), panel: () => ovPicker(o) });
+    }
+    opts.push(
+      { id: 'ov-look', icon: 'darken', label: ui('ov.look'), panel: () => [
+        ...amountSlider(ui('ov.opacity'), () => o.op ?? 1, (v) => { o.op = Math.max(0.1, Math.round(v * 100) / 100); }),
+        ...amountSlider(ui('ov.fade'), () => (o.fade ?? 0) / 2, (v) => { o.fade = Math.round(v * 200) / 100; }, (v) => `${(v * 2).toFixed(1)} s`),
+      ] },
+      { id: 'key', icon: 'keyframe', label: ui(on ? 'mv.key-remove' : 'mv.key-add'), disabled: () => t < o.from || t > o.to,
+        action: () => { o.track = on && o.track ? removeKey(o.track, t) : addKey(o.track, t); changed(); } },
+      { id: 'key-prev', icon: 'prev', label: ui('mv.key-prev'), disabled: () => !ks.some((x) => x < t - 0.05), action: () => seek([...ks].reverse().find((x) => x < t - 0.05)) },
+      { id: 'key-next', icon: 'next', label: ui('mv.key-next'), disabled: () => !ks.some((x) => x > t + 0.05), action: () => seek(ks.find((x) => x > t + 0.05)) },
+      { id: 'ov-split', icon: 'split', label: ui('ed.split'), disabled: () => t < o.from + MIN_OVERLAY || t > o.to - MIN_OVERLAY || list().length >= MAX_OVERLAYS, action: () => {
+        const b: Overlay = { ...o, id: overlayId(), from: t, track: o.track ? { anim: o.track.anim, keys: o.track.keys.map((k) => ({ ...k })) } : undefined };
+        if (o.kind === 'media') b.in = (o.in ?? 0) + (t - o.from); // the clip carries on from the frame at the playhead
+        o.to = t;
+        const l = list(); l.splice(l.indexOf(o) + 1, 0, b);
+        overlaysChanged(); changed();
+      } },
+      { id: 'ov-copy', icon: 'copy', label: ui('ov.duplicate'), disabled: () => list().length >= MAX_OVERLAYS, action: () => {
+        const len = o.to - o.from;
+        const from = Math.min(o.to, Math.max(0, (tl?.duration ?? o.to) - len));
+        const c: Overlay = { ...o, id: overlayId(), from, to: from + len, track: o.track ? { anim: o.track.anim, keys: o.track.keys.map((k) => ({ ...k })) } : undefined };
+        shiftKeys(c, from - o.from);
+        project.overlays = [...list(), c];
+        overlaysChanged(); select({ kind: 'item', lane: 'ov', id: c.id }); changed();
+      } },
+      { id: 'ov-order', icon: 'right', label: ui('ed.order'), disabled: () => list().length < 2, panel: () => {
+        const l = list(), i = l.indexOf(o);
+        const move = (j: number) => { l.splice(i, 1); l.splice(j, 0, o); changed(); };
+        return [h('div', { class: 'chips' },
+          h('button', { class: 'chip', disabled: i >= l.length - 1, onclick: () => move(l.length - 1) }, ui('ov.front')),
+          h('button', { class: 'chip', disabled: i === 0, onclick: () => move(0) }, ui('ov.back'))),
+          note(ui('ov.order-note'))];
+      } },
+      { id: 'ov-delete', icon: 'trash', label: ui('ed.delete'), action: remove },
+    );
+    return opts;
+  }
+  /** The timeline's extra tracks: the Quran text (timing from the words, never moved: rule 8) and the overlays,
+   *  in rows so two never overlap. */
+  /** A label the interface font can draw: the letters of the words (the Quran's marks and the ayah number
+   *  glyph left out; only a label on the timeline, the reel itself draws the text untouched, rule 1). */
+  const plainLabel = (x: string) => x.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u08D3-\u08FF\uE000-\uF8FF\u06F0-\u06F9\u0660-\u0669]/g, '').replace(/\s+/g, ' ').trim();
+  const ovThumb = (id: string) => { const b = backgroundById(id); return 'thumb' in b ? b.thumb : undefined; };
+  function lanes(): Lane[] {
+    if (!tl) return [];
+    const out: Lane[] = [{ id: 'text', items: tl.ayat.flatMap((a, ai) => a.events.filter((e) => e.end > e.start).map((e, ei) => ({
+      id: `${ai}:${ei}`, from: e.start, to: e.end, label: plainLabel(a.words.slice(e.first, e.last + 1).join(' ')), color: '#3b4a63', readonly: true,
+    }))) }];
+    const rows: LaneItem[][] = [];
+    for (const o of project.overlays ?? []) {
+      const it: LaneItem = o.kind === 'media'
+        ? { id: o.id, from: o.from, to: o.to, label: backgroundById(o.media!).label || ui('ov.overlay'), color: '#a06a2c', thumb: ovThumb(o.media!) }
+        : { id: o.id, from: o.from, to: o.to, label: o.text ?? '', color: '#8a6d1f' };
+      const r = rows.find((x) => x.every((y) => y.to <= it.from + 1e-3 || y.from >= it.to - 1e-3));
+      if (r) r.push(it); else rows.push([it]);
+    }
+    for (const r of rows) out.push({ id: 'ov', items: r });
+    return out;
+  }
   let moveHinted = false; // the how-to toast, once per visit
 
   /** A selected scene's brightness and blur, and for a video its start and fit (one panel). */
@@ -1620,6 +1748,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
 
   // --- block actions (when a block is selected in the timeline) ---
   function selectionOptions(sel: NonNullable<Selection>): Opt[] {
+    if (sel.kind === 'item') return sel.lane === 'ov' ? overlayOptions(sel.id) : TOOLS.find((x) => x.id === 'text')!.options;
     const i = sel.index;
     if (sel.kind === 'scene') {
       const count = tl?.scenes.length ?? 1;
@@ -1748,7 +1877,10 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       bar.replaceChildren(back(ui(({ text: 'mv.text', en: 'ed.translation', title: 'ed.surah-name', bg: 'mv.bg' } as const)[layerSel]), () => selectLayer(null)),
         ...layerOptions(layerSel).map((o) => barButton(o, () => runOption(o))));
     } else if (selection) {
-      bar.replaceChildren(back(ui(selection.kind === 'scene' ? 'ed.scene' : 'ed.audio'), () => select(null)),
+      const ov = selection.kind === 'item' && selection.lane === 'ov' ? overlayById(selection.id) : null;
+      if (ov) shownOnKey = keyIndex(ov.track, t) >= 0;
+      const label = selection.kind === 'scene' ? ui('ed.scene') : selection.kind === 'audio' ? ui('ed.audio') : ov ? ui(ov.kind === 'text' ? 'ov.text' : 'ov.overlay') : ui('ed.text');
+      bar.replaceChildren(back(label, () => select(null)),
         ...selectionOptions(selection).map((o) => barButton(o, () => runOption(o))));
     } else if (tool) {
       bar.replaceChildren(back(tool.label, () => openTool(null)), ...tool.options.map((o) => barButton(o, () => runOption(o))));
@@ -1804,13 +1936,22 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     seek: (x) => { t = x; dirty = true; },
     resizeScenes,
     moveScene: (a, b) => { if (!exporting) moveScene(a, b); },
-    addScene: () => { if (!exporting) { tool = TOOLS.find((x) => x.id === 'scenes')!; selection = null; option = tool.options.find((o) => o.id === 'add')!; refreshUI(); } },
+    addScene: () => { if (!exporting) { tool = TOOLS.find((x) => x.id === 'media')!; selection = null; option = tool.options.find((o) => o.id === 'add')!; refreshUI(); } },
     audioTrim,
     trimAudio: (i, hd, tlv) => { if (!exporting) trimAudio(i, hd, tlv); },
     setGap: (i, g) => { if (!exporting) setGap(i, g); },
     tail: () => project.tail ?? 0,
     setTail: (v) => { if (!exporting) setTail(v); },
-    keys: () => (layerSel ? keyTimes(layerSel) : option?.id === 'watermark' ? project.mark?.anim?.keys.map((k) => k.t) ?? [] : []),
+    keys: () => (layerSel ? keyTimes(layerSel) : selectedOverlay()?.track?.anim ? selectedOverlay()!.track!.keys.map((k) => k.t)
+      : option?.id === 'watermark' ? project.mark?.anim?.keys.map((k) => k.t) ?? [] : []),
+    lanes: () => lanes(),
+    setItem: (lane, id, a, b) => {
+      const o = lane === 'ov' && !exporting ? overlayById(id) : null;
+      if (!o) return;
+      if (Math.abs((b - a) - (o.to - o.from)) < 1e-3) shiftKeys(o, a - o.from); // moved whole: its keyframes go with it
+      o.from = Math.max(0, a); o.to = Math.max(o.from + MIN_OVERLAY, b);
+      changed();
+    },
   });
 
   // Move and scale by touch on the preview (text block or background), keyframed when the layer has keys.
@@ -1820,8 +1961,9 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     time: () => t,
     info: () => drawn,
     enabled: () => !!tl && !exporting && !picking && !studio.classList.contains('watching') && !studio.classList.contains('premiere'),
-    layer: () => layerSel,
-    select: (l) => selectLayer(l),
+    layer: (): TouchLayer | null => layerSel ?? (selectedOverlay() ? `ov:${selectedOverlay()!.id}` : null),
+    select: (l) => { if (l?.startsWith('ov:')) select({ kind: 'item', lane: 'ov', id: l.slice(3) }); else selectLayer(l as Layer | null); },
+    overlayPlaced: (id, p) => { const o = overlayById(id); if (o) o.track = placed(o.track, t, p); },
     onStart: () => { if (playing) pause(); },
     live: () => { dirty = true; spine.refresh(); },
     done: () => changed(),
@@ -2182,6 +2324,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   ]).catch(() => {});
   void loadAudio();
   void loadScenes();
+  overlaysChanged();
 
   // --- playback (preview clock = audio clock) ---
 
@@ -2311,10 +2454,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     }
     // Fetch the video frames for t (two during a transition); they are drawn on the next tick.
     // Only when the picture can change: a paused preview stays idle (no redraw every frame).
-    const key = `${t}|${mediaVersion}|${JSON.stringify(tl.scenes.map((x) => [x.start, x.entry]))}|${JSON.stringify(project.clips)}|${project.slowmo}`;
+    const key = `${t}|${mediaVersion}|${JSON.stringify(tl.scenes.map((x) => [x.start, x.entry]))}|${JSON.stringify(project.clips)}|${project.slowmo}|${ovVersion}`;
     if (playing || (key !== preparedKey && !media.some((m) => m.video?.isBusy))) {
       preparedKey = key;
       void prepareScenes(sceneSpans(tl.scenes, project.transition), t, media, project.clips, true, project.slowmo ?? 1)?.then((ch) => { if (ch) dirty = true; });
+      void prepareOverlays(project.overlays, t, true)?.then((ch) => { if (ch) dirty = true; });
     }
     spine.frame();
     if (!dirty) return;
@@ -2330,6 +2474,11 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     if (guides) drawGuides(pctx, guides.centred);
     if (layerSel && !studio.classList.contains('watching')) drawSelection(pctx, layerSel, drawn);
     if (layerSel && (keyIndex(project.motion?.[layerSel], t) >= 0) !== shownOnKey) refreshUI();
+    const sov = selectedOverlay();
+    if (sov && !studio.classList.contains('watching')) {
+      if (t >= sov.from && t <= sov.to) drawSelection(pctx, `ov:${sov.id}`, drawn);
+      if ((keyIndex(sov.track, t) >= 0) !== shownOnKey) refreshUI();
+    }
     if (option?.id === 'watermark' && project.mark) { // the watermark's keyframe button follows the playhead
       const kb = studio.querySelector<HTMLElement>('.mk-key'), on = markKeyAt(project.mark, t) >= 0;
       if (kb && kb.classList.contains('on') !== on) { kb.classList.toggle('on', on); kb.textContent = ui(on ? 'mv.key-remove' : 'mv.key-add'); }

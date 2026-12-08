@@ -7,6 +7,7 @@ import { clampArSize, isFormat, type EnFont, type Format, type FrameStyle, type 
 import { validTranslation } from '../data/translations';
 import { markStrip, validMark, type Mark } from './mark';
 import { validMotion, type Motion } from './motion';
+import { validOverlays, type Overlay } from './overlays';
 import { MAX_SCENES, SLOWMO, TRANSITIONS, type Clip, type SceneMode, type Transition } from './scenes';
 import { GRADES } from './moods';
 
@@ -87,6 +88,7 @@ export interface Project {
   mark?: Mark;
   /** Moved / scaled by touch on the preview, optionally keyframed (src/engine/motion.ts). Per reel. */
   motion?: Motion;
+  overlays?: Overlay[]; // the user's pictures, videos and words over the background (overlays.ts)
   /** Word highlight: the word being recited turns `colors.hl` (only with word timings: rule 8). */
   highlight: boolean;
   /** Finishing touches over the background (never over the text). */
@@ -373,6 +375,7 @@ export function restoreProject(p: Project, saved: unknown, validBackground: (id:
   const mk = validMark(d.mark);
   if (mk) p.mark = mk;
   p.motion = validMotion(d.motion);
+  p.overlays = validOverlays(d.overlays);
   if (typeof d.tail === 'number' && Number.isFinite(d.tail) && d.tail > 0) p.tail = Math.min(TAIL_MAX, Math.round(d.tail * 10) / 10);
   else delete p.tail;
   if (typeof d.lead === 'number' && Number.isFinite(d.lead) && d.lead > 0) p.lead = Math.min(TAIL_MAX, Math.round(d.lead * 1000) / 1000);
