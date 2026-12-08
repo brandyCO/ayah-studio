@@ -7,7 +7,8 @@ import { ct } from '../i18n/course';
 import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
 
-export interface Opt { label: string; ar?: boolean }
+/** pic: a picture answer (a whole <svg>), shown as a tile; `label` is then only read out (screen readers, the answer line) */
+export interface Opt { label: string; ar?: boolean; pic?: string }
 /** What a card shows, as data: the web draws it as elements (`vDom`), the phone as its own views (native/courseLessonNative). */
 export type V =
   | { t: 'box'; cls: string; kids: V[] }         // cc-hadith, cc-ayah, cc-word, cc-quote, cc-listen, '' (a plain group)
@@ -24,7 +25,8 @@ export type V =
   | { t: 'h3'; s: string }                          // a section heading (Guidebook)
   | { t: 'fold'; title: string; kids: V[]; ar?: V[] }  // `ar`: the same in Arabic, behind two tiny AR / EN switches          // a section opened by a tap (Guidebook's hadiths)
   | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
-  | { t: 'words'; items: [string, string, string][] }; // Guidebook word cards: Arabic, meaning, small line
+  | { t: 'words'; items: [string, string, string][] } // Guidebook word cards: Arabic, meaning, small line
+  | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean }; // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
@@ -32,7 +34,11 @@ type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
   | { k: 'choice'; key: string; prompt: string; body?: V[]; opts: Opt[]; right: number; item: number }
   | { k: 'order'; key: string; prompt: string; body?: V[]; pieces: string[]; ar: boolean; item: number; extra?: string[]; dir?: string } // extra: tiles that belong to no answer (a word bank)
-  | { k: 'match'; key: string; prompt: string; pairs: [Opt, Opt][]; item: number };
+  | { k: 'match'; key: string; prompt: string; pairs: [Opt, Opt][]; item: number }
+  /** typed: what is heard (Arabic) or a meaning (the learner's language); any of `answers` counts, close spellings too */
+  | { k: 'type'; key: string; prompt: string; body?: V[]; answers: string[]; ar: boolean; item: number }
+  /** a letter traced with a finger over its shape */
+  | { k: 'trace'; key: string; prompt: string; letter: string; item: number };
 
 const box = (cls: string, ...kids: (V | null | false | '')[]): V => ({ t: 'box', cls, kids: kids.filter(Boolean) as V[] });
 const ar = (s: string, size: 'block' | 'mid' | 'big' | 'huge' | undefined, quran = false): V => ({ t: 'ar', s, size, quran });
@@ -40,6 +46,38 @@ const small = (s: string): V => ({ t: 'small', s });
 /** Arabic with a meaning for its words (tap one); only words that have one are marked. */
 const arG = (s: string, size: 'block' | 'mid' | 'big' | 'huge' | undefined, quran: boolean, gl: (string | null | undefined)[]): V =>
   ({ t: 'ar', s, size, quran, gl: gl.some(Boolean) ? s.split(' ').map((_, k) => gl[k] || null) : undefined });
+
+// ---------- typed answers and tracing ----------
+/** Enough of a letter's shape covered by the finger (and little drawn outside it) to count. */
+export const TRACE_OK = 0.55;
+/** Letters only: Arabic without its marks and with alif / hamza / ya / ta marbuta folded; other scripts lower case,
+ *  without accents and punctuation. */
+function fold(s: string, ar: boolean): string {
+  if (ar) return s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[ؤئ]/g, 'ء').replace(/[^\u0621-\u064A]/g, '');
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+function dist(a: string, b: string): number {
+  const d = Array.from({ length: b.length + 1 }, (_, k) => k);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+  }
+  return d[b.length];
+}
+/** A typed answer: the same letters as one of the answers (Arabic: the letters, marks never asked); in the learner's
+ *  language a slip of about one letter in seven, and "the" / "a" / "to" around it, are forgiven. */
+export function typedOk(v: string, answers: string[], ar: boolean): boolean {
+  const STOP = /^(the|a|an|to|of)\s+|\s+(the|a|an)$/g;
+  const f = (x: string) => fold(x, ar).replace(ar ? /$^/ : STOP, '').trim();
+  const got = f(v);
+  if (!got) return false;
+  return answers.some((a) => {
+    const w = f(a);
+    if (!w) return false;
+    if (ar) return got === w;
+    return got === w || dist(got, w) <= Math.max(1, Math.floor(w.length / 7));
+  });
+}
 
 // ---------- words met (Duolingo's dotted underline on a new word) ----------
 const MET = 'courseWordsMet';
@@ -84,6 +122,13 @@ function bankCard(key: string, item: number, t: string, others: string[], body: 
 /** The text of a tile of an order card (its own pieces first, then the extras). */
 export const pieceText = (c: Extract<Card, { k: 'order' }>, k: number) => (k < c.pieces.length ? c.pieces[k] : c.extra?.[k - c.pieces.length] ?? '');
 const play = (f: () => void): V => ({ t: 'play', play: f });
+/** What this screen can do: the phone's kit has no drawing surface yet, so tracing is the web's only (native sets it). */
+export const cardKit = { draw: true };
+/** A Quran word's own recitation (Quran.com word by word; position = its place in the ayah, from 1). */
+const wordAudio = (s: number, a: number, at: number) => `https://audio.qurancdn.com/wbw/${String(s).padStart(3, '0')}_${String(a).padStart(3, '0')}_${String(at + 1).padStart(3, '0')}.mp3`;
+const ODD_WORDS = new Set(['2:181', '8:6', '13:37', '15:7', '27:20', '36:22', '37:130']);
+let wordEl: HTMLAudioElement | null = null;
+function playUrl(url: string) { try { wordEl?.pause(); wordEl = new Audio(url); void wordEl.play().catch(() => {}); } catch { /* ignore */ } }
 
 /** A card's view as page elements (the classes course.css styles). */
 export function vDom(vs: V[]): HTMLElement {
@@ -116,6 +161,7 @@ export function vDom(vs: V[]): HTMLElement {
       case 'tiles': return h('div', { class: 'cc-tiles', dir: 'rtl' }, ...v.items.map(([w, g]) =>
         h('span', { class: 'cc-tile' }, h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
       case 'play': return h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶'));
+      case 'chat': return h('div', { class: 'cc-chat' }, ...v.lines.map(([who, t]) => h('p', { class: `cc-bub${who ? ' me' : ''}${t ? '' : ' gap'}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…')));
       case 'h3': return h('h3', { class: 'gb-h' }, v.s);
       case 'fold': {
         const body = h('div', { class: 'gb-fold-b' }, ...v.kids.map(one));
@@ -487,6 +533,42 @@ function storyCards(x: Hadith, i: number, others: Hadith[], rnd: () => number): 
   }
   return out;
 }
+// ---------- Complete the chat ----------
+// Only exchanges in a hadith's own words (decided 8 Dec): each line is the hadith's text exactly as HadeethEnc gives it,
+// checked again against the item when the card is made (a line not found in the text: no card). The learner's line is
+// the gap; the wrong options are this hadith's other lines. Arabic in the Arabic interface, English in English.
+type ChatLine = [0 | 1, string, string]; // who (1 the learner), Arabic, English
+const CHATS: Record<number, { lines: ChatLine[]; also?: [string, string][] }[]> = {
+  3433: [ // the sneeze
+    { lines: [[0, 'الحَمْدُ للهِ', 'alhamdu-lillāh'], [1, 'يَرْحَمُكَ الله', 'yarhamuk Allah'], [0, 'يَهْدِيكُم الله ويُصْلِحُ بَالَكُم', 'yahdīkum Allah wa yuslih bālakum']] },
+    { lines: [[1, 'الحَمْدُ للهِ', 'alhamdu-lillāh'], [0, 'يَرْحَمُكَ الله', 'yarhamuk Allah'], [1, 'يَهْدِيكُم الله ويُصْلِحُ بَالَكُم', 'yahdīkum Allah wa yuslih bālakum']] },
+  ],
+  3556: [ // the greeting of salam
+    { lines: [[0, 'السلام عليكم', 'As-Salāmu ‘alaykum'], [1, 'السلام عليك ورحمة الله', 'As-Salāmu ‘alayk wa rahmatullāh']] },
+  ],
+  6032: [ // congratulating the newly married
+    { lines: [[0, 'تزوجت امرأة', 'I married a woman'], [1, 'بارك الله لك', 'May Allah grant you blessing']], also: [['وَزْنُ نواة من ذهب', 'A date seed weight of gold'], ['ما أصدقتها؟', 'How much did you give her as dowry?']] },
+  ],
+};
+function chatCard(x: { id: number; a: string; t: string }, key: string, item: number, round: number, rnd: () => number): Card | null {
+  const all = CHATS[x.id];
+  if (!all) return null;
+  const lang = document.documentElement.lang, isAr = lang === 'ar';
+  if (!isAr && !lang.startsWith('en')) return null; // only where the lines were checked against the text
+  const c = all[round % all.length];
+  const say = (l: [string, string] | ChatLine) => (l.length === 3 ? (isAr ? l[1] : l[2]) : (isAr ? l[0] : l[1]));
+  const src = isAr ? x.a : x.t;
+  const lines = c.lines.map(say), extra = (c.also ?? []).map(say);
+  if (![...lines, ...extra].every((l) => src.includes(l))) return null;
+  // the learner's last line is the gap
+  let at = -1; c.lines.forEach((l, k) => { if (l[0] === 1) at = k; });
+  if (at < 0) return null;
+  const ch = choice(lines[at], [...lines.filter((_, k) => k !== at), ...extra], rnd);
+  if (!ch) return null;
+  return { k: 'choice', key, item, prompt: ct('c.qChat'), body: [{ t: 'chat', ar: isAr, lines: c.lines.map((l, k) => [l[0], k === at ? '' : lines[k]] as [0 | 1, string]).slice(0, at + 1) }],
+    opts: ch.opts.map((label) => ({ label, ar: isAr || undefined })), right: ch.right };
+}
+
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
   if (items[i].d) return dhikrCards(items, i, round, rnd);
   const x = items[i];
@@ -584,9 +666,10 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       const c = les ? choice(les, foreign.filter((f) => !hs.includes(f)), rnd) : null;
       return c ? { k: 'choice', key, item: i, prompt: ct('c.qLesson'), body: short, opts: c.opts.map((label) => ({ label })), right: c.right } : null;
     },
+    () => chatCard(x, key, i, round, rnd), // 16: complete the chat (its own words only)
   ];
   // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
-  const order = round <= 1 ? [0, 1, 11, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 5, 9, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 13, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
+  const order = round <= 1 ? [0, 16, 1, 11, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 16, 5, 9, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 16, 13, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.filter((y) => y.k !== 'read' && !y.inl).length >= 4) break; }
@@ -656,8 +739,22 @@ export function ayahCards(items: Ayah[], i: number, round: number, rnd: () => nu
       return uniq.length >= 3 ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: uniq.map(([w, g]) => [{ label: w, ar: true }, { label: g }]) } : null;
     },
     () => bankCard(key, i, x.tr, others.map((o) => o.tr), [quote()], rnd, x.trDir),
+    () => { // 10: listening comprehension: hear it (no text), pick what it means
+      const c = choice(x.tr, others.map((o) => o.tr), rnd);
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qHearMeans'), body: [box('cc-listen', play(x.play))], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+    },
+    () => { // 11: tap what you hear: its words from tiles, two of them from the other ayat
+      if (ws.length < 3 || ws.length > 10) return null;
+      const extra = shuffle(others.flatMap((o) => ayahWords(o.words)).filter((w) => !ws.includes(w)), rnd).slice(0, 2);
+      return new Set(ws).size === ws.length ? { k: 'order', key, item: i, prompt: ct('c.qListen'), body: [box('cc-listen', play(x.play))], pieces: ws, ar: true, extra } : null;
+    },
+    () => { // 12: translate by typing: a word of it, its meaning typed (close spelling accepted)
+      const cand = ws.map((w, k) => ({ w, g: x.glosses[k] })).filter(({ g }) => g && g.split(/\s+/).length <= 3 && !/[()\[\]]/.test(g));
+      const p = cand[Math.floor(rnd() * cand.length)];
+      return p ? { k: 'type', key, item: i, prompt: ct('c.qTypeMeaning'), body: [box('cc-quote', ar(p.w, 'big', true))], answers: [p.g], ar: false } : null;
+    },
   ];
-  const order = round <= 1 ? [0, 2, 1, 9, 5, 8, 3] : round === 2 ? [3, 9, 4, 8, 7, 5, 0] : [6, 9, 4, 3, 7, 1, 2];
+  const order = round <= 1 ? [0, 10, 2, 1, 9, 5, 8, 3] : round === 2 ? [11, 3, 9, 4, 8, 10, 7, 5, 0] : [12, 6, 11, 9, 4, 3, 7, 1, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.length >= (round === 0 ? 5 : 4)) break; }
@@ -691,8 +788,22 @@ export function wordCards(items: Word[], i: number, round: number, rnd: () => nu
       const g = new Set(pick.map((p) => p.gloss));
       return g.size === pick.length && pick.length >= 3 ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: pick.map((p) => [{ label: p.w, ar: true }, { label: p.gloss }]) } : null;
     },
+    () => { // 4: type what you hear (from level 3: wordLevel); the word's own recitation from Quran.com
+      if (round < 2 || ODD_WORDS.has(`${x.ayah.s}:${x.ayah.a}`)) return null; // where Quran.com's word places differ from ours: never a wrong sound
+      const url = wordAudio(x.ayah.s, x.ayah.a, x.at);
+      return { k: 'type', key, item: i, prompt: ct('c.qTypeHear'), body: [box('cc-listen', play(() => playUrl(url)))], answers: [x.w], ar: true };
+    },
+    () => { // 5: translate by typing: the word shown, its meaning typed
+      if (round < 2 || x.gloss.split(/\s+/).length > 3) return null;
+      return { k: 'type', key, item: i, prompt: ct('c.qTypeMeaning'), body: [box('cc-quote', ar(x.w, 'big', true))], answers: x.gloss.split(/\s*[/;,]\s*/).flatMap((g) => [g, g.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()]).filter(Boolean), ar: false };
+    },
+    () => { // 6: hear the word alone, pick what it means
+      if (ODD_WORDS.has(`${x.ayah.s}:${x.ayah.a}`)) return null;
+      const url = wordAudio(x.ayah.s, x.ayah.a, x.at), c = choice(x.gloss, others.map((o) => o.gloss), rnd);
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qHearMeans'), body: [box('cc-listen', play(() => playUrl(url)))], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+    },
   ];
-  const order = round <= 1 ? [0, 1, 3, 2] : [2, 3, 1, 0];
+  const order = round <= 1 ? [0, 1, 6, 3, 2] : round === 2 ? [2, 6, 3, 5, 1, 0] : [4, 1, 6, 3, 2, 5, 0];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.length >= (round === 0 ? 4 : 3)) break; }
@@ -728,8 +839,10 @@ export function letterCards(items: Letter[], i: number, round: number, rnd: () =
     },
     // the odd one out: the one word without the letter
     () => { const r = x.not[Math.floor(rnd() * x.not.length)]; const c = r && x.has.length >= 2 ? choice(r, x.has, rnd) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qNoLetter', { l: x.l }), opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null; },
+    // 5: trace it with a finger (where the screen can draw: `cardKit.draw`)
+    () => (cardKit.draw ? { k: 'trace', key, item: i, prompt: ct('c.qTrace', { l: x.l }), letter: x.l } : null),
   ];
-  const order = round <= 1 ? [0, 3, 1, 4, 2] : [1, 4, 2, 3, 0];
+  const order = round === 0 ? [5, 0, 3, 1, 4, 2] : round === 1 ? [0, 3, 5, 1, 4, 2] : [1, 5, 4, 2, 3, 0];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.length >= (round === 0 ? 5 : 4)) break; }

@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>hifz drill</title>
+<link rel="stylesheet" href="/src/styles.css"><link rel="stylesheet" href="/src/ui/learn.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- The web drill of a hifz lesson on bundled data: ?s=surah &f=first ayah &l=last ayah (no audio) -->
+<body><div class="screen learn lesson"><main class="ls-main"><div class="ls-text ls-kind" id="app"></div></main></div><script type="module">
+document.fonts.add(new FontFace('UthmanicHafs', 'url(/fonts/UthmanicHafs.woff2)')); await document.fonts.load('400 20px UthmanicHafs').catch(() => {});
+const q = new URLSearchParams(location.search), s = +(q.get('s') || 67), f = +(q.get('f') || 1), l = +(q.get('l') || 4);
+const { initI18n } = await import('/src/i18n/index.ts'); await initI18n?.();
+const [quran, wbw, sahih] = await Promise.all(['quran-uthmani', 'en-wbw', 'en-sahih'].map((n) => fetch(`/data/${n}.json`).then((r) => r.json())));
+const { drills } = await import('/src/ui/lessonKinds.ts');
+const ctx = {
+  s, range: [f, l], words: quran.surahs[s - 1].map((a) => a.split(' ')), trans: sahih.surahs[s - 1],
+  tr: { lang: 'en', dir: 'ltr', name: 'Saheeh International' },
+  meaningOf: (a, i) => (wbw.surahs[s - 1][a - 1] || '').split('|')[i] || '', sayWord: async () => {}, canSay: () => true,
+  refOf: (a, b) => (b && b !== a ? `${s}:${a}–${b}` : `${s}:${a}`),
+};
+document.getElementById('app').append(drills(ctx, (n) => { window.__done = n; }));
+window.__ready = true;
+</script>

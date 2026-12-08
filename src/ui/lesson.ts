@@ -933,6 +933,7 @@ export async function showLesson(root: HTMLElement, s: number, mode?: string): P
   }
   const kindCtx = (): KindCtx => ({
     s, range, words, trans, tr: { lang: tInfo.lang, dir: tInfo.dir, name: tInfo.translator }, meaningOf, sayWord,
+    canSay: (a, i) => !!audios?.[a - 1]?.words && !!audios[a - 1].heard[i],
     refOf: (a, b) => uiRef(m, a, b ?? a),
   });
 

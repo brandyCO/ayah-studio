@@ -281,7 +281,7 @@
 @keyframes lk-in { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 
 .lk-bar { height: 14px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 0 4px; }
-.lk-bar span { display: block; height: 100%; width: 4%; border-radius: inherit; background: linear-gradient(#7bd650, #4caf2a); box-shadow: inset 0 3px 0 rgba(255,255,255,.35); transition: width .5s var(--ease-spring, ease-out); }
+.lk-bar span { display: block; height: 100%; width: 4%; border-radius: inherit; background: #58cc02; box-shadow: inset 0 3px 0 rgba(255,255,255,.3); transition: width .5s var(--ease-spring, ease-out); }
 .lk-card { display: grid; gap: 10px; justify-items: center; }
 .lk-q { margin: 6px 0 0; font-size: var(--fs-h3, 20px); font-weight: 800; }
 .lk-back { margin: 0; font: 900 .8rem var(--ui-round); color: #1899d6; letter-spacing: .06em; }
@@ -299,6 +299,31 @@
 .lk-opt:active, .lk-piece:active { transform: translateY(3px); border-bottom-width: 2px; }
 .lk-opt.right { border-color: var(--good); background: var(--good-bg); color: var(--good); }
 .lk-opt.right.soft { opacity: .9; }
+/* Picked, not yet checked (Duolingo's blue); then Check. Colours are roles, the same in every theme (docs/style.md). */
+.lk { --pick: #1899d6; --pick-line: #84d8ff; --pick-bg: #ddf4ff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lk { --pick: #49c0f8; --pick-line: #3f7fa3; --pick-bg: #1a3340; } }
+:root[data-theme="dark"] .lk { --pick: #49c0f8; --pick-line: #3f7fa3; --pick-bg: #1a3340; }
+.lk-opt.sel { border-color: var(--pick-line); background: var(--pick-bg); color: var(--pick); }
+.lk-opt-tr { font: 700 var(--fs-s, 15px)/1.4 var(--ui-round, inherit); padding: 10px 14px; }
+.lk-blank.sel { color: var(--pick); border-color: var(--pick); }
+.lk-prev { color: var(--muted); font-size: clamp(22px, 6vw, 28px); }
+.lk-whole { text-align: center; }
+.lk-say { display: grid; place-items: center; width: 96px; height: 96px; border: 0; border-radius: 24px; background: #1cb0f6; color: #fff;
+  box-shadow: 0 5px 0 #1899d6; cursor: pointer; transition: translate .1s, box-shadow .1s; }
+.lk-say svg { width: 38px; height: 38px; }
+.lk-say:active { translate: 0 4px; box-shadow: 0 1px 0 #1899d6; }
+.lk-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 460px); }
+.lk-pcol { display: grid; gap: 10px; align-content: start; }
+.lk-pair { min-height: 62px; font-size: clamp(22px, 6vw, 28px); }
+.lk-pair span[lang="en"] { font: 800 16px/1.3 var(--ui-round, inherit); }
+.lk-opt.done { opacity: .35; pointer-events: none; }
+.lk-slots.w, .lk-pool.w { display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; }
+.lk-piece.w { width: auto; padding: 2px 14px; }
+.lk-piece.gone { background: var(--line); border-color: transparent; color: transparent; pointer-events: none; }
+.lk-hint { margin: 0; text-align: center; font-size: var(--fs-s); }
+.lk-foot.ready { display: flex; justify-content: center; padding: 8px 0 4px; }
+.lk-foot.ready .lk-check { width: min(100%, 420px); }
+.lk-foot.ready .lk-check:not(:disabled) { background: #58cc02; color: #fff; --edge: #58a700; }
 .lk-opt.wrong { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); animation: lk-shake .4s; }
 .answered .lk-opt { pointer-events: none; }
 @keyframes lk-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
