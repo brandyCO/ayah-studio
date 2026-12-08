@@ -133,6 +133,7 @@ const en = {
   'acc.apple': 'Sign in with Apple',
   'ios.photos': 'Photos',
   'ios.files': 'Files → On My iPhone → Monaya',
+  'ed.stayOpen': 'Stay on this screen until your reel is ready. Leaving the app stops the export.',
   'ios.keepOpen': 'Keep Monaya open until your reel is ready: the iPhone pauses it in the background.',
   'acc.soon': 'Sign-in is being set up — coming soon.',
   'acc.privacy': 'Privacy',

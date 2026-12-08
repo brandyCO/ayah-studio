@@ -2794,10 +2794,10 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     overlay.hidden = false;
     progressRow.hidden = false;
     result.hidden = true;
-    shareExtras.replaceChildren(trustLine(), isIOS() ? h('p', { class: 'muted small' }, ui('ios.keepOpen')) : '', captionBlock());
+    shareExtras.replaceChildren(trustLine(), isIOS() ? h('p', { class: 'muted small' }, ui('ios.keepOpen')) : isNative() ? h('p', { class: 'muted small' }, ui('ed.stayOpen')) : '', captionBlock());
     void askToNotify();
     const ctrl = exporting;
-    // Android: a foreground service keeps the export going when the user leaves the app.
+    // iPhone only: Android has no background export service (owner 2026-12-08, like CapCut: stay on the screen).
     const guard = exportGuard(ui('ed.exporting-title'), ui('ed.exporting-cancel'), () => ctrl.abort());
     const setProgress = (f: number) => {
       progressBar.set(f);

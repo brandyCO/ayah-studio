@@ -174,6 +174,7 @@ const ar: Partial<Record<Key, string>> & Record<string, string> = {
   'acc.apple': 'تسجيل الدخول عبر Apple',
   'ios.photos': 'الصور',
   'ios.files': 'الملفات ← على الـiPhone ← Monaya',
+  'ed.stayOpen': 'ابقَ في هذه الشاشة حتى يجهز مقطعك. الخروج من التطبيق يوقف التصدير.',
   'ios.keepOpen': 'أبقِ Monaya مفتوحًا حتى يجهز مقطعك: الـiPhone يوقفه مؤقتًا في الخلفية.',
   'acc.soon': 'تسجيل الدخول قيد الإعداد — قريبًا.',
   'acc.privacy': 'الخصوصية',
