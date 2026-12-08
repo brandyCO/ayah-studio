@@ -84,8 +84,8 @@ public class AppActivity extends BridgeActivity {
     private static final long WAIT_PICTURE = 2500, MAX_SPLASH = 6000, MAX_OPENING = 9000;
     // res/raw/opening.webp holds only the box the character moves in (scripts/opening_anim.py --webp prints these):
     // the whole frame is FULL_W x FULL_H, the stored part starts at CROP_X, CROP_Y. Smaller frames decode faster.
-    private static final int OPENING_FULL_W = 1016, OPENING_FULL_H = 850, OPENING_CROP_X = 170, OPENING_CROP_Y = 146,
-        OPENING_CROP_W = 678, OPENING_CROP_H = 670;
+    private static final int OPENING_FULL_W = 1016, OPENING_FULL_H = 850, OPENING_CROP_X = 280, OPENING_CROP_Y = 146,
+        OPENING_CROP_W = 458, OPENING_CROP_H = 670;
     private volatile AnimatedImageDrawable opening = null;
     /** The live opening with the user's own character (StageOpening), when the page has handed one over. */
     private volatile StageOpening live = null;
@@ -133,7 +133,6 @@ public class AppActivity extends BridgeActivity {
         ExitsPlugin.catchCrashes(this);
         registerPlugin(MediaScanPlugin.class);
         registerPlugin(DailyPlugin.class);
-        registerPlugin(ExportServicePlugin.class);
         registerPlugin(BgDownloadPlugin.class);
         registerPlugin(PlaybackServicePlugin.class);
         registerPlugin(WidgetsPlugin.class);
@@ -149,6 +148,7 @@ public class AppActivity extends BridgeActivity {
         registerPlugin(ScreenPlugin.class);
         registerPlugin(NativeUiPlugin.class);
         registerPlugin(ShakePlugin.class);
+        registerPlugin(HapticPlugin.class);
         keepHash(getIntent());
         firstUp = false;
         final long start = SystemClock.uptimeMillis();

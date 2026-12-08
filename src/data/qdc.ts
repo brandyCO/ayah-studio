@@ -3,6 +3,7 @@
 import type { VerseTiming } from '../engine/words';
 import { keepNewest, tx } from './db';
 import { keptCache } from './keptAudio';
+import { timedFetch } from '../net';
 
 const HOSTS = ['https://api.qurancdn.com', 'https://api.quran.com'];
 
@@ -21,11 +22,12 @@ const cache = new Map<string, Promise<QdcSurah>>();
 /** Timings kept on this device (IndexedDB) so reels opened before also work offline, in the app too. */
 const MAX_KEPT = 120; // room for the Kids space's 38 surahs too
 
-async function fetchNetwork(path: string): Promise<AudioFilesResponse> {
+async function fetchNetwork(path: string, ms = 20_000): Promise<AudioFilesResponse> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new TypeError('Failed to fetch (offline)');
   let lastErr: unknown;
   for (const host of HOSTS) {
     try {
-      const res = await fetch(`${host}${path}`, { signal: AbortSignal.timeout(20_000) });
+      const res = await fetch(`${host}${path}`, { signal: AbortSignal.timeout(ms) });
       if (res.ok) return await res.json();
       lastErr = new Error(`HTTP ${res.status}`);
     } catch (e) {
@@ -45,7 +47,8 @@ async function fetchJson(path: string): Promise<AudioFilesResponse> {
   const kept = await tx<{ data: AudioFilesResponse; used: number; fetched?: number } | undefined>('timings', 'readonly', (s) => s.get(path)).catch(() => undefined);
   if (kept?.data && Date.now() - (kept.fetched ?? 0) < FRESH_MS) return kept.data;
   try {
-    const data = await fetchNetwork(path);
+    // With a copy on the device a slow network is not waited for long (it is used instead).
+    const data = await fetchNetwork(path, kept?.data ? 5_000 : 20_000);
     void tx('timings', 'readwrite', (s) => s.put({ key: path, data, used: Date.now(), fetched: Date.now() }))
       .then(() => keepNewest('timings', MAX_KEPT))
       .catch((e) => console.warn('Timings not kept for offline use', e));
@@ -105,10 +108,10 @@ interface Fix { f?: number; t?: number; w?: [number, number, number][]; d?: numb
 let fixIndex: Promise<Record<string, string>> | null = null;
 
 async function fixesFor(reciterId: number, surah: number): Promise<Record<string, Fix>> {
-  fixIndex ??= fetch(`./data/qdc-fix/index.json?v=${__BUILD__}`).then((r) => (r.ok ? r.json() : {}), () => ({}));
+  fixIndex ??= timedFetch(`./data/qdc-fix/index.json?v=${__BUILD__}`, {}, 15000, true).then((r) => (r.ok ? r.json() : {}), () => ({}));
   const list = (await fixIndex)[reciterId];
   if (!list || !list.split(',').includes(String(surah))) return {};
-  return fetch(`./data/qdc-fix/${reciterId}/${String(surah).padStart(3, '0')}.json?v=${__BUILD__}`)
+  return timedFetch(`./data/qdc-fix/${reciterId}/${String(surah).padStart(3, '0')}.json?v=${__BUILD__}`, {}, 15000, true)
     .then((r) => (r.ok ? r.json() : {}), () => ({}));
 }
 

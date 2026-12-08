@@ -1,6 +1,7 @@
 // Recitation audio for a reel. Primary: a slice of the reciter's QDC full-surah recording, Range-
 // fetched and trimmed by its timings. Fallback: everyayah.com per-ayah files (no word timings).
 import { cachedBytes } from './audioCache';
+import { patientFetch } from '../net';
 import { decodeMp3Span, VbrError, type DecodedSpan, type SeekTable } from './mp3';
 import { DEFAULT_RECITER, everyayahUrl, reciterById, type Reciter } from './reciters';
 import type { AudioPiece } from '../engine/recitation';
@@ -16,9 +17,9 @@ const decode = (buf: ArrayBuffer) => new OfflineAudioContext(2, 1, SAMPLE_RATE).
 /** A whole file (kept on the device for offline use); a fresh copy each time, as decoding consumes it. */
 async function download(url: string): Promise<ArrayBuffer> {
   const bytes = await cachedBytes(`${url}|all`, async () => {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Could not download recitation audio (HTTP ${res.status})`);
-    return new Uint8Array(await res.arrayBuffer());
+    const f = await patientFetch(url);
+    if (!f.res.ok) { f.done(); throw new Error(`Could not download recitation audio (HTTP ${f.res.status})`); }
+    return f.bytes();
   });
   return bytes.slice().buffer;
 }

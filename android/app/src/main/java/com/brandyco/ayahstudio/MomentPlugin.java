@@ -5,8 +5,6 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.SystemClock;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -118,16 +116,9 @@ public class MomentPlugin extends Plugin {
         }
     }
 
+    /** A cue's vibrate() pattern as the phone's own system haptics (Haptics.java). */
     private void vibrate(long[] p) {
-        try {
-            Vibrator v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
-            if (v == null || !v.hasVibrator() || p.length == 0) return;
-            // navigator.vibrate's pattern starts with a buzz; Android's with a pause.
-            long[] w = new long[p.length + 1];
-            System.arraycopy(p, 0, w, 1, p.length);
-            if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createWaveform(w, -1));
-            else v.vibrate(w, -1);
-        } catch (Exception ignored) { }
+        getActivity().runOnUiThread(() -> Haptics.pattern(view != null ? view : getActivity().getWindow().getDecorView(), p));
     }
 
     @PluginMethod

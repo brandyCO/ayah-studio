@@ -18,6 +18,19 @@ Object.assign(globalThis, { __mushafLog: log, __mushafFrames: frames });
 let arm: Arm | null = null;
 let paper: { bm: ImageBitmap; m: number; w: number; h: number } | null = null;
 let back = '#000';
+let grain: { bm: ImageBitmap; sig: string } | null = null; // light mode's paper grain: a tile repeated over each sheet
+// The paper with the tile repeated over its sheet, made once per paper / tile, so a frame here draws one picture as
+// before (the phone's GPU repeats the tile in the same pass).
+let grainSheet: { c: OffscreenCanvas; of: unknown; by: unknown } | null = null;
+function grained(): OffscreenCanvas {
+  if (grainSheet && grainSheet.of === paper && grainSheet.by === grain) return grainSheet.c;
+  const p = paper!, c = new OffscreenCanvas(p.bm.width, p.bm.height), x = c.getContext('2d')!, d = p.bm.width / (p.w + 2 * p.m), at = Math.round(p.m * d);
+  x.drawImage(p.bm, 0, 0);
+  const pat = x.createPattern(grain!.bm, 'repeat')!; pat.setTransform(new DOMMatrix([1, 0, 0, 1, at, at]));
+  x.fillStyle = pat; x.fillRect(at, at, Math.round(p.w * d), Math.round(p.h * d));
+  grainSheet = { c, of: paper, by: grain };
+  return c;
+}
 const pics = new Map<number, Pic>();
 let mode: 'idle' | 'watch' | 'drag' | 'settle' | 'hold' = 'idle';
 let cur = 1, turn = 0, off = 0, holdAt = 0;
@@ -60,9 +73,11 @@ const SLIDE = bez(0.22, 0.8, 0.24, 1);
     if (mode !== 'idle') kick(); else atRest();
   } else if (k === 'paper') {
     void bitmap(o.png).then((bm) => { paper = { bm, m: o.m, w: o.w, h: o.h }; back = o.back; atRest(); });
+    if (o.grain) void bitmap(o.grain).then((bm) => { grain = { bm, sig: o.gsig }; atRest(); });
+    else if (o.gsig === '') grain = null;
   } else if (k === 'page') {
     void bitmap(o.png).then((bm) => { pics.set(o.page, { bm, words: o.words, bas: o.bas, w: o.w, h: o.h }); if (mode !== 'idle') kick(); else atRest(); });
-  } else if (k === 'off') { arm = null; hide(); pics.clear(); paper = null; }
+  } else if (k === 'off') { arm = null; hide(); pics.clear(); paper = null; grain = null; }
 };
 
 function show() {
@@ -135,7 +150,7 @@ function draw() {
 
 function sheet(c: CanvasRenderingContext2D, q: number, x: number, y: number) {
   if (!arm) return;
-  if (paper) c.drawImage(paper.bm, x - paper.m, y - paper.m, paper.w + 2 * paper.m, paper.h + 2 * paper.m);
+  if (paper) c.drawImage(grain ? grained() : paper.bm, x - paper.m, y - paper.m, paper.w + 2 * paper.m, paper.h + 2 * paper.m);
   const p = pics.get(q);
   if (!p) {
     // A page whose picture is not here yet: the skeleton of 15 soft lines, as the page's own placeholder.

@@ -27,8 +27,10 @@ export interface MushafPlugin {
   /** Where the pages are and what the phone may do now (CSS px of the web view). `turn`: the last turn by the phone
    *  the page has taken; `ready`: the page shows `page` at rest. Colours as #aarrggbb. */
   arm(o: Arm): Promise<void>;
-  /** The paper of every page (background, grain, inner edge and the sheet's outer shadow), `m` CSS px around it. */
-  paper(o: { sig: string; png: string; w: number; h: number; m: number; dpr: number; back: string }): Promise<void>;
+  /** The paper of every page (background, inner edge and the sheet's outer shadow), `m` CSS px around it. The grain
+   *  (light mode's fine paper texture) is a tile the phone repeats over each sheet: `gsig` names it ('' none), `grain`
+   *  is the tile when the phone does not hold it yet; `need`: the phone wants it sent. */
+  paper(o: { sig: string; png: string; w: number; h: number; m: number; dpr: number; back: string; gsig: string; grain?: string }): Promise<{ need?: boolean } | void>;
   /** One page's ink (its words, surah frames, Bismillah and margin marks, in the ink and frame colours) and each word's
    *  place: words = [s, a, p, x, y, w, h, lineTop, lineHeight]…, bas = [s, x, y, w, h]… (CSS px inside the page). */
   page(o: { page: number; sig: string; png: string; w: number; h: number; dpr: number; words: number[]; bas: number[] }): Promise<void>;
@@ -141,9 +143,30 @@ function image(src: string): Promise<HTMLImageElement> {
   return p;
 }
 
-/** The paper as the page paints it: the outer shadow, the paper colour, the grain tile from the page's top left and
- *  the inner edge, on a canvas `m` CSS px larger on every side. */
-export async function paintPaper(pg: HTMLElement, dpr: number, m: number): Promise<HTMLCanvasElement> {
+/** The grain tile a page paints (light mode's paper texture), or '' (dark mode, old-phone mode). */
+export const grainUrl = (pg: HTMLElement) => /url\("?(.*?)"?\)$/.exec(getComputedStyle(pg).backgroundImage)?.[1] ?? '';
+const grains = new Map<string, Promise<string>>();
+/** The grain tile at the screen's scale as PNG base64, made once a session per scale (noise does not compress: it is
+ *  1.4 MB at 2.75×, so it goes to the phone once, never inside the paper, which it made 3.4 MB a send). */
+function grainTile(url: string, dpr: number): Promise<string> {
+  const k = `${dpr}|${url}`;
+  let p = grains.get(k);
+  if (!p) {
+    p = image(url).then((t) => {
+      const c = document.createElement('canvas');
+      c.width = Math.round((t.naturalWidth || 280) * dpr); c.height = Math.round((t.naturalHeight || 280) * dpr);
+      c.getContext('2d')!.drawImage(t, 0, 0, c.width, c.height);
+      return base64(c);
+    });
+    p.catch(() => grains.delete(k));
+    grains.set(k, p);
+  }
+  return p;
+}
+
+/** The paper as the page paints it: the outer shadow, the paper colour, the grain tile from the page's top left
+ *  (unless `grain` is false: the phone repeats it itself) and the inner edge, on a canvas `m` CSS px larger on every side. */
+export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain = true): Promise<HTMLCanvasElement> {
   const cs = getComputedStyle(pg);
   const w = pg.offsetWidth, h = pg.offsetHeight;
   const c = document.createElement('canvas');
@@ -162,7 +185,7 @@ export async function paintPaper(pg: HTMLElement, dpr: number, m: number): Promi
   x.clearRect(0, 0, w, h);
   x.fillStyle = cs.backgroundColor;
   x.fillRect(0, 0, w, h);
-  const url = /url\("?(.*?)"?\)$/.exec(cs.backgroundImage)?.[1];
+  const url = grain ? grainUrl(pg) : '';
   if (url) {
     // The tile drawn at the screen's own scale, as the page rasterises it.
     const t = await image(url);
@@ -322,7 +345,7 @@ const M = 24; // room around the paper for the sheet's shadow (14 px blur)
 
 export function startNativePages(r: Reader) {
   let turn = 0, dead = false, failed = 0, last = '', busy = false, queued = false;
-  let paperSig = '';
+  let paperSig = '', grainSig = ''; // grainSig: the grain tile the phone holds (it says when it lost it)
   const have = new Map<number, string>(); // page → the picture's version the phone holds
 
   const dprNow = () => window.devicePixelRatio || 1;
@@ -400,9 +423,12 @@ export function startNativePages(r: Reader) {
     const dpr = dprNow();
     const ps = paperSigOf(cur);
     if (ps !== paperSig) {
-      const c = await paintPaper(cur, dpr, M);
-      await send('paper', { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(getComputedStyle(r.area).backgroundColor) });
-      paperSig = ps;
+      const c = await paintPaper(cur, dpr, M, false);
+      const url = grainUrl(cur), gsig = url ? `${dpr}|${url.length}` : '';
+      const o = { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(getComputedStyle(r.area).backgroundColor), gsig };
+      const got = await send('paper', gsig && gsig !== grainSig ? { ...o, grain: await grainTile(url, dpr) } : o) as { need?: boolean } | undefined;
+      if (got?.need && gsig) await send('paper', { ...o, grain: await grainTile(url, dpr) });
+      paperSig = ps; grainSig = gsig;
       return true;
     }
     // The page, the next one (the one a reader swipes to), the previous, then two away.
@@ -494,7 +520,7 @@ export function startNativePages(r: Reader) {
 
   function problem(e: unknown) {
     failed++;
-    paperSig = ''; have.clear(); last = '';
+    paperSig = ''; grainSig = ''; have.clear(); last = '';
     if (failed > 2) stop(String(e));
     else queue();
   }

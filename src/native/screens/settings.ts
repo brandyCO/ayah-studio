@@ -22,6 +22,7 @@ import { ALERT_PRAYERS, BEFORE, SOUNDS, anyAlert, askExact, exactAllowed, prayer
 import { RISK_TIMES, nudgeSettings, setNudgeSettings } from '../../ui/nudges';
 import { smartReminder } from '../../data/usualTime';
 import { setSoundsOn, soundsOn } from '../../ui/sfx';
+import { hapticsOn, setHapticsOn } from '../../haptics';
 import { setUsageOn, usageOn } from '../../usage';
 import { setShakeOn, shakeAvailable, shakeOn } from '../../ui/shakeReport';
 import { account } from '../../cloud/auth';
@@ -233,6 +234,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
       haptic(6); appMode = m; await NUi.appearance?.({ mode: m, hash: location.hash }).catch(() => null);
     }), appMode === m))),
     await item('snd', soundsOn() ? 'bell' : 'bellOff', t(soundsOn() ? 'set.soundsOn' : 'set.soundsOff'), set(() => setSoundsOn(!soundsOn())), soundsOn()),
+    await item('hap', hapticsOn() ? 'vibrate' : 'vibrateOff', t(hapticsOn() ? 'set.hapticsOn' : 'set.hapticsOff'), set(() => setHapticsOn(!hapticsOn())), hapticsOn()),
     await item('easy', 'book', t(easyOn() ? 'set.easyOn' : 'set.easyOff'), set(() => setEasy(!easyOn())), easyOn()),
     await item('usage', 'target', t(usageOn() ? 'set.usageOn' : 'set.usageOff'), set(() => setUsageOn(!usageOn())), usageOn()),
     note(t('set.usageHelp')),

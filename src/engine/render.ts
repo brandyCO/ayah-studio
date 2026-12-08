@@ -1,7 +1,7 @@
 // The one pure render function: draws the frame at time t. Used by the live preview and the
 // exporter alike, so preview = export. All coordinates are in logical 1080×1920 units; the caller
 // sets the canvas transform for the output size.
-import { bloom, bokeh, caustics, leak, mist, motes, rain, ripple, snow } from './touches';
+import { bloom, bokeh, caustics, leak, mist, motes, rain, ripple, snow, touchLevel, type Touch } from './touches';
 import { gpuFinish, type Finish, type FinishLayer } from './gpu';
 import { put, roundK, sprite } from './textCache';
 import type { BackgroundMedia } from './backgrounds';
@@ -11,7 +11,9 @@ import { tajweedLines } from './tajweed';
 import { breathAt, darken, drift, shade, soften } from './cinema';
 import { AR_LINE, AR_SIZE_MIN, EN_LINE, EN_MIN, FONT_AR, FONT_EN, FONT_NAME, FONT_UI, H, SAFE, setFrame, TITLE_SIZES, titleBlock, W, type Fit } from './layout';
 import { knockedLogo, logoImage, markFx, markPose, markShown, MARK_FONT, type Mark } from './mark';
-import { fitBgPose, fitTextPose, IDENTITY, poseAt, type Pose, type Rect } from './motion';
+import { drawOverlays, type OverlayInfo } from './overlays';
+import { drawAdjust, hasAdjust } from './adjust';
+import { fitBgPose, fitFreePose, fitTextPose, IDENTITY, poseAt, posedRect, type Pose, type Rect } from './motion';
 import { darkK, GRADES, GRAIN_DEFAULT, SCRIM_STRENGTH, VIGNETTE_DEFAULT } from './moods';
 import type { Project } from './project';
 import { reference } from '../data/quran';
@@ -344,9 +346,20 @@ export interface RenderInfo {
   /** The pose that would be drawn for a requested one (kept legible and inside the frame). */
   fitText: (p: Pose) => Pose;
   fitBg: (p: Pose) => Pose;
+  /** The Arabic and the translation as drawn (frame units), and the translation's own move. */
+  ar?: Rect | null;
+  en?: Rect | null;
+  enPose?: Pose;
+  fitEn?: (p: Pose) => Pose;
+  /** Each overlay as drawn (for touch), by id. */
+  overlays?: Map<string, OverlayInfo>;
+  /** The surah name + reference as drawn, its own move and the pose that would be drawn for one. */
+  title?: Rect | null;
+  titlePose?: Pose;
+  fitTitle?: (p: Pose) => Pose;
   /** The user's own mark as drawn (frame units), or null. */
   mark?: Rect | null;
-  /** The small Ayamo mark as drawn (frame units), or null. */
+  /** The small Monaya mark as drawn (frame units), or null. */
   wm?: Rect | null;
 }
 
@@ -430,26 +443,33 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     ctx.translate(W / 2, H / 2);
     ctx.scale(z, z);
     ctx.translate(-W / 2, -H / 2);
-    drawScenes(ctx, t, spans, project.transition, media, project.clips);
+    drawScenes(ctx, t, spans, project.transition, media, project.clips, project.kb !== false);
     ctx.restore();
     // Depth: the background softens while an ayah is on screen.
     const a = ayahAt(tl, t);
     if (a) soften(ctx, Math.min(smooth(clamp01((t - a.start) / 0.8)), smooth(clamp01((a.end - t) / 0.8))));
-  } else drawScenes(ctx, t, spans, project.transition, media, project.clips);
+  } else drawScenes(ctx, t, spans, project.transition, media, project.clips, project.kb !== false);
   if (posed) ctx.restore();
-  const tch = project.touches ?? [];
-  const has = (x: string) => tch.includes(x as never);
+  const lvl = (x: Touch) => touchLevel(project.touches, project.touchSpans, x, t);
+  const has = (x: Touch) => lvl(x) > 0.002;
   const am = project.amounts;
   // The finishing layers in their order. Runs of them that the graphics chip can do are gathered and
   // drawn in one shader pass (gpuFinish); the rest, and every layer without WebGL2, in Canvas 2D.
   const fin = new Finisher(ctx, t);
   if (has('ripple')) fin.ripple();
-  fin.grade(project.grade, am?.grade ?? 1);
+  // The filter of the scene on screen (its own, else the reel's); it changes at the scene's middle of a transition.
+  const sc = spans.find((x) => t < x.to - x.tOut / 2) ?? spans[spans.length - 1];
+  const own = sc ? project.clips[sc.entry] : null;
+  // Adjust: the scene's own contrast / saturation / warmth where set, else the reel's (background only).
+  const adj = own && (own.c !== undefined || own.s !== undefined || own.w !== undefined) ? own : project.adjust;
+  if (hasAdjust(adj)) { fin.flush(); drawAdjust(ctx, adj); }
+  if (own?.grade) fin.grade(own.grade as Project['grade'], own.ga ?? 1);
+  else fin.grade(project.grade, am?.grade ?? 1);
   if (has('bloom')) fin.bloom();
   const between = (['leak', 'bokeh', 'mist', 'rain'] as const).filter(has);
   if (between.length) {
     fin.flush();
-    for (const x of between) ({ leak, bokeh, mist, rain })[x](ctx, t);
+    for (const x of between) ({ leak, bokeh, mist, rain })[x](ctx, t, lvl(x));
   }
   if (project.vignette) fin.vignette(am?.vignette);
   if (project.grain) fin.grain(am?.grain);
@@ -457,8 +477,8 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   // Small lights in front of the background, behind the text.
   if (has('motes') || has('snow')) {
     fin.flush();
-    if (has('motes')) motes(ctx, t);
-    if (has('snow')) snow(ctx, t);
+    if (has('motes')) motes(ctx, t, lvl('motes'));
+    if (has('snow')) snow(ctx, t, lvl('snow'));
   }
   // Open from black, settle back into it; the text and the reference are drawn after, unchanged.
   if (cine) fin.dark(shade(t, tl.duration));
@@ -503,27 +523,32 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   const T0 = titleBlock(project.titleSize, project.surahName !== false);
   let textPose = IDENTITY;
   let box: Rect | null = null;
+  let arBox: Rect | null = null, enBox: Rect | null = null; // each as laid out, before any move
+  let region: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: lay.text.bottom };
   if (ev || en) {
     const below = project.titlePos === 'below';
     let y0 = ev ? arTop : enTop, y1 = en ? enTop + enH(en) : arTop + (ev ? arH(ev.ar) : 0);
     if (below) y1 = titleTop + T0;
-    let w = 0;
+    let wA = 0, wE = 0;
     if (ev) {
       ctx.font = `${ev.ar.size}px ${FONT_AR}`;
-      for (const l of ev.ar.lines) w = Math.max(w, ctx.measureText(l).width);
+      for (const l of ev.ar.lines) wA = Math.max(wA, ctx.measureText(l).width);
+      arBox = { x0: W / 2 - wA / 2 - 8, x1: W / 2 + wA / 2 + 8, y0: arTop, y1: arTop + arH(ev.ar) };
     }
     if (en) {
       ctx.font = `${en.size}px ${lay.enFont}`;
-      for (const l of en.lines) w = Math.max(w, ctx.measureText(l).width);
+      for (const l of en.lines) wE = Math.max(wE, ctx.measureText(l).width);
+      enBox = { x0: W / 2 - wE / 2 - 8, x1: W / 2 + wE / 2 + 8, y0: enTop, y1: enTop + enH(en) };
     }
+    const w = Math.max(wA, wE);
     if (!ev) y0 = enTop;
     box = { x0: W / 2 - w / 2 - 8, x1: W / 2 + w / 2 + 8, y0, y1 };
     const tr = project.motion?.text;
-    const region = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: below ? lay.title + T0 : lay.text.bottom };
+    region = { x0: SAFE.x0, x1: SAFE.x1, y0: lay.text.top, y1: below ? lay.title + T0 : lay.text.bottom };
     const minS = Math.max(ev ? Math.min(1, AR_SIZE_MIN / ev.ar.size) : 0, en ? Math.min(1, EN_MIN / en.size) : 0, 0.01);
-    const b = box;
-    if (tr) textPose = fitTextPose(poseAt(tr, t), b, region, minS);
-    if (info) info.fitText = (p) => fitTextPose(p, b, region, minS);
+    const b = box, rg = region;
+    if (tr) textPose = fitTextPose(poseAt(tr, t), b, rg, minS);
+    if (info) info.fitText = (p) => fitTextPose(p, b, rg, minS);
   }
   const tcx = W / 2, tcy = box ? (box.y0 + box.y1) / 2 : H / 2;
   const posedText = (draw: () => void) => {
@@ -535,7 +560,41 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     draw();
     ctx.restore();
   };
+  // A box after the block's move (about the block's centre).
+  const viaBlock = (r: Rect): Rect => ({
+    x0: tcx + textPose.x + (r.x0 - tcx) * textPose.s, x1: tcx + textPose.x + (r.x1 - tcx) * textPose.s,
+    y0: tcy + textPose.y + (r.y0 - tcy) * textPose.s, y1: tcy + textPose.y + (r.y1 - tcy) * textPose.s,
+  });
+  /** Draw what was laid out in `from` so that it lands on `to` (same shape, uniform scale). */
+  const mapped = (from: Rect, to: Rect, draw: () => void) => {
+    const k = (to.x1 - to.x0) / Math.max(1, from.x1 - from.x0);
+    ctx.save();
+    ctx.translate((to.x0 + to.x1) / 2, (to.y0 + to.y1) / 2);
+    ctx.scale(k, k);
+    ctx.translate(-(from.x0 + from.x1) / 2, -(from.y0 + from.y1) / 2);
+    draw();
+    ctx.restore();
+  };
+  // The translation moved on its own, on top of the block's move: inside the text area, legible, never
+  // over the Arabic (rule 6).
+  const arShown = arBox && viaBlock(arBox);
+  const enAt = enBox && viaBlock(enBox);
+  let enPose = IDENTITY;
+  let enShown = enAt;
+  if (enAt && en) {
+    const minE = Math.min(1, EN_MIN / Math.max(1, en.size * textPose.s));
+    const avoid = arShown ? [arShown] : [];
+    const rg = region;
+    const fitEn = (p: Pose) => fitFreePose('en', p, enAt, rg, minE, avoid);
+    const tr = project.motion?.en;
+    if (tr) { enPose = fitEn(poseAt(tr, t)); enShown = posedRect(enAt, enPose); }
+    if (info) info.fitEn = fitEn;
+  }
   if (info) {
+    info.ar = arShown;
+    info.en = enShown;
+    info.enPose = enPose;
+    if (!enAt) info.fitEn = (p) => p;
     info.textPose = textPose;
     info.bgPose = bgPose;
     const fw = W, fh = H;
@@ -547,6 +606,34 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     };
   }
 
+  const head = headerAyah(tl, t);
+  const z = TITLE_SIZES[project.titleSize];
+  const nameH = project.surahName !== false ? z.name * 1.4 : 0;
+  let tW = 0;
+  if (nameH) { ctx.font = `${z.name}px ${FONT_NAME}`; tW = ctx.measureText(head.surah.ar).width; }
+  ctx.font = `500 ${z.ref}px ${FONT_UI}`;
+  tW = Math.max(tW, ctx.measureText(head.ref).width);
+  const tBase: Rect = { x0: W / 2 - tW / 2 - 8, x1: W / 2 + tW / 2 + 8, y0: titleTop, y1: titleTop + nameH + z.ref * 1.4 };
+  const inBlock = project.titlePos === 'below' && !!box;
+  const tAt = inBlock ? viaBlock(tBase) : tBase;
+  const topMark = lay.mark && lay.mark.y <= SAFE.y0 + 1;
+  const foot = Math.min(SAFE.y1, lay.credit !== null ? lay.credit - 26 : Infinity, lay.watermark !== null ? lay.watermark - 22 : Infinity,
+    lay.mark && !topMark ? lay.mark.y - 8 : Infinity);
+  const tRegion: Rect = { x0: SAFE.x0, x1: SAFE.x1, y0: topMark && lay.mark ? lay.mark.y + lay.mark.h + 8 : SAFE.y0, y1: foot };
+  const tAvoid = [arShown, enShown].filter((r): r is Rect => !!r);
+  const minT = Math.min(1, 24 / Math.max(1, z.ref * ((tAt.x1 - tAt.x0) / Math.max(1, tBase.x1 - tBase.x0))));
+  const fitTitle = (p: Pose) => fitFreePose('title', p, tAt, tRegion, minT, tAvoid);
+  const tTrack = project.motion?.title;
+  const titlePose = tTrack ? fitTitle(poseAt(tTrack, t)) : IDENTITY;
+  const tShown = titlePose === IDENTITY ? tAt : posedRect(tAt, titlePose);
+  if (info) { info.title = tShown; info.titlePose = titlePose; info.fitTitle = fitTitle; }
+
+  // The user's overlays: under every Quran text (rule 6).
+  if (info) info.overlays = project.overlays?.length ? new Map() : undefined;
+  if (project.overlays?.length) {
+    drawOverlays(ctx, t, project.overlays, [...tAvoid, tShown], tRegion, info?.overlays);
+  }
+
   posedText(() => {
   // Ayah text: each event shows from its first recited word until the next (word-timed).
   if (ev) {
@@ -555,17 +642,20 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     const tajweed = project.tajweed && ayah ? tajweedLines(ayah.words, ev.first, ev.ar.counts, ayah.tajweed) : null;
     drawText(ctx, fx, ev, t, { lines: ev.ar.lines, size: ev.ar.size, lh: AR_LINE, top: arTop, font: FONT_AR, dir: 'rtl', color: colors.ar, opacity: 1, hl, tajweed, breath: cine ? breathAt(tl.breath, t) : 0 });
   }
+  });
   if (en) {
     // Synced meanings move with their words; a whole-ayah translation turns pages on its own timing.
     setTextShadow(ctx, colors.en);
     // Synced meanings are English; a whole-ayah translation runs in its own direction (e.g. Urdu).
     const dir = project.translationMode === 'words' ? 'ltr' : tl.translation.dir;
-    drawText(ctx, fx, en, t, { lines: en.lines, size: en.size, lh: EN_LINE, top: enTop, font: lay.enFont, dir, color: colors.en, opacity: 0.92 });
+    const drawEn = () => drawText(ctx, fx, en, t, { lines: en.lines, size: en.size, lh: EN_LINE, top: enTop, font: lay.enFont, dir, color: colors.en, opacity: 0.92 });
+    // Moved on its own: drawn straight onto its own place (the block's move is already in it).
+    if (enPose !== IDENTITY && enBox && enShown) mapped(enBox, enShown, drawEn);
+    else posedText(drawEn);
   }
-  });
 
   // Water light passes over everything, adding light only (it never moves the text).
-  if (has('caustics')) caustics(ctx, t);
+  if (has('caustics')) caustics(ctx, t, lvl('caustics'));
 
   // The ending's lines (after the last word); the surah name + reference stay (rule 2), except under a
   // segmented reel's title, which names its surahs itself.
@@ -574,11 +664,8 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
   const note = noteAt(tl, t);
   if (note) drawNote(ctx, note.note, note.alpha, project);
   const under = 1 - Math.max(tl.segmented ? card?.alpha ?? 0 : 0, note?.alpha ?? 0);
-  const head = headerAyah(tl, t);
 
   // Surah name (optional) + reference (always visible, rule 2) at the chosen place and size.
-  const z = TITLE_SIZES[project.titleSize];
-  const nameH = project.surahName !== false ? z.name * 1.4 : 0;
   const drawTitle = () => {
     // One picture per name + reference (textCache.ts): no shaping or shadow blur per frame.
     const K = roundK(pxScale(ctx));
@@ -604,8 +691,11 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
     put(ctx, sp, 0, titleTop);
     ctx.restore();
   };
-  // "Below": the name and reference belong to the text block and move with it.
-  if (project.titlePos === 'below' && box) posedText(drawTitle);
+  // The name + reference can be moved on their own: anywhere inside the title-safe area clear of the
+  // footer marks, the reference never smaller than legible and never over the ayah or the translation
+  // (rules 2 and 6). "Below": they belong to the text block and move with it first.
+  if (titlePose !== IDENTITY) mapped(tBase, tShown, drawTitle);
+  else if (inBlock) posedText(drawTitle);
   else drawTitle();
 
   // Footer: optional reciter credit and watermark.
@@ -624,8 +714,8 @@ export function render(ctx: CanvasRenderingContext2D, t: number, project: Projec
       g.font = `500 26px ${FONT_UI}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('Ayamo', W / 2, 0);
-      meta.push(g.measureText('Ayamo').width / 2);
+      g.fillText('Monaya', W / 2, 0);
+      meta.push(g.measureText('Monaya').width / 2);
     });
     // Centred, or where it was dragged along its line (always inside the title-safe width).
     const hw = sp.meta[0];

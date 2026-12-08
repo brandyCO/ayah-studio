@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>lesson parts</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>@font-face { font-family: 'Nunito'; src: url('/fonts/Nunito-latin.woff2') format('woff2'); font-weight: 200 1000; }</style>
+<!-- The kit's lesson pieces (src/native/lessonParts.ts) on the phone's stand-in: ?p=trace|keys|pics|words|chat -->
+<body><div id="app"></div><script type="module">
+globalThis.__nuiLog = []; await import('./nui-mock.ts');
+await document.fonts.load('900 16px Nunito');
+const P = await import('/src/native/lessonParts.ts');
+const { colN, txt, pngArt } = await import('/src/native/nativeUi.ts');
+const { look, Taps } = await import('/src/native/screens/base.ts');
+const q = new URLSearchParams(location.search), which = q.get('p') || 'trace', L = look(), W = innerWidth - 32;
+const state = { typed: '', pick: -1, word: -1, strokes: [], score: null, pad: P.newPad() };
+const pic = async (i) => { // a plain coloured shape as a stand-in picture
+  const c = document.createElement('canvas'); c.width = c.height = 240; const x = c.getContext('2d');
+  x.fillStyle = ['#ffc800', '#1cb0f6', '#58cc02', '#ce82ff'][i]; x.beginPath();
+  if (i === 0) x.arc(120, 120, 90, 0, 7); else if (i === 1) x.rect(40, 40, 160, 160); else if (i === 2) { x.moveTo(120, 25); x.lineTo(220, 210); x.lineTo(20, 210); } else x.ellipse(120, 120, 100, 60, 0, 0, 7);
+  x.fill(); return pngArt(`pic${i}`, c.toDataURL('image/png').split(',')[1], 120, 120);
+};
+const guide = which === 'trace' ? await P.traceGuide(q.get('t') || 'ب', Math.min(300, W)) : null;
+const arts = which === 'pics' ? await Promise.all([0, 1, 2, 3].map(pic)) : [];
+async function paint() {
+  const tp = new Taps(), kids = [];
+  if (which === 'trace') {
+    P.onTrace(state.pad, (pts) => { state.strokes.push(pts); state.score = P.traceScore(guide, state.strokes); void paint(); });
+    kids.push(txt('Trace the letter', { z: 20, wt: 800, c: L.text }), P.tracePad(state.pad, guide, L));
+    if (state.score) kids.push(txt(`on ${state.score.on.toFixed(2)} · cover ${state.score.cover.toFixed(2)} · ${state.score.ok ? 'OK' : 'again'}`, { z: 16, c: L.muted, k: 'sc' }));
+  } else if (which === 'keys') {
+    kids.push(txt('Type what you hear', { z: 20, wt: 800, c: L.text }), P.typedLine(state.typed, L, { hint: 'Type in Arabic' }),
+      P.arabicKeys(tp, L, W, { key: (c) => { state.typed += c; void paint(); }, back: () => { state.typed = [...state.typed].slice(0, -1).join(''); void paint(); }, space: () => { state.typed += ' '; void paint(); }, marks: q.has('marks') }));
+  } else if (which === 'pics') {
+    kids.push(txt('Which one is the sun?', { z: 20, wt: 800, c: L.text }),
+      P.pictureTiles(['الشمس', 'كتاب', 'جبل', 'قمر'].map((label, i) => ({ art: arts[i], label, ar: true, st: state.pick === i ? 'sel' : '', tap: tp.on(() => { state.pick = i; void paint(); }) })), L, W));
+  } else if (which === 'words') {
+    const ws = 'قُلۡ هُوَ ٱللَّهُ أَحَدٌ'.split(' ');
+    kids.push(txt('Tap the word that means "One"', { z: 20, wt: 800, c: L.text }),
+      P.tapWords(ws.map((s, i) => ({ s, st: state.word === i ? 'sel' : i === 1 ? 'hint' : '', tap: tp.on(() => { state.word = i; void paint(); }) })), L, { quran: true }));
+  } else {
+    const face = (c) => colN({ w: 44, h: 44, r: 22, bg: c });
+    kids.push(txt('Complete the chat', { z: 20, wt: 800, c: L.text }), P.chat([
+      { side: 'l', say: 'As-salamu alaykum! How are you?', who: face('#ffce82ff') },
+      { side: 'r', say: 'Alhamdulillah, I am well.', who: face('#ff1cb0f6') },
+      { side: 'l', say: 'I finished my first surah today.', who: face('#ffce82ff') },
+      { side: 'r', say: txt(state.pick >= 0 ? 'MashaAllah!' : '……', { z: 17, wt: 800, c: '#ff1cb0f6' }), answer: true, st: state.pick >= 0 ? 'sel' : '', who: face('#ff1cb0f6') },
+    ], L, W));
+  }
+  const tree = colN({ p: [24, 16, 40, 16], gap: 18, al: 'c' }, ...kids);
+  globalThis.__taps = tp;
+  await globalThis.__nui.show({ sid: 'parts', x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: L.bg, body: tree, dpr: 1, rtl: false });
+}
+globalThis.__nui.addListener('tap', (e) => globalThis.__taps?.fns.get(e.tap)?.());
+await paint();
+globalThis.__guide = guide; globalThis.__state = state;
+window.__ready = true;
+</script>

@@ -180,7 +180,7 @@ struct AyahWidgetView: View {
                     .widgetURL(url(a))
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Ayamo").font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundColor(.white)
+                    Text("Monaya").font(.system(size: 15, weight: .heavy, design: .rounded)).foregroundColor(.white)
                     Text(NSLocalizedString("empty", comment: "")).font(.system(size: 12)).foregroundColor(.white.opacity(0.7))
                 }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }

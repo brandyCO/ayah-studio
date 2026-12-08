@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Vibrator;
 import android.widget.RemoteViews;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -40,11 +39,7 @@ public class TasbihWidget extends AppWidgetProvider {
             WidgetStore.addCount(context, id, 1);
             int n = WidgetStore.todayCount(context, data, id);
             int goal = Math.max(1, d.optInt("target", 33));
-            Vibrator vib = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
-            try {
-                if (vib != null) vib.vibrate(n % goal == 0 ? 60 : 12);
-            } catch (Exception ignored) {
-            }
+            Haptics.widget(context, n % goal == 0); // the system's own tick (a click for a round complete)
         } else if (NEXT.equals(a)) {
             WidgetStore.prefs(context).edit().putInt("tasbihAt", (at + 1) % list.length()).apply();
         }

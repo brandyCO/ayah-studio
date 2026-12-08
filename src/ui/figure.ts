@@ -1323,6 +1323,9 @@ function arm5(P: Plan, k: Pair, skin: string, sd: number, a: ArmS, o: { part?: '
   if (o.rim) g += cap(pts, 44, k[1]);
   // `over`: a forearm lying over a hijab's cape casts its shade on the cape too, so a white sleeve reads on white cloth.
   // (On the cape only: below it the whole arm, drawn first, already casts it on the robe.)
+  // A hanging arm casts the same step on the robe where it lies over it (friend streak report 2026-12-08: a sleeve in
+  // the robe's own colour vanished into it and the hands looked loose beside the hem).
+  else if (!a.front && part === 'all') { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${armCast(pts, k[1])}</g>`; }
   else if (a.front && (part !== 'fore' || o.over)) { const id = `fg${++uid}`; g += `<clipPath id="${id}"><path d="${part === 'fore' ? o.over : torsoD(P)}"/></clipPath><g clip-path="url(#${id})">${part === 'fore' ? foreCast(pts, k[1]) : part === 'upper' ? cap(pts, 48, k[1]) : armCast(pts, k[1])}</g>`; }
   if (part !== 'upper' && ht !== 'wave') g += hand5(H, A.ang, ht, skin, sd);
   g += cap(pts, 38, k[0]);
@@ -1654,7 +1657,11 @@ function coveredBack(f: Fig): string {
   const [C, Cd] = clothOf(f);
   let s = '';
   if (f.wrap === 3) s += `<circle cx="0" cy="-78" r="30" fill="${C}"/>`;
-  s += `<path d="${capeD(f.wrap === 1)}" fill="${C}"/>`;
+  // Its hem a shade deeper (friend streak report 2026-12-08: a white hijab over a white abaya read as one white blob),
+  // so the cape lies visibly over the robe in any colour; a light cloth's shade is too pale on white, so one step more.
+  const light = parseInt(C.slice(1, 3), 16) + parseInt(C.slice(3, 5), 16) + parseInt(C.slice(5, 7), 16) > 640;
+  const hem = light ? shade(Cd, -.12) : Cd;
+  s += `<path d="${capeD(f.wrap === 1)}" fill="${hem}"/>` + clipped(capeD(f.wrap === 1), `<path d="${capeD(f.wrap === 1)}" fill="${C}" transform="translate(0 -7)"/>`);
   if (f.head === 2) { // the shemagh's check, in red on white (or the chosen colour)
     const ink = f.headC === 0 ? '#E8434F' : HEADC[f.headC][0], id = `fg${++uid}`;
     s += `<clipPath id="${id}"><path d="${capeD(false)}"/></clipPath><g clip-path="url(#${id})" stroke="${ink}" stroke-width="3" opacity=".75">`
@@ -1667,7 +1674,12 @@ function coveredBack(f: Fig): string {
 function coveredFront(f: Fig): string {
   const [C, Cd] = clothOf(f);
   let s = '';
-  if (f.head === 5) s += `<path d="M-44,21 L44,21 L44,46 Q44,60 30,62 L-30,62 Q-44,60 -44,46 Z" fill="${C}"/>` + rr(-44, 19, 88, 6, 3, Cd);
+  // The niqab: a veil panel with its own lower edge, so it reads as cloth over the face, not the hijab closing over it.
+  if (f.head === 5) {
+    const nq = 'M-44,21 L44,21 L44,46 Q44,60 30,62 L-30,62 Q-44,60 -44,46 Z';
+    const light = parseInt(C.slice(1, 3), 16) + parseInt(C.slice(3, 5), 16) + parseInt(C.slice(5, 7), 16) > 640;
+    s += `<path d="${nq}" fill="${light ? shade(Cd, -.12) : Cd}"/>` + clipped(nq, `<path d="${nq}" fill="${C}" transform="translate(0 -5)"/>`) + rr(-44, 19, 88, 6, 3, Cd);
+  }
   if (f.head === 2) {
     // The shemagh: a band over the forehead and a black agal (two rounded rings) on top.
     s += `<path d="M-50,-2 Q-52,-58 0,-60 Q52,-58 50,-2 L41,-12 Q36,-34 0,-36 Q-36,-34 -41,-12 Z" fill="${C}"/>`;
@@ -1792,8 +1804,22 @@ const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
  *  own half of the pose, or the right arm's mirrored where that arm is the one that says it (a hand at the chin, a
  *  fist up, a fist pump, a point). The drawn right arm keeps holding the item. */
 const ONE_RIGHT: Partial<Record<PoseName, 1>> = { think: 1, determined: 1 };
+/** The courses' action pictures: a still with its arms placed by hand (`figureArms`). */
+let CUSTOM: [ArmS | null, ArmS | null] | null = null;
+export type { ArmS };
+/** A still character whose arms are placed by hand: [screen-left arm = the character's RIGHT arm, screen-right arm =
+ *  its left], u units like POSES. Also where each hand lands in the 200 × 262 box, to put what it holds there. */
+export function figureArms(f: Fig, arms: [ArmS | null, ArmS | null], xp?: Xp): { svg: string; hands: ([number, number] | null)[] } {
+  CUSTOM = arms;
+  try {
+    const P = plan(f), kx = P.kid ? 62 / 72 : 1, ky = P.kid ? 114 / 146 : 1;
+    const svg = figureSvg(f, { still: true, pose: '__c' as PoseName, xp: xp ?? ('happy' as Xp) });
+    const hands = arms.map((a) => (a ? [n2(100 + a.x * kx * K), n2(P.hy + (P.top + (a.y - 58) * ky) * K)] as [number, number] : null));
+    return { svg, hands };
+  } finally { CUSTOM = null; }
+}
 function poseTarget(name: PoseName, sd: number, one: boolean): ArmS | null {
-  const [l, r] = POSES[name];
+  const [l, r] = (name as string) === '__c' && CUSTOM ? CUSTOM : POSES[name];
   if (!one) return sd < 0 ? l : r;
   if (sd > 0) return null;
   const mirror = (a: ArmS): ArmS => ({ ...a, x: -a.x, elbow: a.elbow ? [-a.elbow[0], a.elbow[1]] : undefined });
@@ -1899,9 +1925,11 @@ function regionOf(P: Plan, pts: number[][], pad: number): [number, number, numbe
  *  rest, the sleeve, its shade and the skin, the widths, the neck, and a hijab's cape (u units, `u2b` to the box). */
 export function bendyRig(f: Fig) {
   const P = plan(f), k = sleeve(f);
+  // A light sleeve's rim one step deeper (as the cape's hem), so a white arm still reads against a white robe.
+  const light = parseInt(k[0].slice(1, 3), 16) + parseInt(k[0].slice(3, 5), 16) + parseInt(k[0].slice(5, 7), 16) > 640;
   return {
     kid: P.kid, sh: [-1, 1].map((sd) => toBox(P, shoulder(P, sd))), rest: [-1, 1].map((sd) => toBox(P, [sd * P.rest[0], P.rest[1]])),
-    len: Math.hypot(P.rest[0] - P.sh[0], P.rest[1] - P.sh[1]) * K, sleeve: k[0], shade: k[1], skin: SKIN[f.skin][0],
+    len: Math.hypot(P.rest[0] - P.sh[0], P.rest[1] - P.sh[1]) * K, sleeve: k[0], shade: light ? shade(k[1], -.12) : k[1], skin: SKIN[f.skin][0],
     w: 38 * K, ws: 46 * K, r: 25 * K, u2b: [K, 0, 0, K, 100, P.hy] as [number, number, number, number, number, number],
     cape: capeHead(f) ? capeD(f.wrap === 1) : null, torso: torsoD(P), mount: rides(f) ? ANIMALS[f.pet]!.back! : null,
     face: [100, P.hy + 7 * K, 51 * K],

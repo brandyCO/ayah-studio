@@ -1,11 +1,12 @@
 // The one top bar every main tab shares (Goals, Ranks, Me, the Learn path), Duolingo's way (Marwan 2026-12-07): no
-// title; streak flame, Light, lanterns as flat icon + number, each centred in an equal share; then News and the bell,
-// plain icons; 56 high with a thin line under it.
+// title; streak flame, Light, lanterns as flat icon + number (statItems, shared with the Read bar and the surah list),
+// spread with equal gaps; then News and the bell, plain icons; 56 high with a line under it.
 // `lead` pills (the path's course and Topics) sit first. Every picture comes from the phone's kept art at once.
 import { colN, row, safe, type N } from '../nativeUi';
-import { Taps, alpha, drawn, iconArt, svgArt, img, lightStarK, tx, type Look } from './base';
-import { flame, flameTier } from '../../ui/flame';
+import { Taps, alpha, drawn, mix, iconArt, svgArt, img, lightStarK, tx, type Look } from './base';
+import { BAR_GREY, flame, flameTier } from '../../ui/flame';
 import { lanternFilled } from '../../ui/lanternArt';
+import { rewardPalette } from '../../ui/theme';
 import { LAMPS, lamps } from '../../data/learnLamps';
 import { streak } from '../../data/journey';
 import { wallet } from '../../data/garden';
@@ -14,42 +15,65 @@ import { nt } from '../../i18n/notifs';
 import { haptic } from '../../ui/dom';
 import { nwt } from '../../i18n/news';
 
+// Duolingo's real proportions (8 Dec, after Marwan's phone shots: our 24 dp icons and 17 sp numbers read far too big
+// beside Duolingo). Measured on a real Duolingo screen (1000230776.jpg, an iPhone at 390 pt, its heart and "5"): the
+// icon's shape 4.8 % of the screen's width tall, the number's cap height 2.9 %. On Marwan's phone (1080 px at density
+// 3 = 360 dp) that is an 18 dp shape and a 10.5 dp cap: Nunito 800 at 15 sp. Each drawn box is sized so its shape is
+// 18 dp (the flame fills ~81 % of its box, the star ~95 %, the lantern box is cropped to its shape, no glow).
+// docs/style.md rule 5.
+const NUM = 15, WT = 800, GAP = 6, GREY = '#ffafafaf', GREY_D = '#ff7a8380', FL = 22, ST = 19, LW = 12, LH = 19;
+
+/** The streak, Light and lanterns as Duolingo's stat items (icon + number), the same everywhere: the main tabs' bar,
+ *  the Read bar and the surah list. `band` = on a coloured band (the Read bar): numbers in white. Each item is its own
+ *  width; the caller spreads them. */
+export async function statItems(on: (f: () => void) => string, dark: boolean, o: { band?: boolean; close?: () => void } = {}): Promise<N[]> {
+  const sk = streak(), lt = wallet(), ln = lamps().n;
+  // At rest today (the flame not lit yet) the flame and its number are grey, as Duolingo's.
+  const tier = sk.litToday ? flameTier(sk.days, true) : 0;
+  // The lit streak's number in its flame's own colour (the flame follows the Theme colours: its body, the middle stop,
+  // so Nebula's pink flame never gives a gold number beside Light's gold).
+  const pal = rewardPalette(), body = `#ff${pal.n2.slice(1)}`, fireC = dark ? body : mix(body, '#ff000000', 0.82);
+  const [flK, starK, lampK] = await Promise.all([
+    drawn(`mt-fl4:${tier}:${dark}:${pal.n1}${pal.n2}${pal.n3}`, () => { const f = flame(tier, FL, true, dark ? undefined : BAR_GREY); f.querySelector('.fl-smoke')?.remove(); return f; }, FL, FL),
+    lightStarK(ST),
+    svgArt(`mt-lamp3:${ln > 0}:${dark}`, lanternFilled(ln > 0, dark).replace(/<circle[^>]*opacity="\.28"\/>/, ''), LW, LH, '#ffffffff', '4 2.4 16 24.8')]);
+  const dim = o.band ? '#b3ffffff' : dark ? GREY_D : GREY;
+  const c = (lit: boolean, col: string) => (!lit ? dim : o.band ? '#ffffffff' : col);
+  const item = (k: string, ic: N | null, v: string, col: string, f: () => void, label: string) =>
+    row({ k, gap: GAP, al: 'c', fit: true, h: 44, p: [0, 4, 0, 4], tap: on(() => { haptic(); o.close?.(); f(); }), label }, ic, tx(v, NUM, col, { wt: WT, ln: 1 }));
+  return [
+    item('mt-st', img(flK, FL), String(sk.days), c(sk.litToday, fireC), () => { location.hash = '#/me/streak'; }, String(sk.days)),
+    item('mt-lt', img(starK, ST), lt.toLocaleString(), c(lt > 0, dark ? '#ffffc800' : '#ffe5b400'), () => void import('../../ui/shop').then((m) => m.openShop()), String(lt)),
+    item('mt-lm', img(lampK, LW, LH), `${ln}/${LAMPS}`, c(ln > 0, '#ffff4b4b'), () => void import('../../ui/learnLamps').then((m) => m.lampSheet()), `${ln}/${LAMPS}`)];
+}
+
 /** mainTopBar(tp, L, lead = [], o = {}) → the bar node. `o.bg` its background (default the screen's), `o.news` false
  *  leaves News out, `o.newsLabel` its spoken label. */
 export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: string; news?: boolean; newsLabel?: string; bell?: boolean } = {}): Promise<N> {
-  const sk = streak(), lt = wallet(), ln = lamps().n, n = unreadCount();
+  const n = unreadCount();
   let newsDot = false;
   try {
     const { newestNews } = await import('../../together/ranks');
     newsDot = newestNews() > Number(localStorage.getItem('newsSeen') ?? 0);
   } catch { /* ignore */ }
-  const tier = flameTier(sk.days, sk.litToday);
-  const [flK, starK, lampK, newsK, bellK] = await Promise.all([
-    drawn(`mt-fl:${tier}`, () => flame(tier, 24, true), 24, 24),
-    lightStarK(24),
-    svgArt(`mt-lamp:${ln > 0}:${L.dark}`, lanternFilled(ln > 0, L.dark), 20, 24, '#ffffffff', '0 0 24 30'),
-    o.news === false ? Promise.resolve('') : iconArt('news', 24, alpha(L.text, 0.8)),
-    iconArt('bell', 24, n ? L.text : alpha(L.text, 0.8))]);
-  const dim = alpha(L.text, 0.45), bg = o.bg ?? L.bg;
-  // Duolingo's bar, exactly (Marwan 2026-12-07: "too thick … symmetrical"): 56 high; every item, lead pill, stat, News
-  // and the bell, in an equal share of the row and centred in it, so the gaps are all the same; one icon size (24) for
-  // all, bold numbers beside them; News and the bell plain icons (no circles), a small badge tucked on the bell's top
-  // corner; a thin line under it, no band. Mirrors itself in right-to-left languages.
-  const slot = (k: string, tap: string | undefined, label: string | undefined, ...kids: (N | null)[]) =>
-    row({ k, grow: 1, jc: 'c', al: 'c', h: 44, ...(tap ? { tap, label } : {}) }, ...kids);
-  const cnt = (k: string, ic: N | null, v: string, c: string, tap: string, label: string) =>
-    slot(k, tap, label, row({ gap: 6, al: 'c', fit: true }, ic, tx(v, 17, c, { wt: 900, ln: 1 })));
-  const icon = (key: string, mark: N | null) => colN({ w: 24, h: 24 }, img(key, 24), mark);
-  const badge = (n: number) => colN({ abs: [-6, -9, null, null], h: 17, minH: 17, p: [0, 4, 0, 4], r: 9, jc: 'c', al: 'c', fit: true, bg: '#ffff4b4b', bd: [1.5, bg] },
+  const [stats, newsK, bellK] = await Promise.all([
+    statItems((f) => tp.on(f), L.dark),
+    o.news === false ? Promise.resolve('') : iconArt('news', 22, alpha(L.text, 0.8)),
+    iconArt('bell', 22, n ? L.text : alpha(L.text, 0.8))]);
+  const bg = o.bg ?? L.bg;
+  // Duolingo's bar: no title; the items spread from edge to edge with equal gaps between them (each at its own width,
+  // so a long number never runs into the next item), 16 dp from the screen's sides; News and the bell plain icons (no
+  // circles), a small badge tucked on the bell's top corner; 56 high, a 2 dp line under it. Mirrors itself in RTL.
+  const icon = (k: string, tap: string, label: string, key: string, mark: N | null) =>
+    row({ k, w: 44, h: 44, jc: 'c', al: 'c', tap, label }, colN({ w: 22, h: 22 }, img(key, 22), mark));
+  const badge = (n: number) => colN({ abs: [-6, -9, null, null], h: 16, minH: 16, p: [0, 4, 0, 4], r: 8, jc: 'c', al: 'c', fit: true, bg: '#ffff4b4b', bd: [1.5, bg] },
     tx(n > 9 ? '9+' : String(n), 10, '#ffffffff', { wt: 900, ln: 1 }));
-  const dot = colN({ abs: [-2, -3, null, null], w: 10, h: 10, r: 5, bg: '#ffff4b4b', bd: [1.5, bg] });
+  const dot = colN({ abs: [-2, -3, null, null], w: 9, h: 9, r: 5, bg: '#ffff4b4b', bd: [1.5, bg] });
   return colN({ bg },
-    row({ p: [safe().t + 6, 8, 6, 8], al: 'c', h: safe().t + 56 },
-      ...lead.map((n, i) => slot(`mt-ld${i}`, undefined, undefined, n)),
-      cnt('mt-st', img(flK, 24), String(sk.days), sk.days ? '#ffff9600' : dim, tp.on(() => { haptic(); location.hash = '#/me/streak'; }), String(sk.days)),
-      cnt('mt-lt', img(starK, 24), lt.toLocaleString(), lt ? '#ffffb100' : dim, tp.on(() => void import('../../ui/shop').then((m) => m.openShop())), String(lt)),
-      cnt('mt-lm', img(lampK, 20, 24), `${ln}/${LAMPS}`, ln ? '#ffff4b4b' : dim, tp.on(() => { haptic(); void import('../../ui/learnLamps').then((m) => m.lampSheet()); }), `${ln}/${LAMPS}`),
-      newsK ? slot('mt-nw', tp.on(() => { haptic(6); location.hash = '#/news'; }), o.newsLabel ?? nwt('nw.title'), icon(newsK, newsDot ? dot : null)) : null,
-      o.bell === false ? null : slot('mt-bl', tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), icon(bellK, n ? badge(n) : null))),
-    colN({ h: 1, bg: alpha(L.text, 0.1) }));
+    row({ p: [safe().t + 6, 12, 6, 12], al: 'c', jc: 'b', h: safe().t + 56 },
+      ...lead.map((n, i) => ({ ...n, k: n.k ?? `mt-ld${i}` })),
+      ...stats,
+      newsK ? icon('mt-nw', tp.on(() => { haptic(6); location.hash = '#/news'; }), o.newsLabel ?? nwt('nw.title'), newsK, newsDot ? dot : null) : null,
+      o.bell === false ? null : icon('mt-bl', tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), bellK, n ? badge(n) : null)),
+    colN({ h: 2, bg: L.line }));
 }

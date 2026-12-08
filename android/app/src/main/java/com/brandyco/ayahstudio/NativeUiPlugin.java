@@ -27,6 +27,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ScrollView;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -137,7 +138,7 @@ public class NativeUiPlugin extends Plugin {
             try {
                 android.content.ClipboardManager cm = (android.content.ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm == null) { call.reject("no clipboard"); return; }
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("Ayamo", text));
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Monaya", text));
                 call.resolve();
             } catch (Exception e) { call.reject(String.valueOf(e)); }
         });
@@ -219,11 +220,19 @@ public class NativeUiPlugin extends Plugin {
     private void refresh() { main.post(() -> { for (Surf s : surfs.values()) for (View v : new View[] { s.body, s.top, s.dock }) if (v != null) v.invalidate(); }); }
 
     private NativeUi.KitView kit(String sid) {
-        return new NativeUi.KitView(getContext(), dpr, rtl, (a, hold) -> {
+        NativeUi.KitView v = new NativeUi.KitView(getContext(), dpr, rtl, (a, hold) -> {
             JSObject e = new JSObject(); e.put("sid", sid); e.put("a", a); e.put("tap", a);
             Surf s = surfs.get(sid); e.put("y", s != null && s.sv != null ? s.sv.getScrollY() / dpr : 0);
             notifyListeners(hold ? "hold" : "tap", e);
         });
+        // a stroke written on a pad (`tr`): its points, 0–1 across and down the pad, x then y
+        v.onTrace((id, pts) -> {
+            JSObject e = new JSObject(); e.put("sid", sid); e.put("tr", id);
+            JSArray a = new JSArray(); for (float f : pts) a.put(Math.round(f * 1000) / 1000.0);
+            e.put("pts", a);
+            notifyListeners("trace", e);
+        });
+        return v;
     }
 
     private static NativeUi.N tree(JSObject o, String k) {

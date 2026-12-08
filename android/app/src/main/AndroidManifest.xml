@@ -628,11 +628,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- Keeps a reel export running when the user leaves the app (ExportService.java) -->
-        <service
-            android:name=".ExportService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
 
         <!-- Keeps the recitation playing when the user leaves the app (PlaybackService.java) -->
         <service
@@ -673,7 +668,6 @@
 
     <!-- Export in the background: foreground service + keep the CPU awake with the screen off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Saving exported videos to Movies/ on Android 10 and older (11+ needs no permission). -->

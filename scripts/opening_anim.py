@@ -943,7 +943,7 @@ class Calm(Duo):
 class Launch(Hello):
     """The launch screen, like Duolingo's own (owner 2026-11-15: "the opening style of Duolingo", then "too much
     jumping"): on the splash's plain violet the character pops in gently and settles, smiles and gives a small wave while
-    "ayamo" fades up under him. About a second, then he holds until the app is ready. No jumps."""
+    "monaya" fades up under him. About a second, then he holds until the app is ready. No jumps."""
     key, title = 'launch', 'Launch screen'
     dur = 1.4
     vb = (-160, -64, 520, 435)
@@ -956,7 +956,7 @@ class Launch(Hello):
     head_k = 0.45
     kicks = ((0.20, 'sq', -1.6), (0.20, 'head', 40.0))      # a small settle as the pop lands
     springs = dict(sq=(700.0, 24.0), head=(800.0, 22.0), tilt=(300.0, 18.0), lean=(220.0, 18.0), arm=(500.0, 24.0))
-    WORD = ('ayamo', 62.0, 100.0, 330.0)
+    WORD = ('monaya', 62.0, 100.0, 330.0)
 
     @property
     def marks(self):

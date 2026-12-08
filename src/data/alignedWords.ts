@@ -8,7 +8,7 @@
 // for the surahs whose ayah 1 lies in one juz, FFF = the first of them; the dev server serves the surah files.
 import { Capacitor } from '@capacitor/core';
 import { PUBLIC_URL } from '../cloud/config';
-import { FILES, timedFetch } from '../net';
+import { FILES, patientFetch, timedFetch } from '../net';
 import { hasAlignedWords, wordsKey, type Reciter } from './reciters';
 
 export type AyahWords = [number, number, number][];
@@ -43,14 +43,19 @@ const WORDS_CACHE = 'words';
 /** Web: the bundled file. Android app: the word times (~34 MB in all) are left out of the APK, so they come
  *  from Cloudflare (else the Pages site) on first use and are kept in Cache Storage (newest 1500 juz packs: favourite reciters' too) for offline reels. */
 async function wordsFile(path: string): Promise<Response> {
-  if (!Capacitor.isNativePlatform()) return fetch(path);
+  if (!Capacitor.isNativePlatform()) return timedFetch(path, {}, 20000, true);
   const url = PUBLIC_URL + path.replace(/^\.\//, '');
   const cache = await caches.open(WORDS_CACHE);
   const hit = await cache.match(url);
   if (hit) return hit;
   // Cloudflare first (no bandwidth limit), the Pages site when it does not answer; kept under the site's address.
-  const viaFiles = FILES ? await timedFetch(`${FILES}/${path.replace(/^\.\//, '')}`, {}, 10000).catch(() => null) : null;
-  const res = viaFiles?.ok ? viaFiles : await fetch(url);
+  // Neither is waited on for ever (a stalled connection hung the Studio, 2026-12-08).
+  const get = async (u: string, wait: number) => {
+    const f = await patientFetch(u, {}, wait, 10000);
+    return new Response(await f.bytes(), { status: f.res.status, headers: f.res.headers });
+  };
+  const viaFiles = FILES ? await get(`${FILES}/${path.replace(/^\.\//, '')}`, 10000).catch(() => null) : null;
+  const res = viaFiles?.ok ? viaFiles : await get(url, 15000);
   if (!res.ok) return res;
   await cache.put(url, res.clone());
   const keys = await cache.keys();

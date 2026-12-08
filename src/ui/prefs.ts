@@ -135,7 +135,7 @@ export function reelLook(): unknown {
         localStorage.setItem('reelLook', JSON.stringify(look));
       }
     }
-    // Owner decision 2026-10-31: the small Ayamo mark is on by default. It was off before, so a look
+    // Owner decision 2026-10-31: the small Monaya mark is on by default. It was off before, so a look
     // remembered from then turns it on once; turning it off afterwards stays off.
     if (look && typeof look === 'object' && !localStorage.getItem('markDefault')) {
       localStorage.setItem('markDefault', '1');

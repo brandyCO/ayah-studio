@@ -576,7 +576,6 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
     private var hiddenBar: UIView?
     private var stageZ: CGFloat?
     private let work = DispatchQueue(label: "moment.decode", qos: .userInitiated, attributes: .concurrent)
-    private let haptic = UIImpactFeedbackGenerator(style: .medium)
 
     /// The moment's view: over the page, under the native stage (kept there if the stage comes later); the tab bar hidden.
     private func ensureView() -> MomentView? {
@@ -632,19 +631,8 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
         if let z = stageZ, let st = v.superview?.subviews.first(where: { $0 is StageView }) ?? bridge?.webView?.superview?.subviews.first(where: { $0 is StageView }) { st.layer.zPosition = z }
         stageZ = nil
     }
-    private func buzz(_ p: [Double]) {
-        // navigator.vibrate's pattern: buzz, pause, buzz… → one tap per buzz, stronger for longer ones.
-        var at = 0.0
-        for (i, ms) in p.enumerated() {
-            if i % 2 == 0 {
-                let strong = ms >= 30
-                DispatchQueue.main.asyncAfter(deadline: .now() + at / 1000) { [weak self] in
-                    self?.haptic.impactOccurred(intensity: strong ? 1 : 0.6)
-                }
-            }
-            at += ms
-        }
-    }
+    /// A cue's vibrate() pattern as the phone's own system haptics (HapticPlugin.swift).
+    private func buzz(_ p: [Double]) { Haptics.pattern(p) }
 
     @objc func img(_ call: CAPPluginCall) {
         let i = call.getInt("i") ?? -1
@@ -680,7 +668,6 @@ public class MomentPlugin: CAPPlugin, CAPBridgedPlugin {
                 v.scenes[id] = p
                 v.order.append(id)
                 v.build(id, p)
-                self.haptic.prepare()
                 p.cue(s.start, MomentView.now())
                 v.kick()
                 call.resolve()

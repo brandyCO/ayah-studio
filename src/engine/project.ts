@@ -1,13 +1,16 @@
 // Project state: plain, serializable JSON. Everything the renderer needs besides decoded media.
 import { validEcho, type Echo } from '../data/audio';
 import { validAmbience, type Ambience } from '../data/ambience';
-import { validTouches, type Touch } from './touches';
+import { validSpans, validTouches, type Touch, type TouchSpans } from './touches';
+import { validAdjust, type Adjust } from './adjust';
 import { TEXT_EFFECTS, type TextEffect } from './effects';
 import { clampArSize, isFormat, type EnFont, type Format, type FrameStyle, type TextSize, type TitlePos, type TitleSize } from './layout';
 import { validTranslation } from '../data/translations';
 import { markStrip, validMark, type Mark } from './mark';
 import { validMotion, type Motion } from './motion';
+import { validOverlays, type Overlay } from './overlays';
 import { MAX_SCENES, SLOWMO, TRANSITIONS, type Clip, type SceneMode, type Transition } from './scenes';
+import { GRADES } from './moods';
 
 export type { SceneMode, TextEffect, Transition };
 /** Ayah: whole ayah · Line: one screen line · Half: half a line · Words: 1–3 words per step. */
@@ -77,15 +80,16 @@ export interface Project {
   dedication?: string;
   /** The cover frame (reel seconds): embedded in the MP4 as its cover art and offered as an image. */
   cover?: number;
-  /** The small Ayamo mark dragged along its line: centre across the safe width (0–1); missing = centred. */
+  /** The small Monaya mark dragged along its line: centre across the safe width (0–1); missing = centred. */
   wmX?: number;
-  /** The small "Ayamo" mark (off by default). */
+  /** The small "Monaya" mark (off by default). */
   watermark: boolean;
   /** The user's own watermark: their text or logo (src/engine/mark.ts). Per device like cinema (not in
    *  the look, so gifts never carry it). */
   mark?: Mark;
   /** Moved / scaled by touch on the preview, optionally keyframed (src/engine/motion.ts). Per reel. */
   motion?: Motion;
+  overlays?: Overlay[]; // the user's pictures, videos and words over the background (overlays.ts)
   /** Word highlight: the word being recited turns `colors.hl` (only with word timings: rule 8). */
   highlight: boolean;
   /** Finishing touches over the background (never over the text). */
@@ -93,6 +97,13 @@ export interface Project {
   vignette: boolean;
   /** Calm finishing touches (water, light, weather; src/engine/touches.ts), at most MAX_TOUCHES. */
   touches: Touch[];
+  /** When each touch shows (Effects as blocks on the timeline); a touch without one covers the whole reel. */
+  touchSpans?: TouchSpans;
+  /** Adjust: the background's contrast, saturation and warmth for the whole reel (src/engine/adjust.ts). */
+  adjust?: Adjust;
+  /** Pictures move (slow Ken Burns) unless a scene says otherwise; new reels start still (plain start),
+   *  drafts from before keep their motion (unset = on). */
+  kb?: boolean;
   /** Echo on the reciter's voice (src/data/audio.ts addEcho), or none. */
   echo?: Echo;
   /** A nature sound quietly under the recitation (src/data/ambience.ts; rule 3, never music), or none. */
@@ -212,7 +223,7 @@ export function newProject(surah: number, from: number, to: number, reciterId: n
     titlePos: 'top',
     titleSize: 'm',
     surahName: true,
-    scenes: ['mist'],
+    scenes: ['charcoal'], // plain start (owner 2026-12-08): the user adds media and effects
     clips: [],
     sceneMode: 'single',
     sceneLengths: [],
@@ -220,8 +231,8 @@ export function newProject(surah: number, from: number, to: number, reciterId: n
     gaps: {},
     trims: {},
     holds: {},
-    transition: 'crossfade',
-    textEffect: 'rise',
+    transition: 'cut',
+    textEffect: 'still',
     colors: { ar: '#ffffff', en: '#f1ece2', title: '#f3e3bc', hl: '#f2c46b' },
     grade: 'none',
     scrim: 'normal',
@@ -233,13 +244,14 @@ export function newProject(surah: number, from: number, to: number, reciterId: n
     intro: false,
     outro: false,
     credit: false,
-    watermark: true, // owner decision 2026-10-31: the small Ayamo mark is on by default
+    watermark: true, // owner decision 2026-10-31: the small Monaya mark is on by default
     highlight: false,
     grain: false,
     vignette: false,
     touches: [],
+    kb: false, // plain start: pictures stay still until the user turns their motion on
     tightStart: true,
-    cinema: true,
+    cinema: false,
   };
 }
 
@@ -312,6 +324,11 @@ export function applyLook(p: Project, look: unknown, validBackground: (id: strin
           if (b !== undefined) out.b = b;
           if (bl !== undefined) out.blur = bl;
           if ((c as Clip).whole === true) out.whole = true;
+          if (typeof c.grade === 'string' && c.grade in GRADES) out.grade = c.grade;
+          const ga = adj(c.ga, 0);
+          if (out.grade && ga !== undefined) out.ga = ga;
+          for (const k of ['c', 's', 'w'] as const) { const x = adj(c[k], -1); if (x !== undefined) out[k] = x; }
+          if (typeof c.kb === 'boolean') out.kb = c.kb;
           return out;
         });
       }
@@ -369,6 +386,10 @@ export function restoreProject(p: Project, saved: unknown, validBackground: (id:
   const mk = validMark(d.mark);
   if (mk) p.mark = mk;
   p.motion = validMotion(d.motion);
+  p.overlays = validOverlays(d.overlays);
+  p.touchSpans = validSpans(d.touchSpans);
+  p.adjust = validAdjust(d.adjust);
+  if (typeof d.kb === 'boolean') p.kb = d.kb; else delete p.kb;
   if (typeof d.tail === 'number' && Number.isFinite(d.tail) && d.tail > 0) p.tail = Math.min(TAIL_MAX, Math.round(d.tail * 10) / 10);
   else delete p.tail;
   if (typeof d.lead === 'number' && Number.isFinite(d.lead) && d.lead > 0) p.lead = Math.min(TAIL_MAX, Math.round(d.lead * 1000) / 1000);

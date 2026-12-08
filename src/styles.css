@@ -613,9 +613,9 @@ body[data-view="reel"] {
 @media (prefers-reduced-motion: reduce) { .sl-m { display: none !important; } .sl-star, .sl-halo { animation-duration: 3.2s; } }
 .spine { position: relative; flex: 1; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; background: #121519; border-top: 1px solid var(--line); }
 .spine-canvas { display: block; width: 100%; }
-.spine-zooms { position: absolute; bottom: 8px; right: 10px; display: flex; gap: 6px; }
+.spine-zooms { position: absolute; top: 1px; right: 6px; display: flex; gap: 4px; padding-inline-start: 6px; background: #121519; } /* in the ruler band, clear of the tracks */
 .spine-zoom {
-  width: 32px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-xs);
+  width: 30px; height: 22px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-xs);
   background: var(--card); color: var(--text); font-size: var(--fs-base); line-height: 1; cursor: pointer;
 }
 /* The editor's slide-up panel (section.sheet); the reading view's dialog sheets keep the rules above. */
@@ -627,6 +627,7 @@ section.sheet {
 }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
 section.sheet .sheet-head { padding: 6px 8px 0 16px; }
+section.sheet .sheet-head .sheet-reset { margin-inline-start: auto; margin-inline-end: 6px; }
 /* thin scrubber along the top of an open panel (the timeline is under the panel) */
 .panel-scrub { display: block; width: calc(100% - 24px); margin: 6px 12px 0; height: 18px; accent-color: #fff; }
 section.sheet .sheet-head h2 { font-size: var(--fs-base); }

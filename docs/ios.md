@@ -19,7 +19,7 @@ GitHub's macOS runners by `.github/workflows/ios.yml`, so no Mac is needed. The 
 | `MediaScan` | copies a saved reel into Photos (add-only access); the file stays in Files → On My iPhone → Ayah Studio | gallery scan |
 | `ExportService` | screen kept on + a background task (~30 s grace); the export page says to keep the app open | foreground service |
 | `Speech` | `SFSpeechRecognizer` in Arabic (on-device when available), one utterance per pause, Android's events and error codes | `SpeechPlugin.java` |
-| `Haptic` | `navigator.vibrate` → Taptic Engine (`src/iosHaptics.ts`) | built-in vibrate |
+| `Haptic` | `feel()` / `navigator.vibrate` → UIFeedbackGenerator (`src/haptics.ts`) | built-in vibrate |
 
 Background recitation: `UIBackgroundModes audio` + `AVAudioSession .playback` (AppDelegate) + the page's Media Session.
 Home-screen widgets (2026-11-24): **Today's ayah** and **My ayah** (`ios/App/AyahWidgets`, a WidgetKit extension,

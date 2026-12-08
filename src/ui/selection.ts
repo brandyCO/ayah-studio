@@ -3,6 +3,7 @@
 // selection across consecutive ayat of one surah. A floating bar offers "Turn into reel" and shows
 // the reel's estimated length for the last-used reciter. Selectable elements carry data-s (surah)
 // and data-a (ayah).
+import { feel } from '../haptics';
 import { icon } from './icons';
 import { type SurahMeta } from '../data/quran';
 import { MAX_AYAT } from '../engine/limits';
@@ -180,7 +181,7 @@ export function selectionController(o: SelectionOptions) {
       if (!down || down.moved) return;
       dragging = true;
       lastY = down.y;
-      navigator.vibrate?.(12);
+      feel('press'); // the phone's own long-press feel
       set(down.s, down.a, down.a);
       scrollRaf = requestAnimationFrame(autoScroll);
     }, LONG_PRESS_MS);
