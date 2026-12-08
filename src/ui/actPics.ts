@@ -2,25 +2,25 @@
 // small flat scenes. Never a prophet, a Companion or anyone named: everyday people of every age. A character faces us,
 // so its RIGHT hand is on the picture's LEFT (screen-left arm). Each action has several scenes (who, where, how) so a
 // lesson rarely shows the same one twice, and near-misses for the wrong options (the left hand, drinking standing).
-import { DEFAULT, figureArms, type ArmS, type Fig } from './figure';
+import { DEFAULT, SWATCH, figureArms, type ArmS, type Fig } from './figure';
 
 type Who = Partial<Fig>;
 const MAN = 0, WOMAN = 1, BOY = 2, GIRL = 3;
 const CAST: Who[] = [
   { body: MAN, skin: 2, hair: 1, hairC: 0, beard: 1, head: 1, headC: 0, outfit: 0, outC: 0 },        // a man in a white thobe and kufi
-  { body: WOMAN, skin: 4, head: 4, headC: 3, outfit: 3, outC: 5 },                                  // a woman in hijab
-  { body: BOY, skin: 1, hair: 1, hairC: 1, head: 1, headC: 2, outfit: 0, outC: 2 },                   // a boy
-  { body: GIRL, skin: 5, head: 4, headC: 6, outfit: 3, outC: 1 },                                   // a girl in hijab
+  { body: WOMAN, skin: 3, head: 4, headC: 3, outfit: 3, outC: 5 },                                  // a woman in hijab
+  { body: BOY, skin: 1, hair: 1, hairC: 1, head: 1, headC: 0, outfit: 0, outC: 7 },                   // a boy
+  { body: GIRL, skin: 2, head: 4, headC: 6, outfit: 3, outC: 9 },                                   // a girl in hijab
   { body: MAN, skin: 0, hair: 1, hairC: 4, beard: 3, head: 2, headC: 0, outfit: 1, outC: 3, age: 1 },  // a grandfather
 ];
 const fig = (k: number, sit: boolean): Fig => ({ ...DEFAULT, eyes: 0, brows: 0, mouth: 0, cheeks: 0, age: 0, wrap: 0, pattern: 0, acc: 0, pet: 0, glasses: 0, bg: 0, hold: 0, ...CAST[k], pose: sit ? 1 : 0 }) as Fig;
 
 // ---------- settings (200 × 200)
 const BG: Record<string, string> = {
-  home: '<rect width="200" height="200" fill="#FFF3E0"/><rect y="150" width="200" height="50" fill="#F5D6A8"/><rect x="128" y="28" width="46" height="56" rx="23" fill="#CDE8F6"/><path d="M128 51h46M151 28v56" stroke="#fff" stroke-width="3"/>',
-  garden: '<rect width="200" height="200" fill="#DFF3FF"/><circle cx="164" cy="36" r="16" fill="#FFE07A"/><path d="M0 150Q50 128 100 146T200 140V200H0Z" fill="#A6DC7A"/><path d="M0 168Q60 152 120 166T200 160V200H0Z" fill="#8BCB5C"/>',
-  masjid: '<rect width="200" height="200" fill="#EEF2FB"/><path d="M30 150V70a30 30 0 0 1 60 0v80ZM110 150V70a30 30 0 0 1 60 0v80Z" fill="#DCE5F7"/><rect y="150" width="200" height="50" fill="#C9D6EE"/>',
-  kitchen: '<rect width="200" height="200" fill="#F2F7F4"/><rect y="0" width="200" height="22" fill="#E1ECE6"/><rect y="150" width="200" height="50" fill="#D9E6DE"/><rect x="14" y="40" width="40" height="30" rx="5" fill="#fff"/><rect x="146" y="40" width="40" height="30" rx="5" fill="#fff"/>',
+  home: '<rect width="200" height="200" fill="#F3D3A6"/><rect y="150" width="200" height="50" fill="#D9A86E"/><rect x="128" y="28" width="46" height="56" rx="23" fill="#CDE8F6"/><path d="M128 51h46M151 28v56" stroke="#fff" stroke-width="3"/>',
+  garden: '<rect width="200" height="200" fill="#A9DBF7"/><circle cx="164" cy="36" r="16" fill="#FFE07A"/><path d="M0 150Q50 128 100 146T200 140V200H0Z" fill="#A6DC7A"/><path d="M0 168Q60 152 120 166T200 160V200H0Z" fill="#8BCB5C"/>',
+  masjid: '<rect width="200" height="200" fill="#B9CBEB"/><path d="M30 150V70a30 30 0 0 1 60 0v80ZM110 150V70a30 30 0 0 1 60 0v80Z" fill="#A3B8E0"/><rect y="150" width="200" height="50" fill="#8EA6D4"/>',
+  kitchen: '<rect width="200" height="200" fill="#BFDCCB"/><rect y="0" width="200" height="22" fill="#A7CDB7"/><rect y="150" width="200" height="50" fill="#93BFA5"/><rect x="14" y="40" width="40" height="30" rx="5" fill="#fff"/><rect x="146" y="40" width="40" height="30" rx="5" fill="#fff"/>',
   night: '<rect width="200" height="200" fill="#2C3A66"/><circle cx="160" cy="38" r="13" fill="#FFF1B8"/><circle cx="166" cy="34" r="12" fill="#2C3A66"/><g fill="#FFF1B8"><circle cx="40" cy="30" r="1.8"/><circle cx="74" cy="52" r="1.4"/><circle cx="118" cy="24" r="1.6"/></g><rect y="150" width="200" height="50" fill="#3B4A7E"/>',
 };
 
@@ -50,10 +50,7 @@ const L2MOUTH: ArmS = { x: 34, y: 56, elbow: [84, 122], front: true, hand: 'fist
 const ON_KNEE_L: ArmS = { x: 58, y: 160, elbow: [86, 118], front: true, hand: 'palm' };
 const ON_KNEE_R: ArmS = { x: -58, y: 160, elbow: [-86, 118], front: true, hand: 'palm' };
 const WASH: [ArmS, ArmS] = [{ x: -12, y: 128, elbow: [-74, 140], front: true, hand: 'cup' }, { x: 12, y: 128, elbow: [74, 140], front: true, hand: 'cup' }];
-const WAVE_R: ArmS = { x: -92, y: -14, hand: 'wave', bend: .5 };
-const HEART_R: ArmS = { x: 16, y: 114, elbow: [-84, 136], front: true };
 const DUA: [ArmS, ArmS] = [{ x: -25, y: 116, hand: 'cup', elbow: [-88, 150], front: true }, { x: 25, y: 116, hand: 'cup', elbow: [88, 150], front: true }];
-const QIYAM: [ArmS, ArmS] = [{ x: -8, y: 132, elbow: [-66, 162], front: true }, { x: 12, y: 126, elbow: [70, 158], front: true }];
 const TAKBIR: [ArmS, ArmS] = [{ x: -84, y: 10, hand: 'raise', elbow: [-102, 128] }, { x: 84, y: 10, hand: 'raise', elbow: [102, 128] }];
 
 /** One character in a scene; returns its drawing and its hands' points in scene units. */
@@ -89,21 +86,54 @@ const wudu: Scene = (v) => {
   // a wall tap at the side, its spout over the hands, the basin under them
   return svg(BG.masjid + c.g + `<rect x="0" y="${my - 40}" width="${mx - 6}" height="7" rx="3" fill="#9AA7B5"/><path d="M${mx - 10} ${my - 40}h10a4 4 0 0 1 4 4v8h-8v-5h-6Z" fill="#8795A4"/>` + water(mx, my - 28, my - 4) + basin(mx, my + 26));
 };
-const pray = (v: number) => {
-  const k = [0, 1, 2, 3, 4][v % 5], bg = ['masjid', 'home', 'masjid', 'home', 'night'][v % 5];
-  const c = who(k, false, v % 3 === 1 ? TAKBIR : QIYAM, 30, -6, .72, 'calm');
-  return svg(BG[bg] + mat(100, 152, ['#2F8F6A', '#8B3A62', '#2F5E9E'][v % 3]) + c.g);
+// Hands in qiyam, seen from the front (drawn large enough to read): the RIGHT hand (screen-left sleeve) lies over the
+// LEFT hand and wrist (screen-right sleeve). `wrong`: the left over the right (the near-miss). s: scale, at (x, y).
+function qiyamHands(x: number, y: number, s: number, k: number, wrong = false): string {
+  const f = fig(k, false), [sk, skd] = SWATCH.skin[f.skin], [cl, cld] = SWATCH.outC[f.outC];
+  const ln = `stroke="#2B1A10" stroke-opacity=".7" stroke-width="${2 / s}" stroke-linejoin="round" stroke-linecap="round"`;
+  const groove = (x0: number, y0: number) => `<path d="M${x0} ${y0}h-11" stroke="#2B1A10" stroke-opacity=".35" stroke-width="${1.5 / s}" stroke-linecap="round"/>`;
+  // the person's LEFT arm comes from the picture's right and lies underneath (its hand a shade darker)
+  const left = `<path d="M60 4H18v20h42Z" fill="${cl}" ${ln}/><path d="M18 4v20" stroke="${cld}" stroke-width="${4 / s}"/>` +
+    `<path d="M18 6H-22a9 9 0 0 0 0 16H18Z" fill="${skd}" ${ln}/>${groove(-14, 11)}${groove(-14, 16)}`;
+  // the RIGHT arm comes from the picture's left and its hand rests on the left hand and wrist
+  const right = `<path d="M-60 -14h44v22h-44Z" fill="${cl}" ${ln}/><path d="M-16 -14v22" stroke="${cld}" stroke-width="${4 / s}"/>` +
+    `<path d="M-16 -12H24a10 10 0 0 1 0 20H-16Z" fill="${sk}" ${ln}/>${groove(30, -3)}${groove(30, 3)}` +
+    `<path d="M-6 -12q4 -9 14 -7q4 2 -2 7" fill="${sk}" ${ln}/>`;
+  return `<g transform="translate(${x} ${y}) scale(${wrong ? -s : s} ${s})">${left}${right}</g>`;
+}
+/** A round close-up of a detail in the corner, joined to where it is on the character. */
+const closeUp = (inner: string, x: number, y: number, tx: number, ty: number, r = 34, id = 'cu') =>
+  `<path d="M${tx} ${ty}L${x} ${y}" stroke="#1F2A44" stroke-width="2" stroke-dasharray="3 3"/><circle cx="${tx}" cy="${ty}" r="5" fill="none" stroke="#1F2A44" stroke-width="2"/>` +
+  `<clipPath id="${id}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><circle cx="${x}" cy="${y}" r="${r + 3}" fill="#1F2A44"/><circle cx="${x}" cy="${y}" r="${r}" fill="#FFFDF7"/><g clip-path="url(#${id})">${inner}</g>`;
+const QIYAM_IN: [ArmS, ArmS] = [{ x: -6, y: 124, elbow: [-66, 160], front: true }, { x: 10, y: 130, elbow: [66, 160], front: true }];
+const prayer = (wrong: boolean): Scene => (v) => {
+  const k = wrong ? [2, 0, 4][v % 3] : [0, 1, 2, 3, 4][v % 5], bg = ['masjid', 'home', 'masjid', 'home', 'night'][v % 5];
+  const c = who(k, false, QIYAM_IN, -4, 10, .66, 'calm');
+  const cx = (c.R[0] + c.L[0]) / 2, cy = (c.R[1] + c.L[1]) / 2;
+  return svg(BG[bg] + mat(66, 152, ['#2F8F6A', '#8B3A62', '#2F5E9E'][v % 3]) + c.g +
+    closeUp(qiyamHands(158, 114, .74, k, wrong), 158, 112, cx, cy, 38, `cu${wrong ? 'w' : 'r'}${v}`));
 };
 const dua = (v: number) => {
   const k = [1, 0, 3, 4, 2][v % 5], bg = ['night', 'masjid', 'garden', 'home', 'night'][v % 5];
   const c = who(k, v % 2 === 1, DUA, 30, v % 2 ? 6 : -6, .72, 'calm');
   return svg(BG[bg] + (v % 2 ? '' : mat(100, 152)) + c.g);
 };
-const salam = (v: number) => {
-  const a = [0, 1, 2, 4, 3][v % 5], b = [4, 1, 0, 2, 3][v % 5], bg = ['garden', 'home', 'masjid', 'garden', 'home'][v % 5];
-  const p = who(a, false, [WAVE_R, null], -4, 0, .62);
-  const q = who(b, false, [HEART_R, null], 80, 0, .62);
-  return svg(BG[bg] + p.g + q.g);
+// Salam: two people of the same kind shake right hands (men with men, women with women). Facing us, the left one
+// reaches across with its right hand, the right one reaches in with its own right hand.
+const PAIRS: [number, number][] = [[0, 4], [1, 3], [2, 0], [3, 1], [4, 2]];
+const handshake = (x: number, y: number, a: number, b: number) => {
+  const [sa] = SWATCH.skin[fig(a, false).skin], [sb, sbd] = SWATCH.skin[fig(b, false).skin];
+  const ln = 'stroke="#2B1A10" stroke-opacity=".6" stroke-width="1.3" stroke-linejoin="round"';
+  // the other's hand underneath (from the right), this one's hand over it, thumb on top, fingers wrapped round
+  return `<g transform="translate(${x} ${y})"><path d="M18 -5H-2a7 7 0 0 0 0 14H18Z" fill="${sb}" ${ln}/><path d="M-6 9h-5" stroke="${sbd}" stroke-width="3" stroke-linecap="round"/>` +
+    `<path d="M-18 -9H4a7 7 0 0 1 0 14H-18Z" fill="${sa}" ${ln}/><path d="M-8 -9q2 -6 9 -4q3 2 -1 5" fill="${sa}" ${ln}/><path d="M6 -4v8M2 -4v8" stroke="#2B1A10" stroke-opacity=".3" stroke-width="1.1"/></g>`;
+};
+const salam: Scene = (v) => {
+  const [a, b] = PAIRS[v % 5], bg = ['garden', 'home', 'masjid', 'garden', 'home'][v % 5];
+  const p = who(a, false, [{ x: 74, y: 110, elbow: [10, 150], front: true }, null], -4, 0, .62);
+  const q = who(b, false, [{ x: -74, y: 110, elbow: [-10, 150], front: true }, null], 80, 0, .62);
+  const mx = (p.R[0] + q.R[0]) / 2, my = (p.R[1] + q.R[1]) / 2;
+  return svg(BG[bg] + p.g + q.g + handshake(mx, my, a, b));
 };
 
 export const ACTS: { id: string; n: number; draw: Scene }[] = [
@@ -112,8 +142,9 @@ export const ACTS: { id: string; n: number; draw: Scene }[] = [
   { id: 'drink-sit', n: 5, draw: drink(true) },
   { id: 'drink-stand', n: 3, draw: drink(false) },
   { id: 'wudu', n: 4, draw: wudu },
-  { id: 'pray', n: 4, draw: pray },
+  { id: 'pray', n: 5, draw: prayer(false) },
+  { id: 'pray-left', n: 3, draw: prayer(true) },
   { id: 'dua', n: 4, draw: dua },
-  { id: 'salam', n: 4, draw: salam },
+  { id: 'salam', n: 5, draw: salam },
 ];
 export function scene(id: string, v: number): string { return ACTS.find((a) => a.id === id)?.draw(v) ?? ''; }

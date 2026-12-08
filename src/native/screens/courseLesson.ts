@@ -210,7 +210,8 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       const side = (s: 'l' | 'r') => colN({ grow: 1, gap: 10 }, ...(s === 'l' ? r.L : r.R).map((k) => {
         const o = card.pairs[k][s === 'l' ? 0 : 1];
         const st = r.matched.has(k) ? 'ok' : r.bad?.side === s && r.bad.k === k ? 'bad' : s === 'l' && r.left === k ? 'on' : '';
-        return optNode(o, st, r.matched.has(k) || r.sheet ? undefined : taps.on(() => r.tapMatch(s, k)), th, hadith, r.asked);
+        const n = optNode(o, st, r.matched.has(k) || r.sheet ? undefined : taps.on(() => r.tapMatch(s, k)), th, hadith, r.asked);
+        return s === 'r' && r.left !== null ? { ...n, hx: true } : n; // its own feel (right / wrong)
       }));
       kids.push(row({ gap: 10, al: 's' }, side('l'), side('r')));
     }
@@ -269,7 +270,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
       : card.k === 'match' ? null
       : r.sheet ? btn(ct('c.check'), undefined, GREEN, GREEN_E) // pressed: stays green while the sheet rises over it
-      : r.canCheck ? btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E) : offBtn(ct('c.check'), th);
+      : r.canCheck ? { ...btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E), hx: true } : offBtn(ct('c.check'), th);
     const cant = card.k === 'read' && card.speak && !r.speech?.done ? btn(ct('c.speakCant'), taps.on(() => r.noSpeak()), th.card, alpha(th.text, 0.15), th.text, { bd: [2, alpha(th.text, 0.15)] }) : null;
     return colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot', ...extra }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
   };

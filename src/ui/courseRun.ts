@@ -6,6 +6,7 @@
 // again in the next lessons. The state lives here; the web (courseLesson.ts) and the phone (native/courseLessonNative.ts)
 // only draw it and call its actions.
 import { COINS, ROUNDS, UNIT_ROUNDS, addRound, roundsDone, courseMap, isTopic, hadithUnit, prefetchAfter, type CourseId, type CourseMap, type Hadith, type Unit } from '../data/courses';
+import { feel } from '../haptics';
 import { addFlawless, addLesson, claimGoal, goalClaimed } from '../data/journey';
 import { dimLamp, earnLamp, lamps } from '../data/learnLamps';
 import { loadMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
@@ -558,9 +559,10 @@ export class LessonRun {
       this.matched.add(k); sfx.pop(Math.min(this.matched.size, 4));
       this.left = null; this.bad = null;
       if (this.matched.size === c.pairs.length) { this.judge(c, this.wrongMatch === 0, null); return; }
+      feel('tap'); // (the kit leaves this tap's feel to us: hx)
       this.emit();
     } else {
-      this.wrongMatch++; haptic(30);
+      this.wrongMatch++; haptic(30); feel('reject');
       this.bad = { side, k }; this.emit();
       setTimeout(() => { if (this.bad?.k === k && this.bad.side === side) { this.bad = null; this.emit(); } }, 450);
     }
