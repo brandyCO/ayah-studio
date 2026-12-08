@@ -42,20 +42,21 @@ rule: only how it looks. Quran text, the mushaf page and reels are never restyle
 - One focus per screen: one title, one main thing, one Go button. Extra things go behind a tap.
 - A lesson shows the question at the top, the answer area in the middle and Check pinned at the bottom.
 
-## 5. Top bar (main tabs)
-- Each item is an icon with its number beside it, Nunito 900, the number in the icon's own colour
-  (the streak in its flame's colour, Light gold `#FFC800`, lanterns red `#FF4B4B`). An item at rest today
-  (streak not lit yet) is grey `#AFAFAF`. Items share the row equally and are centred.
-- Bar height, icon size and number size match Duolingo's own bar in proportion to the screen width.
-  Measured from the reference screenshots (`/mnt/project-files/design/duolingo-2026-12-08/`, 8 Dec;
-  the real app's screen is 276 px wide there), as a share of a 390 dp wide screen: each icon's drawn
-  shape about 23 dp tall (6 %; the flame 19 × 23 dp, the Light star 22 × 23, the lantern 13 × 22),
-  the numbers' cap height 3.1 % (12 dp: Nunito 900 at 17 sp), 8 dp from icon to number, the row 56 dp
-  high below the status bar (Duolingo's measures 53–56 dp), a 2 dp line under it in the theme's line
-  colour. No glow behind any icon. At rest the flame is drawn in the number's grey (`#AFAFAF`; dark
-  mode `#7A8380`). The lit streak's number takes its flame's colour, which follows the Theme colours
-  (orange when the flame is orange). Light's number is `#FFC800` in dark mode and `#E5B400` in light
-  mode (readable on the light background). `src/native/screens/mainTop.ts` holds these numbers.
+## 5. Top bar (main tabs, Read, surah list)
+- One stat row everywhere (`statItems()` in `src/native/screens/mainTop.ts`): the main tabs' bar, the Read bar
+  and the surah list all use it, so sizes and icons never differ. Each item is an icon with its number beside
+  it, Nunito 800, the number in the icon's own colour (the streak in its flame's colour, Light gold `#FFC800`,
+  lanterns red `#FF4B4B`). On the Read bar's coloured band the numbers are white. An item at rest today
+  (streak not lit yet) is grey `#AFAFAF` (dark mode `#7A8380`), its flame drawn in that grey.
+- Sizes are Duolingo's own, as a share of the screen's width, measured on a real Duolingo screen at the same
+  width (8 Dec, after Marwan's phone shots showed ours larger): each icon's drawn shape 4.8 % of the width
+  tall (18 dp on a 360 dp phone: the flame drawn in a 22 dp box, the Light star 19, the lantern 12 × 19),
+  the number's cap height 2.9 % (Nunito 800 at 15 sp), 6 dp from icon to number. Each item keeps its own
+  width and the items are spread with equal gaps (never equal slots: a long number like 3,466 must never
+  touch the next icon). News and the bell are plain 22 dp icons in 44 dp touch boxes. The row is 56 dp
+  high below the status bar with a 2 dp line under it in the theme's line colour. No glow behind any icon.
+- The lit streak's number takes its flame's body colour (the Theme colours' middle stop), so it never
+  matches Light's gold. Light's number is `#FFC800` in dark mode and `#E5B400` in light mode.
 
 ## 6. Lessons
 - Exercises are mixed in every lesson: never two of the same kind in a row when another kind fits.
