@@ -145,6 +145,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   // the bar, and on a question the character with it, stay put while the card scrolls (Duolingo's)
   const card0 = r.out ? null : r.card;
   const coach = await coachArt(!!r.sheet?.ok);
+  void coachArt(true); // the cheer pose drawn ahead, so CHECK swaps to it with no blank (QA run 79)
   const head: N[] = [];
   if (card0 && card0.k !== 'read') {
     if (card0.hard) head.push(row({ fit: true, self: 's', r: 99, bg: '#ffce82ff', p: [4, 10, 4, 10], k: 'hard' }, tx(`${ct('c.hard')} · +${HARD_LIGHT} ✦`, 13, '#ffffffff', { wt: 900 })));
