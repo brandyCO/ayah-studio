@@ -212,7 +212,7 @@ export function newProject(surah: number, from: number, to: number, reciterId: n
     titlePos: 'top',
     titleSize: 'm',
     surahName: true,
-    scenes: ['mist'],
+    scenes: ['charcoal'], // plain start (owner 2026-12-08): the user adds media and effects
     clips: [],
     sceneMode: 'single',
     sceneLengths: [],
@@ -220,8 +220,8 @@ export function newProject(surah: number, from: number, to: number, reciterId: n
     gaps: {},
     trims: {},
     holds: {},
-    transition: 'crossfade',
-    textEffect: 'rise',
+    transition: 'cut',
+    textEffect: 'still',
     colors: { ar: '#ffffff', en: '#f1ece2', title: '#f3e3bc', hl: '#f2c46b' },
     grade: 'none',
     scrim: 'normal',
@@ -239,7 +239,7 @@ export function newProject(surah: number, from: number, to: number, reciterId: n
     vignette: false,
     touches: [],
     tightStart: true,
-    cinema: true,
+    cinema: false,
   };
 }
 

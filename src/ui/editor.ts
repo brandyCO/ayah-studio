@@ -125,19 +125,23 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   } catch { /* private window */ }
   const tplReciter = template && RECITERS.find((r) => r.id === template!.reciter && covers(r, n));
   const project = newProject(n, from, to, tplReciter ? tplReciter.id : reciterFor(reelReciter(DEFAULT_RECITER), n).id);
-  applyLook(project, reelLook(), isBackground);
+  // Plain start (owner 2026-12-08): a new reel carries no effect the user did not pick. The last
+  // reel's look comes back only for "Make another like this" (reelKeepLook) or from a draft.
+  let keepLookPeek = false;
+  try { keepLookPeek = sessionStorage.getItem('reelKeepLook') === '1'; } catch { /* private window */ }
+  if (keepLookPeek) applyLook(project, reelLook(), isBackground);
   if (draft) restoreProject(project, draft.project, isBackground, (id) => RECITERS.some((r) => r.id === id && covers(r, n)));
   else try {
     project.mark = savedMark(); // the user's own watermark, as set up last time
     project.tightStart = localStorage.getItem('tightStart') !== '0';
-    project.cinema = localStorage.getItem('cinema') !== '0';
+    project.cinema = keepLookPeek && localStorage.getItem('cinema') === '1';
     project.tajweed = localStorage.getItem('tajweed') === '1';
     const fm = localStorage.getItem('format');
     if (isFormat(fm) && fm !== '9:16') project.format = fm;
     const az = Number(localStorage.getItem('arSize'));
     if (az) project.arSize = clampArSize(az);
     const sm = Number(localStorage.getItem('slowmo'));
-    project.slowmo = (SLOWMO as readonly number[]).includes(sm) ? sm : 1;
+    project.slowmo = keepLookPeek && (SLOWMO as readonly number[]).includes(sm) ? sm : 1;
   } catch { /* private window: on */ }
   // Autosave: a reel becomes a draft at its first edit and is saved after every edit.
   const draftKey = draft?.id ?? draftId ?? newDraftId();
@@ -1845,11 +1849,8 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       if (!readPref('studioSeen')) {
         savePref('studioSeen', '1');
         firstReel = true;
-        applyVibe(project, recommendVibe(null, new Date().getHours()).vibe);
-        fitClips();
       }
-      // The user's own uploads stay; everything else gets a new nature clip.
-      starterWanted = !project.scenes.some((id) => id.startsWith('u:'));
+      // Plain start (owner 2026-12-08): no vibe and no downloaded clip by itself; the user adds media.
     }
   }
   if (starterWanted) {
