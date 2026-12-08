@@ -1,4 +1,4 @@
-# Ayamo style rules (Duolingo level)
+# Monaya style rules (Duolingo level)
 
 Marwan approved these on 8 Dec 2026, after comparing our screens with Duolingo's
 (`/mnt/project-files/design/duolingo-2026-12-08/`). They apply to every native screen, sheet, lesson

@@ -22,7 +22,7 @@ export interface TouchOptions {
   hint: (what: 'bg-zoom') => void; // the background fills the frame: zoom in before it can move
   /** The user's own mark dragged: centre across the safe width (0–1) and top or bottom strip. */
   markMove: (x: number, top: boolean, live: boolean) => void;
-  /** The small Ayamo mark dragged along its line: centre across the safe width (0–1). */
+  /** The small Monaya mark dragged along its line: centre across the safe width (0–1). */
   wmMove: (x: number, live: boolean) => void;
 }
 

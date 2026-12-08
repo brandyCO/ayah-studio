@@ -24,7 +24,7 @@ import java.util.Map;
  * (src/native/openingPack.ts: rig, pictures at the opening's size, the greeting as numbers, the wordmark), kept in
  * files/opening/pack.json; from the next start it is read and decoded off the main thread while the system splash
  * shows, then played here (bench/launch.ts's choreography): he pops up out of his place and settles, gives the salam,
- * looks up happy and holds, breathing and blinking, while "ayamo" rises in under him, until the app is ready.
+ * looks up happy and holds, breathing and blinking, while "monaya" rises in under him, until the app is ready.
  */
 final class StageOpening {
     static final int VERSION = 1;
@@ -144,7 +144,7 @@ final class StageOpening {
             view.kick();
         }, Math.round(GREET_AT * 1000));
 
-        // "ayamo" rises in under him.
+        // "monaya" rises in under him.
         if (word != null && word.bm != null) {
             ImageView w = new ImageView(c);
             w.setImageBitmap(word.bm);

@@ -227,7 +227,7 @@ public class PlaybackService extends Service {
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, c.title)
             .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, c.text)
             .putString(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, c.text)
-            .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, c.album.isEmpty() ? "Ayamo" : c.album);
+            .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, c.album.isEmpty() ? "Monaya" : c.album);
         if (c.dur > 0) m.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, c.dur);
         // The card's picture (ALBUM_ART is what the shade's player reads first, ART the older lock screens).
         if (art != null) {

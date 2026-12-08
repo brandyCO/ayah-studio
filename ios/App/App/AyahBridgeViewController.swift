@@ -2,7 +2,7 @@ import UIKit
 import ImageIO
 import Capacitor
 
-/// The app's web view (Capacitor), with Ayamo's own small iPhone plugins registered — the counterparts of the
+/// The app's web view (Capacitor), with Monaya's own small iPhone plugins registered — the counterparts of the
 /// Android Java plugins with the same names, so the web code calls them the same way (src/native.ts, src/ui/theme.ts,
 /// src/ui/follow.ts). Plugins the iPhone has no counterpart for (the streak / tasbih / prayer widgets, the Play font pack, the Android
 /// media service) are simply not registered: `Capacitor.isPluginAvailable()` is false and the app hides or skips them.
