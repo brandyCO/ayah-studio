@@ -372,11 +372,15 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
       return new Set(pieces).size === n ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: x.play ? [box('cc-listen', play(x.play))] : undefined, pieces, ar: true } : null;
     },
     () => (x.t !== x.a ? bankCard(key, i, x.t, others.map((o) => o.t), [box('cc-quote', ar(x.a, 'mid', !!d.q))], rnd, x.f ? 'ltr' : undefined) : null),
+    // its meaning, in the learner's language (wrong words from this unit's adhkar only)
+    () => { const g = x.t !== x.a ? gapOf(x.t, others.map((o) => o.t), rnd) : null; return g ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', { t: 'tr', s: g.body })], opts: g.c.opts.map((label) => ({ label })), right: g.c.right, why: x.t } : null; },
+    () => { const n = x.t !== x.a ? nextOf(x.t, others.map((o) => o.t), rnd) : null; return n ? { k: 'choice', key, item: i, prompt: ct('c.qNext'), body: [box('cc-quote', { t: 'tr', s: n.body })], opts: n.c.opts.map((label) => ({ label })), right: n.c.right, why: x.t } : null; },
+    () => (x.t !== x.a ? oddOf(key, i, x.t, rnd) : null),
   ];
-  const order = round === 0 ? [1, 3] : round === 1 ? [0, 8, 2, 4, 3] : round === 2 ? [5, 8, 2, 4, 6] : [7, 6, 8, 0, 3];
+  const order = round === 0 ? [1, 3, 9] : round === 1 ? [0, 8, 9, 2, 4, 3] : round === 2 ? [5, 10, 8, 2, 11, 4, 6] : [7, 6, 11, 8, 10, 0, 3];
   for (const m of order) {
     const c = makers[m]();
-    if (c) { out.push(c); if (out.length >= (round === 0 ? 3 : 2)) break; }
+    if (c) { out.push(c); if (out.length >= (round === 0 ? 4 : 3)) break; }
   }
   return out;
 }
