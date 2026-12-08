@@ -3,7 +3,7 @@
 //
 // Text goes over as it is: Quran and hadith text unchanged (split only where the page splits it, at spaces), never cut
 // (no `ln` on it), the Quran in KFGQPC Uthmanic Hafs (`f: 'q'`). Rule 7: nothing on the Arabic shakes.
-import { Ui, gap, grow, row, colN, txt, uiFont, uiOn, artN, type N, type Surface } from './nativeUi';
+import { Ui, gap, grow, row, colN, txt, uiFont, uiOn, artN, placeFields, type FieldSpec, type N, type Surface } from './nativeUi';
 import { dpr } from './stage';
 import { dir } from '../i18n';
 import { alpha, type Look } from './screens/base';
@@ -29,6 +29,8 @@ export { alpha, mix, look, type Look } from './screens/base';
 export class Taps {
   private n = 0;
   readonly fns = new Map<string, () => void>();
+  /** A text field's edits (`fields` of the tree). */
+  field?: (fid: string, value: string, submit: boolean) => void;
   on(fn: () => void): string { const id = `t${this.n++}`; this.fns.set(id, fn); return id; }
 }
 let current: Taps | null = null;
@@ -41,6 +43,7 @@ function listen() {
     current.fns.get(String(e.tap ?? e.i ?? e.a))?.();
   };
   void plug().addListener('tap', f).catch(() => { listening = false; });
+  void plug().addListener('field', (e) => { if (e.sid === SID) current?.field?.(e.fid, e.value, e.submit); }).catch(() => {});
 }
 
 // ---------- showing ----------
@@ -48,7 +51,8 @@ function listen() {
 let shown = false, wanted = 0, owner: object | null = null;
 let fonts: Promise<void> | null = null;
 export type { N };
-export interface Tree { top?: N; body: N; dock?: N; bg: string; sky?: [number, string][]; at?: number }
+export interface Tree { top?: N; body: N; dock?: N; bg: string; sky?: [number, string][]; at?: number; /** real text fields over the nodes with these ids */ fields?: (FieldSpec & { id: string; pad?: number })[] }
+let hadFields = false;
 
 /** The course surface with this tree (a first show, or an update keeping its scroll; `slide` for a lesson's next card). */
 export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?: boolean; by?: object } = {}): Promise<Record<string, [number, number, number, number]> | null> {
@@ -68,6 +72,7 @@ export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?:
     const first = !shown;
     const r = shown && !o.fresh ? await plug().update({ ...s, slide: o.slide }) : await plug().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
     shown = true;
+    if (t.fields?.length || hadFields) { placeFields(SID, r.laid ?? {}, t.fields ?? []); hadFields = !!t.fields?.length; }
     // A lesson rises in like the web's full-screen lesson (.screen sheet-up: 24 px and a fade, .26 s).
     if (first && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       await plug().move({ sid: SID, y: 24, op: 0, ms: 0 }).catch(() => {});
@@ -83,6 +88,7 @@ export function goneTree(by?: object) {
   wanted++;
   if (!shown) return;
   shown = false; current = null;
+  if (hadFields) { placeFields(SID, {}, []); hadFields = false; }
   toastHook(false);
   void plug().gone({ sid: SID }).catch(() => {});
 }
