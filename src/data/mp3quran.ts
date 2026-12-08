@@ -10,6 +10,7 @@ import type { SeekTable } from './mp3';
 import { alignedWords } from './alignedWords';
 import { covers, type Reciter } from './reciters';
 import { keptBlob } from './keptAudio';
+import { timedFetch } from '../net';
 
 interface Checked {
   folder: string;
@@ -23,7 +24,7 @@ const files = new Map<number | string, Promise<Checked>>();
 
 function checked(read: number | string): Promise<Checked> {
   if (!files.has(read)) {
-    const p = fetch(`./data/mp3quran/${read}.json`).then((r) => {
+    const p = timedFetch(`./data/mp3quran/${read}.json`, {}, 20000, true).then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       return r.json() as Promise<Checked>;
     });
@@ -38,7 +39,7 @@ const sizes = new Map<string, Promise<number | null>>();
  *  mp3quran redirects it to another reciter's folder, as it does for surahs a reciter lacks). */
 function sizeOf(url: string): Promise<number | null> {
   if (!sizes.has(url)) {
-    sizes.set(url, keptBlob(url).then((k) => k ? k.size : fetch(url, { method: 'HEAD' }).then((r) => {
+    sizes.set(url, keptBlob(url).then((k) => k ? k.size : timedFetch(url, { method: 'HEAD' }, 8000).then((r) => {
       // (archive.org always sends a download on to the server that holds it: the same file)
       if (!url.includes('archive.org/') && r.url && r.url.slice(0, r.url.lastIndexOf('/')) !== url.slice(0, url.lastIndexOf('/'))) return -1;
       const n = Number(r.headers.get('Content-Length'));

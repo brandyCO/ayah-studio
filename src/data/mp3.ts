@@ -11,6 +11,7 @@
 // measured offline from the file itself), which makes a VBR file exact too.
 import { cachedBytes } from './audioCache';
 import { keptBlob } from './keptAudio';
+import { patientFetch, timedFetch } from '../net';
 
 interface Frame {
   len: number;
@@ -76,15 +77,15 @@ const range = (url: string, a: number, b: number, signal?: AbortSignal) => cache
 
 /** Fetch bytes a..b (inclusive). Reads only what is needed if the server ignores Range. */
 async function fetchRange(url: string, a: number, b: number, signal?: AbortSignal): Promise<Uint8Array> {
-  const res = await fetch(url, { headers: { Range: `bytes=${a}-${b}` }, signal });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  if (res.status === 206) return new Uint8Array(await res.arrayBuffer());
+  const f = await patientFetch(url, { headers: { Range: `bytes=${a}-${b}` }, signal });
+  const res = f.res;
+  if (!res.ok) { f.done(); throw new Error(`HTTP ${res.status}`); }
+  if (res.status === 206) return f.bytes();
   // 200: the whole file is coming; keep bytes a..b and stop reading.
   const out = new Uint8Array(b - a + 1);
-  const reader = res.body!.getReader();
   let at = 0, got = 0;
   while (got < out.length) {
-    const { done, value } = await reader.read();
+    const { done, value } = await f.read();
     if (done) break;
     const lo = Math.max(a - at, 0), hi = Math.min(value.length, b + 1 - at);
     if (hi > lo) {
@@ -93,7 +94,7 @@ async function fetchRange(url: string, a: number, b: number, signal?: AbortSigna
     }
     at += value.length;
   }
-  void reader.cancel().catch(() => {});
+  f.done();
   return out.subarray(0, got);
 }
 
@@ -235,7 +236,8 @@ async function decodeSeek(url: string, info: Mp3Info, seek: SeekTable, t0: numbe
 async function probeSize(url: string): Promise<number> {
   const kept = await keptBlob(url);
   if (kept) return kept.size;
-  const res = await fetch(url, { headers: { Range: 'bytes=0-0' } });
+  const res = await timedFetch(url, { headers: { Range: 'bytes=0-0' } }, 15000);
+  void res.body?.cancel().catch(() => {});
   const n = Number(res.headers.get('Content-Range')?.split('/')[1]);
   if (!n) throw new Error('Unknown file size');
   return n;

@@ -2351,8 +2351,12 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   }
 
   let audioReq = 0;
+  let retried = false, audioFailed = false;
+  const retryAudio = () => { if (audioFailed && alive) { audioFailed = false; retried = false; void loadAudio(); } };
+  window.addEventListener('online', retryAudio);
   async function loadAudio() {
     const req = ++audioReq;
+    audioFailed = false;
     pause();
     const r = reciterById(project.reciterId);
     // Drop the previous reel so its audio can never go out under this reciter's credit.
@@ -2395,10 +2399,14 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
         changed();
         return loadAudio();
       }
+      // A stalled connection often answers a fresh request at once (owner report 2026-12-08: leaving and reopening
+      // the Studio loaded it): try once more by itself, then again whenever the phone comes back online.
+      if (!retried) { retried = true; return loadAudio(); }
       setStatus(navigator.onLine
         ? ui('ed.audioFailed', { msg: errMsg(e) })
         // Reels opened before keep their recitation on the device; this one was not downloaded yet.
         : ui('ed.offlineAudio'));
+      audioFailed = true;
     }
   }
 
@@ -2428,12 +2436,12 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     dirty = true;
   }
 
-  // Fonts must be ready before text is measured for layout.
-  await Promise.all([
+  // Fonts must be ready before text is measured for layout (never waited on for long: the recitation must not wait).
+  await Promise.race([new Promise((ok) => setTimeout(ok, 4000)), Promise.all([
     document.fonts.load('80px "UthmanicHafs"', arabic[0]),
     document.fonts.load('54px "AmiriQuran"', s.ar),
     document.fonts.load('40px Nunito', 'Aa'),
-  ]).catch(() => {});
+  ])]).catch(() => {});
   void loadAudio();
   void loadScenes();
   overlaysChanged();
@@ -2924,6 +2932,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     for (const u of coverUrls) URL.revokeObjectURL(u);
     if (saveTimer) void saveNow(); // an edit not yet saved
     alive = false;
+    window.removeEventListener('online', retryAudio);
     document.removeEventListener('keydown', onKey);
     cancelAnimationFrame(raf);
     ro.disconnect();
