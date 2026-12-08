@@ -423,8 +423,16 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
     () => { const g = x.t !== x.a ? gapOf(x.t, others.map((o) => o.t), rnd) : null; return g ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', { t: 'tr', s: g.body })], opts: g.c.opts.map((label) => ({ label })), right: g.c.right, why: x.t } : null; },
     () => { const n = x.t !== x.a ? nextOf(x.t, others.map((o) => o.t), rnd) : null; return n ? { k: 'choice', key, item: i, prompt: ct('c.qNext'), body: [box('cc-quote', { t: 'tr', s: n.body })], opts: n.c.opts.map((label) => ({ label })), right: n.c.right, why: x.t } : null; },
     () => (x.t !== x.a ? oddOf(key, i, x.t, rnd) : null),
+    () => { // 12: type the missing word of its meaning
+      const g = x.t !== x.a ? gapOf(x.t, others.map((o) => o.t), rnd) : null;
+      return g ? { k: 'type', key, item: i, prompt: ct('c.qTypeGap'), body: [box('cc-quote', { t: 'tr', s: g.body })], answers: [g.c.opts[g.c.right]], ar: false } : null;
+    },
+    () => { // 13: match each dhikr of the unit to its count
+      const pick = shuffle([x, ...others].filter((y) => y.d?.c && (y.ti || '').split(/\s+/).length <= 8), rnd).slice(0, 4), cs = pick.map((y) => y.d!.c);
+      return pick.length >= 3 && new Set(cs).size === pick.length ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: pick.map((y) => [{ label: y.ti! }, { label: `×${y.d!.c}` }] as [Opt, Opt]) } : null;
+    },
   ];
-  const order = round === 0 ? [1, 3, 9] : round === 1 ? [0, 8, 9, 2, 4, 3] : round === 2 ? [5, 10, 8, 2, 11, 4, 6] : [7, 6, 11, 8, 10, 0, 3];
+  const order = round === 0 ? [1, 3, 9] : round === 1 ? [0, 8, 13, 9, 2, 4, 3] : round === 2 ? [5, 12, 10, 8, 13, 2, 11, 4, 6] : [7, 12, 6, 13, 11, 8, 10, 0, 3];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.length >= (round === 0 ? 4 : 3)) break; }
@@ -586,6 +594,48 @@ const PIC_ASK: Record<number, { ask: Parameters<typeof ct>[0]; act: string; miss
   66527: { ask: 'c.pRoad', act: 'road' }, 4568: { ask: 'c.pRoad', act: 'road' },
   6103: { ask: 'c.pSick', act: 'sick' }, 3706: { ask: 'c.pSick', act: 'sick' }, 6009: { ask: 'c.pSick', act: 'sick' },
   5542: { ask: 'c.pSick', act: 'sick' }, 6270: { ask: 'c.pSick', act: 'sick' },
+  3507: { ask: 'c.pEat', act: 'eat-right', miss: 'eat-left' },
+  4298: { ask: 'c.pEat', act: 'eat-right', miss: 'eat-left' },
+  58121: { ask: 'c.pEat', act: 'eat-right', miss: 'eat-left' },
+  58119: { ask: 'c.pEat', act: 'eat-right', miss: 'eat-left' },
+  3552: { ask: 'c.pSalam', act: 'salam' },
+  3585: { ask: 'c.pSalam', act: 'salam' },
+  4243: { ask: 'c.pSalam', act: 'salam' },
+  5352: { ask: 'c.pSalam', act: 'salam' },
+  5659: { ask: 'c.pSalam', act: 'salam' },
+  5384: { ask: 'c.pSalam', act: 'salam' },
+  5343: { ask: 'c.pSalam', act: 'salam' },
+  3463: { ask: 'c.pSalam', act: 'salam' },
+  3317: { ask: 'c.pCover', act: 'cover' },
+  5280: { ask: 'c.pCover', act: 'cover' },
+  10884: { ask: 'c.pCover', act: 'cover' },
+  4252: { ask: 'c.pGive', act: 'charity' },
+  5512: { ask: 'c.pGive', act: 'charity' },
+  5823: { ask: 'c.pGive', act: 'charity' },
+  5813: { ask: 'c.pGive', act: 'charity' },
+  10011: { ask: 'c.pGive', act: 'charity' },
+  6271: { ask: 'c.pFeed', act: 'feed' },
+  5520: { ask: 'c.pFeed', act: 'feed' },
+  3042: { ask: 'c.pFeed', act: 'feed' },
+  5336: { ask: 'c.pNeighbour', act: 'neighbour' },
+  4250: { ask: 'c.pNeighbour', act: 'neighbour' },
+  4965: { ask: 'c.pNeighbour', act: 'neighbour' },
+  3260: { ask: 'c.pParents', act: 'parents' },
+  3365: { ask: 'c.pParents', act: 'parents' },
+  3718: { ask: 'c.pParents', act: 'parents' },
+  10100: { ask: 'c.pAnimal', act: 'animal' },
+  58193: { ask: 'c.pAnimal', act: 'animal' },
+  8842: { ask: 'c.pAnimal', act: 'animal' },
+  5935: { ask: 'c.pAnimal', act: 'animal' },
+  6326: { ask: 'c.pAnimal', act: 'animal' },
+  10851: { ask: 'c.pQuran', act: 'quran' },
+  5383: { ask: 'c.pQuran', act: 'quran' },
+  6258: { ask: 'c.pQuran', act: 'quran' },
+  10113: { ask: 'c.pQuran', act: 'quran' },
+  65055: { ask: 'c.pQuran', act: 'quran' },
+  6276: { ask: 'c.pQuran', act: 'quran' },
+  5357: { ask: 'c.pShoes', act: 'shoes-right', miss: 'shoes-left' },
+  3018: { ask: 'c.pShoes', act: 'shoes-right', miss: 'shoes-left' },
 };
 function picCard(x: { id: number }, key: string, item: number, rnd: () => number): Card | null {
   const p = PIC_ASK[x.id];
@@ -697,9 +747,25 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
     },
     () => chatCard(x, key, i, round, rnd), // 16: complete the chat (its own words only)
     () => picCard(x, key, i, rnd), // 17: choose the picture
+    () => { // 18: match the halves of its own sentences (the hadith's words and its explanation's, never another's)
+      const fit = (q: string) => { const n = q.split(/\s+/).length; return n >= 6 && n <= 22; };
+      const ss = shuffle([...new Set([...sentences(x.t), ...ex])].filter(fit), rnd).slice(0, 4);
+      const pairs = ss.map((q) => { const w = q.split(/\s+/), m = Math.ceil(w.length / 2); return [{ label: w.slice(0, m).join(' ') }, { label: w.slice(m).join(' ') }] as [Opt, Opt]; });
+      return pairs.length >= 3 && new Set(pairs.flatMap((p) => [p[0].label, p[1].label])).size === pairs.length * 2 ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs } : null;
+    },
+    () => { // 19: true or false: one of its own lessons, or another hadith's
+      const hs = x.h ?? [], mine = hs[Math.floor(rnd() * hs.length)], not = foreign.filter((f) => !hs.includes(f));
+      if (!mine) return null;
+      const real = !not.length || rnd() < 0.5, l = real ? mine : not[Math.floor(rnd() * not.length)];
+      return { k: 'choice', key, item: i, prompt: ct('c.qTFLesson'), body: [...short, box('cc-quote', { t: 'tr', s: l })], opts: [{ label: ct('c.true') }, { label: ct('c.false') }], right: real ? 0 : 1, why: real ? '' : mine };
+    },
+    () => { // 20: type the missing word of one of its sentences
+      const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, g = pool.length ? gapOf(ss[k], pool, rnd) : null;
+      return g ? { k: 'type', key, item: i, prompt: ct('c.qTypeGap'), body: [box('cc-quote', { t: 'tr', s: g.body })], answers: [g.c.opts[g.c.right]], ar: false } : null;
+    },
   ];
   // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
-  const order = round <= 1 ? [17, 0, 16, 1, 11, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 17, 16, 5, 9, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 16, 17, 13, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
+  const order = round <= 1 ? [17, 0, 16, 19, 1, 11, 18, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 17, 16, 18, 20, 5, 9, 19, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 20, 16, 17, 18, 13, 19, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.filter((y) => y.k !== 'read' && !y.inl).length >= 4) break; }
@@ -783,8 +849,12 @@ export function ayahCards(items: Ayah[], i: number, round: number, rnd: () => nu
       const p = cand[Math.floor(rnd() * cand.length)];
       return p ? { k: 'type', key, item: i, prompt: ct('c.qTypeMeaning'), body: [box('cc-quote', ar(p.w, 'big', true))], answers: [p.g], ar: false } : null;
     },
+    () => { // 13: true or false: this ayah's own translation, or another ayah's of the unit
+      const o = others.filter((y) => y.tr !== x.tr), real = !o.length || rnd() < 0.5, tr = real ? x.tr : o[Math.floor(rnd() * o.length)].tr;
+      return { k: 'choice', key, item: i, prompt: ct('c.qTF'), body: [quote(), box('cc-quote', { t: 'tr', s: tr })], opts: [{ label: ct('c.true') }, { label: ct('c.false') }], right: real ? 0 : 1, why: real ? '' : x.tr };
+    },
   ];
-  const order = round <= 1 ? [0, 10, 2, 1, 9, 5, 8, 3] : round === 2 ? [11, 3, 9, 4, 8, 10, 7, 5, 0] : [12, 6, 11, 9, 4, 3, 7, 1, 2];
+  const order = round <= 1 ? [0, 10, 13, 2, 1, 9, 5, 8, 3] : round === 2 ? [11, 3, 13, 9, 4, 8, 10, 7, 5, 0] : [12, 6, 11, 13, 9, 4, 3, 7, 1, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.length >= (round === 0 ? 5 : 4)) break; }
@@ -832,8 +902,17 @@ export function wordCards(items: Word[], i: number, round: number, rnd: () => nu
       const url = wordAudio(x.ayah.s, x.ayah.a, x.at), c = choice(x.gloss, others.map((o) => o.gloss), rnd);
       return c ? { k: 'choice', key, item: i, prompt: ct('c.qHearMeans'), body: [box('cc-listen', play(() => playUrl(url)))], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
     },
+    () => { // 7: hear the word alone, pick it (the Arabic words of the unit as options)
+      if (ODD_WORDS.has(`${x.ayah.s}:${x.ayah.a}`)) return null;
+      const url = wordAudio(x.ayah.s, x.ayah.a, x.at), c = choice(x.w, others.map((o) => o.w), rnd);
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qListen'), body: [box('cc-listen', play(() => playUrl(url)))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
+    },
+    () => { // 8: true or false: the word and its meaning, or another word's meaning
+      const real = !others.length || rnd() < 0.5, g = real ? x.gloss : others[Math.floor(rnd() * others.length)].gloss;
+      return { k: 'choice', key, item: i, prompt: ct('c.qTF'), body: [box('cc-word', ar(x.w, 'big', true), { t: 'gloss', s: g })], opts: [{ label: ct('c.true') }, { label: ct('c.false') }], right: real ? 0 : 1, why: real ? '' : x.gloss };
+    },
   ];
-  const order = round <= 1 ? [0, 1, 6, 3, 2] : round === 2 ? [2, 6, 3, 5, 1, 0] : [4, 1, 6, 3, 2, 5, 0];
+  const order = round <= 1 ? [0, 7, 1, 6, 8, 3, 2] : round === 2 ? [2, 6, 8, 3, 7, 5, 1, 0] : [4, 1, 6, 8, 3, 7, 2, 5, 0];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.length >= (round === 0 ? 4 : 3)) break; }

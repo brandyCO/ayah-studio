@@ -738,7 +738,11 @@ async function streakAfter() {
 /** The Arabic a speaking card asks for: a short dhikr, hadith, ayah or word (≤ 10 words, never cut). */
 function speakText(it: Items, i: number): { s: string; q: boolean } | null {
   const fit = (s: string) => (s && s.split(' ').length <= 10 ? s : '');
-  if (it.kind === 'hadith') { const x = it.items[i]; const s = fit(x?.a ?? ''); return s ? { s, q: false } : null; }
+  if (it.kind === 'hadith') {
+    // the whole hadith when short, else one of its own phrases (cut only at its punctuation), 3 to 10 words
+    const a = (it.items[i]?.a ?? '').trim(), part = a.split(/[،؛.:!؟?«»"]+/).map((q) => q.trim()).find((q) => { const n = q.split(' ').length; return n >= 3 && n <= 10; });
+    const s = fit(a) || part || ''; return s ? { s, q: false } : null;
+  }
   if (it.kind === 'ayah') { const x = it.items[i]; const s = x ? fit(ayahWords(x.words).join(' ')) : ''; return s ? { s, q: true } : null; }
   if (it.kind === 'word') { const x = it.items[i]; return x?.w ? { s: x.w, q: true } : null; }
   if (it.kind === 'letter') { const x = it.items[i]; const w = x?.starts?.[0]; return w ? { s: w, q: true } : null; } // pronounce the letter: say a word that starts with it
