@@ -10,16 +10,10 @@ import * as rp from './rivalParts';
 import * as rd from '../../data/rankDay';
 import { myFigureCode } from '../../ui/actor';
 import { haptic } from '../../ui/dom';
-import { t, errMsg, locale } from '../../i18n';
+import { t, errMsg } from '../../i18n';
 import type { DuelState } from '../../together/ranks';
 
 const num = (n: number) => n.toLocaleString();
-/** "3 days", "4 hours", "12 minutes" in the interface language: one unit, rounded down (minutes up). */
-function rough(ms: number): string {
-  const m = Math.max(1, Math.ceil(ms / 60_000));
-  const [n, unit] = m >= 1440 ? [Math.floor(m / 1440), 'day'] : m >= 60 ? [Math.floor(m / 60), 'hour'] : [m, 'minute'];
-  try { return new Intl.NumberFormat(locale(), { style: 'unit', unit, unitDisplay: 'long' }).format(n); } catch { return `${n} ${unit}`; }
-}
 const { SKY, INK, SOFT, GOLD, CORAL } = rp;
 
 export function openDuelNative(onChange?: () => void) {
@@ -78,11 +72,11 @@ export function openDuelNative(onChange?: () => void) {
           const r = gl.resetsAt();
           const me0 = rp.myFace();
           const [pK, myAv, thAv, chK0, chK1] = await Promise.all([rp.ptsGoldK(), me0 ? rp.avK(me0, 26) : Promise.resolve(''), rp.avK({ ...d.rival }, 26),
-            drawn('du-qchest:0', () => ch.chestArt(ch.chestTier(30)), 34, 34),
-            drawn('du-qchest:1', () => { const e = ch.chestArt(ch.chestTier(30)); e.style.setProperty('--ck-open', '1'); return e; }, 34, 34)]);
+            // the chest whole (its frame sizes the layers; the bare art drew nothing), without its square aura or its Light label (the quest gives XP)
+            ...(['locked', 'open'] as const).map((st) => drawn(`du-qchest:${st}`, () => { const e = ch.chest(30, st, ''); e.querySelectorAll('.ck-aura, .ck-amt').forEach((a) => a.remove()); return e; }, 56, 56))]);
           // Today's counts: the server's for both sides; this phone's own until a server that sends them is live.
           const loc = rd.islamicTotals(rd.rankDay(), rd.dayTotals) as Record<string, number>;
-          const DL = { ..._L, muted: SOFT };
+          const DL = { ..._L, muted: SOFT, dark: true };
           const qRows = await Promise.all((st.quests ?? []).map(async (q, i) => {
             const mine0 = q.n ?? Math.floor(loc[q.kind] ?? 0), mine = q.done ? Math.max(mine0, q.target) : mine0;
             const theirs = d.rival.private ? null : q.t ?? null;
@@ -91,8 +85,7 @@ export function openDuelNative(onChange?: () => void) {
             // bar keeps the same length.
             const side = (av: string, v: number, c: string, end: N | null) => row({ gap: 8, al: 'c' },
               av ? avImg(av, 26) : colN({ w: 26, h: 26, r: 13, bg: '#33ffffff' }),
-              colN({ grow: 1 }, qp.qBar(DL, v / q.target, c, '#26ffffff', `${num(Math.min(v, q.target))} / ${num(q.target)}`)),
-              colN({ w: 34, h: 34, al: 'c', jc: 'c' }, end));
+              colN({ grow: 1 }, qp.barEnd(qp.qBar(DL, v / q.target, c, '#26ffffff', `${num(Math.min(v, q.target))} / ${num(q.target)}`), end, 36)));
             const say = theirs == null ? null : mine > theirs ? tx(ci.clt('cl.ahead', { n: num(mine - theirs) }), 13, GOLD, { wt: 900 })
               : mine < theirs ? tx(ci.clt('cl.behind', { name: who, n: num(theirs - mine) }), 13, CORAL, { wt: 900 })
               : tx(ci.clt('cl.even'), 13, INK, { wt: 900 });
@@ -103,7 +96,7 @@ export function openDuelNative(onChange?: () => void) {
               // the points it gives: the gold mark and a bold number straight on the card, no pill
               row({ gap: 8, al: 'c' }, tx(cm.questText(q), 15, INK, { wt: 800, grow: 1 }),
                 row({ gap: 4, al: 'c', fit: true }, img(pK, 20, 20), tx('+30', 16, GOLD, { wt: 900 }))),
-              side(myAv, mine, GOLD, img(q.done ? chK1 : chK0, 34, 34)), theirs != null ? side(thAv, theirs, CORAL, null) : null, say));
+              side(myAv, mine, GOLD, img(q.done ? chK1 : chK0, 36, 36)), theirs != null ? side(thAv, theirs, CORAL, null) : null, say));
           }));
           kids.unshift(
             row({ gap: 10, jc: 'c', al: 'c' }, img(pK, 30, 30), tx(num(d.me), 40, GOLD, { wt: 900 }), tx('–', 32, SOFT, { wt: 900 }), tx(num(d.them), 40, CORAL, { wt: 900 })),
@@ -112,9 +105,9 @@ export function openDuelNative(onChange?: () => void) {
           // with an hourglass for the duel, the day's next to its quests, rounded to one unit, never ticking seconds.
           const [hgK, ckK] = await Promise.all([iconArt('hourglass', 16, SOFT), iconArt('clock', 16, GOLD)]);
           kids.push(
-            row({ gap: 6, jc: 'c', al: 'c' }, img(hgK, 16), tx(`${ci.clt('du.week')} ${rough(r.week.getTime() - Date.now())}`, 13, SOFT, { wt: 800 })),
+            row({ gap: 6, jc: 'c', al: 'c' }, img(hgK, 16), tx(`${ci.clt('du.week')} ${qp.roughLeft(r.week.getTime() - Date.now())}`, 13, SOFT, { wt: 800 })),
             row({ gap: 8, al: 'c' }, tx(ci.clt('du.quests'), 18, INK, { wt: 900, grow: 1 }),
-              row({ gap: 4, al: 'c', fit: true }, img(ckK, 16), tx(rough(r.day.getTime() - Date.now()), 13, GOLD, { wt: 900 }))),
+              row({ gap: 4, al: 'c', fit: true }, img(ckK, 16), tx(qp.roughLeft(r.day.getTime() - Date.now()).toLocaleUpperCase(), 13, GOLD, { wt: 900 }))),
             ...qRows,
             tx(ci.clt('du.how'), 12, SOFT));
         }
