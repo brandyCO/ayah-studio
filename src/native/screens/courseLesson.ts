@@ -358,7 +358,7 @@ function picOpt(o: Opt, art: string, st: string, tap: string | undefined, th: Lo
     : st === 'on' ? [BLUE, mix(BLUE, th.card, 0.12), BLUE_E] : [alpha(th.text, 0.15), th.card, th.text];
   return colN({ grow: 1, p: [10, 8, 10, 8], r: 16, bd: [2, line], edge: [2, line], bg: fill, al: 'c', gap: 6, tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : { k: `o${o.label}` }) },
     art ? artN(art, 132, 132) : null,
-    o.ar ? arText(o.label, !hadith, 17, ink, { lh: 34 }) : tx(o.label, 15, ink, { lh: 21, ta: 'c', wt: 800 }));
+    o.pic ? null : o.ar ? arText(o.label, !hadith, 17, ink, { lh: 34 }) : tx(o.label, 15, ink, { lh: 21, ta: 'c', wt: 800 }));
 }
 function pieceNode(s: string, ar: boolean, tap: string, th: Look, hadith: boolean): N {
   return row({ p: [10, 14, 10, 14], r: 14, bd: [2, alpha(th.text, 0.15)], edge: [2, alpha(th.text, 0.15)], bg: th.card, fit: true, tap, label: s, k: `p${s}` },

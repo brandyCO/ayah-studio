@@ -136,6 +136,39 @@ const salam: Scene = (v) => {
   return svg(BG[bg] + p.g + q.g + handshake(mx, my, a, b));
 };
 
+// Siwak: the tooth-stick held in the right hand at the mouth (a brown twig, its tip frayed pale).
+const stick = (x: number, y: number) => `<g transform="translate(${x} ${y}) rotate(-8)"><rect x="-4" y="-3" width="30" height="6" rx="3" fill="#8A5A33" stroke="#4A2E18" stroke-width="1"/><path d="M-4 -3h-6v6h6" fill="#E9D6B0" stroke="#4A2E18" stroke-width="1"/><path d="M-10 -1.5h-3M-10 1.5h-3" stroke="#E9D6B0" stroke-width="1.4"/></g>`;
+const SIWAK: ArmS = { x: -30, y: 58, elbow: [-84, 124], front: true, hand: 'fist' };
+const siwak: Scene = (v) => {
+  const k = [0, 2, 1, 4, 3][v % 5], bg = ['home', 'masjid', 'kitchen', 'masjid', 'home'][v % 5];
+  const c = who(k, false, [SIWAK, null], 30, -6, .72, 'calm');
+  return svg(BG[bg] + (v % 2 ? mat(100, 152, ['#2F8F6A', '#8B3A62'][v % 4 >> 1]) : '') + c.g + stick(c.R[0] + 4, c.R[1] - 12));
+};
+// Removing harm from the road: a path across the scene and someone carrying the thing off it with both hands.
+const path = '<path d="M0 158Q100 146 200 156V184Q100 174 0 186Z" fill="#E8D3A8"/><path d="M0 158Q100 146 200 156" stroke="#CDB283" stroke-width="2" fill="none"/>';
+const branch = (x: number, y: number) => `<g transform="translate(${x} ${y}) rotate(-20)"><path d="M-30 0H30" stroke="#7A4A26" stroke-width="6" stroke-linecap="round"/><path d="M-8 0l-10 -12M10 0l8 -12M18 0l12 8" stroke="#7A4A26" stroke-width="4" stroke-linecap="round"/><g fill="#5DAA3A"><ellipse cx="-18" cy="-14" rx="6" ry="4"/><ellipse cx="18" cy="-14" rx="6" ry="4"/><ellipse cx="32" cy="9" rx="6" ry="4"/></g></g>`;
+const rock = (x: number, y: number, r = 13) => `<g transform="translate(${x} ${y})"><path d="M${-r} 4Q${-r} ${-r} 0 ${-r}Q${r} ${-r + 2} ${r} 4Q${r * .2} ${r * .7} ${-r} 4Z" fill="#9AA0AA" stroke="#5E646E" stroke-width="1.5"/><path d="M${-r * .4} ${-r * .5}q4 -2 8 0" stroke="#C9CDD4" stroke-width="2" fill="none"/></g>`;
+const CARRY: [ArmS, ArmS] = [{ x: -26, y: 132, elbow: [-74, 142], front: true, hand: 'fist' }, { x: 26, y: 132, elbow: [74, 142], front: true, hand: 'fist' }];
+const road: Scene = (v) => {
+  const k = [0, 2, 1, 4, 3][v % 5];
+  const c = who(k, false, CARRY, 54, -26, .7, 'happy');
+  const mx = (c.R[0] + c.L[0]) / 2, my = c.R[1];
+  const thing = v % 2 ? rock(mx, my - 4) : branch(mx, my - 2);
+  // the path clear behind them, a little heap of what was moved at the roadside
+  return svg(BG.garden + path + `${rock(24, 140, 7)}${rock(36, 144, 5)}` + c.g + thing);
+};
+// Visiting the sick: one in bed under a blanket, a visitor (of the same kind) standing beside with hands raised in du'a.
+const bed = '<rect x="92" y="78" width="14" height="110" rx="6" fill="#A87442"/><rect x="96" y="150" width="104" height="28" rx="6" fill="#C9935F"/><rect x="100" y="176" width="8" height="16" fill="#8A5A33"/><rect x="186" y="176" width="8" height="16" fill="#8A5A33"/>';
+const SICK_PAIRS: [number, number][] = [[0, 4], [1, 3], [4, 2], [3, 1], [2, 0]];
+const sick: Scene = (v) => {
+  const [a, b] = SICK_PAIRS[v % 5], bg = ['home', 'home', 'kitchen', 'home', 'night'][v % 5];
+  const ill = who(b, true, [ON_KNEE_R, ON_KNEE_L], 100, 26, .6, 'calm');
+  const vis = who(a, false, DUA, -6, 0, .66, 'calm');
+ const blanket = `<path d="M104 128H200V172H104Z" fill="${['#6E8FD8', '#D86E8F', '#5DB38A', '#E0A04A', '#8A6ED8'][v % 5]}"/><path d="M104 128H200" stroke="#fff" stroke-width="4" opacity=".7"/>`;
+  const pillow = '<rect x="108" y="64" width="60" height="22" rx="10" fill="#fff"/>';
+  return svg(BG[bg] + bed + pillow + ill.g + blanket + vis.g);
+};
+
 export const ACTS: { id: string; n: number; draw: Scene }[] = [
   { id: 'eat-right', n: 5, draw: eat(true) },
   { id: 'eat-left', n: 3, draw: eat(false) },
@@ -146,5 +179,8 @@ export const ACTS: { id: string; n: number; draw: Scene }[] = [
   { id: 'pray-left', n: 3, draw: prayer(true) },
   { id: 'dua', n: 4, draw: dua },
   { id: 'salam', n: 5, draw: salam },
+  { id: 'siwak', n: 5, draw: siwak },
+  { id: 'road', n: 5, draw: road },
+  { id: 'sick', n: 5, draw: sick },
 ];
 export function scene(id: string, v: number): string { return ACTS.find((a) => a.id === id)?.draw(v) ?? ''; }

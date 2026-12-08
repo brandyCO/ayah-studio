@@ -1,6 +1,7 @@
 // The questions of a course lesson, made from sourced items only (courseLesson.ts plays them). A question never alters
 // a text: Quran and hadith words are split only at their spaces; wrong choices are real words, meanings, titles or
 // lessons of other items, never invented ones. Each item has its own makers; a lesson's round decides which.
+import { ACTS, scene } from './actPics';
 import { courseOpts, translit } from '../data/courseOpts';
 import type { Hadith } from '../data/courses';
 import { ct } from '../i18n/course';
@@ -569,6 +570,34 @@ function chatCard(x: { id: number; a: string; t: string }, key: string, item: nu
     opts: ch.opts.map((label) => ({ label, ar: isAr || undefined })), right: ch.right };
 }
 
+// Choose the picture (Marwan 2026-12-08): hadiths that teach an action we can show, with our own characters
+// (src/ui/actPics.ts). The right picture is the action as taught; a near-miss (the left hand, drinking standing) and
+// other actions are the wrong ones. Only hadiths whose own words teach the action are listed.
+const PIC_ASK: Record<number, { ask: Parameters<typeof ct>[0]; act: string; miss?: string }> = {
+  3372: { ask: 'c.pEat', act: 'eat-right', miss: 'eat-left' }, 58120: { ask: 'c.pEat', act: 'eat-right', miss: 'eat-left' },
+  58122: { ask: 'c.pEat', act: 'eat-right', miss: 'eat-left' },
+  5349: { ask: 'c.pDrink', act: 'drink-sit', miss: 'drink-stand' }, 5450: { ask: 'c.pDrink', act: 'drink-sit', miss: 'drink-stand' },
+  3444: { ask: 'c.pWudu', act: 'wudu' }, 8381: { ask: 'c.pWudu', act: 'wudu' }, 3368: { ask: 'c.pWudu', act: 'wudu' },
+  3361: { ask: 'c.pSalam', act: 'salam' }, 2944: { ask: 'c.pSalam', act: 'salam' }, 3556: { ask: 'c.pSalam', act: 'salam' },
+  3174: { ask: 'c.pDua', act: 'dua' },
+  3063: { ask: 'c.pSiwak', act: 'siwak' }, 3456: { ask: 'c.pSiwak', act: 'siwak' }, 3572: { ask: 'c.pSiwak', act: 'siwak' },
+  8374: { ask: 'c.pSiwak', act: 'siwak' }, 3758: { ask: 'c.pSiwak', act: 'siwak' },
+  4813: { ask: 'c.pRoad', act: 'road' }, 3276: { ask: 'c.pRoad', act: 'road' }, 6468: { ask: 'c.pRoad', act: 'road' },
+  66527: { ask: 'c.pRoad', act: 'road' }, 4568: { ask: 'c.pRoad', act: 'road' },
+  6103: { ask: 'c.pSick', act: 'sick' }, 3706: { ask: 'c.pSick', act: 'sick' }, 6009: { ask: 'c.pSick', act: 'sick' },
+  5542: { ask: 'c.pSick', act: 'sick' }, 6270: { ask: 'c.pSick', act: 'sick' },
+};
+function picCard(x: { id: number }, key: string, item: number, rnd: () => number): Card | null {
+  const p = PIC_ASK[x.id];
+  if (!p) return null;
+  const n = (id: string) => ACTS.find((a) => a.id === id)?.n ?? 1;
+  const one = (id: string) => scene(id, Math.floor(rnd() * n(id)));
+  const others = shuffle(ACTS.map((a) => a.id).filter((id) => id !== p.act && id !== p.miss && !id.startsWith(p.act.split('-')[0])), rnd);
+  const wrong = [...(p.miss ? [p.miss, p.miss] : []), ...others].slice(0, 3);
+  const pics = shuffle([p.act, ...wrong], rnd);
+  return { k: 'choice', key, item, prompt: ct(p.ask), opts: pics.map((id, k) => ({ label: String(k + 1), pic: one(id) })), right: pics.indexOf(p.act) };
+}
+
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
   if (items[i].d) return dhikrCards(items, i, round, rnd);
   const x = items[i];
@@ -667,9 +696,10 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       return c ? { k: 'choice', key, item: i, prompt: ct('c.qLesson'), body: short, opts: c.opts.map((label) => ({ label })), right: c.right } : null;
     },
     () => chatCard(x, key, i, round, rnd), // 16: complete the chat (its own words only)
+    () => picCard(x, key, i, rnd), // 17: choose the picture
   ];
   // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
-  const order = round <= 1 ? [0, 16, 1, 11, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 16, 5, 9, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 16, 13, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
+  const order = round <= 1 ? [17, 0, 16, 1, 11, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 17, 16, 5, 9, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 16, 17, 13, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.filter((y) => y.k !== 'read' && !y.inl).length >= 4) break; }

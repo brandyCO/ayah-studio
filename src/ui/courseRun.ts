@@ -570,7 +570,7 @@ export class LessonRun {
   check() {
     const c = this.card;
     if (!c || !this.canCheck) return;
-    if (c.k === 'choice') this.judge(c, c.use !== undefined || this.pick === c.right, c.opts[c.right] ?? null);
+    if (c.k === 'choice') this.judge(c, c.use !== undefined || this.pick === c.right, c.opts[c.right]?.pic ? null : c.opts[c.right] ?? null);
     else if (c.k === 'type') this.judge(c, typedOk(this.typed, c.answers, c.ar), { label: c.answers[0], ar: c.ar });
     else if (c.k === 'trace') this.judge(c, this.traceScore >= TRACE_OK, null);
     else if (c.k === 'order') this.judge(c, this.chosen.length === c.pieces.length && this.chosen.every((v, k) => pieceText(c, v) === c.pieces[k]), { label: c.pieces.join(' '), ar: c.ar });
