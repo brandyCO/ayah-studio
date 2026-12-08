@@ -20,7 +20,7 @@ if (q.get('sheet')) {
   g.style.cssText = 'display:grid;grid-template-columns:repeat(4,200px);gap:14px;padding:14px;font:700 12px system-ui';
   const only = q.get('a');
   for (const a of ACTS) {
-    if (only && a.id !== only) continue;
+    if (only && !only.split(',').includes(a.id)) continue;
     for (let v = 0; v < a.n; v++) { const d = document.createElement('div'); d.innerHTML = `${tile(scene(a.id, v))}<div>${a.id} ${v}</div>`; g.append(d); }
   }
 }
