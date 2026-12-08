@@ -113,7 +113,7 @@ function checkLayout(lay, style, label) {
     const m = lay.mark;
     assert(!!m && m.y >= S.y0 - 1e-6 && m.y + m.h <= S.y1 + 1e-6, `${label}: own mark inside the title-safe area`);
     const others = [[lay.ar.top, Math.max(lay.ar.bottom, lay.en.bottom)], title, ...[lay.credit, lay.watermark].filter((y) => y !== null).map((y) => [y - 20, y + 20])];
-    for (const [a, b] of others) assert(m.y + m.h <= a || m.y >= b, `${label}: own mark clear of the text, reference, credit and Ayah Studio mark`);
+    for (const [a, b] of others) assert(m.y + m.h <= a || m.y >= b, `${label}: own mark clear of the text, reference, credit and Monaya mark`);
   }
 }
 

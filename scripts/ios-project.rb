@@ -1,4 +1,4 @@
-# Wires Ayah Studio's own iPhone files into ios/App/App.xcodeproj (idempotent): the Swift plugins, the prayer sounds,
+# Wires Monaya's own iPhone files into ios/App/App.xcodeproj (idempotent): the Swift plugins, the prayer sounds,
 # the privacy manifest, the localized permission questions (*.lproj/InfoPlist.strings), the entitlements and the
 # build settings (iPhone only, iOS 16.4+, alternate icons, Google client ids from the CI). Needs the xcodeproj gem
 # (gem install xcodeproj). Run: ruby scripts/ios-project.rb

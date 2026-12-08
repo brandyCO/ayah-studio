@@ -136,7 +136,7 @@
   "learn.followLouder": "I didn't quite hear that word. No mistake counted: say it a little louder.",
   "learn.beta": "Beta",
   "learn.followReport": "Voice heard me wrong? Tell us",
-  "learn.followDenied": "The microphone is off for Ayah Studio. Allow it in the phone settings.",
+  "learn.followDenied": "The microphone is off for Monaya. Allow it in the phone settings.",
   "learn.followFailed": "Speech recognition is not available on this device.",
   "learn.followNoArabic": "Your phone's speech recognition has no Arabic yet. Open the Google app (or Settings → Languages → Speech) and add Arabic for voice typing. The button is hidden on this phone for now and comes back in a few days to try again.",
   "learn.followFailedCode": "Follow my voice could not start on this phone (code {code}), so its button is hidden here for now. You can still recite and check yourself.",

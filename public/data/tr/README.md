@@ -7,7 +7,7 @@ re-typed). Saheeh International stays in `../en-sahih.json`.
 **Source:** the [Tanzil](https://tanzil.net/trans/) translation collection, via
 [api.alquran.cloud](https://alquran.cloud/) (edition id = file name). Tanzil provides these
 translations **for non-commercial use**; any other use needs the permission of the translator or
-publisher, who keep all rights. Ayah Studio is free and shows no ads. Every reel and sheet that shows
+publisher, who keep all rights. Monaya is free and shows no ads. Every reel and sheet that shows
 a translation names its translator. Before any paid offering, ask each publisher (docs/grow.md §0.1).
 
 | File | Language | Translator |

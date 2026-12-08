@@ -1,4 +1,4 @@
-// Ayah Studio service worker: lets the app open and work offline.
+// Monaya service worker: lets the app open and work offline.
 // - The app itself (HTML, JS, CSS): the page is fetched fresh when online (so updates arrive at
 //   once) and from the cache when offline or when the network takes over 0.8 s; built files have content hashes, so cache-first.
 // - Bundled data (Quran text, translations, mushaf layout), fonts and default backgrounds:

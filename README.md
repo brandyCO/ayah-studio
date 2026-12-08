@@ -1,4 +1,4 @@
-# Ayah Studio
+# Monaya
 
 Create short vertical Quran videos (9:16) with a chosen reciter, rendered on your device.
 Practice tools (Recite & Compare, flashcards) and ayah reminders are planned.
