@@ -36,7 +36,22 @@ export interface ChestMoment {
 }
 
 const CRACKS = ['M27 40l3 5.5-2.2 4.5 3.6 5.5 -1.6 4', 'M53 38.5l-2.4 6.5 3 3.6-2.2 6.4', 'M15 29l5.5 2.6 3.6-2.2', 'M64 45l-4.8 3 2 4.6-3.8 4', 'M41 15.5l-1.4 4.6 2.8 2.8-1.8 3.6', 'M33 60l3.4-3.2 3.6 2.6 3.2-3.4'];
-const SPILL: [number, number][] = [[5, 86], [95, 85], [15, 90], [85, 90], [-2, 81], [102, 80], [27, 91], [73, 91], [50, 91]];
+
+/** The box [x0, y0, x1, y1] of a path of M / L / H / V moves (absolute or relative), grown by `pad`. */
+function pathBox(d: string, pad: number): number[] {
+  const t = d.match(/[MLHVmlhv]|-?[\d.]+/g) ?? [];
+  let x = 0, y = 0, cmd = 'M', i = 0;
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  const n = () => +t[i++];
+  while (i < t.length) {
+    if (/[A-Za-z]/.test(t[i])) cmd = t[i++];
+    if (cmd === 'M' || cmd === 'L') { x = n(); y = n(); } else if (cmd === 'm' || cmd === 'l') { x += n(); y += n(); }
+    else if (cmd === 'H') x = n(); else if (cmd === 'h') x += n(); else if (cmd === 'V') y = n(); else if (cmd === 'v') y += n();
+    else break;
+    b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y);
+  }
+  return [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
+}const SPILL: [number, number][] = [[5, 86], [95, 85], [15, 90], [85, 90], [-2, 81], [102, 80], [27, 91], [73, 91], [50, 91]];
 const SPILLS = [3, 4, 6, 7, 9];
 const COIN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -10 20 22"><circle cy="2" r="9" fill="#e0a000"/><circle r="9" fill="#ffd23f"/><circle r="5" fill="none" stroke="#e0a000" stroke-width="2"/><circle cx="-3.2" cy="-3.2" r="2" fill="#fff8d0"/></svg>';
 const TWIN_AT = [[0.96, 0.7], [0.04, 0.7], [0.5, -0.06]];
@@ -82,14 +97,26 @@ function artPics(tier: number, AW: number, AH: number, SC: number, core: string)
   const boxSvg = [...art.children].filter((x) => x.tagName.toLowerCase() === 'svg' && !x.querySelector('.ck-shadow'))[0]?.outerHTML ?? '';
   const key = `chest|${tier}|${Math.round(AW * SC)}|${core}|${(art.innerHTML.match(/fill="#[0-9a-f]{6}"/g) ?? []).slice(0, 3).join()}`;
   // the four the scene waits for first
-  const ap = (name: string, svg: string, pri = 0) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, SC), { pri }) : 0);
+  const ap = (name: string, svg: string, pri = 0, sc = SC) => (svg ? want(`${key}|${name}`, () => svgPicture(svg, AW, AH, sc), { pri }) : 0);
+  // the aura is a soft glow: half the phone's scale is plenty (it was the heaviest chest picture to hand over)
   const [pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura] = [
     ap('shadow', shadowSvg, 2), ap('box', boxSvg, 2), ap('lid', layerSvg('.ck-lid'), 2), ap('lock', layerSvg('.ck-lock'), 2),
-    ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura')),
+    ap('mouth', layerSvg('.ck-mouth')), ap('heap', layerSvg('.ck-heap')), ap('in', layerSvg('.ck-in')), ap('aura', layerSvg('.ck-aura'), 0, Math.min(SC, 1.5)),
   ];
-  const crackSvg = (d: string, w: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76"><path d="${d}" fill="none" stroke="${core}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  const pCracks = CRACKS.map((d, i) => want(`${key}|crack${i}`, () => svgPicture(crackSvg(d, 1.3), AW, AH, SC)));
-  const pSeam = want(`${key}|seam`, () => svgPicture(crackSvg('M10 38.2H70', 2), AW, AH, SC));
+  // Each crack (and the seam) only as big as its own stroke, drawn straight on a canvas: they used to be six full-size
+  // chest pictures, mostly empty, made and handed over before the prizes on a slow phone (QA run 102).
+  const line = (d: string, w: number, name: string) => {
+    const b = pathBox(d, w / 2 + 0.6), k = AW / 80;
+    const r = { x: b[0] * k, y: b[1] * k, w: (b[2] - b[0]) * k, h: (b[3] - b[1]) * k };
+    const i = want(`${key}|${name}`, () => drawCanvas(r.w, r.h, SC, (g) => {
+      g.scale(k, k); g.translate(-b[0], -b[1]);
+      g.strokeStyle = core; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.stroke(new Path2D(d));
+    }));
+    return { i, r };
+  };
+  const pCracks = CRACKS.map((d, i) => line(d, 1.3, `crack${i}c`));
+  const pSeam = line('M10 38.2H70', 2, 'seamc');
   return { pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, pCracks, pSeam };
 }
 
@@ -231,7 +258,7 @@ async function run(c: ChestMoment): Promise<boolean> {
     mk.addColorStop(0, 'rgba(0,0,0,0)'); mk.addColorStop(0.34, '#000'); mk.addColorStop(0.66, '#000'); mk.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = mk; g.fillRect(0, 0, BMW, BMH);
   }));
-  pics.push(pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, ...pCracks, pSeam, pGlint, pCoin, pBeam);
+  pics.push(pShadow, pBox, pLid, pLock, pMouth, pHeap, pIn, pAura, ...pCracks.map((p) => p.i), pSeam.i, pGlint, pCoin, pBeam);
   // The upgrade badge ×2 ×3 ×4 (celebrate.css .cel-up: a disc 30 % of the chest, white rim, its own colours).
   const ups = c.up > 1 ? [2, 3, 4].filter((k) => k <= c.up) : [];
   const UB = SW * 0.3, UG = 26;
@@ -301,8 +328,8 @@ async function run(c: ChestMoment): Promise<boolean> {
   const lid = L(pLid, { oy: 0.5025 });
   const inside = pIn ? s.layer({ i: pIn, x: 0, y: 0, w: AW, h: AH, p: lid, op: 0 }) : -1;
   const lock = L(pLock);
-  const cracks = pCracks.map((p) => L(p, { op: 0 }));
-  const seam = L(pSeam, { op: 0 });
+  const cracks = pCracks.map((p) => s.layer({ i: p.i, ...p.r, p: artL, op: 0 }));
+  const seam = s.layer({ i: pSeam.i, ...pSeam.r, p: artL, op: 0 });
   const glints = [[16, 12], [66, 16], [70, 44], [9, 50]].map(([x, yy]) => s.layer({ i: pGlint, x: ((x - 3) / 80) * AW, y: ((yy - 3) / 76) * AH, w: GL, h: GL * 1.05, p: artL, op: 0 }));
   const coins = SPILL.slice(0, SPILLS[tier]).map(([x, yy]) => s.layer({ i: pCoin, x: (x / 100) * BW - 0.05 * BW, y: (yy / 100) * BW - 0.066 * BW, w: coinW, h: coinH, p: box, op: 0 }));
   const upX = rtl ? 0 : BW - UB, upY = 0.04 * BW;
