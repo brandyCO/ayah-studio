@@ -4230,6 +4230,8 @@
   "c.qWhere": "Where is it recorded?",
   "c.qLetter": "Which word has the letter {l}?",
   "c.qStarts": "Which word starts with {l}?",
+  "c.qFirst": "Which letter does this word start with?",
+  "c.qNoLetter": "Which word does not have the letter {l}?",
   "c.play": "Play",
   "c.check": "Check",
   "c.next": "Continue",

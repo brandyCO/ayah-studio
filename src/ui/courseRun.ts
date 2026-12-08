@@ -247,17 +247,35 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
   const backAsks = back.flatMap((i) => why(mark(hard(Math.max(1, round)), cardsFor(it, i, hard(Math.max(1, round)), rnd)).filter((x) => x.k !== 'read').slice(0, 1)));
   const asked = out.filter((x) => x.k !== 'read' && !x.hook).length;
   const review = diverse(shuffle([...metAsks, ...backAsks], rnd), Math.max(4, 12 + up - asked));
-  // A unit's first lessons have little to review: the new items are practised further, in the kinds the later rounds
-  // use (each lesson 10-14 exercises, plan "How our courses teach").
-  const want = 10 + up - asked - review.length;
-  const more = want > 0 ? diverse(shuffle(fresh.flatMap((i) => [1, 2, 3].flatMap((r) => cardsFor(it, i, Math.min(3, r + up), rnd))).filter((x) => x.k !== 'read' && !x.inl), rnd), want) : [];
-  review.push(...why(more));
   // one question of each kind per item (fill-ins and tiles may repeat: each asks a different word)
   const seen = new Set<string>();
-  return spread([...out, ...reads, ...review].filter((x) => {
-    if (x.k === 'read' || x.k === 'order' || x.prompt === ct('c.qFill')) return true;
+  const fresh1 = (x: Card) => {
+    if (x.k === 'read' || x.k === 'order' || x.prompt === ct('c.qFill') || x.prompt === ct('c.qNext') || x.prompt === ct('c.qOdd') || x.key.startsWith('letter:')) return true;
     const k = `${x.item}|${x.prompt}`; if (seen.has(k)) return false; seen.add(k); return true;
-  }));
+  };
+  const kept = [...out, ...reads, ...review].filter(fresh1);
+  // Every lesson 10-14 exercises over at least 6 kinds (plan "How our courses teach"): a short one is topped up from
+  // this lesson's items, then those met before, kinds not asked yet first.
+  const goal = Math.min(14, 10 + up);
+  let asks = kept.filter((x) => x.k !== 'read' && !x.hook).length;
+  if (asks < goal) {
+    const have = new Set(kept.filter((x) => x.k !== 'read').map(kindOf));
+    const from = [...fresh, ...met.map((x) => x.i), ...back].filter((v, k, a) => a.indexOf(v) === k);
+    const pool = shuffle(from.flatMap((i) => [1, 2, 3, 1, 2, 3].flatMap((r) => cardsFor(it, i, Math.min(3, r + up), rnd))).filter((x) => x.k !== 'read' && !x.inl && !x.hook), rnd);
+    const count = new Map<string, number>(); for (const x of kept) if (x.k !== 'read') count.set(kindOf(x), (count.get(kindOf(x)) ?? 0) + 1);
+    const sig = new Set(kept.map((x) => JSON.stringify([x.item, x.k, x.k === 'choice' || x.k === 'order' ? x.prompt : '', (x as { body?: unknown }).body ?? '', x.k === 'choice' ? x.opts[x.right]?.label : ''])));
+    const fill: Card[] = [];
+    for (const pass of [0, 1]) for (const x of pass ? pool : diverse(pool, pool.length)) {
+      if (asks >= goal) break;
+      if (!pass && have.has(kindOf(x))) continue;
+      if ((count.get(kindOf(x)) ?? 0) >= 2 + Math.floor(up / 2) + (x.key.startsWith('letter:') ? 1 : 0)) continue; // no kind fills the lesson
+      const g = JSON.stringify([x.item, x.k, x.k === 'choice' || x.k === 'order' ? x.prompt : '', (x as { body?: unknown }).body ?? '', x.k === 'choice' ? x.opts[x.right]?.label : '']);
+      if (sig.has(g) || !fresh1(x)) continue;
+      sig.add(g); have.add(kindOf(x)); count.set(kindOf(x), (count.get(kindOf(x)) ?? 0) + 1); fill.push(x); asks++;
+    }
+    kept.push(...why(fill));
+  }
+  return spread(kept);
 }
 
 // ---------- the run ----------

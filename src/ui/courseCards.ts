@@ -427,13 +427,13 @@ function nextOf(piece: string, pool: string[], rnd: () => number): { body: strin
 }
 /** Spot the odd word: one sentence of the text with one word swapped for a word from another of its own sentences; the
  *  learner taps the word that does not belong. A quiz, never shown as the text: the sentence as written is the Why. */
-function oddOf(key: string, item: number, t: string, rnd: () => number): Card | null {
+function oddOf(key: string, item: number, t: string, rnd: () => number, also: string[] = []): Card | null {
   const ss = sentences(t);
-  if (ss.length < 2 || !/\s/.test(t.trim())) return null;
+  if (ss.length + also.length < 2 || !/\s/.test(t.trim())) return null;
   const k = Math.floor(rnd() * ss.length), sen = ss[k], ws = sen.split(/\s+/), lower = sen.toLowerCase();
   const ok = (w: string) => w.length >= 4 && /^\p{L}+$/u.test(w) && !COMMON.has(w.toLowerCase());
   const at = ws.map((w, j) => ({ w: plain(w), j })).filter(({ w, j }) => j > 0 && ok(w) && lower.split(w.toLowerCase()).length === 2);
-  const swap = [...new Set(ss.filter((_, j) => j !== k).flatMap((q) => q.split(/\s+/).map(plain)).filter((w) => ok(w) && !lower.includes(w.toLowerCase())))];
+  const swap = [...new Set([...ss.filter((_, j) => j !== k), ...also].flatMap((q) => q.split(/\s+/).map(plain)).filter((w) => ok(w) && !lower.includes(w.toLowerCase())))];
   if (ws.length < 6 || !at.length || !swap.length) return null;
   const p = at[Math.floor(rnd() * at.length)], odd = swap[Math.floor(rnd() * swap.length)];
   const shown = ws.map((w, j) => (j === p.j ? w.replace(p.w, odd) : w));
@@ -497,6 +497,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   const arText = [box('cc-quote', ar(x.a, 'block'))];
   const short = [box('cc-quote', { t: 'tr', s: x.ti || x.t })]; // who / where: the hadith's title, not a wall of text
   const bw = body(x);
+  const ex = x.e ? sentences(x.e).filter((q) => q.split(/\s+/).length >= 5).slice(0, 8) : [];
   // Round 0 meets the hadith; later rounds ask about it, harder each time.
   if (round === 0) {
     const st = storyCards(x, i, others, rnd);
@@ -557,23 +558,35 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
     },
     () => (x.t !== x.a && bw.length <= 40 ? bankCard(key, i, x.t, others.map((o) => o.t), arText, rnd, x.f ? 'ltr' : undefined) : null),
     // In the learner's language, from this hadith's own sentences only (plan "How our courses teach", 8 Dec):
+    // A one-sentence hadith takes its wrong options from its own explanation (still this hadith, HadeethEnc's words).
     () => { // 10: what comes next
-      const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), n = ss.length > 1 ? nextOf(ss[k], ss.filter((_, j) => j !== k), rnd) : null;
+      const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, n = pool.length ? nextOf(ss[k], pool, rnd) : null;
       return n ? { k: 'choice', key, item: i, prompt: ct('c.qNext'), body: [box('cc-quote', { t: 'tr', s: n.body })], opts: n.c.opts.map((label) => ({ label })), right: n.c.right, why: ss[k] } : null;
     },
     () => { // 11: the missing word
-      const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), g = ss.length > 1 ? gapOf(ss[k], ss.filter((_, j) => j !== k), rnd) : null;
+      const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, g = pool.length ? gapOf(ss[k], pool, rnd) : null;
       return g ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', { t: 'tr', s: g.body })], opts: g.c.opts.map((label) => ({ label })), right: g.c.right, why: ss[k] } : null;
     },
-    () => { // 12: its sentences in order
-      const ss = sentences(x.t);
-      return ss.length >= 3 && ss.length <= 4 && ss.every((q) => q.split(/\s+/).length <= 30) && new Set(ss).size === ss.length
-        ? { k: 'order', key, item: i, prompt: ct('c.qOrderLines'), pieces: ss, ar: false, dir: x.f ? 'ltr' : undefined } : null;
+    () => { // 12: its sentences in order (a long hadith: three of them that follow each other)
+      const ss = sentences(x.t), k = ss.length > 4 ? Math.floor(rnd() * (ss.length - 2)) : 0, w = ss.length > 4 ? ss.slice(k, k + 3) : ss;
+      return w.length >= 3 && w.every((q) => q.split(/\s+/).length <= 30) && new Set(w).size === w.length
+        ? { k: 'order', key, item: i, prompt: ct('c.qOrderLines'), pieces: w, ar: false, dir: x.f ? 'ltr' : undefined } : null;
     },
-    () => oddOf(key, i, x.t, rnd), // 13: the word that does not belong
+    () => oddOf(key, i, x.t, rnd, ex), // 13: the word that does not belong
+    () => { // 14: build one of its sentences (the Prophet's words ﷺ, its title, where short enough) from tiles
+      const fit = (q: string) => { const n = q.split(/\s+/).length; return n >= 4 && n <= 14; };
+      const ss = [x.ti, ...sentences(x.t)].filter((q, j, a) => q && q !== x.t && a.indexOf(q) === j && fit(q));
+      const q = ss.length ? (ss[0] === x.ti && rnd() < 0.5 ? ss[0] : ss[Math.floor(rnd() * ss.length)]) : '';
+      return q ? bankCard(key, i, q, [...sentences(x.t).filter((o) => o !== q), ...others.map((o) => o.ti)], [], rnd, x.f ? 'ltr' : undefined) : null;
+    },
+    () => { // 15: a lesson it teaches (its own benefits; the others are other hadiths' lessons)
+      const hs = x.h ?? [], les = hs[Math.floor(rnd() * hs.length)];
+      const c = les ? choice(les, foreign.filter((f) => !hs.includes(f)), rnd) : null;
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qLesson'), body: short, opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+    },
   ];
   // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
-  const order = round <= 1 ? [0, 1, 11, 9, 2, 10, 4, 3, 5] : round === 2 ? [10, 5, 9, 13, 6, 1, 12, 7, 4, 8, 0] : [12, 13, 7, 6, 9, 11, 5, 8, 1, 4, 2];
+  const order = round <= 1 ? [0, 1, 11, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 5, 9, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 13, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.filter((y) => y.k !== 'read' && !y.inl).length >= 4) break; }
@@ -688,6 +701,7 @@ export function wordCards(items: Word[], i: number, round: number, rnd: () => nu
 }
 
 /** A letter, with Quran words that hold it and words that do not (from the unit's ayat). */
+const LETTERS = 'ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي'.split(' ');
 export interface Letter { l: string; has: string[]; starts: string[]; not: string[] }
 
 export function letterCards(items: Letter[], i: number, round: number, rnd: () => number): Card[] {
@@ -705,11 +719,20 @@ export function letterCards(items: Letter[], i: number, round: number, rnd: () =
       const pairs = shuffle([x, ...others], rnd).slice(0, 4).map((y) => [{ label: y.l, ar: true }, { label: y.starts[0] ?? y.has[0], ar: true }] as [Opt, Opt]);
       return pairs.length >= 3 && pairs.every((p) => p[1].label) && new Set(pairs.map((p) => p[1].label)).size === pairs.length ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs } : null;
     },
+    // the word shown, which letter it starts with (the other letters of this unit as options)
+    () => {
+      const w = x.starts[Math.floor(rnd() * x.starts.length)];
+      const others = [...items.filter((_, k) => k !== i).map((y) => y.l), ...LETTERS.filter((l) => l !== x.l)];
+      const c = w ? choice(x.l, others.filter((l, k, a) => a.indexOf(l) === k), rnd) : null;
+      return c ? { k: 'choice', key, item: i, prompt: ct('c.qFirst'), body: [box('cc-quote', ar(w, 'big'))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;
+    },
+    // the odd one out: the one word without the letter
+    () => { const r = x.not[Math.floor(rnd() * x.not.length)]; const c = r && x.has.length >= 2 ? choice(r, x.has, rnd) : null; return c ? { k: 'choice', key, item: i, prompt: ct('c.qNoLetter', { l: x.l }), opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null; },
   ];
-  const order = round <= 1 ? [0, 1, 2] : [1, 2, 0];
+  const order = round <= 1 ? [0, 3, 1, 4, 2] : [1, 4, 2, 3, 0];
   for (const m of order) {
     const c = makers[m]();
-    if (c) { out.push(c); if (out.length >= (round === 0 ? 4 : 3)) break; }
+    if (c) { out.push(c); if (out.length >= (round === 0 ? 5 : 4)) break; }
   }
   return out;
 }
