@@ -1360,13 +1360,37 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   const adjustPanel = (): Node[] => [
     ...amountSlider(ui('ed.darken'), () => project.amounts?.dark ?? darkOf(SCRIM_STRENGTH[project.scrim] ?? 1), (v) => setAmount('dark', v)),
     note(ui('ed.darken-note')),
-    section(ui('ed.grade')),
+  ];
+  /** Filters: the colour grade with its strength, None first. */
+  const filterPanel = (): Node[] => [
     h('div', { class: 'tiles compact' }, ...(Object.keys(GRADES) as Grade[]).map((g) => tile({
       on: project.grade === g, label: tOr(`grade.${g}`, GRADES[g].label), art: h('span', { class: `mood-art grade-${g}` }),
       onclick: () => { project.grade = g; changed(); },
     }))),
     ...(project.grade !== 'none' ? amountSlider(ui('ed.grade-amount'), () => project.amounts?.grade ?? 1, (v) => setAmount('grade', v)) : []),
   ];
+  /** Effects → On this reel: everything applied beyond the plain reel, each with Off, and Remove all. */
+  const appliedPanel = (): Node[] => {
+    const items: { label: string; off: () => void }[] = [];
+    if (project.cinema) items.push({ label: ui('ed.cinema'), off: () => setCinema(false) });
+    for (const x of project.touches) items.push({ label: ui(`touch.${x}` as 'touch.ripple'), off: () => { project.touches = project.touches.filter((y) => y !== x); } });
+    if (project.grain) items.push({ label: ui('ed.grain'), off: () => { project.grain = false; } });
+    if (project.vignette) items.push({ label: ui('ed.vignette'), off: () => { project.vignette = false; } });
+    if (project.grade !== 'none') items.push({ label: `${ui('ed.grade')} · ${tOr(`grade.${project.grade}`, GRADES[project.grade].label)}`, off: () => { project.grade = 'none'; } });
+    if (project.textEffect !== 'still') items.push({ label: `${ui('ed.text-effect')} · ${tOr(`fx.${project.textEffect}`, TEXT_EFFECTS.find((e) => e.value === project.textEffect)!.label)}`, off: () => { project.textEffect = 'still'; } });
+    if (project.transition !== 'cut' && project.scenes.length > 1) items.push({ label: `${ui('ed.transition')} · ${tOr(`tr.${project.transition}`, project.transition)}`, off: () => { project.transition = 'cut'; } });
+    if (project.highlight) items.push({ label: ui('ed.highlight'), off: () => { project.highlight = false; } });
+    if (project.tajweed) items.push({ label: ui('ed.tajweed'), off: () => { project.tajweed = false; } });
+    if ((project.slowmo ?? 1) !== 1) items.push({ label: ui('ed.slowmo'), off: () => setSlowmo(1) });
+    if (project.echo) items.push({ label: ui('ed.echo'), off: () => { project.echo = undefined; arrange(); } });
+    if (project.ambience) items.push({ label: ui('ed.nature'), off: () => { project.ambience = undefined; arrange(); } });
+    const offAll = () => { if (exporting) return; for (const i of items) i.off(); rebuild(); changed(); refreshUI(); };
+    if (!items.length) return [note(ui('ed.applied-none'))];
+    return [
+      ...items.map((i) => row(i.label, h('button', { class: 'chip', onclick: () => { if (exporting) return; i.off(); rebuild(); changed(); refreshUI(); } }, ui('ed.off')))),
+      h('div', { class: 'chips' }, h('button', { class: 'chip', onclick: offAll }, icon('reset', 16), ui('ed.applied-clear'))),
+    ];
+  };
 
   /** Audio → Echo: presets and four sliders; the reel's audio is remade when you let go. */
   let echoTimer = 0;
@@ -1431,10 +1455,19 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
   };
 
   // --- tools (bottom bar) ---
-  // Five tools, CapCut-style, each with at most six options; what is touched most comes first.
+  // CapCut's main bar (owner 2026-12-08): Media, Text, Audio, Effects, Filters, Adjust, Format; one level of
+  // sub-tools each, the most used first. Looks are optional (Media → Looks) and never applied by themselves.
   const TOOLS: Tool[] = [
-    { id: 'styles', icon: 'sparkle', label: ui('ed.look'), options: [
+    { id: 'media', icon: 'scenes', label: ui('ed.media'), options: [
+      { id: 'add', icon: 'plus', label: ui('ed.add'), panel: () => bgPicker(null) },
+      { id: 'change', icon: 'replace', label: ui('ed.change'), panel: () => bgPicker(sceneAtPlayhead()) },
+      { id: 'layout', icon: 'layout', label: ui('ed.arrange'), panel: arrangePanel },
+      { id: 'transition', icon: 'transition', label: ui('ed.transition'), panel: transitionPanel },
       { id: 'styles', icon: 'mood', label: ui('ed.looks'), panel: looksPanel },
+    ] },
+    { id: 'text', icon: 'text', label: ui('ed.text'), options: [
+      { id: 'mode', icon: 'mode', label: ui('ed.text-mode'), panel: modePanel },
+      { id: 'text-effect', icon: 'effects', label: ui('ed.text-effect'), panel: effectPanel },
       { id: 'colours', icon: 'colours', label: ui('ed.colours'), panel: () => {
         const parts: [keyof TextColors, string, string][] = [['ar', ui('ed.ayah'), 'Ayah'], ['en', ui('ed.translation'), 'Translation'], ['title', ui('ed.surah-name'), 'Surah name']];
         const cur = parts.find((x) => x[0] === colourKey)!;
@@ -1444,10 +1477,6 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
           ...colourPanel(cur[0], cur[2])(),
         ];
       } },
-    ] },
-    { id: 'text', icon: 'text', label: ui('ed.text'), options: [
-      { id: 'mode', icon: 'mode', label: ui('ed.text-mode'), panel: modePanel },
-      { id: 'text-effect', icon: 'effects', label: ui('ed.text-effect'), panel: effectPanel },
       { id: 'highlight', icon: 'highlight', label: ui('ed.highlight'), panel: highlightPanel },
       { id: 'tajweed', icon: 'colours', label: ui('ed.tajweed'), panel: () => [tajweedRow(), tajweedLegend(), note(ui('ed.tajweed-note'))] },
       { id: 'size', icon: 'size', label: ui('ed.size-place'), panel: placePanel },
@@ -1467,15 +1496,17 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
       { id: 'echo', icon: 'audio', label: ui('ed.sound'), panel: soundPanel },
       { id: 'reset', icon: 'reset', label: ui('ed.reset-audio'), disabled: () => !hasAudioEdits(), action: resetAudio },
     ] },
-    { id: 'scenes', icon: 'scenes', label: ui('ed.scenes'), options: [
-      { id: 'add', icon: 'plus', label: ui('ed.add'), panel: () => bgPicker(null) },
-      { id: 'change', icon: 'replace', label: ui('ed.change'), panel: () => bgPicker(sceneAtPlayhead()) },
-      { id: 'layout', icon: 'layout', label: ui('ed.arrange'), panel: arrangePanel },
-      { id: 'transition', icon: 'transition', label: ui('ed.transition'), panel: transitionPanel },
-      { id: 'adjust', icon: 'darken', label: ui('ed.adjust'), panel: adjustPanel },
-      { id: 'touches', icon: 'sparkle', label: ui('ed.touches'), panel: touchesPanel },
+    { id: 'effects', icon: 'sparkle', label: ui('ed.effects'), options: [
+      { id: 'applied', icon: 'effects', label: ui('ed.applied'), panel: appliedPanel },
+      { id: 'touches', icon: 'sparkle', label: ui('ed.add'), panel: touchesPanel },
     ] },
-    { id: 'layout', icon: 'layout', label: ui('ed.layout'), options: [
+    { id: 'filters', icon: 'colours', label: ui('ed.filters'), options: [
+      { id: 'grade', icon: 'colours', label: ui('ed.grade'), panel: filterPanel },
+    ] },
+    { id: 'adjust', icon: 'darken', label: ui('ed.adjust'), options: [
+      { id: 'darken', icon: 'darken', label: ui('ed.darken'), panel: adjustPanel },
+    ] },
+    { id: 'layout', icon: 'layout', label: ui('ed.format'), options: [
       { id: 'format', icon: 'full', label: ui('ed.format'), panel: formatRow },
       { id: 'title', icon: 'text', label: ui('ed.names'), panel: () => [
         row(ui('ed.place'), chips<TitlePos>([{ value: 'top', label: ui('ed.top') }, { value: 'below', label: ui('ed.below-the-ayah') }, { value: 'bottom', label: ui('ed.bottom') }],
