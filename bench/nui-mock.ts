@@ -82,6 +82,12 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
   }
   return false;
 };
+/** Benches: the labels of every tappable node (each surface's dock, top and body), in tree order. */
+(globalThis as any).__nuiLabels = () => {
+  const out: string[] = [];
+  for (const [, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) { const walk = (k: N) => { if (!k) return; if (k.tap && k.label) out.push(k.label); (k.kids ?? []).forEach(walk); }; if (n) walk(n); }
+  return out;
+};
 (globalThis as any).__nuiLive = () => [...surf.keys()];
 (globalThis as any).__nui = {
   font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); },

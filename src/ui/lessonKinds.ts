@@ -12,6 +12,7 @@ import { lt } from '../i18n/learn';
 import { h, haptic } from './dom';
 import { popIn, reduced, squash } from './juice';
 import { sfx } from './sfx';
+import { ct } from '../i18n/course';
 
 // The user's own character answers with them (front-end backlog, "the character reacts"): a happy hop for a right
 // answer, a cheer for three in a row, and for a mistake a calm, kind sink, never a frown. Only when they have one.
@@ -34,6 +35,8 @@ export interface KindCtx {
   meaningOf(a: number, i: number): string;
   /** Plays a word's own sound where the reciter's timings cover it (rule 8); resolves when done. */
   sayWord(a: number, i: number): Promise<void>;
+  /** Whether word i of ayah a has its own sound (the reciter's timings cover it): only then is it asked by ear. */
+  canSay?(a: number, i: number): boolean;
   refOf(a: number, b?: number): string;
 }
 
@@ -73,14 +76,33 @@ export function meaningCards(c: KindCtx): HTMLElement {
 
 // --- Exercises ---
 
+// Kinds (Duolingo's mix, from our own text only): recognise (which word means …, tap what you hear, tap the pairs),
+// recall (what comes next, which word goes here, how the next ayah starts, what the ayah means) and produce (build the
+// ayah from a word bank, put the ayat or the parts in order). Every card is chosen first and then checked (Check).
 export type Card =
   | { k: 'mean'; a: number; i: number; opts: [number, number][] }
-  | { k: 'next'; a: number; i: number; opts: string[]; back?: boolean }
-  | { k: 'fill'; a: number; i: number; opts: string[]; back?: boolean }
-  | { k: 'order'; ayat: boolean; pieces: { label: string; text: string }[] };
+  | { k: 'next' | 'fill' | 'listen'; a: number; i: number; opts: string[]; back?: boolean }
+  /** how ayah `a` starts, after the end of the ayah before it (`prev`); opts are the first words of three ayat */
+  | { k: 'start'; a: number; i: number; prev: string; opts: string[]; right: number }
+  /** what ayah `a` means: its translation among two others of the surah (i = -1: no single word) */
+  | { k: 'trans'; a: number; i: number; opts: string[]; right: number }
+  /** tap the pairs: words of the chunk and their meanings, each column in its own order */
+  | { k: 'match'; pairs: [number, number][]; left: number[]; right: number[] }
+  /** put in order; `extra` tiles at the end of `pieces` belong to no answer (a word bank), `words`: tiles are words */
+  | { k: 'order'; ayat: boolean; pieces: { label: string; text: string }[]; extra?: number; words?: boolean; a?: number; at?: number };
+export type Choice = Extract<Card, { opts: unknown }>;
 
-const NUM = /\u00a0[\u0660-\u0669]+$/; // the printed ayah number at the end of an ayah's last word
-const END = /[\u0660-\u0669\u06DD]/; // the end-of-ayah number (on the last word)
+const NUM = / [٠-٩]+$/; // the printed ayah number at the end of an ayah's last word
+const END = /[٠-٩۝]/; // the end-of-ayah number (on the last word)
+/** The word a card asks about (kept as weak when missed), if it asks about one. */
+export const wordOf = (card: Card): [number, number] | null =>
+  'i' in card && card.k !== 'trans' && card.i >= 0 ? [card.a, card.i] : null;
+/** The right option of a choice card (index into opts). */
+export function rightOf(c: KindCtx, k: Choice): number {
+  if (k.k === 'mean') return k.opts.findIndex(([a, i]) => a === k.a && i === k.i);
+  if (k.k === 'start' || k.k === 'trans') return k.right;
+  return k.opts.indexOf(c.words[k.a - 1][k.i]);
+}
 /** 2 other words of the surah that differ from `answer` (from the chunk first: harder to tell apart). */
 function others(c: KindCtx, answer: string, shown: string[], n = 2): string[] {
   const near: string[] = [], far: string[] = [];
@@ -93,51 +115,136 @@ function others(c: KindCtx, answer: string, shown: string[], n = 2): string[] {
   for (const pool of [shuffle(near), shuffle(far)]) for (const w of pool) { if (out.size >= n) break; out.add(w); }
   return [...out];
 }
+/** Other ayat of the surah, nearest to the chunk first (closer ones are harder to tell apart). */
+function nearAyat(c: KindCtx, not: number[]): number[] {
+  const [f, l] = c.range, mid = (f + l) / 2;
+  return c.words.map((_, x) => x + 1).filter((x) => !not.includes(x))
+    .sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid) + (Math.random() - 0.5) * 6);
+}
+
+function meanCard(c: KindCtx, all: [number, number][]): Card | null {
+  // Only words whose meaning is listed and differs from the other choices. The last word of an ayah carries its number,
+  // which would give it away: left out where possible.
+  const inner = all.filter(([a, i]) => i < c.words[a - 1].length - 1);
+  const meant0 = all.filter(([a, i]) => c.meaningOf(a, i).trim());
+  const meantIn = meant0.filter((x) => inner.includes(x));
+  const meant = meantIn.length >= 3 ? meantIn : meant0;
+  if (meant.length < 3) return null;
+  const [a, i] = pick(meant);
+  const seen = new Set([c.words[a - 1][i]]), means = new Set([c.meaningOf(a, i).trim()]);
+  const opts = shuffle(meant).filter(([x, y]) => {
+    const w = c.words[x - 1][y], mm = c.meaningOf(x, y).trim();
+    if (seen.has(w) || means.has(mm)) return false;
+    seen.add(w); means.add(mm); return true;
+  }).slice(0, 2);
+  return opts.length === 2 ? { k: 'mean', a, i, opts: shuffle([[a, i], ...opts] as [number, number][]) } : null;
+}
+function wordCard(c: KindCtx, k: 'next' | 'fill' | 'listen', at: [number, number] | null): Card | null {
+  if (!at) return null;
+  const [a, i] = at, answer = c.words[a - 1][i], wrong = others(c, answer, c.words[a - 1]);
+  return wrong.length === 2 ? { k, a, i, opts: shuffle([answer, ...wrong]) } : null;
+}
+/** How does the next ayah start? The end of ayah a-1, then the first words of three ayat. */
+function startCard(c: KindCtx, a: number): Card | null {
+  const prev = c.words[a - 2], ws = c.words[a - 1];
+  if (!prev?.length || !ws?.length) return null;
+  const head = (x: number) => c.words[x - 1].slice(0, 3).join(' ').replace(NUM, '');
+  const right = head(a), seen = new Set([right]), wrong: string[] = [];
+  for (const x of nearAyat(c, [a, a - 1])) {
+    const hx = head(x);
+    if (!hx || seen.has(hx)) continue;
+    seen.add(hx); wrong.push(hx);
+    if (wrong.length === 2) break;
+  }
+  if (wrong.length < 2) return null;
+  const opts = shuffle([right, ...wrong]);
+  return { k: 'start', a, i: 0, prev: prev.slice(-4).join(' '), opts, right: opts.indexOf(right) };
+}
+/** What does this ayah mean? Its translation among two others of the surah (short ayat and translations only). */
+function transCard(c: KindCtx, a: number): Card | null {
+  const t0 = c.trans[a - 1]?.trim(), LONG = 170;
+  if (!t0 || t0.length > LONG || c.words[a - 1].length > 18) return null;
+  const seen = new Set([t0]), wrong: string[] = [];
+  for (const x of nearAyat(c, [a])) {
+    const tx = c.trans[x - 1]?.trim();
+    if (!tx || tx.length > LONG || seen.has(tx)) continue;
+    seen.add(tx); wrong.push(tx);
+    if (wrong.length === 2) break;
+  }
+  if (wrong.length < 2) return null;
+  const opts = shuffle([t0, ...wrong]);
+  return { k: 'trans', a, i: -1, opts, right: opts.indexOf(t0) };
+}
+/** Tap the pairs: up to 4 words of the chunk with short, different meanings. */
+function matchCard(c: KindCtx, all: [number, number][]): Card | null {
+  const ws = new Set<string>(), ms = new Set<string>(), pairs: [number, number][] = [];
+  for (const [a, i] of shuffle(all)) {
+    const w = c.words[a - 1][i], m = c.meaningOf(a, i).trim();
+    if (!m || m.length > 26 || END.test(w) || ws.has(w) || ms.has(m)) continue;
+    ws.add(w); ms.add(m); pairs.push([a, i]);
+    if (pairs.length === 4) break;
+  }
+  if (pairs.length < 3) return null;
+  const ix = pairs.map((_, k) => k);
+  let left = shuffle(ix), right = shuffle(ix);
+  if (right.every((v, k) => v === left[k])) right = right.reverse();
+  return { k: 'match', pairs, left, right };
+}
+/** Build the ayah (or 4-7 words of a long one) from a word bank holding two words that belong elsewhere. */
+function buildCard(c: KindCtx, a: number): Card | null {
+  const ws = c.words[a - 1];
+  if (!ws || ws.length < 3) return null;
+  const n = ws.length <= 7 ? ws.length : 4 + Math.floor(Math.random() * 4);
+  const from = ws.length <= 7 ? 0 : Math.floor(Math.random() * (ws.length - n + 1));
+  const span = ws.slice(from, from + n).map((w) => w.replace(NUM, ''));
+  const extra = others(c, span[0], ws).map((w) => w.replace(NUM, '')).filter((w) => !span.includes(w)).slice(0, 2);
+  if (extra.length < 2) return null;
+  return { k: 'order', ayat: false, words: true, a, at: from, extra: 2, pieces: [...span, ...extra].map((text) => ({ label: '', text })) };
+}
 
 export function buildCards(c: KindCtx): Card[] {
   const [f, l] = c.range;
   const all: [number, number][] = [];
   for (let a = f; a <= l; a++) c.words[a - 1].forEach((_, i) => all.push([a, i]));
-  const total = Math.max(3, Math.min(6, Math.round(all.length / 4)));
-  // Weak words come first: a missed word is asked again.
+  // Duolingo-length runs, mixed: 6 cards for a short chunk, up to 12 for a long one.
+  const total = Math.max(6, Math.min(12, Math.round(all.length / 3) + 3));
+  // Weak words come first: a missed word is asked again. A word is asked once per run.
   const weak = weakWords(c.s, f, l).filter(([a, i]) => i < c.words[a - 1].length);
-  const spot = (minI: number, maxBack: number): [number, number] | null => {
-    const ok = all.filter(([a, i]) => i >= minI && i <= c.words[a - 1].length - 1 - maxBack);
-    const w = weak.filter(([a, i]) => ok.some(([x, y]) => x === a && y === i));
-    return w.length ? pick(w) : ok.length ? pick(ok) : null;
+  const used = new Set<string>();
+  const spot = (minI: number, maxBack: number, ok: (a: number, i: number) => boolean = () => true): [number, number] | null => {
+    const can = all.filter(([a, i]) => i >= minI && i <= c.words[a - 1].length - 1 - maxBack && !used.has(`${a}:${i}`) && ok(a, i));
+    const w = weak.filter(([a, i]) => can.some(([x, y]) => x === a && y === i));
+    const at = w.length ? pick(w) : can.length ? pick(can) : null;
+    if (at) used.add(`${at[0]}:${at[1]}`);
+    return at;
   };
-  const cards: Card[] = [];
-  // Which word means …? (only words whose meaning is listed and differs from the other choices)
-  // The last word of an ayah carries its number, which would give it away: left out where possible.
-  const inner = all.filter(([a, i]) => i < c.words[a - 1].length - 1);
-  const meant0 = all.filter(([a, i]) => c.meaningOf(a, i).trim());
-  const meantIn = meant0.filter((x) => inner.includes(x));
-  const meant = meantIn.length >= 3 ? meantIn : meant0;
-  if (meant.length >= 3) {
-    const [a, i] = pick(meant);
-    const m0 = c.meaningOf(a, i).trim();
-    const seen = new Set([c.words[a - 1][i]]), means = new Set([m0]);
-    const opts = shuffle(meant).filter(([x, y]) => {
-      const w = c.words[x - 1][y], mm = c.meaningOf(x, y).trim();
-      if (seen.has(w) || means.has(mm)) return false;
-      seen.add(w); means.add(mm); return true;
-    }).slice(0, 2);
-    if (opts.length === 2) cards.push({ k: 'mean', a, i, opts: shuffle([[a, i], ...opts] as [number, number][]) });
-  }
+  const ayahIn = () => f + Math.floor(Math.random() * (l - f + 1));
+  const heard = (a: number, i: number) => !!c.canSay?.(a, i);
+  const makers: Record<string, () => Card | null> = {
+    mean: () => meanCard(c, all),
+    match: () => matchCard(c, all),
+    listen: () => wordCard(c, 'listen', spot(0, 1, heard) ?? spot(0, 0, heard)),
+    next: () => wordCard(c, 'next', spot(1, 1) ?? spot(1, 0)),
+    fill: () => wordCard(c, 'fill', spot(1, 1)),
+    start: () => { const a = Math.max(2, ayahIn()); return a <= c.words.length ? startCard(c, a) : null; },
+    trans: () => transCard(c, ayahIn()),
+    build: () => buildCard(c, ayahIn()),
+  };
+  const once = new Set(['mean', 'match']);
+  const take = (k: string, into: Card[]) => { const x = makers[k](); if (x) { into.push(x); if (once.has(k)) delete makers[k]; } return !!x; };
+  // Recognise, then recall, then produce (build and order close the run).
+  const first: Card[] = [], mid: Card[] = [], last: Card[] = [];
+  for (const k of shuffle(['mean', 'listen', 'match'])) take(k, first);
+  take('build', last);
   const order = orderCard(c);
-  while (cards.length < total - (order ? 1 : 0)) {
-    const kind = cards.length % 2 ? 'fill' : 'next';
-    const at = spot(1, 1) ?? (kind === 'next' ? spot(1, 0) : null);
-    if (!at) break;
-    const [a, i] = at;
-    const answer = c.words[a - 1][i];
-    const wrong = others(c, answer, c.words[a - 1]);
-    if (wrong.length < 2) break;
-    cards.push({ k: kind, a, i, opts: shuffle([answer, ...wrong]) });
-    const wi = weak.findIndex(([x, y]) => x === a && y === i);
-    if (wi >= 0) weak.splice(wi, 1);
+  if (order) last.push(order);
+  const recall = ['next', 'fill', 'start', 'trans', 'listen', 'build', 'next', 'fill', 'start', 'trans'];
+  let misses = 0;
+  for (let k = 0; first.length + mid.length + last.length < total && misses < recall.length; k++) {
+    const kind = recall[(k + Math.floor(Math.random() * 2)) % recall.length];
+    if (!makers[kind] || !take(kind, mid)) misses++;
   }
-  if (order) cards.push(order);
+  const cards = noTwins([...first, ...spread(mid), ...last]);
   // Spaced comebacks (Duolingo's review): the ayat learned just before this chunk come back first as a warm-up, and an
   // older weak word at the end. Marked "Review"; a wrong one never dims a lamp.
   if (f > 1) {
@@ -153,6 +260,30 @@ export function buildCards(c: KindCtx): Card[] {
     }
   }
   return cards;
+}
+/** Shuffled so that no two cards of one kind follow each other where another kind can go between. */
+function spread(cards: Card[]): Card[] {
+  const left = shuffle(cards), out: Card[] = [];
+  while (left.length) {
+    const k = left.findIndex((x) => x.k !== out[out.length - 1]?.k);
+    out.push(left.splice(k < 0 ? 0 : k, 1)[0]);
+  }
+  return out;
+}
+
+/** No kind twice in a row across the groups too: a twin swaps with a later card where neither lands beside its own kind. */
+function noTwins(xs: Card[]): Card[] {
+  const out = xs.slice();
+  const twin = (k: number) => k > 0 && k < out.length && out[k].k === out[k - 1].k;
+  for (let i = 1; i < out.length; i++) {
+    if (!twin(i)) continue;
+    for (let j = i + 1; j < out.length; j++) {
+      [out[i], out[j]] = [out[j], out[i]];
+      if (![i, i + 1, j, j + 1].some(twin)) break;
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+  }
+  return out;
 }
 
 /** Put in order: up to 4 consecutive ayat of the chunk, or a single long ayah's three parts. */
@@ -171,6 +302,17 @@ function orderCard(c: KindCtx): Card | null {
   const cut1 = Math.round(ws.length / 3), cut2 = Math.round((2 * ws.length) / 3);
   return { k: 'order', ayat: false, pieces: [ws.slice(0, cut1), ws.slice(cut1, cut2), ws.slice(cut2)].map((p) => ({ label: '', text: p.join(' ').replace(NUM, '') })) };
 }
+/** A word-bank card on part of a long ayah: the words just before it (up to 3), so it is clear where the part starts. */
+export function leadOf(c: KindCtx, card: Extract<Card, { k: 'order' }>): string {
+  if (!card.words || !card.a || !card.at) return '';
+  const ws = c.words[card.a - 1];
+  return (card.at > 3 ? '… ' : '') + ws.slice(Math.max(0, card.at - 3), card.at).join(' ');
+}
+/** How many pieces an order card's answer has (the word bank's extra tiles left out). */
+export const need = (card: Extract<Card, { k: 'order' }>) => card.pieces.length - (card.extra ?? 0);
+/** Placed in the right order: by text, so the same word twice may go either way. */
+export const inOrder = (card: Extract<Card, { k: 'order' }>, placed: number[]) =>
+  placed.length === need(card) && placed.every((v, i) => card.pieces[v].text === card.pieces[i].text);
 
 /** Lamps (src/data/learnLamps.ts): a wrong answer dims one; with none left the run rests (`rest`). */
 export interface DrillLamps {
@@ -182,176 +324,161 @@ export interface DrillLamps {
   rest(resume: () => void): HTMLElement;
 }
 
-/** The run of exercise cards; `done(missed)` when the last one is answered. */
+const GOODS = ['learn.good1', 'learn.good2', 'learn.good3'] as const;
+/** "3 in a row!" at 3, 5, 10 and every 5 after (Duolingo's streak inside a lesson). */
+export const inRow = (n: number) => n === 3 || (n >= 5 && n % 5 === 0);
+/** The speaker of "tap what you hear" (24 box, currentColor), one drawing for the web and the phone. */
+export const SPEAKER = '<path d="M4 9.5h3.2L12 5.6v12.8l-4.8-3.9H4z" fill="currentColor"/><path d="M15.6 8.4a5 5 0 0 1 0 7.2M18.2 5.8a8.6 8.6 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>';
+const speaker = () => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = SPEAKER;
+  return s;
+};
+
+/**
+ * The run of exercise cards; `done(missed)` when the last one is answered. Drawn from the same state as the phone's
+ * own screen (`DrillRun`): pick an answer, then Check; the verdict panel rises with Continue.
+ */
 export function drills(c: KindCtx, done: (missed: number) => void, lamps?: DrillLamps): HTMLElement {
-  const cards = buildCards(c);
   const box = h('div', { class: 'lk lk-drill', dir: uiDir() });
-  const bar = h('div', { class: 'lk-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(cards.length) }, h('span'));
+  const bar = h('div', { class: 'lk-bar', role: 'progressbar', 'aria-valuemin': '0' }, h('span'));
   const stage = h('div', { class: 'lk-stage', 'aria-live': 'polite' });
   const foot = h('div', { class: 'lk-foot' });
   box.append(lamps ? h('div', { class: 'lk-top' }, bar, lamps.row) : bar, stage, foot);
-  if (!cards.length) { queueMicrotask(() => done(0)); return box; }
-  const queue = cards.slice();
-  let right = 0, missed = 0, lit = 1;
-  const retried = new Set<Card>();
-  // The words missed in this run, looked at once more before reciting (kindness: the right word, its meaning, its sound).
-  const slips: [number, number][] = [];
+  let coach: Coach | null = null;
+  void coachFor().then((x) => { coach = x; });
+  let run: DrillRun | null = null, shown = -1, judged = -1;
 
-  const setBar = () => {
-    const p = Math.min(1, right / cards.length);
-    (bar.firstChild as HTMLElement).style.width = `${Math.max(4, p * 100)}%`;
-    bar.setAttribute('aria-valuenow', String(right));
+  const paint = () => {
+    const d = run;
+    if (!d) return;
+    bar.setAttribute('aria-valuemax', String(d.cards.length));
+    bar.setAttribute('aria-valuenow', String(d.right));
+    (bar.firstChild as HTMLElement).style.width = `${Math.max(4, d.progress * 100)}%`;
+    if (d.resting && lamps) { shown = -1; foot.className = 'lk-foot'; foot.replaceChildren(); stage.replaceChildren(lamps.rest(() => d.resume())); return; }
+    if (d.looking) { shown = -1; lookAgain(d); return; }
+    const card = d.card;
+    if (!card) return;
+    const fresh = d.n !== shown;
+    shown = d.n;
+    stage.classList.toggle('answered', d.answered);
+    stage.replaceChildren(h('div', { class: 'lk-card' }, ...body(d, card)));
+    if (fresh && !reduced()) popIn(stage.firstElementChild!, { stiffness: 260, damping: 22 });
+    if (fresh && card.k === 'listen') setTimeout(() => { if (d.card === card) void c.sayWord(card.a, card.i); }, 300);
+    if (d.answered) { if (judged !== d.n) { judged = d.n; verdict(d, card); } } else { judged = -1; checkRow(d, card); }
   };
 
-  let coach: Coach | null = null, streakRight = 0;
-  void coachFor().then((c) => { coach = c; });
-  function feedback(ok: boolean, card: Card, answerNode: Node | null) {
-    foot.className = `lk-foot show ${ok ? 'good' : 'bad'}${coach ? ' with-coach' : ''}`;
-    const cont = h('button', { class: 'primary lk-continue', onclick: () => next() }, lt('learn.continue'));
-    streakRight = ok ? streakRight + 1 : 0;
-    if (coach) {
-      const c = coach;
-      setTimeout(() => {
-        if (!ok) { c.encourage(); return; }
-        if (streakRight >= 3 && streakRight % 3 === 0) { c.face('star', 1800); c.cheer(1500); } else c.happy();
-      }, 120);
+  const tap = (f: () => void) => () => { haptic(6); f(); };
+  function optBtn(d: DrillRun, k: number, label: Node, right: number, extra = '') {
+    const st = d.answered ? (k === right ? ' right' : k === d.chosen ? ' wrong' : '') : k === d.chosen ? ' sel' : '';
+    return h('button', { class: `lk-opt${extra}${st}`, 'aria-pressed': String(k === d.chosen), onclick: tap(() => d.select(k)) }, label);
+  }
+  const blankOf = (d: DrillRun, answer: string, pick: string, keep: string) =>
+    h('span', { class: `lk-blank${d.answered ? ' filled' : pick ? ' sel' : ''}` }, d.answered ? answer : pick || keep);
+
+  function body(d: DrillRun, card: Card): Node[] {
+    const q = (key: Parameters<typeof lt>[0]) => h('p', { class: 'lk-q' }, lt(key));
+    if (card.k === 'match') return matchBody(d, card);
+    if (card.k === 'order') return orderBody(d, card);
+    const right = rightOf(c, card);
+    const opts = (labels: Node[], extra = '') => h('div', { class: 'lk-opts' }, ...labels.map((l, k) => optBtn(d, k, l, right, extra)));
+    const pick = d.chosen >= 0 && card.k !== 'mean' ? card.opts[d.chosen] : '';
+    if (card.k === 'mean') return [q('learn.qMeans'), h('p', { class: 'lk-meant' }, `“${c.meaningOf(card.a, card.i)}”`), opts(card.opts.map(([a, i]) => ar(c.words[a - 1][i])))];
+    if (card.k === 'trans') {
+      return [q('learn.qTrans'), h('p', { class: 'lk-ayahref' }, c.refOf(card.a)), h('p', { class: 'lk-line lk-whole', lang: 'ar', dir: 'rtl' }, c.words[card.a - 1].join(' ')),
+        opts(card.opts.map((t) => h('span', { lang: c.tr.lang, dir: c.tr.dir }, t)), ' lk-opt-tr')];
     }
+    if (card.k === 'start') {
+      return [q('learn.qStart'),
+        h('p', { class: 'lk-line lk-prev', lang: 'ar', dir: 'rtl' }, h('span', { class: 'lk-more' }, '… '), card.prev),
+        h('p', { class: 'lk-ayahref' }, c.refOf(card.a)),
+        h('p', { class: 'lk-line', lang: 'ar', dir: 'rtl' }, blankOf(d, card.opts[right], pick, '……'), ' ', h('span', { class: 'lk-more' }, '…')),
+        opts(card.opts.map((t) => ar(t)))];
+    }
+    const back = card.back ? [h('p', { class: 'lk-back' }, lt('learn.reviewKicker'))] : [];
+    if (card.k === 'listen') {
+      return [...back, q('learn.qListen'),
+        h('button', { class: 'lk-say', 'aria-label': lt('learn.qListen'), onclick: () => void c.sayWord(card.a, card.i) }, speaker()),
+        opts(card.opts.map((w) => ar(w)))];
+    }
+    const ws = c.words[card.a - 1], blank = blankOf(d, ws[card.i], pick, ws[card.i]);
+    const line = h('p', { class: 'lk-line', lang: 'ar', dir: 'rtl' },
+      ...ws.flatMap((w, i) => i === card.i ? [blank, ' '] : card.k === 'next' && i > card.i ? [] : [w, ' ']),
+      card.k === 'next' ? h('span', { class: 'lk-more' }, '…') : '');
+    return [...back, q(card.k === 'next' ? 'learn.qNext' : 'learn.qFill'), h('p', { class: 'lk-ayahref' }, c.refOf(card.a)), line, opts(card.opts.map((w) => ar(w)))];
+  }
+
+  function matchBody(d: DrillRun, card: Extract<Card, { k: 'match' }>): Node[] {
+    const tile = (side: 'l' | 'r', p: number) => {
+      const [a, i] = card.pairs[p];
+      const found = d.found.includes(p), sel = d.pickM?.side === side && d.pickM.k === p, bad = d.flash?.[side === 'l' ? 0 : 1] === p;
+      return h('button', { class: `lk-opt lk-pair${found ? ' done' : sel ? ' sel' : bad ? ' wrong' : ''}`, disabled: found, onclick: tap(() => d.pair(side, p)) },
+        side === 'l' ? ar(c.words[a - 1][i]) : h('span', { dir: 'ltr', lang: 'en' }, c.meaningOf(a, i).trim()));
+    };
+    return [h('p', { class: 'lk-q' }, lt('learn.qMatch')), h('div', { class: 'lk-pairs' },
+      h('div', { class: 'lk-pcol' }, ...card.left.map((p) => tile('l', p))),
+      h('div', { class: 'lk-pcol' }, ...card.right.map((p) => tile('r', p))))];
+  }
+
+  const lead = (card: Extract<Card, { k: 'order' }>) => leadOf(c, card);
+  function orderBody(d: DrillRun, card: Extract<Card, { k: 'order' }>): Node[] {
+    const w = card.words ? ' w' : '';
+    const piece = (i: number, st: string, on?: () => void) => h('button', { class: `lk-piece${w}${st}`, onclick: on ? tap(on) : undefined }, ar(card.pieces[i].text));
+    const slots = d.answered
+      ? (d.ok ? d.placedAt.map((i) => piece(i, ' right')) : card.pieces.slice(0, need(card)).map((p, k) => piece(k, card.pieces[d.placedAt[k]]?.text === p.text ? ' right' : ' wrong')))
+      : d.placed.map((i, k) => piece(i, '', () => d.unplace(k)));
+    // Word bank: a placed word leaves its ghost in the bank (the bank never jumps); ayat and parts leave it.
+    const pool = d.answered ? [] : d.mix.flatMap((i) => !d.placed.includes(i) ? [piece(i, '', () => d.place(i))]
+      : card.words ? [h('span', { class: 'lk-piece w gone', 'aria-hidden': 'true' }, ar(card.pieces[i].text))] : []);
+    const a = card.a ?? 0, whole = card.words && a && need(card) === c.words[a - 1].length && c.trans[a - 1];
+    return [h('p', { class: 'lk-q' }, lt(card.words ? 'learn.qBuild' : card.ayat ? 'learn.qOrder' : 'learn.qOrderParts')),
+      ...(card.words && a ? [h('p', { class: 'lk-ayahref' }, c.refOf(a))] : []),
+      ...(whole ? [h('p', { class: 'lk-trans lk-hint', lang: c.tr.lang, dir: c.tr.dir }, c.trans[a - 1])] : []),
+      ...(lead(card) ? [h('p', { class: 'lk-line lk-prev', lang: 'ar', dir: 'rtl' }, lead(card), h('span', { class: 'lk-more' }, ' …'))] : []),
+      h('div', { class: `lk-slots${w}${slots.length ? '' : ' empty'}`, dir: card.words ? 'rtl' : undefined }, ...slots),
+      h('div', { class: `lk-pool${w}`, dir: card.words ? 'rtl' : undefined }, ...pool)];
+  }
+
+  function checkRow(d: DrillRun, card: Card) {
+    if (card.k === 'match') { foot.className = 'lk-foot'; foot.replaceChildren(); return; }
+    foot.className = 'lk-foot ready';
+    foot.replaceChildren(h('button', { class: 'primary lk-check', disabled: !d.ready, onclick: () => d.check() }, lt('learn.check')));
+  }
+
+  function answerOf(d: DrillRun, card: Card): (Node | string)[] | null {
+    if (d.ok || card.k === 'match') return null;
+    if (card.k === 'order') return [lt('learn.rightOrder')];
+    if (card.k === 'trans') return [h('span', { lang: c.tr.lang, dir: c.tr.dir }, card.opts[card.right])];
+    if (card.k === 'start') return [lt('learn.answerIs'), ' ', ar(card.opts[card.right])];
+    const mean = card.k !== 'mean' ? c.meaningOf(card.a, card.i).trim() : '';
+    return [lt('learn.answerIs'), ' ', ar(c.words[card.a - 1][card.i]), ...(mean ? [h('span', { class: 'lk-ansmean', dir: 'ltr', lang: 'en' }, `“${mean}”`)] : [])];
+  }
+
+  function verdict(d: DrillRun, card: Card) {
+    foot.className = `lk-foot show ${d.ok ? 'good' : 'bad'}${coach ? ' with-coach' : ''}`;
+    const cont = h('button', { class: 'primary lk-continue', onclick: () => d.next() }, lt('learn.continue'));
+    const ans = answerOf(d, card);
+    const title = d.ok ? (inRow(d.streak) ? ct('c.combo', { n: d.streak }) : lt(GOODS[d.right % 3])) : lt('learn.notQuite');
     foot.replaceChildren(
       ...(coach ? [h('span', { class: 'lk-coach-box', 'aria-hidden': 'true' }, coach.el)] : []),
-      h('div', { class: 'lk-verdict' },
-        h('strong', {}, lt(ok ? pick(['learn.good1', 'learn.good2', 'learn.good3'] as const) : 'learn.notQuite')),
-        !ok && answerNode ? h('span', { class: 'lk-answer' }, ...((answerNode as Element).classList?.contains('lk-ar') ? [lt('learn.answerIs'), ' ', answerNode] : [answerNode])) : ''),
+      h('div', { class: 'lk-verdict' }, h('strong', {}, title), ans ? h('span', { class: 'lk-answer' }, ...ans) : ''),
       cont);
     if (!reduced()) popIn(foot.firstElementChild!);
     setTimeout(() => cont.focus(), 30);
-    if (ok) { right++; setBar(); sfx.pop(Math.min(right, 4)); haptic(8); } else {
-      haptic(30);
-      missed++;
-      if (!retried.has(card)) { retried.add(card); queue.push(card); }
-      if (card.k !== 'order' && !slips.some(([a, i]) => a === card.a && i === card.i)) slips.push([card.a, card.i]);
-      if (lamps && !('back' in card && card.back)) lit = lamps.wrong();
-    }
-  }
-
-  function choice(card: Card & { k: 'next' | 'fill' | 'mean' }, label: Node, isRight: boolean, onRight?: () => void) {
-    const b = h('button', { class: 'lk-opt' }, label);
-    b.addEventListener('click', () => {
-      if (stage.classList.contains('answered')) return;
-      stage.classList.add('answered');
-      const a = card.a, i = card.i;
-      if (isRight) {
-        b.classList.add('right');
-        squash(b, 0.15);
-        markStrong(c.s, a, i);
-        onRight?.();
-        void c.sayWord(a, i);
-        feedback(true, card, null);
-      } else {
-        b.classList.add('wrong');
-        stage.querySelector('.lk-opt.is')?.classList.add('right', 'soft');
-        markWeak(c.s, a, i);
-        feedback(false, card, ar(c.words[a - 1][i]));
-        // Right away: the right word's meaning beside it, and its sound where the reciter's timings cover it.
-        const mean = c.meaningOf(a, i).trim();
-        if (mean && card.k !== 'mean') foot.querySelector('.lk-answer')?.append(h('span', { class: 'lk-ansmean', dir: 'ltr', lang: 'en' }, `“${mean}”`));
-        setTimeout(() => void c.sayWord(a, i), 350);
-      }
-    });
-    if (isRight) b.classList.add('is');
-    return b;
-  }
-
-  function show(card: Card) {
-    stage.classList.remove('answered');
-    foot.className = 'lk-foot';
-    foot.replaceChildren();
-    let body: Node[];
-    if (card.k === 'mean') {
-      const m0 = c.meaningOf(card.a, card.i);
-      body = [
-        h('p', { class: 'lk-q' }, lt('learn.qMeans')),
-        h('p', { class: 'lk-meant' }, `“${m0}”`),
-        h('div', { class: 'lk-opts' }, ...card.opts.map(([a, i]) => {
-          const b = choice(card, ar(c.words[a - 1][i]), a === card.a && i === card.i);
-          return b;
-        })),
-      ];
-    } else if (card.k === 'next' || card.k === 'fill') {
-      const ws = c.words[card.a - 1];
-      const blank = h('span', { class: 'lk-blank' }, ws[card.i]);
-      const line = h('p', { class: 'lk-line', lang: 'ar', dir: 'rtl' },
-        ...ws.flatMap((w, i) => i === card.i ? [blank, ' '] : card.k === 'next' && i > card.i ? [] : [w, ' ']),
-        card.k === 'next' ? h('span', { class: 'lk-more' }, '…') : '');
-      const fillIn = () => { blank.classList.add('filled'); if (!reduced()) popIn(blank); };
-      body = [
-        ...(card.back ? [h('p', { class: 'lk-back' }, lt('learn.reviewKicker'))] : []),
-        h('p', { class: 'lk-q' }, lt(card.k === 'next' ? 'learn.qNext' : 'learn.qFill')),
-        h('p', { class: 'lk-ayahref' }, c.refOf(card.a)),
-        line,
-        h('div', { class: 'lk-opts' }, ...card.opts.map((w) => choice(card, ar(w), w === ws[card.i], fillIn))),
-      ];
-    } else {
-      body = orderBody(card);
-    }
-    stage.replaceChildren(h('div', { class: 'lk-card' }, ...body));
-    if (!reduced()) popIn(stage.firstElementChild!, { stiffness: 260, damping: 22 });
-  }
-
-  function orderBody(card: Card & { k: 'order' }): Node[] {
-    const placed: number[] = [];
-    let mix = shuffle(card.pieces.map((_, i) => i));
-    if (mix.every((v, i) => v === i)) mix = mix.reverse();
-    const slots = h('div', { class: 'lk-slots' });
-    const pool = h('div', { class: 'lk-pool' });
-    const check = h('button', { class: 'primary lk-check', disabled: true }, lt('learn.check'));
-    const piece = (i: number, on: () => void) => {
-      const p = card.pieces[i];
-      return h('button', { class: 'lk-piece', onclick: on }, p.label ? h('span', { class: 'lk-plabel' }, p.label) : '', ar(p.text));
-    };
-    const paint = () => {
-      slots.replaceChildren(...placed.map((i, k) => piece(i, () => { if (stage.classList.contains('answered')) return; placed.splice(k, 1); paint(); })));
-      pool.replaceChildren(...mix.filter((i) => !placed.includes(i)).map((i) => piece(i, () => { placed.push(i); paint(); if (!reduced()) popIn(slots.lastElementChild!); })));
-      check.disabled = placed.length !== card.pieces.length;
-      slots.classList.toggle('empty', !placed.length);
-    };
-    check.addEventListener('click', () => {
-      if (stage.classList.contains('answered')) return;
-      stage.classList.add('answered');
-      const ok = placed.every((v, i) => v === i);
-      check.hidden = true;
-      if (ok) [...slots.children].forEach((el) => el.classList.add('right'));
-      else {
-        // Shown in the right order, the pieces that were out of place marked.
-        slots.replaceChildren(...card.pieces.map((_, i) => { const el = piece(i, () => {}); el.classList.add(placed[i] === i ? 'right' : 'wrong'); return el; }));
-      }
-      feedback(ok, card, ok ? null : h('span', {}, lt('learn.rightOrder')));
-    });
-    paint();
-    return [h('p', { class: 'lk-q' }, lt(card.ayat ? 'learn.qOrder' : 'learn.qOrderParts')), slots, pool, check];
-  }
-
-  function next() {
-    // No lamp left: the run rests here until one is lit again (reciting from memory stays open).
-    if (lamps && lit <= 0 && queue.length) {
-      foot.className = 'lk-foot';
-      foot.replaceChildren();
-      stage.replaceChildren(lamps.rest(() => { lit = 1; next(); }));
-      return;
-    }
-    const card = queue.shift();
-    if (!card) { if (slips.length) lookAgain(); else done(missed); return; }
-    show(card);
+    const x = coach;
+    if (x) setTimeout(() => { if (!d.ok) x.encourage(); else if (inRow(d.streak)) { x.face('star', 1800); x.cheer(1500); } else x.happy(); }, 120);
   }
 
   /** Before reciting: each word missed once more, with its meaning; tap to hear it. */
-  function lookAgain() {
+  function lookAgain(d: DrillRun) {
     foot.className = 'lk-foot';
     foot.replaceChildren();
-    const go = h('button', { class: 'primary lk-continue', onclick: () => done(missed) }, lt('learn.fixGo'));
+    const go = h('button', { class: 'primary lk-continue', onclick: () => d.finish() }, lt('learn.fixGo'));
     stage.replaceChildren(h('div', { class: 'lk-card lk-fix' },
       h('p', { class: 'lk-q' }, lt('learn.fixTitle')),
       h('p', { class: 'muted small' }, lt('learn.fixSub')),
-      h('div', { class: 'lk-fixlist' }, ...slips.map(([a, i], k) => {
+      h('div', { class: 'lk-fixlist' }, ...d.slips.map(([a, i], k) => {
         const mean = c.meaningOf(a, i).trim();
         const b = h('button', { class: 'lk-fixw', style: `--d:${k * 70}ms`, onclick: () => { squash(b, 0.12); void c.sayWord(a, i); } },
           ar(c.words[a - 1][i]), h('span', { class: 'lk-gloss', dir: 'ltr', lang: 'en' }, mean || '·'), h('span', { class: 'lk-fixref' }, c.refOf(a)));
@@ -361,27 +488,32 @@ export function drills(c: KindCtx, done: (missed: number) => void, lamps?: Drill
     if (!reduced()) popIn(stage.firstElementChild!, { stiffness: 260, damping: 22 });
     setTimeout(() => go.focus(), 30);
   }
-  setBar();
-  next();
+
+  run = new DrillRun(c, done, lamps ? { wrong: () => lamps.wrong() } : null, paint);
+  paint();
   return box;
 }
 
 /**
- * The same run of exercise cards as state, for the phone's own screen (src/native/screens/hifzLesson.ts): the
- * screen is drawn from these fields and calls the methods; `changed` asks for a repaint.
+ * The same run of exercise cards as state, for the web above and the phone's own screen
+ * (src/native/screens/hifzLesson.ts): the screen is drawn from these fields and calls the methods; `changed` asks for
+ * a repaint. Every card is answered by picking (an option, pieces in order, pairs) and then Check.
  */
 export class DrillRun {
   readonly cards: Card[];
   readonly queue: Card[];
   card: Card | null = null;
   right = 0; missed = 0; lit = 1; streak = 0; n = 0;
-  /** answered: the verdict is showing (`ok`), `chosen` the option tapped (index into opts) */
+  /** answered: the verdict is showing (`ok`); `chosen` the option picked (index into opts), free to change until Check */
   answered = false; ok = false; chosen = -1;
-  /** order cards: pieces placed (indices into pieces), the pool's order; after Check, `placedAt` as it was */
+  /** order cards: pieces placed (indices into pieces), the bank's order; after Check, `placedAt` as it was */
   placed: number[] = []; mix: number[] = []; placedAt: number[] = [];
+  /** match cards: the pairs found (indices into pairs), the tile picked first, a wrong pair showing [left, right] */
+  found: number[] = []; pickM: { side: 'l' | 'r'; k: number } | null = null; flash: [number, number] | null = null;
   resting = false; looking = false;
   readonly slips: [number, number][] = [];
   private retried = new Set<Card>();
+  private flashT = 0;
   /** a new lesson's run: wrong answers dim the lamps (the lamp row shows beside the bar) */
   get usesLamps(): boolean { return !!this.lamps; }
   constructor(readonly c: KindCtx, private done: (missed: number) => void, private lamps: { wrong(): number } | null, private changed: () => void) {
@@ -391,47 +523,79 @@ export class DrillRun {
     this.next();
   }
   get progress() { return this.cards.length ? Math.min(1, this.right / this.cards.length) : 0; }
-  /** The right answer of a choice card (index into opts). */
-  rightOpt(): number {
+  /** Check can be pressed: an option picked, or the answer's pieces all placed. Pairs need no Check. */
+  get ready(): boolean {
     const k = this.card;
-    if (!k || k.k === 'order') return -1;
-    if (k.k === 'mean') return k.opts.findIndex(([a, i]) => a === k.a && i === k.i);
-    return k.opts.indexOf(this.c.words[k.a - 1][k.i]);
+    if (!k || this.answered || k.k === 'match') return false;
+    return k.k === 'order' ? this.placed.length === need(k) : this.chosen >= 0;
   }
+  /** The right answer of a choice card (index into opts), else -1. */
+  rightOpt(): number { const k = this.card; return k && 'opts' in k ? rightOf(this.c, k) : -1; }
+  /** "3 in a row" is showing on this verdict. */
+  get inRow(): boolean { return this.answered && this.ok && inRow(this.streak); }
+  private slip(at: [number, number] | null) { if (at && !this.slips.some(([a, i]) => a === at[0] && i === at[1])) this.slips.push(at); }
   private verdict(ok: boolean) {
     const card = this.card!;
     this.answered = true; this.ok = ok;
     this.streak = ok ? this.streak + 1 : 0;
-    if (ok) { this.right++; sfx.pop(Math.min(this.right, 4)); haptic(8); } else {
-      haptic(30);
+    if (ok) { this.right++; sfx.right(Math.min(this.streak, 4)); haptic(8); } else {
+      sfx.wrong(); haptic(30);
       this.missed++;
       if (!this.retried.has(card)) { this.retried.add(card); this.queue.push(card); }
-      if (card.k !== 'order' && !this.slips.some(([a, i]) => a === card.a && i === card.i)) this.slips.push([card.a, card.i]);
+      this.slip(wordOf(card));
       if (this.lamps && !('back' in card && card.back)) this.lit = this.lamps.wrong();
     }
     this.changed();
   }
-  choose(k: number) {
+  /** Pick an option; it can change until Check. */
+  select(k: number) {
+    if (!this.card || !('opts' in this.card) || this.answered) return;
+    this.chosen = this.chosen === k ? -1 : k;
+    this.changed();
+  }
+  check() {
     const card = this.card;
-    if (!card || card.k === 'order' || this.answered) return;
-    this.chosen = k;
-    const ok = k === this.rightOpt();
-    if (ok) { markStrong(this.c.s, card.a, card.i); void this.c.sayWord(card.a, card.i); } else {
-      markWeak(this.c.s, card.a, card.i);
-      setTimeout(() => void this.c.sayWord(card.a, card.i), 350);
+    if (!card || !this.ready) return;
+    if (card.k === 'order') { this.placedAt = this.placed.slice(); this.verdict(inOrder(card, this.placed)); return; }
+    if (card.k === 'match') return;
+    const ok = this.chosen === rightOf(this.c, card), at = wordOf(card);
+    if (at) {
+      if (ok) { markStrong(this.c.s, at[0], at[1]); void this.c.sayWord(at[0], at[1]); } else {
+        markWeak(this.c.s, at[0], at[1]);
+        setTimeout(() => void this.c.sayWord(at[0], at[1]), 350);
+      }
     }
     this.verdict(ok);
   }
   place(i: number) { if (this.answered || this.placed.includes(i)) return; this.placed.push(i); this.changed(); }
   unplace(k: number) { if (this.answered) return; this.placed.splice(k, 1); this.changed(); }
-  check() {
+  /** Pairs: a tile of one side, then one of the other. A right pair stays matched and is said; a wrong one shows
+   * red for a moment, and its word is looked at again before reciting (no lamp: pairs are for learning). */
+  pair(side: 'l' | 'r', p: number) {
     const card = this.card;
-    if (!card || card.k !== 'order' || this.answered || this.placed.length !== card.pieces.length) return;
-    this.placedAt = this.placed.slice();
-    this.verdict(this.placed.every((v, i) => v === i));
+    if (!card || card.k !== 'match' || this.answered || this.found.includes(p)) return;
+    const first = this.pickM;
+    if (!first || first.side === side) { this.pickM = first?.side === side && first.k === p ? null : { side, k: p }; this.changed(); return; }
+    this.pickM = null;
+    if (first.k === p) {
+      this.found.push(p);
+      const [a, i] = card.pairs[p];
+      markStrong(this.c.s, a, i); void this.c.sayWord(a, i);
+      if (this.found.length === card.pairs.length) { this.verdict(true); return; }
+      haptic(8);
+    } else {
+      const l = side === 'l' ? p : first.k, r = side === 'l' ? first.k : p;
+      const [a, i] = card.pairs[l];
+      this.flash = [l, r]; haptic(30);
+      markWeak(this.c.s, a, i); this.slip([a, i]);
+      clearTimeout(this.flashT);
+      this.flashT = window.setTimeout(() => { this.flash = null; this.changed(); }, 650);
+    }
+    this.changed();
   }
   next() {
     this.answered = false; this.ok = false; this.chosen = -1; this.placed = []; this.placedAt = [];
+    this.found = []; this.pickM = null; this.flash = null;
     if (this.lamps && this.lit <= 0 && this.queue.length) { this.resting = true; this.changed(); return; }
     this.resting = false;
     const card = this.queue.shift() ?? null;
