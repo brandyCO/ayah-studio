@@ -34,6 +34,30 @@ function overStale() {
 let moments = 0;
 addEventListener('kit-moment', (e) => { moments = Number((e as CustomEvent).detail) || 0; });
 
+/** Where each screen opened inside the app came from (a tab, the reader or another such screen), so back returns there
+ *  whatever the history holds (QA 8 Dec: back from a hadith opened on Goals landed on Read; in Arabic the app left). */
+const FROM = 'backFrom';
+const fromMap = (): Record<string, string> => { try { return JSON.parse(sessionStorage.getItem(FROM) ?? '{}') ?? {}; } catch { return {}; } };
+const top = (h: string) => ROOTS.includes(h) || READ.test(h) || h === '' || h === '#' || h === '#/kids';
+addEventListener('hashchange', (e) => {
+  const to = location.hash;
+  if (top(to)) return;
+  let at = '';
+  try { at = new URL(e.oldURL).hash; } catch { return; }
+  if (!at || at === to) return;
+  const m = fromMap();
+  // Going back up to a screen this one came from keeps that screen's own way back (no loop between two pages).
+  for (let h: string | undefined = at, i = 0; h && i < 8; h = m[h], i++) if (h === to) return;
+  m[to] = at;
+  const keys = Object.keys(m);
+  if (keys.length > 40) delete m[keys[0]];
+  try { sessionStorage.setItem(FROM, JSON.stringify(m)); } catch { /* ignore */ }
+});
+/** The screen back leads to from `h` (a screen opened inside the app), if it is known. */
+export function backTarget(h = location.hash): string | null {
+  return top(h) ? null : fromMap()[h] ?? null;
+}
+
 /** The screen a button opened the reader from (src/ui/tabs.ts goMushaf), kept while the reader stays open. */
 const readFrom = () => { try { return sessionStorage.getItem('readFrom'); } catch { return null; } };
 addEventListener('hashchange', () => { if (!READ.test(location.hash)) try { sessionStorage.removeItem('readFrom'); } catch { /* ignore */ } });
@@ -47,6 +71,8 @@ async function init() {
     if (modal(history.state)) { history.back(); return; }
     if (READ.test(h) && readFrom() && canGoBack) { overStale(); history.back(); return; }
     if (isHome(h)) { void App.minimizeApp(); return; }
+    const to = backTarget(h);
+    if (to) { overStale(); location.replace(to); return; }
     const root = ROOTS.includes(h) || h === '#/kids' || READ.test(h) ? null : ROOTS.find((r) => h.startsWith(`${r}/`));
     if (root === null) { location.replace(home()); return; }
     if (canGoBack) { overStale(); history.back(); return; }

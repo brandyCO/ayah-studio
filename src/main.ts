@@ -157,7 +157,8 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
 };
 // The tab each native screen belongs to. The page keeps a (see-through) tab bar on it: the phone draws its own bar from
 // that one (src/native/shellBar.ts), so a screen without it had no bar at all (Marwan 2026-12-02: "the main nav disappeared").
-const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { hadith: 'me', season: 'me', goals: 'goals', me: 'me', news: 'ranks', notifications: 'me', ranks: 'ranks' };
+// A hadith is a page opened over its tab: no tab bar on it (QA 8 Dec: the bar showed with Me lit), back returns to the tab.
+const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { season: 'me', goals: 'goals', me: 'me', news: 'ranks', notifications: 'me', ranks: 'ranks' };
 const builder = (k: string) => {
   const b = KIT() ? BUILDERS[k] : undefined;
   const tab = FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined);

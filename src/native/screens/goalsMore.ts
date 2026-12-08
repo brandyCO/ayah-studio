@@ -239,8 +239,13 @@ export async function hadithCard(tp: Taps, L: Look): Promise<N | null> {
   const P = hd.palette(), rgb = (c: number[], a = 1) => `#${Math.round(a * 255).toString(16).padStart(2, '0')}${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
   const bg = `#ff${P.bg.slice(1)}`, W = Math.max(280, Math.min(560, innerWidth - 32)), ph = Math.round(W * 1.25);
   const photo = await hadithPhoto(day.h[0]).then((u) => imageArt(u, W, ph)).catch(() => '');
-  const [sun, right] = await Promise.all([iconArt('sun', 16, rgb(P.cream, 0.95)), iconArt('right', 14, '#ffffffff')]);
-  const lit = rgb(P.lit), star = (pos: (number | null)[]) => colN({ abs: pos, w: 12, h: 12, r: 2, bg: lit });
+  // The page's own corner stars (QA 8 Dec: the card had flat squares), and the arrow pointing the way the row reads.
+  const [sun, right, starK] = await Promise.all([iconArt('sun', 16, rgb(P.cream, 0.95)), iconArt(dir() === 'rtl' ? 'left' : 'right', 14, '#ffffffff'),
+    svgArt(`hd-star:${P.lit.join()}`, `<path d="M8 0L9.9 6.1 16 8 9.9 9.9 8 16 6.1 9.9 0 8 6.1 6.1Z" fill="rgba(${P.lit.join(',')},1)"/>`, 16, 16, '#ffffffff', '0 0 16 16')]);
+  const star = (pos: (number | null)[]) => img(starK, 14, 14, { abs: pos });
+  // The page this card opens is made ahead while Goals is idle, so the tap shows it at once.
+  const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1500));
+  idle(() => void import('./hadith').then((m) => m.warm(day.h[0])).catch(() => {}));
   return colN({ k: 'hdday', r: 22, clip: true, bg, p: [150, 24, 24, 24], gap: 0,
     tap: tp.on(() => { haptic(6); location.hash = `#/hadith/${day.h[0]}`; }), label: hdt('hd.ofDay') },
     photo ? img(photo, W, ph, { abs: [0, null, null, 0], op: 0.98 }) : null,
