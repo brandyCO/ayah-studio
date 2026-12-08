@@ -33,7 +33,8 @@ export function pickColours(st: PickState, L: Look): { bg: string; bd: string; e
 // ---------- tracing ----------
 
 const G = 64; // the mask's grid: a stroke is scored on G × G cells of the pad
-export interface TraceGuide { art: string; size: number; mask: Uint8Array }
+/** `art` the phone's picture key ('' on the web), `png` the same picture as a data URL (the web pad's background). */
+export interface TraceGuide { art: string; png: string; size: number; mask: Uint8Array }
 let padN = 0;
 /** A fresh pad id: a new attempt (Try again) gets a clean pad, the phone keeps ink per id. */
 export const newPad = () => `tr${Date.now().toString(36)}${padN++}`;
@@ -65,8 +66,9 @@ export async function traceGuide(text: string, size: number, o: { font?: string;
   const px = mx.getImageData(0, 0, G, G).data, mask = new Uint8Array(G * G);
   for (let i = 0; i < G * G; i++) mask[i] = px[i * 4 + 3] > 90 ? 1 : 0;
   const key = o.key ?? `trace:${text}:${size}`;
-  const art = await pngArt(key, cv.toDataURL('image/png').split(',')[1], size, size);
-  return { art, size, mask };
+  const png = cv.toDataURL('image/png');
+  const art = await pngArt(key, png.split(',')[1], size, size).catch(() => ''); // (the web: no phone to send it to)
+  return { art, png, size, mask };
 }
 
 /** How well the strokes (each x, y, … 0–1 of the pad) went over the letter: `on` the share of the ink on it, `cover`
