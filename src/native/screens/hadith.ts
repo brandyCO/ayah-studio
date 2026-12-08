@@ -128,7 +128,9 @@ export function mount(root: HTMLElement, at?: string): () => void {
   const id = Number(at) || 0;
   let show: Show | null = null, origOpen = false;
   let rec: { d: Rec; full: boolean } | null | undefined;
-  const scr = surface('hadith', root, async (tp, L) => {
+  // Each page its own surface: a hadith and My hadiths open over each other, and the one left is pushed out and gone
+  // 250 ms later; with one name for both that took the new page with it (QA 8 Dec: My hadiths black, back black too).
+  const scr = surface(id ? `hadith-${id}` : 'hadith-mine', root, async (tp, L) => {
     const code = await hadithLang();
     const P = palette();
     const backK = await iconArt('back', 22, L.text);
@@ -145,6 +147,9 @@ export function mount(root: HTMLElement, at?: string): () => void {
     const { d, full } = rec;
     const choice = code !== 'ar' && !!d.a;
     show = pc.show ?? showMode(code, d);
+    // The share sheet's preview made while the page is idle (cardCanvas: a photo and the Arabic, slow on a weak phone).
+    const pre = () => void preview(id, d, code, shareLink(), showMode(code, d)).catch(() => {});
+    if ('requestIdleCallback' in window) requestIdleCallback(pre, { timeout: 5000 }); else setTimeout(pre, 2000);
     const pad = Math.round(Math.min(300, Math.max(170, W * 0.48))), IW = W - 52;
     const cream = (a: number) => hexA(P.cream, a);
     const { photo, ornK, ruleK, arA, trA } = pc;
@@ -229,29 +234,48 @@ function mix3(a: string, b: string, k: number): string {
 
 /** Share as a picture, as the web's sheet: the card as it will be sent, which language(s), with the app's link or the card
  *  alone, then Share. */
+/** The share card's small preview, made once per look (QA 8 Dec: the Arabic preview was still empty 2.5 s after the sheet
+ *  opened at 6x). The page makes the one the sheet opens on while it is idle. */
+const previews = new Map<string, Promise<[string, number]>>();
+const shareLink = () => { try { return localStorage.getItem('hadithShareLink') !== '0'; } catch { return true; } };
+function preview(id: number, d: Rec, code: string, link: boolean, show: Show): Promise<[string, number]> {
+  const k = `${id}:${code}:${link ? 1 : 0}:${show}`;
+  let p = previews.get(k);
+  if (!p) {
+    p = cardCanvas(id, d, code, link, show).then(async (c) => {
+      const w = 240, h = Math.round(w * c.height / c.width);
+      return [await sendArt(`hd-share:${k}`, c.toDataURL('image/jpeg', 0.85).split(',')[1], w, h), h] as [string, number];
+    });
+    p.catch(() => previews.delete(k));
+    previews.set(k, p);
+    if (previews.size > 12) previews.delete(previews.keys().next().value!);
+  }
+  return p;
+}
+
 function shareSheet(id: number, d: Rec, code: string) {
   haptic();
-  let link = true, show = showMode(code, d), shotK = '', shotH = 0, n = 0;
-  try { link = localStorage.getItem('hadithShareLink') !== '0'; } catch { /* ignore */ }
+  let link = shareLink(), show = showMode(code, d), shotK = '', shotH = 0, n = 0;
   const draw = async () => {
     const k = ++n;
-    const c = await cardCanvas(id, d, code, link, show);
-    const w = 240, h = Math.round(w * c.height / c.width);
-    const key = await sendArt(`hd-share:${id}:${code}:${link ? 1 : 0}:${show}:${k}`, c.toDataURL('image/jpeg', 0.85).split(',')[1], w, h);
+    const [key, h] = await preview(id, d, code, link, show);
     if (k !== n) return;
     shotK = key; shotH = h; sh.update();
   };
   const sh = nativeSheet((tp, L, close) => {
     const pill = (lb: string, on: boolean, fn: () => void) => colN({ p: [8, 14, 8, 14], r: 99, fit: true, label: lb, bg: on ? L.accent : L.soft, bd: [1.5, on ? L.accent : L.line], tap: tp.on(fn) },
       tx(lb, 14, on ? '#ffffffff' : L.text, { wt: 800 }));
-    return colN({ gap: 14, al: 'c' },
-      tx(hdt('hd.shareAs'), 20, L.text, { wt: 800, self: 's' }),
-      shotK ? img(shotK, 240, shotH, { r: 14 }) : colN({ w: 240, h: 300, r: 14, bg: L.soft }),
-      code !== 'ar' && d.a ? row({ gap: 8, wrap: true, jc: 'c' }, ...([['both', hdt('hd.both')], ['ar', hdt('hd.arOnly')], ['tr', hdt('hd.trOnly')]] as [Show, string][])
-        .map(([m, lb]) => pill(lb, show === m, () => { show = m; void draw(); sh.update(); }))) : null,
-      row({ gap: 8, jc: 'c' }, pill(hdt('hd.withLink'), link, () => { link = true; save(); }), pill(hdt('hd.cardOnly'), !link, () => { link = false; save(); })),
-      row({ self: 's', r: 16, minH: 52, jc: 'c', bg: L.accent, edge: [4, mix3(L.accent, '#000000', 0.7)], label: hdt('hd.share'),
-        tap: tp.on(() => { close(); void shareCard(id, d, code, link, show); }) }, tx(hdt('hd.share'), 16, '#ffffffff', { wt: 900 })));
+    // Stretched as the sheet's own children are (the phone has no `self` stretch: the button shrank to a small square
+    // with its word beside it, QA 8 Dec); the preview and the choices centred in their own column.
+    return colN({ gap: 14 },
+      tx(hdt('hd.shareAs'), 20, L.text, { wt: 800 }),
+      colN({ gap: 14, al: 'c' },
+        shotK ? img(shotK, 240, shotH, { r: 14 }) : colN({ w: 240, h: 300, r: 14, bg: L.soft }),
+        code !== 'ar' && d.a ? row({ gap: 8, wrap: true, jc: 'c' }, ...([['both', hdt('hd.both')], ['ar', hdt('hd.arOnly')], ['tr', hdt('hd.trOnly')]] as [Show, string][])
+          .map(([m, lb]) => pill(lb, show === m, () => { show = m; void draw(); sh.update(); }))) : null,
+        row({ gap: 8, jc: 'c' }, pill(hdt('hd.withLink'), link, () => { link = true; save(); }), pill(hdt('hd.cardOnly'), !link, () => { link = false; save(); }))),
+      row({ r: 16, minH: 52, p: [12, 16, 12, 16], jc: 'c', al: 'c', bg: L.accent, edge: [4, mix3(L.accent, '#000000', 0.7)], label: hdt('hd.share'),
+        tap: tp.on(() => { close(); void shareCard(id, d, code, link, show); }) }, tx(hdt('hd.share'), 16, '#ffffffff', { wt: 900, ta: 'c' })));
   });
   const save = () => { try { localStorage.setItem('hadithShareLink', link ? '1' : '0'); } catch { /* ignore */ } void draw(); sh.update(); };
   void draw();
