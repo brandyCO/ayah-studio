@@ -585,8 +585,8 @@ public class HarakatTestActivity extends Activity {
         e.setText(v); e.setInputType(InputType.TYPE_CLASS_NUMBER); e.setTextColor(TEXT); e.setTextSize(18);
         e.setGravity(Gravity.CENTER); e.setMinWidth(dp(56));
         e.setBackground(round(CARD, EDGE));
-        e.setOnFocusChangeListener((v, has) -> { if (!has) showAyah(); });
-        e.setOnEditorActionListener((v, a, ev) -> { showAyah(); return false; });
+        e.setOnFocusChangeListener((x, has) -> { if (!has) showAyah(); });
+        e.setOnEditorActionListener((x, a, ev) -> { showAyah(); return false; });
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
         l.setMargins(dp(8), 0, dp(12), 0);
         e.setLayoutParams(l);
