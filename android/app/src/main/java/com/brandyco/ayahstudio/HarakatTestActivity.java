@@ -159,7 +159,7 @@ public class HarakatTestActivity extends Activity {
         heardView = text("", 14, DIM, false);
         col.addView(heardView, lp(dp(8)));
         col.addView(text("Green = right.  Orange = right word, wrong harakat (wrong letter underlined).  "
-            + "Red = wrong or missed word.  The last word of the ayah is checked without its final haraka (stopping).",
+            + "Red = wrong or missed word.  Where you stop (end of the ayah or a pause), the last haraka of that word is not judged (waqf).",
             12, DIM, false), lp(dp(16)));
         setContentView(sv);
 
@@ -413,17 +413,18 @@ public class HarakatTestActivity extends Activity {
             for (int i = 0; i < w.length; i++) x[i] = (float) ((w[i] - mean) / sd);
             post(String.format(Locale.US, "Checking %.1f s of recitation…", w.length / (float) SR));
             String heard;
+            java.util.Set<Integer> paused = new java.util.HashSet<>();
             try (OnnxTensor in = OnnxTensor.createTensor(env, FloatBuffer.wrap(x), new long[]{1, x.length});
                  OrtSession.Result r = session.run(Collections.singletonMap("input_values", in))) {
                 float[][][] logits = (float[][][]) r.get(0).getValue();
-                heard = ctc(logits[0]);
+                heard = ctc(logits[0], paused);
             }
             long t2 = SystemClock.uptimeMillis();
             float audio = w.length / (float) SR;
             String timing = String.format(Locale.US, "Model load %.1f s · %.1f s of audio checked in %.1f s (%.2fx real time)",
                 (t1 - t0) / 1000f, audio, (t2 - t1) / 1000f, (t2 - t1) / 1000f / audio);
             Log.i(TAG, "heard=" + heard + " | " + timing);
-            CharSequence shown = compare(ref, heard);
+            CharSequence shown = compare(ref, heard, paused);
             ui.post(() -> {
                 result.setText(shown);
                 heardView.setText("Heard: " + heard);
@@ -437,16 +438,30 @@ public class HarakatTestActivity extends Activity {
         }
     }
 
-    static String ctc(float[][] lg) {
+    /** Greedy CTC. paused gets the index of each heard word followed by ≥ 0.35 s with no letter (the reciter
+     *  stopped there: waqf, so the word's last haraka is not judged). One frame = 20 ms. */
+    static String ctc(float[][] lg, java.util.Set<Integer> paused) {
         StringBuilder s = new StringBuilder();
-        int prev = -1;
-        for (float[] f : lg) {
+        int prev = -1, lastLetter = -1, word = -1;
+        boolean inWord = false;
+        for (int t = 0; t < lg.length; t++) {
+            float[] f = lg[t];
             int best = 0;
             for (int i = 1; i < f.length; i++) if (f[i] > f[best]) best = i;
-            if (best != prev && (best == 4 || best > 5) && best < VOCAB.length && VOCAB[best] != null) s.append(VOCAB[best]);
+            boolean letter = best > 5 && best < VOCAB.length && VOCAB[best] != null;
+            if (letter) {
+                if (!inWord) {
+                    if (word >= 0 && lastLetter >= 0 && t - lastLetter >= 18) paused.add(word);
+                    word++; inWord = true;
+                    if (s.length() > 0) s.append(' ');
+                }
+                if (best != prev) s.append(VOCAB[best]);
+                lastLetter = t;
+            } else if (best == 4) inWord = false;
             prev = best;
         }
-        return s.toString().replaceAll("\\s+", " ").trim();
+        if (word >= 0) paused.add(word); // the end of the recording
+        return s.toString().trim();
     }
 
     // ---------- comparing ----------
@@ -484,7 +499,7 @@ public class HarakatTestActivity extends Activity {
         return 1 - d[a.length()][b.length()] / (double) Math.max(1, Math.max(a.length(), b.length()));
     }
 
-    static CharSequence compare(String ref, String heard) {
+    static CharSequence compare(String ref, String heard, java.util.Set<Integer> paused) {
         String[] R = ref.trim().split("\\s+"), H = heard.isEmpty() ? new String[0] : heard.split("\\s+");
         int n = R.length, m = H.length;
         double[][] d = new double[n + 1][m + 1];
@@ -493,10 +508,11 @@ public class HarakatTestActivity extends Activity {
         for (int i = 1; i <= n; i++) for (int j = 1; j <= m; j++)
             d[i][j] = Math.min(Math.min(d[i - 1][j], d[i][j - 1]) + 1, d[i - 1][j - 1] + (1 - sim(skel(R[i - 1]), skel(H[j - 1]))) * 1.2);
         String[] pair = new String[n];
+        int[] pairAt = new int[n];
         List<String> extra = new ArrayList<>();
         int i = n, j = m;
         while (i > 0 || j > 0) {
-            if (i > 0 && j > 0 && d[i][j] == d[i - 1][j - 1] + (1 - sim(skel(R[i - 1]), skel(H[j - 1]))) * 1.2) { pair[i - 1] = H[j - 1]; i--; j--; }
+            if (i > 0 && j > 0 && d[i][j] == d[i - 1][j - 1] + (1 - sim(skel(R[i - 1]), skel(H[j - 1]))) * 1.2) { pair[i - 1] = H[j - 1]; pairAt[i - 1] = j - 1; i--; j--; }
             else if (i > 0 && d[i][j] == d[i - 1][j] + 1) i--;
             else { extra.add(0, H[j - 1]); j--; }
         }
@@ -511,7 +527,7 @@ public class HarakatTestActivity extends Activity {
             else if (!skel(r).equals(skel(h))) { colour = RED; wrong++; }
             else {
                 List<String> rc = clusters(r), hc = clusters(h);
-                boolean last = k == n - 1, bad = false;
+                boolean last = k == n - 1 || paused.contains(pairAt[k]), bad = false;
                 int off = start;
                 for (int q = 0; q < rc.size() && q < hc.size(); q++) {
                     boolean ok = (last && q == rc.size() - 1) || marks(rc.get(q)).equals(marks(hc.get(q)));
