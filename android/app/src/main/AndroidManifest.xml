@@ -35,6 +35,22 @@
             </intent-filter>
         </activity>
 
+        <!-- Test build only (harakat test, Marwan 10 Dec 2026): its own launcher icon, not an alias, so AppIcons leaves it on. -->
+        <activity
+            android:name=".HarakatTestActivity"
+            android:label="Harakat test"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:taskAffinity="com.brandyco.ayahstudio.harakat"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- The launcher entries: one per theme colour, so the icon follows the theme (AppIcons.java).
              ".MainActivity" (Emerald) keeps the name of the old launcher activity, so home-screen icons
              from earlier versions keep working. -->
