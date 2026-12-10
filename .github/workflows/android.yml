@@ -91,6 +91,21 @@ jobs:
   # The Play bundle with the mushaf page fonts as a fast-follow asset pack (release.yml builds the signed one):
   # built unsigned on every change, so the asset pack setup never breaks unnoticed.
       # Test branch only (harakat test APK for Marwan): keep the APK as a prerelease download.
+      - name: Native libraries fit 16 KB page phones (Android 15+)
+        if: github.ref == 'refs/heads/claude/harakat-test-apk'
+        run: |
+          python3 - <<'PY'
+          import zipfile, struct, sys
+          z = zipfile.ZipFile('android/app/build/outputs/apk/release/app-release.apk')
+          bad = []
+          for n in z.namelist():
+              if n.startswith('lib/arm64-v8a/') or n.startswith('lib/x86_64/'):
+                  d = z.read(n); ph = struct.unpack('<Q', d[32:40])[0]; s, c = struct.unpack('<HH', d[54:58])
+                  al = [struct.unpack('<Q', d[ph+i*s+48:ph+i*s+56])[0] for i in range(c) if struct.unpack('<I', d[ph+i*s:ph+i*s+4])[0] == 1]
+                  print(n, al)
+                  if min(al) < 16384: bad.append(n)
+          sys.exit('not 16 KB aligned: %s' % bad if bad else 0)
+          PY
       - name: Publish the harakat test APK
         if: github.ref == 'refs/heads/claude/harakat-test-apk'
         env:

@@ -12,6 +12,8 @@ android {
         versionCode((System.getenv('ANDROID_VERSION_CODE') ?: System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer)
         versionName(System.getenv('ANDROID_VERSION_NAME') ?: "0.1.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // harakat test build: 64-bit phones only (ONNX Runtime adds ~15 MB per ABI)
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -66,7 +68,7 @@ dependencies {
     implementation project(':capacitor-android')
     implementation 'com.google.android.play:asset-delivery:2.2.2'
     implementation 'androidx.media:media:1.7.0' // the media card: session, MediaStyle notification (PlaybackService)
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.20.0' // harakat test (test build only)
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0' // harakat test (test build only)
     implementation 'androidx.work:work-runtime:2.9.1' // the mushaf's fonts downloaded with the app closed (FontDownloadWorker)
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
