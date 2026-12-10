@@ -117,3 +117,12 @@ jobs:
         working-directory: android
       - name: Check the bundle
         run: bash scripts/font-pack.sh check android/app/build/outputs/bundle/release/app-release.aab | tee -a "$GITHUB_STEP_SUMMARY"
+      # Test branch only (harakat test APK for Marwan): keep the APK as a prerelease download.
+      - name: Publish the harakat test APK
+        if: github.ref == 'refs/heads/claude/harakat-test-apk'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view harakat-test > /dev/null 2>&1 || gh release create harakat-test --prerelease --title "Harakat test APK (Marwan only)" --notes "Test build from claude/harakat-test-apk" --target "$GITHUB_SHA"
+          cp android/app/build/outputs/apk/release/app-release.apk monaya-harakat-test.apk
+          gh release upload harakat-test monaya-harakat-test.apk --clobber
