@@ -842,6 +842,10 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
     public override func load() {
         NativeUiPlugin.current = self
         DispatchQueue.main.async { [weak self] in NativeUiPlugin.applyAppearance(self?.bridge?.viewController) }
+        // Short of memory: the page lets go of the screens it keeps hidden (as Android's critical trim level, 15).
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.notifyListeners("trim", data: ["level": 15])
+        }
     }
 
     /// Dark by default (Marwan 2026-12-07), Settings → Appearance changes it: "dark", "light" or "system". The web view

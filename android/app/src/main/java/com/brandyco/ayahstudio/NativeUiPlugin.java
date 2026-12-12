@@ -55,8 +55,48 @@ import java.util.concurrent.ConcurrentHashMap;
 @CapacitorPlugin(name = "NativeUi")
 public class NativeUiPlugin extends Plugin {
     static volatile NativeUiPlugin self;
-    /** Art by key, rasterised once by the page. */
-    static final Map<String, Bitmap> arts = new ConcurrentHashMap<>();
+    /** Art by key, rasterised once by the page; held up to a memory budget (Sentry AYAH-STUDIO-P: the phone killed the
+     *  app for memory while it was on screen). */
+    static final ArtCache arts = new ArtCache();
+
+    /** Pictures in memory, least recently drawn first. Past the budget, pictures also kept on disk (`disk`) and not drawn
+     *  for a few seconds are let go of: a drawing that misses one decodes it again from the file (`loadArt`). A picture
+     *  with no file is never let go of here (nothing could bring it back), nor one drawn in the last seconds (a screen
+     *  holding more than the budget would otherwise decode and drop its own pictures in turn). Bitmaps are never recycled:
+     *  a view may still be drawing one; dropping the reference is enough. */
+    static final class ArtCache {
+        private static final class E { final Bitmap b; final int bytes; long used; E(Bitmap b) { this.b = b; bytes = b.getAllocationByteCount(); used = android.os.SystemClock.uptimeMillis(); } }
+        private final LinkedHashMap<String, E> m = new LinkedHashMap<>(64, 0.75f, true);
+        private long bytes, budget = 48L << 20;
+        void budget(long b) { synchronized (this) { budget = b; trimTo(b, 4000); } }
+        Bitmap get(String k) { synchronized (this) { E e = m.get(k); if (e == null) return null; e.used = android.os.SystemClock.uptimeMillis(); return e.b; } }
+        boolean containsKey(String k) { synchronized (this) { return m.containsKey(k); } }
+        void put(String k, Bitmap b) { synchronized (this) { E o = m.put(k, new E(b)); if (o != null) bytes -= o.bytes; bytes += b.getAllocationByteCount(); trimTo(budget, 4000); } }
+        void remove(String k) { synchronized (this) { E o = m.remove(k); if (o != null) bytes -= o.bytes; } }
+        long bytes() { synchronized (this) { return bytes; } }
+        /** Lets go of kept-on-disk pictures not drawn for `idle` ms, oldest first, until at most `to` bytes are held. */
+        void trimTo(long to, long idle) {
+            synchronized (this) {
+                if (bytes <= to) return;
+                long now = android.os.SystemClock.uptimeMillis();
+                for (java.util.Iterator<Map.Entry<String, E>> it = m.entrySet().iterator(); it.hasNext() && bytes > to; ) {
+                    Map.Entry<String, E> x = it.next();
+                    if (now - x.getValue().used < idle || !disk.containsKey(x.getKey())) continue;
+                    bytes -= x.getValue().bytes; it.remove();
+                }
+            }
+        }
+    }
+
+    /** The phone asks for memory back (AppActivity.onTrimMemory): pictures go down to what is on screen, and the page is
+     *  told (`trim`), so it lets go of the screens it keeps hidden. */
+    static void trim(int level) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) arts.trimTo(0, 0);
+        else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) arts.trimTo(0, 3000);
+        else arts.trimTo(arts.budget / 2, 3000);
+        NativeUiPlugin me = self;
+        if (me != null && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) { JSObject e = new JSObject(); e.put("level", level); me.notifyListeners("trim", e); }
+    }
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Surf> surfs = new LinkedHashMap<>();
@@ -71,7 +111,15 @@ public class NativeUiPlugin extends Plugin {
         Surf(String sid) { this.sid = sid; }
     }
 
-    @Override public void load() { self = this; }
+    @Override public void load() {
+        self = this;
+        // A sixth of what the phone lets the app hold (its large heap), between 24 and 64 MB: ~43 MB on a 256 MB phone.
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+            int mb = am.isLowRamDevice() ? 96 : am.getLargeMemoryClass();
+            arts.budget(Math.max(24L, Math.min(64L, mb / 6)) << 20);
+        } catch (Throwable ignored) { }
+    }
 
     /** Settings → Appearance: "dark" (new installs), "light" or "system"; read back with no mode. */
     @PluginMethod public void appearance(PluginCall call) {
@@ -175,11 +223,12 @@ public class NativeUiPlugin extends Plugin {
         synchronized (keepLock) {
             try {
                 java.io.File d = artDir(), f = new java.io.File(d, hash(key) + ".png");
-                if (f.exists()) return;
+                if (f.exists()) { disk.put(key, f.getPath()); return; }
                 long size = 0; java.io.File[] all = d.listFiles(); if (all != null) for (java.io.File x : all) size += x.length();
                 if (size > 60L << 20) return; // ~120 MB at most; a new build starts it again
                 try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(android.util.Base64.decode(png, android.util.Base64.DEFAULT)); }
                 try (java.io.FileWriter w = new java.io.FileWriter(new java.io.File(d, "index.txt"), true)) { w.write(hash(key) + "\t" + key + "\n"); }
+                disk.put(key, f.getPath()); // now it can be let go of from memory and decoded again when drawn
             } catch (Throwable e) { /* kept next time */ }
         }
     }
