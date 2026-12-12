@@ -5,7 +5,7 @@ import { initI18n } from '../src/i18n';
 import { chatOf, type ChatPart, type Speakers } from '../src/data/hadithChat';
 
 await initI18n();
-const auto = new URLSearchParams(location.search).get('auto') === '1';
+const qs = new URLSearchParams(location.search), auto = qs.get('auto') === '1', one = qs.get('one') === '1';
 const H = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // display only: the long English honorific as its standard sign
@@ -87,9 +87,9 @@ async function quiz(x: Q) {
 
 async function play(o: { title: string; t: string; n: string; s: string; hook?: string; sp?: Speakers; quiz?: Q; done: number }) {
   scroll.innerHTML = ''; bar.style.width = '6%';
-  const ti = H('div', 'title', o.title); app.append(ti);
-  await sleep(1500); ti.style.opacity = '0'; await sleep(400); ti.remove();
-  if (o.hook) { add(H('div', 'scene', `<b>IMAGINE</b>${o.hook}`)); who?.glance(1); await sleep(400); await cont(2600); }
+  if (!one) { const ti = H('div', 'title', o.title); app.append(ti);
+  await sleep(1500); ti.style.opacity = '0'; await sleep(400); ti.remove(); }
+  if (o.hook && !one) { add(H('div', 'scene', `<b>IMAGINE</b>${o.hook}`)); who?.glance(1); await sleep(400); await cont(2600); }
   const c = chatOf(o.t, o.n, o.sp);
   who?.listen();
   add(H('div', 'chip', `📜 ${show(c.head)}`));
@@ -132,6 +132,7 @@ const hook = (id: string) => hooks.find((l) => l.startsWith(id + ' '))?.split('|
 const run = async () => {
   await play({ title: 'A dialogue hadith<small>Arba\'in · Do not get angry</small>', t: a.t, n: a.n, s: a.s, hook: hook('4709'), sp: { who: 'A man', sides: [1, 0, 0] }, done: 45,
     quiz: { after: 2, ask: 'Fill in what he said', line: '“Do not get ___.”', opts: ['advise', 'angry', 'repeat'], right: 1 } });
+  if (one) { (window as unknown as { __done: boolean }).__done = true; return; }
   await play({ title: 'A short hadith<small>Arba\'in · Intentions</small>', t: b.t, n: b.n, s: b.s, hook: hook('66511'), done: 90,
     quiz: { after: 2, ask: 'What comes next?', line: '“Verily, the reward of deeds depends on ___”', opts: ['emigration', 'intentions', 'marriage'], right: 1 } });
   (window as unknown as { __done: boolean }).__done = true;
