@@ -12,6 +12,7 @@ import { HUES, goLesson, topicRows } from '../../ui/courseModel';
 import { unitTitle } from '../../ui/courseRun';
 import { guideView } from '../../ui/courseGuide';
 import { haptic } from '../../ui/dom';
+import { backTarget } from '../../backButton';
 import { tabBar } from '../../ui/tabs';
 import { viewNodes } from './courseViews';
 
@@ -28,7 +29,7 @@ async function bar(tp: Taps, L: Look, title: string, k: string): Promise<N> {
   const backK = await svgArt(`back:${dir()}:${bC}`, dir() === 'rtl' ? '<path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'
     : '<path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>', 22, 22, bC || L.text);
   return row({ p: [safe().t + (hb.p?.[0] ?? 10), hb.p?.[1] ?? 16, hb.p?.[2] ?? 10, hb.p?.[3] ?? 16], gap: cssSize('lp-top', SCR(k)).gap || 8, al: 'c', g: hb.g, bg: hb.g ? undefined : alpha(L.bg, 0.92) },
-    row({ w: bZ.w || 40, h: bZ.h || 40, r: (bZ.w || 40) / 2, jc: 'c', al: 'c', ...bB, p: undefined, tap: tp.on(() => { haptic(); location.hash = '#/learn'; }), label: '‹' }, img(backK, 22)),
+    row({ w: bZ.w || 40, h: bZ.h || 40, r: (bZ.w || 40) / 2, jc: 'c', al: 'c', ...bB, p: undefined, tap: tp.on(() => { haptic(); location.hash = backTarget() ?? '#/learn'; }), label: '‹' }, img(backK, 22)),
     txt(title, { ...tT, c: tT.c ?? L.text, grow: 1 }));
 }
 

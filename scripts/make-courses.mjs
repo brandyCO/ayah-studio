@@ -152,7 +152,10 @@ const adhkarItem = (id, l) => {
   if (l === 'ar') return { t: x.ar, s: x.refAr || x.ref, ti: '', n: '', d, ...(v ? { v } : {}) };
   return l === 'en' ? { t: x.en, s: x.ref, ti: '', n: '', d, ...(v ? { v } : {}) } : null;
 };
-const adhkarIds = adhkar.map((_, k) => 900001 + k);
+// Owner 2026-12-12: only sahih and hasan hadiths in any course. These four Abu Dawud adhkar are graded weak by
+// sunnah.com (Al-Albani: 5069, 5073, 5084 da'if, 5081 mawdu'), so the course leaves them out. Ids keep their place.
+const WEAK_ADHKAR = new Set(['h6', 'h7', 'h9', 'h15']);
+const adhkarIds = adhkar.map((_, k) => 900001 + k).filter((id) => !WEAK_ADHKAR.has(adhkar[id - 900001].id));
 const adhkarUnits = [0, 1].map((k) => ({
   id: `m${k + 1}`, level: 0, p: k + 1, ids: adhkarIds.slice(Math.floor((k * adhkarIds.length) / 2), Math.floor(((k + 1) * adhkarIds.length) / 2)),
   title: (l) => named('adhkarUnit', l), item: adhkarItem,

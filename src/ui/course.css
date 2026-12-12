@@ -170,6 +170,8 @@
 .cc-play:active { translate: 0 3px; box-shadow: 0 1px 0 #1899d6; }
 .cc-listen { display: grid; place-items: center; padding: 20px; }
 .cc-listen .cc-play { width: 88px; height: 88px; font-size: 34px; border-radius: 24px; }
+.cc-plays { display: flex; gap: 12px; justify-content: center; align-items: center; }
+.cc-play.slow { width: 46px; height: 46px; font-size: 20px; background: var(--card, #fff); border: 2px solid var(--line, #e5e5e5); box-shadow: 0 4px 0 var(--line, #e5e5e5); }
 
 /* Report */
 .cr-list { display: grid; gap: 8px; margin: 8px 0; }
@@ -286,6 +288,8 @@
 .cp-quest { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
 .cp-quest .ht-txt { flex: 1; }
 .cl-more { border: 0; background: none; font: 900 1.6rem/1 var(--ui-round); color: var(--muted); padding: 0 4px; cursor: pointer; }
+.cl-clock { font: 900 .95rem/1 var(--ui-round); color: #1cb0f6; background: rgb(28 176 246 / .14); padding: 4px 10px; border-radius: 12px; font-variant-numeric: tabular-nums; }
+.cl-clock.low { color: #ff4b4b; background: rgb(255 75 75 / .16); }
 .cl-opts-card h3 { margin: 0 0 4px; font: 900 1.2rem var(--ui-round); }
 .cl-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 15%, transparent); background: none; font: 700 1rem var(--ui-round); color: var(--text); text-align: start; padding: 4px 0; }
 .cl-opt i { width: 46px; height: 28px; border-radius: 14px; background: #d8d8d8; position: relative; flex: none; transition: background .2s; }

@@ -112,7 +112,11 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
   const page2 = colN({ p: [sf.t + 80, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
-    e.quest ? colN({ pw: 1, gap: 4, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 12, 14], k: 'quest' }, tx(ct('c.quest').toUpperCase(), 13, BLUE_E, { wt: 900 }), tx(e.quest, 15, th.text)) : null,
+    // Take it home: the character holds today's card; "I'll try" sets this evening's reminder of it
+    e.quest && me ? artN(me, W, H, { anim: 'bob', k: 'me2' }) : null,
+    e.quest ? colN({ pw: 1, gap: 10, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 14, 14], k: 'quest' }, tx(ct('c.quest').toUpperCase(), 13, BLUE_E, { wt: 900 }), tx(e.quest, 15, th.text),
+      r.tried ? row({ self: 'c', fit: true, p: [8, 14, 8, 14], r: 12, bg: alpha(GREEN, 0.16), k: 'tried', anim: 'pop' }, tx(`✓ ${ct('c.tryOk')}`, 15, GREEN_E, { wt: 900 }))
+        : { ...btn(ct('c.tryIt'), taps.on(() => r.tryIt()), BLUE, BLUE_E), k: 'try' }) : null,
     e.league || e.wquest ? colN({ pw: 1, gap: 8, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 12, 14], k: 'league' },
       e.league ? tx(e.league, 15, VIOLET_E, { wt: 800 }) : null,
       e.wquest ? colN({ gap: 6 }, tx(`${ct('c.weekQuest')} · ${e.wquest.done}/${e.wquest.target}`, 14, th.muted, { wt: 800 }),
@@ -143,6 +147,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     // 3 right in a row: the bar turns gold and glows; a cheered combo makes it pulse
     row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.hot ? [14, 0, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },
       row({ h: 16, pw: r.progress, r: 8, g: { a: 180, s: r.hot ? [[0, '#ffffd84d'], [1, GOLD_E]] : [[0, '#ff7bdc5f'], [1, GREEN]] } })),
+    r.timed ? row({ k: 'clock', p: [4, 10, 4, 10], r: 12, bg: r.secs <= 10 ? alpha('#ffff4b4b', 0.16) : alpha(BLUE, 0.14), label: ct('c.timeLeft', { n: r.secs }) }, tx(`⏱ 0:${String(r.secs).padStart(2, '0')}`, 15, r.secs <= 10 ? '#ffff4b4b' : BLUE_E, { wt: 900 })) : null,
     !r.lampless && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23, { id: `lamp${i}` }))) : null,
     row({ w: 32, h: 32, jc: 'c', tap: taps.on(() => r.openOpts()), label: ct('c.settings') }, tx('⋯', 24, th.muted, { wt: 900 })));
   // the bar, and on a question the character with it, stay put while the card scrolls (Duolingo's)
@@ -210,9 +215,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     } else if (card.k === 'match') {
       const side = (s: 'l' | 'r') => colN({ grow: 1, gap: 10 }, ...(s === 'l' ? r.L : r.R).map((k) => {
         const o = card.pairs[k][s === 'l' ? 0 : 1];
-        const st = r.matched.has(k) ? 'ok' : r.bad?.side === s && r.bad.k === k ? 'bad' : s === 'l' && r.left === k ? 'on' : '';
+        const st = r.matched.has(k) ? 'ok' : r.bad?.side === s && r.bad.k === k ? 'bad' : s === 'l' && r.secs === k ? 'on' : '';
         const n = optNode(o, st, r.matched.has(k) || r.sheet ? undefined : taps.on(() => r.tapMatch(s, k)), th, hadith, r.asked);
-        return s === 'r' && r.left !== null ? { ...n, hx: true } : n; // its own feel (right / wrong)
+        return s === 'r' && r.secs !== null ? { ...n, hx: true } : n; // its own feel (right / wrong)
       }));
       kids.push(row({ gap: 10, al: 's' }, side('l'), side('r')));
     }
@@ -237,9 +242,11 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       sw(ct('c.slow'), !!o.slow, () => r.setOpt({ slow: !o.slow }), 'slow'),
       sw(ct('c.translit'), !!o.translit, () => r.setOpt({ translit: !o.translit }), 'tl'),
       sw(ct('c.easy'), !!o.easy, () => r.setOpt({ easy: !o.easy }), 'easy'),
+      sw(ct('c.kids'), !!o.kids, () => r.setOpt({ kids: !o.kids }), 'kids'),
       row({ gap: 12, al: 'c', minH: 52 }, tx(ct('c.arSize'), 16, th.text, { wt: 700, grow: 1 }),
         ...[0, 1, 2].map((k) => row({ k: `sz${k}`, w: 42, h: 42, r: 12, jc: 'c', al: 'c', bd: [2, k === sz ? BLUE : th.line], bg: k === sz ? alpha(BLUE, 0.15) : th.card, tap: taps.on(() => r.setOpt({ size: k as 0 | 1 | 2 })), label: `${ct('c.arSize')} ${k + 1}` },
           arText('ع', false, [16, 20, 24][k], k === sz ? BLUE_E : th.text, { lh: 30 })))),
+      row({ k: 'gb', jc: 'c', minH: 48, r: 14, bd: [2, th.line], tap: taps.on(() => r.guide()), label: ct('c.guidebook') }, tx(ct('c.guidebook').toUpperCase(), 15, BLUE_E, { wt: 900 })),
       row({ k: 'quiet', jc: 'c', minH: 48, r: 14, bd: [2, th.line], tap: taps.on(() => r.quiet()), label: ct('c.quiet') }, tx(ct('c.quiet').toUpperCase(), 15, BLUE_E, { wt: 900 })),
       tx(ct('c.quietSub'), 13, th.muted, { ta: 'c' }),
       btn(ct('c.close'), taps.on(() => r.openOpts()), GREEN, GREEN_E));
@@ -271,7 +278,8 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
       : card.k === 'match' ? null
       : r.sheet ? btn(ct('c.check'), undefined, GREEN, GREEN_E) // pressed: stays green while the sheet rises over it
-      : r.canCheck ? { ...btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E), hx: true } : offBtn(ct('c.check'), th);
+      // Check pops once as it lights up (a new node under its own key), Duolingo's "ready" bounce
+      : r.canCheck ? { ...btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E), hx: true, k: `chk-on${r.at}`, anim: 'pop' as const } : { ...offBtn(ct('c.check'), th), k: `chk-off${r.at}` };
     const cant = card.k === 'read' && card.speak && !r.speech?.done ? btn(ct('c.speakCant'), taps.on(() => r.noSpeak()), th.card, alpha(th.text, 0.15), th.text, { bd: [2, alpha(th.text, 0.15)] }) : null;
     return colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot', ...extra }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
   };
