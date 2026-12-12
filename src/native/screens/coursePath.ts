@@ -375,8 +375,10 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
   if (lead || jumpHere) {
     const sB = cssBox('lp-start', [...S, stepC]), sT = cssText('lp-start', [...S, stepC]);
     const tipK = await svgArt(`start-tip:${sB.bd?.[1]}`, '<path d="M0 0h16L8 9z" fill="currentColor"/>', 16, 9, sB.bd?.[1] ?? L.line, '0 0 16 9');
-    // the web's .lp-start sits 42 px above the coin (position: absolute), over the ring: a 36 px slot it overflows downward
-    start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: lead ? 'start' : undefined, tap: jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : undefined, label: jumpHere ? ct('c.jump') : undefined },
+    // the web's .lp-start sits 42 px above the coin (position: absolute), over the ring: a 36 px slot it overflows downward.
+    // START opens the lesson like its coin (QA run 147: people tap the bubble, as on Duolingo).
+    const startTap = jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : s.k !== 'chest' ? tp.on(() => { heroCoin = s.state === 'current'; act(s.act); }) : undefined;
+    start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: lead ? 'start' : undefined, tap: startTap, label: jumpHere ? ct('c.jump') : s.label },
       row({ ...sB, fit: true }, tx((lead ? ct('c.start') : ct('c.jump')).toUpperCase(), sT.z!, sT.c!, { wt: sT.wt, ls: sT.ls })), img(tipK, 16, 9)));
   }
   return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: s.x, k: `s${s.label}` },
