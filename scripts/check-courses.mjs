@@ -11,6 +11,15 @@ const fails = [];
 const fail = (where, why) => fails.push(`${where}: ${why}`);
 let items = 0, units = 0;
 
+// Kids rule (Marwan 12 Dec): main lessons read easily for a 10-year-old, so every English course
+// line of ours is short: no sentence over 15 words (the hadith texts themselves are sourced, untouched).
+{
+  const src = readFileSync(new URL('../src/i18n/course.ts', import.meta.url), 'utf8').split('\n  ar:')[0];
+  for (const m of src.matchAll(/'([\w.]+)':\s*'((?:[^'\\]|\\.)*)'/g))
+    for (const sen of m[2].split(/(?<=[.!?])\s/))
+      if (sen.replace(/\{[^}]*\}/g, 'x').split(/\s+/).length > 15) fails.push(`course string ${m[1]}: sentence over 15 words: ${sen}`);
+}
+
 for (const course of readdirSync(ROOT)) {
   if (course === 'index' || !existsSync(`${ROOT}/${course}/en.json`)) continue;
   for (const lang of ['en', 'ar']) {
@@ -34,7 +43,7 @@ for (const course of readdirSync(ROOT)) {
           if (it.v.g && WEAK.test(it.v.g)) fail(at, `virtue grade below hasan: ${it.v.g}`);
         }
         // An opening scene is one short line of our own: never the hadith's text (no ﷺ, no «»), never long
-        if (it.k && (it.k.length > 170 || /ﷺ|[«»]|Messenger of Allah|رسول الله|قال النبي|the Prophet/.test(it.k))) fail(at, `opening scene too long or quotes the hadith: ${it.k}`);
+        if (it.k && (it.k.length > 170 || (lang === 'en' && it.k.split(/\s+/).length > 16) || /ﷺ|[«»]|Messenger of Allah|رسول الله|قال النبي|the Prophet/.test(it.k))) fail(at, `opening scene too long or quotes the hadith: ${it.k}`);
         if (WEAK_REFS.test(String(it.s ?? ''))) fail(at, `weak reference: ${it.s}`);
         if (/\(\s*(da['ʿ’]?if|weak)\s*[,)]/i.test(String(it.s ?? ''))) fail(at, `source marked weak: ${it.s}`);
       }

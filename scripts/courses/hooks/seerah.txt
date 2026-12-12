@@ -23,7 +23,7 @@
 66272 | Everyone in the group wants you to curse the people who hurt them. | الجميع في المجموعة يريدونك أن تلعن من آذاهم.
 6078 | Some friends try to outdo each other in worship, promising never to rest. | بعض الأصدقاء يتنافسون في العبادة، ويتعهدون ألا يستريحوا أبدًا.
 3018 | You're starting something and wonder whether to begin with the right. | تبدأ شيئًا وتتساءل هل تبدأ باليمين.
-3364 | You think of a good habit you'd love everyone to keep, but it might be too hard. | تفكر في عادة حسنة تتمنى أن يلتزم بها الجميع، لكنها قد تكون شاقة.
+3364 | You'd love everyone to keep a good habit, but it might be too hard. | تتمنى أن يلتزم الجميع بعادة حسنة، لكنها قد تكون شاقة.
 4293 | You set out early in the morning, hoping for a blessed day. | تخرج مبكرًا في الصباح، راجيًا يومًا مباركًا.
 65411 | You've prayed fajr and want to sit a little longer as the sun rises. | صليت الفجر وتريد أن تجلس قليلًا حتى تطلع الشمس.
 11268 | You're sound asleep, but part of you is still alert. | أنت نائم بعمق، لكن جزءًا منك ما زال متيقظًا.

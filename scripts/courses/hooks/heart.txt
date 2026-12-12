@@ -3,11 +3,11 @@
 4557 | You wanted to join the volunteers this weekend, but you're stuck in bed with a fever. | أردت أن تشارك المتطوعين في عطلة الأسبوع، لكن الحمّى أبقتك في الفراش.
 4560 | You're about to start a new job and wonder what you really want from it. | أنت على وشك بدء عمل جديد، وتتساءل عمّا تريده منه حقًا.
 5434 | Your alarm rings early, and a warm blanket begs you to stay. | منبّهك يرنّ باكرًا، والغطاء الدافئ يرجوك أن تبقى.
-5953 | Someone asks you who you love most in the world, and you start to make a list. | يسألك أحدهم عمّن تحب أكثر في الدنيا، فتبدأ بعدّ الأسماء.
+5953 | Someone asks who you love most in the world, and you start a list. | يسألك أحدهم عمّن تحب أكثر في الدنيا، فتبدأ بعدّ الأسماء.
 3141 | A neighbour never asks for anything, but you notice their fridge is almost empty. | جار لا يطلب شيئًا أبدًا، لكنك تلاحظ أن ثلاجته شبه فارغة.
 3584 | You're keeping your word on a hard day while others seem to do whatever they like. | تفي بوعدك في يوم صعب، بينما يبدو الآخرون يفعلون ما يشاؤون.
 3850 | Your salary has just arrived, and you're already thinking about who could use some of it. | وصل راتبك للتو، وأنت تفكر في من قد يحتاج إلى شيء منه.
-3880 | At the party, everyone crowds around the rich guest, and the quiet man in the corner is ignored. | في الحفل يلتف الجميع حول الضيف الثري، والرجل الهادئ في الزاوية لا ينتبه له أحد.
+3880 | At a party, everyone crowds the rich guest and ignores the quiet man. | في الحفل يلتف الجميع حول الضيف الثري ويتجاهلون الرجل الهادئ.
 4189 | You could easily ask a friend to cover your coffee again, but you hesitate. | تستطيع بسهولة أن تطلب من صديقك أن يدفع ثمن قهوتك مرة أخرى، لكنك تتردد.
 4205 | You spend the weekend fixing the roof, wondering how long any house really lasts. | تقضي عطلتك تصلح السقف، وتتساءل: كم يدوم أي بيت حقًا؟
 6187 | Someone offers you a treat, and you realise you don't know where it came from. | يقدّم لك أحدهم حلوى، وتدرك أنك لا تعرف من أين جاءت.
@@ -71,7 +71,7 @@
 8341 | You're tired, your back aches, and you wish you could feel young again. | أنت متعب وظهرك يؤلمك، وتتمنى لو تعود شابًا.
 8344 | You get everything on your wish list, and still feel something is missing. | تنال كل ما في قائمة أمنياتك، وما زلت تشعر بشيء ناقص.
 8349 | You find a single perfect pearl in a shop window and can't look away. | ترى لؤلؤة واحدة مثالية في واجهة متجر، ولا تستطيع أن تشيح بنظرك.
-8351 | You look up at the top floor of a tall building and wonder about the view from there. | تنظر إلى الطابق الأعلى في برج شاهق، وتتساءل كيف يبدو المنظر من هناك.
+8351 | You look up at the top floor of a tall tower and wonder about the view. | تنظر إلى أعلى طابق في برج شاهق وتتساءل عن المنظر من هناك.
 8353 | On Friday you meet your friends after the prayer, and everyone looks their best. | يوم الجمعة تلتقي أصدقاءك بعد الصلاة، والجميع في أحسن هيئة.
 10404 | You try to imagine the most wonderful thing possible, and your mind runs out of pictures. | تحاول أن تتخيل أروع شيء ممكن، فتنفد الصور من ذهنك.
 3083 | On the crowded bus, a teenager stays seated while an old man stands. | في الحافلة المزدحمة، يبقى شاب جالسًا بينما يقف رجل مسن.
@@ -89,7 +89,7 @@
 3362 | A few friends meet every week just to remind each other of good things. | بضعة أصدقاء يجتمعون كل أسبوع ليتذاكروا الخير فقط.
 3698 | Life has been very comfortable lately, and you wonder if that's a test too. | الحياة مريحة جدًا في الآونة الأخيرة، وتتساءل إن كان ذلك امتحانًا أيضًا.
 4723 | You reach for a third plate at the buffet, already feeling too full. | تمد يدك إلى طبق ثالث في البوفيه، وأنت ممتلئ أصلًا.
-8899 | You did a good deed in front of a crowd and loved the applause a little too much. | فعلت خيرًا أمام جمع من الناس، وأحببت التصفيق أكثر مما ينبغي.
+8899 | You did a good deed in front of people and loved the clapping too much. | فعلت خيرًا أمام الناس وأحببت التصفيق أكثر مما ينبغي.
 11212 | You visit a graveyard and stand for a while in the silence. | تزور مقبرة، وتقف قليلًا في الصمت.
 65062 | Someone online keeps quoting a verse to prove a strange idea. | أحدهم على الإنترنت يكرر الاستشهاد بآية ليثبت فكرة غريبة.
 66382 | You let one small thing slide today, then another, then another. | تتهاون اليوم في أمر صغير، ثم في آخر، ثم في آخر.

@@ -2,9 +2,9 @@
 3737 | You're weighing out an order for a customer and the scale tips just short. | تزن طلبية لزبون، والميزان ينقص قليلًا.
 3785 | You're out of work and tempted to keep asking others for money. | أنت عاطل عن العمل، ويغريك أن تظل تطلب المال من الناس.
 4231 | You're buying a used car from a friend, and he's being very generous with the price. | تشتري سيارة مستعملة من صديقك، وهو كريم جدًا في السعر.
-6038 | You bargained hard with a seller, and then he lets you keep the item and the money. | ساومت البائع بشدة، ثم يترك لك السلعة والمال معًا.
+6038 | You bargained hard, and then the seller lets you keep the item and the money. | ساومت البائع بشدة، ثم يترك لك السلعة والمال معًا.
 8958 | The salesman swears on everything that it's the last one in stock. | البائع يحلف بكل شيء أنها آخر قطعة في المخزن.
-3600 | You set someone free from a debt and wonder if family would have been a better choice. | تعفي أحدهم من دين، وتتساءل هل كانت العائلة أولى.
+3600 | You forgive someone's debt and wonder if helping family would have been better. | تعفي أحدهم من دين، وتتساءل هل كانت مساعدة العائلة أولى.
 4250 | You have one plate of food to share, and two neighbours. | لديك طبق طعام واحد لتشاركه، وجاران.
 5648 | A woman asks if she can give something on behalf of her late mother. | امرأة تسأل هل يمكنها أن تتصدق عن أمها الراحلة.
 5791 | You're handling the team's money and could quietly take a bit for yourself. | تتولى مال الفريق، وتستطيع أن تأخذ منه قليلًا لنفسك في الخفاء.
@@ -19,7 +19,7 @@
 3001 | Your sister made a very hard vow and now can't keep it. | أختك نذرت نذرًا صعبًا جدًا، والآن لا تستطيع الوفاء به.
 3004 | You're offered the chance to put yourself forward for a leadership role. | تُعرض عليك فرصة لترشح نفسك لمنصب قيادي.
 3054 | You made an oath in anger, and now you can see a better way. | حلفت في غضب، والآن ترى طريقًا أفضل.
-5835 | A man vows to stand in the sun all day without speaking, to get closer to Allah. | رجل ينذر أن يقف في الشمس طوال اليوم دون أن يتكلم، ليتقرب إلى الله.
+5835 | A man promises to stand in the sun all day, silent, to get closer to Allah. | رجل ينذر أن يقف صامتًا في الشمس طوال اليوم ليتقرب إلى الله.
 8963 | You keep sticking to an oath that's hurting your own family. | تظل متمسكًا بيمين تضر بعائلتك.
 64672 | You keep saying "wallahi" in conversation without even thinking. | تظل تقول "والله" في الحديث دون أن تفكر.
 4965 | A new family moves in next door. | عائلة جديدة تنتقل إلى البيت المجاور.
@@ -47,7 +47,7 @@
 58264 | A respected person in your community makes a small slip. | شخص محترم في مجتمعك يرتكب زلة صغيرة.
 66214 | Someone keeps making the same mistake, and people are piling on him. | أحدهم يكرر الخطأ نفسه، والناس يتكالبون عليه.
 2988 | You're asked to settle a dispute while you're furious. | يُطلب منك أن تحكم في خلاف وأنت غاضب جدًا.
-3119 | A man finds treasure in land he bought, and both sides insist it belongs to the other. | رجل يجد كنزًا في أرض اشتراها، وكل طرف يصر على أنه للآخر.
+3119 | A man finds treasure in land he bought, and each side says it's the other's. | رجل يجد كنزًا في أرض اشتراها، وكل طرف يقول إنه للآخر.
 3120 | Two people both claim the same thing, and you have to decide who's right. | شخصان يدّعيان الشيء نفسه، وعليك أن تقرر من المحق.
 64682 | You're asked to judge between two friends and are afraid of getting it wrong. | يُطلب منك أن تحكم بين صديقين، وتخاف أن تخطئ.
 64689 | Someone offers you a little "gift" to tip a decision their way. | أحدهم يقدّم لك "هدية" صغيرة لتميل بالقرار لصالحه.
