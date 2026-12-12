@@ -43,6 +43,7 @@ import { nwt } from '../i18n/news';
 import { iftarTable } from './iftarTable';
 import './friends.css';
 import './news.css';
+import { modalDialog } from '../modal';
 
 const num = (n: number) => n.toLocaleString();
 const PENDING = 'pendingFriend';
@@ -423,7 +424,7 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
   if (mv) { d.classList.add('nt-still'); void mv.moveScreens('push', async () => { (d as HTMLDialogElement).show(); }); }
   else (d as HTMLDialogElement).show();
   d.addEventListener('close', () => d.classList.remove('nt-still', 'leaving'), { once: true });
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && d.open && !document.querySelector('dialog[open]:modal')) { e.preventDefault(); close(); } };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && d.open && !modalDialog('dialog[open]')) { e.preventDefault(); close(); } };
   document.addEventListener('keydown', onKey);
   d.addEventListener('close', () => document.removeEventListener('keydown', onKey), { once: true });
   coverWhileOpen(d as HTMLDialogElement);

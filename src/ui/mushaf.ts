@@ -37,6 +37,7 @@ import { markRamadanRead, noteAyah, ramadanData, ramadanNow } from '../data/rama
 const openCircle = (id: string) => import('./circles').then((m) => m.openCircle(id));
 import { selectionController, type Sel } from './selection';
 import { openCreate, pickHint, tabBar, takeTabIntent } from './tabs';
+import { modalDialog } from '../modal';
 
 type Seg = [number, number, string];
 
@@ -379,7 +380,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   // (Marwan 2026-12-02: the page counted behind the onboarding, so the tour's Goals stop played a streak he never earned.)
   const covered = () => {
     if (document.body.classList.contains('guiding') || document.querySelector('body > .page-off')) return true;
-    try { return !!document.querySelector('dialog:modal'); } catch { return false; }
+    return !!modalDialog();
   };
   const startReadTimer = () => {
     clearInterval(readTimer);
