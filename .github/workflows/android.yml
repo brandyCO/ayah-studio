@@ -87,6 +87,15 @@ jobs:
             gh release create apk-latest --title "Latest APK" --notes "$notes" --prerelease --target "$GITHUB_SHA"
           fi
           gh release upload apk-latest "$RUNNER_TEMP/ayah-studio.apk" --clobber
+      # Size budget (Marwan 12 Dec): the run goes red when the APK grows past APK_BUDGET (the artifact and the latest
+      # download go first, so a build is never lost to it). Raise the budget on purpose, in this file, when something big is meant to come in.
+      - name: APK size budget
+        env:
+          APK_BUDGET: '76000000'
+        run: |
+          size=$(stat -c%s android/app/build/outputs/apk/release/app-release.apk)
+          echo "APK $((size / 1048576)) MB (budget $((APK_BUDGET / 1048576)) MB)" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$size" -gt "$APK_BUDGET" ]; then echo "::error::APK is $size bytes, over its budget of $APK_BUDGET"; exit 1; fi
 
   # The Play bundle with the mushaf page fonts as a fast-follow asset pack (release.yml builds the signed one):
   # built unsigned on every change, so the asset pack setup never breaks unnoticed.
