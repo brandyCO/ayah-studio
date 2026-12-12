@@ -90,7 +90,7 @@ export function mount(root: HTMLElement): () => void {
   root.append(tabBar('learn')); // the app's frame (the phone draws its own bar from it)
   const c = currentCourse();
   let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, sy = 0, divs: [string, number][] = [];
-  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act } } | null = null, first = true;
+  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act } } | null = null, first = true, warmed = false;
   const scr = surface(SID, root, async (tp, L) => {
     if (isTopic(c)) {
       const known = await topics().catch(() => null);
@@ -103,6 +103,13 @@ export function mount(root: HTMLElement): () => void {
     const top = await topRow(tp, L, c, [], 'streak', tip === 'topics');
     if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
+    // The step to do now's lesson made ready while the path rests (its unit, the speech check, its pictures), so a tap
+    // opens it at once (QA run 150: the first card took > 3 s at 6x)
+    if (!warmed && m.next?.act.t === 'go') {
+      warmed = true;
+      const u = m.next.act.u;
+      whenQuiet(() => { void import('./courseLesson').then((L) => L.warmLesson(c as Exclude<CourseId, 'memorise'>, u)).catch(() => {}); }, 1200, 6000);
+    }
     const act = (a: Act) => {
       if (a.t === 'locked') { haptic(); toast(ct('c.locked'), { action: { label: ct('c.topics'), on: () => { location.hash = `#/learn/c/${c}/topics`; } } }); return; }
       if (a.t === 'unlock') { haptic(); ask = { sub: ct('c.unlockSub'), go: { t: 'go', u: a.u, n: 'unlock' } }; scr.paint(); return; }

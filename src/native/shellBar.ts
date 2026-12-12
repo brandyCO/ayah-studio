@@ -119,6 +119,9 @@ function show(on: boolean) {
 async function sync() {
   if (busy) return;
   const n = visibleBar();
+  // Leaving the path for a lesson the phone is about to draw (base.ts holdLeave): the bar stays until the lesson rises over
+  // it (QA run 150: the bars went first and the path jumped into their place).
+  if (!n && live && document.documentElement.classList.contains('kit-leaving')) return;
   // No bar at all for a moment while a route builds its screen (the course picker, Topics: Marwan 2026-12-05, "the
   // nav disappears and then reappears"): the next screen's bar is usually a few ticks away, so the phone's stays up
   // ~0.2 s first. A dialog or the mushaf putting its bar away still takes it down at once.

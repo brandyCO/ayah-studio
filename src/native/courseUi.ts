@@ -53,9 +53,10 @@ function listen() {
  *  so the lesson shows no loading page of its own then. */
 export const pathHold = { on: false };
 /** Opens a lesson from the path: the path holds until the lesson says it is up ('kit-lesson-up'). */
-export function lessonFromPath(go: () => void, hold: (p: Promise<unknown>) => void) {
+export function lessonFromPath(go: () => void, hold: (up: Promise<unknown>, cover: Promise<unknown>) => void) {
   pathHold.on = true;
-  hold(new Promise((ok) => addEventListener('kit-lesson-up', ok, { once: true })));
+  const ev = (n: string) => new Promise((ok) => addEventListener(n, ok, { once: true }));
+  hold(ev('kit-lesson-up'), ev('kit-lesson-show'));
   go();
 }
 let shown = false, wanted = 0, owner: object | null = null;

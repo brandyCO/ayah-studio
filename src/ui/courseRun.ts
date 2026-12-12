@@ -154,7 +154,8 @@ export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items |
     // Wrong lessons come from far away (another level's topic), so a wrong choice is never also true of this hadith.
     const all = map.levels.flatMap((lv) => lv.units);
     const far = all[(all.findIndex((x) => x.id === u.id) + Math.floor(all.length / 2)) % all.length];
-    const other = far && far.id !== u.id ? await hadithUnit(c, far).catch(() => null) : null;
+    // (half a course away, so often not on the phone yet: fetched for the next lesson, never waited on for long)
+    const other = far && far.id !== u.id ? await Promise.race([hadithUnit(c, far).catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 350))]) : null;
     prefetchAfter(c, map, u.id);
     // A dhikr from the Quran: its reference and its recitation (listen buttons, "tap what you hear").
     if (items.some((x) => x.d?.q)) {
@@ -357,7 +358,9 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   const cards = withOpts(!test && adaptOf(c) < 0 ? cards0.map(easier) : cards0);
   if (!cards.length) return 'back';
   // Speaking (Duolingo's): one card a lesson asks the learner to say the new Arabic aloud, where the phone hears Arabic.
-  if (!test && !speakOff() && await followSupported().catch(() => false)) {
+  // (asked once per start, and warmed by the path: on a phone it asks each recogniser, up to 1.5 s each, so a lesson never
+  // waits on it: not known yet = no speaking card this time; QA run 150, the first card took > 3 s at 6x)
+  if (!test && !speakOff() && await Promise.race([followSupported().catch(() => false), new Promise<boolean>((r) => setTimeout(() => r(false), 200))])) {
     const first = cards.find((x) => x.item >= 0 && x.k !== 'read')?.item ?? -1;
     const sp = first >= 0 ? speakText(it, first) : null;
     if (sp) {

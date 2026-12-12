@@ -281,10 +281,19 @@ export class PartTaps extends Taps {
 /** A kept piece's taps (and character places) carried into this build's. */
 export function keepTaps(tp: Taps, from: Taps) { for (const [k, f] of from.fns) tp.fns.set(k, f); for (const [k, c] of from.actors) tp.actors.set(k, c); }
 
-/** Leaving a screen for one the phone is about to draw (a path step → its lesson): the screen left stays drawn until
- *  `until` (at most 2.5 s), so the next one rises over it, never over a blank page (QA run 149: ~1.5 s black at 6x). */
-let leaveHold: Promise<unknown> | null = null;
-export function holdLeave(until: Promise<unknown>) { leaveHold = Promise.race([until, new Promise((ok) => setTimeout(ok, 2500))]); }
+/** Leaving a screen for one the phone is about to draw (a path step → its lesson): the screen left stays drawn, with its
+ *  characters, the tab bar and the player bar (class `kit-leaving`), until `cover` (the next one starts to rise over it),
+ *  and the screen itself until `up` (it is up), so it never rises over a blank page (QA runs 149 / 150 at 6x: a black
+ *  page, the bars dropping first). At most 5 s each. */
+let leaveHold: { cover: Promise<unknown>; up: Promise<unknown> } | null = null;
+let leaveN = 0;
+export function holdLeave(up: Promise<unknown>, cover: Promise<unknown> = up) {
+  const cap = (p: Promise<unknown>) => Promise.race([p, new Promise((ok) => setTimeout(ok, 5000))]);
+  const my = ++leaveN, cl = document.documentElement.classList;
+  leaveHold = { cover: cap(cover), up: cap(up) };
+  cl.add('kit-leaving'); dispatchEvent(new Event('kit-leaving'));
+  void leaveHold.cover.then(() => { if (my !== leaveN) return; cl.remove('kit-leaving'); dispatchEvent(new Event('kit-leaving')); });
+}
 
 export interface Screen { paint(): void; gone(): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
@@ -595,14 +604,14 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   // Hidden at once even while a build is running (it waited for that build: on an old phone Goals stayed over Ranks for a
   // minute, QA 2026-12-07); a build that ends meanwhile sees the screen away and shows nothing.
   root.addEventListener('screen-hidden', () => {
-    clearTimeout(timer); hideActors();
+    clearTimeout(timer);
     const leave = () => {
       if (building && away() && !gone) { kitHidden(sid); if (shown) { shown = false; void park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } }
       void paint();
     };
     // Left for a screen the phone is about to draw (a path step → its lesson): this one stays drawn under it until it is up.
     const hold = leaveHold; leaveHold = null;
-    if (hold) void hold.then(leave); else leave();
+    if (hold) { void hold.cover.then(() => { if (away()) hideActors(); }); void hold.up.then(leave); } else { hideActors(); leave(); }
   });
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);

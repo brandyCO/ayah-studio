@@ -339,6 +339,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   if (o.side === 'bottom') addEventListener('bars-moved', resync); // the selection bar or the tab bar came up / went (see placeBars())
   addEventListener('hashchange', resync); // a lesson opened or closed (the player steps aside there)
   addEventListener('kit-full', resync); // a full page opened or closed over the reader
+  addEventListener('kit-leaving', resync); // the path held under a lesson on its way (base.ts holdLeave)
   function stop() {
     if (dead) return;
     dead = true;
@@ -347,6 +348,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     removeEventListener('bars-moved', resync);
     removeEventListener('hashchange', resync);
     removeEventListener('kit-full', resync);
+    removeEventListener('kit-leaving', resync);
     taps.delete(o.sid);
     room(o.sid, 0);
     goIn();
@@ -379,7 +381,7 @@ const lessonRoute = () => {
 };
 export const playerBar = (fail: (why: unknown) => void) => nativeBar<PlayerModel>({ sid: 'player', side: 'bottom', z: 19, draw: playerTree, fail,
   // nor over a full page (the rival page, the shop, the builder: Marwan 2026-12-08, the quests were cut by it)
-  up: () => !document.body.classList.contains('has-selbar') && !lessonRoute() && !document.documentElement.classList.contains('kit-full'),
+  up: () => !document.body.classList.contains('has-selbar') && (!lessonRoute() || document.documentElement.classList.contains('kit-leaving')) && !document.documentElement.classList.contains('kit-full'),
   bottom: () => {
     const b = document.body.classList, s = safe().b;
     // On the mushaf the tab bar comes and goes (tabs-up); elsewhere it is always there.
