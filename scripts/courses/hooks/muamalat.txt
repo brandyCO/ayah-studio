@@ -1,0 +1,69 @@
+5918 | At the market, someone bids on an item only to push the price up for others. | في السوق، أحدهم يزايد على سلعة فقط ليرفع السعر على غيره.
+3737 | You're weighing out an order for a customer and the scale tips just short. | تزن طلبية لزبون، والميزان ينقص قليلًا.
+3785 | You're out of work and tempted to keep asking others for money. | أنت عاطل عن العمل، ويغريك أن تظل تطلب المال من الناس.
+4231 | You're buying a used car from a friend, and he's being very generous with the price. | تشتري سيارة مستعملة من صديقك، وهو كريم جدًا في السعر.
+6038 | You bargained hard with a seller, and then he lets you keep the item and the money. | ساومت البائع بشدة، ثم يترك لك السلعة والمال معًا.
+8958 | The salesman swears on everything that it's the last one in stock. | البائع يحلف بكل شيء أنها آخر قطعة في المخزن.
+3600 | You set someone free from a debt and wonder if family would have been a better choice. | تعفي أحدهم من دين، وتتساءل هل كانت العائلة أولى.
+4250 | You have one plate of food to share, and two neighbours. | لديك طبق طعام واحد لتشاركه، وجاران.
+5648 | A woman asks if she can give something on behalf of her late mother. | امرأة تسأل هل يمكنها أن تتصدق عن أمها الراحلة.
+5791 | You're handling the team's money and could quietly take a bit for yourself. | تتولى مال الفريق، وتستطيع أن تأخذ منه قليلًا لنفسك في الخفاء.
+6073 | You gave a bicycle to a friend, and now he's selling it cheaply. | أعطيت صديقك دراجة، وهو الآن يبيعها بثمن زهيد.
+6074 | You gave a gift, then fell out with the friend and want it back. | قدمت هدية، ثم تخاصمت مع الصديق وتريد استرجاعها.
+58081 | Someone did you a big favour years ago, and you've almost forgotten. | أحدهم صنع لك معروفًا كبيرًا منذ سنين، وكدت تنساه.
+2960 | You promise Allah you'll give charity if you pass your exam. | تعِد الله أن تتصدق إن نجحت في امتحانك.
+2961 | You swore you'd never do something, and now you see it's the better thing to do. | حلفت ألا تفعل شيئًا، والآن ترى أنه الأفضل.
+2977 | You announce a big plan with full confidence and forget to say "in sha' Allah". | تعلن خطة كبيرة بثقة تامة، وتنسى أن تقول "إن شاء الله".
+2979 | In a moment of joy, you want to give away everything you own. | في لحظة فرح، تريد أن تتصدق بكل ما تملك.
+2980 | Someone swears a false oath in court to take what isn't his. | أحدهم يحلف يمينًا كاذبة في المحكمة ليأخذ ما ليس له.
+3001 | Your sister made a very hard vow and now can't keep it. | أختك نذرت نذرًا صعبًا جدًا، والآن لا تستطيع الوفاء به.
+3004 | You're offered the chance to put yourself forward for a leadership role. | تُعرض عليك فرصة لترشح نفسك لمنصب قيادي.
+3054 | You made an oath in anger, and now you can see a better way. | حلفت في غضب، والآن ترى طريقًا أفضل.
+5835 | A man vows to stand in the sun all day without speaking, to get closer to Allah. | رجل ينذر أن يقف في الشمس طوال اليوم دون أن يتكلم، ليتقرب إلى الله.
+8963 | You keep sticking to an oath that's hurting your own family. | تظل متمسكًا بيمين تضر بعائلتك.
+64672 | You keep saying "wallahi" in conversation without even thinking. | تظل تقول "والله" في الحديث دون أن تفكر.
+4965 | A new family moves in next door. | عائلة جديدة تنتقل إلى البيت المجاور.
+5336 | You're cooking soup, and the smell is drifting into your neighbour's window. | تطبخ حساء، ورائحته تتسلل إلى نافذة جارك.
+5543 | On a camping trip, everyone pools their food when supplies run low. | في رحلة تخييم يجمع الجميع طعامهم حين تقل المؤن.
+6094 | Your neighbour asks to fix a hook onto your shared wall. | جارك يطلب أن يثبت مسمارًا في الجدار المشترك بينكما.
+64640 | Your friends want to bet money on a football match. | أصدقاؤك يريدون المراهنة بالمال على مباراة كرة قدم.
+65566 | You wonder what good you'll leave behind after you die. | تتساءل ما الخير الذي ستتركه بعد موتك.
+66268 | Your neighbour lies awake because of the trouble you cause. | جارك لا ينام بسبب الإزعاج الذي تسببه.
+3628 | You're paying back a loan and decide to give back a little more. | تسدد قرضًا وتقرر أن ترد أكثر قليلًا.
+3707 | Someone owes you money and is struggling to pay. | أحدهم مدين لك بمال، ويجد صعوبة في السداد.
+4195 | A friend can't repay you on time, and you could give him more time. | صديقك لا يستطيع أن يسدد لك في الموعد، وتستطيع أن تمهله.
+4290 | You offer your land for a good cause and a friend says "what a profitable deal". | تقدم أرضك لقضية خير، فيقول صديقك: "يا لها من صفقة رابحة".
+5430 | Someone takes a friend's share by swearing a false oath. | أحدهم يأخذ نصيب صديقه بيمين كاذبة.
+5831 | You keep meaning to write your will, and keep putting it off. | تنوي دائمًا كتابة وصيتك، وتظل تؤجلها.
+5885 | You're very ill and worried about what you'll leave behind. | أنت مريض جدًا وقلق مما ستتركه وراءك.
+6031 | You own a valuable piece of land and want its good to last after you. | تملك قطعة أرض ثمينة، وتريد أن يدوم خيرها بعدك.
+6033 | Someone offers to swap your old gold for less new gold plus a fee. | أحدهم يعرض أن يبدل ذهبك القديم بذهب جديد أقل مع رسم إضافي.
+8318 | A stranger asks to borrow a large sum and offers only Allah as witness. | غريب يطلب أن يقترض مبلغًا كبيرًا، ولا يقدم شاهدًا إلا الله.
+66163 | You hire a worker for a job and you're tempted not to pay in full. | تستأجر عاملًا لعمل، ويغريك ألا تعطيه أجره كاملًا.
+5887 | A family is sitting down to divide their late father's estate. | عائلة تجلس لتقسيم تركة والدها الراحل.
+2989 | Someone is peeping through your window. | أحدهم يتلصص من نافذتك.
+66204 | A friend tells you he's had enough of life. | صديقك يقول لك إنه ضاق بالحياة.
+66246 | Your cousin jokingly points a toy gun at his brother. | ابن عمك يوجه مسدس لعبة نحو أخيه مازحًا.
+58264 | A respected person in your community makes a small slip. | شخص محترم في مجتمعك يرتكب زلة صغيرة.
+66214 | Someone keeps making the same mistake, and people are piling on him. | أحدهم يكرر الخطأ نفسه، والناس يتكالبون عليه.
+2988 | You're asked to settle a dispute while you're furious. | يُطلب منك أن تحكم في خلاف وأنت غاضب جدًا.
+3119 | A man finds treasure in land he bought, and both sides insist it belongs to the other. | رجل يجد كنزًا في أرض اشتراها، وكل طرف يصر على أنه للآخر.
+3120 | Two people both claim the same thing, and you have to decide who's right. | شخصان يدّعيان الشيء نفسه، وعليك أن تقرر من المحق.
+64682 | You're asked to judge between two friends and are afraid of getting it wrong. | يُطلب منك أن تحكم بين صديقين، وتخاف أن تخطئ.
+64689 | Someone offers you a little "gift" to tip a decision their way. | أحدهم يقدّم لك "هدية" صغيرة لتميل بالقرار لصالحه.
+64691 | You saw an accident, and the family needs a witness. | رأيت حادثًا، والعائلة تحتاج إلى شاهد.
+64698 | Someone is about to swear falsely in the mosque over a small matter. | أحدهم على وشك أن يحلف كذبًا في المسجد على أمر صغير.
+3557 | A thief threatens you in the street. | لص يهددك في الشارع.
+4314 | You're not sure if a job offer is halal or not. | لست متأكدًا هل عرض العمل حلال أم لا.
+4564 | You have a doubtful choice and a clear one in front of you. | أمامك خيار مشتبه وخيار واضح.
+4725 | You feel you can't do everything your faith asks, so you're tempted to do nothing. | تشعر أنك لا تستطيع فعل كل ما يطلبه دينك، فيغريك ألا تفعل شيئًا.
+65017 | You're travelling and wonder if taking the easier option is really allowed. | أنت مسافر، وتتساءل هل الأخذ بالرخصة جائز حقًا.
+65083 | You're in prayer and suddenly doubt whether your wudu is still valid. | أنت في الصلاة، وفجأة تشك هل وضوؤك ما زال صحيحًا.
+3778 | You're reading alone at night and tears come to your eyes. | تقرأ وحدك في الليل، فتدمع عيناك.
+3559 | Your family takes up archery together at the weekend. | عائلتك تبدأ تعلم الرماية معًا في عطلة الأسبوع.
+6401 | You learned a useful skill years ago and have let it slip. | تعلمت مهارة نافعة منذ سنين وتركتها تضيع.
+4238 | You took something small from a shared fund and told yourself it didn't matter. | أخذت شيئًا صغيرًا من مال مشترك، وقلت لنفسك إنه لا يهم.
+2953 | You feel ready to take on a big challenge and almost wish for it. | تشعر أنك مستعد لتحدٍّ كبير، وتكاد تتمناه.
+3485 | You're about to set off on a journey and ask a wise friend for advice. | أنت على وشك السفر، وتطلب نصيحة من صديق حكيم.
+6366 | Your friend is away, and you're looking after his family while he's gone. | صديقك مسافر، وأنت ترعى عائلته في غيابه.
+64637 | A non-Muslim neighbour lives in peace beside you. | جار غير مسلم يعيش بسلام بجانبك.

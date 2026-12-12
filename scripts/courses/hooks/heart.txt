@@ -1,0 +1,95 @@
+3136 | You visit a friend you've loved for years, for no reason but that you miss them. | تزور صديقًا تحبه منذ سنين، بلا سبب إلا أنك اشتقت إليه.
+3779 | The doctor's waiting room is quiet, and your mind keeps imagining the worst. | غرفة انتظار الطبيب هادئة، وذهنك لا يكف عن تخيّل الأسوأ.
+4557 | You wanted to join the volunteers this weekend, but you're stuck in bed with a fever. | أردت أن تشارك المتطوعين في عطلة الأسبوع، لكن الحمّى أبقتك في الفراش.
+4560 | You're about to start a new job and wonder what you really want from it. | أنت على وشك بدء عمل جديد، وتتساءل عمّا تريده منه حقًا.
+5434 | Your alarm rings early, and a warm blanket begs you to stay. | منبّهك يرنّ باكرًا، والغطاء الدافئ يرجوك أن تبقى.
+5953 | Someone asks you who you love most in the world, and you start to make a list. | يسألك أحدهم عمّن تحب أكثر في الدنيا، فتبدأ بعدّ الأسماء.
+3141 | A neighbour never asks for anything, but you notice their fridge is almost empty. | جار لا يطلب شيئًا أبدًا، لكنك تلاحظ أن ثلاجته شبه فارغة.
+3584 | You're keeping your word on a hard day while others seem to do whatever they like. | تفي بوعدك في يوم صعب، بينما يبدو الآخرون يفعلون ما يشاؤون.
+3850 | Your salary has just arrived, and you're already thinking about who could use some of it. | وصل راتبك للتو، وأنت تفكر في من قد يحتاج إلى شيء منه.
+3880 | At the party, everyone crowds around the rich guest, and the quiet man in the corner is ignored. | في الحفل يلتف الجميع حول الضيف الثري، والرجل الهادئ في الزاوية لا ينتبه له أحد.
+4189 | You could easily ask a friend to cover your coffee again, but you hesitate. | تستطيع بسهولة أن تطلب من صديقك أن يدفع ثمن قهوتك مرة أخرى، لكنك تتردد.
+4205 | You spend the weekend fixing the roof, wondering how long any house really lasts. | تقضي عطلتك تصلح السقف، وتتساءل: كم يدوم أي بيت حقًا؟
+6187 | Someone offers you a treat, and you realise you don't know where it came from. | يقدّم لك أحدهم حلوى، وتدرك أنك لا تعرف من أين جاءت.
+65815 | You open the fridge, full of choice, and still say "there's nothing to eat". | تفتح الثلاجة المليئة بالخيارات، وتقول رغم ذلك: "لا يوجد ما يؤكل".
+65816 | You throw away half a loaf of bread without a second thought. | ترمي نصف رغيف خبز دون أن تفكر مرتين.
+65821 | You sort through a relative's belongings and are surprised how little they left. | ترتّب أغراض قريب لك رحل، وتتفاجأ كم هو قليل ما ترك.
+2981 | The pain won't stop, and you're tired of waiting for it to pass. | الألم لا يتوقف، وقد تعبت من انتظار زواله.
+3044 | You're asked to sign as a witness to something you didn't actually see. | يُطلب منك أن توقّع شاهدًا على شيء لم تره فعلًا.
+3756 | A friend posts about something wrong he did last night, laughing about it. | صديق ينشر عن خطأ ارتكبه البارحة وهو يضحك.
+5942 | You hear a juicy story about a colleague and feel the urge to pass it on. | تسمع قصة مثيرة عن زميل، وتشعر برغبة في نقلها.
+5952 | The salesman swears it's the best price in town, and you know it isn't. | البائع يحلف أنه أفضل سعر في المدينة، وأنت تعلم أنه ليس كذلك.
+66224 | "It's only a small thing," you tell yourself, for the fifth time this week. | "إنه أمر صغير"، تقولها لنفسك للمرة الخامسة هذا الأسبوع.
+3695 | You see a famous person with everything, and wonder why life seems so unfair. | ترى مشهورًا يملك كل شيء، وتتساءل لماذا تبدو الحياة غير عادلة.
+3703 | You keep checking your balance, and somehow it never feels like enough. | تتفقد رصيدك مرة بعد مرة، ولا يبدو كافيًا أبدًا.
+3736 | Your first big pay rise arrives, and you feel your plans changing overnight. | تصلك أول زيادة كبيرة في راتبك، وتشعر بخططك تتغير بين ليلة وضحاها.
+3768 | Good news about a bonus spreads through the office, and everyone suddenly turns up early. | ينتشر خبر المكافأة في المكتب، فيأتي الجميع فجأة مبكرين.
+3773 | You're digging in the garden with friends, tired and happy, singing to keep going. | تحفر في الحديقة مع أصدقائك، متعبين وسعداء، تغنّون لتواصلوا.
+3876 | You dip your finger in the sea and look at the drop on its tip. | تغمس إصبعك في البحر وتنظر إلى القطرة على طرفه.
+4178 | You walk past a pile of rubbish in the street and look away. | تمر بكومة قمامة في الشارع وتشيح بنظرك.
+4180 | The shop windows are dressed for the season, and everything is calling your name. | واجهات المحلات مزيّنة للموسم، وكل شيء فيها ينادي باسمك.
+4240 | You stand at a graveside as the crowd slowly drifts back to their cars. | تقف عند قبر، والناس يعودون شيئًا فشيئًا إلى سياراتهم.
+4244 | You complain about dinner, then remember a time when there was much less on the table. | تتذمر من العشاء، ثم تتذكر وقتًا كان فيه على المائدة أقل بكثير.
+5814 | Your friend has a simple job, a simple home, and somehow always seems at peace. | لصديقك عمل بسيط وبيت بسيط، ويبدو دائمًا مطمئنًا بشكل ما.
+5949 | Your mood rises and falls with every notification from your bank. | مزاجك يرتفع وينخفض مع كل إشعار من البنك.
+6204 | Your team has never lost a match, and everyone is sure it never will. | فريقك لم يخسر مباراة قط، والجميع واثقون أنه لن يخسر أبدًا.
+64681 | A leadership role opens up, and you catch yourself wanting it a little too much. | يُفتح منصب قيادي، وتجد نفسك تريده أكثر مما ينبغي.
+65814 | On a long drive you stop under a tree for a few minutes, then carry on. | في رحلة طويلة تتوقف تحت شجرة دقائق، ثم تكمل الطريق.
+65820 | You toss and turn on an expensive mattress, unable to sleep. | تتقلب على فراش غالٍ ولا يأتيك النوم.
+66221 | Your grandfather, past eighty, is still planning the house he'll build next year. | جدّك تجاوز الثمانين، وما زال يخطط للبيت الذي سيبنيه العام القادم.
+3656 | You did something you regret, and you can't stop thinking about how to make it right. | فعلت شيئًا تندم عليه، ولا تتوقف عن التفكير في كيف تصلحه.
+3658 | You feel so ashamed of a mistake that you don't know who to tell. | تشعر بخجل شديد من خطأ ارتكبته، ولا تعرف لمن تحكي.
+4310 | You feel you've gone too far for things ever to change. | تشعر أنك ابتعدت كثيرًا ولا يمكن للأمور أن تتغير.
+4313 | You find your lost wallet after a whole day of panic, and laugh with relief. | تجد محفظتك الضائعة بعد يوم كامل من الهلع، فتضحك من شدة الارتياح.
+4318 | You couldn't say sorry today, and now it's night. | لم تستطع أن تعتذر اليوم، والآن حلّ الليل.
+4797 | You keep telling yourself you'll change "one day soon". | تظل تقول لنفسك إنك ستتغير "قريبًا يومًا ما".
+4820 | Everyone went on the trip but you, and you have no good excuse. | ذهب الجميع إلى الرحلة إلا أنت، وليس لديك عذر مقنع.
+58240 | You slipped, and you're wondering whether to tell everyone or keep it between you and Allah. | زللت، وتتساءل هل تخبر الجميع أم تبقيه بينك وبين الله.
+65063 | You did something wrong today, and the evening prayer is coming up. | أخطأت اليوم، وصلاة المساء تقترب.
+66210 | You make a promise to yourself at the start of the year and write it down. | تقطع وعدًا على نفسك في بداية العام وتكتبه.
+3184 | You walk through a poor neighbourhood and see children laughing in the street. | تمر بحي فقير، وترى الأطفال يضحكون في الشارع.
+3475 | A heated argument is about to start, and you know your tongue could make it worse. | جدال حاد على وشك أن يبدأ، وتعلم أن لسانك قد يزيده سوءًا.
+3477 | You're about to say something cruel, and you bite your lip just in time. | أنت على وشك قول شيء جارح، فتعض شفتك في اللحظة الأخيرة.
+3581 | You tie your shoes in the morning, not knowing what the day will bring. | تربط حذاءك في الصباح، ولا تدري ما يحمله اليوم.
+3702 | The easy road looks fun, and the hard road looks long. | الطريق السهل يبدو ممتعًا، والطريق الصعب يبدو طويلًا.
+3745 | At the airport, the business-class queue moves first while everyone else waits. | في المطار تتقدم طابور الدرجة الأولى، والبقية ينتظرون.
+3908 | Some days you feel very hopeful, and some days very afraid. | في بعض الأيام تشعر بأمل كبير، وفي بعضها بخوف كبير.
+4943 | Your colleague is always gentle and easy-going, and everyone loves working with him. | زميلك لين سهل دائمًا، والجميع يحب العمل معه.
+8316 | You look at a photo of the most beautiful garden you've ever seen. | تنظر إلى صورة أجمل حديقة رأيتها في حياتك.
+8350 | You drive for hours in the shade of a forest and the trees never end. | تقود ساعات في ظل غابة، والأشجار لا تنتهي.
+8352 | You watch the sunset and think everything it touches is yours for a moment. | تتأمل الغروب، وتظن للحظة أن كل ما يلمسه لك.
+8354 | You lie on the roof at night, looking up at the stars. | تستلقي على السطح ليلًا، وتتأمل النجوم.
+8875 | A friend has lost a child, and you don't know what to say to her. | صديقتك فقدت طفلًا، ولا تعرف ماذا تقول لها.
+58193 | Your neighbours have gone on holiday and left their cat locked in. | سافر جيرانك في عطلة وتركوا قطتهم محبوسة.
+3261 | You notice that the proudest people in your life aren't always the happiest. | تلاحظ أن أشد الناس كِبرًا في حياتك ليسوا دائمًا أسعدهم.
+3370 | You hear a loud crash in the night and wonder how far away it was. | تسمع صوت ارتطام قوي في الليل، وتتساءل كم كان بعيدًا.
+4187 | You give a little to two good causes at once and feel your heart lift. | تتصدق بقليل لقضيتين خيّرتين معًا، وتشعر بقلبك يرتفع.
+4193 | Someone asks you if you're happy with your life as it is. | يسألك أحدهم: هل أنت راضٍ عن حياتك كما هي؟
+4248 | You're torn between a fun evening out and a quiet night of worship. | أنت محتار بين سهرة ممتعة وليلة هادئة في العبادة.
+4814 | You come home from a long day and finally sit down to think. | تعود إلى البيت بعد يوم طويل، وتجلس أخيرًا لتفكر.
+6334 | Two friends argue about who has the better life, and neither is quite right. | صديقان يتجادلان: من حياته أفضل؟ ولا أحد منهما محق تمامًا.
+8341 | You're tired, your back aches, and you wish you could feel young again. | أنت متعب وظهرك يؤلمك، وتتمنى لو تعود شابًا.
+8344 | You get everything on your wish list, and still feel something is missing. | تنال كل ما في قائمة أمنياتك، وما زلت تشعر بشيء ناقص.
+8349 | You find a single perfect pearl in a shop window and can't look away. | ترى لؤلؤة واحدة مثالية في واجهة متجر، ولا تستطيع أن تشيح بنظرك.
+8351 | You look up at the top floor of a tall building and wonder about the view from there. | تنظر إلى الطابق الأعلى في برج شاهق، وتتساءل كيف يبدو المنظر من هناك.
+8353 | On Friday you meet your friends after the prayer, and everyone looks their best. | يوم الجمعة تلتقي أصدقاءك بعد الصلاة، والجميع في أحسن هيئة.
+10404 | You try to imagine the most wonderful thing possible, and your mind runs out of pictures. | تحاول أن تتخيل أروع شيء ممكن، فتنفد الصور من ذهنك.
+3083 | On the crowded bus, a teenager stays seated while an old man stands. | في الحافلة المزدحمة، يبقى شاب جالسًا بينما يقف رجل مسن.
+3332 | A hard week hits you, and you wonder why it is happening to you. | يصيبك أسبوع صعب، وتتساءل لماذا يحدث لك هذا.
+3367 | The cleaner at your office quietly keeps everything running, and nobody notices. | عامل النظافة في مكتبك يُبقي كل شيء يعمل بصمت، ولا أحد ينتبه.
+5142 | You meet someone whose words keep turning out to be wise. | تلتقي شخصًا تتبيّن حكمة كلامه مرة بعد مرة.
+5341 | You scroll past a friend's new car and suddenly your own life feels small. | تمر بصورة سيارة صديقك الجديدة، فتبدو حياتك فجأة صغيرة.
+5449 | It's a free afternoon, you feel healthy, and you have no plan at all. | عصر فارغ، وأنت بصحة جيدة، وليس لديك أي خطة.
+6829 | The news is full of trouble, and you dream of a quiet place in the hills. | الأخبار مليئة بالمشكلات، وتحلم بمكان هادئ في الجبال.
+8902 | Walking down the street, your eyes land on something they shouldn't. | وأنت تمشي في الشارع، تقع عينك على ما لا ينبغي.
+65047 | You've learned something new and can't wait to prove someone wrong with it. | تعلمت شيئًا جديدًا ولا تطيق الانتظار لتثبت به خطأ أحدهم.
+66219 | You're the only one at the table who doesn't join in, and you feel very alone. | أنت الوحيد على الطاولة الذي لا يشارك، وتشعر بوحدة شديدة.
+3127 | You notice you always come home in a better mood after seeing one particular friend. | تلاحظ أنك تعود دائمًا بمزاج أفضل بعد لقاء صديق بعينه.
+3298 | The train is cancelled, and you decide how you're going to take it. | أُلغي القطار، وتقرر كيف ستتقبل الأمر.
+3362 | A few friends meet every week just to remind each other of good things. | بضعة أصدقاء يجتمعون كل أسبوع ليتذاكروا الخير فقط.
+3698 | Life has been very comfortable lately, and you wonder if that's a test too. | الحياة مريحة جدًا في الآونة الأخيرة، وتتساءل إن كان ذلك امتحانًا أيضًا.
+4723 | You reach for a third plate at the buffet, already feeling too full. | تمد يدك إلى طبق ثالث في البوفيه، وأنت ممتلئ أصلًا.
+8899 | You did a good deed in front of a crowd and loved the applause a little too much. | فعلت خيرًا أمام جمع من الناس، وأحببت التصفيق أكثر مما ينبغي.
+11212 | You visit a graveyard and stand for a while in the silence. | تزور مقبرة، وتقف قليلًا في الصمت.
+65062 | Someone online keeps quoting a verse to prove a strange idea. | أحدهم على الإنترنت يكرر الاستشهاد بآية ليثبت فكرة غريبة.
+66382 | You let one small thing slide today, then another, then another. | تتهاون اليوم في أمر صغير، ثم في آخر، ثم في آخر.

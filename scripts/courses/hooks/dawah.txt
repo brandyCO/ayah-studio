@@ -1,0 +1,44 @@
+3229 | Your hajj group is packing to leave, and one sister can't do the farewell tawaf. | مجموعة حجك تستعد للرحيل، وإحدى الأخوات لا تستطيع طواف الوداع.
+3553 | You're stuck in bed with flu and can't do your usual good deeds. | أنت طريح الفراش بالإنفلونزا ولا تستطيع أعمالك الصالحة المعتادة.
+3561 | You live far from the mosque, and someone offers you a lift every time. | تسكن بعيدًا عن المسجد، وأحدهم يعرض أن يوصلك كل مرة.
+3734 | You stand for night prayer, but you're so sleepy the words come out jumbled. | تقوم لصلاة الليل، لكنك ناعس جدًا حتى تختلط الكلمات.
+3911 | You plant a small olive tree in your garden. | تزرع شجرة زيتون صغيرة في حديقتك.
+4568 | You wake up, stretch, and every joint in your body moves without pain. | تستيقظ وتتمطى، وكل مفصل في جسمك يتحرك بلا ألم.
+5789 | You're nodding off in the middle of your prayer. | تغفو في منتصف صلاتك.
+5795 | You've set yourself a worship plan so heavy you're already exhausted. | وضعت لنفسك خطة عبادة ثقيلة حتى أنك منهك منذ البداية.
+5801 | You move to a new city and someone at the mosque treats you like a brother. | تنتقل إلى مدينة جديدة، وأحدهم في المسجد يعاملك كأخ.
+5941 | Your alarm goes off at dawn and the city is still asleep. | منبهك يرن عند الفجر والمدينة ما زالت نائمة.
+8870 | At a funeral, neighbours stand up one by one to speak well of the man who died. | في جنازة يقوم الجيران واحدًا بعد الآخر ليثنوا على الميت.
+65074 | Someone at the party boasts that his family is better than everyone else's. | أحدهم في الحفل يتفاخر بأن عائلته أفضل من الجميع.
+3082 | Your teacher keeps his talks short so nobody gets bored. | معلمك يجعل دروسه قصيرة حتى لا يمل أحد.
+3154 | Someone asks you, in one sentence, what your faith calls people to. | يسألك أحدهم في جملة واحدة: إلى ماذا يدعو دينك؟
+3303 | You hear an old story about a boy who wouldn't give up the truth. | تسمع قصة قديمة عن غلام لم يتخلَّ عن الحق.
+3344 | You start explaining something deep to a small child, and their eyes glaze over. | تبدأ بشرح أمر عميق لطفل صغير، فتبدو عليه الحيرة.
+5935 | You see a tired horse being worked hard in the heat. | ترى حصانًا متعبًا يُرهق بالعمل في الحر.
+8890 | Some boys are throwing stones at a tied-up bird for fun. | بعض الأولاد يرمون طائرًا مربوطًا بالحجارة للتسلية.
+8891 | You see a donkey with a mark burned on its face. | ترى حمارًا على وجهه أثر كيّ.
+8893 | A farmer is hitting his animal across the face. | مزارع يضرب دابته على وجهها.
+10411 | You started reading a page of Quran a day, then tried ten, and stopped altogether. | بدأت تقرأ صفحة من القرآن يوميًا، ثم جربت عشرًا، فتوقفت تمامًا.
+64654 | Boys are using a live chicken as a target. | أولاد يستعملون دجاجة حية هدفًا للرمي.
+64656 | Someone kills a frog in the garden just for fun. | أحدهم يقتل ضفدعًا في الحديقة للتسلية.
+3123 | Someone promised you a gift before he passed away, and his family wants to keep his word. | وعدك أحدهم بهدية قبل وفاته، وعائلته تريد الوفاء بوعده.
+3483 | You remember money you meant to give away, sitting in a drawer at home. | تتذكر مالًا نويت التصدق به، ما زال في درج في البيت.
+3517 | Two friends ask the boss to give them the manager's job. | صديقان يطلبان من المدير أن يعطيهما منصب المدير.
+3532 | Your father shares with you a piece of advice he heard long ago. | والدك يشاركك نصيحة سمعها منذ زمن بعيد.
+4234 | A friend judges your heart from one thing you did. | صديقك يحكم على قلبك من شيء واحد فعلته.
+4938 | You've just been made team leader, and one team member is struggling. | عُيّنت للتو قائدًا للفريق، وأحد الأعضاء يواجه صعوبة.
+5819 | At home, at work, at school, you realise everyone is in charge of someone. | في البيت والعمل والمدرسة، تدرك أن كل أحد مسؤول عن أحد.
+64688 | You're in charge, and people keep waiting at your door for help. | أنت المسؤول، والناس ينتظرون عند بابك يطلبون المساعدة.
+3011 | You're about to make a big decision and wish someone would tell you the truth. | أنت على وشك اتخاذ قرار كبير، وتتمنى لو يصدقك أحد القول.
+3580 | You keep pushing a friend for something, though he's already said no. | تلحّ على صديقك في طلب شيء، رغم أنه قال لا.
+4309 | A friend asks for your honest opinion, and the easy answer is not the true one. | صديقك يطلب رأيك بصراحة، والجواب السهل ليس هو الجواب الصادق.
+5412 | You're handed the office petty cash, and nobody will check it. | تُسلَّم صندوق النثريات في المكتب، ولن يراجعه أحد.
+3311 | A friend begs you to take on a role you know you're not suited for. | صديقك يلح عليك أن تتولى دورًا تعلم أنه لا يناسبك.
+3467 | You're offered a position of responsibility and feel the weight of it. | يُعرض عليك منصب مسؤولية وتشعر بثقله.
+5330 | You're given charge over others for the first time. | تُعطى المسؤولية على غيرك لأول مرة.
+5335 | You're in charge, and it would be easy to look after yourself first. | أنت المسؤول، ومن السهل أن تهتم بنفسك أولًا.
+5956 | You're planning a trip and deciding how many friends to bring. | تخطط لرحلة وتقرر كم صديقًا تأخذ معك.
+3012 | You notice two kinds of friends around you: one pushes you to good, one to the opposite. | تلاحظ نوعين من الأصدقاء حولك: واحد يدفعك إلى الخير، وآخر إلى عكسه.
+3341 | On a crowded boat, someone below decks wants to drill a hole for water. | في مركب مزدحم، يريد أحدهم في الأسفل أن يثقب ثقبًا ليأخذ الماء.
+3470 | Everyone sees the bully, and nobody says a word. | الجميع يرى المتنمر، ولا أحد ينطق بكلمة.
+66273 | You know the truth in the meeting, and you're afraid to say it. | تعرف الحق في الاجتماع، وتخاف أن تقوله.

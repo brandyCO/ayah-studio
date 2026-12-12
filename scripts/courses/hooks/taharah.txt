@@ -1,0 +1,48 @@
+3036 | A newcomer does something wrong in the mosque, and everyone jumps up to shout at him. | قادم جديد يخطئ في المسجد، فيهبّ الجميع للصراخ عليه.
+3076 | You avoid shaking a friend's hand because you think you're not clean enough. | تتجنب مصافحة صديقك لأنك تظن أنك لست طاهرًا بما يكفي.
+3143 | A dog drinks from your water bowl on a camping trip. | كلب يشرب من إناء الماء في رحلة التخييم.
+3348 | You have a question about purity but feel too shy to ask. | لديك سؤال عن الطهارة لكنك تستحيي أن تسأل.
+5806 | A new Muslim makes a mess in the mosque out of ignorance, and you can make it easy or hard. | مسلم جديد يحدث فوضى في المسجد عن جهل، وتستطيع أن تيسّر أو تعسّر.
+8361 | A cat drinks from the water you were about to use for wudu. | قطة تشرب من الماء الذي كنت ستتوضأ به.
+8373 | You washed the stain twice, and a faint mark is still there. | غسلت البقعة مرتين، وما زال أثر خفيف باقيًا.
+10649 | You step in something on the way to the mosque. | تدوس على شيء في طريقك إلى المسجد.
+3033 | You're making wudu in a hurry before the iqamah. | تتوضأ على عجل قبل الإقامة.
+8842 | You see a hungry, thin camel tied in the sun. | ترى جملًا جائعًا نحيلًا مربوطًا في الشمس.
+10044 | You're in a rush and don't bother to clean yourself properly. | أنت مستعجل ولا تهتم بأن تنظف نفسك جيدًا.
+3063 | You wake up for night prayer and reach for the toothbrush. | تستيقظ لصلاة الليل وتمد يدك إلى فرشاة الأسنان.
+3144 | You're tidying yourself up for the weekend: nails, hair, the lot. | تهتم بنظافتك لعطلة الأسبوع: الأظافر والشعر وكل شيء.
+3572 | You keep forgetting to clean your teeth before prayer. | تنسى دائمًا أن تنظف أسنانك قبل الصلاة.
+3588 | You keep a siwak in your pocket. | تحتفظ بسواك في جيبك.
+3652 | You come home and wonder what to do first. | تعود إلى البيت وتتساءل ماذا تفعل أولًا.
+66049 | You notice your nails are getting long again. | تلاحظ أن أظافرك طالت مرة أخرى.
+3758 | You leave your siwak and water ready by the bed before you sleep. | تضع سواكك وماءك جاهزين بجانب السرير قبل أن تنام.
+8374 | You think about how easy it would be to brush before every prayer. | تفكر كم سيكون سهلًا أن تستاك قبل كل صلاة.
+8378 | You're making wudu and rush through your fingers and toes. | تتوضأ وتسرع في غسل أصابع يديك وقدميك.
+8384 | You're about to start praying and realise you haven't made wudu. | أنت على وشك أن تبدأ الصلاة، وتنتبه أنك لم تتوضأ.
+8388 | You make wudu carefully and have two minutes before the prayer. | تتوضأ بإتقان، ولديك دقيقتان قبل الصلاة.
+3313 | You finish a calm, careful wudu and stand for two rak'ahs. | تنهي وضوءًا هادئًا متقنًا وتقوم لركعتين.
+8377 | You wake up groggy and head to make wudu. | تستيقظ مثقلًا بالنعاس وتذهب لتتوضأ.
+8380 | Water is short, and you only have a little to make wudu with. | الماء قليل، ولديك قليل فقط لتتوضأ به.
+66392 | You notice the backs of your heels are still dry after wudu. | تلاحظ أن مؤخرة كعبيك ما زالت جافة بعد الوضوء.
+3284 | You splash water on your face during wudu and feel the day wash away. | ترش الماء على وجهك في الوضوء، وتشعر بأن اليوم يُغسل عنك.
+3368 | You make wudu all the way up to the elbows, thinking of the light it brings. | تتوضأ حتى المرفقين، وتفكر في النور الذي يجلبه.
+3534 | You're not sure if your wudu broke during the sermon. | لست متأكدًا هل انتقض وضوؤك أثناء الخطبة.
+3731 | Your alarm rings for fajr, and you feel heavy and tied down. | منبهك يرن لصلاة الفجر، وتشعر بالثقل كأنك مقيّد.
+6263 | You make wudu slowly tonight, taking your time. | تتوضأ ببطء الليلة، على مهل.
+6264 | You learn the right way to make wudu, step by step. | تتعلم الطريقة الصحيحة للوضوء خطوة خطوة.
+8399 | On a farm trip, you look for a clean place to pray. | في رحلة إلى مزرعة، تبحث عن مكان نظيف تصلي فيه.
+5394 | It's Friday morning, and you're getting ready for the mosque. | إنه صباح الجمعة، وتستعد للذهاب إلى المسجد.
+65084 | You're planning your week and fitting in a proper wash. | تخطط لأسبوعك وتخصص وقتًا لاغتسال كامل.
+5393 | You shower, dress, and leave early for Friday prayer. | تغتسل وتلبس وتخرج مبكرًا لصلاة الجمعة.
+8355 | You're at sea, and the only water around is salt water. | أنت في البحر، والماء الوحيد حولك ماء مالح.
+8356 | You're not sure if the water from the old well is clean enough for wudu. | لست متأكدًا هل ماء البئر القديمة طاهر بما يكفي للوضوء.
+8365 | At a fancy dinner, drinks are served in silver goblets. | في عشاء فاخر، تُقدَّم المشروبات في كؤوس فضية.
+8368 | Your favourite cup cracks, and you mend it instead of throwing it away. | كوبك المفضل يتشقق، فتصلحه بدل أن ترميه.
+8390 | It's a cold morning and you're wearing socks for wudu. | إنه صباح بارد وأنت تلبس جوارب للوضوء.
+8392 | You put on your socks after wudu before a long day out. | تلبس جواربك بعد الوضوء قبل يوم طويل خارج البيت.
+10022 | You prayed with tayammum, then found water before the time ended. | صليت بالتيمم، ثم وجدت الماء قبل خروج الوقت.
+10023 | You're camping in the desert with no water for wudu. | تخيّم في الصحراء ولا ماء للوضوء.
+10026 | You stand shoulder to shoulder in a perfectly straight row. | تقف كتفًا بكتف في صف مستقيم تمامًا.
+3047 | You see someone about to wash in a still pond. | ترى أحدهم على وشك أن يغتسل في بركة راكدة.
+3461 | You're travelling, there's no water, and you don't know what to do for prayer. | أنت مسافر ولا ماء، ولا تعرف ماذا تفعل للصلاة.
+4565 | You're on a three-day trip, and taking your socks off for every wudu is hard. | أنت في رحلة ثلاثة أيام، وخلع الجوارب لكل وضوء صعب.

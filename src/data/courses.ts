@@ -44,6 +44,8 @@ export interface CHadith {
   d?: { c: number; w: string; q?: [number, number, number] };
   /** the encyclopedia's hadith about this dhikr, where it has one */
   v?: { t: string; s: string; ti: string; g?: string };
+  /** the opening scene (our own words, English and Arabic only; scripts/courses/hooks) */
+  k?: string;
 }
 /** A hadith ready for a lesson: the reader's language (else English, marked `f`), and its Arabic. */
 export interface Hadith extends CHadith { id: number; a: string; an: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void }

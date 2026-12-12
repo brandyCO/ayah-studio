@@ -1,0 +1,64 @@
+58125 | A man with two wives realises he's been giving one far more of his time. | رجل له زوجتان يدرك أنه يعطي إحداهما من وقته أكثر بكثير.
+58132 | A husband is about to travel and can only take one family member along. | زوج على وشك السفر، ولا يستطيع أن يصطحب إلا فردًا واحدًا من عائلته.
+3328 | A friend starts sharing private details about his marriage at the café. | صديقك يبدأ بالحديث عن تفاصيل خاصة في زواجه في المقهى.
+6088 | A young woman's family is planning her wedding, and nobody has asked her. | عائلة شابة تخطط لزواجها، ولم يسألها أحد.
+58068 | A widow is asked to remarry and wants to decide for herself. | أرملة يُعرض عليها الزواج، وتريد أن تقرر بنفسها.
+58070 | A girl tells a trusted adult she was promised to someone she never agreed to. | فتاة تخبر شخصًا تثق به أنها وُعدت لرجل لم توافق عليه.
+3049 | You and your wife see things very differently, and you feel like forcing your way. | ترى أنت وزوجتك الأمور بشكل مختلف جدًا، وتشعر برغبة في فرض رأيك.
+3070 | You hear a man shouting at his wife through the wall. | تسمع رجلًا يصرخ على زوجته من خلف الجدار.
+3071 | There's one habit of your spouse that really annoys you. | هناك عادة واحدة عند شريك حياتك تزعجك حقًا.
+6045 | A young man wants to marry but has almost no money. | شاب يريد أن يتزوج ولا يكاد يملك مالًا.
+58062 | You're about to meet the person you may marry for the first time. | أنت على وشك أن تلتقي من قد تتزوجه لأول مرة.
+58063 | You're thinking seriously about proposing to someone. | تفكر بجدية في التقدم لخطبة أحد.
+58110 | The family is planning a wedding so expensive everyone is stressed. | العائلة تخطط لعرس مكلف جدًا حتى أن الجميع متوتر.
+58103 | You're discussing the dowry, and the numbers keep climbing. | تناقشون المهر، والأرقام تواصل الارتفاع.
+2965 | A mother struggles to feed her children because her husband is very tight with money. | أم تكافح لإطعام أطفالها لأن زوجها شحيح جدًا بالمال.
+4959 | A widow is raising her children alone and wonders if it counts for anything. | أرملة تربي أطفالها وحدها، وتتساءل هل يُحسب لها ذلك.
+5805 | You hesitate to spend on your family because money is tight. | تتردد في الإنفاق على عائلتك لأن المال قليل.
+5813 | You're splitting your money between charity, a friend in need and your family. | تقسم مالك بين الصدقة وصديق محتاج وعائلتك.
+6460 | You buy groceries for your family and think it's just a chore. | تشتري مستلزمات البيت لعائلتك وتظنه مجرد واجب.
+58181 | You want to give to charity, but your own family's needs aren't met yet. | تريد أن تتصدق، لكن حاجات عائلتك لم تُقضَ بعد.
+58183 | Someone you're responsible for is going without, and you're spending on yourself. | أحد من تعولهم محروم، وأنت تنفق على نفسك.
+8907 | One sandal strap snaps on your way to the shop. | ينقطع شسع إحدى نعليك في طريقك إلى المتجر.
+8909 | Your grandfather wants to dye his grey beard jet black. | جدك يريد أن يصبغ لحيته البيضاء بالسواد الحالك.
+8911 | You spot your first grey hair and reach for the tweezers. | ترى أول شعرة بيضاء وتمد يدك إلى الملقط.
+3053 | The world looks so bright and tempting on your screen tonight. | الدنيا تبدو مشرقة ومغرية جدًا على شاشتك الليلة.
+5794 | You wonder what the best thing in this world really is. | تتساءل ما أفضل شيء في هذه الدنيا حقًا.
+6983 | Someone posts photos pretending to have a life he doesn't have. | أحدهم ينشر صورًا يتظاهر فيها بحياة ليست حياته.
+8871 | A mother at your mosque has lost three children. | أم في مسجدك فقدت ثلاثة أطفال.
+10652 | The imam makes a mistake, and the women behind aren't sure how to let him know. | الإمام يخطئ، والنساء خلفه لا يعرفن كيف ينبهنه.
+6007 | Your parents keep reminding you how important it is to keep your word. | والداك يذكّرانك دائمًا بأهمية الوفاء بالكلمة.
+6035 | A father asks you to witness a gift to one child and not the others. | أب يطلب منك أن تشهد على هدية لأحد أبنائه دون الآخرين.
+64668 | A new baby is born, and the family is planning to celebrate. | وُلد طفل جديد، والعائلة تخطط للاحتفال.
+65978 | You're choosing a name for your newborn son. | تختار اسمًا لابنك المولود حديثًا.
+3854 | Your cousin never visits you, and you wonder why you should visit him. | ابن عمك لا يزورك أبدًا، وتتساءل لماذا تزوره أنت.
+4236 | Your friend is in the wrong, and he wants your support anyway. | صديقك مخطئ، ويريد دعمك رغم ذلك.
+5492 | Your neighbours are noisy and difficult, and you dream of living alone. | جيرانك مزعجون وصعبون، وتحلم بأن تعيش وحدك.
+6973 | Two families in your street have fallen out, and someone has to step in. | عائلتان في شارعك تخاصمتا، ولا بد أن يتدخل أحد.
+58190 | A child's parents have separated, and he's asked who he wants to live with. | انفصل والدا طفل، ويُسأل مع من يريد أن يعيش.
+66252 | Two of your relatives haven't spoken in years, and you could bring them together. | قريبان لك لم يتكلما منذ سنين، وتستطيع أن تصلح بينهما.
+2958 | You're on a hike, and someone catches a rabbit for dinner. | أنت في نزهة، وأحدهم يصطاد أرنبًا للعشاء.
+2974 | You're offered a dish you've never eaten and don't fancy, though it's halal. | يُقدَّم لك طبق لم تأكله قط ولا تشتهيه، مع أنه حلال.
+5856 | You find food washed up on the beach on a hungry trip. | تجد طعامًا ألقاه البحر على الشاطئ في رحلة جائعة.
+8413 | A gecko scurries across the kitchen wall. | وزغة تجري على جدار المطبخ.
+3464 | You see a man about to slaughter an animal in a rough way. | ترى رجلًا على وشك أن يذبح حيوانًا بطريقة قاسية.
+4319 | Eid morning arrives, and the sacrifice is about to take place. | يأتي صباح العيد، والأضحية على وشك أن تُذبح.
+64655 | A shepherd sees his sheep dying and has only a sharp stone. | راعٍ يرى شاته تموت ولا يملك إلا حجرًا حادًا.
+2994 | Your neighbour keeps a dog just as a pet, and you wonder about it. | جارك يقتني كلبًا للزينة فقط، وتتساءل عن ذلك.
+5447 | Dinner tonight is just bread and a simple dip. | العشاء الليلة خبز وغموس بسيط فقط.
+58130 | Your favourite dessert is on the table. | حلواك المفضلة على المائدة.
+58259 | At a party, someone offers you a "just a little" alcoholic drink. | في حفل، يقدّم لك أحدهم مشروبًا كحوليًا "قليلًا فقط".
+66536 | You're offered a drink and told "it hardly has any alcohol". | يُقدَّم لك مشروب ويقال لك إن "الكحول فيه قليل جدًا".
+3396 | A shooting star crosses the night sky. | شهاب يعبر سماء الليل.
+5273 | A relative gives your baby a charm to hang around his neck "for protection". | قريبة تعطي طفلك تميمة يعلّقها في رقبته "للحماية".
+5541 | Your little sister is ill with a fever, and you sit beside her. | أختك الصغيرة محمومة، وتجلس بجانبها.
+5542 | You visit a sick friend and want to pray for him. | تزور صديقًا مريضًا وتريد أن تدعو له.
+5650 | Your child wakes up feeling unwell. | طفلك يستيقظ وهو متعب.
+6018 | Your back has been hurting for days. | ظهرك يؤلمك منذ أيام.
+6113 | A friend complains of a pain that won't go away. | صديقك يشكو من ألم لا يزول.
+6184 | Someone in your house is unwell, and you're the one caring for them. | أحد أهل بيتك مريض، وأنت من يرعاه.
+6270 | You visit someone in hospital and don't know what to say. | تزور أحدًا في المستشفى ولا تعرف ماذا تقول.
+3409 | You helped a friend come back to prayer, and it feels better than any prize. | ساعدت صديقًا على العودة إلى الصلاة، وشعورك أجمل من أي جائزة.
+8300 | Your brother's stomach is upset, and the honey hasn't helped yet. | معدة أخيك مضطربة، والعسل لم ينفعه بعد.
+8408 | Your child has a high fever, and you reach for a cool cloth. | طفلك محموم بشدة، وتمد يدك إلى قطعة قماش باردة.
+58263 | Someone suggests alcohol as a remedy for your cough. | أحدهم يقترح الكحول علاجًا لسعالك.

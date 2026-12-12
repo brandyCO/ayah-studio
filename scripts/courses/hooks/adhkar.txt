@@ -1,0 +1,93 @@
+900006 | The sky is getting light, and the day ahead is still a blank page. | السماء تبدأ بالإشراق، واليوم أمامك صفحة بيضاء.
+900007 | You open your eyes to a new morning and pause before reaching for your phone. | تفتح عينيك على صباح جديد، وتتوقف قبل أن تمد يدك إلى هاتفك.
+900008 | You remember a mistake from yesterday as you get out of bed. | تتذكر خطأ الأمس وأنت تنهض من فراشك.
+900011 | You stretch in the morning, grateful your eyes, ears and body still work. | تتمطى في الصباح، شاكرًا أن عينيك وأذنيك وجسدك ما زالت سليمة.
+900013 | You step out of the house into a day you can't predict. | تخرج من البيت إلى يوم لا تعرف ما يحمل.
+900014 | Your mind is already racing with worries before breakfast. | ذهنك مزدحم بالهموم قبل الفطور.
+900015 | You're about to head out into a busy city. | أنت على وشك الخروج إلى مدينة مزدحمة.
+900016 | You look out at the morning and feel content with who you are. | تنظر إلى الصباح وتشعر بالرضا عمّا أنت عليه.
+900017 | Your to-do list is long and you feel you can't manage it alone. | قائمة مهامك طويلة، وتشعر أنك لا تستطيع إنجازها وحدك.
+900019 | You wake up remembering who you are and what you believe. | تستيقظ متذكرًا من أنت وبما تؤمن.
+900020 | You have a quiet minute with your morning coffee. | لديك دقيقة هادئة مع قهوة الصباح.
+900021 | You start the day wanting one sentence that says everything. | تبدأ يومك وتريد جملة واحدة تقول كل شيء.
+900022 | You're on your way to work and have a few minutes to fill. | أنت في طريقك إلى العمل ولديك دقائق تملؤها.
+900023 | You finish fajr and have a moment before the day begins. | تنهي صلاة الفجر ولديك لحظة قبل أن يبدأ اليوم.
+900024 | You're starting work and hope today brings something good. | تبدأ عملك وتأمل أن يحمل اليوم شيئًا طيبًا.
+900025 | The day is ending, and you think of everything you'd like to undo. | ينتهي اليوم، وتفكر في كل ما تتمنى لو لم تفعله.
+900026 | Night falls and the house goes quiet. | يحل الليل ويهدأ البيت.
+900027 | You have a quiet moment in the evening and think of the one who taught you your faith. | لديك لحظة هادئة في المساء، وتفكر فيمن علّمك دينك.
+4828 | You push back your plate after a good meal. | تدفع طبقك بعد وجبة طيبة.
+5403 | In the middle of a chat, a friend mentions the one who taught us our faith, and you carry straight on. | في أثناء الحديث يذكر صديقك من علّمنا ديننا، فتمضي في كلامك مباشرة.
+5879 | You climb into bed after a long day. | تأوي إلى فراشك بعد يوم طويل.
+5882 | You finish dinner with your family around the table. | تنهي العشاء وعائلتك حول المائدة.
+5932 | You check into a hotel room in a city you don't know. | تنزل في غرفة فندق في مدينة لا تعرفها.
+5976 | A storm is blowing outside and you feel like complaining about it. | عاصفة تهب في الخارج، وتشعر برغبة في التذمر منها.
+6014 | A name you love is mentioned, and you stay silent. | يُذكر اسم تحبه، وتبقى صامتًا.
+6034 | You're about to lie down on your bed. | أنت على وشك أن تستلقي على فراشك.
+6076 | You're worn out from housework and wish someone would help. | أنهكك عمل البيت، وتتمنى لو يساعدك أحد.
+6177 | You spot a thin new moon low in the evening sky. | ترى هلالًا رفيعًا منخفضًا في سماء المساء.
+6335 | You're lying in bed and can't settle down to sleep. | أنت في فراشك ولا تستطيع أن تهدأ لتنام.
+8956 | Strong wind is rattling the windows. | ريح قوية تهز النوافذ.
+8957 | The wind picks up, and you're not sure if it brings rain or a storm. | تشتد الريح، ولست متأكدًا هل تحمل مطرًا أم عاصفة.
+3596 | You want to ask Allah for something, but you're not sure what matters most. | تريد أن تسأل الله شيئًا، لكنك لست متأكدًا ما الأهم.
+5329 | You notice a bad habit creeping into your behaviour. | تلاحظ عادة سيئة تتسلل إلى سلوكك.
+5488 | Everything in your life is going well, and you're afraid of losing it. | كل شيء في حياتك على ما يرام، وتخاف أن تفقده.
+5491 | You look in the mirror while getting ready. | تنظر في المرآة وأنت تستعد.
+5502 | You want a short du'a that covers both this life and the next. | تريد دعاءً قصيرًا يجمع خير الدنيا والآخرة.
+5915 | You're at a crossroads in life and don't know which way to go. | أنت عند مفترق طرق في حياتك ولا تعرف أي طريق تسلك.
+6040 | Bad news seems to keep coming, one after another. | الأخبار السيئة تتوالى واحدة بعد أخرى.
+6047 | You feel worried about things you can't control. | تشعر بالقلق من أمور لا تملك السيطرة عليها.
+6072 | Some nights your fears feel bigger than you. | في بعض الليالي تبدو مخاوفك أكبر منك.
+6163 | You ask a wise friend to teach you a du'a. | تطلب من صديق حكيم أن يعلمك دعاءً.
+3142 | You feel your heart wavering in what you believe. | تشعر بقلبك يتردد فيما تؤمن به.
+3598 | You lie down at night, ready to hand everything over to Allah. | تستلقي ليلًا، مستعدًا أن تسلّم كل شيء لله.
+5482 | Your life feels a bit out of order, inside and out. | حياتك تبدو مضطربة قليلًا، ظاهرًا وباطنًا.
+5483 | You think of all the mistakes you made, the ones you remember and the ones you don't. | تفكر في كل أخطائك، ما تتذكره منها وما لا تتذكره.
+5485 | You're visiting someone in hospital and think about how precious health is. | تزور شخصًا في المستشفى، وتفكر كم هي غالية العافية.
+5487 | You want to ask for all the good, now and later, known and unknown. | تريد أن تسأل كل الخير، عاجله وآجله، ما علمت منه وما لم تعلم.
+5489 | Debts are piling up and it's keeping you up at night. | الديون تتراكم، وهي تحرمك النوم.
+5878 | You feel lazy, tired and afraid to start the thing you need to do. | تشعر بالكسل والتعب والخوف من بدء ما عليك فعله.
+5914 | You keep putting off your work and feel stuck. | تظل تؤجل عملك وتشعر أنك عالق.
+6331 | You notice how quickly your heart changes from one mood to another. | تلاحظ كم يتقلب قلبك بسرعة من حال إلى حال.
+11300 | You walk to the mosque before dawn, and the street is dark. | تمشي إلى المسجد قبل الفجر، والشارع مظلم.
+3167 | You want a short phrase to keep repeating in your du'a. | تريد عبارة قصيرة ترددها في دعائك.
+3231 | You're so angry at your child that you're about to wish something bad on him. | أنت غاضب جدًا من طفلك حتى أنك على وشك أن تدعو عليه.
+3625 | You wake in the middle of the night, and the house is silent. | تستيقظ في منتصف الليل والبيت صامت.
+4201 | You're walking home and want something light to say. | تمشي إلى البيت وتريد شيئًا خفيفًا تقوله.
+4808 | You think you're doing fine and don't really need to ask forgiveness. | تظن أنك بخير ولا تحتاج حقًا إلى الاستغفار.
+5024 | You're facing a hard challenge and need strength. | تواجه تحديًا صعبًا وتحتاج إلى القوة.
+5035 | The adhan is calling, and you have something to ask Allah. | الأذان يرتفع، ولديك شيء تسأله الله.
+5382 | You're in sujood and don't want to rise yet. | أنت ساجد ولا تريد أن ترفع رأسك بعد.
+5479 | You're sitting in the mosque between the adhan and the iqamah. | تجلس في المسجد بين الأذان والإقامة.
+5886 | You want to make du'a but your list is getting very long. | تريد أن تدعو، لكن قائمتك أصبحت طويلة جدًا.
+6211 | You want to fill a quiet minute with the best words. | تريد أن تملأ دقيقة هادئة بأفضل الكلام.
+8309 | You're about to treat someone unfairly because you can. | أنت على وشك أن تظلم أحدًا لأنك تستطيع.
+10571 | You're about to step into the bathroom. | أنت على وشك دخول الحمّام.
+10576 | You feel heavy with things you've done and want to start afresh. | تشعر بثقل ما فعلت، وتريد أن تبدأ من جديد.
+3232 | You've been making the same du'a for months and are starting to give up. | تدعو بالدعاء نفسه منذ شهور، وبدأت تيأس.
+3236 | It's the last third of the night, and you're awake for no reason. | إنه الثلث الأخير من الليل، وأنت مستيقظ بلا سبب.
+3504 | You grab your keys and head out the door. | تأخذ مفاتيحك وتخرج من الباب.
+4177 | You notice how alive you feel on the days you remember Allah. | تلاحظ كم تشعر بالحياة في الأيام التي تذكر فيها الله.
+4949 | You lie in bed thinking about how quickly the world is changing. | تستلقي في فراشك وتفكر كم يتغير العالم بسرعة.
+5141 | Bad news arrives and your chest feels tight. | يصلك خبر سيئ ويضيق صدرك.
+5470 | You're in prayer and want to ask for forgiveness for everything. | أنت في صلاتك وتريد أن تطلب المغفرة على كل شيء.
+5471 | You remember sins you did openly and ones nobody knows about. | تتذكر ذنوبًا فعلتها علنًا وأخرى لا يعلمها أحد.
+5475 | You want to know which words are most beloved to Allah. | تريد أن تعرف أي الكلمات أحب إلى الله.
+5486 | You have a need so big you don't know how to ask for it. | لديك حاجة كبيرة لا تعرف كيف تسألها.
+5507 | You have thirty seconds before your meeting starts. | لديك ثلاثون ثانية قبل أن يبدأ اجتماعك.
+5511 | You and your friends have chatted for two hours about nothing much. | قضيت مع أصدقائك ساعتين في حديث لا يُذكر.
+65092 | You step through the mosque door. | تخطو عبر باب المسجد.
+65906 | You hear the adhan and want to say something from the heart. | تسمع الأذان وتريد أن تقول شيئًا من قلبك.
+3008 | The sun is setting and the evening has begun. | الشمس تغرب، والمساء قد بدأ.
+3037 | You come home tired and walk straight into the kitchen. | تعود إلى البيت متعبًا وتتجه مباشرة إلى المطبخ.
+3056 | You feel overwhelmed and want to hand everything over to Allah. | تشعر بالإرهاق وتريد أن تسلّم كل شيء لله.
+3762 | You wonder if there's a simple way to earn a lot of good every day. | تتساءل هل هناك طريقة بسيطة لكسب الكثير من الخير كل يوم.
+5100 | You've made du'a and nothing seems to have changed. | دعوت، ولا يبدو أن شيئًا تغير.
+5503 | You want the best words to ask Allah for forgiveness. | تريد أفضل الكلمات لتطلب المغفرة من الله.
+5508 | You've spent the whole morning in dhikr, and someone does it in a minute. | قضيت الصباح كله في الذكر، وأحدهم يفعله في دقيقة.
+5978 | You catch yourself asking Allah for something half-heartedly. | تجد نفسك تسأل الله شيئًا بقلب متردد.
+6082 | You're getting into bed and want something to recite for protection. | تأوي إلى فراشك وتريد شيئًا تتلوه للحماية.
+6093 | You leave home in the morning, wanting to be kept safe. | تخرج من البيت في الصباح وتريد أن تُحفظ.
+6112 | You ask a teacher for words to say when you don't know what to say. | تطلب من معلمك كلمات تقولها حين لا تعرف ماذا تقول.
+6273 | You say a few words of dhikr while walking, unsure if they matter. | تقول كلمات من الذكر وأنت تمشي، ولست متأكدًا هل لها وزن.
+66234 | It's a scorching day with no shade anywhere. | يوم شديد الحر ولا ظل في أي مكان.

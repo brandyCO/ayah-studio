@@ -27,7 +27,6 @@ import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
 import { mark } from '../usage';
-import { hookOf } from '../data/courseHooks';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
 const WEAK = 'courseWeak';
@@ -367,11 +366,11 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
         view: [{ t: 'kicker', s: ct('c.speakKicker') }, { t: 'coach', s: ct('c.speakQ') }] });
     }
   }
-  // Hook: a hadith's first lesson opens on an everyday scene (our own words, courseHooks.ts), said by the lesson's character
+  // Hook: a hadith's first lesson opens on an everyday scene (our own words, scripts/courses/hooks), said by the lesson's character
   if (!test && step % ROUNDS === 0 && it.kind === 'hadith') {
     const first = cards.find((x) => x.item >= 0)?.item ?? -1;
     const x = first >= 0 ? it.items[first] : null;
-    const line = x ? hookOf(Number(x.id)) : null;
+    const line = x && !x.f ? x.k ?? null : null;
     const cast = castFor(unitId);
     if (line) cards.unshift({ k: 'read', key: 'scene', item: -1, view: [{ t: 'kicker', s: ct('c.moment') }, { t: 'cast', id: cast, name: castName(cast), s: line }] });
   }
