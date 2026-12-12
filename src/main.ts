@@ -541,6 +541,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !a
 setTimeout(() => void import('./ui/seasonCard').then((m) => m.initSeason()), 2500);
 // Ranks: the day's checked totals go to the server when they change (signed in with Google only).
 later(() => void import('./together/ranks').then((m) => m.watchRanks()));
+// The phone short of memory (Sentry AYAH-STUDIO-P: Android killed the page for memory while it was on screen): the
+// still pictures of tabs left go first, then (critical, or far down the list in the background) the screens kept
+// hidden, which are built again when their tab is tapped. Leaving the app (20) keeps them, so coming back stays instant.
+later(() => void import('./native/nativeUi').then(({ onMemoryTrim }) => onMemoryTrim((level) => {
+  if (level === 20) return;
+  ghosts.clear();
+  if (level === 15 || level >= 60) dropAlive();
+  else if (level === 10) for (const [k, v] of alive) if (Date.now() - v.at > 10 * 60_000) dropAlive(k);
+})));
 later(() => void import('./cloud/auth').then(({ onAccount }) => { let who: string | undefined; onAccount((x) => { if (x?.id !== who) { ghosts.clear(); dropAlive(); } who = x?.id; }); }));
 // Web: ask the browser to keep this site's storage (streak, Light, goals) instead of clearing it
 // when space runs low or, on iPhone Safari, after 7 days away. Asked once the user has earned

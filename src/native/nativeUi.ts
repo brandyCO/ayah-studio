@@ -381,6 +381,8 @@ interface Plugin {
   addListener(ev: 'field', f: (e: { sid: string; fid: string; value: string; submit: boolean }) => void): Promise<{ remove: () => void }>;
   /** A stroke written on a pad (`tr`). */
   addListener(ev: 'trace', f: (e: { sid: string; tr: string; pts: number[] }) => void): Promise<{ remove: () => void }>;
+  /** The phone wants memory back (Android onTrimMemory level: 10 running low, 15 critical, 20 left, 40+ in the background). */
+  addListener(ev: 'trim', f: (e: { level: number }) => void): Promise<{ remove: () => void }>;
 }
 /** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
 export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
@@ -421,6 +423,10 @@ export const Ui: Plugin = new Proxy(rawUi, {
   },
 });
 export const uiOn = () => hasPlugin('NativeUi') && !(globalThis as { __noNativeUi?: boolean }).__noNativeUi;
+/** Calls `f` when the phone asks for memory back (Sentry AYAH-STUDIO-P), with Android's trim level. */
+export function onMemoryTrim(f: (level: number) => void) {
+  if (hasPlugin('NativeUi')) void rawUi.addListener('trim', (e) => f(Number(e?.level) || 0)).catch(() => {});
+}
 
 /** #rrggbb / rgb() / rgba() → #aarrggbb (transparent for none). */
 export function hex(c: string | null | undefined): string {
