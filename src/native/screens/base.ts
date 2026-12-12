@@ -284,13 +284,19 @@ export function keepTaps(tp: Taps, from: Taps) { for (const [k, f] of from.fns) 
 export interface Screen { paint(): void; gone(): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
 const reported = new Set<string>();
+/** What a screen's build still waits for (its card names), said in its slow report (Sentry "native screen slow: goals"
+ *  came many times with nothing to say which card held it; QA run 140: Goals' first build took ~90 s). */
+export const waitingFor = new Map<string, () => string[]>();
 function report(sid: string, kind: 'slow' | 'failed', e?: unknown) {
   if (MOCK() || reported.has(`${sid}:${kind}`)) return;
   reported.add(`${sid}:${kind}`);
+  const waiting = kind === 'slow' ? (waitingFor.get(sid)?.() ?? []).join(',') : '';
+  if (kind === 'slow') console.warn(`[kit] ${sid} slow, waiting for: ${waiting || '?'}`);
   void import('../../errors').then((m) => m.sentry()).then((S) => {
     if (!S) return;
-    if (e instanceof Error) S.captureException(e, { tags: { exit: 'native-screen', sid, kind } });
-    else S.captureMessage(`native screen ${kind}: ${sid}${e ? ` ${String(e)}` : ''}`, { level: 'error', tags: { exit: 'native-screen', sid, kind } });
+    const tags = { exit: 'native-screen', sid, kind, ...(waiting ? { waiting: waiting.slice(0, 190) } : {}) };
+    if (e instanceof Error) S.captureException(e, { tags });
+    else S.captureMessage(`native screen ${kind}: ${sid}${e ? ` ${String(e)}` : ''}`, { level: 'error', tags });
   }).catch(() => {});
 }
 /**
@@ -477,7 +483,11 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (MOCK()) (globalThis as { __buildMs?: number[] }).__buildMs?.push(performance.now() - t0); // benches
       // The Quran faces (sent after the interface ones, seconds on a slow phone after a start) are waited for only by a
       // tree that writes in them: a page of plain words opened then showed after a minute (QA 2026-12-07, the duel page).
-      if (!MOCK() && (quranText(b.body) || quranText(b.top) || quranText(b.dock))) await uiFont().catch(() => {});
+      if (!MOCK() && (quranText(b.body) || quranText(b.top) || quranText(b.dock))) {
+        const f0 = performance.now();
+        await uiFont().catch(() => {});
+        if (performance.now() - f0 > 3000) console.warn(`[kit] ${sid} waited ${Math.round(performance.now() - f0)} ms for the Quran faces`);
+      }
       if (gone || away()) return;
       taps = t;
       topId = b.top?.id ?? '__top';

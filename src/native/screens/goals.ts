@@ -6,7 +6,7 @@ import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
-import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
+import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, waitingFor, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
 import { streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
 import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
@@ -80,6 +80,7 @@ export function mount(root: HTMLElement): () => void {
   const EV = ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed'];
   for (const e of EV) addEventListener(e, fresh);
   switchOnly = () => scr.paint();
+  waitingFor.set(SID, () => [...making.keys()]);
   const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed']);
   const tick = window.setInterval(() => { fresh(); scr.paint(); }, 30_000);
   // Today's hifz folds back when Goals is left (another tab or page)
@@ -102,8 +103,12 @@ async function part<T extends N | N[] | null>(tp: Taps, L: Look, name: string, m
   if (!p || p.dark !== L.dark) {
     let run = making.get(name) as Promise<typeof p> | undefined;
     if (!run) {
-      const t = new PartTaps(`${name}:`), dark = L.dark, gen = partGen;
-      run = make(t).then((n) => { const q = { n, t, dark }; if (gen === partGen) parts.set(name, q); return q; })
+      const t = new PartTaps(`${name}:`), dark = L.dark, gen = partGen, t0 = performance.now();
+      run = make(t).then((n) => {
+        const ms = performance.now() - t0;
+        if (ms > 1500) console.warn(`[goals] card ${name} took ${Math.round(ms)} ms`);
+        const q = { n, t, dark }; if (gen === partGen) parts.set(name, q); return q;
+      })
         .finally(() => { if (making.get(name) === run) making.delete(name); });
       making.set(name, run);
     }
@@ -122,23 +127,27 @@ async function build(tp: Taps, L: Look): Promise<Built> {
   // —— the shared main top bar (no title; streak, Light, lanterns, News, bell) ——
   const top = await part(tp, L, 'top', async (t) => (await import('./mainTop')).mainTopBar(t, L));
 
+  // A card that takes long never holds the whole screen (QA run 140: Goals' first build took ~90 s on a cold start and
+  // the screen stayed as it was last time): the ones at the top get 4 s, the rest 2.5 s, then join when ready.
   const kids: (N | null)[] = [];
-  kids.push({ ...await part(tp, L, 'hero', (t) => streakCard(t, L)), id: 'gdHero' });
-  kids.push({ ...await part(tp, L, 'hifz', (t) => hifzCard(t, L)), id: 'gdHifz' });
-  kids.push(await part(tp, L, 'season', (t) => seasonCard(t, L)));
-  kids.push(...await part(tp, L, 'badges', (t) => waitingBadges(t, L)));
+  const hero = await part(tp, L, 'hero', (t) => streakCard(t, L), 4000);
+  if (hero) kids.push({ ...hero, id: 'gdHero' });
+  const hifz = await part(tp, L, 'hifz', (t) => hifzCard(t, L), 4000);
+  if (hifz) kids.push({ ...hifz, id: 'gdHifz' });
+  kids.push(await part(tp, L, 'season', (t) => seasonCard(t, L), 2500));
+  kids.push(...(await part(tp, L, 'badges', (t) => waitingBadges(t, L), 2500) ?? []));
   const paced = needsPace();
-  kids.push(paced ? paceCard(tp, L) : await part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab)));
+  kids.push(paced ? paceCard(tp, L) : await part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab), 4000));
   kids.push(await part(tp, L, 'rival', (t) => rivalPart(t, L), 1200));
   const { allDays } = await import('../../data/journey');
   const dayOne = Object.values(allDays()).filter((r) => r.o).length <= 1;
   const more = await import('./goalsMore');
   const repaint = () => window.dispatchEvent(new Event('goals-changed'));
-  const [course, next, pray, gifts, ayah, hadith] = await Promise.all([part(tp, L, 'course', (t) => more.courseCard(t, L)), part(tp, L, 'next', (t) => more.nextUpCard(t, L)),
+  const [course, next, pray, gifts, ayah, hadith] = await Promise.all([part(tp, L, 'course', (t) => more.courseCard(t, L), 2500), part(tp, L, 'next', (t) => more.nextUpCard(t, L), 2500),
     part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne), 1200), part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L), 1200),
     part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null), 1200), part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null), 1200)]);
   // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
-  kids.splice(2, 0, course);
+  kids.splice((hero ? 1 : 0) + (hifz ? 1 : 0), 0, course);
   kids.push(next);
   if (!dayOne) kids.push(await part(tp, L, 'lanterns', (t) => lanternsCard(t, L), 1200));
   kids.push(pray, gifts, ayah, hadith);
