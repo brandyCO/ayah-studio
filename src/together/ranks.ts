@@ -350,8 +350,7 @@ export async function myFigure(): Promise<string | null> {
 // device and sent to the boards once signed in (`rankFigureSent` = the code the server has).
 const SENT = 'rankFigureSent';
 export async function setFigure(code: string | null) {
-  if (account()) {
-    await rpc('rank_set_figure', { code });
+  if (account() && await rpcOrLater('set:figure', 'rank_set_figure', { code })) {
     try { localStorage.setItem(SENT, code ?? ''); } catch { /* ignore */ }
   }
   try { localStorage.setItem(FIG, code ?? ''); } catch { /* ignore */ }
@@ -424,12 +423,12 @@ export const boardRanks = (id: string, metric: Metric = 'all', fresh = false) =>
   cached(`board:${id}:${metric}`, () => rpc<Row[]>('rank_board', { board: id, d: rankDay(), metric }), fresh);
 export const boardGoal = (id: string, fresh = false) => cached(`goal:${id}`, () => rpc<{ goal: number | null; pages: number }>('rank_board_goal', { board: id, d: rankDay() }), fresh);
 export async function setBoardGoal(id: string, pages: number | null) {
-  await rpc('rank_set_board_goal', { board: id, pages });
+  await rpcOrLater(`board-goal:${id}`, 'rank_set_board_goal', { board: id, pages });
   dropCache();
 }
 /** The profile effect worn (src/ui/deco/effects.ts; 0 = none), shown to others on the profile page. */
 export async function setEffect(fx: number) {
-  await rpc('rank_set_effect', { e: fx });
+  await rpcOrLater('set:effect', 'rank_set_effect', { e: fx });
   try { localStorage.setItem('myFx', JSON.stringify({ who: account()?.id, fx })); } catch { /* ignore */ }
   dropCache();
   window.dispatchEvent(new Event('my-look'));
@@ -440,7 +439,7 @@ export function myEffect(): number {
 }
 /** Avatar (0–23, drawn in the app; no photos) and private mode. */
 export async function setLook(avatar: number, priv: boolean, frame = 0) {
-  await rpc('rank_set_look', { my_avatar: avatar, is_private: priv, my_frame: frame });
+  await rpcOrLater('set:look', 'rank_set_look', { my_avatar: avatar, is_private: priv, my_frame: frame });
   // The Me tab shows the new look at once (src/ui/meTabAv.ts), before the status comes back.
   try { localStorage.setItem('myLookNow', JSON.stringify({ who: account()?.id, avatar, frame })); } catch { /* ignore */ }
   dropCache();
@@ -448,7 +447,7 @@ export async function setLook(avatar: number, priv: boolean, frame = 0) {
 }
 
 export async function setRankName(name: string) {
-  await rpc('rank_set_name', { my_name: name });
+  await rpcOrLater('set:name', 'rank_set_name', { my_name: name });
   try { localStorage.setItem('rankName', name); } catch { /* ignore */ }
   dropCache();
 }
@@ -824,14 +823,15 @@ export async function askFriend(pid: string): Promise<'sent' | 'friend'> {
   return r;
 }
 export async function answerFriend(pid: string, ok: boolean) { if (await rpcOrLater(`ask:${pid}`, 'rank_friend_answer', { who: pid, ok })) dropCache(); }
-export async function removeFriend(pid: string) { await rpc('rank_friend_remove', { who: pid }); dropCache(); }
+export async function removeFriend(pid: string) { await rpcOrLater(`friend-rm:${pid}`, 'rank_friend_remove', { who: pid }); dropCache(); }
 // --- report and block (App Store guideline 1.2, owner 2026-11-18): a blocked player shows to you only as "Blocked player",
 // their friendship ends and nothing passes between you; reports go to a table only the owner reads ---
 export type ReportWhy = 'name' | 'character' | 'spam' | 'other';
-export async function blockPlayer(pid: string) { await rpc('rank_block', { who: pid }); dropCache(); }
-export async function unblockPlayer(pid: string) { await rpc('rank_unblock', { who: pid }); dropCache(); }
+// Blocking and unblocking the same player offline cancel out (as follow / unfollow).
+export async function blockPlayer(pid: string) { await rpcOrLater(`block:${pid}`, 'rank_block', { who: pid }, (o) => o.fn === 'rank_unblock'); dropCache(); }
+export async function unblockPlayer(pid: string) { await rpcOrLater(`block:${pid}`, 'rank_unblock', { who: pid }, (o) => o.fn === 'rank_block'); dropCache(); }
 export const myBlocks = () => rpc<{ pid: string; name: string | null; at: string }[]>('rank_my_blocks');
-export const reportPlayer = (pid: string, why: ReportWhy, note: string) => rpc<void>('rank_report_player', { who: pid, why, note: note.trim() || null });
+export const reportPlayer = async (pid: string, why: ReportWhy, note: string) => { await rpcOrLater(`report:${pid}`, 'rank_report_player', { who: pid, why, note: note.trim() || null }); };
 // --- following and flags (owner 2026-11-18, supabase/migrations/20261118100000_rank_follow_flag.sql): one tap, no request;
 // friends (asked and accepted) still keep streaks, challenges and gifts. The flag is a country the player picks. ---
 export interface Follower extends Omit<Row, 'score'> { at: string; on: boolean }
@@ -842,13 +842,13 @@ export const myFollows = (fresh = false) => cached('follows', () => rpc<Follows>
 const undoes = (fn: string) => (old: { fn: string }) => old.fn !== fn;
 export async function followPlayer(pid: string) { if (await rpcOrLater(`follow:${pid}`, 'rank_follow', { who: pid }, undoes('rank_follow'))) dropCache(); }
 export async function unfollowPlayer(pid: string) { if (await rpcOrLater(`follow:${pid}`, 'rank_unfollow', { who: pid }, undoes('rank_unfollow'))) dropCache(); }
-export async function dropFollower(pid: string) { await rpc('rank_drop_follower', { who: pid }); dropCache(); }
+export async function dropFollower(pid: string) { await rpcOrLater(`drop:${pid}`, 'rank_drop_follower', { who: pid }); dropCache(); }
 export const followList = (pid: string, kind: 'followers' | 'following') => rpc<Follower[]>('rank_follow_list', { who: pid, kind });
 const FLAG = 'rankFlag';
 /** The flag this player picked ('' = none), kept on this device too. */
 export const myFlag = (): string => { try { return localStorage.getItem(FLAG) ?? ''; } catch { return ''; } };
 export async function setFlag(code: string) {
-  await rpc('rank_set_flag', { code: code || null });
+  await rpcOrLater('set:flag', 'rank_set_flag', { code: code || null });
   try { localStorage.setItem(FLAG, code); } catch { /* ignore */ }
   dropCache();
 }
