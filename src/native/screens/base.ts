@@ -375,6 +375,9 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   let hadFields = false, held = false, warmed = false, warm: { t: Taps; b: Built; at: number; dark: boolean } | null = null;
   const laidFns: ((l: Record<string, [number, number, number, number]>) => void)[] = [];
   let shown = false, building = false, again = false, gone = false, taps = new Taps(), laidSig = '', entered: Enter | null = null;
+  // Put away while the phone keeps its tree (a tab left for another): it comes back with `keep`, nothing sent again.
+  let parked: { dark: boolean; w: number } | null = null;
+  const park = () => { parked = { dark: look().dark, w: innerWidth }; return ui().hide({ sid }).catch(() => {}); };
   const actors = new Map<string, StageActor & { code?: string }>();
   const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
   async function paint() {
@@ -394,7 +397,22 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         if (wb) warm = { t: wt, b: wb, at: Date.now(), dark: wl.dark };
         return;
       }
-      if (away()) { kitHidden(sid); if (shown) { shown = false; await ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
+      if (away()) { kitHidden(sid); if (shown) { shown = false; await park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
+      // A tab screen left earlier: the phone still holds it, so it shows in the first frame (QA 12 Dec: warm Me and Learn
+      // read their snapshot and sent the whole tree again on every return). The fresh build below then sends what changed.
+      if (!shown && parked && !MOCK()) {
+        const p = parked;
+        parked = null;
+        const kept = p.dark === look().dark && p.w === innerWidth ? await ui().show({ sid, keep: true }).catch(() => null) : null;
+        if (kept && (gone || away())) { if (!gone) await park(); return; }
+        if (kept) {
+          shown = true; opened(sid);
+          kitShown(sid, root);
+          (globalThis as { __uiAt?: number }).__uiAt = performance.now();
+          lastLaid = kept.laid ?? lastLaid;
+          laidSig = ''; place(lastLaid);
+        }
+      }
       // Only the interface face (Nunito, or the Arabic one) is waited for here; the Quran faces only by a tree that writes
       // in them, below (all five took seconds after a restart on a slow phone: QA 2026-12-07).
       if (!MOCK()) await uiFontFor(dir() === 'rtl' ? ['Nunito', 'ArabicUI', 'ArabicUI-b'] : ['Nunito']).catch(() => {});
@@ -527,7 +545,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   // minute, QA 2026-12-07); a build that ends meanwhile sees the screen away and shows nothing.
   root.addEventListener('screen-hidden', () => {
     clearTimeout(timer); hideActors();
-    if (building && away() && !gone) { kitHidden(sid); if (shown) { shown = false; void ui().hide({ sid }).catch(() => {}); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } }
+    if (building && away() && !gone) { kitHidden(sid); if (shown) { shown = false; void park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } }
     void paint();
   });
   const mq = matchMedia('(prefers-color-scheme: dark)');

@@ -476,6 +476,26 @@ public class NativeUiPlugin extends Plugin {
                 WebView wv = web();
                 if (wv == null || !(wv.getParent() instanceof ViewGroup)) { call.reject("no page"); return; }
                 ViewGroup parent = (ViewGroup) wv.getParent();
+                // `keep`: a tab screen put away (hide) comes back as the phone still holds it, nothing sent or laid out
+                // again: a tab opened twice shows in the first frame (QA 12 Dec). The page then sends what changed.
+                if (o.optBoolean("keep", false)) {
+                    Surf k = surfs.get(sid);
+                    if (k == null || k.root.getParent() != parent || k.root.getTag() == null) { call.reject("not kept"); return; }
+                    if (k.scroll && k.doc) { // back above the screens shown since (the stage follows the topmost one)
+                        final int y = k.sv == null ? 0 : k.sv.getScrollY();
+                        parent.removeView(k.root);
+                        int at = parent.indexOfChild(wv) + 1;
+                        for (int i = parent.getChildCount() - 1; i >= at; i--) if (isScrollRoot(parent.getChildAt(i))) { at = i + 1; break; }
+                        parent.addView(k.root, at);
+                        final Surf fk = k;
+                        if (fk.sv != null && y > 0) fk.sv.post(() -> fk.sv.scrollTo(0, y));
+                    }
+                    k.root.animate().cancel();
+                    k.root.setAlpha(1f); k.root.setTranslationX(0); k.root.setTranslationY(0); k.root.setVisibility(View.VISIBLE);
+                    Float kw = widths.get(sid);
+                    call.resolve(laid(k, kw != null && kw > 0 ? kw : wv.getWidth() / dpr));
+                    return;
+                }
                 dpr = d; rtl = r;
                 Surf s = surfs.get(sid);
                 int keepY = -1;

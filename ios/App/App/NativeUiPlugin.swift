@@ -1091,6 +1091,23 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         let r = call.getBool("rtl") ?? false
         DispatchQueue.main.async {
             guard let w = self.bridge?.webView, let host = w.superview else { call.reject("no page"); return }
+            // `keep`: a tab screen put away (hide) comes back as the phone still holds it, nothing sent or laid out again
+            // (QA 12 Dec: a tab opened twice shows in the first frame). The page then sends what changed.
+            if (o["keep"] as? Bool) == true {
+                guard let k = self.surfs[sid], k.root.superview === host, k.body != nil || k.top != nil else { call.reject("not kept"); return }
+                if k.scroll && k.doc { // back above the screens shown since (the stage follows the topmost one)
+                    let roots = Set(self.surfs.values.filter { $0.scroll && $0.doc && $0 !== k }.map { ObjectIdentifier($0.root) })
+                    if let below = host.subviews.last(where: { roots.contains(ObjectIdentifier($0)) }), (host.subviews.firstIndex(of: below) ?? 0) > (host.subviews.firstIndex(of: k.root) ?? 0) {
+                        let y = k.sv?.contentOffset
+                        host.insertSubview(k.root, aboveSubview: below)
+                        if let y = y { k.sv?.contentOffset = y }
+                    }
+                } else { host.bringSubviewToFront(k.root) }
+                k.root.layer.removeAllAnimations()
+                k.root.transform = .identity; k.root.alpha = 1; k.root.isHidden = false
+                call.resolve(self.laid(k))
+                return
+            }
             self.rtl = r
             let s: Surf
             var keepY: CGFloat = -1
