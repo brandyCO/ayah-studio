@@ -111,7 +111,11 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
   const page2 = colN({ p: [sf.t + 80, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
-    e.quest ? colN({ pw: 1, gap: 4, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 12, 14], k: 'quest' }, tx(ct('c.quest').toUpperCase(), 13, BLUE_E, { wt: 900 }), tx(e.quest, 15, th.text)) : null,
+    // Take it home: the character holds today's card; "I'll try" sets this evening's reminder of it
+    e.quest && me ? artN(me, W, H, { anim: 'bob', k: 'me2' }) : null,
+    e.quest ? colN({ pw: 1, gap: 10, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 14, 14], k: 'quest' }, tx(ct('c.quest').toUpperCase(), 13, BLUE_E, { wt: 900 }), tx(e.quest, 15, th.text),
+      r.tried ? row({ self: 'c', fit: true, p: [8, 14, 8, 14], r: 12, bg: alpha(GREEN, 0.16), k: 'tried', anim: 'pop' }, tx(`✓ ${ct('c.tryOk')}`, 15, GREEN_E, { wt: 900 }))
+        : { ...btn(ct('c.tryIt'), taps.on(() => r.tryIt()), BLUE, BLUE_E), k: 'try' }) : null,
     e.league || e.wquest ? colN({ pw: 1, gap: 8, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 12, 14], k: 'league' },
       e.league ? tx(e.league, 15, VIOLET_E, { wt: 800 }) : null,
       e.wquest ? colN({ gap: 6 }, tx(`${ct('c.weekQuest')} · ${e.wquest.done}/${e.wquest.target}`, 14, th.muted, { wt: 800 }),

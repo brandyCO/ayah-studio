@@ -30,6 +30,7 @@ export type V =
   | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean }; // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
+  /** a reflection: any pick is right, nothing counted */ reflect?: boolean;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
@@ -123,13 +124,22 @@ function bankCard(key: string, item: number, t: string, others: string[], body: 
 /** The text of a tile of an order card (its own pieces first, then the extras). */
 export const pieceText = (c: Extract<Card, { k: 'order' }>, k: number) => (k < c.pieces.length ? c.pieces[k] : c.extra?.[k - c.pieces.length] ?? '');
 const play = (f: () => void): V => ({ t: 'play', play: f });
+/** The slow button beside a play button (the turtle): the same sound once at 0.7 speed. */
+let slowNow = false;
+export const slowing = () => slowNow;
+export function playSlow(f: () => void) { slowNow = true; try { f(); } finally { slowNow = false; } }
+/** The first sound a card's view plays (a teaching card plays it once by itself). */
+export function firstPlay(vs: V[]): (() => void) | null {
+  for (const v of vs) { if (v.t === 'play') return v.play; if (v.t === 'box') { const f = firstPlay(v.kids); if (f) return f; } }
+  return null;
+}
 /** What this screen can do: the phone's kit has no drawing surface yet, so tracing is the web's only (native sets it). */
 export const cardKit = { draw: true };
 /** A Quran word's own recitation (Quran.com word by word; position = its place in the ayah, from 1). */
 const wordAudio = (s: number, a: number, at: number) => `https://audio.qurancdn.com/wbw/${String(s).padStart(3, '0')}_${String(a).padStart(3, '0')}_${String(at + 1).padStart(3, '0')}.mp3`;
 const ODD_WORDS = new Set(['2:181', '8:6', '13:37', '15:7', '27:20', '36:22', '37:130']);
 let wordEl: HTMLAudioElement | null = null;
-function playUrl(url: string) { try { wordEl?.pause(); wordEl = new Audio(url); void wordEl.play().catch(() => {}); } catch { /* ignore */ } }
+function playUrl(url: string) { try { wordEl?.pause(); wordEl = new Audio(url); if (slowNow) { wordEl.playbackRate = 0.7; wordEl.preservesPitch = true; } void wordEl.play().catch(() => {}); } catch { /* ignore */ } }
 
 /** A card's view as page elements (the classes course.css styles). */
 export function vDom(vs: V[]): HTMLElement {
@@ -161,7 +171,8 @@ export function vDom(vs: V[]): HTMLElement {
       case 'small': return h('p', { class: 'cc-ref muted small' }, v.s);
       case 'tiles': return h('div', { class: 'cc-tiles', dir: 'rtl' }, ...v.items.map(([w, g]) =>
         h('span', { class: 'cc-tile' }, h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
-      case 'play': return h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶'));
+      case 'play': return h('span', { class: 'cc-plays' }, h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶')),
+        h('button', { class: 'cc-play slow', type: 'button', 'aria-label': ct('c.playSlow'), onclick: () => playSlow(v.play) }, h('span', { 'aria-hidden': 'true' }, '🐢')));
       case 'chat': return h('div', { class: 'cc-chat' }, ...v.lines.map(([who, t]) => h('p', { class: `cc-bub${who ? ' me' : ''}${t ? '' : ' gap'}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…')));
       case 'h3': return h('h3', { class: 'gb-h' }, v.s);
       case 'fold': {
@@ -331,6 +342,15 @@ export function useCard(it: { kind: string; items: unknown[] }, i: number): Card
   if (!line) return null;
   return { k: 'choice', key: `use:${x.id}`, item: i, use: line, prompt: ct('c.useQ'), right: -1,
     opts: [ct('c.useMorning'), ct('c.useEvening'), ct('c.useSleep'), ct('c.useLater')].map((label) => ({ label })) };
+}
+/** A reflection (never graded, "No wrong answer"): which of the hadith's own lessons (HadeethEnc's, as written) the
+ *  learner wants to hold on to this week. */
+export function reflectCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
+  if (it.kind !== 'hadith') return null;
+  const x = (it.items as Hadith[])[i];
+  const ls = (x.h ?? []).filter((l) => l && l.length <= 160).slice(0, 3);
+  if (ls.length < 2) return null;
+  return { k: 'choice', key: `reflect:${x.id}`, item: i, reflect: true, prompt: ct('c.reflectQ'), body: [{ t: 'small', s: ct('c.noWrong') }], right: -1, opts: ls.map((label) => ({ label })) };
 }
 /** A narrator line as the source gives it ("‘Umar ibn al-Khattāb (may Allah be pleased with him) reported that the
  *  Prophet (ﷺ) said:") cut to the name alone: the lead-in and the du'a in brackets left out, nothing reworded. */

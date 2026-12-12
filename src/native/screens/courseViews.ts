@@ -2,11 +2,14 @@
 // Text goes over as it is (never cut: no `ln`); Quran words in KFGQPC (`f: 'q'`), a hadith's Arabic in the interface's
 // Arabic face. Nothing here reads the page.
 import { lanternFilled } from '../../ui/lanternArt';
-import { isNewWord, uiCode, type V } from '../../ui/courseCards';
+import { isNewWord, playSlow, uiCode, type V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
 import { arScale, courseOpts, translit } from '../../data/courseOpts';
 import { artN, colN, row, txt, type N } from '../nativeUi';
 import { cssBox, cssSize, cssText } from '../tokens';
+
+/** words whose meaning was tapped open this session (their shimmer stops) */
+const tappedW = new Set<string>();
 
 export interface Ink { text: string; muted: string; card: string; line: string }
 export interface TapMaker { on(fn: () => void): string }
@@ -68,18 +71,24 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
             const g = v.gl![wi];
             const word = arText(w, q, z, wi === open ? BLUE_E : th.text, { lh, ta: 'c' });
             if (!g) return colN({ fit: true }, word);
-            return colN({ fit: true, gap: 0, r: 6, bg: wi === open ? a(BLUE, 0.16) : undefined, tap: taps.on(() => o.word!(`${key}:${wi}`, w)), label: g, k: `w${wi}` },
-              word, isNewWord(w) ? row({ h: 2, r: 1, bg: a(BLUE, 0.55), p: [0, 4, 0, 4] }) : null);
+            // a word not tapped yet keeps a softly shimmering line under it (Unlock it: the learner finds the meanings)
+            const fresh = !tappedW.has(`${key}:${wi}`);
+            return colN({ fit: true, gap: 0, r: 6, bg: wi === open ? a(BLUE, 0.16) : undefined, tap: taps.on(() => { tappedW.add(`${key}:${wi}`); o.word!(`${key}:${wi}`, w); }), label: g, k: `w${wi}` },
+              word, fresh || isNewWord(w) ? row({ h: 2, r: 1, bg: a(BLUE, fresh ? 0.7 : 0.4), p: [0, 4, 0, 4], anim: fresh ? 'pulse' : undefined, k: fresh ? `u${wi}` : `ud${wi}` }) : null);
           })),
           open >= 0 ? colN({ self: 'c', r: 12, bg: th.text, p: [6, 12, 6, 12], anim: 'pop', k: `tip${open}` },
-            txt(v.gl![open]!, { z: 14, c: th.card, wt: 700, f: /[\u0600-\u06FF]/.test(v.gl![open]!) ? 's' : 'ui', lh: 21, ta: 'c', rtl: /[\u0600-\u06FF]/.test(v.gl![open]!) || undefined })) : null, tl);
+            txt(v.gl![open]!, { z: 14, c: th.card, wt: 700, f: /[\u0600-\u06FF]/.test(v.gl![open]!) ? 's' : 'ui', lh: 21, ta: 'c', rtl: /[\u0600-\u06FF]/.test(v.gl![open]!) || undefined }),
+            uiCode() === 'AR' ? null : tx(translit(ws[open]), 12, a(th.card, 0.75), { ta: 'c' })) : null, tl);
       }
       case 'tr': return cx(v.s, v.sm ? 'p:cc-tr cc-tr-sm' : 'p:cc-tr', CL, v.sm ? th.muted : th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
       case 'gloss': return cx(v.s, 'p:cc-gloss', CL, th.muted, { ta: 'c' });
       case 'small': return cx(v.s, 'p:cc-ref muted small', CL, th.muted, { ta: o.inQuote ? 'c' : 's' });
       case 'tiles': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
         ...v.items.map(([w, g]) => colN({ al: 'c', gap: 2, fit: true, p: [0, 4, 0, 4] }, arText(w, true, 26, th.text, { lh: Math.round(26 * 1.7) }), g == null ? null : cx(g || '·', 'small', [...CL, 'cc-tile'], th.muted, { ta: 'c', w: 110 }))));
-      case 'play': return row({ self: 'c', w: 56, h: 56, r: 16, bg: BLUE, edge: [4, BLUE_E], jc: 'c', tap: taps.on(v.play), label: ct('c.play') }, tx('▶', 22, WHITE, { ta: 'c' }));
+      // ▶ and the slow one beside it (the turtle: the same sound once, slower)
+      case 'play': return row({ self: 'c', gap: 12, fit: true },
+        row({ w: 56, h: 56, r: 16, bg: BLUE, edge: [4, BLUE_E], jc: 'c', al: 'c', tap: taps.on(v.play), label: ct('c.play') }, tx('▶', 22, WHITE, { ta: 'c' })),
+        row({ w: 46, h: 46, r: 14, bg: th.card, bd: [2, th.line], edge: [4, th.line], jc: 'c', al: 'c', tap: taps.on(() => playSlow(v.play)), label: ct('c.playSlow') }, tx('🐢', 20, th.text, { ta: 'c' })));
       case 'chat': return colN({ gap: 10, p: [4, 0, 4, 0] }, ...v.lines.map(([who, t], li) => {
         // the other person on the reading start, the learner on the far side (as course.css .cc-bub / .cc-bub.me)
         const end = v.ar ? !who : !!who, gapB = !t;

@@ -16,7 +16,7 @@ import { displayWords, parseSpans } from '../engine/words';
 import { uiRef } from '../i18n';
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { firstPlay, reflectCard, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -26,6 +26,7 @@ import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
 import { mark } from '../usage';
+import { hookOf } from '../data/courseHooks';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
 const WEAK = 'courseWeak';
@@ -91,7 +92,7 @@ function playAyah(s: number, a: number) {
   const el = new Audio(kept.get(url) ?? url);
   if (!kept.has(url)) void keptUrl(url); // the next play of it (a repeat, slow audio) is from the phone
   audioEl = el;
-  if (courseOpts().slow || courseOpts().kids) { el.playbackRate = 0.75; el.preservesPitch = true; }
+  if (slowing()) { el.playbackRate = 0.7; el.preservesPitch = true; } else if (courseOpts().slow || courseOpts().kids) { el.playbackRate = 0.75; el.preservesPitch = true; }
   // "Connect to the internet" only when the file really could not be fetched: a play cut short by the next one (an
   // AbortError) said it while the phone was online (Marwan 2026-12-04).
   const again = { action: { label: ct('c.tryAgain'), on: () => playAyah(s, a) } };
@@ -365,6 +366,20 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
         view: [{ t: 'kicker', s: ct('c.speakKicker') }, { t: 'coach', s: ct('c.speakQ') }] });
     }
   }
+  // Hook: a hadith's first lesson opens on an everyday scene (our own words, courseHooks.ts), said by the lesson's character
+  if (!test && step % ROUNDS === 0 && it.kind === 'hadith') {
+    const first = cards.find((x) => x.item >= 0)?.item ?? -1;
+    const x = first >= 0 ? it.items[first] : null;
+    const line = x ? hookOf(Number(x.id)) : null;
+    const cast = castFor(unitId);
+    if (line) cards.unshift({ k: 'read', key: 'scene', item: -1, view: [{ t: 'kicker', s: ct('c.moment') }, { t: 'cast', id: cast, name: castName(cast), s: line }] });
+  }
+  // Play with it ends on a reflection where the hadith lists lessons of its own (never graded)
+  if (!test && step < UNIT_ROUNDS && it.kind === 'hadith') {
+    const first = cards.find((x) => x.item >= 0)?.item ?? -1;
+    const rf = first >= 0 ? reflectCard(it, first) : null;
+    if (rf) cards.push(rf);
+  }
   const usedOn = test ? undefined : cards.find((x) => x.k === 'read' && x.item >= 0 && x.key.startsWith('hadith:'));
   const qx = usedOn && it.kind === 'hadith' ? it.items[usedOn.item] : null;
   return { c, unitId, which, test, step, map, units, u, cards, seed, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined };
@@ -440,7 +455,7 @@ export class LessonRun {
     this.cast = cast;
     if (!p.test && !p.mode) {
       // The lesson card (Duolingo's): its goal, its length and its XP, then the character's line.
-      const qs = p.cards.filter((c) => c.k !== 'read' && !c.hook && c.use === undefined).length;
+      const qs = p.cards.filter((c) => c.k !== 'read' && !c.hook && c.use === undefined && !c.reflect).length;
       const fresh = new Set(p.cards.filter((c) => c.hook || (c.k === 'read' && c.item >= 0 && c.key !== 'review')).map((c) => c.item)).size;
       const mins = Math.max(2, Math.round((p.cards.length * 14) / 60));
       this.cards.unshift({ k: 'read', key: 'start', item: -1, view: [{ t: 'kicker', s: unitTitle(p.u, p.units.indexOf(p.u)) },
@@ -506,6 +521,8 @@ export class LessonRun {
   private reviewCard(): Card { return { k: 'read', key: 'review', item: -1, view: [{ t: 'cast', id: this.cast, name: castName(this.cast), s: ct('c.reviewLine') }] }; }
   /** when the card on screen showed (for the time a question takes) */
   private shownAt = 0;
+  /** teaching cards whose sound already played by itself */
+  private readonly heard = new Set<string>();
   /** The time each question took, right or wrong, sent with the anonymous daily counts (no id, no answer): which kinds are slow or hard. */
   private timeIt(card: Card, ok: boolean) {
     const s = (performance.now() - this.shownAt) / 1000;
@@ -551,6 +568,11 @@ export class LessonRun {
     this.typed = ''; this.traceScore = -1; this.traceN++;
     this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null; this.shownAt = performance.now();
     if (c?.auto) { const f = c.auto; setTimeout(() => { if (this.card === c) f(); }, 350); }
+    // Meet it: a teaching card plays its sound once by itself (not again on a repeat, not while "Can't listen now")
+    else if (c?.k === 'read' && c.item >= 0 && !listenOff() && !this.heard.has(c.key)) {
+      const f = firstPlay(c.view);
+      if (f) { this.heard.add(c.key); setTimeout(() => { if (this.card === c) f(); }, 450); }
+    }
     if (c?.k === 'order') this.bank = shuffle([...c.pieces, ...(c.extra ?? [])].map((_, k) => k));
     if (c?.k === 'match') { this.L = shuffle(c.pairs.map((_, k) => k)); this.R = shuffle(c.pairs.map((_, k) => k)); }
   }
@@ -659,6 +681,11 @@ export class LessonRun {
       this.sheet = { ok: true, answer: null, title: ct(this.pick < 3 ? 'c.useSet' : 'c.useOk') };
       this.emit(); return;
     }
+    if (card.reflect) { // no wrong answer: a soft thank-you, nothing counted
+      haptic(10);
+      this.sheet = { ok: true, answer: null, title: ct('c.reflectOk') };
+      this.emit(); return;
+    }
     if (card.hook) { // a guess before the teaching: never a mistake, never weak, no lamp
       if (ok) { sfx.pop(1); haptic(10); } else haptic();
       this.sheet = { ok: true, answer: ok ? null : answer, title: ct(ok ? 'c.hookGood' : 'c.hookFind') };
@@ -711,6 +738,14 @@ export class LessonRun {
     const answer = this.sheet?.answer?.label ?? '';
     void import('./courseReport').then((m) => m.sendCardReport(this.p.c, this.p.unitId, c, [...p], '', answer));
     this.reporting = null; this.emit();
+  }
+  /** "I'll try" on today's card: a reminder of it this evening (on the phone) */
+  tried = false;
+  tryIt() {
+    const q = this.end?.quest; if (!q || this.tried) return;
+    haptic(); this.tried = true;
+    void remindUse(1, ct('c.quest'), q, `#/learn/c/${this.p.c}/${this.p.unitId}/practice`);
+    this.emit();
   }
   quit() { clearTimeout(this.tick); this.speakStop(); this.back(); }
   /** The unit's Guidebook from inside the lesson (its ⋯): the place is kept, so coming back picks up on the same card. */
