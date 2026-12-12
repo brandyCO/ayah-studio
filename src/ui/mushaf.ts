@@ -82,7 +82,7 @@ registerToday(async () => {
 });
 
 /** Leaving the page for a screen the phone draws (a tab, the surah list, News…): resolves once that screen is up, so the
- *  page stays drawn until then and nothing blank shows between the two (QA 12 Dec, Read → Ranks at 6x); 0.7 s at most.
+ *  page stays drawn until then and nothing blank shows between the two (QA 12 Dec, Read → Ranks at 6x); 2.5 s at most.
  *  Any other screen (the studio, a lesson) at once. */
 const KIT_NEXT = /^#\/(?:|search|drafts|goals|learn|ranks|news|notifications|season|me(?:\/[a-z-]+)?|hadith(?:\/\d+)?)\/?$/;
 function kitNext(): Promise<unknown> | undefined {
@@ -90,7 +90,7 @@ function kitNext(): Promise<unknown> | undefined {
   return new Promise((done) => {
     const finish = () => { clearTimeout(tm); removeEventListener('kit-top', look); done(null); };
     const look = () => void import('../native/kitTop').then((m) => { if (m.kitTop()) finish(); }, finish);
-    const tm = window.setTimeout(finish, 700);
+    const tm = window.setTimeout(finish, 2500); // a cold screen on a slow phone can take seconds: the page stays, never a blank (QA 12 Dec)
     addEventListener('kit-top', look);
   });
 }

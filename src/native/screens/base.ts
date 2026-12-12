@@ -105,7 +105,7 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
   const job = async () => {
     waiting.delete(key);
     await loadKept();
-    if (hasArt(key)) return;
+    if (hasArt(key)) { landed(key, true); return; }
     const host = document.createElement('div');
     host.style.cssText = `position:fixed;left:-${w + 4000}px;top:0;width:${w}px;height:${h}px;pointer-events:none;contain:strict`;
     const box = document.createElement('div');
@@ -113,14 +113,18 @@ export function drawn(key0: string, make: () => HTMLElement | SVGElement, w: num
     box.append(el);
     host.append(box);
     document.body.append(host);
-    let got = '';
-    try {
-      // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
-      await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
-      await new Promise((r) => { const tm = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(tm); r(0); })); });
-      got = await Promise.race([artOf(key, box), new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
-    } catch { got = ''; } finally { host.remove(); }
-    if (!got) made.delete(key); // asked again on the next paint
+    // The picture is never cut off half way (QA 12 Dec: a slow phone's profile avatar stayed an empty disc): after 5 s
+    // its place in the queue goes to the next picture, but this one carries on and is sent when done.
+    const pic = (async () => {
+      try {
+        // Pictures inside (flags, app icons) are decoded first, so the picture never holds an empty box.
+        await Promise.all([...box.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+        await new Promise((r) => { const tm = setTimeout(r, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(tm); r(0); })); });
+        return await artOf(key, box);
+      } catch { return ''; } finally { host.remove(); }
+    })();
+    void pic.then((got) => { if (!got) made.delete(key); landed(key, !!got); }); // a failed one is asked again on the next paint
+    await Promise.race([pic, new Promise<string>((r) => setTimeout(() => r(''), 5000))]);
   };
   waiting.set(key, job);
   if (first) drawQ.unshift(job); else drawQ.push(job);
@@ -131,6 +135,13 @@ const drawQ: (() => Promise<void>)[] = [];
 const waiting = new Map<string, () => Promise<void>>();
 /** Whether a picture made by `drawn` (its full key, as it returned) is on the phone yet. */
 export const drawnReady = (key: string) => hasArt(key);
+const landing = new Map<string, ((ok: boolean) => void)[]>();
+function landed(key: string, ok: boolean) { const l = landing.get(key); landing.delete(key); for (const f of l ?? []) f(ok); }
+/** When a picture `drawn` gave the key of is on the phone (true), or failed (false). */
+export function drawnDone(key: string): Promise<boolean> {
+  if (hasArt(key)) return Promise.resolve(true);
+  return new Promise((r) => { const l = landing.get(key) ?? []; l.push(r); landing.set(key, l); });
+}
 /** Pictures made by `drawn` let go of (full keys): taken off the queue if still waiting, freed on the phone if made. */
 export function forgetDrawn(keys: string[]) {
   const gone: string[] = [];
@@ -143,7 +154,18 @@ export function forgetDrawn(keys: string[]) {
   dropArt(gone);
 }
 let drawing = 0;
+// A screen on its way to its first show goes first: pictures wait until it reached the phone (at most 1.5 s), so a
+// tab tapped while pictures were being made is not slowed by them (QA 12 Dec: Goals took ~6 s after Read at 6x).
+let opening = 0, holdTill = 0, holdT = 0;
+function holdDraws(on: boolean) {
+  if (on) { if (!opening++) holdTill = performance.now() + 1500; return; }
+  if (opening > 0 && !--opening) pumpDraws();
+}
 function pumpDraws() {
+  if (opening > 0 && drawQ.length) {
+    const wait = holdTill - performance.now();
+    if (wait > 0) { clearTimeout(holdT); holdT = window.setTimeout(pumpDraws, wait + 5); return; }
+  }
   while (drawing < 2 && drawQ.length) {
     drawing++;
     const job = drawQ.shift()!;
@@ -380,11 +402,14 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   const park = () => { parked = { dark: look().dark, w: innerWidth }; return ui().hide({ sid }).catch(() => {}); };
   const actors = new Map<string, StageActor & { code?: string }>();
   const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm');
+  const surfaceOf = (b: Built, L: Look): Surface => ({ sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: b.at,
+    grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined });
   async function paint() {
     if (gone) return;
     if (building) { again = true; return; }
     if (shown && ((coverBy && coverBy !== sid) || underPage(born))) { held = true; return; }
     building = true;
+    let holding = false;
     try {
       if (away() && !shown && !warmed && root.closest('[data-warm]')) {
         // Built ahead, unseen (main.ts prebuild): the tree is made once so its pictures are drawn and cached and its code
@@ -395,9 +420,20 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         const wb = await build(wt, wl).catch(() => null);
         // Kept for its first show (same look): the tap shows it at once; a fresh build follows.
         if (wb) warm = { t: wt, b: wb, at: Date.now(), dark: wl.dark };
+        // …and sent to the phone already, unseen and put away at once: the tap only brings it back (`keep`), the way a
+        // tab visited before comes back (QA 12 Dec: cold Learn and Me took 250-600 ms to send and lay out at 6x).
+        if (wb && !MOCK() && !gone && !shown && away() && root.isConnected && !quranText(wb.body) && !quranText(wb.top)) {
+          const res = await ui().show({ ...surfaceOf(wb, wl), op: 0, dpr: dpr(), rtl: dir() === 'rtl' }).catch(() => null);
+          if (res && !gone && !shown) {
+            await ui().hide({ sid }).catch(() => {});
+            parked = { dark: wl.dark, w: innerWidth };
+            taps = wt; topId = wb.top?.id ?? '__top'; lastLaid = res.laid ?? {}; entered = 'none';
+          } else if (res && gone) void ui().hide({ sid }).catch(() => {});
+        }
         return;
       }
       if (away()) { kitHidden(sid); if (shown) { shown = false; await park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
+      if (!shown) { holding = true; holdDraws(true); }
       // A tab screen left earlier: the phone still holds it, so it shows in the first frame (QA 12 Dec: warm Me and Learn
       // read their snapshot and sent the whole tree again on every return). The fresh build below then sends what changed.
       if (!shown && parked && !MOCK()) {
@@ -445,8 +481,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (gone || away()) return;
       taps = t;
       topId = b.top?.id ?? '__top';
-      const s: Surface = { sid, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: b.bg ?? L.bg, top: b.top ? { ...b.top, id: b.top.id ?? '__top' } : undefined, body: b.body, dock: b.dock, dockB: b.dockB ?? 0, at: shown ? undefined : b.at,
-        grad: b.sky ? { y0: 0, y1: Math.max(innerHeight, 1200), stops: b.sky } : undefined };
+      const s: Surface = { ...surfaceOf(b, L), at: shown ? undefined : b.at };
       const enter: Enter = entered === null && !reduce() ? (b.enter ?? ENTER[sid] ?? 'push') : 'none';
       const side = dir() === 'rtl' ? -1 : 1;
       if (!shown && enter === 'push') s.x = side * innerWidth;
@@ -469,6 +504,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       window.dispatchEvent(new CustomEvent('kit-laid', { detail: { sid, laid: res?.laid ?? {} } })); // the guide's holes
       if (b.fields || hadFields) { placeFields(sid, res?.laid ?? {}, b.fields ?? []); hadFields = !!b.fields?.length; }
     } catch (e) { console.warn('native screen', sid, e); report(sid, 'failed', e); } finally {
+      if (holding) holdDraws(false);
       building = false;
       if (again) { again = false; void paint(); }
     }
