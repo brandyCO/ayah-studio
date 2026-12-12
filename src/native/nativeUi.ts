@@ -385,6 +385,8 @@ interface Plugin {
   hero?(o: { from: { sid: string; id: string }; to: { sid: string; id: string }; ms?: number }): Promise<void>;
   /** The pictures the phone kept from earlier runs (same build, language and pixel ratio: `tag`), loaded back; their keys. */
   kept?(o: { tag: string }): Promise<{ keys: string[] }>;
+  /** A screen put away with `hide` back as the phone still holds it (nothing sent again); refused when it holds none. */
+  show(o: { sid: string; keep: true }): Promise<Laid>;
   show(o: Surface & { dpr: number; rtl: boolean }): Promise<Laid>;
   /** The same surface with a new tree: its scroll place and what is pressed are kept. */
   /** The same surface with a new tree: its scroll place and what is pressed are kept; `slide` 1 / -1: the new body comes
@@ -438,6 +440,7 @@ export const kitSeen = { on: (() => { try { return localStorage.getItem('appChec
 function seen(o: { sid: string; x?: number; y?: number }, how: 'show' | 'update' | 'move' | 'hide') {
   const was = kitSeen.trees.get(o.sid);
   if (how === 'hide') { if (was) was.off = true; return; }
+  if ((o as { keep?: boolean }).keep) { if (was) { was.off = false; was.at = performance.now(); } return; } // back as it was
   // out of sight: past the bottom, or (a bar put away above the top) wholly above it
   const hh = Number((o as { h?: number }).h ?? was?.o.h ?? 0);
   const far = (o.x != null && Math.abs(o.x) >= innerWidth * 1.5) || (o.y != null && (o.y >= innerHeight || (o.y < 0 && o.y + hh <= 0)));

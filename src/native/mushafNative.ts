@@ -524,13 +524,15 @@ export function startNativePages(r: Reader) {
     if (failed > 2) stop(String(e));
     else queue();
   }
-  function stop(why?: string) {
+  function stop(why?: string, until?: Promise<unknown>) {
     if (dead) return;
     dead = true;
     offs.forEach((f) => f());
     clearInterval(tick);
     watch.disconnect();
-    void send('off', {}).catch(() => {});
+    removeEventListener('resize', queue);
+    const off = () => void send('off', {}).catch(() => {});
+    if (until) void until.then(off, off); else off();
     if (why) void import('../errors').then((m) => m.sentry()).then((S) => S?.captureMessage(`native mushaf off: ${why}`)).catch(() => {});
   }
 
@@ -563,6 +565,8 @@ export function startNativePages(r: Reader) {
   return {
     /** Something on the reader changed (a page laid out, the recitation, the selection, a mark). */
     changed: queue,
-    stop: () => stop(),
+    /** `until`: leaving for a screen the phone draws, the page stays drawn (nothing more sent) until that screen is up,
+     *  never a blank frame between the two (QA 12 Dec: Read → Ranks went blank for ~0.4 s at 6x). */
+    stop: (until?: Promise<unknown>) => stop(undefined, until),
   };
 }

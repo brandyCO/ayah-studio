@@ -81,6 +81,20 @@ registerToday(async () => {
   return (await import('./ramadan')).ramadanToday(ctx);
 });
 
+/** Leaving the page for a screen the phone draws (a tab, the surah list, News…): resolves once that screen is up, so the
+ *  page stays drawn until then and nothing blank shows between the two (QA 12 Dec, Read → Ranks at 6x); 0.7 s at most.
+ *  Any other screen (the studio, a lesson) at once. */
+const KIT_NEXT = /^#\/(?:|search|drafts|goals|learn|ranks|news|notifications|season|me(?:\/[a-z-]+)?|hadith(?:\/\d+)?)\/?$/;
+function kitNext(): Promise<unknown> | undefined {
+  if (!hasPlugin('NativeUi') || !KIT_NEXT.test(location.hash)) return undefined;
+  return new Promise((done) => {
+    const finish = () => { clearTimeout(tm); removeEventListener('kit-top', look); done(null); };
+    const look = () => void import('../native/kitTop').then((m) => { if (m.kitTop()) finish(); }, finish);
+    const tm = window.setTimeout(finish, 700);
+    addEventListener('kit-top', look);
+  });
+}
+
 function firstVisitHint() {
   try {
     if (localStorage.getItem('mushafHint')) return;
@@ -282,12 +296,13 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
       firstPosition = false;
       go(mushaf.wordPage(playing.s, Math.max(1, playing.a), playing.w ?? 1));
     },
-    // Listening keeps the tab bar up (Marwan 2026-12-07: "keep the menu fixed even in playing mode"), the player just
-    // above it; a tap on the page puts both bars away and brings them back, like the title bar.
+    // Listening keeps the bars up (Marwan 2026-12-07: "keep the menu fixed even in playing mode"), the player just above
+    // the tab bar; a tap on the page puts both bars away and brings them back. The title bar comes up with the tab bar,
+    // never the tab bar alone (QA 12 Dec: a recitation started with the tab bar up and no title bar until a tap).
     onShow: (on) => {
       const b = document.body.classList;
       b.toggle('listening', on);
-      if (on) b.add('tabs-up');
+      if (on) toggleBar(true);
       else if (!bar.classList.contains('show')) b.remove('tabs-up');
       movedBars();
       requestAnimationFrame(refitAll); // the page makes room for the player bar
@@ -352,8 +367,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   });
 
   const listenNow = () => {
-    toggleBar(false);
-    if (playerActive() && following) void player().then((p) => p.toggle()); // on another page: ▶ plays from this one
+    // Pause / play: the bars go away. A new recitation: they stay up with the player (onShow), not away and back.
+    if (playerActive() && following) { toggleBar(false); void player().then((p) => p.toggle()); } // on another page: ▶ plays from this one
     else { const f = firstAyahOnPage(); playHere(f.s, f.a); }
   };
   const tabs = tabBar('read', { read: () => toggleBar(false) }, true);
@@ -763,7 +778,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   }
 
   // --- native page turning (src/native/mushafNative.ts): the phone moves the sheets, the page stays the page ---
-  let nat: { changed(): void; stop(): void } | null = null;
+  let nat: { changed(): void; stop(until?: Promise<unknown>): void } | null = null;
   let nativeMoving = false, natGone = false;
   if (feature('nativeAnim') && (hasPlugin('Mushaf') || (import.meta.env.DEV && '__mushaf' in globalThis))) {
     void import('../native/mushafNative').then((m) => {
@@ -1075,7 +1090,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   return () => {
     renderId++;
     natGone = true;
-    nat?.stop();
+    nat?.stop(nat ? kitNext() : undefined);
     cancelAnimationFrame(pendingLayout);
     cancelAnimationFrame(panRaf);
     clearInterval(tintTimer);
