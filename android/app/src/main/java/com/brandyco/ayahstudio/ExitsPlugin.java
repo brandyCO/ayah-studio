@@ -98,6 +98,10 @@ public class ExitsPlugin extends Plugin {
                     o.put("rssKb", e.getRss());
                     o.put("process", e.getProcessName());
                     if (e.getReason() == ApplicationExitInfo.REASON_ANR) o.put("trace", trace(e));
+                    else if (e.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE && Build.VERSION.SDK_INT >= 31) {
+                        String[] tb = Tombstone.read(e); // [summary, text]
+                        if (tb != null) { o.put("trace", tb[1]); o.put("description", tb[0]); }
+                    }
                     else if (e.getReason() == ApplicationExitInfo.REASON_CRASH && jc != null && !jcUsed && Math.abs(jcAt - t) < 60000) {
                         o.put("trace", jc);
                         o.put("description", firstLine(jc));

@@ -65,7 +65,8 @@ async function sendExits(S: NonNullable<Awaited<ReturnType<typeof sentry>>>) {
       scope.setContext('exit', { ...e, trace: undefined, at: new Date(e.time).toISOString(), model: r.model, ramMb: r.ramMb, lowRamDevice: r.lowRamDevice });
       if (e.trace) scope.setExtra('trace', e.trace);
       // A Java crash carries its exception ("java.lang.X: …"): one issue per kind of crash, not one for all.
-      scope.setFingerprint(['app-exit', e.reason, e.trace && e.reason === 'crash' ? e.description.split(':')[0] : '']);
+      scope.setFingerprint(['app-exit', e.reason, e.trace && e.reason === 'crash' ? e.description.split(':')[0]
+        : e.trace && e.reason === 'native crash' ? e.description.replace(/fault addr \S+/, '').replace(/\+\d+/g, '') : '']);
       S.captureMessage(`App closed: ${e.reason}${e.description ? ` (${e.description.slice(0, 120)})` : ''}`);
     });
   }
