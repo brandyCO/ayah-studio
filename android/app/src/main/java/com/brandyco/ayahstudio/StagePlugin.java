@@ -329,6 +329,42 @@ public class StagePlugin extends Plugin {
         getActivity().runOnUiThread(() -> { if (bar != null) bar.off(); call.resolve(); });
     }
 
+    /** Whether the bar the page thinks is up really draws (QA run 140: it went away on Goals after a cold open with no
+     *  call from the page): in the page's parent, shown, with its pictures, and what lies over its band. The page sends
+     *  the pictures again when it is not drawing (shellBar.ts). */
+    @PluginMethod
+    public void barCheck(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            JSObject o = new JSObject();
+            WebView web = getBridge().getWebView();
+            ViewGroup parent = web != null && web.getParent() instanceof ViewGroup ? (ViewGroup) web.getParent() : null;
+            ShellBar b = bar;
+            boolean attached = b != null && parent != null && b.getParent() == parent;
+            o.put("attached", attached);
+            o.put("made", b != null);
+            if (b != null) {
+                o.put("vis", b.getVisibility()); o.put("z", b.getZ()); o.put("alpha", b.getAlpha());
+                o.put("drawn", b.drawsNow()); o.put("away", b.away()); o.put("w", b.getWidth()); o.put("h", b.getHeight());
+            }
+            JSArray over = new JSArray();
+            if (attached) {
+                int bi = parent.indexOfChild(b);
+                float bz = b.getZ(), top = b.getY() + b.bandTop(), bot = top + b.bandH();
+                for (int i = 0; i < parent.getChildCount(); i++) {
+                    View c = parent.getChildAt(i);
+                    if (c == b || c.getVisibility() != View.VISIBLE || c.getAlpha() <= 0.01f) continue;
+                    float cz = c.getZ();
+                    if (!(cz > bz || (cz == bz && i > bi))) continue;
+                    float ct = c.getY(), cb = ct + c.getHeight();
+                    if (cb <= top || ct >= bot || c.getWidth() <= 0) continue;
+                    over.put(c.getClass().getSimpleName() + "@z" + cz + ":" + Math.round(ct) + "-" + Math.round(cb));
+                }
+            }
+            o.put("over", over);
+            call.resolve(o);
+        });
+    }
+
     /** The reward moments' particles (src/ui/sparks.ts): their box, colours (#aarrggbb) and whether light. */
     @PluginMethod
     public void sparks(PluginCall call) {

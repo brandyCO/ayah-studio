@@ -63,6 +63,13 @@ public class ShellBar extends View {
 
     void off() { shown = false; pressed = -1; setVisibility(GONE); }
 
+    /** Shown with its pictures (StagePlugin.barCheck); `away()`: slid out of sight (the mushaf put it away). */
+    boolean drawsNow() { return shown && bg != null && getVisibility() == VISIBLE; }
+    boolean away() { return hidden; }
+    /** The bar's band in this view, px. */
+    float bandTop() { return by * dpr; }
+    float bandH() { return bh * dpr; }
+
     private static float clamp(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
     private static float easeOut(float t) { float q = 1 - clamp(t); return 1 - q * q * q; }
     /** The app's --ease-spring: a quick rise past the end and back. */

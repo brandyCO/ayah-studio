@@ -172,6 +172,33 @@ async function sync() {
   if (cur !== n) { cur?.classList.remove(HIDE); cur = n; }
   n.classList.add(HIDE);
   show(true);
+  checkSoon(700);
+}
+
+// The page hides its own bar while the phone's is up, so a phone bar that is not drawing leaves no bar at all (QA run
+// 140: after a cold Goals open the bar went and never came back, with no call from here). Shortly after each state and
+// every few seconds the phone is asked whether it draws; when it does not, the pictures and the state go again, and
+// what it says is logged ('[nbar]') for the QA rig.
+let checkT = 0, checkOn = true, healedAt = 0;
+function checkSoon(ms: number) {
+  if (!checkOn || !mo) return;
+  clearTimeout(checkT);
+  checkT = window.setTimeout(() => void check(), ms);
+}
+async function check() {
+  if (!live || busy || document.hidden) return checkSoon(3000);
+  const r = await ask('barCheck', {} as Record<string, never>).catch(() => null) as Awaited<ReturnType<import('./stage').StagePlugin['barCheck']>> | null;
+  if (!r) { checkOn = false; return; } // a phone without the check (the iPhone app): nothing to look at
+  if (!live) return checkSoon(3000);
+  // put away on purpose (the mushaf's bar down) is fine; anything else the page did not ask for is not
+  const ok = r.attached && r.drawn !== false && (r.away === undefined || !cur || r.away === hiddenNow(cur));
+  if (!ok || r.over.length) console.warn(`[nbar] ${JSON.stringify(r)}`);
+  if (!ok && performance.now() - healedAt > 8000) {
+    healedAt = performance.now();
+    sig = ''; shownSig = ''; live = false; // the pictures, then the state, sent again
+    queue();
+  }
+  checkSoon(3000);
 }
 
 let queued = false, mo: MutationObserver | null = null, tick = 0;
@@ -180,7 +207,7 @@ let queued = false, mo: MutationObserver | null = null, tick = 0;
 // slide into Goals at 6× CPU).
 function queue() { if (queued) return; queued = true; requestAnimationFrame(() => setTimeout(() => { queued = false; void sync(); }, 0)); }
 function stop() {
-  mo?.disconnect(); mo = null; clearInterval(tick);
+  mo?.disconnect(); mo = null; clearInterval(tick); clearTimeout(checkT);
   live = false; call('barOff', {}); show(false);
 }
 

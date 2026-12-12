@@ -17,7 +17,13 @@ import type { DuelState } from '../../together/ranks';
 const num = (n: number) => n.toLocaleString();
 const { SKY, INK, SOFT, GOLD, CORAL } = rp;
 
+// One duel page at a time: a second tap while it opens would stack another page, whose history entry and cover
+// (pageOver) were left behind, so the tab bar stayed away (QA run 140).
+let duelOpen = false;
+
 export function openDuelNative(onChange?: () => void) {
+  if (duelOpen) return;
+  duelOpen = true;
   haptic(6);
   // The page opens at once (the tab bar goes with the tap); its code comes in while the first frame is built.
   const mods = Promise.all([import('../../ui/challenges'), import('../../i18n/challenges'), import('../../together/ranks'), import('../../ui/chest'), import('../../data/goals')]);
@@ -115,7 +121,7 @@ export function openDuelNative(onChange?: () => void) {
         return { top, bg: SKY, sky: [[0, SKY], [0.6, '#ff3a2392'], [1, '#ff1b123d']],
           body: colN({ p: [0, 16, 60, 16], gap: 14 }, stage, ...kids) };
         } finally { busy = false; }
-      }, { onClose: () => { clearInterval(tick); clearInterval(watch); onChange?.(); } });
+      }, { onClose: () => { duelOpen = false; clearInterval(tick); clearInterval(watch); onChange?.(); } });
       // the rounded time left (once a minute), and the score following the rival
       const tick = window.setInterval(() => { if (!document.hidden && !busy && st?.duel) pg.paint(); }, 60_000);
       const watch = window.setInterval(async () => {

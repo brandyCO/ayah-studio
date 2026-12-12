@@ -299,7 +299,10 @@ async function route() {
   window.scrollTo(0, 0);
   // A screen that takes a moment (data, fonts) shows a skeleton of itself instead of a blank page,
   // only when it is not ready within 120 ms (no flash on a fast open). The studio has its own.
-  const skel = view === 'reel' || screen.classList.contains('screen-building') ? null : skeleton(view === 's' && readerMode() === 'mushaf' ? 'page' : 'list');
+  // Not under a screen the phone draws: it shows from the phone's memory (or the page left stays until it is up), and a
+  // full-page skeleton was only work at 6x in the middle of a cold open (QA run 140, Read → Goals).
+  const kitDrawn = !!(fk && BUILDERS[fk]) || (view === 'learn' && KIT() && kitCourses());
+  const skel = view === 'reel' || kitDrawn || screen.classList.contains('screen-building') ? null : skeleton(view === 's' && readerMode() === 'mushaf' ? 'page' : 'list');
   const skelTimer = skel ? window.setTimeout(() => { if (id === routeId) app.append(skel); }, 120) : 0;
   const dropSkel = () => { clearTimeout(skelTimer); skel?.remove(); };
   try {
