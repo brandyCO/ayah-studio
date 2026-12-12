@@ -26,7 +26,7 @@ export function playOpening(firstScreen: Promise<unknown> = Promise.resolve()): 
     .then(() => Promise.race([Launch.ready().then((r) => {
       // The phone's own start-to-first-screen time (an app from before it says nothing): kept and held to its budget.
       const ms = Number(r && r.startMs);
-      if (ms > 0) void import('../perf').then((m) => { m.perfRecord('Start → first screen (phone)', ms); m.perfBudget('start', 'first screen', ms); });
+      if (ms > 0) void import('../speedBudget').then((m) => { m.perfRecord('Start → first screen (phone)', ms); m.perfBudget('start', 'first screen', ms); });
     }).catch(() => {}), wait(6000)]))
     .then(() => wait(60))
     .then(() => {

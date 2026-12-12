@@ -367,7 +367,7 @@ function opened(sid: string) {
   if (MOCK()) return;
   const ms = performance.now() - navAt;
   navAt = Infinity; // once per change of address
-  if (ms > 0) void import('../../perf').then((m) => m.perfBudget('screen', sid, ms)).catch(() => {});
+  if (ms > 0) void import('../../speedBudget').then((m) => m.perfBudget('screen', sid, ms)).catch(() => {});
 }
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
