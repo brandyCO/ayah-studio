@@ -56,10 +56,11 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (!tree) { goneTree(me); return; }
     // the lesson's last card (its full bar) flies into the XP tile once, as the reward screen is laid
     if (run?.end && run.endPage !== 1 && !heroDone) { heroDone = true; void ui().hero?.({ from: { sid: SID, id: 'lhead' }, to: { sid: SID, id: 'lreward' } }).catch(() => {}); }
-    if (!rising) { rising = true; dispatchEvent(new Event('kit-lesson-show')); }
-    noteLamps(await showTree(tree, taps, { slide, by: me }));
-    // up: the path under it may go once the lesson has risen in (courseUi.ts showTree: .26 s)
-    if (!told && !stopped) { clearTimeout(loadAt); setTimeout(tell, 300); }
+    const laid = await showTree(tree, taps, { slide, by: me });
+    noteLamps(laid);
+    // Rising now (courseUi.ts showTree: see-through first, then .26 s): the path's bars and characters go with the rise,
+    // the path itself once it has risen.
+    if (laid && !rising && !stopped) { rising = true; clearTimeout(loadAt); dispatchEvent(new Event('kit-lesson-show')); setTimeout(tell, 380); }
   };
   void paint();
   cardKit.draw = true; // tracing on the kit's pad (lessonParts.ts)

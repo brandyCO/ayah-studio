@@ -452,6 +452,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         }
         return;
       }
+      if (away() && leaving) return; // (QA run 153: a black page between the path and its lesson)
       if (away()) { kitHidden(sid); if (shown) { shown = false; await park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } hideActors(); return; }
       if (!shown) { holding = true; holdDraws(true); }
       // A tab screen left earlier: the phone still holds it, so it shows in the first frame (QA 12 Dec: warm Me and Learn
@@ -460,7 +461,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         const p = parked;
         parked = null;
         const kept = p.dark === look().dark && p.w === innerWidth ? await ui().show({ sid, keep: true }).catch(() => null) : null;
-        if (kept && (gone || away())) { if (!gone) await park(); return; }
+        if (kept && (gone || (away() && !leaving))) { if (!gone) await park(); return; }
         if (kept) {
           shown = true; opened(sid);
           kitShown(sid, root);
@@ -509,7 +510,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const enter: Enter = entered === null && !reduce() ? (b.enter ?? ENTER[sid] ?? 'push') : 'none';
       const side = dir() === 'rtl' ? -1 : 1;
       if (!shown && enter === 'push') s.x = side * innerWidth;
-      if (!shown && enter === 'fade') s.op = 0;
+      if (!shown && (enter === 'fade' || enter === 'up')) s.op = 0; // never one opaque frame before the move (QA run 153)
       const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       if (!shown) opened(sid);
       if (!shown && entered === null) {
@@ -564,6 +565,8 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     }
   }
   const hideActors = () => { actors.forEach((a) => a.hide()); actors.clear(); laidSig = ''; };
+  // Left for a screen the phone is about to draw (holdLeave): kept drawn, never put away by a repaint, until that one is up.
+  let leaving = false;
   // A kit sheet over this screen: its characters (on the Stage, above all screens) step off until the sheets are gone.
   const mine = ++serial;
   const covered = () => [...covers].some((c) => c > mine);
@@ -611,7 +614,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
     };
     // Left for a screen the phone is about to draw (a path step → its lesson): this one stays drawn under it until it is up.
     const hold = leaveHold; leaveHold = null;
-    if (hold) { void hold.cover.then(() => { if (away()) hideActors(); }); void hold.up.then(leave); } else { hideActors(); leave(); }
+    if (hold) { leaving = true; void hold.cover.then(() => { if (away()) hideActors(); }); void hold.up.then(() => { leaving = false; leave(); }); } else { hideActors(); leave(); }
   });
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);
