@@ -9,7 +9,7 @@ import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
 
 /** pic: a picture answer (a whole <svg>), shown as a tile; `label` is then only read out (screen readers, the answer line) */
-export interface Opt { label: string; ar?: boolean; pic?: string }
+export interface Opt { label: string; ar?: boolean; pic?: string; /** for a wrong pick: what it really is, from the same sourced data (a word = its meaning) */ note?: string }
 /** What a card shows, as data: the web draws it as elements (`vDom`), the phone as its own views (native/courseLessonNative). */
 export type V =
   | { t: 'box'; cls: string; kids: V[] }         // cc-hadith, cc-ayah, cc-word, cc-quote, cc-listen, '' (a plain group)
@@ -878,14 +878,16 @@ export function wordCards(items: Word[], i: number, round: number, rnd: () => nu
   const x = items[i];
   const key = `word:${x.ayah.s}:${x.ayah.a}:${x.at}`;
   const others = items.filter((_, k) => k !== i && items[k].gloss !== x.gloss);
+  // a wrong pick says what it really is (that word and its own Quran.com meaning)
+  const noteBy = (label: string, by: 'w' | 'gloss') => { const o = others.find((y) => y[by] === label); return o ? `${o.w} = ${o.gloss}` : undefined; };
   const out: Card[] = [];
   if (round === 0) out.push({ k: 'read', key, item: i, view: [box('cc-word',
     { t: 'kicker', s: ct('c.newWord') }, ar(x.w, 'big', true), { t: 'gloss', s: x.gloss },
     box('cc-quote', arG(ayahWords(x.ayah.words).join(' '), 'block', true, x.ayah.glosses), small(x.ayah.ref)), play(x.ayah.play))] });
   const ws = ayahWords(x.ayah.words);
   const makers: (() => Card | null)[] = [
-    () => { const c = choice(x.gloss, others.map((o) => o.gloss), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWordMeans'), body: [box('cc-quote', ar(x.w, 'big', true))], opts: c.opts.map((label) => ({ label })), right: c.right } : null; },
-    () => { const c = choice(x.w, others.map((o) => o.w), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWhichWord', { m: x.gloss }), opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null; },
+    () => { const c = choice(x.gloss, others.map((o) => o.gloss), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWordMeans'), body: [box('cc-quote', ar(x.w, 'big', true))], opts: c.opts.map((label) => ({ label, note: noteBy(label, 'gloss') })), right: c.right } : null; },
+    () => { const c = choice(x.w, others.map((o) => o.w), rnd); return c ? { k: 'choice', key, item: i, prompt: ct('c.qWhichWord', { m: x.gloss }), opts: c.opts.map((label) => ({ label, ar: true, note: noteBy(label, 'w') })), right: c.right } : null; },
     () => {
       const c = choice(ws[x.at], others.map((o) => o.w), rnd);
       return c ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', ar([...ws.slice(0, x.at), '＿＿', ...ws.slice(x.at + 1)].join(' '), 'block', true), small(x.ayah.ref))], opts: c.opts.map((label) => ({ label, ar: true })), right: c.right } : null;

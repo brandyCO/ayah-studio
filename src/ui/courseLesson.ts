@@ -4,6 +4,7 @@
 import { FLAG } from './courseModel';
 import './course.css';
 import { isTopic } from '../data/courses';
+import { courseOpts } from '../data/courseOpts';
 import { ct } from '../i18n/course';
 import { t } from '../i18n';
 import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
@@ -36,7 +37,8 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   const quit = h('button', { class: 'cl-x', type: 'button', 'aria-label': ct('c.quit'), onclick: () => run.askQuit() }, '✕');
   const barEl = h('div', { class: 'cl-bar' }, bar);
   const more = h('button', { class: 'cl-more', type: 'button', 'aria-label': ct('c.settings'), onclick: () => run.openOpts() }, '⋯');
-  const top = h('header', { class: 'cl-top' }, quit, barEl, prep.test || prep.mode ? h('span') : lampRow('cl-lamps'), more);
+  const clockEl = h('span', { class: 'cl-clock', 'aria-live': 'off' });
+  const top = h('header', { class: 'cl-top' }, quit, barEl, prep.mode === 'timed' ? clockEl : prep.test || prep.mode || courseOpts().kids ? h('span') : lampRow('cl-lamps'), more);
   const stage = h('main', { class: 'cl-stage' });
   const foot = h('footer', { class: 'cl-foot' });
   const comboEl = h('div', { class: 'cl-combo', 'aria-live': 'polite' });
@@ -57,8 +59,10 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
         sw(ct('c.slow'), !!o.slow, () => run.setOpt({ slow: !o.slow })),
         sw(ct('c.translit'), !!o.translit, () => run.setOpt({ translit: !o.translit })),
         sw(ct('c.easy'), !!o.easy, () => run.setOpt({ easy: !o.easy })),
+        sw(ct('c.kids'), !!o.kids, () => run.setOpt({ kids: !o.kids })),
         h('div', { class: 'cl-opt' }, h('span', {}, ct('c.arSize')), h('span', { class: 'cl-sizes' }, ...[0, 1, 2].map((k) =>
           h('button', { class: (o.size ?? 0) === k ? 'on' : '', type: 'button', onclick: () => run.setOpt({ size: k as 0 | 1 | 2 }) }, 'ع')))),
+        h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => run.guide() }, ct('c.guidebook')),
         h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => run.quiet() }, ct('c.quiet')),
         h('p', { class: 'cl-wait-s' }, ct('c.quietSub')),
         h('button', { class: 'cl-btn go', type: 'button', onclick: () => run.openOpts() }, ct('c.close'))));
@@ -125,6 +129,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
 
   function draw() {
     bar.style.transform = `scaleX(${run.progress})`;
+    if (run.timed) { clockEl.textContent = `⏱ 0:${String(run.secs).padStart(2, '0')}`; clockEl.classList.toggle('low', run.secs <= 10); }
     barEl.classList.toggle('hot', run.hot);
     if (run.sheet?.ok && run.cheer && run.cheers !== cheersSeen) { barEl.classList.remove('boom'); void barEl.offsetWidth; barEl.classList.add('boom'); }
     showWait(); showOpts();
@@ -173,7 +178,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
         ans.append(traceBox(card.letter));
       } else {
         const col = (s: 'l' | 'r') => h('div', { class: 'cl-col' }, ...(s === 'l' ? run.L : run.R).map((k) => {
-          const st = run.matched.has(k) ? 'ok' : run.bad?.side === s && run.bad.k === k ? 'bad' : s === 'l' && run.left === k ? 'on' : '';
+          const st = run.matched.has(k) ? 'ok' : run.bad?.side === s && run.bad.k === k ? 'bad' : s === 'l' && run.secs === k ? 'on' : '';
           const b = optBtn(card.pairs[k][s === 'l' ? 0 : 1], `cl-m ${st}`, run.matched.has(k) || run.sheet ? undefined : () => run.tapMatch(s, k));
           b.dataset.side = s; b.dataset.k = String(k);
           return b;

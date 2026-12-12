@@ -163,7 +163,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       prac.setAttribute('href', `#/learn/c/${c}/${pr.u.id}/practice`);
       prac.setAttribute('aria-label', ct('c.practice'));
       prac.replaceChildren(svg(G.bolt, 24), h('span', {}, ct('c.practice')));
-      prac.onclick = () => haptic();
+      prac.onclick = (e: Event) => { e.preventDefault(); ask(ct('c.practiceHub'), { t: 'go', u: pr.u, n: 'practice' }, ct('c.practice'), ct('c.practiceMistakes'), { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } }); };
     }
     dock.hidden = !n && !pr;
     cont.hidden = !n;

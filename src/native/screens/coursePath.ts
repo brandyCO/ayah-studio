@@ -22,6 +22,7 @@ import { dir, t } from '../../i18n';
 import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
+import { dayRing } from './dayRing';
 import { lampArt } from '../../ui/learnLamps';
 import { star } from '../../ui/lightChip';
 import { cssBox, cssIcon, cssSize, cssText, cssVal } from '../tokens';
@@ -164,10 +165,11 @@ export function mount(root: HTMLElement): () => void {
       // Continue to the step to do now, and Practice beside it (what slipped comes back; no lamps)
       const bK = pr ? await svgArt('lp-bolt', G.bolt, 24, 24, WHITE) : '';
       dock = row({ p: [10, 16, 16, 16], gap: 10, al: 'c' },
+        await dayRing(tp, L, () => scr.paint()),
         n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); act(n.act); }), label: ct('c.continue') },
           colN({ grow: 1 }, tx(ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
           img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
-        pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${pr.u.id}/practice`; }), label: ct('c.practice') },
+        pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => { haptic(); ask = { title: ct('c.practice'), sub: ct('c.practiceHub'), go: { t: 'go', u: pr.u, n: 'practice' }, label: ct('c.practiceMistakes'), alt: { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } } }; scr.paint(); }), label: ct('c.practice') },
           img(bK, 24), tx(ct('c.practice'), 10, WHITE, { wt: 900, ln: 1 })) : null);
     }
     // The first show starts with the step to do now in the middle of the screen (laid out here, nothing read from the page).
@@ -356,7 +358,10 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       const ringK = await svgArt(`cpring:${q}:${hc}:${rw}`, ringSvg(q / ROUNDS, rw, rh), rw, rh, nb.bg!, `0 0 ${rw} ${rh}`);
       ringN = colN({ abs: [-11, null, null, 15 - 11] }, img(ringK, rw, rh));
     }
+    // a lesson played without a mistake: a small gold star on its coin
+    const perfK = s.k === 'coin' && s.perfect ? await svgArt('cpperf', STAR, 20, 20, '#ffffc800') : '';
     node = colN({ w: w + 30, h: h + 8, al: 'c', jc: 's' }, ringN, colN({ abs: [0, null, null, 15] }, coin),
+      perfK ? colN({ abs: [-2, null, null, 15 + w - 22], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
       // the user's character beside the step to do now, on the side away from the path's swing; the button stays centred under START
       buddy ? colN({ abs: [h + 8 - 74, null, null, s.x > 0 ? -64 : w + 38] }, tp.actor('buddy', buddy, 56, 74)) : null);
   }

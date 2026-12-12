@@ -1,7 +1,7 @@
 // A course lesson's own settings (the lesson's ⋯): slow audio, "Can't listen now" (listening cards left out for 15 min),
 // the Arabic written in Latin letters (an approximate reading aid, never the text itself), the Arabic's size and easier
 // questions (two choices). This device only (localStorage `courseOpts`), plus the lesson to resume (`courseResume`).
-export interface CourseOpts { slow?: boolean; quiet?: number; translit?: boolean; size?: 0 | 1 | 2; easy?: boolean }
+export interface CourseOpts { slow?: boolean; quiet?: number; translit?: boolean; size?: 0 | 1 | 2; easy?: boolean; /** Kids style: big Arabic, two choices, no lamps, a mistake just shows the answer */ kids?: boolean }
 const KEY = 'courseOpts', RES = 'courseResume';
 export function courseOpts(): CourseOpts { try { return JSON.parse(localStorage.getItem(KEY) || '{}') as CourseOpts; } catch { return {}; } }
 export function setCourseOpts(o: Partial<CourseOpts>) {
@@ -9,14 +9,26 @@ export function setCourseOpts(o: Partial<CourseOpts>) {
   window.dispatchEvent(new Event('course-opts'));
 }
 export const listenOff = () => (courseOpts().quiet ?? 0) > Date.now();
-export const arScale = () => [1, 1.2, 1.4][courseOpts().size ?? 0] ?? 1;
+export const arScale = () => { const o = courseOpts(); return o.kids ? 1.4 : [1, 1.2, 1.4][o.size ?? 0] ?? 1; };
 
 // ---------- resume mid-lesson ----------
-export interface Resume { key: string; seed: number; at: number; right: number; asked: number; mistakes: number; t: number }
+/** where a left lesson was: the card, the counts, the cards missed so far (their places in the lesson as it started) and the combo */
+export interface Resume { key: string; seed: number; at: number; right: number; asked: number; mistakes: number; t: number; base?: number; miss?: number[]; combo?: number }
 export function resumeOf(key: string): Resume | null {
-  try { const r = JSON.parse(localStorage.getItem(RES) || 'null') as Resume | null; return r && r.key === key && Date.now() - r.t < 6 * 3600e3 ? r : null; } catch { return null; }
+  try { const r = JSON.parse(localStorage.getItem(RES) || 'null') as Resume | null; return r && r.key === key && Date.now() - r.t < 3 * 864e5 ? r : null; } catch { return null; }
 }
 export function keepResume(r: Omit<Resume, 't'> | null) { try { if (r) localStorage.setItem(RES, JSON.stringify({ ...r, t: Date.now() })); else localStorage.removeItem(RES); } catch { /* ignore */ } }
+
+// ---------- perfect lessons (no mistake): a gold star on that coin of the path ----------
+const PERF = 'coursePerfect';
+const perfects = (): string[] => { try { return JSON.parse(localStorage.getItem(PERF) || '[]') as string[]; } catch { return []; } };
+export const isPerfect = (c: string, unit: string, coin: number) => perfects().includes(`${c}:${unit}:${coin}`);
+export function markPerfect(c: string, unit: string, coin: number) {
+  const a = perfects(), k = `${c}:${unit}:${coin}`;
+  if (a.includes(k)) return;
+  a.push(k);
+  try { localStorage.setItem(PERF, JSON.stringify(a.slice(-4000))); } catch { /* ignore */ }
+}
 
 // ---------- the Arabic in Latin letters ----------
 const C: Record<string, string> = { 'ب': 'b', 'ت': 't', 'ث': 'th', 'ج': 'j', 'ح': 'ḥ', 'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z', 'س': 's', 'ش': 'sh',

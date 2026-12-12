@@ -13,6 +13,7 @@ import { lt } from '../i18n/learn';
 import { h, haptic } from './dom';
 import { popIn, reduced, squash } from './juice';
 import { sfx } from './sfx';
+import { mark } from '../usage';
 import { ct } from '../i18n/course';
 
 // The user's own character answers with them (front-end backlog, "the character reacts"): a happy hop for a right
@@ -523,6 +524,7 @@ export class DrillRun {
     if (!this.cards.length) { queueMicrotask(() => done(0)); return; }
     this.next();
   }
+  private shownAt = 0;
   get progress() { return this.cards.length ? Math.min(1, this.right / this.cards.length) : 0; }
   /** Check can be pressed: an option picked, or the answer's pieces all placed. Pairs need no Check. */
   get ready(): boolean {
@@ -539,6 +541,8 @@ export class DrillRun {
     const card = this.card!;
     this.answered = true; this.ok = ok;
     this.streak = ok ? this.streak + 1 : 0;
+    // the time the question took, in the anonymous daily counts (kind, right or not, a bucket of seconds; nothing else)
+    { const t = (performance.now() - this.shownAt) / 1000; mark(`ev:qh-${card.k}-${ok ? 'r' : 'w'}-${t < 5 ? '5' : t < 10 ? '10' : t < 20 ? '20' : t < 40 ? '40' : 'x'}`); }
     if (ok) { this.right++; sfx.right(Math.min(this.streak, 4)); haptic(8); } else {
       sfx.wrong(); haptic(30);
       this.missed++;
@@ -605,7 +609,7 @@ export class DrillRun {
       if (this.slips.length && !this.looking) { this.looking = true; this.changed(); } else this.done(this.missed);
       return;
     }
-    this.card = card; this.n++;
+    this.card = card; this.n++; this.shownAt = performance.now();
     if (card.k === 'order') {
       let mix = shuffle(card.pieces.map((_, i) => i));
       if (mix.every((v, i) => v === i)) mix = mix.reverse();
