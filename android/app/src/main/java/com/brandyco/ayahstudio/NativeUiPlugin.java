@@ -100,7 +100,14 @@ public class NativeUiPlugin extends Plugin {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Surf> surfs = new LinkedHashMap<>();
-    private float dpr = 1f; private boolean rtl;
+    private volatile float dpr = 1f; private volatile boolean rtl;
+    /** Every call that changes the screens goes through one line (`onUi`): a tree is parsed and laid out here, off the
+     *  main thread, so a native animation never waits behind a new tree (the main thread only swaps it in), and the
+     *  calls still reach the main thread in the order the page made them. */
+    private final java.util.concurrent.ExecutorService kitQ = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "kit-layout"); t.setPriority(Thread.NORM_PRIORITY - 1); return t; });
+    /** Width (CSS px) each surface was last laid out at, for laying its next tree out ahead. */
+    private final Map<String, Float> widths = new ConcurrentHashMap<>();
+    private void onUi(Runnable r) { kitQ.execute(() -> main.post(r)); }
     private static final PathInterpolator EASE = new PathInterpolator(0.2f, 0.9f, 0.25f, 1.06f);
     private static final PathInterpolator CSS_EASE = new PathInterpolator(0.25f, 0.1f, 0.25f, 1f);
 
@@ -306,6 +313,7 @@ public class NativeUiPlugin extends Plugin {
      *  the body as unscrolled) and how tall the body is. */
     private JSObject laid(Surf s, float w) {
         JSObject out = new JSObject(); JSONObject places = new JSONObject();
+        widths.put(s.sid, w);
         float bodyH = 0;
         try {
             if (s.top != null) { NativeUi.Box b = s.top.layNow(w); s.topH = b == null ? 0 : b.h; s.top.places(places); }
@@ -407,7 +415,7 @@ public class NativeUiPlugin extends Plugin {
         final float d = call.getFloat("dpr", 1f);
         final boolean r = Boolean.TRUE.equals(call.getBoolean("rtl", false));
         final JSObject o = call.getData();
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             try {
                 WebView wv = web();
                 if (wv == null || !(wv.getParent() instanceof ViewGroup)) { call.reject("no page"); return; }
@@ -451,7 +459,23 @@ public class NativeUiPlugin extends Plugin {
         final String sid = call.getString("sid");
         final JSObject o = call.getData();
         final int slide = o.optInt("slide", 0);
-        getActivity().runOnUiThread(() -> {
+        kitQ.execute(() -> {
+            // parsed and laid out here, at the width the surface had (or is given), so the main thread only swaps it in
+            final NativeUi.N body = tree(o, "body"), top = tree(o, "top"), dock = tree(o, "dock");
+            Float w0 = o.has("w") ? Float.valueOf((float) o.optDouble("w", 0)) : widths.get(sid);
+            final float pd = dpr; final boolean pr = rtl;
+            NativeUi.Pre pb = null, pt = null, pk = null;
+            if (w0 != null && w0 > 0) {
+                try { pb = body == null ? null : NativeUi.prelay(body, w0, pd, pr); pt = top == null ? null : NativeUi.prelay(top, w0, pd, pr); pk = dock == null ? null : NativeUi.prelay(dock, w0, pd, pr); }
+                catch (Throwable e) { pb = pt = pk = null; } // laid out on the main thread instead, as before
+            }
+            final NativeUi.Pre fb = pb, ft = pt, fk = pk;
+            main.post(() -> applyUpdate(call, sid, o, slide, body, top, dock, fb, ft, fk));
+        });
+    }
+
+    private void applyUpdate(PluginCall call, String sid, JSObject o, int slide, NativeUi.N body, NativeUi.N top, NativeUi.N dock, NativeUi.Pre pb, NativeUi.Pre pt, NativeUi.Pre pk) {
+        {
             Surf s = surfs.get(sid);
             WebView wv = web();
             if (s == null || wv == null) { call.reject("not shown"); return; }
@@ -477,13 +501,12 @@ public class NativeUiPlugin extends Plugin {
             }
             NativeUi.KitView old = s.body;
             ViewGroup holder = old != null && old.getParent() instanceof ViewGroup ? (ViewGroup) old.getParent() : null;
-            NativeUi.N body = tree(o, "body"), top = tree(o, "top"), dock = tree(o, "dock");
             if (slide != 0 && old != null && holder != null && body != null) {
                 // The next card comes in from the end side (start side for -1) while the old one leaves.
-                NativeUi.KitView next = kit(sid); next.set(body);
+                NativeUi.KitView next = kit(sid); if (pb != null) next.set(pb); else next.set(body);
                 s.body = next;
-                if (top != null && s.top != null) s.top.set(top);
-                if (dock != null && s.dock != null) s.dock.set(dock);
+                if (top != null && s.top != null) { if (pt != null) s.top.set(pt); else s.top.set(top); }
+                if (dock != null && s.dock != null) { if (pk != null) s.dock.set(pk); else s.dock.set(dock); }
                 JSObject laid = laid(s, (float) w);
                 // The new card sits under the new top: a step whose top grew or shrank (the onboarding's question screens
                 // pin the character and its bubble in the top) must not keep the old card's margin, or it is drawn under
@@ -506,9 +529,9 @@ public class NativeUiPlugin extends Plugin {
                 call.resolve(laid);
                 return;
             }
-            if (body != null && s.body != null) s.body.set(body);
-            if (top != null && s.top != null) s.top.set(top);
-            if (dock != null && s.dock != null) s.dock.set(dock);
+            if (body != null && s.body != null) { if (pb != null) s.body.set(pb); else s.body.set(body); }
+            if (top != null && s.top != null) { if (pt != null) s.top.set(pt); else s.top.set(top); }
+            if (dock != null && s.dock != null) { if (pk != null) s.dock.set(pk); else s.dock.set(dock); }
             boolean needBuild = (body != null && s.body == null) || (top != null && s.top == null) || (dock != null && s.dock == null);
             if (needBuild) { int y = s.sv == null ? 0 : s.sv.getScrollY(); build(s, o, w, s.h); final Surf fs = s; if (fs.sv != null) fs.sv.post(() -> fs.sv.scrollTo(0, y)); call.resolve((JSObject) s.root.getTag()); return; }
             JSObject laid = laid(s, (float) w);
@@ -517,13 +540,13 @@ public class NativeUiPlugin extends Plugin {
                 lp.topMargin = px(s.topH, dpr); s.body.setLayoutParams(lp);
             }
             call.resolve(laid);
-        });
+        }
     }
 
     @PluginMethod public void move(PluginCall call) {
         final String sid = call.getString("sid");
         final JSObject o = call.getData();
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.get(sid); WebView wv = web();
             if (s == null || wv == null) { call.reject("not shown"); return; }
             int ms = o.optInt("ms", 0);
@@ -539,7 +562,7 @@ public class NativeUiPlugin extends Plugin {
 
     @PluginMethod public void hide(PluginCall call) {
         final String sid = call.getString("sid");
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.get(sid);
             JSObject r = new JSObject(); r.put("y", s == null || s.sv == null ? 0 : s.sv.getScrollY() / dpr);
             if (s != null) s.root.setVisibility(View.GONE);
@@ -554,7 +577,7 @@ public class NativeUiPlugin extends Plugin {
     @PluginMethod public void field(PluginCall call) {
         final String sid = call.getString("sid"), fid = call.getString("fid");
         final JSObject o = call.getData();
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.get(sid);
             if (s == null || fid == null) { call.reject("no surface"); return; }
             EditText f = s.fields.get(fid);
@@ -635,7 +658,7 @@ public class NativeUiPlugin extends Plugin {
     }
     @PluginMethod public void fieldGone(PluginCall call) {
         final String sid = call.getString("sid"), fid = call.getString("fid");
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.get(sid);
             EditText f = s == null ? null : s.fields.remove(fid);
             if (f != null) {
@@ -653,10 +676,10 @@ public class NativeUiPlugin extends Plugin {
 
     @PluginMethod public void gone(PluginCall call) {
         final String sid = call.getString("sid");
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.remove(sid);
             if (s != null && s.root.getParent() instanceof ViewGroup) ((ViewGroup) s.root.getParent()).removeView(s.root);
-            told.remove(sid);
+            told.remove(sid); widths.remove(sid);
             call.resolve();
         });
     }
