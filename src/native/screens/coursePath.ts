@@ -7,7 +7,8 @@ import '../../ui/learnPath.css';
 import '../../ui/course.css';
 import { mainTopBar } from './mainTop';
 import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
-import { Taps, alpha, drawn, drawnLater, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
+import { Taps, alpha, drawn, drawnLater, holdLeave, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
+import { lessonFromPath } from '../courseUi';
 import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
 import { whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
@@ -36,7 +37,6 @@ import { myFigureCode } from '../../ui/actor';
 import { normalize } from '../../ui/figure';
 
 export const SID = 'course-path';
-let heroCoin = false;
 const GREEN = ['#ff58cc02', '#ff58a700'], WHITE = '#ffffffff';
 const STAR = G.star;
 // Duolingo's look: one flat colour behind the path (course.css .screen.lp.cp), no sky, hills or bands
@@ -111,9 +111,9 @@ export function mount(root: HTMLElement): () => void {
         ask = { sub: ct('c.legendSub', { n: 30 }), go: { t: 'go', u: a.u, n: 'legend' }, title: ct('c.legend'), label: ct('c.legendGo'), alt: { label: ct('c.again'), go: { t: 'go', u: a.u, n: UNIT_ROUNDS } } };
         scr.paint(); return;
       }
-      // the coin to do now springs into the lesson's header (kit shared-element move)
-      if (heroCoin) { heroCoin = false; void ui().hero?.({ from: { sid: SID, id: 'herocoin' }, to: { sid: 'course', id: 'lhead' } }).catch(() => {}); }
-      goLesson(c, a.u, a.n);
+      // the path stays drawn until the lesson's first card is up, which rises over it (QA run 149: the coin's flight into
+      // the header landed on a black loading page and stretched flat, so the lesson simply rises in)
+      lessonFromPath(() => goLesson(c, a.u, a.n), holdLeave);
     };
     if (!ask && !tip) { const pa = placeAsk(c, map) ?? levelAsk(c, map); if (pa) ask = pa; }
     const kids: N[] = [];
@@ -351,7 +351,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     const nb = cssBox(`button:${cls}`, wrapC), w = 68, h = 68;
     const ic = cssText(`button:${cls}`, wrapC).c ?? WHITE;
     const glyph = await svgArt(`g:${s.k}:${s.state}:${ic}`, s.glyph, 34, 34, ic);
-    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [8, VIOLET[1]] : nb.edge ? [8, nb.edge[1]] : undefined, jc: 'c', al: 'c', id: s.state === 'current' ? 'herocoin' : undefined, tap: tp.on(() => { heroCoin = s.state === 'current'; act(s.act); }), label: s.label },
+    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [8, VIOLET[1]] : nb.edge ? [8, nb.edge[1]] : undefined, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label },
       img(glyph, 34));
     // The ring round the coin to do now fills a quarter a round (web .cp-ring: a track in the hue at 22 %, the rounds done).
     const ring = s.state === 'current' && s.k === 'coin';
@@ -377,7 +377,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     const tipK = await svgArt(`start-tip:${sB.bd?.[1]}`, '<path d="M0 0h16L8 9z" fill="currentColor"/>', 16, 9, sB.bd?.[1] ?? L.line, '0 0 16 9');
     // the web's .lp-start sits 42 px above the coin (position: absolute), over the ring: a 36 px slot it overflows downward.
     // START opens the lesson like its coin (QA run 147: people tap the bubble, as on Duolingo).
-    const startTap = jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : s.k !== 'chest' ? tp.on(() => { heroCoin = s.state === 'current'; act(s.act); }) : undefined;
+    const startTap = jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : s.k !== 'chest' ? tp.on(() => act(s.act)) : undefined;
     start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: lead ? 'start' : undefined, tap: startTap, label: jumpHere ? ct('c.jump') : s.label },
       row({ ...sB, fit: true }, tx((lead ? ct('c.start') : ct('c.jump')).toUpperCase(), sT.z!, sT.c!, { wt: sT.wt, ls: sT.ls })), img(tipK, 16, 9)));
   }

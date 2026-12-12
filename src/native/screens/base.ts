@@ -281,6 +281,11 @@ export class PartTaps extends Taps {
 /** A kept piece's taps (and character places) carried into this build's. */
 export function keepTaps(tp: Taps, from: Taps) { for (const [k, f] of from.fns) tp.fns.set(k, f); for (const [k, c] of from.actors) tp.actors.set(k, c); }
 
+/** Leaving a screen for one the phone is about to draw (a path step → its lesson): the screen left stays drawn until
+ *  `until` (at most 2.5 s), so the next one rises over it, never over a blank page (QA run 149: ~1.5 s black at 6x). */
+let leaveHold: Promise<unknown> | null = null;
+export function holdLeave(until: Promise<unknown>) { leaveHold = Promise.race([until, new Promise((ok) => setTimeout(ok, 2500))]); }
+
 export interface Screen { paint(): void; gone(): void; /** where the boxes with an `id` went after each paint (CSS px of the window) */ onLaid(f: (laid: Record<string, [number, number, number, number]>) => void): void; /** the character standing in `tp.actor(id)`'s place (to play its feelings) */ actor(id: string): StageActor | undefined }
 /** A screen of the phone's own that failed or is slow to build goes to the crash reports (once per screen and kind). */
 const reported = new Set<string>();
@@ -591,8 +596,13 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
   // minute, QA 2026-12-07); a build that ends meanwhile sees the screen away and shows nothing.
   root.addEventListener('screen-hidden', () => {
     clearTimeout(timer); hideActors();
-    if (building && away() && !gone) { kitHidden(sid); if (shown) { shown = false; void park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } }
-    void paint();
+    const leave = () => {
+      if (building && away() && !gone) { kitHidden(sid); if (shown) { shown = false; void park(); } if (hadFields) { placeFields(sid, {}, []); hadFields = false; } }
+      void paint();
+    };
+    // Left for a screen the phone is about to draw (a path step → its lesson): this one stays drawn under it until it is up.
+    const hold = leaveHold; leaveHold = null;
+    if (hold) void hold.then(leave); else leave();
   });
   const mq = matchMedia('(prefers-color-scheme: dark)');
   mq.addEventListener('change', soon);

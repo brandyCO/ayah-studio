@@ -49,6 +49,15 @@ function listen() {
 
 // ---------- showing ----------
 
+/** A lesson opened from its path step: the path stays drawn (base.ts `holdLeave`) until the lesson's first card is up,
+ *  so the lesson shows no loading page of its own then. */
+export const pathHold = { on: false };
+/** Opens a lesson from the path: the path holds until the lesson says it is up ('kit-lesson-up'). */
+export function lessonFromPath(go: () => void, hold: (p: Promise<unknown>) => void) {
+  pathHold.on = true;
+  hold(new Promise((ok) => addEventListener('kit-lesson-up', ok, { once: true })));
+  go();
+}
 let shown = false, wanted = 0, owner: object | null = null;
 let fonts: Promise<void> | null = null;
 export type { N };

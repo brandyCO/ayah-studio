@@ -21,7 +21,7 @@ import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, figureSvg, parse } from '../../ui/figure';
 import {
-  BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, row, safe, showTree,
+  BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, pathHold, row, safe, showTree,
   look, tx, type Look, type Tree, type N, SID,
 } from '../courseUi';
 
@@ -31,10 +31,15 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   const th = () => look();
   const hadith = !['understand', 'arabic'].includes(c);
   let heroDone = false;
+  // Opened from its path step: the path stays drawn until the first card is up (no loading page over it), at most 2.5 s.
+  let quiet = pathHold.on, told = !quiet;
+  pathHold.on = false;
+  const loadAt = quiet ? window.setTimeout(() => { quiet = false; void paint(); }, 2500) : 0;
   let run: LessonRun | null = null, stopped = false, empty = false, timer = 0, meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
   const back = () => { location.hash = '#/learn'; };
   const paint = async (slide?: 1) => {
     if (stopped) return;
+    if (quiet && !run && !empty) return;
     const taps = new Taps();
     const t = th();
     const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
@@ -43,12 +48,14 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     // the lesson's last card (its full bar) flies into the XP tile once, as the reward screen is laid
     if (run?.end && run.endPage !== 1 && !heroDone) { heroDone = true; void ui().hero?.({ from: { sid: SID, id: 'lhead' }, to: { sid: SID, id: 'lreward' } }).catch(() => {}); }
     noteLamps(await showTree(tree, taps, { slide, by: me }));
+    // up: the path under it may go once the lesson has risen in (courseUi.ts showTree: .26 s)
+    if (!told && !stopped) { told = true; clearTimeout(loadAt); setTimeout(() => dispatchEvent(new Event('kit-lesson-up')), 300); }
   };
   void paint();
   cardKit.draw = true; // tracing on the kit's pad (lessonParts.ts)
   const prep = await prepareLesson(c, unitId, which);
   if (stopped) return () => {};
-  if (prep === 'back') { back(); return () => {}; }
+  if (prep === 'back') { clearTimeout(loadAt); if (!told) { told = true; dispatchEvent(new Event('kit-lesson-up')); } back(); return () => {}; }
   if (prep === 'empty') { empty = true; void paint(); return () => { stopped = true; goneTree(me); }; }
   void loadMeta().then((m) => { meta = m; });
   let cheersSeen = 0, counting = false;
@@ -72,6 +79,8 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   timer = window.setInterval(() => { if (run?.out && !document.hidden) void paint(); }, 5000);
   return () => {
     stopped = true;
+    clearTimeout(loadAt);
+    if (!told) { told = true; dispatchEvent(new Event('kit-lesson-up')); }
     clearInterval(timer);
     window.removeEventListener('lamps-changed', onLamps);
     stopBlow();

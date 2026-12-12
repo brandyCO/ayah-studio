@@ -195,13 +195,18 @@ public class NativeUiPlugin extends Plugin {
         }
         float[] r = tk.placeOf(id);
         int[] at = new int[2]; tk.getLocationInWindow(at);
+        // Never stretched (QA run 149: a round coin landed as a flat full-width oval): the picture keeps its shape, fitted
+        // inside the target's box and centred, and fades into it over the second half while the target shows.
+        final float tw = r[2] * dpr, th = r[3] * dpr, k = Math.min(tw / sw, th / sh);
+        final int dur = Math.max(120, ms);
         tk.hideId = id; tk.invalidate();
-        iv.animate().x(at[0] + r[0] * dpr).y(at[1] + r[1] * dpr).scaleX(r[2] * dpr / sw).scaleY(r[3] * dpr / sh)
-            .setDuration(Math.max(120, ms)).setInterpolator(EASE)
-            .withEndAction(() -> {
-                if (id.equals(tk.hideId)) { tk.hideId = null; tk.invalidate(); }
-                iv.animate().alpha(0).setDuration(90).withEndAction(() -> decor.removeView(iv)).start();
-            }).start();
+        iv.animate().x(at[0] + r[0] * dpr + (tw - sw * k) / 2).y(at[1] + r[1] * dpr + (th - sh * k) / 2).scaleX(k).scaleY(k)
+            .setDuration(dur).setInterpolator(EASE).start();
+        main.postDelayed(() -> { if (id.equals(tk.hideId)) { tk.hideId = null; tk.invalidate(); } }, dur / 2);
+        android.animation.ObjectAnimator fade = android.animation.ObjectAnimator.ofFloat(iv, View.ALPHA, 1f, 0f);
+        fade.setStartDelay(dur / 2); fade.setDuration(dur / 2 + 90);
+        fade.addListener(new AnimatorListenerAdapter() { @Override public void onAnimationEnd(Animator a) { decor.removeView(iv); } });
+        fade.start();
     }
 
 
