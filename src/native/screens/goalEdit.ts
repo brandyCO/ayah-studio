@@ -9,6 +9,7 @@ import { brandBtn } from './challengeCards';
 import { CUSTOM_MAX, CUSTOM_TIMES, DHIKR, DHIKR_GOALS, DUA_GOALS, LESSON_GOALS, MEMO_GOALS, PAGE_GOALS, REEL_GOALS, WEEK_LISTEN, WEEK_NIGHTS,
   WEEK_PAGES, WEEK_REELS, WEEK_SURAHS, choosePace, goals, setGoals, type CustomGoal, type Pace } from '../../data/goals';
 import { dir, locale, t, type Key } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { haptic } from '../../ui/dom';
 
 const head = (tp: Taps, L: Look, title: string, close: () => void) =>

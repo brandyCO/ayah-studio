@@ -10,6 +10,7 @@ import { streak, todayRec } from '../data/journey';
 import { dayKey } from '../data/readLog';
 import { smartReminder } from '../data/usualTime';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { isNative } from '../native';
 import { h, haptic } from './dom';
 import { goalLabel } from './goalName';

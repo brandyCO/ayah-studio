@@ -16,6 +16,7 @@ import { rt, type RankKey } from '../../i18n/ranks';
 import { mpt } from '../../i18n/mePages';
 import { nt } from '../../i18n/notifs';
 import { t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { myFigureCode } from '../../ui/actor';
 import { haptic, toast } from '../../ui/dom';
 

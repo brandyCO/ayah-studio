@@ -1,6 +1,7 @@
 // Badge names and goals (src/data/badges.ts), loaded with the screens that show them so the first load does
 // not grow. English is the source; Arabic falls back to it per key. `{n}` is the badge's number.
 import { fill, lang, locale, tr } from './index';
+import './late'; // the English strings outside the first page
 import type { BadgeDef } from '../data/badges';
 
 const en = {

@@ -9,6 +9,7 @@ import { DHIKR, goals } from '../data/goals';
 import { dayKey } from '../data/readLog';
 import { PRAYERS, prayerDay, prayerSettings } from '../data/prayer';
 import { locale, t, type Key } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { rewardPalette } from './theme';
 import { isNative } from '../native';
 import { akt, type AdhkarKey } from '../i18n/adhkar';

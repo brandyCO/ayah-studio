@@ -33,6 +33,7 @@ import { bookmarks } from '../data/bookmarks';
 import { recentPages } from '../data/history';
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { daysText, lang, locale, setLang, surahName, t, type Key, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { LANGS } from '../i18n/langs';
 import { whenQuiet } from '../quiet';
 import { h, haptic, toast } from './dom';

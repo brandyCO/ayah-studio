@@ -8,6 +8,7 @@ import { coverWhileOpen } from './coverPage';
 import { themeVars } from './surahTheme';
 import { LIVING, livingEl, wake } from './livingPics';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lt } from '../i18n/learn';
 import { liteMode } from '../lite';
 

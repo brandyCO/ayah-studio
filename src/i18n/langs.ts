@@ -1,5 +1,6 @@
 // The interface languages' names for the pickers (onboarding, welcome, Me → Settings → Language), loaded with them.
 import { offered, type Lang } from './index';
+import './late'; // the English strings outside the first page
 
 /** `name` in its own words, `en` its English name, `mark` the short sign on the onboarding tile. */
 export type LangInfo = { id: Lang; name: string; en: string; dir: 'ltr' | 'rtl'; mark: string };

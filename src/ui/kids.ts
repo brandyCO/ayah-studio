@@ -14,6 +14,7 @@ import { parentGate } from './kidsGate';
 import { DEFAULT_RECITER, TIMED_RECITERS, reciterById, reciterPickerLabel, timedReciterById } from '../data/reciters';
 import { lastRead, reelLook, reelReciter } from './prefs';
 import { lang, locale, surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { kitOn } from '../native';
 
 const lockIcon = () => {

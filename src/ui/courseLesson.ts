@@ -6,6 +6,7 @@ import './course.css';
 import { isTopic } from '../data/courses';
 import { ct } from '../i18n/course';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
 import { cardKit, coachEl, pieceText, vDom, type Opt } from './courseCards';
 import { h } from './dom';

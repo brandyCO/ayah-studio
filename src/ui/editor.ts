@@ -63,6 +63,7 @@ import { loadReel, type Reel } from './reelSource';
 import { createSpine, type Lane, type LaneItem, type Selection } from './spine';
 import { currentTranslation, setTranslation, translationInfo } from '../data/translations';
 import { errMsg, t as ui, tOr, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { translationList } from './translationPicker';
 import { recordingChips, reciterSearchBox } from './recordings';
 import { loadStudioStrings } from '../i18n';

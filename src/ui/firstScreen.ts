@@ -11,6 +11,7 @@ import { account, appleSignInAvailable, googleSignInAvailable, onAccount, signIn
 import { streak } from '../data/journey';
 import { fe } from '../i18n/front';
 import { errMsg, lang, setLang, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { LANGS } from '../i18n/langs';
 import { actor, myFigureCode, type Actor } from './actor';
 import { appleLogo } from './appleLogo';

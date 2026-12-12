@@ -8,6 +8,7 @@ import { reciterById } from '../data/reciters';
 import { h, toast } from './dom';
 import { tabBar } from './tabs';
 import { locale, t, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 function ago(at: number) {
   const s = (Date.now() - at) / 1000;

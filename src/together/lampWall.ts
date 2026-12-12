@@ -3,6 +3,7 @@
 // so it syncs like every purchase and counts towards the lamp of Light by the player's name.
 import { supabase } from '../cloud/supabase';
 import { localMsg } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { shopAdd, wallet } from '../data/garden';
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {

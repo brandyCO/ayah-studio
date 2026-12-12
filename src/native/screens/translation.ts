@@ -13,6 +13,7 @@ import { selectionController, type Sel } from '../../ui/selection';
 import { setReaderMode } from '../../ui/prefs';
 import { haptic } from '../../ui/dom';
 import { dir, lang, surahMeaning, surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import type { Tafsir, TafsirBlock, TafsirSource } from '../../data/tafsir';
 
 const SIZES = [1, 1.15, 1.3, 1.5, 0.9];

@@ -6,6 +6,7 @@
 import { account, onAccount } from '../cloud/auth';
 import { supabase } from '../cloud/supabase';
 import { localMsg } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { addDays, allDays, claimGoal, earnedBadges, streak, todayRec } from '../data/journey';
 import { dayKey, readLogAll } from '../data/readLog';
 import { isNative, shareableLink } from '../native';

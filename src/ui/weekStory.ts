@@ -7,6 +7,7 @@ import { addDays, allDays, streak } from '../data/journey';
 import { maghribOf, rankDay, rankWeek, weekTotals, type DayTotals } from '../data/rankDay';
 import { fe, type FrontKey } from '../i18n/front';
 import { locale } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { isNative, shareFile, shareableLink } from '../native';
 import { myFigureCode } from './actor';
 import { figureSvg, parse } from './figure';

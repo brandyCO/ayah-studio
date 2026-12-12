@@ -11,6 +11,7 @@ import * as rd from '../../data/rankDay';
 import { myFigureCode } from '../../ui/actor';
 import { haptic } from '../../ui/dom';
 import { t, errMsg } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import type { DuelState } from '../../together/ranks';
 
 const num = (n: number) => n.toLocaleString();

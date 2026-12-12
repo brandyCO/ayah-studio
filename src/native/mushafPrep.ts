@@ -6,6 +6,7 @@ import { colN, row, type N } from './nativeUi';
 import { cssT, look, svgArt, ui, Taps } from './screens/base';
 import { dpr } from './stage';
 import { dir } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { cssBox, cssVal } from './tokens';
 import { allowMobileData, onPack, packState } from '../data/fontPack';
 import { haptic } from '../ui/dom';

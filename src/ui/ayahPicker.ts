@@ -4,6 +4,7 @@ import { loadMeta } from '../data/quran';
 import { MAX_AYAT } from '../engine/limits';
 import './picker.css';
 import { surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic } from './dom';
 import { goMushaf } from './tabs';
 import { hasPlugin } from '../native';

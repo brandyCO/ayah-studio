@@ -1,6 +1,7 @@
 // Adhkar session strings, loaded with that screen. English is the source; Arabic falls back to it
 // per key. Interface words only: the adhkar themselves come from public/data/adhkar.json.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'ak.titleS': 'Morning adhkar',

@@ -13,6 +13,7 @@ import { goalLabel } from '../../ui/goalName';
 import { dayKey } from '../../data/readLog';
 import { fe } from '../../i18n/front';
 import { dir, locale, t, type Key } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { haptic, toast } from '../../ui/dom';
 
 const NC: Record<string, string> = { adhkar: '#ff6c5ce7', listen: '#ff2f7fd6', dhikr: '#ffff6b4a', lessons: '#ff4caf2a', memorise: '#ff4caf2a',

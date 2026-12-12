@@ -13,6 +13,7 @@ import { Capacitor } from '@capacitor/core';
 import { PUBLIC_URL } from '../cloud/config';
 import { FILES, timedFetch } from '../net';
 import { lang } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 /** memorise / understand / arabic, or a topic course's id from data/courses/index (Salah, Arba'in…). */
 export type CourseId = string;

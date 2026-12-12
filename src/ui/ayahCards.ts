@@ -7,6 +7,7 @@ import { myAyah, type MyAyah } from '../data/myAyah';
 import { loadMeta, surahText, surahTranslation, type SurahMeta } from '../data/quran';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { surahName, t, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { dyt, type DailyKey } from '../i18n/daily';
 import { h, haptic } from './dom';
 import { icon } from './icons';

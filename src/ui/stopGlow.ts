@@ -3,6 +3,7 @@
 import type { SurahMeta } from '../data/quran';
 import { stopShown, type Stop } from '../data/stopped';
 import { t, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { fe } from '../i18n/front';
 import { h, haptic } from './dom';
 import { icon } from './icons';

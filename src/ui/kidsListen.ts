@@ -19,6 +19,7 @@ import { bloomNext } from '../data/kidsPath';
 import { kidsReciter, makeKeepsake, parentButton } from './kids';
 import { kidsNoor } from './kidsNoor';
 import { dir, surahName, t, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 /** Where an ayah's recitation is: a span of the surah recording, or its own everyayah file (no word timings). */
 interface AyahAudio {

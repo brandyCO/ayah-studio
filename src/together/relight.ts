@@ -6,6 +6,7 @@ import { account } from '../cloud/auth';
 import { supabase } from '../cloud/supabase';
 import { isNative, shareableLink } from '../native';
 import { t, localMsg } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { toast } from '../ui/dom';
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {

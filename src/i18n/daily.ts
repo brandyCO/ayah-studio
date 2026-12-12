@@ -1,6 +1,7 @@
 // Strings for Today's ayah + My ayah (src/ui/ayahCards.ts) and their home-screen widgets (owner request
 // 2026-11-24). English is the source; Arabic here, the other languages in the locale bundles (module `daily`).
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'dy.title': 'Ayah of the day',

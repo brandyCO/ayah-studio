@@ -5,6 +5,7 @@
 import { account } from '../cloud/auth';
 import { supabase } from '../cloud/supabase';
 import { errMsg } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { shareableLink } from '../native';
 
 export interface Circle {

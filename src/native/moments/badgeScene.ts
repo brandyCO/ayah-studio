@@ -10,6 +10,7 @@ import { sfx, warmSounds } from '../../ui/sfx';
 import { rewardPalette, rgba } from '../../ui/theme';
 import { momentLight } from '../../ui/juice';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import type { BadgeIcon, BadgeTier } from '../../data/badges';
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import { resampleFlip } from './flip';

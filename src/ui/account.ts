@@ -1,6 +1,7 @@
 // ☰ → Account: sign in with Google to sync bookmarks, settings and reel drafts between devices; see
 // the sync state; export or delete the account's data. Everything works without signing in.
 import { errMsg, locale, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { icon } from './icons';
 import { appleLogo } from './appleLogo';
 import { account, appleSignInAvailable, deleteAccount, googleSignInAvailable, onAccount, signIn, signInAvailable, signOut, type SignInWith } from '../cloud/auth';

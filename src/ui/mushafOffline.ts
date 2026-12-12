@@ -4,6 +4,7 @@
 import { Capacitor } from '@capacitor/core';
 import { allowMushafDownload, countMushafKept, mushafKept, mushafProgress, MUSHAF_MB } from '../data/mushafDownload';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lateFont, PAGE_COUNT } from '../data/mushaf';
 import { h, listenWhile } from './dom';
 

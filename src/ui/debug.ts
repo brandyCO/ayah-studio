@@ -8,6 +8,7 @@ import { clearFpsLog, fpsLog } from '../fps';
 import { errorReportsOn } from '../errors';
 import { dvt } from '../i18n/device';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { hasPlugin } from '../native';
 
 const LABELS: Record<string, 'dv.webcodecs' | 'dv.aac' | 'dv.opus' | 'dv.path'> = {

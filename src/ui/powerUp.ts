@@ -13,6 +13,7 @@ import { sfx } from './sfx';
 import { FlatFire, flatPalette } from './flatFire';
 import { rewardPalette } from './theme';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { mt, type MomentKey } from '../i18n/moments';
 import { fpsStart } from '../fps';
 import './streakFire.css';

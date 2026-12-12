@@ -7,6 +7,7 @@ import { account, onAccount } from '../cloud/auth';
 import { nwt } from '../i18n/news';
 import { rt } from '../i18n/ranks';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic, skeletonRows } from './dom';
 import { icon } from './icons';
 import { tabBar } from './tabs';

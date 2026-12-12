@@ -11,6 +11,7 @@ import { holdPage, momentLight } from '../../ui/juice';
 import { rewardPalette, rgba } from '../../ui/theme';
 import { avatarSvg, TIER_RING } from '../../ui/rankAvatars';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { nFlare } from './flare';

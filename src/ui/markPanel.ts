@@ -5,6 +5,7 @@ import { cleanMarkText, defaultMark, markAddKey, markKeyAt, markPlaced, markPose
 import type { Project } from '../engine/project';
 import { addLogo, listLogos, loadLogo, removeLogo } from '../data/logos';
 import { t as ui } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, toast } from './dom';
 import { loadStudioStrings } from '../i18n';
 // The studio's own English strings (src/i18n/enStudio.ts) are in place before anything here draws.

@@ -13,6 +13,7 @@ import { momentLight } from '../../ui/juice';
 import { rewardPalette, rgba } from '../../ui/theme';
 import { themeFire } from '../../ui/flatFire';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, svgCanvas, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { FONT, cText, celOk, cssBox, cssCol, cssText, mixHex, round, tCol, tEm, tFont, text, type Txt } from './draw';

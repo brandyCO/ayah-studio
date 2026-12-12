@@ -1,6 +1,7 @@
 // Learn tab strings (the juz gardens and lessons), loaded with those screens so the app's first
 // download stays small. English is the source; Arabic falls back to it per key. Interface words only.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'learn.title': 'Learn',

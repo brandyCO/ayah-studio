@@ -12,6 +12,7 @@ import { avatar } from '../ui/rankAvatars';
 import { levelOf } from '../data/xp';
 import { rt } from '../i18n/ranks';
 import { dir } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import type { Row, Status } from '../together/ranks';
 
 // Benches hand a stand-in for the phone (bench/nui-mock.ts) as `__nui`.

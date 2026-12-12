@@ -8,6 +8,7 @@
 // Theme colours (rewardPalette), sound and vibration (sfx). Reduced motion → the end picture, still.
 import { flare } from './flare';
 import { t, type Key } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h } from './dom';
 import { holdPage, mountMoment } from './juice';
 import { sfx } from './sfx';

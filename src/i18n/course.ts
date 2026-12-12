@@ -2,6 +2,7 @@
 // every other language in its bundle (src/i18n/locales/{id}.json, module `course`). Interface words only: every ayah,
 // hadith, translation, title and lesson comes from its source.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'c.memorise': 'Memorise',

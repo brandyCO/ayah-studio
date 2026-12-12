@@ -10,6 +10,7 @@ import { kitOn } from '../native';
 import { h, toast } from './dom';
 import { lastRead } from './prefs';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 const members = (n: number) => t(n === 1 ? 'circ.member1' : 'circ.members', { n });
 

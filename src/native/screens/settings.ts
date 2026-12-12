@@ -6,6 +6,7 @@ import { cssBox, cssText } from '../tokens';
 import { Ui as NUi } from '../nativeUi';
 import { backBar, meCard, Taps, alpha, card, chip, iconArt, iconBtn, img, surface, tx, type Built, type Look } from './base';
 import { t, lang, locale, setLang, type Key } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { LANGS } from '../../i18n/langs';
 import { fe } from '../../i18n/front';
 import { akt } from '../../i18n/adhkar';

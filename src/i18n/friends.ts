@@ -1,6 +1,7 @@
 // Strings for friends on Ranks (profiles, friend streaks), loaded with them. English is the source; Arabic falls back
 // to it per key.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'fr.tab': 'Friends',

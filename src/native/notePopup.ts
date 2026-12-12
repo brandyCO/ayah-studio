@@ -8,6 +8,7 @@ import { colN, row, safe, type N } from './nativeUi';
 import { drawn, img, look, svgArt, tx, ui, type Look, Taps, mix } from './screens/base';
 import { dpr } from './stage';
 import { dir, errMsg, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { myFigureCode } from '../ui/actor';
 
 export interface NoteOpts {

@@ -6,6 +6,7 @@ import { flare } from './flare';
 import type { SurahMeta } from '../data/quran';
 import { todayGoals } from '../data/goals';
 import { surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { mt } from '../i18n/moments';
 import { h, haptic } from './dom';
 import { bustMarkup, parse } from './figure';

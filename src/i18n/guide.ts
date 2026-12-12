@@ -1,6 +1,7 @@
 // Strings for the guided tour after onboarding (src/ui/guide.ts, owner request 2026-11-30). English is the source;
 // Arabic here, the other languages in the locale bundles (module `guide`).
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'gd.hi': 'Assalamu alaykum! Let me show you around. It takes one minute.',

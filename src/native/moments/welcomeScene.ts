@@ -9,6 +9,7 @@ import { drop, holdPage, rise, springValues } from '../../ui/juice';
 import { tierEmblem } from '../../ui/rankMoment';
 import { sfx } from '../../ui/sfx';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import { stageActor } from '../stageActor';
 import { cText, cssBox, cssText, mixHex, paintBox, cssCol, svgCanvas, tCol, tFont, text, type Txt } from './draw';

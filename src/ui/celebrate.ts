@@ -21,6 +21,7 @@
 // Reduced motion: the still final picture, faded in.
 import type { BadgeDef } from '../data/badges';
 import { locale, t, type Key } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h } from './dom';
 import { badgeArt } from './badge';
 import { TIERS } from '../data/badges';

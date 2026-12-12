@@ -6,6 +6,7 @@ import { FLAG } from '../../ui/courseModel';
 import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
 import { loadMeta } from '../../data/quran';
 import { surahName, t as tc } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
 import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';

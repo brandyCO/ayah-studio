@@ -3,6 +3,7 @@
 // gives a new sum. Resolves true only for the right answer.
 import { h } from './dom';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { kitOn } from '../native';
 
 const rnd = () => 11 + Math.floor(Math.random() * 9);

@@ -5,6 +5,7 @@
 import { addDhikr, todayRec } from '../data/journey';
 import { DHIKR, goals, type DhikrId } from '../data/goals';
 import { t, type Key } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h } from './dom';
 import { kitOn } from '../native';
 import { icon } from './icons';

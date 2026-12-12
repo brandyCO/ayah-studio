@@ -19,6 +19,7 @@ import { strength } from '../data/pageMemory';
 import { chest } from './chest';
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lt, type LearnKey } from '../i18n/learn';
 import { fe } from '../i18n/front';
 import { practiceTarget } from '../data/practice';

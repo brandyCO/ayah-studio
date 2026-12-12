@@ -8,6 +8,7 @@ import { safe } from '../nativeUi';
 import { rise } from '../../ui/juice';
 import { sfx } from '../../ui/sfx';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import { stageActor } from '../stageActor';
 import { FONT, measure, paintBox, tCol, tFont, type Txt } from './draw';

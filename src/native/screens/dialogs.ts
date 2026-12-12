@@ -7,6 +7,7 @@ import { nativeSheet } from '../kit';
 import { overlay } from './overlay';
 import { alpha, chip, drawn, iconArt, img, mix, tx, type Look, type Taps } from './base';
 import { dir, errMsg, lang, t, tOr } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { fe } from '../../i18n/front';
 import { rt } from '../../i18n/ranks';
 import { haptic, toast } from '../../ui/dom';

@@ -14,6 +14,7 @@ import { hadithLang, hadithOfDay, isSaved, savedHadiths, sourceUrl, toggleSaved 
 import { hadithPhoto } from '../../data/hadithPhotos';
 import { haptic, toast } from '../../ui/dom';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { hdt } from '../../i18n/hadith';
 
 const hexA = (c: RGB, a = 1) => `#${Math.round(a * 255).toString(16).padStart(2, '0')}${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;

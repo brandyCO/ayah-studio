@@ -2,6 +2,7 @@
 // and words — Arabic (without harakat, any alif/hamza form) or the chosen translation. The text is only
 // read here, never changed: a match is reported as the words (Arabic) or the range (translation) to mark.
 import { surahMeaning } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { loadMeta, surahText, surahTranslation, type SurahMeta } from './quran';
 import { fold, findFolded } from './reflections';
 import { currentTranslation } from './translations';

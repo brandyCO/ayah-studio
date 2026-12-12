@@ -7,6 +7,7 @@ import { Taps, alpha, card, chip, drawn, iconArt, iconBtn, img, look, mix, surfa
 import { collectNotifs, deleteNotifs, GROUPS, markRead, notifPrefs, setNotifPrefs, undoDelete, visibleNotifs, type NEntry, type NGroup } from '../../data/notifs';
 import { nt, type NotifKey } from '../../i18n/notifs';
 import { locale, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { isNative } from '../../native';
 import { haptic, toast } from '../../ui/dom';
 import { icon } from '../../ui/icons';

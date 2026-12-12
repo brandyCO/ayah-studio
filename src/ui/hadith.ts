@@ -4,6 +4,7 @@
 // notification (src/ui/prayerAlerts.ts) and from Me's Hadith of the day card.
 import './hadith.css';
 import { dir, intlLoc, lang } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { hdt, hdtAr } from '../i18n/hadith';
 import { DEFAULT_THEME, rewardPalette, themeById, themeId } from './theme';
 import {

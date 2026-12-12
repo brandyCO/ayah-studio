@@ -11,6 +11,7 @@ import { offlineSurahs } from '../../data/offlineMarks';
 import { sampleUrl } from '../../ui/voiceSample';
 import { haptic } from '../../ui/dom';
 import { t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 
 export interface ReciterModel {
   now: number; surah: number; groups: Reciter[][]; others: Reciter[]; covered: (r: Reciter) => number;

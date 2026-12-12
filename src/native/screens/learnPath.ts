@@ -20,6 +20,7 @@ import { isFlawless } from '../../data/learnLamps';
 import { practiceTarget } from '../../data/practice';
 import { loadMeta, type SurahMeta } from '../../data/quran';
 import { surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { lt, type LearnKey } from '../../i18n/learn';
 import { fe } from '../../i18n/front';
 import { ct } from '../../i18n/course';

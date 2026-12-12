@@ -14,6 +14,7 @@ import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
 import { earnTarget, lampArt, untilNext } from '../../ui/learnLamps';
 import { loadMeta } from '../../data/quran';
 import { surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { lt } from '../../i18n/learn';
 import { hifzBadge } from '../../ui/hifzBadge';
 import { haptic, toast } from '../../ui/dom';

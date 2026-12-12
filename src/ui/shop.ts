@@ -16,6 +16,7 @@ import { nwt } from '../i18n/news';
 import { rt, type RankKey } from '../i18n/ranks';
 import { bt, type BadgeKey } from '../i18n/badges';
 import { lang, t, timeLeft, tr as tr2 } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic, toast } from './dom';
 import { sfx } from './sfx';
 import { reduced, popIn, squash, tick } from './juice';

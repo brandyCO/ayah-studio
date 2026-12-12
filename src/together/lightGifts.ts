@@ -5,6 +5,7 @@
 import { account } from '../cloud/auth';
 import { supabase } from '../cloud/supabase';
 import { localMsg } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { shopAdd, shopHas, wallet } from '../data/garden';
 import { claimGoal } from '../data/journey';
 import type { Row } from './ranks';

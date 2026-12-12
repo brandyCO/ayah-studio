@@ -9,6 +9,7 @@ import { sht, type ShopKey } from '../../i18n/shop';
 import { nwt } from '../../i18n/news';
 import { lwt } from '../../i18n/lampWall';
 import { t as tt, timeLeft } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { rt, type RankKey } from '../../i18n/ranks';
 import { colN, row, safe, sendArt, hasArt, loadKept, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';

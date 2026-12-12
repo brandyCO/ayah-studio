@@ -13,6 +13,7 @@ import { account } from '../cloud/auth';
 import { goalLabel } from './goalName';
 import { badgeName } from '../i18n/badges';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { mpt } from '../i18n/mePages';
 import { rt, type RankKey } from '../i18n/ranks';
 import type { Challenge, Prize } from '../together/ranks';

@@ -19,6 +19,7 @@ import { lastRead } from '../../ui/prefs';
 import { tabBar } from '../../ui/tabs';
 import { haptic } from '../../ui/dom';
 import { dir, errMsg, locale, surahMeaning, surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { surahTheme } from '../../ui/surahTheme';
 import { searchExamples } from '../../ui/searchHello';
 import { myFigureCode } from '../../ui/actor';

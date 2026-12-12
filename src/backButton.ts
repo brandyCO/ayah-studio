@@ -7,6 +7,7 @@ import { isNative } from './native';
 import { kidsOn } from './data/kids';
 import { lastRead, pathMode } from './ui/prefs';
 import { t } from './i18n';
+import './i18n/late'; // the English strings outside the first page
 
 const READ = /^#\/s\/\d{1,3}(\/\d{1,3})?$/;
 const ROOTS = ['#/goals', '#/learn', '#/ranks', '#/me'];

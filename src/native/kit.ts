@@ -7,6 +7,7 @@ import { ui, look, tx, Taps, type Look } from './screens/base';
 import { dpr } from './stage';
 import { cssBox } from './tokens';
 import { dir } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { errMsg } from '../i18n';
 
 const show = (s: Surface) => ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });

@@ -4,6 +4,7 @@ import { allowMobileData, allSurahs, downloadProgress, estimateBytes, freeSpace,
 import { loadMeta } from '../data/quran';
 import { reciterCredit, type Reciter } from '../data/reciters';
 import { surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic, toast } from './dom';
 import { hasPlugin } from '../native';
 

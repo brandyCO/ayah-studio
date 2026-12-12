@@ -7,6 +7,7 @@ import { UNIT_ROUNDS, courseMap, isTopic, topics, type CourseId } from '../../da
 import type { V } from '../../ui/courseCards';
 import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { HUES, goLesson, topicRows } from '../../ui/courseModel';
 import { unitTitle } from '../../ui/courseRun';
 import { guideView } from '../../ui/courseGuide';

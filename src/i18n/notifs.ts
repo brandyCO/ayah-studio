@@ -1,6 +1,7 @@
 // Strings for the Notifications screen (src/ui/notifications.ts), loaded with it. English is the source; Arabic in
 // this file, the other languages in the locale bundles (module `notifs`).
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'nt.title': 'Notifications',

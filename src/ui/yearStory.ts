@@ -10,6 +10,7 @@ import { seasonNow } from '../data/wardrobe';
 import { firstDay } from '../data/years';
 import { fe, type FrontKey } from '../i18n/front';
 import { locale, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { myFigureCode } from './actor';
 import { figureSvg, parse } from './figure';
 import { img, round, shareImage, storyLink } from './weekStory';

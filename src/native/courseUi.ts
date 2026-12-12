@@ -6,6 +6,7 @@
 import { Ui, gap, grow, row, colN, txt, uiFont, uiOn, artN, placeFields, type FieldSpec, type N, type Surface } from './nativeUi';
 import { dpr } from './stage';
 import { dir } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { alpha, type Look } from './screens/base';
 
 export const SID = 'course';

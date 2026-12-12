@@ -8,6 +8,7 @@ import { account, onAccount } from '../cloud/auth';
 import { icon } from './icons';
 const iconOf = icon;
 import { lang, t, timeLeft, type Key } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { rt, type RankKey } from '../i18n/ranks';
 import { nwt } from '../i18n/news';
 import { hasPlugin, isNative, shareableLink } from '../native';

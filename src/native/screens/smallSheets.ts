@@ -8,6 +8,7 @@ import { sheetHead } from './favSheets';
 import { morningSettings, quietOk, scheduleMorning, setMorning } from '../../ui/morning';
 import { haptic, toast } from '../../ui/dom';
 import { locale, surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { loadMeta } from '../../data/quran';
 import { MAX_AYAT } from '../../engine/limits';
 

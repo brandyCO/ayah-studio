@@ -31,6 +31,7 @@ import { surahJuz, tree } from '../../data/garden';
 import { loadMeta, type SurahMeta } from '../../data/quran';
 import { goals as goalSettings } from '../../data/goals';
 import { surahName, t, type Key } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { fe } from '../../i18n/front';
 import { lt } from '../../i18n/learn';
 import { mpt } from '../../i18n/mePages';

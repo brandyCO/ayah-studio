@@ -9,6 +9,7 @@ import { stageActor, type StageActor } from '../stageActor';
 import { dpr } from '../stage';
 import { kitHidden, kitShown } from '../kitTop';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { restFace } from '../../data/persona';
 import { themeById, themeId } from '../../ui/theme';
 import { icon } from '../../ui/icons';

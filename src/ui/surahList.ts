@@ -14,6 +14,7 @@ import { lastRead } from './prefs';
 import { listenReciterId, offlineSurahs, unrecordedSurahs } from '../data/offlineMarks';
 import { addSearch, clearRecentPages, clearSearches, recentPages, recentSearches } from '../data/history';
 import { errMsg, locale, surahMeaning, surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { themeVars } from './surahTheme';
 import { searchExamples } from './searchHello';
 

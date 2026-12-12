@@ -7,6 +7,7 @@ import { mp3quranSample } from '../data/mp3quran';
 import { icon } from './icons';
 import { h } from './dom';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 const MAX_MS = 9000;
 let audio: HTMLAudioElement | null = null;

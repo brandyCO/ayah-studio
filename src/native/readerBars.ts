@@ -8,6 +8,7 @@ import { Ui, uiOn, uiFontFor, art, colN, row, txt, artN, lay, canvasMeasure, saf
 import { icon as svgIcon, hasIcon } from '../ui/icons';
 import { cssBox, cssWH, cssText, tok } from './tokens';
 import { dir } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 /** An action on a bar: a round icon button, a chip, the brand button (Make a reel). */
 export interface Act { label: string; icon?: string; text?: string; sub?: string; on(): void }

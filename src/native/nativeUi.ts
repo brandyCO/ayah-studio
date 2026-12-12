@@ -13,6 +13,7 @@ import { dpr } from './stage';
 import { woff2ToTtf } from './qcfTtf';
 import { resetTokens } from './tokens';
 import { dir } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 export interface Grad { a: number; s: [number, string][] }
 export interface N {

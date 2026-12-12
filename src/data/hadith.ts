@@ -15,6 +15,7 @@ import { PUBLIC_URL } from '../cloud/config';
 import { FILES, timedFetch } from '../net';
 import { LATE_FILES, fetchLate } from './lateFiles';
 import { lang } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 export type NoteHadith = [id: number, text: string, source: string];
 export interface HadithDetail {

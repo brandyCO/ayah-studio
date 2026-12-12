@@ -4,6 +4,7 @@
 import { allDays } from '../data/journey';
 import { goals, PACES, setGoals, type Pace } from '../data/goals';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h } from './dom';
 import { goalText } from './goalName';
 

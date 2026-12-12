@@ -8,6 +8,7 @@ import { bookmarks, removeBookmark } from '../../data/bookmarks';
 import type { SurahMeta } from '../../data/quran';
 import { haptic, toast } from '../../ui/dom';
 import { locale, t, uiRef } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 
 const date = (at: number) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(at);
 

@@ -4,6 +4,7 @@
 import { h } from './dom';
 import { icon } from './icons';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 export interface NotRecorded {
   reciter: string;

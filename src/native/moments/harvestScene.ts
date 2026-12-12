@@ -10,6 +10,7 @@ import { LIGHT_STAR } from '../../ui/lanternArt';
 import { sfx } from '../../ui/sfx';
 import { rewardPalette, rgba } from '../../ui/theme';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, svgCanvas as svgPicture, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor } from '../stageActor';

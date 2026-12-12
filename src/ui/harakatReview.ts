@@ -7,6 +7,7 @@ import { supabase } from '../cloud/supabase';
 import { account } from '../cloud/auth';
 import { loadMeta } from '../data/quran';
 import { surahName } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lt } from '../i18n/learn';
 import { h, toast } from './dom';
 import { icon } from './icons';

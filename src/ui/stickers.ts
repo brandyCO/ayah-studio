@@ -10,6 +10,7 @@ import { h, haptic, toast } from './dom';
 import { isNative, kitOn, shareFile } from '../native';
 import { rt } from '../i18n/ranks';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 const S = 512;
 // The pose and the phrase said with it. Common words of du'a and greeting, never Quran text.

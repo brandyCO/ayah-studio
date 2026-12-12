@@ -4,6 +4,7 @@
 // user's own character says it when they have one (owner request); Noor's light only without a character.
 import './noor.css';
 import { lang, locale, tr } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { todayGoals } from '../data/goals';
 import { pageSeconds, streak } from '../data/journey';
 import { started, thirstyTrees, trees } from '../data/garden';

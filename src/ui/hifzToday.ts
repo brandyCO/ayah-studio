@@ -11,6 +11,7 @@ import { todayRec } from '../data/journey';
 import { practiceTarget } from '../data/practice';
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { intlLoc, lang, surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lt } from '../i18n/learn';
 import { h, haptic } from './dom';
 import { hifzBadge } from './hifzBadge';

@@ -12,6 +12,7 @@ import { streak } from '../data/journey';
 import { seasonNow } from '../data/wardrobe';
 import { rt, type RankKey } from '../i18n/ranks';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { SLOT_BOX, itemArt, rugTop } from './roomArt';
 import { backSvg, specialNow } from './room';
 import { reduced } from './juice';

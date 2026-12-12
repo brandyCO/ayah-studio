@@ -9,6 +9,7 @@ import { badgeMoment } from './claims';
 import type { BadgeDef } from './badges';
 import type { Moment, Prayer } from './duas';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { fe } from '../i18n/front';
 import { mpt } from '../i18n/mePages';
 import { goalLabel } from '../ui/goalName';

@@ -523,6 +523,8 @@ if (isNative()) later(() => void import('./ui/widgets').then((m) => m.initWidget
 if (isNative()) later(() => void import('./ui/nudges').then((m) => m.initNudges())); // the evening flame reminder
 setupOffline();
 // The lighter apps: mushaf pages, translations and hadith lists download from the first screen (src/data/lateBoot.ts).
+// The English strings outside the first page, in the first quiet moment (each screen's module also pulls them in).
+later(() => void import('./i18n/late').catch(() => {}));
 if (isNative() && import.meta.env.VITE_LATE_FILES === '1') later(() => void import('./data/lateBoot').then((m) => m.startLate()));
 // Problem reports made offline go out now (src/ui/report.ts).
 later(() => setTimeout(() => { try { if (localStorage.getItem('feedbackQueue')) void import('./ui/feedback').then((m) => m.flushFeedback()); } catch { /* ignore */ } }, 4000));

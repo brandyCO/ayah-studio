@@ -7,6 +7,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from '../cloud/config';
 import { installId } from '../net';
 import { isNative, kitOn, platform } from '../native';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { recentLog } from '../logRing';
 import { h, toast } from './dom';
 

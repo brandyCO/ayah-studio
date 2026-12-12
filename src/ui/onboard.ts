@@ -13,6 +13,7 @@ import { mark } from '../usage';
 import { account, signInAvailable } from '../cloud/auth';
 import { fe, type FrontKey } from '../i18n/front';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { markOnboarded, pathMode, setPathMode } from './prefs';
 import { actor, myFigureCode, type Actor } from './actor';
 import { h, haptic } from './dom';

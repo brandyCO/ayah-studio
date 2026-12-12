@@ -9,6 +9,7 @@ import { icon } from '../../ui/icons';
 import { flame } from '../../ui/flame';
 import { haptic } from '../../ui/dom';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { fe } from '../../i18n/front';
 import type { HifzGoalModel } from '../../ui/hifzToday';
 import { cssBox, cssSize, cssText, cssVal } from '../tokens';

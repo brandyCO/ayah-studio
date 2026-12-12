@@ -12,6 +12,7 @@ import { backSvg } from './room';
 import { hop } from './actor';
 import { h, haptic, toast } from './dom';
 import { locale } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { rt, type RankKey } from '../i18n/ranks';
 import { snt, type SeasonKey } from '../i18n/season';
 import { countdown, juzFill, juzStart, lastTen, nightClaimId, QADR_NIGHTS, seasonBadges, seasonState, type NightState, type QuestTask, type SeasonState } from '../data/season';

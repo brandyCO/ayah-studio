@@ -7,6 +7,7 @@ import { wallet } from '../data/garden';
 import { kitOn } from '../native';
 import { GIFT_LIGHT, giftLight } from '../together/lightGifts';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { sht } from '../i18n/shop';
 import { nwt } from '../i18n/news';
 

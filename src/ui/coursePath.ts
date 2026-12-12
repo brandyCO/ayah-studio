@@ -14,6 +14,7 @@ import { csheet } from './courseCards';
 import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, placeAsk, levelAsk, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lampChip } from './learnLamps';
 import { scenery } from './lpScenery';
 import { lightChip } from './lightChip';

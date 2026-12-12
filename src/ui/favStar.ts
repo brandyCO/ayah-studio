@@ -3,6 +3,7 @@
 import { isFavourite } from '../data/reciterDownload';
 import type { Reciter } from '../data/reciters';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic } from './dom';
 
 /** The ★ beside a reciter in a list (inside the row's button: a span, like the voice sample). */
