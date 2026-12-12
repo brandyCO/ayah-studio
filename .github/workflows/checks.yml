@@ -27,6 +27,7 @@ jobs:
       - run: node scripts/check-quran.mjs
       - run: node scripts/check-selectors.mjs
       - run: node scripts/check-i18n.mjs
+      - run: node scripts/check-courses.mjs
       - run: npm run build
       - run: node scripts/check-size.mjs
       - name: Robot smoke test
