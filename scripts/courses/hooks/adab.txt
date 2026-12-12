@@ -1,0 +1,184 @@
+3463 | You're explaining something important, and you can see your friend didn't quite catch it. | تشرح أمرًا مهمًا، وترى أن صديقك لم يستوعبه تمامًا.
+3552 | You bump into an old friend twice in the same afternoon. | تلتقي صديقًا قديمًا مرتين في العصر نفسه.
+3585 | You head to the market with nothing to buy, just to see people. | تذهب إلى السوق ولا شيء تشتريه، فقط لترى الناس.
+3688 | Someone at the door is known for being difficult, and you're about to let him in. | على الباب شخص معروف بصعوبة طبعه، وأنت على وشك أن تأذن له بالدخول.
+3706 | Your neighbour is sick, a friend sneezed, and an invitation sits unanswered on your phone. | جارك مريض، وصديقك عطس، ودعوة تنتظر ردّك على هاتفك.
+3757 | Everyone has gone to bed, and someone comes home late to find their plate kept aside. | نام الجميع، ويعود أحدهم متأخرًا ليجد طبقه محفوظًا جانبًا.
+3770 | You walk into a room and aren't sure how to greet the people inside. | تدخل غرفة ولست متأكدًا كيف تحيّي من فيها.
+4243 | You're driving past a neighbour who's walking, and you wonder who should say salam first. | تمر بسيارتك بجار يمشي، وتتساءل من يبدأ بالسلام.
+5352 | You arrive at a family gathering and the elders are already seated. | تصل إلى اجتماع عائلي، والكبار جالسون بالفعل.
+5384 | You meet a friend at the mosque door and reach out your hand. | تلتقي صديقك عند باب المسجد وتمد يدك إليه.
+5659 | You walk past a group of children playing football in the street. | تمر بمجموعة أطفال يلعبون الكرة في الشارع.
+5912 | Everyone is asking you how your sick father is doing this morning. | الجميع يسألك عن حال والدك المريض هذا الصباح.
+5652 | You're so worn out by a long illness that you say you wish it were all over. | أنهكك مرض طويل حتى قلت إنك تتمنى لو ينتهي كل شيء.
+5735 | You're praising a friend to his face, and the compliments keep getting bigger. | تمدح صديقك في وجهه، والمديح يكبر ويكبر.
+5930 | You're scrolling usernames and see someone calling himself "the king of everything". | تتصفح أسماء المستخدمين وترى أحدهم يسمي نفسه "ملك كل شيء".
+6984 | Stuck in traffic, a curse is on the tip of your tongue. | عالق في الزحام، والشتيمة على طرف لسانك.
+6987 | Your car won't start and you shout at it in frustration. | سيارتك لا تعمل، فتصرخ عليها من الغيظ.
+8877 | After the news tonight, you sigh that people today are all hopeless. | بعد نشرة الأخبار الليلة، تتنهد قائلًا إن الناس اليوم لا أمل فيهم.
+8962 | Someone you know is two-faced, and everyone keeps calling him "sir". | شخص تعرفه ذو وجهين، والجميع يناديه "سيدي".
+3415 | You're sure someone is too far gone ever to be forgiven. | أنت متأكد أن شخصًا ما قد ابتعد كثيرًا ولن يُغفر له أبدًا.
+3479 | You make a quick joke without thinking, and the room goes quiet. | تلقي نكتة سريعة دون تفكير، فيسكت الجميع.
+3579 | You wake up knowing your tongue will be busy all day. | تستيقظ وأنت تعلم أن لسانك سيكون مشغولًا طوال اليوم.
+3602 | You're overwhelmed by the noise of the world and ask a wise friend how to stay safe. | يرهقك ضجيج الدنيا، فتسأل صديقًا حكيمًا كيف تنجو.
+5326 | Your friends start talking about someone who just left the room. | أصدقاؤك يبدؤون الحديث عن شخص غادر الغرفة للتو.
+5734 | At the wedding, a speaker praises the groom so much it becomes awkward. | في العرس يمدح أحدهم العريس حتى يصبح الأمر محرجًا.
+5936 | The seller swears again and again that it's a bargain. | البائع يحلف مرة بعد مرة أنها صفقة رابحة.
+6986 | You're so angry you're ready to curse whatever is in front of you. | أنت غاضب جدًا ومستعد أن تلعن أي شيء أمامك.
+6988 | Your animal is being stubborn, and you're about to say something you'd regret. | دابتك عنيدة، وأنت على وشك أن تقول شيئًا تندم عليه.
+8960 | The rooster next door crows at dawn and wakes you again. | ديك الجيران يصيح عند الفجر ويوقظك مرة أخرى.
+8961 | The fever has kept you in bed for three days, and you're fed up with it. | الحمّى أبقتك في الفراش ثلاثة أيام، وقد ضقت بها.
+66284 | Everything went wrong this year, and you blame "the times". | كل شيء ساء هذا العام، وأنت تلوم "الزمن".
+2935 | You finish your meal and reach straight for the napkin. | تنهي طعامك وتمد يدك مباشرة إلى المنديل.
+4298 | You're eating a sandwich in a hurry, food all over your hands. | تأكل شطيرة على عجل، والطعام يملأ يديك.
+4948 | You grab a snack and eat it on the way to class. | تأخذ وجبة خفيفة وتأكلها في طريقك إلى الصف.
+4966 | Dinner isn't quite how you like it, and you're about to say so. | العشاء ليس كما تحبه تمامًا، وأنت على وشك أن تقول ذلك.
+5349 | You're thirsty at the party and gulp your drink standing by the door. | أنت عطشان في الحفل، فتشرب واقفًا عند الباب.
+5451 | You're about to drink straight from the big water bottle in the fridge. | أنت على وشك أن تشرب مباشرة من قارورة الماء الكبيرة في الثلاجة.
+5452 | You're thirsty and tip the jug straight to your mouth. | أنت عطشان، فتميل الإبريق إلى فمك مباشرة.
+5798 | You finish a simple meal and feel properly full and content. | تنهي وجبة بسيطة وتشعر بالشبع والرضا.
+58112 | A wedding invitation arrives for a busy weekend. | تصلك دعوة عرس في عطلة أسبوع مزدحمة.
+58113 | You're planning a party and making the guest list. | تخطط لحفل وتكتب قائمة المدعوين.
+58119 | You sink into the sofa with a plate on your lap. | تغوص في الأريكة والطبق في حجرك.
+58121 | A big shared plate arrives, and you aim straight for the middle. | يصل طبق كبير مشترك، فتتجه مباشرة إلى وسطه.
+58123 | Your tea is too hot, and you're about to blow on it. | الشاي ساخن جدًا، وأنت على وشك أن تنفخ فيه.
+3372 | Your right hand is busy with your phone, so you eat with the left. | يدك اليمنى مشغولة بالهاتف، فتأكل باليسرى.
+3507 | You're hungry, you sit down, and you dig straight in. | أنت جائع، تجلس وتبدأ الأكل مباشرة.
+4209 | A few friends share a meal, and nobody has said bismillah yet. | بضعة أصدقاء يتقاسمون وجبة، ولم يقل أحد بسم الله بعد.
+4219 | A plate of dates is passed around, and you're tempted to grab two at once. | يُمرَّر طبق التمر، وتغريك أخذ حبتين معًا.
+4294 | You've been invited to dinner, and an extra friend has tagged along. | أنت مدعو إلى عشاء، وصديق إضافي جاء معك.
+5450 | You're in a rush and drink your water standing up again. | أنت مستعجل، فتشرب الماء واقفًا مرة أخرى.
+5453 | Your little brother blows bubbles into his juice. | أخوك الصغير ينفخ فقاعات في عصيره.
+5651 | A drink is passed around the table and you're not sure who gets it next. | يدور مشروب حول المائدة، ولست متأكدًا لمن الدور التالي.
+6057 | Unexpected guests arrive just as dinner for two is ready. | يصل ضيوف بلا موعد في اللحظة التي أصبح فيها عشاء شخصين جاهزًا.
+8925 | It's late, the house is quiet, and you're the last one to go to bed. | الوقت متأخر والبيت هادئ، وأنت آخر من يذهب إلى النوم.
+10103 | Your plate is almost clean, with a little rice left at the edges. | طبقك نظيف تقريبًا، وبقي قليل من الأرز على أطرافه.
+58120 | A child sits at the table for the first time and reaches across for everything. | طفل يجلس إلى المائدة لأول مرة ويمد يده إلى كل شيء.
+58122 | You're holding the glass in your left hand without thinking. | تمسك الكأس بيدك اليسرى دون أن تنتبه.
+3014 | It's cold, your socks are on, and it's time for wudu again. | الجو بارد، وجواربك في قدميك، وحان وقت الوضوء مرة أخرى.
+3128 | You're on a long train journey and the time for your voluntary prayer comes. | أنت في رحلة قطار طويلة، ويحين وقت صلاة النافلة.
+5404 | After a twelve-hour journey, all you want is your own bed. | بعد رحلة دامت اثنتي عشرة ساعة، كل ما تريده هو فراشك.
+5738 | Your friend wants to take the Quran on holiday to a place where it may not be respected. | صديقك يريد أن يأخذ المصحف في رحلة إلى مكان قد لا يُحترم فيه.
+5906 | On a trip, one friend has a spare seat and another has none. | في رحلة، أحد الأصدقاء لديه مقعد فارغ والآخر لا مقعد له.
+5937 | You're about to leave on a long trip and say goodbye at the door. | أنت على وشك السفر في رحلة طويلة، وتودّع أهلك عند الباب.
+5948 | On a camping trip everyone wanders off in different directions. | في رحلة تخييم يتفرق الجميع في اتجاهات مختلفة.
+5961 | On a road trip, the dog in the back seat is getting restless. | في رحلة بالسيارة، الكلب في المقعد الخلفي بدأ يتململ.
+5966 | You set off before dawn and the empty roads fly by. | تنطلق قبل الفجر، والطرق الخالية تمر بسرعة.
+5968 | You stop to rest late at night on a long drive. | تتوقف لتستريح في وقت متأخر من الليل في رحلة طويلة.
+6003 | You buckle your seatbelt and the car pulls away. | تربط حزام الأمان وتنطلق السيارة.
+66294 | On holiday, you visit the ruins of a once-great city. | في العطلة تزور أطلال مدينة كانت عظيمة.
+3285 | You wake up smiling from a beautiful dream. | تستيقظ مبتسمًا من حلم جميل.
+3564 | You had a strange dream last night that keeps coming back to you. | رأيت البارحة حلمًا غريبًا يعود إلى ذهنك مرارًا.
+3586 | You wake up from a nightmare, heart pounding. | تستيقظ من كابوس وقلبك يخفق.
+3795 | You had a hopeful dream and want to tell someone about it. | رأيت حلمًا مبشرًا وتريد أن تحكيه لأحد.
+4192 | A friend tells you about a dream that moved him deeply. | صديقك يحكي لك حلمًا أثّر فيه بعمق.
+6604 | At breakfast, everyone shares what they dreamt last night. | على الفطور يحكي الجميع ما رأوه في منامهم البارحة.
+6979 | To impress the group, you're tempted to make up a dream you never had. | لتثير إعجاب المجموعة، يغريك أن تختلق حلمًا لم تره.
+10848 | Your friend tries to explain your dream, and some of it sounds right. | صديقك يحاول تفسير حلمك، وبعض كلامه يبدو صحيحًا.
+2951 | You're choosing a ring at the jeweller's, and gold catches your eye. | تختار خاتمًا عند الصائغ، والذهب يلفت نظرك.
+2985 | The fancy restaurant serves drinks in golden cups. | المطعم الفاخر يقدّم المشروبات في كؤوس ذهبية.
+2986 | A silk shirt on sale looks perfect on you in the mirror. | قميص حرير بتخفيض يبدو مثاليًا عليك في المرآة.
+3002 | You're picking a tie and the shop has a pure silk one. | تختار ربطة عنق، وفي المحل واحدة من الحرير الخالص.
+3356 | You're getting dressed in a hurry before work. | ترتدي ملابسك على عجل قبل العمل.
+4964 | You're having your new trousers taken up at the tailor's. | تقصّر بنطالك الجديد عند الخياط.
+5357 | You're putting on your shoes at the door. | تلبس حذاءك عند الباب.
+5369 | One shoe has gone missing and you hop across the room in the other. | فقدت فردة حذاء، فتقفز في الغرفة بالأخرى.
+5370 | You put on your best outfit and feel a little too pleased with yourself. | تلبس أجمل ثيابك وتشعر بإعجاب زائد بنفسك.
+5458 | A friend kindly points out that your clothes are dragging on the floor. | صديقك ينبهك بلطف أن ثيابك تجر على الأرض.
+8944 | You're shopping for an outfit and something in the women's section catches your eye. | تتسوق لملابس، ويلفت نظرك شيء في قسم النساء.
+65553 | You're picking what to wear to the mosque on Friday. | تختار ما ستلبسه إلى المسجد يوم الجمعة.
+3021 | It's late and you're too tired to do anything before sleep. | الوقت متأخر وأنت متعب جدًا لتفعل شيئًا قبل النوم.
+3130 | As a child, you're watching a grown-up closely to learn how they do things. | وأنت طفل، تراقب أحد الكبار بانتباه لتتعلم كيف يفعل.
+3317 | You sneeze loudly in the middle of a quiet class. | تعطس بصوت عالٍ في وسط صف هادئ.
+5280 | You're in a meeting and feel a huge yawn coming. | أنت في اجتماع وتشعر بتثاؤب كبير قادم.
+5350 | You arrive late to a full room and spot someone in your usual seat. | تصل متأخرًا إلى غرفة ممتلئة، وترى أحدهم في مقعدك المعتاد.
+5469 | Your best friend is in hospital, and you sit by his bed. | صديقك المقرب في المستشفى، وتجلس بجانب سريره.
+5732 | A friend hands you a sprig of basil from his garden. | صديق يقدّم لك غصن ريحان من حديقته.
+5733 | Someone gives you a bottle of perfume and you're not sure you'll use it. | يهديك أحدهم قارورة عطر، ولست متأكدًا أنك ستستعملها.
+6009 | You visit an aunt who's been unwell, unsure what to say. | تزور خالة مريضة، ولا تعرف ماذا تقول.
+6268 | Someone asks you a question you know the answer to, and you're too lazy to explain. | يسألك أحدهم سؤالًا تعرف جوابه، وتتكاسل عن الشرح.
+8930 | You light a candle in your room and feel sleep coming. | تشعل شمعة في غرفتك وتشعر بالنعاس.
+10970 | Someone you deeply respect walks in, and nobody stands up, because they know he wouldn't like it. | يدخل شخص تحترمه كثيرًا، ولا يقوم له أحد، لأنهم يعلمون أنه لا يحب ذلك.
+10971 | You're ill at home, and an unexpected visitor knocks at the door. | أنت مريض في البيت، وزائر غير متوقع يطرق الباب.
+58114 | You're invited to lunch on a day you're fasting. | تُدعى إلى غداء في يوم أنت فيه صائم.
+58257 | Two brothers are wrestling, and things are getting rough. | أخوان يتصارعان، والأمر بدأ يشتد.
+2944 | Your teacher gives you a short list of good habits to keep. | معلمك يعطيك قائمة قصيرة من العادات الحسنة لتحافظ عليها.
+3006 | You're getting ready for bed and want a few words to end the day. | تستعد للنوم وتريد كلمات قليلة تختم بها يومك.
+3161 | There's an outbreak in your city, and everyone is talking about leaving. | هناك وباء في مدينتك، والجميع يتحدث عن الرحيل.
+3433 | Someone sneezes next to you on the bus. | يعطس أحدهم بجانبك في الحافلة.
+3689 | You want one clear thing to do that will lead you to Paradise. | تريد أمرًا واحدًا واضحًا تفعله يوصلك إلى الجنة.
+4235 | You realise you left the stove on as you're falling asleep. | تتذكر أنك تركت الموقد مشتعلًا وأنت تغفو.
+4534 | A friend sees you talking with someone late at night and gets the wrong idea. | يراك صديقك تتحدث مع أحدهم في وقت متأخر، فيسيء الفهم.
+5442 | You're carrying a sharp tool through a crowded shop. | تحمل أداة حادة وسط متجر مزدحم.
+5501 | You and your friends love sitting out on the pavement in the evenings. | تحب أنت وأصدقاؤك الجلوس على الرصيف في المساء.
+5647 | A classmate has been sick at home for a week. | زميلك في الصف مريض في بيته منذ أسبوع.
+5656 | You arrive while someone important is busy speaking, and you have a question. | تصل وشخص مهم منشغل بالحديث، ولديك سؤال.
+6167 | You lie down to sleep and turn onto your right side. | تستلقي للنوم وتتقلب على جنبك الأيمن.
+8411 | A teacher gives a long talk that covers everything from the beginning to the end. | معلّم يلقي حديثًا طويلًا يغطي كل شيء من البداية إلى النهاية.
+8934 | You're asked a question in class, and you don't know the answer. | يُطرح عليك سؤال في الصف ولا تعرف جوابه.
+10118 | The wise old teacher in your town has just passed away. | المعلم الحكيم العجوز في بلدتك توفي للتو.
+65252 | In the mosque, someone near you is reciting loudly while you try to focus. | في المسجد، أحدهم بجانبك يقرأ بصوت عالٍ وأنت تحاول التركيز.
+3017 | You realise you've never told your best friend how much you love him. | تدرك أنك لم تقل لصديقك المقرب أبدًا كم تحبه.
+3709 | On a group trip, one friend quietly does all the cooking and cleaning. | في رحلة جماعية، صديق واحد يطبخ وينظف بصمت.
+3716 | You're haggling at the market, and the seller is having a hard day. | تساوم في السوق، والبائع يمر بيوم صعب.
+4717 | Your friend gets into the university you both applied to, and you didn't. | صديقك قُبل في الجامعة التي تقدمتما إليها معًا، وأنت لا.
+4928 | The same person tricks you twice in the same way. | الشخص نفسه يخدعك مرتين بالطريقة نفسها.
+4939 | You're explaining something to a child for the third time, and your voice is getting sharp. | تشرح أمرًا لطفل للمرة الثالثة، وصوتك بدأ يحتد.
+5348 | You think your small kindness today won't count for much. | تظن أن معروفك الصغير اليوم لن يُحسب له حساب.
+5351 | Someone pushes past you in the queue, and your face burns. | أحدهم يتجاوزك في الطابور، فيحمرّ وجهك.
+5439 | The waiter spills water on you and waits nervously for your reaction. | النادل يسكب الماء عليك وينتظر ردة فعلك بتوتر.
+5478 | Everyone is laughing at a crude joke, and you feel uncomfortable. | الجميع يضحك على نكتة بذيئة، وأنت تشعر بالحرج.
+5545 | You do your good deeds quietly, and nobody knows your name. | تعمل الخير بهدوء، ولا أحد يعرف اسمك.
+5866 | A new Muslim asks you about prayer, and you're about to list every rule at once. | مسلم جديد يسألك عن الصلاة، وأنت على وشك أن تسرد كل الأحكام دفعة واحدة.
+6103 | A charity drive asks for volunteers for food parcels and hospital visits. | حملة خيرية تطلب متطوعين لسلال الطعام وزيارة المرضى.
+6141 | You owe a friend money, you have it, and you keep putting it off. | أنت مدين لصديقك بمال، والمال معك، وتظل تؤجل.
+66255 | The bus driver waits for you as you run for the bus. | سائق الحافلة ينتظرك وأنت تجري نحوها.
+3753 | A customer can't pay what they owe you this month. | زبون لا يستطيع أن يدفع ما عليه هذا الشهر.
+4308 | You did something no one saw, and you'd hate for anyone to find out. | فعلت شيئًا لم يره أحد، وتكره أن يعرف به أحد.
+4559 | You're about to do something you'd never do in front of your parents. | أنت على وشك فعل شيء لا تفعله أبدًا أمام والديك.
+4935 | You're in charge of splitting the work fairly in your group project. | أنت مسؤول عن توزيع العمل بعدل في مشروع مجموعتك.
+5371 | You're deciding whether to answer a rude message rudely or kindly. | تقرر هل ترد على رسالة فظة بفظاظة أم بلطف.
+5440 | A stray kitten is shivering at your door. | قطة شاردة ترتجف عند بابك.
+5773 | You wonder what makes someone truly the best among people. | تتساءل: ما الذي يجعل الإنسان حقًا خير الناس؟
+5796 | You could make your point sharply or gently, and you have a second to choose. | تستطيع أن تقول رأيك بحدة أو بلطف، ولديك لحظة لتختار.
+5803 | You notice the people you admire most are simply the kindest. | تلاحظ أن أكثر من تعجب بهم هم ببساطة ألطف الناس.
+6405 | You see tears in the eyes of someone who has just lost a loved one. | ترى الدموع في عيني شخص فقد عزيزًا للتو.
+10974 | Someone is rude to you in the market, and everyone waits to see what you'll do. | أحدهم يسيء إليك في السوق، والجميع ينتظر ما ستفعل.
+58192 | The delivery driver hands you your dinner, looking hungry himself. | عامل التوصيل يسلمك عشاءك، ويبدو هو نفسه جائعًا.
+65869 | In an argument online, you're about to type something really nasty. | في جدال على الإنترنت، أنت على وشك أن تكتب شيئًا قبيحًا جدًا.
+3125 | You're handing out the charity money you were trusted with, and you count it twice. | توزّع مال الصدقة الذي ائتُمنت عليه، وتعدّه مرتين.
+3358 | You hold your newborn daughter for the first time. | تحمل ابنتك المولودة للتو أول مرة.
+3728 | In a moment of anger, you swore you'd never help that person again. | في لحظة غضب حلفت ألا تساعد ذلك الشخص أبدًا.
+3729 | You give a gift to one friend and not another, and the other notices. | تعطي هدية لصديق دون آخر، والآخر يلاحظ.
+3853 | Two friends have fallen out, and you want to bring them back together. | صديقان تخاصما، وتريد أن تصلح بينهما.
+4940 | Someone tugs roughly at your sleeve in the street to ask for something. | أحدهم يشد كمك بخشونة في الشارع ليطلب شيئًا.
+4952 | You text "peace be upon you" back to a friend and wonder which way round to say it. | ترد على صديقك برسالة سلام، وتتساءل بأي صيغة تقولها.
+5354 | You tell a friend about a charity, and he ends up giving more than you did. | تخبر صديقك عن جمعية خيرية، فيتبرع بأكثر مما تبرعت.
+5497 | You did well in your exams and catch yourself showing off. | نجحت في امتحاناتك بتفوق، وتجد نفسك تتباهى.
+5504 | A small lie would get you out of trouble right now. | كذبة صغيرة تخرجك من المشكلة الآن.
+5797 | Someone is rude to you, and you feel like being rude right back. | أحدهم يسيء إليك، وتشعر برغبة في الرد بالمثل.
+5802 | You wonder who people will remember fondly when you're gone. | تتساءل من سيذكرك الناس بخير حين ترحل.
+6005 | Your mosque collects for families who have lost everything. | مسجدك يجمع التبرعات لعائلات فقدت كل شيء.
+6407 | You lose your temper with someone who works for you. | تفقد أعصابك مع شخص يعمل لديك.
+66254 | Your class is voting for the kindest student. | صفك يصوّت لأكثر الطلاب لطفًا.
+5368 | Someone whispers a secret to you about a friend and asks you to pass it on. | أحدهم يهمس لك بسر عن صديق ويطلب منك أن تنقله.
+5373 | Two boys are trading insults about each other's parents. | ولدان يتبادلان الشتائم عن والدي كل منهما.
+5495 | You notice how easily curses slip into your everyday chat. | تلاحظ كم تتسلل الشتائم بسهولة إلى حديثك اليومي.
+5513 | You catch yourself walking a little taller after a compliment. | تجد نفسك تمشي متعاليًا قليلًا بعد مديح.
+5910 | Someone keeps reminding you of the favour they once did you. | أحدهم يذكّرك دائمًا بالمعروف الذي صنعه لك يومًا.
+8878 | Someone insults you first, and you're ready to fire back twice as hard. | أحدهم يشتمك أولًا، وأنت مستعد أن ترد بضعفين.
+8879 | You find yourself searching a colleague's old posts for something embarrassing. | تجد نفسك تبحث في منشورات زميلك القديمة عن شيء محرج.
+8882 | You haven't spoken to your cousin in a week after an argument. | لم تكلم ابن عمك منذ أسبوع بعد خلاف.
+8895 | You lose your temper with a young worker for something he didn't do. | تفقد أعصابك مع عامل صغير على شيء لم يفعله.
+8945 | You're making a simple visit far more complicated than it needs to be. | تعقّد زيارة بسيطة أكثر مما يلزم.
+2936 | You promised to keep a friend's secret, and now it's very tempting to tell. | وعدت صديقك أن تحفظ سره، والآن يغريك كثيرًا أن تبوح به.
+2941 | You lie in front of your parents to get out of trouble. | تكذب أمام والديك لتنجو من مشكلة.
+3331 | A list of serious mistakes is pinned on the classroom wall. | قائمة بالأخطاء الجسيمة معلقة على جدار الصف.
+3578 | You feel your anger rising like heat in your face. | تشعر بغضبك يصعد كالحرارة في وجهك.
+3705 | You made a small cutting remark about someone's looks, and it stayed with you. | قلت كلمة جارحة صغيرة عن مظهر أحدهم، وبقيت في ذهنك.
+4963 | You finally reach your savings goal, and immediately set a bigger one. | تصل أخيرًا إلى هدفك في الادخار، وتضع فورًا هدفًا أكبر.
+5332 | You suspect a friend is talking about you, with no proof at all. | تشك أن صديقك يتحدث عنك، دون أي دليل.
+5736 | A stranger keeps praising you to your face, too much. | شخص غريب يمدحك في وجهك كثيرًا، أكثر من اللازم.
+6262 | You're studying your faith mainly to get a good job out of it. | تدرس دينك أساسًا لتحصل منه على وظيفة جيدة.
+8888 | You see a man mistreating a worker in public. | ترى رجلًا يسيء معاملة عامل أمام الناس.
+65783 | People start shouting proud slogans about their tribe against another. | يبدأ الناس بالهتاف بشعارات فخر لقبيلتهم ضد أخرى.

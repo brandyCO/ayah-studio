@@ -1,0 +1,133 @@
+3030 | You notice someone quietly left water ready for you without being asked. | تلاحظ أن أحدهم ترك لك الماء جاهزًا بهدوء دون أن تطلب.
+3039 | On a journey, you see a friend praying in a way that surprises you. | في سفر، ترى صديقك يصلي بطريقة تفاجئك.
+3043 | You see people showing great respect to their teacher and wonder why. | ترى أناسًا يظهرون احترامًا كبيرًا لمعلمهم، وتتساءل لماذا.
+3227 | You're asked to lead the prayer for the first time, and your heart is racing. | يُطلب منك أن تؤم الصلاة لأول مرة، وقلبك يخفق.
+3305 | Someone less qualified gets the promotion, and you have to decide how to react. | يحصل على الترقية من هو أقل كفاءة منك، وعليك أن تقرر كيف تتصرف.
+3466 | You walk home on a dark night and your phone torch lights the way. | تمشي إلى البيت في ليلة مظلمة، ومصباح هاتفك ينير الطريق.
+3473 | A friend has a knack for guessing things right before they happen. | صديقك لديه موهبة في توقع الأمور قبل أن تحدث.
+3502 | A friend asks you what someone told you in confidence. | صديقك يسألك عمّا أسرّ به إليك أحدهم.
+3570 | You meet someone who started doing good late in life, and it changed everything. | تلتقي شخصًا بدأ عمل الخير متأخرًا في حياته، فتغير كل شيء.
+3601 | Your teacher asks you, by name, to listen to a passage he chose for you. | معلمك يطلب منك باسمك أن تستمع إلى مقطع اختاره لك.
+4458 | Your team won, and some members feel they didn't get their fair share of credit. | فاز فريقك، وبعض الأعضاء يشعرون أنهم لم ينالوا حقهم من التقدير.
+4507 | You're travelling during Ramadan and unsure whether to keep fasting. | تسافر في رمضان ولست متأكدًا هل تستمر في الصيام.
+5864 | Someone you admire dies, and leaves behind a large debt and a big family. | يموت شخص تعجب به، ويترك دينًا كبيرًا وعائلة كبيرة.
+6214 | Visitors arrive from far away, gentle and soft-hearted, and everyone takes to them. | يصل زوار من بعيد، لطفاء رقيقو القلوب، فيحبهم الجميع.
+3162 | You lost someone very close to you, and you're trying to be patient. | فقدت شخصًا قريبًا جدًا منك، وتحاول أن تصبر.
+3360 | Your daughters are growing fast, and so are the bills. | بناتك يكبرن بسرعة، وكذلك الفواتير.
+3592 | The news is all chaos, and you're trying to keep up your prayers. | الأخبار كلها فوضى، وأنت تحاول أن تحافظ على صلواتك.
+3710 | At your grandfather's birthday, everyone remembers the good he's done for decades. | في عيد ميلاد جدك، يتذكر الجميع الخير الذي فعله لعقود.
+3715 | A poor man in ragged clothes stands at the mosque door, and people walk past him. | رجل فقير بثياب رثة يقف عند باب المسجد، والناس يمرون به.
+4188 | You give a little to a good cause and wonder if it makes any difference. | تتبرع بقليل لقضية خيرية وتتساءل هل يحدث ذلك أي فرق.
+5020 | Everyone is glued to the latest crisis on their phones, and the mosque is half empty. | الجميع مشدودون إلى آخر أزمة على هواتفهم، والمسجد نصف فارغ.
+5346 | You smile at the cashier, hold the door, and wonder if any of it counts. | تبتسم للصرّاف، وتمسك الباب، وتتساءل هل يُحسب شيء من ذلك.
+5372 | You haven't called your aunt in months. | لم تتصل بخالتك منذ شهور.
+6469 | You see a broken bottle on the pavement and almost walk past it. | ترى زجاجة مكسورة على الرصيف وتكاد تتجاوزها.
+8900 | You did a good deed quietly, and people found out and praised you. | فعلت خيرًا في السر، فعرف الناس ومدحوك.
+10416 | You realise you only know a few of the names of Allah. | تدرك أنك لا تعرف إلا القليل من أسماء الله.
+3133 | A mother shares her last date with her two hungry children. | أم تقسم آخر تمرة لديها بين طفليها الجائعين.
+3267 | You're deciding where this month's money should go first. | تقرر أين يذهب مال هذا الشهر أولًا.
+3365 | The adhan has just finished, and you think "I'll pray in a bit". | انتهى الأذان للتو، وتقول في نفسك: "سأصلي بعد قليل".
+3446 | A friend who just became Muslim worries about everything he did before. | صديق أسلم حديثًا يقلق من كل ما فعله قبل ذلك.
+3520 | It's the last day of Ramadan, and you're making a list of good habits to keep. | إنه آخر يوم من رمضان، وتكتب قائمة بالعادات الحسنة التي تريد الحفاظ عليها.
+3558 | You lend your neighbour your car for a few days. | تعير جارك سيارتك بضعة أيام.
+3574 | You're walking to the mosque on a cold, dark morning. | تمشي إلى المسجد في صباح بارد مظلم.
+3607 | You work hard for your boss and still find time for your prayers. | تعمل بجد لمديرك وتجد رغم ذلك وقتًا لصلواتك.
+3621 | You see someone you know across the street, and wonder who will say salam first. | ترى شخصًا تعرفه في الجهة الأخرى من الشارع، وتتساءل من سيبدأ بالسلام.
+3885 | A friend asks to borrow something you really like. | صديقك يطلب أن يستعير شيئًا تحبه كثيرًا.
+6256 | You visit a sick friend early in the morning before work. | تزور صديقًا مريضًا في الصباح الباكر قبل العمل.
+8876 | At a funeral, people share what they remember about the person who died. | في جنازة يتذكر الناس ما يعرفونه عن الميت.
+3575 | You have five free minutes and wonder what the best use of them would be. | لديك خمس دقائق فارغة، وتتساءل ما أفضل ما تقضيها فيه.
+3719 | A friend always seems to have a quiet word of dhikr on his lips. | صديقك يبدو دائمًا وعلى لسانه ذكر خافت.
+3910 | You've just spent an evening with friends talking about everything except what matters. | قضيت للتو سهرة مع أصدقائك تحدثتم فيها عن كل شيء إلا ما يهم.
+4716 | You're stuck in a long queue with nothing to do. | أنت عالق في طابور طويل بلا شيء تفعله.
+4809 | You feel your heart getting heavy and distracted lately. | تشعر أن قلبك أصبح ثقيلًا ومشتتًا في الآونة الأخيرة.
+4817 | You slipped again in the same old way, and you feel ashamed to ask forgiveness again. | زللت مرة أخرى بالطريقة نفسها، وتستحيي أن تطلب المغفرة من جديد.
+4927 | You leave something you loved behind, and you miss it more than you expected. | تترك شيئًا كنت تحبه، وتفتقده أكثر مما توقعت.
+5402 | You want a few simple words to say while you walk. | تريد كلمات قليلة بسيطة تقولها وأنت تمشي.
+5454 | You feel you'll never stop making mistakes. | تشعر أنك لن تتوقف أبدًا عن الخطأ.
+5516 | You're on the bus home and have a few quiet minutes. | أنت في الحافلة إلى البيت ولديك دقائق هادئة.
+5517 | You're waiting for the kettle to boil. | تنتظر أن يغلي الماء.
+5846 | You leave a beautiful gathering full of faith, and by dinner it has faded. | تخرج من مجلس جميل مليء بالإيمان، وما إن يحين العشاء حتى يكون قد خبا.
+6218 | You hear someone recite the Quran so beautifully that you stop to listen. | تسمع أحدهم يتلو القرآن بجمال شديد، فتتوقف لتستمع.
+8272 | A friend invites you to a weekly gathering of remembrance. | صديقك يدعوك إلى مجلس ذكر أسبوعي.
+65086 | The adhan starts while you're mid-conversation. | يبدأ الأذان وأنت في منتصف حديث.
+65905 | You're starting your day and want one thing to say that carries it. | تبدأ يومك وتريد شيئًا واحدًا تقوله يحمله كله.
+66541 | Your tongue is tired from a day of talk, and you want to give it something better. | لسانك متعب من يوم كامل من الكلام، وتريد أن تشغله بما هو أفضل.
+3055 | You're shy to speak up about something, and you wonder if shyness is a weakness. | تستحيي أن تتكلم عن أمر ما، وتتساءل هل الحياء ضعف.
+3126 | One brother works all day, the other spends his time learning. | أخ يعمل طوال اليوم، والآخر يقضي وقته في التعلم.
+3135 | Your neighbour is a widow raising children on her own. | جارتك أرملة تربي أطفالها وحدها.
+3361 | Two families at your mosque haven't spoken for years. | عائلتان في مسجدك لم تتكلما منذ سنين.
+3701 | You stub your toe, and the pain makes you wonder if even this counts. | تصطدم إصبع قدمك بشيء، والألم يجعلك تتساءل هل يُحسب حتى هذا.
+3718 | Your parents are getting old, and you live far away. | والداك يكبران في السن، وأنت تسكن بعيدًا.
+3775 | Your father spent his life for you, and you wonder how you could ever pay him back. | أفنى والدك حياته من أجلك، وتتساءل كيف يمكن أن ترد له الجميل.
+4721 | You watch birds leave their nest at dawn with nothing, and come back full. | تراقب الطيور تغادر أعشاشها عند الفجر فارغة، وتعود ممتلئة.
+5496 | You have a worry you haven't told anyone. | لديك همّ لم تخبر به أحدًا.
+5518 | A question about your faith makes you want to learn more. | سؤال عن دينك يجعلك تريد أن تتعلم المزيد.
+6820 | You hear something beneficial and want to pass it on exactly as you heard it. | تسمع شيئًا نافعًا وتريد أن تنقله كما سمعته تمامًا.
+8314 | You thought of doing something good today but never got round to it. | فكرت في فعل خير اليوم لكنك لم تتمكن منه.
+8873 | A family in your street has lost a child. | عائلة في شارعك فقدت طفلًا.
+58128 | You have two jobs and a family, and you're trying to give everyone their fair time. | لديك عملان وعائلة، وتحاول أن تعطي كل أحد وقته بعدل.
+65055 | You recite quietly in your room where nobody can hear. | تتلو بهدوء في غرفتك حيث لا يسمعك أحد.
+66538 | Bills are due, and you lie awake worrying about provision. | الفواتير مستحقة، وتبقى مستيقظًا قلقًا على الرزق.
+3007 | Your teacher asks the class why they are sitting together today. | معلمك يسأل الصف: لماذا تجلسون معًا اليوم؟
+3260 | You're ready to leave home for a big opportunity, and your parents want you to stay. | أنت مستعد لترك البيت من أجل فرصة كبيرة، ووالداك يريدانك أن تبقى.
+3493 | You run into your late father's old friend at the market. | تصادف صديقًا قديمًا لوالدك الراحل في السوق.
+3863 | You keep helping your relatives, and they keep being unkind back. | تظل تحسن إلى أقاربك، ويظلون يسيئون إليك.
+3916 | You have some money left at the end of the month and wonder what to do with it. | بقي معك بعض المال في آخر الشهر، وتتساءل ماذا تفعل به.
+4182 | You wonder who in your life most deserves your best behaviour. | تتساءل من في حياتك أحق الناس بحسن صحبتك.
+4233 | Rain falls on the whole valley, but only some of the ground turns green. | ينزل المطر على الوادي كله، لكن بعض الأرض فقط تخضرّ.
+10417 | You're stuck in a hard situation and remember a good deed you did purely for Allah. | أنت عالق في موقف صعب، وتتذكر عملًا صالحًا فعلته خالصًا لله.
+58131 | You want to know how much effort you should put into your own worship. | تريد أن تعرف كم من الجهد ينبغي أن تبذل في عبادتك.
+65006 | You feel you've done everything wrong, and wonder if there's any way back. | تشعر أنك فعلت كل خطأ، وتتساءل هل من طريق للعودة.
+65049 | Your map app shows one straight road with many side turns. | تطبيق الخرائط يريك طريقًا مستقيمًا تتفرع منه طرق كثيرة.
+65053 | You're thinking about what would be the best thing to come home with tonight. | تفكر في أفضل شيء يمكن أن تعود به إلى البيت الليلة.
+65107 | You did a good deed, half for Allah and half to look good. | فعلت خيرًا، نصفه لله ونصفه لتبدو حسنًا.
+65735 | You arrive at the mosque early and the first row is still empty. | تصل إلى المسجد مبكرًا، والصف الأول ما زال فارغًا.
+5658 | You haven't opened your Quran for a week, and the verses you knew are slipping away. | لم تفتح مصحفك منذ أسبوع، والآيات التي حفظتها بدأت تتفلت.
+8402 | You wonder if you can remember Allah while cooking, walking or lying in bed. | تتساءل هل تستطيع أن تذكر الله وأنت تطبخ أو تمشي أو مستلقٍ في فراشك.
+10852 | Your Quran circle starts arguing over a verse, and the mood turns tense. | حلقة القرآن تبدأ في الجدال حول آية، ويتوتر الجو.
+10854 | An online thread about a verse has turned into a shouting match. | نقاش على الإنترنت حول آية تحوّل إلى صراخ.
+3772 | You notice yourself wishing you had a friend's knowledge or generosity. | تجد نفسك تتمنى لو كان لك علم صديقك أو كرمه.
+5383 | You open the Quran tonight after a long, tiring day. | تفتح المصحف الليلة بعد يوم طويل متعب.
+5907 | Months after finishing memorising a surah, you notice it slipping. | بعد شهور من حفظ سورة، تلاحظ أنها بدأت تتفلت.
+5913 | Your little cousin asks you to teach her a surah. | ابنة عمك الصغيرة تطلب منك أن تعلمها سورة.
+6212 | You hear a beautiful voice reciting through the window at night. | تسمع صوتًا جميلًا يتلو عبر النافذة ليلًا.
+6258 | You notice that a friend who reads the Quran daily seems sweeter in his manners. | تلاحظ أن صديقًا يقرأ القرآن كل يوم يبدو أطيب أخلاقًا.
+6276 | You're reading the Quran in a flat, hurried voice. | تقرأ القرآن بصوت رتيب مستعجل.
+6828 | You wonder what will speak up for you on the hardest day. | تتساءل ما الذي سيشفع لك في أصعب يوم.
+10113 | You stumble over every other word as you try to read the Quran. | تتعثر في كل كلمة تقريبًا وأنت تحاول قراءة القرآن.
+10119 | Two friends read the same book; one is lifted by it, the other ignores it. | صديقان يقرآن الكتاب نفسه؛ أحدهما يرتفع به، والآخر يتجاهله.
+10850 | You can't remember a verse you once knew by heart. | لا تستطيع تذكر آية كنت تحفظها عن ظهر قلب.
+5213 | In a group, the one who knows the most Quran is chosen to lead. | في مجموعة، يُختار من يحفظ أكثر القرآن ليتقدمهم.
+5775 | You learn that two short passages are a special gift for you. | تعرف أن مقطعين قصيرين هدية خاصة لك.
+6178 | You're reciting at night and feel an unusual calm in the room. | تتلو في الليل وتشعر بسكينة غير عادية في الغرفة.
+6208 | Your house feels noisy and restless, and you wonder what's missing. | بيتك يبدو صاخبًا قلقًا، وتتساءل ما الذي ينقصه.
+6265 | You want to memorise something short that will protect you. | تريد أن تحفظ شيئًا قصيرًا يحميك.
+6274 | It's late at night, and you want a few verses before you sleep. | الوقت متأخر من الليل، وتريد آيات قليلة قبل أن تنام.
+10112 | You want to know which surah you should treasure most. | تريد أن تعرف أي سورة ينبغي أن تعتز بها أكثر.
+10114 | You're afraid at night and look for words of protection. | تخاف في الليل وتبحث عن كلمات تحتمي بها.
+10851 | You're deciding whether to spend tonight with your phone or your mushaf. | تقرر هل تقضي الليلة مع هاتفك أم مع مصحفك.
+65059 | Someone asks you which verse of the Quran is the greatest. | يسألك أحدهم: ما أعظم آية في القرآن؟
+65060 | You're lying in bed and want a short way to seek protection before sleep. | أنت في فراشك وتريد طريقة قصيرة تستعيذ بها قبل النوم.
+65099 | You're about to start your prayer and wonder if Allah is really listening. | أنت على وشك أن تبدأ صلاتك، وتتساءل هل يسمعك الله حقًا.
+65261 | You have only a minute and wish you could read a big part of the Quran. | لديك دقيقة واحدة فقط، وتتمنى لو تقرأ جزءًا كبيرًا من القرآن.
+65448 | You feel uneasy at night and look for something to recite. | تشعر بالقلق في الليل وتبحث عن شيء تتلوه.
+3377 | You're the youngest in the meeting, and the elders ask your opinion. | أنت أصغر الحاضرين في الاجتماع، والكبار يسألونك عن رأيك.
+10834 | You hear the same verse recited slightly differently by two reciters. | تسمع الآية نفسها تُتلى بطريقة مختلفة قليلًا عند قارئين.
+10836 | Your grandmother wants to read the Quran but never learned to read. | جدتك تريد قراءة القرآن لكنها لم تتعلم القراءة.
+10847 | You're practising your recitation, trying to make it more beautiful. | تتدرب على تلاوتك وتحاول أن تجعلها أجمل.
+10913 | You open your mushaf at the very first page. | تفتح مصحفك على الصفحة الأولى.
+64642 | Your friends are practising archery at the weekend. | أصدقاؤك يتدربون على الرماية في عطلة الأسبوع.
+65046 | A friend tells you a story he heard from an old book, and you're not sure if it's true. | صديقك يحكي لك قصة سمعها من كتاب قديم، ولست متأكدًا من صحتها.
+65245 | You listen to an old recording of a reciter who draws out every word. | تستمع إلى تسجيل قديم لقارئ يمد كل كلمة.
+65247 | You wonder how the Quran was first recited, word by word. | تتساءل كيف كان القرآن يُتلى أول مرة، كلمة كلمة.
+65787 | You read a verse that gives you hope after a hard year. | تقرأ آية تمنحك الأمل بعد عام صعب.
+3633 | Someone claims to belong to a famous family that isn't his. | أحدهم يدّعي الانتساب إلى عائلة مشهورة ليست عائلته.
+3686 | You learned one verse today and wonder if it's worth sharing. | تعلمت آية واحدة اليوم، وتتساءل هل تستحق أن تشاركها.
+6982 | A message lands in your inbox claiming to be a hadith, and you're about to forward it. | تصلك رسالة تدّعي أنها حديث، وأنت على وشك إعادة إرسالها.
+65005 | Someone on the sofa says he only needs the Quran and nothing else. | أحدهم على الأريكة يقول إنه يكفيه القرآن ولا شيء غيره.
+65043 | A speaker quotes something you've never heard, with total confidence. | خطيب يقتبس شيئًا لم تسمع به قط، بثقة تامة.
+65057 | At the end of a long course, your teacher gives you his last advice. | في نهاية دورة طويلة، يعطيك معلمك وصيته الأخيرة.
+65076 | A viral video shares "facts" about religion that no one has ever heard before. | فيديو منتشر يقدّم "حقائق" عن الدين لم يسمع بها أحد من قبل.
+65077 | You're taking careful notes in a lecture so you don't forget a word. | تدوّن ملاحظات دقيقة في محاضرة حتى لا تنسى كلمة.
+10849 | You're unsure whether to write down everything you hear at a lesson. | لست متأكدًا هل تكتب كل ما تسمعه في الدرس.
