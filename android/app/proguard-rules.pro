@@ -19,3 +19,16 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# R8 (2026-12-12): shrink and optimise, never rename. Crash traces (ExitsPlugin, Sentry) stay readable without a
+# mapping file, and nothing a library or the bridge finds by name can break. The app's own classes and Capacitor's
+# bridge are kept whole (plugins are found by class name and their methods by annotation).
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions
+-keep class com.brandyco.ayahstudio.** { *; }
+-keep class com.getcapacitor.** { *; }
+-keep class com.capacitorjs.** { *; }
+-keep class ee.forgr.** { *; }
+-keep class org.apache.cordova.** { *; }
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-ignorewarnings # a library naming an optional class it can do without never fails the build
