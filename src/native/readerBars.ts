@@ -181,7 +181,14 @@ let cx: CanvasRenderingContext2D | null = null;
 
 /** The height each bottom bar takes on screen now (0 when away), so screens with a dock keep it above them. */
 const shownH = new Map<string, number>();
-function room(sid: string, h: number) {
+// How far up from the window's bottom the phone's bottom bars reach (CSS --nb-bottom): page cards that sit at the bottom
+// stand above them (QA run 142: the player bar covered "You finished Al-Faatiha").
+const upFromBottom = new Map<string, number>();
+function room(sid: string, h: number, up = 0) {
+  if ((upFromBottom.get(sid) ?? 0) !== up) {
+    upFromBottom.set(sid, up);
+    document.documentElement.style.setProperty('--nb-bottom', `${Math.round(Math.max(0, ...upFromBottom.values()))}px`);
+  }
   if ((shownH.get(sid) ?? 0) === h) return;
   shownH.set(sid, h);
   dispatchEvent(new Event('bar-room'));
@@ -308,7 +315,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
           at = where(true).y;
           if (glide) await step(my, slide(at));
         }
-        room(o.sid, h);
+        room(o.sid, h, o.side === 'bottom' ? innerHeight - at : 0);
       } else if (on) {
         goIn();
         // Out of sight, still laid out: the next tap only slides it back.

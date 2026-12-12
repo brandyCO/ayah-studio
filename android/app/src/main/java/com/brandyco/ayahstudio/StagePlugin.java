@@ -355,8 +355,9 @@ public class StagePlugin extends Plugin {
                     if (c == b || c.getVisibility() != View.VISIBLE || c.getAlpha() <= 0.01f) continue;
                     float cz = c.getZ();
                     if (!(cz > bz || (cz == bz && i > bi))) continue;
-                    float ct = c.getY(), cb = ct + c.getHeight();
-                    if (cb <= top || ct >= bot || c.getWidth() <= 0) continue;
+                    float ct = c.getY(), cb = ct + c.getHeight(), cl = c.getX(), cr = cl + c.getWidth();
+                    // off to the side (a sheet's dim before it slides in, a note waiting at x = 2 widths) covers nothing
+                    if (cb <= top || ct >= bot || c.getWidth() <= 0 || cr <= b.getX() || cl >= b.getX() + b.getWidth()) continue;
                     over.put(c.getClass().getSimpleName() + "@z" + cz + ":" + Math.round(ct) + "-" + Math.round(cb));
                 }
             }

@@ -499,7 +499,7 @@ public class NativeUiPlugin extends Plugin {
                 dpr = d; rtl = r;
                 Surf s = surfs.get(sid);
                 int keepY = -1;
-                if (s == null) { s = new Surf(sid); s.root = new FrameLayout(getContext()); surfs.put(sid, s); }
+                if (s == null) { s = new Surf(sid); s.root = new ClearRoot(getContext()); surfs.put(sid, s); }
                 else if (s.sv != null) keepY = s.sv.getScrollY();
                 boolean scrolls = o.optBoolean("scroll", false);
                 s.doc = o.optBoolean("doc", true); /* false: it scrolls a box of its own, not the page */
@@ -758,5 +758,15 @@ public class NativeUiPlugin extends Plugin {
             told.remove(sid); widths.remove(sid);
             call.resolve();
         });
+    }
+
+    /** A surface's root: once faded out (a sheet closing, a note going) it never takes a tap, as on the iPhone, where a
+     *  view under 0.01 alpha is passed by. One left behind clear took every tap (QA run 142: no tab answered). */
+    static final class ClearRoot extends FrameLayout {
+        ClearRoot(android.content.Context c) { super(c); }
+        @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+            if (getAlpha() < 0.02f) return false;
+            return super.dispatchTouchEvent(e);
+        }
     }
 }

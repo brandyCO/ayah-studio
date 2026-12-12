@@ -1828,7 +1828,7 @@ body > .tb-behind { content-visibility: hidden; }
 .page-light-me { display: inline-flex; margin-inline-start: -6px; border-radius: 50%; overflow: hidden; }
 .page-light-pill.met { color: var(--rw-ink, #fff); background: linear-gradient(135deg, var(--rw-n1, var(--accent)), var(--rw-n3, var(--accent))); }
 @keyframes pl-pill { 0% { opacity: 0; transform: translateY(8px) scale(.9); } 15%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
-.done-card { position: fixed; z-index: 25; inset-inline: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 440px;
+.done-card { position: fixed; z-index: 25; inset-inline: 12px; bottom: max(calc(14px + env(safe-area-inset-bottom)), calc(var(--nb-bottom, 0px) + 10px)); margin: 0 auto; max-width: 440px;
   padding: 22px 18px 16px; border-radius: 22px; text-align: center; overflow: hidden;
   background: var(--card); color: var(--text); box-shadow: var(--shadow), 0 0 40px color-mix(in srgb, var(--rw-n1, var(--accent)) 25%, transparent);
   transform: translateY(calc(100% + 40px)); transition: transform var(--dur-3) var(--ease-spring); }

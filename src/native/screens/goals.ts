@@ -77,16 +77,24 @@ let goalTab: 'day' | 'week' | 'ch' = (() => { try { const v = localStorage.getIt
 export function mount(root: HTMLElement): () => void {
   // Any change of data clears the cards kept; a tab switch (or the hifz card opening) repaints from them at once.
   const fresh = () => { parts.clear(); making.clear(); partGen++; };
-  const EV = ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed'];
+  const EV = ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed'];
   for (const e of EV) addEventListener(e, fresh);
+  // Events that touch a few cards drop only those (QA run 142: every Ranks poll and the 30 s tick made all the cards again,
+  // the hadith and the ayah of the day too, 30-60 s of work at 6x on the emulator).
+  const drop = (re: RegExp) => { for (const k of [...parts.keys()]) if (re.test(k)) parts.delete(k); };
+  const SOME: [string, RegExp][] = [['notifs-changed', /^top$/], ['rank-cache', /^(rival|goals:ch|top)$/], ['weekgift-changed', /^gifts$/],
+    ['prayer-changed', /^(hero|pray|lanterns)$/], ['my-look', /^(hero|next|top)$/], ['pacts-changed', /^(lanterns|goals:)/]];
+  const some = SOME.map(([e, re]) => [e, () => drop(re)] as const);
+  for (const [e, f] of some) addEventListener(e, f);
   switchOnly = () => scr.paint();
   waitingFor.set(SID, () => [...making.keys()]);
   const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed']);
-  const tick = window.setInterval(() => { fresh(); scr.paint(); }, 30_000);
+  // The clock moves the sky, the reset countdowns, the prayer line and the lantern whose time it is; nothing else.
+  const tick = window.setInterval(() => { drop(/^(hero|goals:|pray|lanterns)/); scr.paint(); }, 30_000);
   // Today's hifz folds back when Goals is left (another tab or page)
   const fold = () => { if (hifzOpen) { hifzOpen = false; parts.delete('hifz'); scr.paint(); } };
   addEventListener('hashchange', fold); addEventListener('screen-hidden', fold);
-  return () => { for (const e of EV) removeEventListener(e, fresh); parts.clear(); making.clear(); partGen++; clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
+  return () => { for (const e of EV) removeEventListener(e, fresh); for (const [e, f] of some) removeEventListener(e, f); parts.clear(); making.clear(); partGen++; clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
 }
 
 // Each card of the screen is kept, with its taps, until the data changes (Marwan 2026-12-07: "Today / This week /
