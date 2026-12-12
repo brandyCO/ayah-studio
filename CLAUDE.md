@@ -1387,7 +1387,7 @@ tafsir only from published, credited editions; UI strings only are translated by
       written by the build session from `scripts/i18n/GUIDE.md` (rules: placeholders, Allah stays Allah, each language's
       own Islamic terms, Light = the language's word for light, league names as each language knows the events); a native
       speaker should read each before a big launch in that country.
-      **Adding English strings**: run `node scripts/i18n-source.mjs`, then translate the new keys for every language
+      **Adding English strings** (2026-12-12): a string the first page shows (code reached from `src/main.ts` without `import()`) goes in `src/i18n/en.ts`, every other one in `src/i18n/enLate.ts` (a module outside the first load that shows strings imports `i18n/late`; `node scripts/check-core-keys.mjs` checks). Then run `node scripts/i18n-source.mjs`, then translate the new keys for every language
       (`node scripts/check-i18n.mjs --strict` lists what is missing; `scripts/i18n/parts/` + `scripts/i18n-merge.mjs {id}`
       for a big batch). Until then the app shows English for them; the PR check (`check-i18n.mjs`, in checks.yml) fails
       only on a broken translation (placeholders, plurals). Smoke test: English, Arabic, Urdu, Russian, Chinese, French
