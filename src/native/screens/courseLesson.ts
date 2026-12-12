@@ -17,12 +17,12 @@ import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './cou
 import { toast } from '../../ui/dom';
 import { earnTarget, untilNext } from '../../ui/learnLamps';
 import { sfx } from '../../ui/sfx';
-import { drawn, img, svgArt } from './base';
+import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, figureSvg, parse } from '../../ui/figure';
 import {
   BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, row, safe, showTree,
-  look, tx, type Look, type Tree, type N,
+  look, tx, type Look, type Tree, type N, SID,
 } from '../courseUi';
 
 /** Mounts the lesson on the phone; returns its stop. */
@@ -30,6 +30,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   const me = {};
   const th = () => look();
   const hadith = !['understand', 'arabic'].includes(c);
+  let heroDone = false;
   let run: LessonRun | null = null, stopped = false, empty = false, timer = 0, meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
   const back = () => { location.hash = '#/learn'; };
   const paint = async (slide?: 1) => {
@@ -39,6 +40,8 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
     if (!tree) { goneTree(me); return; }
+    // the lesson's last card (its full bar) flies into the XP tile once, as the reward screen is laid
+    if (run?.end && run.endPage !== 1 && !heroDone) { heroDone = true; void ui().hero?.({ from: { sid: SID, id: 'lhead' }, to: { sid: SID, id: 'lreward' } }).catch(() => {}); }
     noteLamps(await showTree(tree, taps, { slide, by: me }));
   };
   void paint();
@@ -108,7 +111,7 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     tx(e.title, 30, !e.pass ? RED_E : e.legend ? VIOLET_E : GOLD_E, { wt: 900, ta: 'c' }),
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
-      tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
+      { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
   const page2 = colN({ p: [sf.t + 80, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
@@ -128,7 +131,8 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
 // ---------- the tree ----------
 
 function loadingTree(th: Look): Tree {
-  return { body: colN({ p: [safe().t + 200, 16, 0, 16], al: 'c' }, tx('…', 28, th.muted)), bg: th.bg };
+  // the header's place, so the path coin's move (Ui.hero) lands where the lesson's bar will be
+  return { top: row({ id: 'lhead', p: [safe().t + 12, 16, 8, 16], h: safe().t + 52 }), body: colN({ p: [safe().t + 200, 16, 0, 16], al: 'c' }, tx('…', 28, th.muted)), bg: th.bg };
 }
 function emptyTree(taps: Taps, th: Look, back: () => void): Tree {
   return { body: colN({ p: [safe().t + 160, 24, 40, 24], gap: 20, al: 'x' }, tx(ct('c.offline'), 17, th.text, { ta: 'c' }), btn(ct('c.continue'), taps.on(back), GREEN, GREEN_E)), bg: th.bg };
@@ -142,7 +146,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const sf = safe();
   const [onK, offK, bigOn, bigOff] = await lampPics();
   const n = lamps().n;
-  const bar = row({ p: [sf.t + 12, 16, 8, 16], gap: 12 },
+  const bar = row({ id: 'lhead', p: [sf.t + 12, 16, 8, 16], gap: 12 },
     row({ w: 32, h: 32, jc: 'c', tap: taps.on(() => r.askQuit()), label: ct('c.quit') }, tx('✕', 22, th.muted)),
     // 3 right in a row: the bar turns gold and glows; a cheered combo makes it pulse
     row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.hot ? [14, 0, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },

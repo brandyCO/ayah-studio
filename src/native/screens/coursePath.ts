@@ -36,6 +36,7 @@ import { myFigureCode } from '../../ui/actor';
 import { normalize } from '../../ui/figure';
 
 export const SID = 'course-path';
+let heroCoin = false;
 const GREEN = ['#ff58cc02', '#ff58a700'], WHITE = '#ffffffff';
 const STAR = G.star;
 // Duolingo's look: one flat colour behind the path (course.css .screen.lp.cp), no sky, hills or bands
@@ -110,6 +111,8 @@ export function mount(root: HTMLElement): () => void {
         ask = { sub: ct('c.legendSub', { n: 30 }), go: { t: 'go', u: a.u, n: 'legend' }, title: ct('c.legend'), label: ct('c.legendGo'), alt: { label: ct('c.again'), go: { t: 'go', u: a.u, n: UNIT_ROUNDS } } };
         scr.paint(); return;
       }
+      // the coin to do now springs into the lesson's header (kit shared-element move)
+      if (heroCoin) { heroCoin = false; void ui().hero?.({ from: { sid: SID, id: 'herocoin' }, to: { sid: 'course', id: 'lhead' } }).catch(() => {}); }
       goLesson(c, a.u, a.n);
     };
     if (!ask && !tip) { const pa = placeAsk(c, map) ?? levelAsk(c, map); if (pa) ask = pa; }
@@ -348,7 +351,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     const nb = cssBox(`button:${cls}`, wrapC), w = 68, h = 68;
     const ic = cssText(`button:${cls}`, wrapC).c ?? WHITE;
     const glyph = await svgArt(`g:${s.k}:${s.state}:${ic}`, s.glyph, 34, 34, ic);
-    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [8, VIOLET[1]] : nb.edge ? [8, nb.edge[1]] : undefined, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label },
+    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [8, VIOLET[1]] : nb.edge ? [8, nb.edge[1]] : undefined, jc: 'c', al: 'c', id: s.state === 'current' ? 'herocoin' : undefined, tap: tp.on(() => { heroCoin = s.state === 'current'; act(s.act); }), label: s.label },
       img(glyph, 34));
     // The ring round the coin to do now fills a quarter a round (web .cp-ring: a track in the hue at 22 %, the rounds done).
     const ring = s.state === 'current' && s.k === 'coin';
