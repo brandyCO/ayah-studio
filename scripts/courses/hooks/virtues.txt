@@ -52,14 +52,14 @@
 8272 | A friend invites you to a weekly gathering of remembrance. | صديقك يدعوك إلى مجلس ذكر أسبوعي.
 65086 | The adhan starts while you're mid-conversation. | يبدأ الأذان وأنت في منتصف حديث.
 65905 | You're starting your day and want one thing to say that carries it. | تبدأ يومك وتريد شيئًا واحدًا تقوله يحمله كله.
-66541 | Your tongue is tired from a day of talk, and you want to give it something better. | لسانك متعب من يوم كامل من الكلام، وتريد أن تشغله بما هو أفضل.
+66541 | Your tongue is tired from a day of talking, and you want something better for it. | لسانك متعب من كلام اليوم، وتريد أن تشغله بما هو أفضل.
 3055 | You're shy to speak up about something, and you wonder if shyness is a weakness. | تستحيي أن تتكلم عن أمر ما، وتتساءل هل الحياء ضعف.
 3126 | One brother works all day, the other spends his time learning. | أخ يعمل طوال اليوم، والآخر يقضي وقته في التعلم.
 3135 | Your neighbour is a widow raising children on her own. | جارتك أرملة تربي أطفالها وحدها.
 3361 | Two families at your mosque haven't spoken for years. | عائلتان في مسجدك لم تتكلما منذ سنين.
 3701 | You stub your toe, and the pain makes you wonder if even this counts. | تصطدم إصبع قدمك بشيء، والألم يجعلك تتساءل هل يُحسب حتى هذا.
 3718 | Your parents are getting old, and you live far away. | والداك يكبران في السن، وأنت تسكن بعيدًا.
-3775 | Your father spent his life for you, and you wonder how you could ever pay him back. | أفنى والدك حياته من أجلك، وتتساءل كيف يمكن أن ترد له الجميل.
+3775 | Your father gave his life for you, and you wonder how to ever repay him. | أفنى والدك حياته من أجلك، وتتساءل كيف ترد له الجميل.
 4721 | You watch birds leave their nest at dawn with nothing, and come back full. | تراقب الطيور تغادر أعشاشها عند الفجر فارغة، وتعود ممتلئة.
 5496 | You have a worry you haven't told anyone. | لديك همّ لم تخبر به أحدًا.
 5518 | A question about your faith makes you want to learn more. | سؤال عن دينك يجعلك تريد أن تتعلم المزيد.
@@ -73,7 +73,7 @@
 3260 | You're ready to leave home for a big opportunity, and your parents want you to stay. | أنت مستعد لترك البيت من أجل فرصة كبيرة، ووالداك يريدانك أن تبقى.
 3493 | You run into your late father's old friend at the market. | تصادف صديقًا قديمًا لوالدك الراحل في السوق.
 3863 | You keep helping your relatives, and they keep being unkind back. | تظل تحسن إلى أقاربك، ويظلون يسيئون إليك.
-3916 | You have some money left at the end of the month and wonder what to do with it. | بقي معك بعض المال في آخر الشهر، وتتساءل ماذا تفعل به.
+3916 | You have some money left at the end of the month and wonder what to do. | بقي معك بعض المال آخر الشهر، وتتساءل ماذا تفعل به.
 4182 | You wonder who in your life most deserves your best behaviour. | تتساءل من في حياتك أحق الناس بحسن صحبتك.
 4233 | Rain falls on the whole valley, but only some of the ground turns green. | ينزل المطر على الوادي كله، لكن بعض الأرض فقط تخضرّ.
 10417 | You're stuck in a hard situation and remember a good deed you did purely for Allah. | أنت عالق في موقف صعب، وتتذكر عملًا صالحًا فعلته خالصًا لله.
@@ -118,13 +118,13 @@
 10847 | You're practising your recitation, trying to make it more beautiful. | تتدرب على تلاوتك وتحاول أن تجعلها أجمل.
 10913 | You open your mushaf at the very first page. | تفتح مصحفك على الصفحة الأولى.
 64642 | Your friends are practising archery at the weekend. | أصدقاؤك يتدربون على الرماية في عطلة الأسبوع.
-65046 | A friend tells you a story he heard from an old book, and you're not sure if it's true. | صديقك يحكي لك قصة سمعها من كتاب قديم، ولست متأكدًا من صحتها.
+65046 | A friend tells you a story from an old book, and you're not sure it's true. | صديقك يحكي لك قصة من كتاب قديم، ولست متأكدًا من صحتها.
 65245 | You listen to an old recording of a reciter who draws out every word. | تستمع إلى تسجيل قديم لقارئ يمد كل كلمة.
 65247 | You wonder how the Quran was first recited, word by word. | تتساءل كيف كان القرآن يُتلى أول مرة، كلمة كلمة.
 65787 | You read a verse that gives you hope after a hard year. | تقرأ آية تمنحك الأمل بعد عام صعب.
 3633 | Someone claims to belong to a famous family that isn't his. | أحدهم يدّعي الانتساب إلى عائلة مشهورة ليست عائلته.
 3686 | You learned one verse today and wonder if it's worth sharing. | تعلمت آية واحدة اليوم، وتتساءل هل تستحق أن تشاركها.
-6982 | A message lands in your inbox claiming to be a hadith, and you're about to forward it. | تصلك رسالة تدّعي أنها حديث، وأنت على وشك إعادة إرسالها.
+6982 | A message says it's a hadith, and you're about to forward it. | تصلك رسالة تقول إنها حديث، وأنت على وشك إعادة إرسالها.
 65005 | Someone on the sofa says he only needs the Quran and nothing else. | أحدهم على الأريكة يقول إنه يكفيه القرآن ولا شيء غيره.
 65043 | A speaker quotes something you've never heard, with total confidence. | خطيب يقتبس شيئًا لم تسمع به قط، بثقة تامة.
 65057 | At the end of a long course, your teacher gives you his last advice. | في نهاية دورة طويلة، يعطيك معلمك وصيته الأخيرة.

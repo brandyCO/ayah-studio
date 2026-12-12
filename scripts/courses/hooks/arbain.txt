@@ -1,20 +1,20 @@
-66511 | You're about to share a good deed online, and you catch yourself wondering how many likes it will get. | أنت على وشك أن تنشر عملًا صالحًا، وتجد نفسك تتساءل: كم إعجابًا سيحصد؟
-66520 | Your friend gets the very thing you were hoping for, and a small knot tightens in your chest. | صديقك نال الشيء نفسه الذي كنت تتمناه، فتشعر بعقدة صغيرة في صدرك.
-5437 | The group chat is making fun of someone who isn't there, and your thumb hovers over the keyboard. | المجموعة تسخر من شخص غائب، وإصبعك معلّق فوق لوحة المفاتيح.
+66511 | You're about to post a good deed and wonder how many likes it will get. | توشك أن تنشر عملًا صالحًا وتتساءل: كم إعجابًا سيحصد؟
+66520 | Your friend gets the very thing you wanted, and your chest feels tight. | صديقك نال ما كنت تتمناه، فتشعر بضيق في صدرك.
+5437 | The group chat is mocking someone who isn't there, and you're about to type. | المجموعة تسخر من شخص غائب، وأنت توشك أن تكتب.
 4709 | Your brother took your charger again, and the words are already rising in your throat. | أخوك أخذ شاحنك مرة أخرى، والكلمات تصعد إلى حلقك.
 4302 | You snapped at your mother this morning, and now the whole day feels heavy. | رفعتَ صوتك على أمك هذا الصباح، والآن يبدو اليوم كله ثقيلًا.
 4563 | A new friend at work asks you, quite sincerely, what being a Muslim actually means. | زميل جديد في العمل يسألك بصدق: ماذا يعني أن تكون مسلمًا حقًا؟
 66512 | You're explaining your faith to a curious classmate and want to start with the basics. | زميلك في الصف فضولي حول دينك، وتريد أن تبدأ معه من الأساس.
-66513 | Your cousin shows you the first scan of her baby, a tiny shape on a grey screen. | ابنة عمك تريك أول صورة لجنينها، شكل صغير على شاشة رمادية.
-66514 | Someone shares a brand-new way to worship that "everyone is doing now", and you pause before forwarding it. | أحدهم ينشر طريقة جديدة في العبادة "يفعلها الجميع الآن"، فتتوقف قبل أن تعيد إرسالها.
+66513 | Your cousin shows you her baby's first scan, a tiny shape on a screen. | ابنة عمك تريك أول صورة لجنينها، شكل صغير على الشاشة.
+66514 | Someone shares a new way to worship that "everyone is doing", and you pause. | أحدهم ينشر طريقة جديدة في العبادة "يفعلها الجميع"، فتتوقف.
 66515 | The deal looks great, but something about where the money comes from keeps bothering you. | الصفقة تبدو رائعة، لكن شيئًا في مصدر المال يظل يقلقك.
 66516 | A friend asks for your honest opinion, and the easy answer is not the true one. | صديقك يطلب رأيك بصراحة، والجواب السهل ليس هو الجواب الصادق.
-66517 | Your to-do list is long, and you're tempted to give up because you can't do it all. | قائمة مهامك طويلة، وتكاد تستسلم لأنك لا تستطيع إنجازها كلها.
-66518 | You raise your hands to make du'a, and remember where the money for today's lunch came from. | ترفع يديك بالدعاء، وتتذكر من أين جاء ثمن غدائك اليوم.
+66517 | Your to-do list is long, and you want to give up on all of it. | قائمة مهامك طويلة، وتكاد تتركها كلها.
+66518 | You raise your hands in du'a and think about where your lunch money came from. | ترفع يديك بالدعاء وتفكر من أين جاء ثمن غدائك.
 65255 | You've been scrolling through other people's arguments for an hour, none of them about you. | قضيت ساعة تتابع جدالات الآخرين، ولا شأن لك بأي منها.
-66519 | You're not sure the meat at this new place is halal, and the menu looks so good. | لست متأكدًا من أن اللحم في هذا المطعم الجديد حلال، والقائمة تبدو شهية جدًا.
+66519 | You're not sure the meat here is halal, and the food looks so good. | لست متأكدًا أن اللحم هنا حلال، والطعام يبدو شهيًا.
 66521 | You're rushing through a small job no one will ever check. | تنجز عملًا صغيرًا على عجل، ولن يراجعه أحد أبدًا.
-66522 | You're young, your plans are big, and you wonder who will look after you along the way. | أنت صغير وأحلامك كبيرة، وتتساءل من سيحفظك في الطريق.
+66522 | You're young with big dreams, and you wonder who will look after you. | أنت صغير وأحلامك كبيرة، وتتساءل من سيحفظك.
 66523 | You're about to do something you'd never want your family to see. | أنت على وشك فعل شيء لا تحب أن تراه عائلتك أبدًا.
 66524 | A friend asks you for one piece of advice they can hold on to for life. | صديقك يطلب منك نصيحة واحدة يتمسك بها طوال حياته.
 4307 | Everyone around you is chasing the newest phone, and you feel the pull too. | كل من حولك يلهث وراء أحدث هاتف، وتشعر بالجاذبية نفسها.
@@ -28,7 +28,7 @@
 66530 | You lie awake asking yourself what would really bring you closer to Paradise. | تبقى مستيقظًا تسأل نفسك: ما الذي يقربك من الجنة حقًا؟
 66540 | You did something that's technically allowed, yet your heart won't settle about it. | فعلت شيئًا مسموحًا به في الظاهر، لكن قلبك لا يطمئن إليه.
 4704 | You're packing for a trip and realise how little you actually need. | تحزم حقيبة السفر، وتدرك كم هو قليل ما تحتاجه فعلًا.
-4706 | Two of your friends have stopped talking to each other, and both want you on their side. | صديقان لك توقفا عن الكلام، وكل منهما يريدك في صفه.
+4706 | Two of your friends stopped talking, and both want you on their side. | صديقان لك توقفا عن الكلام، وكل منهما يريدك في صفه.
 4711 | Your neighbour's new wall blocks your window, and you're already planning to block his drive. | جدار جارك الجديد يحجب نافذتك، وأنت تخطط لتسد مدخل سيارته.
 4722 | Someone insists you owe them money, but you remember it differently. | أحدهم يصرّ على أنك مدين له بمال، لكنك تتذكر الأمر بشكل مختلف.
 4801 | A friend is struggling to pay rent, and you have a little put aside. | صديقك يعجز عن دفع الإيجار، ولديك شيء قليل مدّخر.

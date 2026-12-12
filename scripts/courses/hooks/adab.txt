@@ -10,7 +10,7 @@
 5384 | You meet a friend at the mosque door and reach out your hand. | تلتقي صديقك عند باب المسجد وتمد يدك إليه.
 5659 | You walk past a group of children playing football in the street. | تمر بمجموعة أطفال يلعبون الكرة في الشارع.
 5912 | Everyone is asking you how your sick father is doing this morning. | الجميع يسألك عن حال والدك المريض هذا الصباح.
-5652 | You're so worn out by a long illness that you say you wish it were all over. | أنهكك مرض طويل حتى قلت إنك تتمنى لو ينتهي كل شيء.
+5652 | A long illness has worn you out, and you wish it would all end. | أنهكك مرض طويل حتى تمنيت لو ينتهي كل شيء.
 5735 | You're praising a friend to his face, and the compliments keep getting bigger. | تمدح صديقك في وجهه، والمديح يكبر ويكبر.
 5930 | You're scrolling usernames and see someone calling himself "the king of everything". | تتصفح أسماء المستخدمين وترى أحدهم يسمي نفسه "ملك كل شيء".
 6984 | Stuck in traffic, a curse is on the tip of your tongue. | عالق في الزحام، والشتيمة على طرف لسانك.
@@ -20,7 +20,7 @@
 3415 | You're sure someone is too far gone ever to be forgiven. | أنت متأكد أن شخصًا ما قد ابتعد كثيرًا ولن يُغفر له أبدًا.
 3479 | You make a quick joke without thinking, and the room goes quiet. | تلقي نكتة سريعة دون تفكير، فيسكت الجميع.
 3579 | You wake up knowing your tongue will be busy all day. | تستيقظ وأنت تعلم أن لسانك سيكون مشغولًا طوال اليوم.
-3602 | You're overwhelmed by the noise of the world and ask a wise friend how to stay safe. | يرهقك ضجيج الدنيا، فتسأل صديقًا حكيمًا كيف تنجو.
+3602 | The world feels too loud, so you ask a wise friend how to stay safe. | ضجيج الدنيا يرهقك، فتسأل صديقًا حكيمًا كيف تنجو.
 5326 | Your friends start talking about someone who just left the room. | أصدقاؤك يبدؤون الحديث عن شخص غادر الغرفة للتو.
 5734 | At the wedding, a speaker praises the groom so much it becomes awkward. | في العرس يمدح أحدهم العريس حتى يصبح الأمر محرجًا.
 5936 | The seller swears again and again that it's a bargain. | البائع يحلف مرة بعد مرة أنها صفقة رابحة.
@@ -58,7 +58,7 @@
 3014 | It's cold, your socks are on, and it's time for wudu again. | الجو بارد، وجواربك في قدميك، وحان وقت الوضوء مرة أخرى.
 3128 | You're on a long train journey and the time for your voluntary prayer comes. | أنت في رحلة قطار طويلة، ويحين وقت صلاة النافلة.
 5404 | After a twelve-hour journey, all you want is your own bed. | بعد رحلة دامت اثنتي عشرة ساعة، كل ما تريده هو فراشك.
-5738 | Your friend wants to take the Quran on holiday to a place where it may not be respected. | صديقك يريد أن يأخذ المصحف في رحلة إلى مكان قد لا يُحترم فيه.
+5738 | Your friend wants to take a mushaf on a trip where it may not be respected. | صديقك يريد أن يأخذ المصحف إلى مكان قد لا يُحترم فيه.
 5906 | On a trip, one friend has a spare seat and another has none. | في رحلة، أحد الأصدقاء لديه مقعد فارغ والآخر لا مقعد له.
 5937 | You're about to leave on a long trip and say goodbye at the door. | أنت على وشك السفر في رحلة طويلة، وتودّع أهلك عند الباب.
 5948 | On a camping trip everyone wanders off in different directions. | في رحلة تخييم يتفرق الجميع في اتجاهات مختلفة.
@@ -98,7 +98,7 @@
 6009 | You visit an aunt who's been unwell, unsure what to say. | تزور خالة مريضة، ولا تعرف ماذا تقول.
 6268 | Someone asks you a question you know the answer to, and you're too lazy to explain. | يسألك أحدهم سؤالًا تعرف جوابه، وتتكاسل عن الشرح.
 8930 | You light a candle in your room and feel sleep coming. | تشعل شمعة في غرفتك وتشعر بالنعاس.
-10970 | Someone you deeply respect walks in, and nobody stands up, because they know he wouldn't like it. | يدخل شخص تحترمه كثيرًا، ولا يقوم له أحد، لأنهم يعلمون أنه لا يحب ذلك.
+10970 | Someone you respect walks in, and nobody stands up, because he wouldn't like it. | يدخل شخص تحترمه، ولا يقوم له أحد لأنه لا يحب ذلك.
 10971 | You're ill at home, and an unexpected visitor knocks at the door. | أنت مريض في البيت، وزائر غير متوقع يطرق الباب.
 58114 | You're invited to lunch on a day you're fasting. | تُدعى إلى غداء في يوم أنت فيه صائم.
 58257 | Two brothers are wrestling, and things are getting rough. | أخوان يتصارعان، والأمر بدأ يشتد.
@@ -152,7 +152,7 @@
 3729 | You give a gift to one friend and not another, and the other notices. | تعطي هدية لصديق دون آخر، والآخر يلاحظ.
 3853 | Two friends have fallen out, and you want to bring them back together. | صديقان تخاصما، وتريد أن تصلح بينهما.
 4940 | Someone tugs roughly at your sleeve in the street to ask for something. | أحدهم يشد كمك بخشونة في الشارع ليطلب شيئًا.
-4952 | You text "peace be upon you" back to a friend and wonder which way round to say it. | ترد على صديقك برسالة سلام، وتتساءل بأي صيغة تقولها.
+4952 | A friend texts you salam, and you wonder how to answer it. | صديقك يرسل لك السلام، وتتساءل كيف ترد عليه.
 5354 | You tell a friend about a charity, and he ends up giving more than you did. | تخبر صديقك عن جمعية خيرية، فيتبرع بأكثر مما تبرعت.
 5497 | You did well in your exams and catch yourself showing off. | نجحت في امتحاناتك بتفوق، وتجد نفسك تتباهى.
 5504 | A small lie would get you out of trouble right now. | كذبة صغيرة تخرجك من المشكلة الآن.

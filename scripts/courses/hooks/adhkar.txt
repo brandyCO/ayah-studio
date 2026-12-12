@@ -15,9 +15,9 @@
 900024 | You're starting work and hope today brings something good. | تبدأ عملك وتأمل أن يحمل اليوم شيئًا طيبًا.
 900025 | The day is ending, and you think of everything you'd like to undo. | ينتهي اليوم، وتفكر في كل ما تتمنى لو لم تفعله.
 900026 | Night falls and the house goes quiet. | يحل الليل ويهدأ البيت.
-900027 | You have a quiet moment in the evening and think of the one who taught you your faith. | لديك لحظة هادئة في المساء، وتفكر فيمن علّمك دينك.
+900027 | On a quiet evening, you think of the one who taught you your faith. | في مساء هادئ تفكر فيمن علّمك دينك.
 4828 | You push back your plate after a good meal. | تدفع طبقك بعد وجبة طيبة.
-5403 | In the middle of a chat, a friend mentions the one who taught us our faith, and you carry straight on. | في أثناء الحديث يذكر صديقك من علّمنا ديننا، فتمضي في كلامك مباشرة.
+5403 | A friend mentions the one who taught us our faith, and you just carry on. | يذكر صديقك من علّمنا ديننا، فتمضي في كلامك.
 5879 | You climb into bed after a long day. | تأوي إلى فراشك بعد يوم طويل.
 5882 | You finish dinner with your family around the table. | تنهي العشاء وعائلتك حول المائدة.
 5932 | You check into a hotel room in a city you don't know. | تنزل في غرفة فندق في مدينة لا تعرفها.
@@ -42,7 +42,7 @@
 3142 | You feel your heart wavering in what you believe. | تشعر بقلبك يتردد فيما تؤمن به.
 3598 | You lie down at night, ready to hand everything over to Allah. | تستلقي ليلًا، مستعدًا أن تسلّم كل شيء لله.
 5482 | Your life feels a bit out of order, inside and out. | حياتك تبدو مضطربة قليلًا، ظاهرًا وباطنًا.
-5483 | You think of all the mistakes you made, the ones you remember and the ones you don't. | تفكر في كل أخطائك، ما تتذكره منها وما لا تتذكره.
+5483 | You think of all your mistakes, the ones you remember and the ones you forgot. | تفكر في كل أخطائك، ما تذكره منها وما نسيته.
 5485 | You're visiting someone in hospital and think about how precious health is. | تزور شخصًا في المستشفى، وتفكر كم هي غالية العافية.
 5487 | You want to ask for all the good, now and later, known and unknown. | تريد أن تسأل كل الخير، عاجله وآجله، ما علمت منه وما لم تعلم.
 5489 | Debts are piling up and it's keeping you up at night. | الديون تتراكم، وهي تحرمك النوم.

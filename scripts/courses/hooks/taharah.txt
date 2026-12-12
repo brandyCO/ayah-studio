@@ -2,7 +2,7 @@
 3076 | You avoid shaking a friend's hand because you think you're not clean enough. | تتجنب مصافحة صديقك لأنك تظن أنك لست طاهرًا بما يكفي.
 3143 | A dog drinks from your water bowl on a camping trip. | كلب يشرب من إناء الماء في رحلة التخييم.
 3348 | You have a question about purity but feel too shy to ask. | لديك سؤال عن الطهارة لكنك تستحيي أن تسأل.
-5806 | A new Muslim makes a mess in the mosque out of ignorance, and you can make it easy or hard. | مسلم جديد يحدث فوضى في المسجد عن جهل، وتستطيع أن تيسّر أو تعسّر.
+5806 | A new Muslim makes a mess in the masjid without knowing, and everyone turns to look. | مسلم جديد يحدث فوضى في المسجد دون أن يعلم، والجميع يلتفت إليه.
 8361 | A cat drinks from the water you were about to use for wudu. | قطة تشرب من الماء الذي كنت ستتوضأ به.
 8373 | You washed the stain twice, and a faint mark is still there. | غسلت البقعة مرتين، وما زال أثر خفيف باقيًا.
 10649 | You step in something on the way to the mosque. | تدوس على شيء في طريقك إلى المسجد.

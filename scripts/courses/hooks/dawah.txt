@@ -8,7 +8,7 @@
 5795 | You've set yourself a worship plan so heavy you're already exhausted. | وضعت لنفسك خطة عبادة ثقيلة حتى أنك منهك منذ البداية.
 5801 | You move to a new city and someone at the mosque treats you like a brother. | تنتقل إلى مدينة جديدة، وأحدهم في المسجد يعاملك كأخ.
 5941 | Your alarm goes off at dawn and the city is still asleep. | منبهك يرن عند الفجر والمدينة ما زالت نائمة.
-8870 | At a funeral, neighbours stand up one by one to speak well of the man who died. | في جنازة يقوم الجيران واحدًا بعد الآخر ليثنوا على الميت.
+8870 | At a funeral, the neighbours take turns saying good things about the man who died. | في جنازة يتناوب الجيران على الثناء على الميت.
 65074 | Someone at the party boasts that his family is better than everyone else's. | أحدهم في الحفل يتفاخر بأن عائلته أفضل من الجميع.
 3082 | Your teacher keeps his talks short so nobody gets bored. | معلمك يجعل دروسه قصيرة حتى لا يمل أحد.
 3154 | Someone asks you, in one sentence, what your faith calls people to. | يسألك أحدهم في جملة واحدة: إلى ماذا يدعو دينك؟
@@ -21,7 +21,7 @@
 10411 | You started reading a page of Quran a day, then tried ten, and stopped altogether. | بدأت تقرأ صفحة من القرآن يوميًا، ثم جربت عشرًا، فتوقفت تمامًا.
 64654 | Boys are using a live chicken as a target. | أولاد يستعملون دجاجة حية هدفًا للرمي.
 64656 | Someone kills a frog in the garden just for fun. | أحدهم يقتل ضفدعًا في الحديقة للتسلية.
-3123 | Someone promised you a gift before he passed away, and his family wants to keep his word. | وعدك أحدهم بهدية قبل وفاته، وعائلته تريد الوفاء بوعده.
+3123 | Someone promised you a gift before he died, and his family wants to keep it. | وعدك أحدهم بهدية قبل وفاته، وعائلته تريد الوفاء بوعده.
 3483 | You remember money you meant to give away, sitting in a drawer at home. | تتذكر مالًا نويت التصدق به، ما زال في درج في البيت.
 3517 | Two friends ask the boss to give them the manager's job. | صديقان يطلبان من المدير أن يعطيهما منصب المدير.
 3532 | Your father shares with you a piece of advice he heard long ago. | والدك يشاركك نصيحة سمعها منذ زمن بعيد.
@@ -38,7 +38,7 @@
 5330 | You're given charge over others for the first time. | تُعطى المسؤولية على غيرك لأول مرة.
 5335 | You're in charge, and it would be easy to look after yourself first. | أنت المسؤول، ومن السهل أن تهتم بنفسك أولًا.
 5956 | You're planning a trip and deciding how many friends to bring. | تخطط لرحلة وتقرر كم صديقًا تأخذ معك.
-3012 | You notice two kinds of friends around you: one pushes you to good, one to the opposite. | تلاحظ نوعين من الأصدقاء حولك: واحد يدفعك إلى الخير، وآخر إلى عكسه.
+3012 | One friend pulls you towards good, and another pulls you the other way. | صديق يجذبك إلى الخير، وآخر يجذبك إلى عكسه.
 3341 | On a crowded boat, someone below decks wants to drill a hole for water. | في مركب مزدحم، يريد أحدهم في الأسفل أن يثقب ثقبًا ليأخذ الماء.
 3470 | Everyone sees the bully, and nobody says a word. | الجميع يرى المتنمر، ولا أحد ينطق بكلمة.
 66273 | You know the truth in the meeting, and you're afraid to say it. | تعرف الحق في الاجتماع، وتخاف أن تقوله.

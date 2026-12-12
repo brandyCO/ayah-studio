@@ -1,4 +1,4 @@
-3769 | You love a good habit but worry that keeping it forever will be too hard on others. | تحب عادة حسنة، لكنك تخشى أن يشق دوامها على غيرك.
+3769 | You love a good habit but worry it will be too hard for others. | تحب عادة حسنة، لكنك تخشى أن تشق على غيرك.
 4436 | It's a hot summer day and you're thinking about a voluntary fast. | إنه يوم صيفي حار، وتفكر في صيام تطوع.
 4449 | Friday is your day off, and you're thinking of fasting just that day. | الجمعة يوم عطلتك، وتفكر في صيامه وحده.
 4538 | A friend shares three small habits his teacher told him never to drop. | صديقك يشاركك ثلاث عادات صغيرة أوصاه معلمه ألا يتركها أبدًا.
