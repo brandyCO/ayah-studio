@@ -360,6 +360,15 @@ function saveSnap(sid: string, dark: boolean, s: Surface) {
     } catch { /* full: shown fresh next time */ }
   }, 2500));
 }
+/** When the address last changed (a tap on a tab or a link): a screen's open time counts from here (perfBudget). */
+let navAt = performance.now();
+addEventListener('hashchange', () => { navAt = performance.now(); });
+function opened(sid: string) {
+  if (MOCK()) return;
+  const ms = performance.now() - navAt;
+  navAt = Infinity; // once per change of address
+  if (ms > 0) void import('../../perf').then((m) => m.perfBudget('screen', sid, ms)).catch(() => {});
+}
 export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look) => Promise<Built>, events: string[],
   onField?: (fid: string, value: string, submit: boolean) => void): Screen {
   const born = ++surfSeq;
@@ -400,7 +409,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
         const snap = await readSnap(sid, L.dark);
         if (snap && !gone && !away() && !shown) {
           await ui().show({ ...snap, sid, x: 0, y: 0, dpr: dpr(), rtl: dir() === 'rtl' }).catch(() => null);
-          shown = true; entered = 'none';
+          shown = true; entered = 'none'; opened(sid);
           kitShown(sid, root);
           (globalThis as { __uiAt?: number }).__uiAt = performance.now();
         }
@@ -425,6 +434,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       if (!shown && enter === 'push') s.x = side * innerWidth;
       if (!shown && enter === 'fade') s.op = 0;
       const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+      if (!shown) opened(sid);
       if (!shown && entered === null) {
         entered = enter;
         if (enter === 'push') void ui().move({ sid, x: 0, ms: 300 }).catch(() => {});

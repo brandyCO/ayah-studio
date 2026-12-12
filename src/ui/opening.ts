@@ -6,7 +6,7 @@
 // AppActivity.java). On the web the browser shows the page at once: nothing to play.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
-const Launch = registerPlugin<{ ready(): Promise<void> }>('Launch');
+const Launch = registerPlugin<{ ready(): Promise<{ startMs?: number } | void> }>('Launch');
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const frames = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
 
@@ -23,7 +23,11 @@ export function playOpening(firstScreen: Promise<unknown> = Promise.resolve()): 
     // The app answers once its opening has left the screen (AppActivity / AyahBridgeViewController), so the start-up
     // work main.ts holds until then never competes with the character playing (owner 2026-11-30: "laggy opening");
     // never more than 6 s.
-    .then(() => Promise.race([Launch.ready().catch(() => {}), wait(6000)]))
+    .then(() => Promise.race([Launch.ready().then((r) => {
+      // The phone's own start-to-first-screen time (an app from before it says nothing): kept and held to its budget.
+      const ms = Number(r && r.startMs);
+      if (ms > 0) void import('../perf').then((m) => { m.perfRecord('Start → first screen (phone)', ms); m.perfBudget('start', 'first screen', ms); });
+    }).catch(() => {}), wait(6000)]))
     .then(() => wait(60))
     .then(() => {
       // The phone draws the tab bar (src/native/shellBar.ts) once the first screen is up.
