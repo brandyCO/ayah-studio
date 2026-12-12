@@ -27,7 +27,7 @@ import { showReader } from './ui/reader';
 import { initAuth } from './cloud/auth';
 import { startSync } from './cloud/sync';
 import { setupOffline } from './offline';
-import { hasPlugin, isNative } from './native';
+import { hasPlugin, isIOS, isNative } from './native';
 import { installHaptics } from './haptics';
 import { initI18n, t } from './i18n';
 import { applyTheme } from './ui/theme';
@@ -426,7 +426,10 @@ async function route() {
 const launch = !location.hash || location.hash === '#' || location.hash === '#/';
 applyTheme(); // the user's brand gradient, before the first screen
 applyLite(); // old-phone mode: heavy decorations off (src/lite.ts)
-try { document.documentElement.classList.toggle('easy', localStorage.getItem('easyMode') === 'on'); } catch { /* storage blocked */ } // easy mode: bigger text and buttons
+try { // easy mode: bigger text and buttons (on the iPhone also when the phone's text is large and the user never chose: its web view ignores Dynamic Type)
+  const em = localStorage.getItem('easyMode');
+  document.documentElement.classList.toggle('easy', em === 'on' || (em == null && isIOS() && Number(localStorage.getItem('phoneTextScale')) >= 1.15));
+} catch { /* storage blocked */ }
 initErrors(); // crash reports, only when a Sentry DSN is set (src/errors.ts)
 void import('./ui/shakeReport').then((m) => m.initShake()); // shake to report a problem (Android app)
 try { if (localStorage.getItem('appCheck') === '1') void import('./appCheck').then((m) => m.installAppCheck()); } catch { /* none */ } // the full-app emulator check (scripts/screen-check.mjs)

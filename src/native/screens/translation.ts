@@ -3,7 +3,7 @@
 // reference, and "Tafsir" folding open the published tafsir as written (picker of Quran.com's library, credited, linked).
 // Hold an ayah to select it, tap another to extend; the selection bar is the phone's own (readerBars.ts) driven by the
 // same selection logic as the web view.
-import { colN, lay, row, safe, txt, type Measure, type N } from '../nativeUi';
+import { colN, kitLineH, lay, row, safe, textScale, txt, type Measure, type N } from '../nativeUi';
 import { cssWH, cssText, resetTokens } from '../tokens';
 import { Taps, alpha, cssB, cssT, mix, surface, svgArt, tx, img, ui, type Built, type Look } from './base';
 import { loadMeta, surahText, surahTranslation, type SurahMeta } from '../../data/quran';
@@ -42,8 +42,8 @@ export function quickMeasure(): Measure {
     return w;
   };
   return (n, maxW) => {
-    const font = `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : 'Nunito, ArabicUI, sans-serif'}`;
-    const lh = n.lh ?? Math.round((n.z ?? 15) * 1.3);
+    const font = `${n.wt ?? 700} ${(n.z ?? 15) * textScale()}px ${n.f === 'q' ? 'UthmanicHafs' : 'Nunito, ArabicUI, sans-serif'}`;
+    const lh = kitLineH(n);
     const words = (n.s ?? '').split(/\s+/).filter(Boolean);
     const sp = width(font, ' ');
     let lines = words.length ? 1 : 1, cur = 0, wide = 0;

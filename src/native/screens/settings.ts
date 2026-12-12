@@ -3,7 +3,7 @@
 // tap calls the same setters the web screen did; nothing is read from a web page.
 import { colN, row, type N } from '../nativeUi';
 import { cssBox, cssText } from '../tokens';
-import { Ui as NUi } from '../nativeUi';
+import { Ui as NUi, refreshTextScale } from '../nativeUi';
 import { backBar, meCard, Taps, alpha, card, chip, iconArt, iconBtn, img, surface, tx, type Built, type Look } from './base';
 import { t, lang, locale, setLang, type Key } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
@@ -47,6 +47,7 @@ const easyOn = () => document.documentElement.classList.contains('easy');
 function setEasy(on: boolean) {
   document.documentElement.classList.toggle('easy', on);
   try { localStorage.setItem('easyMode', on ? 'on' : 'off'); } catch { /* storage blocked */ }
+  refreshTextScale(); // the kit's text follows
 }
 const go = (hash: string) => { location.hash = hash; };
 const mushaf = (intent: import('../../ui/tabs').Intent) => void import('../../ui/tabs').then((m) => m.goMushaf(intent));

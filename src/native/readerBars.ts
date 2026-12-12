@@ -4,7 +4,7 @@
 // it says, which actions it offers) and the theme's colours; the phone lays it out, draws it, slides it and presses it.
 // A tap runs the action's own function. The web page builds no bar of its own then; only if the phone refuses does the
 // caller put the page's bars back (reported to Sentry).
-import { Ui, uiOn, uiFontFor, art, colN, row, txt, artN, lay, canvasMeasure, safe, type N } from './nativeUi';
+import { Ui, uiOn, uiFontFor, art, colN, row, txt, artN, lay, canvasMeasure, safe, textScale, type N } from './nativeUi';
 import { icon as svgIcon, hasIcon } from '../ui/icons';
 import { cssBox, cssWH, cssText, tok } from './tokens';
 import { dir } from '../i18n';
@@ -55,7 +55,7 @@ function titleText(s: string, room: number): N {
   cx ??= document.createElement('canvas').getContext('2d');
   let z = one.z ?? 19;
   if (cx) {
-    cx.font = `${one.wt} ${z}px Nunito, ArabicUI, sans-serif`;
+    cx.font = `${one.wt} ${z * textScale()}px Nunito, ArabicUI, sans-serif`; // (the phone draws it at the kit's text size)
     const w = cx.measureText(s).width;
     if (w > room) z = Math.floor(z * room / w * 10) / 10;
   }

@@ -13,6 +13,9 @@ import PhotosUI
 
 // ---------- the tree (nativeUi.ts `N`)
 final class UiN {
+    /// Kit text follows the phone's text size and Easy mode (1–1.3×, nativeUi.ts textScale(), set by appearance {ts}):
+    /// applied to text nodes as they are parsed.
+    static var ts: CGFloat = 1
     var t: Character = "b", k: String?, d: Character = "c", gap: CGFloat = 0, p: [CGFloat] = [0, 0, 0, 0]
     var al: Character? = nil, jc: Character = "s", selfAl: Character? = nil
     var w: CGFloat?, h: CGFloat?, pw: CGFloat?, minH: CGFloat = 0, grow: CGFloat = 0, dx: CGFloat = 0
@@ -83,6 +86,8 @@ final class UiN {
         n.f = ch(o, "f") ?? "u"; n.ta = ch(o, "ta") ?? "s"
         if let l = o["ln"] as? NSNumber { n.ln = l.intValue }
         n.ls = fl(o, "ls") ?? 0; n.img = o["img"] as? String; n.code = o["code"] as? String
+        let ts = UiN.ts
+        if n.t == "x" && ts != 1 { n.z *= ts; n.lh *= ts; n.ls *= ts }
         n.lv = o["lv"] as? String; n.lvi = (o["lvi"] as? [Any])?.compactMap { $0 as? String } ?? []
         if let ks = o["kids"] as? [Any] { for k in ks { if let ko = k as? [String: Any] { n.kids.append(parse(ko)) } } }
         return n
@@ -370,6 +375,12 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
         if n.t == "x" { n.lines = uiText(n, b.w, dir); return }
         guard let ks = b.kids else { return }
         for (i, k) in n.kids.enumerated() { texts(k, ks[i], dir) }
+    }
+
+    /// The layer drawing node `id` (what a hero move snaps and hides), or nil.
+    func layerFor(_ id: String) -> CALayer? {
+        func find(_ L: UiLayers) -> CALayer? { if L.node.id == id { return L.root }; for k in L.kids { if let r = find(k) { return r } }; return nil }
+        return top.flatMap(find)
     }
 
     /// Where each node with an `id` (or a character slot, "slot:code") was put: CSS px from this view's top left.
@@ -821,6 +832,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         CAPPluginMethod(name: "fieldGone", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickImage", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "appearance", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "hero", returnType: CAPPluginReturnPromise),
     ]
     static weak var current: NativeUiPlugin?
     static var arts: [String: CGImage] = [:]
@@ -865,7 +877,46 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             d.set(m, forKey: "appearanceMode")
             DispatchQueue.main.async { [weak self] in NativeUiPlugin.applyAppearance(self?.bridge?.viewController) }
         }
-        call.resolve(["mode": d.string(forKey: "appearanceMode") ?? "dark"])
+        // Kit text size (as Android): set before the screens laid out with it; trees parsed after this call use it.
+        if let ts = call.getDouble("ts"), ts > 0 { UiN.ts = CGFloat(max(1, min(1.3, ts))) }
+        // The phone's text size as a scale of the default (Large = 1), like Android's fontScale.
+        let scale = { UIFontMetrics(forTextStyle: .body).scaledValue(for: 100) / 100 }
+        let fs = Thread.isMainThread ? scale() : DispatchQueue.main.sync(execute: scale)
+        call.resolve(["mode": d.string(forKey: "appearanceMode") ?? "dark", "fontScale": Double(fs), "ts": Double(UiN.ts)])
+    }
+
+    /// A shared-element move between two kit screens (Android's `hero`): node `from.id` of surface `from.sid` drawn
+    /// into a picture springs to where node `to.id` of surface `to.sid` is laid while that node waits unseen.
+    @objc func hero(_ call: CAPPluginCall) {
+        guard let f = call.getObject("from"), let t = call.getObject("to"),
+              let fs = f["sid"] as? String, let fid = f["id"] as? String, let ts = t["sid"] as? String, let tid = t["id"] as? String else { call.resolve(); return }
+        let ms = Double(call.getInt("ms") ?? 420) / 1000
+        DispatchQueue.main.async {
+            defer { call.resolve() }
+            guard let win = self.bridge?.webView?.window, let fl = self.kitWith(fs, fid)?.layerFor(fid), fl.bounds.width > 0 else { return }
+            let r = fl.convert(fl.bounds, to: win.layer)
+            let img = UIGraphicsImageRenderer(bounds: fl.bounds).image { fl.render(in: $0.cgContext) }
+            let iv = UIImageView(image: img); iv.frame = r; iv.layer.zPosition = 1000
+            win.addSubview(iv)
+            self.fly(iv, ts, tid, ms, 0)
+        }
+    }
+    private func kitWith(_ sid: String, _ id: String) -> UiKitView? {
+        guard let s = surfs[sid] else { return nil }
+        return [s.body, s.top, s.dock].compactMap { $0 }.first { $0.layerFor(id) != nil }
+    }
+    private func fly(_ iv: UIImageView, _ sid: String, _ id: String, _ ms: Double, _ tries: Int) {
+        guard let win = iv.window, let tl = kitWith(sid, id)?.layerFor(id), tl.bounds.width > 0 else {
+            if tries < 30 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { self.fly(iv, sid, id, ms, tries + 1) } }
+            else { UIView.animate(withDuration: 0.12, animations: { iv.alpha = 0 }, completion: { _ in iv.removeFromSuperview() }) }
+            return
+        }
+        let to = tl.convert(tl.bounds, to: win.layer), was = tl.opacity
+        CATransaction.begin(); CATransaction.setDisableActions(true); tl.opacity = 0; CATransaction.commit()
+        UIView.animate(withDuration: max(0.12, ms), delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0, options: [.allowUserInteraction], animations: { iv.frame = to }, completion: { _ in
+            CATransaction.begin(); CATransaction.setDisableActions(true); tl.opacity = was; CATransaction.commit()
+            UIView.animate(withDuration: 0.09, animations: { iv.alpha = 0 }, completion: { _ in iv.removeFromSuperview() })
+        })
     }
 
     /// Where the page's top sits in the web view's points while a scrolling kit screen shows (StageView pins characters
@@ -1169,7 +1220,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                 s.fields[fid] = f
                 ((s.sv as UIView?) ?? s.root).addSubview(f)
             }
-            let z = num(o["z"], 16)
+            let z = num(o["z"], 16) * UiN.ts
             let font = UIFont.systemFont(ofSize: z, weight: .semibold)
             let tc = UIColor(cgColor: stageColor(o["c"] as? String ?? "#ff1f2a37", .black))
             let hc = UIColor(cgColor: stageColor(o["hc"] as? String ?? "#ff8a8f98", .gray))

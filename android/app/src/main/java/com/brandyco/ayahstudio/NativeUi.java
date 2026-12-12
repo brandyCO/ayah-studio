@@ -108,6 +108,8 @@ public final class NativeUi {
         n.s = str(o, "s"); n.z = (float) o.optDouble("z", 15); n.lh = (float) o.optDouble("lh", 0); n.wt = o.optInt("wt", 700);
         if (o.has("c")) n.c = col(o.optString("c"));
         n.f = ch(o, "f", 'u'); n.ta = ch(o, "ta", 's'); n.ln = o.optInt("ln", 0); n.ls = (float) o.optDouble("ls", 0);
+        final float ts = TS;
+        if (n.t == 'x' && ts != 1f) { n.z *= ts; n.lh *= ts; n.ls *= ts; }
         n.img = str(o, "img"); n.code = str(o, "code"); n.tr = str(o, "tr");
         n.lv = str(o, "lv");
         if (n.lv != null) {
@@ -173,6 +175,9 @@ public final class NativeUi {
     // —— Layout (nativeUi.ts lay()) ——
     static final class Box { float x, y, w, h, hsMax, vsMax; List<Box> kids; }
     private static final ThreadLocal<TextPaint> TP = ThreadLocal.withInitial(() -> new TextPaint(Paint.ANTI_ALIAS_FLAG));
+    /** Kit text follows the phone's text size and Easy mode (1–1.3×, nativeUi.ts textScale(), set by appearance {ts}):
+     *  applied to text nodes when they are parsed, so layout and drawing need nothing more. */
+    static volatile float TS = 1f;
 
     static StaticLayout textLayout(N n, float maxW, float d, boolean rtl) {
         final TextPaint tp = TP.get();
@@ -367,6 +372,8 @@ public final class NativeUi {
     public static final class KitView extends View {
         public interface On { void tap(String a, boolean hold); }
         N root; Box box; private final float d; private final boolean rtl; private final On on;
+        /** A node not drawn while its picture flies in (NativeUiPlugin.hero). */
+        String hideId;
         private float laidW = -1;
         private N pressed; private float px0, py0; private boolean held, animated;
         // The web's press boing (press.ts): released, a button springs back from 0.94 past its size and settles.
@@ -416,6 +423,19 @@ public final class NativeUi {
         }
         /** Where each node with an `id` (or a character slot) was put: CSS px from this view's top left. */
         void places(JSONObject out) { if (root != null && box != null) places(root, box, 0, 0, out); }
+        /** One node's place (x, y, w, h in CSS px from this view's top left), or null. */
+        float[] placeOf(String id) {
+            JSONObject o = new JSONObject(); places(o);
+            JSONArray a = o.optJSONArray(id);
+            return a == null ? null : new float[] { (float) a.optDouble(0), (float) a.optDouble(1), (float) a.optDouble(2), (float) a.optDouble(3) };
+        }
+        /** That place drawn into a picture of its own (what flies in a hero move). */
+        android.graphics.Bitmap snap(float[] r) {
+            int w = Math.max(1, Math.round(r[2] * d)), h = Math.max(1, Math.round(r[3] * d));
+            android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bm); c.translate(-r[0] * d, -r[1] * d); draw(c);
+            return bm;
+        }
         private void places(N n, Box b, float x, float y, JSONObject out) {
             x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
             String key = n.id != null ? n.id : n.t == 'a' ? "slot:" + n.code : null;
@@ -457,7 +477,7 @@ public final class NativeUi {
         private void draw(Canvas c, N n, Box b, float x, float y, float a) {
             x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
             a *= n.op;
-            if (a < 0.01f) return;
+            if (a < 0.01f || (hideId != null && hideId.equals(n.id))) return;
             int sc0 = c.save();
             if (n.anim != null) {
                 float t = AnimationUtils.currentAnimationTimeMillis() / 1000f;

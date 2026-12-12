@@ -145,7 +145,63 @@ public class NativeUiPlugin extends Plugin {
                 if (a instanceof AppActivity && before != after) ((AppActivity) a).restartForAppearance(hash, after);
             });
         }
-        JSObject r = new JSObject(); r.put("mode", p.getString("mode", "system")); call.resolve(r);
+        // Kit text size: the page asks for its scale (1–1.3×, from the phone's text size and Easy mode) before any screen
+        // it lays out with it; trees parsed after this call use it (calls run in order, update parses after).
+        Double ts = call.getDouble("ts");
+        if (ts != null && ts > 0) NativeUi.TS = (float) Math.max(1, Math.min(1.3, ts));
+        JSObject r = new JSObject(); r.put("mode", p.getString("mode", "system"));
+        r.put("fontScale", getContext().getResources().getConfiguration().fontScale); r.put("ts", NativeUi.TS);
+        call.resolve(r);
+    }
+
+    /**
+     * A shared-element move between two kit screens (path coin → lesson → reward): the node `from.id` of surface
+     * `from.sid` is drawn into a picture, which springs to where node `to.id` of surface `to.sid` is laid (scaling to
+     * its size) while that node waits unseen, then hands over. Call it right before showing / updating the screen that
+     * holds `to`; it waits up to ~0.5 s for that screen to be laid. Never fails the call: no move is just no move.
+     */
+    @PluginMethod public void hero(PluginCall call) {
+        final JSObject f = call.getObject("from"), t = call.getObject("to");
+        final int ms = call.getInt("ms", 420);
+        if (f == null || t == null) { call.resolve(); return; }
+        onUi(() -> {
+            try {
+                android.app.Activity act = getActivity();
+                NativeUi.KitView fk = kitWith(surfs.get(f.getString("sid")), f.getString("id"));
+                if (act == null || fk == null) { call.resolve(); return; }
+                float[] r = fk.placeOf(f.getString("id"));
+                int[] at = new int[2]; fk.getLocationInWindow(at);
+                final ViewGroup decor = (ViewGroup) act.getWindow().getDecorView();
+                final android.widget.ImageView iv = new android.widget.ImageView(getContext());
+                iv.setImageBitmap(fk.snap(r));
+                final float sx = at[0] + r[0] * dpr, sy = at[1] + r[1] * dpr, sw = r[2] * dpr, sh = r[3] * dpr;
+                decor.addView(iv, new FrameLayout.LayoutParams(Math.max(1, Math.round(sw)), Math.max(1, Math.round(sh))));
+                iv.setX(sx); iv.setY(sy); iv.setPivotX(0); iv.setPivotY(0); iv.setZ(1000);
+                fly(iv, decor, t.getString("sid"), t.getString("id"), sw, sh, ms, 0);
+            } catch (Throwable e) { android.util.Log.w("NativeUi", "hero", e); }
+            call.resolve();
+        });
+    }
+    private NativeUi.KitView kitWith(Surf s, String id) {
+        if (s == null || id == null) return null;
+        for (NativeUi.KitView k : new NativeUi.KitView[] { s.body, s.top, s.dock }) if (k != null && k.placeOf(id) != null) return k;
+        return null;
+    }
+    private void fly(android.widget.ImageView iv, ViewGroup decor, String sid, String id, float sw, float sh, int ms, int tries) {
+        NativeUi.KitView tk = kitWith(surfs.get(sid), id);
+        if (tk == null || !tk.isLaidOut()) {
+            if (tries < 30) { main.postDelayed(() -> fly(iv, decor, sid, id, sw, sh, ms, tries + 1), 16); return; }
+            iv.animate().alpha(0).setDuration(120).withEndAction(() -> decor.removeView(iv)).start(); return;
+        }
+        float[] r = tk.placeOf(id);
+        int[] at = new int[2]; tk.getLocationInWindow(at);
+        tk.hideId = id; tk.invalidate();
+        iv.animate().x(at[0] + r[0] * dpr).y(at[1] + r[1] * dpr).scaleX(r[2] * dpr / sw).scaleY(r[3] * dpr / sh)
+            .setDuration(Math.max(120, ms)).setInterpolator(EASE)
+            .withEndAction(() -> {
+                if (id.equals(tk.hideId)) { tk.hideId = null; tk.invalidate(); }
+                iv.animate().alpha(0).setDuration(90).withEndAction(() -> decor.removeView(iv)).start();
+            }).start();
     }
 
 
@@ -607,7 +663,7 @@ public class NativeUiPlugin extends Plugin {
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | (lines > 1 ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
             String enter = o.optString("enter", "done");
             f.setImeOptions(("search".equals(enter) ? EditorInfo.IME_ACTION_SEARCH : "go".equals(enter) ? EditorInfo.IME_ACTION_GO : EditorInfo.IME_ACTION_DONE) | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-            f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) o.optDouble("z", 16) * dpr);
+            f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) o.optDouble("z", 16) * NativeUi.TS * dpr);
             f.setTextColor(NativeUi.col(o.optString("c", "#ff1f2a37")));
             f.setHintTextColor(NativeUi.col(o.optString("hc", "#ff8a8f98")));
             f.setHint(o.optString("hint", ""));

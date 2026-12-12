@@ -108,6 +108,7 @@ const easyOn = () => document.documentElement.classList.contains('easy');
 function setEasy(on: boolean) {
   document.documentElement.classList.toggle('easy', on);
   try { localStorage.setItem('easyMode', on ? 'on' : 'off'); } catch { /* storage blocked */ }
+  if (isNative()) void import('../native/nativeUi').then((m) => m.refreshTextScale()); // the kit's text follows
 }
 
 /** Seven days of gifts (src/ui/weekGifts.ts): Me's card, kept current when a gift is taken. */
