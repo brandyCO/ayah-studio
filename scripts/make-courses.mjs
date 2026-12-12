@@ -30,6 +30,20 @@ const LANGS = ['en', 'ar', 'ur', 'id', 'bn', 'tr', 'fa', 'fr', 'ms', 'hi', 'ru',
   'bs', 'sq', 'ckb', 'ta', 'ml', 'zh', 'it', 'nl', 'ja', 'ko'];
 const theirs = (l) => (l === 'ckb' ? 'ku' : l);
 
+// Opening scenes (the lesson rulebook's Hook, Marwan 2026-12-12: "our own short scenes", style approved 12 Dec): one everyday
+// moment per hadith in our own words, English and Arabic only, kept in scripts/courses/hooks/*.txt (a line each: id | English | Arabic). It sets a
+// scene and never explains, promises or rewords the hadith. A hadith without one simply opens on its text.
+import { readdirSync } from 'node:fs';
+const HOOKDIR = new URL('./courses/hooks/', import.meta.url);
+const HOOKS = {};
+for (const f of readdirSync(HOOKDIR).filter((x) => x.endsWith('.txt')).sort()) {
+  for (const line of readFileSync(new URL(f, HOOKDIR), 'utf8').split('\n')) {
+    const [id, en, ar] = line.split('|').map((x) => x.trim());
+    if (!/^\d+$/.test(id ?? '')) continue;
+    if (!en || !ar || HOOKS[id]) throw new Error(`hooks/${f}: ${HOOKS[id] ? 'twice' : 'missing a language'}: ${id}`);
+    HOOKS[id] = { en, ar };
+  }
+}
 const read = (f) => (existsSync(join(RAW, f)) ? JSON.parse(gunzipSync(readFileSync(join(RAW, f))).toString('utf8')) : null);
 const clean = (s) => (typeof s === 'string' ? s.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').trim() : '');
 const list = (v) => (Array.isArray(v) ? v.map(clean).filter(Boolean) : []);
@@ -116,7 +130,7 @@ function hadithCourse(name, tops, extra = []) {
       const t = u.named ? u.title(l) : catTitle.get(l).get(u.cat) || catTitle.get('en').get(u.cat) || catTitle.get('ar').get(u.cat);
       levels[u.level].units.push({ id: u.id, t, p: (u.named ? u.p : u.part) || undefined, ids: u.ids.map(Number) });
       const items = {};
-      for (const id of u.ids) { const it = (u.item ?? itemOf)(id, l); if (it) items[id] = it; }
+      for (const id of u.ids) { const it = (u.item ?? itemOf)(id, l); if (it) { const k = HOOKS[id]?.[l]; items[id] = k ? { ...it, k } : it; } }
       if (Object.keys(items).length) write(`${OUT}/${name}/${l}/${u.id}.json`, { items });
     }
     write(`${OUT}/${name}/${l}.json`, { levels: levels.filter((x) => x.units.length), src: 'HadeethEnc.com' });

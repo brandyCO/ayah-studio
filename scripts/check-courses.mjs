@@ -33,6 +33,8 @@ for (const course of readdirSync(ROOT)) {
           if (!String(it.v.s ?? '').trim()) fail(at, 'virtue hadith has no source');
           if (it.v.g && WEAK.test(it.v.g)) fail(at, `virtue grade below hasan: ${it.v.g}`);
         }
+        // An opening scene is one short line of our own: never the hadith's text (no ﷺ, no «»), never long
+        if (it.k && (it.k.length > 170 || /ﷺ|[«»]|Messenger of Allah|رسول الله|قال النبي|the Prophet/.test(it.k))) fail(at, `opening scene too long or quotes the hadith: ${it.k}`);
         if (WEAK_REFS.test(String(it.s ?? ''))) fail(at, `weak reference: ${it.s}`);
         if (/\(\s*(da['ʿ’]?if|weak)\s*[,)]/i.test(String(it.s ?? ''))) fail(at, `source marked weak: ${it.s}`);
       }
