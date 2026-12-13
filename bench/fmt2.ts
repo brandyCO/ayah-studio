@@ -6,6 +6,7 @@ import { actor } from '../src/ui/actor';
 import { DEFAULT, encode, figureSvg, normalize, type Fig, type Xp } from '../src/ui/figure';
 import { scene } from '../src/ui/actPics';
 import { initI18n } from '../src/i18n';
+import { chatOf, type ChatPart } from '../src/data/hadithChat';
 
 await initI18n();
 const QS = new URLSearchParams(location.search);
@@ -765,22 +766,29 @@ async function lessonScene(done: boolean) {
   }
 }
 async function lesson() {
-  await title('A full lesson', 'one hadith, seven screens, five formats');
+  await title('A full lesson', 'one hadith: understand it, then memorise it');
   const x = await get('arbain', 'a2', '4709');
   if (!/Do not (get|become) angry/.test(x.t)) throw new Error('text changed');
   // 1. opening scene
   await lessonScene(false); setBar(10); await cont(800);
-  // 2. the hadith as chat
+  // 2. the hadith as chat: the approved conversation bubbles (chatOf: split only at its own punctuation, word for word)
   body.innerHTML = '';
   const sc = H('div', 'scroll'); body.append(sc);
-  const chip = H('div', 'chip', '📜 A hadith about anger'); sc.append(chip); rise(chip);
-  await sleep(500);
-  const nar = H('div', 'nar', 'Abu Hurayrah reported: A man came to the Prophet ﷺ and said: “Advise me.”'); sc.append(nar); rise(nar); await cont(900);
-  for (const [i, t] of ['“Do not get angry.”', 'He repeated that several times, and every time, he would say:', '“Do not get angry.”'].entries()) {
-    const row = H('div', i === 1 ? 'nar' : 'row m'); if (i === 1) row.textContent = t; else { row.append(H('div', 'who', 'THE PROPHET ﷺ'), H('div', 'b key', t)); }
-    sc.append(row); spring(row); coach?.nod(); setBar(16 + i * 5); await cont(700);
+  const c = chatOf(x.t, x.n, { who: 'A man', sides: [1, 0, 0] });
+  const chip = H('div', 'chip', `📜 ${show(c.head)}`); sc.append(chip); rise(chip); await sleep(600);
+  for (const part of c.parts as ChatPart[]) {
+    if (part.k === 'nar') { const n = H('div', 'nar', show(part.s)); sc.append(n); rise(n); await cont(500); continue; }
+    const row = H('div', `row ${part.side === 0 ? 'r' : part.side === 1 ? 'l' : 'm'}`); sc.append(row);
+    const name = part.side === 0 ? 'The Prophet ﷺ' : part.side === 1 ? 'A man' : '';
+    if (name) row.append(H('div', 'who', name)); if (part.lead) row.append(H('div', 'lead', show(part.lead)));
+    for (const t of part.s) {
+      const ty = H('div', 'b typing', '<i></i><i></i><i></i>'); row.append(ty); await sleep(500 + 25 * t.split(' ').length);
+      const bub = H('div', 'b', show(t)); ty.replaceWith(bub); spring(bub);
+      if (part.side === 0) coach?.nod(); else coach?.glance(); setBar(Math.min(30, (parseFloat(bar.style.width) || 10) + 4));
+      await cont(600);
+    }
   }
-  sc.append(Object.assign(H('div', 'ref'), { textContent: x.s })); await cont(500);
+  sc.append(Object.assign(H('div', 'ref'), { textContent: `${x.s} · Sahih` })); await cont(500);
   // 3. this or that (our own everyday cases, one clear answer each)
   body.innerHTML = '';
   const ask = H('div', 'ask', 'Which one follows the advice?');
@@ -805,19 +813,58 @@ async function lesson() {
   o2.classList.add('sel'); coach?.proud(); await cont(900);
   // 5. fill the gap
   body.innerHTML = '';
-  const g = H('div', 'cap', '<b>FILL IN WHAT HE ﷺ SAID</b><div class="gapline">“Do not get <span class="gap">&nbsp;&nbsp;&nbsp;&nbsp;</span>.”</div>'); body.append(g); rise(g);
+  const g = H('div', 'cap', '<b>FILL IN WHAT HE ﷺ SAID</b><div class="gapline">“Do not get <span class="gap on">&nbsp;&nbsp;&nbsp;&nbsp;</span>.”</div>'); body.append(g); rise(g);
   const gb = H('div', 'choose'); const gs = ['tired', 'angry', 'upset'].map((w) => { const e = H('div', 'opt2', w); gb.append(e); return e; });
   body.append(gb); rise(gb); setBar(68);
   await pick(gs, 1); (g.querySelector('.gap') as HTMLElement).textContent = 'angry'; spring(g.querySelector('.gap')!, 300); coach?.happy(); await cont(800);
-  // 6. quick review: the key line from memory (it fades away)
+  // 6. memorise A: put the hadith back in order (pieces cut only at its own punctuation, words unchanged)
   body.innerHTML = '';
-  const fv = H('div', 'cap', '<b>SAY IT FROM MEMORY</b>'); const line = H('div', 'gapline'); const ws = '“Do not get angry.”'.split(' ');
-  line.innerHTML = ws.map((w) => `<span class="fw">${w}</span>`).join(' '); fv.append(line); body.append(fv); rise(fv); setBar(80);
-  const fws = [...line.querySelectorAll('.fw')] as HTMLElement[];
-  for (const e of fws.reverse()) { await sleep(700); e.style.transition = 'opacity .4s'; e.style.opacity = '.08'; }
-  const said = H('div', 'opt2', 'I said it'); body.append(said); rise(said);
-  await tapAt(said); fws.forEach((e) => { e.style.opacity = '1'; }); coach?.cheer(1200); await cont(600);
-  // 7. the same scene, done right + why it matters today
+  const pz = H('div', 'cap', '<b>MEMORISE · PUT IT IN ORDER</b>'); const slots = H('div', 'pslots2'); const pn = H('div', 'ref'); pz.append(slots, pn); body.append(pz); rise(pz); setBar(72);
+  const pieces = ['A man came to the Prophet ﷺ and said: “Advise me.”', 'He said: “Do not get angry.”', 'He repeated that several times,', 'and every time, he would say: “Do not get angry.”'];
+  const tray = H('div', 'choose');
+  const order = [2, 0, 3, 1];
+  const tiles = order.map((i) => { const e = H('div', 'opt2', pieces[i]); tray.append(e); return { e, i }; });
+  body.append(tray); rise(tray);
+  for (let want = 0; want < pieces.length; want++) {
+    const right = tiles.findIndex((t) => t.i === want);
+    await pick(tiles.map((t) => t.e), right, () => 'Not yet. What comes next in the hadith?', pn);
+    const t = tiles[right]; t.e.remove(); tiles.splice(right, 1);
+    const placed = H('div', 'b'); placed.textContent = pieces[want]; slots.append(placed); spring(placed); coach?.nod();
+  }
+  coach?.happy(); await cont(600);
+  // memorise: spell the key word from letter tiles (spelling channel)
+  body.innerHTML = '';
+  const sp = H('div', 'cap', '<b>MEMORISE · SPELL THE KEY WORD</b><div class="gapline">“Do not get <span class="gap on spellw">&nbsp;</span>.”</div>'); body.append(sp); rise(sp); setBar(76);
+  const target = 'angry', sw = sp.querySelector('.spellw') as HTMLElement; sw.textContent = '';
+  const lt = H('div', 'choose'); const lets = ['r', 'a', 'y', 'n', 'g'].map((l) => { const e = H('div', 'opt2', l); lt.append(e); return e; });
+  const sn = H('div', 'ref'); body.append(lt, sn); rise(lt);
+  for (const ch of target) {
+    const live = lets.filter((e) => e.isConnected);
+    await pick(live, live.findIndex((e) => e.textContent === ch), () => 'Say the word slowly. Which letter comes next?', sn);
+    live.find((e) => e.textContent === ch)!.remove(); sw.textContent += ch; spring(sw, 260);
+  }
+  coach?.happy(); await cont(500);
+  // 7. memorise B: first letters of the key line, then the words fade round by round
+  body.innerHTML = '';
+  const fv = H('div', 'cap', '<b>MEMORISE · FROM THE FIRST LETTERS</b>'); const line = H('div', 'gapline');
+  const key = 'He said: “Do not get angry.”'.split(' ');
+  line.innerHTML = key.map((w) => `<span class="fw on"><span class="fl on">${w.replace(/^(\W*\w)(.*)$/, '$1')}</span><span class="fr on">${w.replace(/^(\W*\w)/, '')}</span></span>`).join(' ');
+  fv.append(line); body.append(fv); rise(fv); setBar(80);
+  const rest = [...line.querySelectorAll('.fr')] as HTMLElement[];
+  rest.forEach((e) => { e.style.opacity = '0'; });
+  const r1 = H('div', 'opt2', 'Show the words'); body.append(r1); rise(r1);
+  await tapAt(r1); rest.forEach((e, i) => { e.style.transition = `opacity .25s ${i * 60}ms`; e.style.opacity = '1'; }); r1.remove();
+  await sleep(900);
+  for (const [round, n] of [[1, 2], [2, 4], [3, key.length]].entries()) {
+    const ws = [...line.querySelectorAll('.fw')] as HTMLElement[];
+    ws.slice(-n[1]).forEach((e, i) => { e.style.transition = `opacity .4s ${i * 60}ms`; e.style.opacity = '.07'; });
+    fv.querySelector('b')!.textContent = `MEMORISE · ROUND ${round + 1} OF 3 · SAY IT`;
+    const ok = H('div', 'opt2', round < 2 ? 'I said it · hide more' : 'I said it all'); body.append(ok); rise(ok);
+    await tapAt(ok); ok.remove(); setBar(82 + round * 4);
+  }
+  ([...line.querySelectorAll('.fw')] as HTMLElement[]).forEach((e) => { e.style.opacity = '1'; }); coach?.cheer(1200); confetti(fv, 16);
+  await cont(700);
+  // 8. the same scene, done right + why it matters today
   await lessonScene(true); setBar(95);
   const why = H('div', 'ref', 'Today: the next time something annoys you, wait one breath before you answer.'); body.append(why); rise(why, 400);
   setBar(100); await cont(1200); done();
