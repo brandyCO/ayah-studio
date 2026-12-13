@@ -59,7 +59,7 @@ const done = () => {
   const end = H('div', 'demoend', `<a href="?k=${k}">↻ Again</a><a href="?">All formats</a>${nx ? `<a class="nx" href="?k=${nx}">Next: ${NAMES[nx]} ›</a>` : ''}`);
   app.append(end); rise(end);
 };
-const NAMES: Record<string, string> = { chat: '1. Hadith as chat', ayah: '2. Ayah word glow', dhikr: '3. Dhikr counter', flips: '4. Flip cards', choice: '5. Story + your choice', swipe: '6. This or that', timeline: '7. Timeline', map: '8. Map', steps: '9. Wudu steps', myth: '10. Myth or fact', scenario: '11. Scenario', roots: '12. Root builder', fade: '13. Fade-out', letters: '14. First letters', puzzle: '15. Puzzle', gapear: '16. Gap by ear', echo: '17. Echo', recite: '18. Recite to me', page: '19. Page map', review: '20. Daily review', boss: '21. Boss challenge' };
+const NAMES: Record<string, string> = { lesson: '★ A full lesson: Do not get angry', chat: '1. Hadith as chat', ayah: '2. Ayah word glow', dhikr: '3. Dhikr counter', flips: '4. Flip cards', choice: '5. Story + your choice', swipe: '6. This or that', timeline: '7. Timeline', map: '8. Map', steps: '9. Wudu steps', myth: '10. Myth or fact', scenario: '11. Scenario', roots: '12. Root builder', fade: '13. Fade-out', letters: '14. First letters', puzzle: '15. Puzzle', gapear: '16. Gap by ear', echo: '17. Echo', recite: '18. Recite to me', page: '19. Page map', review: '20. Daily review', boss: '21. Boss challenge' };
 const ORDER = Object.keys(NAMES);
 const get = async (c: string, u: string, id: string, lang = 'en') => (await (await fetch(`./data/courses/${c}/${lang}/${u}.json`)).json()).items[id];
 const quran = async () => (await (await fetch('./data/quran-uthmani.json')).json()).surahs as string[][];
@@ -90,7 +90,7 @@ async function chat() {
   await title('Chat: hold a bubble for its words', 'then keep the key line as a sticker');
   const ar = (await get('arbain', 'u2', '4709', 'ar').catch(() => null))?.t as string | undefined;
   const scroll = H('div', 'scroll'); body.append(scroll);
-  const nar = H('div', 'nar', 'A man said to the Prophet ﷺ: “Advise me.”'); scroll.append(nar); rise(nar);
+  const nar = H('div', 'nar', 'Abu Hurayrah reported: A man came to the Prophet ﷺ and said: “Advise me.”'); scroll.append(nar); rise(nar);
   await sleep(900);
   const row = H('div', 'row m'), who = H('div', 'who', 'THE PROPHET ﷺ');
   const gl: [string, string][] = [['لَا', 'do not'], ['تَغْضَبْ', 'get angry']];
@@ -105,7 +105,7 @@ async function chat() {
   b.classList.add('held'); coach?.think();
   b.querySelectorAll('.gl').forEach((g, i) => (g as HTMLElement).style.transitionDelay = `${i * 260}ms`);
   await sleep(2600); b.classList.remove('held'); hint.remove();
-  const nar2 = H('div', 'nar', 'He repeated it several times. Each time he said:'); scroll.append(nar2); rise(nar2);
+  const nar2 = H('div', 'nar', 'He repeated that several times, and every time, he would say:'); scroll.append(nar2); rise(nar2);
   await sleep(1100);
   const row2 = H('div', 'row m'); const k2 = H('div', 'b key', '“Do not get angry.”'); row2.append(k2); scroll.append(row2); spring(k2);
   setBar(60); await sleep(1100);
@@ -733,7 +733,97 @@ async function boss() {
   await cont(2600); done();
 }
 
-const RUN: Record<string, () => Promise<void>> = { chat, ayah, dhikr, flips, choice, swipe, timeline, map, steps, myth, scenario, roots, fade, letters, puzzle, gapear, echo, recite, page, review, boss };
+
+// ================= A full lesson: one hadith carried through several formats (Marwan 13 Dec) =================
+/** Wait for the right tile (demo: the user's tap; a wrong one shakes and the coach encourages; video: taps the right one). */
+async function pick(opts: HTMLElement[], right: number, why?: (i: number) => string, note?: HTMLElement) {
+  if (!PLAY) { await sleep(1400); await tapAt(opts[right]); return; }
+  await new Promise<void>((r) => opts.forEach((o, i) => o.addEventListener('click', () => {
+    if (i === right) { navigator.vibrate?.(20); r(); return; }
+    shake(o); o.classList.add('bad'); setTimeout(() => o.classList.remove('bad'), 700); coach?.encourage(); navigator.vibrate?.([10, 40, 10]);
+    if (note && why) { note.textContent = why(i); spring(note, 300); }
+  })));
+}
+const CHARGER = '<svg viewBox="0 0 60 40"><rect x="2" y="6" width="18" height="30" rx="4" fill="#3C4A57"/><rect x="5" y="10" width="12" height="20" rx="2" fill="#7FD1FF"/><path d="M20 30 C34 34, 38 14, 54 18" stroke="#ECEFF1" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="50" y="14" width="8" height="8" rx="2" fill="#ECEFF1"/></svg>';
+async function lessonScene(done: boolean) {
+  body.innerHTML = '';
+  const st = H('div', 'stage', BEDROOM);
+  const bro = H('div', 'bedf', still(FRIEND, done ? 'happy' : 'aside')); bro.style.left = '62%'; bro.style.bottom = '18px';
+  const meA = H('div', 'bedf', still(ME, done ? 'calm' : 'set')); meA.style.left = '8%'; meA.style.bottom = '18px';
+  const ch = H('div', 'chg', CHARGER);
+  st.append(meA, bro, ch);
+  const cap = H('div', 'cap', `<b>${done ? 'THE SAME MOMENT, DONE RIGHT' : 'IMAGINE'}</b>`);
+  body.append(st, cap); rise(st); rise(cap, 120);
+  if (!done) {
+    ch.animate([{ transform: 'translateX(-60px)' }, { transform: 'translateX(60px)' }], { duration: 1200, delay: 600, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' });
+    await tell(cap, 'Your brother took your charger again. The words are already rising in your throat…', 70);
+    const heat = H('div', 'heat'); st.append(heat); heat.animate([{ opacity: 0 }, { opacity: .55 }], { duration: 900, fill: 'forwards' });
+  } else {
+    await tell(cap, 'You breathe, stay quiet a moment, then ask kindly. He hands it back and says sorry.', 70);
+    for (let i = 0; i < 4; i++) { const h = H('i', 'heart', '♥'); h.style.left = `${150 + i * 16}px`; st.append(h); h.animate([{ transform: 'translateY(0) scale(.5)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: `translate(${(i - 2) * 10}px,-80px)`, opacity: 0 }], { duration: 1500, delay: i * 140, fill: 'forwards' }); }
+    coach?.cheer(1400);
+  }
+}
+async function lesson() {
+  await title('A full lesson', 'one hadith, seven screens, five formats');
+  const x = await get('arbain', 'a2', '4709');
+  if (!/Do not (get|become) angry/.test(x.t)) throw new Error('text changed');
+  // 1. opening scene
+  await lessonScene(false); setBar(10); await cont(800);
+  // 2. the hadith as chat
+  body.innerHTML = '';
+  const sc = H('div', 'scroll'); body.append(sc);
+  const chip = H('div', 'chip', '📜 A hadith about anger'); sc.append(chip); rise(chip);
+  await sleep(500);
+  const nar = H('div', 'nar', 'Abu Hurayrah reported: A man came to the Prophet ﷺ and said: “Advise me.”'); sc.append(nar); rise(nar); await cont(900);
+  for (const [i, t] of ['“Do not get angry.”', 'He repeated that several times, and every time, he would say:', '“Do not get angry.”'].entries()) {
+    const row = H('div', i === 1 ? 'nar' : 'row m'); if (i === 1) row.textContent = t; else { row.append(H('div', 'who', 'THE PROPHET ﷺ'), H('div', 'b key', t)); }
+    sc.append(row); spring(row); coach?.nod(); setBar(16 + i * 5); await cont(700);
+  }
+  sc.append(Object.assign(H('div', 'ref'), { textContent: x.s })); await cont(500);
+  // 3. this or that (our own everyday cases, one clear answer each)
+  body.innerHTML = '';
+  const ask = H('div', 'ask', 'Which one follows the advice?');
+  const cases: [string, string, number][] = [['Shout back right away', 'Take a breath first', 1], ['Walk away for a minute', 'Send an angry message', 0], ['Say “I need a moment”', 'Slam the door', 0]];
+  const note = H('div', 'ref'); const combo = H('div', 'combo', '');
+  body.append(ask, H('div', 'ref', 'Our own everyday cases'), note, combo); rise(ask); setBar(32);
+  for (const [i, [a, b, r]] of cases.entries()) {
+    const box = H('div', 'choose'); const A = H('div', 'opt2', a), B = H('div', 'opt2', b); box.append(A, B); body.insertBefore(box, note); rise(box);
+    note.textContent = '';
+    await pick([A, B], r, () => 'That one lets the anger win. Try the other.', note);
+    [A, B][r].classList.add('sel'); coach?.happy(); combo.innerHTML = `<b>${i + 1}</b> IN A ROW${i >= 2 ? ' 🔥' : ''}`; spring(combo, 360);
+    setBar(36 + i * 6); await sleep(700); box.remove();
+  }
+  await cont(400);
+  // 4. scenario: what would you do?
+  body.innerHTML = '';
+  const q = H('div', 'cap', '<b>YOUR TURN</b>'); body.append(q); rise(q);
+  await tell(q, 'He has your charger and your phone is on 3%. What do you do?', 60);
+  const box = H('div', 'choose'); const o1 = H('div', 'opt2', 'Grab it and tell him off'), o2 = H('div', 'opt2', 'Breathe, then ask: “Can I have it back, please?”');
+  box.append(o1, o2); const n2 = H('div', 'ref'); body.append(box, n2); rise(box); coach?.think(); setBar(56);
+  await pick([o1, o2], 1, () => 'You would win the charger and lose the moment. There is something better.', n2);
+  o2.classList.add('sel'); coach?.proud(); await cont(900);
+  // 5. fill the gap
+  body.innerHTML = '';
+  const g = H('div', 'cap', '<b>FILL IN WHAT HE ﷺ SAID</b><div class="gapline">“Do not get <span class="gap">&nbsp;&nbsp;&nbsp;&nbsp;</span>.”</div>'); body.append(g); rise(g);
+  const gb = H('div', 'choose'); const gs = ['tired', 'angry', 'upset'].map((w) => { const e = H('div', 'opt2', w); gb.append(e); return e; });
+  body.append(gb); rise(gb); setBar(68);
+  await pick(gs, 1); (g.querySelector('.gap') as HTMLElement).textContent = 'angry'; spring(g.querySelector('.gap')!, 300); coach?.happy(); await cont(800);
+  // 6. quick review: the key line from memory (it fades away)
+  body.innerHTML = '';
+  const fv = H('div', 'cap', '<b>SAY IT FROM MEMORY</b>'); const line = H('div', 'gapline'); const ws = '“Do not get angry.”'.split(' ');
+  line.innerHTML = ws.map((w) => `<span class="fw">${w}</span>`).join(' '); fv.append(line); body.append(fv); rise(fv); setBar(80);
+  const fws = [...line.querySelectorAll('.fw')] as HTMLElement[];
+  for (const e of fws.reverse()) { await sleep(700); e.style.transition = 'opacity .4s'; e.style.opacity = '.08'; }
+  const said = H('div', 'opt2', 'I said it'); body.append(said); rise(said);
+  await tapAt(said); fws.forEach((e) => { e.style.opacity = '1'; }); coach?.cheer(1200); await cont(600);
+  // 7. the same scene, done right + why it matters today
+  await lessonScene(true); setBar(95);
+  const why = H('div', 'ref', 'Today: the next time something annoys you, wait one breath before you answer.'); body.append(why); rise(why, 400);
+  setBar(100); await cont(1200); done();
+}
+
+const RUN: Record<string, () => Promise<void>> = { lesson, chat, ayah, dhikr, flips, choice, swipe, timeline, map, steps, myth, scenario, roots, fade, letters, puzzle, gapear, echo, recite, page, review, boss };
 if (k && RUN[k]) void RUN[k]();
 else {
   const m = H('div', 'demomenu', `<h1>Lesson formats demo</h1><p>Tap a format. When a ring pulses, tap there to go on. Drags and audio play by themselves in this preview.</p>${ORDER.map((x) => (x === 'chat' ? `<a href="./hchat.html">1. Hadith as chat (the approved chat)</a><a href="?k=chat">1b. Chat upgrades: hold for meanings, key-line sticker</a>` : `<a href="?k=${x}">${NAMES[x]}</a>`)).join('')}`);
