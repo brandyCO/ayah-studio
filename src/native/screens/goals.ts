@@ -6,13 +6,13 @@ import { LIGHT_STAR } from '../../ui/lanternArt';
 import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
-import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, waitingFor, alpha, bar, card, chip, drawn, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
+import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, waitingFor, alpha, bar, card, chip, drawn, drawnDone, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
 import { streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
 import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
 import { badgeStates, badgeDone } from '../../data/badges';
 import { BADGE_LIGHT } from '../../data/goals';
-import { claimBadgeMoment, claimDayChest, claimGoalChest, claimKahfChest, claimWeekChest, goFor, harvestChests, openAdhkarSession, openDuaSession, waitingChests } from '../../data/goalActions';
+import { claimBadgeMoment, claimDayChest, claimGoalChest, claimKahfChest, claimWeekChest, goFor, harvestChests, openAdhkarSession, openChest, openDuaSession, waitingChests } from '../../data/goalActions';
 import { account } from '../../cloud/auth';
 import { rewardPalette } from '../../ui/theme';
 import { toast } from '../../ui/dom';
@@ -73,6 +73,50 @@ const LANTERN = '<path d="M9 3h6M12 3v2" stroke="currentColor" stroke-width="1.8
 
 let goalTab: 'day' | 'week' | 'ch' = (() => { try { const v = localStorage.getItem('meGoalTab'); return v === 'week' || v === 'ch' ? v : 'day'; } catch { return 'day'; } })();
 
+// A chest brought forward (Marwan 2026-12-13, the after-lesson reward order): a goal chest the learner left for later in a
+// lesson's after-flow (sessionStorage `goalsFocus` = its claim id, set by courseRun.ts) waits on its own side of the goals
+// card with a soft amber light round its row for a few seconds; a notification's Claim (`meFocus` 'claim' + `meFocusId`,
+// ui/notifTap.ts) opens that very chest at once, as the web's Goals does (ui/me.ts focusClaim). Either way it is the same
+// chest and the same moment as a tap on it.
+let lit: { id: string; until: number } | null = null;
+const LIT_MS = 3500;
+const isLit = (id: string) => !!lit && lit.id === id && Date.now() < lit.until;
+function takeFocus(): { id: string; open: boolean } | null {
+  try {
+    const s = sessionStorage;
+    if (s.getItem('meFocus') === 'claim') {
+      const id = s.getItem('meFocusId') ?? '';
+      s.removeItem('meFocus'); s.removeItem('meFocusId');
+      return { id, open: !!id };
+    }
+    const id = s.getItem('goalsFocus');
+    if (id) { s.removeItem('goalsFocus'); return { id, open: false }; }
+  } catch { /* private window */ }
+  return null;
+}
+async function bringChest(again: () => void) {
+  const f = takeFocus();
+  if (!f) return;
+  if (f.id.startsWith('b:')) {
+    const b = badgeStates().find((x) => x.def.id === f.id.slice(2));
+    if (f.open && b?.earned && !badgeDone(b.def.id)) setTimeout(() => void claimBadgeMoment(b.def), 350);
+    return;
+  }
+  const waiting = await waitingChests();
+  const c = f.id ? waiting.find((x) => x.id === f.id) : waiting[0]; // opened or taken since: nothing to bring
+  if (!c) return;
+  if (f.open) { setTimeout(() => void openChest(c.id, c.light, c.m), 350); return; }
+  goalTab = c.id === weekAllId() || weekGoals().some((g) => g.id === c.id) ? 'week' : 'day';
+  // its chest's picture first (a tier this phone may not have drawn yet), so the light is never round an empty place
+  const k = await chestArt(c.light, 'ready', true);
+  await Promise.race([drawnDone(k), new Promise((r) => setTimeout(r, 1500))]);
+  lit = { id: c.id, until: Date.now() + LIT_MS };
+  again();
+  setTimeout(() => { if (lit?.id === c.id) { lit = null; again(); } }, LIT_MS + 50);
+}
+/** The light round a row brought forward (behind it, past its sides; nothing else moves). */
+const litBox = (id: string): N | null => isLit(id) ? colN({ abs: [-4, -10, -4, -10], r: 16, bg: '#29ffb02e', bd: [2, '#a6ffb02e'], anim: 'pulse' }) : null;
+
 /** Mounts the Goals tab on the phone for the route's (empty) screen element. */
 export function mount(root: HTMLElement): () => void {
   // Any change of data clears the cards kept; a tab switch (or the hifz card opening) repaints from them at once.
@@ -89,12 +133,16 @@ export function mount(root: HTMLElement): () => void {
   switchOnly = () => scr.paint();
   waitingFor.set(SID, () => [...making.keys()]);
   const scr = surface(SID, root, build, ['journey-changed', 'goals-changed', 'garden-changed', 'sync-arrived', 'theme-changed', 'notifs-changed', 'rank-cache', 'weekgift-changed', 'prayer-changed', 'my-look', 'pacts-changed']);
+  // a chest left for later in a lesson, or a notification's Claim: only once Goals is the screen shown
+  const bring = () => { if (root.isConnected && !root.classList.contains('screen-kept') && !root.classList.contains('screen-warm')) void bringChest(() => { drop(/^goals:/); scr.paint(); }); };
+  const bringSoon = window.setTimeout(bring, 0);
+  root.addEventListener('screen-shown', bring);
   // The clock moves the sky, the reset countdowns, the prayer line and the lantern whose time it is; nothing else.
   const tick = window.setInterval(() => { drop(/^(hero|goals:|pray|lanterns)/); scr.paint(); }, 30_000);
   // Today's hifz folds back when Goals is left (another tab or page)
   const fold = () => { if (hifzOpen) { hifzOpen = false; parts.delete('hifz'); scr.paint(); } };
   addEventListener('hashchange', fold); addEventListener('screen-hidden', fold);
-  return () => { for (const e of EV) removeEventListener(e, fresh); for (const [e, f] of some) removeEventListener(e, f); parts.clear(); making.clear(); partGen++; clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
+  return () => { clearTimeout(bringSoon); root.removeEventListener('screen-shown', bring); for (const e of EV) removeEventListener(e, fresh); for (const [e, f] of some) removeEventListener(e, f); parts.clear(); making.clear(); partGen++; clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
 }
 
 // Each card of the screen is kept, with its taps, until the data changes (Marwan 2026-12-07: "Today / This week /
@@ -321,11 +369,11 @@ async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
 }
 
 // —— the goals: Today | This week ——
-async function chestArt(light: number, state: 'locked' | 'ready' | 'open'): Promise<string> {
+async function chestArt(light: number, state: 'locked' | 'ready' | 'open', first = false): Promise<string> {
   const { chest, chestTier } = await import('../../ui/chest');
   // Without its aura: as a picture the aura came out as a square box of light (Marwan 2026-12-05); a round glow is laid
   // behind the chest instead (chestN).
-  return drawnLater(`chest2:${chestTier(light)}:${state}:${light}`, () => { const e = chest(light, state, ''); e.querySelectorAll('.ck-aura').forEach((a) => a.remove()); return e; }, 56, 56);
+  return drawnLater(`chest2:${chestTier(light)}:${state}:${light}`, () => { const e = chest(light, state, ''); e.querySelectorAll('.ck-aura').forEach((a) => a.remove()); return e; }, 56, 56, first);
 }
 const AMBER = '#fff59f00';
 const goalsOpen = new Set<string>();
@@ -378,6 +426,7 @@ async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, cla
   // Duolingo's quest row (Marwan 2026-12-08): plain on the card, the picture, the title (its button beside it) and the
   // bar with its chest sitting on the bar's end; the rows are parted by thin lines (goalsList).
   return row({ k: g.id, gap: 14, al: 'c', p: [6, 0, 6, 0] },
+    litBox(g.id),
     await questIcon(g.kind, gc, met),
     colN({ grow: 1, gap: 6 },
       act ? row({ gap: 8, al: 'c' }, colN({ grow: 1 }, titleT(L, goalLabel(g))), act) : titleT(L, goalLabel(g)),
@@ -387,6 +436,7 @@ async function goalRow(tp: Taps, L: Look, g: GoalProgress, claimed: boolean, cla
 async function allRow(tp: Taps, L: Look, k: string, label: string, n: number, of: number, light: number, claimed: boolean, claim: () => void, doneLine = ''): Promise<N> {
   const met = n >= of;
   return row({ k, gap: 14, al: 'c', p: [6, 0, 6, 0] },
+    litBox(k === 'wall' ? weekAllId() : 'all'),
     await questIcon('custom', AMBER, met && claimed),
     colN({ grow: 1, gap: 6 }, titleT(L, label),
       barEnd(qBar(L, n / of, AMBER, track(L), met && claimed && doneLine ? doneLine : `${n} / ${of}`, `w:${label}`), await chestN(tp, light, claimed ? 'open' : met ? 'ready' : 'locked', claim, 50), 50)));
