@@ -8,7 +8,9 @@ import { scene } from '../src/ui/actPics';
 import { initI18n } from '../src/i18n';
 
 await initI18n();
-const k = new URLSearchParams(location.search).get('k') ?? 'chat';
+const QS = new URLSearchParams(location.search);
+const PLAY = QS.has('play') || location.pathname.endsWith('/') || location.pathname.endsWith('index.html');
+const k = QS.get('k') ?? (PLAY ? '' : 'chat');
 const H = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const show = (s: string) => s.replace(/\s*\(may Allah's peace and blessings be upon him\)/g, ' ﷺ');
@@ -31,7 +33,15 @@ const ME: Fig = normalize({ ...DEFAULT, hold: 0 } as Fig);
 const FRIEND: Fig = normalize({ ...DEFAULT, body: 2, hair: 6, hairC: 1, beard: 0, head: 0, outfit: 2, outC: 5, hold: 0, skin: 4 } as Fig);
 const coach = actor('', encode(ME));
 if (coach) meBox.append(coach.el);
+/** Demo mode: wait for the real tap on the element (a pulsing ring shows where). */
+const waitTap = (el: Element) => new Promise<void>((res) => {
+  const ring = H('div', 'hint'); const b = el.getBoundingClientRect();
+  ring.style.left = `${b.left + b.width / 2}px`; ring.style.top = `${b.top + b.height / 2}px`; app.append(ring);
+  const go = (e: Event) => { const r = el.getBoundingClientRect(), pe = e as PointerEvent, pad = 14; if (pe.clientX < r.left - pad || pe.clientX > r.right + pad || pe.clientY < r.top - pad || pe.clientY > r.bottom + pad) return; document.removeEventListener('pointerdown', go, true); ring.remove(); navigator.vibrate?.(12); res(); };
+  document.addEventListener('pointerdown', go, true);
+});
 const tapAt = async (el: Element, hold = 0) => {
+  if (PLAY) await waitTap(el);
   const b = el.getBoundingClientRect();
   ripple.style.left = `${b.left + b.width / 2}px`; ripple.style.top = `${b.top + b.height / 2}px`;
   ripple.classList.remove('go', 'hold'); void ripple.offsetWidth; ripple.classList.add(hold ? 'hold' : 'go');
@@ -42,10 +52,18 @@ async function title(t: string, small: string) {
   const ti = H('div', 'title', `${t}<small>${small}</small>`); app.append(ti);
   await sleep(1700); ti.style.opacity = '0'; await sleep(400); ti.remove();
 }
-const done = () => { (window as unknown as { __done: boolean }).__done = true; };
-const get = async (c: string, u: string, id: string, lang = 'en') => (await (await fetch(`/data/courses/${c}/${lang}/${u}.json`)).json()).items[id];
-const quran = async () => (await (await fetch('/data/quran-uthmani.json')).json()).surahs as string[][];
-const wbw = async () => (await (await fetch('/data/en-wbw.json')).json()).surahs as string[][];
+const done = () => {
+  (window as unknown as { __done: boolean }).__done = true;
+  if (!PLAY) return;
+  const i = ORDER.indexOf(k), nx = ORDER[i + 1];
+  const end = H('div', 'demoend', `<a href="?k=${k}">↻ Again</a><a href="?">All formats</a>${nx ? `<a class="nx" href="?k=${nx}">Next: ${NAMES[nx]} ›</a>` : ''}`);
+  app.append(end); rise(end);
+};
+const NAMES: Record<string, string> = { chat: '1. Hadith as chat', ayah: '2. Ayah word glow', dhikr: '3. Dhikr counter', flips: '4. Flip cards', choice: '5. Story + your choice', swipe: '6. This or that', timeline: '7. Timeline', map: '8. Map', steps: '9. Wudu steps', myth: '10. Myth or fact', scenario: '11. Scenario', roots: '12. Root builder', fade: '13. Fade-out', letters: '14. First letters', puzzle: '15. Puzzle', gapear: '16. Gap by ear', echo: '17. Echo', recite: '18. Recite to me', page: '19. Page map', review: '20. Daily review', boss: '21. Boss challenge' };
+const ORDER = Object.keys(NAMES);
+const get = async (c: string, u: string, id: string, lang = 'en') => (await (await fetch(`./data/courses/${c}/${lang}/${u}.json`)).json()).items[id];
+const quran = async () => (await (await fetch('./data/quran-uthmani.json')).json()).surahs as string[][];
+const wbw = async () => (await (await fetch('./data/en-wbw.json')).json()).surahs as string[][];
 const words = (ay: string) => ay.replace(/\s\S+$/, '').split(' ');
 async function tell(el: HTMLElement, s: string, ms = 85) {
   el.innerHTML += (el.querySelector('span') ? ' ' : '') + s.trim().split(' ').map((w) => `<span>${w}</span>`).join(' ');
@@ -83,7 +101,8 @@ async function chat() {
   setBar(30); await sleep(1300);
   const hint = H('div', 'chip', 'HOLD A BUBBLE'); scroll.append(hint); rise(hint);
   await sleep(700);
-  void tapAt(b, 1400); b.classList.add('held'); coach?.think();
+  if (PLAY) await tapAt(b, 1400); else void tapAt(b, 1400);
+  b.classList.add('held'); coach?.think();
   b.querySelectorAll('.gl').forEach((g, i) => (g as HTMLElement).style.transitionDelay = `${i * 260}ms`);
   await sleep(2600); b.classList.remove('held'); hint.remove();
   const nar2 = H('div', 'nar', 'He repeated it several times. Each time he said:'); scroll.append(nar2); rise(nar2);
@@ -131,7 +150,7 @@ async function ayah() {
 // Dhikr: a gentle tap rhythm, a new colour each round, and "say it aloud" counting.
 async function dhikr() {
   await title('Dhikr: a rhythm, a colour for each round', 'say it aloud and the app counts along');
-  const d = (await (await fetch('/data/adhkar.json')).json()).items.find((x: { id: string }) => x.id === 'h12');
+  const d = (await (await fetch('./data/adhkar.json')).json()).items.find((x: { id: string }) => x.id === 'h12');
   const card = H('div', 'dk', `<div class="ar">${d.ar}</div><div class="en">${d.en}</div>`);
   const C = 2 * Math.PI * 70, COL = ['#FFC800', '#2EC4B6', '#CE82FF'];
   const ring = H('div', 'ring', `<svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="70" fill="none" stroke="#37464f" stroke-width="14"/><circle class="arc" cx="85" cy="85" r="70" fill="none" stroke="${COL[0]}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" style="transition:stroke-dashoffset .5s cubic-bezier(.3,1.4,.5,1), stroke .4s"/></svg><div class="n"><div>0<small>of 3</small></div></div><div class="pulse"></div>`);
@@ -330,7 +349,7 @@ const WU_ICON: Record<string, string> = {
 const WU_NAME: Record<string, string> = { face: 'Wash the face', arms: 'Forearms to the elbows', head: 'Wipe over the head', feet: 'Feet to the ankles' };
 async function steps() {
   await title('Steps: wudu, in order', 'from Al-Ma\'idah 5:6, then spot the mistake');
-  const e = (await (await fetch('/data/en-sahih.json')).json()).surahs[4][5] as string;
+  const e = (await (await fetch('./data/en-sahih.json')).json()).surahs[4][5] as string;
   const line = 'wash your faces and your forearms to the elbows and wipe over your heads and wash your feet to the ankles';
   if (!e.includes(line)) throw new Error('ayah text changed');
   const ay = H('div', 'lead2', `<small>Al-Ma'idah · 5:6</small>“…${line}…”`);
@@ -624,7 +643,7 @@ async function recite() {
 // Page map: the ayah on the real mushaf page.
 async function page() {
   await title('Page map: see where it sits', 'the real mushaf page, for visual memory');
-  const pgs = (await (await fetch('/data/mushaf.json')).json()).pages; const p = (Array.isArray(pgs) ? pgs[603] : pgs['604']) as { lines: unknown[] };
+  const pgs = (await (await fetch('./data/mushaf.json')).json()).pages; const p = (Array.isArray(pgs) ? pgs[603] : pgs['604']) as { lines: unknown[] };
   const q = await quran();
   const bas = words(q[0][0]).join(' ');
   const pg = H('div', 'mp');
@@ -715,4 +734,8 @@ async function boss() {
 }
 
 const RUN: Record<string, () => Promise<void>> = { chat, ayah, dhikr, flips, choice, swipe, timeline, map, steps, myth, scenario, roots, fade, letters, puzzle, gapear, echo, recite, page, review, boss };
-void RUN[k]();
+if (k && RUN[k]) void RUN[k]();
+else {
+  const m = H('div', 'demomenu', `<h1>Lesson formats demo</h1><p>Tap a format. When a ring pulses, tap there to go on. Drags and audio play by themselves in this preview.</p>${ORDER.map((x) => `<a href="?k=${x}">${NAMES[x]}</a>`).join('')}`);
+  app.replaceChildren(m);
+}
