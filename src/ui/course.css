@@ -445,3 +445,6 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 /* This or that: two teachings side by side */
 .cl-opts.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cl-opts.pair > * { min-height: 150px; display: grid; place-items: center; text-align: center; padding: 14px 10px; line-height: 1.35; }
+/* echo: a line in growing parts, each with its speaker */
+.cc-echo { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: var(--card, rgba(127,127,127,.08)); margin-block: 6px; }
+.cc-echo .cc-plays { flex: none; }

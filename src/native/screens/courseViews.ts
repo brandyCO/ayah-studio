@@ -44,6 +44,7 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         const kids = viewNodes(v.kids, taps, th, hadith, { ...o, folds, inQuote: quote, at: `${key}.` });
         if (!v.cls || listen) return colN({ gap: 12, al: listen ? 'c' : 'x', p: listen ? [16, 0, 16, 0] : [0, 0, 0, 0] }, ...kids);
         const b = cssBox(v.cls, v.cls === 'gb-item' ? GB : CL);
+        if (v.cls === 'cc-echo') return row({ gap: 10, al: 'c', ...b }, colN({ grow: 1 }, kids[0]), ...kids.slice(1)); // a growing part beside its speaker
         // a class course.css gives no card (the Guidebook's ayah groups) stays a plain column, as on the web
         const boxN = colN({ gap: quote ? 6 : 12, al: quote ? 'c' : 'x', ...b }, ...kids);
         return v.cls === 'gb-item' ? colN({ p: [0, 0, 12, 0] }, boxN) : boxN; // the card's margin-bottom

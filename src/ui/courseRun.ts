@@ -17,7 +17,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, flipsCard, missingCard, totCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -27,7 +27,7 @@ import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
 import { mark } from '../usage';
-import { sayLines, sayText, stopVoice, voiceOf } from '../data/courseVoice';
+import { sayLines, sayText, voicedOf, stopVoice, voiceOf } from '../data/courseVoice';
 import { answered, cardId, flushAnswers, recall, refreshPool, seenFmt, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
@@ -167,7 +167,7 @@ export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items |
     const items = await hadithUnit(c, u);
     if (!items?.length) return null;
     // Voice A: which hadiths have their clips (asked briefly, never waited on for long)
-    if (c === 'arbain') await Promise.race([Promise.all(items.map(async (x) => { x.say = !!(await voiceOf(String(x.id))); })), new Promise((r) => setTimeout(r, 400))]);
+    if (c === 'arbain') await Promise.race([Promise.all(items.map(async (x) => { x.say = !!(await voiceOf(String(x.id))); if (x.say) x.sayL = await voicedOf(String(x.id), hadithLines(x).map((l) => l.join(' '))); })), new Promise((r) => setTimeout(r, 400))]);
     // Wrong lessons come from far away (another level's topic), so a wrong choice is never also true of this hadith.
     const all = map.levels.flatMap((lv) => lv.units);
     const far = all[(all.findIndex((x) => x.id === u.id) + Math.floor(all.length / 2)) % all.length];
@@ -268,25 +268,29 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   const miss = (i: number, k: number) => { const m = missingCard(it, i, seed + k, it.farA ?? []); return m ? [m] : []; };
   const mem = (i: number, kind: MemoryKind, li: number, lv: number) => { const m = memoryCard(it.items[i], i, kind, li, lv, rnd); return m ? [m] : []; };
   const L = (i: number) => Math.max(1, hadithLines(it.items[i]).length);
+  // listening (Voice A): made only for a line whose voice passed its check
+  const hear = (i: number, li: number) => { const m = hearCard(it, i, li, seed + 11 + li); return m ? [m] : []; };
+  const gapE = (i: number, li: number) => { const m = gapEarCard(it, i, li, seed + 13 + li); return m ? [m] : []; };
+  const echo = (i: number, li: number) => { const m = echoCard(it, i, li); return m ? [m] : []; };
   const weak = weakOf(c, u).filter((i) => i < it.items.length);
   const out: Card[] = [];
   const hard = (cs: Card[]) => (r === 3 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
   switch (coin) {
     case 0: // meet A: the hadith, its meaning, then questions on it, the memorising starting gently from round 2
       if (r === 0) out.push(...teach(A), ...asks(A, 1, 3));
-      else out.push(...asks(A, r, 4), ...(r >= 2 ? mem(A, 'pieces', r, 0) : []), ...(r === 3 ? mem(A, 'fade', 0, 0) : []));
+      else out.push(...asks(A, r, 4), ...hear(A, r - 1), ...(r >= 2 ? mem(A, 'pieces', r, 0) : []), ...(r === 3 ? mem(A, 'fade', 0, 0) : []));
       break;
     case 1: // meet B and look back at A once; one hadith alone: its meaning, deeper
-      if (B >= 0) { if (r === 0) out.push(...teach(B), ...asks(B, 1, 3), ...asks(A, 2, 1)); else out.push(...asks(B, r, 4), ...asks(A, 2 + (r > 1 ? 1 : 0), 1)); }
-      else out.push(...asks(A, 1 + Math.min(2, r), 4), ...mem(A, 'pieces', r + 1, 0), ...(r >= 2 ? mem(A, 'fade', r, 1) : []));
+      if (B >= 0) { if (r === 0) out.push(...teach(B), ...asks(B, 1, 3), ...asks(A, 2, 1)); else out.push(...asks(B, r, 4), ...hear(B, r - 1), ...asks(A, 2 + (r > 1 ? 1 : 0), 1)); }
+      else out.push(...asks(A, 1 + Math.min(2, r), 4), ...hear(A, r + 1), ...mem(A, 'pieces', r + 1, 0), ...(r >= 2 ? mem(A, 'fade', r, 1) : []));
       break;
     case 2: // build A from memory: order, then first letters, then gaps that grow
       for (let k = 0; k < Math.min(2, L(A)); k++) out.push(...mem(A, 'pieces', r + k, 0), ...mem(A, r >= 1 ? 'letters' : 'fade', r + k, r));
-      out.push(...mem(A, 'fade', r + 2, Math.min(3, r + 1)), ...asks(A, 2, 1), ...(r >= 1 ? miss(A, r) : []));
+      out.push(...mem(A, 'fade', r + 2, Math.min(3, r + 1)), ...asks(A, 2, 1), ...(r >= 1 ? miss(A, r) : []), ...gapE(A, r), ...(r === 0 ? echo(A, 0) : []));
       break;
     case 3: // build B and link it to A; one hadith: spelling and fading on its other lines
-      if (B >= 0) out.push(...mem(B, 'pieces', r, 0), ...mem(B, r >= 1 ? 'letters' : 'fade', r + 1, r), ...mem(B, 'fade', r + 2, Math.min(3, r + 1)), ...mem(A, 'fade', r, Math.min(3, r + 1)), ...asks(B, 2, 1));
-      else out.push(...mem(A, 'spell', r, 0), ...mem(A, 'fade', r + 1, Math.min(3, r + 1)), ...mem(A, 'spell', r + 2, 0), ...mem(A, 'letters', r + 3, 0), ...asks(A, 3, 1));
+      if (B >= 0) out.push(...mem(B, 'pieces', r, 0), ...mem(B, r >= 1 ? 'letters' : 'fade', r + 1, r), ...mem(B, 'fade', r + 2, Math.min(3, r + 1)), ...mem(A, 'fade', r, Math.min(3, r + 1)), ...asks(B, 2, 1), ...gapE(B, r), ...(r === 0 ? echo(B, 0) : []));
+      else out.push(...gapE(A, r + 1), ...(r === 0 ? echo(A, 1) : []), ...mem(A, 'spell', r, 0), ...mem(A, 'fade', r + 1, Math.min(3, r + 1)), ...mem(A, 'spell', r + 2, 0), ...mem(A, 'letters', r + 3, 0), ...asks(A, 3, 1));
       break;
     case 4: { // apply: what it teaches, in life (its own lessons; never graded reflections) and its words once more
       const ids = B >= 0 ? [A, B] : [A];
@@ -300,7 +304,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
     case 5: { // mix: the weak first, every channel once, at a harder level
       const ids = [...new Set([...weak, A, ...(B >= 0 ? [B] : [])])].sort((x, y) => recall(`${c}:${u}:${x}:x`) - recall(`${c}:${u}:${y}:x`));
       const kinds: MemoryKind[] = ['letters', 'fade', 'spell', 'pieces'];
-      ids.forEach((i, k) => { out.push(...asks(i, 2 + (r > 1 ? 1 : 0), 2), ...mem(i, kinds[(r + k) % 4], r + k, 2), ...mem(i, kinds[(r + k + 1) % 4], r + k + 1, 3)); });
+      ids.forEach((i, k) => { out.push(...asks(i, 2 + (r > 1 ? 1 : 0), 2), ...(k === 0 ? hear(i, r + k + 2) : []), ...mem(i, kinds[(r + k) % 4], r + k, 2), ...mem(i, kinds[(r + k + 1) % 4], r + k + 1, 3)); });
       break;
     }
     default: { // 6, hold it: every line from its first letters, then from nothing
@@ -343,7 +347,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       const line = x.ln != null ? hadithLines(h)[x.ln]?.join(' ') : x.k === 'order' && x.ar ? x.pieces.join(' ') : null;
       return line ? { ...x, after: () => void sayText(String(h.id), line, slowing()) } : x;
     }
-    if (!h?.say || x.k !== 'read' || x.key.startsWith('flips') || x.key.startsWith('tip')) return x;
+    if (!h?.say || x.k !== 'read' || x.key.startsWith('flips') || x.key.startsWith('tip') || x.key.startsWith('echo')) return x;
     const say = () => void sayLines(String(h.id), 'ar', 0, 99, slowing());
     return { ...x, view: [...x.view, { t: 'play', play: say }], auto: r === 0 ? () => { if (!courseOpts().noAuto) say(); } : undefined };
   };
@@ -352,7 +356,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
 
 /** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
 const fmtKey = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
-const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot']);
+const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear']);
 /** The one screen that introduces a format the first time it comes (Marwan 13 Dec: a new format arrives once). */
 function tipCard(f: string): Card {
   return { k: 'read', key: `tip:${f}`, item: -1, view: [{ t: 'kicker', s: ct('c.newFmt') }, { t: 'lead', s: ct((TIPS.has(f) ? `c.tip.${f}` : 'c.tip.any') as 'c.tip.any') }] };

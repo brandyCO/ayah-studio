@@ -407,6 +407,57 @@ export function totCard(it: { kind: string; items: unknown[]; foreign?: string[]
     opts: (first ? [a, b] : [b, a]).map((label) => ({ label })), right: first ? 0 : 1 };
 }
 
+// ---------- Listening (Voice A, Marwan 13 Dec): only for a line whose voice passed its check (Hadith.sayL) ----------
+const bareW = (w: string) => w.replace(/[\u064B-\u0652\u0670«»"“”.,،:؛؟!]/g, '').replace(/[أإآٱ]/g, 'ا');
+const sayL = (x: Hadith, li: number) => !!x.say && !!x.sayL?.[li];
+/** Listen (spec 18 / gap by ear): the voice says a line; which of three lines was it? (the others: the hadith's own lines
+ *  or the unit's other hadiths', so every choice is the source's words) */
+export function hearCard(it: { kind: string; items: unknown[] }, i: number, li: number, seed: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
+  if (!x) return null;
+  const ls = hadithLines(x).map((l) => l.join(' ')); li = ls.length ? li % ls.length : 0;
+  if (!sayL(x, li)) return null;
+  const others = [...ls.filter((_, k) => k !== li), ...(it.items as Hadith[]).filter((y) => y !== x).flatMap((y) => hadithLines(y).map((l) => l.join(' ')))];
+  const wrong = shuffle(others, seeded(seed)).filter((t) => bareW(t) !== bareW(ls[li])).slice(0, 2);
+  if (wrong.length < 2) return null;
+  const opts = shuffle([ls[li], ...wrong], seeded(seed + 1)), say = () => void sayText(String(x.id), ls[li], slowing());
+  return { k: 'choice', key: `hear:${x.id}:${li}`, item: i, ln: li, fmt: 'hear', prompt: ct('c.qListen'), auto: say,
+    body: [box('cc-listen', play(say))], opts: opts.map((label) => ({ label, ar: true })), right: opts.indexOf(ls[li]) };
+}
+/** Gap by ear (spec 16): the line with one word left out, the whole line said; which word was it? */
+export function gapEarCard(it: { kind: string; items: unknown[] }, i: number, li: number, seed: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
+  if (!x) return null;
+  const all = hadithLines(x); li = all.length ? li % all.length : 0;
+  const ws = all[li] ?? [];
+  if (!sayL(x, li) || ws.length < 4) return null;
+  // a word said once in the line (another of its kind on screen would give it away)
+  const can = ws.map((w, k) => k).filter((k) => k > 0 && bareW(ws[k]).length >= 3 && ws.filter((y) => bareW(y) === bareW(ws[k])).length === 1);
+  if (!can.length) return null;
+  const gone = can[seed % can.length], right = ws[gone].replace(/[«»"“”.,،:؛؟!]/g, '');
+  const seen = new Set(ws.map(bareW)); // never a word the line itself shows
+  const pool = shuffle(all.flat().concat((it.items as Hadith[]).filter((y) => y !== x).flatMap((y) => hadithLines(y).flat())), seeded(seed + 2))
+    .map((w) => w.replace(/[«»"“”.,،:؛؟!]/g, '')).filter((w) => { const b = bareW(w); if (b.length < 3 || seen.has(b)) return false; seen.add(b); return true; });
+  if (pool.length < 2) return null;
+  const opts = shuffle([right, ...pool.slice(0, 2)], seeded(seed + 3)), say = () => void sayText(String(x.id), ws.join(' '), slowing());
+  return { k: 'choice', key: `gapear:${x.id}:${li}:${gone}`, item: i, ln: li, fmt: 'gapear', prompt: ct('c.qFill'), auto: say,
+    body: [box('cc-listen', play(say)), ar(ws.map((w, k) => (k === gone ? '＿＿＿' : w)).join(' '), 'mid')], opts: opts.map((label) => ({ label, ar: true })), right: opts.indexOf(right) };
+}
+/** Echo (spec 17): a line in growing parts, each with its speaker; say it after the voice, a little more each time. */
+export function echoCard(it: { kind: string; items: unknown[] }, i: number, li: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
+  if (!x) return null;
+  const all = hadithLines(x); li = all.length ? li % all.length : 0;
+  const ws = all[li] ?? [];
+  if (!sayL(x, li) || ws.length < 6) return null;
+  const n = ws.length >= 9 ? 3 : 2;
+  // each part ends where the source pauses (a comma) when one is near, else at an even share
+  const cut = (k: number) => { const t = Math.round((ws.length * k) / n); if (k === n) return ws.length; for (const d of [0, 1, -1, 2, -2]) { const j = t + d; if (j >= 2 && j < ws.length && /[،,.؛:]$/.test(ws[j - 1])) return j; } return t; };
+  const parts = Array.from({ length: n }, (_, k) => ws.slice(0, cut(k + 1)).join(' '));
+  return { k: 'read', key: `echo:${x.id}:${li}`, item: i, fmt: 'echo',
+    view: [{ t: 'kicker', s: ct('c.echoK') }, ...parts.map((p) => box('cc-echo', ar(p, 'mid'), play(() => void sayText(String(x.id), p, slowing()))))] };
+}
+
 /** Chat it out (Marwan 13 Dec): a friend's texts, the learner's reply (any is fine), then the friend's reaction and the
  *  hadith's own line with its source (`chatAnswered`). Hadith `no` (An-Nawawi's number), its `v`th chat. */
 const chatSeen = (): string[] => { try { return JSON.parse(localStorage.getItem('chatSeen') || '[]'); } catch { return []; } };

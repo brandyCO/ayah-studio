@@ -48,7 +48,7 @@ export interface CHadith {
   k?: string;
 }
 /** A hadith ready for a lesson: the reader's language (else English, marked `f`), and its Arabic. */
-export interface Hadith extends CHadith { id: number; a: string; an: string; /** the Arabic title (a verbatim part) */ ati?: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void; /** Voice A clips exist (courseVoice.ts) */ say?: boolean }
+export interface Hadith extends CHadith { id: number; a: string; an: string; /** the Arabic title (a verbatim part) */ ati?: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void; /** Voice A clips exist (courseVoice.ts) */ say?: boolean; /** per line of hadithLines(): has a voice */ sayL?: boolean[] }
 
 const KEY = 'courseDone';
 const PICK = 'courseNow';
