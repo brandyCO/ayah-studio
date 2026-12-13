@@ -9,6 +9,7 @@ import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
 import { chatOf } from '../data/hadithChat';
 import { chatCount, chatScript } from '../data/chatItOut';
+import { sayChat, sayText } from '../data/courseVoice';
 import { keyLine } from '../data/hadithCards';
 import { lang } from '../i18n';
 
@@ -31,14 +32,14 @@ export type V =
   | { t: 'fold'; title: string; kids: V[]; ar?: V[] }  // `ar`: the same in Arabic, behind two tiny AR / EN switches          // a section opened by a tap (Guidebook's hadiths)
   | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
   | { t: 'words'; items: [string, string, string][] } // Guidebook word cards: Arabic, meaning, small line
-  | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean } // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
+  | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean; /** tap the other person's bubble to hear it (Voice A) */ say?: (t: string) => void } // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
   /** a hadith as the chat its own words make (Marwan 12 Dec): 0 the Prophet ﷺ, 1 the one he spoke with, 2 a speaker the
    *  source does not name (middle), 3 the narration between; an empty bubble is the one to find */
   | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean }
   | { t: 'flips'; items: [string, string][] } // a list hadith's parts as cards: the Arabic, turned by a tap to its meaning
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
-  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string } }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
+  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
@@ -181,7 +182,8 @@ export function vDom(vs: V[]): HTMLElement {
         h('span', { class: 'cc-tile' }, h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
       case 'play': return h('span', { class: 'cc-plays' }, h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶')),
         h('button', { class: 'cc-play slow', type: 'button', 'aria-label': ct('c.playSlow'), onclick: () => playSlow(v.play) }, h('span', { 'aria-hidden': 'true' }, '🐢')));
-      case 'chat': return h('div', { class: 'cc-chat' }, ...v.lines.map(([who, t]) => h('p', { class: `cc-bub${who ? ' me' : ''}${t ? '' : ' gap'}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…')));
+      case 'chat': return h('div', { class: 'cc-chat' }, ...v.lines.map(([who, t]) => h('p', { class: `cc-bub${who ? ' me' : ''}${t ? '' : ' gap'}${v.say && !who && t ? ' say' : ''}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined,
+        onclick: v.say && !who && t ? () => v.say!(t) : undefined }, t || '…')));
       case 'flips': return h('div', { class: 'cc-flips', dir: 'rtl' }, ...v.items.map(([a, m], k) => {
         const b = !m ? h('button', { class: `cc-flip gap${a === '？' ? ' blank' : ''}`, type: 'button', disabled: true }) : h('button', { class: 'cc-flip', type: 'button', 'aria-pressed': 'false', onclick: () => { haptic(); const on = b.classList.toggle('on'); b.setAttribute('aria-pressed', String(on)); } },
           h('span', { class: 'cc-flip-n' }, String(k + 1)), h('span', { class: 'cc-flip-f', lang: 'ar', dir: 'rtl' }, a), h('span', { class: 'cc-flip-b', dir: 'auto' }, m));
@@ -418,9 +420,10 @@ export function chatOutCard(it: { kind: string; items: unknown[] }, i: number, n
   const ar = cs.lang === 'ar', kl = keyLine(no, x, l);
   kl.ar = voweled(x.a, kl.ar);
   return { k: 'choice', key: `chatout:${no}:${v}`, item: i, reflect: true, fmt: 'chatout', prompt: ct('c.chatOutQ'), right: -1,
-    body: [{ t: 'small', s: cs.s.who }, { t: 'chat', ar, lines: cs.s.open.map((s) => [0, s] as [0, string]) }],
+    body: [{ t: 'small', s: cs.s.who }, { t: 'chat', ar, lines: cs.s.open.map((s) => [0, s] as [0, string]), say: (t) => void sayChat(cs.lang, cs.s.who, [t]) },
+      { t: 'play', play: () => void sayChat(cs.lang, cs.s.who, cs.s.open) }],
     opts: cs.s.picks.map((p) => ({ label: p.t })),
-    chatOut: { ar, who: cs.s.who, open: cs.s.open, re: cs.s.picks.map((p) => p.re), good: cs.s.picks.flatMap((p, k) => (p.good ? [k] : [])), line: { ar: kl.ar, tr: kl.tr, src: x.s } } };
+    chatOut: { ar, who: cs.s.who, open: cs.s.open, re: cs.s.picks.map((p) => p.re), good: cs.s.picks.flatMap((p, k) => (p.good ? [k] : [])), line: { ar: kl.ar, tr: kl.tr, src: x.s }, lang: cs.lang, id: String(x.id), say: !!x.say } };
 }
 /** A line given without its harakat (an encyclopedia title) found in the hadith's own voweled text and taken from there,
  *  letter for letter as the source writes it; the line as given when it is not found. */
@@ -443,8 +446,12 @@ export function chatAnswered(card: Card, pick: number) {
   const said = card.opts[pick]?.label ?? '';
   // the friend's last message stays for context, so the reaction and the hadith fit without scrolling
   const lines: [0 | 1, string][] = [[0, co.open[co.open.length - 1]], [1, said], ...(co.re[pick] ?? []).filter((s) => s !== '…').map((s) => [0, s] as [0, string])];
-  card.body = [{ t: 'small', s: co.who }, { t: 'chat', ar: co.ar, lines },
-    { t: 'box', cls: 'cc-quote', kids: [{ t: 'ar', s: co.line.ar, size: 'mid' }, ...(co.line.tr ? [{ t: 'tr', s: co.line.tr } as V] : []), { t: 'small', s: ct('c.source', { s: co.line.src }) }] }];
+  const lg = co.lang ?? 'en', re = (co.re[pick] ?? []).filter((s) => s !== '…');
+  // the friend answers out loud (Voice A), then the hadith's line in its own voice when it passed the harakat check
+  const hadithSay = co.say && co.id ? () => { void sayText(co.id!, co.line.ar, slowNow); } : null;
+  card.body = [{ t: 'small', s: co.who }, { t: 'chat', ar: co.ar, lines, say: (t) => void sayChat(lg, co.who, [t]) },
+    { t: 'box', cls: 'cc-quote', kids: [{ t: 'ar', s: co.line.ar, size: 'mid' }, ...(co.line.tr ? [{ t: 'tr', s: co.line.tr } as V] : []), ...(hadithSay ? [play(hadithSay)] : []), { t: 'small', s: ct('c.source', { s: co.line.src }) }] }];
+  void sayChat(lg, co.who, re);
 }
 export function useCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
   if (it.kind !== 'hadith') return null;

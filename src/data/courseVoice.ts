@@ -51,23 +51,49 @@ export async function sayLines(id: string, lang: 'ar' | 'en', from = 0, to = 99,
   for (const l of ls.slice(from, to + 1)) { if (queue !== mine) break; if (l) await playSpan(url(id, l.f), 0, 0, slow ? 0.75 : 1); }
   return true;
 }
-/** Play exactly `text` (a phrase of one line, as written: words matched without their marks) if a clip holds it. */
+/** Play exactly `text` (a phrase of the hadith as written: words matched without their marks), even across lines. */
 export async function sayText(id: string, text: string, slow = false): Promise<boolean> {
   const v = await voiceOf(id);
   if (!v || !canPlay()) return false;
-  const want = text.split(/\s+/).map(bare).filter(Boolean);
+  const want = text.split(/\s+/).map(bare).filter(Boolean), rate = slow ? 0.75 : 1;
   if (!want.length) return false;
-  for (const lang of ['ar', 'en'] as const) for (const l of v[lang]) {
-    if (!l) continue;
-    const ws = l.t.split(/\s+/).map(bare);
-    for (let k = 0; k + want.length <= ws.length; k++) {
-      if (!want.every((w, j) => ws[k + j] === w)) continue;
-      const whole = k === 0 && want.length === ws.length;
-      if (whole) { stopVoice(); await playSpan(url(id, l.f), 0, 0, slow ? 0.75 : 1); return true; }
-      const a = l.w?.[k], b = l.w?.[k + want.length - 1];
-      if (!a || !b) return false; // a part of a line needs the words' times (Arabic only)
-      stopVoice(); await playSpan(url(id, l.f), Math.max(0, a[0] - 0.05), b[1] + 0.08, slow ? 0.75 : 1); return true;
+  for (const lang of ['ar', 'en'] as const) {
+    // every word of the hadith with its line, so a phrase may start in one line and end in the next
+    const flat: { l: VoiceLine; k: number; n: number }[] = [];
+    let missing = false;
+    for (const l of v[lang]) { if (!l) { missing = true; flat.push({ l: null as unknown as VoiceLine, k: -1, n: 0 }); continue; } const ws = l.t.split(/\s+/); ws.forEach((_, k) => flat.push({ l, k, n: ws.length })); }
+    const ws = flat.map((x) => (x.l ? bare(x.l.t.split(/\s+/)[x.k]) : '\u0000'));
+    for (let i = 0; i + want.length <= ws.length; i++) {
+      if (!want.every((w, j) => ws[i + j] === w)) continue;
+      if (missing && flat.slice(i, i + want.length).some((x) => !x.l)) return false;
+      const lines = [...new Set(flat.slice(i, i + want.length).map((x) => x.l))];
+      const first = flat[i], last = flat[i + want.length - 1];
+      const spans: [VoiceLine, number, number][] = [];
+      for (const l of lines) {
+        const s0 = l === first.l && first.k > 0 ? l.w?.[first.k]?.[0] : 0, e0 = l === last.l && last.k < last.n - 1 ? l.w?.[last.k]?.[1] : 0;
+        if (s0 === undefined || e0 === undefined) return false; // a part of a line needs its words' times (Arabic only)
+        spans.push([l, Math.max(0, s0 - (s0 ? 0.05 : 0)), e0 ? e0 + 0.08 : 0]);
+      }
+      stopVoice();
+      const mine = queue = [];
+      for (const [l, f, t] of spans) { if (queue !== mine) break; await playSpan(url(id, l.f), f, t, rate); }
+      return true;
     }
   }
   return false;
+}
+
+// ---------- Chat it out: each friend's own voice (made from the scripts, keyed by who + the line as written) ----------
+let chatMap: Promise<Record<string, Record<string, string>> | null> | null = null;
+const chatVoices = () => (chatMap ??= file<Record<string, Record<string, string>>>(`data/courses/${COURSE}/voice/chat.json`).catch(() => { chatMap = null; return null; }));
+/** Is there a voice for this friend's line? (asked ahead so the bubble can show it is tappable) */
+export async function chatHas(lang: string, who: string, t: string) { return !!(await chatVoices())?.[lang]?.[`${who}|${t}`]; }
+/** Say a friend's lines one after another (a tap on a bubble: that one line). */
+export async function sayChat(lang: string, who: string, lines: string[]): Promise<boolean> {
+  const m = (await chatVoices())?.[lang];
+  if (!m || !canPlay()) return false;
+  stopVoice();
+  const mine = queue = [];
+  for (const t of lines) { if (queue !== mine) break; const f = m[`${who}|${t}`]; if (f) await playSpan(url('chat', f)); }
+  return true;
 }

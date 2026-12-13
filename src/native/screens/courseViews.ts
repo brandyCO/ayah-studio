@@ -93,6 +93,7 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         // the other person on the reading start, the learner on the far side (as course.css .cc-bub / .cc-bub.me)
         const end = v.ar ? !who : !!who, gapB = !t;
         return row({ jc: end ? 'e' : 's', p: end ? [0, 0, 0, 56] : [0, 56, 0, 0], k: `b${li}` }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
+          tap: v.say && !who && t ? taps.on(() => v.say!(t)) : undefined,
           bd: [2, gapB ? BLUE : who ? alpha8(BLUE, 0.5) : th.line], bg: who ? alpha8(BLUE, 0.12) : th.card },
           gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 21, th.text, { lh: 38 }) : tx(t, 16, th.text)));
       }));
