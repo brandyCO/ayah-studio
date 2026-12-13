@@ -58,6 +58,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     optsEl = h('div', { class: 'cl-wait', role: 'dialog', 'aria-modal': 'true', onclick: (e: Event) => { if (e.target === optsEl) run.openOpts(); } },
       h('div', { class: 'cl-wait-card cl-opts-card' }, h('h3', {}, ct('c.settings')),
         sw(ct('c.slow'), !!o.slow, () => run.setOpt({ slow: !o.slow })),
+        sw(ct('c.autoVoice'), !o.noAuto, () => run.setOpt({ noAuto: !o.noAuto })),
         sw(ct('c.translit'), !!o.translit, () => run.setOpt({ translit: !o.translit })),
         sw(ct('c.easy'), !!o.easy, () => run.setOpt({ easy: !o.easy })),
         sw(ct('c.kids'), !!o.kids, () => run.setOpt({ kids: !o.kids })),

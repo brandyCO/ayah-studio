@@ -27,7 +27,7 @@ import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
 import { mark } from '../usage';
-import { sayLines, stopVoice, voiceOf } from '../data/courseVoice';
+import { sayLines, sayText, stopVoice, voiceOf } from '../data/courseVoice';
 import { answered, cardId, flushAnswers, recall, refreshPool, seenFmt, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
@@ -338,9 +338,14 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   // itself the first time a hadith is met in a lesson (round 0); questions get theirs after the answer (the sheet)
   const voiced = (x: Card): Card => {
     const h = x.item >= 0 ? it.items[x.item] : null;
+    if (h?.say && x.k !== 'read') {
+      // after the answer, the line it asked about (never before: the speaker never gives an answer away)
+      const line = x.ln != null ? hadithLines(h)[x.ln]?.join(' ') : x.k === 'order' && x.ar ? x.pieces.join(' ') : null;
+      return line ? { ...x, after: () => void sayText(String(h.id), line, slowing()) } : x;
+    }
     if (!h?.say || x.k !== 'read' || x.key.startsWith('flips') || x.key.startsWith('tip')) return x;
     const say = () => void sayLines(String(h.id), 'ar', 0, 99, slowing());
-    return { ...x, view: [...x.view, { t: 'play', play: say }], auto: r === 0 ? say : undefined };
+    return { ...x, view: [...x.view, { t: 'play', play: say }], auto: r === 0 ? () => { if (!courseOpts().noAuto) say(); } : undefined };
   };
   return lesson.map(voiced).concat(chats.slice(0, 1), whole.map(voiced)); // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
 }
@@ -821,6 +826,7 @@ export class LessonRun {
     else if (c.k === 'type') this.judge(c, typedOk(this.typed, c.answers, c.ar), { label: c.answers[0], ar: c.ar });
     else if (c.k === 'trace') this.judge(c, this.traceScore >= TRACE_OK, null);
     else if (c.k === 'order') this.judge(c, this.chosen.length === c.pieces.length && this.chosen.every((v, k) => pieceText(c, v) === c.pieces[k]), { label: c.pieces.join(' '), ar: c.ar });
+    if (c.after && !courseOpts().noAuto) { const f = c.after; setTimeout(() => { if (this.card === c) f(); }, 300); }
   }
   /** A word's meaning shown (tapped again: hidden). */
   tapWord(k: string, w: string) { haptic(); meetWord(w); this.tip = this.tip === k ? null : k; this.emit(); }

@@ -7,7 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { FILES } from '../net';
 import { PUBLIC_URL } from '../cloud/config';
 import { file } from './courses';
-import { listenOff } from './courseOpts';
+import { courseOpts, listenOff } from './courseOpts';
 
 export interface VoiceLine { f: string; t: string; /** each word's [start, end] in s (Arabic) */ w?: ([number, number] | null)[] }
 export interface Voice { ar: (VoiceLine | null)[]; en: (VoiceLine | null)[] }
@@ -33,6 +33,7 @@ function playSpan(src: string, from = 0, to = 0, rate = 1): Promise<void> {
   return new Promise((done) => {
     clearTimeout(timer);
     el ??= new Audio();
+    if (courseOpts().slow) rate = Math.min(rate, 0.75);
     const a = el; a.src = src; a.playbackRate = rate; (a as { preservesPitch?: boolean }).preservesPitch = true;
     const end = () => { a.onended = null; done(); };
     a.onended = end; a.onerror = end;

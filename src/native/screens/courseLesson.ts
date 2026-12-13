@@ -322,6 +322,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     dock = colN({ p: [20, 16, 16 + sf.b, 16], gap: 6, bg: th.card, r: [24, 24, 0, 0], bd: [1.5, th.line], k: 'opts' },
       tx(ct('c.settings'), 20, th.text, { wt: 900 }),
       sw(ct('c.slow'), !!o.slow, () => r.setOpt({ slow: !o.slow }), 'slow'),
+      sw(ct('c.autoVoice'), !o.noAuto, () => r.setOpt({ noAuto: !o.noAuto }), 'av'),
       sw(ct('c.translit'), !!o.translit, () => r.setOpt({ translit: !o.translit }), 'tl'),
       sw(ct('c.easy'), !!o.easy, () => r.setOpt({ easy: !o.easy }), 'easy'),
       sw(ct('c.kids'), !!o.kids, () => r.setOpt({ kids: !o.kids }), 'kids'),
