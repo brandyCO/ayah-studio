@@ -105,6 +105,11 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   });
   (globalThis as { __courseRun?: LessonRun }).__courseRun = run; // (benches read the state to pick answers)
   void paint();
+  // the speaking card's microphone is drawn while the first cards show (drawing it on its card froze ~0.2 s at 12x CPU)
+  if (prep.cards.some((x) => x.speak)) {
+    const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 1500));
+    for (const ink of [BLUE_E, '#ffffffff']) idle(() => void svgArt(`cl-mic:${ink}`, MIC, 30, 30, ink));
+  }
   // While the lamps are out the countdown moves; a lamp coming back (or bought) shows "Go on".
   const onLamps = () => { if (run?.out) void paint(); };
   window.addEventListener('lamps-changed', onLamps);
