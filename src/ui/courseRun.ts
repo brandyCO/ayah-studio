@@ -27,7 +27,7 @@ import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
 import { mark } from '../usage';
-import { answered, cardId, flushAnswers, recall, refreshPool, tune } from '../data/courseModel';
+import { answered, cardId, flushAnswers, recall, refreshPool, seenFmt, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
 const WEAK = 'courseWeak';
@@ -310,17 +310,33 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   out.splice(0, out.length, ...capped);
   const whole = coin === 6 && r === ROUNDS - 1 ? it.items.map((x, i) => wholeCard(x, i)) : []; // the unit closes on the whole text
   // the model picks, among what the recipe allowed, the cards nearest this learner's ~80 % (reads and teaching stay)
-  const all = spread(hard(out)), reads = all.filter((x) => x.k === 'read' || x.inl), qs = all.filter((x) => !(x.k === 'read' || x.inl));
-  const picked = tune(c, qs, (x) => modelId(c, u, step, x), Math.max(0, 7 - whole.length - reads.length));
+  // the learner's settings change what is allowed before anything is picked (sound off: nothing to listen to)
+  const all = spread(hard(out)).filter((x) => !listenOff() || !needsEars(x)), reads = all.filter((x) => x.k === 'read' || x.inl);
+  let qs = all.filter((x) => !(x.k === 'read' || x.inl));
+  // at most one format the learner has never met in a lesson, introduced by a tip (the others wait for later lessons)
+  const fresh = [...new Set(qs.map(fmtKey).filter((f) => !seenFmt(f)))];
+  if (fresh.length > 1) qs = qs.filter((x) => seenFmt(fmtKey(x)) || fmtKey(x) === fresh[0]);
+  const o = courseOpts();
+  const picked = tune(c, qs, (x) => modelId(c, u, step, x), Math.max(0, 7 - whole.length - reads.length), !!(o.easy || o.kids));
   // no format twice in a row inside the shape (a middle card swaps with the next middle card of another kind)
   for (let i = 1; i < picked.length; i++) if (picked[i].k === picked[i - 1].k && picked[i].k !== 'choice') {
     const j = picked.findIndex((y, k) => k > i && y.k !== picked[i - 1].k);
     if (j > 0) [picked[i], picked[j]] = [picked[j], picked[i]];
   }
   // teaching first (each with its questions kept after it), then the shaped questions in their order
-  return [...all.filter((x) => x.k === 'read' || x.inl), ...picked].slice(0, 7 - whole.length).concat(whole); // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
+  const lesson = [...reads, ...picked].slice(0, 7 - whole.length);
+  const nf = lesson.findIndex((x) => x.k !== 'read' && !x.inl && !seenFmt(fmtKey(x)));
+  if (nf >= 0) lesson.splice(nf, 0, tipCard(fmtKey(lesson[nf])));
+  return lesson.concat(whole); // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
 }
 
+/** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
+const fmtKey = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
+const TIPS = new Set(['order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace']);
+/** The one screen that introduces a format the first time it comes (Marwan 13 Dec: a new format arrives once). */
+function tipCard(f: string): Card {
+  return { k: 'read', key: `tip:${f}`, item: -1, view: [{ t: 'kicker', s: ct('c.newFmt') }, { t: 'lead', s: ct((TIPS.has(f) ? `c.tip.${f}` : 'c.tip.any') as 'c.tip.any') }] };
+}
 /** The model's id of a card in a lesson (round: the step's, the Boss / hard ones 3). */
 const modelId = (c: string, u: string, step: number, x: Card) => x.item < 0 || x.k === 'read' ? null : cardId(c, u, x.item, x.fmt ?? x.k, x.hard || step >= UNIT_ROUNDS ? 3 : step % ROUNDS);
 const memKeyOf = (c: string, u: string, x: Card) => x.item < 0 || x.k === 'read' ? null : `${c}:${u}:${x.item}:${x.ln ?? 'x'}`;

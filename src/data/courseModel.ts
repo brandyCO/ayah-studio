@@ -11,7 +11,12 @@
 // Everything lives in localStorage `courseModel` (synced with the account like other progress) and `courseAnsQ`.
 import { SUPABASE_KEY, SUPABASE_URL } from '../cloud/config';
 
-interface State { s: Record<string, number>; d: Record<string, number>; h: Record<string, [number, number]>; /** answers per course (calibration) */ n?: Record<string, number> }
+interface State {
+  s: Record<string, number>; d: Record<string, number>; h: Record<string, [number, number]>; /** answers per course (calibration) */ n?: Record<string, number>;
+  /** formats met (a new one is introduced once, with a tip) */ f?: Record<string, number>;
+  /** formats used per local day (rotation: yesterday's heavy formats step back) */ u?: Record<string, Record<string, number>>;
+  /** each item's last format and when ("c:u:i" → [fmt, ts]): a later answer on it tells which format taught it best */ l?: Record<string, [string, number]>;
+}
 const KEY = 'courseModel', Q = 'courseAnsQ', POOL = 'courseDiff';
 const TARGET = 0.8, K = 0.25, K_NEW = 0.6, CALIBRATE = 20;
 let st: State | null = null;
@@ -27,7 +32,8 @@ function save() {
   const s = load();
   // keep it small: the newest 600 card difficulties and 400 half-lives
   const trim = <T>(o: Record<string, T>, n: number) => { const ks = Object.keys(o); for (const k of ks.slice(0, Math.max(0, ks.length - n))) delete o[k]; };
-  trim(s.d, 600); trim(s.h, 400);
+  trim(s.d, 600); trim(s.h, 400); if (s.l) trim(s.l, 400);
+  if (s.u) for (const d of Object.keys(s.u).sort().slice(0, -3)) delete s.u[d];
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* full or private */ }
 }
 
@@ -61,19 +67,45 @@ export function chance(c: string, id: string): number { return 1 / (1 + Math.exp
 
 /** Among the cards a recipe allows, `n` shaped like the spec's lesson (Marwan 13 Dec): an easy start (~90 %), a harder
  *  middle (~70 %), a confident end (~90 %); each slot takes the remaining card nearest its target. */
-export function tune<T>(c: string, cards: T[], idOf: (x: T) => string | null, n: number): T[] {
+export function tune<T>(c: string, cards: T[], idOf: (x: T) => string | null, n: number, easy = false): T[] {
   const m = Math.min(n, cards.length);
   if (m <= 0) return [];
-  const left = cards.map((x) => { const id = idOf(x); return { x, p: id ? chance(c, id) : TARGET }; });
+  const left = cards.map((x) => { const id = idOf(x); return { x, p: id ? chance(c, id) : TARGET, b: id ? fmtBias(c, fmtOf(id), easy) : 0 }; });
   const target = (j: number) => (m <= 2 ? TARGET : j === 0 || j === m - 1 ? 0.9 : 0.7);
+  const cost = (y: { p: number; b: number }, j: number) => Math.abs(y.p - target(j)) + y.b;
   const out: T[] = [];
   for (let j = 0; j < m; j++) {
     let best = 0;
-    left.forEach((y, k) => { if (Math.abs(y.p - target(j)) < Math.abs(left[best].p - target(j))) best = k; });
+    left.forEach((y, k) => { if (cost(y, j) < cost(left[best], j)) best = k; });
     out.push(left.splice(best, 1)[0].x);
   }
   return out;
 }
+
+// ---------- which formats (Marwan 13 Dec: "select properly, not randomly", all five rules) ----------
+/** Recognising formats (choose, match, arrange what is given) against recalling ones (build it from memory). */
+const RECOG = new Set(['choice', 'match', 'pieces', 'order']), RECALL = new Set(['letters', 'fade', 'spell', 'type', 'trace']);
+/** Formats every learner meets on the first screens (no tip needed). */
+const BASE = new Set(['read', 'choice']);
+const day = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+/** The learner's level in a course, 0 (new) … 1 (strong): from the model's course skill. */
+export function levelOf(c: string): number { const s = load().s[c]; return s === undefined ? 0 : Math.max(0, Math.min(1, (s - 0.3) / 1.5)); }
+/** How much a format leads to right answers later on the same item, from everyone (−0.3…0.3; 0 until there is data). */
+const liftOf = (c: string, f: string) => Math.max(-0.3, Math.min(0.3, pool()[`~fx/${c}/${f}`] ?? 0));
+/** A small push away from (+) or towards (−) a format, added to its distance from the slot's target:
+ *  level (beginners recognise, strong learners recall), rotation (yesterday's heavy formats step back) and
+ *  what works (formats that teach best come a little more). Never large enough to break the 90/70/90 shape. */
+export function fmtBias(c: string, f: string, easy = false): number {
+  const lv = easy ? 0 : levelOf(c);
+  let b = RECOG.has(f) ? 0.08 * (lv - 0.5) : RECALL.has(f) ? 0.08 * (0.5 - lv) : 0;
+  const u = load().u ?? {}, y = u[day(Date.now() - 864e5)] ?? {}, t = u[day()] ?? {};
+  const all = (o: Record<string, number>) => Object.values(o).reduce((a, n) => a + n, 0);
+  if (all(y) >= 6) b += 0.15 * ((y[f] ?? 0) / all(y));
+  if (all(t) >= 6) b += 0.08 * ((t[f] ?? 0) / all(t));
+  return b - 0.5 * liftOf(c, f);
+}
+/** Has this learner met the format before? */
+export const seenFmt = (f: string) => BASE.has(f) || !!load().f?.[f];
 
 /** Recall now of an item / line (1 = just learned, 0 = gone); 0 for one never seen. */
 export function recall(key: string): number {
@@ -105,7 +137,17 @@ export function answered(c: string, id: string | null, memKey: string | null, ok
     s.s[f] = clamp(skill(c, id) + k * (y - p));
     const d = diffOf(id) - K * 0.5 * (y - p);
     delete s.d[id]; s.d[id] = Math.round(d * 100) / 100; // newest last (trim drops the oldest)
-    queue({ k: id, r: ok ? 1 : 0, ms: Math.round(Math.min(ms, 120000)), p: Math.round(p * 100) / 100 });
+    const f0 = fmtOf(id), dd = day();
+    s.f ??= {}; s.f[f0] ??= Date.now();
+    s.u ??= {}; s.u[dd] ??= {}; s.u[dd][f0] = (s.u[dd][f0] ?? 0) + 1;
+    // the format this item was last met in, when that was at least 12 hours ago: does it hold up later?
+    let pf: string | undefined;
+    if (memKey) {
+      const ik = memKey.split(':').slice(0, 3).join(':'), last = (s.l ??= {})[ik];
+      if (last && Date.now() - last[1] > 12 * 36e5) pf = last[0];
+      delete s.l[ik]; s.l[ik] = [f0, Date.now()];
+    }
+    queue({ k: id, r: ok ? 1 : 0, ms: Math.round(Math.min(ms, 120000)), p: Math.round(p * 100) / 100, ...(pf ? { pf } : {}) });
   }
   if (memKey) {
     const old = s.h[memKey]?.[0] ?? 1;
@@ -116,7 +158,7 @@ export function answered(c: string, id: string | null, memKey: string | null, ok
 }
 
 // ---------- the pool ----------
-type Row = { k: string; r: number; ms: number; p?: number };
+type Row = { k: string; r: number; ms: number; p?: number; pf?: string };
 function queue(r: Row) {
   let q: Row[] = [];
   try { q = JSON.parse(localStorage.getItem(Q) || '[]') as Row[]; } catch { q = []; }

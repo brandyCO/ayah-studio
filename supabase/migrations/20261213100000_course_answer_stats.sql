@@ -28,6 +28,19 @@ create index if not exists course_card_difficulty_course on public.course_card_d
 alter table public.course_card_difficulty enable row level security;
 revoke all on public.course_card_difficulty from anon, authenticated;
 
+-- Which format teaches best (Marwan 13 Dec): when a phone answers an item it last met at least 12 hours earlier, it
+-- names that earlier format (pf); this counts how often items met in each format are answered right later.
+create table if not exists public.course_format_effect (
+  day date not null default current_date,
+  course text not null check (course ~ '^[a-z0-9-]{1,24}$'),
+  fmt text not null check (fmt ~ '^[a-z]{1,12}$'),
+  n int not null default 0,
+  r int not null default 0,
+  primary key (day, course, fmt)
+);
+alter table public.course_format_effect enable row level security;
+revoke all on public.course_format_effect from anon, authenticated;
+
 -- rows: [{"k": "arbain/h1/0/fade/2", "r": 1, "ms": 5400}, …] (at most 40 a call)
 create or replace function public.course_answer_add(rows jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -49,6 +62,11 @@ begin
               least(greatest(coalesce((x->>'ms')::bigint, 0), 0), 120000),
               least(greatest(coalesce((x->>'p')::real, 0), 0), 1))
       on conflict (day, k) do update set n = s.n + 1, r = s.r + excluded.r, ms = s.ms + excluded.ms, sp = s.sp + excluded.sp;
+    if jsonb_typeof(x->'pf') = 'string' and (x->>'pf') ~ '^[a-z]{1,12}$' then
+      insert into public.course_format_effect as e (day, course, fmt, n, r)
+        values (current_date, split_part(x->>'k', '/', 1), x->>'pf', 1, case when (x->>'r') = '1' then 1 else 0 end)
+        on conflict (day, course, fmt) do update set n = e.n + 1, r = e.r + excluded.r;
+    end if;
   end loop;
 end $$;
 revoke all on function public.course_answer_add(jsonb) from public;
@@ -67,7 +85,16 @@ begin
       group by k having sum(n) >= 20
     on conflict (k) do update set diff = excluded.diff, n = excluded.n, updated_at = now();
   get diagnostics done = row_count;
+  -- each format's lift: how much more often items met in it are right later than the course's average (200+ answers);
+  -- read by the phones as "~fx/course/format" beside the cards
+  insert into public.course_card_difficulty as d (k, course, diff, n, updated_at)
+    select '~fx/' || f.course || '/' || f.fmt, f.course, round((f.r::numeric / f.n) - (t.r::numeric / t.n), 3), f.n, now()
+      from (select course, fmt, sum(n) n, sum(r) r from public.course_format_effect where day > current_date - 60 group by 1, 2) f
+      join (select course, sum(n) n, sum(r) r from public.course_format_effect where day > current_date - 60 group by 1) t using (course)
+     where f.n >= 200
+    on conflict (k) do update set diff = excluded.diff, n = excluded.n, updated_at = now();
   delete from public.course_answer_stats where day < current_date - 365;
+  delete from public.course_format_effect where day < current_date - 365;
   return done;
 end $$;
 revoke all on function public.course_card_tune() from public, anon, authenticated;
