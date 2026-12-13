@@ -18,6 +18,8 @@ import { setTimeTint, timeTintOn } from '../../ui/living';
 import { currentTranslation, setTranslation, translationGroups, translationInfo } from '../../data/translations';
 import { surahTranslation } from '../../data/quran';
 import { METHODS, PRAYERS, locatePrayer, prayerDay, prayerSettings, setPrayerSettings } from '../../data/prayer';
+import { dvt } from '../../i18n/devoted';
+import { isDevoted } from '../../data/devoted';
 import { REMINDER_TIMES, allowNotifications, dhikrReminders, setDhikrReminders } from '../../ui/widgets';
 import { ALERT_PRAYERS, BEFORE, SOUNDS, anyAlert, askExact, exactAllowed, prayerAlerts, previewSound, setPrayerAlerts } from '../../ui/prayerAlerts';
 import { RISK_TIMES, nudgeSettings, setNudgeSettings } from '../../ui/nudges';
@@ -130,6 +132,7 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
       !mp.done && !mp.allowed ? chip(L, t('mo.download', { size: MUSHAF_MB }), set(() => allowMushafDownload())) : null) : null;
     const favs = favouriteIds();
     return { top, body: body(
+      card(L, { k: 'devoted', gap: 0 }, await item('dv', 'star', isDevoted() ? dvt('dv.on') : dvt('dv.title'), later(() => go('#/me/devoted')))),
       section('', 'rd',
         await item('surahs', 'book', t('menu.allSurahs'), later(() => go('#/'))),
         await item('goto', 'search', t('menu.goToPage'), later(() => go('#/search'))),
