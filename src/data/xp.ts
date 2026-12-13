@@ -3,6 +3,7 @@
 // (src/ui/levelLook.ts). Level L starts at 100 × (L − 1)² XP, up to level 50. Kept on this device as `rankXp` (from the
 // last Ranks status) so Me can show it without asking the server.
 import { lang, tr } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 export const MAX_LEVEL = 50;
 export const levelOf = (xp: number) => Math.min(MAX_LEVEL, Math.floor(Math.sqrt(Math.max(0, xp) / 100)) + 1);

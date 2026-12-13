@@ -6,6 +6,7 @@ import { tx } from '../data/db';
 import { loadMeta, surahText } from '../data/quran';
 import { displayWords } from '../engine/words';
 import { surahName, t, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lt } from '../i18n/learn';
 import { h } from './dom';
 import { askMic } from './follow';

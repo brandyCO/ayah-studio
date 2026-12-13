@@ -6,6 +6,7 @@ import { nativeSheet } from '../kit';
 import { overlay } from './overlay';
 import { alpha, avDrawn, avImg, chip, drawn, iconArt, imageArt, img, mix, tx, type Look, type Taps, lightStarK } from './base';
 import { dir, t, locale } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { ft, type FriendKey } from '../../i18n/friends';
 import { rt } from '../../i18n/ranks';
 import { haptic, toast } from '../../ui/dom';

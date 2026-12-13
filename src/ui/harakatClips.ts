@@ -7,6 +7,7 @@ import { kidsOn } from '../data/kids';
 import { supabase } from '../cloud/supabase';
 import { h, toast } from './dom';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { account } from '../cloud/auth';
 import { lt } from '../i18n/learn';
 import { kitOn } from '../native';

@@ -14,6 +14,11 @@ export function loadStudioStrings(): Promise<void> {
 
 export type { Key };
 
+/** English strings that came after the first load (i18n/late.ts) joined to the dictionary. */
+export function addEnglish(d: Record<string, string>) { Object.assign(en, d); }
+/** Loads the English strings outside the first page (each screen's module also pulls them in itself). */
+export const loadLateStrings = () => import('./late');
+
 /** Every interface language (names and the picker's list: ./langs.ts, loaded with the screens that show it). English
  *  is the source; Arabic's strings live in ar.ts and the modules; every other language is one lazy JSON bundle
  *  (`locales/{id}.json`, all modules, made from scripts/i18n/en.json and checked by scripts/check-i18n.mjs). */

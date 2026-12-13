@@ -14,6 +14,7 @@ import { account } from '../cloud/auth';
 import { whenQuiet, whenStill } from '../quiet';
 import { fe } from '../i18n/front';
 import { locale } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { rt } from '../i18n/ranks';
 import { chestArt, chestTier } from './chest';
 import { h, haptic, toast, toastShowing } from './dom';

@@ -1,6 +1,7 @@
 // Strings for the reward moments added in round 4 (chest suspense, the harvest, streak milestones), loaded with
 // them so the first load does not grow. English is the source; Arabic falls back to it per key.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'mt.pm.left1': '1 page to finish {name}',

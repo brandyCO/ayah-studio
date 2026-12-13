@@ -7,6 +7,7 @@ import { cssBox, cssSize, cssText } from '../tokens';
 import { addDhikr, todayRec } from '../../data/journey';
 import { DHIKR, goals, type DhikrId } from '../../data/goals';
 import { t, type Key } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { haptic } from '../../ui/dom';
 import { cheerArt } from './cheer';
 import { picOn, setPicOn, tasbihPicture, type TasbihPicture } from '../../ui/tasbihPicture';

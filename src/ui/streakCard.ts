@@ -12,6 +12,7 @@ import { prayerDay } from '../data/prayer';
 import { levelLabel, levelOf, myXp } from '../data/xp';
 import { isFireDay } from '../data/fireDays';
 import { locale, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { fe } from '../i18n/front';
 import { h } from './dom';
 import { flame, flameTier } from './flame';

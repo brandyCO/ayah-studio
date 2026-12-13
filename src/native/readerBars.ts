@@ -4,10 +4,11 @@
 // it says, which actions it offers) and the theme's colours; the phone lays it out, draws it, slides it and presses it.
 // A tap runs the action's own function. The web page builds no bar of its own then; only if the phone refuses does the
 // caller put the page's bars back (reported to Sentry).
-import { Ui, uiOn, uiFontFor, art, colN, row, txt, artN, lay, canvasMeasure, safe, type N } from './nativeUi';
+import { Ui, uiOn, uiFontFor, art, colN, row, txt, artN, lay, canvasMeasure, safe, textScale, type N } from './nativeUi';
 import { icon as svgIcon, hasIcon } from '../ui/icons';
 import { cssBox, cssWH, cssText, tok } from './tokens';
 import { dir } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 /** An action on a bar: a round icon button, a chip, the brand button (Make a reel). */
 export interface Act { label: string; icon?: string; text?: string; sub?: string; on(): void }
@@ -54,7 +55,7 @@ function titleText(s: string, room: number): N {
   cx ??= document.createElement('canvas').getContext('2d');
   let z = one.z ?? 19;
   if (cx) {
-    cx.font = `${one.wt} ${z}px Nunito, ArabicUI, sans-serif`;
+    cx.font = `${one.wt} ${z * textScale()}px Nunito, ArabicUI, sans-serif`; // (the phone draws it at the kit's text size)
     const w = cx.measureText(s).width;
     if (w > room) z = Math.floor(z * room / w * 10) / 10;
   }
@@ -180,7 +181,14 @@ let cx: CanvasRenderingContext2D | null = null;
 
 /** The height each bottom bar takes on screen now (0 when away), so screens with a dock keep it above them. */
 const shownH = new Map<string, number>();
-function room(sid: string, h: number) {
+// How far up from the window's bottom the phone's bottom bars reach (CSS --nb-bottom): page cards that sit at the bottom
+// stand above them (QA run 142: the player bar covered "You finished Al-Faatiha").
+const upFromBottom = new Map<string, number>();
+function room(sid: string, h: number, up = 0) {
+  if ((upFromBottom.get(sid) ?? 0) !== up) {
+    upFromBottom.set(sid, up);
+    document.documentElement.style.setProperty('--nb-bottom', `${Math.round(Math.max(0, ...upFromBottom.values()))}px`);
+  }
   if ((shownH.get(sid) ?? 0) === h) return;
   shownH.set(sid, h);
   dispatchEvent(new Event('bar-room'));
@@ -307,7 +315,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
           at = where(true).y;
           if (glide) await step(my, slide(at));
         }
-        room(o.sid, h);
+        room(o.sid, h, o.side === 'bottom' ? innerHeight - at : 0);
       } else if (on) {
         goIn();
         // Out of sight, still laid out: the next tap only slides it back.
@@ -331,6 +339,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
   if (o.side === 'bottom') addEventListener('bars-moved', resync); // the selection bar or the tab bar came up / went (see placeBars())
   addEventListener('hashchange', resync); // a lesson opened or closed (the player steps aside there)
   addEventListener('kit-full', resync); // a full page opened or closed over the reader
+  addEventListener('kit-leaving', resync); // the path held under a lesson on its way (base.ts holdLeave)
   function stop() {
     if (dead) return;
     dead = true;
@@ -339,6 +348,7 @@ export function nativeBar<M>(o: Spec<M>): NativeBar<M> | null {
     removeEventListener('bars-moved', resync);
     removeEventListener('hashchange', resync);
     removeEventListener('kit-full', resync);
+    removeEventListener('kit-leaving', resync);
     taps.delete(o.sid);
     room(o.sid, 0);
     goIn();
@@ -371,7 +381,7 @@ const lessonRoute = () => {
 };
 export const playerBar = (fail: (why: unknown) => void) => nativeBar<PlayerModel>({ sid: 'player', side: 'bottom', z: 19, draw: playerTree, fail,
   // nor over a full page (the rival page, the shop, the builder: Marwan 2026-12-08, the quests were cut by it)
-  up: () => !document.body.classList.contains('has-selbar') && !lessonRoute() && !document.documentElement.classList.contains('kit-full'),
+  up: () => !document.body.classList.contains('has-selbar') && (!lessonRoute() || document.documentElement.classList.contains('kit-leaving')) && !document.documentElement.classList.contains('kit-full'),
   bottom: () => {
     const b = document.body.classList, s = safe().b;
     // On the mushaf the tab bar comes and goes (tabs-up); elsewhere it is always there.

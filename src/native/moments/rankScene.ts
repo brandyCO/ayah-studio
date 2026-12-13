@@ -10,6 +10,7 @@ import { rewardPalette, rgba } from '../../ui/theme';
 import { avatarSvg, TIER_RING } from '../../ui/rankAvatars';
 import { tierEmblem } from '../../ui/rankMoment';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import * as stage from '../stage';
 import { stageActor, type StageActor } from '../stageActor';

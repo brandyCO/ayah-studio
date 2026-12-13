@@ -11,6 +11,7 @@ import { todaysAyah } from '../../data/daily';
 import { tabBar } from '../../ui/tabs';
 import { haptic, toast } from '../../ui/dom';
 import { dir, locale, t, uiRef } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { myFigureCode } from '../../ui/actor';
 
 function ago(at: number) {

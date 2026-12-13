@@ -1,6 +1,7 @@
 // Strings for Device check (src/ui/debug.ts; owner 2026-11-24: every screen in every language). English is the
 // source; Arabic here, the other languages in the locale bundles (module `device`). Codec names stay as they are.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'dv.title': 'Device check',

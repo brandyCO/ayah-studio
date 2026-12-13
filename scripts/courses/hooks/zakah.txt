@@ -1,0 +1,38 @@
+3379 | You wake up and wonder whether to spend or to save today. | تستيقظ وتتساءل هل تنفق اليوم أم تدّخر.
+3599 | You're the one handing over the gift today, and it feels good. | أنت من يقدّم الهدية اليوم، والشعور جميل.
+3653 | You look at your savings and wonder who will really enjoy them. | تنظر إلى مدّخراتك وتتساءل من سيستمتع بها حقًا.
+4252 | You're young and healthy and worried about the future, and you have some spare money. | أنت شاب معافى قلق على المستقبل، ولديك مال فائض.
+4719 | Your father gave money to charity, and it ended up in your own hands. | تصدّق والدك بمال، فانتهى إلى يدك أنت.
+5036 | You give away something you love, and wonder what comes back. | تتصدق بشيء تحبه، وتتساءل ماذا سيعود إليك.
+5512 | You hesitate to give because it will make your balance smaller. | تتردد في العطاء لأنه سينقص رصيدك.
+5823 | You're counting every coin before deciding to give. | تعدّ كل قطعة نقود قبل أن تقرر العطاء.
+4450 | Someone criticises your uncle, and you feel it as if they'd criticised your father. | أحدهم ينتقد عمك، فتشعر كأنه انتقد أباك.
+4520 | Eid is coming, and you're working out zakat al-fitr for the whole family. | العيد قادم، وأنت تحسب زكاة الفطر للعائلة كلها.
+4547 | You have a little money saved and wonder whether zakah is due on it. | لديك مال قليل مدّخر وتتساءل هل تجب فيه الزكاة.
+10102 | A child grabs a date from a basket of charity food. | طفل يأخذ تمرة من سلة طعام الصدقة.
+65620 | A healthy young man asks you for charity money. | شاب معافى يطلب منك مالًا من الصدقة.
+2750 | You go on hajj as a child, holding your parent's hand in the crowd. | تذهب إلى الحج طفلًا ممسكًا بيد والدك وسط الزحام.
+3034 | Everyone is rushing to leave the stadium, pushing and shoving. | الجميع يتسابق للخروج من الملعب، يتدافعون.
+2758 | You're planning your hajj and want to come back truly changed. | تخطط لحجك وتريد أن تعود متغيرًا حقًا.
+2759 | Your sister asks what the greatest deed she can do is. | أختك تسألك: ما أعظم عمل يمكن أن تفعله؟
+3152 | A man insists on walking although he can barely keep going. | رجل يصرّ على المشي رغم أنه بالكاد يقدر على المواصلة.
+4543 | A scorpion scuttles across your tent floor on a trip. | عقرب يركض على أرض خيمتك في رحلة.
+8288 | It's the day of Arafah, and you're making du'a from home. | إنه يوم عرفة، وأنت تدعو من بيتك.
+65090 | You're about to pray in a famous old mosque for the first time. | أنت على وشك أن تصلي في مسجد عريق مشهور لأول مرة.
+2753 | You're thinking of doing umrah in Ramadan this year. | تفكر في أداء العمرة في رمضان هذا العام.
+4535 | You hear thousands of pilgrims calling out together on the screen. | تسمع آلاف الحجاج ينادون معًا على الشاشة.
+6255 | The first ten days of Dhul Hijjah have begun. | بدأت العشر الأوائل من ذي الحجة.
+7185 | After hajj, some pilgrims shave their heads and others just trim. | بعد الحج، يحلق بعض الحجاج رؤوسهم ويقصر آخرون.
+8954 | The Dhul Hijjah moon is sighted, and you plan to offer a sacrifice. | ثبتت رؤية هلال ذي الحجة، وأنت تنوي أن تضحي.
+10010 | A sister on hajj gets her period and is in tears. | أخت في الحج تأتيها الدورة فتبكي.
+65627 | You've been saving for umrah for years. | تدّخر للعمرة منذ سنين.
+3109 | At a funeral, the crowd waits while the family delays. | في جنازة ينتظر الناس، والأهل يؤخرون.
+3290 | A friend's baby has just passed away, and you're writing to her. | طفل صديقتك توفي للتو، وأنت تكتب إليها.
+3295 | Terrible news arrives, and your first reaction is all you've got. | يصلك خبر فظيع، وأول ردة فعل هي كل ما تملك.
+5021 | You stand in the funeral prayer for someone you barely knew. | تقف في صلاة الجنازة على شخص لا تكاد تعرفه.
+5022 | You pray for a neighbour who has just passed away. | تدعو لجار توفي للتو.
+5026 | You're crying at a loved one's funeral and wonder if it's alright to cry. | تبكي في جنازة عزيز، وتتساءل هل البكاء جائز.
+5397 | A funeral is being held at your mosque for a stranger. | جنازة تُقام في مسجدك لشخص غريب.
+6612 | A mother hides her grief for one night to comfort her husband. | أم تخفي حزنها ليلة واحدة لتواسي زوجها.
+10407 | You pass by the graveyard on your way home. | تمر بالمقبرة في طريقك إلى البيت.
+65546 | You sit by the bed of a grandparent in their last days. | تجلس بجانب سرير جدك في أيامه الأخيرة.

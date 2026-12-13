@@ -11,6 +11,7 @@ import { loadMeta } from '../../data/quran';
 import { haptic, toast } from '../../ui/dom';
 import { sfx } from '../../ui/sfx';
 import { surahName } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { lt } from '../../i18n/learn';
 
 const WHITE = '#ffffffff';

@@ -10,6 +10,7 @@ import { loadMeta, type SurahMeta } from '../../data/quran';
 import { reciterCredit, type Reciter } from '../../data/reciters';
 import { haptic, toast } from '../../ui/dom';
 import { surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { mb, statusText } from '../../ui/favourite';
 
 const F = ['sheet bottom fav-sheet'];

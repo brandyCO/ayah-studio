@@ -15,6 +15,7 @@ import { paintNightFlat } from '../../light/flat';
 import { reducedMotion } from '../../light/support';
 import { haptic } from '../../ui/dom';
 import { dir, t, uiRef } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 
 const SIZES = [38, 34, 30, 27]; // 27 is the legible minimum on a phone (never smaller)
 const SLEEP = [0, 15, 30, 60];

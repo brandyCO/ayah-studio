@@ -12,12 +12,13 @@ import { HUES, goLesson, topicRows } from './courseModel';
 import { unitTitle } from './courseRun';
 import { h, haptic } from './dom';
 import { icon } from './icons';
+import { backTarget } from '../backButton';
 
 type Kind = Exclude<CourseId, 'memorise'>;
 
 function top(title: string) {
   return h('header', { class: 'lp-top' },
-    h('a', { class: 'icon-btn back-btn', href: '#/learn', 'aria-label': lt('learn.backToPath') }, icon('back', 22)),
+    h('a', { class: 'icon-btn back-btn', href: backTarget() ?? '#/learn', 'aria-label': lt('learn.backToPath') }, icon('back', 22)),
     h('h1', { class: 'lp-title' }, title));
 }
 

@@ -9,6 +9,7 @@
 import './guide.css';
 import { gdt, type GuideKey } from '../i18n/guide';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { actor, lightActor, myFigureCode, type Actor } from './actor';
 import { DEFAULT, encode, normalize } from './figure';
 import { h, haptic } from './dom';

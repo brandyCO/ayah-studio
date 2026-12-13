@@ -7,6 +7,7 @@ import './dawn.css';
 import { dawnDue, loadDuas } from '../data/duas';
 import { akt } from '../i18n/adhkar';
 import { lang } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic } from './dom';
 import { popIn, reduced } from './juice';
 import { sfx } from './sfx';

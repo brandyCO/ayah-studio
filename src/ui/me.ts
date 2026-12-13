@@ -33,6 +33,7 @@ import { bookmarks } from '../data/bookmarks';
 import { recentPages } from '../data/history';
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { daysText, lang, locale, setLang, surahName, t, type Key, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { LANGS } from '../i18n/langs';
 import { whenQuiet } from '../quiet';
 import { h, haptic, toast } from './dom';
@@ -107,6 +108,7 @@ const easyOn = () => document.documentElement.classList.contains('easy');
 function setEasy(on: boolean) {
   document.documentElement.classList.toggle('easy', on);
   try { localStorage.setItem('easyMode', on ? 'on' : 'off'); } catch { /* storage blocked */ }
+  if (isNative()) void import('../native/nativeUi').then((m) => m.refreshTextScale()); // the kit's text follows
 }
 
 /** Seven days of gifts (src/ui/weekGifts.ts): Me's card, kept current when a gift is taken. */

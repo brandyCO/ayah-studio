@@ -13,6 +13,7 @@ import {
 import { h, toast } from './dom';
 import { hasPlugin } from '../native';
 import { locale, surahName, t as tr, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 // Built on use: the interface language is known only after start-up.
 const dateFmt = { format: (d: number) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(d) };

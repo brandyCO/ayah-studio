@@ -456,6 +456,8 @@ export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Play
     on(e);
   });
   hold(s.own, 1);
+  void call('stat', undefined as never).catch(() => {}); // the meter starts again with this moment
+  void isGone.then(judge);
   try { await call('play', { id, scene: JSON.stringify(s.data) }); } catch (e) { handlers.delete(id); hold(s.own, -1); forget(s.own); throw e; }
   // While it plays, the screens' own characters (on the Stage, above every screen) step off (base.ts `kit-moment`):
   // one stood at the bottom of the chest moment, the Goals screen's, under the moment's own (Marwan 2026-12-05).
@@ -474,6 +476,17 @@ export async function play(s: Scene, on: (e: MomentEvent) => void): Promise<Play
       return isGone;
     },
   };
+}
+
+/** After each moment, the phone's own frames: where a quarter or more came late (over 20 ms apart, so a dropped frame
+ *  at 60 Hz, two at 120 Hz), this phone's moments play light from the next one on (fewer sparks, still characters;
+ *  `momentLight`, the same switch the web moments' long-task watch sets). Kept in the smoothness meter too. */
+function judge() {
+  void (call('stat', undefined as never) as Promise<{ frames: number; slow: number; worst: number; ms: number }>).then((st) => {
+    if (!st || st.frames < 45) return;
+    void import('../fps').then((m) => m.fpsAdd('Native · moment', st)).catch(() => {});
+    if (st.slow / st.frames >= 0.25) try { localStorage.setItem('momentLight', '1'); } catch { /* storage blocked */ }
+  }).catch(() => {});
 }
 
 /** A CSS colour as #aarrggbb (a solid layer's colour). */

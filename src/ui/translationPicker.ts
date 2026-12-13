@@ -1,6 +1,7 @@
 // The translation list (docs/grow.md, G1): languages with their translators, the chosen one ticked.
 // Used by ☰ → Translation in the reader and by the reel editor (Translation → Which).
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { surahTranslation } from '../data/quran';
 import { translationGroups, type TranslationInfo } from '../data/translations';
 import { h, toast } from './dom';

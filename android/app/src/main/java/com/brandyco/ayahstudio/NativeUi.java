@@ -77,7 +77,8 @@ public final class NativeUi {
     private static String str(JSONObject o, String k) { return o.has(k) && !o.isNull(k) ? o.optString(k) : null; }
 
     /** Living pictures by their parts (the same picture in a new tree keeps its clock: born at 0, the loops run on the frame clock). */
-    private static final Map<String, StageLiving> LIVINGS = new HashMap<>();
+    // Trees are parsed and laid out off the main thread (NativeUiPlugin.update), so what layout shares is thread-safe.
+    private static final Map<String, StageLiving> LIVINGS = java.util.Collections.synchronizedMap(new HashMap<>());
     private static final Paint LV_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
     static N parse(JSONObject o) {
@@ -107,6 +108,8 @@ public final class NativeUi {
         n.s = str(o, "s"); n.z = (float) o.optDouble("z", 15); n.lh = (float) o.optDouble("lh", 0); n.wt = o.optInt("wt", 700);
         if (o.has("c")) n.c = col(o.optString("c"));
         n.f = ch(o, "f", 'u'); n.ta = ch(o, "ta", 's'); n.ln = o.optInt("ln", 0); n.ls = (float) o.optDouble("ls", 0);
+        final float ts = TS;
+        if (n.t == 'x' && ts != 1f) { n.z *= ts; n.lh *= ts; n.ls *= ts; }
         n.img = str(o, "img"); n.code = str(o, "code"); n.tr = str(o, "tr");
         n.lv = str(o, "lv");
         if (n.lv != null) {
@@ -126,8 +129,8 @@ public final class NativeUi {
     }
 
     // —— Fonts: the app's own, sent once as TTF (`font`) ——
-    private static final Map<String, File> fontFiles = new HashMap<>();
-    private static final Map<String, Typeface> faces = new HashMap<>();
+    private static final Map<String, File> fontFiles = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, Typeface> faces = new java.util.concurrent.ConcurrentHashMap<>();
     static void font(Context cx, String name, String b64) {
         try {
             File f = new File(cx.getCacheDir(), "ui-" + name + ".ttf");
@@ -171,9 +174,13 @@ public final class NativeUi {
 
     // —— Layout (nativeUi.ts lay()) ——
     static final class Box { float x, y, w, h, hsMax, vsMax; List<Box> kids; }
-    private static final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private static final ThreadLocal<TextPaint> TP = ThreadLocal.withInitial(() -> new TextPaint(Paint.ANTI_ALIAS_FLAG));
+    /** Kit text follows the phone's text size and Easy mode (1–1.3×, nativeUi.ts textScale(), set by appearance {ts}):
+     *  applied to text nodes when they are parsed, so layout and drawing need nothing more. */
+    static volatile float TS = 1f;
 
     static StaticLayout textLayout(N n, float maxW, float d, boolean rtl) {
+        final TextPaint tp = TP.get();
         tp.setTypeface(face(n));
         tp.setTextSize(n.z * d);
         tp.setColor(n.c);
@@ -349,11 +356,24 @@ public final class NativeUi {
         return out;
     }
 
+    /** A tree laid out ahead for a width, a pixel ratio and a direction (off the main thread). */
+    static final class Pre {
+        final N n; final Box box; final int laidW; final float d; final boolean rtl, animated;
+        Pre(N n, Box box, int laidW, float d, boolean rtl, boolean animated) { this.n = n; this.box = box; this.laidW = laidW; this.d = d; this.rtl = rtl; this.animated = animated; }
+    }
+    static Pre prelay(N n, float w, float d, boolean rtl) {
+        Box b = lay(n, w, d, rtl); boolean[] an = { false };
+        KitView.textsOf(n, b, d, rtl, an);
+        return new Pre(n, b, Math.round(w * d), d, rtl, an[0]);
+    }
+
     /** One view drawing a whole tree: taps (a Duolingo press: the piece sinks onto its edge), places told back. */
     @SuppressLint("ViewConstructor")
     public static final class KitView extends View {
         public interface On { void tap(String a, boolean hold); }
         N root; Box box; private final float d; private final boolean rtl; private final On on;
+        /** A node not drawn while its picture flies in (NativeUiPlugin.hero). */
+        String hideId;
         private float laidW = -1;
         private N pressed; private float px0, py0; private boolean held, animated;
         // The web's press boing (press.ts): released, a button springs back from 0.94 past its size and settles.
@@ -372,10 +392,18 @@ public final class NativeUi {
         }
 
         public void set(N n) { root = n; laidW = -1; requestLayout(); invalidate(); }
-        /** Laid out at `w` CSS px now (the host needs its height and places before it is attached). */
+        /** A tree laid out ahead, off the main thread (NativeUiPlugin.update): taken as it is when laid for this view's
+         *  pixel ratio and direction, else laid out again here as before. */
+        public void set(Pre p) {
+            if (p.d != d || p.rtl != rtl) { set(p.n); return; }
+            root = p.n; box = p.box; laidW = p.laidW; animated = p.animated; requestLayout(); invalidate();
+        }
+        /** Laid out at `w` CSS px now (the host needs its height and places before it is attached); a tree already laid
+         *  at this width (ahead, or by the last measure) is not laid out again. */
         public Box layNow(float w) {
             if (root == null) return null;
-            box = lay(root, w, d, rtl); laidW = Math.round(w * d); animated = false; texts(root, box, rtl);
+            if (box != null && laidW == Math.round(w * d)) return box;
+            box = lay(root, w, d, rtl); laidW = Math.round(w * d); boolean[] an = { false }; textsOf(root, box, rtl, an); animated = an[0];
             return box;
         }
         @Override protected void onMeasure(int ws, int hs) {
@@ -384,16 +412,30 @@ public final class NativeUi {
             catch (Throwable t) { android.util.Log.e("NativeUi", "lay", t); root = null; box = null; }
             setMeasuredDimension(w, box == null ? 0 : (int) Math.ceil(box.h * d));
         }
-        private void texts(N n, Box b, boolean dir) {
+        private void textsOf(N n, Box b, boolean dir, boolean[] an) { textsOf(n, b, d, dir, an); }
+        static void textsOf(N n, Box b, float d, boolean dir, boolean[] an) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake")) animated = true;
-            if (n.living != null) animated = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake")) an[0] = true;
+            if (n.living != null) an[0] = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
-            for (int i = 0; i < n.kids.size(); i++) texts(n.kids.get(i), b.kids.get(i), dir);
+            for (int i = 0; i < n.kids.size(); i++) textsOf(n.kids.get(i), b.kids.get(i), d, dir, an);
         }
         /** Where each node with an `id` (or a character slot) was put: CSS px from this view's top left. */
         void places(JSONObject out) { if (root != null && box != null) places(root, box, 0, 0, out); }
+        /** One node's place (x, y, w, h in CSS px from this view's top left), or null. */
+        float[] placeOf(String id) {
+            JSONObject o = new JSONObject(); places(o);
+            JSONArray a = o.optJSONArray(id);
+            return a == null ? null : new float[] { (float) a.optDouble(0), (float) a.optDouble(1), (float) a.optDouble(2), (float) a.optDouble(3) };
+        }
+        /** That place drawn into a picture of its own (what flies in a hero move). */
+        android.graphics.Bitmap snap(float[] r) {
+            int w = Math.max(1, Math.round(r[2] * d)), h = Math.max(1, Math.round(r[3] * d));
+            android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bm); c.translate(-r[0] * d, -r[1] * d); draw(c);
+            return bm;
+        }
         private void places(N n, Box b, float x, float y, JSONObject out) {
             x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
             String key = n.id != null ? n.id : n.t == 'a' ? "slot:" + n.code : null;
@@ -435,7 +477,7 @@ public final class NativeUi {
         private void draw(Canvas c, N n, Box b, float x, float y, float a) {
             x += b.x + (rtl ? -n.dx : n.dx); y += b.y;
             a *= n.op;
-            if (a < 0.01f) return;
+            if (a < 0.01f || (hideId != null && hideId.equals(n.id))) return;
             int sc0 = c.save();
             if (n.anim != null) {
                 float t = AnimationUtils.currentAnimationTimeMillis() / 1000f;
@@ -450,11 +492,12 @@ public final class NativeUi {
                 }
                 else if (n.anim.equals("pulse")) { float s = 1 + 0.04f * (float) Math.sin(t * Math.PI * 2 / 2.2); c.scale(s, s, x + b.w / 2, y + b.h / 2); }
                 else if (n.anim.equals("pop") && n.k != null) {
-                    // A one-off pop when this key first shows (a count going up): 1 → 1.08 → 1 over .25 s.
+                    // A one-off pop when this key first shows (a count going up): 1 → 1.08 → 1 over .25 s. A wide box grows at
+                    // most 8 px (QA run 149: a full-width answer grew past the screen's edge and showed as a square strip).
                     Float p0 = POPS.get(n.k);
                     if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
-                    float pp = (t - p0) / 0.25f;
-                    if (pp < 1) { float s = 1 + 0.08f * (float) Math.sin(Math.PI * pp); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); }
+                    float pp = (t - p0) / 0.25f, amp = Math.min(0.08f, 8f / Math.max(1f, Math.max(b.w, b.h)));
+                    if (pp < 1) { float s = 1 + amp * (float) Math.sin(Math.PI * pp); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); }
                 }
                 else if (n.anim.equals("drop") && n.k != null) {
                     // A row dropping into place when it first shows (a card opened in place): slides down 12 px and fades in, .26 s.

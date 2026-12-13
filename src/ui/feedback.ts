@@ -8,6 +8,7 @@ import { sentry } from '../errors';
 import { recentLog } from '../logRing';
 import { fe } from '../i18n/front';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic, toast } from './dom';
 import { icon } from './icons';
 import './feedback.css';

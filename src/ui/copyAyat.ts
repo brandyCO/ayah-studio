@@ -5,6 +5,7 @@ import { addShare } from '../data/journey';
 import { reference, surahText, surahTranslation, type SurahMeta } from '../data/quran';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { t, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic, toast } from './dom';
 import { icon } from './icons';
 import { hasPlugin } from '../native';

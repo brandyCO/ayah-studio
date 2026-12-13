@@ -17,6 +17,7 @@
 // of waiting in the phone's list (`watchDuaBanners`, web too). localStorage `prayerAlerts`.
 import { PRAYERS, prayerDay, prayerSettings, setPrayerSettings, type PrayerName } from '../data/prayer';
 import { locale, t, type Key } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { isIOS, isNative } from '../native';
 import { todayRec } from '../data/journey';
 import { akt, type AdhkarKey } from '../i18n/adhkar';

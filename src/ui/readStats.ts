@@ -11,6 +11,7 @@ import { star } from './lightChip';
 import { lampArt } from './learnLamps';
 import { h } from './dom';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 export interface ReadStats { days: number; tier: FlameTier; light: number; lamps: number; max: number }
 export function readStats(): ReadStats {

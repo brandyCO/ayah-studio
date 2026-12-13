@@ -19,6 +19,7 @@ import { encode, normalize, DEFAULT } from '../../ui/figure';
 import { reducedMotion } from '../../light/support';
 import { haptic, toast } from '../../ui/dom';
 import { dir, surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 
 // ---------- the Kids palette (styles.css body[data-view="kids"], light and dark) ----------
 interface KP { dark: boolean; bg: string; sky: [number, string][]; ink: string; soft: string; card: string; line: string; lamp: string; glow: string; word: string; core: string; halo: string; warm: string; star: string }

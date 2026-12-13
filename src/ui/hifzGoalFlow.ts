@@ -10,6 +10,7 @@ import { pathChunk, pathStart, setPath, type Start } from '../data/learnPath';
 import { goals, setGoals } from '../data/goals';
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { intlLoc, lang, surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lt } from '../i18n/learn';
 import { fe } from '../i18n/front';
 import { actor, myFigureCode, type Actor } from './actor';

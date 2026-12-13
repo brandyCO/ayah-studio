@@ -3,6 +3,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { iconArt, img, mix, tx, type Look } from './base';
 import { locale } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 
 // Each goal kind's colour (me.css `.goal.k-*`): its row, bar and button are tinted from it.
 export const GC: Record<string, string> = { pages: '#ff12a594', surahs: '#ff12a594', listen: '#ff2f7fd6', memorise: '#ff4caf2a', lessons: '#ff4caf2a',

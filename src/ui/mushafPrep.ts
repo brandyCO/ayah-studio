@@ -5,6 +5,7 @@
 
 import { h } from './dom';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { allowMobileData, onPack, packState, type PackState } from '../data/fontPack';
 
 const SVG = 'http://www.w3.org/2000/svg';

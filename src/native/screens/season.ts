@@ -16,6 +16,7 @@ import { ownsPiece } from '../../data/wardrobe';
 import { haptic, toast } from '../../ui/dom';
 import { isNative } from '../../native';
 import { locale, t as tr } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { rt, type RankKey } from '../../i18n/ranks';
 import { snt, type SeasonKey } from '../../i18n/season';
 

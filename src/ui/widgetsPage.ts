@@ -10,6 +10,7 @@ import { PRAYERS, nextPrayer } from '../data/prayer';
 import { todaysAyah } from '../data/daily';
 import { loadMeta } from '../data/quran';
 import { locale, t, type Key, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { isNative } from '../native';
 import { h, haptic, toast } from './dom';
 import { flame, flameTier } from './flame';

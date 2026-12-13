@@ -2,6 +2,7 @@
 // shared by Me and the goal notifications.
 import { DHIKR, type GoalProgress } from '../data/goals';
 import { t, type Key } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 export const goalText = (kind: string, n: number) =>
   t((n === 1 && ['pages', 'memorise', 'reels', 'surahs', 'duas', 'nights', 'lessons'].includes(kind) ? `goal.${kind}1` : `goal.${kind}`) as Key, { n });

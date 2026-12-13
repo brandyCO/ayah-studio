@@ -1,0 +1,152 @@
+3512 | You're ready to pray in front of a wall full of colourful posters. | أنت مستعد للصلاة أمام جدار مليء بالملصقات الملونة.
+3538 | A long meeting runs over, and the prayer time slips by. | يطول اجتماع، ويفوت وقت الصلاة.
+3569 | You wonder which good deed is the most beloved of all. | تتساءل أي الأعمال الصالحة أحبها على الإطلاق.
+3732 | You're in sujood and the world feels very far away. | أنت ساجد، والدنيا تبدو بعيدة جدًا.
+4198 | Fajr and asr are the two prayers you find hardest to catch. | الفجر والعصر هما الصلاتان اللتان يصعب عليك إدراكهما.
+4968 | You come home grimy after a long day and step into the shower. | تعود إلى البيت متعبًا بعد يوم طويل وتدخل لتستحم.
+5435 | You pray fajr and step out into the cold morning. | تصلي الفجر وتخرج إلى صباح بارد.
+6215 | The sun is rising, and you've just finished your prayer in time. | الشمس تشرق، وقد أنهيت صلاتك في وقتها للتو.
+6254 | The adhan sounds, and you head to make a careful wudu. | يرتفع الأذان، فتذهب لتتوضأ بإتقان.
+6269 | You walk out after fajr into a world still asleep. | تخرج بعد الفجر إلى عالم ما زال نائمًا.
+65095 | After a stressful day, you can't wait for the prayer to begin. | بعد يوم متوتر، لا تطيق الانتظار حتى تبدأ الصلاة.
+3013 | The adhan rings out from the mosque near your house. | يرتفع الأذان من المسجد القريب من بيتك.
+3015 | You're having suhoor, and you hear a first adhan before dawn. | تتسحر، وتسمع أذانًا أول قبل الفجر.
+3059 | You've finished a course away from home, and your family is waiting for you. | أنهيت دورة بعيدًا عن البيت، وعائلتك تنتظرك.
+5731 | The adhan has just finished, and someone gets up and walks out of the mosque. | انتهى الأذان للتو، وأحدهم يقوم ويخرج من المسجد.
+5771 | You're hiking alone in the mountains when the prayer time comes. | تتنزه وحدك في الجبال حين يحين وقت الصلاة.
+6272 | You hear the muezzin and want to answer from your heart. | تسمع المؤذن وتريد أن تجيبه من قلبك.
+10109 | The adhan begins, and all your distractions suddenly go quiet. | يبدأ الأذان، فتهدأ كل مشاغلك فجأة.
+10616 | It's dawn, and the adhan carries a line you don't hear at other times. | إنه الفجر، والأذان يحمل جملة لا تسمعها في غيره.
+10626 | You've been chosen to lead the prayer for your group of friends. | اختارك أصدقاؤك لتؤمهم في الصلاة.
+65479 | You have a few minutes between the adhan and the iqamah. | لديك دقائق بين الأذان والإقامة.
+7201 | You're about to pray in a sleeveless vest. | أنت على وشك أن تصلي بقميص بلا أكمام.
+10601 | You're tempted to pray fajr in a sleepy rush in the dark. | يغريك أن تصلي الفجر على عجل في الظلام وأنت ناعس.
+10602 | You wake up as the sun is about to rise. | تستيقظ والشمس على وشك الشروق.
+10642 | You're in a new city and not quite sure which way the qiblah is. | أنت في مدينة جديدة ولست متأكدًا تمامًا من اتجاه القبلة.
+10876 | Dinner is on the table just as the iqamah is called. | العشاء على المائدة في اللحظة التي تُقام فيها الصلاة.
+58148 | A little child asks you why he doesn't have to pray yet. | طفل صغير يسألك لماذا لم يُطلب منه أن يصلي بعد.
+3009 | In the middle of the prayer, someone announces the qiblah has changed. | في وسط الصلاة يعلن أحدهم أن القبلة قد تحولت.
+3450 | You were so busy you almost missed asr. | كنت مشغولًا جدًا حتى كادت تفوتك صلاة العصر.
+3537 | It's late, and you're tired, waiting for isha. | الوقت متأخر وأنت متعب، تنتظر صلاة العشاء.
+10596 | You're checking the prayer times app to see when dhuhr begins. | تتفقد تطبيق مواقيت الصلاة لترى متى يبدأ الظهر.
+10609 | You're up before dawn and unsure if it's fajr yet. | أنت مستيقظ قبل الفجر ولست متأكدًا هل دخل وقت الفجر.
+10648 | You're about to walk into the mosque with your shoes on. | أنت على وشك دخول المسجد بحذائك.
+3097 | Someone is praying, and you're about to walk right in front of him. | أحدهم يصلي، وأنت على وشك أن تمر من أمامه.
+3098 | You start praying in a busy hall, and people keep walking past. | تبدأ الصلاة في قاعة مزدحمة، والناس يمرون أمامك.
+3106 | It's a scorching afternoon, and the mosque is baking hot. | إنها ظهيرة لاهبة، والمسجد شديد الحرارة.
+3175 | You watch someone pray slowly and calmly, every movement in balance. | تراقب أحدهم يصلي ببطء وهدوء، كل حركة في توازن.
+7191 | You're in a hurry and the only way through is in front of someone praying. | أنت مستعجل، والطريق الوحيد يمر أمام شخص يصلي.
+10869 | You pray in the park and put your bag in front of you. | تصلي في الحديقة وتضع حقيبتك أمامك.
+10881 | The patterned curtain in front of you keeps distracting you in prayer. | الستارة المزخرفة أمامك تشغلك في الصلاة.
+10882 | Your new patterned shirt keeps catching your eye while you pray. | قميصك الجديد المزخرف يشغل نظرك وأنت تصلي.
+10884 | A yawn creeps up in the middle of your prayer. | يتسلل إليك تثاؤب في وسط صلاتك.
+3111 | You're in sujood, elbows resting flat on the floor. | أنت ساجد، ومرفقاك مستندان على الأرض.
+5844 | The imam finishes al-Fatiha and the whole mosque says "Ameen". | ينهي الإمام الفاتحة، فيقول المسجد كله: "آمين".
+10657 | A scorpion crawls near your prayer mat. | عقرب يزحف قرب سجادة صلاتك.
+10927 | You go down into sujood and wonder where your hands should go. | تنزل إلى السجود وتتساءل أين تضع يديك.
+10938 | You drop heavily to your knees for sujood. | تهوي بقوة على ركبتيك للسجود.
+65104 | You're sitting between the two prostrations, about to rush on. | أنت جالس بين السجدتين، وعلى وشك أن تستعجل.
+5391 | Your teacher prays slowly in front of the class so everyone can learn. | معلمك يصلي ببطء أمام الصف ليتعلم الجميع.
+10918 | You pray behind an imam whose prayer feels just right. | تصلي خلف إمام صلاته تبدو متقنة تمامًا.
+10925 | You're in sujood, forehead, hands, knees and toes on the ground. | أنت ساجد، جبهتك ويداك وركبتاك وأصابع قدميك على الأرض.
+3096 | Your father teaches you what to say in the final sitting of prayer. | والدك يعلمك ما تقوله في الجلسة الأخيرة من الصلاة.
+3185 | You rushed through your prayer, and a friend gently asks you to pray again. | أسرعت في صلاتك، وصديقك يطلب منك بلطف أن تعيدها.
+5219 | People complain that the imam's prayer is too long. | الناس يشكون أن صلاة الإمام طويلة جدًا.
+65096 | A teacher stands where everyone can see, so they can copy his prayer. | معلم يقف حيث يراه الجميع، ليقلدوا صلاته.
+65097 | Three friends are about to pray together in a small room. | ثلاثة أصدقاء على وشك أن يصلوا معًا في غرفة صغيرة.
+3103 | You're in the last sitting of the prayer, about to say salam. | أنت في الجلسة الأخيرة من الصلاة، على وشك أن تسلّم.
+3104 | You start your prayer feeling weighed down by your mistakes. | تبدأ صلاتك وأنت تشعر بثقل أخطائك.
+3518 | A friend tells you he loves you and wants to give you one piece of advice. | صديقك يقول لك إنه يحبك، ويريد أن يعطيك نصيحة واحدة.
+3566 | You're lying awake at night, feeling small before Allah. | أنت مستيقظ في الليل، تشعر بصغرك أمام الله.
+6259 | You've just finished the prayer and want to stay seated a moment. | أنهيت الصلاة للتو، وتريد أن تبقى جالسًا لحظة.
+10947 | You say salam at the end of the prayer, and the room is quiet. | تسلّم في نهاية الصلاة، والغرفة هادئة.
+10948 | You finish the prayer and reach for your tasbih. | تنهي الصلاة وتمد يدك إلى مسبحتك.
+10950 | You finish the obligatory prayer and want one verse to recite. | تنهي الفريضة وتريد آية واحدة تتلوها.
+65102 | You finish the prayer and remember the words to say after it. | تنهي الصلاة وتتذكر الأذكار التي تقال بعدها.
+4853 | You realise mid-prayer that you've lost count of the rak'ahs. | تدرك في وسط الصلاة أنك فقدت عدد الركعات.
+10572 | You reach a verse of prostration while reciting. | تصل إلى آية سجدة وأنت تتلو.
+11231 | You can't remember if you prayed three rak'ahs or four. | لا تتذكر هل صليت ثلاث ركعات أم أربعًا.
+11232 | The imam makes a mistake in prayer, and everyone looks at each other. | الإمام يخطئ في الصلاة، والجميع ينظر بعضهم إلى بعض.
+11244 | Good news arrives, and you want to thank Allah right away. | يصلك خبر سار، وتريد أن تشكر الله فورًا.
+3441 | You could pray alone at home, or walk to the mosque. | تستطيع أن تصلي وحدك في البيت، أو أن تمشي إلى المسجد.
+3713 | You live far from the mosque and think about moving closer. | تسكن بعيدًا عن المسجد وتفكر في الانتقال إلى مكان أقرب.
+4566 | The mosque is ten minutes away, and you're about to pray at home. | المسجد على بعد عشر دقائق، وأنت على وشك أن تصلي في البيت.
+4850 | You've just had a garlic-heavy lunch and are heading to the mosque. | تناولت للتو غداءً مليئًا بالثوم، وأنت متجه إلى المسجد.
+5436 | You walk to the mosque in the morning and again in the evening. | تمشي إلى المسجد صباحًا ومرة أخرى مساءً.
+8953 | Someone next to you in the row smells strongly of onions. | أحدهم بجانبك في الصف تفوح منه رائحة البصل بقوة.
+11287 | You can hear the adhan clearly from your bedroom. | تسمع الأذان بوضوح من غرفة نومك.
+11288 | You hear the call to prayer and stay on the sofa. | تسمع النداء للصلاة وتبقى على الأريكة.
+11306 | Fajr and isha are always the hardest for you to get to the mosque. | الفجر والعشاء دائمًا أصعب الصلوات عليك للذهاب إلى المسجد.
+65738 | There's a gap in the front row while people start a second row. | هناك فراغ في الصف الأول، والناس يبدؤون صفًا ثانيًا.
+65739 | The iqamah is called, and you're still in the middle of a sunnah prayer. | تُقام الصلاة، وأنت ما زلت في منتصف السنة.
+3031 | The row is crooked, with gaps between shoulders. | الصف معوج، وبين الأكتاف فراغات.
+3085 | People in the row stand slightly ahead and behind each other. | الناس في الصف يتقدم بعضهم ويتأخر بعضهم.
+3086 | You're in a hurry and keep moving before the imam does. | أنت مستعجل وتظل تسبق الإمام في الحركة.
+3324 | A friend is staying the night and suggests you pray together. | صديقك يبيت عندك ويقترح أن تصليا معًا.
+5381 | You pray behind an imam whose prayer is short but complete. | تصلي خلف إمام صلاته قصيرة لكنها تامة.
+5880 | You're leading the prayer and an old man behind you is struggling to stand. | تؤم الصلاة، ورجل مسن خلفك يجد صعوبة في الوقوف.
+6029 | The imam goes into ruku', and you're tempted to go before him. | الإمام يركع، ويغريك أن تسبقه.
+11289 | You've already prayed at home, then arrive at the mosque as the prayer starts. | صليت في البيت، ثم تصل إلى المسجد والصلاة تبدأ.
+11295 | You're leading a prayer and recite a very long surah. | تؤم الصلاة وتقرأ سورة طويلة جدًا.
+11297 | A group is deciding who should lead the prayer. | مجموعة تقرر من يتقدمهم في الصلاة.
+11302 | You rush to join the row and bow before you reach it. | تسرع لتلحق بالصف وتركع قبل أن تصل إليه.
+11310 | You arrive late and the imam is already in sujood. | تصل متأخرًا والإمام ساجد بالفعل.
+5207 | You're on a long trip and wonder how to pray while travelling. | أنت في رحلة طويلة، وتتساءل كيف تصلي في السفر.
+6075 | You're unwell and can only manage to pray sitting down. | أنت مريض ولا تقدر إلا على الصلاة جالسًا.
+7187 | Your flight lands late, and you have maghrib and isha left to pray. | تهبط طائرتك متأخرة، وبقي عليك المغرب والعشاء.
+10951 | You're too ill to stand for the prayer. | أنت مريض جدًا ولا تستطيع القيام للصلاة.
+10952 | You're in hospital and can't get out of bed to pray. | أنت في المستشفى ولا تستطيع النهوض من السرير لتصلي.
+3107 | During the Friday sermon, the man next to you starts whispering. | أثناء خطبة الجمعة، يبدأ الرجل الذي بجانبك بالهمس.
+5205 | You arrive at the mosque while the sermon has already started. | تصل إلى المسجد والخطبة قد بدأت.
+5433 | You come early to Friday prayer and listen quietly to the sermon. | تأتي مبكرًا إلى صلاة الجمعة وتستمع للخطبة بهدوء.
+10036 | It's Friday morning and you're getting ready for the mosque. | إنه صباح الجمعة، وتستعد للذهاب إلى المسجد.
+10551 | You're running late for Friday prayer. | أنت متأخر عن صلاة الجمعة.
+65767 | You've missed Friday prayer two weeks in a row. | فاتتك صلاة الجمعة أسبوعين متتاليين.
+65768 | Work keeps getting in the way of Friday prayer. | العمل يحول دائمًا دون صلاة الجمعة.
+3655 | It's almost dawn and you haven't prayed witr yet. | الفجر على وشك أن يطلع، ولم تصل الوتر بعد.
+4202 | It's one of the last nights of Ramadan, and the mosque is full. | إنها من الليالي الأخيرة في رمضان، والمسجد ممتلئ.
+11270 | You used to pray at night, and lately you've stopped. | كنت تقوم الليل، وتوقفت مؤخرًا.
+11271 | You've finished isha and have a little time before bed. | أنهيت العشاء ولديك قليل من الوقت قبل النوم.
+11277 | You fell asleep before praying witr. | غلبك النوم قبل أن تصلي الوتر.
+5443 | You slept through your usual night prayer. | فاتك قيام الليل المعتاد بسبب النوم.
+5520 | You've just moved to a new town and want to make it feel like home. | انتقلت للتو إلى بلدة جديدة، وتريد أن تجعلها وطنًا.
+5828 | You're praying at night and feel your energy fading. | تصلي في الليل وتشعر بطاقتك تخبو.
+5845 | You want to do a lot of good, and you're already tired. | تريد أن تفعل خيرًا كثيرًا، وأنت متعب أصلًا.
+11278 | You're afraid you won't wake up later to pray at night. | تخاف ألا تستيقظ لاحقًا لتصلي في الليل.
+4247 | You're deciding whether to stay up late or sleep early. | تقرر هل تسهر أم تنام مبكرًا.
+11248 | The adhan for fajr has just finished. | انتهى أذان الفجر للتو.
+11249 | Of all the sunnah prayers, you wonder which one never to miss. | من بين السنن كلها، تتساءل أي واحدة لا ينبغي أن تفوتها أبدًا.
+4223 | A friend says you'd be perfect if only you prayed at night. | صديقك يقول إنك ستكون مثاليًا لو كنت تقوم الليل.
+11251 | You're wondering how many sunnah prayers to pray around dhuhr. | تتساءل كم سنة تصلي حول الظهر.
+11283 | It's mid-morning, and the sun is already hot. | إنه وقت الضحى، والشمس حارة بالفعل.
+11292 | You've prayed the obligatory in the mosque and head home for the sunnah. | صليت الفريضة في المسجد وتعود إلى البيت لتصلي السنة.
+65091 | You walk into the mosque and are about to sit down. | تدخل المسجد وأنت على وشك أن تجلس.
+4813 | You notice someone has spat in the mosque and nobody cleaned it. | تلاحظ أن أحدهم بصق في المسجد ولم ينظفه أحد.
+8948 | A child makes a mess in the mosque, and people rush at him. | طفل يحدث فوضى في المسجد، والناس يندفعون نحوه.
+8949 | Someone shouts across the mosque about something he has lost. | أحدهم ينادي بصوت عالٍ في المسجد عن شيء فقده.
+8952 | Two people are arguing loudly in the mosque. | شخصان يتجادلان بصوت عالٍ في المسجد.
+10885 | Your neighbourhood is building a small prayer room. | حيّك يبني مصلى صغيرًا.
+10890 | Someone is using the mosque to advertise his lost phone. | أحدهم يستعمل المسجد ليعلن عن هاتفه المفقود.
+10891 | Someone is selling things inside the mosque. | أحدهم يبيع أشياء داخل المسجد.
+10896 | You feel the urge to spit while sitting in the mosque. | تشعر برغبة في البصق وأنت جالس في المسجد.
+10897 | People are competing over whose mosque is the grandest. | الناس يتنافسون: أي مسجد أفخم.
+10898 | Your committee wants to spend a fortune decorating the mosque. | لجنتكم تريد أن تنفق ثروة على زخرفة المسجد.
+65089 | You're asked to donate towards building a new mosque. | يُطلب منك التبرع لبناء مسجد جديد.
+3088 | You're hungry, and you need the toilet, and the prayer is starting. | أنت جائع وتحتاج إلى الحمام، والصلاة تبدأ.
+3101 | The sky goes dark in the middle of the day during an eclipse. | تظلم السماء في وسط النهار أثناء الكسوف.
+5204 | You're tempted to answer a quick question while praying. | يغريك أن تجيب عن سؤال سريع وأنت تصلي.
+5214 | An eclipse is happening, and everyone is out filming it. | الكسوف يحدث، والجميع في الخارج يصورونه.
+5378 | You're praying and wonder if you can skip al-Fatiha this time. | تصلي وتتساءل هل يمكنك ترك الفاتحة هذه المرة.
+6261 | It's late afternoon, and you keep putting off asr. | إنه آخر العصر، وأنت تؤجل الصلاة.
+10874 | You're praying with your hands on your hips. | تصلي ويداك على خاصرتيك.
+10878 | You keep looking around while you pray. | تظل تلتفت حولك وأنت تصلي.
+65088 | You suddenly remember a prayer you forgot to pray. | تتذكر فجأة صلاة نسيت أن تصليها.
+3081 | You want to pray extra right after asr. | تريد أن تصلي نافلة مباشرة بعد العصر.
+3102 | People say the eclipse happened because someone important died. | يقول الناس إن الكسوف حدث لأن شخصًا مهمًا مات.
+3174 | It hasn't rained for months, and the fields are dry. | لم يمطر منذ شهور، والحقول جافة.
+3714 | A long drought, and the whole town gathers to pray for rain. | جفاف طويل، والبلدة كلها تجتمع لتصلي صلاة الاستسقاء.
+5215 | You watch the moon slowly disappear in an eclipse. | تراقب القمر يختفي ببطء في الخسوف.
+10604 | You're about to pray just as the sun is rising. | أنت على وشك أن تصلي والشمس تشرق.
+10883 | You keep looking up at the sky while praying. | تظل ترفع بصرك إلى السماء وأنت تصلي.
+11272 | You prayed witr early, then woke later wanting to pray more. | صليت الوتر مبكرًا، ثم استيقظت لاحقًا وتريد أن تصلي المزيد.
+65100 | You rush through ruku' and sujood without stopping. | تسرع في الركوع والسجود دون أن تطمئن.

@@ -7,6 +7,7 @@ import { loadWordMap, surahText, surahTranslation, type SurahMeta } from '../dat
 import { currentTranslation, translationInfo } from '../data/translations';
 import { displayWords, parseSpans } from '../engine/words';
 import { t, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { paintNightFlat } from '../light/flat';
 import { reducedMotion } from '../light/support';
 import { h } from './dom';

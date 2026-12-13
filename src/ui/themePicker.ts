@@ -3,6 +3,7 @@
 // is the last step of the first-launch welcome (src/ui/welcome.ts).
 import { h, haptic, toast } from './dom';
 import { t, tOr } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { kitOn } from '../native';
 import { THEMES, rgba, setTheme, themeId } from './theme';
 

@@ -4,6 +4,7 @@
 import { currentPlan, journeyState, JOURNEYS, startJourney, type JourneyId } from '../data/journeys';
 import { loadMushaf, type Mushaf } from '../data/mushaf';
 import { t, type Key } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic, listenWhile, toast } from './dom';
 import { goMushaf } from './tabs';
 

@@ -2,6 +2,7 @@
 // quiet line beside data kept on the phone (friends, league, streaks) when it is not fresh or the phone is offline.
 // A small cloud-off mark + the time in the interface language (Intl.RelativeTimeFormat), so no new strings are needed.
 import { locale, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 let rel: Intl.RelativeTimeFormat | null = null;
 /** "5 min ago", "2 hr ago", "yesterday" in the interface language. */

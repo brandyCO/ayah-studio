@@ -8,6 +8,7 @@ import { drawnLater, avImg, alpha, backBar, iconArt, img, mix, surface, tx, type
 import { account, onAccount } from '../../cloud/auth';
 import { haptic, toast } from '../../ui/dom';
 import { t, errMsg } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { rt } from '../../i18n/ranks';
 import { ft } from '../../i18n/friends';
 import { akt } from '../../i18n/adhkar';

@@ -34,6 +34,7 @@ import { sampleButton, stopSample } from './voiceSample';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { displayWords, parseSpans, validSegments, wordTimings, type WordTiming } from '../engine/words';
 import { surahName, t, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lt, type LearnKey } from '../i18n/learn';
 import { celebrate, type MomentStat } from './celebrate';
 import { drills, meaningCards, type DrillLamps, type KindCtx } from './lessonKinds';

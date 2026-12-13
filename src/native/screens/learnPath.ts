@@ -20,6 +20,7 @@ import { isFlawless } from '../../data/learnLamps';
 import { practiceTarget } from '../../data/practice';
 import { loadMeta, type SurahMeta } from '../../data/quran';
 import { surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { lt, type LearnKey } from '../../i18n/learn';
 import { fe } from '../../i18n/front';
 import { ct } from '../../i18n/course';
@@ -200,7 +201,8 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       }
       const side = x > 0 ? 'l' : 'r';
       return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: x, k: `st:${st.s}:${st.kind}:${st.range[0]}:${st.k ?? st.p ?? ''}` },
-        lead ? startBubble(lt('learn.start'), hue[0]) : null,
+        // START opens the step like its button (QA run 147: people tap the bubble, as on Duolingo)
+        lead ? startBubble(lt('learn.start'), hue[0], { id: 'start', tap: tapCard, label }) : null,
         // Duolingo's "Jump here?" on the first step of a surah ahead: a quick tasmi' of the surahs before it
         !lead && jump?.length ? startBubble(ct('c.jump'), hue[0], { tap: tp.on(() => {
           haptic();
@@ -221,10 +223,11 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const tr = tree(s), hz = tr ? hifzAt(tr) : null;
       void hz;
       const dropK = await svgArt('lp-drop', G.drop, 32, 32, WHITE);
+      const go = tp.on(() => { haptic(); location.hash = `#/learn/${s}`; });
       return colN({ al: 'c', gap: 6, dx: SWAY[i % SWAY.length], k: `rv${s}` },
-        lead ? startBubble(lt('learn.reviewHere'), HUE.blue[0]) : null,
+        lead ? startBubble(lt('learn.reviewHere'), HUE.blue[0], { id: 'start', tap: go, label }) : null,
         colN({ w: 98, h: 76, al: 'c', jc: 's' },
-          colN({ abs: [0, null, null, 15], w: 68, h: 68, r: 34, bg: HUE.blue[0], edge: [8, HUE.blue[1]], jc: 'c', al: 'c', label, tap: tp.on(() => { haptic(); location.hash = `#/learn/${s}`; }) }, img(dropK, 32))));
+          colN({ abs: [0, null, null, 15], w: 68, h: 68, r: 34, bg: HUE.blue[0], edge: [8, HUE.blue[1]], jc: 'c', al: 'c', label, tap: go }, img(dropK, 32))));
     }
 
     async function hifzEnd(m: SurahMeta): Promise<N> {
@@ -326,17 +329,18 @@ export async function mount(root: HTMLElement): Promise<() => void> {
       const kP = drawn(`lpgate:${j}:${state}`, () => juzGateArt(j, state, 112), 116, 116);
       if (rvP) out.push(colN({ gap: 14, al: 'c' }, ...await rvP));
       const k = await kP;
+      const gateTap = tp.on(() => {
+        haptic();
+        const p = state === 'current' ? gatePage(j) : 0;
+        card = state === 'done' ? { title, sub: lt('learn.gateKicker', { n: j }), body: lt('learn.gatePassed2', { n: j }), act: { label: lt('learn.hifzShelf'), run: () => { location.hash = '#/learn/hifz'; }, hue: HUE.violet, ghost: true } }
+          : state === 'locked' ? { title, sub: lt('learn.gateKicker', { n: j }), body: lt('learn.gateLocked') }
+            : { title, sub: `${lt('learn.gatePage', { p })} · +${GATE_LIGHT} ✦`, body: lt('learn.gateSub'), act: { label: lt('learn.gateStart'), run: () => startGate(j, p), hue: HUE.violet } };
+        scr.paint();
+      });
       out.push(colN({ al: 'c', gap: 6, k: `gate${j}`, p: [10, 0, 10, 0] },
-        lead ? startBubble(lt('learn.start'), HUE.violet[0]) : null,
+        lead ? startBubble(lt('learn.start'), HUE.violet[0], { id: 'start', tap: gateTap, label: title }) : null,
         tx(lt('learn.gateKicker', { n: j }).toUpperCase(), 12, L.muted, { wt: 900, ls: 0.5 }),
-        colN({ tap: tp.on(() => {
-          haptic();
-          const p = state === 'current' ? gatePage(j) : 0;
-          card = state === 'done' ? { title, sub: lt('learn.gateKicker', { n: j }), body: lt('learn.gatePassed2', { n: j }), act: { label: lt('learn.hifzShelf'), run: () => { location.hash = '#/learn/hifz'; }, hue: HUE.violet, ghost: true } }
-            : state === 'locked' ? { title, sub: lt('learn.gateKicker', { n: j }), body: lt('learn.gateLocked') }
-              : { title, sub: `${lt('learn.gatePage', { p })} · +${GATE_LIGHT} ✦`, body: lt('learn.gateSub'), act: { label: lt('learn.gateStart'), run: () => startGate(j, p), hue: HUE.violet } };
-          scr.paint();
-        }), label: title }, img(k, 116)),
+        colN({ tap: gateTap, label: title }, img(k, 116)),
         tx(title, 13, state === 'locked' ? L.muted : L.text, { wt: 900, ta: 'c' })));
       return out;
     }

@@ -7,6 +7,7 @@ import { colN, row, safe, type N } from '../nativeUi';
 import { ui, drawn, iconArt, img, tx, alpha, Taps } from './base';
 import { dpr } from '../stage';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { claimToday, dayName, frameArtEl, frameLabel, openUnlock, prizeArt, prizeLabel } from '../../ui/weekGifts';
 import { cssBox } from '../tokens';
 import { myFigureCode } from '../../ui/actor';

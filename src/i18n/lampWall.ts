@@ -1,6 +1,7 @@
 // Strings for the lamp wall (src/ui/lampWall.ts), loaded with it. English is the source; Arabic falls back per key.
 // The du'as are the wording of Sahih Muslim 963 and 920, with him / her as the user picks.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'lw.title': 'Lamp wall',

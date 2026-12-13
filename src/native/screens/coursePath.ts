@@ -7,7 +7,8 @@ import '../../ui/learnPath.css';
 import '../../ui/course.css';
 import { mainTopBar } from './mainTop';
 import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
-import { Taps, alpha, drawn, drawnLater, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
+import { Taps, alpha, drawn, drawnLater, holdLeave, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
+import { lessonFromPath } from '../courseUi';
 import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
 import { whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
@@ -19,9 +20,11 @@ import { stats, streak } from '../../data/journey';
 import { wallet } from '../../data/garden';
 import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
+import { dayRing } from './dayRing';
 import { lampArt } from '../../ui/learnLamps';
 import { star } from '../../ui/lightChip';
 import { cssBox, cssIcon, cssSize, cssText, cssVal } from '../tokens';
@@ -87,7 +90,7 @@ export function mount(root: HTMLElement): () => void {
   root.append(tabBar('learn')); // the app's frame (the phone draws its own bar from it)
   const c = currentCourse();
   let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, sy = 0, divs: [string, number][] = [];
-  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act } } | null = null, first = true;
+  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act } } | null = null, first = true, warmed = false;
   const scr = surface(SID, root, async (tp, L) => {
     if (isTopic(c)) {
       const known = await topics().catch(() => null);
@@ -100,6 +103,13 @@ export function mount(root: HTMLElement): () => void {
     const top = await topRow(tp, L, c, [], 'streak', tip === 'topics');
     if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
+    // The step to do now's lesson made ready while the path rests (its unit, the speech check, its pictures), so a tap
+    // opens it at once (QA run 150: the first card took > 3 s at 6x)
+    if (!warmed && m.next?.act.t === 'go') {
+      warmed = true;
+      const u = m.next.act.u;
+      whenQuiet(() => { void import('./courseLesson').then((L) => L.warmLesson(c as Exclude<CourseId, 'memorise'>, u)).catch(() => {}); }, 1200, 6000);
+    }
     const act = (a: Act) => {
       if (a.t === 'locked') { haptic(); toast(ct('c.locked'), { action: { label: ct('c.topics'), on: () => { location.hash = `#/learn/c/${c}/topics`; } } }); return; }
       if (a.t === 'unlock') { haptic(); ask = { sub: ct('c.unlockSub'), go: { t: 'go', u: a.u, n: 'unlock' } }; scr.paint(); return; }
@@ -108,7 +118,9 @@ export function mount(root: HTMLElement): () => void {
         ask = { sub: ct('c.legendSub', { n: 30 }), go: { t: 'go', u: a.u, n: 'legend' }, title: ct('c.legend'), label: ct('c.legendGo'), alt: { label: ct('c.again'), go: { t: 'go', u: a.u, n: UNIT_ROUNDS } } };
         scr.paint(); return;
       }
-      goLesson(c, a.u, a.n);
+      // the path stays drawn until the lesson's first card is up, which rises over it (QA run 149: the coin's flight into
+      // the header landed on a black loading page and stretched flat, so the lesson simply rises in)
+      lessonFromPath(() => goLesson(c, a.u, a.n), holdLeave);
     };
     if (!ask && !tip) { const pa = placeAsk(c, map) ?? levelAsk(c, map); if (pa) ask = pa; }
     const kids: N[] = [];
@@ -164,10 +176,11 @@ export function mount(root: HTMLElement): () => void {
       // Continue to the step to do now, and Practice beside it (what slipped comes back; no lamps)
       const bK = pr ? await svgArt('lp-bolt', G.bolt, 24, 24, WHITE) : '';
       dock = row({ p: [10, 16, 16, 16], gap: 10, al: 'c' },
+        await dayRing(tp, L, () => scr.paint()),
         n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); act(n.act); }), label: ct('c.continue') },
           colN({ grow: 1 }, tx(ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
           img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
-        pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${pr.u.id}/practice`; }), label: ct('c.practice') },
+        pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => { haptic(); ask = { title: ct('c.practice'), sub: ct('c.practiceHub'), go: { t: 'go', u: pr.u, n: 'practice' }, label: ct('c.practiceMistakes'), alt: { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } } }; scr.paint(); }), label: ct('c.practice') },
           img(bK, 24), tx(ct('c.practice'), 10, WHITE, { wt: 900, ln: 1 })) : null);
     }
     // The first show starts with the step to do now in the middle of the screen (laid out here, nothing read from the page).
@@ -356,7 +369,10 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       const ringK = await svgArt(`cpring:${q}:${hc}:${rw}`, ringSvg(q / ROUNDS, rw, rh), rw, rh, nb.bg!, `0 0 ${rw} ${rh}`);
       ringN = colN({ abs: [-11, null, null, 15 - 11] }, img(ringK, rw, rh));
     }
+    // a lesson played without a mistake: a small gold star on its coin
+    const perfK = s.k === 'coin' && s.perfect ? await svgArt('cpperf', STAR, 20, 20, '#ffffc800') : '';
     node = colN({ w: w + 30, h: h + 8, al: 'c', jc: 's' }, ringN, colN({ abs: [0, null, null, 15] }, coin),
+      perfK ? colN({ abs: [-2, null, null, 15 + w - 22], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
       // the user's character beside the step to do now, on the side away from the path's swing; the button stays centred under START
       buddy ? colN({ abs: [h + 8 - 74, null, null, s.x > 0 ? -64 : w + 38] }, tp.actor('buddy', buddy, 56, 74)) : null);
   }
@@ -366,8 +382,10 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
   if (lead || jumpHere) {
     const sB = cssBox('lp-start', [...S, stepC]), sT = cssText('lp-start', [...S, stepC]);
     const tipK = await svgArt(`start-tip:${sB.bd?.[1]}`, '<path d="M0 0h16L8 9z" fill="currentColor"/>', 16, 9, sB.bd?.[1] ?? L.line, '0 0 16 9');
-    // the web's .lp-start sits 42 px above the coin (position: absolute), over the ring: a 36 px slot it overflows downward
-    start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: lead ? 'start' : undefined, tap: jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : undefined, label: jumpHere ? ct('c.jump') : undefined },
+    // the web's .lp-start sits 42 px above the coin (position: absolute), over the ring: a 36 px slot it overflows downward.
+    // START opens the lesson like its coin (QA run 147: people tap the bubble, as on Duolingo).
+    const startTap = jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : s.k !== 'chest' ? tp.on(() => act(s.act)) : undefined;
+    start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: lead ? 'start' : undefined, tap: startTap, label: jumpHere ? ct('c.jump') : s.label },
       row({ ...sB, fit: true }, tx((lead ? ct('c.start') : ct('c.jump')).toUpperCase(), sT.z!, sT.c!, { wt: sT.wt, ls: sT.ls })), img(tipK, 16, 9)));
   }
   return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: s.x, k: `s${s.label}` },

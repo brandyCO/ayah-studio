@@ -8,11 +8,12 @@
 // screen answers it (its own logic stays in TypeScript). Where the phone placed a node with an `id` is told back
 // (`laid`), so characters and living pictures (Stage) stand exactly where the phone put their place.
 import { registerPlugin } from '@capacitor/core';
-import { hasPlugin } from '../native';
+import { hasPlugin, isIOS } from '../native';
 import { dpr } from './stage';
 import { woff2ToTtf } from './qcfTtf';
 import { resetTokens } from './tokens';
 import { dir } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 export interface Grad { a: number; s: [number, string][] }
 export interface N {
@@ -232,13 +233,32 @@ export function lay(n: N, maxW: number, m: Measure, rtl: boolean): Box {
 }
 // Note on lay(): a child's own `kids` frames come from its own lay() call (kept in the returned Box).
 
+// —— Text size: kit text follows the phone's own text size (Android fontScale, iPhone Dynamic Type) and Easy mode ——
+/** The phone's text size as last told (1 = default), kept so the first screens of a start lay out with it. */
+let phoneScale = (() => { try { return Number(localStorage.getItem('phoneTextScale')) || 1; } catch { return 1; } })();
+const easyOn = () => { try { return localStorage.getItem('easyMode') === 'on' || document.documentElement.classList.contains('easy'); } catch { return false; } };
+/** 1–1.3× in steps of .05: the phone's text size, at least 1.15× in Easy mode. */
+const wantTS = () => Math.round(Math.min(1.3, Math.max(1, phoneScale, easyOn() ? 1.15 : 1)) * 20) / 20;
+let TS = hasPlugin('NativeUi') ? wantTS() : 1;
+/** The factor the phone applies to every kit text node it parses (NativeUi.TS / UiN.ts); JS measures (canvasMeasure,
+ *  quickMeasure, the mock) use the same, so heights laid out here match the phone's. */
+export const textScale = () => TS;
+/** A text node's line height at the kit's text size, as the phones compute it. */
+export const kitLineH = (n: N) => (n.lh != null ? n.lh * TS : Math.round((n.z ?? 15) * TS * 1.3));
+/** After Easy mode changes (or the phone's text size was found different): screens sent from now on use the new size. */
+export function refreshTextScale() {
+  const t = wantTS();
+  if (t === TS || !hasPlugin('NativeUi')) return;
+  TS = t; void rawUi.appearance?.({ ts: TS }).catch(() => {});
+}
+
 // —— Mock (benches): the same tree drawn on a canvas, text measured by the canvas ——
-const FONT = (n: N) => `${n.wt ?? 700} ${n.z ?? 15}px ${n.f === 'q' ? 'UthmanicHafs' : n.f === 'a' ? 'AmiriQuran' : n.f === 's' ? 'system-ui, ArabicUI, sans-serif' : n.f === 'r' ? "'Noto Serif', Georgia, serif" : 'Nunito, ArabicUI, sans-serif'}`;
+const FONT = (n: N) => `${n.wt ?? 700} ${(n.z ?? 15) * TS}px ${n.f === 'q' ? 'UthmanicHafs' : n.f === 'a' ? 'AmiriQuran' : n.f === 's' ? 'system-ui, ArabicUI, sans-serif' : n.f === 'r' ? "'Noto Serif', Georgia, serif" : 'Nunito, ArabicUI, sans-serif'}`;
 export function canvasMeasure(cx: CanvasRenderingContext2D): Measure {
   return (n, maxW) => {
     cx.font = FONT(n);
     const lines = wrap(cx, n.s ?? '', maxW, n.ln ?? 0);
-    const lh = n.lh ?? Math.round((n.z ?? 15) * 1.3);
+    const lh = kitLineH(n);
     return { w: Math.min(maxW, Math.ceil(Math.max(0, ...lines.map((l) => cx.measureText(l).width)))), h: lines.length * lh };
   };
 }
@@ -311,7 +331,7 @@ export function mockDraw(cx: CanvasRenderingContext2D, n: N, b: Box, x: number, 
     cx.font = FONT(n);
     cx.fillStyle = cssCol(n.c ?? '#ff000000');
     const lines = wrap(cx, n.s ?? '', b.w, n.ln ?? 0);
-    const lh = n.lh ?? Math.round((n.z ?? 15) * 1.3);
+    const lh = kitLineH(n);
     const ar = /[؀-ۿ]/.test(n.s ?? '');
     cx.direction = rtl || ar ? 'rtl' : 'ltr';
     lines.forEach((l, i) => {
@@ -358,9 +378,15 @@ interface Plugin {
   art(o: { key: string; png: string; w: number; h: number }): Promise<void>;
   /** Pictures let go of (memory only; an app from before it has none). */
   drop?(o: { keys: string[] }): Promise<void>;
-  appearance?(o: { mode?: string; hash?: string }): Promise<{ mode: string }>;
+  /** `ts`: the kit's text scale (textScale()); answers with the phone's own text size (`fontScale`, 1 = default). */
+  appearance?(o: { mode?: string; hash?: string; ts?: number }): Promise<{ mode: string; fontScale?: number; ts?: number }>;
+  /** A shared-element move: node `from.id` of one surface springs to node `to.id` of another (path coin → lesson →
+   *  reward). Call it right before showing / updating the surface holding `to`. An app from before it has none. */
+  hero?(o: { from: { sid: string; id: string }; to: { sid: string; id: string }; ms?: number }): Promise<void>;
   /** The pictures the phone kept from earlier runs (same build, language and pixel ratio: `tag`), loaded back; their keys. */
   kept?(o: { tag: string }): Promise<{ keys: string[] }>;
+  /** A screen put away with `hide` back as the phone still holds it (nothing sent again); refused when it holds none. */
+  show(o: { sid: string; keep: true }): Promise<Laid>;
   show(o: Surface & { dpr: number; rtl: boolean }): Promise<Laid>;
   /** The same surface with a new tree: its scroll place and what is pressed are kept. */
   /** The same surface with a new tree: its scroll place and what is pressed are kept; `slide` 1 / -1: the new body comes
@@ -381,10 +407,25 @@ interface Plugin {
   addListener(ev: 'field', f: (e: { sid: string; fid: string; value: string; submit: boolean }) => void): Promise<{ remove: () => void }>;
   /** A stroke written on a pad (`tr`). */
   addListener(ev: 'trace', f: (e: { sid: string; tr: string; pts: number[] }) => void): Promise<{ remove: () => void }>;
+  /** The phone wants memory back (Android onTrimMemory level: 10 running low, 15 critical, 20 left, 40+ in the background). */
+  addListener(ev: 'trim', f: (e: { level: number }) => void): Promise<{ remove: () => void }>;
 }
 /** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
 export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
 const rawUi = registerPlugin<Plugin>('NativeUi');
+if (hasPlugin('NativeUi')) {
+  // Sent before any screen (calls reach the phone in order); the answer says the phone's current text size.
+  void rawUi.appearance?.({ ts: TS }).then((r) => {
+    const fs = Number(r?.fontScale);
+    if (!(fs > 0) || Math.abs(fs - phoneScale) < 0.01) return;
+    phoneScale = fs;
+    try { localStorage.setItem('phoneTextScale', String(fs)); } catch { /* storage blocked */ }
+    // The iPhone's web view does not follow Dynamic Type (Android's does): large text there turns on Easy mode
+    // until the user picks it themselves (main.ts reads the same at start).
+    if (fs >= 1.15 && isIOS() && localStorage.getItem('easyMode') == null) document.documentElement.classList.add('easy');
+    refreshTextScale();
+  }).catch(() => {});
+}
 const centred = <T extends { top?: N; body?: N; dock?: N; bg?: string; grad?: { stops: [number, string][] } }>(o: T): T => {
   centreIcons(o.top); centreIcons(o.body); centreIcons(o.dock);
   if (o.bg != null) o.bg = okColour(o.bg);
@@ -399,6 +440,7 @@ export const kitSeen = { on: (() => { try { return localStorage.getItem('appChec
 function seen(o: { sid: string; x?: number; y?: number }, how: 'show' | 'update' | 'move' | 'hide') {
   const was = kitSeen.trees.get(o.sid);
   if (how === 'hide') { if (was) was.off = true; return; }
+  if ((o as { keep?: boolean }).keep) { if (was) { was.off = false; was.at = performance.now(); } return; } // back as it was
   // out of sight: past the bottom, or (a bar put away above the top) wholly above it
   const hh = Number((o as { h?: number }).h ?? was?.o.h ?? 0);
   const far = (o.x != null && Math.abs(o.x) >= innerWidth * 1.5) || (o.y != null && (o.y >= innerHeight || (o.y < 0 && o.y + hh <= 0)));
@@ -421,6 +463,10 @@ export const Ui: Plugin = new Proxy(rawUi, {
   },
 });
 export const uiOn = () => hasPlugin('NativeUi') && !(globalThis as { __noNativeUi?: boolean }).__noNativeUi;
+/** Calls `f` when the phone asks for memory back (Sentry AYAH-STUDIO-P), with Android's trim level. */
+export function onMemoryTrim(f: (level: number) => void) {
+  if (hasPlugin('NativeUi')) void rawUi.addListener('trim', (e) => f(Number(e?.level) || 0)).catch(() => {});
+}
 
 /** #rrggbb / rgb() / rgba() → #aarrggbb (transparent for none). */
 export function hex(c: string | null | undefined): string {

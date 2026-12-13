@@ -10,6 +10,7 @@ import { account } from '../../cloud/auth';
 import { wallet } from '../../data/garden';
 import { keptWall, lampWall, lightLamp, LAMP_SIZES, removeLamp, reportLamp, sayAmeen, type Lamp, type Wall } from '../../together/lampWall';
 import { dir, lang, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { DUAS, lwt, type LampKey } from '../../i18n/lampWall';
 import { haptic, toast } from '../../ui/dom';
 import { star } from '../../ui/lightChip';

@@ -5,6 +5,7 @@
 // Reduced motion: the open chests and the total at once.
 import { h } from './dom';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { chestArt, chestTier } from './chest';
 import { sparks, type Sparks } from './sparks';
 import { rewardPalette, rgba } from './theme';

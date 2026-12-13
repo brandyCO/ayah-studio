@@ -13,6 +13,7 @@ import { currentTranslation, translationInfo } from '../../data/translations';
 import { account } from '../../cloud/auth';
 import { haptic, toast } from '../../ui/dom';
 import { dir, locale, surahName, t, uiRef } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 
 const date = (at: number) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(at);
 const sameDay = (x: number, d = new Date()) => new Date(x).toDateString() === d.toDateString();

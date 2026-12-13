@@ -12,6 +12,7 @@ import { kitOn } from '../native';
 import { wallet } from '../data/garden';
 import { keptWall, lampWall, lightLamp, LAMP_SIZES, removeLamp, reportLamp, sayAmeen, type Lamp, type Wall } from '../together/lampWall';
 import { lang, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { DUAS, lwt, type LampKey } from '../i18n/lampWall';
 
 const num = (n: number) => n.toLocaleString();

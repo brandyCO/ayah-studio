@@ -17,6 +17,7 @@ import { loadMeta } from './quran';
 import { covers, everyayahUrl, reciterById, reciterCredit, RECITERS, type Reciter } from './reciters';
 import type { ExportGuard } from '../native';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 const WANT = 'favReciters'; // reciter id → surahs to keep ([] = a favourite with nothing to download)
 const KEPT = 'favKept'; // reciter id → surahs kept + bytes

@@ -5,6 +5,7 @@ import { drawn, iconArt, iconBtn, img, surface, tx, type Look, type Taps } from 
 import { hifzAll, juzGates, started, surahJuz, trees } from '../../data/garden';
 import { loadMeta, type SurahMeta } from '../../data/quran';
 import { surahName } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { lt, type LearnKey } from '../../i18n/learn';
 import { hifzBadge, juzGateArt } from '../../ui/hifzBadge';
 import { haptic } from '../../ui/dom';

@@ -27,7 +27,7 @@ import { showReader } from './ui/reader';
 import { initAuth } from './cloud/auth';
 import { startSync } from './cloud/sync';
 import { setupOffline } from './offline';
-import { hasPlugin, isNative } from './native';
+import { hasPlugin, isIOS, isNative } from './native';
 import { installHaptics } from './haptics';
 import { initI18n, t } from './i18n';
 import { applyTheme } from './ui/theme';
@@ -299,7 +299,10 @@ async function route() {
   window.scrollTo(0, 0);
   // A screen that takes a moment (data, fonts) shows a skeleton of itself instead of a blank page,
   // only when it is not ready within 120 ms (no flash on a fast open). The studio has its own.
-  const skel = view === 'reel' || screen.classList.contains('screen-building') ? null : skeleton(view === 's' && readerMode() === 'mushaf' ? 'page' : 'list');
+  // Not under a screen the phone draws: it shows from the phone's memory (or the page left stays until it is up), and a
+  // full-page skeleton was only work at 6x in the middle of a cold open (QA run 140, Read → Goals).
+  const kitDrawn = !!(fk && BUILDERS[fk]) || (view === 'learn' && KIT() && kitCourses());
+  const skel = view === 'reel' || kitDrawn || screen.classList.contains('screen-building') ? null : skeleton(view === 's' && readerMode() === 'mushaf' ? 'page' : 'list');
   const skelTimer = skel ? window.setTimeout(() => { if (id === routeId) app.append(skel); }, 120) : 0;
   const dropSkel = () => { clearTimeout(skelTimer); skel?.remove(); };
   try {
@@ -426,7 +429,10 @@ async function route() {
 const launch = !location.hash || location.hash === '#' || location.hash === '#/';
 applyTheme(); // the user's brand gradient, before the first screen
 applyLite(); // old-phone mode: heavy decorations off (src/lite.ts)
-try { document.documentElement.classList.toggle('easy', localStorage.getItem('easyMode') === 'on'); } catch { /* storage blocked */ } // easy mode: bigger text and buttons
+try { // easy mode: bigger text and buttons (on the iPhone also when the phone's text is large and the user never chose: its web view ignores Dynamic Type)
+  const em = localStorage.getItem('easyMode');
+  document.documentElement.classList.toggle('easy', em === 'on' || (em == null && isIOS() && Number(localStorage.getItem('phoneTextScale')) >= 1.15));
+} catch { /* storage blocked */ }
 initErrors(); // crash reports, only when a Sentry DSN is set (src/errors.ts)
 void import('./ui/shakeReport').then((m) => m.initShake()); // shake to report a problem (Android app)
 try { if (localStorage.getItem('appCheck') === '1') void import('./appCheck').then((m) => m.installAppCheck()); } catch { /* none */ } // the full-app emulator check (scripts/screen-check.mjs)
@@ -523,6 +529,8 @@ if (isNative()) later(() => void import('./ui/widgets').then((m) => m.initWidget
 if (isNative()) later(() => void import('./ui/nudges').then((m) => m.initNudges())); // the evening flame reminder
 setupOffline();
 // The lighter apps: mushaf pages, translations and hadith lists download from the first screen (src/data/lateBoot.ts).
+// The English strings outside the first page, in the first quiet moment (each screen's module also pulls them in).
+later(() => void import('./i18n/late').catch(() => {}));
 if (isNative() && import.meta.env.VITE_LATE_FILES === '1') later(() => void import('./data/lateBoot').then((m) => m.startLate()));
 // Problem reports made offline go out now (src/ui/report.ts).
 later(() => setTimeout(() => { try { if (localStorage.getItem('feedbackQueue')) void import('./ui/feedback').then((m) => m.flushFeedback()); } catch { /* ignore */ } }, 4000));
@@ -541,6 +549,15 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && !a
 setTimeout(() => void import('./ui/seasonCard').then((m) => m.initSeason()), 2500);
 // Ranks: the day's checked totals go to the server when they change (signed in with Google only).
 later(() => void import('./together/ranks').then((m) => m.watchRanks()));
+// The phone short of memory (Sentry AYAH-STUDIO-P: Android killed the page for memory while it was on screen): the
+// still pictures of tabs left go first, then (critical, or far down the list in the background) the screens kept
+// hidden, which are built again when their tab is tapped. Leaving the app (20) keeps them, so coming back stays instant.
+later(() => void import('./native/nativeUi').then(({ onMemoryTrim }) => onMemoryTrim((level) => {
+  if (level === 20) return;
+  ghosts.clear();
+  if (level === 15 || level >= 60) dropAlive();
+  else if (level === 10) for (const [k, v] of alive) if (Date.now() - v.at > 10 * 60_000) dropAlive(k);
+})));
 later(() => void import('./cloud/auth').then(({ onAccount }) => { let who: string | undefined; onAccount((x) => { if (x?.id !== who) { ghosts.clear(); dropAlive(); } who = x?.id; }); }));
 // Web: ask the browser to keep this site's storage (streak, Light, goals) instead of clearing it
 // when space runs low or, on iPhone Safari, after 7 days away. Asked once the user has earned

@@ -7,6 +7,7 @@ import { ui, look, tx, Taps, type Look } from './screens/base';
 import { dpr } from './stage';
 import { cssBox } from './tokens';
 import { dir } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { errMsg } from '../i18n';
 
 const show = (s: Surface) => ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
@@ -82,6 +83,7 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     if (closed) return;
     void ui().move({ sid: scrimId, op: 1, ms: 120 }).catch(() => {});
     const body = await tree();
+    if (closed) return; // closed while its content was made (a slow phone): the panel never comes
     let res = tall ? null : await show({ sid: panelId, x: 0, y: H, w: innerWidth, h: H, z: 41, bg: '#00000000', body });
     ph = tall ? maxH + 1 : res?.h ?? 0;
     if (ph > maxH) { // too tall: a scrolling panel of the most the screen allows
@@ -119,8 +121,11 @@ export function nativeSheet(build: (t: Taps, L: Look, close: () => void) => N | 
     void tapOff.then((h) => h.remove()).catch(() => {});
     void ui().move({ sid: panelId, y: H - ph + 24, op: 0, ms: 160, ease: 'css' }).catch(() => {});
     void ui().move({ sid: scrimId, op: 0, ms: 160 }).catch(() => {});
-    // Gone only after the show itself has landed: a close before that (a tab tapped at once) left the dim behind for good.
+    // Gone after the fade, and again once the show itself has landed: a close before that (a tab tapped at once) left the
+    // dim behind for good. Never only then: an opening that stalled (a busy slow phone) left the faded sheet on screen,
+    // clear, taking every tap (QA run 142: no tab answered).
     const goneBoth = () => { void ui().gone({ sid: panelId }).catch(() => {}); void ui().gone({ sid: scrimId }).catch(() => {}); };
+    window.setTimeout(goneBoth, 200);
     void opening.then(() => window.setTimeout(goneBoth, 180), () => goneBoth());
     onClose?.();
   }

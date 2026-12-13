@@ -4,6 +4,7 @@ import { CITIES, type City } from '../data/cities';
 import './picker.css';
 import { prayerSettings, setPrayerSettings } from '../data/prayer';
 import { lang, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic, toast } from './dom';
 
 const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ًͯ-ْٰ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');

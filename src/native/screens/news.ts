@@ -22,6 +22,7 @@ import { nwt } from '../../i18n/news';
 import { rt } from '../../i18n/ranks';
 import { dyt } from '../../i18n/daily';
 import { t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { haptic, toast } from '../../ui/dom';
 
 const STAR = '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.7-.8z" fill="currentColor"/>';

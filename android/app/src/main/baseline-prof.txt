@@ -1,0 +1,6 @@
+# Baseline Profile (2026-12-12): the app's own code and Capacitor's bridge, compiled ahead of time on install
+# (profileinstaller) instead of interpreted at the first start. Rules: https://developer.android.com/topic/performance/baselineprofiles
+HSPLcom/brandyco/ayahstudio/**->**(**)**
+Lcom/brandyco/ayahstudio/**;
+HSPLcom/getcapacitor/**->**(**)**
+Lcom/getcapacitor/**;

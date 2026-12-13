@@ -4,6 +4,7 @@
 // languages work without translating ~250 names. The list is ISO 3166-1 (the server checks the same list).
 import { h, haptic, toast } from './dom';
 import { locale } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { kitOn } from '../native';
 
 export const COUNTRIES = ('AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR '

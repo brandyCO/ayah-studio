@@ -14,6 +14,7 @@ import { fastTimes, locate, newReel, notificationsAllowed, plans, portionLabel, 
 import { isNative } from '../../native';
 import { haptic, toast } from '../../ui/dom';
 import { t as tr, uiRef } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 
 const SKY: [number, string][] = [[0, '#ff0b1030'], [0.55, '#ff1c1850'], [1, '#ff3a2a5c']];
 const INK = '#ffffffff', SOFT = '#d0ffffff', GOLD = '#ffffd25e', GOLDE = '#ffc98f12';

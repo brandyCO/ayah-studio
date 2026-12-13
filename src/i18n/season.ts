@@ -1,6 +1,7 @@
 // The Ramadan season's strings (owner request 2026-11-11), loaded with the season screens. English is the
 // source; Arabic falls back to it per key.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'sn.title': 'Ramadan season',

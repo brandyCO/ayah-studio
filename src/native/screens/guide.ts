@@ -6,6 +6,7 @@ import { colN, row, safe, type N } from '../nativeUi';
 import { ui, look, drawn, img, tx, Taps } from './base';
 import { dpr } from '../stage';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { figureSvg, parse } from '../../ui/figure';
 import { argb, cssBox, cssText, cssVal } from '../tokens';
 import '../../ui/guide.css';

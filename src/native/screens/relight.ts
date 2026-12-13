@@ -9,6 +9,7 @@ import { giveRelight, relightPreview, type RelightPreview } from '../../together
 import { rewardPalette } from '../../ui/theme';
 import { flame } from '../../ui/flame';
 import { errMsg, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { haptic } from '../../ui/dom';
 
 const PENDING = 'pendingRelight';

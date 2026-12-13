@@ -7,6 +7,7 @@ import { loadMeta, surahText, surahTranslation } from '../data/quran';
 import { loadDaily, pick } from '../data/daily';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { lang, surahName, t, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { hasPlugin, isNative } from '../native';
 import { h, toast } from './dom';
 

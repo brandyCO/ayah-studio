@@ -7,6 +7,7 @@
 // 10 mosaic, 11 aurora, 12 lanterns, 13 rosette for its #2 and #3.
 import { h } from './dom';
 import { tr } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { bustMarkup, isMyCode, parse } from './figure';
 import { restFace } from '../data/persona';
 import { decorated } from './deco/deco';

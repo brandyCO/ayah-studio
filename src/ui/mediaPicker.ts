@@ -9,6 +9,7 @@ import {
 } from '../data/stock';
 import { h, toast } from './dom';
 import { errMsg } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { mdt } from '../i18n/media';
 import { icon } from './icons';
 

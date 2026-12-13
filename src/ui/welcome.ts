@@ -4,6 +4,7 @@
 // `showWelcome()` (the old three steps) stays for Me → Settings → Tour.
 import { mark } from '../usage';
 import { lang, setLang, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { LANGS } from '../i18n/langs';
 import { DEFAULT_RECITER, RECITERS, groupRecordings, reciterPickerLabel, type Reciter } from '../data/reciters';
 import { recordingChips, reciterSearchBox } from './recordings';

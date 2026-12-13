@@ -1,6 +1,7 @@
 // Strings for the front-end review's last items (comeback welcome, Me's next step, the Friday story card), loaded
 // with them so the first load does not grow. English is the source; Arabic falls back to it per key.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'cb.kicker': 'Welcome back',

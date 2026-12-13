@@ -12,6 +12,7 @@ import { MAX_LEVEL, levelLabel, levelProgress, levelStart, lookBand, myXp } from
 import { ICON_TIERS } from '../data/iconTiers';
 import { RULES } from './appIcons';
 import { locale } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { fe } from '../i18n/front';
 import { bt, type BadgeKey } from '../i18n/badges';
 import { mpt } from '../i18n/mePages';

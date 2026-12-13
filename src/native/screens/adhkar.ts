@@ -12,6 +12,7 @@ import { goals, lightFor } from '../../data/goals';
 import { surahMeta } from '../../data/quran';
 import { akt, type AdhkarKey } from '../../i18n/adhkar';
 import { dir, lang, locale, surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { haptic } from '../../ui/dom';
 import { chest } from '../../ui/chest';
 import { sfx } from '../../ui/sfx';

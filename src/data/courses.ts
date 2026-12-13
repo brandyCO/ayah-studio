@@ -13,6 +13,7 @@ import { Capacitor } from '@capacitor/core';
 import { PUBLIC_URL } from '../cloud/config';
 import { FILES, timedFetch } from '../net';
 import { lang } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 /** memorise / understand / arabic, or a topic course's id from data/courses/index (Salah, Arba'in…). */
 export type CourseId = string;
@@ -43,6 +44,8 @@ export interface CHadith {
   d?: { c: number; w: string; q?: [number, number, number] };
   /** the encyclopedia's hadith about this dhikr, where it has one */
   v?: { t: string; s: string; ti: string; g?: string };
+  /** the opening scene (our own words, English and Arabic only; scripts/courses/hooks) */
+  k?: string;
 }
 /** A hadith ready for a lesson: the reader's language (else English, marked `f`), and its Arabic. */
 export interface Hadith extends CHadith { id: number; a: string; an: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void }

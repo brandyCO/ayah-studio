@@ -10,6 +10,7 @@ import { sfx, warmSounds } from '../../ui/sfx';
 import { rewardPalette, rgba } from '../../ui/theme';
 import { momentLight } from '../../ui/juice';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import type { BadgeIcon, BadgeTier } from '../../data/badges';
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';
 import { resampleFlip } from './flip';
@@ -41,6 +42,8 @@ export interface BadgeMoment {
   cheers: boolean;
   /** Called as it closes, with where the Light pill sat (the Light flies home from there). */
   onClose(pill: { x: number; y: number; w: number; h: number } | null): void;
+  /** Only its pictures made and handed to the phone ahead (nothing plays): the moment then starts at once. */
+  warm?: boolean;
 }
 
 const BADGE_PX = [250, 176, 150, 146, 146];
@@ -522,6 +525,7 @@ async function run(m: BadgeMoment): Promise<boolean> {
   }, { fin: true });
   s.data.start = 'in';
   s.own.push(...pics);
+  if (m.warm) return true; // its pictures are on their way to the phone, kept by key for the real one
 
   // ---- played; the page answers the beats with sounds, sparks and the character
   const lite = momentLight();

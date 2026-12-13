@@ -3,6 +3,7 @@
 // all time by measure, your place). From the Ranks answers kept on the phone first, then the server's; a tap on a player
 // opens their native profile; challenges, chests and moments call the same functions as the web page.
 import { t as tc } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { colN, row, safe, txt, type N } from '../nativeUi';
 import { avK, ptsK, vsPill } from './rivalParts';
 import '../../ui/ranks.css';

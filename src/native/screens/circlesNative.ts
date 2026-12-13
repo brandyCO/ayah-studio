@@ -16,6 +16,7 @@ import {
 } from '../../together/family';
 import { haptic, toast } from '../../ui/dom';
 import { surahName, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 const LANTERN = '<path d="M9 3h6M12 3v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="6" y="5" width="12" height="15" rx="5" fill="currentColor"/><path d="M9 21h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
 
 type Mode = { k: 'list' } | { k: 'join' } | { k: 'new' } | { k: 'fam'; id: string } | { k: 'child'; id: string; ch: Child } | { k: 'note'; id: string; ch: Child } | { k: 'add'; id: string };

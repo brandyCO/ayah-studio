@@ -6,6 +6,7 @@ import { howText } from './howText';
 import { rt, type RankKey } from '../i18n/ranks';
 import { icon } from './icons';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { shopAdd, shopHas, wallet } from '../data/garden';
 import { setFigure, type Status } from '../together/ranks';
 import {

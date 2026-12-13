@@ -9,6 +9,7 @@ import { stats } from '../data/journey';
 let wallet: (() => number) | null = null;
 const loadWallet = () => import('../data/garden').then((g) => { wallet = g.wallet; });
 import { locale, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, listenWhile } from './dom';
 
 /** Tapping it opens the shop (owner request 2026-11-12), unless the screen gives its own action. */

@@ -5,6 +5,7 @@ import { colN, row, type N } from '../nativeUi';
 import { nativeSheet } from '../kit';
 import { iconArt, img, mix, tx, type Look, type Taps } from './base';
 import { t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import type { NotRecorded } from '../../ui/notRecorded';
 
 const VIOLET = '#ff5b3fbf';

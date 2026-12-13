@@ -24,6 +24,7 @@ import { isNative, kitOn } from '../native';
 import { h, toast } from './dom';
 import { lastRead, reelLook, reelReciter } from './prefs';
 import { locale, t as tr, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 export interface RamadanContext {
   goToPage(page: number): void;

@@ -1,6 +1,7 @@
 // A course's path, its Topics and the course list as plain data (no elements): the web draws them (coursePath.ts,
 // courseScreens.ts) and the phone builds them (native/screens/coursePath.ts, courseLists.ts). What a tap does lives
 // here too, so both call the same logic.
+import { isPerfect } from '../data/courseOpts';
 import { dueUnits } from '../data/courseSpaced';
 import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
 import { claimGoal } from '../data/journey';
@@ -63,7 +64,7 @@ export const isOpen = (c: CourseId, u: Unit, flat: number, posFlat: number) => f
 export type Act = { t: 'go'; u: Unit; n: number | string } | { t: 'locked' } | { t: 'unlock'; u: Unit } | { t: 'legend'; u: Unit };
 export type State = 'locked' | 'done' | 'current';
 export type Step =
-  | { k: 'coin' | 'review' | 'gate'; state: State; rounds: number; lead: boolean; x: number; px: number; label: string; cap?: string; glyph: string; act: Act; legend?: boolean }
+  | { k: 'coin' | 'review' | 'gate'; state: State; rounds: number; lead: boolean; x: number; px: number; label: string; cap?: string; glyph: string; act: Act; legend?: boolean; /** every play of it so far without a mistake: a gold star */ perfect?: boolean }
   | { k: 'chest'; state: 'locked' | 'ready' | 'open'; x: number; px: number; label: string; u: Unit; title: string };
 export type Item =
   | { k: 'earlier' }
@@ -90,7 +91,7 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
       const lead = isCur && state === 'current';
       if (lead) next = { what: title, act: { t: 'go', u, n: done } };
       const act: Act = state === 'locked' ? (locked && coin === 0 ? { t: 'unlock', u } : { t: 'locked' }) : { t: 'go', u, n: state === 'done' ? from + ROUNDS - 1 : done };
-      steps.push({ k: 'coin', state, rounds: done - from, lead, ...at(i++), label: `${title} · ${coin + 1}`, glyph: state === 'done' ? G.check : G.star, act });
+      steps.push({ k: 'coin', state, rounds: done - from, lead, ...at(i++), label: `${title} · ${coin + 1}`, glyph: state === 'done' ? G.check : G.star, act, perfect: state === 'done' && isPerfect(c, u.id, coin) });
       if (coin === 3) { // a chest half way: its Light once the coins before it are done
         const ready = done >= 4 * ROUNDS, opened = roundsDone(c, `ch-${u.id}`) > 0;
         steps.push({ k: 'chest', state: opened ? 'open' : ready ? 'ready' : 'locked', ...at(i++), label: ct('c.unit', { n: k + 1 }), u, title });

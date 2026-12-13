@@ -2,6 +2,7 @@
 // on before buying (owner request 2026-11-23). English is the source; Arabic here, the other languages in the locale
 // bundles (module `news`).
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'nw.title': 'News',

@@ -1,6 +1,7 @@
 // Strings for the hadith page, My hadiths, Hadith of the day and the hadith in prayer reminders (owner request
 // 2026-11-28). English is the source; Arabic here, the other languages in the locale bundles (module `hadith`).
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'hd.title': 'Hadith',

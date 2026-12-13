@@ -387,6 +387,14 @@ public class AppActivity extends BridgeActivity {
         FontDownloadWorker.start(this); // the rest of the mushaf carries on downloading with the app left or closed
     }
 
+    /** The phone wants memory back (Sentry AYAH-STUDIO-P: killed for memory while on screen): kit pictures go down to
+     *  what is drawn now and the page lets go of the screens it keeps hidden (NativeUiPlugin.trim → event `trim`). */
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        try { NativeUiPlugin.trim(level); } catch (Throwable ignored) { }
+    }
+
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);

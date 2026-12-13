@@ -55,12 +55,59 @@ import java.util.concurrent.ConcurrentHashMap;
 @CapacitorPlugin(name = "NativeUi")
 public class NativeUiPlugin extends Plugin {
     static volatile NativeUiPlugin self;
-    /** Art by key, rasterised once by the page. */
-    static final Map<String, Bitmap> arts = new ConcurrentHashMap<>();
+    /** Art by key, rasterised once by the page; held up to a memory budget (Sentry AYAH-STUDIO-P: the phone killed the
+     *  app for memory while it was on screen). */
+    static final ArtCache arts = new ArtCache();
+
+    /** Pictures in memory, least recently drawn first. Past the budget, pictures also kept on disk (`disk`) and not drawn
+     *  for a few seconds are let go of: a drawing that misses one decodes it again from the file (`loadArt`). A picture
+     *  with no file is never let go of here (nothing could bring it back), nor one drawn in the last seconds (a screen
+     *  holding more than the budget would otherwise decode and drop its own pictures in turn). Bitmaps are never recycled:
+     *  a view may still be drawing one; dropping the reference is enough. */
+    static final class ArtCache {
+        private static final class E { final Bitmap b; final int bytes; long used; E(Bitmap b) { this.b = b; bytes = b.getAllocationByteCount(); used = android.os.SystemClock.uptimeMillis(); } }
+        private final LinkedHashMap<String, E> m = new LinkedHashMap<>(64, 0.75f, true);
+        private long bytes, budget = 48L << 20;
+        void budget(long b) { synchronized (this) { budget = b; trimTo(b, 4000); } }
+        Bitmap get(String k) { synchronized (this) { E e = m.get(k); if (e == null) return null; e.used = android.os.SystemClock.uptimeMillis(); return e.b; } }
+        boolean containsKey(String k) { synchronized (this) { return m.containsKey(k); } }
+        void put(String k, Bitmap b) { synchronized (this) { E o = m.put(k, new E(b)); if (o != null) bytes -= o.bytes; bytes += b.getAllocationByteCount(); trimTo(budget, 4000); } }
+        void remove(String k) { synchronized (this) { E o = m.remove(k); if (o != null) bytes -= o.bytes; } }
+        long bytes() { synchronized (this) { return bytes; } }
+        /** Lets go of kept-on-disk pictures not drawn for `idle` ms, oldest first, until at most `to` bytes are held. */
+        void trimTo(long to, long idle) {
+            synchronized (this) {
+                if (bytes <= to) return;
+                long now = android.os.SystemClock.uptimeMillis();
+                for (java.util.Iterator<Map.Entry<String, E>> it = m.entrySet().iterator(); it.hasNext() && bytes > to; ) {
+                    Map.Entry<String, E> x = it.next();
+                    if (now - x.getValue().used < idle || !disk.containsKey(x.getKey())) continue;
+                    bytes -= x.getValue().bytes; it.remove();
+                }
+            }
+        }
+    }
+
+    /** The phone asks for memory back (AppActivity.onTrimMemory): pictures go down to what is on screen, and the page is
+     *  told (`trim`), so it lets go of the screens it keeps hidden. */
+    static void trim(int level) {
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) arts.trimTo(0, 0);
+        else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) arts.trimTo(0, 3000);
+        else arts.trimTo(arts.budget / 2, 3000);
+        NativeUiPlugin me = self;
+        if (me != null && level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) { JSObject e = new JSObject(); e.put("level", level); me.notifyListeners("trim", e); }
+    }
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Surf> surfs = new LinkedHashMap<>();
-    private float dpr = 1f; private boolean rtl;
+    private volatile float dpr = 1f; private volatile boolean rtl;
+    /** Every call that changes the screens goes through one line (`onUi`): a tree is parsed and laid out here, off the
+     *  main thread, so a native animation never waits behind a new tree (the main thread only swaps it in), and the
+     *  calls still reach the main thread in the order the page made them. */
+    private final java.util.concurrent.ExecutorService kitQ = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "kit-layout"); t.setPriority(Thread.NORM_PRIORITY - 1); return t; });
+    /** Width (CSS px) each surface was last laid out at, for laying its next tree out ahead. */
+    private final Map<String, Float> widths = new ConcurrentHashMap<>();
+    private void onUi(Runnable r) { kitQ.execute(() -> main.post(r)); }
     private static final PathInterpolator EASE = new PathInterpolator(0.2f, 0.9f, 0.25f, 1.06f);
     private static final PathInterpolator CSS_EASE = new PathInterpolator(0.25f, 0.1f, 0.25f, 1f);
 
@@ -71,7 +118,15 @@ public class NativeUiPlugin extends Plugin {
         Surf(String sid) { this.sid = sid; }
     }
 
-    @Override public void load() { self = this; }
+    @Override public void load() {
+        self = this;
+        // A sixth of what the phone lets the app hold (its large heap), between 24 and 64 MB: ~43 MB on a 256 MB phone.
+        try {
+            android.app.ActivityManager am = (android.app.ActivityManager) getContext().getSystemService(Context.ACTIVITY_SERVICE);
+            int mb = am.isLowRamDevice() ? 96 : am.getLargeMemoryClass();
+            arts.budget(Math.max(24L, Math.min(64L, mb / 6)) << 20);
+        } catch (Throwable ignored) { }
+    }
 
     /** Settings → Appearance: "dark" (new installs), "light" or "system"; read back with no mode. */
     @PluginMethod public void appearance(PluginCall call) {
@@ -90,7 +145,68 @@ public class NativeUiPlugin extends Plugin {
                 if (a instanceof AppActivity && before != after) ((AppActivity) a).restartForAppearance(hash, after);
             });
         }
-        JSObject r = new JSObject(); r.put("mode", p.getString("mode", "system")); call.resolve(r);
+        // Kit text size: the page asks for its scale (1–1.3×, from the phone's text size and Easy mode) before any screen
+        // it lays out with it; trees parsed after this call use it (calls run in order, update parses after).
+        Double ts = call.getDouble("ts");
+        if (ts != null && ts > 0) NativeUi.TS = (float) Math.max(1, Math.min(1.3, ts));
+        JSObject r = new JSObject(); r.put("mode", p.getString("mode", "system"));
+        r.put("fontScale", getContext().getResources().getConfiguration().fontScale); r.put("ts", NativeUi.TS);
+        call.resolve(r);
+    }
+
+    /**
+     * A shared-element move between two kit screens (path coin → lesson → reward): the node `from.id` of surface
+     * `from.sid` is drawn into a picture, which springs to where node `to.id` of surface `to.sid` is laid (scaling to
+     * its size) while that node waits unseen, then hands over. Call it right before showing / updating the screen that
+     * holds `to`; it waits up to ~0.5 s for that screen to be laid. Never fails the call: no move is just no move.
+     */
+    @PluginMethod public void hero(PluginCall call) {
+        final JSObject f = call.getObject("from"), t = call.getObject("to");
+        final int ms = call.getInt("ms", 420);
+        if (f == null || t == null) { call.resolve(); return; }
+        onUi(() -> {
+            try {
+                android.app.Activity act = getActivity();
+                NativeUi.KitView fk = kitWith(surfs.get(f.getString("sid")), f.getString("id"));
+                if (act == null || fk == null) { call.resolve(); return; }
+                float[] r = fk.placeOf(f.getString("id"));
+                int[] at = new int[2]; fk.getLocationInWindow(at);
+                final ViewGroup decor = (ViewGroup) act.getWindow().getDecorView();
+                final android.widget.ImageView iv = new android.widget.ImageView(getContext());
+                iv.setImageBitmap(fk.snap(r));
+                final float sx = at[0] + r[0] * dpr, sy = at[1] + r[1] * dpr, sw = r[2] * dpr, sh = r[3] * dpr;
+                decor.addView(iv, new FrameLayout.LayoutParams(Math.max(1, Math.round(sw)), Math.max(1, Math.round(sh))));
+                iv.setX(sx); iv.setY(sy); iv.setPivotX(0); iv.setPivotY(0); iv.setZ(1000);
+                fly(iv, decor, t.getString("sid"), t.getString("id"), sw, sh, ms, 0);
+            } catch (Throwable e) { android.util.Log.w("NativeUi", "hero", e); }
+            call.resolve();
+        });
+    }
+    private NativeUi.KitView kitWith(Surf s, String id) {
+        if (s == null || id == null) return null;
+        for (NativeUi.KitView k : new NativeUi.KitView[] { s.body, s.top, s.dock }) if (k != null && k.placeOf(id) != null) return k;
+        return null;
+    }
+    private void fly(android.widget.ImageView iv, ViewGroup decor, String sid, String id, float sw, float sh, int ms, int tries) {
+        NativeUi.KitView tk = kitWith(surfs.get(sid), id);
+        if (tk == null || !tk.isLaidOut()) {
+            if (tries < 30) { main.postDelayed(() -> fly(iv, decor, sid, id, sw, sh, ms, tries + 1), 16); return; }
+            iv.animate().alpha(0).setDuration(120).withEndAction(() -> decor.removeView(iv)).start(); return;
+        }
+        float[] r = tk.placeOf(id);
+        int[] at = new int[2]; tk.getLocationInWindow(at);
+        // Never stretched (QA run 149: a round coin landed as a flat full-width oval): the picture keeps its shape, fitted
+        // inside the target's box and centred, and fades into it over the second half while the target shows.
+        final float tw = r[2] * dpr, th = r[3] * dpr, k = Math.min(tw / sw, th / sh);
+        final int dur = Math.max(120, ms);
+        tk.hideId = id; tk.invalidate();
+        iv.animate().x(at[0] + r[0] * dpr + (tw - sw * k) / 2).y(at[1] + r[1] * dpr + (th - sh * k) / 2).scaleX(k).scaleY(k)
+            .setDuration(dur).setInterpolator(EASE).start();
+        main.postDelayed(() -> { if (id.equals(tk.hideId)) { tk.hideId = null; tk.invalidate(); } }, dur / 2);
+        android.animation.ObjectAnimator fade = android.animation.ObjectAnimator.ofFloat(iv, View.ALPHA, 1f, 0f);
+        fade.setStartDelay(dur / 2); fade.setDuration(dur / 2 + 90);
+        fade.addListener(new AnimatorListenerAdapter() { @Override public void onAnimationEnd(Animator a) { decor.removeView(iv); } });
+        fade.start();
     }
 
 
@@ -175,11 +291,12 @@ public class NativeUiPlugin extends Plugin {
         synchronized (keepLock) {
             try {
                 java.io.File d = artDir(), f = new java.io.File(d, hash(key) + ".png");
-                if (f.exists()) return;
+                if (f.exists()) { disk.put(key, f.getPath()); return; }
                 long size = 0; java.io.File[] all = d.listFiles(); if (all != null) for (java.io.File x : all) size += x.length();
                 if (size > 60L << 20) return; // ~120 MB at most; a new build starts it again
                 try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(android.util.Base64.decode(png, android.util.Base64.DEFAULT)); }
                 try (java.io.FileWriter w = new java.io.FileWriter(new java.io.File(d, "index.txt"), true)) { w.write(hash(key) + "\t" + key + "\n"); }
+                disk.put(key, f.getPath()); // now it can be let go of from memory and decoded again when drawn
             } catch (Throwable e) { /* kept next time */ }
         }
     }
@@ -257,6 +374,7 @@ public class NativeUiPlugin extends Plugin {
      *  the body as unscrolled) and how tall the body is. */
     private JSObject laid(Surf s, float w) {
         JSObject out = new JSObject(); JSONObject places = new JSONObject();
+        widths.put(s.sid, w);
         float bodyH = 0;
         try {
             if (s.top != null) { NativeUi.Box b = s.top.layNow(w); s.topH = b == null ? 0 : b.h; s.top.places(places); }
@@ -358,15 +476,35 @@ public class NativeUiPlugin extends Plugin {
         final float d = call.getFloat("dpr", 1f);
         final boolean r = Boolean.TRUE.equals(call.getBoolean("rtl", false));
         final JSObject o = call.getData();
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             try {
                 WebView wv = web();
                 if (wv == null || !(wv.getParent() instanceof ViewGroup)) { call.reject("no page"); return; }
                 ViewGroup parent = (ViewGroup) wv.getParent();
+                // `keep`: a tab screen put away (hide) comes back as the phone still holds it, nothing sent or laid out
+                // again: a tab opened twice shows in the first frame (QA 12 Dec). The page then sends what changed.
+                if (o.optBoolean("keep", false)) {
+                    Surf k = surfs.get(sid);
+                    if (k == null || k.root.getParent() != parent || k.root.getTag() == null) { call.reject("not kept"); return; }
+                    if (k.scroll && k.doc) { // back above the screens shown since (the stage follows the topmost one)
+                        final int y = k.sv == null ? 0 : k.sv.getScrollY();
+                        parent.removeView(k.root);
+                        int at = parent.indexOfChild(wv) + 1;
+                        for (int i = parent.getChildCount() - 1; i >= at; i--) if (isScrollRoot(parent.getChildAt(i))) { at = i + 1; break; }
+                        parent.addView(k.root, at);
+                        final Surf fk = k;
+                        if (fk.sv != null && y > 0) fk.sv.post(() -> fk.sv.scrollTo(0, y));
+                    }
+                    k.root.animate().cancel();
+                    k.root.setAlpha(1f); k.root.setTranslationX(0); k.root.setTranslationY(0); k.root.setVisibility(View.VISIBLE);
+                    Float kw = widths.get(sid);
+                    call.resolve(laid(k, kw != null && kw > 0 ? kw : wv.getWidth() / dpr));
+                    return;
+                }
                 dpr = d; rtl = r;
                 Surf s = surfs.get(sid);
                 int keepY = -1;
-                if (s == null) { s = new Surf(sid); s.root = new FrameLayout(getContext()); surfs.put(sid, s); }
+                if (s == null) { s = new Surf(sid); s.root = new ClearRoot(getContext()); surfs.put(sid, s); }
                 else if (s.sv != null) keepY = s.sv.getScrollY();
                 boolean scrolls = o.optBoolean("scroll", false);
                 s.doc = o.optBoolean("doc", true); /* false: it scrolls a box of its own, not the page */
@@ -402,7 +540,23 @@ public class NativeUiPlugin extends Plugin {
         final String sid = call.getString("sid");
         final JSObject o = call.getData();
         final int slide = o.optInt("slide", 0);
-        getActivity().runOnUiThread(() -> {
+        kitQ.execute(() -> {
+            // parsed and laid out here, at the width the surface had (or is given), so the main thread only swaps it in
+            final NativeUi.N body = tree(o, "body"), top = tree(o, "top"), dock = tree(o, "dock");
+            Float w0 = o.has("w") ? Float.valueOf((float) o.optDouble("w", 0)) : widths.get(sid);
+            final float pd = dpr; final boolean pr = rtl;
+            NativeUi.Pre pb = null, pt = null, pk = null;
+            if (w0 != null && w0 > 0) {
+                try { pb = body == null ? null : NativeUi.prelay(body, w0, pd, pr); pt = top == null ? null : NativeUi.prelay(top, w0, pd, pr); pk = dock == null ? null : NativeUi.prelay(dock, w0, pd, pr); }
+                catch (Throwable e) { pb = pt = pk = null; } // laid out on the main thread instead, as before
+            }
+            final NativeUi.Pre fb = pb, ft = pt, fk = pk;
+            main.post(() -> applyUpdate(call, sid, o, slide, body, top, dock, fb, ft, fk));
+        });
+    }
+
+    private void applyUpdate(PluginCall call, String sid, JSObject o, int slide, NativeUi.N body, NativeUi.N top, NativeUi.N dock, NativeUi.Pre pb, NativeUi.Pre pt, NativeUi.Pre pk) {
+        {
             Surf s = surfs.get(sid);
             WebView wv = web();
             if (s == null || wv == null) { call.reject("not shown"); return; }
@@ -428,13 +582,12 @@ public class NativeUiPlugin extends Plugin {
             }
             NativeUi.KitView old = s.body;
             ViewGroup holder = old != null && old.getParent() instanceof ViewGroup ? (ViewGroup) old.getParent() : null;
-            NativeUi.N body = tree(o, "body"), top = tree(o, "top"), dock = tree(o, "dock");
             if (slide != 0 && old != null && holder != null && body != null) {
                 // The next card comes in from the end side (start side for -1) while the old one leaves.
-                NativeUi.KitView next = kit(sid); next.set(body);
+                NativeUi.KitView next = kit(sid); if (pb != null) next.set(pb); else next.set(body);
                 s.body = next;
-                if (top != null && s.top != null) s.top.set(top);
-                if (dock != null && s.dock != null) s.dock.set(dock);
+                if (top != null && s.top != null) { if (pt != null) s.top.set(pt); else s.top.set(top); }
+                if (dock != null && s.dock != null) { if (pk != null) s.dock.set(pk); else s.dock.set(dock); }
                 JSObject laid = laid(s, (float) w);
                 // The new card sits under the new top: a step whose top grew or shrank (the onboarding's question screens
                 // pin the character and its bubble in the top) must not keep the old card's margin, or it is drawn under
@@ -457,9 +610,9 @@ public class NativeUiPlugin extends Plugin {
                 call.resolve(laid);
                 return;
             }
-            if (body != null && s.body != null) s.body.set(body);
-            if (top != null && s.top != null) s.top.set(top);
-            if (dock != null && s.dock != null) s.dock.set(dock);
+            if (body != null && s.body != null) { if (pb != null) s.body.set(pb); else s.body.set(body); }
+            if (top != null && s.top != null) { if (pt != null) s.top.set(pt); else s.top.set(top); }
+            if (dock != null && s.dock != null) { if (pk != null) s.dock.set(pk); else s.dock.set(dock); }
             boolean needBuild = (body != null && s.body == null) || (top != null && s.top == null) || (dock != null && s.dock == null);
             if (needBuild) { int y = s.sv == null ? 0 : s.sv.getScrollY(); build(s, o, w, s.h); final Surf fs = s; if (fs.sv != null) fs.sv.post(() -> fs.sv.scrollTo(0, y)); call.resolve((JSObject) s.root.getTag()); return; }
             JSObject laid = laid(s, (float) w);
@@ -468,13 +621,13 @@ public class NativeUiPlugin extends Plugin {
                 lp.topMargin = px(s.topH, dpr); s.body.setLayoutParams(lp);
             }
             call.resolve(laid);
-        });
+        }
     }
 
     @PluginMethod public void move(PluginCall call) {
         final String sid = call.getString("sid");
         final JSObject o = call.getData();
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.get(sid); WebView wv = web();
             if (s == null || wv == null) { call.reject("not shown"); return; }
             int ms = o.optInt("ms", 0);
@@ -490,7 +643,7 @@ public class NativeUiPlugin extends Plugin {
 
     @PluginMethod public void hide(PluginCall call) {
         final String sid = call.getString("sid");
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.get(sid);
             JSObject r = new JSObject(); r.put("y", s == null || s.sv == null ? 0 : s.sv.getScrollY() / dpr);
             if (s != null) s.root.setVisibility(View.GONE);
@@ -505,7 +658,7 @@ public class NativeUiPlugin extends Plugin {
     @PluginMethod public void field(PluginCall call) {
         final String sid = call.getString("sid"), fid = call.getString("fid");
         final JSObject o = call.getData();
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.get(sid);
             if (s == null || fid == null) { call.reject("no surface"); return; }
             EditText f = s.fields.get(fid);
@@ -535,7 +688,7 @@ public class NativeUiPlugin extends Plugin {
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | (lines > 1 ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
             String enter = o.optString("enter", "done");
             f.setImeOptions(("search".equals(enter) ? EditorInfo.IME_ACTION_SEARCH : "go".equals(enter) ? EditorInfo.IME_ACTION_GO : EditorInfo.IME_ACTION_DONE) | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-            f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) o.optDouble("z", 16) * dpr);
+            f.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (float) o.optDouble("z", 16) * NativeUi.TS * dpr);
             f.setTextColor(NativeUi.col(o.optString("c", "#ff1f2a37")));
             f.setHintTextColor(NativeUi.col(o.optString("hc", "#ff8a8f98")));
             f.setHint(o.optString("hint", ""));
@@ -586,7 +739,7 @@ public class NativeUiPlugin extends Plugin {
     }
     @PluginMethod public void fieldGone(PluginCall call) {
         final String sid = call.getString("sid"), fid = call.getString("fid");
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.get(sid);
             EditText f = s == null ? null : s.fields.remove(fid);
             if (f != null) {
@@ -604,11 +757,21 @@ public class NativeUiPlugin extends Plugin {
 
     @PluginMethod public void gone(PluginCall call) {
         final String sid = call.getString("sid");
-        getActivity().runOnUiThread(() -> {
+        onUi(() -> {
             Surf s = surfs.remove(sid);
             if (s != null && s.root.getParent() instanceof ViewGroup) ((ViewGroup) s.root.getParent()).removeView(s.root);
-            told.remove(sid);
+            told.remove(sid); widths.remove(sid);
             call.resolve();
         });
+    }
+
+    /** A surface's root: once faded out (a sheet closing, a note going) it never takes a tap, as on the iPhone, where a
+     *  view under 0.01 alpha is passed by. One left behind clear took every tap (QA run 142: no tab answered). */
+    static final class ClearRoot extends FrameLayout {
+        ClearRoot(android.content.Context c) { super(c); }
+        @Override public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+            if (getAlpha() < 0.02f) return false;
+            return super.dispatchTouchEvent(e);
+        }
     }
 }

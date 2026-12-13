@@ -9,6 +9,7 @@ import { PRAYERS, nextPrayer } from '../../data/prayer';
 import { todaysAyah } from '../../data/daily';
 import { loadMeta } from '../../data/quran';
 import { locale, t, uiRef, type Key } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { isNative } from '../../native';
 import { haptic, toast } from '../../ui/dom';
 import { flame, flameTier } from '../../ui/flame';

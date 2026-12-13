@@ -7,6 +7,7 @@ import { LAMPS, LAMP_MINUTES, REFILL_PRICE, canRefill, lamps, refillLamps } from
 import { thirsty, trees, wallet } from '../data/garden';
 import { loadMeta } from '../data/quran';
 import { surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lt } from '../i18n/learn';
 import { h, haptic, toast } from './dom';
 import { popIn, reduced, squash } from './juice';

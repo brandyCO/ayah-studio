@@ -4,6 +4,7 @@ import { account, onAccount } from '../cloud/auth';
 import { icon } from './icons';
 import { giveRelight, relightPreview, type RelightPreview } from '../together/relight';
 import { errMsg, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { h, haptic } from './dom';
 import { flame } from './flame';
 import { openAccount } from './account';

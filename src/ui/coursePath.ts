@@ -14,6 +14,7 @@ import { csheet } from './courseCards';
 import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, placeAsk, levelAsk, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
 import { t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lampChip } from './learnLamps';
 import { scenery } from './lpScenery';
 import { lightChip } from './lightChip';
@@ -61,6 +62,8 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   root.classList.add('learn', 'lp', 'cp');
   const top = h('header', { class: 'lp-top' });
   const list = h('div', { class: 'lp-list' });
+  // START opens the step under it, as on Duolingo (QA run 147: people tap the bubble)
+  list.addEventListener('click', (e) => { const st = (e.target as Element).closest?.('.lp-start')?.closest('.lp-step'); st?.querySelector<HTMLElement>('button')?.click(); });
   const cont = h('button', { class: 'lp-cont', type: 'button' });
   const prac = h('a', { class: 'lp-prac', hidden: true });
   const dock = h('div', { class: 'lp-dock' }, cont, prac);
@@ -163,7 +166,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       prac.setAttribute('href', `#/learn/c/${c}/${pr.u.id}/practice`);
       prac.setAttribute('aria-label', ct('c.practice'));
       prac.replaceChildren(svg(G.bolt, 24), h('span', {}, ct('c.practice')));
-      prac.onclick = () => haptic();
+      prac.onclick = (e: Event) => { e.preventDefault(); ask(ct('c.practiceHub'), { t: 'go', u: pr.u, n: 'practice' }, ct('c.practice'), ct('c.practiceMistakes'), { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } }); };
     }
     dock.hidden = !n && !pr;
     cont.hidden = !n;

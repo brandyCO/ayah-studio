@@ -21,6 +21,7 @@ import { earnLamp } from '../data/learnLamps';
 import { loadMeta, loadWordMap, surahText, type SurahMeta } from '../data/quran';
 import { displayWords, parseSpans } from '../engine/words';
 import { surahName, uiRef } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { lt } from '../i18n/learn';
 import { h, haptic, toast } from './dom';
 import { ClipJar, helpCard, helpChoice } from './harakatClips';

@@ -26,6 +26,7 @@ import { blazingPair, powerLevel, powerUp } from './powerUp';
 import { ptsIcon, share, sheet, tierBadge } from './ranks';
 import { lampLine, lampPill } from './lampPill';
 import { surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import { loadMeta, type SurahMeta } from '../data/quran';
 import { openAccount } from './account';
 import { flame } from './flame';

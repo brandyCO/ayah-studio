@@ -9,6 +9,7 @@ import { sfx } from '../../ui/sfx';
 import { haptic } from '../../ui/dom';
 import { rewardPalette } from '../../ui/theme';
 import { dir } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import type { Reveal } from '../../data/reveal';
 import type { UnlockPart } from '../../ui/unlock';
 import { Scene, argb, drawCanvas, play, ready, want, type MomentEvent, type Played } from '../moment';

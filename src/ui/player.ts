@@ -20,6 +20,7 @@ import { h, toast } from './dom';
 import { icon } from './icons';
 import { reelReciter, setReelReciter } from './prefs';
 import { surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 import type { NightSource } from './night';
 import { sampleButton, stopSample } from './voiceSample';
 import { addListen } from '../data/journey';

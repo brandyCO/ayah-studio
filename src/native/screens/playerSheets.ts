@@ -6,6 +6,7 @@ import { SHEET, cssB, cssChip, cssMenuItem, cssNote, cssSheetTitle, cssT, iconAr
 import { cssText } from '../tokens';
 import { haptic } from '../../ui/dom';
 import { t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 
 export interface MoreModel {
   title: string; repeat: string; note: string | null; setRepeat: (r: string) => void;

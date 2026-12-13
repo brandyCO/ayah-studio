@@ -12,6 +12,7 @@ import { mpt } from '../../i18n/mePages';
 import { due, level, strength } from '../../data/pageMemory';
 import { loadMeta } from '../../data/quran';
 import { surahName } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { lt } from '../../i18n/learn';
 import { haptic } from '../../ui/dom';
 import { tabBar } from '../../ui/tabs';

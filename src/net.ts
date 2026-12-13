@@ -109,8 +109,11 @@ export interface RemoteConfig {
   leaguePulse: boolean;
   /** Friends' and the rival's fingerprint through the proxy (round 6). */
   friendPulse: boolean;
+  /** A/B tests: flag name → the share of installs (0–1) that get the new way (abOn()). Set in the proxy's FLAGS, e.g.
+   *  {"ab": {"lessonHero": 0.5}}; a flag not listed is off for everyone. */
+  ab: Record<string, number>;
 }
-const DEFAULTS: RemoteConfig = { stock: true, popular: true, mushafDownload: true, syncMinutes: 1, leaguePulse: true, friendPulse: true };
+const DEFAULTS: RemoteConfig = { stock: true, popular: true, mushafDownload: true, syncMinutes: 1, leaguePulse: true, friendPulse: true, ab: {} };
 const KEY = 'remoteConfig';
 const TTL = 3600e3;
 
@@ -141,6 +144,26 @@ function clean(v: Partial<RemoteConfig> | null): RemoteConfig {
   if (v && typeof v === 'object') {
     for (const k of ['stock', 'popular', 'mushafDownload', 'leaguePulse', 'friendPulse'] as const) if (typeof v[k] === 'boolean') o[k] = v[k];
     if (typeof v.syncMinutes === 'number' && v.syncMinutes >= 0 && v.syncMinutes <= 120) o.syncMinutes = v.syncMinutes;
+    if (v.ab && typeof v.ab === 'object') {
+      o.ab = {};
+      for (const [k, x] of Object.entries(v.ab)) if (/^[a-zA-Z0-9_-]{1,32}$/.test(k) && typeof x === 'number' && x >= 0 && x <= 1) o.ab[k] = x;
+    }
   }
   return o;
+}
+
+/** This install's fixed place (0–1) for a test: the same every time, different per test (FNV-1a of the install id). */
+export function abBucket(name: string): number {
+  let h = 0x811c9dc5;
+  for (const c of `${installId()}:${name}`) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h / 0x100000000;
+}
+/** Whether this install gets the new way of test `name` (remote config `ab`; off without the config). The side is
+ *  counted once a day in the anonymous usage counts (`ev:ab-{name}-b` / `-a`), so the two sides can be compared. */
+export async function abOn(name: string): Promise<boolean> {
+  const share = (await remoteConfig()).ab[name];
+  if (share == null) return false;
+  const on = abBucket(name) < share;
+  void import('./usage').then((m) => m.mark(`ev:ab-${name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 22)}-${on ? 'b' : 'a'}`)).catch(() => {});
+  return on;
 }

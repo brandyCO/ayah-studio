@@ -9,6 +9,7 @@ import { drawn, img, svgArt, surface, tx, type Taps } from './base';
 import { appleSignInAvailable, googleSignInAvailable, signInAvailable, type SignInWith } from '../../cloud/auth';
 import { fe } from '../../i18n/front';
 import { lang, setLang, t } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { LANGS } from '../../i18n/langs';
 import { WORD_PATH, WORD_VIEW } from '../../ui/wordmark';
 import { DEFAULT, encode, normalize } from '../../ui/figure';

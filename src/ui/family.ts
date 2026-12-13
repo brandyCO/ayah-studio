@@ -15,6 +15,7 @@ import {
 import { h, toast } from './dom';
 import { kitOn } from '../native';
 import { surahName, t } from '../i18n';
+import '../i18n/late'; // the English strings outside the first page
 
 function sheet(cls: string, ...content: (Node | string | false)[]) {
   const d = h('dialog', { class: `sheet bottom ${cls}` }, ...content);

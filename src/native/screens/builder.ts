@@ -7,6 +7,7 @@ import { coverBelow, pageOver, surface, img, tx, iconArt, mix, type Taps, type L
 import { cssBox, cssText } from '../tokens';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { t as tt } from '../../i18n';
+import '../../i18n/late'; // the English strings outside the first page
 import { bt, type BadgeKey } from '../../i18n/badges';
 import { shopAdd, wallet } from '../../data/garden';
 import { setFigure, type Status } from '../../together/ranks';

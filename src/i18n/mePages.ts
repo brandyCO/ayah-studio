@@ -1,6 +1,7 @@
 // Me tab strings for its doors and the screens they open, loaded with Me. English is the source;
 // Arabic falls back to it per key.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'mp.freezeHelp': 'One free streak freeze each week: a missed day is covered by itself',

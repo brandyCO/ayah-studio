@@ -1,5 +1,6 @@
 // Strings for the Light shop (src/ui/shop.ts), loaded with it. English is the source; Arabic falls back per key.
 import { fill, lang, tr } from './index';
+import './late'; // the English strings outside the first page
 
 const en = {
   'sh.title': 'Shop',
