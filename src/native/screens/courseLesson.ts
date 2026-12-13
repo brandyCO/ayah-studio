@@ -9,7 +9,7 @@ import { surahName, t as tc } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
-import { HARD_LIGHT, LessonRun, itemsOf, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
+import { HARD_LIGHT, LessonRun, itemsOf, prepareLesson, stopLessonAudio, type Kind, type LessonEnd } from '../../ui/courseRun';
 import { courseMap, type Unit } from '../../data/courses';
 import { followSupported } from '../../ui/follow';
 import { uiFont } from '../nativeUi';
@@ -81,7 +81,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   if (prep === 'back') { tell(); back(); return () => {}; }
   if (prep === 'empty') { empty = true; void paint(); return () => { stopped = true; goneTree(me); }; }
   void loadMeta().then((m) => { meta = m; });
-  let cheersSeen = 0, counting = false;
+  let cheersSeen = 0, counting = false, filling = false;
   run = new LessonRun(prep, () => {
     if (run!.cheers !== cheersSeen) cheersSeen = run!.cheers;
     // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
@@ -93,6 +93,13 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
       const t0 = performance.now() + 350;
       const tick = () => { if (stopped || !run?.end) return; endF = Math.min(1, Math.max(0, (performance.now() - t0) / 700)); void paint(); if (endF < 1) setTimeout(tick, 70); };
       setTimeout(tick, 350);
+    }
+    // today's goal bars fill from where they stood (a few repaints)
+    if (run!.end && run!.endPage === 2 && !filling) {
+      filling = true; goalF = 0;
+      const t0 = performance.now() + 300;
+      const tick = () => { if (stopped || run?.endPage !== 2) return; goalF = Math.min(1, Math.max(0, (performance.now() - t0) / 700)); void paint(); if (goalF < 1) setTimeout(tick, 60); };
+      setTimeout(tick, 300);
     }
     void paint(run!.fresh && run!.at > 0 ? 1 : undefined);
   });
@@ -128,10 +135,29 @@ export function warmLesson(c: Kind, u: Unit) {
 const GOLD = '#ffffc800', GOLD_E = '#ffff9600', VIOLET = '#ffce82ff', VIOLET_E = '#ffa568cc';
 /** how far the end tiles have counted (0 … 1) */
 let endF = 1;
+/** how far today's goal bars have filled (0 … 1) */
+let goalF = 1;
+/** After the streak: today's goals fill from where they stood; a goal this lesson met offers its chest, or Later (Goals keeps it). */
+function goalsTree(r: LessonRun, taps: Taps, th: Look): Tree {
+  const e = r.end!, sf = safe(), ease = 1 - (1 - goalF) ** 3;
+  const bar = (g: NonNullable<LessonEnd['goals']>[number]) => {
+    const p = Math.min(1, (g.from + (g.done - g.from) * ease) / g.target);
+    return colN({ pw: 1, gap: 8, r: 16, bg: th.card, bd: [2, g.moved ? GOLD : th.line], p: [12, 14, 12, 14], k: `g:${g.id}` },
+      row({ gap: 10, jc: 'b' }, tx(g.label, 15, th.text, { wt: 800, grow: 1 }), tx(g.met && ease >= 1 ? '✓' : `${Math.min(g.done, g.target)}/${g.target}`, 15, g.met ? GREEN_E : th.muted, { wt: 900 })),
+      row({ h: 14, r: 7, bg: th.line, clip: true }, row({ h: 14, r: 7, pw: Math.max(0.001, p), bg: g.met && ease >= 1 ? GREEN : GOLD })));
+  };
+  const body = colN({ p: [sf.t + 70, 20, 200 + sf.b, 20], gap: 14, al: 'c' },
+    tx(ct('c.goalsToday'), 28, GOLD_E, { wt: 900, ta: 'c' }), ...(e.goals ?? []).map(bar));
+  const dock = colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'end' }, ...(e.chest
+    ? [btn(ct('c.openChest'), taps.on(() => r.endGo(true)), GOLD, GOLD_E, '#ff6b4300'), btn(ct('c.chestLater'), taps.on(() => r.endGo(false)), th.card, th.line, th.text, { bd: [2, th.line] })]
+    : [btn(ct('c.continue'), taps.on(() => r.endGo()), GREEN, GREEN_E)]));
+  return { top: row({ h: 1 }), body, dock, bg: th.bg };
+}
 const counted = (v: string) => { const m = /^(\D*)(\d+)(.*)$/.exec(v); return m ? `${m[1]}${Math.round(Number(m[2]) * (1 - (1 - endF) ** 3))}${m[3]}` : v; };
 /** The user's own character cheering, the title, then three tiles: XP (gold), time (blue), accuracy (green, gold when
  *  perfect), and a big Continue. The reward moment (Light) plays after it. */
 async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
+  if (r.endPage === 2) return goalsTree(r, taps, th);
   const e = r.end!, sf = safe();
   const fig = parse((() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })());
   const W = 170, H = 190;
@@ -155,6 +181,7 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
       { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
+    e.light ? tx(ct('c.lightWon', { n: e.light }), 17, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'light' }) : null,
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
   const page2 = colN({ p: [sf.t + 80, 20, 160 + sf.b, 20], gap: 18, al: 'c' },

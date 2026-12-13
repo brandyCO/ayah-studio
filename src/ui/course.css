@@ -414,3 +414,16 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .hc-src { margin-top: auto; font-size: 12px; line-height: 1.5; color: #b9b3d8; border-top: 1px solid rgba(255,255,255,.12); padding-top: 10px; }
 .hc-src b { color: #fff; }
 .hc-earned { display: flex; justify-content: space-between; margin-top: 6px; font-weight: 800; color: #f0c27a; }
+/* After the lesson: today's goal bars (Marwan 13 Dec), then the goal chest */
+.cl-light { margin: 4px 0 0; color: #e6a700; font: 900 17px var(--ui-round); animation: cl-pop .3s .5s ease-out both; }
+.cl-goals { gap: 14px; }
+.cl-goal { width: 100%; max-width: 420px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 2px solid color-mix(in srgb, var(--text) 12%, transparent); }
+.cl-goal.moved { border-color: #ffc800; }
+.cl-goal-t { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; font: 800 15px var(--ui-round); }
+.cl-goal-t span { color: var(--muted); font-weight: 900; }
+.cl-goal.met .cl-goal-t span { color: #58a700; }
+.cl-goal-bar { display: block; height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--text) 13%, transparent); overflow: hidden; }
+.cl-goal-bar i { display: block; height: 100%; border-radius: 7px; background: #ffc800; transform-origin: left; transition: transform .7s cubic-bezier(.2,.9,.3,1.15); }
+.cl-goal.met .cl-goal-bar i { background: #58cc02; }
+[dir=rtl] .cl-goal-bar i { transform-origin: right; }
+@media (prefers-reduced-motion: reduce) { .cl-goal-bar i { transition: none; } .cl-light { animation: none; } }

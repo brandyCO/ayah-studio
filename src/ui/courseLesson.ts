@@ -79,6 +79,24 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       waitEl.firstElementChild!.animate?.([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
     } else if (!run.asking && waitEl) { waitEl.remove(); waitEl = null; }
   }
+  // After the streak: today's goals fill from where they stood; a goal this lesson met offers its chest (or Later).
+  let goalsShown = false;
+  function showGoals() {
+    goalsShown = true;
+    const e = run.end!, gs = e.goals ?? [];
+    stage.replaceChildren(h('section', { class: 'cl-end cl-goals' }, h('h2', { class: 'cl-end-t' }, ct('c.goalsToday')),
+      ...gs.map((g) => {
+        const fill = h('i', { style: `transform:scaleX(${Math.min(1, g.from / g.target)})` });
+        requestAnimationFrame(() => setTimeout(() => { fill.style.transform = `scaleX(${Math.min(1, g.done / g.target)})`; }, 250));
+        return h('div', { class: `cl-goal${g.met ? ' met' : ''}${g.moved ? ' moved' : ''}` },
+          h('div', { class: 'cl-goal-t' }, h('b', {}, g.label), h('span', {}, g.met ? '✓' : `${Math.min(g.done, g.target)}/${g.target}`)),
+          h('span', { class: 'cl-goal-bar' }, fill));
+      })));
+    foot.replaceChildren(...(e.chest ? [
+      h('button', { class: 'cl-btn', type: 'button', onclick: () => run.endGo(true) }, ct('c.openChest')),
+      h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => run.endGo(false) }, ct('c.chestLater'))]
+      : [h('button', { class: 'cl-btn', type: 'button', onclick: () => run.endGo() }, ct('c.continue'))]));
+  }
   // Lesson complete (Duolingo's end screen): the user's own character cheering, the title, three tiles, Continue.
   let page2: (() => void) | null = null;
   function showEnd() {
@@ -91,6 +109,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       h('h2', { class: 'cl-end-t' }, e.title), h('p', { class: 'cl-end-s' }, e.sub),
       h('div', { class: 'cl-tiles' }, tile('xp', ct('c.xp'), `+${e.xp}`), tile('time', t('morning.time'), e.time),
         tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`)),
+      e.light ? h('p', { class: 'cl-light' }, ct('c.lightWon', { n: e.light })) : '',
       e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : ''));
     page2 = () => stage.replaceChildren(h('section', { class: 'cl-end cl-end2' },
       e.quest ? h('div', { class: 'cl-quest' }, h('b', {}, ct('c.quest')), h('p', {}, e.quest)) : '',
@@ -135,7 +154,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     if (run.sheet?.ok && run.cheer && run.cheers !== cheersSeen) { barEl.classList.remove('boom'); void barEl.offsetWidth; barEl.classList.add('boom'); }
     showWait(); showOpts();
     if (run.done) { stage.replaceChildren(); foot.replaceChildren(); return; }
-    if (run.end) { if (!endShown) showEnd(); return; }
+    if (run.end) { if (!endShown) showEnd(); else if (run.endPage === 2 && !goalsShown) showGoals(); return; }
     if (run.out) {
       if (!outShown) { stage.replaceChildren(lampsOut({ resume: () => run.resume(), back: true })); foot.replaceChildren(); outShown = true; }
       return;

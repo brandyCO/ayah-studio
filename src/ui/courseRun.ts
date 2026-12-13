@@ -560,11 +560,16 @@ export class LessonRun {
   private endDone: (() => void) | null = null;
   /** 0: the stats; 1: what goes with it (Try it today, the league), on a screen of its own so neither scrolls */
   endPage = 0;
-  endGo() {
+  /** the goal bars' choice: open the goal chest now (else it waits on Goals) */
+  chestGo = false;
+  endGo(open = false) {
     const e = this.end;
     if (e && this.endPage === 0 && (e.quest || e.league || e.wquest)) { this.endPage = 1; this.emit(); return; }
+    this.chestGo = open;
     const f = this.endDone; this.endDone = null; f?.();
   }
+  /** today's goals as they stood when the lesson began (the bars fill from there) */
+  private goalsBefore: Record<string, number> = {};
   private showEnd(e: LessonEnd) { this.end = e; this.emit(); return new Promise<void>((r) => { this.endDone = r; }); }
   /** 1 when the card just changed (a screen slides it in) */
   fresh = true;
@@ -578,6 +583,7 @@ export class LessonRun {
   get lampless() { return this.p.test || !!this.p.mode || !!courseOpts().kids; }
   constructor(readonly p: Prep, private readonly changed: () => void, readonly back: () => void = () => { location.hash = '#/learn'; }) {
     this.cards = p.cards.slice();
+    if (!p.test && !p.mode) void import('../data/goals').then((m) => { for (const g of m.todayGoals()) this.goalsBefore[g.id] = g.done; }).catch(() => {});
     // Duolingo's start: the character greets and says how long it is (a test starts straight away).
     const cast = castFor(p.unitId);
     this.cast = cast;
@@ -933,8 +939,11 @@ export class LessonRun {
     const xp = 15 + (flawless ? 10 : 0);
     const rk = await import('../together/ranks').then((m) => ({ l: m.leagueAfter(xp), q: m.lessonQuestAfter() })).catch(() => ({ l: null, q: null }));
     const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
-    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, quest: questToday()?.text, league, wquest: rk.q ?? undefined });
-    this.done = true; this.emit();
+    // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
+    const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
+    // After the lesson (Marwan 13 Dec): its stats (with its Light) → the streak → today's goal bars → a goal chest this
+    // lesson filled (or Later: it waits on Goals) → back to the path, where a path chest opens on return.
+    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, league, wquest: rk.q ?? undefined });
     // Skip ahead (Marwan 13 Dec): a lesson done with no mistake from its second round on skips its remaining rounds, so a
     // quick learner is never made to repeat what they already hold; the teaching round (with hints) is never enough alone.
     const skip = flawless && step < UNIT_ROUNDS && step % ROUNDS >= 1 && step % ROUNDS < ROUNDS - 1;
@@ -945,12 +954,35 @@ export class LessonRun {
     addLesson();
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
     void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
-    // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
-    const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
     claimGoal(`co:${c}:${unitId}:${step}`, light);
-    await celebrate({ kind: flawless ? 'star' : 'lantern', kicker: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: Math.min(step + 1, UNIT_ROUNDS), b: UNIT_ROUNDS }), stats }, null, light);
+    // the unit review is a winning moment of its own; an ordinary lesson's Light is on its stats
+    if (step >= UNIT_ROUNDS) await celebrate({ kind: 'star', kicker: ct('c.unitDone'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: UNIT_ROUNDS, b: UNIT_ROUNDS }), stats }, null, 0);
     await streakAfter();
+    await this.afterGoals();
+    this.done = true; this.emit();
     this.back();
+  }
+  /** Today's goal bars filling from where they stood, then the chest of a goal this lesson met (Later: Goals keeps it). */
+  private async afterGoals() {
+    try {
+      const [{ todayGoals, lightFor }, { goalLabel }] = await Promise.all([import('../data/goals'), import('./goalName')]);
+      const list = todayGoals();
+      if (!list.length) return;
+      const moved = (g: { id: string; done: number }) => g.done > (this.goalsBefore[g.id] ?? g.done);
+      const bars: GoalBar[] = list.map((g) => ({ id: g.id, label: goalLabel(g), from: Math.min(this.goalsBefore[g.id] ?? g.done, g.done), done: g.done, target: g.target,
+        moved: moved(g), met: g.done >= g.target, light: lightFor(g) }))
+        .sort((a, b) => Number(b.moved) - Number(a.moved)).slice(0, 4);
+      const chest = bars.find((b) => b.moved && b.met && (this.goalsBefore[b.id] ?? 0) < b.target && !goalClaimed(b.id)) ?? null;
+      this.end = { ...this.end!, goals: bars, chest: chest ?? undefined };
+      this.endPage = 2; this.chestGo = false; this.emit();
+      await new Promise<void>((r) => { this.endDone = r; });
+      if (!chest) return;
+      // Later: the claim stays open, so Goals shows that very chest waiting (and scrolls to it once)
+      if (!this.chestGo) { try { sessionStorage.setItem('goalsFocus', chest.id); } catch { /* ignore */ } return; }
+      // the same chest Goals opens (one look, one claim id): src/data/goalActions.ts
+      const g = list.find((x) => x.id === chest.id);
+      if (g) await (await import('../data/goalActions')).claimGoalChest(g);
+    } catch { /* the lesson still ends */ }
   }
   /** The end of a practice (a lamp back, Light once a day) or a Legendary round (a gold-and-violet trophy, Light). */
   private async finishExtra(ms: number, acc: number) {
@@ -1020,7 +1052,8 @@ function speakText(it: Items, i: number): { s: string; q: boolean } | null {
 const SPEAK_OFF = 'courseNoSpeak';
 const speakOff = () => { try { return Number(localStorage.getItem(SPEAK_OFF) || 0) > Date.now(); } catch { return false; } };
 const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct((['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'] as CourseKey[])[lv] ?? 'c.lv5')}`;
-export interface LessonEnd { title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; wquest?: { done: number; target: number } }
+export interface GoalBar { id: string; label: string; from: number; done: number; target: number; moved: boolean; met: boolean; light: number }
+export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; wquest?: { done: number; target: number } }
 export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {
