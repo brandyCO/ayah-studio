@@ -442,3 +442,6 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cc-flip.gap { cursor: default; }
 .cc-flip.blank { background: transparent; box-shadow: none; outline: 2px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -2px; color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .cc-flip > .cc-flip-f, .cc-flip > .cc-flip-b { transition: opacity .15s; transform: none !important; } }
+/* This or that: two teachings side by side */
+.cl-opts.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cl-opts.pair > * { min-height: 150px; display: grid; place-items: center; text-align: center; padding: 14px 10px; line-height: 1.35; }

@@ -394,6 +394,17 @@ export function missingCard(it: { kind: string; items: unknown[] }, i: number, s
     opts: opts.map((label) => ({ label, ar: true })), right: opts.indexOf(ps[gone][0]) };
 }
 
+/** This or that (spec format 6): two of the hadith's teachings side by side, one its own lesson, one another hadith's;
+ *  which does this hadith teach? (both lines are sourced lessons, never ours) */
+export function totCard(it: { kind: string; items: unknown[]; foreign?: string[] }, i: number, seed: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null, hs = x?.h ?? [];
+  const not = (it.foreign ?? []).filter((f) => !hs.includes(f) && f.length <= 140), mine = hs.filter((h) => h.length <= 140);
+  if (!x || !mine.length || !not.length) return null;
+  const rnd = seeded(seed), a = mine[Math.floor(rnd() * mine.length)], b = not[Math.floor(rnd() * not.length)], first = rnd() < 0.5;
+  return { k: 'choice', key: `tot:${x.id}:${hs.indexOf(a)}`, item: i, fmt: 'tot', prompt: ct('c.qTot'), body: [box('cc-quote', { t: 'tr', s: x.ti || x.t })],
+    opts: (first ? [a, b] : [b, a]).map((label) => ({ label })), right: first ? 0 : 1 };
+}
+
 /** Chat it out (Marwan 13 Dec): a friend's texts, the learner's reply (any is fine), then the friend's reaction and the
  *  hadith's own line with its source (`chatAnswered`). Hadith `no` (An-Nawawi's number), its `v`th chat. */
 const chatSeen = (): string[] => { try { return JSON.parse(localStorage.getItem('chatSeen') || '[]'); } catch { return []; } };

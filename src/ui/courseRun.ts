@@ -17,7 +17,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, flipsCard, missingCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, flipsCard, missingCard, totCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -287,7 +287,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       break;
     case 4: { // apply: what it teaches, in life (its own lessons; never graded reflections) and its words once more
       const ids = B >= 0 ? [A, B] : [A];
-      for (const i of ids) out.push(...asks(i, 3, 3));
+      for (const i of ids) { out.push(...asks(i, 3, 3)); const t = totCard(it, i, seed + 31 + r); if (t) out.push(t); }
       const use = useCard(it, ids[r % ids.length]); if (use) out.push(use);
       // Chat it out (Marwan 13 Dec): one chat a round, the unit's hadiths and their two chats taking turns
       const ci = ids[r % ids.length], co = chatOutCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, Math.floor(r / ids.length)); if (co) out.push(co);

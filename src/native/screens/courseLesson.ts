@@ -262,6 +262,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       const rows: N[] = [];
       for (let k = 0; k < card.opts.length; k += 2) rows.push(row({ gap: 10, al: 's' }, cell(k), k + 1 < card.opts.length ? cell(k + 1) : colN({ grow: 1 })));
       answer = colN({ gap: 10, k: 'ans' }, ...rows);
+    } else if (card.k === 'choice' && card.fmt === 'tot') {
+      // this or that: the two teachings side by side, tall (course.css .cl-opts.pair)
+      answer = row({ gap: 10, al: 's', k: 'ans' }, ...card.opts.map((o, k) => colN({ grow: 1, minH: 150 }, optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
     } else if (card.k === 'choice' && !(card.chatOut && r.sheet)) answer = (colN({ gap: 10, k: 'ans' }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
     else if (card.k === 'type') {
       // a real text field (the phone's own keyboard; Arabic when the answer is Arabic) over this box
