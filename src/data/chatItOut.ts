@@ -59,6 +59,57 @@ const S: Record<string, Record<number, ChatScript[]>> = {
   },
 };
 
+// Chats 3–4 of each hadith (Marwan 13 Dec: four per hadith; a redo shows one not met yet first)
+const MORE: Record<string, Record<number, ChatScript[]>> = {
+  en: {
+    1: [
+      { who: 'Omar', open: ['mum wants me to do the dishes 🙄', 'told her I’ll do it if I get 5 bucks 😏'], picks: [
+        { t: 'do it for Allah and for mum 🤍 that reward’s way bigger than 5 bucks', good: 1, re: ['…ok fine 😅', 'doing them now. no charge 🧽✨'] },
+        { t: 'smart deal 😂 make it 10', re: ['haha 😂', T, 'wait… then I only get the 5 bucks, right? 🤔'] }] },
+      { who: 'Sara', open: ['they picked me to read Quran at the school assembly 🎤', 'but what if people think I’m showing off 😬', 'maybe I should say no'], picks: [
+        { t: 'fix your intention and go 🤍 if it’s for Allah, what people think doesn’t matter', good: 1, re: ['you’re right', 'I’ll make it for Him and just read 🤲'] },
+        { t: 'yeah just say no, less stress', re: ['hmm…', 'but then I miss the good too 😕', 'ok I’ll fix my intention and do it'] }] }],
+    2: [
+      { who: 'Sara', open: ['group project day 😴', 'teacher left the room and everyone’s on their phones', 'should I just chill too?'], picks: [
+        { t: 'do your part properly 🤍 as if Allah sees you, because He does', good: 1, re: ['ok ok 😅', 'opening the slides now 💻'] },
+        { t: 'chill, nobody’s checking 😎', re: ['true…', T, 'but I’d know. and so would Allah 😕 starting now'] }] },
+      { who: 'Omar', open: ['I failed my swimming test 😭', 'why does everything bad happen to ME'], picks: [
+        { t: 'Allah wrote it, and there’s good in it 🤍 practise and try again', good: 1, re: ['…yeah', 'next week again, in sha’ Allah 💪🏊'] },
+        { t: 'that’s just bad luck bro', re: ['hmm', 'luck? or what Allah wrote… 🤔', 'ok I’ll try again'] }] }],
+    3: [
+      { who: 'Omar', open: ['Ramadan is in 2 months 😟', 'what if I can’t fast the whole day'], picks: [
+        { t: 'let’s practise together before it comes 🤍 a few days at a time', good: 1, re: ['deal 🤝', 'you wake me up for suhoor 😅🌙'] },
+        { t: 'it’s easy, don’t worry', re: ['easy for you 😅', 'can we practise together first?'] }] },
+      { who: 'Layla', open: ['saw a post: “the shahada is just words, being a good person is what matters” 🤔', 'is that true?'], picks: [
+        { t: 'the shahada is the first of the five Islam is built on 🤍 the words and living by them', good: 1, re: ['oh right, it’s the foundation', 'words + actions together ✨'] },
+        { t: 'idk sounds nice', re: ['hmm', T, 'but the hadith starts with the shahada… let me look again 🤔'] }] }],
+  },
+  ar: {
+    1: [
+      { who: 'عمر', open: ['ماما تبيني أغسل الصحون 🙄', 'قلت لها أغسلها إذا عطيتيني خمسة 😏'], picks: [
+        { t: 'اغسلها لله ولماما 🤍 أجرها أكبر بكثير من خمسة', good: 1, re: ['…طيب طيب 😅', 'أغسلها الحين. ببلاش 🧽✨'] },
+        { t: 'صفقة حلوة 😂 خلّها عشرة', re: ['هههه 😂', T, 'لحظة… يعني ما لي إلا الخمسة؟ 🤔'] }] },
+      { who: 'سارة', open: ['اختاروني أقرأ قرآن في طابور المدرسة 🎤', 'بس خايفة يقولون أبي أتفاخر 😬', 'يمكن أعتذر'], picks: [
+        { t: 'صحّحي نيتك وروحي 🤍 إذا كانت لله، كلام الناس ما يهم', good: 1, re: ['معك حق', 'بخليها لله وأقرأ وبس 🤲'] },
+        { t: 'إيه اعتذري، أريح لك', re: ['همم…', 'بس كذا يروح عليّ الأجر كمان 😕', 'خلاص، بصحّح نيتي وأقرأ'] }] }],
+    2: [
+      { who: 'سارة', open: ['يوم المشروع الجماعي 😴', 'المعلمة طلعت والكل على جواله', 'أريّح أنا كمان؟'], picks: [
+        { t: 'سوّي جزءك صح 🤍 كأن الله يشوفك، لأنه فعلًا يشوفك', good: 1, re: ['طيب طيب 😅', 'فتحت الشرائح الحين 💻'] },
+        { t: 'ريّحي، ما أحد بيشيك 😎', re: ['صح…', T, 'بس أنا بدري. والله يدري 😕 بدأت'] }] },
+      { who: 'عمر', open: ['رسبت في اختبار السباحة 😭', 'ليش كل شي سيئ يصير لي أنا'], picks: [
+        { t: 'الله كتبها، وفيها خير 🤍 تدرّب وجرّب مرة ثانية', good: 1, re: ['…صح', 'الأسبوع الجاي مرة ثانية إن شاء الله 💪🏊'] },
+        { t: 'حظك سيئ وبس', re: ['همم', 'حظ؟ ولا اللي كتبه الله… 🤔', 'خلاص بجرّب مرة ثانية'] }] }],
+    3: [
+      { who: 'عمر', open: ['رمضان بعد شهرين 😟', 'وإذا ما قدرت أصوم اليوم كله؟'], picks: [
+        { t: 'خلّنا نتدرّب سوا قبله 🤍 كم يوم كم يوم', good: 1, re: ['اتفقنا 🤝', 'أنت تصحّيني للسحور 😅🌙'] },
+        { t: 'سهل، لا تشيل هم', re: ['سهل عليك أنت 😅', 'نتدرّب سوا أول؟'] }] },
+      { who: 'ليلى', open: ['شفت بوست يقول: «الشهادة مجرد كلام، المهم تكون إنسان طيب» 🤔', 'صح هالكلام؟'], picks: [
+        { t: 'الشهادة أول الخمس اللي بُني عليها الإسلام 🤍 كلام وعمل مع بعض', good: 1, re: ['آه صح، هي الأساس', 'الكلمة والعمل سوا ✨'] },
+        { t: 'ما أدري، شكله حلو', re: ['همم', T, 'بس الحديث يبدأ بالشهادة… خلّيني أشوف مرة ثانية 🤔'] }] }],
+  },
+};
+for (const [l, m] of Object.entries(MORE)) for (const [n, cs] of Object.entries(m)) (S[l][+n] ??= []).push(...cs);
+
 /** The script for hadith `no` (An-Nawawi's number), its `v`th chat (rounds take turns), in the app's language. */
 /** How many chats hadith `no` has (in `lang`, else English). */
 export const chatCount = (no: number, lang: string) => (S[lang]?.[no] ?? S.en?.[no] ?? []).length;
