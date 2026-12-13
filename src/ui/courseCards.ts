@@ -697,7 +697,14 @@ export function wholeCard(x: Hadith, i: number): Card {
   return { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.hadith') }, box('cc-quote', ar(x.a, 'block'), { t: 'tr', s: x.t })] };
 }
 
-export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number): Card | null {
+/** Legendary (Marwan 13 Dec: "I hold the whole hadith"): every line of the hadith in order, never a part of it, with no
+ *  faint lines and no hints: the first half from first letters, the rest from nothing (with words that don't belong). */
+export function legendCards(x: Hadith, i: number, rnd: () => number): Card[] {
+  const n = hadithLines(x).length, half = Math.ceil(n / 2);
+  return Array.from({ length: n }, (_, k) => memoryCard(x, i, k < half ? 'letters' : 'fade', k, 3, rnd, true)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }));
+}
+
+export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain = false): Card | null {
   const lines = hadithLines(x);
   if (!lines.length) return null;
   const at = ((li % lines.length) + lines.length) % lines.length, line = lines[at];
@@ -705,7 +712,7 @@ export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, l
   // The line in its place (Marwan 13 Dec: a long hadith practised line by line must never lose its context): which line
   // of how many, and the lines either side of it, faint (they never give the answer away: only this line is asked).
   const near = (k: number) => (k >= 0 && k < lines.length ? box('cc-ctx', ar(lines[k].join(' '), 'mid')) : null);
-  const ctx = (main: V | null): V[] => (lines.length > 1
+  const ctx = (main: V | null): V[] => (lines.length > 1 && !plain
     ? [{ t: 'kicker', s: ct('c.lineOf', { k: at + 1, n: lines.length }) }, near(at - 1), main, near(at + 1)].filter(Boolean) as V[]
     : main ? [main] : []);
   if (kind === 'fade') {
@@ -723,7 +730,7 @@ export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, l
   if (kind === 'pieces') {
     const m = n <= 8 ? 3 : 4;
     const pieces = Array.from({ length: m }, (_, k) => line.slice(Math.floor((k * n) / m), Math.floor(((k + 1) * n) / m)).join(' '));
-    return new Set(pieces).size === m ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: lines.length > 1 ? ctx(null) : undefined, pieces, ar: true } : null;
+    return new Set(pieces).size === m ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: lines.length > 1 && !plain ? ctx(null) : undefined, pieces, ar: true } : null;
   }
   // spell: one word of the line, gapped, rebuilt from its letters (4–7 letters; its harakat stay on the line shown after)
   const cand = line.map((w, k) => ({ w, k, b: bare(w) })).filter((c) => c.b.length >= 4 && c.b.length <= 7);

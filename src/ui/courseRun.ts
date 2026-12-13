@@ -17,7 +17,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { firstPlay, reflectCard, useCard, memoryCard, wholeCard, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -296,10 +296,13 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
 /** The Forty's unit review (Boss): besides one hard question per hadith, every memorising channel the unit used, at
  *  its hardest (whole lines from nothing, first letters, spelling, pieces). */
 function arcBoss(it: Extract<Items, { kind: 'hadith' }>, rnd: () => number): Card[] {
+  // The gate (Marwan 13 Dec): mostly understanding (meaning, lessons, which hadith says what), only 3–4 memory cards so
+  // it is not lesson 7 again; the whole hadith, line by line with no help, is Legendary's.
   const kinds: MemoryKind[] = ['fade', 'letters', 'spell', 'pieces'];
-  const more = it.items.length > 1 ? 1 : 4; // one hadith alone: more of its meaning questions, so the review is a real one
-  const asks = it.items.flatMap((_, i) => hadithCards(it.items, i, 3, rnd, it.foreign).filter((y) => y.k !== 'read').slice(0, more));
-  return ([] as Card[]).concat(asks, it.items.flatMap((x, i) => kinds.map((k, j) => memoryCard(x, i, k, j + i, 3, rnd)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }) as Card)));
+  const two = it.items.length > 1;
+  const asks = it.items.flatMap((_, i) => hadithCards(it.items, i, 3, rnd, it.foreign).filter((y) => y.k !== 'read').slice(0, two ? 3 : 5));
+  const mem = it.items.flatMap((x, i) => shuffle(kinds, rnd).slice(0, two ? 2 : 4).map((k, j) => memoryCard(x, i, k, j + i, 3, rnd)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }) as Card));
+  return ([] as Card[]).concat(asks, mem.slice(0, 4));
 }
 
 /** The cards of one lesson (Duolingo's shape): at most one new item (two Arabic words) met with a guess first, its
@@ -471,11 +474,13 @@ async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, whi
     const weak = [...dueOf(c, x.id), ...weakOf(c, x.id)].filter((i, k, a) => i < n && a.indexOf(i) === k);
     const idx = which === 'legend' ? shuffle(Array.from({ length: n }, (_, i) => i), rnd)
       : [...weak, ...shuffle(Array.from({ length: n }, (_, i) => i).filter((i) => !weak.includes(i)), rnd)];
+    // The Forty's Legendary: the whole hadith, every line in order (legendCards); one hadith after the other
+    if (which === 'legend' && isArc(c, x.id, it!)) { for (let i = 0; i < n; i++) for (const card of legendCards((it as Extract<Items, { kind: 'hadith' }>).items[i], i, rnd)) { unitOf.set(card, x.id); cards.push(card); } continue; }
     for (const i of idx.slice(0, which === 'legend' ? 15 : timed ? 12 : 6)) {
       for (const card of cardsFor(it!, i, which === 'legend' ? 3 : 2, rnd).filter((y) => y.k !== 'read').slice(0, which === 'legend' ? 1 : 2)) { unitOf.set(card, x.id); cards.push(card); }
     }
   }
-  const out = withOpts(which === 'legend' ? cards.slice(0, 15) : shuffle(cards, rnd).slice(0, timed ? 40 : 12)).filter((x) => !timed || (x.k !== 'trace' && !x.speak));
+  const out = withOpts(which === 'legend' ? (isArc(c, u.id, loaded[0].it!) ? cards : cards.slice(0, 15)) : shuffle(cards, rnd).slice(0, timed ? 40 : 12)).filter((x) => !timed || (x.k !== 'trace' && !x.speak));
   if (!out.length) return 'back';
   return { c, unitId: u.id, which, test: false, step: UNIT_ROUNDS, map, units, u, cards: out, mode: which, unitOf };
 }
