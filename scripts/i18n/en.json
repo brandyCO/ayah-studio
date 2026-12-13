@@ -4286,6 +4286,7 @@
   "c.qFade": "Put the missing words back",
   "c.qLetters": "Each word starts with the letter shown. Build the line.",
   "c.qSpell": "Spell the missing word",
+  "c.lineOf": "Line {k} of {n}",
   "c.qOdd": "Which word does not belong here?",
   "c.qMatch": "Tap the matching pairs",
   "c.qListen": "Tap what you hear",

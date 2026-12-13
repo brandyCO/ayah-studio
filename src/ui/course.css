@@ -159,6 +159,7 @@
 .cc-say { display: grid; gap: 8px; padding: 14px 16px; border-radius: 18px; background: var(--card); box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 10%, transparent); }
 .cc-tr-sm { font-size: 14px; line-height: 1.5; color: var(--muted); }
 .cc-quote { display: grid; gap: 6px; padding: 14px; border-radius: 16px; background: var(--card); box-shadow: 0 2px 0 color-mix(in srgb, var(--text) 10%, transparent); text-align: center; }
+.cc-ctx { opacity: .42; text-align: center; padding: 0 10px; }
 .cc-tr { margin: 0; font-size: 15px; line-height: 1.5; }
 .cc-src, .cc-ref { margin: 0; }
 .cc-hadith, .cc-ayah { display: grid; gap: 12px; padding: 16px; border-radius: 18px; background: var(--card); box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 10%, transparent); }

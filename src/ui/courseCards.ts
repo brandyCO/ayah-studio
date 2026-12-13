@@ -692,34 +692,45 @@ const firstLetter = (w: string) => bare(w).charAt(0);
 export type MemoryKind = 'fade' | 'letters' | 'spell' | 'pieces';
 /** One memorising card on line `li` of the hadith. `level` 0–3 hides more each time (fade: a quarter of the words up to
  *  all of them). Every answer is the hadith's own words in order; nothing is reworded or cut out of the text shown. */
+/** The whole hadith once more, word for word (the unit's last lesson and its Boss end on it complete). */
+export function wholeCard(x: Hadith, i: number): Card {
+  return { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.hadith') }, box('cc-quote', ar(x.a, 'block'), { t: 'tr', s: x.t })] };
+}
+
 export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number): Card | null {
   const lines = hadithLines(x);
   if (!lines.length) return null;
-  const line = lines[((li % lines.length) + lines.length) % lines.length];
+  const at = ((li % lines.length) + lines.length) % lines.length, line = lines[at];
   const key = `hadith:${x.id}`, n = line.length;
+  // The line in its place (Marwan 13 Dec: a long hadith practised line by line must never lose its context): which line
+  // of how many, and the lines either side of it, faint (they never give the answer away: only this line is asked).
+  const near = (k: number) => (k >= 0 && k < lines.length ? box('cc-ctx', ar(lines[k].join(' '), 'mid')) : null);
+  const ctx = (main: V | null): V[] => (lines.length > 1
+    ? [{ t: 'kicker', s: ct('c.lineOf', { k: at + 1, n: lines.length }) }, near(at - 1), main, near(at + 1)].filter(Boolean) as V[]
+    : main ? [main] : []);
   if (kind === 'fade') {
     const share = [0.25, 0.5, 0.75, 1][Math.max(0, Math.min(3, level))];
     const want = Math.max(1, Math.round(n * share));
     const idx = shuffle(line.map((_, k) => k), rnd).slice(0, want).sort((a, b) => a - b);
     const shown = line.map((w, k) => (idx.includes(k) ? '＿＿' : w)).join(' ');
     const extra = shuffle(body(x).filter((w) => !line.includes(w)), rnd).slice(0, level >= 2 ? 2 : 0);
-    return { k: 'order', key, item: i, prompt: ct('c.qFade'), body: [box('cc-quote', ar(shown, 'block'))], pieces: idx.map((k) => line[k]), ar: true, extra: extra.length ? extra : undefined };
+    return { k: 'order', key, item: i, prompt: ct('c.qFade'), body: ctx(box('cc-quote', ar(shown, 'block'))), pieces: idx.map((k) => line[k]), ar: true, extra: extra.length ? extra : undefined };
   }
   if (kind === 'letters') {
     const hint = line.map((w) => `${firstLetter(w)}ـ`).join(' ');
-    return { k: 'order', key, item: i, prompt: ct('c.qLetters'), body: [box('cc-quote', ar(hint, 'big'))], pieces: line, ar: true };
+    return { k: 'order', key, item: i, prompt: ct('c.qLetters'), body: ctx(box('cc-quote', ar(hint, 'big'))), pieces: line, ar: true };
   }
   if (kind === 'pieces') {
     const m = n <= 8 ? 3 : 4;
     const pieces = Array.from({ length: m }, (_, k) => line.slice(Math.floor((k * n) / m), Math.floor(((k + 1) * n) / m)).join(' '));
-    return new Set(pieces).size === m ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), pieces, ar: true } : null;
+    return new Set(pieces).size === m ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: lines.length > 1 ? ctx(null) : undefined, pieces, ar: true } : null;
   }
   // spell: one word of the line, gapped, rebuilt from its letters (4–7 letters; its harakat stay on the line shown after)
   const cand = line.map((w, k) => ({ w, k, b: bare(w) })).filter((c) => c.b.length >= 4 && c.b.length <= 7);
   if (!cand.length) return null;
   const c = cand[Math.floor(rnd() * cand.length)];
   const shown = line.map((w, k) => (k === c.k ? '＿＿' : w)).join(' ');
-  return { k: 'order', key, item: i, prompt: ct('c.qSpell'), body: [box('cc-quote', ar(shown, 'block'))], pieces: [...c.b], ar: true, why: line.join(' ') };
+  return { k: 'order', key, item: i, prompt: ct('c.qSpell'), body: ctx(box('cc-quote', ar(shown, 'block'))), pieces: [...c.b], ar: true, why: line.join(' ') };
 }
 
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {

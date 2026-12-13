@@ -17,7 +17,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { firstPlay, reflectCard, useCard, memoryCard, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { firstPlay, reflectCard, useCard, memoryCard, wholeCard, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -289,7 +289,8 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       out.push(...asks(A, 3, 1));
     }
   }
-  return spread(hard(out)).slice(0, 7) // 6–8 screens with the scene and the reflection (spec: under 3 minutes);
+  const whole = coin === 6 && r === ROUNDS - 1 ? it.items.map((x, i) => wholeCard(x, i)) : []; // the unit closes on the whole text
+  return [...spread(hard(out)).slice(0, 7 - whole.length), ...whole]; // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
 }
 
 /** The Forty's unit review (Boss): besides one hard question per hadith, every memorising channel the unit used, at
@@ -323,7 +324,7 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
       if (x) used.set(kindOf(x), (used.get(kindOf(x)) ?? 0) + 1);
       return x ? [x] : [];
     });
-    return spread(why([...one, ...(isArc(c, u, it) ? arcBoss(it as Extract<Items, { kind: 'hadith' }>, rnd) : [])])).slice(0, 12);
+    return spread(why([...one, ...(isArc(c, u, it) ? arcBoss(it as Extract<Items, { kind: 'hadith' }>, rnd) : [])])).slice(0, isArc(c, u, it) ? 12 - it.items.length : 12).concat(isArc(c, u, it) ? (it as Extract<Items, { kind: 'hadith' }>).items.map((x, i) => wholeCard(x, i)) : []);
   }
   const coin = Math.floor(step / ROUNDS), round = step % ROUNDS;
   const mine = idx.filter((i) => coinOf(n, i) === coin);
