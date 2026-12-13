@@ -948,7 +948,10 @@ export class LessonRun {
     // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
     const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
     claimGoal(`co:${c}:${unitId}:${step}`, light);
+    // each card won: it rises face down, is turned, and goes into its album slot (ui/cardWin.ts), made ready meanwhile
+    const cards = this.wonCards.length ? import('./cardWin').then((m) => m.prepCardWins(u, units, this.wonCards)).catch(() => null) : null;
     await celebrate({ kind: flawless ? 'star' : 'lantern', kicker: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: Math.min(step + 1, UNIT_ROUNDS), b: UNIT_ROUNDS }), stats }, null, light);
+    if (cards) await cards.then((go) => go?.()).catch(() => {});
     await streakAfter();
     this.back();
   }
