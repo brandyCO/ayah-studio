@@ -164,6 +164,8 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
       sk.days > 0 ? h('span', { class: `lp-start-fl${sk.litToday ? '' : ' dim'}` }, flame(flameTier(sk.days, sk.litToday), 16, true), String(sk.days)) : '');
   };
   const list = h('div', { class: 'lp-list' });
+  // START opens the step under it, as on Duolingo (QA run 147: people tap the bubble)
+  list.addEventListener('click', (e) => { const st = (e.target as Element).closest?.('.lp-start')?.closest('.lp-step'); st?.querySelector<HTMLElement>('button')?.click(); });
   const top = h('header', { class: 'lp-top' });
   const cont = h('button', { class: 'lp-cont', type: 'button' });
   const day = h('button', { class: 'lp-day', type: 'button', onclick: () => openDay() });
@@ -798,7 +800,7 @@ export async function showPath(root: HTMLElement): Promise<() => void> {
   // F8: no sheet on the first visit: Juz 'Amma, one ayah at a time, and the path at once.
   if (!pathSet()) setPath({ kind: 'amma' }, 1);
 
-  const onClick = (e: MouseEvent) => { if (pop && !(e.target as Element).closest('.lp-pop, .lp-node, .lp-gate-btn, .lp-chest-hit')) closePop(); };
+  const onClick = (e: MouseEvent) => { if (pop && !(e.target as Element).closest('.lp-pop, .lp-node, .lp-start, .lp-gate-btn, .lp-chest-hit')) closePop(); };
   // Kept alive while another tab shows (main.ts): a change waits, and is painted (with the step to do now in view)
   // when the path shows again, e.g. back from a lesson.
   let dirty = false;

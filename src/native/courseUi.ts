@@ -49,7 +49,19 @@ function listen() {
 
 // ---------- showing ----------
 
+/** A lesson opened from its path step: the path stays drawn (base.ts `holdLeave`) until the lesson's first card is up,
+ *  so the lesson shows no loading page of its own then. */
+export const pathHold = { on: false };
+/** Opens a lesson from the path: the path holds until the lesson says it is up ('kit-lesson-up'). */
+export function lessonFromPath(go: () => void, hold: (up: Promise<unknown>, cover: Promise<unknown>) => void) {
+  pathHold.on = true;
+  const ev = (n: string) => new Promise((ok) => addEventListener(n, ok, { once: true }));
+  hold(ev('kit-lesson-up'), ev('kit-lesson-show'));
+  go();
+}
 let shown = false, wanted = 0, owner: object | null = null;
+/** A first show on its way: a second paint waits for it and updates (two first shows each flashed the lesson in). */
+let opening: Promise<void> | null = null;
 let fonts: Promise<void> | null = null;
 export type { N };
 export interface Tree { top?: N; body: N; dock?: N; bg: string; sky?: [number, string][]; at?: number; /** real text fields over the nodes with these ids */ fields?: (FieldSpec & { id: string; pad?: number })[] }
@@ -61,6 +73,7 @@ export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?:
   const me = ++wanted;
   fonts ??= mocked() ? Promise.resolve() : uiFont().catch(() => { fonts = null; });
   await fonts;
+  if (!shown && opening) await opening;
   if (me !== wanted) return null;
   const s: Surface = {
     sid: SID, x: 0, y: 0, w: innerWidth, h: 0, scroll: true, bg: t.bg,
@@ -69,19 +82,23 @@ export async function showTree(t: Tree, taps: Taps, o: { slide?: 1 | -1; fresh?:
   };
   current = taps;
   owner = o.by ?? null;
+  const first = !shown;
+  let opened = () => {};
+  if (first) opening = new Promise<void>((ok) => { opened = ok; });
   try {
-    const first = !shown;
-    const r = shown && !o.fresh ? await plug().update({ ...s, slide: o.slide }) : await plug().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+    // A lesson rises in like the web's full-screen lesson (.screen sheet-up: 24 px and a fade, .26 s): shown see-through
+    // first, so no frame of it shows before the rise (QA run 153: the lesson flashed in, then went, then came again).
+    const rise = first && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const r = shown && !o.fresh ? await plug().update({ ...s, slide: o.slide }) : await plug().show({ ...s, op: rise ? 0 : 1, dpr: dpr(), rtl: dir() === 'rtl' });
     shown = true;
     if (t.fields?.length || hadFields) { placeFields(SID, r.laid ?? {}, t.fields ?? []); hadFields = !!t.fields?.length; }
-    // A lesson rises in like the web's full-screen lesson (.screen sheet-up: 24 px and a fade, .26 s).
-    if (first && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (rise) {
       await plug().move({ sid: SID, y: 24, op: 0, ms: 0 }).catch(() => {});
       void plug().move({ sid: SID, y: 0, op: 1, ms: 260 }).catch(() => {});
     }
     toastHook(true);
     return r.laid;
-  } catch { return null; }
+  } catch { return null; } finally { if (first) { opening = null; opened(); } }
 }
 /** Gone (the page's own screen, a moment or a dialog shows). */
 export function goneTree(by?: object) {

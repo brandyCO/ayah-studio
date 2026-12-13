@@ -15,7 +15,7 @@ const TOP = 40; // CSS px above the bar for what reaches out of it (Create's rai
 const HIDE = 'nb-hide';
 
 interface Btn { x: number; y: number; w: number; h: number; hy: number; label: string }
-let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1, freeSince = 0, goneSince = 0;
+let sig = '', shownSig = '', busy = false, live = false, failed = 0, lastActive = -1, freeSince = 0, goneSince = 0, leftAt = -1e9;
 // Pictures already made, by look (a theme or language switched back, a dot coming and going): the last few kept.
 const made = new Map<string, Awaited<ReturnType<typeof paint>>>();
 let cur: HTMLElement | null = null;
@@ -119,10 +119,14 @@ function show(on: boolean) {
 async function sync() {
   if (busy) return;
   const n = visibleBar();
+  // Leaving the path for a lesson the phone is about to draw (base.ts holdLeave): the bar stays until the lesson rises over
+  // it (QA run 150: the bars went first and the path jumped into their place).
+  if (!n && live && document.documentElement.classList.contains('kit-leaving')) { leftAt = performance.now(); return; }
   // No bar at all for a moment while a route builds its screen (the course picker, Topics: Marwan 2026-12-05, "the
   // nav disappears and then reappears"): the next screen's bar is usually a few ticks away, so the phone's stays up
-  // ~0.2 s first. A dialog or the mushaf putting its bar away still takes it down at once.
-  if (!n && live && !modalDialog()) {
+  // ~0.2 s first. A dialog or the mushaf putting its bar away still takes it down at once, and so does a lesson rising
+  // over the path that held it (it goes with the rise).
+  if (!n && live && !modalDialog() && performance.now() - leftAt > 1500) {
     const now = performance.now();
     if (!goneSince) { goneSince = now; setTimeout(queue, 220); return; }
     if (now - goneSince < 200) return;
@@ -172,6 +176,33 @@ async function sync() {
   if (cur !== n) { cur?.classList.remove(HIDE); cur = n; }
   n.classList.add(HIDE);
   show(true);
+  checkSoon(700);
+}
+
+// The page hides its own bar while the phone's is up, so a phone bar that is not drawing leaves no bar at all (QA run
+// 140: after a cold Goals open the bar went and never came back, with no call from here). Shortly after each state and
+// every few seconds the phone is asked whether it draws; when it does not, the pictures and the state go again, and
+// what it says is logged ('[nbar]') for the QA rig.
+let checkT = 0, checkOn = true, healedAt = 0;
+function checkSoon(ms: number) {
+  if (!checkOn || !mo) return;
+  clearTimeout(checkT);
+  checkT = window.setTimeout(() => void check(), ms);
+}
+async function check() {
+  if (!live || busy || document.hidden) return checkSoon(3000);
+  const r = await ask('barCheck', {} as Record<string, never>).catch(() => null) as Awaited<ReturnType<import('./stage').StagePlugin['barCheck']>> | null;
+  if (!r) { checkOn = false; return; } // a phone without the check (the iPhone app): nothing to look at
+  if (!live) return checkSoon(3000);
+  // put away on purpose (the mushaf's bar down) is fine; anything else the page did not ask for is not
+  const ok = r.attached && r.drawn !== false && (r.away === undefined || !cur || r.away === hiddenNow(cur));
+  if (!ok || r.over.length) console.warn(`[nbar] ${JSON.stringify(r)}`);
+  if (!ok && performance.now() - healedAt > 8000) {
+    healedAt = performance.now();
+    sig = ''; shownSig = ''; live = false; // the pictures, then the state, sent again
+    queue();
+  }
+  checkSoon(3000);
 }
 
 let queued = false, mo: MutationObserver | null = null, tick = 0;
@@ -180,7 +211,7 @@ let queued = false, mo: MutationObserver | null = null, tick = 0;
 // slide into Goals at 6× CPU).
 function queue() { if (queued) return; queued = true; requestAnimationFrame(() => setTimeout(() => { queued = false; void sync(); }, 0)); }
 function stop() {
-  mo?.disconnect(); mo = null; clearInterval(tick);
+  mo?.disconnect(); mo = null; clearInterval(tick); clearTimeout(checkT);
   live = false; call('barOff', {}); show(false);
 }
 

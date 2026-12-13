@@ -9,9 +9,12 @@ import { surahName, t as tc } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
-import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
+import { HARD_LIGHT, LessonRun, itemsOf, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
+import { courseMap, type Unit } from '../../data/courses';
+import { followSupported } from '../../ui/follow';
+import { uiFont } from '../nativeUi';
 import { cardKit, pieceText, type Card, type Opt } from '../../ui/courseCards';
-import { CAST_FIG, type CastId } from '../../ui/courseCast';
+import { CAST_FIG, castFor, type CastId } from '../../ui/courseCast';
 import { WHY } from '../../ui/courseReport';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
@@ -21,7 +24,7 @@ import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, figureSvg, parse } from '../../ui/figure';
 import {
-  BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, row, safe, showTree,
+  BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, pathHold, row, safe, showTree,
   look, tx, type Look, type Tree, type N, SID,
 } from '../courseUi';
 
@@ -31,24 +34,51 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   const th = () => look();
   const hadith = !['understand', 'arabic'].includes(c);
   let heroDone = false;
+  // Opened from its path step: the path stays drawn until the first card is up (no loading page over it), at most 4.5 s;
+  // its bars and characters go as the lesson starts to rise ('kit-lesson-show'), the path once it is up ('kit-lesson-up').
+  let quiet = pathHold.on, told = !quiet, rising = !quiet;
+  pathHold.on = false;
+  const loadAt = quiet ? window.setTimeout(() => { quiet = false; void paint(); }, 4500) : 0;
+  const tell = () => {
+    clearTimeout(loadAt);
+    if (!rising) { rising = true; dispatchEvent(new Event('kit-lesson-show')); }
+    if (!told) { told = true; dispatchEvent(new Event('kit-lesson-up')); }
+  };
   let run: LessonRun | null = null, stopped = false, empty = false, timer = 0, meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
+  // Lesson done: the end screen stays until the reward moment is on the phone, then goes under it (QA run 154: it went
+  // at once and left ~2 s of an empty dark screen at 6x while the moment's pictures were drawn). At most 3 s.
+  let waiting = false;
+  const leaveForMoment = () => {
+    if (waiting) return;
+    waiting = true;
+    let left = false;
+    const go = () => { if (left) return; left = true; removeEventListener('kit-moment', on); clearTimeout(cap); goneTree(me); };
+    const on = (e: Event) => { if (((e as CustomEvent<number>).detail ?? 0) > 0) setTimeout(go, 400); };
+    addEventListener('kit-moment', on);
+    const cap = window.setTimeout(go, 3000);
+  };
   const back = () => { location.hash = '#/learn'; };
   const paint = async (slide?: 1) => {
     if (stopped) return;
+    if (quiet && !run && !empty) return;
     const taps = new Taps();
     const t = th();
-    const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
+    const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t, taps, back) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
-    if (!tree) { goneTree(me); return; }
+    if (!tree) { if (run?.done) leaveForMoment(); else goneTree(me); return; }
     // the lesson's last card (its full bar) flies into the XP tile once, as the reward screen is laid
     if (run?.end && run.endPage !== 1 && !heroDone) { heroDone = true; void ui().hero?.({ from: { sid: SID, id: 'lhead' }, to: { sid: SID, id: 'lreward' } }).catch(() => {}); }
-    noteLamps(await showTree(tree, taps, { slide, by: me }));
+    const laid = await showTree(tree, taps, { slide, by: me });
+    noteLamps(laid);
+    // Rising now (courseUi.ts showTree: see-through first, then .26 s): the path's bars and characters go with the rise,
+    // the path itself once it has risen.
+    if (laid && !rising && !stopped) { rising = true; clearTimeout(loadAt); dispatchEvent(new Event('kit-lesson-show')); setTimeout(tell, 380); }
   };
   void paint();
   cardKit.draw = true; // tracing on the kit's pad (lessonParts.ts)
   const prep = await prepareLesson(c, unitId, which);
   if (stopped) return () => {};
-  if (prep === 'back') { back(); return () => {}; }
+  if (prep === 'back') { tell(); back(); return () => {}; }
   if (prep === 'empty') { empty = true; void paint(); return () => { stopped = true; goneTree(me); }; }
   void loadMeta().then((m) => { meta = m; });
   let cheersSeen = 0, counting = false;
@@ -57,6 +87,9 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
     if (run!.end && !counting) {
       counting = true; endF = 0;
+      // the reward moment's pictures are made while this screen shows, so it starts at once after Continue
+      const e = run!.end;
+      void import('../../ui/celebrate').then((m) => m.warmCelebrate(e.flawless || e.legend ? 'star' : 'lantern', 5 + (e.bonus ?? 0))).catch(() => {});
       const t0 = performance.now() + 350;
       const tick = () => { if (stopped || !run?.end) return; endF = Math.min(1, Math.max(0, (performance.now() - t0) / 700)); void paint(); if (endF < 1) setTimeout(tick, 70); };
       setTimeout(tick, 350);
@@ -72,12 +105,22 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   timer = window.setInterval(() => { if (run?.out && !document.hidden) void paint(); }, 5000);
   return () => {
     stopped = true;
+    tell();
     clearInterval(timer);
     window.removeEventListener('lamps-changed', onLamps);
     stopBlow();
     stopLessonAudio();
     goneTree(me);
   };
+}
+
+/** The path's step to do now made ready while the path rests: its unit's items (kept in memory), the speech check (on a
+ *  phone it asks each recogniser), the fonts and the pictures of a first card. */
+export function warmLesson(c: Kind, u: Unit) {
+  void followSupported().catch(() => {});
+  void uiFont().catch(() => {});
+  void courseMap(c).then((map) => itemsOf(c, map, u)).catch(() => {});
+  void lampPics(); void coachArt(false); void coachArt(true); void castArt(castFor(u.id)).catch(() => {});
 }
 
 // ---------- Lesson complete (Duolingo's end screen, the web's .cl-end) ----------
@@ -125,14 +168,19 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
       e.wquest ? colN({ gap: 6 }, tx(`${ct('c.weekQuest')} · ${e.wquest.done}/${e.wquest.target}`, 14, th.muted, { wt: 800 }),
         row({ h: 10, r: 5, bg: th.line }, row({ h: 10, r: 5, pw: e.wquest.done / e.wquest.target, bg: GOLD }))) : null) : null);
   const dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: th.bg, k: 'end' }, btn(ct('c.continue'), taps.on(() => r.endGo()), GREEN, GREEN_E));
-  return { body: r.endPage === 1 ? page2 : body, dock, bg: th.bg };
+  // its own (empty) top: without one the phone keeps the last card's header (QA run 154: "What comes next?" stayed)
+  return { top: row({ h: 1 }), body: r.endPage === 1 ? page2 : body, dock, bg: th.bg };
 }
 
 // ---------- the tree ----------
 
-function loadingTree(th: Look): Tree {
-  // the header's place, so the path coin's move (Ui.hero) lands where the lesson's bar will be
-  return { top: row({ id: 'lhead', p: [safe().t + 12, 16, 8, 16], h: safe().t + 52 }), body: colN({ p: [safe().t + 200, 16, 0, 16], al: 'c' }, tx('…', 28, th.muted)), bg: th.bg };
+function loadingTree(th: Look, taps: Taps, quit: () => void): Tree {
+  // Still on its way after the path's wait: the lesson's own header (✕ and an empty bar), never a bare page (QA run 150)
+  return { top: row({ id: 'lhead', p: [safe().t + 12, 16, 8, 16], gap: 12 },
+    row({ w: 32, h: 32, jc: 'c', tap: taps.on(quit), label: ct('c.quit') }, tx('✕', 22, th.muted)),
+    row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12) }),
+    row({ w: 32, h: 32 })),
+  body: colN({ p: [safe().t + 160, 16, 0, 16], al: 'c' }, row({ fit: true, anim: 'pulse', k: 'wait' }, tx('• • •', 22, th.muted, { wt: 900 }))), bg: th.bg };
 }
 function emptyTree(taps: Taps, th: Look, back: () => void): Tree {
   return { body: colN({ p: [safe().t + 160, 24, 40, 24], gap: 20, al: 'x' }, tx(ct('c.offline'), 17, th.text, { ta: 'c' }), btn(ct('c.continue'), taps.on(back), GREEN, GREEN_E)), bg: th.bg };
@@ -149,7 +197,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const bar = row({ id: 'lhead', p: [sf.t + 12, 16, 8, 16], gap: 12 },
     row({ w: 32, h: 32, jc: 'c', tap: taps.on(() => r.askQuit()), label: ct('c.quit') }, tx('✕', 22, th.muted)),
     // 3 right in a row: the bar turns gold and glows; a cheered combo makes it pulse
-    row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.hot ? [14, 0, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },
+    row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.hot ? [0, 14, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },
       row({ h: 16, pw: r.progress, r: 8, g: { a: 180, s: r.hot ? [[0, '#ffffd84d'], [1, GOLD_E]] : [[0, '#ff7bdc5f'], [1, GREEN]] } })),
     r.timed ? row({ k: 'clock', p: [4, 10, 4, 10], r: 12, bg: r.secs <= 10 ? alpha('#ffff4b4b', 0.16) : alpha(BLUE, 0.14), label: ct('c.timeLeft', { n: r.secs }) }, tx(`⏱ 0:${String(r.secs).padStart(2, '0')}`, 15, r.secs <= 10 ? '#ffff4b4b' : BLUE_E, { wt: 900 })) : null,
     !r.lampless && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23, { id: `lamp${i}` }))) : null,

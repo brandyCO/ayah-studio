@@ -492,11 +492,12 @@ public final class NativeUi {
                 }
                 else if (n.anim.equals("pulse")) { float s = 1 + 0.04f * (float) Math.sin(t * Math.PI * 2 / 2.2); c.scale(s, s, x + b.w / 2, y + b.h / 2); }
                 else if (n.anim.equals("pop") && n.k != null) {
-                    // A one-off pop when this key first shows (a count going up): 1 → 1.08 → 1 over .25 s.
+                    // A one-off pop when this key first shows (a count going up): 1 → 1.08 → 1 over .25 s. A wide box grows at
+                    // most 8 px (QA run 149: a full-width answer grew past the screen's edge and showed as a square strip).
                     Float p0 = POPS.get(n.k);
                     if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
-                    float pp = (t - p0) / 0.25f;
-                    if (pp < 1) { float s = 1 + 0.08f * (float) Math.sin(Math.PI * pp); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); }
+                    float pp = (t - p0) / 0.25f, amp = Math.min(0.08f, 8f / Math.max(1f, Math.max(b.w, b.h)));
+                    if (pp < 1) { float s = 1 + amp * (float) Math.sin(Math.PI * pp); c.scale(s, s, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation(); }
                 }
                 else if (n.anim.equals("drop") && n.k != null) {
                     // A row dropping into place when it first shows (a card opened in place): slides down 12 px and fades in, .26 s.

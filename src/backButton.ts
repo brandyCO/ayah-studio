@@ -80,7 +80,7 @@ async function init() {
     if (isHome(h)) {
       if (Date.now() - lastBack < 2500) { lastBack = 0; void App.minimizeApp(); return; }
       lastBack = Date.now();
-      void import('./ui/dom').then((m) => m.toast(t('common.backExit'))).catch(() => {});
+      void import('./ui/dom').then((m) => m.toast(t('common.backExit'), { brief: true })).catch(() => {});
       return;
     }
     lastBack = Date.now();

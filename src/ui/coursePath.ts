@@ -62,6 +62,8 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   root.classList.add('learn', 'lp', 'cp');
   const top = h('header', { class: 'lp-top' });
   const list = h('div', { class: 'lp-list' });
+  // START opens the step under it, as on Duolingo (QA run 147: people tap the bubble)
+  list.addEventListener('click', (e) => { const st = (e.target as Element).closest?.('.lp-start')?.closest('.lp-step'); st?.querySelector<HTMLElement>('button')?.click(); });
   const cont = h('button', { class: 'lp-cont', type: 'button' });
   const prac = h('a', { class: 'lp-prac', hidden: true });
   const dock = h('div', { class: 'lp-dock' }, cont, prac);

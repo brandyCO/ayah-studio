@@ -4,7 +4,7 @@
 import { colN, row, safe, type N } from '../nativeUi';
 import '../../ui/friends.css';
 import { cssBox } from '../tokens';
-import { Taps, alpha, bar, card, drawn, drawnLater, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, signInHero, type Built, type Look } from './base';
+import { Taps, alpha, bar, card, drawn, drawnDone, drawnLater, drawnReady, iconArt, imageArt, iconBtn, img, look, mix, surface, svgArt, topBar, tx, ui, signInHero, type Built, type Look } from './base';
 import { SHOW, answerFriend, askFriend, followPlayer, myFlag, myShow, peekProfile, rankProfile, removeFriend, sendProfile, tierOf, unfollowPlayer, type Profile, type Row, type ShowKey } from '../../together/ranks';
 import { account } from '../../cloud/auth';
 import { BADGES, badgeStates } from '../../data/badges';
@@ -26,6 +26,17 @@ const STAR = '<path d="M12 2.5l2.8 6.1 6.7.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.
 
 /** The profile's look (friends.css `.fr-dc`): a deep night tinted with the league's colour, glassy cards, white text. */
 const tcOf = (tier: number) => TIER_RING[tier] ?? TIER_RING[0];
+const lastPic = new Map<string, string>();
+/** A picture whose key changed (the league's colour came in with the server's answer) keeps showing the one before
+ *  until its own is on the phone (QA 12 Dec: the avatar went to an empty disc for seconds on a slow phone). */
+function steady(slot: string, key: string, paint?: () => void): string {
+  if (!key) return key;
+  if (drawnReady(key)) { lastPic.set(slot, key); return key; }
+  const prev = lastPic.get(slot);
+  const shown = prev && drawnReady(prev) ? prev : key;
+  void drawnDone(key).then((ok) => { if (!ok) return; lastPic.set(slot, key); if (shown !== key) paint?.(); });
+  return shown;
+}
 function darkLook(L: Look): Look { return { ...L, dark: true, text: '#ffffffff', muted: '#adffffff', card: '#6b0a0618', soft: '#12ffffff', line: '#14ffffff', bg: '#ff0e0a1c' }; }
 /** The page behind the profile (`.fr-dc` background), top → bottom. */
 export const profileSky = (tier: number): [number, string][] => [[0, mix('#ff120b26', tcOf(tier), 0.3)], [0.7, '#ff0e0a1c'], [1, '#ff0e0a1c']];
@@ -41,7 +52,7 @@ const dchip = (label: string, tap: string, on = false, tc = '#ff6c5ce7', pre: N 
     pre ? row({ gap: 6, al: 'c', fit: true }, pre, tx(label, 14, '#ffffffff', { wt: 800 })) : tx(label, 14, '#ffffffff', { wt: 800 }));
 
 /** The profile's own pieces: [hero, …cards]: banner + avatar, name, counts, level, actions, stats, room, badges, trophies, (yours) what others see. */
-async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; guest?: boolean; change: (next: Profile) => void; refresh: () => void; buttons?: N | null }): Promise<N[]> {
+async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; guest?: boolean; change: (next: Profile) => void; refresh: () => void; paint: () => void; buttons?: N | null }): Promise<N[]> {
   const L = darkLook(L0);
   const pid = p.pid!;
   const tier = p.tier ?? 0;
@@ -51,7 +62,7 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
   const discFig = fig ?? (o.mine && !p.private ? await import('../../ui/figure').then((m) => m.encode(m.DEFAULT)) : null);
   const { avatar } = await import('../../ui/rankAvatars');
   const W = Math.round(innerWidth);
-  const [avK, banK] = await Promise.all([
+  const [avK0, banK0] = await Promise.all([
     // Drawn in a box with room round it: a laurel or a jewelled frame reaches past the disc (it was cut square, Marwan 2026-12-05).
     // first in the drawing queue: the screen's own face waited behind the room's and the wardrobe's pictures on a slow phone
     drawn(`pav3:${p.private ? 'x' : `${p.avatar ?? 0}:${p.frame ?? 0}`}:${tier}:${discFig ?? ''}`, () => avatar(p.private ? null : p.avatar ?? 0, tier, 112, p.frame ?? 0, discFig), 176, 176, true),
@@ -61,6 +72,8 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
       const b = document.createElement('div'); b.className = 'fr-banner'; b.style.cssText = 'height:150px;border-radius:0';
       const k = document.createElement('span'); k.className = 'fr-khatam'; b.append(k); d.append(b); return d;
     }, W, 150, true)]);
+  const slot = o.mine ? 'me' : pid;
+  const avK = steady(`av:${slot}`, avK0, o.paint), banK = steady(`ban:${slot}`, banK0, o.paint);
   const name = p.name ?? rt('rk.private');
   const out: N[] = [];
   // —— the hero: the banner, the avatar overlapping its foot in a ring of the page's colour ——
@@ -228,7 +241,7 @@ export function mount(root: HTMLElement): () => void {
     const p: Profile = !guest && prof ? prof : guestProfile(row0, guest ? null : account()?.name ?? null);
     // the same main top bar as every other tab: its colour, sizes and spacing (Marwan 2026-12-07: no gold band)
     const top = await (await import('./mainTop')).mainTopBar(tp, L);
-    const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load() });
+    const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
     // Doors: the wardrobe, stats & badges, the library.
     const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: '#6b0a0618', bd: [1, '#14ffffff'], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },
       tx(label, 16, '#ffffffff', { wt: 900, grow: 1 }), tx('›', 22, '#adffffff', { wt: 900 }));
@@ -285,7 +298,7 @@ export function openNativeProfile(r: Row, onChange: () => void = () => {}) {
         onBlocked: () => { p = { ...p, blocked: true }; scr.paint(); onChange(); },
       }))), label: ft('fr.more') }, tx('⋯', 22, '#ffffffff', { wt: 900 })));
     if (p.blocked) return { top, body: colN({ gap: 14, p: [6, 16, 60, 16] }, card(L, { k: 'blocked' }, tx(ft('fr.blocked'), 15, L.muted, { wt: 700 }))) };
-    const [hero, ...kids] = await profileKids(tp, L, p, { mine: !!r.me, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); } });
+    const [hero, ...kids] = await profileKids(tp, L, p, { mine: !!r.me, change: (n) => { p = n; scr.paint(); }, refresh: () => { onChange(); void refresh(); }, paint: () => scr.paint() });
     return { top, bg: '#ff0e0a1c', sky: profileSky(p.tier ?? 0), body: colN({ gap: 0, p: [0, 0, 60, 0] }, hero, colN({ gap: 10, p: [0, 16, 0, 16] }, ...kids)) };
   };
   const scr = surface('profile', host, build, ['theme-changed', 'rank-cache', 'my-look']);

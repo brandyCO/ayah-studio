@@ -494,8 +494,10 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                 if !NativeUiPlugin.pops.contains(k) {
                     if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
                     NativeUiPlugin.pops.insert(k)
+                    // a wide box grows at most 8 points (Android's NativeUi: a full-width answer grew past the screen's edge)
+                    let amp = min(0.08, 8 / max(1, max(rl.bounds.width, rl.bounds.height)))
                     let an = CAKeyframeAnimation(keyPath: "transform.scale")
-                    an.values = [1, 1.08, 1]; an.keyTimes = [0, 0.5, 1]; an.duration = 0.25
+                    an.values = [1, 1 + amp, 1]; an.keyTimes = [0, 0.5, 1]; an.duration = 0.25
                     an.timingFunction = CAMediaTimingFunction(name: .easeOut)
                     rl.add(an, forKey: "anim")
                 }
@@ -911,12 +913,19 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
             else { UIView.animate(withDuration: 0.12, animations: { iv.alpha = 0 }, completion: { _ in iv.removeFromSuperview() }) }
             return
         }
-        let to = tl.convert(tl.bounds, to: win.layer), was = tl.opacity
+        let box = tl.convert(tl.bounds, to: win.layer), was = tl.opacity
+        // Never stretched (Android's hero): the picture keeps its shape, fitted inside the target's box and centred, and
+        // fades into it over the second half while the target shows.
+        let k = min(box.width / max(1, iv.frame.width), box.height / max(1, iv.frame.height))
+        let fw = iv.frame.width * k, fh = iv.frame.height * k
+        let to = CGRect(x: box.midX - fw / 2, y: box.midY - fh / 2, width: fw, height: fh)
+        let dur = max(0.12, ms)
         CATransaction.begin(); CATransaction.setDisableActions(true); tl.opacity = 0; CATransaction.commit()
-        UIView.animate(withDuration: max(0.12, ms), delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0, options: [.allowUserInteraction], animations: { iv.frame = to }, completion: { _ in
+        UIView.animate(withDuration: dur, delay: 0, usingSpringWithDamping: 0.82, initialSpringVelocity: 0, options: [.allowUserInteraction], animations: { iv.frame = to }, completion: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + dur / 2) {
             CATransaction.begin(); CATransaction.setDisableActions(true); tl.opacity = was; CATransaction.commit()
-            UIView.animate(withDuration: 0.09, animations: { iv.alpha = 0 }, completion: { _ in iv.removeFromSuperview() })
-        })
+        }
+        UIView.animate(withDuration: dur / 2 + 0.09, delay: dur / 2, options: [.allowUserInteraction], animations: { iv.alpha = 0 }, completion: { _ in iv.removeFromSuperview() })
     }
 
     /// Where the page's top sits in the web view's points while a scrolling kit screen shows (StageView pins characters

@@ -18,11 +18,15 @@ export interface NoteOpts {
   action?: { label: string; on: () => void };
   /** run when the note closes (any way) */
   onClose?: () => void;
+  /** a passing hint ("Press back again to exit"): a small pill above the tab bar that goes by itself after 2 s, with no
+   *  dim, no button and no history entry, so it never holds a tap or Android's back (QA 12 Dec: the second back only
+   *  closed the note and the app never left) */
+  brief?: boolean;
 }
 
 const SCRIM = 'kit-note-scrim', CARD = 'kit-note';
 const STAR = '<path d="M12 2.6l2.6 5.7 6.2.7-4.6 4.2 1.3 6.1L12 16.2l-5.5 3.1 1.3-6.1-4.6-4.2 6.2-.7z" fill="currentColor"/>';
-let prep: Promise<void> | null = null, open = false, seq = 0, ph = 0;
+let prep: Promise<void> | null = null, open = false, seq = 0, ph = 0, brief = false, briefT = 0;
 let taps = new Taps(), cur: NoteOpts = {};
 const scrimTaps = new Taps();
 
@@ -81,9 +85,12 @@ addEventListener('kit-leave', () => close(true, true));
 
 /** Shows a note (or replaces the one showing). */
 export async function notePopup(msg: string, o: NoteOpts = {}): Promise<void> {
+  if (o.brief) return briefNote(msg);
   const me = ++seq;
   await prepareNote();
   if (me !== seq) return;
+  clearTimeout(briefT);
+  if (brief) { open = false; brief = false; } // a passing hint showing: the note takes the card from it
   const was = open;
   if (was && cur !== o) cur.onClose?.();
   cur = o;
@@ -109,15 +116,42 @@ export async function notePopup(msg: string, o: NoteOpts = {}): Promise<void> {
   } else if (Math.abs(h - ph) > 1) { ph = h; void ui().move({ sid: CARD, y: H - h, ms: 180 }).catch(() => {}); }
 }
 
-/** True while a note is on screen. */
-export const noteOpen = () => open;
+/** The passing hint (NoteOpts.brief): only the card, as a pill above the tab bar; its empty space lets touches through. */
+async function briefNote(msg: string): Promise<void> {
+  if (open && !brief) return; // a note with a button is up: it says more
+  const me = ++seq;
+  await prepareNote();
+  if (me !== seq) return;
+  const H = innerHeight, W = innerWidth, L = look();
+  taps = new Taps(); cur = {};
+  const body = colN({ al: 'c', p: [0, 24, 0, 24] },
+    row({ bg: L.dark ? '#ffeceef0' : '#ff2b2f33', r: 22, p: [10, 18, 10, 18] },
+      tx(errMsg(msg), 15, L.dark ? '#ff17191b' : '#ffffffff', { wt: 800, lh: 20, ta: 'c' })));
+  const res = await ui().update({ sid: CARD, x: 0, y: H, w: W, h: H, bg: '#00000000', body }).catch(() => null);
+  if (me !== seq || !res) return;
+  const y = Math.max(safe().t + 12, H - safe().b - 72 - (res.h || 40) - 16);
+  open = true; brief = true; ph = H - y;
+  await ui().move({ sid: CARD, x: 0, y: y + 10, op: 0, ms: 0 }).catch(() => {});
+  void ui().move({ sid: CARD, y, op: 1, ms: 180, ease: 'css' }).catch(() => {});
+  clearTimeout(briefT);
+  briefT = window.setTimeout(() => { if (me === seq) close(); }, 2000);
+}
+
+/** True while a note is on screen (not a passing hint). */
+export const noteOpen = () => open && !brief;
 
 function close(fromHistory = false, now = false) {
   if (!open) return;
   open = false;
   seq++;
+  clearTimeout(briefT);
   const H = innerHeight, W = innerWidth, o = cur;
   cur = {};
+  if (brief) { // only the pill: no dim, no history entry, no cover
+    brief = false;
+    void ui().move({ sid: CARD, op: 0, ms: now ? 0 : 150, ease: 'css' }).then(() => { if (!open) return ui().move({ sid: CARD, x: W * 2, y: H, ms: 0 }); }).catch(() => {});
+    return;
+  }
   removeEventListener('popstate', onPop);
   removeEventListener('hashchange', onPop);
   void import('./kit').then((k) => { k.coverOn(false); if (!fromHistory && history.state?.kitNote) k.stepBack(); });

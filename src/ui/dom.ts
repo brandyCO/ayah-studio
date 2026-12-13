@@ -22,7 +22,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
 let toastTimer = 0;
 /** On the phone the kit draws toasts itself (src/native/kit.ts); returns false to leave it to the page. */
 /** A note's extras (the phone's note pop-up, native/notePopup.ts): a heading, and a way out shown as its main button. */
-export interface NoteOpts { title?: string; action?: { label: string; on: () => void }; onClose?: () => void }
+export interface NoteOpts { title?: string; action?: { label: string; on: () => void }; onClose?: () => void; /** a passing hint that goes by itself */ brief?: boolean }
 let toastHook: ((msg: string, o?: NoteOpts) => boolean) | null = null;
 export const setToastHook = (f: typeof toastHook) => { toastHook = f; };
 /** A note to the user: on the phone the Duolingo-style pop-up with Continue (and `o.action`, a way out), on the web a
