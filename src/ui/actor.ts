@@ -14,7 +14,7 @@ import { BOLD_BOX, CALM_BOX } from './bendyBox';
 import { forget, host, inWorker, nextId, onCover, onIn, pageDpr, skipped } from './stageHost';
 import type { Cmd } from './bendyStage';
 import type { Msg } from './folkPlay';
-import { keepHabit, persona, restFace } from '../data/persona';
+import { keepHabit, persona, personaOf, restFace } from '../data/persona';
 import { hijriDate } from '../data/hijri';
 import { nightTimes } from '../data/nightCalm';
 import { maghribOf } from '../data/rankDay';
@@ -418,10 +418,12 @@ export function actor(cls = '', code: string | null = myFigureCode(), o: { ride?
     armsT = window.setTimeout(() => poseClass(el, c, false), ms);
   };
   // The feelings (rig.ts): drawn poses reached pose to pose on springs; calm, one beat (owner 2026-11-15, 2026-12-01).
-  // Only the user's own character has a personality (in any pose, holding anything); everyone else's acts Calm.
+  // The user's own character acts its personality; another player's acts the one the boards give (Devoted pieces and
+  // personalities, owner 2026-12-13: friends see it), else Calm.
   const mine = isMyCode(code);
   const rig = (g: Gesture) => {
-    const ok = gesture(el, mine ? acted(g, persona()) : g, { fig: f, persona: mine ? persona() : 'calm', ride: riding, face: (xp, ms) => face(xp as Xp | null, ms) }) > 0;
+    const per = mine ? persona() : personaOf(code);
+    const ok = gesture(el, acted(g, per), { fig: f, persona: per, ride: riding, face: (xp, ms) => face(xp as Xp | null, ms) }) > 0;
     // Its animal answers in its own way (a hop, a flap, a toss of the head, eyes closed in a du'a).
     if (ok) animalsReact(el, g, g === 'cheer' || g === 'excited' ? 1.3 : 1);
     return ok;
@@ -632,7 +634,7 @@ function bendyActor(cls: string, code: string, f: Fig): Actor {
   el.append(lay);
   rest(el);
   const mine = isMyCode(code);
-  const per = mine ? persona() : 'calm';
+  const per = mine ? persona() : personaOf(code);
   const id = nextId();
   const x: BLive = { el, id, added: false, was: false, io: false, on: false };
   let pending: Msg[] = [];

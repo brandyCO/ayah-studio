@@ -9,7 +9,7 @@ import type { Gesture } from '../ui/feelings';
 import { BendyStage, FEELS, type BendyInfo, type Cmd } from '../ui/bendyStage';
 import type { Want } from '../ui/bendy';
 import { myFigureCode, sparkle, type Actor } from '../ui/actor';
-import { keepHabit, persona, restFace, type Persona } from '../data/persona';
+import { keepHabit, persona, personaOf, restFace, type Persona } from '../data/persona';
 import { reduced } from '../ui/juice';
 import { h } from '../ui/dom';
 import type { Pose } from '../ui/folkDraw';
@@ -124,7 +124,7 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
   const el = h('span', { class: `fg-actor fg-native ${cls}`, 'aria-hidden': 'true' }, ph);
   // Yours in any pose, holding anything (the path's day look, the room's seat): its personality is yours too.
   const mine = isMyCode(code);
-  const who: Persona = mine ? persona() : 'calm';
+  const who: Persona = mine ? persona() : personaOf(code);
   // At rest the user's own character wears its personality's face (the rest pieces are drawn with it).
   const rest = mine ? restFace() : '';
   const bold = BOLD.test(cls);

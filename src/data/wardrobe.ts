@@ -60,6 +60,8 @@ export function earnedPieces(now = new Date()): string[] {
  *  (`pieceYears`, synced), shown as its stamp: "Ramadan 1448". */
 export function grantPiece(id: string): boolean {
   const added = shopAdd(`fg:${id}`, 0);
+  // A Devoted look is kept on the account too, so the boards let it be worn and it follows to another phone.
+  if (WARDROBE[id]?.how === 'devoted') void import('../together/ranks').then((m) => m.claimDevotedSet(devotedMonth(id))).catch(() => {});
   const p = WARDROBE[id];
   if (p && !STREAK[p.how] && !badgeOf(p.how) && p.how !== 'week') {
     try {

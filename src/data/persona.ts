@@ -34,6 +34,8 @@ export function persona(): Persona {
 
 export function setPersona(p: Persona) {
   try { localStorage.setItem(KEY, p); } catch { /* private mode: this session only */ }
+  // Friends see it on the boards (sent once playing).
+  void import('../together/ranks').then((m) => m.sendPersona()).catch(() => {});
 }
 
 /** Whether a personality was picked in the builder (someone who never picked keeps the plain character). */
@@ -57,3 +59,22 @@ export function keepHabit(play: () => void, can: () => boolean, alive: () => boo
   if (chosen()) next(5000 + Math.random() * 4000);
   return () => { off = true; window.clearTimeout(t); };
 }
+
+// Other players' personalities, as the boards give them (rank_face `persona`; a Devoted one already Calm there once
+// that player's Devoted has ended): their characters act it wherever they show.
+const OTHERS = new Map<string, Persona>();
+/** Notes the personality of every player face in a board answer (rows with a figure and a persona, one level deep). */
+export function notePersonas(data: unknown) {
+  const see = (o: unknown) => {
+    if (!o || typeof o !== 'object') return;
+    const r = o as { figure?: unknown; persona?: unknown };
+    if (typeof r.figure === 'string' && typeof r.persona === 'string' && PERSONAS.includes(r.persona as Persona)) {
+      if (OTHERS.size > 400) OTHERS.clear();
+      OTHERS.set(r.figure, r.persona as Persona);
+    }
+  };
+  if (Array.isArray(data)) data.forEach(see);
+  else if (data && typeof data === 'object') { see(data); for (const v of Object.values(data)) if (Array.isArray(v)) v.forEach(see); else see(v); }
+}
+/** The personality another player's character acts (Calm until a board has told us). */
+export const personaOf = (code: string | null | undefined): Persona => (code && OTHERS.get(code)) || 'calm';
