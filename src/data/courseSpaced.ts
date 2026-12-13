@@ -1,10 +1,14 @@
-// Spaced comebacks for course items (owner 2026-12-05): an item met in a lesson comes back in Practice 1, 3 and 7 days
+// Spaced comebacks for course items (owner 2026-12-05): an item met in a lesson comes back in Practice 1, 3, 7, 16 and 30 days
 // later (each right answer there moves it on). Plus the day's "Try it today" quest (a lesson of a hadith met today,
 // in the source's own words) and the "When will you use this?" reminder. This device's localStorage, synced by kv.ts.
 import { isNative } from '../native';
+import { itemRecall } from './courseModel';
 
 const SEEN = 'courseSeen', QUEST = 'courseQuest';
-const GAPS = [1, 3, 7];
+const GAPS = [1, 3, 7, 16, 30];
+// Personal (Marwan 13 Dec): an item also comes back as soon as this learner's memory of it falls under half (the model's
+// half-lives), however far along its fixed gaps it is.
+const fading = (c: string, u: string, i: number) => { const r = itemRecall(c, u, i); return r !== null && r < 0.5; };
 export const dayNo = (t = Date.now()) => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 864e5);
 type Seen = Record<string, [number, number]>; // "c|u|i" → [day met, comebacks done]
 const read = <T,>(k: string, d: T): T => { try { return (JSON.parse(localStorage.getItem(k) || 'null') as T) ?? d; } catch { return d; } };
@@ -24,7 +28,7 @@ export function dueOf(c: string, u: string): number[] {
   const s = read<Seen>(SEEN, {}), now = dayNo(), out: number[] = [];
   for (const [k, [d, n]] of Object.entries(s)) {
     const [cc, uu, i] = k.split('|');
-    if (cc === c && uu === u && n < GAPS.length && now - d >= GAPS[n]) out.push(Number(i));
+    if (cc === c && uu === u && ((n < GAPS.length && now - d >= GAPS[n]) || fading(c, u, Number(i)))) out.push(Number(i));
   }
   return out;
 }
@@ -32,15 +36,15 @@ export function dueOf(c: string, u: string): number[] {
 export function dueUnits(c: string): { u: string; n: number }[] {
   const s = read<Seen>(SEEN, {}), now = dayNo(), by = new Map<string, number>();
   for (const [k, [d, n]] of Object.entries(s)) {
-    const [cc, uu] = k.split('|');
-    if (cc === c && n < GAPS.length && now - d >= GAPS[n]) by.set(uu, (by.get(uu) ?? 0) + 1);
+    const [cc, uu, i] = k.split('|');
+    if (cc === c && ((n < GAPS.length && now - d >= GAPS[n]) || fading(c, uu, Number(i)))) by.set(uu, (by.get(uu) ?? 0) + 1);
   }
   return [...by].map(([u, n]) => ({ u, n })).sort((a, b) => b.n - a.n);
 }
 /** Answered right when due: on to the next comeback. */
 export function cameBack(c: string, u: string, i: number) {
   const s = read<Seen>(SEEN, {}), k = `${c}|${u}|${i}`, e = s[k];
-  if (!e || e[1] >= GAPS.length || dayNo() - e[0] < GAPS[e[1]]) return;
+  if (!e || e[1] >= GAPS.length || dayNo() - e[0] < GAPS[e[1]]) return; // (a fading item is renewed by the model's half-life)
   e[1]++; write(SEEN, s);
 }
 

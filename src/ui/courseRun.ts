@@ -311,8 +311,14 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   const whole = coin === 6 && r === ROUNDS - 1 ? it.items.map((x, i) => wholeCard(x, i)) : []; // the unit closes on the whole text
   // the model picks, among what the recipe allowed, the cards nearest this learner's ~80 % (reads and teaching stay)
   const all = spread(hard(out)), reads = all.filter((x) => x.k === 'read' || x.inl), qs = all.filter((x) => !(x.k === 'read' || x.inl));
-  const picked = new Set(tune(c, qs, (x) => modelId(c, u, step, x), Math.max(0, 7 - whole.length - reads.length)));
-  return [...all.filter((x) => x.k === 'read' || x.inl || picked.has(x)).slice(0, 7 - whole.length), ...whole]; // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
+  const picked = tune(c, qs, (x) => modelId(c, u, step, x), Math.max(0, 7 - whole.length - reads.length));
+  // no format twice in a row inside the shape (a middle card swaps with the next middle card of another kind)
+  for (let i = 1; i < picked.length; i++) if (picked[i].k === picked[i - 1].k && picked[i].k !== 'choice') {
+    const j = picked.findIndex((y, k) => k > i && y.k !== picked[i - 1].k);
+    if (j > 0) [picked[i], picked[j]] = [picked[j], picked[i]];
+  }
+  // teaching first (each with its questions kept after it), then the shaped questions in their order
+  return [...all.filter((x) => x.k === 'read' || x.inl), ...picked].slice(0, 7 - whole.length).concat(whole); // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
 }
 
 /** The model's id of a card in a lesson (round: the step's, the Boss / hard ones 3). */

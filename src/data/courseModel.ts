@@ -11,9 +11,9 @@
 // Everything lives in localStorage `courseModel` (synced with the account like other progress) and `courseAnsQ`.
 import { SUPABASE_KEY, SUPABASE_URL } from '../cloud/config';
 
-interface State { s: Record<string, number>; d: Record<string, number>; h: Record<string, [number, number]> }
+interface State { s: Record<string, number>; d: Record<string, number>; h: Record<string, [number, number]>; /** answers per course (calibration) */ n?: Record<string, number> }
 const KEY = 'courseModel', Q = 'courseAnsQ', POOL = 'courseDiff';
-const TARGET = 0.8, K = 0.25;
+const TARGET = 0.8, K = 0.25, K_NEW = 0.6, CALIBRATE = 20;
 let st: State | null = null;
 
 function load(): State {
@@ -52,17 +52,27 @@ function pool(): Record<string, number> {
   return pooled;
 }
 const diffOf = (id: string) => load().d[id] ?? pool()[id] ?? prior(id);
-const skill = (c: string) => load().s[c] ?? 0.9; // a new learner gets most first-round cards right
+const fmtOf = (id: string) => id.split('/')[3] ?? '';
+// one skill per course and one per format in it (good at choosing, weaker at spelling); a format not met yet = the course's
+const skill = (c: string, id?: string) => { const s = load().s; return (id ? s[`${c}:${fmtOf(id)}`] : undefined) ?? s[c] ?? 0.9; };
 
 /** The chance this learner answers the card right, 0–1. */
-export function chance(c: string, id: string): number { return 1 / (1 + Math.exp(-(skill(c) - diffOf(id)))); }
+export function chance(c: string, id: string): number { return 1 / (1 + Math.exp(-(skill(c, id) - diffOf(id)))); }
 
-/** Among the cards a recipe allows, the `n` nearest the target chance (their order kept). */
+/** Among the cards a recipe allows, `n` shaped like the spec's lesson (Marwan 13 Dec): an easy start (~90 %), a harder
+ *  middle (~70 %), a confident end (~90 %); each slot takes the remaining card nearest its target. */
 export function tune<T>(c: string, cards: T[], idOf: (x: T) => string | null, n: number): T[] {
-  if (cards.length <= n) return cards;
-  const scored = cards.map((x, i) => { const id = idOf(x); return { x, i, d: id ? Math.abs(chance(c, id) - TARGET) : 0 }; });
-  const keep = new Set(scored.slice().sort((a, b) => a.d - b.d || a.i - b.i).slice(0, n).map((y) => y.i));
-  return scored.filter((y) => keep.has(y.i)).map((y) => y.x);
+  const m = Math.min(n, cards.length);
+  if (m <= 0) return [];
+  const left = cards.map((x) => { const id = idOf(x); return { x, p: id ? chance(c, id) : TARGET }; });
+  const target = (j: number) => (m <= 2 ? TARGET : j === 0 || j === m - 1 ? 0.9 : 0.7);
+  const out: T[] = [];
+  for (let j = 0; j < m; j++) {
+    let best = 0;
+    left.forEach((y, k) => { if (Math.abs(y.p - target(j)) < Math.abs(left[best].p - target(j))) best = k; });
+    out.push(left.splice(best, 1)[0].x);
+  }
+  return out;
 }
 
 /** Recall now of an item / line (1 = just learned, 0 = gone); 0 for one never seen. */
@@ -73,15 +83,29 @@ export function recall(key: string): number {
   return Math.pow(2, -days / h[0]);
 }
 
+/** The weakest recall among an item's lines ("c:u:i"), or null when never asked yet. */
+export function itemRecall(c: string, u: string, i: number): number | null {
+  const pre = `${c}:${u}:${i}:`; let low: number | null = null;
+  for (const k of Object.keys(load().h)) if (k.startsWith(pre)) { const r = recall(k); low = low === null ? r : Math.min(low, r); }
+  return low;
+}
+
 /** One answer: the learner's skill, the card's difficulty, the item's half-life, and the pool's queue. */
 export function answered(c: string, id: string | null, memKey: string | null, ok: boolean, ms: number) {
   const s = load();
   if (id) {
-    const p = chance(c, id), y = ok ? 1 : 0;
-    s.s[c] = Math.max(-3, Math.min(5, skill(c) + K * (y - p)));
+    const p = chance(c, id);
+    // speed counts: a quick right answer is sure knowledge, a very slow one half sure
+    const y = !ok ? 0 : ms < 4000 ? 1 : ms > 20000 ? 0.85 : 0.95;
+    // the first answers of a course move the model fast (it learns this learner, not the average)
+    s.n ??= {}; const seen = s.n[c] ?? 0; s.n[c] = seen + 1;
+    const k = seen < CALIBRATE ? K_NEW : K, f = `${c}:${fmtOf(id)}`;
+    const clamp = (v: number) => Math.round(Math.max(-3, Math.min(5, v)) * 100) / 100;
+    s.s[c] = clamp((s.s[c] ?? 0.9) + k * 0.5 * (y - p));
+    s.s[f] = clamp(skill(c, id) + k * (y - p));
     const d = diffOf(id) - K * 0.5 * (y - p);
     delete s.d[id]; s.d[id] = Math.round(d * 100) / 100; // newest last (trim drops the oldest)
-    queue({ k: id, r: y, ms: Math.round(Math.min(ms, 120000)) });
+    queue({ k: id, r: ok ? 1 : 0, ms: Math.round(Math.min(ms, 120000)), p: Math.round(p * 100) / 100 });
   }
   if (memKey) {
     const old = s.h[memKey]?.[0] ?? 1;
@@ -92,7 +116,7 @@ export function answered(c: string, id: string | null, memKey: string | null, ok
 }
 
 // ---------- the pool ----------
-type Row = { k: string; r: number; ms: number };
+type Row = { k: string; r: number; ms: number; p?: number };
 function queue(r: Row) {
   let q: Row[] = [];
   try { q = JSON.parse(localStorage.getItem(Q) || '[]') as Row[]; } catch { q = []; }

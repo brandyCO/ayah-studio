@@ -10,6 +10,8 @@ create table if not exists public.course_answer_stats (
   n int not null default 0,
   r int not null default 0,
   ms bigint not null default 0,
+  -- the model's predicted chances added up (sp / n against r / n: is the model honest? Marwan 13 Dec)
+  sp real not null default 0,
   primary key (day, k)
 );
 alter table public.course_answer_stats enable row level security;
@@ -42,10 +44,11 @@ begin
   for x in select * from jsonb_array_elements(rows) loop
     if jsonb_typeof(x) <> 'object' or jsonb_typeof(x->'k') <> 'string'
        or (x->>'k') !~ '^[a-z0-9-]{1,24}/[a-z0-9-]{1,24}/[0-9]{1,4}/[a-z]{1,12}/[0-9]$' then continue; end if;
-    insert into public.course_answer_stats as s (day, k, n, r, ms)
+    insert into public.course_answer_stats as s (day, k, n, r, ms, sp)
       values (current_date, x->>'k', 1, case when (x->>'r') = '1' then 1 else 0 end,
-              least(greatest(coalesce((x->>'ms')::bigint, 0), 0), 120000))
-      on conflict (day, k) do update set n = s.n + 1, r = s.r + excluded.r, ms = s.ms + excluded.ms;
+              least(greatest(coalesce((x->>'ms')::bigint, 0), 0), 120000),
+              least(greatest(coalesce((x->>'p')::real, 0), 0), 1))
+      on conflict (day, k) do update set n = s.n + 1, r = s.r + excluded.r, ms = s.ms + excluded.ms, sp = s.sp + excluded.sp;
   end loop;
 end $$;
 revoke all on function public.course_answer_add(jsonb) from public;
@@ -68,6 +71,15 @@ begin
   return done;
 end $$;
 revoke all on function public.course_card_tune() from public, anon, authenticated;
+
+-- For the owner (SQL editor): how honest the model is per course and format, last 30 days: predicted vs real % right.
+create or replace view public.course_model_check with (security_invoker = true) as
+  select split_part(k, '/', 1) as course, split_part(k, '/', 4) as format, sum(n) as answers,
+         round((100.0 * sum(sp) / nullif(sum(n), 0))::numeric, 1) as predicted_pct,
+         round((100.0 * sum(r) / nullif(sum(n), 0))::numeric, 1) as real_pct
+    from public.course_answer_stats where day > current_date - 30
+    group by 1, 2 order by 1, 2;
+revoke all on public.course_model_check from anon, authenticated;
 
 -- What a phone reads, once a day per course: {"arbain/h1/0/fade/2": 0.4, …}
 create or replace function public.course_card_difficulties(course text) returns jsonb
