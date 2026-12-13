@@ -84,7 +84,7 @@ export function tune<T>(c: string, cards: T[], idOf: (x: T) => string | null, n:
 
 // ---------- which formats (Marwan 13 Dec: "select properly, not randomly", all five rules) ----------
 /** Recognising formats (choose, match, arrange what is given) against recalling ones (build it from memory). */
-const RECOG = new Set(['choice', 'match', 'pieces', 'order']), RECALL = new Set(['letters', 'fade', 'spell', 'type', 'trace']);
+const RECOG = new Set(['choice', 'match', 'pieces', 'order', 'chat']), RECALL = new Set(['letters', 'fade', 'spell', 'type', 'trace']);
 /** Formats every learner meets on the first screens (no tip needed). */
 const BASE = new Set(['read', 'choice']);
 const day = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };

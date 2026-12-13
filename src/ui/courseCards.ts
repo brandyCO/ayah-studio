@@ -7,6 +7,7 @@ import type { Hadith } from '../data/courses';
 import { ct } from '../i18n/course';
 import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
+import { chatOf } from '../data/hadithChat';
 
 /** pic: a picture answer (a whole <svg>), shown as a tile; `label` is then only read out (screen readers, the answer line) */
 export interface Opt { label: string; ar?: boolean; pic?: string; /** for a wrong pick: what it really is, from the same sourced data (a word = its meaning) */ note?: string }
@@ -27,7 +28,10 @@ export type V =
   | { t: 'fold'; title: string; kids: V[]; ar?: V[] }  // `ar`: the same in Arabic, behind two tiny AR / EN switches          // a section opened by a tap (Guidebook's hadiths)
   | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
   | { t: 'words'; items: [string, string, string][] } // Guidebook word cards: Arabic, meaning, small line
-  | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean }; // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
+  | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean } // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
+  /** a hadith as the chat its own words make (Marwan 12 Dec): 0 the Prophet ﷺ, 1 the one he spoke with, 2 a speaker the
+   *  source does not name (middle), 3 the narration between; an empty bubble is the one to find */
+  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean };
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
   /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
@@ -174,6 +178,17 @@ export function vDom(vs: V[]): HTMLElement {
       case 'play': return h('span', { class: 'cc-plays' }, h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶')),
         h('button', { class: 'cc-play slow', type: 'button', 'aria-label': ct('c.playSlow'), onclick: () => playSlow(v.play) }, h('span', { 'aria-hidden': 'true' }, '🐢')));
       case 'chat': return h('div', { class: 'cc-chat' }, ...v.lines.map(([who, t]) => h('p', { class: `cc-bub${who ? ' me' : ''}${t ? '' : ' gap'}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…')));
+      case 'hchat': {
+        const out: Node[] = v.head ? [h('p', { class: 'cc-hc-head' }, v.head)] : [];
+        let last = -1;
+        for (const [w, t] of v.rows) {
+          if (w === 3) { out.push(h('p', { class: 'cc-hc-nar' }, t)); last = -1; continue; }
+          if (w !== last && w < 2) out.push(h('p', { class: `cc-hc-who s${w}` }, ct(w === 0 ? 'c.prophet' : 'c.asker')));
+          last = w;
+          out.push(h('p', { class: `cc-hc-bub s${w}${t ? '' : ' gap'}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…'));
+        }
+        return h('div', { class: 'cc-hchat' }, ...out);
+      }
       case 'h3': return h('h3', { class: 'gb-h' }, v.s);
       case 'fold': {
         const body = h('div', { class: 'gb-fold-b' }, ...v.kids.map(one));
@@ -694,7 +709,8 @@ export type MemoryKind = 'fade' | 'letters' | 'spell' | 'pieces';
  *  all of them). Every answer is the hadith's own words in order; nothing is reworded or cut out of the text shown. */
 /** The whole hadith once more, word for word (the unit's last lesson and its Boss end on it complete). */
 export function wholeCard(x: Hadith, i: number): Card {
-  return { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.hadith') }, box('cc-quote', ar(x.a, 'block'), { t: 'tr', s: x.t })] };
+  const cv = convo(x); // a conversation closes as its chat once more, under the Arabic
+  return { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.hadith') }, box('cc-quote', ar(x.a, 'block'), cv ? null : { t: 'tr', s: x.t }), cv ? { t: 'hchat', head: cv.head, rows: cv.rows, ar: cv.ar } : null].filter(Boolean) as V[] };
 }
 
 /** Legendary (Marwan 13 Dec: "I hold the whole hadith"): every line of the hadith in order, never a part of it, with no
@@ -745,6 +761,28 @@ function memoryCard0(x: Hadith, i: number, kind: MemoryKind, li: number, level: 
   return { k: 'order', key, item: i, prompt: ct('c.qSpell'), body: ctx(box('cc-quote', ar(shown, 'block'))), pieces: [...c.b], ar: true, why: line.join(' ') };
 }
 
+/** The long English honorific shown as ﷺ (display only; the stored text is unchanged). */
+const honor = (s: string) => s.replace(/\s*\((?:may\s+)?(?:allah'?s?\s+)?(?:peace and blessings|blessings and peace)[^)]*\)/gi, ' ﷺ');
+type Rows = [0 | 1 | 2 | 3, string][];
+/** A hadith that is a conversation (two or more things said, Marwan 13 Dec: chat only where the text has speakers):
+ *  its chat rows, each bubble a piece of the source's own words, in order; else null. */
+export function convo(x: Hadith): { head: string; rows: Rows; ar: boolean } | null {
+  if (x.d || !x.t || x.f) return null;
+  const c = chatOf(x.t, x.n);
+  if (c.parts.filter((p) => p.k === 'say').length < 2) return null;
+  const rows: Rows = [];
+  for (const p of c.parts) {
+    if (p.k === 'nar') { rows.push([3, honor(p.s)]); continue; }
+    if (p.lead) rows.push([3, honor(p.lead)]);
+    for (const b of p.s) rows.push([p.side === null ? 2 : p.side, honor(b)]);
+  }
+  return { head: honor(c.head), rows, ar: /[\u0600-\u06ff]/.test(x.t) };
+}
+/** The hadith met as its chat (lesson 1 of its unit, and again as the unit closes). */
+export function meetChat(x: Hadith, i: number): Card | null {
+  const c = convo(x);
+  return c ? { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, { t: 'hchat', head: c.head, rows: c.rows, ar: c.ar }, small(ct('c.source', { s: x.s }))] } : null;
+}
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
   if (items[i].d) return dhikrCards(items, i, round, rnd);
   const x = items[i];
@@ -758,7 +796,8 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   const ex = x.e ? sentences(x.e).filter((q) => q.split(/\s+/).length >= 5).slice(0, 8) : [];
   // Round 0 meets the hadith; later rounds ask about it, harder each time.
   if (round === 0) {
-    const st = storyCards(x, i, others, rnd);
+    const st = storyCards(x, i, others, rnd), cc = meetChat(x, i);
+    if (cc) out.push(cc); // a conversation is met as its chat first, then its Arabic
     if (st.length) out.push(...st);
     else out.push({ k: 'read', key, item: i, view: hadithTeach(x, 1) });
     const m = hadithMeaning(x);
@@ -860,9 +899,31 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, g = pool.length ? gapOf(ss[k], pool, rnd) : null;
       return g ? { k: 'type', key, item: i, prompt: ct('c.qTypeGap'), body: [box('cc-quote', { t: 'tr', s: g.body })], answers: [g.c.opts[g.c.right]], ar: false } : null;
     },
+    () => { // 21: the chat with one message missing: which comes here (the others: other messages of it)
+      const cv = convo(x); if (!cv) return null;
+      const bs = cv.rows.map((r, k) => (r[0] < 3 && r[1].split(' ').length >= 3 ? k : -1)).filter((k) => k >= 0);
+      if (bs.length < 3) return null;
+      const at = bs[1 + Math.floor(rnd() * (bs.length - 1))], c = choice(cv.rows[at][1], bs.filter((k) => k !== at).map((k) => cv.rows[k][1]), rnd);
+      return c ? { k: 'choice', key, item: i, fmt: 'chat', prompt: ct('c.qBubble'), body: [{ t: 'hchat', rows: cv.rows.slice(Math.max(0, at - 3), at + 1).map((r, k, a) => (k === a.length - 1 ? [r[0], ''] : r)), ar: cv.ar }], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+    },
+    () => { // 22: put three messages of the chat back in order
+      const cv = convo(x); if (!cv) return null;
+      const bs = cv.rows.filter((r) => r[0] < 3).map((r) => r[1]);
+      if (bs.length < 3 || new Set(bs).size !== bs.length) return null;
+      const st = Math.floor(rnd() * (bs.length - 2));
+      return { k: 'order', key, item: i, fmt: 'chat', prompt: ct('c.qBubbles'), pieces: bs.slice(st, st + 3), ar: cv.ar };
+    },
+    () => { // 23: who said this (only when the source names both speakers: never guessed)
+      const cv = convo(x); if (!cv) return null;
+      const bs = cv.rows.filter((r) => r[0] < 2);
+      if (!bs.some((r) => r[0] === 0) || !bs.some((r) => r[0] === 1)) return null;
+      const b = bs[Math.floor(rnd() * bs.length)];
+      return { k: 'choice', key, item: i, fmt: 'chat', prompt: ct('c.qWhoSaid'), body: [box('cc-quote', { t: 'tr', s: b[1] })], opts: [{ label: ct('c.prophet') }, { label: ct('c.asker') }], right: b[0] };
+    },
   ];
   // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
-  const order = round <= 1 ? [17, 0, 16, 19, 1, 11, 18, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 17, 16, 18, 20, 5, 9, 19, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 20, 16, 17, 18, 13, 19, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
+  // a conversation's chat questions take one place each round (21 missing message, 22 order, 23 who said it)
+  const order = round <= 1 ? [17, 21, 0, 16, 19, 1, 11, 18, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 22, 17, 16, 18, 20, 5, 9, 19, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 23, 21, 20, 16, 17, 18, 13, 19, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.filter((y) => y.k !== 'read' && !y.inl).length >= 4) break; }

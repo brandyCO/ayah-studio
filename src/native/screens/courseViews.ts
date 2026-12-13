@@ -96,6 +96,21 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
           bd: [2, gapB ? BLUE : who ? alpha8(BLUE, 0.5) : th.line], bg: who ? alpha8(BLUE, 0.12) : th.card },
           gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 21, th.text, { lh: 38 }) : tx(t, 16, th.text)));
       }));
+      case 'hchat': { // a hadith as its own conversation (course.css .cc-hchat): the Prophet ﷺ on the far side in gold
+        const GOLD = '#ffe6b422', GOLD_T = '#ffb8860b', kids: N[] = [];
+        if (v.head) kids.push(row({ jc: 'c' }, colN({ p: [4, 12, 4, 12], r: 99, bg: alpha8(th.text, 0.07), fit: true }, tx(v.head, 13, th.muted, { ta: 'c' }))));
+        let last = -1;
+        v.rows.forEach(([w, t], li) => {
+          if (w === 3) { kids.push(row({ jc: 'c', p: [2, 16, 2, 16], k: `n${li}` }, tx(t, 13, th.muted, { ta: 'c' }))); last = -1; return; }
+          const end = v.ar ? w === 1 : w === 0, mid = w === 2, gapB = !t;
+          if (w !== last && w < 2) kids.push(row({ jc: end ? 'e' : 's', p: [6, 6, 0, 6] }, tx(ct(w === 0 ? 'c.prophet' : 'c.asker'), 12, w === 0 ? GOLD_T : th.muted, { wt: 800 })));
+          last = w;
+          kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: mid ? [0, 28, 0, 28] : end ? [0, 0, 0, 48] : [0, 48, 0, 0], k: `b${li}` }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
+            bd: [2, gapB ? BLUE : w === 0 ? alpha8(GOLD, 0.55) : th.line], bg: w === 0 ? alpha8(GOLD, 0.13) : th.card },
+            gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 19, th.text, { lh: 34 }) : tx(t, 16, th.text))));
+        });
+        return colN({ gap: 6, p: [4, 0, 4, 0] }, ...kids);
+      }
       case 'h3': return colN({ p: [20, 0, 8, 0] }, cx(v.s.toUpperCase(), 'h3:gb-h', GB, th.muted));
       case 'list': return colN({ gap: 8, p: [6, 0, 6, 0] }, ...v.items.map((w) => row({ al: 's', gap: 0 }, colN({ w: 20, al: 'c' }, tx('•', 16, th.text)), tx(w, 16, th.text, { grow: 1 }))));
       case 'words': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
