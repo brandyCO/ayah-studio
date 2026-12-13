@@ -3156,6 +3156,12 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       `20261213200000_rank_course_places.sql` (`rank_players.courses`, `rank_set_courses`, `rank_friend_courses`: friends
       only, never private or blocked; pgTAP `rank_course_places.test.sql`), client `sendCoursePlace` / `courseFriends` in
       `src/together/ranks.ts`. Bench mock (`bench/nui-mock.ts`) now puts `dx` into laid rects like both phones
+      **Path chests after the lesson** (Marwan 2026-12-13, the rewards in one order: stats, streak, goal bars, goal chest,
+      back to the path): a path chest a lesson made ready never opens inside that flow. The flow ends with the window event
+      `course-path-return` (`{ c, chests: unit ids }`; `ch-{unit}` / `cch:{c}:{unit}` read too) → `pathReturn()` in
+      courseModel.ts keeps them (sessionStorage `cpChestsDue`), and the path (native and web) takes them when it is on
+      screen (`takeDueChests()`) and opens them one after another after its live moment, from the chest's place, with
+      the chest moment (chestScene.ts on the phone); one left behind stays ready to tap
 
 ## Repository layout (target)
 

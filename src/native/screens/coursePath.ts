@@ -10,7 +10,7 @@ import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
 import { MOCK, Taps, alpha, drawn, drawnLater, holdLeave, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
 import { lessonFromPath } from '../courseUi';
 import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
-import { whenQuiet } from '../../quiet';
+import { afterMoment, whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
 import { nt } from '../../i18n/notifs';
 import { flame, flameTier } from '../../ui/flame';
@@ -22,7 +22,7 @@ import { wallet } from '../../data/garden';
 import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
-import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, type Act, type Item, type PathModel, type Step } from '../../ui/courseModel';
+import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, takeDueChests, type Act, type ChestStep, type Item, type PathModel, type Step } from '../../ui/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
 import { dayRing } from './dayRing';
@@ -97,6 +97,9 @@ export function mount(root: HTMLElement): () => void {
   // The live moment after a lesson (path idea 8): a step passed since the path was last seen, the pictures it reached,
   // played once; the user's character waves at today's step each time the path opens.
   let live: Live | null = null, waveDue = true;
+  // Path chests the lesson made ready: opened here once its reward flow is over (courseModel.ts pathReturn), after the
+  // live moment, one after another; a chest left behind (the learner went on) stays on the path to tap.
+  let chests: ChestStep[] = [], chestsBusy = false, laid: Record<string, [number, number, number, number]> | null = null;
   // Friends on the path (path idea 9): who reached which unit, asked once each time the path opens; this player's own
   // place sent when it moves.
   let friends: CourseFriend[] = [], friendsDue = true, placeSent = -1;
@@ -115,6 +118,7 @@ export function mount(root: HTMLElement): () => void {
     const m = pathModel(c, map, earlier);
     if (/^#\/learn\/?$/.test(location.hash)) {
       const f = seenDiff(c, m); if (f) live = f;
+      if (!document.hidden) chests.push(...takeDueChests(c, m).filter((x) => !chests.some((y) => y.u.id === x.u.id)));
       const at = m.items.find((x) => x.k === 'unit' && x.steps.some((y) => y.k !== 'chest' && y.lead));
       if (at?.k === 'unit' && at.flat !== placeSent && account()) { placeSent = at.flat; const fl = at.flat; whenQuiet(() => { void import('../../together/ranks').then((r) => r.sendCoursePlace(c, fl)).catch(() => {}); }, 1500, 8000); }
       if (friendsDue) { friendsDue = false; loadFriends(); }
@@ -227,6 +231,28 @@ export function mount(root: HTMLElement): () => void {
   cpSoon = () => { if (!soonT && !dead) soonT = window.setTimeout(() => { soonT = 0; if (!dead) scr.paint(); }, 400); };
   void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
   root.addEventListener('screen-shown', () => { waveDue = true; friendsDue = true; });
+  // the reward flow ended with the path already on screen: built again, so its chests are taken and opened
+  const onDue = (e: Event) => { if ((e as CustomEvent).detail === c && !dead && !document.hidden && /^#\/learn\/?$/.test(location.hash)) scr.paint(); };
+  addEventListener('course-chests-due', onDue);
+  const openDue = (ms: number) => {
+    if (!chests.length || chestsBusy) return;
+    const list = chests;
+    chests = []; chestsBusy = true;
+    setTimeout(() => void (async () => {
+      for (const s of list) {
+        if (dead || document.hidden || !/^#\/learn\/?$/.test(location.hash)) break;
+        await afterMoment();
+        haptic();
+        // the moment starts from the chest on the path when it is on screen (laid rects are the body's, not scrolled)
+        const r = laid?.[`chest-${s.u.id}`], top = laid?.__top ? laid.__top[1] + laid.__top[3] : 0;
+        const at = r && r[1] - sy > top && r[1] - sy + r[3] < innerHeight - 120
+          ? { getBoundingClientRect: () => new DOMRect(r[0], r[1] - sy, r[2], r[3]) } as unknown as HTMLElement : null;
+        await openPathChest(c, s.u, s.title, at).catch(() => {});
+      }
+      chestsBusy = false;
+      if (!dead) scr.paint();
+    })(), ms);
+  };
   function loadFriends() {
     const bench = MOCK() ? (globalThis as { __cpFriends?: CourseFriend[] }).__cpFriends : undefined;
     if (bench) { friends = bench; return; }
@@ -240,16 +266,18 @@ export function mount(root: HTMLElement): () => void {
   }
   scr.onLaid((l) => {
     if (dead || document.hidden || !/^#\/learn\/?$/.test(location.hash)) return;
+    laid = l;
     const lv = live, me = () => scr.actor('buddy');
     if (lv && !lv.played) {
       lv.played = true; waveDue = false;
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      void runLight(l, sy, () => { me()?.cheer(1400); haptic(); });
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { openDue(400); return; }
+      void runLight(l, sy, () => { me()?.cheer(1400); haptic(); }).finally(() => openDue(700));
       return;
     }
     if (waveDue) { waveDue = false; setTimeout(() => { if (!dead) me()?.wave(1600); }, 500); }
+    openDue(600);
   });
-  return () => { dead = true; off?.remove(); scr.gone(); };
+  return () => { dead = true; off?.remove(); removeEventListener('course-chests-due', onDue); scr.gone(); };
 }
 
 /** The places (CSS px from the body's top) of the boxes whose id starts with `pre`, in order, by our own layout. */
@@ -406,7 +434,7 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       return e;
     }, cz + 8, cz + 8);
     const ready = s.state === 'ready';
-    node = colN({ al: 'c', anim: ready ? 'pulse' : undefined, tap: tp.on(() => {
+    node = colN({ al: 'c', anim: ready ? 'pulse' : undefined, id: ready ? `chest-${s.u.id}` : undefined, tap: tp.on(() => {
       if (!ready) { if (s.state === 'locked') toast(ct('c.locked')); return; }
       haptic(); void openPathChest(currentCourse(), s.u, s.title, null);
     }), label: s.label }, img(key, cz + 8));

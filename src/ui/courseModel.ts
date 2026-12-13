@@ -3,7 +3,7 @@
 // here too, so both call the same logic.
 import { isPerfect } from '../data/courseOpts';
 import { dueOf, dueUnits } from '../data/courseSpaced';
-import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
+import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, currentCourse, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
 import { unitTitle } from './courseRun';
@@ -176,6 +176,47 @@ export async function openPathChest(c: CourseId, u: Unit, title: string, from: H
   const { celebrate } = await import('./celebrate');
   await celebrate({ kind: 'chest', kicker: courseName(c), title, sub: '' }, from, 10);
   claimGoal(`cch:${c}:${u.id}`, 10);
+}
+
+// ---------- path chests after a lesson ----------
+// The lesson's rewards come in one order (Marwan 2026-12-13): stats, streak, goal bars, goal chest, back to the path. A
+// path chest the lesson made ready never opens inside that flow: the flow ends with the event `course-path-return`
+// ({ c: course id, chests: unit ids; `ch-{unit}` and `cch:{c}:{unit}` are read too }), and the path opens those chests
+// once the learner is on it, after its own live moment. Kept in sessionStorage, so a path built after the event finds them.
+export type ChestStep = Extract<Step, { k: 'chest' }>;
+const DUE = 'cpChestsDue';
+function dueChests(): Record<string, string[]> {
+  try { const v = JSON.parse(sessionStorage.getItem(DUE) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}
+function keepDue(d: Record<string, string[]>) {
+  try { if (Object.keys(d).length) sessionStorage.setItem(DUE, JSON.stringify(d)); else sessionStorage.removeItem(DUE); } catch { /* private mode: they stay to tap */ }
+}
+/** The lesson's reward flow is over: these chests open on the path (`course-chests-due` tells a path on screen). */
+export function pathReturn(c: CourseId, ids: readonly unknown[]) {
+  const d = dueChests(), due = new Set(d[c] ?? []);
+  for (const x of ids) {
+    const u = String(x ?? '').replace(/^cch:[^:]+:/, '').replace(/^ch-/, '');
+    if (u && roundsDone(c, `ch-${u}`) === 0) due.add(u);
+  }
+  if (!due.size) return;
+  d[c] = [...due];
+  keepDue(d);
+  dispatchEvent(new CustomEvent('course-chests-due', { detail: c }));
+}
+addEventListener('course-path-return', (e) => {
+  const v = (e as CustomEvent).detail as { c?: CourseId; course?: CourseId; chests?: unknown[]; ids?: unknown[] } | unknown[] | null;
+  if (Array.isArray(v)) pathReturn(currentCourse(), v);
+  else if (v) pathReturn(v.c ?? v.course ?? currentCourse(), v.chests ?? v.ids ?? []);
+});
+/** The chests waiting for this path that are ready on it, taken off the list (one left behind stays to tap). */
+export function takeDueChests(c: CourseId, m: PathModel): ChestStep[] {
+  const d = dueChests(), ids = d[c];
+  if (!ids?.length) return [];
+  delete d[c];
+  keepDue(d);
+  const out: ChestStep[] = [];
+  for (const it of m.items) if (it.k === 'unit') for (const s of it.steps) if (s.k === 'chest' && s.state === 'ready' && ids.includes(s.u.id)) out.push(s);
+  return out;
 }
 
 // ---------- Topics and the course list ----------
