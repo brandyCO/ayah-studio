@@ -265,3 +265,8 @@ html.reciting .fg:not(.cheer):not(.waving):not(.sleepy):not([class*='xp-']) .fg-
 .fg-blay > .fg-bph { position: absolute; inset: 0; width: 100%; height: auto; pointer-events: none; }
 .fg-blay > :is(.fg-pl, .fg-mt) { z-index: 1; }
 .fg-blay > .fg-mt { z-index: 0; }
+/* Devoted (owner 2026-12-13): shown in full colour, the violet tag on top, a violet lock in the corner while locked. */
+.fb-tile.fb-dv { position: relative; border-color: #7c4dff80; }
+.fb-tile.fb-dv.locked .fb-art { opacity: 1; filter: none; }
+.fb-dv-tag { align-self: center; padding: 2px 8px; border-radius: 99px; background: #7c4dff; box-shadow: 0 2px 0 #5b34d6; color: #fff; font-size: 10px; font-weight: 900; line-height: 1.3; }
+.fb-dv-lock { position: absolute; inset-inline-end: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%; background: #7c4dff; box-shadow: 0 2px 0 #5b34d6; display: grid; place-items: center; font-size: 11px; }

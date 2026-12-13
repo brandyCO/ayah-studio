@@ -34,7 +34,7 @@ export function wardrobeCard(onDone: () => void): HTMLElement | null {
     });
     for (const id of ids) grantPiece(id);
     const { celebrate } = await import('./celebrate');
-    await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how), loot }, from, best);
+    await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how, ids[0]), loot }, from, best);
     card.remove();
     onDone();
   };

@@ -240,7 +240,7 @@ export function mount(root: HTMLElement): () => void {
     const guest = !account();
     const p: Profile = !guest && prof ? prof : guestProfile(row0, guest ? null : account()?.name ?? null);
     // the same main top bar as every other tab: its colour, sizes and spacing (Marwan 2026-12-07: no gold band)
-    const top = await (await import('./mainTop')).mainTopBar(tp, L);
+    const top = await (await import('./mainTop')).mainTopBar(tp, L, [], { devoted: true });
     const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
     // Doors: the wardrobe, stats & badges, the library.
     const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: '#6b0a0618', bd: [1, '#14ffffff'], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },

@@ -3,7 +3,8 @@
 // is on (Ramadan, Eid al-Fitr 1–3 Shawwal, Dhul Hijjah 1–9, Eid al-Adha 10–13; Umm al-Qura calendar), kept for good
 // once given. Weekly prize pieces come from Ranks (`grantPiece` on the prize's claim). Owned = `fg:{slot}:{value}`
 // in the shop's owned list (synced with the garden), never bought.
-import { WARDROBE, type How } from '../ui/figure';
+import { WARDROBE, devotedMonth, type How } from '../ui/figure';
+import { isDevoted } from './devoted';
 import { shopAdd, shopHas } from './garden';
 import { earnedBadges, streak } from './journey';
 import { nightsKept, QADR_NIGHTS } from './season';
@@ -49,6 +50,8 @@ export function earnedPieces(now = new Date()): string[] {
     if (ownsPiece(id)) return false;
     const b = badgeOf(p.how);
     if (b) return !!badges[b];
+    // A Devoted monthly look: in its own Hijri month, while Devoted is on (a missed month comes back a year later).
+    if (p.how === 'devoted') return isDevoted() && devotedMonth(id) === hijri(now)?.month;
     const n = STREAK[p.how];
     return n ? best >= n : p.how === season || (p.how === 'qadr' && qadr) || (p.how === 'ten' && ramadanNight(now) >= 21) || (p.how === 'jumuah' && now.getDay() === 5);
   }).map(([id]) => id);

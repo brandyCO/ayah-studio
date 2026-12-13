@@ -133,7 +133,7 @@ let warmTabs = 0;
 
 async function build(tp: Taps, L: Look): Promise<Built> {
   // —— the shared main top bar (no title; streak, Light, lanterns, News, bell) ——
-  const top = await part(tp, L, 'top', async (t) => (await import('./mainTop')).mainTopBar(t, L));
+  const top = await part(tp, L, 'top', async (t) => (await import('./mainTop')).mainTopBar(t, L, [], { devoted: true }));
 
   // A card that takes long never holds the whole screen (QA run 140: Goals' first build took ~90 s on a cold start and
   // the screen stayed as it was last time): the ones at the top get 4 s, the rest 2.5 s, then join when ready.
