@@ -427,3 +427,4 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cl-goal.met .cl-goal-bar i { background: #58cc02; }
 [dir=rtl] .cl-goal-bar i { transform-origin: right; }
 @media (prefers-reduced-motion: reduce) { .cl-goal-bar i { transition: none; } .cl-light { animation: none; } }
+.cl-card.split.told .cl-ask { max-height: none; } /* Chat it out answered: the whole chat and the hadith, no options under it */

@@ -4164,6 +4164,8 @@
   "c.endLesson": "End lesson",
   "c.perfectBonus": "Perfect lesson! +{n} Light bonus",
   "c.lightWon": "+{n} Light",
+  "c.chatOutQ": "What do you reply?",
+  "c.chatOutOk": "And here is what the hadith says",
   "c.goalsToday": "Today's goals",
   "c.openChest": "Open the chest",
   "c.chestLater": "Later · it waits on Goals",

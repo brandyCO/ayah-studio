@@ -8,6 +8,9 @@ import { ct } from '../i18n/course';
 import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
 import { chatOf } from '../data/hadithChat';
+import { chatScript } from '../data/chatItOut';
+import { keyLine } from '../data/hadithCards';
+import { lang } from '../i18n';
 
 /** pic: a picture answer (a whole <svg>), shown as a tile; `label` is then only read out (screen readers, the answer line) */
 export interface Opt { label: string; ar?: boolean; pic?: string; /** for a wrong pick: what it really is, from the same sourced data (a word = its meaning) */ note?: string }
@@ -34,7 +37,7 @@ export type V =
   | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean };
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
-  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
+  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string } }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
@@ -350,6 +353,42 @@ export function hookCard(it: { kind: string; items: unknown[]; foreign?: string[
   return null;
 }
 /** "When will you use this?" after a hadith or dhikr is met: morning / evening / before sleep sets a gentle reminder. */
+/** Chat it out (Marwan 13 Dec): a friend's texts, the learner's reply (any is fine), then the friend's reaction and the
+ *  hadith's own line with its source (`chatAnswered`). Hadith `no` (An-Nawawi's number), its `v`th chat. */
+export function chatOutCard(it: { kind: string; items: unknown[] }, i: number, no: number, v: number): Card | null {
+  if (it.kind !== 'hadith') return null;
+  const x = (it.items as Hadith[])[i], l = lang(), cs = chatScript(no, v, l);
+  if (!x || !cs) return null;
+  const ar = cs.lang === 'ar', kl = keyLine(no, x, l);
+  kl.ar = voweled(x.a, kl.ar);
+  return { k: 'choice', key: `chatout:${no}:${v}`, item: i, reflect: true, fmt: 'chatout', prompt: ct('c.chatOutQ'), right: -1,
+    body: [{ t: 'small', s: cs.s.who }, { t: 'chat', ar, lines: cs.s.open.map((s) => [0, s] as [0, string]) }],
+    opts: cs.s.picks.map((p) => ({ label: p.t })),
+    chatOut: { ar, who: cs.s.who, open: cs.s.open, re: cs.s.picks.map((p) => p.re), good: cs.s.picks.flatMap((p, k) => (p.good ? [k] : [])), line: { ar: kl.ar, tr: kl.tr, src: x.s } } };
+}
+/** A line given without its harakat (an encyclopedia title) found in the hadith's own voweled text and taken from there,
+ *  letter for letter as the source writes it; the line as given when it is not found. */
+function voweled(a: string, line: string): string {
+  const MARK = /[\u064B-\u0652\u0670\u0640]/;
+  const idx: number[] = []; let bare = '';
+  for (let i = 0; i < a.length; i++) if (!MARK.test(a[i])) { idx.push(i); bare += a[i]; }
+  const plain = [...line].filter((ch) => !MARK.test(ch)).join('');
+  const at = plain.length > 3 ? bare.indexOf(plain) : -1;
+  if (at < 0) return line;
+  let end = idx[at + plain.length - 1] + 1;
+  while (end < a.length && MARK.test(a[end])) end++;
+  return a.slice(idx[at], end);
+}
+/** After the reply: the chat goes on (the reply, the friend's reaction), then the hadith speaks for itself. */
+export function chatAnswered(card: Card, pick: number) {
+  const co = card.chatOut;
+  if (!co || card.k !== 'choice') return;
+  const said = card.opts[pick]?.label ?? '';
+  // the friend's last message stays for context, so the reaction and the hadith fit without scrolling
+  const lines: [0 | 1, string][] = [[0, co.open[co.open.length - 1]], [1, said], ...(co.re[pick] ?? []).filter((s) => s !== '…').map((s) => [0, s] as [0, string])];
+  card.body = [{ t: 'small', s: co.who }, { t: 'chat', ar: co.ar, lines },
+    { t: 'box', cls: 'cc-quote', kids: [{ t: 'ar', s: co.line.ar, size: 'mid' }, ...(co.line.tr ? [{ t: 'tr', s: co.line.tr } as V] : []), { t: 'small', s: ct('c.source', { s: co.line.src }) }] }];
+}
 export function useCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
   if (it.kind !== 'hadith') return null;
   const x = (it.items as Hadith[])[i];

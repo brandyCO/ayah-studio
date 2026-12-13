@@ -262,7 +262,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       const rows: N[] = [];
       for (let k = 0; k < card.opts.length; k += 2) rows.push(row({ gap: 10, al: 's' }, cell(k), k + 1 < card.opts.length ? cell(k + 1) : colN({ grow: 1 })));
       answer = colN({ gap: 10, k: 'ans' }, ...rows);
-    } else if (card.k === 'choice') answer = (colN({ gap: 10, k: 'ans' }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
+    } else if (card.k === 'choice' && !(card.chatOut && r.sheet)) answer = (colN({ gap: 10, k: 'ans' }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
     else if (card.k === 'type') {
       // a real text field (the phone's own keyboard; Arabic when the answer is Arabic) over this box
       fid = `ft${r.at}`;
@@ -418,7 +418,7 @@ function coachArt(cheer: boolean): Promise<string> {
 }
 
 const state = (r: LessonRun, card: Extract<Card, { k: 'choice' }>, k: number) =>
-  r.sheet ? (k === (card.use !== undefined ? r.pick : card.right) ? 'ok' : k === r.pick ? 'bad' : '') : r.pick === k ? 'on' : '';
+  r.sheet ? (card.reflect ? (k === r.pick ? 'on' : '') : k === (card.use !== undefined ? r.pick : card.right) ? 'ok' : k === r.pick ? 'bad' : '') : r.pick === k ? 'on' : '';
 
 /** A choice / a match button in its state's colours (on blue, right green, wrong red). */
 function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: boolean, n = 0): N {

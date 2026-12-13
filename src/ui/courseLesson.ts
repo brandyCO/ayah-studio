@@ -180,11 +180,11 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       // The text asked about and the answers each keep their own part of the screen and scroll on their own (Marwan 2026-12-07).
       const body = 'body' in card ? card.body : undefined;
       const split = !!body?.length;
-      if (split) { el.classList.add('split'); el.append(h('div', { class: 'cl-ask' }, vDom(body!))); }
+      if (split) { el.classList.add('split'); if ('chatOut' in card && card.chatOut && run.sheet) el.classList.add('told'); el.append(h('div', { class: 'cl-ask' }, vDom(body!))); }
       const ans = split ? h('div', { class: 'cl-ans' }) : el;
-      if (card.k === 'choice') {
-        ans.append(h('div', { class: `cl-opts${card.opts.some((o) => o.pic) ? ' pics' : ''}` }, ...card.opts.map((o, k) => optBtn(o,
-          run.sheet ? (k === (card.use !== undefined ? run.pick : card.right) ? 'ok' : k === run.pick ? 'bad' : '') : run.pick === k ? 'on' : '',
+      if (card.k === 'choice') { // (Chat it out answered: no options, the reply is in the chat now)
+        ans.append(h('div', { class: `cl-opts${card.opts.some((o) => o.pic) ? ' pics' : ''}` }, ...(card.chatOut && run.sheet ? [] : card.opts).map((o, k) => optBtn(o,
+          run.sheet ? (card.reflect ? (k === run.pick ? 'on' : '') : k === (card.use !== undefined ? run.pick : card.right) ? 'ok' : k === run.pick ? 'bad' : '') : run.pick === k ? 'on' : '',
           run.sheet ? undefined : () => run.choose(k)))));
       } else if (card.k === 'order') {
         const piece = (k: number) => h('button', { class: `cl-piece${card.ar ? ' ar' : ''}`, type: 'button', lang: card.ar ? 'ar' : undefined, onclick: () => run.tapPiece(k) }, pieceText(card, k));
