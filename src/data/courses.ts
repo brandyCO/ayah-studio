@@ -48,7 +48,7 @@ export interface CHadith {
   k?: string;
 }
 /** A hadith ready for a lesson: the reader's language (else English, marked `f`), and its Arabic. */
-export interface Hadith extends CHadith { id: number; a: string; an: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void }
+export interface Hadith extends CHadith { id: number; a: string; an: string; /** the Arabic title (a verbatim part) */ ati?: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void }
 
 const KEY = 'courseDone';
 const PICK = 'courseNow';
@@ -152,7 +152,7 @@ export async function hadithUnit(c: CourseId, u: Unit): Promise<Hadith[] | null>
     if (!a) continue;
     const mine = l === 'ar' ? a : myF?.[id];
     const base = mine ?? enF?.[id] ?? a;
-    out.push({ ...base, id, a: a.t, an: a.n, aw: a.w, f: !mine && l !== 'ar' ? true : undefined });
+    out.push({ ...base, id, a: a.t, an: a.n, aw: a.w, ati: a.ti, f: !mine && l !== 'ar' ? true : undefined });
   }
   return out;
 }

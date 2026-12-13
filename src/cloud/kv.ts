@@ -29,7 +29,7 @@ const DEVICE_PREFIX = ['sb-', 'flag:', 'kids', 'debug', 'kitSnap:'];
 /** Progress: always merged, so two devices used the same day both keep what they did. */
 const UNION = new Set([
   'pageStrength', 'learnWeak', 'learnPageTasmi', 'learnSimilar', 'learnFlawless', 'adhkarProgress', 'ramadan', 'goalTips',
-  'rkCheerSeen', 'nudgeFreeze', 'courseDone',
+  'rkCheerSeen', 'nudgeFreeze', 'courseDone', 'hadithCards',
 ]);
 /** Fields kept on the device only (a location): left out of what is sent, kept as they are here. */
 const LOCAL_FIELDS: Record<string, (o: Record<string, unknown>) => Record<string, unknown>> = {

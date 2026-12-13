@@ -871,9 +871,11 @@ export class LessonRun {
   }
   /** "I'll try" on today's card: a reminder of it this evening (on the phone) */
   tried = false;
+  /** hadith cards won by this Boss (their moment comes from the moments thread) */ wonCards: number[] = [];
   tryIt() {
     const q = this.end?.quest; if (!q || this.tried) return;
     haptic(); this.tried = true;
+    void import('../data/hadithCards').then((m) => m.shineCards(this.p.c, this.p.u));
     void remindUse(1, ct('c.quest'), q, `#/learn/c/${this.p.c}/${this.p.unitId}/practice`);
     this.emit();
   }
@@ -937,6 +939,8 @@ export class LessonRun {
     // quick learner is never made to repeat what they already hold; the teaching round (with hints) is never enough alone.
     const skip = flawless && step < UNIT_ROUNDS && step % ROUNDS >= 1 && step % ROUNDS < ROUNDS - 1;
     addRound(c, unitId, skip ? (Math.floor(step / ROUNDS) + 1) * ROUNDS : step + 1);
+    // the Boss passed: the cards of this unit's hadiths are won (data/hadithCards.ts); the album shows them as new
+    if (step >= UNIT_ROUNDS) { const { earnCards } = await import('../data/hadithCards'); this.wonCards = earnCards(c, u); }
     if (skip) toast(ct('c.skipAhead'));
     addLesson();
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
