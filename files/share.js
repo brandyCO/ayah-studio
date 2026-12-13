@@ -147,8 +147,14 @@ export default {
         });
       }
     }
-    // Not a share link after all (or a path the app itself uses): the app.
     const u = new URL(req.url);
+    // The word timing packs (data/words/, ~5,300 files) are only on ayah-studio-files: Cloudflare's free plan takes
+    // 20,000 files a version and this address also holds the link banners (.github/workflows/pages.yml). Passed on.
+    const files = u.host.replace(/^ayah-studio\./, 'ayah-studio-files.');
+    if ((req.method === 'GET' || req.method === 'HEAD') && u.pathname.startsWith('/data/words/') && files !== u.host) {
+      return fetch(new Request(`https://${files}${u.pathname}${u.search}`, req));
+    }
+    // Not a share link after all (or a path the app itself uses): the app.
     const parts = u.pathname.split('/').filter(Boolean);
     return Response.redirect(`${u.origin}/#/${parts.join('/')}`, 302);
   },

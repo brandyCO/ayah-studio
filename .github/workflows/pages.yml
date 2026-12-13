@@ -192,10 +192,13 @@ jobs:
           npx --yes wrangler@4 deploy 2>&1 | tee /tmp/deploy.log
           # The web app's address also gets the banners and the share-link script.
           cp -r ../share-cards/og site/og
+          # The word timing packs stay on ayah-studio-files only; share.js passes /data/words/ on to it (20,000 files a version).
+          mv site/data/words ../words-aside
           n=$(find site -type f | wc -l)
           echo "$n files on the web app's address"
           test "$n" -lt 20000
           npx --yes wrangler@4 deploy --config wrangler.site.toml 2>&1 | tee /tmp/deploy-site.log
+          mv ../words-aside site/data/words
       - name: Check the copy answers with CORS and this build
         if: env.CF_TOKEN_RAW != ''
         run: |
@@ -239,6 +242,8 @@ jobs:
           curl -sf "$site/s/11/90" | grep -q "og/a/11/90.jpg" || { echo "::error::$site/s/11/90 has no ayah banner"; exit 1; }
           curl -sfI "$site/og/a/11/90.jpg" | grep -qi '^content-type: image/jpeg' || { echo "::error::$site/og/a/11/90.jpg missing"; exit 1; }
           curl -sf "$site/rf/test" | grep -q "og/k/rf.jpg" || { echo "::error::$site/rf/… has no invite banner"; exit 1; }
+          words=$(cd files/site && find data/words -name '*.json' | head -1)
+          curl -sf "$site/$words" | head -c 1 | grep -q '{' || { echo "::error::$site/$words (word times, passed on to ayah-studio-files) missing"; exit 1; }
           grep -q "$site/" files/site/assets/*.js || echo "::warning::The build's PUBLIC_URL is not $site/ (src/cloud/config.ts)"
           echo "The web app is live at $site/" >> "$GITHUB_STEP_SUMMARY"
       - name: Let Google sign-ins come back to the new address
