@@ -901,7 +901,11 @@ export class LessonRun {
     const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
     await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, quest: questToday()?.text, league, wquest: rk.q ?? undefined });
     this.done = true; this.emit();
-    addRound(c, unitId, step + 1);
+    // Skip ahead (Marwan 13 Dec): a lesson done with no mistake from its second round on skips its remaining rounds, so a
+    // quick learner is never made to repeat what they already hold; the teaching round (with hints) is never enough alone.
+    const skip = flawless && step < UNIT_ROUNDS && step % ROUNDS >= 1 && step % ROUNDS < ROUNDS - 1;
+    addRound(c, unitId, skip ? (Math.floor(step / ROUNDS) + 1) * ROUNDS : step + 1);
+    if (skip) toast(ct('c.skipAhead'));
     addLesson();
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
     void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
