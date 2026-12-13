@@ -17,7 +17,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, flipsCard, missingCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -159,7 +159,7 @@ async function lettersOf(u: Unit): Promise<Letter[]> {
   }));
 }
 
-export type Items = { kind: 'hadith'; items: Hadith[]; foreign: string[] } | { kind: 'ayah'; items: Ayah[] } | { kind: 'word'; items: Word[] } | { kind: 'letter'; items: Letter[] };
+export type Items = { kind: 'hadith'; items: Hadith[]; foreign: string[]; farA?: string[] } | { kind: 'ayah'; items: Ayah[] } | { kind: 'word'; items: Word[] } | { kind: 'letter'; items: Letter[] };
 
 export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items | null> {
   if (isTopic(c)) {
@@ -176,7 +176,7 @@ export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items |
       const meta = await loadMeta();
       for (const x of items) if (x.d?.q) { const [s, a, b] = x.d.q; x.ref = uiRef(meta[s - 1], a, b); x.play = () => playAyat(s, a, b); }
     }
-    return { kind: 'hadith', items, foreign: (other ?? []).flatMap((x) => x.h ?? []) };
+    return { kind: 'hadith', items, foreign: (other ?? []).flatMap((x) => x.h ?? []), farA: (other ?? []).map((x) => x.a) };
   }
   if (c === 'understand') return { kind: 'ayah', items: await ayatOf(u.r ?? []) };
   if (u.l) return { kind: 'letter', items: await lettersOf(u) };
@@ -261,7 +261,8 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   const coin = Math.floor(step / ROUNDS), r = step % ROUNDS;
   const A = 0, B = it.items.length > 1 ? 1 : -1;
   const asks = (i: number, round: number, n: number) => hadithCards(it.items, i, round, rnd, it.foreign).filter((x) => x.k !== 'read').slice(0, n);
-  const teach = (i: number) => hadithCards(it.items, i, 0, rnd, it.foreign).filter((x) => x.k === 'read' || x.inl);
+  const teach = (i: number) => { const t = hadithCards(it.items, i, 0, rnd, it.foreign).filter((x) => x.k === 'read' || x.inl), f = flipsCard(it, i); return f ? [...t, f] : t; };
+  const miss = (i: number, k: number) => { const m = missingCard(it, i, seed + k, it.farA ?? []); return m ? [m] : []; };
   const mem = (i: number, kind: MemoryKind, li: number, lv: number) => { const m = memoryCard(it.items[i], i, kind, li, lv, rnd); return m ? [m] : []; };
   const L = (i: number) => Math.max(1, hadithLines(it.items[i]).length);
   const weak = weakOf(c, u).filter((i) => i < it.items.length);
@@ -278,7 +279,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       break;
     case 2: // build A from memory: order, then first letters, then gaps that grow
       for (let k = 0; k < Math.min(2, L(A)); k++) out.push(...mem(A, 'pieces', r + k, 0), ...mem(A, r >= 1 ? 'letters' : 'fade', r + k, r));
-      out.push(...mem(A, 'fade', r + 2, Math.min(3, r + 1)), ...asks(A, 2, 1));
+      out.push(...mem(A, 'fade', r + 2, Math.min(3, r + 1)), ...asks(A, 2, 1), ...(r >= 1 ? miss(A, r) : []));
       break;
     case 3: // build B and link it to A; one hadith: spelling and fading on its other lines
       if (B >= 0) out.push(...mem(B, 'pieces', r, 0), ...mem(B, r >= 1 ? 'letters' : 'fade', r + 1, r), ...mem(B, 'fade', r + 2, Math.min(3, r + 1)), ...mem(A, 'fade', r, Math.min(3, r + 1)), ...asks(B, 2, 1));
@@ -290,7 +291,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       const use = useCard(it, ids[r % ids.length]); if (use) out.push(use);
       // Chat it out (Marwan 13 Dec): one chat a round, the unit's hadiths and their two chats taking turns
       const ci = ids[r % ids.length], co = chatOutCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, Math.floor(r / ids.length)); if (co) out.push(co);
-      out.push(...mem(ids[r % ids.length], 'fade', r, Math.min(3, r + 1)));
+      out.push(...mem(ids[r % ids.length], 'fade', r, Math.min(3, r + 1)), ...miss(ids[r % ids.length], 7 + r));
       break;
     }
     case 5: { // mix: the weak first, every channel once, at a harder level

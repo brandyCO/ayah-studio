@@ -96,6 +96,18 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
           bd: [2, gapB ? BLUE : who ? alpha8(BLUE, 0.5) : th.line], bg: who ? alpha8(BLUE, 0.12) : th.card },
           gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 21, th.text, { lh: 38 }) : tx(t, 16, th.text)));
       }));
+      case 'flips': { // a list hadith's parts as cards (course.css .cc-flip): the Arabic, a tap turns it to its meaning
+        const cards = v.items.map(([a, m], k) => {
+          const on = !!m && !!o.open?.has(`${key}:f${k}`), blank = a === '？';
+          return colN({ grow: 1, minH: 92, r: 16, bg: on ? alpha8(BLUE, 0.12) : th.card, bd: [2, blank ? BLUE : on ? alpha8(BLUE, 0.5) : th.line], edge: [4, th.line], p: [8, 10, 10, 10], gap: 4, al: 'c', jc: 'c', k: `fl${k}${on ? 'b' : 'f'}`, anim: on ? 'pop' : undefined,
+            tap: m && o.toggle ? taps.on(() => o.toggle!(`${key}:f${k}`)) : undefined, label: m || a },
+            tx(String(k + 1), 12, th.muted, { wt: 900, ta: 'c' }),
+            blank ? tx('?', 26, BLUE_E, { wt: 900, ta: 'c' }) : on ? tx(m, 15, th.text, { ta: 'c', wt: 700 }) : arText(a, false, 20, th.text, { lh: 34 }));
+        });
+        const rows: N[] = [];
+        for (let k = 0; k < cards.length; k += 2) rows.push(row({ gap: 10, al: 's', rtl: true }, cards[k], cards[k + 1] ?? colN({ grow: 1 })));
+        return colN({ gap: 10, p: [4, 0, 4, 0] }, ...rows);
+      }
       case 'hchat': { // a hadith as its own conversation (course.css .cc-hchat): the Prophet ﷺ on the far side in gold
         const GOLD = '#ffe6b422', GOLD_T = '#ffb8860b', kids: N[] = [];
         if (v.head) kids.push(row({ jc: 'c' }, colN({ p: [4, 12, 4, 12], r: 99, bg: alpha8(th.text, 0.07), fit: true }, tx(v.head, 13, th.muted, { ta: 'c' }))));

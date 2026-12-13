@@ -428,3 +428,17 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 [dir=rtl] .cl-goal-bar i { transform-origin: right; }
 @media (prefers-reduced-motion: reduce) { .cl-goal-bar i { transition: none; } .cl-light { animation: none; } }
 .cl-card.split.told .cl-ask { max-height: none; } /* Chat it out answered: the whole chat and the hadith, no options under it */
+/* List hadiths: parts as cards to turn (front the Arabic, back its meaning) */
+.cc-flips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cc-flips > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.cc-flip { position: relative; display: grid; place-items: center; min-height: 76px; padding: 18px 10px 10px; border: 0; border-radius: 14px; background: var(--card); color: var(--text); box-shadow: 0 3px 0 color-mix(in srgb, var(--text) 14%, transparent); perspective: 600px; cursor: pointer; font: inherit; }
+.cc-flip > .cc-flip-f, .cc-flip > .cc-flip-b { grid-area: 1 / 1; backface-visibility: hidden; transition: transform .32s var(--ease-spring, ease), opacity .2s; }
+.cc-flip-f { font-family: var(--quran-ui, 'KFGQPC', 'AmiriQuran', serif); font-size: 1.22rem; line-height: 1.7; }
+.cc-flip-b { font-size: .92rem; line-height: 1.35; transform: rotateY(180deg); opacity: 0; }
+.cc-flip.on > .cc-flip-f { transform: rotateY(-180deg); opacity: 0; }
+.cc-flip.on > .cc-flip-b { transform: none; opacity: 1; }
+.cc-flip.on { background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.cc-flip-n { position: absolute; inset-block-start: 6px; inset-inline-start: 9px; font-size: .72rem; font-weight: 800; opacity: .5; }
+.cc-flip.gap { cursor: default; }
+.cc-flip.blank { background: transparent; box-shadow: none; outline: 2px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -2px; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .cc-flip > .cc-flip-f, .cc-flip > .cc-flip-b { transition: opacity .15s; transform: none !important; } }

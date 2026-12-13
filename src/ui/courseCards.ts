@@ -8,7 +8,7 @@ import { ct } from '../i18n/course';
 import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
 import { chatOf } from '../data/hadithChat';
-import { chatScript } from '../data/chatItOut';
+import { chatCount, chatScript } from '../data/chatItOut';
 import { keyLine } from '../data/hadithCards';
 import { lang } from '../i18n';
 
@@ -34,7 +34,8 @@ export type V =
   | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean } // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
   /** a hadith as the chat its own words make (Marwan 12 Dec): 0 the Prophet ﷺ, 1 the one he spoke with, 2 a speaker the
    *  source does not name (middle), 3 the narration between; an empty bubble is the one to find */
-  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean };
+  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean }
+  | { t: 'flips'; items: [string, string][] } // a list hadith's parts as cards: the Arabic, turned by a tap to its meaning
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
   /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string } }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
@@ -181,6 +182,12 @@ export function vDom(vs: V[]): HTMLElement {
       case 'play': return h('span', { class: 'cc-plays' }, h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶')),
         h('button', { class: 'cc-play slow', type: 'button', 'aria-label': ct('c.playSlow'), onclick: () => playSlow(v.play) }, h('span', { 'aria-hidden': 'true' }, '🐢')));
       case 'chat': return h('div', { class: 'cc-chat' }, ...v.lines.map(([who, t]) => h('p', { class: `cc-bub${who ? ' me' : ''}${t ? '' : ' gap'}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…')));
+      case 'flips': return h('div', { class: 'cc-flips', dir: 'rtl' }, ...v.items.map(([a, m], k) => {
+        const b = !m ? h('button', { class: `cc-flip gap${a === '？' ? ' blank' : ''}`, type: 'button', disabled: true }) : h('button', { class: 'cc-flip', type: 'button', 'aria-pressed': 'false', onclick: () => { haptic(); const on = b.classList.toggle('on'); b.setAttribute('aria-pressed', String(on)); } },
+          h('span', { class: 'cc-flip-n' }, String(k + 1)), h('span', { class: 'cc-flip-f', lang: 'ar', dir: 'rtl' }, a), h('span', { class: 'cc-flip-b', dir: 'auto' }, m));
+        if (!m) b.append(h('span', { class: 'cc-flip-n' }, String(k + 1)), h('span', { class: 'cc-flip-f', lang: 'ar', dir: 'rtl' }, a));
+        return b;
+      }));
       case 'hchat': {
         const out: Node[] = v.head ? [h('p', { class: 'cc-hc-head' }, v.head)] : [];
         let last = -1;
@@ -353,11 +360,49 @@ export function hookCard(it: { kind: string; items: unknown[]; foreign?: string[
   return null;
 }
 /** "When will you use this?" after a hadith or dhikr is met: morning / evening / before sleep sets a gentle reminder. */
+// ---------- List hadiths (Marwan 12 Dec: "list hadith flip cards"): a hadith that names its parts one after another ----------
+
+/** The parts a hadith lists, Arabic beside its translation, cut only at the source's own commas after its colon (the
+ *  Arabic at "،", the translation at ","): only when both give the same number (3 to 7); null otherwise. Never reworded. */
+export function listParts(x: Hadith): [string, string][] | null {
+  const q = (s: string) => { const m = /[«"“]([^»"”]+)[»"”]/.exec(s); return m ? m[1] : s; };
+  const after = (s: string) => { const k = s.indexOf(':'); return k >= 0 ? s.slice(k + 1) : ''; };
+  const ar = after(q(x.a)).split('،').map((p) => p.trim().replace(/[.!؟]+$/, '')).filter(Boolean);
+  const tr = x.f || !x.t ? [] : after(q(x.t)).split(/,\s*(?:and\s+)?/).map((p) => p.trim().replace(/[.!?]+$/, '')).filter(Boolean);
+  if (ar.length < 3 || ar.length > 7) return null;
+  return ar.map((a, k) => [a, tr.length === ar.length ? tr[k] : ''] as [string, string]);
+}
+/** Teaching: the parts as cards to turn (front the Arabic, back its meaning; no meaning given: the Arabic alone). */
+export function flipsCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null, ps = x ? listParts(x) : null;
+  // Arabic readers: the parts alone, numbered (nothing to turn to); others need every part's meaning
+  if (!x || !ps || (lang() !== 'ar' && ps.some(([, m]) => !m))) return null;
+  return { k: 'read', key: `flips:${x.id}`, item: i, fmt: 'flips', view: [{ t: 'kicker', s: ct('c.flipsK', { n: ps.length }) }, { t: 'flips', items: ps }, ...(ps.every(([, m]) => m) ? [{ t: 'small' as const, s: ct('c.flipsTap') }] : [])] };
+}
+/** Recall: the parts with one left out; which one is missing? (the others to choose from are parts of the unit's other
+ *  hadiths, cut the same way, so every choice is the source's own words) */
+export function missingCard(it: { kind: string; items: unknown[] }, i: number, seed: number, pool: string[] = []): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null, ps = x ? listParts(x) : null;
+  if (!x || !ps) return null;
+  const gone = seed % ps.length;
+  const others = [...(it.items as Hadith[]).filter((y) => y !== x).map((y) => y.a), ...pool].flatMap((a) => a.split(/[،.:؛]/).map((p) => p.replace(/[«»"“”]/g, '').trim()).filter((p) => { const n = p.split(' ').length; return n >= 2 && n <= 8 && !/رضي الله|^عن |^قال|^سمعت|^حدثن/.test(p.replace(/[\u064B-\u0652\u0670]/g, '')); }));
+  const wrong = shuffle(others, seeded(seed)).filter((p) => !ps.some(([a]) => a === p)).slice(0, 2);
+  if (wrong.length < 2) return null;
+  const opts = shuffle([ps[gone][0], ...wrong], seeded(seed + 1));
+  return { k: 'choice', key: `missing:${x.id}:${gone}`, item: i, fmt: 'missing', prompt: ct('c.qMissing'),
+    body: [{ t: 'flips', items: ps.map(([a, m], k) => (k === gone ? ['？', ''] : [a, m]) as [string, string]) }],
+    opts: opts.map((label) => ({ label, ar: true })), right: opts.indexOf(ps[gone][0]) };
+}
+
 /** Chat it out (Marwan 13 Dec): a friend's texts, the learner's reply (any is fine), then the friend's reaction and the
  *  hadith's own line with its source (`chatAnswered`). Hadith `no` (An-Nawawi's number), its `v`th chat. */
+const chatSeen = (): string[] => { try { return JSON.parse(localStorage.getItem('chatSeen') || '[]'); } catch { return []; } };
 export function chatOutCard(it: { kind: string; items: unknown[] }, i: number, no: number, v: number): Card | null {
   if (it.kind !== 'hadith') return null;
-  const x = (it.items as Hadith[])[i], l = lang(), cs = chatScript(no, v, l);
+  const l = lang(), n = chatCount(no, l), seen = chatSeen();
+  // a chat not met yet first (a redo never shows the same friend twice while another is waiting); all met: in turn
+  if (n > 1) { const age = (w: number) => seen.indexOf(`${no}:${w}`); let best = v % n; for (let k = 0; k < n; k++) { const w = (v + k) % n; if (age(w) < age(best)) best = w; } v = best; }
+  const x = (it.items as Hadith[])[i], cs = chatScript(no, v, l);
   if (!x || !cs) return null;
   const ar = cs.lang === 'ar', kl = keyLine(no, x, l);
   kl.ar = voweled(x.a, kl.ar);
@@ -383,6 +428,7 @@ function voweled(a: string, line: string): string {
 export function chatAnswered(card: Card, pick: number) {
   const co = card.chatOut;
   if (!co || card.k !== 'choice') return;
+  try { const id = card.key.slice('chatout:'.length), seen = chatSeen().filter((k) => k !== id); seen.push(id); localStorage.setItem('chatSeen', JSON.stringify(seen.slice(-200))); } catch { /* private mode: chats just take turns */ }
   const said = card.opts[pick]?.label ?? '';
   // the friend's last message stays for context, so the reaction and the hadith fit without scrolling
   const lines: [0 | 1, string][] = [[0, co.open[co.open.length - 1]], [1, said], ...(co.re[pick] ?? []).filter((s) => s !== '…').map((s) => [0, s] as [0, string])];

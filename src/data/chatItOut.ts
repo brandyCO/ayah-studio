@@ -60,6 +60,8 @@ const S: Record<string, Record<number, ChatScript[]>> = {
 };
 
 /** The script for hadith `no` (An-Nawawi's number), its `v`th chat (rounds take turns), in the app's language. */
+/** How many chats hadith `no` has (in `lang`, else English). */
+export const chatCount = (no: number, lang: string) => (S[lang]?.[no] ?? S.en?.[no] ?? []).length;
 export function chatScript(no: number, v: number, lang: string): { s: ChatScript; lang: string } | null {
   const l = S[lang]?.[no] ? lang : 'en';
   const list = S[l]?.[no];
