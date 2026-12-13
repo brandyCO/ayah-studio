@@ -14,7 +14,7 @@ import { courseMap, type Unit } from '../../data/courses';
 import { followSupported } from '../../ui/follow';
 import { uiFont } from '../nativeUi';
 import { cardKit, pieceText, type Card, type Opt } from '../../ui/courseCards';
-import { CAST_FIG, type CastId } from '../../ui/courseCast';
+import { CAST_FIG, castFor, type CastId } from '../../ui/courseCast';
 import { WHY } from '../../ui/courseReport';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
 import { toast } from '../../ui/dom';
@@ -45,6 +45,18 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     if (!told) { told = true; dispatchEvent(new Event('kit-lesson-up')); }
   };
   let run: LessonRun | null = null, stopped = false, empty = false, timer = 0, meta: Awaited<ReturnType<typeof loadMeta>> | null = null;
+  // Lesson done: the end screen stays until the reward moment is on the phone, then goes under it (QA run 154: it went
+  // at once and left ~2 s of an empty dark screen at 6x while the moment's pictures were drawn). At most 3 s.
+  let waiting = false;
+  const leaveForMoment = () => {
+    if (waiting) return;
+    waiting = true;
+    let left = false;
+    const go = () => { if (left) return; left = true; removeEventListener('kit-moment', on); clearTimeout(cap); goneTree(me); };
+    const on = (e: Event) => { if (((e as CustomEvent<number>).detail ?? 0) > 0) setTimeout(go, 400); };
+    addEventListener('kit-moment', on);
+    const cap = window.setTimeout(go, 3000);
+  };
   const back = () => { location.hash = '#/learn'; };
   const paint = async (slide?: 1) => {
     if (stopped) return;
@@ -53,7 +65,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     const t = th();
     const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t, taps, back) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
-    if (!tree) { goneTree(me); return; }
+    if (!tree) { if (run?.done) leaveForMoment(); else goneTree(me); return; }
     // the lesson's last card (its full bar) flies into the XP tile once, as the reward screen is laid
     if (run?.end && run.endPage !== 1 && !heroDone) { heroDone = true; void ui().hero?.({ from: { sid: SID, id: 'lhead' }, to: { sid: SID, id: 'lreward' } }).catch(() => {}); }
     const laid = await showTree(tree, taps, { slide, by: me });
@@ -75,6 +87,9 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
     if (run!.end && !counting) {
       counting = true; endF = 0;
+      // the reward moment's pictures are made while this screen shows, so it starts at once after Continue
+      const e = run!.end;
+      void import('../../ui/celebrate').then((m) => m.warmCelebrate(e.flawless || e.legend ? 'star' : 'lantern', 5 + (e.bonus ?? 0))).catch(() => {});
       const t0 = performance.now() + 350;
       const tick = () => { if (stopped || !run?.end) return; endF = Math.min(1, Math.max(0, (performance.now() - t0) / 700)); void paint(); if (endF < 1) setTimeout(tick, 70); };
       setTimeout(tick, 350);
@@ -105,7 +120,7 @@ export function warmLesson(c: Kind, u: Unit) {
   void followSupported().catch(() => {});
   void uiFont().catch(() => {});
   void courseMap(c).then((map) => itemsOf(c, map, u)).catch(() => {});
-  void lampPics(); void coachArt(false); void coachArt(true);
+  void lampPics(); void coachArt(false); void coachArt(true); void castArt(castFor(u.id)).catch(() => {});
 }
 
 // ---------- Lesson complete (Duolingo's end screen, the web's .cl-end) ----------
@@ -153,7 +168,8 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
       e.wquest ? colN({ gap: 6 }, tx(`${ct('c.weekQuest')} · ${e.wquest.done}/${e.wquest.target}`, 14, th.muted, { wt: 800 }),
         row({ h: 10, r: 5, bg: th.line }, row({ h: 10, r: 5, pw: e.wquest.done / e.wquest.target, bg: GOLD }))) : null) : null);
   const dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: th.bg, k: 'end' }, btn(ct('c.continue'), taps.on(() => r.endGo()), GREEN, GREEN_E));
-  return { body: r.endPage === 1 ? page2 : body, dock, bg: th.bg };
+  // its own (empty) top: without one the phone keeps the last card's header (QA run 154: "What comes next?" stayed)
+  return { top: row({ h: 1 }), body: r.endPage === 1 ? page2 : body, dock, bg: th.bg };
 }
 
 // ---------- the tree ----------

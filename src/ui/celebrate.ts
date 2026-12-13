@@ -332,6 +332,17 @@ function vibrate(p: number[]) {
   try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate?.(p); } catch { /* ignore */ }
 }
 
+/** A lesson's lantern / star moment made ready while its end screen shows (its pictures drawn and with the phone), so
+ *  CONTINUE starts it at once (QA run 154: ~2 s of empty screen at 6x while they were drawn). */
+export function warmCelebrate(kind: 'lantern' | 'star', light: number) {
+  if (!momentsNative() || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  P = rewardPalette();
+  void import('../native/moments/badgeScene').then(({ playBadgeMoment }) => playBadgeMoment({
+    kind, step: 0, tier: TIERS[0], icon: 'lantern', oldTier: null, stats: [], kicker: '', title: '', sub: '',
+    ok: t('cel.ok'), lightWord: t('me.light'), light, combo: '', roll: false, from: null, cheers: true, onClose: () => {}, warm: true,
+  })).catch(() => {});
+}
+
 /** Plays a reward moment over the screen; resolves when it is closed. */
 export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<void> {
   P = rewardPalette();
