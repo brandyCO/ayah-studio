@@ -302,6 +302,11 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       out.push(...asks(A, 3, 1));
     }
   }
+  // at most 2 "put it in order" cards a lesson (Marwan 13 Dec: too samey); questions on its meaning fill the rest
+  let orders = 0;
+  const capped = out.filter((x) => x.k !== 'order' || ++orders <= 2);
+  if (capped.length < out.length) { const ids = B >= 0 ? [A, B] : [A]; capped.push(...ids.flatMap((i) => asks(i, Math.min(3, 1 + r), 2)).filter((x) => x.k !== 'order').slice(0, out.length - capped.length)); }
+  out.splice(0, out.length, ...capped);
   const whole = coin === 6 && r === ROUNDS - 1 ? it.items.map((x, i) => wholeCard(x, i)) : []; // the unit closes on the whole text
   return [...spread(hard(out)).slice(0, 7 - whole.length), ...whole]; // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
 }
