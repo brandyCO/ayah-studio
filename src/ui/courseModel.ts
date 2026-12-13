@@ -2,7 +2,7 @@
 // courseScreens.ts) and the phone builds them (native/screens/coursePath.ts, courseLists.ts). What a tap does lives
 // here too, so both call the same logic.
 import { isPerfect } from '../data/courseOpts';
-import { dueUnits } from '../data/courseSpaced';
+import { dueOf, dueUnits } from '../data/courseSpaced';
 import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
@@ -69,7 +69,10 @@ export type Step =
 export type Item =
   | { k: 'earlier' }
   | { k: 'level'; lv: number; title: string; job: string; locked: boolean; download: boolean }
-  | { k: 'unit'; u: Unit; lv: number; title: string; kicker: string; sub: string; pct: number; hue: string; steps: Step[] }
+  | { k: 'unit'; u: Unit; lv: number; title: string; kicker: string; sub: string; pct: number; hue: string; steps: Step[];
+    /** its review passed (a crown), played Legendary (a gold frame), items of it due back today (a "review me" mark),
+     *  its flat place on the course, and a thing from its hadiths for its landmark (course data `sc`, when given) */
+    mastered: boolean; legend: boolean; due: number; flat: number; scene?: string }
   | { k: 'gate'; lv: number; steps: Step[] };
 export interface PathModel { items: Item[]; next: { what: string; act: Act } | null }
 
@@ -106,7 +109,8 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
       cap: legend ? ct('c.legend') : ct('c.review'), glyph: legend ? G.crown : G.trophy, legend,
       act: rState === 'locked' ? { t: 'locked' } : rState === 'done' ? { t: 'legend', u } : { t: 'go', u, n: UNIT_ROUNDS } });
     return { k: 'unit', u, lv, title, kicker: `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: k + 1 })}`,
-      sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps };
+      sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps,
+      mastered: done > UNIT_ROUNDS, legend, due: locked ? 0 : dueOf(c, u.id).length, flat, scene: (u as Unit & { sc?: string }).sc };
   };
   const gate = (lv: number): Item => {
     const done = roundsDone(c, `cp${lv}`) > 0;

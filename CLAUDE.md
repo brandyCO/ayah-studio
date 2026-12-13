@@ -3141,6 +3141,21 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       `20261202120000_course_reports.sql`). End: +15 XP (+10 flawless, `addLesson` / `addFlawless`, so Goals count them), Light by
       `claimGoal`. Progress `courseDone` {"course:unit": rounds} syncs as a max-merge (UNION in `cloud/kv.ts`). Goals shows a
       Continue card. Strings `src/i18n/course.ts` (`ct()`, module `course`, 30 languages). No shake on Arabic (rule 7).
+- [x] Path upgrade (owner "Yes" 2026-12-13 to the courses thread's 10 path ideas; native path `src/native/screens/coursePath.ts`):
+      each unit keeps its colour and a faint motif from its name on its card (no time of day on the path); today's coin
+      glows (pulse halo) and START shows the streak flame; a gold trail of dots joins walked steps; crown on a passed
+      unit, gold frame once played Legendary, a pulsing Practice mark on a unit with items due (`dueOf`); pictures ahead
+      are grey stills until their step is reached (peek ahead). **Live moment**: `cpSeen:{course}` keeps the rounds per
+      unit as last seen; back on `#/learn` with more, the step played pops with a gold flash and a small light (two kit
+      surfaces `cp-flash` / `cp-light`, moved by the phone) runs to today's coin, where the user's character cheers; newly
+      reached pictures pop; none with reduced motion; the character waves each time the path opens. **Hidden chest**: one
+      a day per course in a bay near where the learner stands (kept in place all day, `cpSide`), opens once its step is
+      reached, 10 Light (now and then 30), claim `cpx:{course}:{day}`. **Landmark** every third unit: a larger living
+      picture of a thing between two units (course data `sc`, else lantern / lamp / ornament / arch / dome), grey until
+      reached. **Friends' faces** on the unit they reached (≤ 3 + n, divider and pinned card): migration
+      `20261213200000_rank_course_places.sql` (`rank_players.courses`, `rank_set_courses`, `rank_friend_courses`: friends
+      only, never private or blocked; pgTAP `rank_course_places.test.sql`), client `sendCoursePlace` / `courseFriends` in
+      `src/together/ranks.ts`. Bench mock (`bench/nui-mock.ts`) now puts `dx` into laid rects like both phones
 
 ## Repository layout (target)
 

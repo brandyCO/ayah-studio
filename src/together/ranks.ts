@@ -817,6 +817,29 @@ export async function preloadProfiles(pids: (string | null | undefined)[]) {
   await Promise.all([next(), next()]);
 }
 export const myFriends = (fresh = false) => cached('friends', () => rpc<Friends>('rank_my_friends', { d: rankDay() }), fresh);
+/** Friends on the Learn path (path idea 9, migration 20261213200000_rank_course_places.sql): how far this player reached
+ *  in each course (a unit's place on it), sent when it changes; and the friends who reached a place in a course (never a
+ *  private or blocked one), kept like the other answers so the path shows them at once. */
+export interface CourseFriend extends Omit<Row, 'score'> { u: number }
+export const courseFriends = (c: string, fresh = false) => cached(`cf:${c}`, () => rpc<CourseFriend[]>('rank_friend_courses', { c }), fresh);
+let placesT = 0;
+export function sendCoursePlace(c: string, u: number) {
+  const id = account()?.id;
+  if (!id || !/^[a-z0-9-]{1,24}$/.test(c) || !(u >= 0)) return;
+  let kept: { id: string; p: Record<string, number>; sent: string } = { id, p: {}, sent: '' };
+  try { const k = JSON.parse(localStorage.getItem('cpPlaces') ?? 'null'); if (k?.id === id) kept = k; } catch { /* fresh */ }
+  kept.p[c] = Math.round(u);
+  const sig = JSON.stringify(kept.p);
+  try { localStorage.setItem('cpPlaces', JSON.stringify(kept)); } catch { /* full */ }
+  if (sig === kept.sent || placesT) return;
+  placesT = window.setTimeout(() => {
+    placesT = 0;
+    // a server without the function yet (before its migration) or no connection: tried again on the next change
+    void rpc('rank_set_courses', { j: kept.p }).then(() => {
+      try { const k = JSON.parse(localStorage.getItem('cpPlaces') ?? 'null'); if (k?.id === id) localStorage.setItem('cpPlaces', JSON.stringify({ ...k, sent: sig })); } catch { /* ignore */ }
+    }).catch(() => {});
+  }, 4000);
+}
 export async function askFriend(pid: string): Promise<'sent' | 'friend'> {
   const r = await rpc<'sent' | 'friend'>('rank_friend_ask', { who: pid });
   dropCache();

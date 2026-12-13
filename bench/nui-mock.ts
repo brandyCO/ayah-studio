@@ -32,7 +32,7 @@ function render(sid: string, o: any) {
   const tb = o.top ? lay(o.top, W, m, rtl) : null;
   const bb = lay(o.body, W, m, rtl);
   const laid: Record<string, number[]> = {};
-  const find = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.id) laid[n.id] = [x, y + (tb?.h ?? 0), b.w, b.h]; (n.kids ?? []).forEach((k, i) => find(k, b.kids![i], x, y)); };
+  const find = (n: N, b: Box, x: number, y: number) => { x += b.x + (rtl ? -(n.dx ?? 0) : (n.dx ?? 0)); y += b.y; if (n.id) laid[n.id] = [x, y + (tb?.h ?? 0), b.w, b.h]; (n.kids ?? []).forEach((k, i) => find(k, b.kids![i], x, y)); };
   find(o.body, bb, 0, 0);
   if (o.top && tb) { const ft = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.id) laid[n.id] = [x, y, b.w, b.h]; (n.kids ?? []).forEach((k, i) => ft(k, b.kids![i], x, y)); }; ft(o.top, tb, 0, 0); }
   const d = 2;
