@@ -3,10 +3,14 @@
 // shine, its scene comes alive (the cast breathes, motes of light rise) and its action is written in; its key line
 // appears word for word (it only fades in, nothing moves on it), then "Place it in your collection" flies the card into
 // its album slot, where it settles and its neighbours lean in to welcome it. Every step can be tapped past; back closes
-// it (the card is kept either way). Feelings are the phone's own (haptics.ts); no sounds.
+// it (the card is kept either way). Feelings are the phone's own (haptics.ts). Soft sounds (Marwan 13 Dec: short, no
+// chimes or music, only on wins) through the shared engine (ui/sfx.ts, which keeps them off during a recitation and
+// when Sounds is off): a paper swish as it turns, a whoosh as it flies, a short "right" as it lands. The hadith line is
+// silent.
 import '../../ui/cel.css';
 import { dir } from '../../i18n';
 import { feel } from '../../haptics';
+import { sfx, warmSounds } from '../../ui/sfx';
 import { holdPage, momentLight, popIn } from '../../ui/juice';
 import { TIER_RIM } from '../../ui/hadithCardArt';
 import { Scene, drawCanvas, forget, play, ready, want, type MomentEvent, type Played } from '../moment';
@@ -368,14 +372,15 @@ async function build(c: CardWin, after?: Promise<unknown>): Promise<CardPrep> {
   const on = (e: MomentEvent) => {
     if (ended) return;
     if (e.n === 'rest') { rested = true; arm(); }
-    else if (e.n === 'flip') feel('tap');
-    else if (e.n === 'land') feel('confirm');
-    else if (e.n === 'place') feel('press');
+    else if (e.n === 'flip') { feel('tap'); sfx.page(); }
+    else if (e.n === 'land') sfx.right(2); // with the phone's own "success" feel
+    else if (e.n === 'place') { feel('press'); sfx.whoosh(); }
     else if (e.n === 'close') close();
   };
   await ready([backP, kickP], 8000);
   return {
     async go() {
+      warmSounds();
       void ready([frontP, groundP, hintP, ...(figP >= 0 ? [figP] : [])], 8000).then(() => { faceIn = true; arm(); });
       try { played = await play(s, on); } catch { return false; }
       arm();
