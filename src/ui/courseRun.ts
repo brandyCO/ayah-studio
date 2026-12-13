@@ -27,6 +27,7 @@ import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
 import { mark } from '../usage';
+import { sayLines, stopVoice, voiceOf } from '../data/courseVoice';
 import { answered, cardId, flushAnswers, recall, refreshPool, seenFmt, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
@@ -165,6 +166,8 @@ export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items |
   if (isTopic(c)) {
     const items = await hadithUnit(c, u);
     if (!items?.length) return null;
+    // Voice A: which hadiths have their clips (asked briefly, never waited on for long)
+    if (c === 'arbain') await Promise.race([Promise.all(items.map(async (x) => { x.say = !!(await voiceOf(String(x.id))); })), new Promise((r) => setTimeout(r, 400))]);
     // Wrong lessons come from far away (another level's topic), so a wrong choice is never also true of this hadith.
     const all = map.levels.flatMap((lv) => lv.units);
     const far = all[(all.findIndex((x) => x.id === u.id) + Math.floor(all.length / 2)) % all.length];
@@ -331,7 +334,15 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   const lesson = [...reads, ...picked].slice(0, 7 - whole.length);
   const nf = lesson.findIndex((x) => x.k !== 'read' && !x.inl && !seenFmt(fmtKey(x)));
   if (nf >= 0) lesson.splice(nf, 0, tipCard(fmtKey(lesson[nf])));
-  return lesson.concat(chats.slice(0, 1), whole); // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
+  // Voice A on every card that shows a hadith (Marwan 13 Dec, the Duolingo way): a speaker (▶ and 🐢), the Arabic playing by
+  // itself the first time a hadith is met in a lesson (round 0); questions get theirs after the answer (the sheet)
+  const voiced = (x: Card): Card => {
+    const h = x.item >= 0 ? it.items[x.item] : null;
+    if (!h?.say || x.k !== 'read' || x.key.startsWith('flips') || x.key.startsWith('tip')) return x;
+    const say = () => void sayLines(String(h.id), 'ar', 0, 99, slowing());
+    return { ...x, view: [...x.view, { t: 'play', play: say }], auto: r === 0 ? say : undefined };
+  };
+  return lesson.map(voiced).concat(chats.slice(0, 1), whole.map(voiced)); // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
 }
 
 /** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
@@ -706,6 +717,7 @@ export class LessonRun {
     const c = this.card;
     this.typed = ''; this.traceScore = -1; this.traceN++;
     this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null; this.shownAt = performance.now();
+    stopVoice(); // a line still speaking stops with its card
     if (c?.auto) { const f = c.auto; setTimeout(() => { if (this.card === c) f(); }, 350); }
     // Meet it: a teaching card plays its sound once by itself (not again on a repeat, not while "Can't listen now")
     else if (c?.k === 'read' && c.item >= 0 && !listenOff() && !this.heard.has(c.key)) {

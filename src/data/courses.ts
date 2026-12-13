@@ -48,7 +48,7 @@ export interface CHadith {
   k?: string;
 }
 /** A hadith ready for a lesson: the reader's language (else English, marked `f`), and its Arabic. */
-export interface Hadith extends CHadith { id: number; a: string; an: string; /** the Arabic title (a verbatim part) */ ati?: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void }
+export interface Hadith extends CHadith { id: number; a: string; an: string; /** the Arabic title (a verbatim part) */ ati?: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void; /** Voice A clips exist (courseVoice.ts) */ say?: boolean }
 
 const KEY = 'courseDone';
 const PICK = 'courseNow';
@@ -94,7 +94,7 @@ export const topicNow = (c: CourseId) => topicsKept?.find((x) => x.id === c);
 const langOf = () => (lang() as string);
 
 /** A course file: in the app from the device's cache, then the bundled copy, then Cloudflare, then the site. */
-async function file<T>(path: string): Promise<T> {
+export async function file<T>(path: string): Promise<T> {
   if (!Capacitor.isNativePlatform()) {
     const r = await fetch(`./${path}`);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
