@@ -336,7 +336,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
 
 /** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
 const fmtKey = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
-const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace']);
+const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot']);
 /** The one screen that introduces a format the first time it comes (Marwan 13 Dec: a new format arrives once). */
 function tipCard(f: string): Card {
   return { k: 'read', key: `tip:${f}`, item: -1, view: [{ t: 'kicker', s: ct('c.newFmt') }, { t: 'lead', s: ct((TIPS.has(f) ? `c.tip.${f}` : 'c.tip.any') as 'c.tip.any') }] };
