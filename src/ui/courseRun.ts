@@ -959,6 +959,9 @@ export class LessonRun {
     if (step >= UNIT_ROUNDS) await celebrate({ kind: 'star', kicker: ct('c.unitDone'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: UNIT_ROUNDS, b: UNIT_ROUNDS }), stats }, null, 0);
     await streakAfter();
     await this.afterGoals();
+    // the path chest this lesson made ready opens on the path itself, after its live moment (path-upgrade, courseModel.ts)
+    if (step < 4 * ROUNDS && roundsDone(c, unitId) >= 4 * ROUNDS && roundsDone(c, `ch-${unitId}`) === 0)
+      dispatchEvent(new CustomEvent('course-path-return', { detail: { c, chests: [`ch-${unitId}`] } }));
     this.done = true; this.emit();
     this.back();
   }
