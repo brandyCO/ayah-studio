@@ -30,7 +30,7 @@ export type V =
   | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean }; // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
-  /** a reflection: any pick is right, nothing counted */ reflect?: boolean;
+  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** a memory card's line of its hadith */ ln?: number;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
@@ -705,6 +705,11 @@ export function legendCards(x: Hadith, i: number, rnd: () => number): Card[] {
 }
 
 export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain = false): Card | null {
+  const m = memoryCard0(x, i, kind, li, level, rnd, plain);
+  const n = hadithLines(x).length;
+  return m && n ? { ...m, ln: ((li % n) + n) % n } : m;
+}
+function memoryCard0(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain: boolean): Card | null {
   const lines = hadithLines(x);
   if (!lines.length) return null;
   const at = ((li % lines.length) + lines.length) % lines.length, line = lines[at];
@@ -712,8 +717,8 @@ export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, l
   // The line in its place (Marwan 13 Dec: a long hadith practised line by line must never lose its context): which line
   // of how many, and the lines either side of it, faint (they never give the answer away: only this line is asked).
   const near = (k: number) => (k >= 0 && k < lines.length ? box('cc-ctx', ar(lines[k].join(' '), 'mid')) : null);
-  const ctx = (main: V | null): V[] => (lines.length > 1 && !plain
-    ? [{ t: 'kicker', s: ct('c.lineOf', { k: at + 1, n: lines.length }) }, near(at - 1), main, near(at + 1)].filter(Boolean) as V[]
+  const ctx = (main: V | null): V[] => (lines.length > 1
+    ? [{ t: 'kicker', s: ct('c.lineOf', { k: at + 1, n: lines.length }) }, plain ? null : near(at - 1), main, plain ? null : near(at + 1)].filter(Boolean) as V[]
     : main ? [main] : []);
   if (kind === 'fade') {
     const share = [0.25, 0.5, 0.75, 1][Math.max(0, Math.min(3, level))];
@@ -730,7 +735,7 @@ export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, l
   if (kind === 'pieces') {
     const m = n <= 8 ? 3 : 4;
     const pieces = Array.from({ length: m }, (_, k) => line.slice(Math.floor((k * n) / m), Math.floor(((k + 1) * n) / m)).join(' '));
-    return new Set(pieces).size === m ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: lines.length > 1 && !plain ? ctx(null) : undefined, pieces, ar: true } : null;
+    return new Set(pieces).size === m ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: lines.length > 1 ? ctx(null) : undefined, pieces, ar: true } : null;
   }
   // spell: one word of the line, gapped, rebuilt from its letters (4–7 letters; its harakat stay on the line shown after)
   const cand = line.map((w, k) => ({ w, k, b: bare(w) })).filter((c) => c.b.length >= 4 && c.b.length <= 7);

@@ -41,6 +41,19 @@ function setWeak(c: string, u: string, idx: number, weak: boolean) {
   } catch { /* ignore */ }
 }
 
+/** The lines of a unit's hadiths missed in its lessons ("item:line"), so its Boss asks those first (Marwan 13 Dec). */
+const LINES = 'courseWeakLines';
+const weakLines = (c: string, u: string): [number, number][] => { try { return ((JSON.parse(localStorage.getItem(LINES) || '{}') as Record<string, string[]>)[`${c}:${u}`] ?? []).map((x) => x.split(':').map(Number) as [number, number]); } catch { return []; } };
+function setWeakLine(c: string, u: string, item: number, ln: number, weak: boolean) {
+  try {
+    const all = JSON.parse(localStorage.getItem(LINES) || '{}') as Record<string, string[]>;
+    const s = new Set(all[`${c}:${u}`] ?? []), k = `${item}:${ln}`;
+    if (weak) s.add(k); else s.delete(k);
+    all[`${c}:${u}`] = [...s].slice(-30);
+    localStorage.setItem(LINES, JSON.stringify(all));
+  } catch { /* ignore */ }
+}
+
 /** Practice (Duolingo's): the units of a course holding weak items, most first; else the units finished last. */
 export function practiceUnits(c: string, units: Unit[]): Unit[] {
   let all: Record<string, number[]> = {};
@@ -295,14 +308,16 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
 
 /** The Forty's unit review (Boss): besides one hard question per hadith, every memorising channel the unit used, at
  *  its hardest (whole lines from nothing, first letters, spelling, pieces). */
-function arcBoss(it: Extract<Items, { kind: 'hadith' }>, rnd: () => number): Card[] {
+function arcBoss(it: Extract<Items, { kind: 'hadith' }>, rnd: () => number, weakLn: [number, number][] = []): Card[] {
   // The gate (Marwan 13 Dec): mostly understanding (meaning, lessons, which hadith says what), only 3–4 memory cards so
   // it is not lesson 7 again; the whole hadith, line by line with no help, is Legendary's.
   const kinds: MemoryKind[] = ['fade', 'letters', 'spell', 'pieces'];
   const two = it.items.length > 1;
   const asks = it.items.flatMap((_, i) => hadithCards(it.items, i, 3, rnd, it.foreign).filter((y) => y.k !== 'read').slice(0, two ? 3 : 5));
   const mem = it.items.flatMap((x, i) => shuffle(kinds, rnd).slice(0, two ? 2 : 4).map((k, j) => memoryCard(x, i, k, j + i, 3, rnd)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }) as Card));
-  return ([] as Card[]).concat(asks, mem.slice(0, 4));
+  // the lines this learner missed in the unit come first, from nothing (fade, hardest)
+  const mine = weakLn.filter(([i]) => i < it.items.length).slice(0, 3).map(([i, ln]) => memoryCard(it.items[i], i, 'fade', ln, 3, rnd)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }) as Card);
+  return ([] as Card[]).concat(asks, [...mine, ...mem].slice(0, 4));
 }
 
 /** The cards of one lesson (Duolingo's shape): at most one new item (two Arabic words) met with a guess first, its
@@ -327,7 +342,7 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
       if (x) used.set(kindOf(x), (used.get(kindOf(x)) ?? 0) + 1);
       return x ? [x] : [];
     });
-    return spread(why([...one, ...(isArc(c, u, it) ? arcBoss(it as Extract<Items, { kind: 'hadith' }>, rnd) : [])])).slice(0, isArc(c, u, it) ? 12 - it.items.length : 12).concat(isArc(c, u, it) ? (it as Extract<Items, { kind: 'hadith' }>).items.map((x, i) => wholeCard(x, i)) : []);
+    return spread(why([...one, ...(isArc(c, u, it) ? arcBoss(it as Extract<Items, { kind: 'hadith' }>, rnd, weakLines(c, u)) : [])])).slice(0, isArc(c, u, it) ? 12 - it.items.length : 12).concat(isArc(c, u, it) ? (it as Extract<Items, { kind: 'hadith' }>).items.map((x, i) => wholeCard(x, i)) : []);
   }
   const coin = Math.floor(step / ROUNDS), round = step % ROUNDS;
   const mine = idx.filter((i) => coinOf(n, i) === coin);
@@ -390,7 +405,7 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
 // ---------- the run ----------
 
 export interface Prep { c: Kind; unitId: string; which: string; test: boolean; step: number; map: CourseMap; units: Unit[]; u: Unit; cards: Card[];
-  /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend' | 'timed'; unitOf?: Map<Card, string>;
+  /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend' | 'timed'; /** legendary: mistakes allowed (one per 7 lines of a long hadith, at least 2 = out at the 3rd) */ allow?: number; unitOf?: Map<Card, string>;
   /** a lesson of the hadith met here, in the source's words (Try it today) */ quest?: string;
   /** the seed its cards were made from, and where a left lesson was */ seed?: number; resume?: import('../data/courseOpts').Resume }
 
@@ -466,7 +481,9 @@ async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, whi
   const pick = which === 'legend' ? [u] : (() => { const p = practiceUnits(c, units); return p.length ? p : [u]; })();
   const loaded = (await Promise.all(pick.map(async (x) => ({ u: x, it: await itemsOf(c, map, x).catch(() => null) })))).filter((x) => x.it?.items.length);
   if (!loaded.length) return 'empty';
-  const seed = Date.now() & 0xffffff, rnd = seeded(seed);
+  // the Forty's Legendary keeps its place (a long hadith can be left and finished later): same seed, same cards
+  const res = which === 'legend' ? resumeOf(`${c}/${u.id}/legend`) : null;
+  const seed = res?.seed ?? (Date.now() & 0xffffff), rnd = seeded(seed);
   const unitOf = new Map<Card, string>();
   const cards: Card[] = [];
   for (const { u: x, it } of loaded) {
@@ -482,7 +499,8 @@ async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, whi
   }
   const out = withOpts(which === 'legend' ? (isArc(c, u.id, loaded[0].it!) ? cards : cards.slice(0, 15)) : shuffle(cards, rnd).slice(0, timed ? 40 : 12)).filter((x) => !timed || (x.k !== 'trace' && !x.speak));
   if (!out.length) return 'back';
-  return { c, unitId: u.id, which, test: false, step: UNIT_ROUNDS, map, units, u, cards: out, mode: which, unitOf };
+  const arcLegend = which === 'legend' && isArc(c, u.id, loaded[0].it!);
+  return { c, unitId: u.id, which, test: false, step: UNIT_ROUNDS, map, units, u, cards: out, mode: which, unitOf, seed: arcLegend ? seed : undefined, resume: arcLegend ? res ?? undefined : undefined, allow: arcLegend ? Math.max(2, Math.ceil(out.length / 7) - 1 + 2) : undefined };
 }
 
 export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string }
@@ -587,7 +605,7 @@ export class LessonRun {
   resumed = false;
   private keep() {
     const { p } = this;
-    if (p.test || p.mode || p.seed === undefined) return;
+    if (p.test || (p.mode && !(p.mode === 'legend' && p.allow != null)) || p.seed === undefined) return;
     keepResume({ key: `${p.c}/${p.unitId}/${p.which}`, seed: p.seed, at: this.at, right: this.right, asked: this.asked, mistakes: this.mistakes,
       base: this.base, miss: [...this.missed].map((c) => this.cards.indexOf(c)).filter((k) => k >= 0 && k < this.base), combo: this.combo });
   }
@@ -771,12 +789,13 @@ export class LessonRun {
     if (ok) {
       this.right++; this.combo++; if (card.hard) this.hardRight++;
       sfx.right(this.combo);
-      if (!this.missed.has(card)) setWeak(c, unitId, card.item, false);
+      if (!this.missed.has(card)) { setWeak(c, unitId, card.item, false); if (card.ln != null) setWeakLine(c, unitId, card.item, card.ln, false); }
       if (this.p.mode === 'practice' && !this.missed.has(card)) cameBack(c, unitId, card.item);
       if ([3, 5, 10, 15].includes(this.combo)) { this.cheer = this.combo; this.cheers++; }
     } else {
       this.combo = 0; this.mistakes++; sfx.wrong();
       setWeak(c, unitId, card.item, true);
+      if (card.ln != null && !this.p.test) setWeakLine(c, unitId, card.item, card.ln, true);
       if (!this.missed.has(card)) {
         // it comes back once at the end, after the character says so (the first time)
         if (!this.missed.size && !this.p.test && this.p.mode !== 'legend') this.cards.push(this.reviewCard());
@@ -793,7 +812,7 @@ export class LessonRun {
     if (!this.sheet) return;
     haptic(); this.at++; this.keep();
     if (!this.lampless && lamps().n === 0 && this.at < this.cards.length) { this.out = true; this.sheet = null; this.emit(); return; }
-    if ((this.p.test && this.mistakes > 3) || (this.p.mode === 'legend' && this.mistakes > 2)) { void this.finish(); return; }
+    if ((this.p.test && this.mistakes > 3) || (this.p.mode === 'legend' && this.mistakes > (this.p.allow ?? 2))) { void this.finish(); return; }
     this.nextCard();
   }
   /** A lamp came back (or was bought): the lesson goes on. */
@@ -891,7 +910,7 @@ export class LessonRun {
   /** The end of a practice (a lamp back, Light once a day) or a Legendary round (a gold-and-violet trophy, Light). */
   private async finishExtra(ms: number, acc: number) {
     const { c, unitId, u, units, mode } = this.p;
-    const legend = mode === 'legend', timed = mode === 'timed', pass = !legend || this.mistakes <= 2, flawless = this.mistakes === 0;
+    const legend = mode === 'legend', timed = mode === 'timed', pass = !legend || this.mistakes <= (this.p.allow ?? 2), flawless = this.mistakes === 0;
     clearTimeout(this.tick);
     if (timed) {
       // the best minute kept per course; a new best is said so
