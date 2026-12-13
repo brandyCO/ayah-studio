@@ -34,7 +34,8 @@ const tapAt = async (el: HTMLElement) => {
   el.classList.add('press'); await sleep(110); el.classList.remove('press');
 };
 btn.addEventListener('click', () => { const n = next; next = null; n?.(); });
-const cont = async (ms: number) => { if (auto) { await sleep(ms); await tapAt(btn); const n = next; next = null; n?.(); } };
+const cont = async (ms: number) => { if (auto) { await sleep(ms); await tapAt(btn); const n = next; next = null; n?.(); } else { btn.classList.add('pulse'); await waitTap(); btn.classList.remove('pulse'); } };
+const clickOn = (el: HTMLElement) => new Promise<void>((r) => el.addEventListener('click', () => r(), { once: true }));
 // Smooth scroll with no jump: the column grows at the bottom, then glides up from where it was (FLIP, transform only)
 let glide: Animation | null = null;
 function grow(fn: () => void) {
@@ -68,18 +69,19 @@ async function quiz(x: Q) {
   who?.think();
   await sleep(auto ? 1500 : 0);
   if (auto) { await tapAt(els[x.right]); }
+  else await new Promise<void>((r) => els.forEach((e, i) => e.addEventListener('click', () => { if (i === x.right) r(); else { e.classList.add('bad'); e.animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 300 }); setTimeout(() => e.classList.remove('bad'), 700); } })));
   spring(els[x.right], 300);
   els[x.right].classList.add('sel');
   (q.querySelector('.gap') as HTMLElement).textContent = x.opts[x.right];
   check.classList.remove('off');
-  if (auto) { await sleep(600); await tapAt(check); }
+  if (auto) { await sleep(600); await tapAt(check); } else await clickOn(check);
   els[x.right].classList.replace('sel', 'ok');
   panel.innerHTML = '';
   const go = H('div', 'btn', 'CONTINUE');
   panel.append(H('h3', '', '✓ Nice!'), go);
   panel.classList.add('on');
   who?.happy();
-  if (auto) { await sleep(1300); await tapAt(go); }
+  if (auto) { await sleep(1300); await tapAt(go); } else await clickOn(go);
   panel.classList.remove('on'); q.classList.remove('on');
   grow(() => { scroll.style.paddingBottom = ''; });
   await sleep(350);
@@ -125,9 +127,9 @@ async function play(o: { title: string; t: string; n: string; s: string; hook?: 
 }
 
 const get = async (path: string, id: string) => (await (await fetch(path)).json()).items[id];
-const a = await get('/data/courses/arbain/en/a2.json', '4709');
-const b = await get('/data/courses/arbain/en/a1.json', '66511');
-const hooks = (await (await fetch('/@fs' + '/home/user/ayah-studio/scripts/courses/hooks/arbain.txt')).text()).split('\n');
+const a = await get('./data/courses/arbain/en/a2.json', '4709');
+const b = await get('./data/courses/arbain/en/a1.json', '66511');
+const hooks = (await (await fetch(import.meta.env.DEV ? '/@fs/home/user/ayah-studio/scripts/courses/hooks/arbain.txt' : './data/arbain-hooks.txt')).text()).split('\n');
 const hook = (id: string) => hooks.find((l) => l.startsWith(id + ' '))?.split('|')[1].trim();
 const run = async () => {
   await play({ title: 'A dialogue hadith<small>Arba\'in · Do not get angry</small>', t: a.t, n: a.n, s: a.s, hook: hook('4709'), sp: { who: 'A man', sides: [1, 0, 0] }, done: 45,
@@ -136,5 +138,6 @@ const run = async () => {
   await play({ title: 'A short hadith<small>Arba\'in · Intentions</small>', t: b.t, n: b.n, s: b.s, hook: hook('66511'), done: 90,
     quiz: { after: 2, ask: 'What comes next?', line: '“Verily, the reward of deeds depends on ___”', opts: ['emigration', 'intentions', 'marriage'], right: 1 } });
   (window as unknown as { __done: boolean }).__done = true;
+  if (!auto) { const e = H('div', 'demoend', '<a href="./index.html?k=chat">Next: chat upgrades ›</a><a href="./index.html">All formats</a>'); app.append(e); }
 };
 if (auto) run(); else void run();

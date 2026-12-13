@@ -736,6 +736,6 @@ async function boss() {
 const RUN: Record<string, () => Promise<void>> = { chat, ayah, dhikr, flips, choice, swipe, timeline, map, steps, myth, scenario, roots, fade, letters, puzzle, gapear, echo, recite, page, review, boss };
 if (k && RUN[k]) void RUN[k]();
 else {
-  const m = H('div', 'demomenu', `<h1>Lesson formats demo</h1><p>Tap a format. When a ring pulses, tap there to go on. Drags and audio play by themselves in this preview.</p>${ORDER.map((x) => `<a href="?k=${x}">${NAMES[x]}</a>`).join('')}`);
+  const m = H('div', 'demomenu', `<h1>Lesson formats demo</h1><p>Tap a format. When a ring pulses, tap there to go on. Drags and audio play by themselves in this preview.</p>${ORDER.map((x) => (x === 'chat' ? `<a href="./hchat.html">1. Hadith as chat (the approved chat)</a><a href="?k=chat">1b. Chat upgrades: hold for meanings, key-line sticker</a>` : `<a href="?k=${x}">${NAMES[x]}</a>`)).join('')}`);
   app.replaceChildren(m);
 }
