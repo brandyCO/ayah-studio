@@ -27,6 +27,7 @@ import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
 import { mark } from '../usage';
+import { answered, cardId, flushAnswers, recall, refreshPool, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
 const WEAK = 'courseWeak';
@@ -291,7 +292,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       break;
     }
     case 5: { // mix: the weak first, every channel once, at a harder level
-      const ids = [...new Set([...weak, A, ...(B >= 0 ? [B] : [])])];
+      const ids = [...new Set([...weak, A, ...(B >= 0 ? [B] : [])])].sort((x, y) => recall(`${c}:${u}:${x}:x`) - recall(`${c}:${u}:${y}:x`));
       const kinds: MemoryKind[] = ['letters', 'fade', 'spell', 'pieces'];
       ids.forEach((i, k) => { out.push(...asks(i, 2 + (r > 1 ? 1 : 0), 2), ...mem(i, kinds[(r + k) % 4], r + k, 2), ...mem(i, kinds[(r + k + 1) % 4], r + k + 1, 3)); });
       break;
@@ -308,8 +309,15 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   if (capped.length < out.length) { const ids = B >= 0 ? [A, B] : [A]; capped.push(...ids.flatMap((i) => asks(i, Math.min(3, 1 + r), 2)).filter((x) => x.k !== 'order').slice(0, out.length - capped.length)); }
   out.splice(0, out.length, ...capped);
   const whole = coin === 6 && r === ROUNDS - 1 ? it.items.map((x, i) => wholeCard(x, i)) : []; // the unit closes on the whole text
-  return [...spread(hard(out)).slice(0, 7 - whole.length), ...whole]; // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
+  // the model picks, among what the recipe allowed, the cards nearest this learner's ~80 % (reads and teaching stay)
+  const all = spread(hard(out)), reads = all.filter((x) => x.k === 'read' || x.inl), qs = all.filter((x) => !(x.k === 'read' || x.inl));
+  const picked = new Set(tune(c, qs, (x) => modelId(c, u, step, x), Math.max(0, 7 - whole.length - reads.length)));
+  return [...all.filter((x) => x.k === 'read' || x.inl || picked.has(x)).slice(0, 7 - whole.length), ...whole]; // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
 }
+
+/** The model's id of a card in a lesson (round: the step's, the Boss / hard ones 3). */
+const modelId = (c: string, u: string, step: number, x: Card) => x.item < 0 || x.k === 'read' ? null : cardId(c, u, x.item, x.fmt ?? x.k, x.hard || step >= UNIT_ROUNDS ? 3 : step % ROUNDS);
+const memKeyOf = (c: string, u: string, x: Card) => x.item < 0 || x.k === 'read' ? null : `${c}:${u}:${x.item}:${x.ln ?? 'x'}`;
 
 /** The Forty's unit review (Boss): besides one hard question per hadith, every memorising channel the unit used, at
  *  its hardest (whole lines from nothing, first letters, spelling, pieces). */
@@ -439,7 +447,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     } else it = await itemsOf(c, map, u);
   } catch { it = null; }
   if (!it || !it.items.length) return 'empty';
-  if (!test) prefetchAudio(it);
+  if (!test) { prefetchAudio(it); void refreshPool(c); }
   const res = test ? null : resumeOf(`${c}/${unitId}/${which}`);
   const seed = res?.seed ?? (Date.now() & 0xffffff);
   const cards0 = test
@@ -624,6 +632,7 @@ export class LessonRun {
   /** The time each question took, right or wrong, sent with the anonymous daily counts (no id, no answer): which kinds are slow or hard. */
   private timeIt(card: Card, ok: boolean) {
     const s = (performance.now() - this.shownAt) / 1000;
+    if (!this.missed.has(card)) { const { c, unitId, step } = this.p; answered(c, modelId(c, unitId, step, card), memKeyOf(c, unitId, card), ok, s * 1000); }
     const b = s < 5 ? '5' : s < 10 ? '10' : s < 20 ? '20' : s < 40 ? '40' : 'x';
     const kind = `${card.k}${card.hard ? '-h' : ''}`;
     mark(`ev:q-${kind}-${ok ? 'r' : 'w'}-${b}`);
@@ -860,6 +869,7 @@ export class LessonRun {
   private async finish() {
     if (this.done || this.end) return;
     keepResume(null);
+    void flushAnswers();
     const { c, unitId, test, which, map, units, u, step } = this.p;
     const ms = Date.now() - this.started;
     const acc = this.asked ? Math.round((this.right / this.asked) * 100) : 100;

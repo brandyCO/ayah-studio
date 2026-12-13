@@ -30,7 +30,7 @@ export type V =
   | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean }; // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
-  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** a memory card's line of its hadith */ ln?: number;
+  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
@@ -707,7 +707,7 @@ export function legendCards(x: Hadith, i: number, rnd: () => number): Card[] {
 export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain = false): Card | null {
   const m = memoryCard0(x, i, kind, li, level, rnd, plain);
   const n = hadithLines(x).length;
-  return m && n ? { ...m, ln: ((li % n) + n) % n } : m;
+  return m && n ? { ...m, ln: ((li % n) + n) % n, fmt: kind } : m;
 }
 function memoryCard0(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain: boolean): Card | null {
   const lines = hadithLines(x);
