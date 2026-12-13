@@ -27,7 +27,7 @@ const bare = (s: string) => s.replace(/[ً-ٰٟۖ-ۭ«»"“”.,،:؛؟!?()]/g,
 
 let el: HTMLAudioElement | null = null, stopAt = 0, timer = 0, queue: (() => void)[] = [];
 export const voiceBusy = () => !!el && !el.paused;
-export function stopVoice() { queue = []; clearTimeout(timer); if (el) { el.pause(); } }
+export function stopVoice() { queue = []; clearTimeout(timer); delete document.documentElement.dataset.voicing; if (el) { el.pause(); } }
 const canPlay = () => !listenOff() && navigator.mediaSession?.playbackState !== 'playing';
 function playSpan(src: string, from = 0, to = 0, rate = 1): Promise<void> {
   return new Promise((done) => {
@@ -35,7 +35,9 @@ function playSpan(src: string, from = 0, to = 0, rate = 1): Promise<void> {
     el ??= new Audio();
     if (courseOpts().slow) rate = Math.min(rate, 0.75);
     const a = el; a.src = src; a.playbackRate = rate; (a as { preservesPitch?: boolean }).preservesPitch = true;
-    const end = () => { a.onended = null; done(); };
+    // while the voice speaks no answer sound plays over it (sfx.ts reads this mark)
+    const end = () => { a.onended = null; delete document.documentElement.dataset.voicing; done(); };
+    document.documentElement.dataset.voicing = '1';
     a.onended = end; a.onerror = end;
     a.currentTime = from; stopAt = to;
     void a.play().catch(end);

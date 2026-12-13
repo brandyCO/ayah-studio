@@ -111,7 +111,10 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       h('div', { class: 'cl-tiles' }, tile('xp', ct('c.xp'), `+${e.xp}`), tile('time', t('morning.time'), e.time),
         tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`)),
       e.light ? h('p', { class: 'cl-light' }, ct('c.lightWon', { n: e.light })) : '',
-      e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : ''));
+      e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : '',
+      e.review?.length ? h('div', { class: 'cl-review' }, h('b', { class: 'cc-kicker' }, ct('c.toReview')), ...e.review.map((l) => h('div', { class: 'cc-echo' },
+        h('span', { class: 'cc-ar cc-ar-mid', lang: 'ar', dir: 'rtl' }, l.s),
+        l.play ? h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: l.play }, h('span', { 'aria-hidden': 'true' }, '▶')) : ''))) : ''));
     page2 = () => stage.replaceChildren(h('section', { class: 'cl-end cl-end2' },
       e.quest ? h('div', { class: 'cl-quest' }, h('b', {}, ct('c.quest')), h('p', {}, e.quest)) : '',
       e.league || e.wquest ? h('div', { class: 'cl-league' }, e.league ? h('b', {}, e.league) : '',

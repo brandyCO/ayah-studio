@@ -448,3 +448,4 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 /* echo: a line in growing parts, each with its speaker */
 .cc-echo { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: var(--card, rgba(127,127,127,.08)); margin-block: 6px; }
 .cc-echo .cc-plays { flex: none; }
+.cl-review { inline-size: 100%; text-align: start; } .cl-review .cc-kicker { display: block; margin-block-end: 6px; }
