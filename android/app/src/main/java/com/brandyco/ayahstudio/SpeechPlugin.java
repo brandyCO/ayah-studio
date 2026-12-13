@@ -102,10 +102,12 @@ public class SpeechPlugin extends Plugin {
             else probe = SpeechRecognizer.createSpeechRecognizer(getContext());
         } catch (Exception e) { ask(call, w, i + 1, true, onDevice); return; }
         final boolean[] done = { false };
+        // A probe is destroyed only once its answer came. Android 13 crashes (NullPointerException in
+        // SpeechRecognizer.handleCheckRecognitionSupport) when destroy() lands between the service connecting and
+        // the queued check running, which a busy main thread makes likely. Too slow: move on and leave it be.
         final Runnable timeout = () -> {
             if (done[0]) return;
             done[0] = true;
-            try { probe.destroy(); } catch (Exception ignored) { }
             ask(call, w, i + 1, true, onDevice);
         };
         main.postDelayed(timeout, 1500);
@@ -115,10 +117,10 @@ public class SpeechPlugin extends Plugin {
             probe.checkRecognitionSupport(it, getContext().getMainExecutor(), new android.speech.RecognitionSupportCallback() {
                 @Override public void onSupportResult(android.speech.RecognitionSupport s) {
                     main.post(() -> {
+                        try { probe.destroy(); } catch (Exception ignored) { }
                         if (done[0]) return;
                         done[0] = true;
                         main.removeCallbacks(timeout);
-                        try { probe.destroy(); } catch (Exception ignored) { }
                         List<String> all = new ArrayList<>();
                         all.addAll(s.getInstalledOnDeviceLanguages());
                         all.addAll(s.getOnlineLanguages());
@@ -133,10 +135,10 @@ public class SpeechPlugin extends Plugin {
                 }
                 @Override public void onError(int error) {
                     main.post(() -> {
+                        try { probe.destroy(); } catch (Exception ignored) { }
                         if (done[0]) return;
                         done[0] = true;
                         main.removeCallbacks(timeout);
-                        try { probe.destroy(); } catch (Exception ignored) { }
                         ask(call, w, i + 1, true, onDevice);
                     });
                 }

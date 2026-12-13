@@ -6,7 +6,7 @@ import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import '../../ui/course.css';
 import { mainTopBar } from './mainTop';
-import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
+import { colN, row, lay, canvasMeasure, safe, textScale, type N } from '../nativeUi';
 import { MOCK, Taps, alpha, drawn, drawnLater, holdLeave, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
 import { lessonFromPath } from '../courseUi';
 import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
@@ -81,6 +81,17 @@ function capW(text: string, z: number, wt: number, max: number): Partial<N> {
     cx.font = `${wt} ${z}px Nunito, sans-serif`;
     return cx.measureText(text).width > max ? { w: max } : {};
   } catch { return {}; }
+}
+/** The size (before the phone's text scale) at which a one-line heading fits `max`: a big text size never wraps it. */
+function fitZ(text: string, z: number, wt: number, max: number, ls = 0): number {
+  try {
+    const cx = document.createElement('canvas').getContext('2d')!, ts = textScale();
+    for (let s = z; s > 12; s--) {
+      cx.font = `${wt} ${s * ts}px Nunito, sans-serif`;
+      if (cx.measureText(text).width + text.length * ls * ts <= max) return s;
+    }
+    return 12;
+  } catch { return z; }
 }
 /** A pill's content for `topRow`'s `extra`: an icon (the pill's icon colour) and a label. */
 export async function topPill(tp: Taps, key: string, glyph: string, label: string, run: () => void, aria: string): Promise<N> {
@@ -196,10 +207,12 @@ export function mount(root: HTMLElement): () => void {
       const bT = cssText('b:', [...D, 'button:lp-cont hue-green', 'lp-cont-t']), sT = cssText('span:', [...D, 'button:lp-cont hue-green', 'lp-cont-t']);
       // Continue to the step to do now, and Practice beside it (what slipped comes back; no lamps)
       const bK = pr ? await svgArt('lp-bolt', G.bolt, 24, 24, WHITE) : '';
+      // one line at any text size (the dock: 16 + ring 60 + 10, the button's 18 + star 26 + 12 + 18, 16; Practice 70)
+      const head = n ? ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase() : '';
       dock = row({ p: [10, 16, 16, 16], gap: 10, al: 'c' },
         await dayRing(tp, L, () => scr.paint()),
         n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); act(n.act); }), label: ct('c.continue') },
-          colN({ grow: 1 }, tx(ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
+          colN({ grow: 1 }, tx(head, fitZ(head, bT.z!, bT.wt ?? 900, innerWidth - 176 - (pr ? 70 : 0), bT.ls ?? 0), WHITE, { wt: bT.wt, ls: bT.ls, ln: 1 }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
           img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
         pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => { haptic(); ask = { title: ct('c.practice'), sub: ct('c.practiceHub'), go: { t: 'go', u: pr.u, n: 'practice' }, label: ct('c.practiceMistakes'), alt: { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } } }; scr.paint(); }), label: ct('c.practice') },
           img(bK, 24), tx(ct('c.practice'), 10, WHITE, { wt: 900, ln: 1 })) : null);
@@ -412,8 +425,8 @@ export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: Co
     colN({ abs: [-12, 58, null, null], w: 104, h: 96, op: 0.16 }, img(motK, 104, 96)),
     colN({ grow: 1, gap: 3 },
       row({ gap: 6, al: 'c' }, crownK ? img(crownK, 16) : null, tx(it.kicker, kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }), await facesN(fs, WHITE, 22)),
-      // two lines at a fixed height, so the card (and the path under it) never changes size between units
-      colN({ h: 44, jc: 'c' }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
+      // two lines at a fixed height (the phone's text size taken in), so the card never changes size between units
+      colN({ h: Math.round(44 * textScale()), jc: 'c' }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
       colN({ p: [4, 0, 0, 0] }, row({ h: 6, r: 3, bg: barB.bg, clip: true }, it.pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, it.pct) }) : null))),
     // a chunky button in the unit's colour with a darker lip that sinks when pressed (Duolingo's guidebook)
     colN({ w: 54, h: 50, r: 14, jc: 'c', al: 'c', bg: bb.bg, bd: [2, bb.edge?.[1] ?? alpha(WHITE, 0.35)], edge: [4, bb.edge?.[1] ?? alpha(WHITE, 0.35)], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') },
