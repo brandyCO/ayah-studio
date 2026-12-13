@@ -955,8 +955,11 @@ export class LessonRun {
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
     void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
     claimGoal(`co:${c}:${unitId}:${step}`, light);
-    // the unit review is a winning moment of its own; an ordinary lesson's Light is on its stats
+    // the unit review is a winning moment of its own; an ordinary lesson's Light is on its stats. Each card won: it rises
+    // face down, is turned, and goes into its album slot (ui/cardWin.ts), made ready meanwhile
+    const cards = this.wonCards.length ? import('./cardWin').then((m) => m.prepCardWins(u, units, this.wonCards)).catch(() => null) : null;
     if (step >= UNIT_ROUNDS) await celebrate({ kind: 'star', kicker: ct('c.unitDone'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: UNIT_ROUNDS, b: UNIT_ROUNDS }), stats }, null, 0);
+    if (cards) await cards.then((go) => go?.()).catch(() => {});
     await streakAfter();
     await this.afterGoals();
     // the path chest this lesson made ready opens on the path itself, after its live moment (path-upgrade, courseModel.ts)

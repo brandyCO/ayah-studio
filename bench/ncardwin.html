@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>hadith card win moment</title><base href="/">
+<link rel="stylesheet" href="/src/styles.css">
+<body><script type="module">
+// The hadith card win moment as the phone plays it: ?card=h1 (a unit of the Forty) &have=2,4 (cards already won).
+// The app's data files are read from the site root (hence the base), as bench/ncards.html does.
+const { installMomentSim } = await import('/src/native/momentSim.ts'); installMomentSim();
+(await import('/src/ui/theme.ts')).applyTheme();
+await import('/bench/nmirror.ts'); await new Promise((r) => setTimeout(r, 1500));
+await import('/bench/unlock.ts');
+</script></body>

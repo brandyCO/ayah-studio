@@ -55,3 +55,9 @@ export function cardScene(no: number, w = 300): string {
 }
 /** The rim of each tier: bronze, silver, gold (and their darker edge). */
 export const TIER_RIM: [string, string][] = [['#c98a4b', '#8a5426'], ['#aab6c4', '#6d7a8a'], ['#e6b422', '#a87b0c']];
+/** The scene in two parts for the win moment, which brings it to life (native/moments/cardScene.ts): its ground and
+ *  its cast alone (null for the lantern scene), as the insides of a 300 × 312 SVG, and the x its cast stands at. */
+export function cardSceneParts(no: number): { bg: string; fig: string | null; foot: number } {
+  const s = SCENES[no];
+  return s ? { bg: s.bg, fig: who(s.f, s.pose, s.x, s.flip), foot: s.x + 85 } : { bg: LANTERN, fig: null, foot: 150 };
+}
