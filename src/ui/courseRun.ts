@@ -17,7 +17,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { firstPlay, reflectCard, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { firstPlay, reflectCard, useCard, memoryCard, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -237,6 +237,70 @@ export function spread(cs: Card[]): Card[] {
   return a;
 }
 
+// ---------- An-Nawawi's Forty: the unit arc (spec "How a unit is built across its lessons") ----------
+/** Units h1… of the Forty hold one or two hadiths and follow the arc: 1 meet A · 2 meet B (or A's meaning, deeper) ·
+ *  3 build A from memory · 4 build B and link (or spell and fade A) · chest · 5 apply · 6 mix · 7 hold it whole.
+ *  Rounds 0–3 of each lesson ask harder: teach with hints, recognise, recall, fast and mixed. */
+export const isArc = (c: string, u: string, it: Items) => c === 'arbain' && /^h\d+$/.test(u) && it.kind === 'hadith' && !it.items.some((x) => x.d);
+function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, step: number, seed: number): Card[] {
+  const rnd = seeded(seed);
+  const coin = Math.floor(step / ROUNDS), r = step % ROUNDS;
+  const A = 0, B = it.items.length > 1 ? 1 : -1;
+  const asks = (i: number, round: number, n: number) => hadithCards(it.items, i, round, rnd, it.foreign).filter((x) => x.k !== 'read').slice(0, n);
+  const teach = (i: number) => hadithCards(it.items, i, 0, rnd, it.foreign).filter((x) => x.k === 'read' || x.inl);
+  const mem = (i: number, kind: MemoryKind, li: number, lv: number) => { const m = memoryCard(it.items[i], i, kind, li, lv, rnd); return m ? [m] : []; };
+  const L = (i: number) => Math.max(1, hadithLines(it.items[i]).length);
+  const weak = weakOf(c, u).filter((i) => i < it.items.length);
+  const out: Card[] = [];
+  const hard = (cs: Card[]) => (r === 3 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
+  switch (coin) {
+    case 0: // meet A: the hadith, its meaning, then questions on it, the memorising starting gently from round 2
+      if (r === 0) out.push(...teach(A), ...asks(A, 1, 3));
+      else out.push(...asks(A, r, 4), ...(r >= 2 ? mem(A, 'pieces', r, 0) : []), ...(r === 3 ? mem(A, 'fade', 0, 0) : []));
+      break;
+    case 1: // meet B and look back at A once; one hadith alone: its meaning, deeper
+      if (B >= 0) { if (r === 0) out.push(...teach(B), ...asks(B, 1, 3), ...asks(A, 2, 1)); else out.push(...asks(B, r, 4), ...asks(A, 2 + (r > 1 ? 1 : 0), 1)); }
+      else out.push(...asks(A, 1 + Math.min(2, r), 4), ...mem(A, 'pieces', r + 1, 0), ...(r >= 2 ? mem(A, 'fade', r, 1) : []));
+      break;
+    case 2: // build A from memory: order, then first letters, then gaps that grow
+      for (let k = 0; k < Math.min(2, L(A)); k++) out.push(...mem(A, 'pieces', r + k, 0), ...mem(A, r >= 1 ? 'letters' : 'fade', r + k, r));
+      out.push(...mem(A, 'fade', r + 2, Math.min(3, r + 1)), ...asks(A, 2, 1));
+      break;
+    case 3: // build B and link it to A; one hadith: spelling and fading on its other lines
+      if (B >= 0) out.push(...mem(B, 'pieces', r, 0), ...mem(B, r >= 1 ? 'letters' : 'fade', r + 1, r), ...mem(B, 'fade', r + 2, Math.min(3, r + 1)), ...mem(A, 'fade', r, Math.min(3, r + 1)), ...asks(B, 2, 1));
+      else out.push(...mem(A, 'spell', r, 0), ...mem(A, 'fade', r + 1, Math.min(3, r + 1)), ...mem(A, 'spell', r + 2, 0), ...mem(A, 'letters', r + 3, 0), ...asks(A, 3, 1));
+      break;
+    case 4: { // apply: what it teaches, in life (its own lessons; never graded reflections) and its words once more
+      const ids = B >= 0 ? [A, B] : [A];
+      for (const i of ids) out.push(...asks(i, 3, 3));
+      const use = useCard(it, ids[r % ids.length]); if (use) out.push(use);
+      out.push(...mem(ids[r % ids.length], 'fade', r, Math.min(3, r + 1)));
+      break;
+    }
+    case 5: { // mix: the weak first, every channel once, at a harder level
+      const ids = [...new Set([...weak, A, ...(B >= 0 ? [B] : [])])];
+      const kinds: MemoryKind[] = ['letters', 'fade', 'spell', 'pieces'];
+      ids.forEach((i, k) => { out.push(...asks(i, 2 + (r > 1 ? 1 : 0), 2), ...mem(i, kinds[(r + k) % 4], r + k, 2), ...mem(i, kinds[(r + k + 1) % 4], r + k + 1, 3)); });
+      break;
+    }
+    default: { // 6, hold it: every line from its first letters, then from nothing
+      const ids = B >= 0 ? [A, B] : [A];
+      for (const i of ids) { const n = Math.min(3, L(i)); for (let k = 0; k < n; k++) out.push(...mem(i, r < 2 ? 'letters' : 'fade', k + r, r < 2 ? 0 : 3)); }
+      out.push(...asks(A, 3, 1));
+    }
+  }
+  return spread(hard(out)).slice(0, 7) // 6–8 screens with the scene and the reflection (spec: under 3 minutes);
+}
+
+/** The Forty's unit review (Boss): besides one hard question per hadith, every memorising channel the unit used, at
+ *  its hardest (whole lines from nothing, first letters, spelling, pieces). */
+function arcBoss(it: Extract<Items, { kind: 'hadith' }>, rnd: () => number): Card[] {
+  const kinds: MemoryKind[] = ['fade', 'letters', 'spell', 'pieces'];
+  const more = it.items.length > 1 ? 1 : 4; // one hadith alone: more of its meaning questions, so the review is a real one
+  const asks = it.items.flatMap((_, i) => hadithCards(it.items, i, 3, rnd, it.foreign).filter((y) => y.k !== 'read').slice(0, more));
+  return ([] as Card[]).concat(asks, it.items.flatMap((x, i) => kinds.map((k, j) => memoryCard(x, i, k, j + i, 3, rnd)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }) as Card)));
+}
+
 /** The cards of one lesson (Duolingo's shape): at most one new item (two Arabic words) met with a guess first, its
  *  teaching, its meaning and its questions; the rest is review: this coin's items met before (a long hadith's next part,
  *  then the whole of it), the weak ones, then earlier ones; about 10 questions. A wrong answer carries its "Why?". */
@@ -247,17 +311,19 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
   // struggling one round easier.
   const up = Math.max(0, LEVEL_UP[Math.min(LEVEL_UP.length - 1, Math.max(0, lv))] + adapt), hard = (r: number) => Math.max(0, Math.min(3, r + up + Math.min(0, adapt)));
   const mark = (r: number, cs: Card[]) => (r >= 3 && adapt > 0 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
+  if (step < UNIT_ROUNDS && isArc(c, u, it)) return arcCards(it as Extract<Items, { kind: 'hadith' }>, c, u, step, seed);
   const n = it.items.length;
   const idx = Array.from({ length: n }, (_, i) => i);
   const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) { x.why ??= whyOf(it, x.item) || undefined; if (x.why && x.k === 'choice' && (x.opts[x.right]?.label === x.why || JSON.stringify(x.body ?? '').includes(JSON.stringify(x.why).slice(1, -1)))) x.why = undefined; } return cs; };
   if (step >= UNIT_ROUNDS) { // unit review / tests: one hard question per item
     const used = new Map<string, number>(); // a different kind for each item where one fits
-    return spread(why(shuffle(idx, rnd).slice(0, 15).flatMap((i) => {
+    const one: Card[] = shuffle(idx, rnd).slice(0, 15).flatMap((i) => {
       const cs = cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read');
       const x = cs.slice().sort((p, q) => (used.get(kindOf(p)) ?? 0) - (used.get(kindOf(q)) ?? 0))[0];
       if (x) used.set(kindOf(x), (used.get(kindOf(x)) ?? 0) + 1);
       return x ? [x] : [];
-    })));
+    });
+    return spread(why([...one, ...(isArc(c, u, it) ? arcBoss(it as Extract<Items, { kind: 'hadith' }>, rnd) : [])])).slice(0, 12);
   }
   const coin = Math.floor(step / ROUNDS), round = step % ROUNDS;
   const mine = idx.filter((i) => coinOf(n, i) === coin);

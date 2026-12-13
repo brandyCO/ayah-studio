@@ -675,6 +675,53 @@ function picCard(x: { id: number }, key: string, item: number, rnd: () => number
   return { k: 'choice', key, item, prompt: ct(p.ask), opts: pics.map((id, k) => ({ label: String(k + 1), pic: one(id) })), right: pics.indexOf(p.act) };
 }
 
+// ---------- memorising the Arabic (spec: fade-out, first letters, spelling, puzzle order) ----------
+
+/** The hadith's Arabic in short lines (6–14 words, cut after a comma or stop where one falls), for memorising a line at a time. */
+export function hadithLines(x: Hadith): string[][] {
+  const bw = body(x), out: string[][] = [];
+  let cur: string[] = [];
+  for (const w of bw) {
+    cur.push(w);
+    if ((cur.length >= 6 && /[،.؛:!؟,]$/.test(w)) || cur.length >= 14) { out.push(cur); cur = []; }
+  }
+  if (cur.length) { if (cur.length < 4 && out.length) out[out.length - 1].push(...cur); else out.push(cur); }
+  return out;
+}
+const firstLetter = (w: string) => bare(w).charAt(0);
+export type MemoryKind = 'fade' | 'letters' | 'spell' | 'pieces';
+/** One memorising card on line `li` of the hadith. `level` 0–3 hides more each time (fade: a quarter of the words up to
+ *  all of them). Every answer is the hadith's own words in order; nothing is reworded or cut out of the text shown. */
+export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number): Card | null {
+  const lines = hadithLines(x);
+  if (!lines.length) return null;
+  const line = lines[((li % lines.length) + lines.length) % lines.length];
+  const key = `hadith:${x.id}`, n = line.length;
+  if (kind === 'fade') {
+    const share = [0.25, 0.5, 0.75, 1][Math.max(0, Math.min(3, level))];
+    const want = Math.max(1, Math.round(n * share));
+    const idx = shuffle(line.map((_, k) => k), rnd).slice(0, want).sort((a, b) => a - b);
+    const shown = line.map((w, k) => (idx.includes(k) ? '＿＿' : w)).join(' ');
+    const extra = shuffle(body(x).filter((w) => !line.includes(w)), rnd).slice(0, level >= 2 ? 2 : 0);
+    return { k: 'order', key, item: i, prompt: ct('c.qFade'), body: [box('cc-quote', ar(shown, 'block'))], pieces: idx.map((k) => line[k]), ar: true, extra: extra.length ? extra : undefined };
+  }
+  if (kind === 'letters') {
+    const hint = line.map((w) => `${firstLetter(w)}ـ`).join(' ');
+    return { k: 'order', key, item: i, prompt: ct('c.qLetters'), body: [box('cc-quote', ar(hint, 'big'))], pieces: line, ar: true };
+  }
+  if (kind === 'pieces') {
+    const m = n <= 8 ? 3 : 4;
+    const pieces = Array.from({ length: m }, (_, k) => line.slice(Math.floor((k * n) / m), Math.floor(((k + 1) * n) / m)).join(' '));
+    return new Set(pieces).size === m ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), pieces, ar: true } : null;
+  }
+  // spell: one word of the line, gapped, rebuilt from its letters (4–7 letters; its harakat stay on the line shown after)
+  const cand = line.map((w, k) => ({ w, k, b: bare(w) })).filter((c) => c.b.length >= 4 && c.b.length <= 7);
+  if (!cand.length) return null;
+  const c = cand[Math.floor(rnd() * cand.length)];
+  const shown = line.map((w, k) => (k === c.k ? '＿＿' : w)).join(' ');
+  return { k: 'order', key, item: i, prompt: ct('c.qSpell'), body: [box('cc-quote', ar(shown, 'block'))], pieces: [...c.b], ar: true, why: line.join(' ') };
+}
+
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
   if (items[i].d) return dhikrCards(items, i, round, rnd);
   const x = items[i];
