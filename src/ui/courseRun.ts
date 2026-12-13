@@ -888,6 +888,8 @@ export interface LessonEnd { title: string; sub: string; xp: number; acc: number
 export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {
+  // An-Nawawi's Forty: units h1… carry the first hadith's number (one or two hadiths a unit)
+  if (/^h\d+$/.test(u.id) && u.p) return ct('c.hadithNo', { n: (u.ids?.length ?? 1) > 1 ? `${u.p}–${u.p + (u.ids?.length ?? 1) - 1}` : u.p });
   if (u.t) return u.p ? `${u.t} · ${ct('c.part', { n: u.p })}` : u.t;
   return ct('c.unit', { n: k + 1 });
 }

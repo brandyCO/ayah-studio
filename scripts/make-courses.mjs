@@ -16,6 +16,7 @@
 // Rules: only hadiths whose Arabic grade is صحيح / متفق عليه (as make-hadith.mjs), with a human English translation;
 // a language without its own translation of a hadith shows the English one, marked. Texts copied as given.
 // The map files list each unit's hadith ids, so a unit's order and coins are the same in every language.
+import { arbainSplit } from './courses/arbain-split.mjs';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -143,12 +144,13 @@ function hadithCourse(name, tops, extra = []) {
 const NAMES = JSON.parse(readFileSync('scripts/courses/names.json', 'utf8'));
 const named = (k, l) => NAMES[k][l] ?? NAMES[k].en;
 
-// An-Nawawi's Forty (scripts/courses/arbain.json; the hasan ones once their translations are in extra.json.gz), in his order, ~10 a unit.
-const arbain = JSON.parse(readFileSync('scripts/courses/arbain.json', 'utf8')).map.map(([, id]) => id)
-  .filter((id) => clean(ar[id]?.hadeeth) && clean(enRaw.hadiths[id]?.hadeeth) && /صحيح|متفق|حسن/.test(clean(ar[id].grade_ar || ar[id].grade)));
-const arbainUnits = [0, 1, 2, 3].map((k) => ({
-  id: `a${k + 1}`, level: k, p: k + 1, ids: arbain.slice(Math.floor((k * arbain.length) / 4), Math.floor(((k + 1) * arbain.length) / 4)),
-  title: (l) => named('arbain', l),
+// An-Nawawi's Forty (scripts/courses/arbain.json; the hasan ones once their translations are in extra.json.gz), in his
+// order, two a unit or a long one alone (scripts/courses/arbain-split.mjs); p = the first hadith's number.
+const arbainList = JSON.parse(readFileSync('scripts/courses/arbain.json', 'utf8')).map
+  .filter(([, id]) => clean(ar[id]?.hadeeth) && clean(enRaw.hadiths[id]?.hadeeth) && /صحيح|متفق|حسن/.test(clean(ar[id].grade_ar || ar[id].grade)));
+const arbainUnits = arbainSplit(arbainList, (id) => clean(ar[id]?.hadeeth)).map((u) => ({
+  ...u, p: u.n[0],
+  title: (l) => named('arbain', l), // shown as "Hadith n" (unitTitle in courseRun.ts)
 }));
 // Morning and evening adhkar: Hisn al-Muslim's chapter as the app holds it (public/data/adhkar.json), Arabic + English
 // only (other languages show the English, marked). Ids 900001… so they never meet a HadeethEnc id.
