@@ -135,7 +135,7 @@ end $$;
 revoke all on function public.rank_set_persona(text) from public, anon;
 grant execute on function public.rank_set_persona(text) to authenticated;
 
--- The face: + persona (a Devoted one as Calm once Devoted has ended).
+-- The face: + persona (a Devoted one as Calm once Devoted has ended) + dv, the member badge others see.
 create or replace function public.rank_face(p public.rank_players, me uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select case
@@ -144,8 +144,8 @@ language sql stable security definer set search_path = '' as $$
         'tier', p.tier, 'me', false, 'pid', p.pid, 'xp', null, 'lamp', 0, 'flag', null, 'fx', 0, 'persona', 'calm')
     when p.private and p.user_id <> me
       then jsonb_build_object('name', null, 'private', true, 'avatar', null, 'frame', 0, 'figure', null, 'room', null, 'tier', p.tier, 'me', false, 'pid', null, 'xp', null, 'lamp', 0, 'flag', null, 'fx', 0, 'persona', 'calm')
-    else jsonb_build_object('name', p.name, 'avatar', p.avatar, 'frame', p.frame, 'figure', p.figure, 'room', p.room, 'tier', p.tier,
+    else (select jsonb_build_object('name', p.name, 'avatar', p.avatar, 'frame', p.frame, 'figure', p.figure, 'room', p.room, 'tier', p.tier,
       'me', p.user_id = me, 'pid', p.pid, 'xp', p.total, 'lamp', p.lamp, 'flag', p.flag, 'fx', p.fx,
-      'persona', case when public.rank_devoted_persona(p.persona) and not coalesce((public.devoted_state(p.user_id)->>'on')::boolean, false)
-        then 'calm' else p.persona end) end;
+      'persona', case when public.rank_devoted_persona(p.persona) and not d.on then 'calm' else p.persona end, 'dv', d.on)
+      from (select coalesce((public.devoted_state(p.user_id)->>'on')::boolean, false) as on) d) end;
 $$;

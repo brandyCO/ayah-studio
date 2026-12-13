@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(16);
+select plan(18);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-0000000000e1', 'amal@example.com'),
@@ -44,6 +44,8 @@ select lives_ok($$ select devoted_claim_set(5) $$, 'Jumada al-Ula''s set is clai
 select lives_ok($$ select rank_set_figure('30000000200000') $$, 'a claimed outfit past 35 can be worn');
 select throws_ok($$ select rank_set_figure('00000000t00000') $$, '42501', null, 'another month''s piece still needs claiming');
 select lives_ok($$ select rank_set_persona('joyful') $$, 'with Devoted a Devoted personality can be set');
+select is((select rank_face(p, 'bbbbbbbb-0000-0000-0000-0000000000e2')->>'dv' from rank_players p where name = 'Amal'), 'true',
+  'friends see the Devoted member badge while Devoted is on');
 
 -- Devoted ends: the pieces stay, the personality shows as Calm.
 reset role;
@@ -53,6 +55,8 @@ select is(array_length(devoted_my_pieces(), 1), 6, 'claimed pieces are kept afte
 select pg_temp.act_as('bbbbbbbb-0000-0000-0000-0000000000e2');
 select is((select rank_face(p, 'bbbbbbbb-0000-0000-0000-0000000000e2')->>'persona' from rank_players p where name = 'Amal'), 'calm',
   'a Devoted personality shows as Calm to friends once Devoted has ended');
+select is((select rank_face(p, 'bbbbbbbb-0000-0000-0000-0000000000e2')->>'dv' from rank_players p where name = 'Amal'), 'false',
+  'the member badge goes when Devoted ends');
 
 select * from finish();
 rollback;

@@ -18,6 +18,12 @@ import { repairStreak } from '../../data/shop';
 import { streak } from '../../data/journey';
 import { isIOS, shareableLink } from '../../native';
 import { feel } from '../../haptics';
+import { crestArt } from './devotedTag';
+import { drawn } from './base';
+import { hijriDate } from '../../data/hijri';
+import { DEVOTED_SETS, encode } from '../../ui/figure';
+import { devotedFig, devotedLookEl } from '../../ui/devotedLook';
+import { rt, type RankKey } from '../../i18n/ranks';
 
 // Devoted's colour role: a deep violet with the Light's gold (flat, a darker edge; no gradient on buttons).
 const VIOLET = '#ff7c4dff', VIOLET_E = '#ff5b34d6', GOLD = '#ffffc83d', WHITE = '#ffffffff';
@@ -32,6 +38,8 @@ const PERKS: [string, DevotedKey, DevotedKey, boolean?][] = [
   ['flame', 'dv.pStreak', 'dv.pStreakSub'], ['shirt', 'dv.pLook', 'dv.pLookSub', true], ['mood', 'dv.pCharacter', 'dv.pCharacterSub', true],
   ['book', 'dv.pHifz', 'dv.pHifzSub', true], ['film', 'dv.pStudio', 'dv.pStudioSub', true],
 ];
+
+const wornCode = (m: number) => encode(devotedFig(m));
 
 /** The offer to show for a plan: the free-trial one when this account may have it, else the base plan. */
 function pick(offers: Offer[], plan: Plan): Offer | undefined {
@@ -59,10 +67,20 @@ export function mount(root: HTMLElement, at?: string): () => void {
     haptic(10);
     const r = await buy(o);
     if (r === 'signin') { await signIn().catch(() => { /* cancelled */ }); return; }
-    if (r === 'done') { toast(dvt('dv.thanks')); feel('confirm'); if (devoted().plan === 'family') fam = await myFamily().catch(() => null); void scheduleTrialReminder(); }
+    if (r === 'done') { feel('confirm'); void welcome(); if (devoted().plan === 'family') fam = await myFamily().catch(() => null); void scheduleTrialReminder(); }
     else if (r === 'pending') toast(dvt('dv.pending'));
     else if (r === 'failed') toast(dvt('dv.failed'));
   });
+
+  /** The joining moment (the phone's own scene); a toast where the phone cannot play it. */
+  const welcome = async () => {
+    const m = await import('../moment');
+    if (!m.momentsNative()) { toast(dvt('dv.thanks')); return; }
+    const month = hijriDate(new Date())?.month ?? 0;
+    const ok = await (await import('../moments/devotedScene')).playDevotedWelcome({ figure: wornCode(month),
+      words: { kicker: dvt('dv.wKick'), title: dvt('dv.wTitle'), line: dvt('dv.wLine', { month: dvt(`dv.month.${month}` as DevotedKey) }), go: dvt('dv.wGo') } });
+    if (!ok) toast(dvt('dv.thanks'));
+  };
 
   const scr = surface('devoted', root, async (tp: Taps, L: Look): Promise<Built> => {
     const d = devoted(), signedIn = !!account();
@@ -71,12 +89,23 @@ export function mount(root: HTMLElement, at?: string): () => void {
       colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap: tp.on(() => { haptic(6); history.back(); }), label: t('common.close') }, img(backK, 24)),
       tx(dvt('dv.title'), 20, L.text, { wt: 900, grow: 1, ln: 1 }));
 
-    // The hero: the Light's star on Devoted's night violet.
-    const hero = colN({ r: 24, p: [22, 20, 22, 20], gap: 8, al: 'c', bg: '#ff2a1a5c', g: { a: 160, s: [[0, '#ff4a2a9c'], [1, '#ff1c1240']] }, edge: [4, '#ff120b2c'] },
-      img(starK, 44),
+    // The hero (owner 2026-12-13, "premium like Duolingo's Super"): Devoted's night violet, its crest in gold with the
+    // sheen, the user's own character wearing this month's set, and what that set is. Art only; the buttons stay flat.
+    const month = hijriDate(new Date())?.month ?? 0, set = DEVOTED_SETS[month];
+    const worn = devotedFig(month), wornCode = encode(worn);
+    const [crestK, meK] = await Promise.all([crestArt(84), drawn(`dv-hero:${wornCode}`, () => devotedLookEl(worn, 160, 176), 160, 176)]);
+    const setLine = set ? set.map((x) => rt(`fb.${x.replace(':', '.')}` as RankKey)).join(' · ') : '';
+    const hero = colN({ r: 26, p: [18, 18, 20, 18], gap: 6, al: 'c', bg: '#ff22154f', g: { a: 160, s: [[0, '#ff4a2a9c'], [0.6, '#ff2a1a5c'], [1, '#ff160e33']] }, bd: [2, alpha(GOLD, 0.55)], edge: [4, '#ff120b2c'] },
+      row({ gap: 4, al: 'c', jc: 'c' },
+        colN({ w: 96, h: 96, al: 'c', jc: 'c', r: 48, bg: alpha(GOLD, 0.16) }, img(crestK, 84, 84)),
+        meK ? img(meK, 160, 176) : null),
       tx(d.on ? dvt('dv.on') : dvt('dv.head'), 24, WHITE, { wt: 900, ta: 'c' }),
       d.on ? tx(d.member ? dvt('dv.through') : d.trial ? dvt('dv.trialEnds', { date: day(d.until) }) : d.renews ? dvt('dv.renews', { date: day(d.until) }) : dvt('dv.ends', { date: day(d.until) }), 15, '#ddffffff', { wt: 600, ta: 'c', lh: 21 })
-        : tx(dvt('dv.sub'), 15, '#ddffffff', { wt: 500, ta: 'c', lh: 21 }));
+        : tx(dvt('dv.sub'), 15, '#ddffffff', { wt: 500, ta: 'c', lh: 21 }),
+      set ? colN({ p: [8, 12, 8, 12], r: 14, gap: 2, al: 'c', bg: '#26ffffff', bd: [1, alpha(GOLD, 0.45)] },
+        tx(`${dvt('dv.monthNow')} · ${dvt(`dv.month.${month}` as DevotedKey)}`, 12, GOLD, { wt: 900, ta: 'c' }),
+        tx(setLine, 13, WHITE, { wt: 700, ta: 'c', lh: 18 })) : null);
+    void starK;
 
     const perks = meCard(L, {}, tx(dvt('dv.perks'), 18, L.text, { wt: 900 }),
       ...PERKS.map(([, h, s, soon], i) => row({ gap: 12, al: 'c', p: [4, 0, 4, 0] },

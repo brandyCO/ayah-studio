@@ -4,7 +4,8 @@
 // the Devoted page. That sheet is opened only by the user's own tap, so it is not an offer and does not count against the
 // offer rules (data/offers.ts).
 import { colN, row, type N } from '../nativeUi';
-import { iconArt, img, lightStarK, tx } from './base';
+import { iconArt, img, lightStarK, svgArt, tx } from './base';
+import { devotedCrest } from '../../ui/devotedCrest';
 import { nativeSheet } from '../kit';
 import { bigBtn } from './dialogs';
 import { dvt } from '../../i18n/devoted';
@@ -19,6 +20,18 @@ export interface DevotedArt { star: string; lock: string }
 let art: Promise<DevotedArt> | null = null;
 export const devotedArt = (): Promise<DevotedArt> =>
   (art ??= Promise.all([lightStarK(14), iconArt('lock', 12, WHITE)]).then(([star, lock]) => ({ star, lock })));
+
+/** Devoted's crest as art (ui/devotedCrest.ts): the member badge beside a name, the page's hero, the members' chip. */
+export const crestArt = (size: number) => svgArt(`dvcrest${size > 20 ? 's' : ''}`, devotedCrest(size > 20), size, size, '#ffffffff', '0 0 100 100');
+
+/** The member badge others see beside a name (rank_face.dv): the crest and, where there is room, "Devoted member". */
+export async function memberBadge(L: { text: string }, small: boolean): Promise<N> {
+  const k = await crestArt(small ? 16 : 20);
+  if (small) return img(k, 16, 16, { label: dvt('dv.member') })!;
+  return row({ p: [3, 10, 3, 6], r: 99, gap: 5, al: 'c', fit: true, bg: alpha(DV_VIOLET, 0.24), bd: [1.5, alpha(DV_GOLD, 0.7)] },
+    img(k, 20, 20), tx(dvt('dv.member'), 12, L.text, { wt: 900 }));
+}
+const alpha = (c: string, a: number) => `#${Math.round(a * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
 
 /** The tag: the Light star on violet and the word Devoted. Small sits on tiles, otherwise beside a title. */
 export function devotedTag(a: DevotedArt, small = false): N {

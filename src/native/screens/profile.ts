@@ -92,7 +92,8 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
     row({ gap: 8, al: 'c' }, flagK ? img(flagK, 24, 18) : null, tx(o.guest ? name : o.mine ? `${name} · ${ft('fr.you2')}` : name, 26, L.text, { wt: 900, ln: 2, lh: 30, grow: 1 })),
     row({ gap: 6, wrap: true },
       p.tier !== undefined && !o.guest ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha(tc, 0.22), fit: true }, tx(rt(`rk.tier.${tierOf(p.tier)}` as RankKey), 12, tierText, { wt: 900 })) : null,
-      p.lamp && !p.private ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha('#ffffc83d', 0.22), fit: true }, tx(rt(`rk.lamp${p.lamp}` as RankKey), 12, L.text, { wt: 800 })) : null),
+      p.lamp && !p.private ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha('#ffffc83d', 0.22), fit: true }, tx(rt(`rk.lamp${p.lamp}` as RankKey), 12, L.text, { wt: 800 })) : null,
+      (p.dv || (o.mine && (await import('../../data/devoted')).isDevoted())) && !p.private ? await import('./devotedTag').then((m) => m.memberBadge(L, false)) : null),
   ];
   const count = (k: string, n: number, label: string, tap?: string) => colN({ k, al: 'c', p: [6, 22, 6, 22], r: 14, bg: '#12ffffff', fit: true, tap },
     tx(num(n), 18, L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 600 }));
