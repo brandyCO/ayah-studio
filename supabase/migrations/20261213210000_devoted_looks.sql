@@ -4,7 +4,8 @@
 -- character's personality is kept on the player so friends see it; a Devoted personality shows as Calm once Devoted
 -- has ended (the choice is kept and comes back with Devoted).
 
--- The sets, by Hijri month (src/ui/figure.ts DEVOTED_SETS). Code positions: outfit 9, hold 12, bg 14 (base 36).
+-- The sets, by Hijri month (src/ui/figure.ts DEVOTED_SETS). Code positions: outfit 9, hold 12, bg 14 (base 36);
+-- outfits from 36 carry their high part in the face digit (position 1): face % 3 + 3 * (outfit / 36).
 create table if not exists public.devoted_looks (
   piece text primary key,
   month int not null check (month between 1 and 12)
@@ -12,7 +13,16 @@ create table if not exists public.devoted_looks (
 insert into public.devoted_looks (piece, month) values
   ('outfit:28', 7), ('hold:21', 7), ('bg:15', 7),
   ('outfit:29', 8), ('hold:22', 8), ('bg:16', 8),
-  ('outfit:30', 9), ('hold:23', 9), ('bg:17', 9)
+  ('outfit:30', 9), ('hold:23', 9), ('bg:17', 9),
+  ('outfit:31', 10), ('hold:24', 10), ('bg:18', 10),
+  ('outfit:32', 11), ('hold:25', 11), ('bg:19', 11),
+  ('outfit:33', 12), ('hold:26', 12), ('bg:20', 12),
+  ('outfit:34', 1), ('hold:27', 1), ('bg:21', 1),
+  ('outfit:35', 2), ('hold:28', 2), ('bg:22', 2),
+  ('outfit:36', 3), ('hold:29', 3), ('bg:23', 3),
+  ('outfit:37', 4), ('hold:30', 4), ('bg:24', 4),
+  ('outfit:38', 5), ('hold:31', 5), ('bg:25', 5),
+  ('outfit:39', 6), ('hold:32', 6), ('bg:26', 6)
 on conflict (piece) do update set month = excluded.month;
 
 create table if not exists public.devoted_pieces (
@@ -46,33 +56,48 @@ $$;
 revoke all on function public.devoted_claim_set(int), public.devoted_my_pieces() from public, anon;
 grant execute on function public.devoted_claim_set(int), public.devoted_my_pieces() to authenticated;
 
+/** The value of one base-36 digit. */
+create or replace function public.rank_b36v(c text) returns int
+language sql immutable set search_path = '' as $$
+  select greatest(strpos('0123456789abcdefghijklmnopqrstuvwxyz', c) - 1, 0);
+$$;
+
+/** Whether a character code wears a piece ('outfit:31', 'hold:6', 'glasses:3', 'bg:8'); outfit = its decoded outfit. */
+create or replace function public.rank_piece_on(code text, outfit int, pc text) returns boolean
+language sql immutable set search_path = '' as $$
+  select case split_part(pc, ':', 1)
+    when 'outfit' then outfit = split_part(pc, ':', 2)::int
+    else public.rank_b36v(substr(code, case split_part(pc, ':', 1) when 'glasses' then 11 when 'hold' then 12 else 14 end, 1))
+      = split_part(pc, ':', 2)::int end;
+$$;
+
 -- The board character: prize pieces (as before) and Devoted pieces only for those who have them.
 create or replace function public.rank_set_figure(code text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   me uuid := public.rank_me();
   pc text;
-  pos int;
-  v text;
+  v int;
+  outfit int;
 begin
   if not exists (select 1 from public.rank_players where user_id = me) then raise exception 'Not playing yet' using errcode = '22023'; end if;
   if code is not null and code !~ '^[0-9a-z]{14}([0-9a-z]{8})?$' then raise exception 'No such character' using errcode = '22023'; end if;
-  if code is not null and substr(code, 9, 1) = '6'
+  if code is not null then
+    outfit := public.rank_b36v(substr(code, 9, 1)) + 36 * (public.rank_b36v(substr(code, 1, 1)) / 3);
+  end if;
+  if code is not null and outfit = 6
     and not exists (select 1 from public.rank_prizes where user_id = me and place = 1) then
     raise exception 'Not won yet' using errcode = '42501';
   end if;
   if code is not null then
     foreach pc in array array['outfit:7', 'hold:6', 'glasses:3', 'bg:8', 'hold:7', 'bg:9'] loop
-      pos := case split_part(pc, ':', 1) when 'outfit' then 9 when 'glasses' then 11 when 'hold' then 12 when 'bg' then 14 end;
-      if substr(code, pos, 1) = split_part(pc, ':', 2)
+      if public.rank_piece_on(code, outfit, pc)
         and not exists (select 1 from public.rank_prizes where user_id = me and piece = pc) then
         raise exception 'Not won yet' using errcode = '42501';
       end if;
     end loop;
     for pc in select piece from public.devoted_looks loop
-      pos := case split_part(pc, ':', 1) when 'outfit' then 9 when 'hold' then 12 when 'bg' then 14 end;
-      v := lower(public.rank_b36(split_part(pc, ':', 2)::int));
-      if substr(code, pos, 1) = v and not exists (select 1 from public.devoted_pieces where user_id = me and piece = pc) then
+      if public.rank_piece_on(code, outfit, pc) and not exists (select 1 from public.devoted_pieces where user_id = me and piece = pc) then
         raise exception 'Not claimed' using errcode = '42501';
       end if;
     end loop;
