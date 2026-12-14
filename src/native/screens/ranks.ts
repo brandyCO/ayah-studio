@@ -77,7 +77,8 @@ export function mount(root: HTMLElement): () => void {
     });
     // The page's `.topbar` (title, the ⓘ as `.rk-info-btn`, News, the bell) and, signed in, the tabs under it.
     const ib = cssBox('button.rk-info-btn'), it = cssText('button.rk-info-btn');
-    const info = colN({ ...ib, w: 32, h: 32, r: 16, al: 'c', jc: 'c', tap: tp.on(openHow), label: rt('rk.info') }, tx('i', it.z ?? 15, it.c ?? VIOLET, { wt: 900 }));
+    // Ring and tint mixed here: ranks.css says them with color-mix(), which WebView 109 (QA's API 33) drops (no ring there).
+    const info = colN({ ...ib, bd: [2, mix(VIOLET, L.line, 0.55)], bg: mix(VIOLET, L.card, 0.1), w: 32, h: 32, r: 16, al: 'c', jc: 'c', tap: tp.on(openHow), label: rt('rk.info') }, tx('i', it.z ?? 15, it.c ?? VIOLET, { wt: 900 }));
     const top = colN({ bg: L.bg },
       await (await import('./mainTop')).mainTopBar(tp, L),
       account() ? colN({ p: [4, 16, 8, 16] }, row({ gap: 4, al: 'c' }, ...tabs, colN({ grow: 1 }), info)) : null);
