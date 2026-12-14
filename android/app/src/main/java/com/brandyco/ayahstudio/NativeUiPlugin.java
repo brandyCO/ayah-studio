@@ -128,21 +128,37 @@ public class NativeUiPlugin extends Plugin {
         } catch (Throwable ignored) { }
     }
 
+    /** The app's night mode changed while it runs (Settings → Appearance, or the phone's own mode with "system"): the
+     *  web view keeps the prefers-color-scheme it was made with, so the page is told (src/scheme.ts forceScheme). */
+    @Override protected void handleOnConfigurationChanged(android.content.res.Configuration c) {
+        super.handleOnConfigurationChanged(c);
+        // From the app's own mode, not `c`: with dark or light chosen, the phone's own switch still arrives here first.
+        boolean night = appNight();
+        // the window behind the page: SystemBars (told first) has just set it to the splash colour
+        if (getActivity() instanceof AppActivity) ((AppActivity) getActivity()).nightInPlace(night);
+        JSObject e = new JSObject(); e.put("night", night);
+        notifyListeners("night", e);
+    }
+    /** The scheme the app is in (or about to be in): its chosen mode, the phone's own with "system". */
+    private boolean appNight() {
+        String m = getContext().getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE).getString("mode", "system");
+        return m.equals("dark") || (!m.equals("light") && AppActivity.isNight(android.content.res.Resources.getSystem()));
+    }
+
     /** Settings → Appearance: "dark" (new installs), "light" or "system"; read back with no mode. */
     @PluginMethod public void appearance(PluginCall call) {
         android.content.SharedPreferences p = getContext().getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE);
-        String m = call.getString("mode"), hash = call.getString("hash");
+        String m = call.getString("mode");
         if (m != null && (m.equals("dark") || m.equals("light") || m.equals("system")) && !m.equals(p.getString("mode", null))) {
             p.edit().putString("mode", m).commit();
             main.post(() -> {
                 android.app.Activity a = getActivity();
-                boolean before = a != null && AppActivity.isNight(a.getResources());
+                // AppCompat switches the night mode in place (the activity handles uiMode: its resources change and
+                // onConfigurationChanged runs, which tells the page below). Making the activity again (as before)
+                // started the whole app again: a blank cream / black page for seconds, a phone busy for a minute at 6x
+                // (QA run 203). The page now changes its own scheme (src/scheme.ts); only the window is set here.
                 AppActivity.applyAppearance(getContext());
-                boolean after = m.equals("dark") || (m.equals("system") && AppActivity.isNight(android.content.res.Resources.getSystem()));
-                // The activity handles uiMode itself (no restart when the phone's own mode changes), so the web view
-                // never hears of the new night mode and keeps its prefers-color-scheme (QA gate 2026-12-07): the app is
-                // started again in place, on the screen it was on, without the opening.
-                if (a instanceof AppActivity && before != after) ((AppActivity) a).restartForAppearance(hash, after);
+                if (a instanceof AppActivity) ((AppActivity) a).nightInPlace(appNight());
             });
         }
         // Kit text size: the page asks for its scale (1–1.3×, from the phone's text size and Easy mode) before any screen
@@ -150,6 +166,7 @@ public class NativeUiPlugin extends Plugin {
         Double ts = call.getDouble("ts");
         if (ts != null && ts > 0) NativeUi.TS = (float) Math.max(1, Math.min(1.3, ts));
         JSObject r = new JSObject(); r.put("mode", p.getString("mode", "system"));
+        r.put("night", appNight()); // the page tells its style sheets (src/scheme.ts)
         r.put("fontScale", getContext().getResources().getConfiguration().fontScale); r.put("ts", NativeUi.TS);
         call.resolve(r);
     }

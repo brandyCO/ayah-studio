@@ -14,7 +14,8 @@
 //   #/ramadan          today's Ramadan portion (from a reminder)
 //   #/season           the Ramadan season: countdown and what unlocks (before), its home (during), the recap (Eid)
 //   #/kids[/N]         the Kids space (docs/kids.md): while it is on, every other address leads here
-import './polyfills'; // first: before any other module runs
+import './scheme'; // first: every colour-scheme query of the app goes through it (Settings → Appearance in place)
+import './polyfills'; // before any other module runs
 import { busyNow, whenQuiet } from './quiet';
 import './styles.css';
 import { closeSheetsOnRoute } from './ui/backCloses';

@@ -571,6 +571,10 @@ public final class NativeUi {
                     if (n.hasG) {
                         double ang = Math.toRadians(n.ga); float vx = (float) Math.sin(ang), vy = (float) -Math.cos(ang), L = Math.abs(b.w * vx) + Math.abs(b.h * vy);
                         int[] cs = new int[n.gc.length]; for (int i = 0; i < cs.length; i++) cs[i] = alpha(n.gc[i], a);
+                        // A shader is drawn at the paint's own alpha: whatever the last colour left there (the shadow pass's
+                        // 0.004, a see-through edge) made the gradient all but vanish (QA run 203: Ranks' league card in light
+                        // was only its shadow, white text on pale mint). The stops already carry the alpha.
+                        paint.setColor(0xff000000);
                         paint.setShader(new LinearGradient(x + b.w / 2 - vx * L / 2, y + b.h / 2 - vy * L / 2, x + b.w / 2 + vx * L / 2, y + b.h / 2 + vy * L / 2, cs, n.gp, Shader.TileMode.CLAMP));
                     } else { paint.setShader(null); paint.setColor(alpha(n.bg, a)); }
                     c.drawPath(path, paint);
