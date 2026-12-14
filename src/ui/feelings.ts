@@ -9,7 +9,8 @@ export type Ch = 'sq' | 'lift' | 'tilt' | 'dip';
 export type Keys = [number, number][];
 export type Gesture = 'wave' | 'hello' | 'cheer' | 'happy' | 'encourage' | 'proud' | 'think' | 'surprised' | 'salam' | 'dua'
   | 'heart' | 'pump' | 'point' | 'thumb' | 'greet'
-  | 'grateful' | 'shy' | 'determined' | 'excited' | 'relief' | 'welcome' | 'listen' | 'sleepy';
+  | 'grateful' | 'shy' | 'determined' | 'excited' | 'relief' | 'welcome' | 'listen' | 'sleepy'
+  | 'clap' | 'laugh' | 'peek' | 'amazed' | 'hug' | 'chin' | 'offer';
 
 // Spring stiffness and damping: the body soft with a little overshoot, the head lagging behind it.
 export const K: Record<Ch, [number, number]> = { sq: [420, 17], lift: [300, 20], tilt: [140, 12], dip: [200, 15] };
@@ -58,6 +59,20 @@ export const SCRIPTS: Record<Gesture, Script> = {
   // A listening exercise, a recital: a hand behind the ear, the head tilted to hear.
   listen: { dur: 2.4, pose: 'listen', keys: { tilt: [[0.15, 8], [1.9, 0]], dip: [[0.15, 1], [1.9, 0]] } },
   // Late at night: a big stretch with a yawn.
+  // Devoted personalities (owner approval 2026-12-13). Joyful: two quick claps in front of the chest, a small hop.
+  clap: { dur: 1.6, pose: 'clap', keys: { sq: [[0, -0.04], [0.1, 0.03], [0.3, 0], [0.5, -0.02], [0.65, 0]], lift: [[0.1, 3], [0.4, 0]], dip: [[0.3, 1.5], [0.45, 0], [0.6, 1.5], [0.8, 0]] } },
+  // A big laugh: a hand on the belly, the head back, the body shaking a little.
+  laugh: { dur: 1.9, pose: 'laugh', keys: { tilt: [[0.1, -5], [1.5, 0]], dip: [[0.1, -2], [0.3, 0], [0.45, -2], [0.6, 0], [0.75, -1.5], [1.0, 0]], sq: [[0.1, 0.03], [0.3, -0.02], [0.5, 0.02], [0.8, 0]] } },
+  // Curious: a hand over the eyes like a visor, leaning in to look.
+  peek: { dur: 2.0, pose: 'peek', keys: { tilt: [[0.15, -6], [1.5, 0]], dip: [[0.15, 2], [1.5, 0]], sq: [[0.1, -0.02], [0.4, 0]] } },
+  // Amazed: leaning back, both hands out low and open.
+  amazed: { dur: 1.8, pose: 'amazed', keys: { sq: [[0, -0.05], [0.08, 0.05], [0.4, 0]], lift: [[0.08, 3], [0.5, 0]], dip: [[0.08, -3], [1.3, 0]] } },
+  // Grateful: both arms crossed over the heart, eyes closed, a slow bow.
+  hug: { dur: 2.3, pose: 'hug', keys: { dip: [[0.25, 3.5], [1.7, 0]], sq: [[0.1, 0.02], [0.4, -0.015], [1.6, 0]], tilt: [[0.25, -3], [1.6, 0]] } },
+  // Wise: a hand at the chin, a slow nod.
+  chin: { dur: 2.2, pose: 'chin', keys: { tilt: [[0.15, 4], [1.8, 0]], dip: [[0.6, 2.5], [0.9, 0], [1.2, 2.5], [1.5, 0]] } },
+  // Generous: both hands forward and open, offering.
+  offer: { dur: 2.0, pose: 'offer', keys: { dip: [[0.2, 2.5], [1.5, 0]], sq: [[0.1, -0.02], [0.4, 0]], tilt: [[0.2, -2], [1.5, 0]] } },
   sleepy: { dur: 2.6, pose: 'sleepy', keys: { sq: [[0, 0.03], [0.6, 0.05], [1.9, 0]], lift: [[0.2, 2], [1.9, 0]], tilt: [[0.4, -4], [2.0, 0]] } },
 };
 

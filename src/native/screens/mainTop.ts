@@ -49,13 +49,23 @@ export async function statItems(on: (f: () => void) => string, dark: boolean, o:
 
 /** mainTopBar(tp, L, lead = [], o = {}) → the bar node. `o.bg` its background (default the screen's), `o.news` false
  *  leaves News out, `o.newsLabel` its spoken label. */
-export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: string; news?: boolean; newsLabel?: string; bell?: boolean } = {}): Promise<N> {
+export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: string; news?: boolean; newsLabel?: string; bell?: boolean; devoted?: boolean } = {}): Promise<N> {
   const n = unreadCount();
   let newsDot = false;
   try {
     const { newestNews } = await import('../../together/ranks');
     newsDot = newestNews() > Number(localStorage.getItem('newsSeen') ?? 0);
   } catch { /* ignore */ }
+  // Devoted's chip (owner yes 2026-12-13: on Goals and the profile, not Learn, not a tab): the violet tag, to the Devoted page;
+  // for a member the same chip with a tick, their status.
+  let dvChip: N | null = null;
+  if (o.devoted) {
+    const [{ devotedArt, devotedTag, crestArt }, { isDevoted }, { dvt }] = await Promise.all([import('./devotedTag'), import('../../data/devoted'), import('../../i18n/devoted')]);
+    const on = isDevoted();
+    // a member wears the crest itself (gold rim, sheen): their status at a glance, like Super's badge
+    dvChip = row({ k: 'mt-dv', h: 44, al: 'c', jc: 'c', fit: true, tap: tp.on(() => { haptic(6); location.hash = '#/me/devoted'; }), label: on ? dvt('dv.member') : dvt('dv.tag') },
+      on ? img(await crestArt(30), 30, 30) : devotedTag(await devotedArt()));
+  }
   const [stats, newsK, bellK] = await Promise.all([
     statItems((f) => tp.on(f), L.dark),
     o.news === false ? Promise.resolve('') : iconArt('news', 22, alpha(L.text, 0.8)),
@@ -73,6 +83,7 @@ export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: st
     row({ p: [safe().t + 6, 12, 6, 12], al: 'c', jc: 'b', h: safe().t + 56 },
       ...lead.map((n, i) => ({ ...n, k: n.k ?? `mt-ld${i}` })),
       ...stats,
+      dvChip,
       newsK ? icon('mt-nw', tp.on(() => { haptic(6); location.hash = '#/news'; }), o.newsLabel ?? nwt('nw.title'), newsK, newsDot ? dot : null) : null,
       o.bell === false ? null : icon('mt-bl', tp.on(() => { haptic(6); location.hash = '#/notifications'; }), n ? nt('nt.bell', { n }) : nt('nt.title'), bellK, n ? badge(n) : null)),
     colN({ h: 2, bg: L.line }));

@@ -1150,6 +1150,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         guard let sid = call.getString("sid") else { call.reject("no sid"); return }
         let o = call.options as? [String: Any] ?? [:]
         let slide = (o["slide"] as? NSNumber)?.intValue ?? 0
+        let depth = (o["depth"] as? Bool) ?? false
         DispatchQueue.main.async {
             guard let s = self.surfs[sid] else { call.reject("not shown"); return }
             if let ww = o["w"] { s.w = num(ww) }
@@ -1171,9 +1172,14 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                 if let sv = s.sv { sv.contentSize = CGSize(width: s.w, height: s.topH + bodyH + s.dockB); sv.contentOffset = .zero }
                 let dist = s.w * (self.rtl ? -1 : 1) * CGFloat(slide)
                 next.transform = CGAffineTransform(translationX: dist, y: 0)
-                UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0, options: [.allowUserInteraction], animations: {
-                    next.transform = .identity; old.transform = CGAffineTransform(translationX: -dist, y: 0); old.alpha = 0
+                // depth: the old step falls back a third of the way, smaller and fading, under the new one (a stack of steps).
+                UIView.animate(withDuration: depth ? 0.38 : 0.32, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0, options: [.allowUserInteraction], animations: {
+                    next.transform = .identity
+                    old.transform = depth ? CGAffineTransform(translationX: -dist * 0.28, y: 0).scaledBy(x: 0.94, y: 0.94) : CGAffineTransform(translationX: -dist, y: 0)
+                    if !depth { old.alpha = 0 }
                 }, completion: { _ in old.removeFromSuperview() })
+                // depth: the old step is gone from sight early (.18 s) so the two never read as one jumble.
+                if depth { UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .allowUserInteraction], animations: { old.alpha = 0 }) }
                 call.resolve(out)
                 return
             }

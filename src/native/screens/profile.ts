@@ -92,7 +92,8 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
     row({ gap: 8, al: 'c' }, flagK ? img(flagK, 24, 18) : null, tx(o.guest ? name : o.mine ? `${name} · ${ft('fr.you2')}` : name, 26, L.text, { wt: 900, ln: 2, lh: 30, grow: 1 })),
     row({ gap: 6, wrap: true },
       p.tier !== undefined && !o.guest ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha(tc, 0.22), fit: true }, tx(rt(`rk.tier.${tierOf(p.tier)}` as RankKey), 12, tierText, { wt: 900 })) : null,
-      p.lamp && !p.private ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha('#ffffc83d', 0.22), fit: true }, tx(rt(`rk.lamp${p.lamp}` as RankKey), 12, L.text, { wt: 800 })) : null),
+      p.lamp && !p.private ? row({ p: [3, 10, 3, 10], r: 99, bg: alpha('#ffffc83d', 0.22), fit: true }, tx(rt(`rk.lamp${p.lamp}` as RankKey), 12, L.text, { wt: 800 })) : null,
+      (p.dv || (o.mine && (await import('../../data/devoted')).isDevoted())) && !p.private ? await import('./devotedTag').then((m) => m.memberBadge(L, false)) : null),
   ];
   const count = (k: string, n: number, label: string, tap?: string) => colN({ k, al: 'c', p: [6, 22, 6, 22], r: 14, bg: '#12ffffff', fit: true, tap },
     tx(num(n), 18, L.text, { wt: 900 }), tx(label, 12, L.muted, { wt: 600 }));
@@ -240,7 +241,7 @@ export function mount(root: HTMLElement): () => void {
     const guest = !account();
     const p: Profile = !guest && prof ? prof : guestProfile(row0, guest ? null : account()?.name ?? null);
     // the same main top bar as every other tab: its colour, sizes and spacing (Marwan 2026-12-07: no gold band)
-    const top = await (await import('./mainTop')).mainTopBar(tp, L);
+    const top = await (await import('./mainTop')).mainTopBar(tp, L, [], { devoted: true });
     const [hero, ...kids] = await profileKids(tp, L, p, { mine: true, guest, buttons, change: (next) => { prof = next; scr.paint(); }, refresh: () => void load(), paint: () => scr.paint() });
     // Doors: the wardrobe, stats & badges, the library.
     const door = (k: string, label: string, hash: string) => row({ k, p: [14, 16, 14, 16], r: 18, bg: '#6b0a0618', bd: [1, '#14ffffff'], al: 'c', tap: tp.on(() => { haptic(6); location.hash = hash; }) },

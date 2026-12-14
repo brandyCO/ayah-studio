@@ -16,6 +16,7 @@ import { isFireDay, isFriendFireDay } from '../data/fireDays';
 import { dayTotals, islamicTotals, rankDay, utcOff, watchMaghrib, weekEndAt } from '../data/rankDay';
 import { Offline, isOffline, sendLater, watchOutbox } from './outbox';
 import { shopAdd } from '../data/garden';
+import { notePersonas } from '../data/persona';
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   if (navigator.onLine === false) throw new Offline('offline');
@@ -23,6 +24,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
   const { data, error, status } = await sb.rpc(fn, args);
   // status 0 = no answer at all (no connection, or it gave up): the caller may keep the action for later (outbox.ts).
   if (error) throw status === 0 ? new Offline(localMsg(error.message)) : new Error(localMsg(error.message));
+  notePersonas(data);
   return data as T;
 }
 /** Sends now, or with no connection keeps it to send later (outbox.ts) and resolves as if it went. */
@@ -43,7 +45,7 @@ export const LEAGUE = { size: 15, up: 3, down: 3, downFrom: 8 };
 export const POINTS = { page: 10, minute: 2, surah: 30, reel: 15, lesson: 15, flawless: 10, day: 20 };
 
 /** A player on a board. A private player shows no name or avatar (name null). */
-export interface Row { name: string | null; score: number; me: boolean; lamp?: number; pid?: string | null; xp?: number | null; tier?: number; move?: number; avatar?: number | null; frame?: number; private?: boolean; blocked?: boolean; figure?: string | null; room?: string | null; flag?: string | null; fx?: number }
+export interface Row { name: string | null; score: number; me: boolean; lamp?: number; pid?: string | null; xp?: number | null; tier?: number; move?: number; avatar?: number | null; frame?: number; private?: boolean; blocked?: boolean; figure?: string | null; room?: string | null; flag?: string | null; fx?: number; persona?: string; dv?: boolean }
 export type Metric = 'all' | 'pages' | 'listen' | 'surahs' | 'reels';
 export const METRICS: Metric[] = ['all', 'pages', 'listen', 'surahs', 'reels'];
 /** This week's quest, the same for everyone (server: rank_quest). */
@@ -334,7 +336,7 @@ export async function socialUnchanged(tag: string, only: 'all' | 'own' | 'rival'
 export const markSocialSeen = (tag: string, p: string | null) => { if (p) socialSeen.set(tag, p); };
 export const rankStatus = (fresh = false) => cached('status', async () => {
   const s = await rpc<Status | null>('rank_status', { d: rankDay() });
-  if (s) { setMyXp(s.total); s.figure = await myFigure(); await sendLocalFigure(); void sendRoom(); void sendProfile(); }
+  if (s) { setMyXp(s.total); s.figure = await myFigure(); await sendLocalFigure(); void sendRoom(); void sendProfile(); void sendPersona(); void pullDevotedPieces(); }
   return s;
 }, fresh);
 // The character from the builder (src/ui/figure.ts): kept on this device too, so the status needs no change on the server.
@@ -367,6 +369,30 @@ export async function sendRoom() {
     await rpc('rank_set_room', { code });
     localStorage.setItem(ROOM_SENT, code);
   } catch { /* not playing yet, or offline: try again next time */ }
+}
+/** The personality friends see (Devoted ones checked by the server): sent when it changed, once playing. */
+const PERSONA_SENT = 'rankPersonaSent';
+export async function sendPersona() {
+  if (!account()) return;
+  try {
+    const p = (await import('../data/persona')).persona();
+    if (localStorage.getItem(PERSONA_SENT) === p) return;
+    await rpc('rank_set_persona', { p });
+    localStorage.setItem(PERSONA_SENT, p);
+  } catch { /* not playing yet, or offline: try again next time */ }
+}
+/** Claims a Devoted month's set on the account (kept after Devoted ends), and brings back the pieces the account keeps
+ *  (another phone, a reinstall). */
+export async function claimDevotedSet(month: number) {
+  if (!account()) return;
+  try { await rpc('devoted_claim_set', { p_month: month }); } catch { /* offline: the pieces stay on this phone, retried next time */ }
+}
+export async function pullDevotedPieces() {
+  if (!account()) return;
+  try {
+    const got = await rpc<string[] | null>('devoted_my_pieces', {});
+    for (const id of got ?? []) shopAdd(`fg:${id}`, 0);
+  } catch { /* try again next time */ }
 }
 /** A character made before signing in goes up the first time the boards are read. */
 async function sendLocalFigure() {

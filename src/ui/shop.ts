@@ -329,7 +329,7 @@ export async function openShop(o: ShopOpts = {}): Promise<void> {
       out.push({
         id: `fg:${piece}`, sec: season ? 'season' : 'won', name: partName(piece), rar: p.r, for: 'sh.forChar', art: figArt(piece), big: figBig(piece), bare: figBare, why: season ? 'sh.why.season' : 'sh.why.won',
         state: () => (ownsPiece(piece) ? 'own' : 'locked'),
-        how: p.how === 'week' ? `${sht('sh.top3')} · ${rt('fb.how.week')}` : howText(p.how),
+        how: p.how === 'week' ? `${sht('sh.top3')} · ${rt('fb.how.week')}` : howText(p.how, piece),
         when: season ? () => { const n = daysUntilSeason(p.how); return n === 0 ? sht('sh.onNow') : n > 0 ? sht('sh.backIn', { n }) : ''; }
           : p.how === 'week' && PIECES.includes(piece) ? () => { const n = pieceWeeks(piece, week()); return n === 0 ? sht('sh.thisWeek') : n > 0 ? (n === 1 ? sht('sh.nextWeek') : sht('sh.backWeeks', { n })) : ''; } : undefined,
         progress: need ? () => [Math.min(best(), need), need] : bd ? () => [Math.min(bd.have(), bd.need), bd.need] : undefined, count: !!bd,

@@ -5,6 +5,8 @@
 // hadith card's photos are in it too, cropped full screen);
 // the same photo and strokes come back when the counter reopens that day. Drawn only while a stroke moves.
 
+import { tasbihShown } from '../data/devoted';
+
 const PICS = ['10879199', '10880743', '11203200', '12249381', '13651742', '1366913', '14024555', '14055688',
   '14404263', '1526713', '1542493', '15740865', '1624889', '16252909', '16744874', '17598840', '18552412',
   '18569424', '2100387', '2260958', '2382803', '2449510', '25953503', '2605867', '2683365', '27774108', '28600482',
@@ -208,7 +210,8 @@ export function tasbihPicture(onChange: (shown: number) => void): TasbihPicture 
     set(id, count, g, tap) {
       const fresh = id !== dhikr || g !== goal;
       goal = Math.max(1, g);
-      const k = stepOf(count);
+      // Devoted paints the whole picture; the free tier sees its first strokes as a taste (owner 10 Dec 2026).
+      const k = stepOf(tasbihShown(count, goal));
       if (fresh) {
         dhikr = id; pic = pickFor(id);
         strokes = makeStrokes(strokesFor(goal), hash(`${today()}|${id}|${pic}|${goal}`));

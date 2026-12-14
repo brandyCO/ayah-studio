@@ -154,6 +154,7 @@ const BUILDERS: Record<string, () => Promise<{ mount(root: HTMLElement, at?: str
   surahs: () => import('./native/screens/surahList'),
   translation: () => import('./native/screens/translation').then((m) => ({ mount: (r: HTMLElement) => m.mount(r, 1), mountReader: m.mount })),
   'me:widgets': () => import('./native/screens/widgetsPage'),
+  'me:devoted': () => import('./native/screens/devoted'),
   'me:settings': () => import('./native/screens/settings').then((m) => ({ mount: (r: HTMLElement, at?: string) => m.mountSettings(r, at) })),
   ...Object.fromEntries(['streak', 'level', 'stats', 'badges', 'library', 'prayer', 'room', 'wardrobe'].map((k) => [`me:${k}`, () => import('./native/screens/mePages').then((m) => ({ mount: (r: HTMLElement) => m.mountPage(r, k) }))])),
 };
@@ -163,7 +164,7 @@ const FRAME_TAB: Record<string, 'goals' | 'me' | 'ranks'> = { season: 'me', goal
 // Full pages opened over a tab (News, Mail, a hadith and My hadiths, the room, the wardrobe): no tab bar on them, and the
 // player and the reader's bars step aside while they show, as under the rival page and the shop (QA 8 Dec: the bars
 // showed over them with a recitation playing). Back returns to the screen they were opened from (backButton.ts).
-const FULL = new Set(['news', 'notifications', 'hadith', 'me:room', 'me:wardrobe']);
+const FULL = new Set(['news', 'notifications', 'hadith', 'me:room', 'me:wardrobe', 'me:devoted']);
 const fullHash = (h: string) => { const [, v, a] = h.split('/'); return FULL.has(v) || (v === 'me' && FULL.has(`me:${a}`)); };
 const frameTab = (k: string) => (FULL.has(k) ? undefined : FRAME_TAB[k] ?? (k.startsWith('me:') ? 'me' : undefined));
 const builder = (k: string) => {
@@ -370,8 +371,9 @@ async function route() {
         }, 350);
       }
       const bm = !a || act ? builder('me') : !b ? builder(`me:${a}`) : undefined;
-      const bs = a === 'settings' ? builder('me:settings') : undefined;
+      const bs = a === 'settings' ? builder('me:settings') : a === 'devoted' ? builder('me:devoted') : undefined;
       if (bs) c = (await bs()).mount(screen, b);
+      else if (a === 'devoted') c = (await import('./ui/devotedWeb')).showDevotedWeb(screen);
       else if (bm) c = (await bm()).mount(screen);
       else if (a === 'widgets') c = await (await import('./ui/widgetsPage')).showMeWidgets(screen);
       else c = a === 'settings' ? showMeSettings(screen, b) : await showMe(screen, a);
@@ -547,6 +549,8 @@ later(() => void import('./cloud/auth').then(({ onAccount }) => onAccount((a) =>
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !afterFirst) void import('./together/relight').then((m) => m.takeRelights()); });
 // The Ramadan season: its reminders, and the teaser for a new user once their account has synced (first day only).
 setTimeout(() => void import('./ui/seasonCard').then((m) => m.initSeason()), 2500);
+// Devoted, the paid plan (data/devotedBoot.ts): what the account has, its perks, the offer after good moments.
+setTimeout(() => void import('./data/devotedBoot').then((m) => m.initDevoted()), 3000);
 // Ranks: the day's checked totals go to the server when they change (signed in with Google only).
 later(() => void import('./together/ranks').then((m) => m.watchRanks()));
 // The phone short of memory (Sentry AYAH-STUDIO-P: Android killed the page for memory while it was on screen): the

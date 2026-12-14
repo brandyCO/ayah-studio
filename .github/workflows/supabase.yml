@@ -74,3 +74,7 @@ jobs:
           done
           echo "::error::Could not apply the migrations (see above). Check SUPABASE_DB_PASSWORD (Project Settings → Database)."
           exit 1
+      # The Devoted purchase checker (supabase/functions/billing; its secrets are set in Supabase, docs/devoted.md).
+      - name: Deploy the billing function
+        if: env.SUPABASE_ACCESS_TOKEN != '' && env.SUPABASE_DB_PASSWORD != ''
+        run: supabase functions deploy billing --project-ref "$PROJECT_REF" --no-verify-jwt

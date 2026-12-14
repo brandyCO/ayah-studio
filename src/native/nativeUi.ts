@@ -391,7 +391,7 @@ interface Plugin {
   /** The same surface with a new tree: its scroll place and what is pressed are kept. */
   /** The same surface with a new tree: its scroll place and what is pressed are kept; `slide` 1 / -1: the new body comes
    *  in from the end / start side while the old one leaves (a lesson's next card). */
-  update(o: Surface & { slide?: 1 | -1 }): Promise<Laid>;
+  update(o: Surface & { slide?: 1 | -1; depth?: boolean }): Promise<Laid>;
   /** Slides / fades it (CSS px, ms; spring-like ease). */
   move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number; ease?: 'css' }): Promise<void>;
   /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */

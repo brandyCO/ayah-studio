@@ -21,7 +21,7 @@ const out = {};
 // core = the first page's strings (en.ts) and the rest of the app's (enLate.ts): one module for the translations
 out.core = { ...literal(read('src/i18n/en.ts'), 'const en = {', 'en.ts'), ...literal(read('src/i18n/enLate.ts'), 'const late = {', 'enLate.ts') };
 out.studio = literal(read('src/i18n/enStudio.ts'), 'const studio = {', 'enStudio.ts');
-for (const m of ['adhkar', 'badges', 'challenges', 'daily', 'device', 'friends', 'front', 'guide', 'hadith', 'notifs', 'news', 'lampWall', 'learn', 'mePages', 'media', 'moments', 'ranks', 'season', 'shop', 'course']) {
+for (const m of ['adhkar', 'badges', 'challenges', 'daily', 'device', 'friends', 'front', 'guide', 'hadith', 'notifs', 'news', 'lampWall', 'learn', 'mePages', 'media', 'moments', 'ranks', 'season', 'shop', 'course', 'devoted']) {
   out[m] = literal(read(`src/i18n/${m}.ts`), 'const en = {', `${m}.ts`);
 }
 out.noor = literal(read('src/ui/noor.ts'), 'const en = {', 'noor.ts');

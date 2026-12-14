@@ -3,7 +3,8 @@
 // the Sun tier's avatars and frame, the laurel frames of a week's top 3, and the champion avatars for
 // weeks won at #1 (the server checks those, rank_set_look). Never money, never a measure of reward.
 import { shopAdd, shopHas, shopIds, spent, wallet } from './garden';
-import { revive } from './journey';
+import { revive, streak } from './journey';
+import { MONTH_FREEZES, isDevoted, monthKey, useRepair } from './devoted';
 
 export const FREEZE_PRICE = 250;
 export const FREEZE_MAX = 3;
@@ -93,6 +94,18 @@ export function buyFreeze(): boolean {
 }
 /** A freeze won in Ranks (once per prize). */
 export const keepFreeze = (id: string) => shopAdd(`fz:${id}`, 0);
+/** Devoted's two free freezes of the month, kept like won ones (synced; each id counts once, on any device). */
+export function grantDevotedFreezes() {
+  if (!isDevoted()) return;
+  for (let i = 1; i <= MONTH_FREEZES; i++) { const id = `dv${monthKey()}.${i}`; if (!shopHas(`fz:${id}`)) keepFreeze(id); }
+}
+/** Devoted's monthly repair: relights the flame that went out, whatever the days missed. */
+export function repairStreak(): boolean {
+  const lost = streak().lost;
+  if (!lost?.days.length || !useRepair()) return false;
+  revive(lost.days);
+  return true;
+}
 /** Relights a flame that went out with kept freezes, one per missed day. */
 export function useFreezes(days: string[]): boolean {
   if (!days.length || bankedFreezes() < days.length) return false;
