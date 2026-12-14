@@ -66,7 +66,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
   let chosen: Plan | 'ramadan' = ramadanWindow() ? 'ramadan' : 'year';
   // Not yet Devoted: four full screens one after another, like Duolingo Super (owner 2026-12-14, "all in one single page,
   // not like Duolingo"): the look, Free beside Devoted, the year of looks, the free week and the plans.
-  const STEPS = 5;
+  const STEPS = 6;
   let step = 0, slide: 1 | -1 | 0 = 0;
   const go = (to: number) => { if (to < 0) { history.back(); return; } haptic(6); slide = to > step ? 1 : -1;
     // The character leaves with its step (falls back with it), never cut off where it stood.
@@ -266,7 +266,9 @@ export function mount(root: HTMLElement, at?: string): () => void {
       : step === 1 ? page(big(dvt('dv.s1Head')), table)
       : step === 2 ? page(big(dvt('dv.pCharacter')), personas)
       : step === 3 ? page(big(dvt('dv.calHead')), cal)
-      : plans ? colN({ p: [8, 16, 28, 16], gap: 16 }, big(dvt(n > 2 ? 'dv.s4Head' : 'dv.s4Pick')), plans, timeline, freeNote, restoreRow)
+      // Two screens at the end, as Duolingo does: how the free week works, then the plan pick (Marwan 2026-12-14).
+      : step === 4 ? page(big(dvt(timeline ? 'dv.s4Head' : 'dv.s4Pick')), timeline ?? img(crestK, 96, 96, { self: 'c' }), freeNote)
+      : plans ? page(big(dvt('dv.s4Pick')), plans, restoreRow)
       : page(img(crestK, 96, 96, { self: 'c' }), freeNote);
     return { top, dock: step < STEPS - 1 ? next : dock, bg: SKY1, sky, body, slide: sl, depth: true };
   }, ['devoted-changed', 'theme-changed', 'journey-changed']);
