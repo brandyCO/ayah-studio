@@ -42,3 +42,14 @@ Play → Monetization setup → Pub/Sub topic with a push subscription to
 Studio Pro (Studio work is paused by the owner), the monthly outfit art, extra character personalities, Hifz mode and
 personal progress belong to their own threads; they read `isDevoted()`. The harakat voice check (not live yet) must call
 `useVoiceCheck()` before each check.
+
+## The crest, worn (owner 2026-12-14)
+- **Motion**: the kit animation `sheen` on a crest picture (Android `NativeUi.java`, iPhone `NativeUiPlugin.swift`): one flip about
+  its upright axis (0.9 s) when its key first shows (the top bar's key is new each app start: `OPEN_KEY`), then a soft light
+  passes over it every 7 s (0.9 s), clipped to its own shape; the view sleeps between passes; none when the phone's
+  animations are off / Reduce Motion. Bench `bench/dvbadge.html` (`?cap=1` + `__at(ms)`, `?ar=1`).
+- **Wordmark**: DEVOTED (Nunito 1000) / المُخلِص (Noto Sans Arabic Bold, HarfBuzz) as paths, `scripts/make-devoted-wordmark.py` →
+  `src/ui/devotedWordmark.ts`; gold with a violet edge, beside the crest on the profile badge and the streak card.
+- **Tiers** by months Devoted (`devoted_months()`, migration `20261214120000_devoted_tenure.sql`; `my_devoted().months`,
+  `rank_face.dvm`): 3 months gold rim, 6 gold + gems, 12 bright gold, pink gems, a halo; on the boards the avatar ring grows
+  (lilac 2 → gold 2.5 → 3 → bright gold in a violet ring).

@@ -273,9 +273,9 @@ export function mount(root: HTMLElement, at?: string): () => void {
       : step === 2 ? page(big(dvt('dv.pCharacter')), personas)
       : step === 3 ? page(big(dvt('dv.calHead')), cal)
       // Two screens at the end, as Duolingo does: how the free week works, then the plan pick (Marwan 2026-12-14).
-      : step === 4 ? page(big(dvt(timeline ? 'dv.s4Head' : 'dv.s4Pick')), timeline ?? img(crestK, 96, 96, { self: 'c' }), freeNote)
+      : step === 4 ? page(big(dvt(timeline ? 'dv.s4Head' : 'dv.s4Pick')), timeline ?? img(crestK, 96, 96, { self: 'c', anim: 'sheen', k: 'dvpage:4' }), freeNote)
       : plans ? page(big(dvt('dv.s4Pick')), plans, restoreRow)
-      : page(img(crestK, 96, 96, { self: 'c' }), freeNote);
+      : page(img(crestK, 96, 96, { self: 'c', anim: 'sheen', k: 'dvpage:5' }), freeNote);
     return { top, dock: step < STEPS - 1 ? next : dock, bg: SKY1, sky, body, slide: sl, depth: true };
   }, ['devoted-changed', 'theme-changed', 'journey-changed']);
 
