@@ -60,6 +60,7 @@ public class MushafPlugin extends Plugin {
         view.out = new MushafView.Out() {
             @Override public void turn(int page, int turn) { JSObject o = new JSObject(); o.put("page", page); o.put("turn", turn); notifyListeners("turn", o); }
             @Override public void moving(boolean on) { JSObject o = new JSObject(); o.put("on", on); notifyListeners("moving", o); }
+            @Override public void reciteTap(int key) { JSObject o = new JSObject(); o.put("key", key); notifyListeners("reciteTap", o); }
         };
         // Right above the page: the characters' stage and the native tab bar stay above it.
         parent.addView(view, parent.indexOfChild(web) + 1, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -149,6 +150,47 @@ public class MushafPlugin extends Plugin {
                 v.cSkel = color(c.optString("skel"), v.cSkel);
             }
             v.armed();
+        });
+    }
+
+    private static java.util.Set<Integer> keys(JSONObject o, String k) {
+        java.util.Set<Integer> set = new java.util.HashSet<>();
+        org.json.JSONArray a = o.optJSONArray(k);
+        if (a != null) for (int i = 0; i < a.length(); i++) set.add(a.optInt(i, 0));
+        return set;
+    }
+
+    /** Recite mode (MushafRecite; src/ui/recite.ts): its state, sent whole each time something changes. The area and
+     *  the glow's line in CSS px of the web view, as arm's; words as keys s * 1e6 + a * 1000 + position. */
+    @PluginMethod
+    public void recite(PluginCall call) {
+        final JSObject o = call.getData();
+        ui(call, (v) -> {
+            MushafRecite r = v.recite;
+            if (!o.optBoolean("on")) { if (r.on) v.reciteEnds(); return; }
+            boolean was = r.on, wasBig = r.big;
+            int[] a = new int[2], b = new int[2];
+            getBridge().getWebView().getLocationInWindow(a);
+            v.getLocationInWindow(b);
+            float dpr = v.dpr;
+            r.ax = (float) o.optDouble("x") * dpr + a[0] - b[0];
+            r.ay = (float) o.optDouble("y") * dpr + a[1] - b[1];
+            r.aw = (float) o.optDouble("w") * dpr;
+            r.ah = (float) o.optDouble("h") * dpr;
+            double gy = o.optDouble("glowY", -1);
+            r.glowY = gy < 0 ? -1 : (float) gy * dpr + a[1] - b[1];
+            r.big = o.optBoolean("big"); r.hide = o.optBoolean("hide"); r.listen = o.optBoolean("listen");
+            r.from = o.optInt("from", v.page); r.to = Math.max(r.from, o.optInt("to", r.from)); r.lens = o.optInt("lens", 0);
+            r.said = keys(o, "said"); r.bad = keys(o, "bad"); r.dots = keys(o, "dots"); r.gold = keys(o, "gold"); r.green = keys(o, "green");
+            JSONObject c = o.optJSONObject("colors");
+            if (c != null) {
+                r.cInk = color(c.optString("ink"), r.cInk); r.cSaid = color(c.optString("said"), r.cSaid); r.cBad = color(c.optString("bad"), r.cBad);
+                r.cGold = color(c.optString("gold"), r.cGold); r.cGreen = color(c.optString("green"), r.cGreen); r.cLens = color(c.optString("lens"), r.cLens);
+                r.cGlowA = color(c.optString("glowA"), r.cGlowA); r.cGlowB = color(c.optString("glowB"), r.cGlowB); r.cGlowC = color(c.optString("glowC"), r.cGlowC);
+            }
+            r.on = true;
+            if (!was) v.reciteStarts();
+            r.set(was && wasBig);
         });
     }
 
