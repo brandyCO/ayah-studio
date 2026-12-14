@@ -354,8 +354,10 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
     const f = FEAT[(step * 2 + k) % FEAT.length]();
     if (f && (!listenOff() || !needsEars(f)) && !offer.some((y) => fmtKey(y) === fmtKey(f))) offer.push(r === 3 && f.k !== 'read' ? { ...f, hard: true } : f);
   }
-  const reads2 = offer.filter((x) => x.k === 'read'), feats: Card[] = [...reads2.slice(0, 1)];
-  feats.push(...tune(c, offer.filter((x) => x.k !== 'read'), (x) => modelId(c, u, step, x), 2 - feats.length, !!(courseOpts().easy || courseOpts().kids)));
+  // the first in turn always comes (so every format comes round along the unit); the model picks the second
+  const feats: Card[] = offer.slice(0, 1), more = offer.slice(1);
+  const mr = more.filter((x) => x.k === 'read').slice(0, 1);
+  feats.push(...(mr.length ? mr : tune(c, more.filter((x) => x.k !== 'read'), (x) => modelId(c, u, step, x), 1, !!(courseOpts().easy || courseOpts().kids))));
   qs = qs.filter((x) => !feats.some((y) => y.key === x.key && fmtKey(y) === fmtKey(x)));
   // at most one other format the learner has never met in a lesson, introduced by a tip (the others wait for later lessons)
   const fresh = [...new Set(qs.map(fmtKey).filter((f) => !seenFmt(f) && !feats.some((y) => fmtKey(y) === f)))];
