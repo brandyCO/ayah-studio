@@ -67,6 +67,7 @@ import '../i18n/late'; // the English strings outside the first page
 import { translationList } from './translationPicker';
 import { recordingChips, reciterSearchBox } from './recordings';
 import { loadStudioStrings } from '../i18n';
+import { scheduleInexact } from '../inexactNotes';
 // The studio's own English strings (src/i18n/enStudio.ts) are in place before anything here draws.
 await loadStudioStrings();
 
@@ -2744,7 +2745,7 @@ export async function showEditor(root: HTMLElement, n: number, from: number, to:
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
       if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
-      await LocalNotifications.schedule({ notifications: [{ id: 7300, title: ui('ed.ready-title'), body: uiRef(s, from, to), smallIcon: 'ic_stat_crescent' }] });
+      await scheduleInexact(LocalNotifications, { notifications: [{ id: 7300, title: ui('ed.ready-title'), body: uiRef(s, from, to), smallIcon: 'ic_stat_crescent' }] });
     } catch { /* fine */ }
   }
   /** Save / Share in the Android app: the file is written once, then shared by its URI. */

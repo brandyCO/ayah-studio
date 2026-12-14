@@ -17,6 +17,7 @@ import { weekEndAt } from './rankDay';
 import { nextRamadan } from './season';
 import { account } from '../cloud/auth';
 import type { GoalProgress } from './goals';
+import { scheduleInexact } from '../inexactNotes';
 
 export type NGroup = 'win' | 'friend' | 'league' | 'news';
 export const GROUPS: NGroup[] = ['win', 'friend', 'league', 'news'];
@@ -249,7 +250,7 @@ async function phone(add: NEntry[]) {
     if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
     sent.n++;
     write(SENT, sent);
-    await LocalNotifications.schedule({ notifications: [{
+    await scheduleInexact(LocalNotifications, { notifications: [{
       id: PHONE_IDS[sent.n % PHONE_IDS.length], title, body: sub || ' ', smallIcon: 'ic_stat_crescent',
       // A tap opens the screen this notification is about (src/ui/notifTap.ts), not the list.
       schedule: { at: new Date(Date.now() + 400), allowWhileIdle: true }, extra: { hash: to.hash, sk: to.store?.[0], sv: to.store?.[1], run: to.run, fid: to.fid },

@@ -14,6 +14,7 @@ import { rewardPalette } from './theme';
 import { isNative } from '../native';
 import { akt, type AdhkarKey } from '../i18n/adhkar';
 import { mpt } from '../i18n/mePages';
+import { scheduleInexact } from '../inexactNotes';
 
 interface WidgetData {
   streak: { days: number; lit: boolean; today: string; weeks: number; freeze: boolean; week: string[]; hist: Record<string, string>; best: number };
@@ -189,7 +190,7 @@ export async function setDhikrReminders(times: string[], ask = true): Promise<bo
   let p = await LocalNotifications.checkPermissions();
   if (p.display !== 'granted' && ask) p = await LocalNotifications.requestPermissions();
   if (p.display !== 'granted') return false;
-  await LocalNotifications.schedule({
+  await scheduleInexact(LocalNotifications, {
     notifications: times.map((time) => {
       const [hour, minute] = time.split(':').map(Number);
       return {
