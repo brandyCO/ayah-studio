@@ -45,7 +45,7 @@ const ar: Partial<Record<MediaKey, string>> = {
   'media.addingN': 'جارٍ إضافة {i} من {n}…',
   'media.removeAsk': 'هل تحذف «{name}» من هذا الجهاز؟ المشاهد التي تستخدمه ستظهر بلون واحد بدلًا منه.',
   'media.removeFailed': 'تعذّر الحذف',
-  'media.maxDownloads': '{n} تنزيلات في وقت واحد على الأكثر، انتظر حتى ينتهي أحدها',
+  'media.maxDownloads': '{n, plural, zero {# تنزيل} one {تنزيل واحد} two {تنزيلان} few {# تنزيلات} many {# تنزيلًا} other {# تنزيل}} في وقت واحد على الأكثر، انتظر حتى ينتهي أحدها',
   'media.fromDevice': 'من الجهاز',
   'media.remove': 'حذف {name}',
   'media.removeTitle': 'احذف من هذا الجهاز',

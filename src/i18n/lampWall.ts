@@ -70,7 +70,7 @@ const ar: Partial<Record<LampKey, string>> = {
   'lw.yours': 'قنديلك',
   'lw.ameen': 'آمين',
   'lw.said': 'قلت آمين',
-  'lw.ameenN': '{n} قالوا آمين',
+  'lw.ameenN': '{n, plural, zero {# قالوا آمين} one {واحد قال آمين} two {اثنان قالا آمين} few {# قالوا آمين} many {# قالوا آمين} other {# قالوا آمين}}',
   'lw.report': 'إبلاغ',
   'lw.reported': 'شكرًا لك، سننظر فيه.',
   'lw.reportAsk': 'الإبلاغ عن هذا القنديل؟ ثلاثة بلاغات تُخفيه.',
