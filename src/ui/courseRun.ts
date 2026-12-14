@@ -28,6 +28,7 @@ import { haptic, toast } from './dom';
 import { askMic, followSupported, startFollow, type Follower } from './follow';
 import { follow, followWords } from '../engine/follow';
 import { castFor, castHi, castName, type CastId } from './courseCast';
+import { sceneId } from './courseScenes';
 import { spentLabel } from './learnLamps';
 import { sfx, warmSounds } from './sfx';
 import { mark } from '../usage';
@@ -472,6 +473,7 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
 // ---------- the run ----------
 
 export interface Prep { c: Kind; unitId: string; which: string; test: boolean; step: number; map: CourseMap; units: Unit[]; u: Unit; cards: Card[];
+  /** the opening scene done right: the lesson's last card (after any cards that came back) */ endScene?: Card;
   /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend' | 'timed' | 'review'; /** legendary: mistakes allowed (one per 7 lines of a long hadith, at least 2 = out at the 3rd) */ allow?: number; unitOf?: Map<Card, string>;
   /** a lesson of the hadith met here, in the source's words (Try it today) */ quest?: string;
   /** the seed its cards were made from, and where a left lesson was */ seed?: number; resume?: import('../data/courseOpts').Resume;
@@ -538,13 +540,17 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
           ...(it.kind === 'hadith' && it.items[first]?.say ? [{ t: 'play' as const, play: () => void sayText(String(it.items[first].id), sp.s, slowing()) }] : [])] });
     }
   }
+  let endScene: Card | undefined;
   // Hook: a hadith's first lesson opens on an everyday scene (our own words, scripts/courses/hooks), said by the lesson's character
   if (!test && step % ROUNDS === 0 && it.kind === 'hadith') {
     const first = cards.find((x) => x.item >= 0)?.item ?? -1;
     const x = first >= 0 ? it.items[first] : null;
     const line = x && !x.f ? x.k ?? null : null;
     const cast = castFor(unitId);
-    if (line) cards.unshift({ k: 'read', key: 'scene', item: -1, view: [{ t: 'kicker', s: ct('c.moment') }, { t: 'cast', id: cast, name: castName(cast), s: line }] });
+    // illustrated (courseScenes.ts): the user's own character and the cast member act it; the lesson ends on it done right
+    const sid = x ? sceneId(String(x.id), false, cast) : null, eid = x ? sceneId(String(x.id), true, cast) : null;
+    if (line) cards.unshift({ k: 'read', key: 'scene', item: -1, view: [{ t: 'kicker', s: ct('c.moment') }, ...(sid ? [{ t: 'scene' as const, id: sid }] : []), { t: 'cast', id: cast, name: castName(cast), s: line }] });
+    if (line && eid) endScene = { k: 'read', key: 'sceneEnd', item: -1, view: [{ t: 'kicker', s: ct('c.doneRight') }, { t: 'scene', id: eid }, { t: 'coach', s: ct('c.doneRightLine') }] };
   }
   // Play with it ends on a reflection where the hadith lists lessons of its own (never graded)
   if (!test && step < UNIT_ROUNDS && it.kind === 'hadith') {
@@ -558,7 +564,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     const x = it.kind === 'hadith' ? it.items[i] : null, s = x ? hadithLines(x)[ln]?.join(' ') : null;
     return x && s ? { s, play: x.say && x.sayL?.[ln] ? () => void sayText(String(x.id), s, slowing()) : undefined } : null;
   };
-  return { c, unitId, which, test, step, map, units, u, cards, seed, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
+  return { c, unitId, which, test, step, map, units, u, cards, endScene, seed, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
 }
 
 /** Practice: the weak items of up to three units (then others of theirs); Legendary: every item of a finished unit at
@@ -802,6 +808,7 @@ export class LessonRun {
   private emit() { this.changed(); this.fresh = false; }
   /** The next card (or the end). */
   private nextCard() {
+    if (this.at >= this.cards.length && this.p.endScene && !this.cards.includes(this.p.endScene)) this.cards.push(this.p.endScene);
     if (this.at >= this.cards.length) { void this.finish(); return; }
     this.enter(); this.emit();
   }

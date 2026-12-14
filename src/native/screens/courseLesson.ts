@@ -23,6 +23,10 @@ import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, figureSvg, parse } from '../../ui/figure';
+import { sceneStill } from '../../ui/courseScenes';
+import { livingMake, livingNow } from '../livingKit';
+/** repaints the lesson once a scene's parts are on the phone */
+let sceneSoon = () => {};
 import {
   BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, pathHold, row, safe, showTree,
   look, tx, type Look, type Tree, type N, SID,
@@ -74,6 +78,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     // the path itself once it has risen.
     if (laid && !rising && !stopped) { rising = true; clearTimeout(loadAt); dispatchEvent(new Event('kit-lesson-show')); setTimeout(tell, 380); }
   };
+  sceneSoon = () => void paint();
   void paint();
   cardKit.draw = true; // tracing on the kit's pad (lessonParts.ts)
   const prep = await prepareLesson(c, unitId, which);
@@ -256,8 +261,18 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
   const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k), count: { k: r.count, tap: () => r.countTap() } };
   const cast = (card.k === 'read' ? card.view : 'body' in card ? card.body ?? [] : []).some((v) => v.t === 'cast') || r.sheet?.say ? await castArt(r.cast) : undefined;
+  // a hadith's opening / ending scene (ui/courseScenes.ts): the phone plays its parts (native/livingKit.ts); the still
+  // first frame shows until they are made
+  const sceneV = card.k === 'read' ? card.view.find((v) => v.t === 'scene') as { id: string } | undefined : undefined;
+  let sceneN: N | undefined;
+  if (sceneV) {
+    const w = Math.min(340, innerWidth - 40), lk = livingNow(sceneV.id, w);
+    if (!lk) livingMake(sceneV.id, w, () => sceneSoon());
+    const still = lk ? '' : await drawn(`cl-scene3:${sceneV.id}:${w}`, () => { const b = document.createElement('span'); b.style.cssText = `display:block;width:${w}px;height:${w}px`; b.innerHTML = sceneStill(sceneV.id, 7000); const g = b.firstElementChild as SVGElement | null; g?.setAttribute('width', String(w)); g?.setAttribute('height', String(w)); return b; }, w, w);
+    sceneN = colN({ self: 'c', w, h: w, r: 22, clip: true, k: `scene:${sceneV.id}`, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}) }, still ? img(still, w, w) : null);
+  }
   if (card.k === 'read') {
-    kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, ...wordO }));
+    kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, scene: () => sceneN!, ...wordO }));
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
     if ('body' in card && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, { cast, ...wordO }));

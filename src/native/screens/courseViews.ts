@@ -33,7 +33,7 @@ function langSwitch(ar: boolean, set: (ar: boolean) => void, taps: TapMaker, th:
     txt(lab, { z: 11, wt: 900, f: 'ui', c: on ? GREEN_E : th.muted, ta: 'c' }));
   return row({ jc: 'e', gap: 6 }, pill('AR', ar, true), pill(uiCode(), !ar, false));
 }
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void } } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; /** a living scene's node (courseLesson.ts makes it: the phone plays its parts) */ scene?: (id: string) => N; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void } } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
@@ -60,6 +60,7 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
               { ...txt(r.src, { z: 12, wt: 700, f: 'ui', c: th.muted, ta: 's' }), grow: 1 }),
             r.note ? txt(r.note, { z: 12, wt: 600, f: 'ui', c: th.muted, ta: 's' }) : null))));
       case 'coach': return coachN(v.s, o.coach ?? '', th);
+      case 'scene': return o.scene?.(v.id) ?? colN({ h: 1 });
       case 'cast': {
         const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
         return row({ gap: 10, al: 'e', k: `cast${v.id}` },

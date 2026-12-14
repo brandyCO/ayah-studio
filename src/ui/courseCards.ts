@@ -2,6 +2,7 @@
 // a text: Quran and hadith words are split only at their spaces; wrong choices are real words, meanings, titles or
 // lessons of other items, never invented ones. Each item has its own makers; a lesson's round decides which.
 import { ACTS, scene } from './actPics';
+import { livingEl } from './livingPics';
 import { courseOpts, translit } from '../data/courseOpts';
 import type { Hadith } from '../data/courses';
 import { ct } from '../i18n/course';
@@ -25,6 +26,7 @@ export type V =
   | { t: 'steps'; rows: { t: string; fard: boolean; src: string; note?: string }[] } // an act of worship's steps, each tagged Fard or Sunnah (spec 9)
   | { t: 'lead'; s: string }                        // a card's headline (a hadith's promise, in the source's words)
   | { t: 'coach'; s: string }                       // the user's own character saying a line (a speech bubble)
+  | { t: 'scene'; id: string }                    // a living picture (courseScenes.ts: a hadith's opening / ending scene)
   | { t: 'cast'; id: string; name: string; s: string } // one of the lesson cast (courseCast.ts) saying a line, name above
   | { t: 'ar'; s: string; size?: 'block' | 'mid' | 'big' | 'huge'; quran?: boolean; gl?: (string | null)[] } // Arabic as written (never cut); gl: a meaning per word (split at spaces), tapped to show
   | { t: 'tr'; s: string; dir?: string; sm?: boolean } // sm: a meaning under the Arabic (smaller, muted)
@@ -176,6 +178,10 @@ export function vDom(vs: V[]): HTMLElement {
       case 'lead': return h('p', { class: 'cc-lead' }, v.s);
       case 'coach': return coachEl(v.s, false);
       case 'cast': return castEl(v.id, v.name, v.s);
+      case 'scene': { // the story plays once as the card comes in, then the picture keeps its small loops
+        const el = livingEl(v.id, !matchMedia('(prefers-reduced-motion: reduce)').matches);
+        return h('div', { class: 'cc-scene', 'aria-hidden': 'true' }, el);
+      }
       case 'ar': {
         const el = h('span', { class: `cc-ar${v.size ? ` cc-ar-${v.size}` : ''}${v.quran ? ' q' : ''}`, lang: 'ar', dir: 'rtl' });
         const tl = (n: Node) => courseOpts().translit ? h('span', { class: 'cc-arw' }, n, h('small', { class: 'cc-tl', dir: 'ltr' }, translit(v.s))) : n;
