@@ -114,10 +114,15 @@ export function mount(root: HTMLElement, at?: string): () => void {
     const W = innerWidth, HERO = Math.min(W - 64, 280), A = Math.round(HERO * 0.66), CAL = Math.min(52, Math.floor((W - 32 - 28 - 50) / 6));
     const mine = (m: number) => !!DEVOTED_SETS[m] && ownsPiece(DEVOTED_SETS[m][0]);
     const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    // Only the pictures this step shows, and the next step's in the background (QA run 195: all 21 pictures of every step
+    // queued on the first open held it 13-31 s at 6x CPU). A member's page shows the calendar at once.
+    const steps0 = !d.on, needCal = !steps0 || step === 3, needP = steps0 && step === 2;
+    const calDraw = () => MONTHS.map((m) => { const bg = num(DEVOTED_SETS[m]?.[2]), dim = m !== month && !mine(m); return drawn(`dv-cal:${bg}:${CAL}:${dim ? 1 : 0}`, () => devotedDiscEl(bg, CAL, dim), CAL, CAL); });
     const [backK, checkK, lockK, crestK, crestS, starK, discK, ...calK] = await Promise.all([
       iconArt('back', 24, INK), iconArt('check', 14, NIGHT), iconArt('lock', 12, SOFT), crestArt(40), crestArt(20), lightStarK(26),
       drawn(`dv-disc:${worn.bg}:${HERO}`, () => devotedDiscEl(worn.bg, HERO), HERO, HERO),
-      ...MONTHS.map((m) => { const bg = num(DEVOTED_SETS[m]?.[2]), dim = m !== month && !mine(m); return drawn(`dv-cal:${bg}:${CAL}:${dim ? 1 : 0}`, () => devotedDiscEl(bg, CAL, dim), CAL, CAL); })]);
+      ...(needCal ? calDraw() : [])]);
+    if (steps0 && step === 2) void calDraw();
 
     const steps = !d.on;
     const back = colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap: tp.on(() => (steps ? go(step - 1) : (haptic(6), history.back()))), label: t('common.close') }, img(backK, 24));
@@ -160,7 +165,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
       tx(dvt(`dv.month.${m}` as DevotedKey), 10, m === month ? GOLD : SOFT, { wt: 800, ta: 'c', ln: 2, lh: 12 }),
       m === month ? colN({ p: [1, 6, 1, 6], r: 99, bg: GOLD, fit: true }, tx(dvt('dv.calNow'), 9, NIGHT, { wt: 900 }))
         : mine(m) ? colN({ w: 16, h: 16, r: 8, al: 'c', jc: 'c', bg: GOLD }, img(checkK, 12, 12)) : img(lockK, 12, 12));
-    const cal = card({ gap: 12 },
+    const cal = !needCal ? null : card({ gap: 12 },
       steps ? null : tx(dvt('dv.calHead'), 19, INK, { wt: 900 }),
       tx(dvt('dv.calSub'), 14, SOFT, { wt: 500, lh: 20 }),
       row({ gap: 4, al: 's' }, ...MONTHS.slice(0, 6).map((m, i) => calCell(m, i))),
@@ -171,11 +176,13 @@ export function mount(root: HTMLElement, at?: string): () => void {
     // thing Devoted changes in every moment, shown as it will be (Marwan 2026-12-14, "display the devoted personalities").
     const PW = Math.floor((W - 32 - 3 * 8) / 4), PH = Math.round(PW * 1.12);
     const svgEl = (html: string) => { const t0 = document.createElement('template'); t0.innerHTML = html.trim(); return t0.content.firstElementChild as SVGSVGElement; };
-    const pK = await Promise.all(DEVOTED_PERSONAS.map((p) => drawn(`dv-p:${code}:${p}:${PW}`, () => svgEl(figureSvg(worn, { still: true, plain: true, pose: SIGN[p] })), PW - 8, PH - 8)));
+    const pDraw = () => DEVOTED_PERSONAS.map((p) => drawn(`dv-p:${code}:${p}:${PW}`, () => svgEl(figureSvg(worn, { still: true, plain: true, pose: SIGN[p] })), PW - 8, PH - 8));
+    const pK = needP ? await Promise.all(pDraw()) : [];
+    if (steps0 && step === 1) void pDraw();
     const ptile = (i: number): N => colN({ k: `pt${i}`, w: PW, al: 'c', gap: 4, p: [6, 2, 8, 2], r: 16, bg: alpha(VIOLET, 0.22), bd: [1.5, alpha(GOLD, 0.35)] },
       img(pK[i], PW - 8, PH - 8, { anim: 'bob', k: `pb${i}` }),
       tx(dvt(`dv.persona.${DEVOTED_PERSONAS[i]}` as DevotedKey), 12, INK, { wt: 900, ta: 'c', ln: 1 }));
-    const personas = colN({ gap: 8 },
+    const personas = !needP ? null : colN({ gap: 8 },
       row({ gap: 8 }, ...[0, 1, 2, 3].map(ptile)), row({ gap: 8 }, ...[4, 5, 6, 7].map(ptile)),
       tx(dvt('dv.personaNote'), 14, SOFT, { wt: 500, ta: 'c', lh: 20, p: [6, 4, 0, 4] }));
 
