@@ -1,4 +1,4 @@
--- Course answers pooled (supabase/migrations/20261213100000_course_answer_stats.sql).
+-- Course answers pooled (supabase/migrations/20261214200000_course_answer_stats.sql).
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;

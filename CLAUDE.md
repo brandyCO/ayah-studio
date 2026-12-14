@@ -3171,7 +3171,7 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       lines, resumable; a flawless lesson from round 2 skips its remaining rounds. **Model v1** (`src/data/courseModel.ts`):
       Elo skill per course × card difficulty (pooled, else a prior by format and round) picks the cards nearest 80 %;
       half-lives per item / line; answers pooled anonymously (`course_answer_add`, nightly `course_card_tune`, read with
-      `course_card_difficulties`; migration `20261213100000_course_answer_stats.sql`, pgTAP `course_answer_stats.test.sql`)
+      `course_card_difficulties`; migration `20261214200000_course_answer_stats.sql`, pgTAP `course_answer_stats.test.sql`)
 
 ## Repository layout (target)
 
