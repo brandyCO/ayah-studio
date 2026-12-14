@@ -84,8 +84,21 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'tr': return cx(v.s, v.sm ? 'p:cc-tr cc-tr-sm' : 'p:cc-tr', CL, v.sm ? th.muted : th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
       case 'gloss': return cx(v.s, 'p:cc-gloss', CL, th.muted, { ta: 'c' });
       case 'small': return cx(v.s, 'p:cc-ref muted small', CL, th.muted, { ta: o.inQuote ? 'c' : 's' });
-      case 'tiles': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
-        ...v.items.map(([w, g]) => colN({ al: 'c', gap: 2, fit: true, p: [0, 4, 0, 4] }, arText(w, true, 26, th.text, { lh: Math.round(26 * 1.7) }), g == null ? null : cx(g || '·', 'small', [...CL, 'cc-tile'], th.muted, { ta: 'c', w: 110 }))));
+      case 'tiles': {
+        // test yourself (spec: hide meaning): a switch blanks the meanings and the line; a tap shows one
+        const hid = !!v.test && !!o.open?.has(`${v.test}:hm`), tg = o.toggle, tk = v.test;
+        const tiles = row({ wrap: true, jc: 'c', gap: 10, rtl: true },
+          ...v.items.map(([w, g], k) => { const peek = hid && !!o.open?.has(`${tk}:hm${k}`);
+            return colN({ al: 'c', gap: 2, fit: true, p: [0, 4, 0, 4], k: `t${k}${hid ? (peek ? 'p' : 'h') : ''}`, anim: peek ? 'pop' : undefined, tap: hid && tg ? taps.on(() => tg(`${tk}:hm${k}`)) : undefined },
+              arText(w, true, 26, th.text, { lh: Math.round(26 * 1.7) }),
+              g == null ? null : hid && !peek ? row({ w: 60, h: 18, r: 9, bg: alpha8(th.text, 0.1), self: 'c' }) : cx(g || '·', 'small', [...CL, 'cc-tile'], th.muted, { ta: 'c', w: 110 })); }));
+        if (!tk || !tg) return tiles;
+        const sw = row({ self: 'c', p: [6, 14, 6, 14], r: 99, bd: [2, th.line], tap: taps.on(() => tg(`${tk}:hm`)), label: ct(hid ? 'c.showMean' : 'c.hideMean') }, tx(ct(hid ? 'c.showMean' : 'c.hideMean'), 14, BLUE_E, { wt: 800 }));
+        const trOpen = !hid || !!o.open?.has(`${tk}:hmt`);
+        const tr = v.tr ? (trOpen ? cx(v.tr, 'p:cc-tr', CL, th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined, k: `tr${hid ? 'p' : ''}` })
+          : row({ k: 'trh', p: [12, 14, 12, 14], r: 14, bg: alpha8(th.text, 0.06), jc: 'c', tap: taps.on(() => tg(`${tk}:hmt`)), label: ct('c.tapMean') }, tx(ct('c.tapMean'), 14, th.muted, { wt: 700 }))) : null;
+        return colN({ gap: 10 }, sw, tiles, tr);
+      }
       // ▶ and the slow one beside it (the turtle: the same sound once, slower)
       case 'play': return row({ self: 'c', gap: 12, fit: true },
         row({ w: 56, h: 56, r: 16, bg: BLUE, edge: [4, BLUE_E], jc: 'c', al: 'c', tap: taps.on(v.play), label: ct('c.play') }, tx('▶', 22, WHITE, { ta: 'c' })),

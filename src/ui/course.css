@@ -478,3 +478,9 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cc-hc-key { margin: 4px 6px 0; font-size: 12px; font-weight: 900; color: #6b4400; background: #ffc800; border-radius: 99px; padding: 3px 10px; width: fit-content; animation: cl-sortpop .4s ease-out; }
 .cc-hc-key.s1 { margin-inline-start: auto; } .cc-hc-key.s2 { margin-inline: auto; }
 .cc-hc-bub.key { border: 3px solid #ffc800; }
+/* test yourself on an ayah: meanings hidden, a tap shows one */
+.cc-hidebtn { display: block; margin: 0 auto 10px; padding: 6px 14px; border-radius: 99px; border: 2px solid var(--line, #e5e5e5); background: none; color: #1899d6; font-weight: 800; font-size: 14px; }
+.cc-test.hid .cc-tile small { color: transparent; background: color-mix(in srgb, currentColor 10%, transparent); border-radius: 9px; }
+.cc-test.hid .cc-tile { cursor: pointer; }
+.cc-test.hid .cc-tile.peek small { color: inherit; background: none; animation: cl-sortpop .3s ease-out; }
+.cc-test.hid .cc-tr-hide:not(.peek) { color: transparent; text-shadow: 0 0 10px rgba(127,127,127,.6); cursor: pointer; user-select: none; }

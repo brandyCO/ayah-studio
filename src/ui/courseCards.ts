@@ -27,7 +27,7 @@ export type V =
   | { t: 'tr'; s: string; dir?: string; sm?: boolean } // sm: a meaning under the Arabic (smaller, muted)
   | { t: 'gloss'; s: string }
   | { t: 'small'; s: string }                       // a reference or a source line
-  | { t: 'tiles'; items: [string, string | null][] } // Arabic word + its meaning (null: no meaning line)
+  | { t: 'tiles'; items: [string, string | null][]; /** test yourself: a switch hides the meanings (and `tr`), a tap shows one */ test?: string; tr?: string; dir?: string } // Arabic word + its meaning (null: no meaning line)
   | { t: 'play'; play: () => void }
   | { t: 'h3'; s: string }                          // a section heading (Guidebook)
   | { t: 'fold'; title: string; kids: V[]; ar?: V[] }  // `ar`: the same in Arabic, behind two tiny AR / EN switches          // a section opened by a tap (Guidebook's hadiths)
@@ -182,8 +182,17 @@ export function vDom(vs: V[]): HTMLElement {
       case 'tr': return h('p', { class: v.sm ? 'cc-tr cc-tr-sm' : 'cc-tr', dir: v.dir }, v.s);
       case 'gloss': return h('p', { class: 'cc-gloss', lang: 'en', dir: 'ltr' }, v.s);
       case 'small': return h('p', { class: 'cc-ref muted small' }, v.s);
-      case 'tiles': return h('div', { class: 'cc-tiles', dir: 'rtl' }, ...v.items.map(([w, g]) =>
-        h('span', { class: 'cc-tile' }, h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
+      case 'tiles': {
+        const tiles = h('div', { class: 'cc-tiles', dir: 'rtl' }, ...v.items.map(([w, g]) =>
+          h('span', { class: 'cc-tile', onclick: (e: Event) => { const t = e.currentTarget as HTMLElement; if (t.closest('.hid')) { haptic(); t.classList.toggle('peek'); } } },
+            h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
+        if (!v.test) return tiles;
+        // test yourself (spec: hide meaning): the meanings go blank, a tap on a word or the line shows it
+        const tr = v.tr ? h('p', { class: 'cc-tr cc-tr-hide', dir: v.dir, onclick: (e: Event) => { haptic(); (e.currentTarget as HTMLElement).classList.toggle('peek'); } }, v.tr) : '';
+        const wrap = h('div', { class: 'cc-test' }, tiles, tr);
+        const sw = h('button', { class: 'cc-hidebtn', type: 'button', 'aria-pressed': 'false', onclick: () => { haptic(); const on = wrap.classList.toggle('hid'); sw.setAttribute('aria-pressed', String(on)); sw.textContent = ct(on ? 'c.showMean' : 'c.hideMean'); wrap.querySelectorAll('.peek').forEach((e) => e.classList.remove('peek')); } }, ct('c.hideMean'));
+        return h('div', {}, sw, wrap);
+      }
       case 'play': return h('span', { class: 'cc-plays' }, h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶')),
         h('button', { class: 'cc-play slow', type: 'button', 'aria-label': ct('c.playSlow'), onclick: () => playSlow(v.play) }, h('span', { 'aria-hidden': 'true' }, '🐢')));
       case 'chat': return h('div', { class: 'cc-chat' }, ...v.lines.map(([who, t]) => h('p', { class: `cc-bub${who ? ' me' : ''}${t ? '' : ' gap'}${v.say && !who && t ? ' say' : ''}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined,
@@ -1130,8 +1139,7 @@ export const ayahWords = (ws: string[]) => ws.map((w) => w.replace(/\s*[٠-٩]+$
 export function ayahCard(x: Ayah, kicker = ct('c.newAyah')): V {
   return box('cc-ayah',
     { t: 'kicker', s: `${kicker} · ${x.ref}` },
-    { t: 'tiles', items: ayahWords(x.words).map((w, k) => [w, x.glosses[k] || '']) },
-    { t: 'tr', s: x.tr, dir: x.trDir },
+    { t: 'tiles', items: ayahWords(x.words).map((w, k) => [w, x.glosses[k] || '']), test: `ayah:${x.s}:${x.a}`, tr: x.tr, dir: x.trDir },
     play(x.play));
 }
 
