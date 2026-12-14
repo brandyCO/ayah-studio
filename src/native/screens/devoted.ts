@@ -62,7 +62,7 @@ function pick(offers: Offer[], plan: Plan): Offer | undefined {
 }
 
 export function mount(root: HTMLElement, at?: string): () => void {
-  let offers: Offer[] | null = null, storeDown = false, fam: Family | null = null, busy = false;
+  let offers: Offer[] | null = null, storeDown = false, notYet = false, fam: Family | null = null, busy = false;
   let chosen: Plan | 'ramadan' = ramadanWindow() ? 'ramadan' : 'year';
   // Not yet Devoted: four full screens one after another, like Duolingo Super (owner 2026-12-14, "all in one single page,
   // not like Duolingo"): the look, Free beside Devoted, the year of looks, the free week and the plans.
@@ -77,7 +77,8 @@ export function mount(root: HTMLElement, at?: string): () => void {
       refreshDevoted().catch(() => { /* offline: the phone's last answer */ }),
     ]);
     offers = o;
-    if (!o.length && canBuy()) storeDown = true;
+    // No plans from the store (its products not set up yet, or no store on this phone): say so plainly, never a dead button.
+    notYet = !o.length && canBuy() && !storeDown;
     if (!o.some((x) => x.ramadan) && chosen === 'ramadan') chosen = 'year';
     if (devoted().on && account()) fam = await myFamily().catch(() => null);
     scr.paint();
@@ -247,6 +248,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
       : !canBuy() ? dk(tx(dvt('dv.inApp'), 15, SOFT, { wt: 600, ta: 'c', lh: 21 }))
       : !signedIn ? dk(tx(dvt('dv.signInWhy'), 13, SOFT, { wt: 500, ta: 'c', lh: 18 }),
         btnV(dvt('dv.signIn'), tp.on(() => void signIn().then(load).catch(() => { /* cancelled */ }))))
+      : !sel && offers !== null ? dk(tx(dvt(notYet ? 'dv.notYet' : 'dv.noStore'), 14, SOFT, { wt: 600, ta: 'c', lh: 19 }))
       : dk(btnV(sel?.trialDays ? dvt('dv.startTrial', { n: sel.trialDays }) : dvt('dv.continue'), sel && !busy ? tp.on(() => void purchase(sel)) : undefined),
         sel ? tx(sel.trialDays ? dvt('dv.trialNote', { n: sel.trialDays, price, store: store() }) : dvt('dv.payNote', { price, store: store() }), 12, SOFT, { wt: 500, ta: 'c', lh: 17 }) : null);
 
@@ -305,6 +307,9 @@ export function offerAfterMoment() {
   const k: OfferKind | null = offerDue();
   if (!k || offering) return;
   offering = true;
+  // Never offered while this store sells no plan yet (products not set up): the offer would lead nowhere.
+  void storeOffers().catch(() => [] as Offer[]).then((o) => {
+  if (!o.length) { offering = false; return; }
   offerShown(k);
   void lightStarK(40).then((starK) => {
     const sh = nativeSheet((tp, L, close) => colN({ p: [22, 20, 18, 20], gap: 12, al: 'c' },
@@ -316,6 +321,7 @@ export function offerAfterMoment() {
         bigBtn(L, dvt('dv.notNow'), tp.on(() => { offerDeclined(); close(); }), { on: false }))),
     () => { offering = false; });
     void sh;
+  });
   });
 }
 
