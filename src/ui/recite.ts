@@ -155,11 +155,25 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       ended: (why) => {
         follower = null; listening = false;
         if (why === 'denied') { toast(rct('rc.noMic')); stop(false); return; }
-        if (why === 'failed') { toast(rct('rc.noVoice')); stop(false); return; }
+        if (why === 'failed' && !testing) { toast(rct('rc.noVoice')); stop(false); return; }
         paintBar(); push();
       },
     });
     if (!follower) { listening = false; paintBar(); push(); }
+  }
+  // QA on an emulator (no voice to hear): localStorage reciteTest = 1 gives window.__reciteSay(n, skip?, wrong?) — the next
+  // n words from where the voice is (or from the page's first word), the skip-th left out, the wrong-th said as another
+  // word — and __reciteHear(text) for any words; the recogniser failing does not stop the mode then.
+  const testing = (() => { try { return localStorage.getItem('reciteTest') === '1'; } catch { return false; } })();
+  if (testing) {
+    const g = window as unknown as Record<string, unknown>;
+    g.__reciteHear = (text: string, final = true) => heard(text, final);
+    g.__reciteSay = (n: number, skip = -1, wrong = -1) => {
+      const at = Math.max(0, session.cursor);
+      const ws = session.words.slice(at, at + n).map((w, k) => k === wrong ? 'قال' : w.text).filter((_, k) => k !== skip);
+      heard(ws.join(' '), true);
+      return ws.length;
+    };
   }
   const pauseListening = () => { follower?.stop(); follower = null; listening = false; paintBar(); push(); };
 
