@@ -264,6 +264,8 @@ export function spread(cs: Card[]): Card[] {
  *  3 build A from memory · 4 build B and link (or spell and fade A) · chest · 5 apply · 6 mix · 7 hold it whole.
  *  Rounds 0–3 of each lesson ask harder: teach with hints, recognise, recall, fast and mixed. */
 export const isArc = (c: string, u: string, it: Items) => c === 'arbain' && /^h\d+$/.test(u) && it.kind === 'hadith' && !it.items.some((x) => x.d);
+/** Cards in one lesson of the arc, tips and the chat aside (Marwan 14 Dec: ~10-15, at least 5 formats). */
+const LESSON_CARDS = 11;
 function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, step: number, seed: number): Card[] {
   const rnd = seeded(seed);
   const coin = Math.floor(step / ROUNDS), r = step % ROUNDS;
@@ -350,15 +352,18 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   // the next four in turn are offered; the model picks the two nearest this learner (its chance of a right answer, its
   // level: recognising early, recalling later, what it met yesterday stepping back, what teaches best for everyone)
   const offer: Card[] = [];
-  for (let k = 0; k < FEAT.length && offer.length < 4; k++) {
+  for (let k = 0; k < FEAT.length && offer.length < 6; k++) {
     const f = FEAT[(step * 2 + k) % FEAT.length]();
     if (f && (!listenOff() || !needsEars(f)) && !offer.some((y) => fmtKey(y) === fmtKey(f))) offer.push(r === 3 && f.k !== 'read' ? { ...f, hard: true } : f);
   }
   // the first in turn always comes (so every format comes round along the unit); the model picks the second
   const feats: Card[] = offer.slice(0, 1), more = offer.slice(1);
   const mr = more.filter((x) => x.k === 'read').slice(0, 1);
-  feats.push(...(mr.length ? mr : tune(c, more.filter((x) => x.k !== 'read'), (x) => modelId(c, u, step, x), 1, !!(courseOpts().easy || courseOpts().kids))));
-  qs = qs.filter((x) => !feats.some((y) => y.key === x.key && fmtKey(y) === fmtKey(x)));
+  // Marwan 14 Dec ("only 2 rotating formats?"): three of the visual / hands-on formats a lesson, the model picking two
+  feats.push(...mr, ...tune(c, more.filter((x) => x.k !== 'read'), (x) => modelId(c, u, step, x), mr.length ? 1 : 2, !!(courseOpts().easy || courseOpts().kids)));
+  // the pool the model picks from: the recipe's cards, the formats offered but not taken, more on the meaning
+  qs.push(...more.filter((x) => x.k !== 'read' && !feats.includes(x)), ...asks(A, Math.min(3, r + 1), 4), ...(B >= 0 ? asks(B, Math.min(3, r + 1), 3) : []));
+  qs = qs.filter((x, k) => !feats.some((y) => y.key === x.key && fmtKey(y) === fmtKey(x)) && qs.findIndex((y) => y.key === x.key) === k);
   // at most one other format the learner has never met in a lesson, introduced by a tip (the others wait for later lessons)
   const fresh = [...new Set(qs.map(fmtKey).filter((f) => !seenFmt(f) && !feats.some((y) => fmtKey(y) === f)))];
   if (fresh.length > 1) qs = qs.filter((x) => seenFmt(fmtKey(x)) || fmtKey(x) === fresh[0] || feats.some((y) => fmtKey(y) === fmtKey(x)));
@@ -368,18 +373,22 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   const gapish = (x: Card) => plain(x) && x.k === 'choice' && (x.prompt === qNext || x.prompt === qFill);
   const o = courseOpts();
   let nPlain = 0, nGap = 0;
-  const room = Math.max(0, 7 - whole.length - reads.length - feats.length);
-  const picked = tune(c, qs, (x) => modelId(c, u, step, x), room + 3, !!(o.easy || o.kids))
-    .filter((x) => !plain(x) || ((!gapish(x) || ++nGap <= 1) && ++nPlain <= 2)).slice(0, room);
-  // the rotating formats sit among the questions (one early, one later), never first after the teaching's own question
-  feats.forEach((f, k) => picked.splice(Math.min(picked.length, k === 0 ? 1 : 3), 0, f));
+  // a lesson of ~10-15 cards (Marwan 14 Dec): at least 6 formats, none more than twice
+  const CAP = LESSON_CARDS, per = new Map<string, number>();
+  for (const f of feats) per.set(fmtKey(f), (per.get(fmtKey(f)) ?? 0) + 1);
+  const room = Math.max(0, CAP - whole.length - reads.length - feats.length);
+  const picked = tune(c, qs, (x) => modelId(c, u, step, x), room + 8, !!(o.easy || o.kids))
+    .filter((x) => !plain(x) || ((!gapish(x) || ++nGap <= 1) && ++nPlain <= 2))
+    .filter((x) => { const f = fmtKey(x), n = per.get(f) ?? 0; if (n >= 2) return false; per.set(f, n + 1); return true; }).slice(0, room);
+  // the rotating formats sit among the questions (spread out), never first after the teaching's own question
+  feats.forEach((f, k) => picked.splice(Math.min(picked.length, 1 + k * 3), 0, f));
   // no format twice in a row inside the shape (a middle card swaps with the next middle card of another kind)
   for (let i = 1; i < picked.length; i++) if (picked[i].k === picked[i - 1].k && picked[i].k !== 'choice') {
     const j = picked.findIndex((y, k) => k > i && y.k !== picked[i - 1].k);
     if (j > 0) [picked[i], picked[j]] = [picked[j], picked[i]];
   }
   // teaching first (each with its questions kept after it), then the shaped questions in their order
-  const lesson = [...reads, ...picked].slice(0, 7 - whole.length);
+  const lesson = [...reads, ...picked].slice(0, CAP - whole.length);
   // each format met for the first time gets its tip just before it (the rotation can bring two in one lesson)
   for (let j = lesson.length - 1; j >= 0; j--) { const x = lesson[j]; if (x.k !== 'read' || x.fmt === 'flips' || x.fmt === 'echo') { const f = fmtKey(x); if (!x.inl && !seenFmt(f) && lesson.findIndex((y) => fmtKey(y) === f) === j) lesson.splice(j, 0, tipCard(f)); } }
   // Voice A on every card that shows a hadith (Marwan 13 Dec, the Duolingo way): a speaker (▶ and 🐢), the Arabic playing by
