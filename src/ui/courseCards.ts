@@ -41,7 +41,7 @@ export type V =
   | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean; /** tap the other person's bubble to hear it (Voice A) */ say?: (t: string) => void } // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
   /** a hadith as the chat its own words make (Marwan 12 Dec): 0 the Prophet ﷺ, 1 the one he spoke with, 2 a speaker the
    *  source does not name (middle), 3 the narration between; an empty bubble is the one to find */
-  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean; /** the row holding the hadith's key line (its title in the source), starred */ key?: number }
+  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean; /** the row holding the hadith's key line (its title in the source), starred */ key?: number; /** tap a bubble to hear it again (Voice A, that bubble's words only) */ say?: (t: string) => Promise<unknown> }
   | { t: 'flips'; items: [string, string][] } // a list hadith's parts as cards: the Arabic, turned by a tap to its meaning
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** played once the answer is checked (Voice A: the whole line, words in order) */ after?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
@@ -225,7 +225,9 @@ export function vDom(vs: V[]): HTMLElement {
           last = w;
           const key = li === v.key && !!t;
           if (key) out.push(h('p', { class: `cc-hc-key s${w}` }, `★ ${ct('c.keyLine')}`));
-          out.push(h('p', { class: `cc-hc-bub s${w}${t ? '' : ' gap'}${key ? ' key' : ''}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…'));
+          const b = h('p', { class: `cc-hc-bub s${w}${t ? '' : ' gap'}${key ? ' key' : ''}${v.say && t ? ' say' : ''}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined,
+            onclick: v.say && t ? () => { haptic(); b.classList.add('on'); void v.say!(t).finally(() => b.classList.remove('on')); } : undefined }, t || '…');
+          out.push(b);
         });
         return h('div', { class: 'cc-hchat' }, ...out);
       }
@@ -960,10 +962,12 @@ const firstLetter = (w: string) => bare(w).charAt(0);
 export type MemoryKind = 'fade' | 'letters' | 'spell' | 'pieces';
 /** One memorising card on line `li` of the hadith. `level` 0–3 hides more each time (fade: a quarter of the words up to
  *  all of them). Every answer is the hadith's own words in order; nothing is reworded or cut out of the text shown. */
+/** A tap on a hadith's bubble plays its words in Voice A (only when the hadith has a voice; a part without one stays quiet). */
+const sayOf = (x: Hadith) => (x.say ? (t: string) => sayText(String(x.id), t) : undefined);
 /** The whole hadith once more, word for word (the unit's last lesson and its Boss end on it complete). */
 export function wholeCard(x: Hadith, i: number): Card {
   const cv = convo(x); // a conversation closes as its chat once more, under the Arabic
-  return { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.hadith') }, box('cc-quote', ar(x.a, 'block'), cv ? null : { t: 'tr', s: x.t }), cv ? { t: 'hchat', head: cv.head, rows: cv.rows, ar: cv.ar, key: cv.key } : null].filter(Boolean) as V[] };
+  return { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.hadith') }, box('cc-quote', ar(x.a, 'block'), cv ? null : { t: 'tr', s: x.t }), cv ? { t: 'hchat', head: cv.head, rows: cv.rows, ar: cv.ar, key: cv.key, say: sayOf(x) } : null].filter(Boolean) as V[] };
 }
 
 /** Legendary (Marwan 13 Dec: "I hold the whole hadith"): every line of the hadith in order, never a part of it, with no
@@ -1041,7 +1045,7 @@ export function convo(x: Hadith): { head: string; rows: Rows; ar: boolean; key?:
 /** The hadith met as its chat (lesson 1 of its unit, and again as the unit closes). */
 export function meetChat(x: Hadith, i: number): Card | null {
   const c = convo(x);
-  return c ? { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, { t: 'hchat', head: c.head, rows: c.rows, ar: c.ar, key: c.key }, small(ct('c.source', { s: x.s }))] } : null;
+  return c ? { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, { t: 'hchat', head: c.head, rows: c.rows, ar: c.ar, key: c.key, say: sayOf(x) }, small(ct('c.source', { s: x.s }))] } : null;
 }
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
   if (items[i].d) return dhikrCards(items, i, round, rnd);
@@ -1164,7 +1168,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       const bs = cv.rows.map((r, k) => (r[0] < 3 && r[1].split(' ').length >= 3 ? k : -1)).filter((k) => k >= 0);
       if (bs.length < 3) return null;
       const at = bs[1 + Math.floor(rnd() * (bs.length - 1))], c = choice(cv.rows[at][1], bs.filter((k) => k !== at).map((k) => cv.rows[k][1]), rnd);
-      return c ? { k: 'choice', key, item: i, fmt: 'chat', prompt: ct('c.qBubble'), body: [{ t: 'hchat', rows: cv.rows.slice(Math.max(0, at - 3), at + 1).map((r, k, a) => (k === a.length - 1 ? [r[0], ''] : r)), ar: cv.ar }], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+      return c ? { k: 'choice', key, item: i, fmt: 'chat', prompt: ct('c.qBubble'), body: [{ t: 'hchat', rows: cv.rows.slice(Math.max(0, at - 3), at + 1).map((r, k, a) => (k === a.length - 1 ? [r[0], ''] : r)), ar: cv.ar, say: sayOf(x) }], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
     },
     () => { // 22: put three messages of the chat back in order
       const cv = convo(x); if (!cv) return null;

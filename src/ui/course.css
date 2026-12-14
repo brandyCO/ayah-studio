@@ -525,3 +525,6 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cl-opts.page { gap: 3px; max-width: 300px; margin: 0 auto; padding: 10px; border-radius: 14px; background: var(--paper, #fbf6ea); box-shadow: 0 2px 0 #0002; }
 .cl-opts.page > button { min-height: 0; height: 19px; font-size: .72em; padding: 0 10px; font-size: .8em; border-width: 1.5px; border-bottom-width: 3px; justify-content: flex-start; opacity: .9; }
 .cl-opts.page > button:nth-child(n) { background-image: repeating-linear-gradient(90deg, #0001 0 14px, transparent 14px 20px); }
+.cc-hc-bub.say { cursor: pointer; transition: transform .12s; }
+.cc-hc-bub.say:active { transform: scale(.97); }
+.cc-hc-bub.on { box-shadow: 0 0 0 3px color-mix(in srgb, #1cb0f6 45%, transparent); }
