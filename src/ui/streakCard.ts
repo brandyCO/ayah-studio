@@ -91,7 +91,7 @@ function buildCard(s: Streak, sky: Sky, w: number, h0: number, at: Date, today: 
         h('div', { class: `me-flame${first ? ' waiting' : ''}` }, flame(tier, o.size, true)),
         h('div', { class: 'me-top-txt' },
           first ? h('div', { class: 'me-count me-first' }, h('b', {}, fe('g2.title')))
-            : h('div', { class: 'me-count' }, h('b', {}, String(s.days)), h('span', {}, t(s.days === 1 ? 'me.day' : 'me.days'))),
+            : h('div', { class: 'me-count' }, h('b', {}, String(s.days)), h('span', {}, t(s.days === 1 ? 'me.day' : 'me.days', { n: s.days }))),
           o.status ? h('p', { class: 'me-status' }, status) : '')),
       o.week ? h('div', { class: 'me-week' }, ...s.week.map((d) => h('span', { class: `me-pip ${d.state}` }, dayMark(d.state),
         h('span', { class: 'me-pip-d' }, dayFmt(parseDay(d.day)))))) : '',

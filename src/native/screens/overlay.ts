@@ -37,8 +37,13 @@ export function overlay(sid: string, build: (tp: Taps, L: Look, close: (then?: (
   const onPop = () => { if (history.state?.kitPage !== n) shut(); };
   addEventListener('popstate', onPop);
   addEventListener('hashchange', shut);
+  let closing = false;
   const close = (then?: unknown) => {
     const go = typeof then === 'function' ? then as () => void : null;
+    // Once: taps that come in while it closes (QA run 195: three quick pulls at the rival page's top) each stepped back
+    // again, past the screen it was opened from to Read, then to "press back again to exit".
+    if (closing) return;
+    closing = true;
     const mine = history.state?.kitPage === n;
     shut();
     if (!mine) { go?.(); return; }

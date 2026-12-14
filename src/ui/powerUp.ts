@@ -155,7 +155,7 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
       friend: o.friend ? { code: o.friend.code, lamp: o.friend.lampN } : undefined,
       words: {
         kick: o.custom ? o.custom.kicker : o.friend ? mt('pu.friend', { name: o.friend.name }) : up ? mt('pu.up') : mt('pu.kicker'),
-        label: o.custom ? o.custom.label : o.friend ? mt('pu.friendDays') : t(days === 1 ? 'me.day' : 'me.days'),
+        label: o.custom ? o.custom.label : o.friend ? mt('pu.friendDays') : t(days === 1 ? 'me.day' : 'me.days', { n: days }),
         level: o.custom ? null : mt('pu.level', { n: lv, name: nm }),
         sub: o.custom ? o.custom.sub : nx ? mt('pu.next', { n: nx - days, name: mt(`pu.l${lv + 1}` as MomentKey) }) : mt('pu.max'),
         ok: t('sm.continue'),
@@ -186,11 +186,11 @@ export function powerUp(days: number, o: PowerUpOpts = {}): Promise<void> | null
   const flash = h('span', { class: 'sf-flash', 'aria-hidden': 'true' });
   const levelEl = o.custom ? null : h('p', { class: 'sf-level' }, mt('pu.level', { n: level, name }));
   const subEl = h('p', { class: 'sf-sub' }, o.custom ? o.custom.sub : nextAt ? mt('pu.next', { n: nextAt - days, name: mt(`pu.l${level + 1}` as MomentKey) }) : mt('pu.max'));
-  const labelEl = h('span', { class: 'sf-label' }, o.custom ? o.custom.label : o.friend ? mt('pu.friendDays') : t(days === 1 ? 'me.day' : 'me.days'));
+  const labelEl = h('span', { class: 'sf-label' }, o.custom ? o.custom.label : o.friend ? mt('pu.friendDays') : t(days === 1 ? 'me.day' : 'me.days', { n: days }));
   const text = h('div', { class: 'sf-text' },
     h('div', { class: 'sf-count' }, num, labelEl),
     levelEl ?? '', subEl, ok);
-  const label = o.custom ? `${o.custom.kicker} · ${o.custom.label} ${days}` : `${mt('pu.level', { n: level, name })} · ${days} ${t(days === 1 ? 'me.day' : 'me.days')}`;
+  const label = o.custom ? `${o.custom.kicker} · ${o.custom.label} ${days}` : `${mt('pu.level', { n: level, name })} · ${days} ${t(days === 1 ? 'me.day' : 'me.days', { n: days })}`;
   const kickEl = h('p', { class: 'sf-kick' }, o.custom ? o.custom.kicker : o.friend ? mt('pu.friend', { name: o.friend.name }) : newLevel ? mt('pu.up') : mt('pu.kicker'), o.friend?.lamp || '');
   const shake = h('div', { class: 'sf-shake' }, kickEl, stage, text);
   // Inside the flame (owner: "his colour becomes as if he is inside the flame"): the character is lit by the fire

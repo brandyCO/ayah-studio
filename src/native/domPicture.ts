@@ -86,7 +86,7 @@ async function fontFaces(text: string, suras: Set<number>) {
   if (/[A-Za-z0-9\u00C0-\u00FF]/.test(text)) list.push(['Nunito', `${base}fonts/Nunito-latin.woff2`, '200 1000']);
   if (/[\u0100-\u024F\u1E00-\u1EFF]/.test(text)) list.push(['Nunito', `${base}fonts/Nunito-latin-ext.woff2`, '200 1000']);
   if (/[؀-ۿ]/.test(text)) {
-    list.push(['ArabicUI', `${base}fonts/NotoSansArabic-Regular.woff2`, '100 600'], ['ArabicUI', `${base}fonts/NotoSansArabic-Bold.woff2`, '601 1000']);
+    list.push(['ArabicUI', `${base}fonts/BalooBhaijaan2-Arabic-500.woff2`, '100 600'], ['ArabicUI', `${base}fonts/BalooBhaijaan2-Arabic-700.woff2`, '601 1000']);
   }
   // A surah's calligraphed name (suraName.ts): its own tiny font.
   for (const n of suras) list.push([`sn${n}`, `${base}fonts/suras/s${String(n).padStart(3, '0')}.woff2`, '100 1000']);

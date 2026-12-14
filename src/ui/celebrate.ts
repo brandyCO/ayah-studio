@@ -410,7 +410,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
     if (m.kind === 'flame') {
       const b = m.badge;
       return go({ ...base, kind: 'flame', step: 0, tier: TIERS[0], icon: b.icon, oldTier: null, days: m.days,
-        small: { tier: b.tier, icon: b.icon, step: b.step, days: t('me.days') },
+        small: { tier: b.tier, icon: b.icon, step: b.step, days: t('me.days', { n: m.days }) },
         kicker: t('cel.streak'), title: badgeName(b), sub: badgeGoal(b), cheers: false });
     }
     const art = m.kind === 'icon'
@@ -504,7 +504,7 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
       stage.append(
         h('span', { class: 'cel-rings' }, h('i', {}), h('i', {}), h('i', {})),
         h('span', { class: 'cel-fl' }, flame(m.days >= 30 ? 3 : 2, 150, still)),
-        h('span', { class: 'cel-count' }, count, h('span', {}, t('me.days'))),
+        h('span', { class: 'cel-count' }, count, h('span', {}, t('me.days', { n: m.days }))),
         h('span', { class: `cel-badge small bm-badge s${b.step}` }, badgeArt(b.tier, b.icon, true, 64)));
     } else {
       kicker = t(m.kind === 'medal' ? 'cel.badge' : 'cel.big');
