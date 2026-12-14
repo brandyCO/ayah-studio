@@ -12,6 +12,7 @@ import { dimLamp, earnLamp, lamps } from '../data/learnLamps';
 import { loadMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
 import { STEP_UNITS, stepsOf } from '../data/courseSteps';
 import { lang } from '../i18n';
+import { loadChats } from '../data/chatItOut';
 import { loadMushaf, peekMushaf } from '../data/mushaf';
 import { DEFAULT_RECITER, everyayahUrl, reciterById } from '../data/reciters';
 import { currentTranslation, translationInfo } from '../data/translations';
@@ -503,6 +504,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   } catch { it = null; }
   if (!it || !it.items.length) return 'empty';
   if (!test) { prefetchAudio(it); void refreshPool(c); }
+  if (!test && c === 'arbain') await loadChats(lang()); // Chat it out in the app's language
   const res = test ? null : resumeOf(`${c}/${unitId}/${which}`);
   const seed = res?.seed ?? (Date.now() & 0xffffff);
   const cards0 = test

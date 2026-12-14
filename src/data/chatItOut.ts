@@ -110,6 +110,18 @@ const MORE: Record<string, Record<number, ChatScript[]>> = {
 };
 for (const [l, m] of Object.entries(MORE)) for (const [n, cs] of Object.entries(m)) (S[l][+n] ??= []).push(...cs);
 
+/** The other languages' packs (chatL10n*.ts), loaded once a lesson in that language opens. */
+const PACKS: Record<string, () => Promise<{ C: Record<string, import('./chatL10nA').Pack> }>> = {};
+for (const l of ['ur', 'id', 'tr']) PACKS[l] = () => import('./chatL10nA');
+export async function loadChats(lang: string): Promise<void> {
+  if (S[lang] || !PACKS[lang]) return;
+  try {
+    const m = await PACKS[lang](), pk = m.C[lang];
+    if (!pk || S[lang]) return;
+    S[lang] = Object.fromEntries(Object.entries(pk).map(([n, cs]) => [n, cs.map(([who, open, ps]) => ({ who, open, picks: ps.map(([t, g, re]) => (g ? { t, good: 1 as const, re } : { t, re })) }))]));
+  } catch { /* offline before the chunk came: English this time */ }
+}
+
 /** The script for hadith `no` (An-Nawawi's number), its `v`th chat (rounds take turns), in the app's language. */
 /** How many chats hadith `no` has (in `lang`, else English). */
 export const chatCount = (no: number, lang: string) => (S[lang]?.[no] ?? S.en?.[no] ?? []).length;
