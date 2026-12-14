@@ -21,7 +21,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, stepsCards, pageMapCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, stepsCards, pageMapCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -1242,7 +1242,8 @@ function speakText(it: Items, i: number): { s: string; q: boolean } | null {
   const fit = (s: string) => (s && s.split(' ').length <= 10 ? s : '');
   if (it.kind === 'hadith') {
     // the whole hadith when short, else one of its own phrases (cut only at its punctuation), 3 to 10 words
-    const a = (it.items[i]?.a ?? '').trim(), part = a.split(/[،؛.:!؟?«»"]+/).map((q) => q.trim()).find((q) => { const n = q.split(' ').length; return n >= 3 && n <= 10; });
+    // only the words that teach (Marwan 14 Dec): the Prophet's ﷺ own words, never the chain or the narrator's line
+    const a = taughtText((it.items[i]?.a ?? '').trim()), part = a.split(/[،؛.:!؟?«»"]+/).map((q) => q.trim()).find((q) => { const n = q.split(' ').length; return n >= 3 && n <= 10; });
     const s = fit(a) || part || ''; return s ? { s, q: false } : null;
   }
   if (it.kind === 'ayah') { const x = it.items[i]; const s = x ? fit(ayahWords(x.words).join(' ')) : ''; return s ? { s, q: true } : null; }
