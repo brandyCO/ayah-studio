@@ -115,6 +115,7 @@ const PACKS: Record<string, () => Promise<{ C: Record<string, import('./chatL10n
 for (const l of ['ur', 'id', 'tr']) PACKS[l] = () => import('./chatL10nA');
 for (const l of ['fr', 'es', 'de', 'pt', 'it', 'nl', 'ru']) PACKS[l] = () => import('./chatL10nB');
 for (const l of ['bn', 'fa', 'ms', 'hi', 'sw', 'ha']) PACKS[l] = () => import('./chatL10nC');
+for (const l of ['so', 'ps', 'uz', 'az', 'bs', 'sq']) PACKS[l] = () => import('./chatL10nD');
 export async function loadChats(lang: string): Promise<void> {
   if (S[lang] || !PACKS[lang]) return;
   try {
