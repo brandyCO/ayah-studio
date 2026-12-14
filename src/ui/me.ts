@@ -630,7 +630,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
           flameBox,
           h('div', { class: 'me-top-txt' },
             first ? h('div', { class: 'me-count me-first' }, h('b', {}, fe('g2.title')))
-              : h('div', { class: 'me-count' }, num, h('span', {}, t(s.days === 1 ? 'me.day' : 'me.days'))),
+              : h('div', { class: 'me-count' }, num, h('span', {}, t(s.days === 1 ? 'me.day' : 'me.days', { n: s.days }))),
             h('div', { class: 'me-dots', 'aria-hidden': 'true' }, ...s.week.map((w) => h('i', { class: w.state }))),
             list.length ? h('p', { class: 'me-status' }, t('me.lanternsLit', { n: lit, m: list.length })) : '')),
         lanterns);
@@ -646,7 +646,7 @@ export async function showMe(root: HTMLElement, at?: string): Promise<() => void
         flameBox,
         h('div', { class: 'me-top-txt' },
           first ? h('div', { class: 'me-count me-first' }, h('b', {}, fe('g2.title')))
-            : h('div', { class: 'me-count' }, num, h('span', {}, t(s.days === 1 ? 'me.day' : 'me.days'))),
+            : h('div', { class: 'me-count' }, num, h('span', {}, t(s.days === 1 ? 'me.day' : 'me.days', { n: s.days }))),
           h('p', { class: 'me-status' }, first ? fe('g2.sub') : loading ? mpt(navigator.onLine ? 'mp.bringing' : 'mp.bringOffline') : s.days === 0 ? t('me.statusStart') : s.litToday ? t('me.statusLit') : t('me.statusKeep')))),
       lost ? lostCard(lost) : '',
       h('div', { class: 'me-week', role: 'list', 'aria-label': t('me.thisWeek') }, ...s.week.map(pip)),
