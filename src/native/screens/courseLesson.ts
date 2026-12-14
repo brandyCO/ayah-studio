@@ -263,6 +263,10 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const cast = (card.k === 'read' ? card.view : 'body' in card ? card.body ?? [] : []).some((v) => v.t === 'cast') || r.sheet?.say ? await castArt(r.cast) : undefined;
   // a hadith's opening / ending scene (ui/courseScenes.ts): the phone plays its parts (native/livingKit.ts); the still
   // first frame shows until they are made
+  // the next scenes are made ahead (the opening follows the intro card; the ending follows the last card), so a
+  // scene's card never opens on an empty frame
+  { const sw = Math.min(340, innerWidth - 40), soon = [...r.cards.slice(r.at + 1, r.at + 3), ...(r.at >= r.cards.length - 2 && r.p.endScene ? [r.p.endScene] : [])];
+    for (const c of soon) { const v = c.k === 'read' ? c.view.find((x) => x.t === 'scene') as { id: string } | undefined : undefined; if (v && !livingNow(v.id, sw)) livingMake(v.id, sw, () => {}); } }
   const sceneV = card.k === 'read' ? card.view.find((v) => v.t === 'scene') as { id: string } | undefined : undefined;
   let sceneN: N | undefined;
   if (sceneV) {
