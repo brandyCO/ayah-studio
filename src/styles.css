@@ -1991,6 +1991,9 @@ html[data-script="malayalam"] body { line-height: 1.6; }
 .mb-big svg { flex: none; }
 .mb-big.mb-memo { background: #4caf2a; color: #fff; box-shadow: 0 4px 0 #2f7d16; }
 .mb-big.mb-memo:active { box-shadow: 0 1px 0 #2f7d16; }
+.mb-big.mb-recite { background: #5b3fbf; color: #fff; box-shadow: 0 4px 0 #3e2a8c; }
+.mb-big.mb-recite:active { box-shadow: 0 1px 0 #3e2a8c; }
+.mb-main.three .mb-big { flex-direction: column; gap: 2px; min-height: 58px; padding: 6px 4px; font-size: 14px; }
 .mb-big-t { display: flex; flex-direction: column; min-width: 0; }
 .mb-big-t small { font: 700 11.5px/1.25 var(--ui-round); opacity: .9; }
 

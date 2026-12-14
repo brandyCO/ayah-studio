@@ -21,7 +21,7 @@ import { markTourSeen, onboarded, tourSeen } from './prefs';
 const guidePending = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
 import { tafsirToggle } from './tafsir';
 import { applyTimeTint, crescent, fillToday, paintMarks, ramadanDay, registerMarks, registerToday, todayItems } from './living';
-import { attachPlayer, loadPlayer, markListeningAway, playerActive, replayPosition } from './playerHub';
+import { attachPlayer, loadPlayer, markListeningAway, playerActive, quietPlayer, replayPosition } from './playerHub';
 import { setLastRead, setReaderMode } from './prefs';
 import { perfLaunch } from '../perf';
 import { wroteHere } from './wroteHere';
@@ -191,6 +191,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     main: [
       { label: t('mushaf.listen'), icon: 'listen', text: t('sel.listen'), on: () => listenNow() },
       { label: t('mushaf.memorise'), icon: 'mic', text: t('sel.memo'), on: () => memorisePage() },
+      // Recite mode (2026-12-14): the phone listens and follows on its own reader; only where both are there
+      ...(nat && hasPlugin('Speech') ? [{ label: t('mushaf.recite'), icon: 'voice', text: t('sel.recite'), cls: 'mb-big mb-recite', on: () => reciteNow() }] : []),
     ],
     back: { label: t('mushaf.allSurahs'), icon: 'back', on: go2('#/') },
     acts: [
@@ -366,6 +368,15 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     onPan: (phase, dx, vx) => pan(phase, dx, vx),
   });
 
+  let recite: typeof import('./recite') | null = null;
+  const reciteNow = () => {
+    toggleBar(false);
+    void import('./recite').then((r) => {
+      recite = r;
+      if (natGone) return;
+      return r.startRecite({ view, page: () => page, go, quiet: () => { toggleBar(false); sel.clear(); quietPlayer(); }, done: () => {} });
+    }).catch(() => {});
+  };
   const listenNow = () => {
     // Pause / play: the bars go away. A new recitation: they stay up with the player (onShow), not away and back.
     if (playerActive() && following) { toggleBar(false); void player().then((p) => p.toggle()); } // on another page: ▶ plays from this one
@@ -1105,6 +1116,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     clearTimeout(hintTimer);
     clearTimeout(resizeTimer);
     sel.destroy();
+    recite?.stopRecite();
     barsGone = true; clearTimeout(warmT); clearTimeout(tabsT); topNb?.stop();
     detachPlayer(); // the recitation carries on (the bar moves above the tab bar)
     if (mount === mounts) document.body.classList.remove('mushaf-mode', 'listening', 'tabs-up', 'mushaf-wide');

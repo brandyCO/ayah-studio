@@ -316,6 +316,7 @@ public class MushafPlugin extends Plugin {
                 p.bm = bm; p.w = w; p.h = h; p.sig = sig;
                 p.words = MushafPage.words(L);
                 p.bas = MushafPage.bas(L);
+                p.L = L; p.face = face; // recite mode draws the words again, large, from the page's layout
                 JSObject out = new JSObject();
                 out.put("f", L.f); out.put("lh", L.lh); out.put("words", L.words.size());
                 getActivity().runOnUiThread(() -> {

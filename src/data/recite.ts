@@ -68,6 +68,7 @@ export class ReciteSession {
   /** when each word was first heard (ms of the session): the own-voice span of a mistake */
   private heardAt = new Map<number, number>();
   private lastAt = 0;
+  private first = -1;
   private t0 = 0; private tEnd = 0;
   private quiet = 0;
 
@@ -98,6 +99,7 @@ export class ReciteSession {
       const k = this.place(text);
       if (k < 0) return false;
       this.base = k;
+      if (this.first < 0) this.first = k;
     }
     const r = follow(this.fw, this.base, text);
     const before = this.sig();
@@ -163,9 +165,21 @@ export class ReciteSession {
     this.base = this.cursor = ks[0];
     this.lastAt = Math.min(this.lastAt, ks[0]);
   }
+  /** The words of the next page(s), once the reciter nears the end of those held: indexes stay as they are. */
+  extend(more: RWord[]) {
+    const fw = followWords(more.map((w, k) => ({ key: String(this.words.length + k), text: w.text })));
+    if (fw.length !== more.length) return;
+    this.words.push(...more); this.fw.push(...fw);
+  }
   /** What was heard since the last final is not the reciter's (the app's own audio played): forgotten. */
   drop() { this.pSaid = new Set(); this.pBad = new Map(); this.pExtra = []; if (this.base >= 0) this.cursor = this.base; }
 
+  /** The ayat recited to their end ("s:a"), in order. */
+  doneAyat(): string[] {
+    const out: string[] = [];
+    this.words.forEach((w, k) => { if (w.end && k >= this.first && this.first >= 0 && (this.said.has(k) || this.bad.has(k) || k < this.lastAt)) out.push(`${w.s}:${w.a}`); });
+    return out;
+  }
   stats(): ReciteStats {
     const said = this.said.size, wrong = this.judged.filter((m) => SHOWN.has(m.type) && m.type !== 'extra').length;
     const ayat = new Set<string>();
@@ -407,4 +421,33 @@ export function mixedWith(m: Mistake, mine: string[], others: Record<string, str
     }
   }
   return null;
+}
+
+// —— the phone's keys ——
+
+/** Every glyph key of a word (a display word drawn as two glyphs has two). */
+export const keysOf = (w: RWord) => w.ps.map((p) => wkey(w.s, w.a, p));
+/** The ayah-end marker's glyph (the position after the ayah's last word). */
+export const markKey = (w: RWord) => wkey(w.s, w.a, Math.max(...w.ps) + 1);
+
+/** Tajweed tints for the rows being read (owner 2026-12-14: gold for ghunnah / ikhfa', green for the long madds, never
+ *  red): the words of these RWords whose letters carry such a rule (public/data/tajweed.json, word index = display word). */
+export async function tajweedKeys(words: RWord[]): Promise<{ gold: number[]; green: number[] }> {
+  const { surahTajweed } = await import('./quran');
+  const GOLD = new Set(['u', 'k', 'f', 'g', 'a', 'i']), GREEN = new Set(['p', 'o', 'x']);
+  const bySurah = new Map<number, (string | undefined)[]>();
+  const gold: number[] = [], green: number[] = [];
+  for (const w of words) {
+    if (!bySurah.has(w.s)) bySurah.set(w.s, await surahTajweed(w.s).catch(() => []));
+    const e = bySurah.get(w.s)![w.a - 1];
+    if (!e) continue;
+    let g = false, m = false;
+    for (const x of e.split(',')) {
+      const r = /^(\d+):\d+-\d+([a-z])$/.exec(x);
+      if (!r || Number(r[1]) !== w.i) continue;
+      if (GOLD.has(r[2])) g = true; else if (GREEN.has(r[2])) m = true;
+    }
+    if (g) gold.push(...keysOf(w)); else if (m) green.push(...keysOf(w));
+  }
+  return { gold, green };
 }

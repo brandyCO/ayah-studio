@@ -45,6 +45,20 @@ export interface MushafPlugin {
   addListener(e: 'turn', f: (e: { page: number; turn: number }) => void): Promise<PluginListenerHandle>;
   addListener(e: 'moving', f: (e: { on: boolean }) => void): Promise<PluginListenerHandle>;
   addListener(e: 'fail', f: (e: { error: string }) => void): Promise<PluginListenerHandle>;
+  /** Recite mode (MushafRecite.java; src/ui/recite.ts): the whole state each time it changes; `on: false` ends it. */
+  recite(o: ReciteState): Promise<void>;
+  addListener(e: 'reciteTap', f: (e: { key: number }) => void): Promise<PluginListenerHandle>;
+}
+
+/** Recite mode on the phone. Area (`x, y, w, h`) and the glow's line (`glowY`, the top of the Recite bar) in CSS px of
+ *  the web view; pages `from`..`to` are the ones in rows; words as keys s * 1e6 + a * 1000 + glyph position
+ *  (src/data/recite.ts wkey). `big`: the words are out of the page in big rows (the voice found its place). */
+export interface ReciteState {
+  on: boolean; big?: boolean; hide?: boolean; listen?: boolean;
+  x?: number; y?: number; w?: number; h?: number; glowY?: number;
+  from?: number; to?: number; lens?: number;
+  said?: number[]; bad?: number[]; dots?: number[]; gold?: number[]; green?: number[];
+  colors?: { ink: string; said: string; bad: string; gold: string; green: string; lens: string; glowA: string; glowB: string; glowC: string };
 }
 
 export interface Arm {
@@ -76,18 +90,23 @@ export function nativePagesOn(): boolean {
   return hasPlugin('Mushaf');
 }
 
-function send<K extends 'arm' | 'paper' | 'page' | 'draw' | 'off'>(k: K, o: Parameters<MushafPlugin[K]>[0]): Promise<unknown> {
+function send<K extends 'arm' | 'paper' | 'page' | 'draw' | 'off' | 'recite'>(k: K, o: Parameters<MushafPlugin[K]>[0]): Promise<unknown> {
   const m = mock();
   if (m) return Promise.resolve(m(k, o));
   return (Mushaf[k] as (x: unknown) => Promise<unknown>)(o);
 }
-function on(e: 'turn' | 'moving' | 'fail', f: (e: never) => void): () => void {
+function on(e: 'turn' | 'moving' | 'fail' | 'reciteTap', f: (e: never) => void): () => void {
   const g = globalThis as { __mushaf?: unknown; __mushafOn?: Record<string, (e: unknown) => void> };
   if (g.__mushaf) { (g.__mushafOn ??= {})[e] = f as (e: unknown) => void; return () => { delete g.__mushafOn?.[e]; }; }
   let h: PluginListenerHandle | null = null, gone = false;
   void (Mushaf.addListener as (e: string, f: unknown) => Promise<PluginListenerHandle>)(e, f).then((x) => { if (gone) void x.remove(); else h = x; }).catch(() => {});
   return () => { gone = true; void h?.remove(); };
 }
+
+/** Recite mode's state to the phone (and to the benches' stand-in). */
+export const sendRecite = (o: ReciteState) => send('recite', o);
+/** A word tapped in Recite mode (0: no word). */
+export const onReciteTap = (f: (e: { key: number }) => void) => on('reciteTap', f as (e: never) => void);
 
 // ---------- colours
 
