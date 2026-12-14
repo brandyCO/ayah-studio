@@ -271,7 +271,7 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
       img(flK, 66, 66, { op: first ? 0.55 : 1, anim: first ? 'pulse' : undefined }),
       colN({ grow: 1, gap: 6 },
         first ? tx(fe('g2.title'), 18, W, { wt: 900 })
-          : row({ gap: 6, al: 'e' }, tx(String(s.days), 34, W, { wt: 900, lh: 38 }), tx(t(s.days === 1 ? 'me.day' : 'me.days'), 16, dim, { wt: 800 })),
+          : row({ gap: 6, al: 'e' }, tx(String(s.days), 34, W, { wt: 900, lh: 38 }), tx(t(s.days === 1 ? 'me.day' : 'me.days', { n: s.days }), 16, dim, { wt: 800 })),
         row({ gap: 4, p: [4, 0, 0, 0] }, ...s.week.map((w, i) => dot(w.state, i))),
         list.length ? tx(t('me.lanternsLit', { n: lit, m: list.length }), 13, dim, { wt: 700 }) : null),
       code ? tp.actor('me', code, 70, 86, { self: 'e' }) : null),
