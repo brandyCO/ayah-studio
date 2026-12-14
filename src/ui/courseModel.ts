@@ -2,8 +2,8 @@
 // courseScreens.ts) and the phone builds them (native/screens/coursePath.ts, courseLists.ts). What a tap does lives
 // here too, so both call the same logic.
 import { isPerfect } from '../data/courseOpts';
-import { dueUnits } from '../data/courseSpaced';
-import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
+import { dueOf, dueUnits } from '../data/courseSpaced';
+import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, currentCourse, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
 import { unitTitle } from './courseRun';
@@ -69,7 +69,10 @@ export type Step =
 export type Item =
   | { k: 'earlier' }
   | { k: 'level'; lv: number; title: string; job: string; locked: boolean; download: boolean }
-  | { k: 'unit'; u: Unit; lv: number; title: string; kicker: string; sub: string; pct: number; hue: string; steps: Step[] }
+  | { k: 'unit'; u: Unit; lv: number; title: string; kicker: string; sub: string; pct: number; hue: string; steps: Step[];
+    /** its review passed (a crown), played Legendary (a gold frame), items of it due back today (a "review me" mark),
+     *  its flat place on the course, and a thing from its hadiths for its landmark (course data `sc`, when given) */
+    mastered: boolean; legend: boolean; due: number; flat: number; scene?: string }
   | { k: 'gate'; lv: number; steps: Step[] };
 export interface PathModel { items: Item[]; next: { what: string; act: Act } | null }
 
@@ -106,7 +109,8 @@ export function pathModel(c: CourseId, map: CourseMap, earlier: number): PathMod
       cap: legend ? ct('c.legend') : ct('c.review'), glyph: legend ? G.crown : G.trophy, legend,
       act: rState === 'locked' ? { t: 'locked' } : rState === 'done' ? { t: 'legend', u } : { t: 'go', u, n: UNIT_ROUNDS } });
     return { k: 'unit', u, lv, title, kicker: `${ct('c.level', { n: lv + 1 })} · ${ct('c.unit', { n: k + 1 })}`,
-      sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps };
+      sub: `${unitGoal(c, u)} · ${ct('c.lesson', { a: Math.min(done, UNIT_ROUNDS), b: UNIT_ROUNDS })}`, pct: Math.min(1, done / (UNIT_ROUNDS + 1)), hue: HUES[hue++ % HUES.length], steps,
+      mastered: done > UNIT_ROUNDS, legend, due: locked ? 0 : dueOf(c, u.id).length, flat, scene: (u as Unit & { sc?: string }).sc };
   };
   const gate = (lv: number): Item => {
     const done = roundsDone(c, `cp${lv}`) > 0;
@@ -172,6 +176,47 @@ export async function openPathChest(c: CourseId, u: Unit, title: string, from: H
   const { celebrate } = await import('./celebrate');
   await celebrate({ kind: 'chest', kicker: courseName(c), title, sub: '' }, from, 10);
   claimGoal(`cch:${c}:${u.id}`, 10);
+}
+
+// ---------- path chests after a lesson ----------
+// The lesson's rewards come in one order (Marwan 2026-12-13): stats, streak, goal bars, goal chest, back to the path. A
+// path chest the lesson made ready never opens inside that flow: the flow ends with the event `course-path-return`
+// ({ c: course id, chests: unit ids; `ch-{unit}` and `cch:{c}:{unit}` are read too }), and the path opens those chests
+// once the learner is on it, after its own live moment. Kept in sessionStorage, so a path built after the event finds them.
+export type ChestStep = Extract<Step, { k: 'chest' }>;
+const DUE = 'cpChestsDue';
+function dueChests(): Record<string, string[]> {
+  try { const v = JSON.parse(sessionStorage.getItem(DUE) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}
+function keepDue(d: Record<string, string[]>) {
+  try { if (Object.keys(d).length) sessionStorage.setItem(DUE, JSON.stringify(d)); else sessionStorage.removeItem(DUE); } catch { /* private mode: they stay to tap */ }
+}
+/** The lesson's reward flow is over: these chests open on the path (`course-chests-due` tells a path on screen). */
+export function pathReturn(c: CourseId, ids: readonly unknown[]) {
+  const d = dueChests(), due = new Set(d[c] ?? []);
+  for (const x of ids) {
+    const u = String(x ?? '').replace(/^cch:[^:]+:/, '').replace(/^ch-/, '');
+    if (u && roundsDone(c, `ch-${u}`) === 0) due.add(u);
+  }
+  if (!due.size) return;
+  d[c] = [...due];
+  keepDue(d);
+  dispatchEvent(new CustomEvent('course-chests-due', { detail: c }));
+}
+addEventListener('course-path-return', (e) => {
+  const v = (e as CustomEvent).detail as { c?: CourseId; course?: CourseId; chests?: unknown[]; ids?: unknown[] } | unknown[] | null;
+  if (Array.isArray(v)) pathReturn(currentCourse(), v);
+  else if (v) pathReturn(v.c ?? v.course ?? currentCourse(), v.chests ?? v.ids ?? []);
+});
+/** The chests waiting for this path that are ready on it, taken off the list (one left behind stays to tap). */
+export function takeDueChests(c: CourseId, m: PathModel): ChestStep[] {
+  const d = dueChests(), ids = d[c];
+  if (!ids?.length) return [];
+  delete d[c];
+  keepDue(d);
+  const out: ChestStep[] = [];
+  for (const it of m.items) if (it.k === 'unit') for (const s of it.steps) if (s.k === 'chest' && s.state === 'ready' && ids.includes(s.u.id)) out.push(s);
+  return out;
 }
 
 // ---------- Topics and the course list ----------
