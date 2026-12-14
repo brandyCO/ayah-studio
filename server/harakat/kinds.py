@@ -17,8 +17,25 @@ try:
     _k = json.load(open(os.path.join(HERE, 'kinds.json'), encoding='utf-8'))
 except OSError:
     _k = {}
-FLAG = {k: float(_k.get(k, {}).get('flag', _k.get('flag', 8.0))) for k in set(KIND.values())}
-AGAIN = float(_k.get('again', 4.0))
+ALL = sorted(set(KIND.values()))
+# Strictness (Recite mode upgrade, 14 Dec): Beginner flags only clear haraka / shadda mistakes, Standard every kind,
+# Hafiz every kind at a lower margin. Kids is always Beginner (the app sends it; `level()` falls back to Standard).
+# Each level: flag margin per kind (or one number), again margin, kinds it may flag (others at most 'again').
+DEFAULT_LEVELS = {
+    'beginner': {'flag': 11.0, 'again': 6.0, 'kinds': ['haraka', 'shadda']},
+    'standard': {'flag': 8.0, 'again': 4.0, 'kinds': ALL},
+    'hafiz': {'flag': 6.0, 'again': 3.0, 'kinds': ALL},
+}
+LEVELS = {}
+for name, d in DEFAULT_LEVELS.items():
+    o = {**d, **_k.get('levels', {}).get(name, {})}
+    f = o['flag']
+    LEVELS[name] = {'flag': {k: float(f.get(k, 8.0) if isinstance(f, dict) else f) for k in ALL},
+                    'again': float(o['again']), 'kinds': set(o['kinds'])}
+
+
+def level(name) -> dict:
+    return LEVELS.get(str(name or '').lower(), LEVELS['standard'])
 
 
 def groups(w: str) -> list[list[str]]:
@@ -102,7 +119,7 @@ def ll(lp: np.ndarray, toks: list[int], blank: int) -> float:
     return float(np.logaddexp(a[-1], a[-2]))
 
 
-def word_kind(lp: np.ndarray, span, w: str, last: bool, V: dict, blank: int):
+def word_kind(lp: np.ndarray, span, w: str, last: bool, V: dict, blank: int, lv: dict | None = None):
     """`w` in the model's own form, `span` = (first, last frame) from the alignment. Returns None when there is
     nothing to judge, else {type: 'ok' | 'again' | one of KIND's values, heard: the preferred form or None,
     margin, conf (0..1)}."""
@@ -116,12 +133,14 @@ def word_kind(lp: np.ndarray, span, w: str, last: bool, V: dict, blank: int):
     e = ll(seg, [V[c] for c in w], blank)
     best, bv = max((ll(seg, [V[c] for c in v], blank), v) for v in vs)
     m = best - e
+    lv = lv or level('standard')
     kind = KIND[vs[bv]]
-    if m > FLAG[kind]:
+    FLAG = lv['flag'][kind]
+    if m > FLAG and kind in lv['kinds']:
         t = kind
-    elif m > AGAIN:
+    elif m > lv['again']:
         t = 'again'
     else:
         t = 'ok'
     return {'type': t, 'heard': bv if t != 'ok' else None, 'margin': round(m, 2),
-            'conf': round(float(min(1.0, max(0.0, m / (2 * FLAG[kind])))), 2)}
+            'conf': round(float(min(1.0, max(0.0, m / (2 * FLAG)))), 2)}

@@ -160,7 +160,7 @@ def harakat_scores(lp: np.ndarray, words: list[str]) -> list[dict]:
     return out
 
 
-def check(model: Model, pcm16: bytes, words: list[str]) -> dict:
+def check(model: Model, pcm16: bytes, words: list[str], level: str = 'standard') -> dict:
     """One recited part, `words` = the text from where the reciter is (as the app has it). Returns the heard
     text, the words said / skipped / said differently (as the app's own matching finds them), of the words
     said those said with another haraka (`flags`), and where each recited word is in the part (`at`, s).
@@ -180,12 +180,12 @@ def check(model: Model, pcm16: bytes, words: list[str]) -> dict:
         'flags': [i for i in said if res[i]['flag']],
         'scores': {str(i): round(res[i]['score'], 2) for i in said if res[i]['score'] is not None},
         'at': {str(i): res[i]['at'] for i in run if res[i]['at']},
-        'kinds': word_kinds(lp, words, said, res),
+        'kinds': word_kinds(lp, words, said, res, K.level(level)),
         'seconds': round(len(a) / 16000, 2),
     }
 
 
-def word_kinds(lp, words, said, res) -> dict:
+def word_kinds(lp, words, said, res, lv=None) -> dict:
     """Recite mode phase 2: for each said word that is not plainly right, its kind (kinds.py): a haraka-level
     mistake type or 'again', with the form heard, the margin and a 0..1 confidence. Indices into `words`."""
     out = {}
@@ -194,7 +194,7 @@ def word_kinds(lp, words, said, res) -> dict:
         if not at:
             continue
         span = (int(round(at[0] / 0.02)), int(round(at[1] / 0.02)) - 1)
-        k = K.word_kind(lp, span, model_form(words[i]), i == len(words) - 1, V, BLANK)
+        k = K.word_kind(lp, span, model_form(words[i]), i == len(words) - 1, V, BLANK, lv)
         if k and k['type'] != 'ok':
             out[str(i)] = k
     return out

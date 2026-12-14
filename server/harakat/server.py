@@ -76,6 +76,7 @@ class H(BaseHTTPRequestHandler):
             q = json.loads(self.rfile.read(n))
             pcm = base64.b64decode(q['audio'])
             words = [str(w)[:40] for w in q['words']][:120]
+            lvl = 'beginner' if q.get('kids') else str(q.get('level', 'standard'))[:10]
         except Exception:
             return self.reply(400, {'error': 'bad request'})
         secs = len(pcm) / 32000
@@ -90,7 +91,7 @@ class H(BaseHTTPRequestHandler):
         used[uid] = (day, s + secs)
         with lock:
             t = time.time()
-            out = check(model, pcm, words)
+            out = check(model, pcm, words, lvl)
         out['ms'] = round((time.time() - t) * 1000)
         self.reply(200, out)
 
