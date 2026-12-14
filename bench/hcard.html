@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>hadith cards</title>
+<link rel="stylesheet" href="/src/styles.css">
+<style>
+@font-face{font-family:AmiriQuran;src:url(/fonts/AmiriQuran.woff2)}
+body{background:#14112a;margin:0;padding:28px;font-family:var(--ui-round,Nunito),sans-serif}
+h1{color:#fff;font-size:22px;margin:0 0 4px} p.sub{color:#b9b3d8;margin:0 0 22px;font-size:14px}
+.row{display:flex;gap:26px;margin-bottom:34px;align-items:flex-start}
+.lbl{color:#cfc9ee;font-size:13px;font-weight:800;margin:0 0 8px;letter-spacing:.04em;text-transform:uppercase}
+.card{width:300px;height:430px;border-radius:22px;position:relative;overflow:hidden;box-shadow:0 0 0 4px var(--rim),0 0 0 6px rgba(0,0,0,.25),0 18px 40px rgba(0,0,0,.45)}
+.card.bronze{--rim:#c98a4b;--rim2:#8a5426}
+.scene{position:absolute;inset:0 0 118px 0}
+.scene svg.bg{position:absolute;inset:0;width:100%;height:100%}
+.scene .who{position:absolute;bottom:-8px;width:170px}
+.band{position:absolute;left:0;right:0;bottom:0;height:118px;background:#fffaf2;border-top:4px solid var(--rim);padding:14px 18px;box-sizing:border-box}
+.band .act{font-weight:900;font-size:24px;line-height:1.12;color:#2b2140}
+.band .meta{position:absolute;bottom:12px;left:18px;right:18px;display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#8a7f9f}
+.no{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.9);border-radius:999px;padding:3px 10px;font-weight:900;font-size:13px;color:#2b2140;box-shadow:0 2px 0 var(--rim2)}
+.tier{position:absolute;top:12px;right:12px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f3c08a,#b06f33 60%,#7b4618);box-shadow:0 2px 0 #5c3310,inset 0 0 0 2px rgba(255,255,255,.35)}
+.back{background:#1d1840;color:#fff;padding:22px 20px;box-sizing:border-box;display:flex;flex-direction:column}
+.back .pat{position:absolute;inset:0;opacity:.07;background-image:radial-gradient(circle at 50% 50%,#fff 1.5px,transparent 2px);background-size:22px 22px}
+.back .k{font-size:12px;font-weight:900;letter-spacing:.08em;color:#f0c27a;text-transform:uppercase}
+.back .ar{font-family:AmiriQuran,serif;direction:rtl;font-size:25px;line-height:1.9;margin:14px 0 6px;color:#fff3d6;text-align:center}
+.back .en{font-size:16px;line-height:1.4;font-weight:700;color:#e9e4ff;text-align:center}
+.back .src{margin-top:auto;font-size:12.5px;line-height:1.5;color:#b9b3d8;border-top:1px solid rgba(255,255,255,.12);padding-top:10px}
+.back .src b{color:#fff}
+.back .earned{display:flex;justify-content:space-between;margin-top:6px;font-weight:800;color:#f0c27a}
+</style>
+<body><h1>Hadith cards: 3 samples</h1><p class="sub">Front = the action, acted by our cast. Back = the key line word for word, with its source. Bronze = just earned.</p><div id="out"></div><script type="module" src="./hcard.ts"></script></body>

@@ -15,7 +15,7 @@ export type ChatPart =
 
 export type Speakers = { who: string; sides: (0 | 1)[] };
 
-const PROPHET = /^(?:then,?\s+|so,?\s+|and\s+)?(?:the\s+)?(?:messenger of allah|prophet|allah's messenger)\b/i;
+const PROPHET = /^(?:(?:then,?\s+|so,?\s+|and\s+)?(?:the\s+)?(?:messenger of allah|prophet|allah's messenger)\b|(?:puis,?\s+|alors,?\s+)?le (?:messager d'allah|prophète)|[فو]?قال (?:رسول الله|النبي))/i;
 const HEARD = /(messenger of allah|prophet|ﷺ)[^:"“]*\b(said|say|says|saying)\s*:\s*$/i;
 const ENDS = /[,;:.!?؟،؛]["”»)]?$/;
 
@@ -55,7 +55,7 @@ export function chatOf(t: string, n = '', sp?: Speakers, max = 12): { head: stri
   if (n && body.startsWith(n.trim())) { head = n.trim(); body = body.slice(head.length).trim(); }
   const parts: ChatPart[] = [];
   const nar = (s: string) => { for (const c of chunk(s, max + 4)) parts.push({ k: 'nar', s: c }); };
-  const re = /["“]([^"”]+)["”]([.,;!?]?)/g;
+  const re = /["“«]\s?([^"”»]+?)\s?["”»]([.,;!?]?)/g;
   let at = 0, m: RegExpExecArray | null, said = 0;
   const firstHeard = HEARD.test(head);
   while ((m = re.exec(body))) {
@@ -70,7 +70,7 @@ export function chatOf(t: string, n = '', sp?: Speakers, max = 12): { head: stri
     if (sp) side = sp.sides[said] ?? null;
     else if (lead ? PROPHET.test(lead) : said === 0 && firstHeard) side = 0;
     // the quote marks stay with the words, so joining the parts gives the text back exactly
-    const open = body[m.index], close = body[m.index + 1 + m[1].length];
+    const q = m[0].slice(0, m[0].length - m[2].length), open = q.slice(0, q.indexOf(m[1])), close = q.slice(q.indexOf(m[1]) + m[1].length);
     const words = chunk(m[1], max);
     words[0] = open + words[0];
     words[words.length - 1] += close + m[2];

@@ -5,6 +5,7 @@
 //   #/learn/review          teachers label the harakat clips learners shared
 //   #/learn/c/C/U/N         a course lesson (courseLesson.ts); #/learn itself shows the course picked (courses.ts)
 //   #/learn/c/C/U/guide     a unit's Guidebook   #/learn/c/C/topics  every unit of a course (courseScreens.ts)
+//   #/learn/cards           the hadith card album (hadithAlbum.ts)
 //   #/learn/courses         the course picker built by the phone (the web opens it as a sheet)
 export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?: string, d?: string): Promise<() => void> {
   if (a === 'courses') {
@@ -25,6 +26,7 @@ export async function learnRoute(screen: HTMLElement, a?: string, b?: string, c?
     return (await import('./pageMemory')).showPageMap(screen, b);
   }
   if (a === 'page') return (await import('./pageMemory')).showPageDrill(screen, b ?? '1');
+  if (a === 'cards') return (await import('./hadithAlbum')).showHadithAlbum(screen);
   if (a === 'review') return (await import('./harakatReview')).showHarakatReview(screen);
   if (!a) return pathOf(screen);
   return (await import('./learnPath')).showPath(screen);

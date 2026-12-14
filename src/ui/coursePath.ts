@@ -13,6 +13,7 @@ import { chest } from './chest';
 import { csheet } from './courseCards';
 import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, placeAsk, levelAsk, openPathChest, pathModel, takeDueChests, type Act, type ChestStep, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
+import { reviewWaiting } from '../data/courseModel';
 import { afterMoment } from '../quiet';
 import { t } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
@@ -87,11 +88,12 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   topicsBtn.hidden = false;
   topicsBtn.onclick = () => { haptic(); location.hash = `#/learn/c/${c}/topics`; };
   let earlier = 2;
-  const ask = (sub: string, go: Act, title = ct('c.jump'), label = ct('c.jumpGo'), alt?: { label: string; go: Act }) => {
+  const ask = (sub: string, go: Act, title = ct('c.jump'), label = ct('c.jumpGo'), alt?: { label: string; go: Act }, alt2?: { label: string; go: Act }) => {
     haptic();
     const d = csheet(`cp-jump-sheet${go.t === 'go' && go.n === 'legend' ? ' legend' : ''}`, title, h('p', {}, sub),
       h('button', { class: 'cl-btn', type: 'button', onclick: () => { d.close(); act(go); } }, label),
-      alt ? h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => { d.close(); act(alt.go); } }, alt.label) : '');
+      alt ? h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => { d.close(); act(alt.go); } }, alt.label) : '',
+      alt2 ? h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => { d.close(); act(alt2.go); } }, alt2.label) : '');
   };
   const act = (a: Act) => {
     if (a.t === 'locked') { toast(ct('c.locked'), { action: { label: ct('c.topics'), on: () => { location.hash = `#/learn/c/${c}/topics`; } } }); return; }
@@ -167,7 +169,15 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       prac.setAttribute('href', `#/learn/c/${c}/${pr.u.id}/practice`);
       prac.setAttribute('aria-label', ct('c.practice'));
       prac.replaceChildren(svg(G.bolt, 24), h('span', {}, ct('c.practice')));
-      prac.onclick = (e: Event) => { e.preventDefault(); ask(ct('c.practiceHub'), { t: 'go', u: pr.u, n: 'practice' }, ct('c.practice'), ct('c.practiceMistakes'), { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } }); };
+      // the daily 2-minute review leads the hub while lines are slipping (once a day), with a dot on the button
+      const rv = reviewWaiting(c);
+      prac.classList.toggle('has-dot', rv > 0);
+      prac.onclick = (e: Event) => {
+        e.preventDefault();
+        const mist = { label: ct('c.practiceMistakes'), go: { t: 'go', u: pr.u, n: 'practice' } as Act }, timed = { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } as Act };
+        if (reviewWaiting(c)) ask(ct('c.drSub', { n: reviewWaiting(c) }), { t: 'go', u: pr.u, n: 'review' }, ct('c.dr'), ct('c.drGo'), mist, timed);
+        else ask(ct('c.practiceHub'), mist.go, ct('c.practice'), mist.label, timed);
+      };
     }
     dock.hidden = !n && !pr;
     cont.hidden = !n;
