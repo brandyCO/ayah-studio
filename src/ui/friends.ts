@@ -363,7 +363,7 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
     info.replaceChildren(
       box('fr-main',
         h('div', { class: 'fr-who' }, h('h3', {}, guest ? name : mineP ? `${name} · ${ft('fr.you2')}` : name, p.private ? '' : flagImg(p.flag, 20)),
-          h('div', { class: 'fr-tags' }, p.tier !== undefined ? tierBadge(p.tier) : '', p.private ? '' : lampPill(p.lamp, true), p.private ? '' : crestBadge(p.dv, 20))),
+          h('div', { class: 'fr-tags' }, p.tier !== undefined ? tierBadge(p.tier) : '', p.private ? '' : lampPill(p.lamp, true), p.private ? '' : crestBadge(p.dv, 20, p.dvm ?? 0))),
         counts,
         p.xp != null ? levelLine(p.xp) : '',
         actions),

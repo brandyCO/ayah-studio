@@ -48,7 +48,7 @@ async function run(c: DevotedWelcome): Promise<boolean> {
   // the words right under the character (never into the button on a short screen)
   const ky = Math.min(ay + A * 1.26 + 12, by - 22 - line.h - 8 - title.h - 6 - kick.h), ty = ky + kick.h + 6, ly = ty + title.h + 8;
 
-  const crestP = pic(`dvw|crest|${Math.round(C)}|${SC}`, () => svgCanvas(C, C, '0 0 100 100', devotedCrest(true, 'dw'), SC));
+  const crestP = pic(`dvw|crest|${Math.round(C)}|${SC}`, () => svgCanvas(C, C, '0 0 100 100', devotedCrest(false, 'dw'), SC));
   const maskP = pic(`dvw|mask|${Math.round(C)}|${SC}`, () => svgCanvas(C, C, '0 0 100 100', devotedCrest(false, 'dm'), SC));
   const starP = pic('dvw|star', () => svgCanvas(24, 24, '0 0 100 100', STAR4, SC));
   const tP = [kick, title, line].map((t) => pic(t.key, () => t.draw(SC)));

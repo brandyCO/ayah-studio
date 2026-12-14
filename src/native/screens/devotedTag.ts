@@ -5,11 +5,11 @@
 // offer rules (data/offers.ts).
 import { colN, row, type N } from '../nativeUi';
 import { iconArt, img, lightStarK, svgArt, tx } from './base';
-import { devotedCrest } from '../../ui/devotedCrest';
+import { devotedCrest, dvTierOf, type DvTier } from '../../ui/devotedCrest';
 import { nativeSheet } from '../kit';
 import { bigBtn } from './dialogs';
 import { dvt } from '../../i18n/devoted';
-import { isDevoted } from '../../data/devoted';
+import { devoted, isDevoted } from '../../data/devoted';
 import { feel } from '../../haptics';
 
 export const DV_VIOLET = '#ff7c4dff', DV_EDGE = '#ff5b34d6', DV_GOLD = '#ffffc83d';
@@ -21,15 +21,25 @@ let art: Promise<DevotedArt> | null = null;
 export const devotedArt = (): Promise<DevotedArt> =>
   (art ??= Promise.all([lightStarK(14), iconArt('lock', 12, WHITE)]).then(([star, lock]) => ({ star, lock })));
 
-/** Devoted's crest as art (ui/devotedCrest.ts): the member badge beside a name, the page's hero, the members' chip. */
-export const crestArt = (size: number) => svgArt(`dvcrest${size > 20 ? 's' : ''}`, devotedCrest(size > 20), size, size, '#ffffffff', '0 0 100 100');
+/** Devoted's badge as art (ui/devotedCrest.ts): the member badge beside a name, the page's hero, the top bar. Drawn at
+ *  its exact pixel size (14 / 16 / 20 / 22 / 28 …); 18 px and under is the plain small version, without the shine. */
+export const crestArt = (size: number, tier: DvTier = myTier()) =>
+  svgArt(`dvcrest${size}t${tier}`, devotedCrest(size <= 18, `dvc${size}t${tier}`, tier), size, size, '#ffffffff', '0 0 100 100');
+/** How long this account has been Devoted, as the moon shows it (3 / 6 / 12 months; my_devoted().months). */
+export const myTier = (): DvTier => dvTierOf(devoted().months ?? 0);
+/** A soft light passes over a badge every 7 s (kit `sheen`: Android NativeUi, iPhone NativeUiPlugin; none with animations
+ *  off / Reduce Motion, and only while it is on screen). The key is this app run's, so the first pass comes a second
+ *  after the badge first shows. No flip or spin (Marwan 2026-12-14). */
+export const SHEEN_KEY = `dvsheen:${Date.now().toString(36)}`;
 
-/** The member badge others see beside a name (rank_face.dv): the crest and, where there is room, "Devoted member". */
-export async function memberBadge(L: { text: string }, small: boolean): Promise<N> {
-  const k = await crestArt(small ? 16 : 20);
+/** The member badge others see beside a name (rank_face.dv, dvm months): the badge and, where there is room, the words
+ *  "Devoted member". */
+export async function memberBadge(L: { text: string }, small: boolean, months?: number): Promise<N> {
+  const tier = months === undefined ? myTier() : dvTierOf(months);
+  const k = await crestArt(small ? 16 : 22, tier);
   if (small) return img(k, 16, 16, { label: dvt('dv.member') })!;
-  return row({ p: [3, 10, 3, 6], r: 99, gap: 5, al: 'c', fit: true, bg: alpha(DV_VIOLET, 0.24), bd: [1.5, alpha(DV_GOLD, 0.7)] },
-    img(k, 20, 20), tx(dvt('dv.member'), 12, L.text, { wt: 900 }));
+  return row({ p: [3, 10, 3, 5], r: 99, gap: 5, al: 'c', fit: true, bg: alpha(DV_VIOLET, 0.24), bd: [1.5, alpha(DV_GOLD, 0.7)], label: dvt('dv.member') },
+    img(k, 22, 22, { anim: 'sheen', k: `${SHEEN_KEY}:badge` }), tx(dvt('dv.member'), 12, L.text, { wt: 900 }));
 }
 const alpha = (c: string, a: number) => `#${Math.round(a * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
 

@@ -469,7 +469,25 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
             L.face.addSublayer(tl)
         } else if n.t == "i" {
             rl.addSublayer(L.face)
-            if let key = n.img, let im = NativeUiPlugin.arts[key] { L.face.contents = im; L.face.contentsGravity = .resize }
+            if let key = n.img, let im = NativeUiPlugin.arts[key] {
+                L.face.contents = im; L.face.contentsGravity = .resize
+                if n.anim == "sheen" && !UIAccessibility.isReduceMotionEnabled {
+                    // The Devoted crest: a soft light passes over it every 7 s (.9 s each), masked by the picture's own shape
+                    // (Android's NativeUi draws the same band with SRC_ATOP).
+                    let m = CALayer(); m.frame = CGRect(origin: .zero, size: local.size); m.contents = im; m.contentsGravity = .resize
+                    let g = CAGradientLayer(); g.frame = CGRect(origin: .zero, size: local.size); g.mask = m
+                    g.startPoint = CGPoint(x: 0, y: 0); g.endPoint = CGPoint(x: 1, y: 1)
+                    g.colors = [UIColor(white: 1, alpha: 0).cgColor, UIColor(red: 1, green: 0.965, blue: 0.85, alpha: 0.85).cgColor, UIColor(white: 1, alpha: 0).cgColor]
+                    let off: [NSNumber] = [-0.4, -0.25, -0.1], on: [NSNumber] = [1.1, 1.25, 1.4]
+                    g.locations = off
+                    let an = CAKeyframeAnimation(keyPath: "locations")
+                    an.values = [off, on, on]; an.keyTimes = [0, NSNumber(value: 0.9 / 7), 1]; an.duration = 7; an.repeatCount = .infinity
+                    an.timingFunctions = [CAMediaTimingFunction(name: .easeInEaseOut), CAMediaTimingFunction(name: .linear)]
+                    an.beginTime = CACurrentMediaTime() + 1.0
+                    g.add(an, forKey: "sheen")
+                    L.face.addSublayer(g)
+                }
+            }
         } else { rl.addSublayer(L.face) }
         if let a = n.anim {
             if a == "bob" {

@@ -20,6 +20,7 @@ export interface Devoted {
   /** a member of someone else's family plan (the owner pays) */ member: boolean;
   /** 'play' | 'apple' | 'family' | 'gift' */ via: string | null;
   /** when the phone last heard from the server */ at: number;
+  /** whole months Devoted (my_devoted().months): the crest's tier at 3 / 6 / 12 */ months?: number;
 }
 const KEY = 'devoted';
 const NONE: Devoted = { on: false, plan: null, until: 0, trial: false, renews: false, member: false, via: null, at: 0 };
@@ -43,7 +44,7 @@ export function keepDevoted(d: Partial<Devoted> | null) {
   const was = read();
   const next: Devoted = d ? { ...NONE, ...d, at: Date.now() } : { ...NONE, at: Date.now() };
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode */ }
-  if (was.on !== next.on || was.plan !== next.plan || was.until !== next.until || was.trial !== next.trial || was.member !== next.member)
+  if (was.on !== next.on || was.plan !== next.plan || was.until !== next.until || was.trial !== next.trial || was.member !== next.member || was.months !== next.months)
     window.dispatchEvent(new Event('devoted-changed'));
 }
 

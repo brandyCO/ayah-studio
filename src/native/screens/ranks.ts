@@ -257,7 +257,7 @@ export function mount(root: HTMLElement): () => void {
     colN({ grow: 1, gap: 2 },
       row({ gap: 5, al: 'c' }, fl ? img(fl, 16, 12) : null,
         tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 700, ln: 2, lh: 20, grow: 1 }),
-        r.dv && !r.private && !r.blocked ? await import('./devotedTag').then((m) => m.memberBadge(L, true)) : null),
+        r.dv && !r.private && !r.blocked ? await import('./devotedTag').then((m) => m.memberBadge(L, true, r.dvm ?? 0)) : null),
       r.me || r.move || (o.tier && r.tier !== undefined) ? row({ gap: 6, al: 'c' },
         r.me ? colN({ p: [1, 7, 1, 7], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 900 })) : null,
         r.move ? tx(`${r.move > 0 ? '▲' : '▼'}${Math.abs(r.move)}`, 12, r.move > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null,

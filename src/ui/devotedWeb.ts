@@ -114,7 +114,7 @@ export function showDevotedWeb(screen: HTMLElement): () => void {
       h('span', { class: 'dvw-pill' }, `${dvt('dv.monthNow')} · ${dvt(`dv.month.${month}` as DevotedKey)}`));
 
     const crest = h('span', { style: 'display:inline-flex;align-items:center;gap:8px;flex:1;font-weight:900;font-size:21px;color:#ffc83d' });
-    crest.innerHTML = `<svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true">${devotedCrest(true, 'dvweb')}</svg>`;
+    crest.innerHTML = `<svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true">${devotedCrest(false, 'dvweb')}</svg>`;
     crest.append(dvt('dv.title'));
     const back = h('button', { class: 'dvw-back', 'aria-label': 'Back', onclick: () => (d.on ? history.back() : go(step - 1)) }, dir() === 'rtl' ? '›' : '‹');
     const top = h('header', { class: 'dvw-top' }, back, ...(d.on ? [crest] : [

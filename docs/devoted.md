@@ -42,3 +42,14 @@ Play → Monetization setup → Pub/Sub topic with a push subscription to
 Studio Pro (Studio work is paused by the owner), the monthly outfit art, extra character personalities, Hifz mode and
 personal progress belong to their own threads; they read `isDevoted()`. The harakat voice check (not live yet) must call
 `useVoiceCheck()` before each check.
+
+## The badge, worn (owner 2026-12-14, "approved": the jewel v2)
+- **Art** `src/ui/devotedCrest.ts`: the ayah marker in a thick gold rim on a deep violet base, the hilal inside (Devoted runs on
+  Hijri months). Flat tones only (rim bevel, lit top of the face, the moon's own edge). 18 px and under drops the shine and bevel
+  lines; drawn at its exact pixel size (`crestArt(size)`). Bench `bench/zcrest9.html`.
+- **Tenure**: the moon fills with time in Devoted: hilal, fuller at 3 and 6 months, the full moon (badr) at 12 (`devoted_months()`,
+  migration `20261214120000_devoted_tenure.sql`; `my_devoted().months`, `rank_face.dvm`; pgTAP `devoted_tenure.test.sql`).
+- **Motion**: kit animation `sheen` (Android `NativeUi.java`, iPhone `NativeUiPlugin.swift`): a soft light passes over it every 7 s
+  (0.9 s), clipped to its own shape; the view sleeps between passes and draws nothing off screen; none when the phone's animations
+  are off / Reduce Motion. No flip or spin (Marwan: rotation reads as cheap 2D).
+- **Tap**: a member's badge in the top bar says "Devoted member"; the violet tag of someone without Devoted opens the Devoted page.

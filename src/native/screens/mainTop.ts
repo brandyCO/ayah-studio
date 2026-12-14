@@ -60,11 +60,13 @@ export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: st
   // for a member the same chip with a tick, their status.
   let dvChip: N | null = null;
   if (o.devoted) {
-    const [{ devotedArt, devotedTag, crestArt }, { isDevoted }, { dvt }] = await Promise.all([import('./devotedTag'), import('../../data/devoted'), import('../../i18n/devoted')]);
+    const [{ devotedArt, devotedTag, crestArt, SHEEN_KEY }, { isDevoted }, { dvt }, { toast }] = await Promise.all([import('./devotedTag'), import('../../data/devoted'), import('../../i18n/devoted'), import('../../ui/dom')]);
     const on = isDevoted();
-    // a member wears the crest itself (gold rim, sheen): their status at a glance, like Super's badge
-    dvChip = row({ k: 'mt-dv', h: 44, al: 'c', jc: 'c', fit: true, tap: tp.on(() => { haptic(6); location.hash = '#/me/devoted'; }), label: on ? dvt('dv.member') : dvt('dv.tag') },
-      on ? img(await crestArt(30), 30, 30) : devotedTag(await devotedArt()));
+    // A member wears the badge itself (the jewel, Marwan 2026-12-14): their status at a glance, like Super's badge. A tap
+    // says "Devoted member" (they are in already, no sales page); someone without Devoted taps the tag to the Devoted page.
+    dvChip = row({ k: 'mt-dv', h: 44, al: 'c', jc: 'c', fit: true, label: on ? dvt('dv.member') : dvt('dv.tag'),
+      tap: tp.on(() => { haptic(6); if (on) toast(dvt('dv.member')); else location.hash = '#/me/devoted'; }) },
+      on ? img(await crestArt(28), 28, 28, { anim: 'sheen', k: SHEEN_KEY }) : devotedTag(await devotedArt())); // a soft light passes every 7 s
   }
   const [stats, newsK, bellK] = await Promise.all([
     statItems((f) => tp.on(f), L.dark),
