@@ -7,7 +7,7 @@ import { colN, row, type N } from '../nativeUi';
 import '../../ui/me.css';
 import { cssBox, cssText } from '../tokens';
 import { avDrawn, avImg, meCard, PartTaps, keepTaps, Taps, waitingFor, alpha, bar, card, chip, drawn, drawnDone, drawnLater, iconArt, imageArt, img, look, mix, surface, svgArt, topBar, iconBtn, lightChipN, tx, type Built, type Look } from './base';
-import { streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
+import { allDays, streak, todayRec, goalClaimed, pageReadSince, lightOn, stats } from '../../data/journey';
 import { LANTERNS, needsPace, todayGoals, weekGoals, weekClaimed, weekAllId, resetsAt, lightFor, choosePace, ALL_LIGHT, WEEK_ALL_LIGHT, PACES, type GoalProgress, type Pace } from '../../data/goals';
 import { KAHF_LIGHT, KAHF_PAGES, isFriday } from '../../data/friday';
 import { badgeStates, badgeDone } from '../../data/badges';
@@ -36,7 +36,7 @@ import { fe } from '../../i18n/front';
 import { lt } from '../../i18n/learn';
 import { mpt } from '../../i18n/mePages';
 import { nt } from '../../i18n/notifs';
-import { badgeName, tierName } from '../../i18n/badges';
+import { bt, tierName, type BadgeKey } from '../../i18n/badges';
 import { goalLabel, goalText } from '../../ui/goalName';
 import { myFigureCode } from '../../ui/actor';
 import { haptic } from '../../ui/dom';
@@ -180,33 +180,33 @@ async function part<T extends N | N[] | null>(tp: Taps, L: Look, name: string, m
 let warmTabs = 0;
 
 async function build(tp: Taps, L: Look): Promise<Built> {
-  // —— the shared main top bar (no title; streak, Light, lanterns, News, bell) ——
-  const top = await part(tp, L, 'top', async (t) => (await import('./mainTop')).mainTopBar(t, L));
-
-  // A card that takes long never holds the whole screen (QA run 140: Goals' first build took ~90 s on a cold start and
-  // the screen stayed as it was last time): the ones at the top get 4 s, the rest 2.5 s, then join when ready.
-  const kids: (N | null)[] = [];
-  const hero = await part(tp, L, 'hero', (t) => streakCard(t, L), 4000);
-  if (hero) kids.push({ ...hero, id: 'gdHero' });
-  const hifz = await part(tp, L, 'hifz', (t) => hifzCard(t, L), 4000);
-  if (hifz) kids.push({ ...hifz, id: 'gdHifz' });
-  kids.push(await part(tp, L, 'season', (t) => seasonCard(t, L), 2500));
-  kids.push(...(await part(tp, L, 'badges', (t) => waitingBadges(t, L), 2500) ?? []));
+  // Every card starts at once and each is waited for only up to its own time, then joins when ready (QA run 178: one
+  // after another the waits added up, and the cards after the rival started only once it came, 32 s later at 12x):
+  // the screen shows what the phone holds without waiting for the slowest card.
   const paced = needsPace();
-  kids.push(paced ? paceCard(tp, L) : await part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab), 4000));
-  kids.push(await part(tp, L, 'rival', (t) => rivalPart(t, L), 1200));
-  const { allDays } = await import('../../data/journey');
   const dayOne = Object.values(allDays()).filter((r) => r.o).length <= 1;
-  const more = await import('./goalsMore');
   const repaint = () => window.dispatchEvent(new Event('goals-changed'));
-  const [course, next, pray, gifts, ayah, hadith] = await Promise.all([part(tp, L, 'course', (t) => more.courseCard(t, L), 2500), part(tp, L, 'next', (t) => more.nextUpCard(t, L), 2500),
-    part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne), 1200), part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L), 1200),
-    part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null), 1200), part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null), 1200)]);
+  const moreP = import('./goalsMore');
+  const topP = part(tp, L, 'top', async (t) => (await import('./mainTop')).mainTopBar(t, L));
+  // the ones at the top get 4 s, the rest 2.5 s (QA run 140: Goals' first build took ~90 s on a cold start)
+  const heroP = part(tp, L, 'hero', (t) => streakCard(t, L), 4000);
+  const hifzP = part(tp, L, 'hifz', (t) => hifzCard(t, L), 4000);
+  const seasonP = part(tp, L, 'season', (t) => seasonCard(t, L), 2500);
+  const badgesP = part(tp, L, 'badges', (t) => waitingBadges(t, L), 2500);
+  const goalsP = paced ? Promise.resolve(paceCard(tp, L)) : part(tp, L, `goals:${goalTab}`, (t) => goalsCard(t, L, goalTab), 4000);
+  const rivalP = part(tp, L, 'rival', (t) => rivalPart(t, L), 1200);
+  const lanternsP = dayOne ? Promise.resolve(null) : part(tp, L, 'lanterns', (t) => lanternsCard(t, L), 1200);
+  // goalsMore's own code is never waited for long either: its cards join when it is in
+  const more = await Promise.race([moreP, new Promise<null>((r) => setTimeout(() => r(null), 1200))]);
+  if (!more) void moreP.then(() => switchOnly(), () => {});
+  const none = Promise.resolve(null);
+  const [top, hero, hifz, season, badges, goalsN, rival, lanterns, course, next, pray, gifts, ayah, hadith] = await Promise.all([topP, heroP, hifzP, seasonP, badgesP, goalsP, rivalP, lanternsP,
+    more ? part(tp, L, 'course', (t) => more.courseCard(t, L), 2500) : none, more ? part(tp, L, 'next', (t) => more.nextUpCard(t, L), 2500) : none,
+    more ? part(tp, L, 'pray', (t) => more.prayerStrip(t, L, dayOne), 1200) : none, more ? part(tp, L, 'gifts', (t) => more.weekGiftsCard(t, L), 1200) : none,
+    more ? part(tp, L, 'ayah', (t) => more.ayahDayCard(t, L, repaint).catch(() => null), 1200) : none, more ? part(tp, L, 'hadith', (t) => more.hadithCard(t, L).catch(() => null), 1200) : none]);
   // In the web's order (ui/me.ts '@goals'): hero, hifz, course, prizes, goals, Next up, lanterns, prayer line, gifts, ayah, hadith.
-  kids.splice((hero ? 1 : 0) + (hifz ? 1 : 0), 0, course);
-  kids.push(next);
-  if (!dayOne) kids.push(await part(tp, L, 'lanterns', (t) => lanternsCard(t, L), 1200));
-  kids.push(pray, gifts, ayah, hadith);
+  const kids: (N | null)[] = [hero ? { ...hero, id: 'gdHero' } : null, hifz ? { ...hifz, id: 'gdHifz' } : null, course, season,
+    ...(badges ?? []), goalsN, rival, next, lanterns, pray, gifts, ayah, hadith];
   // the goal card's other tabs, built while idle so a switch never waits
   if (!paced) {
     const gen = ++warmTabs;
@@ -292,7 +292,7 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
   const line = (k: string, ic: N | null, title: string, sub: string, hash: string, hc = '#ff17a273', he = '#ff0e7d58', tile = hc, go = true) =>
     row({ k, gap: 12, p: [10, 12, 10, 12], r: 18, bg: L.card, bd: [2, L.line], edge: [4, L.line], tap: tp.on(() => { haptic(); location.hash = hash; }), label: title },
       colN({ w: 50, h: 50, r: 16, al: 'c', jc: 'c', bg: tile, edge: tile === hc ? [4, '#1f000000'] : undefined }, ic),
-      colN({ grow: 1, gap: 2 }, tx(title, 16, L.text, { wt: 900, ln: 2 }), tx(sub, 13, L.muted, { wt: 700, ln: 1 })),
+      colN({ grow: 1, gap: 2 }, tx(title, 16, L.text, { wt: 900, ln: 2 }), tx(sub, 13, L.muted, { wt: 700, ln: 2 })),
       go ? colN({ fit: true, p: [8, 14, 8, 14], r: 12, bg: hc, edge: [3, he] }, tx(lt('learn.ht.go'), 14, '#ffffffff', { wt: 900, ls: 0.42 })) : null);
   const { hifzBadge } = await import('../../ui/hifzBadge');
   for (const tr of reviewSteps().slice(0, 3)) {
@@ -336,7 +336,7 @@ async function hifzCard(tp: Taps, L: Look): Promise<N> {
   return meCard(L, { k: 'hifz', gap: 10 },
     row({ gap: 10, al: 'c' },
       colN({ w: 40, h: 40, al: 'c', jc: 'c' }, img(ring, 40, 40, { abs: [0, 0, 0, 0] }), met ? img(await svgArt('ht:check16', CHECK, 16, 16, '#ffffffff'), 16) : tx(target ? `${done}/${target}` : String(done), 11, '#ff3b8f1f', { wt: 900 })),
-      colN({ grow: 1, gap: 1 }, tx(lt('learn.ht.title'), 18, L.text, { wt: 900, ln: 1 }), tx(goalSub, 12, L.muted, { wt: 600, ln: 1 })),
+      colN({ grow: 1, gap: 1 }, tx(lt('learn.ht.title'), 18, L.text, { wt: 900, ln: 2 }), tx(goalSub, 12, L.muted, { wt: 600, ln: 2 })),
       colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bg: alpha('#ff17a273', 0.12), bd: [1.5, alpha('#ff17a273', 0.4)], anim: hifzAsked() ? undefined : 'pulse',
         tap: tp.on(() => { haptic(12); void import('../../ui/hifzToday').then((m) => m.openHifzGoal()); }), label: lt('learn.hg.title') }, img(tgtK, 22))),
     first,
@@ -360,7 +360,7 @@ async function waitingBadges(tp: Taps, L: Look): Promise<N[]> {
     out.push(row({ k: `b:${b.def.id}`, gap: 12, p: [12, 14, 12, 14], r: 20, g: { a: 120, s: [[0, mix('#ffffc83d', L.card, 0.25)], [1, L.card]] }, bd: [2, '#ffe9b949'], edge: [4, '#ffd9a520'],
       tap: tp.on(() => { haptic(10); void claimBadgeMoment(b.def); }), label: t('cel.claim') },
       img(k, 60) ?? colN({ w: 60, h: 60 }),
-      colN({ grow: 1, gap: 2 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(badgeName(b.def), 16, L.text, { wt: 900, ln: 2 }),
+      colN({ grow: 1, gap: 2 }, tx(t('cel.badge'), 12, L.muted, { wt: 800 }), tx(bt(`f.${b.def.fam}` as BadgeKey), 16, L.text, { wt: 900, ln: 3 }),
         tx(`${tierName(b.def.step)} · ✦ ${BADGE_LIGHT[b.def.tier]}`, 13, '#ffc08a12', { wt: 800 })),
       row({ p: [8, 14, 8, 14], r: 14, bg: '#ff58cc02', edge: [3, '#ff58a700'], fit: true }, tx(t('cel.claim').toUpperCase(), 14, '#ffffffff', { wt: 900 }))));
   }
