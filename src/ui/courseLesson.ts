@@ -282,8 +282,8 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       top.addEventListener('pointerup', up); top.addEventListener('pointercancel', up);
     } else if (done) top.classList.add('empty');
     const btns = h('div', { class: 'cl-sort-btns' },
-      h('button', { class: 'cl-btn ghost', type: 'button', disabled: done || !!run.sheet, onclick: () => run.sortPick(false) }, `${rtl ? '→' : '←'} ${ct('c.sortNot')}`),
-      h('button', { class: 'cl-btn ghost mine', type: 'button', disabled: done || !!run.sheet, onclick: () => run.sortPick(true) }, `${ct('c.sortMine')} ${rtl ? '←' : '→'}`));
+      h('button', { class: 'cl-btn ghost', type: 'button', disabled: done || !!run.sheet, onclick: () => run.sortPick(false) }, `${rtl ? '→' : '←'} ${card.sides?.[1] ?? ct('c.sortNot')}`),
+      h('button', { class: 'cl-btn ghost mine', type: 'button', disabled: done || !!run.sheet, onclick: () => run.sortPick(true) }, `${card.sides?.[0] ?? ct('c.sortMine')} ${rtl ? '←' : '→'}`));
     const runEl = run.sortRun >= 2 ? h('span', { class: 'cl-sort-run' }, ct('c.sortRun', { n: run.sortRun })) : '';
     return h('div', { class: 'cl-sort' }, h('div', { class: 'cl-sort-stack' }, done ? '' : top, gone), runEl, btns);
   }

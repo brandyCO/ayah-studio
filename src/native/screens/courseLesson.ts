@@ -308,9 +308,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       const top = done ? colN({ minH: 120 }) : colN({ k: `st${r.sortAt}`, anim: 'drop', p: [18, 18, 18, 18], r: 20, bg: th.card, bd: [2, alpha(th.text, 0.15)], edge: [4, alpha(th.text, 0.15)], minH: 120, gap: 8, jc: 'c' },
         tx(ct('c.sortOf', { n: r.sortAt + 1, m: n }), 13, th.muted, { wt: 800 }), tx(card.items[r.sortAt].s, 18, th.text, { wt: 700, lh: 26 }));
       const last = f ? row({ k: `sf${f.k}`, anim: f.ok ? 'pop' : 'shake', self: f.mine !== rtl ? 'e' : 's', p: [4, 12, 4, 12], r: 12, bg: alpha(f.ok ? GREEN : RED, 0.16) },
-        tx(`${f.ok ? '✓' : '✕'} ${ct(f.mine ? 'c.sortMine' : 'c.sortNot')}`, 14, f.ok ? GREEN_E : RED_E, { wt: 900 })) : null;
+        tx(`${f.ok ? '✓' : '✕'} ${(f.mine ? card.sides?.[0] : card.sides?.[1]) ?? ct(f.mine ? 'c.sortMine' : 'c.sortNot')}`, 14, f.ok ? GREEN_E : RED_E, { wt: 900 })) : null;
       const runPill = r.sortRun >= 2 ? row({ k: `sr${r.sortRun}`, anim: 'pop', self: 'c', p: [4, 12, 4, 12], r: 14, bg: alpha(GOLD, 0.2) }, tx(`🔥 ${ct('c.sortRun', { n: r.sortRun })}`, 14, GOLD_E, { wt: 900 })) : null;
-      const side = (mine: boolean) => { const label = mine ? `${ct('c.sortMine')} ${rtl ? '←' : '→'}` : `${rtl ? '→' : '←'} ${ct('c.sortNot')}`;
+      const side = (mine: boolean) => { const label = mine ? `${card.sides?.[0] ?? ct('c.sortMine')} ${rtl ? '←' : '→'}` : `${rtl ? '→' : '←'} ${card.sides?.[1] ?? ct('c.sortNot')}`;
         return colN({ grow: 1 }, done || r.sheet ? offBtn(label, th) : btn(label, taps.on(() => r.sortPick(mine)), mine ? BLUE : th.card, mine ? BLUE_E : alpha(th.text, 0.18), mine ? WHITE : th.text, { hx: true })); };
       answer = colN({ k: 'ans', gap: 12 }, last, top, runPill, row({ gap: 10, al: 's' }, side(false), side(true)));
     } else if (card.k === 'match') {

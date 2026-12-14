@@ -11,6 +11,7 @@ import { chatOf } from '../data/hadithChat';
 import { chatCount, chatScript } from '../data/chatItOut';
 import { scenarioOf } from '../data/courseScenarios';
 import { mythsOf } from '../data/courseMyths';
+import type { Steps } from '../data/courseSteps';
 import { sayChat, sayText } from '../data/courseVoice';
 import { keyLine } from '../data/hadithCards';
 import { lang } from '../i18n';
@@ -21,6 +22,7 @@ export interface Opt { label: string; ar?: boolean; pic?: string; /** for a wron
 export type V =
   | { t: 'box'; cls: string; kids: V[] }         // cc-hadith, cc-ayah, cc-word, cc-quote, cc-listen, '' (a plain group)
   | { t: 'kicker'; s: string }
+  | { t: 'steps'; rows: { t: string; fard: boolean; src: string; note?: string }[] } // an act of worship's steps, each tagged Fard or Sunnah (spec 9)
   | { t: 'lead'; s: string }                        // a card's headline (a hadith's promise, in the source's words)
   | { t: 'coach'; s: string }                       // the user's own character saying a line (a speech bubble)
   | { t: 'cast'; id: string; name: string; s: string } // one of the lesson cast (courseCast.ts) saying a line, name above
@@ -46,6 +48,7 @@ export type Card = CardBase & { hook?: boolean; /** asked right after its teachi
   /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string;
   /** a say-it-along card: Continue waits for this many taps */ count?: number;
+  /** the first wrong try costs nothing (no lamp, not counted); the card comes back with its hint (spec 9: steps) */ free?: boolean;
   /** myth or fact (spec 10): the stamp and the hadith's own words that settle it, shown after any answer */ cite?: { myth: boolean; q: string; ar: boolean; src: string };
   /** a scenario (spec 11): the cast friend who asked, and their reaction to a right / a wrong pick */ scene?: { id: string; who: string; re: [string, string] } };
 type CardBase =
@@ -58,7 +61,7 @@ type CardBase =
   /** a letter traced with a finger over its shape */
   | { k: 'trace'; key: string; prompt: string; letter: string; item: number }
   /** this or that, swiped (spec 6 upgrade): lessons one at a time, each sent to "this hadith" or "another one"; a run of rights builds a combo */
-  | { k: 'sort'; key: string; prompt: string; body?: V[]; items: { s: string; mine: boolean }[]; item: number };
+  | { k: 'sort'; key: string; prompt: string; body?: V[]; items: { s: string; mine: boolean }[]; item: number; /** the two sides' names (default: this hadith / another one) */ sides?: [string, string] };
 
 const box = (cls: string, ...kids: (V | null | false | '')[]): V => ({ t: 'box', cls, kids: kids.filter(Boolean) as V[] });
 const ar = (s: string, size: 'block' | 'mid' | 'big' | 'huge' | undefined, quran = false): V => ({ t: 'ar', s, size, quran });
@@ -166,6 +169,9 @@ export function vDom(vs: V[]): HTMLElement {
     switch (v.t) {
       case 'box': return h('div', { class: v.cls || undefined }, ...v.kids.map(one));
       case 'kicker': return h('p', { class: 'cc-kicker' }, v.s);
+      case 'steps': return h('ol', { class: 'cc-steps' }, ...v.rows.map((r) => h('li', { class: r.fard ? 'fard' : 'sunnah' },
+        h('span', { class: 'cc-step-t' }, r.t, ' ', h('b', { class: 'cc-tag' }, ct(r.fard ? 'c.fard' : 'c.sunnah'))),
+        h('small', {}, r.src), r.note ? h('small', { class: 'cc-step-note' }, r.note) : '')));
       case 'lead': return h('p', { class: 'cc-lead' }, v.s);
       case 'coach': return coachEl(v.s, false);
       case 'cast': return castEl(v.id, v.name, v.s);
@@ -557,6 +563,30 @@ export function mythCard(it: { kind: string; items: unknown[] }, i: number, no: 
   if (!inAr && !x.t.includes(m.q)) return null;
   return { k: 'choice', key: `myth:${no}:${v % ms.length}`, item: i, fmt: 'myth', prompt: ct('c.qMyth'), body: [box('cc-quote', { t: 'tr', s: m.c })],
     opts: [{ label: ct('c.myth') }, { label: ct('c.fact') }], right: m.fact ? 1 : 0, cite: { myth: !m.fact, q: m.q, ar: inAr, src: ct('c.hadithNo', { n: no }) } };
+}
+/** Steps (spec 9): the fard-only lesson first (round 0), then the full sunnah way: the list with its tags, Fard or
+ *  Sunnah swiped, the order built, and the step out of place spotted. Big taps, the first try free, a hint after a miss. */
+export function stepsCards(st: Steps, name: string, item: number, round: number, seed: number): Card[] {
+  const fardOnly = round === 0, all = fardOnly ? st.steps.filter((x) => x.fard) : st.steps, rnd = seeded(seed);
+  const out: Card[] = [];
+  if (round <= 1) out.push({ k: 'read', key: `steps:${name}:${round}`, item, fmt: 'steps',
+    view: [{ t: 'kicker', s: fardOnly ? st.fardTitle : st.title }, { t: 'steps', rows: all.map((x) => ({ t: x.t, fard: x.fard, src: x.src, note: x.note })) }] });
+  if (!fardOnly) out.push({ k: 'sort', key: `steps:${name}:tag:${round}`, item, fmt: 'sort', free: true, prompt: ct('c.qFardSunnah'),
+    items: shuffle(st.steps, rnd).slice(0, 6).map((x) => ({ s: x.t, mine: x.fard })), sides: [ct('c.fard'), ct('c.sunnah')] });
+  // the order: all of a short list, else five steps in a row (a window that moves with the round)
+  const at = all.length <= 6 ? 0 : (round * 3 + Math.floor(rnd() * 3)) % (all.length - 4), win = all.length <= 6 ? all : all.slice(at, at + 5);
+  out.push({ k: 'order', key: `steps:${name}:order:${round}`, item, fmt: 'steps', free: true, prompt: ct('c.qSteps'), pieces: win.map((x) => x.t), ar: false,
+    why: ct('c.stepsHint', { a: win[0].t }) });
+  // spot the mistake: the steps in order with one moved two places; tap the one out of place
+  const list = all.length <= 6 ? all.slice() : all.slice(at, at + 6);
+  if (list.length >= 4) {
+    const from = 1 + Math.floor(rnd() * (list.length - 2)), moved = list.splice(from, 1)[0], to = from + 2 <= list.length ? from + 2 : Math.max(0, from - 2);
+    list.splice(to, 0, moved);
+    const after = all[all.indexOf(moved) - 1];
+    out.push({ k: 'choice', key: `steps:${name}:spot:${round}`, item, fmt: 'spot', free: true, prompt: ct('c.qSpot'),
+      opts: list.map((x) => ({ label: x.t })), right: to, why: after ? ct('c.spotAfter', { a: moved.t, b: after.t }) : ct('c.spotFirst', { a: moved.t }) });
+  }
+  return out;
 }
 export function useCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
   if (it.kind !== 'hadith') return null;

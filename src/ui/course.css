@@ -508,3 +508,15 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 @keyframes cl-cite-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes cl-stamp { from { transform: scale(2.2) rotate(-14deg); opacity: 0; } to { transform: rotate(-4deg); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cl-cite, .cl-stamp { animation: none; } }
+
+/* steps (spec 9): big numbered rows, each with its Fard / Sunnah tag, its source and a madhhab note */
+.cc-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: st; }
+.cc-steps li { counter-increment: st; position: relative; display: grid; gap: 4px; padding: 12px 14px; padding-inline-start: 56px; border-radius: 16px; background: var(--card, #fff); border: 2px solid #1cb0f6; text-align: start; }
+.cc-steps li.fard { border-color: #58cc02; }
+.cc-steps li::before { content: counter(st); position: absolute; inset-inline-start: 14px; top: 12px; width: 30px; height: 30px; border-radius: 50%; background: #1cb0f6; color: #fff; font-weight: 900; display: grid; place-items: center; }
+.cc-steps li.fard::before { background: #58cc02; }
+.cc-step-t { font-weight: 800; font-size: 1.05em; }
+.cc-steps .cc-tag { display: inline-block; margin-inline-start: 6px; padding: 1px 10px; border-radius: 99px; font-size: .75em; font-weight: 900; color: #1899d6; background: #1cb0f622; vertical-align: middle; }
+.cc-steps li.fard .cc-tag { color: #58a700; background: #58cc0222; }
+.cc-steps small { opacity: .65; font-weight: 700; font-size: .78em; }
+.cc-steps .cc-step-note { font-weight: 600; }

@@ -51,6 +51,14 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       }
       case 'lead': return cx(v.s, 'p:cc-lead', CL, th.text, { ta: 's' });
       case 'kicker': return cx(v.s.toUpperCase(), 'p:cc-kicker', CL, KICK);
+      case 'steps': // spec 9: each step a big numbered row, its Fard / Sunnah tag, where it comes from, a madhhab note
+        return colN({ gap: 10, k: `steps${key}` }, ...v.rows.map((r, n) => row({ gap: 12, al: 's', p: [12, 14, 12, 14], r: 16, bg: th.card, bd: [2, r.fard ? GREEN : BLUE], k: `st${n}` },
+          row({ w: 30, h: 30, r: 15, bg: r.fard ? GREEN : BLUE, jc: 'c', al: 'c' }, txt(String(n + 1), { z: 15, wt: 900, f: 'ui', c: WHITE, ta: 'c' })),
+          colN({ grow: 1, gap: 4 },
+            txt(r.t, { z: 17, wt: 800, f: 'ui', c: th.text, ta: 's' }),
+            row({ gap: 8, al: 'c' }, row({ p: [2, 10, 2, 10], r: 99, bg: a(r.fard ? GREEN : BLUE, 0.16), fit: true }, txt(ct(r.fard ? 'c.fard' : 'c.sunnah'), { z: 12, wt: 900, f: 'ui', c: r.fard ? GREEN_E : BLUE_E })),
+              { ...txt(r.src, { z: 12, wt: 700, f: 'ui', c: th.muted, ta: 's' }), grow: 1 }),
+            r.note ? txt(r.note, { z: 12, wt: 600, f: 'ui', c: th.muted, ta: 's' }) : null))));
       case 'coach': return coachN(v.s, o.coach ?? '', th);
       case 'cast': {
         const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);

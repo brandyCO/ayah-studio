@@ -10,6 +10,8 @@ import { feel } from '../haptics';
 import { addFlawless, addLesson, claimGoal, goalClaimed } from '../data/journey';
 import { dimLamp, earnLamp, lamps } from '../data/learnLamps';
 import { loadMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
+import { STEP_UNITS, stepsOf } from '../data/courseSteps';
+import { lang } from '../i18n';
 import { DEFAULT_RECITER, everyayahUrl, reciterById } from '../data/reciters';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { displayWords, parseSpans } from '../engine/words';
@@ -17,7 +19,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, scenarioCard, mythCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, scenarioCard, mythCard, stepsCards, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -360,7 +362,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
 
 /** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
 const fmtKey = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
-const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario', 'sort', 'counter', 'myth']);
+const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario', 'sort', 'counter', 'myth', 'steps', 'spot']);
 /** The one screen that introduces a format the first time it comes (Marwan 13 Dec: a new format arrives once). */
 function tipCard(f: string): Card {
   return { k: 'read', key: `tip:${f}`, item: -1, view: [{ t: 'kicker', s: ct('c.newFmt') }, { t: 'lead', s: ct((TIPS.has(f) ? `c.tip.${f}` : 'c.tip.any') as 'c.tip.any') }] };
@@ -506,6 +508,12 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     ? shuffle(testItems.flatMap((x, k) => lessonCards(x, c, `t${k}`, UNIT_ROUNDS, seed + k).slice(0, testItems.length === 1 ? 12 : 5))).slice(0, 12)
     : lessonCards(it, c, unitId, step, seed + step, map.levels.findIndex((l) => l.units.some((x) => x.id === unitId)), adaptOf(c));
   const cards = withOpts(!test && adaptOf(c) < 0 ? cards0.map(easier) : cards0);
+  // Steps (spec 9): the unit that teaches an act of worship gets its steps after the hadith is met
+  const su = !test ? STEP_UNITS[`${c}:${unitId}`] : undefined, sst = su ? stepsOf(su.steps, lang()) : null;
+  if (su && sst && it.kind === 'hadith') {
+    const ii = (it.items as { id: number }[]).findIndex((x) => x.id === su.item);
+    if (ii >= 0) { const after = cards.findIndex((x) => x.item === ii && x.k === 'read'); cards.splice(after >= 0 ? after + 1 : 0, 0, ...stepsCards(sst, su.steps, ii, step % UNIT_ROUNDS, seed + 53)); }
+  }
   if (!cards.length) return 'back';
   // Speaking (Duolingo's): one card a lesson asks the learner to say the new Arabic aloud, where the phone hears Arabic.
   // (asked once per start, and warmed by the path: on a phone it asks each recogniser, up to 1.5 s each, so a lesson never
@@ -611,6 +619,7 @@ export class LessonRun {
   left: number | null = null; matched = new Set<number>(); wrongMatch = 0; bad: { side: 'l' | 'r'; k: number } | null = null;
   L: number[] = []; R: number[] = [];
   sheet: Sheet | null = null;
+  /** the last wrong answer was a free try (spec 9) */ private freeTry = false;
   /** a combo to cheer (3, 5, 10, 15), with a count that changes each time so a screen can play it once */
   cheer = 0; cheers = 0;
   out = false; done = false;
@@ -926,7 +935,7 @@ export class LessonRun {
       this.sheet = { ok: true, answer: ok ? null : answer, title: ct(ok ? 'c.hookGood' : 'c.hookFind') };
       this.emit(); return;
     }
-    this.asked++;
+    this.asked++; this.freeTry = false;
     this.timeIt(card, ok);
     if (ok) {
       this.right++; this.combo++; this.topCombo = Math.max(this.topCombo, this.combo); if (card.hard) this.hardRight++;
@@ -936,7 +945,9 @@ export class LessonRun {
       if ((this.p.mode === 'practice' || this.p.mode === 'review') && !this.missed.has(card)) cameBack(c, this.p.unitOf?.get(card) ?? unitId, card.item);
       if ([3, 5, 10, 15].includes(this.combo)) { this.cheer = this.combo; this.cheers++; }
     } else {
-      this.combo = 0; this.mistakes++; sfx.wrong();
+      // spec 9 (steps): the first try is free; the card comes back with its hint
+      const free = !!card.free && !this.missed.has(card);
+      this.combo = 0; if (!free) this.mistakes++; sfx.wrong();
       setWeak(c, unitId, card.item, true);
       if (card.ln != null && !this.p.test) setWeakLine(c, unitId, card.item, card.ln, true);
       if (!this.missed.has(card)) {
@@ -944,10 +955,11 @@ export class LessonRun {
         if (!this.missed.size && !this.p.test && this.p.mode !== 'legend') this.cards.push(this.reviewCard());
         this.missed.add(card); this.cards.push(card);
       }
-      if (!this.lampless) dimLamp();
+      if (!this.lampless && !free) dimLamp();
+      if (free) this.freeTry = true;
     }
     const picked = !ok && card.k === 'choice' && this.pick >= 0 ? card.opts[this.pick]?.note : undefined;
-    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : [picked && ct('c.pickedWas', { x: picked }), note, card.why].filter(Boolean).join('\n') || undefined, title: ok ? (this.missed.has(card) ? ct('c.gotNow') : ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3])) : ct('c.answer'), now: ok && this.missed.has(card),
+    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : [picked && ct('c.pickedWas', { x: picked }), note, card.why].filter(Boolean).join('\n') || undefined, title: !ok && this.freeTry ? ct('c.freeTry') : ok ? (this.missed.has(card) ? ct('c.gotNow') : ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3])) : ct('c.answer'), now: ok && this.missed.has(card),
       ...(card.cite ? { cite: card.cite } : {}),
       ...(card.scene ? { say: { id: card.scene.id, who: card.scene.who, s: card.scene.re[ok ? 0 : 1] } } : {}) };
     this.emit();
