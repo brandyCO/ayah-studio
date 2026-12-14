@@ -12,6 +12,7 @@ import { dimLamp, earnLamp, lamps } from '../data/learnLamps';
 import { loadMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
 import { STEP_UNITS, stepsOf } from '../data/courseSteps';
 import { lang } from '../i18n';
+import { loadMushaf, peekMushaf } from '../data/mushaf';
 import { DEFAULT_RECITER, everyayahUrl, reciterById } from '../data/reciters';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { displayWords, parseSpans } from '../engine/words';
@@ -19,7 +20,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, scenarioCard, mythCard, stepsCards, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, scenarioCard, mythCard, stepsCards, pageMapCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -362,7 +363,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
 
 /** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
 const fmtKey = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
-const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario', 'sort', 'counter', 'myth', 'steps', 'spot']);
+const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario', 'sort', 'counter', 'myth', 'steps', 'spot', 'pagemap']);
 /** The one screen that introduces a format the first time it comes (Marwan 13 Dec: a new format arrives once). */
 function tipCard(f: string): Card {
   return { k: 'read', key: `tip:${f}`, item: -1, view: [{ t: 'kicker', s: ct('c.newFmt') }, { t: 'lead', s: ct((TIPS.has(f) ? `c.tip.${f}` : 'c.tip.any') as 'c.tip.any') }] };
@@ -508,6 +509,12 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     ? shuffle(testItems.flatMap((x, k) => lessonCards(x, c, `t${k}`, UNIT_ROUNDS, seed + k).slice(0, testItems.length === 1 ? 12 : 5))).slice(0, 12)
     : lessonCards(it, c, unitId, step, seed + step, map.levels.findIndex((l) => l.units.some((x) => x.id === unitId)), adaptOf(c));
   const cards = withOpts(!test && adaptOf(c) < 0 ? cards0.map(easier) : cards0);
+  // Page map (spec 19): one ayah of the lesson placed on its mushaf page (the layout loads in the background; not there yet = next time)
+  if (!test && it.kind === 'ayah' && it.items.length) {
+    const m = peekMushaf() ?? await Promise.race([loadMushaf().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 1200))]);
+    const ii = (seed + step) % it.items.length, pm = m ? pageMapCard(it.items[ii], ii, m) : null;
+    if (pm) { let after = -1; cards.forEach((x, j) => { if (x.item === ii && x.k === 'read') after = j; }); cards.splice(after >= 0 ? Math.min(cards.length, after + 3) : cards.length, 0, pm); }
+  }
   // Steps (spec 9): the unit that teaches an act of worship gets its steps after the hadith is met
   const su = !test ? STEP_UNITS[`${c}:${unitId}`] : undefined, sst = su ? stepsOf(su.steps, lang()) : null;
   if (su && sst && it.kind === 'hadith') {

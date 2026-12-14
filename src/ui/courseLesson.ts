@@ -191,7 +191,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       if (split) { el.classList.add('split'); if ('chatOut' in card && card.chatOut && run.sheet) el.classList.add('told'); el.append(h('div', { class: 'cl-ask' }, vDom(body!))); }
       const ans = split ? h('div', { class: 'cl-ans' }) : el;
       if (card.k === 'choice') { // (Chat it out answered: no options, the reply is in the chat now)
-        ans.append(h('div', { class: `cl-opts${card.opts.some((o) => o.pic) ? ' pics' : card.fmt === 'tot' ? ' pair' : ''}` }, ...(card.chatOut && run.sheet ? [] : card.opts).map((o, k) => optBtn(o,
+        ans.append(h('div', { class: `cl-opts${card.opts.some((o) => o.pic) ? ' pics' : card.fmt === 'tot' ? ' pair' : card.page ? ' page' : ''}` }, ...(card.chatOut && run.sheet ? [] : card.opts).map((o, k) => optBtn(o,
           run.sheet ? (card.reflect ? (k === run.pick ? 'on' : '') : k === (card.use !== undefined ? run.pick : card.right) ? 'ok' : k === run.pick ? 'bad' : '') : run.pick === k ? 'on' : '',
           run.sheet ? undefined : () => run.choose(k)))));
       } else if (card.k === 'order') {

@@ -48,6 +48,7 @@ export type Card = CardBase & { hook?: boolean; /** asked right after its teachi
   /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string;
   /** a say-it-along card: Continue waits for this many taps */ count?: number;
+  /** page map (spec 19): the mushaf page's 15 rows (h header, b basmala, t text); the options are its rows */ page?: { p: number; rows: ('h' | 'b' | 't')[] };
   /** the first wrong try costs nothing (no lamp, not counted); the card comes back with its hint (spec 9: steps) */ free?: boolean;
   /** myth or fact (spec 10): the stamp and the hadith's own words that settle it, shown after any answer */ cite?: { myth: boolean; q: string; ar: boolean; src: string };
   /** a scenario (spec 11): the cast friend who asked, and their reaction to a right / a wrong pick */ scene?: { id: string; who: string; re: [string, string] } };
@@ -587,6 +588,18 @@ export function stepsCards(st: Steps, name: string, item: number, round: number,
       opts: list.map((x) => ({ label: x.t })), right: to, why: after ? ct('c.spotAfter', { a: moved.t, b: after.t }) : ct('c.spotFirst', { a: moved.t }) });
   }
   return out;
+}
+/** Page map (spec 19): the page of the Madinah mushaf holding the ayah, as its 15 rows; tap the row where the ayah
+ *  starts (visual memory, as page memory does). Only when the whole layout is already on the phone. */
+export function pageMapCard(x: Ayah, i: number, m: { pages: { lines: unknown[] }[]; pageOf(s: number, a: number): number }): Card | null {
+  const p = m.pageOf(x.s, x.a), pg = m.pages[p - 1];
+  if (!pg) return null;
+  const rows = pg.lines.map((l) => (Array.isArray(l) && l[0] === 'h' ? 'h' : Array.isArray(l) && l[0] === 'b' ? 'b' : 't') as 'h' | 'b' | 't');
+  // pageOf is the page with the ayah's first word, so its first row holding the ayah is where it starts
+  const at = pg.lines.findIndex((l) => Array.isArray(l) && Array.isArray(l[0]) && (l as [number, number, string][]).some(([s2, a2]) => s2 === x.s && a2 === x.a));
+  if (at < 0 || rows.filter((r) => r === 't').length < 4) return null;
+  return { k: 'choice', key: `page:${x.s}:${x.a}`, item: i, fmt: 'pagemap', prompt: ct('c.qPage', { ref: x.ref }), body: [{ t: 'small', s: ct('c.pageN', { n: p }) }],
+    opts: rows.map((r, k) => ({ label: r === 'h' ? ct('c.pageHead') : r === 'b' ? 'بسم الله' : String(k + 1) })), right: at, page: { p, rows }, why: ct('c.pageRow', { n: at + 1 }) };
 }
 export function useCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
   if (it.kind !== 'hadith') return null;

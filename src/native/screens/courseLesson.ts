@@ -270,6 +270,15 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       const rows: N[] = [];
       for (let k = 0; k < card.opts.length; k += 2) rows.push(row({ gap: 10, al: 's' }, cell(k), k + 1 < card.opts.length ? cell(k + 1) : colN({ grow: 1 })));
       answer = colN({ gap: 10, k: 'ans' }, ...rows);
+    } else if (card.k === 'choice' && card.page) {
+      // page map (spec 19): the page's 15 rows as a slim page of tappable rows (header / basmala labelled)
+      const pg = card.page, PAPER = '#fffbf6ea';
+      answer = row({ jc: 'c', k: 'ans' }, colN({ w: 300, gap: 3, p: [8, 10, 8, 10], r: 14, bg: PAPER, k: `pg${pg.p}` }, ...card.opts.map((o, k) => {
+        const st = state(r, card, k), on = st === 'on', ok = st === 'ok', bad = st === 'bad';
+        const bg = ok ? mix(GREEN, PAPER, 0.3) : bad ? mix(RED, PAPER, 0.25) : on ? mix(BLUE, PAPER, 0.25) : pg.rows[k] === 't' ? '#ffefe6d2' : '#ffe8d9a8';
+        return row({ h: 19, r: 6, p: [0, 10, 0, 10], al: 'c', bg, bd: [1.5, ok ? GREEN : bad ? RED : on ? BLUE : '#33000000'], tap: r.sheet ? undefined : taps.on(() => r.choose(k)), label: o.label, anim: ok ? 'pop' : bad ? 'shake' : undefined, k: `pr${k}` },
+          tx(o.label, 11, pg.rows[k] === 't' ? alpha(th.text, 0.5) : th.text, { wt: 800 }));
+      })));
     } else if (card.k === 'choice' && card.fmt === 'tot') {
       // this or that: the two teachings side by side, tall (course.css .cl-opts.pair)
       answer = row({ gap: 10, al: 's', k: 'ans' }, ...card.opts.map((o, k) => colN({ grow: 1, minH: 150 }, optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
