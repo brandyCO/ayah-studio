@@ -13,7 +13,8 @@ import { haptic, toast } from '../../ui/dom';
 import { account, signIn } from '../../cloud/auth';
 import { buy, canBuy, manage, myFamily, joinFamily, leaveFamily, removeFromFamily, refreshDevoted, restore, storeOffers, type Family, type Offer } from '../../cloud/billing';
 import { devoted, FREE_VOICE_CHECKS, repairLeft, type Plan } from '../../data/devoted';
-import { offerDeclined, offerDue, offerShown, offerTaken, ramadanWindow, type OfferKind } from '../../data/offers';
+import { noteClosedPlans, offerDeclined, offerDue, offerShown, offerTaken, ramadanWindow, winbackDue, winbackShown, type OfferWhy } from '../../data/offers';
+import { pitch } from '../../data/devotedPitch';
 import { repairStreak } from '../../data/shop';
 import { streak } from '../../data/journey';
 import { isIOS, shareableLink } from '../../native';
@@ -57,8 +58,18 @@ const wornCode = (m: number) => encode(devotedFig(m));
 
 /** The offer to show for a plan: the free-trial one when this account may have it, else the base plan. */
 function pick(offers: Offer[], plan: Plan): Offer | undefined {
-  const all = offers.filter((o) => o.plan === plan && !o.ramadan);
+  const all = offers.filter((o) => o.plan === plan && !o.ramadan && !o.winback);
   return all.find((o) => o.trialDays > 0) ?? all.find((o) => o.basePlan === plan || o.plan === 'family') ?? all[0];
+}
+
+/** The joining moment (the phone's own scene); a toast where the phone cannot play it. */
+async function welcome() {
+  const m = await import('../moment');
+  if (!m.momentsNative()) { toast(dvt('dv.thanks')); return; }
+  const month = hijriDate(new Date())?.month ?? 0;
+  const ok = await (await import('../moments/devotedScene')).playDevotedWelcome({ figure: wornCode(month),
+    words: { kicker: dvt('dv.wKick'), title: dvt('dv.wTitle'), line: dvt('dv.wLine', { month: dvt(`dv.month.${month}` as DevotedKey) }), go: dvt('dv.wGo') } });
+  if (!ok) toast(dvt('dv.thanks'));
 }
 
 export function mount(root: HTMLElement, at?: string): () => void {
@@ -94,15 +105,6 @@ export function mount(root: HTMLElement, at?: string): () => void {
     else if (r === 'failed') toast(dvt('dv.failed'));
   });
 
-  /** The joining moment (the phone's own scene); a toast where the phone cannot play it. */
-  const welcome = async () => {
-    const m = await import('../moment');
-    if (!m.momentsNative()) { toast(dvt('dv.thanks')); return; }
-    const month = hijriDate(new Date())?.month ?? 0;
-    const ok = await (await import('../moments/devotedScene')).playDevotedWelcome({ figure: wornCode(month),
-      words: { kicker: dvt('dv.wKick'), title: dvt('dv.wTitle'), line: dvt('dv.wLine', { month: dvt(`dv.month.${month}` as DevotedKey) }), go: dvt('dv.wGo') } });
-    if (!ok) toast(dvt('dv.thanks'));
-  };
 
   // The page in Devoted's own night (owner 2026-12-14, "even better designed", Duolingo Super's bar): the user's own
   // character, alive, in this month's look before its scene; the year of looks; Free beside Devoted; how the free week
@@ -141,7 +143,9 @@ export function mount(root: HTMLElement, at?: string): () => void {
         ...([[0.02, 0.1, 26, 0], [0.86, 0.04, 20, 1], [0.92, 0.62, 16, 2], [0.04, 0.7, 14, 3]] as const).map(([fx, fy, z, i]) =>
           img(starK, z, z, { abs: [Math.round(fy * HERO), null, null, Math.round(fx * HERO)], anim: 'star', k: `st${i}` })),
         colN({ abs: [Math.round(HERO * 0.2) + 20, null, null, Math.round((HERO - A) / 2) + 20], w: A, h: Math.round(A * 1.25) }, tp.actor('dv-me', code, A, Math.round(A * 1.25)))),
-      tx(d.on ? dvt('dv.on') : dvt('dv.head'), 28, INK, { wt: 900, ta: 'c', lh: 34 }),
+      // Not yet Devoted: the person's own streak or hifz when there is one to speak of (only true numbers).
+      d.on ? tx(dvt('dv.on'), 28, INK, { wt: 900, ta: 'c', lh: 34 })
+        : (() => { const p = pitch(); return p ? tx(dvt(p.k, { n: p.n }), 25, INK, { wt: 900, ta: 'c', lh: 31 }) : tx(dvt('dv.head'), 28, INK, { wt: 900, ta: 'c', lh: 34 }); })(),
       d.on ? tx(d.member ? dvt('dv.through') : d.trial ? dvt('dv.trialEnds', { date: day(d.until) }) : d.renews ? dvt('dv.renews', { date: day(d.until) }) : dvt('dv.ends', { date: day(d.until) }), 15, SOFT, { wt: 700, ta: 'c', lh: 21 })
         : tx(dvt('dv.sub'), 15, SOFT, { wt: 500, ta: 'c', lh: 21 }),
       set ? row({ gap: 6, al: 'c', jc: 'c', p: [6, 12, 6, 12], r: 99, bg: alpha(GOLD, 0.14), bd: [1, alpha(GOLD, 0.5)], fit: true },
@@ -283,7 +287,8 @@ export function mount(root: HTMLElement, at?: string): () => void {
   }
   if (at && /^[A-Z2-9]{8}$/i.test(at)) setTimeout(() => askJoin(at.toUpperCase(), () => void load()), 400);
   void load();
-  return () => scr.gone();
+  // Left without joining while the store sold a plan: the one win-back may follow a few days later (data/offers.ts).
+  return () => { if (!devoted().on && offers?.length && account()) noteClosedPlans(); scr.gone(); };
 }
 
 /** A family invite: join with one tap (after sign-in). */
@@ -302,22 +307,48 @@ function askJoin(code: string, done: () => void) {
 }
 
 // --- the offer after a good moment (data/offers.ts says when) --------------------------------------------------------
+// Right-moment offers (Marwan 2026-12-14): after the lanterns ran out (back on the path, never in a lesson), on a streak
+// milestone, after any other good moment; the one win-back a few days after the plans were closed. "Try it free" starts
+// the store's free week at once where this account may have it; the price and the reminder are always said under it.
 let offering = false;
-export function offerAfterMoment() {
-  const k: OfferKind | null = offerDue();
-  if (!k || offering) return;
+export function offerAfterMoment(why: OfferWhy = 'usual') {
+  const due = offerDue();
+  if (!due || offering) return;
   offering = true;
   // Never offered while this store sells no plan yet (products not set up): the offer would lead nowhere.
   void storeOffers().catch(() => [] as Offer[]).then((o) => {
   if (!o.length) { offering = false; return; }
-  offerShown(k);
-  void lightStarK(40).then((starK) => {
-    const sh = nativeSheet((tp, L, close) => colN({ p: [22, 20, 18, 20], gap: 12, al: 'c' },
-      img(starK, 40),
-      tx(dvt('dv.offerHead'), 22, L.text, { wt: 900, ta: 'c' }),
-      tx(k === 'ramadan' ? dvt('dv.offerRamadan') : dvt('dv.offerSub', { n: 7 }), 15, L.muted, { wt: 500, ta: 'c', lh: 21 }),
-      colN({ gap: 10, pw: 1 },
-        btnV(dvt('dv.offerSee'), tp.on(() => { offerTaken(); haptic(8); close(); location.hash = '#/me/devoted'; })),
+  const wb = due !== 'ramadan' && winbackDue() ? o.find((x) => x.winback) : undefined;
+  const k: OfferWhy = due === 'ramadan' ? 'ramadan' : wb ? 'winback' : why;
+  offerShown(due);
+  if (k === 'winback') winbackShown();
+  const yr = pick(o, 'year'), trial = k !== 'ramadan' && k !== 'winback' && yr && yr.trialDays > 0 ? yr : undefined;
+  const take = wb ?? trial;
+  const n = streak().days;
+  const head = k === 'winback' ? dvt('dv.wbHead') : k === 'lamps' ? dvt('dv.oLampsHead') : k === 'streak' ? dvt('dv.oStreakHead', { n }) : dvt('dv.offerHead');
+  const sub = k === 'ramadan' ? dvt('dv.offerRamadan') : k === 'winback' ? dvt('dv.wbSub', { price: wb!.price })
+    : k === 'lamps' ? dvt('dv.oLampsSub') : k === 'streak' ? dvt('dv.oStreakSub') : dvt('dv.offerSub', { n: yr?.trialDays || 7 });
+  const note = wb ? dvt('dv.wbNote', { price: wb.price, full: yr?.price ?? '', store: store() })
+    : trial ? dvt('dv.trialNote', { n: trial.trialDays, price: dvt('dv.perYear', { price: trial.price }), store: store() }) : '';
+  const go = async (off: Offer) => {
+    offerTaken(); haptic(10);
+    const r = await buy(off);
+    if (r === 'signin') { await signIn().catch(() => { /* cancelled */ }); location.hash = '#/me/devoted'; return; }
+    if (r === 'done') { feel('confirm'); void welcome(); void scheduleTrialReminder(); }
+    else if (r === 'pending') toast(dvt('dv.pending'));
+    else if (r === 'failed') toast(dvt('dv.failed'));
+  };
+  void Promise.all([lightStarK(40), crestArt(56)]).then(([starK, crestK]) => {
+    const sh = nativeSheet((tp, L, close) => colN({ p: [22, 20, 18, 20], gap: 12 },
+      k === 'winback' ? img(crestK, 56, 56, { self: 'c' }) : img(starK, 40, 40, { self: 'c' }),
+      tx(head, 22, L.text, { wt: 900, ta: 'c' }),
+      tx(sub, 15, L.muted, { wt: 500, ta: 'c', lh: 21 }),
+      colN({ gap: 10 },
+        take ? btnV(k === 'winback' ? dvt('dv.wbTake') : dvt('dv.startTrial', { n: take.trialDays }), tp.on(() => { close(); void go(take); }))
+          : btnV(dvt('dv.offerSee'), tp.on(() => { offerTaken(); haptic(8); close(); location.hash = '#/me/devoted'; })),
+        note ? tx(note, 12, L.muted, { wt: 500, ta: 'c', lh: 17 }) : null,
+        take ? row({ jc: 'c', p: [4, 0, 4, 0], tap: tp.on(() => { offerTaken(); haptic(6); close(); location.hash = '#/me/devoted'; }), label: dvt('dv.toPlans') },
+          tx(dvt('dv.toPlans'), 15, L.text, { wt: 800 })) : null,
         bigBtn(L, dvt('dv.notNow'), tp.on(() => { offerDeclined(); close(); }), { on: false }))),
     () => { offering = false; });
     void sh;

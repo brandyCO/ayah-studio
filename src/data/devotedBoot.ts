@@ -8,6 +8,7 @@ import { dayKey } from './readLog';
 import { grantDevotedFreezes } from './shop';
 import { noteFirstDay } from './offers';
 import { kitOn } from '../native';
+import { isFireDay } from './fireDays';
 
 export function initDevoted() {
   noteFirstDay();
@@ -30,7 +31,18 @@ export function initDevoted() {
   window.addEventListener('kit-moment', (e) => {
     clearTimeout(t);
     if ((e as CustomEvent<number>).detail !== 0) return;
-    // A moment has just finished: a short breath, then the offer if one is due (data/offers.ts decides).
-    t = window.setTimeout(() => void import('../native/screens/devoted').then((m) => m.offerAfterMoment()), 1200);
+    // A moment has just finished: a short breath, then the offer if one is due (data/offers.ts decides). On a streak
+    // milestone (a fire day from the first week on) it speaks of keeping the streak safe.
+    const n = streak().days, why = n >= 7 && isFireDay(n) && streak().litToday ? 'streak' : 'usual';
+    t = window.setTimeout(() => void import('../native/screens/devoted').then((m) => m.offerAfterMoment(why)), 1200);
+  });
+  // The lanterns ran out in a lesson: once the learner is back on the path (never inside the lesson), the offer of
+  // lanterns that never run out, with the free week ready.
+  window.addEventListener('hashchange', () => {
+    if (location.hash !== '#/learn') return;
+    clearTimeout(t);
+    t = window.setTimeout(() => void import('./learnLamps').then(({ lamps }) => {
+      if (location.hash === '#/learn' && lamps().n === 0) void import('../native/screens/devoted').then((m) => m.offerAfterMoment('lamps'));
+    }), 1200);
   });
 }

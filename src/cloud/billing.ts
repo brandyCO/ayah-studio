@@ -14,7 +14,7 @@ import { keepDevoted, type Devoted, type Plan } from '../data/devoted';
 
 /** Store ids (set up once in Play Console / App Store Connect, docs/devoted.md). */
 export const PLAY = { sub: 'devoted', family: 'devoted_family', trial: 'trial7', ramadan: 'ramadan' } as const;
-export const APPLE: Record<Plan | 'ramadan', string> = { month: 'devoted.month', year: 'devoted.year', family: 'devoted.family.year', ramadan: 'devoted.year.ramadan' };
+export const APPLE: Record<Plan | 'ramadan' | 'winback', string> = { month: 'devoted.month', year: 'devoted.year', family: 'devoted.family.year', ramadan: 'devoted.year.ramadan', winback: 'devoted.year.winback' };
 
 export interface Offer {
   plan: Plan;
@@ -26,6 +26,8 @@ export interface Offer {
   trialDays: number;
   /** the Ramadan year (discounted price) */
   ramadan?: boolean;
+  /** the one-time win-back year (a discounted first year, data/offers.ts) */
+  winback?: boolean;
   /** Android: base plan + offer token; iPhone: the product id */
   basePlan: string;
   token: string;

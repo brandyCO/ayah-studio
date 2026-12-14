@@ -14,14 +14,21 @@ Ramadan offer: a discounted year from 15 Sha'ban to the end of Ramadan, shown on
 - Screens: `src/native/screens/devoted.ts` (`#/me/devoted`, `#/me/devoted/{CODE}` = family invite), web `src/ui/devotedWeb.ts`.
 - Offers: `src/data/offers.ts` (after a reward moment only, once a day, not the first 2 days, never in lessons, reading,
   Kids, studio; 3 × "Not now" → 14 days rest). Trial reminder: local notification 2 days before the first charge.
+- Conversion (Marwan 2026-12-14): the first screen speaks from the person's own streak or hifz pages (`data/devotedPitch.ts`,
+  true numbers only); right-moment offers say why (lanterns ran out → shown back on the path; a streak fire day ≥ 7) and
+  start the free week at once ("Start 7 days free", price + reminder under it); a one-time win-back (`devotedWinback`): 3
+  days after the plans were left without joining, a discounted first year, shown once ever, only if the store sells it.
+  No social proof of any kind.
 
 ## Store setup (once the owner's merchant profile exists)
 Play Console → Monetize → Subscriptions:
 - `devoted`: base plans `month` ($5) and `year` ($39.99), each with a free-trial offer `trial7` (7 days, new customers);
-  on `year` an offer `ramadan` (discounted first year, eligibility: developer determined). Regional prices: Play's
+  on `year` an offer `ramadan` (discounted first year, eligibility: developer determined) and an offer `winback`
+  (discounted first year, e.g. 50 %, eligibility: developer determined). Regional prices: Play's
   suggested local prices, lowered to about $1.50–2 a month in lower-income countries.
 - `devoted_family`: base plan `year` with offer `trial7`.
-App Store Connect, one subscription group: `devoted.month`, `devoted.year`, `devoted.family.year`, `devoted.year.ramadan`
+App Store Connect, one subscription group: `devoted.month`, `devoted.year`, `devoted.family.year`, `devoted.year.ramadan`,
+`devoted.year.winback` (the one-time win-back year)
 (7-day free-trial introductory offers).
 
 ## Secrets (never in chat or the repo)

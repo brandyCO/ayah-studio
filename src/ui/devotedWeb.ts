@@ -7,6 +7,7 @@ import { dvt, type DevotedKey } from '../i18n/devoted';
 import { dir, locale } from '../i18n';
 import { devoted, FREE_VOICE_CHECKS } from '../data/devoted';
 import { devotedCrest } from './devotedCrest';
+import { pitch } from '../data/devotedPitch';
 import { DEVOTED_SETS, figureSvg } from './figure';
 import { devotedDiscEl, devotedFig, devotedLookEl } from './devotedLook';
 import { hijriDate } from '../data/hijri';
@@ -108,7 +109,7 @@ export function showDevotedWeb(screen: HTMLElement): () => void {
       h('div', {}, h('i'), h('span', {}, h('b', {}, dvt('dv.tlDay', { n: 7 })), h('small', {}, dvt('dv.tlStart', { store: dvt('dv.play') })))));
     const free = h('p', { class: 'dvw-sub', style: 'font-size:13px' }, dvt('dv.free'));
     const heroBlock = () => h('div', { style: 'display:grid;gap:8px' }, hero(month),
-      big(d.on ? dvt('dv.on') : dvt('dv.head')),
+      big(d.on ? dvt('dv.on') : (() => { const p = pitch(); return p ? dvt(p.k, { n: p.n }) : dvt('dv.head'); })()),
       h('p', { class: 'dvw-sub' }, d.on ? (d.member ? dvt('dv.through') : d.trial ? dvt('dv.trialEnds', { date: date(d.until) }) : dvt('dv.renews', { date: date(d.until) })) : dvt('dv.sub')),
       h('span', { class: 'dvw-pill' }, `${dvt('dv.monthNow')} · ${dvt(`dv.month.${month}` as DevotedKey)}`));
 

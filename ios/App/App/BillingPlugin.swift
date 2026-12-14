@@ -50,7 +50,7 @@ public class BillingPlugin: CAPPlugin, CAPBridgedPlugin {
                     }
                     let plan = p.id.contains("family") ? "family" : p.id == "devoted.month" ? "month" : "year"
                     items.append(["plan": plan, "price": p.displayPrice, "micros": NSDecimalNumber(decimal: p.price * 1_000_000).int64Value,
-                                  "currency": p.priceFormatStyle.currencyCode, "trialDays": trial, "ramadan": p.id == "devoted.year.ramadan",
+                                  "currency": p.priceFormatStyle.currencyCode, "trialDays": trial, "ramadan": p.id == "devoted.year.ramadan", "winback": p.id == "devoted.year.winback",
                                   "basePlan": plan, "token": p.id, "product": p.id])
                 }
                 call.resolve(["items": items])
