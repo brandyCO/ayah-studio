@@ -66,7 +66,7 @@ async function mockArt(key: string, el: Element, w: number, h: number): Promise<
   }
   await img.decode();
   const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
-  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  c.getContext('2d', { willReadFrequently: true })!.drawImage(img, 0, 0, c.width, c.height);
   await Ui.art({ key, png: c.toDataURL('image/png').split(',')[1], w, h });
   mockSent.add(key);
   return key;

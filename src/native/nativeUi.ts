@@ -557,7 +557,7 @@ export async function art(key: string, el: Element, w: number, h: number, color?
   const sc = dpr(), cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
   const c = document.createElement('canvas');
   c.width = cw; c.height = ch;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   let img: HTMLImageElement | null = null;
   if (el instanceof HTMLImageElement) img = el;
   else {

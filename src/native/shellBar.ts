@@ -92,7 +92,8 @@ async function paint(n: HTMLElement) {
   const bw = Math.min(BAR.max, (W - 2 * BAR.pad) / IDS.length), x0 = (W - bw * IDS.length) / 2;
   const items: Btn[] = IDS.map((id, i) => ({ x: x0 + i * bw, y: -TOP, w: bw, h: BAR.row + 2 + TOP, hy: TOP, label: id }));
   const [arts, av] = await Promise.all([Promise.all(IDS.map(tabPic)), meSrc() ? pic(meSrc()) : Promise.resolve(null)]);
-  const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d')!; g.scale(s, s); return [c, g] as const; };
+  // CPU canvases: drawn once and read back, so never waiting on a busy GPU to make one (QA gate run 238, light start).
+  const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d', { willReadFrequently: true })!; g.scale(s, s); return [c, g] as const; };
   const icon = easy ? BAR.icon + 4 : BAR.icon;
   const buttons = (on: boolean) => {
     const [c, g] = canvas(W, H + TOP);

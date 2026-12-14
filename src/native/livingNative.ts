@@ -81,7 +81,7 @@ export async function raster(svg: string, scale: number): Promise<{ png: string;
   const X1 = Math.min(px, (x1 + 2) * q), Y1 = Math.min(px, (y1 + 2) * q), w = X1 - X0, h = Y1 - Y0;
   const o = document.createElement('canvas');
   o.width = w; o.height = h;
-  o.getContext('2d')!.drawImage(im, X0, Y0, w, h, 0, 0, w, h);
+  o.getContext('2d', { willReadFrequently: true })!.drawImage(im, X0, Y0, w, h, 0, 0, w, h);
   const blob = await new Promise<Blob | null>((ok) => o.toBlob(ok, 'image/png'));
   if (!blob) return null;
   const png = await new Promise<string>((ok, no) => {

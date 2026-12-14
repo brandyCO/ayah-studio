@@ -93,7 +93,7 @@ export const needsPaint = (bi: string) => !!bi && bi !== 'none' && (split(bi).le
 export async function paintBg(cs: CSSStyleDeclaration, w: number, h: number, scale: number): Promise<string> {
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(w * scale)); c.height = Math.max(1, Math.round(h * scale));
-  const cx = c.getContext('2d')!;
+  const cx = c.getContext('2d', { willReadFrequently: true })!;
   cx.scale(scale, scale);
   if (cs.backgroundColor) { cx.fillStyle = canvasColor(cs.backgroundColor); cx.fillRect(0, 0, w, h); }
   const layers = split(cs.backgroundImage).reverse();
