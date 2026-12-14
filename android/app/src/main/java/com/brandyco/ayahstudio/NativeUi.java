@@ -415,7 +415,7 @@ public final class NativeUi {
         private void textsOf(N n, Box b, boolean dir, boolean[] an) { textsOf(n, b, d, dir, an); }
         static void textsOf(N n, Box b, float d, boolean dir, boolean[] an) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("sheen")) an[0] = true; // sheen asks for its own frames
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake")) an[0] = true;
             if (n.living != null) an[0] = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
@@ -460,9 +460,6 @@ public final class NativeUi {
         }
         static final java.util.HashMap<String, float[]> FILLS = new java.util.HashMap<>();
         static final java.util.HashMap<String, Float> POPS = new java.util.HashMap<>();
-        static final float SHEEN_EVERY = 7f, SHEEN_PASS = 0.9f;
-        /** Motion is on unless the phone turned animations off (Settings → remove animations). */
-        static boolean motionOn() { return Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled(); }
     /** scale x, scale y, lift (share of the height) of a try-on hop at p in 0..1. */
     static float[] tryAt(float p) {
         double sx, sy, ty = 0;
@@ -528,18 +525,6 @@ public final class NativeUi {
                     if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
                     float pp = (t - p0) / 0.75f;
                     if (pp < 1) { float[] v = tryAt(pp); c.translate(0, v[2] * b.h); c.scale(v[0], v[1], x + b.w / 2, y + b.h); postInvalidateOnAnimation(); }
-                }
-                else if (n.anim.equals("sheen") && n.k != null && motionOn()) {
-                    // The Devoted crest: one premium flip about its upright axis when this key first shows (the app opened, or a
-                    // tap gave it a new key), .9 s; its passing light is drawn with the picture below.
-                    Float p0 = POPS.get(n.k);
-                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
-                    float pp = (t - p0) / 0.9f;
-                    if (pp < 1) {
-                        float q = 1 - pp, e = 1 - q * q * q, sx = (float) Math.cos(e * Math.PI * 2), sy = 1 + 0.12f * (float) Math.sin(Math.PI * pp);
-                        if (Math.abs(sx) < 0.04f) sx = sx < 0 ? -0.04f : 0.04f;
-                        c.scale(sx, sy, x + b.w / 2, y + b.h / 2); postInvalidateOnAnimation();
-                    }
                 }
                 else if (n.anim.equals("fill") && n.k != null) {
                     // A progress fill grows to its width from where it last stood (0 the first time), with a little overshoot.
@@ -636,29 +621,7 @@ public final class NativeUi {
             } else if (n.t == 'i' && n.img != null) {
                 Bitmap bm = NativeUiPlugin.arts.get(n.img);
                 if (bm == null) NativeUiPlugin.loadArt(n.img);
-                if (bm != null) {
-                    float ph = -1;
-                    if ("sheen".equals(n.anim) && motionOn()) {
-                        // A soft light passes over the picture every 7 s (.9 s each), clipped to the picture's own shape; between
-                        // passes the view sleeps until the next one (no frame every vsync).
-                        Float p0 = n.k != null ? POPS.get(n.k) : null;
-                        float t = AnimationUtils.currentAnimationTimeMillis() / 1000f, since = t - (p0 != null ? p0 : 0) - 1.0f;
-                        if (since >= 0) { ph = since % SHEEN_EVERY; if (ph < SHEEN_PASS) postInvalidateOnAnimation(); else { postInvalidateDelayed(Math.max(16, Math.round((SHEEN_EVERY - ph) * 1000))); ph = -1; } }
-                        else postInvalidateDelayed(Math.max(16, Math.round(-since * 1000)));
-                    }
-                    rf.set(x, y, x + b.w, y + b.h); paint.setFilterBitmap(true);
-                    int sl = ph >= 0 ? c.saveLayer(rf, null) : -1;
-                    paint.setShader(null); paint.setAlpha(Math.round(255 * a)); c.drawBitmap(bm, null, rf, paint); paint.setAlpha(255);
-                    if (sl >= 0) {
-                        float q = ph / SHEEN_PASS, e = q * q * (3 - 2 * q), span = b.w + b.h, cx = x - b.h + span * 1.2f * e - span * 0.1f;
-                        int glow = alpha(0xfffff6d8, 0.85f * a);
-                        paint.setShader(new LinearGradient(cx - b.w * 0.35f, y, cx + b.w * 0.35f, y + b.h, new int[] { 0x00ffffff, glow, 0x00ffffff }, new float[] { 0, 0.5f, 1 }, Shader.TileMode.CLAMP));
-                        paint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_ATOP));
-                        c.drawRect(rf, paint);
-                        paint.setXfermode(null); paint.setShader(null);
-                        c.restoreToCount(sl);
-                    }
-                }
+                if (bm != null) { paint.setShader(null); paint.setAlpha(Math.round(255 * a)); rf.set(x, y, x + b.w, y + b.h); paint.setFilterBitmap(true); c.drawBitmap(bm, null, rf, paint); paint.setAlpha(255); }
             }
             c.restoreToCount(sc0);
         }

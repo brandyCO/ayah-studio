@@ -251,17 +251,13 @@ export function mount(root: HTMLElement): () => void {
       tx(String(i + 1), i === 0 ? 16 : 15, '#ffffffff', { wt: 700 }))
       : tx(String(i + 1), 15, top10 ? L.accent : L.muted, { wt: 700, w: 26, ta: 'c' }),
     // A Devoted member's avatar sits in a gold ring on violet (owner 2026-12-14, member touches like Duolingo Super).
-    // The ring grows with how long they have been Devoted (dvm months: 3 gold, 6 thicker, 12 bright gold in a violet ring).
-    r.dv && !r.private && !r.blocked ? await import('./devotedTag').then(async (m) => {
-      const t = (await import('../../ui/devotedCrest')).dvTierOf(r.dvm ?? 0), ring = colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bd: m.tierRing(t), bg: '#337c4dff' }, avImg(await avK(r, 34), 34));
-      return t === 3 ? colN({ w: 46, h: 46, r: 23, al: 'c', jc: 'c', bd: [2, m.DV_VIOLET] }, ring) : ring;
-    }) : avImg(await avK(r, 34), 34),
+    r.dv && !r.private && !r.blocked ? colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bd: [2, '#ffffc83d'], bg: '#337c4dff' }, avImg(await avK(r, 34), 34)) : avImg(await avK(r, 34), 34),
     // The whole name on the first line (… only when it truly does not fit); "You", the move and the league under it; the
     // level and the lamp in a column of their own, so they line up row under row (Marwan 2026-12-07).
     colN({ grow: 1, gap: 2 },
       row({ gap: 5, al: 'c' }, fl ? img(fl, 16, 12) : null,
         tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 700, ln: 2, lh: 20, grow: 1 }),
-        r.dv && !r.private && !r.blocked ? await import('./devotedTag').then((m) => m.memberBadge(L, true, r.dvm ?? 0)) : null),
+        r.dv && !r.private && !r.blocked ? await import('./devotedTag').then((m) => m.memberBadge(L, true)) : null),
       r.me || r.move || (o.tier && r.tier !== undefined) ? row({ gap: 6, al: 'c' },
         r.me ? colN({ p: [1, 7, 1, 7], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 900 })) : null,
         r.move ? tx(`${r.move > 0 ? '▲' : '▼'}${Math.abs(r.move)}`, 12, r.move > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null,

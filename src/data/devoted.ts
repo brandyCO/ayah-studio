@@ -20,7 +20,6 @@ export interface Devoted {
   /** a member of someone else's family plan (the owner pays) */ member: boolean;
   /** 'play' | 'apple' | 'family' | 'gift' */ via: string | null;
   /** when the phone last heard from the server */ at: number;
-  /** whole months Devoted (my_devoted().months): the crest's tier at 3 / 6 / 12 */ months?: number;
 }
 const KEY = 'devoted';
 const NONE: Devoted = { on: false, plan: null, until: 0, trial: false, renews: false, member: false, via: null, at: 0 };

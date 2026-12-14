@@ -60,11 +60,11 @@ export async function mainTopBar(tp: Taps, L: Look, lead: N[] = [], o: { bg?: st
   // for a member the same chip with a tick, their status.
   let dvChip: N | null = null;
   if (o.devoted) {
-    const [{ devotedArt, devotedTag, crestArt, OPEN_KEY }, { isDevoted }, { dvt }] = await Promise.all([import('./devotedTag'), import('../../data/devoted'), import('../../i18n/devoted')]);
+    const [{ devotedArt, devotedTag, crestArt }, { isDevoted }, { dvt }] = await Promise.all([import('./devotedTag'), import('../../data/devoted'), import('../../i18n/devoted')]);
     const on = isDevoted();
     // a member wears the crest itself (gold rim, sheen): their status at a glance, like Super's badge
     dvChip = row({ k: 'mt-dv', h: 44, al: 'c', jc: 'c', fit: true, tap: tp.on(() => { haptic(6); location.hash = '#/me/devoted'; }), label: on ? dvt('dv.member') : dvt('dv.tag') },
-      on ? img(await crestArt(30), 30, 30, { anim: 'sheen', k: OPEN_KEY }) : devotedTag(await devotedArt())); // a member's crest flips once as the app opens, then a soft light passes every 7 s
+      on ? img(await crestArt(30), 30, 30) : devotedTag(await devotedArt()));
   }
   const [stats, newsK, bellK] = await Promise.all([
     statItems((f) => tp.on(f), L.dark),

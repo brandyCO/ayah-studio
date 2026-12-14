@@ -5,12 +5,11 @@
 // offer rules (data/offers.ts).
 import { colN, row, type N } from '../nativeUi';
 import { iconArt, img, lightStarK, svgArt, tx } from './base';
-import { devotedCrest, devotedWordmark, dvTierOf, type DvTier } from '../../ui/devotedCrest';
-import { lang } from '../../i18n';
+import { devotedCrest } from '../../ui/devotedCrest';
 import { nativeSheet } from '../kit';
 import { bigBtn } from './dialogs';
 import { dvt } from '../../i18n/devoted';
-import { devoted, isDevoted } from '../../data/devoted';
+import { isDevoted } from '../../data/devoted';
 import { feel } from '../../haptics';
 
 export const DV_VIOLET = '#ff7c4dff', DV_EDGE = '#ff5b34d6', DV_GOLD = '#ffffc83d';
@@ -23,31 +22,14 @@ export const devotedArt = (): Promise<DevotedArt> =>
   (art ??= Promise.all([lightStarK(14), iconArt('lock', 12, WHITE)]).then(([star, lock]) => ({ star, lock })));
 
 /** Devoted's crest as art (ui/devotedCrest.ts): the member badge beside a name, the page's hero, the members' chip. */
-export const crestArt = (size: number, tier: DvTier = myTier()) =>
-  svgArt(`dvcrest${size > 20 ? 's' : ''}${tier}`, devotedCrest(size > 20, `dvc${tier}`, tier), size, size, '#ffffffff', '0 0 100 100');
-/** How long this account has been Devoted, as a crest tier (3 / 6 / 12 months; my_devoted().months). */
-export const myTier = (): DvTier => dvTierOf(devoted().months ?? 0);
-/** A ring colour and width for a member's avatar on the boards, by tier: lilac silver, then gold growing thicker. */
-export const tierRing = (t: DvTier): [number, string] => (t === 0 ? [2, '#ffcbbcf6'] : t === 1 ? [2.5, DV_GOLD] : t === 2 ? [3, DV_GOLD] : [3, '#ffffd75e']);
-/** The DEVOTED wordmark (المُخلِص in Arabic) as art `h` high: gold letters with a violet edge. */
-export async function wordmarkArt(h: number): Promise<{ k: string; w: number; h: number }> {
-  const ar = lang() === 'ar', m = devotedWordmark(ar, ar ? 'dvwa' : 'dvwl');
-  if (ar) h = Math.round(h * 1.6); // the Arabic box holds the harakat and the tall letters: drawn larger to read as large
-  const w = Math.round((h * m.w) / m.h);
-  return { k: await svgArt(`dvword${ar ? 'a' : 'l'}${h}`, m.svg, w, h, '#ffffffff', `0 0 ${m.w} ${m.h}`), w, h };
-}
-/** One flip of the crest per app start (the key stays for this run, so the top bar flips once when the app opens). */
-export const OPEN_KEY = `dvflip:${Date.now().toString(36)}`;
+export const crestArt = (size: number) => svgArt(`dvcrest${size > 20 ? 's' : ''}`, devotedCrest(size > 20), size, size, '#ffffffff', '0 0 100 100');
 
-/** The member badge others see beside a name (rank_face.dv, dvm months): the crest and, where there is room, the DEVOTED
- *  wordmark. The large one passes its light every few seconds and flips once per app start. */
-export async function memberBadge(_L: { text: string }, small: boolean, months?: number): Promise<N> {
-  const tier = months === undefined ? myTier() : dvTierOf(months);
-  const k = await crestArt(small ? 16 : 22, tier);
+/** The member badge others see beside a name (rank_face.dv): the crest and, where there is room, "Devoted member". */
+export async function memberBadge(L: { text: string }, small: boolean): Promise<N> {
+  const k = await crestArt(small ? 16 : 20);
   if (small) return img(k, 16, 16, { label: dvt('dv.member') })!;
-  const wm = await wordmarkArt(13);
-  return row({ p: [4, 12, 4, 6], r: 99, gap: 6, al: 'c', fit: true, bg: alpha(DV_VIOLET, 0.24), bd: [1.5, alpha(DV_GOLD, 0.7)], label: dvt('dv.member') },
-    img(k, 22, 22, { anim: 'sheen', k: `${OPEN_KEY}:badge` }), img(wm.k, wm.w, wm.h));
+  return row({ p: [3, 10, 3, 6], r: 99, gap: 5, al: 'c', fit: true, bg: alpha(DV_VIOLET, 0.24), bd: [1.5, alpha(DV_GOLD, 0.7)] },
+    img(k, 20, 20), tx(dvt('dv.member'), 12, L.text, { wt: 900 }));
 }
 const alpha = (c: string, a: number) => `#${Math.round(a * 255).toString(16).padStart(2, '0')}${c.slice(3)}`;
 

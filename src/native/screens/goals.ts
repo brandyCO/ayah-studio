@@ -260,15 +260,13 @@ export async function streakCard(tp: Taps, L: Look): Promise<N> {
   const dot = (st: string, i: number) => colN({ k: `d${i}`, w: 8, h: 8, r: 4, bg: st === 'lit' || st === 'revived' ? '#ffffd36b' : st === 'frozen' ? '#ff8fd3ff' : st === 'today' ? undefined : '#47ffffff',
     bd: st === 'today' ? [2, '#ffffd36b'] : undefined, sh: st === 'lit' || st === 'revived' ? [0, 6, '#ccffd36b'] : undefined });
   const code = myFigureCode();
-  const dvT = (await import('../../data/devoted')).isDevoted() ? await import('./devotedTag') : null;
-  const [dvK, dvW] = dvT ? await Promise.all([dvT.crestArt(24), dvT.wordmarkArt(11)]) : ['', null];
+  const dvK = (await import('../../data/devoted')).isDevoted() ? await (await import('./devotedTag')).crestArt(24) : '';
   return colN({ k: 'streak', r: 24, clip: true, p: [14, 16, 16, 16], gap: 8, minH: 150, tap: tp.on(() => { haptic(6); location.hash = '#/me/streak'; }), label: mpt('mp.stOpen'),
     g: skyBox.g ?? { a: 180, s: [[0, SKY[sky].g[0]], [1, SKY[sky].g[2]]] }, edge: skyBox.edge ?? [5, mix('#ff000000', SKY[sky].g[0], 0.35)] },
     skyK ? { t: 'i', img: skyK, abs: [0, 0, 0, 0] } : null,
     { t: 'i', img: glowK, abs: [-14, null, null, -10], w: 120, h: 120, op: s.litToday || first ? 1 : 0.5 },
-    // A Devoted member's crest and the DEVOTED wordmark in the card's corner (owner 2026-12-14, member touches like Duolingo Super).
-    dvK && dvW ? row({ abs: [10, 12, null, null], gap: 5, al: 'c', fit: true },
-      img(dvW.k, dvW.w, dvW.h), img(dvK, 24, 24, { anim: 'sheen', k: `${dvT!.OPEN_KEY}:streak` })) : null,
+    // A Devoted member's crest in the card's corner (owner 2026-12-14, member touches like Duolingo Super).
+    dvK ? { t: 'i', img: dvK, abs: [10, 12, null, null], w: 24, h: 24 } : null,
     row({ gap: 12, al: 'c' },
       img(flK, 66, 66, { op: first ? 0.55 : 1, anim: first ? 'pulse' : undefined }),
       colN({ grow: 1, gap: 6 },
