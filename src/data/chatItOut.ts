@@ -113,6 +113,7 @@ for (const [l, m] of Object.entries(MORE)) for (const [n, cs] of Object.entries(
 /** The other languages' packs (chatL10n*.ts), loaded once a lesson in that language opens. */
 const PACKS: Record<string, () => Promise<{ C: Record<string, import('./chatL10nA').Pack> }>> = {};
 for (const l of ['ur', 'id', 'tr']) PACKS[l] = () => import('./chatL10nA');
+for (const l of ['fr', 'es', 'de', 'pt', 'it', 'nl', 'ru']) PACKS[l] = () => import('./chatL10nB');
 export async function loadChats(lang: string): Promise<void> {
   if (S[lang] || !PACKS[lang]) return;
   try {
