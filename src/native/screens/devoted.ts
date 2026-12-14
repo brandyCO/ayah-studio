@@ -3,8 +3,8 @@
 // Ramadan year in its window), the trial line, Restore; when on: the plan's state, Manage, the streak repair and the
 // family with its hifz board. #/me/devoted/{CODE} is a family invite: a sheet asks to join.
 // Also here: the short offer sheet shown after a good moment (offerAfterMoment) and the trial reminder.
-import { colN, row, type N } from '../nativeUi';
-import { Taps, alpha, iconArt, img, lightStarK, meCard, surface, tx, type Built, type Look } from './base';
+import { colN, row, safe, type N } from '../nativeUi';
+import { Taps, alpha, iconArt, img, lightStarK, meCard, surface, svgArt, tx, type Built, type Look } from './base';
 import { nativeSheet } from '../kit';
 import { bigBtn } from './dialogs';
 import { dvt, type DevotedKey } from '../../i18n/devoted';
@@ -362,43 +362,71 @@ export function offerAfterMoment(why: OfferWhy = 'usual') {
  *  store (the usual year struck through, the gift's first year, a month's worth, what is saved), "One time only" because
  *  it is. No countdown: it does not run out, it is simply never shown again. */
 function winbackSheet(wb: Offer, yr: Offer | undefined, go: (o: Offer) => Promise<void>) {
-  let open = false;
-  const month = hijriDate(new Date())?.month ?? 0, fig = { ...devotedFig(month), hold: 16 };
+  // Full screen, in Devoted's night violet (owner 2026-12-14: "the weight of this offer as a gift"): a big gift glowing
+  // in a ring of light; a tap pops its lid off in a burst of light; then the user's own character cheers and the price
+  // card rises: the usual year struck through, the gift price, per month, what is saved (the store's own prices), once.
+  let st: 0 | 1 | 2 = 0;
+  const month = hijriDate(new Date())?.month ?? 0, fig = devotedFig(month);
   const svgEl = (html: string) => { const t0 = document.createElement('template'); t0.innerHTML = html.trim(); return t0.content.firstElementChild as SVGSVGElement; };
-  const giftK = import('../../ui/giftArt').then((g) => { const p = g.pal(3, 262); return drawn('dv-wb-gift', () => svgEl(g.svg(g.front(3, p) + g.lid(3, p) + g.bow(3, p))), 150, 150); });
-  const figK = drawn(`dv-wb-fig:${encode(fig)}`, () => svgEl(figureSvg(fig, { still: true, plain: true })), 120, 150);
-  // What is saved, from the store's own two prices (only when both are in the same currency).
+  const G = 230, W0 = innerWidth;
+  const gift = import('../../ui/giftArt').then((g) => {
+    const p = g.pal(3, 262);
+    return Promise.all([
+      drawn('dv-wb-gift2', () => svgEl(g.svg(g.front(3, p) + g.lid(3, p) + g.bow(3, p))), G, G),
+      // opened: the lid and bow flung up and turned, a beam of light out of the box
+      drawn('dv-wb-open', () => svgEl(g.svg(`<defs><linearGradient id="dwb" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient></defs><polygon points="40,98 160,98 196,0 4,0" fill="url(#dwb)"/><polygon points="64,98 136,98 146,0 54,0" fill="url(#dwb)"/>`
+        + g.front(3, p) + `<g transform="translate(18 -58) rotate(16 100 70)">${g.lid(3, p)}${g.bow(3, p)}</g>`)), G, G)]);
+  });
+  // the ring of light behind the gift, and slow rays
+  const glowK = svgArt('dv-wb-glow', '<defs><radialGradient id="dwg"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".75"/><stop offset=".45" stop-color="#b48cff" stop-opacity=".35"/><stop offset="1" stop-color="#7c4dff" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#dwg)"/>', 340, 340, '#ffffffff', '0 0 100 100');
+  const raysK = svgArt('dv-wb-rays', Array.from({ length: 12 }, (_, i) => `<polygon points="50,50 ${50 + 60 * Math.cos((i * 30 - 4) * Math.PI / 180)},${50 + 60 * Math.sin((i * 30 - 4) * Math.PI / 180)} ${50 + 60 * Math.cos((i * 30 + 4) * Math.PI / 180)},${50 + 60 * Math.sin((i * 30 + 4) * Math.PI / 180)}" fill="#ffe7a3" opacity=".18"/>`).join(''), 420, 420, '#ffffffff', '0 0 100 100');
+  const figK = drawn(`dv-wb-cheer:${encode(fig)}`, () => svgEl(figureSvg(fig, { cheer: true, plain: true })), 132, 165);
   const money = (micros: number) => { try { return new Intl.NumberFormat(locale(), { style: 'currency', currency: wb.currency, maximumFractionDigits: 2 }).format(micros / 1e6); } catch { return ''; } };
   const save = yr && yr.currency === wb.currency && yr.micros > wb.micros ? yr.micros - wb.micros : 0;
   const pct = save && yr ? Math.round((save / yr.micros) * 100) : 0;
+  const H = innerHeight, sf = safe();
+  const sky = (...kids: (N | null)[]) => colN({ h: H - sf.b, bg: NIGHT, g: { a: 180, s: [[0, SKY0], [0.55, SKY1], [1, NIGHT]] }, p: [sf.t + 18, 22, 18, 22], gap: 12, jc: 'c', clip: true }, ...kids);
+  const back = async (h: number) => colN({ h, al: 'c', jc: 'c' },
+    { t: 'i', img: await raysK, w: 420, h: 420, abs: [(h - 420) / 2, null, null, (W0 - 44 - 420) / 2], op: st === 1 ? 1 : 0.7, anim: 'pulse' } as N,
+    { t: 'i', img: await glowK, w: 340, h: 340, abs: [(h - 340) / 2, null, null, (W0 - 44 - 340) / 2], anim: 'pulse' } as N);
   const sh = nativeSheet(async (tp, L, close) => {
-    if (!open) {
-      return colN({ p: [22, 20, 18, 20], gap: 12 },
-        img(await giftK, 150, 150, { self: 'c', anim: 'bob' }),
-        tx(dvt('dv.wbHead'), 22, L.text, { wt: 900, ta: 'c' }),
-        tx(dvt('dv.wbTap'), 15, L.muted, { wt: 500, ta: 'c', lh: 21 }),
-        btnV(dvt('dv.wbOpen'), tp.on(() => { open = true; feel('confirm'); void sh.update(); })),
-        bigBtn(L, dvt('dv.notNow'), tp.on(() => { offerDeclined(); close(); }), { on: false }));
+    const [closedK, openK] = await gift;
+    const notNow = row({ jc: 'c', h: 44, al: 'c', tap: tp.on(() => { offerDeclined(); close(); }), label: dvt('dv.notNow') }, tx(dvt('dv.notNow'), 15, SOFT, { wt: 800 }));
+    void L;
+    if (st < 2) {
+      const stage = await back(330);
+      stage.kids!.push(img(st === 0 ? closedK : openK, G, G, st === 0 ? { anim: 'bob', tap: tp.on(openIt), label: dvt('dv.wbOpen') } : { anim: 'pop', k: 'wb-open' })!);
+      return sky(        tx(dvt('dv.wbHead'), 28, INK, { wt: 900, ta: 'c', lh: 34 }),
+        tx(dvt('dv.wbTap'), 16, SOFT, { wt: 600, ta: 'c', lh: 22 }),
+        stage,
+                st === 0 ? btnV(dvt('dv.wbOpen'), tp.on(openIt)) : colN({ h: 52 }),
+        st === 0 ? notNow : colN({ h: 48 }));
     }
-    const old = yr ? colN({ fit: true, self: 'c' }, tx(dvt('dv.perYear', { price: yr.price }), 16, L.muted, { wt: 700 }),
-      colN({ abs: [10, 0, null, 0], h: 2, bg: L.muted })) : null;
+    const old = yr ? colN({ fit: true, self: 'c' }, tx(dvt('dv.perYear', { price: yr.price }), 17, SOFT, { wt: 700 }),
+      colN({ abs: [11, -2, null, -2], h: 2.5, r: 2, bg: '#ffff6b8a' })) : null;
     const pm = perMonth(wb);
-    return colN({ p: [18, 20, 18, 20], gap: 10 },
-      img(await figK, 120, 150, { self: 'c', anim: 'tryon', k: 'wb-fig' }),
-      tx(dvt('dv.wbHead'), 22, L.text, { wt: 900, ta: 'c', anim: 'drop', k: 'wb-h' }),
-      colN({ k: 'wb-card', anim: 'pop', r: 20, p: [14, 16, 16, 16], gap: 6, al: 'c', bg: alpha(VIOLET, 0.12), bd: [2, GOLD] },
-        colN({ p: [3, 10, 3, 10], r: 99, bg: GOLD, fit: true }, tx(dvt('dv.wbOnce'), 11, NIGHT, { wt: 900 })),
-        tx(dvt('dv.wbFor'), 14, L.text, { wt: 700, ta: 'c' }),
+    const stage = await back(190);
+    stage.kids!.push(img(await figK, 132, 165, { anim: 'tryon', k: 'wb-cheer' })!);
+    return sky(      stage,
+      tx(dvt('dv.wbHead'), 26, INK, { wt: 900, ta: 'c', anim: 'drop', k: 'wb-h2' }),
+      colN({ k: 'wb-card2', anim: 'up', r: 24, p: [16, 18, 18, 18], gap: 6, al: 'c', bg: '#2effffff', bd: [2, GOLD], sh: [0, 24, '#66ffc83d'] },
+        colN({ p: [4, 12, 4, 12], r: 99, bg: GOLD, fit: true }, tx(dvt('dv.wbOnce'), 12, NIGHT, { wt: 900 })),
+        tx(dvt('dv.wbFor'), 15, INK, { wt: 700, ta: 'c' }),
         old,
-        tx(wb.price, 36, VIOLET, { wt: 900, ta: 'c', anim: 'pop', k: 'wb-price' }),
-        pm ? tx(pm, 14, L.muted, { wt: 700, ta: 'c' }) : null,
-        save ? colN({ p: [5, 12, 5, 12], r: 99, bg: '#ff58cc02', fit: true }, tx(dvt('dv.wbSave', { amount: money(save), pct }), 13, WHITE, { wt: 900 })) : null),
-      btnV(dvt('dv.wbTake'), tp.on(() => { close(); void go(wb); })),
-      tx(dvt('dv.wbNote', { price: wb.price, full: yr?.price ?? '', store: store() }), 12, L.muted, { wt: 500, ta: 'c', lh: 17 }),
+        tx(wb.price, 44, GOLD, { wt: 900, ta: 'c', anim: 'pop', k: 'wb-price2' }),
+        pm ? tx(pm, 15, SOFT, { wt: 700, ta: 'c' }) : null,
+        save ? colN({ p: [6, 14, 6, 14], r: 99, bg: '#ff58cc02', fit: true, anim: 'pop', k: 'wb-save' }, tx(dvt('dv.wbSave', { amount: money(save), pct }), 14, WHITE, { wt: 900 })) : null),
+            btnV(dvt('dv.wbTake'), tp.on(() => { close(); void go(wb); })),
+      tx(dvt('dv.wbNote', { price: wb.price, full: yr?.price ?? '', store: store() }), 12, SOFT, { wt: 500, ta: 'c', lh: 17 }),
       row({ jc: 'c', p: [4, 0, 4, 0], tap: tp.on(() => { offerTaken(); haptic(6); close(); location.hash = '#/me/devoted'; }), label: dvt('dv.toPlans') },
-        tx(dvt('dv.toPlans'), 15, L.text, { wt: 800 })),
-      bigBtn(L, dvt('dv.notNow'), tp.on(() => { offerDeclined(); close(); }), { on: false }));
-  }, () => { offering = false; });
+        tx(dvt('dv.toPlans'), 15, INK, { wt: 800 })),
+      notNow);
+  }, () => { offering = false; }, false, true, { frac: 1 });
+  function openIt() {
+    if (st) return;
+    st = 1; feel('thud'); void sh.update();
+    setTimeout(() => { st = 2; feel('confirm'); void sh.update(); }, 900);
+  }
 }
 
 // --- the trial reminder, 2 days before the first charge ---------------------------------------------------------------

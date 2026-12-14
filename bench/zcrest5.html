@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#141024;font-family:Nunito,system-ui,sans-serif;color:#fff;width:780px}
+.sec{padding:18px 28px}.lab{font-size:15px;font-weight:900;margin:0 0 12px}.r{display:flex;gap:28px;align-items:flex-end}
+.bar{display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 16px;background:#1b1630;border-radius:14px;font-weight:900;font-size:16px;margin-top:14px}
+.nm{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:900;margin-top:12px}.light{background:#f6f3ff;border-radius:14px;padding:12px;display:flex;gap:24px;align-items:center;margin-top:12px}</style></head><body>
+<div class="sec"><p class="lab">Current A</p><div class="r" id="A"></div><div class="bar"><span>🔥 14</span><span>✦ 820</span><span>🏮 5</span><span id="Atb"></span></div><div class="nm" id="Anm"><span>Maryam</span></div><div class="light" id="Alt"></div></div>
+<div class="sec"><p class="lab">Refined A</p><div class="r" id="B"></div><div class="bar"><span>🔥 14</span><span>✦ 820</span><span>🏮 5</span><span id="Btb"></span></div><div class="nm" id="Bnm"><span>Maryam</span></div><div class="light" id="Blt"></div></div>
+<script>
+const khatam=(r,rx,fill,dy=0)=>`<g transform="translate(0 ${dy})"><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" fill="${fill}"/><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" fill="${fill}" transform="rotate(45 50 50)"/></g>`;
+const star=(L,S,fill,dy=0,sw=3)=>{let p=[];for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4,r=i%2?S:L;p.push(`${(50+Math.cos(a)*r).toFixed(2)},${(50+Math.sin(a)*r+dy).toFixed(2)}`)}return `<polygon points="${p.join(' ')}" fill="${fill}" stroke="${fill}" stroke-width="${sw}" stroke-linejoin="round"/>`};
+function A(id){return `<svg viewBox="0 0 100 108" width="100%" height="100%"><defs><clipPath id="${id}">${khatam(34,4.5,'#000')}</clipPath></defs>
+ ${khatam(34,4.5,'#3f22a6',7)}${khatam(34,4.5,'#7c4dff')}<g clip-path="url(#${id})"><ellipse cx="30" cy="22" rx="30" ry="16" fill="#fff" opacity=".16"/></g>
+ ${star(27,10,'#d99a12',4)}${star(27,10,'#ffc83d')}<polygon points="50,25 53,44 44,47" fill="#fff" opacity=".55"/></svg>`}
+// Refined: rounder points, a thicker edge, a bigger bolder star with its own edge, one clean highlight; tiny = no detail.
+function R(id,small){const r=33,rx=8;return `<svg viewBox="0 0 100 110" width="100%" height="100%"><defs><clipPath id="${id}">${khatam(r,rx,'#000')}</clipPath></defs>
+ ${khatam(r,rx,'#3a1f99',small?8:10)}${khatam(r,rx,'#7c4dff')}
+ ${small?'':`<g><path d="M24 40 Q26 27 38 22" stroke="#fff" stroke-width="5.5" stroke-linecap="round" fill="none" opacity=".35"/></g>`}
+ ${star(29,12,'#c98a0a',small?3.5:5,small?6:5)}${star(29,12,'#ffc83d',0,small?6:5)}
+ ${small?'':`<path d="M50 26 L52.5 42" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".7"/>`}</svg>`}
+let n=0;const put=(el,f,s)=>el.insertAdjacentHTML('beforeend',`<div style="width:${s}px;height:${s*1.09}px">${f('k'+(n++),s<=16)}</div>`);
+for(const [f,k] of [[A,'A'],[R,'B']]){for(const s of [160,96,48,24,16,14])put(document.getElementById(k),f,s);put(document.getElementById(k+'tb'),f,30);put(document.getElementById(k+'nm'),f,18);const lt=document.getElementById(k+'lt');put(lt,f,64);put(lt,f,24);put(lt,f,16);}
+</script></body></html>
