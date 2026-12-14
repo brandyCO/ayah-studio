@@ -338,6 +338,7 @@ export function offerAfterMoment(why: OfferWhy = 'usual') {
     else if (r === 'pending') toast(dvt('dv.pending'));
     else if (r === 'failed') toast(dvt('dv.failed'));
   };
+  if (k === 'winback' && wb) { winbackSheet(wb, yr, go); return; }
   void Promise.all([lightStarK(40), crestArt(56)]).then(([starK, crestK]) => {
     const sh = nativeSheet((tp, L, close) => colN({ p: [22, 20, 18, 20], gap: 12 },
       k === 'winback' ? img(crestK, 56, 56, { self: 'c' }) : img(starK, 40, 40, { self: 'c' }),
@@ -354,6 +355,50 @@ export function offerAfterMoment(why: OfferWhy = 'usual') {
     void sh;
   });
   });
+}
+
+/** The one win-back, as a gift (Marwan 2026-12-14, "does it show the weight of this offer as a gift?"): a wrapped
+ *  present first, opened with a tap; then the user's own character holding it and what it is worth, every number from the
+ *  store (the usual year struck through, the gift's first year, a month's worth, what is saved), "One time only" because
+ *  it is. No countdown: it does not run out, it is simply never shown again. */
+function winbackSheet(wb: Offer, yr: Offer | undefined, go: (o: Offer) => Promise<void>) {
+  let open = false;
+  const month = hijriDate(new Date())?.month ?? 0, fig = { ...devotedFig(month), hold: 16 };
+  const svgEl = (html: string) => { const t0 = document.createElement('template'); t0.innerHTML = html.trim(); return t0.content.firstElementChild as SVGSVGElement; };
+  const giftK = import('../../ui/giftArt').then((g) => { const p = g.pal(3, 262); return drawn('dv-wb-gift', () => svgEl(g.svg(g.front(3, p) + g.lid(3, p) + g.bow(3, p))), 150, 150); });
+  const figK = drawn(`dv-wb-fig:${encode(fig)}`, () => svgEl(figureSvg(fig, { still: true, plain: true })), 120, 150);
+  // What is saved, from the store's own two prices (only when both are in the same currency).
+  const money = (micros: number) => { try { return new Intl.NumberFormat(locale(), { style: 'currency', currency: wb.currency, maximumFractionDigits: 2 }).format(micros / 1e6); } catch { return ''; } };
+  const save = yr && yr.currency === wb.currency && yr.micros > wb.micros ? yr.micros - wb.micros : 0;
+  const pct = save && yr ? Math.round((save / yr.micros) * 100) : 0;
+  const sh = nativeSheet(async (tp, L, close) => {
+    if (!open) {
+      return colN({ p: [22, 20, 18, 20], gap: 12 },
+        img(await giftK, 150, 150, { self: 'c', anim: 'bob' }),
+        tx(dvt('dv.wbHead'), 22, L.text, { wt: 900, ta: 'c' }),
+        tx(dvt('dv.wbTap'), 15, L.muted, { wt: 500, ta: 'c', lh: 21 }),
+        btnV(dvt('dv.wbOpen'), tp.on(() => { open = true; feel('confirm'); void sh.update(); })),
+        bigBtn(L, dvt('dv.notNow'), tp.on(() => { offerDeclined(); close(); }), { on: false }));
+    }
+    const old = yr ? colN({ fit: true, self: 'c' }, tx(dvt('dv.perYear', { price: yr.price }), 16, L.muted, { wt: 700 }),
+      colN({ abs: [10, 0, null, 0], h: 2, bg: L.muted })) : null;
+    const pm = perMonth(wb);
+    return colN({ p: [18, 20, 18, 20], gap: 10 },
+      img(await figK, 120, 150, { self: 'c', anim: 'tryon', k: 'wb-fig' }),
+      tx(dvt('dv.wbHead'), 22, L.text, { wt: 900, ta: 'c', anim: 'drop', k: 'wb-h' }),
+      colN({ k: 'wb-card', anim: 'pop', r: 20, p: [14, 16, 16, 16], gap: 6, al: 'c', bg: alpha(VIOLET, 0.12), bd: [2, GOLD] },
+        colN({ p: [3, 10, 3, 10], r: 99, bg: GOLD, fit: true }, tx(dvt('dv.wbOnce'), 11, NIGHT, { wt: 900 })),
+        tx(dvt('dv.wbFor'), 14, L.text, { wt: 700, ta: 'c' }),
+        old,
+        tx(wb.price, 36, VIOLET, { wt: 900, ta: 'c', anim: 'pop', k: 'wb-price' }),
+        pm ? tx(pm, 14, L.muted, { wt: 700, ta: 'c' }) : null,
+        save ? colN({ p: [5, 12, 5, 12], r: 99, bg: '#ff58cc02', fit: true }, tx(dvt('dv.wbSave', { amount: money(save), pct }), 13, WHITE, { wt: 900 })) : null),
+      btnV(dvt('dv.wbTake'), tp.on(() => { close(); void go(wb); })),
+      tx(dvt('dv.wbNote', { price: wb.price, full: yr?.price ?? '', store: store() }), 12, L.muted, { wt: 500, ta: 'c', lh: 17 }),
+      row({ jc: 'c', p: [4, 0, 4, 0], tap: tp.on(() => { offerTaken(); haptic(6); close(); location.hash = '#/me/devoted'; }), label: dvt('dv.toPlans') },
+        tx(dvt('dv.toPlans'), 15, L.text, { wt: 800 })),
+      bigBtn(L, dvt('dv.notNow'), tp.on(() => { offerDeclined(); close(); }), { on: false }));
+  }, () => { offering = false; });
 }
 
 // --- the trial reminder, 2 days before the first charge ---------------------------------------------------------------
