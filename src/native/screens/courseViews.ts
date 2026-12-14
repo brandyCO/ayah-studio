@@ -119,8 +119,10 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
           const end = v.ar ? w === 1 : w === 0, mid = w === 2, gapB = !t;
           if (w !== last && w < 2) kids.push(row({ jc: end ? 'e' : 's', p: [6, 6, 0, 6] }, tx(ct(w === 0 ? 'c.prophet' : 'c.asker'), 12, w === 0 ? GOLD_T : th.muted, { wt: 800 })));
           last = w;
+          const key = li === v.key && !gapB;
+          if (key) kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: [2, 6, 0, 6], k: `kk${li}` }, row({ anim: 'star', p: [3, 10, 3, 10], r: 99, bg: '#ffffc800', fit: true }, tx(`★ ${ct('c.keyLine')}`, 12, '#ff6b4400', { wt: 900 }))));
           kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: mid ? [0, 28, 0, 28] : end ? [0, 0, 0, 48] : [0, 48, 0, 0], k: `b${li}` }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
-            bd: [2, gapB ? BLUE : w === 0 ? alpha8(GOLD, 0.55) : th.line], bg: w === 0 ? alpha8(GOLD, 0.13) : th.card },
+            bd: [key ? 3 : 2, gapB ? BLUE : key ? '#ffffc800' : w === 0 ? alpha8(GOLD, 0.55) : th.line], bg: w === 0 ? alpha8(GOLD, 0.13) : th.card },
             gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 19, th.text, { lh: 34 }) : tx(t, 16, th.text))));
         });
         return colN({ gap: 6, p: [4, 0, 4, 0] }, ...kids);

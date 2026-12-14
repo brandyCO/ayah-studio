@@ -36,7 +36,7 @@ export type V =
   | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean; /** tap the other person's bubble to hear it (Voice A) */ say?: (t: string) => void } // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
   /** a hadith as the chat its own words make (Marwan 12 Dec): 0 the Prophet ﷺ, 1 the one he spoke with, 2 a speaker the
    *  source does not name (middle), 3 the narration between; an empty bubble is the one to find */
-  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean }
+  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean; /** the row holding the hadith's key line (its title in the source), starred */ key?: number }
   | { t: 'flips'; items: [string, string][] } // a list hadith's parts as cards: the Arabic, turned by a tap to its meaning
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** played once the answer is checked (Voice A: the whole line, words in order) */ after?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
@@ -197,12 +197,14 @@ export function vDom(vs: V[]): HTMLElement {
       case 'hchat': {
         const out: Node[] = v.head ? [h('p', { class: 'cc-hc-head' }, v.head)] : [];
         let last = -1;
-        for (const [w, t] of v.rows) {
-          if (w === 3) { out.push(h('p', { class: 'cc-hc-nar' }, t)); last = -1; continue; }
+        v.rows.forEach(([w, t], li) => {
+          if (w === 3) { out.push(h('p', { class: 'cc-hc-nar' }, t)); last = -1; return; }
           if (w !== last && w < 2) out.push(h('p', { class: `cc-hc-who s${w}` }, ct(w === 0 ? 'c.prophet' : 'c.asker')));
           last = w;
-          out.push(h('p', { class: `cc-hc-bub s${w}${t ? '' : ' gap'}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…'));
-        }
+          const key = li === v.key && !!t;
+          if (key) out.push(h('p', { class: `cc-hc-key s${w}` }, `★ ${ct('c.keyLine')}`));
+          out.push(h('p', { class: `cc-hc-bub s${w}${t ? '' : ' gap'}${key ? ' key' : ''}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…'));
+        });
         return h('div', { class: 'cc-hchat' }, ...out);
       }
       case 'h3': return h('h3', { class: 'gb-h' }, v.s);
@@ -889,7 +891,7 @@ export type MemoryKind = 'fade' | 'letters' | 'spell' | 'pieces';
 /** The whole hadith once more, word for word (the unit's last lesson and its Boss end on it complete). */
 export function wholeCard(x: Hadith, i: number): Card {
   const cv = convo(x); // a conversation closes as its chat once more, under the Arabic
-  return { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.hadith') }, box('cc-quote', ar(x.a, 'block'), cv ? null : { t: 'tr', s: x.t }), cv ? { t: 'hchat', head: cv.head, rows: cv.rows, ar: cv.ar } : null].filter(Boolean) as V[] };
+  return { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.hadith') }, box('cc-quote', ar(x.a, 'block'), cv ? null : { t: 'tr', s: x.t }), cv ? { t: 'hchat', head: cv.head, rows: cv.rows, ar: cv.ar, key: cv.key } : null].filter(Boolean) as V[] };
 }
 
 /** Legendary (Marwan 13 Dec: "I hold the whole hadith"): every line of the hadith in order, never a part of it, with no
@@ -945,7 +947,7 @@ const honor = (s: string) => s.replace(/\s*\((?:may\s+)?(?:allah'?s?\s+)?(?:peac
 type Rows = [0 | 1 | 2 | 3, string][];
 /** A hadith that is a conversation (two or more things said, Marwan 13 Dec: chat only where the text has speakers):
  *  its chat rows, each bubble a piece of the source's own words, in order; else null. */
-export function convo(x: Hadith): { head: string; rows: Rows; ar: boolean } | null {
+export function convo(x: Hadith): { head: string; rows: Rows; ar: boolean; key?: number } | null {
   if (x.d || !x.t || x.f) return null;
   const c = chatOf(x.t, x.n);
   if (c.parts.filter((p) => p.k === 'say').length < 2) return null;
@@ -955,12 +957,19 @@ export function convo(x: Hadith): { head: string; rows: Rows; ar: boolean } | nu
     if (p.lead) rows.push([3, honor(p.lead)]);
     for (const b of p.s) rows.push([p.side === null ? 2 : p.side, honor(b)]);
   }
-  return { head: honor(c.head), rows, ar: /[\u0600-\u06ff]/.test(x.t) };
+  // the key line: the bubble sharing most words with the hadith's title (the source's own summary line), at least 4
+  const wordsOf = (t: string) => t.toLowerCase().replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
+  const tw = new Set(wordsOf(x.ti ?? ''));
+  let key: number | undefined, best = 3;
+  rows.forEach(([w, t], k) => { if (w === 3) return; const n = wordsOf(t).filter((y) => tw.has(y)).length; if (n > best) { best = n; key = k; } });
+  // the tag sits where the key passage starts (a key line split over bubbles: the first of them)
+  while (key !== undefined && key > 0 && rows[key - 1][0] === rows[key][0] && wordsOf(rows[key - 1][1]).filter((y) => tw.has(y)).length >= 2) key--;
+  return { head: honor(c.head), rows, ar: /[\u0600-\u06ff]/.test(x.t), key };
 }
 /** The hadith met as its chat (lesson 1 of its unit, and again as the unit closes). */
 export function meetChat(x: Hadith, i: number): Card | null {
   const c = convo(x);
-  return c ? { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, { t: 'hchat', head: c.head, rows: c.rows, ar: c.ar }, small(ct('c.source', { s: x.s }))] } : null;
+  return c ? { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, { t: 'hchat', head: c.head, rows: c.rows, ar: c.ar, key: c.key }, small(ct('c.source', { s: x.s }))] } : null;
 }
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
   if (items[i].d) return dhikrCards(items, i, round, rnd);

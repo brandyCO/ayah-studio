@@ -474,3 +474,7 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 @keyframes cl-sort-l { to { transform: translateX(-120%) rotate(-14deg); opacity: 0; } }
 @keyframes cl-sortpop { 0% { transform: scale(.6); } 70% { transform: scale(1.12); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .cl-sort-card, .cl-sort-card.gone, .cl-sort-run { animation: none; transition: none; } .cl-sort-card.gone { display: none; } }
+/* the hadith's key line in its chat: a gold star tag and a gold edge */
+.cc-hc-key { margin: 4px 6px 0; font-size: 12px; font-weight: 900; color: #6b4400; background: #ffc800; border-radius: 99px; padding: 3px 10px; width: fit-content; animation: cl-sortpop .4s ease-out; }
+.cc-hc-key.s1 { margin-inline-start: auto; } .cc-hc-key.s2 { margin-inline: auto; }
+.cc-hc-bub.key { border: 3px solid #ffc800; }
