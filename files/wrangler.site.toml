@@ -6,6 +6,9 @@
 name = "ayah-studio"
 main = "share.js"
 compatibility_date = "2026-09-01"
+# share.js passes /data/words/ on to ayah-studio-files on the same workers.dev subdomain: without this flag Cloudflare
+# refuses a fetch from one of the account's Workers to another (error 1042).
+compatibility_flags = ["global_fetch_strictly_public"]
 workers_dev = true
 
 [assets]

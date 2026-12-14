@@ -13,6 +13,7 @@ class AyahBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ExportServicePlugin())
         bridge?.registerPluginInstance(SpeechPlugin())
         bridge?.registerPluginInstance(HapticPlugin())
+        bridge?.registerPluginInstance(BillingPlugin())
         bridge?.registerPluginInstance(StagePlugin())
         bridge?.registerPluginInstance(MushafPlugin())
         bridge?.registerPluginInstance(ShellPlugin())

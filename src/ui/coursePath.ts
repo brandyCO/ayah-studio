@@ -11,9 +11,10 @@ import { streak } from '../data/journey';
 import { ct } from '../i18n/course';
 import { chest } from './chest';
 import { csheet } from './courseCards';
-import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, placeAsk, levelAsk, openPathChest, pathModel, type Act, type Item, type Step } from './courseModel';
+import { CARET, NEXT, TICK, G, courseGroups, courseTip, downloadLevel, levelKept, tipNext, tipText, courseIcon, courseName, courseSub, coursePractice, goLesson, hueOf, placeAsk, levelAsk, openPathChest, pathModel, takeDueChests, type Act, type ChestStep, type Item, type Step } from './courseModel';
 import { h, haptic, toast } from './dom';
 import { reviewWaiting } from '../data/courseModel';
+import { afterMoment } from '../quiet';
 import { t } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { lampChip } from './learnLamps';
@@ -113,7 +114,7 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
   function stepEl(s: Step, i: number): HTMLElement {
     if (s.k === 'chest') {
       const el = chest(10, s.state, s.label, (b) => void openPathChest(c, s.u, s.title, b));
-      return step(s, i, h('div', { class: 'lp-chest' }, el));
+      return step(s, i, h('div', { class: 'lp-chest', 'data-u': s.u.id }, el));
     }
     const btn = h('button', { class: `lp-node ${s.state} new hue-theme ${s.k === 'coin' ? '' : 'whole'}${s.legend ? ' legend' : ''}`, type: 'button', 'aria-label': s.label, onclick: () => act(s.act) },
       svg(s.glyph, 34), h('span', { class: 'lp-shine', 'aria-hidden': 'true' }));
@@ -186,11 +187,34 @@ export async function showCoursePath(root: HTMLElement): Promise<() => void> {
       cont.setAttribute('style', '--hc:#17a273;--he:#0e7d58');
     }
     requestAnimationFrame(() => list.querySelector('.lp-step.is-current')?.scrollIntoView({ block: 'center' }));
+    if (/^#\/learn\/?$/.test(location.hash) && !document.hidden) openDue(takeDueChests(c, m));
+  }
+  // Path chests the lesson made ready open here once its reward flow is over (courseModel.ts pathReturn), one after
+  // another from their place on the path; a chest left behind (the learner went on) stays to tap.
+  let busy = false, gone = false;
+  function openDue(list: ChestStep[]) {
+    if (!list.length || busy) return;
+    busy = true;
+    setTimeout(() => void (async () => {
+      for (const s of list) {
+        if (gone || document.hidden || !/^#\/learn\/?$/.test(location.hash)) break;
+        await afterMoment();
+        const at = root.querySelector<HTMLElement>(`.lp-chest[data-u="${CSS.escape(s.u.id)}"]`);
+        at?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        await new Promise((r) => setTimeout(r, 450));
+        haptic();
+        await openPathChest(c, s.u, s.title, (at?.firstElementChild as HTMLElement | null) ?? at ?? null).catch(() => {});
+      }
+      busy = false;
+      if (!gone) paint();
+    })(), 700);
   }
   paint();
   const onShown = () => paint();
+  const onDue = (e: Event) => { if ((e as CustomEvent).detail === c && !document.hidden && /^#\/learn\/?$/.test(location.hash)) paint(); };
   root.addEventListener('screen-shown', onShown);
-  return () => root.removeEventListener('screen-shown', onShown);
+  addEventListener('course-chests-due', onDue);
+  return () => { gone = true; root.removeEventListener('screen-shown', onShown); removeEventListener('course-chests-due', onDue); };
 }
 
 /** Goals: a card back to the course being learned (only once one beyond Memorise has been started). */

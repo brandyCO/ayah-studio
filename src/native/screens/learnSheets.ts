@@ -13,13 +13,15 @@ import { sfx } from '../../ui/sfx';
 import { surahName } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { lt } from '../../i18n/learn';
+import { dvt } from '../../i18n/devoted';
 
 const WHITE = '#ffffffff';
 
 export function lampSheetNative() {
   let tick = 0;
-  const sh = nativeSheet(async (tp) => {
+  const sh = nativeSheet(async (tp, L) => {
     const { n } = lamps();
+    const [dvA, { devotedPerkRow }] = await Promise.all([import('./devotedTag').then((m) => m.devotedArt()), import('./devotedTag')]);
     const [on, off, meta, ll] = await Promise.all([svgArt('lantern-on', lampInner(true), 40, 50, '#ff000000', '0 0 24 30'),
       svgArt(`lantern-off:${dk()}`, lampInner(false), 40, 50, '#ff000000', '0 0 24 30'), loadMeta(), import('../../ui/learnLamps')]);
     const W = [...SHEET, 'lamp-ways'], E = [...W, 'lamp-earn'];
@@ -37,6 +39,7 @@ export function lampSheetNative() {
       tx(n >= LAMPS ? lt('learn.lampsFull') : lt('learn.lampsNext', { t: ll.untilNext() }), wT.z ?? 15, wT.c ?? '#ff6b6f76', { wt: wT.wt ?? 800 }),
       s ? lb('review', lt('learn.lampsEarn', { name: surahName(meta[s - 1]) }), E, tp.on(() => { haptic(6); sh.close(); location.hash = `#/learn/${s}/review`; })) : null,
       lb('ghost', lt('learn.lampsEarnPages'), E, tp.on(() => { haptic(6); sh.close(); location.hash = '#/learn/pages'; })),
+      devotedPerkRow(dvA, (f) => tp.on(() => { sh.close(); f(); }), dvt('dv.pLamps'), dvt('dv.pLampsSub'), { card: L.card, text: L.text, muted: L.muted }),
       lb(n >= LAMPS || !canRefill() ? 'refill short' : 'refill', lt('learn.lampsRefill', { n: REFILL_PRICE }), W, n >= LAMPS ? undefined : tp.on(() => {
         if (!refillLamps()) { toast(lt('learn.lampsNoLight', { n: REFILL_PRICE })); return; }
         haptic(20); sfx.pop(4); toast(lt('learn.lampsRefilled')); sh.close();

@@ -6,22 +6,23 @@ import '../../ui/learn.css';
 import '../../ui/learnPath.css';
 import '../../ui/course.css';
 import { mainTopBar } from './mainTop';
-import { colN, row, lay, canvasMeasure, safe, type N } from '../nativeUi';
-import { Taps, alpha, drawn, drawnLater, holdLeave, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
+import { colN, row, lay, canvasMeasure, safe, textScale, type N } from '../nativeUi';
+import { MOCK, Taps, alpha, drawn, drawnLater, holdLeave, iconArt, iconBtn, mix, surface, svgArt, tx, img, ui, type Built, type Look, lightStarK } from './base';
 import { lessonFromPath } from '../courseUi';
 import { DEFAULT, encode, figureSvg, parse } from '../../ui/figure';
-import { whenQuiet } from '../../quiet';
+import { afterMoment, whenQuiet } from '../../quiet';
 import { unreadCount } from '../../data/notifs';
 import { nt } from '../../i18n/notifs';
 import { flame, flameTier } from '../../ui/flame';
-import { COINS, ROUNDS, UNIT_ROUNDS, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap, type Unit } from '../../data/courses';
+import { COINS, ROUNDS, UNIT_ROUNDS, roundsDone, courseMap, currentCourse, isTopic, keepLevel, setCourse, topics, type CourseId, type CourseMap, type Unit } from '../../data/courses';
 import { LAMPS, lamps } from '../../data/learnLamps';
-import { stats, streak } from '../../data/journey';
+import { claimGoal, goalClaimed, stats, streak } from '../../data/journey';
+import { dayKey } from '../../data/readLog';
 import { wallet } from '../../data/garden';
 import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
-import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
+import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, takeDueChests, type Act, type ChestStep, type Item, type PathModel, type Step } from '../../ui/courseModel';
 import { reviewWaiting } from '../../data/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
@@ -31,11 +32,14 @@ import { star } from '../../ui/lightChip';
 import { cssBox, cssIcon, cssSize, cssText, cssVal } from '../tokens';
 import { haptic, toast } from '../../ui/dom';
 import { tabBar } from '../../ui/tabs';
-import { livingEl } from '../../ui/livingPics';
+import { LIVING, livingEl } from '../../ui/livingPics';
 import { livingMake, livingNow } from '../livingKit';
-import { scenePictures } from '../../ui/surahTheme';
+import { motifEl, scenePictures } from '../../ui/surahTheme';
 import { myFigureCode } from '../../ui/actor';
 import { normalize } from '../../ui/figure';
+import { dpr } from '../stage';
+import { account } from '../../cloud/auth';
+import type { CourseFriend } from '../../together/ranks';
 
 export const SID = 'course-path';
 const GREEN = ['#ff58cc02', '#ff58a700'], WHITE = '#ffffffff';
@@ -79,6 +83,17 @@ function capW(text: string, z: number, wt: number, max: number): Partial<N> {
     return cx.measureText(text).width > max ? { w: max } : {};
   } catch { return {}; }
 }
+/** The size (before the phone's text scale) at which a one-line heading fits `max`: a big text size never wraps it. */
+function fitZ(text: string, z: number, wt: number, max: number, ls = 0): number {
+  try {
+    const cx = document.createElement('canvas').getContext('2d')!, ts = textScale();
+    for (let s = z; s > 12; s--) {
+      cx.font = `${wt} ${s * ts}px Nunito, sans-serif`;
+      if (cx.measureText(text).width + text.length * ls * ts <= max) return s;
+    }
+    return 12;
+  } catch { return z; }
+}
 /** A pill's content for `topRow`'s `extra`: an icon (the pill's icon colour) and a label. */
 export async function topPill(tp: Taps, key: string, glyph: string, label: string, run: () => void, aria: string): Promise<N> {
   const W = ['screen lp', 'lp-top'], icC = cssIcon([...W, 'lp-pill']), pt = cssText('lp-pill', W);
@@ -91,6 +106,15 @@ export function mount(root: HTMLElement): () => void {
   root.append(tabBar('learn')); // the app's frame (the phone draws its own bar from it)
   const c = currentCourse();
   let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, sy = 0, divs: [string, number][] = [];
+  // The live moment after a lesson (path idea 8): a step passed since the path was last seen, the pictures it reached,
+  // played once; the user's character waves at today's step each time the path opens.
+  let live: Live | null = null, waveDue = true;
+  // Path chests the lesson made ready: opened here once its reward flow is over (courseModel.ts pathReturn), after the
+  // live moment, one after another; a chest left behind (the learner went on) stays on the path to tap.
+  let chests: ChestStep[] = [], chestsBusy = false, laid: Record<string, [number, number, number, number]> | null = null;
+  // Friends on the path (path idea 9): who reached which unit, asked once each time the path opens; this player's own
+  // place sent when it moves.
+  let friends: CourseFriend[] = [], friendsDue = true, placeSent = -1;
   let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act }; alt2?: { label: string; go: Act } } | null = null, first = true, warmed = false;
   const scr = surface(SID, root, async (tp, L) => {
     if (isTopic(c)) {
@@ -104,6 +128,14 @@ export function mount(root: HTMLElement): () => void {
     const top = await topRow(tp, L, c, [], 'streak', tip === 'topics');
     if (!map) return { top, body: colN({ p: [60, 24, 0, 24] }, tx(ct('c.offline'), 16, L.text, { ta: 'c' })), sky: sky(L), bg: L.bg };
     const m = pathModel(c, map, earlier);
+    if (/^#\/learn\/?$/.test(location.hash)) {
+      const f = seenDiff(c, m); if (f) live = f;
+      if (!document.hidden) chests.push(...takeDueChests(c, m).filter((x) => !chests.some((y) => y.u.id === x.u.id)));
+      const at = m.items.find((x) => x.k === 'unit' && x.steps.some((y) => y.k !== 'chest' && y.lead));
+      if (at?.k === 'unit' && at.flat !== placeSent && account()) { placeSent = at.flat; const fl = at.flat; whenQuiet(() => { void import('../../together/ranks').then((r) => r.sendCoursePlace(c, fl)).catch(() => {}); }, 1500, 8000); }
+      if (friendsDue) { friendsDue = false; loadFriends(); }
+    }
+    const side = sideChest(c, m);
     // The step to do now's lesson made ready while the path rests (its unit, the speech check, its pictures), so a tap
     // opens it at once (QA run 150: the first card took > 3 s at 6x)
     if (!warmed && m.next?.act.t === 'go') {
@@ -129,10 +161,10 @@ export function mount(root: HTMLElement): () => void {
     // built at once (one after another, each waiting for its pictures, the path took seconds to open)
     let jumpLv: number | null = null, firstUnit = true;
     units = [];
-    const plan: { it: Item; o: { first: boolean; jumpLv: number | null } }[] = [];
+    const plan: { it: Item; o: { first: boolean; jumpLv: number | null; live: Live | null; side: Side | null; friends: CourseFriend[] } }[] = [];
     for (const it of m.items) {
       if (it.k === 'level') { jumpLv = it.locked ? it.lv : null; continue; }
-      plan.push({ it, o: { first: it.k === 'unit' && firstUnit, jumpLv: it.k === 'unit' ? jumpLv : null } });
+      plan.push({ it, o: { first: it.k === 'unit' && firstUnit, jumpLv: it.k === 'unit' ? jumpLv : null, live, side, friends: it.k === 'unit' ? friends.filter((f) => f.u === it.flat) : [] } });
       if (it.k === 'unit') { units.push(it); firstUnit = false; jumpLv = null; }
     }
     const jumpTo = (u: Unit) => { haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u, n: 'here' } }; scr.paint(); };
@@ -143,7 +175,7 @@ export function mount(root: HTMLElement): () => void {
       pinId = (lead ?? units[0])?.u.id ?? null;
     }
     const pinIt = units.find((u) => u.u.id === pinId);
-    const topAll = pinIt ? colN({}, top, await unitCard(pinIt, tp, c)) : top;
+    const topAll = pinIt ? colN({}, top, await unitCard(pinIt, tp, c, friends.filter((f) => f.u === pinIt.flat))) : top;
     const body = colN({ p: [6, 16, 160, 16], gap: cssSize('lp-list', LW).gap || 28 }, ...kids);
     divs = idsAt(body, 'div:');
     // The dock: a question (jump here / open early), or Continue to the step to do now.
@@ -177,10 +209,12 @@ export function mount(root: HTMLElement): () => void {
       const bT = cssText('b:', [...D, 'button:lp-cont hue-green', 'lp-cont-t']), sT = cssText('span:', [...D, 'button:lp-cont hue-green', 'lp-cont-t']);
       // Continue to the step to do now, and Practice beside it (what slipped comes back; no lamps)
       const bK = pr ? await svgArt('lp-bolt', G.bolt, 24, 24, WHITE) : '';
+      // one line at any text size (the dock: 16 + ring 60 + 10, the button's 18 + star 26 + 12 + 18, 16; Practice 70)
+      const head = n ? ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase() : '';
       dock = row({ p: [10, 16, 16, 16], gap: 10, al: 'c' },
         await dayRing(tp, L, () => scr.paint()),
         n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); act(n.act); }), label: ct('c.continue') },
-          colN({ grow: 1 }, tx(ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
+          colN({ grow: 1 }, tx(head, fitZ(head, bT.z!, bT.wt ?? 900, innerWidth - 176 - (pr ? 70 : 0), bT.ls ?? 0), WHITE, { wt: bT.wt, ls: bT.ls, ln: 1 }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
           img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
         pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => {
           haptic();
@@ -217,7 +251,54 @@ export function mount(root: HTMLElement): () => void {
   let off: { remove: () => void } | null = null, dead = false, soonT = 0;
   cpSoon = () => { if (!soonT && !dead) soonT = window.setTimeout(() => { soonT = 0; if (!dead) scr.paint(); }, 400); };
   void ui().addListener('scroll', (e) => { if (e.sid !== SID) return; sy = e.y; repin(); }).then((h) => { if (dead) h.remove(); else off = h; }).catch(() => {});
-  return () => { dead = true; off?.remove(); scr.gone(); };
+  root.addEventListener('screen-shown', () => { waveDue = true; friendsDue = true; });
+  // the reward flow ended with the path already on screen: built again, so its chests are taken and opened
+  const onDue = (e: Event) => { if ((e as CustomEvent).detail === c && !dead && !document.hidden && /^#\/learn\/?$/.test(location.hash)) scr.paint(); };
+  addEventListener('course-chests-due', onDue);
+  const openDue = (ms: number) => {
+    if (!chests.length || chestsBusy) return;
+    const list = chests;
+    chests = []; chestsBusy = true;
+    setTimeout(() => void (async () => {
+      for (const s of list) {
+        if (dead || document.hidden || !/^#\/learn\/?$/.test(location.hash)) break;
+        await afterMoment();
+        haptic();
+        // the moment starts from the chest on the path when it is on screen (laid rects are the body's, not scrolled)
+        const r = laid?.[`chest-${s.u.id}`], top = laid?.__top ? laid.__top[1] + laid.__top[3] : 0;
+        const at = r && r[1] - sy > top && r[1] - sy + r[3] < innerHeight - 120
+          ? { getBoundingClientRect: () => new DOMRect(r[0], r[1] - sy, r[2], r[3]) } as unknown as HTMLElement : null;
+        await openPathChest(c, s.u, s.title, at).catch(() => {});
+      }
+      chestsBusy = false;
+      if (!dead) scr.paint();
+    })(), ms);
+  };
+  function loadFriends() {
+    const bench = MOCK() ? (globalThis as { __cpFriends?: CourseFriend[] }).__cpFriends : undefined;
+    if (bench) { friends = bench; return; }
+    if (!account()) { friends = []; return; }
+    void import('../../together/ranks').then(async (r) => {
+      const kept = r.peekKept<CourseFriend[]>(`cf:${c}`);
+      if (kept && !friends.length) { friends = kept; scr.paint(); }
+      const v = await r.courseFriends(c, true).catch(() => null);
+      if (v && JSON.stringify(v) !== JSON.stringify(friends)) { friends = v; if (!dead) scr.paint(); }
+    }).catch(() => {});
+  }
+  scr.onLaid((l) => {
+    if (dead || document.hidden || !/^#\/learn\/?$/.test(location.hash)) return;
+    laid = l;
+    const lv = live, me = () => scr.actor('buddy');
+    if (lv && !lv.played) {
+      lv.played = true; waveDue = false;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { openDue(400); return; }
+      void runLight(l, sy, () => { me()?.cheer(1400); haptic(); }).finally(() => openDue(700));
+      return;
+    }
+    if (waveDue) { waveDue = false; setTimeout(() => { if (!dead) me()?.wave(1600); }, 500); }
+    openDue(600);
+  });
+  return () => { dead = true; off?.remove(); removeEventListener('course-chests-due', onDue); scr.gone(); };
 }
 
 /** The places (CSS px from the body's top) of the boxes whose id starts with `pre`, in order, by our own layout. */
@@ -261,7 +342,7 @@ const GOLD_HI = '#ffffc800';
 const VIOLET: [string, string] = ['#ffce82ff', '#ffa568cc'];
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 
-async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null }): Promise<N | null> {
+async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null; live?: Live | null; side?: Side | null; friends?: CourseFriend[] }): Promise<N | null> {
   if (it.k === 'earlier') {
     const eB = cssBox('button:lp-earlier', [...LW, 'lp-list']), eT = cssText('button:lp-earlier', [...LW, 'lp-list']), eZ = cssSize('button:lp-earlier', [...LW, 'lp-list']);
     return row({ self: 'c', fit: true, minH: eZ.minH || 40, jc: 'c', al: 'c', ...eB, tap: tp.on(() => { haptic(); more(); }), label: '⌃' }, tx('⌃', eT.z!, eT.c!, { wt: eT.wt }));
@@ -275,8 +356,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   // never figures) fill the wide bays the path leaves, every other bay, clear of the current step.
   const mine = myFigureCode(), own = parse(mine), buddy = own && mine ? mine : encode(normalize(own ?? DEFAULT)); // the user's character (the default one until they make theirs)
   const curI = it.steps.findIndex((x) => x.k !== 'chest' && x.lead);
-  const bays: number[] = [];
-  for (let q = 1; q < it.steps.length; q++) if (Math.abs(it.steps[q].x) === 70 && it.steps[q].k !== 'chest' && !(curI >= 0 && Math.abs(q - curI) < 2)) bays.push(q);
+  const bays = baysOf(it.steps), sideAt = o.side && it.k === 'unit' && o.side.u === it.u.id ? o.side.q : -1;
   let seed = 0; for (const ch of it.k === 'unit' ? it.u.id : 'g') seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const picBays = bays;
   const pics = scenePictures((seed % 114) + 1, 2, picBays.length);
@@ -286,16 +366,29 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
     // Duolingo's "Jump here?" on the first coin of every locked unit ahead: a test on it (and the units just before), passing opens everything up to it
     const locked = it.k === 'unit' && it.steps.every((x) => x.k === 'chest' || x.state === 'locked');
     const jumpHere = locked && i === 0 && st.k !== 'chest' && it.k === 'unit' ? () => jump(it.u) : undefined;
-    let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere);
+    // a trail of light into a step from the one before it, once both are passed (or into today's step)
+    const prev = i > 0 ? it.steps[i - 1] : null;
+    const walked = (x: Step | null) => !!x && (x.state === 'done' || x.state === 'open');
+    const trail = walked(prev) && (st.state === 'done' || (st.k !== 'chest' && st.lead));
+    // the live moment: the step just passed pops into gold, today's step catches the light that runs on to it
+    const ci = it.steps.slice(0, i).filter((x) => x.k !== 'chest').length, lv = it.k === 'unit' && o.live ? o.live : null;
+    const fresh = !!lv && it.k === 'unit' && st.k !== 'chest' && lv.u === it.u.id && lv.coin === ci;
+    const fx = fresh ? `fresh:${lv!.at}` : st.k !== 'chest' && st.lead ? 'lead' : '';
+    let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere, hue, trail ? prev : null, fx);
     const pb = picBays.indexOf(i);
-    if (pb >= 0 && pics[pb]) {
+    if (i === sideAt && it.k === 'unit') {
+      // today's hidden chest, in a bay beside the path (one thing a bay): found by scrolling, opened once its step is reached
+      n = { ...n, kids: [await sideNode(st, o.side!, c, it.title, (st.x > 0 ? -1 : 1) * reach, tp), ...(n.kids ?? [])] };
+    } else if (pb >= 0 && pics[pb]) {
       // living and in colour, like Duolingo's characters beside the path (Marwan 2026-12-07): the phone plays its loops
       // (livingKit.ts); its still, drawn in the background, until its parts are made
-      const id = pics[pb], lk = livingNow(id, dw);
-      if (!lk) livingMake(id, dw, () => cpSoon());
-      const k = lk ? '' : await drawnLater(`cppic:${id}:true:${dw}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
+      // Peek ahead: a picture beside a step not reached yet is its first frame in grey, still; it comes alive when reached.
+      const id = pics[pb], open = st.state !== 'locked', lk = open ? livingNow(id, dw) : null;
+      const reached = open && !!lv && it.k === 'unit' && (lv.opened.has(`${it.u.id}:${ci}`) || lv.opened.has(`${it.u.id}:*`));
+      if (open && !lk) livingMake(id, dw, () => cpSoon());
+      const k = lk ? '' : await drawnLater(`cppic:${id}:${open}:${dw}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${dw}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, dw, dw);
       const side = st.x > 0 ? -1 : 1;
-      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}) }, k ? img(k, dw) : null), ...(n.kids ?? [])] };
+      n = { ...n, kids: [colN({ abs: [33 - dw / 2, null, null, null], w: dw, h: dw, dx: side * reach, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}), ...(reached ? { anim: 'pop' as const, k: `pic${lv!.at}:${id}:${lk ? 'l' : 's'}` } : {}) }, k ? img(k, dw) : null), ...(n.kids ?? [])] };
     }
     return n;
   })));
@@ -321,29 +414,35 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   if (o.first) return colN({ k: `u${it.u.id}` }, stepsN);
   const line = () => colN({ grow: 1, h: 2, r: 1, bg: alpha(L.text, 0.12) });
   return colN({ gap: 6, k: `u${it.u.id}` },
-    row({ id: `div:${it.u.id}`, gap: 12, al: 'c', p: [10, 8, 4, 8] }, line(), tx(it.title, 15, alpha(L.text, 0.55), { wt: 800, ta: 'c', ln: 1 }), line()),
+    await landmark(it, o.live ?? null),
+    row({ id: `div:${it.u.id}`, gap: 10, al: 'c', p: [10, 8, 4, 8] }, line(), await unitMarks(it, tp, L, act, 15), line()),
+    await facesN(o.friends, L.muted).then((f) => (f ? row({ jc: 'c' }, f) : null)),
     stepsN);
 }
 
 /** The unit card pinned under the top bar (Duolingo's): kicker, title, progress and the Guidebook, in the unit's colour. */
-export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId): Promise<N> {
+export async function unitCard(it: Extract<Item, { k: 'unit' }>, tp: Taps, c: CourseId, fs: CourseFriend[] = []): Promise<N> {
   const U = unitOf(it.hue), B = [...U, 'lp-banner cp-banner'], BT = [...B, 'lp-banner-t'];
   const bb = cssBox('lp-banner cp-banner', U);
   const kT = cssText('lp-kicker', BT), hT = cssText('h2:', BT), barB = cssBox('lp-banner-bar', BT);
   const gT = cssText('button:cp-guide', B);
   const bookK = await svgArt(`book2:${gT.c}`, G.book, 26, 26, gT.c ?? WHITE);
-  return colN({ p: [0, 16, 8, 16] }, row({ ...bb, minH: 76, gap: 10, al: 'c', clip: true, k: 'pin', anim: 'pop' },
+  const [motK, crownK] = await Promise.all([motifArt(it.u.id), it.mastered ? svgArt('cpcrown:w', G.crown, 16, 16, '#ffffe27a') : Promise.resolve('')]);
+  // the unit's own colour and motif (faint, behind its words); a gold frame once played Legendary, a crown once mastered
+  return colN({ p: [0, 16, 8, 16] }, row({ ...bb, ...(it.legend ? { bd: [3, GOLD_HI] as [number, string] } : {}), minH: 76, gap: 10, al: 'c', clip: true, k: 'pin', anim: 'pop' },
+    colN({ abs: [-12, 58, null, null], w: 104, h: 96, op: 0.16 }, img(motK, 104, 96)),
     colN({ grow: 1, gap: 3 },
-      tx(it.kicker, kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }),
-      // two lines at a fixed height, so the card (and the path under it) never changes size between units
-      colN({ h: 44, jc: 'c' }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
+      row({ gap: 6, al: 'c' }, crownK ? img(crownK, 16) : null, tx(it.kicker, kT.z!, alpha(kT.c ?? WHITE, 0.88), { wt: kT.wt, ls: kT.ls }), await facesN(fs, WHITE, 22)),
+      // two lines at a fixed height (the phone's text size taken in), so the card never changes size between units
+      colN({ h: Math.round(44 * textScale()), jc: 'c' }, tx(it.title, Math.min(hT.z ?? 20, 18), hT.c ?? WHITE, { wt: hT.wt, ln: 2, lh: 22 })),
       colN({ p: [4, 0, 0, 0] }, row({ h: 6, r: 3, bg: barB.bg, clip: true }, it.pct > 0 ? colN({ h: 6, r: 3, bg: WHITE, pw: Math.max(0.04, it.pct) }) : null))),
     // a chunky button in the unit's colour with a darker lip that sinks when pressed (Duolingo's guidebook)
     colN({ w: 54, h: 50, r: 14, jc: 'c', al: 'c', bg: bb.bg, bd: [2, bb.edge?.[1] ?? alpha(WHITE, 0.35)], edge: [4, bb.edge?.[1] ?? alpha(WHITE, 0.35)], tap: tp.on(() => { haptic(); location.hash = `#/learn/c/${c}/${it.u.id}/guide`; }), label: ct('c.guidebook') },
       img(bookK, 26))));
 }
 
-async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void): Promise<N> {
+async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => void, S: string[], buddy = '', jumpHere?: () => void, hue = 'green', from: Step | null = null, fx = ''): Promise<N> {
+  void i;
   const lead = s.k !== 'chest' && s.lead;
   const stepC = `lp-step${lead ? ' is-current' : ''}`;
   let node: N;
@@ -356,30 +455,36 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
       return e;
     }, cz + 8, cz + 8);
     const ready = s.state === 'ready';
-    node = colN({ al: 'c', anim: ready ? 'pulse' : undefined, tap: tp.on(() => {
+    node = colN({ al: 'c', anim: ready ? 'pulse' : undefined, id: ready ? `chest-${s.u.id}` : undefined, tap: tp.on(() => {
       if (!ready) { if (s.state === 'locked') toast(ct('c.locked')); return; }
       haptic(); void openPathChest(currentCourse(), s.u, s.title, null);
     }), label: s.label }, img(key, cz + 8));
   } else {
-    const cls = `lp-node ${s.state} new hue-theme${s.k === 'coin' ? '' : ' whole'}`, wrapC = [...S, `lp-step${s.state === 'done' ? ' walked' : ''}`, 'lp-nodewrap'];
+    const cls = `lp-node ${s.state} new hue-${hue}${s.k === 'coin' ? '' : ' whole'}`, wrapC = [...S, `lp-step${s.state === 'done' ? ' walked' : ''}`, 'lp-nodewrap'];
     // Duolingo's lesson button: round, with a deep darker edge under it (Marwan 2026-12-07: the wide capsule looked awkward)
     const nb = cssBox(`button:${cls}`, wrapC), w = 68, h = 68;
     const ic = cssText(`button:${cls}`, wrapC).c ?? WHITE;
     const glyph = await svgArt(`g:${s.k}:${s.state}:${ic}`, s.glyph, 34, 34, ic);
-    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [8, VIOLET[1]] : nb.edge ? [8, nb.edge[1]] : undefined, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label },
+    // Legendary: its crown coin in a gold frame
+    const coin = colN({ w, h, r: h / 2, bg: s.legend ? VIOLET[0] : nb.bg, edge: s.legend ? [8, VIOLET[1]] : nb.edge ? [8, nb.edge[1]] : undefined, bd: s.legend ? [4, GOLD_HI] : undefined, jc: 'c', al: 'c', tap: tp.on(() => act(s.act)), label: s.label,
+      ...(fx.startsWith('fresh') ? { id: 'fresh', anim: 'pop' as const, k: fx } : fx === 'lead' ? { id: 'leadcoin' } : {}) },
       img(glyph, 34));
     // The ring round the coin to do now fills a quarter a round (web .cp-ring: a track in the hue at 22 %, the rounds done).
     const ring = s.state === 'current' && s.k === 'coin';
     let ringN: N | null = null;
     if (ring) {
-      const hc = cssBox('lp-ring hue-theme cp-ring', wrapC).bd?.[1] ?? nb.bg!;
+      const hc = cssBox(`lp-ring hue-${hue} cp-ring`, wrapC).bd?.[1] ?? nb.bg!;
       const q = Math.max(0, Math.min(ROUNDS, s.rounds)), rw = w + 22, rh = h + 27;
       const ringK = await svgArt(`cpring:${q}:${hc}:${rw}`, ringSvg(q / ROUNDS, rw, rh), rw, rh, nb.bg!, `0 0 ${rw} ${rh}`);
       ringN = colN({ abs: [-11, null, null, 15 - 11] }, img(ringK, rw, rh));
     }
     // a lesson played without a mistake: a small gold star on its coin
     const perfK = s.k === 'coin' && s.perfect ? await svgArt('cpperf', STAR, 20, 20, '#ffffc800') : '';
-    node = colN({ w: w + 30, h: h + 8, al: 'c', jc: 's' }, ringN, colN({ abs: [0, null, null, 15] }, coin),
+    // Today's step glows: a soft halo in the unit's colour breathing behind it
+    node = colN({ w: w + 30, h: h + 8, al: 'c', jc: 's' },
+      ...(from ? trailN(from, s, lead) : []),
+      lead ? colN({ abs: [-9, null, null, 15 - 9], w: w + 18, h: h + 18, r: (h + 18) / 2, bg: alpha(nb.bg ?? GOLD_HI, 0.24), anim: 'pulse' }) : null,
+      ringN, colN({ abs: [0, null, null, 15] }, coin),
       perfK ? colN({ abs: [-2, null, null, 15 + w - 22], w: 28, h: 28, r: 14, bg: '#ffffffff', edge: [3, '#ffe6a800'], jc: 'c', al: 'c', label: ct('c.perfectStar') }, img(perfK, 20)) : null,
       // the user's character beside the step to do now, on the side away from the path's swing; the button stays centred under START
       buddy ? colN({ abs: [h + 8 - 74, null, null, s.x > 0 ? -64 : w + 38] }, tp.actor('buddy', buddy, 56, 74)) : null);
@@ -394,12 +499,196 @@ async function stepNode(s: Step, i: number, tp: Taps, L: Look, act: (a: Act) => 
     // START opens the lesson like its coin (QA run 147: people tap the bubble, as on Duolingo).
     const startTap = jumpHere ? tp.on(() => { haptic(); jumpHere(); }) : s.k !== 'chest' ? tp.on(() => act(s.act)) : undefined;
     start = colN({ h: 42 - (cssSize('lp-step', S).gap || 6), al: 'c' }, colN({ al: 'c', fit: true, anim: 'bob', id: lead ? 'start' : undefined, tap: startTap, label: jumpHere ? ct('c.jump') : s.label },
-      row({ ...sB, fit: true }, tx((lead ? ct('c.start') : ct('c.jump')).toUpperCase(), sT.z!, sT.c!, { wt: sT.wt, ls: sT.ls })), img(tipK, 16, 9)));
+      row({ ...sB, fit: true, gap: 8, al: 'c' }, tx((lead ? ct('c.start') : ct('c.jump')).toUpperCase(), sT.z!, hueC(hue, L), { wt: sT.wt, ls: sT.ls }), ...(lead ? await streakBits(sT.z!) : [])), img(tipK, 16, 9)));
   }
   return colN({ al: 'c', gap: cssSize('lp-step', S).gap || 6, dx: s.x, k: `s${s.label}` },
     ...trail, start,
     node,
     s.k !== 'chest' && s.cap ? tx(s.cap, capT.z!, capT.c!, { wt: capT.wt, ta: 'c' }) : null);
+}
+
+/** Friends who reached this unit (path idea 9): up to three discs (their avatar or their character's head), then +n. */
+async function facesN(fs: CourseFriend[] | undefined, c: string, z = 26): Promise<N | null> {
+  if (!fs?.length) return null;
+  const { avK } = await import('./rivalParts');
+  const show = fs.slice(0, 3), ks = await Promise.all(show.map((f) => avK(f, z)));
+  return row({ gap: 2, al: 'c', fit: true, label: show.map((f) => f.name ?? '').filter(Boolean).join(', ') },
+    ...ks.map((k) => img(k, z)), fs.length > 3 ? tx(`+${fs.length - 3}`, 12, c, { wt: 900 }) : null);
+}
+/** Things only (never people, never sky or landscape) for a landmark whose unit names none of its own. */
+const LANDMARKS = ['lantern', 'lamp', 'ornament', 'arch', 'dome'];
+/** A landmark every third unit (path idea 4): a larger living picture between two units, of a thing the unit's own
+ *  hadiths name (course data `sc`) or a neutral piece; grey and still until its unit is reached (peek ahead), then alive,
+ *  popping in the moment it opens. */
+async function landmark(it: Extract<Item, { k: 'unit' }>, lv: Live | null): Promise<N | null> {
+  if (it.flat === 0 || it.flat % 3 !== 0) return null;
+  const id = it.scene && LIVING[it.scene] ? it.scene : LANDMARKS[Math.floor(it.flat / 3) % LANDMARKS.length];
+  const first = it.steps.find((x) => x.k !== 'chest'), open = !!first && first.state !== 'locked';
+  const z = Math.round(Math.max(120, Math.min(170, 0.42 * (innerWidth - 32))));
+  const lk = open ? livingNow(id, z) : null;
+  if (open && !lk) livingMake(id, z, () => cpSoon());
+  const k = lk ? '' : await drawnLater(`cplm:${id}:${open}:${z}`, () => { const e = livingEl(id); e.style.width = e.style.height = `${z}px`; if (!open) e.classList.add('grey'); const b = document.createElement('span'); b.className = 'screen lp'; b.style.cssText = 'display:block;min-height:0;padding:0;background:none'; b.append(e); return b; }, z, z);
+  const reached = open && !!lv && lv.opened.has(`${it.u.id}:*`);
+  return row({ jc: 'c', p: [8, 0, 0, 0] }, colN({ w: z, h: z, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}), ...(reached ? { anim: 'pop' as const, k: `lm${lv!.at}:${id}:${lk ? 'l' : 's'}` } : {}) }, k ? img(k, z) : null));
+}
+/** The wide bays the path leaves beside a step (every fourth step swings out to ±70 px), clear of today's step. */
+function baysOf(steps: Step[], near = true): number[] {
+  const curI = steps.findIndex((x) => x.k !== 'chest' && x.lead), out: number[] = [];
+  for (let q = 1; q < steps.length; q++) if (Math.abs(steps[q].x) === 70 && steps[q].k !== 'chest' && !(near && curI >= 0 && Math.abs(q - curI) < 2)) out.push(q);
+  return out;
+}
+/** Today's hidden chest on the path (path idea 5): one a day per course, in a bay near where the learner stands, kept in
+ *  its place all day (`cpSide`); 10 Light, now and then 30 in a bigger chest. Claimed once (`cpx:{course}:{day}`). */
+type Side = { u: string; q: number; light: number; key: string };
+function sideChest(c: CourseId, m: PathModel): Side | null {
+  const key = `cpx:${c}:${dayKey()}`;
+  let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const light = h % 7 === 3 ? 30 : 10;
+  const all: { u: string; q: number; g: number }[] = [], loose: { u: string; q: number }[] = [];
+  let g = 0, lead = -1;
+  for (const it of m.items) {
+    if (it.k !== 'unit' && it.k !== 'gate') continue;
+    it.steps.forEach((s, i) => { if (s.k !== 'chest' && s.lead) lead = g + i; });
+    if (it.k === 'unit') {
+      for (const q of baysOf(it.steps)) all.push({ u: it.u.id, q, g: g + q });
+      for (const q of baysOf(it.steps, false)) loose.push({ u: it.u.id, q });
+    }
+    g += it.steps.length;
+  }
+  let kept: { d: string; u: string; q: number } | null = null;
+  try { kept = JSON.parse(localStorage.getItem('cpSide') ?? 'null'); } catch { kept = null; }
+  if (kept && kept.d === key && loose.some((x) => x.u === kept!.u && x.q === kept!.q)) return { u: kept.u, q: kept.q, light, key };
+  if (goalClaimed(key)) return null; // found and opened today, its unit no longer shown
+  const near = all.filter((x) => lead < 0 || Math.abs(x.g - lead) <= 9);
+  if (!near.length) return null;
+  const p = near[h % near.length];
+  try { localStorage.setItem('cpSide', JSON.stringify({ d: key, u: p.u, q: p.q })); } catch { /* full */ }
+  return { u: p.u, q: p.q, light, key };
+}
+let sideOpening = false;
+/** The hidden chest in its bay: shut and grey until its step is reached, then bobbing to be opened, open once claimed. */
+async function sideNode(st: Step, sd: Side, c: CourseId, title: string, dx: number, tp: Taps): Promise<N> {
+  const cs = goalClaimed(sd.key) ? 'open' : st.state === 'locked' ? 'locked' : 'ready', cz = sd.light > 10 ? 72 : 60, S2 = cz + 8;
+  const k = await drawn(`cpside:${sd.light}:${cs}:${cz}`, () => {
+    const e = chest(sd.light, cs, '');
+    e.style.width = e.style.height = `${cz}px`;
+    if (cs === 'locked') e.style.filter = 'grayscale(.85) opacity(.7)';
+    return e;
+  }, S2, S2);
+  return colN({ abs: [33 - S2 / 2, null, null, null], w: S2, h: S2, dx, anim: cs === 'ready' ? 'bob' : undefined, label: t('chest.open', { n: sd.light }),
+    tap: cs === 'open' ? undefined : tp.on(() => {
+      if (cs === 'locked') { haptic(); toast(ct('c.locked')); return; }
+      if (sideOpening || goalClaimed(sd.key)) return;
+      sideOpening = true; haptic();
+      void import('../../ui/celebrate').then((m) => m.celebrate({ kind: 'chest', kicker: courseName(c), title, sub: '' }, null, sd.light))
+        .finally(() => { claimGoal(sd.key, sd.light); sideOpening = false; });
+    }) }, img(k, S2));
+}
+/** What changed on the path since it was last seen (path idea 8): the unit and step just played (`coin`: COINS = its
+ *  review), the steps reached since (`unit:step`, `unit:*` for a whole unit opened), when it was found. */
+type Live = { u: string; coin: number; at: number; opened: Set<string>; played: boolean };
+/** The path as last seen (rounds per unit, units open), kept per course; the difference with now, or null (first look,
+ *  nothing new). Only while the path itself is on screen, so a lesson's rounds count once the learner is back. */
+function seenDiff(c: CourseId, m: PathModel): Live | null {
+  const key = `cpSeen:${c}`;
+  let old: { r: Record<string, number>; o: string[] } | null = null;
+  try { old = JSON.parse(localStorage.getItem(key) ?? 'null'); } catch { old = null; }
+  const r: Record<string, number> = { ...(old?.r ?? {}) }, open = new Set(old?.o ?? []);
+  const was = new Set(old?.o ?? []), opened = new Set<string>();
+  let best: { u: string; coin: number } | null = null;
+  for (const it of m.items) {
+    if (it.k !== 'unit') continue;
+    const id = it.u.id, now = roundsDone(c, id), first = it.steps.find((x) => x.k !== 'chest');
+    const isOpen = !!first && first.state !== 'locked';
+    if (old && isOpen && !was.has(id)) opened.add(`${id}:*`);
+    const p = old?.r[id];
+    if (old && p != null && now > p) {
+      best = { u: id, coin: Math.min(COINS, Math.floor(p / ROUNDS)) };
+      for (let k = 1; k <= COINS; k++) if (k * ROUNDS > p && k * ROUNDS <= now) opened.add(`${id}:${k}`);
+    }
+    r[id] = now;
+    if (isOpen) open.add(id);
+  }
+  try { localStorage.setItem(key, JSON.stringify({ r, o: [...open] })); } catch { /* full: no moment */ }
+  return best || opened.size ? { u: best?.u ?? '', coin: best?.coin ?? -1, at: Date.now() % 1e8, opened, played: false } : null;
+}
+/** The light of the live moment: a flash on the step just passed, then a small light running on to today's step, where
+ *  the user's character cheers (`arrive`). Two small surfaces of the phone's own, moved by it; nothing when the steps
+ *  are not both on screen. */
+async function runLight(l: Record<string, [number, number, number, number]>, sy: number, arrive: () => void) {
+  const f = l.fresh, d = l.leadcoin;
+  if (!f) { if (d) arrive(); return; }
+  const top = l.__top ? l.__top[1] + l.__top[3] : 0;
+  const at = (r: [number, number, number, number]): [number, number] => [r[0] + r[2] / 2, r[1] + r[3] / 2 - sy];
+  const seen = (p: [number, number]) => p[1] > top + 20 && p[1] < innerHeight - 190;
+  const a = at(f), o = { dpr: dpr(), rtl: dir() === 'rtl', z: 30, bg: '#00000000' };
+  if (!seen(a)) return;
+  const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  const F = 120, D = 34, FL = 'cp-flash', LI = 'cp-light';
+  await wait(260); // the coin's own pop first
+  const flash = await ui().show({ sid: FL, x: a[0] - F / 2, y: a[1] - F / 2, w: F, h: F, op: 0, ...o,
+    body: colN({ w: F, h: F, r: F / 2, bg: '#40ffd54a', jc: 'c', al: 'c' }, colN({ w: 84, h: 84, r: 42, bg: '#80ffe27a', jc: 'c', al: 'c' }, colN({ w: 44, h: 44, r: 22, bg: '#ccfff6d8' }))) }).then(() => true).catch(() => false);
+  if (!flash) return;
+  void ui().move({ sid: FL, op: 1, ms: 110 }).catch(() => {});
+  setTimeout(() => { void ui().move({ sid: FL, op: 0, ms: 420 }).catch(() => {}); setTimeout(() => void ui().gone({ sid: FL }).catch(() => {}), 480); }, 170);
+  if (!d) { arrive(); return; }
+  const b = at(d);
+  if (!seen(b)) return;
+  await ui().show({ sid: LI, x: a[0] - D / 2, y: a[1] - D / 2, w: D, h: D, op: 0, ...o,
+    body: colN({ w: D, h: D, r: D / 2, bg: '#66ffc800', jc: 'c', al: 'c', sh: [0, 12, '#ccffc800'] }, colN({ w: 16, h: 16, r: 8, bg: '#ffffffff', sh: [0, 8, '#ffffe27a'] })) }).catch(() => {});
+  await ui().move({ sid: LI, op: 1, ms: 120 }).catch(() => {});
+  await wait(140);
+  const ms = Math.round(Math.min(900, Math.max(480, Math.hypot(b[0] - a[0], b[1] - a[1]) * 2.2)));
+  void ui().move({ sid: LI, x: b[0] - D / 2, y: b[1] - D / 2, ms }).catch(() => {});
+  await wait(ms);
+  arrive();
+  void ui().move({ sid: LI, op: 0, ms: 240 }).catch(() => {});
+  await wait(280);
+  void ui().gone({ sid: LI }).catch(() => {});
+}
+/** The unit's colour (its current coin), for words drawn in it. */
+const hueC = (hue: string, L: Look) => { const c = cssBox(`button:lp-node current hue-${hue}`, [...LW, 'lp-list', `lp-unit hue-${hue}`, 'lp-steps', 'lp-step', 'lp-nodewrap']).bg ?? L.accent; return L.dark ? mix(c, WHITE, 0.25) : c; };
+/** The streak beside START (Duolingo's): today's flame and the days, dim until today's flame is lit. */
+async function streakBits(z: number): Promise<N[]> {
+  const st = streak();
+  if (st.days <= 0) return [];
+  const tier = flameTier(st.days, st.litToday);
+  const k = await drawn(`cpfl:${tier}:${document.documentElement.dataset.theme ?? ''}`, () => flame(tier, 18, true), 18, 18);
+  return [row({ gap: 3, al: 'c', fit: true, op: st.litToday ? 1 : 0.5 }, img(k, 18), tx(String(st.days), z, '#ffff9600', { wt: 900 }))];
+}
+/** The trail of light from the step before (passed) into this one: small gold lights in the gap between the two coins,
+ *  along the path's swing (Duolingo's walked path). Laid by the steps' own sizes: a coin's centre 34 px down its box,
+ *  100 px from the one before (142 with today's START over it). */
+function trailN(from: Step, s: Step, lead: boolean): N[] {
+  const dx = from.x - s.x, dy = -(lead ? 142 : 100) + (from.k === 'chest' ? 8 : 0), len = Math.hypot(dx, dy);
+  const dots: N[] = [];
+  for (let d = 46; d <= len - 50; d += 13) {
+    const f = d / len, r = 3.5;
+    if (lead && 34 + dy * f > -48) continue; // clear of today's START bubble
+    dots.push(colN({ abs: [34 + dy * f - r, null, null, 49 + dx * f - r], w: 2 * r, h: 2 * r, r, bg: '#ffffc800', sh: [0, 6, '#99ffc800'] }));
+  }
+  return dots; // laid over the coin's own box, so right to left mirrors them with the path
+}
+/** The unit's marks round its name on its divider: a crown once its review is passed, a gold frame once played
+ *  Legendary, and a soft "practice" mark while items of it are due back (fading). */
+async function unitMarks(it: Extract<Item, { k: 'unit' }>, tp: Taps, L: Look, act: (a: Act) => void, z: number): Promise<N> {
+  const crownK = it.mastered ? await svgArt('cpcrown', G.crown, 18, 18, '#ffffc800') : '';
+  const name = row({ gap: 6, al: 'c', fit: true, ...(it.legend ? { p: [4, 10, 4, 10], r: 12, bd: [2, GOLD_HI] as [number, string], bg: alpha(GOLD_HI, 0.12) } : {}) },
+    crownK ? img(crownK, 18) : null,
+    tx(it.title, z, it.legend ? (L.dark ? GOLD_HI : '#ffb07800') : alpha(L.text, 0.55), { wt: 800, ta: 'c', ln: 1 }));
+  if (!it.due) return name;
+  const bolt = await svgArt(`cpdue:${hueC(it.hue, L)}`, G.bolt, 14, 14, hueC(it.hue, L));
+  return colN({ al: 'c', gap: 6, fit: true }, name,
+    row({ gap: 4, al: 'c', fit: true, p: [3, 10, 3, 10], r: 12, bg: alpha(hueC(it.hue, L), 0.12), anim: 'pulse', label: ct('c.practice'),
+      tap: tp.on(() => { haptic(); act({ t: 'go', u: it.u, n: 'practice' }); }) },
+    img(bolt, 14), tx(ct('c.practice'), 13, hueC(it.hue, L), { wt: 900 })));
+}
+/** A soft motif for a unit's card, chosen by the unit (geometric patterns and plain things, never figures). */
+const MOTIFS = ['g0', 'g1', 'g2', 'g3', 'lantern', 'lamp', 'ornament', 'star', 'arch', 'dome', 'palm', 'flower'];
+async function motifArt(id: string): Promise<string> {
+  let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const m = MOTIFS[h % MOTIFS.length];
+  return svgArt(`cpmotif:${m}`, motifEl(1, m).innerHTML, 104, 96, WHITE, '0 0 130 120');
 }
 
 /** A quarter-step ring round the current coin (the web's .cp-ring): a soft track and the rounds done, in the hue. */

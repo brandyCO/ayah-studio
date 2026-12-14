@@ -19,7 +19,9 @@ import { glance, hop, layer, nod, poseClass, sparkle } from './actor';
 import { sfx } from './sfx';
 import { ownsPiece, pieceYears } from '../data/wardrobe';
 import { bt, type BadgeKey } from '../i18n/badges';
-import { PERSONAS, persona, setPersona, type Persona } from '../data/persona';
+import { PERSONAS, isDevotedPersona, persona, setPersona, type Persona } from '../data/persona';
+import { isDevoted } from '../data/devoted';
+import { dvt, type DevotedKey } from '../i18n/devoted';
 import { gesture, type Gesture } from './rig';
 import { mountKind } from './animals';
 import { animalsReact } from './animalActor';
@@ -32,7 +34,11 @@ export const SEASON_NAME: Partial<Record<string, string>> = { ramadan: 'ramadan'
 export type Tab = 'body' | 'wardrobe' | 'persona' | 'skin' | 'eyes' | 'brows' | 'mouth' | 'cheeks' | 'age' | 'hair' | 'beard' | 'head' | 'wrap' | 'outfit' | 'pattern' | 'acc' | 'glasses' | 'hold' | 'pet' | 'pose' | 'bg';
 export const TABS: Tab[] = ['body', 'wardrobe', 'persona', 'skin', 'eyes', 'brows', 'mouth', 'cheeks', 'age', 'hair', 'beard', 'head', 'wrap', 'outfit', 'pattern', 'acc', 'glasses', 'hold', 'pet', 'pose', 'bg'];
 /** Each personality's own way of being happy, shown on its tile and played on the big character (rig.ts). */
-export const SIGN: Record<Persona, PoseName & Gesture> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
+export const SIGN: Record<Persona, PoseName & Gesture> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb',
+  gentle: 'grateful', brave: 'proud', wise: 'chin', joyful: 'clap', curious: 'peek', determined: 'determined', generous: 'offer', grateful: 'hug' };
+/** A personality's name and how it is happy (the Devoted ones' strings live with Devoted's). */
+export const personaName = (p: Persona) => (isDevotedPersona(p) ? dvt(`dv.persona.${p}` as DevotedKey) : rt(`fb.persona.${p}` as RankKey));
+export const personaHow = (p: Persona) => (isDevotedPersona(p) ? dvt(`dv.personaHow.${p}` as DevotedKey) : rt(`fb.personaHow.${p}` as RankKey));
 /** Face tabs (round 5): shown only with a face; their tiles zoom in on it. */
 export const FACE = new Set<Tab>(['eyes', 'brows', 'mouth', 'cheeks', 'age']);
 export const RARITY: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'cute'];
@@ -154,14 +160,19 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     const locked = (key(slot, v) === PRIZE && !champion) || (!!piece(slot, v) && !owned(slot, v));
     const art = h('span', { class: 'fb-art', 'aria-hidden': 'true' });
     art.innerHTML = WHOLE.has(slot as Tab) ? figureSvg(g, { still: true, ride: true, plain: true }) : `<svg viewBox="2 2 36 36">${bustMarkup(g, 18, FACE.has(slot as Tab))}</svg>`;
-    const how = pc ? howText(key(slot, v) === PRIZE ? 'week' : pc.how) : '';
+    const how = pc ? howText(key(slot, v) === PRIZE ? 'week' : pc.how, key(slot, v)) : '';
     const name = slot === 'bg' ? (v >= 8 ? label(slot, v) : rt('fb.tab.bg')) : slot === 'pose' ? poseLabel(f, v) : label(slot, v);
     return h('button', {
-      class: `fb-tile${on ? ' on' : ''}${locked ? ' locked' : ''}${pc ? ` r-${pc.r}` : ''}`, 'aria-pressed': String(on),
+      class: `fb-tile${on ? ' on' : ''}${locked ? ' locked' : ''}${pc ? ` r-${pc.r}` : ''}${pc?.how === 'devoted' ? ' fb-dv' : ''}`, 'aria-pressed': String(on),
       'aria-label': name + (pc ? ` · ${rt(`fb.r.${pc.r}` as RankKey)}` : '') + (price && !owned(slot, v) ? ` · ✦ ${price}` : locked ? ` · ${key(slot, v) === PRIZE ? rt('fb.prize') : how}` : ''),
-      onclick: () => { set(slot, v); if (locked && piece(slot, v)) toast(rt('fb.tryOn', { how })); },
+      onclick: () => {
+        set(slot, v);
+        if (locked && pc?.how === 'devoted' && !isDevoted()) window.setTimeout(() => { location.hash = '#/me/devoted'; }, 1600);
+        else if (locked && piece(slot, v)) toast(rt('fb.tryOn', { how }));
+      },
     }, art,
-    pc ? h('span', { class: 'fb-rar' }, rt(`fb.r.${pc.r}` as RankKey)) : '',
+    pc?.how === 'devoted' ? h('span', { class: 'fb-dv-tag' }, dvt('dv.tag')) : pc ? h('span', { class: 'fb-rar' }, rt(`fb.r.${pc.r}` as RankKey)) : '',
+    locked && pc?.how === 'devoted' && !isDevoted() ? h('span', { class: 'fb-dv-lock', 'aria-hidden': 'true' }, icon('lock', 12)) : '',
     h('span', { class: 'fb-name small' }, name),
     locked && piece(slot, v) ? h('span', { class: 'fb-how' }, how) : '',
     !locked && pc && years[key(slot, v)] && SEASON_NAME[pc.how] ? h('span', { class: 'fb-year' }, `${bt(`ic.${SEASON_NAME[pc.how]}` as BadgeKey)} ${years[key(slot, v)]}`) : '',
@@ -190,21 +201,28 @@ export function openBuilder(s: Pick<Status, 'figure' | 'wins'>, done: () => void
     } else if (tab === 'persona') {
       // Personality (owner approval 2026-12-01): free, kept on this account at once, acted on the big character.
       const mine = persona();
-      kids.push(h('p', { class: 'muted small fb-wd-sub' }, rt('fb.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.map((p) => {
+      const dv = isDevoted();
+      const tileOf = (p: Persona) => {
         const art = h('span', { class: 'fb-art', 'aria-hidden': 'true' });
         art.innerHTML = figureSvg(f, { still: true, pose: SIGN[p] });
+        const locked = isDevotedPersona(p) && !dv;
         return h('button', {
-          class: `fb-tile${p === mine ? ' on' : ''}`, 'aria-pressed': String(p === mine),
-          'aria-label': `${rt(`fb.persona.${p}` as RankKey)} · ${rt(`fb.personaHow.${p}` as RankKey)}`,
+          class: `fb-tile${p === mine ? ' on' : ''}${isDevotedPersona(p) ? ' fb-dv' : ''}${locked ? ' locked' : ''}`, 'aria-pressed': String(p === mine),
+          'aria-label': `${personaName(p)} · ${personaHow(p)}${isDevotedPersona(p) ? ` · ${dvt('dv.tag')}` : ''}`,
           onclick: () => {
-            setPersona(p);
+            // A locked Devoted personality is acted on the big character (tried, never kept), then the way to Devoted.
+            if (!locked) setPersona(p);
             haptic();
             if (gesture(stage, SIGN[p], { fig: f, persona: p, ride: rides(f), face: (xp, ms) => expr(xp as Xp, ms) }) > 0) animalsReact(stage, SIGN[p]);
             idleAt = performance.now() + 2000;
+            if (locked) { window.setTimeout(() => { location.hash = '#/me/devoted'; }, 1600); return; }
             paintPanel();
           },
-        }, art, h('span', { class: 'fb-name small' }, rt(`fb.persona.${p}` as RankKey)), h('span', { class: 'fb-how' }, rt(`fb.personaHow.${p}` as RankKey)));
-      })));
+        }, isDevotedPersona(p) ? h('span', { class: 'fb-dv-tag' }, `✦ ${dvt('dv.tag')}`) : null, art,
+          h('span', { class: 'fb-name small' }, personaName(p)), h('span', { class: 'fb-how' }, personaHow(p)), locked ? h('span', { class: 'fb-dv-lock', 'aria-hidden': 'true' }, '🔒') : null);
+      };
+      kids.push(h('p', { class: 'muted small fb-wd-sub' }, rt('fb.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.filter((p) => !isDevotedPersona(p)).map(tileOf)),
+        h('p', { class: 'muted small fb-wd-sub' }, dvt('dv.personaNote')), h('div', { class: 'fb-grid fb-pgrid' }, ...PERSONAS.filter(isDevotedPersona).map(tileOf)));
     } else if (tab === 'skin' || tab === 'bg') kids.push(swatches(tab));
     else {
       const c = COLOUR[tab];

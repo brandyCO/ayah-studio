@@ -77,8 +77,11 @@ public class SpeechPlugin extends Plugin {
     public void available(PluginCall call) {
         boolean onDevice = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext());
         List<Object> w = ways();
-        if (w.isEmpty() || Build.VERSION.SDK_INT < 33) { answer(call, !w.isEmpty(), onDevice, "unknown"); return; }
-        // Android 13+: ask each recogniser whether it can do Arabic before showing the button.
+        // Android 14+: ask each recogniser whether it can do Arabic before showing the button. Not on Android 13:
+        // there the queued check can run while the service binding is still null and the framework itself throws
+        // (NullPointerException in SpeechRecognizer.handleCheckRecognitionSupport, on the main thread, out of our
+        // reach: AYAH-STUDIO-18). A phone whose recogniser then fails is hidden for 3 days (followBroken).
+        if (w.isEmpty() || Build.VERSION.SDK_INT < 34) { answer(call, !w.isEmpty(), onDevice, "unknown"); return; }
         main.post(() -> ask(call, w, 0, false, onDevice));
     }
 
@@ -93,7 +96,7 @@ public class SpeechPlugin extends Plugin {
     /** Asks recogniser i whether it knows Arabic; `unsure` = one of them could not say. */
     private void ask(PluginCall call, List<Object> w, int i, boolean unsure, boolean onDevice) {
         if (i >= w.size()) { answer(call, unsure, onDevice, unsure ? "unknown" : "no"); return; }
-        if (Build.VERSION.SDK_INT < 33) { answer(call, true, onDevice, "unknown"); return; }
+        if (Build.VERSION.SDK_INT < 34) { answer(call, true, onDevice, "unknown"); return; }
         Object how = w.get(i);
         final SpeechRecognizer probe;
         try {
@@ -102,10 +105,12 @@ public class SpeechPlugin extends Plugin {
             else probe = SpeechRecognizer.createSpeechRecognizer(getContext());
         } catch (Exception e) { ask(call, w, i + 1, true, onDevice); return; }
         final boolean[] done = { false };
+        // A probe is destroyed only once its answer came. Android 13 crashes (NullPointerException in
+        // SpeechRecognizer.handleCheckRecognitionSupport) when destroy() lands between the service connecting and
+        // the queued check running, which a busy main thread makes likely. Too slow: move on and leave it be.
         final Runnable timeout = () -> {
             if (done[0]) return;
             done[0] = true;
-            try { probe.destroy(); } catch (Exception ignored) { }
             ask(call, w, i + 1, true, onDevice);
         };
         main.postDelayed(timeout, 1500);
@@ -115,10 +120,10 @@ public class SpeechPlugin extends Plugin {
             probe.checkRecognitionSupport(it, getContext().getMainExecutor(), new android.speech.RecognitionSupportCallback() {
                 @Override public void onSupportResult(android.speech.RecognitionSupport s) {
                     main.post(() -> {
+                        try { probe.destroy(); } catch (Exception ignored) { }
                         if (done[0]) return;
                         done[0] = true;
                         main.removeCallbacks(timeout);
-                        try { probe.destroy(); } catch (Exception ignored) { }
                         List<String> all = new ArrayList<>();
                         all.addAll(s.getInstalledOnDeviceLanguages());
                         all.addAll(s.getOnlineLanguages());
@@ -133,10 +138,10 @@ public class SpeechPlugin extends Plugin {
                 }
                 @Override public void onError(int error) {
                     main.post(() -> {
+                        try { probe.destroy(); } catch (Exception ignored) { }
                         if (done[0]) return;
                         done[0] = true;
                         main.removeCallbacks(timeout);
-                        try { probe.destroy(); } catch (Exception ignored) { }
                         ask(call, w, i + 1, true, onDevice);
                     });
                 }

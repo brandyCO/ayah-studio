@@ -12,6 +12,10 @@ import { t as tt, timeLeft } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { rt, type RankKey } from '../../i18n/ranks';
 import { colN, row, safe, sendArt, hasArt, loadKept, type N } from '../nativeUi';
+import { devotedArt, devotedTag, DV_EDGE, DV_GOLD, DV_VIOLET, type DevotedArt } from './devotedTag';
+let dvShopArt: DevotedArt | null = null;
+import { isDevoted } from '../../data/devoted';
+import { dvt } from '../../i18n/devoted';
 import { nativeSheet } from '../kit';
 import { pageOver, surface, ui, drawn, drawnLater, avImg, iconArt, img, tx, svgArt, chip, alpha, mix, type Taps, type Look, lightStarK } from './base';
 import { wallet } from '../../data/garden';
@@ -195,13 +199,16 @@ export function openShopNative(c: ShopCtx) {
       row({ gap: 3, fit: true }, img(lockK, 12), tx(when || (pr ? sht(w.count ? 'sh.of' : 'sh.days', { n: pr[0], m: pr[1] }) : w.how ?? sht('sh.locked')), 11, L.muted, { wt: 800, ln: 2, ta: 'c' })));
   };
   /** `.sh-tile`: the rarity's pale shelf on top (dark: its colour in the card), ribbon in the corner, name, price or how it is won. */
+  /** A Devoted monthly look carries the Devoted tag where a piece shows its rarity (owner 2026-12-13). */
+  const dvPiece = (w: Ware) => w.id.startsWith('fg:') && WARDROBE[w.id.slice(3)]?.how === 'devoted' && dvShopArt;
   const tile = (tp: Taps, L: Look, w: Ware, starK: string, lockK: string, wide = false): N => {
     const [rc, r2l] = RAR[w.rar];
     const r2 = L.dark ? mix(rc, L.card, 0.22) : r2l;
     const st = w.state();
     const short = st === 'buy' && (w.price ?? 0) > wallet();
     const line = st === 'own' ? alpha('#ff2f9e44', 0.55) : alpha(rc, 0.45);
-    const rib = row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc }, tx(sht(`sh.r.${w.rar}` as ShopKey).toUpperCase(), 10, '#ffffffff', { wt: 900, ls: 0.5 }));
+    const dvW = dvPiece(w);
+    const rib = dvW ? devotedTag(dvW, true) : row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc }, tx(sht(`sh.r.${w.rar}` as ShopKey).toUpperCase(), 10, '#ffffffff', { wt: 900, ls: 0.5 }));
     const art = artN(w, isLook(w.id) ? 96 : 84);
     const foot = colN({ op: short ? 0.65 : 1, al: 'c' }, footOf(L, w, starK, lockK));
     const base = { r: 18, bd: [2, line] as [number, string], edge: [5, line] as [number, string], tap: tp.on(() => openWare(w)), label: w.name, k: w.id };
@@ -332,6 +339,14 @@ export function openShopNative(c: ShopCtx) {
         tap: tp.on(() => { if (tab === k) return; haptic(6); tab = k; rowsMax = ROWS0; scr.paint(); }), label: sht(`sh.c.${k}` as ShopKey) },
         tx(sht(`sh.c.${k}` as ShopKey), 14, on ? '#ff6a4600' : L.text, { wt: 800 }));
     }));
+    // Devoted's row (owner yes 2026-12-13): after the stall, before Featured; to the Devoted page. Its monthly set, locked
+    // and tagged for everyone without Devoted, comes with the sets (data/devotedLooks.ts).
+    const dvA = await devotedArt();
+    dvShopArt = dvA;
+    const dvRow = row({ k: 'sh-dv', p: [14, 16, 14, 16], r: 20, gap: 12, al: 'c', bg: DV_VIOLET, edge: [5, DV_EDGE], tap: tp.on(() => { haptic(6); location.hash = '#/me/devoted'; }), label: dvt('dv.title') },
+      colN({ grow: 1, gap: 4 }, row({ gap: 8, al: 'c' }, devotedTag(dvA), isDevoted() ? tx('✓', 14, DV_GOLD, { wt: 900 }) : null),
+        tx(dvt('dv.pLook'), 15, '#ffffffff', { wt: 900, lh: 20 })),
+      tx('›', 26, '#ccffffff', { wt: 900 }));
     const lines = [
       lamp ? tx(`${rt(`rk.lamp${lamp}` as RankKey)} · ${nextLamp === null ? sht('sh.lampTop') : sht('sh.lampNext', { n: num(nextLamp) })}`, 13, L.muted, { ta: 'c', wt: 800 }) : null,
       o.giftTo ? row({ gap: 6, p: [6, 10, 6, 10], r: 12, bg: L.card, bd: [1.5, L.line] }, img(giftK, 18), tx(sht('sh.giftMode', { name: o.giftTo.name }), 13, L.text, { wt: 900 })) : null,
@@ -346,7 +361,7 @@ export function openShopNative(c: ShopCtx) {
     more = false;
     est = 248 + 62 + (tab === 'featured' ? 1100 : 0);
     const kids: N[] = [
-      ...(tab === 'featured' ? [colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))] : []),
+      ...(tab === 'featured' ? [dvRow, colN({ gap: 12 }, ...featured(tp, starK, { trophy: trophyK, lamp: lampS, lamp30, moon: moonK }))] : []),
       ...secs.slice(from).flatMap((sec) => {
         const l = by(sec), cols = sec === 'power' ? 1 : 3;
         if (!l.length) return [];
@@ -437,7 +452,7 @@ export function openShopNative(c: ShopCtx) {
           tx(wear ? nwt('nw.tryWith') : nwt('nw.tryWithout'), 13, L.text, { wt: 900 })))) : null;
       return colN({ gap: 12 },
         colN({ al: 'c', jc: 'c', r: 22, p: [12, 0, 12, 0], g: { a: 180, s: [[0, L.dark ? alpha(rc, 0.3) : r2], [1, L.card]] }, bg: L.dark ? alpha(rc, 0.2) : r2 },
-          row({ p: [3, 10, 3, 10], r: 99, fit: true, bg: rc }, tx(sht(`sh.r.${w.rar}` as ShopKey).toUpperCase(), 11, '#ffffffff', { wt: 900 })),
+          dvPiece(w) ? devotedTag(dvPiece(w) as DevotedArt) : row({ p: [3, 10, 3, 10], r: 99, fit: true, bg: rc }, tx(sht(`sh.r.${w.rar}` as ShopKey).toUpperCase(), 11, '#ffffffff', { wt: 900 })),
           (fig ? img(bigK, 200, 262) : img(bigK, wide ? 320 : 150, wide ? 200 : 150)) ?? colN({ w: 150, h: 150 })),
         tryOn,
         tx(w.name, 22, L.text, { wt: 900, ta: 'c' }),

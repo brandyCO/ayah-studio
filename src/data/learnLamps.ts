@@ -6,6 +6,7 @@
 // nobody is ever kept from the Quran itself. Kept in localStorage `learnLamps` (synced, newest wins).
 import { dayKey } from './readLog';
 import { shopAdd, wallet } from './garden';
+import { isDevoted } from './devoted';
 
 export const LAMPS = 5;
 export const LAMP_MINUTES = 30;
@@ -38,11 +39,13 @@ function write(s: S) {
 
 /** Lamps lit now, and when the next one comes back (null when all are lit). */
 export function lamps(now = Date.now()): { n: number; next: number | null } {
+  if (isDevoted()) return { n: LAMPS, next: null }; // Devoted: lanterns never run out (owner 10 Dec 2026)
   const s = read(now);
   return { n: s.n, next: s.n < LAMPS ? s.t + STEP : null };
 }
 /** A wrong answer: one lamp dims. Returns the lamps still lit. */
 export function dimLamp(): number {
+  if (isDevoted()) return LAMPS;
   const now = Date.now();
   const s = read(now);
   if (s.n <= 0) return 0;

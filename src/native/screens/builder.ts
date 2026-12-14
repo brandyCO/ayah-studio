@@ -11,11 +11,15 @@ import '../../i18n/late'; // the English strings outside the first page
 import { bt, type BadgeKey } from '../../i18n/badges';
 import { shopAdd, wallet } from '../../data/garden';
 import { setFigure, type Status } from '../../together/ranks';
-import { DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, bustMarkup, encode, faced, figureSvg, type Xp, hairHidden, normalize, options, parse, random, type Fig, type Slot } from '../../ui/figure';
-import { COLOUR, FACE, RARITY, SEASON_NAME, SIGN, TABS, WHOLE, key, label, owned, piece, poseLabel, shopId, type Tab } from '../../ui/figureBuilder';
+import { DEFAULT, PRICE, PRIZE, SWATCH, WARDROBE, DEVOTED_SETS, bustMarkup, encode, faced, figureSvg, type Xp, hairHidden, normalize, options, parse, random, type Fig, type Slot } from '../../ui/figure';
+import { COLOUR, FACE, RARITY, SEASON_NAME, SIGN, TABS, WHOLE, key, label, owned, personaHow, personaName, piece, poseLabel, shopId, type Tab } from '../../ui/figureBuilder';
+import { hijriDate } from '../../data/hijri';
+import { askDevoted, devotedArt, devotedLock, devotedTag, DV_EDGE, DV_VIOLET } from './devotedTag';
+import { isDevoted } from '../../data/devoted';
+import { dvt } from '../../i18n/devoted';
 import { howText } from '../../ui/howText';
 import { ownsPiece, pieceYears } from '../../data/wardrobe';
-import { PERSONAS, persona, restFace, setPersona } from '../../data/persona';
+import { PERSONAS, isDevotedPersona, persona, restFace, setPersona, type Persona } from '../../data/persona';
 import { haptic, toast } from '../../ui/dom';
 
 const RAR: Record<string, string> = { cute: '#ffff7eb6', rare: '#ff3d8bfd', epic: '#ff8b5cf6', legendary: '#ffe6a100', mythic: '#ffe0458f' };
@@ -34,6 +38,8 @@ const argb = (c: string) => (c.startsWith('#') && c.length === 7 ? `#ff${c.slice
 export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () => void, first: Tab = 'body') {
   let f: Fig = parse(s.figure) ?? { ...DEFAULT };
   let tab: Tab = first;
+  /** A locked Devoted personality being tried on the big character (never kept). */
+  let tryP: Persona | null = null;
   const champion = (s.wins ?? 0) > 0;
   const years = pieceYears();
   void ownsPiece;
@@ -133,6 +139,7 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
   const close = () => { if (history.state?.builder) history.back(); else shut(); };
 
   let lockK = '';
+  let dvArt: Awaited<ReturnType<typeof devotedArt>> | null = null;
   const tile = (tp: Taps, L: Look, slot: Slot, v: number): N => {
     const g = normalize({ ...f, [slot]: v });
     const on = f[slot] === v;
@@ -143,22 +150,25 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     const code = encode(g);
     const k = pic(`fb:${whole ? 'w' : 'b'}:${FACE.has(slot as Tab) ? 'f' : ''}:${code}`, () => (whole ? figureSvg(g, { still: true, ride: true, plain: true })
       : `<svg viewBox="2 2 36 36" xmlns="http://www.w3.org/2000/svg">${bustMarkup(g, 18, FACE.has(slot as Tab))}</svg>`), 72, 76);
-    const how = pc ? howText(key(slot, v) === PRIZE ? 'week' : pc.how) : '';
+    const how = pc ? howText(key(slot, v) === PRIZE ? 'week' : pc.how, key(slot, v)) : '';
     const name = slot === 'bg' ? (v >= 8 ? label(slot, v) : rt('fb.tab.bg')) : slot === 'pose' ? poseLabel(f, v) : label(slot, v);
     const rc = pc ? RAR[pc.r] ?? L.line : L.line;
+    // A Devoted monthly look: the Devoted tag instead of the rarity, a violet card, and a tap on a locked one tries it on
+    // and then asks (owner 2026-12-13: shown in full colour, locked, tagged Devoted).
+    const dv = pc?.how === 'devoted' && dvArt;
     const yr = !locked && pc && years[key(slot, v)] && SEASON_NAME[pc.how] ? `${bt(`ic.${SEASON_NAME[pc.how]}` as BadgeKey)} ${years[key(slot, v)]}` : '';
     // `.fb-tile`: a dark card with its edge, rarity-tinted when it is a piece; the one worn ringed in gold.
-    const top0 = pc ? mix(rc, CARD2, 0.22) : CARD2;
+    const top0 = dv ? mix(DV_VIOLET, CARD2, 0.3) : pc ? mix(rc, CARD2, 0.22) : CARD2;
     return colN({ grow: 1, al: 'c', gap: 4, p: [8, 6, 8, 6], r: 18, bg: CARD, g: { a: 180, s: [[0, top0], [1, CARD]] }, edge: [4, pc ? mix(RAR2[pc.r] ?? EDGE, EDGE, 0.55) : EDGE],
       bd: on ? [3, GOLD] : pc ? [2, alpha8(rc, 0.45)] : undefined, op: 1,
-      tap: tp.on(() => set(slot, v)), label: name }, // how to earn a locked piece is on its card
+      tap: tp.on(() => { set(slot, v); if (dv && locked && !isDevoted()) window.setTimeout(() => askDevoted(name, { k, w: 72, h: 76 }), 1100); }), label: name }, // how to earn a locked piece is on its card
       // The rarity on its own line above the picture; what it costs or needs under the name, inside the card (Marwan
       // 2026-12-07: prices stuck out past the card's edge): ✦ price to buy, a lock and how to earn it, ✓ Yours once owned.
       row({ h: 18, jc: 'c', al: 'c', gap: 4 },
-        pc ? row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc, edge: [2, RAR2[pc.r] ?? EDGE] }, tx(rt(`fb.r.${pc.r}` as RankKey), 10, '#ff1d1230', { wt: 900, ln: 1 })) : null,
+        dv ? devotedTag(dv, true) : pc ? row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: rc, edge: [2, RAR2[pc.r] ?? EDGE] }, tx(rt(`fb.r.${pc.r}` as RankKey), 10, '#ff1d1230', { wt: 900, ln: 1 })) : null,
         key(slot, v) === PRIZE ? row({ p: [1, 6, 1, 6], r: 99, fit: true, bg: '#fff2c14e' }, tx('🏆', 11, '#ff2a1c00', { wt: 900, ln: 1 })) : null),
-      colN({ w: 72, h: 76, op: locked ? (pc ? 0.88 : 0.55) : 1 }, img(k, 72, 76),
-        locked ? colN({ abs: [null, -2, 0, null], w: 26, h: 26, r: 13, bg: '#ff1d2433', bd: [2, alpha8(pc ? rc : MUTED, 0.9)], al: 'c', jc: 'c' }, img(lockK, 14)) : null),
+      colN({ w: 72, h: 76, op: locked && !dv ? (pc ? 0.88 : 0.55) : 1 }, img(k, 72, 76),
+        locked && dv && !isDevoted() ? devotedLock(dv) : locked ? colN({ abs: [null, -2, 0, null], w: 26, h: 26, r: 13, bg: '#ff1d2433', bd: [2, alpha8(pc ? rc : MUTED, 0.9)], al: 'c', jc: 'c' }, img(lockK, 14)) : null),
       colN({ h: 32, pw: 1, jc: 'c' }, tx(name, 13, on ? FG : MUTED, { wt: 800, ta: 'c', ln: 2, lh: 15.6 })),
       price && !owned(slot, v) && !locked
         ? row({ p: [3, 10, 3, 10], r: 99, fit: true, bg: '#33ffc83d', bd: [1.5, '#99ffc83d'] }, tx(`✦ ${price}`, 12.5, GOLD, { wt: 900, ln: 1 }))
@@ -229,7 +239,9 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
     const can = !(prizeOn() && !champion) && !un;
     const stH = Math.min(Math.round(innerHeight * 0.36), 300);
     const pw = Math.min(innerWidth - 40, Math.round((stH - 10) * 0.77 * (f.pose === 1 ? 1.35 : 1)));
-    const pose = tab === 'persona' ? SIGN[persona()] : undefined;
+    const pose = tab === 'persona' ? SIGN[tryP ?? persona()] : undefined;
+    const dvA = await devotedArt();
+    dvArt = dvA;
     const own = preview(f, pose, pw, stH - 10);
     // Not drawn yet: the tile's own picture of this look (whole-figure tabs), else the look before, until it comes.
     const stand = own || pics.get(`fb:w::${code}`) || lastPrev;
@@ -272,26 +284,41 @@ export function openBuilderNative(s: Pick<Status, 'figure' | 'wins'>, done: () =
       const all = Object.entries(WARDROBE).map(([k, p]) => { const [sl, v] = k.split(':'); return { slot: sl as Slot, v: Number(v), p }; })
         .filter((x) => options(x.slot, f).includes(x.v))
         .sort((a, b) => RARITY.indexOf(a.p.r) - RARITY.indexOf(b.p.r) || Number(owned(b.slot, b.v)) - Number(owned(a.slot, a.v)));
-      kids.push(tx(rt('fb.wardrobeSub'), 14, MUTED, { wt: 400 }), grid(all.map((x) => tile(tp, L, x.slot, x.v))));
+      // This month's Devoted look first, under its own heading with the tag (owner 2026-12-13).
+      const month = DEVOTED_SETS[hijriDate(new Date())?.month ?? 0] ?? [];
+      const now = all.filter((x) => month.includes(`${x.slot}:${x.v}`));
+      if (now.length && dvArt) kids.push(row({ gap: 8, al: 'c' }, devotedTag(dvArt), tx(dvt('dv.monthNow'), 15, FG, { wt: 900 })), grid(now.map((x) => tile(tp, L, x.slot, x.v))));
+      kids.push(tx(rt('fb.wardrobeSub'), 14, MUTED, { wt: 400 }), grid(all.filter((x) => !now.includes(x)).map((x) => tile(tp, L, x.slot, x.v))));
     } else if (tab === 'persona') {
-      const mine = persona();
-      kids.push(tx(rt('fb.personaNote'), 14, MUTED, { wt: 400 }), grid(PERSONAS.map((p) => {
+      const mine = persona(), dv = isDevoted();
+      const ptile = (p: Persona) => {
         const k = pic(`fb:p:${p}:${code}`, () => figureSvg(f, { still: true, pose: SIGN[p] }), 72, 76);
-        return colN({ grow: 1, al: 'c', gap: 4, p: [8, 6, 8, 6], r: 18, bg: CARD, g: { a: 180, s: [[0, CARD2], [1, CARD]] }, edge: [4, EDGE], bd: p === mine ? [3, GOLD] : undefined,
+        const isDv = isDevotedPersona(p), locked = isDv && !dv;
+        return colN({ grow: 1, al: 'c', gap: 4, p: [8, 6, 8, 6], r: 18, bg: CARD, g: { a: 180, s: [[0, isDv ? mix(DV_VIOLET, CARD2, 0.25) : CARD2], [1, CARD]] }, edge: [4, isDv ? mix(DV_EDGE, EDGE, 0.5) : EDGE],
+          bd: p === mine ? [3, GOLD] : isDv ? [2, alpha8(DV_VIOLET, 0.55)] : undefined,
           tap: tp.on(() => {
+            if (locked) {
+              // Tried on the big character (its move, its face), then the way to Devoted; nothing is kept.
+              tryP = p; haptic(8); scr.paint();
+              window.setTimeout(() => askDevoted(personaName(p), k ? { k, w: 96, h: 101 } : undefined, () => { tryP = null; if (open) scr.paint(); }), 1100);
+              return;
+            }
             if (p === persona()) return;
             // Set at once, everywhere the character acts; said with a chime, a tick and the preview acting it out.
-            setPersona(p); try { sessionStorage.setItem('personaShow', p); } catch { /* ignore */ }
+            setPersona(p); tryP = null; try { sessionStorage.setItem('personaShow', p); } catch { /* ignore */ }
             // No note pop-up (Marwan 2026-12-07: it dimmed the builder and held its scrolling until a tap): the gold
             // tick, the chime and the preview acting it out say it.
             haptic(12); void import('../../ui/sfx').then((m) => m.sfx.shimmer());
             scr.paint();
-          }), label: rt(`fb.persona.${p}` as RankKey) },
+          }), label: `${personaName(p)}${isDv ? ` · ${dvt('dv.tag')}` : ''}` },
           p === mine ? row({ abs: [6, 6, null, null], w: 24, h: 24, r: 12, bg: GOLD, edge: [2, GOLDE], al: 'c', jc: 'c' }, tx('✓', 14, '#ff2a1c00', { wt: 900, ln: 1 })) : null,
-          img(k, 72, 76) ?? colN({ w: 72, h: 76 }),
-          tx(rt(`fb.persona.${p}` as RankKey), 13, p === mine ? FG : MUTED, { wt: 800, ta: 'c' }),
-          tx(rt(`fb.personaHow.${p}` as RankKey), 12, MUTED, { wt: 700, ta: 'c', ln: 3 }));
-      }), 2));
+          isDv ? row({ h: 18, jc: 'c', al: 'c' }, devotedTag(dvA, true)) : null,
+          colN({ w: 72, h: 76 }, img(k, 72, 76), locked ? devotedLock(dvA) : null),
+          tx(personaName(p), 13, p === mine ? FG : MUTED, { wt: 800, ta: 'c' }),
+          tx(personaHow(p), 12, MUTED, { wt: 700, ta: 'c', ln: 3 }));
+      };
+      kids.push(tx(rt('fb.personaNote'), 14, MUTED, { wt: 400 }), grid(PERSONAS.filter((p) => !isDevotedPersona(p)).map(ptile), 2),
+        tx(dvt('dv.personaNote'), 14, MUTED, { wt: 400 }), grid(PERSONAS.filter(isDevotedPersona).map(ptile), 2));
     } else if (tab === 'skin' || tab === 'bg') kids.push(swatches(tp, L, tab));
     else {
       const col = COLOUR[tab];

@@ -3,9 +3,12 @@
 import { rt, type RankKey } from '../i18n/ranks';
 import { badgeGoal } from '../i18n/badges';
 import { BADGES } from '../data/badges';
-import type { How } from './figure';
+import { devotedMonth, type How } from './figure';
+import { dvt } from '../i18n/devoted';
 
-export function howText(how: How | string): string {
+export function howText(how: How | string, piece?: string): string {
+  if (how === 'devoted') { const m = piece ? devotedMonth(piece) : 0; return m ? dvt('dv.lookHow', { month: dvt(`dv.month.${m}` as never) }) : dvt('dv.lockHead'); }
   if (how.startsWith('b:')) { const d = BADGES.find((b) => b.id === how.slice(2)); return d ? badgeGoal(d) : ''; }
+  if (how === 'devoted') return '';
   return rt(`fb.how.${how}` as RankKey);
 }

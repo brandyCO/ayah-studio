@@ -14,6 +14,11 @@ const surf = new Map<string, { wrap: HTMLElement; o: any }>();
 const cx = document.createElement('canvas').getContext('2d')!;
 const m = canvasMeasure(cx);
 function render(sid: string, o: any) {
+  // Benches: when the app's tree reached the kit (the phone's side starts here), and how long this stand-in drew.
+  const r0 = performance.now(); if (!(globalThis as any).__nuiRenderAt) (globalThis as any).__nuiRenderAt = r0;
+  try { return render0(sid, o); } finally { (globalThis as any).__nuiMs = ((globalThis as any).__nuiMs ?? 0) + performance.now() - r0; }
+}
+function render0(sid: string, o: any) {
   const rtl = o.rtl ?? surf.get(sid)?.o.rtl ?? document.documentElement.dir === 'rtl';
   let s = surf.get(sid);
   if (!s) {
@@ -32,7 +37,7 @@ function render(sid: string, o: any) {
   const tb = o.top ? lay(o.top, W, m, rtl) : null;
   const bb = lay(o.body, W, m, rtl);
   const laid: Record<string, number[]> = {};
-  const find = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.id) laid[n.id] = [x, y + (tb?.h ?? 0), b.w, b.h]; (n.kids ?? []).forEach((k, i) => find(k, b.kids![i], x, y)); };
+  const find = (n: N, b: Box, x: number, y: number) => { x += b.x + (rtl ? -(n.dx ?? 0) : (n.dx ?? 0)); y += b.y; if (n.id) laid[n.id] = [x, y + (tb?.h ?? 0), b.w, b.h]; (n.kids ?? []).forEach((k, i) => find(k, b.kids![i], x, y)); };
   find(o.body, bb, 0, 0);
   if (o.top && tb) { const ft = (n: N, b: Box, x: number, y: number) => { x += b.x; y += b.y; if (n.id) laid[n.id] = [x, y, b.w, b.h]; (n.kids ?? []).forEach((k, i) => ft(k, b.kids![i], x, y)); }; ft(o.top, tb, 0, 0); }
   const d = 2;
@@ -42,16 +47,31 @@ function render(sid: string, o: any) {
   if (o.grad) { s.wrap.style.backgroundSize = `100% ${Math.max(bb.h + (tb?.h ?? 0), o.grad.y1)}px`; s.wrap.style.backgroundRepeat = 'no-repeat'; s.wrap.style.backgroundAttachment = 'local'; }
   const y = o.at != null ? o.at : s.wrap.scrollTop;
   delete o.at;
+  // A next step: the old body's canvases leave while the new ones come in, as the phone does (depth: the old falls back).
+  const slid = o.slide ? [...s.wrap.querySelectorAll<HTMLCanvasElement>('canvas[data-b]')] : [];
+  const slide = o.slide ? o.slide * (rtl ? -1 : 1) : 0, depth = !!o.depth;
+  delete o.slide; delete o.depth;
+  if (slid.length) {
+    var ov = document.createElement('div');
+    ov.style.cssText = `position:absolute;left:0;top:${slid[0].offsetTop}px;width:${W}px;z-index:0;pointer-events:none`;
+    slid.forEach((c) => ov.append(c));
+    ov.animate(depth ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: 0.6 }, { transform: `translateX(${-W * 0.28 * slide}px) scale(.94)`, opacity: 0 }]
+      : [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-W * slide}px)`, opacity: 0 }],
+    { duration: depth ? 300 : 320, easing: depth ? 'ease' : 'cubic-bezier(.2,.9,.25,1.06)', fill: 'forwards' }).finished.then(() => ov.remove());
+  }
   s.wrap.replaceChildren();
   if (tb) { const t = cv(tb, o.top); t.style.position = 'sticky'; t.style.top = '0'; t.style.zIndex = '2'; t.onclick = (e) => tap(sid, o.top, tb, e.offsetX, e.offsetY); s.wrap.append(t); }
   // a tall body (a long surah) in slices: one canvas can't be that tall
   const SL = 8000;
   for (let y0 = 0; y0 < Math.max(1, bb.h); y0 += SL) {
     const hh = Math.min(SL, bb.h - y0), c = document.createElement('canvas');
-    c.width = W * d; c.height = Math.max(1, Math.ceil(hh * d)); c.style.cssText = `width:${W}px;height:${hh}px;display:block`;
+    c.width = W * d; c.height = Math.max(1, Math.ceil(hh * d)); c.style.cssText = `width:${W}px;height:${hh}px;display:block;position:relative;z-index:1`;
     const g = c.getContext('2d')!; g.scale(d, d); g.translate(0, -y0); mockDraw(g, o.body, bb, 0, 0, imgs as any, rtl);
+    c.dataset.b = '1';
+    if (slide) c.animate([{ transform: `translateX(${W * slide}px)` }, { transform: 'none' }], { duration: depth ? 380 : 320, easing: 'cubic-bezier(.2,.9,.25,1.06)' });
     c.onclick = (e) => tap(sid, o.body, bb, e.offsetX, e.offsetY + y0); s.wrap.append(c);
   }
+  if (slid.length) { s.wrap.style.position = 'fixed'; s.wrap.append(ov!); }
   s.wrap.scrollTop = y;
   // The dock: pinned to the bottom of the surface, like the phone's.
   if (o.dock) {
@@ -64,6 +84,9 @@ function render(sid: string, o: any) {
   (globalThis as any).__nuiLog?.push({ sid, h: bb.h, laid, at: performance.now(), nodes: count(o.body) });
   return { laid, h: bb.h };
 }
+// A picture that lands after its screen was drawn: the screens drawn again (the phone draws it the moment it arrives).
+let artT = 0;
+function artLanded() { clearTimeout(artT); artT = window.setTimeout(() => { for (const [sid] of surf) render(sid, {}); }, 60); }
 const cssC = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
 function tap(sid: string, n: N, b: Box, px: number, py: number) {
   let hit: string | undefined;
@@ -74,6 +97,7 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
 /** Benches: taps the first node of any surface whose label starts with `label` (a modal dialog on the page makes the
  *  stand-in's canvases inert, unlike the phone's own surfaces). */
 (globalThis as any).__nuiTap = (label: string) => {
+  (globalThis as any).__nuiTapAt = performance.now();
   for (const [sid, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) {
     let hit: string | undefined;
     const walk = (k: N) => { if (hit) return; if (k.tap && k.label && k.label.startsWith(label)) hit = k.tap; (k.kids ?? []).forEach(walk); };
@@ -105,7 +129,7 @@ const tls: any[] = [];
   return false;
 };
 (globalThis as any).__nui = {
-  font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); },
+  font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); artLanded(); },
   drop: async (o: any) => { for (const k of o.keys ?? []) imgs.delete(k); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
   move: async (o: any) => { const x = surf.get(o.sid); if (!x) return; if (o.x != null) { x.o.x = o.x; x.wrap.style.left = `${o.x}px`; } if (o.y != null) { x.o.y = o.y; x.wrap.style.top = `${o.y}px`; } if (o.op != null) x.wrap.style.opacity = String(o.op); }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },

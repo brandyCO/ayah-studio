@@ -253,6 +253,8 @@ export interface Built {
   fields?: (FieldSpec & { id: string; pad?: number })[];
   top?: N; body: N; dock?: N; bg?: string; sky?: [number, string][]; /** where the body starts scrolled on a first show (CSS px) */ at?: number; /** room under the dock (CSS px) */ dockB?: number;
   /** The body slides in from the end (1) / start (-1) side while the old one leaves (a next step). */ slide?: 1 | -1;
+  /** With `slide`: the old body falls back (a third of the way, smaller, fading) under the new one, like a stack of
+   *  full-screen steps (Devoted's joining steps). */ depth?: boolean;
   /** A character already standing glides to its new place and size over this many ms (it does not jump). */ glide?: number;
   /** How it comes in on its first show (default by its sid, `ENTER`). */ enter?: Enter }
 type Enter = 'push' | 'up' | 'fade' | 'none';
@@ -511,7 +513,7 @@ export function surface(sid: string, root: HTMLElement, build: (t: Taps, L: Look
       const side = dir() === 'rtl' ? -1 : 1;
       if (!shown && enter === 'push') s.x = side * innerWidth;
       if (!shown && (enter === 'fade' || enter === 'up')) s.op = 0; // never one opaque frame before the move (QA run 153)
-      const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
+      const res = shown ? await ui().update(b.slide ? { ...s, slide: b.slide, ...(b.depth ? { depth: true } : {}) } : s) : await ui().show({ ...s, dpr: dpr(), rtl: dir() === 'rtl' });
       if (!shown) opened(sid);
       if (!shown && entered === null) {
         entered = enter;

@@ -40,7 +40,14 @@ export const BG: Pair[] = [['#5b8cf0', '#2f5fc4'], ['#3fd0b4', '#13836f'], ['#a9
   // 10 night garden (a 30-day streak), 11 Eid lights (Eid al-Adha), 12 Night of Qadr (the last ten nights of Ramadan)
   ['#33459a', '#0d1433'], ['#ff9a6b', '#b23a6e'], ['#4b3a9e', '#0c0a2c'],
   // 13 Andalusian dusk (legendary), 14 celestial garden (mythic): bought with Light (item-art pass 2026-11-24)
-  ['#ffab76', '#7a2e6e'], ['#6a4fd8', '#0b0a2e']];
+  ['#ffab76', '#7a2e6e'], ['#6a4fd8', '#0b0a2e'],
+  // 15 a Lamu door by the sea (Rajab), 16 moon over mud-brick towers (Sha'ban), 17 old city rooftops under lanterns
+  // (Ramadan): the Devoted monthly looks (DEVOTED_SETS), claimed while Devoted is on, kept for good.
+  ['#5fd0cf', '#1b6c8c'], ['#f0a368', '#5a2c6e'], ['#43307e', '#140c32'],
+  // 18–26: Shawwal courtyard lights, Sana'a, mountain pass at dawn, still sea at first light, caravan route under stars,
+  // blossoming orchard, rice terraces, snow on blue tiles, the Atlas at dusk (Devoted, DEVOTED_SETS).
+  ['#ffb38a', '#8a3d5c'], ['#f4c27a', '#b0603a'], ['#ffcf9a', '#6b5aa6'], ['#ffd9b0', '#5f9fc4'], ['#2e3a7a', '#0c1030'],
+  ['#ffe1ea', '#e99ab4'], ['#c9f0a8', '#4fa35a'], ['#cfe8ff', '#3a6fb8'], ['#ff9f7a', '#5a2e6a']];
 export const SWATCH: Record<'skin' | 'hairC' | 'headC' | 'outC' | 'bg', Pair[]> = { skin: SKIN, hairC: HAIR, headC: HEADC, outC: CLOTH, bg: BG };
 
 const MAN = 0, WOMAN = 1, BOY = 2, GIRL = 3;
@@ -59,10 +66,10 @@ export function options(slot: Slot, f: Fig): number[] {
     case 'beard': return b === MAN ? [0, 1, 2, 3] : [];
     case 'head': return b === MAN ? [0, 1, 7, 2, 3, 6, 8, 9] : b === BOY ? [0, 1, 7, 2, 6, 8, 9] : b === WOMAN ? [4, 5, 10, 11] : [0, 4, 6, 10, 11];
     case 'headC': return n(HEADC.length);
-    case 'outfit': return [...(b === MAN ? [0, 1, 2, 12, 13, 14, 15, 19, 20, 6] : b === BOY ? [0, 1, 2, 12, 13, 14, 19, 20] : b === WOMAN ? [3, 4, 12, 13, 15, 16, 17, 18, 21, 22, 6] : [3, 2, 12, 13, 16, 17, 18, 22]), 7, 8, 9, 10, 11, 23, 24, 25, 26, 27];
+    case 'outfit': return [...(b === MAN ? [0, 1, 2, 12, 13, 14, 15, 19, 20, 6] : b === BOY ? [0, 1, 2, 12, 13, 14, 19, 20] : b === WOMAN ? [3, 4, 12, 13, 15, 16, 17, 18, 21, 22, 6] : [3, 2, 12, 13, 16, 17, 18, 22]), 7, 8, 9, 10, 11, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39];
     case 'outC': return n(CLOTH.length);
     case 'glasses': return [0, 1, 2, 3, 4, 5];
-    case 'hold': return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+    case 'hold': return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
     case 'pose': return [0, 1];
     case 'bg': return n(BG.length);
     // Round 5. The face slots keep their value while the face is off (the builder hides them then).
@@ -107,7 +114,7 @@ export const isPiece = (slot: string, v: number) => PIECES.includes(`${slot}:${v
  *  good once earned; seasons come back every year). */
 export type Rarity = 'cute' | 'rare' | 'epic' | 'legendary' | 'mythic';
 export type How = 'week' | 's7' | 's30' | 's100' | 's365' | 'jumuah' | 'ramadan' | 'ten' | 'qadr' | 'fitr' | 'hajj' | 'adha'
-  | 'lessons25' | 'nights30' | 'juz5' | 'juz30' | `b:${string}`;
+  | 'lessons25' | 'nights30' | 'juz5' | 'juz30' | 'devoted' | `b:${string}`;
 export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   'glasses:3': { r: 'cute', how: 'week' }, 'hold:7': { r: 'cute', how: 'week' }, 'hold:6': { r: 'rare', how: 'week' },
   'bg:8': { r: 'rare', how: 'week' }, 'bg:9': { r: 'epic', how: 'week' }, 'outfit:7': { r: 'epic', how: 'week' },
@@ -121,10 +128,25 @@ export const WARDROBE: Record<string, { r: Rarity; how: How }> = {
   // ten nights from the 21st.
   'outfit:25': { r: 'epic', how: 'ramadan' }, 'hold:20': { r: 'cute', how: 'ramadan' }, 'outfit:26': { r: 'epic', how: 'ten' },
   'outfit:27': { r: 'rare', how: 'jumuah' },
+  // Devoted monthly looks (DEVOTED_SETS): claimed in their Hijri month while Devoted is on, kept for good after.
+  'outfit:28': { r: 'legendary', how: 'devoted' }, 'hold:21': { r: 'epic', how: 'devoted' }, 'bg:15': { r: 'epic', how: 'devoted' },
+  'outfit:29': { r: 'legendary', how: 'devoted' }, 'hold:22': { r: 'epic', how: 'devoted' }, 'bg:16': { r: 'epic', how: 'devoted' },
+  'outfit:30': { r: 'legendary', how: 'devoted' }, 'hold:23': { r: 'epic', how: 'devoted' }, 'bg:17': { r: 'epic', how: 'devoted' },
+  ...Object.fromEntries([31, 32, 33, 34, 35, 36, 37, 38, 39].flatMap((o, i) => [[`outfit:${o}`, { r: 'legendary', how: 'devoted' }],
+    [`hold:${24 + i}`, { r: 'epic', how: 'devoted' }], [`bg:${18 + i}`, { r: 'epic', how: 'devoted' }]])),
   // Rare looks: companions and mounts (animals.ts), earned by long goals only, never sold.
   ...Object.fromEntries(ANIMAL_ORDER.map((n) => [`pet:${n}`, { r: ANIMALS[n].r, how: ANIMALS[n].how }])),
   'outfit:6': { r: 'legendary', how: 'week' },
 };
+/** The Devoted monthly sets by Hijri month (7 Rajab, 8 Sha'ban, 9 Ramadan; the other nine months come next). */
+export const DEVOTED_SETS: Record<number, string[]> = {
+  7: ['outfit:28', 'hold:21', 'bg:15'], 8: ['outfit:29', 'hold:22', 'bg:16'], 9: ['outfit:30', 'hold:23', 'bg:17'],
+  10: ['outfit:31', 'hold:24', 'bg:18'], 11: ['outfit:32', 'hold:25', 'bg:19'], 12: ['outfit:33', 'hold:26', 'bg:20'],
+  1: ['outfit:34', 'hold:27', 'bg:21'], 2: ['outfit:35', 'hold:28', 'bg:22'], 3: ['outfit:36', 'hold:29', 'bg:23'],
+  4: ['outfit:37', 'hold:30', 'bg:24'], 5: ['outfit:38', 'hold:31', 'bg:25'], 6: ['outfit:39', 'hold:32', 'bg:26'],
+};
+/** The Hijri month a Devoted piece belongs to, or 0. */
+export const devotedMonth = (id: string): number => Number(Object.keys(DEVOTED_SETS).find((m) => DEVOTED_SETS[+m].includes(id)) ?? 0);
 /** The week's piece (week 0 = 2026-11-09), as the server gives it. */
 export function weekPiece(week: string): string {
   const k = Math.round((Date.parse(`${week}T12:00Z`) - Date.parse('2026-11-09T12:00Z')) / 6048e5);
@@ -156,7 +178,11 @@ export const DEFAULT: Fig = normalize({ face: 0, skin: 2, body: MAN, hair: 1, ha
 /** 14 digits, or 22 when a round-5 slot is set (so a character made before stays the same code). */
 export function encode(f: Fig): string {
   const pet = f.pet ?? 0;
-  const all = DIGITS.map((s) => (s === 'pose' ? (f.pose ?? 0) % 2 + 2 * (pet % 18) : s === 'age' ? (f.age ?? 0) % 2 + 2 * Math.floor(pet / 18) : f[s] ?? 0).toString(36)).join('');
+  // Outfits from 36 on (Devoted monthly looks) ride in the face's digit too: face + 3 × ⌊outfit / 36⌋ (the face uses
+  // only 0–2), the outfit's digit keeps outfit mod 36. An older app reads such a code as a plain outfit.
+  const out = f.outfit ?? 0, hi = Math.floor(out / 36);
+  const all = DIGITS.map((s) => (s === 'pose' ? (f.pose ?? 0) % 2 + 2 * (pet % 18) : s === 'age' ? (f.age ?? 0) % 2 + 2 * Math.floor(pet / 18)
+    : s === 'face' ? (f.face ?? 0) % 3 + 3 * hi : s === 'outfit' ? out % 36 : f[s] ?? 0).toString(36)).join('');
   return /^0+$/.test(all.slice(EXTRA)) ? all.slice(0, EXTRA) : all;
 }
 /** Who a character is, apart from how it stands, what it holds, its companion and its background. */
@@ -181,6 +207,8 @@ export function parse(code: string | null | undefined): Fig | null {
   const f = {} as Fig;
   DIGITS.forEach((s, i) => { f[s] = i < code.length ? parseInt(code[i], 36) : 0; });
   f.pet = (f.pose >> 1) + 18 * (f.age >> 1);
+  f.outfit += 36 * Math.floor(f.face / 3);
+  f.face %= 3;
   f.pose %= 2;
   f.age %= 2;
   return normalize(f);
@@ -279,6 +307,10 @@ function robeBody(f: Fig): string {
   if (f.outfit === 25) return s + ramadanRobe(f, robe, hem, sit);
   if (f.outfit === 26) return s + tenRobe(robe, hem, sit);
   if (f.outfit === 27) return s + jumuahWhite(f, robe, hem, sit);
+  if (f.outfit === 28) return s + rajabKanzu(f, robe, hem, sit);
+  if (f.outfit === 29) return s + shabanIndigo(f, robe, hem, sit);
+  if (f.outfit === 30) return s + ramadanDamask(robe, hem, sit);
+  if (f.outfit >= 31 && f.outfit <= 39) return s + devotedRobe(f, robe, hem, sit);
   if (f.outfit >= 17) return s + couture(f, robe, hem, sit);
   if (f.outfit >= 12) return s + ummah(f, robe, hem, sit);
   const outfit = f.outfit === 6 ? 0 : f.outfit;
@@ -731,6 +763,10 @@ function sleeve(f: Fig): Pair {
   if (f.outfit === 25) return ['#2b3a8f', '#18225c'];
   if (f.outfit === 26) return ['#22205a', '#100e30'];
   if (f.outfit === 27) return female(f.body) ? ['#fbf7ee', '#e3d9c4'] : ['#ffffff', '#dfe4ec'];
+  if (f.outfit === 28) return ['#fffdf7', '#e6ddca'];
+  if (f.outfit === 29) return ['#2c3f8a', '#18234f'];
+  if (f.outfit === 30) return ['#5b2350', '#33102d'];
+  if (DV_CLOTH[f.outfit]) return DV_CLOTH[f.outfit];
   if (f.outfit === 18) return f.outC <= 2 ? ['#f6efe0', '#d6c9ad'] : ['#26262e', '#121218'];
   if (f.outfit === 20 && f.outC === 5) return CLOTH[0];
   if (f.outfit === 10) return eidCloth(f);
@@ -932,6 +968,123 @@ function holds(f: Fig): string {
         + '<path d="M143.6 188q1.6 2.6 0 4q-1.6 -1.4 0 -4z" fill="#fff" opacity=".9"/>';
       return s + hand(74, 206) + hand(137, 205);
     }
+    case 21: {
+      // Rajab (Devoted): a carved Zanzibar chest, dark wood with brass studs and corner plates, a carved rosette.
+      s += arm(70, 160, 72, 200, k) + arm(130, 160, 128, 200, k);
+      s += S('M72 194H128V226H72Z', '#8a5230', '#4f2a14', -2, -2) + S('M70 184Q100 172 130 184V196H70Z', '#9c6038', '#4f2a14', -1.5, -1.5)
+        + '<path d="M72 196H128" stroke="#3a1c0c" stroke-width="1.6"/><path d="M78 200H122V220H78Z" fill="none" stroke="#5e3218" stroke-width="1.4"/>'
+        + `<path d="${khatam(100, 210, 7, 3.6)}" fill="#6b3a1c"/><circle cx="100" cy="210" r="2.4" fill="#e2b955"/>`
+        + [[72, 194], [128, 194], [72, 226], [128, 226]].map(([x, y]) => `<path d="M${x - 1} ${y - 5}h${x < 100 ? 7 : -7}M${x} ${y - 6}v${y < 210 ? 8 : -8}" stroke="#d6a640" stroke-width="3.4" transform="translate(${x < 100 ? 1 : -1} ${y < 210 ? 2 : 2})"/>`).join('')
+        + [80, 88, 96, 104, 112, 120].map((x) => `<circle cx="${x}" cy="189" r="1.5" fill="#f2cf72"/>`).join('')
+        + '<path d="M96 194h8v6h-8z" fill="#d6a640"/><circle cx="100" cy="197" r="1.2" fill="#4f2a14"/>';
+      return s + hand(68, 210) + hand(132, 210);
+    }
+    case 22: {
+      // Sha'ban (Devoted): a notebook of Ramadan goals held open, a crescent on one page and ticked boxes on the other.
+      s += arm(70, 160, 72, 196, k) + arm(130, 160, 128, 196, k);
+      s += S('M62 184L100 192L138 184V216L100 224L62 216Z', '#c06a3a', '#7a3a18', -2, -3) + '<path d="M66 186L100 193L134 186V212L100 219L66 212Z" fill="#fffaf0"/><path d="M100 193V219" stroke="#e3d6bd" stroke-width="2"/>'
+        + `<path d="${crescentAt(82, 202, 7)}" fill="#e0a526"/><path d="${star4(90, 197, 2.2)}" fill="#e0a526"/>`
+        + [0, 1, 2].map((i) => `<rect x="105" y="${195 + i * 7}" width="4.6" height="4.6" rx="1" fill="none" stroke="#8a7a5a" stroke-width=".9"/><path d="M112 ${197.6 + i * 7}H128" stroke="#cdbf9e" stroke-width="1.6" stroke-linecap="round"/>`
+          + (i < 2 ? `<path d="M105.6 ${197 + i * 7}l1.6 1.8l3 -3.4" stroke="#2f9a5e" stroke-width="1.4" fill="none" stroke-linecap="round"/>` : '')).join('');
+      return s + hand(68, 210) + hand(132, 210);
+    }
+    case 23: {
+      // Ramadan (Devoted): prayer beads of olive wood, 33, with a green silk tassel.
+      s += arm(70, 160, 76, 204, k) + arm(130, 160, 126, 196, k);
+      for (let i = 0; i < 17; i++) {
+        const a = -Math.PI / 2 + (i / 17) * Math.PI * 2;
+        const x = 126 + Math.cos(a) * 12, y = 220 + Math.sin(a) * 18;
+        s += `<circle cx="${x + 1}" cy="${y + 1}" r="3.6" fill="#5a3a1c"/><circle cx="${x}" cy="${y}" r="3.6" fill="${i % 2 ? '#b98a52' : '#a87a44'}"/><path d="M${n2(x - 2)} ${n2(y)}q2 -1.6 4 0" stroke="#7a5530" stroke-width=".6" fill="none"/><circle cx="${x - 1.2}" cy="${y - 1.2}" r="1.1" fill="#efd8a8"/>`;
+      }
+      return s + '<path d="M126 238v8" stroke="#b98a52" stroke-width="4" stroke-linecap="round"/><path d="M123 246q3 -2 6 0l1.6 10h-9.2z" fill="#3f7a4a"/><path d="M124.6 249v7M127.4 249v7" stroke="#2a5a34" stroke-width=".8"/>' + hand(76, 206) + hand(126, 200);
+    }
+    case 24: {
+      // Shawwal (Devoted): a brass tray of ma'amoul, the domed Eid biscuits, dusted with sugar.
+      s += arm(70, 160, 72, 200, k) + arm(130, 160, 128, 200, k);
+      s += S('M62 204a38 10 0 1 0 76 0a38 10 0 1 0 -76 0z', '#e8b04a', '#a8731e', -2, -2) + '<path d="M68 203a32 7 0 0 0 64 0" stroke="#fff3c4" stroke-width="1.6" fill="none" opacity=".55"/>';
+      for (const [x, y] of [[80, 198], [96, 196], [112, 198], [124, 202], [88, 204], [106, 205]] as [number, number][]) {
+        s += `<path d="M${x - 7} ${y + 2}Q${x - 7} ${y - 8} ${x} ${y - 8}Q${x + 7} ${y - 8} ${x + 7} ${y + 2}Z" fill="#a8732e"/><path d="M${x - 6} ${y + 1}Q${x - 6} ${y - 7} ${x} ${y - 7}Q${x + 6} ${y - 7} ${x + 6} ${y + 1}Z" fill="#e2b77a"/>`
+          + `<path d="M${x - 3} ${y - 5}l6 5M${x + 3} ${y - 5}l-6 5M${x} ${y - 7}v7" stroke="#b9853f" stroke-width=".9"/><circle cx="${x - 2}" cy="${y - 4}" r=".9" fill="#fff"/><circle cx="${x + 2.4}" cy="${y - 2}" r=".8" fill="#fff"/>`;
+      }
+      return s + hand(68, 206) + hand(132, 206);
+    }
+    case 25:
+    case 27: {
+      // Dhul Qa'dah (Devoted): a clay jabana coffee pot. Muharram (Devoted): a lidded clay water jug for the fast.
+      s += arm(70, 160, 74, 204, k) + arm(130, 160, 140, 196, k);
+      if (f.hold === 25) {
+        s += S('M128 222Q124 206 136 202V194H144V202Q156 206 152 222Q148 234 140 234Q132 234 128 222Z', '#a8552e', '#6e3016', -2, -2)
+          + S('M136 194L134 186H146L144 194Z', '#c06a3a', '#6e3016', -1, -1) + '<path d="M128 212Q116 206 114 196" stroke="#a8552e" stroke-width="3.4" fill="none" stroke-linecap="round"/>'
+          + '<path d="M130 216Q140 220 150 216" stroke="#f2d2a0" stroke-width="1.4" fill="none"/>' + `<path d="M118 190q-3 -5 0 -9M122 188q-3 -5 0 -9" stroke="#fff" stroke-width="1.2" fill="none" opacity=".5"/>`;
+      } else {
+        s += S('M128 206Q124 220 130 230Q134 236 140 236Q146 236 150 230Q156 220 152 206Q148 200 140 200Q132 200 128 206Z', '#d48a4e', '#8f5428', -2, -2)
+          + S('M132 200H148V196Q140 190 132 196Z', '#b06a34', '#6e3c18', -1, -1) + '<circle cx="140" cy="191" r="2.4" fill="#6e3c18"/>'
+          + '<path d="M152 208Q162 212 154 224" stroke="#b06a34" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M130 214Q140 218 150 214M130 220Q140 224 150 220" stroke="#f6d6ad" stroke-width="1.2" fill="none"/>';
+      }
+      return s + hand(74, 206) + hand(140, 198);
+    }
+    case 26:
+    case 28: {
+      // Dhul Hijjah (Devoted): a flask of Zamzam water, silver with a gold band. Safar (Devoted): a brass compass on the palm.
+      s += arm(70, 160, 74, 204, k) + arm(130, 160, 136, 200, k);
+      s += '<ellipse cx="137" cy="203" rx="10" ry="2.4" fill="#000" opacity=".08"/>';
+      if (f.hold === 26) {
+        s += S('M128 176h18v26q0 4 -4 4h-10q-4 0 -4 -4z', '#e6ebf2', '#a9b2c2', -1, -1) + S('M130 170h14v7h-14z', '#cfd6e2', '#8e97a8', -1, -1)
+          + `<rect x="128" y="186" width="18" height="5" fill="${GOLD}"/><path d="M131 180v20" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".85"/><path d="M137 196q2 3 0 5q-2 -2 0 -5z" fill="#7cc6ec"/>`;
+      } else {
+        s += `<circle cx="137" cy="190" r="13" fill="${GOLDD}"/><circle cx="136.4" cy="189.2" r="12.4" fill="${GOLD}"/><circle cx="136.4" cy="189.2" r="9.4" fill="#fff8e6"/>`
+          + `<path d="M136.4 181.4l2 7.8l-2 7.8l-2 -7.8z" fill="#c0392b"/><path d="M136.4 189.2l2 7.8h-4z" fill="#3a3d4a"/><circle cx="136.4" cy="189.2" r="1.4" fill="${GOLDD}"/>`
+          + `<circle cx="137" cy="175.4" r="2.4" fill="none" stroke="${GOLD}" stroke-width="1.8"/>` + ['N', 'E', 'S', 'W'].map((_, i) => { const a = i * Math.PI / 2 - Math.PI / 2; return `<circle cx="${n2(136.4 + Math.cos(a) * 7.4)}" cy="${n2(189.2 + Math.sin(a) * 7.4)}" r=".9" fill="${GOLDD}"/>`; }).join('');
+      }
+      return s + hand(74, 206) + hand(137, 205);
+    }
+    case 29: {
+      // Rabi' al-Awwal (Devoted): an Iznik vase of tulips, white with cobalt and turquoise.
+      s += arm(70, 160, 84, 206, k) + arm(130, 160, 116, 206, k);
+      for (const [x, a, c] of [[92, -14, '#e84a5f'], [100, 0, '#ff7a8a'], [108, 14, '#e84a5f']] as [number, number, string][]) {
+        s += `<g transform="rotate(${a} 100 200)"><path d="M100 200V176" stroke="#3f8f4a" stroke-width="2.2"/><path d="M${100 - 3} 186q-6 -4 -5 -10q4 2 5 8z" fill="#5fae5a"/>`
+          + `<path d="M94 176Q94 164 97 166L100 162L103 166Q106 164 106 176Q100 180 94 176Z" fill="${c}"/><path d="M100 163V177" stroke="#c03048" stroke-width=".8" opacity=".6"/></g>`;
+        void x;
+      }
+      s += S('M88 200Q86 194 92 192H108Q114 194 112 200Q120 214 110 226H90Q80 214 88 200Z', '#fbfcff', '#c9d3e6', -2, -2)
+        + '<path d="M86 210Q100 216 114 210" stroke="#2350a8" stroke-width="2.4" fill="none"/><path d="M90 218Q100 222 110 218" stroke="#2fb3b0" stroke-width="1.6" fill="none"/>'
+        + `<circle cx="100" cy="204" r="3" fill="#2350a8"/><circle cx="100" cy="204" r="1.2" fill="#e84a5f"/>`;
+      return s + hand(86, 210) + hand(114, 210);
+    }
+    case 30: {
+      // Rabi' al-Akhir (Devoted): a woven rattan basket of fruit (mangosteen, rambutan, bananas).
+      s += arm(70, 160, 72, 200, k) + arm(130, 160, 128, 200, k);
+      s += `<path d="M76 198Q76 176 100 176Q124 176 124 198" stroke="#8a5a2a" stroke-width="3" fill="none"/>`;
+      s += S('M70 198H130L124 226H76Z', '#c99a5a', '#8a5a2a', -2, -2);
+      for (let y = 204; y < 226; y += 6) s += `<path d="M73 ${y}H127" stroke="#8a5a2a" stroke-width=".9" opacity=".7"/>`;
+      for (let x = 78; x < 126; x += 6) s += `<path d="M${x} 199L${x + 1} 225" stroke="#e3be82" stroke-width=".9" opacity=".7"/>`;
+      s += `<path d="M84 196Q92 180 108 186" stroke="#e8c341" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M86 194Q93 182 106 187" stroke="#fbe27a" stroke-width="2" fill="none" stroke-linecap="round"/>`
+        + `<circle cx="104" cy="194" r="6" fill="#5a1f4a"/><path d="M101 189l3 2l3 -2" stroke="#3f8f4a" stroke-width="1.6" fill="none"/>`
+        + `<circle cx="116" cy="195" r="5.4" fill="#d83a3a"/>` + Array.from({ length: 8 }, (_, i) => { const a = i * Math.PI / 4; return `<path d="M${n2(116 + Math.cos(a) * 5)} ${n2(195 + Math.sin(a) * 5)}l${n2(Math.cos(a) * 2)} ${n2(Math.sin(a) * 2)}" stroke="#3f8f4a" stroke-width="1"/>`; }).join('')
+        + `<circle cx="90" cy="197" r="5" fill="#f2a33a"/>`;
+      return s + hand(68, 210) + hand(132, 210);
+    }
+    case 31: {
+      // Jumada al-Ula (Devoted): a blue-and-white Uzbek teapot and a piala cup of green tea.
+      s += arm(70, 160, 70, 214, k) + arm(130, 160, 138, 196, k);
+      s += S('M126 206Q124 194 140 192Q156 194 154 206Q154 218 140 218Q126 218 126 206Z', '#f6f8ff', '#b8c3dc', -2, -2)
+        + S('M134 192Q140 184 146 192Z', '#2350a8', '#16357a', -1, -1) + '<circle cx="140" cy="186" r="2" fill="#2350a8"/>'
+        + '<path d="M126 204Q116 200 114 192" stroke="#e8edf8" stroke-width="3.4" fill="none" stroke-linecap="round"/><path d="M154 200Q162 202 158 212" stroke="#e8edf8" stroke-width="2.6" fill="none"/>'
+        + '<path d="M128 204Q140 210 152 204" stroke="#2350a8" stroke-width="2" fill="none"/>' + `<path d="M136 200l4 -3l4 3l-4 3z" fill="#2350a8"/>`;
+      s += S('M60 210H80Q80 220 70 222Q60 220 60 210Z', '#f6f8ff', '#b8c3dc', -1, -1) + '<ellipse cx="70" cy="210.6" rx="9" ry="2" fill="#a8b94a"/><path d="M62 214H78" stroke="#2350a8" stroke-width="1.4"/>'
+        + `<path d="M67 204q-2 -4 0 -7M72 203q-2 -4 0 -7" stroke="#fff" stroke-width="1.1" fill="none" opacity=".55"/>`;
+      return s + hand(70, 216) + hand(138, 198);
+    }
+    case 32: {
+      // Jumada al-Akhirah (Devoted): a brass lantern of the Maghreb, star-pierced, with a warm flame.
+      s += arm(70, 160, 74, 204, k) + arm(130, 160, 140, 192, k);
+      s += glow(142, 224, 30, '#ffb34a', .45) + '<path d="M142 196v8" stroke="#8a5a1c" stroke-width="2.6"/><circle cx="142" cy="195" r="2.6" fill="none" stroke="#c4860f" stroke-width="1.8"/>';
+      s += S('M134 204L142 198L150 204Z', '#d6952b', '#8f5c14', -1, -1) + S('M132 204H152L150 236H134Z', '#c4860f', '#7a4f0c', -2, -2)
+        + '<rect x="136" y="208" width="12" height="24" rx="2" fill="#ffcf6b"/>' + `<path d="${khatam(142, 220, 5.4, 2.8)}" fill="#fff3c4"/>`
+        + '<path d="M142 214q3.4 4 0 8q-3.4 -4 0 -8z" fill="#ff8a2a"/>' + [136, 148].map((x) => `<path d="M${x} 208V232" stroke="#8f5c14" stroke-width="1.4"/>`).join('')
+        + S('M130 236H154L151 242H133Z', '#d6952b', '#8f5c14', -1, -1);
+      return s + hand(74, 206) + hand(142, 194);
+    }
     case 19:
       s += arm(70, 160, 82, 206, k) + arm(130, 160, 118, 206, k);
       return s + heavensOrb() + hand(86, 210) + hand(114, 210);
@@ -1121,6 +1274,202 @@ function jumuahWhite(f: Fig, robe: string, hem: number, sit: boolean): string {
       + `<path d="M76 176L77.5 160" stroke="#9a6a3a" stroke-width="3.2" stroke-linecap="round"/><path d="M77.5 160L77.9 156.4" stroke="#e9dcc0" stroke-width="3.2" stroke-linecap="round"/>`;
   }
   return s;
+}
+
+// ---------- The Devoted monthly looks (owner approval 2026-12-13, plan "Devoted: monthly outfits and extra personalities").
+// Each Hijri month a set from a region of the Ummah: an outfit, a thing held and a background. Things and places only.
+/** Rajab: a Swahili kanzu (the dira for women and girls), white with maroon and gold darizi embroidery at the neck and
+ *  down the front, and the kikuto tassel; the dira has a wide embroidered hem. */
+function rajabKanzu(f: Fig, robe: string, hem: number, sit: boolean): string {
+  const fem = female(f.body), c: Pair = ['#fffdf7', '#e6ddca'], red = '#9e2a2b', redD = '#6c1718', g = '#d9a441';
+  let s = '';
+  if (sit) s += S(LAP, c[0], c[1]);
+  s += S(robe, c[0], c[1], -8, -4);
+  if (fem) {
+    const band = `M36 ${hem - 16}Q100 ${hem - 8} 164 ${hem - 16}L166 ${hem + 14}H34Z`;
+    let dots = '';
+    for (let x = 46; x <= 154; x += 9) dots += `<path d="M${x} ${hem - 5}l3 -3.4l3 3.4l-3 3.4z" fill="${g}"/>`;
+    s += clipped(robe, `<path d="${band}" fill="${red}"/><path d="M36 ${hem - 12}Q100 ${hem - 4} 164 ${hem - 12}" stroke="${g}" stroke-width="1.6" fill="none"/>${dots}`);
+  } else {
+    s += clipped(robe, `<path d="M36 ${hem - 6}Q100 ${hem} 164 ${hem - 6}" stroke="${g}" stroke-width="2" fill="none"/>`);
+  }
+  // The darizi down the front: a maroon band with a gold zigzag.
+  const y1 = hem - (fem ? 18 : 30);
+  s += `<path d="M100 158V${y1}" stroke="${redD}" stroke-width="6.2" transform="translate(.5 .8)"/><path d="M100 158V${y1}" stroke="${red}" stroke-width="5.4"/>`;
+  let zz = 'M98 162';
+  for (let y = 162, i = 0; y < y1 - 2; y += 3, i++) zz += `L${i % 2 ? 98 : 102} ${y + 3}`;
+  s += `<path d="${zz}" stroke="${g}" stroke-width="1.1" fill="none" stroke-linejoin="round"/>`;
+  // The round neck in the same embroidery.
+  s += `<path d="M84 150Q100 162 116 150" stroke="${redD}" stroke-width="6" fill="none" stroke-linecap="round" transform="translate(.4 .8)"/><path d="M84 150Q100 162 116 150" stroke="${red}" stroke-width="5.2" fill="none" stroke-linecap="round"/>`
+    + `<path d="M85 150Q100 161.4 115 150" stroke="${g}" stroke-width="1.3" fill="none" stroke-dasharray="2 2.2"/>`;
+  // The kikuto: a cord from the neck to a maroon tassel.
+  s += `<path d="M106 156Q110 166 108 176" stroke="${red}" stroke-width="1.8" fill="none" stroke-linecap="round"/><circle cx="108" cy="177" r="2.6" fill="${g}"/>`
+    + `<path d="M106.2 179Q105.6 186 106.4 190M108 179.4V191M109.8 179Q110.4 186 109.6 190" stroke="${red}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+  return s;
+}
+/** Sha'ban: a grand boubou of the Sahel in deep indigo, dyed by hand (soft lighter patches), with the large spiral
+ *  embroidery of the chest pocket in pale thread. */
+function shabanIndigo(f: Fig, robe: string, hem: number, sit: boolean): string {
+  const c: Pair = ['#2c3f8a', '#18234f'], th = '#cfd8ff';
+  let s = '';
+  if (sit) s += S(LAP, c[0], c[1]);
+  s += S(robe, c[0], c[1], -8, -4);
+  s += clipped(robe, [[64, 196, 18, 10], [138, 214, 16, 9], [92, 232, 22, 8], [126, 176, 12, 8]].map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#6f86d8" opacity=".14"/>`).join(''));
+  // The pocket: a long shield of stitched lines and a spiral at its heart.
+  const bot = Math.min(214, hem - 18);
+  s += `<path d="M78 162H122L117 ${bot - 8}Q100 ${bot + 2} 83 ${bot - 8}Z" fill="#1f2d6a" opacity=".55"/>`
+    + `<path d="M78 162H122L117 ${bot - 8}Q100 ${bot + 2} 83 ${bot - 8}Z" stroke="${th}" stroke-width="1.5" fill="none" stroke-linejoin="round"/>`
+    + `<path d="M81.5 166H118.5L114 ${bot - 10}Q100 ${bot - 2} 86 ${bot - 10}Z" stroke="${th}" stroke-width=".9" fill="none" stroke-dasharray="1.6 1.8"/>`;
+  let sp = '';
+  for (let i = 0; i <= 60; i++) { const a = i * 0.32, r = 1 + i * 0.17; sp += `${i ? 'L' : 'M'}${n2(100 + Math.cos(a) * r)} ${n2(184 + Math.sin(a) * r)}`; }
+  s += `<path d="${sp}" stroke="${th}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
+  for (const x of [86, 114]) s += `<path d="M${x - 4} 172l4 -5l4 5z" fill="none" stroke="${th}" stroke-width="1"/>`;
+  // The neck, cut wide and edged in the same thread; for women and girls a second line along the opening.
+  s += `<path d="M82 149Q100 166 118 149" stroke="${th}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`;
+  if (female(f.body)) s += `<path d="M86 152Q100 165 114 152" stroke="${th}" stroke-width=".9" fill="none" stroke-dasharray="1.6 1.8"/>`;
+  return s;
+}
+const SILVER = '#d8dde8', SILVERD = '#7b7f93', SILVERL = '#ffffff';
+const silverLine = (d: string, w: number) => `<path d="${d}" stroke="${SILVERD}" stroke-width="${w + 1.4}" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(.4 .9)"/>`
+  + `<path d="${d}" stroke="${SILVER}" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+  + `<path d="${d}" stroke="${SILVERL}" stroke-width="${(w * .3).toFixed(2)}" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".8" transform="translate(-.3 -.4)"/>`;
+/** Ramadan: a Damascene robe in deep plum woven with eight-pointed silver stars (brocade), a silver collar and
+ *  placket, and a band of larger stars at the hem. */
+function ramadanDamask(robe: string, hem: number, sit: boolean): string {
+  const c: Pair = ['#5b2350', '#33102d'];
+  let s = '';
+  if (sit) s += S(LAP, c[0], c[1]);
+  s += S(robe, c[0], c[1], -8, -4);
+  let br = '';
+  for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+    const x = 40 + col * 17 + (row % 2) * 8.5, y = 160 + row * 13;
+    if (y > hem - 20) continue;
+    br += `<path d="${khatam(x, y, 3.6, 1.7)}" fill="#c9a7c4" opacity=".42"/>`;
+  }
+  const band = `M38 ${hem - 18}Q100 ${hem - 30} 162 ${hem - 18}L164 ${hem + 12}H36Z`;
+  let big = '';
+  for (let i = 0; i < 7; i++) { const t = (i + .5) / 7, x = 44 + t * 112, y = hem - 8 - Math.sin(t * Math.PI) * 5; big += `<path d="${khatam(x, y, 4.6, 2.2)}" fill="${SILVER}"/><circle cx="${n2(x)}" cy="${n2(y)}" r="1.1" fill="${c[1]}"/>`; }
+  s += clipped(robe, br + `<path d="${band}" fill="#3c1436"/>` + big);
+  s += silverLine(`M40 ${hem - 19}Q100 ${hem - 31} 160 ${hem - 19}`, 1.8);
+  s += silverLine('M84 151L100 170L116 151', 2.4) + silverLine(`M100 170V${hem - 36}`, 1.6);
+  s += [180, 192, 204].filter((y) => y < hem - 40).map((y) => `<circle cx="100" cy="${y}" r="2.2" fill="${SILVERL}" stroke="${SILVERD}" stroke-width=".8"/>`).join('');
+  return s;
+}
+
+/** The cloth (light, shade) and cuff band of the Devoted looks for Shawwal → Jumada al-Akhirah (outfits 31–39). */
+const DV_CLOTH: Record<number, Pair> = {
+  31: ['#f6cdc6', '#dca39b'], 32: ['#efe6d2', '#d2c3a2'], 33: ['#ffffff', '#dfe4ec'], 34: ['#3b8f9a', '#22616a'],
+  35: ['#d1ab73', '#9c7646'], 36: ['#bfe3c2', '#8cc496'], 37: ['#1f8f6a', '#126046'], 38: ['#4a3f9c', '#2c2466'], 39: ['#eee5d1', '#cdbf9f'],
+};
+const DV_CUFF: Record<number, string> = { 31: '#d9a07a', 32: '#b8452f', 33: GOLD, 34: '#f1e2bb', 35: '#6e4a26', 36: '#e8b84a', 37: '#e2b24a', 38: '#d63c5c', 39: '#7a5634' };
+/** A small five-petal blossom. */
+const blossom = (x: number, y: number, r: number, c: string, core: string) => Array.from({ length: 5 }, (_, i) => {
+  const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+  return `<circle cx="${n2(x + Math.cos(a) * r)}" cy="${n2(y + Math.sin(a) * r)}" r="${n2(r * .78)}" fill="${c}"/>`;
+}).join('') + `<circle cx="${n2(x)}" cy="${n2(y)}" r="${n2(r * .6)}" fill="${core}"/>`;
+/** Shawwal → Jumada al-Akhirah (owner approval 2026-12-13): each a dress of a region of the Ummah, plain flat cloth with
+ *  its one telling detail, drawn in the same hand as Rajab, Sha'ban and Ramadan. */
+function devotedRobe(f: Fig, robe: string, hem: number, sit: boolean): string {
+  const fem = female(f.body), o = f.outfit, c = DV_CLOTH[o];
+  let s = '';
+  if (sit) s += S(LAP, c[0], c[1]);
+  s += S(robe, c[0], c[1], -8, -4);
+  const yb = hem - 30; // the lowest point a front detail runs to
+  switch (o) {
+    case 31: {
+      // Shawwal, Pakistan and India: a blush kurta (an anarkali for women) in rose-gold embroidery: the neck, a placket
+      // of little paisleys, scattered buttis, and a rose-gold hem border.
+      const rg = '#c98b5e', rgl = '#f3d2a8';
+      let buttis = '';
+      for (const [x, y] of [[66, 176], [134, 176], [74, 198], [126, 198], [62, 216], [138, 216]]) if (y < hem - 24) buttis += `<path d="${star4(x, y, 2.6)}" fill="${rg}"/><circle cx="${x}" cy="${y}" r=".9" fill="${rgl}"/>`;
+      const band = `M36 ${hem - (fem ? 22 : 12)}Q100 ${hem - (fem ? 14 : 6)} 164 ${hem - (fem ? 22 : 12)}L166 ${hem + 14}H34Z`;
+      let dots = '';
+      for (let x = 44; x <= 156; x += 8) dots += `<circle cx="${x}" cy="${hem - (fem ? 10 : 3)}" r="1.4" fill="${rgl}"/>`;
+      s += clipped(robe, buttis + `<path d="${band}" fill="${rg}"/>${dots}`);
+      s += `<path d="M84 150Q100 163 116 150" stroke="${rg}" stroke-width="4.6" fill="none" stroke-linecap="round"/><path d="M86 151.4Q100 161.6 114 151.4" stroke="${rgl}" stroke-width="1" fill="none" stroke-dasharray="1.4 1.8"/>`;
+      s += `<path d="M100 158V${yb + (fem ? -6 : 6)}" stroke="${rg}" stroke-width="4"/>`;
+      for (let y = 164; y < yb; y += 8) s += `<path d="M100 ${y}q2.6 1.6 0 4.4q-1.8 -1.2 0 -4.4z" fill="${rgl}"/>`;
+      return s;
+    }
+    case 32: {
+      // Dhul Qa'dah, Yemen: plain undyed linen with a woven sash at the waist in red, green and black, its fringed end hanging.
+      const y = sit ? 192 : 198;
+      s += clipped(robe, `<rect x="30" y="${y - 7}" width="140" height="14" fill="#b8452f"/><rect x="30" y="${y - 3}" width="140" height="2.4" fill="#2f7d4a"/><rect x="30" y="${y + 1.4}" width="140" height="1.6" fill="#1d1d24"/>`
+        + Array.from({ length: 14 }, (_, i) => `<path d="M${36 + i * 10} ${y - 6}l3 3l-3 3l-3 -3z" fill="#f2c14e" opacity=".85"/>`).join(''));
+      s += `<path d="M108 ${y + 6}l6 18h-9z" fill="#b8452f"/><path d="M106 ${y + 24}v5M109 ${y + 24}v6M112 ${y + 24}v5" stroke="#b8452f" stroke-width="1.4" stroke-linecap="round"/>`;
+      s += `<path d="M86 150Q100 160 114 150" stroke="#d2c3a2" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M100 156V${y - 8}" stroke="#d2c3a2" stroke-width="1.6"/>`;
+      return s;
+    }
+    case 33: {
+      // Dhul Hijjah, the Hijaz: pure white with a white bisht over it, its two front edges in thick gold zari.
+      s += `<path d="M86 150L78 ${hem - 4}M114 150L122 ${hem - 4}" stroke="#eef1f6" stroke-width="10"/>`;
+      s += goldLine(`M88 150L81 ${hem - 6}`, 3.4) + goldLine(`M112 150L119 ${hem - 6}`, 3.4);
+      for (let y = 162; y < hem - 12; y += 11) for (const sd of [-1, 1]) { const x = 100 + sd * (12 + (y - 150) * .1); s += `<path d="${star4(x + sd * 4, y, 1.8)}" fill="${GOLDD}"/>`; }
+      s += goldLine('M88 150Q100 158 112 150', 2.2);
+      return s;
+    }
+    case 34: {
+      // Muharram, Morocco and Andalusia: a sea-teal djellaba with the cream sfifa braid down the front and its little knot
+      // buttons, and a striped hem.
+      const band = `M36 ${hem - 22}Q100 ${hem - 34} 164 ${hem - 22}L166 ${hem + 14}H34Z`;
+      s += clipped(robe, `<path d="${band}" fill="#f1e2bb"/>` + [0, 1, 2, 3].map((i) => `<path d="M36 ${hem - 18 + i * 6}Q100 ${hem - 30 + i * 6} 164 ${hem - 18 + i * 6}" stroke="${['#c2873a', '#22616a', '#c2873a', '#9c3b3b'][i]}" stroke-width="${i % 2 ? 2.4 : 1.4}" fill="none"/>`).join(''));
+      s += `<path d="M100 154V${hem - 34}" stroke="#f1e2bb" stroke-width="3"/>`;
+      for (let y = 160; y < hem - 38; y += 6) s += `<circle cx="100" cy="${y}" r="1.6" fill="#c2873a"/>`;
+      s += `<path d="M84 150Q100 162 116 150" stroke="#f1e2bb" stroke-width="2.6" fill="none" stroke-linecap="round"/>`;
+      return s;
+    }
+    case 35: {
+      // Safar, Najd: a sand travel cloak, its edges a shade darker, over the robe, and a leather satchel strap across the
+      // chest with a brass buckle.
+      s += `<path d="M84 150L74 ${hem - 2}M116 150L126 ${hem - 2}" stroke="#9c7646" stroke-width="3.4" stroke-linecap="round"/>`;
+      s += `<path d="M118 152L76 ${Math.min(214, hem - 18)}" stroke="#4e321a" stroke-width="8.4" stroke-linecap="round" transform="translate(.5 1)"/><path d="M118 152L76 ${Math.min(214, hem - 18)}" stroke="#7a4f2a" stroke-width="7" stroke-linecap="round"/>`
+        + `<path d="M117 154L77 ${Math.min(212, hem - 20)}" stroke="#b07a46" stroke-width="1" stroke-dasharray="2 2"/>`
+        + `<rect x="95" y="177" width="9" height="8" rx="1.6" fill="none" stroke="#e2b24a" stroke-width="2" transform="rotate(-38 99.5 181)"/>`;
+      return s;
+    }
+    case 36: {
+      // Rabi' al-Awwal, Ottoman Bursa silk: a pale green spring kaftan with pink blossom sprigs and gold frog fastenings.
+      let fl = '';
+      for (let row = 0; row < 6; row++) for (let col = 0; col < 6; col++) {
+        const x = 46 + col * 21 + (row % 2) * 10, y = 166 + row * 15;
+        if (y > hem - 16 || Math.abs(x - 100) < 9) continue;
+        fl += blossom(x, y, 2.2, row % 2 ? '#f7a8bf' : '#ffd0dc', '#e8b84a') + `<path d="M${x + 3} ${y + 3}q4 1 5 5" stroke="#5f9e68" stroke-width="1" fill="none"/>`;
+      }
+      s += clipped(robe, fl);
+      for (let y = 164; y < Math.min(206, hem - 20); y += 10) s += `<path d="M93 ${y}H107" stroke="${GOLDD}" stroke-width="3.4" stroke-linecap="round" transform="translate(.3 .7)"/><path d="M93 ${y}H107" stroke="${GOLD}" stroke-width="2.6" stroke-linecap="round"/><circle cx="100" cy="${y}" r="1.6" fill="${GOLDL}"/>`;
+      s += `<path d="M84 150Q100 162 116 150" stroke="${GOLD}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+      return s;
+    }
+    case 37: {
+      // Rabi' al-Akhir, Malaysia and Brunei: an emerald baju (baju kurung for women) with a songket sampin, maroon woven
+      // with gold lozenges, at the waist (for women a songket border at the hem).
+      const top = fem ? hem - 24 : (sit ? 190 : 198), bot = fem ? hem + 14 : Math.min(hem - 10, 238);
+      let weave = '';
+      for (let y = top + 6; y < bot - 2; y += 9) for (let x = 40 + ((y / 9) % 2) * 6; x < 162; x += 12) weave += `<path d="M${x} ${y - 3.4}l3.4 3.4l-3.4 3.4l-3.4 -3.4z" fill="#e2b24a"/>`;
+      s += clipped(robe, `<rect x="30" y="${top}" width="140" height="${bot - top}" fill="#7a1f34"/>${weave}<path d="M30 ${top + 2}H170M30 ${bot - 2}H170" stroke="#e2b24a" stroke-width="1.6"/>`);
+      s += `<path d="M86 150Q100 158 114 150" stroke="#126046" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="100" cy="160" r="1.8" fill="#e2b24a"/><circle cx="100" cy="168" r="1.8" fill="#e2b24a"/>`;
+      return s;
+    }
+    case 38: {
+      // Jumada al-Ula, Uzbekistan: a quilted chapan coat in ikat stripes, its front edges banded in red.
+      const cols = ['#4a3f9c', '#2fa37a', '#e8b84a', '#4a3f9c', '#d63c5c'];
+      let st = '';
+      for (let i = 0; i < 18; i++) st += `<rect x="${32 + i * 8}" y="140" width="5" height="120" fill="${cols[i % 5]}" opacity="${i % 5 === 0 ? 0 : .85}"/>`;
+      for (let y = 168; y < hem; y += 14) st += `<path d="M30 ${y}H170" stroke="#1d1846" stroke-width=".8" opacity=".35"/>`;
+      s += clipped(robe, st);
+      s += `<path d="M90 150L84 ${hem - 2}M110 150L116 ${hem - 2}" stroke="#d63c5c" stroke-width="5"/><path d="M90 150L84 ${hem - 2}M110 150L116 ${hem - 2}" stroke="#ffd2a8" stroke-width="1" stroke-dasharray="2 2"/>`;
+      return s;
+    }
+    default: {
+      // Jumada al-Akhirah, Algeria and Tunisia: a cream wool burnous, its hood folded on the shoulders, a brown woven trim
+      // and the hood's tassel hanging in front.
+      s += S('M66 156Q100 186 134 156L132 150Q100 164 68 150Z', '#e4d9c0', '#bfae8a', -2, -2);
+      s += `<path d="M68 156Q100 184 132 156" stroke="#7a5634" stroke-width="2.4" fill="none"/>`;
+      s += `<path d="M86 152L80 ${hem - 2}M114 152L120 ${hem - 2}" stroke="#7a5634" stroke-width="2.2"/>`;
+      s += `<path d="M100 170V184" stroke="#7a5634" stroke-width="1.6"/><ellipse cx="100" cy="186" rx="3" ry="2.6" fill="#7a5634"/><path d="M98 188v8M100 188v9M102 188v8" stroke="#7a5634" stroke-width="1.3" stroke-linecap="round"/>`;
+      return s;
+    }
+  }
 }
 
 /** The mishkat (legendary): a gilded mosque lamp of glass hung on three chains, a pearly light inside. */
@@ -1337,7 +1686,7 @@ function arm5(P: Plan, k: Pair, skin: string, sd: number, a: ArmS, o: { part?: '
 }
 const restArm = (P: Plan, sd: number): ArmS => ({ x: sd * P.rest[0], y: P.rest[1] });
 /** The cuff band of the robes that have one. */
-const cuffOf = (f: Fig) => f.outfit === 23 ? '#FFC800' : f.outfit === 24 || f.outfit === 26 ? '#FFD84A' : f.outfit === 7 || f.outfit === 25 ? '#f2c14e' : f.outfit === 27 ? '#e6cd8a' : '';
+const cuffOf = (f: Fig) => f.outfit === 23 ? '#FFC800' : f.outfit === 24 || f.outfit === 26 ? '#FFD84A' : f.outfit === 7 || f.outfit === 25 ? '#f2c14e' : f.outfit === 27 ? '#e6cd8a' : f.outfit === 28 ? '#9e2a2b' : f.outfit === 29 ? '#cfd8ff' : f.outfit === 30 ? '#d8dde8' : DV_CUFF[f.outfit] ?? '';
 
 // ---------- what each hand holds: the old item art kept, scaled by `s` so the old point `o` lands on `m` (u units,
 // an adult's body); the hands go where the old drawing held it, through the same mapping, so the grip stays on the
@@ -1368,6 +1717,18 @@ const HOLD: Record<number, HoldSpec> = {
   18: ONE([142, 186], [88, 116], 1.5),                                       // mishkat
   19: TWO([86, 210], [114, 210], [0, 150], 1.6, { dl: [-6, 16], dr: [6, 16] }), // orb of the heavens
   20: ONE([137, 205], [60, 118], 1.6, { top: true }),                      // suhoor water, over the hand
+  21: TWO([68, 210], [132, 210], [0, 150], 1.5, { dl: [0, 10], dr: [0, 10] }), // Zanzibar chest (Devoted, Rajab)
+  22: TWO([66, 206], [134, 206], [0, 146], 1.5, { dl: [-4, 16], dr: [4, 16] }), // notebook of Ramadan goals (Devoted, Sha'ban)
+  23: ONE([126, 200], [50, 128], 1.5),                                       // olive-wood beads (Devoted, Ramadan)
+  24: TWO([68, 206], [132, 206], [0, 150], 1.5, { dl: [2, 14], dr: [-2, 14] }), // tray of ma'amoul (Devoted, Shawwal)
+  25: ONE([140, 198], [88, 120], 1.5),                                       // jabana coffee pot (Devoted, Dhul Qa'dah)
+  26: ONE([137, 205], [60, 118], 1.6, { top: true }),                      // Zamzam flask (Devoted, Dhul Hijjah)
+  27: ONE([140, 198], [88, 120], 1.5),                                       // lidded water jug (Devoted, Muharram)
+  28: ONE([137, 205], [60, 118], 1.6, { top: true }),                      // brass compass (Devoted, Safar)
+  29: TWO([86, 210], [114, 210], [0, 160], 1.5, { dl: [-2, 12], dr: [2, 12] }), // tulip vase (Devoted, Rabi' al-Awwal)
+  30: TWO([68, 210], [132, 210], [0, 150], 1.5, { dl: [0, 10], dr: [0, 10] }), // rattan fruit basket (Devoted, Rabi' al-Akhir)
+  31: TWO([70, 216], [138, 198], [8, 140], 1.6, { top: true, dl: [0, 10], dr: [6, 2] }), // teapot and piala (Devoted, Jumada al-Ula)
+  32: ONE([142, 194], [90, 118], 1.6),                                       // Maghreb lantern (Devoted, Jumada al-Akhirah)
 };
 /** The arms (and what they hold) for the character's own pose: `back` before the body, `front` after it; `fore`
  *  goes over the head when a cape covers the chest. */
@@ -1773,7 +2134,8 @@ const pcOf = (P: Plan, [u, v]: number[]) => `${n2((100 + u * K) / 2)}% ${n2((P.h
 // being happy): each one a drawn pose of the arms, the art he approved, in u units for a grown-up (a child's mapped
 // like the raised arms). [screen-left arm, screen-right arm]; null = that arm hangs at rest.
 export type PoseName = 'happy' | 'proud' | 'cheer' | 'encourage' | 'think' | 'surprised' | 'salam' | 'dua' | 'heart' | 'pump' | 'point' | 'thumb'
-  | 'grateful' | 'shy' | 'determined' | 'excited' | 'relief' | 'welcome' | 'listen' | 'sleepy' | 'takbir' | 'qiyam';
+  | 'grateful' | 'shy' | 'determined' | 'excited' | 'relief' | 'welcome' | 'listen' | 'sleepy' | 'takbir' | 'qiyam'
+  | 'clap' | 'laugh' | 'peek' | 'amazed' | 'hug' | 'chin' | 'offer';
 const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   happy: [{ x: -114, y: 116 }, { x: 114, y: 116 }],                                                  // a right answer: arms open
   proud: [{ x: -64, y: 150, elbow: [-98, 116], front: true }, { x: 64, y: 150, elbow: [98, 116], front: true }], // hands on the hips
@@ -1796,6 +2158,14 @@ const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
   welcome: [{ x: -118, y: 46 }, { x: 118, y: 46 }],                                                 // arms open wide
   listen: [{ x: -74, y: 4, elbow: [-112, 70], front: true }, null],                                 // a hand cupped behind the ear
   sleepy: [{ x: -8, y: -96, elbow: [-96, -26] }, { x: 8, y: -96, elbow: [96, -26] }],               // a big stretch, arms over the head
+  // The Devoted personalities' moves (owner approval 2026-12-13).
+  clap: [{ x: -6, y: 92, elbow: [-84, 128], front: true }, { x: 6, y: 92, elbow: [84, 128], front: true }],   // hands together at the chest
+  laugh: [{ x: 6, y: 160, elbow: [-74, 140], front: true }, { x: 96, y: 40, bend: .5 }],           // a hand on the belly, the other up
+  peek: [{ x: -8, y: -4, elbow: [-100, 52], front: true }, null],                                // a hand over the eyes, a visor
+  amazed: [{ x: -108, y: 136, bend: .3 }, { x: 108, y: 136, bend: .3 }],                                                  // hands out low and open
+  hug: [{ x: 34, y: 108, elbow: [-78, 136], front: true }, { x: -34, y: 116, elbow: [78, 142], front: true }], // arms crossed on the heart
+  chin: [null, { x: 20, y: 64, elbow: [82, 116], front: true }],                                   // a hand at the chin
+  offer: [{ x: -58, y: 132, hand: 'cup', elbow: [-90, 152], front: true }, { x: 58, y: 132, hand: 'cup', elbow: [90, 152], front: true }], // both hands open, offering
   // The path's praying man (owner 2026-12-01, "like praying"): the takbir, then standing with the right hand over the left.
   takbir: [{ x: -84, y: 10, hand: 'raise', elbow: [-102, 128] }, { x: 84, y: 10, hand: 'raise', elbow: [102, 128] }],
   qiyam: [{ x: -8, y: 132, elbow: [-66, 162], front: true }, { x: 12, y: 126, elbow: [70, 158], front: true }],
@@ -1803,7 +2173,7 @@ const POSES: Record<PoseName, [ArmS | null, ArmS | null]> = {
 /** With something held in the right hand only (a masbaha, a lantern), a feeling is played by the free left arm: its
  *  own half of the pose, or the right arm's mirrored where that arm is the one that says it (a hand at the chin, a
  *  fist up, a fist pump, a point). The drawn right arm keeps holding the item. */
-const ONE_RIGHT: Partial<Record<PoseName, 1>> = { think: 1, determined: 1 };
+const ONE_RIGHT: Partial<Record<PoseName, 1>> = { think: 1, determined: 1, chin: 1 };
 /** The courses' action pictures: a still with its arms placed by hand (`figureArms`). */
 let CUSTOM: [ArmS | null, ArmS | null] | null = null;
 export type { ArmS };
@@ -1833,6 +2203,7 @@ export const POSE_FACE: Record<PoseName, Xp> = {
   heart: 'calm', pump: 'laugh', point: 'aside', thumb: 'wink',
   grateful: 'thanks', shy: 'shy', determined: 'set', excited: 'excited', relief: 'relief', welcome: 'happy', listen: 'listen', sleepy: 'yawn',
   takbir: 'read', qiyam: 'read',
+  clap: 'happy', laugh: 'laugh', peek: 'aside', amazed: 'wow', hug: 'thanks', chin: 'think', offer: 'kind',
 };
 /** Where one arm is `t` of the way from rest to a pose (u units): on the way it swings out in an arc and bends a
  *  little; past 1 it overshoots (the follow-through), then settles. A cup, a point or a thumbs up stays a fist until
@@ -2140,6 +2511,11 @@ export function figureSvg(f: Fig, o: { label?: string; size?: number; still?: bo
 }
 /** The prize backgrounds' own touches (centre x, y, radius r): stars on the aurora, rays on the sun. */
 export function bgDeco(bg: number, x: number, y: number, r: number): string {
+  // The Devoted backgrounds reach the disc's edge, so they are clipped to it.
+  if (bg >= 15 && bg <= 26) return clipped(`M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`, bgDeco0(bg, x, y, r));
+  return bgDeco0(bg, x, y, r);
+}
+function bgDeco0(bg: number, x: number, y: number, r: number): string {
   if (bg === 13 || bg === 14) return bgHQ(bg, x, y, r);
   if (bg === 8) return [[-.55, -.5, .09], [.5, -.62, .07], [.62, .1, .06], [-.7, .25, .05], [.1, -.8, .05]].map(([a, b, k]) => {
     const cx = x + a * r, cy = y + b * r, R = k * r;
@@ -2162,6 +2538,40 @@ export function bgDeco(bg: number, x: number, y: number, r: number): string {
     const p = (rr: number, t: number) => `${(x + Math.cos(t) * rr).toFixed(2)} ${(y + Math.sin(t) * rr).toFixed(2)}`;
     return `<path d="M${x} ${y}L${p(r * .97, a - w)}L${p(r * .97, a + w)}Z" fill="#fff6c8" opacity="${i % 2 ? .22 : .38}"/>`;
   }).join('');
+  if (bg >= 18 && bg <= 26) return dvScene(bg, x, y, r);
+  if (bg === 15) {
+    // Rajab: a carved Lamu door, its studs and lintel, and the line of the sea.
+    const w = r * .46, top = y - r * .52, bot = y + r;
+    let d = `<rect x="${n2(x - w / 2)}" y="${n2(top)}" width="${n2(w)}" height="${n2(bot - top)}" rx="${n2(r * .04)}" fill="#fff" opacity=".2"/>`
+      + `<path d="M${n2(x - w * .62)} ${n2(top - r * .02)}Q${n2(x)} ${n2(top - r * .2)} ${n2(x + w * .62)} ${n2(top - r * .02)}" stroke="#fff" stroke-width="${n2(r * .05)}" fill="none" opacity=".35"/>`
+      + `<path d="M${n2(x)} ${n2(top + r * .06)}V${n2(bot)}" stroke="#fff" stroke-width="${n2(r * .02)}" opacity=".3"/>`;
+    for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) d += `<circle cx="${n2(x + sd * w * .25)}" cy="${n2(top + r * (.18 + i * .2))}" r="${n2(r * .025)}" fill="#fff4d0" opacity=".7"/>`;
+    return d + `<path d="M${x - r} ${n2(y + r * .3)}Q${x} ${n2(y + r * .22)} ${x + r} ${n2(y + r * .3)}" stroke="#fff" stroke-width="${n2(r * .03)}" fill="none" opacity=".35"/>`;
+  }
+  if (bg === 16) {
+    // Sha'ban: the moon rising over mud-brick towers with their wooden beams.
+    let d = `<circle cx="${n2(x + r * .42)}" cy="${n2(y - r * .48)}" r="${n2(r * .2)}" fill="#fff1c8" opacity=".9"/><circle cx="${n2(x + r * .42)}" cy="${n2(y - r * .48)}" r="${n2(r * .34)}" fill="#fff1c8" opacity=".18"/>`;
+    for (const [a, h, w] of [[-.62, .55, .16], [-.3, .78, .2], [.04, .62, .18], [.38, .86, .22], [.7, .5, .16]]) {
+      const cx = x + a * r, tw = w * r, tt = y + r * (1 - h);
+      d += `<path d="M${n2(cx - tw / 2)} ${n2(y + r)}V${n2(tt + tw * .4)}Q${n2(cx)} ${n2(tt - tw * .3)} ${n2(cx + tw / 2)} ${n2(tt + tw * .4)}V${n2(y + r)}Z" fill="#4a2440" opacity=".55"/>`;
+      for (let j = 1; j <= 3; j++) d += `<path d="M${n2(cx - tw * .7)} ${n2(tt + j * r * .14)}H${n2(cx + tw * .7)}" stroke="#4a2440" stroke-width="${n2(r * .025)}" opacity=".55"/>`;
+    }
+    return d;
+  }
+  if (bg === 17) {
+    // Ramadan: old city rooftops and domes under a string of lit lanterns.
+    let d = `<path d="M${x - r} ${n2(y - r * .5)}Q${x} ${n2(y - r * .18)} ${x + r} ${n2(y - r * .5)}" stroke="#fff" stroke-width="${n2(r * .018)}" fill="none" opacity=".45"/>`;
+    for (let i = 0; i < 7; i++) {
+      const t = (i + .5) / 7, cx = x - r + t * 2 * r, cy = y - r * .5 + Math.sin(t * Math.PI) * r * .3, w = r * .055;
+      d += `<circle cx="${n2(cx)}" cy="${n2(cy + w * 2)}" r="${n2(w * 2.6)}" fill="#ffd36b" opacity=".28"/><path d="M${n2(cx - w)} ${n2(cy + w * .6)}Q${n2(cx)} ${n2(cy - w * .6)} ${n2(cx + w)} ${n2(cy + w * .6)}V${n2(cy + w * 3)}H${n2(cx - w)}Z" fill="#ffcf55"/>`;
+    }
+    const sky = `M${x - r} ${y + r}V${n2(y + r * .5)}H${n2(x - r * .62)}V${n2(y + r * .36)}H${n2(x - r * .34)}V${n2(y + r * .46)}`
+      + `Q${n2(x - r * .2)} ${n2(y + r * .12)} ${n2(x - r * .06)} ${n2(y + r * .46)}H${n2(x + r * .08)}V${n2(y + r * .06)}H${n2(x + r * .16)}V${n2(y + r * .3)}`
+      + `H${n2(x + r * .34)}V${n2(y + r * .4)}Q${n2(x + r * .52)} ${n2(y + r * .1)} ${n2(x + r * .7)} ${n2(y + r * .4)}H${x + r}V${y + r}Z`;
+    d += `<path d="${sky}" fill="#0a0620" opacity=".55"/>`;
+    for (const [a, b] of [[-.5, .62], [.0, .66], [.24, .52], [.6, .58]]) d += `<rect x="${n2(x + a * r)}" y="${n2(y + b * r)}" width="${n2(r * .05)}" height="${n2(r * .07)}" rx="${n2(r * .02)}" fill="#ffcf55" opacity=".8"/>`;
+    return d;
+  }
   if (bg === 12) {
     // Night of Qadr: soft light coming down from above, a thin crescent, a few rising lights.
     const rays = [-.5, -.22, .06, .34, .6].map((a, i) => {
@@ -2173,6 +2583,69 @@ export function bgDeco(bg: number, x: number, y: number, r: number): string {
       `<circle cx="${(x + a * r).toFixed(2)}" cy="${(y + b * r).toFixed(2)}" r="${(k * r * 2.4).toFixed(2)}" fill="#ffd36b" opacity=".25"/><circle cx="${(x + a * r).toFixed(2)}" cy="${(y + b * r).toFixed(2)}" r="${(k * r).toFixed(2)}" fill="#fff6d8"/>`).join('');
   }
   return '';
+}
+/** The Devoted backgrounds for Shawwal → Jumada al-Akhirah, in the disc's own units (centre x, y, radius r). Places
+ *  only, no people. */
+function dvScene(bg: number, x: number, y: number, r: number): string {
+  const X = (a: number) => n2(x + a * r), Y = (b: number) => n2(y + b * r), R = (k: number) => n2(k * r);
+  const lights = (c: string[], b0: number, sag: number) => `<path d="M${X(-1)} ${Y(b0)}Q${X(0)} ${Y(b0 + sag)} ${X(1)} ${Y(b0)}" stroke="#fff" stroke-width="${R(.012)}" fill="none" opacity=".5"/>`
+    + Array.from({ length: 9 }, (_, i) => { const t = (i + .5) / 9, b = b0 + 2 * t * (1 - t) * sag * 2 * .5 + sag * 0; return `<circle cx="${X(-1 + 2 * t)}" cy="${Y(b0 + 4 * t * (1 - t) * sag * .5)}" r="${R(.06)}" fill="${c[i % c.length]}" opacity=".3"/><circle cx="${X(-1 + 2 * t)}" cy="${Y(b0 + 4 * t * (1 - t) * sag * .5)}" r="${R(.028)}" fill="${c[i % c.length]}"/>`; void b; }).join('');
+  switch (bg) {
+    case 18: // Shawwal: a courtyard's arches under strings of Eid lights
+      return lights(['#fff3c4', '#ffd25e', '#ffb0c8', '#9ff5da'], -.55, .36) + lights(['#ffd25e', '#fff3c4'], -.25, .22)
+        + `<path d="M${X(-1)} ${Y(1)}V${Y(.3)}H${X(1)}V${Y(1)}Z" fill="#5a2340" opacity=".5"/>`
+        + [-.6, 0, .6].map((a) => `<path d="M${X(a - .2)} ${Y(1)}V${Y(.55)}Q${X(a - .2)} ${Y(.38)} ${X(a)} ${Y(.34)}Q${X(a + .2)} ${Y(.38)} ${X(a + .2)} ${Y(.55)}V${Y(1)}Z" fill="#ffd6a8" opacity=".35"/>`).join('');
+    case 19: { // Dhul Qa'dah: the tower houses of Sana'a, white gypsum round their windows
+      let d = '';
+      for (const [a, w, h] of [[-.7, .32, .7], [-.32, .3, .95], [.06, .34, .8], [.46, .3, 1.05], [.84, .3, .66]]) {
+        d += `<rect x="${X(a - w / 2)}" y="${Y(1 - h)}" width="${R(w)}" height="${R(h + .1)}" fill="#7a3a22" opacity=".6"/>`;
+        for (let k = 0; k < 3; k++) { const wy = 1 - h + .12 + k * .22; if (wy > .9) break; d += `<path d="M${X(a - .06)} ${Y(wy + .08)}V${Y(wy)}Q${X(a)} ${Y(wy - .06)} ${X(a + .06)} ${Y(wy)}V${Y(wy + .08)}Z" fill="#fff4e0" opacity=".85"/>`; }
+      }
+      return d;
+    }
+    case 20: // Dhul Hijjah: a mountain pass at dawn, the light coming through it
+      return `<circle cx="${X(0)}" cy="${Y(.1)}" r="${R(.3)}" fill="#fff1c8" opacity=".55"/><circle cx="${X(0)}" cy="${Y(.1)}" r="${R(.16)}" fill="#fff6dc"/>`
+        + `<path d="M${X(-1)} ${Y(1)}V${Y(.05)}L${X(-.55)} ${Y(-.3)}L${X(-.18)} ${Y(.25)}L${X(0)} ${Y(.42)}L${X(.18)} ${Y(.25)}L${X(.55)} ${Y(-.36)}L${X(1)} ${Y(.1)}V${Y(1)}Z" fill="#3b2c6e" opacity=".6"/>`
+        + `<path d="M${X(-1)} ${Y(1)}V${Y(.5)}Q${X(-.3)} ${Y(.38)} ${X(0)} ${Y(.62)}Q${X(.4)} ${Y(.42)} ${X(1)} ${Y(.55)}V${Y(1)}Z" fill="#241a4a" opacity=".7"/>`;
+    case 21: // Muharram: a still sea at first light
+      return `<circle cx="${X(.1)}" cy="${Y(.12)}" r="${R(.2)}" fill="#fff4dc"/><rect x="${X(-1)}" y="${Y(.12)}" width="${R(2)}" height="${R(1)}" fill="#3f7fb0" opacity=".55"/>`
+        + [.2, .3, .42, .56].map((b, i) => `<path d="M${X(.1 - .3 + i * .05)} ${Y(b)}H${X(.1 + .3 - i * .05)}" stroke="#fff4dc" stroke-width="${R(.02)}" stroke-linecap="round" opacity="${.8 - i * .15}"/>`).join('');
+    case 22: { // Safar: the caravan route under the stars, over the dunes
+      let d = [[-.6, -.6], [-.2, -.75], [.4, -.6], [.7, -.3], [-.75, -.15], [.15, -.35], [-.35, -.4]].map(([a, b], i) => `<path d="${star4(x + a * r, y + b * r, r * (i % 3 ? .03 : .05))}" fill="#fff6d8"/>`).join('');
+      d += `<path d="M${X(-1)} ${Y(1)}V${Y(.3)}Q${X(-.4)} ${Y(.1)} ${X(.1)} ${Y(.35)}Q${X(.6)} ${Y(.15)} ${X(1)} ${Y(.3)}V${Y(1)}Z" fill="#c98a4a" opacity=".55"/>`
+        + `<path d="M${X(-1)} ${Y(1)}V${Y(.6)}Q${X(0)} ${Y(.4)} ${X(1)} ${Y(.65)}V${Y(1)}Z" fill="#8a5a2a" opacity=".6"/>`
+        + `<path d="M${X(-.7)} ${Y(.95)}Q${X(-.1)} ${Y(.6)} ${X(.5)} ${Y(.42)}" stroke="#ffe0a8" stroke-width="${R(.02)}" fill="none" stroke-dasharray="${R(.04)} ${R(.05)}" opacity=".7"/>`;
+      return d;
+    }
+    case 23: { // Rabi' al-Awwal: an orchard in blossom
+      let d = `<path d="M${X(-1)} ${Y(1)}V${Y(.6)}Q${X(0)} ${Y(.5)} ${X(1)} ${Y(.6)}V${Y(1)}Z" fill="#8fd08a" opacity=".55"/>`;
+      for (const [a, b, k] of [[-.6, .2, .3], [.05, .05, .36], [.62, .25, .28]]) {
+        d += `<path d="M${X(a)} ${Y(.62)}V${Y(b + .05)}" stroke="#8a5a3a" stroke-width="${R(.04)}"/>`;
+        for (let i = 0; i < 9; i++) { const t = i * 2.4; d += `<circle cx="${X(a + Math.cos(t) * k * (.3 + (i % 3) * .3))}" cy="${Y(b - .05 + Math.sin(t) * k * .55 * (.3 + (i % 3) * .3))}" r="${R(k * .26)}" fill="${i % 2 ? '#ffc4d4' : '#fff0f4'}" opacity=".9"/>`; }
+      }
+      return d;
+    }
+    case 24: // Rabi' al-Akhir: rice terraces stepping down the hill
+      return [0, 1, 2, 3, 4].map((i) => { const b = -.1 + i * .24; return `<path d="M${X(-1)} ${Y(b + .14)}Q${X(-.3)} ${Y(b - .04 + (i % 2) * .05)} ${X(.3)} ${Y(b + .06)}Q${X(.7)} ${Y(b + .12)} ${X(1)} ${Y(b)}V${Y(1.1)}H${X(-1)}Z" fill="${['#9be07a', '#6cc25a', '#4fa848', '#3b8f3e', '#2f7a35'][i]}" opacity=".75"/>`
+        + `<path d="M${X(-1)} ${Y(b + .14)}Q${X(-.3)} ${Y(b - .04 + (i % 2) * .05)} ${X(.3)} ${Y(b + .06)}Q${X(.7)} ${Y(b + .12)} ${X(1)} ${Y(b)}" stroke="#e8ffd0" stroke-width="${R(.012)}" fill="none" opacity=".7"/>`; }).join('');
+    case 25: { // Jumada al-Ula: snow on a Samarkand-blue ribbed dome
+      let d = `<path d="M${X(-1)} ${Y(1)}V${Y(.62)}Q${X(0)} ${Y(.5)} ${X(1)} ${Y(.62)}V${Y(1)}Z" fill="#fff" opacity=".85"/>`
+        + `<path d="M${X(-.34)} ${Y(.62)}V${Y(.18)}H${X(.34)}V${Y(.62)}Z" fill="#c9a77a" opacity=".85"/>`
+        + `<path d="M${X(-.34)} ${Y(.3)}H${X(.34)}" stroke="#2f7fc0" stroke-width="${R(.05)}" opacity=".8"/>`;
+      const dome = `M${X(-.38)} ${Y(.18)}Q${X(-.46)} ${Y(-.12)} ${X(-.2)} ${Y(-.36)}Q${X(0)} ${Y(-.52)} ${X(0)} ${Y(-.62)}Q${X(0)} ${Y(-.52)} ${X(.2)} ${Y(-.36)}Q${X(.46)} ${Y(-.12)} ${X(.38)} ${Y(.18)}Z`;
+      d += `<path d="${dome}" fill="#2c8fd0"/>`;
+      for (const k of [-.24, -.08, .08, .24]) d += `<path d="M${X(k * 1.4)} ${Y(.18)}Q${X(k * 1.3)} ${Y(-.2)} ${X(0)} ${Y(-.58)}" stroke="#7fd6ea" stroke-width="${R(.018)}" fill="none" opacity=".8"/>`;
+      d += `<path d="M${X(-.2)} ${Y(-.36)}Q${X(0)} ${Y(-.52)} ${X(0)} ${Y(-.62)}Q${X(0)} ${Y(-.52)} ${X(.2)} ${Y(-.36)}Q${X(0)} ${Y(-.42)} ${X(-.2)} ${Y(-.36)}Z" fill="#fff"/>`
+        + `<path d="M${X(-.4)} ${Y(.18)}Q${X(0)} ${Y(.12)} ${X(.4)} ${Y(.18)}Q${X(0)} ${Y(.24)} ${X(-.4)} ${Y(.18)}Z" fill="#fff"/>`
+        + `<path d="M${X(0)} ${Y(-.62)}V${Y(-.74)}" stroke="#e8c36a" stroke-width="${R(.02)}"/>`;
+      return d + [[-.7, -.5], [.7, -.4], [-.8, .2], [.8, .3], [-.6, .45], [.62, .5], [.32, -.72], [-.36, -.7]].map(([a, b]) => `<circle cx="${X(a)}" cy="${Y(b)}" r="${R(.03)}" fill="#fff" opacity=".9"/>`).join('');
+    }
+    default: // Jumada al-Akhirah: the Atlas mountains at dusk, a first star
+      return `<path d="${star4(x + .5 * r, y - .6 * r, r * .06)}" fill="#fff6d8"/>`
+        + `<path d="M${X(-1)} ${Y(1)}V${Y(.2)}L${X(-.6)} ${Y(-.15)}L${X(-.3)} ${Y(.12)}L${X(.1)} ${Y(-.3)}L${X(.5)} ${Y(.1)}L${X(.8)} ${Y(-.05)}L${X(1)} ${Y(.1)}V${Y(1)}Z" fill="#4a2a5e" opacity=".55"/>`
+        + `<path d="M${X(-.6)} ${Y(-.15)}L${X(-.5)} ${Y(-.06)}L${X(-.68)} ${Y(-.07)}ZM${X(.1)} ${Y(-.3)}L${X(.22)} ${Y(-.18)}L${X(-.02)} ${Y(-.19)}Z" fill="#fff" opacity=".7"/>`
+        + `<path d="M${X(-1)} ${Y(1)}V${Y(.55)}Q${X(0)} ${Y(.35)} ${X(1)} ${Y(.55)}V${Y(1)}Z" fill="#2c1838" opacity=".7"/>`;
+  }
 }
 /** Head and shoulders for an avatar disc: SVG markup in the disc's own units (centre 20,20, radius r). */
 export function bustMarkup(f: Fig, r = 17, zoom = false): string {
