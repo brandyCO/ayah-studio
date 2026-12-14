@@ -535,3 +535,5 @@ dialog.su.go { opacity: 1; }
 .lpv-win { position: absolute; display: block; border-radius: 50%; overflow: hidden; }
 .lpv.grey { filter: grayscale(1) contrast(.62) brightness(1.18); }
 @media (prefers-color-scheme: dark) { .screen.lp .lpv.grey { filter: grayscale(1) contrast(.5) brightness(.62); } }
+.lp-prac { position: relative; }
+.lp-prac.has-dot::after { content: ''; position: absolute; top: -4px; inset-inline-end: -4px; width: 14px; height: 14px; border-radius: 50%; background: #ff4b4b; box-shadow: 0 0 0 3px var(--bg, #fff); }

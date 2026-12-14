@@ -115,6 +115,29 @@ export function recall(key: string): number {
   return Math.pow(2, -days / h[0]);
 }
 
+/** The daily 2-minute review: the lines of a course starting to slip (recall under 0.75), weakest first. */
+export function dueLines(c: string, max = 6): { u: string; i: number; ln: number; r: number }[] {
+  const out: { u: string; i: number; ln: number; r: number }[] = [];
+  for (const k of Object.keys(load().h)) {
+    const p = k.split(':');
+    if (p.length !== 4 || p[0] !== c || !/^\d+$/.test(p[3])) continue;
+    const r = recall(k);
+    if (r < 0.75) out.push({ u: p[1], i: Number(p[2]), ln: Number(p[3]), r });
+  }
+  return out.sort((a, b) => a.r - b.r).slice(0, max);
+}
+const RV = 'courseReviewDay';
+const today = () => new Date().toDateString();
+/** Today's review is waiting: at least two lines slipping and not reviewed yet today. */
+export function reviewWaiting(c: string): number {
+  try { if ((JSON.parse(localStorage.getItem(RV) || '{}') as Record<string, string>)[c] === today()) return 0; } catch { /* ignore */ }
+  const n = dueLines(c).length;
+  return n >= 2 ? n : 0;
+}
+export function reviewDone(c: string) {
+  try { const all = JSON.parse(localStorage.getItem(RV) || '{}') as Record<string, string>; all[c] = today(); localStorage.setItem(RV, JSON.stringify(all)); } catch { /* ignore */ }
+}
+
 /** The weakest recall among an item's lines ("c:u:i"), or null when never asked yet. */
 export function itemRecall(c: string, u: string, i: number): number | null {
   const pre = `${c}:${u}:${i}:`; let low: number | null = null;

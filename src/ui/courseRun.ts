@@ -28,7 +28,7 @@ import { spentLabel } from './learnLamps';
 import { sfx } from './sfx';
 import { mark } from '../usage';
 import { sayLines, sayText, voicedOf, stopVoice, voiceOf } from '../data/courseVoice';
-import { answered, cardId, flushAnswers, recall, refreshPool, seenFmt, tune } from '../data/courseModel';
+import { answered, cardId, dueLines, flushAnswers, recall, refreshPool, reviewDone, seenFmt, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
 const WEAK = 'courseWeak';
@@ -464,7 +464,7 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
 // ---------- the run ----------
 
 export interface Prep { c: Kind; unitId: string; which: string; test: boolean; step: number; map: CourseMap; units: Unit[]; u: Unit; cards: Card[];
-  /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend' | 'timed'; /** legendary: mistakes allowed (one per 7 lines of a long hadith, at least 2 = out at the 3rd) */ allow?: number; unitOf?: Map<Card, string>;
+  /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend' | 'timed' | 'review'; /** legendary: mistakes allowed (one per 7 lines of a long hadith, at least 2 = out at the 3rd) */ allow?: number; unitOf?: Map<Card, string>;
   /** a lesson of the hadith met here, in the source's words (Try it today) */ quest?: string;
   /** the seed its cards were made from, and where a left lesson was */ seed?: number; resume?: import('../data/courseOpts').Resume;
   /** a hadith's line as written, and its voice (the lesson-end summary's lines to review) */ lineOf?: (item: number, ln: number) => { s: string; play?: () => void } | null }
@@ -477,6 +477,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   const test = which === 'jump' || which === 'cp' || which === 'unlock' || which === 'place' || which === 'here';
   const step = test ? UNIT_ROUNDS : Number(which) || 0;
   if (!u) return 'back';
+  if (which === 'review') return prepareReview(c, map, units, u);
   if (which === 'practice' || which === 'legend' || which === 'timed') return prepareExtra(c, map, units, u, which);
   let it: Items | null = null;
   // A test samples the units it covers: the level's (checkpoint) or the levels before (jump).
@@ -567,6 +568,31 @@ async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, whi
   if (!out.length) return 'back';
   const arcLegend = which === 'legend' && isArc(c, u.id, loaded[0].it!);
   return { c, unitId: u.id, which, test: false, step: UNIT_ROUNDS, map, units, u, cards: out, mode: which, unitOf, seed: arcLegend ? seed : undefined, resume: arcLegend ? res ?? undefined : undefined, allow: arcLegend ? Math.max(2, Math.ceil(out.length / 7) - 1 + 2) : undefined };
+}
+
+/** The daily 2-minute review (spec 20): the lines starting to slip, weakest first, each asked from memory once (the harder
+ *  the further it slipped), the first two also by ear when they have a voice; ~8 cards, no lamps. */
+async function prepareReview(c: Kind, map: CourseMap, units: Unit[], u: Unit): Promise<Prep | 'back' | 'empty'> {
+  const due = dueLines(c, 6);
+  if (!due.length) return prepareExtra(c, map, units, u, 'practice');
+  const ids = [...new Set(due.map((d) => d.u))];
+  const loaded = new Map<string, Items>();
+  await Promise.all(ids.map(async (id) => { const x = units.find((y) => y.id === id); const it = x ? await itemsOf(c, map, x).catch(() => null) : null; if (it?.items.length) loaded.set(id, it); }));
+  const seed = Date.now() & 0xffffff, rnd = seeded(seed);
+  const unitOf = new Map<Card, string>(), cards: Card[] = [];
+  const add = (card: Card | null, id: string) => { if (card && cards.length < 8) { unitOf.set(card, id); cards.push(card); } };
+  due.forEach((d, k) => {
+    const it = loaded.get(d.u);
+    if (it?.kind !== 'hadith') return;
+    const x = it.items[d.i];
+    if (!x) return;
+    if (k < 2 && x.say && x.sayL?.[d.ln]) add(hearCard(it, d.i, d.ln, seed + k), d.u);
+    const kind: MemoryKind = d.r < 0.3 ? 'pieces' : d.r < 0.55 ? 'fade' : 'letters';
+    add(memoryCard(x, d.i, kind, d.ln, d.r < 0.3 ? 1 : 2, rnd), d.u);
+  });
+  if (cards.length < 3) return prepareExtra(c, map, units, u, 'practice');
+  const first = units.find((y) => y.id === due[0].u) ?? u;
+  return { c, unitId: first.id, which: 'review', test: false, step: UNIT_ROUNDS, map, units, u: first, cards: withOpts(cards), mode: 'review', unitOf };
 }
 
 export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string }
@@ -697,7 +723,7 @@ export class LessonRun {
   /** The time each question took, right or wrong, sent with the anonymous daily counts (no id, no answer): which kinds are slow or hard. */
   private timeIt(card: Card, ok: boolean) {
     const s = (performance.now() - this.shownAt) / 1000;
-    if (!this.missed.has(card)) { const { c, unitId, step } = this.p; answered(c, modelId(c, unitId, step, card), memKeyOf(c, unitId, card), ok, s * 1000); }
+    if (!this.missed.has(card)) { const { c, unitId, step } = this.p; const uid = this.p.unitOf?.get(card) ?? unitId; answered(c, modelId(c, uid, step, card), memKeyOf(c, uid, card), ok, s * 1000); }
     const b = s < 5 ? '5' : s < 10 ? '10' : s < 20 ? '20' : s < 40 ? '40' : 'x';
     const kind = `${card.k}${card.hard ? '-h' : ''}`;
     mark(`ev:q-${kind}-${ok ? 'r' : 'w'}-${b}`);
@@ -877,7 +903,7 @@ export class LessonRun {
       this.right++; this.combo++; if (card.hard) this.hardRight++;
       sfx.right(this.combo);
       if (!this.missed.has(card)) { setWeak(c, unitId, card.item, false); if (card.ln != null) setWeakLine(c, unitId, card.item, card.ln, false); }
-      if (this.p.mode === 'practice' && !this.missed.has(card)) cameBack(c, unitId, card.item);
+      if ((this.p.mode === 'practice' || this.p.mode === 'review') && !this.missed.has(card)) cameBack(c, this.p.unitOf?.get(card) ?? unitId, card.item);
       if ([3, 5, 10, 15].includes(this.combo)) { this.cheer = this.combo; this.cheers++; }
     } else {
       this.combo = 0; this.mistakes++; sfx.wrong();
@@ -1052,7 +1078,9 @@ export class LessonRun {
       this.back();
       return;
     }
-    await this.showEnd({ title: ct(legend ? (pass ? 'c.legendWon' : 'c.legendLost') : 'c.practiceDone'), sub: legend ? unitTitle(u, units.indexOf(u)) : ct('c.practiceSub'),
+    const review = mode === 'review';
+    if (review) reviewDone(c);
+    await this.showEnd({ title: ct(legend ? (pass ? 'c.legendWon' : 'c.legendLost') : review ? 'c.drDone' : 'c.practiceDone'), sub: legend ? unitTitle(u, units.indexOf(u)) : review ? ct('c.drEnd') : ct('c.practiceSub'),
       xp: pass ? 15 + (flawless ? 10 : 0) : 0, acc, time: clock(ms), flawless, pass, bonus: 0, legend });
     this.done = true; this.emit();
     if (!pass) { this.back(); return; }
@@ -1066,9 +1094,9 @@ export class LessonRun {
     } else {
       earnLamp();
       // Light for the first practice of the day only
-      const id = `cpr:${c}`, light = goalClaimed(id) ? 0 : 10;
+      const id = `${review ? 'crv' : 'cpr'}:${c}`, light = goalClaimed(id) ? 0 : 10;
       if (light) claimGoal(id, light);
-      await celebrate({ kind: 'lantern', kicker: ct('c.practiceDone'), title: ct('c.practiceSub'), sub: '', stats: [] }, null, light);
+      await celebrate({ kind: 'lantern', kicker: ct(review ? 'c.drDone' : 'c.practiceDone'), title: ct(review ? 'c.drEnd' : 'c.practiceSub'), sub: '', stats: [] }, null, light);
     }
     await streakAfter();
     this.back();

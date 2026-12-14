@@ -22,6 +22,7 @@ import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, type Act, type Item, type Step } from '../../ui/courseModel';
+import { reviewWaiting } from '../../data/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
 import { dayRing } from './dayRing';
@@ -90,7 +91,7 @@ export function mount(root: HTMLElement): () => void {
   root.append(tabBar('learn')); // the app's frame (the phone draws its own bar from it)
   const c = currentCourse();
   let units: Extract<Item, { k: 'unit' }>[] = [], pinId: string | null = null, sy = 0, divs: [string, number][] = [];
-  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act } } | null = null, first = true, warmed = false;
+  let map: CourseMap | null = null, failed = false, earlier = 2, ask: { sub: string; go: Act; title?: string; label?: string; alt?: { label: string; go: Act }; alt2?: { label: string; go: Act } } | null = null, first = true, warmed = false;
   const scr = surface(SID, root, async (tp, L) => {
     if (isTopic(c)) {
       const known = await topics().catch(() => null);
@@ -168,6 +169,7 @@ export function mount(root: HTMLElement): () => void {
         tx(q.title ?? ct('c.jump'), 20, q.alt ? VIOLET[1] : L.text, { wt: 900 }), tx(q.sub, 15, L.muted, { lh: 21 }),
         chunky(q.label ?? ct('c.jumpGo'), tp.on(() => { ask = null; act(q.go); }), q.alt ? VIOLET[0] : GREEN[0], q.alt ? VIOLET[1] : GREEN[1]),
         q.alt ? chunky(q.alt.label, tp.on(() => { const g = q.alt!.go; ask = null; act(g); }), L.soft, L.line, L.text, { bd: [2, L.line] }) : null,
+        q.alt2 ? chunky(q.alt2.label, tp.on(() => { const g = q.alt2!.go; ask = null; act(g); }), L.soft, L.line, L.text, { bd: [2, L.line] }) : null,
         chunky(t('common.cancel'), tp.on(() => { ask = null; scr.paint(); }), L.soft, L.line, L.text, { bd: [2, L.line] }));
     } else if (m.next || coursePractice(c, map)) {
       const n = m.next, D = [...LW, 'lp-dock'], pr = coursePractice(c, map);
@@ -180,8 +182,14 @@ export function mount(root: HTMLElement): () => void {
         n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); act(n.act); }), label: ct('c.continue') },
           colN({ grow: 1 }, tx(ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase(), bT.z!, WHITE, { wt: bT.wt, ls: bT.ls }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
           img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
-        pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => { haptic(); ask = { title: ct('c.practice'), sub: ct('c.practiceHub'), go: { t: 'go', u: pr.u, n: 'practice' }, label: ct('c.practiceMistakes'), alt: { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } } }; scr.paint(); }), label: ct('c.practice') },
-          img(bK, 24), tx(ct('c.practice'), 10, WHITE, { wt: 900, ln: 1 })) : null);
+        pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => {
+          haptic();
+          const rv = reviewWaiting(c), timed = { label: ct('c.timed'), go: { t: 'go', u: pr.u, n: 'timed' } as Act }, mist = { label: ct('c.practiceMistakes'), go: { t: 'go', u: pr.u, n: 'practice' } as Act };
+          ask = rv ? { title: ct('c.dr'), sub: ct('c.drSub', { n: rv }), go: { t: 'go', u: pr.u, n: 'review' }, label: ct('c.drGo'), alt: mist, alt2: timed }
+            : { title: ct('c.practice'), sub: ct('c.practiceHub'), go: mist.go, label: mist.label, alt: timed };
+          scr.paint(); }), label: ct('c.practice') },
+          img(bK, 24), tx(ct('c.practice'), 10, WHITE, { wt: 900, ln: 1 }),
+          reviewWaiting(c) ? colN({ w: 14, h: 14, r: 7, bg: '#ffff4b4b', abs: [-4, -4, null, null] }) : null) : null);
     }
     // The first show starts with the step to do now in the middle of the screen (laid out here, nothing read from the page).
     let at: number | undefined;
