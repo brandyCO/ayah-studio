@@ -379,22 +379,32 @@ export function startNativePages(r: Reader) {
     const ok = !dead && !wide() && !!pg && r.atRest() && clear(v) && paperSig !== '' && !document.documentElement.classList.contains('kit-full');
     const pl = r.playing(), sl = r.selection();
     const rest = ok && !!pg && have.get(p) === inkSig(pg, p) && paperSig === paperSigOf(pg) && !pg.querySelector('.pulse, .stop-here');
-    const root = pg ?? r.view;
-    const acc = getComputedStyle(root).getPropertyValue('--accent');
-    const area = getComputedStyle(r.area);
     return {
       on: ok, page: p, turn, ready: !!pg && r.atRest(),
       x: v.left, y: v.top, w: v.width, h: v.height, gap: GAP, dpr: dprNow(), count: r.count,
       keep: [p - 2, p - 1, p, p + 1, p + 2].filter((q) => q >= 1 && q <= r.count),
       play: pl ? [pl.s, pl.a, pl.w ?? 0] : null,
       sel: sl ? [sl.surah, sl.lo, sl.hi] : null,
-      colors: {
-        play: argb(acc, 0.13), word: argb(acc), sel: argb(getComputedStyle(root).getPropertyValue('--sel') || 'rgba(0,0,0,.1)'),
-        back: argb(area.backgroundColor), skel: argb(getComputedStyle(root).color, 0.08),
-      },
-      reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      colors: colorsOf(pg ?? r.view),
+      reduce: reduce.matches,
       rest, holes: rest ? holesOver(v) : [],
     };
+  }
+
+  // The colours change only with the theme, light / dark or the page's own classes: read again only then (each look
+  // used to read four computed styles; QA run 146: the reader's looks took 300-470 ms a second at 6x while it opened).
+  let colorKey = '', colors: Arm['colors'] | null = null;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  function colorsOf(root: HTMLElement): Arm['colors'] {
+    const d = document.documentElement, k = `${d.className}|${d.dataset.theme ?? ''}|${root.className}|${r.area.className}`;
+    if (colors && k === colorKey) return colors;
+    const cs = getComputedStyle(root), acc = cs.getPropertyValue('--accent');
+    colors = {
+      play: argb(acc, 0.13), word: argb(acc), sel: argb(cs.getPropertyValue('--sel') || 'rgba(0,0,0,.1)'),
+      back: argb(getComputedStyle(r.area).backgroundColor), skel: argb(cs.color, 0.08),
+    };
+    colorKey = k;
+    return colors;
   }
 
   /** Everything the page shows over the pages' window: the siblings along the reader's way up to the body (where
@@ -516,7 +526,17 @@ export function startNativePages(r: Reader) {
       }
     } catch { /* tried again at the next page */ }
   }
-  function queue() { if (queued || dead) return; queued = true; requestAnimationFrame(() => { queued = false; void sync(); }); }
+  function queue() { if (queued || dead) return; queued = true; requestAnimationFrame(() => { queued = false; lastSync = performance.now(); void sync(); }); }
+  // What only might have changed (a mutation round the reader, the tick) is looked at no more than every 250 ms, after the
+  // frame: while the reader opens, the page's own work mutates the tree all the time and every look forced a layout (nine
+  // hit tests). A turn, a recitation step, a selection or a resize still look at once (queue).
+  let lastSync = 0, soonT = 0, active = 0, ticks = 0;
+  function soon() {
+    if (queued || soonT || dead) return;
+    const wait = Math.max(0, lastSync + 250 - performance.now());
+    soonT = window.setTimeout(() => { soonT = 0; queue(); }, wait);
+  }
+  const stir = () => { active = performance.now(); };
 
   function problem(e: unknown) {
     failed++;
@@ -528,9 +548,10 @@ export function startNativePages(r: Reader) {
     if (dead) return;
     dead = true;
     offs.forEach((f) => f());
-    clearInterval(tick);
+    clearInterval(tick); clearTimeout(soonT);
     watch.disconnect();
     removeEventListener('resize', queue);
+    removeEventListener('pointerdown', stir, true);
     const off = () => void send('off', {}).catch(() => {});
     if (until) void until.then(off, off); else off();
     if (why) void import('../errors').then((m) => m.sentry()).then((S) => S?.captureMessage(`native mushaf off: ${why}`)).catch(() => {});
@@ -551,20 +572,26 @@ export function startNativePages(r: Reader) {
   const back = () => { if (document.visibilityState !== 'visible' || dead) return; paperSig = ''; have.clear(); last = ''; queue(); };
   document.addEventListener('visibilitychange', back);
   offs.push(() => document.removeEventListener('visibilitychange', back));
-  // A sheet sliding over the pages moves without changing the reader: look twice a second as well.
-  const tick = window.setInterval(queue, 500);
-  // Something laid over the pages (a pill, a hint, a toast) is left to the page at once, not half a second later.
-  const watch = new MutationObserver(queue);
+  // A sheet sliding over the pages moves without changing the reader: look twice a second as well for a while after a
+  // touch or a change, every 2 s otherwise, never while the app is out of sight.
+  addEventListener('pointerdown', stir, { capture: true, passive: true });
+  const tick = window.setInterval(() => {
+    if (document.hidden || (performance.now() - active > 4000 && ++ticks % 4)) return;
+    soon();
+  }, 500);
+  // Something laid over the pages (a pill, a hint, a toast) is left to the page within a quarter second.
+  const watch = new MutationObserver(() => { stir(); soon(); });
   for (let n: Element | null = r.view.parentElement; n && n !== document.documentElement; n = n.parentElement) watch.observe(n, { childList: true, attributes: true, subtree: false, attributeFilter: ['hidden', 'class', 'open'] });
   for (const c of r.area.parentElement?.children ?? []) if (!c.contains(r.view)) watch.observe(c, { attributes: true, attributeFilter: ['hidden', 'class', 'open'] });
   addEventListener('resize', queue);
   addEventListener('kit-full', queue);
   offs.push(() => removeEventListener('kit-full', queue));
+  stir();
   queue();
 
   return {
     /** Something on the reader changed (a page laid out, the recitation, the selection, a mark). */
-    changed: queue,
+    changed: () => { stir(); queue(); },
     /** `until`: leaving for a screen the phone draws, the page stays drawn (nothing more sent) until that screen is up,
      *  never a blank frame between the two (QA 12 Dec: Read → Ranks went blank for ~0.4 s at 6x). */
     stop: (until?: Promise<unknown>) => stop(undefined, until),

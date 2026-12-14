@@ -66,10 +66,18 @@ const IDS: TabId[] = ['read', 'goals', 'learn', 'ranks', 'me'];
 const meSrc = () => { try { return (JSON.parse(localStorage.getItem('meTabAv') ?? 'null') as { src?: string } | null)?.src ?? ''; } catch { return ''; } };
 const dotOn = (n: HTMLElement) => !!n.querySelector('.tab-btn.goals.has-dot');
 /** What the bar's pictures depend on: theme, light / dark, size, the Goals dot, the Me avatar. */
+// Kept between looks and made again only after something that can change it (a mutation the observer passes on, a
+// resize, the colour scheme, an address change): the 2 s ticks only re-test what covers the bar (QA run 146 profile:
+// matchMedia + parsing the Me picture out of localStorage on every look, 30-60 ms a second at 6x).
+let lookC = '', lookStale = true;
+const dark = matchMedia('(prefers-color-scheme: dark)');
 const look = (n: HTMLElement) => {
-  const d = document.documentElement;
-  return [d.lang, d.dir, d.dataset.theme, d.classList.contains('easy'), matchMedia('(prefers-color-scheme: dark)').matches,
-    innerWidth, dpr(), safe().b, dotOn(n), meSrc().length].join('|');
+  if (lookStale || !lookC) {
+    const d = document.documentElement;
+    lookC = [d.lang, d.dir, d.dataset.theme, d.classList.contains('easy'), dark.matches, innerWidth, dpr(), safe().b, meSrc().length].join('|');
+    lookStale = false;
+  }
+  return `${lookC}|${dotOn(n)}`;
 };
 
 const pic = (src: string) => new Promise<HTMLImageElement | null>((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
@@ -164,12 +172,12 @@ async function sync() {
     } catch { failed++; sig = ''; if (failed > 2) stop(); return; }
     finally { busy = false; queue(); }
   }
-  const active = buttons(n).findIndex((b) => b.classList.contains('on'));
-  const st = `${active}|${hiddenNow(n)}`;
+  const on = buttons(n).findIndex((b) => b.classList.contains('on'));
+  const st = `${on}|${hiddenNow(n)}`;
   if (st !== shownSig || !live) {
-    const hop = live && lastActive >= 0 && lastActive !== active;
-    lastActive = active;
-    call('barState', { active, hidden: hiddenNow(n), hop });
+    const hop = live && lastActive >= 0 && lastActive !== on;
+    lastActive = on;
+    call('barState', { active: on, hidden: hiddenNow(n), hop });
     shownSig = st;
   }
   live = true;
@@ -205,7 +213,10 @@ async function check() {
   checkSoon(3000);
 }
 
-let queued = false, mo: MutationObserver | null = null, tick = 0;
+let queued = false, mo: MutationObserver | null = null, tick = 0, active = 0, ticks = 0;
+/** Something happened (a touch, a key, a change on the page): look twice a second for a while, else every 2 s. */
+const stir = () => { active = performance.now(); };
+const stale = () => { lookStale = true; stir(); queue(); };
 // Looked at just after a frame is drawn (its layout is then clean, so the reads cost nothing), never inside one:
 // during a screen change, reading the layout in the frame forced it again on every change of class (~260 ms over a
 // slide into Goals at 6× CPU).
@@ -232,10 +243,10 @@ export function tabRect(id: string): { x: number; y: number; w: number; h: numbe
 /** Looks now, not a frame later: the reader brings the tab bar up on the very beat its title bar starts sliding in (on a
  *  busy phone the frame and the task after it came long after the title bar, QA at 6x 2026-12-07). */
 export function shellBarNow() { if (mo) void sync(); }
-export function repaintShellBar() { made.clear(); sig = ''; queue(); }
+export function repaintShellBar() { made.clear(); sig = ''; lookStale = true; queue(); }
 
 export function startShellBar() {
-  window.addEventListener('kit-full', () => queue());
+  window.addEventListener('kit-full', stale);
   if (mo || !stageOn()) return;
   listen('barTap', (e) => {
     const n = visibleBar();
@@ -246,16 +257,24 @@ export function startShellBar() {
     for (const r of recs) {
       const t = r.target as Element;
       if (r.type === 'childList' ? (t === document.body || t.id === 'app' || t.classList?.contains('screen'))
-        : (t === document.body || t === document.documentElement || t.tagName === 'DIALOG' || t.tagName === 'NAV' || t.classList.contains('tab-btn') || !!t.closest?.('.tab-btn'))) { queue(); return; }
+        : (t === document.body || t === document.documentElement || t.tagName === 'DIALOG' || t.tagName === 'NAV' || t.classList.contains('tab-btn') || !!t.closest?.('.tab-btn'))) { stale(); return; }
     }
   });
   mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'open', 'style', 'src'] });
   mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'lang', 'dir', 'data-theme'] });
-  addEventListener('resize', queue);
-  addEventListener('hashchange', queue);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', queue);
-  // A sheet sliding over the bar moves without changing the page's tree: look twice a second as well.
-  tick = window.setInterval(queue, 500);
+  addEventListener('resize', stale);
+  addEventListener('hashchange', stale);
+  dark.addEventListener('change', stale);
+  // A sheet sliding over the bar moves without changing the page's tree: look twice a second as well while the user does
+  // something (a touch or a key starts it, 4 s), every 2 s otherwise; nothing while the app is out of sight.
+  addEventListener('pointerdown', stir, { capture: true, passive: true });
+  addEventListener('keydown', stir, { capture: true, passive: true });
+  tick = window.setInterval(() => {
+    if (document.hidden) return;
+    if (performance.now() - active > 4000 && ++ticks % 4) return;
+    queue();
+  }, 500);
+  stir();
   queue();
 }
 /** The bench's look at the pictures (bench only). */
