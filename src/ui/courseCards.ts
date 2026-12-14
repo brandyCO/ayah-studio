@@ -461,9 +461,9 @@ const sayL = (x: Hadith, li: number) => !!x.say && !!x.sayL?.[li];
 export function hearCard(it: { kind: string; items: unknown[] }, i: number, li: number, seed: number): Card | null {
   const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
   if (!x) return null;
-  const ls = hadithLines(x).map((l) => l.join(' ')); li = ls.length ? li % ls.length : 0;
+  const ls = hadithLines(x).map((l) => l.join(' ')), D = drillLines(x); li = D.length ? D[li % D.length] : 0;
   if (!sayL(x, li)) return null;
-  const others = [...ls.filter((_, k) => k !== li), ...(it.items as Hadith[]).filter((y) => y !== x).flatMap((y) => hadithLines(y).map((l) => l.join(' ')))];
+  const others = [...ls.filter((_, k) => k !== li && D.includes(k)), ...(it.items as Hadith[]).filter((y) => y !== x).flatMap((y) => hadithLines(y).map((l) => l.join(' ')))];
   const wrong = shuffle(others, seeded(seed)).filter((t) => bareW(t) !== bareW(ls[li])).slice(0, 2);
   if (wrong.length < 2) return null;
   const opts = shuffle([ls[li], ...wrong], seeded(seed + 1)), say = () => void sayText(String(x.id), ls[li], slowing());
@@ -474,11 +474,11 @@ export function hearCard(it: { kind: string; items: unknown[] }, i: number, li: 
 export function gapEarCard(it: { kind: string; items: unknown[] }, i: number, li: number, seed: number): Card | null {
   const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
   if (!x) return null;
-  const all = hadithLines(x); li = all.length ? li % all.length : 0;
+  const all = hadithLines(x), D = drillLines(x); li = D.length ? D[li % D.length] : 0;
   const ws = all[li] ?? [];
   if (!sayL(x, li) || ws.length < 4) return null;
   // a word said once in the line (another of its kind on screen would give it away)
-  const can = ws.map((w, k) => k).filter((k) => k > 0 && bareW(ws[k]).length >= 3 && ws.filter((y) => bareW(y) === bareW(ws[k])).length === 1);
+  const can = ws.map((w, k) => k).filter((k) => k > 0 && gapWorthy(ws[k]) && ws.filter((y) => bareW(y) === bareW(ws[k])).length === 1);
   if (!can.length) return null;
   const gone = can[seed % can.length], right = ws[gone].replace(/[«»"“”.,،:؛؟!]/g, '');
   const seen = new Set(ws.map(bareW)); // never a word the line itself shows
@@ -493,7 +493,7 @@ export function gapEarCard(it: { kind: string; items: unknown[] }, i: number, li
 export function echoCard(it: { kind: string; items: unknown[] }, i: number, li: number): Card | null {
   const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
   if (!x) return null;
-  const all = hadithLines(x); li = all.length ? li % all.length : 0;
+  const all = hadithLines(x), D = drillLines(x); li = D.length ? D[li % D.length] : 0;
   const ws = all[li] ?? [];
   if (!sayL(x, li) || ws.length < 6) return null;
   const n = ws.length >= 9 ? 3 : 2;
@@ -964,6 +964,28 @@ export function hadithLines(x: Hadith): string[][] {
   return out;
 }
 const firstLetter = (w: string) => bare(w).charAt(0);
+/** The lines worth drilling (Marwan 14 Dec: "it trains the user on 'Umar said'"): never the chain or the narrator's
+ *  "he said: I heard the Messenger of Allah ﷺ say:", only the words that teach. Where the source quotes words (« »), the
+ *  lines that are mostly quoted words; else the lines after the narrator's opening "…قال:". Indices into hadithLines(). */
+export function drillLines(x: Hadith): number[] {
+  const lines = hadithLines(x), all = lines.map((_, k) => k);
+  if (lines.length <= 1) return all;
+  let q = false;
+  const inQ = lines.map((l) => l.map((w) => { const open = w.includes('«'), close = w.includes('»'); const r = q || open; if (open) q = true; if (close) q = false; return r; }));
+  const quoted = all.filter((k) => inQ[k].filter(Boolean).length * 2 >= lines[k].length);
+  if (quoted.length) return quoted;
+  // no quote marks: from the first "…he said:" within the opening words on (the chain and its verb left out)
+  const flat = lines.flat(), lim = Math.min(25, flat.length >> 1);
+  const s = flat.findIndex((w, k) => k < lim && /:$/.test(w));
+  if (s < 0) return all;
+  let n = 0; const from = lines.findIndex((l) => (n += l.length) > s + 1);
+  const rest = all.filter((k) => k >= Math.max(0, from));
+  return rest.length ? rest : all;
+}
+/** Words never asked as a gap: the blessings' words and tiny particles (a gap on them teaches nothing). */
+const NOGAP = new Set(['صلى', 'الله', 'عليه', 'وسلم', 'رضي', 'عنه', 'عنهما', 'عنها', 'قال', 'يقول', 'في', 'من', 'على', 'عن', 'ما', 'لا', 'ان', 'او', 'ثم', 'كان', 'كانت', 'الى', 'له', 'لها', 'هو', 'هي', 'ذلك', 'هذا', 'يا']);
+export const gapWorthy = (w: string) => { const b = bare(w).replace(/[«»"“”.,،:؛؟!]/g, '').replace(/[أإآٱ]/g, 'ا'); return b.length >= 3 && !NOGAP.has(b) && !NOGAP.has(b.replace(/^و/, '')); };
+
 export type MemoryKind = 'fade' | 'letters' | 'spell' | 'pieces';
 /** One memorising card on line `li` of the hadith. `level` 0–3 hides more each time (fade: a quarter of the words up to
  *  all of them). Every answer is the hadith's own words in order; nothing is reworded or cut out of the text shown. */
@@ -978,30 +1000,32 @@ export function wholeCard(x: Hadith, i: number): Card {
 /** Legendary (Marwan 13 Dec: "I hold the whole hadith"): every line of the hadith in order, never a part of it, with no
  *  faint lines and no hints: the first half from first letters, the rest from nothing (with words that don't belong). */
 export function legendCards(x: Hadith, i: number, rnd: () => number): Card[] {
-  const n = hadithLines(x).length, half = Math.ceil(n / 2);
+  const n = drillLines(x).length, half = Math.ceil(n / 2);
   return Array.from({ length: n }, (_, k) => memoryCard(x, i, k < half ? 'letters' : 'fade', k, 3, rnd, true)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }));
 }
 
 export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain = false): Card | null {
-  const m = memoryCard0(x, i, kind, li, level, rnd, plain);
-  const n = hadithLines(x).length;
-  return m && n ? { ...m, ln: ((li % n) + n) % n, fmt: kind } : m;
+  const D = drillLines(x), at = D.length ? D[((li % D.length) + D.length) % D.length] : 0;
+  const m = memoryCard0(x, i, kind, at, level, rnd, plain, D);
+  return m && D.length ? { ...m, ln: at, fmt: kind } : m;
 }
-function memoryCard0(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain: boolean): Card | null {
+function memoryCard0(x: Hadith, i: number, kind: MemoryKind, at: number, level: number, rnd: () => number, plain: boolean, D: number[]): Card | null {
   const lines = hadithLines(x);
-  if (!lines.length) return null;
-  const at = ((li % lines.length) + lines.length) % lines.length, line = lines[at];
+  if (!lines.length || !lines[at]) return null;
+  const line = lines[at], pos = Math.max(0, D.indexOf(at));
   const key = `hadith:${x.id}`, n = line.length;
   // The line in its place (Marwan 13 Dec: a long hadith practised line by line must never lose its context): which line
   // of how many, and the lines either side of it, faint (they never give the answer away: only this line is asked).
   const near = (k: number) => (k >= 0 && k < lines.length ? box('cc-ctx', ar(lines[k].join(' '), 'mid')) : null);
   const ctx = (main: V | null): V[] => (lines.length > 1
-    ? [{ t: 'kicker', s: ct('c.lineOf', { k: at + 1, n: lines.length }) }, plain ? null : near(at - 1), main, plain ? null : near(at + 1)].filter(Boolean) as V[]
+    ? [{ t: 'kicker', s: ct('c.lineOf', { k: pos + 1, n: D.length }) }, plain ? null : near(at - 1), main, plain ? null : near(at + 1)].filter(Boolean) as V[]
     : main ? [main] : []);
   if (kind === 'fade') {
     const share = [0.25, 0.5, 0.75, 1][Math.max(0, Math.min(3, level))];
     const want = Math.max(1, Math.round(n * share));
-    const idx = shuffle(line.map((_, k) => k), rnd).slice(0, want).sort((a, b) => a - b);
+    // the words that teach go first (never a blessing's words or a tiny particle while others are left)
+    const worth = line.map((_, k) => k).filter((k) => gapWorthy(line[k])), restW = line.map((_, k) => k).filter((k) => !worth.includes(k));
+    const idx = [...shuffle(worth, rnd), ...shuffle(restW, rnd)].slice(0, want).sort((a, b) => a - b);
     const shown = line.map((w, k) => (idx.includes(k) ? '＿＿' : w)).join(' ');
     const extra = shuffle(body(x).filter((w) => !line.includes(w)), rnd).slice(0, level >= 2 ? 2 : 0);
     return { k: 'order', key, item: i, prompt: ct('c.qFade'), body: ctx(box('cc-quote', ar(shown, 'block'))), pieces: idx.map((k) => line[k]), ar: true, extra: extra.length ? extra : undefined };
@@ -1016,7 +1040,7 @@ function memoryCard0(x: Hadith, i: number, kind: MemoryKind, li: number, level: 
     return new Set(pieces).size === m ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: lines.length > 1 ? ctx(null) : undefined, pieces, ar: true } : null;
   }
   // spell: one word of the line, gapped, rebuilt from its letters (4–7 letters; its harakat stay on the line shown after)
-  const cand = line.map((w, k) => ({ w, k, b: bare(w) })).filter((c) => c.b.length >= 4 && c.b.length <= 7);
+  const cand = line.map((w, k) => ({ w, k, b: bare(w) })).filter((c) => c.b.length >= 4 && c.b.length <= 7 && gapWorthy(c.w));
   if (!cand.length) return null;
   const c = cand[Math.floor(rnd() * cand.length)];
   const shown = line.map((w, k) => (k === c.k ? '＿＿' : w)).join(' ');
@@ -1052,6 +1076,14 @@ export function convo(x: Hadith): { head: string; rows: Rows; ar: boolean; key?:
 export function meetChat(x: Hadith, i: number): Card | null {
   const c = convo(x);
   return c ? { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, { t: 'hchat', head: c.head, rows: c.rows, ar: c.ar, key: c.key, say: sayOf(x) }, small(ct('c.source', { s: x.s }))] } : null;
+}
+/** The translation's taught words: the quoted words where the source quotes them, else what follows the narrator's
+ *  opening "…said:" (never the chain, never "may Allah be pleased with him" as a gap or a choice). */
+export function taughtText(t: string): string {
+  const qs = [...t.matchAll(/["“«]\s?([^"”»]{12,}?)\s?["”»]/g)].map((m) => m[1].trim());
+  if (qs.length && qs.join(' ').length >= t.length * 0.3) return qs.join(' ');
+  const c = t.indexOf(':');
+  return c > 0 && c < t.length * 0.4 ? t.slice(c + 1).trim() : t;
 }
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
   if (items[i].d) return dhikrCards(items, i, round, rnd);
@@ -1128,24 +1160,24 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
     // In the learner's language, from this hadith's own sentences only (plan "How our courses teach", 8 Dec):
     // A one-sentence hadith takes its wrong options from its own explanation (still this hadith, HadeethEnc's words).
     () => { // 10: what comes next
-      const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, n = pool.length ? nextOf(ss[k], pool, rnd) : null;
+      const ss = sentences(taughtText(x.t)), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, n = pool.length ? nextOf(ss[k], pool, rnd) : null;
       return n ? { k: 'choice', key, item: i, prompt: ct('c.qNext'), body: [box('cc-quote', { t: 'tr', s: n.body })], opts: n.c.opts.map((label) => ({ label })), right: n.c.right, why: ss[k] } : null;
     },
     () => { // 11: the missing word
-      const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, g = pool.length ? gapOf(ss[k], pool, rnd) : null;
+      const ss = sentences(taughtText(x.t)), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, g = pool.length ? gapOf(ss[k], pool, rnd) : null;
       return g ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', { t: 'tr', s: g.body })], opts: g.c.opts.map((label) => ({ label })), right: g.c.right, why: ss[k] } : null;
     },
     () => { // 12: its sentences in order (a long hadith: three of them that follow each other)
-      const ss = sentences(x.t), k = ss.length > 4 ? Math.floor(rnd() * (ss.length - 2)) : 0, w = ss.length > 4 ? ss.slice(k, k + 3) : ss;
+      const ss = sentences(taughtText(x.t)), k = ss.length > 4 ? Math.floor(rnd() * (ss.length - 2)) : 0, w = ss.length > 4 ? ss.slice(k, k + 3) : ss;
       return w.length >= 3 && w.every((q) => q.split(/\s+/).length <= 30) && new Set(w).size === w.length
         ? { k: 'order', key, item: i, prompt: ct('c.qOrderLines'), pieces: w, ar: false, dir: x.f ? 'ltr' : undefined } : null;
     },
     () => oddOf(key, i, x.t, rnd, ex), // 13: the word that does not belong
     () => { // 14: build one of its sentences (the Prophet's words ﷺ, its title, where short enough) from tiles
       const fit = (q: string) => { const n = q.split(/\s+/).length; return n >= 4 && n <= 14; };
-      const ss = [x.ti, ...sentences(x.t)].filter((q, j, a) => q && q !== x.t && a.indexOf(q) === j && fit(q));
+      const ss = [x.ti, ...sentences(taughtText(x.t))].filter((q, j, a) => q && q !== x.t && a.indexOf(q) === j && fit(q));
       const q = ss.length ? (ss[0] === x.ti && rnd() < 0.5 ? ss[0] : ss[Math.floor(rnd() * ss.length)]) : '';
-      return q ? bankCard(key, i, q, [...sentences(x.t).filter((o) => o !== q), ...others.map((o) => o.ti)], [], rnd, x.f ? 'ltr' : undefined) : null;
+      return q ? bankCard(key, i, q, [...sentences(taughtText(x.t)).filter((o) => o !== q), ...others.map((o) => o.ti)], [], rnd, x.f ? 'ltr' : undefined) : null;
     },
     () => { // 15: a lesson it teaches (its own benefits; the others are other hadiths' lessons)
       const hs = x.h ?? [], les = hs[Math.floor(rnd() * hs.length)];
@@ -1156,7 +1188,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
     () => picCard(x, key, i, rnd), // 17: choose the picture
     () => { // 18: match the halves of its own sentences (the hadith's words and its explanation's, never another's)
       const fit = (q: string) => { const n = q.split(/\s+/).length; return n >= 6 && n <= 22; };
-      const ss = shuffle([...new Set([...sentences(x.t), ...ex])].filter(fit), rnd).slice(0, 4);
+      const ss = shuffle([...new Set([...sentences(taughtText(x.t)), ...ex])].filter(fit), rnd).slice(0, 4);
       const pairs = ss.map((q) => { const w = q.split(/\s+/), m = Math.ceil(w.length / 2); return [{ label: w.slice(0, m).join(' ') }, { label: w.slice(m).join(' ') }] as [Opt, Opt]; });
       return pairs.length >= 3 && new Set(pairs.flatMap((p) => [p[0].label, p[1].label])).size === pairs.length * 2 ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs } : null;
     },
@@ -1167,7 +1199,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       return { k: 'choice', key, item: i, prompt: ct('c.qTFLesson'), body: [...short, box('cc-quote', { t: 'tr', s: l })], opts: [{ label: ct('c.true') }, { label: ct('c.false') }], right: real ? 0 : 1, why: real ? '' : mine };
     },
     () => { // 20: type the missing word of one of its sentences
-      const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, g = pool.length ? gapOf(ss[k], pool, rnd) : null;
+      const ss = sentences(taughtText(x.t)), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, g = pool.length ? gapOf(ss[k], pool, rnd) : null;
       return g ? { k: 'type', key, item: i, prompt: ct('c.qTypeGap'), body: [box('cc-quote', { t: 'tr', s: g.body })], answers: [g.c.opts[g.c.right]], ar: false } : null;
     },
     () => { // 21: the chat with one message missing: which comes here (the others: other messages of it)
@@ -1194,7 +1226,8 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   ];
   // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
   // a conversation's chat questions take one place each round (21 missing message, 22 order, 23 who said it)
-  const order = round <= 1 ? [17, 21, 0, 16, 19, 1, 11, 18, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 22, 17, 16, 18, 20, 5, 9, 19, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 23, 21, 20, 16, 17, 18, 13, 19, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
+  // never who narrated it or which book (Marwan 14 Dec: drill what it teaches, not the chain): makers 2 and 3 are left out
+  const order = round <= 1 ? [17, 21, 0, 16, 19, 1, 11, 18, 15, 9, 10, 14, 4, 5] : round === 2 ? [10, 22, 17, 16, 18, 20, 5, 9, 19, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 23, 21, 20, 16, 17, 18, 13, 19, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.filter((y) => y.k !== 'read' && !y.inl).length >= 4) break; }
