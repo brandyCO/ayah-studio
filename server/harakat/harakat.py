@@ -9,6 +9,7 @@
 import json, os, re, unicodedata
 import numpy as np
 from follow import follow, letter_forms
+import kinds as K
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FLAG = float(os.environ.get('HARAKAT_FLAG', '-6'))
@@ -179,5 +180,21 @@ def check(model: Model, pcm16: bytes, words: list[str]) -> dict:
         'flags': [i for i in said if res[i]['flag']],
         'scores': {str(i): round(res[i]['score'], 2) for i in said if res[i]['score'] is not None},
         'at': {str(i): res[i]['at'] for i in run if res[i]['at']},
+        'kinds': word_kinds(lp, words, said, res),
         'seconds': round(len(a) / 16000, 2),
     }
+
+
+def word_kinds(lp, words, said, res) -> dict:
+    """Recite mode phase 2: for each said word that is not plainly right, its kind (kinds.py): a haraka-level
+    mistake type or 'again', with the form heard, the margin and a 0..1 confidence. Indices into `words`."""
+    out = {}
+    for i in said:
+        at = res.get(i, {}).get('at')
+        if not at:
+            continue
+        span = (int(round(at[0] / 0.02)), int(round(at[1] / 0.02)) - 1)
+        k = K.word_kind(lp, span, model_form(words[i]), i == len(words) - 1, V, BLANK)
+        if k and k['type'] != 'ok':
+            out[str(i)] = k
+    return out
