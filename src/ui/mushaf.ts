@@ -781,6 +781,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   let nat: { changed(): void; stop(until?: Promise<unknown>): void } | null = null;
   let nativeMoving = false, natGone = false;
   if (feature('nativeAnim') && (hasPlugin('Mushaf') || (import.meta.env.DEV && '__mushaf' in globalThis))) {
+    area.classList.add('np'); // the paper's grain and shadows are the phone's (styles.css)
     void import('../native/mushafNative').then((m) => {
       if (natGone) return;
       nat = m.startNativePages({
@@ -805,7 +806,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
         playing: () => playing,
         selection: () => sel.current(),
       });
-    }).catch(() => {});
+    }).catch(() => area.classList.remove('np'));
   }
 
   // --- swiping: the page follows the finger, then settles on the next page or springs back ---

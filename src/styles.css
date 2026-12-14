@@ -334,6 +334,7 @@ button { font: inherit; color: inherit; }
   --paper: #fbf6e8; --ink: #1b1b1b;
   --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .26 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.014' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .2 0 0 0 .1 -.03'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
   --paper-edge: inset 0 0 28px rgba(140, 105, 50, .10), inset 0 0 2px rgba(140, 105, 50, .12);
+  --paper-sheet: 0 0 14px rgba(0, 0, 0, .14);
 }
 @media (prefers-color-scheme: dark) { :root { --paper: #12110e; --ink: #ece6d6; --paper-grain: none; --paper-edge: none; } }
 body.mushaf-mode { background: var(--paper); padding-bottom: 0; overflow: hidden; overscroll-behavior: none; }
@@ -387,7 +388,13 @@ body.mushaf-wide .mushaf-page > * { flex-shrink: 0; }
 .mp-num { flex: none; font-size: var(--fs-xs); color: var(--muted); padding-top: 2px; font-variant-numeric: tabular-nums; }
  /* While a page moves, the sheets cast a soft edge shadow (a page-like feel). */
 /* Always on (it only shows in the gap between sheets), so starting a swipe repaints nothing. */
-.mushaf-strip .mushaf-page { box-shadow: var(--paper-edge), 0 0 14px rgba(0,0,0,.14); }
+.mushaf-strip .mushaf-page { box-shadow: var(--paper-edge), var(--paper-sheet); }
+/* While the phone draws the pages (src/native/mushafNative.ts, `.np`) the page leaves out the paper's grain and the
+   sheets' shadows: the phone's picture of the paper has them (from these same values), and drawing them here too
+   kept a slow GPU busy for 20-60 s after a light start (QA gate runs 238/242; with them off, run 244, light started
+   like dark). */
+body:not(.mushaf-wide) .mushaf.np, body:not(.mushaf-wide) .mushaf.np .mushaf-page { background-image: none; }
+body:not(.mushaf-wide) .mushaf.np .mushaf-strip .mushaf-page { box-shadow: none; }
 /* Each sheet is its own layer: moving the strip or swapping a neighbour repaints no other page. */
 .mushaf-page { will-change: transform; contain: layout paint style; backface-visibility: hidden; }
 /* a page whose font is still downloading: a skeleton of 15 lines with a soft light sweeping across */

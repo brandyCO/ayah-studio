@@ -120,13 +120,13 @@ function base64(c: HTMLCanvasElement): Promise<string> {
 }
 
 interface Shadow { color: string; x: number; y: number; blur: number; spread: number; inset: boolean }
-/** A computed box-shadow list ("rgba(…) 0px 0px 28px 0px inset, …"). */
+/** A box-shadow list, computed ("rgba(…) 0px 0px 28px 0px inset, …") or as written ("inset 0 0 28px rgba(…)"). */
 export function shadows(v: string): Shadow[] {
   if (!v || v === 'none') return [];
   const out: Shadow[] = [];
   for (const part of v.split(/,(?![^(]*\))/)) {
     const color = part.match(/(rgba?|hsla?|color)\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? 'rgba(0,0,0,0)';
-    const nums = part.replace(color, '').match(/-?[\d.]+px/g)?.map(parseFloat) ?? [];
+    const nums = part.replace(color, '').match(/-?(?:\d+\.?\d*|\.\d+)(?:px)?/g)?.map(parseFloat) ?? []; // "0" too, as written
     out.push({ color, x: nums[0] ?? 0, y: nums[1] ?? 0, blur: nums[2] ?? 0, spread: nums[3] ?? 0, inset: /\binset\b/.test(part) });
   }
   return out;
@@ -143,8 +143,15 @@ function image(src: string): Promise<HTMLImageElement> {
   return p;
 }
 
-/** The grain tile a page paints (light mode's paper texture), or '' (dark mode, old-phone mode). */
-export const grainUrl = (pg: HTMLElement) => /url\("?(.*?)"?\)$/.exec(getComputedStyle(pg).backgroundImage)?.[1] ?? '';
+/** The grain tile a page paints (light mode's paper texture), or '' (dark mode, old-phone mode). Read from the page's
+ *  own value: while the phone draws the pages, the page leaves the grain and the shadows out (styles.css `.np`). */
+export const grainUrl = (pg: HTMLElement) => /url\("?(.*?)"?\)$/.exec(getComputedStyle(pg).getPropertyValue('--paper-grain').trim())?.[1] ?? '';
+/** The sheet's shadows as the page would draw them (`.mushaf-strip .mushaf-page` in styles.css): none when the edge is
+ *  none (dark, old-phone mode: the whole list is then invalid, so the sheet's own shadow goes too). */
+export function paperShadow(pg: HTMLElement): string {
+  const cs = getComputedStyle(pg), edge = cs.getPropertyValue('--paper-edge').trim(), sheet = cs.getPropertyValue('--paper-sheet').trim();
+  return !edge || edge === 'none' ? 'none' : sheet ? `${edge}, ${sheet}` : edge;
+}
 const grains = new Map<string, Promise<string>>();
 /** The grain tile at the screen's scale as PNG base64, made once a session per scale (noise does not compress: it is
  *  1.4 MB at 2.75×, so it goes to the phone once, never inside the paper, which it made 3.4 MB a send). */
@@ -201,7 +208,7 @@ export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain 
   const w = pg.offsetWidth, h = pg.offsetHeight;
   const [c, x] = cpuCanvas((w + 2 * m) * dpr, (h + 2 * m) * dpr);
   x.setTransform(dpr, 0, 0, dpr, m * dpr, m * dpr);
-  const sh = shadows(cs.boxShadow);
+  const sh = shadows(paperShadow(pg));
   // Outer shadows under the sheet (blur → canvas shadowBlur: both a Gaussian of half the value).
   for (const s of sh.filter((s) => !s.inset)) x.drawImage(shadowLayer(w, h, m, s, dpr), -m, -m, w + 2 * m, h + 2 * m);
   x.clearRect(0, 0, w, h);
@@ -385,7 +392,7 @@ export function startNativePages(r: Reader) {
   }
   function paperSigOf(pg: HTMLElement) {
     const cs = getComputedStyle(pg);
-    return [pg.offsetWidth, pg.offsetHeight, dprNow(), cs.backgroundColor, cs.boxShadow, cs.backgroundImage.length].join('|');
+    return [pg.offsetWidth, pg.offsetHeight, dprNow(), cs.backgroundColor, paperShadow(pg), grainUrl(pg).length].join('|');
   }
 
   function armNow(): Arm {
@@ -575,6 +582,7 @@ export function startNativePages(r: Reader) {
   function stop(why?: string, until?: Promise<unknown>) {
     if (dead) return;
     dead = true;
+    r.area.classList.remove('np'); // the page draws its own paper again (styles.css)
     offs.forEach((f) => f());
     clearInterval(tick); clearTimeout(soonT);
     watch.disconnect();
