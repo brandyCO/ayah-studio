@@ -18,7 +18,8 @@ Object.assign(globalThis, { __mushafLog: log, __mushafFrames: frames });
 let arm: Arm | null = null;
 let paper: { bm: ImageBitmap; m: number; w: number; h: number } | null = null;
 let back = '#000';
-let grain: { bm: ImageBitmap; sig: string } | null = null; // light mode's paper grain: a tile repeated over each sheet
+let grain: { bm: ImageBitmap; sig: string } | null = null;
+let grainSig = ''; // the tile held (or on its way) // light mode's paper grain: a tile repeated over each sheet
 // The paper with the tile repeated over its sheet, made once per paper / tile, so a frame here draws one picture as
 // before (the phone's GPU repeats the tile in the same pass).
 let grainSheet: { c: OffscreenCanvas; of: unknown; by: unknown } | null = null;
@@ -61,7 +62,7 @@ function bez(x1: number, y1: number, x2: number, y2: number) {
 }
 const SLIDE = bez(0.22, 0.8, 0.24, 1);
 
-(globalThis as { __mushaf?: (k: string, o: J) => void }).__mushaf = (k, o) => {
+(globalThis as { __mushaf?: (k: string, o: J) => unknown }).__mushaf = (k, o) => {
   log.push(['call', k, k === 'page' || k === 'paper' ? { ...o, png: o.png.length } : o]);
   if (k === 'arm') {
     arm = o as Arm;
@@ -73,11 +74,13 @@ const SLIDE = bez(0.22, 0.8, 0.24, 1);
     if (mode !== 'idle') kick(); else atRest();
   } else if (k === 'paper') {
     void bitmap(o.png).then((bm) => { paper = { bm, m: o.m, w: o.w, h: o.h }; back = o.back; atRest(); });
-    if (o.grain) void bitmap(o.grain).then((bm) => { grain = { bm, sig: o.gsig }; atRest(); });
-    else if (o.gsig === '') grain = null;
+    if (o.grain) { grainSig = o.gsig; void bitmap(o.grain).then((bm) => { grain = { bm, sig: o.gsig }; atRest(); }); }
+    else if (o.gsig === '') { grain = null; grainSig = ''; }
+    // as the phone answers (MushafPlugin.paper): the tile is wanted and not held, so the page makes it and sends it
+    return { need: !!o.gsig && o.gsig !== grainSig };
   } else if (k === 'page') {
     void bitmap(o.png).then((bm) => { pics.set(o.page, { bm, words: o.words, bas: o.bas, w: o.w, h: o.h }); if (mode !== 'idle') kick(); else atRest(); });
-  } else if (k === 'off') { arm = null; hide(); pics.clear(); paper = null; grain = null; }
+  } else if (k === 'off') { arm = null; hide(); pics.clear(); paper = null; grain = null; grainSig = ''; }
 };
 
 function show() {

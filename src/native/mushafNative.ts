@@ -66,7 +66,7 @@ export interface Arm {
 
 export const Mushaf = registerPlugin<MushafPlugin>('Mushaf');
 
-type Mock = (k: string, o: unknown) => void;
+type Mock = (k: string, o: unknown) => unknown;
 const mock = () => (globalThis as { __mushaf?: Mock }).__mushaf;
 
 /** Whether the phone turns the pages here. */
@@ -78,7 +78,7 @@ export function nativePagesOn(): boolean {
 
 function send<K extends 'arm' | 'paper' | 'page' | 'draw' | 'off'>(k: K, o: Parameters<MushafPlugin[K]>[0]): Promise<unknown> {
   const m = mock();
-  if (m) { m(k, o); return Promise.resolve(); }
+  if (m) return Promise.resolve(m(k, o));
   return (Mushaf[k] as (x: unknown) => Promise<unknown>)(o);
 }
 function on(e: 'turn' | 'moving' | 'fail', f: (e: never) => void): () => void {
@@ -372,6 +372,10 @@ export function startNativePages(r: Reader) {
   // stayed while dark was already on Read, and a first tap landed late). The phone keeps it from then on, also
   // between starts, so usually it never goes again; until it is there the paper shows without its faint grain.
   let grainOk = '', grainAsked = '';
+  // The grain going over once it may: the phone keeps drawing the page on the plain paper meanwhile (the paper's
+  // version is not cleared, which handed the page back to the web's own plain paper for the seconds the tile took to
+  // make and pass over: QA gate run 248, light, a flat page right after the first tap, the grain ~8 s later).
+  let regrain = false, restSeen = false;
   const have = new Map<number, string>(); // page → the picture's version the phone holds
 
   const dprNow = () => window.devicePixelRatio || 1;
@@ -458,7 +462,9 @@ export function startNativePages(r: Reader) {
     if (!cur || wide()) return false;
     const dpr = dprNow();
     const ps = paperSigOf(cur);
-    if (ps !== paperSig) {
+    if (ps !== paperSig || regrain) {
+      const again = regrain && ps === paperSig;
+      regrain = false;
       const t0 = performance.now();
       const c = await paintPaper(cur, dpr, M, false);
       if (import.meta.env.DEV) ((globalThis as { __mushafPaper?: number[] }).__mushafPaper ??= []).push(performance.now() - t0);
@@ -470,10 +476,12 @@ export function startNativePages(r: Reader) {
         if (ok) await send('paper', { ...o, grain: await grainTile(url, dpr) });
         else if (grainAsked !== gsig) {
           grainAsked = gsig;
-          void import('../quiet').then((q) => q.whenQuiet(() => { if (dead) return; grainOk = gsig; paperSig = ''; soon(); }, 2500, 15000));
+          void import('../quiet').then((q) => q.whenQuiet(() => { if (dead) return; grainOk = gsig; regrain = true; soon(); }, 2500, 15000));
         }
       }
       paperSig = ps; grainSig = got?.need && !ok ? '' : gsig;
+      // when the phone's page first shows, and when its grain does (the QA rig keeps these lines)
+      if (again && grainSig) console.info(`[mnat] grain on the phone at ${Math.round(performance.now())} ms`);
       return true;
     }
     // The page, the next one (the one a reader swipes to), the previous, then two away.
@@ -533,7 +541,9 @@ export function startNativePages(r: Reader) {
       // Ready only once the page shown has been painted (two frames: laid out, then on the screen).
       if (a.ready) await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
       if (dead) return;
-      send('arm', a.ready ? { ...armNow(), turn: a.turn } : a).catch(problem);
+      const b = a.ready ? { ...armNow(), turn: a.turn } : a;
+      if (b.rest && !restSeen) { restSeen = true; console.info(`[mnat] phone page ${b.page} at ${Math.round(performance.now())} ms, grain ${grainSig ? 'on' : 'none'}`); }
+      send('arm', b).catch(problem);
     }
     if (busy) return;
     busy = true;
@@ -575,7 +585,7 @@ export function startNativePages(r: Reader) {
 
   function problem(e: unknown) {
     failed++;
-    paperSig = ''; grainSig = ''; have.clear(); last = '';
+    paperSig = ''; grainSig = ''; regrain = false; have.clear(); last = '';
     if (failed > 2) stop(String(e));
     else queue();
   }
