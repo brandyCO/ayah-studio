@@ -109,7 +109,10 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
         img(await ico('right', L.muted, 18), 18, 18, { op: 0.45 }));
     };
     const page = (p: Page) => tp.on(() => { haptic(6); go(`#/me/settings/${p}`); });
-    return { top: await backBtn(t('me.settings'), () => go('#/me')), body: body(meCard(L, { k: 'doors', gap: 2, p: [8, 8, 8, 8] },
+    // Devoted first, on the main list (QA run 183: it sat under Reading, where nobody looks for it).
+    return { top: await backBtn(t('me.settings'), () => go('#/me')), body: body(
+      card(L, { k: 'devoted', gap: 0 }, await item('dv', 'star', isDevoted() ? dvt('dv.on') : dvt('dv.title'), later(() => go('#/me/devoted')))),
+      meCard(L, { k: 'doors', gap: 2, p: [8, 8, 8, 8] },
       await door('reading', 'book', '#ff12a594', t('set.reading'), t('set.rowReading'), page('reading')),
       await door('prayer', 'mosque', '#fff59f00', t('set.rowPrayer'), t('set.rowPrayerSub'), page('prayer')),
       await door('notes', 'bell', '#ffff6b4a', t('set.rowNotes'), t('set.rowNotesSub'), page('notes')),
@@ -132,7 +135,6 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
       !mp.done && !mp.allowed ? chip(L, t('mo.download', { size: MUSHAF_MB }), set(() => allowMushafDownload())) : null) : null;
     const favs = favouriteIds();
     return { top, body: body(
-      card(L, { k: 'devoted', gap: 0 }, await item('dv', 'star', isDevoted() ? dvt('dv.on') : dvt('dv.title'), later(() => go('#/me/devoted')))),
       section('', 'rd',
         await item('surahs', 'book', t('menu.allSurahs'), later(() => go('#/'))),
         await item('goto', 'search', t('menu.goToPage'), later(() => go('#/search'))),
