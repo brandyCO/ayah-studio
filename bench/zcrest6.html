@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#0e1210;font-family:Nunito,system-ui,sans-serif;color:#fff;width:780px}
+.sec{padding:16px 24px 20px;border-bottom:1px solid #222a26}.lab{font-size:15px;font-weight:900;margin:0 0 2px}.sub{font-size:12px;opacity:.6;margin:0 0 12px}.r{display:flex;gap:26px;align-items:flex-end}
+.bar{position:relative;display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 16px;background:#0e1210;border-bottom:2px solid #222a26;font-weight:900;font-size:17px;margin-top:12px}
+.it{display:flex;align-items:center;gap:6px}.tip{position:absolute;right:6px;top:52px;background:#fff;color:#1b1630;font-size:12px;font-weight:900;padding:5px 10px;border-radius:10px;box-shadow:0 3px 0 #0004}
+.nm{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:900;margin-top:22px}.light{background:#f6f3ff;border-radius:14px;padding:12px;display:flex;gap:24px;align-items:center;margin-top:12px;color:#222}</style></head><body>
+<script>
+const LS='<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3.4Q15.4 9.4 21.4 12.6Q15.4 15.8 12 21.8Q8.6 15.8 2.6 12.6Q8.6 9.4 12 3.4Z" fill="#e08a00" stroke="#e08a00" stroke-width="3" stroke-linejoin="round"/><path d="M12 2Q15.4 8 21.4 11.2Q15.4 14.4 12 20.4Q8.6 14.4 2.6 11.2Q8.6 8 12 2Z" fill="#ffc21a" stroke="#ffc21a" stroke-width="3" stroke-linejoin="round"/></svg>';
+const khatam=(r,rx,fill,dy=0)=>`<g transform="translate(0 ${dy})"><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" fill="${fill}"/><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" fill="${fill}" transform="rotate(45 50 50)"/></g>`;
+// Brighter face (#9466ff) and an edge one clear step darker (#6a42e0), not near-black, so the 3D edge shows on the dark bar.
+const FACE='#9466ff', EDGE='#6a42e0', GOLD='#ffc83d', GE='#d4920c';
+const body=(small,inner)=>`<svg viewBox="0 0 100 110" width="100%" height="100%">${khatam(33,8,EDGE,small?8:10)}${khatam(33,8,FACE)}
+ ${small?'':`<path d="M24 40 Q26 27 38 22" stroke="#fff" stroke-width="5.5" stroke-linecap="round" fill="none" opacity=".4"/>`}${inner(small)}</svg>`;
+const dup=(d,dy)=>`<g transform="translate(0 ${dy})">${d.replace(/FILL/g,GE)}</g>${d.replace(/FILL/g,GOLD)}`;
+// 1 crescent (hilal)
+const crescent=(s)=>dup(`<path d="M60 26 A25 25 0 1 0 60 74 A20 20 0 1 1 60 26 Z" fill="FILL" stroke="FILL" stroke-width="${s?5:3}" stroke-linejoin="round"/>`,s?3.5:4.5)+(s?'':`<path d="M38 36 Q34 44 35 52" stroke="#fff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".7"/>`);
+// 2 heart (devotion)
+const heart=(s)=>dup(`<path d="M50 72 C30 58 26 48 30 40 C34 31 46 31 50 40 C54 31 66 31 70 40 C74 48 70 58 50 72 Z" fill="FILL" stroke="FILL" stroke-width="${s?7:5}" stroke-linejoin="round"/>`,s?3.5:4.5)+(s?'':`<path d="M35 42 Q36 37 41 36" stroke="#fff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".75"/>`);
+// 3 seal: a small gold khatam inside, with a violet heart dot
+const seal=(s)=>`<g transform="translate(0 ${s?3.5:4.5})">${khatam(17,4,GE)}</g>${khatam(17,4,GOLD)}<circle cx="50" cy="50" r="${s?6:7}" fill="${EDGE}"/>${s?'':`<path d="M38 41 L43 35" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>`}`;
+const OPTS=[['1 · Crescent','The hilal: ours, calm, never confused with Light',crescent],['2 · Heart','Devotion (Devoted / المُخلِص): warm and simple',heart],['3 · Seal','A gold seal inside the star: a membership mark, like a stamp',seal]];
+let html='';
+OPTS.forEach(([t,sub,f],i)=>{
+ const c=(s)=>`<div style="width:${s}px;height:${s*1.1}px">${body(s<=16,f)}</div>`;
+ html+=`<div class="sec"><p class="lab">${t}</p><p class="sub">${sub}</p><div class="r">${[140,96,48,24,16,14].map(c).join('')}</div>
+ <div class="bar"><span class="it">🔥 14</span><span class="it">${LS} 820</span><span class="it">🏮 5</span><span class="it">${c(30)}</span>${i===0?'<span class="tip">Devoted member</span>':''}</div>
+ <div class="nm"><span>Maryam</span>${c(18)}</div><div class="light">${c(64)}${c(24)}${c(16)}<span style="font-weight:900">Maryam</span>${c(18)}</div></div>`});
+document.body.innerHTML=html;
+</script></body></html>

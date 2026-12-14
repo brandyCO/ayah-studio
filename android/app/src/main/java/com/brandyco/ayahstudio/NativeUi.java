@@ -415,7 +415,7 @@ public final class NativeUi {
         private void textsOf(N n, Box b, boolean dir, boolean[] an) { textsOf(n, b, d, dir, an); }
         static void textsOf(N n, Box b, float d, boolean dir, boolean[] an) {
             if (n.rtl != null) dir = n.rtl;
-            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake")) an[0] = true;
+            if (n.anim != null && !n.anim.equals("fill") && !n.anim.equals("pop") && !n.anim.equals("tryon") && !n.anim.equals("drop") && !n.anim.equals("up") && !n.anim.equals("shake") && !n.anim.equals("fling")) an[0] = true;
             if (n.living != null) an[0] = true;
             if (n.t == 'x') { n.text = textLayout(n, b.w, d, dir); n.textRtl = dir; return; }
             if (b.kids == null) return;
@@ -525,6 +525,15 @@ public final class NativeUi {
                     if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
                     float pp = (t - p0) / 0.75f;
                     if (pp < 1) { float[] v = tryAt(pp); c.translate(0, v[2] * b.h); c.scale(v[0], v[1], x + b.w / 2, y + b.h); postInvalidateOnAnimation(); }
+                }
+                else if (n.anim.equals("fling") && n.k != null) {
+                    // A lid thrown off when this key first shows: up and over to the side, turning, .55 s; then it stays there.
+                    Float p0 = POPS.get(n.k);
+                    if (p0 == null) { p0 = t; if (POPS.size() > 64) POPS.clear(); POPS.put(n.k, p0); }
+                    float pp = Math.min(1, (t - p0) / 0.55f), q = 1 - pp, e = 1 - q * q * q;
+                    c.translate(b.w * 0.10f * e, -b.h * 0.34f * e + b.h * 0.06f * (float) Math.sin(Math.PI * pp) * -1);
+                    c.rotate(16 * e, x + b.w / 2, y + b.h / 2);
+                    if (pp < 1) postInvalidateOnAnimation();
                 }
                 else if (n.anim.equals("fill") && n.k != null) {
                     // A progress fill grows to its width from where it last stood (0 the first time), with a little overshoot.

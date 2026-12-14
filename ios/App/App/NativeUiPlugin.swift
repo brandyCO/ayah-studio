@@ -545,6 +545,23 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     an.values = ts.map { NSValue(caTransform3D: at($0)) }; an.keyTimes = ts.map { NSNumber(value: $0) }; an.duration = 0.75
                     rl.add(an, forKey: "anim")
                 }
+            } else if a == "fling", let k = n.k {
+                // A lid thrown off when this key first shows: up and over to the side, turning, .55 s; then it stays there.
+                let w = fr.width, h = fr.height
+                func at(_ p: Double) -> CATransform3D {
+                    let q = 1 - p, e = 1 - q * q * q
+                    let tf = CATransform3DMakeTranslation(w * 0.10 * CGFloat(e), -h * 0.34 * CGFloat(e) - h * 0.06 * CGFloat(sin(Double.pi * p)), 0)
+                    return CATransform3DRotate(tf, CGFloat(16 * e * Double.pi / 180), 0, 0, 1)
+                }
+                rl.transform = at(1)
+                if !NativeUiPlugin.pops.contains(k) {
+                    if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
+                    NativeUiPlugin.pops.insert(k)
+                    let an = CAKeyframeAnimation(keyPath: "transform")
+                    let ts = (0...20).map { Double($0) / 20 }
+                    an.values = ts.map { NSValue(caTransform3D: at($0)) }; an.keyTimes = ts.map { NSNumber(value: $0) }; an.duration = 0.55
+                    rl.add(an, forKey: "anim")
+                }
             } else if a == "star" {
                 // The loading star (styles.css .spinner): turns a quarter, swelling .78 → 1.08 → .78, every 1.1 s.
                 let g = CAAnimationGroup(); g.duration = 1.1; g.repeatCount = .infinity

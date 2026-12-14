@@ -361,11 +361,15 @@ export function offerAfterMoment(why: OfferWhy = 'usual') {
  *  present first, opened with a tap; then the user's own character holding it and what it is worth, every number from the
  *  store (the usual year struck through, the gift's first year, a month's worth, what is saved), "One time only" because
  *  it is. No countdown: it does not run out, it is simply never shown again. */
+/** Opens the gift as a tap on it would (the QA rig records the real motion with this). */
+export let openWinbackGift: (() => void) | null = null;
+/** The win-back gift with these two store offers (the QA rig; offerAfterMoment otherwise). */
+export const showWinback = (wb: Offer, yr: Offer | undefined) => winbackSheet(wb, yr, async () => { /* */ });
 function winbackSheet(wb: Offer, yr: Offer | undefined, go: (o: Offer) => Promise<void>) {
   // Full screen, in Devoted's night violet (owner 2026-12-14: "the weight of this offer as a gift"): a big gift glowing
   // in a ring of light; a tap pops its lid off in a burst of light; then the user's own character cheers and the price
   // card rises: the usual year struck through, the gift price, per month, what is saved (the store's own prices), once.
-  let st: 0 | 1 | 2 = 0;
+  let st: 0 | 1 | 2 = 0, opened = 0;
   const month = hijriDate(new Date())?.month ?? 0, fig = devotedFig(month);
   const svgEl = (html: string) => { const t0 = document.createElement('template'); t0.innerHTML = html.trim(); return t0.content.firstElementChild as SVGSVGElement; };
   const G = 230, W0 = innerWidth;
@@ -373,9 +377,10 @@ function winbackSheet(wb: Offer, yr: Offer | undefined, go: (o: Offer) => Promis
     const p = g.pal(3, 262);
     return Promise.all([
       drawn('dv-wb-gift2', () => svgEl(g.svg(g.front(3, p) + g.lid(3, p) + g.bow(3, p))), G, G),
-      // opened: the lid and bow flung up and turned, a beam of light out of the box
-      drawn('dv-wb-open', () => svgEl(g.svg(`<defs><linearGradient id="dwb" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient></defs><polygon points="40,98 160,98 196,0 4,0" fill="url(#dwb)"/><polygon points="64,98 136,98 146,0 54,0" fill="url(#dwb)"/>`
-        + g.front(3, p) + `<g transform="translate(18 -58) rotate(16 100 70)">${g.lid(3, p)}${g.bow(3, p)}</g>`)), G, G)]);
+      drawn('dv-wb-box', () => svgEl(g.svg(g.front(3, p))), G, G),
+      drawn('dv-wb-lid', () => svgEl(g.svg(g.lid(3, p) + g.bow(3, p))), G, G),
+      // the beam of light out of the opened box
+      drawn('dv-wb-beam', () => svgEl(g.svg('<defs><linearGradient id="dwb" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient></defs><polygon points="40,98 160,98 196,0 4,0" fill="url(#dwb)"/><polygon points="64,98 136,98 146,0 54,0" fill="url(#dwb)"/>')), G, G)]);
   });
   // the ring of light behind the gift, and slow rays
   const glowK = svgArt('dv-wb-glow', '<defs><radialGradient id="dwg"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".75"/><stop offset=".45" stop-color="#b48cff" stop-opacity=".35"/><stop offset="1" stop-color="#7c4dff" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#dwg)"/>', 340, 340, '#ffffffff', '0 0 100 100');
@@ -390,12 +395,17 @@ function winbackSheet(wb: Offer, yr: Offer | undefined, go: (o: Offer) => Promis
     { t: 'i', img: await raysK, w: 420, h: 420, abs: [(h - 420) / 2, null, null, (W0 - 44 - 420) / 2], op: st === 1 ? 1 : 0.7, anim: 'pulse' } as N,
     { t: 'i', img: await glowK, w: 340, h: 340, abs: [(h - 340) / 2, null, null, (W0 - 44 - 340) / 2], anim: 'pulse' } as N);
   const sh = nativeSheet(async (tp, L, close) => {
-    const [closedK, openK] = await gift;
+    const [closedK, boxK, lidK, beamK] = await gift;
     const notNow = row({ jc: 'c', h: 44, al: 'c', tap: tp.on(() => { offerDeclined(); close(); }), label: dvt('dv.notNow') }, tx(dvt('dv.notNow'), 15, SOFT, { wt: 800 }));
     void L;
     if (st < 2) {
       const stage = await back(330);
-      stage.kids!.push(img(st === 0 ? closedK : openK, G, G, st === 0 ? { anim: 'bob', tap: tp.on(openIt), label: dvt('dv.wbOpen') } : { anim: 'pop', k: 'wb-open' })!);
+      // closed: the whole gift floating; tapped: the lid is thrown off (`fling`) and light pours out of the box
+      stage.kids!.push(st === 0 ? img(closedK, G, G, { anim: 'bob', tap: tp.on(openIt), label: dvt('dv.wbOpen') })!
+        : colN({ w: G, h: G },
+          img(beamK, G, G, { abs: [0, null, null, 0], anim: 'drop', k: `wb-beam:${opened}` }),
+          img(boxK, G, G, { abs: [0, null, null, 0], anim: 'pop', k: `wb-box:${opened}` }),
+          img(lidK, G, G, { abs: [0, null, null, 0], anim: 'fling', k: `wb-lid:${opened}` })));
       return sky(        tx(dvt('dv.wbHead'), 28, INK, { wt: 900, ta: 'c', lh: 34 }),
         tx(dvt('dv.wbTap'), 16, SOFT, { wt: 600, ta: 'c', lh: 22 }),
         stage,
@@ -406,24 +416,26 @@ function winbackSheet(wb: Offer, yr: Offer | undefined, go: (o: Offer) => Promis
       colN({ abs: [11, -2, null, -2], h: 2.5, r: 2, bg: '#ffff6b8a' })) : null;
     const pm = perMonth(wb);
     const stage = await back(190);
-    stage.kids!.push(img(await figK, 132, 165, { anim: 'tryon', k: 'wb-cheer' })!);
+    stage.kids!.push(img(await figK, 132, 165, { anim: 'tryon', k: `wb-cheer:${opened}` })!);
     return sky(      stage,
-      tx(dvt('dv.wbHead'), 26, INK, { wt: 900, ta: 'c', anim: 'drop', k: 'wb-h2' }),
-      colN({ k: 'wb-card2', anim: 'up', r: 24, p: [16, 18, 18, 18], gap: 6, al: 'c', bg: '#2effffff', bd: [2, GOLD], sh: [0, 24, '#66ffc83d'] },
+      tx(dvt('dv.wbHead'), 26, INK, { wt: 900, ta: 'c', anim: 'drop', k: `wb-h2:${opened}` }),
+      colN({ k: `wb-card2:${opened}`, anim: 'up', r: 24, p: [16, 18, 18, 18], gap: 6, al: 'c', bg: '#2effffff', bd: [2, GOLD], sh: [0, 24, '#66ffc83d'] },
         colN({ p: [4, 12, 4, 12], r: 99, bg: GOLD, fit: true }, tx(dvt('dv.wbOnce'), 12, NIGHT, { wt: 900 })),
         tx(dvt('dv.wbFor'), 15, INK, { wt: 700, ta: 'c' }),
         old,
-        tx(wb.price, 44, GOLD, { wt: 900, ta: 'c', anim: 'pop', k: 'wb-price2' }),
+        tx(wb.price, 44, GOLD, { wt: 900, ta: 'c', anim: 'pop', k: `wb-price2:${opened}` }),
         pm ? tx(pm, 15, SOFT, { wt: 700, ta: 'c' }) : null,
-        save ? colN({ p: [6, 14, 6, 14], r: 99, bg: '#ff58cc02', fit: true, anim: 'pop', k: 'wb-save' }, tx(dvt('dv.wbSave', { amount: money(save), pct }), 14, WHITE, { wt: 900 })) : null),
+        save ? colN({ p: [6, 14, 6, 14], r: 99, bg: '#ff58cc02', fit: true, anim: 'pop', k: `wb-save:${opened}` }, tx(dvt('dv.wbSave', { amount: money(save), pct }), 14, WHITE, { wt: 900 })) : null),
             btnV(dvt('dv.wbTake'), tp.on(() => { close(); void go(wb); })),
       tx(dvt('dv.wbNote', { price: wb.price, full: yr?.price ?? '', store: store() }), 12, SOFT, { wt: 500, ta: 'c', lh: 17 }),
       row({ jc: 'c', p: [4, 0, 4, 0], tap: tp.on(() => { offerTaken(); haptic(6); close(); location.hash = '#/me/devoted'; }), label: dvt('dv.toPlans') },
         tx(dvt('dv.toPlans'), 15, INK, { wt: 800 })),
       notNow);
-  }, () => { offering = false; }, false, true, { frac: 1 });
+  }, () => { offering = false; openWinbackGift = null; }, false, true, { frac: 1 });
+  openWinbackGift = openIt;
   function openIt() {
     if (st) return;
+    opened = Date.now();
     st = 1; feel('thud'); void sh.update();
     setTimeout(() => { st = 2; feel('confirm'); void sh.update(); }, 900);
   }
