@@ -5,7 +5,7 @@
 // Companion, an angel or anyone from the hadith itself. No words drawn in the picture (it works in every language).
 import { DEFAULT, figureSvg, parse, type Fig, type PoseName, type Xp } from './figure';
 import { CAST_FIG, type CastId } from './courseCast';
-import { LIVING, type Living, type Loop, type Part } from './livingPics';
+import { LIVING, livingEl, livingStill, wake, type Living, type Loop, type Part } from './livingPics';
 import { GOLD, S, f, spark, sway, twinkle } from './livingKit';
 import { myFigureCode } from './actor';
 
@@ -234,4 +234,33 @@ export function sceneStill(id: string, ms: number): string {
     return `<g transform="${tr}" opacity="${f(op)}">${body}${(p.kids ?? []).map(one).join('')}</g>`;
   };
   return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">${pic.parts.map(one).join('')}</svg>`;
+}
+
+// ---------- the web's copy: made ahead in a quiet moment (off screen), so the card shows it at once
+const made = new Map<string, HTMLElement>();
+let holder: HTMLElement | null = null;
+let last: { id: string; el: HTMLElement; at: number } | null = null;
+const calm = () => livingStill() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Builds a scene's layers ahead (the card before it is showing). */
+export function warmScene(id: string) {
+  if (made.has(id) || !LIVING[id] || calm() || last?.id === id) return;
+  const go = () => {
+    if (made.has(id)) return;
+    if (!holder) { holder = document.createElement('div'); holder.className = 'cc-scene'; holder.setAttribute('aria-hidden', 'true'); holder.style.cssText = 'position:fixed;left:-4000px;top:0;width:340px;pointer-events:none'; document.body.append(holder); }
+    const el = livingEl(id);
+    holder.append(el);
+    made.set(id, el);
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 200);
+}
+/** The scene for a card: alive (its story starts now), or its last picture, still, on slow phones and with reduced
+ *  motion. A card drawn again keeps the same layers, so the story plays on where it was. */
+export function sceneEl(id: string): HTMLElement {
+  if (calm()) { const d = document.createElement('span'); d.className = 'lpv'; d.innerHTML = sceneStill(id, 7000); const g = d.firstElementChild as SVGElement | null; g?.setAttribute('width', '100%'); g?.setAttribute('height', '100%'); return d; }
+  if (last && last.id === id && Date.now() - last.at < 120000) return last.el;
+  const el = made.get(id) ?? livingEl(id);
+  made.delete(id);
+  wake(el);
+  last = { id, el, at: Date.now() };
+  return el;
 }

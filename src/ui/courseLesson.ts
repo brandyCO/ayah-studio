@@ -1,6 +1,7 @@
 // A course lesson on the web (#/learn/c/{course}/{unit}/{n}). The lesson itself (cards, answers, lamps, the end) is the
 // shared engine in courseRun.ts; this screen only draws its state. On the phone the lesson is built by
 // native/screens/courseLesson.ts instead, and no web lesson is made at all.
+import { warmScene } from './courseScenes';
 import { FLAG } from './courseModel';
 import './course.css';
 import { isTopic } from '../data/courses';
@@ -167,6 +168,9 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     }
     outShown = false;
     const card = run.card!;
+    // a scene coming up (a hadith's opening or ending) is made ahead while this card is read
+    for (const nx of run.cards.slice(run.at + 1, run.at + 3)) if (nx.k === 'read') for (const v of nx.view) if (v.t === 'scene') warmScene(v.id);
+    if (run.at + 1 >= run.cards.length && run.p.endScene?.k === 'read') for (const v of run.p.endScene.view) if (v.t === 'scene') warmScene(v.id);
     const el = h('section', { class: 'cl-card' });
     if (card.k === 'read') {
       el.append(vDom(card.view));
