@@ -6,9 +6,12 @@ import { actor } from '../src/ui/actor';
 import { DEFAULT, encode, figureSvg, normalize, type Fig, type Xp } from '../src/ui/figure';
 import { scene } from '../src/ui/actPics';
 import { initI18n } from '../src/i18n';
+import { chatOf, type ChatPart } from '../src/data/hadithChat';
 
 await initI18n();
-const k = new URLSearchParams(location.search).get('k') ?? 'chat';
+const QS = new URLSearchParams(location.search);
+const PLAY = QS.has('play') || location.pathname.endsWith('/') || location.pathname.endsWith('index.html');
+const k = QS.get('k') ?? (PLAY ? '' : 'chat');
 const H = (tag: string, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const show = (s: string) => s.replace(/\s*\(may Allah's peace and blessings be upon him\)/g, ' ﷺ');
@@ -31,7 +34,15 @@ const ME: Fig = normalize({ ...DEFAULT, hold: 0 } as Fig);
 const FRIEND: Fig = normalize({ ...DEFAULT, body: 2, hair: 6, hairC: 1, beard: 0, head: 0, outfit: 2, outC: 5, hold: 0, skin: 4 } as Fig);
 const coach = actor('', encode(ME));
 if (coach) meBox.append(coach.el);
+/** Demo mode: wait for the real tap on the element (a pulsing ring shows where). */
+const waitTap = (el: Element) => new Promise<void>((res) => {
+  const ring = H('div', 'hint'); const b = el.getBoundingClientRect();
+  ring.style.left = `${b.left + b.width / 2}px`; ring.style.top = `${b.top + b.height / 2}px`; app.append(ring);
+  const go = (e: Event) => { const r = el.getBoundingClientRect(), pe = e as PointerEvent, pad = 14; if (pe.clientX < r.left - pad || pe.clientX > r.right + pad || pe.clientY < r.top - pad || pe.clientY > r.bottom + pad) return; document.removeEventListener('pointerdown', go, true); ring.remove(); navigator.vibrate?.(12); res(); };
+  document.addEventListener('pointerdown', go, true);
+});
 const tapAt = async (el: Element, hold = 0) => {
+  if (PLAY) await waitTap(el);
   const b = el.getBoundingClientRect();
   ripple.style.left = `${b.left + b.width / 2}px`; ripple.style.top = `${b.top + b.height / 2}px`;
   ripple.classList.remove('go', 'hold'); void ripple.offsetWidth; ripple.classList.add(hold ? 'hold' : 'go');
@@ -42,10 +53,18 @@ async function title(t: string, small: string) {
   const ti = H('div', 'title', `${t}<small>${small}</small>`); app.append(ti);
   await sleep(1700); ti.style.opacity = '0'; await sleep(400); ti.remove();
 }
-const done = () => { (window as unknown as { __done: boolean }).__done = true; };
-const get = async (c: string, u: string, id: string, lang = 'en') => (await (await fetch(`/data/courses/${c}/${lang}/${u}.json`)).json()).items[id];
-const quran = async () => (await (await fetch('/data/quran-uthmani.json')).json()).surahs as string[][];
-const wbw = async () => (await (await fetch('/data/en-wbw.json')).json()).surahs as string[][];
+const done = () => {
+  (window as unknown as { __done: boolean }).__done = true;
+  if (!PLAY) return;
+  const i = ORDER.indexOf(k), nx = ORDER[i + 1];
+  const end = H('div', 'demoend', `<a href="?k=${k}">↻ Again</a><a href="?">All formats</a>${nx ? `<a class="nx" href="?k=${nx}">Next: ${NAMES[nx]} ›</a>` : ''}`);
+  app.append(end); rise(end);
+};
+const NAMES: Record<string, string> = { lesson: '★ A full lesson: Do not get angry', chat: '1. Hadith as chat', ayah: '2. Ayah word glow', dhikr: '3. Dhikr counter', flips: '4. Flip cards', choice: '5. Story + your choice', swipe: '6. This or that', timeline: '7. Timeline', map: '8. Map', steps: '9. Wudu steps', myth: '10. Myth or fact', scenario: '11. Scenario', roots: '12. Root builder', fade: '13. Fade-out', letters: '14. First letters', puzzle: '15. Puzzle', gapear: '16. Gap by ear', echo: '17. Echo', recite: '18. Recite to me', page: '19. Page map', review: '20. Daily review', boss: '21. Boss challenge' };
+const ORDER = Object.keys(NAMES);
+const get = async (c: string, u: string, id: string, lang = 'en') => (await (await fetch(`./data/courses/${c}/${lang}/${u}.json`)).json()).items[id];
+const quran = async () => (await (await fetch('./data/quran-uthmani.json')).json()).surahs as string[][];
+const wbw = async () => (await (await fetch('./data/en-wbw.json')).json()).surahs as string[][];
 const words = (ay: string) => ay.replace(/\s\S+$/, '').split(' ');
 async function tell(el: HTMLElement, s: string, ms = 85) {
   el.innerHTML += (el.querySelector('span') ? ' ' : '') + s.trim().split(' ').map((w) => `<span>${w}</span>`).join(' ');
@@ -72,7 +91,7 @@ async function chat() {
   await title('Chat: hold a bubble for its words', 'then keep the key line as a sticker');
   const ar = (await get('arbain', 'u2', '4709', 'ar').catch(() => null))?.t as string | undefined;
   const scroll = H('div', 'scroll'); body.append(scroll);
-  const nar = H('div', 'nar', 'A man said to the Prophet ﷺ: “Advise me.”'); scroll.append(nar); rise(nar);
+  const nar = H('div', 'nar', 'Abu Hurayrah reported: A man came to the Prophet ﷺ and said: “Advise me.”'); scroll.append(nar); rise(nar);
   await sleep(900);
   const row = H('div', 'row m'), who = H('div', 'who', 'THE PROPHET ﷺ');
   const gl: [string, string][] = [['لَا', 'do not'], ['تَغْضَبْ', 'get angry']];
@@ -83,10 +102,11 @@ async function chat() {
   setBar(30); await sleep(1300);
   const hint = H('div', 'chip', 'HOLD A BUBBLE'); scroll.append(hint); rise(hint);
   await sleep(700);
-  void tapAt(b, 1400); b.classList.add('held'); coach?.think();
+  if (PLAY) await tapAt(b, 1400); else void tapAt(b, 1400);
+  b.classList.add('held'); coach?.think();
   b.querySelectorAll('.gl').forEach((g, i) => (g as HTMLElement).style.transitionDelay = `${i * 260}ms`);
   await sleep(2600); b.classList.remove('held'); hint.remove();
-  const nar2 = H('div', 'nar', 'He repeated it several times. Each time he said:'); scroll.append(nar2); rise(nar2);
+  const nar2 = H('div', 'nar', 'He repeated that several times, and every time, he would say:'); scroll.append(nar2); rise(nar2);
   await sleep(1100);
   const row2 = H('div', 'row m'); const k2 = H('div', 'b key', '“Do not get angry.”'); row2.append(k2); scroll.append(row2); spring(k2);
   setBar(60); await sleep(1100);
@@ -131,7 +151,7 @@ async function ayah() {
 // Dhikr: a gentle tap rhythm, a new colour each round, and "say it aloud" counting.
 async function dhikr() {
   await title('Dhikr: a rhythm, a colour for each round', 'say it aloud and the app counts along');
-  const d = (await (await fetch('/data/adhkar.json')).json()).items.find((x: { id: string }) => x.id === 'h12');
+  const d = (await (await fetch('./data/adhkar.json')).json()).items.find((x: { id: string }) => x.id === 'h12');
   const card = H('div', 'dk', `<div class="ar">${d.ar}</div><div class="en">${d.en}</div>`);
   const C = 2 * Math.PI * 70, COL = ['#FFC800', '#2EC4B6', '#CE82FF'];
   const ring = H('div', 'ring', `<svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="70" fill="none" stroke="#37464f" stroke-width="14"/><circle class="arc" cx="85" cy="85" r="70" fill="none" stroke="${COL[0]}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" style="transition:stroke-dashoffset .5s cubic-bezier(.3,1.4,.5,1), stroke .4s"/></svg><div class="n"><div>0<small>of 3</small></div></div><div class="pulse"></div>`);
@@ -330,7 +350,7 @@ const WU_ICON: Record<string, string> = {
 const WU_NAME: Record<string, string> = { face: 'Wash the face', arms: 'Forearms to the elbows', head: 'Wipe over the head', feet: 'Feet to the ankles' };
 async function steps() {
   await title('Steps: wudu, in order', 'from Al-Ma\'idah 5:6, then spot the mistake');
-  const e = (await (await fetch('/data/en-sahih.json')).json()).surahs[4][5] as string;
+  const e = (await (await fetch('./data/en-sahih.json')).json()).surahs[4][5] as string;
   const line = 'wash your faces and your forearms to the elbows and wipe over your heads and wash your feet to the ankles';
   if (!e.includes(line)) throw new Error('ayah text changed');
   const ay = H('div', 'lead2', `<small>Al-Ma'idah · 5:6</small>“…${line}…”`);
@@ -624,7 +644,7 @@ async function recite() {
 // Page map: the ayah on the real mushaf page.
 async function page() {
   await title('Page map: see where it sits', 'the real mushaf page, for visual memory');
-  const pgs = (await (await fetch('/data/mushaf.json')).json()).pages; const p = (Array.isArray(pgs) ? pgs[603] : pgs['604']) as { lines: unknown[] };
+  const pgs = (await (await fetch('./data/mushaf.json')).json()).pages; const p = (Array.isArray(pgs) ? pgs[603] : pgs['604']) as { lines: unknown[] };
   const q = await quran();
   const bas = words(q[0][0]).join(' ');
   const pg = H('div', 'mp');
@@ -714,5 +734,145 @@ async function boss() {
   await cont(2600); done();
 }
 
-const RUN: Record<string, () => Promise<void>> = { chat, ayah, dhikr, flips, choice, swipe, timeline, map, steps, myth, scenario, roots, fade, letters, puzzle, gapear, echo, recite, page, review, boss };
-void RUN[k]();
+
+// ================= A full lesson: one hadith carried through several formats (Marwan 13 Dec) =================
+/** Wait for the right tile (demo: the user's tap; a wrong one shakes and the coach encourages; video: taps the right one). */
+async function pick(opts: HTMLElement[], right: number, why?: (i: number) => string, note?: HTMLElement) {
+  if (!PLAY) { await sleep(1400); await tapAt(opts[right]); return; }
+  await new Promise<void>((r) => opts.forEach((o, i) => o.addEventListener('click', () => {
+    if (i === right) { navigator.vibrate?.(20); r(); return; }
+    shake(o); o.classList.add('bad'); setTimeout(() => o.classList.remove('bad'), 700); coach?.encourage(); navigator.vibrate?.([10, 40, 10]);
+    if (note && why) { note.textContent = why(i); spring(note, 300); }
+  })));
+}
+const CHARGER = '<svg viewBox="0 0 60 40"><rect x="2" y="6" width="18" height="30" rx="4" fill="#3C4A57"/><rect x="5" y="10" width="12" height="20" rx="2" fill="#7FD1FF"/><path d="M20 30 C34 34, 38 14, 54 18" stroke="#ECEFF1" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="50" y="14" width="8" height="8" rx="2" fill="#ECEFF1"/></svg>';
+async function lessonScene(done: boolean) {
+  body.innerHTML = '';
+  const st = H('div', 'stage', BEDROOM);
+  const bro = H('div', 'bedf', still(FRIEND, done ? 'happy' : 'aside')); bro.style.left = '62%'; bro.style.bottom = '18px';
+  const meA = H('div', 'bedf', still(ME, done ? 'calm' : 'set')); meA.style.left = '8%'; meA.style.bottom = '18px';
+  const ch = H('div', 'chg', CHARGER);
+  st.append(meA, bro, ch);
+  const cap = H('div', 'cap', `<b>${done ? 'THE SAME MOMENT, DONE RIGHT' : 'IMAGINE'}</b>`);
+  body.append(st, cap); rise(st); rise(cap, 120);
+  if (!done) {
+    ch.animate([{ transform: 'translateX(-60px)' }, { transform: 'translateX(60px)' }], { duration: 1200, delay: 600, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' });
+    await tell(cap, 'Your brother took your charger again. The words are already rising in your throat…', 70);
+    const heat = H('div', 'heat'); st.append(heat); heat.animate([{ opacity: 0 }, { opacity: .55 }], { duration: 900, fill: 'forwards' });
+  } else {
+    await tell(cap, 'You breathe, stay quiet a moment, then ask kindly. He hands it back and says sorry.', 70);
+    for (let i = 0; i < 4; i++) { const h = H('i', 'heart', '♥'); h.style.left = `${150 + i * 16}px`; st.append(h); h.animate([{ transform: 'translateY(0) scale(.5)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: `translate(${(i - 2) * 10}px,-80px)`, opacity: 0 }], { duration: 1500, delay: i * 140, fill: 'forwards' }); }
+    coach?.cheer(1400);
+  }
+}
+async function lesson() {
+  await title('A full lesson', 'one hadith: understand it, then memorise it');
+  const x = await get('arbain', 'a2', '4709');
+  if (!/Do not (get|become) angry/.test(x.t)) throw new Error('text changed');
+  // 1. opening scene
+  await lessonScene(false); setBar(10); await cont(800);
+  // 2. the hadith as chat: the approved conversation bubbles (chatOf: split only at its own punctuation, word for word)
+  body.innerHTML = '';
+  const sc = H('div', 'scroll'); body.append(sc);
+  const c = chatOf(x.t, x.n, { who: 'A man', sides: [1, 0, 0] });
+  const chip = H('div', 'chip', `📜 ${show(c.head)}`); sc.append(chip); rise(chip); await sleep(600);
+  for (const part of c.parts as ChatPart[]) {
+    if (part.k === 'nar') { const n = H('div', 'nar', show(part.s)); sc.append(n); rise(n); await cont(500); continue; }
+    const row = H('div', `row ${part.side === 0 ? 'r' : part.side === 1 ? 'l' : 'm'}`); sc.append(row);
+    const name = part.side === 0 ? 'The Prophet ﷺ' : part.side === 1 ? 'A man' : '';
+    if (name) row.append(H('div', 'who', name)); if (part.lead) row.append(H('div', 'lead', show(part.lead)));
+    for (const t of part.s) {
+      const ty = H('div', 'b typing', '<i></i><i></i><i></i>'); row.append(ty); await sleep(500 + 25 * t.split(' ').length);
+      const bub = H('div', 'b', show(t)); ty.replaceWith(bub); spring(bub);
+      if (part.side === 0) coach?.nod(); else coach?.glance(); setBar(Math.min(30, (parseFloat(bar.style.width) || 10) + 4));
+      await cont(600);
+    }
+  }
+  sc.append(Object.assign(H('div', 'ref'), { textContent: `${x.s} · Sahih` })); await cont(500);
+  // 3. this or that (our own everyday cases, one clear answer each)
+  body.innerHTML = '';
+  const ask = H('div', 'ask', 'Which one follows the advice?');
+  const cases: [string, string, number][] = [['Shout back right away', 'Take a breath first', 1], ['Walk away for a minute', 'Send an angry message', 0], ['Say “I need a moment”', 'Slam the door', 0]];
+  const note = H('div', 'ref'); const combo = H('div', 'combo', '');
+  body.append(ask, H('div', 'ref', 'Our own everyday cases'), note, combo); rise(ask); setBar(32);
+  for (const [i, [a, b, r]] of cases.entries()) {
+    const box = H('div', 'choose'); const A = H('div', 'opt2', a), B = H('div', 'opt2', b); box.append(A, B); body.insertBefore(box, note); rise(box);
+    note.textContent = '';
+    await pick([A, B], r, () => 'That one lets the anger win. Try the other.', note);
+    [A, B][r].classList.add('sel'); coach?.happy(); combo.innerHTML = `<b>${i + 1}</b> IN A ROW${i >= 2 ? ' 🔥' : ''}`; spring(combo, 360);
+    setBar(36 + i * 6); await sleep(700); box.remove();
+  }
+  await cont(400);
+  // 4. scenario: what would you do?
+  body.innerHTML = '';
+  const q = H('div', 'cap', '<b>YOUR TURN</b>'); body.append(q); rise(q);
+  await tell(q, 'He has your charger and your phone is on 3%. What do you do?', 60);
+  const box = H('div', 'choose'); const o1 = H('div', 'opt2', 'Grab it and tell him off'), o2 = H('div', 'opt2', 'Breathe, then ask: “Can I have it back, please?”');
+  box.append(o1, o2); const n2 = H('div', 'ref'); body.append(box, n2); rise(box); coach?.think(); setBar(56);
+  await pick([o1, o2], 1, () => 'You would win the charger and lose the moment. There is something better.', n2);
+  o2.classList.add('sel'); coach?.proud(); await cont(900);
+  // 5. fill the gap
+  body.innerHTML = '';
+  const g = H('div', 'cap', '<b>FILL IN WHAT HE ﷺ SAID</b><div class="gapline">“Do not get <span class="gap on">&nbsp;&nbsp;&nbsp;&nbsp;</span>.”</div>'); body.append(g); rise(g);
+  const gb = H('div', 'choose'); const gs = ['tired', 'angry', 'upset'].map((w) => { const e = H('div', 'opt2', w); gb.append(e); return e; });
+  body.append(gb); rise(gb); setBar(68);
+  await pick(gs, 1); (g.querySelector('.gap') as HTMLElement).textContent = 'angry'; spring(g.querySelector('.gap')!, 300); coach?.happy(); await cont(800);
+  // 6. memorise A: put the hadith back in order (pieces cut only at its own punctuation, words unchanged)
+  body.innerHTML = '';
+  const pz = H('div', 'cap', '<b>MEMORISE · PUT IT IN ORDER</b>'); const slots = H('div', 'pslots2'); const pn = H('div', 'ref'); pz.append(slots, pn); body.append(pz); rise(pz); setBar(72);
+  const pieces = ['A man came to the Prophet ﷺ and said: “Advise me.”', 'He said: “Do not get angry.”', 'He repeated that several times,', 'and every time, he would say: “Do not get angry.”'];
+  const tray = H('div', 'choose');
+  const order = [2, 0, 3, 1];
+  const tiles = order.map((i) => { const e = H('div', 'opt2', pieces[i]); tray.append(e); return { e, i }; });
+  body.append(tray); rise(tray);
+  for (let want = 0; want < pieces.length; want++) {
+    const right = tiles.findIndex((t) => t.i === want);
+    await pick(tiles.map((t) => t.e), right, () => 'Not yet. What comes next in the hadith?', pn);
+    const t = tiles[right]; t.e.remove(); tiles.splice(right, 1);
+    const placed = H('div', 'b'); placed.textContent = pieces[want]; slots.append(placed); spring(placed); coach?.nod();
+  }
+  coach?.happy(); await cont(600);
+  // memorise: spell the key word from letter tiles (spelling channel)
+  body.innerHTML = '';
+  const sp = H('div', 'cap', '<b>MEMORISE · SPELL THE KEY WORD</b><div class="gapline">“Do not get <span class="gap on spellw">&nbsp;</span>.”</div>'); body.append(sp); rise(sp); setBar(76);
+  const target = 'angry', sw = sp.querySelector('.spellw') as HTMLElement; sw.textContent = '';
+  const lt = H('div', 'choose'); const lets = ['r', 'a', 'y', 'n', 'g'].map((l) => { const e = H('div', 'opt2', l); lt.append(e); return e; });
+  const sn = H('div', 'ref'); body.append(lt, sn); rise(lt);
+  for (const ch of target) {
+    const live = lets.filter((e) => e.isConnected);
+    await pick(live, live.findIndex((e) => e.textContent === ch), () => 'Say the word slowly. Which letter comes next?', sn);
+    live.find((e) => e.textContent === ch)!.remove(); sw.textContent += ch; spring(sw, 260);
+  }
+  coach?.happy(); await cont(500);
+  // 7. memorise B: first letters of the key line, then the words fade round by round
+  body.innerHTML = '';
+  const fv = H('div', 'cap', '<b>MEMORISE · FROM THE FIRST LETTERS</b>'); const line = H('div', 'gapline');
+  const key = 'He said: “Do not get angry.”'.split(' ');
+  line.innerHTML = key.map((w) => `<span class="fw on"><span class="fl on">${w.replace(/^(\W*\w)(.*)$/, '$1')}</span><span class="fr on">${w.replace(/^(\W*\w)/, '')}</span></span>`).join(' ');
+  fv.append(line); body.append(fv); rise(fv); setBar(80);
+  const rest = [...line.querySelectorAll('.fr')] as HTMLElement[];
+  rest.forEach((e) => { e.style.opacity = '0'; });
+  const r1 = H('div', 'opt2', 'Show the words'); body.append(r1); rise(r1);
+  await tapAt(r1); rest.forEach((e, i) => { e.style.transition = `opacity .25s ${i * 60}ms`; e.style.opacity = '1'; }); r1.remove();
+  await sleep(900);
+  for (const [round, n] of [[1, 2], [2, 4], [3, key.length]].entries()) {
+    const ws = [...line.querySelectorAll('.fw')] as HTMLElement[];
+    ws.slice(-n[1]).forEach((e, i) => { e.style.transition = `opacity .4s ${i * 60}ms`; e.style.opacity = '.07'; });
+    fv.querySelector('b')!.textContent = `MEMORISE · ROUND ${round + 1} OF 3 · SAY IT`;
+    const ok = H('div', 'opt2', round < 2 ? 'I said it · hide more' : 'I said it all'); body.append(ok); rise(ok);
+    await tapAt(ok); ok.remove(); setBar(82 + round * 4);
+  }
+  ([...line.querySelectorAll('.fw')] as HTMLElement[]).forEach((e) => { e.style.opacity = '1'; }); coach?.cheer(1200); confetti(fv, 16);
+  await cont(700);
+  // 8. the same scene, done right + why it matters today
+  await lessonScene(true); setBar(95);
+  const why = H('div', 'ref', 'Today: the next time something annoys you, wait one breath before you answer.'); body.append(why); rise(why, 400);
+  setBar(100); await cont(1200); done();
+}
+
+const RUN: Record<string, () => Promise<void>> = { lesson, chat, ayah, dhikr, flips, choice, swipe, timeline, map, steps, myth, scenario, roots, fade, letters, puzzle, gapear, echo, recite, page, review, boss };
+if (k && RUN[k]) void RUN[k]();
+else {
+  const m = H('div', 'demomenu', `<h1>Lesson formats demo</h1><p>Tap a format. When a ring pulses, tap there to go on. Drags and audio play by themselves in this preview.</p>${ORDER.map((x) => (x === 'chat' ? `<a href="./hchat.html">1. Hadith as chat (the approved chat)</a><a href="?k=chat">1b. Chat upgrades: hold for meanings, key-line sticker</a>` : `<a href="?k=${x}">${NAMES[x]}</a>`)).join('')}`);
+  app.replaceChildren(m);
+}

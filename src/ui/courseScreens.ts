@@ -67,6 +67,8 @@ export async function showCourseTopics(root: HTMLElement, c: Kind): Promise<() =
     const v = q.value.trim().toLowerCase();
     for (const b of box.querySelectorAll<HTMLElement>('.cp-topic')) b.hidden = !!v && !b.dataset.q!.includes(v);
   };
-  root.append(top(ct('c.topics')), h('main', { class: 'cp-screen-body' }, h('p', { class: 'muted small' }, ct('c.topicsSub')), q, box));
+  const { cardCount, TOTAL } = await import('../data/hadithCards');
+  const cards = c === 'arbain' ? h('a', { class: 'cp-topic hc-link', href: '#/learn/cards' }, h('span', { class: 'cp-topic-b', 'aria-hidden': 'true' }, '🂠'), h('span', { class: 'cp-topic-t' }, ct('c.cards')), h('span', { class: 'cp-topic-n' }, ct('c.cardsOf', { n: cardCount(), of: TOTAL }))) : null;
+  root.append(top(ct('c.topics')), h('main', { class: 'cp-screen-body' }, cards, h('p', { class: 'muted small' }, ct('c.topicsSub')), q, box));
   return () => {};
 }

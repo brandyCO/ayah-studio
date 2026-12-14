@@ -6,8 +6,8 @@ import { cssBox, cssText, tok } from '../tokens';
 export const FONT = "Nunito, 'ArabicUI', system-ui, sans-serif";
 export interface Txt { key: string; w: number; h: number; draw(sc: number): HTMLCanvasElement }
 export const measure = document.createElement('canvas').getContext('2d')!;
-/** A centred block of words, wrapped at spaces and hyphens to `max` px. */
-export function text(s: string, font: string, color: string, max: number, spacing: number, rtl: boolean): Txt {
+/** A centred block of words, wrapped at spaces and hyphens to `max` px; `lhK` its line height (× the size). */
+export function text(s: string, font: string, color: string, max: number, spacing: number, rtl: boolean, lhK = 1.3): Txt {
   measure.font = font;
   const px = parseFloat(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? '14');
   const ls = spacing * px;
@@ -22,12 +22,12 @@ export function text(s: string, font: string, color: string, max: number, spacin
     if (cur.trim() && measure.measureText(tryL.trimEnd()).width > max) { lines.push(cur.trimEnd()); cur = seg; } else cur = tryL;
   }
   if (cur.trim()) lines.push(cur.trimEnd());
-  const lh = Math.round(px * 1.3);
+  const lh = Math.round(px * lhK);
   const w = Math.min(max, Math.ceil(Math.max(1, ...lines.map((l) => measure.measureText(l).width))) + 4);
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   const h = Math.max(lh, lines.length * lh);
   return {
-    key: `txt|${font}|${color}|${spacing}|${rtl ? 1 : 0}|${max}|${s}`, w, h,
+    key: `txt|${font}|${color}|${spacing}|${rtl ? 1 : 0}|${max}|${lhK}|${s}`, w, h,
     draw: (sc) => drawCanvas(w, h, sc, (g) => {
       g.font = font; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.direction = rtl ? 'rtl' : 'ltr';

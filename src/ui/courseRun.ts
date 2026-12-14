@@ -10,6 +10,10 @@ import { feel } from '../haptics';
 import { addFlawless, addLesson, claimGoal, goalClaimed } from '../data/journey';
 import { dimLamp, earnLamp, lamps } from '../data/learnLamps';
 import { loadMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
+import { STEP_UNITS, stepsOf } from '../data/courseSteps';
+import { lang } from '../i18n';
+import { loadChats } from '../data/chatItOut';
+import { loadMushaf, peekMushaf } from '../data/mushaf';
 import { DEFAULT_RECITER, everyayahUrl, reciterById } from '../data/reciters';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { displayWords, parseSpans } from '../engine/words';
@@ -17,16 +21,19 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { firstPlay, reflectCard, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, scenarioCard, mythCard, stepsCards, pageMapCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
 import { askMic, followSupported, startFollow, type Follower } from './follow';
 import { follow, followWords } from '../engine/follow';
 import { castFor, castHi, castName, type CastId } from './courseCast';
+import { sceneId } from './courseScenes';
 import { spentLabel } from './learnLamps';
-import { sfx } from './sfx';
+import { sfx, warmSounds } from './sfx';
 import { mark } from '../usage';
+import { sayLines, sayText, voicedOf, stopVoice, voiceOf } from '../data/courseVoice';
+import { answered, cardId, dueLines, flushAnswers, recall, refreshPool, reviewDone, seenFmt, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
 const WEAK = 'courseWeak';
@@ -38,6 +45,19 @@ function setWeak(c: string, u: string, idx: number, weak: boolean) {
     if (weak) s.add(idx); else s.delete(idx);
     all[`${c}:${u}`] = [...s].slice(-20);
     localStorage.setItem(WEAK, JSON.stringify(all));
+  } catch { /* ignore */ }
+}
+
+/** The lines of a unit's hadiths missed in its lessons ("item:line"), so its Boss asks those first (Marwan 13 Dec). */
+const LINES = 'courseWeakLines';
+const weakLines = (c: string, u: string): [number, number][] => { try { return ((JSON.parse(localStorage.getItem(LINES) || '{}') as Record<string, string[]>)[`${c}:${u}`] ?? []).map((x) => x.split(':').map(Number) as [number, number]); } catch { return []; } };
+function setWeakLine(c: string, u: string, item: number, ln: number, weak: boolean) {
+  try {
+    const all = JSON.parse(localStorage.getItem(LINES) || '{}') as Record<string, string[]>;
+    const s = new Set(all[`${c}:${u}`] ?? []), k = `${item}:${ln}`;
+    if (weak) s.add(k); else s.delete(k);
+    all[`${c}:${u}`] = [...s].slice(-30);
+    localStorage.setItem(LINES, JSON.stringify(all));
   } catch { /* ignore */ }
 }
 
@@ -145,12 +165,14 @@ async function lettersOf(u: Unit): Promise<Letter[]> {
   }));
 }
 
-export type Items = { kind: 'hadith'; items: Hadith[]; foreign: string[] } | { kind: 'ayah'; items: Ayah[] } | { kind: 'word'; items: Word[] } | { kind: 'letter'; items: Letter[] };
+export type Items = { kind: 'hadith'; items: Hadith[]; foreign: string[]; farA?: string[] } | { kind: 'ayah'; items: Ayah[] } | { kind: 'word'; items: Word[] } | { kind: 'letter'; items: Letter[] };
 
 export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items | null> {
   if (isTopic(c)) {
     const items = await hadithUnit(c, u);
     if (!items?.length) return null;
+    // Voice A: which hadiths have their clips (asked briefly, never waited on for long)
+    if (c === 'arbain') await Promise.race([Promise.all(items.map(async (x) => { x.say = !!(await voiceOf(String(x.id))); if (x.say) x.sayL = await voicedOf(String(x.id), hadithLines(x).map((l) => l.join(' '))); })), new Promise((r) => setTimeout(r, 400))]);
     // Wrong lessons come from far away (another level's topic), so a wrong choice is never also true of this hadith.
     const all = map.levels.flatMap((lv) => lv.units);
     const far = all[(all.findIndex((x) => x.id === u.id) + Math.floor(all.length / 2)) % all.length];
@@ -162,7 +184,7 @@ export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items |
       const meta = await loadMeta();
       for (const x of items) if (x.d?.q) { const [s, a, b] = x.d.q; x.ref = uiRef(meta[s - 1], a, b); x.play = () => playAyat(s, a, b); }
     }
-    return { kind: 'hadith', items, foreign: (other ?? []).flatMap((x) => x.h ?? []) };
+    return { kind: 'hadith', items, foreign: (other ?? []).flatMap((x) => x.h ?? []), farA: (other ?? []).map((x) => x.a) };
   }
   if (c === 'understand') return { kind: 'ayah', items: await ayatOf(u.r ?? []) };
   if (u.l) return { kind: 'letter', items: await lettersOf(u) };
@@ -237,6 +259,135 @@ export function spread(cs: Card[]): Card[] {
   return a;
 }
 
+// ---------- An-Nawawi's Forty: the unit arc (spec "How a unit is built across its lessons") ----------
+/** Units h1… of the Forty hold one or two hadiths and follow the arc: 1 meet A · 2 meet B (or A's meaning, deeper) ·
+ *  3 build A from memory · 4 build B and link (or spell and fade A) · chest · 5 apply · 6 mix · 7 hold it whole.
+ *  Rounds 0–3 of each lesson ask harder: teach with hints, recognise, recall, fast and mixed. */
+export const isArc = (c: string, u: string, it: Items) => c === 'arbain' && /^h\d+$/.test(u) && it.kind === 'hadith' && !it.items.some((x) => x.d);
+function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, step: number, seed: number): Card[] {
+  const rnd = seeded(seed);
+  const coin = Math.floor(step / ROUNDS), r = step % ROUNDS;
+  const A = 0, B = it.items.length > 1 ? 1 : -1;
+  const asks = (i: number, round: number, n: number) => hadithCards(it.items, i, round, rnd, it.foreign).filter((x) => x.k !== 'read').slice(0, n);
+  const teach = (i: number) => { const t = hadithCards(it.items, i, 0, rnd, it.foreign).filter((x) => x.k === 'read' || x.inl), f = flipsCard(it, i); return f ? [...t, f] : t; };
+  const miss = (i: number, k: number) => { const m = missingCard(it, i, seed + k, it.farA ?? []); return m ? [m] : []; };
+  const mem = (i: number, kind: MemoryKind, li: number, lv: number) => { const m = memoryCard(it.items[i], i, kind, li, lv, rnd); return m ? [m] : []; };
+  const L = (i: number) => Math.max(1, hadithLines(it.items[i]).length);
+  // listening (Voice A): made only for a line whose voice passed its check
+  const hear = (i: number, li: number) => { const m = hearCard(it, i, li, seed + 11 + li); return m ? [m] : []; };
+  const gapE = (i: number, li: number) => { const m = gapEarCard(it, i, li, seed + 13 + li); return m ? [m] : []; };
+  const echo = (i: number, li: number) => { const m = echoCard(it, i, li); return m ? [m] : []; };
+  const weak = weakOf(c, u).filter((i) => i < it.items.length);
+  const out: Card[] = [];
+  const hard = (cs: Card[]) => (r === 3 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
+  switch (coin) {
+    case 0: // meet A: the hadith, its meaning, then questions on it, the memorising starting gently from round 2
+      if (r === 0) out.push(...teach(A), ...asks(A, 1, 3));
+      else out.push(...asks(A, r, 4), ...hear(A, r - 1), ...(r >= 2 ? mem(A, 'pieces', r, 0) : []), ...(r === 3 ? mem(A, 'fade', 0, 0) : []));
+      break;
+    case 1: // meet B and look back at A once; one hadith alone: its meaning, deeper
+      if (B >= 0) { if (r === 0) out.push(...teach(B), ...asks(B, 1, 3), ...asks(A, 2, 1)); else out.push(...asks(B, r, 4), ...hear(B, r - 1), ...asks(A, 2 + (r > 1 ? 1 : 0), 1)); }
+      else out.push(...asks(A, 1 + Math.min(2, r), 4), ...hear(A, r + 1), ...mem(A, 'pieces', r + 1, 0), ...(r >= 2 ? mem(A, 'fade', r, 1) : []));
+      break;
+    case 2: // build A from memory: order, then first letters, then gaps that grow
+      for (let k = 0; k < Math.min(2, L(A)); k++) out.push(...mem(A, 'pieces', r + k, 0), ...mem(A, r >= 1 ? 'letters' : 'fade', r + k, r));
+      out.push(...mem(A, 'fade', r + 2, Math.min(3, r + 1)), ...asks(A, 2, 1), ...(r >= 1 ? miss(A, r) : []), ...gapE(A, r), ...(r === 0 ? echo(A, 0) : []));
+      break;
+    case 3: // build B and link it to A; one hadith: spelling and fading on its other lines
+      if (B >= 0) out.push(...mem(B, 'pieces', r, 0), ...mem(B, r >= 1 ? 'letters' : 'fade', r + 1, r), ...mem(B, 'fade', r + 2, Math.min(3, r + 1)), ...mem(A, 'fade', r, Math.min(3, r + 1)), ...asks(B, 2, 1), ...gapE(B, r), ...(r === 0 ? echo(B, 0) : []));
+      else out.push(...gapE(A, r + 1), ...(r === 0 ? echo(A, 1) : []), ...mem(A, 'spell', r, 0), ...mem(A, 'fade', r + 1, Math.min(3, r + 1)), ...mem(A, 'spell', r + 2, 0), ...mem(A, 'letters', r + 3, 0), ...asks(A, 3, 1));
+      break;
+    case 4: { // apply: what it teaches, in life (its own lessons; never graded reflections) and its words once more
+      const ids = B >= 0 ? [A, B] : [A];
+      for (const i of ids) { out.push(...asks(i, 3, 3)); const t = (r >= 1 ? sortCard(it, i, seed + 37 + r) : null) ?? totCard(it, i, seed + 31 + r); if (t) out.push(t); } // round 1 on: this or that, swiped
+      const use = useCard(it, ids[r % ids.length]); if (use) out.push(use);
+      // Chat it out (Marwan 13 Dec): one chat a round, the unit's hadiths and their two chats taking turns
+      const ci = ids[r % ids.length], co = chatOutCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, Math.floor(r / ids.length)); if (co) out.push(co);
+      // a scenario (spec 11): the lesson's friend asks what to do; the two of each hadith take turns by round
+      const sc = scenarioCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, r, castFor(u), seed + 41 + r); if (sc) out.push(sc);
+      // myth or fact (spec 10): a claim settled by the hadith's own words; the other hadith of the unit takes the next round
+      const mi = ids[(r + 1) % ids.length], my = mythCard(it, mi, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + mi, r); if (my) out.push(my);
+      out.push(...mem(ids[r % ids.length], 'fade', r, Math.min(3, r + 1)), ...miss(ids[r % ids.length], 7 + r));
+      break;
+    }
+    case 5: { // mix: the weak first, every channel once, at a harder level
+      const ids = [...new Set([...weak, A, ...(B >= 0 ? [B] : [])])].sort((x, y) => recall(`${c}:${u}:${x}:x`) - recall(`${c}:${u}:${y}:x`));
+      const kinds: MemoryKind[] = ['letters', 'fade', 'spell', 'pieces'];
+      ids.forEach((i, k) => { out.push(...asks(i, 2 + (r > 1 ? 1 : 0), 2), ...(k === 0 ? hear(i, r + k + 2) : []), ...mem(i, kinds[(r + k) % 4], r + k, 2), ...mem(i, kinds[(r + k + 1) % 4], r + k + 1, 3)); });
+      break;
+    }
+    default: { // 6, hold it: every line from its first letters, then from nothing
+      const ids = B >= 0 ? [A, B] : [A];
+      for (const i of ids) { const n = Math.min(3, L(i)); for (let k = 0; k < n; k++) out.push(...mem(i, r < 2 ? 'letters' : 'fade', k + r, r < 2 ? 0 : 3)); }
+      out.push(...asks(A, 3, 1));
+    }
+  }
+  // at most 2 "put it in order" cards a lesson (Marwan 13 Dec: too samey); questions on its meaning fill the rest
+  let orders = 0;
+  const capped = out.filter((x) => x.k !== 'order' || ++orders <= 2);
+  if (capped.length < out.length) { const ids = B >= 0 ? [A, B] : [A]; capped.push(...ids.flatMap((i) => asks(i, Math.min(3, 1 + r), 2)).filter((x) => x.k !== 'order').slice(0, out.length - capped.length)); }
+  out.splice(0, out.length, ...capped);
+  const whole = coin === 6 && r === ROUNDS - 1 ? it.items.map((x, i) => wholeCard(x, i)) : []; // the unit closes on the whole text
+  // the model picks, among what the recipe allowed, the cards nearest this learner's ~80 % (reads and teaching stay)
+  // the learner's settings change what is allowed before anything is picked (sound off: nothing to listen to)
+  const all = spread(hard(out)).filter((x) => !listenOff() || !needsEars(x)), reads = all.filter((x) => x.k === 'read' || x.inl);
+  const chats = all.filter((x) => x.chatOut); // Chat it out stays out of the model's picking (never judged)
+  let qs = all.filter((x) => !(x.k === 'read' || x.inl || x.chatOut));
+  // at most one format the learner has never met in a lesson, introduced by a tip (the others wait for later lessons)
+  const fresh = [...new Set(qs.map(fmtKey).filter((f) => !seenFmt(f)))];
+  if (fresh.length > 1) qs = qs.filter((x) => seenFmt(fmtKey(x)) || fmtKey(x) === fresh[0]);
+  const o = courseOpts();
+  const picked = tune(c, qs, (x) => modelId(c, u, step, x), Math.max(0, 7 - whole.length - reads.length), !!(o.easy || o.kids));
+  // no format twice in a row inside the shape (a middle card swaps with the next middle card of another kind)
+  for (let i = 1; i < picked.length; i++) if (picked[i].k === picked[i - 1].k && picked[i].k !== 'choice') {
+    const j = picked.findIndex((y, k) => k > i && y.k !== picked[i - 1].k);
+    if (j > 0) [picked[i], picked[j]] = [picked[j], picked[i]];
+  }
+  // teaching first (each with its questions kept after it), then the shaped questions in their order
+  const lesson = [...reads, ...picked].slice(0, 7 - whole.length);
+  const nf = lesson.findIndex((x) => x.k !== 'read' && !x.inl && !seenFmt(fmtKey(x)));
+  if (nf >= 0) lesson.splice(nf, 0, tipCard(fmtKey(lesson[nf])));
+  // Voice A on every card that shows a hadith (Marwan 13 Dec, the Duolingo way): a speaker (▶ and 🐢), the Arabic playing by
+  // itself the first time a hadith is met in a lesson (round 0); questions get theirs after the answer (the sheet)
+  const voiced = (x: Card): Card => {
+    const h = x.item >= 0 ? it.items[x.item] : null;
+    if (h?.say && x.k !== 'read') {
+      // after the answer, the line it asked about (never before: the speaker never gives an answer away)
+      const line = x.ln != null ? hadithLines(h)[x.ln]?.join(' ') : x.k === 'order' && x.ar ? x.pieces.join(' ') : null;
+      return line ? { ...x, after: () => void sayText(String(h.id), line, slowing()) } : x;
+    }
+    if (!h?.say || x.k !== 'read' || x.key.startsWith('flips') || x.key.startsWith('tip') || x.key.startsWith('echo')) return x;
+    const say = () => void sayLines(String(h.id), 'ar', 0, 99, slowing());
+    return { ...x, view: [...x.view, { t: 'play', play: say }], auto: r === 0 ? () => { if (!courseOpts().noAuto) say(); } : undefined };
+  };
+  return lesson.map(voiced).concat(chats.slice(0, 1), whole.map(voiced)); // 6–8 screens with the scene and the reflection (spec: under 3 minutes)
+}
+
+/** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
+const fmtKey = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
+const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario', 'sort', 'counter', 'myth', 'steps', 'spot', 'pagemap']);
+/** The one screen that introduces a format the first time it comes (Marwan 13 Dec: a new format arrives once). */
+function tipCard(f: string): Card {
+  return { k: 'read', key: `tip:${f}`, item: -1, view: [{ t: 'kicker', s: ct('c.newFmt') }, { t: 'lead', s: ct((TIPS.has(f) ? `c.tip.${f}` : 'c.tip.any') as 'c.tip.any') }] };
+}
+/** The model's id of a card in a lesson (round: the step's, the Boss / hard ones 3). */
+const modelId = (c: string, u: string, step: number, x: Card) => x.item < 0 || x.k === 'read' ? null : cardId(c, u, x.item, x.fmt ?? x.k, x.hard || step >= UNIT_ROUNDS ? 3 : step % ROUNDS);
+const memKeyOf = (c: string, u: string, x: Card) => x.item < 0 || x.k === 'read' ? null : `${c}:${u}:${x.item}:${x.ln ?? 'x'}`;
+
+/** The Forty's unit review (Boss): besides one hard question per hadith, every memorising channel the unit used, at
+ *  its hardest (whole lines from nothing, first letters, spelling, pieces). */
+function arcBoss(it: Extract<Items, { kind: 'hadith' }>, rnd: () => number, weakLn: [number, number][] = []): Card[] {
+  // The gate (Marwan 13 Dec): mostly understanding (meaning, lessons, which hadith says what), only 3–4 memory cards so
+  // it is not lesson 7 again; the whole hadith, line by line with no help, is Legendary's.
+  const kinds: MemoryKind[] = ['fade', 'letters', 'spell', 'pieces'];
+  const two = it.items.length > 1;
+  const asks = it.items.flatMap((_, i) => hadithCards(it.items, i, 3, rnd, it.foreign).filter((y) => y.k !== 'read').slice(0, two ? 3 : 5));
+  const mem = it.items.flatMap((x, i) => shuffle(kinds, rnd).slice(0, two ? 2 : 4).map((k, j) => memoryCard(x, i, k, j + i, 3, rnd)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }) as Card));
+  // the lines this learner missed in the unit come first, from nothing (fade, hardest)
+  const mine = weakLn.filter(([i]) => i < it.items.length).slice(0, 3).map(([i, ln]) => memoryCard(it.items[i], i, 'fade', ln, 3, rnd)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }) as Card);
+  return ([] as Card[]).concat(asks, [...mine, ...mem].slice(0, 4));
+}
+
 /** The cards of one lesson (Duolingo's shape): at most one new item (two Arabic words) met with a guess first, its
  *  teaching, its meaning and its questions; the rest is review: this coin's items met before (a long hadith's next part,
  *  then the whole of it), the weak ones, then earlier ones; about 10 questions. A wrong answer carries its "Why?". */
@@ -247,17 +398,19 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
   // struggling one round easier.
   const up = Math.max(0, LEVEL_UP[Math.min(LEVEL_UP.length - 1, Math.max(0, lv))] + adapt), hard = (r: number) => Math.max(0, Math.min(3, r + up + Math.min(0, adapt)));
   const mark = (r: number, cs: Card[]) => (r >= 3 && adapt > 0 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
+  if (step < UNIT_ROUNDS && isArc(c, u, it)) return arcCards(it as Extract<Items, { kind: 'hadith' }>, c, u, step, seed);
   const n = it.items.length;
   const idx = Array.from({ length: n }, (_, i) => i);
   const why = (cs: Card[]) => { for (const x of cs) if (x.k !== 'read' && !x.hook && x.item >= 0) { x.why ??= whyOf(it, x.item) || undefined; if (x.why && x.k === 'choice' && (x.opts[x.right]?.label === x.why || JSON.stringify(x.body ?? '').includes(JSON.stringify(x.why).slice(1, -1)))) x.why = undefined; } return cs; };
   if (step >= UNIT_ROUNDS) { // unit review / tests: one hard question per item
     const used = new Map<string, number>(); // a different kind for each item where one fits
-    return spread(why(shuffle(idx, rnd).slice(0, 15).flatMap((i) => {
+    const one: Card[] = shuffle(idx, rnd).slice(0, 15).flatMap((i) => {
       const cs = cardsFor(it, i, 2 + (i % 2), rnd).filter((x) => x.k !== 'read');
       const x = cs.slice().sort((p, q) => (used.get(kindOf(p)) ?? 0) - (used.get(kindOf(q)) ?? 0))[0];
       if (x) used.set(kindOf(x), (used.get(kindOf(x)) ?? 0) + 1);
       return x ? [x] : [];
-    })));
+    });
+    return spread(why([...one, ...(isArc(c, u, it) ? arcBoss(it as Extract<Items, { kind: 'hadith' }>, rnd, weakLines(c, u)) : [])])).slice(0, isArc(c, u, it) ? 12 - it.items.length : 12).concat(isArc(c, u, it) ? (it as Extract<Items, { kind: 'hadith' }>).items.map((x, i) => wholeCard(x, i)) : []);
   }
   const coin = Math.floor(step / ROUNDS), round = step % ROUNDS;
   const mine = idx.filter((i) => coinOf(n, i) === coin);
@@ -320,9 +473,11 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
 // ---------- the run ----------
 
 export interface Prep { c: Kind; unitId: string; which: string; test: boolean; step: number; map: CourseMap; units: Unit[]; u: Unit; cards: Card[];
-  /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend' | 'timed'; unitOf?: Map<Card, string>;
+  /** the opening scene done right: the lesson's last card (after any cards that came back) */ endScene?: Card;
+  /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend' | 'timed' | 'review'; /** legendary: mistakes allowed (one per 7 lines of a long hadith, at least 2 = out at the 3rd) */ allow?: number; unitOf?: Map<Card, string>;
   /** a lesson of the hadith met here, in the source's words (Try it today) */ quest?: string;
-  /** the seed its cards were made from, and where a left lesson was */ seed?: number; resume?: import('../data/courseOpts').Resume }
+  /** the seed its cards were made from, and where a left lesson was */ seed?: number; resume?: import('../data/courseOpts').Resume;
+  /** a hadith's line as written, and its voice (the lesson-end summary's lines to review) */ lineOf?: (item: number, ln: number) => { s: string; play?: () => void } | null }
 
 /** Loads a lesson's items and makes its cards: a `Prep`, 'back' (no such unit) or 'empty' (offline, nothing to ask). */
 export async function prepareLesson(c: Kind, unitId: string, which: string): Promise<Prep | 'back' | 'empty'> {
@@ -332,6 +487,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   const test = which === 'jump' || which === 'cp' || which === 'unlock' || which === 'place' || which === 'here';
   const step = test ? UNIT_ROUNDS : Number(which) || 0;
   if (!u) return 'back';
+  if (which === 'review') return prepareReview(c, map, units, u);
   if (which === 'practice' || which === 'legend' || which === 'timed') return prepareExtra(c, map, units, u, which);
   let it: Items | null = null;
   // A test samples the units it covers: the level's (checkpoint) or the levels before (jump).
@@ -349,13 +505,26 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     } else it = await itemsOf(c, map, u);
   } catch { it = null; }
   if (!it || !it.items.length) return 'empty';
-  if (!test) prefetchAudio(it);
+  if (!test) { prefetchAudio(it); void refreshPool(c); }
+  if (!test && c === 'arbain') await loadChats(lang()); // Chat it out in the app's language
   const res = test ? null : resumeOf(`${c}/${unitId}/${which}`);
   const seed = res?.seed ?? (Date.now() & 0xffffff);
   const cards0 = test
     ? shuffle(testItems.flatMap((x, k) => lessonCards(x, c, `t${k}`, UNIT_ROUNDS, seed + k).slice(0, testItems.length === 1 ? 12 : 5))).slice(0, 12)
     : lessonCards(it, c, unitId, step, seed + step, map.levels.findIndex((l) => l.units.some((x) => x.id === unitId)), adaptOf(c));
   const cards = withOpts(!test && adaptOf(c) < 0 ? cards0.map(easier) : cards0);
+  // Page map (spec 19): one ayah of the lesson placed on its mushaf page (the layout loads in the background; not there yet = next time)
+  if (!test && it.kind === 'ayah' && it.items.length) {
+    const m = peekMushaf() ?? await Promise.race([loadMushaf().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 1200))]);
+    const ii = (seed + step) % it.items.length, pm = m ? pageMapCard(it.items[ii], ii, m) : null;
+    if (pm) { let after = -1; cards.forEach((x, j) => { if (x.item === ii && x.k === 'read') after = j; }); cards.splice(after >= 0 ? Math.min(cards.length, after + 3) : cards.length, 0, pm); }
+  }
+  // Steps (spec 9): the unit that teaches an act of worship gets its steps after the hadith is met
+  const su = !test ? STEP_UNITS[`${c}:${unitId}`] : undefined, sst = su ? stepsOf(su.steps, lang()) : null;
+  if (su && sst && it.kind === 'hadith') {
+    const ii = (it.items as { id: number }[]).findIndex((x) => x.id === su.item);
+    if (ii >= 0) { const after = cards.findIndex((x) => x.item === ii && x.k === 'read'); cards.splice(after >= 0 ? after + 1 : 0, 0, ...stepsCards(sst, su.steps, ii, step % UNIT_ROUNDS, seed + 53)); }
+  }
   if (!cards.length) return 'back';
   // Speaking (Duolingo's): one card a lesson asks the learner to say the new Arabic aloud, where the phone hears Arabic.
   // (asked once per start, and warmed by the path: on a phone it asks each recogniser, up to 1.5 s each, so a lesson never
@@ -366,16 +535,22 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     if (sp) {
       const at = (() => { let k = -1; cards.forEach((x, j) => { if (x.item === first && (x.k === 'read' || x.inl)) k = j; }); return k >= 0 ? k + 1 : -1; })();
       cards.splice(at >= 0 ? at : Math.min(cards.length, 5), 0, { k: 'read', key: 'speak', item: first, speak: sp.s, speakQ: sp.q,
-        view: [{ t: 'kicker', s: ct('c.speakKicker') }, { t: 'coach', s: ct('c.speakQ') }] });
+        view: [{ t: 'kicker', s: ct('c.speakKicker') }, { t: 'coach', s: ct('c.speakQ') },
+          // Voice A says it first where the line has a checked voice (hear it, then say it)
+          ...(it.kind === 'hadith' && it.items[first]?.say ? [{ t: 'play' as const, play: () => void sayText(String(it.items[first].id), sp.s, slowing()) }] : [])] });
     }
   }
+  let endScene: Card | undefined;
   // Hook: a hadith's first lesson opens on an everyday scene (our own words, scripts/courses/hooks), said by the lesson's character
   if (!test && step % ROUNDS === 0 && it.kind === 'hadith') {
     const first = cards.find((x) => x.item >= 0)?.item ?? -1;
     const x = first >= 0 ? it.items[first] : null;
     const line = x && !x.f ? x.k ?? null : null;
     const cast = castFor(unitId);
-    if (line) cards.unshift({ k: 'read', key: 'scene', item: -1, view: [{ t: 'kicker', s: ct('c.moment') }, { t: 'cast', id: cast, name: castName(cast), s: line }] });
+    // illustrated (courseScenes.ts): the user's own character and the cast member act it; the lesson ends on it done right
+    const sid = x ? sceneId(String(x.id), false, cast) : null, eid = x ? sceneId(String(x.id), true, cast) : null;
+    if (line) cards.unshift({ k: 'read', key: 'scene', item: -1, view: [{ t: 'kicker', s: ct('c.moment') }, ...(sid ? [{ t: 'scene' as const, id: sid }] : []), { t: 'cast', id: cast, name: castName(cast), s: line }] });
+    if (line && eid) endScene = { k: 'read', key: 'sceneEnd', item: -1, view: [{ t: 'kicker', s: ct('c.doneRight') }, { t: 'scene', id: eid }, { t: 'coach', s: ct('c.doneRightLine') }] };
   }
   // Play with it ends on a reflection where the hadith lists lessons of its own (never graded)
   if (!test && step < UNIT_ROUNDS && it.kind === 'hadith') {
@@ -385,7 +560,11 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   }
   const usedOn = test ? undefined : cards.find((x) => x.k === 'read' && x.item >= 0 && x.key.startsWith('hadith:'));
   const qx = usedOn && it.kind === 'hadith' ? it.items[usedOn.item] : null;
-  return { c, unitId, which, test, step, map, units, u, cards, seed, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined };
+  const lineOf = (i: number, ln: number) => {
+    const x = it.kind === 'hadith' ? it.items[i] : null, s = x ? hadithLines(x)[ln]?.join(' ') : null;
+    return x && s ? { s, play: x.say && x.sayL?.[ln] ? () => void sayText(String(x.id), s, slowing()) : undefined } : null;
+  };
+  return { c, unitId, which, test, step, map, units, u, cards, endScene, seed, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
 }
 
 /** Practice: the weak items of up to three units (then others of theirs); Legendary: every item of a finished unit at
@@ -396,7 +575,9 @@ async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, whi
   const pick = which === 'legend' ? [u] : (() => { const p = practiceUnits(c, units); return p.length ? p : [u]; })();
   const loaded = (await Promise.all(pick.map(async (x) => ({ u: x, it: await itemsOf(c, map, x).catch(() => null) })))).filter((x) => x.it?.items.length);
   if (!loaded.length) return 'empty';
-  const seed = Date.now() & 0xffffff, rnd = seeded(seed);
+  // the Forty's Legendary keeps its place (a long hadith can be left and finished later): same seed, same cards
+  const res = which === 'legend' ? resumeOf(`${c}/${u.id}/legend`) : null;
+  const seed = res?.seed ?? (Date.now() & 0xffffff), rnd = seeded(seed);
   const unitOf = new Map<Card, string>();
   const cards: Card[] = [];
   for (const { u: x, it } of loaded) {
@@ -404,20 +585,48 @@ async function prepareExtra(c: Kind, map: CourseMap, units: Unit[], u: Unit, whi
     const weak = [...dueOf(c, x.id), ...weakOf(c, x.id)].filter((i, k, a) => i < n && a.indexOf(i) === k);
     const idx = which === 'legend' ? shuffle(Array.from({ length: n }, (_, i) => i), rnd)
       : [...weak, ...shuffle(Array.from({ length: n }, (_, i) => i).filter((i) => !weak.includes(i)), rnd)];
+    // The Forty's Legendary: the whole hadith, every line in order (legendCards); one hadith after the other
+    if (which === 'legend' && isArc(c, x.id, it!)) { for (let i = 0; i < n; i++) for (const card of legendCards((it as Extract<Items, { kind: 'hadith' }>).items[i], i, rnd)) { unitOf.set(card, x.id); cards.push(card); } continue; }
     for (const i of idx.slice(0, which === 'legend' ? 15 : timed ? 12 : 6)) {
       for (const card of cardsFor(it!, i, which === 'legend' ? 3 : 2, rnd).filter((y) => y.k !== 'read').slice(0, which === 'legend' ? 1 : 2)) { unitOf.set(card, x.id); cards.push(card); }
     }
   }
-  const out = withOpts(which === 'legend' ? cards.slice(0, 15) : shuffle(cards, rnd).slice(0, timed ? 40 : 12)).filter((x) => !timed || (x.k !== 'trace' && !x.speak));
+  const out = withOpts(which === 'legend' ? (isArc(c, u.id, loaded[0].it!) ? cards : cards.slice(0, 15)) : shuffle(cards, rnd).slice(0, timed ? 40 : 12)).filter((x) => !timed || (x.k !== 'trace' && !x.speak));
   if (!out.length) return 'back';
-  return { c, unitId: u.id, which, test: false, step: UNIT_ROUNDS, map, units, u, cards: out, mode: which, unitOf };
+  const arcLegend = which === 'legend' && isArc(c, u.id, loaded[0].it!);
+  return { c, unitId: u.id, which, test: false, step: UNIT_ROUNDS, map, units, u, cards: out, mode: which, unitOf, seed: arcLegend ? seed : undefined, resume: arcLegend ? res ?? undefined : undefined, allow: arcLegend ? Math.max(2, Math.ceil(out.length / 7) - 1 + 2) : undefined };
 }
 
-export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string }
+/** The daily 2-minute review (spec 20): the lines starting to slip, weakest first, each asked from memory once (the harder
+ *  the further it slipped), the first two also by ear when they have a voice; ~8 cards, no lamps. */
+async function prepareReview(c: Kind, map: CourseMap, units: Unit[], u: Unit): Promise<Prep | 'back' | 'empty'> {
+  const due = dueLines(c, 6);
+  if (!due.length) return prepareExtra(c, map, units, u, 'practice');
+  const ids = [...new Set(due.map((d) => d.u))];
+  const loaded = new Map<string, Items>();
+  await Promise.all(ids.map(async (id) => { const x = units.find((y) => y.id === id); const it = x ? await itemsOf(c, map, x).catch(() => null) : null; if (it?.items.length) loaded.set(id, it); }));
+  const seed = Date.now() & 0xffffff, rnd = seeded(seed);
+  const unitOf = new Map<Card, string>(), cards: Card[] = [];
+  const add = (card: Card | null, id: string) => { if (card && cards.length < 8) { unitOf.set(card, id); cards.push(card); } };
+  due.forEach((d, k) => {
+    const it = loaded.get(d.u);
+    if (it?.kind !== 'hadith') return;
+    const x = it.items[d.i];
+    if (!x) return;
+    if (k < 2 && x.say && x.sayL?.[d.ln]) add(hearCard(it, d.i, d.ln, seed + k), d.u);
+    const kind: MemoryKind = d.r < 0.3 ? 'pieces' : d.r < 0.55 ? 'fade' : 'letters';
+    add(memoryCard(x, d.i, kind, d.ln, d.r < 0.3 ? 1 : 2, rnd), d.u);
+  });
+  if (cards.length < 3) return prepareExtra(c, map, units, u, 'practice');
+  const first = units.find((y) => y.id === due[0].u) ?? u;
+  return { c, unitId: first.id, which: 'review', test: false, step: UNIT_ROUNDS, map, units, u: first, cards: withOpts(cards), mode: 'review', unitOf };
+}
+
+export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string }; /** myth or fact: the stamp and the hadith's words */ cite?: { myth: boolean; q: string; ar: boolean; src: string } }
 /** A lesson in play. Every action changes the state and calls `changed`; the screens draw `this` again. */
 export class LessonRun {
   readonly cards: Card[];
-  at = 0; right = 0; asked = 0; mistakes = 0; combo = 0; hardRight = 0;
+  at = 0; right = 0; asked = 0; mistakes = 0; combo = 0; hardRight = 0; /** the longest run of right answers */ topCombo = 0;
   readonly started = Date.now();
   private readonly missed = new Set<Card>();
   /** the card's own answer state */
@@ -425,6 +634,7 @@ export class LessonRun {
   left: number | null = null; matched = new Set<number>(); wrongMatch = 0; bad: { side: 'l' | 'r'; k: number } | null = null;
   L: number[] = []; R: number[] = [];
   sheet: Sheet | null = null;
+  /** the last wrong answer was a free try (spec 9) */ private freeTry = false;
   /** a combo to cheer (3, 5, 10, 15), with a count that changes each time so a screen can play it once */
   cheer = 0; cheers = 0;
   out = false; done = false;
@@ -435,11 +645,16 @@ export class LessonRun {
   private endDone: (() => void) | null = null;
   /** 0: the stats; 1: what goes with it (Try it today, the league), on a screen of its own so neither scrolls */
   endPage = 0;
-  endGo() {
+  /** the goal bars' choice: open the goal chest now (else it waits on Goals) */
+  chestGo = false;
+  endGo(open = false) {
     const e = this.end;
     if (e && this.endPage === 0 && (e.quest || e.league || e.wquest)) { this.endPage = 1; this.emit(); return; }
+    this.chestGo = open;
     const f = this.endDone; this.endDone = null; f?.();
   }
+  /** today's goals as they stood when the lesson began (the bars fill from there) */
+  private goalsBefore: Record<string, number> = {};
   private showEnd(e: LessonEnd) { this.end = e; this.emit(); return new Promise<void>((r) => { this.endDone = r; }); }
   /** 1 when the card just changed (a screen slides it in) */
   fresh = true;
@@ -449,10 +664,13 @@ export class LessonRun {
   tip: string | null = null;
   /** a run of 3 right answers or more lights the progress bar */
   get hot() { return this.combo >= 3; }
+  /** ten in a row: the bar blazes */ get blaze() { return this.combo >= 10; }
   /** no lamps here (tests, practice, Legendary) */
   get lampless() { return this.p.test || !!this.p.mode || !!courseOpts().kids; }
   constructor(readonly p: Prep, private readonly changed: () => void, readonly back: () => void = () => { location.hash = '#/learn'; }) {
     this.cards = p.cards.slice();
+    setTimeout(warmSounds, 1200); // the first answer's sound is ready at once (the noise is made once, ~30 ms on a slow phone)
+    if (!p.test && !p.mode) void import('../data/goals').then((m) => { for (const g of m.todayGoals()) this.goalsBefore[g.id] = g.done; }).catch(() => {});
     // Duolingo's start: the character greets and says how long it is (a test starts straight away).
     const cast = castFor(p.unitId);
     this.cast = cast;
@@ -515,9 +733,15 @@ export class LessonRun {
   resumed = false;
   private keep() {
     const { p } = this;
-    if (p.test || p.mode || p.seed === undefined) return;
+    if (p.test || (p.mode && !(p.mode === 'legend' && p.allow != null)) || p.seed === undefined) return;
     keepResume({ key: `${p.c}/${p.unitId}/${p.which}`, seed: p.seed, at: this.at, right: this.right, asked: this.asked, mistakes: this.mistakes,
       base: this.base, miss: [...this.missed].map((c) => this.cards.indexOf(c)).filter((k) => k >= 0 && k < this.base), combo: this.combo });
+  }
+  /** The summary's lines: each hadith line a missed card asked about, once, at most two (an end screen never scrolls). */
+  reviewLines() {
+    const seen = new Set<string>(), out: { s: string; play?: () => void }[] = [];
+    for (const card of this.missed) { if (card.ln == null || out.length >= 2) continue; const k = `${card.item}:${card.ln}`; if (seen.has(k)) continue; seen.add(k); const l = this.p.lineOf?.(card.item, card.ln); if (l) out.push(l); }
+    return out.length ? out : undefined;
   }
   /** how many cards the lesson started with (missed ones are added after) */
   private base = 0;
@@ -529,6 +753,7 @@ export class LessonRun {
   /** The time each question took, right or wrong, sent with the anonymous daily counts (no id, no answer): which kinds are slow or hard. */
   private timeIt(card: Card, ok: boolean) {
     const s = (performance.now() - this.shownAt) / 1000;
+    if (!this.missed.has(card)) { const { c, unitId, step } = this.p; const uid = this.p.unitOf?.get(card) ?? unitId; answered(c, modelId(c, uid, step, card), memKeyOf(c, uid, card), ok, s * 1000); }
     const b = s < 5 ? '5' : s < 10 ? '10' : s < 20 ? '20' : s < 40 ? '40' : 'x';
     const kind = `${card.k}${card.hard ? '-h' : ''}`;
     mark(`ev:q-${kind}-${ok ? 'r' : 'w'}-${b}`);
@@ -569,7 +794,8 @@ export class LessonRun {
   private enter() {
     const c = this.card;
     this.typed = ''; this.traceScore = -1; this.traceN++;
-    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null; this.shownAt = performance.now();
+    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null; this.shownAt = performance.now(); this.count = 0; this.sortAt = 0; this.sortBad = []; this.sortRun = 0; this.sortFly = null;
+    stopVoice(); // a line still speaking stops with its card
     if (c?.auto) { const f = c.auto; setTimeout(() => { if (this.card === c) f(); }, 350); }
     // Meet it: a teaching card plays its sound once by itself (not again on a repeat, not while "Can't listen now")
     else if (c?.k === 'read' && c.item >= 0 && !listenOff() && !this.heard.has(c.key)) {
@@ -582,10 +808,21 @@ export class LessonRun {
   private emit() { this.changed(); this.fresh = false; }
   /** The next card (or the end). */
   private nextCard() {
+    if (this.at >= this.cards.length && this.p.endScene && !this.cards.includes(this.p.endScene)) this.cards.push(this.p.endScene);
     if (this.at >= this.cards.length) { void this.finish(); return; }
     this.enter(); this.emit();
   }
-  continueRead() { this.speakStop(); haptic(); this.at++; this.keep(); this.nextCard(); }
+  continueRead() { if (this.card?.count && this.count < this.card.count) return; this.speakStop(); haptic(); this.at++; this.keep(); this.nextCard(); }
+  /** say it along: taps so far on this card */
+  count = 0;
+  /** a tap on the ring: one more said; a round of the colours turns every `ROUND` taps, the last one rings */
+  countTap() {
+    const c = this.card;
+    if (!c?.count || this.count >= c.count) return;
+    this.count++;
+    if (this.count >= c.count) { sfx.pop(4); haptic(14); } else if (this.count % COUNT_ROUND === 0) { sfx.pop(2); haptic(10); } else { sfx.tick(); haptic(6); }
+    this.emit();
+  }
   /** A speaking card: the words said so far (indices), listening or not, all said, or why it could not listen. */
   speech: { said: Set<number>; on: boolean; done: boolean; fail?: string } | null = null;
   private follower: Follower | null = null;
@@ -666,6 +903,19 @@ export class LessonRun {
       setTimeout(() => { if (this.bad?.k === k && this.bad.side === side) { this.bad = null; this.emit(); } }, 450);
     }
   }
+  /** This or that, swiped: the lesson on top so far (sortAt), the ones sent the wrong way, the run of rights, where the last one flew */
+  sortAt = 0; sortBad: number[] = []; sortRun = 0; sortFly: { k: number; mine: boolean; ok: boolean } | null = null;
+  /** sends the lesson on top to "this hadith" (mine) or "another one"; the last one judges the card */
+  sortPick(mine: boolean) {
+    const c = this.card;
+    if (this.sheet || c?.k !== 'sort' || this.sortAt >= c.items.length) return;
+    const k = this.sortAt, ok = c.items[k].mine === mine;
+    if (ok) { this.sortRun++; sfx.right(this.sortRun); haptic(8); } else { this.sortRun = 0; this.sortBad.push(k); sfx.wrong(); haptic(30); feel('reject'); }
+    this.sortFly = { k, mine, ok }; this.sortAt++;
+    if (this.sortAt < c.items.length) { this.emit(); return; }
+    const bad = this.sortBad.map((b) => `${c.items[b].mine ? '✓' : '✕'} ${c.items[b].s}`).join('\n');
+    this.judge(c, this.sortBad.length === 0, null, bad ? `${ct('c.sortWrong')}\n${bad}` : undefined);
+  }
   check() {
     const c = this.card;
     if (!c || !this.canCheck) return;
@@ -673,10 +923,11 @@ export class LessonRun {
     else if (c.k === 'type') this.judge(c, typedOk(this.typed, c.answers, c.ar), { label: c.answers[0], ar: c.ar });
     else if (c.k === 'trace') this.judge(c, this.traceScore >= TRACE_OK, null);
     else if (c.k === 'order') this.judge(c, this.chosen.length === c.pieces.length && this.chosen.every((v, k) => pieceText(c, v) === c.pieces[k]), { label: c.pieces.join(' '), ar: c.ar });
+    if (c.after && !courseOpts().noAuto) { const f = c.after; setTimeout(() => { if (this.card === c) f(); }, 300); }
   }
   /** A word's meaning shown (tapped again: hidden). */
   tapWord(k: string, w: string) { haptic(); meetWord(w); this.tip = this.tip === k ? null : k; this.emit(); }
-  private judge(card: Card, ok: boolean, answer: Opt | null) {
+  private judge(card: Card, ok: boolean, answer: Opt | null, note?: string) {
     const { c } = this.p, unitId = this.p.unitOf?.get(card) ?? this.p.unitId;
     if (card.use !== undefined && card.k === 'choice') { // any pick is right: a reminder at that time (the last: none)
       haptic(10); sfx.pop(1);
@@ -686,6 +937,12 @@ export class LessonRun {
     }
     if (card.reflect) { // no wrong answer: a soft thank-you, nothing counted
       haptic(10);
+      if (card.chatOut) { // Chat it out: the friend reacts, the hadith speaks; only an anonymous count of the pick (to improve the scenes)
+        chatAnswered(card, this.pick);
+        mark(`ev:${card.key.replace(/:/g, '-')}-p${this.pick}${card.chatOut.good.includes(this.pick) ? 'g' : ''}`);
+        this.sheet = { ok: true, answer: null, title: ct('c.chatOutOk') };
+        this.emit(); return;
+      }
       this.sheet = { ok: true, answer: null, title: ct('c.reflectOk') };
       this.emit(); return;
     }
@@ -694,26 +951,33 @@ export class LessonRun {
       this.sheet = { ok: true, answer: ok ? null : answer, title: ct(ok ? 'c.hookGood' : 'c.hookFind') };
       this.emit(); return;
     }
-    this.asked++;
+    this.asked++; this.freeTry = false;
     this.timeIt(card, ok);
     if (ok) {
-      this.right++; this.combo++; if (card.hard) this.hardRight++;
+      this.right++; this.combo++; this.topCombo = Math.max(this.topCombo, this.combo); if (card.hard) this.hardRight++;
       sfx.right(this.combo);
-      if (!this.missed.has(card)) setWeak(c, unitId, card.item, false);
-      if (this.p.mode === 'practice' && !this.missed.has(card)) cameBack(c, unitId, card.item);
+      if (this.missed.has(card)) setTimeout(() => sfx.shimmer(), 160); // turned a mistake into a win
+      if (!this.missed.has(card)) { setWeak(c, unitId, card.item, false); if (card.ln != null) setWeakLine(c, unitId, card.item, card.ln, false); }
+      if ((this.p.mode === 'practice' || this.p.mode === 'review') && !this.missed.has(card)) cameBack(c, this.p.unitOf?.get(card) ?? unitId, card.item);
       if ([3, 5, 10, 15].includes(this.combo)) { this.cheer = this.combo; this.cheers++; }
     } else {
-      this.combo = 0; this.mistakes++; sfx.wrong();
+      // spec 9 (steps): the first try is free; the card comes back with its hint
+      const free = !!card.free && !this.missed.has(card);
+      this.combo = 0; if (!free) this.mistakes++; sfx.wrong();
       setWeak(c, unitId, card.item, true);
+      if (card.ln != null && !this.p.test) setWeakLine(c, unitId, card.item, card.ln, true);
       if (!this.missed.has(card)) {
         // it comes back once at the end, after the character says so (the first time)
         if (!this.missed.size && !this.p.test && this.p.mode !== 'legend') this.cards.push(this.reviewCard());
         this.missed.add(card); this.cards.push(card);
       }
-      if (!this.lampless) dimLamp();
+      if (!this.lampless && !free) dimLamp();
+      if (free) this.freeTry = true;
     }
     const picked = !ok && card.k === 'choice' && this.pick >= 0 ? card.opts[this.pick]?.note : undefined;
-    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : [picked && ct('c.pickedWas', { x: picked }), card.why].filter(Boolean).join('\n') || undefined, title: ok ? ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3]) : ct('c.answer') };
+    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : [picked && ct('c.pickedWas', { x: picked }), note, card.why].filter(Boolean).join('\n') || undefined, title: !ok && this.freeTry ? ct('c.freeTry') : ok ? (this.missed.has(card) ? ct('c.gotNow') : ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3])) : ct('c.answer'), now: ok && this.missed.has(card),
+      ...(card.cite ? { cite: card.cite } : {}),
+      ...(card.scene ? { say: { id: card.scene.id, who: card.scene.who, s: card.scene.re[ok ? 0 : 1] } } : {}) };
     this.emit();
   }
   /** The answer sheet's Next. */
@@ -721,7 +985,7 @@ export class LessonRun {
     if (!this.sheet) return;
     haptic(); this.at++; this.keep();
     if (!this.lampless && lamps().n === 0 && this.at < this.cards.length) { this.out = true; this.sheet = null; this.emit(); return; }
-    if ((this.p.test && this.mistakes > 3) || (this.p.mode === 'legend' && this.mistakes > 2)) { void this.finish(); return; }
+    if ((this.p.test && this.mistakes > 3) || (this.p.mode === 'legend' && this.mistakes > (this.p.allow ?? 2))) { void this.finish(); return; }
     this.nextCard();
   }
   /** A lamp came back (or was bought): the lesson goes on. */
@@ -744,9 +1008,11 @@ export class LessonRun {
   }
   /** "I'll try" on today's card: a reminder of it this evening (on the phone) */
   tried = false;
+  /** hadith cards won by this Boss (their moment comes from the moments thread) */ wonCards: number[] = [];
   tryIt() {
     const q = this.end?.quest; if (!q || this.tried) return;
     haptic(); this.tried = true;
+    void import('../data/hadithCards').then((m) => m.shineCards(this.p.c, this.p.u));
     void remindUse(1, ct('c.quest'), q, `#/learn/c/${this.p.c}/${this.p.unitId}/practice`);
     this.emit();
   }
@@ -764,6 +1030,7 @@ export class LessonRun {
   private async finish() {
     if (this.done || this.end) return;
     keepResume(null);
+    void flushAnswers();
     const { c, unitId, test, which, map, units, u, step } = this.p;
     const ms = Date.now() - this.started;
     const acc = this.asked ? Math.round((this.right / this.asked) * 100) : 100;
@@ -803,23 +1070,61 @@ export class LessonRun {
     const xp = 15 + (flawless ? 10 : 0);
     const rk = await import('../together/ranks').then((m) => ({ l: m.leagueAfter(xp), q: m.lessonQuestAfter() })).catch(() => ({ l: null, q: null }));
     const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
-    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, quest: questToday()?.text, league, wquest: rk.q ?? undefined });
-    this.done = true; this.emit();
-    addRound(c, unitId, step + 1);
+    // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
+    const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
+    // After the lesson (Marwan 13 Dec): its stats (with its Light) → the streak → today's goal bars → a goal chest this
+    // lesson filled (or Later: it waits on Goals) → back to the path, where a path chest opens on return.
+    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, league, wquest: rk.q ?? undefined, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked) });
+    // Skip ahead (Marwan 13 Dec): a lesson done with no mistake from its second round on skips its remaining rounds, so a
+    // quick learner is never made to repeat what they already hold; the teaching round (with hints) is never enough alone.
+    const skip = flawless && step < UNIT_ROUNDS && step % ROUNDS >= 1 && step % ROUNDS < ROUNDS - 1;
+    addRound(c, unitId, skip ? (Math.floor(step / ROUNDS) + 1) * ROUNDS : step + 1);
+    // the Boss passed: the cards of this unit's hadiths are won (data/hadithCards.ts); the album shows them as new
+    if (step >= UNIT_ROUNDS) { const { earnCards } = await import('../data/hadithCards'); this.wonCards = earnCards(c, u); }
+    if (skip) toast(ct('c.skipAhead'));
     addLesson();
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
     void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
-    // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
-    const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
     claimGoal(`co:${c}:${unitId}:${step}`, light);
-    await celebrate({ kind: flawless ? 'star' : 'lantern', kicker: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: Math.min(step + 1, UNIT_ROUNDS), b: UNIT_ROUNDS }), stats }, null, light);
+    // the unit review is a winning moment of its own; an ordinary lesson's Light is on its stats. Each card won: it rises
+    // face down, is turned, and goes into its album slot (ui/cardWin.ts), made ready meanwhile
+    const cards = this.wonCards.length ? import('./cardWin').then((m) => m.prepCardWins(u, units, this.wonCards)).catch(() => null) : null;
+    if (step >= UNIT_ROUNDS) await celebrate({ kind: 'star', kicker: ct('c.unitDone'), title: unitTitle(u, units.indexOf(u)), sub: ct('c.lesson', { a: UNIT_ROUNDS, b: UNIT_ROUNDS }), stats }, null, 0);
+    if (cards) await cards.then((go) => go?.()).catch(() => {});
     await streakAfter();
+    await this.afterGoals();
+    // the path chest this lesson made ready opens on the path itself, after its live moment (path-upgrade, courseModel.ts)
+    if (step < 4 * ROUNDS && roundsDone(c, unitId) >= 4 * ROUNDS && roundsDone(c, `ch-${unitId}`) === 0)
+      dispatchEvent(new CustomEvent('course-path-return', { detail: { c, chests: [`ch-${unitId}`] } }));
+    this.done = true; this.emit();
     this.back();
+  }
+  /** Today's goal bars filling from where they stood, then the chest of a goal this lesson met (Later: Goals keeps it). */
+  private async afterGoals() {
+    try {
+      const [{ todayGoals, lightFor }, { goalLabel }] = await Promise.all([import('../data/goals'), import('./goalName')]);
+      const list = todayGoals();
+      if (!list.length) return;
+      const moved = (g: { id: string; done: number }) => g.done > (this.goalsBefore[g.id] ?? g.done);
+      const bars: GoalBar[] = list.map((g) => ({ id: g.id, label: goalLabel(g), from: Math.min(this.goalsBefore[g.id] ?? g.done, g.done), done: g.done, target: g.target,
+        moved: moved(g), met: g.done >= g.target, light: lightFor(g) }))
+        .sort((a, b) => Number(b.moved) - Number(a.moved)).slice(0, 4);
+      const chest = bars.find((b) => b.moved && b.met && (this.goalsBefore[b.id] ?? 0) < b.target && !goalClaimed(b.id)) ?? null;
+      this.end = { ...this.end!, goals: bars, chest: chest ?? undefined };
+      this.endPage = 2; this.chestGo = false; this.emit();
+      await new Promise<void>((r) => { this.endDone = r; });
+      if (!chest) return;
+      // Later: the claim stays open, so Goals shows that very chest waiting (and scrolls to it once)
+      if (!this.chestGo) { try { sessionStorage.setItem('goalsFocus', chest.id); } catch { /* ignore */ } return; }
+      // the same chest Goals opens (one look, one claim id): src/data/goalActions.ts
+      const g = list.find((x) => x.id === chest.id);
+      if (g) await (await import('../data/goalActions')).claimGoalChest(g);
+    } catch { /* the lesson still ends */ }
   }
   /** The end of a practice (a lamp back, Light once a day) or a Legendary round (a gold-and-violet trophy, Light). */
   private async finishExtra(ms: number, acc: number) {
     const { c, unitId, u, units, mode } = this.p;
-    const legend = mode === 'legend', timed = mode === 'timed', pass = !legend || this.mistakes <= 2, flawless = this.mistakes === 0;
+    const legend = mode === 'legend', timed = mode === 'timed', pass = !legend || this.mistakes <= (this.p.allow ?? 2), flawless = this.mistakes === 0;
     clearTimeout(this.tick);
     if (timed) {
       // the best minute kept per course; a new best is said so
@@ -833,7 +1138,9 @@ export class LessonRun {
       this.back();
       return;
     }
-    await this.showEnd({ title: ct(legend ? (pass ? 'c.legendWon' : 'c.legendLost') : 'c.practiceDone'), sub: legend ? unitTitle(u, units.indexOf(u)) : ct('c.practiceSub'),
+    const review = mode === 'review';
+    if (review) reviewDone(c);
+    await this.showEnd({ title: ct(legend ? (pass ? 'c.legendWon' : 'c.legendLost') : review ? 'c.drDone' : 'c.practiceDone'), sub: legend ? unitTitle(u, units.indexOf(u)) : review ? ct('c.drEnd') : ct('c.practiceSub'),
       xp: pass ? 15 + (flawless ? 10 : 0) : 0, acc, time: clock(ms), flawless, pass, bonus: 0, legend });
     this.done = true; this.emit();
     if (!pass) { this.back(); return; }
@@ -847,14 +1154,32 @@ export class LessonRun {
     } else {
       earnLamp();
       // Light for the first practice of the day only
-      const id = `cpr:${c}`, light = goalClaimed(id) ? 0 : 10;
+      const id = `${review ? 'crv' : 'cpr'}:${c}`, light = goalClaimed(id) ? 0 : 10;
       if (light) claimGoal(id, light);
-      await celebrate({ kind: 'lantern', kicker: ct('c.practiceDone'), title: ct('c.practiceSub'), sub: '', stats: [] }, null, light);
+      await celebrate({ kind: 'lantern', kicker: ct(review ? 'c.drDone' : 'c.practiceDone'), title: ct(review ? 'c.drEnd' : 'c.practiceSub'), sub: '', stats: [] }, null, light);
     }
     await streakAfter();
     this.back();
   }
 }
+/** Personal bests (spec): the fastest lesson of a course (8+ questions) and the longest run this week (5+), only when
+ *  true, kept on the phone (localStorage courseBest). */
+function personalBest(c: string, ms: number, combo: number, asked: number): string[] {
+  type B = { fast?: number; wk?: string; combo?: number };
+  let all: Record<string, B> = {};
+  try { all = JSON.parse(localStorage.getItem('courseBest') || '{}') as Record<string, B>; } catch { /* ignore */ }
+  const b = all[c] ?? {}, out: string[] = [];
+  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); // the week from Saturday
+  const wk = d.toDateString();
+  if (asked >= 8) { if (b.fast && ms < b.fast) out.push(ct('c.pbFast')); if (!b.fast || ms < b.fast) b.fast = ms; }
+  if (b.wk !== wk) { b.wk = wk; b.combo = 0; }
+  if (combo >= 5 && combo > (b.combo ?? 0)) { if ((b.combo ?? 0) > 0) out.push(ct('c.pbCombo', { n: combo })); b.combo = combo; }
+  all[c] = b;
+  try { localStorage.setItem('courseBest', JSON.stringify(all)); } catch { /* ignore */ }
+  return out;
+}
+/** say it along: the ring changes colour every this many taps */
+export const COUNT_ROUND = 3;
 const PERFECT_LIGHT = 5, LEGEND_LIGHT = 30, TIMED_S = 60;
 /** Duolingo's streak screen after the lesson: when this lesson lit today's flame (once a day, the same flag Me uses). */
 async function streakAfter() {
@@ -884,10 +1209,13 @@ function speakText(it: Items, i: number): { s: string; q: boolean } | null {
 const SPEAK_OFF = 'courseNoSpeak';
 const speakOff = () => { try { return Number(localStorage.getItem(SPEAK_OFF) || 0) > Date.now(); } catch { return false; } };
 const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct((['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'] as CourseKey[])[lv] ?? 'c.lv5')}`;
-export interface LessonEnd { title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; wquest?: { done: number; target: number } }
+export interface GoalBar { id: string; label: string; from: number; done: number; target: number; moved: boolean; met: boolean; light: number }
+export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; wquest?: { done: number; target: number }; /** personal bests, only when true ("Your fastest lesson") */ best?: string[]; /** the lines missed in this lesson, to look at once more (≤ 2) */ review?: { s: string; play?: () => void }[] }
 export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {
+  // An-Nawawi's Forty: units h1… carry the first hadith's number (one or two hadiths a unit)
+  if (/^h\d+$/.test(u.id) && u.p) return ct('c.hadithNo', { n: (u.ids?.length ?? 1) > 1 ? `${u.p}–${u.p + (u.ids?.length ?? 1) - 1}` : u.p });
   if (u.t) return u.p ? `${u.t} · ${ct('c.part', { n: u.p })}` : u.t;
   return ct('c.unit', { n: k + 1 });
 }

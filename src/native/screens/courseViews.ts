@@ -33,7 +33,7 @@ function langSwitch(ar: boolean, set: (ar: boolean) => void, taps: TapMaker, th:
     txt(lab, { z: 11, wt: 900, f: 'ui', c: on ? GREEN_E : th.muted, ta: 'c' }));
   return row({ jc: 'e', gap: 6 }, pill('AR', ar, true), pill(uiCode(), !ar, false));
 }
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; /** a living scene's node (courseLesson.ts makes it: the phone plays its parts) */ scene?: (id: string) => N; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void } } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
@@ -44,13 +44,23 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         const kids = viewNodes(v.kids, taps, th, hadith, { ...o, folds, inQuote: quote, at: `${key}.` });
         if (!v.cls || listen) return colN({ gap: 12, al: listen ? 'c' : 'x', p: listen ? [16, 0, 16, 0] : [0, 0, 0, 0] }, ...kids);
         const b = cssBox(v.cls, v.cls === 'gb-item' ? GB : CL);
+        if (v.cls === 'cc-echo') return row({ gap: 10, al: 'c', ...b }, colN({ grow: 1 }, kids[0]), ...kids.slice(1)); // a growing part beside its speaker
         // a class course.css gives no card (the Guidebook's ayah groups) stays a plain column, as on the web
         const boxN = colN({ gap: quote ? 6 : 12, al: quote ? 'c' : 'x', ...b }, ...kids);
         return v.cls === 'gb-item' ? colN({ p: [0, 0, 12, 0] }, boxN) : boxN; // the card's margin-bottom
       }
       case 'lead': return cx(v.s, 'p:cc-lead', CL, th.text, { ta: 's' });
       case 'kicker': return cx(v.s.toUpperCase(), 'p:cc-kicker', CL, KICK);
+      case 'steps': // spec 9: each step a big numbered row, its Fard / Sunnah tag, where it comes from, a madhhab note
+        return colN({ gap: 10, k: `steps${key}` }, ...v.rows.map((r, n) => row({ gap: 12, al: 's', p: [12, 14, 12, 14], r: 16, bg: th.card, bd: [2, r.fard ? GREEN : BLUE], k: `st${n}` },
+          row({ w: 30, h: 30, r: 15, bg: r.fard ? GREEN : BLUE, jc: 'c', al: 'c' }, txt(String(n + 1), { z: 15, wt: 900, f: 'ui', c: WHITE, ta: 'c' })),
+          colN({ grow: 1, gap: 4 },
+            txt(r.t, { z: 17, wt: 800, f: 'ui', c: th.text, ta: 's' }),
+            row({ gap: 8, al: 'c' }, row({ p: [2, 10, 2, 10], r: 99, bg: a(r.fard ? GREEN : BLUE, 0.16), fit: true }, txt(ct(r.fard ? 'c.fard' : 'c.sunnah'), { z: 12, wt: 900, f: 'ui', c: r.fard ? GREEN_E : BLUE_E })),
+              { ...txt(r.src, { z: 12, wt: 700, f: 'ui', c: th.muted, ta: 's' }), grow: 1 }),
+            r.note ? txt(r.note, { z: 12, wt: 600, f: 'ui', c: th.muted, ta: 's' }) : null))));
       case 'coach': return coachN(v.s, o.coach ?? '', th);
+      case 'scene': return o.scene?.(v.id) ?? colN({ h: 1 });
       case 'cast': {
         const b = cssBox('p:cl-bubble', [...CL, 'div:cl-coach']), k = cssText('p:cl-bubble', [...CL, 'div:cl-coach']);
         return row({ gap: 10, al: 'e', k: `cast${v.id}` },
@@ -83,8 +93,30 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'tr': return cx(v.s, v.sm ? 'p:cc-tr cc-tr-sm' : 'p:cc-tr', CL, v.sm ? th.muted : th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
       case 'gloss': return cx(v.s, 'p:cc-gloss', CL, th.muted, { ta: 'c' });
       case 'small': return cx(v.s, 'p:cc-ref muted small', CL, th.muted, { ta: o.inQuote ? 'c' : 's' });
-      case 'tiles': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },
-        ...v.items.map(([w, g]) => colN({ al: 'c', gap: 2, fit: true, p: [0, 4, 0, 4] }, arText(w, true, 26, th.text, { lh: Math.round(26 * 1.7) }), g == null ? null : cx(g || '·', 'small', [...CL, 'cc-tile'], th.muted, { ta: 'c', w: 110 }))));
+      case 'counter': { // say it along: the ring tapped each time it is said; a new colour every few taps, a steady breath as the pace
+        const k = o.count?.k ?? 0, done = k >= v.n, round = Math.floor(Math.min(k, v.n - 1) / 3), RING = ['#ff58cc02', '#ff1cb0f6', '#ffce82ff', '#ffffc800'], RE = ['#ff58a700', '#ff1899d6', '#ffa568cc', '#ffff9600'];
+        const c = done ? RING[0] : RING[round % 4], e = done ? RE[0] : RE[round % 4];
+        return colN({ gap: 14, al: 'c', p: [6, 0, 6, 0] },
+          v.s ? arText(v.s, v.q, 24, th.text, { lh: 44, ta: 'c' }) : null,
+          row({ k: `cnt${k}`, anim: k ? (done ? 'star' : 'pop') : 'pulse', w: 168, h: 168, r: 84, bg: alpha8(c, 0.16), bd: [10, c], edge: [6, e], jc: 'c', al: 'c', self: 'c', tap: o.count && !done ? taps.on(o.count.tap) : undefined, label: ct('c.countTap') },
+            colN({ al: 'c' }, tx(String(k), 52, e, { wt: 900, ta: 'c' }), tx(`/ ${v.n}`, 15, th.muted, { wt: 800, ta: 'c' }))),
+          tx(done ? ct('c.countDone') : v.of > v.n ? ct('c.countOf', { n: v.n, m: v.of }) : ct('c.countTap'), 14, th.muted, { ta: 'c', wt: 700 }));
+      }
+      case 'tiles': {
+        // test yourself (spec: hide meaning): a switch blanks the meanings and the line; a tap shows one
+        const hid = !!v.test && !!o.open?.has(`${v.test}:hm`), tg = o.toggle, tk = v.test;
+        const tiles = row({ wrap: true, jc: 'c', gap: 10, rtl: true },
+          ...v.items.map(([w, g], k) => { const peek = hid && !!o.open?.has(`${tk}:hm${k}`);
+            return colN({ al: 'c', gap: 2, fit: true, p: [0, 4, 0, 4], k: `t${k}${hid ? (peek ? 'p' : 'h') : ''}`, anim: peek ? 'pop' : undefined, tap: hid && tg ? taps.on(() => tg(`${tk}:hm${k}`)) : undefined },
+              arText(w, true, 26, th.text, { lh: Math.round(26 * 1.7) }),
+              g == null ? null : hid && !peek ? row({ w: 60, h: 18, r: 9, bg: alpha8(th.text, 0.1), self: 'c' }) : cx(g || '·', 'small', [...CL, 'cc-tile'], th.muted, { ta: 'c', w: 110 })); }));
+        if (!tk || !tg) return tiles;
+        const sw = row({ self: 'c', p: [6, 14, 6, 14], r: 99, bd: [2, th.line], tap: taps.on(() => tg(`${tk}:hm`)), label: ct(hid ? 'c.showMean' : 'c.hideMean') }, tx(ct(hid ? 'c.showMean' : 'c.hideMean'), 14, BLUE_E, { wt: 800 }));
+        const trOpen = !hid || !!o.open?.has(`${tk}:hmt`);
+        const tr = v.tr ? (trOpen ? cx(v.tr, 'p:cc-tr', CL, th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined, k: `tr${hid ? 'p' : ''}` })
+          : row({ k: 'trh', p: [12, 14, 12, 14], r: 14, bg: alpha8(th.text, 0.06), jc: 'c', tap: taps.on(() => tg(`${tk}:hmt`)), label: ct('c.tapMean') }, tx(ct('c.tapMean'), 14, th.muted, { wt: 700 }))) : null;
+        return colN({ gap: 10 }, sw, tiles, tr);
+      }
       // ▶ and the slow one beside it (the turtle: the same sound once, slower)
       case 'play': return row({ self: 'c', gap: 12, fit: true },
         row({ w: 56, h: 56, r: 16, bg: BLUE, edge: [4, BLUE_E], jc: 'c', al: 'c', tap: taps.on(v.play), label: ct('c.play') }, tx('▶', 22, WHITE, { ta: 'c' })),
@@ -93,9 +125,40 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
         // the other person on the reading start, the learner on the far side (as course.css .cc-bub / .cc-bub.me)
         const end = v.ar ? !who : !!who, gapB = !t;
         return row({ jc: end ? 'e' : 's', p: end ? [0, 0, 0, 56] : [0, 56, 0, 0], k: `b${li}` }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
+          tap: v.say && !who && t ? taps.on(() => v.say!(t)) : undefined,
           bd: [2, gapB ? BLUE : who ? alpha8(BLUE, 0.5) : th.line], bg: who ? alpha8(BLUE, 0.12) : th.card },
           gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 21, th.text, { lh: 38 }) : tx(t, 16, th.text)));
       }));
+      case 'flips': { // a list hadith's parts as cards (course.css .cc-flip): the Arabic, a tap turns it to its meaning
+        const cards = v.items.map(([a, m], k) => {
+          const on = !!m && !!o.open?.has(`${key}:f${k}`), blank = a === '？';
+          return colN({ grow: 1, minH: 92, r: 16, bg: on ? alpha8(BLUE, 0.12) : th.card, bd: [2, blank ? BLUE : on ? alpha8(BLUE, 0.5) : th.line], edge: [4, th.line], p: [8, 10, 10, 10], gap: 4, al: 'c', jc: 'c', k: `fl${k}${on ? 'b' : 'f'}`, anim: on ? 'pop' : undefined,
+            tap: m && o.toggle ? taps.on(() => o.toggle!(`${key}:f${k}`)) : undefined, label: m || a },
+            tx(String(k + 1), 12, th.muted, { wt: 900, ta: 'c' }),
+            blank ? tx('?', 26, BLUE_E, { wt: 900, ta: 'c' }) : on ? tx(m, 15, th.text, { ta: 'c', wt: 700 }) : arText(a, false, 20, th.text, { lh: 34 }));
+        });
+        const rows: N[] = [];
+        for (let k = 0; k < cards.length; k += 2) rows.push(row({ gap: 10, al: 's', rtl: true }, cards[k], cards[k + 1] ?? colN({ grow: 1 })));
+        return colN({ gap: 10, p: [4, 0, 4, 0] }, ...rows);
+      }
+      case 'hchat': { // a hadith as its own conversation (course.css .cc-hchat): the Prophet ﷺ on the far side in gold
+        const GOLD = '#ffe6b422', GOLD_T = '#ffb8860b', kids: N[] = [];
+        if (v.head) kids.push(row({ jc: 'c' }, colN({ p: [4, 12, 4, 12], r: 99, bg: alpha8(th.text, 0.07), fit: true }, tx(v.head, 13, th.muted, { ta: 'c' }))));
+        let last = -1;
+        v.rows.forEach(([w, t], li) => {
+          if (w === 3) { kids.push(row({ jc: 'c', p: [2, 16, 2, 16], k: `n${li}` }, tx(t, 13, th.muted, { ta: 'c' }))); last = -1; return; }
+          const end = v.ar ? w === 1 : w === 0, mid = w === 2, gapB = !t;
+          if (w !== last && w < 2) kids.push(row({ jc: end ? 'e' : 's', p: [6, 6, 0, 6] }, tx(ct(w === 0 ? 'c.prophet' : 'c.asker'), 12, w === 0 ? GOLD_T : th.muted, { wt: 800 })));
+          last = w;
+          const key = li === v.key && !gapB;
+          if (key) kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: [2, 6, 0, 6], k: `kk${li}` }, row({ anim: 'star', p: [3, 10, 3, 10], r: 99, bg: '#ffffc800', fit: true }, tx(`★ ${ct('c.keyLine')}`, 12, '#ff6b4400', { wt: 900 }))));
+          kids.push(row({ jc: mid ? 'c' : end ? 'e' : 's', p: mid ? [0, 28, 0, 28] : end ? [0, 0, 0, 48] : [0, 48, 0, 0], k: `b${li}` }, colN({ p: [10, 14, 10, 14], r: 18, fit: true,
+            tap: v.say && t ? taps.on(() => { void v.say!(t); }) : undefined, label: v.say && t ? t : undefined,
+            bd: [key ? 3 : 2, gapB ? BLUE : key ? '#ffffc800' : w === 0 ? alpha8(GOLD, 0.55) : th.line], bg: w === 0 ? alpha8(GOLD, 0.13) : th.card },
+            gapB ? tx('…', 20, BLUE_E, { wt: 900, ta: 'c' }) : v.ar ? arText(t, false, 19, th.text, { lh: 34 }) : tx(t, 16, th.text))));
+        });
+        return colN({ gap: 6, p: [4, 0, 4, 0] }, ...kids);
+      }
       case 'h3': return colN({ p: [20, 0, 8, 0] }, cx(v.s.toUpperCase(), 'h3:gb-h', GB, th.muted));
       case 'list': return colN({ gap: 8, p: [6, 0, 6, 0] }, ...v.items.map((w) => row({ al: 's', gap: 0 }, colN({ w: 20, al: 'c' }, tx('•', 16, th.text)), tx(w, 16, th.text, { grow: 1 }))));
       case 'words': return row({ wrap: true, jc: 'c', gap: 10, rtl: true },

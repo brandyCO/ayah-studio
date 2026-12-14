@@ -46,6 +46,10 @@ export function mountTopics(root: HTMLElement, c: CourseId): () => void {
     const sub = cssText('p:muted small', B), qB = cssBox('cp-topic-q', B), qT = cssText('cp-topic-q', B);
     const hT = cssText('h3:gb-h', LST), hZ = cssSize('h3:gb-h', LST);
     const kids: N[] = [txt(ct('c.topicsSub'), { ...sub, c: sub.c ?? L.muted }), row({ id: 'f:q', minH: 44, ...qB, p: [0, 0, 0, 0] })];
+    // the Forty: its hadith card album (data/hadithCards.ts)
+    if (c === 'arbain') { const { cardCount, TOTAL } = await import('../../data/hadithCards');
+      kids.unshift(row({ p: [12, 14, 12, 14], r: 16, bg: L.card, bd: [2, L.line], edge: [4, L.line], al: 'c', gap: 10, tap: tp.on(() => { location.hash = '#/learn/cards'; }), label: ct('c.cards') },
+        tx('🂠', 22, '#ffc98a4b', { wt: 900 }), tx(ct('c.cards'), 16, L.text, { wt: 900, grow: 1 }), tx(ct('c.cardsOf', { n: cardCount(), of: TOTAL }), 13, L.muted, { wt: 800 }))); }
     const list: N[] = [];
     const v = q.trim().toLowerCase();
     let head: N | null = null, n = 0;

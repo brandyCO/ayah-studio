@@ -2,11 +2,20 @@
 // a text: Quran and hadith words are split only at their spaces; wrong choices are real words, meanings, titles or
 // lessons of other items, never invented ones. Each item has its own makers; a lesson's round decides which.
 import { ACTS, scene } from './actPics';
+import { sceneEl } from './courseScenes';
 import { courseOpts, translit } from '../data/courseOpts';
 import type { Hadith } from '../data/courses';
 import { ct } from '../i18n/course';
 import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
+import { chatOf } from '../data/hadithChat';
+import { chatCount, chatScript } from '../data/chatItOut';
+import { scenarioOf } from '../data/courseScenarios';
+import { mythsOf } from '../data/courseMyths';
+import type { Steps } from '../data/courseSteps';
+import { sayChat, sayText } from '../data/courseVoice';
+import { keyLine } from '../data/hadithCards';
+import { lang } from '../i18n';
 
 /** pic: a picture answer (a whole <svg>), shown as a tile; `label` is then only read out (screen readers, the answer line) */
 export interface Opt { label: string; ar?: boolean; pic?: string; /** for a wrong pick: what it really is, from the same sourced data (a word = its meaning) */ note?: string }
@@ -14,24 +23,37 @@ export interface Opt { label: string; ar?: boolean; pic?: string; /** for a wron
 export type V =
   | { t: 'box'; cls: string; kids: V[] }         // cc-hadith, cc-ayah, cc-word, cc-quote, cc-listen, '' (a plain group)
   | { t: 'kicker'; s: string }
+  | { t: 'steps'; rows: { t: string; fard: boolean; src: string; note?: string }[] } // an act of worship's steps, each tagged Fard or Sunnah (spec 9)
   | { t: 'lead'; s: string }                        // a card's headline (a hadith's promise, in the source's words)
   | { t: 'coach'; s: string }                       // the user's own character saying a line (a speech bubble)
+  | { t: 'scene'; id: string }                    // a living picture (courseScenes.ts: a hadith's opening / ending scene)
   | { t: 'cast'; id: string; name: string; s: string } // one of the lesson cast (courseCast.ts) saying a line, name above
   | { t: 'ar'; s: string; size?: 'block' | 'mid' | 'big' | 'huge'; quran?: boolean; gl?: (string | null)[] } // Arabic as written (never cut); gl: a meaning per word (split at spaces), tapped to show
   | { t: 'tr'; s: string; dir?: string; sm?: boolean } // sm: a meaning under the Arabic (smaller, muted)
   | { t: 'gloss'; s: string }
   | { t: 'small'; s: string }                       // a reference or a source line
-  | { t: 'tiles'; items: [string, string | null][] } // Arabic word + its meaning (null: no meaning line)
+  /** say it along (spec 2): tap the ring each time it is said; `n` taps here, the book's count `of` */
+  | { t: 'counter'; n: number; of: number; s: string; q: boolean; play?: () => void }
+  | { t: 'tiles'; items: [string, string | null][]; /** test yourself: a switch hides the meanings (and `tr`), a tap shows one */ test?: string; tr?: string; dir?: string } // Arabic word + its meaning (null: no meaning line)
   | { t: 'play'; play: () => void }
   | { t: 'h3'; s: string }                          // a section heading (Guidebook)
   | { t: 'fold'; title: string; kids: V[]; ar?: V[] }  // `ar`: the same in Arabic, behind two tiny AR / EN switches          // a section opened by a tap (Guidebook's hadiths)
   | { t: 'list'; items: string[] }                   // a bulleted list (a hadith's lessons)
   | { t: 'words'; items: [string, string, string][] } // Guidebook word cards: Arabic, meaning, small line
-  | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean }; // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
+  | { t: 'chat'; lines: [0 | 1, string][]; ar?: boolean; /** tap the other person's bubble to hear it (Voice A) */ say?: (t: string) => void } // complete the chat: 0 the other person, 1 the learner; an empty line is the gap
+  /** a hadith as the chat its own words make (Marwan 12 Dec): 0 the Prophet ﷺ, 1 the one he spoke with, 2 a speaker the
+   *  source does not name (middle), 3 the narration between; an empty bubble is the one to find */
+  | { t: 'hchat'; head?: string; rows: [0 | 1 | 2 | 3, string][]; ar?: boolean; /** the row holding the hadith's key line (its title in the source), starred */ key?: number; /** tap a bubble to hear it again (Voice A, that bubble's words only) */ say?: (t: string) => Promise<unknown> }
+  | { t: 'flips'; items: [string, string][] } // a list hadith's parts as cards: the Arabic, turned by a tap to its meaning
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
-export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
-  /** a reflection: any pick is right, nothing counted */ reflect?: boolean;
-  /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
+export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** played once the answer is checked (Voice A: the whole line, words in order) */ after?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
+  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
+  /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string;
+  /** a say-it-along card: Continue waits for this many taps */ count?: number;
+  /** page map (spec 19): the mushaf page's 15 rows (h header, b basmala, t text); the options are its rows */ page?: { p: number; rows: ('h' | 'b' | 't')[] };
+  /** the first wrong try costs nothing (no lamp, not counted); the card comes back with its hint (spec 9: steps) */ free?: boolean;
+  /** myth or fact (spec 10): the stamp and the hadith's own words that settle it, shown after any answer */ cite?: { myth: boolean; q: string; ar: boolean; src: string };
+  /** a scenario (spec 11): the cast friend who asked, and their reaction to a right / a wrong pick */ scene?: { id: string; who: string; re: [string, string] } };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
   | { k: 'choice'; key: string; prompt: string; body?: V[]; opts: Opt[]; right: number; item: number }
@@ -40,7 +62,9 @@ type CardBase =
   /** typed: what is heard (Arabic) or a meaning (the learner's language); any of `answers` counts, close spellings too */
   | { k: 'type'; key: string; prompt: string; body?: V[]; answers: string[]; ar: boolean; item: number }
   /** a letter traced with a finger over its shape */
-  | { k: 'trace'; key: string; prompt: string; letter: string; item: number };
+  | { k: 'trace'; key: string; prompt: string; letter: string; item: number }
+  /** this or that, swiped (spec 6 upgrade): lessons one at a time, each sent to "this hadith" or "another one"; a run of rights builds a combo */
+  | { k: 'sort'; key: string; prompt: string; body?: V[]; items: { s: string; mine: boolean }[]; item: number; /** the two sides' names (default: this hadith / another one) */ sides?: [string, string] };
 
 const box = (cls: string, ...kids: (V | null | false | '')[]): V => ({ t: 'box', cls, kids: kids.filter(Boolean) as V[] });
 const ar = (s: string, size: 'block' | 'mid' | 'big' | 'huge' | undefined, quran = false): V => ({ t: 'ar', s, size, quran });
@@ -148,9 +172,15 @@ export function vDom(vs: V[]): HTMLElement {
     switch (v.t) {
       case 'box': return h('div', { class: v.cls || undefined }, ...v.kids.map(one));
       case 'kicker': return h('p', { class: 'cc-kicker' }, v.s);
+      case 'steps': return h('ol', { class: 'cc-steps' }, ...v.rows.map((r) => h('li', { class: r.fard ? 'fard' : 'sunnah' },
+        h('span', { class: 'cc-step-t' }, r.t, ' ', h('b', { class: 'cc-tag' }, ct(r.fard ? 'c.fard' : 'c.sunnah'))),
+        h('small', {}, r.src), r.note ? h('small', { class: 'cc-step-note' }, r.note) : '')));
       case 'lead': return h('p', { class: 'cc-lead' }, v.s);
       case 'coach': return coachEl(v.s, false);
       case 'cast': return castEl(v.id, v.name, v.s);
+      case 'scene': { // the story plays once as the card comes in, then the picture keeps its small loops
+        return h('div', { class: 'cc-scene', 'aria-hidden': 'true' }, sceneEl(v.id));
+      }
       case 'ar': {
         const el = h('span', { class: `cc-ar${v.size ? ` cc-ar-${v.size}` : ''}${v.quran ? ' q' : ''}`, lang: 'ar', dir: 'rtl' });
         const tl = (n: Node) => courseOpts().translit ? h('span', { class: 'cc-arw' }, n, h('small', { class: 'cc-tl', dir: 'ltr' }, translit(v.s))) : n;
@@ -169,11 +199,43 @@ export function vDom(vs: V[]): HTMLElement {
       case 'tr': return h('p', { class: v.sm ? 'cc-tr cc-tr-sm' : 'cc-tr', dir: v.dir }, v.s);
       case 'gloss': return h('p', { class: 'cc-gloss', lang: 'en', dir: 'ltr' }, v.s);
       case 'small': return h('p', { class: 'cc-ref muted small' }, v.s);
-      case 'tiles': return h('div', { class: 'cc-tiles', dir: 'rtl' }, ...v.items.map(([w, g]) =>
-        h('span', { class: 'cc-tile' }, h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
+      case 'counter': return h('div', { class: 'cc-counter-slot' }); // the lesson draws it (it holds the taps)
+      case 'tiles': {
+        const tiles = h('div', { class: 'cc-tiles', dir: 'rtl' }, ...v.items.map(([w, g]) =>
+          h('span', { class: 'cc-tile', onclick: (e: Event) => { const t = e.currentTarget as HTMLElement; if (t.closest('.hid')) { haptic(); t.classList.toggle('peek'); } } },
+            h('span', { class: 'cc-ar', lang: 'ar', dir: 'rtl' }, w), g == null ? '' : h('small', { dir: 'ltr', lang: 'en' }, g || '·'))));
+        if (!v.test) return tiles;
+        // test yourself (spec: hide meaning): the meanings go blank, a tap on a word or the line shows it
+        const tr = v.tr ? h('p', { class: 'cc-tr cc-tr-hide', dir: v.dir, onclick: (e: Event) => { haptic(); (e.currentTarget as HTMLElement).classList.toggle('peek'); } }, v.tr) : '';
+        const wrap = h('div', { class: 'cc-test' }, tiles, tr);
+        const sw = h('button', { class: 'cc-hidebtn', type: 'button', 'aria-pressed': 'false', onclick: () => { haptic(); const on = wrap.classList.toggle('hid'); sw.setAttribute('aria-pressed', String(on)); sw.textContent = ct(on ? 'c.showMean' : 'c.hideMean'); wrap.querySelectorAll('.peek').forEach((e) => e.classList.remove('peek')); } }, ct('c.hideMean'));
+        return h('div', {}, sw, wrap);
+      }
       case 'play': return h('span', { class: 'cc-plays' }, h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: v.play }, h('span', { 'aria-hidden': 'true' }, '▶')),
         h('button', { class: 'cc-play slow', type: 'button', 'aria-label': ct('c.playSlow'), onclick: () => playSlow(v.play) }, h('span', { 'aria-hidden': 'true' }, '🐢')));
-      case 'chat': return h('div', { class: 'cc-chat' }, ...v.lines.map(([who, t]) => h('p', { class: `cc-bub${who ? ' me' : ''}${t ? '' : ' gap'}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined }, t || '…')));
+      case 'chat': return h('div', { class: 'cc-chat' }, ...v.lines.map(([who, t]) => h('p', { class: `cc-bub${who ? ' me' : ''}${t ? '' : ' gap'}${v.say && !who && t ? ' say' : ''}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined,
+        onclick: v.say && !who && t ? () => v.say!(t) : undefined }, t || '…')));
+      case 'flips': return h('div', { class: 'cc-flips', dir: 'rtl' }, ...v.items.map(([a, m], k) => {
+        const b = !m ? h('button', { class: `cc-flip gap${a === '？' ? ' blank' : ''}`, type: 'button', disabled: true }) : h('button', { class: 'cc-flip', type: 'button', 'aria-pressed': 'false', onclick: () => { haptic(); const on = b.classList.toggle('on'); b.setAttribute('aria-pressed', String(on)); } },
+          h('span', { class: 'cc-flip-n' }, String(k + 1)), h('span', { class: 'cc-flip-f', lang: 'ar', dir: 'rtl' }, a), h('span', { class: 'cc-flip-b', dir: 'auto' }, m));
+        if (!m) b.append(h('span', { class: 'cc-flip-n' }, String(k + 1)), h('span', { class: 'cc-flip-f', lang: 'ar', dir: 'rtl' }, a));
+        return b;
+      }));
+      case 'hchat': {
+        const out: Node[] = v.head ? [h('p', { class: 'cc-hc-head' }, v.head)] : [];
+        let last = -1;
+        v.rows.forEach(([w, t], li) => {
+          if (w === 3) { out.push(h('p', { class: 'cc-hc-nar' }, t)); last = -1; return; }
+          if (w !== last && w < 2) out.push(h('p', { class: `cc-hc-who s${w}` }, ct(w === 0 ? 'c.prophet' : 'c.asker')));
+          last = w;
+          const key = li === v.key && !!t;
+          if (key) out.push(h('p', { class: `cc-hc-key s${w}` }, `★ ${ct('c.keyLine')}`));
+          const b = h('p', { class: `cc-hc-bub s${w}${t ? '' : ' gap'}${key ? ' key' : ''}${v.say && t ? ' say' : ''}`, lang: v.ar ? 'ar' : undefined, dir: v.ar ? 'rtl' : undefined,
+            onclick: v.say && t ? () => { haptic(); b.classList.add('on'); void v.say!(t).finally(() => b.classList.remove('on')); } : undefined }, t || '…');
+          out.push(b);
+        });
+        return h('div', { class: 'cc-hchat' }, ...out);
+      }
       case 'h3': return h('h3', { class: 'gb-h' }, v.s);
       case 'fold': {
         const body = h('div', { class: 'gb-fold-b' }, ...v.kids.map(one));
@@ -335,6 +397,217 @@ export function hookCard(it: { kind: string; items: unknown[]; foreign?: string[
   return null;
 }
 /** "When will you use this?" after a hadith or dhikr is met: morning / evening / before sleep sets a gentle reminder. */
+// ---------- List hadiths (Marwan 12 Dec: "list hadith flip cards"): a hadith that names its parts one after another ----------
+
+/** The parts a hadith lists, Arabic beside its translation, cut only at the source's own commas after its colon (the
+ *  Arabic at "،", the translation at ","): only when both give the same number (3 to 7); null otherwise. Never reworded. */
+export function listParts(x: Hadith): [string, string][] | null {
+  const q = (s: string) => { const m = /[«"“]([^»"”]+)[»"”]/.exec(s); return m ? m[1] : s; };
+  const after = (s: string) => { const k = s.indexOf(':'); return k >= 0 ? s.slice(k + 1) : ''; };
+  const ar = after(q(x.a)).split('،').map((p) => p.trim().replace(/[.!؟]+$/, '')).filter(Boolean);
+  const tr = x.f || !x.t ? [] : after(q(x.t)).split(/,\s*(?:and\s+)?/).map((p) => p.trim().replace(/[.!?]+$/, '')).filter(Boolean);
+  if (ar.length < 3 || ar.length > 7) return null;
+  return ar.map((a, k) => [a, tr.length === ar.length ? tr[k] : ''] as [string, string]);
+}
+/** Teaching: the parts as cards to turn (front the Arabic, back its meaning; no meaning given: the Arabic alone). */
+export function flipsCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null, ps = x ? listParts(x) : null;
+  // Arabic readers: the parts alone, numbered (nothing to turn to); others need every part's meaning
+  if (!x || !ps || (lang() !== 'ar' && ps.some(([, m]) => !m))) return null;
+  return { k: 'read', key: `flips:${x.id}`, item: i, fmt: 'flips', view: [{ t: 'kicker', s: ct('c.flipsK', { n: ps.length }) }, { t: 'flips', items: ps }, ...(ps.every(([, m]) => m) ? [{ t: 'small' as const, s: ct('c.flipsTap') }] : [])] };
+}
+/** Recall: the parts with one left out; which one is missing? (the others to choose from are parts of the unit's other
+ *  hadiths, cut the same way, so every choice is the source's own words) */
+export function missingCard(it: { kind: string; items: unknown[] }, i: number, seed: number, pool: string[] = []): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null, ps = x ? listParts(x) : null;
+  if (!x || !ps) return null;
+  const gone = seed % ps.length;
+  const others = [...(it.items as Hadith[]).filter((y) => y !== x).map((y) => y.a), ...pool].flatMap((a) => a.split(/[،.:؛]/).map((p) => p.replace(/[«»"“”]/g, '').trim()).filter((p) => { const n = p.split(' ').length; return n >= 2 && n <= 8 && !/رضي الله|^عن |^قال|^سمعت|^حدثن/.test(p.replace(/[\u064B-\u0652\u0670]/g, '')); }));
+  const wrong = shuffle(others, seeded(seed)).filter((p) => !ps.some(([a]) => a === p)).slice(0, 2);
+  if (wrong.length < 2) return null;
+  const opts = shuffle([ps[gone][0], ...wrong], seeded(seed + 1));
+  return { k: 'choice', key: `missing:${x.id}:${gone}`, item: i, fmt: 'missing', prompt: ct('c.qMissing'),
+    body: [{ t: 'flips', items: ps.map(([a, m], k) => (k === gone ? ['？', ''] : [a, m]) as [string, string]) }],
+    opts: opts.map((label) => ({ label, ar: true })), right: opts.indexOf(ps[gone][0]) };
+}
+
+/** This or that (spec format 6): two of the hadith's teachings side by side, one its own lesson, one another hadith's;
+ *  which does this hadith teach? (both lines are sourced lessons, never ours) */
+export function totCard(it: { kind: string; items: unknown[]; foreign?: string[] }, i: number, seed: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null, hs = x?.h ?? [];
+  const not = (it.foreign ?? []).filter((f) => !hs.includes(f) && f.length <= 140), mine = hs.filter((h) => h.length <= 140);
+  if (!x || !mine.length || !not.length) return null;
+  const rnd = seeded(seed), a = mine[Math.floor(rnd() * mine.length)], b = not[Math.floor(rnd() * not.length)], first = rnd() < 0.5;
+  return { k: 'choice', key: `tot:${x.id}:${hs.indexOf(a)}`, item: i, fmt: 'tot', prompt: ct('c.qTot'), body: [box('cc-quote', { t: 'tr', s: x.ti || x.t })],
+    opts: (first ? [a, b] : [b, a]).map((label) => ({ label })), right: first ? 0 : 1 };
+}
+
+/** This or that, swiped: up to 3 of the hadith's own lessons and 2 from other hadiths (all sourced), one at a time. */
+export function sortCard(it: { kind: string; items: unknown[]; foreign?: string[] }, i: number, seed: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null, hs = x?.h ?? [];
+  const rnd = seeded(seed);
+  const mine = shuffle(hs.filter((h) => h.length <= 140), rnd).slice(0, 3);
+  const not = shuffle([...new Set((it.foreign ?? []).filter((f) => !hs.includes(f) && f.length <= 140))], rnd).slice(0, mine.length >= 3 ? 2 : 3);
+  if (!x || mine.length < 2 || not.length < 2) return null;
+  const items = shuffle([...mine.map((s) => ({ s, mine: true })), ...not.map((s) => ({ s, mine: false }))], rnd);
+  return { k: 'sort', key: `sort:${x.id}`, item: i, fmt: 'sort', prompt: ct('c.qSort'), body: [box('cc-quote', { t: 'tr', s: x.ti || x.t })], items };
+}
+
+// ---------- Listening (Voice A, Marwan 13 Dec): only for a line whose voice passed its check (Hadith.sayL) ----------
+const bareW = (w: string) => w.replace(/[\u064B-\u0652\u0670«»"“”.,،:؛؟!]/g, '').replace(/[أإآٱ]/g, 'ا');
+const sayL = (x: Hadith, li: number) => !!x.say && !!x.sayL?.[li];
+/** Listen (spec 18 / gap by ear): the voice says a line; which of three lines was it? (the others: the hadith's own lines
+ *  or the unit's other hadiths', so every choice is the source's words) */
+export function hearCard(it: { kind: string; items: unknown[] }, i: number, li: number, seed: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
+  if (!x) return null;
+  const ls = hadithLines(x).map((l) => l.join(' ')); li = ls.length ? li % ls.length : 0;
+  if (!sayL(x, li)) return null;
+  const others = [...ls.filter((_, k) => k !== li), ...(it.items as Hadith[]).filter((y) => y !== x).flatMap((y) => hadithLines(y).map((l) => l.join(' ')))];
+  const wrong = shuffle(others, seeded(seed)).filter((t) => bareW(t) !== bareW(ls[li])).slice(0, 2);
+  if (wrong.length < 2) return null;
+  const opts = shuffle([ls[li], ...wrong], seeded(seed + 1)), say = () => void sayText(String(x.id), ls[li], slowing());
+  return { k: 'choice', key: `hear:${x.id}:${li}`, item: i, ln: li, fmt: 'hear', prompt: ct('c.qListen'), auto: say,
+    body: [box('cc-listen', play(say))], opts: opts.map((label) => ({ label, ar: true })), right: opts.indexOf(ls[li]) };
+}
+/** Gap by ear (spec 16): the line with one word left out, the whole line said; which word was it? */
+export function gapEarCard(it: { kind: string; items: unknown[] }, i: number, li: number, seed: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
+  if (!x) return null;
+  const all = hadithLines(x); li = all.length ? li % all.length : 0;
+  const ws = all[li] ?? [];
+  if (!sayL(x, li) || ws.length < 4) return null;
+  // a word said once in the line (another of its kind on screen would give it away)
+  const can = ws.map((w, k) => k).filter((k) => k > 0 && bareW(ws[k]).length >= 3 && ws.filter((y) => bareW(y) === bareW(ws[k])).length === 1);
+  if (!can.length) return null;
+  const gone = can[seed % can.length], right = ws[gone].replace(/[«»"“”.,،:؛؟!]/g, '');
+  const seen = new Set(ws.map(bareW)); // never a word the line itself shows
+  const pool = shuffle(all.flat().concat((it.items as Hadith[]).filter((y) => y !== x).flatMap((y) => hadithLines(y).flat())), seeded(seed + 2))
+    .map((w) => w.replace(/[«»"“”.,،:؛؟!]/g, '')).filter((w) => { const b = bareW(w); if (b.length < 3 || seen.has(b)) return false; seen.add(b); return true; });
+  if (pool.length < 2) return null;
+  const opts = shuffle([right, ...pool.slice(0, 2)], seeded(seed + 3)), say = () => void sayText(String(x.id), ws.join(' '), slowing());
+  return { k: 'choice', key: `gapear:${x.id}:${li}:${gone}`, item: i, ln: li, fmt: 'gapear', prompt: ct('c.qFill'), auto: say,
+    body: [box('cc-listen', play(say)), ar(ws.map((w, k) => (k === gone ? '＿＿＿' : w)).join(' '), 'mid')], opts: opts.map((label) => ({ label, ar: true })), right: opts.indexOf(right) };
+}
+/** Echo (spec 17): a line in growing parts, each with its speaker; say it after the voice, a little more each time. */
+export function echoCard(it: { kind: string; items: unknown[] }, i: number, li: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null;
+  if (!x) return null;
+  const all = hadithLines(x); li = all.length ? li % all.length : 0;
+  const ws = all[li] ?? [];
+  if (!sayL(x, li) || ws.length < 6) return null;
+  const n = ws.length >= 9 ? 3 : 2;
+  // each part ends where the source pauses (a comma) when one is near, else at an even share
+  const cut = (k: number) => { const t = Math.round((ws.length * k) / n); if (k === n) return ws.length; for (const d of [0, 1, -1, 2, -2]) { const j = t + d; if (j >= 2 && j < ws.length && /[،,.؛:]$/.test(ws[j - 1])) return j; } return t; };
+  const parts = Array.from({ length: n }, (_, k) => ws.slice(0, cut(k + 1)).join(' '));
+  return { k: 'read', key: `echo:${x.id}:${li}`, item: i, fmt: 'echo',
+    view: [{ t: 'kicker', s: ct('c.echoK') }, ...parts.map((p) => box('cc-echo', ar(p, 'mid'), play(() => void sayText(String(x.id), p, slowing()))))] };
+}
+
+/** Chat it out (Marwan 13 Dec): a friend's texts, the learner's reply (any is fine), then the friend's reaction and the
+ *  hadith's own line with its source (`chatAnswered`). Hadith `no` (An-Nawawi's number), its `v`th chat. */
+const chatSeen = (): string[] => { try { return JSON.parse(localStorage.getItem('chatSeen') || '[]'); } catch { return []; } };
+export function chatOutCard(it: { kind: string; items: unknown[] }, i: number, no: number, v: number): Card | null {
+  if (it.kind !== 'hadith') return null;
+  const l = lang(), n = chatCount(no, l), seen = chatSeen();
+  // a chat not met yet first (a redo never shows the same friend twice while another is waiting); all met: in turn
+  if (n > 1) { const age = (w: number) => seen.indexOf(`${no}:${w}`); let best = v % n; for (let k = 0; k < n; k++) { const w = (v + k) % n; if (age(w) < age(best)) best = w; } v = best; }
+  const x = (it.items as Hadith[])[i], cs = chatScript(no, v, l);
+  if (!x || !cs) return null;
+  const ar = cs.lang === 'ar', kl = keyLine(no, x, l);
+  kl.ar = voweled(x.a, kl.ar);
+  return { k: 'choice', key: `chatout:${no}:${v}`, item: i, reflect: true, fmt: 'chatout', prompt: ct('c.chatOutQ'), right: -1,
+    body: [{ t: 'small', s: cs.s.who }, { t: 'chat', ar, lines: cs.s.open.map((s) => [0, s] as [0, string]), say: (t) => void sayChat(cs.lang, cs.s.who, [t]) },
+      { t: 'play', play: () => void sayChat(cs.lang, cs.s.who, cs.s.open) }],
+    opts: cs.s.picks.map((p) => ({ label: p.t })),
+    chatOut: { ar, who: cs.s.who, open: cs.s.open, re: cs.s.picks.map((p) => p.re), good: cs.s.picks.flatMap((p, k) => (p.good ? [k] : [])), line: { ar: kl.ar, tr: kl.tr, src: x.s }, lang: cs.lang, id: String(x.id), say: !!x.say } };
+}
+/** A line given without its harakat (an encyclopedia title) found in the hadith's own voweled text and taken from there,
+ *  letter for letter as the source writes it; the line as given when it is not found. */
+function voweled(a: string, line: string): string {
+  const MARK = /[\u064B-\u0652\u0670\u0640]/;
+  const idx: number[] = []; let bare = '';
+  for (let i = 0; i < a.length; i++) if (!MARK.test(a[i])) { idx.push(i); bare += a[i]; }
+  const plain = [...line].filter((ch) => !MARK.test(ch)).join('');
+  const at = plain.length > 3 ? bare.indexOf(plain) : -1;
+  if (at < 0) return line;
+  let end = idx[at + plain.length - 1] + 1;
+  while (end < a.length && MARK.test(a[end])) end++;
+  return a.slice(idx[at], end);
+}
+/** After the reply: the chat goes on (the reply, the friend's reaction), then the hadith speaks for itself. */
+export function chatAnswered(card: Card, pick: number) {
+  const co = card.chatOut;
+  if (!co || card.k !== 'choice') return;
+  try { const id = card.key.slice('chatout:'.length), seen = chatSeen().filter((k) => k !== id); seen.push(id); localStorage.setItem('chatSeen', JSON.stringify(seen.slice(-200))); } catch { /* private mode: chats just take turns */ }
+  const said = card.opts[pick]?.label ?? '';
+  // the friend's last message stays for context, so the reaction and the hadith fit without scrolling
+  const lines: [0 | 1, string][] = [[0, co.open[co.open.length - 1]], [1, said], ...(co.re[pick] ?? []).filter((s) => s !== '…').map((s) => [0, s] as [0, string])];
+  const lg = co.lang ?? 'en', re = (co.re[pick] ?? []).filter((s) => s !== '…');
+  // the friend answers out loud (Voice A), then the hadith's line in its own voice when it passed the harakat check
+  const hadithSay = co.say && co.id ? () => { void sayText(co.id!, co.line.ar, slowNow); } : null;
+  card.body = [{ t: 'small', s: co.who }, { t: 'chat', ar: co.ar, lines, say: (t) => void sayChat(lg, co.who, [t]) },
+    { t: 'box', cls: 'cc-quote', kids: [{ t: 'ar', s: co.line.ar, size: 'mid' }, ...(co.line.tr ? [{ t: 'tr', s: co.line.tr } as V] : []), ...(hadithSay ? [play(hadithSay)] : []), { t: 'small', s: ct('c.source', { s: co.line.src }) }] }];
+  void sayChat(lg, co.who, re);
+}
+/** Scenario choice (spec 11): the lesson's friend from the cast asks what to do in an everyday moment; three choices,
+ *  the one that follows the hadith is right; the friend reacts after the answer (courseScenarios.ts). */
+export function scenarioCard(it: { kind: string; items: unknown[] }, i: number, no: number, v: number, cast: CastId, seed: number): Card | null {
+  if (it.kind !== 'hadith') return null;
+  const sc = scenarioOf(no, v, lang());
+  if (!sc || !(it.items as Hadith[])[i]) return null;
+  const order = shuffle([0, 1, 2], seeded(seed));
+  return { k: 'choice', key: `scn:${no}:${v % 2}`, item: i, fmt: 'scenario', prompt: ct('c.scQ'), body: [castV(cast, sc.s.s)],
+    opts: order.map((k) => ({ label: sc.s.opts[k] })), right: order.indexOf(0), scene: { id: cast, who: castName(cast), re: sc.s.re } };
+}
+/** Myth or fact (spec 10): a claim, judged Myth or Fact; the answer always shows the hadith's own words that settle
+ *  it (courseMyths.ts). Made only when the quote is found word for word in this hadith. */
+export function mythCard(it: { kind: string; items: unknown[] }, i: number, no: number, v: number): Card | null {
+  if (it.kind !== 'hadith') return null;
+  const x = (it.items as Hadith[])[i];
+  const ms = mythsOf(no, lang()), m = ms[v % Math.max(1, ms.length)];
+  if (!x || !m) return null;
+  const inAr = !!x.a && x.a.includes(m.q);
+  if (!inAr && !x.t.includes(m.q)) return null;
+  return { k: 'choice', key: `myth:${no}:${v % ms.length}`, item: i, fmt: 'myth', prompt: ct('c.qMyth'), body: [box('cc-quote', { t: 'tr', s: m.c })],
+    opts: [{ label: ct('c.myth') }, { label: ct('c.fact') }], right: m.fact ? 1 : 0, cite: { myth: !m.fact, q: m.q, ar: inAr, src: ct('c.hadithNo', { n: no }) } };
+}
+/** Steps (spec 9): the fard-only lesson first (round 0), then the full sunnah way: the list with its tags, Fard or
+ *  Sunnah swiped, the order built, and the step out of place spotted. Big taps, the first try free, a hint after a miss. */
+export function stepsCards(st: Steps, name: string, item: number, round: number, seed: number): Card[] {
+  const fardOnly = round === 0, all = fardOnly ? st.steps.filter((x) => x.fard) : st.steps, rnd = seeded(seed);
+  const out: Card[] = [];
+  if (round <= 1) out.push({ k: 'read', key: `steps:${name}:${round}`, item, fmt: 'steps',
+    view: [{ t: 'kicker', s: fardOnly ? st.fardTitle : st.title }, { t: 'steps', rows: all.map((x) => ({ t: x.t, fard: x.fard, src: x.src, note: x.note })) }] });
+  if (!fardOnly) out.push({ k: 'sort', key: `steps:${name}:tag:${round}`, item, fmt: 'sort', free: true, prompt: ct('c.qFardSunnah'),
+    items: shuffle(st.steps, rnd).slice(0, 6).map((x) => ({ s: x.t, mine: x.fard })), sides: [ct('c.fard'), ct('c.sunnah')] });
+  // the order: all of a short list, else five steps in a row (a window that moves with the round)
+  const at = all.length <= 6 ? 0 : (round * 3 + Math.floor(rnd() * 3)) % (all.length - 4), win = all.length <= 6 ? all : all.slice(at, at + 5);
+  out.push({ k: 'order', key: `steps:${name}:order:${round}`, item, fmt: 'steps', free: true, prompt: ct('c.qSteps'), pieces: win.map((x) => x.t), ar: false,
+    why: ct('c.stepsHint', { a: win[0].t }) });
+  // spot the mistake: the steps in order with one moved two places; tap the one out of place
+  const list = all.length <= 6 ? all.slice() : all.slice(at, at + 6);
+  if (list.length >= 4) {
+    const from = 1 + Math.floor(rnd() * (list.length - 2)), moved = list.splice(from, 1)[0], to = from + 2 <= list.length ? from + 2 : Math.max(0, from - 2);
+    list.splice(to, 0, moved);
+    const after = all[all.indexOf(moved) - 1];
+    out.push({ k: 'choice', key: `steps:${name}:spot:${round}`, item, fmt: 'spot', free: true, prompt: ct('c.qSpot'),
+      opts: list.map((x) => ({ label: x.t })), right: to, why: after ? ct('c.spotAfter', { a: moved.t, b: after.t }) : ct('c.spotFirst', { a: moved.t }) });
+  }
+  return out;
+}
+/** Page map (spec 19): the page of the Madinah mushaf holding the ayah, as its 15 rows; tap the row where the ayah
+ *  starts (visual memory, as page memory does). Only when the whole layout is already on the phone. */
+export function pageMapCard(x: Ayah, i: number, m: { pages: { lines: unknown[] }[]; pageOf(s: number, a: number): number }): Card | null {
+  const p = m.pageOf(x.s, x.a), pg = m.pages[p - 1];
+  if (!pg) return null;
+  const rows = pg.lines.map((l) => (Array.isArray(l) && l[0] === 'h' ? 'h' : Array.isArray(l) && l[0] === 'b' ? 'b' : 't') as 'h' | 'b' | 't');
+  // pageOf is the page with the ayah's first word, so its first row holding the ayah is where it starts
+  const at = pg.lines.findIndex((l) => Array.isArray(l) && Array.isArray(l[0]) && (l as [number, number, string][]).some(([s2, a2]) => s2 === x.s && a2 === x.a));
+  if (at < 0 || rows.filter((r) => r === 't').length < 4) return null;
+  return { k: 'choice', key: `page:${x.s}:${x.a}`, item: i, fmt: 'pagemap', prompt: ct('c.qPage', { ref: x.ref }), body: [{ t: 'small', s: ct('c.pageN', { n: p }) }],
+    opts: rows.map((r, k) => ({ label: r === 'h' ? ct('c.pageHead') : r === 'b' ? 'بسم الله' : String(k + 1) })), right: at, page: { p, rows }, why: ct('c.pageRow', { n: at + 1 }) };
+}
 export function useCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
   if (it.kind !== 'hadith') return null;
   const x = (it.items as Hadith[])[i];
@@ -452,6 +725,8 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
       return pick.length >= 3 && new Set(cs).size === pick.length ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: pick.map((y) => [{ label: y.ti! }, { label: `×${y.d!.c}` }] as [Opt, Opt]) } : null;
     },
   ];
+  // say it along (spec 2, repeat-along counter): from round 1, the dhikr said with taps; up to 10 here (the book's count shown)
+  if (round >= 1 && round <= 2 && d.c > 1) { const n = Math.min(d.c, 10); out.push({ k: 'read', key: `count:${x.id}`, item: i, fmt: 'counter', count: n, view: [{ t: 'kicker', s: ct('c.sayIt', { n: d.c }) }, ar(x.a, 'mid', !!d.q), ...(x.play ? [play(x.play)] : []), { t: 'counter', n, of: d.c, s: '', q: !!d.q }] }); }
   const order = round === 0 ? [1, 3, 9] : round === 1 ? [0, 8, 13, 9, 2, 4, 3] : round === 2 ? [5, 12, 10, 8, 13, 2, 11, 4, 6] : [7, 12, 6, 13, 11, 8, 10, 0, 3];
   for (const m of order) {
     const c = makers[m]();
@@ -675,6 +950,108 @@ function picCard(x: { id: number }, key: string, item: number, rnd: () => number
   return { k: 'choice', key, item, prompt: ct(p.ask), opts: pics.map((id, k) => ({ label: String(k + 1), pic: one(id) })), right: pics.indexOf(p.act) };
 }
 
+// ---------- memorising the Arabic (spec: fade-out, first letters, spelling, puzzle order) ----------
+
+/** The hadith's Arabic in short lines (6–14 words, cut after a comma or stop where one falls), for memorising a line at a time. */
+export function hadithLines(x: Hadith): string[][] {
+  const bw = body(x), out: string[][] = [];
+  let cur: string[] = [];
+  for (const w of bw) {
+    cur.push(w);
+    if ((cur.length >= 6 && /[،.؛:!؟,]$/.test(w)) || cur.length >= 14) { out.push(cur); cur = []; }
+  }
+  if (cur.length) { if (cur.length < 4 && out.length) out[out.length - 1].push(...cur); else out.push(cur); }
+  return out;
+}
+const firstLetter = (w: string) => bare(w).charAt(0);
+export type MemoryKind = 'fade' | 'letters' | 'spell' | 'pieces';
+/** One memorising card on line `li` of the hadith. `level` 0–3 hides more each time (fade: a quarter of the words up to
+ *  all of them). Every answer is the hadith's own words in order; nothing is reworded or cut out of the text shown. */
+/** A tap on a hadith's bubble plays its words in Voice A (only when the hadith has a voice; a part without one stays quiet). */
+const sayOf = (x: Hadith) => (x.say ? (t: string) => sayText(String(x.id), t) : undefined);
+/** The whole hadith once more, word for word (the unit's last lesson and its Boss end on it complete). */
+export function wholeCard(x: Hadith, i: number): Card {
+  const cv = convo(x); // a conversation closes as its chat once more, under the Arabic
+  return { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.hadith') }, box('cc-quote', ar(x.a, 'block'), cv ? null : { t: 'tr', s: x.t }), cv ? { t: 'hchat', head: cv.head, rows: cv.rows, ar: cv.ar, key: cv.key, say: sayOf(x) } : null].filter(Boolean) as V[] };
+}
+
+/** Legendary (Marwan 13 Dec: "I hold the whole hadith"): every line of the hadith in order, never a part of it, with no
+ *  faint lines and no hints: the first half from first letters, the rest from nothing (with words that don't belong). */
+export function legendCards(x: Hadith, i: number, rnd: () => number): Card[] {
+  const n = hadithLines(x).length, half = Math.ceil(n / 2);
+  return Array.from({ length: n }, (_, k) => memoryCard(x, i, k < half ? 'letters' : 'fade', k, 3, rnd, true)).filter((y): y is Card => !!y).map((y) => ({ ...y, hard: true }));
+}
+
+export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain = false): Card | null {
+  const m = memoryCard0(x, i, kind, li, level, rnd, plain);
+  const n = hadithLines(x).length;
+  return m && n ? { ...m, ln: ((li % n) + n) % n, fmt: kind } : m;
+}
+function memoryCard0(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain: boolean): Card | null {
+  const lines = hadithLines(x);
+  if (!lines.length) return null;
+  const at = ((li % lines.length) + lines.length) % lines.length, line = lines[at];
+  const key = `hadith:${x.id}`, n = line.length;
+  // The line in its place (Marwan 13 Dec: a long hadith practised line by line must never lose its context): which line
+  // of how many, and the lines either side of it, faint (they never give the answer away: only this line is asked).
+  const near = (k: number) => (k >= 0 && k < lines.length ? box('cc-ctx', ar(lines[k].join(' '), 'mid')) : null);
+  const ctx = (main: V | null): V[] => (lines.length > 1
+    ? [{ t: 'kicker', s: ct('c.lineOf', { k: at + 1, n: lines.length }) }, plain ? null : near(at - 1), main, plain ? null : near(at + 1)].filter(Boolean) as V[]
+    : main ? [main] : []);
+  if (kind === 'fade') {
+    const share = [0.25, 0.5, 0.75, 1][Math.max(0, Math.min(3, level))];
+    const want = Math.max(1, Math.round(n * share));
+    const idx = shuffle(line.map((_, k) => k), rnd).slice(0, want).sort((a, b) => a - b);
+    const shown = line.map((w, k) => (idx.includes(k) ? '＿＿' : w)).join(' ');
+    const extra = shuffle(body(x).filter((w) => !line.includes(w)), rnd).slice(0, level >= 2 ? 2 : 0);
+    return { k: 'order', key, item: i, prompt: ct('c.qFade'), body: ctx(box('cc-quote', ar(shown, 'block'))), pieces: idx.map((k) => line[k]), ar: true, extra: extra.length ? extra : undefined };
+  }
+  if (kind === 'letters') {
+    const hint = line.map((w) => `${firstLetter(w)}ـ`).join(' ');
+    return { k: 'order', key, item: i, prompt: ct('c.qLetters'), body: ctx(box('cc-quote', ar(hint, 'big'))), pieces: line, ar: true };
+  }
+  if (kind === 'pieces') {
+    const m = n <= 8 ? 3 : 4;
+    const pieces = Array.from({ length: m }, (_, k) => line.slice(Math.floor((k * n) / m), Math.floor(((k + 1) * n) / m)).join(' '));
+    return new Set(pieces).size === m ? { k: 'order', key, item: i, prompt: ct('c.qOrder'), body: lines.length > 1 ? ctx(null) : undefined, pieces, ar: true } : null;
+  }
+  // spell: one word of the line, gapped, rebuilt from its letters (4–7 letters; its harakat stay on the line shown after)
+  const cand = line.map((w, k) => ({ w, k, b: bare(w) })).filter((c) => c.b.length >= 4 && c.b.length <= 7);
+  if (!cand.length) return null;
+  const c = cand[Math.floor(rnd() * cand.length)];
+  const shown = line.map((w, k) => (k === c.k ? '＿＿' : w)).join(' ');
+  return { k: 'order', key, item: i, prompt: ct('c.qSpell'), body: ctx(box('cc-quote', ar(shown, 'block'))), pieces: [...c.b], ar: true, why: line.join(' ') };
+}
+
+/** The long English honorific shown as ﷺ (display only; the stored text is unchanged). */
+const honor = (s: string) => s.replace(/\s*\((?:may\s+)?(?:allah'?s?\s+)?(?:peace and blessings|blessings and peace)[^)]*\)/gi, ' ﷺ');
+type Rows = [0 | 1 | 2 | 3, string][];
+/** A hadith that is a conversation (two or more things said, Marwan 13 Dec: chat only where the text has speakers):
+ *  its chat rows, each bubble a piece of the source's own words, in order; else null. */
+export function convo(x: Hadith): { head: string; rows: Rows; ar: boolean; key?: number } | null {
+  if (x.d || !x.t || x.f) return null;
+  const c = chatOf(x.t, x.n);
+  if (c.parts.filter((p) => p.k === 'say').length < 2) return null;
+  const rows: Rows = [];
+  for (const p of c.parts) {
+    if (p.k === 'nar') { rows.push([3, honor(p.s)]); continue; }
+    if (p.lead) rows.push([3, honor(p.lead)]);
+    for (const b of p.s) rows.push([p.side === null ? 2 : p.side, honor(b)]);
+  }
+  // the key line: the bubble sharing most words with the hadith's title (the source's own summary line), at least 4
+  const wordsOf = (t: string) => t.toLowerCase().replace(/\p{M}/gu, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2);
+  const tw = new Set(wordsOf(x.ti ?? ''));
+  let key: number | undefined, best = 3;
+  rows.forEach(([w, t], k) => { if (w === 3) return; const n = wordsOf(t).filter((y) => tw.has(y)).length; if (n > best) { best = n; key = k; } });
+  // the tag sits where the key passage starts (a key line split over bubbles: the first of them)
+  while (key !== undefined && key > 0 && rows[key - 1][0] === rows[key][0] && wordsOf(rows[key - 1][1]).filter((y) => tw.has(y)).length >= 2) key--;
+  return { head: honor(c.head), rows, ar: /[\u0600-\u06ff]/.test(x.t), key };
+}
+/** The hadith met as its chat (lesson 1 of its unit, and again as the unit closes). */
+export function meetChat(x: Hadith, i: number): Card | null {
+  const c = convo(x);
+  return c ? { k: 'read', key: `hadith:${x.id}`, item: i, view: [{ t: 'kicker', s: ct('c.newHadith') }, { t: 'hchat', head: c.head, rows: c.rows, ar: c.ar, key: c.key, say: sayOf(x) }, small(ct('c.source', { s: x.s }))] } : null;
+}
 export function hadithCards(items: Hadith[], i: number, round: number, rnd: () => number, foreign: string[]): Card[] {
   if (items[i].d) return dhikrCards(items, i, round, rnd);
   const x = items[i];
@@ -688,7 +1065,8 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   const ex = x.e ? sentences(x.e).filter((q) => q.split(/\s+/).length >= 5).slice(0, 8) : [];
   // Round 0 meets the hadith; later rounds ask about it, harder each time.
   if (round === 0) {
-    const st = storyCards(x, i, others, rnd);
+    const st = storyCards(x, i, others, rnd), cc = meetChat(x, i);
+    if (cc) out.push(cc); // a conversation is met as its chat first, then its Arabic
     if (st.length) out.push(...st);
     else out.push({ k: 'read', key, item: i, view: hadithTeach(x, 1) });
     const m = hadithMeaning(x);
@@ -790,9 +1168,31 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       const ss = sentences(x.t), k = Math.floor(rnd() * ss.length), pool = ss.length > 1 ? ss.filter((_, j) => j !== k) : ex, g = pool.length ? gapOf(ss[k], pool, rnd) : null;
       return g ? { k: 'type', key, item: i, prompt: ct('c.qTypeGap'), body: [box('cc-quote', { t: 'tr', s: g.body })], answers: [g.c.opts[g.c.right]], ar: false } : null;
     },
+    () => { // 21: the chat with one message missing: which comes here (the others: other messages of it)
+      const cv = convo(x); if (!cv) return null;
+      const bs = cv.rows.map((r, k) => (r[0] < 3 && r[1].split(' ').length >= 3 ? k : -1)).filter((k) => k >= 0);
+      if (bs.length < 3) return null;
+      const at = bs[1 + Math.floor(rnd() * (bs.length - 1))], c = choice(cv.rows[at][1], bs.filter((k) => k !== at).map((k) => cv.rows[k][1]), rnd);
+      return c ? { k: 'choice', key, item: i, fmt: 'chat', prompt: ct('c.qBubble'), body: [{ t: 'hchat', rows: cv.rows.slice(Math.max(0, at - 3), at + 1).map((r, k, a) => (k === a.length - 1 ? [r[0], ''] : r)), ar: cv.ar, say: sayOf(x) }], opts: c.opts.map((label) => ({ label })), right: c.right } : null;
+    },
+    () => { // 22: put three messages of the chat back in order
+      const cv = convo(x); if (!cv) return null;
+      const bs = cv.rows.filter((r) => r[0] < 3).map((r) => r[1]);
+      if (bs.length < 3 || new Set(bs).size !== bs.length) return null;
+      const st = Math.floor(rnd() * (bs.length - 2));
+      return { k: 'order', key, item: i, fmt: 'chat', prompt: ct('c.qBubbles'), pieces: bs.slice(st, st + 3), ar: cv.ar };
+    },
+    () => { // 23: who said this (only when the source names both speakers: never guessed)
+      const cv = convo(x); if (!cv) return null;
+      const bs = cv.rows.filter((r) => r[0] < 2);
+      if (!bs.some((r) => r[0] === 0) || !bs.some((r) => r[0] === 1)) return null;
+      const b = bs[Math.floor(rnd() * bs.length)];
+      return { k: 'choice', key, item: i, fmt: 'chat', prompt: ct('c.qWhoSaid'), body: [box('cc-quote', { t: 'tr', s: b[1] })], opts: [{ label: ct('c.prophet') }, { label: ct('c.asker') }], right: b[0] };
+    },
   ];
   // Easier makers first in early rounds (title, lesson, who); the Arabic ones later.
-  const order = round <= 1 ? [17, 0, 16, 19, 1, 11, 18, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 17, 16, 18, 20, 5, 9, 19, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 20, 16, 17, 18, 13, 19, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
+  // a conversation's chat questions take one place each round (21 missing message, 22 order, 23 who said it)
+  const order = round <= 1 ? [17, 21, 0, 16, 19, 1, 11, 18, 15, 9, 2, 10, 14, 4, 3, 5] : round === 2 ? [10, 22, 17, 16, 18, 20, 5, 9, 19, 13, 15, 6, 1, 14, 12, 7, 4, 8, 0] : [12, 23, 21, 20, 16, 17, 18, 13, 19, 14, 7, 6, 9, 11, 15, 5, 8, 1, 4, 2];
   for (const m of order) {
     const c = makers[m]();
     if (c) { out.push(c); if (out.filter((y) => y.k !== 'read' && !y.inl).length >= 4) break; }
@@ -811,8 +1211,7 @@ export const ayahWords = (ws: string[]) => ws.map((w) => w.replace(/\s*[٠-٩]+$
 export function ayahCard(x: Ayah, kicker = ct('c.newAyah')): V {
   return box('cc-ayah',
     { t: 'kicker', s: `${kicker} · ${x.ref}` },
-    { t: 'tiles', items: ayahWords(x.words).map((w, k) => [w, x.glosses[k] || '']) },
-    { t: 'tr', s: x.tr, dir: x.trDir },
+    { t: 'tiles', items: ayahWords(x.words).map((w, k) => [w, x.glosses[k] || '']), test: `ayah:${x.s}:${x.a}`, tr: x.tr, dir: x.trDir },
     play(x.play));
 }
 

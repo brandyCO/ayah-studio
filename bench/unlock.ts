@@ -59,6 +59,20 @@ if (q.get('prof')) {
     }
     void c.celebrate(m, null, 25);
   });
+} else if (q.get('card')) {
+  // ?card=h5 the hadith card win moment of that unit of the Forty (&have=1,3,4: cards already in the album; &wait=ms:
+  // how long the Boss's own moment stands in for, while the cards are made ready, 2500 by default)
+  void (async () => {
+    const [{ courseMap }, hc, { prepCardWins }] = await Promise.all([import('../src/data/courses'), import('../src/data/hadithCards'), import('../src/ui/cardWin')]);
+    const units = (await courseMap('arbain')).levels.flatMap((l) => l.units);
+    const u = units.find((x) => x.id === q.get('card'))!;
+    const have = (q.get('have') ?? '').split(',').filter(Boolean);
+    localStorage.setItem('hadithCards', JSON.stringify(Object.fromEntries(have.map((n) => [n, { e: Date.now() - 3 * 864e5 }]))));
+    const go = prepCardWins(u, units, hc.earnCards('arbain', u));
+    await new Promise((r) => setTimeout(r, +(q.get('wait') ?? 2500)));
+    console.log('[w] start', Math.round(performance.now()));
+    await go();
+  })();
 } else if (q.get('pu')) {
   // ?pu=N the power-up on an N-day streak (&friend=1 with a friend).
   void import('../src/ui/powerUp').then((m) => m.powerUp(+q.get('pu')!, q.get('friend') ? { friend: { name: 'Yusuf', code: q.get('fcode') || encode({ ...DEFAULT, body: 1, head: 4 } as never) } } as never : {}));
