@@ -108,6 +108,7 @@ export function themeCss(x: BrandTheme): string {
   const shadow = (a: number) => `0 8px 22px -10px ${rgba(x.neon[x.neon.length - 1], a)}`; // a soft glow under the main action only
   return `:root[data-theme] {
   --accent: ${x.accentLight}; --sel-line: ${x.accentLight}; --sel: ${rgba(x.accentLight, 0.12)};
+  --sf-line: ${rgba(x.accentLight, 0.7)}; --sf-out: ${rgba(x.accentLight, 0.4)}; --sf-fill: ${rgba(x.accentLight, 0.07)};
   --brand-fill: ${grad(45, x.fill)}; --brand-bar: ${grad(90, x.neon)}; --brand-text: ${grad(90, x.fill)};
   --brand-glow: ${rgba(x.neon[0], 0.18)}; --brand-shadow: ${shadow(0.28)};
 }
@@ -115,6 +116,7 @@ export function themeCss(x: BrandTheme): string {
   :root[data-theme] {
     --bg: ${n.bg}; --card: ${n.card}; --line: ${n.line}; --muted: ${n.muted}; --sel: ${n.sel};
     --accent: ${x.accentDark}; --accent-ink: ${x.accentInkDark}; --sel-line: ${x.accentDark};
+    --sf-line: ${rgba(x.accentDark, 0.7)}; --sf-out: ${rgba(x.accentDark, 0.4)}; --sf-fill: ${rgba(x.accentDark, 0.07)};
     --brand-bar: ${grad(90, x.neon)}; --brand-text: ${grad(90, x.neon)};
     --brand-glow: ${rgba(x.neon[0], 0.2)}; --brand-shadow: ${shadow(0.6)};
   }

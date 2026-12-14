@@ -201,6 +201,17 @@ function shadowLayer(w: number, h: number, m: number, s: Shadow, dpr: number): H
   return c;
 }
 
+/** The page's paper as a solid colour, so the phone's sheet never lets the web page under it show through. QA 14 Dec: on
+ *  a web view without color-mix (WebView 109) the page's own background was see-through, and its words showed twice
+ *  while a sheet moved over them. */
+export function solidPaper(el: Element): string {
+  const cs = getComputedStyle(el);
+  for (const c of [cs.backgroundColor, cs.getPropertyValue('--paper'), getComputedStyle(document.body).backgroundColor]) {
+    if (c && c.trim() && argb(c).startsWith('#ff')) return c.trim();
+  }
+  return matchMedia('(prefers-color-scheme: dark)').matches ? '#12110e' : '#fbf6e8';
+}
+
 /** The paper as the page paints it: the outer shadow, the paper colour, the grain tile from the page's top left
  *  (unless `grain` is false: the phone repeats it itself) and the inner edge, on a canvas `m` CSS px larger on every side. */
 export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain = true): Promise<HTMLCanvasElement> {
@@ -212,6 +223,8 @@ export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain 
   // Outer shadows under the sheet (blur → canvas shadowBlur: both a Gaussian of half the value).
   for (const s of sh.filter((s) => !s.inset)) x.drawImage(shadowLayer(w, h, m, s, dpr), -m, -m, w + 2 * m, h + 2 * m);
   x.clearRect(0, 0, w, h);
+  x.fillStyle = solidPaper(pg);
+  x.fillRect(0, 0, w, h);
   x.fillStyle = cs.backgroundColor;
   x.fillRect(0, 0, w, h);
   const url = grain ? grainUrl(pg) : '';
@@ -431,7 +444,7 @@ export function startNativePages(r: Reader) {
     const cs = getComputedStyle(root), acc = cs.getPropertyValue('--accent');
     colors = {
       play: argb(acc, 0.13), word: argb(acc), sel: argb(cs.getPropertyValue('--sel') || 'rgba(0,0,0,.1)'),
-      back: argb(getComputedStyle(r.area).backgroundColor), skel: argb(cs.color, 0.08),
+      back: argb(solidPaper(r.area)), skel: argb(cs.color, 0.08),
     };
     colorKey = k;
     return colors;
@@ -469,7 +482,7 @@ export function startNativePages(r: Reader) {
       const c = await paintPaper(cur, dpr, M, false);
       if (import.meta.env.DEV) ((globalThis as { __mushafPaper?: number[] }).__mushafPaper ??= []).push(performance.now() - t0);
       const url = grainUrl(cur), gsig = url ? `${dpr}|${url.length}` : '';
-      const o = { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(getComputedStyle(r.area).backgroundColor), gsig };
+      const o = { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(solidPaper(r.area)), gsig };
       const ok = !!gsig && gsig === grainOk;
       const got = await send('paper', ok && gsig !== grainSig ? { ...o, grain: await grainTile(url, dpr) } : o) as { need?: boolean } | undefined;
       if (got?.need && gsig) {
