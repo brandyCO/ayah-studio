@@ -21,7 +21,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, scenarioCard, mythCard, stepsCards, pageMapCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, stepsCards, pageMapCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -333,11 +333,40 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   const all = spread(hard(out)).filter((x) => !listenOff() || !needsEars(x)), reads = all.filter((x) => x.k === 'read' || x.inl);
   const chats = all.filter((x) => x.chatOut); // Chat it out stays out of the model's picking (never judged)
   let qs = all.filter((x) => !(x.k === 'read' || x.inl || x.chatOut));
-  // at most one format the learner has never met in a lesson, introduced by a tip (the others wait for later lessons)
-  const fresh = [...new Set(qs.map(fmtKey).filter((f) => !seenFmt(f)))];
-  if (fresh.length > 1) qs = qs.filter((x) => seenFmt(fmtKey(x)) || fmtKey(x) === fresh[0]);
+  // Rotation (Marwan 14 Dec, "where are the formats in the lessons?"): every lesson carries two of the visual / playful
+  // formats, taking turns along the unit's 28 lessons, whatever its arc step asks; never left to the picking below
+  const no = Number(/^h(\d+)$/.exec(u)?.[1]) || 0, ln = step % L(A);
+  const FEAT: (() => Card | null)[] = [
+    () => mythCard(it, A, no + A, step),
+    () => (step % 2 ? sortCard(it, A, seed + 71) : null) ?? totCard(it, A, seed + 73) ?? sortCard(it, A, seed + 71),
+    () => scenarioCard(it, A, no + A, step, castFor(u), seed + 79),
+    () => gapEarCard(it, A, ln, seed + 83),
+    () => memoryCard(it.items[A], A, 'pieces', step, 0, rnd),
+    () => picCard(it.items[A], `hadith:${it.items[A].id}`, A, rnd),
+    () => echoCard(it, A, ln),
+    () => flipsCard(it, A),
+    () => memoryCard(it.items[A], A, r >= 2 ? 'letters' : 'fade', step + 1, Math.min(3, r + 1), rnd),
+  ];
+  const feats: Card[] = [];
+  for (let k = 0; k < FEAT.length && feats.length < 2; k++) {
+    const f = FEAT[(step * 2 + k) % FEAT.length]();
+    if (f && (!listenOff() || !needsEars(f)) && !feats.some((y) => fmtKey(y) === fmtKey(f))) feats.push(r === 3 && f.k !== 'read' ? { ...f, hard: true } : f);
+  }
+  qs = qs.filter((x) => !feats.some((y) => y.key === x.key && fmtKey(y) === fmtKey(x)));
+  // at most one other format the learner has never met in a lesson, introduced by a tip (the others wait for later lessons)
+  const fresh = [...new Set(qs.map(fmtKey).filter((f) => !seenFmt(f) && !feats.some((y) => fmtKey(y) === f)))];
+  if (fresh.length > 1) qs = qs.filter((x) => seenFmt(fmtKey(x)) || fmtKey(x) === fresh[0] || feats.some((y) => fmtKey(y) === fmtKey(x)));
+  // plain pick-one questions (who, where, the next / missing word) at most 2 a lesson, the missing-word kind once
+  const qNext = ct('c.qNext'), qFill = ct('c.qFill');
+  const plain = (x: Card) => x.k === 'choice' && !x.fmt && !x.cite && !x.scene && x.use === undefined && !x.reflect && !x.opts.some((o) => o.pic);
+  const gapish = (x: Card) => plain(x) && x.k === 'choice' && (x.prompt === qNext || x.prompt === qFill);
   const o = courseOpts();
-  const picked = tune(c, qs, (x) => modelId(c, u, step, x), Math.max(0, 7 - whole.length - reads.length), !!(o.easy || o.kids));
+  let nPlain = 0, nGap = 0;
+  const room = Math.max(0, 7 - whole.length - reads.length - feats.length);
+  const picked = tune(c, qs, (x) => modelId(c, u, step, x), room + 3, !!(o.easy || o.kids))
+    .filter((x) => !plain(x) || ((!gapish(x) || ++nGap <= 1) && ++nPlain <= 2)).slice(0, room);
+  // the rotating formats sit among the questions (one early, one later), never first after the teaching's own question
+  feats.forEach((f, k) => picked.splice(Math.min(picked.length, k === 0 ? 1 : 3), 0, f));
   // no format twice in a row inside the shape (a middle card swaps with the next middle card of another kind)
   for (let i = 1; i < picked.length; i++) if (picked[i].k === picked[i - 1].k && picked[i].k !== 'choice') {
     const j = picked.findIndex((y, k) => k > i && y.k !== picked[i - 1].k);
@@ -345,8 +374,8 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   }
   // teaching first (each with its questions kept after it), then the shaped questions in their order
   const lesson = [...reads, ...picked].slice(0, 7 - whole.length);
-  const nf = lesson.findIndex((x) => x.k !== 'read' && !x.inl && !seenFmt(fmtKey(x)));
-  if (nf >= 0) lesson.splice(nf, 0, tipCard(fmtKey(lesson[nf])));
+  // each format met for the first time gets its tip just before it (the rotation can bring two in one lesson)
+  for (let j = lesson.length - 1; j >= 0; j--) { const x = lesson[j]; if (x.k !== 'read' || x.fmt === 'flips' || x.fmt === 'echo') { const f = fmtKey(x); if (!x.inl && !seenFmt(f) && lesson.findIndex((y) => fmtKey(y) === f) === j) lesson.splice(j, 0, tipCard(f)); } }
   // Voice A on every card that shows a hadith (Marwan 13 Dec, the Duolingo way): a speaker (▶ and 🐢), the Arabic playing by
   // itself the first time a hadith is met in a lesson (round 0); questions get theirs after the answer (the sheet)
   const voiced = (x: Card): Card => {

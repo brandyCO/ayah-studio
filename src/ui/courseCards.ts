@@ -939,7 +939,7 @@ const PIC_ASK: Record<number, { ask: Parameters<typeof ct>[0]; act: string; miss
   4225: { ask: 'c.pDrink', act: 'drink-breath', miss: 'drink-blow' },
   5369: { ask: 'c.pWalkShoes', act: 'shoes-both', miss: 'shoes-one' },
 };
-function picCard(x: { id: number }, key: string, item: number, rnd: () => number): Card | null {
+export function picCard(x: { id: number }, key: string, item: number, rnd: () => number): Card | null {
   const p = PIC_ASK[x.id];
   if (!p) return null;
   const n = (id: string) => ACTS.find((a) => a.id === id)?.n ?? 1;
@@ -1031,7 +1031,8 @@ type Rows = [0 | 1 | 2 | 3, string][];
 export function convo(x: Hadith): { head: string; rows: Rows; ar: boolean; key?: number } | null {
   if (x.d || !x.t || x.f) return null;
   const c = chatOf(x.t, x.n);
-  if (c.parts.filter((p) => p.k === 'say').length < 2) return null;
+  // every hadith with something said in it is met as a chat (Marwan 14 Dec: the chat for every hadith, never the paragraph)
+  if (!c.parts.some((p) => p.k === 'say')) return null;
   const rows: Rows = [];
   for (const p of c.parts) {
     if (p.k === 'nar') { rows.push([3, honor(p.s)]); continue; }
@@ -1067,8 +1068,9 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
   if (round === 0) {
     const st = storyCards(x, i, others, rnd), cc = meetChat(x, i);
     if (cc) out.push(cc); // a conversation is met as its chat first, then its Arabic
-    if (st.length) out.push(...st);
-    else out.push({ k: 'read', key, item: i, view: hadithTeach(x, 1) });
+    if (cc) { /* the chat replaces the paragraph and the part-by-part story (Marwan 14 Dec) */ }
+    else if (st.length) out.push(...st);
+    else out.push({ k: 'read', key, item: i, view: hadithTeach(x, 1) }); // the chat replaces the paragraph
     const m = hadithMeaning(x);
     if (m) out.push({ k: 'read', key, item: i, view: m });
     // then straight away: which of these is the lesson just shown (the others are other hadiths' lessons)
