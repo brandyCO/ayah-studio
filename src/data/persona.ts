@@ -34,8 +34,9 @@ export function persona(): Persona {
 
 export function setPersona(p: Persona) {
   try { localStorage.setItem(KEY, p); } catch { /* private mode: this session only */ }
-  // Friends see it on the boards (sent once playing).
-  void import('../together/ranks').then((m) => m.sendPersona()).catch(() => {});
+  // Friends see it on the boards: Ranks sends it (an event, not an import: the character's drawing workers load this
+  // file, and a worker must not reach the modules that start those workers).
+  try { window.dispatchEvent(new Event('persona-set')); } catch { /* in a worker: nothing to send */ }
 }
 
 /** Whether a personality was picked in the builder (someone who never picked keeps the plain character). */

@@ -372,6 +372,7 @@ export async function sendRoom() {
 }
 /** The personality friends see (Devoted ones checked by the server): sent when it changed, once playing. */
 const PERSONA_SENT = 'rankPersonaSent';
+if (typeof window !== 'undefined') window.addEventListener('persona-set', () => { void sendPersona(); });
 export async function sendPersona() {
   if (!account()) return;
   try {
