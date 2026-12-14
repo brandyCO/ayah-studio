@@ -1,7 +1,7 @@
 // A course lesson's own settings (the lesson's ⋯): slow audio, "Can't listen now" (listening cards left out for 15 min),
 // the Arabic written in Latin letters (an approximate reading aid, never the text itself), the Arabic's size and easier
 // questions (two choices). This device only (localStorage `courseOpts`), plus the lesson to resume (`courseResume`).
-export interface CourseOpts { slow?: boolean; quiet?: number; translit?: boolean; size?: 0 | 1 | 2; easy?: boolean; /** Kids style: big Arabic, two choices, no lamps, a mistake just shows the answer */ kids?: boolean }
+export interface CourseOpts { slow?: boolean; quiet?: number; translit?: boolean; size?: 0 | 1 | 2; easy?: boolean; /** Kids style: big Arabic, two choices, no lamps, a mistake just shows the answer */ kids?: boolean; /** the Arabic does not play by itself (Voice A: only when tapped) */ noAuto?: boolean }
 const KEY = 'courseOpts', RES = 'courseResume';
 export function courseOpts(): CourseOpts { try { return JSON.parse(localStorage.getItem(KEY) || '{}') as CourseOpts; } catch { return {}; } }
 export function setCourseOpts(o: Partial<CourseOpts>) {

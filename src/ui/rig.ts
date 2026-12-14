@@ -13,12 +13,29 @@ import { K, SCRIPTS, type Ch, type Gesture, type Keys, type Script } from './fee
 export type { Gesture } from './feelings';
 
 /** How big each personality moves (the springs' targets). */
-export const ENERGY: Record<Persona, number> = { calm: 0.75, cheerful: 1.2, thoughtful: 0.85, playful: 1.05 };
+export const ENERGY: Record<Persona, number> = { calm: 0.75, cheerful: 1.2, thoughtful: 0.85, playful: 1.05,
+  gentle: 0.7, brave: 1.1, wise: 0.75, joyful: 1.25, curious: 1, determined: 1.1, generous: 0.95, grateful: 0.8 };
 /** How each personality is happy: its own way first, then the open arms every other time. */
-export const SIGNATURE: Record<Persona, Gesture> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb' };
+export const SIGNATURE: Record<Persona, Gesture> = { calm: 'heart', cheerful: 'pump', thoughtful: 'point', playful: 'thumb',
+  gentle: 'grateful', brave: 'proud', wise: 'chin', joyful: 'clap', curious: 'peek', determined: 'determined', generous: 'offer', grateful: 'hug' };
+/** The Devoted personalities act every moment their own way (owner approval 2026-12-13): a right answer (happy), a
+ *  mistake (encourage, never sad), a big win (cheer), a greeting (salam) and a surprise. A moment not listed is played as
+ *  asked. The free four keep their one signature move. */
+const REACT: Partial<Record<Persona, Partial<Record<Gesture, Gesture>>>> = {
+  gentle: { happy: 'heart', encourage: 'offer', cheer: 'grateful', surprised: 'shy' },
+  brave: { happy: 'determined', encourage: 'determined', cheer: 'pump', salam: 'proud' },
+  wise: { happy: 'point', encourage: 'chin', cheer: 'heart', surprised: 'think' },
+  joyful: { happy: 'clap', encourage: 'welcome', cheer: 'laugh', surprised: 'excited' },
+  curious: { happy: 'surprised', encourage: 'think', cheer: 'amazed', salam: 'peek' },
+  determined: { happy: 'pump', encourage: 'determined', cheer: 'cheer', surprised: 'determined' },
+  generous: { happy: 'thumb', encourage: 'encourage', cheer: 'welcome', salam: 'offer' },
+  grateful: { happy: 'grateful', encourage: 'heart', cheer: 'dua', salam: 'hug' },
+};
 let happyTurn = 0;
 /** The gesture a personality plays for a feeling. */
 export function acted(g: Gesture, p: Persona): Gesture {
+  const own = REACT[p]?.[g];
+  if (own) return g === 'happy' && happyTurn++ % 2 === 1 ? 'happy' : own;
   if (g !== 'happy') return g;
   return happyTurn++ % 2 === 0 ? SIGNATURE[p] : 'happy';
 }

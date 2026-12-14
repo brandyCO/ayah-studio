@@ -4,12 +4,14 @@
 // Rule 7: nothing on the Arabic shakes (a wrong pair only turns red).
 import { FLAG } from '../../ui/courseModel';
 import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
+import { devotedArt, devotedPerkRow, type DevotedArt } from './devotedTag';
+import { dvt } from '../../i18n/devoted';
 import { loadMeta } from '../../data/quran';
 import { surahName, t as tc } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
-import { HARD_LIGHT, LessonRun, itemsOf, prepareLesson, stopLessonAudio, type Kind } from '../../ui/courseRun';
+import { HARD_LIGHT, LessonRun, itemsOf, prepareLesson, stopLessonAudio, type Kind, type LessonEnd } from '../../ui/courseRun';
 import { courseMap, type Unit } from '../../data/courses';
 import { followSupported } from '../../ui/follow';
 import { uiFont } from '../nativeUi';
@@ -23,6 +25,10 @@ import { sfx } from '../../ui/sfx';
 import { drawn, img, svgArt, ui } from './base';
 import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } from '../lessonParts';
 import { DEFAULT, figureSvg, parse } from '../../ui/figure';
+import { sceneStill } from '../../ui/courseScenes';
+import { livingMake, livingNow } from '../livingKit';
+/** repaints the lesson once a scene's parts are on the phone */
+let sceneSoon = () => {};
 import {
   BLUE, BLUE_E, GREEN, GREEN_E, RED, RED_E, WHITE, Taps, alpha, arText, artN, btn, colN, gap, goneTree, mix, offBtn, pathHold, row, safe, showTree,
   look, tx, type Look, type Tree, type N, SID,
@@ -74,6 +80,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     // the path itself once it has risen.
     if (laid && !rising && !stopped) { rising = true; clearTimeout(loadAt); dispatchEvent(new Event('kit-lesson-show')); setTimeout(tell, 380); }
   };
+  sceneSoon = () => void paint();
   void paint();
   cardKit.draw = true; // tracing on the kit's pad (lessonParts.ts)
   const prep = await prepareLesson(c, unitId, which);
@@ -81,7 +88,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   if (prep === 'back') { tell(); back(); return () => {}; }
   if (prep === 'empty') { empty = true; void paint(); return () => { stopped = true; goneTree(me); }; }
   void loadMeta().then((m) => { meta = m; });
-  let cheersSeen = 0, counting = false;
+  let cheersSeen = 0, counting = false, filling = false;
   run = new LessonRun(prep, () => {
     if (run!.cheers !== cheersSeen) cheersSeen = run!.cheers;
     // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
@@ -94,10 +101,22 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
       const tick = () => { if (stopped || !run?.end) return; endF = Math.min(1, Math.max(0, (performance.now() - t0) / 700)); void paint(); if (endF < 1) setTimeout(tick, 70); };
       setTimeout(tick, 350);
     }
+    // today's goal bars fill from where they stood (a few repaints)
+    if (run!.end && run!.endPage === 2 && !filling) {
+      filling = true; goalF = 0;
+      const t0 = performance.now() + 300;
+      const tick = () => { if (stopped || run?.endPage !== 2) return; goalF = Math.min(1, Math.max(0, (performance.now() - t0) / 700)); void paint(); if (goalF < 1) setTimeout(tick, 60); };
+      setTimeout(tick, 300);
+    }
     void paint(run!.fresh && run!.at > 0 ? 1 : undefined);
   });
   (globalThis as { __courseRun?: LessonRun }).__courseRun = run; // (benches read the state to pick answers)
   void paint();
+  // the speaking card's microphone is drawn while the first cards show (drawing it on its card froze ~0.2 s at 12x CPU)
+  if (prep.cards.some((x) => x.speak)) {
+    const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 1500));
+    for (const ink of [BLUE_E, '#ffffffff']) idle(() => void svgArt(`cl-mic:${ink}`, MIC, 30, 30, ink));
+  }
   // While the lamps are out the countdown moves; a lamp coming back (or bought) shows "Go on".
   const onLamps = () => { if (run?.out) void paint(); };
   window.addEventListener('lamps-changed', onLamps);
@@ -128,10 +147,29 @@ export function warmLesson(c: Kind, u: Unit) {
 const GOLD = '#ffffc800', GOLD_E = '#ffff9600', VIOLET = '#ffce82ff', VIOLET_E = '#ffa568cc';
 /** how far the end tiles have counted (0 … 1) */
 let endF = 1;
+/** how far today's goal bars have filled (0 … 1) */
+let goalF = 1;
+/** After the streak: today's goals fill from where they stood; a goal this lesson met offers its chest, or Later (Goals keeps it). */
+function goalsTree(r: LessonRun, taps: Taps, th: Look): Tree {
+  const e = r.end!, sf = safe(), ease = 1 - (1 - goalF) ** 3;
+  const bar = (g: NonNullable<LessonEnd['goals']>[number]) => {
+    const p = Math.min(1, (g.from + (g.done - g.from) * ease) / g.target);
+    return colN({ pw: 1, gap: 8, r: 16, bg: th.card, bd: [2, g.moved ? GOLD : th.line], p: [12, 14, 12, 14], k: `g:${g.id}` },
+      row({ gap: 10, jc: 'b' }, tx(g.label, 15, th.text, { wt: 800, grow: 1 }), tx(g.met && ease >= 1 ? '✓' : `${Math.min(g.done, g.target)}/${g.target}`, 15, g.met ? GREEN_E : th.muted, { wt: 900 })),
+      row({ h: 14, r: 7, bg: th.line, clip: true }, row({ h: 14, r: 7, pw: Math.max(0.001, p), bg: g.met && ease >= 1 ? GREEN : GOLD })));
+  };
+  const body = colN({ p: [sf.t + 70, 20, 200 + sf.b, 20], gap: 14, al: 'c' },
+    tx(ct('c.goalsToday'), 28, GOLD_E, { wt: 900, ta: 'c' }), ...(e.goals ?? []).map(bar));
+  const dock = colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'end' }, ...(e.chest
+    ? [btn(ct('c.openChest'), taps.on(() => r.endGo(true)), GOLD, GOLD_E, '#ff6b4300'), btn(ct('c.chestLater'), taps.on(() => r.endGo(false)), th.card, th.line, th.text, { bd: [2, th.line] })]
+    : [btn(ct('c.continue'), taps.on(() => r.endGo()), GREEN, GREEN_E)]));
+  return { top: row({ h: 1 }), body, dock, bg: th.bg };
+}
 const counted = (v: string) => { const m = /^(\D*)(\d+)(.*)$/.exec(v); return m ? `${m[1]}${Math.round(Number(m[2]) * (1 - (1 - endF) ** 3))}${m[3]}` : v; };
 /** The user's own character cheering, the title, then three tiles: XP (gold), time (blue), accuracy (green, gold when
  *  perfect), and a big Continue. The reward moment (Light) plays after it. */
 async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
+  if (r.endPage === 2) return goalsTree(r, taps, th);
   const e = r.end!, sf = safe();
   const fig = parse((() => { try { return localStorage.getItem('rankFigure'); } catch { return null; } })());
   const W = 170, H = 190;
@@ -155,7 +193,11 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
       { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
-    e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null);
+    e.light ? tx(ct('c.lightWon', { n: e.light }), 17, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'light' }) : null,
+    e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null,
+    ...(e.best ?? []).map((b, k) => row({ self: 'c', r: 12, bg: alpha(VIOLET_E, 0.14), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: `best${k}` }, tx(`★ ${b}`, 14, VIOLET_E, { wt: 900, ta: 'c' }))),
+    // the lines missed in this lesson, once more (each with its voice where it has one)
+    e.review?.length ? colN({ pw: 1, gap: 8, k: 'review' }, ...viewNodes([{ t: 'kicker', s: ct('c.toReview') }, ...e.review.map((l) => ({ t: 'box' as const, cls: 'cc-echo', kids: [{ t: 'ar' as const, s: l.s, size: 'mid' as const }, ...(l.play ? [{ t: 'play' as const, play: l.play }] : [])] }))], taps, th, true, { at: 'rv' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
   const page2 = colN({ p: [sf.t + 80, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
     // Take it home: the character holds today's card; "I'll try" sets this evening's reminder of it
@@ -197,7 +239,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const bar = row({ id: 'lhead', p: [sf.t + 12, 16, 8, 16], gap: 12 },
     row({ w: 32, h: 32, jc: 'c', tap: taps.on(() => r.askQuit()), label: ct('c.quit') }, tx('✕', 22, th.muted)),
     // 3 right in a row: the bar turns gold and glows; a cheered combo makes it pulse
-    row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.hot ? [0, 14, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },
+    row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.blaze ? [0, 22, '#ffffb300'] : r.hot ? [0, 14, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },
       row({ h: 16, pw: r.progress, r: 8, g: { a: 180, s: r.hot ? [[0, '#ffffd84d'], [1, GOLD_E]] : [[0, '#ff7bdc5f'], [1, GREEN]] } })),
     r.timed ? row({ k: 'clock', p: [4, 10, 4, 10], r: 12, bg: r.secs <= 10 ? alpha('#ffff4b4b', 0.16) : alpha(BLUE, 0.14), label: ct('c.timeLeft', { n: r.secs }) }, tx(`⏱ 0:${String(r.secs).padStart(2, '0')}`, 15, r.secs <= 10 ? '#ffff4b4b' : BLUE_E, { wt: 900 })) : null,
     !r.lampless && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23, { id: `lamp${i}` }))) : null,
@@ -213,19 +255,33 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   }
   const top = colN({ bg: th.bg }, bar, head.length ? colN({ p: [0, 16, 8, 16], gap: 10 }, ...head) : null);
   // every lantern out: the screen dims a little until one is lit again (as the web's .lamp-out)
-  if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta), bg: dim }; }
+  if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta, await devotedArt()), bg: dim }; }
   const card = r.card!;
   const kids: N[] = [];
   let fields: Tree['fields'], fid = '';
   let answer: N | null = null;
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
-  const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k) };
-  const cast = card.k === 'read' && card.view.some((v) => v.t === 'cast') ? await castArt(r.cast) : undefined;
+  const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k), count: { k: r.count, tap: () => r.countTap() } };
+  const cast = (card.k === 'read' ? card.view : 'body' in card ? card.body ?? [] : []).some((v) => v.t === 'cast') || r.sheet?.say ? await castArt(r.cast) : undefined;
+  // a hadith's opening / ending scene (ui/courseScenes.ts): the phone plays its parts (native/livingKit.ts); the still
+  // first frame shows until they are made
+  // the next scenes are made ahead (the opening follows the intro card; the ending follows the last card), so a
+  // scene's card never opens on an empty frame
+  { const sw = Math.min(340, innerWidth - 40), soon = [...r.cards.slice(r.at + 1, r.at + 3), ...(r.at >= r.cards.length - 2 && r.p.endScene ? [r.p.endScene] : [])];
+    for (const c of soon) { const v = c.k === 'read' ? c.view.find((x) => x.t === 'scene') as { id: string } | undefined : undefined; if (v && !livingNow(v.id, sw)) livingMake(v.id, sw, () => {}); } }
+  const sceneV = card.k === 'read' ? card.view.find((v) => v.t === 'scene') as { id: string } | undefined : undefined;
+  let sceneN: N | undefined;
+  if (sceneV) {
+    const w = Math.min(340, innerWidth - 40), lk = livingNow(sceneV.id, w);
+    if (!lk) livingMake(sceneV.id, w, () => sceneSoon());
+    const still = lk ? '' : await drawn(`cl-scene3:${sceneV.id}:${w}`, () => { const b = document.createElement('span'); b.style.cssText = `display:block;width:${w}px;height:${w}px`; b.innerHTML = sceneStill(sceneV.id, 7000); const g = b.firstElementChild as SVGElement | null; g?.setAttribute('width', String(w)); g?.setAttribute('height', String(w)); return b; }, w, w);
+    sceneN = colN({ self: 'c', w, h: w, r: 22, clip: true, k: `scene:${sceneV.id}`, ...(lk ? { lv: lk.lv, lvi: lk.lvi } : {}) }, still ? img(still, w, w) : null);
+  }
   if (card.k === 'read') {
-    kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, ...wordO }));
+    kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, scene: () => sceneN!, ...wordO }));
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
-    if ('body' in card && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
+    if ('body' in card && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, { cast, ...wordO }));
     // Marwan 2026-12-07: the text asked about and the answers each keep their own part of the screen. The answers sit
     // fixed above CHECK; only the text above them scrolls, so nothing pushes anything off screen.
     if (card.k === 'choice' && card.opts.some((o) => o.pic)) {
@@ -235,7 +291,19 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       const rows: N[] = [];
       for (let k = 0; k < card.opts.length; k += 2) rows.push(row({ gap: 10, al: 's' }, cell(k), k + 1 < card.opts.length ? cell(k + 1) : colN({ grow: 1 })));
       answer = colN({ gap: 10, k: 'ans' }, ...rows);
-    } else if (card.k === 'choice') answer = (colN({ gap: 10, k: 'ans' }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
+    } else if (card.k === 'choice' && card.page) {
+      // page map (spec 19): the page's 15 rows as a slim page of tappable rows (header / basmala labelled)
+      const pg = card.page, PAPER = '#fffbf6ea';
+      answer = row({ jc: 'c', k: 'ans' }, colN({ w: 300, gap: 3, p: [8, 10, 8, 10], r: 14, bg: PAPER, k: `pg${pg.p}` }, ...card.opts.map((o, k) => {
+        const st = state(r, card, k), on = st === 'on', ok = st === 'ok', bad = st === 'bad';
+        const bg = ok ? mix(GREEN, PAPER, 0.3) : bad ? mix(RED, PAPER, 0.25) : on ? mix(BLUE, PAPER, 0.25) : pg.rows[k] === 't' ? '#ffefe6d2' : '#ffe8d9a8';
+        return row({ h: 19, r: 6, p: [0, 10, 0, 10], al: 'c', bg, bd: [1.5, ok ? GREEN : bad ? RED : on ? BLUE : '#33000000'], tap: r.sheet ? undefined : taps.on(() => r.choose(k)), label: o.label, anim: ok ? 'pop' : bad ? 'shake' : undefined, k: `pr${k}` },
+          tx(o.label, 11, pg.rows[k] === 't' ? alpha(th.text, 0.5) : th.text, { wt: 800 }));
+      })));
+    } else if (card.k === 'choice' && card.fmt === 'tot') {
+      // this or that: the two teachings side by side, tall (course.css .cl-opts.pair)
+      answer = row({ gap: 10, al: 's', k: 'ans' }, ...card.opts.map((o, k) => colN({ grow: 1, minH: 150 }, optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
+    } else if (card.k === 'choice' && !(card.chatOut && r.sheet)) answer = (colN({ gap: 10, k: 'ans' }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
     else if (card.k === 'type') {
       // a real text field (the phone's own keyboard; Arabic when the answer is Arabic) over this box
       fid = `ft${r.at}`;
@@ -264,6 +332,17 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       answer = colN({ k: 'ans' }, row({ wrap: true, gap: 8, jc: 's', minH: 60, p: [8, 0, 8, 0], rtl, k: 'line' }, ...r.chosen.map(piece)),
         colN({ h: 2, bg: alpha(th.text, 0.15) }),
         row({ wrap: true, gap: 8, jc: 'c', minH: 60, p: [8, 0, 8, 0], rtl, k: 'bank' }, ...r.bank.filter((k) => !r.chosen.includes(k)).map(piece)));
+    } else if (card.k === 'sort') {
+      // this or that, swiped: the lesson on top drops in (its own key), two big side buttons send it; a run pill pops
+      const n = card.items.length, done = r.sortAt >= n, rtl = document.documentElement.dir === 'rtl', f = r.sortFly;
+      const top = done ? colN({ minH: 120 }) : colN({ k: `st${r.sortAt}`, anim: 'drop', p: [18, 18, 18, 18], r: 20, bg: th.card, bd: [2, alpha(th.text, 0.15)], edge: [4, alpha(th.text, 0.15)], minH: 120, gap: 8, jc: 'c' },
+        tx(ct('c.sortOf', { n: r.sortAt + 1, m: n }), 13, th.muted, { wt: 800 }), tx(card.items[r.sortAt].s, 18, th.text, { wt: 700, lh: 26 }));
+      const last = f ? row({ k: `sf${f.k}`, anim: f.ok ? 'pop' : 'shake', self: f.mine !== rtl ? 'e' : 's', p: [4, 12, 4, 12], r: 12, bg: alpha(f.ok ? GREEN : RED, 0.16) },
+        tx(`${f.ok ? '✓' : '✕'} ${(f.mine ? card.sides?.[0] : card.sides?.[1]) ?? ct(f.mine ? 'c.sortMine' : 'c.sortNot')}`, 14, f.ok ? GREEN_E : RED_E, { wt: 900 })) : null;
+      const runPill = r.sortRun >= 2 ? row({ k: `sr${r.sortRun}`, anim: 'pop', self: 'c', p: [4, 12, 4, 12], r: 14, bg: alpha(GOLD, 0.2) }, tx(`🔥 ${ct('c.sortRun', { n: r.sortRun })}`, 14, GOLD_E, { wt: 900 })) : null;
+      const side = (mine: boolean) => { const label = mine ? `${card.sides?.[0] ?? ct('c.sortMine')} ${rtl ? '←' : '→'}` : `${rtl ? '→' : '←'} ${card.sides?.[1] ?? ct('c.sortNot')}`;
+        return colN({ grow: 1 }, done || r.sheet ? offBtn(label, th) : btn(label, taps.on(() => r.sortPick(mine)), mine ? BLUE : th.card, mine ? BLUE_E : alpha(th.text, 0.18), mine ? WHITE : th.text, { hx: true })); };
+      answer = colN({ k: 'ans', gap: 12 }, last, top, runPill, row({ gap: 10, al: 's' }, side(false), side(true)));
     } else if (card.k === 'match') {
       const side = (s: 'l' | 'r') => colN({ grow: 1, gap: 10 }, ...(s === 'l' ? r.L : r.R).map((k) => {
         const o = card.pairs[k][s === 'l' ? 0 : 1];
@@ -292,6 +371,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     dock = colN({ p: [20, 16, 16 + sf.b, 16], gap: 6, bg: th.card, r: [24, 24, 0, 0], bd: [1.5, th.line], k: 'opts' },
       tx(ct('c.settings'), 20, th.text, { wt: 900 }),
       sw(ct('c.slow'), !!o.slow, () => r.setOpt({ slow: !o.slow }), 'slow'),
+      sw(ct('c.autoVoice'), !o.noAuto, () => r.setOpt({ noAuto: !o.noAuto }), 'av'),
       sw(ct('c.translit'), !!o.translit, () => r.setOpt({ translit: !o.translit }), 'tl'),
       sw(ct('c.easy'), !!o.easy, () => r.setOpt({ easy: !o.easy }), 'easy'),
       sw(ct('c.kids'), !!o.kids, () => r.setOpt({ kids: !o.kids }), 'kids'),
@@ -327,8 +407,8 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids, answer), dock, bg: th.bg };
   }
   const foot = (extra: Partial<N> = {}) => {
-    const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
-      : card.k === 'match' ? null
+    const b = card.k === 'read' ? (card.count && r.count < card.count ? offBtn(ct('c.continue'), th) : btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E))
+      : card.k === 'match' || card.k === 'sort' ? null
       : r.sheet ? btn(ct('c.check'), undefined, GREEN, GREEN_E) // pressed: stays green while the sheet rises over it
       // Check pops once as it lights up (a new node under its own key), Duolingo's "ready" bounce
       : r.canCheck ? { ...btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E), hx: true, k: `chk-on${r.at}`, anim: 'pop' as const } : { ...offBtn(ct('c.check'), th), k: `chk-off${r.at}` };
@@ -339,11 +419,17 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
     dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
-      row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: WHITE, jc: 'c', al: 'c', anim: 'pop', k: `mk${r.asked}` }, tx(s.ok ? '✓' : '✕', 24, s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
+      row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : '✕', 24, s.now ? WHITE : s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
-      s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
+      s.answer && !s.cite ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
+      s.cite ? colN({ p: [12, 14, 12, 14], gap: 6, r: 16, bg: th.card, bd: [2, s.cite.myth ? RED : GREEN], anim: 'up', k: `cite${r.asked}` },
+        row({ p: [4, 12, 4, 12], r: 10, bg: s.cite.myth ? RED : GREEN, fit: true, anim: 'star', k: `stamp${r.asked}` }, tx(ct(s.cite.myth ? 'c.myth' : 'c.fact').toUpperCase(), 14, WHITE, { wt: 900 })),
+        tx(ct('c.mythSays'), 13, alpha(th.text, 0.6), { wt: 800 }),
+        s.cite.ar ? arText(`«${s.cite.q}»`, false, 19, th.text, { ta: 's', lh: 38 }) : tx(`“${s.cite.q}”`, 16, th.text, { wt: 700 }),
+        tx(ct('c.source', { s: s.cite.src }), 12, alpha(th.text, 0.6))) : null,
+      ...(s.say ? viewNodes([{ t: 'cast', id: s.say.id, name: s.say.who, s: s.say.s }], taps, th, hadith, { cast }) : []),
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
     // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays under it, so the bottom is never empty while it rises)
     if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot()), { ...dock, abs: [null, 0, 0, 0] });
@@ -391,7 +477,7 @@ function coachArt(cheer: boolean): Promise<string> {
 }
 
 const state = (r: LessonRun, card: Extract<Card, { k: 'choice' }>, k: number) =>
-  r.sheet ? (k === (card.use !== undefined ? r.pick : card.right) ? 'ok' : k === r.pick ? 'bad' : '') : r.pick === k ? 'on' : '';
+  r.sheet ? (card.reflect ? (k === r.pick ? 'on' : '') : k === (card.use !== undefined ? r.pick : card.right) ? 'ok' : k === r.pick ? 'bad' : '') : r.pick === k ? 'on' : '';
 
 /** A choice / a match button in its state's colours (on blue, right green, wrong red). */
 function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: boolean, n = 0): N {
@@ -427,7 +513,7 @@ function pieceNode(s: string, ar: boolean, tap: string, th: Look, hadith: boolea
 }
 
 /** The lamps are out: wait, earn one, or light all five for Light (the page's lampsOut, from data). */
-function lampsOutNode(r: LessonRun, taps: Taps, th: Look, bigK: string, meta: Awaited<ReturnType<typeof loadMeta>> | null): N {
+function lampsOutNode(r: LessonRun, taps: Taps, th: Look, bigK: string, meta: Awaited<ReturnType<typeof loadMeta>> | null, dvA: DevotedArt | null = null): N {
   const { n } = lamps();
   const s = earnTarget();
   const ghost = (label: string, tap: string) => btn(label, tap, th.card, th.line, th.text, { bd: [2, th.line] });
@@ -443,6 +529,7 @@ function lampsOutNode(r: LessonRun, taps: Taps, th: Look, bigK: string, meta: Aw
       if (!refillLamps()) { toast(lt('learn.lampsNoLight', { n: REFILL_PRICE }), { action: { label: ct('c.shop'), on: () => { void import('../../ui/shop').then((m) => m.openShop()); } } }); return; }
       sfx.pop(4); toast(lt('learn.lampsRefilled')); r.resume();
     })),
+    dvA ? devotedPerkRow(dvA, (f) => taps.on(f), dvt('dv.pLamps'), dvt('dv.pLampsSub'), { card: th.card, text: th.text, muted: th.muted }) : null,
     gap(4),
     ghost(lt('learn.backToPath'), taps.on(() => r.quit())));
 }

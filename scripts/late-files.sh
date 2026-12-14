@@ -13,7 +13,12 @@ rm -rf "$dist"/data/words "$dist"/data/hadith/*/ "$dist"/data/tr/*.json
 # and English stay in the app (~11 MB), so every unit opens offline and on the first try (another language falls back
 # to English, marked, until its file is downloaded).
 for d in "$dist"/data/courses/*/*/; do
-  case $(basename "$d") in en|ar) ;; *) rm -rf "$d" ;; esac
+  case $(basename "$d") in en|ar) ;; voice) ;; *) rm -rf "$d" ;; esac
+done
+# Voice A: the first units' clips (Arba'in hadiths 1-3 and the chat friends) stay in the app, so the first lessons
+# speak offline on the first try; later hadiths come from the files host as they are reached (src/data/courseVoice.ts)
+for d in "$dist"/data/courses/*/voice/*/; do
+  case $(basename "$d") in 66511|4563|66512|chat) ;; *) rm -rf "$d" ;; esac
 done
 for f in "$dist"/data/hadith/*.json; do
   case $(basename "$f") in en.json|ar.json|index.json) ;; *) rm -f "$f" ;; esac

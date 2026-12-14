@@ -540,6 +540,7 @@ public class NativeUiPlugin extends Plugin {
         final String sid = call.getString("sid");
         final JSObject o = call.getData();
         final int slide = o.optInt("slide", 0);
+        final boolean depth = o.optBoolean("depth", false);
         kitQ.execute(() -> {
             // parsed and laid out here, at the width the surface had (or is given), so the main thread only swaps it in
             final NativeUi.N body = tree(o, "body"), top = tree(o, "top"), dock = tree(o, "dock");
@@ -551,11 +552,11 @@ public class NativeUiPlugin extends Plugin {
                 catch (Throwable e) { pb = pt = pk = null; } // laid out on the main thread instead, as before
             }
             final NativeUi.Pre fb = pb, ft = pt, fk = pk;
-            main.post(() -> applyUpdate(call, sid, o, slide, body, top, dock, fb, ft, fk));
+            main.post(() -> applyUpdate(call, sid, o, slide, depth, body, top, dock, fb, ft, fk));
         });
     }
 
-    private void applyUpdate(PluginCall call, String sid, JSObject o, int slide, NativeUi.N body, NativeUi.N top, NativeUi.N dock, NativeUi.Pre pb, NativeUi.Pre pt, NativeUi.Pre pk) {
+    private void applyUpdate(PluginCall call, String sid, JSObject o, int slide, boolean depth, NativeUi.N body, NativeUi.N top, NativeUi.N dock, NativeUi.Pre pb, NativeUi.Pre pt, NativeUi.Pre pk) {
         {
             Surf s = surfs.get(sid);
             WebView wv = web();
@@ -603,8 +604,15 @@ public class NativeUiPlugin extends Plugin {
                 if (s.sv != null) s.sv.scrollTo(0, 0);
                 float dist = (float) w * dpr * (rtl ? -1 : 1) * slide;
                 next.setTranslationX(dist);
-                next.animate().translationX(0).setDuration(320).setInterpolator(EASE).start();
-                old.animate().translationX(-dist).alpha(0f).setDuration(320).setInterpolator(EASE).setListener(new AnimatorListenerAdapter() {
+                // depth: the new step glides over the old one, which falls back a third of the way, shrinks and fades (a stack
+                // of full-screen steps); both on the render thread, so the motion holds 60 fps while the new step settles.
+                next.animate().translationX(0).setDuration(depth ? 380 : 320).setInterpolator(EASE).withLayer().start();
+                if (depth) { old.setPivotX(old.getWidth() / 2f); old.setPivotY(Math.min(old.getHeight(), s.h * dpr) / 2f); next.setElevation(2 * dpr); }
+                // depth: the old step is gone from sight early (fades in .18 s) so the two never read as one jumble.
+                if (depth) android.animation.ObjectAnimator.ofFloat(old, "alpha", 1f, 0f).setDuration(180).start();
+                android.view.ViewPropertyAnimator va = old.animate().translationX(depth ? -dist * 0.28f : -dist).scaleX(depth ? 0.94f : 1f).scaleY(depth ? 0.94f : 1f);
+                if (!depth) va.alpha(0f);
+                va.setDuration(depth ? 300 : 320).setInterpolator(depth ? CSS_EASE : EASE).withLayer().setListener(new AnimatorListenerAdapter() {
                     @Override public void onAnimationEnd(Animator a) { holder.removeView(old); }
                 }).start();
                 call.resolve(laid);

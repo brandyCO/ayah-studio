@@ -56,7 +56,7 @@ const ar: Partial<Record<keyof typeof en, string>> = {
   'dv.off': 'إيقاف',
   'dv.saveData': 'توفير البيانات مفعّل',
   'dv.mem': 'ذاكرة {n} غيغابايت',
-  'dv.cores': '{n} أنوية معالج',
+  'dv.cores': '{n, plural, zero {# نواة} one {نواة واحدة} two {نواتان} few {# أنوية} many {# نواة} other {# نواة}} في المعالج',
   'dv.timingsNone': 'الأوقات: لا شيء بعد (افتح المصحف أو الاستوديو أولًا).',
   'dv.timings': 'الأوقات على هذا الجهاز',
   'dv.median': 'الوسيط {t} ({n})',

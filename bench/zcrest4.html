@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#141024;font-family:Nunito,system-ui,sans-serif;color:#fff;width:780px}
+.sec{padding:20px 28px}.lab{font-size:14px;font-weight:800;margin:0 0 4px}.sub{font-size:12px;opacity:.55;margin:0 0 12px}.r{display:flex;gap:30px;align-items:flex-end}
+.bar{display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 16px;background:#1b1630;border-radius:14px;font-weight:900;font-size:16px;margin-top:14px}
+.nm{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:900;margin-top:12px}.light{background:#f6f3ff;color:#2a2340;border-radius:14px;padding:12px;display:flex;gap:24px;align-items:center;margin-top:12px}</style></head><body>
+<div class="sec"><p class="lab">A · Khatam crest</p><p class="sub">Our eight-pointed star in violet, the Light star in gold, thick darker edge underneath</p><div class="r" id="A"></div><div class="bar"><span>🔥 14</span><span>✦ 820</span><span>🏮 5</span><span id="Atb"></span></div><div class="nm" id="Anm"><span>Maryam</span></div><div class="light" id="Alt"></div></div>
+<div class="sec"><p class="lab">B · Gold khatam</p><p class="sub">The same star in gold with a violet heart, like a gold path coin</p><div class="r" id="B"></div><div class="bar"><span>🔥 14</span><span>✦ 820</span><span>🏮 5</span><span id="Btb"></span></div><div class="nm" id="Bnm"><span>Maryam</span></div><div class="light" id="Blt"></div></div>
+<script>
+// Flat, Duolingo-style: flat fills, a thick darker copy under each shape (the chunky 3D edge of our path coins), one or two
+// white highlight shapes, no outlines, no gradients.
+const khatam=(r,rx,fill,dy=0)=>`<g transform="translate(0 ${dy})"><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" fill="${fill}"/><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" fill="${fill}" transform="rotate(45 50 50)"/></g>`;
+const star=(L,S,fill,dy=0)=>{let p=[];for(let i=0;i<8;i++){const a=-Math.PI/2+i*Math.PI/4,r=i%2?S:L;p.push(`${(50+Math.cos(a)*r).toFixed(2)},${(50+Math.sin(a)*r+dy).toFixed(2)}`)}return `<polygon points="${p.join(' ')}" fill="${fill}" stroke="${fill}" stroke-width="3" stroke-linejoin="round"/>`};
+function A(id){return `<svg viewBox="0 0 100 108" width="100%" height="100%"><defs><clipPath id="${id}">${khatam(34,4.5,'#000')}</clipPath></defs>
+ ${khatam(34,4.5,'#3f22a6',7)}${khatam(34,4.5,'#7c4dff')}
+ <g clip-path="url(#${id})"><ellipse cx="30" cy="22" rx="30" ry="16" fill="#fff" opacity=".16"/></g>
+ ${star(27,10,'#d99a12',4)}${star(27,10,'#ffc83d')}
+ <polygon points="50,25 53,44 44,47" fill="#fff" opacity=".55"/>
+ </svg>`}
+function B(id){return `<svg viewBox="0 0 100 108" width="100%" height="100%"><defs><clipPath id="${id}">${khatam(34,4.5,'#000')}</clipPath></defs>
+ ${khatam(34,4.5,'#c07c00',7)}${khatam(34,4.5,'#ffc83d')}
+ <g clip-path="url(#${id})"><ellipse cx="30" cy="22" rx="30" ry="16" fill="#fff" opacity=".3"/></g>
+ <circle cx="50" cy="52.5" r="25" fill="#e0a31c"/><circle cx="50" cy="50" r="25" fill="#7c4dff"/><circle cx="50" cy="50" r="25" fill="none"/>
+ ${star(18,7,'#3f22a6',2.5)}${star(18,7,'#ffffff')}
+ <path d="M33 40 A19 19 0 0 1 46 31" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".35"/>
+ </svg>`}
+let n=0;const put=(el,f,s)=>el.insertAdjacentHTML('beforeend',`<div style="width:${s}px;height:${s*1.08}px">${f('k'+(n++))}</div>`);
+for(const [f,k] of [[A,'A'],[B,'B']]){for(const s of [160,96,48,24,14])put(document.getElementById(k),f,s);put(document.getElementById(k+'tb'),f,30);put(document.getElementById(k+'nm'),f,18);const lt=document.getElementById(k+'lt');put(lt,f,64);put(lt,f,24);}
+</script></body></html>

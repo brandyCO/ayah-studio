@@ -2,6 +2,7 @@
 // level; the top 3 move up a tier, the bottom 3 down), the global board (this week / all time), and
 // boards of your own with an invite link (#/rb/{code}). Scores come from the server only
 // (src/together/ranks.ts). Signed out: what Ranks is and a Google sign-in.
+import { crestBadge } from './devotedCrest';
 import { busyNow } from '../quiet';
 import { flagImg } from './flag';
 import { account, onAccount } from '../cloud/auth';
@@ -214,7 +215,7 @@ function list(rows: Row[], zones = false, metric: Metric = 'all', meNote = '', w
         onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } } } : {}) },
       h('span', { class: `rk-place p${i + 1}` }, String(i + 1)),
       avatar(r.private || r.blocked ? null : r.avatar ?? 0, r.tier ?? 0, 34, r.frame ?? 0, r.blocked ? null : r.figure),
-      h('span', { class: `rk-name${r.private || r.blocked ? ' muted' : ''}` }, r.private || r.blocked ? '' : flagImg(r.flag, 12), r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), r.me ? h('span', { class: 'rk-you' }, rt('rk.you')) : '', lampPill(r.lamp), lvPill(r.xp), moved(r.move), r.tier !== undefined && !zones ? h('span', { class: 'rk-mini muted small' }, ` · ${tierName(r.tier)}`) : '',
+      h('span', { class: `rk-name${r.private || r.blocked ? ' muted' : ''}` }, r.private || r.blocked ? '' : flagImg(r.flag, 12), r.blocked ? rt('rk.blocked') : r.name ?? rt('rk.private'), r.me ? h('span', { class: 'rk-you' }, rt('rk.you')) : '', r.private || r.blocked ? '' : crestBadge(r.dv, 15, r.dvm ?? 0), lampPill(r.lamp), lvPill(r.xp), moved(r.move), r.tier !== undefined && !zones ? h('span', { class: 'rk-mini muted small' }, ` · ${tierName(r.tier)}`) : '',
         r.me && meNote ? h('small', { class: 'rk-note' }, meNote) : ''),
       up || down ? h('span', { class: `rk-dir ${up ? 'up' : 'down'}`, title: rt(up ? 'rk.zoneUp' : 'rk.zoneDown') }, up ? '▲' : '▼') : '',
       h('span', { class: 'rk-score' }, metric === 'all' ? ptsIcon() : '', num(r.score), metric === 'listen' ? h('span', { class: 'rk-unit muted small' }, ` ${rt('rk.min')}`) : '')));

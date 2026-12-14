@@ -3163,6 +3163,16 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       screen (`takeDueChests()`) and opens them one after another after its live moment, from the chest's place, with
       the chest moment (chestScene.ts on the phone); one left behind stays ready to tap
 
+- [x] Arba'in rebuilt (owner 2026-12-13, spec Claude Doc "Lesson formats: spec sheets"): 27 units in an-Nawawi's order (two
+      short neighbours or one long hadith, `scripts/courses/arbain-split.mjs`), each the unit arc (`arcCards()` in courseRun.ts:
+      meet A, meet B, build, link, apply, mix, hold × 4 rounds; ≤ 2 order cards; memory cards `memoryCard()`: fade, first
+      letters, spell, pieces, a line shown as "Line k of n" with its neighbours faint); Boss = understanding + the learner's
+      missed lines (`courseWeakLines`), ends on the whole hadith; Legendary = every line in order, no hints, a mistake per 7
+      lines, resumable; a flawless lesson from round 2 skips its remaining rounds. **Model v1** (`src/data/courseModel.ts`):
+      Elo skill per course × card difficulty (pooled, else a prior by format and round) picks the cards nearest 80 %;
+      half-lives per item / line; answers pooled anonymously (`course_answer_add`, nightly `course_card_tune`, read with
+      `course_card_difficulties`; migration `20261214200000_course_answer_stats.sql`, pgTAP `course_answer_stats.test.sql`)
+
 ## Repository layout (target)
 
 ```

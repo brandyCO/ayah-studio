@@ -22,7 +22,7 @@ export const lookBand = (level: number) => level >= 50 ? 6 : level >= 40 ? 5 : l
 export const myXp = (): number => { try { return Math.max(0, Number(localStorage.getItem('rankXp')) || 0); } catch { return 0; } };
 export const setMyXp = (xp: number) => { try { localStorage.setItem('rankXp', String(Math.max(0, xp | 0))); } catch { /* ignore */ } };
 
-/** "Lv 12" / "م 12" (short) or "Level 12" / "المستوى 12". */
+/** "Lv 12" / "مستوى 12" (short) or "Level 12" / "المستوى 12". */
 export const levelLabel = (l: number, short = false) =>
-  lang() === 'ar' ? (short ? `م ${l}` : `المستوى ${l}`)
+  lang() === 'ar' ? (short ? `مستوى ${l}` : `المستوى ${l}`)
     : (tr('extra', short ? 'xp.lv' : 'xp.level') ?? (short ? 'Lv {n}' : 'Level {n}')).replace('{n}', String(l));

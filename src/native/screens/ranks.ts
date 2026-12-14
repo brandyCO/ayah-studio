@@ -17,7 +17,7 @@ import {
 import { account, onAccount } from '../../cloud/auth';
 import { unreadCount } from '../../data/notifs';
 import { pageSeconds } from '../../data/journey';
-import { levelOf } from '../../data/xp';
+import { levelOf, levelLabel } from '../../data/xp';
 import { rt, type RankKey } from '../../i18n/ranks';
 import { ft } from '../../i18n/friends';
 import { nwt } from '../../i18n/news';
@@ -250,19 +250,21 @@ export function mount(root: HTMLElement): () => void {
     medal ? colN({ w: i === 0 ? 32 : 28, h: i === 0 ? 32 : 28, r: 16, al: 'c', jc: 'c', g: { a: 160, s: [[0, mix(mc, '#ffffffff', 0.55)], [0.6, mc], [1, mix(mc, '#ff000000', 0.7)]] } },
       tx(String(i + 1), i === 0 ? 16 : 15, '#ffffffff', { wt: 700 }))
       : tx(String(i + 1), 15, top10 ? L.accent : L.muted, { wt: 700, w: 26, ta: 'c' }),
-    avImg(await avK(r, 34), 34),
+    // A Devoted member's avatar sits in a gold ring on violet (owner 2026-12-14, member touches like Duolingo Super).
+    r.dv && !r.private && !r.blocked ? colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bd: [2, '#ffffc83d'], bg: '#337c4dff' }, avImg(await avK(r, 34), 34)) : avImg(await avK(r, 34), 34),
     // The whole name on the first line (… only when it truly does not fit); "You", the move and the league under it; the
     // level and the lamp in a column of their own, so they line up row under row (Marwan 2026-12-07).
     colN({ grow: 1, gap: 2 },
       row({ gap: 5, al: 'c' }, fl ? img(fl, 16, 12) : null,
-        tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 700, ln: 2, lh: 20, grow: 1 })),
+        tx(name, i === 0 && medal ? 17 : 16, r.private || r.blocked ? L.muted : L.text, { wt: 700, ln: 2, lh: 20, grow: 1 }),
+        r.dv && !r.private && !r.blocked ? await import('./devotedTag').then((m) => m.memberBadge(L, true, r.dvm ?? 0)) : null),
       r.me || r.move || (o.tier && r.tier !== undefined) ? row({ gap: 6, al: 'c' },
         r.me ? colN({ p: [1, 7, 1, 7], r: 8, bg: L.accent, fit: true }, tx(rt('rk.you'), 11, '#ffffffff', { wt: 900 })) : null,
         r.move ? tx(`${r.move > 0 ? '▲' : '▼'}${Math.abs(r.move)}`, 12, r.move > 0 ? '#ff2f9e44' : '#ffe5484d', { wt: 900 }) : null,
         o.tier && r.tier !== undefined ? tx(tierName(r.tier), tok('fs-2xs', 'n') || 12, L.muted, { wt: 600, ln: 2, grow: 1 }) : null) : null,
       note ? tx(note, tok('fs-2xs', 'n') || 12, L.accent, { wt: 600, ln: 2 }) : null),
     colN({ w: 50, al: 'c', gap: 4 },
-      lv ? colN({ p: [1, 6, 1, 6], r: 8, bg: VIOLET, fit: true }, tx(`Lv ${lv}`, 11, '#ffffffff', { wt: 900 })) : null,
+      lv ? colN({ p: [1, 6, 1, 6], r: 8, bg: VIOLET, fit: true }, tx(levelLabel(lv, true), 11, '#ffffffff', { wt: 900 })) : null,
       r.lamp ? img(await import('../../ui/lampPill').then((m) => drawn(`rk:lamp${r.lamp}`, () => m.lampPill(r.lamp) as unknown as HTMLElement, 16, 16)), 16, 16) : null),
     up || down ? tx(up ? '▲' : '▼', 13, up ? L.accent : '#ffc0563a', { wt: 900 }) : null,
     row({ gap: 3, fit: true, al: 'c' }, (o.m ?? 'all') === 'all' ? img(xK, 16) : null, tx(short(r.score), i === 0 && medal ? 18 : 16, medal ? mix(medal, L.dark ? '#ffffffff' : L.text, L.dark ? 0.75 : 0.7) : up ? L.accent : L.text, { wt: 700 }),

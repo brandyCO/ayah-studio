@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#0e1210;font-family:Nunito,system-ui,sans-serif;color:#fff;width:780px}
+.sec{padding:16px 24px 20px;border-bottom:1px solid #222a26}.lab{font-size:15px;font-weight:900;margin:0 0 2px}.sub{font-size:12px;opacity:.6;margin:0 0 12px}.r{display:flex;gap:26px;align-items:flex-end}
+.bar{position:relative;display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 16px;background:#0e1210;border-bottom:2px solid #222a26;font-weight:900;font-size:17px;margin-top:12px}
+.it{display:flex;align-items:center;gap:6px}.tip{position:absolute;right:6px;top:52px;background:#fff;color:#1b1630;font-size:12px;font-weight:900;padding:5px 10px;border-radius:10px;box-shadow:0 3px 0 #0004}
+.nm{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:900;margin-top:22px}.light{background:#f6f3ff;border-radius:14px;padding:12px;display:flex;gap:24px;align-items:center;margin-top:12px;color:#222}</style></head><body>
+<script>
+const LS='<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3.4Q15.4 9.4 21.4 12.6Q15.4 15.8 12 21.8Q8.6 15.8 2.6 12.6Q8.6 9.4 12 3.4Z" fill="#e08a00" stroke="#e08a00" stroke-width="3" stroke-linejoin="round"/><path d="M12 2Q15.4 8 21.4 11.2Q15.4 14.4 12 20.4Q8.6 14.4 2.6 11.2Q8.6 8 12 2Z" fill="#ffc21a" stroke="#ffc21a" stroke-width="3" stroke-linejoin="round"/></svg>';
+const khatam=(r,rx,fill,dy=0)=>`<g transform="translate(0 ${dy})"><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" fill="${fill}"/><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" fill="${fill}" transform="rotate(45 50 50)"/></g>`;
+// Brighter face (#9466ff) and an edge one clear step darker (#6a42e0), not near-black, so the 3D edge shows on the dark bar.
+const FACE='#9466ff', EDGE='#6a42e0', GOLD='#ffc83d', GE='#d4920c';
+const body=(small,inner)=>`<svg viewBox="0 0 100 110" width="100%" height="100%">${khatam(33,8,EDGE,small?8:10)}${khatam(33,8,FACE)}
+ ${small?'':`<path d="M24 40 Q26 27 38 22" stroke="#fff" stroke-width="5.5" stroke-linecap="round" fill="none" opacity=".4"/>`}${inner(small)}</svg>`;
+const dup=(d,dy)=>`<g transform="translate(0 ${dy})">${d.replace(/FILL/g,GE)}</g>${d.replace(/FILL/g,GOLD)}`;
+const CR=(s,dx)=>`<path transform="translate(${dx} 0)" d="M60 26 A25 25 0 1 0 60 74 A20 20 0 1 1 60 26 Z" fill="FILL" stroke="FILL" stroke-width="${s?5:3}" stroke-linejoin="round"/>`;
+const shine=(s,dx)=>s?'':`<path transform="translate(${dx} 0)" d="M38 36 Q34 44 35 52" stroke="#fff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity=".7"/>`;
+const D=(s)=>s?3.5:4.5;
+// a) crescent cradling a steady flame (constant devotion, our lanterns)
+const lamp=(s)=>dup(CR(s,-8)+`<path d="M66 30 C64 37 74 42 74 54 C74 62 69 67 63 67 C57 67 52 62 52 55 C52 49 55 46 58 42 C59 46 61 47 62 47 C61 41 62 35 66 30 Z" fill="FILL" stroke="FILL" stroke-width="${s?4:2}" stroke-linejoin="round"/>`,D(s))
+ +`<path d="M64 47 C66 52 68 54 68 58 C68 61 66 63 63.5 63 C61 63 59 61 59 58 C59 55 61 53 62 50 C63 52 64 51 64 47 Z" fill="#fff6d6"/>`+shine(s,-8);
+// b) crescent made of tasbih beads (dhikr): beads grow toward the middle like a hilal, a small tassel at the end
+const beadsP=(s)=>{let o='';const n=s?9:13;for(let i=0;i<n;i++){const t=i/(n-1),a=(55+t*250)*Math.PI/180,mid=1-Math.abs(t-.5)*2;const r=(s?3.6:2.6)+mid*(s?2.6:3.6);o+=`<circle cx="${(50+24*Math.cos(a)).toFixed(1)}" cy="${(50-24*Math.sin(a)).toFixed(1)}" r="${r.toFixed(1)}" fill="FILL"/>`}
+ return o+`<path d="M64 69 L69 77" stroke="FILL" stroke-width="${s?6:4.5}" stroke-linecap="round"/><circle cx="70" cy="79" r="${s?5:4}" fill="FILL"/>`};
+const beads=(s)=>dup(beadsP(s),D(s))+(s?'':`<circle cx="31" cy="44" r="2" fill="#fff" opacity=".8"/><circle cx="29" cy="54" r="2" fill="#fff" opacity=".6"/>`);
+// c) crescent holding a small heart (devotion of the heart)
+const heartIn=(s)=>dup(CR(s,-8)+`<path d="M63 63 C55 57 53 53 54.5 49.5 C56 46 60.5 46 63 49.5 C65.5 46 70 46 71.5 49.5 C73 53 71 57 63 63 Z" fill="FILL" stroke="FILL" stroke-width="${s?5:3}" stroke-linejoin="round"/>`,D(s))+shine(s,-8);
+const OPTS=[['a · Crescent + steady flame','Constant devotion: a light that never goes out, like our lanterns',lamp],['b · Crescent of tasbih beads','Dhikr: the hilal drawn by the beads you count',beads],['c · Crescent holding a heart','Devotion of the heart (Devoted / المُخلِص)',heartIn]];
+let html='';
+OPTS.forEach(([t,sub,f],i)=>{
+ const c=(s)=>`<div style="width:${s}px;height:${s*1.1}px">${body(s<=16,f)}</div>`;
+ html+=`<div class="sec"><p class="lab">${t}</p><p class="sub">${sub}</p><div class="r">${[140,96,48,24,16,14].map(c).join('')}</div>
+ <div class="bar"><span class="it">🔥 14</span><span class="it">${LS} 820</span><span class="it">🏮 5</span><span class="it">${c(30)}</span>${i===-1?'<span class="tip">Devoted member</span>':''}</div>
+ <div class="nm"><span>Maryam</span>${c(18)}</div><div class="light">${c(64)}${c(24)}${c(16)}<span style="font-weight:900">Maryam</span>${c(18)}</div></div>`});
+document.body.innerHTML=html;
+</script></body></html>

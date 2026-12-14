@@ -35,6 +35,15 @@ export const FEELS: Record<string, Feel> = {
   cheerful: { k: 1.1, damp: 0.8, bend: 1.15, arms: 1.15, head: 1.2 },
   thoughtful: { k: 0.9, damp: 1.1, bend: 0.9, arms: 0.9, head: 1 },
   playful: { k: 1.2, damp: 0.7, bend: 1.3, arms: 1.25, head: 1.3 },
+  // Devoted (2026-12-13).
+  gentle: { k: 0.75, damp: 1.3, bend: 0.7, arms: 0.8, head: 0.8 },
+  brave: { k: 1.05, damp: 0.95, bend: 1, arms: 1.1, head: 1 },
+  wise: { k: 0.75, damp: 1.25, bend: 0.75, arms: 0.85, head: 0.9 },
+  joyful: { k: 1.25, damp: 0.7, bend: 1.3, arms: 1.25, head: 1.25 },
+  curious: { k: 1, damp: 0.95, bend: 1.05, arms: 1, head: 1.25 },
+  determined: { k: 1.15, damp: 0.95, bend: 1, arms: 1.15, head: 0.95 },
+  generous: { k: 0.95, damp: 1, bend: 1, arms: 1.05, head: 1 },
+  grateful: { k: 0.8, damp: 1.2, bend: 0.8, arms: 0.85, head: 0.85 },
 };
 
 class Spring {

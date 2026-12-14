@@ -148,7 +148,9 @@ export async function initI18n() {
   const want = stored() ?? deviceLang();
   if (want === 'ar') {
     try {
-      const [d, m] = await Promise.all([import('./ar'), import('./arMessages')]);
+      // more.ts too: Arabic strings use ICU plurals (يوم / يومان / أيام / يومًا), as Arabic needs all six forms.
+      const [d, m, p] = await Promise.all([import('./ar'), import('./arMessages'), import('./more')]);
+      more = p;
       dict = d.default;
       arMsg = m.arMessage;
       generic = m.AR_GENERIC;
@@ -168,6 +170,12 @@ export async function initI18n() {
       /* offline before the strings were cached: English */
     }
   }
+  // n.toLocaleString() with no locale follows the phone (ar-SA → 012): the app writes Western digits everywhere, so it
+  // takes the interface's own locale instead (1,250 / 1.250 by the language, never Arabic-Indic digits next to 2:255).
+  const own = Number.prototype.toLocaleString;
+  Number.prototype.toLocaleString = function (this: number, l?: string | string[], o?: Intl.NumberFormatOptions) {
+    return own.call(this, l ?? locale() ?? 'en', o);
+  };
   document.documentElement.lang = current;
   document.documentElement.dir = dir();
   document.documentElement.dataset.script = SCRIPT[current] ?? 'latin';

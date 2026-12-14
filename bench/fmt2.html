@@ -1,7 +1,7 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>formats 2</title>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lesson formats demo</title>
 <style>
-@font-face { font-family: Nun; src: url(/fonts/Nunito-latin.woff2) format('woff2'); font-weight: 200 1000; }
-@font-face { font-family: Amiri; src: url(/fonts/AmiriQuran.woff2) format('woff2'); unicode-range: U+0600-06FF, U+FB50-FDFF, U+FE70-FEFF; }
+@font-face { font-family: Nun; src: url(./fonts/Nunito-latin.woff2) format('woff2'); font-weight: 200 1000; }
+@font-face { font-family: Amiri; src: url(./fonts/AmiriQuran.woff2) format('woff2'); unicode-range: U+0600-06FF, U+FB50-FDFF, U+FE70-FEFF; }
 :root { --bg: #131f24; --card: #1d2b33; --line: #37464f; --ink: #f1f7fb; --mute: #8fa3ad; --me: #1cb0f6; --p: #58cc02; --pDark: #46a302; --gold: #ffc800; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: Nun, Amiri, system-ui, sans-serif; overflow: hidden; }
@@ -60,7 +60,7 @@ html, body { height: 100%; background: var(--bg); color: var(--ink); font-family
 .title { position: absolute; inset: 0; display: grid; place-items: center; background: var(--bg); z-index: 5; text-align: center; font-size: 26px; font-weight: 900; padding: 30px; transition: opacity .4s; }
 .title small { display: block; font-size: 16px; color: var(--mute); margin-top: 10px; font-weight: 700; }
 
-@font-face { font-family: Hafs; src: url(/fonts/UthmanicHafs.woff2) format('woff2'); }
+@font-face { font-family: Hafs; src: url(./fonts/UthmanicHafs.woff2) format('woff2'); }
 .stage { position: relative; margin: 6px 16px 0; height: 330px; border-radius: 24px; overflow: hidden; background: #22343e; border-bottom: 5px solid #0e171c; }
 .stage svg.room { position: absolute; inset: 0; width: 100%; height: 100%; }
 .act { position: absolute; bottom: 26px; width: 120px; height: 150px; }
@@ -136,7 +136,7 @@ html, body { height: 100%; background: var(--bg); color: var(--ink); font-family
 .mark.y { background: var(--p); } .mark.n { background: #ff4b4b; }
 .score { text-align: center; font-weight: 900; color: var(--mute); margin-top: 4px; }
 
-@font-face { font-family: p604; src: url(/fonts/qcf-v2/p604.woff2) format('woff2'); }
+@font-face { font-family: p604; src: url(./fonts/qcf-v2/p604.woff2) format('woff2'); }
 .tap.hold { animation: tapHold 1.4s ease-out; }
 @keyframes tapHold { 0% { opacity: .9; transform: translate(-50%,-50%) scale(.4) } 60% { opacity: .6; transform: translate(-50%,-50%) scale(1.6) } 100% { opacity: 0; transform: translate(-50%,-50%) scale(1.8) } }
 .cf { position: absolute; top: 0; width: 9px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 9; }
@@ -318,5 +318,20 @@ html, body { height: 100%; background: var(--bg); color: var(--ink); font-family
 .reward { position: absolute; left: 30px; right: 30px; top: 210px; z-index: 8; background: #2a2410; border: 4px solid var(--gold); border-radius: 26px; padding: 20px; text-align: center; box-shadow: 0 0 40px rgba(255,200,0,.5); }
 .reward .badge { width: 80px; height: 80px; margin: 0 auto 8px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff6c8, #ffc800 60%, #c98a00); display: grid; place-items: center; font-size: 44px; color: #7a4b00; }
 .reward b { display: block; font-size: 24px; } .reward small { color: var(--mute); font-weight: 800; }
+.hint{position:fixed;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:4px solid #1CB0F6;z-index:99;pointer-events:none;animation:hp 1.1s ease-out infinite}
+@keyframes hp{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.5);opacity:0}}
+.demoend{position:fixed;left:12px;right:12px;bottom:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;z-index:98}
+.demoend a,.demomenu a{display:block;padding:12px 16px;border-radius:14px;background:#fff;color:#3c3c3c;font:800 15px Nunito,sans-serif;text-decoration:none;border:2px solid #e5e5e5;border-bottom-width:4px}
+.demoend a.nx{background:#58CC02;color:#fff;border-color:#46a302}
+.demomenu{padding:20px 16px;overflow:auto;height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:8px}
+.demomenu h1{font:900 24px Nunito,sans-serif;margin:0}.demomenu p{font:600 14px Nunito,sans-serif;color:#777;margin:0 0 6px}
+.chg{position:absolute;left:44%;bottom:60px;width:60px}
+.heat{position:absolute;inset:0;background:radial-gradient(circle at 25% 70%,rgba(255,90,40,.5),transparent 55%);pointer-events:none}
+.opt2.bad{border-color:#FF4B4B!important;color:#EA2B2B}
+.gapline{font:800 24px Nunito,sans-serif;margin-top:10px}.gap{display:inline-block;min-width:70px;border-bottom:3px solid #1CB0F6;color:#1CB0F6}
+.typing{display:inline-flex;gap:6px;padding:16px 18px}.typing i{width:10px;height:10px;border-radius:50%;background:#8A9BA8;animation:tdot 1s infinite ease-in-out}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}@keyframes tdot{50%{transform:translateY(-4px);opacity:.5}}
+.lead{font-size:14px;font-weight:700;color:#8A9BA8;margin:0 6px 4px}
+.pslots2{display:flex;flex-direction:column;gap:6px;margin-top:8px}.pslots2 .b{font-size:15px}.pslots2:empty::before{content:'';display:block;height:40px;border:2px dashed #3a4a56;border-radius:14px}
+.fl{color:#1CB0F6}
 </style>
 <body><script type="module" src="./fmt2.ts"></script></body>

@@ -37,8 +37,13 @@ export function overlay(sid: string, build: (tp: Taps, L: Look, close: (then?: (
   const onPop = () => { if (history.state?.kitPage !== n) shut(); };
   addEventListener('popstate', onPop);
   addEventListener('hashchange', shut);
+  let closing = false;
   const close = (then?: unknown) => {
     const go = typeof then === 'function' ? then as () => void : null;
+    // Once: taps that come in while it closes (QA run 195: three quick pulls at the rival page's top) each stepped back
+    // again, past the screen it was opened from to Read, then to "press back again to exit".
+    if (closing) return;
+    closing = true;
     const mine = history.state?.kitPage === n;
     shut();
     if (!mine) { go?.(); return; }
@@ -49,8 +54,12 @@ export function overlay(sid: string, build: (tp: Taps, L: Look, close: (then?: (
       if (leaving === n) leaving = 0;
       if (location.hash !== at || history.state?.kitPage !== n) { go?.(); return; }
       if (go) {
+        // The step back can take over 0.6 s on a slow phone (QA run 186, 6x CPU): a screen opened before it lands is undone
+        // by it (a duel quest's Learn landed on Read again). Wait while the page's entry is still the current one (≤ 3.6 s).
+        let tries = 0, late = 0;
         const land = () => { removeEventListener('popstate', land); clearTimeout(late); go(); };
-        const late = window.setTimeout(land, 600);
+        const wait = () => { if (history.state?.kitPage !== n || ++tries > 10) land(); else late = window.setTimeout(wait, 300); };
+        late = window.setTimeout(wait, 600);
         addEventListener('popstate', land);
       }
       stepBack();

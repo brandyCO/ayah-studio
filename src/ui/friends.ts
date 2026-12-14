@@ -3,6 +3,7 @@
 // friends at once. Two friends keep a friend streak (the days in a row both earned points, counted by the server). While
 // both have earned points today their characters stand on fire together, and on 7 / 30 / 100 / 365 days they power up
 // together full screen (powerUp.ts). Simple on purpose: no explaining needed beyond one line.
+import { crestBadge } from './devotedCrest';
 import { hasPlugin, kitOn } from '../native';
 import { mover } from '../native/moveHook';
 import { coverWhileOpen } from './coverPage';
@@ -362,7 +363,7 @@ function buildProfile(row: Row, onChange: () => void = () => {}, mineMore?: () =
     info.replaceChildren(
       box('fr-main',
         h('div', { class: 'fr-who' }, h('h3', {}, guest ? name : mineP ? `${name} · ${ft('fr.you2')}` : name, p.private ? '' : flagImg(p.flag, 20)),
-          h('div', { class: 'fr-tags' }, p.tier !== undefined ? tierBadge(p.tier) : '', p.private ? '' : lampPill(p.lamp, true))),
+          h('div', { class: 'fr-tags' }, p.tier !== undefined ? tierBadge(p.tier) : '', p.private ? '' : lampPill(p.lamp, true), p.private ? '' : crestBadge(p.dv, 20, p.dvm ?? 0))),
         counts,
         p.xp != null ? levelLine(p.xp) : '',
         actions),

@@ -469,7 +469,25 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
             L.face.addSublayer(tl)
         } else if n.t == "i" {
             rl.addSublayer(L.face)
-            if let key = n.img, let im = NativeUiPlugin.arts[key] { L.face.contents = im; L.face.contentsGravity = .resize }
+            if let key = n.img, let im = NativeUiPlugin.arts[key] {
+                L.face.contents = im; L.face.contentsGravity = .resize
+                if n.anim == "sheen" && !UIAccessibility.isReduceMotionEnabled {
+                    // The Devoted crest: a soft light passes over it every 7 s (.9 s each), masked by the picture's own shape
+                    // (Android's NativeUi draws the same band with SRC_ATOP).
+                    let m = CALayer(); m.frame = CGRect(origin: .zero, size: local.size); m.contents = im; m.contentsGravity = .resize
+                    let g = CAGradientLayer(); g.frame = CGRect(origin: .zero, size: local.size); g.mask = m
+                    g.startPoint = CGPoint(x: 0, y: 0); g.endPoint = CGPoint(x: 1, y: 1)
+                    g.colors = [UIColor(white: 1, alpha: 0).cgColor, UIColor(red: 1, green: 0.965, blue: 0.85, alpha: 0.85).cgColor, UIColor(white: 1, alpha: 0).cgColor]
+                    let off: [NSNumber] = [-0.4, -0.25, -0.1], on: [NSNumber] = [1.1, 1.25, 1.4]
+                    g.locations = off
+                    let an = CAKeyframeAnimation(keyPath: "locations")
+                    an.values = [off, on, on]; an.keyTimes = [0, NSNumber(value: 0.9 / 7), 1]; an.duration = 7; an.repeatCount = .infinity
+                    an.timingFunctions = [CAMediaTimingFunction(name: .easeInEaseOut), CAMediaTimingFunction(name: .linear)]
+                    an.beginTime = CACurrentMediaTime() + 1.0
+                    g.add(an, forKey: "sheen")
+                    L.face.addSublayer(g)
+                }
+            }
         } else { rl.addSublayer(L.face) }
         if let a = n.anim {
             if a == "bob" {
@@ -543,6 +561,23 @@ final class UiKitView: UIView, UIGestureRecognizerDelegate {
                     let an = CAKeyframeAnimation(keyPath: "transform")
                     let ts = (0...24).map { Double($0) / 24 }
                     an.values = ts.map { NSValue(caTransform3D: at($0)) }; an.keyTimes = ts.map { NSNumber(value: $0) }; an.duration = 0.75
+                    rl.add(an, forKey: "anim")
+                }
+            } else if a == "fling", let k = n.k {
+                // A lid thrown off when this key first shows: up and over to the side, turning, .55 s; then it stays there.
+                let w = fr.width, h = fr.height
+                func at(_ p: Double) -> CATransform3D {
+                    let q = 1 - p, e = 1 - q * q * q
+                    let tf = CATransform3DMakeTranslation(w * 0.10 * CGFloat(e), -h * 0.34 * CGFloat(e) - h * 0.06 * CGFloat(sin(Double.pi * p)), 0)
+                    return CATransform3DRotate(tf, CGFloat(16 * e * Double.pi / 180), 0, 0, 1)
+                }
+                rl.transform = at(1)
+                if !NativeUiPlugin.pops.contains(k) {
+                    if NativeUiPlugin.pops.count > 64 { NativeUiPlugin.pops.removeAll() }
+                    NativeUiPlugin.pops.insert(k)
+                    let an = CAKeyframeAnimation(keyPath: "transform")
+                    let ts = (0...20).map { Double($0) / 20 }
+                    an.values = ts.map { NSValue(caTransform3D: at($0)) }; an.keyTimes = ts.map { NSNumber(value: $0) }; an.duration = 0.55
                     rl.add(an, forKey: "anim")
                 }
             } else if a == "star" {
@@ -1150,6 +1185,7 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
         guard let sid = call.getString("sid") else { call.reject("no sid"); return }
         let o = call.options as? [String: Any] ?? [:]
         let slide = (o["slide"] as? NSNumber)?.intValue ?? 0
+        let depth = (o["depth"] as? Bool) ?? false
         DispatchQueue.main.async {
             guard let s = self.surfs[sid] else { call.reject("not shown"); return }
             if let ww = o["w"] { s.w = num(ww) }
@@ -1171,9 +1207,14 @@ public class NativeUiPlugin: CAPPlugin, CAPBridgedPlugin, UIScrollViewDelegate {
                 if let sv = s.sv { sv.contentSize = CGSize(width: s.w, height: s.topH + bodyH + s.dockB); sv.contentOffset = .zero }
                 let dist = s.w * (self.rtl ? -1 : 1) * CGFloat(slide)
                 next.transform = CGAffineTransform(translationX: dist, y: 0)
-                UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0, options: [.allowUserInteraction], animations: {
-                    next.transform = .identity; old.transform = CGAffineTransform(translationX: -dist, y: 0); old.alpha = 0
+                // depth: the old step falls back a third of the way, smaller and fading, under the new one (a stack of steps).
+                UIView.animate(withDuration: depth ? 0.38 : 0.32, delay: 0, usingSpringWithDamping: 0.86, initialSpringVelocity: 0, options: [.allowUserInteraction], animations: {
+                    next.transform = .identity
+                    old.transform = depth ? CGAffineTransform(translationX: -dist * 0.28, y: 0).scaledBy(x: 0.94, y: 0.94) : CGAffineTransform(translationX: -dist, y: 0)
+                    if !depth { old.alpha = 0 }
                 }, completion: { _ in old.removeFromSuperview() })
+                // depth: the old step is gone from sight early (.18 s) so the two never read as one jumble.
+                if depth { UIView.animate(withDuration: 0.18, delay: 0, options: [.curveEaseOut, .allowUserInteraction], animations: { old.alpha = 0 }) }
                 call.resolve(out)
                 return
             }

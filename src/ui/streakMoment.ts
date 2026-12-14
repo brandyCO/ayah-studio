@@ -60,7 +60,7 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
     return import('../native/moments/streakScene').then(({ playStreakMoment }) => playStreakMoment({
       days, milestone: isMilestone(days), face,
       week: week.map((w) => ({ label: w.label, state: w.state, today: w.day === today })),
-      words: { count: t(days === 1 ? 'me.day' : 'me.days'),
+      words: { count: t(days === 1 ? 'me.day' : 'me.days', { n: days }),
         sub: isMilestone(days) ? mt(`sm.m${days}` as MomentKey) : t(days === 1 ? 'sm.sub1' : 'sm.sub'), ok: t('sm.continue') },
       B,
     })).catch(() => false).then(() => { frames?.(); });
@@ -70,7 +70,7 @@ export function streakMoment(days: number, week: WeekDay[], today: string, face 
   const newNum = h('b', { class: 'sx-n new' }, String(days));
   const roll = h('span', { class: 'sx-roll' }, oldNum, newNum);
   const cv = h('canvas', { class: 'sx-cv', 'aria-hidden': 'true' });
-  const label = h('span', { class: 'sx-label' }, t(days === 1 ? 'me.day' : 'me.days'));
+  const label = h('span', { class: 'sx-label' }, t(days === 1 ? 'me.day' : 'me.days', { n: days }));
   // This week: lit days joined by a bar, today's circle fills last.
   const pips = week.map((w) => {
     const isToday = w.day === today;

@@ -9,7 +9,7 @@ import { dayKey } from '../../data/readLog';
 import { isFireDay } from '../../data/fireDays';
 import { MAX_LEVEL, levelLabel, levelProgress, levelStart, lookBand, myXp } from '../../data/xp';
 import { ICON_TIERS } from '../../data/iconTiers';
-import { locale } from '../../i18n';
+import { lang, locale } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { fe } from '../../i18n/front';
 import { bt, type BadgeKey } from '../../i18n/badges';
@@ -92,6 +92,8 @@ async function streakPage(tp: Taps, L: Look): Promise<Built> {
       row({ gap: 8 }, iconBtn(prevK, step(1), mpt('mp.stPrev')), tx(title, 16, L.text, { wt: 900, grow: 1, ta: 'c' }), iconBtn(nextK, step(-1), mpt('mp.stNext'))),
       ...grid,
       row({ jc: 'c' }, row({ gap: 6, p: [6, 12, 6, 10], r: 99, fit: true, bg: mix(FIRE, L.card, 0.14) }, img(flameK, 18), tx(mpt('mp.stMonthLit', { n: lit }), 13, mix(FIRE, L.text, 0.55), { wt: 900 })))),
+    // Streak care is Devoted's (2 freezes and 1 repair a month): shown here, locked and tagged for everyone else.
+    await (async () => { const m = await import('./devotedTag'); const { dvt } = await import('../../i18n/devoted'); return m.devotedPerkRow(await m.devotedArt(), (f) => tp.on(f), dvt('dv.pStreak'), dvt('dv.pStreakSub'), L); })(),
     tx(mpt('mp.stHow'), 12, L.muted, { wt: 600 })) };
 }
 
@@ -120,7 +122,7 @@ async function levelPage(tp: Taps, L: Look): Promise<Built> {
       img(await x.pic(), 40, 40),
       colN({ grow: 1 }, tx(x.label, 15, L.text, { wt: 900, ln: 2 }), tx(levelLabel(x.level), 12, L.muted, { wt: 700 })),
       row({ p: [4, 10, 4, 10], r: 99, fit: true, bg: done ? '#ff58cc02' : mix(VI, L.card, 0.12) },
-        tx(done ? mpt('mp.lvGot') : `${nf.format(Math.max(0, levelStart(x.level) - xp))} XP`, 12, done ? '#ffffffff' : VI, { wt: 900 }))));
+        tx(done ? mpt('mp.lvGot') : `${nf.format(Math.max(0, levelStart(x.level) - xp))} ${lang() === 'ar' ? 'خبرة' : 'XP'}`, 12, done ? '#ffffffff' : VI, { wt: 900 }))));
   const code = myFigureCode();
   const rays = await svgArt('lv-rays', Array.from({ length: 16 }, (_, i) => `<path d="M150 150 L${150 + 220 * Math.cos((i * 22.5 - 4) * Math.PI / 180)} ${150 + 220 * Math.sin((i * 22.5 - 4) * Math.PI / 180)} L${150 + 220 * Math.cos((i * 22.5 + 4) * Math.PI / 180)} ${150 + 220 * Math.sin((i * 22.5 + 4) * Math.PI / 180)}Z" fill="currentColor"/>`).join(''), 300, 300, '#24ffffff', '0 0 300 300');
   const W = Math.max(200, Math.min(innerWidth, 720) - 64);
@@ -388,7 +390,7 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
       const loot = ids.map((id) => { const [slot, v] = id.split(':'); return { kind: 'item' as const, art: pieceArt(id, 56), label: `${rt(`fb.${slot}.${v}` as never)} · ${rt(`fb.r.${WARDROBE[id].r}` as never)}`, rare: ['epic', 'legendary', 'mythic'].includes(WARDROBE[id].r) }; });
       for (const id of ids) grantPiece(id);
       const { celebrate } = await import('../../ui/celebrate');
-      await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how), loot }, null, best);
+      await celebrate({ kind: 'chest', kicker: rt('fb.newKicker'), title: rt('fb.newTitle'), sub: howText(WARDROBE[ids[0]].how, ids[0]), loot }, null, best);
       scr?.paint();
     });
     waiting = card(L, { k: 'new', tap: open, label: rt('fb.newTitle') },
@@ -429,10 +431,10 @@ async function wardrobePage(tp: Taps, L: Look): Promise<Built> {
   const toWin = Object.keys(WARDROBE).filter((id) => !ownsPiece(id) && !ids.includes(id)).sort((a, b) => ORDER.indexOf(WARDROBE[b].r) - ORDER.indexOf(WARDROBE[a].r)).slice(0, 6);
   const winTiles = await Promise.all(toWin.map(async (id) => {
     const c = RC[WARDROBE[id].r] ?? L.accent;
-    return colN({ k: `tw:${id}`, tap: dress, label: howText(WARDROBE[id].how), grow: 1, al: 'c', gap: 4, p: [8, 6, 10, 6], r: 16, bg: L.card, g: { a: 180, s: [[0, mix(c, L.card, 0.18)], [0.6, mix(c, L.card, 0.18)], [0.6, L.card], [1, L.card]] }, bd: [2, mix(c, L.card, 0.45)], edge: [4, mix(c, L.card, 0.5)] },
+    return colN({ k: `tw:${id}`, tap: dress, label: howText(WARDROBE[id].how, id), grow: 1, al: 'c', gap: 4, p: [8, 6, 10, 6], r: 16, bg: L.card, g: { a: 180, s: [[0, mix(c, L.card, 0.18)], [0.6, mix(c, L.card, 0.18)], [0.6, L.card], [1, L.card]] }, bd: [2, mix(c, L.card, 0.45)], edge: [4, mix(c, L.card, 0.5)] },
       row({ p: [1, 7, 1, 7], r: 99, fit: true, bg: c, self: 's' } as Partial<N>, tx(rt(`fb.r.${WARDROBE[id].r}` as never).toUpperCase(), 9, '#ffffffff', { wt: 900 })),
       colN({ w: 56, h: 56 }, img(await drawnLater(`wd-p:${id}:56`, () => pieceArt(id, 56), 56, 56), 56)),
-      tx(howText(WARDROBE[id].how), 11, L.muted, { wt: 800, ta: 'c', ln: 3 }));
+      tx(howText(WARDROBE[id].how, id), 11, L.muted, { wt: 800, ta: 'c', ln: 3 }));
   }));
   const winRows: N[] = [];
   for (let i = 0; i < winTiles.length; i += 3) { const r = winTiles.slice(i, i + 3); while (r.length < 3) r.push(colN({ grow: 1 })); winRows.push(row({ gap: 8, al: 'x', k: `wr${i}` }, ...r)); }

@@ -37,7 +37,7 @@ export interface N {
   /** width as a share (0–1) of the room it is given (a progress bar's fill) */
   pw?: number;
   /** a gentle loop of its own: `bob` up and down, `pulse` breathing in size */
-  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake';
+  anim?: 'bob' | 'pulse' | 'fill' | 'pop' | 'tryon' | 'star' | 'drop' | 'up' | 'shake' | 'fling' | 'sheen';
   /** A living picture (livingKit.ts): its parts and loops as StageLiving reads them; part `i` is drawn from art `lvi[i]`. */
   lv?: string; lvi?: string[];
   /** right to left for this box's children / this text, whatever the interface language (Arabic words in a row) */
@@ -391,7 +391,7 @@ interface Plugin {
   /** The same surface with a new tree: its scroll place and what is pressed are kept. */
   /** The same surface with a new tree: its scroll place and what is pressed are kept; `slide` 1 / -1: the new body comes
    *  in from the end / start side while the old one leaves (a lesson's next card). */
-  update(o: Surface & { slide?: 1 | -1 }): Promise<Laid>;
+  update(o: Surface & { slide?: 1 | -1; depth?: boolean }): Promise<Laid>;
   /** Slides / fades it (CSS px, ms; spring-like ease). */
   move(o: { sid: string; x?: number; y?: number; op?: number; ms?: number; ease?: 'css' }): Promise<void>;
   /** Hidden and passes touches through (the page shows itself), kept for `show` again; says where it was scrolled. */
@@ -524,15 +524,15 @@ export function uiFontFor(names: string[]): Promise<void> {
   const all = uiFont();
   return Promise.race([Promise.all(names.map((n) => fontOf(n).p)).then(() => {}), all]);
 }
-/** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Noto Sans Arabic for Arabic
+/** The app's fonts on the phone, unpacked once: Nunito (its weights by variation), Baloo Bhaijaan 2 for Arabic
  *  interface text, KFGQPC Uthmanic Hafs for Quran text (`f: 'q'`), Amiri Quran for dhikr (`f: 'a'`, the web's .tb-ar). Other scripts fall back to the phone's own. */
 export function uiFont(): Promise<void> {
   return fontP ??= (async () => {
     // The page's own Arabic interface face too: line heights the screens read from CSS ('normal' = the font's) are
     // only right once it is in, so what was measured before is measured again (tokens.ts)
     if (dir() === 'rtl') await Promise.all(['400 16px ArabicUI', '700 16px ArabicUI'].map((f) => document.fonts.load(f, 'ب'))).then(() => resetTokens()).catch(() => {});
-    for (const [name, url] of [['Nunito', 'fonts/Nunito-latin.woff2'], ['ArabicUI', 'fonts/NotoSansArabic-Regular.woff2'],
-      ['ArabicUI-b', 'fonts/NotoSansArabic-Bold.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2'], ['AmiriQuran', 'fonts/AmiriQuran.woff2']]) {
+    for (const [name, url] of [['Nunito', 'fonts/Nunito-latin.woff2'], ['ArabicUI', 'fonts/BalooBhaijaan2-Arabic-500.woff2'],
+      ['ArabicUI-b', 'fonts/BalooBhaijaan2-Arabic-700.woff2'], ['UthmanicHafs', 'fonts/UthmanicHafs.woff2'], ['AmiriQuran', 'fonts/AmiriQuran.woff2']]) {
       const ttf = await woff2ToTtf(await (await fetch(url)).arrayBuffer());
       await Ui.font({ name, data: b64(new Uint8Array(ttf)) });
       fontOf(name).ok();

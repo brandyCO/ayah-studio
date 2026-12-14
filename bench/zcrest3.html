@@ -1,0 +1,50 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#141024;font-family:Nunito,system-ui,sans-serif;color:#fff;width:780px}
+.sec{padding:22px 28px}.lab{font-size:13px;opacity:.55;letter-spacing:.06em;text-transform:uppercase;margin:0 0 12px}.r{display:flex;gap:34px;align-items:center}
+.bar{display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 16px;background:#1b1630;border-radius:14px;font-weight:900;font-size:16px}
+.light{background:#f6f3ff;color:#2a2340}</style></head><body>
+<div class="sec"><p class="lab">The crest</p><div class="r" id="big"></div></div>
+<div class="sec"><p class="lab">Turning: it has a real edge, so any motion reads solid</p><div class="r" id="tilt"></div></div>
+<div class="sec"><p class="lab">Top bar (real size)</p><div class="bar"><span>🔥 14</span><span>✦ 820</span><span>🏮 5</span><span id="tb"></span></div></div>
+<div class="sec"><p class="lab">Beside a name (profile, boards)</p><div id="nm" style="display:flex;align-items:center;gap:8px;font-size:24px;font-weight:900"></div></div>
+<div class="sec light"><p class="lab">On a light screen</p><div class="r" id="lt"></div></div>
+<script>
+// A gold coin with a real minted edge, violet enamel face, the Light star raised and cut in facets. Light from the top left.
+// `a` = turn about the upright axis in degrees (0 = facing): the face narrows by cos(a), the coin's thickness shows on the side.
+function crest(a=0,id='c'){
+  const R=46, T=7, c=Math.cos(a*Math.PI/180), s=Math.sin(a*Math.PI/180), sx=Math.max(Math.abs(c),.02), off=T*s;
+  const g=`<defs>
+  <linearGradient id="${id}r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4c6"/><stop offset=".35" stop-color="#ffd25a"/><stop offset=".75" stop-color="#d99a12"/><stop offset="1" stop-color="#a86d06"/></linearGradient>
+  <linearGradient id="${id}ri" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".5" stop-color="#e3a826"/><stop offset="1" stop-color="#9a6205"/></linearGradient>
+  <linearGradient id="${id}e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c88a10"/><stop offset=".5" stop-color="#8f5a04"/><stop offset="1" stop-color="#6b4103"/></linearGradient>
+  <radialGradient id="${id}v" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#9b74ff"/><stop offset=".6" stop-color="#6a3ff0"/><stop offset="1" stop-color="#3e1fa6"/></radialGradient>
+  <radialGradient id="${id}sh" cx=".5" cy=".5" r=".5"><stop offset=".78" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1a0a55" stop-opacity=".55"/></radialGradient>
+  <filter id="${id}d" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.6"/></filter></defs>`;
+  // edge: the side of the coin, seen when turned
+  let edge='';
+  if(Math.abs(s)>.01){const ex=50+(c>=0?-1:1)*0; edge=`<g transform="translate(${-off} 0)"><ellipse cx="50" cy="50" rx="${R*sx}" ry="${R}" fill="url(#${id}e)"/></g><rect x="${50-off}" y="${50-R}" width="${off}" height="${2*R}" fill="url(#${id}e)" transform="${off<0?`translate(${-off} 0) scale(1 1)`:''}"/>`;
+   if(off<0) edge=`<ellipse cx="${50-off}" cy="50" rx="${R*sx}" ry="${R}" fill="url(#${id}e)"/><rect x="50" y="${50-R}" width="${-off}" height="${2*R}" fill="url(#${id}e)"/>`;}
+  // facets of a four-point star + small diagonals
+  const star=(L,S,rot)=>{let p=[];for(let i=0;i<4;i++){const t=rot+i*Math.PI/2,u=t+Math.PI/4;const tip=[50+Math.cos(t)*L,50+Math.sin(t)*L],v1=[50+Math.cos(u)*S,50+Math.sin(u)*S],v0=[50+Math.cos(t-Math.PI/4)*S,50+Math.sin(t-Math.PI/4)*S];
+    // light from top-left: facet brightness by its normal direction
+    const sideA=Math.cos(t-Math.PI/8 - (-3*Math.PI/4)), sideB=Math.cos(t+Math.PI/8-(-3*Math.PI/4));
+    const lerp=(a,b,t)=>a.map((x,i)=>Math.round(x+(b[i]-x)*t));
+    const col=(k)=>{const D=[176,116,8],M=[242,186,48],L=[255,245,200];const c=k<0?lerp(M,D,-k):lerp(M,L,k);return `rgb(${c})`};
+    p.push(`<polygon points="50,50 ${v0} ${tip}" fill="${col(sideA)}" stroke="${col(sideA)}" stroke-width=".35" stroke-linejoin="round"/><polygon points="50,50 ${tip} ${v1}" fill="${col(sideB)}" stroke="${col(sideB)}" stroke-width=".35" stroke-linejoin="round"/>`);}return p.join('')};
+  const face=`<g transform="translate(50 50) scale(${sx} 1) translate(-50 -50)">
+   <circle cx="50" cy="50" r="${R}" fill="url(#${id}r)"/>
+   <circle cx="50" cy="50" r="${R-5}" fill="url(#${id}ri)"/>
+   <circle cx="50" cy="50" r="${R-7.5}" fill="url(#${id}v)"/>
+   <circle cx="50" cy="50" r="${R-7.5}" fill="url(#${id}sh)"/>
+   <g opacity=".45" filter="url(#${id}d)" transform="translate(1.6 2.4)">${star(27,9,-Math.PI/2).replace(/fill="[^"]+"/g,'fill="#1a0a55"')}</g>
+   ${star(27,9,-Math.PI/2)}
+   <path d="M ${50-R+3} 50 A ${R-3} ${R-3} 0 0 1 50 ${50-R+3}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.4" stroke-linecap="round"/>
+  </g>`;
+  return `<svg viewBox="-8 -4 116 112" width="100%" height="100%">${g}<ellipse cx="50" cy="${50+R+4}" rx="${R*.7}" ry="3.5" fill="#000" opacity=".22"/>${edge}${face}</svg>`;
+}
+const put=(el,size,a,id)=>el.insertAdjacentHTML('beforeend',`<div style="width:${size}px;height:${size}px">${crest(a,id)}</div>`);
+put(big,180,0,'b0');put(big,96,0,'b1');put(big,48,0,'b2');put(big,24,0,'b3');
+[0,25,50,70,110,150].forEach((a,i)=>put(tilt,96,a,'t'+i));
+put(tb,30,0,'tb');
+nm.insertAdjacentHTML('beforeend','<span>Maryam</span>');put(nm,22,0,'nm');
+put(lt,96,0,'l0');put(lt,30,0,'l1');
+</script></body></html>

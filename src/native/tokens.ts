@@ -175,17 +175,46 @@ export function cssBox(cls: string, within: string[] = []): Box {
   return b;
 }
 
+// The WebView enlarges text with the phone's text size (Android: its text zoom follows the system font scale, through
+// Blink's text autosizer, and getComputedStyle answers the enlarged size), while the kit enlarges its text itself
+// (nativeUi.ts textScale()). So a size read here is first taken back to what the CSS says, or it is enlarged twice
+// (QA run 175 at 130 %: Goals' badge and hifz titles cut, body text set from CSS as large as 16 px titles). Measured once:
+// sizes set inline in the probe's own box, what the WebView makes of them; nothing to undo when they come back the same.
+const ZOOM_AT = [8, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 40, 48, 64, 96];
+let zoomed: [number, number][] | null | undefined;
+function unzoomPx(c: number): number {
+  if (zoomed === undefined) {
+    zoomed = probe('span', [], (_cs, el) => {
+      const at = el.parentElement ?? el;
+      const els = ZOOM_AT.map((z) => { const e = document.createElement('span'); e.style.fontSize = `${z}px`; e.textContent = 'Ag'; at.append(e); return e; });
+      const got = ZOOM_AT.map((z, i) => [px(getComputedStyle(els[i]).fontSize), z] as [number, number]);
+      return got.every(([g, z]) => Math.abs(g - z) < 0.05) ? null : got;
+    });
+    // said once in the logs, so a phone run shows whether this phone's WebView enlarged them (16 px came back as …)
+    if (zoomed) console.info(`[kit] WebView text zoom undone: 16px came back ${zoomed[7][0]}px`);
+  }
+  const m = zoomed;
+  if (!m || !(c > 0)) return c;
+  if (c <= m[0][0]) return c * (m[0][1] / m[0][0]);
+  for (let i = 1; i < m.length; i++) {
+    const [g1, z1] = m[i], [g0, z0] = m[i - 1];
+    if (c <= g1) return g1 > g0 ? z0 + ((c - g0) * (z1 - z0)) / (g1 - g0) : z1;
+  }
+  const [g, z] = m[m.length - 1];
+  return c - (g - z);
+}
 /** A component's text as its CSS sets it. */
 export function cssText(cls: string, within: string[] = []): Txt {
   const key = within.join('>') + '|' + cls;
   const hit = texts.get(key);
   if (hit) return hit;
   const t = probe(cls, within, (cs, el) => {
-    const o: Txt = { z: px(cs.fontSize), wt: parseInt(cs.fontWeight) || 400, c: argb(cs.color) || undefined };
+    const zc = px(cs.fontSize), z = Math.round(unzoomPx(zc) * 100) / 100, k = zc > 0 ? z / zc : 1; // k: the WebView's enlargement undone
+    const o: Txt = { z, wt: parseInt(cs.fontWeight) || 400, c: argb(cs.color) || undefined };
     const ff = cs.fontFamily.trim().toLowerCase();
     if (/^(system-ui|-apple-system|blinkmacsystemfont)/.test(ff)) o.f = 's'; else if (ff.startsWith('nunito')) o.f = 'ui'; else if (/^["']?(noto serif|georgia|times|serif\b)/.test(ff)) o.f = 'r';
-    const ls = px(cs.letterSpacing); if (ls) o.ls = ls;
-    const lh = px(cs.lineHeight); if (lh) o.lh = lh;
+    const ls = px(cs.letterSpacing) * k; if (ls) o.ls = ls;
+    const lh = px(cs.lineHeight) * k; if (lh) o.lh = lh;
     else if (cs.lineHeight === 'normal' && el instanceof HTMLElement) {
       // 'normal' (a `font:` shorthand resets it) is the font's own height: Nunito ~1.36, Noto Sans Arabic far taller.
       // Measured on the script the interface writes in, as the web's line box takes it.
@@ -193,7 +222,7 @@ export function cssText(cls: string, within: string[] = []): Txt {
       // a block inside it holds one line box (the element's own padding and border left out)
       const line = document.createElement('div'); line.style.cssText = 'display:block;padding:0;border:0;margin:0';
       el.replaceChildren(line);
-      const at = (t: string) => { line.textContent = t; return Math.round(line.getBoundingClientRect().height * 10) / 10; };
+      const at = (t: string) => { line.textContent = t; return Math.round(line.getBoundingClientRect().height * k * 10) / 10; };
       const h = at('Ag'), ha = at('بجـهٍ');
       if (h > 0) o.lh = h;
       if (ha > h + 0.5) o.lhA = ha;

@@ -9,7 +9,7 @@ import { stageActor, type StageActor } from './stageActor';
 import { tierEmblem } from '../ui/rankMoment';
 import { ptsIcon } from '../ui/ranks';
 import { avatar } from '../ui/rankAvatars';
-import { levelOf } from '../data/xp';
+import { levelOf, levelLabel } from '../data/xp';
 import { rt } from '../i18n/ranks';
 import { dir } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
@@ -205,7 +205,7 @@ export function mountRanksUi(root: HTMLElement, state: () => RankState) {
             flK ? { t: 'i', img: flK, w: 16, h: 12 } : null,
             txt(name, { z: 16, wt: 800, c: r.private || r.blocked ? L.muted : L.text, ln: 1 }),
             r.me ? colN({ p: [1, 6, 1, 6], r: 8, bg: L.accent, fit: true }, txt(rt('rk.you'), { z: 11, wt: 900, c: '#ffffffff' })) : null,
-            lv ? colN({ p: [1, 6, 1, 6], r: 8, bg: '#ff6c5ce7', fit: true }, txt(`Lv ${lv}`, { z: 11, wt: 900, c: '#ffffffff' })) : null,
+            lv ? colN({ p: [1, 6, 1, 6], r: 8, bg: '#ff6c5ce7', fit: true }, txt(levelLabel(lv, true), { z: 11, wt: 900, c: '#ffffffff' })) : null,
             r.move ? txt(`${r.move > 0 ? '▲' : '▼'}${Math.abs(r.move)}`, { z: 12, wt: 900, c: r.move > 0 ? '#ff2f9e44' : '#ffe5484d' }) : null),
           r.me && s.meNote ? txt(s.meNote, { z: 12, wt: 700, c: L.muted, ln: 2 }) : null),
         up || down ? txt(up ? '▲' : '▼', { z: 13, wt: 900, c: up ? L.accent : '#ffc0563a' }) : null,

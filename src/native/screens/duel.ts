@@ -39,6 +39,9 @@ export function openDuelNative(onChange?: () => void) {
         busy = true;
         try {
         const [cm, ci, rk, ch, gl] = await mods;
+        // What the phone kept first (the rival Goals' card already showed), never "Looking for a rival" while the answer
+        // is on its way (QA run 178: 49 s on a slow start, the rival known all along)
+        if (!st) st = rk.peekKept<DuelState>('duel');
         const x = await iconArt('close', 22, INK);
         const top = row({ p: [10, 12, 4, 12], bg: SKY }, colN({ w: 42, h: 42, r: 21, al: 'c', jc: 'c', tap: tp.on(close), label: t('common.close') }, img(x, 22)),
           tx(ci.clt('du.title').toUpperCase(), 13, GOLD, { wt: 900, grow: 1, ta: 'c' }), colN({ w: 42, h: 42 }));

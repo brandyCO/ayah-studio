@@ -413,3 +413,8 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# Devoted purchases (supabase/functions/billing): the stores' notifications carry no Supabase JWT, so the function checks
+# the user's token itself (and a key on the notification URLs).
+[functions.billing]
+verify_jwt = false
