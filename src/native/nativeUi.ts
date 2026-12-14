@@ -12,6 +12,7 @@ import { hasPlugin, isIOS } from '../native';
 import { dpr } from './stage';
 import { woff2ToTtf } from './qcfTtf';
 import { resetTokens } from './tokens';
+import { forceScheme } from '../schemeForce';
 import { dir } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 
@@ -379,7 +380,7 @@ interface Plugin {
   /** Pictures let go of (memory only; an app from before it has none). */
   drop?(o: { keys: string[] }): Promise<void>;
   /** `ts`: the kit's text scale (textScale()); answers with the phone's own text size (`fontScale`, 1 = default). */
-  appearance?(o: { mode?: string; hash?: string; ts?: number }): Promise<{ mode: string; fontScale?: number; ts?: number }>;
+  appearance?(o: { mode?: string; hash?: string; ts?: number }): Promise<{ mode: string; fontScale?: number; ts?: number; /** Android: the scheme the app is in (or about to be in) */ night?: boolean }>;
   /** A shared-element move: node `from.id` of one surface springs to node `to.id` of another (path coin → lesson →
    *  reward). Call it right before showing / updating the surface holding `to`. An app from before it has none. */
   hero?(o: { from: { sid: string; id: string }; to: { sid: string; id: string }; ms?: number }): Promise<void>;
@@ -409,6 +410,8 @@ interface Plugin {
   addListener(ev: 'trace', f: (e: { sid: string; tr: string; pts: number[] }) => void): Promise<{ remove: () => void }>;
   /** The phone wants memory back (Android onTrimMemory level: 10 running low, 15 critical, 20 left, 40+ in the background). */
   addListener(ev: 'trim', f: (e: { level: number }) => void): Promise<{ remove: () => void }>;
+  /** Android: the app's night mode changed while it runs (Settings → Appearance, or the phone's own with "system"). */
+  addListener(ev: 'night', f: (e: { night: boolean }) => void): Promise<{ remove: () => void }>;
 }
 /** A text field: its text, the grey hint, digits only (`num`), the Enter key's look, focus (keyboard up), size, colours. */
 export interface FieldSpec { value?: string; hint?: string; num?: boolean; /** several lines (a message box) */ lines?: number; email?: boolean; enter?: 'search' | 'go' | 'done'; focus?: boolean; z?: number; c?: string; hc?: string; rtl?: boolean }
@@ -416,6 +419,8 @@ const rawUi = registerPlugin<Plugin>('NativeUi');
 if (hasPlugin('NativeUi')) {
   // Sent before any screen (calls reach the phone in order); the answer says the phone's current text size.
   void rawUi.appearance?.({ ts: TS }).then((r) => {
+    // The web view keeps the scheme it was made with: a page loaded again after an in-place switch is told the app's.
+    if (typeof r?.night === 'boolean') forceScheme(r.night);
     const fs = Number(r?.fontScale);
     if (!(fs > 0) || Math.abs(fs - phoneScale) < 0.01) return;
     phoneScale = fs;
@@ -425,6 +430,7 @@ if (hasPlugin('NativeUi')) {
     if (fs >= 1.15 && isIOS() && localStorage.getItem('easyMode') == null) document.documentElement.classList.add('easy');
     refreshTextScale();
   }).catch(() => {});
+  void rawUi.addListener?.('night', (e) => forceScheme(!!e.night)).catch(() => {});
 }
 const centred = <T extends { top?: N; body?: N; dock?: N; bg?: string; grad?: { stops: [number, string][] } }>(o: T): T => {
   centreIcons(o.top); centreIcons(o.body); centreIcons(o.dock);

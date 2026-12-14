@@ -45,14 +45,15 @@ public class AppActivity extends BridgeActivity {
     static boolean isNight(android.content.res.Resources r) {
         return (r.getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
-    /** Settings → Appearance turned the app day / night: the activity (and with it the web view, whose
-     *  prefers-color-scheme comes from the theme it was made with) is made again in place; the page comes back on `hash`
-     *  (DailyPlugin.takeLaunchHash), the window in the new colour meanwhile. A recreate skips the opening. */
-    void restartForAppearance(String hash, boolean night) {
+    /** Settings → Appearance turned the app day / night, in place (NativeUiPlugin.appearance): the window behind the
+     *  page takes the new colour (SystemBars, told of the change first, set it to the splash colour) and the status /
+     *  navigation bar icons follow; the page retints itself (src/scheme.ts). No restart, no opening. */
+    void nightInPlace(boolean night) {
         if (isFinishing()) return;
-        if (hash != null && hash.startsWith("#/")) synchronized (AppActivity.class) { pendingHash = hash; }
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(night ? 0xff07130f : 0xffffffff));
-        recreate();
+        androidx.core.view.WindowInsetsControllerCompat c = androidx.core.view.WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        c.setAppearanceLightStatusBars(!night);
+        c.setAppearanceLightNavigationBars(!night);
     }
     static final String EXTRA_HASH = "ayahstudio.hash";
     private static String pendingHash = null;

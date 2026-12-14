@@ -346,6 +346,11 @@ const M = 24; // room around the paper for the sheet's shadow (14 px blur)
 export function startNativePages(r: Reader) {
   let turn = 0, dead = false, failed = 0, last = '', busy = false, queued = false;
   let paperSig = '', grainSig = ''; // grainSig: the grain tile the phone holds (it says when it lost it)
+  // The grain tile may go now (a quiet moment after the first screen). Making it (an SVG noise drawn and encoded as a
+  // 1.4 MB PNG) and passing it over the bridge held up the first screen in light mode only (QA run 203: the opening
+  // stayed while dark was already on Read, and a first tap landed late). The phone keeps it from then on, also
+  // between starts, so usually it never goes again; until it is there the paper shows without its faint grain.
+  let grainOk = '', grainAsked = '';
   const have = new Map<number, string>(); // page → the picture's version the phone holds
 
   const dprNow = () => window.devicePixelRatio || 1;
@@ -436,9 +441,16 @@ export function startNativePages(r: Reader) {
       const c = await paintPaper(cur, dpr, M, false);
       const url = grainUrl(cur), gsig = url ? `${dpr}|${url.length}` : '';
       const o = { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(getComputedStyle(r.area).backgroundColor), gsig };
-      const got = await send('paper', gsig && gsig !== grainSig ? { ...o, grain: await grainTile(url, dpr) } : o) as { need?: boolean } | undefined;
-      if (got?.need && gsig) await send('paper', { ...o, grain: await grainTile(url, dpr) });
-      paperSig = ps; grainSig = gsig;
+      const ok = !!gsig && gsig === grainOk;
+      const got = await send('paper', ok && gsig !== grainSig ? { ...o, grain: await grainTile(url, dpr) } : o) as { need?: boolean } | undefined;
+      if (got?.need && gsig) {
+        if (ok) await send('paper', { ...o, grain: await grainTile(url, dpr) });
+        else if (grainAsked !== gsig) {
+          grainAsked = gsig;
+          void import('../quiet').then((q) => q.whenQuiet(() => { if (dead) return; grainOk = gsig; paperSig = ''; soon(); }, 2500, 15000));
+        }
+      }
+      paperSig = ps; grainSig = got?.need && !ok ? '' : gsig;
       return true;
     }
     // The page, the next one (the one a reader swipes to), the previous, then two away.
