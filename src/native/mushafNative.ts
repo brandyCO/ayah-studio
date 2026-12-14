@@ -153,9 +153,8 @@ function grainTile(url: string, dpr: number): Promise<string> {
   let p = grains.get(k);
   if (!p) {
     p = image(url).then((t) => {
-      const c = document.createElement('canvas');
-      c.width = Math.round((t.naturalWidth || 280) * dpr); c.height = Math.round((t.naturalHeight || 280) * dpr);
-      c.getContext('2d')!.drawImage(t, 0, 0, c.width, c.height);
+      const [c, x] = cpuCanvas((t.naturalWidth || 280) * dpr, (t.naturalHeight || 280) * dpr);
+      x.drawImage(t, 0, 0, c.width, c.height);
       return base64(c);
     });
     p.catch(() => grains.delete(k));
@@ -164,24 +163,47 @@ function grainTile(url: string, dpr: number): Promise<string> {
   return p;
 }
 
+/** A canvas drawn and read on the CPU. A GPU canvas waits on the GPU process to be made and read back; on a phone
+ *  whose GPU is slow or busy (the emulator's software GPU while light mode's first screen rasterises) that held the
+ *  page's main thread for seconds in light mode only (QA gate run 235: 36 s at 6x in the paper's canvas, the opening
+ *  left on screen 9 s). The paper, the grain tile and the ink are drawn once and sent as PNG: the CPU's work. */
+function cpuCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  return [c, c.getContext('2d', { willReadFrequently: true })!];
+}
+
+/** One shadow of the sheet on its own canvas, the size of the paper's canvas (`m` CSS px round the sheet), drawn at
+ *  `k` canvas px a CSS px: a wide blur is smooth, so it is drawn small and stretched (no visible difference) and costs
+ *  a few percent of drawing it at the screen's scale. The shape lies far off the canvas and only its shadow is
+ *  brought back (`shadowOffset`), so nothing sharp is stretched. Inset: the shadow of a frame round the sheet. */
+function shadowLayer(w: number, h: number, m: number, s: Shadow, dpr: number): HTMLCanvasElement {
+  const k = Math.min(dpr, Math.max(0.5, 8 / Math.max(s.blur, 1)));
+  const [c, x] = cpuCanvas((w + 2 * m) * k, (h + 2 * m) * k);
+  x.setTransform(k, 0, 0, k, m * k, m * k);
+  const away = w + h + 4 * m + 400 + 4 * s.blur;
+  x.shadowColor = s.color; x.shadowBlur = s.blur * k; x.shadowOffsetX = (s.x + away) * k; x.shadowOffsetY = s.y * k;
+  x.fillStyle = '#000';
+  if (s.inset) {
+    const big = s.blur * 1.5 + Math.abs(s.x) + Math.abs(s.y) + 8;
+    x.beginPath();
+    x.rect(-big - away, -big, w + 2 * big, h + 2 * big);
+    x.rect(s.spread - away, s.spread, w - 2 * s.spread, h - 2 * s.spread);
+    x.fill('evenodd');
+  } else x.fillRect(-s.spread - away, -s.spread, w + 2 * s.spread, h + 2 * s.spread);
+  return c;
+}
+
 /** The paper as the page paints it: the outer shadow, the paper colour, the grain tile from the page's top left
  *  (unless `grain` is false: the phone repeats it itself) and the inner edge, on a canvas `m` CSS px larger on every side. */
 export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain = true): Promise<HTMLCanvasElement> {
   const cs = getComputedStyle(pg);
   const w = pg.offsetWidth, h = pg.offsetHeight;
-  const c = document.createElement('canvas');
-  c.width = Math.round((w + 2 * m) * dpr); c.height = Math.round((h + 2 * m) * dpr);
-  const x = c.getContext('2d')!;
+  const [c, x] = cpuCanvas((w + 2 * m) * dpr, (h + 2 * m) * dpr);
   x.setTransform(dpr, 0, 0, dpr, m * dpr, m * dpr);
   const sh = shadows(cs.boxShadow);
-  // Outer shadows under the sheet (blur → canvas shadowBlur: both a Gaussian of half the value, in device px).
-  for (const s of sh.filter((s) => !s.inset)) {
-    x.save();
-    x.shadowColor = s.color; x.shadowBlur = s.blur * dpr; x.shadowOffsetX = s.x * dpr; x.shadowOffsetY = s.y * dpr;
-    x.fillStyle = '#000';
-    x.fillRect(-s.spread, -s.spread, w + 2 * s.spread, h + 2 * s.spread);
-    x.restore();
-  }
+  // Outer shadows under the sheet (blur → canvas shadowBlur: both a Gaussian of half the value).
+  for (const s of sh.filter((s) => !s.inset)) x.drawImage(shadowLayer(w, h, m, s, dpr), -m, -m, w + 2 * m, h + 2 * m);
   x.clearRect(0, 0, w, h);
   x.fillStyle = cs.backgroundColor;
   x.fillRect(0, 0, w, h);
@@ -190,25 +212,19 @@ export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain 
     // The tile drawn at the screen's own scale, as the page rasterises it.
     const t = await image(url);
     const tw = t.naturalWidth || 280, th = t.naturalHeight || 280;
-    const tile = document.createElement('canvas');
-    tile.width = Math.round(tw * dpr); tile.height = Math.round(th * dpr);
-    tile.getContext('2d')!.drawImage(t, 0, 0, tile.width, tile.height);
+    const [tile, tx] = cpuCanvas(tw * dpr, th * dpr);
+    tx.drawImage(t, 0, 0, tile.width, tile.height);
     const pat = x.createPattern(tile, 'repeat')!;
     pat.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, 0, 0]));
     x.fillStyle = pat;
     x.fillRect(0, 0, w, h);
   }
-  // Inner edges: the shadow of a frame around the sheet, seen only inside it.
-  for (const s of sh.filter((s) => s.inset)) {
+  // Inner edges, seen only inside the sheet.
+  const ins = sh.filter((s) => s.inset);
+  if (ins.length) {
     x.save();
     x.beginPath(); x.rect(0, 0, w, h); x.clip();
-    x.shadowColor = s.color; x.shadowBlur = s.blur * dpr; x.shadowOffsetX = s.x * dpr; x.shadowOffsetY = s.y * dpr;
-    x.beginPath();
-    const big = s.blur * 3 + 50;
-    x.rect(-big, -big, w + 2 * big, h + 2 * big);
-    x.rect(s.spread, s.spread, w - 2 * s.spread, h - 2 * s.spread);
-    x.fillStyle = '#000';
-    x.fill('evenodd');
+    for (const s of ins) x.drawImage(shadowLayer(w, h, m, s, dpr), -m, -m, w + 2 * m, h + 2 * m);
     x.restore();
   }
   return c;
@@ -250,9 +266,7 @@ export async function paintInk(pg: HTMLElement, dpr: number): Promise<{ canvas: 
   const w = pg.offsetWidth, h = pg.offsetHeight;
   const sx = at.width / w || 1; // a page caught mid-transform (never scaled, but stay exact)
   snapDpr = dpr;
-  const c = document.createElement('canvas');
-  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-  const x = c.getContext('2d')!;
+  const [c, x] = cpuCanvas(w * dpr, h * dpr);
   x.setTransform(dpr / sx, 0, 0, dpr / sx, 0, 0);
   x.direction = 'rtl';
   const cs = getComputedStyle(pg);
@@ -438,7 +452,9 @@ export function startNativePages(r: Reader) {
     const dpr = dprNow();
     const ps = paperSigOf(cur);
     if (ps !== paperSig) {
+      const t0 = performance.now();
       const c = await paintPaper(cur, dpr, M, false);
+      if (import.meta.env.DEV) ((globalThis as { __mushafPaper?: number[] }).__mushafPaper ??= []).push(performance.now() - t0);
       const url = grainUrl(cur), gsig = url ? `${dpr}|${url.length}` : '';
       const o = { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(getComputedStyle(r.area).backgroundColor), gsig };
       const ok = !!gsig && gsig === grainOk;
