@@ -77,6 +77,9 @@ export interface Step {
   unclear: number[];
   /** Words before the cursor said again clearly (the reciter went back after a breath). */
   again: number[];
+  /** Clear words said that are not in the text (Recite mode's "extra word"): `at` = the word they came before. Never a
+   *  repeat of the words just said, nor a garbled try at the word that followed (those are not extra words). */
+  extra: { at: number; heard: string }[];
 }
 
 const LOOK = 5;
@@ -99,6 +102,7 @@ const again1 = (w: FollowWord, h: string) => likeness(w.forms, h) >= (w.forms[0]
 export function follow(words: FollowWord[], start: number, heardText: string): Step {
   const heard = heardText.split(/\s+/).map((x) => letterForms(x)[0]).filter((x) => x.length > 0);
   const said: number[] = [], skipped: number[] = [], wrong: number[] = [], unclear: number[] = [], again: number[] = [];
+  const extra: { at: number; heard: string }[] = [];
   let c = start, j = 0;
   let junk: string[] = []; // heard words since the last match that matched nothing
   let near = false; // a heard word since the last match was like the next word
@@ -167,6 +171,12 @@ export function follow(words: FollowWord[], start: number, heardText: string): S
       const i = pool.findIndex((x) => fits(words[c + k], x));
       if (i >= 0) { said.push(c + k); pool.splice(i, 1); } else left.push(k);
     }
+    // heard words left over in front of the words passed over (and of the word matched): said in addition to the text
+    const spare = pool.slice(0, Math.max(0, pool.length - left.length)), at = c + (left[0] ?? best.off);
+    for (const x of spare) {
+      const echo = [1, 2].some((b) => at - b >= 0 && likeness(words[at - b].forms, x) >= CLEAR);
+      if (x.length >= 3 && !echo && likeness(words[c + best.off].forms, x) < 0.5) extra.push({ at, heard: x });
+    }
     left.forEach((k, n) => {
       const inPlace = n < pool.length ? pool[pool.length - Math.min(pool.length, left.length) + n] : undefined;
       if (inPlace !== undefined) (inPlace.length >= 3 && likeness(words[c + k].forms, inPlace) < 0.5 ? wrong : unclear).push(c + k);
@@ -179,5 +189,5 @@ export function follow(words: FollowWord[], start: number, heardText: string): S
     c += best.off + best.span;
     j += best.take;
   }
-  return { cursor: c, said, skipped, wrong, unclear, again };
+  return { cursor: c, said, skipped, wrong, unclear, again, extra };
 }
