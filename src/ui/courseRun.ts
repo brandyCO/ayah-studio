@@ -25,7 +25,7 @@ import { askMic, followSupported, startFollow, type Follower } from './follow';
 import { follow, followWords } from '../engine/follow';
 import { castFor, castHi, castName, type CastId } from './courseCast';
 import { spentLabel } from './learnLamps';
-import { sfx } from './sfx';
+import { sfx, warmSounds } from './sfx';
 import { mark } from '../usage';
 import { sayLines, sayText, voicedOf, stopVoice, voiceOf } from '../data/courseVoice';
 import { answered, cardId, dueLines, flushAnswers, recall, refreshPool, reviewDone, seenFmt, tune } from '../data/courseModel';
@@ -643,6 +643,7 @@ export class LessonRun {
   get lampless() { return this.p.test || !!this.p.mode || !!courseOpts().kids; }
   constructor(readonly p: Prep, private readonly changed: () => void, readonly back: () => void = () => { location.hash = '#/learn'; }) {
     this.cards = p.cards.slice();
+    setTimeout(warmSounds, 1200); // the first answer's sound is ready at once (the noise is made once, ~30 ms on a slow phone)
     if (!p.test && !p.mode) void import('../data/goals').then((m) => { for (const g of m.todayGoals()) this.goalsBefore[g.id] = g.done; }).catch(() => {});
     // Duolingo's start: the character greets and says how long it is (a test starts straight away).
     const cast = castFor(p.unitId);
