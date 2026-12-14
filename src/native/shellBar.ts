@@ -92,7 +92,8 @@ async function paint(n: HTMLElement) {
   const bw = Math.min(BAR.max, (W - 2 * BAR.pad) / IDS.length), x0 = (W - bw * IDS.length) / 2;
   const items: Btn[] = IDS.map((id, i) => ({ x: x0 + i * bw, y: -TOP, w: bw, h: BAR.row + 2 + TOP, hy: TOP, label: id }));
   const [arts, av] = await Promise.all([Promise.all(IDS.map(tabPic)), meSrc() ? pic(meSrc()) : Promise.resolve(null)]);
-  const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d')!; g.scale(s, s); return [c, g] as const; };
+  // CPU canvases: drawn once and read back, so never waiting on a busy GPU to make one (QA gate run 238, light start).
+  const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s); const g = c.getContext('2d', { willReadFrequently: true })!; g.scale(s, s); return [c, g] as const; };
   const icon = easy ? BAR.icon + 4 : BAR.icon;
   const buttons = (on: boolean) => {
     const [c, g] = canvas(W, H + TOP);
@@ -116,8 +117,11 @@ async function paint(n: HTMLElement) {
   const [bc, bg] = canvas(W, H);
   bg.fillStyle = css(L.card); bg.fillRect(0, 0, W, H);
   bg.fillStyle = css(L.line); bg.fillRect(0, 0, W, 2);
-  return { items, bg: bc.toDataURL('image/png').split(',')[1], off: buttons(false), on: buttons(true), top: TOP, w: W, h: H, y: innerHeight - H };
+  return { items, bg: bc.toDataURL('image/png').split(',')[1], off: buttons(false), on: buttons(true), top: TOP, w: W, h: H };
 }
+/** Where the phone's bar band starts: the page's height now, never the one its pictures were made at (kept by look,
+ *  which leaves the height out: QA gate runs 232-245, light start, the bar placed for a page height of the held start). */
+const bandY = (h: number) => innerHeight - h;
 
 function show(on: boolean) {
   document.documentElement.classList.toggle('nbar', on);
@@ -153,9 +157,9 @@ async function sync() {
     if (!freeSince) { freeSince = now; setTimeout(queue, 360); return; }
     if (now - freeSince < 340) return;
   }
-  const s = look(n);
-  if (import.meta.env.DEV) (globalThis as { __nbSig?: string[] }).__nbSig = [...((globalThis as { __nbSig?: string[] }).__nbSig ?? []), s].slice(-6);
-  if (s !== sig) {
+  const s = look(n), key = `${s}|${innerHeight}`;
+  if (import.meta.env.DEV) (globalThis as { __nbSig?: string[] }).__nbSig = [...((globalThis as { __nbSig?: string[] }).__nbSig ?? []), key].slice(-6);
+  if (key !== sig) {
     busy = true;
     try {
       let p = made.get(s);
@@ -167,8 +171,8 @@ async function sync() {
         made.set(s, p);
         if (made.size > 4) made.delete(made.keys().next().value!);
       }
-      await ask('bar', { ...p, dpr: dpr(), rtl: document.documentElement.dir === 'rtl', reduce: matchMedia('(prefers-reduced-motion: reduce)').matches });
-      sig = s; shownSig = '';
+      await ask('bar', { ...p, y: bandY(p.h), dpr: dpr(), rtl: document.documentElement.dir === 'rtl', reduce: matchMedia('(prefers-reduced-motion: reduce)').matches });
+      sig = key; shownSig = '';
     } catch { failed++; sig = ''; if (failed > 2) stop(); return; }
     finally { busy = false; queue(); }
   }
@@ -203,7 +207,12 @@ async function check() {
   if (!r) { checkOn = false; return; } // a phone without the check (the iPhone app): nothing to look at
   if (!live) return checkSoon(3000);
   // put away on purpose (the mushaf's bar down) is fine; anything else the page did not ask for is not
-  const ok = r.attached && r.drawn !== false && (r.away === undefined || !cur || r.away === hiddenNow(cur));
+  let ok = r.attached && r.drawn !== false && (r.away === undefined || !cur || r.away === hiddenNow(cur));
+  // Its band where the page's bar is, and slid up when it is not put away (QA gate runs 232-245: shown and uncovered by
+  // the phone's own account, yet nothing drawn and taps through to the screen under it).
+  const H = BAR.row + 2 + safe().b;
+  if (r.top !== undefined && Math.abs(r.top - Math.round(bandY(H) * dpr())) > 2 * dpr()) ok = false;
+  if (r.slide !== undefined && !r.away && r.slide > 0.5) ok = false;
   if (!ok || r.over.length) console.warn(`[nbar] ${JSON.stringify(r)}`);
   if (!ok && performance.now() - healedAt > 8000) {
     healedAt = performance.now();

@@ -345,6 +345,13 @@ public class StagePlugin extends Plugin {
             if (b != null) {
                 o.put("vis", b.getVisibility()); o.put("z", b.getZ()); o.put("alpha", b.getAlpha());
                 o.put("drawn", b.drawsNow()); o.put("away", b.away()); o.put("w", b.getWidth()); o.put("h", b.getHeight());
+                // the band's top in the page's view (px), where the page's own bar is at (innerHeight - its height) x dpr
+                int[] wa = new int[2], ba = new int[2];
+                if (web != null) web.getLocationInWindow(wa);
+                b.getLocationInWindow(ba);
+                o.put("top", Math.round(b.bandTop() + ba[1] - wa[1])); o.put("bh", Math.round(b.bandH()));
+                o.put("slide", b.slideNow()); o.put("draws", b.draws()); o.put("drawAgo", b.drawnAgo());
+                o.put("pics", b.pics()); o.put("hits", b.hits());
             }
             JSArray over = new JSArray();
             if (attached) {

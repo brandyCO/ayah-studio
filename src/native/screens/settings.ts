@@ -4,6 +4,7 @@
 import { colN, row, type N } from '../nativeUi';
 import { cssBox, cssText } from '../tokens';
 import { Ui as NUi, refreshTextScale } from '../nativeUi';
+import { forceScheme } from '../../schemeForce';
 import { backBar, meCard, Taps, alpha, card, chip, iconArt, iconBtn, img, surface, tx, type Built, type Look } from './base';
 import { t, lang, locale, setLang, type Key } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
@@ -238,7 +239,10 @@ async function build(tp: Taps, L: Look, sub: Page | null, repaint: () => void): 
     label(t('ap.title')),
     chips(...(['dark', 'light', 'system'] as const).map((m) => chip(L, t(`ap.${m}` as Key), later(async () => {
       // The whole app changes with it (the phone's night mode is what the page sees as its colour scheme).
-      haptic(6); appMode = m; await NUi.appearance?.({ mode: m, hash: location.hash }).catch(() => null);
+      haptic(6); appMode = m;
+      const r = await NUi.appearance?.({ mode: m, hash: location.hash }).catch(() => null);
+      // In place, no restart: the page takes the scheme at once (src/scheme.ts), the phone switches its window (Android).
+      forceScheme(typeof r?.night === 'boolean' ? r.night : m === 'dark' ? true : m === 'light' ? false : null);
     }), appMode === m))),
     await item('snd', soundsOn() ? 'bell' : 'bellOff', t(soundsOn() ? 'set.soundsOn' : 'set.soundsOff'), set(() => setSoundsOn(!soundsOn())), soundsOn()),
     await item('hap', hapticsOn() ? 'vibrate' : 'vibrateOff', t(hapticsOn() ? 'set.hapticsOn' : 'set.hapticsOff'), set(() => setHapticsOn(!hapticsOn())), hapticsOn()),

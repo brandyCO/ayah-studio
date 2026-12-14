@@ -24,6 +24,8 @@
   --line: #e7e3da;
   --accent: #0a6e55;
   --accent-ink: #ffffff;
+  /* The mushaf's surah frame in the accent (rgba, for web views without color-mix; theme.ts sets them per theme). */
+  --sf-line: rgba(10, 110, 85, .7); --sf-out: rgba(10, 110, 85, .4); --sf-fill: rgba(10, 110, 85, .07);
   --sel: #e1f2ec;
   --sel-line: #0a6e55;
   --shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
@@ -46,6 +48,7 @@
     --line: #1e2d28;
     --accent: #3dd1ad;
     --accent-ink: #04201a;
+    --sf-line: rgba(61, 209, 173, .7); --sf-out: rgba(61, 209, 173, .4); --sf-fill: rgba(61, 209, 173, .07);
     --sel: #10322a;
     --sel-line: #3dd1ad;
     --brand-bar: linear-gradient(90deg, #22b3a0, #5eead4);
@@ -334,6 +337,7 @@ button { font: inherit; color: inherit; }
   --paper: #fbf6e8; --ink: #1b1b1b;
   --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='280' height='280'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .26 0 0 0 0 .12 0 0 0 .09 0'/%3E%3C/filter%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.014' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .42 0 0 0 0 .2 0 0 0 .1 -.03'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
   --paper-edge: inset 0 0 28px rgba(140, 105, 50, .10), inset 0 0 2px rgba(140, 105, 50, .12);
+  --paper-sheet: 0 0 14px rgba(0, 0, 0, .14);
 }
 @media (prefers-color-scheme: dark) { :root { --paper: #12110e; --ink: #ece6d6; --paper-grain: none; --paper-edge: none; } }
 body.mushaf-mode { background: var(--paper); padding-bottom: 0; overflow: hidden; overscroll-behavior: none; }
@@ -378,16 +382,29 @@ body.mushaf-wide .mushaf-page > * { flex-shrink: 0; }
      inside the page — also when the header is the page's first line. */
   box-sizing: border-box; width: calc(100% - 12px); margin: 0 auto;
   height: calc(var(--lh) * 0.8); display: grid; place-items: center;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent); border-radius: var(--r-pill);
-  outline: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2.5px;
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border: 1.5px solid var(--sf-line); border-radius: var(--r-pill);
+  outline: 1px solid var(--sf-out); outline-offset: 2.5px;
+  background: var(--sf-fill);
+}
+/* Web views older than Chromium 111 (QA's emulator: WebView 109) cannot read color-mix: a declaration using it with var()
+   becomes nothing at all (no frame, a see-through page that the phone's sheet then showed through while swiping, QA 14
+   Dec). They keep the plain colours above; newer ones follow whatever accent the page has. */
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .surah-frame { border-color: color-mix(in srgb, var(--accent) 70%, transparent); outline-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    background: color-mix(in srgb, var(--accent) 7%, transparent); }
 }
 .surah-name { font-size: calc(var(--lh) * 0.62); line-height: 1; color: var(--ink); }
 .mp-basmala svg { height: calc(var(--lh) * 0.8); width: auto; color: var(--ink); }
 .mp-num { flex: none; font-size: var(--fs-xs); color: var(--muted); padding-top: 2px; font-variant-numeric: tabular-nums; }
  /* While a page moves, the sheets cast a soft edge shadow (a page-like feel). */
 /* Always on (it only shows in the gap between sheets), so starting a swipe repaints nothing. */
-.mushaf-strip .mushaf-page { box-shadow: var(--paper-edge), 0 0 14px rgba(0,0,0,.14); }
+.mushaf-strip .mushaf-page { box-shadow: var(--paper-edge), var(--paper-sheet); }
+/* While the phone draws the pages (src/native/mushafNative.ts, `.np`) the page leaves out the paper's grain and the
+   sheets' shadows: the phone's picture of the paper has them (from these same values), and drawing them here too
+   kept a slow GPU busy for 20-60 s after a light start (QA gate runs 238/242; with them off, run 244, light started
+   like dark). */
+body:not(.mushaf-wide) .mushaf.np, body:not(.mushaf-wide) .mushaf.np .mushaf-page { background-image: none; }
+body:not(.mushaf-wide) .mushaf.np .mushaf-strip .mushaf-page { box-shadow: none; }
 /* Each sheet is its own layer: moving the strip or swapping a neighbour repaints no other page. */
 .mushaf-page { will-change: transform; contain: layout paint style; backface-visibility: hidden; }
 /* a page whose font is still downloading: a skeleton of 15 lines with a soft light sweeping across */
@@ -428,7 +445,9 @@ body.mushaf-wide .mushaf-page > * { flex-shrink: 0; }
 @media (prefers-color-scheme: dark) { .mushaf-strip .mushaf-page { box-shadow: 0 0 14px rgba(0,0,0,.6); } }
 /* the living mushaf (src/ui/living.ts): the page tint follows the time of day (--tod, --tod-amt) */
 :root { --tod: #ffffff; --tod-amt: 0%; }
-.mushaf, .mushaf-page { background-color: color-mix(in srgb, var(--paper) calc(100% - var(--tod-amt)), var(--tod)); transition: background-color 2s ease; }
+@supports (color: color-mix(in srgb, red 50%, blue)) { /* older web views keep the plain paper (see .surah-frame) */
+  .mushaf, .mushaf-page { background-color: color-mix(in srgb, var(--paper) calc(100% - var(--tod-amt)), var(--tod)); transition: background-color 2s ease; }
+}
 .mp-mark {
   position: absolute; right: 2px; width: 4px; height: calc(var(--lh) * 0.42); transform: translateY(-50%);
   border-radius: 2px; cursor: pointer;

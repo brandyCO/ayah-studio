@@ -68,9 +68,10 @@ for (const p of pages) {
   const rest = await page.evaluate(() => globalThis.__mushafRest());
   const phoneShot = rest ? await page.locator('.mushaf-view').screenshot({ animations: 'disabled' }) : null;
   if (OUT && phoneShot) fs.writeFileSync(`${OUT}/${s.page}-rest.png`, phoneShot);
-  await page.evaluate(() => globalThis.__mushafMockVis(false));
+  // The page's own paper: while the phone draws the pages it leaves their grain and shadows to the phone (`.np`).
+  await page.evaluate(() => { globalThis.__mushafMockVis(false); document.querySelector('.mushaf')?.classList.remove('np'); });
   const shot = await page.locator('.mushaf-view').screenshot({ animations: 'disabled' });
-  await page.evaluate(() => globalThis.__mushafMockVis(true));
+  await page.evaluate(() => { document.querySelector('.mushaf')?.classList.add('np'); globalThis.__mushafMockVis(true); });
   const pix = await page.evaluate((q) => globalThis.__mushafPix(q), s.page);
   if (!pix) { results.push({ page: s.page, error: 'no picture', state: s }); continue; }
   const mine = Buffer.from(pix.split(',')[1], 'base64');

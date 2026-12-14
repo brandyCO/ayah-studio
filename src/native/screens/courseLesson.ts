@@ -268,7 +268,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   // the next scenes are made ahead (the opening follows the intro card; the ending follows the last card), so a
   // scene's card never opens on an empty frame
   { const sw = Math.min(340, innerWidth - 40), soon = [...r.cards.slice(r.at + 1, r.at + 3), ...(r.at >= r.cards.length - 2 && r.p.endScene ? [r.p.endScene] : [])];
-    for (const c of soon) { const v = c.k === 'read' ? c.view.find((x) => x.t === 'scene') as { id: string } | undefined : undefined; if (v && !livingNow(v.id, sw)) livingMake(v.id, sw, () => {}); } }
+    for (const c of soon) { const v = c.k === 'read' ? c.view.find((x) => x.t === 'scene') as { id: string } | undefined : undefined; if (v && !livingNow(v.id, sw)) livingMake(v.id, sw, () => {});
+      // the next cards' pictures are taken ahead (two at a time in the background), so a picture card opens with all four
+      if (c.k === 'choice') for (const o of c.opts) if (o.pic) void picArt(o.pic); } }
   const sceneV = card.k === 'read' ? card.view.find((v) => v.t === 'scene') as { id: string } | undefined : undefined;
   let sceneN: N | undefined;
   if (sceneV) {
@@ -416,21 +418,21 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     return colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot', ...extra }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
   };
   if (r.sheet) {
-    const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
+    const s = r.sheet, ink = s.ok ? GREEN_E : s.calm ? AMBER_E : RED_E, tone = s.ok ? GREEN : s.calm ? AMBER : RED;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
-    dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
-      row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : '✕', 24, s.now ? WHITE : s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
+    dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(tone, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
+      row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : s.calm ? '↻' : '✕', 24, s.now ? WHITE : tone, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
       s.answer && !s.cite ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       s.cite ? colN({ p: [12, 14, 12, 14], gap: 6, r: 16, bg: th.card, bd: [2, s.cite.myth ? RED : GREEN], anim: 'up', k: `cite${r.asked}` },
         row({ p: [4, 12, 4, 12], r: 10, bg: s.cite.myth ? RED : GREEN, fit: true, anim: 'star', k: `stamp${r.asked}` }, tx(ct(s.cite.myth ? 'c.myth' : 'c.fact').toUpperCase(), 14, WHITE, { wt: 900 })),
-        tx(ct('c.mythSays'), 13, alpha(th.text, 0.6), { wt: 800 }),
+        tx(s.cite.say ?? ct('c.mythSays'), 13, alpha(th.text, 0.6), { wt: 800 }),
         s.cite.ar ? arText(`«${s.cite.q}»`, false, 19, th.text, { ta: 's', lh: 38 }) : tx(`“${s.cite.q}”`, 16, th.text, { wt: 700 }),
         tx(ct('c.source', { s: s.cite.src }), 12, alpha(th.text, 0.6))) : null,
       ...(s.say ? viewNodes([{ t: 'cast', id: s.say.id, name: s.say.who, s: s.say.s }], taps, th, hadith, { cast }) : []),
-      btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
+      btn(ct('c.next'), taps.on(() => r.next()), tone, ink));
     // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays under it, so the bottom is never empty while it rises)
     if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot()), { ...dock, abs: [null, 0, 0, 0] });
   } else {
@@ -477,11 +479,13 @@ function coachArt(cheer: boolean): Promise<string> {
 }
 
 const state = (r: LessonRun, card: Extract<Card, { k: 'choice' }>, k: number) =>
-  r.sheet ? (card.reflect ? (k === r.pick ? 'on' : '') : k === (card.use !== undefined ? r.pick : card.right) ? 'ok' : k === r.pick ? 'bad' : '') : r.pick === k ? 'on' : '';
+  r.sheet ? (card.reflect ? (k === r.pick ? 'on' : '') : k === (card.use !== undefined ? r.pick : card.right) || (r.sheet.ok && k === r.pick) ? 'ok' : k === r.pick ? (card.calm ? 'calm' : 'bad') : '') : r.pick === k ? 'on' : '';
+/** a miss on the Quran's words (lesson sheets): amber, never red */
+const AMBER = '#fff5a524', AMBER_E = '#ffc77c00';
 
 /** A choice / a match button in its state's colours (on blue, right green, wrong red). */
 function optNode(o: Opt, st: string, tap: string | undefined, th: Look, hadith: boolean, n = 0): N {
-  const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, th.card, 0.12), RED_E] : st === 'ok' ? [GREEN, mix(GREEN, th.card, 0.14), GREEN_E]
+  const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, th.card, 0.12), RED_E] : st === 'calm' ? [AMBER, mix(AMBER, th.card, 0.12), AMBER_E] : st === 'ok' ? [GREEN, mix(GREEN, th.card, 0.14), GREEN_E]
     : st === 'on' ? [BLUE, mix(BLUE, th.card, 0.12), BLUE_E] : [alpha(th.text, 0.15), th.card, th.text];
   return colN({ p: o.ar ? [10, 16, 10, 16] : [14, 16, 14, 16], r: 16, bd: [2, line], edge: [2, line], bg: fill, minH: 52, jc: 'c', al: 'c', tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : st === 'bad' && !o.ar ? { anim: 'shake' as const, k: `bad${n}:${o.label}` } : { k: `o${o.label}` }) },
     o.ar ? arText(o.label, !hadith, 19, ink, { lh: 40 }) : tx(o.label, 16, ink, { lh: 23, ta: 'c' }));
@@ -501,7 +505,7 @@ function picArt(svg: string): Promise<string> {
 }
 /** A picture choice: the picture over its words, in the state's colours (as optNode). */
 function picOpt(o: Opt, art: string, st: string, tap: string | undefined, th: Look, hadith: boolean, n = 0): N {
-  const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, th.card, 0.12), RED_E] : st === 'ok' ? [GREEN, mix(GREEN, th.card, 0.14), GREEN_E]
+  const [line, fill, ink] = st === 'bad' ? [RED, mix(RED, th.card, 0.12), RED_E] : st === 'calm' ? [AMBER, mix(AMBER, th.card, 0.12), AMBER_E] : st === 'ok' ? [GREEN, mix(GREEN, th.card, 0.14), GREEN_E]
     : st === 'on' ? [BLUE, mix(BLUE, th.card, 0.12), BLUE_E] : [alpha(th.text, 0.15), th.card, th.text];
   return colN({ grow: 1, p: [10, 8, 10, 8], r: 16, bd: [2, line], edge: [2, line], bg: fill, al: 'c', gap: 6, tap, label: o.label, ...(st === 'ok' ? { anim: 'pop' as const, k: `ok${n}:${o.label}` } : { k: `o${o.label}` }) },
     art ? artN(art, 132, 132) : null,

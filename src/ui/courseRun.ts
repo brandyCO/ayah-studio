@@ -33,6 +33,9 @@ import { spentLabel } from './learnLamps';
 import { sfx, warmSounds } from './sfx';
 import { mark } from '../usage';
 import { sayLines, sayText, voicedOf, stopVoice, voiceOf } from '../data/courseVoice';
+import { sheetFor } from '../data/quranSheets';
+import { keepTry, sheetCards, sheetHadiths, sheetRanges, tryAsked, type SheetCtx } from './quranSheet';
+import { hadithDetail, hadithLang } from '../data/hadith';
 import { answered, cardId, dueLines, flushAnswers, recall, refreshPool, reviewDone, seenFmt, tune } from '../data/courseModel';
 
 export type Kind = Exclude<CourseId, 'memorise'>;
@@ -165,7 +168,7 @@ async function lettersOf(u: Unit): Promise<Letter[]> {
   }));
 }
 
-export type Items = { kind: 'hadith'; items: Hadith[]; foreign: string[]; farA?: string[] } | { kind: 'ayah'; items: Ayah[] } | { kind: 'word'; items: Word[] } | { kind: 'letter'; items: Letter[] };
+export type Items = { kind: 'hadith'; items: Hadith[]; foreign: string[]; farA?: string[] } | { kind: 'ayah'; items: Ayah[]; /** a unit with a lesson sheet (Al-Fatiha pilot) */ sheet?: SheetCtx } | { kind: 'word'; items: Word[] } | { kind: 'letter'; items: Letter[] };
 
 export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items | null> {
   if (isTopic(c)) {
@@ -186,7 +189,20 @@ export async function itemsOf(c: Kind, map: CourseMap, u: Unit): Promise<Items |
     }
     return { kind: 'hadith', items, foreign: (other ?? []).flatMap((x) => x.h ?? []), farA: (other ?? []).map((x) => x.a) };
   }
-  if (c === 'understand') return { kind: 'ayah', items: await ayatOf(u.r ?? []) };
+  if (c === 'understand') {
+    const sh = sheetFor(c, u.id);
+    if (!sh) return { kind: 'ayah', items: await ayatOf(u.r ?? []) };
+    // a sheet unit: its ayat, every ayah its cards quote, its hadiths, and whether the phone can follow a recitation
+    const [items, more, code, hear] = await Promise.all([ayatOf(u.r ?? []), ayatOf(sheetRanges(sh)), hadithLang(),
+      Promise.race([followSupported().catch(() => false), new Promise<boolean>((r) => setTimeout(() => r(false), 200))])]);
+    const hd = new Map<number, { t: string; a: string }>();
+    await Promise.all(sheetHadiths(sh).map(async (x) => {
+      const [d, a] = await Promise.all([hadithDetail(x.id, code), code === 'ar' ? null : hadithDetail(x.id, 'ar')]);
+      if (d) hd.set(x.id, { t: d.t, a: a?.t ?? d.a ?? d.t });
+    }));
+    const ayat = new Map(more.map((y) => [`${y.s}:${y.a}`, y] as const));
+    return { kind: 'ayah', items, sheet: { sheet: sh, ayat, hd, lang: lang(), hear: !speakOff() && hear, playR: playAyat } };
+  }
   if (u.l) return { kind: 'letter', items: await lettersOf(u) };
   return { kind: 'word', items: await wordsOf(u) };
 }
@@ -442,6 +458,7 @@ export function lessonCards(it: Items, c: string, u: string, step: number, seed:
   // struggling one round easier.
   const up = Math.max(0, LEVEL_UP[Math.min(LEVEL_UP.length - 1, Math.max(0, lv))] + adapt), hard = (r: number) => Math.max(0, Math.min(3, r + up + Math.min(0, adapt)));
   const mark = (r: number, cs: Card[]) => (r >= 3 && adapt > 0 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
+  if (it.kind === 'ayah' && it.sheet) return sheetCards(it.sheet, step, seed, ROUNDS, UNIT_ROUNDS);
   if (step < UNIT_ROUNDS && isArc(c, u, it)) return arcCards(it as Extract<Items, { kind: 'hadith' }>, c, u, step, seed);
   const n = it.items.length;
   const idx = Array.from({ length: n }, (_, i) => i);
@@ -558,7 +575,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     : lessonCards(it, c, unitId, step, seed + step, map.levels.findIndex((l) => l.units.some((x) => x.id === unitId)), adaptOf(c));
   const cards = withOpts(!test && adaptOf(c) < 0 ? cards0.map(easier) : cards0);
   // Page map (spec 19): one ayah of the lesson placed on its mushaf page (the layout loads in the background; not there yet = next time)
-  if (!test && it.kind === 'ayah' && it.items.length) {
+  if (!test && it.kind === 'ayah' && it.items.length && !it.sheet) {
     const m = peekMushaf() ?? await Promise.race([loadMushaf().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 1200))]);
     const ii = (seed + step) % it.items.length, pm = m ? pageMapCard(it.items[ii], ii, m) : null;
     if (pm) { let after = -1; cards.forEach((x, j) => { if (x.item === ii && x.k === 'read') after = j; }); cards.splice(after >= 0 ? Math.min(cards.length, after + 3) : cards.length, 0, pm); }
@@ -573,7 +590,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   // Speaking (Duolingo's): one card a lesson asks the learner to say the new Arabic aloud, where the phone hears Arabic.
   // (asked once per start, and warmed by the path: on a phone it asks each recogniser, up to 1.5 s each, so a lesson never
   // waits on it: not known yet = no speaking card this time; QA run 150, the first card took > 3 s at 6x)
-  if (!test && !speakOff() && await Promise.race([followSupported().catch(() => false), new Promise<boolean>((r) => setTimeout(() => r(false), 200))])) {
+  if (!test && !speakOff() && !(it.kind === 'ayah' && it.sheet) && await Promise.race([followSupported().catch(() => false), new Promise<boolean>((r) => setTimeout(() => r(false), 200))])) {
     const first = cards.find((x) => x.item >= 0 && x.k !== 'read')?.item ?? -1;
     const sp = first >= 0 ? speakText(it, first) : null;
     if (sp) {
@@ -666,7 +683,7 @@ async function prepareReview(c: Kind, map: CourseMap, units: Unit[], u: Unit): P
   return { c, unitId: first.id, which: 'review', test: false, step: UNIT_ROUNDS, map, units, u: first, cards: withOpts(cards), mode: 'review', unitOf };
 }
 
-export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string }; /** myth or fact: the stamp and the hadith's words */ cite?: { myth: boolean; q: string; ar: boolean; src: string } }
+export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string }; /** myth or fact: the stamp and the hadith's words */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string }; /** a miss on the Quran's words: shown calmly, never red */ calm?: boolean }
 /** A lesson in play. Every action changes the state and calls `changed`; the screens draw `this` again. */
 export class LessonRun {
   readonly cards: Card[];
@@ -963,7 +980,7 @@ export class LessonRun {
   check() {
     const c = this.card;
     if (!c || !this.canCheck) return;
-    if (c.k === 'choice') this.judge(c, c.use !== undefined || this.pick === c.right, c.opts[c.right]?.pic ? null : c.opts[c.right] ?? null);
+    if (c.k === 'choice') this.judge(c, c.use !== undefined || this.pick === c.right || !!c.alsoOk?.includes(this.pick), c.opts[c.right]?.pic ? null : c.opts[c.right] ?? null);
     else if (c.k === 'type') this.judge(c, typedOk(this.typed, c.answers, c.ar), { label: c.answers[0], ar: c.ar });
     else if (c.k === 'trace') this.judge(c, this.traceScore >= TRACE_OK, null);
     else if (c.k === 'order') this.judge(c, this.chosen.length === c.pieces.length && this.chosen.every((v, k) => pieceText(c, v) === c.pieces[k]), { label: c.pieces.join(' '), ar: c.ar });
@@ -976,11 +993,13 @@ export class LessonRun {
     if (card.use !== undefined && card.k === 'choice') { // any pick is right: a reminder at that time (the last: none)
       haptic(10); sfx.pop(1);
       if (this.pick < 3) void remindUse(this.pick, ct('c.useNote'), card.use, `#/learn/c/${c}/${unitId}/practice`);
+      if (card.tryLine && this.pick < 3) keepTry(card.tryLine);
       this.sheet = { ok: true, answer: null, title: ct(this.pick < 3 ? 'c.useSet' : 'c.useOk') };
       this.emit(); return;
     }
     if (card.reflect) { // no wrong answer: a soft thank-you, nothing counted
       haptic(10);
+      if (card.tried) tryAsked();
       if (card.chatOut) { // Chat it out: the friend reacts, the hadith speaks; only an anonymous count of the pick (to improve the scenes)
         chatAnswered(card, this.pick);
         mark(`ev:${card.key.replace(/:/g, '-')}-p${this.pick}${card.chatOut.good.includes(this.pick) ? 'g' : ''}`);
@@ -1007,7 +1026,8 @@ export class LessonRun {
     } else {
       // spec 9 (steps): the first try is free; the card comes back with its hint
       const free = !!card.free && !this.missed.has(card);
-      this.combo = 0; if (!free) this.mistakes++; sfx.wrong();
+      this.combo = 0; if (!free) this.mistakes++;
+      if (card.calm) haptic(); else sfx.wrong(); // the Quran's words: no buzzer
       setWeak(c, unitId, card.item, true);
       if (card.ln != null && !this.p.test) setWeakLine(c, unitId, card.item, card.ln, true);
       if (!this.missed.has(card)) {
@@ -1015,13 +1035,15 @@ export class LessonRun {
         if (!this.missed.size && !this.p.test && this.p.mode !== 'legend') this.cards.push(this.reviewCard());
         this.missed.add(card); this.cards.push(card);
       }
-      if (!this.lampless && !free) dimLamp();
+      if (!this.lampless && !free && !card.noLamp) dimLamp();
       if (free) this.freeTry = true;
     }
     const picked = !ok && card.k === 'choice' && this.pick >= 0 ? card.opts[this.pick]?.note : undefined;
-    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : [picked && ct('c.pickedWas', { x: picked }), note, card.why].filter(Boolean).join('\n') || undefined, title: !ok && this.freeTry ? ct('c.freeTry') : ok ? (this.missed.has(card) ? ct('c.gotNow') : ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3])) : ct('c.answer'), now: ok && this.missed.has(card),
+    const calm = !ok && !!card.calm;
+    this.sheet = { ok, answer: ok ? null : answer, why: ok ? (card.whyAll && card.why ? card.why : undefined) : [picked && ct('c.pickedWas', { x: picked }), note, card.why].filter(Boolean).join('\n') || undefined, title: !ok && this.freeTry ? ct('c.freeTry') : ok ? (this.missed.has(card) ? ct('c.gotNow') : ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3])) : calm ? ct('c.calmTitle') : ct('c.answer'), now: ok && this.missed.has(card),
+      ...(calm ? { calm } : {}),
       ...(card.cite ? { cite: card.cite } : {}),
-      ...(card.scene ? { say: { id: card.scene.id, who: card.scene.who, s: card.scene.re[ok ? 0 : 1] } } : {}) };
+      ...(card.scene ? { say: { id: card.scene.id, who: card.scene.who, s: card.scene.re[ok && (card.k !== 'choice' || this.pick === card.right) ? 0 : 1] } } : {}) };
     this.emit();
   }
   /** The answer sheet's Next. */

@@ -52,7 +52,11 @@ export type Card = CardBase & { hook?: boolean; /** asked right after its teachi
   /** a say-it-along card: Continue waits for this many taps */ count?: number;
   /** page map (spec 19): the mushaf page's 15 rows (h header, b basmala, t text); the options are its rows */ page?: { p: number; rows: ('h' | 'b' | 't')[] };
   /** the first wrong try costs nothing (no lamp, not counted); the card comes back with its hint (spec 9: steps) */ free?: boolean;
-  /** myth or fact (spec 10): the stamp and the hadith's own words that settle it, shown after any answer */ cite?: { myth: boolean; q: string; ar: boolean; src: string };
+  /** myth or fact (spec 10): the stamp and the hadith's own words that settle it, shown after any answer (`say`: its heading, default "What the hadith says") */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string };
+  /** lesson sheets (Understand the Quran, Marwan 14 Dec): the why shown after a right answer too; no lamp lost on a miss;
+   *  a miss on the Quran's own words shown calmly ("Here's how it goes", never red); other picks that are also right
+   *  (a scenario's good answer); Try it today's line (asked about the next day); the next-day "Did you try it?" */
+  whyAll?: boolean; noLamp?: boolean; calm?: boolean; alsoOk?: number[]; tryLine?: { en: string; ar: string }; tried?: boolean;
   /** a scenario (spec 11): the cast friend who asked, and their reaction to a right / a wrong pick */ scene?: { id: string; who: string; re: [string, string] } };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }

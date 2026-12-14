@@ -43,7 +43,8 @@ async function richArt(key: string, segs: Seg[], o: RichO): Promise<[string, num
   if (hasArt(key)) return [key, H]; // kept on the phone from an earlier open (a restart too): only its size is needed
   const sc = dpr(), c = document.createElement('canvas');
   c.width = Math.round(o.w * sc); c.height = Math.round(H * sc);
-  const g = c.getContext('2d')!;
+  // CPU canvases here: drawn once and read back, never waiting on a busy GPU (QA gate runs 251/254, light start)
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.scale(sc, sc);
   g.font = `${o.z}px ${o.font}`;
   g.textBaseline = 'middle';
@@ -79,7 +80,7 @@ async function photoArt(id: number, w: number, P: ReturnType<typeof palette>, ba
   try { await im.decode(); } catch { return ''; }
   const h = Math.round(w * 1.25), sc = dpr(), c = document.createElement('canvas');
   c.width = Math.round(w * sc); c.height = Math.round(h * sc);
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
   g.scale(sc, sc);
   // background: center top / cover (Goals' band: center 20%)
   const k = Math.max(w / im.naturalWidth, h / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k;

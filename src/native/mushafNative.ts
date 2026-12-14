@@ -66,7 +66,7 @@ export interface Arm {
 
 export const Mushaf = registerPlugin<MushafPlugin>('Mushaf');
 
-type Mock = (k: string, o: unknown) => void;
+type Mock = (k: string, o: unknown) => unknown;
 const mock = () => (globalThis as { __mushaf?: Mock }).__mushaf;
 
 /** Whether the phone turns the pages here. */
@@ -78,7 +78,7 @@ export function nativePagesOn(): boolean {
 
 function send<K extends 'arm' | 'paper' | 'page' | 'draw' | 'off'>(k: K, o: Parameters<MushafPlugin[K]>[0]): Promise<unknown> {
   const m = mock();
-  if (m) { m(k, o); return Promise.resolve(); }
+  if (m) return Promise.resolve(m(k, o));
   return (Mushaf[k] as (x: unknown) => Promise<unknown>)(o);
 }
 function on(e: 'turn' | 'moving' | 'fail', f: (e: never) => void): () => void {
@@ -120,13 +120,13 @@ function base64(c: HTMLCanvasElement): Promise<string> {
 }
 
 interface Shadow { color: string; x: number; y: number; blur: number; spread: number; inset: boolean }
-/** A computed box-shadow list ("rgba(…) 0px 0px 28px 0px inset, …"). */
+/** A box-shadow list, computed ("rgba(…) 0px 0px 28px 0px inset, …") or as written ("inset 0 0 28px rgba(…)"). */
 export function shadows(v: string): Shadow[] {
   if (!v || v === 'none') return [];
   const out: Shadow[] = [];
   for (const part of v.split(/,(?![^(]*\))/)) {
     const color = part.match(/(rgba?|hsla?|color)\([^)]*\)|#[0-9a-f]+/i)?.[0] ?? 'rgba(0,0,0,0)';
-    const nums = part.replace(color, '').match(/-?[\d.]+px/g)?.map(parseFloat) ?? [];
+    const nums = part.replace(color, '').match(/-?(?:\d+\.?\d*|\.\d+)(?:px)?/g)?.map(parseFloat) ?? []; // "0" too, as written
     out.push({ color, x: nums[0] ?? 0, y: nums[1] ?? 0, blur: nums[2] ?? 0, spread: nums[3] ?? 0, inset: /\binset\b/.test(part) });
   }
   return out;
@@ -143,8 +143,15 @@ function image(src: string): Promise<HTMLImageElement> {
   return p;
 }
 
-/** The grain tile a page paints (light mode's paper texture), or '' (dark mode, old-phone mode). */
-export const grainUrl = (pg: HTMLElement) => /url\("?(.*?)"?\)$/.exec(getComputedStyle(pg).backgroundImage)?.[1] ?? '';
+/** The grain tile a page paints (light mode's paper texture), or '' (dark mode, old-phone mode). Read from the page's
+ *  own value: while the phone draws the pages, the page leaves the grain and the shadows out (styles.css `.np`). */
+export const grainUrl = (pg: HTMLElement) => /url\("?(.*?)"?\)$/.exec(getComputedStyle(pg).getPropertyValue('--paper-grain').trim())?.[1] ?? '';
+/** The sheet's shadows as the page would draw them (`.mushaf-strip .mushaf-page` in styles.css): none when the edge is
+ *  none (dark, old-phone mode: the whole list is then invalid, so the sheet's own shadow goes too). */
+export function paperShadow(pg: HTMLElement): string {
+  const cs = getComputedStyle(pg), edge = cs.getPropertyValue('--paper-edge').trim(), sheet = cs.getPropertyValue('--paper-sheet').trim();
+  return !edge || edge === 'none' ? 'none' : sheet ? `${edge}, ${sheet}` : edge;
+}
 const grains = new Map<string, Promise<string>>();
 /** The grain tile at the screen's scale as PNG base64, made once a session per scale (noise does not compress: it is
  *  1.4 MB at 2.75×, so it goes to the phone once, never inside the paper, which it made 3.4 MB a send). */
@@ -153,9 +160,8 @@ function grainTile(url: string, dpr: number): Promise<string> {
   let p = grains.get(k);
   if (!p) {
     p = image(url).then((t) => {
-      const c = document.createElement('canvas');
-      c.width = Math.round((t.naturalWidth || 280) * dpr); c.height = Math.round((t.naturalHeight || 280) * dpr);
-      c.getContext('2d')!.drawImage(t, 0, 0, c.width, c.height);
+      const [c, x] = cpuCanvas((t.naturalWidth || 280) * dpr, (t.naturalHeight || 280) * dpr);
+      x.drawImage(t, 0, 0, c.width, c.height);
       return base64(c);
     });
     p.catch(() => grains.delete(k));
@@ -164,25 +170,61 @@ function grainTile(url: string, dpr: number): Promise<string> {
   return p;
 }
 
+/** A canvas drawn and read on the CPU. A GPU canvas waits on the GPU process to be made and read back; on a phone
+ *  whose GPU is slow or busy (the emulator's software GPU while light mode's first screen rasterises) that held the
+ *  page's main thread for seconds in light mode only (QA gate run 235: 36 s at 6x in the paper's canvas, the opening
+ *  left on screen 9 s). The paper, the grain tile and the ink are drawn once and sent as PNG: the CPU's work. */
+function cpuCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  return [c, c.getContext('2d', { willReadFrequently: true })!];
+}
+
+/** One shadow of the sheet on its own canvas, the size of the paper's canvas (`m` CSS px round the sheet), drawn at
+ *  `k` canvas px a CSS px: a wide blur is smooth, so it is drawn small and stretched (no visible difference) and costs
+ *  a few percent of drawing it at the screen's scale. The shape lies far off the canvas and only its shadow is
+ *  brought back (`shadowOffset`), so nothing sharp is stretched. Inset: the shadow of a frame round the sheet. */
+function shadowLayer(w: number, h: number, m: number, s: Shadow, dpr: number): HTMLCanvasElement {
+  const k = Math.min(dpr, Math.max(0.5, 8 / Math.max(s.blur, 1)));
+  const [c, x] = cpuCanvas((w + 2 * m) * k, (h + 2 * m) * k);
+  x.setTransform(k, 0, 0, k, m * k, m * k);
+  const away = w + h + 4 * m + 400 + 4 * s.blur;
+  x.shadowColor = s.color; x.shadowBlur = s.blur * k; x.shadowOffsetX = (s.x + away) * k; x.shadowOffsetY = s.y * k;
+  x.fillStyle = '#000';
+  if (s.inset) {
+    const big = s.blur * 1.5 + Math.abs(s.x) + Math.abs(s.y) + 8;
+    x.beginPath();
+    x.rect(-big - away, -big, w + 2 * big, h + 2 * big);
+    x.rect(s.spread - away, s.spread, w - 2 * s.spread, h - 2 * s.spread);
+    x.fill('evenodd');
+  } else x.fillRect(-s.spread - away, -s.spread, w + 2 * s.spread, h + 2 * s.spread);
+  return c;
+}
+
+/** The page's paper as a solid colour, so the phone's sheet never lets the web page under it show through. QA 14 Dec: on
+ *  a web view without color-mix (WebView 109) the page's own background was see-through, and its words showed twice
+ *  while a sheet moved over them. */
+export function solidPaper(el: Element): string {
+  const cs = getComputedStyle(el);
+  for (const c of [cs.backgroundColor, cs.getPropertyValue('--paper'), getComputedStyle(document.body).backgroundColor]) {
+    if (c && c.trim() && argb(c).startsWith('#ff')) return c.trim();
+  }
+  return matchMedia('(prefers-color-scheme: dark)').matches ? '#12110e' : '#fbf6e8';
+}
+
 /** The paper as the page paints it: the outer shadow, the paper colour, the grain tile from the page's top left
  *  (unless `grain` is false: the phone repeats it itself) and the inner edge, on a canvas `m` CSS px larger on every side. */
 export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain = true): Promise<HTMLCanvasElement> {
   const cs = getComputedStyle(pg);
   const w = pg.offsetWidth, h = pg.offsetHeight;
-  const c = document.createElement('canvas');
-  c.width = Math.round((w + 2 * m) * dpr); c.height = Math.round((h + 2 * m) * dpr);
-  const x = c.getContext('2d')!;
+  const [c, x] = cpuCanvas((w + 2 * m) * dpr, (h + 2 * m) * dpr);
   x.setTransform(dpr, 0, 0, dpr, m * dpr, m * dpr);
-  const sh = shadows(cs.boxShadow);
-  // Outer shadows under the sheet (blur → canvas shadowBlur: both a Gaussian of half the value, in device px).
-  for (const s of sh.filter((s) => !s.inset)) {
-    x.save();
-    x.shadowColor = s.color; x.shadowBlur = s.blur * dpr; x.shadowOffsetX = s.x * dpr; x.shadowOffsetY = s.y * dpr;
-    x.fillStyle = '#000';
-    x.fillRect(-s.spread, -s.spread, w + 2 * s.spread, h + 2 * s.spread);
-    x.restore();
-  }
+  const sh = shadows(paperShadow(pg));
+  // Outer shadows under the sheet (blur → canvas shadowBlur: both a Gaussian of half the value).
+  for (const s of sh.filter((s) => !s.inset)) x.drawImage(shadowLayer(w, h, m, s, dpr), -m, -m, w + 2 * m, h + 2 * m);
   x.clearRect(0, 0, w, h);
+  x.fillStyle = solidPaper(pg);
+  x.fillRect(0, 0, w, h);
   x.fillStyle = cs.backgroundColor;
   x.fillRect(0, 0, w, h);
   const url = grain ? grainUrl(pg) : '';
@@ -190,25 +232,19 @@ export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain 
     // The tile drawn at the screen's own scale, as the page rasterises it.
     const t = await image(url);
     const tw = t.naturalWidth || 280, th = t.naturalHeight || 280;
-    const tile = document.createElement('canvas');
-    tile.width = Math.round(tw * dpr); tile.height = Math.round(th * dpr);
-    tile.getContext('2d')!.drawImage(t, 0, 0, tile.width, tile.height);
+    const [tile, tx] = cpuCanvas(tw * dpr, th * dpr);
+    tx.drawImage(t, 0, 0, tile.width, tile.height);
     const pat = x.createPattern(tile, 'repeat')!;
     pat.setTransform(new DOMMatrix([1 / dpr, 0, 0, 1 / dpr, 0, 0]));
     x.fillStyle = pat;
     x.fillRect(0, 0, w, h);
   }
-  // Inner edges: the shadow of a frame around the sheet, seen only inside it.
-  for (const s of sh.filter((s) => s.inset)) {
+  // Inner edges, seen only inside the sheet.
+  const ins = sh.filter((s) => s.inset);
+  if (ins.length) {
     x.save();
     x.beginPath(); x.rect(0, 0, w, h); x.clip();
-    x.shadowColor = s.color; x.shadowBlur = s.blur * dpr; x.shadowOffsetX = s.x * dpr; x.shadowOffsetY = s.y * dpr;
-    x.beginPath();
-    const big = s.blur * 3 + 50;
-    x.rect(-big, -big, w + 2 * big, h + 2 * big);
-    x.rect(s.spread, s.spread, w - 2 * s.spread, h - 2 * s.spread);
-    x.fillStyle = '#000';
-    x.fill('evenodd');
+    for (const s of ins) x.drawImage(shadowLayer(w, h, m, s, dpr), -m, -m, w + 2 * m, h + 2 * m);
     x.restore();
   }
   return c;
@@ -250,9 +286,7 @@ export async function paintInk(pg: HTMLElement, dpr: number): Promise<{ canvas: 
   const w = pg.offsetWidth, h = pg.offsetHeight;
   const sx = at.width / w || 1; // a page caught mid-transform (never scaled, but stay exact)
   snapDpr = dpr;
-  const c = document.createElement('canvas');
-  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-  const x = c.getContext('2d')!;
+  const [c, x] = cpuCanvas(w * dpr, h * dpr);
   x.setTransform(dpr / sx, 0, 0, dpr / sx, 0, 0);
   x.direction = 'rtl';
   const cs = getComputedStyle(pg);
@@ -346,6 +380,15 @@ const M = 24; // room around the paper for the sheet's shadow (14 px blur)
 export function startNativePages(r: Reader) {
   let turn = 0, dead = false, failed = 0, last = '', busy = false, queued = false;
   let paperSig = '', grainSig = ''; // grainSig: the grain tile the phone holds (it says when it lost it)
+  // The grain tile may go now (a quiet moment after the first screen). Making it (an SVG noise drawn and encoded as a
+  // 1.4 MB PNG) and passing it over the bridge held up the first screen in light mode only (QA run 203: the opening
+  // stayed while dark was already on Read, and a first tap landed late). The phone keeps it from then on, also
+  // between starts, so usually it never goes again; until it is there the paper shows without its faint grain.
+  let grainOk = '', grainAsked = '';
+  // The grain going over once it may: the phone keeps drawing the page on the plain paper meanwhile (the paper's
+  // version is not cleared, which handed the page back to the web's own plain paper for the seconds the tile took to
+  // make and pass over: QA gate run 248, light, a flat page right after the first tap, the grain ~8 s later).
+  let regrain = false, restSeen = false;
   const have = new Map<number, string>(); // page → the picture's version the phone holds
 
   const dprNow = () => window.devicePixelRatio || 1;
@@ -366,7 +409,7 @@ export function startNativePages(r: Reader) {
   }
   function paperSigOf(pg: HTMLElement) {
     const cs = getComputedStyle(pg);
-    return [pg.offsetWidth, pg.offsetHeight, dprNow(), cs.backgroundColor, cs.boxShadow, cs.backgroundImage.length].join('|');
+    return [pg.offsetWidth, pg.offsetHeight, dprNow(), cs.backgroundColor, paperShadow(pg), grainUrl(pg).length].join('|');
   }
 
   function armNow(): Arm {
@@ -401,7 +444,7 @@ export function startNativePages(r: Reader) {
     const cs = getComputedStyle(root), acc = cs.getPropertyValue('--accent');
     colors = {
       play: argb(acc, 0.13), word: argb(acc), sel: argb(cs.getPropertyValue('--sel') || 'rgba(0,0,0,.1)'),
-      back: argb(getComputedStyle(r.area).backgroundColor), skel: argb(cs.color, 0.08),
+      back: argb(solidPaper(r.area)), skel: argb(cs.color, 0.08),
     };
     colorKey = k;
     return colors;
@@ -432,13 +475,26 @@ export function startNativePages(r: Reader) {
     if (!cur || wide()) return false;
     const dpr = dprNow();
     const ps = paperSigOf(cur);
-    if (ps !== paperSig) {
+    if (ps !== paperSig || regrain) {
+      const again = regrain && ps === paperSig;
+      regrain = false;
+      const t0 = performance.now();
       const c = await paintPaper(cur, dpr, M, false);
+      if (import.meta.env.DEV) ((globalThis as { __mushafPaper?: number[] }).__mushafPaper ??= []).push(performance.now() - t0);
       const url = grainUrl(cur), gsig = url ? `${dpr}|${url.length}` : '';
-      const o = { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(getComputedStyle(r.area).backgroundColor), gsig };
-      const got = await send('paper', gsig && gsig !== grainSig ? { ...o, grain: await grainTile(url, dpr) } : o) as { need?: boolean } | undefined;
-      if (got?.need && gsig) await send('paper', { ...o, grain: await grainTile(url, dpr) });
-      paperSig = ps; grainSig = gsig;
+      const o = { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(solidPaper(r.area)), gsig };
+      const ok = !!gsig && gsig === grainOk;
+      const got = await send('paper', ok && gsig !== grainSig ? { ...o, grain: await grainTile(url, dpr) } : o) as { need?: boolean } | undefined;
+      if (got?.need && gsig) {
+        if (ok) await send('paper', { ...o, grain: await grainTile(url, dpr) });
+        else if (grainAsked !== gsig) {
+          grainAsked = gsig;
+          void import('../quiet').then((q) => q.whenQuiet(() => { if (dead) return; grainOk = gsig; regrain = true; soon(); }, 2500, 15000));
+        }
+      }
+      paperSig = ps; grainSig = got?.need && !ok ? '' : gsig;
+      // when the phone's page first shows, and when its grain does (the QA rig keeps these lines)
+      if (again && grainSig) console.info(`[mnat] grain on the phone at ${Math.round(performance.now())} ms`);
       return true;
     }
     // The page, the next one (the one a reader swipes to), the previous, then two away.
@@ -498,7 +554,9 @@ export function startNativePages(r: Reader) {
       // Ready only once the page shown has been painted (two frames: laid out, then on the screen).
       if (a.ready) await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
       if (dead) return;
-      send('arm', a.ready ? { ...armNow(), turn: a.turn } : a).catch(problem);
+      const b = a.ready ? { ...armNow(), turn: a.turn } : a;
+      if (b.rest && !restSeen) { restSeen = true; console.info(`[mnat] phone page ${b.page} at ${Math.round(performance.now())} ms, grain ${grainSig ? 'on' : 'none'}`); }
+      send('arm', b).catch(problem);
     }
     if (busy) return;
     busy = true;
@@ -540,13 +598,14 @@ export function startNativePages(r: Reader) {
 
   function problem(e: unknown) {
     failed++;
-    paperSig = ''; grainSig = ''; have.clear(); last = '';
+    paperSig = ''; grainSig = ''; regrain = false; have.clear(); last = '';
     if (failed > 2) stop(String(e));
     else queue();
   }
   function stop(why?: string, until?: Promise<unknown>) {
     if (dead) return;
     dead = true;
+    r.area.classList.remove('np'); // the page draws its own paper again (styles.css)
     offs.forEach((f) => f());
     clearInterval(tick); clearTimeout(soonT);
     watch.disconnect();

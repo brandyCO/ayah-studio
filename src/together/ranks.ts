@@ -225,7 +225,12 @@ const keep = (key: string, v: unknown) => {
   keptTimes[key] = Date.now();
   clearTimeout(keepTimer);
   keepTimer = window.setTimeout(() => {
-    try { localStorage.setItem(STORE, JSON.stringify({ who: account()?.id, v: kept ?? {}, t: keptTimes })); } catch { /* full */ }
+    // Read back first: an answer kept before the account was known, or just before it changed (`kept` emptied), used to
+    // write an empty copy over the phone's whole league and status, so the next Ranks open drew grey rows until the
+    // network answered (QA gate runs 221/222 with the bench: only challenges, duel, cheers and feats were left).
+    const all = keptAll(), who = account()?.id;
+    if (!who) return;
+    try { localStorage.setItem(STORE, JSON.stringify({ who, v: all, t: keptTimes })); } catch { /* full */ }
     // The inbox bell counts prizes and challenge chests from these (src/ui/inbox.ts).
     window.dispatchEvent(new Event('rank-cache'));
   }, 400);

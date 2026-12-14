@@ -164,9 +164,16 @@ public class MushafPlugin extends Plugin {
             final int back = color(call.getString("back"), 0xff000000);
             final String gsig = call.getString("gsig"), gd = call.getString("grain");
             if (gd != null && !gd.isEmpty()) {
-                Bitmap g = soft(gd);
-                if (g != null) { if (grainBm != null && grainBm != g) grainBm.recycle(); grainBm = g; grainSig = gsig == null ? "" : gsig; }
+                // kept the plain way (not a hardware bitmap): a shader repeats it while the paper is composed
+                byte[] bytes = Base64.decode(gd, Base64.DEFAULT);
+                Bitmap g = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                if (g != null) { if (grainBm != null && grainBm != g) grainBm.recycle(); grainBm = g; grainSig = gsig == null ? "" : gsig; keepGrain(grainSig, bytes); }
             } else if (gsig != null && gsig.isEmpty() && grainBm != null) { grainBm.recycle(); grainBm = null; grainSig = ""; }
+            else if (gsig != null && !gsig.isEmpty() && !gsig.equals(grainSig)) {
+                // kept from an earlier start: the page need not make it and pass it over again (it held up the first screen)
+                Bitmap g = keptGrain(gsig);
+                if (g != null) { if (grainBm != null) grainBm.recycle(); grainBm = g; grainSig = gsig; }
+            }
             final boolean wants = gsig != null && !gsig.isEmpty();
             final boolean need = wants && (grainBm == null || !gsig.equals(grainSig));
             final Bitmap bm = wants && !need ? grained(call.getString("png"), grainBm, m, w, h) : decode(call.getString("png"));
@@ -180,6 +187,30 @@ public class MushafPlugin extends Plugin {
                 } catch (Throwable e) { fail(e); call.reject(String.valueOf(e)); }
             });
         } catch (Throwable e) { fail(e); call.reject(String.valueOf(e)); }
+    }
+
+    /** The grain tile on disk (app cache), by its name: one file, the latest tile. */
+    private java.io.File grainFile() { return new java.io.File(getContext().getCacheDir(), "paper-grain.png"); }
+    private java.io.File grainName() { return new java.io.File(getContext().getCacheDir(), "paper-grain.sig"); }
+    private void keepGrain(String sig, byte[] png) {
+        try {
+            java.io.File f = grainFile(), t = new java.io.File(f.getPath() + ".part");
+            grainName().delete(); // the name goes last, so a half-written pair is never taken
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(t)) { o.write(png); }
+            if (!t.renameTo(f)) return;
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(grainName())) { o.write(sig.getBytes("UTF-8")); }
+        } catch (Throwable ignored) { /* the page sends it again next time */ }
+    }
+    private Bitmap keptGrain(String sig) {
+        try {
+            java.io.File n = grainName(), f = grainFile();
+            if (!n.exists() || !f.exists()) return null;
+            byte[] b = new byte[(int) Math.min(256, n.length())];
+            int len;
+            try (java.io.FileInputStream i = new java.io.FileInputStream(n)) { len = Math.max(0, i.read(b)); }
+            if (!sig.equals(new String(b, 0, len, "UTF-8"))) return null;
+            return BitmapFactory.decodeFile(f.getPath());
+        } catch (Throwable e) { return null; }
     }
 
     /** The paper with the grain tile repeated over the sheet inside its shadow margin, from the sheet's top left. */
@@ -198,13 +229,6 @@ public class MushafPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= 26) { Bitmap hw = b.copy(Bitmap.Config.HARDWARE, false); if (hw != null) { b.recycle(); return hw; } }
         b.prepareToDraw();
         return b;
-    }
-
-    /** A picture kept the plain way (not a hardware bitmap): a shader repeats it while the paper is composed. */
-    private static Bitmap soft(String b64) {
-        if (b64 == null || b64.isEmpty()) return null;
-        byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
     }
 
     @PluginMethod

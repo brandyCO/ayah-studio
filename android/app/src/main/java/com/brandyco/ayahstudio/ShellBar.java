@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.animation.AnimationUtils;
@@ -21,6 +22,8 @@ public class ShellBar extends View {
 
     private Item[] items = new Item[0];
     private Bitmap bg;
+    private boolean bgInk; private int offInk, onInk;
+    private int draws; private long drawnAt;
     private float bw, bh, by, dpr = 1;
     private boolean reduce;
     private int active = -1, pressed = -1;
@@ -47,6 +50,8 @@ public class ShellBar extends View {
         if (this.bg != null && this.bg != bg) this.bg.recycle();
         for (Item it : this.items) { if (it.off != null) it.off.recycle(); if (it.on != null) it.on.recycle(); }
         this.bg = bg; this.items = items; bw = w; bh = h; by = y; this.dpr = dpr; this.reduce = reduce;
+        bgInk = ink(bg); offInk = 0; onInk = 0;
+        for (Item it : items) { if (ink(it.off)) offInk++; if (ink(it.on)) onInk++; }
         shown = true;
         invalidate();
     }
@@ -69,6 +74,38 @@ public class ShellBar extends View {
     /** The bar's band in this view, px. */
     float bandTop() { return by * dpr; }
     float bandH() { return bh * dpr; }
+    /** For StagePlugin.barCheck (QA gate runs 232-245, light: the bar said shown, yet nothing showed and taps went
+     *  through): how far it is slid away as last drawn, how often and how long ago it drew, its pictures, and which
+     *  button a touch at each button's middle reaches (-1: none, the page takes it). */
+    float slideNow() { return slide; }
+    int draws() { return draws; }
+    long drawnAgo() { return draws == 0 ? -1 : SystemClock.uptimeMillis() - drawnAt; }
+    String pics() {
+        int off = 0, on = 0;
+        for (Item it : items) { if (it.off != null) off++; if (it.on != null) on++; }
+        return (bg == null ? "bg none" : "bg " + bg.getWidth() + "x" + bg.getHeight() + (bgInk ? " ink" : " clear"))
+            + " | off " + offInk + "/" + off + " | on " + onInk + "/" + on + " of " + items.length;
+    }
+    String hits() {
+        StringBuilder b = new StringBuilder();
+        float top = by * dpr;
+        for (int i = 0; i < items.length && i < 8; i++) {
+            Item it = items[i];
+            float x = (it.x + it.w / 2) * dpr, y = top + (it.y + it.hy + (it.h - it.hy) / 2) * dpr;
+            if (i > 0) b.append(',');
+            b.append(hit(x, y));
+        }
+        return b.toString();
+    }
+    /** Whether a picture has anything in it (sampled on a 32 x 32 grid): one read back blank would draw nothing. */
+    static boolean ink(Bitmap b) {
+        if (b == null || b.isRecycled()) return false;
+        int w = b.getWidth(), h = b.getHeight();
+        for (int j = 0; j < 32; j++) for (int i = 0; i < 32; i++) {
+            if ((b.getPixel(Math.min(w - 1, (2 * i + 1) * w / 64), Math.min(h - 1, (2 * j + 1) * h / 64)) >>> 24) != 0) return true;
+        }
+        return false;
+    }
 
     private static float clamp(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
     private static float easeOut(float t) { float q = 1 - clamp(t); return 1 - q * q * q; }
@@ -76,6 +113,7 @@ public class ShellBar extends View {
     private static float spring(float t) { t = clamp(t); return (float) (1 - Math.exp(-6 * t) * Math.cos(9.5 * t)); }
 
     @Override protected void onDraw(Canvas c) {
+        draws++; drawnAt = SystemClock.uptimeMillis();
         if (!shown || bg == null) return;
         long t = now();
         boolean more = false;

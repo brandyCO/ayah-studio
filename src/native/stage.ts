@@ -52,7 +52,10 @@ export interface StagePlugin {
   /** The page's own bar shows again (something over it, another screen): the phone's goes. */
   barOff(o: Record<string, never>): Promise<void>;
   /** Whether the bar really draws (Android; QA run 140), and what lies over its band. */
-  barCheck(o: Record<string, never>): Promise<{ attached: boolean; made: boolean; vis?: number; z?: number; alpha?: number; drawn?: boolean; away?: boolean; w?: number; h?: number; over: string[] }>;
+  barCheck(o: Record<string, never>): Promise<{ attached: boolean; made: boolean; vis?: number; z?: number; alpha?: number; drawn?: boolean; away?: boolean; w?: number; h?: number;
+    /** the band's top and height (px of the page's view), how far slid away as last drawn, draws so far and ms since the
+     *  last, its pictures ("bg WxH ink | off n/5 | on n/5 of 5"), the button a touch at each button's middle reaches */
+    top?: number; bh?: number; slide?: number; draws?: number; drawAgo?: number; pics?: string; hits?: string; over: string[] }>;
   addListener(e: 'barTap', f: (e: { i: number }) => void): Promise<PluginListenerHandle>;
   /** Keeps the live opening's pack (openingPack.ts). */
   saveOpening(o: { pack: string }): Promise<void>;

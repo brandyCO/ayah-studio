@@ -194,7 +194,9 @@ async function drawSheet(list: Shot[], scale: number): Promise<{ canvas: HTMLCan
     await img.decode();
     c.width = Math.round(w * scale);
     c.height = Math.round(y * scale);
-    const ctx = c.getContext('2d')!;
+    // A CPU canvas: the picture is read back at once, and on a GPU canvas the page waited for a busy GPU to draw the
+    // page's copy and hand it back (QA gate run 251, light mode's first Goals tap: 14-19 s in toDataURL at 6x).
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(img, 0, 0, c.width, c.height);
     // The picture's own fonts (data URLs, parsed again by every picture) can still be loading when it first draws, and
     // text waiting for its font draws as nothing (seen with Arabic in Chromium); Safari can also miss the nested
@@ -215,7 +217,7 @@ export function cutOut(s: { canvas: HTMLCanvasElement; parts?: Sheet['parts'] },
   const c = document.createElement('canvas');
   c.width = Math.round(w * scale); c.height = Math.round(h * scale);
   const p = partAt(s, y);
-  c.getContext('2d')!.drawImage(p.canvas, 0, Math.round(p.y * scale), c.width, c.height, 0, 0, c.width, c.height);
+  c.getContext('2d', { willReadFrequently: true })!.drawImage(p.canvas, 0, Math.round(p.y * scale), c.width, c.height, 0, 0, c.width, c.height);
   return c.toDataURL(type, 0.9);
 }
 

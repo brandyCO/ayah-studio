@@ -229,7 +229,8 @@ const wordsOf = (text) => text.split(' ').filter(Boolean).filter((w) => !/^[Ù -Ù
     if (cur && cur.size + n > 21) { units.push(cur); cur = null; }
     cur ??= { r: [], size: 0 };
     cur.r.push([s, 1, n]); cur.size += n;
-    if (cur.size >= 10) { units.push(cur); cur = null; }
+    // Al-Fatiha is a unit of its own: its lessons come from its lesson sheet (src/data/quranSheets.ts, Marwan 14 Dec)
+    if (cur.size >= 10 || s === 1) { units.push(cur); cur = null; }
   }
   if (cur) units.push(cur);
   const per = Math.ceil(units.length / LEVELS);
