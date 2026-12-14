@@ -20,7 +20,7 @@ import { streak } from '../../data/journey';
 import { isIOS, shareableLink } from '../../native';
 import { feel } from '../../haptics';
 import { crestArt } from './devotedTag';
-import { drawn } from './base';
+import { drawn, drawnDone } from './base';
 import { hijriDate } from '../../data/hijri';
 import { DEVOTED_SETS, encode, figureSvg } from '../../ui/figure';
 import { SIGN } from '../../ui/figureBuilder';
@@ -384,16 +384,19 @@ function winbackSheet(wb: Offer, yr: Offer | undefined, go: (o: Offer) => Promis
   const gift = import('../../ui/giftArt').then((g) => {
     const p = g.pal(3, 262);
     return Promise.all([
-      drawn('dv-wb-gift2', () => svgEl(g.svg(g.front(3, p) + g.lid(3, p) + g.bow(3, p))), G, G),
-      drawn('dv-wb-box', () => svgEl(g.svg(g.front(3, p))), G, G),
-      drawn('dv-wb-lid', () => svgEl(g.svg(g.lid(3, p) + g.bow(3, p))), G, G),
+      // first in the picture queue (QA run 201: behind Goals' pictures at 6x the gift came ~11 s after its sheet)
+      drawn('dv-wb-gift2', () => svgEl(g.svg(g.front(3, p) + g.lid(3, p) + g.bow(3, p))), G, G, true),
+      drawn('dv-wb-box', () => svgEl(g.svg(g.front(3, p))), G, G, true),
+      drawn('dv-wb-lid', () => svgEl(g.svg(g.lid(3, p) + g.bow(3, p))), G, G, true),
       // the beam of light out of the opened box
-      drawn('dv-wb-beam', () => svgEl(g.svg('<defs><linearGradient id="dwb" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient></defs><polygon points="40,98 160,98 196,0 4,0" fill="url(#dwb)"/><polygon points="64,98 136,98 146,0 54,0" fill="url(#dwb)"/>')), G, G)]);
+      drawn('dv-wb-beam', () => svgEl(g.svg('<defs><linearGradient id="dwb" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient></defs><polygon points="40,98 160,98 196,0 4,0" fill="url(#dwb)"/><polygon points="64,98 136,98 146,0 54,0" fill="url(#dwb)"/>')), G, G, true)]);
   });
+  // The sheet waits (at most 2.5 s) for the wrapped gift to be on the phone, so it never opens on an empty ring of light.
+  const giftIn = gift.then(([k]) => Promise.race([drawnDone(k), new Promise((r) => setTimeout(r, 2500))]));
   // the ring of light behind the gift, and slow rays
   const glowK = svgArt('dv-wb-glow', '<defs><radialGradient id="dwg"><stop offset="0" stop-color="#ffe7a3" stop-opacity=".75"/><stop offset=".45" stop-color="#b48cff" stop-opacity=".35"/><stop offset="1" stop-color="#7c4dff" stop-opacity="0"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#dwg)"/>', 340, 340, '#ffffffff', '0 0 100 100');
   const raysK = svgArt('dv-wb-rays', Array.from({ length: 12 }, (_, i) => `<polygon points="50,50 ${50 + 60 * Math.cos((i * 30 - 4) * Math.PI / 180)},${50 + 60 * Math.sin((i * 30 - 4) * Math.PI / 180)} ${50 + 60 * Math.cos((i * 30 + 4) * Math.PI / 180)},${50 + 60 * Math.sin((i * 30 + 4) * Math.PI / 180)}" fill="#ffe7a3" opacity=".18"/>`).join(''), 420, 420, '#ffffffff', '0 0 100 100');
-  const figK = drawn(`dv-wb-cheer:${encode(fig)}`, () => svgEl(figureSvg(fig, { cheer: true, plain: true })), 132, 165);
+  const figK = drawn(`dv-wb-cheer:${encode(fig)}`, () => svgEl(figureSvg(fig, { cheer: true, plain: true })), 132, 165, true);
   const money = (micros: number) => { try { return new Intl.NumberFormat(locale(), { style: 'currency', currency: wb.currency, maximumFractionDigits: 2 }).format(micros / 1e6); } catch { return ''; } };
   const save = yr && yr.currency === wb.currency && yr.micros > wb.micros ? yr.micros - wb.micros : 0;
   const pct = save && yr ? Math.round((save / yr.micros) * 100) : 0;
@@ -404,6 +407,7 @@ function winbackSheet(wb: Offer, yr: Offer | undefined, go: (o: Offer) => Promis
     { t: 'i', img: await glowK, w: 340, h: 340, abs: [(h - 340) / 2, null, null, (W0 - 44 - 340) / 2], anim: 'pulse' } as N);
   const sh = nativeSheet(async (tp, L, close) => {
     const [closedK, boxK, lidK, beamK] = await gift;
+    await giftIn;
     const notNow = row({ jc: 'c', h: 44, al: 'c', tap: tp.on(() => { offerDeclined(); close(); }), label: dvt('dv.notNow') }, tx(dvt('dv.notNow'), 15, SOFT, { wt: 800 }));
     void L;
     if (st < 2) {
@@ -441,11 +445,16 @@ function winbackSheet(wb: Offer, yr: Offer | undefined, go: (o: Offer) => Promis
       notNow);
   }, () => { offering = false; openWinbackGift = null; }, false, true, { frac: 1 });
   openWinbackGift = openIt;
+  let opening = false;
   function openIt() {
-    if (st) return;
-    opened = Date.now();
-    st = 1; feel('thud'); void sh.update();
-    setTimeout(() => { st = 2; feel('confirm'); void sh.update(); }, 900);
+    if (st || opening) return;
+    opening = true; feel('thud');
+    // the open box and its lid on the phone first (at most 0.8 s), so the lid is never thrown off an empty box
+    void gift.then(([, b, l, be]) => Promise.race([Promise.all([drawnDone(b), drawnDone(l), drawnDone(be)]), new Promise((r) => setTimeout(r, 800))])).then(() => {
+      opened = Date.now();
+      st = 1; void sh.update();
+      setTimeout(() => { st = 2; feel('confirm'); void sh.update(); }, 900);
+    });
   }
 }
 
