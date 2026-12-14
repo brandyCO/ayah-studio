@@ -33,7 +33,7 @@ function langSwitch(ar: boolean, set: (ar: boolean) => void, taps: TapMaker, th:
     txt(lab, { z: 11, wt: 900, f: 'ui', c: on ? GREEN_E : th.muted, ta: 'c' }));
   return row({ jc: 'e', gap: 6 }, pill('AR', ar, true), pill(uiCode(), !ar, false));
 }
-export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null } = {}): N[] {
+export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: { coach?: string; cast?: string; folds?: { n: number }; inQuote?: boolean; open?: Set<string>; toggle?: (k: string) => void; at?: string; guide?: string; word?: (k: string, w: string) => void; tip?: string | null; count?: { k: number; tap: () => void } } = {}): N[] {
   const folds = o.folds ?? { n: 0 };
   const GB = [`screen learn lp cp cp-guide-screen ${o.guide ?? ''}`.trim(), 'cp-guidebook'];
   return vs.map((v, i): N => {
@@ -84,6 +84,15 @@ export function viewNodes(vs: V[], taps: TapMaker, th: Ink, hadith: boolean, o: 
       case 'tr': return cx(v.s, v.sm ? 'p:cc-tr cc-tr-sm' : 'p:cc-tr', CL, v.sm ? th.muted : th.text, { ta: o.inQuote ? 'c' : 's', rtl: v.dir ? v.dir === 'rtl' : undefined });
       case 'gloss': return cx(v.s, 'p:cc-gloss', CL, th.muted, { ta: 'c' });
       case 'small': return cx(v.s, 'p:cc-ref muted small', CL, th.muted, { ta: o.inQuote ? 'c' : 's' });
+      case 'counter': { // say it along: the ring tapped each time it is said; a new colour every few taps, a steady breath as the pace
+        const k = o.count?.k ?? 0, done = k >= v.n, round = Math.floor(Math.min(k, v.n - 1) / 3), RING = ['#ff58cc02', '#ff1cb0f6', '#ffce82ff', '#ffffc800'], RE = ['#ff58a700', '#ff1899d6', '#ffa568cc', '#ffff9600'];
+        const c = done ? RING[0] : RING[round % 4], e = done ? RE[0] : RE[round % 4];
+        return colN({ gap: 14, al: 'c', p: [6, 0, 6, 0] },
+          v.s ? arText(v.s, v.q, 24, th.text, { lh: 44, ta: 'c' }) : null,
+          row({ k: `cnt${k}`, anim: k ? (done ? 'star' : 'pop') : 'pulse', w: 168, h: 168, r: 84, bg: alpha8(c, 0.16), bd: [10, c], edge: [6, e], jc: 'c', al: 'c', self: 'c', tap: o.count && !done ? taps.on(o.count.tap) : undefined, label: ct('c.countTap') },
+            colN({ al: 'c' }, tx(String(k), 52, e, { wt: 900, ta: 'c' }), tx(`/ ${v.n}`, 15, th.muted, { wt: 800, ta: 'c' }))),
+          tx(done ? ct('c.countDone') : v.of > v.n ? ct('c.countOf', { n: v.n, m: v.of }) : ct('c.countTap'), 14, th.muted, { ta: 'c', wt: 700 }));
+      }
       case 'tiles': {
         // test yourself (spec: hide meaning): a switch blanks the meanings and the line; a tap shows one
         const hid = !!v.test && !!o.open?.has(`${v.test}:hm`), tg = o.toggle, tk = v.test;

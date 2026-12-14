@@ -27,6 +27,8 @@ export type V =
   | { t: 'tr'; s: string; dir?: string; sm?: boolean } // sm: a meaning under the Arabic (smaller, muted)
   | { t: 'gloss'; s: string }
   | { t: 'small'; s: string }                       // a reference or a source line
+  /** say it along (spec 2): tap the ring each time it is said; `n` taps here, the book's count `of` */
+  | { t: 'counter'; n: number; of: number; s: string; q: boolean; play?: () => void }
   | { t: 'tiles'; items: [string, string | null][]; /** test yourself: a switch hides the meanings (and `tr`), a tap shows one */ test?: string; tr?: string; dir?: string } // Arabic word + its meaning (null: no meaning line)
   | { t: 'play'; play: () => void }
   | { t: 'h3'; s: string }                          // a section heading (Guidebook)
@@ -42,6 +44,7 @@ export type V =
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** played once the answer is checked (Voice A: the whole line, words in order) */ after?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
   /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string;
+  /** a say-it-along card: Continue waits for this many taps */ count?: number;
   /** a scenario (spec 11): the cast friend who asked, and their reaction to a right / a wrong pick */ scene?: { id: string; who: string; re: [string, string] } };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
@@ -182,6 +185,7 @@ export function vDom(vs: V[]): HTMLElement {
       case 'tr': return h('p', { class: v.sm ? 'cc-tr cc-tr-sm' : 'cc-tr', dir: v.dir }, v.s);
       case 'gloss': return h('p', { class: 'cc-gloss', lang: 'en', dir: 'ltr' }, v.s);
       case 'small': return h('p', { class: 'cc-ref muted small' }, v.s);
+      case 'counter': return h('div', { class: 'cc-counter-slot' }); // the lesson draws it (it holds the taps)
       case 'tiles': {
         const tiles = h('div', { class: 'cc-tiles', dir: 'rtl' }, ...v.items.map(([w, g]) =>
           h('span', { class: 'cc-tile', onclick: (e: Event) => { const t = e.currentTarget as HTMLElement; if (t.closest('.hid')) { haptic(); t.classList.toggle('peek'); } } },
@@ -657,6 +661,8 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
       return pick.length >= 3 && new Set(cs).size === pick.length ? { k: 'match', key, item: i, prompt: ct('c.qMatch'), pairs: pick.map((y) => [{ label: y.ti! }, { label: `×${y.d!.c}` }] as [Opt, Opt]) } : null;
     },
   ];
+  // say it along (spec 2, repeat-along counter): from round 1, the dhikr said with taps; up to 10 here (the book's count shown)
+  if (round >= 1 && round <= 2 && d.c > 1) { const n = Math.min(d.c, 10); out.push({ k: 'read', key: `count:${x.id}`, item: i, fmt: 'counter', count: n, view: [{ t: 'kicker', s: ct('c.sayIt', { n: d.c }) }, ar(x.a, 'mid', !!d.q), ...(x.play ? [play(x.play)] : []), { t: 'counter', n, of: d.c, s: '', q: !!d.q }] }); }
   const order = round === 0 ? [1, 3, 9] : round === 1 ? [0, 8, 13, 9, 2, 4, 3] : round === 2 ? [5, 12, 10, 8, 13, 2, 11, 4, 6] : [7, 12, 6, 13, 11, 8, 10, 0, 3];
   for (const m of order) {
     const c = makers[m]();

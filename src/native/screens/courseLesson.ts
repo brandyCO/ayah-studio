@@ -254,7 +254,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   let fields: Tree['fields'], fid = '';
   let answer: N | null = null;
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
-  const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k) };
+  const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k), count: { k: r.count, tap: () => r.countTap() } };
   const cast = (card.k === 'read' ? card.view : 'body' in card ? card.body ?? [] : []).some((v) => v.t === 'cast') || r.sheet?.say ? await castArt(r.cast) : undefined;
   if (card.k === 'read') {
     kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, ...wordO }));
@@ -377,7 +377,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     return { top, body: colN({ p: [12, 16, 200 + sf.b, 16], gap: 14, op: 0.35, k: `c${r.at}` }, ...kids, answer), dock, bg: th.bg };
   }
   const foot = (extra: Partial<N> = {}) => {
-    const b = card.k === 'read' ? btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E)
+    const b = card.k === 'read' ? (card.count && r.count < card.count ? offBtn(ct('c.continue'), th) : btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E))
       : card.k === 'match' || card.k === 'sort' ? null
       : r.sheet ? btn(ct('c.check'), undefined, GREEN, GREEN_E) // pressed: stays green while the sheet rises over it
       // Check pops once as it lights up (a new node under its own key), Duolingo's "ready" bounce

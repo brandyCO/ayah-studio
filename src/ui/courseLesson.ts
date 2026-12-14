@@ -8,8 +8,8 @@ import { courseOpts } from '../data/courseOpts';
 import { ct } from '../i18n/course';
 import { t } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
-import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
-import { cardKit, castEl, coachEl, pieceText, vDom, type Opt, type Card } from './courseCards';
+import { COUNT_ROUND, HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
+import { cardKit, castEl, coachEl, pieceText, vDom, type Opt, type Card, type V } from './courseCards';
 import { h } from './dom';
 import { svgOf } from './flat';
 const MIC = '<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
@@ -170,6 +170,8 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     const el = h('section', { class: 'cl-card' });
     if (card.k === 'read') {
       el.append(vDom(card.view));
+      const slot = el.querySelector('.cc-counter-slot'), cv = card.view.find((v) => v.t === 'counter');
+      if (slot && cv?.t === 'counter') slot.replaceWith(counterEl(cv));
       if (card.speak) {
         // Speaking: the words light as the phone hears them; nothing counts against the learner.
         const sp = run.speech;
@@ -241,12 +243,25 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     }
     sheetShown = false;
     if (card.k === 'read') foot.replaceChildren(
-      h('button', { class: 'cl-btn go', type: 'button', onclick: () => run.continueRead() }, ct('c.continue')),
+      h('button', { class: 'cl-btn go', type: 'button', disabled: !!card.count && run.count < card.count, onclick: () => run.continueRead() }, ct('c.continue')),
       card.speak && !run.speech?.done ? h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => run.noSpeak() }, ct('c.speakCant')) : '');
     else if (card.k === 'match' || card.k === 'sort') foot.replaceChildren();
     else foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', disabled: !run.canCheck, onclick: () => run.check() }, ct('c.check')));
   }
 
+  /** Say it along: the dhikr, a big ring tapped each time it is said; the ring breathes at an easy pace and changes
+   *  colour every few taps (a round); the book's count stays in sight. */
+  function counterEl(v: Extract<V, { t: 'counter' }>): HTMLElement {
+    const k = run.count, done = k >= v.n, round = Math.floor(Math.min(k, v.n - 1) / COUNT_ROUND);
+    const deg = Math.round((k / v.n) * 360);
+    const ring = h('button', { class: `cc-count r${round % 4}${done ? ' done' : ''}`, type: 'button', style: `--deg:${deg}deg`, 'aria-label': ct('c.countTap'), onclick: () => run.countTap() },
+      h('span', { class: 'cc-count-n' }, String(k)), h('small', {}, `/ ${v.n}`));
+    if (k) ring.animate?.([{ transform: 'scale(.94)' }, { transform: 'scale(1.03)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
+    return h('div', { class: 'cc-counter' },
+      v.s ? h('p', { class: `cc-ar${v.q ? ' q' : ''}`, lang: 'ar', dir: 'rtl' }, v.s) : '',
+      ring,
+      h('p', { class: 'cc-ref muted small' }, done ? ct('c.countDone') : v.of > v.n ? ct('c.countOf', { n: v.n, m: v.of }) : ct('c.countTap')));
+  }
   /** This or that, swiped: the lesson on top (drag it right for this hadith, left for another; or the two buttons), a run counter */
   function sortBox(card: Extract<Card, { k: 'sort' }>): HTMLElement {
     const n = card.items.length, at = Math.min(run.sortAt, n - 1), done = run.sortAt >= n;

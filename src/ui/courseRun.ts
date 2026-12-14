@@ -358,7 +358,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
 
 /** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
 const fmtKey = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
-const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario', 'sort']);
+const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario', 'sort', 'counter']);
 /** The one screen that introduces a format the first time it comes (Marwan 13 Dec: a new format arrives once). */
 function tipCard(f: string): Card {
   return { k: 'read', key: `tip:${f}`, item: -1, view: [{ t: 'kicker', s: ct('c.newFmt') }, { t: 'lead', s: ct((TIPS.has(f) ? `c.tip.${f}` : 'c.tip.any') as 'c.tip.any') }] };
@@ -768,7 +768,7 @@ export class LessonRun {
   private enter() {
     const c = this.card;
     this.typed = ''; this.traceScore = -1; this.traceN++;
-    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null; this.shownAt = performance.now(); this.sortAt = 0; this.sortBad = []; this.sortRun = 0; this.sortFly = null;
+    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null; this.shownAt = performance.now(); this.count = 0; this.sortAt = 0; this.sortBad = []; this.sortRun = 0; this.sortFly = null;
     stopVoice(); // a line still speaking stops with its card
     if (c?.auto) { const f = c.auto; setTimeout(() => { if (this.card === c) f(); }, 350); }
     // Meet it: a teaching card plays its sound once by itself (not again on a repeat, not while "Can't listen now")
@@ -785,7 +785,17 @@ export class LessonRun {
     if (this.at >= this.cards.length) { void this.finish(); return; }
     this.enter(); this.emit();
   }
-  continueRead() { this.speakStop(); haptic(); this.at++; this.keep(); this.nextCard(); }
+  continueRead() { if (this.card?.count && this.count < this.card.count) return; this.speakStop(); haptic(); this.at++; this.keep(); this.nextCard(); }
+  /** say it along: taps so far on this card */
+  count = 0;
+  /** a tap on the ring: one more said; a round of the colours turns every `ROUND` taps, the last one rings */
+  countTap() {
+    const c = this.card;
+    if (!c?.count || this.count >= c.count) return;
+    this.count++;
+    if (this.count >= c.count) { sfx.pop(4); haptic(14); } else if (this.count % COUNT_ROUND === 0) { sfx.pop(2); haptic(10); } else { sfx.tick(); haptic(6); }
+    this.emit();
+  }
   /** A speaking card: the words said so far (indices), listening or not, all said, or why it could not listen. */
   speech: { said: Set<number>; on: boolean; done: boolean; fail?: string } | null = null;
   private follower: Follower | null = null;
@@ -1137,6 +1147,8 @@ function personalBest(c: string, ms: number, combo: number, asked: number): stri
   try { localStorage.setItem('courseBest', JSON.stringify(all)); } catch { /* ignore */ }
   return out;
 }
+/** say it along: the ring changes colour every this many taps */
+export const COUNT_ROUND = 3;
 const PERFECT_LIGHT = 5, LEGEND_LIGHT = 30, TIMED_S = 60;
 /** Duolingo's streak screen after the lesson: when this lesson lit today's flame (once a day, the same flag Me uses). */
 async function streakAfter() {

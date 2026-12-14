@@ -484,3 +484,14 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cc-test.hid .cc-tile { cursor: pointer; }
 .cc-test.hid .cc-tile.peek small { color: inherit; background: none; animation: cl-sortpop .3s ease-out; }
 .cc-test.hid .cc-tr-hide:not(.peek) { color: transparent; text-shadow: 0 0 10px rgba(127,127,127,.6); cursor: pointer; user-select: none; }
+/* say it along: the ring tapped each time it is said, a colour per round, a slow breath as the pace */
+.cc-counter { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 6px 0; }
+.cc-counter .cc-ar { font-size: 24px; line-height: 1.8; text-align: center; margin: 0; }
+.cc-count { --c: #58cc02; --e: #58a700; width: 168px; height: 168px; border-radius: 50%; border: none; display: grid; place-content: center; cursor: pointer;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 14%, transparent) 62%, transparent 63%), conic-gradient(var(--c) var(--deg), color-mix(in srgb, var(--c) 22%, transparent) 0);
+  box-shadow: 0 6px 0 var(--e); animation: cc-breath 2.4s ease-in-out infinite; -webkit-tap-highlight-color: transparent; }
+.cc-count.r1 { --c: #1cb0f6; --e: #1899d6; } .cc-count.r2 { --c: #ce82ff; --e: #a568cc; } .cc-count.r3 { --c: #ffc800; --e: #ff9600; }
+.cc-count.done { --c: #58cc02; --e: #58a700; animation: none; }
+.cc-count-n { font-size: 52px; font-weight: 900; color: var(--e); line-height: 1; } .cc-count small { font-weight: 800; opacity: .6; }
+@keyframes cc-breath { 50% { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .cc-count { animation: none; } }
