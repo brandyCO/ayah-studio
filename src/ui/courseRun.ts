@@ -347,11 +347,15 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
     () => flipsCard(it, A),
     () => memoryCard(it.items[A], A, r >= 2 ? 'letters' : 'fade', step + 1, Math.min(3, r + 1), rnd),
   ];
-  const feats: Card[] = [];
-  for (let k = 0; k < FEAT.length && feats.length < 2; k++) {
+  // the next four in turn are offered; the model picks the two nearest this learner (its chance of a right answer, its
+  // level: recognising early, recalling later, what it met yesterday stepping back, what teaches best for everyone)
+  const offer: Card[] = [];
+  for (let k = 0; k < FEAT.length && offer.length < 4; k++) {
     const f = FEAT[(step * 2 + k) % FEAT.length]();
-    if (f && (!listenOff() || !needsEars(f)) && !feats.some((y) => fmtKey(y) === fmtKey(f))) feats.push(r === 3 && f.k !== 'read' ? { ...f, hard: true } : f);
+    if (f && (!listenOff() || !needsEars(f)) && !offer.some((y) => fmtKey(y) === fmtKey(f))) offer.push(r === 3 && f.k !== 'read' ? { ...f, hard: true } : f);
   }
+  const reads2 = offer.filter((x) => x.k === 'read'), feats: Card[] = [...reads2.slice(0, 1)];
+  feats.push(...tune(c, offer.filter((x) => x.k !== 'read'), (x) => modelId(c, u, step, x), 2 - feats.length, !!(courseOpts().easy || courseOpts().kids)));
   qs = qs.filter((x) => !feats.some((y) => y.key === x.key && fmtKey(y) === fmtKey(x)));
   // at most one other format the learner has never met in a lesson, introduced by a tip (the others wait for later lessons)
   const fresh = [...new Set(qs.map(fmtKey).filter((f) => !seenFmt(f) && !feats.some((y) => fmtKey(y) === f)))];

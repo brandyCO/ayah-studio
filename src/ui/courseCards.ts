@@ -715,7 +715,7 @@ function dhikrCards(items: Hadith[], i: number, round: number, rnd: () => number
     // its meaning, in the learner's language (wrong words from this unit's adhkar only)
     () => { const g = x.t !== x.a ? gapOf(x.t, others.map((o) => o.t), rnd) : null; return g ? { k: 'choice', key, item: i, prompt: ct('c.qFill'), body: [box('cc-quote', { t: 'tr', s: g.body })], opts: g.c.opts.map((label) => ({ label })), right: g.c.right, why: x.t } : null; },
     () => { const n = x.t !== x.a ? nextOf(x.t, others.map((o) => o.t), rnd) : null; return n ? { k: 'choice', key, item: i, prompt: ct('c.qNext'), body: [box('cc-quote', { t: 'tr', s: n.body })], opts: n.c.opts.map((label) => ({ label })), right: n.c.right, why: x.t } : null; },
-    () => (x.t !== x.a ? oddOf(key, i, x.t, rnd) : null),
+    () => null, // the word that does not belong: not an approved format (Marwan 14 Dec)
     () => { // 12: type the missing word of its meaning
       const g = x.t !== x.a ? gapOf(x.t, others.map((o) => o.t), rnd) : null;
       return g ? { k: 'type', key, item: i, prompt: ct('c.qTypeGap'), body: [box('cc-quote', { t: 'tr', s: g.body })], answers: [g.c.opts[g.c.right]], ar: false } : null;
@@ -1172,7 +1172,7 @@ export function hadithCards(items: Hadith[], i: number, round: number, rnd: () =
       return w.length >= 3 && w.every((q) => q.split(/\s+/).length <= 30) && new Set(w).size === w.length
         ? { k: 'order', key, item: i, prompt: ct('c.qOrderLines'), pieces: w, ar: false, dir: x.f ? 'ltr' : undefined } : null;
     },
-    () => oddOf(key, i, x.t, rnd, ex), // 13: the word that does not belong
+    () => null, // 13: (the word that does not belong: not an approved format, Marwan 14 Dec; never made)
     () => { // 14: build one of its sentences (the Prophet's words ﷺ, its title, where short enough) from tiles
       const fit = (q: string) => { const n = q.split(/\s+/).length; return n >= 4 && n <= 14; };
       const ss = [x.ti, ...sentences(taughtText(x.t))].filter((q, j, a) => q && q !== x.t && a.indexOf(q) === j && fit(q));
