@@ -950,6 +950,12 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
                 r.cInk = col("ink", r.cInk); r.cSaid = col("said", r.cSaid); r.cBad = col("bad", r.cBad)
                 r.cGold = col("gold", r.cGold); r.cGreen = col("green", r.cGreen); r.cLens = col("lens", r.cLens)
                 r.cGlowA = col("glowA", r.cGlowA); r.cGlowB = col("glowB", r.cGlowB); r.cGlowC = col("glowC", r.cGlowC)
+                // the paper behind the rows, with every look (after Settings → Appearance in place the reader's own colours
+                // came a few looks late: QA run 271)
+                if c["back"] is String {
+                    v.cBack = col("back", v.cBack)
+                    CATransaction.begin(); CATransaction.setDisableActions(true); v.reciteBg.backgroundColor = v.cBack; CATransaction.commit()
+                }
             }
             r.on = true
             if !was { v.reciteStarts() }

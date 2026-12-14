@@ -123,11 +123,16 @@ export const dpr = () => window.devicePixelRatio || 1;
 /** A colour as #rrggbb or #aarrggbb (Android's own form), whatever CSS form figure.ts used. */
 let colorCtx: OffscreenCanvasRenderingContext2D | null = null;
 export function argb(c: string): string {
-  colorCtx ??= new OffscreenCanvas(1, 1).getContext('2d') as OffscreenCanvasRenderingContext2D;
+  colorCtx ??= new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
   colorCtx.fillStyle = '#000'; colorCtx.fillStyle = c;
   const v = String(colorCtx.fillStyle);
   if (v.startsWith('#')) return v;
-  const m = v.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 1];
+  let m = v.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 1];
+  if (!v.startsWith('rgb')) { // color(srgb 0-1 …), oklab(…) (color-mix on web views ≥ 111): as the canvas paints it
+    colorCtx.clearRect(0, 0, 1, 1); colorCtx.fillRect(0, 0, 1, 1);
+    const d = colorCtx.getImageData(0, 0, 1, 1).data;
+    m = [d[0], d[1], d[2], d[3] / 255];
+  }
   const hx = (n: number) => Math.round(n).toString(16).padStart(2, '0');
   return `#${hx((m[3] ?? 1) * 255)}${hx(m[0])}${hx(m[1])}${hx(m[2])}`;
 }

@@ -46,6 +46,9 @@ final class MushafRecite {
     Set<Integer> said = new HashSet<>(), bad = new HashSet<>(), dots = new HashSet<>(), gold = new HashSet<>(), green = new HashSet<>();
     int cInk = 0xff1a1a1a, cSaid = 0xff3b82f6, cBad = 0xffff4b4b, cGold = 0xffe0a800, cGreen = 0xff4caf2a, cLens = 0x229a6bff,
         cGlowA = 0xff5b3fbf, cGlowB = 0xff9a6bff, cGlowC = 0xffffc800;
+    /** The paper behind the rows, sent with every look (0 = the reader's own): after Settings → Appearance in place the
+     *  reader's colours came a few looks late, so the first rows of a light recitation sat on the dark paper (QA run 271). */
+    int cBack = 0;
 
     // —— the words in rows
     private static final class RW {
@@ -226,7 +229,7 @@ final class MushafRecite {
 
         c.save();
         c.clipRect(v.vx, v.vy, v.vx + v.vw, v.vy + v.vh);
-        c.drawColor(v.cBack);
+        c.drawColor(cBack != 0 ? cBack : v.cBack);
         // the page, fading out as the words leave it
         int zp = zt > 0 ? zoomPage : v.reciteCur();
         float pa = big || zRun ? (1 - zt) * (1 - zt) : 1;

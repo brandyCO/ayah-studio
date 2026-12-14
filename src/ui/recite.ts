@@ -12,7 +12,7 @@
 // 5 new ayat count as a lesson (at most 3 a day), 3 light today's flame.
 import { ReciteSession, reciteWords, quranForms, similarKnow, tajweedKeys, keysOf, markKey, noteMistakes, SURE, SHOWN, SLOWER,
   type Level, type Mistake, type RWord } from '../data/recite';
-import { sendRecite, onReciteTap, argb, nativePagesOn, type ReciteState } from '../native/mushafNative';
+import { sendRecite, onReciteTap, argb, solidPaper, nativePagesOn, type ReciteState } from '../native/mushafNative';
 import { reciteBar, reciteCard, type ReciteBarModel, type ReciteCardModel } from '../native/reciteBars';
 import { rct } from '../i18n/recite';
 import { uiRef } from '../i18n';
@@ -121,7 +121,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       x: v.left, y: v.top, w: v.width, h: Math.max(80, bottom - v.top), glowY,
       from: Math.max(start, p - 1), to: Math.min(lastPage, p + 1), lens: c ? keysOf(c)[0] : 0,
       said, bad: [...red.keys()], dots, gold: [...gold], green: [...green],
-      colors: { ink, said: dark() ? '#ff7fb2ff' : '#ff2f6fdb', bad: '#ffff4b4b', gold: dark() ? '#ffffc800' : '#ffc99700', green: dark() ? '#ff7ee05a' : '#ff3f9a00',
+      colors: { ink, back: argb(solidPaper(host.view)), said: dark() ? '#ff7fb2ff' : '#ff2f6fdb', bad: '#ffff4b4b', gold: dark() ? '#ffffc800' : '#ffc99700', green: dark() ? '#ff7ee05a' : '#ff3f9a00',
         lens: '#339a6bff', glowA: '#ff5b3fbf', glowB: '#ff9a6bff', glowC: '#ffffc800' },
     };
   }
@@ -161,16 +161,18 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     });
     if (!follower) { listening = false; paintBar(); push(); }
   }
-  // QA on an emulator (no voice to hear): localStorage reciteTest = 1 gives window.__reciteSay(n, skip?, wrong?) — the next
-  // n words from where the voice is (or from the page's first word), the skip-th left out, the wrong-th said as another
-  // word — and __reciteHear(text) for any words; the recogniser failing does not stop the mode then.
+  // QA on an emulator (no voice to hear): localStorage reciteTest = 1 gives window.__reciteSay(n, skip?, wrong?, skipN?) —
+  // the next n words from where the voice is (or from the page's first word), skipN words from the skip-th left out, the
+  // wrong-th said as another word — and __reciteHear(text) for any words; the recogniser failing does not stop the mode
+  // then. One word left out between two heard is "unclear" by design (phones drop single words: trust first), so a
+  // skip needs skipN ≥ 2 to come back as a mistake.
   const testing = (() => { try { return localStorage.getItem('reciteTest') === '1'; } catch { return false; } })();
   if (testing) {
     const g = window as unknown as Record<string, unknown>;
     g.__reciteHear = (text: string, final = true) => heard(text, final);
-    g.__reciteSay = (n: number, skip = -1, wrong = -1) => {
+    g.__reciteSay = (n: number, skip = -1, wrong = -1, skipN = 1) => {
       const at = Math.max(0, session.cursor);
-      const ws = session.words.slice(at, at + n).map((w, k) => k === wrong ? 'قال' : w.text).filter((_, k) => k !== skip);
+      const ws = session.words.slice(at, at + n).map((w, k) => k === wrong ? 'قال' : w.text).filter((_, k) => k < skip || k >= skip + skipN);
       heard(ws.join(' '), true);
       return ws.length;
     };
@@ -327,6 +329,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   const onRoom = () => push();
   addEventListener('bar-room', onRoom);
   addEventListener('resize', onRoom);
+  addEventListener('theme-changed', onRoom); // light / dark in place: the rows' paper and ink again
 
   function stop(finish: boolean, popped = false) {
     if (!alive) return;
@@ -336,7 +339,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     playRun++; audio.pause();
     offTap();
     removeEventListener('popstate', onPop); removeEventListener('hashchange', onHash);
-    removeEventListener('bar-room', onRoom); removeEventListener('resize', onRoom);
+    removeEventListener('bar-room', onRoom); removeEventListener('resize', onRoom); removeEventListener('theme-changed', onRoom);
     bar?.stop(); card?.stop();
     void sendRecite({ on: false }).catch(() => {});
     document.body.classList.remove('reciting');

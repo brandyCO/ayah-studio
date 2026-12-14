@@ -39,8 +39,15 @@ function rgba(c: string): number[] {
     else {
       // Named and other colours: through a real canvas once.
       probe ??= document.createElement('canvas').getContext('2d');
-      if (probe) { probe.fillStyle = '#000'; probe.fillStyle = c; return colours.set(c, rgba(String(probe.fillStyle))).get(c)!; }
-      v = [0, 0, 0, 1];
+      if (probe) {
+        probe.fillStyle = '#000'; probe.fillStyle = c;
+        const p = String(probe.fillStyle);
+        if (p.startsWith('#') || p.startsWith('rgb')) return colours.set(c, rgba(p)).get(c)!;
+        // color(srgb …), oklab(…) (color-mix on web views ≥ 111) come back as written: the colour as painted
+        probe.canvas.width = probe.canvas.height = 1; probe.fillStyle = p; probe.fillRect(0, 0, 1, 1);
+        const d = probe.getImageData(0, 0, 1, 1).data;
+        v = [d[0] / 255, d[1] / 255, d[2] / 255, d[3] / 255];
+      } else v = [0, 0, 0, 1];
     }
   }
   if (colours.size > 400) colours.clear();

@@ -187,6 +187,7 @@ public class MushafPlugin extends Plugin {
                 r.cInk = color(c.optString("ink"), r.cInk); r.cSaid = color(c.optString("said"), r.cSaid); r.cBad = color(c.optString("bad"), r.cBad);
                 r.cGold = color(c.optString("gold"), r.cGold); r.cGreen = color(c.optString("green"), r.cGreen); r.cLens = color(c.optString("lens"), r.cLens);
                 r.cGlowA = color(c.optString("glowA"), r.cGlowA); r.cGlowB = color(c.optString("glowB"), r.cGlowB); r.cGlowC = color(c.optString("glowC"), r.cGlowC);
+                r.cBack = color(c.optString("back"), 0);
             }
             r.on = true;
             if (!was) v.reciteStarts();

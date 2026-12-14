@@ -226,6 +226,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const movedBars = () => { if (!kit) return; if (nowBars) nowBars(); else requestAnimationFrame(() => setTimeout(() => void import('../native/readerBars').then((m) => m.barsMoved()), 0)); };
   let tabsT = 0;
   const toggleBar = (show = !bar.classList.contains('show')) => {
+    if (show && document.body.classList.contains('reciting')) return; // Recite mode keeps the bars away
     bar.classList.toggle('show', show);
     if (show && !topNb) fitTitle();
     // The tab bar comes up with the title bar. The phone's title bar says when it starts sliding in (on a cold start it

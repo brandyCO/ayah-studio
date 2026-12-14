@@ -172,6 +172,9 @@ export function selectionController(o: SelectionOptions) {
 
   function onDown(e: PointerEvent) {
     if (e.button !== 0 || !e.isPrimary) return;
+    // Recite mode holds the page: a touch that went past its bar (outside its buttons) neither toggles the bars nor
+    // selects (QA run 271: it dropped the title bar over the recite view, the next tap opened Ranks)
+    if (document.body.classList.contains('reciting')) { down = null; clearTimeout(timer); return; }
     const hit = ayahAt(e.clientX, e.clientY);
     down = { x: e.clientX, y: e.clientY, s: hit?.s ?? 0, a: hit?.a ?? 0, id: e.pointerId, moved: false, pan: false };
     track = { x: e.clientX, t: e.timeStamp, vx: 0 };
