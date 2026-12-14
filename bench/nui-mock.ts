@@ -14,6 +14,11 @@ const surf = new Map<string, { wrap: HTMLElement; o: any }>();
 const cx = document.createElement('canvas').getContext('2d')!;
 const m = canvasMeasure(cx);
 function render(sid: string, o: any) {
+  // Benches: when the app's tree reached the kit (the phone's side starts here), and how long this stand-in drew.
+  const r0 = performance.now(); if (!(globalThis as any).__nuiRenderAt) (globalThis as any).__nuiRenderAt = r0;
+  try { return render0(sid, o); } finally { (globalThis as any).__nuiMs = ((globalThis as any).__nuiMs ?? 0) + performance.now() - r0; }
+}
+function render0(sid: string, o: any) {
   const rtl = o.rtl ?? surf.get(sid)?.o.rtl ?? document.documentElement.dir === 'rtl';
   let s = surf.get(sid);
   if (!s) {
@@ -92,6 +97,7 @@ function tap(sid: string, n: N, b: Box, px: number, py: number) {
 /** Benches: taps the first node of any surface whose label starts with `label` (a modal dialog on the page makes the
  *  stand-in's canvases inert, unlike the phone's own surfaces). */
 (globalThis as any).__nuiTap = (label: string) => {
+  (globalThis as any).__nuiTapAt = performance.now();
   for (const [sid, x] of surf) for (const n of [x.o.dock, x.o.top, x.o.body]) {
     let hit: string | undefined;
     const walk = (k: N) => { if (hit) return; if (k.tap && k.label && k.label.startsWith(label)) hit = k.tap; (k.kids ?? []).forEach(walk); };
