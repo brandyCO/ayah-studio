@@ -9,7 +9,7 @@ import { ct } from '../i18n/course';
 import { t } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
-import { cardKit, castEl, coachEl, pieceText, vDom, type Opt } from './courseCards';
+import { cardKit, castEl, coachEl, pieceText, vDom, type Opt, type Card } from './courseCards';
 import { h } from './dom';
 import { svgOf } from './flat';
 const MIC = '<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
@@ -202,6 +202,8 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
         ans.append(typeBox(card.ar));
       } else if (card.k === 'trace') {
         ans.append(traceBox(card.letter));
+      } else if (card.k === 'sort') {
+        ans.append(sortBox(card));
       } else {
         const col = (s: 'l' | 'r') => h('div', { class: 'cl-col' }, ...(s === 'l' ? run.L : run.R).map((k) => {
           const st = run.matched.has(k) ? 'ok' : run.bad?.side === s && run.bad.k === k ? 'bad' : s === 'l' && run.secs === k ? 'on' : '';
@@ -241,8 +243,29 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     if (card.k === 'read') foot.replaceChildren(
       h('button', { class: 'cl-btn go', type: 'button', onclick: () => run.continueRead() }, ct('c.continue')),
       card.speak && !run.speech?.done ? h('button', { class: 'cl-btn ghost', type: 'button', onclick: () => run.noSpeak() }, ct('c.speakCant')) : '');
-    else if (card.k === 'match') foot.replaceChildren();
+    else if (card.k === 'match' || card.k === 'sort') foot.replaceChildren();
     else foot.replaceChildren(h('button', { class: 'cl-btn', type: 'button', disabled: !run.canCheck, onclick: () => run.check() }, ct('c.check')));
+  }
+
+  /** This or that, swiped: the lesson on top (drag it right for this hadith, left for another; or the two buttons), a run counter */
+  function sortBox(card: Extract<Card, { k: 'sort' }>): HTMLElement {
+    const n = card.items.length, at = Math.min(run.sortAt, n - 1), done = run.sortAt >= n;
+    const rtl = document.documentElement.dir === 'rtl';
+    const top = h('div', { class: 'cl-sort-card', role: 'group' }, h('span', { class: 'cl-sort-n' }, ct('c.sortOf', { n: Math.min(run.sortAt + 1, n), m: n })), h('p', {}, card.items[at].s));
+    const fly = run.sortFly;
+    const gone = fly && run.fresh === false ? h('div', { class: `cl-sort-card gone ${fly.mine !== rtl ? 'r' : 'l'} ${fly.ok ? 'ok' : 'bad'}` }, h('p', {}, card.items[fly.k].s)) : '';
+    if (!done && !run.sheet) {
+      let x0 = 0, dx = 0, id = -1;
+      top.addEventListener('pointerdown', (e) => { id = e.pointerId; x0 = e.clientX; dx = 0; top.setPointerCapture(id); top.style.transition = 'none'; });
+      top.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; dx = e.clientX - x0; top.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; top.classList.toggle('lean-r', dx > 30); top.classList.toggle('lean-l', dx < -30); });
+      const up = (e: PointerEvent) => { if (e.pointerId !== id) return; id = -1; top.style.transition = ''; if (Math.abs(dx) > 80) run.sortPick((dx > 0) !== rtl); else { top.style.transform = ''; top.classList.remove('lean-r', 'lean-l'); } };
+      top.addEventListener('pointerup', up); top.addEventListener('pointercancel', up);
+    } else if (done) top.classList.add('empty');
+    const btns = h('div', { class: 'cl-sort-btns' },
+      h('button', { class: 'cl-btn ghost', type: 'button', disabled: done || !!run.sheet, onclick: () => run.sortPick(false) }, `${rtl ? '→' : '←'} ${ct('c.sortNot')}`),
+      h('button', { class: 'cl-btn ghost mine', type: 'button', disabled: done || !!run.sheet, onclick: () => run.sortPick(true) }, `${ct('c.sortMine')} ${rtl ? '←' : '→'}`));
+    const runEl = run.sortRun >= 2 ? h('span', { class: 'cl-sort-run' }, ct('c.sortRun', { n: run.sortRun })) : '';
+    return h('div', { class: 'cl-sort' }, h('div', { class: 'cl-sort-stack' }, done ? '' : top, gone), runEl, btns);
   }
 
   const run: LessonRun = new LessonRun(prep, draw, back);

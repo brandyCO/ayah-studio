@@ -51,7 +51,9 @@ type CardBase =
   /** typed: what is heard (Arabic) or a meaning (the learner's language); any of `answers` counts, close spellings too */
   | { k: 'type'; key: string; prompt: string; body?: V[]; answers: string[]; ar: boolean; item: number }
   /** a letter traced with a finger over its shape */
-  | { k: 'trace'; key: string; prompt: string; letter: string; item: number };
+  | { k: 'trace'; key: string; prompt: string; letter: string; item: number }
+  /** this or that, swiped (spec 6 upgrade): lessons one at a time, each sent to "this hadith" or "another one"; a run of rights builds a combo */
+  | { k: 'sort'; key: string; prompt: string; body?: V[]; items: { s: string; mine: boolean }[]; item: number };
 
 const box = (cls: string, ...kids: (V | null | false | '')[]): V => ({ t: 'box', cls, kids: kids.filter(Boolean) as V[] });
 const ar = (s: string, size: 'block' | 'mid' | 'big' | 'huge' | undefined, quran = false): V => ({ t: 'ar', s, size, quran });
@@ -407,6 +409,17 @@ export function totCard(it: { kind: string; items: unknown[]; foreign?: string[]
   const rnd = seeded(seed), a = mine[Math.floor(rnd() * mine.length)], b = not[Math.floor(rnd() * not.length)], first = rnd() < 0.5;
   return { k: 'choice', key: `tot:${x.id}:${hs.indexOf(a)}`, item: i, fmt: 'tot', prompt: ct('c.qTot'), body: [box('cc-quote', { t: 'tr', s: x.ti || x.t })],
     opts: (first ? [a, b] : [b, a]).map((label) => ({ label })), right: first ? 0 : 1 };
+}
+
+/** This or that, swiped: up to 3 of the hadith's own lessons and 2 from other hadiths (all sourced), one at a time. */
+export function sortCard(it: { kind: string; items: unknown[]; foreign?: string[] }, i: number, seed: number): Card | null {
+  const x = it.kind === 'hadith' ? (it.items as Hadith[])[i] : null, hs = x?.h ?? [];
+  const rnd = seeded(seed);
+  const mine = shuffle(hs.filter((h) => h.length <= 140), rnd).slice(0, 3);
+  const not = shuffle([...new Set((it.foreign ?? []).filter((f) => !hs.includes(f) && f.length <= 140))], rnd).slice(0, mine.length >= 3 ? 2 : 3);
+  if (!x || mine.length < 2 || not.length < 2) return null;
+  const items = shuffle([...mine.map((s) => ({ s, mine: true })), ...not.map((s) => ({ s, mine: false }))], rnd);
+  return { k: 'sort', key: `sort:${x.id}`, item: i, fmt: 'sort', prompt: ct('c.qSort'), body: [box('cc-quote', { t: 'tr', s: x.ti || x.t })], items };
 }
 
 // ---------- Listening (Voice A, Marwan 13 Dec): only for a line whose voice passed its check (Hadith.sayL) ----------

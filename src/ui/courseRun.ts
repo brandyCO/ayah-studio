@@ -17,7 +17,7 @@ import { uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, scenarioCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, scenarioCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -294,7 +294,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       break;
     case 4: { // apply: what it teaches, in life (its own lessons; never graded reflections) and its words once more
       const ids = B >= 0 ? [A, B] : [A];
-      for (const i of ids) { out.push(...asks(i, 3, 3)); const t = totCard(it, i, seed + 31 + r); if (t) out.push(t); }
+      for (const i of ids) { out.push(...asks(i, 3, 3)); const t = (r >= 1 ? sortCard(it, i, seed + 37 + r) : null) ?? totCard(it, i, seed + 31 + r); if (t) out.push(t); } // round 1 on: this or that, swiped
       const use = useCard(it, ids[r % ids.length]); if (use) out.push(use);
       // Chat it out (Marwan 13 Dec): one chat a round, the unit's hadiths and their two chats taking turns
       const ci = ids[r % ids.length], co = chatOutCard(it, ci, (Number(/^h(\d+)$/.exec(u)?.[1]) || 0) + ci, Math.floor(r / ids.length)); if (co) out.push(co);
@@ -358,7 +358,7 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
 
 /** A card's format for the model and the tips (memory cards by their kind, the rest by their card kind). */
 const fmtKey = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
-const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario']);
+const TIPS = new Set(['chat', 'order', 'pieces', 'letters', 'fade', 'spell', 'match', 'type', 'trace', 'missing', 'tot', 'hear', 'gapear', 'scenario', 'sort']);
 /** The one screen that introduces a format the first time it comes (Marwan 13 Dec: a new format arrives once). */
 function tipCard(f: string): Card {
   return { k: 'read', key: `tip:${f}`, item: -1, view: [{ t: 'kicker', s: ct('c.newFmt') }, { t: 'lead', s: ct((TIPS.has(f) ? `c.tip.${f}` : 'c.tip.any') as 'c.tip.any') }] };
@@ -768,7 +768,7 @@ export class LessonRun {
   private enter() {
     const c = this.card;
     this.typed = ''; this.traceScore = -1; this.traceN++;
-    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null; this.shownAt = performance.now();
+    this.pick = -1; this.chosen = []; this.left = null; this.matched = new Set(); this.wrongMatch = 0; this.bad = null; this.sheet = null; this.fresh = true; this.tip = null; this.open = new Set(); this.speech = null; this.shownAt = performance.now(); this.sortAt = 0; this.sortBad = []; this.sortRun = 0; this.sortFly = null;
     stopVoice(); // a line still speaking stops with its card
     if (c?.auto) { const f = c.auto; setTimeout(() => { if (this.card === c) f(); }, 350); }
     // Meet it: a teaching card plays its sound once by itself (not again on a repeat, not while "Can't listen now")
@@ -866,6 +866,19 @@ export class LessonRun {
       setTimeout(() => { if (this.bad?.k === k && this.bad.side === side) { this.bad = null; this.emit(); } }, 450);
     }
   }
+  /** This or that, swiped: the lesson on top so far (sortAt), the ones sent the wrong way, the run of rights, where the last one flew */
+  sortAt = 0; sortBad: number[] = []; sortRun = 0; sortFly: { k: number; mine: boolean; ok: boolean } | null = null;
+  /** sends the lesson on top to "this hadith" (mine) or "another one"; the last one judges the card */
+  sortPick(mine: boolean) {
+    const c = this.card;
+    if (this.sheet || c?.k !== 'sort' || this.sortAt >= c.items.length) return;
+    const k = this.sortAt, ok = c.items[k].mine === mine;
+    if (ok) { this.sortRun++; sfx.right(this.sortRun); haptic(8); } else { this.sortRun = 0; this.sortBad.push(k); sfx.wrong(); haptic(30); feel('reject'); }
+    this.sortFly = { k, mine, ok }; this.sortAt++;
+    if (this.sortAt < c.items.length) { this.emit(); return; }
+    const bad = this.sortBad.map((b) => `${c.items[b].mine ? '✓' : '✕'} ${c.items[b].s}`).join('\n');
+    this.judge(c, this.sortBad.length === 0, null, bad ? `${ct('c.sortWrong')}\n${bad}` : undefined);
+  }
   check() {
     const c = this.card;
     if (!c || !this.canCheck) return;
@@ -877,7 +890,7 @@ export class LessonRun {
   }
   /** A word's meaning shown (tapped again: hidden). */
   tapWord(k: string, w: string) { haptic(); meetWord(w); this.tip = this.tip === k ? null : k; this.emit(); }
-  private judge(card: Card, ok: boolean, answer: Opt | null) {
+  private judge(card: Card, ok: boolean, answer: Opt | null, note?: string) {
     const { c } = this.p, unitId = this.p.unitOf?.get(card) ?? this.p.unitId;
     if (card.use !== undefined && card.k === 'choice') { // any pick is right: a reminder at that time (the last: none)
       haptic(10); sfx.pop(1);
@@ -922,7 +935,7 @@ export class LessonRun {
       if (!this.lampless) dimLamp();
     }
     const picked = !ok && card.k === 'choice' && this.pick >= 0 ? card.opts[this.pick]?.note : undefined;
-    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : [picked && ct('c.pickedWas', { x: picked }), card.why].filter(Boolean).join('\n') || undefined, title: ok ? (this.missed.has(card) ? ct('c.gotNow') : ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3])) : ct('c.answer'), now: ok && this.missed.has(card),
+    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : [picked && ct('c.pickedWas', { x: picked }), note, card.why].filter(Boolean).join('\n') || undefined, title: ok ? (this.missed.has(card) ? ct('c.gotNow') : ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3])) : ct('c.answer'), now: ok && this.missed.has(card),
       ...(card.scene ? { say: { id: card.scene.id, who: card.scene.who, s: card.scene.re[ok ? 0 : 1] } } : {}) };
     this.emit();
   }
