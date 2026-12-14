@@ -21,7 +21,9 @@ import { feel } from '../../haptics';
 import { crestArt } from './devotedTag';
 import { drawn } from './base';
 import { hijriDate } from '../../data/hijri';
-import { DEVOTED_SETS, encode } from '../../ui/figure';
+import { DEVOTED_SETS, encode, figureSvg } from '../../ui/figure';
+import { SIGN } from '../../ui/figureBuilder';
+import { DEVOTED_PERSONAS } from '../../data/persona';
 import { devotedDiscEl, devotedFig } from '../../ui/devotedLook';
 import { ownsPiece } from '../../data/wardrobe';
 import { rt, type RankKey } from '../../i18n/ranks';
@@ -64,9 +66,11 @@ export function mount(root: HTMLElement, at?: string): () => void {
   let chosen: Plan | 'ramadan' = ramadanWindow() ? 'ramadan' : 'year';
   // Not yet Devoted: four full screens one after another, like Duolingo Super (owner 2026-12-14, "all in one single page,
   // not like Duolingo"): the look, Free beside Devoted, the year of looks, the free week and the plans.
-  const STEPS = 4;
+  const STEPS = 5;
   let step = 0, slide: 1 | -1 | 0 = 0;
-  const go = (to: number) => { if (to < 0) { history.back(); return; } haptic(6); slide = to > step ? 1 : -1; step = Math.min(STEPS - 1, to); scr.paint(); };
+  const go = (to: number) => { if (to < 0) { history.back(); return; } haptic(6); slide = to > step ? 1 : -1;
+    // The character leaves with its step (falls back with it), never cut off where it stood.
+    if (step === 0 && to > 0) scr.actor('dv-me')?.hide(-Math.round(innerWidth * 0.28), 260); step = Math.min(STEPS - 1, to); scr.paint(); };
   const load = async () => {
     const [o] = await Promise.all([
       storeOffers().catch(() => { storeDown = true; return []; }),
@@ -125,7 +129,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
           step < STEPS - 1 ? tx(dvt('dv.toPlans'), 14, GOLD, { wt: 800, ta: 'e', ln: 1 }) : null))
       : row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: SKY0 }, back,
         row({ grow: 1, gap: 8, al: 'c' }, img(crestK, 30, 30), tx(dvt('dv.title'), 21, GOLD, { wt: 900, ln: 1 })));
-    const big = (v: string): N => tx(v, 28, INK, { wt: 900, ta: 'c', lh: 34 });
+    const big = (v: string): N => tx(v, 28, INK, { wt: 900, ta: 'c', lh: 34, anim: 'drop', k: `big${step}` });
 
     // The hero: this month's scene as a big gold-rimmed disc, the user's character standing in front of it, alive.
     const hero = colN({ al: 'c', gap: 8, p: [4, 0, 0, 0] },
@@ -161,6 +165,18 @@ export function mount(root: HTMLElement, at?: string): () => void {
       row({ gap: 4, al: 's' }, ...MONTHS.slice(0, 6).map((m, i) => calCell(m, i))),
       row({ gap: 4, al: 's' }, ...MONTHS.slice(6).map((m, i) => calCell(m, i + 6))),
       left ? tx(dvt('dv.calNext', { n: left }), 13, GOLD, { wt: 800, ta: 'c' }) : null);
+
+    // The eight Devoted personalities, each on the user's own character (in this month's look) doing its own move: the
+    // thing Devoted changes in every moment, shown as it will be (Marwan 2026-12-14, "display the devoted personalities").
+    const PW = Math.floor((W - 32 - 3 * 8) / 4), PH = Math.round(PW * 1.12);
+    const svgEl = (html: string) => { const t0 = document.createElement('template'); t0.innerHTML = html.trim(); return t0.content.firstElementChild as SVGSVGElement; };
+    const pK = await Promise.all(DEVOTED_PERSONAS.map((p) => drawn(`dv-p:${code}:${p}:${PW}`, () => svgEl(figureSvg(worn, { still: true, plain: true, pose: SIGN[p] })), PW - 8, PH - 8)));
+    const ptile = (i: number): N => colN({ k: `pt${i}`, w: PW, al: 'c', gap: 4, p: [6, 2, 8, 2], r: 16, bg: alpha(VIOLET, 0.22), bd: [1.5, alpha(GOLD, 0.35)] },
+      img(pK[i], PW - 8, PH - 8, { anim: 'bob', k: `pb${i}` }),
+      tx(dvt(`dv.persona.${DEVOTED_PERSONAS[i]}` as DevotedKey), 12, INK, { wt: 900, ta: 'c', ln: 1 }));
+    const personas = colN({ gap: 8 },
+      row({ gap: 8 }, ...[0, 1, 2, 3].map(ptile)), row({ gap: 8 }, ...[4, 5, 6, 7].map(ptile)),
+      tx(dvt('dv.personaNote'), 14, SOFT, { wt: 500, ta: 'c', lh: 20, p: [6, 4, 0, 4] }));
 
     // Free beside Devoted: the Devoted column lit in violet with a gold rim at its head.
     const C1 = 74, C2 = 92;
@@ -248,10 +264,11 @@ export function mount(root: HTMLElement, at?: string): () => void {
     // Each step leads with one big line; the last puts the plans first and the free-week promise under them.
     const body = step === 0 ? page(hero)
       : step === 1 ? page(big(dvt('dv.s1Head')), table)
-      : step === 2 ? page(big(dvt('dv.calHead')), cal)
+      : step === 2 ? page(big(dvt('dv.pCharacter')), personas)
+      : step === 3 ? page(big(dvt('dv.calHead')), cal)
       : plans ? colN({ p: [8, 16, 28, 16], gap: 16 }, big(dvt(n > 2 ? 'dv.s4Head' : 'dv.s4Pick')), plans, timeline, freeNote, restoreRow)
       : page(img(crestK, 96, 96, { self: 'c' }), freeNote);
-    return { top, dock: step < STEPS - 1 ? next : dock, bg: SKY1, sky, body, slide: sl };
+    return { top, dock: step < STEPS - 1 ? next : dock, bg: SKY1, sky, body, slide: sl, depth: true };
   }, ['devoted-changed', 'theme-changed', 'journey-changed']);
 
   async function invite(code: string) {

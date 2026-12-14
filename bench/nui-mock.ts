@@ -42,16 +42,31 @@ function render(sid: string, o: any) {
   if (o.grad) { s.wrap.style.backgroundSize = `100% ${Math.max(bb.h + (tb?.h ?? 0), o.grad.y1)}px`; s.wrap.style.backgroundRepeat = 'no-repeat'; s.wrap.style.backgroundAttachment = 'local'; }
   const y = o.at != null ? o.at : s.wrap.scrollTop;
   delete o.at;
+  // A next step: the old body's canvases leave while the new ones come in, as the phone does (depth: the old falls back).
+  const slid = o.slide ? [...s.wrap.querySelectorAll<HTMLCanvasElement>('canvas[data-b]')] : [];
+  const slide = o.slide ? o.slide * (rtl ? -1 : 1) : 0, depth = !!o.depth;
+  delete o.slide; delete o.depth;
+  if (slid.length) {
+    var ov = document.createElement('div');
+    ov.style.cssText = `position:absolute;left:0;top:${slid[0].offsetTop}px;width:${W}px;z-index:0;pointer-events:none`;
+    slid.forEach((c) => ov.append(c));
+    ov.animate(depth ? [{ transform: 'none', opacity: 1 }, { opacity: 0, offset: 0.6 }, { transform: `translateX(${-W * 0.28 * slide}px) scale(.94)`, opacity: 0 }]
+      : [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-W * slide}px)`, opacity: 0 }],
+    { duration: depth ? 300 : 320, easing: depth ? 'ease' : 'cubic-bezier(.2,.9,.25,1.06)', fill: 'forwards' }).finished.then(() => ov.remove());
+  }
   s.wrap.replaceChildren();
   if (tb) { const t = cv(tb, o.top); t.style.position = 'sticky'; t.style.top = '0'; t.style.zIndex = '2'; t.onclick = (e) => tap(sid, o.top, tb, e.offsetX, e.offsetY); s.wrap.append(t); }
   // a tall body (a long surah) in slices: one canvas can't be that tall
   const SL = 8000;
   for (let y0 = 0; y0 < Math.max(1, bb.h); y0 += SL) {
     const hh = Math.min(SL, bb.h - y0), c = document.createElement('canvas');
-    c.width = W * d; c.height = Math.max(1, Math.ceil(hh * d)); c.style.cssText = `width:${W}px;height:${hh}px;display:block`;
+    c.width = W * d; c.height = Math.max(1, Math.ceil(hh * d)); c.style.cssText = `width:${W}px;height:${hh}px;display:block;position:relative;z-index:1`;
     const g = c.getContext('2d')!; g.scale(d, d); g.translate(0, -y0); mockDraw(g, o.body, bb, 0, 0, imgs as any, rtl);
+    c.dataset.b = '1';
+    if (slide) c.animate([{ transform: `translateX(${W * slide}px)` }, { transform: 'none' }], { duration: depth ? 380 : 320, easing: 'cubic-bezier(.2,.9,.25,1.06)' });
     c.onclick = (e) => tap(sid, o.body, bb, e.offsetX, e.offsetY + y0); s.wrap.append(c);
   }
+  if (slid.length) { s.wrap.style.position = 'fixed'; s.wrap.append(ov!); }
   s.wrap.scrollTop = y;
   // The dock: pinned to the bottom of the surface, like the phone's.
   if (o.dock) {
