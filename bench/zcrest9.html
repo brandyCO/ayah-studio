@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#0e1210;font-family:Nunito,system-ui,sans-serif;color:#fff;width:820px}
+.sec{padding:18px 26px 20px;border-bottom:1px solid #222a26}.lab{font-size:15px;font-weight:900;margin:0 0 10px}
+.r{display:flex;gap:30px;align-items:flex-end}.bar{display:flex;justify-content:space-between;align-items:center;height:56px;padding:0 16px;border-bottom:2px solid #222a26;font-weight:900;font-size:17px}
+.it{display:flex;align-items:center;gap:6px}.nm{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:900}.light{background:#f6f3ff;border-radius:14px;padding:12px 16px;display:flex;gap:24px;align-items:center;color:#222}
+.t{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#cfd6d2}</style></head><body>
+<script>
+const LS='<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 3.4Q15.4 9.4 21.4 12.6Q15.4 15.8 12 21.8Q8.6 15.8 2.6 12.6Q8.6 9.4 12 3.4Z" fill="#e08a00" stroke="#e08a00" stroke-width="3" stroke-linejoin="round"/><path d="M12 2Q15.4 8 21.4 11.2Q15.4 14.4 12 20.4Q8.6 14.4 2.6 11.2Q8.6 8 12 2Z" fill="#ffc21a" stroke="#ffc21a" stroke-width="3" stroke-linejoin="round"/></svg>';
+// Palette: flat tones only.
+const C={base:'#3f22a6',gEdge:'#b86c00',gold:'#ffc23a',gLite:'#ffe28a',vDeep:'#5a34d6',face:'#8f5cff',fLite:'#a982ff',mEdge:'#c97a00',moon:'#ffcf4a',mLite:'#fff1bf'};
+const star=(r,rx,dy=0)=>`<g transform="translate(0 ${dy})"><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}"/><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" transform="rotate(45 50 50)"/></g>`;
+const starC=(r,rx)=>`<rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}"/><rect x="${50-r}" y="${50-r}" width="${2*r}" height="${2*r}" rx="${rx}" transform="rotate(45 50 50)"/>`;
+const DX=[17,25,34,99];let uid=0;
+window.SHEEN=[];
+function badge(px,tier=0,sheen=false){const s=px<=18,id='b'+(uid++),dx=DX[tier],R=21,cx=50,cy=50;
+ const moonCut=(f,o)=>dx<99?`<circle cx="${cx+dx}" cy="${cy-dx*.2+o}" r="${R}" fill="${f}" clip-path="url(#${id}d${o})"/>`:'';
+ const svg=`<svg viewBox="0 0 100 110" width="${px}" height="${px*1.1}" style="overflow:visible">
+ <defs><clipPath id="${id}o">${starC(36,10)}</clipPath><clipPath id="${id}i">${starC(28,7.5)}</clipPath><clipPath id="${id}top"><rect x="0" y="0" width="100" height="48"/></clipPath>
+ <clipPath id="${id}d0"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath><clipPath id="${id}d3"><circle cx="${cx}" cy="${cy+3}" r="${R}"/></clipPath></defs>
+ <g fill="${C.base}">${star(36,10,s?7:9)}</g>
+ <g fill="${C.gEdge}">${star(36,10,3)}</g>
+ <g fill="${C.gold}">${star(36,10)}</g>
+ ${s?'':`<g fill="${C.gLite}" clip-path="url(#${id}top)">${star(36,10)}</g><g fill="${C.gold}" clip-path="url(#${id}top)" transform="translate(0 3)">${star(31,8)}</g>`}
+ <g fill="${C.vDeep}">${star(28,7.5)}</g>
+ <g clip-path="url(#${id}i)"><g fill="${C.face}" transform="translate(0 3)">${star(28,7.5)}</g>${s?'':`<path d="M10 52 Q50 30 90 52 L90 10 L10 10Z" fill="${C.fLite}" opacity=".55"/>`}</g>
+ <mask id="${id}m" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="110"><circle cx="${cx}" cy="${cy}" r="${R}" fill="#fff"/>${dx<99?`<circle cx="${cx+dx}" cy="${cy-dx*.2}" r="${R}" fill="#000"/>`:''}</mask>
+ <g mask="url(#${id}m)"><circle cx="${cx}" cy="${cy}" r="${R+4}" fill="${C.mEdge}"/></g><g mask="url(#${id}m)" transform="translate(0 -3)"><circle cx="${cx}" cy="${cy+3}" r="${R+4}" fill="${C.moon}"/></g>
+ ${s?'':`<path d="M36 33 Q28 41 30 54" stroke="${C.mLite}" stroke-width="4" stroke-linecap="round" fill="none"/>`}
+ ${s?'':`<path d="M22 30 Q27 20 38 17" stroke="#fff" stroke-width="4.5" stroke-linecap="round" fill="none" opacity=".75"/>`}
+ ${sheen?`<g clip-path="url(#${id}o)"><g class="sh"><path d="M0 0 L16 0 L-14 110 L-30 110Z" fill="#fff" opacity=".55"/><path d="M22 0 L27 0 L-3 110 L-8 110Z" fill="#fff" opacity=".4"/></g></g>`:''}
+ </svg>`;return svg}
+const sheenAt=(t)=>{// one pass of 0.7 s every 7 s, eased
+ const p=((t%7)-.2)/.7,e=p<0||p>1?-1:p*p*(3-2*p);document.querySelectorAll('.sh').forEach(g=>g.setAttribute('transform',`translate(${e<0?-60:-10+e*150} 0)`))};
+window.sheenAt=sheenAt;
+const q=new URLSearchParams(location.search);
+if(q.get('v')){document.body.style.width='420px';document.body.innerHTML=`<div style="padding:18px 0"><div class="bar"><span class="it">🔥 14</span><span class="it">${LS} 820</span><span class="it">🏮 5</span><span class="it">${badge(28,0,1)}</span></div>
+<div style="display:flex;justify-content:center;padding:26px 0 18px">${badge(150,0,1)}</div><div style="text-align:center;font-size:13px;opacity:.6;font-weight:800">real size in the top bar, and enlarged</div></div>`;sheenAt(0)}
+else document.body.innerHTML=`
+<div class="sec"><p class="lab">The Devoted badge</p><div class="r">${[150,96,48,28,18,14].map(p=>badge(p)).join('')}</div></div>
+<div class="sec"><div class="bar"><span class="it">🔥 14</span><span class="it">${LS} 820</span><span class="it">🏮 5</span><span class="it">${badge(28)}</span></div>
+<div class="nm" style="margin:16px 0">Maryam ${badge(18)}</div><div class="light">${badge(64)}${badge(28)}${badge(18)}<span style="font-weight:900">Maryam</span>${badge(18)}</div></div>
+<div class="sec"><p class="lab">The moon fills with time in Devoted</p><div class="r" style="gap:40px">${[['Joined',0],['3 months',1],['6 months',2],['1 year · badr',3]].map(([l,t])=>`<div class="t">${badge(96,t)}${badge(28,t)}${l}</div>`).join('')}</div></div>`;
+</script></body></html>
