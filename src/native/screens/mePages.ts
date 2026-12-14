@@ -9,7 +9,7 @@ import { dayKey } from '../../data/readLog';
 import { isFireDay } from '../../data/fireDays';
 import { MAX_LEVEL, levelLabel, levelProgress, levelStart, lookBand, myXp } from '../../data/xp';
 import { ICON_TIERS } from '../../data/iconTiers';
-import { locale } from '../../i18n';
+import { lang, locale } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { fe } from '../../i18n/front';
 import { bt, type BadgeKey } from '../../i18n/badges';
@@ -122,7 +122,7 @@ async function levelPage(tp: Taps, L: Look): Promise<Built> {
       img(await x.pic(), 40, 40),
       colN({ grow: 1 }, tx(x.label, 15, L.text, { wt: 900, ln: 2 }), tx(levelLabel(x.level), 12, L.muted, { wt: 700 })),
       row({ p: [4, 10, 4, 10], r: 99, fit: true, bg: done ? '#ff58cc02' : mix(VI, L.card, 0.12) },
-        tx(done ? mpt('mp.lvGot') : `${nf.format(Math.max(0, levelStart(x.level) - xp))} XP`, 12, done ? '#ffffffff' : VI, { wt: 900 }))));
+        tx(done ? mpt('mp.lvGot') : `${nf.format(Math.max(0, levelStart(x.level) - xp))} ${lang() === 'ar' ? 'خبرة' : 'XP'}`, 12, done ? '#ffffffff' : VI, { wt: 900 }))));
   const code = myFigureCode();
   const rays = await svgArt('lv-rays', Array.from({ length: 16 }, (_, i) => `<path d="M150 150 L${150 + 220 * Math.cos((i * 22.5 - 4) * Math.PI / 180)} ${150 + 220 * Math.sin((i * 22.5 - 4) * Math.PI / 180)} L${150 + 220 * Math.cos((i * 22.5 + 4) * Math.PI / 180)} ${150 + 220 * Math.sin((i * 22.5 + 4) * Math.PI / 180)}Z" fill="currentColor"/>`).join(''), 300, 300, '#24ffffff', '0 0 300 300');
   const W = Math.max(200, Math.min(innerWidth, 720) - 64);
