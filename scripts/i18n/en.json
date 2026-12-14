@@ -4390,7 +4390,7 @@
   "c.tip.chat": "This is the hadith as its own conversation. Find the message that fits, in its words.",
   "c.cards": "Hadith cards",
   "c.cardsOf": "{n} of {of} cards",
-  "c.cardsSub": "Each card grows with you: silver when its reviews hold for 30 days, gold after its Legendary, and a shine once you try it in your day.",
+  "c.cardsSub": "Each card grows with you. Silver: its reviews hold for 30 days. Gold: after its Legendary. A shine: once you try it in your day.",
   "c.cardsEmpty": "Pass a unit review to win the cards of its hadiths.",
   "c.cardNew": "New",
   "c.cardHadith": "Hadith {n}",
