@@ -19,17 +19,24 @@ export function voiceOf(id: string): Promise<Voice | null> {
   if (!got.has(id)) got.set(id, file<Voice>(`data/courses/${COURSE}/voice/${id}.json`).catch(() => { got.delete(id); return null; }));
   return got.get(id)!;
 }
-const url = (id: string, f: string) => {
+/** Where a clip is: in the app first (the first units ship with it, scripts/late-files.sh), else the files host. */
+const url = (id: string, f: string): string[] => {
   const p = `data/courses/${COURSE}/voice/${id}/${f}`;
-  return Capacitor.isNativePlatform() && FILES ? `${FILES}/${p}` : Capacitor.isNativePlatform() ? PUBLIC_URL + p : `./${p}`;
+  if (!Capacitor.isNativePlatform()) return [`./${p}`];
+  return [`./${p}`, FILES ? `${FILES}/${p}` : PUBLIC_URL + p];
 };
+/** clips the app does not hold, so later lines go straight to the files host */
+const away = new Set<string>();
 const bare = (s: string) => s.replace(/[ً-ٰٟۖ-ۭ«»"“”.,،:؛؟!?()]/g, '').replace(/[أإآٱ]/g, 'ا').trim();
 
 let el: HTMLAudioElement | null = null, stopAt = 0, timer = 0, queue: (() => void)[] = [];
 export const voiceBusy = () => !!el && !el.paused;
 export function stopVoice() { queue = []; clearTimeout(timer); delete document.documentElement.dataset.voicing; if (el) { el.pause(); } }
 const canPlay = () => !listenOff() && navigator.mediaSession?.playbackState !== 'playing';
-function playSpan(src: string, from = 0, to = 0, rate = 1): Promise<void> {
+function playSpan(srcs: string[], from = 0, to = 0, rate = 1): Promise<void> {
+  const local = srcs[0], rest = srcs.slice(1);
+  const dir = local.slice(0, local.lastIndexOf('/'));
+  const src = rest.length && away.has(dir) ? rest[0] : local;
   return new Promise((done) => {
     clearTimeout(timer);
     el ??= new Audio();
@@ -38,9 +45,11 @@ function playSpan(src: string, from = 0, to = 0, rate = 1): Promise<void> {
     // while the voice speaks no answer sound plays over it (sfx.ts reads this mark)
     const end = () => { a.onended = null; delete document.documentElement.dataset.voicing; done(); };
     document.documentElement.dataset.voicing = '1';
-    a.onended = end; a.onerror = end;
+    a.onended = end;
+    // not in the app (a later unit): the files host, and later lines of that hadith go there first
+    a.onerror = () => { if (src === local && rest.length) { away.add(dir); a.onended = null; clearTimeout(timer); void playSpan(rest, from, to, rate).then(done); } else end(); };
     a.currentTime = from; stopAt = to;
-    void a.play().catch(end);
+    void a.play().catch((e: unknown) => { if (src === local && rest.length && (e as Error)?.name === 'NotSupportedError') return; end(); }); // a missing file: onerror moves on
     if (to > from) timer = window.setTimeout(() => { a.pause(); end(); }, ((to - from) / rate) * 1000 + 60);
   });
 }
