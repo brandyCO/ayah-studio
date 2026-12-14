@@ -66,6 +66,10 @@ let shownTab = '';
 // A tab being built ahead: its tap waits for that build instead of starting a second one from nothing (Marwan 2026-12-07:
 // the path took 2-4 s when tapped soon after the app opened, while its prebuild was still running).
 const inflight = new Map<string, Promise<void>>();
+// The screens being built ahead until they join `alive`: a route change meanwhile leaves them in #app (QA gate runs
+// 220-222: the Goals tap took Ranks' out while its code still loaded, so Ranks was never built ahead and its first tap
+// built it from nothing, ~10 s at 6x, with last week's result moment waiting on top).
+const ahead = new Set<HTMLElement>();
 function prebuild(key: 'me' | 'goals' | 'learn' | 'ranks'): Promise<void> {
   const was = inflight.get(key);
   if (was) return was;
@@ -83,15 +87,20 @@ async function prebuildNow(key: 'me' | 'goals' | 'learn' | 'ranks') {
   screen.dataset.warm = '1';
   screen.inert = true;
   app.prepend(screen);
+  ahead.add(screen);
   try {
     const nb = key === 'learn' ? undefined : builder(key);
-    const c = nb ? (await nb()).mount(screen)
+    const mod = nb ? await nb() : null;
+    // Opened while its code loaded: the screen route() builds wins and this one is never mounted (a phone screen mounted
+    // and dropped at once sends `gone` for the sid the shown one shares).
+    if (mod && (alive.has(key) || shownTab === key || !screen.isConnected || kidsOn())) { screen.remove(); return; }
+    const c = mod ? mod.mount(screen)
       : key === 'me' ? await (await import('./ui/me')).showMe(screen)
       : key === 'goals' ? await (await import('./ui/me')).showMe(screen, '@goals')
       : key === 'ranks' ? await (await import('./ui/ranks')).showRanks(screen)
       : await (await import('./ui/learnRoutes')).learnRoute(screen, undefined, undefined);
     // Opened (or the account changed) while it was built: the one built by route() wins.
-    if (alive.has(key) || shownTab === key || !screen.isConnected) { c(); screen.remove(); return; }
+    if (alive.has(key) || shownTab === key || !screen.isConnected || kidsOn()) { c(); screen.remove(); return; }
     alive.set(key, { el: screen, c, at: Date.now(), y: 0 });
     // Laid out and painted once, unseen (a kept screen that never rendered would do it all on its first tap); then
     // `content-visibility: hidden` keeps that work for the tap.
@@ -104,7 +113,7 @@ async function prebuildNow(key: 'me' | 'goals' | 'learn' | 'ranks') {
     };
     // Its unseen layout and paint wait for a quiet moment too (a sheet may have opened while it was built).
     if (busyNow()) whenQuiet(warm, 300); else warm();
-  } catch (e) { console.warn('prebuild', key, e); screen.remove(); }
+  } catch (e) { console.warn('prebuild', key, e); screen.remove(); } finally { ahead.delete(screen); }
 }
 // Background work waits for a quiet moment (src/quiet.ts): nothing is built while a dialog or a moment is on screen,
 // or within 1.5 s of a touch.
@@ -125,7 +134,7 @@ window.addEventListener('prebuild-tab', (e) => {
 });
 /** Puts `els` in #app in place of what was shown, leaving the kept (hidden) tab screens in it. */
 function replaceScreens(...els: HTMLElement[]) {
-  const keep = new Set([...alive.values()].map((v) => v.el));
+  const keep = new Set([...alive.values()].map((v) => v.el).concat([...ahead]));
   const pre = document.getElementById('prepaint'); // index.html's first page: stays until the reader's own is drawn
   if (pre) keep.add(pre);
   for (const el of [...app.children]) if (!keep.has(el as HTMLElement)) el.remove();
@@ -244,7 +253,7 @@ async function route() {
   const back = keepKey ? alive.get(keepKey) : undefined;
   if (back) {
     alive.delete(keepKey);
-    for (const el of [...app.children]) if (el !== back.el && ![...alive.values()].some((v) => v.el === el)) el.remove();
+    for (const el of [...app.children]) if (el !== back.el && !ahead.has(el as HTMLElement) && ![...alive.values()].some((v) => v.el === el)) el.remove();
     back.el.classList.remove('screen-kept', 'screen-warm');
     back.el.inert = false;
     document.body.dataset.view = view;

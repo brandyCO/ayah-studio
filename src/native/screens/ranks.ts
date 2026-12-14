@@ -533,7 +533,7 @@ export function mount(root: HTMLElement): () => void {
     }));
   }
 
-  let loading = false, played = false, again = false, warmed = false, duelAsked = false;
+  let loading = false, played = false, freshOnce = false, again = false, againFresh = false, warmed = false, duelAsked = false;
   let offline = false;
   // Each list kept as it was last seen (this week / all time per measure), shown at once when switching back
   // (Marwan 2026-12-05: "1.5 to 2 seconds for a tab inside the main tab").
@@ -541,7 +541,8 @@ export function mount(root: HTMLElement): () => void {
   const gKey = () => `${metric === 'all' && allTime ? 'all' : 'wk'}:${metric}`;
   async function load(fresh: boolean) {
     // A switch while a load runs is loaded right after it (it used to wait for the next poll behind a skeleton).
-    if (loading) { again = true; if (view === 'global' && !global) global = gKept.get(gKey()) ?? null; scr.paint(); return; }
+    // A fresh look asked for meanwhile stays fresh (it came back as a kept one, and last week's result never played).
+    if (loading) { again = true; againFresh ||= fresh; if (view === 'global' && !global) global = gKept.get(gKey()) ?? null; scr.paint(); return; }
     if (!account()) { scr.paint(); return; }
     loading = true;
     if (view === 'global' && !global) global = gKept.get(gKey()) ?? null;
@@ -571,12 +572,15 @@ export function mount(root: HTMLElement): () => void {
       }
     } finally { loading = false; }
     scr.paint();
-    if (again) { again = false; void load(false); return; }
+    // Another load asked for meanwhile runs next, and this one still finishes its own work: a fresh answer while the kept
+    // lists kept arriving (rank-cache) used to stop here, so last week's result waited for a later open.
+    if (again) { const f = againFresh; again = againFresh = false; void load(f); }
     // The other tabs' lists fetched quietly once, so a first switch has something to show at once.
     if (!warmed) { warmed = true; void Promise.all([rankHall(false).then((h) => { hallD ??= h; }), myBoards(false).then((b) => { boards ??= b; }),
       rankGlobal(true, 'all', false).then((g) => { if (Array.isArray(g)) gKept.set('all:all', g); }),
       rankGlobal(false, 'all', false).then((g) => { if (Array.isArray(g)) gKept.set('wk:all', g); })].map((p) => p.catch(() => {}))); }
     if (status && fresh) void import('../../ui/levelUp').then((m) => m.maybeLevelUp(status!.total));
+    if (fresh) freshOnce = true;
     if (!played && status && league && fresh) { played = true; void moments(status, league); }
   }
   async function moments(s: Status, lg: League) {
@@ -585,6 +589,11 @@ export function mount(root: HTMLElement): () => void {
     // Only while Ranks is on screen and left alone a moment (QA gate 2026-12-07: a league moment over a sheet opening,
     // or from a Ranks built ahead, swallowing a Learn tap); otherwise it waits for the next open.
     const away = () => !root.isConnected || root.classList.contains('screen-kept') || root.classList.contains('screen-warm') || !location.hash.startsWith('#/ranks');
+    // The league is drawn first, from what the phone kept, and the moment comes over it a beat later: never over an
+    // empty page, and its pictures never hold up the screen's first build (QA gate runs 221/222: an empty page for
+    // 3-8 s, the moment drawn before the league).
+    if (away()) { played = false; return; }
+    await Promise.race([onScreen(), new Promise((r) => setTimeout(r, 30_000))]);
     const { whenStill } = await import('../../quiet');
     if (away() || !(await whenStill(1800, 60_000)) || away()) { played = false; return; }
     const { playRankMoments } = await import('../../ui/rankMoment');
@@ -602,6 +611,14 @@ export function mount(root: HTMLElement): () => void {
   seed();
   void Promise.all([import('../../ui/challenges'), import('../../i18n/challenges')]).then(([m, c]) => { cl ??= m; clt ??= c.clt; if (view === 'friends') scr.paint(); });
   const scr = surface('ranks', root, build, ['theme-changed', 'notifs-changed', 'my-look'], (fid, v) => { if (fid === 'f:code') joinCode = v.trim().toLowerCase().slice(0, 8); });
+  // Resolves 700 ms after the league first reached the phone (laid out there), so it has been seen before a moment.
+  let laidAt = 0;
+  const laidWait: (() => void)[] = [];
+  scr.onLaid(() => { if (laidAt || (view === 'league' && !(status && league))) return; laidAt = performance.now(); setTimeout(() => laidWait.splice(0).forEach((f) => f()), 700); });
+  const onScreen = () => new Promise<void>((r) => { if (laidAt && performance.now() - laidAt >= 700) r(); else laidWait.push(r); });
+  // A moment left waiting (Ranks put away before it could play) plays when Ranks is shown again.
+  const shownAgain = () => { if (!played && freshOnce && status && league) { played = true; void moments(status, league); } };
+  root.addEventListener('screen-shown', shownAgain);
   void (async () => { await load(false); void load(true); })();
   // While on screen: a quiet look every 12 s; only a change repaints.
   const poll = window.setInterval(() => {
@@ -613,6 +630,6 @@ export function mount(root: HTMLElement): () => void {
   let who = account()?.id ?? null;
   const off = onAccount((a) => { if ((a?.id ?? null) === who) return; who = a?.id ?? null; status = league = null; global = chs = null; friends = null; seed(); scr.paint(); void load(true); });
   setTimeout(() => void import('../../together/ranks').then((m) => m.friendMoments()), 2200);
-  return () => { for (const e of ['theme-changed', 'my-look', 'journey-changed']) removeEventListener(e, clearBodies); clearInterval(poll); removeEventListener('rank-cache', onCache); off(); scr.gone(); };
+  return () => { for (const e of ['theme-changed', 'my-look', 'journey-changed']) removeEventListener(e, clearBodies); root.removeEventListener('screen-shown', shownAgain); clearInterval(poll); removeEventListener('rank-cache', onCache); off(); scr.gone(); };
 }
 export { look };
