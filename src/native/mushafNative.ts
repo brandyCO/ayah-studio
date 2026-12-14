@@ -164,6 +164,17 @@ function grainTile(url: string, dpr: number): Promise<string> {
   return p;
 }
 
+/** The page's paper as a solid colour, so the phone's sheet never lets the web page under it show through. QA 14 Dec: on
+ *  a web view without color-mix (WebView 109) the page's own background was see-through, and its words showed twice
+ *  while a sheet moved over them. */
+export function solidPaper(el: Element): string {
+  const cs = getComputedStyle(el);
+  for (const c of [cs.backgroundColor, cs.getPropertyValue('--paper'), getComputedStyle(document.body).backgroundColor]) {
+    if (c && c.trim() && argb(c).startsWith('#ff')) return c.trim();
+  }
+  return matchMedia('(prefers-color-scheme: dark)').matches ? '#12110e' : '#fbf6e8';
+}
+
 /** The paper as the page paints it: the outer shadow, the paper colour, the grain tile from the page's top left
  *  (unless `grain` is false: the phone repeats it itself) and the inner edge, on a canvas `m` CSS px larger on every side. */
 export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain = true): Promise<HTMLCanvasElement> {
@@ -183,6 +194,8 @@ export async function paintPaper(pg: HTMLElement, dpr: number, m: number, grain 
     x.restore();
   }
   x.clearRect(0, 0, w, h);
+  x.fillStyle = solidPaper(pg);
+  x.fillRect(0, 0, w, h);
   x.fillStyle = cs.backgroundColor;
   x.fillRect(0, 0, w, h);
   const url = grain ? grainUrl(pg) : '';
@@ -381,7 +394,6 @@ export function startNativePages(r: Reader) {
     const rest = ok && !!pg && have.get(p) === inkSig(pg, p) && paperSig === paperSigOf(pg) && !pg.querySelector('.pulse, .stop-here');
     const root = pg ?? r.view;
     const acc = getComputedStyle(root).getPropertyValue('--accent');
-    const area = getComputedStyle(r.area);
     return {
       on: ok, page: p, turn, ready: !!pg && r.atRest(),
       x: v.left, y: v.top, w: v.width, h: v.height, gap: GAP, dpr: dprNow(), count: r.count,
@@ -390,7 +402,7 @@ export function startNativePages(r: Reader) {
       sel: sl ? [sl.surah, sl.lo, sl.hi] : null,
       colors: {
         play: argb(acc, 0.13), word: argb(acc), sel: argb(getComputedStyle(root).getPropertyValue('--sel') || 'rgba(0,0,0,.1)'),
-        back: argb(area.backgroundColor), skel: argb(getComputedStyle(root).color, 0.08),
+        back: argb(solidPaper(r.area)), skel: argb(getComputedStyle(root).color, 0.08),
       },
       reduce: matchMedia('(prefers-reduced-motion: reduce)').matches,
       rest, holes: rest ? holesOver(v) : [],
@@ -425,7 +437,7 @@ export function startNativePages(r: Reader) {
     if (ps !== paperSig) {
       const c = await paintPaper(cur, dpr, M, false);
       const url = grainUrl(cur), gsig = url ? `${dpr}|${url.length}` : '';
-      const o = { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(getComputedStyle(r.area).backgroundColor), gsig };
+      const o = { sig: ps, png: await base64(c), w: cur.offsetWidth, h: cur.offsetHeight, m: M, dpr, back: argb(solidPaper(r.area)), gsig };
       const got = await send('paper', gsig && gsig !== grainSig ? { ...o, grain: await grainTile(url, dpr) } : o) as { need?: boolean } | undefined;
       if (got?.need && gsig) await send('paper', { ...o, grain: await grainTile(url, dpr) });
       paperSig = ps; grainSig = gsig;
