@@ -495,3 +495,16 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cc-count-n { font-size: 52px; font-weight: 900; color: var(--e); line-height: 1; } .cc-count small { font-weight: 800; opacity: .6; }
 @keyframes cc-breath { 50% { transform: scale(1.04); } }
 @media (prefers-reduced-motion: reduce) { .cc-count { animation: none; } }
+
+/* myth or fact (spec 10): the stamp lands, the hadith's own words slide up under it */
+.cl-cite { color: var(--text, #3c3c3c); margin: 8px 0 10px; padding: 12px 14px; border-radius: 16px; background: var(--card, #fff); border: 2px solid #58cc02; display: grid; gap: 4px; animation: cl-cite-up .32s cubic-bezier(.2,1.3,.4,1) both; }
+.cl-cite.myth { border-color: #ff4b4b; }
+.cl-cite small { opacity: .65; font-weight: 800; }
+.cl-cite p { margin: 0; font-weight: 700; }
+.cl-cite p.ar { font-family: var(--ar-font, 'KFGQPC', serif); font-size: 1.25em; line-height: 1.9; font-weight: 400; }
+.cl-stamp { justify-self: start; padding: 3px 12px; border-radius: 10px; color: #fff; background: #58cc02; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; transform: rotate(-4deg); animation: cl-stamp .36s cubic-bezier(.3,1.6,.5,1) .12s both; }
+.cl-cite.myth .cl-stamp { background: #ff4b4b; }
+.cc-myth { font-size: 1.15em; font-weight: 800; line-height: 1.45; }
+@keyframes cl-cite-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes cl-stamp { from { transform: scale(2.2) rotate(-14deg); opacity: 0; } to { transform: rotate(-4deg); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cl-cite, .cl-stamp { animation: none; } }

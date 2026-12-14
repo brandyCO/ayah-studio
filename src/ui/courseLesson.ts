@@ -232,9 +232,14 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       const sheet = h('div', { class: `cl-sheet ${s.ok ? 'good' : 'bad'}${s.now ? ' now' : ''}`, role: 'status' },
         h('div', { class: 'cl-sheet-t' }, h('span', { class: 'cl-sheet-i', 'aria-hidden': 'true' }, s.ok ? '✓' : '✕'), h('strong', {}, s.title),
           h('button', { class: 'cl-flag', type: 'button', onclick: () => run.report() }, flagIcon(), ct('c.report'))),
-        s.answer ? h('p', { class: `cl-ans${s.answer.ar ? ' ar' : ''}`, lang: s.answer.ar ? 'ar' : undefined, dir: s.answer.ar ? 'rtl' : undefined }, s.answer.label) : '',
+        s.answer && !s.cite ? h('p', { class: `cl-ans${s.answer.ar ? ' ar' : ''}`, lang: s.answer.ar ? 'ar' : undefined, dir: s.answer.ar ? 'rtl' : undefined }, s.answer.label) : '',
         s.why ? h('p', { class: 'cl-why' }, h('strong', {}, ct('c.why')), ' ', s.why) : '',
         s.say ? castEl(s.say.id, s.say.who, s.say.s) : '',
+        s.cite ? h('div', { class: `cl-cite ${s.cite.myth ? 'myth' : 'fact'}` },
+          h('span', { class: 'cl-stamp' }, ct(s.cite.myth ? 'c.myth' : 'c.fact')),
+          h('small', {}, ct('c.mythSays')),
+          h('p', { class: s.cite.ar ? 'ar' : '', lang: s.cite.ar ? 'ar' : undefined, dir: s.cite.ar ? 'rtl' : undefined }, s.cite.ar ? `«${s.cite.q}»` : `“${s.cite.q}”`),
+          h('small', {}, ct('c.source', { s: s.cite.src }))) : '',
         h('button', { class: `cl-btn ${s.ok ? 'go' : 'bad'}`, type: 'button', onclick: () => run.next() }, ct('c.next')));
       foot.replaceChildren(sheet);
       if (!sheetShown) sheet.animate?.([{ transform: 'translateY(100%)' }, { transform: 'translateY(-4px)', offset: 0.8 }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });

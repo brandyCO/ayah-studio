@@ -392,8 +392,13 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : '✕', 24, s.now ? WHITE : s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
-      s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
+      s.answer && !s.cite ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
+      s.cite ? colN({ p: [12, 14, 12, 14], gap: 6, r: 16, bg: th.card, bd: [2, s.cite.myth ? RED : GREEN], anim: 'up', k: `cite${r.asked}` },
+        row({ p: [4, 12, 4, 12], r: 10, bg: s.cite.myth ? RED : GREEN, fit: true, anim: 'star', k: `stamp${r.asked}` }, tx(ct(s.cite.myth ? 'c.myth' : 'c.fact').toUpperCase(), 14, WHITE, { wt: 900 })),
+        tx(ct('c.mythSays'), 13, alpha(th.text, 0.6), { wt: 800 }),
+        s.cite.ar ? arText(`«${s.cite.q}»`, false, 19, th.text, { ta: 's', lh: 38 }) : tx(`“${s.cite.q}”`, 16, th.text, { wt: 700 }),
+        tx(ct('c.source', { s: s.cite.src }), 12, alpha(th.text, 0.6))) : null,
       ...(s.say ? viewNodes([{ t: 'cast', id: s.say.id, name: s.say.who, s: s.say.s }], taps, th, hadith, { cast }) : []),
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
     // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays under it, so the bottom is never empty while it rises)

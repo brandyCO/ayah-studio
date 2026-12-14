@@ -10,6 +10,7 @@ import { castFor, castName, type CastId } from './courseCast';
 import { chatOf } from '../data/hadithChat';
 import { chatCount, chatScript } from '../data/chatItOut';
 import { scenarioOf } from '../data/courseScenarios';
+import { mythsOf } from '../data/courseMyths';
 import { sayChat, sayText } from '../data/courseVoice';
 import { keyLine } from '../data/hadithCards';
 import { lang } from '../i18n';
@@ -45,6 +46,7 @@ export type Card = CardBase & { hook?: boolean; /** asked right after its teachi
   /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string;
   /** a say-it-along card: Continue waits for this many taps */ count?: number;
+  /** myth or fact (spec 10): the stamp and the hadith's own words that settle it, shown after any answer */ cite?: { myth: boolean; q: string; ar: boolean; src: string };
   /** a scenario (spec 11): the cast friend who asked, and their reaction to a right / a wrong pick */ scene?: { id: string; who: string; re: [string, string] } };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
@@ -543,6 +545,18 @@ export function scenarioCard(it: { kind: string; items: unknown[] }, i: number, 
   const order = shuffle([0, 1, 2], seeded(seed));
   return { k: 'choice', key: `scn:${no}:${v % 2}`, item: i, fmt: 'scenario', prompt: ct('c.scQ'), body: [castV(cast, sc.s.s)],
     opts: order.map((k) => ({ label: sc.s.opts[k] })), right: order.indexOf(0), scene: { id: cast, who: castName(cast), re: sc.s.re } };
+}
+/** Myth or fact (spec 10): a claim, judged Myth or Fact; the answer always shows the hadith's own words that settle
+ *  it (courseMyths.ts). Made only when the quote is found word for word in this hadith. */
+export function mythCard(it: { kind: string; items: unknown[] }, i: number, no: number, v: number): Card | null {
+  if (it.kind !== 'hadith') return null;
+  const x = (it.items as Hadith[])[i];
+  const ms = mythsOf(no, lang()), m = ms[v % Math.max(1, ms.length)];
+  if (!x || !m) return null;
+  const inAr = !!x.a && x.a.includes(m.q);
+  if (!inAr && !x.t.includes(m.q)) return null;
+  return { k: 'choice', key: `myth:${no}:${v % ms.length}`, item: i, fmt: 'myth', prompt: ct('c.qMyth'), body: [box('cc-quote', { t: 'tr', s: m.c })],
+    opts: [{ label: ct('c.myth') }, { label: ct('c.fact') }], right: m.fact ? 1 : 0, cite: { myth: !m.fact, q: m.q, ar: inAr, src: ct('c.hadithNo', { n: no }) } };
 }
 export function useCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
   if (it.kind !== 'hadith') return null;
