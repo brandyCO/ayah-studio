@@ -94,12 +94,20 @@ function on(e: 'turn' | 'moving' | 'fail', f: (e: never) => void): () => void {
 let cctx: CanvasRenderingContext2D | null = null;
 /** Any CSS colour as #aarrggbb. */
 export function argb(c: string, alpha = 1): string {
-  cctx ??= document.createElement('canvas').getContext('2d')!;
+  if (!cctx) { const cv = document.createElement('canvas'); cv.width = cv.height = 1; cctx = cv.getContext('2d', { willReadFrequently: true })!; }
   cctx.fillStyle = '#000'; cctx.fillStyle = c.trim() || '#000';
   const v = String(cctx.fillStyle);
   let r = 0, g = 0, b = 0, a = 1;
   if (v.startsWith('#')) { r = parseInt(v.slice(1, 3), 16); g = parseInt(v.slice(3, 5), 16); b = parseInt(v.slice(5, 7), 16); }
-  else { const m = v.match(/[\d.]+/g)?.map(Number) ?? []; [r, g, b] = m; a = m[3] ?? 1; }
+  else if (/^rgba?\(/.test(v)) { const m = v.match(/[\d.]+/g)?.map(Number) ?? []; [r, g, b] = m; a = m[3] ?? 1; }
+  else {
+    // CSS Color 4 values ("color(srgb 0.98 0.96 0.91)", oklab(…)): what color-mix() computes to on web views ≥ 111. Read
+    // as rgb() they were 0-1 numbers, so nearly black: a hard black stripe between the phone's sheets in light mode on
+    // WebView 124 (QA run 267). The canvas turns them into sRGB itself.
+    cctx.clearRect(0, 0, 1, 1); cctx.fillRect(0, 0, 1, 1);
+    const d = cctx.getImageData(0, 0, 1, 1).data;
+    [r, g, b] = [d[0], d[1], d[2]]; a = d[3] / 255;
+  }
   const hx = (n: number) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
   return `#${hx(a * alpha * 255)}${hx(r)}${hx(g)}${hx(b)}`;
 }
@@ -437,9 +445,10 @@ export function startNativePages(r: Reader) {
   // The colours change only with the theme, light / dark or the page's own classes: read again only then (each look
   // used to read four computed styles; QA run 146: the reader's looks took 300-470 ms a second at 6x while it opened).
   let colorKey = '', colors: Arm['colors'] | null = null;
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)'), darkQ = matchMedia('(prefers-color-scheme: dark)');
   function colorsOf(root: HTMLElement): Arm['colors'] {
-    const d = document.documentElement, k = `${d.className}|${d.dataset.theme ?? ''}|${root.className}|${r.area.className}`;
+    // light / dark is in the key: Settings → Appearance in place changes no class, and the old paper stayed (QA run 271)
+    const d = document.documentElement, k = `${darkQ.matches}|${d.className}|${d.dataset.theme ?? ''}|${root.className}|${r.area.className}`;
     if (colors && k === colorKey) return colors;
     const cs = getComputedStyle(root), acc = cs.getPropertyValue('--accent');
     colors = {
