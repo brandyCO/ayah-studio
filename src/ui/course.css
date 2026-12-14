@@ -449,3 +449,10 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cc-echo { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: var(--card, rgba(127,127,127,.08)); margin-block: 6px; }
 .cc-echo .cc-plays { flex: none; }
 .cl-review { inline-size: 100%; text-align: start; } .cl-review .cc-kicker { display: block; margin-block-end: 6px; }
+
+/* ten in a row: the bar blazes; a card missed before and now right gets its own spark ("Got it now") */
+.cl-bar.blaze { box-shadow: 0 0 0 3px #ffd84d88, 0 0 24px #ffb300; }
+.cl-sheet.now .cl-sheet-i { background: #ffc800; color: #fff; animation: cl-now .7s cubic-bezier(.3,1.6,.5,1); }
+@keyframes cl-now { 0% { scale: .3; rotate: -40deg; } 60% { scale: 1.25; rotate: 8deg; } 100% { scale: 1; rotate: 0deg; } }
+.cl-best { margin: 4px auto 0; width: fit-content; padding: 6px 14px; border-radius: 12px; background: #8b5cf624; color: #6d3fd0; font: 900 14px var(--ui-round); animation: cl-pop .5s var(--ease-spring) both; }
+@media (prefers-reduced-motion: reduce) { .cl-sheet.now .cl-sheet-i, .cl-best { animation: none; } }

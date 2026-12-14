@@ -112,6 +112,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
         tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`)),
       e.light ? h('p', { class: 'cl-light' }, ct('c.lightWon', { n: e.light })) : '',
       e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : '',
+      ...(e.best ?? []).map((b) => h('p', { class: 'cl-best' }, '★ ', b)),
       e.review?.length ? h('div', { class: 'cl-review' }, h('b', { class: 'cc-kicker' }, ct('c.toReview')), ...e.review.map((l) => h('div', { class: 'cc-echo' },
         h('span', { class: 'cc-ar cc-ar-mid', lang: 'ar', dir: 'rtl' }, l.s),
         l.play ? h('button', { class: 'cc-play', type: 'button', 'aria-label': ct('c.play'), onclick: l.play }, h('span', { 'aria-hidden': 'true' }, '▶')) : ''))) : ''));
@@ -155,6 +156,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     bar.style.transform = `scaleX(${run.progress})`;
     if (run.timed) { clockEl.textContent = `⏱ 0:${String(run.secs).padStart(2, '0')}`; clockEl.classList.toggle('low', run.secs <= 10); }
     barEl.classList.toggle('hot', run.hot);
+    barEl.classList.toggle('blaze', run.blaze);
     if (run.sheet?.ok && run.cheer && run.cheers !== cheersSeen) { barEl.classList.remove('boom'); void barEl.offsetWidth; barEl.classList.add('boom'); }
     showWait(); showOpts();
     if (run.done) { stage.replaceChildren(); foot.replaceChildren(); return; }
@@ -223,7 +225,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
     }
     if (run.sheet) {
       const s = run.sheet;
-      const sheet = h('div', { class: `cl-sheet ${s.ok ? 'good' : 'bad'}`, role: 'status' },
+      const sheet = h('div', { class: `cl-sheet ${s.ok ? 'good' : 'bad'}${s.now ? ' now' : ''}`, role: 'status' },
         h('div', { class: 'cl-sheet-t' }, h('span', { class: 'cl-sheet-i', 'aria-hidden': 'true' }, s.ok ? '✓' : '✕'), h('strong', {}, s.title),
           h('button', { class: 'cl-flag', type: 'button', onclick: () => run.report() }, flagIcon(), ct('c.report'))),
         s.answer ? h('p', { class: `cl-ans${s.answer.ar ? ' ar' : ''}`, lang: s.answer.ar ? 'ar' : undefined, dir: s.answer.ar ? 'rtl' : undefined }, s.answer.label) : '',

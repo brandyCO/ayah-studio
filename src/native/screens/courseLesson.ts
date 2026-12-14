@@ -188,6 +188,7 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
       { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
     e.light ? tx(ct('c.lightWon', { n: e.light }), 17, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'light' }) : null,
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null,
+    ...(e.best ?? []).map((b, k) => row({ self: 'c', r: 12, bg: alpha(VIOLET_E, 0.14), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: `best${k}` }, tx(`★ ${b}`, 14, VIOLET_E, { wt: 900, ta: 'c' }))),
     // the lines missed in this lesson, once more (each with its voice where it has one)
     e.review?.length ? colN({ pw: 1, gap: 8, k: 'review' }, ...viewNodes([{ t: 'kicker', s: ct('c.toReview') }, ...e.review.map((l) => ({ t: 'box' as const, cls: 'cc-echo', kids: [{ t: 'ar' as const, s: l.s, size: 'mid' as const }, ...(l.play ? [{ t: 'play' as const, play: l.play }] : [])] }))], taps, th, true, { at: 'rv' })) : null);
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
@@ -231,7 +232,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const bar = row({ id: 'lhead', p: [sf.t + 12, 16, 8, 16], gap: 12 },
     row({ w: 32, h: 32, jc: 'c', tap: taps.on(() => r.askQuit()), label: ct('c.quit') }, tx('✕', 22, th.muted)),
     // 3 right in a row: the bar turns gold and glows; a cheered combo makes it pulse
-    row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.hot ? [0, 14, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },
+    row({ grow: 1, h: 16, r: 8, bg: alpha(th.text, 0.12), clip: true, al: 's', sh: r.blaze ? [0, 22, '#ffffb300'] : r.hot ? [0, 14, '#aaffb300'] : undefined, anim: r.hot && r.cheer && r.sheet?.ok ? 'pulse' : undefined, k: r.hot && r.cheer && r.sheet?.ok ? `bar${r.cheers}` : 'bar' },
       row({ h: 16, pw: r.progress, r: 8, g: { a: 180, s: r.hot ? [[0, '#ffffd84d'], [1, GOLD_E]] : [[0, '#ff7bdc5f'], [1, GREEN]] } })),
     r.timed ? row({ k: 'clock', p: [4, 10, 4, 10], r: 12, bg: r.secs <= 10 ? alpha('#ffff4b4b', 0.16) : alpha(BLUE, 0.14), label: ct('c.timeLeft', { n: r.secs }) }, tx(`⏱ 0:${String(r.secs).padStart(2, '0')}`, 15, r.secs <= 10 ? '#ffff4b4b' : BLUE_E, { wt: 900 })) : null,
     !r.lampless && onK ? row({ gap: 3, fit: true }, ...Array.from({ length: LAMPS }, (_, i) => artN(i < n ? onK : offK, 18, 23, { id: `lamp${i}` }))) : null,
@@ -377,7 +378,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const s = r.sheet, ink = s.ok ? GREEN_E : RED_E;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
     dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(s.ok ? GREEN : RED, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
-      row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: WHITE, jc: 'c', al: 'c', anim: 'pop', k: `mk${r.asked}` }, tx(s.ok ? '✓' : '✕', 24, s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
+      row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : '✕', 24, s.now ? WHITE : s.ok ? GREEN : RED, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
       s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,

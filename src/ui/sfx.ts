@@ -179,7 +179,8 @@ export const sfx = {
   right(run = 1) {
     feel('confirm'); // the phone's own "success" (felt with sounds off too)
     const c = ready(); if (!c) return;
-    const t = c.currentTime, k = SCALE[Math.min(run, 4)] * vary() ** 0.3;
+    // the rising note (spec): the same soft tick a semitone up for each right answer in a row, back down at 10 (no tune)
+    const t = c.currentTime, k = Math.pow(2, ((Math.max(1, run) - 1) % 10) / 12) * vary() ** 0.3;
     thud(c, t, 0.28, 320 * k, 200 * k, 0.07);
     breath(c, t, 0.12, 2400 * k, 3200 * k, 14, 0.42, 0.003);
     breath(c, t + 0.085, 0.22, 3600 * k, 4800 * k, 16, 0.38, 0.003);

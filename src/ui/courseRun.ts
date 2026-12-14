@@ -597,11 +597,11 @@ async function prepareReview(c: Kind, map: CourseMap, units: Unit[], u: Unit): P
   return { c, unitId: first.id, which: 'review', test: false, step: UNIT_ROUNDS, map, units, u: first, cards: withOpts(cards), mode: 'review', unitOf };
 }
 
-export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string } }
+export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string } }
 /** A lesson in play. Every action changes the state and calls `changed`; the screens draw `this` again. */
 export class LessonRun {
   readonly cards: Card[];
-  at = 0; right = 0; asked = 0; mistakes = 0; combo = 0; hardRight = 0;
+  at = 0; right = 0; asked = 0; mistakes = 0; combo = 0; hardRight = 0; /** the longest run of right answers */ topCombo = 0;
   readonly started = Date.now();
   private readonly missed = new Set<Card>();
   /** the card's own answer state */
@@ -638,6 +638,7 @@ export class LessonRun {
   tip: string | null = null;
   /** a run of 3 right answers or more lights the progress bar */
   get hot() { return this.combo >= 3; }
+  /** ten in a row: the bar blazes */ get blaze() { return this.combo >= 10; }
   /** no lamps here (tests, practice, Legendary) */
   get lampless() { return this.p.test || !!this.p.mode || !!courseOpts().kids; }
   constructor(readonly p: Prep, private readonly changed: () => void, readonly back: () => void = () => { location.hash = '#/learn'; }) {
@@ -902,8 +903,9 @@ export class LessonRun {
     this.asked++;
     this.timeIt(card, ok);
     if (ok) {
-      this.right++; this.combo++; if (card.hard) this.hardRight++;
+      this.right++; this.combo++; this.topCombo = Math.max(this.topCombo, this.combo); if (card.hard) this.hardRight++;
       sfx.right(this.combo);
+      if (this.missed.has(card)) setTimeout(() => sfx.shimmer(), 160); // turned a mistake into a win
       if (!this.missed.has(card)) { setWeak(c, unitId, card.item, false); if (card.ln != null) setWeakLine(c, unitId, card.item, card.ln, false); }
       if ((this.p.mode === 'practice' || this.p.mode === 'review') && !this.missed.has(card)) cameBack(c, this.p.unitOf?.get(card) ?? unitId, card.item);
       if ([3, 5, 10, 15].includes(this.combo)) { this.cheer = this.combo; this.cheers++; }
@@ -919,7 +921,7 @@ export class LessonRun {
       if (!this.lampless) dimLamp();
     }
     const picked = !ok && card.k === 'choice' && this.pick >= 0 ? card.opts[this.pick]?.note : undefined;
-    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : [picked && ct('c.pickedWas', { x: picked }), card.why].filter(Boolean).join('\n') || undefined, title: ok ? ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3]) : ct('c.answer'),
+    this.sheet = { ok, answer: ok ? null : answer, why: ok ? undefined : [picked && ct('c.pickedWas', { x: picked }), card.why].filter(Boolean).join('\n') || undefined, title: ok ? (this.missed.has(card) ? ct('c.gotNow') : ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3])) : ct('c.answer'), now: ok && this.missed.has(card),
       ...(card.scene ? { say: { id: card.scene.id, who: card.scene.who, s: card.scene.re[ok ? 0 : 1] } } : {}) };
     this.emit();
   }
@@ -1017,7 +1019,7 @@ export class LessonRun {
     const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
     // After the lesson (Marwan 13 Dec): its stats (with its Light) → the streak → today's goal bars → a goal chest this
     // lesson filled (or Later: it waits on Goals) → back to the path, where a path chest opens on return.
-    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, league, wquest: rk.q ?? undefined, review: this.reviewLines() });
+    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, league, wquest: rk.q ?? undefined, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked) });
     // Skip ahead (Marwan 13 Dec): a lesson done with no mistake from its second round on skips its remaining rounds, so a
     // quick learner is never made to repeat what they already hold; the teaching round (with hints) is never enough alone.
     const skip = flawless && step < UNIT_ROUNDS && step % ROUNDS >= 1 && step % ROUNDS < ROUNDS - 1;
@@ -1105,6 +1107,22 @@ export class LessonRun {
     this.back();
   }
 }
+/** Personal bests (spec): the fastest lesson of a course (8+ questions) and the longest run this week (5+), only when
+ *  true, kept on the phone (localStorage courseBest). */
+function personalBest(c: string, ms: number, combo: number, asked: number): string[] {
+  type B = { fast?: number; wk?: string; combo?: number };
+  let all: Record<string, B> = {};
+  try { all = JSON.parse(localStorage.getItem('courseBest') || '{}') as Record<string, B>; } catch { /* ignore */ }
+  const b = all[c] ?? {}, out: string[] = [];
+  const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 1) % 7)); // the week from Saturday
+  const wk = d.toDateString();
+  if (asked >= 8) { if (b.fast && ms < b.fast) out.push(ct('c.pbFast')); if (!b.fast || ms < b.fast) b.fast = ms; }
+  if (b.wk !== wk) { b.wk = wk; b.combo = 0; }
+  if (combo >= 5 && combo > (b.combo ?? 0)) { if ((b.combo ?? 0) > 0) out.push(ct('c.pbCombo', { n: combo })); b.combo = combo; }
+  all[c] = b;
+  try { localStorage.setItem('courseBest', JSON.stringify(all)); } catch { /* ignore */ }
+  return out;
+}
 const PERFECT_LIGHT = 5, LEGEND_LIGHT = 30, TIMED_S = 60;
 /** Duolingo's streak screen after the lesson: when this lesson lit today's flame (once a day, the same flag Me uses). */
 async function streakAfter() {
@@ -1135,7 +1153,7 @@ const SPEAK_OFF = 'courseNoSpeak';
 const speakOff = () => { try { return Number(localStorage.getItem(SPEAK_OFF) || 0) > Date.now(); } catch { return false; } };
 const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct((['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'] as CourseKey[])[lv] ?? 'c.lv5')}`;
 export interface GoalBar { id: string; label: string; from: number; done: number; target: number; moved: boolean; met: boolean; light: number }
-export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; wquest?: { done: number; target: number }; /** the lines missed in this lesson, to look at once more (≤ 2) */ review?: { s: string; play?: () => void }[] }
+export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; wquest?: { done: number; target: number }; /** personal bests, only when true ("Your fastest lesson") */ best?: string[]; /** the lines missed in this lesson, to look at once more (≤ 2) */ review?: { s: string; play?: () => void }[] }
 export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {
