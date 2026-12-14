@@ -254,12 +254,12 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   let answer: N | null = null;
   if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
   const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k) };
-  const cast = card.k === 'read' && card.view.some((v) => v.t === 'cast') ? await castArt(r.cast) : undefined;
+  const cast = (card.k === 'read' ? card.view : 'body' in card ? card.body ?? [] : []).some((v) => v.t === 'cast') || r.sheet?.say ? await castArt(r.cast) : undefined;
   if (card.k === 'read') {
     kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, ...wordO }));
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
-    if ('body' in card && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, wordO));
+    if ('body' in card && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, { cast, ...wordO }));
     // Marwan 2026-12-07: the text asked about and the answers each keep their own part of the screen. The answers sit
     // fixed above CHECK; only the text above them scrolls, so nothing pushes anything off screen.
     if (card.k === 'choice' && card.opts.some((o) => o.pic)) {
@@ -382,6 +382,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
       s.answer ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
+      ...(s.say ? viewNodes([{ t: 'cast', id: s.say.id, name: s.say.who, s: s.say.s }], taps, th, hadith, { cast }) : []),
       btn(ct('c.next'), taps.on(() => r.next()), s.ok ? GREEN : RED, s.ok ? GREEN_E : RED_E));
     // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays under it, so the bottom is never empty while it rises)
     if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot()), { ...dock, abs: [null, 0, 0, 0] });

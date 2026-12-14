@@ -9,6 +9,7 @@ import { h, haptic } from './dom';
 import { castFor, castName, type CastId } from './courseCast';
 import { chatOf } from '../data/hadithChat';
 import { chatCount, chatScript } from '../data/chatItOut';
+import { scenarioOf } from '../data/courseScenarios';
 import { sayChat, sayText } from '../data/courseVoice';
 import { keyLine } from '../data/hadithCards';
 import { lang } from '../i18n';
@@ -40,7 +41,8 @@ export type V =
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** played once the answer is checked (Voice A: the whole line, words in order) */ after?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
   /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
-  /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string };
+  /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string;
+  /** a scenario (spec 11): the cast friend who asked, and their reaction to a right / a wrong pick */ scene?: { id: string; who: string; re: [string, string] } };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
   | { k: 'choice'; key: string; prompt: string; body?: V[]; opts: Opt[]; right: number; item: number }
@@ -503,6 +505,16 @@ export function chatAnswered(card: Card, pick: number) {
   card.body = [{ t: 'small', s: co.who }, { t: 'chat', ar: co.ar, lines, say: (t) => void sayChat(lg, co.who, [t]) },
     { t: 'box', cls: 'cc-quote', kids: [{ t: 'ar', s: co.line.ar, size: 'mid' }, ...(co.line.tr ? [{ t: 'tr', s: co.line.tr } as V] : []), ...(hadithSay ? [play(hadithSay)] : []), { t: 'small', s: ct('c.source', { s: co.line.src }) }] }];
   void sayChat(lg, co.who, re);
+}
+/** Scenario choice (spec 11): the lesson's friend from the cast asks what to do in an everyday moment; three choices,
+ *  the one that follows the hadith is right; the friend reacts after the answer (courseScenarios.ts). */
+export function scenarioCard(it: { kind: string; items: unknown[] }, i: number, no: number, v: number, cast: CastId, seed: number): Card | null {
+  if (it.kind !== 'hadith') return null;
+  const sc = scenarioOf(no, v, lang());
+  if (!sc || !(it.items as Hadith[])[i]) return null;
+  const order = shuffle([0, 1, 2], seeded(seed));
+  return { k: 'choice', key: `scn:${no}:${v % 2}`, item: i, fmt: 'scenario', prompt: ct('c.scQ'), body: [castV(cast, sc.s.s)],
+    opts: order.map((k) => ({ label: sc.s.opts[k] })), right: order.indexOf(0), scene: { id: cast, who: castName(cast), re: sc.s.re } };
 }
 export function useCard(it: { kind: string; items: unknown[] }, i: number): Card | null {
   if (it.kind !== 'hadith') return null;

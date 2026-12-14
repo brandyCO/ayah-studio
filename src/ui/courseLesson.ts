@@ -9,7 +9,7 @@ import { ct } from '../i18n/course';
 import { t } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
-import { cardKit, coachEl, pieceText, vDom, type Opt } from './courseCards';
+import { cardKit, castEl, coachEl, pieceText, vDom, type Opt } from './courseCards';
 import { h } from './dom';
 import { svgOf } from './flat';
 const MIC = '<rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>';
@@ -228,6 +228,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
           h('button', { class: 'cl-flag', type: 'button', onclick: () => run.report() }, flagIcon(), ct('c.report'))),
         s.answer ? h('p', { class: `cl-ans${s.answer.ar ? ' ar' : ''}`, lang: s.answer.ar ? 'ar' : undefined, dir: s.answer.ar ? 'rtl' : undefined }, s.answer.label) : '',
         s.why ? h('p', { class: 'cl-why' }, h('strong', {}, ct('c.why')), ' ', s.why) : '',
+        s.say ? castEl(s.say.id, s.say.who, s.say.s) : '',
         h('button', { class: `cl-btn ${s.ok ? 'go' : 'bad'}`, type: 'button', onclick: () => run.next() }, ct('c.next')));
       foot.replaceChildren(sheet);
       if (!sheetShown) sheet.animate?.([{ transform: 'translateY(100%)' }, { transform: 'translateY(-4px)', offset: 0.8 }, { transform: 'none' }], { duration: 220, easing: 'ease-out' });
