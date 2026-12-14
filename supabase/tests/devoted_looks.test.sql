@@ -44,6 +44,8 @@ select lives_ok($$ select devoted_claim_set(5) $$, 'Jumada al-Ula''s set is clai
 select lives_ok($$ select rank_set_figure('30000000200000') $$, 'a claimed outfit past 35 can be worn');
 select throws_ok($$ select rank_set_figure('00000000t00000') $$, '42501', null, 'another month''s piece still needs claiming');
 select lives_ok($$ select rank_set_persona('joyful') $$, 'with Devoted a Devoted personality can be set');
+-- The app cannot read rank_players itself (rank_face is called by the board functions), so the faces are read as the owner.
+reset role;
 select is((select rank_face(p, 'bbbbbbbb-0000-0000-0000-0000000000e2')->>'dv' from rank_players p where name = 'Amal'), 'true',
   'friends see the Devoted member badge while Devoted is on');
 
@@ -52,7 +54,7 @@ reset role;
 update devoted_subs set expires_at = now() - interval '1 day' where user_id = 'aaaaaaaa-0000-0000-0000-0000000000e1';
 select pg_temp.act_as('aaaaaaaa-0000-0000-0000-0000000000e1');
 select is(array_length(devoted_my_pieces(), 1), 6, 'claimed pieces are kept after Devoted ends');
-select pg_temp.act_as('bbbbbbbb-0000-0000-0000-0000000000e2');
+reset role;
 select is((select rank_face(p, 'bbbbbbbb-0000-0000-0000-0000000000e2')->>'persona' from rank_players p where name = 'Amal'), 'calm',
   'a Devoted personality shows as Calm to friends once Devoted has ended');
 select is((select rank_face(p, 'bbbbbbbb-0000-0000-0000-0000000000e2')->>'dv' from rank_players p where name = 'Amal'), 'false',

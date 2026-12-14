@@ -12,6 +12,7 @@ import { onSyncStatus } from '../cloud/sync';
 import { isNative, kitOn } from '../native';
 import { whenStill } from '../quiet';
 import './seasonCard.css';
+import { scheduleInexact } from '../inexactNotes';
 
 const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3.2a9 9 0 1 0 5.3 15.1A7.6 7.6 0 0 1 15.5 3.2z" fill="currentColor"/></svg>';
 const FANOUS = (c: string) => `<svg viewBox="0 0 20 40" aria-hidden="true"><path d="M10 0v8" stroke="#e8c27a" stroke-width="1.2"/><path d="M5 8h10l3 5H2z" fill="#e0a33a"/><path d="M3 13Q10 11 17 13L15.5 28H4.5Z" fill="${c}"/><rect x="7" y="16" width="6" height="9" rx="2" fill="#fff3c4"/><path d="M3 28h14l-3 4H6z" fill="#e0a33a"/></svg>`;
@@ -62,7 +63,7 @@ export async function scheduleSeasonReminders(): Promise<void> {
       { id: IDS[1], title: snt('sn.notifSoonTitle'), body: snt('sn.notifSoonBody'), schedule: { at: soon, allowWhileIdle: true }, extra: { hash: '#/season' }, smallIcon: 'ic_stat_crescent' },
       { id: IDS[0], title: snt('sn.notifTitle'), body: snt('sn.notifBody'), schedule: { at: eve, allowWhileIdle: true }, extra: { hash: '#/season' }, smallIcon: 'ic_stat_crescent' },
     ].filter((n) => n.schedule.at.getTime() > Date.now() + 60_000);
-    if (list.length) await LocalNotifications.schedule({ notifications: list });
+    if (list.length) await scheduleInexact(LocalNotifications, { notifications: list });
   } catch (e) {
     console.warn('Season reminders could not be scheduled', e);
   }

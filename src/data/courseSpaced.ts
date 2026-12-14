@@ -3,6 +3,7 @@
 // in the source's own words) and the "When will you use this?" reminder. This device's localStorage, synced by kv.ts.
 import { isNative } from '../native';
 import { itemRecall } from './courseModel';
+import { scheduleInexact } from '../inexactNotes';
 
 const SEEN = 'courseSeen', QUEST = 'courseQuest';
 const GAPS = [1, 3, 7, 16, 30];
@@ -65,7 +66,7 @@ export async function remindUse(when: number, title: string, body: string, hash:
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     await LocalNotifications.cancel({ notifications: [{ id: USE_ID + when }] });
-    await LocalNotifications.schedule({ notifications: [{ id: USE_ID + when, title, body: body.slice(0, 240), schedule: { at, allowWhileIdle: true }, extra: { hash }, smallIcon: 'ic_stat_crescent' }] });
+    await scheduleInexact(LocalNotifications, { notifications: [{ id: USE_ID + when, title, body: body.slice(0, 240), schedule: { at, allowWhileIdle: true }, extra: { hash }, smallIcon: 'ic_stat_crescent' }] });
   } catch (e) { console.warn('Course reminder could not be scheduled', e); }
 }
 
@@ -97,6 +98,6 @@ export async function remindUsual(title: string, body: string, hash: string) {
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     await LocalNotifications.cancel({ notifications: [{ id: TIME_ID }] });
-    await LocalNotifications.schedule({ notifications: [{ id: TIME_ID, title, body, schedule: { at, allowWhileIdle: true }, extra: { hash }, smallIcon: 'ic_stat_crescent' }] });
+    await scheduleInexact(LocalNotifications, { notifications: [{ id: TIME_ID, title, body, schedule: { at, allowWhileIdle: true }, extra: { hash }, smallIcon: 'ic_stat_crescent' }] });
   } catch (e) { console.warn('Course reminder could not be scheduled', e); }
 }

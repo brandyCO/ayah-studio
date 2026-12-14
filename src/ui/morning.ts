@@ -10,6 +10,7 @@ import { lang, surahName, t, uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { hasPlugin, isNative } from '../native';
 import { h, toast } from './dom';
+import { scheduleInexact } from '../inexactNotes';
 
 const Daily = registerPlugin<{
   store(o: {
@@ -83,7 +84,7 @@ export async function scheduleMorning(ask = false): Promise<boolean> {
       smallIcon: 'ic_stat_crescent', schedule: { at, allowWhileIdle: true }, extra: { hash: `#/s/${x.s}/${x.from}` },
     });
   }
-  await LocalNotifications.schedule({ notifications: list });
+  await scheduleInexact(LocalNotifications, { notifications: list });
   return true;
 }
 

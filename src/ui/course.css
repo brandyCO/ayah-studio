@@ -109,6 +109,7 @@
 .cl-opt.ok { border-color: #58cc02; background: color-mix(in srgb, #58cc02 14%, var(--card)); color: #58a700; opacity: .7; }
 .cl-opt.bad { border-color: #ff4b4b; background: color-mix(in srgb, #ff4b4b 12%, var(--card)); color: #ea2b2b; }
 .cl-opt.bad:not(.ar) { animation: cl-shake .35s; } /* never on Arabic */
+.cl-opt.calm { border-color: #f5a524; background: color-mix(in srgb, #f5a524 12%, var(--card)); color: #c77c00; } /* a miss on the Quran's words: calm, never red */
 @keyframes cl-shake { 25% { translate: -6px 0; } 75% { translate: 6px 0; } }
 .cl-match { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .cl-col { display: grid; gap: 10px; align-content: start; }
@@ -125,6 +126,7 @@
 .cl-btn:disabled { background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--muted); box-shadow: none; }
 .cl-btn:active:not(:disabled) { translate: 0 3px; box-shadow: 0 1px 0 #58a700; }
 .cl-btn.bad { background: #ff4b4b; box-shadow: 0 4px 0 #ea2b2b; }
+.cl-btn.calm { background: #f5a524; box-shadow: 0 4px 0 #c77c00; }
 .cl-sheet { display: grid; gap: 10px; margin: -14px -16px calc(-14px - env(safe-area-inset-bottom)); padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); max-width: none; }
 .cl-sheet { animation: cl-up .22s cubic-bezier(.2, .9, .3, 1); }
 .cl-sheet-i, .cl-sheet-t strong { animation: cl-mark .32s cubic-bezier(.3, 1.6, .5, 1) .06s both; }
@@ -135,6 +137,7 @@
 @media (prefers-reduced-motion: reduce) { .cl-sheet, .cl-sheet-i, .cl-sheet-t strong, .cl-opt.ok { animation: none; } }
 .cl-sheet.good { background: color-mix(in srgb, #58cc02 18%, var(--bg)); color: #58a700; }
 .cl-sheet.bad { background: color-mix(in srgb, #ff4b4b 15%, var(--bg)); color: #ea2b2b; }
+.cl-sheet.calm { background: color-mix(in srgb, #f5a524 15%, var(--bg)); color: #c77c00; } .cl-sheet.calm .cl-sheet-i { color: #f5a524; }
 .cl-sheet > * { width: 100%; max-width: 608px; margin-inline: auto; }
 .cl-sheet-t { display: flex; align-items: center; gap: 12px; font-size: 22px; }
 .cl-sheet-t strong { flex: 1; }
