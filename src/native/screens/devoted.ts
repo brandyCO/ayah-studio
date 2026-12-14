@@ -62,6 +62,11 @@ function pick(offers: Offer[], plan: Plan): Offer | undefined {
 export function mount(root: HTMLElement, at?: string): () => void {
   let offers: Offer[] | null = null, storeDown = false, fam: Family | null = null, busy = false;
   let chosen: Plan | 'ramadan' = ramadanWindow() ? 'ramadan' : 'year';
+  // Not yet Devoted: four full screens one after another, like Duolingo Super (owner 2026-12-14, "all in one single page,
+  // not like Duolingo"): the look, Free beside Devoted, the year of looks, the free week and the plans.
+  const STEPS = 4;
+  let step = 0, slide: 1 | -1 | 0 = 0;
+  const go = (to: number) => { if (to < 0) { history.back(); return; } haptic(6); slide = to > step ? 1 : -1; step = Math.min(STEPS - 1, to); scr.paint(); };
   const load = async () => {
     const [o] = await Promise.all([
       storeOffers().catch(() => { storeDown = true; return []; }),
@@ -109,9 +114,18 @@ export function mount(root: HTMLElement, at?: string): () => void {
       drawn(`dv-disc:${worn.bg}:${HERO}`, () => devotedDiscEl(worn.bg, HERO), HERO, HERO),
       ...MONTHS.map((m) => { const bg = num(DEVOTED_SETS[m]?.[2]), dim = m !== month && !mine(m); return drawn(`dv-cal:${bg}:${CAL}:${dim ? 1 : 0}`, () => devotedDiscEl(bg, CAL, dim), CAL, CAL); })]);
 
-    const top = row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: SKY0 },
-      colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap: tp.on(() => { haptic(6); history.back(); }), label: t('common.close') }, img(backK, 24)),
-      row({ grow: 1, gap: 8, al: 'c' }, img(crestK, 30, 30), tx(dvt('dv.title'), 21, GOLD, { wt: 900, ln: 1 })));
+    const steps = !d.on;
+    const back = colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap: tp.on(() => (steps ? go(step - 1) : (haptic(6), history.back()))), label: t('common.close') }, img(backK, 24));
+    // Steps: back, the progress dots in the middle, and a way straight to the plans for those who already want it.
+    const top = steps
+      ? row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: SKY0 }, back,
+        row({ grow: 1, gap: 5, al: 'c', jc: 'c' }, ...Array.from({ length: STEPS }, (_, i) =>
+          colN({ k: `p${i}`, w: i === step ? 22 : 8, h: 8, r: 4, bg: i <= step ? GOLD : alpha(INK, 0.28) }))),
+        colN({ w: 92, h: 42, al: 'e', jc: 'c', tap: step < STEPS - 1 ? tp.on(() => go(STEPS - 1)) : undefined, label: dvt('dv.toPlans') },
+          step < STEPS - 1 ? tx(dvt('dv.toPlans'), 14, GOLD, { wt: 800, ta: 'e', ln: 1 }) : null))
+      : row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: SKY0 }, back,
+        row({ grow: 1, gap: 8, al: 'c' }, img(crestK, 30, 30), tx(dvt('dv.title'), 21, GOLD, { wt: 900, ln: 1 })));
+    const big = (v: string): N => tx(v, 28, INK, { wt: 900, ta: 'c', lh: 34 });
 
     // The hero: this month's scene as a big gold-rimmed disc, the user's character standing in front of it, alive.
     const hero = colN({ al: 'c', gap: 8, p: [4, 0, 0, 0] },
@@ -142,7 +156,7 @@ export function mount(root: HTMLElement, at?: string): () => void {
       m === month ? colN({ p: [1, 6, 1, 6], r: 99, bg: GOLD, fit: true }, tx(dvt('dv.calNow'), 9, NIGHT, { wt: 900 }))
         : mine(m) ? colN({ w: 16, h: 16, r: 8, al: 'c', jc: 'c', bg: GOLD }, img(checkK, 12, 12)) : img(lockK, 12, 12));
     const cal = card({ gap: 12 },
-      tx(dvt('dv.calHead'), 19, INK, { wt: 900 }),
+      steps ? null : tx(dvt('dv.calHead'), 19, INK, { wt: 900 }),
       tx(dvt('dv.calSub'), 14, SOFT, { wt: 500, lh: 20 }),
       row({ gap: 4, al: 's' }, ...MONTHS.slice(0, 6).map((m, i) => calCell(m, i))),
       row({ gap: 4, al: 's' }, ...MONTHS.slice(6).map((m, i) => calCell(m, i + 6))),
@@ -223,9 +237,21 @@ export function mount(root: HTMLElement, at?: string): () => void {
     const restoreRow = canBuy() && signedIn && !d.member ? row({ jc: 'c', p: [6, 0, 6, 0], tap: tp.on(() => act(async () => { toast(dvt(await restore() ? 'dv.restored' : 'dv.nothing')); })), label: dvt('dv.restore') },
       tx(dvt('dv.restore'), 14, GOLD, { wt: 800 })) : null;
 
-    return { top, dock, bg: SKY1, sky: [[0, SKY0], [0.5, SKY1], [1, NIGHT]], body: colN({ p: [8, 16, 28, 16], gap: 16 },
-      hero, claim, repair, famCard, plans, timeline, ...(d.on ? [cal, table] : [table, cal]),
-      tx(dvt('dv.free'), 13, SOFT, { wt: 500, lh: 19, ta: 'c' }), restoreRow) };
+    const sky: [number, string][] = [[0, SKY0], [0.5, SKY1], [1, NIGHT]];
+    const freeNote = tx(dvt('dv.free'), 13, SOFT, { wt: 500, lh: 19, ta: 'c' });
+    if (d.on) return { top, dock, bg: SKY1, sky, body: colN({ p: [8, 16, 28, 16], gap: 16 }, hero, claim, repair, famCard, cal, table, freeNote, restoreRow) };
+    // The steps: each fills the screen between the bar and the button, and slides in from the side it was asked from.
+    const room = Math.max(420, innerHeight - 64 - (step < STEPS - 1 ? 92 : 150));
+    const next = colN({ p: [10, 16, 14, 16], bg: SKY1 }, btnV(dvt('dv.continue'), tp.on(() => go(step + 1))));
+    const sl = slide || undefined; slide = 0;
+    const page = (...k: (N | null)[]) => colN({ p: [8, 16, 20, 16], gap: 16, minH: room, jc: 'c' }, ...k);
+    // Each step leads with one big line; the last puts the plans first and the free-week promise under them.
+    const body = step === 0 ? page(hero)
+      : step === 1 ? page(big(dvt('dv.s1Head')), table)
+      : step === 2 ? page(big(dvt('dv.calHead')), cal)
+      : plans ? colN({ p: [8, 16, 28, 16], gap: 16 }, big(dvt(n > 2 ? 'dv.s4Head' : 'dv.s4Pick')), plans, timeline, freeNote, restoreRow)
+      : page(img(crestK, 96, 96, { self: 'c' }), freeNote);
+    return { top, dock: step < STEPS - 1 ? next : dock, bg: SKY1, sky, body, slide: sl };
   }, ['devoted-changed', 'theme-changed', 'journey-changed']);
 
   async function invite(code: string) {
