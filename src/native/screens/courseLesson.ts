@@ -268,7 +268,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   // the next scenes are made ahead (the opening follows the intro card; the ending follows the last card), so a
   // scene's card never opens on an empty frame
   { const sw = Math.min(340, innerWidth - 40), soon = [...r.cards.slice(r.at + 1, r.at + 3), ...(r.at >= r.cards.length - 2 && r.p.endScene ? [r.p.endScene] : [])];
-    for (const c of soon) { const v = c.k === 'read' ? c.view.find((x) => x.t === 'scene') as { id: string } | undefined : undefined; if (v && !livingNow(v.id, sw)) livingMake(v.id, sw, () => {}); } }
+    for (const c of soon) { const v = c.k === 'read' ? c.view.find((x) => x.t === 'scene') as { id: string } | undefined : undefined; if (v && !livingNow(v.id, sw)) livingMake(v.id, sw, () => {});
+      // the next cards' pictures are taken ahead (two at a time in the background), so a picture card opens with all four
+      if (c.k === 'choice') for (const o of c.opts) if (o.pic) void picArt(o.pic); } }
   const sceneV = card.k === 'read' ? card.view.find((v) => v.t === 'scene') as { id: string } | undefined : undefined;
   let sceneN: N | undefined;
   if (sceneV) {

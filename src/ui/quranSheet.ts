@@ -197,8 +197,8 @@ export function sheetCards(x: SheetCtx, step: number, seed: number, rounds: numb
           body: [box('cc-quote', { t: 'ar', s: first, size: 'big' }, { t: 'small', s: refOf(c.r) })], pieces: ws, ar: true };
       }
       case 'meanings': {
-        // at most 5 on a phone screen: a seeded run of 5 consecutive ayat, its own reference
-        const from = c.r[2] - c.r[1] + 1 > 5 ? c.r[1] + Math.floor(rnd() * (c.r[2] - c.r[1] - 3)) : c.r[1], r: R = [c.r[0], from, Math.min(c.r[2], from + 4)];
+        // at most 4 on a phone screen (5 long meanings ran under CHECK on the emulator): a seeded run of 4 ayat, its own reference
+        const span = c.r[2] - c.r[1] + 1, from = span > 4 ? c.r[1] + Math.floor(rnd() * (span - 3)) : c.r[1], r: R = [c.r[0], from, Math.min(c.r[2], from + 3)];
         const ys: Ayah[] = []; for (let a = r[1]; a <= r[2]; a++) { const y = ay(r[0], a); if (y?.tr) ys.push(y); }
         if (ys.length < 3) return null;
         return { ...base, k: 'order', item: 0, prompt: ct('c.qOrderMeanings'), why: why ?? ct('c.meaningsWhy'), body: [box('cc-quote', { t: 'small', s: refOf(r) })], pieces: ys.map((y) => y.tr), ar: false, dir: ys[0].trDir };
