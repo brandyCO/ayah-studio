@@ -22,22 +22,34 @@ import { crestArt } from './devotedTag';
 import { drawn } from './base';
 import { hijriDate } from '../../data/hijri';
 import { DEVOTED_SETS, encode } from '../../ui/figure';
-import { devotedFig, devotedLookEl } from '../../ui/devotedLook';
+import { devotedDiscEl, devotedFig } from '../../ui/devotedLook';
+import { ownsPiece } from '../../data/wardrobe';
 import { rt, type RankKey } from '../../i18n/ranks';
 
 // Devoted's colour role: a deep violet with the Light's gold (flat, a darker edge; no gradient on buttons).
 const VIOLET = '#ff7c4dff', VIOLET_E = '#ff5b34d6', GOLD = '#ffffc83d', WHITE = '#ffffffff';
+// The page's night: deep violet into near black; text white and lilac; cards a veil of white.
+const SKY0 = '#ff3a2490', SKY1 = '#ff22154f', NIGHT = '#ff140c30', INK = '#ffffffff', SOFT = '#ffd6ccf5', CARD = '#1affffff', LINE = '#26ffffff';
+const card = (o: Partial<N>, ...k: (N | null)[]) => colN({ r: 22, p: [16, 16, 16, 16], bg: CARD, bd: [1, LINE], ...o }, ...k);
+const num = (x?: string) => Number((x ?? '').split(':')[1]) || 0;
+/** A yearly price as so much a month, in the store's own currency (from its micros; nothing made up). */
+function perMonth(o?: Offer): string | undefined {
+  if (!o || !o.micros || !o.currency) return undefined;
+  try { return dvt('dv.eqMonth', { price: new Intl.NumberFormat(locale(), { style: 'currency', currency: o.currency, maximumFractionDigits: 2 }).format(o.micros / 1e6 / 12) }); } catch { return undefined; }
+}
+/** Days until the next Hijri month begins (the next look), by the Umm al-Qura calendar. */
+function daysToNextMonth(): number {
+  const now = new Date(), m = hijriDate(now)?.month;
+  if (!m) return 0;
+  for (let i = 1; i <= 31; i++) { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i); if (hijriDate(d)?.month !== m) return i; }
+  return 0;
+}
 const store = () => dvt(isIOS() ? 'dv.appStore' : 'dv.play');
 const day = (ms: number) => new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(ms));
 const btnV = (label: string, tap: string | undefined, o: Partial<N> = {}): N =>
   row({ bg: tap ? VIOLET : alpha(VIOLET, 0.45), edge: [4, VIOLET_E], r: 16, minH: 54, jc: 'c', al: 'c', p: [12, 16, 12, 16], tap, label, ...o },
     tx(label, 17, WHITE, { wt: 900, ta: 'c' }));
 
-const PERKS: [string, DevotedKey, DevotedKey, boolean?][] = [
-  ['voice', 'dv.pVoice', 'dv.pVoiceSub'], ['lamp', 'dv.pLamps', 'dv.pLampsSub'], ['beads', 'dv.pPicture', 'dv.pPictureSub'],
-  ['flame', 'dv.pStreak', 'dv.pStreakSub'], ['shirt', 'dv.pLook', 'dv.pLookSub', true], ['mood', 'dv.pCharacter', 'dv.pCharacterSub', true],
-  ['book', 'dv.pHifz', 'dv.pHifzSub', true], ['film', 'dv.pStudio', 'dv.pStudioSub', true],
-];
 
 const wornCode = (m: number) => encode(devotedFig(m));
 
@@ -82,87 +94,138 @@ export function mount(root: HTMLElement, at?: string): () => void {
     if (!ok) toast(dvt('dv.thanks'));
   };
 
+  // The page in Devoted's own night (owner 2026-12-14, "even better designed", Duolingo Super's bar): the user's own
+  // character, alive, in this month's look before its scene; the year of looks; Free beside Devoted; how the free week
+  // works; the plans. Art carries the sheen; buttons stay flat violet with a darker edge (8 Dec rulebook).
   const scr = surface('devoted', root, async (tp: Taps, L: Look): Promise<Built> => {
     const d = devoted(), signedIn = !!account();
-    const [backK, starK, ...icons] = await Promise.all([iconArt('back', 24, L.text), lightStarK(44), ...PERKS.map(([ic]) => iconArt(ic, 22, VIOLET))]);
-    const top = row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: L.bg },
-      colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap: tp.on(() => { haptic(6); history.back(); }), label: t('common.close') }, img(backK, 24)),
-      tx(dvt('dv.title'), 20, L.text, { wt: 900, grow: 1, ln: 1 }));
-
-    // The hero (owner 2026-12-13, "premium like Duolingo's Super"): Devoted's night violet, its crest in gold with the
-    // sheen, the user's own character wearing this month's set, and what that set is. Art only; the buttons stay flat.
     const month = hijriDate(new Date())?.month ?? 0, set = DEVOTED_SETS[month];
-    const worn = devotedFig(month), wornCode = encode(worn);
-    const [crestK, meK] = await Promise.all([crestArt(84), drawn(`dv-hero:${wornCode}`, () => devotedLookEl(worn, 160, 176), 160, 176)]);
-    const setLine = set ? set.map((x) => rt(`fb.${x.replace(':', '.')}` as RankKey)).join(' · ') : '';
-    const hero = colN({ r: 26, p: [18, 18, 20, 18], gap: 6, al: 'c', bg: '#ff22154f', g: { a: 160, s: [[0, '#ff4a2a9c'], [0.6, '#ff2a1a5c'], [1, '#ff160e33']] }, bd: [2, alpha(GOLD, 0.55)], edge: [4, '#ff120b2c'] },
-      row({ gap: 4, al: 'c', jc: 'c' },
-        colN({ w: 96, h: 96, al: 'c', jc: 'c', r: 48, bg: alpha(GOLD, 0.16) }, img(crestK, 84, 84)),
-        meK ? img(meK, 160, 176) : null),
-      tx(d.on ? dvt('dv.on') : dvt('dv.head'), 24, WHITE, { wt: 900, ta: 'c' }),
-      d.on ? tx(d.member ? dvt('dv.through') : d.trial ? dvt('dv.trialEnds', { date: day(d.until) }) : d.renews ? dvt('dv.renews', { date: day(d.until) }) : dvt('dv.ends', { date: day(d.until) }), 15, '#ddffffff', { wt: 600, ta: 'c', lh: 21 })
-        : tx(dvt('dv.sub'), 15, '#ddffffff', { wt: 500, ta: 'c', lh: 21 }),
-      set ? colN({ p: [8, 12, 8, 12], r: 14, gap: 2, al: 'c', bg: '#26ffffff', bd: [1, alpha(GOLD, 0.45)] },
-        tx(`${dvt('dv.monthNow')} · ${dvt(`dv.month.${month}` as DevotedKey)}`, 12, GOLD, { wt: 900, ta: 'c' }),
-        tx(setLine, 13, WHITE, { wt: 700, ta: 'c', lh: 18 })) : null);
-    void starK;
+    const worn = devotedFig(month), code = encode(worn);
+    const W = innerWidth, HERO = Math.min(W - 64, 280), A = Math.round(HERO * 0.66), CAL = Math.min(52, Math.floor((W - 32 - 28 - 50) / 6));
+    const mine = (m: number) => !!DEVOTED_SETS[m] && ownsPiece(DEVOTED_SETS[m][0]);
+    const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const [backK, checkK, lockK, crestK, crestS, starK, discK, ...calK] = await Promise.all([
+      iconArt('back', 24, INK), iconArt('check', 14, NIGHT), iconArt('lock', 12, SOFT), crestArt(40), crestArt(20), lightStarK(26),
+      drawn(`dv-disc:${worn.bg}:${HERO}`, () => devotedDiscEl(worn.bg, HERO), HERO, HERO),
+      ...MONTHS.map((m) => { const bg = num(DEVOTED_SETS[m]?.[2]), dim = m !== month && !mine(m); return drawn(`dv-cal:${bg}:${CAL}:${dim ? 1 : 0}`, () => devotedDiscEl(bg, CAL, dim), CAL, CAL); })]);
 
-    const perks = meCard(L, {}, tx(dvt('dv.perks'), 18, L.text, { wt: 900 }),
-      ...PERKS.map(([, h, s, soon], i) => row({ gap: 12, al: 'c', p: [4, 0, 4, 0] },
-        colN({ w: 40, h: 40, r: 12, al: 'c', jc: 'c', bg: alpha(VIOLET, L.dark ? 0.22 : 0.12) }, img(icons[i], 22)),
-        colN({ grow: 1, gap: 1 }, tx(dvt(h), 15, L.text, { wt: 800, lh: 20 }), tx(soon && !d.on ? `${dvt(s)} · ${dvt('dv.soon')}` : dvt(s, { n: FREE_VOICE_CHECKS }), 13, L.muted, { wt: 500, lh: 18 })))));
+    const top = row({ p: [10, 12, 8, 12], gap: 6, al: 'c', bg: SKY0 },
+      colN({ w: 42, h: 42, al: 'c', jc: 'c', r: 21, tap: tp.on(() => { haptic(6); history.back(); }), label: t('common.close') }, img(backK, 24)),
+      row({ grow: 1, gap: 8, al: 'c' }, img(crestK, 30, 30), tx(dvt('dv.title'), 21, GOLD, { wt: 900, ln: 1 })));
+
+    // The hero: this month's scene as a big gold-rimmed disc, the user's character standing in front of it, alive.
+    const hero = colN({ al: 'c', gap: 8, p: [4, 0, 0, 0] },
+      colN({ w: HERO + 40, h: Math.round(HERO * 1.08) + 20 },
+        colN({ abs: [0, null, null, 0], w: HERO + 40, h: HERO + 40, r: (HERO + 40) / 2, bg: alpha(GOLD, 0.07) }),
+        colN({ abs: [8, null, null, 8], w: HERO + 24, h: HERO + 24, r: (HERO + 24) / 2, bg: alpha(GOLD, 0.09) }),
+        img(discK, HERO, HERO, { abs: [20, null, null, 20] }),
+        ...([[0.02, 0.1, 26, 0], [0.86, 0.04, 20, 1], [0.92, 0.62, 16, 2], [0.04, 0.7, 14, 3]] as const).map(([fx, fy, z, i]) =>
+          img(starK, z, z, { abs: [Math.round(fy * HERO), null, null, Math.round(fx * HERO)], anim: 'star', k: `st${i}` })),
+        colN({ abs: [Math.round(HERO * 0.2) + 20, null, null, Math.round((HERO - A) / 2) + 20], w: A, h: Math.round(A * 1.25) }, tp.actor('dv-me', code, A, Math.round(A * 1.25)))),
+      tx(d.on ? dvt('dv.on') : dvt('dv.head'), 28, INK, { wt: 900, ta: 'c', lh: 34 }),
+      d.on ? tx(d.member ? dvt('dv.through') : d.trial ? dvt('dv.trialEnds', { date: day(d.until) }) : d.renews ? dvt('dv.renews', { date: day(d.until) }) : dvt('dv.ends', { date: day(d.until) }), 15, SOFT, { wt: 700, ta: 'c', lh: 21 })
+        : tx(dvt('dv.sub'), 15, SOFT, { wt: 500, ta: 'c', lh: 21 }),
+      set ? row({ gap: 6, al: 'c', jc: 'c', p: [6, 12, 6, 12], r: 99, bg: alpha(GOLD, 0.14), bd: [1, alpha(GOLD, 0.5)], fit: true },
+        tx(`${dvt('dv.monthNow')} · ${dvt(`dv.month.${month}` as DevotedKey)}`, 13, GOLD, { wt: 900 })) : null);
+
+    // A member: this month's look, claimed or waiting.
+    const claim = d.on && set ? card({ gap: 10 },
+      tx(mine(month) ? dvt('dv.claimed') : dvt('dv.claimWait', { month: dvt(`dv.month.${month}` as DevotedKey) }), 18, INK, { wt: 900, ta: 'c' }),
+      tx(set.map((x) => rt(`fb.${x.replace(':', '.')}` as RankKey)).join(' · '), 14, SOFT, { wt: 600, ta: 'c', lh: 20 }),
+      mine(month) ? null : btnV(dvt('dv.claimNow'), tp.on(() => { haptic(8); location.hash = '#/me/wardrobe'; }))) : null;
+
+    // The year of looks: all twelve Hijri months, this one lit, the ones claimed marked, the rest waiting.
+    const left = daysToNextMonth();
+    const calCell = (m: number, i: number) => colN({ grow: 1, al: 'c', gap: 3 },
+      colN({ w: CAL + 6, h: CAL + 6, r: (CAL + 6) / 2, al: 'c', jc: 'c', bd: m === month ? [3, GOLD] : undefined }, img(calK[i], CAL, CAL)),
+      tx(dvt(`dv.month.${m}` as DevotedKey), 10, m === month ? GOLD : SOFT, { wt: 800, ta: 'c', ln: 2, lh: 12 }),
+      m === month ? colN({ p: [1, 6, 1, 6], r: 99, bg: GOLD, fit: true }, tx(dvt('dv.calNow'), 9, NIGHT, { wt: 900 }))
+        : mine(m) ? colN({ w: 16, h: 16, r: 8, al: 'c', jc: 'c', bg: GOLD }, img(checkK, 12, 12)) : img(lockK, 12, 12));
+    const cal = card({ gap: 12 },
+      tx(dvt('dv.calHead'), 19, INK, { wt: 900 }),
+      tx(dvt('dv.calSub'), 14, SOFT, { wt: 500, lh: 20 }),
+      row({ gap: 4, al: 's' }, ...MONTHS.slice(0, 6).map((m, i) => calCell(m, i))),
+      row({ gap: 4, al: 's' }, ...MONTHS.slice(6).map((m, i) => calCell(m, i + 6))),
+      left ? tx(dvt('dv.calNext', { n: left }), 13, GOLD, { wt: 800, ta: 'c' }) : null);
+
+    // Free beside Devoted: the Devoted column lit in violet with a gold rim at its head.
+    const C1 = 74, C2 = 92;
+    const cell = (v: string | null, dv: boolean, last = false): N => colN({ w: dv ? C2 : C1, minH: 44, al: 'c', jc: 'c', p: [6, 4, 6, 4],
+      ...(dv ? { bg: alpha(VIOLET, 0.32), r: last ? 14 : 0 } : {}) },
+      v === '✓' ? colN({ w: 24, h: 24, r: 12, al: 'c', jc: 'c', bg: GOLD }, img(checkK, 14, 14)) : tx(v ?? '–', 13, dv ? INK : SOFT, { wt: dv ? 900 : 600, ta: 'c', lh: 17 }));
+    const ROWS: [DevotedKey, string, string][] = [
+      ['dv.cVoice', dvt('dv.vDay', { n: FREE_VOICE_CHECKS }), dvt('dv.vAll')], ['dv.cLamps', dvt('dv.vDay', { n: 5 }), dvt('dv.vAll')],
+      ['dv.cFreeze', '1', dvt('dv.vFreeze')], ['dv.cTasbih', dvt('dv.vPreview'), dvt('dv.vFull')],
+      ['dv.cLook', '–', '✓'], ['dv.cPersona', '4', '12'], ['dv.cHifz', '–', dvt('dv.soon')], ['dv.cStudio', '–', dvt('dv.soon')]];
+    const table = card({ gap: 0 },
+      row({ al: 'e', p: [0, 0, 6, 0] }, tx(dvt('dv.cmpHead'), 19, INK, { wt: 900, grow: 1 }),
+        colN({ w: C1, al: 'c', p: [0, 0, 8, 0] }, tx(dvt('dv.cmpFree'), 13, SOFT, { wt: 800 })),
+        colN({ w: C2, al: 'c', gap: 2, p: [10, 4, 8, 4], r: 14, bg: alpha(VIOLET, 0.32), bd: [1.5, alpha(GOLD, 0.6)] }, img(crestS, 20, 20), tx(dvt('dv.tag'), 13, GOLD, { wt: 900 }))),
+      ...ROWS.flatMap(([k, f, v], i) => [i ? row({}, colN({ grow: 1, h: 1, bg: LINE }), colN({ w: C1, h: 1, bg: LINE }), colN({ w: C2, h: 1, bg: alpha(VIOLET, 0.32) })) : null,
+        row({ al: 'c' }, tx(dvt(k), 14, INK, { wt: 700, grow: 1, lh: 19, p: [8, 8, 8, 0] }), cell(f, false), cell(v, true, i === ROWS.length - 1))]));
+
+    // The plans, with the store's own prices.
+    const o = offers ?? [];
+    const ram = o.find((x) => x.ramadan), yr = pick(o, 'year'), mo = pick(o, 'month'), fa = pick(o, 'family');
+    const tile = (k: Plan | 'ramadan', off: Offer | undefined, title: string, line: string, badge?: string, eq?: string): N | null => {
+      if (!off) return null;
+      const on = chosen === k;
+      return colN({ r: 18, p: [14, 16, 14, 16], gap: 3, bg: on ? alpha(VIOLET, 0.34) : CARD, bd: [2, on ? GOLD : LINE], edge: [4, on ? '#ff8a6a1c' : '#33000000'],
+        tap: tp.on(() => { haptic(6); chosen = k; scr.paint(); }), label: title },
+      row({ gap: 8, al: 'c' }, colN({ w: 22, h: 22, r: 11, al: 'c', jc: 'c', bd: [2, on ? GOLD : SOFT], bg: on ? GOLD : undefined }, on ? img(checkK, 14, 14) : null),
+        tx(title, 17, INK, { wt: 900, grow: 1 }), badge ? colN({ p: [3, 9, 3, 9], r: 99, bg: GOLD, fit: true }, tx(badge, 11, NIGHT, { wt: 900 })) : null),
+      row({ gap: 8, al: 'c', p: [0, 0, 0, 30] }, tx(line, 14, SOFT, { wt: 600, lh: 19, grow: 1 }), eq ? tx(eq, 14, GOLD, { wt: 900 }) : null));
+    };
+    const plans = d.on || !canBuy() ? null : colN({ gap: 10 },
+      tile('ramadan', ram, dvt('dv.ramadan'), `${dvt('dv.perYear', { price: ram?.price ?? '' })} · ${dvt('dv.ramadanSub')}`, '🌙', perMonth(ram)),
+      tile('year', yr, dvt('dv.year'), dvt('dv.perYear', { price: yr?.price ?? '' }), ram ? undefined : dvt('dv.best'), perMonth(yr)),
+      tile('month', mo, dvt('dv.month'), dvt('dv.perMonth', { price: mo?.price ?? '' })),
+      tile('family', fa, dvt('dv.family'), `${dvt('dv.perYear', { price: fa?.price ?? '' })} · ${dvt('dv.familySub')}`),
+      offers === null ? tx('…', 16, SOFT, { ta: 'c' }) : null,
+      storeDown ? tx(dvt('dv.noStore'), 14, SOFT, { wt: 600, ta: 'c' }) : null);
+    const sel = chosen === 'ramadan' ? ram : chosen === 'year' ? yr : chosen === 'month' ? mo : fa;
+
+    // How the free week works: today, the reminder two days before, the day the plan starts.
+    const tlRow = (title: string, sub: string, lit: boolean, more: boolean) => row({ gap: 12, al: 's' },
+      colN({ w: 22, al: 'c' }, colN({ w: 18, h: 18, r: 9, bg: lit ? GOLD : undefined, bd: lit ? undefined : [2.5, SOFT] }), more ? colN({ w: 2, h: 34, bg: LINE }) : null),
+      colN({ grow: 1, gap: 2, p: [0, 0, 8, 0] }, tx(title, 15, lit ? GOLD : INK, { wt: 900 }), tx(sub, 13, SOFT, { wt: 500, lh: 18 })));
+    const n = sel?.trialDays ?? 0;
+    const timeline = !d.on && canBuy() && n > 2 ? card({ gap: 10 },
+      tx(dvt('dv.tlHead'), 19, INK, { wt: 900 }),
+      colN({ gap: 0 },
+        tlRow(dvt('dv.tlToday'), dvt('dv.tlTodaySub'), true, true),
+        tlRow(dvt('dv.tlDay', { n: n - 2 }), dvt('dv.tlRemind'), false, true),
+        tlRow(dvt('dv.tlDay', { n }), dvt('dv.tlStart', { store: store() }), false, false))) : null;
 
     // Signed in and Devoted: the streak repair and the family.
     const lost = streak().lost;
     const repair = d.on && lost?.days.length && repairLeft() ? meCard(L, { gap: 8 },
       tx(dvt('dv.repairSub', { n: lost.n }), 15, L.text, { wt: 600, lh: 21 }),
       bigBtn(L, dvt('dv.repair'), tp.on(() => { if (repairStreak()) { feel('confirm'); toast(dvt('dv.repaired')); scr.paint(); } }))) : null;
-    const famCard = fam ? meCard(L, { gap: 10 },
-      tx(dvt('dv.famBoard'), 18, L.text, { wt: 900 }),
+    const famCard = fam ? card({ gap: 10 },
+      tx(dvt('dv.famBoard'), 18, INK, { wt: 900 }),
       ...fam.members.map((m) => row({ gap: 10, al: 'c', p: [2, 0, 2, 0] },
-        colN({ w: 36, h: 36, r: 18, al: 'c', jc: 'c', bg: alpha(VIOLET, 0.18) }, tx((m.name || '?').slice(0, 1).toUpperCase(), 16, VIOLET, { wt: 900 })),
-        colN({ grow: 1 }, tx(m.name || dvt('dv.family'), 15, L.text, { wt: 800, ln: 1 }), tx(`${dvt('dv.famPages', { n: m.pages })} · 🔥 ${m.streak}`, 13, L.muted, { wt: 600 })),
-        fam!.owner && !m.owner ? colN({ p: [6, 10, 6, 10], r: 12, bd: [1.5, L.line], tap: tp.on(() => act(async () => { await removeFromFamily(m.id); fam = await myFamily(); })), label: dvt('dv.famRemove') }, tx(dvt('dv.famRemove'), 13, L.muted, { wt: 700 })) : null)),
-      fam.owner ? (fam.members.length < fam.max ? bigBtn(L, dvt('dv.famInvite'), tp.on(() => void invite(fam!.code))) : tx(dvt('dv.famFull'), 14, L.muted, { wt: 600 }))
+        colN({ w: 36, h: 36, r: 18, al: 'c', jc: 'c', bg: alpha(GOLD, 0.2) }, tx((m.name || '?').slice(0, 1).toUpperCase(), 16, GOLD, { wt: 900 })),
+        colN({ grow: 1 }, tx(m.name || dvt('dv.family'), 15, INK, { wt: 800, ln: 1 }), tx(`${dvt('dv.famPages', { n: m.pages })} · 🔥 ${m.streak}`, 13, SOFT, { wt: 600 })),
+        fam!.owner && !m.owner ? colN({ p: [6, 10, 6, 10], r: 12, bd: [1.5, LINE], tap: tp.on(() => act(async () => { await removeFromFamily(m.id); fam = await myFamily(); })), label: dvt('dv.famRemove') }, tx(dvt('dv.famRemove'), 13, SOFT, { wt: 700 })) : null)),
+      fam.owner ? (fam.members.length < fam.max ? btnV(dvt('dv.famInvite'), tp.on(() => void invite(fam!.code))) : tx(dvt('dv.famFull'), 14, SOFT, { wt: 600 }))
         : bigBtn(L, dvt('dv.famLeave'), tp.on(() => act(async () => { await leaveFamily(); fam = null; })), { on: false })) : null;
 
-    // The plans, with the store's own prices.
-    const o = offers ?? [];
-    const ram = o.find((x) => x.ramadan), yr = pick(o, 'year'), mo = pick(o, 'month'), fa = pick(o, 'family');
-    const tile = (k: Plan | 'ramadan', off: Offer | undefined, title: string, line: string, badge?: string): N | null => {
-      if (!off) return null;
-      const on = chosen === k;
-      return colN({ r: 18, p: [14, 14, 14, 14], gap: 3, bg: on ? alpha(VIOLET, L.dark ? 0.2 : 0.1) : L.card, bd: [2, on ? VIOLET : L.line], edge: [4, on ? VIOLET_E : L.line],
-        tap: tp.on(() => { haptic(6); chosen = k; scr.paint(); }), label: title },
-      row({ gap: 8, al: 'c' }, tx(title, 16, L.text, { wt: 900, grow: 1 }), badge ? colN({ p: [3, 8, 3, 8], r: 99, bg: GOLD, fit: true }, tx(badge, 11, '#ff3a2a00', { wt: 900 })) : null),
-      tx(line, 14, L.muted, { wt: 600, lh: 19 }));
-    };
-    const plans = d.on || !canBuy() ? null : colN({ gap: 10 },
-      tile('ramadan', ram, dvt('dv.ramadan'), `${dvt('dv.perYear', { price: ram?.price ?? '' })} · ${dvt('dv.ramadanSub')}`, '🌙'),
-      tile('year', yr, dvt('dv.year'), dvt('dv.perYear', { price: yr?.price ?? '' }), ram ? undefined : dvt('dv.best')),
-      tile('month', mo, dvt('dv.month'), dvt('dv.perMonth', { price: mo?.price ?? '' })),
-      tile('family', fa, dvt('dv.family'), `${dvt('dv.perYear', { price: fa?.price ?? '' })} · ${dvt('dv.familySub')}`),
-      offers === null ? tx('…', 16, L.muted, { ta: 'c' }) : null,
-      storeDown ? tx(dvt('dv.noStore'), 14, L.muted, { wt: 600, ta: 'c' }) : null);
-
-    const sel = chosen === 'ramadan' ? ram : chosen === 'year' ? yr : chosen === 'month' ? mo : fa;
     const price = sel ? (sel.plan === 'month' ? dvt('dv.perMonth', { price: sel.price }) : dvt('dv.perYear', { price: sel.price })) : '';
-    const dock = d.on ? colN({ p: [10, 16, 12, 16], gap: 8, bg: L.bg },
-      d.member ? null : btnV(dvt('dv.manage'), tp.on(() => void manage())))
-      : !canBuy() ? colN({ p: [10, 16, 12, 16], bg: L.bg }, tx(dvt('dv.inApp'), 15, L.muted, { wt: 600, ta: 'c', lh: 21 }))
-      : !signedIn ? colN({ p: [10, 16, 12, 16], gap: 8, bg: L.bg },
-        tx(dvt('dv.signInWhy'), 13, L.muted, { wt: 500, ta: 'c', lh: 18 }),
+    const dk = (...k: (N | null)[]) => colN({ p: [10, 16, 12, 16], gap: 8, bg: SKY1 }, ...k);
+    const dock = d.on ? (d.member ? undefined : dk(btnV(dvt('dv.manage'), tp.on(() => void manage()))))
+      : !canBuy() ? dk(tx(dvt('dv.inApp'), 15, SOFT, { wt: 600, ta: 'c', lh: 21 }))
+      : !signedIn ? dk(tx(dvt('dv.signInWhy'), 13, SOFT, { wt: 500, ta: 'c', lh: 18 }),
         btnV(dvt('dv.signIn'), tp.on(() => void signIn().then(load).catch(() => { /* cancelled */ }))))
-      : colN({ p: [10, 16, 12, 16], gap: 8, bg: L.bg },
-        btnV(sel?.trialDays ? dvt('dv.startTrial', { n: sel.trialDays }) : dvt('dv.continue'), sel && !busy ? tp.on(() => void purchase(sel)) : undefined),
-        sel ? tx(sel.trialDays ? dvt('dv.trialNote', { n: sel.trialDays, price, store: store() }) : dvt('dv.payNote', { price, store: store() }), 12, L.muted, { wt: 500, ta: 'c', lh: 17 }) : null);
+      : dk(btnV(sel?.trialDays ? dvt('dv.startTrial', { n: sel.trialDays }) : dvt('dv.continue'), sel && !busy ? tp.on(() => void purchase(sel)) : undefined),
+        sel ? tx(sel.trialDays ? dvt('dv.trialNote', { n: sel.trialDays, price, store: store() }) : dvt('dv.payNote', { price, store: store() }), 12, SOFT, { wt: 500, ta: 'c', lh: 17 }) : null);
 
     const restoreRow = canBuy() && signedIn && !d.member ? row({ jc: 'c', p: [6, 0, 6, 0], tap: tp.on(() => act(async () => { toast(dvt(await restore() ? 'dv.restored' : 'dv.nothing')); })), label: dvt('dv.restore') },
-      tx(dvt('dv.restore'), 14, L.accent, { wt: 800 })) : null;
+      tx(dvt('dv.restore'), 14, GOLD, { wt: 800 })) : null;
 
-    return { top, dock, body: colN({ p: [8, 16, 24, 16], gap: 14 },
-      hero, repair, famCard, plans, perks,
-      tx(dvt('dv.free'), 13, L.muted, { wt: 500, lh: 19, ta: 'c' }), restoreRow) };
+    return { top, dock, bg: SKY1, sky: [[0, SKY0], [0.5, SKY1], [1, NIGHT]], body: colN({ p: [8, 16, 28, 16], gap: 16 },
+      hero, claim, repair, famCard, plans, timeline, ...(d.on ? [cal, table] : [table, cal]),
+      tx(dvt('dv.free'), 13, SOFT, { wt: 500, lh: 19, ta: 'c' }), restoreRow) };
   }, ['devoted-changed', 'theme-changed', 'journey-changed']);
 
   async function invite(code: string) {

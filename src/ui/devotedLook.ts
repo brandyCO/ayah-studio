@@ -23,3 +23,16 @@ export function devotedLookEl(f: Fig, w: number, hgt: number): HTMLElement {
   const s = box.querySelector('div svg'); s?.setAttribute('width', String(w)); s?.setAttribute('height', String(hgt));
   return box;
 }
+
+/** A month's background disc alone (gold rim), d × d: behind the Devoted page's live character and in its calendar.
+ *  `dim` greys a month still to come. */
+export function devotedDiscEl(bg: number, d: number, dim = false): SVGElement {
+  const [a, b] = BG[bg] ?? BG[0];
+  const box = h('div', {});
+  box.innerHTML = `<svg viewBox="0 0 40 40" width="${d}" height="${d}">`
+    + `<defs><linearGradient id="dvd${bg}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
+    + `<clipPath id="dvdc${bg}"><circle cx="20" cy="20" r="19"/></clipPath></defs>`
+    + `<circle cx="20" cy="20" r="20" fill="${dim ? '#8a80a8' : '#ffc83d'}"/><circle cx="20" cy="20" r="19" fill="url(#dvd${bg})"/><g clip-path="url(#dvdc${bg})">${bgDeco(bg, 20, 20, 19)}</g>`
+    + `${dim ? '<circle cx="20" cy="20" r="19" fill="#1c1240" fill-opacity=".62"/>' : ''}</svg>`;
+  return box.firstElementChild as SVGElement;
+}

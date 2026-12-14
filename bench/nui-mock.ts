@@ -64,6 +64,9 @@ function render(sid: string, o: any) {
   (globalThis as any).__nuiLog?.push({ sid, h: bb.h, laid, at: performance.now(), nodes: count(o.body) });
   return { laid, h: bb.h };
 }
+// A picture that lands after its screen was drawn: the screens drawn again (the phone draws it the moment it arrives).
+let artT = 0;
+function artLanded() { clearTimeout(artT); artT = window.setTimeout(() => { for (const [sid] of surf) render(sid, {}); }, 60); }
 const cssC = (c: string) => `rgba(${parseInt(c.slice(3, 5), 16)},${parseInt(c.slice(5, 7), 16)},${parseInt(c.slice(7, 9), 16)},${parseInt(c.slice(1, 3), 16) / 255})`;
 function tap(sid: string, n: N, b: Box, px: number, py: number) {
   let hit: string | undefined;
@@ -105,7 +108,7 @@ const tls: any[] = [];
   return false;
 };
 (globalThis as any).__nui = {
-  font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); },
+  font: async () => {}, art: async (o: any) => { const i = new Image(); i.src = `data:image/png;base64,${o.png}`; await i.decode(); imgs.set(o.key, i); artLanded(); },
   drop: async (o: any) => { for (const k of o.keys ?? []) imgs.delete(k); },
   show: async (o: any) => render(o.sid, o), update: async (o: any) => render(o.sid, o),
   move: async (o: any) => { const x = surf.get(o.sid); if (!x) return; if (o.x != null) { x.o.x = o.x; x.wrap.style.left = `${o.x}px`; } if (o.y != null) { x.o.y = o.y; x.wrap.style.top = `${o.y}px`; } if (o.op != null) x.wrap.style.opacity = String(o.op); }, hide: async (o: any) => { surf.get(o.sid)?.wrap.remove(); surf.delete(o.sid); return { y: 0 }; },

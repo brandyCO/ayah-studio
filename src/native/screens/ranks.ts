@@ -250,7 +250,8 @@ export function mount(root: HTMLElement): () => void {
     medal ? colN({ w: i === 0 ? 32 : 28, h: i === 0 ? 32 : 28, r: 16, al: 'c', jc: 'c', g: { a: 160, s: [[0, mix(mc, '#ffffffff', 0.55)], [0.6, mc], [1, mix(mc, '#ff000000', 0.7)]] } },
       tx(String(i + 1), i === 0 ? 16 : 15, '#ffffffff', { wt: 700 }))
       : tx(String(i + 1), 15, top10 ? L.accent : L.muted, { wt: 700, w: 26, ta: 'c' }),
-    avImg(await avK(r, 34), 34),
+    // A Devoted member's avatar sits in a gold ring on violet (owner 2026-12-14, member touches like Duolingo Super).
+    r.dv && !r.private && !r.blocked ? colN({ w: 40, h: 40, r: 20, al: 'c', jc: 'c', bd: [2, '#ffffc83d'], bg: '#337c4dff' }, avImg(await avK(r, 34), 34)) : avImg(await avK(r, 34), 34),
     // The whole name on the first line (… only when it truly does not fit); "You", the move and the league under it; the
     // level and the lamp in a column of their own, so they line up row under row (Marwan 2026-12-07).
     colN({ grow: 1, gap: 2 },
