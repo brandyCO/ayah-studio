@@ -9,7 +9,7 @@ Ramadan offer: a discounted year from 15 Sha'ban to the end of Ramadan, shown on
 - `src/data/devoted.ts` keeps what the server last said (works offline, never past its end date); perks read `isDevoted()`.
 - `src/cloud/billing.ts` buys through the native `Billing` plugin (`BillingPlugin.java`, Play Billing 8;
   `BillingPlugin.swift`, StoreKit 2) and sends the proof to `supabase/functions/billing`, which checks it with Google /
-  Apple and records it (`devoted_keep`, migration `20261213200000_devoted.sql`). The app can never grant itself Devoted.
+  Apple and records it (`devoted_keep`, migration `20261214100000_devoted.sql`). The app can never grant itself Devoted.
   Each purchase carries the account (Play obfuscatedAccountId = sha-256 of the user id, Apple appAccountToken = user id).
 - Screens: `src/native/screens/devoted.ts` (`#/me/devoted`, `#/me/devoted/{CODE}` = family invite), web `src/ui/devotedWeb.ts`.
 - Offers: `src/data/offers.ts` (after a reward moment only, once a day, not the first 2 days, never in lessons, reading,

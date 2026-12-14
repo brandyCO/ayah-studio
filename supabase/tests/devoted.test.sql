@@ -1,4 +1,4 @@
--- Devoted, the paid plan (supabase/migrations/20261213200000_devoted.sql): only the billing function writes, a purchase
+-- Devoted, the paid plan (supabase/migrations/20261214100000_devoted.sql): only the billing function writes, a purchase
 -- belongs to one account, the family plan holds 6 and ends with the owner's subscription.
 begin;
 create extension if not exists pgtap with schema extensions;

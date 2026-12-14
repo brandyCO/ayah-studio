@@ -1,4 +1,4 @@
--- Devoted monthly looks and personalities (supabase/migrations/20261213210000_devoted_looks.sql): a set is claimed only
+-- Devoted monthly looks and personalities (supabase/migrations/20261214110000_devoted_looks.sql): a set is claimed only
 -- while Devoted is on and kept after it ends; the board refuses an unclaimed Devoted piece; a Devoted personality
 -- needs Devoted to be set and shows as Calm once Devoted has ended.
 begin;
