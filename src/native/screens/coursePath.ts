@@ -121,7 +121,7 @@ export function mount(root: HTMLElement): () => void {
       const known = await topics().catch(() => null);
       if (known && !known.some((x) => x.id === c)) { setCourse('memorise'); location.hash = '#/learn'; }
     }
-    if (!map && !failed) map = await courseMap(c).catch(() => { failed = true; return null; });
+    if (!map && !failed) map = await courseMap(c).catch(() => { failed = true; return null; }); await (await import('../../ui/courseRun')).unitTitlesReady;
     const tip = courseTip();
     hi = { tip, unit: false, level: false };
     // Topics lives in the course picker now (one flag in the bar, like Duolingo's); its tip points at the flag

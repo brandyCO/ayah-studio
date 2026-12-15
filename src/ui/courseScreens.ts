@@ -27,7 +27,7 @@ export async function showCourseGuide(root: HTMLElement, c: Kind, unit: string):
   if (coursesNative()) return (await import('../native/screens/courseLists')).mountGuide(root, c, unit);
   root.classList.add('learn', 'lp', 'cp', 'cp-guide-screen');
   if (isTopic(c)) await topics().catch(() => null);
-  const map = await courseMap(c);
+  const map = await courseMap(c); await (await import('./courseRun')).unitTitlesReady;
   let i = 0, at: { u: (typeof map)['levels'][number]['units'][number]; i: number } | null = null;
   for (const l of map.levels) for (const u of l.units) { if (u.id === unit) at = { u, i }; i++; }
   const title = at ? unitTitle(at.u, at.i) : '';

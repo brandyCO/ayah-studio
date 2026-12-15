@@ -9,7 +9,7 @@ import { COINS, ROUNDS, UNIT_ROUNDS, addRound, currentCourse, setCourse, roundsD
 import { feel } from '../haptics';
 import { addFlawless, addLesson, claimGoal, goalClaimed } from '../data/journey';
 import { dimLamp, earnLamp, lamps } from '../data/learnLamps';
-import { loadMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
+import { loadMeta, type SurahMeta, loadWordMap, surahText, surahTranslation, surahWordMeanings } from '../data/quran';
 import { STEP_UNITS, stepsOf } from '../data/courseSteps';
 import { lang } from '../i18n';
 import { loadChats } from '../data/chatItOut';
@@ -17,7 +17,7 @@ import { loadMushaf, peekMushaf } from '../data/mushaf';
 import { DEFAULT_RECITER, everyayahUrl, reciterById } from '../data/reciters';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { displayWords, parseSpans } from '../engine/words';
-import { uiRef } from '../i18n';
+import { uiRef, surahName } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
@@ -1287,5 +1287,14 @@ export function unitTitle(u: Unit, k: number): string {
   // An-Nawawi's Forty: units h1… carry the first hadith's number (one or two hadiths a unit)
   if (/^h\d+$/.test(u.id) && u.p) return ct('c.hadithNo', { n: (u.ids?.length ?? 1) > 1 ? `${u.p}–${u.p + (u.ids?.length ?? 1) - 1}` : u.p });
   if (u.t) return u.p ? `${u.t} · ${ct('c.part', { n: u.p })}` : u.t;
+  // Understand the Quran: the unit's surahs by name (a part of a long surah with its ayat), as Hadith units carry theirs
+  if (u.r?.length && surahMetaNow) {
+    const names = u.r.map(([s, a, b]) => { const m = surahMetaNow![s - 1]; if (!m) return ''; const nm = surahName(m); return a === 1 && b >= m.ayahs ? nm : `${nm} ${a}–${b}`; });
+    if (names.every(Boolean)) return names.join(' · ');
+  }
   return ct('c.unit', { n: k + 1 });
 }
+/** Surah names for unit titles, held once loaded (unitTitle is synchronous; until then it says "Unit n"). */
+let surahMetaNow: SurahMeta[] | null = null;
+/** Resolves once unit titles can name their surahs (a course screen waits for it before its first paint). */
+export const unitTitlesReady: Promise<void> = loadMeta().then((m) => { surahMetaNow = m; }).catch(() => {});
