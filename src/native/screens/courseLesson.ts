@@ -267,7 +267,6 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const kids: N[] = [];
   let fields: Tree['fields'], fid = '';
   let answer: N | null = null;
-  if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
   const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k), count: { k: r.count, tap: () => r.countTap() } };
   const cast = (card.k === 'read' ? card.view : 'body' in card ? card.body ?? [] : []).some((v) => v.t === 'cast') || r.sheet?.say ? await castArt(r.cast) : undefined;
   // a hadith's opening / ending scene (ui/courseScenes.ts): the phone plays its parts (native/livingKit.ts); the still
@@ -437,6 +436,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const s = r.sheet, ink = s.ok ? GREEN_E : s.calm ? AMBER_E : RED_E, tone = s.ok ? GREEN : s.calm ? AMBER : RED;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
     dock = colN({ id: 'clSheet', p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(tone, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
+      // "5 in a row!" rides on the sheet, not over the card: in the card it pushed long text (Try it today) under the
+      // answers (gate run 306)
+      r.cheer && s.ok ? row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 22, '#ffff9600', { wt: 900 })) : null,
       row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : s.calm ? '↻' : '✕', 24, s.now ? WHITE : tone, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
