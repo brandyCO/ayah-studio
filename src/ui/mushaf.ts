@@ -375,7 +375,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     void import('./recite').then((r) => {
       recite = r;
       if (natGone) return;
-      return r.startRecite({ view, page: () => page, go, quiet: () => { toggleBar(false); sel.clear(); quietPlayer(); }, done: () => {} });
+      return r.startRecite({ view, page: () => page, go, quiet: () => { toggleBar(false); sel.clear(); quietPlayer(); }, done: (stay) => { if (stay && !natGone && location.hash.startsWith('#/s/')) here(); } });
     }).catch(() => {});
   };
   const listenNow = () => {
@@ -655,17 +655,23 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   }
 
   let recentTimer = 0, prepOn = false;
+  /** The page shown: its first ayah's surah + ayah and address. The address is kept in the same history entry with its
+   *  state (Recite's and a sheet's back keys live in it; QA run 288: the key went with null and back did nothing). */
+  const pageAddr = () => {
+    const [s, a] = (mushaf.pages[page - 1].lines.filter((l) => l[0] !== 'h' && l[0] !== 'b').flat() as Seg[])[0];
+    return { s, a, h: `#/s/${s}/${a}` };
+  };
+  const here = () => { const { h } = pageAddr(); if (location.hash !== h) history.replaceState(history.state, '', h); };
   function header() {
     const pg = mushaf.pages[page - 1];
-    const segs = pg.lines.filter((l) => l[0] !== 'h' && l[0] !== 'b').flat() as Seg[];
-    const [s, a] = segs[0];
+    const { s, a } = pageAddr();
     title.textContent = topTitle = t('common.surahTitle', { n: s, name: surahName(meta[s - 1]) });
     sub.textContent = topSub = t('common.juzPage', { juz: pg.juz, page });
     if (topNb) { tellTop(); warmTop(); } else fitTitle();
     pageNum.replaceChildren(...(ramadanDay() ? [crescent()] : []), String(page));
-    // the entry keeps its state: Recite mode's and a sheet's back keys live in it (QA run 288: Recite turned the page,
-    // the key went with null and Android back did nothing)
-    history.replaceState(history.state, '', `#/s/${s}/${a}`);
+    // While reciting the address waits: Recite's history entry keeps the address of the one under it, or leaving Recite
+    // routed back to the page it started on (QA run 293); its done() puts the address here after.
+    if (!document.body.classList.contains('reciting')) here();
     setLastRead(`#/s/${s}/${a}`); // reopen on this page next time
     rememberPage(`#/s/${s}/${a}`, page);
     startReadTimer();

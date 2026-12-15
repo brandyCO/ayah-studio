@@ -27,8 +27,9 @@ export interface ReciteHost {
   go(p: number): void;
   /** the reader's bars away, the selection cleared, the player paused */
   quiet(): void;
-  /** recite mode ended: the reader is the reader again */
-  done(): void;
+  /** recite mode ended, its history entry gone: the reader is the reader again. `stay`: the address may follow the page
+   *  recited to (false when another address ended it). */
+  done(stay: boolean): void;
 }
 
 /** Recite mode needs the phone's own reader and its recogniser (phase 1: the app on the phone). */
@@ -323,7 +324,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   const n = Date.now();
   history.pushState({ ...(history.state ?? {}), recite: n }, '');
   const onPop = () => { if (history.state?.recite !== n) stop(true, true); };
-  const onHash = () => stop(false, true);
+  const onHash = () => stop(false, true, true);
   addEventListener('popstate', onPop);
   addEventListener('hashchange', onHash);
   const onRoom = () => push();
@@ -331,7 +332,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   addEventListener('resize', onRoom);
   addEventListener('theme-changed', onRoom); // light / dark in place: the rows' paper and ink again
 
-  function stop(finish: boolean, popped = false) {
+  function stop(finish: boolean, popped = false, left = false) {
     if (!alive) return;
     alive = false; running = null;
     cancelAnimationFrame(raf);
@@ -343,13 +344,14 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     bar?.stop(); card?.stop();
     void sendRecite({ on: false }).catch(() => {});
     document.body.classList.remove('reciting');
-    host.done();
     session.finish();
     const show = finish && session.doneAyat().length > 0;
     const back = !popped && history.state?.recite === n
       ? new Promise<void>((ok) => { const f = () => ok(); addEventListener('popstate', f, { once: true }); setTimeout(f, 900); history.back(); })
       : Promise.resolve();
-    void back.then(() => { if (show) void finishPage(session, meta, hiddenAll); });
+    // The reader's address waits while reciting (one history entry, so leaving lands on the same address: no new route
+    // back to the page Recite started on, QA run 293), then follows the page recited to.
+    void back.then(() => { host.done(!left); if (show) void finishPage(session, meta, hiddenAll); });
   }
   running = { stop };
 
