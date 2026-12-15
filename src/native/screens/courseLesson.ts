@@ -116,6 +116,8 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   });
   (globalThis as { __courseRun?: LessonRun }).__courseRun = run; // (benches read the state to pick answers)
   void paint();
+  // the lesson's "spot it" pages: their fonts unpacked (fetched first where the phone has not got them) while it starts
+  for (const p of new Set(prep.cards.flatMap((x) => (x.k === 'choice' && x.spot ? [x.spot.p] : [])))) if (spotOn(p)) void import('../qcfTtf').then((m) => m.ensurePageTtf(p)).catch(() => {});
   // the speaking card's microphone is drawn while the first cards show (drawing it on its card froze ~0.2 s at 12x CPU)
   if (prep.cards.some((x) => x.speak)) {
     const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 1500));
@@ -623,12 +625,14 @@ async function syncSpot(r: LessonRun | null, laid: Record<string, [number, numbe
     ]);
     if (g !== spGen) { void v.close().catch(() => {}); return; }
     me.v = v; me.pageH = pageH; me.page = pg;
+    (globalThis as { __spotPv?: string }).__spotPv = `page ${spot.p}`; // (the QA gate reads which way it showed)
     v.onTap((e) => { const k = e.key ? spot.keys.indexOf(e.key) : -1; if (k >= 0 && !r.sheet && r.card === card) r.choose(k); });
     v.onFail(() => { spotBroken.add(spot.p); if (sp === me) spotClose(); repaint(); });
     await v.words(spotStates(card, r, pg), true).catch(() => {});
   } catch (e) {
     console.warn('spot page', e);
     void op?.then((v) => v.close()).catch(() => {});
+    (globalThis as { __spotPv?: string }).__spotPv = `words ${spot.p}: ${String(e)}`;
     if (g === spGen) { spotBroken.add(spot.p); sp = null; repaint(); }
   }
 }
