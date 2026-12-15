@@ -50,6 +50,7 @@ export type Card = CardBase & { hook?: boolean; /** asked right after its teachi
   /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string;
   /** a say-it-along card: Continue waits for this many taps */ count?: number;
+  /** spot it on the real page (the phone's page view): the page, each option's word key "s:a:pos", the range's ayat, and the body to show beside the page (the text itself is the page) */ spot?: { p: number; keys: string[]; s: number; a0: number; a1: number; alt: V[] };
   /** page map (spec 19): the mushaf page's 15 rows (h header, b basmala, t text); the options are its rows */ page?: { p: number; rows: ('h' | 'b' | 't')[] };
   /** the first wrong try costs nothing (no lamp, not counted); the card comes back with its hint (spec 9: steps) */ free?: boolean;
   /** myth or fact (spec 10): the stamp and the hadith's own words that settle it, shown after any answer (`say`: its heading, default "What the hadith says") */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string };

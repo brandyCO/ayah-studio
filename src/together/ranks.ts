@@ -17,6 +17,7 @@ import { dayTotals, islamicTotals, rankDay, utcOff, watchMaghrib, weekEndAt } fr
 import { Offline, isOffline, sendLater, watchOutbox } from './outbox';
 import { shopAdd } from '../data/garden';
 import { notePersonas } from '../data/persona';
+import { scheduleInexact } from '../inexactNotes';
 
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   if (navigator.onLine === false) throw new Offline('offline');
@@ -691,7 +692,7 @@ export async function scheduleLeagueNote(players?: Row[]) {
       : st.kind === 'hold' ? rt('rk.noteHold', { place: st.place, n: st.n })
         : st.kind === 'safe' ? rt('rk.noteSafe', { n: st.n, pages: Math.ceil(st.n / POINTS.page) })
           : st.kind === 'top' ? rt('rk.noteTop') : rt('rk.noteJoin');
-    await LocalNotifications.schedule({ notifications: [{
+    await scheduleInexact(LocalNotifications, { notifications: [{
       id: NOTE_ID, smallIcon: 'ic_stat_crescent', title: rt('rk.noteTitle', { h: 3 }), body,
       schedule: { at, allowWhileIdle: true }, extra: { hash: '#/ranks', sk: 'rankView', sv: 'league' },
     }] });

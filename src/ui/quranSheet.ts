@@ -159,8 +159,11 @@ export function sheetCards(x: SheetCtx, step: number, seed: number, rounds: numb
         for (let a = c.r[1]; a <= c.r[2]; a++) words(c.r[0], a).forEach((w, n) => ws.push([[c.r[0], a, n], w]));
         const right = ws.findIndex(([w]) => w[0] === c.right[0] && w[1] === c.right[1] && w[2] === c.right[2]);
         if (right < 0) return null;
+        const kick: V = { t: 'kicker', s: ct('c.spotPage', { n: c.page, ref: refOf(c.r) }) };
         return { ...base, k: 'choice', item: 0, prompt: L(c.ask),
-          body: [box('cc-quote', { t: 'kicker', s: ct('c.spotPage', { n: c.page, ref: refOf(c.r) }) }, { t: 'ar', s: textOf(c.r), size: 'block', quran: true }), playV(c.r)],
+          body: [box('cc-quote', kick, { t: 'ar', s: textOf(c.r), size: 'block', quran: true }), playV(c.r)],
+          // on the phone the real Madinah page itself (no word-map ayat here: the display word n is page position n + 1)
+          spot: { p: c.page, keys: ws.map(([w]) => `${w[0]}:${w[1]}:${w[2] + 1}`), s: c.r[0], a0: c.r[1], a1: c.r[2], alt: [box('cc-quote', kick), playV(c.r)] },
           opts: ws.map(([, w]) => ({ label: w, ar: true })), right };
       }
       case 'which': {

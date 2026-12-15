@@ -25,6 +25,7 @@ import { h, toast } from './dom';
 import { lastRead, reelLook, reelReciter } from './prefs';
 import { locale, t as tr, uiRef } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
+import { scheduleInexact } from '../inexactNotes';
 
 export interface RamadanContext {
   goToPage(page: number): void;
@@ -393,7 +394,7 @@ export async function scheduleReminders(): Promise<string | null> {
       });
     }
     if (!list.length) return null;
-    await LocalNotifications.schedule({ notifications: list });
+    await scheduleInexact(LocalNotifications, { notifications: list });
     const next = list[0].schedule.at;
     return tr('ram.nextReminder', { day: next.toDateString() === today.toDateString() ? tr('ram.todayWord') : next.toLocaleDateString(locale(), { weekday: 'long' }), time: next.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) });
   } catch (e) {

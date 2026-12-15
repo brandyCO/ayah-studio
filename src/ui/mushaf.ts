@@ -21,7 +21,7 @@ import { markTourSeen, onboarded, tourSeen } from './prefs';
 const guidePending = () => { try { return localStorage.getItem('guidePending') === '1'; } catch { return false; } };
 import { tafsirToggle } from './tafsir';
 import { applyTimeTint, crescent, fillToday, paintMarks, ramadanDay, registerMarks, registerToday, todayItems } from './living';
-import { attachPlayer, loadPlayer, markListeningAway, playerActive, replayPosition } from './playerHub';
+import { attachPlayer, loadPlayer, markListeningAway, playerActive, quietPlayer, replayPosition } from './playerHub';
 import { setLastRead, setReaderMode } from './prefs';
 import { perfLaunch } from '../perf';
 import { wroteHere } from './wroteHere';
@@ -191,6 +191,8 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     main: [
       { label: t('mushaf.listen'), icon: 'listen', text: t('sel.listen'), on: () => listenNow() },
       { label: t('mushaf.memorise'), icon: 'mic', text: t('sel.memo'), on: () => memorisePage() },
+      // Recite mode (2026-12-14): the phone listens and follows on its own reader; only where both are there
+      ...(nat && hasPlugin('Speech') ? [{ label: t('mushaf.recite'), icon: 'voice', text: t('sel.recite'), cls: 'mb-big mb-recite', on: () => reciteNow() }] : []),
     ],
     back: { label: t('mushaf.allSurahs'), icon: 'back', on: go2('#/') },
     acts: [
@@ -224,6 +226,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   const movedBars = () => { if (!kit) return; if (nowBars) nowBars(); else requestAnimationFrame(() => setTimeout(() => void import('../native/readerBars').then((m) => m.barsMoved()), 0)); };
   let tabsT = 0;
   const toggleBar = (show = !bar.classList.contains('show')) => {
+    if (show && document.body.classList.contains('reciting')) return; // Recite mode keeps the bars away
     bar.classList.toggle('show', show);
     if (show && !topNb) fitTitle();
     // The tab bar comes up with the title bar. The phone's title bar says when it starts sliding in (on a cold start it
@@ -366,6 +369,15 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     onPan: (phase, dx, vx) => pan(phase, dx, vx),
   });
 
+  let recite: typeof import('./recite') | null = null;
+  const reciteNow = () => {
+    toggleBar(false);
+    void import('./recite').then((r) => {
+      recite = r;
+      if (natGone) return;
+      return r.startRecite({ view, page: () => page, go, quiet: () => { toggleBar(false); sel.clear(); quietPlayer(); }, done: (stay) => { if (stay && !natGone && location.hash.startsWith('#/s/')) here(); } });
+    }).catch(() => {});
+  };
   const listenNow = () => {
     // Pause / play: the bars go away. A new recitation: they stay up with the player (onShow), not away and back.
     if (playerActive() && following) { toggleBar(false); void player().then((p) => p.toggle()); } // on another page: ▶ plays from this one
@@ -643,15 +655,23 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   }
 
   let recentTimer = 0, prepOn = false;
+  /** The page shown: its first ayah's surah + ayah and address. The address is kept in the same history entry with its
+   *  state (Recite's and a sheet's back keys live in it; QA run 288: the key went with null and back did nothing). */
+  const pageAddr = () => {
+    const [s, a] = (mushaf.pages[page - 1].lines.filter((l) => l[0] !== 'h' && l[0] !== 'b').flat() as Seg[])[0];
+    return { s, a, h: `#/s/${s}/${a}` };
+  };
+  const here = () => { const { h } = pageAddr(); if (location.hash !== h) history.replaceState(history.state, '', h); };
   function header() {
     const pg = mushaf.pages[page - 1];
-    const segs = pg.lines.filter((l) => l[0] !== 'h' && l[0] !== 'b').flat() as Seg[];
-    const [s, a] = segs[0];
+    const { s, a } = pageAddr();
     title.textContent = topTitle = t('common.surahTitle', { n: s, name: surahName(meta[s - 1]) });
     sub.textContent = topSub = t('common.juzPage', { juz: pg.juz, page });
     if (topNb) { tellTop(); warmTop(); } else fitTitle();
     pageNum.replaceChildren(...(ramadanDay() ? [crescent()] : []), String(page));
-    history.replaceState(null, '', `#/s/${s}/${a}`);
+    // While reciting the address waits: Recite's history entry keeps the address of the one under it, or leaving Recite
+    // routed back to the page it started on (QA run 293); its done() puts the address here after.
+    if (!document.body.classList.contains('reciting')) here();
     setLastRead(`#/s/${s}/${a}`); // reopen on this page next time
     rememberPage(`#/s/${s}/${a}`, page);
     startReadTimer();
@@ -1105,6 +1125,7 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     clearTimeout(hintTimer);
     clearTimeout(resizeTimer);
     sel.destroy();
+    recite?.stopRecite();
     barsGone = true; clearTimeout(warmT); clearTimeout(tabsT); topNb?.stop();
     detachPlayer(); // the recitation carries on (the bar moves above the tab bar)
     if (mount === mounts) document.body.classList.remove('mushaf-mode', 'listening', 'tabs-up', 'mushaf-wide');

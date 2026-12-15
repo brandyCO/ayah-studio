@@ -28,6 +28,7 @@ import { DEVOTED_PERSONAS } from '../../data/persona';
 import { devotedDiscEl, devotedFig } from '../../ui/devotedLook';
 import { ownsPiece } from '../../data/wardrobe';
 import { rt, type RankKey } from '../../i18n/ranks';
+import { scheduleInexact } from '../../inexactNotes';
 
 // Devoted's colour role: a deep violet with the Light's gold (flat, a darker edge; no gradient on buttons).
 const VIOLET = '#ff7c4dff', VIOLET_E = '#ff5b34d6', GOLD = '#ffffc83d', WHITE = '#ffffffff';
@@ -468,7 +469,7 @@ export async function scheduleTrialReminder(): Promise<void> {
     if (!d.on || !d.trial || !d.renews || d.member) return;
     const at = new Date(d.until - 2 * 86400_000);
     if (at.getTime() < Date.now() + 60_000) return;
-    await LocalNotifications.schedule({ notifications: [{ id: REMIND_ID, title: dvt('dv.remindTitle'), body: dvt('dv.remindBody', { date: day(d.until), store: store() }),
+    await scheduleInexact(LocalNotifications, { notifications: [{ id: REMIND_ID, title: dvt('dv.remindTitle'), body: dvt('dv.remindBody', { date: day(d.until), store: store() }),
       schedule: { at, allowWhileIdle: true }, extra: { hash: '#/me/devoted' }, smallIcon: 'ic_stat_crescent' }] });
   } catch { /* web, or notifications refused */ }
 }

@@ -1,0 +1,453 @@
+// Recite mode (owner 2026-12-14, spec "Monaya Recite mode spec"; phase 1: the phone's own recogniser). The reader recites
+// aloud from anywhere on the page; the app finds the place from the voice, follows word by word (src/engine/follow.ts),
+// and notes three kinds of mistake: a different word, a missed word, an extra word. A mistake is only shown once its
+// ayah has ended (the recitation is never interrupted). The Quran text is only read here, never changed (rule 1).
+//
+// One result per mistake, the same shape for the phone and the cloud harakat model (agreed with the harakat thread):
+// { s, a, w, type, expect, heard, conf, src, at } (w: 1-based display word of the ayah).
+import { follow, followWords, letterForms, likeness, type FollowWord } from '../engine/follow';
+
+/** A word of the pages being recited, in reading order. `ps`: its glyph positions on the page (QDC word positions; a
+ *  display word drawn as two glyphs has two). `i`: display-word index in the ayah (0-based). `end`: the ayah's last word. */
+export interface RWord { s: number; a: number; i: number; ps: number[]; page: number; text: string; end: boolean }
+/** One int per glyph word, as the phone keys its words (surah, ayah, word position). */
+export const wkey = (s: number, a: number, p: number) => s * 1_000_000 + a * 1000 + p;
+
+export type MistakeType = 'skip' | 'wrong' | 'extra' | 'unclear' | 'haraka' | 'madd' | 'madd+' | 'shadda' | 'shadda+' | 'again';
+export interface Mistake {
+  s: number; a: number; w: number; type: MistakeType; expect: string; heard: string | null; conf: number; src: 'phone' | 'cloud';
+  /** [startMs, endMs] in the session's own recording, when it keeps one */
+  at: [number, number] | null;
+  /** another ayah the words said belong to ("s:a"): the similar-ayah mix-up */
+  mix?: string;
+  /** a soft 'again' (not sure enough to show red): what it would have been */
+  was?: MistakeType;
+}
+/** Types shown as mistakes ('unclear' and the cloud's 'again' never are). */
+export const SHOWN: ReadonlySet<MistakeType> = new Set<MistakeType>(['skip', 'wrong', 'extra', 'haraka', 'madd', 'madd+', 'shadda', 'shadda+']);
+
+/** What a press on "Was this right?" says about one mistake (handed to the harakat thread's feedback path). */
+export type Verdict = 'good' | 'not';
+
+export interface ReciteStats { ayat: number; words: number; mistakes: number; accuracy: number; ms: number }
+
+/** How strict the listening is (the same three words as the harakat server's `level`). Kids are always 'beginner'. */
+export type Level = 'beginner' | 'standard' | 'hafiz';
+/** Trust first (owner 2026-12-14): a mistake shows in red only when the phone is this sure of it; less sure (down to
+ *  SOFT) it is a soft "say that again", never red. Beginner: only clear misses and clearly different words. */
+export const SURE: Record<Level, number> = { beginner: 0.85, standard: 0.7, hafiz: 0.55 };
+const SOFT = 0.5;
+/** More mistakes than this in one ayah: no stack of cards, "Let's go slower" (listen, then repeat that ayah). */
+export const SLOWER = 3;
+
+const NEED_START = 2; // words that must be heard in order before the place counts as found
+
+/** What the session may know of the Quran beyond the words recited. `inQuran`: whether a heard word (its letters) is a
+ *  word of the Quran at all: a reciter's wrong word nearly always is (another passage's wording), a recogniser's slip
+ *  often is not, so a word that is not stays a soft "say that again". `similar`: the words (letters) of the ayat like
+ *  this one, by "s:a" ref: a word said from one of them is the classic mix-up, shown with surety. */
+export interface Know { inQuran?: (letters: string) => boolean; similar?: (s: number, a: number) => Map<string, Set<string>> | undefined }
+
+/**
+ * One recitation. Fed the recogniser's text (`hear`, each partial and final of an utterance); keeps where the reciter is,
+ * the words said and the mistakes, and hands over each ayah's mistakes once that ayah has ended (`take`).
+ */
+export class ReciteSession {
+  readonly fw: FollowWord[];
+  /** where the reciter is (index into `words`), -1 until the place is found */
+  cursor = -1;
+  private base = -1;
+  readonly said = new Set<number>();
+  /** committed mistakes by word index (extra words: by the index they came before, kept apart) */
+  readonly bad = new Map<number, Mistake>();
+  readonly extras: { at: number; m: Mistake }[] = [];
+  // this utterance so far (replaced at every partial, committed at its final)
+  private pSaid = new Set<number>(); private pBad = new Map<number, Mistake>(); private pExtra: { at: number; m: Mistake }[] = [];
+  private released = new Set<string>();
+  private ready: Mistake[][] = [];
+  /** when each word was first heard (ms of the session): the own-voice span of a mistake */
+  private heardAt = new Map<number, number>();
+  private lastAt = 0;
+  private first = -1;
+  private t0 = 0; private tEnd = 0;
+  private quiet = 0;
+
+  /** every mistake handed over so far, as judged (shown or soft) */
+  readonly judged: Mistake[] = [];
+
+  constructor(readonly words: RWord[], private hint: number, public level: Level = 'standard', private know: Know = {}) {
+    this.fw = followWords(words.map((w, k) => ({ key: String(k), text: w.text })));
+    // followWords leaves out words without letters (none in the Quran text, but keep the indexes honest)
+    if (this.fw.length !== words.length) throw new Error('recite: words without letters');
+  }
+
+  /** The place is found, the cursor in reading order (provisional while an utterance goes on). */
+  get found() { return this.cursor >= 0; }
+  /** Words said so far, this utterance included. */
+  saidNow(): Set<number> { return new Set([...this.said, ...this.pSaid]); }
+  /** Word indexes with a mistake, this utterance included (extra words not: they have no word of their own). */
+  badNow(): Map<number, Mistake> { return new Map([...this.bad, ...this.pBad]); }
+  /** Extra words, this utterance included. */
+  extrasNow(): { at: number; m: Mistake }[] { return [...this.extras, ...this.pExtra]; }
+
+  /** The recogniser's text of the current utterance; `final` at its end. `ms`: time in the session. Returns whether
+   *  anything changed. */
+  hear(text: string, final: boolean, ms: number): boolean {
+    if (!this.t0) this.t0 = ms || 1;
+    this.tEnd = ms;
+    if (this.base < 0) {
+      const k = this.place(text);
+      if (k < 0) return false;
+      this.base = k;
+      if (this.first < 0) this.first = k;
+    }
+    const r = follow(this.fw, this.base, text);
+    const before = this.sig();
+    this.pSaid = new Set([...r.said, ...r.unclear]);
+    this.pBad = new Map();
+    for (const k of r.wrong) {
+      const heard = this.heardNear(text, k, r);
+      this.pBad.set(k, this.weigh(this.mistake(k, 'wrong', heard, wrongConf(this.fw[k], heard))));
+    }
+    for (const run of runs(r.skipped)) {
+      // missing right where this utterance took up: most often the end of the last breath the recogniser let go of
+      // late, not words passed over (benefit of the doubt unless it is a long stretch)
+      const atStart = run[0] === this.base;
+      const conf = atStart ? (run.length >= 3 ? 0.7 : 0.5) : skipConf(run.map((x) => this.fw[x]));
+      for (const k of run) this.pBad.set(k, this.mistake(k, 'skip', null, conf));
+    }
+    this.pExtra = r.extra.map((x) => ({ at: x.at, m: this.weigh(this.extraMistake(x.at, x.heard)) }));
+    // said again after a breath: a word passed over or said wrongly before now counts as said (the reciter fixed it)
+    for (const k of r.again) if (this.bad.delete(k) || this.pBad.delete(k)) this.said.add(k);
+    for (const k of this.pSaid) if (!this.heardAt.has(k)) this.heardAt.set(k, ms);
+    this.cursor = r.cursor;
+    if (this.cursor > this.lastAt) this.lastAt = this.cursor;
+    if (final) {
+      for (const k of this.pSaid) { this.said.add(k); this.bad.delete(k); }
+      for (const [k, m] of this.pBad) if (!this.said.has(k)) this.bad.set(k, m);
+      this.extras.push(...this.pExtra);
+      this.pSaid = new Set(); this.pBad = new Map(); this.pExtra = [];
+      this.base = r.cursor;
+    }
+    this.release(final ? this.cursor : this.cursor - 3);
+    return this.sig() !== before;
+  }
+
+  /** Ayat whose mistakes are ready to show (each ayah once, in order), taken. */
+  take(): Mistake[][] { const r = this.ready; this.ready = []; return r; }
+  /** The recitation ends: every ayah still open hands over its mistakes. */
+  finish(): Mistake[][] {
+    for (const [k, m] of this.pBad) if (!this.said.has(k) && !this.pSaid.has(k)) this.bad.set(k, m);
+    for (const k of this.pSaid) this.said.add(k);
+    this.extras.push(...this.pExtra);
+    this.pSaid = new Set(); this.pBad = new Map(); this.pExtra = [];
+    this.release(this.words.length + 1, this.lastAt);
+    return this.take();
+  }
+
+  /** A mistake the reader marked "Not a mistake": the word counts as said. */
+  forgive(m: Mistake) {
+    for (const [k, x] of this.bad) if (x === m || (x.s === m.s && x.a === m.a && x.w === m.w && m.type !== 'extra')) { this.bad.delete(k); this.said.add(k); }
+    const e = this.extras.findIndex((x) => x.m === m || (x.m.s === m.s && x.m.a === m.a && x.m.w === m.w && m.type === 'extra'));
+    if (e >= 0) this.extras.splice(e, 1);
+    const j = this.judged.findIndex((x) => x === m || (x.s === m.s && x.a === m.a && x.w === m.w && x.type === m.type));
+    if (j >= 0) this.judged.splice(j, 1);
+  }
+  /** The reader starts this ayah again (after "say that again" or "Let's go slower"): its words are open again. */
+  redo(s: number, a: number) {
+    const ks = this.words.flatMap((w, k) => (w.s === s && w.a === a ? [k] : []));
+    if (!ks.length) return;
+    for (const k of ks) { this.said.delete(k); this.bad.delete(k); this.heardAt.delete(k); }
+    for (let i = this.extras.length - 1; i >= 0; i--) if (this.extras[i].m.s === s && this.extras[i].m.a === a) this.extras.splice(i, 1);
+    for (let i = this.judged.length - 1; i >= 0; i--) if (this.judged[i].s === s && this.judged[i].a === a) this.judged.splice(i, 1);
+    this.released.delete(`${s}:${a}`);
+    this.pSaid = new Set(); this.pBad = new Map(); this.pExtra = [];
+    this.base = this.cursor = ks[0];
+    this.lastAt = Math.min(this.lastAt, ks[0]);
+  }
+  /** The words of the next page(s), once the reciter nears the end of those held: indexes stay as they are. */
+  extend(more: RWord[]) {
+    const fw = followWords(more.map((w, k) => ({ key: String(this.words.length + k), text: w.text })));
+    if (fw.length !== more.length) return;
+    this.words.push(...more); this.fw.push(...fw);
+  }
+  /** What was heard since the last final is not the reciter's (the app's own audio played): forgotten. */
+  drop() { this.pSaid = new Set(); this.pBad = new Map(); this.pExtra = []; if (this.base >= 0) this.cursor = this.base; }
+
+  /** The ayat recited to their end ("s:a"), in order. */
+  doneAyat(): string[] {
+    const out: string[] = [];
+    this.words.forEach((w, k) => { if (w.end && k >= this.first && this.first >= 0 && (this.said.has(k) || this.bad.has(k) || k < this.lastAt)) out.push(`${w.s}:${w.a}`); });
+    return out;
+  }
+  stats(): ReciteStats {
+    const said = this.said.size, wrong = this.judged.filter((m) => SHOWN.has(m.type) && m.type !== 'extra').length;
+    const ayat = new Set<string>();
+    for (const k of this.said) { const w = this.words[k]; ayat.add(`${w.s}:${w.a}`); }
+    // an ayah counts once its last word was reached
+    let done = 0;
+    for (const key of ayat) {
+      const last = this.words.findIndex((w) => `${w.s}:${w.a}` === key && w.end);
+      if (last >= 0 && (this.said.has(last) || this.bad.has(last) || last < this.lastAt)) done++;
+    }
+    const extra = this.judged.filter((m) => m.type === 'extra').length, mistakes = wrong + extra;
+    return { ayat: done, words: said, mistakes, accuracy: said + mistakes ? Math.round((100 * said) / (said + mistakes)) : 0, ms: Math.max(0, this.tEnd - this.t0) };
+  }
+
+  // —— inside ——
+
+  private sig() { return `${this.cursor}|${this.said.size + this.pSaid.size}|${this.bad.size + this.pBad.size}|${this.extras.length + this.pExtra.length}`; }
+
+  /** Where in the pages the words heard start: the start that explains them best (said in order from there), nearest the
+   *  page shown when two read alike (the text repeats). -1 while it is not clear yet. */
+  private place(text: string): number {
+    const heard = text.split(/\s+/).map((x) => letterForms(x)[0]).filter((x) => x.length > 0);
+    if (heard.length < NEED_START) return -1;
+    let best = -1, bestScore = -Infinity;
+    for (let k = 0; k < this.fw.length; k++) {
+      const w = this.fw[k];
+      if (likeness(w.forms, heard[0]) < 0.6 && (heard.length < 3 || likeness(w.forms, heard[1]) < 0.6)) continue;
+      const r = follow(this.fw, k, text);
+      if (r.said.length < NEED_START || r.said[0] > k + 1) continue;
+      const score = r.said.length - 1.5 * (r.skipped.length + r.wrong.length) - 0.3 * (r.said[0] - k) - Math.abs(k - this.hint) * 0.002;
+      if (score > bestScore) { bestScore = score; best = k; }
+    }
+    return bestScore >= NEED_START - 0.5 ? best : -1;
+  }
+
+  private mistake(k: number, type: MistakeType, heard: string | null, conf: number): Mistake {
+    const w = this.words[k];
+    return { s: w.s, a: w.a, w: w.i + 1, type, expect: w.text, heard, conf, src: 'phone', at: this.span(k) };
+  }
+  /** A heard word in the text's place or in addition: surer when it is another similar ayah's word (`mix`), only a soft
+   *  "again" when it is no word of the Quran at all. */
+  private weigh(m: Mistake): Mistake {
+    if (!m.heard) return m;
+    const h = letterForms(m.heard);
+    const sim = this.know.similar?.(m.s, m.a);
+    if (sim) for (const [ref, ws] of sim) if (h.some((x) => ws.has(x))) { m.mix = ref; m.conf = Math.min(1, m.conf + 0.2); return m; }
+    if (this.know.inQuran && !h.some((x) => this.know.inQuran!(x))) m.conf = Math.min(m.conf, 0.5);
+    return m;
+  }
+  private extraMistake(at: number, heard: string): Mistake {
+    // said after an ayah's last word belongs to that ayah
+    const next = this.words[at], prev = this.words[at - 1];
+    const w = !next || (prev && next.i === 0) ? prev : next;
+    const idx = w === prev ? w.i + 2 : w.i + 1;
+    const n = letterForms(heard)[0].length;
+    return { s: w.s, a: w.a, w: idx, type: 'extra', expect: '', heard, conf: Math.min(0.8, 0.6 + 0.04 * (n - 3)), src: 'phone', at: this.span(Math.min(at, this.words.length - 1)) };
+  }
+  /** The heard word that stood in word k's place (for the card's "You said"): the recogniser's word between the words
+   *  said around it, best effort. */
+  private heardNear(text: string, k: number, r: { said: number[] }): string | null {
+    const raw = text.split(/\s+/).filter(Boolean);
+    const before = r.said.filter((x) => x < k).length;
+    return raw[before] ?? null;
+  }
+  /** Where word k sits in the session's own recording: from the word before it was heard to a little after it. */
+  private span(k: number): [number, number] | null {
+    let a = 0, b = 0;
+    for (let x = k - 1; x >= 0 && x >= k - 4; x--) { const t = this.heardAt.get(x); if (t) { a = t; break; } }
+    for (let x = k + 1; x < this.words.length && x <= k + 4; x++) { const t = this.heardAt.get(x); if (t) { b = t; break; } }
+    if (!a && !b) return null;
+    if (!a) a = b - 1500;
+    if (!b) b = a + 1500;
+    return [Math.max(0, a - this.t0 - 300), Math.max(0, b - this.t0 + 300)];
+  }
+  /** Hands over the mistakes of every ayah that ended before word `upto` (`seen`: how far the reciter got at all). */
+  private release(upto: number, seen = upto) {
+    const lim = Math.min(upto, seen + 1);
+    for (let k = 0; k < this.words.length && k < lim; k++) {
+      const w = this.words[k];
+      if (!w.end) continue;
+      const key = `${w.s}:${w.a}`;
+      if (this.released.has(key)) continue;
+      const first = this.words.findIndex((x) => x.s === w.s && x.a === w.a);
+      if (first > this.lastAt) continue; // never reached
+      this.released.add(key);
+      const ms: Mistake[] = [];
+      const judge = (m: Mistake) => {
+        if (!SHOWN.has(m.type) || (m.type === 'extra' && this.level === 'beginner')) return;
+        if (m.conf >= SURE[this.level]) ms.push(m);
+        else if (m.conf >= SOFT) ms.push({ ...m, type: 'again', was: m.type });
+      };
+      for (let x = first; x <= k; x++) {
+        const m = this.bad.get(x) ?? (this.said.has(x) ? undefined : this.pBad.get(x));
+        if (m) judge(m);
+      }
+      for (const e of [...this.extras, ...this.pExtra]) if (e.m.s === w.s && e.m.a === w.a) judge(e.m);
+      ms.sort((x, y) => x.w - y.w);
+      this.judged.push(...ms);
+      if (ms.length) this.ready.push(ms);
+    }
+  }
+}
+
+// —— how sure the phone is ——
+
+/** Consecutive word indexes, grouped. */
+function runs(ks: number[]): number[][] {
+  const out: number[][] = [];
+  for (const k of [...ks].sort((a, b) => a - b)) {
+    const last = out[out.length - 1];
+    if (last && last[last.length - 1] === k - 1) last.push(k); else out.push([k]);
+  }
+  return out;
+}
+/** A word heard in another's place: surer the less alike they are; a short written word less (recognisers garble
+ *  particles). */
+function wrongConf(w: FollowWord, heard: string | null): number {
+  if (!heard) return 0.5;
+  const sim = likeness(w.forms, letterForms(heard)[0]);
+  return Math.max(0, Math.min(1, 1 - sim - (w.forms[0].length <= 2 ? 0.15 : 0)));
+}
+/** Words passed over (follow() only calls two or more in a row skipped): surer for a longer run and longer words;
+ *  two particles (يا, من) are often merged or dropped by the recogniser itself. */
+function skipConf(run: FollowWord[]): number {
+  const letters = run.reduce((n, w) => n + w.forms[0].length, 0);
+  if (run.length === 1) return 0.55; // one word alone: a heard word stood for the one beside it
+  if (run.length >= 3 && letters >= 8) return 0.92;
+  if (letters <= 4) return 0.5;
+  return run.length >= 3 ? 0.8 : 0.74;
+}
+
+// —— the words of the pages ——
+
+type Seg = [number, number, string];
+
+/** The words of pages `from`..`to` in reading order, with their display words (the bundled text, word-map aware). */
+export async function reciteWords(from: number, to: number): Promise<RWord[]> {
+  const [{ loadMushaf }, { loadWordMap, surahText }, { displayWords, parseSpans }] = await Promise.all([
+    import('./mushaf'), import('./quran'), import('../engine/words')]);
+  const mushaf = await loadMushaf();
+  const wordMap = await loadWordMap().catch(() => ({} as Record<string, string>));
+  const texts = new Map<number, string[][]>();
+  const words = async (s: number) => {
+    if (!texts.has(s)) texts.set(s, (await surahText(s)).map((x) => displayWords(x)));
+    return texts.get(s)!;
+  };
+  const out: RWord[] = [];
+  for (let p = Math.max(1, from); p <= Math.min(604, to); p++) {
+    for (const l of mushaf.pages[p - 1].lines) {
+      if (l[0] === 'h' || l[0] === 'b') continue;
+      for (const seg of l as Seg[]) {
+        const [s, a] = seg, ws = (await words(s))[a - 1];
+        const spans = parseSpans(wordMap[`${s}:${a}`]);
+        let pos = mushaf.segStart.get(seg) ?? 1;
+        for (const _g of seg[2].split(' ')) {
+          const i = spans ? (spans[pos - 1]?.[0] ?? -1) : pos - 1;
+          if (i >= 0 && i < ws.length) {
+            const last = out[out.length - 1];
+            if (last && last.s === s && last.a === a && last.i === i) last.ps.push(pos); // one word, two glyphs
+            else out.push({ s, a, i, ps: [pos], page: p, text: ws[i].replace(/ [٠-٩]+$/, ''), end: i === ws.length - 1 });
+          }
+          pos++;
+        }
+      }
+    }
+  }
+  return out.filter((w) => letterForms(w.text)[0].length > 0);
+}
+
+// —— what the session knows of the Quran ——
+
+let formsP: Promise<Set<string>> | null = null;
+/** Every word of the Quran as letters (each of its spellings): ~40 k strings, made once. */
+export function quranForms(): Promise<Set<string>> {
+  formsP ??= import('./quran').then(async ({ surahText }) => {
+    const out = new Set<string>();
+    for (let s = 1; s <= 114; s++) for (const t of await surahText(s)) for (const w of t.split(' ')) for (const f of letterForms(w)) if (f) out.add(f);
+    return out;
+  }).catch((e) => { formsP = null; throw e; });
+  return formsP;
+}
+let simP: Promise<Record<string, string[]>> | null = null;
+const simCache = new Map<string, Map<string, Set<string>>>();
+/** The similar ayat of every ayah (public/data/similar.json), then each one's words as letters, made when asked. */
+export async function similarKnow(): Promise<(s: number, a: number) => Map<string, Set<string>> | undefined> {
+  simP ??= fetch(`${import.meta.env.BASE_URL}data/similar.json`).then((r) => (r.ok ? r.json() : {})).catch(() => { simP = null; return {}; });
+  const sim = await simP;
+  const { surahText } = await import('./quran');
+  const texts = new Map<number, string[]>();
+  // the texts are fetched ahead for the ayat this session may meet (similarKnow is awaited before the session starts)
+  for (const refs of Object.values(sim)) for (const r of refs) { const s = Number(r.split(':')[0]); if (!texts.has(s)) texts.set(s, await surahText(s)); }
+  return (s, a) => {
+    const key = `${s}:${a}`;
+    if (simCache.has(key)) return simCache.get(key);
+    const refs = sim[key];
+    if (!refs?.length) return undefined;
+    const mine = new Set((texts.get(s)?.[a - 1] ?? '').split(' ').flatMap((w) => letterForms(w)));
+    const m = new Map<string, Set<string>>();
+    for (const r of refs) {
+      const [rs, ra] = r.split(':').map(Number);
+      // only the words that ayah has and this one lacks tell a mix-up
+      m.set(r, new Set((texts.get(rs)?.[ra - 1] ?? '').split(' ').flatMap((w) => letterForms(w)).filter((f) => f && !mine.has(f))));
+    }
+    simCache.set(key, m);
+    return m;
+  };
+}
+
+// —— history of each word (this device, synced with the rest of localStorage) ——
+
+const HIST = 'reciteHist';
+type Hist = Record<string, [number, MistakeType][]>;
+const day = () => Math.floor(Date.now() / 86_400_000);
+function loadHist(): Hist { try { const v = JSON.parse(localStorage.getItem(HIST) ?? '{}'); return v && typeof v === 'object' ? v as Hist : {}; } catch { return {}; } }
+/** Notes the mistakes shown; returns how often each word went wrong in the 7 days before (same order). */
+export function noteMistakes(ms: Mistake[]): number[] {
+  const h = loadHist(), d = day();
+  const counts = ms.map((m) => (h[`${m.s}:${m.a}:${m.w}`] ?? []).filter(([t]) => d - t < 7).length);
+  for (const m of ms) {
+    const k = `${m.s}:${m.a}:${m.w}`;
+    h[k] = [...(h[k] ?? []), [d, m.type] as [number, MistakeType]].slice(-20);
+  }
+  for (const k of Object.keys(h)) { h[k] = h[k].filter(([t]) => d - t < 90); if (!h[k].length) delete h[k]; }
+  try { localStorage.setItem(HIST, JSON.stringify(h)); } catch { /* storage blocked */ }
+  return counts;
+}
+
+/** The ayah this mistake may have been mixed with: a similar ayah (similar.json) that holds the word said where this
+ *  ayah has another, or lacks the word passed over while keeping the words around it. */
+export function mixedWith(m: Mistake, mine: string[], others: Record<string, string[]>): string | null {
+  const forms = (w: string) => letterForms(w);
+  const near = (a: string, b: string) => likeness(forms(a), letterForms(b)[0]) >= 0.8;
+  for (const [ref, ws] of Object.entries(others)) {
+    if (m.heard && (m.type === 'wrong' || m.type === 'extra')) {
+      if (ws.some((w) => near(w, m.heard!)) && !mine.some((w) => near(w, m.heard!))) return ref;
+    } else if (m.type === 'skip') {
+      const i = m.w - 1, prev = mine[i - 1], next = mine[i + 1];
+      if (!ws.some((w) => near(w, mine[i])) && (!prev || ws.some((w) => near(w, prev))) && (!next || ws.some((w) => near(w, next)))) return ref;
+    }
+  }
+  return null;
+}
+
+// —— the phone's keys ——
+
+/** Every glyph key of a word (a display word drawn as two glyphs has two). */
+export const keysOf = (w: RWord) => w.ps.map((p) => wkey(w.s, w.a, p));
+/** The ayah-end marker's glyph (the position after the ayah's last word). */
+export const markKey = (w: RWord) => wkey(w.s, w.a, Math.max(...w.ps) + 1);
+
+/** Tajweed tints for the rows being read (owner 2026-12-14: gold for ghunnah / ikhfa', green for the long madds, never
+ *  red): the words of these RWords whose letters carry such a rule (public/data/tajweed.json, word index = display word). */
+export async function tajweedKeys(words: RWord[]): Promise<{ gold: number[]; green: number[] }> {
+  const { surahTajweed } = await import('./quran');
+  const GOLD = new Set(['u', 'k', 'f', 'g', 'a', 'i']), GREEN = new Set(['p', 'o', 'x']);
+  const bySurah = new Map<number, (string | undefined)[]>();
+  const gold: number[] = [], green: number[] = [];
+  for (const w of words) {
+    if (!bySurah.has(w.s)) bySurah.set(w.s, await surahTajweed(w.s).catch(() => []));
+    const e = bySurah.get(w.s)![w.a - 1];
+    if (!e) continue;
+    let g = false, m = false;
+    for (const x of e.split(',')) {
+      const r = /^(\d+):\d+-\d+([a-z])$/.exec(x);
+      if (!r || Number(r[1]) !== w.i) continue;
+      if (GOLD.has(r[2])) g = true; else if (GREEN.has(r[2])) m = true;
+    }
+    if (g) gold.push(...keysOf(w)); else if (m) green.push(...keysOf(w));
+  }
+  return { gold, green };
+}

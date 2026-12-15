@@ -14,6 +14,7 @@ import '../i18n/late'; // the English strings outside the first page
 import { isNative } from '../native';
 import { h, haptic } from './dom';
 import { goalLabel } from './goalName';
+import { scheduleInexact } from '../inexactNotes';
 
 export interface NudgeSettings {
   /** A goal done. */ goal: boolean;
@@ -105,7 +106,7 @@ async function notifyNow(title: string, body: string) {
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
     if ((await LocalNotifications.checkPermissions()).display !== 'granted') return;
-    await LocalNotifications.schedule({ notifications: [{
+    await scheduleInexact(LocalNotifications, { notifications: [{
       id: NOW_ID, title, body, smallIcon: 'ic_stat_crescent',
       schedule: { at: new Date(Date.now() + 400), allowWhileIdle: true },
       extra: { hash: '#/me/goals', focus: 'claim' },
@@ -176,7 +177,7 @@ export async function scheduleRisk() {
         extra: { hash: '#/me/streak' },
       });
     }
-    if (list.length) await LocalNotifications.schedule({ notifications: list });
+    if (list.length) await scheduleInexact(LocalNotifications, { notifications: list });
   } catch { /* an older build */ }
 }
 

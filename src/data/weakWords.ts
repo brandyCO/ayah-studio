@@ -8,11 +8,11 @@ function load(): Store {
 }
 function save(v: Store) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* storage blocked */ } }
 
-/** A word was missed: it comes back with a hint until it is got right twice. */
-export function markWeak(s: number, a: number, i: number) {
+/** A word was missed: it comes back with a hint until it is got right twice (`need`: up to three times, Recite mode). */
+export function markWeak(s: number, a: number, i: number, need = 2) {
   const v = load();
   const k = `${s}:${a}:${i}`;
-  v[k] = { n: Math.min(3, (v[k]?.n ?? 0) + 2), at: Date.now() };
+  v[k] = { n: Math.min(3, Math.max(need, (v[k]?.n ?? 0) + 2)), at: Date.now() };
   const keys = Object.keys(v);
   if (keys.length > 600) for (const old of keys.sort((x, y) => v[x].at - v[y].at).slice(0, keys.length - 600)) delete v[old];
   save(v);

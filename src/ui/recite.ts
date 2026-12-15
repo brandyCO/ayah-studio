@@ -1,0 +1,449 @@
+// Recite mode in the reader (owner 2026-12-14, spec "Monaya Recite mode", phase 1: the phone's own recogniser). One
+// surface: the reader recites aloud from anywhere on the page; the voice finds the place (src/data/recite.ts), the
+// page's words fly into big rows on the phone (MushafRecite.java), a lens follows word by word, said words turn blue.
+// Mistakes are judged trust first by the strictness picked (Beginner / Standard / Hafiz): a sure one gets a small
+// pulsing dot while the ayah goes on, then, once the ayah has ended, turns red and its card slides up ("Hear it right"
+// first); one the phone is not sure of is a soft "Say that again?", never red. More than three in an ayah: "Let's go
+// slower" instead of a pile of cards. The app's own sound is never scored (the echo guard). The Quran text is only
+// read and drawn, never changed (rule 1); no shaking or bouncing of the Arabic (rule 7).
+//
+// The end: a Duolingo-style finish (ayat, accuracy, Light; "Fix my N words" sends them to Practice until said right
+// three times). Fair rewards: Light 2 an ayah, at most 40 a day; an ayah recited again the same day earns nothing more;
+// 5 new ayat count as a lesson (at most 3 a day), 3 light today's flame.
+import { ReciteSession, reciteWords, quranForms, similarKnow, tajweedKeys, keysOf, markKey, noteMistakes, SURE, SHOWN, SLOWER,
+  type Level, type Mistake, type RWord } from '../data/recite';
+import { sendRecite, onReciteTap, argb, solidPaper, nativePagesOn, type ReciteState } from '../native/mushafNative';
+import { reciteBar, reciteCard, type ReciteBarModel, type ReciteCardModel } from '../native/reciteBars';
+import { rct } from '../i18n/recite';
+import { uiRef } from '../i18n';
+import { toast } from './dom';
+import { hasPlugin } from '../native';
+import { mark } from '../usage';
+
+export interface ReciteHost {
+  /** the pages' window (.mushaf-view) */
+  view: HTMLElement;
+  page(): number;
+  go(p: number): void;
+  /** the reader's bars away, the selection cleared, the player paused */
+  quiet(): void;
+  /** recite mode ended, its history entry gone: the reader is the reader again. `stay`: the address may follow the page
+   *  recited to (false when another address ended it). */
+  done(stay: boolean): void;
+}
+
+/** Recite mode needs the phone's own reader and its recogniser (phase 1: the app on the phone). */
+export const reciteAvailable = () => nativePagesOn() && hasPlugin('Speech') && hasPlugin('NativeUi');
+
+const LEVELS: Level[] = ['beginner', 'standard', 'hafiz'];
+const store = {
+  get level(): Level { try { const v = localStorage.getItem('reciteLevel') as Level; return LEVELS.includes(v) ? v : 'standard'; } catch { return 'standard'; } },
+  set level(v: Level) { try { localStorage.setItem('reciteLevel', v); } catch { /* blocked */ } },
+  get hide() { try { return localStorage.getItem('reciteHide') === '1'; } catch { return false; } },
+  set hide(v: boolean) { try { localStorage.setItem('reciteHide', v ? '1' : '0'); } catch { /* blocked */ } },
+};
+
+interface Card { kind: 'mistake' | 'again' | 'slower'; ms: Mistake[]; hist: number; more: boolean; verdict?: 'good' | 'not' }
+
+let running: { stop(finish: boolean): void } | null = null;
+/** Ends Recite mode if it is on (another screen opened). */
+export const stopRecite = () => running?.stop(false);
+
+export async function startRecite(host: ReciteHost): Promise<void> {
+  if (running) return;
+  const fl = await import('./follow');
+  if (!(await fl.followSupported())) { toast(rct('rc.noVoice')); return; }
+  if (!(await fl.askMic())) { toast(rct('rc.noMic')); return; }
+  const [{ loadMeta }] = await Promise.all([import('../data/quran')]);
+  const meta = await loadMeta();
+  const start = host.page();
+  const words: RWord[] = await reciteWords(start, Math.min(604, start + 1));
+  if (!words.length) return;
+  mark('ev:recite');
+
+  let forms: Set<string> | null = null, sim: Awaited<ReturnType<typeof similarKnow>> | null = null;
+  void quranForms().then((f) => { forms = f; }).catch(() => {});
+  void similarKnow().then((f) => { sim = f; }).catch(() => {});
+  const session = new ReciteSession(words, 0, store.level, {
+    inQuran: (l) => !forms || forms.has(l),
+    similar: (s, a) => sim?.(s, a),
+  });
+  let lastPage = Math.min(604, start + 1), loading = false, alive = true, listening = false, big = false, hide = store.hide, hiddenAll = hide;
+  const gold = new Set<number>(), green = new Set<number>();
+  const tint = (ws: RWord[]) => void tajweedKeys(ws).then((t) => { t.gold.forEach((k) => gold.add(k)); t.green.forEach((k) => green.add(k)); push(); }).catch(() => {});
+  tint(words);
+
+  // —— mistakes ——
+  const red = new Map<number, Mistake>(); // glyph key → a shown mistake on that word
+  const unseen = new Set<number>(); // keys whose card has not been seen yet (they keep their dot)
+  const cards: Card[] = [];
+  let shownCard: Card | null = null, shownStep = 0;
+  const idxOf = (m: Mistake) => session.words.findIndex((w) => w.s === m.s && w.a === m.a && w.i === m.w - 1);
+  const keysFor = (m: Mistake) => {
+    let k = idxOf(m);
+    if (k < 0 && m.type === 'extra') k = session.words.findIndex((w) => w.s === m.s && w.a === m.a && w.end); // after the ayah's last word
+    return k < 0 ? [] : keysOf(session.words[k]);
+  };
+  function release() {
+    for (const ms of session.take()) {
+      const shown = ms.filter((m) => SHOWN.has(m.type)), soft = ms.filter((m) => m.type === 'again');
+      const hist = noteMistakes(shown);
+      for (const m of shown) for (const k of keysFor(m)) { if (m.type !== 'extra') red.set(k, m); unseen.add(k); }
+      if (shown.length > SLOWER) cards.push({ kind: 'slower', ms: shown, hist: 0, more: false });
+      else shown.forEach((m, i) => cards.push({ kind: 'mistake', ms: [m], hist: hist[i], more: false }));
+      if (!shown.length && soft.length) cards.push({ kind: 'again', ms: soft, hist: 0, more: false });
+      if (shown.length) mark('ev:recite-flag');
+    }
+    if (!shownCard && cards.length) nextCard();
+  }
+
+  // —— the phone ——
+  const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+  let raf = 0;
+  function push() {
+    if (raf || !alive) return;
+    raf = requestAnimationFrame(() => { raf = 0; if (alive) void sendRecite(state()).catch(() => {}); });
+  }
+  const nb = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nb-bottom')) || 0;
+  let barUp = 0;
+  function state(): ReciteState {
+    const v = host.view.getBoundingClientRect(), up = nb();
+    if (!shownCard && up) barUp = up;
+    const glowY = up ? innerHeight - up : -1, bottom = Math.min(v.bottom, up ? innerHeight - up - 26 : v.bottom);
+    const said: number[] = [], dots: number[] = [];
+    const now = session.saidNow();
+    for (const k of now) { const w = session.words[k]; said.push(...keysOf(w)); if (w.end) said.push(markKey(w)); }
+    for (const [k, m] of session.badNow()) if (!now.has(k) && m.conf >= SURE[session.level]) dots.push(...keysOf(session.words[k]));
+    dots.push(...unseen);
+    const p = host.page(), c = session.cursor > 0 ? session.words[Math.min(session.cursor, session.words.length) - 1] : null;
+    const ink = argb(getComputedStyle(host.view).color || (dark() ? '#ede9ff' : '#1a1a1a'));
+    return {
+      on: true, big, hide, listen: listening,
+      x: v.left, y: v.top, w: v.width, h: Math.max(80, bottom - v.top), glowY,
+      from: Math.max(start, p - 1), to: Math.min(lastPage, p + 1), lens: c ? keysOf(c)[0] : 0,
+      said, bad: [...red.keys()], dots, gold: [...gold], green: [...green],
+      colors: { ink, back: argb(solidPaper(host.view)), said: dark() ? '#ff7fb2ff' : '#ff2f6fdb', bad: '#ffff4b4b', gold: dark() ? '#ffffc800' : '#ffc99700', green: dark() ? '#ff7ee05a' : '#ff3f9a00',
+        lens: '#339a6bff', glowA: '#ff5b3fbf', glowB: '#ff9a6bff', glowC: '#ffffc800' },
+    };
+  }
+
+  // —— hearing ——
+  let follower: { stop(): void } | null = null;
+  let ownUntil = 0, ownOn = false; // the app's own sound and half a second after it: not the reciter
+  const echo = () => ownOn || performance.now() < ownUntil;
+  function heard(text: string, final: boolean) {
+    if (!alive) return;
+    if (echo()) { if (final) session.drop(); return; }
+    const changed = session.hear(text, final, performance.now());
+    if (session.found && !big) big = true;
+    if (session.cursor > 0) {
+      const w = session.words[Math.min(session.cursor, session.words.length) - 1];
+      if (w.page !== host.page() && Math.abs(w.page - host.page()) <= 2) host.go(w.page);
+    }
+    if (!loading && lastPage < 604 && session.words.length - session.cursor < 60) {
+      loading = true;
+      void reciteWords(lastPage + 1, lastPage + 1).then((more) => { if (!alive) return; session.extend(more); lastPage++; tint(more); }).finally(() => { loading = false; });
+    }
+    release();
+    if (changed) { paintBar(); push(); }
+  }
+  async function listen() {
+    if (follower || !alive) return;
+    listening = true; paintBar(); push();
+    follower = await fl.startFollow({
+      heard,
+      hints: () => [],
+      ended: (why) => {
+        follower = null; listening = false;
+        if (why === 'denied') { toast(rct('rc.noMic')); stop(false); return; }
+        if (why === 'failed' && !testing) { toast(rct('rc.noVoice')); stop(false); return; }
+        paintBar(); push();
+      },
+    });
+    if (!follower) { listening = false; paintBar(); push(); }
+  }
+  // QA on an emulator (no voice to hear): localStorage reciteTest = 1 gives window.__reciteSay(n, skip?, wrong?, skipN?) —
+  // the next n words from where the voice is (or from the page's first word), skipN words from the skip-th left out, the
+  // wrong-th said as another word — and __reciteHear(text) for any words; the recogniser failing does not stop the mode
+  // then. One word left out between two heard is "unclear" by design (phones drop single words: trust first), so a
+  // skip needs skipN ≥ 2 to come back as a mistake.
+  const testing = (() => { try { return localStorage.getItem('reciteTest') === '1'; } catch { return false; } })();
+  if (testing) {
+    const g = window as unknown as Record<string, unknown>;
+    g.__reciteHear = (text: string, final = true) => heard(text, final);
+    g.__reciteSay = (n: number, skip = -1, wrong = -1, skipN = 1) => {
+      const at = Math.max(0, session.cursor);
+      const ws = session.words.slice(at, at + n).map((w, k) => k === wrong ? 'قال' : w.text).filter((_, k) => k < skip || k >= skip + skipN);
+      heard(ws.join(' '), true);
+      return ws.length;
+    };
+  }
+  const pauseListening = () => { follower?.stop(); follower = null; listening = false; paintBar(); push(); };
+
+  // —— the bar ——
+  const bar = reciteBar(() => stop(false));
+  const card = reciteCard(() => barUp, () => {});
+  const refNow = () => {
+    const c = session.cursor > 0 ? session.words[Math.min(session.cursor, session.words.length) - 1] : null;
+    return c ? uiRef(meta[c.s - 1], c.a) : uiRef(meta[words[0].s - 1], words[0].a);
+  };
+  function paintBar() {
+    if (!bar) return;
+    const n = session.stats().mistakes;
+    const m: ReciteBarModel = {
+      title: session.found ? refNow() : rct('rc.btn'),
+      sub: listening ? (session.found ? `${rct('rc.level')}: ${rct(`rc.${session.level}`)}` : rct('rc.listening')) : rct('rc.paused'),
+      listening, hide, mistakes: n, mistakesLabel: n ? rct('rc.mistakes', { n }) : '',
+      stop: { label: rct('rc.stop'), icon: 'close', on: () => stop(true) },
+      mic: { label: rct('rc.mic'), icon: listening ? 'mic' : 'micOff', on: () => (listening ? pauseListening() : void listen()) },
+      hideAct: { label: hide ? rct('rc.show') : rct('rc.hide'), icon: 'show', on: () => { hide = !hide; store.hide = hide; if (!hide) hiddenAll = false; paintBar(); push(); } },
+      level: { label: rct('rc.level'), on: () => {
+        const l = LEVELS[(LEVELS.indexOf(session.level) + 1) % LEVELS.length];
+        session.level = l; store.level = l;
+        toast(`${rct('rc.level')}: ${rct(`rc.${l}`)}. ${rct('rc.levelSub')}`, { brief: true });
+        paintBar();
+      } },
+    };
+    bar.set(m);
+  }
+
+  // —— the card ——
+  function nextCard() {
+    shownCard = cards.shift() ?? null;
+    shownStep++;
+    paintCard();
+  }
+  function seen(c: Card) { for (const m of c.ms) for (const k of keysFor(m)) unseen.delete(k); }
+  function paintCard() {
+    if (!card) return;
+    const c = shownCard;
+    if (!c) { card.set(null); push(); setTimeout(push, 260); return; }
+    const m = c.ms[0], ref = uiRef(meta[m.s - 1], m.a);
+    const close = { label: rct('rc.close'), icon: 'close', on: () => { seen(c); cards.length = 0; shownCard = null; paintCard(); } };
+    const nextA = cards.length ? { label: rct('rc.next'), on: () => { seen(c); nextCard(); } } : undefined;
+    const ayahWords = () => session.words.filter((w) => w.s === m.s && w.a === m.a);
+    let model: ReciteCardModel;
+    if (c.kind === 'slower') {
+      model = { kind: 'slower', tag: rct('rc.mistakes', { n: c.ms.length }), ref, title: rct('rc.slower'), sub: rct('rc.slowerSub'), more: [], showMore: false,
+        hear: { label: rct('rc.listenFirst'), text: rct('rc.listenFirst'), on: () => void hearRight(m.s, m.a, null, null) },
+        second: { label: rct('rc.tryAgain'), on: () => redo(c) }, close, next: nextA };
+    } else if (c.kind === 'again') {
+      model = { kind: 'again', tag: rct('rc.again'), ref, sub: rct('rc.againSub'), more: [], showMore: false,
+        hear: { label: rct('rc.hearRight'), text: rct('rc.hearRight'), on: () => void hearRight(m.s, m.a, null, null) },
+        second: { label: rct('rc.tryAgain'), on: () => redo(c) }, close, next: nextA };
+    } else {
+      const k = idxOf(m), aw = ayahWords();
+      const shown = m.type === 'skip' ? aw.filter((w) => c.ms.some((x) => x.w - 1 === w.i)).map((w) => w.text).join(' ') || m.expect : m.type === 'extra' ? '' : m.expect;
+      const more: string[] = [];
+      if (m.heard) more.push(rct('rc.youSaid', { w: m.heard }));
+      if (m.mix) { const [rs, ra] = m.mix.split(':').map(Number); if (meta[rs - 1]) more.push(rct('rc.mix', { ref: uiRef(meta[rs - 1], ra) })); }
+      if (c.hist) more.push(rct('rc.hist', { n: c.hist }));
+      const i = k >= 0 ? session.words[k].i : 0;
+      const verdict = (v: 'good' | 'not') => () => {
+        if (c.verdict) return;
+        c.verdict = v;
+        feedback({ ...m, verdict: v } as Mistake & { verdict: 'good' | 'not' });
+        mark(v === 'good' ? 'ev:recite-good' : 'ev:recite-not');
+        if (v === 'not') { session.forgive(m); for (const x of keysFor(m)) { red.delete(x); unseen.delete(x); } paintBar(); push(); }
+        toast(`✓ ${rct('rc.thanks')}`, { brief: true });
+        paintCard();
+      };
+      model = {
+        kind: 'mistake', tag: rct(m.type === 'skip' ? 'rc.tSkip' : m.type === 'extra' ? 'rc.tExtra' : 'rc.tWrong'), ref,
+        words: shown || undefined, title: m.type === 'extra' && m.heard ? rct('rc.youSaid', { w: m.heard }) : undefined,
+        more: m.type === 'extra' ? more.slice(1) : more, showMore: c.more,
+        moreAct: { label: rct('rc.more'), text: rct('rc.more'), on: () => { c.more = !c.more; paintCard(); } },
+        hear: { label: rct('rc.hearRight'), text: rct('rc.hearRight'), on: () => void hearRight(m.s, m.a, Math.max(0, i - 2), i + 2) },
+        good: { label: rct('rc.good'), on: verdict('good') }, not: { label: rct('rc.not'), on: verdict('not') }, verdict: c.verdict,
+        close, next: nextA, step: cards.length || shownStep > 1 ? `${shownStep}/${shownStep + cards.length}` : undefined,
+      };
+    }
+    card.set(model);
+    push(); setTimeout(push, 260);
+  }
+  function redo(c: Card) {
+    const m = c.ms[0];
+    session.redo(m.s, m.a);
+    for (const x of c.ms) for (const k of keysFor(x)) { red.delete(k); unseen.delete(k); }
+    for (const w of session.words) if (w.s === m.s && w.a === m.a) for (const k of keysOf(w)) { red.delete(k); unseen.delete(k); }
+    seen(c); shownCard = null;
+    if (cards.length) nextCard(); else paintCard();
+    paintBar(); push();
+    if (!listening) void listen();
+  }
+
+  // —— the right reading, from the reciter's word timings (rule 8: none guessed) ——
+  const audio = new Audio();
+  audio.preload = 'auto';
+  let playRun = 0;
+  async function hearRight(s: number, a: number, w0: number | null, w1: number | null) {
+    const my = ++playRun;
+    try {
+      const [{ timedReciterById, everyayahUrl, DEFAULT_RECITER, TIMED_RECITERS }, { reelReciter }, { qdcSurah }, q, { displayWords, parseSpans, wordTimings }] = await Promise.all([
+        import('../data/reciters'), import('./prefs'), import('../data/qdc'), import('../data/quran'), import('../engine/words')]);
+      const pick = (() => { try { const v = Number(localStorage.getItem('learnReciter')); if (TIMED_RECITERS.some((r) => r.id === v)) return v; } catch { /* */ } return reelReciter(DEFAULT_RECITER); })();
+      const rec = timedReciterById(pick);
+      let src = everyayahUrl(rec, s, a), from = 0, to = Infinity;
+      try {
+        const qs = await qdcSurah(rec.id, s), v = qs.timings.get(`${s}:${a}`);
+        if (v && v.timestamp_to > v.timestamp_from) {
+          src = qs.audioUrl; from = v.timestamp_from / 1000; to = v.timestamp_to / 1000;
+          if (w0 !== null && w1 !== null) {
+            const [text, map] = await Promise.all([q.surahText(s), q.loadWordMap().catch(() => ({} as Record<string, string>))]);
+            const ws = displayWords(text[a - 1]), wt = wordTimings(ws.length, v, parseSpans(map[`${s}:${a}`]));
+            if (wt) { from = wt.start[Math.max(0, w0)] ?? from; to = wt.end[Math.min(ws.length - 1, w1)] ?? to; }
+          }
+        }
+      } catch { /* the ayah's own file */ }
+      if (my !== playRun) return;
+      ownOn = true;
+      if (audio.src !== src) { audio.src = src; await new Promise<void>((ok, bad) => { audio.onloadedmetadata = () => ok(); audio.onerror = () => bad(new Error('audio')); }); }
+      audio.currentTime = from;
+      await audio.play();
+      await new Promise<void>((ok) => {
+        const tick = () => { if (my !== playRun || audio.paused || audio.ended || audio.currentTime >= to) { ok(); return; } requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+      });
+      if (my === playRun) audio.pause();
+    } catch { toast(navigator.onLine ? rct('rc.noVoice') : '…'); } finally {
+      if (my === playRun) { ownOn = false; ownUntil = performance.now() + 500; }
+    }
+  }
+
+  // —— taps on the words ——
+  const offTap = onReciteTap(({ key }) => {
+    const m = red.get(key) ?? [...cards, ...(shownCard ? [shownCard] : [])].find((c) => c.ms.some((x) => keysFor(x).includes(key)))?.ms[0];
+    if (!m) return;
+    const c = [...cards].find((x) => x.ms.includes(m));
+    if (c) { cards.splice(cards.indexOf(c), 1); if (shownCard) cards.unshift(shownCard); shownCard = c; paintCard(); return; }
+    if (shownCard?.ms.includes(m)) return;
+    shownCard = { kind: 'mistake', ms: [m], hist: 0, more: false }; shownStep = 1; paintCard();
+  });
+
+  // —— leaving ——
+  const n = Date.now();
+  history.pushState({ ...(history.state ?? {}), recite: n }, '');
+  const onPop = () => { if (history.state?.recite !== n) stop(true, true); };
+  const onHash = () => stop(false, true, true);
+  addEventListener('popstate', onPop);
+  addEventListener('hashchange', onHash);
+  const onRoom = () => push();
+  addEventListener('bar-room', onRoom);
+  addEventListener('resize', onRoom);
+  addEventListener('theme-changed', onRoom); // light / dark in place: the rows' paper and ink again
+
+  function stop(finish: boolean, popped = false, left = false) {
+    if (!alive) return;
+    alive = false; running = null;
+    cancelAnimationFrame(raf);
+    follower?.stop(); follower = null;
+    playRun++; audio.pause();
+    offTap();
+    removeEventListener('popstate', onPop); removeEventListener('hashchange', onHash);
+    removeEventListener('bar-room', onRoom); removeEventListener('resize', onRoom); removeEventListener('theme-changed', onRoom);
+    bar?.stop(); card?.stop();
+    void sendRecite({ on: false }).catch(() => {});
+    document.body.classList.remove('reciting');
+    session.finish();
+    const show = finish && session.doneAyat().length > 0;
+    const back = !popped && history.state?.recite === n
+      ? new Promise<void>((ok) => { const f = () => ok(); addEventListener('popstate', f, { once: true }); setTimeout(f, 900); history.back(); })
+      : Promise.resolve();
+    // The reader's address waits while reciting (one history entry, so leaving lands on the same address: no new route
+    // back to the page Recite started on, QA run 293), then follows the page recited to.
+    void back.then(() => { host.done(!left); if (show) void finishPage(session, meta, hiddenAll); });
+  }
+  running = { stop };
+
+  document.body.classList.add('reciting');
+  host.quiet();
+  paintBar();
+  push();
+  void listen();
+}
+
+/** "Was this right?" presses, kept on the device for the harakat thread's learning path (no audio: phase 1 is the
+ *  phone's recogniser). localStorage `reciteFeedback`, the newest 300. */
+function feedback(x: Mistake & { verdict: 'good' | 'not' }) {
+  try {
+    const all = JSON.parse(localStorage.getItem('reciteFeedback') ?? '[]') as unknown[];
+    all.push({ ...x, t: Date.now() });
+    localStorage.setItem('reciteFeedback', JSON.stringify(all.slice(-300)));
+  } catch { /* storage blocked */ }
+}
+
+// —— the finish ——
+
+const DAY_LIGHT = 40, AYAH_LIGHT = 2, DAY_LESSONS = 3;
+async function finishPage(session: ReciteSession, meta: import('../data/quran').SurahMeta[], hidden: boolean) {
+  const [{ dayKey }, j, ww, { overlay }, base, { bigBtn }, { cheerArt }] = await Promise.all([
+    import('../data/readLog'), import('../data/journey'), import('../data/weakWords'), import('../native/screens/overlay'),
+    import('../native/screens/base'), import('../native/screens/dialogs'), import('../native/screens/cheer')]);
+  const { colN, row } = await import('../native/nativeUi');
+  const st = session.stats(), done = session.doneAyat();
+  // fair rewards: today's ayat once, Light capped
+  const d = dayKey();
+  let day: { d: string; ayat: string[]; light: number; lessons: number } = { d, ayat: [], light: 0, lessons: 0 };
+  try { const v = JSON.parse(localStorage.getItem('reciteDay') ?? 'null'); if (v?.d === d) day = v; } catch { /* */ }
+  const fresh = done.filter((k) => !day.ayat.includes(k));
+  const light = Math.max(0, Math.min(DAY_LIGHT - day.light, fresh.length * AYAH_LIGHT));
+  if (light) j.claimGoal(`rc:${d}:${Date.now() % 1e7}`, light);
+  if (fresh.length >= 5 && day.lessons < DAY_LESSONS) { j.addLesson(); day.lessons++; }
+  if (done.length >= 3) j.lightFlame();
+  day = { ...day, ayat: [...day.ayat, ...fresh].slice(-2000), light: day.light + light };
+  try { localStorage.setItem('reciteDay', JSON.stringify(day)); } catch { /* */ }
+  // weak words: the shown mistakes (said right three times in Practice to leave); weak words said right now, a step out
+  const weak = session.judged.filter((m) => SHOWN.has(m.type) && m.type !== 'extra');
+  for (const k of session.saidNow()) { const w = session.words[k]; ww.markStrong(w.s, w.a, w.i); }
+  // Hifz: "Hide the text" the whole time and a whole surah recited counts as a recitation from memory
+  if (hidden) {
+    const { reciteWhole } = await import('../data/garden');
+    const bySurah = new Map<number, Set<number>>();
+    for (const k of done) { const [s, a] = k.split(':').map(Number); (bySurah.get(s) ?? bySurah.set(s, new Set()).get(s)!).add(a); }
+    for (const [s, as] of bySurah) {
+      const n = meta[s - 1]?.ayahs ?? 0;
+      if (n && as.size === n) { const slips = weak.filter((m) => m.s === s).length; reciteWhole(s, n, slips <= Math.max(2, Math.round(n * 0.05)), true); }
+    }
+  }
+  const first = done[0]?.split(':').map(Number), last = done.filter((k) => Number(k.split(':')[0]) === first?.[0]).pop()?.split(':').map(Number);
+  const ref = first && last ? uiRef(meta[first[0] - 1], first[1], last[1]) : '';
+  const cheerK = await cheerArt(150, 170).catch(() => '');
+  const starK = await base.lightStarK(84).catch(() => '');
+  const tile = (L: import('../native/screens/base').Look, label: string, value: string, c: string) =>
+    colN({ grow: 1, al: 'c', gap: 4, p: [12, 6, 12, 6], r: 16, bg: L.card, bd: [2, c], edge: [4, c] },
+      base.tx(label.toUpperCase(), 12, c, { wt: 900, ta: 'c', ln: 1 }), base.tx(value, 22, L.text, { wt: 900, ta: 'c', ln: 1 }));
+  const pg = overlay('recite-done', async (tp, L, close) => {
+    const body = colN({ p: [36, 20, 40, 20], gap: 16, al: 'c' },
+      row({ jc: 'c', al: 'e', gap: 6 }, base.img(starK, 84), base.img(cheerK, 150, 170)),
+      base.tx(rct('rc.done'), 30, '#ffffc800', { wt: 900, ta: 'c' }),
+      ref ? base.tx(rct('rc.doneSub', { ref }), 15, L.muted, { ta: 'c' }) : null,
+      row({ gap: 10, al: 'x' },
+        tile(L, rct('rc.ayat'), String(st.ayat), '#ff9a6bff'),
+        tile(L, rct('rc.accuracy'), `${st.accuracy}%`, '#ff58cc02'),
+        tile(L, rct('rc.light'), `+${light}`, '#ffffc800')),
+    );
+    const dock = colN({ p: [10, 20, 18, 20], gap: 10, bg: L.bg },
+      weak.length ? bigBtn(L, rct('rc.fix', { n: weak.length }).toUpperCase(), tp.on(() => {
+        for (const m of weak) ww.markWeak(m.s, m.a, m.w - 1, 3);
+        mark('ev:recite-fixed');
+        const counts = new Map<number, number>();
+        for (const m of weak) counts.set(m.s, (counts.get(m.s) ?? 0) + 1);
+        const s = [...counts].sort((a, b) => b[1] - a[1])[0][0];
+        close(() => { location.hash = `#/learn/${s}/practice`; });
+      }), { bg: '#ff58cc02', c: '#ffffffff' }) : null,
+      row({ gap: 10 },
+        colN({ grow: 1 }, bigBtn(L, rct('rc.share'), tp.on(() => void share(ref, st.accuracy)), { on: false })),
+        colN({ grow: 2 }, bigBtn(L, rct('rc.continue').toUpperCase(), tp.on(() => close())))));
+    return { body, dock };
+  });
+  void pg;
+}
+
+async function share(ref: string, acc: number) {
+  const { shareableLink } = await import('../native');
+  const text = `${rct('rc.shareText', { ref, acc })}\n${shareableLink('#/')}`;
+  try {
+    if (hasPlugin('Share')) { const { Share } = await import('@capacitor/share'); await Share.share({ text }); }
+    else if (navigator.share) await navigator.share({ text });
+  } catch { /* closed */ }
+}

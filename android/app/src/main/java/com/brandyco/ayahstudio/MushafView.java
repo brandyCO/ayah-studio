@@ -41,9 +41,9 @@ import java.util.Map;
 public class MushafView extends View {
     static final int PASS = 0, TAKE = 1, CLAIM = 2;
 
-    static final class Pic { Bitmap bm; float[] words = new float[0], bas = new float[0]; float w, h; String sig; }
+    static final class Pic { Bitmap bm; float[] words = new float[0], bas = new float[0]; float w, h; String sig; MushafPage.Layout L; MushafPage.Face face; }
 
-    interface Out { void turn(int page, int turn); void moving(boolean on); }
+    interface Out { void turn(int page, int turn); void moving(boolean on); void reciteTap(int key); }
 
     // From the page (MushafPlugin.arm): CSS px of the web view, converted with dpr.
     boolean on;
@@ -56,6 +56,8 @@ public class MushafView extends View {
     boolean rest; float[] holes = new float[0]; // x, y, w, h in this view's pixels
     final Map<Integer, Pic> pics = new HashMap<>();
     Out out;
+    /** Recite mode (MushafRecite): while on, this view is up and draws the recitation instead of the page at rest. */
+    final MushafRecite recite = new MushafRecite(this);
 
     // Gesture and animation state.
     private static final int IDLE = 0, WATCH = 1, DRAG = 2, SETTLE = 3, HOLD = 4;
@@ -69,7 +71,7 @@ public class MushafView extends View {
     // The smoothness meter (Mushaf.stat): frames drawn while sheets moved, slow ones (> 20 ms apart), the worst gap.
     private long last; int frames, slow; float worst, ms;
 
-    private final Paint bmp = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint bmp = new Paint(Paint.FILTER_BITMAP_FLAG), paperP = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint tint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
@@ -84,6 +86,13 @@ public class MushafView extends View {
     private static long now() { return AnimationUtils.currentAnimationTimeMillis(); }
     private boolean valid(int p) { return p >= 1 && p <= count; }
     boolean idle() { return mode == IDLE; }
+    int reciteCur() { return cur; }
+    /** Recite mode starts: a sheet still moving lands where it is, then this view stays up for the recitation. */
+    void reciteStarts() { if (mode != IDLE && mode != WATCH) { if (mode == SETTLE) land(); hide(); } mode = IDLE; pointer = -1; atRest(); }
+    /** Recite mode ends: the page at rest again, or out of the way. */
+    void reciteEnds() { recite.off(); atRest(); }
+    /** The current or another page's sheet with its ink at `alpha` (the paper stays): Recite mode's words leaving it. */
+    void sheetAlpha(Canvas c, int q, int alpha) { bmp.setAlpha(alpha); try { sheet(c, q, vx, vy); } finally { bmp.setAlpha(255); } }
 
     /** The page at rest is the phone's to draw: nothing moves on it and the phone holds its picture. */
     private boolean restOk() {
@@ -99,7 +108,7 @@ public class MushafView extends View {
     /** At rest: up, drawing the page, or out of the way. */
     private void atRest() {
         if (mode != IDLE && mode != WATCH) return;
-        if (restOk()) { if (getVisibility() != VISIBLE) setVisibility(VISIBLE); invalidate(); }
+        if (recite.on || restOk()) { if (getVisibility() != VISIBLE) setVisibility(VISIBLE); invalidate(); }
         else if (getVisibility() != INVISIBLE) setVisibility(INVISIBLE);
     }
 
@@ -111,7 +120,9 @@ public class MushafView extends View {
         }
         for (Iterator<Map.Entry<Integer, Pic>> it = pics.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<Integer, Pic> e = it.next();
-            if (Math.abs(e.getKey() - cur) > 3 && Math.abs(e.getKey() - page) > 2) { recycle(e.getValue().bm); it.remove(); }
+            int k = e.getKey();
+            if (recite.on && k >= recite.from - 1 && k <= recite.to + 1) continue; // the pages being recited stay
+            if (Math.abs(k - cur) > 3 && Math.abs(k - page) > 2) { recycle(e.getValue().bm); it.remove(); }
         }
         if (mode != IDLE && mode != WATCH) postInvalidateOnAnimation(); else atRest();
     }
@@ -119,6 +130,7 @@ public class MushafView extends View {
     void putPage(int p, Pic pic) {
         Pic old = pics.put(p, pic);
         if (old != null && old.bm != pic.bm) recycle(old.bm);
+        if (recite.on) recite.rebuild();
         if (mode != IDLE && mode != WATCH) postInvalidateOnAnimation(); else atRest();
     }
 
@@ -130,6 +142,7 @@ public class MushafView extends View {
 
     void clearAll() {
         on = false;
+        recite.off();
         hide();
         for (Pic p : pics.values()) recycle(p.bm);
         pics.clear();
@@ -148,7 +161,7 @@ public class MushafView extends View {
         mode = IDLE; off = 0; pointer = -1;
         last = 0;
         if (was && out != null) out.moving(false);
-        if (restOk()) invalidate(); else setVisibility(INVISIBLE);
+        if (recite.on || restOk()) invalidate(); else setVisibility(INVISIBLE);
     }
 
     // ---------- the finger, before the page sees it
@@ -162,6 +175,7 @@ public class MushafView extends View {
         int pi = a == MotionEvent.ACTION_DOWN || pointer < 0 ? 0 : e.findPointerIndex(pointer);
         if (pi < 0) pi = 0;
         float x = e.getX(pi) - me[0], y = e.getY(pi) - me[1];
+        if (recite.on) return recite.peek(e, x, y); // no swiping while reciting
         boolean in = x >= vx && x < vx + vw && y >= vy && y < vy + vh && !inHole(x, y);
         if (a == MotionEvent.ACTION_DOWN) {
             if ((mode == SETTLE || mode == HOLD) && in) {
@@ -261,6 +275,7 @@ public class MushafView extends View {
     }
 
     private void frame(Canvas c) {
+        if (recite.on) { if (recite.draw(c)) postInvalidateOnAnimation(); return; }
         if (mode == IDLE || mode == WATCH) { if (restOk()) still(c); return; }
         long t = now();
         if (last != 0) { float d = t - last; frames++; ms += d; if (d > 20) slow++; if (d > worst) worst = d; }
@@ -305,7 +320,7 @@ public class MushafView extends View {
     }
 
     private void sheet(Canvas c, int q, float x, float y) {
-        if (paper != null) { r.set(x - pm * dpr, y - pm * dpr, x + (pw + pm) * dpr, y + (ph + pm) * dpr); c.drawBitmap(paper, null, r, bmp); }
+        if (paper != null) { r.set(x - pm * dpr, y - pm * dpr, x + (pw + pm) * dpr, y + (ph + pm) * dpr); c.drawBitmap(paper, null, r, paperP); }
         Pic p = pics.get(q);
         if (p == null || p.bm == null || p.bm.isRecycled()) { skeleton(c, x, y); return; }
         // A picture made for another page size (the reader's window changed; its new picture is on its way): shown

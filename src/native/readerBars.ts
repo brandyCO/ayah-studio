@@ -11,7 +11,7 @@ import { dir } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 
 /** An action on a bar: a round icon button, a chip, the brand button (Make a reel). */
-export interface Act { label: string; icon?: string; text?: string; sub?: string; on(): void }
+export interface Act { label: string; icon?: string; text?: string; sub?: string; cls?: string; on(): void }
 /** A Today line: its icon and words, where a tap goes, and its own buttons (inline: round ones on the same row). */
 export interface TodayLine { icon: string; text: string; sub?: string; on(): void; acts?: Act[]; inline?: boolean }
 export interface TopModel { title: string; sub: string; back: Act; acts: Act[]; today: TodayLine[]; stats?: import('../ui/readStats').ReadStats; close?: () => void; main?: Act[] }
@@ -26,7 +26,7 @@ const tap0 = () => tok('tap', 'n') || 44;
 type Tap = (f: () => void) => string;
 let mock = false;
 /** An icon of the app's set as art in a colour, sent once; a name that is no icon is written as a glyph. */
-async function ic(name: string, size: number, color: string): Promise<N> {
+export async function ic(name: string, size: number, color: string): Promise<N> {
   if (!hasIcon(name)) return txt(name, { z: size, wt: 700, c: color, ln: 1 });
   const key = `ic:${name}:${size}:${color}`;
   if (mock) return artN(key, size, size);
@@ -74,13 +74,15 @@ async function topTree(m: TopModel, tap: Tap): Promise<N> {
   const lines: N[] = [];
   const stats = m.stats ? await statsRow(m.stats, tap, m.close) : null;
   // Listen and Memorise, the two big buttons (.mb-main .mb-big): half the width each, icon and words centred
-  const MB = ['mushaf-bar', 'mb-main'], mainB = cssBox('mb-main', ['mushaf-bar']);
+  // Three (Listen, Memorise, Recite): each a tile, icon over its word (.mb-main.three)
+  const three = (m.main?.length ?? 0) > 2, MB = ['mushaf-bar', three ? 'mb-main three' : 'mb-main'], mainB = cssBox(MB[1], ['mushaf-bar']);
   const main = m.main?.length ? row({ gap: mainB.gap ?? 10, p: [4, 0, 0, 0] }, ...await Promise.all(m.main.map(async (a, i) => {
-    const cls = i ? 'mb-big mb-memo' : 'mb-big mb-listen', b = cssBox(cls, MB), tt = cssText(cls, MB), st = cssText('mb-big-t small', [...MB, cls]), [, mh] = cssWH(cls, MB);
+    const cls = a.cls ?? (i ? 'mb-big mb-memo' : 'mb-big mb-listen'), b = cssBox(cls, MB), tt = cssText(cls, MB), st = cssText('mb-big-t small', [...MB, cls]), [, mh] = cssWH(cls, MB);
     const words = a.sub ? colN({ gap: 0, al: 'c' }, txt(a.text ?? a.label, { ...tt, ta: 'c', ln: 2 }), txt(a.sub, { ...st, c: st.c ?? tt.c, ta: 'c', ln: 2 }))
       : txt(a.text ?? a.label, { ...tt, ta: 'c', ln: 1 });
-    return row({ ...b, minH: mh || b.minH, grow: 1, jc: 'c', al: 'c', gap: b.gap ?? 8, tap: tap(a.on), label: a.label },
-      a.icon ? await ic(a.icon, 22, tt.c ?? '#ff0b6f63') : null, words);
+    const icon = a.icon ? await ic(a.icon, 22, tt.c ?? '#ff0b6f63') : null;
+    if (three) return colN({ ...b, minH: mh || b.minH, grow: 1, jc: 'c', al: 'c', gap: b.gap ?? 2, tap: tap(a.on), label: a.label }, icon, words);
+    return row({ ...b, minH: mh || b.minH, grow: 1, jc: 'c', al: 'c', gap: b.gap ?? 8, tap: tap(a.on), label: a.label }, icon, words);
   }))) : null;
   for (const it of m.today) {
     const main = row({ tap: tap(it.on), label: it.text, grow: 1, ...item, gap: item.gap ?? 10 },
@@ -381,7 +383,7 @@ const lessonRoute = () => {
 };
 export const playerBar = (fail: (why: unknown) => void) => nativeBar<PlayerModel>({ sid: 'player', side: 'bottom', z: 19, draw: playerTree, fail,
   // nor over a full page (the rival page, the shop, the builder: Marwan 2026-12-08, the quests were cut by it)
-  up: () => !document.body.classList.contains('has-selbar') && (!lessonRoute() || document.documentElement.classList.contains('kit-leaving')) && !document.documentElement.classList.contains('kit-full'),
+  up: () => !document.body.classList.contains('has-selbar') && !document.body.classList.contains('reciting') && (!lessonRoute() || document.documentElement.classList.contains('kit-leaving')) && !document.documentElement.classList.contains('kit-full'),
   bottom: () => {
     const b = document.body.classList, s = safe().b;
     // On the mushaf the tab bar comes and goes (tabs-up); elsewhere it is always there.

@@ -70,6 +70,8 @@ private let mushafSlide: (CGFloat) -> CGFloat = { x in
 }
 
 final class MushafPic { var ink: CGImage; var words: [CGFloat] = []; var bas: [CGFloat] = []; var w: CGFloat = 0, h: CGFloat = 0
+    /// The page's layout when the phone laid it out (Mushaf.draw): recite mode draws the words again, large, from it.
+    var L: MushafPage.Layout?; var face: MushafPage.Face?
     init(ink: CGImage) { self.ink = ink } }
 
 /// One sheet on the screen: paper, highlights, ink, the recited word.
@@ -105,7 +107,8 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
 
     private enum Mode { case idle, drag, settle, hold }
     private var mode = Mode.idle
-    private var cur = 1, turn = 0
+    fileprivate var cur = 1
+    private var turn = 0
     private var off: CGFloat = 0
     private var animT: CFTimeInterval = 0, holdT: CFTimeInterval = 0, animFrom: CGFloat = 0, animTo: CGFloat = 0, animMs: CGFloat = 220
     private var animTarget = 1
@@ -113,7 +116,10 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
     private var downAt: CFTimeInterval = 0
     // A finger of our own (chained flips): its start and speed, as the page measures it (selection.ts).
     private var ownX: CGFloat = 0, trackX: CGFloat = 0, trackV: CGFloat = 0, trackT: CFTimeInterval = 0
-    private let back = CALayer()
+    fileprivate let back = CALayer()
+    /// Recite mode (MushafRecite): the words in large rows over the page, which fades into this colour.
+    let recite = MushafRecite()
+    fileprivate let reciteBg = CALayer()
     private var sheets: [MushafSheet] = [MushafSheet(), MushafSheet(), MushafSheet()]
     // The smoothness meter (Mushaf.stat).
     var frames = 0, slow = 0; var worst: CGFloat = 0, ms: CGFloat = 0
@@ -127,8 +133,15 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
         isHidden = true; isUserInteractionEnabled = false
         back.actions = ["frame": NSNull(), "backgroundColor": NSNull(), "position": NSNull(), "bounds": NSNull()]
         back.masksToBounds = true
+        reciteBg.actions = ["frame": NSNull(), "backgroundColor": NSNull(), "hidden": NSNull(), "position": NSNull(), "bounds": NSNull()]
+        reciteBg.isHidden = true
+        layer.addSublayer(reciteBg)
         layer.addSublayer(back)
         for s in sheets { back.addSublayer(s.box) }
+        recite.frame = bounds
+        recite.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        recite.v = self
+        addSubview(recite)
         pan.delegate = self
         pan.maximumNumberOfTouches = 1
         pan.cancelsTouchesInView = true
@@ -148,15 +161,38 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
             if mode == .hold && page == cur && ready { hide() }
             else if mode == .idle { cur = page }
         }
-        for k in pics.keys where abs(k - cur) > 3 && abs(k - page) > 2 { pics.removeValue(forKey: k) }
+        for k in pics.keys where abs(k - cur) > 3 && abs(k - page) > 2 {
+            if recite.on && k >= recite.from - 1 && k <= recite.to + 1 { continue } // the pages being recited stay
+            pics.removeValue(forKey: k)
+        }
         if mode != .idle { compose() } else { atRest() }
     }
-    func changed() { if mode != .idle { compose() } else { atRest() } }
+    func changed() { if recite.on { recite.rebuild() }; if mode != .idle { compose() } else { atRest() } }
+
+    /// Recite mode starts: any moving sheet lands, the phone keeps drawing the page (no hand-over while reciting).
+    func reciteStarts() { if mode != .idle { hide() }; atRest() }
+    /// Recite mode ends: the reader is the reader again.
+    func reciteEnds() {
+        recite.off()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        back.opacity = 1; reciteBg.isHidden = true
+        CATransaction.commit()
+        atRest()
+    }
 
     private func restOk() -> Bool { on && rest && ready && paper != nil && pics[page] != nil && cur == page && jsTurn >= turn }
     /** At rest: up and drawing the page (touches go on to the page under it), or out of the way. */
     private func atRest() {
         guard mode == .idle else { return }
+        if recite.on {
+            isHidden = false; isUserInteractionEnabled = true
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            reciteBg.frame = rect; reciteBg.backgroundColor = cBack; reciteBg.isHidden = false
+            back.mask = nil
+            CATransaction.commit()
+            compose(); recite.kick()
+            return
+        }
         if !restOk() { isHidden = true; return }
         isHidden = false; isUserInteractionEnabled = false
         compose()
@@ -171,6 +207,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
 
     func clearAll() {
         on = false
+        if recite.on { recite.off(); back.opacity = 1; reciteBg.isHidden = true }
         hide()
         pics.removeAll(); paper = nil
         for s in sheets { s.ink.contents = nil; s.paper.contents = nil; s.wordMask.contents = nil; s.page = 0 }
@@ -207,6 +244,7 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         guard g === pan else { return super.gestureRecognizerShouldBegin(g) }
+        guard !recite.on else { return false } // no swiping while reciting
         guard on, mode == .idle, paper != nil, pics[cur] != nil else { return false }
         let v = pan.velocity(in: self), t = pan.translation(in: self)
         let start = CGPoint(x: pan.location(in: self).x - t.x, y: pan.location(in: self).y - t.y)
@@ -234,7 +272,10 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
     private func follow(_ dx: CGFloat) { off = valid(cur + (dx > 0 ? 1 : -1)) ? dx : dx * 0.25 }
 
     // While a sheet lands (or the page has not caught up), a finger on the pages is ours: no page under it to touch.
-    override func point(inside p: CGPoint, with e: UIEvent?) -> Bool { mode != .idle && rect.contains(p) }
+    override func point(inside p: CGPoint, with e: UIEvent?) -> Bool {
+        if recite.on { return recite.area.contains(p) } // the Recite bar and card (the kit's, above) keep theirs
+        return mode != .idle && rect.contains(p)
+    }
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let t = touches.first, mode == .settle || mode == .hold else { return }
         if mode == .settle { land() }
@@ -401,6 +442,353 @@ final class MushafView: UIView, UIGestureRecognizerDelegate {
     }
 }
 
+/// Recite mode on the reader (owner 2026-12-14; Android MushafRecite.java is the same design, src/ui/recite.ts sends the
+/// state). One surface, no screen swap: a violet → gold strip breathes at the bottom while the app listens; once the voice
+/// has found its place the page's words fly out of their lines (350 ms, ease-out) into large rows of three or four, right
+/// to left, the row being read about 40 % down; a soft lens glides from word to word, said words turn blue, a mistake red
+/// with a small pulsing dot (only once its ayah ended), the row being read and the next carry tajweed colours (gold,
+/// green; never red). "Hide the text" keeps words not yet said as soft bars. Back on the page the said / mistake colours
+/// stay on its words. Reduced motion: no flight, the lens jumps. The words are the page's own glyphs in its own font
+/// (or the word's piece of the page's picture, tinted); the Quran text is only drawn. Points = CSS px.
+final class MushafRecite: UIView {
+    weak var v: MushafView?
+    var onTap: ((Int) -> Void)?
+    // —— from the page (Mushaf.recite)
+    var on = false, big = false, hide = false, listen = false
+    var area = CGRect.zero, glowY: CGFloat = -1
+    var from = 1, to = 1, lens = 0
+    var said = Set<Int>(), bad = Set<Int>(), dots = Set<Int>(), gold = Set<Int>(), green = Set<Int>()
+    var cInk = UIColor.black.cgColor, cSaid = UIColor.systemBlue.cgColor, cBad = UIColor.systemRed.cgColor, cGold = UIColor.systemYellow.cgColor,
+        cGreen = UIColor.systemGreen.cgColor, cLens = UIColor.purple.withAlphaComponent(0.13).cgColor,
+        cGlowA = UIColor.purple.cgColor, cGlowB = UIColor.purple.cgColor, cGlowC = UIColor.yellow.cgColor
+
+    private struct RW { var key = 0, page = 0, row = 0; var sx: CGFloat = 0, sy: CGFloat = 0, sw: CGFloat = 0, sh: CGFloat = 0, tx: CGFloat = 0, tw: CGFloat = 0
+        var w: MushafPage.Word?; var line: CTLine? }
+    private var words: [RW] = [], byKey: [Int: Int] = [:], rowTop: [CGFloat] = []
+    private var K: CGFloat = 2.4, rowH: CGFloat = 0, step: CGFloat = 0
+    private var fonts: [Int: CTFont] = [:] // a page's font at row size
+    private var built = ""
+    private var zoomPage = 0
+    private var zt: CGFloat = 0, zT0: CFTimeInterval = 0, zFrom: CGFloat = 0, zTo: CGFloat = 0, zRun = false
+    private var scroll: CGFloat = 0, scrollSet = false
+    private var lr = CGRect.zero, lensSet = false
+    private var lastT: CFTimeInterval = 0, t0 = CACurrentMediaTime(), glowA: CGFloat = 0
+    private var link: CADisplayLink?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isOpaque = false; backgroundColor = .clear; contentMode = .redraw
+        isAccessibilityElement = false
+    }
+    required init?(coder: NSCoder) { fatalError("not from a storyboard") }
+
+    func off() {
+        on = false; big = false; zt = 0; zRun = false; lensSet = false; scrollSet = false; glowA = 0
+        words = []; byKey = [:]; rowTop = []; built = ""; fonts = [:]
+        link?.invalidate(); link = nil
+        setNeedsDisplay()
+    }
+
+    /// A new state from the page.
+    func set(wasBig: Bool) {
+        if big != wasBig {
+            zFrom = zt; zTo = big ? 1 : 0; zT0 = CACurrentMediaTime(); zRun = true
+            zoomPage = v?.cur ?? 1
+        }
+        rebuild()
+        kick()
+    }
+    /** Draw again, and keep drawing while something moves. */
+    func kick() {
+        setNeedsDisplay()
+        if link == nil && on {
+            let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
+            if #available(iOS 15.0, *) { l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 60) }
+            l.add(to: .main, forMode: .common)
+            link = l
+        }
+    }
+    private var more = true
+    @objc private func tick(_ l: CADisplayLink) {
+        if !on || !more { link?.invalidate(); link = nil; return }
+        setNeedsDisplay()
+    }
+
+    // ---------- rows
+
+    func rebuild() {
+        guard let v = v else { return }
+        var sig = "\(from)|\(to)|\(area.width)"
+        for p in from...max(from, to) { if let pic = v.pics[p] { sig += "\(ObjectIdentifier(pic))\(pic.L != nil ? "L" : ""),"; } else { sig += "-," } }
+        if sig == built { return }
+        built = sig
+        words = []; byKey = [:]; rowTop = []
+        guard let first = v.pics[from], first.words.count >= 9, area.width > 0 else { return }
+        var sumW: CGFloat = 0, lineH: CGFloat = 0, n = 0
+        for i in stride(from: 0, to: first.words.count - 8, by: 9) { sumW += first.words[i + 5]; lineH = max(lineH, first.words[i + 8]); n += 1 }
+        let avgW = sumW / CGFloat(max(1, n)), gapPt = 0.3 * lineH * 0.55
+        let avail = area.width - 2 * 22
+        let k = max(1.6, min(3.2, avail / (3.5 * avgW + 2.5 * gapPt)))
+        if k != K { fonts = [:] }
+        K = k
+        rowH = lineH * K; step = rowH * 0.86
+        let M: CGFloat = 22, gap = gapPt * K, right = area.width - M
+        var top = 0.06 * area.height, row = 0, rowStart = 0, lastS = -1, x = right
+        rowTop.append(top)
+        for p in from...max(from, to) {
+            guard let pic = v.pics[p] else { break } // the rows end where a page is not here yet
+            let wd = pic.words
+            var font: CTFont? = nil
+            if let L = pic.L, let face = pic.face {
+                if let f = fonts[p] { font = f } else { let f = CTFontCreateWithGraphicsFont(face.font, L.f * K, nil, nil); fonts[p] = f; font = f }
+            }
+            for i in stride(from: 0, to: wd.count - 8, by: 9) {
+                var w = RW()
+                let s = Int(wd[i]), a = Int(wd[i + 1]), q = Int(wd[i + 2])
+                w.key = s * 1_000_000 + a * 1000 + q; w.page = p
+                w.sx = wd[i + 3]; w.sy = wd[i + 7]; w.sw = wd[i + 5]; w.sh = wd[i + 8]
+                if let L = pic.L, let f = font, i / 9 < L.words.count { w.w = L.words[i / 9]; w.line = Self.line(L.words[i / 9].text, f) }
+                w.tw = w.sw * K
+                let newSurah = lastS >= 0 && s != lastS
+                if words.count > rowStart && (x - w.tw < M || newSurah) {
+                    centre(rowStart, words.count, x + gap, M)
+                    row += 1; rowStart = words.count; x = right
+                    top += step + (newSurah ? step * 0.5 : 0)
+                    rowTop.append(top)
+                }
+                lastS = s
+                w.row = row; w.tx = x - w.tw; x -= w.tw + gap
+                byKey[w.key] = words.count
+                words.append(w)
+            }
+        }
+        if words.count > rowStart { centre(rowStart, words.count, x + gap, M) }
+    }
+    /// A word's glyphs as a line drawn in the context's fill colour (CoreText draws black without it).
+    private static func line(_ t: String, _ f: CTFont) -> CTLine {
+        let attrs: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): f,
+                                                    NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true]
+        return CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: attrs))
+    }
+    private func centre(_ a: Int, _ b: Int, _ left: CGFloat, _ M: CGFloat) {
+        let shift = (left - M) / 2
+        for k in a..<b { words[k].tx -= shift }
+    }
+
+    // ---------- touches (the area is this mode's; MushafView.point(inside:) lets them through)
+
+    override func point(inside p: CGPoint, with e: UIEvent?) -> Bool { on && area.contains(p) }
+    private var downP = CGPoint.zero, downT: TimeInterval = 0
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let t = touches.first else { return }
+        downP = t.location(in: self); downT = t.timestamp
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        guard let t = touches.first else { return }
+        let p = t.location(in: self)
+        if hypot(p.x - downP.x, p.y - downP.y) < 12 && t.timestamp - downT < 0.5 { onTap?(hit(p)) }
+    }
+    private func hit(_ pt: CGPoint) -> Int {
+        guard let v = v else { return 0 }
+        if zt < 0.5 {
+            guard let p = v.pics[v.cur] else { return 0 }
+            let x = pt.x - v.rect.minX, y = pt.y - v.rect.minY, wd = p.words
+            for i in stride(from: 0, to: wd.count - 8, by: 9) where x >= wd[i + 3] && x < wd[i + 3] + wd[i + 5] && y >= wd[i + 7] && y < wd[i + 7] + wd[i + 8] {
+                return Int(wd[i]) * 1_000_000 + Int(wd[i + 1]) * 1000 + Int(wd[i + 2])
+            }
+            return 0
+        }
+        for w in words {
+            let l = area.minX + w.tx, t = rowY(w.row)
+            if pt.x >= l && pt.x < l + w.tw && pt.y >= t && pt.y < t + rowH { return w.key }
+        }
+        return 0
+    }
+
+    // ---------- drawing
+
+    private func rowY(_ row: Int) -> CGFloat { area.minY + (row < rowTop.count ? rowTop[row] : 0) - scroll }
+
+    override func draw(_ dirty: CGRect) {
+        guard on, let v = v, let cx = UIGraphicsGetCurrentContext() else { more = false; return }
+        let now = CACurrentMediaTime()
+        let dt = lastT == 0 ? 16 : min(64, CGFloat((now - lastT) * 1000)); lastT = now
+        var moving = listen || !dots.isEmpty
+        if built.isEmpty || words.isEmpty { rebuild() }
+        if zRun {
+            let p = v.reduce ? 1 : min(1, CGFloat((now - zT0) * 1000) / 350)
+            zt = zFrom + (zTo - zFrom) * mushafSlide(p)
+            if p >= 1 { zRun = false } else { moving = true }
+        }
+        let li = lens != 0 ? (byKey[lens] ?? -1) : -1
+        let lensRow = li >= 0 ? words[li].row : 0
+        var target = (lensRow < rowTop.count ? rowTop[lensRow] : 0) + rowH / 2 - 0.4 * area.height
+        target = max(target, 0)
+        if !scrollSet || v.reduce || zt < 0.05 { scroll = target; scrollSet = true }
+        else if abs(target - scroll) > 0.5 { scroll += (target - scroll) * (1 - exp(-dt / 90)); moving = true }
+        else { scroll = target }
+        if li >= 0 {
+            let w = words[li], pad: CGFloat = 6, t = rowY(w.row)
+            let lt = CGRect(x: area.minX + w.tx - pad, y: t + rowH * 0.08, width: w.tw + 2 * pad, height: rowH * 0.84)
+            if !lensSet || v.reduce { lr = lt; lensSet = true }
+            else {
+                let k = 1 - exp(-dt / 50)
+                lr = CGRect(x: lr.minX + (lt.minX - lr.minX) * k, y: lr.minY + (lt.minY - lr.minY) * k,
+                            width: lr.width + (lt.width - lr.width) * k, height: lr.height + (lt.height - lr.height) * k)
+                if abs(lt.minX - lr.minX) + abs(lt.minY - lr.minY) > 0.5 { moving = true } else { lr = lt }
+            }
+        }
+        // the page fades into the page colour as the words leave it (its sheets are MushafView's layers, under this view)
+        let zp = zt > 0 ? zoomPage : v.cur
+        let pa = big || zRun ? (1 - zt) * (1 - zt) : 1
+        CATransaction.begin(); CATransaction.setDisableActions(true); v.back.opacity = Float(pa); CATransaction.commit()
+        cx.saveGState()
+        cx.clip(to: v.rect)
+        if zt < 0.02 { pageColours(cx, zp) }
+        if zt > 0.01 {
+            if li >= 0 {
+                let rr = min(lr.height / 2, 22)
+                cx.setFillColor(cLens)
+                cx.setAlpha(zt * 0.6)
+                cx.addPath(CGPath(roundedRect: lr.insetBy(dx: -6, dy: -6), cornerWidth: rr + 6, cornerHeight: rr + 6, transform: nil)); cx.fillPath()
+                cx.setAlpha(zt)
+                cx.addPath(CGPath(roundedRect: lr, cornerWidth: rr, cornerHeight: rr, transform: nil)); cx.fillPath()
+                cx.setAlpha(1)
+            }
+            let lo = max(0, lensRow - 4), hi = lensRow + 6
+            for w in words {
+                let flying = zt < 0.999 && w.page == zp
+                if !flying && (w.row < lo || w.row > hi) { continue }
+                let ty = rowY(w.row)
+                if !flying && (ty + rowH < v.rect.minY || ty > v.rect.maxY) { continue }
+                let d = w.row - lensRow
+                let rowA: CGFloat = d == 0 ? 1 : d < 0 ? (d == -1 ? 0.55 : d == -2 ? 0.35 : 0.2) : (d == 1 ? 0.75 : d == 2 ? 0.5 : 0.3)
+                let a = flying ? rowA * min(1, 0.35 + zt) + (1 - zt) * (1 - rowA) : rowA * zt
+                let l1 = area.minX + w.tx, t1 = ty
+                var box = CGRect(x: l1, y: t1, width: w.tw, height: rowH)
+                if flying {
+                    let l0 = v.rect.minX + w.sx, t0p = v.rect.minY + w.sy
+                    box = CGRect(x: l0 + (l1 - l0) * zt, y: t0p + (t1 - t0p) * zt, width: w.sw + (w.tw - w.sw) * zt, height: w.sh + (rowH - w.sh) * zt)
+                }
+                let hidden = hide && !said.contains(w.key) && !bad.contains(w.key) && !isMark(w)
+                drawWord(cx, w, colourOf(w, d), a, hidden, box)
+                if dots.contains(w.key) && !flying { dot(cx, box.midX, box.minY + box.height * 0.1, a, now) }
+            }
+            if zt < 1 { moving = true }
+        }
+        cx.restoreGState()
+        glow(cx, now)
+        more = moving || zRun || glowA > 0.01
+    }
+
+    /// The ayah-end marker: the last glyph "word" of its ayah (never hidden).
+    private func isMark(_ w: RW) -> Bool {
+        guard let k = byKey[w.key + 1] else { return true }
+        return words[k].key / 1000 != w.key / 1000
+    }
+    private func colourOf(_ w: RW, _ d: Int) -> CGColor {
+        if bad.contains(w.key) { return cBad }
+        if said.contains(w.key) { return cSaid }
+        if d >= 0 && d <= 1 { if gold.contains(w.key) { return cGold }; if green.contains(w.key) { return cGreen } }
+        return cInk
+    }
+
+    private func drawWord(_ cx: CGContext, _ w: RW, _ col: CGColor, _ a: CGFloat, _ hidden: Bool, _ box: CGRect) {
+        if hidden { // a soft bar in its place
+            cx.setFillColor(cInk); cx.setAlpha(0.1 * a)
+            let r = CGRect(x: box.minX + box.width * 0.1, y: box.minY + box.height * 0.35, width: box.width * 0.8, height: box.height * 0.3)
+            cx.addPath(CGPath(roundedRect: r, cornerWidth: box.height * 0.15, cornerHeight: box.height * 0.15, transform: nil)); cx.fillPath()
+            cx.setAlpha(1)
+            return
+        }
+        if let line = w.line, let ww = w.w {
+            // the glyphs at row size, scaled to the box (the word's box and its glyphs share their left edge)
+            let s = box.width / max(1, w.tw)
+            cx.saveGState()
+            cx.setAlpha(a)
+            cx.setFillColor(col)
+            cx.translateBy(x: box.minX, y: box.minY + (ww.base - ww.lineTop) * K * s)
+            cx.scaleBy(x: s, y: -s) // CoreText draws y up
+            cx.textPosition = .zero
+            CTLineDraw(line, cx)
+            cx.restoreGState()
+            return
+        }
+        guard let v = v, let p = v.pics[w.page] else { return }
+        tinted(cx, p, CGRect(x: w.sx, y: w.sy, width: w.sw, height: w.sh), box, col, a, plain: col == cInk)
+    }
+
+    /// A piece of a page's ink picture drawn into `to`, in `col` (or as it is).
+    private func tinted(_ cx: CGContext, _ p: MushafPic, _ src: CGRect, _ to: CGRect, _ col: CGColor, _ a: CGFloat, plain: Bool) {
+        let sc = CGFloat(p.ink.width) / max(1, p.w)
+        guard let crop = p.ink.cropping(to: CGRect(x: src.minX * sc, y: src.minY * sc, width: src.width * sc, height: src.height * sc).integral) else { return }
+        cx.saveGState()
+        cx.setAlpha(a)
+        cx.beginTransparencyLayer(in: to, auxiliaryInfo: nil)
+        cx.translateBy(x: to.minX, y: to.maxY); cx.scaleBy(x: 1, y: -1) // CGImage draws y up
+        cx.draw(crop, in: CGRect(origin: .zero, size: to.size))
+        if !plain { cx.setBlendMode(.sourceIn); cx.setFillColor(col); cx.fill(CGRect(origin: .zero, size: to.size)) }
+        cx.endTransparencyLayer()
+        cx.restoreGState()
+    }
+
+    /// Back on the page: said words blue, mistakes red, on the page itself.
+    private func pageColours(_ cx: CGContext, _ page: Int) {
+        guard let v = v, let p = v.pics[page], !(said.isEmpty && bad.isEmpty) else { return }
+        let wd = p.words
+        var font: CTFont? = nil
+        if let L = p.L, let fc = p.face { font = CTFontCreateWithGraphicsFont(fc.font, L.f, nil, nil) }
+        for i in stride(from: 0, to: wd.count - 8, by: 9) {
+            let key = Int(wd[i]) * 1_000_000 + Int(wd[i + 1]) * 1000 + Int(wd[i + 2])
+            let col: CGColor? = bad.contains(key) ? cBad : said.contains(key) ? cSaid : nil
+            guard let c = col else { continue }
+            let to = CGRect(x: v.rect.minX + wd[i + 3], y: v.rect.minY + wd[i + 7], width: wd[i + 5], height: wd[i + 8])
+            if let L = p.L, let f = font, i / 9 < L.words.count {
+                let w = L.words[i / 9]
+                cx.saveGState()
+                cx.setFillColor(c)
+                cx.translateBy(x: v.rect.minX + w.x, y: v.rect.minY + w.base)
+                cx.scaleBy(x: 1, y: -1)
+                cx.textPosition = .zero
+                CTLineDraw(Self.line(w.text, f), cx)
+                cx.restoreGState()
+            } else { tinted(cx, p, CGRect(x: wd[i + 3], y: wd[i + 7], width: wd[i + 5], height: wd[i + 8]), to, c, 1, plain: false) }
+            if dots.contains(key) { dot(cx, to.midX, to.minY + to.height * 0.12, 1, CACurrentMediaTime()) }
+        }
+    }
+
+    /// A small red dot over a word with a mistake, pulsing.
+    private func dot(_ cx: CGContext, _ x: CGFloat, _ y: CGFloat, _ a: CGFloat, _ now: CFTimeInterval) {
+        let ph = CGFloat((now - t0).truncatingRemainder(dividingBy: 1.2) / 1.2), s = 1 + 0.25 * sin(ph * .pi * 2)
+        cx.setFillColor(cBad)
+        cx.setAlpha(70 / 255 * a * (1 - ph))
+        let r0 = 4 * (1 + ph * 1.4); cx.fillEllipse(in: CGRect(x: x - r0, y: y - r0, width: 2 * r0, height: 2 * r0))
+        cx.setAlpha(a)
+        let r1 = 3.5 * s; cx.fillEllipse(in: CGRect(x: x - r1, y: y - r1, width: 2 * r1, height: 2 * r1))
+        cx.setAlpha(1)
+    }
+
+    /// The listening strip: violet → gold, breathing (~2 s), opacity only; it fades when the app stops listening.
+    private func glow(_ cx: CGContext, _ now: CFTimeInterval) {
+        let want: CGFloat = listen ? 1 : 0
+        glowA += (want - glowA) * 0.18
+        if abs(want - glowA) < 0.01 { glowA = want }
+        guard glowA > 0.01, glowY > 0 else { return }
+        let l = area.minX + 24, r = area.maxX - 24, h: CGFloat = 6, y = glowY - 14
+        let br = 0.55 + 0.45 * (0.5 - 0.5 * cos(CGFloat((now - t0).truncatingRemainder(dividingBy: 2) / 2) * .pi * 2))
+        guard let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [cGlowA, cGlowB, cGlowC, cGlowB, cGlowA] as CFArray, locations: [0, 0.25, 0.5, 0.75, 1]) else { return }
+        for i in stride(from: 3, through: 0, by: -1) { // a soft light round the line, then the line
+            let e = CGFloat(i) * 4
+            cx.saveGState()
+            cx.setAlpha(glowA * br * (i == 0 ? 1 : 0.12))
+            cx.addPath(CGPath(roundedRect: CGRect(x: l - e, y: y - e, width: r - l + 2 * e, height: h + 2 * e), cornerWidth: h / 2 + e, cornerHeight: h / 2 + e, transform: nil))
+            cx.clip()
+            cx.drawLinearGradient(g, start: CGPoint(x: l, y: 0), end: CGPoint(x: r, y: 0), options: [])
+            cx.restoreGState()
+        }
+    }
+}
+
 public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "MushafPlugin"
     public let jsName = "Mushaf"
@@ -418,6 +806,7 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "words", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lines", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "scrollTo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "recite", returnType: CAPPluginReturnPromise),
     ]
     private var view: MushafView?
     private let work = DispatchQueue(label: "mushaf.decode", qos: .userInitiated)
@@ -433,6 +822,7 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
         web.addGestureRecognizer(v.pan)
         v.onTurn = { [weak self] p, t in self?.notifyListeners("turn", data: ["page": p, "turn": t]) }
         v.onMoving = { [weak self] on in self?.notifyListeners("moving", data: ["on": on]) }
+        v.recite.onTap = { [weak self] k in self?.notifyListeners("reciteTap", data: ["key": k]) }
         view = v
         return v
     }
@@ -537,6 +927,43 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
     /// A page laid out and drawn by the phone itself (MushafPage) from the bundled page file and its TTF page font, in
     /// place of the page's picture of it. Rejects "no font" when the TTF is not on the phone yet (the page then sends
     /// its picture).
+    /// Recite mode (src/ui/recite.ts → src/native/mushafNative.ts sendRecite; Android MushafPlugin.recite).
+    @objc func recite(_ call: CAPPluginCall) {
+        let o = call.options ?? [:]
+        DispatchQueue.main.async {
+            guard let v = self.mushafView() else { call.resolve(); return }
+            let r = v.recite
+            if !((o["on"] as? Bool) ?? false) { if r.on { v.reciteEnds() }; call.resolve(); return }
+            let was = r.on, wasBig = r.big
+            let origin = self.bridge?.webView.map { $0.convert(CGPoint.zero, to: v) } ?? .zero
+            let inset = self.bridge?.webView?.scrollView.adjustedContentInset ?? .zero
+            let ox = origin.x + inset.left, oy = origin.y + inset.top
+            r.area = CGRect(x: mushafNum(o["x"]) + ox, y: mushafNum(o["y"]) + oy, width: mushafNum(o["w"]), height: mushafNum(o["h"]))
+            let gy = mushafNum(o["glowY"], -1)
+            r.glowY = gy < 0 ? -1 : gy + oy
+            r.big = (o["big"] as? Bool) ?? false; r.hide = (o["hide"] as? Bool) ?? false; r.listen = (o["listen"] as? Bool) ?? false
+            r.from = Int(mushafNum(o["from"], CGFloat(v.page))); r.to = max(r.from, Int(mushafNum(o["to"], CGFloat(r.from)))); r.lens = Int(mushafNum(o["lens"]))
+            func keys(_ k: String) -> Set<Int> { Set(((o[k] as? [Any]) ?? []).map { Int(mushafNum($0)) }) }
+            r.said = keys("said"); r.bad = keys("bad"); r.dots = keys("dots"); r.gold = keys("gold"); r.green = keys("green")
+            if let c = o["colors"] as? [String: Any] {
+                func col(_ k: String, _ d: CGColor) -> CGColor { (c[k] as? String).map { mushafColor($0, UIColor(cgColor: d)) } ?? d }
+                r.cInk = col("ink", r.cInk); r.cSaid = col("said", r.cSaid); r.cBad = col("bad", r.cBad)
+                r.cGold = col("gold", r.cGold); r.cGreen = col("green", r.cGreen); r.cLens = col("lens", r.cLens)
+                r.cGlowA = col("glowA", r.cGlowA); r.cGlowB = col("glowB", r.cGlowB); r.cGlowC = col("glowC", r.cGlowC)
+                // the paper behind the rows, with every look (after Settings → Appearance in place the reader's own colours
+                // came a few looks late: QA run 271)
+                if c["back"] is String {
+                    v.cBack = col("back", v.cBack)
+                    CATransaction.begin(); CATransaction.setDisableActions(true); v.reciteBg.backgroundColor = v.cBack; CATransaction.commit()
+                }
+            }
+            r.on = true
+            if !was { v.reciteStarts() }
+            r.set(wasBig: was && wasBig)
+            call.resolve()
+        }
+    }
+
     @objc func draw(_ call: CAPPluginCall) {
         let n = call.getInt("page") ?? 0
         let w = CGFloat(call.getDouble("w") ?? 0), h = CGFloat(call.getDouble("h") ?? 0)
@@ -552,6 +979,7 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
                 let p = MushafPic(ink: im)
                 (p.words, p.bas) = MushafPage.flat(L)
                 p.w = w; p.h = h
+                p.L = L; p.face = face
                 DispatchQueue.main.async {
                     guard let v = self.mushafView() else { call.resolve(); return }
                     v.pics[n] = p
