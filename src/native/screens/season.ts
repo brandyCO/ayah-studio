@@ -296,7 +296,7 @@ export function mount(root: HTMLElement): () => void {
       const start = st.start;
       tick = window.setInterval(() => {
         if (countdown(start).ms <= 0) { clearInterval(tick); setTimeout(() => window.dispatchEvent(new Event('ramadan-changed')), 1500); }
-        scr.paint();
+        if (!document.hidden) scr.paint(); // nothing sent to the phone while the app is in the background (AYAH-STUDIO-1T)
       }, 1000);
     }
     const backK = await iconArt('back', 22, '#ffffffff');
@@ -381,5 +381,5 @@ export async function openTeaser(): Promise<void> {
   }, () => { clearInterval(tick); painters.delete(up2); delete document.body.dataset.popup; }, false, true);
   const up2 = () => void sh.update();
   painters.add(up2);
-  if (st.phase === 'soon' && st.start) tick = window.setInterval(() => void sh.update(), 1000);
+  if (st.phase === 'soon' && st.start) tick = window.setInterval(() => { if (!document.hidden) void sh.update(); }, 1000);
 }

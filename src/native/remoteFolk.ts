@@ -179,6 +179,7 @@ function bandNow(): [number, number] {
  *  anything lies over them (the page shows them then). The phone is told only what changed. */
 function look() {
   if (!regs.size) { clearInterval(tick); tick = 0; return; }
+  if (document.hidden) return; // the app in the background: nothing to place (AYAH-STUDIO-1T); looked at again on return
   const [top, bot] = bandNow();
   const b = `${Math.round(top)},${Math.round(bot)}`;
   if (b !== band) { band = b; call('remoteBand', { top, bottom: bot, dpr: dpr() }); }
