@@ -415,7 +415,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       // Check pops once as it lights up (a new node under its own key), Duolingo's "ready" bounce
       : r.canCheck ? { ...btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E), hx: true, k: `chk-on${r.at}`, anim: 'pop' as const } : { ...offBtn(ct('c.check'), th), k: `chk-off${r.at}` };
     const cant = card.k === 'read' && card.speak && !r.speech?.done ? btn(ct('c.speakCant'), taps.on(() => r.noSpeak()), th.card, alpha(th.text, 0.15), th.text, { bd: [2, alpha(th.text, 0.15)] }) : null;
-    return colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot', ...extra }, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
+    // a long read card scrolls under Continue through a soft fade (gate run 264: "Why this surah is special")
+    const fade = card.k === 'read' ? colN({ h: 32, abs: [-32, 0, null, 0], g: { a: 180, s: [[0, alpha(th.bg, 0)], [1, th.bg]] } }) : null;
+    return colN({ p: [14, 16, 14 + sf.b, 16], gap: 10, bg: th.bg, k: 'foot', ...extra }, fade, colN({ h: 2, bg: alpha(th.text, 0.08), abs: [0, 0, null, 0] }), b, cant);
   };
   if (r.sheet) {
     const s = r.sheet, ink = s.ok ? GREEN_E : s.calm ? AMBER_E : RED_E, tone = s.ok ? GREEN : s.calm ? AMBER : RED;
@@ -424,6 +426,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : s.calm ? '↻' : '✕', 24, s.now ? WHITE : tone, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
+      // what is said under the title scrolls inside a column at most ~38 % of the screen, so a long hadith never pushes
+      // the title off the top (gate run 264: Myth or fact on Al-Fatiha)
+      colN({ vs: Math.round(innerHeight * 0.38), id: `sh:${r.asked}`, gap: 10 },
       s.answer && !s.cite ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
       s.cite ? colN({ p: [12, 14, 12, 14], gap: 6, r: 16, bg: th.card, bd: [2, s.cite.myth ? RED : GREEN], anim: 'up', k: `cite${r.asked}` },
@@ -431,10 +436,11 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
         tx(s.cite.say ?? ct('c.mythSays'), 13, alpha(th.text, 0.6), { wt: 800 }),
         s.cite.ar ? arText(`«${s.cite.q}»`, false, 19, th.text, { ta: 's', lh: 38 }) : tx(`“${s.cite.q}”`, 16, th.text, { wt: 700 }),
         tx(ct('c.source', { s: s.cite.src }), 12, alpha(th.text, 0.6))) : null,
-      ...(s.say ? viewNodes([{ t: 'cast', id: s.say.id, name: s.say.who, s: s.say.s }], taps, th, hadith, { cast }) : []),
+      ...(s.say ? viewNodes([{ t: 'cast', id: s.say.id, name: s.say.who, s: s.say.s }], taps, th, hadith, { cast }) : [])),
       btn(ct('c.next'), taps.on(() => r.next()), tone, ink));
     // Duolingo: the feedback slides up OVER the bottom; the answers keep their place (the CHECK row stays under it, so the bottom is never empty while it rises)
-    if (ansArea) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot()), { ...dock, abs: [null, 0, 0, 0] });
+    // (a myth's answer card with its hadith is taller than the answers' place: it takes the bottom itself, never cut)
+    if (ansArea && !s.cite) dock = colN({ k: 'split' }, ansArea, colN({ bg: th.bg }, foot()), { ...dock, abs: [null, 0, 0, 0] });
   } else {
     dock = foot();
     if (ansArea) dock = colN({ k: 'split' }, ansArea, dock);

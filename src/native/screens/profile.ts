@@ -83,7 +83,10 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
     // The page's own banner (`.fr-banner` with its khatam pattern) as a picture.
     drawnLater(`fban:${tier}:${W}`, () => {
       const d = document.createElement('div'); d.className = 'fr-page fr-dc fr-inline'; d.style.cssText = `--tc:${tcHex};width:${W}px;height:150px;margin:0;padding:0;background:none;display:block;border-radius:0`;
-      const b = document.createElement('div'); b.className = 'fr-banner'; b.style.cssText = 'height:150px;border-radius:0';
+      // Its colours mixed here, not by the stylesheet's color-mix() (which WebView 109, QA's API 33, drops: a bare banner there).
+      const c = (k: string, w: number) => '#' + mix(tc, k, w).slice(3);
+      const b = document.createElement('div'); b.className = 'fr-banner';
+      b.style.cssText = `height:150px;border-radius:0;background:radial-gradient(90% 120% at 85% 0%, ${c('#ffffffff', 0.75)} 0, transparent 55%), linear-gradient(160deg, ${c('#ff1b1040', 0.85)}, ${c('#ff120a30', 0.35)})`;
       const k = document.createElement('span'); k.className = 'fr-khatam'; b.append(k); d.append(b); return d;
     }, W, 150, true)]);
   const slot = o.mine ? 'me' : pid;
@@ -93,7 +96,7 @@ async function profileKids(tp: Taps, L0: Look, p: Profile, o: { mine: boolean; g
   // —— the hero: the banner, the avatar overlapping its foot in a ring of the page's colour ——
   const ringBg = skyTop(tier);
   out.push(colN({ k: 'hero', id: 'gdMe', h: 150 + 62 + 6 },
-    banK ? { t: 'i', img: banK, abs: [0, 0, null, 0], h: 150 } : colN({ abs: [0, 0, null, 0], h: 150, g: { a: 160, s: [[0, mix('#ff1b1040', tc, 0.85)], [1, mix('#ff120a30', tc, 0.35)]] } }),
+    banK ? { t: 'i', img: banK, abs: [0, 0, null, 0], h: 150 } : colN({ abs: [0, 0, null, 0], h: 150, g: { a: 160, s: [[0, mix(tc, '#ff1b1040', 0.85)], [1, mix(tc, '#ff120a30', 0.35)]] } }),
     colN({ abs: [150 - 62 - 6, null, null, 22], w: 136, h: 136, r: 68, bg: ringBg }),
     img(avK, 176, 176, { abs: [150 - 62 - 6 - 20, null, null, 2], anim: 'bob' }),
     o.buttons ? { ...o.buttons, abs: [10 + safe().t, 12, null, null] } : null));

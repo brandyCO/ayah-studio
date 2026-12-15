@@ -372,6 +372,7 @@
 .rk-hero-pts-i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #6c5ce7; color: #fff; font: 900 12px/1 Georgia, serif; font-style: italic; }
 .rk-hero-pts:active { translate: 0 2px; box-shadow: 0 1px 0 rgba(0, 0, 0, .18); }
 .rk-info-btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 2px solid rgba(108, 92, 231, .55); background: rgba(108, 92, 231, .1); /* engines without color-mix() */
   border: 2px solid color-mix(in srgb, #6c5ce7 55%, var(--line)); background: color-mix(in srgb, #6c5ce7 10%, var(--card)); color: #6c5ce7;
   font: 900 16px/1 Georgia, serif; font-style: italic; }
 @media (prefers-color-scheme: dark) { .rk-info-btn { color: #b3a9ff; } }

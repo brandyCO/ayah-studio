@@ -198,6 +198,7 @@ dialog.fr-page::backdrop { background: transparent; }
 .fr-herobox:empty { display: none; }
 .fr-hero { position: relative; padding-bottom: 4px; }
 .fr-banner { position: relative; height: calc(150px + env(safe-area-inset-top)); overflow: hidden;
+  background: linear-gradient(160deg, var(--tc), #120a30); /* engines without color-mix() */
   background: radial-gradient(90% 120% at 85% 0%, color-mix(in srgb, var(--tc) 75%, #fff) 0, transparent 55%),
     linear-gradient(160deg, color-mix(in srgb, var(--tc) 85%, #1b1040), color-mix(in srgb, var(--tc) 35%, #120a30)); }
 .fr-khatam { position: absolute; inset: 0; opacity: .16;
