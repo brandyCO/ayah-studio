@@ -27,6 +27,9 @@ import { newPad, onTrace, traceGuide, tracePad, traceScore, type TraceGuide } fr
 import { DEFAULT, figureSvg, parse } from '../../ui/figure';
 import { sceneStill } from '../../ui/courseScenes';
 import { livingMake, livingNow } from '../livingKit';
+import { lessonStyles, openPageView, pageViewAvailable, type PageView } from '../mushafPageView';
+import { argb } from '../mushafNative';
+import { loadMushafPage } from '../../data/mushaf';
 /** repaints the lesson once a scene's parts are on the phone */
 let sceneSoon = () => {};
 import {
@@ -71,11 +74,12 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     const t = th();
     const tree = empty ? emptyTree(taps, t, back) : !run ? loadingTree(t, taps, back) : run.done ? null : run.end ? await endTree(run, taps, t) : await lessonTree(run, taps, t, hadith, meta);
     if (stopped) return;
-    if (!tree) { if (run?.done) leaveForMoment(); else goneTree(me); return; }
+    if (!tree) { spotClose(); if (run?.done) leaveForMoment(); else goneTree(me); return; }
     // the lesson's last card (its full bar) flies into the XP tile once, as the reward screen is laid
     if (run?.end && run.endPage !== 1 && !heroDone) { heroDone = true; void ui().hero?.({ from: { sid: SID, id: 'lhead' }, to: { sid: SID, id: 'lreward' } }).catch(() => {}); }
     const laid = await showTree(tree, taps, { slide, by: me });
     noteLamps(laid);
+    if (laid) void syncSpot(run, laid, () => void paint());
     // Rising now (courseUi.ts showTree: see-through first, then .26 s): the path's bars and characters go with the rise,
     // the path itself once it has risen.
     if (laid && !rising && !stopped) { rising = true; clearTimeout(loadAt); dispatchEvent(new Event('kit-lesson-show')); setTimeout(tell, 380); }
@@ -129,6 +133,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     window.removeEventListener('lamps-changed', onLamps);
     stopBlow();
     stopLessonAudio();
+    spotClose();
     goneTree(me);
   };
 }
@@ -270,7 +275,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   { const sw = Math.min(340, innerWidth - 40), soon = [...r.cards.slice(r.at + 1, r.at + 3), ...(r.at >= r.cards.length - 2 && r.p.endScene ? [r.p.endScene] : [])];
     for (const c of soon) { const v = c.k === 'read' ? c.view.find((x) => x.t === 'scene') as { id: string } | undefined : undefined; if (v && !livingNow(v.id, sw)) livingMake(v.id, sw, () => {});
       // the next cards' pictures are taken ahead (two at a time in the background), so a picture card opens with all four
-      if (c.k === 'choice') for (const o of c.opts) if (o.pic) void picArt(o.pic); } }
+      if (c.k === 'choice') for (const o of c.opts) if (o.pic) void picArt(o.pic);
+      // the next "spot it" card's page font is unpacked ahead (its page opens with the card)
+      if (c.k === 'choice' && c.spot && spotOn(c.spot.p)) void import('../qcfTtf').then((m) => m.ensurePageTtf(c.spot!.p)).catch(() => {}); } }
   const sceneV = card.k === 'read' ? card.view.find((v) => v.t === 'scene') as { id: string } | undefined : undefined;
   let sceneN: N | undefined;
   if (sceneV) {
@@ -283,10 +290,15 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, scene: () => sceneN!, ...wordO }));
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
-    if ('body' in card && card.body) kids.push(...viewNodes(card.body, taps, th, hadith, { cast, ...wordO }));
+    const onPage = card.k === 'choice' && !!card.spot && spotOn(card.spot.p);
+    const bodyV = onPage && card.k === 'choice' ? card.spot!.alt : 'body' in card ? card.body : undefined;
+    if (bodyV) kids.push(...viewNodes(bodyV, taps, th, hadith, { cast, ...wordO }));
     // Marwan 2026-12-07: the text asked about and the answers each keep their own part of the screen. The answers sit
     // fixed above CHECK; only the text above them scrolls, so nothing pushes anything off screen.
-    if (card.k === 'choice' && card.opts.some((o) => o.pic)) {
+    if (onPage) {
+      // Spot it (Al-Fatiha pilot): the real Madinah page, drawn by the phone over this box (syncSpot below); tap the word
+      answer = colN({ id: 'clSpot', h: spotH(), r: 14, bg: '#fffbf6ea', k: `sp${r.at}` });
+    } else if (card.k === 'choice' && card.opts.some((o) => o.pic)) {
       // Choose the picture: a 2 × 2 grid of pictures, each with its words under it (Duolingo's)
       const pics = await Promise.all(card.opts.map((o) => o.pic ? picArt(o.pic) : Promise.resolve('')));
       const cell = (k: number) => picOpt(card.opts[k], pics[k], state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked);
@@ -422,7 +434,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   if (r.sheet) {
     const s = r.sheet, ink = s.ok ? GREEN_E : s.calm ? AMBER_E : RED_E, tone = s.ok ? GREEN : s.calm ? AMBER : RED;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
-    dock = colN({ p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(tone, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
+    dock = colN({ id: 'clSheet', p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(tone, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
       row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : s.calm ? '↻' : '✕', 24, s.now ? WHITE : tone, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
@@ -542,4 +554,81 @@ function lampsOutNode(r: LessonRun, taps: Taps, th: Look, bigK: string, meta: Aw
     dvA ? devotedPerkRow(dvA, (f) => taps.on(f), dvt('dv.pLamps'), dvt('dv.pLampsSub'), { card: th.card, text: th.text, muted: th.muted }) : null,
     gap(4),
     ghost(lt('learn.backToPath'), taps.on(() => r.quit())));
+}
+
+// ---------- Spot it on the real page (Marwan 15 Dec: "finish what's missing")
+// The phone's own page view (../mushafPageView.ts, the one Learn's hifz lessons use) lies over the answers' box: the page
+// as the reader draws it, scrolled to the asked ayah, everything outside the ayat asked about dimmed. A tap on one of
+// their words picks it; after CHECK the right word turns green, a wrong pick calm amber (never red on the Quran's words).
+// No page view (web, an older app, a page font not on the phone in time): the words as choices, as before.
+const spotBroken = new Set<number>();
+const spotOn = (p: number) => !spotBroken.has(p) && pageViewAvailable();
+const spotH = () => Math.round(Math.min(innerHeight * 0.4, 380));
+const SPOT_STYLES = {
+  // (a ring is a filled box under the word's box: kept see-through so the word shows)
+  'spot-ok': { bg: argb('#2e9e4f', 0.14), ring: argb('#2e9e4f', 0.38), ink: argb('#23803e') },
+  'spot-calm': { bg: argb('#e08a00', 0.14), ring: argb('#e08a00', 0.38), ink: argb('#b36f00') },
+};
+interface SpotPage { keys: string[]; lineOf: Map<string, number> }
+async function spotPage(p: number): Promise<SpotPage> {
+  const { page, segStart } = await loadMushafPage(p);
+  const keys: string[] = [], lineOf = new Map<string, number>();
+  page.lines.forEach((ln, i) => {
+    if (ln[0] === 'h' || ln[0] === 'b') return;
+    for (const seg of ln as [number, number, string][]) {
+      const st = segStart.get(seg) ?? 1, n = seg[2].split(' ').filter(Boolean).length;
+      for (let k = 0; k < n; k++) { const key = `${seg[0]}:${seg[1]}:${st + k}`; keys.push(key); lineOf.set(key, i); }
+    }
+  });
+  return { keys, lineOf };
+}
+let sp: { at: number; card: Card; v: PageView | null; pageH: number; page: SpotPage | null } | null = null, spGen = 0;
+function spotClose() { spGen++; const o = sp; sp = null; if (o?.v) void o.v.close().catch(() => {}); }
+function spotStates(card: Card, r: LessonRun, pg: SpotPage): Record<string, string> {
+  if (card.k !== 'choice' || !card.spot) return {};
+  const st: Record<string, string> = {}, mine = new Set(card.spot.keys);
+  for (const k of pg.keys) if (!mine.has(k)) st[k] = 'dim';
+  const picked = r.pick >= 0 ? card.spot.keys[r.pick] : undefined;
+  if (r.sheet) {
+    st[card.spot.keys[card.right]] = 'spot-ok';
+    if (picked && r.pick !== card.right) st[picked] = 'spot-calm';
+  } else if (picked) st[picked] = 'lit';
+  return st;
+}
+async function syncSpot(r: LessonRun | null, laid: Record<string, [number, number, number, number]>, repaint: () => void) {
+  const card = r && !r.end && !r.done ? r.card : null;
+  const box = laid.clSpot;
+  if (!r || !card || card.k !== 'choice' || !card.spot || !box || r.setting || r.asking || r.reporting || r.out) { if (sp) spotClose(); return; }
+  const [x, y, w, h0] = box, sh = laid.clSheet;
+  const rect = { x, y, w, h: Math.max(60, sh ? Math.min(h0, sh[1] - y) : h0) };
+  if (sp && sp.at === r.at && sp.card === card) {
+    if (sp.v && sp.page) { await sp.v.move({ ...rect, pageH: sp.pageH }).catch(() => {}); await sp.v.words(spotStates(card, r, sp.page), true).catch(() => {}); }
+    return;
+  }
+  spotClose();
+  const g = spGen, me = { at: r.at, card, v: null as PageView | null, pageH: 0, page: null as SpotPage | null };
+  sp = me;
+  const spot = card.spot;
+  let op: Promise<PageView> | null = null;
+  try {
+    const pg = await spotPage(spot.p);
+    const line = pg.lineOf.get(spot.keys[card.right]) ?? 7;
+    const pageH = Math.round(Math.max(rect.h, rect.w * 1.62));
+    const scroll = Math.round(Math.max(0, Math.min(pageH - rect.h, pageH * (line + 0.5) / 15 - rect.h / 2)));
+    // a page font the phone has not got yet is fetched; past 6 s the words as choices instead
+    op = openPageView({ pages: [spot.p], ...rect, pageH, scroll, styles: { ...lessonStyles(), ...SPOT_STYLES } });
+    const v = await Promise.race([
+      op,
+      new Promise<never>((_, no) => setTimeout(() => no(new Error('slow page font')), 6000)),
+    ]);
+    if (g !== spGen) { void v.close().catch(() => {}); return; }
+    me.v = v; me.pageH = pageH; me.page = pg;
+    v.onTap((e) => { const k = e.key ? spot.keys.indexOf(e.key) : -1; if (k >= 0 && !r.sheet && r.card === card) r.choose(k); });
+    v.onFail(() => { spotBroken.add(spot.p); if (sp === me) spotClose(); repaint(); });
+    await v.words(spotStates(card, r, pg), true).catch(() => {});
+  } catch (e) {
+    console.warn('spot page', e);
+    void op?.then((v) => v.close()).catch(() => {});
+    if (g === spGen) { spotBroken.add(spot.p); sp = null; repaint(); }
+  }
 }
