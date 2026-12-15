@@ -663,7 +663,9 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
     sub.textContent = topSub = t('common.juzPage', { juz: pg.juz, page });
     if (topNb) { tellTop(); warmTop(); } else fitTitle();
     pageNum.replaceChildren(...(ramadanDay() ? [crescent()] : []), String(page));
-    history.replaceState(null, '', `#/s/${s}/${a}`);
+    // the entry keeps its state: Recite mode's and a sheet's back keys live in it (QA run 288: Recite turned the page,
+    // the key went with null and Android back did nothing)
+    history.replaceState(history.state, '', `#/s/${s}/${a}`);
     setLastRead(`#/s/${s}/${a}`); // reopen on this page next time
     rememberPage(`#/s/${s}/${a}`, page);
     startReadTimer();
