@@ -8,7 +8,9 @@ import { ic, nativeBar, type Act, type NativeBar } from './readerBars';
 type Tap = (f: () => void) => string;
 
 export interface ReciteBarModel {
-  title: string; sub: string; listening: boolean; hide: boolean; mistakes: string;
+  title: string; sub: string; listening: boolean; hide: boolean;
+  /** mistakes so far: the count on the pill, the words for screen readers (a worded pill pushed the buttons off in long languages) */
+  mistakes: number; mistakesLabel: string;
   stop: Act; mic: Act; hideAct: Act; level: Act;
 }
 export interface ReciteCardModel {
@@ -34,7 +36,7 @@ async function barTree(m: ReciteBarModel, tap: Tap): Promise<N> {
     colN({ grow: 1, gap: 1, tap: tap(m.level.on), label: m.level.label },
       txt(m.title, { z: 15, wt: 900, c: W, ln: 1 }),
       txt(m.sub, { z: 12.5, wt: 700, c: '#ccffffff', ln: 1 })),
-    m.mistakes ? row({ bg: '#33ff4b4b', r: 12, p: [4, 9, 4, 9], fit: true }, txt(m.mistakes, { z: 12.5, wt: 900, c: W, ln: 1 })) : null,
+    m.mistakes ? row({ bg: RED, r: 12, p: [4, 9, 4, 9], fit: true, label: m.mistakesLabel }, txt(String(m.mistakes), { z: 13, wt: 900, c: W, ln: 1 })) : null,
     await round(m.hideAct, tap, m.hide ? GOLD : '#33ffffff', m.hide ? '#ff3e2a8c' : W, 40, 20),
     await round(m.mic, tap, m.listening ? W : '#33ffffff', m.listening ? VIOLET : W, 46, 24));
 }

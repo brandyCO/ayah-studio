@@ -104,5 +104,16 @@ const ar: Partial<Record<ReciteKey, string>> = {
 
 export function rct(key: ReciteKey, vars?: Record<string, string | number>): string {
   const s = (lang() === 'ar' ? ar[key] : tr('recite', key)) ?? en[key];
-  return fill(s, vars);
+  const out = fill(s, vars);
+  return vars && out.includes(', plural,') ? onePlural(out, vars) : out;
+}
+/** ICU plurals where the plural rules are not loaded (English: more.ts comes only with other languages): =N, one for
+ *  1, else other (QA run 279: "{n, plural, one {# mistake} …}" showed as written). */
+function onePlural(s: string, vars: Record<string, string | number>): string {
+  return s.replace(/\{(\w+), plural,((?:[^{}]|\{[^{}]*\})*)\}/g, (m, k: string, body: string) => {
+    if (!(k in vars)) return m;
+    const n = Number(vars[k]), form = (f: string) => new RegExp(`(?:^|\\s)${f}\\s*\\{([^{}]*)\\}`).exec(body)?.[1];
+    const f = form(`=${n}`) ?? form(n === 1 ? 'one' : 'other') ?? form('other');
+    return f === undefined ? m : f.replace(/#/g, String(vars[k]));
+  });
 }

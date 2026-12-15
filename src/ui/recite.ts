@@ -192,7 +192,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     const m: ReciteBarModel = {
       title: session.found ? refNow() : rct('rc.btn'),
       sub: listening ? (session.found ? `${rct('rc.level')}: ${rct(`rc.${session.level}`)}` : rct('rc.listening')) : rct('rc.paused'),
-      listening, hide, mistakes: n ? rct('rc.mistakes', { n }) : '',
+      listening, hide, mistakes: n, mistakesLabel: n ? rct('rc.mistakes', { n }) : '',
       stop: { label: rct('rc.stop'), icon: 'close', on: () => stop(true) },
       mic: { label: rct('rc.mic'), icon: listening ? 'mic' : 'micOff', on: () => (listening ? pauseListening() : void listen()) },
       hideAct: { label: hide ? rct('rc.show') : rct('rc.hide'), icon: 'show', on: () => { hide = !hide; store.hide = hide; if (!hide) hiddenAll = false; paintBar(); push(); } },
