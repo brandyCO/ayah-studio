@@ -86,7 +86,7 @@ end $$;
 create or replace function public.tag_done(p_code text) returns int[]
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if tag_who(p_code).code is null then raise exception 'Unknown invite code' using errcode = '28000'; end if;
+  if (tag_who(p_code)).code is null then raise exception 'Unknown invite code' using errcode = '28000'; end if;
   return (select coalesce(array_agg(l.clip), '{}') from tag_labels l join tag_invites i on i.code = l.code where i.admin);
 end $$;
 
@@ -137,13 +137,13 @@ end $$;
 create or replace function public.tag_all(p_code text) returns table (clip int, name text, code text, admin boolean, label jsonb, at timestamptz)
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if not coalesce(tag_who(p_code).admin, false) then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if not coalesce((tag_who(p_code)).admin, false) then raise exception 'Not allowed' using errcode = '42501'; end if;
   return query select l.clip, i.name, i.code, i.admin, l.label, l.at from tag_labels l join tag_invites i on i.code = l.code;
 end $$;
 create or replace function public.tag_people(p_code text) returns table (code text, name text, admin boolean, trial int[], n bigint)
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if not coalesce(tag_who(p_code).admin, false) then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if not coalesce((tag_who(p_code)).admin, false) then raise exception 'Not allowed' using errcode = '42501'; end if;
   return query select i.code, i.name, i.admin, i.trial, (select count(*) from tag_labels l where l.code = i.code) from tag_invites i;
 end $$;
 
