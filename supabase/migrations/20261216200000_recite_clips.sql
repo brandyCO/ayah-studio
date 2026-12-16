@@ -121,3 +121,26 @@ begin
   update tag_invites set trial = t where code = w.code;
   return t;
 end $$;
+
+-- the tagging page's small leaderboard (owner 2026-12-16): names and counts only, never anyone's tags. state: owner,
+-- passed, check (still in the check round) or failed. Counts leave out the check round's own clips.
+create or replace function public.tag_board(p_code text) returns table (name text, tagged int, state text, me boolean)
+language plpgsql stable security definer set search_path = public as $$
+declare w tag_invites;
+begin
+  w := tag_who(p_code);
+  if w.code is null then raise exception 'Unknown invite code' using errcode = '28000'; end if;
+  return query
+    select i.name,
+      (select count(*)::int from tag_labels l where l.code = i.code and not (l.clip = any(coalesce(i.trial, '{}')))),
+      case when i.admin then 'owner'
+           when (tag_check(i.code))->>'pass' = 'true' then 'passed'
+           when (tag_check(i.code))->>'pass' = 'false' then 'failed'
+           else 'check' end,
+      i.code = w.code
+    from tag_invites i
+    where i.admin or exists (select 1 from tag_labels l where l.code = i.code) or i.code = w.code
+    order by 2 desc, 1;
+end $$;
+revoke execute on function public.tag_board(text) from public;
+grant execute on function public.tag_board(text) to anon, authenticated;

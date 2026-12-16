@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(9);
+select plan(10);
 
 set local role anon;
 select is(tag_claim_admin('OWNER-CODE-1234567890', 'Owner'), true, 'an owner');
@@ -15,6 +15,7 @@ select throws_ok($$ select recite_clip_add('install-test-1', 1, 2, array['x'], '
 select is((select count(*)::int from tag_app_clips('OWNER-CODE-1234567890')), 40, 'the tagging page lists them');
 select throws_ok($$ select * from recite_clips $$, '42501', null, 'no direct reads');
 select is(recite_clips_forget('install-test-1'), 40, 'forget my clips');
+select is((select state from tag_board('OWNER-CODE-1234567890') where me), 'owner', 'the leaderboard knows the owner');
 reset role;
 select * from finish();
 rollback;
