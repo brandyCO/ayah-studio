@@ -35,6 +35,7 @@ jobs:
         if: env.KEY != '' && env.PROJECT != ''
       - name: Turn on the services (once)
         if: env.KEY != '' && env.PROJECT != ''
+        continue-on-error: true  # already on (the owner can turn them on in the console)
         run: gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --project "$PROJECT"
       # 4 vCPU: a recited part is checked in ~0.13-0.18x its length. At most 2 copies at once (cost ceiling),
       # none while unused (free tier). One check at a time per copy.
