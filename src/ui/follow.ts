@@ -37,7 +37,8 @@ const WebCtor = (): (new () => WebRec) | null => {
 };
 const native = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Speech');
 
-const HARAKAT = ((import.meta.env.VITE_HARAKAT_URL as string | undefined) ?? '').replace(/\/+$/, '');
+// our Cloud Run server (16 Dec 2026); the repo variable HARAKAT_URL overrides it
+const HARAKAT = ((import.meta.env.VITE_HARAKAT_URL as string | undefined) || 'https://harakat-674921848576.europe-west1.run.app').replace(/\/+$/, '');
 const canRecord = () => !!navigator.mediaDevices?.getUserMedia && typeof AudioContext !== 'undefined';
 /** The signed-in learner's token when the harakat server can be used, else null. */
 async function serverToken(): Promise<string | null> {
@@ -48,8 +49,11 @@ async function serverToken(): Promise<string | null> {
     return data.session?.access_token ?? null;
   } catch { return null; }
 }
+/** Lessons' Follow my voice through the server instead of the phone's recogniser: off for now (owner 16 Dec: the glow
+ *  stays on the phone; Recite asks the server per ayah, see cloudCheck). localStorage followServer = 1 turns it on. */
+const serverFollow = () => { try { return localStorage.getItem('followServer') === '1'; } catch { return false; } };
 /** Whether the harakat are checked too (server set up and signed in). */
-export async function followChecksHarakat(): Promise<boolean> { return !!(await serverToken()); }
+export async function followChecksHarakat(): Promise<boolean> { return serverFollow() && !!(await serverToken()); }
 
 /** The last error the phone's recogniser gave before listening stopped ('failed'), for the message. */
 let lastCode = 0;
@@ -73,7 +77,7 @@ let avail: Promise<boolean> | null = null;
 /** Whether this device can follow a recitation (in the app: only when its recogniser knows Arabic or might). */
 export function followSupported(): Promise<boolean> {
   avail ??= native() ? Speech.available().then((r) => r.available && r.arabic !== 'no' && !broken()).catch(() => false) : Promise.resolve(!!WebCtor() && !broken());
-  return avail.then(async (ok) => ok || !!(await serverToken()));
+  return avail.then(async (ok) => ok || (serverFollow() && !!(await serverToken())));
 }
 
 export interface FollowHandlers {
@@ -171,7 +175,7 @@ export async function startFollow(on: FollowHandlers): Promise<Follower | null> 
   const quiet = window.setInterval(() => { if (Date.now() - lastHeard > QUIET_MS) finish('quiet'); }, 2000);
   let heardAny = false;
   const got = (text: string, final: boolean) => { if (final && text.trim()) u.parts++; if (text.trim()) { lastHeard = Date.now(); if (!heardAny) { heardAny = true; markBroken(false); } } on.heard(text, final); };
-  token = on.ahead ? await serverToken() : null;
+  token = on.ahead && serverFollow() ? await serverToken() : null;
   if (token) {
     u.engine = 'server';
     const r = await recordParts(token, on, got, finish, () => alive);
