@@ -12,7 +12,9 @@ ORIGINS = set(filter(None, os.environ.get('ORIGINS', 'https://ayah-studio.brandl
 MAX_SECONDS_DAY = float(os.environ.get('MAX_SECONDS_DAY', '3600'))
 AUTH_OFF = os.environ.get('AUTH_OFF') == '1'  # local tests only
 
+_t0 = time.time()
 model = Model()
+print(f'model loaded in {time.time() - _t0:.1f} s', flush=True)
 lock = threading.Semaphore(int(os.environ.get('PARALLEL', '1')))  # one model run at a time per instance
 users: dict[str, tuple[str, float]] = {}  # token -> (user id, checked at)
 used: dict[str, tuple[str, float]] = {}   # user id -> (day, seconds)
