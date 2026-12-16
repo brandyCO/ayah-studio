@@ -21,6 +21,10 @@ export interface ReciteCardModel {
   words?: string; title?: string; sub?: string;
   more: string[]; showMore: boolean; moreAct?: Act;
   hear: Act; second?: Act; good?: Act; not?: Act; verdict?: 'good' | 'not';
+  /** after "Not a mistake": an optional reason, one tap (`picked`: its index, -1 none) */
+  why?: { title: string; acts: Act[]; picked: number };
+  /** once: "keep a recording of this ayah to help Monaya listen better?" */
+  ask?: { text: string; yes: Act; no: Act };
   step?: string; next?: Act; close: Act;
 }
 
@@ -66,6 +70,19 @@ async function cardTree(m: ReciteCardModel, tap: Tap): Promise<N> {
     const pick = (a: Act, on: boolean) => row({ tap: tap(a.on), label: a.label, r: 14, p: [9, 10, 9, 10], jc: 'c', grow: 1, bg: on ? '#3358cc02' : '#14ffffff', bd: [1.5, on ? GREEN : line] },
       txt(a.text ?? a.label, { z: 13.5, wt: 800, c: on ? '#ff7ee05a' : text, ln: 1, ta: 'c' }));
     kids.push(txt('', { z: 2 }), row({ gap: 8 }, pick(m.good, m.verdict === 'good'), pick(m.not, m.verdict === 'not')));
+  }
+  if (m.why) {
+    const chip = (a: Act, on: boolean) => row({ tap: tap(a.on), label: a.label, r: 12, p: [8, 8, 8, 8], jc: 'c', grow: 1, bg: on ? '#335b3fbf' : '#0dffffff', bd: [1.5, on ? '#ff9a6bff' : line] },
+      txt(a.text ?? a.label, { z: 12.5, wt: 800, c: on ? W : muted, ln: 1, ta: 'c' }));
+    const a = m.why.acts;
+    kids.push(txt(m.why.title, { z: 12.5, wt: 700, c: muted, ta: 'c' }),
+      row({ gap: 6 }, chip(a[0], m.why.picked === 0), chip(a[1], m.why.picked === 1)),
+      row({ gap: 6 }, chip(a[2], m.why.picked === 2), chip(a[3], m.why.picked === 3)));
+  }
+  if (m.ask) {
+    kids.push(colN({ gap: 8, bg: '#0dffffff', r: 14, p: [10, 12, 10, 12] },
+      txt(m.ask.text, { z: 13.5, wt: 700, c: text }),
+      row({ gap: 8 }, btn(m.ask.yes, tap, VIOLET, VIOLET_EDGE, W, 14), btn(m.ask.no, tap, bg, line, text, 14))));
   }
   if (m.moreAct && m.more.length) {
     kids.push(row({ tap: tap(m.moreAct.on), label: m.moreAct.label, jc: 'c', p: [2, 0, 0, 0] }, txt(`${m.moreAct.text ?? m.moreAct.label} ${m.showMore ? '▴' : '▾'}`, { z: 13, wt: 800, c: muted, ln: 1 })));

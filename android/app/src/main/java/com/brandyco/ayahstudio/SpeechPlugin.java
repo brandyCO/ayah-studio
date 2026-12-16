@@ -45,6 +45,13 @@ public class SpeechPlugin extends Plugin {
     private static int way = 0;
     private static boolean heardOnce = false;
     private static final String ON_DEVICE = "on-device", DEFAULT = "default";
+    /** Android 13+: the app's own microphone, piped to the recogniser (ClipRecorder): the mic stays on across the
+     *  recogniser's restarts (no off/on, no word lost at a pause) and Recite can keep whole-ayah clips. */
+    private static final ClipRecorder recorder = new ClipRecorder();
+    /** this phone's recogniser does not take a piped source: listen the plain way for the rest of the session */
+    private static boolean pipeBroken = false, pipeHeard = false;
+    private static int pipeQuiet = 0;
+    private boolean piped = false;
 
     private List<Object> ways() {
         if (ways != null) return ways;
@@ -137,6 +144,14 @@ public class SpeechPlugin extends Plugin {
                     });
                 }
                 @Override public void onError(int error) {
+            // a piped source this recogniser never heard anything from: back to the plain way (the app starts again)
+            if (piped && !pipeHeard && (error == 6 || error == 7 ? ++pipeQuiet >= 4 : error != 8)) {
+                pipeBroken = true;
+                release();
+                recorder.stop();
+                notifyListeners("end", new JSObject());
+                return;
+            }
                     main.post(() -> {
                         try { probe.destroy(); } catch (Exception ignored) { }
                         if (done[0]) return;
@@ -180,15 +195,16 @@ public class SpeechPlugin extends Plugin {
 
     private void begin(PluginCall call) {
         final String lang = call.getString("lang", "ar-SA");
+        final boolean record = Boolean.TRUE.equals(call.getBoolean("record", false));
         final ArrayList<String> hints = new ArrayList<>();
         try {
             com.getcapacitor.JSArray arr = call.getArray("hints");
             if (arr != null) for (int i = 0; i < arr.length() && i < 50; i++) hints.add(arr.getString(i));
         } catch (Exception ignored) { }
-        main.post(() -> listen(call, lang, hints));
+        main.post(() -> listen(call, lang, hints, record));
     }
 
-    private void listen(PluginCall call, String lang, ArrayList<String> hints) {
+    private void listen(PluginCall call, String lang, ArrayList<String> hints, boolean record) {
         List<Object> w = ways();
         if (w.isEmpty()) { call.reject("failed", "none"); return; }
         Object how = w.get(Math.min(way, w.size() - 1));
@@ -210,25 +226,68 @@ public class SpeechPlugin extends Plugin {
             it.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L);
             // Android 13+: lean towards the words that come next in the text
             if (Build.VERSION.SDK_INT >= 33 && !hints.isEmpty()) it.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, hints);
+            piped = false;
+            if (record && Build.VERSION.SDK_INT >= 33 && !pipeBroken) {
+                if (!recorder.start()) pipeBroken = true;
+                else {
+                    android.os.ParcelFileDescriptor src = recorder.newPipe();
+                    if (src != null) {
+                        it.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, src);
+                        it.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1);
+                        it.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, android.media.AudioFormat.ENCODING_PCM_16BIT);
+                        it.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, ClipRecorder.RATE);
+                        piped = true;
+                    }
+                }
+            }
+            if (!piped && recorder.on()) recorder.stop(); // the recogniser needs the microphone itself
             sr.startListening(it);
             JSObject r = new JSObject();
+            r.put("recording", piped);
+            r.put("ms", recorder.on() ? recorder.nowMs() : -1);
             r.put("onDevice", onDevice);
             r.put("way", String.valueOf(how));
             call.resolve(r);
         } catch (Exception e) {
             release();
-            if (nextWay()) { listen(call, lang, hints); return; }
+            if (nextWay()) { listen(call, lang, hints, record); return; }
             call.reject("failed", e);
         }
     }
 
     @PluginMethod
     public void stop(PluginCall call) {
-        main.post(this::release);
+        main.post(() -> { release(); recorder.stop(); });
         call.resolve();
     }
 
+    /** The recorder's clock (ms since it started; -1 when it is not recording). */
+    @PluginMethod
+    public void now(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("ms", recorder.on() ? recorder.nowMs() : -1);
+        call.resolve(r);
+    }
+
+    /** One clip {from, to} on the recorder's clock → {audio: base64 Ogg Opus, ms}; encoded off the main thread. */
+    @PluginMethod
+    public void clip(PluginCall call) {
+        long from = call.getLong("from", -1L), to = call.getLong("to", -1L);
+        if (!recorder.on() || from < 0 || to <= from || to - from > 21000) { call.reject("none"); return; }
+        final short[] pcm = recorder.slice(from, to);
+        if (pcm == null) { call.reject("none"); return; }
+        new Thread(() -> {
+            String b64 = ClipRecorder.opus(pcm, getContext().getCacheDir());
+            if (b64 == null) { call.reject("encoder"); return; }
+            JSObject r = new JSObject();
+            r.put("audio", b64);
+            r.put("ms", pcm.length * 1000L / ClipRecorder.RATE);
+            call.resolve(r);
+        }, "recite-clip").start();
+    }
+
     private void release() {
+        recorder.closePipe();
         if (sr == null) return;
         try { sr.cancel(); sr.destroy(); } catch (Exception ignored) { }
         sr = null;
@@ -236,7 +295,7 @@ public class SpeechPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
-        main.post(this::release);
+        main.post(() -> { release(); recorder.stop(); });
     }
 
     private static String first(Bundle b) {
@@ -249,6 +308,8 @@ public class SpeechPlugin extends Plugin {
         private void send(String name, String text) {
             JSObject o = new JSObject();
             o.put("text", text);
+            o.put("ms", recorder.on() ? recorder.nowMs() : -1);
+            if (piped && !text.isEmpty()) { pipeHeard = true; pipeQuiet = 0; }
             notifyListeners(name, o);
         }
         @Override public void onReadyForSpeech(Bundle params) { }

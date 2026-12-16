@@ -43,7 +43,15 @@ const store = {
   set hide(v: boolean) { try { localStorage.setItem('reciteHide', v ? '1' : '0'); } catch { /* blocked */ } },
 };
 
-interface Card { kind: 'mistake' | 'again' | 'slower'; ms: Mistake[]; hist: number; more: boolean; verdict?: 'good' | 'not' }
+type Why = 'right' | 'qiraah' | 'noise' | 'cut';
+const WHYS: Why[] = ['right', 'qiraah', 'noise', 'cut'];
+interface Card {
+  kind: 'mistake' | 'again' | 'slower'; ms: Mistake[]; hist: number; more: boolean; verdict?: 'good' | 'not';
+  /** "Not a mistake": why (optional, one tap); `ask`: the one-time "help Monaya listen better?" row is up */
+  why?: Why; ask?: boolean;
+  /** the ayah's recording, cut when the card came up (phase 3); `sent`: queued or dropped once the card left */
+  clip?: Promise<{ audio: string; ms: number } | null>; sent?: boolean;
+}
 
 let running: { stop(finish: boolean): void } | null = null;
 /** Ends Recite mode if it is on (another screen opened). */
@@ -60,6 +68,8 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   const words: RWord[] = await reciteWords(start, Math.min(604, start + 1));
   if (!words.length) return;
   mark('ev:recite');
+  const [{ helpChoice, helpOn, setHelp, queueClip, watchClips }, { kidsOn }] = await Promise.all([import('./harakatClips'), import('../data/kids')]);
+  watchClips();
 
   let forms: Set<string> | null = null, sim: Awaited<ReturnType<typeof similarKnow>> | null = null;
   void quranForms().then((f) => { forms = f; }).catch(() => {});
@@ -131,10 +141,16 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   let follower: { stop(): void } | null = null;
   let ownUntil = 0, ownOn = false; // the app's own sound and half a second after it: not the reciter
   const echo = () => ownOn || performance.now() < ownUntil;
+  // when each word was reached (performance.now()), for the ayah's clip (phase 3)
+  const wordAt = new Map<number, number>();
+  let reached = 0;
   function heard(text: string, final: boolean) {
     if (!alive) return;
     if (echo()) { if (final) session.drop(); return; }
-    const changed = session.hear(text, final, performance.now());
+    const now = performance.now();
+    const changed = session.hear(text, final, now);
+    for (; reached < Math.min(session.cursor, session.words.length); reached++) if (!wordAt.has(reached)) wordAt.set(reached, now);
+    if (session.cursor < reached) reached = Math.max(0, session.cursor);
     if (session.found && !big) big = true;
     if (session.cursor > 0) {
       const w = session.words[Math.min(session.cursor, session.words.length) - 1];
@@ -208,8 +224,38 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   }
 
   // —— the card ——
+  // —— phase 3: the ayah's recording with each card (only kept for those who said yes; never in the Kids space) ——
+  const clipWanted = () => helpChoice() !== 'off' && !kidsOn() && fl.recording();
+  function clipFor(c: Card) {
+    if (c.clip || !clipWanted()) return;
+    const m = c.ms[0];
+    const idx = session.words.map((w, k) => (w.s === m.s && w.a === m.a ? k : -1)).filter((k) => k >= 0);
+    const ts = idx.map((k) => wordAt.get(k)).filter((t): t is number => t !== undefined);
+    if (!ts.length) return;
+    // the recogniser hears a word ~0.5-1.5 s after it is said: start earlier, end a little after
+    let from = Math.min(...ts) - 1800, to = Math.max(...ts) + 900;
+    if (to - from > 20_000) {
+      const at = wordAt.get(idxOf(m)) ?? to;
+      from = Math.max(from, Math.min(at - 12_000, to - 20_000)); to = from + 20_000;
+    }
+    c.clip = fl.takeClip(from, to);
+  }
+  function sendClip(c: Card | null) {
+    if (!c || c.sent || !c.clip) return;
+    c.sent = true;
+    const m = c.ms[0], ayah = session.words.filter((w) => w.s === m.s && w.a === m.a).map((w) => w.text);
+    void c.clip.then((r) => {
+      if (!r || !helpOn()) return;
+      queueClip({
+        s: m.s, a: m.a, words: ayah, verdict: c.verdict ?? null, why: c.why ?? null, level: session.level, ms: r.ms, audio: r.audio,
+        flag: { kind: c.kind, ms: c.ms.map((x) => ({ w: x.w, type: x.type, was: x.was ?? null, expect: x.expect, heard: x.heard, conf: Math.round(x.conf * 100) / 100, src: x.src, mix: x.mix ?? null })) },
+      });
+    });
+  }
   function nextCard() {
+    sendClip(shownCard);
     shownCard = cards.shift() ?? null;
+    if (shownCard) clipFor(shownCard);
     shownStep++;
     paintCard();
   }
@@ -219,7 +265,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     const c = shownCard;
     if (!c) { card.set(null); push(); setTimeout(push, 260); return; }
     const m = c.ms[0], ref = uiRef(meta[m.s - 1], m.a);
-    const close = { label: rct('rc.close'), icon: 'close', on: () => { seen(c); cards.length = 0; shownCard = null; paintCard(); } };
+    const close = { label: rct('rc.close'), icon: 'close', on: () => { seen(c); sendClip(c); cards.length = 0; shownCard = null; paintCard(); } };
     const nextA = cards.length ? { label: rct('rc.next'), on: () => { seen(c); nextCard(); } } : undefined;
     const ayahWords = () => session.words.filter((w) => w.s === m.s && w.a === m.a);
     let model: ReciteCardModel;
@@ -243,18 +289,28 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         if (c.verdict) return;
         c.verdict = v;
         feedback({ ...m, verdict: v } as Mistake & { verdict: 'good' | 'not' });
+        if (c.clip && helpChoice() === null) c.ask = true;
         mark(v === 'good' ? 'ev:recite-good' : 'ev:recite-not');
         if (v === 'not') { session.forgive(m); for (const x of keysFor(m)) { red.delete(x); unseen.delete(x); } paintBar(); push(); }
-        toast(`✓ ${rct('rc.thanks')}`, { brief: true });
+        if (!c.ask) toast(`✓ ${rct('rc.thanks')}`, { brief: true });
         paintCard();
       };
+      const whyRow = c.verdict === 'not' ? {
+        title: rct('rc.whyQ'), picked: c.why ? WHYS.indexOf(c.why) : -1,
+        acts: WHYS.map((w) => ({ label: rct(`rc.why.${w}` as 'rc.why.right'), on: () => { c.why = c.why === w ? undefined : w; paintCard(); } })),
+      } : undefined;
+      const askRow = c.ask ? {
+        text: rct('rc.askClip'),
+        yes: { label: rct('rc.askYes'), on: () => { setHelp(true); c.ask = false; toast(`✓ ${rct('rc.thanks')}`, { brief: true }); paintCard(); } },
+        no: { label: rct('rc.askNo'), on: () => { setHelp(false); c.ask = false; paintCard(); } },
+      } : undefined;
       model = {
         kind: 'mistake', tag: rct(m.type === 'skip' ? 'rc.tSkip' : m.type === 'extra' ? 'rc.tExtra' : 'rc.tWrong'), ref,
         words: shown || undefined, title: m.type === 'extra' && m.heard ? rct('rc.youSaid', { w: m.heard }) : undefined,
         more: m.type === 'extra' ? more.slice(1) : more, showMore: c.more,
         moreAct: { label: rct('rc.more'), text: rct('rc.more'), on: () => { c.more = !c.more; paintCard(); } },
         hear: { label: rct('rc.hearRight'), text: rct('rc.hearRight'), on: () => void hearRight(m.s, m.a, Math.max(0, i - 2), i + 2) },
-        good: { label: rct('rc.good'), on: verdict('good') }, not: { label: rct('rc.not'), on: verdict('not') }, verdict: c.verdict,
+        good: { label: rct('rc.good'), on: verdict('good') }, not: { label: rct('rc.not'), on: verdict('not') }, verdict: c.verdict, why: whyRow, ask: askRow,
         close, next: nextA, step: cards.length || shownStep > 1 ? `${shownStep}/${shownStep + cards.length}` : undefined,
       };
     }
@@ -264,9 +320,10 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   function redo(c: Card) {
     const m = c.ms[0];
     session.redo(m.s, m.a);
+    session.words.forEach((w, k) => { if (w.s === m.s && w.a === m.a) wordAt.delete(k); });
     for (const x of c.ms) for (const k of keysFor(x)) { red.delete(k); unseen.delete(k); }
     for (const w of session.words) if (w.s === m.s && w.a === m.a) for (const k of keysOf(w)) { red.delete(k); unseen.delete(k); }
-    seen(c); shownCard = null;
+    seen(c); sendClip(c); shownCard = null;
     if (cards.length) nextCard(); else paintCard();
     paintBar(); push();
     if (!listening) void listen();
@@ -338,6 +395,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     cancelAnimationFrame(raf);
     follower?.stop(); follower = null;
     playRun++; audio.pause();
+    sendClip(shownCard);
     offTap();
     removeEventListener('popstate', onPop); removeEventListener('hashchange', onHash);
     removeEventListener('bar-room', onRoom); removeEventListener('resize', onRoom); removeEventListener('theme-changed', onRoom);

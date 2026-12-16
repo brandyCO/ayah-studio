@@ -14,10 +14,11 @@ import type { PartResult } from './harakatClips';
 
 interface SpeechNative {
   available(): Promise<{ available: boolean; onDevice: boolean; arabic?: 'yes' | 'no' | 'unknown' }>;
-  start(o: { lang: string; hints?: string[] }): Promise<{ onDevice: boolean; way?: string }>;
+  start(o: { lang: string; hints?: string[]; record?: boolean }): Promise<{ onDevice: boolean; way?: string; recording?: boolean; ms?: number }>;
   mic(): Promise<{ granted: boolean }>;
   stop(): Promise<void>;
-  addListener(e: 'partial' | 'result', f: (d: { text: string }) => void): Promise<PluginListenerHandle>;
+  clip(o: { from: number; to: number }): Promise<{ audio: string; ms: number }>;
+  addListener(e: 'partial' | 'result', f: (d: { text: string; ms?: number }) => void): Promise<PluginListenerHandle>;
   addListener(e: 'end', f: () => void): Promise<PluginListenerHandle>;
   addListener(e: 'error', f: (d: { code: number }) => void): Promise<PluginListenerHandle>;
 }
@@ -96,6 +97,21 @@ export interface FollowUse { engine: string; way: string; ms: number; parts: num
 let use: FollowUse | null = null;
 export const followUse = (): FollowUse | null => use;
 export function resetFollowUse() { use = null; }
+// Android 13+: the app keeps its own microphone on and pipes it to the recogniser (SpeechPlugin / ClipRecorder), so
+// the mic never goes off and on at a pause and Recite can keep whole-ayah clips. The recorder's clock (ms) arrives
+// with each event; `recBase` turns performance.now() into it.
+let recBase: number | null = null;
+const clock = (ms: number | undefined) => { if (typeof ms === 'number' && ms >= 0) recBase = ms - performance.now(); };
+/** True while the phone records the recitation itself (clips can be cut). */
+export const recording = () => recBase !== null;
+/** A clip between two performance.now() times (≤ 20 s), as base64 Ogg Opus; null when it cannot. */
+export async function takeClip(fromPerf: number, toPerf: number): Promise<{ audio: string; ms: number } | null> {
+  if (recBase === null || !native()) return null;
+  const from = Math.max(0, Math.round(fromPerf + recBase)), to = Math.round(toPerf + recBase);
+  if (to - from < 300) return null;
+  try { return await Speech.clip({ from, to: Math.min(to, from + 20_000) }); } catch { return null; }
+}
+
 /** Nothing heard for this long: the microphone stops by itself. */
 const QUIET_MS = 20_000;
 
@@ -132,13 +148,14 @@ export async function startFollow(on: FollowHandlers): Promise<Follower | null> 
     const again = async () => {
       if (!alive) return;
       try {
-        const r = await Speech.start({ lang: 'ar-SA', hints: on.hints?.() ?? [] });
+        const r = await Speech.start({ lang: 'ar-SA', hints: on.hints?.() ?? [], record: true });
+        if (r.recording) clock(r.ms); else recBase = null;
         u.engine = `${Capacitor.getPlatform()}${r.onDevice ? '-device' : ''}`; u.way = String(r.way ?? '').slice(0, 80);
       }
       catch (e) { lastCode = lastCode || -1; finish(String((e as { code?: string })?.code ?? e).includes('denied') ? 'denied' : 'failed'); }
     };
-    subs.push(await Speech.addListener('partial', (d) => { if (alive && d.text) { fails = 0; got(d.text, false); } }));
-    subs.push(await Speech.addListener('result', (d) => { if (alive) { if (d.text) fails = 0; got(d.text ?? '', true); } }));
+    subs.push(await Speech.addListener('partial', (d) => { clock(d.ms); if (alive && d.text) { fails = 0; got(d.text, false); } }));
+    subs.push(await Speech.addListener('result', (d) => { clock(d.ms); if (alive) { if (d.text) fails = 0; got(d.text ?? '', true); } }));
     // 7 no match, 6 silence: just listen again; 8 busy: again a little later; 9 no permission; others a few
     // times, then give up (the plugin has already tried every recogniser on the phone for 12/13)
     let wait = 60;
@@ -149,7 +166,7 @@ export async function startFollow(on: FollowHandlers): Promise<Follower | null> 
       else if (d.code !== 6 && d.code !== 7 && ++fails > 4) { lastCode = d.code; finish('failed'); }
     }));
     subs.push(await Speech.addListener('end', () => { if (alive) window.setTimeout(() => void again(), wait); }));
-    stopNow = () => { void Speech.stop(); subs.forEach((x) => void x.remove()); };
+    stopNow = () => { recBase = null; void Speech.stop(); subs.forEach((x) => void x.remove()); };
     await again();
     return { stop: () => finish('stopped') };
   }
