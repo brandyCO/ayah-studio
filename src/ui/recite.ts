@@ -64,6 +64,7 @@ export const stopRecite = () => running?.stop(false);
 export async function startRecite(host: ReciteHost): Promise<void> {
   if (running) return;
   const fl = await import('./follow');
+  void fl.cloudReady().then((ok) => { if (ok) fl.warmCloud(); }); // the server starts while the mic and page get ready
   if (!(await fl.followSupported())) { toast(rct('rc.noVoice')); return; }
   if (!(await fl.askMic())) { toast(rct('rc.noMic')); return; }
   const [{ loadMeta }] = await Promise.all([import('../data/quran')]);

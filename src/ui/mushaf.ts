@@ -225,10 +225,13 @@ export async function showMushaf(root: HTMLElement, n: number, focusAyah?: numbe
   if (kit) void Promise.all([import('../native/shellBar'), import('../native/readerBars')]).then(([sb, rb]) => { nowBars = () => { sb.shellBarNow(); rb.barsMoved(); }; }).catch(() => {});
   const movedBars = () => { if (!kit) return; if (nowBars) nowBars(); else requestAnimationFrame(() => setTimeout(() => void import('../native/readerBars').then((m) => m.barsMoved()), 0)); };
   let tabsT = 0;
+  let warmed = 0;
   const toggleBar = (show = !bar.classList.contains('show')) => {
     if (show && document.body.classList.contains('reciting')) return; // Recite mode keeps the bars away
     bar.classList.toggle('show', show);
     if (show && !topNb) fitTitle();
+    // the bar holds Recite: wake our harakat server now (Cloud Run starts from zero), so it is ready by the first ayah
+    if (show && Date.now() - warmed > 300_000 && 'Capacitor' in window) { warmed = Date.now(); setTimeout(() => void import('./follow').then((f) => f.cloudReady().then((ok) => { if (ok) f.warmCloud(); })).catch(() => {}), 400); }
     // The tab bar comes up with the title bar. The phone's title bar says when it starts sliding in (on a cold start it
     // can be a moment late), and the tab bar comes up on that beat: the two always move together, never one without
     // the other (Marwan 2026-12-07; QA at 6x: the first tap brought the tab bar alone).
