@@ -269,15 +269,22 @@ public class SpeechPlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** One clip {from, to} on the recorder's clock → {audio: base64 Ogg Opus, ms}; encoded off the main thread. */
+    /** One clip {from, to} on the recorder's clock → {audio: base64 Ogg Opus, ms}; encoded off the main thread.
+     *  {pcm: true}: the raw 16 kHz mono PCM16 (little-endian) instead, ≤ 30 s, for our harakat server's check. */
     @PluginMethod
     public void clip(PluginCall call) {
         long from = call.getLong("from", -1L), to = call.getLong("to", -1L);
-        if (!recorder.on() || from < 0 || to <= from || to - from > 21000) { call.reject("none"); return; }
+        final boolean raw = Boolean.TRUE.equals(call.getBoolean("pcm", false));
+        if (!recorder.on() || from < 0 || to <= from || to - from > (raw ? 30500 : 21000)) { call.reject("none"); return; }
         final short[] pcm = recorder.slice(from, to);
         if (pcm == null) { call.reject("none"); return; }
         new Thread(() -> {
-            String b64 = ClipRecorder.opus(pcm, getContext().getCacheDir());
+            String b64;
+            if (raw) {
+                java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(pcm.length * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                bb.asShortBuffer().put(pcm);
+                b64 = android.util.Base64.encodeToString(bb.array(), android.util.Base64.NO_WRAP);
+            } else b64 = ClipRecorder.opus(pcm, getContext().getCacheDir());
             if (b64 == null) { call.reject("encoder"); return; }
             JSObject r = new JSObject();
             r.put("audio", b64);

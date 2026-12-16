@@ -43,6 +43,10 @@ const store = {
   set hide(v: boolean) { try { localStorage.setItem('reciteHide', v ? '1' : '0'); } catch { /* blocked */ } },
 };
 
+/** The card's tag per mistake type (the cloud's kinds have their own). */
+const TAG: Partial<Record<Mistake['type'], Parameters<typeof rct>[0]>> = {
+  skip: 'rc.tSkip', extra: 'rc.tExtra', wrong: 'rc.tWrong', haraka: 'rc.tHaraka', madd: 'rc.tMadd', 'madd+': 'rc.tMaddPlus', shadda: 'rc.tShadda', 'shadda+': 'rc.tShaddaPlus',
+};
 type Why = 'right' | 'qiraah' | 'noise' | 'cut';
 const WHYS: Why[] = ['right', 'qiraah', 'noise', 'cut'];
 interface Card {
@@ -70,6 +74,9 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   mark('ev:recite');
   const [{ helpChoice, helpOn, setHelp, queueClip, watchClips }, { kidsOn }] = await Promise.all([import('./harakatClips'), import('../data/kids')]);
   watchClips();
+  // phase 2: our harakat server checks each ayah once it ends (signed in, the phone records itself; never for Kids)
+  let cloudOn = false;
+  void fl.cloudReady().then((ok) => { cloudOn = ok && !kidsOn(); if (cloudOn) fl.warmCloud(); });
 
   let forms: Set<string> | null = null, sim: Awaited<ReturnType<typeof similarKnow>> | null = null;
   void quranForms().then((f) => { forms = f; }).catch(() => {});
@@ -95,7 +102,11 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     return k < 0 ? [] : keysOf(session.words[k]);
   };
   function release() {
-    for (const ms of session.take()) {
+    for (const ms of session.take()) showAyah(ms);
+    if (!shownCard && cards.length) nextCard();
+  }
+  function showAyah(ms: Mistake[]) {
+    {
       const shown = ms.filter((m) => SHOWN.has(m.type)), soft = ms.filter((m) => m.type === 'again');
       const hist = noteMistakes(shown);
       for (const m of shown) for (const k of keysFor(m)) { if (m.type !== 'extra') red.set(k, m); unseen.add(k); }
@@ -104,7 +115,6 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       if (!shown.length && soft.length) cards.push({ kind: 'again', ms: soft, hist: 0, more: false });
       if (shown.length) mark('ev:recite-flag');
     }
-    if (!shownCard && cards.length) nextCard();
   }
 
   // —— the phone ——
@@ -161,7 +171,58 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       void reciteWords(lastPage + 1, lastPage + 1).then((more) => { if (!alive) return; session.extend(more); lastPage++; tint(more); }).finally(() => { loading = false; });
     }
     release();
+    if (cloudOn) for (const key of session.doneAyat()) if (!checked.has(key)) { checked.add(key); const [s, a] = key.split(':').map(Number); void checkAyah(s, a); }
     if (changed) { paintBar(); push(); }
+  }
+
+  // —— the cloud check of each ayah (phase 2) ——
+  const checked = new Set<string>();
+  let cleanClips = 0;
+  /** The ayah's recording window (performance.now()): the recogniser hears a word ~0.5-1.5 s after it is said. */
+  function ayahSpan(idx: number[]): [number, number] | null {
+    const ts = idx.map((k) => wordAt.get(k)).filter((t): t is number => t !== undefined);
+    return ts.length ? [Math.min(...ts) - 1800, Math.max(...ts) + 900] : null;
+  }
+  async function checkAyah(s: number, a: number) {
+    const idx = session.words.map((w, k) => (w.s === s && w.a === a ? k : -1)).filter((k) => k >= 0);
+    // ≤ 28 s a request: a long ayah goes in pieces of words
+    const parts: number[][] = [];
+    for (const k of idx) {
+      const t = wordAt.get(k), cur = parts[parts.length - 1], t0 = cur ? wordAt.get(cur[0]) : undefined;
+      if (cur && (t === undefined || t0 === undefined || t - t0 < 25_000)) cur.push(k); else parts.push([k]);
+    }
+    const found: Mistake[] = [];
+    let asked = false;
+    for (const part of parts) {
+      const span = ayahSpan(part);
+      if (!span || !alive) continue;
+      const r = await fl.cloudCheck(span[0], span[1], part.map((k) => session.words[k].text), session.level);
+      if (!r || !alive || !checked.has(`${s}:${a}`)) return;
+      asked = true;
+      const phone = session.badNow();
+      for (const [i, kd] of Object.entries(r.kinds)) {
+        const k = part[Number(i)], w = session.words[k];
+        if (!w || phone.has(k) || keysOf(w).some((x) => red.has(x))) continue;
+        found.push({ s, a, w: w.i + 1, type: kd.type as Mistake['type'], expect: w.text, heard: kd.heard, conf: kd.conf, src: 'cloud', at: null });
+      }
+    }
+    if (!asked) return;
+    const shown = found.filter((m) => SHOWN.has(m.type));
+    const ms = shown.length ? shown : found.slice(0, 1);
+    if (ms.length) {
+      ms.sort((x, y) => x.w - y.w);
+      session.judged.push(...ms);
+      showAyah(ms);
+      if (!shownCard && cards.length) nextCard();
+      paintBar(); push();
+    } else if (helpOn() && clipWanted() && cleanClips < 4 && Math.random() < 1 / 8) {
+      // a few clean ayat too, so the next training round also learns what right sounds like
+      const span = ayahSpan(idx);
+      if (!span) return;
+      cleanClips++;
+      const r = await fl.takeClip(span[0], Math.min(span[1], span[0] + 20_000));
+      if (r) queueClip({ s, a, words: idx.map((k) => session.words[k].text), verdict: null, why: null, level: session.level, ms: r.ms, audio: r.audio, flag: { kind: 'clean', ms: [] } });
+    }
   }
   async function listen() {
     if (follower || !alive) return;
@@ -230,10 +291,9 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     if (c.clip || !clipWanted()) return;
     const m = c.ms[0];
     const idx = session.words.map((w, k) => (w.s === m.s && w.a === m.a ? k : -1)).filter((k) => k >= 0);
-    const ts = idx.map((k) => wordAt.get(k)).filter((t): t is number => t !== undefined);
-    if (!ts.length) return;
-    // the recogniser hears a word ~0.5-1.5 s after it is said: start earlier, end a little after
-    let from = Math.min(...ts) - 1800, to = Math.max(...ts) + 900;
+    const span = ayahSpan(idx);
+    if (!span) return;
+    let [from, to] = span;
     if (to - from > 20_000) {
       const at = wordAt.get(idxOf(m)) ?? to;
       from = Math.max(from, Math.min(at - 12_000, to - 20_000)); to = from + 20_000;
@@ -305,7 +365,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         no: { label: rct('rc.askNo'), on: () => { setHelp(false); c.ask = false; paintCard(); } },
       } : undefined;
       model = {
-        kind: 'mistake', tag: rct(m.type === 'skip' ? 'rc.tSkip' : m.type === 'extra' ? 'rc.tExtra' : 'rc.tWrong'), ref,
+        kind: 'mistake', tag: rct(TAG[m.type] ?? 'rc.tWrong'), ref,
         words: shown || undefined, title: m.type === 'extra' && m.heard ? rct('rc.youSaid', { w: m.heard }) : undefined,
         more: m.type === 'extra' ? more.slice(1) : more, showMore: c.more,
         moreAct: { label: rct('rc.more'), text: rct('rc.more'), on: () => { c.more = !c.more; paintCard(); } },
@@ -320,6 +380,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   function redo(c: Card) {
     const m = c.ms[0];
     session.redo(m.s, m.a);
+    checked.delete(`${m.s}:${m.a}`);
     session.words.forEach((w, k) => { if (w.s === m.s && w.a === m.a) wordAt.delete(k); });
     for (const x of c.ms) for (const k of keysFor(x)) { red.delete(k); unseen.delete(k); }
     for (const w of session.words) if (w.s === m.s && w.a === m.a) for (const k of keysOf(w)) { red.delete(k); unseen.delete(k); }

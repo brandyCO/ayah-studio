@@ -17,7 +17,7 @@ interface SpeechNative {
   start(o: { lang: string; hints?: string[]; record?: boolean }): Promise<{ onDevice: boolean; way?: string; recording?: boolean; ms?: number }>;
   mic(): Promise<{ granted: boolean }>;
   stop(): Promise<void>;
-  clip(o: { from: number; to: number }): Promise<{ audio: string; ms: number }>;
+  clip(o: { from: number; to: number; pcm?: boolean }): Promise<{ audio: string; ms: number }>;
   addListener(e: 'partial' | 'result', f: (d: { text: string; ms?: number }) => void): Promise<PluginListenerHandle>;
   addListener(e: 'end', f: () => void): Promise<PluginListenerHandle>;
   addListener(e: 'error', f: (d: { code: number }) => void): Promise<PluginListenerHandle>;
@@ -110,6 +110,42 @@ export async function takeClip(fromPerf: number, toPerf: number): Promise<{ audi
   const from = Math.max(0, Math.round(fromPerf + recBase)), to = Math.round(toPerf + recBase);
   if (to - from < 300) return null;
   try { return await Speech.clip({ from, to: Math.min(to, from + 20_000) }); } catch { return null; }
+}
+
+// —— Recite mode's cloud check (phase 2): the phone's recogniser keeps the glow; at each ayah's end the ayah's own
+// recording (the app's microphone, ClipRecorder) goes to our harakat server, which checks every said word against its
+// written form and each one-mark change (server/harakat/kinds.py). Signed in only; nothing is kept on the server.
+export interface CloudKind { type: string; heard: string | null; margin: number; conf: number }
+export interface CloudResult { said: number[]; skipped: number[]; kinds: Record<string, CloudKind>; at: Record<string, [number, number]>; ms: number; seconds: number }
+let warmAt = 0;
+/** Whether Recite can ask the cloud (server set, signed in, the phone records itself). */
+export async function cloudReady(): Promise<boolean> { return !!HARAKAT && native() && !!(await serverToken()); }
+/** Wakes the server (Cloud Run scales to zero) when Recite opens, so the first ayah's check does not wait for it. */
+export function warmCloud() {
+  if (!HARAKAT || Date.now() - warmAt < 60_000) return;
+  warmAt = Date.now();
+  void fetch(`${HARAKAT}/health`, { cache: 'no-store' }).catch(() => {});
+}
+/** The recitation between two performance.now() times (≤ 30 s), checked against `words` (as written, from the first
+ *  word said in that time). Null when it cannot be asked (offline, signed out, limit, too short). */
+export async function cloudCheck(fromPerf: number, toPerf: number, words: string[], level: string): Promise<CloudResult | null> {
+  if (!HARAKAT || recBase === null || !native()) return null;
+  const from = Math.max(0, Math.round(fromPerf + recBase)), to = Math.min(Math.round(toPerf + recBase), from + 30_000);
+  if (to - from < 600) return null;
+  const token = await serverToken();
+  if (!token) return null;
+  try {
+    const { audio } = await Speech.clip({ from, to, pcm: true });
+    warmAt = Date.now();
+    const res = await fetch(`${HARAKAT}/check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ audio, words: words.slice(0, 120), level }),
+    });
+    if (!res.ok) return null;
+    const r = await res.json() as Partial<CloudResult>;
+    return { said: r.said ?? [], skipped: r.skipped ?? [], kinds: r.kinds ?? {}, at: r.at ?? {}, ms: r.ms ?? 0, seconds: r.seconds ?? 0 };
+  } catch { return null; }
 }
 
 /** Nothing heard for this long: the microphone stops by itself. */
