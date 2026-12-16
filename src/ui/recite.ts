@@ -96,6 +96,8 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   const unseen = new Set<number>(); // keys whose card has not been seen yet (they keep their dot)
   const cards: Card[] = [];
   let shownCard: Card | null = null, shownStep = 0;
+  /** cards already looked at: a tap on the pill shows them again once the new ones are read */
+  const done: Card[] = [];
   const idxOf = (m: Mistake) => session.words.findIndex((w) => w.s === m.s && w.a === m.a && w.i === m.w - 1);
   const keysFor = (m: Mistake) => {
     let k = idxOf(m);
@@ -104,7 +106,6 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   };
   function release() {
     for (const ms of session.take()) showAyah(ms);
-    if (!shownCard && cards.length) nextCard();
   }
   function showAyah(ms: Mistake[]) {
     {
@@ -143,7 +144,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       x: v.left, y: v.top, w: v.width, h: Math.max(80, bottom - v.top), glowY,
       from: Math.max(start, p - 1), to: Math.min(lastPage, p + 1), lens: c ? keysOf(c)[0] : 0,
       said, bad: [...red.keys()], dots, gold: [...gold], green: [...green],
-      colors: { ink, back: argb(solidPaper(host.view)), said: dark() ? '#ff7fb2ff' : '#ff2f6fdb', bad: '#ffff4b4b', gold: dark() ? '#ffffc800' : '#ffc99700', green: dark() ? '#ff7ee05a' : '#ff3f9a00',
+      colors: { ink, back: argb(solidPaper(host.view)), said: dark() ? '#ff7fb2ff' : '#ff2f6fdb', bad: '#ffff8fa8', gold: dark() ? '#ffffc800' : '#ffc99700', green: dark() ? '#ff7ee05a' : '#ff3f9a00',
         lens: '#339a6bff', glowA: '#ff5b3fbf', glowB: '#ff9a6bff', glowC: '#ffffc800' },
     };
   }
@@ -172,13 +173,10 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       void reciteWords(lastPage + 1, lastPage + 1).then((more) => { if (!alive) return; session.extend(more); lastPage++; tint(more); }).finally(() => { loading = false; });
     }
     release();
-    lastSaid = now;
     if (cloudOn) {
       let ended = false;
       for (const key of session.doneAyat()) if (!checked.has(key)) { checked.add(key); ended = true; const [s, a] = key.split(':').map(Number); asks = asks.then(() => checkAyah(s, a)); }
-      if (ended) flushLate(); // an ayah just ended: the reciter is between ayat, a good moment for earlier cloud cards
-      clearTimeout(lateT);
-      if (late.length) lateT = window.setTimeout(flushLate, PAUSE_MS);
+      if (ended) flushLate();
     }
     if (changed) { paintBar(); push(); }
   }
@@ -188,15 +186,12 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   let cleanClips = 0;
   // One check at a time, in order: while the server wakes (~8 s cold) the ayat simply wait their turn; reciting never waits.
   let asks: Promise<void> = Promise.resolve();
-  // Cloud cards arrive while the next ayah is being recited: they wait for a pause or the next ayah's end.
-  const PAUSE_MS = 1500;
-  let late: Mistake[][] = [], lateT = 0, lastSaid = 0;
+  // Cloud results land quietly: the word gets its dot and the pill counts one more; nothing opens over the page.
+  let late: Mistake[][] = [];
   function flushLate() {
-    clearTimeout(lateT);
     if (!alive || !late.length) return;
     for (const ms of late) showAyah(ms);
     late = [];
-    if (!shownCard && cards.length) nextCard();
     paintBar(); push();
   }
   /** The ayah's recording window (performance.now()): the recogniser hears a word ~0.5-1.5 s after it is said. */
@@ -234,7 +229,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       ms.sort((x, y) => x.w - y.w);
       session.judged.push(...ms);
       late.push(ms);
-      if (performance.now() - lastSaid >= PAUSE_MS) flushLate();
+      flushLate();
     } else if (helpOn() && clipWanted() && cleanClips < 4 && Math.random() < 1 / 8) {
       // a few clean ayat too, so the next training round also learns what right sounds like
       const span = ayahSpan(idx);
@@ -290,7 +285,8 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     const m: ReciteBarModel = {
       title: session.found ? refNow() : rct('rc.btn'),
       sub: listening ? (session.found ? `${rct('rc.level')}: ${rct(`rc.${session.level}`)}` : rct('rc.listening')) : rct('rc.paused'),
-      listening, hide, mistakes: n, mistakesLabel: n ? rct('rc.mistakes', { n }) : '',
+      listening, hide, mistakes: n, mistakesLabel: n ? rct('rc.mistakes', { n }) : '', fresh: cards.length,
+      review: { label: n ? rct('rc.mistakes', { n }) : '', on: () => openCards() },
       stop: { label: rct('rc.stop'), icon: 'close', on: () => stop(true) },
       mic: { label: rct('rc.mic'), icon: listening ? 'mic' : 'micOff', on: () => (listening ? pauseListening() : void listen()) },
       hideAct: { label: hide ? rct('rc.show') : rct('rc.hide'), icon: 'show', on: () => { hide = !hide; store.hide = hide; if (!hide) hiddenAll = false; paintBar(); push(); } },
@@ -332,6 +328,14 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       });
     });
   }
+  /** The pill: the new mistakes first, then (once all are read) every one of this session again. */
+  function openCards() {
+    if (shownCard) { done.push(shownCard); sendClip(shownCard); shownCard = null; paintCard(); paintBar(); return; } // a second tap folds it away
+    if (!cards.length && done.length) cards.push(...done.splice(0));
+    shownStep = 0;
+    if (cards.length) nextCard();
+    paintBar();
+  }
   function nextCard() {
     sendClip(shownCard);
     shownCard = cards.shift() ?? null;
@@ -345,8 +349,8 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     const c = shownCard;
     if (!c) { card.set(null); push(); setTimeout(push, 260); return; }
     const m = c.ms[0], ref = uiRef(meta[m.s - 1], m.a);
-    const close = { label: rct('rc.close'), icon: 'close', on: () => { seen(c); sendClip(c); cards.length = 0; shownCard = null; paintCard(); } };
-    const nextA = cards.length ? { label: rct('rc.next'), on: () => { seen(c); nextCard(); } } : undefined;
+    const close = { label: rct('rc.close'), icon: 'close', on: () => { seen(c); sendClip(c); done.push(c); shownCard = null; shownStep = 0; paintCard(); paintBar(); } };
+    const nextA = cards.length ? { label: rct('rc.next'), on: () => { seen(c); done.push(c); nextCard(); paintBar(); } } : undefined;
     const ayahWords = () => session.words.filter((w) => w.s === m.s && w.a === m.a);
     let model: ReciteCardModel;
     if (c.kind === 'slower') {
@@ -472,7 +476,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
 
   function stop(finish: boolean, popped = false, left = false) {
     if (!alive) return;
-    alive = false; running = null; clearTimeout(lateT);
+    alive = false; running = null;
     cancelAnimationFrame(raf);
     follower?.stop(); follower = null;
     playRun++; audio.pause();
