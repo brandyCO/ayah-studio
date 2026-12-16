@@ -145,6 +145,7 @@ export async function cloudCheck(fromPerf: number, toPerf: number, words: string
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ audio, words: words.slice(0, 120), level }),
+      signal: AbortSignal.timeout?.(40_000), // a cold start is ~8 s; past this the ayah just goes unchecked
     });
     if (!res.ok) return null;
     const r = await res.json() as Partial<CloudResult>;

@@ -172,13 +172,33 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       void reciteWords(lastPage + 1, lastPage + 1).then((more) => { if (!alive) return; session.extend(more); lastPage++; tint(more); }).finally(() => { loading = false; });
     }
     release();
-    if (cloudOn) for (const key of session.doneAyat()) if (!checked.has(key)) { checked.add(key); const [s, a] = key.split(':').map(Number); void checkAyah(s, a); }
+    lastSaid = now;
+    if (cloudOn) {
+      let ended = false;
+      for (const key of session.doneAyat()) if (!checked.has(key)) { checked.add(key); ended = true; const [s, a] = key.split(':').map(Number); asks = asks.then(() => checkAyah(s, a)); }
+      if (ended) flushLate(); // an ayah just ended: the reciter is between ayat, a good moment for earlier cloud cards
+      clearTimeout(lateT);
+      if (late.length) lateT = window.setTimeout(flushLate, PAUSE_MS);
+    }
     if (changed) { paintBar(); push(); }
   }
 
   // —— the cloud check of each ayah (phase 2) ——
   const checked = new Set<string>();
   let cleanClips = 0;
+  // One check at a time, in order: while the server wakes (~8 s cold) the ayat simply wait their turn; reciting never waits.
+  let asks: Promise<void> = Promise.resolve();
+  // Cloud cards arrive while the next ayah is being recited: they wait for a pause or the next ayah's end.
+  const PAUSE_MS = 1500;
+  let late: Mistake[][] = [], lateT = 0, lastSaid = 0;
+  function flushLate() {
+    clearTimeout(lateT);
+    if (!alive || !late.length) return;
+    for (const ms of late) showAyah(ms);
+    late = [];
+    if (!shownCard && cards.length) nextCard();
+    paintBar(); push();
+  }
   /** The ayah's recording window (performance.now()): the recogniser hears a word ~0.5-1.5 s after it is said. */
   function ayahSpan(idx: number[]): [number, number] | null {
     const ts = idx.map((k) => wordAt.get(k)).filter((t): t is number => t !== undefined);
@@ -213,9 +233,8 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     if (ms.length) {
       ms.sort((x, y) => x.w - y.w);
       session.judged.push(...ms);
-      showAyah(ms);
-      if (!shownCard && cards.length) nextCard();
-      paintBar(); push();
+      late.push(ms);
+      if (performance.now() - lastSaid >= PAUSE_MS) flushLate();
     } else if (helpOn() && clipWanted() && cleanClips < 4 && Math.random() < 1 / 8) {
       // a few clean ayat too, so the next training round also learns what right sounds like
       const span = ayahSpan(idx);
@@ -453,7 +472,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
 
   function stop(finish: boolean, popped = false, left = false) {
     if (!alive) return;
-    alive = false; running = null;
+    alive = false; running = null; clearTimeout(lateT);
     cancelAnimationFrame(raf);
     follower?.stop(); follower = null;
     playRun++; audio.pause();
