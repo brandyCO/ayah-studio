@@ -2,7 +2,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(14);
+select plan(19);
 
 set local role anon;
 select is(tag_claim_admin('OWNER-CODE-1234567890', 'Owner'), true, 'the first long code becomes the owner');
@@ -20,6 +20,11 @@ select is((select count(*)::int from tag_mine(current_setting('t.inv'))), 30, 't
 select throws_ok($$ select * from tag_all(current_setting('t.inv')) $$, '42501', 'Not allowed', 'a tagger cannot read every tag');
 select is((select count(*)::int from tag_all('OWNER-CODE-1234567890')), 70, 'the owner reads every tag');
 select throws_ok($$ select * from tag_labels $$, '42501', null, 'no direct reads');
+select lives_ok($$ select tag_save(current_setting('t.inv'), 900, '{"v":"bad","words":[2],"types":["madd-","ghunnah-"]}'::jsonb) $$, 'a tag with kinds');
+select is(jsonb_array_length(tag_stats(current_setting('t.inv'))), 2, 'the board: the owner and the tagger');
+select is((select (p->>'tagged')::int from jsonb_array_elements(tag_stats(current_setting('t.inv'))) p where p->>'name' = 'Amina'), 1, 'check clips are not counted as tagged');
+select is((select p->'check'->>'pass' from jsonb_array_elements(tag_stats(current_setting('t.inv'))) p where (p->>'me')::boolean), 'true', 'own check round shows');
+select is((select (p->'kinds'->>'madd-')::int + (p->>'streak')::int + (p->>'today')::int from jsonb_array_elements(tag_stats(current_setting('t.inv'))) p where p->>'name' = 'Amina'), 1 + 1 + 31, 'kinds, streak and today counted');
 reset role;
 select * from finish();
 rollback;
