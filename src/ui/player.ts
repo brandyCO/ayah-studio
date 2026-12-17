@@ -25,6 +25,7 @@ import type { NightSource } from './night';
 import { sampleButton, stopSample } from './voiceSample';
 import { addListen } from '../data/journey';
 import { followAlong, hubView, markListeningAway, setShared } from './playerHub';
+import { AyahChain } from './ayahChain';
 
 interface Verse {
   a: number;
@@ -66,13 +67,18 @@ const savedRepeat = (): Repeat => {
 };
 
 export function createPlayer(o: PlayerHooks) {
-  // Two elements: everyayah ayat play from alternate ones, the next one started just before the current one
-  // ends, so the files join without a gap (as the original recording ran). Others use only `audio`.
-  let audio = new Audio();
-  audio.preload = 'auto';
-  let ahead = new Audio();
-  ahead.preload = 'auto';
-  let aheadFor = 0; // the ayah loaded in `ahead`
+  // Whole-surah recordings play in an <audio> element. everyayah reciters (one file per ayah) play through
+  // `chain` (ayahChain.ts): the files laid end to end on the Web Audio clock, sample-exact, so ayat the
+  // reciter joined run on as recorded (the two-element hand-over was heard as a cut, owner 2026-12-17).
+  // `audio` is whichever of the two is in use.
+  const el = new Audio();
+  el.preload = 'auto';
+  const chain = new AyahChain(
+    (a) => local(everyayahUrl(using!, surah, a)),
+    (a) => (a < verses.length && after(surah, a) === 'go' ? a + 1 : null),
+  );
+  const chainEl = chain as unknown as HTMLAudioElement;
+  let audio: HTMLAudioElement = el;
   let surah = 0;
   let verses: Verse[] = [];
   let loadedFor = ''; // reciter/surah of `verses` and the audio
@@ -318,7 +324,8 @@ export function createPlayer(o: PlayerHooks) {
     using = r;
     surah = s;
     loadedFor = key;
-    if (src) audio.src = src;
+    if (perAyah) { el.pause(); chain.reset(); audio = chainEl; }
+    else { chain.reset(); audio = el; if (src) el.src = src; }
     return true;
   }
 
@@ -335,9 +342,6 @@ export function createPlayer(o: PlayerHooks) {
       req++;
       introDone?.(false);
       audio.pause();
-      ahead.pause();
-      aheadFor = 0;
-      aheadWant = '';
       loading = false;
       pending = null;
       paint();
@@ -376,11 +380,7 @@ export function createPlayer(o: PlayerHooks) {
       }
       if (perAyah) {
         playing = v.a;
-        ahead.pause();
-        const src = await local(everyayahUrl(using!, s, v.a));
-        if (stale()) return;
-        audio.src = src;
-        preload(v.a + 1);
+        await chain.load(v.a);
       } else await seekTo(at / 1000);
       if (stale()) return;
       // A recording that starts straight at ayah 1: the reciter's own Bismillah first.
@@ -462,38 +462,6 @@ export function createPlayer(o: PlayerHooks) {
     });
   }
 
-  /** Load ayah `a` of the playing surah into the spare element. */
-  function preload(a: number) {
-    aheadFor = 0;
-    if (!perAyah || !using || a > verses.length) return;
-    const want = `${using.id}/${surah}/${a}`;
-    aheadWant = want;
-    void local(everyayahUrl(using, surah, a)).then((src) => {
-      if (aheadWant !== want) return;
-      ahead.src = src;
-      ahead.load();
-      aheadFor = a;
-    });
-  }
-  let aheadWant = '';
-
-  /** everyayah: start the next ayah's file 40 ms before this one ends (crossfaded by the overlap). */
-  function switchOver() {
-    if (!perAyah || aheadFor !== playing + 1 || ahead.readyState < 3) return false;
-    if (after(surah, playing) !== 'go') return false; // a repeat or the juz's end: 'ended' decides
-    if (!(audio.duration > 0) || audio.currentTime < audio.duration - 0.04) return false;
-    const prev = audio;
-    audio = ahead;
-    ahead = prev;
-    playing = aheadFor;
-    aheadFor = 0;
-    seekGen++; // the card's bar starts again with this ayah's file
-    void audio.play().catch(() => toast(t('pl.playFailed')));
-    // The previous file plays out its last moment; then it takes the ayah after this one.
-    prev.addEventListener('ended', () => preload(playing + 1), { once: true });
-    return true;
-  }
-
   function seekTo(sec: number): Promise<void> {
     if (audio.readyState >= 1) {
       audio.currentTime = sec;
@@ -541,8 +509,6 @@ export function createPlayer(o: PlayerHooks) {
     introDone?.(false);
     loading = false;
     audio.pause();
-    ahead.pause();
-    aheadFor = 0;
     cancelAnimationFrame(raf);
     cur = null;
     last = '';
@@ -555,7 +521,6 @@ export function createPlayer(o: PlayerHooks) {
   /** Follows the recitation: the ayah whose span holds the time, and the word being recited. */
   function tick() {
     raf = requestAnimationFrame(tick);
-    switchOver();
     const t = audio.currentTime * 1000;
     // The recording's own Bismillah: its line is lit in the mushaf (a = 0; not a position for other listeners).
     if (!perAyah && opening.span && surah !== 1 && t >= opening.span[0] * 1000 && t < opening.span[1] * 1000) {
@@ -592,7 +557,7 @@ export function createPlayer(o: PlayerHooks) {
 
   /** Listen on both elements; only the one playing now counts. */
   const on = (type: string, f: () => void) => {
-    for (const el of [audio, ahead]) el.addEventListener(type, (e) => { if (e.target === audio) f(); });
+    for (const x of [el, chain]) x.addEventListener(type, (e) => { if (e.target === audio) f(); });
   };
   // Minutes listened (Me tab): recitation actually played, flushed every 30 s and on pause.
   let heard = 0;
@@ -627,6 +592,7 @@ export function createPlayer(o: PlayerHooks) {
     stallTimer = 0;
     const el = audio;
     const mine = req;
+    if (el === chainEl) return; // the chain reports its own errors (a file that could not be loaded)
     if (!surah || !el.src || tries >= 3 || !(el.currentTime > 0)) return;
     tries++;
     const at = el.currentTime;
@@ -645,6 +611,8 @@ export function createPlayer(o: PlayerHooks) {
   on('pause', () => { clearTimeout(stallTimer); stallTimer = 0; });
   on('error', () => { if (audio.currentTime > 0 && !audio.paused) resume(); });
   window.addEventListener('online', () => { if (loading && stallTimer) resume(); });
+  // The chain moved on to the next ayah by itself: the bar, the card and the word lighting follow.
+  chain.addEventListener('ayah', () => { if (audio === chainEl) { playing = chain.ayah; seekGen++; } });
   on('ended', () => {
     cancelAnimationFrame(raf);
     if (!surah) { stop(); return; }
@@ -691,9 +659,6 @@ export function createPlayer(o: PlayerHooks) {
       req++;
       introDone?.(false);
       audio.pause();
-      ahead.pause();
-      aheadFor = 0;
-      aheadWant = '';
       loadedFor = '';
       if (at) void playFrom(at.s, at.a);
       else paint();
@@ -717,7 +682,7 @@ export function createPlayer(o: PlayerHooks) {
       if (!n) return;
       close();
       setReelReciter(r.id);
-      req++; introDone?.(false); audio.pause(); ahead.pause(); aheadFor = 0; aheadWant = ''; loadedFor = '';
+      req++; introDone?.(false); audio.pause(); loadedFor = '';
       toast(t('pl.other-surah', { r: r.short, s: o.meta[n - 1].en }));
       void playFrom(n, 1);
     };
@@ -837,7 +802,9 @@ export function createPlayer(o: PlayerHooks) {
     position: () => cur ?? pending,
     destroy() {
       stop();
-      for (const el of [audio, ahead]) { el.removeAttribute('src'); el.load(); }
+      chain.reset();
+      el.removeAttribute('src');
+      el.load();
       if ('mediaSession' in navigator) for (const a of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekto'] as const) try { navigator.mediaSession.setActionHandler(a, null); } catch { /* ignore */ }
     },
   };
