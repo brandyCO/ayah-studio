@@ -1,6 +1,6 @@
 // A reciter with several recordings (Murattal, Mujawwad, Mu'allim, a second recording…) is one row in the
 // pickers, with its recordings as chips under it.
-import { recordingLabel, type Reciter } from '../data/reciters';
+import { RECITERS, recordingLabel, type Reciter } from '../data/reciters';
 import { h } from './dom';
 
 export function recordingChips(group: Reciter[], current: number, pick: (r: Reciter) => void): HTMLElement | null {
@@ -21,7 +21,12 @@ export function reciterSearchBox(list: HTMLElement, placeholder: string): HTMLIn
   const input = h('input', { class: 'search', type: 'search', placeholder, 'aria-label': placeholder }) as HTMLInputElement;
   input.addEventListener('input', () => {
     const q = fold(input.value);
-    list.querySelectorAll<HTMLElement>(':scope > .rec-group').forEach((b) => { b.hidden = !!q && !fold(b.textContent ?? '').includes(q); });
+    list.querySelectorAll<HTMLElement>(':scope > .rec-group').forEach((b) => {
+      const text = b.textContent ?? '';
+      // Names shown in Arabic still answer to their English spelling
+      const en = RECITERS.filter((r) => r.en && text.includes(r.name)).map((r) => r.en).join(' ');
+      b.hidden = !!q && !fold(`${text} ${en}`).includes(q);
+    });
   });
   return input;
 }
