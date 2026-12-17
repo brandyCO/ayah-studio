@@ -16,6 +16,6 @@ h = hashlib.sha256(); f = open('/app/model.onnx', 'rb'); [h.update(c) for c in i
 assert h.hexdigest() == '993e70728e2e9e845b9d1ad19b928e7a454c3794a22d1335c7d6e75305a338c7', h.hexdigest()"
 COPY build_mu.py /app/
 RUN python build_mu.py /app/mu && rm -rf /root/.cache/huggingface
-COPY vocab.json thresholds.json kinds.json kinds.py harakat.py follow.py mu.py server.py /app/
+COPY vocab.json thresholds.json kinds.json kinds.py harakat.py follow.py mu.py verdict.py server.py /app/
 ENV PORT=8080 PYTHONUNBUFFERED=1 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 CMD ["python", "server.py"]

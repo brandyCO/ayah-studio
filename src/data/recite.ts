@@ -13,7 +13,7 @@ export interface RWord { s: number; a: number; i: number; ps: number[]; page: nu
 /** One int per glyph word, as the phone keys its words (surah, ayah, word position). */
 export const wkey = (s: number, a: number, p: number) => s * 1_000_000 + a * 1000 + p;
 
-export type MistakeType = 'skip' | 'wrong' | 'extra' | 'unclear' | 'haraka' | 'madd' | 'madd+' | 'shadda' | 'shadda+' | 'again';
+export type MistakeType = 'skip' | 'wrong' | 'extra' | 'unclear' | 'haraka' | 'madd' | 'madd+' | 'shadda' | 'shadda+' | 'letter' | 'tajweed' | 'again';
 export interface Mistake {
   s: number; a: number; w: number; type: MistakeType; expect: string; heard: string | null; conf: number; src: 'phone' | 'cloud';
   /** [startMs, endMs] in the session's own recording, when it keeps one */
@@ -22,9 +22,11 @@ export interface Mistake {
   mix?: string;
   /** a soft 'again' (not sure enough to show red): what it would have been */
   was?: MistakeType;
+  /** the cloud: which letter of the word (0-based, letters only), and the tajweed rule broken */
+  letter?: number; rule?: string; long?: boolean;
 }
 /** Types shown as mistakes ('unclear' and the cloud's 'again' never are). */
-export const SHOWN: ReadonlySet<MistakeType> = new Set<MistakeType>(['skip', 'wrong', 'extra', 'haraka', 'madd', 'madd+', 'shadda', 'shadda+']);
+export const SHOWN: ReadonlySet<MistakeType> = new Set<MistakeType>(['skip', 'wrong', 'extra', 'haraka', 'madd', 'madd+', 'shadda', 'shadda+', 'letter', 'tajweed']);
 
 /** What a press on "Was this right?" says about one mistake (handed to the harakat thread's feedback path). */
 export type Verdict = 'good' | 'not';

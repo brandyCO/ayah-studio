@@ -58,7 +58,9 @@ export interface ReciteState {
   x?: number; y?: number; w?: number; h?: number; glowY?: number;
   from?: number; to?: number; lens?: number;
   said?: number[]; bad?: number[]; dots?: number[]; gold?: number[]; green?: number[];
-  colors?: { ink: string; back?: string; said: string; bad: string; gold: string; green: string; lens: string; glowA: string; glowB: string; glowC: string };
+  /** tajweed slips: [key, x0, x1, …], the letter's share of the word's width from its right edge */
+  orange?: number[];
+  colors?: { ink: string; back?: string; orange?: string; said: string; bad: string; gold: string; green: string; lens: string; glowA: string; glowB: string; glowC: string };
 }
 
 export interface Arm {
