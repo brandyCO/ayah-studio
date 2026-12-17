@@ -55,7 +55,9 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
         # Muaalem splits one missing word into several partial deletes (live test 17 Dec: لله as 0.29 + 0.43 + 0.14 + 0.29):
         # add them up; a smaller sum counts when our own free reading also lacks the word
         delsum = sum(e['cover'] for e in es if e['op'] == 'delete')
-        dele = delsum >= 0.5 or (delsum > 0 and i in ofl)
+        # a single word missing between two heard ones (or at the ayah's finished end); a run of missing words needs more
+        framed = (i - 1 in said or i == 0) and (i + 1 in said or (i == len(words) - 1 and final and last))
+        dele = delsum >= (0.5 if framed else 0.8) or (framed and delsum > 0 and i in ofl)
         normal = [e for e in es if e['kind'] == 'normal']
         if i in skipped or i in unclear or i > hi:
             if (mu is None and i in skipped) or dele:
