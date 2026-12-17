@@ -159,9 +159,12 @@ export function createPlayer(o: PlayerHooks) {
   const playerModel = (): import('../native/readerBars').PlayerModel | null => {
     if (!shown) return null;
     const playing = !audio.paused || (introOn && !intro.paused);
+    const at = loading && pending ? pending : cur;
     return {
-      ref: label.textContent ?? '', loading, playing,
-      who: { label: t('welcome.reciter'), text: who.textContent ?? '', on: () => pickReciter() },
+      // The phone's bar: the surah on the first line, the ayah beside the reciter on the second (the first line alone was
+      // too narrow for both: QA run 328, "Al-Baqara …" with the ayah cut, "Al-…" with the book button).
+      ref: (repeat !== 'off' ? '↻ ' : '') + (at ? barName(at.s) : surah ? barName(surah) : ''), loading, playing,
+      who: { label: t('welcome.reciter'), text: (at ? `${at.s}:${at.a} · ` : '') + (who.textContent ?? ''), on: () => pickReciter() },
       prev: { label: 'Previous ayah', icon: 'left', on: () => step(-1) },
       play: { label: loading ? 'Loading' : playing ? 'Pause' : 'Play', on: () => toggle() },
       next: { label: 'Next ayah', icon: 'right', on: () => step(1) },

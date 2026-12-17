@@ -152,9 +152,11 @@ async function playerTree(m: PlayerModel, tap: Tap): Promise<N> {
   return row({ ...bar, minH: undefined },
     await btn(m.prev), play, await btn(m.next),
     colN({ grow: 1, p: info.p ?? [0, 8, 0, 8], gap: 1 },
-      txt(m.ref, { ...cssText('pl-ref', P), lh: undefined, ln: 1 }),
+      // Away from the page being recited, the surah's name is the way back to it (it was a sixth button, which left the
+      // name 60 dp: QA run 328); ⋯ has it too.
+      m.follow ? row({ tap: tap(m.follow.on), label: m.follow.label }, txt(m.ref, { ...cssText('pl-ref', P), lh: undefined, ln: 1 }))
+        : txt(m.ref, { ...cssText('pl-ref', P), lh: undefined, ln: 1 }),
       row({ tap: tap(m.who.on), label: m.who.label }, txt(m.who.text ?? m.who.label, { ...cssText('pl-reciter', P), lh: undefined, ln: 1 }))),
-    m.follow ? await iconBtn(m.follow, tap, 'icon-btn', P) : null,
     await iconBtn(m.more, tap, 'icon-btn pl-more', P), await btn(m.close));
 }
 
