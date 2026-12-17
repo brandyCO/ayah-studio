@@ -180,6 +180,9 @@ export function createPlayer(o: PlayerHooks) {
   // Starting or buffering: a spinner on the play button and "Loading…" (the recording streams).
   let loading = false;
   let pending: { s: number; a: number } | null = null;
+  // The bar's narrow place (six buttons beside it when the book button shows): the name without the word «سورة» in
+  // front, which took all of it (QA run 327); the lock screen and sheets keep the whole name.
+  const barName = (n: number) => surahName(o.meta[n - 1]).replace(/^سُورَةُ\s+/, '');
   function paint() {
     const playing = !audio.paused || (introOn && !intro.paused);
     // The user's character listens quietly while a recitation plays (src/ui/actor.ts).
@@ -187,7 +190,7 @@ export function createPlayer(o: PlayerHooks) {
     playBtn.replaceChildren(loading ? h('span', { class: 'spinner' }) : icon(playing ? 'pause' : 'play', 22));
     playBtn.setAttribute('aria-label', loading ? 'Loading' : playing ? 'Pause' : 'Play');
     const at = loading && pending ? pending : cur;
-    label.textContent = (repeat !== 'off' ? '↻ ' : '') + (at ? `${surahName(o.meta[at.s - 1])} · ${at.s}:${at.a}${loading ? ` · ${t('common.loading')}` : ''}` : surah ? surahName(o.meta[surah - 1]) : ''); // the surah's Arabic name in the Arabic-script interfaces (QA run 324)
+    label.textContent = (repeat !== 'off' ? '↻ ' : '') + (at ? `${barName(at.s)} · ${at.s}:${at.a}${loading ? ` · ${t('common.loading')}` : ''}` : surah ? barName(surah) : ''); // the surah's Arabic name in the Arabic-script interfaces (QA run 324)
     who.textContent = `${(loading ? reciter() : using ?? reciter()).short} ▾`; // the new voice's name while it loads
     if ('mediaSession' in navigator) {
       navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
