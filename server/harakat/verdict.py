@@ -52,7 +52,10 @@ def mistakes(ours: dict, mu: list | None, words: list[str], cut: bool, final: bo
     out = []
     for i in judged:
         es = by.get(i, [])
-        dele = any(e['op'] == 'delete' and e['cover'] >= 0.5 for e in es)
+        # Muaalem splits one missing word into several partial deletes (live test 17 Dec: لله as 0.29 + 0.43 + 0.14 + 0.29):
+        # add them up; a smaller sum counts when our own free reading also lacks the word
+        delsum = sum(e['cover'] for e in es if e['op'] == 'delete')
+        dele = delsum >= 0.5 or (delsum > 0 and i in ofl)
         normal = [e for e in es if e['kind'] == 'normal']
         if i in skipped or i in unclear or i > hi:
             if (mu is None and i in skipped) or dele:
