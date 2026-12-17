@@ -1,3 +1,4 @@
+@property --crack { syntax: "<number>"; inherits: false; initial-value: 0; }
 /* Reward moments: the chest (loaded with src/ui/celebrate.ts). The rest of the moments' styles are in src/styles.css. */
 /* The opening moment (celebrate kind 'chest'): the chest drops in, shakes (more for a bigger one),
    is tapped open, light pours up and the prizes come out one by one */
