@@ -187,12 +187,12 @@ export function createPlayer(o: PlayerHooks) {
     playBtn.replaceChildren(loading ? h('span', { class: 'spinner' }) : icon(playing ? 'pause' : 'play', 22));
     playBtn.setAttribute('aria-label', loading ? 'Loading' : playing ? 'Pause' : 'Play');
     const at = loading && pending ? pending : cur;
-    label.textContent = (repeat !== 'off' ? '↻ ' : '') + (at ? `${o.meta[at.s - 1].en} · ${at.s}:${at.a}${loading ? ' · loading…' : ''}` : surah ? o.meta[surah - 1].en : '');
+    label.textContent = (repeat !== 'off' ? '↻ ' : '') + (at ? `${surahName(o.meta[at.s - 1])} · ${at.s}:${at.a}${loading ? ` · ${t('common.loading')}` : ''}` : surah ? surahName(o.meta[surah - 1]) : ''); // the surah's Arabic name in the Arabic-script interfaces (QA run 324)
     who.textContent = `${(loading ? reciter() : using ?? reciter()).short} ▾`; // the new voice's name while it loads
     if ('mediaSession' in navigator) {
       navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
       if (cur) {
-        const title = `${o.meta[cur.s - 1].en} · ${cur.s}:${cur.a}`, artist = (using ?? reciter()).name;
+        const title = `${surahName(o.meta[cur.s - 1])} · ${cur.s}:${cur.a}`, artist = (using ?? reciter()).name;
         const m = navigator.mediaSession.metadata;
         // A new MediaMetadata only when something changed (each one makes the lock screen redraw the card).
         if (!m || m.title !== title || m.artist !== artist || (art && !m.artwork.length)) {
@@ -246,7 +246,7 @@ export function createPlayer(o: PlayerHooks) {
     clearTimeout(idleTimer);
     if (!shown) return;
     const at = cur ?? pending;
-    const title = at ? `${o.meta[at.s - 1].en} · ${at.s}:${at.a}` : surah ? o.meta[surah - 1].en : t('pl.listening');
+    const title = at ? `${surahName(o.meta[at.s - 1])} · ${at.s}:${at.a}` : surah ? surahName(o.meta[surah - 1]) : t('pl.listening');
     const text = (using ?? reciter()).name;
     const tm = timing();
     const key = `${title}|${text}|${playing}|${loading}|${seekGen}|${tm ? Math.round(tm.dur) : 0}|${art ? 1 : 0}`;
@@ -718,7 +718,7 @@ export function createPlayer(o: PlayerHooks) {
       close();
       setReelReciter(r.id);
       req++; introDone?.(false); audio.pause(); ahead.pause(); aheadFor = 0; aheadWant = ''; loadedFor = '';
-      toast(t('pl.other-surah', { r: r.short, s: o.meta[n - 1].en }));
+      toast(t('pl.other-surah', { r: r.short, s: surahName(o.meta[n - 1]) }));
       void playFrom(n, 1);
     };
     if (hasPlugin('NativeUi')) {
@@ -800,7 +800,7 @@ export function createPlayer(o: PlayerHooks) {
     void import('./report').then((m) => m.openReport({
       r: r.id, rn: r.short, s: at?.s, a: at?.a, w: cur?.w ?? null, ms, intro: introOn, playing: !audio.paused,
       src: r.qdc !== false ? 'qdc' : r.mp3quran ? 'mp3quran' : 'everyayah', url: (introOn ? intro.src : audio.src).slice(0, 160),
-    }, { listening: true, summary: at ? `${o.meta[at.s - 1].en} ${at.s}:${at.a} · ${r.short}` : r.short }));
+    }, { listening: true, summary: at ? `${surahName(o.meta[at.s - 1])} ${at.s}:${at.a} · ${r.short}` : r.short }));
   }
 
   /** The ayah being recited (or about to be) as a new reel in this reciter's voice. */
