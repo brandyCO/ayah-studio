@@ -4,7 +4,7 @@
 # Audio is checked in memory and never written anywhere. Limits per user: MAX_SECONDS_DAY a day.
 import base64, json, os, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from harakat import Model, check
+from harakat import Model, check, model_form
 
 SUPABASE_URL = os.environ.get('SUPABASE_URL', 'https://jposubjybzstfmnngews.supabase.co')
 SUPABASE_KEY = os.environ.get('SUPABASE_KEY', 'sb_publishable_Su6KSbkC7LHqqLwoKbrj6w_aevj2aY9')
@@ -18,6 +18,25 @@ print(f'model loaded in {time.time() - _t0:.1f} s', flush=True)
 lock = threading.Semaphore(int(os.environ.get('PARALLEL', '1')))  # one model run at a time per instance
 users: dict[str, tuple[str, float]] = {}  # token -> (user id, checked at)
 used: dict[str, tuple[str, float]] = {}   # user id -> (day, seconds)
+
+
+def tagger_of(code: str) -> str | None:
+    """The tagging site's owner (an admin invite code, checked by tag_hello): the "Try it" page."""
+    hit = users.get('tag:' + code)
+    if hit and time.time() - hit[1] < 600:
+        return hit[0]
+    req = urllib.request.Request(f'{SUPABASE_URL}/rest/v1/rpc/tag_hello', data=json.dumps({'p_code': code}).encode(),
+                                 headers={'apikey': SUPABASE_KEY, 'Authorization': f'Bearer {SUPABASE_KEY}', 'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            w = json.load(r)
+    except Exception:
+        return None
+    if not w.get('admin'):
+        return None
+    uid = 'tag:' + str(w.get('name', 'owner'))
+    users['tag:' + code] = (uid, time.time())
+    return uid
 
 
 def user_of(token: str) -> str | None:
@@ -68,7 +87,7 @@ class H(BaseHTTPRequestHandler):
         if self.path != '/check':
             return self.reply(404, {'error': 'not found'})
         auth = self.headers.get('Authorization', '')
-        uid = user_of(auth[7:]) if auth.startswith('Bearer ') else None
+        uid = user_of(auth[7:]) if auth.startswith('Bearer ') else tagger_of(auth[4:].strip()[:64]) if auth.startswith('Tag ') else None
         if not uid:
             return self.reply(401, {'error': 'sign in'})
         n = int(self.headers.get('Content-Length', '0'))
@@ -95,6 +114,7 @@ class H(BaseHTTPRequestHandler):
             t = time.time()
             out = check(model, pcm, words, lvl)
         out['ms'] = round((time.time() - t) * 1000)
+        out['mushaf'] = [model_form(w) for w in words]
         self.reply(200, out)
 
     def log_message(self, *a):  # no request logs (no audio or text is ever logged)
