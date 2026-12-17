@@ -11,10 +11,14 @@
 // ayah times it verified against the audio (Ayah mode only). A recording with no ayah times at all (or
 // a surah whose times were wrong) can get them from `scripts/make-mp3quran-timings.py`: forced alignment
 // of the audio with our own text, then the same pause and pace checks (its file is named, not numbered).
+import { lang } from '../i18n';
+import { AR_NAMES } from './reciterNamesAr';
 
 export interface Reciter {
   id: number; // QDC recitation id
-  name: string; // shown in the on-screen credit
+  name: string; // shown in the on-screen credit (in Arabic in the Arabic-script interfaces)
+  /** The English name, kept when `name` was put into Arabic (search). */
+  en?: string;
   short: string; // compact label (selection bar)
   style?: string; // Muallim / Mujawwad: part of the credit
   /** Picker label of this recording among the reciter's others (same `name`); default: the style, else Murattal. */
@@ -273,6 +277,27 @@ export const RECITERS: Reciter[] = [
   { id: 1050, name: 'Yasser Az-Zailai', short: 'Az-Zailai', qdc: false, mp3quran: { read: 'ia-YasserAl-Zailai', surahs: '18-19,31,35-38,42,45-46,50,52-57,59,61-64,66-70,72-79,81-82,87-88,91-92,97' }, words: '18-19,31,35-38,42,45-46,50,52-57,59,61-64,66-70,72-79,81-82,87-88,91-92,97' },
 ];
 
+// Arabic-script interfaces show every reciter as he is known in Arabic (Marwan 2026-12-17). The language is
+// set before this file loads (it is only ever imported after initI18n), and changing it reloads the app.
+// `en` keeps the English name for the search box.
+if (['ar', 'ur', 'fa', 'ps', 'ckb'].includes(lang())) {
+  const STYLE: Record<string, string> = { Muallim: 'المعلّم', Mujawwad: 'مجوّد', Murattal: 'مرتّل' };
+  const word = (s: string) => s.replace(/Murattal|Mujawwad|Muallim/g, (w) => STYLE[w]);
+  for (const r of RECITERS) {
+    const a = AR_NAMES[r.name];
+    if (!a) continue;
+    const tag = /\(([^)]*)\)$/.exec(r.short)?.[1];
+    r.en = r.name;
+    r.name = a;
+    const w = a.split(' '), last = w[w.length - 1];
+    const fam = last.startsWith('ال') && !['عبد', 'أبو'].includes(w[w.length - 2] ?? '');
+    r.short = (fam ? last : a) + (tag ? ` (${word(tag)})` : ''); // the family name (العفاسي), else the whole name
+    if (r.style) r.style = word(r.style);
+    if (r.recording) r.recording = word(r.recording);
+    if (r.note === 'second recording') r.note = 'التسجيل الثاني';
+  }
+}
+
 /** Reciters with QDC full-surah audio and word timings (the mushaf player, the Kids space). */
 export const TIMED_RECITERS = RECITERS.filter((r) => r.qdc !== false);
 
@@ -317,7 +342,7 @@ export const timedReciterById = (id: number) => TIMED_RECITERS.find((r) => r.id 
 export const reciterCredit = (r: Reciter) => (r.style ? `${r.name} (${r.style})` : r.name);
 
 /** Label of one recording among a reciter's recordings (entries with the same name). */
-export const recordingLabel = (r: Reciter) => r.recording ?? r.style ?? 'Murattal';
+export const recordingLabel = (r: Reciter) => r.recording ?? r.style ?? (r.en ? 'مرتّل' : 'Murattal');
 
 /** The list as one entry per reciter, each with its recordings, in the order they first appear. */
 export function groupRecordings(list: Reciter[]): Reciter[][] {
