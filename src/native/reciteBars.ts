@@ -21,6 +21,10 @@ export interface ReciteCardModel {
   tag: string; ref: string;
   /** the ayah's own words this is about (the bundled text, never changed), and what was heard */
   words?: string; title?: string; sub?: string;
+  /** the letter the mistake is on (its own glyph with its marks), shown big under the word; `tajweed`: orange, else rose */
+  letter?: { label: string; text: string; tajweed: boolean };
+  /** the quiet line at the foot: AI listening is not a teacher */
+  note?: string;
   more: string[]; showMore: boolean; moreAct?: Act;
   hear: Act; second?: Act; good?: Act; not?: Act; verdict?: 'good' | 'not';
   /** after "Not a mistake": an optional reason, one tap (`picked`: its index, -1 none) */
@@ -30,7 +34,7 @@ export interface ReciteCardModel {
   step?: string; next?: Act; close: Act;
 }
 
-const ROSE = '#ffffa3b8', W = '#ffffffff', VIOLET = '#ff5b3fbf', VIOLET_EDGE = '#ff3e2a8c', GOLD = '#ffffc800', AMBER = '#ffffb020', GREEN = '#ff58cc02', GREEN_EDGE = '#ff3f9a00';
+const ROSE = '#ffffa3b8', ORANGE = '#ffff9f43', W = '#ffffffff', VIOLET = '#ff5b3fbf', VIOLET_EDGE = '#ff3e2a8c', GOLD = '#ffffc800', AMBER = '#ffffb020', GREEN = '#ff58cc02', GREEN_EDGE = '#ff3f9a00';
 
 async function round(a: Act, tap: Tap, bg: string, c: string, size = 40, isz = 20): Promise<N> {
   return colN({ tap: tap(a.on), label: a.label, w: size, h: size, r: size / 2, al: 'c', jc: 'c', bg }, a.icon ? await ic(a.icon, isz, c) : txt(a.text ?? '', { z: 14, c }));
@@ -66,7 +70,10 @@ async function cardTree(m: ReciteCardModel, tap: Tap): Promise<N> {
     m.step ? txt(m.step, { z: 12, wt: 700, c: muted, ln: 1 }) : null,
     closeK);
   const kids: (N | null)[] = [top];
-  if (m.words) kids.push(gap(4), txt(m.words, { z: 34, f: 'q', c: m.kind === 'mistake' ? ROSE : text, ta: 'c', rtl: true, lh: 58 }));
+  if (m.words) kids.push(gap(4), txt(m.words, { z: 34, f: 'q', c: m.letter?.tajweed ? text : m.kind === 'mistake' ? ROSE : text, ta: 'c', rtl: true, lh: 58 }));
+  if (m.letter) kids.push(row({ jc: 'c', al: 'c', gap: 10 },
+    txt(m.letter.label, { z: 13, wt: 700, c: muted, ln: 1 }),
+    txt(m.letter.text, { z: 40, f: 'q', c: m.letter.tajweed ? ORANGE : ROSE, rtl: true, lh: 60, ln: 1 })));
   if (m.title) kids.push(txt(m.title, { z: 19, wt: 900, c: text, ta: 'c' }));
   if (m.sub) kids.push(txt(m.sub, { z: 14, wt: 700, c: muted, ta: 'c' }));
   kids.push(gap(4), row({ tap: tap(m.hear.on), label: m.hear.label, bg: VIOLET, bd: [1.5, VIOLET_EDGE], edge: [4, VIOLET_EDGE], r: 16, p: [13, 14, 13, 14], jc: 'c', gap: 8 },
@@ -95,6 +102,7 @@ async function cardTree(m: ReciteCardModel, tap: Tap): Promise<N> {
     if (m.showMore) kids.push(colN({ gap: 4, bg: '#0dffffff', r: 12, p: [10, 12, 10, 12] }, ...m.more.map((l) => txt(l, { z: 14, wt: 700, c: text }))));
   }
   if (m.next) kids.push(btn(m.next, tap, GREEN, GREEN_EDGE, W));
+  if (m.note) kids.push(txt(m.note, { z: 11.5, wt: 600, c: muted, ta: 'c' }));
   return colN({ bg, bd: [1.5, line], r: 22, p: [12, 14, 14, 14], gap: 8, sh: [18, 6, '#66000000'] }, ...kids.filter(Boolean) as N[]);
 }
 

@@ -120,7 +120,16 @@ export async function takeClip(fromPerf: number, toPerf: number): Promise<{ audi
 // recording (the app's microphone, ClipRecorder) goes to our harakat server, which checks every said word against its
 // written form and each one-mark change (server/harakat/kinds.py). Signed in only; nothing is kept on the server.
 export interface CloudKind { type: string; heard: string | null; margin: number; conf: number }
-export interface CloudResult { said: number[]; skipped: number[]; kinds: Record<string, CloudKind>; at: Record<string, [number, number]>; ms: number; seconds: number }
+/** One mistake the cloud decided (both models joined on the server): `i` into the words sent. */
+export interface CloudMistake { i: number; type: string; letter?: number; rule?: string; conf?: number; heard?: string; expect?: string; exp?: number; got?: number }
+export interface CloudResult {
+  said: number[]; skipped: number[]; kinds: Record<string, CloudKind>; at: Record<string, [number, number]>; ms: number; seconds: number;
+  /** with `of` sent: the mistakes and the words this part judged (their older marks are replaced) */
+  mistakes?: CloudMistake[]; checked?: number[];
+}
+/** Where the words sent sit in their ayah: `from` its first word's index, `of` the ayah's word count; `cut`: the audio may
+ *  start mid-word (the first word is not judged); `final`: the reciter has left the ayah (its last word is judged). */
+export interface CloudPart { s: number; a: number; from: number; of: number; cut: boolean; final: boolean }
 let warmAt = 0;
 /** Whether Recite can ask the cloud (server set, signed in, the phone records itself). */
 export async function cloudReady(): Promise<boolean> { return !!HARAKAT && native() && !!(await serverToken()); }
@@ -132,7 +141,7 @@ export function warmCloud() {
 }
 /** The recitation between two performance.now() times (≤ 30 s), checked against `words` (as written, from the first
  *  word said in that time). Null when it cannot be asked (offline, signed out, limit, too short). */
-export async function cloudCheck(fromPerf: number, toPerf: number, words: string[], level: string): Promise<CloudResult | null> {
+export async function cloudCheck(fromPerf: number, toPerf: number, words: string[], level: string, part?: CloudPart): Promise<CloudResult | null> {
   if (!HARAKAT || recBase === null || !native()) return null;
   const from = Math.max(0, Math.round(fromPerf + recBase)), to = Math.min(Math.round(toPerf + recBase), from + 30_000);
   if (to - from < 600) return null;
@@ -144,12 +153,12 @@ export async function cloudCheck(fromPerf: number, toPerf: number, words: string
     const res = await fetch(`${HARAKAT}/check`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ audio, words: words.slice(0, 120), level }),
+      body: JSON.stringify({ audio, words: words.slice(0, 120), level, ...part }),
       signal: AbortSignal.timeout?.(40_000), // a cold start is ~8 s; past this the ayah just goes unchecked
     });
     if (!res.ok) return null;
     const r = await res.json() as Partial<CloudResult>;
-    return { said: r.said ?? [], skipped: r.skipped ?? [], kinds: r.kinds ?? {}, at: r.at ?? {}, ms: r.ms ?? 0, seconds: r.seconds ?? 0 };
+    return { said: r.said ?? [], skipped: r.skipped ?? [], kinds: r.kinds ?? {}, at: r.at ?? {}, ms: r.ms ?? 0, seconds: r.seconds ?? 0, mistakes: r.mistakes, checked: r.checked };
   } catch { return null; }
 }
 

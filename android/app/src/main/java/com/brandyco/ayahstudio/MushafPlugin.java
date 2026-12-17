@@ -201,12 +201,15 @@ public class MushafPlugin extends Plugin {
             r.big = o.optBoolean("big"); r.hide = o.optBoolean("hide"); r.listen = o.optBoolean("listen");
             r.from = o.optInt("from", v.page); r.to = Math.max(r.from, o.optInt("to", r.from)); r.lens = o.optInt("lens", 0);
             r.said = keys(o, "said"); r.bad = keys(o, "bad"); r.dots = keys(o, "dots"); r.gold = keys(o, "gold"); r.green = keys(o, "green");
+            r.orange.clear(); // tajweed slips: [key, x0, x1, …], the letter's share of its word from the right
+            org.json.JSONArray og = o.optJSONArray("orange");
+            if (og != null) for (int i = 0; i + 2 < og.length(); i += 3) r.orange.put(og.optInt(i), new float[] { (float) og.optDouble(i + 1), (float) og.optDouble(i + 2) });
             JSONObject c = o.optJSONObject("colors");
             if (c != null) {
                 r.cInk = color(c.optString("ink"), r.cInk); r.cSaid = color(c.optString("said"), r.cSaid); r.cBad = color(c.optString("bad"), r.cBad);
                 r.cGold = color(c.optString("gold"), r.cGold); r.cGreen = color(c.optString("green"), r.cGreen); r.cLens = color(c.optString("lens"), r.cLens);
                 r.cGlowA = color(c.optString("glowA"), r.cGlowA); r.cGlowB = color(c.optString("glowB"), r.cGlowB); r.cGlowC = color(c.optString("glowC"), r.cGlowC);
-                r.cBack = color(c.optString("back"), 0);
+                r.cBack = color(c.optString("back"), 0); r.cOrange = color(c.optString("orange"), r.cOrange);
             }
             r.on = true;
             if (!was) v.reciteStarts();

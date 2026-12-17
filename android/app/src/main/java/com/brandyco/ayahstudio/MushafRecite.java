@@ -51,6 +51,11 @@ final class MushafRecite {
     /** The paper behind the rows, sent with every look (0 = the reader's own): after Settings → Appearance in place the
      *  reader's colours came a few looks late, so the first rows of a light recitation sat on the dark paper (QA run 271). */
     int cBack = 0;
+    /** Tajweed slips (17 Dec, Marwan: the wrong LETTER itself in orange): key → its letter's band in the word, as
+     *  shares of the word's width from the right (Arabic runs right to left). Drawn over the word's own drawing, cached
+     *  mask or picture, clipped to that band: nothing else is redrawn. */
+    final Map<Integer, float[]> orange = new HashMap<>();
+    int cOrange = 0xffff9f43;
 
     // —— the words in rows
     private static final class RW {
@@ -321,6 +326,8 @@ final class MushafRecite {
                 int col = colourOf(w, d);
                 boolean hidden = hide && !said.contains(w.key) && !bad.contains(w.key) && !ayahMark(w);
                 drawWord(c, w, col, a, hidden, l, t, ww, hh, SystemClock.uptimeMillis() < budget);
+                float[] ob = hidden ? null : orange.get(w.key);
+                if (ob != null) { c.save(); c.clipRect(l + ww * (1 - ob[1]), t, l + ww * (1 - ob[0]), t + hh); drawWord(c, w, cOrange, a, false, l, t, ww, hh, false); c.restore(); }
                 if (dots.contains(w.key) && !flying) dot(c, l + ww / 2, t + hh * 0.1f, a, now);
             }
             if (pz) c.restore();
@@ -416,17 +423,22 @@ final class MushafRecite {
     /** Back on the page: said words blue, mistakes red, on the page itself. */
     private void pageColours(Canvas c, int page) {
         MushafView.Pic p = v.pics.get(page);
-        if (p == null || p.bm == null || p.bm.isRecycled() || (said.isEmpty() && bad.isEmpty())) return;
+        if (p == null || p.bm == null || p.bm.isRecycled() || (said.isEmpty() && bad.isEmpty() && orange.isEmpty())) return;
         float sc = p.bm.getWidth() / Math.max(1f, p.w), d = v.dpr;
         float[] wd = p.words;
         for (int i = 0; i + 8 < wd.length; i += 9) {
             int key = (int) wd[i] * 1_000_000 + (int) wd[i + 1] * 1000 + (int) wd[i + 2];
             int col = bad.contains(key) ? cBad : said.contains(key) ? cSaid : 0;
-            if (col == 0) continue;
+            float[] ob = orange.get(key);
+            if (col == 0 && ob == null) continue;
             src.set(Math.round(wd[i + 3] * sc), Math.round(wd[i + 7] * sc), Math.round((wd[i + 3] + wd[i + 5]) * sc), Math.round((wd[i + 7] + wd[i + 8]) * sc));
             r.set(v.vx + wd[i + 3] * d, v.vy + wd[i + 7] * d, v.vx + (wd[i + 3] + wd[i + 5]) * d, v.vy + (wd[i + 7] + wd[i + 8]) * d);
-            region.setColorFilter(tint(col)); region.setAlpha(255);
-            c.drawBitmap(p.bm, src, r, region);
+            if (col != 0) { region.setColorFilter(tint(col)); region.setAlpha(255); c.drawBitmap(p.bm, src, r, region); }
+            if (ob != null) { // the slipped letter alone, in orange
+                float ww = r.width();
+                c.save(); c.clipRect(r.left + ww * (1 - ob[1]), r.top, r.left + ww * (1 - ob[0]), r.bottom);
+                region.setColorFilter(tint(cOrange)); region.setAlpha(255); c.drawBitmap(p.bm, src, r, region); c.restore();
+            }
             if (dots.contains(key)) dot(c, (r.left + r.right) / 2, r.top + r.height() * 0.12f, 1, SystemClock.uptimeMillis());
         }
     }

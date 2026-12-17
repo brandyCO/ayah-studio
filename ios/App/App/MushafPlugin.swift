@@ -639,6 +639,9 @@ final class MushafRecite: UIView {
     var area = CGRect.zero, glowY: CGFloat = -1
     var from = 1, to = 1, lens = 0
     var said = Set<Int>(), bad = Set<Int>(), dots = Set<Int>(), gold = Set<Int>(), green = Set<Int>()
+    /// Tajweed slips (17 Dec): key → the slipped letter's band in its word (shares of the width from the right), drawn
+    /// over the word clipped to that band; nothing else is redrawn.
+    var orange: [Int: (CGFloat, CGFloat)] = [:], cOrange = UIColor.systemOrange.cgColor
     var cInk = UIColor.black.cgColor, cSaid = UIColor.systemBlue.cgColor, cBad = UIColor.systemRed.cgColor, cGold = UIColor.systemYellow.cgColor,
         cGreen = UIColor.systemGreen.cgColor, cLens = UIColor.purple.withAlphaComponent(0.13).cgColor,
         cGlowA = UIColor.purple.cgColor, cGlowB = UIColor.purple.cgColor, cGlowC = UIColor.yellow.cgColor
@@ -894,6 +897,10 @@ final class MushafRecite: UIView {
                 }
                 let hidden = hide && !said.contains(w.key) && !bad.contains(w.key) && !isMark(w)
                 drawWord(cx, w, colourOf(w, d), a, hidden, box)
+                if !hidden, let ob = orange[w.key] {
+                    cx.saveGState(); cx.clip(to: CGRect(x: box.minX + box.width * (1 - ob.1), y: box.minY, width: box.width * (ob.1 - ob.0), height: box.height))
+                    drawWord(cx, w, cOrange, a, false, box); cx.restoreGState()
+                }
                 if dots.contains(w.key) && !flying { dot(cx, box.midX, box.minY + box.height * 0.1, a, now) }
             }
             if pz { cx.restoreGState() }
@@ -957,15 +964,20 @@ final class MushafRecite: UIView {
 
     /// Back on the page: said words blue, mistakes red, on the page itself.
     private func pageColours(_ cx: CGContext, _ page: Int) {
-        guard let v = v, let p = v.pics[page], !(said.isEmpty && bad.isEmpty) else { return }
+        guard let v = v, let p = v.pics[page], !(said.isEmpty && bad.isEmpty && orange.isEmpty) else { return }
         let wd = p.words
         var font: CTFont? = nil
         if let L = p.L, let fc = p.face { font = CTFontCreateWithGraphicsFont(fc.font, L.f, nil, nil) }
         for i in stride(from: 0, to: wd.count - 8, by: 9) {
             let key = Int(wd[i]) * 1_000_000 + Int(wd[i + 1]) * 1000 + Int(wd[i + 2])
             let col: CGColor? = bad.contains(key) ? cBad : said.contains(key) ? cSaid : nil
-            guard let c = col else { continue }
+            let ob = orange[key]
+            if col == nil && ob == nil { continue }
             let to = CGRect(x: v.rect.minX + wd[i + 3], y: v.rect.minY + wd[i + 7], width: wd[i + 5], height: wd[i + 8])
+            for (c, band) in [(col, nil), (ob == nil ? nil : cOrange, ob)] as [(CGColor?, (CGFloat, CGFloat)?)] {
+            guard let c = c else { continue }
+            cx.saveGState()
+            if let b = band { cx.clip(to: CGRect(x: to.minX + to.width * (1 - b.1), y: to.minY, width: to.width * (b.1 - b.0), height: to.height)) }
             if let L = p.L, let f = font, i / 9 < L.words.count {
                 let w = L.words[i / 9]
                 cx.saveGState()
@@ -976,6 +988,8 @@ final class MushafRecite: UIView {
                 CTLineDraw(Self.line(w.text, f), cx)
                 cx.restoreGState()
             } else { tinted(cx, p, CGRect(x: wd[i + 3], y: wd[i + 7], width: wd[i + 5], height: wd[i + 8]), to, c, 1, plain: false) }
+            cx.restoreGState()
+            }
             if dots.contains(key) { dot(cx, to.midX, to.minY + to.height * 0.12, 1, CACurrentMediaTime()) }
         }
     }
@@ -1171,11 +1185,15 @@ public class MushafPlugin: CAPPlugin, CAPBridgedPlugin {
             r.from = Int(mushafNum(o["from"], CGFloat(v.page))); r.to = max(r.from, Int(mushafNum(o["to"], CGFloat(r.from)))); r.lens = Int(mushafNum(o["lens"]))
             func keys(_ k: String) -> Set<Int> { Set(((o[k] as? [Any]) ?? []).map { Int(mushafNum($0)) }) }
             r.said = keys("said"); r.bad = keys("bad"); r.dots = keys("dots"); r.gold = keys("gold"); r.green = keys("green")
+            let og = ((o["orange"] as? [Any]) ?? []).map { mushafNum($0) }
+            r.orange = [:]
+            for i in stride(from: 0, to: og.count - 2, by: 3) { r.orange[Int(og[i])] = (og[i + 1], og[i + 2]) }
             if let c = o["colors"] as? [String: Any] {
                 func col(_ k: String, _ d: CGColor) -> CGColor { (c[k] as? String).map { mushafColor($0, UIColor(cgColor: d)) } ?? d }
                 r.cInk = col("ink", r.cInk); r.cSaid = col("said", r.cSaid); r.cBad = col("bad", r.cBad)
                 r.cGold = col("gold", r.cGold); r.cGreen = col("green", r.cGreen); r.cLens = col("lens", r.cLens)
                 r.cGlowA = col("glowA", r.cGlowA); r.cGlowB = col("glowB", r.cGlowB); r.cGlowC = col("glowC", r.cGlowC)
+                r.cOrange = col("orange", r.cOrange)
                 // the paper behind the rows, with every look (after Settings → Appearance in place the reader's own colours
                 // came a few looks late: QA run 271)
                 if c["back"] is String {

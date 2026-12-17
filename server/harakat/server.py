@@ -4,7 +4,11 @@
 # Audio is checked in memory and never written anywhere. Limits per user: MAX_SECONDS_DAY a day.
 import base64, json, os, threading, time, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
 from harakat import Model, check, model_form
+import mu as MU
+from verdict import mistakes
 
 SUPABASE_URL = os.environ.get('SUPABASE_URL', 'https://jposubjybzstfmnngews.supabase.co')
 SUPABASE_KEY = os.environ.get('SUPABASE_KEY', 'sb_publishable_Su6KSbkC7LHqqLwoKbrj6w_aevj2aY9')
@@ -13,8 +17,31 @@ MAX_SECONDS_DAY = float(os.environ.get('MAX_SECONDS_DAY', '3600'))
 AUTH_OFF = os.environ.get('AUTH_OFF') == '1'  # local tests only
 
 _t0 = time.time()
-model = Model()
-print(f'model loaded in {time.time() - _t0:.1f} s', flush=True)
+model = Model(threads=int(os.environ.get('THREADS', '2')))
+MU_ON = os.environ.get('MU', '1') == '1'
+if MU_ON:
+    try:
+        MU.load()
+    except Exception as e:  # our model alone, as before
+        print('muaalem not loaded:', e, flush=True); MU_ON = False
+print(f'models loaded in {time.time() - _t0:.1f} s (muaalem {MU_ON})', flush=True)
+pool = ThreadPoolExecutor(2)
+ayahs: dict[tuple, list] = {}
+
+
+def mu_words(s: int, a: int, frm: int, n: int, of: int):
+    """Muaalem's own Uthmani words for words frm..frm+n of ayah s:a, when its word count matches the app's (all ayat
+    but 15:7, 27:20, 36:22)."""
+    k = (s, a)
+    if k not in ayahs:
+        if len(ayahs) > 2000:
+            ayahs.clear()
+        try:
+            ayahs[k] = MU.ayah_words(s, a)
+        except Exception:
+            ayahs[k] = []
+    w = ayahs[k]
+    return w[frm:frm + n] if len(w) == of and frm + n <= of else None
 lock = threading.Semaphore(int(os.environ.get('PARALLEL', '1')))  # one model run at a time per instance
 users: dict[str, tuple[str, float]] = {}  # token -> (user id, checked at)
 used: dict[str, tuple[str, float]] = {}   # user id -> (day, seconds)
@@ -110,9 +137,24 @@ class H(BaseHTTPRequestHandler):
         if s + secs > MAX_SECONDS_DAY:
             return self.reply(429, {'error': 'daily limit'})
         used[uid] = (day, s + secs)
+        s_, frm, of, mw = 0, 0, 0, None
+        try:  # the ayah, for the main check (older apps send none: our model alone, as before)
+            s_, a_, frm, of = int(q['s']), int(q['a']), int(q.get('from', 0)), int(q['of'])
+            mw = mu_words(s_, a_, frm, len(words), of) if MU_ON else None
+        except Exception:
+            of = 0
         with lock:
             t = time.time()
-            out = check(model, pcm, words, lvl)
+            f1 = pool.submit(check, model, pcm, words, lvl)
+            f2 = pool.submit(MU.run, np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768.0, s_, mw) if mw else None
+            out = f1.result()
+            try:
+                errs = f2.result() if f2 else None
+            except Exception as e:
+                print('muaalem failed:', type(e).__name__, flush=True); errs = None
+        if of:
+            out.update(mistakes(out, errs, words, bool(q.get('cut')), bool(q.get('final')), frm + len(words) >= of))
+            out['main'] = 'muaalem' if errs is not None else 'ours'
         out['ms'] = round((time.time() - t) * 1000)
         out['mushaf'] = [model_form(w) for w in words]
         self.reply(200, out)
