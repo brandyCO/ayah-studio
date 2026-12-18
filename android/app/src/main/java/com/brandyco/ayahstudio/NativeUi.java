@@ -131,13 +131,32 @@ public final class NativeUi {
     // —— Fonts: the app's own, sent once as TTF (`font`) ——
     private static final Map<String, File> fontFiles = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<String, Typeface> faces = new java.util.concurrent.ConcurrentHashMap<>();
+    /** A font file in use is memory-mapped by the Typefaces made from it: it is never written over. The same font sent
+     *  again (the page reloaded: a language change, a renderer gone) is left as it is; a changed one is written beside it
+     *  and renamed into place, so a face still drawing keeps its own copy. Writing the file again in place truncated it
+     *  under the faces drawing on the UI thread, which crashes with SIGBUS (Sentry AYAH-STUDIO-N, a likely cause). */
     static void font(Context cx, String name, String b64) {
         try {
+            byte[] bytes = Base64.decode(b64, Base64.DEFAULT);
             File f = new File(cx.getCacheDir(), "ui-" + name + ".ttf");
-            try (FileOutputStream out = new FileOutputStream(f)) { out.write(Base64.decode(b64, Base64.DEFAULT)); }
+            if (f.length() == bytes.length && same(f, bytes)) { fontFiles.put(name, f); return; }
+            File part = new File(cx.getCacheDir(), "ui-" + name + ".ttf.part");
+            try (FileOutputStream out = new FileOutputStream(part)) { out.write(bytes); out.getFD().sync(); }
+            if (!part.renameTo(f)) { part.delete(); return; }
             fontFiles.put(name, f);
             faces.clear();
         } catch (Exception ignored) { }
+    }
+    private static boolean same(File f, byte[] b) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] buf = new byte[65536];
+            int at = 0;
+            for (int k; (k = in.read(buf)) > 0; at += k) {
+                if (at + k > b.length) return false;
+                for (int i = 0; i < k; i++) if (buf[i] != b[at + i]) return false;
+            }
+            return at == b.length;
+        } catch (Exception e) { return false; }
     }
     private static final java.util.regex.Pattern AR = java.util.regex.Pattern.compile("[\\u0600-\\u06ff\\u0750-\\u077f\\u08a0-\\u08ff\\ufb50-\\ufdef\\ufe70-\\ufeff]");
     static boolean arabic(String s) { return s != null && AR.matcher(s).find(); }

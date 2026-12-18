@@ -19,14 +19,15 @@ final class Tombstone {
     static String[] read(ApplicationExitInfo e) {
         byte[] b;
         try (InputStream in = e.getTraceInputStream()) {
-            if (in == null) return null;
+            // said, so a native crash without a stack tells why (AYAH-STUDIO-N on Android 16 came with none)
+            if (in == null) return new String[] { "native crash", "tombstone: none kept by the system" };
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] buf = new byte[16384];
             // threads (field 16) come before memory maps and logs: 3 MB holds them on every phone seen
             for (int k; o.size() < (3 << 20) && (k = in.read(buf)) > 0; ) o.write(buf, 0, k);
             b = o.toByteArray();
         } catch (Throwable t) {
-            return null;
+            return new String[] { "native crash", "tombstone: not readable, " + t };
         }
         try {
             return parse(b);
