@@ -38,6 +38,23 @@ public class StagePlugin extends Plugin {
         });
     }
 
+    /** A new page (a reload) starts with an empty stage: the old page's characters, sparks and path people have nobody
+     *  left to move or end them (QA run 334: a moment's character stayed over the app after a reload). */
+    @Override public void load() {
+        getBridge().addWebViewListener(new com.getcapacitor.WebViewListener() {
+            @Override public void onPageStarted(WebView w) {
+                getActivity().runOnUiThread(() -> {
+                    StageView s = stage;
+                    if (s == null) return;
+                    for (StageBendy f : s.figures.values()) f.recycle();
+                    s.figures.clear(); s.flames.clear(); s.sparks.clear(); s.flies.clear();
+                    s.remotes.clear(); s.remoteImgs.clear(); s.lib.clear();
+                    s.invalidate();
+                });
+            }
+        });
+    }
+
     /** The stage, laid over the page the first time it is needed. */
     private StageView view() {
         if (stage != null && stage.getParent() != null) return stage;
