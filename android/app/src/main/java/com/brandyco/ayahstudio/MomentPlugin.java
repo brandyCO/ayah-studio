@@ -54,16 +54,19 @@ public class MomentPlugin extends Plugin {
     /** A new page (a reload: a language change, a renderer rebuilt) owns no moment yet: one left playing by the old page
      *  had nobody to end it and covered the app for good, taking every tap (QA run 334). */
     @Override public void load() {
-        getBridge().addWebViewListener(new com.getcapacitor.WebViewListener() {
+        // Added once the bridge is built: plugins load inside Bridge's constructor, and Bridge.Builder then replaces the
+        // listener list with its own (setWebViewListeners), so a listener added here at once was dropped (QA run 338).
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> getBridge().addWebViewListener(new com.getcapacitor.WebViewListener() {
             @Override public void onPageStarted(WebView w) {
                 page++;
                 getActivity().runOnUiThread(() -> {
+                    android.util.Log.w("NativeUiCheck", "moment page start: view=" + (view != null) + " scenes=" + (view == null ? 0 : view.scenes.size()));
                     if (view != null) { view.stopAll(); view.invalidate(); }
                     tidy();
                     pics.clear();
                 });
             }
-        });
+        }));
     }
 
     /** The moment's view, placed over the page and just under the native stage (kept there if the stage comes later). */
