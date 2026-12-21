@@ -38,6 +38,26 @@ public class StagePlugin extends Plugin {
         });
     }
 
+    /** A new page (a reload) starts with an empty stage: the old page's characters, sparks and path people have nobody
+     *  left to move or end them (QA run 334: a moment's character stayed over the app after a reload). */
+    @Override public void load() {
+        // Added once the bridge is built: plugins load inside Bridge's constructor, and Bridge.Builder then replaces the
+        // listener list with its own (setWebViewListeners), so a listener added here at once was dropped (QA run 338).
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> getBridge().addWebViewListener(new com.getcapacitor.WebViewListener() {
+            @Override public void onPageStarted(WebView w) {
+                getActivity().runOnUiThread(() -> {
+                    StageView s = stage;
+                    android.util.Log.w("NativeUiCheck", "stage page start: stage=" + (s != null) + " figures=" + (s == null ? 0 : s.figures.size()));
+                    if (s == null) return;
+                    for (StageBendy f : s.figures.values()) f.recycle();
+                    s.figures.clear(); s.flames.clear(); s.sparks.clear(); s.flies.clear();
+                    s.remotes.clear(); s.remoteImgs.clear(); s.lib.clear();
+                    s.invalidate();
+                });
+            }
+        }));
+    }
+
     /** The stage, laid over the page the first time it is needed. */
     private StageView view() {
         if (stage != null && stage.getParent() != null) return stage;

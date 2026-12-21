@@ -34,6 +34,7 @@ public class MomentPlugin extends Plugin {
     private final ExecutorService decode = Executors.newFixedThreadPool(2);
     private final ExecutorService read = Executors.newSingleThreadExecutor();
     private MomentView view;
+    private volatile int page;
     private View hiddenBar; private int barWas;
     private View stage; private float stageZ;
 
@@ -49,6 +50,24 @@ public class MomentPlugin extends Plugin {
     };
 
     private WebView web() { return getBridge() == null ? null : getBridge().getWebView(); }
+
+    /** A new page (a reload: a language change, a renderer rebuilt) owns no moment yet: one left playing by the old page
+     *  had nobody to end it and covered the app for good, taking every tap (QA run 334). */
+    @Override public void load() {
+        // Added once the bridge is built: plugins load inside Bridge's constructor, and Bridge.Builder then replaces the
+        // listener list with its own (setWebViewListeners), so a listener added here at once was dropped (QA run 338).
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> getBridge().addWebViewListener(new com.getcapacitor.WebViewListener() {
+            @Override public void onPageStarted(WebView w) {
+                page++;
+                getActivity().runOnUiThread(() -> {
+                    android.util.Log.w("NativeUiCheck", "moment page start: view=" + (view != null) + " scenes=" + (view == null ? 0 : view.scenes.size()));
+                    if (view != null) { view.stopAll(); view.invalidate(); }
+                    tidy();
+                    pics.clear();
+                });
+            }
+        }));
+    }
 
     /** The moment's view, placed over the page and just under the native stage (kept there if the stage comes later). */
     private MomentView view() {
@@ -126,6 +145,7 @@ public class MomentPlugin extends Plugin {
         final int i = call.getInt("i", -1);
         final String d = call.getString("d");
         if (i < 0 || d == null) { call.reject("no picture"); return; }
+        final int g = page;
         decode.execute(() -> {
             try {
                 byte[] b = android.util.Base64.decode(d, android.util.Base64.DEFAULT);
@@ -134,6 +154,7 @@ public class MomentPlugin extends Plugin {
                 Bitmap bm = BitmapFactory.decodeByteArray(b, 0, b.length, o);
                 if (bm == null) { call.reject("bad picture"); return; }
                 bm.prepareToDraw(); // uploaded to the GPU now, not in the frame it first shows
+                if (g != page) { call.reject("page gone"); return; } // the old page's picture: its id may be the new page's
                 pics.put(i, bm);
                 call.resolve();
                 getActivity().runOnUiThread(() -> { if (view != null) view.invalidate(); });

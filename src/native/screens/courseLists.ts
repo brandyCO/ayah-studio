@@ -101,7 +101,7 @@ export function mountGuide(root: HTMLElement, c: Exclude<CourseId, 'memorise'>, 
   let made: Promise<{ title: string; kick: string; hue: string; vs: V[] }> | null = null;
   const load = async () => {
     if (isTopic(c)) await topics().catch(() => null);
-    const map = await courseMap(c).catch(() => null);
+    const map = await courseMap(c).catch(() => null); await (await import('../../ui/courseRun')).unitTitlesReady;
     let i = 0, at: { u: NonNullable<typeof map>['levels'][number]['units'][number]; i: number; lv: number } | null = null;
     (map?.levels ?? []).forEach((l, lv) => { for (const u of l.units) { if (u.id === unit) at = { u, i, lv }; i++; } });
     const a = at as { u: NonNullable<typeof map>['levels'][number]['units'][number]; i: number; lv: number } | null;

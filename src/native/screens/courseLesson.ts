@@ -208,12 +208,15 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
   // what goes with it (Try it today, the league) on a screen of its own: an end screen never scrolls
   const page2 = colN({ p: [sf.t + 80, 20, 160 + sf.b, 20], gap: 18, al: 'c' },
     // Take it home: the character holds today's card; "I'll try" sets this evening's reminder of it
-    e.quest && me ? artN(me, W, H, { anim: 'bob', k: 'me2' }) : null,
+    (e.quest || e.league) && me ? artN(me, W, H, { anim: 'bob', k: 'me2' }) : null,
     e.quest ? colN({ pw: 1, gap: 10, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 14, 14], k: 'quest' }, tx(ct('c.quest').toUpperCase(), 13, BLUE_E, { wt: 900 }), tx(e.quest, 15, th.text),
       r.tried ? row({ self: 'c', fit: true, p: [8, 14, 8, 14], r: 12, bg: alpha(GREEN, 0.16), k: 'tried', anim: 'pop' }, tx(`✓ ${ct('c.tryOk')}`, 15, GREEN_E, { wt: 900 }))
         : { ...btn(ct('c.tryIt'), taps.on(() => r.tryIt()), BLUE, BLUE_E), k: 'try' }) : null,
     e.league || e.wquest ? colN({ pw: 1, gap: 8, r: 16, bd: [2, th.line], bg: th.card, p: [12, 14, 12, 14], k: 'league' },
       e.league ? tx(e.league, 15, VIOLET_E, { wt: 800 }) : null,
+      // the rows around you (gate run 310: the line alone made an empty page)
+      ...(e.league && e.near ? e.near.map((x) => row({ gap: 10, al: 'c', p: [8, 10, 8, 10], r: 12, bg: x.me ? alpha(VIOLET_E, 0.14) : undefined, anim: x.me ? 'pop' : undefined, k: `lg${x.n}${x.me ? 'm' : ''}` },
+        tx(`#${x.n}`, 15, x.me ? VIOLET_E : th.muted, { wt: 900 }), tx(x.name, 15, th.text, { wt: x.me ? 900 : 700, grow: 1 }), tx(`${x.score} ${ct('c.xp')}`, 14, th.muted, { wt: 800 }))) : []),
       e.wquest ? colN({ gap: 6 }, tx(`${ct('c.weekQuest')} · ${e.wquest.done}/${e.wquest.target}`, 14, th.muted, { wt: 800 }),
         row({ h: 10, r: 5, bg: th.line }, row({ h: 10, r: 5, pw: e.wquest.done / e.wquest.target, bg: GOLD }))) : null) : null);
   const dock = colN({ p: [14, 16, 14 + sf.b, 16], bg: th.bg, k: 'end' }, btn(ct('c.continue'), taps.on(() => r.endGo()), GREEN, GREEN_E));
@@ -267,7 +270,6 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   const kids: N[] = [];
   let fields: Tree['fields'], fid = '';
   let answer: N | null = null;
-  if (r.cheer && r.sheet?.ok) kids.push(row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 28, '#ffff9600', { wt: 900 })));
   const wordO = { word: (k: string, w: string) => r.tapWord(k, w), tip: r.tip, open: r.open, toggle: (k: string) => r.toggle(k), count: { k: r.count, tap: () => r.countTap() } };
   const cast = (card.k === 'read' ? card.view : 'body' in card ? card.body ?? [] : []).some((v) => v.t === 'cast') || r.sheet?.say ? await castArt(r.cast) : undefined;
   // a hadith's opening / ending scene (ui/courseScenes.ts): the phone plays its parts (native/livingKit.ts); the still
@@ -437,6 +439,9 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const s = r.sheet, ink = s.ok ? GREEN_E : s.calm ? AMBER_E : RED_E, tone = s.ok ? GREEN : s.calm ? AMBER : RED;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
     dock = colN({ id: 'clSheet', p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(tone, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
+      // "5 in a row!" rides on the sheet, not over the card: in the card it pushed long text (Try it today) under the
+      // answers (gate run 306)
+      r.cheer && s.ok ? row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 22, '#ffff9600', { wt: 900 })) : null,
       row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : s.calm ? '↻' : '✕', 24, s.now ? WHITE : tone, { wt: 900, ta: 'c' })),
         { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),

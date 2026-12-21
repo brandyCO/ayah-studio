@@ -138,11 +138,18 @@ export function mount(root: HTMLElement): () => void {
   const bringSoon = window.setTimeout(bring, 0);
   root.addEventListener('screen-shown', bring);
   // The clock moves the sky, the reset countdowns, the prayer line and the lantern whose time it is; nothing else.
-  const tick = window.setInterval(() => { drop(/^(hero|goals:|pray|lanterns)/); scr.paint(); }, 30_000);
+  // Not while the app is in the background or Goals is put away (every tick sends the phone a new tree: Sentry
+  // AYAH-STUDIO-1T, Android closed the app for CPU used in the background); caught up when it shows again.
+  let late = false;
+  const clockMove = () => { drop(/^(hero|goals:|pray|lanterns)/); scr.paint(); };
+  const tick = window.setInterval(() => { if (document.hidden || root.classList.contains('screen-kept') || root.classList.contains('screen-warm')) late = true; else clockMove(); }, 30_000);
+  const back = () => { if (late && !document.hidden && !root.classList.contains('screen-kept')) { late = false; clockMove(); } };
+  document.addEventListener('visibilitychange', back);
+  root.addEventListener('screen-shown', back);
   // Today's hifz folds back when Goals is left (another tab or page)
   const fold = () => { if (hifzOpen) { hifzOpen = false; parts.delete('hifz'); scr.paint(); } };
   addEventListener('hashchange', fold); addEventListener('screen-hidden', fold);
-  return () => { clearTimeout(bringSoon); root.removeEventListener('screen-shown', bring); for (const e of EV) removeEventListener(e, fresh); for (const [e, f] of some) removeEventListener(e, f); parts.clear(); making.clear(); partGen++; clearInterval(tick); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
+  return () => { clearTimeout(bringSoon); root.removeEventListener('screen-shown', bring); for (const e of EV) removeEventListener(e, fresh); for (const [e, f] of some) removeEventListener(e, f); parts.clear(); making.clear(); partGen++; clearInterval(tick); document.removeEventListener('visibilitychange', back); root.removeEventListener('screen-shown', back); removeEventListener('hashchange', fold); removeEventListener('screen-hidden', fold); hifzOpen = false; scr.gone(); };
 }
 
 // Each card of the screen is kept, with its taps, until the data changes (Marwan 2026-12-07: "Today / This week /

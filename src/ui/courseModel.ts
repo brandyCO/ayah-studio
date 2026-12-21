@@ -149,7 +149,7 @@ export function unitGoal(c: CourseId, u: Unit): string {
  *  to start at the beginning or find one's level (a test per level, from level 2, until one is new). */
 export function placeAsk(c: CourseId, map: CourseMap): { sub: string; go: Act; title: string; label: string; alt: { label: string; go: Act } } | null {
   const u0 = map.levels[0]?.units[0], u1 = map.levels[1]?.units[0];
-  if (!u0 || !u1 || roundsDone(c, u0.id) > 0) return null;
+  if (!u0 || !u1 || map.levels.some((l) => l.units.some((u) => roundsDone(c, u.id) > 0))) return null;
   let asked: string[] = [];
   try { asked = JSON.parse(localStorage.getItem('coursePlaceAsked') ?? '[]'); } catch { /* none */ }
   if (asked.includes(c)) return null;
