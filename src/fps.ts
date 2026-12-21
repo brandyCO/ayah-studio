@@ -17,6 +17,8 @@ export function fpsLog(): FpsEntry[] {
  *  counted; Device check shows the newest 40 counted. */
 export function fpsStart(name: string): () => void {
   if (typeof requestAnimationFrame === 'undefined' || Math.random() >= 0.25) return () => {};
+  // Never on a phone already known to struggle (light moments, juice.ts): the count itself costs it frames.
+  try { if (localStorage.getItem('momentLight') === '1' || document.documentElement.classList.contains('lite')) return () => {}; } catch { /* storage blocked */ }
   const gaps: number[] = [];
   let last = 0, raf = 0, done = false;
   const step = (t: number) => {
