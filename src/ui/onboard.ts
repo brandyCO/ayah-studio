@@ -424,6 +424,7 @@ export function openOnboarding(preview = false) {
   const finish = () => {
     if (ending) return;
     ending = true;
+    if (!preview) mark('ev:ob-finish');
     if (!preview) { markOnboarded(); keepProgress(null); }
     window.clearTimeout(typing);
     // Opened by the phone's move (`nt-still`): the phone fades it away from a picture, so it closes at once, the
@@ -445,6 +446,8 @@ export function openOnboarding(preview = false) {
   };
   const next = () => {
     const s = screens[i];
+    // Where new people stop in the conversation (usage counts, no id): ev:ob-pages, ev:ob-heard…
+    if (!preview) mark(`ev:ob-${s.toLowerCase()}`);
     if (s === 'why' && !preview) saveWhy([...picked]);
     if (s === 'tasbihSay' || s === 'tasbih') apply();
     if (s === 'hifz') { if (!preview) { hifzForm?.save(); (nativeHifzSave as (() => void) | null)?.(); } sfx.shimmer(); }

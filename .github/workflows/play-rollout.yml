@@ -1,0 +1,38 @@
+name: Play rollout
+
+# Moves a staged production rollout on Google Play without a new build (a few seconds, no Android build): raise it
+# (10 → 25 → 50 → 100 %), finish it, or halt it when Sentry or Android vitals show a problem. Check before each step:
+# Sentry (crash-free sessions, new issues) and Play Console → Android vitals (crash and ANR rates). Steps and the
+# service account: docs/play-release.md. Manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do with the production release in progress
+        type: choice
+        options: [status, '25', '50', '100', halt]
+        default: status
+
+permissions:
+  contents: read
+
+jobs:
+  rollout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          case "${{ inputs.action }}" in
+            status) node scripts/play-release.mjs status ;;
+            halt) node scripts/play-release.mjs halt ;;
+            100) node scripts/play-release.mjs complete ;;
+            *) node scripts/play-release.mjs rollout "${{ inputs.action }}" ;;
+          esac | tee -a "$GITHUB_STEP_SUMMARY"

@@ -890,6 +890,14 @@ Pro and a load test come later, when the owner decides to pay).
       `scripts/quran-checksums.json`; `--write` after a reviewed text update) and `scripts/smoke.mjs` (main screens,
       English + Arabic, no page errors / raw keys / sideways scroll)
 - [ ] Owner: release build (AAB, minified, fonts as asset pack, update check) for Play Store; `SENTRY_DSN`
+- [x] Launch ops (owner, guidelines audit 2026-12-22): **funnels** — onboarding steps (`ev:ob-{screen}`, `ev:ob-finish`),
+      first screen (`ev:fs-start`, `ev:fs-signin`) and exact `age:7` / `age:30` in the usage counts; views `usage_funnel`
+      (first day in order) and `usage_retention` (day 1 / 7 / 30 return rates; migration `20261222100000_usage_funnels.sql`,
+      pgTAP `usage_funnels.test.sql`); the watch worker posts them each Saturday as an issue "Week report" (label `report`).
+      **Uptime** back in the watch worker's 10-minute run (web app, files, proxy, Supabase Auth; issue "Down: …", label `down`).
+      **Staged rollout**: release.yml can send the bundle to a Play track (`track`, `rollout` 10/25/50/100, secret
+      `PLAY_SERVICE_ACCOUNT_JSON`; `scripts/play-release.mjs`), `.github/workflows/play-rollout.yml` raises / finishes / halts it;
+      steps and checks in `docs/play-release.md`
 - [x] Harakat clip audio out of the database into Storage: new clips are files `{user}/{random}.pcm` in the private
       bucket `harakat-clips` (`src/cloud/clipFiles.ts`, `harakat_clip_add_file`; own folder only, teachers read all;
       files removed with Forget my clips and account deletion); older clips keep their `audio` and still play

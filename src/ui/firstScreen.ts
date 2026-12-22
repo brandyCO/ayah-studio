@@ -23,6 +23,7 @@ import { icon } from './icons';
 import { noor, popIn, reduced, rise, squash, stagger } from './juice';
 import { sfx } from './sfx';
 import { hasPlugin, kitOn } from '../native';
+import { mark } from '../usage';
 
 const FLAG = 'fsSignIn';
 const get = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -62,6 +63,7 @@ export function openFirstScreen(done: () => void) {
   };
   startBtn.onclick = () => {
     haptic(12); sfx.tick();
+    mark('ev:fs-start');
     done();
     // The conversation opens over this screen, which leaves only once it is in place: closing first showed the page
     // behind for a moment (Marwan 2026-12-02: "two lines on a blank screen before the character").
@@ -74,6 +76,7 @@ export function openFirstScreen(done: () => void) {
   if (haveBtn) haveBtn.onclick = () => { haptic(10); sfx.tick(); showSignIn(); };
   /** Signs in from the first screen (the web's buttons and the phone's); welcome back once signed in. */
   async function doSignIn(how: SignInWith) {
+    mark('ev:fs-signin');
     set(FLAG, '1'); // the web leaves for Google here and comes back signed in
     try {
       await signIn(how);

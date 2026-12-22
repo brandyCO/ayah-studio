@@ -1,4 +1,4 @@
-# Free-plan watch (watch.js): how busy the app is (every 10 min) and how close the free plans are (every hour).
+# Free-plan watch (watch.js): how busy the app is and whether it is up (every 10 min), the week's launch numbers (Saturday) and how close the free plans are (every hour).
 # Deployed by .github/workflows/watch.yml, which also sets the secrets. Cloudflare's free plan: cron triggers and
 # waiting on fetches are free; the work itself is a few milliseconds of CPU.
 name = "ayah-studio-watch"
@@ -11,6 +11,11 @@ PROJECT_REF = "jposubjybzstfmnngews"
 REPO = "brandyCO/ayah-studio"
 OWNER = "brandyCO"
 LINE = "500"
+APP_URL = "https://ayah-studio.brandlift-888.workers.dev/"
+FILES_URL = "https://ayah-studio-files.brandlift-888.workers.dev"
+PROXY_URL = "https://ayah-studio-pixabay.brandlift-888.workers.dev"
+# The app's publishable key (public by design, as in src/cloud/config.ts), for the Auth health check.
+SUPABASE_ANON = "sb_publishable_Su6KSbkC7LHqqLwoKbrj6w_aevj2aY9"
 
 [triggers]
-crons = ["3-59/10 * * * *", "17 * * * *"]
+crons = ["3-59/10 * * * *", "17 * * * *", "29 6 * * 6"]
