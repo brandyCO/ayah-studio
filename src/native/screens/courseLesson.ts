@@ -2,6 +2,7 @@
 // LessonRun) and its cards' data views (courseCards.ts `V`), never from the page. No web lesson is built under it.
 // Text goes over as it is: Quran and hadith text unchanged and never cut (no `ln`), the Quran in KFGQPC (`f: 'q'`).
 // Rule 7: nothing on the Arabic shakes (a wrong pair only turns red).
+import type { Gesture } from '../../ui/feelings';
 import { feel } from '../../haptics';
 import { FLAG } from '../../ui/courseModel';
 import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
@@ -84,7 +85,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
     // for a miss (never sad); the friend in a scenario answers too; a new card: the friend nods as it speaks
     if (laid && run && !run.end) {
       const rr = run, ok = !!rr.sheet?.ok;
-      if (rr.sheet && feltAt !== rr.asked) { feltAt = rr.asked; setTimeout(() => { const a = courseActor('coach'), b = courseActor('cast'); if (ok) { a?.happy(); if (rr.sheet?.say) b?.happy(); } else { a?.encourage(); if (rr.sheet?.say) b?.encourage(); } }, 80); }
+      if (rr.sheet && feltAt !== rr.asked) { feltAt = rr.asked; setTimeout(() => { const a = courseActor('coach'), b = courseActor('cast'); if (ok) { a?.happy(); b?.move(CAST_MOVE[rr.cast]?.[0] ?? 'happy'); } else { a?.encourage(); b?.move(CAST_MOVE[rr.cast]?.[1] ?? 'encourage'); } }, 80); }
       else if (!rr.sheet && cardAt !== rr.at) { cardAt = rr.at; setTimeout(() => courseActor('cast')?.nod(), 300); }
     }
     if (laid) void syncSpot(run, laid, () => void paint());
@@ -175,6 +176,11 @@ const GOLD = '#ffffc800', GOLD_E = '#ffff9600', VIOLET = '#ffce82ff', VIOLET_E =
 /** how far the end tiles have counted (0 … 1) */
 let endF = 1;
 let feltAt = -1, cardAt = -1;
+/** Each lesson friend's own move for a right answer, and a gentle face for a miss (plan item 32: never sad, never a frown). */
+const CAST_MOVE: Record<string, [Gesture, Gesture]> = {
+  musaharati: ['clap', 'encourage'], noura: ['excited', 'shy'], huda: ['grateful', 'offer'],
+  yusuf: ['pump', 'determined'], karim: ['thumb', 'chin'], layla: ['heart', 'think'],
+};
 let endAt = 0;
 /** how far today's goal bars have filled (0 … 1) */
 let goalF = 1;
