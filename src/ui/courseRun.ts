@@ -35,8 +35,8 @@ import { sfx, warmSounds } from './sfx';
 import { mark } from '../usage';
 import { sayLines, sayText, voicedOf, stopVoice, voiceOf } from '../data/courseVoice';
 import { sheetFor } from '../data/quranSheets';
-import { hasMethod, knownByHeart, loadMethodL10n, methodOf, METHOD_NOS, planAt, planNext, planOf, setKnownByHeart, type PlanLesson } from '../data/hadithMethod';
-import { methodBoss, methodLesson, type MethodCtx } from './methodCards';
+import { BAND_MAX, bandOf, hasMethod, knownByHeart, loadMethodL10n, methodOf, METHOD_NOS, METHOD_PLAN, planAt, planNext, planOf, setKnownByHeart, type PlanLesson } from '../data/hadithMethod';
+import { memoLines, methodBossLesson, methodLesson, openOther, placeIn, type MethodCtx } from './methodCards';
 import { keepTry, sheetCards, sheetHadiths, sheetRanges, tryAsked, type SheetCtx } from './quranSheet';
 import { hadithDetail, hadithLang } from '../data/hadith';
 import { answered, cardId, dueLines, flushAnswers, recall, refreshPool, reviewDone, seenFmt, tune } from '../data/courseModel';
@@ -628,7 +628,7 @@ export interface Prep { c: Kind; unitId: string; which: string; test: boolean; s
   /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend' | 'timed' | 'review'; /** legendary: mistakes allowed (one per 7 lines of a long hadith, at least 2 = out at the 3rd) */ allow?: number; unitOf?: Map<Card, string>;
   /** a lesson of the hadith met here, in the source's words (Try it today) */ quest?: string;
   /** a unit of the Forty's arc: one lesson a step (a long one: two) */ arc?: { long: boolean };
-  /** a hadith taught with the method (data/hadithMethod.ts): its lessons for this reader, and this lesson's job (Lesson complete names it) */ method?: { plan: PlanLesson[]; job: string };
+  /** a hadith taught with the method (data/hadithMethod.ts): its lessons for this reader, and this lesson's job (Lesson complete names it) */ method?: { plan: PlanLesson[]; job: string; /** most lessons its band allows, the Boss included */ max: number };
   /** the seed its cards were made from, and where a left lesson was */ seed?: number; resume?: import('../data/courseOpts').Resume;
   /** a hadith's line as written, and its voice (the lesson-end summary's lines to review) */ lineOf?: (item: number, ln: number) => { s: string; play?: () => void } | null }
 
@@ -666,7 +666,12 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   const mNo = Number(/^h(\d+)$/.exec(unitId)?.[1]) || 0;
   const meth = !test && c === 'arbain' && it.kind === 'hadith' && isArc(c, unitId, it) && hasMethod(mNo) ? await methodCtx(c, map, units, unitId, it, mNo, step, seed + step) : null;
   const mLesson = meth && step < UNIT_ROUNDS ? methodLesson(meth.ctx) : null;
-  const cards0 = mLesson ? mLesson.cards : meth ? (() => { const b = lessonCards(it, c, unitId, step, seed + step, 0, adaptOf(c)); const w = b.findIndex((x) => x.k === 'read' && x.key.startsWith('hadith:')); const add = methodBoss(meth.ctx); b.splice(w >= 0 ? w : b.length, 0, ...add); return b; })() : test
+  if (mLesson || meth) { // no format opens two lessons in a row (kept per course on the device)
+    const cs = mLesson ? mLesson.cards : (meth!.boss = methodBossLesson(meth!.ctx));
+    let last = ''; try { last = localStorage.getItem(`courseFirst:${c}`) ?? ''; } catch { /* private mode */ }
+    const f = openOther(cs, last); try { localStorage.setItem(`courseFirst:${c}`, f); } catch { /* private mode */ }
+  }
+  const cards0 = mLesson ? mLesson.cards : meth ? meth.boss! : test
     ? shuffle(testItems.flatMap((x, k) => lessonCards(x, c, `t${k}`, UNIT_ROUNDS, seed + k).slice(0, testItems.length === 1 ? 12 : 5))).slice(0, 12)
     : lessonCards(it, c, unitId, step, seed + step, map.levels.findIndex((l) => l.units.some((x) => x.id === unitId)), adaptOf(c));
   const cards = withOpts(!test && adaptOf(c) < 0 ? cards0.map(easier) : cards0);
@@ -741,13 +746,13 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
       const kind = want.find((k) => used(k) < 2) ?? want[0];
       const m = memoryCard(x, d.i, kind, d.ln, d.r < 0.3 ? 1 : 2, rnd);
       if (!m || seenRecently(c, cardSig(d.u, m)) && back.length) continue;
-      const card: Card = { ...m, body: [{ t: 'kicker', s: ct('c.review') }, ...(('body' in m && m.body) || [])] } as Card;
+      const card: Card = { ...m, from: d.u, body: [{ t: 'kicker', s: ct('c.review') }, ...(('body' in m && m.body) || [])] } as Card;
       (unitOf ??= new Map()).set(card, d.u); back.push(card);
     }
     // spread through the second half of the lesson, before the reflection and the chat
     const tail = cards.findIndex((x) => x.reflect || x.chatOut);
     const end = tail >= 0 ? tail : cards.length;
-    back.forEach((b, k) => cards.splice(Math.max(1, Math.min(end + k, Math.round(cards.length * (0.5 + k * 0.15)))), 0, b));
+    back.forEach((b, k) => { const at = Math.max(1, Math.min(end + k, Math.round(cards.length * (0.5 + k * 0.15)))); if (meth) placeIn(cards, b, at, end + k); else cards.splice(at, 0, b); });
   }
   const usedOn = test ? undefined : cards.find((x) => x.k === 'read' && x.item >= 0 && x.key.startsWith('hadith:'));
   const qx = usedOn && it.kind === 'hadith' ? it.items[usedOn.item] : null;
@@ -755,28 +760,29 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
     const x = it.kind === 'hadith' ? it.items[i] : null, s = x ? hadithLines(x)[ln]?.join(' ') : null;
     return x && s ? { s, play: x.say && x.sayL?.[ln] ? () => void sayText(String(x.id), s, slowing()) : undefined } : null;
   };
-  return { c, unitId, which, test, step, map, units, u, cards, endScene, seed, unitOf, arc: arc ? { long: arcLong(it as Extract<Items, { kind: 'hadith' }>) } : undefined, method: meth ? { plan: meth.plan, job: mLesson?.job ?? '' } : undefined, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
+  return { c, unitId, which, test, step, map, units, u, cards, endScene, seed, unitOf, arc: arc ? { long: arcLong(it as Extract<Items, { kind: 'hadith' }>) } : undefined, method: meth ? { plan: meth.plan, job: mLesson?.job ?? '', max: meth.max } : undefined, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
 }
 
 /** What a method lesson is made from: the content in the reader's language, the plan, the other method hadiths (their
  *  benefits as wrong options with their own source, Which hadith fits?), the related ayah from the bundled text. */
-async function methodCtx(c: Kind, map: CourseMap, units: Unit[], unitId: string, it: Extract<Items, { kind: 'hadith' }>, no: number, step: number, seed: number): Promise<{ ctx: MethodCtx; plan: PlanLesson[] } | null> {
+async function methodCtx(c: Kind, map: CourseMap, units: Unit[], unitId: string, it: Extract<Items, { kind: 'hadith' }>, no: number, step: number, seed: number): Promise<{ ctx: MethodCtx; plan: PlanLesson[]; max: number; boss?: Card[] } | null> {
   await loadMethodL10n();
   const l = lang(), ar = l === 'ar', mm = methodOf(no, l);
   if (!mm) return null;
-  const x = it.items[0], plan = planOf(drillLines(x).length, ar), k = planAt(step, plan);
+  const x = it.items[0], whole = !ar && !!courseOpts().whole, D = drillLines(x).length;
+  const plan = planOf(D, ar, memoLines(x, no, ar, whole, D <= METHOD_PLAN.len.short).length), k = planAt(step, plan);
   const others = (await Promise.all(METHOD_NOS.filter((o) => o !== no).map(async (o) => {
     const om = methodOf(o, l)?.m, ou = units.find((y) => y.id === `h${o}`);
     const oi = ou ? await itemsOf(c, map, ou).catch(() => null) : null, oh = oi?.kind === 'hadith' ? oi.items[0] : null;
-    return om ? { no: o, name: om.name, h: oh?.h ?? [], why: om.connect.why, met: roundsDone(c, `h${o}`) > 0 } : null;
+    return om ? { no: o, name: om.name, h: oh?.h ?? [], why: om.connect.why, title: om.map.title, met: roundsDone(c, `h${o}`) > 0 } : null;
   }))).filter((y): y is NonNullable<typeof y> => !!y);
   const { s, a } = mm.m.connect;
   const [tx, tr, meta] = await Promise.all([surahText(s).catch(() => [] as string[]), surahTranslation(s).catch(() => [] as string[]), loadMeta().catch(() => null)]);
   const sm = meta?.[s - 1];
   const ayah = tx[a - 1] ? { ar: tx[a - 1], tr: tr[a - 1] ?? '', ref: sm ? uiRef(sm, a) : `${s}:${a}`, play: () => playAyah(s, a) } : undefined;
-  const ctx: MethodCtx = { it, c, u: unitId, no, lesson: plan[k], k, seed, ar, whole: !ar && !!courseOpts().whole, known: knownByHeart(c, unitId), m: mm.m, cast: castFor(unitId), others, ayah,
+  const ctx: MethodCtx = { it, c, u: unitId, no, lesson: plan[k], k, seed, ar, whole, known: knownByHeart(c, unitId), m: mm.m, cast: castFor(unitId), others, ayah,
     seen: (y) => seenRecently(c, cardSig(unitId, y)) };
-  return { ctx, plan };
+  return { ctx, plan, max: BAND_MAX[ar ? 'ar' : 'other'][bandOf(D)] };
 }
 
 /** Timed rounds are word games only (the Arabic course's words): never a clock on sacred text. */
@@ -1197,6 +1203,11 @@ export class LessonRun {
       haptic(10);
       if (this.pick === 0 && card.know.length) { this.cards.splice(this.at + 1, 0, ...card.know); this.knowLeft = card.know.length; this.knowMiss = 0; }
       this.sheet = { ok: true, answer: null, title: ct(this.pick === 0 ? 'c.mknowGo' : 'c.mknowTeach'), soft: true };
+      this.emit(); return;
+    }
+    if (card.quick) { // Quick question: never graded; the next card answers it
+      haptic(10);
+      this.sheet = { ok: true, answer: null, title: ct('c.mquickOk'), soft: true };
       this.emit(); return;
     }
     if (card.plans && card.k === 'choice') { // Try it today, as a plan: any pick is kept and asked about tomorrow

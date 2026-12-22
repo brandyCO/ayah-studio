@@ -33,15 +33,15 @@ await p.goto('http://127.0.0.1:5199/bench/ncourse.html?u=none');
 await p.evaluate((l) => { localStorage.clear(); localStorage.setItem('uiLang', l); }, uiLang);
 
 const fails = [];
-const counts = { lessons: 0, questions: 0, reviews: 0, repeats: 0, sameFirst: 0, speak: 0, moments: 0, reflections: 0, adjacent: 0, fmtOver2: 0, phraseOver3: 0, phraseGap: 0, bankTwice: 0, storyOver3: 0, unseen14: 0, lampWrong: 0, praiseRepeat: 0, entranceTwice: 0, bandOver: 0 };
+const counts = { lessons: 0, questions: 0, reviews: 0, repeats: 0, sameFirst: 0, speak: 0, moments: 0, reflections: 0, adjacent: 0, fmtOver2: 0, phraseOver3: 0, phraseGap: 0, bankTwice: 0, storyOver3: 0, unseen14: 0, lampWrong: 0, newOver3: 0, praiseRepeat: 0, entranceTwice: 0, bandOver: 0 };
 const lastSeenAt = new Map(); // phrase → simulated ms it was last asked
-const perUnit = {};
+const bands = {};
 const recent = []; // [{sigs:Set}] newest last
 let lastFirst = '', lastSpeakAt = -9, lastSpeakText = '', lessonNo = 0;
 
 for (const u of units) {
   let step = 0, reflections = 0, story = 0, nLessons = 0, want = 0;
-  const bank = new Map();
+  const bank = new Map(), kept = new Set();
   for (let n = 0; n < N && (step < 28 || (step === 28 && /^h[123]$/.test(u) && course === 'arbain')); n++) {
     const url = `http://127.0.0.1:5199/bench/ncourse.html?c=${course}&u=${u}&w=${step}`;
     try { await p.goto(url); } catch { await p.waitForTimeout(1500); await p.goto(url); }
@@ -64,7 +64,7 @@ for (const u of units) {
         moment: cards.some((x) => x.k === 'read' && !x.key.startsWith('map:') && (x.view ?? []).some((v) => v.t === 'scene')) && r.p.step !== 0 && cards.indexOf(r.p.endScene) < 0,
         reflect: qs.some((x) => fmt(x) === 'reflect'),
         fmts: qs.map(fmt),
-        method: r.p.method ? { want: r.p.method.plan.length + 1 } : null,
+        method: r.p.method ? { want: r.p.method.plan.length + 1, max: r.p.method.max } : null,
         seq: cards.map((x) => ({ q: x.k !== 'read' && !x.reflect && !x.chatOut && !x.hook && !x.know && !x.key.startsWith('tip'), ln: x.ln != null ? `${r.p.unitOf?.get(x) ?? r.p.unitId}:${x.item}:${x.ln}` : null, f: fmt(x), key: x.key, lamp: x.k !== 'read' && !x.noLamp && !x.reflect && !x.chatOut && !x.hook && !x.know && x.use === undefined && !x.plans, rev: !!('body' in x && x.body?.[0]?.t === 'kicker' && x.body[0].s === revK) })),
         end: r.p.endScene?.key ?? null,
         now: Date.now(),
@@ -83,7 +83,7 @@ for (const u of units) {
     { const mv = info.fmts.filter((f) => f !== 'reflect' && f !== 'chatOut' && f !== 'know');
       for (let i = 1; i < mv.length; i++) if (mv[i] === mv[i - 1]) { counts.adjacent++; fails.push(`${where}: two ${mv[i]} in a row`); } }
     if (info.method) {
-      want = info.method.want; nLessons++;
+      want = Math.min(info.method.want, info.method.max); nLessons++;
       const LAMP = new Set(['fade', 'letters', 'spell', 'pieces', 'hear', 'gapear', 'wordmean', 'wordpick', 'wordmatch']);
       const per = {}, lnN = {}, lnAt = {};
       info.seq.forEach((x, k) => {
@@ -94,6 +94,9 @@ for (const u of units) {
         if (/^(guess|map|ending|story):/.test(x.key)) story++;
       });
       if (info.end && /^ending:/.test(info.end)) story++;
+      { const fresh = new Set(info.seq.filter((x) => x.q && !x.rev && x.ln && x.ln.startsWith(`${u}:`) && /^(fade|letters|spell|pieces)$/.test(x.f) && !kept.has(x.ln)).map((x) => x.ln));
+        if (step < 28 && fresh.size > 3) { counts.newOver3++; fails.push(`${where}: ${fresh.size} new lines memorised`); }
+        for (const l of fresh) kept.add(l); }
       for (const [f, n2] of Object.entries(per)) if (n2 > 2) { counts.fmtOver2++; fails.push(`${where}: ${f} ${n2} times`); }
       for (const [l, n2] of Object.entries(lnN)) if (n2 > 3) { counts.phraseOver3++; fails.push(`${where}: ${l} ${n2} times`); }
       for (const [l, t] of lastSeenAt) if (info.now - t > 14 * 864e5) { counts.unseen14++; fails.push(`${where}: ${l} unseen ${Math.round((info.now - t) / 864e5)} days`); }
@@ -107,7 +110,7 @@ for (const u of units) {
     }
     if (info.moment) { counts.moments++; fails.push(`${where}: A moment outside the first lesson`); }
     if (info.reflect && ++reflections > 1) { counts.reflections++; fails.push(`${where}: a second reflection in the unit`); }
-    console.log(`${where}: ${info.fmts.join(' ')}`);
+    console.log(`${where}: ${info.fmts.join(" ")}`); if (process.env.KEYS) console.log("   " + info.seq.map((x) => `${x.key}|${x.f}|${x.ln}|${x.rev ? "R" : ""}`).join("  "));
     recent.push(new Set(own)); if (recent.length > 5) recent.shift();
     if (info.first) lastFirst = info.first;
     // finished: what the phone records, then the next lesson as the path gives it
@@ -125,7 +128,7 @@ for (const u of units) {
     step = next;
   }
   if (want) {
-    perUnit[u] = `${nLessons}/${want}`;
+    bands[u] = `${nLessons}/${want}`;
     if (nLessons > want) { counts.bandOver++; fails.push(`${u}: ${nLessons} lessons, the band allows ${want}`); }
     if (story > 3) { counts.storyOver3++; fails.push(`${u}: the story at ${story} points`); }
   }
@@ -144,6 +147,6 @@ for (const u of units) {
 }
 await b.close();
 console.log('\n' + JSON.stringify(counts));
-console.log('lessons per hadith (done/allowed): ' + JSON.stringify(perUnit));
+console.log('lessons per hadith (done/allowed): ' + JSON.stringify(bands));
 if (fails.length) { console.log(`\n${fails.length} problems:\n` + fails.join('\n')); process.exit(1); }
 console.log('No repeats.');

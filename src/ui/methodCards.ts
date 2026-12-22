@@ -25,7 +25,7 @@ export interface MethodCtx {
   /** passed "Already know it by heart?": the memorising parts are left out */ known: boolean;
   m: Method; cast: CastId;
   /** the other method hadiths' benefits and names (wrong options with their own source), and those the learner has met */
-  others: { no: number; name: string; h: string[]; why: string; met: boolean }[];
+  others: { no: number; name: string; h: string[]; why: string; title: string; met: boolean }[];
   /** the related ayah, from the bundled Quran text */ ayah?: { ar: string; tr: string; ref: string; play: () => void };
   /** recently met (a card in one of the last lessons) */ seen: (x: Card) => boolean;
 }
@@ -86,6 +86,13 @@ function wordPick(m: Method, no: number, k: number, rnd: () => number): Card {
 function wordMatch(m: Method, no: number, from: number, rnd: () => number): Card {
   const ws = shuffle(m.words, rnd).slice(0, 4);
   return { k: 'match', key: `wx:${no}:${from}`, item: 0, fmt: 'wordmatch', prompt: ct('c.mwxQ'), pairs: ws.map((w) => [{ label: w.ar, ar: true }, { label: w.m }]) };
+}
+/** Quick question (Bukhari 67: he asked what they knew, to get their attention): one tap before the core meaning,
+ *  never graded; the next card answers it. */
+function quickCard(m: Method, no: number, others: MethodCtx['others'], rnd: () => number): Card | null {
+  const titles = [m.map.title, ...others.map((o) => o.title).filter((t) => t && t !== m.map.title)].slice(0, 3);
+  if (titles.length < 2) return null;
+  return { k: 'choice', key: `quick:${no}`, item: 0, fmt: 'quick', prompt: ct('c.mquickQ'), body: [{ t: 'kicker', s: ct('c.mquickK') }], opts: shuffle(titles, rnd).map((label) => ({ label })), right: -1, quick: true, noLamp: true, calm: true };
 }
 /** Core meaning: three short steps beside the character. */
 const coreCard = (m: Method, no: number): Card => ({ k: 'read', key: `core:${no}`, item: -1, view: [{ t: 'kicker', s: ct('c.mcoreK') }, { t: 'coach', s: ct('c.mcoreLine') }, { t: 'flow', items: [...m.core] }] });
@@ -158,7 +165,15 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
   const memo = memoLines(h, no, x.ar, x.whole, short);
   const ok = (cd: Card | null | undefined): cd is Card => !!cd && !x.seen(cd);
   const out: Card[] = [];
-  const asks = (round: number, n: number) => hadithCards(it.items, i, round, rnd, it.foreign).filter((y) => y.k !== 'read' && !y.inl && ok(y)).slice(0, n);
+  // questions on the hadith from its own card set: each of another kind (never two choices next to each other)
+  const used = new Set<string>();
+  const asks = (round: number, n: number) => {
+    const pool = hadithCards(it.items, i, round, rnd, it.foreign).filter((y) => y.k !== 'read' && !y.inl && ok(y));
+    const pick: Card[] = [];
+    const lastQ = [...out].reverse().find((z) => z.k !== 'read' && !z.hook && !z.know);
+    for (const y of pool) { if (pick.length >= n) break; const f = fmtOf(y); if (pick.some((z) => fmtOf(z) === f) || (!pick.length && lastQ && fmtOf(lastQ) === f) || used.has(y.key)) continue; pick.push(y); used.add(y.key); }
+    return pick;
+  };
   const mem = (kind: MemoryKind, p: number, lv: number) => memoryCard(h, i, kind, memo[((p % memo.length) + memo.length) % memo.length], lv, rnd);
   let end: Card | undefined;
   const first = x.k === 0;
@@ -179,6 +194,7 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
       const p = mem('pieces', 1, 0); if (ok(p)) out.push(p);
     } else if (st === 'meaning') {
       if (x.ar) out.push(...[wordsCard(h, m, no, 3, 3, true)].filter(ok), wordMean(m, no, 3 + Math.floor(rnd() * 3), rnd));
+      const qq = quickCard(m, no, x.others, rnd); if (qq) out.push(qq);
       out.push(coreCard(m, no), mapCard(h, m, no, storyOf(no, 0, lang())?.s.cast ?? x.cast), mapOrder(m, no), whyCard(m, no, 0, rnd));
       const b = benefitCard(h, i, no, 0, x.others, rnd); if (b) out.push(b);
       const my = mythCard(it, i, no, 0); if (ok(my)) out.push({ ...my, noLamp: true, calm: true });
@@ -186,16 +202,34 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
     } else if (st === 'keep') {
       if (x.known) continue;
       const [pk, pn] = lesson.part ?? [1, 1];
-      // this part's lines (a single key line held over two parts: built in the first, held in the second)
-      const per = Math.max(1, Math.ceil(memo.length / pn)), mine = memo.length >= pn ? memo.slice((pk - 1) * per, pk * per) : memo;
-      const late = memo.length < pn && pk > 1;
-      const kinds: MemoryKind[][] = late ? [['fade', 'spell']] : mine.length === 1 ? [['pieces', 'letters', 'fade']] : mine.map((_, k) => (k % 2 ? ['letters', 'fade'] : ['pieces', 'fade']));
-      mine.forEach((p, k) => { for (const kind of kinds[Math.min(k, kinds.length - 1)]) { const y = memoryCard(h, i, kind, p, kind === 'fade' ? Math.min(3, 1 + pk) : 0, rnd); if (ok(y)) out.push(y); } });
-      const gp = mine[0] ?? memo[0], ge = gapEarCard(it, i, gp, seed + 13 + pk); if (ok(ge)) out.push(ge);
-      if (!late && mine.length > 1) { const sp = memoryCard(h, i, 'spell', mine[mine.length - 1], 0, rnd); if (ok(sp)) out.push(sp); }
-      if (late || pk === pn) { const he = hearCard(it, i, memo[memo.length - 1], seed + 17); if (ok(he)) out.push(he); }
-      // a keep lesson keeps a question on the meaning between the memorising (variety, rule 7)
-      out.push(...asks(3, lesson.st.length === 1 ? 2 : 1));
+      // this part's lines (at most three new ones, doc "From idea to screen"), each met three times (Bukhari 95): built,
+      // heard, recalled, in rounds so the same line always has two other cards between
+      const per = Math.max(1, Math.ceil(memo.length / pn)), mine = memo.slice((pk - 1) * per, pk * per);
+      const n: Record<string, number> = {}, onLine: Record<number, Set<string>> = {};
+      const take = (p: number, cands: (() => Card | null)[]) => {
+        for (const f of cands) {
+          const y = f(); if (!y || !ok(y)) continue;
+          const fm = fmtOf(y), l = (onLine[p] ??= new Set());
+          if ((n[fm] ?? 0) >= 2 || l.has(fm)) continue;
+          n[fm] = (n[fm] ?? 0) + 1; l.add(fm); return y;
+        }
+        return null;
+      };
+      const lv = Math.min(3, pk);
+      const P = (kind: MemoryKind, p: number, l = 0) => () => memoryCard(h, i, kind, p, l, rnd);
+      const build = mine.map((p, k) => take(p, k % 2 ? [P('letters', p), P('pieces', p)] : [P('pieces', p), P('letters', p)]));
+      const hear = mine.map((p, k) => take(p, [...(k % 2 ? [() => gapEarCard(it, i, p, seed + 13 + k), () => hearCard(it, i, p, seed + 17 + k)] : [() => hearCard(it, i, p, seed + 17 + k), () => gapEarCard(it, i, p, seed + 13 + k)]), P('letters', p, 1), P('pieces', p, 1)]));
+      const recall = mine.map((p, k) => take(p, k % 2 ? [P('spell', p), P('fade', p, lv), P('letters', p, 2)] : [P('fade', p, lv), P('spell', p), P('letters', p, 2)]));
+      const rounds = [build, hear, recall].map((r) => r.filter((y): y is Card => !!y));
+      // between the rounds, other cards so the same line always has two cards between (a single key line: two each):
+      // questions on the meaning, then the key words again (variety, rule 7)
+      const gap = Math.max(1, 3 - mine.length);
+      const fill: Card[] = [...asks(3, 3)];
+      if (fill.length < gap * 2) fill.push(...asks(2, gap * 2 - fill.length));
+      { const wx = wordMatch(m, no, 1 + pk, rnd); if (ok(wx)) { n.wordmatch = 1; fill.push(wx); } }
+      for (const j of shuffle(m.words.map((_, k) => k), rnd)) { if (fill.length >= gap * 2 + 1) break; const y = (j % 2 ? wordPick : wordMean)(m, no, j, rnd); if (ok(y) && (n[fmtOf(y)] ?? 0) < 1 && !fill.some((z) => fmtOf(z) === fmtOf(y))) { n[fmtOf(y)] = 1; fill.push(y); } }
+      out.push(...rounds[0], ...fill.splice(0, gap), ...rounds[1], ...fill.splice(0, mine.length >= 3 ? 0 : gap), ...rounds[2]);
+      if (lesson.st.length === 1 && fill.length) out.push(fill[0]);
     } else if (st === 'live') {
       const sc = scenarioCard(it, i, no, 0, x.cast, seed + 41); if (ok(sc)) out.push({ ...sc, noLamp: true, calm: true });
       const co = chatOutCard(it, i, no, 0); if (ok(co)) out.push(co);
@@ -204,7 +238,7 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
       end = storyEnd(h, m, no) ?? undefined;
     } else if (st === 'connect') {
       const cn = connectCard(m, no, x, rnd); if (cn) out.push(cn);
-      const f = fitsCard(m, no, x.k, x.others, rnd); if (f) out.push(f);
+      const f = fitsCard(m, no, 0, x.others, rnd); if (f) out.push(f);
       const t = sortCard(it, i, seed + 37) ?? totCard(it, i, seed + 31); if (ok(t)) out.push({ ...t, noLamp: true });
     }
   }
@@ -216,17 +250,49 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
   return { cards: paced(out), end, job };
 }
 
-/** The Boss's additions from the method: the second Why?, one more benefit, the real-life situation. */
-export function methodBoss(x: Pick<MethodCtx, 'it' | 'no' | 'm' | 'others' | 'seed'>): Card[] {
-  const rnd = seeded(x.seed + 7), h = x.it.items[0];
-  return [whyCard(x.m, x.no, 1, rnd), benefitCard(h, 0, x.no, 1, x.others, rnd), bossCard(x.m, x.no, rnd)].filter((y): y is Card => !!y);
+/** The Boss (the hadith's last lesson): the memorised lines recalled the hardest ways not met lately, the second Why?,
+ *  one more benefit, a new real-life situation, Which hadith fits? once others are met, and the whole hadith to end on. */
+export function methodBossLesson(x: MethodCtx): Card[] {
+  const { it, no, m } = x, rnd = seeded(x.seed + 7), h = it.items[0], i = 0;
+  const D = drillLines(h), memo = memoLines(h, no, x.ar, x.whole, D.length <= 2);
+  const pick = memo.length <= 4 ? memo : [0, 1, 2, 3].map((k) => memo[Math.round((k * (memo.length - 1)) / 3)]);
+  const KINDS: [MemoryKind, number][] = [['fade', 3], ['letters', 3], ['spell', 0], ['pieces', 2]];
+  const out: Card[] = [];
+  const per = pick.length <= 2 ? 2 : 1;
+  let r = Math.floor(rnd() * KINDS.length);
+  pick.forEach((p) => {
+    for (let n = 0; n < per; n++) {
+      for (let t = 0; t < KINDS.length; t++) {
+        const [kind, lv] = KINDS[r++ % KINDS.length], y = memoryCard(h, i, kind, p, lv, rnd);
+        if (y && !x.seen(y) && !out.some((z) => z.key === y.key)) { out.push(y); break; }
+      }
+    }
+  });
+  const ge = gapEarCard(it, i, memo[memo.length - 1], x.seed + 19); if (ge && !x.seen(ge)) out.push(ge);
+  out.push(whyCard(m, no, 1, rnd));
+  const b = benefitCard(h, i, no, 1, x.others, rnd); if (b) out.push(b);
+  out.push(bossCard(m, no, rnd));
+  const f = fitsCard(m, no, 1, x.others, rnd); if (f) out.push(f);
+  for (const y of out) if (y.k !== 'read' && !LAMP_FMTS.has(fmtOf(y))) { y.noLamp = true; y.calm = true; }
+  const whole = hadithCards(it.items, i, 0, rnd, it.foreign).find((y) => y.k === 'read' && y.key.startsWith('hadith:'));
+  return [...paced(out), ...(whole ? [{ ...whole, key: `${whole.key}:boss` }] : [])];
 }
+
+const isQ = (y: Card) => y.k !== 'read' && !y.reflect && !y.chatOut && !y.hook && !y.know;
+/** a question that breaks a neighbour rule: the same format next to it, or its line again within two cards */
+const same = (a: Card, b: Card) => a.ln != null && a.ln === b.ln && a.item === b.item && a.from === b.from;
+const bad = (a: Card[], k: number) => {
+  const y = a[k]; if (!y || !isQ(y)) return false;
+  if (y.ln != null) { let q = 0; for (let j = k - 1; j >= 0 && q < 2; j--) { if (same(a[j], y) && isQ(a[j])) return true; if (isQ(a[j]) || a[j].k === 'read') q++; } }
+  const prev = a.slice(0, k).reverse().find(isQ), next = a.slice(k + 1).find(isQ);
+  return (!!prev && fmtOf(prev) === fmtOf(y)) || (!!next && fmtOf(next) === fmtOf(y)) || (!!next && same(next, y) && a.indexOf(next) - k <= 2);
+};
+const badN = (a: Card[]) => a.reduce((n, _, t) => n + (bad(a, t) ? 1 : 0), 0);
 
 /** The repetition limits inside one lesson (doc "How Monaya teaches a hadith", Repetition limits): no format more than
  *  twice; a phrase (one line of the hadith) at most 3 times with at least 2 other cards between; never two of one
  *  format in a row when another fits. Teaching screens and the know-it check stay where they are. */
 export function paced(cs: Card[]): Card[] {
-  const isQ = (y: Card) => y.k !== 'read' && !y.reflect && !y.chatOut && !y.hook && !y.know;
   const per = new Map<string, number>(), ln = new Map<number, number>();
   const kept = cs.filter((y) => {
     if (!isQ(y)) return true;
@@ -237,21 +303,46 @@ export function paced(cs: Card[]): Card[] {
   // the lesson keeps its order (teaching before the questions on it); a question that breaks a neighbour rule swaps
   // with a later question that fits there, else (a phrase too close) waits for another lesson
   const out = kept.slice();
-  const bad = (a: Card[], k: number) => {
-    const y = a[k]; if (!y || !isQ(y)) return false;
-    if (y.ln != null) { let q = 0; for (let j = k - 1; j >= 0 && q < 2; j--) { if (a[j].ln === y.ln && isQ(a[j])) return true; if (isQ(a[j]) || a[j].k === 'read') q++; } }
-    const prev = a.slice(0, k).reverse().find(isQ), next = a.slice(k + 1).find(isQ);
-    return (!!prev && fmtOf(prev) === fmtOf(y)) || (!!next && fmtOf(next) === fmtOf(y)) || (!!next && next.ln != null && next.ln === y.ln && a.indexOf(next) - k <= 2);
-  };
   for (let pass = 0; pass < 3; pass++) for (let k = 0; k < out.length; k++) {
     if (!bad(out, k) || out[k].inl) continue;
-    let fixed = false;
+    let fixed = false; const before = badN(out);
     for (let j = k + 1; j < out.length && !fixed; j++) {
       if (!isQ(out[j]) || out[j].inl) continue;
       [out[k], out[j]] = [out[j], out[k]];
-      if (![k - 1, k, k + 1, j - 1, j, j + 1].some((t) => bad(out, t))) fixed = true; else [out[k], out[j]] = [out[j], out[k]];
+      if (badN(out) < before) fixed = true; else [out[k], out[j]] = [out[j], out[k]];
     }
     if (!fixed && pass === 2 && out[k].ln != null && !out[k].inl) { out.splice(k, 1); k--; }
   }
   return out;
+}
+
+/** No format opens two lessons in a row (doc, Repetition limits): when this lesson's first question has the format the
+ *  last one opened with, it swaps with a later question that keeps every neighbour rule. Returns the format it opens with. */
+export function openOther(cs: Card[], last: string): string {
+  const q = cs.findIndex((y) => isQ(y) && !y.inl);
+  if (q < 0) return last;
+  if (fmtOf(cs[q]) === last) {
+    const base = badN(cs);
+    for (let j = q + 1; j < cs.length; j++) {
+      if (!isQ(cs[j]) || cs[j].inl || fmtOf(cs[j]) === last) continue;
+      [cs[q], cs[j]] = [cs[j], cs[q]];
+      if (badN(cs) <= base) break;
+      [cs[q], cs[j]] = [cs[j], cs[q]];
+    }
+  }
+  return fmtOf(cs[q]);
+}
+
+/** Puts a card (a due review) into a lesson near `at`, where it breaks no neighbour rule (the nearest such place). */
+export function placeIn(cs: Card[], y: Card, at: number, end = cs.length) {
+  const base = badN(cs);
+  for (let d = 0; d <= cs.length; d++) for (const p of [at + d, at - d]) {
+    if (p < 1 || p > end || (d === 0 && p !== at + d)) continue;
+    cs.splice(p, 0, y);
+    if (badN(cs) <= base) return;
+    cs.splice(p, 1);
+  }
+  let best = Math.min(at, end), bn = Infinity;
+  for (let p = 1; p <= end; p++) { cs.splice(p, 0, y); const n = badN(cs); cs.splice(p, 1); if (n < bn) { bn = n; best = p; } }
+  cs.splice(best, 0, y);
 }

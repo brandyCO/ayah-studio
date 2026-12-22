@@ -63,7 +63,9 @@ export type Card = CardBase & { hook?: boolean; /** asked right after its teachi
   whyAll?: boolean; noLamp?: boolean; calm?: boolean; alsoOk?: number[]; tryLine?: { en: string; ar: string }; tried?: boolean;
   /** a scenario (spec 11): the cast friend who asked, and their reaction to a right / a wrong pick */ scene?: { id: string; who: string; re: [string, string] };
   /** the hadith method: "Already know it by heart?" (its quick recall, played on yes); a card of that recall; a "when…
-   *  then I will…" plan (any pick is kept as Try it today) */ know?: Card[]; kt?: boolean; plans?: boolean };
+   *  then I will…" plan (any pick is kept as Try it today) */ know?: Card[]; kt?: boolean; plans?: boolean;
+  /** Quick question: one tap to wake attention, never graded */ quick?: boolean;
+  /** a due review from another unit (its id): its line is not this lesson's */ from?: string };
 type CardBase =
   | { k: 'read'; key: string; view: V[]; item: number }
   | { k: 'choice'; key: string; prompt: string; body?: V[]; opts: Opt[]; right: number; item: number }

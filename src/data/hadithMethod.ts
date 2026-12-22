@@ -237,7 +237,30 @@ export const METHOD_PLAN: { len: { short: number; medium: number }; ar: Record<B
 };
 export const bandOf = (drill: number): Band => (drill <= METHOD_PLAN.len.short ? 'short' : drill <= METHOD_PLAN.len.medium ? 'medium' : 'long');
 /** A hadith's lessons before its Boss, for this reader. */
-export const planOf = (drill: number, arabic: boolean): PlanLesson[] => METHOD_PLAN[arabic ? 'ar' : 'other'][bandOf(drill)];
+/** Most lessons a band allows, the Boss included (Marwan 22 Dec: Arabic readers need fewer). */
+export const BAND_MAX: Record<'ar' | 'other', Record<Band, number>> = { ar: { short: 3, medium: 5, long: 7 }, other: { short: 4, medium: 6, long: 8 } };
+/** Most new lines one lesson memorises (doc "From idea to screen": never overloading, Bukhari 68). */
+export const NEW_LINES = 3;
+/** A hadith's lessons before its Boss, for this reader. `memo` = the lines memorised (the whole hadith for Arabic
+ *  readers, else its key phrase): the Keep lessons take at most three new lines each, and stages are joined so the
+ *  band's lesson count holds. */
+export function planOf(drill: number, arabic: boolean, memo = drill): PlanLesson[] {
+  const band = bandOf(drill), base = METHOD_PLAN[arabic ? 'ar' : 'other'][band];
+  const P = Math.max(1, Math.ceil(memo / NEW_LINES));
+  const parts = Array.from({ length: P }, (_, k) => K(k + 1, P));
+  const keeps = base.filter((l) => l.st.includes('keep')).length;
+  if (band === 'short' || (P === keeps && base.every((l) => !l.part || l.part[1] === P))) return base;
+  let plan: PlanLesson[] = arabic
+    ? [...(P > 2 || band === 'medium' ? [{ st: ['meet', 'meaning'] as Stage[] }] : [{ st: ['meet'] as Stage[] }, { st: ['meaning'] as Stage[] }]), ...parts, { st: ['live', 'connect'] }]
+    : [{ st: ['meet'] }, { st: ['words'] }, { st: ['meaning'] }, ...parts, { st: ['live'] }, { st: ['connect'] }];
+  const max = BAND_MAX[arabic ? 'ar' : 'other'][band] - 1;
+  // too many: join neighbours that teach (never two Keep parts), from the end of the plan
+  const join = (a: Stage, b: Stage) => { const i = plan.findIndex((l, k) => l.st.includes(a) && plan[k + 1]?.st.includes(b)); if (i < 0) return false; plan = [...plan.slice(0, i), { st: [...plan[i].st, ...plan[i + 1].st] }, ...plan.slice(i + 2)]; return true; };
+  if (plan.length > max) join('live', 'connect');
+  if (plan.length > max) join('words', 'meaning');
+  if (plan.length > max) join('meet', 'words');
+  return plan;
+}
 /** Where lesson k sits on the unit's 28 path steps (the Boss is step 28): spread evenly, so the path's coins fill as before. */
 export const planSteps = (n: number): number[] => Array.from({ length: n }, (_, k) => Math.round((k * 28) / n));
 
