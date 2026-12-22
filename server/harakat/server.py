@@ -42,7 +42,11 @@ def mu_words(s: int, a: int, frm: int, n: int, of: int):
             ayahs[k] = []
     w = ayahs[k]
     return w[frm:frm + n] if len(w) == of and frm + n <= of else None
-lock = threading.Semaphore(int(os.environ.get('PARALLEL', '1')))  # one model run at a time per instance
+# One live part and one ayah check at a time per instance, side by side (Cloud Run --concurrency 4): the live parts that
+# move the highlight never wait behind an ayah's check (owner 22 Dec: "it takes a long time to process"). An ayah check
+# runs our model and Muaalem in parallel.
+lock = threading.Semaphore(int(os.environ.get('PARALLEL', '1')))  # live parts
+ayah_lock = threading.Semaphore(int(os.environ.get('PARALLEL', '1')))  # ayah checks
 users: dict[str, tuple[str, float]] = {}  # token -> (user id, checked at)
 used: dict[str, tuple[str, float]] = {}   # user id -> (day, seconds)
 
@@ -143,11 +147,11 @@ class H(BaseHTTPRequestHandler):
             mw = mu_words(s_, a_, frm, len(words), of) if MU_ON else None
         except Exception:
             of = 0
-        with lock:
+        hold = bool(q.get('hold')) and not of
+        with (ayah_lock if of else lock):
             t = time.time()
-            f1 = pool.submit(check, model, pcm, words, lvl)
             f2 = pool.submit(MU.run, np.frombuffer(pcm, dtype='<i2').astype(np.float32) / 32768.0, s_, mw) if mw else None
-            out = f1.result()
+            out = check(model, pcm, words, lvl, hold)
             try:
                 errs = f2.result() if f2 else None
             except Exception as e:

@@ -10,7 +10,7 @@
 // The end: a Duolingo-style finish (ayat, accuracy, Light; "Fix my N words" sends them to Practice until said right
 // three times). Fair rewards: Light 2 an ayah, at most 40 a day; an ayah recited again the same day earns nothing more;
 // 5 new ayat count as a lesson (at most 3 a day), 3 light today's flame.
-import { ReciteSession, reciteWords, quranForms, quranIndex, quranFind, similarKnow, tajweedKeys, keysOf, markKey, noteMistakes, SHOWN,
+import { ReciteSession, surelySkipped, type Jump, reciteWords, quranForms, quranIndex, quranFind, similarKnow, tajweedKeys, keysOf, markKey, noteMistakes, SHOWN,
   type Level, type Mistake, type ReciteStats, type RWord } from '../data/recite';
 import { sendRecite, onReciteTap, argb, solidPaper, nativePagesOn, type ReciteState } from '../native/mushafNative';
 import { reciteBar, reciteCard, type ReciteBarModel, type ReciteCardModel } from '../native/reciteBars';
@@ -19,6 +19,7 @@ import { uiRef } from '../i18n';
 import { toast } from './dom';
 import { hasPlugin } from '../native';
 import { mark } from '../usage';
+import { letterForms } from '../engine/follow';
 
 export interface ReciteHost {
   /** the pages' window (.mushaf-view) */
@@ -194,7 +195,25 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   const jumped = new Set<string>();
   const wk = (w: RWord) => `${w.s}:${w.a}:${w.i}`;
   // cloud follow: where the server heard each word of the last part (its `at`, from the words sent with it)
-  let partAt: { t0: number; t1: number; at: Record<string, [number, number]>; base: number; of: ReciteSession } | null = null;
+  /** `u0`: when the utterance this part belongs to began (its parts' words are matched together) */
+  let partAt: { t0: number; t1: number; at: Record<string, [number, number]>; base: number; of: ReciteSession; pause: boolean; u0: number; used?: boolean } | null = null;
+  // cloud follow: where each word said lies in the page's recording (performance.now() ms, from the server's `at`)
+  const spanOf = new Map<number, [number, number]>();
+  /** The last breaths heard (cloud): when each began and ended, and how many words it had (where a jump found through
+   *  them carried on) */
+  const utts: { u0: number; t1: number; n: number }[] = [];
+  /** A word's start / end in the recording: the server's, else between the nearest words it placed (by word count). */
+  const edgeOf = (k: number, end: boolean): number | undefined => {
+    const x = spanOf.get(k);
+    if (x) return x[end ? 1 : 0];
+    let a = k - 1, b = k + 1;
+    while (a >= 0 && k - a <= 40 && !spanOf.has(a)) a--;
+    while (b < session.words.length && b - k <= 40 && !spanOf.has(b)) b++;
+    const xa = spanOf.get(a), xb = spanOf.get(b);
+    if (xa && xb && xb[0] >= xa[1]) return xa[1] + (xb[0] - xa[1]) * (k - a - (end ? 0 : 1)) / (b - a - 1);
+    const w = wordAt.get(k);
+    return w === undefined ? undefined : w - LAG - (end ? 0 : 900);
+  };
   let aheadBase = 0;
   const LAG = 600; // the windows below expect the phone recogniser's lag after a word's end
   const timeOf = (k: number, now: number) => {
@@ -207,9 +226,23 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     if (!alive) return;
     if (echo()) { if (final) session.drop(); return; }
     const now = performance.now();
+    session.joined = byCloud;
     const changed = session.hear(text, final, now);
-    const jumps = session.takeJumps();
-    for (const j of jumps) markJump(j.from, j.to);
+    const p = partAt;
+    if (p && p.of === session && !p.used) {
+      p.used = true;
+      // the server placed each word it heard in the part: kept for the ayah checks and "Hear myself"
+      const said = session.saidNow();
+      for (const [i, x] of Object.entries(p.at)) {
+        const k = p.base + Number(i);
+        if (said.has(k)) spanOf.set(k, [p.t0 + x[0] * 1000, Math.min(p.t0 + x[1] * 1000, p.t1)]);
+      }
+    }
+    const jumps = session.takeJumps().filter((j) => markJump(j));
+    if (final && p && byCloud) {
+      utts.push({ u0: p.u0, t1: p.t1, n: text.split(/\s+/).filter((x) => letterForms(x)[0].length > 0).length });
+      if (utts.length > 8) utts.shift();
+    }
     for (; reached < Math.min(session.cursor, session.words.length); reached++) {
       if (!wordAt.has(reached) && !jumped.has(wk(session.words[reached]))) wordAt.set(reached, timeOf(reached, now));
     }
@@ -226,25 +259,56 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       void reciteWords(lastPage + 1, lastPage + 1).then((more) => { if (!alive) return; session.extend(more); lastPage++; tint(more); }).finally(() => { loading = false; });
     }
     release();
-    if (cloudOn) tick(final);
+    if (cloudOn) tick(byCloud ? !!partAt?.pause : final);
     if (changed || jumps.length) { paintBar(); push(); }
   }
-  /** The voice went on further ahead than the next words: what it passed over is a mistake the phone can be sure of
-   *  (no cloud needed), one card for the stretch, its words in red, one count per ayah. */
-  function markJump(from: number, to: number) {
-    const ws = session.words, said = session.saidNow(), groups = new Map<string, number[]>();
-    for (let k = from; k < to && k < ws.length; k++) {
+  /** The voice went on further ahead than the next words. What it passed over is a mistake the phone can be sure of only
+   *  when too little voice was heard where those words would have been said (owner 22 Dec: in a noisy room words he said
+   *  were marked as passed over, "one missed word made many words red"): then one card for the stretch, its words in
+   *  red, one count per ayah. Otherwise the place just moves on and the ayah's own check judges those words. Returns
+   *  whether it was marked. */
+  function markJump(j: Jump): boolean {
+    const ws = session.words, said = session.saidNow(), now = performance.now();
+    let prev = j.from - 1;
+    while (prev >= 0 && !said.has(prev)) prev--;
+    const p = partAt && partAt.of === session ? partAt : null;
+    const tA = prev >= 0 ? edgeOf(prev, true) : undefined;
+    // where the voice carried on: in this utterance after the words heard before that place, or (found through the
+    // breaths before it) at the first of their last `carry` words
+    let tB = p ? p.u0 + (p.t1 - p.u0) * Math.min(1, j.lead / Math.max(1, j.of)) : now - LAG;
+    if (j.carry && utts.length) {
+      let need = j.carry, i = utts.length - 1;
+      for (; i > 0 && need > utts[i].n; i--) need -= utts[i].n;
+      const u = utts[i];
+      tB = u.u0 + ((u.t1 - u.u0) * Math.max(0, u.n - need)) / Math.max(1, u.n);
+    }
+    const voiced = byCloud && tA !== undefined ? fl.voicedMs(tA, tB) : null;
+    if (tA !== undefined && !surelySkipped(ws, j, said, voiced, tB - tA)) {
+      session.unjump(j);
+      // its words lie between the word before and the place: there for the ayah check and its windows
+      const n = j.to - j.from;
+      for (let k = j.from; k < j.to && byCloud; k++) {
+        const a = tA + ((tB - tA) * (k - j.from)) / n, b = tA + ((tB - tA) * (k - j.from + 1)) / n;
+        if (!spanOf.has(k)) spanOf.set(k, [a, b]);
+      }
+      mark('ev:recite-jump-soft');
+      return false;
+    }
+    const groups = new Map<string, number[]>();
+    for (let k = j.from; k < j.to && k < ws.length; k++) {
       if (said.has(k)) continue;
       const w = ws[k];
       jumped.add(wk(w));
       const g = `${w.s}:${w.a}`;
       (groups.get(g) ?? groups.set(g, []).get(g)!).push(k);
     }
-    if (!groups.size) return;
+    if (!groups.size) return false;
     const ms: Mistake[] = [];
+    // the reciter's own voice around the stretch: the word before it and the first one after
+    const gap: [number, number] | null = tA !== undefined ? [tA - 700, Math.min(tB + 900, tA + 8000)] : null;
     for (const ks of groups.values()) {
       const w = ws[ks[0]];
-      const m: Mistake = { s: w.s, a: w.a, w: w.i + 1, type: 'skip', expect: ks.map((k) => ws[k].text).join(' '), heard: null, conf: 1, src: 'phone', at: null,
+      const m: Mistake = { s: w.s, a: w.a, w: w.i + 1, type: 'skip', expect: ks.map((k) => ws[k].text).join(' '), heard: null, conf: 1, src: 'phone', at: gap,
         span: ks.map((k) => ws[k].i + 1) };
       ms.push(m);
       for (const g of keysFor(m)) { red.set(g, m); unseen.add(g); }
@@ -252,6 +316,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     }
     cards.push({ kind: 'mistake', ms, hist: 0, more: false, jump: true });
     mark('ev:recite-jump');
+    return true;
   }
 
   // —— an ayah from anywhere (owner 22 Dec: "just recite, and the highlight starts on whatever ayah, on whatever page"):
@@ -274,7 +339,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       const hint = Math.max(0, ws.findIndex((w) => w.s === hit.s && w.a === hit.a && w.i >= hit.i));
       session = new ReciteSession(ws, hint, session.level, know, false);
       start = p; lastPage = Math.min(604, p + 1);
-      wordAt.clear(); reached = 0; judgedTo.clear(); finished.clear(); marks.clear(); stuck.clear(); jumped.clear();
+      wordAt.clear(); spanOf.clear(); doneAt.clear(); pauseEnd = 0; utts.length = 0; reached = 0; judgedTo.clear(); finished.clear(); marks.clear(); stuck.clear(); jumped.clear();
       tint(ws);
       if (p !== host.page()) host.go(p);
       findN = 0;
@@ -308,7 +373,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       const hint = Math.max(0, ws.findIndex((w) => w.s === hit.s && w.a === hit.a && w.i >= hit.i));
       session = new ReciteSession(ws, hint, session.level, know, false);
       start = p; lastPage = Math.min(604, p + 1);
-      wordAt.clear(); reached = 0; judgedTo.clear(); finished.clear(); marks.clear(); stuck.clear(); jumped.clear();
+      wordAt.clear(); spanOf.clear(); doneAt.clear(); pauseEnd = 0; utts.length = 0; reached = 0; judgedTo.clear(); finished.clear(); marks.clear(); stuck.clear(); jumped.clear();
       tint(ws);
       if (p !== host.page()) host.go(p);
       heard(text, true);
@@ -329,20 +394,32 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   const stuck = new Map<string, { n: number; at: number }>();
   // an ayah's final check that failed on the network is asked again (2, 4, 8 s) before it is left unchecked
   const retry = new Map<string, { n: number; at: number }>();
+  const doneAt = new Map<string, number>(); // when an ayah was first seen done (its last check waits ≤ 3 s for its words' places)
   const ayahIdx = (s: number, a: number) => session.words.map((w, k) => (w.s === s && w.a === a ? k : -1)).filter((k) => k >= 0);
   const timer = setInterval(() => {
     if (!alive) return;
     if (cloudOn) tick(false);
     if (line() !== lastLine) paintBar();
   }, 250);
+  // cloud follow: where the reciter paused mid-ayah, kept until a check covers it (a pause that came while a check was
+  // under way used to be missed, and the next check then held the pause in its middle and judged badly around it)
+  let pauseEnd = 0;
   function tick(pause: boolean) {
+    if (pause && byCloud && partAt && !pauseEnd) pauseEnd = partAt.t1;
     if (inFlight || !alive) return;
+    // cloud follow: the server checks an ayah beside the live parts (never in their way), so checks go as soon as they
+    // can; an ayah's last check waits until the place of its last word came back (a word lit as a guess while it was
+    // still being said is placed by the next part), at most 3 s
     const now0 = performance.now();
     for (const key of session.doneAyat()) {
       if (finished.has(key)) continue;
       const rt = retry.get(key);
       if (rt && rt.at > now0) continue;
       const [s, a] = key.split(':').map(Number);
+      if (byCloud) {
+        const last = ayahIdx(s, a).filter((k) => wordAt.has(k)).pop(), t = doneAt.get(key) ?? doneAt.set(key, now0).get(key)!;
+        if (last !== undefined && !spanOf.has(last) && fl.cloudQueue() > 0 && now0 - t < 3000) continue;
+      }
       void send(s, a, true); return;
     }
     if (session.cursor <= 0) return;
@@ -353,6 +430,9 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     if (!fl.recording()) return; // no recording to cut a part from: the ayah's final part still goes (and comes back unchecked)
     const now = performance.now(), held = stuck.get(key);
     if (held && held.n === reachedN && now - held.at < 4000) return;
+    // cloud follow: mid-ayah only after a real pause, or every ~15 s of a long ayah said without one (each check is
+    // the ayah's audio so far: more often only made the server slower for the live parts)
+    if (byCloud) { if (pauseEnd || now - lastSend > 15000) void send(w.s, w.a, false); return; }
     const lastWord = Math.max(...idx.map((k) => wordAt.get(k) ?? 0));
     if (pause || now - lastWord > 500 || now - lastSend > 4000) void send(w.s, w.a, false);
   }
@@ -363,15 +443,29 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     while (frm < idx.length && times[frm] === undefined) frm++;
     const lastT = Math.max(...times.map((t) => t ?? 0));
     if (frm >= idx.length || !lastT) { if (final) finished.add(key); return; }
-    const end = final ? lastT + 900 : performance.now();
+    let end = final ? lastT + 900 : byCloud && pauseEnd ? Math.min(performance.now(), pauseEnd + 300) : performance.now();
+    if (!final) pauseEnd = 0;
     while (frm < idx.length - 1 && end - ((times[frm] ?? end) - 1800) > 25_000) frm++; // ≤ ~27 s a request
-    const start = (times[frm] ?? end) - (frm ? 1200 : 1800);
+    let start = (times[frm] ?? end) - (frm ? 1200 : 1800), cutHead = frm > 0;
+    if (byCloud) {
+      // the server placed the words in the recording: the window holds the first word whole (long words ran past the
+      // old guess of 1.2 s and read as cut short) and ends just after the last one
+      const s0 = edgeOf(idx[frm], false), reachedK = idx.filter((k) => wordAt.has(k)), e1 = edgeOf(reachedK[reachedK.length - 1], true);
+      if (s0 !== undefined) start = s0 - (frm ? 250 : 400);
+      // an ayah's first check starts in the quiet before it (up to 1 s, never in the ayah before): the model reads a
+      // window that opens on its first letter less steadily (3 reciters at once on one server: words beside two missed
+      // ones read as wrong)
+      if (s0 !== undefined && !frm) { const pe = idx[0] > 0 ? edgeOf(idx[0] - 1, true) : undefined; start = Math.min(start, Math.max(s0 - 1000, pe === undefined ? -Infinity : pe + 50)); }
+      if (final && e1 !== undefined) end = e1 + 450;
+      if (!final && end < start + 1000) end = performance.now(); // a pause from before this stretch
+      if (end - start > 28_000) { start = end - 28_000; cutHead = true; }
+    }
     inFlight = true; lastSend = performance.now();
     const sess = session;
     try {
       const sent = idx.slice(frm);
       const r = await fl.cloudCheck(start, end, sent.map((k) => session.words[k].text), session.level,
-        { s, a, from: frm, of: idx.length, cut: frm > 0, final });
+        { s, a, from: frm, of: idx.length, cut: cutHead, final });
       if (!alive || sess !== session) return; // the voice moved to another stretch meanwhile
       paintBar(); // the check's state (offline, limit…) shows on the bar
       const reachedN = idx.filter((k) => wordAt.has(k)).length;
@@ -383,6 +477,11 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         return;
       }
       retry.delete(key);
+      // the check lined its audio up with exactly these words: the most exact place of each in the recording
+      for (const [i, x] of Object.entries(r.at ?? {})) {
+        const k = idx[frm + Number(i)];
+        if (k !== undefined && x[1] > x[0]) spanOf.set(k, [start + x[0] * 1000, start + x[1] * 1000]);
+      }
       const mine = marks.get(key) ?? marks.set(key, new Map()).get(key)!;
       for (const i of r.checked) { const old = mine.get(frm + i); if (old) { unmark(old); mine.delete(frm + i); } }
       for (const c of r.mistakes ?? []) {
@@ -462,7 +561,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
       const on = {
         heard, ahead,
         hints: () => [],
-        part: (p: { t0: number; t1: number; at: Record<string, [number, number]> }) => { partAt = { ...p, base: aheadBase, of: session }; },
+        part: (p: { t0: number; t1: number; at: Record<string, [number, number]>; pause: boolean; u0: number }) => { partAt = { ...p, base: aheadBase, of: session }; },
         noShare: toCloud,
         ended: (why: string) => {
           follower = null; listening = false;
@@ -692,7 +791,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
     const ak = `${m.s}:${m.a}`;
     for (const x of marks.get(ak)?.values() ?? []) unmark(x);
     marks.delete(ak); judgedTo.delete(ak); finished.delete(ak);
-    session.words.forEach((w, k) => { if (w.s === m.s && w.a === m.a) wordAt.delete(k); });
+    session.words.forEach((w, k) => { if (w.s === m.s && w.a === m.a) { wordAt.delete(k); spanOf.delete(k); } });
     for (const x of c.ms) for (const k of keysFor(x)) { red.delete(k); unseen.delete(k); }
     for (const w of session.words) if (w.s === m.s && w.a === m.a) for (const k of keysOf(w)) { red.delete(k); orange.delete(k); unseen.delete(k); }
     seen(c); sendClip(c); shownCard = null;
@@ -706,15 +805,32 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   audio.preload = 'auto';
   let playRun = 0;
   /** Where the reciter said a mistaken word (perf ms, a little round it), when it was said at all and is still held. */
+  /** Where the reciter's own voice for a mistake lies in the recording (performance.now() ms), for "Hear myself" (owner
+   *  22 Dec: "the wrong word I said, or the wrong letter in the word, or where I missed or added a word"): the word as
+   *  said; for a word left out, the moment it was left out (the word before to the word after); for ayat passed over,
+   *  from the word before them into the first words after. */
   function myWindow(m: Mistake): [number, number] | null {
-    if (m.type === 'skip' || m.span) return null;
-    // wordAt holds a word's end + LAG (where the server heard it, or when the phone reported it): the word runs from the
-    // previous word's end to its own
-    const k = idxOf(m), t = k >= 0 ? wordAt.get(k) : undefined;
-    if (t === undefined || performance.now() - t > 100_000) return null;
-    const end = t - LAG, prev = k > 0 ? wordAt.get(k - 1) : undefined;
-    const start = prev !== undefined && prev < t && t - prev < 3000 ? prev - LAG : end - 1200;
-    return [start - 150, end + 250];
+    let win: [number, number] | null = null;
+    if (m.span) win = m.at;
+    else {
+      const k = idxOf(m);
+      if (k < 0) return null;
+      if (m.type === 'skip' || m.type === 'extra') {
+        // the words around the gap (an extra word is said before the word it is listed at)
+        const said = session.saidNow();
+        let a = k - 1, b = m.type === 'extra' ? k : k + 1;
+        while (a >= 0 && !said.has(a)) a--;
+        while (b < session.words.length && !said.has(b)) b++;
+        const ta = a >= 0 ? edgeOf(a, false) : undefined, tb = b < session.words.length ? edgeOf(b, true) : undefined;
+        if (ta !== undefined && tb !== undefined && tb > ta) win = [ta - 100, tb + 150];
+        else if (ta !== undefined) win = [ta - 100, ta + 3000];
+      } else {
+        const a = edgeOf(k, false), b = edgeOf(k, true);
+        if (a !== undefined && b !== undefined && b > a) win = [a - 150, b + 200];
+      }
+    }
+    if (!win || performance.now() - win[1] > 100_000) return null;
+    return [win[0], Math.min(win[1], win[0] + 8000)];
   }
   let voiceCtx: AudioContext | null = null;
   /** "Hear myself": the word as the reciter said it (the reel's own-voice playback); the mic's echo of it is ignored. */

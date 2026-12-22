@@ -7,6 +7,7 @@
 // recogniser is not used: the app records the recitation itself, cuts it at each pause and sends each part
 // to the server, which hears it, finds the words said (the same matching) and checks their harakat. The
 // audio is checked in memory there and never kept.
+import { Cutter, FRAME_MS } from '../engine/cutter';
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import { account } from '../cloud/auth';
 import { supabase } from '../cloud/supabase';
@@ -103,7 +104,7 @@ export interface FollowHandlers {
   checked?(r: PartResult, pcm: Int16Array): void;
   /** Recite's cloud follow, just before heard(…, true): when the part was said (performance.now()) and where each word
    *  of the ahead() sent with it lies in it (s). */
-  part?(p: { t0: number; t1: number; at: Record<string, [number, number]> }): void;
+  part?(p: { t0: number; t1: number; at: Record<string, [number, number]>; pause: boolean; u0: number }): void;
   /** The phone's recogniser cannot share the microphone with the app's own recording (Android 12 or older, or a
    *  recogniser that ignores it): no audio for the cloud check. Recite then follows through the cloud instead. */
   noShare?(): void;
@@ -210,6 +211,21 @@ export async function cloudCheck(fromPerf: number, toPerf: number, words: string
 // every few seconds) and the server hears each part (our model's own reading, the same one the check uses); its words go
 // through the same matching as the phone's recogniser. The last minute stays in memory for the ayah checks. ——
 const RING_S = 120;
+/** The longest a word held back at a part's end is carried into the next part (ms). */
+const HOLD_MAX = 6000;
+/** A live part's longest (frames): 0.6 s, so a word lights about a second after it is said (parts waiting behind a slow
+ *  answer go together, so shorter parts cost no more server time). */
+const PART_MAX = 30;
+let cutNow: Cutter | null = null;
+let queued = () => 0;
+/** Parts of the recording waiting for (or at) the server: the cloud follow is behind the voice by them. */
+export const cloudQueue = () => queued();
+/** How much voice (ms) the page's recording holds between two performance.now() times; null when it is not recording. */
+export function voicedMs(fromPerf: number, toPerf: number): number | null {
+  const g = ring, c = cutNow;
+  if (!g || !c || toPerf <= fromPerf) return g && c ? 0 : null;
+  return c.voiced((fromPerf - g.t0) / FRAME_MS, (toPerf - g.t0) / FRAME_MS) * FRAME_MS;
+}
 let ring: { pcm: Int16Array; n: number; t0: number } | null = null;
 /** The page's recording between two performance.now() times, or null when it no longer holds them. */
 function ringSlice(fromPerf: number, toPerf: number): Int16Array | null {
@@ -283,7 +299,7 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
   let stopRec = () => {};
   const finish = (why: Why) => {
     if (!alive) return;
-    alive = false; clearInterval(quiet); clearTimeout(retry); stopRec(); ring = null; phase = 'off'; oldestAt = 0;
+    alive = false; clearInterval(quiet); clearTimeout(retry); clearTimeout(rest); stopRec(); ring = null; cutNow = null; queued = () => 0; phase = 'off'; oldestAt = 0;
     on.ended(why);
   };
   // quiet = nothing new said (voice in the recording) for a while, not answers late on a slow network
@@ -301,40 +317,74 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
   stopRec = () => { proc.onaudioprocess = null; stream.getTracks().forEach((t) => t.stop()); void ctx.close().catch(() => {}); };
   phase = 'connecting';
   let up = false;
-  // cutting: a part ends at a short pause (0.3 s) once it holds 0.5 s of voice, or after 5 s (at its quietest moment)
-  const END_Q = 15, MIN_V = 25, MAX_F = 250;
-  let floor = -50, startF = -1, quietN = 0, voiceN = 0, f = 0;
-  const parts: { t0: number; t1: number }[] = [];
-  let busy = false, backoff = 0, retry = 0;
-  const lv: number[] = [];
+  // cutting (engine/cutter.ts): parts follow on from each other, each ending at a short pause or after PART_MAX
+  const cutter = (cutNow = new Cutter(PART_MAX, true));
+  const parts: { t0: number; t1: number; pause: boolean }[] = [];
+  let busy = false, backoff = 0, retry = 0, utter = '', u0 = 0, lastT1 = 0, rest = 0;
+  // where the next part's audio starts when the server held back a word cut at the last part's end (it reads it whole
+  // with the next part); null = at the next part's own start
+  let held: number | null = null;
   const send = async () => {
     if (busy || !parts.length || !alive || !up) return;
-    const p = parts[0], pcm = ringSlice(p.t0, p.t1);
-    if (!pcm) { parts.shift(); oldestAt = parts[0]?.t1 ?? 0; void send(); return; } // the recording no longer holds it
+    // parts that waited behind a slow answer go together (one breath, ≤ HOLD_MAX), so on a slow network the
+    // highlight never falls further behind
+    let n = 1;
+    const start = held !== null && held < parts[0].t0 ? held : parts[0].t0;
+    while (n < parts.length && parts[n].t0 - parts[n - 1].t1 < 400 && parts[n].t1 - start <= HOLD_MAX) n++;
+    const p = { t0: parts[0].t0, t1: parts[n - 1].t1, pause: parts[n - 1].pause };
+    // a held word is sent again with this part, unless the voice went on without a word ending for HOLD_MAX
+    const t0 = held !== null && held < p.t0 && p.t1 - held <= HOLD_MAX ? held : p.t0, pcm = ringSlice(t0, p.t1);
+    if (!pcm) { parts.splice(0, n); held = null; oldestAt = parts[0]?.t1 ?? 0; void send(); return; } // the recording no longer holds it
     busy = true;
     let again = false;
     try {
       const res = await fetch(`${HARAKAT}/check`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ audio: b64(louder(pcm)), words: (on.ahead?.() ?? []).slice(0, 80) }),
+        body: JSON.stringify({ audio: b64(louder(pcm)), words: (on.ahead?.() ?? []).slice(0, 80), hold: !p.pause && p.t1 - t0 < HOLD_MAX }),
         signal: AbortSignal.timeout?.(20_000),
       });
       if (!res.ok) {
         cloudState = failed(res.status);
         if (res.status === 429) { finish('limit'); return; }
         if (res.status === 401 || res.status === 403) { finish('failed'); return; }
-        if (res.status === 400 || res.status === 413) { parts.shift(); return; } // this part only: the next ones go on
+        if (res.status === 400 || res.status === 413) { parts.splice(0, n); return; } // these parts only: the next ones go on
         again = true; return;
       }
-      const r = await res.json() as { heard?: string; at?: Record<string, [number, number]> };
+      const r = await res.json() as { heard?: string; at?: Record<string, [number, number]>; upto?: number | null; open?: string | null };
       backoff = 0; cloudState = 'ok';
-      parts.shift();
+      parts.splice(0, n);
+      // a server from before held words (no `upto` at all): long parts cut at a quiet moment, as then
+      if (!('upto' in r)) cutter.mode(150, false);
+      held = typeof r.upto === 'number' ? Math.min(p.t1, t0 + r.upto * 1000) : null;
       const text = (r.heard ?? '').trim();
-      if (!alive || !text) return;
-      u.parts++;
-      on.part?.({ t0: p.t0, t1: p.t1, at: r.at ?? {} });
-      on.heard(text, true);
+      if (!alive) return;
+      // the parts of one breath are one utterance, as the phone's recogniser gives them (growing, final once the voice
+      // rested ~0.7 s): a part of one or two words alone often could not be placed (owner 22 Dec: the highlight
+      // stopped, then the words after read as passed over)
+      clearTimeout(rest);
+      if (utter && p.t0 - lastT1 >= 400) { on.heard(utter, true); utter = ''; }
+      lastT1 = p.t1;
+      // the word still being said (held back) is shown at once as a guess, as a recogniser's partial: it lights the
+      // word while it is said, and the next part reads it whole (owner 22 Dec: "not near instant")
+      const open = (r.open ?? '').trim();
+      if (text || open) {
+        if (text) u.parts++;
+        if (!utter) u0 = t0;
+        on.part?.({ t0, t1: p.t1, at: r.at ?? {}, pause: p.pause, u0 });
+        if (text) utter = utter ? `${utter} ${text}` : text;
+        const fin = utter.split(' ').length >= 30;
+        on.heard(fin || !open ? utter : utter ? `${utter} ${open}` : open, fin);
+        if (fin) utter = '';
+      }
+      // the breath ended once nothing more comes: no part waiting and none being cut (the voice still going on would
+      // otherwise end the utterance between two parts and leave each part alone again)
+      const settle = () => {
+        if (!alive || !utter) return;
+        if (parts.length || cutter.speaking) { rest = window.setTimeout(settle, 300); return; }
+        on.heard(utter, true); utter = '';
+      };
+      if (utter) rest = window.setTimeout(settle, 1500);
     } catch {
       cloudState = navigator.onLine ? 'error' : 'offline';
       again = true;
@@ -347,26 +397,13 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
       }
     }
   };
-  const cut = (i0: number, i1: number) => {
-    const t0 = g.t0 + i0 * 1000 / RATE, t1 = g.t0 + i1 * 1000 / RATE;
-    parts.push({ t0, t1 }); lastHeard = Date.now();
+  const frame = (db: number) => {
+    const c = cutter.push(db);
+    if (!c) return;
+    const t0 = g.t0 + c.from * FRAME_MS, t1 = g.t0 + c.to * FRAME_MS;
+    parts.push({ t0, t1, pause: c.pause }); lastHeard = Date.now();
     if (!oldestAt) oldestAt = t1;
     if (!backoff) void send();
-  };
-  const frame = (db: number) => {
-    floor = db < floor ? db : floor + 0.02;
-    lv.push(db); if (lv.length > MAX_F + 10) lv.shift();
-    const voice = db > floor + 12;
-    if (startF < 0) { if (voice) { startF = Math.max(0, f - 12); quietN = 0; voiceN = 0; } return; }
-    if (voice) { quietN = 0; voiceN++; } else quietN++;
-    if (quietN >= END_Q && voiceN >= MIN_V) { cut(startF * FRAME, (f - 8) * FRAME); startF = -1; }
-    else if (f - startF >= MAX_F) {
-      // a long breath: cut at its quietest moment of the last second
-      let q = f;
-      const n = lv.length;
-      for (let i = 1; i <= 50 && i < n; i++) if (lv[n - 1 - i] < lv[n - 1 - (f - q)]) q = f - i;
-      cut(startF * FRAME, q * FRAME); startF = q; quietN = 0; voiceN = 0;
-    } else if (quietN >= END_Q * 6) startF = -1; // a cough or a click
   };
   void (async () => {
     for (let wait = 1000; alive && !up; wait = Math.min(wait * 2, 8000)) {
@@ -376,7 +413,8 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
     }
   })();
 
-  let carry: number[] = [], pos = 0;
+  let acc = 0, accN = 0, pos = 0;
+  queued = () => parts.length;
   proc.onaudioprocess = (ev) => {
     if (!alive) return;
     const inp = ev.inputBuffer.getChannelData(0);
@@ -384,8 +422,8 @@ export async function startCloudFollow(on: FollowHandlers): Promise<Follower | n
     for (let i = pos; i < inp.length; i += step) {
       const v = Math.max(-1, Math.min(1, inp[Math.floor(i)]));
       g.pcm[g.n % g.pcm.length] = Math.round(v * 32767); g.n++;
-      carry.push(v);
-      if (carry.length === FRAME) { let e = 0; for (const x of carry) e += x * x; frame(10 * Math.log10(e / FRAME + 1e-10)); f++; carry = []; }
+      acc += v * v;
+      if (++accN === FRAME) { frame(10 * Math.log10(acc / FRAME + 1e-10)); acc = 0; accN = 0; }
     }
     pos = (pos + Math.ceil((inp.length - pos) / step) * step) - inp.length;
   };

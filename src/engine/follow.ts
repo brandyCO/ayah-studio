@@ -23,7 +23,7 @@ export function letterForms(w: string): string[] {
   return a === b ? [a] : [a, b];
 }
 
-function lev(a: string, b: string): number {
+export function lev(a: string, b: string): number {
   if (a === b) return 0;
   const row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {

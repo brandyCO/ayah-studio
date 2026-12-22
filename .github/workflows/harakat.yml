@@ -38,12 +38,13 @@ jobs:
         continue-on-error: true  # already on (the owner can turn them on in the console)
         run: gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com --project "$PROJECT"
       # 4 vCPU: a recited part is checked in ~0.13-0.18x its length. At most 2 copies at once (cost ceiling),
-      # none while unused (free tier). One check at a time per copy.
+      # none while unused (free tier). Per copy one live part and one ayah check side by side (server.py locks), so
+      # the live parts that move the highlight never queue behind an ayah check or wait for a second copy to start.
       - name: Deploy
         if: env.KEY != '' && env.PROJECT != ''
         run: |
           gcloud run deploy harakat --source server/harakat --project "$PROJECT" --region "$REGION" \
-            --allow-unauthenticated --cpu 4 --memory 8Gi --concurrency 1 \
+            --allow-unauthenticated --cpu 4 --memory 8Gi --concurrency 4 \
             --min-instances 0 --max-instances 2 --timeout 60 --cpu-boost --execution-environment gen2 \
             --set-env-vars THREADS=2,MU=1,MAX_SECONDS_DAY=3600 --quiet
           gcloud run services describe harakat --project "$PROJECT" --region "$REGION" --format 'value(status.url)'

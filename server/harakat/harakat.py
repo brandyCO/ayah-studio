@@ -67,6 +67,27 @@ def greedy(lp: np.ndarray) -> str:
     return ''.join(out).replace('|', ' ').strip()
 
 
+def greedy_words(lp: np.ndarray) -> list:
+    """The model's own reading as words with their first and last frame (20 ms each) and the frame of the word space
+    the model wrote after it (None: no space yet, the word may still be going on)."""
+    ids = lp.argmax(-1)
+    out, cur, s0, last, prev = [], [], 0, 0, -1
+    for f, i in enumerate(ids):
+        i = int(i)
+        if i != BLANK and VOC[i] != '|':
+            if i != prev:
+                if not cur:
+                    s0 = f
+                cur.append(VOC[i])
+            last = f
+        elif i != BLANK and i != prev and cur:  # a word space
+            out.append((''.join(cur), s0, last, f)); cur = []
+        prev = i
+    if cur:
+        out.append((''.join(cur), s0, last, None))
+    return out
+
+
 FREE = float(os.environ.get('HARAKAT_FREE', '-1'))  # cost a frame of audio outside the words (log-prob)
 
 
@@ -160,14 +181,24 @@ def harakat_scores(lp: np.ndarray, words: list[str]) -> list[dict]:
     return out
 
 
-def check(model: Model, pcm16: bytes, words: list[str], level: str = 'standard') -> dict:
+def check(model: Model, pcm16: bytes, words: list[str], level: str = 'standard', hold: bool = False) -> dict:
     """One recited part, `words` = the text from where the reciter is (as the app has it). Returns the heard
     text, the words said / skipped / said differently (as the app's own matching finds them), of the words
     said those said with another haraka (`flags`), and where each recited word is in the part (`at`, s).
-    Indices are into `words`."""
+    Indices are into `words`. `hold` (a live part cut while the voice goes on): a last word the model has not closed
+    with a word space is left out and `upto` says where the words returned end (s), so the next part starts there and
+    holds that word whole (a word cut in two at a part's end was heard as two broken words; a word whose last letter
+    came early, as before a long vowel, is still open: owner 22 Dec, one-second parts)."""
     a = np.frombuffer(pcm16, dtype='<i2').astype(np.float32) / 32768.0
     lp = model.logp(a)
-    heard = greedy(lp)
+    heard, upto, held = greedy(lp), None, None
+    if hold:
+        gw = greedy_words(lp)
+        if gw and gw[-1][3] is None:
+            held = gw[-1][0]
+            gw = gw[:-1]
+            upto = round(max(gw[-1][2] + 1, gw[-1][3] - 1) * 0.02, 2) if gw else 0.0
+            heard = ' '.join(w[0] for w in gw)
     keep = [i for i, w in enumerate(words) if letter_forms(w)[0]]
     r = follow([letter_forms(words[i]) for i in keep], 0, heard)
     said = [keep[i] for i in r['said']]
@@ -182,6 +213,8 @@ def check(model: Model, pcm16: bytes, words: list[str], level: str = 'standard')
         'at': {str(i): res[i]['at'] for i in run if res[i]['at']},
         'kinds': word_kinds(lp, words, said, res, K.level(level)),
         'seconds': round(len(a) / 16000, 2),
+        'upto': upto,
+        'open': held,  # the word held back, as heard so far: the app lights it at once and the next part confirms it
     }
 
 

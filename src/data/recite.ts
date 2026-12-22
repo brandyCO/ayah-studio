@@ -5,7 +5,7 @@
 //
 // One result per mistake, the same shape for the phone and the cloud harakat model (agreed with the harakat thread):
 // { s, a, w, type, expect, heard, conf, src, at } (w: 1-based display word of the ayah).
-import { follow, followWords, letterForms, likeness, type FollowWord } from '../engine/follow';
+import { follow, followWords, letterForms, lev, likeness, type FollowWord } from '../engine/follow';
 
 /** A word of the pages being recited, in reading order. `ps`: its glyph positions on the page (QDC word positions; a
  *  display word drawn as two glyphs has two). `i`: display-word index in the ayah (0-based). `end`: the ayah's last word. */
@@ -59,6 +59,20 @@ export interface Know { inQuran?: (letters: string) => boolean; similar?: (s: nu
  * One recitation. Fed the recogniser's text (`hear`, each partial and final of an utterance); keeps where the reciter is,
  * the words said and the mistakes, and hands over each ayah's mistakes once that ayah has ended (`take`).
  */
+/** A stretch the voice went past: words `from`..`to`-1. Where the voice carried on: after `lead` of the `of` words of the
+ *  current utterance, or, when `carry` > 0, at the first of the last `carry` words heard in the breaths before it. */
+export interface Jump { from: number; to: number; lead: number; of: number; carry: number }
+
+/** Whether the words the voice went past were really left out (owner 22 Dec: in a noisy room words said were marked as
+ *  passed over, "one missed word made many words red"): only when too little voice was heard where they would have been
+ *  said, at a pace faster than anyone recites (~33 letters a second). `voicedMs`: voice heard between the word before
+ *  and the place the voice carried on (null when the recording is not the app's: then the time between them). */
+export function surelySkipped(words: RWord[], j: Jump, said: Set<number>, voicedMs: number | null, elapsedMs: number): boolean {
+  let letters = 0;
+  for (let k = j.from; k < j.to; k++) if (!said.has(k)) letters += letterForms(words[k].text)[0].length;
+  return (voicedMs ?? elapsedMs) < 300 + 30 * letters;
+}
+
 export class ReciteSession {
   readonly fw: FollowWord[];
   /** where the reciter is (index into `words`), -1 until the place is found */
@@ -85,7 +99,9 @@ export class ReciteSession {
   private cut = 0;
   /** the furthest this utterance has gone (a recogniser's later guess never pulls the lens back) */
   private pCursor = -1;
-  private jumps: { from: number; to: number }[] = [];
+  private jumps: Jump[] = [];
+  /** Utterances are the joined parts of a breath heard by the server (cloud follow), not a recogniser's breaths. */
+  joined = false;
   /** the last breath that left words unmatched: its words, where it began and the words it counted as said there */
   private carry: string[] = [];
   private carryFrom = 0;
@@ -151,7 +167,23 @@ export class ReciteSession {
           if (j < Math.max(0, floor) || (this.said.has(j) && !this.carryHad.includes(j))) break;
           if (likeness(this.fw[j].forms, letterForms(back[back.length - 1 - m])[0]) < 0.75) break;
         }
-        const mPre = Math.min(m, pre.length), mCarry = m - mPre;
+        // words heard in pieces (ول + قد) or run together are matched letter by letter: [words of the page, words heard]
+        let mW = m, nH = m;
+        if (m < back.length) {
+          const fit = this.backFit(k, back, (h) => (h >= back.length - pre.length ? this.base : this.carryFrom));
+          if (fit[0] > m) [mW, nH] = fit;
+        }
+        const mPre = Math.min(nH, pre.length), mCarry = nH - mPre;
+        // of the words of the page before the place, those the breaths before this one said (by their letters' share)
+        let mWc = 0;
+        if (mCarry && !mPre) mWc = mW;
+        else if (mCarry) {
+          const len = (ws: string[]) => ws.reduce((t, w) => t + letterForms(w)[0].length, 0);
+          const lc = len(back.slice(back.length - nH, back.length - mPre)), lt = len(back.slice(back.length - nH));
+          let acc = 0, all = 0;
+          for (let x = k - mW; x < k; x++) all += this.fw[x].forms[0].length;
+          for (let x = k - mW; x < k && acc + this.fw[x].forms[0].length / 2 <= (all * lc) / Math.max(1, lt); x++) { acc += this.fw[x].forms[0].length; mWc++; }
+        }
         if (mPre) { this.pCursor = -1; r = follow(this.fw, this.base, pre.slice(0, pre.length - mPre).join(' ')); } // the old place without them
         this.partial(r, pre.slice(0, pre.length - mPre).join(' '), ms);
         this.commit();
@@ -164,16 +196,16 @@ export class ReciteSession {
           for (const x of this.carryHad) if (!stay.has(x)) this.said.delete(x);
           from = Math.min(from, rOld ? Math.max(this.carryFrom, rOld.cursor) : this.carryFrom);
         }
-        const at = k - m;
+        const at = k - mW, lead = viaCarry ? 0 : this.cut + pre.length - mPre, of = hw.length;
         if (viaCarry) {
           const rc = follow(this.fw, k, this.carry.join(' '));
           for (const x of [...rc.said, ...rc.unclear]) { this.said.add(x); this.bad.delete(x); if (!this.heardAt.has(x)) this.heardAt.set(x, ms); }
-          if (at > from) this.skipOver(from, k);
+          if (at > from) this.skipOver(from, k, lead, of, this.carry.length);
           k = Math.max(k, rc.cursor);
         } else {
-          if (at > from) this.skipOver(from, at);
-          for (let x = at; x < at + mCarry; x++) { this.said.add(x); this.bad.delete(x); if (!this.heardAt.has(x)) this.heardAt.set(x, ms); }
-          k = at + mCarry; // the words of this utterance that moved are followed from here
+          if (at > from) this.skipOver(from, at, Math.max(0, lead), of, mCarry);
+          for (let x = at; x < at + mWc; x++) { this.said.add(x); this.bad.delete(x); if (!this.heardAt.has(x)) this.heardAt.set(x, ms); }
+          k = at + mWc; // the words of this utterance that moved are followed from here
         }
         this.carry = []; this.carryHad = [];
         this.cut += pre.length - mPre;
@@ -188,9 +220,12 @@ export class ReciteSession {
       // a breath that left words unmatched waits whole for the next one (a matched breath clears it)
       const left = jumped ? 0 : own.length - r.used;
       if (left > 0) {
-        if (!this.carry.length) { this.carryFrom = this.base; this.carryHad = []; }
-        this.carryHad.push(...this.pSaid);
-        this.carry = [...this.carry, ...own].slice(-10);
+        // with `joined` utterances a breath that mostly matched keeps its place and only its stray end words wait: one
+        // stray word at its end must not unsay the whole breath when a jump is found later
+        const tailOnly = this.joined && r.used >= 3 && left <= 2;
+        if (!this.carry.length) { this.carryFrom = tailOnly ? r.cursor : this.base; this.carryHad = []; }
+        if (!tailOnly) this.carryHad.push(...this.pSaid);
+        this.carry = [...this.carry, ...(tailOnly ? own.slice(r.used) : own)].slice(-10);
       } else { this.carry = []; this.carryHad = []; }
       this.commit(); this.base = this.cursor; this.cut = 0; this.pCursor = -1;
     }
@@ -231,9 +266,31 @@ export class ReciteSession {
     this.pSaid = new Set(); this.pBad = new Map(); this.pExtra = [];
   }
   /** Words passed over by a jump: noted as skipped, sure (the voice went on far ahead of them). */
-  private skipOver(from: number, to: number) {
+  /** How many of the page's words just before `k` the end of `heard` (oldest first) recites, letter by letter, so a
+   *  word heard in pieces or two run together still count: [words of the page, words heard]. `floorAt(h)`: the first
+   *  word heard word `h` may belong to. */
+  private backFit(k: number, heard: string[], floorAt: (h: number) => number): [number, number] {
+    let best: [number, number] = [0, 0];
+    const hl = heard.map((w) => letterForms(w)[0]);
+    for (let n = 1; n <= Math.min(heard.length, 12); n++) {
+      const hs = hl.slice(heard.length - n).join('');
+      if (hs.length < 4) continue;
+      let acc = '';
+      for (let mW = 1; mW <= 14 && k - mW >= 0; mW++) {
+        const j = k - mW;
+        if (j < floorAt(heard.length - n) || (this.said.has(j) && !this.carryHad.includes(j))) break;
+        acc = this.fw[j].forms[0] + acc;
+        if (acc.length > hs.length * 1.4 + 2) break;
+        if (acc.length < hs.length * 0.7) continue;
+        if (1 - lev(acc, hs) / Math.max(acc.length, hs.length) >= 0.75 && (mW > best[0] || (mW === best[0] && n > best[1]))) best = [mW, n];
+      }
+    }
+    return best;
+  }
+
+  private skipOver(from: number, to: number, lead: number, of: number, carry: number) {
     for (let k = from; k < to; k++) if (!this.said.has(k)) this.bad.set(k, this.mistake(k, 'skip', null, 1));
-    this.jumps.push({ from, to });
+    this.jumps.push({ from, to, lead, of, carry });
   }
   /** Where the words heard carry on in the pages held, away from the place (further than the next few words or a
    *  breath back); -1 when nowhere clearly. Forward is likelier (ayat skipped) than a long way back. */
@@ -253,7 +310,10 @@ export class ReciteSession {
     return bestScore >= JUMP_WORDS - 0.5 ? best : -1;
   }
   /** Stretches the voice jumped over since the last look ({from, to}: word indexes, `to` where it carried on). */
-  takeJumps(): { from: number; to: number }[] { const j = this.jumps; this.jumps = []; return j; }
+  takeJumps(): Jump[] { const j = this.jumps; this.jumps = []; return j; }
+  /** A jump the caller found was no jump (the voice was there, its words only not made out): its words are open again
+   *  and judged like any other (the ayah's own check decides them). */
+  unjump(j: Jump) { for (let k = j.from; k < j.to; k++) if (this.bad.get(k)?.conf === 1 && this.bad.get(k)?.type === 'skip') this.bad.delete(k); }
 
   /** Ayat whose mistakes are ready to show (each ayah once, in order), taken. */
   take(): Mistake[][] { const r = this.ready; this.ready = []; return r; }
