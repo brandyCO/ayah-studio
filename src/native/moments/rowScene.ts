@@ -215,7 +215,7 @@ export async function playInARow(n: 5 | 10, code?: string | null): Promise<void>
   try { played = await play(s, on); } catch { stage.call('sparksDo', { id: sid, a: 'off', ms: 0 }); me.hide(0, 0); return; }
   // The leap starts before the character is put on screen, so it is never seen standing where it will land.
   await me.leap(n, p.rise);
-  me.place(p.rect, 0, true);
+  me.place(p.rect, 0, true, true);
   // Never left on screen if the phone did not answer.
   setTimeout(() => close(200), dur + 600);
   return gone;

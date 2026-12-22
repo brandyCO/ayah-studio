@@ -22,7 +22,7 @@ export interface StagePlugin {
   /** A move as numbers (stageActor.ts `trackOf`: 60 frames a second, TRACK_F fields each), kept by key for that scope. */
   track(o: { scope: string; key: string; n: number; faces: string[]; data: number[] }): Promise<void>;
   /** Puts the character in its place and fades it in, sliding `dx` CSS pixels to it after `delay` ms over `ms`. */
-  show(o: { id: number; rect: Rect; dpr: number; dx: number; delay: number; ms: number; clip?: Rect; doc?: boolean; vclip?: Rect }): Promise<void>;
+  show(o: { id: number; rect: Rect; dpr: number; dx: number; delay: number; ms: number; clip?: Rect; doc?: boolean; vclip?: Rect; /** at full strength at once */ pop?: boolean }): Promise<void>;
   /** Its place moved; `clip`: where it may draw (its scrolling box, above the bars), none for anywhere. */
   move(o: { id: number; rect: Rect; dpr: number; clip?: Rect; doc?: boolean; vclip?: Rect; /** glide there over ms */ ms?: number }): Promise<void>;
   /** Drawn or not, kept either way (stageAuto.ts: while its page scrolls, under a sheet, off screen). */

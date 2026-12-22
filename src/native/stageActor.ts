@@ -93,7 +93,7 @@ export interface StageActor extends Actor {
   /** Lights it from inside a flame (the power-up). */
   fire(o: FireLook): void;
   /** Puts it on screen where its place is now: `dx` = how far the page is still to slide (CSS px), after `delay` ms over `ms`. */
-  show(dx?: number, delay?: number, ms?: number): void;
+  show(dx?: number, delay?: number, ms?: number, pop?: boolean): void;
   /** Its place moved (scrolled, resized). */
   follow(): void;
   /** Slides `dx` and fades out, then it is gone. */
@@ -110,7 +110,8 @@ export interface StageActor extends Actor {
    *  scroll), not where its element is. Shown there at once, moved there after. */
   /** Stands at `r` (CSS px of the page, scroll included); `win`: of the window, whatever scrolls under it (a moment's
    *  character: the page's scroll is not the kit screen's, Marwan 2026-12-08). */
-  place(r: Rect, ms?: number, win?: boolean): void;
+  /** `pop`: shown at full strength at once (it arrives from off screen). */
+  place(r: Rect, ms?: number, win?: boolean, pop?: boolean): void;
   /** A big whole-body move (stageMoves.ts): leaps up from `rise` box units below its place, turns round in the air,
    *  lands and cheers (10: higher, a tucked somersault, a turn on the way down). Resolved once it starts playing. */
   leap(n: 5 | 10, rise?: number): Promise<void>;
@@ -263,11 +264,11 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     pin(doc, view) { docNow = doc; viewNow = view ?? undefined; },
     see(on) { if (!gone) call('see', { id, on }); },
     fire(o) { if (!gone) void hasSize.then(() => { if (!gone) call('act', { id, a: 'fire', ...o }); }); },
-    show(dx = 0, delay = 0, ms = 0) {
+    show(dx = 0, delay = 0, ms = 0, pop = false) {
       if (gone) return;
       void start();
       const r = at();
-      call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms, clip: clipNow, doc: docNow, vclip: viewNow });
+      call('show', { id, rect: { ...r, x: r.x - dx }, dpr: dpr(), dx, delay, ms, clip: clipNow, doc: docNow, vclip: viewNow, pop });
       shown = true;
       habit();
       // A personality just picked in the builder: the first of your characters shown after it plays that
@@ -278,9 +279,9 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       window.clearTimeout(follow);
       follow = window.setTimeout(() => api.follow(), delay + ms + 80);
     },
-    place(r, ms = 0, win = false) {
+    place(r, ms = 0, win = false, pop = false) {
       fixed = { ...r }; docNow = !win;
-      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: docNow, ms, vclip: viewNow }); else api.show();
+      if (shown) call('move', { id, rect: at(), dpr: dpr(), doc: docNow, ms, vclip: viewNow }); else api.show(0, 0, 0, pop);
     },
     follow() { if (fixed) { if (shown && !gone) call('move', { id, rect: at(), dpr: dpr(), doc: docNow, vclip: viewNow }); return; } if (shown && !gone && el.isConnected) call('move', { id, rect: at(), dpr: dpr(), clip: clipNow, doc: docNow, vclip: viewNow }); },
     hide(dx = 0, ms = 0) {

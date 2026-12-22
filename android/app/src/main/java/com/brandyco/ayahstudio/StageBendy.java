@@ -204,6 +204,8 @@ final class StageBendy {
     private float slide; private long slideAt; private float slideMs, slideDelay;
     private boolean leaving; private float leaveDx; private long leaveAt; private float leaveMs;
     private long readyAt, last;
+    /** Arrives at full strength (it comes in from off screen, a leap from below the edge: a fade would show it as a ghost). */
+    boolean pop;
 
     private final Paint bmp = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -265,7 +267,7 @@ final class StageBendy {
     android.graphics.RectF vclip;
     /** Off while the page scrolls it, is under a sheet or off screen (the page shows its still picture then). */
     boolean seen = true;
-    void see(boolean on, long now) { if (on && !seen) { last = 0; seenAt = now; } seen = on; }
+    void see(boolean on, long now) { if (on && !seen) { last = 0; seenAt = pop ? now - 160 : now; } seen = on; }
     private long seenAt;
     void hide(float dx, float ms, long now) { leaving = true; leaveDx = dx; leaveMs = Math.max(1, ms); leaveAt = now; }
     boolean gone(long now) { return leaving && now - leaveAt >= leaveMs; }
@@ -446,7 +448,7 @@ final class StageBendy {
         }
         if (!seen) return leaving;
         if (!ready()) return leaving;
-        if (readyAt == 0) readyAt = now;
+        if (readyAt == 0) readyAt = pop ? now - 200 : now;
         float alpha = StageEase.clamp((now - readyAt) / 200f), dx = 0;
         if (slideMs > 0 || slide != 0) {
             float p = slideMs > 0 ? StageEase.clamp((now - slideAt - slideDelay) / slideMs) : 1;

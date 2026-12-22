@@ -205,6 +205,8 @@ final class StageBendy {
     private var slide: CGFloat = 0, slideAt: Double = 0, slideMs: CGFloat = 0, slideDelay: CGFloat = 0
     private var leaving = false, leaveDx: CGFloat = 0, leaveAt: Double = 0, leaveMs: CGFloat = 1
     private var readyAt: Double = 0, last: Double = 0
+    /// Arrives at full strength (it comes in from off screen, a leap from below the edge: a fade would show it as a ghost).
+    var pop = false
     private var alpha: CGFloat = 1
     private var M: [CGFloat] = [1, 0, 0, 1, 0, 0]
     /// The pivot of the whole character's move (bendy.ts PIVOT).
@@ -264,7 +266,7 @@ final class StageBendy {
     /// Off while the page scrolls it, is under a sheet or off screen (the page shows its still picture then).
     var seen = true
     private var seenAt: Double = 0
-    func see(_ on: Bool, _ now: Double) { if on && !seen { last = 0; seenAt = now }; seen = on }
+    func see(_ on: Bool, _ now: Double) { if on && !seen { last = 0; seenAt = pop ? now - 160 : now }; seen = on }
     func hide(_ dx: CGFloat, _ ms: CGFloat, _ now: Double) { leaving = true; leaveDx = dx; leaveMs = max(1, ms); leaveAt = now }
     func gone(_ now: Double) -> Bool { leaving && CGFloat(now - leaveAt) >= leaveMs }
     func changed() { eyeCache.removeAll() }
@@ -462,7 +464,7 @@ final class StageBendy {
         }
         if !seen { return leaving }
         if !ready() { return leaving }
-        if readyAt == 0 { readyAt = now }
+        if readyAt == 0 { readyAt = pop ? now - 200 : now }
         var a = StageEase.clamp(CGFloat(now - readyAt) / 200), dx: CGFloat = 0
         if slideMs > 0 || slide != 0 {
             let p = slideMs > 0 ? StageEase.clamp((CGFloat(now - slideAt) - slideDelay) / slideMs) : 1
@@ -1871,6 +1873,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         let dx = CGFloat(call.getDouble("dx") ?? 0), delay = CGFloat(call.getDouble("delay") ?? 0), ms = CGFloat(call.getDouble("ms") ?? 0)
         ui(call) { s, now in
             guard let f = s.figures[id] else { return }
+            f.pop = call.getBool("pop") ?? false
             let p = self.at(s, f, call, r, clip)
             f.show(p.minX, p.minY, p.width, dx, delay, ms, now)
         }

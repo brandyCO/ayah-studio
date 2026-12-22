@@ -197,6 +197,7 @@ public class StagePlugin extends Plugin {
         ui(call, (s, now) -> {
             StageBendy f = s.figures.get(id);
             if (f == null || r == null) return;
+            f.pop = Boolean.TRUE.equals(call.getBoolean("pop", false));
             at(s, f, call, r, dpr, true, dx, delay, ms, now);
         });
     }
