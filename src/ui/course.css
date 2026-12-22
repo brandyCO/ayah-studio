@@ -536,3 +536,11 @@ dialog.hc-open::backdrop { background: rgba(10,8,30,.78); }
 .cc-scene .lpv { position: relative; display: block; width: 100%; height: 100%; }
 .cc-scene .lpv-p { position: absolute; inset: 0; display: block; }
 .cc-scene .lpv-p > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* the hadith method: core meaning in numbered steps, the hadith map as boxes joined by arrows */
+.cc-flow { display: grid; gap: 8px; text-align: start; }
+.cc-flow-t { font-weight: 900; font-size: 1.05em; text-align: center; }
+.cc-flow-i { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: var(--card, #fff); border: 2px solid #1cb0f6; font-weight: 700; font-size: 17px; line-height: 1.35; }
+.cc-flow-i span { flex: none; width: 30px; height: 30px; border-radius: 50%; background: #1cb0f6; color: #fff; font-weight: 900; display: grid; place-items: center; }
+.cc-flow.map .cc-flow-i { justify-content: center; text-align: center; border-color: #ffc800; }
+.cc-flow-a { justify-self: center; font-style: normal; font-weight: 900; color: #ffc800; font-size: 20px; line-height: 1; }

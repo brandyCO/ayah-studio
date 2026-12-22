@@ -7,7 +7,7 @@ import './course.css';
 import { isTopic } from '../data/courses';
 import { courseOpts } from '../data/courseOpts';
 import { ct } from '../i18n/course';
-import { t } from '../i18n';
+import { lang, t } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { COUNT_ROUND, HARD_LIGHT, LessonRun, prepareLesson, stopLessonAudio, type Kind } from './courseRun';
 import { cardKit, castEl, coachEl, pieceText, vDom, type Opt, type Card, type V } from './courseCards';
@@ -61,6 +61,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
         sw(ct('c.slow'), !!o.slow, () => run.setOpt({ slow: !o.slow })),
         sw(ct('c.autoVoice'), !o.noAuto, () => run.setOpt({ noAuto: !o.noAuto })),
         sw(ct('c.translit'), !!o.translit, () => run.setOpt({ translit: !o.translit })),
+        run.p.method && lang() !== 'ar' ? sw(ct('c.mwholeAr'), !!o.whole, () => run.setOpt({ whole: !o.whole })) : null,
         sw(ct('c.easy'), !!o.easy, () => run.setOpt({ easy: !o.easy })),
         sw(ct('c.kids'), !!o.kids, () => run.setOpt({ kids: !o.kids })),
         h('div', { class: 'cl-opt' }, h('span', {}, ct('c.arSize')), h('span', { class: 'cl-sizes' }, ...[0, 1, 2].map((k) =>

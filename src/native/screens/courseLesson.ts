@@ -9,7 +9,7 @@ import { LAMPS, REFILL_PRICE, lamps, refillLamps } from '../../data/learnLamps';
 import { devotedArt, devotedPerkRow, type DevotedArt } from './devotedTag';
 import { dvt } from '../../i18n/devoted';
 import { loadMeta } from '../../data/quran';
-import { surahName, t as tc } from '../../i18n';
+import { lang, surahName, t as tc } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { ct } from '../../i18n/course';
 import { lt } from '../../i18n/learn';
@@ -468,6 +468,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       sw(ct('c.slow'), !!o.slow, () => r.setOpt({ slow: !o.slow }), 'slow'),
       sw(ct('c.autoVoice'), !o.noAuto, () => r.setOpt({ noAuto: !o.noAuto }), 'av'),
       sw(ct('c.translit'), !!o.translit, () => r.setOpt({ translit: !o.translit }), 'tl'),
+      r.p.method && lang() !== 'ar' ? sw(ct('c.mwholeAr'), !!o.whole, () => r.setOpt({ whole: !o.whole }), 'whole') : null,
       sw(ct('c.easy'), !!o.easy, () => r.setOpt({ easy: !o.easy }), 'easy'),
       sw(ct('c.kids'), !!o.kids, () => r.setOpt({ kids: !o.kids }), 'kids'),
       row({ gap: 12, al: 'c', minH: 52 }, tx(ct('c.arSize'), 16, th.text, { wt: 700, grow: 1 }),
