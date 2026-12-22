@@ -50,7 +50,7 @@ export type V =
   | { t: 'flow'; items: string[]; arrows?: boolean; title?: string; /** the map draws itself: boxes shown so far (set by the lesson, ~1 s each); undefined = all */ drawn?: number }
 /** hook: a guess before the teaching (never a mistake); why: a line shown after a wrong answer; auto: played when it shows */
 export type Card = CardBase & { hook?: boolean; /** asked right after its teaching, kept in place (never shuffled away) */ inl?: boolean; why?: string; /** a Hard question (asked at the hardest round): extra Light when right */ hard?: boolean; auto?: () => void; /** played once the answer is checked (Voice A: the whole line, words in order) */ after?: () => void; /** a speaking card (read kind): the Arabic to say aloud, followed by the phone's recogniser */ speak?: string; speakQ?: boolean;
-  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** its format, for the model and the pooled answers */ fmt?: string;
+  /** a reflection: any pick is right, nothing counted */ reflect?: boolean; /** Chat it out: each reply's reaction, then the hadith's line */ chatOut?: { ar: boolean; who: string; open: string[]; re: string[][]; good: number[]; line: { ar: string; tr: string; src: string }; lang?: string; id?: string; say?: boolean }; /** a memory card's line of its hadith */ ln?: number; /** a memory card's step (how much it hides) */ lv?: number; /** its format, for the model and the pooled answers */ fmt?: string;
   /** "When will you use this?": any pick is right; it sets a reminder with this line (the item in the source's words) */ use?: string;
   /** a say-it-along card: Continue waits for this many taps */ count?: number;
   /** spot it on the real page (the phone's page view): the page, each option's word key "s:a:pos", the range's ayat, and the body to show beside the page (the text itself is the page) */ spot?: { p: number; keys: string[]; s: number; a0: number; a1: number; alt: V[] };
@@ -1054,7 +1054,7 @@ export function legendCards(x: Hadith, i: number, rnd: () => number): Card[] {
 export function memoryCard(x: Hadith, i: number, kind: MemoryKind, li: number, level: number, rnd: () => number, plain = false): Card | null {
   const D = drillLines(x), at = D.length ? D[((li % D.length) + D.length) % D.length] : 0;
   const m = memoryCard0(x, i, kind, at, level, rnd, plain, D);
-  return m && D.length ? { ...m, ln: at, fmt: kind } : m;
+  return m && D.length ? { ...m, ln: at, fmt: kind, lv: level } : m;
 }
 function memoryCard0(x: Hadith, i: number, kind: MemoryKind, at: number, level: number, rnd: () => number, plain: boolean, D: number[]): Card | null {
   const lines = hadithLines(x);

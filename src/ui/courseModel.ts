@@ -3,7 +3,7 @@
 // here too, so both call the same logic.
 import { isPerfect } from '../data/courseOpts';
 import { dueOf, dueUnits } from '../data/courseSpaced';
-import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, addRound, courseMap, currentCourse, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
+import { COINS, ROUNDS, UNIT_ROUNDS, QURAN_COURSES, FOCUS, addRound, courseMap, currentCourse, isTopic, keepLevel, roundsDone, topicNow, topics, unitsDone, type CourseId, type CourseMap, type Topic, type Unit } from '../data/courses';
 import { isLived, numbersOf } from '../data/hadithCards';
 import { claimGoal } from '../data/journey';
 import { ct, type CourseKey } from '../i18n/course';
@@ -248,7 +248,7 @@ export async function courseGroups(): Promise<CourseGroup[]> {
   const list: Topic[] = await topics().catch(() => []);
   const row = (c: CourseId): CourseRow => ({ id: c, name: courseName(c), sub: courseSub(c), done: c !== 'memorise' && unitsDone(c) ? ct('c.unitsDone', { n: unitsDone(c) }) : '', hue: hueOf(c), icon: courseIcon(c) });
   return [
-    { title: '', rows: QURAN_COURSES.map(row) },
+    { title: '', rows: FOCUS ? [] : QURAN_COURSES.map(row) },
     { title: ct('c.hadith'), rows: list.filter((x) => x.fam === 'hadith').map((x) => row(x.id)) },
     { title: ct('c.deen'), rows: list.filter((x) => x.fam === 'deen').map((x) => row(x.id)) },
   ].filter((g) => g.rows.length);

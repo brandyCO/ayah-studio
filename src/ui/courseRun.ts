@@ -38,7 +38,7 @@ import { mark } from '../usage';
 import { sayLines, sayText, voicedOf, stopVoice, voiceOf } from '../data/courseVoice';
 import { sheetFor } from '../data/quranSheets';
 import { BAND_MAX, bandOf, hasMethod, knownByHeart, loadMethodL10n, methodOf, METHOD_NOS, METHOD_PLAN, planAt, planNext, planOf, setKnownByHeart, type PlanLesson } from '../data/hadithMethod';
-import { memoLines, methodBossLesson, methodLesson, openOther, placeIn, type MethodCtx } from './methodCards';
+import { fmtN, isExercise, MAX_EX, memoLines, methodBossLesson, methodLesson, methodUse, noteMethodUse, openOther, placeIn, type MethodCtx } from './methodCards';
 import { keepTry, sheetCards, sheetHadiths, sheetRanges, tryAsked, type SheetCtx } from './quranSheet';
 import { hadithDetail, hadithLang } from '../data/hadith';
 import { Adaptive, LOADED, noteNewLesson, reviewLoad, answered, cardId, dueLines, flushAnswers, markKept, memoryCheckDone, memoryCheckDue, recall, refreshPool, reviewDone, seenFmt, startDiff, tune } from '../data/courseModel';
@@ -646,7 +646,7 @@ export interface Prep { c: Kind; unitId: string; which: string; test: boolean; s
   /** practice / legendary: no lamps; legendary fails at its third mistake */ mode?: 'practice' | 'legend' | 'timed' | 'review'; /** legendary: mistakes allowed (one per 7 lines of a long hadith, at least 2 = out at the 3rd) */ allow?: number; unitOf?: Map<Card, string>;
   /** a lesson of the hadith met here, in the source's words (Try it today) */ quest?: string;
   /** a unit of the Forty's arc: one lesson a step (a long one: two) */ arc?: { long: boolean };
-  /** a hadith taught with the method (data/hadithMethod.ts): its lessons for this reader, and this lesson's job (Lesson complete names it) */ method?: { plan: PlanLesson[]; job: string; /** most lessons its band allows, the Boss included */ max: number; /** its key lines to keep */ lines?: number };
+  /** a hadith taught with the method (data/hadithMethod.ts): its lessons for this reader, and this lesson's job (Lesson complete names it) */ method?: { plan: PlanLesson[]; job: string; /** most lessons its band allows, the Boss included */ max: number; /** its key lines to keep */ lines?: number; /** it carries His picture */ pic?: boolean; /** its lines */ drill?: number };
   /** a 7- or 30-day memory check of another hadith rode along (marked done when the lesson ends) */ check?: { u: string; at: 7 | 30 };
   /** the seed its cards were made from, and where a left lesson was */ seed?: number; resume?: import('../data/courseOpts').Resume;
   /** a hadith's line as written, and its voice (the lesson-end summary's lines to review) */ lineOf?: (item: number, ln: number) => { s: string; play?: () => void } | null }
@@ -753,7 +753,8 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   let unitOf: Map<Card, string> | undefined;
   if (arc && c === 'arbain' && (!meth || planAt(step, meth.plan) >= 1)) {
     // more of them while many lines wait (up to 5), so new lines never pile up faster than they come back
-    const backMax = reviewLoad(c) >= LOADED - 2 ? 5 : 3;
+    // a method lesson stays inside 10–15 exercises: the reviews take what is left (Say it aloud and a memory check kept room)
+    const backMax = Math.min(reviewLoad(c) >= LOADED - 2 ? 5 : 3, meth ? Math.max(1, MAX_EX - cards.filter(isExercise).length - 2) : 9);
     const due = dueLines(c, 10).filter((d) => d.u !== unitId);
     const ids = [...new Set(due.map((d) => d.u))].slice(0, backMax), loaded = new Map<string, Items>();
     await Promise.all(ids.map(async (id) => { const x = units.find((y) => y.id === id); const li = x ? await itemsOf(c, map, x).catch(() => null) : null; if (li?.kind === 'hadith' && li.items.length) loaded.set(id, li); }));
@@ -763,8 +764,9 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
       const x = li.items[d.i]; if (!x) continue;
       // the kind its recall asks for, else the nearest kind this lesson has fewer than two of (variety first, rule 7)
       const want: MemoryKind[] = d.r < 0.3 ? ['pieces', 'fade', 'letters'] : d.r < 0.55 ? ['fade', 'letters', 'pieces', 'spell'] : ['letters', 'spell', 'fade', 'pieces'];
-      const used = (k: MemoryKind) => cards.concat(back).filter((y) => y.k === 'order' && fmtKey(y) === fmtKey(memoryCard(x, d.i, k, d.ln, 2, () => 0.5) ?? y)).length;
-      const kind = want.find((k) => used(k) < 2) ?? want[0];
+      const used = (k: MemoryKind) => { const t = memoryCard(x, d.i, k, d.ln, 2, () => 0.5); return meth && t ? cards.concat(back).filter((y) => isExercise(y) && fmtN(y) === fmtN(t)).length : cards.concat(back).filter((y) => y.k === 'order' && fmtKey(y) === fmtKey(t ?? y)).length; };
+      const kind = want.find((k) => used(k) < 2) ?? (meth ? null : want[0]);
+      if (!kind) continue;
       const m = memoryCard(x, d.i, kind, d.ln, d.r < 0.3 ? 1 : 2, rnd);
       if (!m || seenRecently(c, cardSig(d.u, m)) && back.length) continue;
       const card: Card = { ...m, from: d.u, body: [{ t: 'kicker', s: ct('c.review') }, ...(('body' in m && m.body) || [])] } as Card;
@@ -803,7 +805,7 @@ export async function prepareLesson(c: Kind, unitId: string, which: string): Pro
   if (pl) cards.unshift({ k: 'choice', key: `did:${pl.no}`, fmt: 'did', item: -1, reflect: true, lived: pl.no, prompt: ct('c.didYouQ'),
     body: [{ t: 'kicker', s: ct('c.mdidK') }, { t: 'lead', s: pl.p }], right: -1, opts: [ct('c.didYes'), ct('c.didSome'), ct('c.didNot')].map((label) => ({ label })) });
   if (meth) seedDiffs(c, unitId, step, cards);
-  return { c, unitId, which, test, step, map, units, u, cards, endScene, seed, unitOf, arc: arc ? { long: arcLong(it as Extract<Items, { kind: 'hadith' }>) } : undefined, method: meth ? { plan: meth.plan, job: mLesson?.job ?? '', max: meth.max, lines: meth.lines } : undefined, check, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
+  return { c, unitId, which, test, step, map, units, u, cards, endScene, seed, unitOf, arc: arc ? { long: arcLong(it as Extract<Items, { kind: 'hadith' }>) } : undefined, method: meth ? { plan: meth.plan, job: mLesson?.job ?? '', max: meth.max, lines: meth.lines, pic: !!meth.ctx.m.pic, drill: drillLines(it.items[0] as Parameters<typeof drillLines>[0]).length } : undefined, check, resume: res ?? undefined, quest: qx && !qx.d ? qx.h?.[0] : undefined, lineOf };
 }
 
 /** What a method lesson is made from: the content in the reader's language, the plan, the other method hadiths (their
@@ -824,7 +826,7 @@ async function methodCtx(c: Kind, map: CourseMap, units: Unit[], unitId: string,
   const sm = meta?.[s - 1];
   const ayah = tx[a - 1] ? { ar: tx[a - 1], tr: tr[a - 1] ?? '', ref: sm ? uiRef(sm, a) : `${s}:${a}`, play: () => playAyah(s, a) } : undefined;
   const ctx: MethodCtx = { it, c, u: unitId, no, lesson: plan[k], k, seed, ar, whole, known: knownByHeart(c, unitId), m: mm.m, cast: castFor(unitId), others, ayah,
-    seen: (y) => seenRecently(c, cardSig(unitId, y)) };
+    seen: (y) => seenRecently(c, cardSig(unitId, y)), used: methodUse(c, unitId, step) };
   return { ctx, plan, max: BAND_MAX[ar ? 'ar' : 'other'][bandOf(D)], lines: keyN };
 }
 
@@ -1542,6 +1544,7 @@ export class LessonRun {
   }
   /** What this lesson asked, kept so the next lessons ask something else (rule 7). */
   private noteSeen() {
+    if (this.p.method) noteMethodUse(this.p.c, this.p.unitId, this.p.step, this.p.cards.filter((x) => !this.p.unitOf?.has(x)));
     const qs = this.p.cards.filter((x) => x.k !== 'read' && !x.key.startsWith('tip'));
     const first = qs.find((x) => !x.reflect && !x.chatOut);
     noteLesson(this.p.c, qs.map((x) => cardSig(this.p.unitOf?.get(x) ?? this.p.unitId, x)), first ? fmtKey(first) : undefined, (this.p.cards.find((x) => x.key === 'speak') as { speak?: string } | undefined)?.speak ?? null);

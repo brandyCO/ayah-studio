@@ -9,7 +9,7 @@ import type { Hadith } from '../data/courses';
 import { ct } from '../i18n/course';
 import { lang } from '../i18n';
 import { castName, type CastId } from './courseCast';
-import { sceneId } from './courseScenes';
+import { picId, sceneId } from './courseScenes';
 import { storyOf } from '../data/storyTime';
 import { sayText } from '../data/courseVoice';
 import { keyLine } from '../data/hadithCards';
@@ -28,11 +28,12 @@ export interface MethodCtx {
   others: { no: number; name: string; h: string[]; why: string; title: string; met: boolean }[];
   /** the related ayah, from the bundled Quran text */ ayah?: { ar: string; tr: string; ref: string; play: () => void };
   /** recently met (a card in one of the last lessons) */ seen: (x: Card) => boolean;
+  /** what this hadith's other lessons used, "fmt|line|step" (the unit's format caps; courseRun keeps it) */ used?: string[];
 }
 
 const bare = (w: string) => w.replace(/[\u064B-\u0652\u0670\u0640«»"“”.,،:؛؟!\u200c]/g, '').replace(/[أإآٱ]/g, 'ا');
 /** formats that cost a lantern when missed (word and memory cards only, the method's rule) */
-export const LAMP_FMTS = new Set(['fade', 'letters', 'spell', 'pieces', 'hear', 'gapear', 'wordmean', 'wordpick', 'wordmatch']);
+export const LAMP_FMTS = new Set(['meanbuild', 'fade', 'letters', 'spell', 'pieces', 'hear', 'gapear', 'wordmean', 'wordpick', 'wordmatch']);
 const fmtOf = (x: Card) => (x.fmt ?? x.k).toLowerCase().replace(/[^a-z]/g, '');
 
 /** The lines memorised: the whole hadith for Arabic readers (or by choice), else the lines holding its key phrase
@@ -59,6 +60,27 @@ function guessCard(it: HItems, i: number, no: number, seed: number): Card | null
 }
 /** Its place: what scholars said about this hadith, with who said it. */
 const placeCard = (m: Method, no: number): Card => ({ k: 'read', key: `place:${no}`, item: -1, view: [{ t: 'kicker', s: ct('c.mplaceK') }, { t: 'lead', s: m.place.s }, { t: 'small', s: m.place.by }] });
+/** His picture (Muslim 16, his own likeness): the picture builds itself with objects only, then what it stands for. */
+function picCard(x: Hadith, m: Method, no: number, rnd: () => number): Card | null {
+  const id = picId(String(x.id)), a = m.pic;
+  if (!id || !a) return null;
+  const order = shuffle(a.opts.map((_, j) => j), rnd);
+  return { k: 'choice', key: `pic:${no}`, item: 0, fmt: 'picture', prompt: a.q, body: [{ t: 'kicker', s: ct('c.mpicK') }, { t: 'scene', id }],
+    opts: order.map((j) => ({ label: a.opts[j] })), right: order.indexOf(0), why: a.ex, whyAll: true, noLamp: true, calm: true };
+}
+/** Build the meaning (readers of other languages keep the key phrase AND its meaning in their language): the published
+ *  translation of the key phrase, split at spaces into at most 8 tiles, put in order; a harder step adds two to four
+ *  tiles from another hadith's meaning. Never reworded. */
+function meanBuild(x: Hadith, no: number, lv: number, others: MethodCtx['others'], rnd: () => number): Card | null {
+  const tr = keyLine(no, x, lang()).tr.trim();
+  const ws = tr.split(/\s+/).filter(Boolean);
+  if (ws.length < 3) return null;
+  const per = Math.ceil(ws.length / 8), tiles: string[] = [];
+  for (let k = 0; k < ws.length; k += per) tiles.push(ws.slice(k, k + per).join(' '));
+  if (new Set(tiles).size !== tiles.length) return null;
+  const extra = lv > 0 ? shuffle(others.flatMap((o) => o.title.split(/\s+/)).filter((w) => w.length > 2 && !tiles.includes(w)), rnd).slice(0, lv + 1) : [];
+  return { k: 'order', key: `mb:${no}`, item: 0, fmt: 'meanbuild', lv, prompt: ct('c.mmbQ'), pieces: tiles, ar: false, extra: extra.length ? extra : undefined };
+}
 /** Tap the words: the hadith as written, its key words marked with their meaning (a tap shows it). */
 function tapCard(x: Hadith, i: number, m: Method, no: number): Card {
   const keys = m.words.map((w) => ({ b: bare(w.ar), m: w.m }));
@@ -73,15 +95,17 @@ function wordsCard(x: Hadith, m: Method, no: number, from: number, n: number, ar
   if (x.say) view.push({ t: 'play', play: () => { let k = 0; const go = () => { if (k < ws.length) void Promise.resolve(sayText(String(x.id), ws[k++].ar)).then(() => setTimeout(go, 250)); }; go(); } });
   return { k: 'read', key: `words:${no}:${from}`, item: -1, view };
 }
-function wordMean(m: Method, no: number, k: number, rnd: () => number): Card {
-  const w = m.words[k], wrong = shuffle(m.words.filter((_, j) => j !== k), rnd).slice(0, 2);
+/** Word cards have a difficulty knob (lv): 0 two choices, 1 three, 2 four (where the hadith has the words). Unset = 1. */
+const optsN = (lv: number | undefined) => (lv ?? 1) + 1;
+function wordMean(m: Method, no: number, k: number, rnd: () => number, lv?: number): Card {
+  const w = m.words[k], wrong = shuffle(m.words.filter((_, j) => j !== k), rnd).slice(0, optsN(lv));
   const opts = shuffle([w, ...wrong], rnd);
-  return { k: 'choice', key: `wm:${no}:${k}`, item: 0, fmt: 'wordmean', prompt: ct('c.mwmQ'), body: [{ t: 'ar', s: w.ar, size: 'huge' }],
+  return { k: 'choice', key: lv == null ? `wm:${no}:${k}` : `wm:${no}:${k}:${lv}`, lv, item: 0, fmt: 'wordmean', prompt: ct('c.mwmQ'), body: [{ t: 'ar', s: w.ar, size: 'huge' }],
     opts: opts.map((o) => ({ label: o.m, note: o === w ? undefined : `${o.ar} = ${o.m}` })), right: opts.indexOf(w) };
 }
-function wordPick(m: Method, no: number, k: number, rnd: () => number): Card {
-  const w = m.words[k], opts = shuffle([w, ...shuffle(m.words.filter((_, j) => j !== k), rnd).slice(0, 2)], rnd);
-  return { k: 'choice', key: `wp:${no}:${k}`, item: 0, fmt: 'wordpick', prompt: ct('c.mwpQ', { m: w.m }), opts: opts.map((o) => ({ label: o.ar, ar: true, note: o === w ? undefined : o.m })), right: opts.indexOf(w) };
+function wordPick(m: Method, no: number, k: number, rnd: () => number, lv?: number): Card {
+  const w = m.words[k], opts = shuffle([w, ...shuffle(m.words.filter((_, j) => j !== k), rnd).slice(0, optsN(lv))], rnd);
+  return { k: 'choice', key: lv == null ? `wp:${no}:${k}` : `wp:${no}:${k}:${lv}`, lv, item: 0, fmt: 'wordpick', prompt: ct('c.mwpQ', { m: w.m }), opts: opts.map((o) => ({ label: o.ar, ar: true, note: o === w ? undefined : o.m })), right: opts.indexOf(w) };
 }
 function wordMatch(m: Method, no: number, from: number, rnd: () => number): Card {
   const ws = shuffle(m.words, rnd).slice(0, 4);
@@ -191,13 +215,16 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
       const hc = hearCard(it, i, memo[0], seed + 11); if (ok(hc)) out.push(hc);
       if (lesson.st.length === 1) { const p = mem('pieces', 0, 0); if (ok(p)) out.push(p); }
     } else if (st === 'words') {
-      out.push(...[wordsCard(h, m, no, 0, 3, false)].filter(ok), wordMean(m, no, 0, rnd), wordPick(m, no, 1, rnd),
-        ...[wordsCard(h, m, no, 3, 3, false)].filter(ok), wordMean(m, no, 4, rnd), wordMatch(m, no, 0, rnd), wordPick(m, no, 5, rnd));
+      // each word card on a word not asked lately (the first three words, then the next three)
+      const wq = (mk: (k: number) => Card, ks: number[]) => { for (const k of ks) { const y = mk(k); if (ok(y) && !out.some((z) => z.key === y.key)) return [y]; } return []; };
+      out.push(...[wordsCard(h, m, no, 0, 3, false)].filter(ok), ...wq((k) => wordMean(m, no, k, rnd), [0, 1, 2]), ...wq((k) => wordPick(m, no, k, rnd), [1, 2, 0]),
+        ...[wordsCard(h, m, no, 3, 3, false)].filter(ok), ...wq((k) => wordMean(m, no, k, rnd), [4, 3, 5]), ...wq((k) => wordMatch(m, no, k, rnd), [0, 1, 2]), ...wq((k) => wordPick(m, no, k, rnd), [5, 3, 4]));
       const p = mem('pieces', 1, 0); if (ok(p)) out.push(p);
     } else if (st === 'meaning') {
       if (x.ar) out.push(...[wordsCard(h, m, no, 3, 3, true)].filter(ok), wordMean(m, no, 3 + Math.floor(rnd() * 3), rnd));
       const qq = quickCard(m, no, x.others, rnd); if (qq) out.push(qq);
       out.push(coreCard(m, no), mapCard(h, m, no, storyOf(no, 0, lang())?.s.cast ?? x.cast), mapOrder(m, no), whyCard(m, no, 0, rnd));
+      { const pc = picCard(h, m, no, rnd); if (pc) out.push(pc); }
       const b = benefitCard(h, i, no, 0, x.others, rnd); if (b) out.push(b);
       const my = mythCard(it, i, no, 0); if (ok(my)) out.push({ ...my, noLamp: true, calm: true });
       out.push(...asks(2, 1));
@@ -211,6 +238,7 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
       const take = (p: number, cands: (() => Card | null)[]) => {
         for (const f of cands) {
           const y = f(); if (!y || !ok(y)) continue;
+          if ((x.used ?? []).includes(useKey(y))) continue;
           const fm = fmtOf(y), l = (onLine[p] ??= new Set());
           if ((n[fm] ?? 0) >= 2 || l.has(fm)) continue;
           n[fm] = (n[fm] ?? 0) + 1; l.add(fm); return y;
@@ -249,7 +277,7 @@ export function methodLesson(x: MethodCtx): { cards: Card[]; end?: Card; job: st
   const job = x.known && lesson.st.every((s) => s === 'keep') ? 'c.mjobKeep' : lesson.st.includes('keep') && !x.known
     ? (lesson.part && lesson.part[0] < lesson.part[1] ? 'c.mjobPart' : 'c.mjobKeep')
     : lesson.st.includes('live') ? 'c.mjobLive' : lesson.st.includes('connect') ? 'c.mjobConnect' : lesson.st.includes('meaning') ? 'c.mjobMeaning' : lesson.st.includes('words') ? 'c.mjobWords' : 'c.mjobMeet';
-  return { cards: paced(out), end, job };
+  return { cards: paced(balance(out, x, memo, rnd, false)), end, job };
 }
 
 /** The Boss (the hadith's last lesson): the memorised lines recalled the hardest ways not met lately, the second Why?,
@@ -275,9 +303,10 @@ export function methodBossLesson(x: MethodCtx): Card[] {
   const b = benefitCard(h, i, no, 1, x.others, rnd); if (b) out.push(b);
   out.push(bossCard(m, no, rnd));
   const f = fitsCard(m, no, 1, x.others, rnd); if (f) out.push(f);
-  for (const y of out) if (y.k !== 'read' && !LAMP_FMTS.has(fmtOf(y))) { y.noLamp = true; y.calm = true; }
+  const bal = balance(out, x, memo, rnd, true);
+  for (const y of bal) if (y.k !== 'read' && !LAMP_FMTS.has(fmtOf(y))) { y.noLamp = true; y.calm = true; }
   const whole = hadithCards(it.items, i, 0, rnd, it.foreign).find((y) => y.k === 'read' && y.key.startsWith('hadith:'));
-  return [...paced(out), ...(whole ? [{ ...whole, key: `${whole.key}:boss` }] : [])];
+  return [...paced(bal), ...(whole ? [{ ...whole, key: `${whole.key}:boss` }] : [])];
 }
 
 const isQ = (y: Card) => y.k !== 'read' && !y.reflect && !y.chatOut && !y.hook && !y.know;
@@ -347,4 +376,147 @@ export function placeIn(cs: Card[], y: Card, at: number, end = cs.length) {
   let best = Math.min(at, end), bn = Infinity;
   for (let p = 1; p <= end; p++) { cs.splice(p, 0, y); const n = badN(cs); cs.splice(p, 1); if (n < bn) { bn = n; best = p; } }
   cs.splice(best, 0, y);
+}
+
+// ---------- format caps (analysis thread 22 Dec, doc "How we prove it before you see it"; scripts/lesson-repeat-check.mjs)
+// Per lesson: 10–15 exercises, at least 6 formats, none more than twice, at most 2 plain pick-one, at most 1 missing-word,
+// at least 2 picture or hands-on. Per hadith (one unit): about 15–22 formats; a recall format at most 4 times, each on
+// another line or a harder step; understanding and living formats at most twice; Guess first, Its place, the map, His
+// picture, Chat it out, Try it today, the reflection and the Boss exactly once. So a hadith uses a fixed set, and the
+// understanding formats beyond Why?, Benefits and the scenario take turns across hadiths (two each), so a section of
+// five meets them all.
+const ONCE_F = ['guess', 'place', 'map', 'picture', 'chatout', 'plan', 'reflect', 'situation'];
+const RECALL_F = ['pieces', 'letters', 'fade', 'gapear', 'hear', 'spell', 'meanbuild'];
+const CORE_F = ['why', 'benefit', 'scenario', 'wordmean', 'wordmatch', 'wordpick'];
+const ROT_F = ['myth', 'connect', 'explain', 'maporder', 'sort', 'fits', 'quick', 'tot'];
+const ROT_BY: Record<number, string[]> = { 1: ['myth', 'connect'], 2: ['explain', 'maporder'], 3: ['sort', 'fits'] };
+const rotOf = (no: number) => ROT_BY[no] ?? [ROT_F[(no * 2) % ROT_F.length], ROT_F[(no * 2 + 1) % ROT_F.length]];
+const PICK_F = new Set(['choice', 'wordmean', 'wordpick']);
+const HANDS_F = new Set(['meanbuild', 'pieces', 'match', 'wordmatch', 'maporder', 'sort', 'letters', 'spell', 'type', 'picture', 'map']);
+const UNDER_CAP = new Set(['why', 'benefit', 'scenario', 'myth', 'connect', 'explain', 'maporder', 'sort', 'fits', 'quick', 'tot']);
+export const fmtN = (y: Card) => { if (y.chatOut) return 'chatout'; if (y.reflect) return 'reflect'; if (y.hook) return 'guess'; if (y.k === 'read') return /^map:/.test(y.key) ? 'map' : /^place:/.test(y.key) ? 'place' : y.key === 'speak' ? 'speak' : 'read'; const f = fmtOf(y); return f === 'type' ? 'spell' : f; };
+/** an exercise the lesson counts (teaching screens and the know-it check are not; the map and Its place are) */
+export const isExercise = (y: Card) => (y.k !== 'read' && !y.know && !y.key.startsWith('tip')) || /^(place|map):|^speak$/.test(y.key);
+export const MIN_EX = 10, MAX_EX = 15;
+/** the exercises a method lesson brings itself (the due reviews and Say it aloud come after, up to MAX_EX) */
+const OWN_MAX = 12;
+/** fmt|line|step (gap by ear: which word is gone) */
+const useKey = (y: Card) => `${fmtN(y)}|${y.ln ?? ''}|${y.lv ?? (fmtN(y) === 'gapear' ? y.key.split(':')[3] ?? '' : '')}`;
+
+function balance(cs: Card[], x: MethodCtx, memo: number[], rnd: () => number, boss: boolean): Card[] {
+  const { it, no, m } = x, h = it.items[0], i = 0;
+  // at most 22 formats in the hadith: the once-formats it has, recall, the core set, Say it aloud and the reading's own
+  // check question; what room is left goes to the turning formats (readers of other languages also build the meaning)
+  const once = ONCE_F.filter((f) => f !== 'picture' || !!m.pic);
+  const recall = RECALL_F.filter((f) => f !== 'meanbuild' || (!x.ar && !x.whole));
+  const base = [...once, ...recall, 'speak', 'choice'];
+  const core = CORE_F.filter((f) => f !== 'meanbuild').slice(0, Math.max(3, 22 - base.length));
+  const room = Math.max(0, 22 - base.length - core.length);
+  const allowed = new Set([...base, ...core, ...rotOf(no).slice(0, room)]);
+  const keep = (y: Card) => y.k === 'read' || !!y.know || y.inl || allowed.has(fmtN(y));
+  let out = cs.filter(keep);
+  const used = x.used ?? [];
+  // a recall format at most 4 times in the hadith, or once per line where more lines are kept (a 10-line hadith needs
+  // each line met; listening counts every line of the hadith)
+  const capOf = (f: string) => Math.max(4, f === 'hear' || f === 'gapear' ? drillLines(h).length : f === 'meanbuild' ? 4 : memo.length);
+  const unitN = (f: string) => used.filter((u) => u.startsWith(`${f}|`)).length + out.filter((y) => fmtN(y) === f && isExercise(y)).length;
+  const ex = () => out.filter(isExercise);
+  const lessonN = (f: string) => ex().filter((y) => fmtN(y) === f).length;
+  // too many: the extras go first (asks, then extra word cards, then extra recall), never a once-format or the stage's own card
+  const ONCE = new Set(ONCE_F);
+  for (const drop of ['choice', 'match', 'order', 'wordpick', 'wordmean', 'wordmatch', 'hear', 'gapear', 'letters', 'pieces']) {
+    while (ex().length > OWN_MAX) { const k = out.map((y, j) => [y, j] as const).reverse().find(([y]) => isExercise(y) && fmtN(y) === drop && !ONCE.has(fmtN(y)))?.[1]; if (k == null) break; out.splice(k, 1); }
+  }
+  // a recall format at most 4 times in the hadith (stage cards included)
+  for (const f of RECALL_F) while (unitN(f) > capOf(f)) { const k = out.map((y, j) => [y, j] as const).reverse().find(([y]) => isExercise(y) && fmtN(y) === f)?.[1]; if (k == null) break; out.splice(k, 1); }
+  // a recall step already met in the hadith's other lessons, or a format a third time in this lesson, goes (never the
+  // lesson's only card of that line)
+  for (let k = out.length - 1; k >= 0; k--) {
+    const y = out[k], f = fmtN(y);
+    if (!isExercise(y) || !RECALL_F.includes(f) || y.inl) continue;
+    const again = used.includes(useKey(y)) || out.findIndex((z) => useKey(z) === useKey(y)) < k;
+    if (again || lessonN(f) > 2) out.splice(k, 1);
+  }
+  // at most 2 plain pick-one: the later ones go
+  while (ex().filter((y) => PICK_F.has(fmtN(y))).length > 2) { const k = out.map((y, j) => [y, j] as const).reverse().find(([y]) => isExercise(y) && PICK_F.has(fmtN(y)) && !y.inl)?.[1]; if (k == null) break; out.splice(k, 1); }
+  // too few: more practice on what this hadith has given so far, each a format the lesson lacks first, inside the caps
+  const kept = new Set(used.filter((u) => /^(pieces|letters|fade|spell)\|/.test(u)).map((u) => u.split('|')[1]));
+  const own = out.filter((y) => y.ln != null && /^(pieces|letters|fade|spell)$/.test(fmtN(y))).map((y) => String(y.ln));
+  const D = drillLines(h);
+  const lines = memo.filter((p) => kept.has(String(D[p])) || own.includes(String(D[p])) || boss);
+  const met = lines.length ? lines : x.k === 0 ? memo.slice(0, 1) : memo.slice(0, 1);
+  const easy = x.k === 0 && !boss;
+  const cands: (() => Card | null)[] = [];
+  // listening needs nothing learned yet: every key line, from the first lesson; building from pieces (the gentlest
+  // step) the next line not kept yet; the harder recall only lines already kept
+  // (listening is on every line of the hadith, also where only its key phrase is memorised: hearing the whole helps the meaning)
+  for (const p of drillLines(h).map((_, k) => k)) { cands.push(() => hearCard(it, i, p, x.seed + 61 + p)); cands.push(() => gapEarCard(it, i, p, x.seed + 67 + p)); }
+  const next = memo.find((p) => !met.includes(p));
+  for (const p of easy ? memo.slice(0, 1) : next != null ? [...met, next] : met) cands.push(() => memoryCard(h, i, 'pieces', p, 0, rnd));
+  if (!easy) for (const p of met) for (const [f, lvs] of Object.entries({ fade: [1, 2, 3], letters: [1, 2, 3], spell: [0, 1, 2], pieces: [1, 2] })) for (const lv of lvs) cands.push(() => memoryCard(h, i, f as MemoryKind, p, lv, rnd));
+  if (!x.ar && !x.whole) for (const lv of [0, 1, 2, 3]) cands.push(() => meanBuild(h, no, lv, x.others, rnd));
+  if (m.words.length >= 3) for (const k of shuffle(m.words.map((_, j) => j), rnd)) { cands.push(() => wordMean(m, no, k, rnd)); cands.push(() => wordPick(m, no, k, rnd)); cands.push(() => wordMatch(m, no, 10 + k, rnd)); }
+  // the knob: the same word with two choices (gentler) or four (harder), only where the hadith has enough words
+  if (m.words.length >= 3) for (const k of m.words.map((_, j) => j)) for (const lv of m.words.length >= 5 ? [0, 2] : [0]) { cands.push(() => wordMean(m, no, k, rnd, lv)); cands.push(() => wordPick(m, no, k, rnd, lv)); }
+  const pool = cands.map((f) => f()).filter((y): y is Card => !!y && (!x.seen(y) || (boss && RECALL_F.includes(fmtN(y)) && !used.includes(useKey(y)))));
+  const picks = () => ex().filter((y) => PICK_F.has(fmtN(y))).length;
+  const fits = (y: Card) => {
+    const f = fmtN(y);
+    if (!allowed.has(f) || lessonN(f) >= (f === 'meanbuild' ? 1 : 2)) return false;
+    // a phrase at most 3 times in a lesson (paced() would drop a fourth)
+    if (y.ln != null && out.filter((z) => isExercise(z) && z.ln === y.ln && z.item === y.item && !z.from).length >= 3) return false;
+    if (PICK_F.has(f) && picks() >= 2) return false;
+    if (RECALL_F.includes(f) && (unitN(f) >= capOf(f) || used.includes(useKey(y)) || out.some((z) => useKey(z) === useKey(y) && y.ln != null))) return false;
+    if (UNDER_CAP.has(f) && unitN(f) >= 2) return false;
+    // one word card per word in a lesson, whatever its knob
+    if (/^w[mp]:/.test(y.key) && out.some((z) => /^w[mp]:/.test(z.key) && z.key.split(':')[2] === y.key.split(':')[2])) return false;
+    return !out.some((z) => z.key === y.key && z.ln === y.ln && z.lv === y.lv && fmtN(z) === f);
+  };
+  const formats = () => new Set(ex().map(fmtN));
+  const hands = () => ex().filter((y) => HANDS_F.has(fmtN(y))).length;
+  const tried = new Set<Card>();
+  const sameLn = (y: Card) => (y.ln == null ? 0 : out.filter((z) => isExercise(z) && z.ln === y.ln).length);
+  const fill = () => { while (ex().length < MIN_EX || formats().size < 6 || hands() < 2) {
+    const ok = pool.filter((y) => !out.includes(y) && !tried.has(y) && fits(y));
+    if (!ok.length) break;
+    const score = (y: Card) => (formats().has(fmtN(y)) ? 0 : 4) + (hands() < 2 && HANDS_F.has(fmtN(y)) ? 3 : 0) + (RECALL_F.includes(fmtN(y)) ? 1 : 0) - lessonN(fmtN(y)) - sameLn(y);
+    const best = ok.reduce((a, b) => (score(b) > score(a) ? b : a));
+    if (ex().length >= OWN_MAX && formats().has(fmtN(best)) && !(hands() < 2 && HANDS_F.has(fmtN(best)))) break;
+    // the Boss ends on the whole hadith, so practice goes before its last questions; elsewhere after the last question
+    out.push(best);
+  } };
+  fill();
+  // what the pacing would drop (a phrase too close, a format a third time) is dropped now and the room filled again
+  for (let r = 0; r < 3; r++) {
+    const p = paced(out);
+    if (p.filter(isExercise).length >= MIN_EX || p.length === out.length) { out = p; break; }
+    for (const y of out) if (!p.includes(y)) tried.add(y);
+    out = p; fill();
+  }
+  // no format twice in a row: a neighbour swaps with a later card of another format
+  for (let k = 1; k < out.length; k++) {
+    if (!isExercise(out[k]) || !isExercise(out[k - 1]) || fmtN(out[k]) !== fmtN(out[k - 1]) || out[k].inl) continue;
+    const okAt = (n: number, f: string) => (n - 1 < 0 || n - 1 === k || fmtN(out[n - 1]) !== f) && (n + 1 >= out.length || n + 1 === k || fmtN(out[n + 1]) !== f);
+    const first = out.findIndex(isExercise);
+    const j = out.findIndex((z, n) => n !== k && n !== k - 1 && n > first && isExercise(z) && !z.inl && fmtN(z) !== fmtN(out[k]) && okAt(n, fmtN(out[k])) && okAt(k, fmtN(z)) && !ONCE.has(fmtN(z)));
+    if (j > 0) { [out[k], out[j]] = [out[j], out[k]]; continue; }
+    const j2 = out.findIndex((z, n) => n > k && isExercise(z) && !z.inl && fmtN(z) !== fmtN(out[k]) && fmtN(z) !== fmtN(out[k - 1]) && (n + 1 >= out.length || fmtN(out[n + 1]) !== fmtN(out[k])) && fmtN(out[n - 1]) !== fmtN(out[k]));
+    if (j2 > 0) [out[k], out[j2]] = [out[j2], out[k]];
+  }
+  return out;
+}
+
+/** The unit's ledger of formats (the caps across a hadith's lessons): each lesson's step → its exercises "fmt|line|step";
+ *  a lesson played again replaces its own row. On this device. */
+const LEDGER = (c: string, u: string) => `methodUse:${c}:${u}`;
+export function noteMethodUse(c: string, u: string, step: number, cards: Card[]) {
+  try {
+    const all = JSON.parse(localStorage.getItem(LEDGER(c, u)) || '{}') as Record<string, string[]>;
+    all[step] = cards.filter(isExercise).map(useKey);
+    localStorage.setItem(LEDGER(c, u), JSON.stringify(all));
+  } catch { /* private mode */ }
+}
+/** What the hadith's other lessons used (not the one at `step`). */
+export function methodUse(c: string, u: string, step: number): string[] {
+  try { const all = JSON.parse(localStorage.getItem(LEDGER(c, u)) || '{}') as Record<string, string[]>; return Object.entries(all).filter(([k]) => Number(k) !== step).flatMap(([, v]) => v); } catch { return []; }
 }

@@ -52,10 +52,15 @@ export interface CHadith {
 /** A hadith ready for a lesson: the reader's language (else English, marked `f`), and its Arabic. */
 export interface Hadith extends CHadith { id: number; a: string; an: string; /** the Arabic title (a verbatim part) */ ati?: string; aw?: [string, string][]; f?: boolean; ref?: string; play?: () => void; /** Voice A clips exist (courseVoice.ts) */ say?: boolean; /** per line of hadithLines(): has a voice */ sayL?: boolean[] }
 
+/** Test phase (Marwan 2026-12-22): Learn shows only the units being perfected, no other course, topic or unit.
+ *  Set to null to bring every course back. */
+export const FOCUS: { course: CourseId; units: string[] } | null = { course: 'arbain', units: ['h1', 'h2', 'h3'] };
+
 const KEY = 'courseDone';
 const PICK = 'courseNow';
 
 export const currentCourse = (): CourseId => {
+  if (FOCUS) return FOCUS.course;
   try { const v = localStorage.getItem(PICK) ?? ''; return /^[a-z]{2,20}$/.test(v) ? v : 'memorise'; } catch { return 'memorise'; }
 };
 /** Hadith-based: every course but the Quran ones. */
@@ -89,7 +94,7 @@ export async function topics(): Promise<Topic[]> {
   if (topicsKept) return topicsKept;
   const l = langOf();
   const d = await file<{ courses: Topic[] }>(`data/courses/index/${l}.json`).catch(() => file<{ courses: Topic[] }>('data/courses/index/en.json'));
-  topicsKept = d.courses;
+  topicsKept = FOCUS ? d.courses.filter((x) => x.id === FOCUS!.course).map((x) => ({ ...x, units: FOCUS!.units.length })) : d.courses;
   return topicsKept;
 }
 export const topicNow = (c: CourseId) => topicsKept?.find((x) => x.id === c);
@@ -124,9 +129,17 @@ export function courseMap(c: CourseId): Promise<CourseMap> {
       return file<CourseMap>(`data/courses/${c}/en.json`);
     });
     p.catch(() => maps.delete(path));
-    maps.set(path, p);
+    maps.set(path, FOCUS ? p.then((m) => focused(c, m)) : p);
   }
   return maps.get(path)!;
+}
+
+/** The map trimmed to the focus units (one level), or nothing of a course outside the focus. */
+function focused(c: CourseId, m: CourseMap): CourseMap {
+  if (!FOCUS) return m;
+  if (c !== FOCUS.course) return { levels: [] };
+  const keep = m.levels.flatMap((l) => l.units).filter((u) => FOCUS!.units.includes(u.id));
+  return { levels: [{ units: keep }] };
 }
 
 const units = new Map<string, Promise<Record<string, CHadith>>>();

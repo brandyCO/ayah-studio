@@ -35,6 +35,9 @@ export interface Method {
   fits: [string, string];
   /** the Boss's real-life situation (opts[0] fits) */
   boss: Ask;
+  /** His picture: the hadith's own likeness (objects only, courseScenes picId), and what it means (opts[0] fits); only
+   *  where the hadith itself carries a picture */
+  pic?: Ask;
   /** a short name for the hadith on Which hadith fits? (the topic, not its words); also its unit's title outside Arabic */
   name: string;
   /** Arabic only: the unit's title when the encyclopedia's is too long, a phrase found verbatim in the hadith */
@@ -116,6 +119,7 @@ const M: Record<string, Record<number, Method>> = {
       explain: { cast: 'noura', ask: 'my cousin says Islam is just being a good person. what do I tell him? 🤔', opts: ['Being good matters, and Islam is built on five pillars: the testimonies, prayer, Zakah, Hajj and fasting', 'He’s right, nothing else is needed', 'Tell him only prayer matters'], re: 'ok that’s a really good way to put it 🙏' },
       fits: ['Your week is busy and you think about skipping a prayer.', 'You get your first salary and wonder what you owe.'],
       boss: { q: 'Noura’s friend prays but says fasting Ramadan is optional. What does this hadith show?', opts: ['Fasting Ramadan is one of the five pillars Islam is built on', 'Only prayer is a pillar', 'Each person picks the pillars they like'], ex: 'Islam is built on five, and fasting Ramadan is one of them.' },
+      pic: { q: 'The Prophet ﷺ pictured Islam as a building. What do the five pillars stand for?', opts: ['The five things Islam is built on, from the two testimonies to Hajj', 'Five good habits a Muslim may pick from', 'The five daily prayers only'], ex: 'Islam is built on five: the testimonies, prayer, zakah, Hajj and fasting Ramadan.' },
       name: 'Islam is built on five',
     },
   },
@@ -194,6 +198,7 @@ const M: Record<string, Record<number, Method>> = {
       explain: { cast: 'noura', ask: 'ابن عمي يقول إن الإسلام مجرد إنك تكون إنسان طيب. شو أقول له؟ 🤔', opts: ['الطيبة مهمة، والإسلام مبني على خمسة أركان: الشهادتان والصلاة والزكاة والحج والصوم', 'معه حق، ما في شي غير هيك', 'قول له إن الصلاة بس هي المهمة'], re: 'حلوة كثير هالطريقة بالشرح 🙏' },
       fits: ['أسبوعك مزدحم وتفكر في ترك صلاة.', 'استلمت أول راتب وتتساءل ما الذي عليك.'],
       boss: { q: 'صديقة نورة تصلي لكنها تقول إن صوم رمضان اختياري. ماذا يبيّن هذا الحديث؟', opts: ['أن صوم رمضان أحد الأركان الخمسة التي بُني عليها الإسلام', 'أن الصلاة وحدها ركن', 'أن كل إنسان يختار ما يشاء من الأركان'], ex: 'بُني الإسلام على خمس، وصوم رمضان منها.' },
+      pic: { q: 'شبّه النبي ﷺ الإسلام ببناء. علامَ تدل الأعمدة الخمسة؟', opts: ['الأركان الخمسة التي بُني عليها الإسلام، من الشهادتين إلى الحج', 'خمس عادات حسنة يختار المسلم منها ما يشاء', 'الصلوات الخمس وحدها'], ex: 'بُني الإسلام على خمس: الشهادتين والصلاة والزكاة والحج وصوم رمضان.' },
       name: 'بني الإسلام على خمس',
     },
   },

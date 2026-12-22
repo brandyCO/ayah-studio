@@ -18,7 +18,7 @@ export function cardSig(u: string, x: Card): string | null {
   // the answer (a pick-one's, a typed word) and, for a memorising card, how much it hides: the same line asked harder
   // later is a new step up, the same line asked the same way is a repeat
   const ans = x.k === 'choice' && !x.reflect ? x.opts[x.right]?.label ?? '' : x.k === 'type' ? x.answers[0] ?? '' : x.k === 'order' ? `#${x.pieces.length}` : '';
-  return `${u}|${x.key}|${x.fmt ?? x.k}|${prompt}|${x.ln ?? ''}|${ans}`;
+  return `${u}|${x.key}|${x.fmt ?? x.k}|${prompt}|${x.ln ?? ''}${x.lv != null ? `/${x.lv}` : ''}|${ans}`;
 }
 /** Met in the last WINDOW lessons of this course. */
 export function seenRecently(c: string, sig: string | null): boolean {
