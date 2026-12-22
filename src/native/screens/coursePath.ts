@@ -20,7 +20,7 @@ import { claimGoal, goalClaimed, stats, streak } from '../../data/journey';
 import { dayKey } from '../../data/readLog';
 import { wallet } from '../../data/garden';
 import { ct } from '../../i18n/course';
-import { dir, t } from '../../i18n';
+import { dir, intlLoc, lang, t } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, takeDueChests, type Act, type ChestStep, type Item, type PathModel, type Step } from '../../ui/courseModel';
 import { reviewWaiting } from '../../data/courseModel';
@@ -137,7 +137,7 @@ export function mount(root: HTMLElement): () => void {
       if (at?.k === 'unit' && at.flat !== placeSent && account()) { placeSent = at.flat; const fl = at.flat; whenQuiet(() => { void import('../../together/ranks').then((r) => r.sendCoursePlace(c, fl)).catch(() => {}); }, 1500, 8000); }
       if (friendsDue) { friendsDue = false; loadFriends(); }
     }
-    const side = sideChest(c, m);
+    const side = sideChest(c, m), power = powerChest(c, m, side);
     // The step to do now's lesson made ready while the path rests (its unit, the speech check, its pictures), so a tap
     // opens it at once (QA run 150: the first card took > 3 s at 6x)
     if (!warmed && m.next?.act.t === 'go') {
@@ -175,10 +175,10 @@ export function mount(root: HTMLElement): () => void {
     // built at once (one after another, each waiting for its pictures, the path took seconds to open)
     let jumpLv: number | null = null, firstUnit = true;
     units = [];
-    const plan: { it: Item; o: { first: boolean; jumpLv: number | null; live: Live | null; side: Side | null; friends: CourseFriend[] } }[] = [];
+    const plan: { it: Item; o: { first: boolean; jumpLv: number | null; live: Live | null; side: Side | null; power: Power | null; friends: CourseFriend[] } }[] = [];
     for (const it of m.items) {
       if (it.k === 'level') { jumpLv = it.locked ? it.lv : null; continue; }
-      plan.push({ it, o: { first: it.k === 'unit' && firstUnit, jumpLv: it.k === 'unit' ? jumpLv : null, live, side, friends: it.k === 'unit' ? friends.filter((f) => f.u === it.flat) : [] } });
+      plan.push({ it, o: { first: it.k === 'unit' && firstUnit, jumpLv: it.k === 'unit' ? jumpLv : null, live, side, power, friends: it.k === 'unit' ? friends.filter((f) => f.u === it.flat) : [] } });
       if (it.k === 'unit') { units.push(it); firstUnit = false; jumpLv = null; }
     }
     const jumpTo = (u: Unit) => { haptic(); ask = { sub: ct('c.jumpSub'), go: { t: 'go', u, n: 'here' } }; scr.paint(); };
@@ -361,7 +361,7 @@ const GOLD_HI = '#ffffc800';
 const VIOLET: [string, string] = ['#ffce82ff', '#ffa568cc'];
 const unitOf = (hue: string) => [...LW, 'lp-list', `lp-unit hue-${hue}`];
 
-async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null; live?: Live | null; side?: Side | null; friends?: CourseFriend[]; tip?: (id: string, s: Step, ti: TipInfo) => void }): Promise<N | null> {
+async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap, act: (a: Act) => void, more: () => void, jump: (u: Unit) => void, o: { first: boolean; jumpLv: number | null; live?: Live | null; side?: Side | null; power?: Power | null; friends?: CourseFriend[]; tip?: (id: string, s: Step, ti: TipInfo) => void }): Promise<N | null> {
   if (it.k === 'earlier') {
     const eB = cssBox('button:lp-earlier', [...LW, 'lp-list']), eT = cssText('button:lp-earlier', [...LW, 'lp-list']), eZ = cssSize('button:lp-earlier', [...LW, 'lp-list']);
     return row({ self: 'c', fit: true, minH: eZ.minH || 40, jc: 'c', al: 'c', ...eB, tap: tp.on(() => { haptic(); more(); }), label: '⌃' }, tx('⌃', eT.z!, eT.c!, { wt: eT.wt }));
@@ -395,6 +395,7 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
   } else if (lv && it.k === 'unit' && lv.done && curI >= 0 && lv.opened.has(`${it.u.id}:*`)) t1 = 1; // today's step opened a new unit
   if (lv && t1) lv.t1 = t1;
   const bays = baysOf(it.steps), sideAt = o.side && it.k === 'unit' && o.side.u === it.u.id ? o.side.q : -1;
+  const powerAt = o.power && it.k === 'unit' && o.power.u === it.u.id ? o.power.q : -1;
   let seed = 0; for (const ch of it.k === 'unit' ? it.u.id : 'g') seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
   const picBays = bays;
   const pics = scenePictures((seed % 114) + 1, 2, picBays.length);
@@ -415,7 +416,10 @@ async function itemNode(it: Item, tp: Taps, L: Look, c: CourseId, map: CourseMap
     let n = await stepNode(st, i, tp, L, act, S, i === curI ? buddy : '', jumpHere, hue, trail ? prev : null,
       { fx, dots: dotAt.has(i) ? { at: lv!.at, t: dotAt.get(i)! } : null, id: `cn:${uid}:${i}`, tt, tip: o.tip });
     const pb = picBays.indexOf(i);
-    if (i === sideAt && it.k === 'unit') {
+    if (i === powerAt && it.k === 'unit') {
+      // the power chest (doc item 23): bigger, a few steps ahead, there for 2 days
+      n = { ...n, kids: [await powerNode(st, o.power!, c, it.title, (st.x > 0 ? -1 : 1) * reach, tp), ...(n.kids ?? [])] };
+    } else if (i === sideAt && it.k === 'unit') {
       // today's hidden chest, in a bay beside the path (one thing a bay): found by scrolling, opened once its step is reached
       n = { ...n, kids: [await sideNode(st, o.side!, c, it.title, (st.x > 0 ? -1 : 1) * reach, tp), ...(n.kids ?? [])] };
     } else if (pb >= 0 && pics[pb]) {
@@ -641,9 +645,60 @@ async function sideNode(st: Step, sd: Side, c: CourseId, title: string, dx: numb
       if (cs === 'locked') { haptic(); toast(ct('c.locked')); return; }
       if (sideOpening || goalClaimed(sd.key)) return;
       sideOpening = true; haptic();
-      void import('../../ui/celebrate').then((m) => m.celebrate({ kind: 'chest', kicker: courseName(c), title, sub: '' }, null, sd.light))
-        .finally(() => { claimGoal(sd.key, sd.light); sideOpening = false; });
+      void import('../../data/goalActions').then((m) => m.openChest(sd.key, sd.light, { kicker: courseName(c), title, sub: '' }))
+        .finally(() => { sideOpening = false; });
     }) }, img(k, S2));
+}
+/** The power chest (doc item 23, Duolingo's): once a week per course, in a bay 3 to 12 steps ahead of today's step, there for
+ *  48 hours; 50 Light (and its tier ladder) and a streak freeze when fewer than the most are kept. Kept per course in
+ *  `cpPower` ({u, q, made, until, key}); claimed once (`cpp:{course}:{day made}`). */
+type Power = Side & { until: number };
+const POWER_LIGHT = 50, POWER_MS = 48 * 3600e3, POWER_EVERY = 7 * 86400e3;
+function powerChest(c: CourseId, m: PathModel, side: Side | null): Power | null {
+  let all: Record<string, { u: string; q: number; made: number; until: number; key: string }> = {};
+  try { all = JSON.parse(localStorage.getItem('cpPower') ?? '{}') ?? {}; } catch { all = {}; }
+  const now = Date.now(), k = all[c];
+  const ahead: { u: string; q: number; g: number }[] = [], shown = new Set<string>();
+  let g = 0, lead = -1;
+  for (const it of m.items) {
+    if (it.k !== 'unit' && it.k !== 'gate') continue;
+    it.steps.forEach((x, i) => { if (x.k !== 'chest' && x.lead) lead = g + i; });
+    if (it.k === 'unit') for (const q of baysOf(it.steps, false)) { ahead.push({ u: it.u.id, q, g: g + q }); shown.add(`${it.u.id}:${q}`); }
+    g += it.steps.length;
+  }
+  if (k && k.until > now) return goalClaimed(k.key) || !shown.has(`${k.u}:${k.q}`) ? null : { u: k.u, q: k.q, light: POWER_LIGHT, key: k.key, until: k.until };
+  if ((k && now - k.made < POWER_EVERY) || lead < 0) return null;
+  const p = ahead.find((x) => x.g >= lead + 3 && x.g <= lead + 12 && !(side && side.u === x.u && side.q === x.q));
+  if (!p) return null;
+  const rec = { u: p.u, q: p.q, made: now, until: now + POWER_MS, key: `cpp:${c}:${dayKey()}` };
+  try { localStorage.setItem('cpPower', JSON.stringify({ ...all, [c]: rec })); } catch { return null; }
+  return { u: rec.u, q: rec.q, light: POWER_LIGHT, key: rec.key, until: rec.until };
+}
+/** How long the power chest stays, in the phone's own words ("in 2 days", "in 5 hours"). */
+function powerLeft(until: number): string {
+  const ms = Math.max(0, until - Date.now()), f = new Intl.RelativeTimeFormat(intlLoc(lang()), { numeric: 'auto', style: 'short' });
+  return ms >= 86400e3 ? f.format(Math.round(ms / 86400e3), 'day') : ms >= 3600e3 ? f.format(Math.round(ms / 3600e3), 'hour') : f.format(Math.max(1, Math.round(ms / 60e3)), 'minute');
+}
+let powerOpening = false;
+async function powerNode(st: Step, pw: Power, c: CourseId, title: string, dx: number, tp: Taps): Promise<N> {
+  const cs = st.state === 'locked' ? 'locked' : 'ready', cz = 84, S2 = cz + 10;
+  const k = await drawn(`cppower:${cs}:${cz}`, () => {
+    const e = chest(pw.light, cs, '');
+    e.style.width = e.style.height = `${cz}px`;
+    if (cs === 'locked') e.style.filter = 'grayscale(.6) opacity(.8)';
+    return e;
+  }, S2, S2);
+  return colN({ abs: [33 - S2 / 2, null, null, null], w: S2, h: S2 + 22, dx, al: 'c', label: t('chest.open', { n: pw.light }),
+    tap: tp.on(() => {
+      if (cs === 'locked') { haptic(); toast(ct('c.locked')); return; }
+      if (powerOpening || goalClaimed(pw.key)) return;
+      powerOpening = true; haptic();
+      void import('../../data/goalActions').then((m) => m.openChest(pw.key, pw.light, { kicker: courseName(c), title, sub: '' }, undefined, null, `pw:${pw.key}`))
+        .finally(() => { powerOpening = false; });
+    }) },
+  colN({ w: S2, h: S2, anim: cs === 'ready' ? 'wiggle' : 'bob', k: `pw:${cs}` }, img(k, S2)),
+  row({ p: [2, 8, 2, 8], r: 10, bg: '#ff8e5cf6', edge: [2, '#ff6a3fd0'], fit: true, al: 'c', gap: 4 },
+    tx(powerLeft(pw.until), 11, '#ffffffff', { wt: 800 })));
 }
 /** What changed on the path since it was last seen (path idea 8): the unit and step just played (`coin`: COINS = its
  *  review), the steps reached since (`unit:step`, `unit:*` for a whole unit opened), when it was found. */

@@ -173,9 +173,9 @@ export function goLesson(c: CourseId, u: Unit, n: number | string) { haptic(); l
 export async function openPathChest(c: CourseId, u: Unit, title: string, from: HTMLElement | null) {
   if (roundsDone(c, `ch-${u.id}`) > 0) return;
   addRound(c, `ch-${u.id}`, 1);
-  const { celebrate } = await import('./celebrate');
-  await celebrate({ kind: 'chest', kicker: courseName(c), title, sub: '' }, from, 10);
-  claimGoal(`cch:${c}:${u.id}`, 10);
+  // the tier ladder (doc item 22): Common, and 4 tries to become Rare, Epic or Legendary
+  const { openChest } = await import('../data/goalActions');
+  await openChest(`cch:${c}:${u.id}`, 10, { kicker: courseName(c), title, sub: '' }, undefined, from);
 }
 
 // ---------- path chests after a lesson ----------

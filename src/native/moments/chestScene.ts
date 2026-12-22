@@ -31,6 +31,8 @@ type R = { x: number; y: number; w: number; h: number };
 export interface ChestMoment {
   tier: number; up: number; epic: number; least: number; most: number; need: number; almostAt: number; upAt: number[];
   roll: boolean; light: number; loot: Loot[]; from: R | null;
+  /** The tier ladder's names (Common, Rare, Epic, Legendary: doc item 22) when its first 4 taps are tries, else null. */
+  ladder?: [string, string, string, string] | null;
   words: { kicker: string; title: string; sub: string; ok: string; combo: string; hints: [string, string, string, string]; freeze: string; lightWord: string; rare: string };
   /** Called as it closes, with where the Light's card sat (the Light flies home from there). */
   onClose(lightCard: R | null): void;
@@ -278,6 +280,26 @@ async function run(c: ChestMoment): Promise<boolean> {
     g.fillStyle = k === 4 ? '#5a2400' : '#ffffff'; g.fillText(`×${k}`, cx, cy + 1);
   }));
 
+  // The tier ladder (doc item 22): a pill with the chest's tier over the hint, and 4 pips for its tries. Common is grey,
+  // then the upgrade colours (UPC); each try fills its pip, a try that lifts it swaps the pill with a pop.
+  const LAD: [string, string][] = [['#c9d0d8', '#6f7a87'], UPC[2], UPC[3], UPC[4]];
+  const lad = c.ladder ? c.ladder.map((w, i) => {
+    const t = text(w.toUpperCase(), `900 13px ${FONT}`, i === 3 ? '#5a2400' : '#ffffff', 220, 0.1, rtl);
+    const pw = t.w + 28, ph = t.h + 10;
+    return { pw, ph, i: pic(`chest|lad|${i}|${t.key}|${SC}`, async () => {
+      const tt = await t.draw(SC);
+      return drawCanvas(pw + 24, ph + 24, SC, (g) => {
+        const [u1, u2] = LAD[i];
+        g.shadowColor = u1; g.shadowBlur = i ? 16 * SC : 0;
+        round(g, 12, 15, pw, ph, ph / 2); g.fillStyle = mix(u2, '#000000', 0.3); g.fill();
+        g.shadowBlur = 0;
+        round(g, 12, 12, pw, ph, ph / 2);
+        const gr = g.createLinearGradient(0, 12, 0, 12 + ph); gr.addColorStop(0, u1); gr.addColorStop(1, u2); g.fillStyle = gr; g.fill();
+        g.drawImage(tt, 12 + (pw - t.w) / 2, 12 + (ph - t.h) / 2, t.w, t.h);
+      });
+    }, { pri: 1 }) };
+  }) : [];
+
   // ---- the scene
   const s = new Scene(W, H);
   const bg = s.layer({ k: 1, c: argb(night3), x: 0, y: 0, w: W, h: H, op: 0 });
@@ -345,6 +367,12 @@ async function run(c: ChestMoment): Promise<boolean> {
     const th2 = tl(pHeap, 0), tlid = tl(pLid), tlock = tl(pLock);
     return { tb, heap: th2, lid: tlid, lock: tlock };
   });
+  const PIP = 9, PG = 9, ladPh = lad.length ? Math.max(...lad.map((x) => x.ph)) : 0, ladY = tapY - ladPh - PIP - 18;
+  const ladL = lad.map((x) => s.layer({ i: x.i, x: (W - x.pw) / 2 - 12, y: ladY - 12, w: x.pw + 24, h: x.ph + 24, op: 0 }));
+  const dot = (col: string) => [[0, col], [0.8, col], [1, '#00000000']] as [number, string][];
+  const pipX = (j: number) => (W - (4 * PIP + 3 * PG)) / 2 + (rtl ? 3 - j : j) * (PIP + PG), pipY = ladY + ladPh + 8;
+  const pipE = lad.length ? [0, 1, 2, 3].map((j) => s.layer({ k: 3, st: dot('#40ffffff'), cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: pipX(j), y: pipY, w: PIP, h: PIP, op: 0 })) : [];
+  const pipF = lad.length ? [0, 1, 2, 3].map((j) => s.layer({ k: 3, st: dot('#ffffffff'), cx: 0.5, cy: 0.5, rx: 0.5, ry: 0.5, x: pipX(j), y: pipY, w: PIP, h: PIP, op: 0, ox: 0.5, oy: 0.5 })) : [];
   const SEED = 160;
   const scx = stageR.x + SW / 2, scy = stageR.y + SW / 2;
   const seed = s.layer({ k: 1, c: '#00000000', x: scx - SEED / 2, y: scy - SEED / 2, w: SEED, h: SEED, op: 0 });
@@ -449,6 +477,10 @@ async function run(c: ChestMoment): Promise<boolean> {
       s.anim(flash, [{ opacity: 0 }, { opacity: 1, offset: 0.18 }, { opacity: 0 }], { d: 700, easing: 'ease-out' });
       s.anim(sweep, [{ opacity: 1, transform: `translateX(${-0.45 * SWP}px)` }, { opacity: 1, transform: `translateX(${0.45 * SWP}px)` }, { opacity: 0, offset: 1 }], { d: 1400, dl: 100, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'backwards' });
       s.anim(tapL[0], [{ opacity: 0 }, { opacity: 1 }], { d: 300, dl: 200 });
+      if (ladL.length) {
+        s.anim(ladL[0], [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1.08)', offset: 0.6 }, { opacity: 1, transform: 'scale(1)' }], { d: 380, dl: 260, easing: 'ease-out' });
+        pipE.forEach((l, j) => s.anim(l, [{ opacity: 0 }, { opacity: 1 }], { d: 240, dl: 320 + j * 50 }));
+      }
       s.at(500, () => s.anim(tapL[0], [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], { d: 1800, it: 0, easing: 'ease-in-out' }));
       s.at(1200, () => s.anim(nudge, [
         { translate: '0px 0px', rotate: '0deg' }, { translate: '0px 0px', rotate: '0deg', offset: 0.7 }, { translate: '0px -7px', rotate: '-4deg', offset: 0.76 },
@@ -488,6 +520,13 @@ async function run(c: ChestMoment): Promise<boolean> {
       cracks.forEach((l, j) => { if (l >= 0 && j < x.lit) s.anim(l, [{ opacity: 1 }], { d: 180, easing: 'ease-out' }); });
       if (seam >= 0) s.anim(seam, [{ opacity: p * 0.95 }], { d: 180 });
       if (mouth >= 0 && !x.done) s.anim(mouth, [{ opacity: p * 0.8 }], { d: 180 });
+      if (n <= 4 && pipF[n - 1] != null) s.anim(pipF[n - 1], [{ opacity: 1, transform: 'scale(0)' }, { opacity: 1, transform: 'scale(1.6)', offset: 0.5 }, { opacity: 1, transform: 'scale(1)' }], { d: 300, easing: 'ease-out' });
+      if (x.up && ladL.length) {
+        const k = Math.min(3, level);
+        s.anim(ladL[k - 1], [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.4)' }], { d: 200, easing: 'ease-in' });
+        s.anim(ladL[k], [{ opacity: 0, transform: 'scale(.3) rotate(-8deg)' }, { opacity: 1, transform: 'scale(1.35) rotate(3deg)', offset: 0.45 }, { opacity: 1, transform: 'scale(.94) rotate(-1deg)', offset: 0.72 }, { opacity: 1, transform: 'scale(1) rotate(0deg)' }], { d: 560, dl: 60, easing: 'ease-out' });
+        s.hap(60, [12, 40, 24]);
+      }
       if (x.up) {
         level++;
         const j = ups.indexOf(level);
@@ -542,6 +581,7 @@ async function run(c: ChestMoment): Promise<boolean> {
   const pourAt = (roll ? 400 : 650 + c.epic * 250) + extra;
   s.cue('open', () => {
     s.ev(0, 'open');
+    for (const l of [...ladL, ...pipE, ...pipF]) s.anim(l, [{ opacity: 0 }], { d: 200 });
     // Noor loops round its spot (noor().cheer()), then flares bright.
     s.anim(nrHop, Array.from({ length: 13 }, (_, i) => { const q = (i / 12) * Math.PI * 2; return { transform: `translate(${(Math.sin(q) * 18).toFixed(1)}px, ${(-Math.abs(Math.sin(q / 2)) * 26 + (1 - Math.cos(q)) * 4).toFixed(1)}px) scale(${(1 + 0.25 * Math.sin(q / 2)).toFixed(3)})` }; }), { d: 900, easing: 'cubic-bezier(.4, 0, .3, 1)' });
     s.at(700, () => nrFlareBy(1.4));

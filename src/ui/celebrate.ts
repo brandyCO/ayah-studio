@@ -53,7 +53,7 @@ export type Moment =
   | { kind: 'lantern' | 'star'; title: string; sub: string; kicker?: string; stats?: MomentStat[] }
   /** `up`: what taps upgrade the chest to on the way (×2, ×3, ×4; owner 2026-11-24, "like Brawl Stars"). Decided by the
    *  caller before the moment, so what is credited is what was shown; the loot's Light already includes it. */
-  | { kind: 'chest'; title: string; sub: string; kicker?: string; loot?: Loot[]; up?: number }
+  | { kind: 'chest'; title: string; sub: string; kicker?: string; loot?: Loot[]; up?: number; /** the tier ladder (goalActions rollTiers): the tries (1–4) that lifted it */ tries?: number[] }
   | { kind: 'flame'; badge: BadgeDef; days: number }
   | { kind: 'rosette' | 'medal' | 'khatm'; badge: BadgeDef }
   /** A Hifz badge earned (step 0) or climbed to `step` from `from`. */
@@ -429,19 +429,22 @@ export function celebrate(m: Moment, from?: Element | null, light = 0): Promise<
   // changes and is always shown afterwards; only the opening is uncertain.
   const [lo, hi] = CHEST_TAPS[tier];
   const up = m.kind === 'chest' ? Math.max(1, Math.min(4, Math.round(m.up ?? 1))) : 1;
-  const least = Math.max(2, lo - (roll ? 1 : 0), up), most = Math.max(least + 1, hi - (roll ? 1 : 0));
+  // The tier ladder (doc item 22): the first 4 taps are its tries (Common → Rare → Epic → Legendary), so it opens from the 5th.
+  const ladder = m.kind === 'chest' && Array.isArray(m.tries);
+  const least = Math.max(2, lo - (roll ? 1 : 0), up, ladder ? 5 : 0), most = Math.max(least + 1, hi - (roll ? 1 : 0));
   const need = least + Math.random() * (most - least);
   const almostAt = most >= 4 && Math.random() < (tier >= 2 ? 0.85 : 0.55) ? 0.5 + Math.random() * 0.3 : 2;
   // Upgrades: on some of the taps before it can open (picked at random), the chest flares and its badge climbs
   // ×2 → ×3 → ×4; when it opens, the extra chests drop in beside it.
-  const upAt = new Set<number>();
+  const upAt = new Set<number>(ladder && m.kind === 'chest' ? m.tries!.slice(0, up - 1) : []);
   while (upAt.size < up - 1) upAt.add(1 + Math.floor(Math.random() * (least - 1)));
   // A chest on the phone is a scene built from its data (native/moments/chestScene.ts, docs/native.md): no web moment
   // is made for it, laid out or read.
   if (nat) {
     const r = from?.getBoundingClientRect();
-    return import('../native/moments/chestScene').then(({ playChestMoment }) => playChestMoment({
+    return Promise.all([import('../native/moments/chestScene'), ladder ? import('../i18n/learn') : null]).then(([{ playChestMoment }, lr]) => playChestMoment({
       tier, up, epic, least, most, need, almostAt, upAt: [...upAt], roll, light, loot,
+      ladder: lr ? [lr.lt('learn.r.common'), lr.lt('learn.r.rare'), lr.lt('learn.r.epic'), lr.lt('learn.r.legendary')] : null,
       from: r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : null,
       words: { kicker: m.kicker ?? t('cel.goal'), title: m.title, sub: m.sub, ok: t('cel.ok'), combo: streakN >= 2 ? t('cel.combo', { n: streakN }) : '',
         hints: [t('cel.tapOpen'), mt('cel.tapMore'), mt('cel.tapNear'), mt('cel.tapAlmost')], freeze: t('cel.freeze'), lightWord: t('me.light'), rare: t('cel.rare') },

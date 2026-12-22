@@ -24,22 +24,32 @@ async function play(run: () => Promise<void>, mark: () => void) {
     void import('../ui/nudges').then((m) => m.maybeAskNudges());
   }
 }
-/** A chest's upgrade on opening: ×2 about 1 in 7, ×3 1 in 20, ×4 1 in 70; a day's seeded surprise is at least ×2. */
-export function rollUp(id: string): number {
-  const r = Math.random();
-  return Math.max(surprise(id), r < 1 / 70 ? 4 : r < 1 / 70 + 1 / 20 ? 3 : r < 1 / 70 + 1 / 20 + 1 / 7 ? 2 : 1);
+/** A chest's tier as it opens (Duolingo's upgrading chest, doc item 22: free, never sold). It starts Common and gets 4 tries
+ *  (its first 4 taps); each try may lift it one step: to Rare ×2 (1 in 8), Epic ×3 (1 in 8 from Rare), Legendary ×4 (1 in 12
+ *  from Epic). A day's seeded surprise makes the first try a sure Rare. `at`: the tries (1–4) that lifted it. */
+export function rollTiers(id: string): { up: number; at: number[] } {
+  const P = [0, 1 / 8, 1 / 8, 1 / 12], at: number[] = [];
+  let up = 1;
+  for (let k = 1; k <= 4 && up < 4; k++) if ((k === 1 && surprise(id) > 1) || Math.random() < P[up]) { up++; at.push(k); }
+  return { up, at };
 }
-/** Opens a chest with its moment, then credits its Light (only ever adds). */
-export function openChest(id: string, base: number, m: { title: string; sub: string; kicker?: string }, up?: number) {
-  const x = up ?? rollUp(id);
+export const rollUp = (id: string) => rollTiers(id).up;
+/** Opens a chest with its moment, then credits its Light (only ever adds). `up`: a tier decided before (no tries then);
+ *  `from`: the chest on screen the moment starts from. */
+export function openChest(id: string, base: number, m: { title: string; sub: string; kicker?: string }, up?: number, from?: Element | null, freeze?: string) {
+  const r = up ? { up, at: [] as number[] } : rollTiers(id);
+  const x = r.up;
   const b = useBoost();
   const n = base * x * b;
+  let fz = false;
   return play(() => import('../ui/celebrate').then(async (c) => {
     const { h } = await import('../ui/dom');
+    // a streak freeze inside (the power chest), only while fewer than the most are kept
+    if (freeze) { const sh = await import('./shop'); fz = sh.bankedFreezes() < sh.FREEZE_MAX; }
     const tag = (txt: string, label: string) => ({ kind: 'item' as const, art: h('span', { class: 'cel-x2' }, txt), label, rare: true });
-    const extra = [...(x > 1 ? [tag(`×${x}`, fe('ch.up', { n: x }))] : []), ...(b > 1 ? [tag('×2', fe('wg.boostOn'))] : [])];
-    await c.celebrate({ kind: 'chest', ...m, loot: extra.length ? [{ kind: 'light', n }, ...extra] : undefined, up: x }, undefined, n);
-  }), () => claimGoal(id, n));
+    const extra = [...(fz ? [{ kind: 'freeze' as const }] : []), ...(x > 1 ? [tag(`×${x}`, fe('ch.up', { n: x }))] : []), ...(b > 1 ? [tag('×2', fe('wg.boostOn'))] : [])];
+    await c.celebrate({ kind: 'chest', ...m, loot: extra.length ? [{ kind: 'light', n }, ...extra] : undefined, up: x, tries: up ? undefined : r.at }, from ?? undefined, n);
+  }), () => { claimGoal(id, n); if (fz && freeze) void import('./shop').then((sh) => sh.keepFreeze(freeze)); });
 }
 export const claimGoalChest = (g: GoalProgress) => openChest(g.id, lightFor(g), { title: goalLabel(g), sub: t('cel.goalSub') });
 export const claimDayChest = () => openChest('all', ALL_LIGHT, { title: t('cel.allTitle'), sub: t('cel.allSub'), kicker: t('cel.all') });
