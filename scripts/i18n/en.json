@@ -4483,6 +4483,7 @@
   "c.combo": "{n} in a row!",
   "c.comboBonus": "{n} in a row · +{x} XP",
   "c.relit": "A lantern is lit again",
+  "c.erase": "Erase",
   "c.done": "Lesson complete!",
   "c.xp": "XP",
   "c.accuracy": "Accuracy",

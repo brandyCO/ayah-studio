@@ -17,7 +17,7 @@ import { HARD_LIGHT, LessonRun, itemsOf, prepareLesson, stopLessonAudio, type Ki
 import { courseMap, type Unit } from '../../data/courses';
 import { followSupported } from '../../ui/follow';
 import { uiFont } from '../nativeUi';
-import { cardKit, pieceText, type Card, type Opt } from '../../ui/courseCards';
+import { cardKit, fold, pieceText, seeded, shuffle, type Card, type Opt } from '../../ui/courseCards';
 import { CAST_FIG, castFor, type CastId } from '../../ui/courseCast';
 import { WHY } from '../../ui/courseReport';
 import { coachN, dk, lampInner, noteLamps, viewNodes, watchBlowOut } from './courseViews';
@@ -176,6 +176,7 @@ const GOLD = '#ffffc800', GOLD_E = '#ffff9600', VIOLET = '#ffce82ff', VIOLET_E =
 /** how far the end tiles have counted (0 … 1) */
 let endF = 1;
 let feltAt = -1, cardAt = -1;
+const AR_LETTERS = 'ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي ء'.split(' ');
 /** Each lesson friend's own move for a right answer, and a gentle face for a miss (plan item 32: never sad, never a frown). */
 const CAST_MOVE: Record<string, [Gesture, Gesture]> = {
   musaharati: ['clap', 'encourage'], noura: ['excited', 'shy'], huda: ['grateful', 'offer'],
@@ -382,6 +383,21 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       // this or that: the two teachings side by side, tall (course.css .cl-opts.pair)
       answer = row({ gap: 10, al: 's', k: 'ans' }, ...card.opts.map((o, k) => colN({ grow: 1, minH: 150 }, optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
     } else if (card.k === 'choice' && !(card.chatOut && r.sheet)) answer = (colN({ gap: 10, k: 'ans' }, ...card.opts.map((o, k) => optNode(o, state(r, card, k), r.sheet ? undefined : taps.on(() => r.choose(k)), th, hadith, r.asked))));
+    else if (card.k === 'type' && card.ar) {
+      // type what you hear in Arabic (plan item 19): an Arabic letter pad of its own, so no Arabic keyboard is needed on
+      // the phone: the word's letters and four others, shuffled, plus ⌫; judged on the letters (typedOk folds the marks)
+      const want = [...new Set([...fold(card.answers[0], true)])];
+      const rnd = seeded(r.at * 7919 + want.length);
+      const more = shuffle(AR_LETTERS.filter((l) => !want.includes(l)), rnd).slice(0, 4);
+      const keys = shuffle([...want, ...more], rnd);
+      const key = (l: string) => row({ w: 52, h: 56, r: 14, jc: 'c', al: 'c', bg: th.card, bd: [2, alpha(th.text, 0.15)], edge: [3, alpha(th.text, 0.15)], tap: r.sheet ? undefined : taps.on(() => { feel('tick'); r.padText(r.typed + l); }), label: l, k: `kp${l}` },
+        arText(l, false, 24, th.text, { ta: 'c', lh: 44 }));
+      answer = colN({ k: 'ans', gap: 12 },
+        row({ minH: 64, r: 16, bd: [2, alpha(th.text, 0.15)], bg: th.card, p: [8, 14, 8, 14], al: 'c', jc: 'c', rtl: true, k: 'typed' },
+          r.typed ? arText(r.typed, false, 28, th.text, { ta: 'c', lh: 52 }) : tx(ct('c.typeAr'), 16, th.muted)),
+        row({ wrap: true, gap: 8, jc: 'c', rtl: true, k: 'pad' }, ...keys.map(key),
+          row({ w: 64, h: 56, r: 14, jc: 'c', al: 'c', bg: th.card, bd: [2, alpha(th.text, 0.15)], edge: [3, alpha(th.text, 0.15)], tap: r.sheet || !r.typed ? undefined : taps.on(() => { feel('tick'); r.padText([...r.typed].slice(0, -1).join('')); }), label: ct('c.erase'), k: 'kpdel' }, tx('⌫', 22, th.muted))));
+    }
     else if (card.k === 'type') {
       // a real text field (the phone's own keyboard; Arabic when the answer is Arabic) over this box
       fid = `ft${r.at}`;

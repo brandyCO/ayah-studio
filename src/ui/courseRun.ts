@@ -1043,6 +1043,8 @@ export class LessonRun {
   /** a typed answer as it is typed (the field is the screen's) */
   typed = '';
   typeText(v: string) { if (this.sheet) return; const was = this.typed.trim().length > 0; this.typed = v; if (was !== v.trim().length > 0) this.emit(); }
+  /** The Arabic letter pad: every key shows at once (a text field shows its own letters, so typeText waits for a change of empty / not). */
+  padText(v: string) { if (this.sheet) return; this.typed = v; this.emit(); }
   /** how much of the letter's shape the finger covered (0 … 1), −1 before any stroke; traceN: a new canvas per card */
   traceScore = -1; traceN = 0;
   /** paint again (a cleared tracing pad) */
