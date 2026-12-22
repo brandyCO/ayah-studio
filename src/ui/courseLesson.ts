@@ -111,6 +111,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
       h('h2', { class: 'cl-end-t' }, e.title), h('p', { class: 'cl-end-s' }, e.sub),
       h('div', { class: 'cl-tiles' }, tile('xp', ct('c.xp'), `+${e.xp}`), tile('time', t('morning.time'), e.time),
         tile(e.flawless ? 'xp' : 'acc', ct('c.accuracy'), e.flawless ? ct('c.perfect') : `${e.acc}%`)),
+      e.boost ? h('p', { class: 'cl-light' }, `2× ${e.boost}`) : '',
       e.light ? h('p', { class: 'cl-light' }, ct('c.lightWon', { n: e.light })) : '',
       e.bonus ? h('p', { class: 'cl-bonus' }, ct('c.perfectBonus', { n: e.bonus })) : '',
       ...(e.best ?? []).map((b) => h('p', { class: 'cl-best' }, '★ ', b)),

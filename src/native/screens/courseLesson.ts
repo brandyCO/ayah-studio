@@ -200,6 +200,7 @@ async function endTree(r: LessonRun, taps: Taps, th: Look): Promise<Tree> {
     tx(e.sub, 16, th.muted, { ta: 'c', wt: 700 }),
     row({ gap: 10, pw: 1, al: 's', p: [8, 0, 0, 0] },
       { ...tile(ct('c.xp'), String(e.xp), GOLD, GOLD_E, 'xp', xpK), id: 'lreward' }, tile(tc('morning.time'), e.time, BLUE, BLUE_E, 'tm'), tile(ct('c.accuracy'), acc, e.flawless ? GOLD : GREEN, e.flawless ? GOLD_E : GREEN_E, 'ac')),
+    e.boost ? row({ self: 'c', r: 12, bg: alpha(GOLD_E, 0.16), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: 'boost' }, tx(`2× ${e.boost}`, 14, GOLD_E, { wt: 900, ta: 'c' })) : null,
     e.light ? tx(ct('c.lightWon', { n: e.light }), 17, GOLD_E, { wt: 900, ta: 'c', anim: 'pop', k: 'light' }) : null,
     e.bonus ? row({ self: 'c', r: 14, bg: GOLD, edge: [4, GOLD_E], p: [8, 16, 8, 16], anim: 'pop', fit: true, k: 'bonus' }, tx(ct('c.perfectBonus', { n: e.bonus }), 15, '#ff6b4300', { wt: 900, ta: 'c' })) : null,
     ...(e.best ?? []).map((b, k) => row({ self: 'c', r: 12, bg: alpha(VIOLET_E, 0.14), p: [6, 14, 6, 14], anim: 'pop', fit: true, k: `best${k}` }, tx(`★ ${b}`, 14, VIOLET_E, { wt: 900, ta: 'c' }))),

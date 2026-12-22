@@ -87,14 +87,29 @@ function dayIn(year: number, month: number): Date {
   }
   return d;
 }
-const names = new Map<string, Intl.DateTimeFormat>();
+// English and Arabic from our own list, so every phone says them alike; old WebViews (109) format the Umm al-Qura month
+// in English with the Gregorian name ("July" for Rajab: QA run 360).
+const EN = ['Muharram', 'Safar', "Rabi' al-Awwal", "Rabi' al-Akhir", 'Jumada al-Ula', 'Jumada al-Akhirah', 'Rajab', "Sha'ban", 'Ramadan', 'Shawwal', "Dhu al-Qa'dah", 'Dhu al-Hijjah'];
+const AR = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
+const names = new Map<string, [Intl.DateTimeFormat, Intl.DateTimeFormat] | null>();
 /** The month's name in the reader's language ("Rajab", "رجب", "Recep"). */
 export function monthName(year: number, month: number, loc?: string): string {
-  const key = loc ?? '';
-  let f = names.get(key);
-  if (!f) { f = new Intl.DateTimeFormat(loc, { calendar: 'islamic-umalqura', month: 'long' }); names.set(key, f); }
+  const base = (loc ?? '').toLowerCase().split('-')[0], i = Math.max(0, Math.min(11, month - 1));
+  if (base === 'ar') return AR[i];
+  if (base === 'en' || !base) return EN[i];
+  let f = names.get(base);
+  if (f === undefined) {
+    try {
+      const h = new Intl.DateTimeFormat(loc, { calendar: 'islamic-umalqura', month: 'long' });
+      f = h.resolvedOptions().calendar === 'islamic-umalqura' ? [h, new Intl.DateTimeFormat(loc, { calendar: 'gregory', month: 'long' })] : null;
+    } catch { f = null; }
+    names.set(base, f);
+  }
+  if (!f) return EN[i];
   try {
-    const s = f.format(dayIn(year, month));
+    const d = dayIn(year, month), s = f[0].format(d);
+    // a calendar the phone cannot name comes out as a Gregorian month (the 7th: "July"): use our English name then
+    if (!s || /^\d+$/.test(s) || s === f[1].format(d) || s === f[1].format(new Date(Date.UTC(2001, i, 15)))) return EN[i];
     return s.charAt(0).toLocaleUpperCase(loc) + s.slice(1);
-  } catch { return String(month); }
+  } catch { return EN[i]; }
 }

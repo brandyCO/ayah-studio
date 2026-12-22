@@ -246,9 +246,9 @@ async function levelRow(tp: Taps, paint: () => void): Promise<N | null> {
     tx(num(n), 19, c, { wt: 900 }), tx(label, 12, PP.muted, { wt: 700, ta: 'c', ln: 2 }));
   return box({ k: 'hlevel', tap: tp.on(() => { haptic(6); location.hash = '#/learn/cards'; }), label: ft('fr.hl.title') },
     row({ al: 'c', gap: 8 }, colN({ grow: 1 }, h3(ft('fr.hl.title'))), tx(ft('fr.hl.of', { n: v.total }), 12, PP.muted, { wt: 700, ln: 1 })),
-    row({ gap: 8 },
-      tile('m', ft('fr.hl.met'), v.met, PP.text), tile('u', ft('fr.hl.understood'), v.understood, PP.dark ? '#ff1cb0f6' : '#ff1480c0'),
-      tile('k', ft('fr.hl.kept'), v.kept, PP.dark ? '#ff58cc02' : '#ff3f8a00'), tile('l', ft('fr.hl.lived'), v.lived, PP.dark ? '#ffffc800' : '#ffb06000')));
+    // two by two, so a long stage name ("Understood", other languages longer) never breaks mid-word (QA run 368)
+    row({ gap: 8 }, tile('m', ft('fr.hl.met'), v.met, PP.text), tile('u', ft('fr.hl.understood'), v.understood, PP.dark ? '#ff1cb0f6' : '#ff1480c0')),
+    row({ gap: 8 }, tile('k', ft('fr.hl.kept'), v.kept, PP.dark ? '#ff58cc02' : '#ff3f8a00'), tile('l', ft('fr.hl.lived'), v.lived, PP.dark ? '#ffffc800' : '#ffb06000')));
 }
 /** A round dark button on the banner (`.fr-dc .fr-page-top .icon-btn`). */
 const darkBtn = (key: string, tap: string, label: string, n = 0): N => colN({ w: 44, h: 44, r: 22, al: 'c', jc: 'c', bg: PP.topBtn, tap, label },

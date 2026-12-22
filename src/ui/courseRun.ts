@@ -17,7 +17,7 @@ import { loadMushaf, peekMushaf } from '../data/mushaf';
 import { DEFAULT_RECITER, everyayahUrl, reciterById } from '../data/reciters';
 import { currentTranslation, translationInfo } from '../data/translations';
 import { displayWords, parseSpans } from '../engine/words';
-import { uiRef, surahName } from '../i18n';
+import { t, uiRef, surahName } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
@@ -1134,15 +1134,18 @@ export class LessonRun {
     const metNow = [...new Set(this.p.cards.filter((x) => x.hook || x.use !== undefined || (x.k === 'read' && x.item >= 0)).map((x) => x.item))];
     for (const i of metNow) noteMet(c, unitId, i);
     if (this.p.quest && !questToday()) setQuest({ text: this.p.quest, c, u: unitId });
-    const stats: MomentStat[] = [{ text: `+${15 + (flawless ? 10 : 0)} ${ct('c.xp')}` }]; // the rest is on the Lesson complete screen
-    const xp = 15 + (flawless ? 10 : 0);
+    // a lesson started inside a boost hour (after Fajr or Maghrib, data/prayerClock.ts) counts double in full
+    const bo = await import('../data/prayerClock').then((m) => m.lessonBoost(this.started)).catch(() => null);
+    const xp = (15 + (flawless ? 10 : 0)) * (bo ? 2 : 1);
+    const boost = bo ? t('boost.tag', { prayer: t(bo.kind === 'fajr' ? 'pr.fajr' : 'pr.maghrib') }) : undefined;
+    const stats: MomentStat[] = [{ text: `+${xp} ${ct('c.xp')}` }]; // the rest is on the Lesson complete screen
     const rk = await import('../together/ranks').then((m) => ({ l: m.leagueAfter(xp), q: m.lessonQuestAfter() })).catch(() => ({ l: null, q: null }));
     const league = !rk.l ? undefined : rk.l.to < rk.l.from ? ct('c.leagueUp', { n: rk.l.to }) : rk.l.next && rk.l.next.n <= 60 ? ct('c.leagueNext', { n: rk.l.next.n, name: rk.l.next.name }) : undefined;
     // A perfect lesson's bonus (Duolingo's): +10 XP and Light of its own.
     const light = (step >= UNIT_ROUNDS ? 20 : 5) + (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT;
     // After the lesson (Marwan 13 Dec): its stats (with its Light) → the streak → today's goal bars → a goal chest this
     // lesson filled (or Later: it waits on Goals) → back to the path, where a path chest opens on return.
-    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, league, near: league ? rk.l?.near : undefined, wquest: rk.q ?? undefined, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked) });
+    await this.showEnd({ title: ct(step >= UNIT_ROUNDS ? 'c.unitDone' : 'c.done'), sub: unitTitle(u, units.indexOf(u)), xp, boost, acc, time: clock(ms), flawless, pass: true, bonus: (flawless ? PERFECT_LIGHT : 0) + this.hardRight * HARD_LIGHT, light, quest: questToday()?.text, league, near: league ? rk.l?.near : undefined, wquest: rk.q ?? undefined, review: this.reviewLines(), best: personalBest(c, ms, this.topCombo, this.asked) });
     // Skip ahead (Marwan 13 Dec): a lesson done with no mistake from its second round on skips its remaining rounds, so a
     // quick learner is never made to repeat what they already hold; the teaching round (with hints) is never enough alone.
     const skip = flawless && step < UNIT_ROUNDS && step % ROUNDS >= 1 && step % ROUNDS < ROUNDS - 1;
@@ -1284,7 +1287,7 @@ const SPEAK_OFF = 'courseNoSpeak';
 const speakOff = () => { try { return Number(localStorage.getItem(SPEAK_OFF) || 0) > Date.now(); } catch { return false; } };
 const levelName = (lv: number) => `${ct('c.level', { n: lv + 1 })} · ${ct((['c.lv1', 'c.lv2', 'c.lv3', 'c.lv4', 'c.lv5'] as CourseKey[])[lv] ?? 'c.lv5')}`;
 export interface GoalBar { id: string; label: string; from: number; done: number; target: number; moved: boolean; met: boolean; light: number }
-export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; /** the league rows around me after this lesson */ near?: { n: number; name: string; score: number; me: boolean }[]; wquest?: { done: number; target: number }; /** personal bests, only when true ("Your fastest lesson") */ best?: string[]; /** the lines missed in this lesson, to look at once more (≤ 2) */ review?: { s: string; play?: () => void }[] }
+export interface LessonEnd { /** today's goals after the lesson (page 2) and the chest of one it met */ goals?: GoalBar[]; chest?: GoalBar; /** the Light this lesson gave */ light?: number; title: string; sub: string; xp: number; /** the boost hour this lesson's XP was doubled in ("Maghrib boost") */ boost?: string; acc: number; time: string; flawless: boolean; pass: boolean; /** a perfect lesson's extra Light */ bonus?: number; legend?: boolean; /** today's "Try it today" */ quest?: string; /** where the XP leaves you in the league, and the week's lessons quest */ league?: string; /** the league rows around me after this lesson */ near?: { n: number; name: string; score: number; me: boolean }[]; wquest?: { done: number; target: number }; /** personal bests, only when true ("Your fastest lesson") */ best?: string[]; /** the lines missed in this lesson, to look at once more (≤ 2) */ review?: { s: string; play?: () => void }[] }
 export const stopLessonAudio = () => audioEl?.pause();
 
 export function unitTitle(u: Unit, k: number): string {

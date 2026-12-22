@@ -282,11 +282,14 @@ export function mount(root: HTMLElement): () => void {
     return row({ k: 'lgoal', gap: 12, al: 'c', p: [10, 12, 10, 12], r: tok('r-m', 'n') || 14, bg: can ? mix(GOLD, L.card, 0.12) : L.card, bd: [can ? 2 : 1, can ? GOLD : L.line],
       ...(can ? { tap: open, label: rt('rk.lg.open', { n: LEAGUE_GOAL.light }) } : {}) },
       colN({ w: 44, h: 44, al: 'c', jc: 'c', op: opened ? 0.55 : 1 }, img(chK, 44, 44)),
+      // the title has its own line and the button sits under the text, so "League goal" never breaks mid-word (QA run 359)
       colN({ grow: 1, gap: 5 },
-        row({ gap: 6, al: 'c' }, tx(rt('rk.lg.title'), 14, L.text, { wt: 900, grow: 1 }), tx(rt('rk.lg.of', { a: short(sum), b: short(target) }), 12, L.muted, { wt: 800 })),
-        row({ h: 8, r: 4, bg: L.dark ? '#26ffffff' : '#14000000', clip: true, al: 's' }, f > 0 ? colN({ h: 8, r: 4, bg: reached ? GREEN : GOLD, pw: Math.max(0.04, f) }) : null),
-        tx(line, 12, opened || reached ? (L.dark ? '#ff7ee2a8' : '#ff17834a') : L.muted, { wt: 600, ln: 2 })),
-      can ? chip(L, rt('rk.lg.open', { n: LEAGUE_GOAL.light }), open, true) : null);
+        tx(rt('rk.lg.title'), 14, L.text, { wt: 900 }),
+        row({ gap: 8, al: 'c' },
+          row({ grow: 1, h: 8, r: 4, bg: L.dark ? '#26ffffff' : '#14000000', clip: true, al: 's' }, f > 0 ? colN({ h: 8, r: 4, bg: reached ? GREEN : GOLD, pw: Math.max(0.04, f) }) : null),
+          tx(rt('rk.lg.of', { a: short(sum), b: short(target) }), 12, L.muted, { wt: 800 })),
+        tx(line, 12, opened || reached ? (L.dark ? '#ff7ee2a8' : '#ff17834a') : L.muted, { wt: 600, ln: 2 }),
+        can ? row({ p: [4, 0, 0, 0] }, chip(L, rt('rk.lg.open', { n: LEAGUE_GOAL.light }), open, true)) : null));
   }
 
   async function rowN(tp: Taps, L: Look, r: Row, i: number, xK: string, note = '', up = false, down = false, plain = false, o: { tier?: boolean; m?: Metric } = {}): Promise<N> {
