@@ -23,7 +23,7 @@ import { ct } from '../../i18n/course';
 import { dir, t } from '../../i18n';
 import '../../i18n/late'; // the English strings outside the first page
 import { CARET, NEXT, NEXT_RTL, TICK, hueOf, G, courseTip, downloadLevel, levelKept, tipNext, tipText, courseGroups, courseIcon, courseName, coursePractice, goLesson, openPathChest, placeAsk, levelAsk, pathModel, takeDueChests, type Act, type ChestStep, type Item, type PathModel, type Step } from '../../ui/courseModel';
-import { reviewWaiting } from '../../data/courseModel';
+import { reviewWaiting, softReview } from '../../data/courseModel';
 import { chest } from '../../ui/chest';
 import { lampInner } from './courseViews';
 import { dayRing } from './dayRing';
@@ -213,7 +213,7 @@ export function mount(root: HTMLElement): () => void {
       const head = n ? ct(n.act.t === 'go' ? 'c.startNext' : 'c.continue').toUpperCase() : '';
       dock = row({ p: [10, 16, 16, 16], gap: 10, al: 'c' },
         await dayRing(tp, L, () => scr.paint()),
-        n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); act(n.act); }), label: ct('c.continue') },
+        n ? row({ grow: 1, ...cB, op: undefined, minH: cZ.minH || 58, gap: cZ.gap || 12, al: 'c', tap: tp.on(() => { haptic(); if (pr && n.act.t === 'go' && softReview(c)) { ask = { title: ct('c.mreviewGo'), sub: ct('c.mreviewSoft'), go: { t: 'go', u: pr.u, n: 'review' }, label: ct('c.mreviewGo'), alt: { label: ct('c.mreviewOn'), go: n.act } }; scr.paint(); return; } act(n.act); }), label: ct('c.continue') },
           colN({ grow: 1 }, tx(head, fitZ(head, bT.z!, bT.wt ?? 900, innerWidth - 176 - (pr ? 70 : 0), bT.ls ?? 0), WHITE, { wt: bT.wt, ls: bT.ls, ln: 1 }), tx(n.what, sT.z!, alpha(WHITE, 0.92), { wt: sT.wt, ln: 1 })),
           img(await svgArt('star-w', STAR, 26, 26, WHITE), 26)) : colN({ grow: 1 }),
         pr ? colN({ w: 60, h: 60, r: 18, jc: 'c', al: 'c', gap: 1, bg: '#ffff9f1c', edge: [5, '#ffcc7a0a'], tap: tp.on(() => {
@@ -673,8 +673,9 @@ function trailN(from: Step, s: Step, lead: boolean): N[] {
  *  Legendary, and a soft "practice" mark while items of it are due back (fading). */
 async function unitMarks(it: Extract<Item, { k: 'unit' }>, tp: Taps, L: Look, act: (a: Act) => void, z: number): Promise<N> {
   const crownK = it.mastered ? await svgArt('cpcrown', G.crown, 18, 18, '#ffffc800') : '';
+  const leafK = it.lived ? await svgArt('cplived', G.leaf, 18, 18, '#ff58cc02') : '';
   const name = row({ gap: 6, al: 'c', fit: true, ...(it.legend ? { p: [4, 10, 4, 10], r: 12, bd: [2, GOLD_HI] as [number, string], bg: alpha(GOLD_HI, 0.12) } : {}) },
-    crownK ? img(crownK, 18) : null,
+    crownK ? img(crownK, 18) : null, leafK ? row({ fit: true, label: ct('c.mlived') }, img(leafK, 18)) : null,
     tx(it.title, z, it.legend ? (L.dark ? GOLD_HI : '#ffb07800') : alpha(L.text, 0.55), { wt: 800, ta: 'c', ln: 1 }));
   if (!it.due) return name;
   const bolt = await svgArt(`cpdue:${hueC(it.hue, L)}`, G.bolt, 14, 14, hueC(it.hue, L));

@@ -300,7 +300,11 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     if (card0.hard) head.push(row({ fit: true, self: 's', r: 99, bg: '#ffce82ff', p: [4, 10, 4, 10], k: 'hard' }, tx(`${ct('c.hard')} · +${HARD_LIGHT} ✦`, 13, '#ffffffff', { wt: 900 })));
     head.push(colN({ p: [2, 0, 0, 0] }, coachN(card0.prompt, coach, th, 19)));
   }
-  const top = colN({ bg: th.bg }, bar, head.length ? colN({ p: [0, 16, 8, 16], gap: 10 }, ...head) : null);
+  // three small dots per key line (hear, build, recall: the Prophet's ﷺ three times); a line just kept pulses gold
+  const dots = r.dots.length ? row({ id: 'ldots', p: [0, 64, 6, 64], gap: 14, jc: 'c', label: ct('c.mlineKept') },
+    ...r.dots.map((d) => row({ gap: 4, fit: true, k: d.ln === r.keptLn ? `dk${r.kept}` : `d${d.ln}`, anim: d.ln === r.keptLn && d.n >= 3 ? 'pulse' : undefined },
+      ...[0, 1, 2].map((j) => row({ w: 8, h: 8, r: 4, bg: j < d.n ? GOLD_E : alpha(th.text, 0.16) }))))) : null;
+  const top = colN({ bg: th.bg }, bar, dots, head.length ? colN({ p: [0, 16, 8, 16], gap: 10 }, ...head) : null);
   // every lantern out: the screen dims a little until one is lit again (as the web's .lamp-out)
   if (r.out) { const dim = n > 0 ? th.bg : mix('#ff0c1018', th.bg, 0.16); return { top: { ...top, bg: dim }, body: lampsOutNode(r, taps, th, n > 0 ? bigOn : bigOff, meta, await devotedArt()), bg: dim }; }
   const card = r.card!;

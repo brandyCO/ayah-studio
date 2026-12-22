@@ -60,6 +60,7 @@ export type Card = CardBase & { hook?: boolean; /** asked right after its teachi
   /** lesson sheets (Understand the Quran, Marwan 14 Dec): the why shown after a right answer too; no lamp lost on a miss;
    *  a miss on the Quran's own words shown calmly ("Here's how it goes", never red); other picks that are also right
    *  (a scenario's good answer); Try it today's line (asked about the next day); the next-day "Did you try it?" */
+  /** "Did you do it?" about the plan made for this hadith (its number) */ lived?: number;
   whyAll?: boolean; noLamp?: boolean; calm?: boolean; alsoOk?: number[]; tryLine?: { en: string; ar: string }; tried?: boolean;
   /** a scenario (spec 11): the cast friend who asked, and their reaction to a right / a wrong pick */ scene?: { id: string; who: string; re: [string, string] };
   /** the hadith method: "Already know it by heart?" (its quick recall, played on yes); a card of that recall; a "when…

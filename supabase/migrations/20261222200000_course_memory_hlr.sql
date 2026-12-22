@@ -13,6 +13,8 @@ create table if not exists public.course_memory_rows (
   id bigint generated always as identity primary key,
   day date not null default current_date,
   course text not null check (course ~ '^[a-z0-9-]{1,24}$'),
+  -- the unit (hadith), for the learning dashboard's recall per hadith
+  u text not null default '' check (u ~ '^[a-z0-9-]{0,24}$'),
   fmt text not null check (fmt ~ '^[a-z]{1,12}$'),
   ln smallint not null check (ln between 0 and 99),
   r smallint not null check (r in (0, 1)),
@@ -25,7 +27,7 @@ create index if not exists course_memory_rows_day on public.course_memory_rows (
 alter table public.course_memory_rows enable row level security;
 revoke all on public.course_memory_rows from anon, authenticated;
 
--- rows: [{"c": "arbain", "f": "fade", "ln": 2, "r": 1, "dt": 3.2, "n": 4, "nr": 3, "lg": "en"}, …] (≤ 40 a call)
+-- rows: [{"c": "arbain", "u": "h1", "f": "fade", "ln": 2, "r": 1, "dt": 3.2, "n": 4, "nr": 3, "lg": "en"}, …] (≤ 40 a call)
 create or replace function public.course_memory_add(rows jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -42,8 +44,8 @@ begin
        or coalesce(x->>'lg', '') !~ '^[a-z]{2,3}$' or coalesce(x->>'ln', '') !~ '^[0-9]{1,2}$'
        or coalesce(x->>'n', '') !~ '^[0-9]{1,3}$' or coalesce(x->>'nr', '') !~ '^[0-9]{1,3}$'
        or coalesce(x->>'dt', '') !~ '^[0-9]{1,4}(\.[0-9]{1,3})?$' then continue; end if;
-    insert into public.course_memory_rows (course, fmt, ln, r, dt, n, nr, lg)
-      values (x->>'c', x->>'f', (x->>'ln')::smallint, case when (x->>'r') = '1' then 1 else 0 end,
+    insert into public.course_memory_rows (course, u, fmt, ln, r, dt, n, nr, lg)
+      values (x->>'c', case when coalesce(x->>'u', '') ~ '^[a-z0-9-]{1,24}$' then x->>'u' else '' end, x->>'f', (x->>'ln')::smallint, case when (x->>'r') = '1' then 1 else 0 end,
               least((x->>'dt')::real, 3650), (x->>'n')::smallint, least((x->>'nr')::smallint, (x->>'n')::smallint), x->>'lg');
   end loop;
 end $$;
@@ -190,6 +192,31 @@ create or replace view public.course_card_report with (security_invoker = true) 
     from public.course_card_flags where week = (select max(week) from public.course_card_flags)
     order by course, unit, item;
 revoke all on public.course_card_report from anon, authenticated;
+
+-- The weekly learning dashboard (owner, SQL editor; every model change is judged on these through abOn A/B tests):
+-- recall per hadith at ~7 and ~30 days (memory rows answered 5–10 and 25–40 days after the line was last seen), and from
+-- the anonymous usage counts (phones a day): lesson 1 started / finished, back the next day, "Did you do it?" answers.
+create or replace view public.course_learning_dashboard with (security_invoker = true) as
+  with mem as (
+    select date_trunc('week', day)::date as week, course, u,
+           round(100.0 * avg(r) filter (where dt between 5 and 10), 1) as recall_7d_pct,
+           count(*) filter (where dt between 5 and 10) as n_7d,
+           round(100.0 * avg(r) filter (where dt between 25 and 40), 1) as recall_30d_pct,
+           count(*) filter (where dt between 25 and 40) as n_30d
+      from public.course_memory_rows group by 1, 2, 3),
+  use as (
+    select date_trunc('week', day)::date as week,
+           sum(n) filter (where key = 'ev:hm-l1-s') as l1_started, sum(n) filter (where key = 'ev:hm-l1-d') as l1_done,
+           sum(n) filter (where key = 'ev:hm-back') as back_next_day,
+           sum(n) filter (where key = 'ev:hm-did-y') as did_yes, sum(n) filter (where key in ('ev:hm-did-y', 'ev:hm-did-s', 'ev:hm-did-n')) as did_asked
+      from public.usage_daily where key like 'ev:hm-%' group by 1)
+  select m.week, m.course, m.u as hadith, m.recall_7d_pct, m.n_7d, m.recall_30d_pct, m.n_30d,
+         round(100.0 * s.l1_done / nullif(s.l1_started, 0), 1) as lesson1_done_pct,
+         round(100.0 * s.back_next_day / nullif(s.l1_done, 0), 1) as next_day_return_pct,
+         round(100.0 * s.did_yes / nullif(s.did_asked, 0), 1) as did_it_yes_pct
+    from mem m left join use s using (week)
+   order by m.week desc, m.course, m.u;
+revoke all on public.course_learning_dashboard from anon, authenticated;
 
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then

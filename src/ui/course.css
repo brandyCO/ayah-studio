@@ -89,6 +89,14 @@
   background: var(--bg); color: var(--text); font-family: var(--ui-round); }
 .cl-top { display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 0 8px; }
 .cl-x { border: 0; background: none; color: var(--muted); font-size: 22px; padding: 4px; }
+.cl-dots { display: flex; justify-content: center; gap: 14px; padding: 0 0 6px; }
+.cl-dots[hidden] { display: none; }
+.cl-dot3 { display: inline-flex; gap: 4px; }
+.cl-dot3 i { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--text) 16%, transparent); }
+.cl-dot3 i.on { background: #e5a100; }
+.cl-dot3.kept { animation: cl-kept .6s var(--ease-spring, ease-out); }
+@keyframes cl-kept { 40% { scale: 1.35; } }
+@media (prefers-reduced-motion: reduce) { .cl-dot3.kept { animation: none; } }
 .cl-bar { flex: 1; height: 16px; border-radius: 8px; background: color-mix(in srgb, var(--text) 12%, transparent); overflow: hidden; }
 .cl-fill { display: block; height: 100%; border-radius: 8px; background: linear-gradient(#7bdc5f, #58cc02); box-shadow: inset 0 4px 0 #ffffff55;
   transform: scaleX(0); transform-origin: left; transition: transform .35s cubic-bezier(.2,.8,.2,1); }

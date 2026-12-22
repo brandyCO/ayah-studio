@@ -196,7 +196,7 @@ export function answered(c: string, id: string | null, memKey: string | null, ok
     const fmt = id ? fmtOf(id) : 'read', p = memKey.split(':');
     // one anonymous row per answer on a hadith line, for the weekly half-life regression
     if (prev && p.length === 4 && /^\d{1,2}$/.test(p[3]) && fmt !== 'read')
-      queueMem({ c: p[0], f: fmt, ln: Number(p[3]), r: ok ? 1 : 0, dt: Math.round(((Date.now() - prev[1]) / 864e5) * 1000) / 1000, n: cnt[0], nr: cnt[1], lg: lang() });
+      queueMem({ c: p[0], u: p[1].toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24), f: fmt, ln: Number(p[3]), r: ok ? 1 : 0, dt: Math.round(((Date.now() - prev[1]) / 864e5) * 1000) / 1000, n: cnt[0], nr: cnt[1], lg: lang() });
     const next: [number, number] = [cnt[0] + 1, cnt[1] + (ok ? 1 : 0)];
     delete s.c[memKey]; s.c[memKey] = next;
     const hl = hlrHalfLife(fmt, next) ?? (ok ? old * 2 : old / 2);
@@ -215,7 +215,7 @@ function queue(r: Row) {
   try { localStorage.setItem(Q, JSON.stringify(q.slice(-400))); } catch { /* ignore */ }
   if (q.length >= 20) void flushAnswers();
 }
-type MemRow = { c: string; f: string; ln: number; r: number; dt: number; n: number; nr: number; lg: string };
+type MemRow = { c: string; u: string; f: string; ln: number; r: number; dt: number; n: number; nr: number; lg: string };
 function queueMem(r: MemRow) {
   let q: MemRow[] = [];
   try { q = JSON.parse(localStorage.getItem(MQ) || '[]') as MemRow[]; } catch { q = []; }
@@ -373,4 +373,18 @@ export function memoryCheckDone(c: string, u: string, at: 7 | 30) {
   const s = load(); s.mc ??= {}; s.mc[`${c}:${u}:${at}`] = Date.now();
   if (at === 30) s.mc[`${c}:${u}:7`] ??= Date.now();
   save();
+}
+
+// ---------- never overloading (Bukhari 68): after ~3 new-content lessons in a day, a soft "review instead" ----------
+const NEWD = 'courseNewDay';
+type NewDay = { d: string; n: Record<string, number>; asked?: Record<string, 1> };
+const newDay = (): NewDay => { try { const x = JSON.parse(localStorage.getItem(NEWD) || 'null') as NewDay | null; if (x && x.d === day()) return x; } catch { /* ignore */ } return { d: day(), n: {} }; };
+/** A lesson that brought new content (not a review, practice or test) finished. */
+export function noteNewLesson(c: string) { const x = newDay(); x.n[c] = (x.n[c] ?? 0) + 1; try { localStorage.setItem(NEWD, JSON.stringify(x)); } catch { /* ignore */ } }
+/** Offer the soft review card now: 3+ new lessons today, lines waiting, not offered yet today. Offering it marks it. */
+export function softReview(c: string): boolean {
+  const x = newDay();
+  if ((x.n[c] ?? 0) < 3 || x.asked?.[c] || !reviewWaiting(c)) return false;
+  (x.asked ??= {})[c] = 1; try { localStorage.setItem(NEWD, JSON.stringify(x)); } catch { /* ignore */ }
+  return true;
 }

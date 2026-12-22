@@ -44,7 +44,15 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
   const stage = h('main', { class: 'cl-stage' });
   const foot = h('footer', { class: 'cl-foot' });
   const comboEl = h('div', { class: 'cl-combo', 'aria-live': 'polite' });
-  root.append(top, stage, comboEl, foot);
+  // three small dots per key line (the Prophet's ﷺ three times): filled as each meeting is done; a kept line pulses
+  const dotsEl = h('div', { class: 'cl-dots', 'aria-label': ct('c.mlineKept') });
+  let keptSeen = 0;
+  const drawDots = () => {
+    dotsEl.hidden = !run.dots.length;
+    dotsEl.replaceChildren(...run.dots.map((d) => h('span', { class: `cl-dot3${d.ln === run.keptLn && run.kept !== keptSeen ? ' kept' : ''}` }, ...[0, 1, 2].map((j) => h('i', { class: j < d.n ? 'on' : '' })))));
+    keptSeen = run.kept;
+  };
+  root.append(top, dotsEl, stage, comboEl, foot);
   let cheersSeen = 0, cardEl: HTMLElement | null = null, sheetShown = false, outShown = false, endShown = false;
   // "Wait, don't go!" (Duolingo's quit sheet): the character asks to stay; Keep learning / End lesson.
   let waitEl: HTMLElement | null = null;
@@ -156,6 +164,7 @@ export async function showCourseLesson(root: HTMLElement, c: Kind, unitId: strin
 
   function draw() {
     bar.style.transform = `scaleX(${run.progress})`;
+    drawDots();
     if (run.timed) { clockEl.textContent = `⏱ 0:${String(run.secs).padStart(2, '0')}`; clockEl.classList.toggle('low', run.secs <= 10); }
     barEl.classList.toggle('hot', run.hot);
     barEl.classList.toggle('blaze', run.blaze);
