@@ -36,6 +36,8 @@ export const CHECKS: Record<string, Run> = {
   'moment:unlock-room': () => import('./ui/unlock').then((m) => m.playUnlock('room' as any, () => {}, () => {})),
   'moment:row5': () => import('./native/moments/rowScene').then((m) => m.playInARow(5)),
   'moment:row10': () => import('./native/moments/rowScene').then((m) => m.playInARow(10)),
+  'moment:row-warm5': () => import('./native/moments/rowScene').then((m) => m.warmInARow(5)),
+  'moment:row-warm10': () => import('./native/moments/rowScene').then((m) => m.warmInARow(10)),
   'sheet:week-gifts': () => import('./ui/weekGifts').then((m) => m.openWeekGifts()),
   'sheet:shop': () => import('./ui/shop').then((m) => m.openShop()),
   'sheet:tasbih': () => import('./ui/tasbih').then((m) => m.openTasbih()),
