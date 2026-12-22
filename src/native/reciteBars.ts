@@ -30,6 +30,8 @@ export interface ReciteCardModel {
   note?: string;
   more: string[]; showMore: boolean; moreAct?: Act;
   hear: Act; second?: Act; good?: Act; not?: Act; verdict?: 'good' | 'not';
+  /** "Hear myself": the reciter's own recording of the word, when the phone still holds it */
+  me?: Act;
   /** after "Not a mistake": an optional reason, one tap (`picked`: its index, -1 none) */
   why?: { title: string; acts: Act[]; picked: number };
   /** once: "keep a recording of this ayah to help Monaya listen better?" */
@@ -88,6 +90,7 @@ async function cardTree(m: ReciteCardModel, tap: Tap): Promise<N> {
   if (m.sub) kids.push(txt(m.sub, { z: 14, wt: 700, c: muted, ta: 'c' }));
   kids.push(gap(4), row({ tap: tap(m.hear.on), label: m.hear.label, bg: VIOLET, bd: [1.5, VIOLET_EDGE], edge: [4, VIOLET_EDGE], r: 16, p: [13, 14, 13, 14], jc: 'c', gap: 8 },
     playK, txt(m.hear.text ?? m.hear.label, { z: 17, wt: 900, c: W, ln: 1 })));
+  if (m.me) kids.push(row({ gap: 10 }, btn(m.me, tap, bg, line, text, 15)));
   if (m.second) kids.push(row({ gap: 10 }, btn(m.second, tap, bg, line, text, 15)));
   if (m.good && m.not) {
     const pick = (a: Act, on: boolean) => row({ tap: tap(a.on), label: a.label, r: 14, p: [9, 10, 9, 10], jc: 'c', grow: 1, bg: on ? '#3358cc02' : '#14ffffff', bd: [1.5, on ? GREEN : line] },

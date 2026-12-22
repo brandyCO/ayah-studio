@@ -79,6 +79,8 @@ const en = {
   'rc.checkLimit': "Today's mistake checking is used up",
   'rc.checkDown': 'Mistake checking is unavailable right now',
   'rc.connecting': 'Connecting to the checker…',
+  'rc.hearMe': 'Hear myself',
+  'rc.meGone': 'Your recording of this word is no longer on the phone',
   'rc.checking': 'Checking your recitation…',
 };
 export type ReciteKey = keyof typeof en;
@@ -159,6 +161,8 @@ const ar: Partial<Record<ReciteKey, string>> = {
   'rc.checkLimit': 'انتهى وقت مراجعة الأخطاء لهذا اليوم',
   'rc.checkDown': 'مراجعة الأخطاء غير متاحة الآن',
   'rc.connecting': 'جارٍ الاتصال بالمصحِّح…',
+  'rc.hearMe': 'اسمع تلاوتي',
+  'rc.meGone': 'لم يعد تسجيلك لهذه الكلمة على الهاتف',
   'rc.checking': 'جارٍ مراجعة تلاوتك…',
 };
 

@@ -224,6 +224,22 @@ function ringSlice(fromPerf: number, toPerf: number): Int16Array | null {
   for (let i = i0; i < i1; i++) out[i - i0] = g.pcm[i % size];
   return out;
 }
+/** The reciter's own voice between two performance.now() times (the phone's recording or the page's), brought to a
+ *  steady level, for "Hear myself" on a mistake card; null when it is no longer held. */
+export async function myVoice(fromPerf: number, toPerf: number): Promise<Int16Array | null> {
+  if (toPerf - fromPerf < 200) return null;
+  try {
+    if (recBase !== null && native()) {
+      const from = Math.max(0, Math.round(fromPerf + recBase)), to = Math.min(Math.round(toPerf + recBase), from + 8000);
+      const { audio } = await Speech.clip({ from, to, pcm: true });
+      const bin = atob(audio), b = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+      return b.length >= 2 ? louder(new Int16Array(b.buffer, 0, b.length >> 1)) : null;
+    }
+    const pcm = ringSlice(fromPerf, Math.min(toPerf, fromPerf + 8000));
+    return pcm && pcm.length > RATE / 10 ? louder(pcm) : null;
+  } catch { return null; }
+}
 /** A soft voice brought up to a steady level (≈ −20 dBFS speech, ≤ 8×, peaks under −1 dBFS), as the model hears best. */
 function louder(pcm: Int16Array): Int16Array {
   let peak = 1, e = 0, m = 0;

@@ -678,6 +678,7 @@ export async function startRecite(host: ReciteHost): Promise<void> {
         hear: { label: rct('rc.hearRight'), text: rct('rc.hearRight'), on: () => void (m.span
           ? hearRight(m.s, m.a, m.span[0] - 1, m.span[m.span.length - 1] - 1)
           : hearRight(m.s, m.a, Math.max(0, i - 2), i + 2)) },
+        me: myWindow(m) ? { label: rct('rc.hearMe'), text: rct('rc.hearMe'), on: () => void hearMe(m) } : undefined,
         good: { label: rct('rc.good'), on: verdict('good') }, not: { label: rct('rc.not'), on: verdict('not') }, verdict: c.verdict, why: whyRow, ask: askRow,
         close, next: nextA, step: cards.length || shownStep > 1 ? `${shownStep}/${shownStep + cards.length}` : undefined,
       };
@@ -704,6 +705,38 @@ export async function startRecite(host: ReciteHost): Promise<void> {
   const audio = new Audio();
   audio.preload = 'auto';
   let playRun = 0;
+  /** Where the reciter said a mistaken word (perf ms, a little round it), when it was said at all and is still held. */
+  function myWindow(m: Mistake): [number, number] | null {
+    if (m.type === 'skip' || m.span) return null;
+    // wordAt holds a word's end + LAG (where the server heard it, or when the phone reported it): the word runs from the
+    // previous word's end to its own
+    const k = idxOf(m), t = k >= 0 ? wordAt.get(k) : undefined;
+    if (t === undefined || performance.now() - t > 100_000) return null;
+    const end = t - LAG, prev = k > 0 ? wordAt.get(k - 1) : undefined;
+    const start = prev !== undefined && prev < t && t - prev < 3000 ? prev - LAG : end - 1200;
+    return [start - 150, end + 250];
+  }
+  let voiceCtx: AudioContext | null = null;
+  /** "Hear myself": the word as the reciter said it (the reel's own-voice playback); the mic's echo of it is ignored. */
+  async function hearMe(m: Mistake) {
+    const win = myWindow(m), my = ++playRun;
+    const pcm = win ? await fl.myVoice(win[0], win[1]) : null;
+    if (my !== playRun) return;
+    if (!pcm) { toast(rct('rc.meGone'), { brief: true }); return; }
+    try {
+      audio.pause();
+      voiceCtx ??= new AudioContext();
+      if (voiceCtx.state === 'suspended') await voiceCtx.resume();
+      const buf = voiceCtx.createBuffer(1, pcm.length, 16000), ch = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+      const src = voiceCtx.createBufferSource();
+      src.buffer = buf; src.connect(voiceCtx.destination);
+      ownOn = true;
+      await new Promise<void>((ok) => { src.onended = () => ok(); src.start(); });
+    } catch { /* nothing to play */ } finally {
+      if (my === playRun) { ownOn = false; ownUntil = performance.now() + 500; }
+    }
+  }
   async function hearRight(s: number, a: number, w0: number | null, w1: number | null) {
     const my = ++playRun;
     try {
