@@ -14,10 +14,11 @@ import type { PartResult } from './harakatClips';
 
 interface SpeechNative {
   available(): Promise<{ available: boolean; onDevice: boolean; arabic?: 'yes' | 'no' | 'unknown' }>;
-  start(o: { lang: string; hints?: string[] }): Promise<{ onDevice: boolean; way?: string }>;
+  start(o: { lang: string; hints?: string[]; record?: boolean }): Promise<{ onDevice: boolean; way?: string; recording?: boolean; ms?: number }>;
   mic(): Promise<{ granted: boolean }>;
   stop(): Promise<void>;
-  addListener(e: 'partial' | 'result', f: (d: { text: string }) => void): Promise<PluginListenerHandle>;
+  clip(o: { from: number; to: number; pcm?: boolean }): Promise<{ audio: string; ms: number }>;
+  addListener(e: 'partial' | 'result', f: (d: { text: string; ms?: number }) => void): Promise<PluginListenerHandle>;
   addListener(e: 'end', f: () => void): Promise<PluginListenerHandle>;
   addListener(e: 'error', f: (d: { code: number }) => void): Promise<PluginListenerHandle>;
 }
@@ -36,7 +37,8 @@ const WebCtor = (): (new () => WebRec) | null => {
 };
 const native = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Speech');
 
-const HARAKAT = ((import.meta.env.VITE_HARAKAT_URL as string | undefined) ?? '').replace(/\/+$/, '');
+// our Cloud Run server (16 Dec 2026); the repo variable HARAKAT_URL overrides it
+const HARAKAT = ((import.meta.env.VITE_HARAKAT_URL as string | undefined) || 'https://harakat-674921848576.europe-west1.run.app').replace(/\/+$/, '');
 const canRecord = () => !!navigator.mediaDevices?.getUserMedia && typeof AudioContext !== 'undefined';
 /** The signed-in learner's token when the harakat server can be used, else null. */
 async function serverToken(): Promise<string | null> {
@@ -47,8 +49,11 @@ async function serverToken(): Promise<string | null> {
     return data.session?.access_token ?? null;
   } catch { return null; }
 }
+/** Lessons' Follow my voice through the server instead of the phone's recogniser: off for now (owner 16 Dec: the glow
+ *  stays on the phone; Recite asks the server per ayah, see cloudCheck). localStorage followServer = 1 turns it on. */
+const serverFollow = () => { try { return localStorage.getItem('followServer') === '1'; } catch { return false; } };
 /** Whether the harakat are checked too (server set up and signed in). */
-export async function followChecksHarakat(): Promise<boolean> { return !!(await serverToken()); }
+export async function followChecksHarakat(): Promise<boolean> { return serverFollow() && !!(await serverToken()); }
 
 /** The last error the phone's recogniser gave before listening stopped ('failed'), for the message. */
 let lastCode = 0;
@@ -72,7 +77,7 @@ let avail: Promise<boolean> | null = null;
 /** Whether this device can follow a recitation (in the app: only when its recogniser knows Arabic or might). */
 export function followSupported(): Promise<boolean> {
   avail ??= native() ? Speech.available().then((r) => r.available && r.arabic !== 'no' && !broken()).catch(() => false) : Promise.resolve(!!WebCtor() && !broken());
-  return avail.then(async (ok) => ok || !!(await serverToken()));
+  return avail.then(async (ok) => ok || (serverFollow() && !!(await serverToken())));
 }
 
 export interface FollowHandlers {
@@ -96,6 +101,67 @@ export interface FollowUse { engine: string; way: string; ms: number; parts: num
 let use: FollowUse | null = null;
 export const followUse = (): FollowUse | null => use;
 export function resetFollowUse() { use = null; }
+// Android 13+: the app keeps its own microphone on and pipes it to the recogniser (SpeechPlugin / ClipRecorder), so
+// the mic never goes off and on at a pause and Recite can keep whole-ayah clips. The recorder's clock (ms) arrives
+// with each event; `recBase` turns performance.now() into it.
+let recBase: number | null = null;
+const clock = (ms: number | undefined) => { if (typeof ms === 'number' && ms >= 0) recBase = ms - performance.now(); };
+/** True while the phone records the recitation itself (clips can be cut). */
+export const recording = () => recBase !== null;
+/** A clip between two performance.now() times (≤ 20 s), as base64 Ogg Opus; null when it cannot. */
+export async function takeClip(fromPerf: number, toPerf: number): Promise<{ audio: string; ms: number } | null> {
+  if (recBase === null || !native()) return null;
+  const from = Math.max(0, Math.round(fromPerf + recBase)), to = Math.round(toPerf + recBase);
+  if (to - from < 300) return null;
+  try { return await Speech.clip({ from, to: Math.min(to, from + 20_000) }); } catch { return null; }
+}
+
+// —— Recite mode's cloud check (phase 2): the phone's recogniser keeps the glow; at each ayah's end the ayah's own
+// recording (the app's microphone, ClipRecorder) goes to our harakat server, which checks every said word against its
+// written form and each one-mark change (server/harakat/kinds.py). Signed in only; nothing is kept on the server.
+export interface CloudKind { type: string; heard: string | null; margin: number; conf: number }
+/** One mistake the cloud decided (both models joined on the server): `i` into the words sent. */
+export interface CloudMistake { i: number; type: string; letter?: number; rule?: string; conf?: number; heard?: string; expect?: string; exp?: number; got?: number }
+export interface CloudResult {
+  said: number[]; skipped: number[]; kinds: Record<string, CloudKind>; at: Record<string, [number, number]>; ms: number; seconds: number;
+  /** with `of` sent: the mistakes and the words this part judged (their older marks are replaced) */
+  mistakes?: CloudMistake[]; checked?: number[];
+}
+/** Where the words sent sit in their ayah: `from` its first word's index, `of` the ayah's word count; `cut`: the audio may
+ *  start mid-word (the first word is not judged); `final`: the reciter has left the ayah (its last word is judged). */
+export interface CloudPart { s: number; a: number; from: number; of: number; cut: boolean; final: boolean }
+let warmAt = 0;
+/** Whether Recite can ask the cloud (server set, signed in, the phone records itself). */
+export async function cloudReady(): Promise<boolean> { return !!HARAKAT && native() && !!(await serverToken()); }
+/** Wakes the server (Cloud Run scales to zero) when Recite opens, so the first ayah's check does not wait for it. */
+export function warmCloud() {
+  if (!HARAKAT || Date.now() - warmAt < 60_000) return;
+  warmAt = Date.now();
+  void fetch(`${HARAKAT}/health`, { cache: 'no-store' }).catch(() => {});
+}
+/** The recitation between two performance.now() times (≤ 30 s), checked against `words` (as written, from the first
+ *  word said in that time). Null when it cannot be asked (offline, signed out, limit, too short). */
+export async function cloudCheck(fromPerf: number, toPerf: number, words: string[], level: string, part?: CloudPart): Promise<CloudResult | null> {
+  if (!HARAKAT || recBase === null || !native()) return null;
+  const from = Math.max(0, Math.round(fromPerf + recBase)), to = Math.min(Math.round(toPerf + recBase), from + 30_000);
+  if (to - from < 600) return null;
+  const token = await serverToken();
+  if (!token) return null;
+  try {
+    const { audio } = await Speech.clip({ from, to, pcm: true });
+    warmAt = Date.now();
+    const res = await fetch(`${HARAKAT}/check`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ audio, words: words.slice(0, 120), level, ...part }),
+      signal: AbortSignal.timeout?.(40_000), // a cold start is ~8 s; past this the ayah just goes unchecked
+    });
+    if (!res.ok) return null;
+    const r = await res.json() as Partial<CloudResult>;
+    return { said: r.said ?? [], skipped: r.skipped ?? [], kinds: r.kinds ?? {}, at: r.at ?? {}, ms: r.ms ?? 0, seconds: r.seconds ?? 0, mistakes: r.mistakes, checked: r.checked };
+  } catch { return null; }
+}
+
 /** Nothing heard for this long: the microphone stops by itself. */
 const QUIET_MS = 20_000;
 
@@ -119,7 +185,7 @@ export async function startFollow(on: FollowHandlers): Promise<Follower | null> 
   const quiet = window.setInterval(() => { if (Date.now() - lastHeard > QUIET_MS) finish('quiet'); }, 2000);
   let heardAny = false;
   const got = (text: string, final: boolean) => { if (final && text.trim()) u.parts++; if (text.trim()) { lastHeard = Date.now(); if (!heardAny) { heardAny = true; markBroken(false); } } on.heard(text, final); };
-  token = on.ahead ? await serverToken() : null;
+  token = on.ahead && serverFollow() ? await serverToken() : null;
   if (token) {
     u.engine = 'server';
     const r = await recordParts(token, on, got, finish, () => alive);
@@ -132,13 +198,14 @@ export async function startFollow(on: FollowHandlers): Promise<Follower | null> 
     const again = async () => {
       if (!alive) return;
       try {
-        const r = await Speech.start({ lang: 'ar-SA', hints: on.hints?.() ?? [] });
+        const r = await Speech.start({ lang: 'ar-SA', hints: on.hints?.() ?? [], record: true });
+        if (r.recording) clock(r.ms); else recBase = null;
         u.engine = `${Capacitor.getPlatform()}${r.onDevice ? '-device' : ''}`; u.way = String(r.way ?? '').slice(0, 80);
       }
       catch (e) { lastCode = lastCode || -1; finish(String((e as { code?: string })?.code ?? e).includes('denied') ? 'denied' : 'failed'); }
     };
-    subs.push(await Speech.addListener('partial', (d) => { if (alive && d.text) { fails = 0; got(d.text, false); } }));
-    subs.push(await Speech.addListener('result', (d) => { if (alive) { if (d.text) fails = 0; got(d.text ?? '', true); } }));
+    subs.push(await Speech.addListener('partial', (d) => { clock(d.ms); if (alive && d.text) { fails = 0; got(d.text, false); } }));
+    subs.push(await Speech.addListener('result', (d) => { clock(d.ms); if (alive) { if (d.text) fails = 0; got(d.text ?? '', true); } }));
     // 7 no match, 6 silence: just listen again; 8 busy: again a little later; 9 no permission; others a few
     // times, then give up (the plugin has already tried every recogniser on the phone for 12/13)
     let wait = 60;
@@ -149,7 +216,7 @@ export async function startFollow(on: FollowHandlers): Promise<Follower | null> 
       else if (d.code !== 6 && d.code !== 7 && ++fails > 4) { lastCode = d.code; finish('failed'); }
     }));
     subs.push(await Speech.addListener('end', () => { if (alive) window.setTimeout(() => void again(), wait); }));
-    stopNow = () => { void Speech.stop(); subs.forEach((x) => void x.remove()); };
+    stopNow = () => { recBase = null; void Speech.stop(); subs.forEach((x) => void x.remove()); };
     await again();
     return { stop: () => finish('stopped') };
   }

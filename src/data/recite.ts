@@ -13,7 +13,7 @@ export interface RWord { s: number; a: number; i: number; ps: number[]; page: nu
 /** One int per glyph word, as the phone keys its words (surah, ayah, word position). */
 export const wkey = (s: number, a: number, p: number) => s * 1_000_000 + a * 1000 + p;
 
-export type MistakeType = 'skip' | 'wrong' | 'extra' | 'unclear' | 'haraka' | 'madd' | 'madd+' | 'shadda' | 'shadda+' | 'again';
+export type MistakeType = 'skip' | 'wrong' | 'extra' | 'unclear' | 'haraka' | 'madd' | 'madd+' | 'shadda' | 'shadda+' | 'letter' | 'tajweed' | 'again';
 export interface Mistake {
   s: number; a: number; w: number; type: MistakeType; expect: string; heard: string | null; conf: number; src: 'phone' | 'cloud';
   /** [startMs, endMs] in the session's own recording, when it keeps one */
@@ -22,9 +22,11 @@ export interface Mistake {
   mix?: string;
   /** a soft 'again' (not sure enough to show red): what it would have been */
   was?: MistakeType;
+  /** the cloud: which letter of the word (0-based, letters only), and the tajweed rule broken */
+  letter?: number; rule?: string; long?: boolean;
 }
 /** Types shown as mistakes ('unclear' and the cloud's 'again' never are). */
-export const SHOWN: ReadonlySet<MistakeType> = new Set<MistakeType>(['skip', 'wrong', 'extra', 'haraka', 'madd', 'madd+', 'shadda', 'shadda+']);
+export const SHOWN: ReadonlySet<MistakeType> = new Set<MistakeType>(['skip', 'wrong', 'extra', 'haraka', 'madd', 'madd+', 'shadda', 'shadda+', 'letter', 'tajweed']);
 
 /** What a press on "Was this right?" says about one mistake (handed to the harakat thread's feedback path). */
 export type Verdict = 'good' | 'not';
@@ -40,7 +42,8 @@ const SOFT = 0.5;
 /** More mistakes than this in one ayah: no stack of cards, "Let's go slower" (listen, then repeat that ayah). */
 export const SLOWER = 3;
 
-const NEED_START = 2; // words that must be heard in order before the place counts as found
+const NEED_START = 3; // words that must be heard in order before the place counts as found (two common words are on too
+// many pages: an ayah recited from another page locked onto them here instead of being found in the whole Quran)
 
 /** What the session may know of the Quran beyond the words recited. `inQuran`: whether a heard word (its letters) is a
  *  word of the Quran at all: a reciter's wrong word nearly always is (another passage's wording), a recogniser's slip
@@ -350,6 +353,74 @@ export async function reciteWords(from: number, to: number): Promise<RWord[]> {
 }
 
 // —— what the session knows of the Quran ——
+
+// —— find the place anywhere in the Quran ——
+
+interface QIndex { fw: FollowWord[]; sa: Int32Array; wi: Int16Array; by: Map<string, number[]> }
+let qIdxP: Promise<QIndex> | null = null;
+/** Every word of the Quran in reading order (display words, as the pages hold them) and where each letter form occurs:
+ *  made once, a few surahs a task, while Recite listens. */
+export function quranIndex(): Promise<QIndex> {
+  qIdxP ??= Promise.all([import('./quran'), import('../engine/words')]).then(async ([{ surahText }, { displayWords }]) => {
+    const fw: FollowWord[] = [], sa: number[] = [], wi: number[] = [], by = new Map<string, number[]>();
+    let since = 0;
+    for (let s = 1; s <= 114; s++) {
+      const t = await surahText(s);
+      for (let ai = 0; ai < t.length; ai++) {
+        const dw = displayWords(t[ai]);
+        for (const w of followWords(dw.map((x, i) => ({ key: String(i), text: x })))) {
+          const k = fw.length;
+          fw.push(w); sa.push(s * 1000 + ai + 1); wi.push(Number(w.key));
+          for (const f of w.forms) { const l = by.get(f); if (l) l.push(k); else by.set(f, [k]); }
+        }
+        since += dw.length;
+        if (since > 600) { since = 0; await new Promise((r) => setTimeout(r, 0)); } // a little at a time: the page stays smooth
+      }
+    }
+    return { fw, sa: Int32Array.from(sa), wi: Int16Array.from(wi), by };
+  }).catch((e) => { qIdxP = null; throw e; });
+  return qIdxP;
+}
+
+const FIND_WORDS = 3; // heard words before the whole Quran is searched (two are too often in many places)
+/** Where in the Quran the heard text starts (owner 22 Dec: start reciting any ayah, the app turns to its page): the
+ *  place that follows it best, only when no other place follows it nearly as well (a phrase found in many ayat waits
+ *  for more words). Null while unsure. */
+export async function quranFind(text: string): Promise<{ s: number; a: number; i: number } | null> {
+  const heard = text.split(/\s+/).map((x) => letterForms(x)[0]).filter((x) => x.length > 0);
+  if (heard.length < FIND_WORDS) return null;
+  const q = await quranIndex();
+  // start from the rarest of the first heard words (exact letters; two heard words may be one written word: يا أيها),
+  // stepped back by its place in what was heard
+  const keys: { l: number[]; back: number }[] = [];
+  for (let j = 0; j < Math.min(5, heard.length); j++) {
+    for (const key of [heard[j], heard[j] + (heard[j + 1] ?? '')]) { const l = q.by.get(key); if (l && (key === heard[j] || heard[j + 1])) keys.push({ l, back: j }); }
+  }
+  keys.sort((x, y) => x.l.length - y.l.length);
+  const use = keys.slice(0, keys[1] && keys[1].l.length <= 200 ? 2 : 1); // a second word only when it is rare too
+  if (!use.length || use[0].l.length > 800) return null; // only common words so far: wait for a rarer one
+  const starts = new Set<number>();
+  for (const { l, back } of use) for (const p of l) for (const d of [0, -1, 1]) { const k = p - back + d; if (k >= 0 && k < q.fw.length) starts.add(k); }
+  let best = -1, bestScore = -Infinity, second = -Infinity;
+  // a cheap look first: at least two of the first heard words are near their place from this start
+  const near = (k: number, j: number) => { for (let d = -1; d <= 2; d++) { const w = q.fw[k + j + d]; if (w && w.forms.includes(heard[j])) return true; } return false; };
+  for (const k of starts) {
+    let hits = 0;
+    for (let j = 0; j < Math.min(5, heard.length) && hits < 2; j++) if (near(k, j)) hits++;
+    if (hits < 2) continue;
+    const r = follow(q.fw, k, text);
+    if (r.said.length < FIND_WORDS || r.said[0] > k + 1) continue;
+    const score = r.said.length - 1.5 * (r.skipped.length + r.wrong.length) - 0.3 * (r.said[0] - k);
+    if (score > bestScore) {
+      if (best < 0 || Math.abs(r.said[0] - best) > 3) second = bestScore; // the same place reached from a step off is no rival
+      bestScore = score; best = r.said[0];
+    } else if (Math.abs(r.said[0] - best) > 3 && score > second) second = score;
+  }
+  if (best < 0 || bestScore < FIND_WORDS - 0.5 || bestScore - second < 1) return null;
+  const sa = q.sa[best];
+  return { s: Math.floor(sa / 1000), a: sa % 1000, i: q.wi[best] };
+}
+
 
 let formsP: Promise<Set<string>> | null = null;
 /** Every word of the Quran as letters (each of its spellings): ~40 k strings, made once. */
