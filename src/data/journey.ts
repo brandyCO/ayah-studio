@@ -464,6 +464,8 @@ export function addLesson(now = new Date(), started?: number) {
   d.ls = (d.ls ?? 0) + 1;
   boostIf(now, 15, 0, true, started);
   save();
+  // A reminder shown in the last 2 hours worked (src/data/reminderBank.ts; loaded only where reminders were set).
+  try { if (localStorage.getItem('remind:pend') || localStorage.getItem('remind:shown')) void import('./reminderBank').then((m) => m.noteLesson()); } catch { /* no storage */ }
 }
 /** A new lesson passed without a wrong answer or a slip (Ranks gives it extra XP). */
 export function addFlawless(now = new Date()) {

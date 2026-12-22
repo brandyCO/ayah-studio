@@ -25,7 +25,7 @@ const DEVICE = new Set([
   // Synced by their own documents (cloud/sync.ts).
   'prefsAt', 'draftsDeleted', 'bookmarks', 'journey', 'readLog', 'garden', 'goals', ...SYNCED_PREFS,
 ]);
-const DEVICE_PREFIX = ['sb-', 'flag:', 'kids', 'debug', 'kitSnap:'];
+const DEVICE_PREFIX = ['sb-', 'flag:', 'kids', 'debug', 'kitSnap:', 'remind:'];
 /** Progress: always merged, so two devices used the same day both keep what they did. */
 const UNION = new Set([
   'pageStrength', 'learnWeak', 'learnPageTasmi', 'learnSimilar', 'learnFlawless', 'adhkarProgress', 'ramadan', 'goalTips',

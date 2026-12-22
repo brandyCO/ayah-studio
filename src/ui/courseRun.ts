@@ -26,6 +26,7 @@ import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
 import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, storyTimeCard, radioCard, stepsCards, pageMapCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, drillLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type V, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
+import { pickMessages } from '../data/reminderBank';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
 import { askMic, followSupported, startFollow, type Follower } from './follow';
@@ -1342,7 +1343,7 @@ export class LessonRun {
     }
     if (card.use !== undefined && card.k === 'choice') { // any pick is right: a reminder at that time (the last: none)
       haptic(10); sfx.pop(1);
-      if (this.pick < 3) void remindUse(this.pick, ct('c.useNote'), card.use, `#/learn/c/${c}/${unitId}/practice`);
+      if (this.pick < 3) { const [m] = pickMessages('d', [Date.now() + 864e5 / 2]); void remindUse(this.pick, ct(m.t as never), card.use, `#/learn/c/${c}/${unitId}/practice`, m.id); }
       if (card.tryLine && this.pick < 3) keepTry(card.tryLine);
       this.sheet = { ok: true, answer: null, title: ct(this.pick < 3 ? 'c.useSet' : 'c.useOk') };
       this.emit(); return;
@@ -1455,7 +1456,8 @@ export class LessonRun {
     const q = this.end?.quest; if (!q || this.tried) return;
     haptic(); this.tried = true;
     if (!this.p.method) void import('../data/hadithCards').then((m) => m.shineCards(this.p.c, this.p.u)); // a method hadith shines only after "I did it"
-    void remindUse(1, ct('c.quest'), q, `#/learn/c/${this.p.c}/${this.p.unitId}/practice`);
+    const [m] = pickMessages('d', [Date.now() + 864e5 / 2]);
+    void remindUse(1, ct(m.t as never), q, `#/learn/c/${this.p.c}/${this.p.unitId}/practice`, m.id);
     this.emit();
   }
   quit() { clearTimeout(this.tick); this.speakStop(); this.back(); }
@@ -1558,7 +1560,8 @@ export class LessonRun {
     addLesson(undefined, this.started);
     addCombo(combo);
     if (flawless) { addFlawless(); if (step < UNIT_ROUNDS) markPerfect(c, unitId, Math.floor(step / ROUNDS)); }
-    void remindUsual(ct('c.usualTitle'), ct('c.usualBody'), `#/learn/c/${c}`);
+    const [rm] = pickMessages('n', [Date.now() + 864e5]);
+    void remindUsual(ct(rm.t as never), ct(rm.b as never), `#/learn/c/${c}`, rm.id);
     claimGoal(`co:${c}:${unitId}:${step}`, light);
     // the unit review is a winning moment of its own; an ordinary lesson's Light is on its stats. Each card won: it rises
     // face down, is turned, and goes into its album slot (ui/cardWin.ts), made ready meanwhile
