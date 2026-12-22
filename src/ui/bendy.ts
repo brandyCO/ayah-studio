@@ -68,11 +68,17 @@ export interface Want {
   dip: number;
   /** Looser springs this moment (a landing that wobbles out like jelly): the body's damping times this. */
   wob: number;
+  /** The whole character moved as one, the gesture's own path (no spring): `tx` right and `ty` up (box units, so a leap
+   *  can start below the screen), `rot` turned clockwise (degrees, a somersault) and `zx` / `zy` scaled (a spin is `zx`
+   *  through −1), all about the middle of the body (PIVOT). Its shadow stays on the ground. */
+  tx: number; ty: number; rot: number; zx: number; zy: number;
 }
+/** Where the whole character turns and scales about (box units: the middle of the body, the head and feet included). */
+export const PIVOT = [100, 160];
 /** `t` seconds into a gesture lasting `d`; `T` the clock (a rider's gestures keep time with the gait). */
 export type Gesture = (t: number, d: number, rig: BendyRig, T: number) => Want;
 
-export const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1, at: null, el: null, shape: null, dip: 0 });
+export const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1, at: null, el: null, shape: null, dip: 0, tx: 0, ty: 0, rot: 0, zx: 1, zy: 1 });
 const ss = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const seg = (t: number, a: number, b: number) => ss((t - a) / (b - a));
 
@@ -212,6 +218,8 @@ export class Bendy {
   private free: boolean[];
   /** Where the pupils look (the figure's own units, as its darting eyes), set by the caller each frame. */
   look = [0, 0];
+  /** The whole character's move this frame (Want tx, ty, rot, zx, zy). */
+  private g = [0, 0, 0, 1, 1];
   private neck = [100, 125];
   private t = 0;
   face = '';
@@ -252,6 +260,7 @@ export class Bendy {
     for (let i = 0; i < 2; i++) this.elT[i] = w.el?.[i] && this.free[i] ? w.el[i] : null;
     for (let i = 0; i < n; i++) this.tick(h, w);
     this.t += dt; this.face = w.face; this.open = w.open;
+    this.g[0] = w.tx ?? 0; this.g[1] = w.ty ?? 0; this.g[2] = w.rot ?? 0; this.g[3] = w.zx ?? 1; this.g[4] = w.zy ?? 1;
     this.shape = [0, 1].map((i) => w.shape?.[i] ?? (w.open[i] ? 'open' : null));
     // The rubber arms take over the moment a free hand is asked to move (the hands are still home then, where the two
     // lie in the same place) and hand back to the drawn ones only once both hands are home again and still, fading out
@@ -337,7 +346,7 @@ export class Bendy {
   handsAt() { return this.hands.map((h) => [h.x.x, h.y.x]); }
   /** Draws the moment (box units: the canvas transform maps the figure's 290 × 308 box). */
   draw(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, only?: 'arms') {
-    const R = this.R, L = this.L;
+    const R = this.R;
     if (only) {
       // Only the arms and hands (a rider's, again over the saddle cloth, under a clip the caller sets).
       const arms = [0, 1].map((i) => this.arm(i));
@@ -345,12 +354,25 @@ export class Bendy {
       for (let i = 0; i < 2; i++) this.hand(ctx, arms[i], i);
       return;
     }
-    // The shadow on the ground, smaller while up.
-    const up = Math.max(0, this.lift.x);
-    if (this.base === 250) {
-    ctx.save(); ctx.translate(100, 247.8); ctx.scale((1 - up / 130) * this.wx(0), 1 - up / 130);
-    ctx.beginPath(); ctx.ellipse(0, 0, R.kid ? 46 : 56, 5.2, 0, 0, Math.PI * 2); ctx.fillStyle = `rgba(0,0,0,${0.16 * (1 - up / 100)})`; ctx.fill(); ctx.restore();
+    // The shadow on the ground, smaller while up (and none while the character is still below its ground: a leap
+    // coming up from under the screen).
+    const [gx, gy, gr, gzx, gzy] = this.g, up = Math.max(0, this.lift.x + gy), sk = Math.max(0, 1 - up / 130);
+    if (this.base === 250 && gy > -4 && sk > 0) {
+    ctx.save(); ctx.translate(100 + gx, 247.8); ctx.scale(sk * this.wx(0) * Math.min(1, Math.abs(gzx) * 0.5 + 0.5), sk);
+    ctx.beginPath(); ctx.ellipse(0, 0, R.kid ? 46 : 56, 5.2, 0, 0, Math.PI * 2); ctx.fillStyle = `rgba(0,0,0,${0.16 * Math.max(0, 1 - up / 100)})`; ctx.fill(); ctx.restore();
     }
+    const moved = gx !== 0 || gy !== 0 || gr !== 0 || gzx !== 1 || gzy !== 1;
+    if (moved) {
+      ctx.save();
+      ctx.translate(gx + PIVOT[0], -gy + PIVOT[1]);
+      if (gr) ctx.rotate((gr * Math.PI) / 180);
+      ctx.scale(gzx || 0.001, gzy || 0.001);
+      ctx.translate(-PIVOT[0], -PIVOT[1]);
+    }
+    this.figure(ctx);
+    if (moved) ctx.restore();
+  }
+  private figure(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
     // Arms behind a hijab's cape are drawn in two: the upper arm under the head (the cape), the forearm over it.
     // At rest the drawn arms (and what they hold) are part of the body; while the rubber arms act they are drawn instead,
     // the drawn ones fading over them for a blink as they hand over.

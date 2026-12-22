@@ -1,0 +1,370 @@
+// A drawing turned round its own upright axis (owner 2026-12-22: a spin is "never a flat picture rotating like paper"):
+// every shape of an SVG fragment is read, its outline followed point by point, and each point carried round a body of
+// revolution whose radius at each height is the drawing's own (or another drawing's) width there. So a face slides
+// round the head and its far eye narrows, a robe's buttons go round its side, two shoes line up in profile, and what
+// turns away from the viewer folds onto the edge and is gone. Plain text in, plain text out (figure.ts calls it, and
+// folkDraw.ts draws the result like any other part), no DOM.
+
+// ---------- reading (the same subset figure.ts writes: elements with quoted attributes, no text)
+interface N { t: string; a: Record<string, string>; k: N[]; raw?: string }
+function read(src: string): N {
+  const root: N = { t: '#', a: {}, k: [] }, stack: N[] = [root];
+  const tag = /<(\/?)([a-zA-Z][\w-]*)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/g, att = /([\w:-]+)="([^"]*)"/g;
+  let m: RegExpExecArray | null;
+  while ((m = tag.exec(src))) {
+    const cur = stack[stack.length - 1];
+    if (m[1]) { if (stack.length > 1) stack.pop(); continue; }
+    const a: Record<string, string> = {};
+    let x: RegExpExecArray | null;
+    att.lastIndex = 0;
+    while ((x = att.exec(m[3]))) a[x[1]] = x[2];
+    const n: N = { t: m[2], a, k: [] };
+    cur.k.push(n);
+    if (!m[4]) stack.push(n);
+  }
+  return root;
+}
+
+// ---------- matrices [a b c d e f]
+type M = [number, number, number, number, number, number];
+const mul = (p: M, q: M): M => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
+  p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
+const nums = (s: string) => (s.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
+function tf(s: string | undefined): M {
+  let m: M = [1, 0, 0, 1, 0, 0];
+  if (!s) return m;
+  const re = /(matrix|translate|scale|rotate|skewX|skewY)\s*\(([^)]*)\)/g;
+  let x: RegExpExecArray | null;
+  while ((x = re.exec(s))) {
+    const v = nums(x[2]);
+    let q: M;
+    if (x[1] === 'matrix') q = v.slice(0, 6) as M;
+    else if (x[1] === 'translate') q = [1, 0, 0, 1, v[0], v[1] ?? 0];
+    else if (x[1] === 'scale') q = [v[0], 0, 0, v[1] ?? v[0], 0, 0];
+    else if (x[1] === 'rotate') {
+      const r = (v[0] * Math.PI) / 180, cs = Math.cos(r), sn = Math.sin(r);
+      q = [cs, sn, -sn, cs, 0, 0];
+      if (v.length > 2) q = mul(mul([1, 0, 0, 1, v[1], v[2]], q), [1, 0, 0, 1, -v[1], -v[2]]);
+    } else if (x[1] === 'skewX') q = [1, 0, Math.tan((v[0] * Math.PI) / 180), 1, 0, 0];
+    else q = [1, Math.tan((v[0] * Math.PI) / 180), 0, 1, 0, 0];
+    m = mul(m, q);
+  }
+  return m;
+}
+
+// ---------- outlines as dense polylines (in the fragment's own units, after its transforms)
+type Sub = { p: number[]; closed: boolean };
+const STEP = 1.1;
+function pathSubs(d: string): Sub[] {
+  const out: Sub[] = [];
+  const tok = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? [];
+  let i = 0, cmd = '', x = 0, y = 0, sx = 0, sy = 0, cx = 0, cy = 0, qx = 0, qy = 0, cur: Sub | null = null, prev = '';
+  const num = () => +tok[i++];
+  const flag = () => {
+    // arc flags may be written together ("011")
+    const t = tok[i];
+    if (t.length > 1 && /^[01]+$/.test(t)) { tok.splice(i, 1, ...t.split('')); }
+    return +tok[i++];
+  };
+  const start = (nx: number, ny: number) => { cur = { p: [nx, ny], closed: false }; out.push(cur); x = sx = nx; y = sy = ny; };
+  const line = (nx: number, ny: number) => {
+    if (!cur) start(x, y);
+    const n = Math.max(1, Math.ceil(Math.hypot(nx - x, ny - y) / STEP));
+    for (let k = 1; k <= n; k++) cur!.p.push(x + ((nx - x) * k) / n, y + ((ny - y) * k) / n);
+    x = nx; y = ny;
+  };
+  const cubic = (x1: number, y1: number, x2: number, y2: number, nx: number, ny: number) => {
+    if (!cur) start(x, y);
+    const L = Math.hypot(x1 - x, y1 - y) + Math.hypot(x2 - x1, y2 - y1) + Math.hypot(nx - x2, ny - y2);
+    const n = Math.min(240, Math.max(2, Math.ceil(L / STEP)));
+    for (let k = 1; k <= n; k++) {
+      const t = k / n, u = 1 - t;
+      cur!.p.push(u * u * u * x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * nx, u * u * u * y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * ny);
+    }
+    x = nx; y = ny;
+  };
+  const quad = (x1: number, y1: number, nx: number, ny: number) => cubic(x + (2 / 3) * (x1 - x), y + (2 / 3) * (y1 - y), nx + (2 / 3) * (x1 - nx), ny + (2 / 3) * (y1 - ny), nx, ny);
+  const arc = (rx: number, ry: number, rot: number, large: number, sweep: number, nx: number, ny: number) => {
+    if (!cur) start(x, y);
+    rx = Math.abs(rx); ry = Math.abs(ry);
+    if (!rx || !ry || (nx === x && ny === y)) { line(nx, ny); return; }
+    const ph = (rot * Math.PI) / 180, cp = Math.cos(ph), sp = Math.sin(ph);
+    const dx = (x - nx) / 2, dy = (y - ny) / 2, x1 = cp * dx + sp * dy, y1 = -sp * dx + cp * dy;
+    let lam = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
+    if (lam > 1) { lam = Math.sqrt(lam); rx *= lam; ry *= lam; }
+    const num2 = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1, den = rx * rx * y1 * y1 + ry * ry * x1 * x1;
+    let co = Math.sqrt(Math.max(0, num2 / den));
+    if (large === sweep) co = -co;
+    const cxp = (co * rx * y1) / ry, cyp = (-co * ry * x1) / rx;
+    const ccx = cp * cxp - sp * cyp + (x + nx) / 2, ccy = sp * cxp + cp * cyp + (y + ny) / 2;
+    const ang = (ux: number, uy: number, vx: number, vy: number) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+    const t1 = ang(1, 0, (x1 - cxp) / rx, (y1 - cyp) / ry);
+    let dt = ang((x1 - cxp) / rx, (y1 - cyp) / ry, (-x1 - cxp) / rx, (-y1 - cyp) / ry);
+    if (!sweep && dt > 0) dt -= 2 * Math.PI; else if (sweep && dt < 0) dt += 2 * Math.PI;
+    const n = Math.min(360, Math.max(2, Math.ceil((Math.abs(dt) * Math.max(rx, ry)) / STEP)));
+    for (let k = 1; k <= n; k++) {
+      const t = t1 + (dt * k) / n, ex = rx * Math.cos(t), ey = ry * Math.sin(t);
+      cur!.p.push(ccx + cp * ex - sp * ey, ccy + sp * ex + cp * ey);
+    }
+    x = nx; y = ny;
+  };
+  while (i < tok.length) {
+    if (/^[a-zA-Z]$/.test(tok[i])) cmd = tok[i++];
+    else if (!cmd) { i++; continue; }
+    const rel = cmd === cmd.toLowerCase() && cmd !== 'z' ? 1 : 0, C = cmd.toUpperCase();
+    const ox = rel ? x : 0, oy = rel ? y : 0;
+    switch (C) {
+      case 'M': { const nx = num() + ox, ny = num() + oy; start(nx, ny); cmd = rel ? 'l' : 'L'; break; }
+      case 'L': line(num() + ox, num() + oy); break;
+      case 'H': line(num() + ox, y); break;
+      case 'V': line(x, num() + oy); break;
+      case 'C': { const a = num() + ox, b = num() + oy, c = num() + ox, d2 = num() + oy, e = num() + ox, f = num() + oy; cubic(a, b, c, d2, e, f); cx = c; cy = d2; break; }
+      case 'S': { const rx = /[CS]/.test(prev) ? 2 * x - cx : x, ry = /[CS]/.test(prev) ? 2 * y - cy : y; const c = num() + ox, d2 = num() + oy, e = num() + ox, f = num() + oy; cubic(rx, ry, c, d2, e, f); cx = c; cy = d2; break; }
+      case 'Q': { const a = num() + ox, b = num() + oy, e = num() + ox, f = num() + oy; quad(a, b, e, f); qx = a; qy = b; break; }
+      case 'T': { const a = /[QT]/.test(prev) ? 2 * x - qx : x, b = /[QT]/.test(prev) ? 2 * y - qy : y; const e = num() + ox, f = num() + oy; quad(a, b, e, f); qx = a; qy = b; break; }
+      case 'A': { const rx = num(), ry = num(), rot = num(), lg = flag(), sw = flag(), e = num() + ox, f = num() + oy; arc(rx, ry, rot, lg, sw, e, f); break; }
+      case 'Z': if (cur) { line(sx, sy); (cur as Sub).closed = true; cur = null; } x = sx; y = sy; break;
+      default: i++;
+    }
+    prev = C;
+  }
+  return out;
+}
+const f0 = (v: string | undefined) => (v ? parseFloat(v) || 0 : 0);
+function shapeSubs(n: N): Sub[] {
+  const a = n.a;
+  if (n.t === 'path') return a.d ? pathSubs(a.d) : [];
+  if (n.t === 'rect') {
+    const x = f0(a.x), y = f0(a.y), w = f0(a.width), h = f0(a.height);
+    if (w <= 0 || h <= 0) return [];
+    let rx = a.rx !== undefined ? f0(a.rx) : f0(a.ry), ry = a.ry !== undefined ? f0(a.ry) : rx;
+    rx = Math.min(Math.max(rx, 0), w / 2); ry = Math.min(Math.max(ry, 0), h / 2);
+    if (!rx || !ry) return pathSubs(`M${x},${y}H${x + w}V${y + h}H${x}Z`);
+    return pathSubs(`M${x + rx},${y}H${x + w - rx}A${rx},${ry} 0 0 1 ${x + w},${y + ry}V${y + h - ry}A${rx},${ry} 0 0 1 ${x + w - rx},${y + h}H${x + rx}A${rx},${ry} 0 0 1 ${x},${y + h - ry}V${y + ry}A${rx},${ry} 0 0 1 ${x + rx},${y}Z`);
+  }
+  if (n.t === 'circle' || n.t === 'ellipse') {
+    const cx = f0(a.cx), cy = f0(a.cy), rx = n.t === 'circle' ? f0(a.r) : f0(a.rx), ry = n.t === 'circle' ? f0(a.r) : f0(a.ry);
+    if (rx <= 0 || ry <= 0) return [];
+    return pathSubs(`M${cx + rx},${cy}A${rx},${ry} 0 0 1 ${cx - rx},${cy}A${rx},${ry} 0 0 1 ${cx + rx},${cy}Z`);
+  }
+  if (n.t === 'line') return pathSubs(`M${f0(a.x1)},${f0(a.y1)}L${f0(a.x2)},${f0(a.y2)}`);
+  if (n.t === 'polyline' || n.t === 'polygon') {
+    const v = nums(a.points ?? '');
+    if (v.length < 4) return [];
+    let d = `M${v[0]},${v[1]}`;
+    for (let k = 2; k + 1 < v.length; k += 2) d += `L${v[k]},${v[k + 1]}`;
+    return pathSubs(n.t === 'polygon' ? d + 'Z' : d);
+  }
+  return [];
+}
+const SHAPES = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon']);
+const GEOM = new Set(['d', 'x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'x1', 'y1', 'x2', 'y2', 'points', 'transform', 'class', 'style']);
+
+/** Every shape of a fragment as polylines in its own units (its transforms applied). */
+function walkSubs(n: N, m: M, out: number[][][]) {
+  for (const k of n.k) {
+    if (k.t === 'defs' || k.t === 'clipPath' || k.t === 'mask' || /Gradient$/.test(k.t)) continue;
+    const mm = k.a.transform ? mul(m, tf(k.a.transform)) : m;
+    if (SHAPES.has(k.t)) for (const s of shapeSubs(k)) {
+      const p = s.p, q: number[][] = [];
+      for (let j = 0; j < p.length; j += 2) q.push([mm[0] * p[j] + mm[2] * p[j + 1] + mm[4], mm[1] * p[j] + mm[3] * p[j + 1] + mm[5]]);
+      out.push(q);
+    } else walkSubs(k, mm, out);
+  }
+}
+function walkPts(n: N, m: M, out: number[][]) {
+  const subs: number[][][] = [];
+  walkSubs(n, m, subs);
+  for (const s of subs) for (const q of s) out.push(q);
+}
+
+// ---------- the radius at each height
+/** A drawing's half width at each height (its widest point either side of x = 0), every half unit: where each outline
+ *  crosses that height, so a dome narrows to a point at its top (a turned dome's halves then meet in one top). */
+const ROW = 0.5;
+export class Profile {
+  private y0 = 0; private r: number[] = [];
+  constructor(svgs: string[]) {
+    const subs: number[][][] = [];
+    for (const s of svgs) if (s) walkSubs(read(s), [1, 0, 0, 1, 0, 0], subs);
+    let lo = Infinity, hi = -Infinity;
+    for (const sb of subs) for (const p of sb) { lo = Math.min(lo, p[1]); hi = Math.max(hi, p[1]); }
+    if (!isFinite(lo)) { this.r = [1]; return; }
+    this.y0 = lo;
+    const n = Math.max(1, Math.ceil((hi - lo) / ROW) + 1), r = new Array<number>(n).fill(-1);
+    for (const sb of subs) for (let i = 0; i < sb.length; i++) {
+      const p = sb[i], q = sb[(i + 1) % sb.length];
+      const j0 = Math.ceil((Math.min(p[1], q[1]) - lo) / ROW), j1 = Math.floor((Math.max(p[1], q[1]) - lo) / ROW);
+      for (let j = j0; j <= j1; j++) {
+        const y = lo + j * ROW, x = q[1] === p[1] ? Math.max(Math.abs(p[0]), Math.abs(q[0])) : Math.abs(p[0] + ((q[0] - p[0]) * (y - p[1])) / (q[1] - p[1]));
+        if (j >= 0 && j < n) r[j] = Math.max(r[j], x);
+      }
+    }
+    let last = -1;
+    for (let j = 0; j < n; j++) if (r[j] >= 0) {
+      if (last >= 0) for (let q = last + 1; q < j; q++) r[q] = r[last] + ((r[j] - r[last]) * (q - last)) / (j - last);
+      else for (let q = 0; q < j; q++) r[q] = r[j];
+      last = j;
+    }
+    for (let q = last + 1; q < n; q++) r[q] = r[Math.max(0, last)];
+    this.r = r.map((v) => Math.max(0.5, v));
+  }
+  at(y: number) {
+    const f = (y - this.y0) / ROW, j = Math.floor(f), n = this.r.length;
+    if (j < 0) return this.r[0];
+    if (j >= n - 1) return this.r[n - 1];
+    return this.r[j] + (this.r[j + 1] - this.r[j]) * (f - j);
+  }
+}
+
+// ---------- writing it back turned
+const r2 = (v: number) => Math.round(v * 100) / 100;
+/** `svg` turned `psi` radians round x = 0 (positive: its front goes right), each point carried round the body `prof`
+ *  describes (by default the drawing's own): at each height an ellipse as wide as the drawing there and `k` times as
+ *  deep (1: round like a head; a robe is flatter). What turns past the edge lies on the edge. */
+let tid = 0;
+/** Each turned copy gets its own clip ids (the same drawing turned twice, front and back, must not share them). */
+function ownIds(svg: string): string {
+  const tag = `t${++tid}`;
+  for (const m of svg.match(/\bid="[^"]+"/g) ?? []) {
+    const id = m.slice(4, -1);
+    svg = svg.split(`id="${id}"`).join(`id="${id}${tag}"`).split(`url(#${id})`).join(`url(#${id}${tag})`);
+  }
+  return svg;
+}
+export function turnSvg(svg: string, psi: number, prof?: Profile, k = 1, fwd?: (y: number) => number): string {
+  if (!svg) return '';
+  const root = read(ownIds(svg));
+  const P = prof ?? new Profile([svg]);
+  // ψ in (-π, π]. A point at angle t round its ellipse (x = r sin t, depth k r cos t) lands at r (sin t cos ψ + k cos t
+  // sin ψ) and faces the viewer while |t + δ| ≤ π/2; t + δ runs one way only across a drawing, so what turns past the
+  // edge piles up on that one edge (never jumping across to the other side).
+  const ps = Math.atan2(Math.sin(psi), Math.cos(psi)), H = Math.PI / 2;
+  const cp = Math.cos(ps), sp = Math.sin(ps), dl = Math.atan2(sp, k * cp);
+  const at = (x: number, y: number): [number, number, boolean, number] => {
+    const r = P.at(y), ax = Math.abs(x);
+    const t0 = ax <= r ? Math.asin(x / r) : Math.sign(x) * (H + (ax - r) / r), a = t0 + dl;
+    const t = Math.max(-H, Math.min(H, a)) - dl, vis = a >= -H && a <= H;
+    // What lies past the edge sits a hair beyond it, and so does the drawing's own outline where it comes into view (a
+    // front and a back meeting there overlap, so no seam shows between them).
+    let X = r * (Math.sin(t) * cp + k * Math.cos(t) * sp) + (fwd ? fwd(y) * sp : 0);
+    if (!vis) X += Math.sign(a) * 0.5;
+    else if (ax >= r - 0.05) X += 0.5 * Math.sign(t0) * Math.sign(Math.cos(t0) * cp - k * Math.sin(t0) * sp);
+    return [X, y, vis, Math.cos(a)];
+  };
+  const attrs = (a: Record<string, string>, drop: Set<string>) => Object.entries(a).filter(([k]) => !drop.has(k)).map(([k, v]) => ` ${k}="${v}"`).join('');
+  const emit = (n: N, m: M, sw: number | null, stroked: boolean, filled: boolean): string => {
+    let s = '';
+    for (const k of n.k) {
+      const mm = k.a.transform ? mul(m, tf(k.a.transform)) : m;
+      const own = k.a['stroke-width'] ? +k.a['stroke-width'] : null, w = own ?? sw;
+      const st = k.a.stroke ? k.a.stroke !== 'none' : stroked, fl = k.a.fill ? k.a.fill !== 'none' : filled;
+      if (k.t === 'defs' || /Gradient$/.test(k.t)) { s += rawOf(k); continue; }
+      if (SHAPES.has(k.t)) {
+        let fill = '', line = '', seen = false;
+        for (const sub of shapeSubs(k)) {
+          const p = sub.p;
+          let run = '';
+          for (let j = 0; j < p.length; j += 2) {
+            const x = mm[0] * p[j] + mm[2] * p[j + 1] + mm[4], y = mm[1] * p[j] + mm[3] * p[j + 1] + mm[5];
+            const [xx, yy, vis, c] = at(x, y), X = r2(xx), Y = r2(yy);
+            if (vis && c > 0.02) seen = true;
+            fill += `${j ? 'L' : 'M'}${X},${Y}`;
+            // A line is drawn only where it faces the viewer enough to read (edge-on it would trace the outline).
+            if (vis && c > 0.14) { run += `${run ? 'L' : 'M'}${X},${Y}`; } else if (run) { line += run; run = ''; }
+          }
+          if (sub.closed) fill += 'Z';
+          line += run;
+        }
+        if (!seen) continue; // turned right away from the viewer
+        const sc = Math.sqrt(Math.abs(mm[0] * mm[3] - mm[1] * mm[2]));
+        const swA = ` stroke-width="${r2((w ?? 1) * sc)}"`;
+        if (fl) s += `<path d="${fill}"${attrs(k.a, GEOM_SW)}${st ? ' stroke="none"' : ''}/>`.replace(/ stroke="[^"]*"(?= stroke="none")/, '');
+        if (st && line) s += `<path d="${line}"${attrs(k.a, GEOM_SW_F)} fill="none"${swA}/>`;
+        continue;
+      }
+      if (SHAPES.has(k.t) === false && (k.t === 'title' || k.t === 'desc')) continue;
+      const inner = emit(k, mm, w, st, fl);
+      if (!inner && k.t !== 'clipPath') continue;
+      s += `<${k.t}${attrs(k.a, DROP_G)}>${inner}</${k.t}>`;
+    }
+    return s;
+  };
+  return emit(root, [1, 0, 0, 1, 0, 0], null, false, true);
+}
+const GEOM_SW = new Set([...GEOM, 'stroke-width']);
+const GEOM_SW_F = new Set([...GEOM, 'stroke-width', 'fill']);
+const DROP_G = new Set(['transform', 'class', 'style']);
+function rawOf(n: N): string {
+  const a = Object.entries(n.a).map(([k, v]) => ` ${k}="${v}"`).join('');
+  return n.k.length ? `<${n.t}${a}>${n.k.map(rawOf).join('')}</${n.t}>` : `<${n.t}${a}/>`;
+}
+
+/** A face's features turned `psi` round the head `prof` (a sphere): each one (an eye with its lid and shine, the nose,
+ *  the mouth, a cheek: shapes that touch make one) keeps its own drawing and slides round as a whole, narrowing gently
+ *  as it nears the edge, so an eye in a three-quarter view is still an eye, not a sliver. Features near the middle ride
+ *  the full radius (the nose stands out of a profile), those further out a little inside it; one turned past the edge
+ *  by more than `margin` is gone. `apart`: every shape on its own (glasses: each lens follows its eye). `only`: draw
+ *  just the shapes carrying that mark (the rest only move them: what lies over a face turns with the face). */
+export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: number; margin?: number; inset?: number; apart?: boolean; only?: string } = {}): string {
+  if (!svg) return '';
+  const min = o.min ?? 0.42, margin = o.margin ?? 0.3, inset = o.inset ?? 0.82, H = Math.PI / 2;
+  const ps = Math.atan2(Math.sin(psi), Math.cos(psi));
+  type It = { s: string; b: number[] | null };
+  const items: It[] = [];
+  const mstr = (m: M) => `matrix(${m.map(r2).join(' ')})`;
+  const collect = (n: N, m: M, wrap: string) => {
+    for (const k of n.k) {
+      if (k.t === 'defs' || /Gradient$/.test(k.t)) { items.push({ s: rawOf(k), b: null }); continue; }
+      const mm = k.a.transform ? mul(m, tf(k.a.transform)) : m;
+      if (k.t === 'g' && !k.a['clip-path'] && !k.a.mask && k.k.length > 1) {
+        const at = Object.entries(k.a).filter(([a]) => a !== 'transform').map(([a, v]) => ` ${a}="${v}"`).join('');
+        collect(k, mm, at ? wrap + `\u0000${at}` : wrap);
+        continue;
+      }
+      const pts: number[][] = [];
+      if (SHAPES.has(k.t)) for (const sub of shapeSubs(k)) for (let j = 0; j < sub.p.length; j += 2) pts.push([mm[0] * sub.p[j] + mm[2] * sub.p[j + 1] + mm[4], mm[1] * sub.p[j] + mm[3] * sub.p[j + 1] + mm[5]]);
+      else walkPts(k, mm, pts);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const q of pts) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+      let body = `<g transform="${mstr(m)}">${rawOf(k)}</g>`;
+      for (const w of wrap.split('\u0000').filter(Boolean).reverse()) body = `<g${w}>${body}</g>`;
+      items.push({ s: body, b: pts.length ? [x0, y0, x1, y1] : null });
+    }
+  };
+  collect(read(ownIds(svg)), [1, 0, 0, 1, 0, 0], '');
+  // Shapes that touch move together.
+  const up = items.map((_, i) => i);
+  const find = (i: number): number => (up[i] === i ? i : (up[i] = find(up[i])));
+  if (!o.apart) for (let i = 0; i < items.length; i++) for (let j = 0; j < i; j++) {
+    const a = items[i].b, b = items[j].b;
+    if (a && b && a[0] <= b[2] + 1 && b[0] <= a[2] + 1 && a[1] <= b[3] + 1 && b[1] <= a[3] + 1) up[find(i)] = find(j);
+  }
+  const box = new Map<number, number[]>();
+  items.forEach((it, i) => {
+    if (!it.b) return;
+    const r = find(i), b = box.get(r);
+    box.set(r, b ? [Math.min(b[0], it.b[0]), Math.min(b[1], it.b[1]), Math.max(b[2], it.b[2]), Math.max(b[3], it.b[3])] : [...it.b]);
+  });
+  const place = new Map<number, string | null>();
+  for (const [r, b] of box) {
+    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, R = prof.at(cy);
+    const t = Math.asin(Math.max(-1, Math.min(1, cx / R))), a = t + ps;
+    if (a > H + margin || a < -H - margin) { place.set(r, null); continue; }
+    const ac = Math.max(-H, Math.min(H, a)), q = 1 - Math.abs(t) / H, sc = min + (1 - min) * Math.max(0, Math.cos(a));
+    // Kept inside the outline (a small feature, the nose, may stand out of a profile a little).
+    const hw = ((b[2] - b[0]) / 2) * sc, lim = hw < 9 ? R + hw * 0.3 : R * 0.97 - hw;
+    let X = R * (inset + (1 - inset) * q * q) * Math.sin(ac);
+    X = Math.max(-Math.max(0, lim), Math.min(Math.max(0, lim), X));
+    // Fading out over its last turn before it goes (no pop in a slow turn).
+    const op = Math.min(1, (H + margin - Math.abs(a)) / 0.22);
+    place.set(r, `translate(${r2(X)} ${r2(cy)}) scale(${r2(sc * 1000) / 1000} 1) translate(${r2(-cx)} ${r2(-cy)})"${op < 1 ? ` opacity="${r2(op)}` : ''}`);
+  }
+  let out = '';
+  items.forEach((it, i) => {
+    if (!it.b) { out += it.s; return; }
+    const t = place.get(find(i));
+    if (t && (!o.only || it.s.includes(o.only))) out += `<g transform="${t}">${it.s}</g>`;
+  });
+  return out;
+}

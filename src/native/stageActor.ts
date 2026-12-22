@@ -40,8 +40,10 @@ function build(r: Req): Promise<BuildRes> {
 // ---------- a move, as numbers: bendyStage.ts's own `want()` sampled 60 times a second (the same gestures, feelings and
 // poses as the page's bendy character), handed over once. Android runs the springs and draws (StageBendy.java).
 /** Fields of one frame: the body's targets, the hands, the drawn pose's hands and elbows, the hands' shapes, the face,
- *  where the pupils look. A missing hand or elbow is NUL. */
-export const TRACK_F = 28;
+ *  where the pupils look, then the whole character's move (tx, ty, rot, zx, zy: bendy.ts Want). A missing hand or elbow
+ *  is NUL. A track of the 28 fields before the move (an opening kept on the phone from an older version) still plays:
+ *  the phones read each track's own stride. */
+export const TRACK_F = 33;
 export const NUL = 9999;
 export const SHAPES = ['fist', 'open', 'cup', 'point', 'thumb', 'raise', 'palm', 'wave'];
 export interface NTrack { n: number; faces: string[]; data: number[] }
@@ -64,7 +66,8 @@ export function trackOf(info: BendyInfo, bold: boolean, feel: Persona, c: Cmd): 
     const look = c.g === 'glance' && t > 0.15 * d && t < 0.7 * d ? 4 * (c.dir ?? 1) : 0;
     data.push(r3(w.lift), r3(w.sq), r3(w.bulge), r3(w.bend), r3(w.hip), r3(w.tilt), r3(w.dip), r3(w.snap), r3(w.arm), r3(w.wob),
       ...two(w.hands, 0), ...two(w.hands, 1), w.open[0] ? 1 : 0, w.open[1] ? 1 : 0,
-      ...two(w.at, 0), ...two(w.at, 1), ...two(w.el, 0), ...two(w.el, 1), sh(0), sh(1), fi, look);
+      ...two(w.at, 0), ...two(w.at, 1), ...two(w.el, 0), ...two(w.el, 1), sh(0), sh(1), fi, look,
+      r3(w.tx), r3(w.ty), r3(w.rot), r3(w.zx), r3(w.zy));
   }
   return { n, faces, data };
 }

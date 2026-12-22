@@ -65,6 +65,7 @@ export class Nat {
         w.at = [two(o + 16), two(o + 18)]; w.el = [two(o + 20), two(o + 22)];
         w.shape = [SHAPES[d[o + 24]] ?? null, SHAPES[d[o + 25]] ?? null];
         w.face = this.cur.faces[d[o + 26]] ?? ''; (w as J).lookX = d[o + 27];
+        [w.tx, w.ty, w.rot, w.zx, w.zy] = d.slice(o + 28, o + 33);
         return w;
       }
     }
