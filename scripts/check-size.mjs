@@ -30,7 +30,9 @@ import { gzipSync } from 'node:zlib';
 // 2026-11-24: shared links opening the app (src/appLinks.ts, lazy) add ~23 bytes of loader.
 // 2026-12-22: 117.5 for boost hours (117.1 KB): the journey marks pages, listening, lessons and reels done inside one
 // (journey.ts boostIf); the prayer clock itself loads with Ranks and hands itself over (prayerClock.ts).
-const BUDGET_KB = 117.5; // raised 14 Dec 2026 on purpose: +1 KB for the Devoted routes in the first page (its screens stay lazy), +1 KB for the reader's solid paper for old WebViews (styles.css)
+// 2026-12-22: 118.5 for the 22 Dec batch (118.1 KB): boost hours + combo XP + reminder lines in the journey and the lazy
+// loaders of the reminder bank, month badges and the prayer clock; the screens themselves stay lazy.
+const BUDGET_KB = 118.5; // raised 14 Dec 2026 on purpose: +1 KB for the Devoted routes in the first page (its screens stay lazy), +1 KB for the reader's solid paper for old WebViews (styles.css)
 const html = readFileSync('dist/index.html', 'utf8');
 const files = [...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
 let total = 0;
