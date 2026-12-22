@@ -95,7 +95,29 @@ enum StageRead {
 
 // ---------- the moves (stageActor.ts `trackOf`)
 final class StageTrack { var n = 1; var d: [CGFloat] = []; var faces: [String] = [""] }
-let TRACK_F = 28
+/// Numbers per frame (stageActor.ts TRACK_F): the body's 28, then the whole character's move (tx, ty, rot, yaw, sc).
+let TRACK_F = 33
+/// The numbers per frame before the whole character's move (an opening kept from an older version).
+let TRACK_F0 = 28
+/// The whole character's move at rest: tx, ty, rot, yaw, sc.
+let TRACK_MOVE0: [CGFloat] = [0, 0, 0, 0, 1]
+/// A turn round is drawn from STAGE_TURN_N pictures (bendy.ts TURN_N), 22.5 degrees apart.
+let STAGE_TURN_N = 16
+/// How far in front of the body a hand is carried while turned (bendy.ts HAND_Z).
+let STAGE_HAND_Z: CGFloat = 10
+func stageTurnIndex(_ yaw: CGFloat) -> Int { let i = Int((yaw / (360 / CGFloat(STAGE_TURN_N))).rounded()) % STAGE_TURN_N; return i < 0 ? i + STAGE_TURN_N : i }
+/// A track's numbers laid out TRACK_F a frame (a track of TRACK_F0 numbers a frame gets the move at rest).
+func stageTrackData<T>(_ d: [T], _ n: Int) -> [CGFloat] {
+    var out = [CGFloat](repeating: 0, count: n * TRACK_F)
+    let st = d.count == n * TRACK_F0 ? TRACK_F0 : TRACK_F
+    for i in 0..<n {
+        for j in 0..<TRACK_F {
+            let k = i * st + j
+            out[i * TRACK_F + j] = j < st && k < d.count ? num(d[k]) : j >= TRACK_F0 ? TRACK_MOVE0[j - TRACK_F0] : 0
+        }
+    }
+    return out
+}
 let TRACK_NUL: CGFloat = 9999
 let TRACK_SHAPES = ["fist", "open", "cup", "point", "thumb", "raise", "palm", "wave"]
 
@@ -105,6 +127,8 @@ struct StageWant {
     var hands: [CGPoint?] = [nil, nil], open = [false, false], at: [CGPoint?] = [nil, nil], el: [CGPoint?] = [nil, nil]
     var shape: [String?] = [nil, nil]
     var face = ""
+    /// The whole character's move (bendy.ts Want tx, ty, rot, yaw, sc).
+    var tx: CGFloat = 0, ty: CGFloat = 0, rot: CGFloat = 0, yaw: CGFloat = 0, sc: CGFloat = 1
     mutating func frame(_ t: StageTrack, _ i0: Int) {
         let i = max(0, min(t.n - 1, i0)), o = i * TRACK_F, d = t.d
         guard o + TRACK_F <= d.count else { self = StageWant(); return }
@@ -121,6 +145,7 @@ struct StageWant {
         let fi = Int(d[o + 26])
         face = fi >= 0 && fi < t.faces.count ? t.faces[fi] : ""
         lookX = d[o + 27]
+        tx = d[o + 28]; ty = d[o + 29]; rot = d[o + 30]; yaw = d[o + 31]; sc = d[o + 32]
     }
 }
 
@@ -182,6 +207,15 @@ final class StageBendy {
     private var readyAt: Double = 0, last: Double = 0
     private var alpha: CGFloat = 1
     private var M: [CGFloat] = [1, 0, 0, 1, 0, 0]
+    /// The pivot of the whole character's move (bendy.ts PIVOT).
+    private let PX: CGFloat = 100, PY: CGFloat = 160
+    /// The whole character's move this frame (the gesture's own path, no spring).
+    private var mtx: CGFloat = 0, mty: CGFloat = 0, mrot: CGFloat = 0, myaw: CGFloat = 0, msc: CGFloat = 1
+    /// While turned: cos and sin of the turn drawn (the arms are carried round with it); `yon` false otherwise.
+    private var yon = false, yc: CGFloat = 1, ys: CGFloat = 0
+    /// Where each hand was last drawn while turned (its smear comes from how fast it went), and the frame's time step.
+    private var ph: [CGPoint?] = [nil, nil]
+    private var lastDt: CGFloat = 1 / 60
 
     init(stage: StageView, scope: String, rig: StageRig, feel: [CGFloat], bold: Bool, hold: String, phase: CGFloat) {
         self.stage = stage; self.scope = scope + "|"; self.R = rig; self.bold = bold
@@ -335,6 +369,7 @@ final class StageBendy {
         for i in 0..<2 { elT[i] = free[i] ? w.el[i] : nil }
         for _ in 0..<n { tick(h) }
         t += dt; face = w.face; open = w.open
+        mtx = w.tx; mty = w.ty; mrot = w.rot; myaw = w.yaw; msc = w.sc
         for i in 0..<2 { shape[i] = w.shape[i] ?? (w.open[i] ? "open" : nil) }
         if rest() != nil {
             // No cross-fade (bendy.ts): the rubber arms take over at once, and hand back only once home and still.
@@ -437,7 +472,7 @@ final class StageBendy {
             dx += leaveDx * StageEase.IN.at(p); a *= 1 - p
         }
         let dt = last != 0 ? min(0.05, max(0, CGFloat(now - last) / 1000)) : 1 / 60
-        last = now
+        last = now; lastDt = max(1 / 240, dt)
         want(now)
         if faceO != nil && now > faceTill { faceO = nil }
         var f = !w.face.isEmpty ? w.face : (faceO ?? "")
@@ -457,8 +492,17 @@ final class StageBendy {
         c.translateBy(x: x + dx, y: y)
         c.scaleBy(x: u, y: u)
         shadow(c)
+        let moved = mtx != 0 || mty != 0 || mrot != 0 || msc != 1
+        if moved {
+            c.saveGState()
+            c.translateBy(x: mtx + PX, y: -mty + PY)
+            if mrot != 0 { c.rotate(by: mrot * .pi / 180) }
+            if msc != 1 { c.scaleBy(x: msc == 0 ? 0.001 : msc, y: msc == 0 ? 0.001 : msc) }
+            c.translateBy(x: -PX, y: -PY)
+        }
         let k = fireM != nil ? fireK(now) : 0
         if k > 0.002, let m = fireM { paintLit(c, k, m) } else { paint(c) }
+        if moved { c.restoreGState() }
         let fo = frontIm != nil ? frontOp(now) : 0
         if fo > 0.002, let fi = frontIm {
             c.saveGState(); c.setAlpha(fo * alpha); stageImage(c, fi, frontR); c.restoreGState()
@@ -469,16 +513,25 @@ final class StageBendy {
 
     /** The shadow on the ground, smaller while up (outside the flame's light, as the web's .sf-shadow). */
     private func shadow(_ c: CGContext) {
-        let up = max(0, lift.x)
+        // None while the character is still below its ground (a leap coming up from under the screen).
+        let up = max(0, lift.x + mty), sk = max(0, 1 - up / 130)
+        if mty <= -4 || sk <= 0 { return }
         c.saveGState()
-        c.translateBy(x: 100, y: 247.8); c.scaleBy(x: (1 - up / 130) * wx(0), y: 1 - up / 130)
+        c.translateBy(x: 100 + mtx, y: 247.8); c.scaleBy(x: sk * wx(0) * msc, y: sk * msc)
         let rx: CGFloat = R.kid ? 46 : 56
         c.setFillColor(UIColor(white: 0, alpha: 0.16 * (1 - up / 100) * alpha).cgColor)
         c.fillEllipse(in: CGRect(x: -rx, y: -5.2, width: 2 * rx, height: 10.4))
         c.restoreGState()
     }
 
+    /// The body's turned picture's pose (the arms that act are left off it, as the pose's body).
+    private func turnPose() -> String { !free[0] ? "" : !free[1] ? "one" : "wave" }
     private func paint(_ c: CGContext) {
+        let ti = stageTurnIndex(myaw)
+        if ti != 0, let tb = P("b|" + turnPose() + "|y\(ti)"), let th = P("h|" + face + "|y\(ti)") ?? P("h||y\(ti)") {
+            turnedPaint(c, tb, th, CGFloat(ti) * 2 * .pi / CGFloat(STAGE_TURN_N)); return
+        }
+        yon = false; ph = [nil, nil]
         let cape = R.cape, live = ao > 0 || rest() == nil
         // Handing back (the hands home and still): the resting picture whole, the rubber arms fading out over it
         // (bendy.ts): the resting picture is never drawn over a rubber arm.
@@ -505,6 +558,34 @@ final class StageBendy {
         for i in 0..<2 { if let m = smear[i], let A = arms[i] { streak(c, A.H, m) } }
         if cape { for i in 0..<2 { if let A = arms[i] { hand(c, A, i) } } }
         alpha = full
+    }
+
+    /// The character turned round (bendy.ts `turnedFigure`): the pictures drawn at that angle, the rubber arms carried
+    /// round with it, the far arm behind the body, the near one in front; a hand going fast smears.
+    private func turnedPaint(_ c: CGContext, _ body: StagePart, _ head: StagePart, _ psi: CGFloat) {
+        yc = cos(psi); ys = sin(psi); yon = true
+        let cape = R.cape
+        var arms: [Arm?] = [nil, nil], z: [CGFloat] = [0, 0], sm: [[CGFloat]?] = [nil, nil]
+        for i in 0..<2 where free[i] {
+            let A = arm(i); arms[i] = A
+            z[i] = -(R.sh[i].x - 100) * ys + 4 * yc
+            let p0 = ph[i], vx = p0 != nil ? (A.H.x - p0!.x) / lastDt : 0, vy = p0 != nil ? (A.H.y - p0!.y) / lastDt : 0
+            ph[i] = A.H
+            sm[i] = bold ? smearAt(A.H.x, A.H.y, vx, vy) : nil
+        }
+        for i in 0..<2 { if let A = arms[i], z[i] < 0 { hose(c, A, 0); hand(c, A, i) } }
+        warp(c, body, 1)
+        if !cape { nearArms(c, arms, z, sm) }
+        self.head(c, head)
+        if cape { nearArms(c, arms, z, sm) }
+    }
+    private func nearArms(_ c: CGContext, _ arms: [Arm?], _ z: [CGFloat], _ sm: [[CGFloat]?]) {
+        for i in 0..<2 {
+            guard let A = arms[i], z[i] >= 0 else { continue }
+            hose(c, A, 0)
+            if let m = sm[i] { streak(c, A.H, m) }
+            hand(c, A, i)
+        }
     }
 
     /// How far in front of the body a sleeve lies: 0 near home, 1 once the hand has moved a good way off.
@@ -540,10 +621,11 @@ final class StageBendy {
         c.restoreGState()
     }
 
-    private func head(_ c: CGContext) {
+    /// `turned`: the head drawn turned round, its face already on it (no eyes or face over it).
+    private func head(_ c: CGContext, _ turned: StagePart? = nil) {
         let f = face
-        let h = P("h|" + f) ?? P("h|"), e = E("e|" + f) ?? E("e|")
-        let o = P("h|" + f) != nil ? P("o|" + f) : P("o|")
+        let h = turned ?? P("h|" + f) ?? P("h|"), e = turned != nil ? nil : E("e|" + f) ?? E("e|")
+        let o = turned != nil ? nil : P("h|" + f) != nil ? P("o|" + f) : P("o|")
         let slope = 2 * bend.x * fbend / (H * sq.x)
         let ang = atan(slope) * 0.9 + tilt.x * fhead * .pi / 180
         let cl: CGFloat = R.cape ? 0.6 : 1
@@ -643,9 +725,10 @@ final class StageBendy {
 
     // The arms: a soft hose from the shoulder (on the curve) to the hand, bowed outward and dragged behind.
     struct Arm { var S, C, W, H: CGPoint; var ang: CGFloat; var sd: CGFloat }
-    private func smearOf(_ i: Int) -> [CGFloat]? {
-        let X = hands[i][0], Yy = hands[i][1]
-        let vx = X.v, vy = Yy.v, sp = hypot(vx, vy), a = min(1, max(0, (sp - 520) / 480))
+    private func smearOf(_ i: Int) -> [CGFloat]? { let X = hands[i][0], Yy = hands[i][1]; return smearAt(X.x, Yy.x, X.v, Yy.v) }
+    /// A hand at (hX, hY) moving at (vx, vy) units a second: its smear, or nil.
+    private func smearAt(_ hX: CGFloat, _ hY: CGFloat, _ vx: CGFloat, _ vy: CGFloat) -> [CGFloat]? {
+        let sp = hypot(vx, vy), a = min(1, max(0, (sp - 520) / 480))
         if a <= 0 { return nil }
         let r = R.r, ux = vx / sp, uy = vy / sp
         var L = min(sp * 0.03, r * 1.7) * a
@@ -653,11 +736,11 @@ final class StageBendy {
             let c = faceAt(), m = c.r + r * 1.05
             for k in 1...8 {
                 let d = L * CGFloat(k) / 8
-                if hypot(X.x - ux * d - c.x, Yy.x - uy * d - c.y) < m { L = L * CGFloat(k - 1) / 8; break }
+                if hypot(hX - ux * d - c.x, hY - uy * d - c.y) < m { L = L * CGFloat(k - 1) / 8; break }
             }
         }
         if L < r * 0.25 { return nil }
-        return [a, X.x - ux * L, Yy.x - uy * L, ux, uy]
+        return [a, hX - ux * L, hY - uy * L, ux, uy]
     }
     private func streak(_ c: CGContext, _ H: CGPoint, _ m: [CGFloat]) {
         let r = R.r, nx = -m[4], ny = m[3], tt = r * (1 - 0.32 * m[0]), an = atan2(ny, nx)
@@ -671,8 +754,17 @@ final class StageBendy {
         c.restoreGState()
     }
     private func arm(_ i: Int) -> Arm {
-        let sd: CGFloat = i == 1 ? 1 : -1
-        let S = at(R.sh[i].x, R.sh[i].y), X = hands[i][0], Yy = hands[i][1], H = CGPoint(x: X.x, y: Yy.x)
+        var sd: CGFloat = i == 1 ? 1 : -1
+        var S = at(R.sh[i].x, R.sh[i].y)
+        let X = hands[i][0], Yy = hands[i][1]
+        var H = CGPoint(x: X.x, y: Yy.x)
+        if yon {
+            // Turned round (bendy.ts): the shoulder and the hand carried round the body, the hand a little in front of it,
+            // the elbow bowing out from the side the shoulder now shows on (seen from the side: backwards).
+            S.x = 100 + (S.x - 100) * yc; H.x = 100 + (H.x - 100) * yc + STAGE_HAND_Z * ys
+            let q = (R.sh[i].x - 100) * yc
+            sd = abs(q) > 8 ? (q > 0 ? 1 : -1) : ys > 0 ? -1 : 1
+        }
         let dx = H.x - S.x, dy = H.y - S.y, d = hypot(dx, dy) == 0 ? 1 : hypot(dx, dy)
         let L = R.len, a: CGFloat = d < L ? d * sqrt((L / d - 1) * 3 / 8) : 0
         var nx = -dy / d, ny = dx / d
@@ -1759,9 +1851,7 @@ public class StagePlugin: CAPPlugin, CAPBridgedPlugin {
         let key = (call.getString("scope") ?? "") + "|t|" + (call.getString("key") ?? "")
         let t = StageTrack()
         t.n = max(1, call.getInt("n") ?? 1)
-        let d = call.getArray("data") ?? []
-        t.d = [CGFloat](repeating: 0, count: t.n * TRACK_F)
-        for i in 0..<min(d.count, t.d.count) { t.d[i] = num(d[i]) }
+        t.d = stageTrackData(call.getArray("data") ?? [], t.n)
         t.faces = (call.getArray("faces") ?? []).map { ($0 as? String) ?? "" }
         if t.faces.isEmpty { t.faces = [""] }
         ui(call) { s, _ in s.lib[key] = t }
@@ -2064,9 +2154,7 @@ final class StageOpening {
             guard let x = v as? [String: Any] else { continue }
             let t = StageTrack()
             t.n = max(1, (x["n"] as? Int) ?? 1)
-            let d = (x["data"] as? [Any]) ?? []
-            t.d = [CGFloat](repeating: 0, count: t.n * TRACK_F)
-            for i in 0..<min(d.count, t.d.count) { t.d[i] = num(d[i]) }
+            t.d = stageTrackData((x["data"] as? [Any]) ?? [], t.n)
             t.faces = ((x["faces"] as? [Any]) ?? []).map { ($0 as? String) ?? "" }
             if t.faces.isEmpty { t.faces = [""] }
             p.lib[pre + "t|" + k] = t

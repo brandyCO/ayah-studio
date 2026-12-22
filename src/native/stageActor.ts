@@ -7,7 +7,8 @@ import { bendyData, isMyCode, parse, type Xp } from '../ui/figure';
 import { ENERGY, SIGNATURE, acted } from '../ui/rig';
 import type { Gesture } from '../ui/feelings';
 import { BendyStage, FEELS, type BendyInfo, type Cmd } from '../ui/bendyStage';
-import type { Want } from '../ui/bendy';
+import { MOVE_MS } from '../ui/stageMoves';
+import { TURN_N, turnIndex, type Want } from '../ui/bendy';
 import { myFigureCode, sparkle, type Actor } from '../ui/actor';
 import { keepHabit, persona, personaOf, restFace, type Persona } from '../data/persona';
 import { reduced } from '../ui/juice';
@@ -40,7 +41,7 @@ function build(r: Req): Promise<BuildRes> {
 // ---------- a move, as numbers: bendyStage.ts's own `want()` sampled 60 times a second (the same gestures, feelings and
 // poses as the page's bendy character), handed over once. Android runs the springs and draws (StageBendy.java).
 /** Fields of one frame: the body's targets, the hands, the drawn pose's hands and elbows, the hands' shapes, the face,
- *  where the pupils look, then the whole character's move (tx, ty, rot, zx, zy: bendy.ts Want). A missing hand or elbow
+ *  where the pupils look, then the whole character's move (tx, ty, rot, yaw, sc: bendy.ts Want). A missing hand or elbow
  *  is NUL. A track of the 28 fields before the move (an opening kept on the phone from an older version) still plays:
  *  the phones read each track's own stride. */
 export const TRACK_F = 33;
@@ -67,7 +68,7 @@ export function trackOf(info: BendyInfo, bold: boolean, feel: Persona, c: Cmd): 
     data.push(r3(w.lift), r3(w.sq), r3(w.bulge), r3(w.bend), r3(w.hip), r3(w.tilt), r3(w.dip), r3(w.snap), r3(w.arm), r3(w.wob),
       ...two(w.hands, 0), ...two(w.hands, 1), w.open[0] ? 1 : 0, w.open[1] ? 1 : 0,
       ...two(w.at, 0), ...two(w.at, 1), ...two(w.el, 0), ...two(w.el, 1), sh(0), sh(1), fi, look,
-      r3(w.tx), r3(w.ty), r3(w.rot), r3(w.zx), r3(w.zy));
+      r3(w.tx), r3(w.ty), r3(w.rot), r3(w.yaw), r3(w.sc));
   }
   return { n, faces, data };
 }
@@ -110,6 +111,11 @@ export interface StageActor extends Actor {
   /** Stands at `r` (CSS px of the page, scroll included); `win`: of the window, whatever scrolls under it (a moment's
    *  character: the page's scroll is not the kit screen's, Marwan 2026-12-08). */
   place(r: Rect, ms?: number, win?: boolean): void;
+  /** A big whole-body move (stageMoves.ts): leaps up from `rise` box units below its place, turns round in the air,
+   *  lands and cheers (10: higher, a tucked somersault, a turn on the way down). Resolved once it starts playing. */
+  leap(n: 5 | 10, rise?: number): Promise<void>;
+  /** Gets a leap ready ahead (its numbers and its turned pictures), so it starts the moment it is asked for. */
+  warmLeap(n: 5 | 10, rise?: number): Promise<void>;
   /** Resolved once its first pictures are with the phone. */
   readonly ready: Promise<void>;
   readonly native: true;
@@ -145,6 +151,18 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       send(scope, list);
     }));
   const faceReady = (xp: string) => (xp ? want('', xp, 'heo') : Promise.resolve());
+  /** The pictures a turn needs (a spin): the body without the arms that act and the head with this face, at turn `i` of
+   *  TURN_N (keys `b|pose|y{i}`, `h|face|y{i}`). */
+  const turnPose: Pose = info.hold === 'two' ? '' : info.hold === 'one' ? 'one' : 'wave';
+  // The turned pictures are only seen on the move (a spin passes each angle in a frame or two), so they are drawn a
+  // little softer: a fifth fewer pixels each way, a third less memory for the 30 of them.
+  const tpx = () => Math.round(px * 80) / 100;
+  const turnReady = (i: number, face: string) => Promise.all([
+    once(`${scope}|${turnPose}|y${i}`, () => build({ t: 'pieces', code, pose: turnPose, face: '', want: 'b', px: tpx(), turn: (i * 360) / TURN_N })
+      .then((r) => send(scope, [{ key: `b|${turnPose}|y${i}`, part: r.pieces?.b?.p ?? null }]))),
+    once(`${scope}|${rest}|${face}|y${i}`, () => build({ t: 'pieces', code, pose: '', face: face || rest, want: 'h', px: tpx(), turn: (i * 360) / TURN_N })
+      .then((r) => send(scope, [{ key: `h|${face}|y${i}`, part: r.pieces?.h?.p ?? null }]))),
+  ]);
   /** The body the arms act on (a move waits for it). */
   const arms = () => (info.hold === 'two' ? Promise.resolve() : want(info.hold === 'one' ? 'one' : 'wave', '', 'b'));
   /** The pictures every screen needs: the rest pieces first and alone, since the phone draws nothing without them (6x
@@ -159,7 +177,13 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
     const key = `${who}|${bold ? 1 : 0}|${JSON.stringify(c)}`;
     return once(`${scope}|${key}`, async () => {
       const t = trackOf(info, bold, who, c);
-      await Promise.all([arms(), ...t.faces.map(faceReady)]);
+      // The turned pictures the move shows (each angle with the face it wears there).
+      const turns = new Map<string, [number, string]>();
+      for (let i = 0; i < t.n; i++) {
+        const y = turnIndex(t.data[i * TRACK_F + 31]), fc = t.faces[t.data[i * TRACK_F + 26]] ?? '';
+        if (y) turns.set(`${y}|${fc}`, [y, fc]);
+      }
+      await Promise.all([arms(), ...t.faces.map(faceReady), ...[...turns.values()].map(([y, fc]) => turnReady(y, fc))]);
       call('track', { scope, key, n: t.n, faces: t.faces, data: t.data });
       return key;
     });
@@ -260,6 +284,16 @@ export function stageActor(cls = '', code: string | null = myFigureCode(), width
       stopHabit();
       window.clearTimeout(follow);
       call('hide', { id, dx, ms });
+    },
+    leap(n, rise = 0) {
+      if (gone || reduced()) return Promise.resolve();
+      const g = n === 10 ? 'leap10' : 'leap5';
+      lastAct = performance.now();
+      return ready({ e: ENERGY[who], g, ms: MOVE_MS[g], k: rise }).then((key) => { if (key && !gone) call('act', { id, a: 'play', key }); });
+    },
+    warmLeap(n, rise = 0) {
+      const g = n === 10 ? 'leap10' : 'leap5';
+      return ready({ e: ENERGY[who], g, ms: MOVE_MS[g], k: rise }).then(() => {});
     },
     hop(k = 0.5) { cmd(bold && k >= 0.8 ? { g: 'boldhop', ms: 1250 } : { g: 'hop', k: bold ? Math.min(1, k * 1.25) : k, ms: 480 + 160 * k }); },
     // a long cheer (the power-up holds one for its whole moment) keeps its length; a plain one plays its script's own

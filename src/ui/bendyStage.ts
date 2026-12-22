@@ -8,6 +8,7 @@
 // - Bold (a chest, a level, a new league): the hop and the cheer posed like an animator's keys (bendy.ts `POSED`), the
 //   head stretching, the eyes popping, the hands smearing. Calm everywhere else.
 import { Bendy, FEELS, GESTURES, POSED, W0, type BendyRig, type Feel, type Want } from './bendy';
+import { MOVES } from './stageMoves';
 import { SCRIPTS, type Keys } from './feelings';
 import type { EyesPart, Part, Piece, Req } from './folkPlay';
 
@@ -99,7 +100,7 @@ export class BendyStage {
     this.cur = { g: c.g, t0: now, d, k: c.k ?? 0.5, dir: c.dir ?? 1, e: c.e ?? this.e };
     // The faces it will wear, asked for now so they are here when it gets there.
     if (s?.pose) this.faceOf(this.info.faces[s.pose] ?? '');
-    if (c.g === 'boldhop' || c.g === 'boldcheer') { this.faceOf('laugh'); this.faceOf('wow'); this.faceOf('happy'); }
+    if (c.g === 'boldhop' || c.g === 'boldcheer' || MOVES[c.g]) { this.faceOf('laugh'); this.faceOf('wow'); this.faceOf('happy'); }
   }
   face(xp: string | null, ms: number, now: number) {
     this.faceO = xp ? { xp, until: ms > 0 ? now + ms : Infinity } : null;
@@ -146,6 +147,8 @@ export class BendyStage {
   }
   private gesture(g: string, t: number, d: number, k: number, dir: number, e: number): Want {
     const I = this.info, R = I.rig;
+    const mv = MOVES[g];
+    if (mv) { const w = mv(t, d, R, this.t, k); w.hands = this.side(w.hands); w.open = this.side(w.open) as boolean[]; return w; }
     if (g === 'boldhop') { const w = POSED.hop(t, d, R, this.t); w.hands = this.side(w.hands); w.open = this.side(w.open) as boolean[]; return w; }
     if (g === 'boldcheer') { const w = POSED.cheer(t, d, R, this.t); w.hands = this.side(w.hands); w.open = this.side(w.open) as boolean[]; return w; }
     if (g === 'hop') {

@@ -59,4 +59,7 @@ W.__state = async (st: string, o: Record<string, unknown> = {}) => { const { cha
 /** Plays move `g` (an Actor method) on both sides. */
 W.__play = (g: string) => { for (const x of [...web, ...nat]) (x as unknown as Record<string, () => void>)[g]?.(); };
 W.__frames = () => frames;
+/** window.__leap(n, rise): the big leap (stageMoves.ts) on the native ones; __warmLeap gets it ready first. */
+W.__leap = (n: 5 | 10, rise?: number) => Promise.all(nat.map((x) => x.leap(n, rise)));
+W.__warmLeap = (n: 5 | 10, rise?: number) => Promise.all(nat.map((x) => x.warmLeap(n, rise)));
 W.__calls = () => calls.splice(0);

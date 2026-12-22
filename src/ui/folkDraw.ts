@@ -263,11 +263,30 @@ async function rideKit(d: Doc, px: number): Promise<RideKit | null> {
 }
 /** The pieces of one character in one pose and face, `px` pixels per unit (`want`: b body, f held in front, u raised arm, o over the eyes,
  *  a waving forearm, h head, e eyes, m what is held (to swing it), r a ridden mount). */
-export async function pieces(code: string, pose: Pose, face: Xp | null, want: string, px: number): Promise<Record<string, Piece>> {
+export async function pieces(code: string, pose: Pose, face: Xp | null, want: string, px: number, turn = 0): Promise<Record<string, Piece>> {
   const f = parse(code);
   if (!f) return {};
   const out: Record<string, Piece> = {};
   const ride = rides(f);
+  // Turned round (`turn` degrees, a spin): the body without the arms that act (as the pose's body) and the head whole,
+  // its face drawn on it and slid round (figure.ts headTurn); the eyes go with it. A rider never turns.
+  if (turn % 360) {
+    if (ride) return out;
+    if (want.includes('b')) {
+      const d = read(figureSvg(f, { still: true, turn }));
+      const off = pose === 'wave' ? ['fg-tarm'] : pose === 'one' ? ['fg-tarm0'] : [];
+      for (const n of all(d.root, (n) => off.some((c) => has(n, c)))) cut(n);
+      const bob = first(d.root, (n) => has(n, 'fg-bob'));
+      out.b = { k: 'b', p: await shot(d, bob ? bob.k.filter((n) => !['fg-head', 'fg-fore', 'fg-up', 'fg-wv'].some((c) => has(n, c))) : [], px) };
+    }
+    if (want.includes('h')) {
+      const d = read(figureSvg(f, { still: true, turn, ...(face ? { xp: face } : {}) }));
+      const head = first(d.root, (n) => has(n, 'fg-head'));
+      const p = head ? await shot(d, [head], px) : null;
+      if (p) out.h = { k: 'h', p };
+    }
+    return out;
+  }
   const svg = (o: Parameters<typeof figureSvg>[1]) => figureSvg(f, ride ? { ...o, ride: true } : o);
   if (want.includes('r')) out.r = { k: 'r', p: ride ? await rideKit(read(svg({ still: true })), px) : null };
   // Body and what is held over the head: the pose's. A waving body has its resting arms (and what they hold) taken

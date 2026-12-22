@@ -12,7 +12,8 @@ export interface NPart { png: string; x: number; y: number; w: number; h: number
 export interface NEyes { whole?: NPart; white?: NPart; pupil?: NPart; lid?: NPart; blink: boolean; c: [number, number]; s: [number, number] }
 export type NPiece = { k: 'b' | 'f' | 'u' | 'h' | 'o'; p: NPart | null } | { k: 'a'; p: (NPart & { o: [number, number] }) | null } | { k: 'e'; p: NEyes | null };
 
-export type BuildReq = { id: number; t: 'pieces'; code: string; pose: Pose; face: string; want: string; px: number };
+/** `turn`: the pieces drawn turned round that many degrees (a spin's pictures, bendy.ts TURN_N). */
+export type BuildReq = { id: number; t: 'pieces'; code: string; pose: Pose; face: string; want: string; px: number; turn?: number };
 export type BuildRes = { id: number; pieces?: Record<string, NPiece>; err?: string };
 
 async function png(p: Part | null | undefined): Promise<NPart | null> {
@@ -35,7 +36,7 @@ async function eyes(e: EyesPart): Promise<NEyes> {
 
 /** Draws the parts one request asks for (in the worker, or on the page where workers cannot draw: the iPhone). */
 export async function run(r: BuildReq): Promise<BuildRes> {
-  const ps = await pieces(r.code, r.pose, (r.face || null) as Xp | null, r.want, r.px);
+  const ps = await pieces(r.code, r.pose, (r.face || null) as Xp | null, r.want, r.px, r.turn ?? 0);
   const out: Record<string, NPiece> = {};
   for (const [k, v] of Object.entries(ps) as [string, Piece][]) {
     if (v.k === 'r' || v.k === 'm') continue; // a ridden mount / a second arm piece: not drawn natively yet

@@ -358,13 +358,13 @@ export function turnRigid(svg: string, psi: number, prof: Profile, o: { min?: nu
     X = Math.max(-Math.max(0, lim), Math.min(Math.max(0, lim), X));
     // Fading out over its last turn before it goes (no pop in a slow turn).
     const op = Math.min(1, (H + margin - Math.abs(a)) / 0.22);
-    place.set(r, `translate(${r2(X)} ${r2(cy)}) scale(${r2(sc * 1000) / 1000} 1) translate(${r2(-cx)} ${r2(-cy)})"${op < 1 ? ` opacity="${r2(op)}` : ''}`);
+    place.set(r, `transform="translate(${r2(X)} ${r2(cy)}) scale(${r2(sc * 1000) / 1000} 1) translate(${r2(-cx)} ${r2(-cy)})"${op < 1 ? ` opacity="${r2(op)}"` : ''}`);
   }
   let out = '';
   items.forEach((it, i) => {
     if (!it.b) { out += it.s; return; }
     const t = place.get(find(i));
-    if (t && (!o.only || it.s.includes(o.only))) out += `<g transform="${t}">${it.s}</g>`;
+    if (t && (!o.only || it.s.includes(o.only))) out += `<g ${t}>${it.s}</g>`;
   });
   return out;
 }

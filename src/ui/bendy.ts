@@ -25,7 +25,16 @@ export interface BendyRig {
 export interface BendyLook {
   body: Part | null; rest?: Part | null; fore?: Part | null;
   head: (face: string) => Part | null; eyes: (face: string) => EyesPart | null; over: (face: string) => Part | null;
+  /** The character turned round (a spin, a turn to look): the body (without the arms that act) and the head (its face
+   *  drawn on, slid round it) drawn at turn `i` of TURN_N (figure.ts `turn`), or null where they are not drawn yet. */
+  turned?: (i: number, face: string) => { body: Part | null; head: Part | null } | null;
 }
+/** How many angles a turn is drawn at (TURN_N pictures round, 22.5° apart). */
+export const TURN_N = 16;
+/** Which of the TURN_N pictures shows a turn of `yaw` degrees (0 = facing the viewer). */
+export const turnIndex = (yaw: number) => ((Math.round(yaw / (360 / TURN_N)) % TURN_N) + TURN_N) % TURN_N;
+/** How far in front of the body a hand is carried while the character is turned (box units). */
+const HAND_Z = 10;
 /** What the player may move: which arms are free (a held item keeps its hand), and where the drawing's rest arms are. */
 export interface BendyOpts { free?: boolean[]; phase?: number }
 /** How a personality moves (owner's four): softer or snappier springs, bigger or smaller bends. */
@@ -69,16 +78,18 @@ export interface Want {
   /** Looser springs this moment (a landing that wobbles out like jelly): the body's damping times this. */
   wob: number;
   /** The whole character moved as one, the gesture's own path (no spring): `tx` right and `ty` up (box units, so a leap
-   *  can start below the screen), `rot` turned clockwise (degrees, a somersault) and `zx` / `zy` scaled (a spin is `zx`
-   *  through −1), all about the middle of the body (PIVOT). Its shadow stays on the ground. */
-  tx: number; ty: number; rot: number; zx: number; zy: number;
+   *  can start below the screen), `rot` turned clockwise in the picture's plane (degrees: a somersault, the body tucked),
+   *  `yaw` turned round on the spot (degrees, 0 facing the viewer, 90 facing right: drawn from pictures of the character
+   *  at that angle, never a flat cut-out squeezed) and `sc` scaled, all about the middle of the body (PIVOT). Its
+   *  shadow stays on the ground. */
+  tx: number; ty: number; rot: number; yaw: number; sc: number;
 }
 /** Where the whole character turns and scales about (box units: the middle of the body, the head and feet included). */
 export const PIVOT = [100, 160];
 /** `t` seconds into a gesture lasting `d`; `T` the clock (a rider's gestures keep time with the gait). */
 export type Gesture = (t: number, d: number, rig: BendyRig, T: number) => Want;
 
-export const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1, at: null, el: null, shape: null, dip: 0, tx: 0, ty: 0, rot: 0, zx: 1, zy: 1 });
+export const W0 = (): Want => ({ lift: 0, sq: 1, bulge: 0, bend: 0, hip: 0, tilt: 0, face: '', hands: [null, null], open: [false, false], snap: 1, arm: 1, wob: 1, at: null, el: null, shape: null, dip: 0, tx: 0, ty: 0, rot: 0, yaw: 0, sc: 1 });
 const ss = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const seg = (t: number, a: number, b: number) => ss((t - a) / (b - a));
 
@@ -218,8 +229,13 @@ export class Bendy {
   private free: boolean[];
   /** Where the pupils look (the figure's own units, as its darting eyes), set by the caller each frame. */
   look = [0, 0];
-  /** The whole character's move this frame (Want tx, ty, rot, zx, zy). */
-  private g = [0, 0, 0, 1, 1];
+  /** The whole character's move this frame (Want tx, ty, rot, yaw, sc). */
+  private g = [0, 0, 0, 0, 1];
+  /** While turned: cos and sin of the turn drawn (the arms are carried round with it), else null. */
+  private yp: number[] | null = null;
+  /** Where each hand was last drawn while turned, and the time step since (its smear comes from how fast it went). */
+  private ph: (number[] | null)[] = [null, null];
+  private dt = 1 / 60;
   private neck = [100, 125];
   private t = 0;
   face = '';
@@ -260,7 +276,7 @@ export class Bendy {
     for (let i = 0; i < 2; i++) this.elT[i] = w.el?.[i] && this.free[i] ? w.el[i] : null;
     for (let i = 0; i < n; i++) this.tick(h, w);
     this.t += dt; this.face = w.face; this.open = w.open;
-    this.g[0] = w.tx ?? 0; this.g[1] = w.ty ?? 0; this.g[2] = w.rot ?? 0; this.g[3] = w.zx ?? 1; this.g[4] = w.zy ?? 1;
+    this.g[0] = w.tx ?? 0; this.g[1] = w.ty ?? 0; this.g[2] = w.rot ?? 0; this.g[3] = w.yaw ?? 0; this.g[4] = w.sc ?? 1; this.dt = dt;
     this.shape = [0, 1].map((i) => w.shape?.[i] ?? (w.open[i] ? 'open' : null));
     // The rubber arms take over the moment a free hand is asked to move (the hands are still home then, where the two
     // lie in the same place) and hand back to the drawn ones only once both hands are home again and still, fading out
@@ -356,21 +372,41 @@ export class Bendy {
     }
     // The shadow on the ground, smaller while up (and none while the character is still below its ground: a leap
     // coming up from under the screen).
-    const [gx, gy, gr, gzx, gzy] = this.g, up = Math.max(0, this.lift.x + gy), sk = Math.max(0, 1 - up / 130);
+    const [gx, gy, gr, gyaw, gsc] = this.g, up = Math.max(0, this.lift.x + gy), sk = Math.max(0, 1 - up / 130);
     if (this.base === 250 && gy > -4 && sk > 0) {
-    ctx.save(); ctx.translate(100 + gx, 247.8); ctx.scale(sk * this.wx(0) * Math.min(1, Math.abs(gzx) * 0.5 + 0.5), sk);
+    ctx.save(); ctx.translate(100 + gx, 247.8); ctx.scale(sk * this.wx(0) * gsc, sk * gsc);
     ctx.beginPath(); ctx.ellipse(0, 0, R.kid ? 46 : 56, 5.2, 0, 0, Math.PI * 2); ctx.fillStyle = `rgba(0,0,0,${0.16 * Math.max(0, 1 - up / 100)})`; ctx.fill(); ctx.restore();
     }
-    const moved = gx !== 0 || gy !== 0 || gr !== 0 || gzx !== 1 || gzy !== 1;
+    const moved = gx !== 0 || gy !== 0 || gr !== 0 || gsc !== 1;
     if (moved) {
       ctx.save();
       ctx.translate(gx + PIVOT[0], -gy + PIVOT[1]);
       if (gr) ctx.rotate((gr * Math.PI) / 180);
-      ctx.scale(gzx || 0.001, gzy || 0.001);
+      if (gsc !== 1) ctx.scale(gsc || 0.001, gsc || 0.001);
       ctx.translate(-PIVOT[0], -PIVOT[1]);
     }
-    this.figure(ctx);
+    const ti = turnIndex(gyaw), T = ti ? this.L.turned?.(ti, this.face) ?? this.L.turned?.(ti, '') : null;
+    if (T?.body && T.head) this.turnedFigure(ctx, T.body, T.head, (ti * 2 * Math.PI) / TURN_N);
+    else { this.yp = null; this.ph = [null, null]; this.figure(ctx); }
     if (moved) ctx.restore();
+  }
+  /** The character turned round: the pictures drawn at that angle, the rubber arms carried round with it (shoulders and
+   *  hands where the turn puts them), the far arm behind the body, the near one in front; a hand going fast smears. */
+  private turnedFigure(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, body: Part, head: Part, psi: number) {
+    const c = Math.cos(psi), s = Math.sin(psi), cape = !!this.capePath;
+    this.yp = [c, s];
+    const arms = [0, 1].filter((i) => this.free[i]).map((i) => {
+      const A = this.arm(i), z = -(this.R.sh[i][0] - 100) * s + 4 * c, p = this.ph[i];
+      const v = p ? [(A.H[0] - p[0]) / this.dt, (A.H[1] - p[1]) / this.dt] : [0, 0];
+      this.ph[i] = [A.H[0], A.H[1]];
+      return { i, A, z, m: this.v2 ? this.smearAt(A.H, v[0], v[1]) : null };
+    });
+    for (const { i, A, z } of arms) if (z < 0) { this.hose(ctx, A, 'all'); this.hand(ctx, A, i); }
+    this.warp(ctx, body);
+    const near = (pass: boolean) => { for (const { i, A, z, m } of arms) if (z >= 0 && pass) { this.hose(ctx, A, 'all'); if (m) this.streak(ctx, A.H, m); this.hand(ctx, A, i); } };
+    near(!cape);
+    this.head(ctx, head);
+    near(cape);
   }
   private figure(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
     // Arms behind a hijab's cape are drawn in two: the upper arm under the head (the cape), the forearm over it.
@@ -436,9 +472,10 @@ export class Bendy {
       ctx.restore();
     }
   }
-  private head(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) {
+  /** `turned`: the head drawn turned round, its face already on it. */
+  private head(ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, turned?: Part) {
     const L = this.L, f = this.face, n = this.neck;
-    const h = L.head(f) ?? L.head(''), e = L.eyes(f) ?? L.eyes(''), o = L.head(f) ? L.over(f) : L.over('');
+    const h = turned ?? L.head(f) ?? L.head(''), e = turned ? null : L.eyes(f) ?? L.eyes(''), o = turned ? null : L.head(f) ? L.over(f) : L.over('');
     // Turned with the curve at the top of the body, plus its own tilt; squashed a beat after the body.
     const slope = (2 * this.bend.x * this.feel.bend) / (this.H * this.sq.x);
     const ang = Math.atan(slope) * 0.9 + (this.tilt.x * this.feel.head * Math.PI) / 180;
@@ -532,10 +569,12 @@ export class Bendy {
   }
   // ---------- the arms: a soft hose from the shoulder (on the curve) to the hand, bowed outward and dragged behind
   /** A hand moving fast: how far back along its path it smears (P) and how strongly (a, 0–1). Never into the face. */
-  private smearOf(i: number) {
-    const h = this.hands[i], vx = h.x.v, vy = h.y.v, sp = Math.hypot(vx, vy), a = Math.min(1, Math.max(0, (sp - 520) / 480));
+  private smearOf(i: number) { const h = this.hands[i]; return this.smearAt([h.x.x, h.y.x], h.x.v, h.y.v); }
+  /** A hand at `H` moving at (vx, vy) units a second: its smear, or null. */
+  private smearAt(H: number[], vx: number, vy: number) {
+    const sp = Math.hypot(vx, vy), a = Math.min(1, Math.max(0, (sp - 520) / 480));
     if (a <= 0) return null;
-    const r = this.R.r, ux = vx / sp, uy = vy / sp, H = [h.x.x, h.y.x];
+    const r = this.R.r, ux = vx / sp, uy = vy / sp;
     let L = Math.min(sp * 0.03, r * 1.7) * a;
     if (this.headC) {
       // Shortened where the path back would cross the face (a smear is the hand, and a hand never covers the face).
@@ -557,8 +596,16 @@ export class Bendy {
     ctx.lineTo(H[0] - nx * r, H[1] - ny * r); ctx.closePath(); ctx.fill();
   }
   private arm(i: number, at?: number[]) {
-    const R = this.R, sd = i ? 1 : -1;
-    const S = this.at(R.sh[i][0], R.sh[i][1]), Hs = this.hands[i], H = at ?? [Hs.x.x, Hs.y.x];
+    const R = this.R, Hs = this.hands[i], S = this.at(R.sh[i][0], R.sh[i][1]), H = at ? [at[0], at[1]] : [Hs.x.x, Hs.y.x];
+    let sd = i ? 1 : -1;
+    const yp = this.yp;
+    if (yp) {
+      // Turned round: the shoulder and the hand carried round the body (the hand a little in front of it), and the
+      // elbow bowing out from the side the shoulder now shows on (seen from the side: backwards).
+      S[0] = 100 + (S[0] - 100) * yp[0]; H[0] = 100 + (H[0] - 100) * yp[0] + HAND_Z * yp[1];
+      const q = (R.sh[i][0] - 100) * yp[0];
+      sd = Math.abs(q) > 8 ? Math.sign(q) : yp[1] > 0 ? -1 : 1;
+    }
     const dx = H[0] - S[0], dy = H[1] - S[1], d = Math.hypot(dx, dy) || 1;
     // Its length: an arm can stretch like rubber, never shrink; a shorter reach bows it (the elbow, soft).
     const L = R.len, a = d < L ? d * Math.sqrt(((L / d) - 1) * 3 / 8) : 0;

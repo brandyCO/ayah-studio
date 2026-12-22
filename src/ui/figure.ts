@@ -2169,7 +2169,8 @@ function bodyTurn(f: Fig, P: Plan, psi: number, nape: string): string {
   const arms = [-1, 1].map((sd) => {
     const S0 = shoulder(P, sd), R = restArm(P, sd), sx = X(S0[0], 0), hx = X(R.x, 9);
     const e = Math.abs(sx) < .5 ? sd * (cs < 0 ? -1 : 1) : Math.sign(sx);
-    return { z: Z(R.x, 9), svg: arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, k, skin, e, { x: hx, y: R.y }, { rim: true, cuff, watch: f.acc === 1 && sd < 0 }) };
+    // (each arm in a group of its own: the phone's turned body is drawn without the arms that act, folkDraw.ts)
+    return { z: Z(R.x, 9), svg: `<g class="fg-tarm fg-tarm${sd < 0 ? 0 : 1}">${arm5({ ...P, sh: [Math.abs(sx), P.sh[1]] }, k, skin, e, { x: hx, y: R.y }, { rim: true, cuff, watch: f.acc === 1 && sd < 0 })}</g>` };
   });
   for (const a of arms) if (a.z < -1) s += a.svg;
   // The robe: its back (and what is carried on it, and long hair down the back), then its front.

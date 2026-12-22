@@ -48,6 +48,7 @@ export class Nat {
       rest: P('b|') ?? null, fore: P('f|') ?? null,
       head: (x: string) => P('h|' + x) ?? null, eyes: (x: string) => (lib.get(this.o.scope + '|e|' + x) as EyesPart | undefined) ?? null,
       over: (x: string) => P('o|' + x) ?? null,
+      turned: (i: number, x: string) => { const tp = hold === 'two' ? '' : act; return { body: P(`b|${tp}|y${i}`) ?? null, head: P(`h|${x}|y${i}`) ?? null }; },
     };
     const [k, damp, bend, arms, head] = this.o.feel;
     const free = hold === 'two' ? [false, false] : hold === 'one' ? [true, false] : [true, true];
@@ -65,7 +66,7 @@ export class Nat {
         w.at = [two(o + 16), two(o + 18)]; w.el = [two(o + 20), two(o + 22)];
         w.shape = [SHAPES[d[o + 24]] ?? null, SHAPES[d[o + 25]] ?? null];
         w.face = this.cur.faces[d[o + 26]] ?? ''; (w as J).lookX = d[o + 27];
-        [w.tx, w.ty, w.rot, w.zx, w.zy] = d.slice(o + 28, o + 33);
+        [w.tx, w.ty, w.rot, w.yaw, w.sc] = d.slice(o + 28, o + 33);
         return w;
       }
     }
