@@ -21,7 +21,7 @@ const DEVICE = new Set([
   'deviceId', 'syncMeta', 'kvMeta', 'journeyOthers', 'remoteConfig', 'perfLog', 'speedSent', 'fpsLog', 'liteMode', 'warmedUp', 'studioUsed', 'readerText',
   'lastPage', 'bootLook', 'listenKept', 'favKept', 'kidsKept', 'favAnyNet', 'stockPages', 'popular', 'rankCache', 'rankOutbox', 'circles',
   'mushafKept', 'mushafOk', 'mushafAsked', 'qcfDropped', 'reportQueue', 'rankFigureSent', 'rankRoomSent', 'rankSent', 'rankShowSent', 'rankXp',
-  'asrToday', 'prayerLocAt', 'devoted', 'exportQuality', 'pactMark', 'vitals', 'rankProfiles', 'lampWall', 'usage', 'usageOff', 'meTabAv', 'myLookNow', 'myFx', 'obProgress', 'streakCardSig', 'openingSig', 'stageWorker',
+  'asrToday', 'prayerLocAt', 'devoted', 'exportQuality', 'pactMark', 'vitals', 'rankProfiles', 'rankPlays', 'lampWall', 'usage', 'usageOff', 'meTabAv', 'myLookNow', 'myFx', 'obProgress', 'streakCardSig', 'openingSig', 'stageWorker',
   // Synced by their own documents (cloud/sync.ts).
   'prefsAt', 'draftsDeleted', 'bookmarks', 'journey', 'readLog', 'garden', 'goals', ...SYNCED_PREFS,
 ]);

@@ -1004,6 +1004,21 @@ export function unitFeat(course: string, unit: string): number | null {
   const i = (FEAT_COURSES as readonly string[]).indexOf(course), u = Number(unit.replace(/^\D+/, ''));
   return i < 0 || !(u >= 1 && u <= 999) ? null : (i + 1) * 1000 + u;
 }
+// —— XP farming signs (2026-12-22; flag only: the owner looks, nothing is ever taken away or lowered) ——
+const PLAYS = 'rankPlays';
+/** A course lesson just ended (courseRun.ts). Answers under 1.2 s each over 8 or more (the whole lesson, feedback and
+ *  all), or the same lesson finished a 5th, 10th… time today, are noted for the owner (rank_farm_flag → rank_farm_v). */
+export function notePace(ref: string, ms: number, answers: number, resumed = false) {
+  if (!account()) return;
+  const d = rankDay();
+  let p: { d: string; n: Record<string, number> } = { d, n: {} };
+  try { const v = JSON.parse(localStorage.getItem(PLAYS) ?? 'null'); if (v?.d === d && v.n) p = v; } catch { /* ignore */ }
+  const n = (p.n[ref] = (p.n[ref] ?? 0) + 1);
+  try { localStorage.setItem(PLAYS, JSON.stringify(p)); } catch { /* ignore */ }
+  const each = answers >= 8 && !resumed ? Math.round(ms / answers) : 0;
+  if (each && each < 1200) void rpc('rank_farm_flag', { d, k: 'fast', n: each, ref }).catch(() => undefined);
+  if (n >= 5 && n % 5 === 0) void rpc('rank_farm_flag', { d, k: 'repeat', n, ref }).catch(() => undefined);
+}
 export interface Feat { id: number; kind: FeatKind; n: number; at: string; cheers?: number; cheered?: boolean; by?: string[] }
 export type FriendFeat = Feat & Row;
 export interface Feats { friends: FriendFeat[]; mine: Feat[] }

@@ -3183,6 +3183,14 @@ Ideas doc: Claude Doc "Kids space: ideas to grow it" (section "Learn tab: the ju
       badges** (`src/data/monthBadge.ts`, art `src/ui/monthBadge.ts`): 20–50 goal chests opened in a Hijri month win its badge
       and 100 Light (Goals card, Stats shelf). **Friends' wins in News**: a course unit finished (`unit` feat, n = course × 1000 +
       unit) and a month badge (`month` feat). Migration `20261222100000_league_goal_boost.sql`, pgTAP `league_goal_boost.test.sql`
+- [x] XP farming flags + hadith level (owner approval 2026-12-22, hadith method doc "What Duolingo's language test adds"):
+      **flag only, never punished** — a course lesson answered under 1.2 s an answer over 8+ answers, or the same lesson
+      finished a 5th, 10th… time in a day, is noted (`notePace()` in `src/together/ranks.ts` from `courseRun.finish()`,
+      `rank_farm_flag(d, k, n, ref)`, ≤ 30 a day, kept 90 days); the owner reads the view `rank_farm_v` (fast lessons,
+      replays, days at the 20-lesson cap, this week's XP) in the Supabase SQL editor. Migration
+      `20261222110000_rank_farm_flags.sql`, pgTAP `rank_farm_flags.test.sql`. **Hadith level** on your own profile (once a
+      hadith was met): Met / Understood / By heart / Lived of the Forty (`src/data/hadithLevel.ts`, owned by the courses
+      thread; tap → the card album)
 
 ## Repository layout (target)
 

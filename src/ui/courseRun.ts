@@ -1100,6 +1100,8 @@ export class LessonRun {
     const { c, unitId, test, which, map, units, u, step } = this.p;
     const ms = Date.now() - this.started;
     const acc = this.asked ? Math.round((this.right / this.asked) * 100) : 100;
+    // XP farming signs for the owner: impossibly fast answers, the same lesson replayed (flag only; together/ranks.ts)
+    void import('../together/ranks').then((r) => r.notePace(`${c}/${unitId}/${this.p.mode ?? (test ? which : step)}`, ms, this.asked, this.resumed)).catch(() => {});
     if (this.p.mode) { await this.finishExtra(ms, acc); return; }
     if (test) {
       const pass = this.mistakes <= 3;
