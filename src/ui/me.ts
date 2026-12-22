@@ -66,7 +66,8 @@ import { dayCard, whyHere } from './firstSteps';
 import { openPicker } from './todayCard';
 import { currentPlan, journeyState } from '../data/journeys';
 import { loadMushaf, type Mushaf } from '../data/mushaf';
-import { fe } from '../i18n/front';
+import { fe, type FrontKey } from '../i18n/front';
+import { AGES, learnerAge, setLearnerAge } from '../data/learner';
 import { daysOpened, markRevealed, newReveal, revealed } from '../data/reveal';
 import { boostsLeft, giftsOn, useBoost } from '../data/weekGift';
 import { seasonCard } from './seasonCard';
@@ -1806,6 +1807,9 @@ export function showMeSettings(root: HTMLElement, at?: string): () => void {
         h('b', { class: 'set-label' }, t('me.pageTime')),
         h('p', { class: 'muted small' }, t('me.pageTimeHelp')),
         chips(PAGE_TIMES, (x) => x === pageSeconds(), timeLabel, (x) => setPageSeconds(x)),
+        h('b', { class: 'set-label' }, fe('ob.whoSet')),
+        h('p', { class: 'muted small' }, fe('ob.whoSetHelp')),
+        chips(AGES, (x) => x === learnerAge(), (x) => fe(`ob.b.${x}` as FrontKey), (x) => setLearnerAge(learnerAge() === x ? null : x)),
         mushafOfflineRow()),
       section(t('fav.section'),
         favouriteIds().length ? favouritesSection(favouriteIds().map(reciterById), paint) : h('p', { class: 'muted small' }, t('fav.sectionHelp')))],

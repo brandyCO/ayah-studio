@@ -23,6 +23,8 @@ export interface ObOpt { id: string; title: string; sub?: string; ic?: string; n
 export interface ObView {
   s: string; i: number; n: number; back: boolean; skip: boolean; line: string; hint?: string; opts: ObOpt[];
   go: string; goOff: boolean; ask: boolean; flame?: boolean; safe?: string; hifz?: HifzGoalModel | null; gifts?: boolean;
+  /** "How old is the learner?": a number picker (− the number +, quick numbers under it); picks are `n:-1`, `n:+1`, `n:{age}` */
+  age?: { n: number | null; quick: number[]; label: string; less: string; more: string };
 }
 export interface ObCtx {
   code: string; view(): ObView; pick(id: string): void; next(): void; back(): void; skip(): void; gifts(): void;
@@ -101,10 +103,23 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     };
 
     const below: N[] = [];
-    function TALK_H() { return v.hint || v.opts.length || v.hifz ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24 - (v.gifts ? 14 + 60 : 0) - (v.safe ? 14 + 44 : 0)); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
+    function TALK_H() { return v.hint || v.opts.length || v.hifz || v.age ? undefined : Math.max(0, H - (sf.t + 12 + 40 + 8) - (12 + 56 + 5 + 16 + sf.b) - 8 - 24 - (v.gifts ? 14 + 60 : 0) - (v.safe ? 14 + 44 : 0)); } // the body's own padding (8 + 16) and a little room: never taller than the screen, so it never scrolls
     const hT = cssText('p:ob-hint', PG);
     if (v.hint) below.push(tx(v.hint, hT.z!, hT.c ?? L.muted, { wt: hT.wt, lh: hT.lh }));
     if (v.opts.length) below.push(colN({ gap: 10 }, ...v.opts.map((o, k) => opt(o, icK[k] || undefined))));
+    if (v.age) {
+      // The option buttons' own look (.ob-opt), so the picker sits in the same family as every other answer.
+      const A = v.age, oB = cssBox('button:ob-opt', LI), on = cssBox('button:ob-opt on', LI);
+      const step = (d: number, label: string) => colN({ ...oB, p: [0, 0, 0, 0], w: 64, h: 64, r: 32, jc: 'c', al: 'c', tap: tp.on(() => { haptic(8); ctx.pick(`n:${d > 0 ? '+1' : '-1'}`); }), label },
+        tx(d < 0 ? '−' : '+', 32, L.text, { wt: 900, ta: 'c' }));
+      const big = colN({ w: 140, al: 'c', gap: 2, label: A.n === null ? A.label : `${A.label} ${A.n}` },
+        tx(A.label, hT.z!, hT.c ?? L.muted, { wt: 800, ta: 'c' }), tx(A.n === null ? '?' : String(A.n), 64, A.n === null ? L.muted : L.text, { wt: 900, ta: 'c' }));
+      const chip = (q: number) => { const b = A.n === q ? on : oB;
+        return row({ ...b, p: [0, 0, 0, 0], w: 60, h: 48, r: 14, jc: 'c', al: 'c', tap: tp.on(() => { haptic(8); ctx.pick(`n:${q}`); }), label: String(q) },
+          tx(String(q), 18, A.n === q ? (cssText('button:ob-opt on', LI).c ?? L.text) : L.text, { wt: 900, ta: 'c' })); };
+      below.push(colN({ gap: 18, al: 'c', p: [6, 0, 0, 0] }, row({ gap: 18, al: 'c', jc: 'c' }, step(-1, A.less), big, step(1, A.more)),
+        row({ gap: 8, wrap: true, jc: 'c' }, ...A.quick.map(chip))));
+    }
     if (v.hifz) below.push(hifzForm(tp, L, v.hifz, accent, () => { ctx.hifzChanged(); scr.paint(); }));
     if (v.gifts) below.push(row({ self: 'c', p: [12, 20, 12, 20], r: 16, bg: '#ff5b3fc4', edge: [4, '#ff3a2392'], fit: true, tap: tp.on(() => { haptic(10); ctx.gifts(); }), label: fe('wg.title') },
       tx(fe('wg.title'), 16, WHITE, { wt: 900 })));
@@ -114,7 +129,7 @@ export function mountOnboard(d: HTMLDialogElement, ctx: ObCtx) {
     // page scrolled, which on the phone left the character (on the Stage) behind its moving bubble.
     // Only lists pin the talk to the top; a step with one button under it (the week's gifts, the sign-in line) keeps
     // the character big in the middle with the button under it, like the reply steps (Marwan 5 Dec: an empty screen).
-    const pinned = !!(v.hint || v.opts.length || v.hifz);
+    const pinned = !!(v.hint || v.opts.length || v.hifz || v.age);
     const body = colN({ p: [pinned ? 4 : 8, 16, 16, 16], gap: 14, k: `ob:${v.s}` }, ...(pinned ? [] : [talk]), ...below);
     // .ob-foot (a line on top) and .ob-go (the brand fill, its darker edge; greyed and faded while disabled)
     const ft = cssBox('ob-foot', OB), goB = cssBox('button:ob-go', [...OB, 'ob-foot']), goT = cssText('button:ob-go', [...OB, 'ob-foot']);
