@@ -22,7 +22,7 @@ import { uiRef, surahName } from '../i18n';
 import '../i18n/late'; // the English strings outside the first page
 import { ct, type CourseKey } from '../i18n/course';
 import { celebrate, type MomentStat } from './celebrate';
-import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, stepsCards, pageMapCard, echoCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
+import { chatAnswered, chatOutCard, picCard, scenarioCard, mythCard, stepsCards, pageMapCard, flipsCard, gapEarCard, hearCard, missingCard, totCard, sortCard, firstPlay, reflectCard, useCard, memoryCard, wholeCard, legendCards, hadithLines, taughtText, type MemoryKind, slowing, ayahCards, ayahWords, hadithCards, letterCards, meetWord, pieceText, seeded, typedOk, TRACE_OK, shuffle, wordCards, type Ayah, type Card, type Letter, type Opt, type Word, whyOf } from './courseCards';
 import { courseOpts, markPerfect, keepResume, listenOff, resumeOf, setCourseOpts, type CourseOpts } from '../data/courseOpts';
 import { cameBack, dueOf, dueUnits, noteMet, questToday, remindUse, remindUsual, setQuest } from '../data/courseSpaced';
 import { haptic, toast } from './dom';
@@ -304,7 +304,6 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
   // listening (Voice A): made only for a line whose voice passed its check
   const hear = (i: number, li: number) => { const m = hearCard(it, i, li, seed + 11 + li); return m ? [m] : []; };
   const gapE = (i: number, li: number) => { const m = gapEarCard(it, i, li, seed + 13 + li); return m ? [m] : []; };
-  const echo = (i: number, li: number) => { const m = echoCard(it, i, li); return m ? [m] : []; };
   const weak = weakOf(c, u).filter((i) => i < it.items.length);
   const out: Card[] = [];
   const hard = (cs: Card[]) => (r === 3 ? cs.map((x) => (x.k === 'read' ? x : { ...x, hard: true })) : cs);
@@ -321,11 +320,11 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
       break;
     case 2: // build A from memory: order, then first letters, then gaps that grow
       for (let k = 0; k < Math.min(2, L(A)); k++) out.push(...mem(A, 'pieces', r + k, 0), ...mem(A, r >= 1 ? 'letters' : 'fade', r + k, r));
-      out.push(...mem(A, 'fade', r + 2, Math.min(3, r + 1)), ...asks(A, 2, 1), ...(r >= 1 ? miss(A, r) : []), ...gapE(A, r), ...(r === 0 ? echo(A, 0) : []));
+      out.push(...mem(A, 'fade', r + 2, Math.min(3, r + 1)), ...asks(A, 2, 1), ...(r >= 1 ? miss(A, r) : []), ...gapE(A, r));
       break;
     case 3: // build B and link it to A; one hadith: spelling and fading on its other lines
-      if (B >= 0) out.push(...mem(B, 'pieces', r, 0), ...mem(B, r >= 1 ? 'letters' : 'fade', r + 1, r), ...mem(B, 'fade', r + 2, Math.min(3, r + 1)), ...mem(A, 'fade', r, Math.min(3, r + 1)), ...asks(B, 2, 1), ...gapE(B, r), ...(r === 0 ? echo(B, 0) : []));
-      else out.push(...gapE(A, r + 1), ...(r === 0 ? echo(A, 1) : []), ...mem(A, 'spell', r, 0), ...mem(A, 'fade', r + 1, Math.min(3, r + 1)), ...mem(A, 'spell', r + 2, 0), ...mem(A, 'letters', r + 3, 0), ...asks(A, 3, 1));
+      if (B >= 0) out.push(...mem(B, 'pieces', r, 0), ...mem(B, r >= 1 ? 'letters' : 'fade', r + 1, r), ...mem(B, 'fade', r + 2, Math.min(3, r + 1)), ...mem(A, 'fade', r, Math.min(3, r + 1)), ...asks(B, 2, 1), ...gapE(B, r));
+      else out.push(...gapE(A, r + 1), ...mem(A, 'spell', r, 0), ...mem(A, 'fade', r + 1, Math.min(3, r + 1)), ...mem(A, 'spell', r + 2, 0), ...mem(A, 'letters', r + 3, 0), ...asks(A, 3, 1));
       break;
     case 4: { // apply: what it teaches, in life (its own lessons; never graded reflections) and its words once more
       const ids = B >= 0 ? [A, B] : [A];
@@ -373,7 +372,6 @@ function arcCards(it: Extract<Items, { kind: 'hadith' }>, c: string, u: string, 
     () => gapEarCard(it, A, ln, seed + 83),
     () => memoryCard(it.items[A], A, 'pieces', rot, 0, rnd),
     () => picCard(it.items[A], `hadith:${it.items[A].id}`, A, rnd),
-    () => echoCard(it, A, ln),
     () => flipsCard(it, A),
     () => memoryCard(it.items[A], A, r >= 2 ? 'letters' : 'fade', rot + 1, Math.min(3, r + 1), rnd),
   ];
@@ -736,7 +734,7 @@ async function prepareReview(c: Kind, map: CourseMap, units: Unit[], u: Unit): P
   return { c, unitId: first.id, which: 'review', test: false, step: UNIT_ROUNDS, map, units, u: first, cards: withOpts(cards), mode: 'review', unitOf };
 }
 
-export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string }; /** myth or fact: the stamp and the hadith's words */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string }; /** a miss on the Quran's words: shown calmly, never red */ calm?: boolean }
+export interface Sheet { ok: boolean; title: string; answer: Opt | null; why?: string; /** a card missed earlier, now right ("Got it now" spark) */ now?: boolean; /** a scenario's friend reacting */ say?: { id: string; who: string; s: string }; /** myth or fact: the stamp and the hadith's words */ cite?: { myth: boolean; q: string; ar: boolean; src: string; say?: string }; /** a miss on the Quran's words: shown calmly, never red */ calm?: boolean; /** a short, quiet title (a reflection: nothing to grade) */ soft?: boolean }
 /** A lesson in play. Every action changes the state and calls `changed`; the screens draw `this` again. */
 export class LessonRun {
   /** the phone's lesson screen draws a new hadith line by line (the web draws it whole) */
@@ -753,6 +751,8 @@ export class LessonRun {
   /** the last wrong answer was a free try (spec 9) */ private freeTry = false;
   /** a combo to cheer (3, 5, 10, 15), with a count that changes each time so a screen can play it once */
   cheer = 0; cheers = 0;
+  /** the full-screen "5 in a row!" between two cards (native moments: courseLesson.ts sets it); 3 only makes the bar glow */
+  static playCheer: ((n: number) => Promise<void>) | null = null;
   out = false; done = false;
   /** The Lesson complete screen (Duolingo's): shown before the reward moment, left with `endGo()`. */
   end: LessonEnd | null = null;
@@ -1079,7 +1079,7 @@ export class LessonRun {
         this.sheet = { ok: true, answer: null, title: ct('c.chatOutOk') };
         this.emit(); return;
       }
-      this.sheet = { ok: true, answer: null, title: ct('c.reflectOk') };
+      this.sheet = { ok: true, answer: null, title: ct('c.reflectOk'), soft: true };
       this.emit(); return;
     }
     if (card.hook) { // a guess before the teaching: never a mistake, never weak, no lamp
@@ -1100,7 +1100,7 @@ export class LessonRun {
       // spec 9 (steps): the first try is free; the card comes back with its hint
       const free = !!card.free && !this.missed.has(card);
       this.combo = 0; if (!free) this.mistakes++;
-      if (card.calm) haptic(); else sfx.wrong(); // the Quran's words: no buzzer
+      if (card.calm || card.cite) haptic(); else sfx.wrong(); // the Quran's words: no buzzer
       setWeak(c, unitId, card.item, true);
       if (card.ln != null && !this.p.test) setWeakLine(c, unitId, card.item, card.ln, true);
       if (!this.missed.has(card)) {
@@ -1112,7 +1112,7 @@ export class LessonRun {
       if (free) this.freeTry = true;
     }
     const picked = !ok && card.k === 'choice' && this.pick >= 0 ? card.opts[this.pick]?.note : undefined;
-    const calm = !ok && !!card.calm;
+    const calm = !ok && (!!card.calm || !!card.cite);
     this.sheet = { ok, answer: ok ? null : answer, why: ok ? (card.whyAll && card.why ? card.why : undefined) : [picked && ct('c.pickedWas', { x: picked }), note, card.why].filter(Boolean).join('\n') || undefined, title: !ok && this.freeTry ? ct('c.freeTry') : ok ? (this.missed.has(card) ? ct('c.gotNow') : ct((['c.good1', 'c.good2', 'c.good3'] as CourseKey[])[this.right % 3])) : calm ? ct('c.calmTitle') : ct('c.answer'), now: ok && this.missed.has(card),
       ...(calm ? { calm } : {}),
       ...(card.cite ? { cite: card.cite } : {}),
@@ -1123,8 +1123,11 @@ export class LessonRun {
   next() {
     if (!this.sheet) return;
     haptic(); this.at++; this.keep();
+    // the in-a-row count belongs to the answer just seen, never to the screens after it (it stayed up for ever)
+    const big = this.sheet.ok && this.cheer >= 5 ? this.cheer : 0; this.cheer = 0;
     if (!this.lampless && lamps().n === 0 && this.at < this.cards.length) { this.out = true; this.sheet = null; this.emit(); return; }
     if ((this.p.test && this.mistakes > 3) || (this.p.mode === 'legend' && this.mistakes > (this.p.allow ?? 2))) { void this.finish(); return; }
+    if (big && LessonRun.playCheer) { const go = () => this.nextCard(); void LessonRun.playCheer(big).then(go, go); return; }
     this.nextCard();
   }
   /** A lamp came back (or was bought): the lesson goes on. */

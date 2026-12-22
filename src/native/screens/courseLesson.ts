@@ -94,6 +94,7 @@ export async function mountCourseLesson(c: Kind, unitId: string, which: string):
   void loadMeta().then((m) => { meta = m; });
   let cheersSeen = 0, counting = false, filling = false;
   LessonRun.stepLines = true;
+  LessonRun.playCheer = (n) => import('../moments/comboScene').then((m) => m.playCombo(n));
   run = new LessonRun(prep, () => {
     if (run!.cheers !== cheersSeen) cheersSeen = run!.cheers;
     // Lesson complete: the tiles' numbers count up (a few repaints of the small end screen)
@@ -295,6 +296,30 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     kids.push(...viewNodes(card.view, taps, th, hadith, { coach, cast, scene: () => sceneN!, ...wordO, shown: r.stepChat() ? r.shown : undefined }));
     if (card.speak) kids.push(await speakNode(r, card.speak, !!card.speakQ, taps, th));
   } else {
+    if (card.k === 'choice' && card.chatOut) {
+      // Chat it out as a messenger (Marwan 22 Dec, the green chat he approved): the friend's texts, a reply chip sends
+      // yours, the friend answers, the hadith arrives as the good reply with its source; the newest message is last
+      const co = card.chatOut, said = r.sheet && r.pick >= 0 ? card.opts[r.pick]?.label : null;
+      const WA = '#ff1f8b4c', WA_B = dk() ? '#ff1f5f3f' : '#ffd9fdd3';
+      const msgs: [0 | 1, string][] = said ? [[0, co.open[co.open.length - 1]], [1, said], ...(co.re[r.pick] ?? []).filter((t) => t !== '…').map((t) => [0, t] as [0, string])] : co.open.map((t) => [0, t] as [0, string]);
+      const bub = ([w, t]: [0 | 1, string], k: number) => {
+        const me = w === 1, end = co.ar ? !me : me;
+        return row({ jc: end ? 'e' : 's', p: end ? [0, 0, 0, 56] : [0, 56, 0, 0], k: `m${k}${said ? 'a' : 'b'}`, anim: said && k >= 1 ? 'up' : k > 0 ? 'up' : undefined },
+          colN({ p: [9, 13, 9, 13], r: [18, 18, end ? 4 : 18, end ? 18 : 4], fit: true, bg: me ? WA_B : th.card, bd: [1.5, me ? alpha(WA, 0.35) : th.line] },
+            co.ar ? arText(t, false, 20, th.text, { lh: 36 }) : tx(t, 16, th.text, { lh: 22 })));
+      };
+      const quote = said && 'body' in card ? (card.body ?? []).find((v) => v.t === 'box') : undefined;
+      kids.push(colN({ gap: 8, k: 'msgr' },
+        row({ gap: 10, al: 'c', p: [0, 0, 6, 0] }, row({ w: 38, h: 38, r: 19, bg: WA, jc: 'c', al: 'c' }, tx((co.who.trim()[0] ?? '?').toUpperCase(), 18, WHITE, { wt: 900, ta: 'c' })),
+          colN({ grow: 1 }, tx(co.who, 16, th.text, { wt: 900 }), tx(ct('c.chatOutQ'), 12, th.muted, { wt: 700 }))),
+        colN({ h: 1.5, bg: th.line }),
+        ...msgs.map(bub),
+        quote ? colN({ k: 'mq', anim: 'up', p: [4, 0, 0, 0] }, ...viewNodes([quote], taps, th, true, {})) : null));
+      // reply chips: one tap sends it (no CHECK)
+      if (!r.sheet) answer = colN({ gap: 8, k: 'ans' }, ...card.opts.map((o, k) => row({ jc: co.ar ? 's' : 'e', k: `rc${k}` },
+        colN({ p: [11, 16, 11, 16], r: 22, fit: true, bg: alpha(WA, 0.12), bd: [2, alpha(WA, 0.55)], edge: [3, alpha(WA, 0.35)], tap: taps.on(() => { r.choose(k); r.check(); }), label: o.label, hx: true },
+          co.ar ? arText(o.label, false, 19, th.text, { lh: 32 }) : tx(o.label, 15, th.text, { wt: 700, lh: 21 })))));
+    } else {
     const onPage = card.k === 'choice' && !!card.spot && spotOn(card.spot.p);
     const bodyV = onPage && card.k === 'choice' ? card.spot!.alt : 'body' in card ? card.body : undefined;
     if (bodyV) kids.push(...viewNodes(bodyV, taps, th, hadith, { cast, ...wordO }));
@@ -359,7 +384,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
       const last = f ? row({ k: `sf${f.k}`, anim: f.ok ? 'pop' : 'shake', self: f.mine !== rtl ? 'e' : 's', p: [4, 12, 4, 12], r: 12, bg: alpha(f.ok ? GREEN : RED, 0.16) },
         tx(`${f.ok ? '✓' : '✕'} ${(f.mine ? card.sides?.[0] : card.sides?.[1]) ?? ct(f.mine ? 'c.sortMine' : 'c.sortNot')}`, 14, f.ok ? GREEN_E : RED_E, { wt: 900 })) : null;
       const runPill = r.sortRun >= 2 ? row({ k: `sr${r.sortRun}`, anim: 'pop', self: 'c', p: [4, 12, 4, 12], r: 14, bg: alpha(GOLD, 0.2) }, tx(`🔥 ${ct('c.sortRun', { n: r.sortRun })}`, 14, GOLD_E, { wt: 900 })) : null;
-      const side = (mine: boolean) => { const label = mine ? `${card.sides?.[0] ?? ct('c.sortMine')} ${rtl ? '←' : '→'}` : `${rtl ? '→' : '←'} ${card.sides?.[1] ?? ct('c.sortNot')}`;
+      const side = (mine: boolean) => { const label = mine ? (card.sides?.[0] ?? ct('c.sortMine')) : (card.sides?.[1] ?? ct('c.sortNot'));
         return colN({ grow: 1 }, done || r.sheet ? offBtn(label, th) : btn(label, taps.on(() => r.sortPick(mine)), mine ? BLUE : th.card, mine ? BLUE_E : alpha(th.text, 0.18), mine ? WHITE : th.text, { hx: true })); };
       answer = colN({ k: 'ans', gap: 12 }, last, top, runPill, row({ gap: 10, al: 's' }, side(false), side(true)));
     } else if (card.k === 'match') {
@@ -370,6 +395,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
         return s === 'r' && r.secs !== null ? { ...n, hx: true } : n; // its own feel (right / wrong)
       }));
       kids.push(row({ gap: 10, al: 's' }, side('l'), side('r')));
+    }
     }
   }
   const split = !!answer && kids.length > 0;
@@ -427,7 +453,7 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
   }
   const foot = (extra: Partial<N> = {}) => {
     const b = card.k === 'read' ? (card.count && r.count < card.count ? offBtn(ct('c.continue'), th) : btn(ct('c.continue'), taps.on(() => r.continueRead()), GREEN, GREEN_E))
-      : card.k === 'match' || card.k === 'sort' ? null
+      : card.k === 'match' || card.k === 'sort' || (card.k === 'choice' && card.chatOut && !r.sheet) ? null
       : r.sheet ? btn(ct('c.check'), undefined, GREEN, GREEN_E) // pressed: stays green while the sheet rises over it
       // Check pops once as it lights up (a new node under its own key), Duolingo's "ready" bounce
       : r.canCheck ? { ...btn(ct('c.check'), taps.on(() => r.check()), GREEN, GREEN_E), hx: true, k: `chk-on${r.at}`, anim: 'pop' as const } : { ...offBtn(ct('c.check'), th), k: `chk-off${r.at}` };
@@ -440,19 +466,16 @@ async function lessonTree(r: LessonRun, taps: Taps, th: Look, hadith: boolean, m
     const s = r.sheet, ink = s.ok ? GREEN_E : s.calm ? AMBER_E : RED_E, tone = s.ok ? GREEN : s.calm ? AMBER : RED;
     const flagK = await svgArt(`flag:${ink}`, FLAG, 15, 15, ink);
     dock = colN({ id: 'clSheet', p: [16, 16, 16 + sf.b, 16], gap: 10, bg: mix(tone, th.bg, s.ok ? 0.18 : 0.15), anim: 'up', k: `${s.ok ? 'good' : 'bad'}${r.asked}` },
-      // "5 in a row!" rides on the sheet, not over the card: in the card it pushed long text (Try it today) under the
-      // answers (gate run 306)
-      r.cheer && s.ok ? row({ self: 'c', anim: 'pulse', fit: true, k: `combo${r.cheers}` }, tx(ct('c.combo', { n: r.cheer }), 22, '#ffff9600', { wt: 900 })) : null,
       row({ gap: 12, al: 'c' }, row({ w: 40, h: 40, r: 20, bg: s.now ? GOLD : WHITE, jc: 'c', al: 'c', anim: s.now ? 'star' : 'pop', k: `mk${r.asked}` }, tx(s.now ? '★' : s.ok ? '✓' : s.calm ? '↻' : '✕', 24, s.now ? WHITE : tone, { wt: 900, ta: 'c' })),
-        { ...tx(s.title, 24, ink, { wt: 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
+        { ...tx(s.title, s.soft ? 16 : 24, ink, { wt: s.soft ? 700 : 900, anim: 'pop', k: `tt${r.asked}` }), grow: 1 },
         row({ p: [6, 6, 6, 6], tap: taps.on(() => r.reportOpen()), fit: true, label: ct('c.report') }, row({ gap: 5, al: 'c', op: 0.8, fit: true }, img(flagK, 15), tx(ct('c.report'), 13, ink, { wt: 800 })))),
       // what is said under the title scrolls inside a column at most ~38 % of the screen, so a long hadith never pushes
       // the title off the top (gate run 264: Myth or fact on Al-Fatiha)
       colN({ vs: Math.round(innerHeight * 0.38), id: `sh:${r.asked}`, gap: 10 },
       s.answer && !s.cite ? (s.answer.ar ? arText(s.answer.label, !hadith, 19, th.text, { ta: 's', lh: 40 }) : tx(s.answer.label, 16, th.text)) : null,
       s.why ? row({ gap: 8, al: 's' }, tx(ct('c.why'), 14, ink, { wt: 900 }), tx(s.why, 14, th.text, { grow: 1 })) : null,
-      s.cite ? colN({ p: [12, 14, 12, 14], gap: 6, r: 16, bg: th.card, bd: [2, s.cite.myth ? RED : GREEN], anim: 'up', k: `cite${r.asked}` },
-        row({ p: [4, 12, 4, 12], r: 10, bg: s.cite.myth ? RED : GREEN, fit: true, anim: 'star', k: `stamp${r.asked}` }, tx(ct(s.cite.myth ? 'c.myth' : 'c.fact').toUpperCase(), 14, WHITE, { wt: 900 })),
+      s.cite ? colN({ p: [12, 14, 12, 14], gap: 6, r: 16, bg: th.card, bd: [2, s.cite.myth ? AMBER_E : GREEN], anim: 'up', k: `cite${r.asked}` },
+        row({ p: [4, 12, 4, 12], r: 10, bg: s.cite.myth ? AMBER_E : GREEN, fit: true, anim: 'star', k: `stamp${r.asked}` }, tx(ct(s.cite.myth ? 'c.myth' : 'c.fact').toUpperCase(), 14, WHITE, { wt: 900 })),
         tx(s.cite.say ?? ct('c.mythSays'), 13, alpha(th.text, 0.6), { wt: 800 }),
         s.cite.ar ? arText(`«${s.cite.q}»`, false, 19, th.text, { ta: 's', lh: 38 }) : tx(`“${s.cite.q}”`, 16, th.text, { wt: 700 }),
         tx(ct('c.source', { s: s.cite.src }), 12, alpha(th.text, 0.6))) : null,
